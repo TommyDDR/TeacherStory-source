@@ -263,7 +263,7 @@ Func Scene_CreateState()
     $tState[$SCENE_ROOM_HEIGHT] = 199
     $tState[$SCENE_ROOM_CENTER_X] = $tState[$SCENE_ROOM_X] + 177
     $tState[$SCENE_ROOM_CENTER_Y] = $tState[$SCENE_ROOM_Y] + 104
-    $tState[$SCENE_PROF_X] = $tState[$SCENE_ROOM_X] + 40
+    $tState[$SCENE_PROF_X] = $tState[$SCENE_ROOM_X] + 140
     $tState[$SCENE_PROF_Y] = $tState[$SCENE_ROOM_Y] + 112
     ; Grid basis aligned to the reference classroom:
     ; X axis = top-left -> bottom-right
@@ -1399,10 +1399,63 @@ Func Render_DrawHudCounters($iHudY)
     Local $sLeft = "32"
     Local $sRight = "11"
 
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLeft, Render_HudScaled(26), $iHudY + Render_HudScaled(49), Render_HudScaled(4), 0xFFF2F2F2)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sRight, Render_HudScaled(299), $iHudY + Render_HudScaled(49), Render_HudScaled(4), 0xFFF2F2F2)
+    Render_DrawHudCounterDigits($sLeft, Render_HudScaled(27), $iHudY + Render_HudScaled(50.5))
+    Render_DrawHudCounterDigits($sRight, Render_HudScaled(299), $iHudY + Render_HudScaled(50.5))
 ;~    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "FPS " & $g_tEngine[$ENGINE_LAST_FPS], 282, 4, 7, 0xFFC9CEDA)
     WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
+EndFunc
+
+Func Render_DrawHudCounterDigits($sText, $iX, $iY)
+    Local $iScale = 1
+    Local $iAdvance = 6 * $iScale
+
+    For $i = 1 To StringLen($sText)
+        Local $sDigit = StringMid($sText, $i, 1)
+        Local $iDigitX = $iX + (($i - 1) * $iAdvance)
+
+        Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY, $iScale, 0xFF000000)
+        Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY, $iScale, 0xFF000000)
+        Render_DrawPixelDigit($sDigit, $iDigitX, $iY - 1, $iScale, 0xFF000000)
+        Render_DrawPixelDigit($sDigit, $iDigitX, $iY + 1, $iScale, 0xFF000000)
+        Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY - 1, $iScale, 0xFF000000)
+        Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY - 1, $iScale, 0xFF000000)
+        Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY + 1, $iScale, 0xFF000000)
+        Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY + 1, $iScale, 0xFF000000)
+
+        Render_DrawPixelDigit($sDigit, $iDigitX, $iY, $iScale, 0xFFFFFFFF)
+    Next
+EndFunc
+
+Func Render_DrawPixelDigit($sDigit, $iX, $iY, $iScale, $iColor)
+    Local $aGlyphs[10][7] = [ _
+        ["01110", "10001", "10011", "10101", "11001", "10001", "01110"], _
+        ["00100", "01100", "00100", "00100", "00100", "00100", "01110"], _
+        ["01110", "10001", "00001", "00010", "00100", "01000", "11111"], _
+        ["11110", "00001", "00001", "01110", "00001", "00001", "11110"], _
+        ["00010", "00110", "01010", "10010", "11111", "00010", "00010"], _
+        ["11111", "10000", "10000", "11110", "00001", "00001", "11110"], _
+        ["01110", "10000", "10000", "11110", "10001", "10001", "01110"], _
+        ["11111", "00001", "00010", "00100", "01000", "01000", "01000"], _
+        ["01110", "10001", "10001", "01110", "10001", "10001", "01110"], _
+        ["01110", "10001", "10001", "01111", "00001", "00001", "01110"] _
+    ]
+
+    If $sDigit < "0" Or $sDigit > "9" Then
+        Return
+    EndIf
+
+    Local $iDigit = Number($sDigit)
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+
+    For $iRow = 0 To 6
+        For $iCol = 1 To 5
+            If StringMid($aGlyphs[$iDigit][$iRow], $iCol, 1) = "1" Then
+                _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + (($iCol - 1) * $iScale), $iY + ($iRow * $iScale), $iScale, $iScale, $hBrush)
+            EndIf
+        Next
+    Next
+
+    _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
 Func Render_DrawOverlays()
