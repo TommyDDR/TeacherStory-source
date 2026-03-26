@@ -1376,10 +1376,10 @@ Func Render_DrawHudBottomItem($iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
     EndIf
 
     If $g_aAssets[$ASSET_HUD_BULLET] <> 0 Then
-        Local $iBulletX = $iX + Render_HudScaled(12)
-        Local $iBulletY = $iY + Render_HudScaled(13)
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, Render_HudScaled(7), Render_HudScaled(7))
-        Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iCount, $iBulletX + Render_HudScaled(2), $iBulletY - Render_HudScaled(1), Render_HudScaled(4), 0xFFF7F7F7)
+        Local $iBulletX = $iX + Render_HudScaled(12) + 1
+        Local $iBulletY = $iY + Render_HudScaled(13) + 1
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
+        Render_DrawHudCounterDigits(String($iCount), $iBulletX + 1, $iBulletY + 1, False, 1)
     EndIf
 EndFunc
 
@@ -1399,28 +1399,29 @@ Func Render_DrawHudCounters($iHudY)
     Local $sLeft = "32"
     Local $sRight = "11"
 
-    Render_DrawHudCounterDigits($sLeft, Render_HudScaled(27), $iHudY + Render_HudScaled(50.5))
-    Render_DrawHudCounterDigits($sRight, Render_HudScaled(299), $iHudY + Render_HudScaled(50.5))
+    Render_DrawHudCounterDigits($sLeft, Render_HudScaled(27), $iHudY + Render_HudScaled(50.5), True)
+    Render_DrawHudCounterDigits($sRight, Render_HudScaled(299), $iHudY + Render_HudScaled(50.5), True)
 ;~    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "FPS " & $g_tEngine[$ENGINE_LAST_FPS], 282, 4, 7, 0xFFC9CEDA)
     WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
 EndFunc
 
-Func Render_DrawHudCounterDigits($sText, $iX, $iY)
-    Local $iScale = 1
+Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)
     Local $iAdvance = 6 * $iScale
 
     For $i = 1 To StringLen($sText)
         Local $sDigit = StringMid($sText, $i, 1)
         Local $iDigitX = $iX + (($i - 1) * $iAdvance)
 
-        Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY, $iScale, 0xFF000000)
-        Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY, $iScale, 0xFF000000)
-        Render_DrawPixelDigit($sDigit, $iDigitX, $iY - 1, $iScale, 0xFF000000)
-        Render_DrawPixelDigit($sDigit, $iDigitX, $iY + 1, $iScale, 0xFF000000)
-        Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY - 1, $iScale, 0xFF000000)
-        Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY - 1, $iScale, 0xFF000000)
-        Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY + 1, $iScale, 0xFF000000)
-        Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY + 1, $iScale, 0xFF000000)
+        If $bDrawOutline Then
+            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX, $iY - 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX, $iY + 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY - 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY - 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY + 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY + 1, $iScale, 0xFF000000)
+        EndIf
 
         Render_DrawPixelDigit($sDigit, $iDigitX, $iY, $iScale, 0xFFFFFFFF)
     Next
