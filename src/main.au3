@@ -101,7 +101,9 @@ Global Enum _
     $SCENE_PROF_FLIP_X, _
     $SCENE_PROF_SKILL_COUNT, _
     $SCENE_PROF_HP, _
-    $SCENE_PROF_HP_MAX
+    $SCENE_PROF_HP_MAX, _
+    $SCENE_TURN_ELAPSED, _
+    $SCENE_TURN_MAX
 
 Global Enum _
     $ASSET_BG_CLASSROOM = 0, _
@@ -123,6 +125,8 @@ Global Enum _
     $ASSET_LOCKER_YELLOW, _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
+    $ASSET_HUD_TIME_TOP, _
+    $ASSET_HUD_TIME_BOTTOM, _
     $ASSET_HUD_OVER, _
     $ASSET_PROF_BODY, _
     $ASSET_PROF_HAT, _
@@ -198,9 +202,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[56]
-Global $g_aAssetWidths[56]
-Global $g_aAssetHeights[56]
+Global $g_aAssets[58]
+Global $g_aAssetWidths[58]
+Global $g_aAssetHeights[58]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -257,7 +261,7 @@ Func Camera_CreateState()
 EndFunc
 
 Func Scene_CreateState()
-    Local $tState[25]
+    Local $tState[27]
 
     $tState[$SCENE_WORLD_WIDTH] = 1024
     $tState[$SCENE_WORLD_HEIGHT] = 576
@@ -290,6 +294,8 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_SKILL_COUNT] = 7
     $tState[$SCENE_PROF_HP] = 30
     $tState[$SCENE_PROF_HP_MAX] = 30
+    $tState[$SCENE_TURN_ELAPSED] = 0
+    $tState[$SCENE_TURN_MAX] = 10
 
     Return $tState
 EndFunc
@@ -363,6 +369,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
+    $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
+    $g_aAssets[$ASSET_HUD_TIME_BOTTOM] = Render_LoadImage("assets/images/hud/hudTime2.png")
     $g_aAssets[$ASSET_HUD_OVER] = Render_LoadImage("assets/images/hud/hudOver.png")
     $g_aAssets[$ASSET_PROF_BODY] = Render_LoadImage("assets/images/james/james.png")
     If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then
@@ -807,10 +815,35 @@ Func Game_Run()
 EndFunc
 
 Func Input_Handle()
+    Static $bNumpadPlusDown = False
+    Static $bNumpadMinusDown = False
+
     Switch GUIGetMsg()
         Case $GUI_EVENT_CLOSE
             $g_tEngine[$ENGINE_RUNNING] = False
     EndSwitch
+
+    Local $bNumpadPlusNow = _IsPressed("6B")
+    Local $bNumpadMinusNow = _IsPressed("6D")
+    Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
+
+    If $bNumpadPlusNow And Not $bNumpadPlusDown Then
+        If $bCtrlNow Then
+            Scene_AdjustProfHp(1)
+        Else
+            Scene_AdjustTurnElapsed(1)
+        EndIf
+    EndIf
+    If $bNumpadMinusNow And Not $bNumpadMinusDown Then
+        If $bCtrlNow Then
+            Scene_AdjustProfHp(-1)
+        Else
+            Scene_AdjustTurnElapsed(-1)
+        EndIf
+    EndIf
+
+    $bNumpadPlusDown = $bNumpadPlusNow
+    $bNumpadMinusDown = $bNumpadMinusNow
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
@@ -852,6 +885,26 @@ Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
     Next
 
     Return -1
+EndFunc
+
+Func Scene_AdjustTurnElapsed($iDelta)
+    $g_tScene[$SCENE_TURN_ELAPSED] += $iDelta
+
+    If $g_tScene[$SCENE_TURN_ELAPSED] < 0 Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = 0
+    ElseIf $g_tScene[$SCENE_TURN_ELAPSED] > $g_tScene[$SCENE_TURN_MAX] Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
+    EndIf
+EndFunc
+
+Func Scene_AdjustProfHp($iDelta)
+    $g_tScene[$SCENE_PROF_HP] += $iDelta
+
+    If $g_tScene[$SCENE_PROF_HP] < 0 Then
+        $g_tScene[$SCENE_PROF_HP] = 0
+    ElseIf $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
+        $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+    EndIf
 EndFunc
 
 Func Game_Update()
@@ -1337,6 +1390,7 @@ Func Render_DrawHud()
     Local $iHudY = $g_tEngine[$ENGINE_HUD_TOP]
     Render_DrawAssetScreen($ASSET_HUD, 0, $iHudY, $HUD_LOGICAL_SCALE)
     Render_DrawHudLife($iHudY)
+    Render_DrawHudTime($iHudY)
     Render_DrawHudIcons($iHudY)
     Render_DrawAssetScreen($ASSET_HUD_OVER, 0, $iHudY, $HUD_LOGICAL_SCALE)
     Render_DrawHudCounters($iHudY)
@@ -1383,10 +1437,74 @@ Func Render_DrawHudLife($iHudY)
 
     Local $iSrcY = $iSrcHeight - $iVisibleHeight
     Local $iDestX = Render_HudScaled(6)
-    Local $iDestY = $iHudY + Render_HudScaled($iSrcY + 30)
+    Local $iDestY = $iHudY + Render_HudScaledOffset($iSrcY + 30)
     Local $iDestHeight = Render_HudScaled($iVisibleHeight)
 
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_LIFE], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
+EndFunc
+
+Func Render_DrawHudTime($iHudY)
+    Local $iTurnMax = $g_tScene[$SCENE_TURN_MAX]
+    If $iTurnMax <= 0 Then
+        Return
+    EndIf
+
+    Local $iTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
+    If $iTurnElapsed < 0 Then
+        $iTurnElapsed = 0
+    ElseIf $iTurnElapsed > $iTurnMax Then
+        $iTurnElapsed = $iTurnMax
+    EndIf
+
+    Local $fProgress = $iTurnElapsed / $iTurnMax
+    Local $fTopRatio = 1 - $fProgress
+    Local $fBottomRatio = $fProgress
+    Local $iTimeX = Render_HudScaled(284)
+    Local $iTopY = $iHudY + Render_HudScaled(29)
+    Local $iBottomY = $iHudY + Render_HudScaled(51)
+
+    Render_DrawHudTimePart($ASSET_HUD_TIME_TOP, $iTimeX, $iTopY, $fTopRatio, True, True)
+    Render_DrawHudTimePart($ASSET_HUD_TIME_BOTTOM, $iTimeX, $iBottomY, $fBottomRatio, False, True)
+EndFunc
+
+Func Render_DrawHudTimePart($iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom = False)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+    If $fVisibleRatio <= 0 Then
+        Return
+    EndIf
+    If $fVisibleRatio > 1 Then
+        $fVisibleRatio = 1
+    EndIf
+
+    Local $iSrcWidth = $g_aAssetWidths[$iAsset]
+    Local $iSrcHeight = $g_aAssetHeights[$iAsset]
+    If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
+        $iSrcWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
+        $iSrcHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
+        $g_aAssetWidths[$iAsset] = $iSrcWidth
+        $g_aAssetHeights[$iAsset] = $iSrcHeight
+    EndIf
+    If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
+        Return
+    EndIf
+
+    Local $iVisibleHeight = Int($iSrcHeight * $fVisibleRatio)
+    If $iVisibleHeight < 1 Then
+        $iVisibleHeight = 1
+    EndIf
+
+    Local $iSrcY = 0
+    Local $iDrawY = $iDestY
+    If $bCutFromTop Then
+        $iSrcY = $iSrcHeight - $iVisibleHeight
+    EndIf
+    If $bAnchorBottom Then
+        $iDrawY += Render_HudScaledOffset($iSrcHeight - $iVisibleHeight)
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDrawY, Render_HudScaled($iSrcWidth), Render_HudScaled($iVisibleHeight))
 EndFunc
 
 Func Render_DrawHudIcons($iHudY)
@@ -1478,8 +1596,12 @@ Func Render_DrawHudBottomAction($iHudY, $iSlotX, $iSlotY, $iIconAsset)
 EndFunc
 
 Func Render_DrawHudCounters($iHudY)
-    Local $sLeft = "32"
-    Local $sRight = "10"
+    Local $sLeft = String($g_tScene[$SCENE_PROF_HP])
+    Local $iTurnsRemaining = $g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]
+    If $iTurnsRemaining < 0 Then
+        $iTurnsRemaining = 0
+    EndIf
+    Local $sRight = String($iTurnsRemaining)
 
     Render_DrawHudCounterDigits($sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
     Render_DrawHudCounterDigits($sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
@@ -1722,6 +1844,10 @@ EndFunc
 
 Func Render_ScaledOffset($iValue)
     Return Int($iValue * $WORLD_RENDER_SCALE)
+EndFunc
+
+Func Render_HudScaledOffset($iValue)
+    Return Int($iValue * $HUD_LOGICAL_SCALE)
 EndFunc
 
 Func Render_HudScaled($iValue)
