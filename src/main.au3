@@ -814,8 +814,8 @@ EndFunc
 
 Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
     For $i = UBound($g_aStudents) - 1 To 0 Step -1
-        Local $iScreenX = Int($g_aStudents[$i][$STUDENT_WORLD_X] - $g_tCamera[$CAMERA_X])
-        Local $iScreenY = Int($g_aStudents[$i][$STUDENT_WORLD_Y] - $g_tCamera[$CAMERA_Y])
+        Local $iScreenX = Render_WorldToScreenX($g_aStudents[$i][$STUDENT_WORLD_X])
+        Local $iScreenY = Render_WorldToScreenY($g_aStudents[$i][$STUDENT_WORLD_Y])
 
         If $iMouseX >= $iScreenX And $iMouseX <= $iScreenX + Render_ScaledSize(12) And $iMouseY >= $iScreenY And $iMouseY <= $iScreenY + Render_ScaledSize(22) Then
             Return $i
@@ -996,12 +996,12 @@ Func Render_RebuildStaticScene()
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], 0xFF13131B)
     Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
     Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
-    $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Int($g_tCamera[$CAMERA_X])
-    $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Int($g_tCamera[$CAMERA_Y])
+    $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Render_GetSnappedCameraX()
+    $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Render_GetSnappedCameraY()
 EndFunc
 
 Func Render_DrawStaticScene()
-    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Int($g_tCamera[$CAMERA_X]) Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Int($g_tCamera[$CAMERA_Y]) Then
+    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Then
         Render_RebuildStaticScene()
     EndIf
 
@@ -1033,7 +1033,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $iRoomY = $g_tScene[$SCENE_ROOM_Y]
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM, $iRoomX, $iRoomY)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 87)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 86)
 
 ;~     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_DOOR, 154, 244)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoomX, $iRoomY)
@@ -1041,15 +1041,15 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
 
     ; Static decor behind the tactical entities.
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 20, $iRoomY + 86)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 47)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoomX + 114, $iRoomY + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 46)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoomX + 114, $iRoomY + 29)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 37, $iRoomY + 88)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoomX + 211, $iRoomY + 25)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 234, $iRoomY + 33)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoomX + 210, $iRoomY + 24)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 233, $iRoomY + 33)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 180, $iRoomY + 146)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 130)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 33)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoomX - 91, $iRoomY + 31)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 129)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoomX - 91, $iRoomY + 30)
 
     If $bIncludeDynamicTables Then
         Render_DrawChairs()
@@ -1066,7 +1066,7 @@ Func Render_DrawChairsToGraphics($hGraphics)
         Local $iX = $g_aTables[$i][$TABLE_WORLD_X]
         Local $iY = $g_aTables[$i][$TABLE_WORLD_Y]
 
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iX + 11, $iY - 6)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iX + 11, $iY - 7)
     Next
 EndFunc
 
@@ -1079,7 +1079,7 @@ Func Render_DrawTablesTopToGraphics($hGraphics)
         Local $iX = $g_aTables[$i][$TABLE_WORLD_X]
         Local $iY = $g_aTables[$i][$TABLE_WORLD_Y]
 
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE, $iX, $iY)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE, $iX, $iY - 1)
         If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
             Render_DrawStudentBagToGraphics($hGraphics, $iX + 15, $iY + 11, $g_aTables[$i][$TABLE_OCCUPANT])
         EndIf
@@ -1486,11 +1486,19 @@ Func Game_ProjectPath($sRelativePath)
 EndFunc
 
 Func Render_WorldToScreenX($iWorldX)
-    Return Int(($iWorldX - $g_tCamera[$CAMERA_X]) * $WORLD_RENDER_SCALE)
+    Return ($iWorldX - Render_GetSnappedCameraX()) * $WORLD_RENDER_SCALE
 EndFunc
 
 Func Render_WorldToScreenY($iWorldY)
-    Return Int(($iWorldY - $g_tCamera[$CAMERA_Y]) * $WORLD_RENDER_SCALE)
+    Return ($iWorldY - Render_GetSnappedCameraY()) * $WORLD_RENDER_SCALE
+EndFunc
+
+Func Render_GetSnappedCameraX()
+    Return Int($g_tCamera[$CAMERA_X] + 0.5)
+EndFunc
+
+Func Render_GetSnappedCameraY()
+    Return Int($g_tCamera[$CAMERA_Y] + 0.5)
 EndFunc
 
 Func Render_ScaledSize($iValue)
