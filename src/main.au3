@@ -137,6 +137,13 @@ Global Enum _
     $ASSET_BAG_MAUVE, _
     $ASSET_BAG_RED, _
     $ASSET_BAG_GREEN, _
+    $ASSET_HUD_ITEM_BG, _
+    $ASSET_HUD_BULLET, _
+    $ASSET_HUD_ITEM_HEAL, _
+    $ASSET_HUD_ITEM_EPONGE, _
+    $ASSET_HUD_ITEM_TWINOIDE, _
+    $ASSET_HUD_ACTION_SWAP, _
+    $ASSET_HUD_ACTION_CHOOSE_PET, _
     $ASSET_ICON_ITEM_0, _
     $ASSET_ICON_ITEM_1, _
     $ASSET_ICON_ITEM_2, _
@@ -187,9 +194,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[48]
-Global $g_aAssetWidths[48]
-Global $g_aAssetHeights[48]
+Global $g_aAssets[55]
+Global $g_aAssetWidths[55]
+Global $g_aAssetHeights[55]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -369,6 +376,13 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_BAG_MAUVE] = Render_LoadImage("assets/images/students/cartable/cartable-mauve.png")
     $g_aAssets[$ASSET_BAG_RED] = Render_LoadImage("assets/images/students/cartable/cartable-rouge.png")
     $g_aAssets[$ASSET_BAG_GREEN] = Render_LoadImage("assets/images/students/cartable/cartablevert.png")
+    $g_aAssets[$ASSET_HUD_ITEM_BG] = Render_LoadImage("assets/images/usables/bg_icons.png")
+    $g_aAssets[$ASSET_HUD_BULLET] = Render_LoadImage("assets/images/usables/bullet.png")
+    $g_aAssets[$ASSET_HUD_ITEM_HEAL] = Render_LoadImage("assets/images/usables/Heal_0.png")
+    $g_aAssets[$ASSET_HUD_ITEM_EPONGE] = Render_LoadImage("assets/images/usables/eponge.png")
+    $g_aAssets[$ASSET_HUD_ITEM_TWINOIDE] = Render_LoadImage("assets/images/usables/Twinoide.png")
+    $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/special_actions/swap.png")
+    $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/special_actions/ChoosePet.png")
     $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
     $g_aAssets[$ASSET_ICON_ITEM_1] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_ICON_ITEM_2] = Render_LoadImage("assets/images/usables/bullet.png")
@@ -1315,32 +1329,80 @@ Func Render_DrawHud()
 EndFunc
 
 Func Render_DrawHudIcons($iHudY)
-    Local $aSkillSlots[7][2] = [[114, 10], [141, 10], [168, 10], [195, 10], [222, 10], [249, 10], [276, 10]]
-    Local $aItemSlots[4][2] = [[125, 44], [152, 44], [179, 44], [206, 44]]
     Local $aSkillAssets[7] = [$ASSET_SKILL_0, $ASSET_SKILL_1, $ASSET_SKILL_2, $ASSET_SKILL_3, $ASSET_SKILL_4, $ASSET_SKILL_5, $ASSET_SKILL_6]
-    Local $aItemAssets[4] = [$ASSET_ICON_ITEM_0, $ASSET_ICON_ITEM_1, $ASSET_ICON_ITEM_2, $ASSET_ICON_ITEM_3]
+    Local $iTopRowX = 114
+    Local $iTopRowY = 10
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
 
     For $i = 0 To 6
         If $g_aAssets[$aSkillAssets[$i]] <> 0 Then
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$i]], Render_HudScaled($aSkillSlots[$i][0]), $iHudY + Render_HudScaled($aSkillSlots[$i][1]), Render_HudScaled(20), Render_HudScaled(20))
+            Local $iX = Render_HudScaled($iTopRowX + ($i * ($iSlotSize + $iSlotGap)))
+            Local $iY = $iHudY + Render_HudScaled($iTopRowY)
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$i]], $iX, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
         EndIf
     Next
 
-    For $i = 0 To 3
-        If $g_aAssets[$aItemAssets[$i]] <> 0 Then
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aItemAssets[$i]], Render_HudScaled($aItemSlots[$i][0]), $iHudY + Render_HudScaled($aItemSlots[$i][1]), Render_HudScaled(20), Render_HudScaled(20))
-        EndIf
+    Render_DrawHudBottomIcons($iHudY)
+EndFunc
+
+Func Render_DrawHudBottomIcons($iHudY)
+    Local $aItemIcons[3] = [$ASSET_HUD_ITEM_HEAL, $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
+    Local $aItemCounts[3] = [2, 4, 10]
+    Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
+    Local $iBottomRowX = 119.5
+    Local $iBottomRowY = 54.5
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
+
+    For $i = 0 To 2
+        Render_DrawHudBottomItem($iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], $aItemCounts[$i])
     Next
+
+    For $i = 0 To 1
+        Render_DrawHudBottomAction($iHudY, $iBottomRowX + (($i + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aActionIcons[$i])
+    Next
+EndFunc
+
+Func Render_DrawHudBottomItem($iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
+    Local $iX = Render_HudScaled($iSlotX)
+    Local $iY = $iHudY + Render_HudScaled($iSlotY)
+
+    If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+    EndIf
+    If $g_aAssets[$iIconAsset] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+    EndIf
+
+    If $g_aAssets[$ASSET_HUD_BULLET] <> 0 Then
+        Local $iBulletX = $iX + Render_HudScaled(12)
+        Local $iBulletY = $iY + Render_HudScaled(13)
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, Render_HudScaled(7), Render_HudScaled(7))
+        Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iCount, $iBulletX + Render_HudScaled(2), $iBulletY - Render_HudScaled(1), Render_HudScaled(4), 0xFFF7F7F7)
+    EndIf
+EndFunc
+
+Func Render_DrawHudBottomAction($iHudY, $iSlotX, $iSlotY, $iIconAsset)
+    Local $iX = Render_HudScaled($iSlotX)
+    Local $iY = $iHudY + Render_HudScaled($iSlotY)
+
+    If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+    EndIf
+    If $g_aAssets[$iIconAsset] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+    EndIf
 EndFunc
 
 Func Render_DrawHudCounters($iHudY)
     Local $sLeft = "32"
     Local $sRight = "11"
 
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLeft, Render_HudScaled(24), $iHudY + Render_HudScaled(53), Render_HudScaled(10), 0xFFF2F2F2)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sRight, Render_HudScaled(313), $iHudY + Render_HudScaled(53), Render_HudScaled(10), 0xFFF2F2F2)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "SHIFT: colonne", Render_HudScaled(130), $iHudY + Render_HudScaled(69), Render_HudScaled(7), 0xFF8C92A4)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "FPS " & $g_tEngine[$ENGINE_LAST_FPS], 282, 4, 7, 0xFFC9CEDA)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLeft, Render_HudScaled(26), $iHudY + Render_HudScaled(49), Render_HudScaled(4), 0xFFF2F2F2)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sRight, Render_HudScaled(299), $iHudY + Render_HudScaled(49), Render_HudScaled(4), 0xFFF2F2F2)
+;~    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "FPS " & $g_tEngine[$ENGINE_LAST_FPS], 282, 4, 7, 0xFFC9CEDA)
+    WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
 EndFunc
 
 Func Render_DrawOverlays()
