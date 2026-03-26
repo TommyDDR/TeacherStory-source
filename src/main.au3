@@ -1,0 +1,1583 @@
+#include <File.au3>
+#include <GUIConstantsEx.au3>
+#include <GDIPlus.au3>
+#include <Misc.au3>
+#include <WindowsConstants.au3>
+#include <WinAPI.au3>
+
+Global Const $GAME_TITLE = "Teacher Story"
+Global Const $GAME_BASE_WIDTH = 340*2
+Global Const $GAME_BASE_HEIGHT = 195*2
+Global Const $GAME_TARGET_FPS = 120
+Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
+Global Const $GAME_DEFAULT_SCALE = 2
+Global Const $WORLD_RENDER_SCALE = 2
+Global Const $HUD_SOURCE_WIDTH = 340
+Global Const $HUD_SOURCE_HEIGHT = 79
+Global Const $HUD_LOGICAL_SCALE = Int($GAME_BASE_WIDTH / $HUD_SOURCE_WIDTH)
+Global Const $CLASSROOM_LAYOUT_ROWS = 3
+Global Const $CLASSROOM_LAYOUT_COLS = 8
+Global Const $JAMES_FRAME_WIDTH = 26
+Global Const $JAMES_FRAME_HEIGHT = 37
+Global Const $JAMES_ANIM_IDLE = 16
+Global Const $JAMES_ANIM_POINT = 17
+Global Const $JAMES_ANIM_STOMP_BACK = 18
+Global Const $JAMES_ANIM_PHONE = 19
+Global Const $JAMES_ANIM_HANGUP = 20
+Global Const $JAMES_ANIM_YAWN = 21
+Global Const $JAMES_ANIM_WALK_BACK = 22
+Global Const $JAMES_ANIM_DRINK_WATER = 23
+Global Const $JAMES_ANIM_STRETCH_BACK = 24
+Global Const $JAMES_ANIM_THROW = 25
+Global Const $JAMES_ANIM_STAND_FACE = 29
+Global Const $JAMES_ANIM_STAND_BACK = 30
+Global Const $JAMES_ANIM_STOP = 34
+Global Const $JAMES_ANIM_WALK_FACE = 35
+Global Const $STUDENT_SEX_MALE = 0
+Global Const $STUDENT_SEX_FEMALE = 1
+Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
+
+Global Enum _
+    $ENGINE_GUI = 0, _
+    $ENGINE_PRESENT_GFX, _
+    $ENGINE_LOGICAL_BITMAP, _
+    $ENGINE_LOGICAL_GFX, _
+    $ENGINE_STATIC_BITMAP, _
+    $ENGINE_STATIC_GFX, _
+    $ENGINE_LOGICAL_WIDTH, _
+    $ENGINE_LOGICAL_HEIGHT, _
+    $ENGINE_DISPLAY_SCALE, _
+    $ENGINE_WINDOW_WIDTH, _
+    $ENGINE_WINDOW_HEIGHT, _
+    $ENGINE_RUNNING, _
+    $ENGINE_FRAME_TIMER, _
+    $ENGINE_DELTA_MS, _
+    $ENGINE_FRAME_COUNTER, _
+    $ENGINE_FPS_TIMER, _
+    $ENGINE_LAST_FPS, _
+    $ENGINE_MOUSE_X, _
+    $ENGINE_MOUSE_Y, _
+    $ENGINE_MOUSE_LEFT_DOWN, _
+    $ENGINE_HOVER_STUDENT, _
+    $ENGINE_DETAIL_STUDENT, _
+    $ENGINE_HUD_TOP, _
+    $ENGINE_WORLD_VIEW_HEIGHT, _
+    $ENGINE_HUD_PRESENT_X, _
+    $ENGINE_HUD_PRESENT_Y, _
+    $ENGINE_STATIC_CAMERA_X, _
+    $ENGINE_STATIC_CAMERA_Y
+
+Global Enum _
+    $CAMERA_X = 0, _
+    $CAMERA_Y, _
+    $CAMERA_TARGET_X, _
+    $CAMERA_TARGET_Y, _
+    $CAMERA_WORLD_WIDTH, _
+    $CAMERA_WORLD_HEIGHT, _
+    $CAMERA_INTRO_TIMER
+
+Global Enum _
+    $SCENE_WORLD_WIDTH = 0, _
+    $SCENE_WORLD_HEIGHT, _
+    $SCENE_ROOM_X, _
+    $SCENE_ROOM_Y, _
+    $SCENE_ROOM_WIDTH, _
+    $SCENE_ROOM_HEIGHT, _
+    $SCENE_ROOM_CENTER_X, _
+    $SCENE_ROOM_CENTER_Y, _
+    $SCENE_PROF_X, _
+    $SCENE_PROF_Y, _
+    $SCENE_GRID_ORIGIN_X, _
+    $SCENE_GRID_ORIGIN_Y, _
+    $SCENE_GRID_STEP_X, _
+    $SCENE_GRID_STEP_Y, _
+    $SCENE_COLUMN_STEP_X, _
+    $SCENE_COLUMN_STEP_Y, _
+    $SCENE_SELECTION_MODE, _
+    $SCENE_PROF_ANIM, _
+    $SCENE_PROF_FRAME, _
+    $SCENE_PROF_ANIM_TIMER, _
+    $SCENE_PROF_FACING_BACK, _
+    $SCENE_PROF_FLIP_X
+
+Global Enum _
+    $ASSET_BG_CLASSROOM = 0, _
+    $ASSET_WALL_BOTTOM, _
+    $ASSET_WALL_STREET, _
+    $ASSET_BG_STREET, _
+    $ASSET_SECRETARIAT, _
+    $ASSET_WALL_DOOR, _
+    $ASSET_WALL_FRONT, _
+    $ASSET_DESK, _
+    $ASSET_PLANISPHERE, _
+    $ASSET_ARMOIRE, _
+    $ASSET_TABLE, _
+    $ASSET_CHAIR, _
+    $ASSET_GLOBE_TABLE, _
+    $ASSET_LOCKER_YELLOW, _
+    $ASSET_HUD, _
+    $ASSET_HUD_OVER, _
+    $ASSET_PROF_BODY, _
+    $ASSET_PROF_HAT, _
+    $ASSET_STUDENT_SHEET, _
+    $ASSET_STUDENT_LEGS, _
+    $ASSET_STUDENT_TORSO, _
+    $ASSET_STUDENT_HEAD, _
+    $ASSET_STUDENT_FOOT, _
+    $ASSET_STUDENT_BAS, _
+    $ASSET_STUDENT_HAIR, _
+    $ASSET_STUDENT_TOPS, _
+    $ASSET_STUDENT_ARMS, _
+    $ASSET_STUDENT_MOUTH, _
+    $ASSET_STUDENT_EYES, _
+    $ASSET_BAG_BLUE, _
+    $ASSET_BAG_MAUVE, _
+    $ASSET_BAG_RED, _
+    $ASSET_BAG_GREEN, _
+    $ASSET_ICON_ITEM_0, _
+    $ASSET_ICON_ITEM_1, _
+    $ASSET_ICON_ITEM_2, _
+    $ASSET_ICON_ITEM_3, _
+    $ASSET_SKILL_0, _
+    $ASSET_SKILL_1, _
+    $ASSET_SKILL_2, _
+    $ASSET_SKILL_3, _
+    $ASSET_SKILL_4, _
+    $ASSET_SKILL_5, _
+    $ASSET_SKILL_6
+
+Global Enum _
+    $STUDENT_NAME = 0, _
+    $STUDENT_CHARACTER, _
+    $STUDENT_SKILL, _
+    $STUDENT_SKILL_DESC, _
+    $STUDENT_HP, _
+    $STUDENT_HP_MAX, _
+    $STUDENT_BOREDOM, _
+    $STUDENT_BOREDOM_MAX, _
+    $STUDENT_STATE_ARROW, _
+    $STUDENT_ROW, _
+    $STUDENT_COL, _
+    $STUDENT_WORLD_X, _
+    $STUDENT_WORLD_Y, _
+    $STUDENT_SEATED, _
+    $STUDENT_SPRITE_ID, _
+    $STUDENT_SEX, _
+    $STUDENT_HEAD_ID, _
+    $STUDENT_BOTTOM_ID, _
+    $STUDENT_HAIR_ID, _
+    $STUDENT_TOP_ID, _
+    $STUDENT_MOUTH_IDLE_ID, _
+    $STUDENT_EYES_ID, _
+    $STUDENT_BOTTOM_TINT, _
+    $STUDENT_HAIR_TINT, _
+    $STUDENT_TOP_TINT
+
+Global Enum _
+    $TABLE_ACTIVE = 0, _
+    $TABLE_ROW, _
+    $TABLE_COL, _
+    $TABLE_WORLD_X, _
+    $TABLE_WORLD_Y, _
+    $TABLE_OCCUPANT
+
+Global $g_tEngine = Engine_CreateState()
+Global $g_tCamera = Camera_CreateState()
+Global $g_tScene = Scene_CreateState()
+Global $g_aAssets[45]
+Global $g_aAssetWidths[45]
+Global $g_aAssetHeights[45]
+Global $g_hFontFamily = 0
+Global $g_hStringFormat = 0
+Global $g_aFonts[65]
+Global $g_hJamesFlip = 0
+Global $g_aCharacters[0][2]
+Global $g_aSkills[0][3]
+Global $g_aStudents[0][25]
+Global $g_aStudentTintLayers[0][3]
+Global $g_aTables[0][6]
+
+Main()
+
+Func Main()
+    Game_Init()
+    Game_Run()
+    Game_Shutdown()
+EndFunc
+
+Func Engine_CreateState()
+    Local $tState[28]
+
+    $tState[$ENGINE_LOGICAL_WIDTH] = $GAME_BASE_WIDTH
+    $tState[$ENGINE_LOGICAL_HEIGHT] = $GAME_BASE_HEIGHT
+    $tState[$ENGINE_DISPLAY_SCALE] = $GAME_DEFAULT_SCALE
+    $tState[$ENGINE_WINDOW_WIDTH] = $tState[$ENGINE_LOGICAL_WIDTH] * $tState[$ENGINE_DISPLAY_SCALE]
+    $tState[$ENGINE_WINDOW_HEIGHT] = $tState[$ENGINE_LOGICAL_HEIGHT] * $tState[$ENGINE_DISPLAY_SCALE]
+    $tState[$ENGINE_RUNNING] = True
+    $tState[$ENGINE_FRAME_TIMER] = TimerInit()
+    $tState[$ENGINE_FPS_TIMER] = TimerInit()
+    $tState[$ENGINE_HOVER_STUDENT] = -1
+    $tState[$ENGINE_DETAIL_STUDENT] = -1
+    $tState[$ENGINE_HUD_TOP] = $tState[$ENGINE_LOGICAL_HEIGHT] - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE)
+    $tState[$ENGINE_WORLD_VIEW_HEIGHT] = Int(($tState[$ENGINE_HUD_TOP] + 20) / $WORLD_RENDER_SCALE)
+    $tState[$ENGINE_HUD_PRESENT_X] = 0
+    $tState[$ENGINE_HUD_PRESENT_Y] = $tState[$ENGINE_WINDOW_HEIGHT] - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE * $tState[$ENGINE_DISPLAY_SCALE])
+    $tState[$ENGINE_STATIC_CAMERA_X] = -100000
+    $tState[$ENGINE_STATIC_CAMERA_Y] = -100000
+
+    Return $tState
+EndFunc
+
+Func Camera_CreateState()
+    Local $tState[7]
+
+    $tState[$CAMERA_X] = 0
+    $tState[$CAMERA_Y] = 0
+    $tState[$CAMERA_TARGET_X] = 0
+    $tState[$CAMERA_TARGET_Y] = 0
+    $tState[$CAMERA_WORLD_WIDTH] = 1024
+    $tState[$CAMERA_WORLD_HEIGHT] = 576
+    $tState[$CAMERA_INTRO_TIMER] = TimerInit()
+
+    Return $tState
+EndFunc
+
+Func Scene_CreateState()
+    Local $tState[22]
+
+    $tState[$SCENE_WORLD_WIDTH] = 1024
+    $tState[$SCENE_WORLD_HEIGHT] = 576
+    $tState[$SCENE_ROOM_X] = 428
+    $tState[$SCENE_ROOM_Y] = 96
+    $tState[$SCENE_ROOM_WIDTH] = 354
+    $tState[$SCENE_ROOM_HEIGHT] = 199
+    $tState[$SCENE_ROOM_CENTER_X] = $tState[$SCENE_ROOM_X] + 177
+    $tState[$SCENE_ROOM_CENTER_Y] = $tState[$SCENE_ROOM_Y] + 104
+    $tState[$SCENE_PROF_X] = $tState[$SCENE_ROOM_X] + 40
+    $tState[$SCENE_PROF_Y] = $tState[$SCENE_ROOM_Y] + 112
+    ; Grid basis aligned to the reference classroom:
+    ; X axis = top-left -> bottom-right
+    ; Y axis = bottom-left -> top-right
+    ; Internal world coordinates are rendered at x2 on screen, so:
+    ; screen delta (28, 14) => logical delta (14, 7)
+    ; screen delta (56, -28) => logical delta (28, -14)
+    $tState[$SCENE_GRID_ORIGIN_X] = $tState[$SCENE_ROOM_X] + 114
+    $tState[$SCENE_GRID_ORIGIN_Y] = $tState[$SCENE_ROOM_Y] + 111
+    $tState[$SCENE_GRID_STEP_X] = 28
+    $tState[$SCENE_GRID_STEP_Y] = -14
+    $tState[$SCENE_COLUMN_STEP_X] = 14
+    $tState[$SCENE_COLUMN_STEP_Y] = 7
+    $tState[$SCENE_SELECTION_MODE] = 0
+    $tState[$SCENE_PROF_ANIM] = $JAMES_ANIM_IDLE
+    $tState[$SCENE_PROF_FRAME] = 0
+    $tState[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    $tState[$SCENE_PROF_FACING_BACK] = False
+    $tState[$SCENE_PROF_FLIP_X] = False
+
+    Return $tState
+EndFunc
+
+Func Game_Init()
+    _GDIPlus_Startup()
+    Game_SetTimerPrecision(True)
+    Game_CreateWindow()
+    Render_CreateTargets()
+    Render_LoadAssets()
+    Data_LoadReferenceData()
+    Scene_BuildClassroom()
+
+    $g_tCamera[$CAMERA_X] = 270
+    $g_tCamera[$CAMERA_Y] = 90
+    $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
+    $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
+    $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
+    Render_RebuildStaticScene()
+EndFunc
+
+Func Game_CreateWindow()
+    $g_tEngine[$ENGINE_GUI] = GUICreate($GAME_TITLE, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT])
+    GUISetBkColor(0x111116, $g_tEngine[$ENGINE_GUI])
+    GUIRegisterMsg($WM_ERASEBKGND, "Game_WMEraseBkgnd")
+    GUISetState(@SW_SHOW, $g_tEngine[$ENGINE_GUI])
+EndFunc
+
+Func Render_CreateTargets()
+    $g_tEngine[$ENGINE_PRESENT_GFX] = _GDIPlus_GraphicsCreateFromHWND($g_tEngine[$ENGINE_GUI])
+    $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
+    $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_LOGICAL_BITMAP])
+    $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
+    $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_PRESENT_GFX], 5)
+    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
+    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_STATIC_GFX], 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_PRESENT_GFX], 2)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_LOGICAL_GFX], 2)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_STATIC_GFX], 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_PRESENT_GFX], 0)
+    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
+    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_STATIC_GFX], 0)
+
+    $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    $g_hStringFormat = _GDIPlus_StringFormatCreate()
+EndFunc
+
+Func Render_LoadAssets()
+    $g_aAssets[$ASSET_BG_CLASSROOM] = Render_LoadImage("assets/images/classroom/bg_classroom1.png")
+    $g_aAssets[$ASSET_WALL_BOTTOM] = Render_LoadImage("assets/images/classroom/wall_bottom.png")
+    $g_aAssets[$ASSET_WALL_STREET] = Render_LoadImage("assets/images/classroom/wall_street2.png")
+    $g_aAssets[$ASSET_BG_STREET] = Render_LoadImage("assets/images/classroom/bg_street3.png")
+    $g_aAssets[$ASSET_SECRETARIAT] = Render_LoadImage("assets/images/other_rooms/secretariat2.png")
+    $g_aAssets[$ASSET_WALL_DOOR] = Render_LoadImage("assets/images/classroom/wall_door.png")
+    $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
+    $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
+    $g_aAssets[$ASSET_PLANISPHERE] = Render_LoadImage("assets/images/classroom/deco_planisphere.png")
+    $g_aAssets[$ASSET_ARMOIRE] = Render_LoadImage("assets/images/classroom/deco_armoire2.png")
+    $g_aAssets[$ASSET_TABLE] = Render_LoadImage("assets/images/classroom/table.png")
+    $g_aAssets[$ASSET_CHAIR] = Render_LoadImage("assets/images/classroom/chaise.png")
+    If $g_aAssets[$ASSET_CHAIR] <> 0 Then
+        ; Vertical flip so the chair matches the classroom perspective.
+        _GDIPlus_ImageRotateFlip($g_aAssets[$ASSET_CHAIR], 4)
+    EndIf
+    $g_aAssets[$ASSET_GLOBE_TABLE] = Render_LoadImage("assets/images/classroom/deco_table-globe.png")
+    $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
+    $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
+    $g_aAssets[$ASSET_HUD_OVER] = Render_LoadImage("assets/images/hud/hudOver.png")
+    $g_aAssets[$ASSET_PROF_BODY] = Render_LoadImage("assets/images/james/james.png")
+    If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then
+        $g_hJamesFlip = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PROF_BODY], $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
+    EndIf
+    $g_aAssets[$ASSET_PROF_HAT] = 0
+    $g_aAssets[$ASSET_STUDENT_SHEET] = Render_LoadImage("assets/images/students/characters.png")
+    $g_aAssets[$ASSET_STUDENT_LEGS] = Render_LoadImage("assets/images/students/legs.png")
+    $g_aAssets[$ASSET_STUDENT_TORSO] = Render_LoadImage("assets/images/students/torse.png")
+    $g_aAssets[$ASSET_STUDENT_HEAD] = Render_LoadImage("assets/images/students/head.png")
+    $g_aAssets[$ASSET_STUDENT_FOOT] = Render_LoadImage("assets/images/students/foot.png")
+    $g_aAssets[$ASSET_STUDENT_BAS] = Render_LoadImage("assets/images/students/bas.png")
+    $g_aAssets[$ASSET_STUDENT_HAIR] = Render_LoadImage("assets/images/students/cheveux.png")
+    $g_aAssets[$ASSET_STUDENT_TOPS] = Render_LoadImage("assets/images/students/hauts.png")
+    $g_aAssets[$ASSET_STUDENT_ARMS] = Render_LoadImage("assets/images/students/bras.png")
+    $g_aAssets[$ASSET_STUDENT_MOUTH] = Render_LoadImage("assets/images/students/bouche.png")
+    $g_aAssets[$ASSET_STUDENT_EYES] = Render_LoadImage("assets/images/students/yeux.png")
+    $g_aAssets[$ASSET_BAG_BLUE] = Render_LoadImage("assets/images/students/cartable/cartable-bleu.png")
+    $g_aAssets[$ASSET_BAG_MAUVE] = Render_LoadImage("assets/images/students/cartable/cartable-mauve.png")
+    $g_aAssets[$ASSET_BAG_RED] = Render_LoadImage("assets/images/students/cartable/cartable-rouge.png")
+    $g_aAssets[$ASSET_BAG_GREEN] = Render_LoadImage("assets/images/students/cartable/cartablevert.png")
+    $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
+    $g_aAssets[$ASSET_ICON_ITEM_1] = Render_LoadImage("assets/images/usables/eponge.png")
+    $g_aAssets[$ASSET_ICON_ITEM_2] = Render_LoadImage("assets/images/usables/bullet.png")
+    $g_aAssets[$ASSET_ICON_ITEM_3] = Render_LoadImage("assets/images/usables/bg_icons.png")
+    $g_aAssets[$ASSET_SKILL_0] = Render_LoadImage("assets/images/skills/0.png")
+    $g_aAssets[$ASSET_SKILL_1] = Render_LoadImage("assets/images/skills/1.png")
+    $g_aAssets[$ASSET_SKILL_2] = Render_LoadImage("assets/images/skills/2.png")
+    $g_aAssets[$ASSET_SKILL_3] = Render_LoadImage("assets/images/skills/3.png")
+    $g_aAssets[$ASSET_SKILL_4] = Render_LoadImage("assets/images/skills/4.png")
+    $g_aAssets[$ASSET_SKILL_5] = Render_LoadImage("assets/images/skills/5.png")
+    $g_aAssets[$ASSET_SKILL_6] = Render_LoadImage("assets/images/skills/6.png")
+EndFunc
+
+Func Render_LoadImage($sPath)
+    Local $sFullPath = Game_ProjectPath($sPath)
+    If Not FileExists($sFullPath) Then
+        Return 0
+    EndIf
+
+    Return _GDIPlus_ImageLoadFromFile($sFullPath)
+EndFunc
+
+Func Render_GetFont($iSize)
+    If $iSize < 1 Then
+        $iSize = 1
+    EndIf
+    If $iSize >= UBound($g_aFonts) Then
+        Return _GDIPlus_FontCreate($g_hFontFamily, $iSize, 0)
+    EndIf
+    If $g_aFonts[$iSize] = 0 Then
+        $g_aFonts[$iSize] = _GDIPlus_FontCreate($g_hFontFamily, $iSize, 0)
+    EndIf
+    Return $g_aFonts[$iSize]
+EndFunc
+
+Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcW, $iSrcH)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iTintR = BitAND(BitShift($iTintColor, 16), 0xFF)
+    Local $iTintG = BitAND(BitShift($iTintColor, 8), 0xFF)
+    Local $iTintB = BitAND($iTintColor, 0xFF)
+
+    For $y = 0 To $iSrcH - 1
+        For $x = 0 To $iSrcW - 1
+            Local $iPixel = _GDIPlus_BitmapGetPixel($g_aAssets[$iAsset], $iSrcX + $x, $iSrcY + $y)
+            Local $iA = BitAND(BitShift($iPixel, 24), 0xFF)
+            If $iA = 0 Then
+                ContinueLoop
+            EndIf
+
+            Local $iR = BitAND(BitShift($iPixel, 16), 0xFF)
+            Local $iG = BitAND(BitShift($iPixel, 8), 0xFF)
+            Local $iB = BitAND($iPixel, 0xFF)
+
+            $iR = Int(($iR * $iTintR) / 255)
+            $iG = Int(($iG * $iTintG) / 255)
+            $iB = Int(($iB * $iTintB) / 255)
+
+            Local $iNewColor = Dec(Hex($iA, 2) & Hex($iR, 2) & Hex($iG, 2) & Hex($iB, 2))
+            _GDIPlus_BitmapSetPixel($hBitmap, $x, $y, $iNewColor)
+        Next
+    Next
+
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight)
+    If $hSourceImage = 0 Then
+        Return 0
+    EndIf
+
+    Local $iSheetWidth = _GDIPlus_ImageGetWidth($hSourceImage)
+    Local $iSheetHeight = _GDIPlus_ImageGetHeight($hSourceImage)
+    If $iSheetWidth < 1 Or $iSheetHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    Local $iRows = Int($iSheetHeight / $iFrameHeight)
+    Local $iCols = Int($iSheetWidth / $iFrameWidth)
+
+    For $iRow = 0 To $iRows - 1
+        For $iCol = 0 To $iCols - 1
+            Local $iSrcX = $iCol * $iFrameWidth
+            Local $iSrcY = $iRow * $iFrameHeight
+            Local $iDstX = $iSrcX
+
+            _GDIPlus_GraphicsTranslateTransform($hGraphics, $iDstX + $iFrameWidth, 0)
+            _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSourceImage, $iSrcX, $iSrcY, $iFrameWidth, $iFrameHeight, 0, $iSrcY, $iFrameWidth, $iFrameHeight)
+            _GDIPlus_GraphicsResetTransform($hGraphics)
+        Next
+    Next
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    Return $hBitmap
+EndFunc
+
+Func Data_LoadReferenceData()
+    Data_LoadCharacters("docs/caracteres.csv")
+    Data_LoadSkills("docs/capacites.csv")
+EndFunc
+
+Func Data_LoadCharacters($sPath)
+    Local $aLines
+    If Not _FileReadToArray(Game_ProjectPath($sPath), $aLines) Then
+        Return
+    EndIf
+
+    ReDim $g_aCharacters[$aLines[0] - 1][2]
+    Local $iWrite = 0
+
+    For $i = 2 To $aLines[0]
+        Local $aCols = StringSplit($aLines[$i], ";", 2)
+        If UBound($aCols) >= 2 Then
+            $g_aCharacters[$iWrite][0] = $aCols[0]
+            $g_aCharacters[$iWrite][1] = $aCols[1]
+            $iWrite += 1
+        EndIf
+    Next
+
+    ReDim $g_aCharacters[$iWrite][2]
+EndFunc
+
+Func Data_LoadSkills($sPath)
+    Local $aLines
+    If Not _FileReadToArray(Game_ProjectPath($sPath), $aLines) Then
+        Return
+    EndIf
+
+    ReDim $g_aSkills[$aLines[0] - 1][3]
+    Local $iWrite = 0
+
+    For $i = 2 To $aLines[0]
+        Local $aCols = StringSplit($aLines[$i], ";", 2)
+        If UBound($aCols) >= 3 Then
+            $g_aSkills[$iWrite][0] = $aCols[0]
+            $g_aSkills[$iWrite][1] = $aCols[1]
+            $g_aSkills[$iWrite][2] = $aCols[2]
+            $iWrite += 1
+        EndIf
+    Next
+
+    ReDim $g_aSkills[$iWrite][3]
+EndFunc
+
+Func Scene_BuildClassroom()
+    Scene_GenerateTables()
+    Scene_GenerateStudents()
+    Student_BuildTintLayers()
+
+    $g_tCamera[$CAMERA_WORLD_WIDTH] = $g_tScene[$SCENE_WORLD_WIDTH]
+    $g_tCamera[$CAMERA_WORLD_HEIGHT] = $g_tScene[$SCENE_WORLD_HEIGHT]
+EndFunc
+
+Func Scene_GenerateTables()
+    ReDim $g_aTables[0][6]
+    Local $aSeatMask[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
+    Scene_GenerateSeatMask($aSeatMask)
+
+    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+            If $aSeatMask[$iRow][$iCol] Then
+                Scene_AddTableFixed($iRow, $iCol)
+            EndIf
+        Next
+    Next
+EndFunc
+
+Func Scene_GenerateSeatMask(ByRef $aSeatMask)
+    Local $aColumnPatterns[11] = [ _
+        "00XX0X00", _
+        "00X0XX00", _
+        "00XX0XX0", _
+        "0X0XX0X0", _
+        "XX0XX0XX", _
+        "XX0XX0X0", _
+        "X0XX0XX0", _
+        "0XXX0X00", _
+        "00X0XXX0", _
+        "0XXX0XX0", _
+        "0XX0XXX0" _
+    ]
+    Local $sPattern = $aColumnPatterns[Random(0, UBound($aColumnPatterns) - 1, 1)]
+
+    For $iTry = 0 To 32
+        For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+            For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+                $aSeatMask[$iRow][$iCol] = False
+            Next
+        Next
+
+        Local $iSingleTableColumns = 0
+
+        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+            If StringMid($sPattern, $iCol + 1, 1) <> "X" Then
+                ContinueLoop
+            EndIf
+
+            Local $iTableCount = Scene_RollColumnTableCount()
+            If $iTableCount = 1 Then
+                $iSingleTableColumns += 1
+            EndIf
+            Scene_ApplyColumnSeatMask($aSeatMask, $iCol, $iTableCount)
+        Next
+
+        If $iSingleTableColumns < 3 Then
+            Return
+        EndIf
+    Next
+
+    ; Fallback if all retries hit the mono-table constraint.
+    For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+        If StringMid($sPattern, $iCol + 1, 1) = "X" Then
+            Scene_ApplyColumnSeatMask($aSeatMask, $iCol, 2)
+        EndIf
+    Next
+EndFunc
+
+Func Scene_RollColumnTableCount()
+    Local $iRoll = Random(1, 100, 1)
+    If $iRoll <= 20 Then
+        Return 1
+    ElseIf $iRoll <= 75 Then
+        Return 2
+    EndIf
+    Return 3
+EndFunc
+
+Func Scene_ApplyColumnSeatMask(ByRef $aSeatMask, $iCol, $iTableCount)
+    Switch $iTableCount
+        Case 1
+            $aSeatMask[Random(0, $CLASSROOM_LAYOUT_ROWS - 1, 1)][$iCol] = True
+
+        Case 2
+            Local $iPair = Random(0, 2, 1)
+            Switch $iPair
+                Case 0
+                    $aSeatMask[0][$iCol] = True
+                    $aSeatMask[1][$iCol] = True
+                Case 1
+                    $aSeatMask[0][$iCol] = True
+                    $aSeatMask[2][$iCol] = True
+                Case 2
+                    $aSeatMask[1][$iCol] = True
+                    $aSeatMask[2][$iCol] = True
+            EndSwitch
+
+        Case Else
+            For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+                $aSeatMask[$iRow][$iCol] = True
+            Next
+    EndSwitch
+EndFunc
+
+Func Scene_AddTableFixed($iRow, $iCol)
+    Local $iSize = UBound($g_aTables)
+    ReDim $g_aTables[$iSize + 1][6]
+    Local $iWorldX = $g_tScene[$SCENE_GRID_ORIGIN_X] + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X])
+    Local $iWorldY = $g_tScene[$SCENE_GRID_ORIGIN_Y] + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y])
+
+    $g_aTables[$iSize][$TABLE_ACTIVE] = True
+    $g_aTables[$iSize][$TABLE_ROW] = $iRow
+    $g_aTables[$iSize][$TABLE_COL] = $iCol
+    $g_aTables[$iSize][$TABLE_WORLD_X] = $iWorldX - 16
+    $g_aTables[$iSize][$TABLE_WORLD_Y] = $iWorldY - 38
+    $g_aTables[$iSize][$TABLE_OCCUPANT] = -1
+EndFunc
+
+Func Scene_GenerateStudents()
+    Local $aNamePool = StringSplit("Agathe|Josephine|Nadia|Romain|Basile|Melissa|Lina|Hugo|Salome|Axel|Yanis|Chloe|Sofiane|Noemie|Luna|Malik", "|", 2)
+    Local $iStudentCount = UBound($g_aTables)
+    If UBound($g_aCharacters) = 0 Then
+        ReDim $g_aCharacters[3][2]
+        $g_aCharacters[0][0] = "Violent"
+        $g_aCharacters[0][1] = "Demenageur"
+        $g_aCharacters[1][0] = "Coeur tendre"
+        $g_aCharacters[1][1] = "Reconfort"
+        $g_aCharacters[2][0] = "Curieux"
+        $g_aCharacters[2][1] = "Gros cerveau"
+    EndIf
+    If $iStudentCount > 8 Then
+        $iStudentCount = 8
+    EndIf
+
+    ReDim $g_aStudents[$iStudentCount][25]
+
+    For $i = 0 To $iStudentCount - 1
+        Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
+        Local $sCharacter = $g_aCharacters[$iCharIndex][0]
+        Local $sSkill = $g_aCharacters[$iCharIndex][1]
+        Local $iSeatIndex = $i
+        Local $sSkillDesc = Data_GetSkillDescription($sSkill)
+
+        $g_aStudents[$i][$STUDENT_NAME] = $aNamePool[Mod($i, UBound($aNamePool))]
+        $g_aStudents[$i][$STUDENT_CHARACTER] = $sCharacter
+        $g_aStudents[$i][$STUDENT_SKILL] = $sSkill
+        $g_aStudents[$i][$STUDENT_SKILL_DESC] = $sSkillDesc
+        $g_aStudents[$i][$STUDENT_HP_MAX] = 20
+        $g_aStudents[$i][$STUDENT_HP] = Random(12, 20, 1)
+        $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = 5
+        $g_aStudents[$i][$STUDENT_BOREDOM] = Random(0, 4, 1)
+        $g_aStudents[$i][$STUDENT_STATE_ARROW] = Scene_RandomStateArrow()
+        $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
+        $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
+        $g_aStudents[$i][$STUDENT_WORLD_X] = $g_aTables[$iSeatIndex][$TABLE_WORLD_X] + 10
+        $g_aStudents[$i][$STUDENT_WORLD_Y] = $g_aTables[$iSeatIndex][$TABLE_WORLD_Y] - 10
+        $g_aStudents[$i][$STUDENT_SEATED] = True
+        $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
+        $g_aStudents[$i][$STUDENT_SEX] = Random(0, 1, 1)
+        $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
+        $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
+        $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, 14, 1)
+        $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
+        $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = Random(9, 19, 1)
+        $g_aStudents[$i][$STUDENT_EYES_ID] = Random(0, 14, 1)
+        $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = Student_RandomClothTint()
+        $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
+        $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
+
+        $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
+    Next
+EndFunc
+
+Func Student_RandomHairTint()
+    Local $aColors[8] = [0xFF22170F, 0xFF4A2B16, 0xFF6F4525, 0xFF8A5B2A, 0xFFB27A3A, 0xFFC9B16A, 0xFF5A221E, 0xFF2B2B30]
+    Return $aColors[Random(0, UBound($aColors) - 1, 1)]
+EndFunc
+
+Func Student_RandomClothTint()
+    Local $aColors[12] = [0xFF4C78D1, 0xFFD15A4C, 0xFF4FAF6B, 0xFFD1A84C, 0xFF8A62D1, 0xFF3AA7A3, 0xFFC46A9B, 0xFF5C7A8A, 0xFFB55A3C, 0xFF758C42, 0xFF6C5AAE, 0xFFB84F72]
+    Return $aColors[Random(0, UBound($aColors) - 1, 1)]
+EndFunc
+
+Func Student_BuildTintLayers()
+    Student_DisposeTintLayers()
+    ReDim $g_aStudentTintLayers[UBound($g_aStudents)][3]
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        Local $iSexRow = $g_aStudents[$i][$STUDENT_SEX]
+        $g_aStudentTintLayers[$i][0] = Render_CreateTintedLayer($ASSET_STUDENT_BAS, $g_aStudents[$i][$STUDENT_BOTTOM_ID] * 11, $iSexRow * 6, 11, 6, $g_aStudents[$i][$STUDENT_BOTTOM_TINT])
+        $g_aStudentTintLayers[$i][1] = Render_CreateTintedLayer($ASSET_STUDENT_TOPS, $g_aStudents[$i][$STUDENT_TOP_ID] * 13, $iSexRow * 11, 13, 11, $g_aStudents[$i][$STUDENT_TOP_TINT])
+        $g_aStudentTintLayers[$i][2] = Render_CreateTintedLayer($ASSET_STUDENT_HAIR, $g_aStudents[$i][$STUDENT_HAIR_ID] * 23, $iSexRow * 19, 23, 19, $g_aStudents[$i][$STUDENT_HAIR_TINT])
+    Next
+EndFunc
+
+Func Student_DisposeTintLayers()
+    For $i = 0 To UBound($g_aStudentTintLayers) - 1
+        For $j = 0 To 2
+            If $g_aStudentTintLayers[$i][$j] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aStudentTintLayers[$i][$j])
+            EndIf
+        Next
+    Next
+    ReDim $g_aStudentTintLayers[0][3]
+EndFunc
+
+Func Scene_RandomStateArrow()
+    Local $iRoll = Random(0, 100, 1)
+    If $iRoll < 25 Then
+        Return -1
+    ElseIf $iRoll > 75 Then
+        Return 1
+    EndIf
+    Return 0
+EndFunc
+
+Func Data_GetSkillDescription($sSkill)
+    For $i = 0 To UBound($g_aSkills) - 1
+        If $g_aSkills[$i][0] = $sSkill Then
+            Return $g_aSkills[$i][1]
+        EndIf
+    Next
+
+    Return ""
+EndFunc
+
+Func Game_Run()
+    While $g_tEngine[$ENGINE_RUNNING]
+        Local $hFrameTimer = TimerInit()
+
+        Input_Handle()
+        Game_Update()
+        Render_Frame()
+;~         Game_SyncFrame($hFrameTimer)
+    WEnd
+EndFunc
+
+Func Input_Handle()
+    Switch GUIGetMsg()
+        Case $GUI_EVENT_CLOSE
+            $g_tEngine[$ENGINE_RUNNING] = False
+    EndSwitch
+
+    Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
+    If IsArray($aCursor) Then
+        $g_tEngine[$ENGINE_MOUSE_X] = Int($aCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
+        $g_tEngine[$ENGINE_MOUSE_Y] = Int($aCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
+        Local $bLeftDown = ($aCursor[2] <> 0)
+        Local $bLeftPressed = ($bLeftDown And Not $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN])
+        $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = $bLeftDown
+
+        If _IsPressed("1B") Then
+            $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+        EndIf
+
+        $g_tScene[$SCENE_SELECTION_MODE] = 0
+        If _IsPressed("10") Then
+            $g_tScene[$SCENE_SELECTION_MODE] = 1
+        EndIf
+
+        $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+
+        If $bLeftPressed Then
+            If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
+            Else
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            EndIf
+        EndIf
+    EndIf
+EndFunc
+
+Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
+    For $i = UBound($g_aStudents) - 1 To 0 Step -1
+        Local $iScreenX = Int($g_aStudents[$i][$STUDENT_WORLD_X] - $g_tCamera[$CAMERA_X])
+        Local $iScreenY = Int($g_aStudents[$i][$STUDENT_WORLD_Y] - $g_tCamera[$CAMERA_Y])
+
+        If $iMouseX >= $iScreenX And $iMouseX <= $iScreenX + Render_ScaledSize(12) And $iMouseY >= $iScreenY And $iMouseY <= $iScreenY + Render_ScaledSize(22) Then
+            Return $i
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func Game_Update()
+    $g_tEngine[$ENGINE_DELTA_MS] = TimerDiff($g_tEngine[$ENGINE_FRAME_TIMER])
+    $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
+
+    $g_tEngine[$ENGINE_FRAME_COUNTER] += 1
+    If TimerDiff($g_tEngine[$ENGINE_FPS_TIMER]) >= 1000 Then
+        $g_tEngine[$ENGINE_LAST_FPS] = $g_tEngine[$ENGINE_FRAME_COUNTER]
+        $g_tEngine[$ENGINE_FRAME_COUNTER] = 0
+        $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
+    EndIf
+
+    Teacher_Update()
+    Camera_Update()
+EndFunc
+
+Func Teacher_Update()
+    Local $iMoveX = 0
+    Local $iMoveY = 0
+    Local $iSpeed = 1
+
+    If _IsPressed("25") Then
+        $iMoveX -= $iSpeed
+        $g_tScene[$SCENE_PROF_FLIP_X] = True
+    EndIf
+    If _IsPressed("27") Then
+        $iMoveX += $iSpeed
+        $g_tScene[$SCENE_PROF_FLIP_X] = False
+    EndIf
+    If _IsPressed("26") Then
+        $iMoveY -= $iSpeed
+        $g_tScene[$SCENE_PROF_FACING_BACK] = True
+    EndIf
+    If _IsPressed("28") Then
+        $iMoveY += $iSpeed
+        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_X] += $iMoveX
+    $g_tScene[$SCENE_PROF_Y] += $iMoveY
+
+    If $g_tScene[$SCENE_PROF_X] < 0 Then
+        $g_tScene[$SCENE_PROF_X] = 0
+    EndIf
+    If $g_tScene[$SCENE_PROF_Y] < 0 Then
+        $g_tScene[$SCENE_PROF_Y] = 0
+    EndIf
+    If $g_tScene[$SCENE_PROF_X] > $g_tScene[$SCENE_WORLD_WIDTH] - $JAMES_FRAME_WIDTH Then
+        $g_tScene[$SCENE_PROF_X] = $g_tScene[$SCENE_WORLD_WIDTH] - $JAMES_FRAME_WIDTH
+    EndIf
+    If $g_tScene[$SCENE_PROF_Y] > $g_tScene[$SCENE_WORLD_HEIGHT] - $JAMES_FRAME_HEIGHT Then
+        $g_tScene[$SCENE_PROF_Y] = $g_tScene[$SCENE_WORLD_HEIGHT] - $JAMES_FRAME_HEIGHT
+    EndIf
+
+    Local $iNextAnim = $JAMES_ANIM_IDLE
+    If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+        $iNextAnim = $JAMES_ANIM_STAND_BACK
+    EndIf
+
+    If $iMoveX <> 0 Or $iMoveY <> 0 Then
+        If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+            $iNextAnim = $JAMES_ANIM_WALK_BACK
+        Else
+            $iNextAnim = $JAMES_ANIM_WALK_FACE
+        EndIf
+    EndIf
+
+    If _IsPressed("20") Then
+        $iNextAnim = $JAMES_ANIM_POINT
+    ElseIf _IsPressed("11") Then
+        $iNextAnim = $JAMES_ANIM_STOP
+    ElseIf _IsPressed("54") Then
+        $iNextAnim = $JAMES_ANIM_PHONE
+    EndIf
+
+    Teacher_SetAnimation($iNextAnim)
+    Teacher_UpdateAnimationFrame()
+EndFunc
+
+Func Teacher_SetAnimation($iAnim)
+    If $g_tScene[$SCENE_PROF_ANIM] = $iAnim Then
+        Return
+    EndIf
+
+    $g_tScene[$SCENE_PROF_ANIM] = $iAnim
+    $g_tScene[$SCENE_PROF_FRAME] = 0
+    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+EndFunc
+
+Func Teacher_UpdateAnimationFrame()
+    Local $iFrameCount = Teacher_GetAnimationFrameCount($g_tScene[$SCENE_PROF_ANIM])
+    If $iFrameCount <= 1 Then
+        $g_tScene[$SCENE_PROF_FRAME] = 0
+        Return
+    EndIf
+
+    Local $iFrameMs = 120
+    If $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_IDLE Then
+        $iFrameMs = 160
+    ElseIf $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PHONE Then
+        $iFrameMs = 90
+    EndIf
+
+    If TimerDiff($g_tScene[$SCENE_PROF_ANIM_TIMER]) < $iFrameMs Then
+        Return
+    EndIf
+
+    $g_tScene[$SCENE_PROF_FRAME] = Mod($g_tScene[$SCENE_PROF_FRAME] + 1, $iFrameCount)
+    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+EndFunc
+
+Func Teacher_GetAnimationFrameCount($iAnim)
+    If $iAnim < 0 Or $iAnim >= UBound($g_aJamesFrameCounts) Then
+        Return 1
+    EndIf
+    Return $g_aJamesFrameCounts[$iAnim]
+EndFunc
+
+Func Camera_Update()
+    Local $iIntroMs = TimerDiff($g_tCamera[$CAMERA_INTRO_TIMER])
+    If $iIntroMs < 0 Then
+        $g_tCamera[$CAMERA_TARGET_X] = $g_tScene[$SCENE_PROF_X] - 70
+        $g_tCamera[$CAMERA_TARGET_Y] = $g_tScene[$SCENE_PROF_Y] - 65
+    Else
+        $g_tCamera[$CAMERA_TARGET_X] = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE) / 2) + 12
+        $g_tCamera[$CAMERA_TARGET_Y] = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
+    EndIf
+
+    $g_tCamera[$CAMERA_X] += ($g_tCamera[$CAMERA_TARGET_X] - $g_tCamera[$CAMERA_X]) * 0.11
+    $g_tCamera[$CAMERA_Y] += ($g_tCamera[$CAMERA_TARGET_Y] - $g_tCamera[$CAMERA_Y]) * 0.11
+
+    If $g_tCamera[$CAMERA_X] < 0 Then
+        $g_tCamera[$CAMERA_X] = 0
+    EndIf
+    If $g_tCamera[$CAMERA_Y] < 0 Then
+        $g_tCamera[$CAMERA_Y] = 0
+    EndIf
+    If $g_tCamera[$CAMERA_X] > $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE) Then
+        $g_tCamera[$CAMERA_X] = $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE)
+    EndIf
+    If $g_tCamera[$CAMERA_Y] > $g_tCamera[$CAMERA_WORLD_HEIGHT] - $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] Then
+        $g_tCamera[$CAMERA_Y] = $g_tCamera[$CAMERA_WORLD_HEIGHT] - $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT]
+    EndIf
+EndFunc
+
+Func Render_Frame()
+    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], 0xFF13131B)
+
+    Render_DrawScene()
+    Render_DrawHud()
+    Render_DrawOverlays()
+    Render_Present()
+EndFunc
+
+Func Render_DrawScene()
+    Render_DrawStaticScene()
+    Render_DrawChairs()
+    Render_DrawStudentsLower()
+    Render_DrawTablesTop()
+    Render_DrawGridSelection()
+    Render_DrawTeacher()
+    Render_DrawStudentsUpper()
+EndFunc
+
+Func Render_RebuildStaticScene()
+    If $g_tEngine[$ENGINE_STATIC_GFX] = 0 Then
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], 0xFF13131B)
+    Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
+    Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
+    $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Int($g_tCamera[$CAMERA_X])
+    $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Int($g_tCamera[$CAMERA_Y])
+EndFunc
+
+Func Render_DrawStaticScene()
+    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Int($g_tCamera[$CAMERA_X]) Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Int($g_tCamera[$CAMERA_Y]) Then
+        Render_RebuildStaticScene()
+    EndIf
+
+    If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
+        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], 0, 0)
+        Return
+    EndIf
+
+    Render_DrawWorldBackdrop()
+    Render_DrawRooms()
+EndFunc
+
+Func Render_DrawWorldBackdrop()
+    Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+EndFunc
+
+Func Render_DrawWorldBackdropToGraphics($hGraphics)
+    Local $hBrush = Render_CreateSolidBrush(0xFF21252F)
+    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT], $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_DrawRooms()
+    Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
+EndFunc
+
+Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
+    Local $iRoomX = $g_tScene[$SCENE_ROOM_X]
+    Local $iRoomY = $g_tScene[$SCENE_ROOM_Y]
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM, $iRoomX, $iRoomY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 87)
+
+;~     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_DOOR, 154, 244)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoomX, $iRoomY)
+
+
+    ; Static decor behind the tactical entities.
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 20, $iRoomY + 86)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 28)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 37, $iRoomY + 88)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 245, $iRoomY + 31)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 180, $iRoomY + 146)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 130)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 33)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoomX - 91, $iRoomY + 31)
+
+    If $bIncludeDynamicTables Then
+        Render_DrawChairs()
+        Render_DrawTablesTop()
+    EndIf
+EndFunc
+
+Func Render_DrawChairs()
+    Render_DrawChairsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+EndFunc
+
+Func Render_DrawChairsToGraphics($hGraphics)
+    For $i = 0 To UBound($g_aTables) - 1
+        Local $iX = $g_aTables[$i][$TABLE_WORLD_X]
+        Local $iY = $g_aTables[$i][$TABLE_WORLD_Y]
+
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iX + 11, $iY - 6)
+    Next
+EndFunc
+
+Func Render_DrawTablesTop()
+    Render_DrawTablesTopToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+EndFunc
+
+Func Render_DrawTablesTopToGraphics($hGraphics)
+    For $i = 0 To UBound($g_aTables) - 1
+        Local $iX = $g_aTables[$i][$TABLE_WORLD_X]
+        Local $iY = $g_aTables[$i][$TABLE_WORLD_Y]
+
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE, $iX, $iY)
+        If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
+            Render_DrawStudentBagToGraphics($hGraphics, $iX + 15, $iY + 11, $g_aTables[$i][$TABLE_OCCUPANT])
+        EndIf
+    Next
+EndFunc
+
+Func Render_DrawBagMarker($iWorldX, $iWorldY)
+    Render_DrawBagMarkerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iWorldX, $iWorldY)
+EndFunc
+
+Func Render_DrawBagMarkerToGraphics($hGraphics, $iWorldX, $iWorldY)
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $hBrush = Render_CreateSolidBrush(0xFF8248D2)
+    _GDIPlus_GraphicsFillEllipse($hGraphics, $iScreenX, $iScreenY, Render_ScaledSize(6), Render_ScaledSize(4), $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_DrawStudentBagToGraphics($hGraphics, $iWorldX, $iWorldY, $iStudentIndex)
+    Local $aBagAssets[4] = [$ASSET_BAG_BLUE, $ASSET_BAG_MAUVE, $ASSET_BAG_RED, $ASSET_BAG_GREEN]
+    Local $iAsset = $aBagAssets[Mod($iStudentIndex, 4)]
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+EndFunc
+
+Func Render_DrawTeacher()
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X])
+EndFunc
+
+Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = False)
+    If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
+        Return
+    EndIf
+
+    Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+    If $iFrameCount < 1 Then
+        $iFrameCount = 1
+    EndIf
+    If $iFrame < 0 Or $iFrame >= $iFrameCount Then
+        $iFrame = 0
+    EndIf
+
+    Local $iSrcX = $iFrame * $JAMES_FRAME_WIDTH
+    Local $iSrcY = $iAnim * $JAMES_FRAME_HEIGHT
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
+    Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
+    Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
+
+    If $bFlipX And $g_hJamesFlip <> 0 Then
+        $hTeacherImage = $g_hJamesFlip
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+EndFunc
+
+Func Render_DrawStudentsLower()
+    For $i = 0 To UBound($g_aStudents) - 1
+        Render_DrawStudentLower($i)
+    Next
+EndFunc
+
+Func Render_DrawStudentsUpper()
+    For $i = 0 To UBound($g_aStudents) - 1
+        Render_DrawStudentUpper($i)
+    Next
+EndFunc
+
+Func Render_DrawStudentLower($iIndex)
+    Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
+    Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
+
+    Render_DrawStudentCompositeLower($iIndex, $iX, $iY)
+EndFunc
+
+Func Render_DrawStudentUpper($iIndex)
+    Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
+    Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
+
+    Render_DrawStudentBars($iIndex, $iX - Render_ScaledSize(2), $iY - Render_ScaledSize(8))
+    Render_DrawStudentCompositeUpper($iIndex, $iX, $iY)
+EndFunc
+
+Func Render_DrawStudentCompositeLower($iIndex, $iDstX, $iDstY)
+    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
+    Local $iFootFrame = 0
+    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
+        $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
+    EndIf
+
+    Render_DrawStudentLayer($ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
+    Render_DrawStudentLayer($ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(10))
+    Render_DrawStudentBitmapLayer($g_aStudentTintLayers[$iIndex][1], $iDstX + Render_ScaledOffset(0), $iDstY + Render_ScaledOffset(9))
+    Render_DrawStudentBitmapLayer($g_aStudentTintLayers[$iIndex][0], $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(15))
+    Render_DrawStudentLayer($ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
+EndFunc
+
+Func Render_DrawStudentCompositeUpper($iIndex, $iDstX, $iDstY)
+    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
+
+    Render_DrawStudentLayer($ASSET_STUDENT_ARMS, 8 * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
+    Render_DrawStudentLayer($ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX + Render_ScaledSize(0)-1, $iDstY + Render_ScaledSize(0)-1)
+	Render_DrawStudentLayer($ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(3))
+    Render_DrawStudentLayer($ASSET_STUDENT_MOUTH, $g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID] * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
+    Render_DrawStudentBitmapLayer($g_aStudentTintLayers[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
+EndFunc
+
+Func Render_DrawStudentLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
+EndFunc
+
+Func Render_DrawStudentBitmapLayer($hBitmap, $iDstX, $iDstY)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $iWidth = _GDIPlus_ImageGetWidth($hBitmap)
+    Local $iHeight = _GDIPlus_ImageGetHeight($hBitmap)
+    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hBitmap, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))
+EndFunc
+
+Func Student_GetSpriteRect($iSpriteId, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    Local $aX[8] = [287, 300, 313, 326, 339, 352, 365, 378]
+
+    $iSpriteId = Mod($iSpriteId, 8)
+    $iX = $aX[$iSpriteId]
+    $iY = 371
+    $iW = 12
+    $iH = 20
+EndFunc
+
+Func Render_DrawStudentBars($iIndex, $iX, $iY)
+    Local $iHpWidth = Render_ScaledSize(10)
+    Local $iBoredomWidth = Render_ScaledSize(10)
+    Local $nHpRatio = $g_aStudents[$iIndex][$STUDENT_HP] / $g_aStudents[$iIndex][$STUDENT_HP_MAX]
+    Local $nBoredomRatio = $g_aStudents[$iIndex][$STUDENT_BOREDOM] / $g_aStudents[$iIndex][$STUDENT_BOREDOM_MAX]
+    Local $hBrushBack = Render_CreateSolidBrush(0xFF2B0F18)
+    Local $hBrushHp = Render_CreateSolidBrush(0xFFE53C61)
+    Local $hBrushShield = Render_CreateSolidBrush(0xFFF5F5F5)
+
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, $iHpWidth, Render_ScaledSize(3), $hBrushBack)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, Int($iHpWidth * $nHpRatio), Render_ScaledSize(3), $hBrushHp)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(4), $iBoredomWidth, Render_ScaledSize(2), $hBrushBack)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(4), Int($iBoredomWidth * $nBoredomRatio), Render_ScaledSize(2), $hBrushShield)
+
+    _GDIPlus_BrushDispose($hBrushShield)
+    _GDIPlus_BrushDispose($hBrushHp)
+    _GDIPlus_BrushDispose($hBrushBack)
+
+    If $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] <> 0 Then
+        Render_DrawStateArrow($iX + Render_ScaledSize(11), $iY - Render_ScaledSize(1), $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] > 0)
+    EndIf
+EndFunc
+
+Func Render_DrawStateArrow($iX, $iY, $bPositive)
+    Local $iColor = 0xFFFF5252
+    If $bPositive Then
+        $iColor = 0xFF6DDC6D
+    EndIf
+
+    Local $hPen = _GDIPlus_PenCreate($iColor, 1)
+    If $bPositive Then
+        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(4), $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(1), $hPen)
+        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(1), $iX + Render_ScaledSize(6), $iY + Render_ScaledSize(4), $hPen)
+        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(1), $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(6), $hPen)
+    Else
+        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(2), $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(5), $hPen)
+        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(5), $iX + Render_ScaledSize(6), $iY + Render_ScaledSize(2), $hPen)
+        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY, $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(5), $hPen)
+    EndIf
+    _GDIPlus_PenDispose($hPen)
+EndFunc
+
+Func Render_DrawGridSelection()
+    If $g_tEngine[$ENGINE_HOVER_STUDENT] < 0 Then
+        Return
+    EndIf
+
+    Local $iStudent = $g_tEngine[$ENGINE_HOVER_STUDENT]
+    If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
+        Local $iCol = $g_aStudents[$iStudent][$STUDENT_COL]
+        For $iRow = 0 To 2
+            Render_DrawGridCell($iRow, $iCol, 0xFFF9F1D5)
+        Next
+    Else
+        Render_DrawGridCell($g_aStudents[$iStudent][$STUDENT_ROW], $g_aStudents[$iStudent][$STUDENT_COL], 0xFFF9F1D5)
+    EndIf
+EndFunc
+
+Func Render_DrawGridCell($iRow, $iCol, $iColor)
+    Local $iWorldX = 0
+    Local $iWorldY = 0
+    If Not Scene_GetTableWorldPosition($iRow, $iCol, $iWorldX, $iWorldY) Then
+        Return
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $hPen = _GDIPlus_PenCreate($iColor, 1)
+
+    _GDIPlus_GraphicsDrawRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iScreenX + Render_ScaledSize(2), $iScreenY + Render_ScaledSize(6), Render_ScaledSize(18), Render_ScaledSize(9), $hPen)
+    _GDIPlus_PenDispose($hPen)
+EndFunc
+
+Func Scene_GetTableWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
+    For $i = 0 To UBound($g_aTables) - 1
+        If $g_aTables[$i][$TABLE_ROW] = $iRow And $g_aTables[$i][$TABLE_COL] = $iCol Then
+            $iWorldX = $g_aTables[$i][$TABLE_WORLD_X]
+            $iWorldY = $g_aTables[$i][$TABLE_WORLD_Y]
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+Func Render_DrawHud()
+    Local $iHudY = $g_tEngine[$ENGINE_HUD_TOP]
+    Render_DrawAssetScreen($ASSET_HUD, 0, $iHudY, $HUD_LOGICAL_SCALE)
+    Render_DrawHudIcons($iHudY)
+    Render_DrawAssetScreen($ASSET_HUD_OVER, 0, $iHudY, $HUD_LOGICAL_SCALE)
+    Render_DrawHudCounters($iHudY)
+EndFunc
+
+Func Render_DrawHudIcons($iHudY)
+    Local $aSkillSlots[7][2] = [[114, 10], [141, 10], [168, 10], [195, 10], [222, 10], [249, 10], [276, 10]]
+    Local $aItemSlots[4][2] = [[125, 44], [152, 44], [179, 44], [206, 44]]
+    Local $aSkillAssets[7] = [$ASSET_SKILL_0, $ASSET_SKILL_1, $ASSET_SKILL_2, $ASSET_SKILL_3, $ASSET_SKILL_4, $ASSET_SKILL_5, $ASSET_SKILL_6]
+    Local $aItemAssets[4] = [$ASSET_ICON_ITEM_0, $ASSET_ICON_ITEM_1, $ASSET_ICON_ITEM_2, $ASSET_ICON_ITEM_3]
+
+    For $i = 0 To 6
+        If $g_aAssets[$aSkillAssets[$i]] <> 0 Then
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$i]], Render_HudScaled($aSkillSlots[$i][0]), $iHudY + Render_HudScaled($aSkillSlots[$i][1]), Render_HudScaled(20), Render_HudScaled(20))
+        EndIf
+    Next
+
+    For $i = 0 To 3
+        If $g_aAssets[$aItemAssets[$i]] <> 0 Then
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aItemAssets[$i]], Render_HudScaled($aItemSlots[$i][0]), $iHudY + Render_HudScaled($aItemSlots[$i][1]), Render_HudScaled(20), Render_HudScaled(20))
+        EndIf
+    Next
+EndFunc
+
+Func Render_DrawHudCounters($iHudY)
+    Local $sLeft = "32"
+    Local $sRight = "11"
+
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLeft, Render_HudScaled(24), $iHudY + Render_HudScaled(53), Render_HudScaled(10), 0xFFF2F2F2)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sRight, Render_HudScaled(313), $iHudY + Render_HudScaled(53), Render_HudScaled(10), 0xFFF2F2F2)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "SHIFT: colonne", Render_HudScaled(130), $iHudY + Render_HudScaled(69), Render_HudScaled(7), 0xFF8C92A4)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "FPS " & $g_tEngine[$ENGINE_LAST_FPS], 282, 4, 7, 0xFFC9CEDA)
+EndFunc
+
+Func Render_DrawOverlays()
+    If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
+        Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
+    ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+        Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
+    EndIf
+EndFunc
+
+Func Render_DrawHoverCard($iStudent)
+    Local $hBrushPanel = Render_CreateSolidBrush(0xDD20190F)
+    Local $hBrushBarBack = Render_CreateSolidBrush(0x88321C1F)
+    Local $hBrushHp = Render_CreateSolidBrush(0xFFE53C61)
+    Local $hBrushShield = Render_CreateSolidBrush(0xFFF7F7F7)
+
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 0, 0, 136, 40, $hBrushPanel)
+    Render_DrawStudentFallbackPresent($iStudent, 4, 7)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_NAME], 26, 3, 9, 0xFFF4F2DD)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_HP] & "/" & $g_aStudents[$iStudent][$STUDENT_HP_MAX], 113, 3, 8, 0xFFF3F3F3)
+
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 16, 34, 4, $hBrushBarBack)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 16, Int(34 * ($g_aStudents[$iStudent][$STUDENT_HP] / $g_aStudents[$iStudent][$STUDENT_HP_MAX])), 4, $hBrushHp)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 23, 34, 3, $hBrushBarBack)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 23, Int(34 * ($g_aStudents[$iStudent][$STUDENT_BOREDOM] / $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX])), 3, $hBrushShield)
+
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-gauche : details", 10, 30, 7, 0xFFD2C7AC)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL], 104, 30, 7, 0xFFE5C73B)
+
+    _GDIPlus_BrushDispose($hBrushShield)
+    _GDIPlus_BrushDispose($hBrushHp)
+    _GDIPlus_BrushDispose($hBrushBarBack)
+    _GDIPlus_BrushDispose($hBrushPanel)
+EndFunc
+
+Func Render_DrawDetailOverlay($iStudent)
+    Local $hBrushShade = Render_CreateSolidBrush(0xB0000000)
+    Local $hBrushPanel = Render_CreateSolidBrush(0xE0101014)
+    Local $hPenBorder = _GDIPlus_PenCreate(0xFFFFA31A, 2)
+
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrushShade)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 8, 8, 324, 176, $hBrushPanel)
+    _GDIPlus_GraphicsDrawRect($g_tEngine[$ENGINE_LOGICAL_GFX], 8, 8, 324, 176, $hPenBorder)
+
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_NAME], 16, 16, 18, 0xFF9DCCFF)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Note  " & $g_aStudents[$iStudent][$STUDENT_HP] & "/" & $g_aStudents[$iStudent][$STUDENT_HP_MAX], 16, 38, 10, 0xFFBFC7D7)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Caractere : " & $g_aStudents[$iStudent][$STUDENT_CHARACTER], 16, 62, 10, 0xFFEEEEEE)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Betise : " & (5 - $g_aStudents[$iStudent][$STUDENT_BOREDOM]), 16, 76, 10, 0xFFFFE6A2)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Ennui : " & $g_aStudents[$iStudent][$STUDENT_BOREDOM] & "/" & $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 16, 90, 10, 0xFFF7F7F7)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL], 28, 126, 18, 0xFFF19B2C)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, 148, 10, 0xFFDD9150)
+
+    If $g_aAssets[$ASSET_SKILL_1] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_SKILL_1], 16, 120, 20, 20)
+    EndIf
+    Render_DrawStudentFallbackPresent($iStudent, 224, 58)
+
+    _GDIPlus_PenDispose($hPenBorder)
+    _GDIPlus_BrushDispose($hBrushPanel)
+    _GDIPlus_BrushDispose($hBrushShade)
+EndFunc
+
+Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor)
+    If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
+        Return
+    EndIf
+    Local $hFont = Render_GetFont($iSize)
+    If $hFont = 0 Then
+        Return
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, 320, 40)
+
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
+
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_DrawStudentFallbackPresent($iIndex, $iDstX, $iDstY)
+    Local $aAccent[8] = [0xFF5E9CF5, 0xFFF28C42, 0xFFE95C89, 0xFF7DDB7A, 0xFFC968F4, 0xFFF0D14A, 0xFF55D0D6, 0xFFE06A5F]
+    Local $hBrushBody = Render_CreateSolidBrush(0xFF8D5A3A)
+    Local $hBrushHead = Render_CreateSolidBrush(0xFFD9A57D)
+    Local $hBrushAccent = Render_CreateSolidBrush($aAccent[Mod($g_aStudents[$iIndex][$STUDENT_SPRITE_ID], 8)])
+
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 3, $iDstY + 8, 6, 10, $hBrushBody)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 4, $iDstY + 18, 1, 4, $hBrushBody)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 7, $iDstY + 18, 1, 4, $hBrushBody)
+    _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 2, $iDstY + 1, 8, 8, $hBrushHead)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 2, $iDstY + 10, 8, 2, $hBrushAccent)
+
+    _GDIPlus_BrushDispose($hBrushAccent)
+    _GDIPlus_BrushDispose($hBrushHead)
+    _GDIPlus_BrushDispose($hBrushBody)
+EndFunc
+
+Func Render_DrawAssetWorld($iAsset, $iWorldX, $iWorldY)
+    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iWorldX, $iWorldY)
+EndFunc
+
+Func Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iScreenX, $iScreenY, $WORLD_RENDER_SCALE)
+EndFunc
+
+Func Render_DrawAssetScreen($iAsset, $iX, $iY, $nZoom = 1)
+    Render_DrawAssetScreenToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iX, $iY, $nZoom)
+EndFunc
+
+Func Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX, $iY, $nZoom = 1)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+    Local $iWidth = $g_aAssetWidths[$iAsset]
+    Local $iHeight = $g_aAssetHeights[$iAsset]
+    If $iWidth <= 0 Or $iHeight <= 0 Then
+        $iWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
+        $iHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
+        $g_aAssetWidths[$iAsset] = $iWidth
+        $g_aAssetHeights[$iAsset] = $iHeight
+    EndIf
+    Local $iDrawWidth = Int($iWidth * $nZoom)
+    Local $iDrawHeight = Int($iHeight * $nZoom)
+
+    If $iDrawWidth < 1 Then
+        $iDrawWidth = 1
+    EndIf
+    If $iDrawHeight < 1 Then
+        $iDrawHeight = 1
+    EndIf
+
+    If $nZoom = 1 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iAsset], $iX, $iY)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDrawWidth, $iDrawHeight)
+EndFunc
+
+Func Render_CreateSolidBrush($iColor)
+    Return _GDIPlus_BrushCreateSolid($iColor)
+EndFunc
+
+Func Game_ProjectPath($sRelativePath)
+    Return @ScriptDir & "\..\\" & StringReplace($sRelativePath, "/", "\")
+EndFunc
+
+Func Render_WorldToScreenX($iWorldX)
+    Return Int(($iWorldX - $g_tCamera[$CAMERA_X]) * $WORLD_RENDER_SCALE)
+EndFunc
+
+Func Render_WorldToScreenY($iWorldY)
+    Return Int(($iWorldY - $g_tCamera[$CAMERA_Y]) * $WORLD_RENDER_SCALE)
+EndFunc
+
+Func Render_ScaledSize($iValue)
+    Local $iScaled = Int($iValue * $WORLD_RENDER_SCALE)
+    If $iScaled < 1 Then
+        Return 1
+    EndIf
+    Return $iScaled
+EndFunc
+
+Func Render_ScaledOffset($iValue)
+    Return Int($iValue * $WORLD_RENDER_SCALE)
+EndFunc
+
+Func Render_HudScaled($iValue)
+    Local $iScaled = Int($iValue * $HUD_LOGICAL_SCALE)
+    If $iScaled < 1 Then
+        Return 1
+    EndIf
+    Return $iScaled
+EndFunc
+
+Func Render_Present()
+    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_PRESENT_GFX], $g_tEngine[$ENGINE_LOGICAL_BITMAP], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT])
+EndFunc
+
+Func Game_WMEraseBkgnd($hWnd, $iMsg, $wParam, $lParam)
+    Return 1
+EndFunc
+
+Func Game_SyncFrame($hFrameTimer)
+    Local $iElapsed = TimerDiff($hFrameTimer)
+    Local $iSleep = Floor($GAME_FRAME_MS - $iElapsed)
+
+    If $iSleep > 0 Then
+        Sleep($iSleep)
+    EndIf
+EndFunc
+
+Func Game_Shutdown()
+    Student_DisposeTintLayers()
+
+    For $i = 0 To UBound($g_aFonts) - 1
+        If $g_aFonts[$i] <> 0 Then
+            _GDIPlus_FontDispose($g_aFonts[$i])
+        EndIf
+    Next
+    If $g_hStringFormat <> 0 Then
+        _GDIPlus_StringFormatDispose($g_hStringFormat)
+    EndIf
+    If $g_hFontFamily <> 0 Then
+        _GDIPlus_FontFamilyDispose($g_hFontFamily)
+    EndIf
+    If $g_hJamesFlip <> 0 Then
+        _GDIPlus_ImageDispose($g_hJamesFlip)
+    EndIf
+
+    For $i = 0 To UBound($g_aAssets) - 1
+        If $g_aAssets[$i] <> 0 Then
+            $g_aAssetWidths[$i] = 0
+            $g_aAssetHeights[$i] = 0
+            _GDIPlus_ImageDispose($g_aAssets[$i])
+        EndIf
+    Next
+
+    If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
+        _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
+    If $g_tEngine[$ENGINE_STATIC_GFX] <> 0 Then
+        _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_STATIC_GFX])
+    EndIf
+    If $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
+        _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_LOGICAL_BITMAP])
+    EndIf
+    If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
+        _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_STATIC_BITMAP])
+    EndIf
+    If $g_tEngine[$ENGINE_PRESENT_GFX] <> 0 Then
+        _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_PRESENT_GFX])
+    EndIf
+
+    _GDIPlus_Shutdown()
+    Game_SetTimerPrecision(False)
+
+    If $g_tEngine[$ENGINE_GUI] <> 0 Then
+        GUIDelete($g_tEngine[$ENGINE_GUI])
+    EndIf
+EndFunc
+
+Func Game_SetTimerPrecision($bEnable)
+    If $bEnable Then
+        DllCall("winmm.dll", "uint", "timeBeginPeriod", "uint", 1)
+    Else
+        DllCall("winmm.dll", "uint", "timeEndPeriod", "uint", 1)
+    EndIf
+EndFunc

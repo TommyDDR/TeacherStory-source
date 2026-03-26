@@ -1,0 +1,29 @@
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editor / IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Temp / logs
+*.log
+*.tmp
+*.temp
+*.bak
+*.old
+
+# AutoIt generated / compiled
+*.a3x
+*.exe
+*.obj
+
+# Test / local exports
+*.zip
+*.7z
+
+# Python cache if helper scripts appear later
+__pycache__/
+*.pyc
