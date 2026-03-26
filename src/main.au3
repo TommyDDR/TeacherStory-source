@@ -98,7 +98,8 @@ Global Enum _
     $SCENE_PROF_FRAME, _
     $SCENE_PROF_ANIM_TIMER, _
     $SCENE_PROF_FACING_BACK, _
-    $SCENE_PROF_FLIP_X
+    $SCENE_PROF_FLIP_X, _
+    $SCENE_PROF_SKILL_COUNT
 
 Global Enum _
     $ASSET_BG_CLASSROOM = 0, _
@@ -253,7 +254,7 @@ Func Camera_CreateState()
 EndFunc
 
 Func Scene_CreateState()
-    Local $tState[22]
+    Local $tState[23]
 
     $tState[$SCENE_WORLD_WIDTH] = 1024
     $tState[$SCENE_WORLD_HEIGHT] = 576
@@ -283,6 +284,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     $tState[$SCENE_PROF_FACING_BACK] = False
     $tState[$SCENE_PROF_FLIP_X] = False
+    $tState[$SCENE_PROF_SKILL_COUNT] = 7
 
     Return $tState
 EndFunc
@@ -1330,18 +1332,39 @@ EndFunc
 
 Func Render_DrawHudIcons($iHudY)
     Local $aSkillAssets[7] = [$ASSET_SKILL_0, $ASSET_SKILL_1, $ASSET_SKILL_2, $ASSET_SKILL_3, $ASSET_SKILL_4, $ASSET_SKILL_5, $ASSET_SKILL_6]
-    Local $iTopRowX = 99
     Local $iTopRowY = 31.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
+    Local $iHudCenterX = 170
+    Local $iSkillCount = 0
+    Local $iProfSkillCount = $g_tScene[$SCENE_PROF_SKILL_COUNT]
 
-    For $i = 0 To 6
+    If $iProfSkillCount < 3 Then
+        $iProfSkillCount = 3
+    ElseIf $iProfSkillCount > 7 Then
+        $iProfSkillCount = 7
+    EndIf
+
+    For $i = 0 To $iProfSkillCount - 1
         If $g_aAssets[$aSkillAssets[$i]] <> 0 Then
-            Local $iX = Render_HudScaled($iTopRowX + ($i * ($iSlotSize + $iSlotGap)))
-            Local $iY = $iHudY + Render_HudScaled($iTopRowY)
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$i]], $iX, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+            $iSkillCount += 1
         EndIf
     Next
+
+    If $iSkillCount > 0 Then
+        Local $iRowWidth = ($iSkillCount * $iSlotSize) + (($iSkillCount - 1) * $iSlotGap)
+        Local $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
+        Local $iDrawIndex = 0
+
+        For $i = 0 To $iProfSkillCount - 1
+            If $g_aAssets[$aSkillAssets[$i]] <> 0 Then
+                Local $iX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
+                Local $iY = $iHudY + Render_HudScaled($iTopRowY)
+                _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$i]], $iX+1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+                $iDrawIndex += 1
+            EndIf
+        Next
+    EndIf
 
     Render_DrawHudBottomIcons($iHudY)
 EndFunc
