@@ -1330,8 +1330,8 @@ EndFunc
 
 Func Render_DrawHudIcons($iHudY)
     Local $aSkillAssets[7] = [$ASSET_SKILL_0, $ASSET_SKILL_1, $ASSET_SKILL_2, $ASSET_SKILL_3, $ASSET_SKILL_4, $ASSET_SKILL_5, $ASSET_SKILL_6]
-    Local $iTopRowX = 114
-    Local $iTopRowY = 10
+    Local $iTopRowX = 99
+    Local $iTopRowY = 31.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
 
@@ -1348,7 +1348,7 @@ EndFunc
 
 Func Render_DrawHudBottomIcons($iHudY)
     Local $aItemIcons[3] = [$ASSET_HUD_ITEM_HEAL, $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
-    Local $aItemCounts[3] = [2, 4, 10]
+    Local $aItemCounts[3] = [4, 6, 5]
     Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
     Local $iBottomRowX = 119.5
     Local $iBottomRowY = 54.5
@@ -1377,9 +1377,9 @@ Func Render_DrawHudBottomItem($iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
 
     If $g_aAssets[$ASSET_HUD_BULLET] <> 0 Then
         Local $iBulletX = $iX + Render_HudScaled(12) + 1
-        Local $iBulletY = $iY + Render_HudScaled(13) + 1
+        Local $iBulletY = $iY + Render_HudScaled(13) + 2
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
-        Render_DrawHudCounterDigits(String($iCount), $iBulletX + 1, $iBulletY + 1, False, 1)
+        Render_DrawHudCounterDigits(String($iCount), $iBulletX + Render_HudScaled(3.5), $iBulletY + Render_HudScaled(4), False, 1)
     EndIf
 EndFunc
 
@@ -1397,48 +1397,58 @@ EndFunc
 
 Func Render_DrawHudCounters($iHudY)
     Local $sLeft = "32"
-    Local $sRight = "11"
+    Local $sRight = "10"
 
-    Render_DrawHudCounterDigits($sLeft, Render_HudScaled(27), $iHudY + Render_HudScaled(50.5), True)
-    Render_DrawHudCounterDigits($sRight, Render_HudScaled(299), $iHudY + Render_HudScaled(50.5), True)
+    Render_DrawHudCounterDigits($sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
+    Render_DrawHudCounterDigits($sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
 ;~    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "FPS " & $g_tEngine[$ENGINE_LAST_FPS], 282, 4, 7, 0xFFC9CEDA)
     WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)
     Local $iAdvance = 6 * $iScale
+    Local $iTextWidth = (StringLen($sText) * (6 * $iScale)) + ((StringLen($sText) - 1) * $iScale)
+    Local $iTextHeight = 10 * $iScale
+    Local $iOutlinePadding = 0
+
+    If $bDrawOutline Then
+        $iOutlinePadding = 1
+    EndIf
+
+    Local $iBaseX = Int($iX - (($iTextWidth + ($iOutlinePadding * 2)) / 2)) + $iOutlinePadding
+    Local $iBaseY = Int($iY - (($iTextHeight + ($iOutlinePadding * 2)) / 2)) + $iOutlinePadding
 
     For $i = 1 To StringLen($sText)
         Local $sDigit = StringMid($sText, $i, 1)
-        Local $iDigitX = $iX + (($i - 1) * $iAdvance)
+        Local $iDigitX = $iBaseX + (($i - 1) * $iAdvance)
 
         If $bDrawOutline Then
-            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX, $iY - 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX, $iY + 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY - 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY - 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iY + 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iY + 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iBaseY, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iBaseY, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY - 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY + 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iBaseY - 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iBaseY - 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iBaseY + 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iBaseY + 1, $iScale, 0xFF000000)
         EndIf
 
-        Render_DrawPixelDigit($sDigit, $iDigitX, $iY, $iScale, 0xFFFFFFFF)
+        Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY, $iScale, 0xFFFFFFFF)
     Next
 EndFunc
 
 Func Render_DrawPixelDigit($sDigit, $iX, $iY, $iScale, $iColor)
-    Local $aGlyphs[10][7] = [ _
-        ["01110", "10001", "10011", "10101", "11001", "10001", "01110"], _
-        ["00100", "01100", "00100", "00100", "00100", "00100", "01110"], _
-        ["01110", "10001", "00001", "00010", "00100", "01000", "11111"], _
-        ["11110", "00001", "00001", "01110", "00001", "00001", "11110"], _
-        ["00010", "00110", "01010", "10010", "11111", "00010", "00010"], _
-        ["11111", "10000", "10000", "11110", "00001", "00001", "11110"], _
-        ["01110", "10000", "10000", "11110", "10001", "10001", "01110"], _
-        ["11111", "00001", "00010", "00100", "01000", "01000", "01000"], _
-        ["01110", "10001", "10001", "01110", "10001", "10001", "01110"], _
-        ["01110", "10001", "10001", "01111", "00001", "00001", "01110"] _
+    Local $aGlyphs[10][8] = [ _
+        ["01110", "10001", "10001", "10001", "10001", "10001", "10001", "01110"], _
+        ["00001", "00011", "00101", "00001", "00001", "00001", "00001", "00001"], _
+        ["01110", "10001", "00001", "00010", "00100", "01000", "10000", "11111"], _
+        ["01110", "10001", "00001", "00110", "00001", "00001", "10001", "01110"], _
+        ["00010", "00110", "01010", "10010", "10010", "11111", "00010", "00010"], _
+        ["11111", "10000", "10000", "11110", "00001", "00001", "10001", "01110"], _
+        ["01110", "10001", "10000", "10110", "11001", "10001", "10001", "01110"], _
+        ["11111", "00001", "00001", "00010", "00010", "00100", "00100", "00100"], _
+        ["01110", "10001", "10001", "01110", "10001", "10001", "10001", "01110"], _
+        ["01110", "10001", "10001", "10011", "01101", "00001", "10001", "01110"] _
     ]
 
     If $sDigit < "0" Or $sDigit > "9" Then
@@ -1448,7 +1458,7 @@ Func Render_DrawPixelDigit($sDigit, $iX, $iY, $iScale, $iColor)
     Local $iDigit = Number($sDigit)
     Local $hBrush = Render_CreateSolidBrush($iColor)
 
-    For $iRow = 0 To 6
+    For $iRow = 0 To 7
         For $iCol = 1 To 5
             If StringMid($aGlyphs[$iDigit][$iRow], $iCol, 1) = "1" Then
                 _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + (($iCol - 1) * $iScale), $iY + ($iRow * $iScale), $iScale, $iScale, $hBrush)
