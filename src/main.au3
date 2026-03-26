@@ -110,7 +110,9 @@ Global Enum _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
     $ASSET_PLANISPHERE, _
+    $ASSET_COUCOU, _
     $ASSET_ARMOIRE, _
+    $ASSET_COFFRE_FORT, _
     $ASSET_TABLE, _
     $ASSET_CHAIR, _
     $ASSET_GLOBE_TABLE, _
@@ -184,9 +186,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[45]
-Global $g_aAssetWidths[45]
-Global $g_aAssetHeights[45]
+Global $g_aAssets[47]
+Global $g_aAssetWidths[47]
+Global $g_aAssetHeights[47]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -332,7 +334,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
     $g_aAssets[$ASSET_PLANISPHERE] = Render_LoadImage("assets/images/classroom/deco_planisphere.png")
+    $g_aAssets[$ASSET_COUCOU] = Render_LoadImage("assets/images/classroom/deco_coucou.png")
     $g_aAssets[$ASSET_ARMOIRE] = Render_LoadImage("assets/images/classroom/deco_armoire2.png")
+    $g_aAssets[$ASSET_COFFRE_FORT] = Render_LoadImage("assets/images/classroom/deco_coffre-fort.png")
     $g_aAssets[$ASSET_TABLE] = Render_LoadImage("assets/images/classroom/table.png")
     $g_aAssets[$ASSET_CHAIR] = Render_LoadImage("assets/images/classroom/chaise.png")
     If $g_aAssets[$ASSET_CHAIR] <> 0 Then
@@ -1037,9 +1041,11 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
 
     ; Static decor behind the tactical entities.
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 20, $iRoomY + 86)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 28)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 47)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoomX + 114, $iRoomY + 30)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 37, $iRoomY + 88)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 245, $iRoomY + 31)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoomX + 211, $iRoomY + 25)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 234, $iRoomY + 33)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 180, $iRoomY + 146)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 130)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 33)
