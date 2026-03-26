@@ -99,7 +99,9 @@ Global Enum _
     $SCENE_PROF_ANIM_TIMER, _
     $SCENE_PROF_FACING_BACK, _
     $SCENE_PROF_FLIP_X, _
-    $SCENE_PROF_SKILL_COUNT
+    $SCENE_PROF_SKILL_COUNT, _
+    $SCENE_PROF_HP, _
+    $SCENE_PROF_HP_MAX
 
 Global Enum _
     $ASSET_BG_CLASSROOM = 0, _
@@ -120,6 +122,7 @@ Global Enum _
     $ASSET_GLOBE_TABLE, _
     $ASSET_LOCKER_YELLOW, _
     $ASSET_HUD, _
+    $ASSET_HUD_LIFE, _
     $ASSET_HUD_OVER, _
     $ASSET_PROF_BODY, _
     $ASSET_PROF_HAT, _
@@ -195,9 +198,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[55]
-Global $g_aAssetWidths[55]
-Global $g_aAssetHeights[55]
+Global $g_aAssets[56]
+Global $g_aAssetWidths[56]
+Global $g_aAssetHeights[56]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -254,7 +257,7 @@ Func Camera_CreateState()
 EndFunc
 
 Func Scene_CreateState()
-    Local $tState[23]
+    Local $tState[25]
 
     $tState[$SCENE_WORLD_WIDTH] = 1024
     $tState[$SCENE_WORLD_HEIGHT] = 576
@@ -285,6 +288,8 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_FACING_BACK] = False
     $tState[$SCENE_PROF_FLIP_X] = False
     $tState[$SCENE_PROF_SKILL_COUNT] = 7
+    $tState[$SCENE_PROF_HP] = 30
+    $tState[$SCENE_PROF_HP_MAX] = 30
 
     Return $tState
 EndFunc
@@ -357,6 +362,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_GLOBE_TABLE] = Render_LoadImage("assets/images/classroom/deco_table-globe.png")
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
+    $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_OVER] = Render_LoadImage("assets/images/hud/hudOver.png")
     $g_aAssets[$ASSET_PROF_BODY] = Render_LoadImage("assets/images/james/james.png")
     If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then
@@ -404,7 +410,12 @@ Func Render_LoadImage($sPath)
         Return 0
     EndIf
 
-    Return _GDIPlus_ImageLoadFromFile($sFullPath)
+    Local $hImage = _GDIPlus_ImageLoadFromFile($sFullPath)
+    If $hImage = 0 Then
+        Return 0
+    EndIf
+
+    Return $hImage
 EndFunc
 
 Func Render_GetFont($iSize)
@@ -1325,9 +1336,57 @@ EndFunc
 Func Render_DrawHud()
     Local $iHudY = $g_tEngine[$ENGINE_HUD_TOP]
     Render_DrawAssetScreen($ASSET_HUD, 0, $iHudY, $HUD_LOGICAL_SCALE)
+    Render_DrawHudLife($iHudY)
     Render_DrawHudIcons($iHudY)
     Render_DrawAssetScreen($ASSET_HUD_OVER, 0, $iHudY, $HUD_LOGICAL_SCALE)
     Render_DrawHudCounters($iHudY)
+EndFunc
+
+Func Render_DrawHudLife($iHudY)
+    If $g_aAssets[$ASSET_HUD_LIFE] = 0 Then
+        Return
+    EndIf
+
+    Local $iHpMax = $g_tScene[$SCENE_PROF_HP_MAX]
+    If $iHpMax <= 0 Then
+        Return
+    EndIf
+
+    Local $iHp = $g_tScene[$SCENE_PROF_HP]
+    If $iHp < 0 Then
+        $iHp = 0
+    ElseIf $iHp > $iHpMax Then
+        $iHp = $iHpMax
+    EndIf
+
+    Local $fRatio = $iHp / $iHpMax
+    If $fRatio <= 0 Then
+        Return
+    EndIf
+
+    Local $iSrcWidth = $g_aAssetWidths[$ASSET_HUD_LIFE]
+    Local $iSrcHeight = $g_aAssetHeights[$ASSET_HUD_LIFE]
+    If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
+        $iSrcWidth = _GDIPlus_ImageGetWidth($g_aAssets[$ASSET_HUD_LIFE])
+        $iSrcHeight = _GDIPlus_ImageGetHeight($g_aAssets[$ASSET_HUD_LIFE])
+        $g_aAssetWidths[$ASSET_HUD_LIFE] = $iSrcWidth
+        $g_aAssetHeights[$ASSET_HUD_LIFE] = $iSrcHeight
+    EndIf
+    If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
+        Return
+    EndIf
+
+    Local $iVisibleHeight = Int($iSrcHeight * $fRatio)
+    If $iVisibleHeight < 1 Then
+        $iVisibleHeight = 1
+    EndIf
+
+    Local $iSrcY = $iSrcHeight - $iVisibleHeight
+    Local $iDestX = Render_HudScaled(6)
+    Local $iDestY = $iHudY + Render_HudScaled($iSrcY + 30)
+    Local $iDestHeight = Render_HudScaled($iVisibleHeight)
+
+    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_LIFE], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
 EndFunc
 
 Func Render_DrawHudIcons($iHudY)
