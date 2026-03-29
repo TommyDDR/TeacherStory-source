@@ -12,6 +12,7 @@ Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
+Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
 Global Const $HUD_LOGICAL_SCALE = Int($GAME_BASE_WIDTH / $HUD_SOURCE_WIDTH)
@@ -1155,7 +1156,7 @@ Func Camera_Update()
 EndFunc
 
 Func Render_Frame()
-    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], 0xFF13131B)
+    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
 
     Render_DrawScene()
     Render_DrawHud()
@@ -1253,7 +1254,7 @@ Func Render_RebuildStaticScene()
         Return
     EndIf
 
-    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], 0xFF13131B)
+    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], $BG_COLOR)
     Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
     Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
     $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Render_GetSnappedCameraX()
@@ -1279,7 +1280,7 @@ Func Render_DrawWorldBackdrop()
 EndFunc
 
 Func Render_DrawWorldBackdropToGraphics($hGraphics)
-    Local $hBrush = Render_CreateSolidBrush(0xFF13131B)
+    Local $hBrush = Render_CreateSolidBrush($BG_COLOR)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT], $hBrush)
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
@@ -1298,9 +1299,10 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $aLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_4, $ASSET_WALL_LEFT_5, _
                             $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_5, _
                             $ASSET_WALL_LEFT_0]
-    For $i = UBound($aLeftWallAssets, 1) - 1 To 0 Step -1
-        Render_DrawAssetWorldToGraphics($hGraphics, $aLeftWallAssets[$i], $iRoomX + 3 + ($i * 14), $iRoomY + 81 - ($i * 7))
-    Next
+    Local $aUpperLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_0, _
+                                $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0]
+    Render_DrawWallStripToGraphics($hGraphics, $aUpperLeftWallAssets, $iRoomX - 38, $iRoomY + 56)
+    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoomX + 3, $iRoomY + 81)
 
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoomX + 102, $iRoomY - 130)
@@ -1337,6 +1339,12 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
         Render_DrawChairs()
         Render_DrawTablesTop()
     EndIf
+EndFunc
+
+Func Render_DrawWallStripToGraphics($hGraphics, ByRef $aWallAssets, $iBaseWorldX, $iBaseWorldY)
+    For $i = UBound($aWallAssets, 1) - 1 To 0 Step -1
+        Render_DrawAssetWorldToGraphics($hGraphics, $aWallAssets[$i], $iBaseWorldX + ($i * 14), $iBaseWorldY - ($i * 7))
+    Next
 EndFunc
 
 Func Render_DrawChairs()
