@@ -1144,7 +1144,7 @@ Func Render_DrawTableGroup($iTableIndex)
 
     Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_TABLE, $iX, $iY - 1)
     If $iStudentIndex >= 0 Then
-        Render_DrawStudentBagToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + 15, $iY + 11, $iStudentIndex)
+        Render_DrawStudentBagToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + 17, $iY + 9, $iStudentIndex)
         Render_DrawStudentUpper($iStudentIndex)
     EndIf
 EndFunc
