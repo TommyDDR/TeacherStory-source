@@ -123,11 +123,15 @@ Global Enum _
     $ASSET_WALL_LEFT_5, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
+    $ASSET_DESK_ORDI, _
+    $ASSET_DESK_ORDI_FLIP, _
     $ASSET_DESK_STUFF, _
     $ASSET_CORBEILLE, _
     $ASSET_ESTRADE, _
     $ASSET_PLANISPHERE, _
     $ASSET_COUCOU, _
+    $ASSET_ARMOIRE_COIN, _
+    $ASSET_ARMOIRE_COIN_FLIP, _
     $ASSET_ARMOIRE, _
     $ASSET_COFFRE_FORT, _
     $ASSET_TABLE, _
@@ -135,7 +139,10 @@ Global Enum _
     $ASSET_GLOBE_TABLE, _
     $ASSET_DECO_GLOBE, _
     $ASSET_DECO_PAPER_SHEET, _
+    $ASSET_DECO_DRAWINGS, _
+    $ASSET_DECO_DISTRIBUTEUR, _
     $ASSET_LOCKER_YELLOW, _
+    $ASSET_LOCKER_YELLOW_FLIP, _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
     $ASSET_HUD_TIME_TOP, _
@@ -155,6 +162,7 @@ Global Enum _
     $ASSET_STUDENT_MOUTH, _
     $ASSET_STUDENT_EYES, _
     $ASSET_BAG_BLUE, _
+    $ASSET_BAG_BLUE_FLIP, _
     $ASSET_BAG_MAUVE, _
     $ASSET_BAG_RED, _
     $ASSET_BAG_GREEN, _
@@ -180,7 +188,8 @@ Global Enum _
     $ASSET_SKILL_3, _
     $ASSET_SKILL_4, _
     $ASSET_SKILL_5, _
-    $ASSET_SKILL_6
+    $ASSET_SKILL_6, _
+    $ASSET_MAX
 
 Global Enum _
     $STUDENT_NAME = 0, _
@@ -220,9 +229,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[75]
-Global $g_aAssetWidths[75]
-Global $g_aAssetHeights[75]
+Global $g_aAssets[$ASSET_MAX]
+Global $g_aAssetWidths[$ASSET_MAX]
+Global $g_aAssetHeights[$ASSET_MAX]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -381,11 +390,19 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALL_LEFT_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_scratch.png")
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
+    $g_aAssets[$ASSET_DESK_ORDI] = Render_LoadImage("assets/images/classroom/deco_bureau_ordi.png")
+    If $g_aAssets[$ASSET_DESK_ORDI] <> 0 Then
+        $g_aAssets[$ASSET_DESK_ORDI_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DESK_ORDI], Render_GetAssetWidth($ASSET_DESK_ORDI), Render_GetAssetHeight($ASSET_DESK_ORDI))
+    EndIf
     $g_aAssets[$ASSET_DESK_STUFF] = Render_LoadImage("assets/images/classroom/deco_stuff-desktop.png")
     $g_aAssets[$ASSET_CORBEILLE] = Render_LoadImage("assets/images/classroom/deco_corbeille.png")
     $g_aAssets[$ASSET_ESTRADE] = Render_LoadImage("assets/images/classroom/estrade.png")
     $g_aAssets[$ASSET_PLANISPHERE] = Render_LoadImage("assets/images/classroom/deco_planisphere.png")
     $g_aAssets[$ASSET_COUCOU] = Render_LoadImage("assets/images/classroom/deco_coucou.png")
+    $g_aAssets[$ASSET_ARMOIRE_COIN] = Render_LoadImage("assets/images/classroom/deco_armoire.png")
+    If $g_aAssets[$ASSET_ARMOIRE_COIN] <> 0 Then
+        $g_aAssets[$ASSET_ARMOIRE_COIN_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_ARMOIRE_COIN], Render_GetAssetWidth($ASSET_ARMOIRE_COIN), Render_GetAssetHeight($ASSET_ARMOIRE_COIN))
+    EndIf
     $g_aAssets[$ASSET_ARMOIRE] = Render_LoadImage("assets/images/classroom/deco_armoire2.png")
     $g_aAssets[$ASSET_COFFRE_FORT] = Render_LoadImage("assets/images/classroom/deco_coffre-fort.png")
     $g_aAssets[$ASSET_TABLE] = Render_LoadImage("assets/images/classroom/table.png")
@@ -397,7 +414,12 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_GLOBE_TABLE] = Render_LoadImage("assets/images/classroom/deco_table-globe.png")
     $g_aAssets[$ASSET_DECO_GLOBE] = Render_LoadImage("assets/images/classroom/deco_globe.png")
     $g_aAssets[$ASSET_DECO_PAPER_SHEET] = Render_LoadImage("assets/images/classroom/deco_paper-sheet.png")
+    $g_aAssets[$ASSET_DECO_DRAWINGS] = Render_LoadImage("assets/images/classroom/deco_drawings.png")
+    $g_aAssets[$ASSET_DECO_DISTRIBUTEUR] = Render_LoadImage("assets/images/classroom/deco_distributeur.png")
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
+    If $g_aAssets[$ASSET_LOCKER_YELLOW] <> 0 Then
+        $g_aAssets[$ASSET_LOCKER_YELLOW_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_LOCKER_YELLOW], Render_GetAssetWidth($ASSET_LOCKER_YELLOW), Render_GetAssetHeight($ASSET_LOCKER_YELLOW))
+    EndIf
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
@@ -420,6 +442,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_STUDENT_MOUTH] = Render_LoadImage("assets/images/students/bouche.png")
     $g_aAssets[$ASSET_STUDENT_EYES] = Render_LoadImage("assets/images/students/yeux.png")
     $g_aAssets[$ASSET_BAG_BLUE] = Render_LoadImage("assets/images/students/cartable/cartable-bleu.png")
+    If $g_aAssets[$ASSET_BAG_BLUE] <> 0 Then
+        $g_aAssets[$ASSET_BAG_BLUE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_BAG_BLUE], Render_GetAssetWidth($ASSET_BAG_BLUE), Render_GetAssetHeight($ASSET_BAG_BLUE))
+    EndIf
     $g_aAssets[$ASSET_BAG_MAUVE] = Render_LoadImage("assets/images/students/cartable/cartable-mauve.png")
     $g_aAssets[$ASSET_BAG_RED] = Render_LoadImage("assets/images/students/cartable/cartable-rouge.png")
     $g_aAssets[$ASSET_BAG_GREEN] = Render_LoadImage("assets/images/students/cartable/cartablevert.png")
@@ -771,8 +796,8 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_STATE_ARROW] = Scene_RandomStateArrow()
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
-        $g_aStudents[$i][$STUDENT_WORLD_X] = $g_aTables[$iSeatIndex][$TABLE_WORLD_X] + 10
-        $g_aStudents[$i][$STUDENT_WORLD_Y] = $g_aTables[$iSeatIndex][$TABLE_WORLD_Y] - 10
+        $g_aStudents[$i][$STUDENT_WORLD_X] = $g_aTables[$iSeatIndex][$TABLE_WORLD_X] + 11
+        $g_aStudents[$i][$STUDENT_WORLD_Y] = $g_aTables[$iSeatIndex][$TABLE_WORLD_Y] - 12
         $g_aStudents[$i][$STUDENT_SEATED] = True
         $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
         $g_aStudents[$i][$STUDENT_SEX] = Random(0, 1, 1)
@@ -1281,10 +1306,14 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoomX + 102, $iRoomY - 130)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoomX, $iRoomY)
 
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoomX + 295, $iRoomY + 67)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 79, $iRoomY + 6)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 69, $iRoomY + 11)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_COIN_FLIP, $iRoomX + 317, $iRoomY + 78)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoomX + 114, $iRoomY + 29)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE, $iRoomX + 51, $iRoomY + 97)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoomX + 28, $iRoomY + 78)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117)
@@ -1294,6 +1323,11 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoomX + 182, $iRoomY + 141)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoomX + 175, $iRoomY + 150)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 86)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoomX + 9, $iRoomY + 95)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 29, $iRoomY + 106)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 41, $iRoomY + 112)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 51, $iRoomY + 117)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoomX + 45, $iRoomY + 133 )
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 129)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoomX - 91, $iRoomY + 30)
