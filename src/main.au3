@@ -115,7 +115,6 @@ Global Enum _
     $ASSET_GUARDIAN, _
     $ASSET_SECRETARIAT, _
     $ASSET_RECRE, _
-    $ASSET_WALL_DOOR, _
     $ASSET_WALL_LEFT_0, _
     $ASSET_WALL_LEFT_1, _
     $ASSET_WALL_LEFT_2, _
@@ -124,6 +123,8 @@ Global Enum _
     $ASSET_WALL_LEFT_5, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
+    $ASSET_DESK_STUFF, _
+    $ASSET_CORBEILLE, _
     $ASSET_ESTRADE, _
     $ASSET_PLANISPHERE, _
     $ASSET_COUCOU, _
@@ -162,6 +163,8 @@ Global Enum _
     $ASSET_LIFE_ENNUI, _
     $ASSET_LIFE_ENNUI_SMALL1, _
     $ASSET_ETATS, _
+    $ASSET_SELECTION, _
+    $ASSET_SELECTION_ACTIVE, _
     $ASSET_HUD_ITEM_HEAL, _
     $ASSET_HUD_ITEM_EPONGE, _
     $ASSET_HUD_ITEM_TWINOIDE, _
@@ -217,9 +220,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[71]
-Global $g_aAssetWidths[71]
-Global $g_aAssetHeights[71]
+Global $g_aAssets[75]
+Global $g_aAssetWidths[75]
+Global $g_aAssetHeights[75]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -370,7 +373,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_GUARDIAN] = Render_LoadImage("assets/images/exterieur/guardian.png")
     $g_aAssets[$ASSET_SECRETARIAT] = Render_LoadImage("assets/images/other_rooms/secretariat2.png")
     $g_aAssets[$ASSET_RECRE] = Render_LoadImage("assets/images/other_rooms/récré.png")
-    $g_aAssets[$ASSET_WALL_DOOR] = Render_LoadImage("assets/images/classroom/wall_door.png")
     $g_aAssets[$ASSET_WALL_LEFT_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo.png")
     $g_aAssets[$ASSET_WALL_LEFT_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_close.png")
     $g_aAssets[$ASSET_WALL_LEFT_2] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_fenetre.png")
@@ -379,7 +381,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALL_LEFT_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_scratch.png")
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
-    $g_aAssets[$ASSET_ESTRADE] = Render_LoadImage("assets/images/classroom/estrade3.png")
+    $g_aAssets[$ASSET_DESK_STUFF] = Render_LoadImage("assets/images/classroom/deco_stuff-desktop.png")
+    $g_aAssets[$ASSET_CORBEILLE] = Render_LoadImage("assets/images/classroom/deco_corbeille.png")
+    $g_aAssets[$ASSET_ESTRADE] = Render_LoadImage("assets/images/classroom/estrade.png")
     $g_aAssets[$ASSET_PLANISPHERE] = Render_LoadImage("assets/images/classroom/deco_planisphere.png")
     $g_aAssets[$ASSET_COUCOU] = Render_LoadImage("assets/images/classroom/deco_coucou.png")
     $g_aAssets[$ASSET_ARMOIRE] = Render_LoadImage("assets/images/classroom/deco_armoire2.png")
@@ -424,6 +428,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_LIFE_ENNUI] = Render_LoadImage("assets/images/gfx/lifeEnnui.png")
     $g_aAssets[$ASSET_LIFE_ENNUI_SMALL1] = Render_LoadImage("assets/images/gfx/lifeEnnui_small1.png")
     $g_aAssets[$ASSET_ETATS] = Render_LoadImage("assets/images/gfx/etats.png")
+    $g_aAssets[$ASSET_SELECTION] = Render_LoadImage("assets/images/gfx/selection.png")
+    $g_aAssets[$ASSET_SELECTION_ACTIVE] = Render_LoadImage("assets/images/gfx/selection2.png")
     $g_aAssets[$ASSET_HUD_ITEM_HEAL] = Render_LoadImage("assets/images/usables/Heal_0.png")
     $g_aAssets[$ASSET_HUD_ITEM_EPONGE] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_HUD_ITEM_TWINOIDE] = Render_LoadImage("assets/images/usables/Twinoide.png")
@@ -851,6 +857,7 @@ EndFunc
 Func Input_Handle()
     Static $bNumpadPlusDown = False
     Static $bNumpadMinusDown = False
+    Static $bNumpadZeroDown = False
 
     Switch GUIGetMsg()
         Case $GUI_EVENT_CLOSE
@@ -859,6 +866,7 @@ Func Input_Handle()
 
     Local $bNumpadPlusNow = _IsPressed("6B")
     Local $bNumpadMinusNow = _IsPressed("6D")
+    Local $bNumpadZeroNow = _IsPressed("60")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $iCameraSpeed = 5
 
@@ -874,6 +882,13 @@ Func Input_Handle()
             Scene_AdjustProfHp(-1)
         Else
             Scene_AdjustTurnElapsed(-1)
+        EndIf
+    EndIf
+    If $bNumpadZeroNow And Not $bNumpadZeroDown Then
+        If $g_tScene[$SCENE_SELECTION_MODE] = 2 Then
+            $g_tScene[$SCENE_SELECTION_MODE] = 0
+        Else
+            $g_tScene[$SCENE_SELECTION_MODE] = 2
         EndIf
     EndIf
 
@@ -894,6 +909,7 @@ Func Input_Handle()
 
     $bNumpadPlusDown = $bNumpadPlusNow
     $bNumpadMinusDown = $bNumpadMinusNow
+    $bNumpadZeroDown = $bNumpadZeroNow
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
@@ -907,7 +923,9 @@ Func Input_Handle()
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
         EndIf
 
-        $g_tScene[$SCENE_SELECTION_MODE] = 0
+        If $g_tScene[$SCENE_SELECTION_MODE] <> 2 Then
+            $g_tScene[$SCENE_SELECTION_MODE] = 0
+        EndIf
         If _IsPressed("10") Then
             $g_tScene[$SCENE_SELECTION_MODE] = 1
         EndIf
@@ -1251,10 +1269,6 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM, $iRoomX, $iRoomY)
 
-;~     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_DOOR, 154, 244)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoomX, $iRoomY)
-
-
     ; Static decor behind the tactical entities.
     Local $aLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_4, $ASSET_WALL_LEFT_5, _
                             $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_5, _
@@ -1263,17 +1277,22 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
         Render_DrawAssetWorldToGraphics($hGraphics, $aLeftWallAssets[$i], $iRoomX + 3 + ($i * 14), $iRoomY + 81 - ($i * 7))
     Next
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 20, $iRoomY + 86)
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoomX + 102, $iRoomY - 130)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoomX, $iRoomY)
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 69, $iRoomY + 11)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoomX + 114, $iRoomY + 29)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE, $iRoomX + 51, $iRoomY + 97)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 37, $iRoomY + 88)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoomX + 210, $iRoomY + 24)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 233, $iRoomY + 33)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 174, $iRoomY + 149)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoomX + 182, $iRoomY + 141)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoomX + 175, $iRoomY + 150)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoomX + 102, $iRoomY - 130)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 129)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 32)
@@ -1509,6 +1528,20 @@ Func Render_DrawStateArrow($iX, $iY, $bPositive)
 EndFunc
 
 Func Render_DrawGridSelection()
+    If $g_tScene[$SCENE_SELECTION_MODE] = 2 Then
+        Local $iActiveCol = Scene_GetHoveredSelectionColumn(True)
+
+        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+            If Not Scene_ColumnHasStudent($iCol) Then
+                ContinueLoop
+            EndIf
+            For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+                Render_DrawGridCellAtPosition($iRow, $iCol, 0xFFF9F1D5, True, ($iCol = $iActiveCol))
+            Next
+        Next
+        Return
+    EndIf
+
     If $g_tEngine[$ENGINE_HOVER_STUDENT] < 0 Then
         Return
     EndIf
@@ -1517,26 +1550,101 @@ Func Render_DrawGridSelection()
     If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
         Local $iCol = $g_aStudents[$iStudent][$STUDENT_COL]
         For $iRow = 0 To 2
-            Render_DrawGridCell($iRow, $iCol, 0xFFF9F1D5)
+            Render_DrawGridCell($iRow, $iCol, 0xFFF9F1D5, True)
         Next
-    Else
-        Render_DrawGridCell($g_aStudents[$iStudent][$STUDENT_ROW], $g_aStudents[$iStudent][$STUDENT_COL], 0xFFF9F1D5)
     EndIf
 EndFunc
 
-Func Render_DrawGridCell($iRow, $iCol, $iColor)
+Func Scene_ColumnHasStudent($iCol)
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $g_aStudents[$i][$STUDENT_COL] = $iCol Then
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+Func Scene_GetHoveredSelectionColumn($bAllowEmptyGridCell)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_SELECTION))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_SELECTION))
+
+    For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+        If Not Scene_ColumnHasStudent($iCol) Then
+            ContinueLoop
+        EndIf
+
+        For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+            Local $iWorldX = 0
+            Local $iWorldY = 0
+            If $bAllowEmptyGridCell Then
+                Scene_GetGridCellWorldPosition($iRow, $iCol, $iWorldX, $iWorldY)
+            ElseIf Not Scene_GetTableWorldPosition($iRow, $iCol, $iWorldX, $iWorldY) Then
+                ContinueLoop
+            EndIf
+
+            Local $iScreenX = Render_WorldToScreenX($iWorldX) + Render_ScaledSize(2)
+            Local $iScreenY = Render_WorldToScreenY($iWorldY) + Render_ScaledSize(6)
+            If Scene_IsPointInIsoDiamond($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iScreenX, $iScreenY, $iWidth, $iHeight) Then
+                Return $iCol
+            EndIf
+        Next
+    Next
+
+    Return -1
+EndFunc
+
+Func Scene_IsPointInIsoDiamond($iPointX, $iPointY, $iDiamondX, $iDiamondY, $iDiamondWidth, $iDiamondHeight)
+    Local $fHalfWidth = $iDiamondWidth / 2
+    Local $fHalfHeight = $iDiamondHeight / 2
+    If $fHalfWidth <= 0 Or $fHalfHeight <= 0 Then
+        Return False
+    EndIf
+
+    Local $fCenterX = $iDiamondX + $fHalfWidth
+    Local $fCenterY = $iDiamondY + $fHalfHeight
+    Local $fNormX = Abs($iPointX - $fCenterX) / $fHalfWidth
+    Local $fNormY = Abs($iPointY - $fCenterY) / $fHalfHeight
+
+    Return ($fNormX + $fNormY) <= 1
+EndFunc
+
+Func Render_DrawGridCell($iRow, $iCol, $iColor, $bActive = False)
+    Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, False, $bActive)
+EndFunc
+
+Func Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, $bAllowEmptyGridCell, $bActive = False)
     Local $iWorldX = 0
     Local $iWorldY = 0
-    If Not Scene_GetTableWorldPosition($iRow, $iCol, $iWorldX, $iWorldY) Then
+    If $bAllowEmptyGridCell Then
+        Scene_GetGridCellWorldPosition($iRow, $iCol, $iWorldX, $iWorldY)
+    ElseIf Not Scene_GetTableWorldPosition($iRow, $iCol, $iWorldX, $iWorldY) Then
         Return
     EndIf
 
     Local $iScreenX = Render_WorldToScreenX($iWorldX)
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
-    Local $hPen = _GDIPlus_PenCreate($iColor, 1)
+    Render_DrawSelectionSprite($iScreenX + Render_ScaledSize(2), $iScreenY + Render_ScaledSize(6), $bActive)
+EndFunc
 
-    _GDIPlus_GraphicsDrawRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iScreenX + Render_ScaledSize(2), $iScreenY + Render_ScaledSize(6), Render_ScaledSize(18), Render_ScaledSize(9), $hPen)
-    _GDIPlus_PenDispose($hPen)
+Func Render_DrawSelectionSprite($iX, $iY, $bActive = False)
+    Local $iAsset = $ASSET_SELECTION
+    If $bActive And $g_aAssets[$ASSET_SELECTION_ACTIVE] <> 0 Then
+        $iAsset = $ASSET_SELECTION_ACTIVE
+    EndIf
+
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iWidth, $iHeight)
+EndFunc
+
+Func Scene_GetGridCellWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
+    $iWorldX = $g_tScene[$SCENE_GRID_ORIGIN_X] + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 18
+    $iWorldY = $g_tScene[$SCENE_GRID_ORIGIN_Y] + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 40
 EndFunc
 
 Func Scene_GetTableWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
