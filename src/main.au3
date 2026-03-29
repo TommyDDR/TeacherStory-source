@@ -10,7 +10,7 @@ Global Const $GAME_BASE_WIDTH = 340*2
 Global Const $GAME_BASE_HEIGHT = 195*2
 Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 2
+Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -74,7 +74,9 @@ Global Enum _
     $CAMERA_TARGET_Y, _
     $CAMERA_WORLD_WIDTH, _
     $CAMERA_WORLD_HEIGHT, _
-    $CAMERA_INTRO_TIMER
+    $CAMERA_INTRO_TIMER, _
+    $CAMERA_MANUAL_OFFSET_X, _
+    $CAMERA_MANUAL_OFFSET_Y
 
 Global Enum _
     $SCENE_WORLD_WIDTH = 0, _
@@ -149,6 +151,9 @@ Global Enum _
     $ASSET_BAG_GREEN, _
     $ASSET_HUD_ITEM_BG, _
     $ASSET_HUD_BULLET, _
+    $ASSET_LIFE_ENNUI, _
+    $ASSET_LIFE_ENNUI_SMALL1, _
+    $ASSET_ETATS, _
     $ASSET_HUD_ITEM_HEAL, _
     $ASSET_HUD_ITEM_EPONGE, _
     $ASSET_HUD_ITEM_TWINOIDE, _
@@ -204,9 +209,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[60]
-Global $g_aAssetWidths[60]
-Global $g_aAssetHeights[60]
+Global $g_aAssets[63]
+Global $g_aAssetWidths[63]
+Global $g_aAssetHeights[63]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -249,7 +254,7 @@ Func Engine_CreateState()
 EndFunc
 
 Func Camera_CreateState()
-    Local $tState[7]
+    Local $tState[9]
 
     $tState[$CAMERA_X] = 0
     $tState[$CAMERA_Y] = 0
@@ -258,6 +263,8 @@ Func Camera_CreateState()
     $tState[$CAMERA_WORLD_WIDTH] = 1024
     $tState[$CAMERA_WORLD_HEIGHT] = 576
     $tState[$CAMERA_INTRO_TIMER] = TimerInit()
+    $tState[$CAMERA_MANUAL_OFFSET_X] = 0
+    $tState[$CAMERA_MANUAL_OFFSET_Y] = 0
 
     Return $tState
 EndFunc
@@ -398,6 +405,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_BAG_GREEN] = Render_LoadImage("assets/images/students/cartable/cartablevert.png")
     $g_aAssets[$ASSET_HUD_ITEM_BG] = Render_LoadImage("assets/images/usables/bg_icons.png")
     $g_aAssets[$ASSET_HUD_BULLET] = Render_LoadImage("assets/images/usables/bullet.png")
+    $g_aAssets[$ASSET_LIFE_ENNUI] = Render_LoadImage("assets/images/gfx/lifeEnnui.png")
+    $g_aAssets[$ASSET_LIFE_ENNUI_SMALL1] = Render_LoadImage("assets/images/gfx/lifeEnnui_small1.png")
+    $g_aAssets[$ASSET_ETATS] = Render_LoadImage("assets/images/gfx/etats.png")
     $g_aAssets[$ASSET_HUD_ITEM_HEAL] = Render_LoadImage("assets/images/usables/Heal_0.png")
     $g_aAssets[$ASSET_HUD_ITEM_EPONGE] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_HUD_ITEM_TWINOIDE] = Render_LoadImage("assets/images/usables/Twinoide.png")
@@ -728,10 +738,14 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_CHARACTER] = $sCharacter
         $g_aStudents[$i][$STUDENT_SKILL] = $sSkill
         $g_aStudents[$i][$STUDENT_SKILL_DESC] = $sSkillDesc
-        $g_aStudents[$i][$STUDENT_HP_MAX] = 20
-        $g_aStudents[$i][$STUDENT_HP] = Random(12, 20, 1)
-        $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = 5
-        $g_aStudents[$i][$STUDENT_BOREDOM] = Random(0, 4, 1)
+        $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
+        $g_aStudents[$i][$STUDENT_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
+        $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
+        If $g_aStudents[$i][$STUDENT_BOREDOM_MAX] > 0 Then
+            $g_aStudents[$i][$STUDENT_BOREDOM] = Random(0, $g_aStudents[$i][$STUDENT_BOREDOM_MAX], 1)
+        Else
+            $g_aStudents[$i][$STUDENT_BOREDOM] = 0
+        EndIf
         $g_aStudents[$i][$STUDENT_STATE_ARROW] = Scene_RandomStateArrow()
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
@@ -830,6 +844,7 @@ Func Input_Handle()
     Local $bNumpadPlusNow = _IsPressed("6B")
     Local $bNumpadMinusNow = _IsPressed("6D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
+    Local $iCameraSpeed = 5
 
     If $bNumpadPlusNow And Not $bNumpadPlusDown Then
         If $bCtrlNow Then
@@ -843,6 +858,21 @@ Func Input_Handle()
             Scene_AdjustProfHp(-1)
         Else
             Scene_AdjustTurnElapsed(-1)
+        EndIf
+    EndIf
+
+    If $bCtrlNow Then
+        If _IsPressed("25") Then
+            $g_tCamera[$CAMERA_MANUAL_OFFSET_X] -= $iCameraSpeed
+        EndIf
+        If _IsPressed("27") Then
+            $g_tCamera[$CAMERA_MANUAL_OFFSET_X] += $iCameraSpeed
+        EndIf
+        If _IsPressed("26") Then
+            $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] -= $iCameraSpeed
+        EndIf
+        If _IsPressed("28") Then
+            $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] += $iCameraSpeed
         EndIf
     EndIf
 
@@ -930,6 +960,13 @@ Func Teacher_Update()
     Local $iMoveX = 0
     Local $iMoveY = 0
     Local $iSpeed = 1
+    Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
+
+    If $bCtrlNow Then
+        Teacher_SetAnimation($JAMES_ANIM_IDLE)
+        Teacher_UpdateAnimationFrame()
+        Return
+    EndIf
 
     If _IsPressed("25") Then
         $iMoveX -= $iSpeed
@@ -1037,6 +1074,9 @@ Func Camera_Update()
         $g_tCamera[$CAMERA_TARGET_X] = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE) / 2) + 12
         $g_tCamera[$CAMERA_TARGET_Y] = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
     EndIf
+
+    $g_tCamera[$CAMERA_TARGET_X] += $g_tCamera[$CAMERA_MANUAL_OFFSET_X]
+    $g_tCamera[$CAMERA_TARGET_Y] += $g_tCamera[$CAMERA_MANUAL_OFFSET_Y]
 
     $g_tCamera[$CAMERA_X] += ($g_tCamera[$CAMERA_TARGET_X] - $g_tCamera[$CAMERA_X]) * 0.11
     $g_tCamera[$CAMERA_Y] += ($g_tCamera[$CAMERA_TARGET_Y] - $g_tCamera[$CAMERA_Y]) * 0.11
@@ -1326,8 +1366,8 @@ Func Render_DrawStudentUpper($iIndex)
     Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
 
-    Render_DrawStudentBars($iIndex, $iX - Render_ScaledSize(2), $iY - Render_ScaledSize(8))
     Render_DrawStudentCompositeUpper($iIndex, $iX, $iY)
+    Render_DrawStudentBars($iIndex, $iX + Render_ScaledSize(6), $iY - Render_ScaledSize(8))
 EndFunc
 
 Func Render_DrawStudentCompositeLower($iIndex, $iDstX, $iDstY)
@@ -1383,45 +1423,64 @@ Func Student_GetSpriteRect($iSpriteId, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $i
 EndFunc
 
 Func Render_DrawStudentBars($iIndex, $iX, $iY)
-    Local $iHpWidth = Render_ScaledSize(10)
-    Local $iBoredomWidth = Render_ScaledSize(10)
-    Local $nHpRatio = $g_aStudents[$iIndex][$STUDENT_HP] / $g_aStudents[$iIndex][$STUDENT_HP_MAX]
-    Local $nBoredomRatio = $g_aStudents[$iIndex][$STUDENT_BOREDOM] / $g_aStudents[$iIndex][$STUDENT_BOREDOM_MAX]
-    Local $hBrushBack = Render_CreateSolidBrush(0xFF2B0F18)
-    Local $hBrushHp = Render_CreateSolidBrush(0xFFE53C61)
-    Local $hBrushShield = Render_CreateSolidBrush(0xFFF5F5F5)
+    Local $iHp = $g_aStudents[$iIndex][$STUDENT_HP]
+    Local $iBoredom = $g_aStudents[$iIndex][$STUDENT_BOREDOM]
+    Local $iTotal = $iHp + $iBoredom
+    Local $iAsset = $ASSET_LIFE_ENNUI
+    Local $bHasState = ($g_aStudents[$iIndex][$STUDENT_STATE_ARROW] <> 0)
+    Local $iStateWidth = 0
 
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, $iHpWidth, Render_ScaledSize(3), $hBrushBack)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, Int($iHpWidth * $nHpRatio), Render_ScaledSize(3), $hBrushHp)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(4), $iBoredomWidth, Render_ScaledSize(2), $hBrushBack)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(4), Int($iBoredomWidth * $nBoredomRatio), Render_ScaledSize(2), $hBrushShield)
+    If $iTotal > 8 Then
+        $iAsset = $ASSET_LIFE_ENNUI_SMALL1
+    EndIf
 
-    _GDIPlus_BrushDispose($hBrushShield)
-    _GDIPlus_BrushDispose($hBrushHp)
-    _GDIPlus_BrushDispose($hBrushBack)
+    If $g_aAssets[$iAsset] <> 0 Then
+        Local $iSheetWidth = Render_GetAssetWidth($iAsset)
+        Local $iSheetHeight = Render_GetAssetHeight($iAsset)
+        Local $iSpriteWidth = Int($iSheetWidth / 2)
+        Local $iSpriteHeight = $iSheetHeight
+        If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
+            $iStateWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
+        EndIf
+        Local $iTotalWidth = ($iTotal * $iSpriteWidth) + $iStateWidth
+        Local $iDrawX = $iX - Int($iTotalWidth / 2)
 
-    If $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] <> 0 Then
-        Render_DrawStateArrow($iX + Render_ScaledSize(11), $iY - Render_ScaledSize(1), $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] > 0)
+        If $bHasState And $iStateWidth > 0 Then
+            Local $iStateSrcX = $iStateWidth
+            If $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] > 0 Then
+                $iStateSrcX = 0
+            EndIf
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX-2, $iY, $iStateWidth, Render_GetAssetHeight($ASSET_ETATS))
+            $iDrawX += $iStateWidth
+        EndIf
+
+        For $i = 1 To $iHp
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iSpriteWidth, $iSpriteHeight)
+            $iDrawX += $iSpriteWidth
+        Next
+
+        For $i = 1 To $iBoredom
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iSpriteWidth, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iSpriteWidth, $iSpriteHeight)
+            $iDrawX += $iSpriteWidth
+        Next
     EndIf
 EndFunc
 
 Func Render_DrawStateArrow($iX, $iY, $bPositive)
-    Local $iColor = 0xFFFF5252
-    If $bPositive Then
-        $iColor = 0xFF6DDC6D
+    If $g_aAssets[$ASSET_ETATS] = 0 Then
+        Return
     EndIf
 
-    Local $hPen = _GDIPlus_PenCreate($iColor, 1)
+    Local $iSheetWidth = Render_GetAssetWidth($ASSET_ETATS)
+    Local $iSheetHeight = Render_GetAssetHeight($ASSET_ETATS)
+    Local $iSpriteWidth = Int($iSheetWidth / 2)
+    Local $iSrcX = $iSpriteWidth
+
     If $bPositive Then
-        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(4), $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(1), $hPen)
-        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(1), $iX + Render_ScaledSize(6), $iY + Render_ScaledSize(4), $hPen)
-        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(1), $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(6), $hPen)
-    Else
-        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY + Render_ScaledSize(2), $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(5), $hPen)
-        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(5), $iX + Render_ScaledSize(6), $iY + Render_ScaledSize(2), $hPen)
-        _GDIPlus_GraphicsDrawLine($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + Render_ScaledSize(3), $iY, $iX + Render_ScaledSize(3), $iY + Render_ScaledSize(5), $hPen)
+        $iSrcX = 0
     EndIf
-    _GDIPlus_PenDispose($hPen)
+
+    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iSrcX, 0, $iSpriteWidth, $iSheetHeight, $iX, $iY, $iSpriteWidth, $iSheetHeight)
 EndFunc
 
 Func Render_DrawGridSelection()
