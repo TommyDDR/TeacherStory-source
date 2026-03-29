@@ -110,6 +110,7 @@ Global Enum _
 
 Global Enum _
     $ASSET_BG_CLASSROOM = 0, _
+    $ASSET_BG_CLASSROOM_2, _
     $ASSET_WALL_BOTTOM, _
     $ASSET_WALL_STREET, _
     $ASSET_BG_STREET, _
@@ -379,6 +380,7 @@ EndFunc
 
 Func Render_LoadAssets()
     $g_aAssets[$ASSET_BG_CLASSROOM] = Render_LoadImage("assets/images/classroom/bg_classroom1.png")
+    $g_aAssets[$ASSET_BG_CLASSROOM_2] = Render_LoadImage("assets/images/classroom/bg_classroom2.png")
     $g_aAssets[$ASSET_WALL_BOTTOM] = Render_LoadImage("assets/images/classroom/wall_bottom.png")
     $g_aAssets[$ASSET_WALL_STREET] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
     $g_aAssets[$ASSET_BG_STREET] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -399,7 +401,7 @@ Func Render_LoadAssets()
     EndIf
     $g_aAssets[$ASSET_DESK_STUFF] = Render_LoadImage("assets/images/classroom/deco_stuff-desktop.png")
     $g_aAssets[$ASSET_CORBEILLE] = Render_LoadImage("assets/images/classroom/deco_corbeille.png")
-    $g_aAssets[$ASSET_ESTRADE] = Render_LoadImage("assets/images/classroom/estrade.png")
+    $g_aAssets[$ASSET_ESTRADE] = Render_LoadImage("assets/images/classroom/estrade1.png")
     $g_aAssets[$ASSET_PLANISPHERE] = Render_LoadImage("assets/images/classroom/deco_planisphere.png")
     $g_aAssets[$ASSET_COUCOU] = Render_LoadImage("assets/images/classroom/deco_coucou.png")
     $g_aAssets[$ASSET_ARMOIRE_COIN] = Render_LoadImage("assets/images/classroom/deco_armoire.png")
@@ -1077,9 +1079,10 @@ Func Game_Update()
 EndFunc
 
 Func Teacher_Update()
-    Local $iMoveX = 0
-    Local $iMoveY = 0
-    Local $iSpeed = 1
+    Local $fMoveX = 0
+    Local $fMoveY = 0
+    Local $fIsoStepX = 1
+    Local $fIsoStepY = 0.5
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
 
     If $bCtrlNow Then
@@ -1089,24 +1092,32 @@ Func Teacher_Update()
     EndIf
 
     If _IsPressed("25") Then
-        $iMoveX -= $iSpeed
+        $fMoveX -= $fIsoStepX
+        $fMoveY -= $fIsoStepY
         $g_tScene[$SCENE_PROF_FLIP_X] = True
-    EndIf
-    If _IsPressed("27") Then
-        $iMoveX += $iSpeed
-        $g_tScene[$SCENE_PROF_FLIP_X] = False
-    EndIf
-    If _IsPressed("26") Then
-        $iMoveY -= $iSpeed
         $g_tScene[$SCENE_PROF_FACING_BACK] = True
     EndIf
-    If _IsPressed("28") Then
-        $iMoveY += $iSpeed
+    If _IsPressed("27") Then
+        $fMoveX += $fIsoStepX
+        $fMoveY += $fIsoStepY
+        $g_tScene[$SCENE_PROF_FLIP_X] = False
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
     EndIf
+    If _IsPressed("26") Then
+        $fMoveX += $fIsoStepX
+        $fMoveY -= $fIsoStepY
+        $g_tScene[$SCENE_PROF_FACING_BACK] = True
+        $g_tScene[$SCENE_PROF_FLIP_X] = False
+    EndIf
+    If _IsPressed("28") Then
+        $fMoveX -= $fIsoStepX
+        $fMoveY += $fIsoStepY
+        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+        $g_tScene[$SCENE_PROF_FLIP_X] = True
+    EndIf
 
-    $g_tScene[$SCENE_PROF_X] += $iMoveX
-    $g_tScene[$SCENE_PROF_Y] += $iMoveY
+    $g_tScene[$SCENE_PROF_X] += $fMoveX
+    $g_tScene[$SCENE_PROF_Y] += $fMoveY
 
     If $g_tScene[$SCENE_PROF_X] < 0 Then
         $g_tScene[$SCENE_PROF_X] = 0
@@ -1126,7 +1137,7 @@ Func Teacher_Update()
         $iNextAnim = $JAMES_ANIM_STAND_BACK
     EndIf
 
-    If $iMoveX <> 0 Or $iMoveY <> 0 Then
+    If $fMoveX <> 0 Or $fMoveY <> 0 Then
         If $g_tScene[$SCENE_PROF_FACING_BACK] Then
             $iNextAnim = $JAMES_ANIM_WALK_BACK
         Else
@@ -1354,6 +1365,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $iRoomY = $g_tScene[$SCENE_ROOM_Y]
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM, $iRoomX, $iRoomY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_2, $iRoomX - 320, $iRoomY - 80)
 
     ; Static decor behind the tactical entities.
     Local $aLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_4, $ASSET_WALL_LEFT_5, _
