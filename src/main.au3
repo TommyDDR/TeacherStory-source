@@ -102,6 +102,7 @@ Global Enum _
     $SCENE_PROF_ANIM_TIMER, _
     $SCENE_PROF_FACING_BACK, _
     $SCENE_PROF_FLIP_X, _
+    $SCENE_PROF_LEVEL, _
     $SCENE_PROF_SKILL_COUNT, _
     $SCENE_PROF_HP, _
     $SCENE_PROF_HP_MAX, _
@@ -109,8 +110,8 @@ Global Enum _
     $SCENE_TURN_MAX
 
 Global Enum _
-    $ASSET_BG_CLASSROOM = 0, _
-    $ASSET_BG_CLASSROOM_2, _
+    $ASSET_BG_CLASSROOM_1 = 0, _
+    $ASSET_BG_CLASSROOM_3, _
     $ASSET_WALL_BOTTOM, _
     $ASSET_WALL_STREET, _
     $ASSET_BG_STREET, _
@@ -294,7 +295,7 @@ Func Camera_CreateState()
 EndFunc
 
 Func Scene_CreateState()
-    Local $tState[27]
+    Local $tState[28]
 
     $tState[$SCENE_WORLD_WIDTH] = 1024
     $tState[$SCENE_WORLD_HEIGHT] = 576
@@ -324,6 +325,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     $tState[$SCENE_PROF_FACING_BACK] = False
     $tState[$SCENE_PROF_FLIP_X] = False
+    $tState[$SCENE_PROF_LEVEL] = 1
     $tState[$SCENE_PROF_SKILL_COUNT] = 7
     $tState[$SCENE_PROF_HP] = 30
     $tState[$SCENE_PROF_HP_MAX] = 30
@@ -379,8 +381,8 @@ Func Render_CreateTargets()
 EndFunc
 
 Func Render_LoadAssets()
-    $g_aAssets[$ASSET_BG_CLASSROOM] = Render_LoadImage("assets/images/classroom/bg_classroom1.png")
-    $g_aAssets[$ASSET_BG_CLASSROOM_2] = Render_LoadImage("assets/images/classroom/bg_classroom2.png")
+    $g_aAssets[$ASSET_BG_CLASSROOM_1] = Render_LoadImage("assets/images/classroom/bg_classroom1.png")
+    $g_aAssets[$ASSET_BG_CLASSROOM_3] = Render_LoadImage("assets/images/classroom/bg_classroom3.png")
     $g_aAssets[$ASSET_WALL_BOTTOM] = Render_LoadImage("assets/images/classroom/wall_bottom.png")
     $g_aAssets[$ASSET_WALL_STREET] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
     $g_aAssets[$ASSET_BG_STREET] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -821,7 +823,7 @@ EndFunc
 
 Func Scene_GenerateStudents()
     Local $aNamePool = StringSplit("Agathe|Josephine|Nadia|Romain|Basile|Melissa|Lina|Hugo|Salome|Axel|Yanis|Chloe|Sofiane|Noemie|Luna|Malik", "|", 2)
-    Local $iStudentCount = UBound($g_aTables)
+    Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
     If UBound($g_aCharacters) = 0 Then
         ReDim $g_aCharacters[3][2]
         $g_aCharacters[0][0] = "Violent"
@@ -831,8 +833,14 @@ Func Scene_GenerateStudents()
         $g_aCharacters[2][0] = "Curieux"
         $g_aCharacters[2][1] = "Gros cerveau"
     EndIf
+    If $iStudentCount > UBound($g_aTables) Then
+        $iStudentCount = UBound($g_aTables)
+    EndIf
     If $iStudentCount > 8 Then
         $iStudentCount = 8
+    EndIf
+    If $iStudentCount < 0 Then
+        $iStudentCount = 0
     EndIf
 
     ReDim $g_aStudents[$iStudentCount][25]
@@ -1364,8 +1372,8 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $iRoomX = $g_tScene[$SCENE_ROOM_X]
     Local $iRoomY = $g_tScene[$SCENE_ROOM_Y]
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM, $iRoomX, $iRoomY)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_2, $iRoomX - 320, $iRoomY - 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoomX, $iRoomY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoomX - 320, $iRoomY - 80)
 
     ; Static decor behind the tactical entities.
     Local $aLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_4, $ASSET_WALL_LEFT_5, _
@@ -1750,7 +1758,7 @@ Func Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, $bAllowEmptyGridCell, 
         Return
     EndIf
 
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenX = Render_WorldToScreenX($iWorldX) + 4
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
     Render_DrawSelectionSprite($iScreenX + Render_ScaledSize(2), $iScreenY + Render_ScaledSize(6), $bActive)
 EndFunc
