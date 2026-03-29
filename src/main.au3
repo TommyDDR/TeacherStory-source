@@ -122,6 +122,8 @@ Global Enum _
     $ASSET_TABLE, _
     $ASSET_CHAIR, _
     $ASSET_GLOBE_TABLE, _
+    $ASSET_DECO_GLOBE, _
+    $ASSET_DECO_PAPER_SHEET, _
     $ASSET_LOCKER_YELLOW, _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
@@ -202,9 +204,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[58]
-Global $g_aAssetWidths[58]
-Global $g_aAssetHeights[58]
+Global $g_aAssets[60]
+Global $g_aAssetWidths[60]
+Global $g_aAssetHeights[60]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -366,6 +368,8 @@ Func Render_LoadAssets()
         _GDIPlus_ImageRotateFlip($g_aAssets[$ASSET_CHAIR], 4)
     EndIf
     $g_aAssets[$ASSET_GLOBE_TABLE] = Render_LoadImage("assets/images/classroom/deco_table-globe.png")
+    $g_aAssets[$ASSET_DECO_GLOBE] = Render_LoadImage("assets/images/classroom/deco_globe.png")
+    $g_aAssets[$ASSET_DECO_PAPER_SHEET] = Render_LoadImage("assets/images/classroom/deco_paper-sheet.png")
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
@@ -1062,12 +1066,87 @@ EndFunc
 
 Func Render_DrawScene()
     Render_DrawStaticScene()
-    Render_DrawChairs()
-    Render_DrawStudentsLower()
-    Render_DrawTablesTop()
+    Render_DrawDepthSortedClassroom()
     Render_DrawGridSelection()
-    Render_DrawTeacher()
-    Render_DrawStudentsUpper()
+EndFunc
+
+Func Render_DrawDepthSortedClassroom()
+    Local $aTableOrder[UBound($g_aTables)]
+
+    For $i = 0 To UBound($g_aTables) - 1
+        $aTableOrder[$i] = $i
+    Next
+
+    For $i = 0 To UBound($aTableOrder) - 2
+        For $j = $i + 1 To UBound($aTableOrder) - 1
+            Local $iTableA = $aTableOrder[$i]
+            Local $iTableB = $aTableOrder[$j]
+            If Render_CompareDepth(Render_GetTableGroupDepthY($iTableA), $g_aTables[$iTableA][$TABLE_WORLD_X], Render_GetTableGroupDepthY($iTableB), $g_aTables[$iTableB][$TABLE_WORLD_X]) > 0 Then
+                Local $iTemp = $aTableOrder[$i]
+                $aTableOrder[$i] = $aTableOrder[$j]
+                $aTableOrder[$j] = $iTemp
+            EndIf
+        Next
+    Next
+
+    Local $bTeacherDrawn = False
+    Local $iTeacherDepthY = Render_GetTeacherDepthY()
+    For $i = 0 To UBound($aTableOrder) - 1
+        Local $iTableIndex = $aTableOrder[$i]
+        If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], Render_GetTableGroupDepthY($iTableIndex), $g_aTables[$iTableIndex][$TABLE_WORLD_X]) <= 0 Then
+            Render_DrawTeacher()
+            $bTeacherDrawn = True
+        EndIf
+
+        Render_DrawTableGroup($iTableIndex)
+    Next
+
+    If Not $bTeacherDrawn Then
+        Render_DrawTeacher()
+    EndIf
+EndFunc
+
+Func Render_CompareDepth($iDepthYA, $iWorldXA, $iDepthYB, $iWorldXB)
+    If $iDepthYA < $iDepthYB Then
+        Return -1
+    ElseIf $iDepthYA > $iDepthYB Then
+        Return 1
+    EndIf
+
+    If $iWorldXA < $iWorldXB Then
+        Return -1
+    ElseIf $iWorldXA > $iWorldXB Then
+        Return 1
+    EndIf
+
+    Return 0
+EndFunc
+
+Func Render_GetTeacherDepthY()
+    Return Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y]) + Render_ScaledOffset(4)
+EndFunc
+
+Func Render_GetTableGroupDepthY($iTableIndex)
+    Local $iTableScreenY = Render_WorldToScreenY($g_aTables[$iTableIndex][$TABLE_WORLD_Y] - 1)
+    Return $iTableScreenY + Render_ScaledSize(Render_GetAssetHeight($ASSET_TABLE))
+EndFunc
+
+Func Render_DrawTableGroup($iTableIndex)
+    Local $iX = $g_aTables[$iTableIndex][$TABLE_WORLD_X]
+    Local $iY = $g_aTables[$iTableIndex][$TABLE_WORLD_Y]
+    Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
+
+    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR, $iX + 11, $iY - 7)
+
+    If $iStudentIndex >= 0 Then
+        Render_DrawStudentLower($iStudentIndex)
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_TABLE, $iX, $iY - 1)
+    If $iStudentIndex >= 0 Then
+        Render_DrawStudentBagToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + 15, $iY + 11, $iStudentIndex)
+        Render_DrawStudentUpper($iStudentIndex)
+    EndIf
 EndFunc
 
 Func Render_RebuildStaticScene()
@@ -1101,7 +1180,7 @@ Func Render_DrawWorldBackdrop()
 EndFunc
 
 Func Render_DrawWorldBackdropToGraphics($hGraphics)
-    Local $hBrush = Render_CreateSolidBrush(0xFF21252F)
+    Local $hBrush = Render_CreateSolidBrush(0xFF13131B)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT], $hBrush)
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
@@ -1128,7 +1207,9 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 37, $iRoomY + 88)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoomX + 210, $iRoomY + 24)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 233, $iRoomY + 33)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 180, $iRoomY + 146)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 174, $iRoomY + 149)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoomX + 182, $iRoomY + 141)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoomX + 175, $iRoomY + 150)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 129)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 32)
@@ -1784,14 +1865,8 @@ Func Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX, $iY, $nZoom = 1)
     If $g_aAssets[$iAsset] = 0 Then
         Return
     EndIf
-    Local $iWidth = $g_aAssetWidths[$iAsset]
-    Local $iHeight = $g_aAssetHeights[$iAsset]
-    If $iWidth <= 0 Or $iHeight <= 0 Then
-        $iWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
-        $iHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
-        $g_aAssetWidths[$iAsset] = $iWidth
-        $g_aAssetHeights[$iAsset] = $iHeight
-    EndIf
+    Local $iWidth = Render_GetAssetWidth($iAsset)
+    Local $iHeight = Render_GetAssetHeight($iAsset)
     Local $iDrawWidth = Int($iWidth * $nZoom)
     Local $iDrawHeight = Int($iHeight * $nZoom)
 
@@ -1808,6 +1883,30 @@ Func Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX, $iY, $nZoom = 1)
     EndIf
 
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDrawWidth, $iDrawHeight)
+EndFunc
+
+Func Render_GetAssetWidth($iAsset)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return 0
+    EndIf
+
+    If $g_aAssetWidths[$iAsset] <= 0 Then
+        $g_aAssetWidths[$iAsset] = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
+    EndIf
+
+    Return $g_aAssetWidths[$iAsset]
+EndFunc
+
+Func Render_GetAssetHeight($iAsset)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return 0
+    EndIf
+
+    If $g_aAssetHeights[$iAsset] <= 0 Then
+        $g_aAssetHeights[$iAsset] = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
+    EndIf
+
+    Return $g_aAssetHeights[$iAsset]
 EndFunc
 
 Func Render_CreateSolidBrush($iColor)
