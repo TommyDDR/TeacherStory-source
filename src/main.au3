@@ -144,6 +144,8 @@ Global Enum _
     $ASSET_DECO_DISTRIBUTEUR, _
     $ASSET_LOCKER_YELLOW, _
     $ASSET_LOCKER_YELLOW_FLIP, _
+    $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, _
+    $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
     $ASSET_HUD_TIME_TOP, _
@@ -420,6 +422,10 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
     If $g_aAssets[$ASSET_LOCKER_YELLOW] <> 0 Then
         $g_aAssets[$ASSET_LOCKER_YELLOW_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_LOCKER_YELLOW], Render_GetAssetWidth($ASSET_LOCKER_YELLOW), Render_GetAssetHeight($ASSET_LOCKER_YELLOW))
+        $g_aAssets[$ASSET_LOCKER_YELLOW_GROUND_REFLECTION] = Render_CreateFadedSpriteSheet($g_aAssets[$ASSET_LOCKER_YELLOW], Render_GetAssetWidth($ASSET_LOCKER_YELLOW), Render_GetAssetHeight($ASSET_LOCKER_YELLOW))
+        If $g_aAssets[$ASSET_LOCKER_YELLOW_FLIP] <> 0 Then
+            $g_aAssets[$ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION] = Render_CreateFadedSpriteSheet($g_aAssets[$ASSET_LOCKER_YELLOW_FLIP], Render_GetAssetWidth($ASSET_LOCKER_YELLOW), Render_GetAssetHeight($ASSET_LOCKER_YELLOW))
+        EndIf
     EndIf
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
@@ -583,6 +589,60 @@ Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight
     Next
 
     _GDIPlus_GraphicsDispose($hGraphics)
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $iAlphaTop = 84, $iAlphaBottom = 0)
+    If $hSourceImage = 0 Then
+        Return 0
+    EndIf
+
+    Local $iSheetWidth = _GDIPlus_ImageGetWidth($hSourceImage)
+    Local $iSheetHeight = _GDIPlus_ImageGetHeight($hSourceImage)
+    If $iSheetWidth < 1 Or $iSheetHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iRows = Int($iSheetHeight / $iFrameHeight)
+    Local $iCols = Int($iSheetWidth / $iFrameWidth)
+
+    For $iRow = 0 To $iRows - 1
+        For $iCol = 0 To $iCols - 1
+            Local $iFrameX = $iCol * $iFrameWidth
+            Local $iFrameY = $iRow * $iFrameHeight
+
+            For $y = 0 To $iFrameHeight - 1
+                Local $fRatio = 0
+                If $iFrameHeight > 1 Then
+                    $fRatio = $y / ($iFrameHeight - 1)
+                EndIf
+                Local $iFadeAlpha = Int($iAlphaTop + (($iAlphaBottom - $iAlphaTop) * $fRatio))
+
+                For $x = 0 To $iFrameWidth - 1
+                    Local $iPixel = _GDIPlus_BitmapGetPixel($hSourceImage, $iFrameX + $x, $iFrameY + $y)
+                    Local $iA = BitAND(BitShift($iPixel, 24), 0xFF)
+                    If $iA = 0 Then
+                        ContinueLoop
+                    EndIf
+
+                    Local $iR = BitAND(BitShift($iPixel, 16), 0xFF)
+                    Local $iG = BitAND(BitShift($iPixel, 8), 0xFF)
+                    Local $iB = BitAND($iPixel, 0xFF)
+
+                    $iA = Int(($iA * $iFadeAlpha) / 255)
+
+                    Local $iNewColor = Dec(Hex($iA, 2) & Hex($iR, 2) & Hex($iG, 2) & Hex($iB, 2))
+                    _GDIPlus_BitmapSetPixel($hBitmap, $iFrameX + $x, $iFrameY + $y, $iNewColor)
+                Next
+            Next
+        Next
+    Next
+
     Return $hBitmap
 EndFunc
 
@@ -1309,7 +1369,9 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoomX, $iRoomY)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoomX + 295, $iRoomY + 67)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, $iRoomX + 79, $iRoomY + 6)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 79, $iRoomY + 6)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, $iRoomX + 69, $iRoomY + 11)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 69, $iRoomY + 11)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_COIN_FLIP, $iRoomX + 317, $iRoomY + 78)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 46)
@@ -1327,8 +1389,11 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoomX + 9, $iRoomY + 95)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 29, $iRoomY + 106)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoomX + 29, $iRoomY + 106)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 41, $iRoomY + 112)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoomX + 41, $iRoomY + 112)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 51, $iRoomY + 117)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoomX + 51, $iRoomY + 117)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoomX + 45, $iRoomY + 133 )
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 129)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 32)
@@ -1345,6 +1410,15 @@ Func Render_DrawWallStripToGraphics($hGraphics, ByRef $aWallAssets, $iBaseWorldX
     For $i = UBound($aWallAssets, 1) - 1 To 0 Step -1
         Render_DrawAssetWorldToGraphics($hGraphics, $aWallAssets[$i], $iBaseWorldX + ($i * 14), $iBaseWorldY - ($i * 7))
     Next
+EndFunc
+
+Func Render_DrawGroundReflectionWorldToGraphics($hGraphics, $iReflectionAsset, $iWorldX, $iWorldY)
+    If $g_aAssets[$iReflectionAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iOffsetY = Int(Render_GetAssetHeight($iReflectionAsset) - (Render_GetAssetWidth($iReflectionAsset) / 2) + 2)
+    Render_DrawAssetWorldToGraphics($hGraphics, $iReflectionAsset, $iWorldX, $iWorldY + $iOffsetY)
 EndFunc
 
 Func Render_DrawChairs()
