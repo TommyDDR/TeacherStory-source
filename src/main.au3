@@ -109,16 +109,21 @@ Global Enum _
     $SCENE_PROF_HP, _
     $SCENE_PROF_HP_MAX, _
     $SCENE_TURN_ELAPSED, _
-    $SCENE_TURN_MAX
+    $SCENE_TURN_MAX, _
+    $SCENE_BONAPARTE_ALT_HEAD
 
 Global Enum _
     $ASSET_BG_CLASSROOM_1 = 0, _
+    $ASSET_BG_CLASSROOM_2, _
     $ASSET_BG_CLASSROOM_3, _
-    $ASSET_WALL_BOTTOM, _
+    $ASSET_WALL_BOTTOM_1, _
     $ASSET_WALL_STREET, _
     $ASSET_BG_STREET, _
+    $ASSET_BG_STREET_4, _
+    $ASSET_WALL_BOTTOM_2, _
     $ASSET_GUARDIAN, _
     $ASSET_SECRETARIAT, _
+    $ASSET_WALL_STREET2, _
     $ASSET_RECRE, _
     $ASSET_WALL_LEFT_0, _
     $ASSET_WALL_LEFT_1, _
@@ -139,6 +144,10 @@ Global Enum _
     $ASSET_ARMOIRE_COIN_FLIP, _
     $ASSET_ARMOIRE, _
     $ASSET_COFFRE_FORT, _
+    $ASSET_BONAPARTE_BODY, _
+    $ASSET_BONAPARTE_HEAD_1, _
+    $ASSET_BONAPARTE_HEAD_2, _
+    $ASSET_BONAPARTE_HAT, _
     $ASSET_TABLE, _
     $ASSET_CHAIR, _
     $ASSET_GLOBE_TABLE, _
@@ -256,6 +265,8 @@ Global $g_iProfSkillHandTurnMarker = -1
 Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 Global $g_hSaveDb = 0
 Global Const $SAVE_DB_PATH = @ScriptDir & "\savegame.db"
+Global Const $BONAPARTE_ROOM_OFFSET_X = 136
+Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
 
 Main()
 
@@ -300,12 +311,14 @@ Func Camera_CreateState()
     $tState[$CAMERA_INTRO_TIMER] = TimerInit()
     $tState[$CAMERA_MANUAL_OFFSET_X] = 0
     $tState[$CAMERA_MANUAL_OFFSET_Y] = 0
+    $tState[$CAMERA_MANUAL_OFFSET_X] = -230
+    $tState[$CAMERA_MANUAL_OFFSET_Y] = 116
 
     Return $tState
 EndFunc
 
 Func Scene_CreateState()
-    Local $tState[28]
+    Local $tState[29]
 
     $tState[$SCENE_WORLD_WIDTH] = 1024
     $tState[$SCENE_WORLD_HEIGHT] = 576
@@ -341,6 +354,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_HP_MAX] = 30
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 10
+    $tState[$SCENE_BONAPARTE_ALT_HEAD] = False
 
     Return $tState
 EndFunc
@@ -395,12 +409,16 @@ EndFunc
 
 Func Render_LoadAssets()
     $g_aAssets[$ASSET_BG_CLASSROOM_1] = Render_LoadImage("assets/images/classroom/bg_classroom1.png")
+    $g_aAssets[$ASSET_BG_CLASSROOM_2] = Render_LoadImage("assets/images/classroom/bg_classroom2.png")
     $g_aAssets[$ASSET_BG_CLASSROOM_3] = Render_LoadImage("assets/images/classroom/bg_classroom3.png")
-    $g_aAssets[$ASSET_WALL_BOTTOM] = Render_LoadImage("assets/images/classroom/wall_bottom.png")
-    $g_aAssets[$ASSET_WALL_STREET] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
+    $g_aAssets[$ASSET_WALL_BOTTOM_1] = Render_LoadImage("assets/images/classroom/wall_bottom1.png")
+    $g_aAssets[$ASSET_WALL_STREET] = Render_LoadImage("assets/images/exterieur/wall_street1.png")
     $g_aAssets[$ASSET_BG_STREET] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
+    $g_aAssets[$ASSET_BG_STREET_4] = Render_LoadImage("assets/images/exterieur/BG_street4.png")
+    $g_aAssets[$ASSET_WALL_BOTTOM_2] = Render_LoadImage("assets/images/classroom/wall_bottom2.png")
     $g_aAssets[$ASSET_GUARDIAN] = Render_LoadImage("assets/images/exterieur/guardian.png")
     $g_aAssets[$ASSET_SECRETARIAT] = Render_LoadImage("assets/images/other_rooms/secretariat2.png")
+    $g_aAssets[$ASSET_WALL_STREET2] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
     $g_aAssets[$ASSET_RECRE] = Render_LoadImage("assets/images/other_rooms/récré.png")
     $g_aAssets[$ASSET_WALL_LEFT_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo.png")
     $g_aAssets[$ASSET_WALL_LEFT_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_close.png")
@@ -425,6 +443,10 @@ Func Render_LoadAssets()
     EndIf
     $g_aAssets[$ASSET_ARMOIRE] = Render_LoadImage("assets/images/classroom/deco_armoire2.png")
     $g_aAssets[$ASSET_COFFRE_FORT] = Render_LoadImage("assets/images/classroom/deco_coffre-fort.png")
+    $g_aAssets[$ASSET_BONAPARTE_BODY] = Render_LoadImage("assets/images/bonaparte/bonaparte.png")
+    $g_aAssets[$ASSET_BONAPARTE_HEAD_1] = Render_LoadImage("assets/images/bonaparte/skully-tete.png")
+    $g_aAssets[$ASSET_BONAPARTE_HEAD_2] = Render_LoadImage("assets/images/bonaparte/skully-tete2.png")
+    $g_aAssets[$ASSET_BONAPARTE_HAT] = Render_LoadImage("assets/images/bonaparte/bonaparte-chapeau.png")
     $g_aAssets[$ASSET_TABLE] = Render_LoadImage("assets/images/classroom/table.png")
     $g_aAssets[$ASSET_CHAIR] = Render_LoadImage("assets/images/classroom/chaise.png")
     If $g_aAssets[$ASSET_CHAIR] <> 0 Then
@@ -1107,7 +1129,9 @@ Func Input_Handle()
         $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
 
         If $bLeftPressed Then
-            If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+            If Scene_HandleBonaparteClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
             Else
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -1127,6 +1151,30 @@ Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
     Next
 
     Return -1
+EndFunc
+
+Func Scene_HandleBonaparteClick($iMouseX, $iMouseY)
+    If Not Scene_IsPointInsideBonaparte($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_BONAPARTE_ALT_HEAD] = Not $g_tScene[$SCENE_BONAPARTE_ALT_HEAD]
+    Render_RebuildStaticScene()
+    Return True
+EndFunc
+
+Func Scene_IsPointInsideBonaparte($iMouseX, $iMouseY)
+    Local $iLeft = 0
+    Local $iTop = 0
+    Local $iRight = 0
+    Local $iBottom = 0
+
+    Render_GetBonaparteScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    If $iRight <= $iLeft Or $iBottom <= $iTop Then
+        Return False
+    EndIf
+
+    Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
 EndFunc
 
 Func Scene_AdjustTurnElapsed($iDelta)
@@ -1448,11 +1496,15 @@ Func Render_DrawRooms()
 EndFunc
 
 Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
-    Local $iRoomX = $g_tScene[$SCENE_ROOM_X]
-    Local $iRoomY = $g_tScene[$SCENE_ROOM_Y]
+    Local $iRoom1X = $g_tScene[$SCENE_ROOM_X]
+    Local $iRoom1Y = $g_tScene[$SCENE_ROOM_Y]
+    Local $iRoom2X = $iRoom1X - 230
+    Local $iRoom2Y = $iRoom1Y + 116
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoomX, $iRoomY)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoomX - 320, $iRoomY - 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoom1X + 102, $iRoom1Y - 130)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoom1X, $iRoom1Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_2, $iRoom2X, $iRoom2Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom1X - 320, $iRoom1Y - 80)
 
     ; Static decor behind the tactical entities.
     Local $aLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_4, $ASSET_WALL_LEFT_5, _
@@ -1460,49 +1512,73 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
                             $ASSET_WALL_LEFT_0]
     Local $aUpperLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_0, _
                                 $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0]
-    Render_DrawWallStripToGraphics($hGraphics, $aUpperLeftWallAssets, $iRoomX - 38, $iRoomY + 56)
-    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoomX + 3, $iRoomY + 81)
+    Render_DrawWallStripToGraphics($hGraphics, $aUpperLeftWallAssets, $iRoom1X - 38, $iRoom1Y + 56)
+    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoom1X + 3, $iRoom1Y + 81)
 
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoomX + 102, $iRoomY - 130)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoomX, $iRoomY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoom1X, $iRoom1Y)
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoomX + 295, $iRoomY + 67)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, $iRoomX + 79, $iRoomY + 6)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 79, $iRoomY + 6)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, $iRoomX + 69, $iRoomY + 11)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 69, $iRoomY + 11)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_COIN_FLIP, $iRoomX + 317, $iRoomY + 78)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 46)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoomX + 114, $iRoomY + 29)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE, $iRoomX + 51, $iRoomY + 97)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoomX + 28, $iRoomY + 78)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoomX + 210, $iRoomY + 24)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoomX + 233, $iRoomY + 33)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 174, $iRoomY + 149)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoomX + 182, $iRoomY + 141)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoomX + 175, $iRoomY + 150)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 86)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoomX + 9, $iRoomY + 95)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 29, $iRoomY + 106)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoomX + 29, $iRoomY + 106)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 41, $iRoomY + 112)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoomX + 41, $iRoomY + 112)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoomX + 51, $iRoomY + 117)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoomX + 51, $iRoomY + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoomX + 45, $iRoomY + 133 )
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 129)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 32)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoomX - 91, $iRoomY + 30)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GUARDIAN, $iRoomX + 371, $iRoomY + 76)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, $iRoom1X + 79, $iRoom1Y + 6)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoom1X + 79, $iRoom1Y + 6)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, $iRoom1X + 69, $iRoom1Y + 11)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoom1X + 69, $iRoom1Y + 11)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_COIN_FLIP, $iRoom1X + 317, $iRoom1Y + 78)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoom1X + 86, $iRoom1Y + 46)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
+    Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE, $iRoom1X + 51, $iRoom1Y + 97)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom1X + 106, $iRoom1Y + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom1X + 110, $iRoom1Y + 101)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom1X + 128, $iRoom1Y + 117)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoom1X + 210, $iRoom1Y + 24)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoom1X + 233, $iRoom1Y + 33)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoom1X + 9, $iRoom1Y + 95)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 29, $iRoom1Y + 106)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 29, $iRoom1Y + 106)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 41, $iRoom1Y + 112)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 41, $iRoom1Y + 112)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 51, $iRoom1Y + 117)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 51, $iRoom1Y + 117)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoom1X + 45, $iRoom1Y + 133 )
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoom1X + 33, $iRoom1Y + 129)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, $iRoom2X, $iRoom2Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoom1X + 135, $iRoom1Y + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET2, $iRoom1X - 182, $iRoom1Y + 147)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoom1X + 135, $iRoom1Y + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom1X - 215, $iRoom1Y + 137)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GUARDIAN, $iRoom1X + 371, $iRoom1Y + 76)
 
     If $bIncludeDynamicTables Then
         Render_DrawChairs()
         Render_DrawTablesTop()
     EndIf
+EndFunc
+
+Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY)
+    Local $iBodyAsset = $ASSET_BONAPARTE_BODY
+    Local $iHeadAsset = $ASSET_BONAPARTE_HEAD_1
+    Local $iHatAsset = $ASSET_BONAPARTE_HAT
+    Local $iBodyX = Render_WorldToScreenX($iWorldX)
+    Local $iBodyY = Render_WorldToScreenY($iWorldY)
+
+    If $g_tScene[$SCENE_BONAPARTE_ALT_HEAD] Then
+        $iHeadAsset = $ASSET_BONAPARTE_HEAD_2
+    EndIf
+
+    Local $iHeadX = $iBodyX + Render_ScaledOffset(4)
+    Local $iHeadY = $iBodyY - Render_ScaledOffset(0)
+    Local $iHatX = $iHeadX - Render_ScaledOffset(5)
+    Local $iHatY = $iHeadY - Render_ScaledOffset(7)
+
+    Render_DrawAssetScreenToGraphics($hGraphics, $iBodyAsset, $iBodyX, $iBodyY, $WORLD_RENDER_SCALE)
+    Render_DrawAssetScreenToGraphics($hGraphics, $iHeadAsset, $iHeadX, $iHeadY, $WORLD_RENDER_SCALE)
+    Render_DrawAssetScreenToGraphics($hGraphics, $iHatAsset, $iHatX, $iHatY, $WORLD_RENDER_SCALE)
 EndFunc
 
 Func Render_DrawWallStripToGraphics($hGraphics, ByRef $aWallAssets, $iBaseWorldX, $iBaseWorldY)
@@ -1518,6 +1594,61 @@ Func Render_DrawGroundReflectionWorldToGraphics($hGraphics, $iReflectionAsset, $
 
     Local $iOffsetY = Int(Render_GetAssetHeight($iReflectionAsset) - (Render_GetAssetWidth($iReflectionAsset) / 2) + 2)
     Render_DrawAssetWorldToGraphics($hGraphics, $iReflectionAsset, $iWorldX, $iWorldY + $iOffsetY)
+EndFunc
+
+Func Render_GetBonaparteScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
+    Local $iBodyAsset = $ASSET_BONAPARTE_BODY
+    Local $iHeadAsset = $ASSET_BONAPARTE_HEAD_1
+    Local $iHatAsset = $ASSET_BONAPARTE_HAT
+    Local $iBodyX = Render_WorldToScreenX($g_tScene[$SCENE_ROOM_X] + $BONAPARTE_ROOM_OFFSET_X)
+    Local $iBodyY = Render_WorldToScreenY($g_tScene[$SCENE_ROOM_Y] + $BONAPARTE_ROOM_OFFSET_Y)
+    Local $iBodyWidth = Render_ScaledSize(Render_GetAssetWidth($iBodyAsset))
+    Local $iBodyHeight = Render_ScaledSize(Render_GetAssetHeight($iBodyAsset))
+
+    If $g_tScene[$SCENE_BONAPARTE_ALT_HEAD] Then
+        $iHeadAsset = $ASSET_BONAPARTE_HEAD_2
+    EndIf
+
+    Local $iHeadWidth = Render_ScaledSize(Render_GetAssetWidth($iHeadAsset))
+    Local $iHeadHeight = Render_ScaledSize(Render_GetAssetHeight($iHeadAsset))
+    Local $iHatWidth = Render_ScaledSize(Render_GetAssetWidth($iHatAsset))
+    Local $iHatHeight = Render_ScaledSize(Render_GetAssetHeight($iHatAsset))
+    Local $iHeadX = $iBodyX + Int(($iBodyWidth - $iHeadWidth) / 2)
+    Local $iHeadY = $iBodyY - Int($iHeadHeight * 0.45)
+    Local $iHatX = $iHeadX + Int(($iHeadWidth - $iHatWidth) / 2)
+    Local $iHatY = $iHeadY - Int($iHatHeight * 0.5)
+
+    $iLeft = $iBodyX
+    If $iHeadX < $iLeft Then
+        $iLeft = $iHeadX
+    EndIf
+    If $iHatX < $iLeft Then
+        $iLeft = $iHatX
+    EndIf
+
+    $iTop = $iBodyY
+    If $iHeadY < $iTop Then
+        $iTop = $iHeadY
+    EndIf
+    If $iHatY < $iTop Then
+        $iTop = $iHatY
+    EndIf
+
+    $iRight = $iBodyX + $iBodyWidth
+    If $iHeadX + $iHeadWidth > $iRight Then
+        $iRight = $iHeadX + $iHeadWidth
+    EndIf
+    If $iHatX + $iHatWidth > $iRight Then
+        $iRight = $iHatX + $iHatWidth
+    EndIf
+
+    $iBottom = $iBodyY + $iBodyHeight
+    If $iHeadY + $iHeadHeight > $iBottom Then
+        $iBottom = $iHeadY + $iHeadHeight
+    EndIf
+    If $iHatY + $iHatHeight > $iBottom Then
+        $iBottom = $iHatY + $iHatHeight
+    EndIf
 EndFunc
 
 Func Render_DrawChairs()
