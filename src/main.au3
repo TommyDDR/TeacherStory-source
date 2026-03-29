@@ -2,6 +2,8 @@
 #include <GUIConstantsEx.au3>
 #include <GDIPlus.au3>
 #include <Misc.au3>
+#include <SQLite.au3>
+#include <SQLite.dll.au3>
 #include <WindowsConstants.au3>
 #include <WinAPI.au3>
 
@@ -194,6 +196,7 @@ Global Enum _
     $ASSET_SKILL_4, _
     $ASSET_SKILL_5, _
     $ASSET_SKILL_6, _
+    $ASSET_SKILL_ADD, _
     $ASSET_MAX
 
 Global Enum _
@@ -246,6 +249,13 @@ Global $g_aSkills[0][3]
 Global $g_aStudents[0][25]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aTables[0][6]
+Global $g_aProfItemCounts[3] = [4, 6, 5]
+Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
+Global $g_aProfTurnSkills[3] = [0, 1, 2]
+Global $g_iProfSkillHandTurnMarker = -1
+Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
+Global $g_hSaveDb = 0
+Global Const $SAVE_DB_PATH = @ScriptDir & "\savegame.db"
 
 Main()
 
@@ -326,7 +336,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_FACING_BACK] = False
     $tState[$SCENE_PROF_FLIP_X] = False
     $tState[$SCENE_PROF_LEVEL] = 1
-    $tState[$SCENE_PROF_SKILL_COUNT] = 7
+    $tState[$SCENE_PROF_SKILL_COUNT] = 3
     $tState[$SCENE_PROF_HP] = 30
     $tState[$SCENE_PROF_HP_MAX] = 30
     $tState[$SCENE_TURN_ELAPSED] = 0
@@ -338,11 +348,14 @@ EndFunc
 Func Game_Init()
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
+    Save_Init()
     Game_CreateWindow()
     Render_CreateTargets()
     Render_LoadAssets()
     Data_LoadReferenceData()
-    Scene_BuildClassroom()
+    If Not Save_LoadGame() Then
+        Scene_BuildClassroom()
+    EndIf
 
     $g_tCamera[$CAMERA_X] = 270
     $g_tCamera[$CAMERA_Y] = 90
@@ -482,6 +495,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_SKILL_4] = Render_LoadImage("assets/images/skills/4.png")
     $g_aAssets[$ASSET_SKILL_5] = Render_LoadImage("assets/images/skills/5.png")
     $g_aAssets[$ASSET_SKILL_6] = Render_LoadImage("assets/images/skills/6.png")
+    $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/add.png")
 EndFunc
 
 Func Render_LoadImage($sPath)
@@ -702,6 +716,7 @@ Func Scene_BuildClassroom()
     Scene_GenerateTables()
     Scene_GenerateStudents()
     Student_BuildTintLayers()
+    Skills_RollTurnHand()
 
     $g_tCamera[$CAMERA_WORLD_WIDTH] = $g_tScene[$SCENE_WORLD_WIDTH]
     $g_tCamera[$CAMERA_WORLD_HEIGHT] = $g_tScene[$SCENE_WORLD_HEIGHT]
@@ -883,6 +898,69 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
+    Next
+EndFunc
+
+Func Skills_EnsureTurnHand()
+    If $g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED] Then
+        Skills_RollTurnHand()
+    EndIf
+EndFunc
+
+Func Skills_RollTurnHand()
+    Local $aUnlocked[0]
+
+    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
+        If $g_aProfSkillUnlocked[$i] <> 0 Then
+            ReDim $aUnlocked[UBound($aUnlocked) + 1]
+            $aUnlocked[UBound($aUnlocked) - 1] = $i
+        EndIf
+    Next
+
+    If UBound($aUnlocked) = 0 Then
+        For $i = 0 To UBound($g_aProfTurnSkills) - 1
+            $g_aProfTurnSkills[$i] = -1
+        Next
+        $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+        Return
+    EndIf
+
+    Local $iHandSize = $g_tScene[$SCENE_PROF_SKILL_COUNT]
+    If $iHandSize < 1 Then
+        $iHandSize = 1
+    ElseIf $iHandSize > UBound($g_aProfTurnSkills) Then
+        $iHandSize = UBound($g_aProfTurnSkills)
+    EndIf
+
+    For $i = 0 To UBound($g_aProfTurnSkills) - 1
+        $g_aProfTurnSkills[$i] = -1
+    Next
+
+    Local $aPool = $aUnlocked
+    For $i = 0 To $iHandSize - 1
+        If UBound($aPool) = 0 Then
+            ExitLoop
+        EndIf
+
+        Local $iPick = Random(0, UBound($aPool) - 1, 1)
+        $g_aProfTurnSkills[$i] = $aPool[$iPick]
+
+        For $j = $iPick To UBound($aPool) - 2
+            $aPool[$j] = $aPool[$j + 1]
+        Next
+        ReDim $aPool[UBound($aPool) - 1]
+    Next
+
+    $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+EndFunc
+
+Func Skills_ResetUnlockedDefaults()
+    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
+        $g_aProfSkillUnlocked[$i] = 0
+    Next
+
+    For $i = 0 To 5
+        $g_aProfSkillUnlocked[$i] = 1
     Next
 EndFunc
 
@@ -1084,6 +1162,7 @@ Func Game_Update()
 
     Teacher_Update()
     Camera_Update()
+    Skills_EnsureTurnHand()
 EndFunc
 
 Func Teacher_Update()
@@ -1925,31 +2004,42 @@ Func Render_DrawHudIcons($iHudY)
     Local $iSkillCount = 0
     Local $iProfSkillCount = $g_tScene[$SCENE_PROF_SKILL_COUNT]
 
-    If $iProfSkillCount < 3 Then
-        $iProfSkillCount = 3
-    ElseIf $iProfSkillCount > 7 Then
-        $iProfSkillCount = 7
+    If $iProfSkillCount < 1 Then
+        $iProfSkillCount = 1
+    ElseIf $iProfSkillCount > UBound($g_aProfTurnSkills) Then
+        $iProfSkillCount = UBound($g_aProfTurnSkills)
     EndIf
 
     For $i = 0 To $iProfSkillCount - 1
-        If $g_aAssets[$aSkillAssets[$i]] <> 0 Then
+        If $g_aProfTurnSkills[$i] >= 0 And $g_aProfTurnSkills[$i] < UBound($aSkillAssets) And $g_aAssets[$aSkillAssets[$g_aProfTurnSkills[$i]]] <> 0 Then
             $iSkillCount += 1
         EndIf
     Next
 
     If $iSkillCount > 0 Then
-        Local $iRowWidth = ($iSkillCount * $iSlotSize) + (($iSkillCount - 1) * $iSlotGap)
+        Local $iAddSlotCount = 0
+        If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+            $iAddSlotCount = 1
+        EndIf
+        Local $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
         Local $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
         Local $iDrawIndex = 0
 
         For $i = 0 To $iProfSkillCount - 1
-            If $g_aAssets[$aSkillAssets[$i]] <> 0 Then
+            Local $iSkillIndex = $g_aProfTurnSkills[$i]
+            If $iSkillIndex >= 0 And $iSkillIndex < UBound($aSkillAssets) And $g_aAssets[$aSkillAssets[$iSkillIndex]] <> 0 Then
                 Local $iX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
                 Local $iY = $iHudY + Render_HudScaled($iTopRowY)
-                _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$i]], $iX+1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+                _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$iSkillIndex]], $iX+1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
                 $iDrawIndex += 1
             EndIf
         Next
+
+        If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+            Local $iAddX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
+            Local $iAddY = $iHudY + Render_HudScaled($iTopRowY)
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_SKILL_ADD], $iAddX + 1, $iAddY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+        EndIf
     EndIf
 
     Render_DrawHudBottomIcons($iHudY)
@@ -1957,7 +2047,6 @@ EndFunc
 
 Func Render_DrawHudBottomIcons($iHudY)
     Local $aItemIcons[3] = [$ASSET_HUD_ITEM_HEAL, $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
-    Local $aItemCounts[3] = [4, 6, 5]
     Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
     Local $iBottomRowX = 119.5
     Local $iBottomRowY = 54.5
@@ -1965,7 +2054,7 @@ Func Render_DrawHudBottomIcons($iHudY)
     Local $iSlotGap = 0.5
 
     For $i = 0 To 2
-        Render_DrawHudBottomItem($iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], $aItemCounts[$i])
+        Render_DrawHudBottomItem($iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], $g_aProfItemCounts[$i])
     Next
 
     For $i = 0 To 1
@@ -2302,7 +2391,298 @@ Func Game_SyncFrame($hFrameTimer)
     EndIf
 EndFunc
 
+Func Save_Init()
+    Local $iStartup = _SQLite_Startup("", False, 1)
+    If $iStartup <> $SQLITE_OK Then
+        Return
+    EndIf
+
+	$g_hSaveDb = _SQLite_Open($SAVE_DB_PATH)
+    If @error Then
+        $g_hSaveDb = 0
+        _SQLite_Shutdown()
+        Return
+    EndIf
+
+    Save_EnsureSchema()
+EndFunc
+
+Func Save_Shutdown()
+    If $g_hSaveDb <> 0 Then
+        _SQLite_Close($g_hSaveDb)
+        $g_hSaveDb = 0
+    EndIf
+    _SQLite_Shutdown()
+EndFunc
+
+Func Save_EnsureSchema()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher (" & _
+            "slot INTEGER PRIMARY KEY, " & _
+            "level INTEGER NOT NULL, " & _
+            "skill_count INTEGER NOT NULL, " & _
+            "hp INTEGER NOT NULL, " & _
+            "hp_max INTEGER NOT NULL, " & _
+            "turn_elapsed INTEGER NOT NULL, " & _
+            "turn_max INTEGER NOT NULL, " & _
+            "prof_x REAL NOT NULL, " & _
+            "prof_y REAL NOT NULL, " & _
+            "item_heal INTEGER NOT NULL, " & _
+            "item_eponge INTEGER NOT NULL, " & _
+            "item_twinoide INTEGER NOT NULL, " & _
+            "skill_unlocks TEXT NOT NULL, " & _
+            "skill_hand TEXT NOT NULL DEFAULT '-1,-1,-1', " & _
+            "collectibles TEXT NOT NULL)")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
+            "save_index INTEGER PRIMARY KEY, " & _
+            "active INTEGER NOT NULL, " & _
+            "row_idx INTEGER NOT NULL, " & _
+            "col_idx INTEGER NOT NULL, " & _
+            "world_x REAL NOT NULL, " & _
+            "world_y REAL NOT NULL, " & _
+            "occupant INTEGER NOT NULL)")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_students (" & _
+            "save_index INTEGER PRIMARY KEY, " & _
+            "name TEXT NOT NULL, " & _
+            "character TEXT NOT NULL, " & _
+            "skill TEXT NOT NULL, " & _
+            "skill_desc TEXT NOT NULL, " & _
+            "hp INTEGER NOT NULL, " & _
+            "hp_max INTEGER NOT NULL, " & _
+            "boredom INTEGER NOT NULL, " & _
+            "boredom_max INTEGER NOT NULL, " & _
+            "state_arrow INTEGER NOT NULL, " & _
+            "row_idx INTEGER NOT NULL, " & _
+            "col_idx INTEGER NOT NULL, " & _
+            "world_x REAL NOT NULL, " & _
+            "world_y REAL NOT NULL, " & _
+            "seated INTEGER NOT NULL, " & _
+            "sprite_id INTEGER NOT NULL, " & _
+            "sex INTEGER NOT NULL, " & _
+            "head_id INTEGER NOT NULL, " & _
+            "bottom_id INTEGER NOT NULL, " & _
+            "hair_id INTEGER NOT NULL, " & _
+            "top_id INTEGER NOT NULL, " & _
+            "mouth_idle_id INTEGER NOT NULL, " & _
+            "eyes_id INTEGER NOT NULL, " & _
+            "bottom_tint INTEGER NOT NULL, " & _
+            "hair_tint INTEGER NOT NULL, " & _
+            "top_tint INTEGER NOT NULL)")
+EndFunc
+
+Func Save_LoadGame()
+    If $g_hSaveDb = 0 Then
+        Return False
+    EndIf
+
+    Local $bHasTeacher = Save_LoadTeacherState()
+    Local $bHasClassroom = Save_LoadClassroomState()
+
+    If $bHasClassroom Then
+        Student_BuildTintLayers()
+    EndIf
+
+    Return ($bHasTeacher And $bHasClassroom)
+EndFunc
+
+Func Save_LoadTeacherState()
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    _SQLite_QueryFinalize($hQuery)
+    If $iFetch <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_LEVEL] = Number($aRow[0])
+    $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[1])
+    $g_tScene[$SCENE_PROF_HP] = Number($aRow[2])
+    $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
+    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[4])
+    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[5])
+    $g_tScene[$SCENE_PROF_X] = Number($aRow[6])
+    $g_tScene[$SCENE_PROF_Y] = Number($aRow[7])
+    $g_aProfItemCounts[0] = Number($aRow[8])
+    $g_aProfItemCounts[1] = Number($aRow[9])
+    $g_aProfItemCounts[2] = Number($aRow[10])
+    Save_ParseIntList($aRow[11], $g_aProfSkillUnlocked, 7, 0)
+    Save_ParseIntList($aRow[12], $g_aProfTurnSkills, 3, -1)
+    Save_ParseIntList($aRow[13], $g_aProfCollectibles, 8, 0)
+    $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+    If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
+        Skills_ResetUnlockedDefaults()
+    EndIf
+    If $g_aProfTurnSkills[0] < 0 And $g_aProfTurnSkills[1] < 0 And $g_aProfTurnSkills[2] < 0 Then
+        Skills_RollTurnHand()
+    EndIf
+
+    Return True
+EndFunc
+
+Func Save_LoadClassroomState()
+    Local $hQuery = 0
+    Local $aRow
+    Local $iFetch = 0
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT save_index, active, row_idx, col_idx, world_x, world_y, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    ReDim $g_aTables[0][6]
+    While True
+        $iFetch = _SQLite_FetchData($hQuery, $aRow)
+        If $iFetch <> $SQLITE_OK Then
+            ExitLoop
+        EndIf
+
+        ReDim $g_aTables[$iCount + 1][6]
+        $g_aTables[$iCount][$TABLE_ACTIVE] = Number($aRow[1])
+        $g_aTables[$iCount][$TABLE_ROW] = Number($aRow[2])
+        $g_aTables[$iCount][$TABLE_COL] = Number($aRow[3])
+        $g_aTables[$iCount][$TABLE_WORLD_X] = Number($aRow[4])
+        $g_aTables[$iCount][$TABLE_WORLD_Y] = Number($aRow[5])
+        $g_aTables[$iCount][$TABLE_OCCUPANT] = Number($aRow[6])
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If $iCount = 0 Then
+        ReDim $g_aTables[0][6]
+        Return False
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "SELECT save_index, name, character, skill, skill_desc, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, world_x, world_y, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+        ReDim $g_aStudents[0][25]
+        Return False
+    EndIf
+
+    ReDim $g_aStudents[0][25]
+    $iCount = 0
+    While True
+        $iFetch = _SQLite_FetchData($hQuery, $aRow)
+        If $iFetch <> $SQLITE_OK Then
+            ExitLoop
+        EndIf
+
+        ReDim $g_aStudents[$iCount + 1][25]
+        $g_aStudents[$iCount][$STUDENT_NAME] = $aRow[1]
+        $g_aStudents[$iCount][$STUDENT_CHARACTER] = $aRow[2]
+        $g_aStudents[$iCount][$STUDENT_SKILL] = $aRow[3]
+        $g_aStudents[$iCount][$STUDENT_SKILL_DESC] = $aRow[4]
+        $g_aStudents[$iCount][$STUDENT_HP] = Number($aRow[5])
+        $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[6])
+        $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[7])
+        $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[8])
+        $g_aStudents[$iCount][$STUDENT_STATE_ARROW] = Number($aRow[9])
+        $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[10])
+        $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[11])
+        $g_aStudents[$iCount][$STUDENT_WORLD_X] = Number($aRow[12])
+        $g_aStudents[$iCount][$STUDENT_WORLD_Y] = Number($aRow[13])
+        $g_aStudents[$iCount][$STUDENT_SEATED] = Number($aRow[14])
+        $g_aStudents[$iCount][$STUDENT_SPRITE_ID] = Number($aRow[15])
+        $g_aStudents[$iCount][$STUDENT_SEX] = Number($aRow[16])
+        $g_aStudents[$iCount][$STUDENT_HEAD_ID] = Number($aRow[17])
+        $g_aStudents[$iCount][$STUDENT_BOTTOM_ID] = Number($aRow[18])
+        $g_aStudents[$iCount][$STUDENT_HAIR_ID] = Number($aRow[19])
+        $g_aStudents[$iCount][$STUDENT_TOP_ID] = Number($aRow[20])
+        $g_aStudents[$iCount][$STUDENT_MOUTH_IDLE_ID] = Number($aRow[21])
+        $g_aStudents[$iCount][$STUDENT_EYES_ID] = Number($aRow[22])
+        $g_aStudents[$iCount][$STUDENT_BOTTOM_TINT] = Number($aRow[23])
+        $g_aStudents[$iCount][$STUDENT_HAIR_TINT] = Number($aRow[24])
+        $g_aStudents[$iCount][$STUDENT_TOP_TINT] = Number($aRow[25])
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    Return ($iCount > 0)
+EndFunc
+
+Func Save_SaveGame()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Save_SaveTeacherState()
+    Save_SaveClassroomState()
+EndFunc
+
+Func Save_SaveTeacherState()
+    Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
+    Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
+    Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
+            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & _
+            Int($g_tScene[$SCENE_TURN_ELAPSED]) & ", " & Int($g_tScene[$SCENE_TURN_MAX]) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
+            Int($g_aProfItemCounts[0]) & ", " & Int($g_aProfItemCounts[1]) & ", " & Int($g_aProfItemCounts[2]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
+    _SQLite_Exec($g_hSaveDb, $sSQL)
+EndFunc
+
+Func Save_SaveClassroomState()
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_tables")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
+
+    For $i = 0 To UBound($g_aTables) - 1
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, active, row_idx, col_idx, world_x, world_y, occupant) VALUES (" & _
+                $i & ", " & Int($g_aTables[$i][$TABLE_ACTIVE]) & ", " & Int($g_aTables[$i][$TABLE_ROW]) & ", " & Int($g_aTables[$i][$TABLE_COL]) & ", " & _
+                $g_aTables[$i][$TABLE_WORLD_X] & ", " & $g_aTables[$i][$TABLE_WORLD_Y] & ", " & Int($g_aTables[$i][$TABLE_OCCUPANT]) & ")")
+    Next
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, world_x, world_y, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
+                $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_CHARACTER]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL_DESC]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_STATE_ARROW]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
+                $g_aStudents[$i][$STUDENT_WORLD_X] & ", " & $g_aStudents[$i][$STUDENT_WORLD_Y] & ", " & Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_BOTTOM_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_HAIR_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_ID]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ")")
+    Next
+EndFunc
+
+Func Save_Quote($vValue)
+    Return "'" & StringReplace(String($vValue), "'", "''") & "'"
+EndFunc
+
+Func Save_JoinIntList(ByRef $aValues)
+    Local $sValue = ""
+    For $i = 0 To UBound($aValues) - 1
+        If $i > 0 Then
+            $sValue &= ","
+        EndIf
+        $sValue &= Int($aValues[$i])
+    Next
+    Return $sValue
+EndFunc
+
+Func Save_ParseIntList($sValue, ByRef $aTarget, $iExpectedCount, $iDefaultValue = 0)
+    ReDim $aTarget[$iExpectedCount]
+    For $i = 0 To $iExpectedCount - 1
+        $aTarget[$i] = $iDefaultValue
+    Next
+
+    Local $aParts = StringSplit($sValue, ",", 2)
+    For $i = 0 To UBound($aParts) - 1
+        If $i >= UBound($aTarget) Then
+            ExitLoop
+        EndIf
+        $aTarget[$i] = Number($aParts[$i])
+    Next
+EndFunc
+
 Func Game_Shutdown()
+    Save_SaveGame()
+    Save_Shutdown()
     Student_DisposeTintLayers()
 
     For $i = 0 To UBound($g_aFonts) - 1
