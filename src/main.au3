@@ -112,8 +112,16 @@ Global Enum _
     $ASSET_WALL_BOTTOM, _
     $ASSET_WALL_STREET, _
     $ASSET_BG_STREET, _
+    $ASSET_GUARDIAN, _
     $ASSET_SECRETARIAT, _
+    $ASSET_RECRE, _
     $ASSET_WALL_DOOR, _
+    $ASSET_WALL_LEFT_0, _
+    $ASSET_WALL_LEFT_1, _
+    $ASSET_WALL_LEFT_2, _
+    $ASSET_WALL_LEFT_3, _
+    $ASSET_WALL_LEFT_4, _
+    $ASSET_WALL_LEFT_5, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
     $ASSET_ESTRADE, _
@@ -209,9 +217,9 @@ Global Enum _
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
-Global $g_aAssets[63]
-Global $g_aAssetWidths[63]
-Global $g_aAssetHeights[63]
+Global $g_aAssets[71]
+Global $g_aAssetWidths[71]
+Global $g_aAssetHeights[71]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -357,10 +365,18 @@ EndFunc
 Func Render_LoadAssets()
     $g_aAssets[$ASSET_BG_CLASSROOM] = Render_LoadImage("assets/images/classroom/bg_classroom1.png")
     $g_aAssets[$ASSET_WALL_BOTTOM] = Render_LoadImage("assets/images/classroom/wall_bottom.png")
-    $g_aAssets[$ASSET_WALL_STREET] = Render_LoadImage("assets/images/classroom/wall_street2.png")
-    $g_aAssets[$ASSET_BG_STREET] = Render_LoadImage("assets/images/classroom/bg_street3.png")
+    $g_aAssets[$ASSET_WALL_STREET] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
+    $g_aAssets[$ASSET_BG_STREET] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
+    $g_aAssets[$ASSET_GUARDIAN] = Render_LoadImage("assets/images/exterieur/guardian.png")
     $g_aAssets[$ASSET_SECRETARIAT] = Render_LoadImage("assets/images/other_rooms/secretariat2.png")
+    $g_aAssets[$ASSET_RECRE] = Render_LoadImage("assets/images/other_rooms/récré.png")
     $g_aAssets[$ASSET_WALL_DOOR] = Render_LoadImage("assets/images/classroom/wall_door.png")
+    $g_aAssets[$ASSET_WALL_LEFT_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo.png")
+    $g_aAssets[$ASSET_WALL_LEFT_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_close.png")
+    $g_aAssets[$ASSET_WALL_LEFT_2] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_fenetre.png")
+    $g_aAssets[$ASSET_WALL_LEFT_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_open.png")
+    $g_aAssets[$ASSET_WALL_LEFT_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_rupteur.png")
+    $g_aAssets[$ASSET_WALL_LEFT_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_scratch.png")
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
     $g_aAssets[$ASSET_ESTRADE] = Render_LoadImage("assets/images/classroom/estrade3.png")
@@ -1240,6 +1256,13 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
 
 
     ; Static decor behind the tactical entities.
+    Local $aLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_4, $ASSET_WALL_LEFT_5, _
+                            $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_5, _
+                            $ASSET_WALL_LEFT_0]
+    For $i = UBound($aLeftWallAssets, 1) - 1 To 0 Step -1
+        Render_DrawAssetWorldToGraphics($hGraphics, $aLeftWallAssets[$i], $iRoomX + 3 + ($i * 14), $iRoomY + 81 - ($i * 7))
+    Next
+
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomX + 20, $iRoomY + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE, $iRoomX + 86, $iRoomY + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoomX + 114, $iRoomY + 29)
@@ -1250,10 +1273,12 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoomX + 174, $iRoomY + 149)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoomX + 182, $iRoomY + 141)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoomX + 175, $iRoomY + 150)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoomX + 102, $iRoomY - 130)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoomX + 6, $iRoomY + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoomX + 33, $iRoomY + 129)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoomX + 48, $iRoomY + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoomX - 91, $iRoomY + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GUARDIAN, $iRoomX + 371, $iRoomY + 76)
 
     If $bIncludeDynamicTables Then
         Render_DrawChairs()
