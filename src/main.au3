@@ -8,12 +8,12 @@
 #include <WinAPI.au3>
 
 Global Const $GAME_TITLE = "Teacher Story"
-Global Const $GAME_BASE_WIDTH = 340*2
-Global Const $GAME_BASE_HEIGHT = 195*2
 Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
+Global Const $GAME_BASE_WIDTH = 340*$GAME_DEFAULT_SCALE
+Global Const $GAME_BASE_HEIGHT = 195*$GAME_DEFAULT_SCALE
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -265,8 +265,18 @@ Global $g_iProfSkillHandTurnMarker = -1
 Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 Global $g_hSaveDb = 0
 Global Const $SAVE_DB_PATH = @ScriptDir & "\savegame.db"
+Global Const $SECOND_ROOM_OFFSET_X = -230
+Global Const $SECOND_ROOM_OFFSET_Y = 116
 Global Const $BONAPARTE_ROOM_OFFSET_X = 136
 Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
+Global Const $STREET_WALL_1_OFFSET_X = 135
+Global Const $STREET_WALL_1_OFFSET_Y = 32
+Global Const $STREET_BG_1_OFFSET_X = 135
+Global Const $STREET_BG_1_OFFSET_Y = 30
+Global Const $STREET_WALL_2_OFFSET_X = -182
+Global Const $STREET_WALL_2_OFFSET_Y = 147
+Global Const $STREET_BG_2_OFFSET_X = -215
+Global Const $STREET_BG_2_OFFSET_Y = 137
 
 Main()
 
@@ -1498,8 +1508,8 @@ EndFunc
 Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $iRoom1X = $g_tScene[$SCENE_ROOM_X]
     Local $iRoom1Y = $g_tScene[$SCENE_ROOM_Y]
-    Local $iRoom2X = $iRoom1X - 230
-    Local $iRoom2Y = $iRoom1Y + 116
+    Local $iRoom2X = $iRoom1X + $SECOND_ROOM_OFFSET_X
+    Local $iRoom2Y = $iRoom1Y + $SECOND_ROOM_OFFSET_Y
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, $iRoom1X + 102, $iRoom1Y - 130)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoom1X, $iRoom1Y)
@@ -1515,8 +1525,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawWallStripToGraphics($hGraphics, $aUpperLeftWallAssets, $iRoom1X - 38, $iRoom1Y + 56)
     Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoom1X + 3, $iRoom1Y + 81)
 
-
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM, $iRoom1X, $iRoom1Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_1, $iRoom1X, $iRoom1Y)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, $iRoom1X + 79, $iRoom1Y + 6)
@@ -1545,13 +1554,13 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 41, $iRoom1Y + 112)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 51, $iRoom1Y + 117)
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 51, $iRoom1Y + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoom1X + 45, $iRoom1Y + 133 )
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoom1X + 45, $iRoom1Y + 133)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoom1X + 33, $iRoom1Y + 129)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, $iRoom2X, $iRoom2Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoom1X + 135, $iRoom1Y + 32)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET2, $iRoom1X - 182, $iRoom1Y + 147)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoom1X + 135, $iRoom1Y + 30)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom1X - 215, $iRoom1Y + 137)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET, $iRoom1X + $STREET_WALL_1_OFFSET_X, $iRoom1Y + $STREET_WALL_1_OFFSET_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET2, $iRoom1X + $STREET_WALL_2_OFFSET_X, $iRoom1Y + $STREET_WALL_2_OFFSET_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET, $iRoom1X + $STREET_BG_1_OFFSET_X, $iRoom1Y + $STREET_BG_1_OFFSET_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom1X + $STREET_BG_2_OFFSET_X, $iRoom1Y + $STREET_BG_2_OFFSET_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GUARDIAN, $iRoom1X + 371, $iRoom1Y + 76)
 
     If $bIncludeDynamicTables Then
