@@ -11,9 +11,9 @@ Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
-Global Const $WORLD_RENDER_SCALE = 1
-Global Const $GAME_BASE_WIDTH = 340*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 7 : 1)
-Global Const $GAME_BASE_HEIGHT = 195*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 7 : 1)
+Global Const $WORLD_RENDER_SCALE = 2
+Global Const $GAME_BASE_WIDTH = 340 * $GAME_DEFAULT_SCALE
+Global Const $GAME_BASE_HEIGHT = 195 * $GAME_DEFAULT_SCALE
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -2364,29 +2364,33 @@ Func Render_DrawStudentBars($iIndex, $iX, $iY)
         Local $iSheetHeight = Render_GetAssetHeight($iAsset)
         Local $iSpriteWidth = Int($iSheetWidth / 2)
         Local $iSpriteHeight = $iSheetHeight
+        Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth)
+        Local $iDrawSpriteHeight = Render_ScaledSize($iSpriteHeight)
+        Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1)
         If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
-            $iStateWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
+            $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2))
         EndIf
-        Local $iTotalWidth = ($iTotal * ($iSpriteWidth-1)) + $iStateWidth
+        Local $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
         Local $iDrawX = $iX - Int($iTotalWidth / 2)
 
         If $bHasState And $iStateWidth > 0 Then
-            Local $iStateSrcX = $iStateWidth
+            Local $iStateSpriteWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
+            Local $iStateSrcX = $iStateSpriteWidth
             If $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] > 0 Then
                 $iStateSrcX = 0
             EndIf
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX-2, $iY, $iStateWidth, Render_GetAssetHeight($ASSET_ETATS))
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX - Render_ScaledSize(2), $iY, $iStateWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)))
             $iDrawX += $iStateWidth
         EndIf
 
         For $i = 1 To $iHp
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iSpriteWidth, $iSpriteHeight)
-            $iDrawX += $iSpriteWidth-1
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iDrawSpriteWidth, $iDrawSpriteHeight)
+            $iDrawX += $iStepWidth
         Next
 
         For $i = 1 To $iBoredom
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iSpriteWidth, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iSpriteWidth, $iSpriteHeight)
-            $iDrawX += $iSpriteWidth-1
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iSpriteWidth, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iDrawSpriteWidth, $iDrawSpriteHeight)
+            $iDrawX += $iStepWidth
         Next
     EndIf
 EndFunc
@@ -2947,11 +2951,6 @@ Func Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX, $iY, $nZoom = 1)
     EndIf
     If $iDrawHeight < 1 Then
         $iDrawHeight = 1
-    EndIf
-
-    If $nZoom = 1 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iAsset], $iX, $iY)
-        Return
     EndIf
 
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDrawWidth, $iDrawHeight)
