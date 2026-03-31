@@ -1019,7 +1019,7 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
         $g_aStudents[$i][$STUDENT_WORLD_X] = $g_aTables[$iSeatIndex][$TABLE_WORLD_X] + 11
-        $g_aStudents[$i][$STUDENT_WORLD_Y] = $g_aTables[$iSeatIndex][$TABLE_WORLD_Y] - 12
+        $g_aStudents[$i][$STUDENT_WORLD_Y] = $g_aTables[$iSeatIndex][$TABLE_WORLD_Y] - 6
         $g_aStudents[$i][$STUDENT_SEATED] = True
         $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
         $g_aStudents[$i][$STUDENT_SEX] = Random(0, 1, 1)
@@ -1195,10 +1195,10 @@ Func Input_Handle()
         EndIf
     EndIf
     If $bNumpadZeroNow And Not $bNumpadZeroDown Then
-        If $g_tScene[$SCENE_SELECTION_MODE] = 2 Then
+        If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
             $g_tScene[$SCENE_SELECTION_MODE] = 0
         Else
-            $g_tScene[$SCENE_SELECTION_MODE] = 2
+            $g_tScene[$SCENE_SELECTION_MODE] = 1
         EndIf
     EndIf
 
@@ -1249,11 +1249,8 @@ Func Input_Handle()
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
         EndIf
 
-        If $g_tScene[$SCENE_SELECTION_MODE] <> 2 Then
+        If $g_tScene[$SCENE_SELECTION_MODE] <> 1 Then
             $g_tScene[$SCENE_SELECTION_MODE] = 0
-        EndIf
-        If _IsPressed("10") Then
-            $g_tScene[$SCENE_SELECTION_MODE] = 1
         EndIf
 
         $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
@@ -2118,7 +2115,7 @@ Func Render_DrawStateArrow($iX, $iY, $bPositive)
 EndFunc
 
 Func Render_DrawGridSelection()
-    If $g_tScene[$SCENE_SELECTION_MODE] = 2 Then
+    If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
         Local $iActiveCol = Scene_GetHoveredSelectionColumn(True)
 
         For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
@@ -2130,18 +2127,6 @@ Func Render_DrawGridSelection()
             Next
         Next
         Return
-    EndIf
-
-    If $g_tEngine[$ENGINE_HOVER_STUDENT] < 0 Then
-        Return
-    EndIf
-
-    Local $iStudent = $g_tEngine[$ENGINE_HOVER_STUDENT]
-    If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
-        Local $iCol = $g_aStudents[$iStudent][$STUDENT_COL]
-        For $iRow = 0 To 2
-            Render_DrawGridCell($iRow, $iCol, 0xFFF9F1D5, True)
-        Next
     EndIf
 EndFunc
 
@@ -2212,7 +2197,7 @@ Func Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, $bAllowEmptyGridCell, 
         Return
     EndIf
 
-    Local $iScreenX = Render_WorldToScreenX($iWorldX) + 4
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
     Render_DrawSelectionSprite($iScreenX + Render_ScaledSize(2), $iScreenY + Render_ScaledSize(6), $bActive)
 EndFunc
@@ -2233,8 +2218,8 @@ Func Render_DrawSelectionSprite($iX, $iY, $bActive = False)
 EndFunc
 
 Func Scene_GetGridCellWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
-    $iWorldX = $g_tScene[$SCENE_GRID_ORIGIN_X] + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 18
-    $iWorldY = $g_tScene[$SCENE_GRID_ORIGIN_Y] + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 40
+    $iWorldX = $g_tScene[$SCENE_GRID_ORIGIN_X] + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 17
+    $iWorldY = $g_tScene[$SCENE_GRID_ORIGIN_Y] + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 43
 EndFunc
 
 Func Scene_GetTableWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
