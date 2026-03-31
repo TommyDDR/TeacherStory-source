@@ -11,9 +11,9 @@ Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
-Global Const $WORLD_RENDER_SCALE = 2
-Global Const $GAME_BASE_WIDTH = 340*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 8 : 1)
-Global Const $GAME_BASE_HEIGHT = 195*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 8 : 1)
+Global Const $WORLD_RENDER_SCALE = 1
+Global Const $GAME_BASE_WIDTH = 340*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 7 : 1)
+Global Const $GAME_BASE_HEIGHT = 195*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 7 : 1)
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -39,8 +39,8 @@ Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
 Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
-Global $tempMoveX = 72
-Global $tempMoveY = 21
+Global $tempMoveX = 240
+Global $tempMoveY = 60
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -129,6 +129,7 @@ Global Enum _
     $ASSET_BG_CLASSROOM_1 = 0, _
     $ASSET_BG_CLASSROOM_2, _
     $ASSET_BG_CLASSROOM_3, _
+    $ASSET_BG_CLASSROOM_4, _
     $ASSET_WALL_BOTTOM_1, _
     $ASSET_WALL_STREET_1, _
     $ASSET_ABRI, _
@@ -506,6 +507,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_BG_CLASSROOM_1] = Render_LoadImage("assets/images/classroom/bg_classroom1.png")
     $g_aAssets[$ASSET_BG_CLASSROOM_2] = Render_LoadImage("assets/images/classroom/bg_classroom2.png")
     $g_aAssets[$ASSET_BG_CLASSROOM_3] = Render_LoadImage("assets/images/classroom/bg_classroom3.png")
+    $g_aAssets[$ASSET_BG_CLASSROOM_4] = Render_LoadImage("assets/images/classroom/bg_classroom4.png")
     $g_aAssets[$ASSET_WALL_BOTTOM_1] = Render_LoadImage("assets/images/classroom/wall_bottom1.png")
     $g_aAssets[$ASSET_WALL_STREET_1] = Render_LoadImage("assets/images/exterieur/wall_street1.png")
     $g_aAssets[$ASSET_ABRI] = Render_LoadImage("assets/images/exterieur/abri.png")
@@ -1268,22 +1270,23 @@ Func Input_Handle()
         If _IsPressed("28") Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] += $iCameraSpeed
         EndIf
-    EndIf
-    If _IsPressed("25") Then
-        $tempMoveX -= 1
-        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-    EndIf
-    If _IsPressed("27") Then
-        $tempMoveX += 1
-        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-    EndIf
-    If _IsPressed("26") Then
-        $tempMoveY -= 1
-        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-    EndIf
-    If _IsPressed("28") Then
-        $tempMoveY += 1
-        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+    Else
+        If _IsPressed("25") Then
+            $tempMoveX -= 1
+            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+        EndIf
+        If _IsPressed("27") Then
+            $tempMoveX += 1
+            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+        EndIf
+        If _IsPressed("26") Then
+            $tempMoveY -= 1
+            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+        EndIf
+        If _IsPressed("28") Then
+            $tempMoveY += 1
+            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+        EndIf
     EndIf
 
     $bNumpadPlusDown = $bNumpadPlusNow
@@ -1394,15 +1397,10 @@ Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
         Local $iBaseScreenY = Render_WorldToScreenY($aWallWorldY[$iWall])
 
         For $iWindow = 0 To 3
-            Local $iLeft = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$iWindow])
-            Local $iBottom = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$iWindow])
-            Local $iRight = $iLeft + Render_ScaledSize($iWindowWidth)
-            Local $iTop = $iBottom - Render_ScaledSize($iWindowHeight)
+            Local $iBottomLeftX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$iWindow])
+            Local $iBottomLeftY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$iWindow])
 
-            If ($iWall == 2 And $iWindow == 0) Then
-                ToolTip($iMouseX & " >= " & $iLeft & " And " & $iMouseX & " <= " & $iRight & " And " & $iMouseY & " >= " & $iTop & " And " & $iMouseY & " <= " & $iBottom)
-            EndIf
-            If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+            If Scene_IsPointInsideIsoWallWindow($iMouseX, $iMouseY, $iBottomLeftX, $iBottomLeftY, $iWindowWidth, $iWindowHeight) Then
                 $g_aWallStreetWindowSun[$iWall][$iWindow] = 1 - $g_aWallStreetWindowSun[$iWall][$iWindow]
                 Render_RebuildStaticScene()
                 Return True
@@ -1411,6 +1409,24 @@ Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
     Next
 
     Return False
+EndFunc
+
+Func Scene_IsPointInsideIsoWallWindow($iPointX, $iPointY, $iBottomLeftX, $iBottomLeftY, $iWidth, $iHeight)
+    Local $fU1 = Render_ScaledSize($iWidth)
+    Local $fU2 = -Render_ScaledSize($iWidth / 2)
+    Local $fV1 = 0
+    Local $fV2 = -Render_ScaledSize($iHeight)
+    Local $fDx = $iPointX - $iBottomLeftX
+    Local $fDy = $iPointY - $iBottomLeftY
+
+    If $fU1 = 0 Or $fV2 = 0 Then
+        Return False
+    EndIf
+
+    Local $fA = $fDx / $fU1
+    Local $fB = ($fDy - ($fA * $fU2)) / $fV2
+
+    Return ($fA >= 0 And $fA <= 1 And $fB >= 0 And $fB <= 1)
 EndFunc
 
 Func Scene_HandleSkullyClick($iMouseX, $iMouseY)
@@ -1944,10 +1960,20 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
 
 
     ; Room 4
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoom4X - 8, $iRoom4Y - 1)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, $iRoom4X + 0, $iRoom4Y + 1)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE, $iRoom4X + 154, $iRoom4Y + 11)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE_MUR, $iRoom4X + 130, $iRoom4Y + 19)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE_FLIP, $iRoom4X + 301, $iRoom4Y + 67)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 235, $iRoom4Y + 48)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 252, $iRoom4Y + 55)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 275, $iRoom4Y + 75)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 243, $iRoom4Y + 89)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 219, $iRoom4Y + 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 223, $iRoom4Y + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 240, $iRoom4Y + 62)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 264, $iRoom4Y + 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 229, $iRoom4Y + 95)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 208, $iRoom4Y + 85)
 
 
     ; Room 3 + 4 Front
@@ -2038,10 +2064,8 @@ Func Render_DrawWallStreetWindowSuns($hGraphics, $iWallIndex, $iWallWorldX, $iWa
         If $g_aWallStreetWindowSun[$iWallIndex][$i] = 0 Then
             ContinueLoop
         EndIf
-        ;Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i]) - $iSunWidth + 72
-        ;Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i]) - $iSunHeight + 21
-        Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i]) - $iSunWidth + $tempMoveX
-        Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i]) - $iSunHeight + $tempMoveY
+        Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i]) - $iSunWidth + 72
+        Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i]) - $iSunHeight + 21
         Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iSunX, $iSunY, $WORLD_RENDER_SCALE)
     Next
 EndFunc
@@ -2738,13 +2762,14 @@ Func Render_DrawHudCounters($iHudY)
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)
+    $iScale = $iScale * $HUD_LOGICAL_SCALE / 2
     Local $iAdvance = 6 * $iScale
     Local $iTextWidth = (StringLen($sText) * (6 * $iScale)) + ((StringLen($sText) - 1) * $iScale)
     Local $iTextHeight = 10 * $iScale
     Local $iOutlinePadding = 0
 
     If $bDrawOutline Then
-        $iOutlinePadding = 1
+        $iOutlinePadding = $iScale
     EndIf
 
     Local $iBaseX = Int($iX - (($iTextWidth + ($iOutlinePadding * 2)) / 2)) + $iOutlinePadding
@@ -2755,14 +2780,14 @@ Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale
         Local $iDigitX = $iBaseX + (($i - 1) * $iAdvance)
 
         If $bDrawOutline Then
-            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iBaseY, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iBaseY, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY - 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY + 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iBaseY - 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iBaseY - 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX - 1, $iBaseY + 1, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + 1, $iBaseY + 1, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX - $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigit($sDigit, $iDigitX + $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
         EndIf
 
         Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY, $iScale, 0xFFFFFFFF)
