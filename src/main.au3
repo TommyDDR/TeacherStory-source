@@ -136,6 +136,7 @@ Global Enum _
     $ASSET_AGENT, _
     $ASSET_SECRETARIAT, _
     $ASSET_WALL_STREET2, _
+    $ASSET_WALL_STREET3, _
     $ASSET_RECRE, _
     $ASSET_WALL_LEFT_0, _
     $ASSET_WALL_LEFT_1, _
@@ -143,6 +144,12 @@ Global Enum _
     $ASSET_WALL_LEFT_3, _
     $ASSET_WALL_LEFT_4, _
     $ASSET_WALL_LEFT_5, _
+    $ASSET_WALL_LEFT_2_0, _
+    $ASSET_WALL_LEFT_2_1, _
+    $ASSET_WALL_LEFT_2_2, _
+    $ASSET_WALL_LEFT_2_3, _
+    $ASSET_WALL_LEFT_2_4, _
+    $ASSET_WALL_LEFT_2_5, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
     $ASSET_DESK_ORDI, _
@@ -357,7 +364,7 @@ Func Scene_CreateState()
     $tState[$SCENE_ROOM_2_X] = 198
     $tState[$SCENE_ROOM_2_Y] = 212
     $tState[$SCENE_ROOM_3_X] = 30
-    $tState[$SCENE_ROOM_3_Y] = 289
+    $tState[$SCENE_ROOM_3_Y] = 295
     $tState[$SCENE_ACTIVE_CLASSROOM] = 2
     Scene_ApplyClassroomCoordinates($tState, $tState[$SCENE_ACTIVE_CLASSROOM])
     ; Grid basis aligned to the reference classroom:
@@ -485,6 +492,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_AGENT] = Render_LoadImage("assets/images/exterieur/agent.png")
     $g_aAssets[$ASSET_SECRETARIAT] = Render_LoadImage("assets/images/other_rooms/secretariat2.png")
     $g_aAssets[$ASSET_WALL_STREET2] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
+    $g_aAssets[$ASSET_WALL_STREET3] = Render_LoadImage("assets/images/exterieur/wall_street3.png")
     $g_aAssets[$ASSET_RECRE] = Render_LoadImage("assets/images/other_rooms/récré.png")
     $g_aAssets[$ASSET_WALL_LEFT_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo.png")
     $g_aAssets[$ASSET_WALL_LEFT_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_close.png")
@@ -492,6 +500,12 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALL_LEFT_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_open.png")
     $g_aAssets[$ASSET_WALL_LEFT_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_rupteur.png")
     $g_aAssets[$ASSET_WALL_LEFT_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_scratch.png")
+    $g_aAssets[$ASSET_WALL_LEFT_2_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2.png")
+    $g_aAssets[$ASSET_WALL_LEFT_2_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_close.png")
+    $g_aAssets[$ASSET_WALL_LEFT_2_2] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_fenetre.png")
+    $g_aAssets[$ASSET_WALL_LEFT_2_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_open.png")
+    $g_aAssets[$ASSET_WALL_LEFT_2_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_rupteur.png")
+    $g_aAssets[$ASSET_WALL_LEFT_2_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_scratch.png")
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
     $g_aAssets[$ASSET_DESK_ORDI] = Render_LoadImage("assets/images/classroom/deco_bureau_ordi.png")
@@ -1644,6 +1658,9 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $aLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_4, $ASSET_WALL_LEFT_5, _
                             $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_2, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_5, _
                             $ASSET_WALL_LEFT_0]
+    Local $aLeftWallAssets2 = [$ASSET_WALL_LEFT_2_0, $ASSET_WALL_LEFT_2_0, $ASSET_WALL_LEFT_2_0, $ASSET_WALL_LEFT_2_1, $ASSET_WALL_LEFT_2_4, $ASSET_WALL_LEFT_2_0, _
+                            $ASSET_WALL_LEFT_2_0, $ASSET_WALL_LEFT_2_2, $ASSET_WALL_LEFT_2_0, $ASSET_WALL_LEFT_2_2, $ASSET_WALL_LEFT_2_0, $ASSET_WALL_LEFT_2_0, _
+                            $ASSET_WALL_LEFT_2_0]
     Local $aUpperLeftWallAssets = [$ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_1, $ASSET_WALL_LEFT_0, _
                                 $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0, $ASSET_WALL_LEFT_0]
 
@@ -1722,7 +1739,9 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 21)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom3X, $iRoom3Y)
+    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets2, $iRoom3X + 3, $iRoom3Y + 81)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET3, $iRoom3X + 48, $iRoom3Y + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_1, $iRoom3X + 81, $iRoom3Y + 41)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_FEU_ROUGE, $iRoom3X + 310, $iRoom3Y + 105)
