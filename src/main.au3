@@ -50,6 +50,7 @@ Global Enum _
     $ENGINE_PRESENT_MEM_DC, _
     $ENGINE_LOGICAL_BITMAP, _
     $ENGINE_LOGICAL_GFX, _
+    $ENGINE_LOGICAL_HBITMAP, _
     $ENGINE_STATIC_BITMAP, _
     $ENGINE_STATIC_GFX, _
     $ENGINE_LOGICAL_WIDTH, _
@@ -505,6 +506,7 @@ Func Render_CreateTargets()
     EndIf
     $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
     $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_LOGICAL_BITMAP])
+    $g_tEngine[$ENGINE_LOGICAL_HBITMAP] = _GDIPlus_BitmapCreateHBITMAPFromBitmap($g_tEngine[$ENGINE_LOGICAL_BITMAP])
     $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
 
@@ -517,6 +519,9 @@ Func Render_CreateTargets()
     _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_PRESENT_GFX], 0)
     _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
     _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_STATIC_GFX], 0)
+
+    Local $gBitmap = _GDIPlus_BitmapCreateHBITMAPFromBitmap($g_tEngine[$ENGINE_LOGICAL_HBITMAP])
+    Local $oDC_Obj = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $gBitmap)
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
