@@ -45,7 +45,6 @@ Global $tempMoveY = 60
 
 Global Enum _
     $ENGINE_GUI = 0, _
-    $ENGINE_PRESENT_GFX, _
     $ENGINE_PRESENT_DC, _
     $ENGINE_PRESENT_MEM_DC, _
     $ENGINE_LOGICAL_BITMAP, _
@@ -314,13 +313,20 @@ Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
 Global $g_aStudents[0][25]
 Global $g_aStudentTintLayers[0][3]
+Global $g_aStudentTintWidths[0][3]
+Global $g_aStudentTintHeights[0][3]
 Global $g_aStudentCompositeLower[0]
 Global $g_aStudentCompositeUpper[0]
+Global $g_aStudentCompositeLowerWidth[0]
+Global $g_aStudentCompositeLowerHeight[0]
+Global $g_aStudentCompositeUpperWidth[0]
+Global $g_aStudentCompositeUpperHeight[0]
 Global $g_aTables[0][3]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
 Global $g_aTableOrder[0]
+Global $g_aTableIndexGrid[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
 Global $g_iTableCacheClassroom = -1
 Global $g_iTableCacheCount = -1
 Global $g_bTableCacheDirty = True
@@ -497,7 +503,6 @@ Func Game_CreateWindow()
 EndFunc
 
 Func Render_CreateTargets()
-    $g_tEngine[$ENGINE_PRESENT_GFX] = _GDIPlus_GraphicsCreateFromHWND($g_tEngine[$ENGINE_GUI])
     $g_tEngine[$ENGINE_PRESENT_DC] = _WinAPI_GetDC($g_tEngine[$ENGINE_GUI])
     If $g_tEngine[$ENGINE_PRESENT_DC] <> 0 Then
         $g_tEngine[$ENGINE_PRESENT_MEM_DC] = _WinAPI_CreateCompatibleDC($g_tEngine[$ENGINE_PRESENT_DC])
@@ -513,11 +518,6 @@ Func Render_CreateTargets()
     $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
 
-    If $g_tEngine[$ENGINE_PRESENT_GFX] <> 0 Then
-        _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_PRESENT_GFX], 5)
-        _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_PRESENT_GFX], 2)
-        _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_PRESENT_GFX], 0)
-    EndIf
     If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_LOGICAL_GFX], 2)
@@ -1180,12 +1180,20 @@ EndFunc
 Func Student_BuildTintLayers()
     Student_DisposeTintLayers()
     ReDim $g_aStudentTintLayers[UBound($g_aStudents)][3]
+    ReDim $g_aStudentTintWidths[UBound($g_aStudents)][3]
+    ReDim $g_aStudentTintHeights[UBound($g_aStudents)][3]
 
     For $i = 0 To UBound($g_aStudents) - 1
         Local $iSexRow = $g_aStudents[$i][$STUDENT_SEX]
         $g_aStudentTintLayers[$i][0] = Render_CreateTintedLayer($ASSET_STUDENT_BAS, $g_aStudents[$i][$STUDENT_BOTTOM_ID] * 11, $iSexRow * 6, 11, 6, $g_aStudents[$i][$STUDENT_BOTTOM_TINT])
         $g_aStudentTintLayers[$i][1] = Render_CreateTintedLayer($ASSET_STUDENT_TOPS, $g_aStudents[$i][$STUDENT_TOP_ID] * 13, $iSexRow * 11, 13, 11, $g_aStudents[$i][$STUDENT_TOP_TINT])
         $g_aStudentTintLayers[$i][2] = Render_CreateTintedLayer($ASSET_STUDENT_HAIR, $g_aStudents[$i][$STUDENT_HAIR_ID] * 23, $iSexRow * 19, 23, 19, $g_aStudents[$i][$STUDENT_HAIR_TINT])
+        $g_aStudentTintWidths[$i][0] = 11
+        $g_aStudentTintWidths[$i][1] = 13
+        $g_aStudentTintWidths[$i][2] = 23
+        $g_aStudentTintHeights[$i][0] = 6
+        $g_aStudentTintHeights[$i][1] = 11
+        $g_aStudentTintHeights[$i][2] = 19
     Next
 
     Student_RebuildCompositeCache()
@@ -1200,6 +1208,8 @@ Func Student_DisposeTintLayers()
         Next
     Next
     ReDim $g_aStudentTintLayers[0][3]
+    ReDim $g_aStudentTintWidths[0][3]
+    ReDim $g_aStudentTintHeights[0][3]
 EndFunc
 
 Func Student_DisposeCompositeCache()
@@ -1213,16 +1223,28 @@ Func Student_DisposeCompositeCache()
     Next
     ReDim $g_aStudentCompositeLower[0]
     ReDim $g_aStudentCompositeUpper[0]
+    ReDim $g_aStudentCompositeLowerWidth[0]
+    ReDim $g_aStudentCompositeLowerHeight[0]
+    ReDim $g_aStudentCompositeUpperWidth[0]
+    ReDim $g_aStudentCompositeUpperHeight[0]
 EndFunc
 
 Func Student_RebuildCompositeCache()
     Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeLower[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeUpper[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeLowerWidth[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeLowerHeight[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeUpperWidth[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeUpperHeight[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
         $g_aStudentCompositeLower[$i] = Student_CreateCompositeLowerBitmap($i)
         $g_aStudentCompositeUpper[$i] = Student_CreateCompositeUpperBitmap($i)
+        $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+        $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+        $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+        $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
     Next
 EndFunc
 
@@ -1280,8 +1302,8 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
 
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(10))
-    Render_DrawStudentBitmapLayerToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $iDstX + Render_ScaledOffset(0), $iDstY + Render_ScaledOffset(9))
-    Render_DrawStudentBitmapLayerToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(15))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $g_aStudentTintWidths[$iIndex][1], $g_aStudentTintHeights[$iIndex][1], $iDstX + Render_ScaledOffset(0), $iDstY + Render_ScaledOffset(9))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $g_aStudentTintWidths[$iIndex][0], $g_aStudentTintHeights[$iIndex][0], $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(15))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
 EndFunc
 
@@ -1292,7 +1314,7 @@ Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX - 1, $iDstY)
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID] * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
-    Render_DrawStudentBitmapLayerToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
 EndFunc
 
 Func Scene_RandomStateArrow()
@@ -1470,13 +1492,11 @@ Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
 EndFunc
 
 Func Scene_FindTableIndex($iRow, $iCol)
-    For $i = 0 To UBound($g_aTables) - 1
-        If $g_aTables[$i][$TABLE_ROW] = $iRow And $g_aTables[$i][$TABLE_COL] = $iCol Then
-            Return $i
-        EndIf
-    Next
-
-    Return -1
+    Scene_EnsureTableLayoutCache()
+    If $iRow < 0 Or $iRow >= $CLASSROOM_LAYOUT_ROWS Or $iCol < 0 Or $iCol >= $CLASSROOM_LAYOUT_COLS Then
+        Return -1
+    EndIf
+    Return $g_aTableIndexGrid[$iRow][$iCol]
 EndFunc
 
 Func Scene_ApplyStudentSeatWorldPosition($iStudentIndex)
@@ -1534,6 +1554,11 @@ Func Scene_EnsureTableLayoutCache()
     ReDim $g_aTableWorldY[$iTableCount]
     ReDim $g_aTableDepthY[$iTableCount]
     ReDim $g_aTableOrder[$iTableCount]
+    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+            $g_aTableIndexGrid[$iRow][$iCol] = -1
+        Next
+    Next
 
     Local $iGridOriginX = 0
     Local $iGridOriginY = 0
@@ -1549,6 +1574,9 @@ Func Scene_EnsureTableLayoutCache()
         $g_aTableWorldY[$i] = $iWorldY
         $g_aTableDepthY[$i] = ($iWorldY - 1) + $iTableHeight
         $g_aTableOrder[$i] = $i
+        If $g_aTables[$i][$TABLE_ROW] >= 0 And $g_aTables[$i][$TABLE_ROW] < $CLASSROOM_LAYOUT_ROWS And $g_aTables[$i][$TABLE_COL] >= 0 And $g_aTables[$i][$TABLE_COL] < $CLASSROOM_LAYOUT_COLS Then
+            $g_aTableIndexGrid[$g_aTables[$i][$TABLE_ROW]][$g_aTables[$i][$TABLE_COL]] = $i
+        EndIf
     Next
 
     For $i = 0 To $iTableCount - 2
@@ -1926,6 +1954,7 @@ Func Render_DrawDepthSortedClassroom()
 
     Local $bTeacherDrawn = False
     Local $iTeacherDepthY = Render_GetTeacherDepthY()
+    Local $iTableAsset = Render_GetClassroomTableAsset()
     For $i = 0 To UBound($g_aTableOrder) - 1
         Local $iTableIndex = $g_aTableOrder[$i]
         If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], Render_GetTableGroupDepthY($iTableIndex), Scene_GetTableWorldX($iTableIndex)) <= 0 Then
@@ -1933,7 +1962,7 @@ Func Render_DrawDepthSortedClassroom()
             $bTeacherDrawn = True
         EndIf
 
-        Render_DrawTableGroup($iTableIndex)
+        Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Next
 
     If Not $bTeacherDrawn Then
@@ -1980,11 +2009,10 @@ Func Render_GetTableGroupDepthY($iTableIndex)
     Return $g_aTableDepthY[$iTableIndex]
 EndFunc
 
-Func Render_DrawTableGroup($iTableIndex)
+Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Local $iX = Scene_GetTableWorldX($iTableIndex)
     Local $iY = Scene_GetTableWorldY($iTableIndex)
     Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
-    Local $iTableAsset = Render_GetClassroomTableAsset()
 
     Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR, $iX + 11, $iY - 7)
     If $iStudentIndex >= 0 Then
@@ -2477,8 +2505,9 @@ Func Render_DrawStudentLower($iIndex)
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
 
     If $g_aStudentCompositeLower[$iIndex] <> 0 Then
-        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], _
-                $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP))
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], _
+                $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), _
+                $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex])
     Else
         Student_DrawCompositeLowerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
     EndIf
@@ -2489,8 +2518,9 @@ Func Render_DrawStudentUpper($iIndex)
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
 
     If $g_aStudentCompositeUpper[$iIndex] <> 0 Then
-        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], _
-                $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP))
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], _
+                $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), _
+                $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex])
     Else
         Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
     EndIf
@@ -2515,8 +2545,14 @@ Func Render_DrawStudentBitmapLayerToGraphics($hGraphics, $hBitmap, $iDstX, $iDst
         Return
     EndIf
 
-    Local $iWidth = _GDIPlus_ImageGetWidth($hBitmap)
-    Local $iHeight = _GDIPlus_ImageGetHeight($hBitmap)
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, _GDIPlus_ImageGetWidth($hBitmap), _GDIPlus_ImageGetHeight($hBitmap), $iDstX, $iDstY)
+EndFunc
+
+Func Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, $iWidth, $iHeight, $iDstX, $iDstY)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBitmap, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))
 EndFunc
 
@@ -2712,14 +2748,12 @@ Func Scene_GetGridCellWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY
 EndFunc
 
 Func Scene_GetTableWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
-    For $i = 0 To UBound($g_aTables) - 1
-        If $g_aTables[$i][$TABLE_ROW] = $iRow And $g_aTables[$i][$TABLE_COL] = $iCol Then
-            $iWorldX = Scene_GetTableWorldX($i)
-            $iWorldY = Scene_GetTableWorldY($i)
-            Return True
-        EndIf
-    Next
-
+    Local $iTableIndex = Scene_FindTableIndex($iRow, $iCol)
+    If $iTableIndex >= 0 Then
+        $iWorldX = Scene_GetTableWorldX($iTableIndex)
+        $iWorldY = Scene_GetTableWorldY($iTableIndex)
+        Return True
+    EndIf
     Return False
 EndFunc
 
@@ -3599,9 +3633,6 @@ Func Game_Shutdown()
     EndIf
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_STATIC_BITMAP])
-    EndIf
-    If $g_tEngine[$ENGINE_PRESENT_GFX] <> 0 Then
-        _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_PRESENT_GFX])
     EndIf
     If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
         _WinAPI_DeleteDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
