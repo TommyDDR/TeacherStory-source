@@ -6,6 +6,7 @@
 #include <SQLite.dll.au3>
 #include <WindowsConstants.au3>
 #include <WinAPI.au3>
+#include <WinAPIGdi.au3>
 
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 120
@@ -45,6 +46,8 @@ Global $tempMoveY = 60
 Global Enum _
     $ENGINE_GUI = 0, _
     $ENGINE_PRESENT_GFX, _
+    $ENGINE_PRESENT_DC, _
+    $ENGINE_PRESENT_MEM_DC, _
     $ENGINE_LOGICAL_BITMAP, _
     $ENGINE_LOGICAL_GFX, _
     $ENGINE_STATIC_BITMAP, _
@@ -346,7 +349,7 @@ Func Main()
 EndFunc
 
 Func Engine_CreateState()
-    Local $tState[28]
+    Local $tState[30]
 
     $tState[$ENGINE_LOGICAL_WIDTH] = $GAME_BASE_WIDTH
     $tState[$ENGINE_LOGICAL_HEIGHT] = $GAME_BASE_HEIGHT
@@ -493,6 +496,13 @@ EndFunc
 
 Func Render_CreateTargets()
     $g_tEngine[$ENGINE_PRESENT_GFX] = _GDIPlus_GraphicsCreateFromHWND($g_tEngine[$ENGINE_GUI])
+    $g_tEngine[$ENGINE_PRESENT_DC] = _WinAPI_GetDC($g_tEngine[$ENGINE_GUI])
+    If $g_tEngine[$ENGINE_PRESENT_DC] <> 0 Then
+        $g_tEngine[$ENGINE_PRESENT_MEM_DC] = _WinAPI_CreateCompatibleDC($g_tEngine[$ENGINE_PRESENT_DC])
+        If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
+            _WinAPI_SetStretchBltMode($g_tEngine[$ENGINE_PRESENT_DC], $COLORONCOLOR)
+        EndIf
+    EndIf
     $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
     $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_LOGICAL_BITMAP])
     $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
@@ -3082,11 +3092,11 @@ Func Render_DrawStudentFallbackPresent($iIndex, $iDstX, $iDstY)
     Local $hBrushHead = Render_CreateSolidBrush(0xFFD9A57D)
     Local $hBrushAccent = Render_CreateSolidBrush($aAccent[Mod($g_aStudents[$iIndex][$STUDENT_SPRITE_ID], 8)])
 
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 3, $iDstY + 8, 6, 10, $hBrushBody)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 4, $iDstY + 18, 1, 4, $hBrushBody)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 7, $iDstY + 18, 1, 4, $hBrushBody)
-    _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 2, $iDstY + 1, 8, 8, $hBrushHead)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_PRESENT_GFX], $iDstX + 2, $iDstY + 10, 8, 2, $hBrushAccent)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 3, $iDstY + 8, 6, 10, $hBrushBody)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 4, $iDstY + 18, 1, 4, $hBrushBody)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 7, $iDstY + 18, 1, 4, $hBrushBody)
+    _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 2, $iDstY + 1, 8, 8, $hBrushHead)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 2, $iDstY + 10, 8, 2, $hBrushAccent)
 
     _GDIPlus_BrushDispose($hBrushAccent)
     _GDIPlus_BrushDispose($hBrushHead)
@@ -3233,7 +3243,20 @@ Func Render_HudScaled($iValue)
 EndFunc
 
 Func Render_Present()
-    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_PRESENT_GFX], $g_tEngine[$ENGINE_LOGICAL_BITMAP], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT])
+    If $g_tEngine[$ENGINE_PRESENT_DC] = 0 Or $g_tEngine[$ENGINE_PRESENT_MEM_DC] = 0 Then
+        Return
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateHBITMAPFromBitmap($g_tEngine[$ENGINE_LOGICAL_BITMAP])
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hOldBitmap = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $hBitmap)
+    _WinAPI_StretchBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], _
+            $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $SRCCOPY)
+
+    _WinAPI_DeleteObject($hOldBitmap)
 EndFunc
 
 Func Game_WMEraseBkgnd($hWnd, $iMsg, $wParam, $lParam)
@@ -3573,6 +3596,12 @@ Func Game_Shutdown()
     EndIf
     If $g_tEngine[$ENGINE_PRESENT_GFX] <> 0 Then
         _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_PRESENT_GFX])
+    EndIf
+    If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
+        _WinAPI_DeleteDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
+    EndIf
+    If $g_tEngine[$ENGINE_PRESENT_DC] <> 0 Then
+        _WinAPI_ReleaseDC($g_tEngine[$ENGINE_GUI], $g_tEngine[$ENGINE_PRESENT_DC])
     EndIf
 
     _GDIPlus_Shutdown()
