@@ -12,8 +12,8 @@ Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
-Global Const $GAME_BASE_WIDTH = 340 * $GAME_DEFAULT_SCALE
-Global Const $GAME_BASE_HEIGHT = 195 * $GAME_DEFAULT_SCALE
+Global Const $GAME_BASE_WIDTH = 340 * $GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+Global Const $GAME_BASE_HEIGHT = 195 * $GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -87,8 +87,8 @@ Global Enum _
     $SCENE_WORLD_WIDTH = 0, _
     $SCENE_WORLD_HEIGHT, _
     $SCENE_ACTIVE_CLASSROOM, _
-    $SCENE_ROOM_X, _
-    $SCENE_ROOM_Y, _
+    $SCENE_ACTIVE_ROOM_X, _
+    $SCENE_ACTIVE_ROOM_Y, _
     $SCENE_ROOM_WIDTH, _
     $SCENE_ROOM_HEIGHT, _
     $SCENE_ROOM_CENTER_X, _
@@ -101,8 +101,6 @@ Global Enum _
     $SCENE_ROOM_3_Y, _
     $SCENE_PROF_X, _
     $SCENE_PROF_Y, _
-    $SCENE_GRID_ORIGIN_X, _
-    $SCENE_GRID_ORIGIN_Y, _
     $SCENE_GRID_STEP_X, _
     $SCENE_GRID_STEP_Y, _
     $SCENE_COLUMN_STEP_X, _
@@ -293,11 +291,8 @@ Global Enum _
     $STUDENT_TOP_TINT
 
 Global Enum _
-    $TABLE_ACTIVE = 0, _
-    $TABLE_ROW, _
+    $TABLE_ROW = 0, _
     $TABLE_COL, _
-    $TABLE_WORLD_X, _
-    $TABLE_WORLD_Y, _
     $TABLE_OCCUPANT
 
 Global $g_tEngine = Engine_CreateState()
@@ -314,7 +309,7 @@ Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
 Global $g_aStudents[0][25]
 Global $g_aStudentTintLayers[0][3]
-Global $g_aTables[0][6]
+Global $g_aTables[0][3]
 Global $g_aProfItemCounts[3] = [4, 6, 5]
 Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
 Global $g_aProfTurnSkills[3] = [0, 1, 2]
@@ -387,7 +382,7 @@ Func Scene_CreateState()
     $tState[$SCENE_ROOM_2_X] = 198
     $tState[$SCENE_ROOM_2_Y] = 212
     $tState[$SCENE_ROOM_3_X] = 30
-    $tState[$SCENE_ROOM_3_Y] = 295
+    $tState[$SCENE_ROOM_3_Y] = 296
     $tState[$SCENE_ACTIVE_CLASSROOM] = 2
     Scene_ApplyClassroomCoordinates($tState, $tState[$SCENE_ACTIVE_CLASSROOM])
     ; Grid basis aligned to the reference classroom:
@@ -438,20 +433,19 @@ Func Scene_ApplyClassroomCoordinates(ByRef $tState, $iClassroomIndex)
     EndSwitch
 
     $tState[$SCENE_ACTIVE_CLASSROOM] = $iClassroomIndex
-    $tState[$SCENE_ROOM_X] = $iRoomX
-    $tState[$SCENE_ROOM_Y] = $iRoomY
+    $tState[$SCENE_ACTIVE_ROOM_X] = $iRoomX
+    $tState[$SCENE_ACTIVE_ROOM_Y] = $iRoomY
     $tState[$SCENE_ROOM_CENTER_X] = $iRoomX + 177
     $tState[$SCENE_ROOM_CENTER_Y] = $iRoomY + 104
     $tState[$SCENE_PROF_X] = $iRoomX + 140
     $tState[$SCENE_PROF_Y] = $iRoomY + 112
-    $tState[$SCENE_GRID_ORIGIN_X] = $iRoomX + 114
-    $tState[$SCENE_GRID_ORIGIN_Y] = $iRoomY + 111
 EndFunc
 
 Func Scene_SetActiveClassroom($iClassroomIndex)
     $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
     $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     Scene_ApplyClassroomCoordinates($g_tScene, $iClassroomIndex)
+    Scene_RefreshStudentSeatWorldPositions()
     Render_RebuildStaticScene()
 EndFunc
 
@@ -899,7 +893,7 @@ Func Scene_BuildClassroom()
 EndFunc
 
 Func Scene_GenerateTables()
-    ReDim $g_aTables[0][6]
+    ReDim $g_aTables[0][3]
     Local $aSeatMask[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
     Scene_GenerateSeatMask($aSeatMask)
 
@@ -1000,15 +994,10 @@ EndFunc
 
 Func Scene_AddTableFixed($iRow, $iCol)
     Local $iSize = UBound($g_aTables)
-    ReDim $g_aTables[$iSize + 1][6]
-    Local $iWorldX = $g_tScene[$SCENE_GRID_ORIGIN_X] + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X])
-    Local $iWorldY = $g_tScene[$SCENE_GRID_ORIGIN_Y] + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y])
+    ReDim $g_aTables[$iSize + 1][3]
 
-    $g_aTables[$iSize][$TABLE_ACTIVE] = True
     $g_aTables[$iSize][$TABLE_ROW] = $iRow
     $g_aTables[$iSize][$TABLE_COL] = $iCol
-    $g_aTables[$iSize][$TABLE_WORLD_X] = $iWorldX - 16
-    $g_aTables[$iSize][$TABLE_WORLD_Y] = $iWorldY - 38
     $g_aTables[$iSize][$TABLE_OCCUPANT] = -1
 EndFunc
 
@@ -1058,8 +1047,8 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_STATE_ARROW] = Scene_RandomStateArrow()
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
-        $g_aStudents[$i][$STUDENT_WORLD_X] = $g_aTables[$iSeatIndex][$TABLE_WORLD_X] + 11
-        $g_aStudents[$i][$STUDENT_WORLD_Y] = $g_aTables[$iSeatIndex][$TABLE_WORLD_Y] - 6
+        $g_aStudents[$i][$STUDENT_WORLD_X] = Scene_GetTableWorldX($iSeatIndex) + 11
+        $g_aStudents[$i][$STUDENT_WORLD_Y] = Scene_GetTableWorldY($iSeatIndex) - 6
         $g_aStudents[$i][$STUDENT_SEATED] = True
         $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
         $g_aStudents[$i][$STUDENT_SEX] = Random(0, 1, 1)
@@ -1361,9 +1350,51 @@ Func Scene_ApplyStudentSeatWorldPosition($iStudentIndex)
         Return False
     EndIf
 
-    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_X] = $g_aTables[$iTableIndex][$TABLE_WORLD_X] + 11
-    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y] = $g_aTables[$iTableIndex][$TABLE_WORLD_Y] - 12
+    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_X] = Scene_GetTableWorldX($iTableIndex) + 11
+    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y] = Scene_GetTableWorldY($iTableIndex) - 12
     Return True
+EndFunc
+
+Func Scene_RefreshStudentSeatWorldPositions()
+    For $i = 0 To UBound($g_aStudents) - 1
+        Scene_ApplyStudentSeatWorldPosition($i)
+    Next
+EndFunc
+
+Func Scene_GetActiveClassroomGridOrigin(ByRef $iGridOriginX, ByRef $iGridOriginY)
+    Local $iRoomX = 0
+    Local $iRoomY = 0
+
+    Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+        Case 1
+            $iRoomX = $g_tScene[$SCENE_ROOM_2_X]
+            $iRoomY = $g_tScene[$SCENE_ROOM_2_Y]
+        Case 2
+            $iRoomX = $g_tScene[$SCENE_ROOM_3_X]
+            $iRoomY = $g_tScene[$SCENE_ROOM_3_Y]
+        Case Else
+            $iRoomX = $g_tScene[$SCENE_ROOM_1_X]
+            $iRoomY = $g_tScene[$SCENE_ROOM_1_Y]
+    EndSwitch
+
+    $iGridOriginX = $iRoomX + 114
+    $iGridOriginY = $iRoomY + 111
+EndFunc
+
+Func Scene_GetTableWorldX($iTableIndex)
+    Local $iGridOriginX = 0
+    Local $iGridOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
+    Local $iWorldX = $iGridOriginX + ($g_aTables[$iTableIndex][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_X]) + ($g_aTables[$iTableIndex][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_X])
+    Return $iWorldX - 16
+EndFunc
+
+Func Scene_GetTableWorldY($iTableIndex)
+    Local $iGridOriginX = 0
+    Local $iGridOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
+    Local $iWorldY = $iGridOriginY + ($g_aTables[$iTableIndex][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_Y]) + ($g_aTables[$iTableIndex][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_Y])
+    Return $iWorldY - 38
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
@@ -1714,7 +1745,7 @@ Func Render_DrawDepthSortedClassroom()
         For $j = $i + 1 To UBound($aTableOrder) - 1
             Local $iTableA = $aTableOrder[$i]
             Local $iTableB = $aTableOrder[$j]
-            If Render_CompareDepth(Render_GetTableGroupDepthY($iTableA), $g_aTables[$iTableA][$TABLE_WORLD_X], Render_GetTableGroupDepthY($iTableB), $g_aTables[$iTableB][$TABLE_WORLD_X]) > 0 Then
+            If Render_CompareDepth(Render_GetTableGroupDepthY($iTableA), Scene_GetTableWorldX($iTableA), Render_GetTableGroupDepthY($iTableB), Scene_GetTableWorldX($iTableB)) > 0 Then
                 Local $iTemp = $aTableOrder[$i]
                 $aTableOrder[$i] = $aTableOrder[$j]
                 $aTableOrder[$j] = $iTemp
@@ -1726,7 +1757,7 @@ Func Render_DrawDepthSortedClassroom()
     Local $iTeacherDepthY = Render_GetTeacherDepthY()
     For $i = 0 To UBound($aTableOrder) - 1
         Local $iTableIndex = $aTableOrder[$i]
-        If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], Render_GetTableGroupDepthY($iTableIndex), $g_aTables[$iTableIndex][$TABLE_WORLD_X]) <= 0 Then
+        If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], Render_GetTableGroupDepthY($iTableIndex), Scene_GetTableWorldX($iTableIndex)) <= 0 Then
             Render_DrawTeacher()
             $bTeacherDrawn = True
         EndIf
@@ -1772,13 +1803,13 @@ EndFunc
 
 Func Render_GetTableGroupDepthY($iTableIndex)
     Local $iTableAsset = Render_GetClassroomTableAsset()
-    Local $iTableScreenY = Render_WorldToScreenY($g_aTables[$iTableIndex][$TABLE_WORLD_Y] - 1)
+    Local $iTableScreenY = Render_WorldToScreenY(Scene_GetTableWorldY($iTableIndex) - 1)
     Return $iTableScreenY + Render_ScaledSize(Render_GetAssetHeight($iTableAsset))
 EndFunc
 
 Func Render_DrawTableGroup($iTableIndex)
-    Local $iX = $g_aTables[$iTableIndex][$TABLE_WORLD_X]
-    Local $iY = $g_aTables[$iTableIndex][$TABLE_WORLD_Y]
+    Local $iX = Scene_GetTableWorldX($iTableIndex)
+    Local $iY = Scene_GetTableWorldY($iTableIndex)
     Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
     Local $iTableAsset = Render_GetClassroomTableAsset()
 
@@ -1928,8 +1959,8 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
     EndIf
     Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 31)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 21)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 22)
 
     ; Room 3
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom3X, $iRoom3Y)
@@ -2074,8 +2105,8 @@ Func Render_GetBonaparteScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, B
     Local $iBodyAsset = $ASSET_BONAPARTE_BODY
     Local $iHeadAsset = $ASSET_SKULLY_HEAD_1
     Local $iHatAsset = $ASSET_BONAPARTE_HAT
-    Local $iBodyX = Render_WorldToScreenX($g_tScene[$SCENE_ROOM_X] + $BONAPARTE_ROOM_OFFSET_X)
-    Local $iBodyY = Render_WorldToScreenY($g_tScene[$SCENE_ROOM_Y] + $BONAPARTE_ROOM_OFFSET_Y)
+    Local $iBodyX = Render_WorldToScreenX($g_tScene[$SCENE_ROOM_1_X] + $BONAPARTE_ROOM_OFFSET_X)
+    Local $iBodyY = Render_WorldToScreenY($g_tScene[$SCENE_ROOM_1_Y] + $BONAPARTE_ROOM_OFFSET_Y)
     Local $iBodyWidth = Render_ScaledSize(Render_GetAssetWidth($iBodyAsset))
     Local $iBodyHeight = Render_ScaledSize(Render_GetAssetHeight($iBodyAsset))
 
@@ -2186,8 +2217,8 @@ EndFunc
 
 Func Render_DrawChairsToGraphics($hGraphics)
     For $i = 0 To UBound($g_aTables) - 1
-        Local $iX = $g_aTables[$i][$TABLE_WORLD_X]
-        Local $iY = $g_aTables[$i][$TABLE_WORLD_Y]
+        Local $iX = Scene_GetTableWorldX($i)
+        Local $iY = Scene_GetTableWorldY($i)
 
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iX + 11, $iY - 7)
     Next
@@ -2201,8 +2232,8 @@ Func Render_DrawTablesTopToGraphics($hGraphics)
     Local $iTableAsset = Render_GetClassroomTableAsset()
 
     For $i = 0 To UBound($g_aTables) - 1
-        Local $iX = $g_aTables[$i][$TABLE_WORLD_X]
-        Local $iY = $g_aTables[$i][$TABLE_WORLD_Y]
+        Local $iX = Scene_GetTableWorldX($i)
+        Local $iY = Scene_GetTableWorldY($i)
 
         Render_DrawAssetWorldToGraphics($hGraphics, $iTableAsset, $iX, $iY - 1)
         If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
@@ -2348,6 +2379,7 @@ Func Student_GetSpriteRect($iSpriteId, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $i
 EndFunc
 
 Func Render_DrawStudentBars($iIndex, $iX, $iY)
+    Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
     Local $iHp = $g_aStudents[$iIndex][$STUDENT_HP]
     Local $iBoredom = $g_aStudents[$iIndex][$STUDENT_BOREDOM]
     Local $iTotal = $iHp + $iBoredom
@@ -2363,12 +2395,12 @@ Func Render_DrawStudentBars($iIndex, $iX, $iY)
         Local $iSheetWidth = Render_GetAssetWidth($iAsset)
         Local $iSheetHeight = Render_GetAssetHeight($iAsset)
         Local $iSpriteWidth = Int($iSheetWidth / 2)
-        Local $iSpriteHeight = $iSheetHeight
-        Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth)
-        Local $iDrawSpriteHeight = Render_ScaledSize($iSpriteHeight)
-        Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1)
+        Local $iSpriteHeight = Render_ScaledSize($iSheetHeight)*$multi
+        Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth)*$multi
+        Local $iDrawSpriteHeight = Render_ScaledSize($iSpriteHeight)*$multi
+        Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1)*$multi
         If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
-            $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2))
+            $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2))*$multi
         EndIf
         Local $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
         Local $iDrawX = $iX - Int($iTotalWidth / 2)
@@ -2379,7 +2411,7 @@ Func Render_DrawStudentBars($iIndex, $iX, $iY)
             If $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] > 0 Then
                 $iStateSrcX = 0
             EndIf
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX - Render_ScaledSize(2), $iY, $iStateWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)))
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX - Render_ScaledSize(2)*$multi, $iY, $iStateWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS))*$multi)
             $iDrawX += $iStateWidth
         EndIf
 
@@ -2516,15 +2548,18 @@ Func Render_DrawSelectionSprite($iX, $iY, $bActive = False)
 EndFunc
 
 Func Scene_GetGridCellWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
-    $iWorldX = $g_tScene[$SCENE_GRID_ORIGIN_X] + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 17
-    $iWorldY = $g_tScene[$SCENE_GRID_ORIGIN_Y] + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 43
+    Local $iGridOriginX = 0
+    Local $iGridOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
+    $iWorldX = $iGridOriginX + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 17
+    $iWorldY = $iGridOriginY + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 43
 EndFunc
 
 Func Scene_GetTableWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
     For $i = 0 To UBound($g_aTables) - 1
         If $g_aTables[$i][$TABLE_ROW] = $iRow And $g_aTables[$i][$TABLE_COL] = $iCol Then
-            $iWorldX = $g_aTables[$i][$TABLE_WORLD_X]
-            $iWorldY = $g_aTables[$i][$TABLE_WORLD_Y]
+            $iWorldX = Scene_GetTableWorldX($i)
+            $iWorldY = Scene_GetTableWorldY($i)
             Return True
         EndIf
     Next
@@ -3093,11 +3128,8 @@ Func Save_EnsureSchema()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
-            "active INTEGER NOT NULL, " & _
             "row_idx INTEGER NOT NULL, " & _
             "col_idx INTEGER NOT NULL, " & _
-            "world_x REAL NOT NULL, " & _
-            "world_y REAL NOT NULL, " & _
             "occupant INTEGER NOT NULL)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_students (" & _
@@ -3186,30 +3218,27 @@ Func Save_LoadClassroomState()
     Local $iFetch = 0
     Local $iCount = 0
 
-    If _SQLite_Query($g_hSaveDb, "SELECT save_index, active, row_idx, col_idx, world_x, world_y, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT save_index, row_idx, col_idx, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
-    ReDim $g_aTables[0][6]
+    ReDim $g_aTables[0][3]
     While True
         $iFetch = _SQLite_FetchData($hQuery, $aRow)
         If $iFetch <> $SQLITE_OK Then
             ExitLoop
         EndIf
 
-        ReDim $g_aTables[$iCount + 1][6]
-        $g_aTables[$iCount][$TABLE_ACTIVE] = Number($aRow[1])
-        $g_aTables[$iCount][$TABLE_ROW] = Number($aRow[2])
-        $g_aTables[$iCount][$TABLE_COL] = Number($aRow[3])
-        $g_aTables[$iCount][$TABLE_WORLD_X] = Number($aRow[4])
-        $g_aTables[$iCount][$TABLE_WORLD_Y] = Number($aRow[5])
-        $g_aTables[$iCount][$TABLE_OCCUPANT] = Number($aRow[6])
+        ReDim $g_aTables[$iCount + 1][3]
+        $g_aTables[$iCount][$TABLE_ROW] = Number($aRow[1])
+        $g_aTables[$iCount][$TABLE_COL] = Number($aRow[2])
+        $g_aTables[$iCount][$TABLE_OCCUPANT] = Number($aRow[3])
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
 
     If $iCount = 0 Then
-        ReDim $g_aTables[0][6]
+        ReDim $g_aTables[0][3]
         Return False
     EndIf
 
@@ -3283,9 +3312,8 @@ Func Save_SaveClassroomState()
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
 
     For $i = 0 To UBound($g_aTables) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, active, row_idx, col_idx, world_x, world_y, occupant) VALUES (" & _
-                $i & ", " & Int($g_aTables[$i][$TABLE_ACTIVE]) & ", " & Int($g_aTables[$i][$TABLE_ROW]) & ", " & Int($g_aTables[$i][$TABLE_COL]) & ", " & _
-                $g_aTables[$i][$TABLE_WORLD_X] & ", " & $g_aTables[$i][$TABLE_WORLD_Y] & ", " & Int($g_aTables[$i][$TABLE_OCCUPANT]) & ")")
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, row_idx, col_idx, occupant) VALUES (" & _
+                $i & ", " & Int($g_aTables[$i][$TABLE_ROW]) & ", " & Int($g_aTables[$i][$TABLE_COL]) & ", " & Int($g_aTables[$i][$TABLE_OCCUPANT]) & ")")
     Next
 
     For $i = 0 To UBound($g_aStudents) - 1
