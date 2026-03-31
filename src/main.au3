@@ -39,6 +39,8 @@ Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
 Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
+Global $tempMoveX = 211
+Global $tempMoveY = 25
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -164,6 +166,10 @@ Global Enum _
     $ASSET_ARMOIRE_DOUBLE_FLIP, _
     $ASSET_ARMOIRE_SIMPLE, _
     $ASSET_ARMOIRE_SIMPLE_FLIP, _
+    $ASSET_ETAGERES_SCIENCE, _
+    $ASSET_ETAGERES_SCIENCE_FLIP, _
+    $ASSET_LAVABO_3, _
+    $ASSET_ORDI, _
     $ASSET_AQUARIUM, _
     $ASSET_HAMSTER, _
     $ASSET_TABLE_PROF_MUR, _
@@ -526,6 +532,12 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_ARMOIRE_SIMPLE] <> 0 Then
         $g_aAssets[$ASSET_ARMOIRE_SIMPLE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_ARMOIRE_SIMPLE], Render_GetAssetWidth($ASSET_ARMOIRE_SIMPLE), Render_GetAssetHeight($ASSET_ARMOIRE_SIMPLE))
     EndIf
+    $g_aAssets[$ASSET_ETAGERES_SCIENCE] = Render_LoadImage("assets/images/classroom/etageres-science.png")
+    If $g_aAssets[$ASSET_ETAGERES_SCIENCE] <> 0 Then
+        $g_aAssets[$ASSET_ETAGERES_SCIENCE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_ETAGERES_SCIENCE], Render_GetAssetWidth($ASSET_ETAGERES_SCIENCE), Render_GetAssetHeight($ASSET_ETAGERES_SCIENCE))
+    EndIf
+    $g_aAssets[$ASSET_LAVABO_3] = Render_LoadImage("assets/images/classroom/lavabo-3.png")
+    $g_aAssets[$ASSET_ORDI] = Render_LoadImage("assets/images/classroom/ordi.png")
     $g_aAssets[$ASSET_AQUARIUM] = Render_LoadImage("assets/images/classroom/aquarium.png")
     $g_aAssets[$ASSET_HAMSTER] = Render_LoadImage("assets/images/classroom/hamster.png")
     $g_aAssets[$ASSET_TABLE_PROF_MUR] = Render_LoadImage("assets/images/classroom/table-prof-mur.png")
@@ -1204,6 +1216,22 @@ Func Input_Handle()
             $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] += $iCameraSpeed
         EndIf
     EndIf
+    If _IsPressed("25") Then
+        $tempMoveX -= 1
+        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+    EndIf
+    If _IsPressed("27") Then
+        $tempMoveX += 1
+        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+    EndIf
+    If _IsPressed("26") Then
+        $tempMoveY -= 1
+        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+    EndIf
+    If _IsPressed("28") Then
+        $tempMoveY += 1
+        ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+    EndIf
 
     $bNumpadPlusDown = $bNumpadPlusNow
     $bNumpadMinusDown = $bNumpadMinusNow
@@ -1364,25 +1392,25 @@ Func Teacher_Update()
         Return
     EndIf
 
-    If _IsPressed("25") Then
+    If _IsPressed("51") Then
         $fMoveX -= $fIsoStepX
         $fMoveY -= $fIsoStepY
         $g_tScene[$SCENE_PROF_FLIP_X] = True
         $g_tScene[$SCENE_PROF_FACING_BACK] = True
     EndIf
-    If _IsPressed("27") Then
+    If _IsPressed("44") Then
         $fMoveX += $fIsoStepX
         $fMoveY += $fIsoStepY
         $g_tScene[$SCENE_PROF_FLIP_X] = False
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
     EndIf
-    If _IsPressed("26") Then
+    If _IsPressed("5A") Then
         $fMoveX += $fIsoStepX
         $fMoveY -= $fIsoStepY
         $g_tScene[$SCENE_PROF_FACING_BACK] = True
         $g_tScene[$SCENE_PROF_FLIP_X] = False
     EndIf
-    If _IsPressed("28") Then
+    If _IsPressed("53") Then
         $fMoveX -= $fIsoStepX
         $fMoveY += $fIsoStepY
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
@@ -1619,9 +1647,9 @@ Func Render_RebuildStaticScene()
 EndFunc
 
 Func Render_DrawStaticScene()
-    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Then
+    ;If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Then
         Render_RebuildStaticScene()
-    EndIf
+    ;EndIf
 
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], 0, 0)
@@ -1741,6 +1769,13 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom3X, $iRoom3Y)
     Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets2, $iRoom3X + 3, $iRoom3Y + 81)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 179, $iRoom3Y + 11)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 193, $iRoom3Y + 17)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom3X + 211, $iRoom3Y + 25)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 281, $iRoom3Y + 64)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 319, $iRoom3Y + 81)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoom3X + 203, $iRoom3Y + 35)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET3, $iRoom3X + 48, $iRoom3Y + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_1, $iRoom3X + 81, $iRoom3Y + 41)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
