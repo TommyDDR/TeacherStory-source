@@ -310,6 +310,13 @@ Global $g_aSkills[0][3]
 Global $g_aStudents[0][25]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aTables[0][3]
+Global $g_aTableWorldX[0]
+Global $g_aTableWorldY[0]
+Global $g_aTableDepthY[0]
+Global $g_aTableOrder[0]
+Global $g_iTableCacheClassroom = -1
+Global $g_iTableCacheCount = -1
+Global $g_bTableCacheDirty = True
 Global $g_aProfItemCounts[3] = [4, 6, 5]
 Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
 Global $g_aProfTurnSkills[3] = [0, 1, 2]
@@ -445,6 +452,7 @@ Func Scene_SetActiveClassroom($iClassroomIndex)
     $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
     $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     Scene_ApplyClassroomCoordinates($g_tScene, $iClassroomIndex)
+    Scene_InvalidateTableLayoutCache()
     Scene_RefreshStudentSeatWorldPositions()
     Render_RebuildStaticScene()
 EndFunc
@@ -894,6 +902,7 @@ EndFunc
 
 Func Scene_GenerateTables()
     ReDim $g_aTables[0][3]
+    Scene_InvalidateTableLayoutCache()
     Local $aSeatMask[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
     Scene_GenerateSeatMask($aSeatMask)
 
@@ -999,6 +1008,7 @@ Func Scene_AddTableFixed($iRow, $iCol)
     $g_aTables[$iSize][$TABLE_ROW] = $iRow
     $g_aTables[$iSize][$TABLE_COL] = $iCol
     $g_aTables[$iSize][$TABLE_OCCUPANT] = -1
+    Scene_InvalidateTableLayoutCache()
 EndFunc
 
 Func Scene_GenerateStudents()
@@ -1263,18 +1273,22 @@ Func Input_Handle()
         If _IsPressed("25") Then
             $tempMoveX -= 1
             ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+            Render_RebuildStaticScene()
         EndIf
         If _IsPressed("27") Then
             $tempMoveX += 1
             ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+            Render_RebuildStaticScene()
         EndIf
         If _IsPressed("26") Then
             $tempMoveY -= 1
             ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+            Render_RebuildStaticScene()
         EndIf
         If _IsPressed("28") Then
             $tempMoveY += 1
             ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+            Render_RebuildStaticScene()
         EndIf
     EndIf
 
@@ -1361,6 +1375,12 @@ Func Scene_RefreshStudentSeatWorldPositions()
     Next
 EndFunc
 
+Func Scene_InvalidateTableLayoutCache()
+    $g_bTableCacheDirty = True
+    $g_iTableCacheClassroom = -1
+    $g_iTableCacheCount = -1
+EndFunc
+
 Func Scene_GetActiveClassroomGridOrigin(ByRef $iGridOriginX, ByRef $iGridOriginY)
     Local $iRoomX = 0
     Local $iRoomY = 0
@@ -1381,20 +1401,64 @@ Func Scene_GetActiveClassroomGridOrigin(ByRef $iGridOriginX, ByRef $iGridOriginY
     $iGridOriginY = $iRoomY + 111
 EndFunc
 
-Func Scene_GetTableWorldX($iTableIndex)
+Func Scene_EnsureTableLayoutCache()
+    Local $iTableCount = UBound($g_aTables)
+    If Not $g_bTableCacheDirty And $g_iTableCacheClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And $g_iTableCacheCount = $iTableCount Then
+        Return
+    EndIf
+
+    ReDim $g_aTableWorldX[$iTableCount]
+    ReDim $g_aTableWorldY[$iTableCount]
+    ReDim $g_aTableDepthY[$iTableCount]
+    ReDim $g_aTableOrder[$iTableCount]
+
     Local $iGridOriginX = 0
     Local $iGridOriginY = 0
+    Local $iTableAsset = Render_GetClassroomTableAsset()
+    Local $iTableHeight = Render_GetAssetHeight($iTableAsset)
     Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
-    Local $iWorldX = $iGridOriginX + ($g_aTables[$iTableIndex][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_X]) + ($g_aTables[$iTableIndex][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_X])
-    Return $iWorldX - 16
+
+    For $i = 0 To $iTableCount - 1
+        Local $iWorldX = $iGridOriginX + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_X]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_X]) - 16
+        Local $iWorldY = $iGridOriginY + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_Y]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 38
+
+        $g_aTableWorldX[$i] = $iWorldX
+        $g_aTableWorldY[$i] = $iWorldY
+        $g_aTableDepthY[$i] = ($iWorldY - 1) + $iTableHeight
+        $g_aTableOrder[$i] = $i
+    Next
+
+    For $i = 0 To $iTableCount - 2
+        For $j = $i + 1 To $iTableCount - 1
+            Local $iTableA = $g_aTableOrder[$i]
+            Local $iTableB = $g_aTableOrder[$j]
+            If Render_CompareDepth($g_aTableDepthY[$iTableA], $g_aTableWorldX[$iTableA], $g_aTableDepthY[$iTableB], $g_aTableWorldX[$iTableB]) > 0 Then
+                Local $iTemp = $g_aTableOrder[$i]
+                $g_aTableOrder[$i] = $g_aTableOrder[$j]
+                $g_aTableOrder[$j] = $iTemp
+            EndIf
+        Next
+    Next
+
+    $g_bTableCacheDirty = False
+    $g_iTableCacheClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+    $g_iTableCacheCount = $iTableCount
+EndFunc
+
+Func Scene_GetTableWorldX($iTableIndex)
+    Scene_EnsureTableLayoutCache()
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableWorldX) Then
+        Return 0
+    EndIf
+    Return $g_aTableWorldX[$iTableIndex]
 EndFunc
 
 Func Scene_GetTableWorldY($iTableIndex)
-    Local $iGridOriginX = 0
-    Local $iGridOriginY = 0
-    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
-    Local $iWorldY = $iGridOriginY + ($g_aTables[$iTableIndex][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_Y]) + ($g_aTables[$iTableIndex][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_Y])
-    Return $iWorldY - 38
+    Scene_EnsureTableLayoutCache()
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableWorldY) Then
+        Return 0
+    EndIf
+    Return $g_aTableWorldY[$iTableIndex]
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
@@ -1735,28 +1799,12 @@ Func Render_DrawScene()
 EndFunc
 
 Func Render_DrawDepthSortedClassroom()
-    Local $aTableOrder[UBound($g_aTables)]
-
-    For $i = 0 To UBound($g_aTables) - 1
-        $aTableOrder[$i] = $i
-    Next
-
-    For $i = 0 To UBound($aTableOrder) - 2
-        For $j = $i + 1 To UBound($aTableOrder) - 1
-            Local $iTableA = $aTableOrder[$i]
-            Local $iTableB = $aTableOrder[$j]
-            If Render_CompareDepth(Render_GetTableGroupDepthY($iTableA), Scene_GetTableWorldX($iTableA), Render_GetTableGroupDepthY($iTableB), Scene_GetTableWorldX($iTableB)) > 0 Then
-                Local $iTemp = $aTableOrder[$i]
-                $aTableOrder[$i] = $aTableOrder[$j]
-                $aTableOrder[$j] = $iTemp
-            EndIf
-        Next
-    Next
+    Scene_EnsureTableLayoutCache()
 
     Local $bTeacherDrawn = False
     Local $iTeacherDepthY = Render_GetTeacherDepthY()
-    For $i = 0 To UBound($aTableOrder) - 1
-        Local $iTableIndex = $aTableOrder[$i]
+    For $i = 0 To UBound($g_aTableOrder) - 1
+        Local $iTableIndex = $g_aTableOrder[$i]
         If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], Render_GetTableGroupDepthY($iTableIndex), Scene_GetTableWorldX($iTableIndex)) <= 0 Then
             Render_DrawTeacher()
             $bTeacherDrawn = True
@@ -1787,7 +1835,7 @@ Func Render_CompareDepth($iDepthYA, $iWorldXA, $iDepthYB, $iWorldXB)
 EndFunc
 
 Func Render_GetTeacherDepthY()
-    Return Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y]) + Render_ScaledOffset(4)
+    Return $g_tScene[$SCENE_PROF_Y] + 4
 EndFunc
 
 Func Render_GetClassroomTableAsset()
@@ -1802,9 +1850,11 @@ Func Render_GetClassroomTableAsset()
 EndFunc
 
 Func Render_GetTableGroupDepthY($iTableIndex)
-    Local $iTableAsset = Render_GetClassroomTableAsset()
-    Local $iTableScreenY = Render_WorldToScreenY(Scene_GetTableWorldY($iTableIndex) - 1)
-    Return $iTableScreenY + Render_ScaledSize(Render_GetAssetHeight($iTableAsset))
+    Scene_EnsureTableLayoutCache()
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableDepthY) Then
+        Return 0
+    EndIf
+    Return $g_aTableDepthY[$iTableIndex]
 EndFunc
 
 Func Render_DrawTableGroup($iTableIndex)
@@ -1839,9 +1889,9 @@ Func Render_RebuildStaticScene()
 EndFunc
 
 Func Render_DrawStaticScene()
-    ;If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Then
+    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Then
         Render_RebuildStaticScene()
-    ;EndIf
+    EndIf
 
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], 0, 0)
@@ -3217,6 +3267,8 @@ Func Save_LoadClassroomState()
     Local $aRow
     Local $iFetch = 0
     Local $iCount = 0
+
+    Scene_InvalidateTableLayoutCache()
 
     If _SQLite_Query($g_hSaveDb, "SELECT save_index, row_idx, col_idx, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         Return False
