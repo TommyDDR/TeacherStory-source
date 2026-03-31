@@ -74,7 +74,8 @@ Global Enum _
     $ENGINE_HUD_PRESENT_X, _
     $ENGINE_HUD_PRESENT_Y, _
     $ENGINE_STATIC_CAMERA_X, _
-    $ENGINE_STATIC_CAMERA_Y
+    $ENGINE_STATIC_CAMERA_Y, _
+    $ENGINE_MAX
 
 Global Enum _
     $CAMERA_X = 0, _
@@ -350,7 +351,7 @@ Func Main()
 EndFunc
 
 Func Engine_CreateState()
-    Local $tState[30]
+    Local $tState[$ENGINE_MAX]
 
     $tState[$ENGINE_LOGICAL_WIDTH] = $GAME_BASE_WIDTH
     $tState[$ENGINE_LOGICAL_HEIGHT] = $GAME_BASE_HEIGHT
@@ -491,7 +492,7 @@ EndFunc
 Func Game_CreateWindow()
     $g_tEngine[$ENGINE_GUI] = GUICreate($GAME_TITLE, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT])
     GUISetBkColor(0x111116, $g_tEngine[$ENGINE_GUI])
-    GUIRegisterMsg($WM_ERASEBKGND, "Game_WMEraseBkgnd")
+    GUIRegisterMsg($WM_ERASEBKGND, Game_WMEraseBkgnd)
     GUISetState(@SW_SHOW, $g_tEngine[$ENGINE_GUI])
 EndFunc
 
@@ -501,27 +502,32 @@ Func Render_CreateTargets()
     If $g_tEngine[$ENGINE_PRESENT_DC] <> 0 Then
         $g_tEngine[$ENGINE_PRESENT_MEM_DC] = _WinAPI_CreateCompatibleDC($g_tEngine[$ENGINE_PRESENT_DC])
         If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
+            $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _WinAPI_CreateCompatibleBitmap($g_tEngine[$ENGINE_PRESENT_DC], $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+            If $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
+                $g_tEngine[$ENGINE_LOGICAL_HBITMAP] = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $g_tEngine[$ENGINE_LOGICAL_BITMAP])
+                $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_GraphicsCreateFromHDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
+            EndIf
             _WinAPI_SetStretchBltMode($g_tEngine[$ENGINE_PRESENT_DC], $COLORONCOLOR)
         EndIf
     EndIf
-    $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
-    $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_LOGICAL_BITMAP])
-    $g_tEngine[$ENGINE_LOGICAL_HBITMAP] = _GDIPlus_BitmapCreateHBITMAPFromBitmap($g_tEngine[$ENGINE_LOGICAL_BITMAP])
-    $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_PRESENT_GFX])
+    $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
 
-    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_PRESENT_GFX], 5)
-    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
-    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_STATIC_GFX], 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_PRESENT_GFX], 2)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_LOGICAL_GFX], 2)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_STATIC_GFX], 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_PRESENT_GFX], 0)
-    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
-    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_STATIC_GFX], 0)
-
-    Local $gBitmap = _GDIPlus_BitmapCreateHBITMAPFromBitmap($g_tEngine[$ENGINE_LOGICAL_HBITMAP])
-    Local $oDC_Obj = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $gBitmap)
+    If $g_tEngine[$ENGINE_PRESENT_GFX] <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_PRESENT_GFX], 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_PRESENT_GFX], 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_PRESENT_GFX], 0)
+    EndIf
+    If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_LOGICAL_GFX], 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
+    EndIf
+    If $g_tEngine[$ENGINE_STATIC_GFX] <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_STATIC_GFX], 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_STATIC_GFX], 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_STATIC_GFX], 0)
+    EndIf
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
@@ -3252,16 +3258,8 @@ Func Render_Present()
         Return
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateHBITMAPFromBitmap($g_tEngine[$ENGINE_LOGICAL_BITMAP])
-    If $hBitmap = 0 Then
-        Return
-    EndIf
-
-    Local $hOldBitmap = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $hBitmap)
     _WinAPI_StretchBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], _
             $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $SRCCOPY)
-
-    _WinAPI_DeleteObject($hOldBitmap)
 EndFunc
 
 Func Game_WMEraseBkgnd($hWnd, $iMsg, $wParam, $lParam)
@@ -3594,7 +3592,10 @@ Func Game_Shutdown()
         _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_STATIC_GFX])
     EndIf
     If $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
-        _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_LOGICAL_BITMAP])
+        If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 And $g_tEngine[$ENGINE_LOGICAL_HBITMAP] <> 0 Then
+            _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $g_tEngine[$ENGINE_LOGICAL_HBITMAP])
+        EndIf
+        _WinAPI_DeleteObject($g_tEngine[$ENGINE_LOGICAL_BITMAP])
     EndIf
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_STATIC_BITMAP])
