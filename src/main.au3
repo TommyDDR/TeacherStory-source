@@ -12,8 +12,8 @@ Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
-Global Const $GAME_BASE_WIDTH = 340 * $GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
-Global Const $GAME_BASE_HEIGHT = 195 * $GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+Global Const $GAME_BASE_WIDTH = 340 * 2 ;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+Global Const $GAME_BASE_HEIGHT = 195 * 2 ;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -3012,7 +3012,41 @@ Func Render_DrawAssetWorld($iAsset, $iWorldX, $iWorldY)
     Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iWorldX, $iWorldY)
 EndFunc
 
+Func Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY, $iMargin = 8)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iAssetWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    Local $iAssetHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+    Local $iLeft = -Render_ScaledSize($iMargin)
+    Local $iTop = -Render_ScaledSize($iMargin)
+    Local $iRight = $g_tEngine[$ENGINE_LOGICAL_WIDTH] + Render_ScaledSize($iMargin)
+    Local $iBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] + Render_ScaledSize($iMargin)
+
+    If $iScreenX + $iAssetWidth < $iLeft Then
+        Return False
+    EndIf
+    If $iScreenY + $iAssetHeight < $iTop Then
+        Return False
+    EndIf
+    If $iScreenX > $iRight Then
+        Return False
+    EndIf
+    If $iScreenY > $iBottom Then
+        Return False
+    EndIf
+
+    Return True
+EndFunc
+
 Func Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
+        Return
+    EndIf
+
     Local $iScreenX = Render_WorldToScreenX($iWorldX)
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
     Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iScreenX, $iScreenY, $WORLD_RENDER_SCALE)
