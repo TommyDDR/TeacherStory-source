@@ -12,8 +12,8 @@ Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
-Global Const $GAME_BASE_WIDTH = 340*$GAME_DEFAULT_SCALE
-Global Const $GAME_BASE_HEIGHT = 195*$GAME_DEFAULT_SCALE
+Global Const $GAME_BASE_WIDTH = 340*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 8 : 1)
+Global Const $GAME_BASE_HEIGHT = 195*$GAME_DEFAULT_SCALE * ($GAME_DEFAULT_SCALE == 1 ? 8 : 1)
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -39,8 +39,8 @@ Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
 Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
-Global $tempMoveX = 240
-Global $tempMoveY = 60
+Global $tempMoveX = 72
+Global $tempMoveY = 21
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -136,6 +136,8 @@ Global Enum _
     $ASSET_BG_STREET_1, _
     $ASSET_BG_STREET_3, _
     $ASSET_BG_STREET_4, _
+    $ASSET_SOLEIL_1, _
+    $ASSET_SOLEIL_3, _
     $ASSET_WALL_BOTTOM_2, _
     $ASSET_WALL_BOTTOM_3, _
     $ASSET_AGENT, _
@@ -317,6 +319,9 @@ Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
 Global $g_aProfTurnSkills[3] = [0, 1, 2]
 Global $g_iProfSkillHandTurnMarker = -1
 Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
+Global $g_aWallStreetWindowSun[3][4]
+Global $g_aWallStreetWindowX[4] = [166, 186, 216, 236]
+Global $g_aWallStreetWindowY[4] = [137, 127, 112, 102]
 Global $g_hSaveDb = 0
 Global Const $SAVE_DB_PATH = @ScriptDir & "\savegame.db"
 Global Const $BONAPARTE_ROOM_OFFSET_X = 136
@@ -508,6 +513,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
     $g_aAssets[$ASSET_BG_STREET_4] = Render_LoadImage("assets/images/exterieur/BG_street4.png")
+    $g_aAssets[$ASSET_SOLEIL_1] = Render_LoadImage("assets/images/classroom/soleil-1.png")
+    $g_aAssets[$ASSET_SOLEIL_3] = Render_LoadImage("assets/images/classroom/soleil-3.png")
     $g_aAssets[$ASSET_WALL_BOTTOM_2] = Render_LoadImage("assets/images/classroom/wall_bottom2.png")
     $g_aAssets[$ASSET_WALL_BOTTOM_3] = Render_LoadImage("assets/images/classroom/wall_bottom3.png")
     $g_aAssets[$ASSET_AGENT] = Render_LoadImage("assets/images/exterieur/agent.png")
@@ -1357,6 +1364,10 @@ Func Scene_ApplyStudentSeatWorldPosition($iStudentIndex)
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
+    If Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleSkullyClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -1368,6 +1379,36 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     If Scene_HandleVideoprojecteurClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
+
+    Return False
+EndFunc
+
+Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
+    Local $aWallWorldX[3] = [$g_tScene[$SCENE_ROOM_1_X] + 48, $g_tScene[$SCENE_ROOM_2_X] + 48, $g_tScene[$SCENE_ROOM_3_X] + 48]
+    Local $aWallWorldY[3] = [$g_tScene[$SCENE_ROOM_1_Y] + 32, $g_tScene[$SCENE_ROOM_2_Y] + 31, $g_tScene[$SCENE_ROOM_3_Y] + 32]
+    Local $iWindowWidth = 20
+    Local $iWindowHeight = 15
+
+    For $iWall = 0 To 2
+        Local $iBaseScreenX = Render_WorldToScreenX($aWallWorldX[$iWall])
+        Local $iBaseScreenY = Render_WorldToScreenY($aWallWorldY[$iWall])
+
+        For $iWindow = 0 To 3
+            Local $iLeft = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$iWindow])
+            Local $iBottom = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$iWindow])
+            Local $iRight = $iLeft + Render_ScaledSize($iWindowWidth)
+            Local $iTop = $iBottom - Render_ScaledSize($iWindowHeight)
+
+            If ($iWall == 2 And $iWindow == 0) Then
+                ToolTip($iMouseX & " >= " & $iLeft & " And " & $iMouseX & " <= " & $iRight & " And " & $iMouseY & " >= " & $iTop & " And " & $iMouseY & " <= " & $iBottom)
+            EndIf
+            If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+                $g_aWallStreetWindowSun[$iWall][$iWindow] = 1 - $g_aWallStreetWindowSun[$iWall][$iWindow]
+                Render_RebuildStaticScene()
+                Return True
+            EndIf
+        Next
+    Next
 
     Return False
 EndFunc
@@ -1840,6 +1881,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 51, $iRoom1Y + 117)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoom1X + 45, $iRoom1Y + 133)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoom1X + 33, $iRoom1Y + 129)
+    Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_1, $iRoom1X + 48, $iRoom1Y + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_3, $iRoom1X + 135, $iRoom1Y + 30)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AGENT, $iRoom1X + 371, $iRoom1Y + 76)
@@ -1869,6 +1911,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
     EndIf
+    Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 31)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 21)
 
@@ -1908,6 +1951,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
 
 
     ; Room 3 + 4 Front
+    Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_3, $iRoom3X + 48, $iRoom3Y + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_1, $iRoom3X + 81, $iRoom3Y + 41)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
@@ -1982,6 +2026,24 @@ Func Render_DrawGroundReflectionWorldToGraphics($hGraphics, $iReflectionAsset, $
 
     Local $iOffsetY = Int(Render_GetAssetHeight($iReflectionAsset) - (Render_GetAssetWidth($iReflectionAsset) / 2) + 2)
     Render_DrawAssetWorldToGraphics($hGraphics, $iReflectionAsset, $iWorldX, $iWorldY + $iOffsetY)
+EndFunc
+
+Func Render_DrawWallStreetWindowSuns($hGraphics, $iWallIndex, $iWallWorldX, $iWallWorldY, $iAsset)
+    Local $iBaseScreenX = Render_WorldToScreenX($iWallWorldX)
+    Local $iBaseScreenY = Render_WorldToScreenY($iWallWorldY)
+    Local $iSunWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    Local $iSunHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+
+    For $i = 0 To 3
+        If $g_aWallStreetWindowSun[$iWallIndex][$i] = 0 Then
+            ContinueLoop
+        EndIf
+        ;Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i]) - $iSunWidth + 72
+        ;Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i]) - $iSunHeight + 21
+        Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i]) - $iSunWidth + $tempMoveX
+        Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i]) - $iSunHeight + $tempMoveY
+        Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iSunX, $iSunY, $WORLD_RENDER_SCALE)
+    Next
 EndFunc
 
 Func Render_GetBonaparteScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
