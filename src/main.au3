@@ -309,6 +309,8 @@ Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
 Global $g_aStudents[0][25]
 Global $g_aStudentTintLayers[0][3]
+Global $g_aStudentCompositeLower[0]
+Global $g_aStudentCompositeUpper[0]
 Global $g_aTables[0][3]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
@@ -323,6 +325,11 @@ Global $g_aProfTurnSkills[3] = [0, 1, 2]
 Global $g_iProfSkillHandTurnMarker = -1
 Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 Global $g_aWallStreetWindowSun[3][4]
+
+Global Const $STUDENT_COMPOSITE_LEFT = -4
+Global Const $STUDENT_COMPOSITE_TOP = -6
+Global Const $STUDENT_COMPOSITE_WIDTH = 23
+Global Const $STUDENT_COMPOSITE_HEIGHT = 27
 Global $g_aWallStreetWindowX[4] = [166, 186, 216, 236]
 Global $g_aWallStreetWindowY[4] = [137, 127, 112, 102]
 Global $g_hSaveDb = 0
@@ -1159,6 +1166,8 @@ Func Student_BuildTintLayers()
         $g_aStudentTintLayers[$i][1] = Render_CreateTintedLayer($ASSET_STUDENT_TOPS, $g_aStudents[$i][$STUDENT_TOP_ID] * 13, $iSexRow * 11, 13, 11, $g_aStudents[$i][$STUDENT_TOP_TINT])
         $g_aStudentTintLayers[$i][2] = Render_CreateTintedLayer($ASSET_STUDENT_HAIR, $g_aStudents[$i][$STUDENT_HAIR_ID] * 23, $iSexRow * 19, 23, 19, $g_aStudents[$i][$STUDENT_HAIR_TINT])
     Next
+
+    Student_RebuildCompositeCache()
 EndFunc
 
 Func Student_DisposeTintLayers()
@@ -1170,6 +1179,99 @@ Func Student_DisposeTintLayers()
         Next
     Next
     ReDim $g_aStudentTintLayers[0][3]
+EndFunc
+
+Func Student_DisposeCompositeCache()
+    For $i = 0 To UBound($g_aStudentCompositeLower) - 1
+        If $g_aStudentCompositeLower[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentCompositeLower[$i])
+        EndIf
+        If $g_aStudentCompositeUpper[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentCompositeUpper[$i])
+        EndIf
+    Next
+    ReDim $g_aStudentCompositeLower[0]
+    ReDim $g_aStudentCompositeUpper[0]
+EndFunc
+
+Func Student_RebuildCompositeCache()
+    Student_DisposeCompositeCache()
+    ReDim $g_aStudentCompositeLower[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeUpper[UBound($g_aStudents)]
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        $g_aStudentCompositeLower[$i] = Student_CreateCompositeLowerBitmap($i)
+        $g_aStudentCompositeUpper[$i] = Student_CreateCompositeUpperBitmap($i)
+    Next
+EndFunc
+
+Func Student_CreateCompositeLowerBitmap($iIndex)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT))
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    Return $hBitmap
+EndFunc
+
+Func Student_CreateCompositeUpperBitmap($iIndex)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT))
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    Return $hBitmap
+EndFunc
+
+Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    Local $iFootFrame = 0
+    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
+        $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
+    EndIf
+
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(10))
+    Render_DrawStudentBitmapLayerToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $iDstX + Render_ScaledOffset(0), $iDstY + Render_ScaledOffset(9))
+    Render_DrawStudentBitmapLayerToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(15))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
+EndFunc
+
+Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
+
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, 8 * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX - 1, $iDstY)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID] * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
+    Render_DrawStudentBitmapLayerToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
 EndFunc
 
 Func Scene_RandomStateArrow()
@@ -1864,7 +1966,6 @@ Func Render_DrawTableGroup($iTableIndex)
     Local $iTableAsset = Render_GetClassroomTableAsset()
 
     Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR, $iX + 11, $iY - 7)
-
     If $iStudentIndex >= 0 Then
         Render_DrawStudentLower($iStudentIndex)
     EndIf
@@ -2345,77 +2446,61 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
 EndFunc
 
-Func Render_DrawStudentsLower()
-    For $i = 0 To UBound($g_aStudents) - 1
-        Render_DrawStudentLower($i)
-    Next
-EndFunc
-
-Func Render_DrawStudentsUpper()
-    For $i = 0 To UBound($g_aStudents) - 1
-        Render_DrawStudentUpper($i)
-    Next
+Func Render_DrawStudent($iIndex)
+    Render_DrawStudentLower($iIndex)
+    Render_DrawStudentUpper($iIndex)
 EndFunc
 
 Func Render_DrawStudentLower($iIndex)
     Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
 
-    Render_DrawStudentCompositeLower($iIndex, $iX, $iY)
+    If $g_aStudentCompositeLower[$iIndex] <> 0 Then
+        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], _
+                $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP))
+    Else
+        Student_DrawCompositeLowerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
+    EndIf
 EndFunc
 
 Func Render_DrawStudentUpper($iIndex)
-    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
-        Return
-    EndIf
-
     Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
 
-    Render_DrawStudentCompositeUpper($iIndex, $iX, $iY)
+    If $g_aStudentCompositeUpper[$iIndex] <> 0 Then
+        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], _
+                $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP))
+    Else
+        Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
+    EndIf
+
     Render_DrawStudentBars($iIndex, $iX + Render_ScaledSize(6), $iY - Render_ScaledSize(5))
 EndFunc
 
-Func Render_DrawStudentCompositeLower($iIndex, $iDstX, $iDstY)
-    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
-    Local $iFootFrame = 0
-    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
-        $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
-    EndIf
-
-    Render_DrawStudentLayer($ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
-    Render_DrawStudentLayer($ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(10))
-    Render_DrawStudentBitmapLayer($g_aStudentTintLayers[$iIndex][1], $iDstX + Render_ScaledOffset(0), $iDstY + Render_ScaledOffset(9))
-    Render_DrawStudentBitmapLayer($g_aStudentTintLayers[$iIndex][0], $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(15))
-    Render_DrawStudentLayer($ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
-EndFunc
-
-Func Render_DrawStudentCompositeUpper($iIndex, $iDstX, $iDstY)
-    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
-
-    Render_DrawStudentLayer($ASSET_STUDENT_ARMS, 8 * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
-    Render_DrawStudentLayer($ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX + Render_ScaledSize(0)-1, $iDstY + Render_ScaledSize(0)-1)
-	Render_DrawStudentLayer($ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(3))
-    Render_DrawStudentLayer($ASSET_STUDENT_MOUTH, $g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID] * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
-    Render_DrawStudentBitmapLayer($g_aStudentTintLayers[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
-EndFunc
-
-Func Render_DrawStudentLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
+Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
     If $g_aAssets[$iAsset] = 0 Then
         Return
     EndIf
 
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
 EndFunc
 
-Func Render_DrawStudentBitmapLayer($hBitmap, $iDstX, $iDstY)
+Func Render_DrawStudentLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
+    Render_DrawStudentLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
+EndFunc
+
+Func Render_DrawStudentBitmapLayerToGraphics($hGraphics, $hBitmap, $iDstX, $iDstY)
     If $hBitmap = 0 Then
         Return
     EndIf
 
     Local $iWidth = _GDIPlus_ImageGetWidth($hBitmap)
     Local $iHeight = _GDIPlus_ImageGetHeight($hBitmap)
-    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hBitmap, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBitmap, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))
+EndFunc
+
+Func Render_DrawStudentBitmapLayer($hBitmap, $iDstX, $iDstY)
+    Render_DrawStudentBitmapLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $hBitmap, $iDstX, $iDstY)
 EndFunc
 
 Func Student_GetSpriteRect($iSpriteId, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
@@ -3449,6 +3534,7 @@ Func Game_Shutdown()
     Save_SaveGame()
     Save_Shutdown()
     Student_DisposeTintLayers()
+    Student_DisposeCompositeCache()
 
     For $i = 0 To UBound($g_aFonts) - 1
         If $g_aFonts[$i] <> 0 Then
