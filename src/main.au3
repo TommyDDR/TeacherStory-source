@@ -25,6 +25,7 @@ Global Const $CLASSROOM_LAYOUT_ROWS = 3
 Global Const $CLASSROOM_LAYOUT_COLS = 8
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
+Global Const $JAMES_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_IDLE = 16
 Global Const $JAMES_ANIM_POINT = 17
 Global Const $JAMES_ANIM_STOMP_BACK = 18
@@ -1873,9 +1874,17 @@ EndFunc
 Func Teacher_Update()
     Local $fMoveX = 0
     Local $fMoveY = 0
-    Local $fIsoStepX = 1
-    Local $fIsoStepY = 0.5
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    Local $fIsoStepX = $JAMES_MOVE_SPEED * $fDeltaSeconds
+    Local $fIsoStepY = ($JAMES_MOVE_SPEED * 0.5) * $fDeltaSeconds
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
+
+    ; Clamp abnormally large frame deltas to avoid teleporting after a stall.
+    If $fDeltaSeconds > 0.05 Then
+        $fDeltaSeconds = 0.05
+        $fIsoStepX = $JAMES_MOVE_SPEED * $fDeltaSeconds
+        $fIsoStepY = ($JAMES_MOVE_SPEED * 0.5) * $fDeltaSeconds
+    EndIf
 
     If $bCtrlNow Then
         Teacher_SetAnimation($JAMES_ANIM_IDLE)
