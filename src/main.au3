@@ -3754,7 +3754,7 @@ Func Render_DrawDetailOverlay($iStudent)
     If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
         $iGaugeIconX = $iGaugeValueX + Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sLifeValue, 10) + 4
         _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
-                $iGaugeIconX, $iGaugeY + 1, 14, 11)
+                $iGaugeIconX, $iGaugeY + 3, 14, 11)
     EndIf
 
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Ennui :", $iTextLeft, 90, 10, 0xFFF7F7F7)
@@ -3764,7 +3764,7 @@ Func Render_DrawDetailOverlay($iStudent)
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
         $iGaugeIconX = $iGaugeValueX + Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBoredomValue, 10) + 4
         _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
-                $iGaugeIconX, $iGaugeY + 1, 12, 11)
+                $iGaugeIconX, $iGaugeY + 3, 12, 11)
     EndIf
 
     _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iPanelX + 20, 110, $iPanelWidth - 40, 1, $hBrushLine)
