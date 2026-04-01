@@ -21,6 +21,7 @@ Global Const $GAME_BASE_HEIGHT = 195 * 2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 ;Global Const $GAME_BASE_WIDTH = 880*2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 ;Global Const $GAME_BASE_HEIGHT = 450*2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 Global Const $BG_COLOR = 0xFFA4B5C0
+Global Const $TEXT_RENDER_HINT = 5
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
 Global Const $HUD_LOGICAL_SCALE = Int($GAME_BASE_WIDTH / $HUD_SOURCE_WIDTH)
@@ -560,11 +561,13 @@ Func Render_CreateTargets()
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_LOGICAL_GFX], 2)
         _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
+        _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_LOGICAL_GFX], $TEXT_RENDER_HINT)
     EndIf
     If $g_tEngine[$ENGINE_STATIC_GFX] <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_STATIC_GFX], 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_STATIC_GFX], 2)
         _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_STATIC_GFX], 0)
+        _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_STATIC_GFX], $TEXT_RENDER_HINT)
     EndIf
 
     Render_CreateHudCache()
@@ -596,6 +599,7 @@ Func Render_CreateHudCache()
     _GDIPlus_GraphicsSetInterpolationMode($g_hHudGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($g_hHudGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($g_hHudGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hHudGraphics, $TEXT_RENDER_HINT)
     $g_sHudCacheKey = ""
 EndFunc
 
@@ -942,6 +946,7 @@ Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
 
     Local $iRows = Int($iSheetHeight / $iFrameHeight)
@@ -1440,6 +1445,7 @@ Func Student_CreateCompositeLowerBitmap($iIndex)
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
 
     Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
@@ -1463,6 +1469,7 @@ Func Student_CreateCompositeUpperBitmap($iIndex)
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
 
     Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
@@ -2974,6 +2981,7 @@ Func Student_EnsureBarsBitmap($iIndex)
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
 
     Local $iDrawX = $iPadLeft
@@ -3536,19 +3544,23 @@ Func Render_DrawHoverCard($iStudent)
     Local $sCharacter = $g_aStudents[$iStudent][$STUDENT_CHARACTER]
     Local $iCardX = 14
     Local $iCardY = 6
-    Local $iAverageX = $iCardX + 188 - (StringLen($sAverage) * 5)
-    Local $iCharacterX = $iCardX + 188 - (StringLen($sCharacter) * 5)
+    Local $iCardWidth = 216
+    Local $iCardHeight = 66
+    Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sAverage, 9)
+    Local $iCharacterX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, 7)
+    Local $iMouseY = $iCardY + $iCardHeight - 17
+    Local $iHintY = $iCardY + $iCardHeight - 12
 
-    Render_FillRoundedRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, 196, 64, 5, $hBrushPanel)
+    Render_FillRoundedRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, $hBrushPanel)
     Render_DrawStudentOverlaySprite($iStudent, $iCardX + 3, $iCardY + 6)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sFirstName, $iCardX + 38, $iCardY + 5, 10, 0xFFF4F2DD)
     Local $iGaugeNextX = Render_DrawHoverGauge($iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
     Render_DrawHoverGauge($iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
 
-    Render_DrawMouseHint($iCardX + 4, $iCardY + 46, True)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-droit : plus d'infos", $iCardX + 20, $iCardY + 49, 7, 0xFFD2C7AC)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iCardY + 49, 7, 0xFFDCAD5A)
+    Render_DrawMouseHint($iCardX + 6, $iMouseY, True)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-droit : plus d'infos", $iCardX + 22, $iHintY, 7, 0xFFD2C7AC)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iHintY, 7, 0xFFDCAD5A)
 
     _GDIPlus_BrushDispose($hBrushPanel)
 EndFunc
@@ -3583,6 +3595,25 @@ Func Render_FillRoundedRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $
     _GDIPlus_PathCloseFigure($hPath)
     _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrush)
     _GDIPlus_PathDispose($hPath)
+EndFunc
+
+Func Render_MeasureTextWidth($hGraphics, $sText, $iSize)
+    If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
+        Return 0
+    EndIf
+
+    Local $hFont = Render_GetFont($iSize)
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    If @error Or Not IsArray($aInfo) Then
+        Return 0
+    EndIf
+
+    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
 EndFunc
 
 Func Render_DrawDetailOverlay($iStudent)
@@ -3644,13 +3675,10 @@ Func Render_DrawStudentOverlaySprite($iStudent, $iX, $iY)
 
     _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iMirrorTranslateX, 0)
     _GDIPlus_GraphicsScaleTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -1, 1)
-
-    If $g_aStudentCompositeLower[$iStudent] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iStudent], $iDrawX, $iDrawY, _
-                $g_aStudentCompositeLowerWidth[$iStudent], $g_aStudentCompositeLowerHeight[$iStudent])
-    Else
-        Student_DrawCompositeLowerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY)
-    EndIf
+    Render_DrawStudentLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iX + Render_ScaledSize(2), $iY + Render_ScaledSize(15))
+    Render_DrawStudentLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iX + Render_ScaledSize(1), $iY + Render_ScaledSize(10))
+    Render_DrawStudentBitmapLayerSizedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentTintLayers[$iStudent][1], $g_aStudentTintWidths[$iStudent][1], $g_aStudentTintHeights[$iStudent][1], $iX + Render_ScaledOffset(0), $iY + Render_ScaledOffset(9))
+    Render_DrawStudentBitmapLayerSizedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentTintLayers[$iStudent][0], $g_aStudentTintWidths[$iStudent][0], $g_aStudentTintHeights[$iStudent][0], $iX + Render_ScaledSize(1), $iY + Render_ScaledSize(15))
 
     Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY, 4)
     _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
