@@ -2,6 +2,7 @@
 #include <GUIConstantsEx.au3>
 #include <GDIPlus.au3>
 #include <Misc.au3>
+#include <ScreenCapture.au3>
 #include <SQLite.au3>
 #include <SQLite.dll.au3>
 #include <WindowsConstants.au3>
@@ -15,8 +16,10 @@ Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
-Global Const $GAME_BASE_WIDTH = 340 * 2 ;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
-Global Const $GAME_BASE_HEIGHT = 195 * 2 ;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+Global Const $GAME_BASE_WIDTH = 340 * 2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+Global Const $GAME_BASE_HEIGHT = 195 * 2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+;Global Const $GAME_BASE_WIDTH = 880*2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+;Global Const $GAME_BASE_HEIGHT = 450*2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
@@ -43,8 +46,8 @@ Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
 Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
-Global $tempMoveX = 59
-Global $tempMoveY = 318
+Global $tempMoveX = 18
+Global $tempMoveY = 312
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -370,12 +373,18 @@ Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
 
 Global Const $hDll = DllOpen("ntdll.dll")
 
+HotKeySet("²", go)
+
 Main()
 
 Func Main()
     Game_Init()
     Game_Run()
     Game_Shutdown()
+EndFunc
+
+Func go()
+    _ScreenCapture_CaptureWnd(@ScriptDir & "\test.png", $g_tEngine[$ENGINE_GUI], 0, 0, -1, -1, False)
 EndFunc
 
 Func Engine_CreateState()
@@ -518,7 +527,7 @@ Func Game_Init()
 EndFunc
 
 Func Game_CreateWindow()
-    $g_tEngine[$ENGINE_GUI] = GUICreate($GAME_TITLE, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT])
+    $g_tEngine[$ENGINE_GUI] = GUICreate($GAME_TITLE, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], Default, ($g_tEngine[$ENGINE_WINDOW_HEIGHT] < @DesktopHeight ? Default : -26))
     GUISetOnEvent($GUI_EVENT_CLOSE, Game_Stop, $g_tEngine[$ENGINE_GUI])
     GUISetBkColor(0x111116, $g_tEngine[$ENGINE_GUI])
     GUIRegisterMsg($WM_ERASEBKGND, Game_WMEraseBkgnd)
@@ -2093,17 +2102,41 @@ Func Teacher_GetAnimationFrameCount($iAnim)
 EndFunc
 
 Func Camera_Update()
-    Local $iIntroMs = TimerDiff($g_tCamera[$CAMERA_INTRO_TIMER])
-    If $iIntroMs < 0 Then
-        $g_tCamera[$CAMERA_TARGET_X] = $g_tScene[$SCENE_PROF_X] - 70
-        $g_tCamera[$CAMERA_TARGET_Y] = $g_tScene[$SCENE_PROF_Y] - 65
-    Else
-        $g_tCamera[$CAMERA_TARGET_X] = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE) / 2) + 12
-        $g_tCamera[$CAMERA_TARGET_Y] = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
+    Local $iBaseTargetX = 0
+    Local $iBaseTargetY = 0
+    Local $iMaxCameraX = $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE)
+    Local $iMaxCameraY = $g_tCamera[$CAMERA_WORLD_HEIGHT] - $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT]
+
+    If $iMaxCameraX < 0 Then
+        $iMaxCameraX = 0
+    EndIf
+    If $iMaxCameraY < 0 Then
+        $iMaxCameraY = 0
     EndIf
 
-    $g_tCamera[$CAMERA_TARGET_X] += $g_tCamera[$CAMERA_MANUAL_OFFSET_X]
-    $g_tCamera[$CAMERA_TARGET_Y] += $g_tCamera[$CAMERA_MANUAL_OFFSET_Y]
+    Local $iIntroMs = TimerDiff($g_tCamera[$CAMERA_INTRO_TIMER])
+    If $iIntroMs < 0 Then
+        $iBaseTargetX = $g_tScene[$SCENE_PROF_X] - 70
+        $iBaseTargetY = $g_tScene[$SCENE_PROF_Y] - 65
+    Else
+        $iBaseTargetX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE) / 2) + 12
+        $iBaseTargetY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
+    EndIf
+
+    If $g_tCamera[$CAMERA_MANUAL_OFFSET_X] < -$iBaseTargetX Then
+        $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = -$iBaseTargetX
+    ElseIf $g_tCamera[$CAMERA_MANUAL_OFFSET_X] > $iMaxCameraX - $iBaseTargetX Then
+        $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = $iMaxCameraX - $iBaseTargetX
+    EndIf
+
+    If $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] < -$iBaseTargetY Then
+        $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = -$iBaseTargetY
+    ElseIf $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] > $iMaxCameraY - $iBaseTargetY Then
+        $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = $iMaxCameraY - $iBaseTargetY
+    EndIf
+
+    $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $g_tCamera[$CAMERA_MANUAL_OFFSET_X]
+    $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $g_tCamera[$CAMERA_MANUAL_OFFSET_Y]
 
     $g_tCamera[$CAMERA_X] += ($g_tCamera[$CAMERA_TARGET_X] - $g_tCamera[$CAMERA_X]) * 0.11
     $g_tCamera[$CAMERA_Y] += ($g_tCamera[$CAMERA_TARGET_Y] - $g_tCamera[$CAMERA_Y]) * 0.11
@@ -2114,11 +2147,11 @@ Func Camera_Update()
     If $g_tCamera[$CAMERA_Y] < 0 Then
         $g_tCamera[$CAMERA_Y] = 0
     EndIf
-    If $g_tCamera[$CAMERA_X] > $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE) Then
-        $g_tCamera[$CAMERA_X] = $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE)
+    If $g_tCamera[$CAMERA_X] > $iMaxCameraX Then
+        $g_tCamera[$CAMERA_X] = $iMaxCameraX
     EndIf
-    If $g_tCamera[$CAMERA_Y] > $g_tCamera[$CAMERA_WORLD_HEIGHT] - $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] Then
-        $g_tCamera[$CAMERA_Y] = $g_tCamera[$CAMERA_WORLD_HEIGHT] - $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT]
+    If $g_tCamera[$CAMERA_Y] > $iMaxCameraY Then
+        $g_tCamera[$CAMERA_Y] = $iMaxCameraY
     EndIf
 EndFunc
 
@@ -2128,6 +2161,15 @@ Func Render_Frame()
     Render_DrawHud()
     Render_DrawOverlays()
     Render_Present()
+    Show_Fps()
+EndFunc
+
+Func Show_Fps()
+    Local Static $lastFps = Null
+    If($g_tEngine[$ENGINE_LAST_FPS] <> $lastFps) Then
+        $lastFps = $g_tEngine[$ENGINE_LAST_FPS]
+        WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
+    EndIf
 EndFunc
 
 Func Render_DrawScene()
@@ -2285,10 +2327,20 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, 98, 29)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, 387, 97)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 415, 116)
-    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets, 59, 318, True)
-    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets2, 49, 318, True, True)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, -66, 129)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, -84, 120)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, -120, 138)
+
 
     ; Other couloir 1
+    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets, 59, 318, True)
+    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets2, 49, 318, True, True)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, 15, 309)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, 15, 309)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, 22, 311)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, 22, 311)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 35, 327)
+
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 507, 102)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, 507, 102)
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 497, 107)
@@ -2549,8 +2601,8 @@ Func Render_DrawWallStreetWindowSuns($hGraphics, $iWallIndex, $iWallWorldX, $iWa
         If $g_aWallStreetWindowSun[$iWallIndex][$i] = 0 Then
             ContinueLoop
         EndIf
-        Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i]) - $iSunWidth + 72
-        Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i]) - $iSunHeight + 21
+        Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i] + 36) - $iSunWidth
+        Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i] + 10) - $iSunHeight + 1
         Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iSunX, $iSunY, $WORLD_RENDER_SCALE)
     Next
 EndFunc
@@ -3090,7 +3142,6 @@ Func Render_DrawHud()
     If $g_hHudBitmap <> 0 Then
         _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHudBitmap, 0, $iHudY)
     EndIf
-    WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
 EndFunc
 
 Func Render_EnsureHudCache()
