@@ -158,6 +158,7 @@ Global Enum _
     $ASSET_WALLPART_4, _
     $ASSET_WALLPART_5, _
     $ASSET_WALLPART_6, _
+    $ASSET_WALLPART_7, _
     $ASSET_WALLPART_2_0, _
     $ASSET_WALLPART_2_1, _
     $ASSET_WALLPART_2_2, _
@@ -309,6 +310,9 @@ Global $g_tScene = Scene_CreateState()
 Global $g_aAssets[$ASSET_MAX]
 Global $g_aAssetWidths[$ASSET_MAX]
 Global $g_aAssetHeights[$ASSET_MAX]
+Global $g_aWallReflectionAssets[$ASSET_MAX]
+Global $g_aWallReflectionWidths[$ASSET_MAX]
+Global $g_aWallReflectionHeights[$ASSET_MAX]
 Global $g_hFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
@@ -617,13 +621,28 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALLPART_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_open.png")
     $g_aAssets[$ASSET_WALLPART_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_rupteur.png")
     $g_aAssets[$ASSET_WALLPART_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_scratch.png")
-    $g_aAssets[$ASSET_WALLPART_6] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_special_corridor.png")
+    $g_aAssets[$ASSET_WALLPART_6] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_corridor.png")
+    $g_aAssets[$ASSET_WALLPART_7] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_angle.png")
     $g_aAssets[$ASSET_WALLPART_2_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2.png")
     $g_aAssets[$ASSET_WALLPART_2_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_close.png")
     $g_aAssets[$ASSET_WALLPART_2_2] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_fenetre.png")
     $g_aAssets[$ASSET_WALLPART_2_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_open.png")
     $g_aAssets[$ASSET_WALLPART_2_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_rupteur.png")
     $g_aAssets[$ASSET_WALLPART_2_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_scratch.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_0, "assets/images/classroom/wall_door/mursolo_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_1, "assets/images/classroom/wall_door/mursolo_close_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_2, "assets/images/classroom/wall_door/mursolo_fenetre_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_3, "assets/images/classroom/wall_door/mursolo_open_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_4, "assets/images/classroom/wall_door/mursolo_rupteur_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_5, "assets/images/classroom/wall_door/mursolo_scratch_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_6, "assets/images/classroom/wall_door/mursolo_corridor_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_7, "assets/images/classroom/wall_door/mursolo_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_0, "assets/images/classroom/wall_door/mursolo2_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_1, "assets/images/classroom/wall_door/mursolo2_close_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_2, "assets/images/classroom/wall_door/mursolo2_fenetre_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_3, "assets/images/classroom/wall_door/mursolo2_open_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_4, "assets/images/classroom/wall_door/mursolo2_rupteur_reflect.png")
+    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_5, "assets/images/classroom/wall_door/mursolo2_scratch_reflect.png")
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
     $g_aAssets[$ASSET_DESK_ORDI] = Render_LoadImage("assets/images/classroom/deco_bureau_ordi.png")
@@ -776,6 +795,32 @@ Func Render_LoadImage($sPath)
     Return $hImage
 EndFunc
 
+Func Render_LoadWallReflectionAsset($iBaseAsset, $sPath)
+    If $iBaseAsset < 0 Or $iBaseAsset >= UBound($g_aWallReflectionAssets) Then
+        Return
+    EndIf
+
+    Local $hImage = Render_LoadImage($sPath)
+    If $hImage = 0 Then
+        Return
+    EndIf
+
+    Local $iWidth = _GDIPlus_ImageGetWidth($hImage)
+    Local $iHeight = _GDIPlus_ImageGetHeight($hImage)
+    If $iWidth < 1 Or $iHeight < 1 Then
+        _GDIPlus_ImageDispose($hImage)
+        Return
+    EndIf
+
+    $g_aWallReflectionAssets[$iBaseAsset] = Render_CreateFadedSpriteSheet($hImage, $iWidth, $iHeight)
+    If $g_aWallReflectionAssets[$iBaseAsset] <> 0 Then
+        $g_aWallReflectionWidths[$iBaseAsset] = $iWidth
+        $g_aWallReflectionHeights[$iBaseAsset] = $iHeight
+    EndIf
+
+    _GDIPlus_ImageDispose($hImage)
+EndFunc
+
 Func Render_GetFont($iSize)
     If $iSize < 1 Then
         $iSize = 1
@@ -874,7 +919,7 @@ Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight
     Return $hBitmap
 EndFunc
 
-Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $iAlphaTop = 84, $iAlphaBottom = 0)
+Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $iAlpha = 30)
     If $hSourceImage = 0 Then
         Return 0
     EndIf
@@ -899,12 +944,6 @@ Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $
             Local $iFrameY = $iRow * $iFrameHeight
 
             For $y = 0 To $iFrameHeight - 1
-                Local $fRatio = 0
-                If $iFrameHeight > 1 Then
-                    $fRatio = $y / ($iFrameHeight - 1)
-                EndIf
-                Local $iFadeAlpha = Int($iAlphaTop + (($iAlphaBottom - $iAlphaTop) * $fRatio))
-
                 For $x = 0 To $iFrameWidth - 1
                     Local $iPixel = _GDIPlus_BitmapGetPixel($hSourceImage, $iFrameX + $x, $iFrameY + $y)
                     Local $iA = BitAND(BitShift($iPixel, 24), 0xFF)
@@ -916,7 +955,7 @@ Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $
                     Local $iG = BitAND(BitShift($iPixel, 8), 0xFF)
                     Local $iB = BitAND($iPixel, 0xFF)
 
-                    $iA = Int(($iA * $iFadeAlpha) / 255)
+                    $iA = Int(($iA * $iAlpha) / 255)
 
                     Local $iNewColor = Dec(Hex($iA, 2) & Hex($iR, 2) & Hex($iG, 2) & Hex($iB, 2))
                     _GDIPlus_BitmapSetPixel($hBitmap, $iFrameX + $x, $iFrameY + $y, $iNewColor)
@@ -2209,6 +2248,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
                                 $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, $ASSET_WALLPART_0, _
                                 $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, _
                                 $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_6]
+    Local $aCorridorWallAssets2 = [$ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0]
 
     ; Other back
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, 278, -67)
@@ -2217,7 +2257,8 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $tempMoveX, $tempMoveY)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, 387, 97)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 415, 116)
-    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets, 59, 318)
+    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets, 59, 318, True)
+    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets2, 59, 318, True)
 
     ; Other couloir 1
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 507, 102)
@@ -2398,10 +2439,36 @@ Func Render_DrawSkullyToGraphics($hGraphics, $iWorldX, $iWorldY)
     Render_DrawAssetScreenToGraphics($hGraphics, $iHeadAsset, $iHeadX, $iHeadY, $WORLD_RENDER_SCALE)
 EndFunc
 
-Func Render_DrawWallStripToGraphics($hGraphics, ByRef $aWallAssets, $iBaseWorldX, $iBaseWorldY)
+Func Render_DrawWallStripToGraphics($hGraphics, ByRef $aWallAssets, $iBaseWorldX, $iBaseWorldY, $bDrawReflection = False)
     For $i = UBound($aWallAssets, 1) - 1 To 0 Step -1
-        Render_DrawAssetWorldToGraphics($hGraphics, $aWallAssets[$i], $iBaseWorldX + ($i * 14), $iBaseWorldY - ($i * 7))
+        Local $iAsset = $aWallAssets[$i]
+        Local $iWorldX = $iBaseWorldX + ($i * 14)
+        Local $iWorldY = $iBaseWorldY - ($i * 7)
+
+        If $bDrawReflection Then
+            Render_DrawWallReflectionWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY+31)
+        EndIf
+
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
     Next
+EndFunc
+
+Func Render_DrawWallReflectionWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    Local $hReflection = $g_aWallReflectionAssets[$iAsset]
+    If $hReflection = 0 Then
+        Return
+    EndIf
+
+    Local $iBaseScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iBaseScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iBaseWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    Local $iBaseHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+    Local $iReflectionWidth = Render_ScaledSize($g_aWallReflectionWidths[$iAsset])
+    Local $iReflectionHeight = Render_ScaledSize($g_aWallReflectionHeights[$iAsset])
+    Local $iReflectionX = $iBaseScreenX + ($iBaseWidth - $iReflectionWidth)
+    Local $iReflectionY = $iBaseScreenY + $iBaseHeight - $iReflectionHeight - Int($iReflectionWidth / 2)
+
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hReflection, $iReflectionX, $iReflectionY, $iReflectionWidth, $iReflectionHeight)
 EndFunc
 
 Func Render_DrawGroundReflectionWorldToGraphics($hGraphics, $iReflectionAsset, $iWorldX, $iWorldY)
@@ -3892,6 +3959,14 @@ Func Game_Shutdown()
     If $g_hJamesFlip <> 0 Then
         _GDIPlus_ImageDispose($g_hJamesFlip)
     EndIf
+
+    For $i = 0 To UBound($g_aWallReflectionAssets) - 1
+        If $g_aWallReflectionAssets[$i] <> 0 Then
+            $g_aWallReflectionWidths[$i] = 0
+            $g_aWallReflectionHeights[$i] = 0
+            _GDIPlus_BitmapDispose($g_aWallReflectionAssets[$i])
+        EndIf
+    Next
 
     For $i = 0 To UBound($g_aAssets) - 1
         If $g_aAssets[$i] <> 0 Then
