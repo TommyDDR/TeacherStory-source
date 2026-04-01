@@ -3538,7 +3538,8 @@ Func Render_DrawOverlays()
 EndFunc
 
 Func Render_DrawHoverCard($iStudent)
-    Local $hBrushPanel = Render_CreateSolidBrush(0xAA20190F)
+    Local $hBrushPanel = Render_CreateSolidBrush(0x55000000)
+    Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
     Local $sAverage = $g_aStudents[$iStudent][$STUDENT_GRADE] & "/20"
     Local $sCharacter = $g_aStudents[$iStudent][$STUDENT_CHARACTER]
@@ -3551,7 +3552,9 @@ Func Render_DrawHoverCard($iStudent)
     Local $iMouseY = $iCardY + $iCardHeight - 17
     Local $iHintY = $iCardY + $iCardHeight - 12
 
+    Render_DrawBlurredBackdrop($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2)
     Render_FillRoundedRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, $hBrushPanel)
+    Render_FillRoundedRectBottomBand($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, 12, $hBrushBottomBand)
     Render_DrawStudentOverlaySprite($iStudent, $iCardX + 3, $iCardY + 6)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sFirstName, $iCardX + 38, $iCardY + 5, 10, 0xFFF4F2DD)
     Local $iGaugeNextX = Render_DrawHoverGauge($iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
@@ -3560,18 +3563,29 @@ Func Render_DrawHoverCard($iStudent)
 
     Render_DrawMouseHint($iCardX + 6, $iMouseY, True)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-droit : plus d'infos", $iCardX + 22, $iHintY, 7, 0xFFD2C7AC)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iHintY, 7, 0xFFDCAD5A)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iHintY, 7, 0xFFFFC000)
 
+    _GDIPlus_BrushDispose($hBrushBottomBand)
     _GDIPlus_BrushDispose($hBrushPanel)
 EndFunc
 
 Func Render_FillRoundedRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $hBrush)
-    If $iWidth <= 0 Or $iHeight <= 0 Then
-        Return
-    EndIf
-    If $iRadius < 1 Then
+    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
+    If $hPath = 0 Then
         _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $hBrush)
         Return
+    EndIf
+
+    _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrush)
+    _GDIPlus_PathDispose($hPath)
+EndFunc
+
+Func Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
+    If $iWidth <= 0 Or $iHeight <= 0 Then
+        Return 0
+    EndIf
+    If $iRadius < 1 Then
+        $iRadius = 0
     EndIf
 
     Local $iDiameter = $iRadius * 2
@@ -3584,8 +3598,15 @@ Func Render_FillRoundedRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $
 
     Local $hPath = _GDIPlus_PathCreate()
     If $hPath = 0 Then
-        _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $hBrush)
-        Return
+        Return 0
+    EndIf
+
+    If $iDiameter < 1 Then
+        _GDIPlus_PathAddLine($hPath, $iX, $iY, $iX + $iWidth, $iY)
+        _GDIPlus_PathAddLine($hPath, $iX + $iWidth, $iY, $iX + $iWidth, $iY + $iHeight)
+        _GDIPlus_PathAddLine($hPath, $iX + $iWidth, $iY + $iHeight, $iX, $iY + $iHeight)
+        _GDIPlus_PathCloseFigure($hPath)
+        Return $hPath
     EndIf
 
     _GDIPlus_PathAddArc($hPath, $iX, $iY, $iDiameter, $iDiameter, 180, 90)
@@ -3593,7 +3614,61 @@ Func Render_FillRoundedRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $
     _GDIPlus_PathAddArc($hPath, $iX + $iWidth - $iDiameter, $iY + $iHeight - $iDiameter, $iDiameter, $iDiameter, 0, 90)
     _GDIPlus_PathAddArc($hPath, $iX, $iY + $iHeight - $iDiameter, $iDiameter, $iDiameter, 90, 90)
     _GDIPlus_PathCloseFigure($hPath)
-    _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrush)
+    Return $hPath
+EndFunc
+
+Func Render_DrawBlurredBackdrop($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius)
+    If $g_tEngine[$ENGINE_LOGICAL_BITMAP] = 0 Then
+        Return
+    EndIf
+
+    Local $hSourceBitmap = _GDIPlus_BitmapCreateFromHBITMAP($g_tEngine[$ENGINE_LOGICAL_BITMAP])
+    If $hSourceBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hBlurBitmap = _GDIPlus_BitmapCloneArea($hSourceBitmap, $iX, $iY, $iWidth, $iHeight, $GDIP_PXF32ARGB)
+    _GDIPlus_BitmapDispose($hSourceBitmap)
+    If $hBlurBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hEffect = _GDIPlus_EffectCreateBlur(15.0, False)
+    If $hEffect <> 0 Then
+        _GDIPlus_BitmapApplyEffectEx($hBlurBitmap, $hEffect)
+        _GDIPlus_EffectDispose($hEffect)
+    EndIf
+
+    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
+    If $hPath <> 0 Then
+        _GDIPlus_GraphicsSetClipPath($hGraphics, $hPath)
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBlurBitmap, $iX, $iY, $iWidth, $iHeight)
+        _GDIPlus_GraphicsResetClip($hGraphics)
+        _GDIPlus_PathDispose($hPath)
+    Else
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBlurBitmap, $iX, $iY, $iWidth, $iHeight)
+    EndIf
+
+    _GDIPlus_BitmapDispose($hBlurBitmap)
+EndFunc
+
+Func Render_FillRoundedRectBottomBand($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $iBandHeight, $hBrush)
+    If $iBandHeight <= 0 Then
+        Return
+    EndIf
+    If $iBandHeight > $iHeight Then
+        $iBandHeight = $iHeight
+    EndIf
+
+    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
+    If $hPath = 0 Then
+        _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY + $iHeight - $iBandHeight, $iWidth, $iBandHeight, $hBrush)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetClipPath($hGraphics, $hPath)
+    _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY + $iHeight - $iBandHeight, $iWidth, $iBandHeight, $hBrush)
+    _GDIPlus_GraphicsResetClip($hGraphics)
     _GDIPlus_PathDispose($hPath)
 EndFunc
 

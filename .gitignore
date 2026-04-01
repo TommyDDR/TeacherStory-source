@@ -23,6 +23,7 @@ Desktop.ini
 # Test / local exports
 *.zip
 *.7z
+*.db
 
 # Python cache if helper scripts appear later
 __pycache__/
