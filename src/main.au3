@@ -1479,10 +1479,10 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
 EndFunc
 
-Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = 8)
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
 
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, 8 * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX - 1, $iDstY)
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID] * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
@@ -3534,7 +3534,7 @@ Func Render_DrawHoverCard($iStudent)
     Local $iAverageX = $iCardX + 188 - (StringLen($sAverage) * 5)
     Local $iCharacterX = $iCardX + 188 - (StringLen($sCharacter) * 5)
 
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, 196, 64, $hBrushPanel)
+    Render_FillRoundedRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, 196, 64, 5, $hBrushPanel)
     Render_DrawStudentOverlaySprite($iStudent, $iCardX + 3, $iCardY + 6)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sFirstName, $iCardX + 38, $iCardY + 5, 10, 0xFFF4F2DD)
     Local $iGaugeNextX = Render_DrawHoverGauge($iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
@@ -3546,6 +3546,38 @@ Func Render_DrawHoverCard($iStudent)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iCardY + 49, 7, 0xFFDCAD5A)
 
     _GDIPlus_BrushDispose($hBrushPanel)
+EndFunc
+
+Func Render_FillRoundedRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $hBrush)
+    If $iWidth <= 0 Or $iHeight <= 0 Then
+        Return
+    EndIf
+    If $iRadius < 1 Then
+        _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $hBrush)
+        Return
+    EndIf
+
+    Local $iDiameter = $iRadius * 2
+    If $iDiameter > $iWidth Then
+        $iDiameter = $iWidth
+    EndIf
+    If $iDiameter > $iHeight Then
+        $iDiameter = $iHeight
+    EndIf
+
+    Local $hPath = _GDIPlus_PathCreate()
+    If $hPath = 0 Then
+        _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $hBrush)
+        Return
+    EndIf
+
+    _GDIPlus_PathAddArc($hPath, $iX, $iY, $iDiameter, $iDiameter, 180, 90)
+    _GDIPlus_PathAddArc($hPath, $iX + $iWidth - $iDiameter, $iY, $iDiameter, $iDiameter, 270, 90)
+    _GDIPlus_PathAddArc($hPath, $iX + $iWidth - $iDiameter, $iY + $iHeight - $iDiameter, $iDiameter, $iDiameter, 0, 90)
+    _GDIPlus_PathAddArc($hPath, $iX, $iY + $iHeight - $iDiameter, $iDiameter, $iDiameter, 90, 90)
+    _GDIPlus_PathCloseFigure($hPath)
+    _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrush)
+    _GDIPlus_PathDispose($hPath)
 EndFunc
 
 Func Render_DrawDetailOverlay($iStudent)
@@ -3610,12 +3642,7 @@ Func Render_DrawStudentOverlaySprite($iStudent, $iX, $iY)
         Student_DrawCompositeLowerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY)
     EndIf
 
-    If $g_aStudentCompositeUpper[$iStudent] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iStudent], $iDrawX, $iDrawY, _
-                $g_aStudentCompositeUpperWidth[$iStudent], $g_aStudentCompositeUpperHeight[$iStudent])
-    Else
-        Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY)
-    EndIf
+    Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY, 4)
 EndFunc
 
 Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
