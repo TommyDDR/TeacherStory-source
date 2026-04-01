@@ -8,6 +8,8 @@
 #include <WinAPI.au3>
 #include <WinAPIGdi.au3>
 
+Opt("GUIOnEventMode", 1)
+
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 120
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
@@ -321,6 +323,13 @@ Global $g_aStudentCompositeLowerWidth[0]
 Global $g_aStudentCompositeLowerHeight[0]
 Global $g_aStudentCompositeUpperWidth[0]
 Global $g_aStudentCompositeUpperHeight[0]
+Global $g_aStudentBarsBitmap[0]
+Global $g_aStudentBarsWidth[0]
+Global $g_aStudentBarsHeight[0]
+Global $g_aStudentBarsOffsetX[0]
+Global $g_aStudentBarsHp[0]
+Global $g_aStudentBarsBoredom[0]
+Global $g_aStudentBarsState[0]
 Global $g_aTables[0][3]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
@@ -330,6 +339,9 @@ Global $g_aTableIndexGrid[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
 Global $g_iTableCacheClassroom = -1
 Global $g_iTableCacheCount = -1
 Global $g_bTableCacheDirty = True
+Global $g_hHudBitmap = 0
+Global $g_hHudGraphics = 0
+Global $g_sHudCacheKey = ""
 Global $g_aProfItemCounts[3] = [4, 6, 5]
 Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
 Global $g_aProfTurnSkills[3] = [0, 1, 2]
@@ -347,6 +359,8 @@ Global $g_hSaveDb = 0
 Global Const $SAVE_DB_PATH = @ScriptDir & "\savegame.db"
 Global Const $BONAPARTE_ROOM_OFFSET_X = 136
 Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
+
+Global Const $hDll = DllOpen("ntdll.dll")
 
 Main()
 
@@ -497,6 +511,7 @@ EndFunc
 
 Func Game_CreateWindow()
     $g_tEngine[$ENGINE_GUI] = GUICreate($GAME_TITLE, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT])
+    GUISetOnEvent($GUI_EVENT_CLOSE, Game_Stop, $g_tEngine[$ENGINE_GUI])
     GUISetBkColor(0x111116, $g_tEngine[$ENGINE_GUI])
     GUIRegisterMsg($WM_ERASEBKGND, Game_WMEraseBkgnd)
     GUISetState(@SW_SHOW, $g_tEngine[$ENGINE_GUI])
@@ -529,8 +544,48 @@ Func Render_CreateTargets()
         _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_STATIC_GFX], 0)
     EndIf
 
+    Render_CreateHudCache()
+
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
+EndFunc
+
+Func Render_CreateHudCache()
+    Render_DisposeHudCache()
+
+    Local $iHudHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_tEngine[$ENGINE_HUD_TOP]
+    If $iHudHeight < 1 Then
+        Return
+    EndIf
+
+    $g_hHudBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iHudHeight)
+    If $g_hHudBitmap = 0 Then
+        Return
+    EndIf
+
+    $g_hHudGraphics = _GDIPlus_ImageGetGraphicsContext($g_hHudBitmap)
+    If $g_hHudGraphics = 0 Then
+        _GDIPlus_BitmapDispose($g_hHudBitmap)
+        $g_hHudBitmap = 0
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hHudGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hHudGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hHudGraphics, 0)
+    $g_sHudCacheKey = ""
+EndFunc
+
+Func Render_DisposeHudCache()
+    If $g_hHudGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hHudGraphics)
+    EndIf
+    If $g_hHudBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hHudBitmap)
+    EndIf
+    $g_hHudGraphics = 0
+    $g_hHudBitmap = 0
+    $g_sHudCacheKey = ""
 EndFunc
 
 Func Render_LoadAssets()
@@ -1229,6 +1284,38 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeUpperHeight[0]
 EndFunc
 
+Func Student_DisposeBarsCache()
+    For $i = 0 To UBound($g_aStudentBarsBitmap) - 1
+        If $g_aStudentBarsBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentBarsBitmap[$i])
+        EndIf
+    Next
+    ReDim $g_aStudentBarsBitmap[0]
+    ReDim $g_aStudentBarsWidth[0]
+    ReDim $g_aStudentBarsHeight[0]
+    ReDim $g_aStudentBarsOffsetX[0]
+    ReDim $g_aStudentBarsHp[0]
+    ReDim $g_aStudentBarsBoredom[0]
+    ReDim $g_aStudentBarsState[0]
+EndFunc
+
+Func Student_InitBarsCache()
+    Student_DisposeBarsCache()
+    ReDim $g_aStudentBarsBitmap[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsWidth[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsHeight[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsOffsetX[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsHp[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsBoredom[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsState[UBound($g_aStudents)]
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        $g_aStudentBarsHp[$i] = -1
+        $g_aStudentBarsBoredom[$i] = -1
+        $g_aStudentBarsState[$i] = -999
+    Next
+EndFunc
+
 Func Student_RebuildCompositeCache()
     Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeLower[UBound($g_aStudents)]
@@ -1246,6 +1333,8 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
     Next
+
+    Student_InitBarsCache()
 EndFunc
 
 Func Student_CreateCompositeLowerBitmap($iIndex)
@@ -1338,13 +1427,13 @@ Func Data_GetSkillDescription($sSkill)
 EndFunc
 
 Func Game_Run()
+    Local $hFrameTimer
     While $g_tEngine[$ENGINE_RUNNING]
-        Local $hFrameTimer = TimerInit()
-
+        $hFrameTimer = TimerInit()
         Input_Handle()
         Game_Update()
         Render_Frame()
-;~         Game_SyncFrame($hFrameTimer)
+        Game_SyncFrame($hFrameTimer)
     WEnd
 EndFunc
 
@@ -1355,11 +1444,6 @@ Func Input_Handle()
     Static $bNumpadOneDown = False
     Static $bNumpadTwoDown = False
     Static $bNumpadThreeDown = False
-
-    Switch GUIGetMsg()
-        Case $GUI_EVENT_CLOSE
-            $g_tEngine[$ENGINE_RUNNING] = False
-    EndSwitch
 
     Local $bNumpadPlusNow = _IsPressed("6B")
     Local $bNumpadMinusNow = _IsPressed("6D")
@@ -1936,7 +2020,6 @@ EndFunc
 
 Func Render_Frame()
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
-
     Render_DrawScene()
     Render_DrawHud()
     Render_DrawOverlays()
@@ -2571,52 +2654,125 @@ Func Student_GetSpriteRect($iSpriteId, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $i
 EndFunc
 
 Func Render_DrawStudentBars($iIndex, $iX, $iY)
+    Student_EnsureBarsBitmap($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentBarsBitmap) Then
+        Return
+    EndIf
+    If $g_aStudentBarsBitmap[$iIndex] = 0 Then
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentBarsBitmap[$iIndex], $iX - $g_aStudentBarsOffsetX[$iIndex], $iY, $g_aStudentBarsWidth[$iIndex], $g_aStudentBarsHeight[$iIndex])
+EndFunc
+
+Func Student_EnsureBarsBitmap($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
     Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
     Local $iHp = $g_aStudents[$iIndex][$STUDENT_HP]
     Local $iBoredom = $g_aStudents[$iIndex][$STUDENT_BOREDOM]
+    Local $iStateArrow = $g_aStudents[$iIndex][$STUDENT_STATE_ARROW]
+    If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
+            $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $iStateArrow Then
+        Return
+    EndIf
+
     Local $iTotal = $iHp + $iBoredom
     Local $iAsset = $ASSET_LIFE_ENNUI
-    Local $bHasState = ($g_aStudents[$iIndex][$STUDENT_STATE_ARROW] <> 0)
+    Local $bHasState = ($iStateArrow <> 0)
     Local $iStateWidth = 0
+    Local $iPadLeft = 0
+    Local $iPadRight = 0
+
+    If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentBarsBitmap[$iIndex])
+        $g_aStudentBarsBitmap[$iIndex] = 0
+    EndIf
 
     If $iTotal > 8 Then
         $iAsset = $ASSET_LIFE_ENNUI_SMALL1
     EndIf
 
-    If $g_aAssets[$iAsset] <> 0 Then
-        Local $iSheetWidth = Render_GetAssetWidth($iAsset)
-        Local $iSheetHeight = Render_GetAssetHeight($iAsset)
-        Local $iSpriteWidth = Int($iSheetWidth / 2)
-        Local $iSpriteHeight = Render_ScaledSize($iSheetHeight)*$multi
-        Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth)*$multi
-        Local $iDrawSpriteHeight = Render_ScaledSize($iSpriteHeight)*$multi
-        Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1)*$multi
-        If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
-            $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2))*$multi
-        EndIf
-        Local $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
-        Local $iDrawX = $iX - Int($iTotalWidth / 2)
-
-        If $bHasState And $iStateWidth > 0 Then
-            Local $iStateSpriteWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
-            Local $iStateSrcX = $iStateSpriteWidth
-            If $g_aStudents[$iIndex][$STUDENT_STATE_ARROW] > 0 Then
-                $iStateSrcX = 0
-            EndIf
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX - Render_ScaledSize(2)*$multi, $iY, $iStateWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS))*$multi)
-            $iDrawX += $iStateWidth
-        EndIf
-
-        For $i = 1 To $iHp
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iDrawSpriteWidth, $iDrawSpriteHeight)
-            $iDrawX += $iStepWidth
-        Next
-
-        For $i = 1 To $iBoredom
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iSpriteWidth, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, $iY, $iDrawSpriteWidth, $iDrawSpriteHeight)
-            $iDrawX += $iStepWidth
-        Next
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
     EndIf
+
+    Local $iSheetWidth = Render_GetAssetWidth($iAsset)
+    Local $iSheetHeight = Render_GetAssetHeight($iAsset)
+    Local $iSpriteWidth = Int($iSheetWidth / 2)
+    Local $iSpriteHeight = Render_ScaledSize($iSheetHeight) * $multi
+    Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth) * $multi
+    Local $iDrawSpriteHeight = Render_ScaledSize($iSpriteHeight) * $multi
+    Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1) * $multi
+    $iPadRight = $iDrawSpriteWidth - $iStepWidth
+    If $iPadRight < 0 Then
+        $iPadRight = 0
+    EndIf
+    If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
+        $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2)) * $multi
+        $iPadLeft = Render_ScaledSize(2) * $multi
+    EndIf
+
+    Local $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
+    Local $iBitmapWidth = $iTotalWidth + $iPadLeft + $iPadRight
+    Local $iBitmapHeight = $iDrawSpriteHeight
+    If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
+        Local $iStateHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi
+        If $iStateHeight > $iBitmapHeight Then
+            $iBitmapHeight = $iStateHeight
+        EndIf
+    EndIf
+    If $iBitmapWidth < 1 Or $iBitmapHeight < 1 Then
+        Return
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iBitmapWidth, $iBitmapHeight)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    Local $iDrawX = $iPadLeft
+    If $bHasState And $iStateWidth > 0 Then
+        Local $iStateSpriteWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
+        Local $iStateSrcX = $iStateSpriteWidth
+        If $iStateArrow > 0 Then
+            $iStateSrcX = 0
+        EndIf
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), 0, 0, $iStateWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
+        $iDrawX += $iStateWidth
+    EndIf
+
+    For $i = 1 To $iHp
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, 0, $iDrawSpriteWidth, $iDrawSpriteHeight)
+        $iDrawX += $iStepWidth
+    Next
+
+    For $i = 1 To $iBoredom
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSpriteWidth, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, 0, $iDrawSpriteWidth, $iDrawSpriteHeight)
+        $iDrawX += $iStepWidth
+    Next
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    $g_aStudentBarsBitmap[$iIndex] = $hBitmap
+    $g_aStudentBarsWidth[$iIndex] = $iBitmapWidth
+    $g_aStudentBarsHeight[$iIndex] = $iBitmapHeight
+    $g_aStudentBarsOffsetX[$iIndex] = Int($iTotalWidth / 2) + $iPadLeft
+    $g_aStudentBarsHp[$iIndex] = $iHp
+    $g_aStudentBarsBoredom[$iIndex] = $iBoredom
+    $g_aStudentBarsState[$iIndex] = $iStateArrow
 EndFunc
 
 Func Render_DrawStateArrow($iX, $iY, $bPositive)
@@ -2759,15 +2915,60 @@ EndFunc
 
 Func Render_DrawHud()
     Local $iHudY = $g_tEngine[$ENGINE_HUD_TOP]
-    Render_DrawAssetScreen($ASSET_HUD, 0, $iHudY, $HUD_LOGICAL_SCALE)
-    Render_DrawHudLife($iHudY)
-    Render_DrawHudTime($iHudY)
-    Render_DrawHudIcons($iHudY)
-    Render_DrawAssetScreen($ASSET_HUD_OVER, 0, $iHudY, $HUD_LOGICAL_SCALE)
-    Render_DrawHudCounters($iHudY)
+    Render_EnsureHudCache()
+    If $g_hHudBitmap <> 0 Then
+        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHudBitmap, 0, $iHudY)
+    EndIf
+    WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
+EndFunc
+
+Func Render_EnsureHudCache()
+    If $g_hHudGraphics = 0 Or $g_hHudBitmap = 0 Then
+        Render_CreateHudCache()
+    EndIf
+    If $g_hHudGraphics = 0 Or $g_hHudBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $sHudKey = Render_BuildHudCacheKey()
+    If $sHudKey = $g_sHudCacheKey Then
+        Return
+    EndIf
+
+    Render_RebuildHudCache($sHudKey)
+EndFunc
+
+Func Render_BuildHudCacheKey()
+    Local $sKey = ""
+    $sKey &= Int($g_tScene[$SCENE_PROF_HP]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_HP_MAX]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_TURN_ELAPSED]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_TURN_MAX]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & "|"
+    $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
+    $sKey &= Save_JoinIntList($g_aProfItemCounts)
+    Return $sKey
+EndFunc
+
+Func Render_RebuildHudCache($sHudKey)
+    Local $iHudHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_tEngine[$ENGINE_HUD_TOP]
+    _GDIPlus_GraphicsClear($g_hHudGraphics, 0x00000000)
+
+    Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD, 0, 0, $HUD_LOGICAL_SCALE)
+    Render_DrawHudLifeToGraphics($g_hHudGraphics, 0)
+    Render_DrawHudTimeToGraphics($g_hHudGraphics, 0)
+    Render_DrawHudIconsToGraphics($g_hHudGraphics, 0)
+    Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD_OVER, 0, 0, $HUD_LOGICAL_SCALE)
+    Render_DrawHudCountersToGraphics($g_hHudGraphics, 0)
+
+    $g_sHudCacheKey = $sHudKey
 EndFunc
 
 Func Render_DrawHudLife($iHudY)
+    Render_DrawHudLifeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+EndFunc
+
+Func Render_DrawHudLifeToGraphics($hGraphics, $iHudY)
     If $g_aAssets[$ASSET_HUD_LIFE] = 0 Then
         Return
     EndIf
@@ -2811,10 +3012,14 @@ Func Render_DrawHudLife($iHudY)
     Local $iDestY = $iHudY + Render_HudScaledOffset($iSrcY + 30)
     Local $iDestHeight = Render_HudScaled($iVisibleHeight)
 
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_LIFE], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_HUD_LIFE], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
 EndFunc
 
 Func Render_DrawHudTime($iHudY)
+    Render_DrawHudTimeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+EndFunc
+
+Func Render_DrawHudTimeToGraphics($hGraphics, $iHudY)
     Local $iTurnMax = $g_tScene[$SCENE_TURN_MAX]
     If $iTurnMax <= 0 Then
         Return
@@ -2834,11 +3039,15 @@ Func Render_DrawHudTime($iHudY)
     Local $iTopY = $iHudY + Render_HudScaled(29)
     Local $iBottomY = $iHudY + Render_HudScaled(51)
 
-    Render_DrawHudTimePart($ASSET_HUD_TIME_TOP, $iTimeX, $iTopY, $fTopRatio, True, True)
-    Render_DrawHudTimePart($ASSET_HUD_TIME_BOTTOM, $iTimeX, $iBottomY, $fBottomRatio, False, True)
+    Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_TOP, $iTimeX, $iTopY, $fTopRatio, True, True)
+    Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_BOTTOM, $iTimeX, $iBottomY, $fBottomRatio, False, True)
 EndFunc
 
 Func Render_DrawHudTimePart($iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom = False)
+    Render_DrawHudTimePartToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom)
+EndFunc
+
+Func Render_DrawHudTimePartToGraphics($hGraphics, $iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom = False)
     If $g_aAssets[$iAsset] = 0 Then
         Return
     EndIf
@@ -2875,10 +3084,14 @@ Func Render_DrawHudTimePart($iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFrom
         $iDrawY += Render_HudScaledOffset($iSrcHeight - $iVisibleHeight)
     EndIf
 
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDrawY, Render_HudScaled($iSrcWidth), Render_HudScaled($iVisibleHeight))
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDrawY, Render_HudScaled($iSrcWidth), Render_HudScaled($iVisibleHeight))
 EndFunc
 
 Func Render_DrawHudIcons($iHudY)
+    Render_DrawHudIconsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+EndFunc
+
+Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
     Local $aSkillAssets[7] = [$ASSET_SKILL_0, $ASSET_SKILL_1, $ASSET_SKILL_2, $ASSET_SKILL_3, $ASSET_SKILL_4, $ASSET_SKILL_5, $ASSET_SKILL_6]
     Local $iTopRowY = 31.5
     Local $iSlotSize = 20
@@ -2913,7 +3126,7 @@ Func Render_DrawHudIcons($iHudY)
             If $iSkillIndex >= 0 And $iSkillIndex < UBound($aSkillAssets) And $g_aAssets[$aSkillAssets[$iSkillIndex]] <> 0 Then
                 Local $iX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
                 Local $iY = $iHudY + Render_HudScaled($iTopRowY)
-                _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$aSkillAssets[$iSkillIndex]], $iX+1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+                _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$aSkillAssets[$iSkillIndex]], $iX+1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
                 $iDrawIndex += 1
             EndIf
         Next
@@ -2921,14 +3134,18 @@ Func Render_DrawHudIcons($iHudY)
         If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
             Local $iAddX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
             Local $iAddY = $iHudY + Render_HudScaled($iTopRowY)
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_SKILL_ADD], $iAddX + 1, $iAddY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_SKILL_ADD], $iAddX + 1, $iAddY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
         EndIf
     EndIf
 
-    Render_DrawHudBottomIcons($iHudY)
+    Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
 EndFunc
 
 Func Render_DrawHudBottomIcons($iHudY)
+    Render_DrawHudBottomIconsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+EndFunc
+
+Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
     Local $aItemIcons[3] = [$ASSET_HUD_ITEM_HEAL, $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
     Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
     Local $iBottomRowX = 119.5
@@ -2937,46 +3154,58 @@ Func Render_DrawHudBottomIcons($iHudY)
     Local $iSlotGap = 0.5
 
     For $i = 0 To 2
-        Render_DrawHudBottomItem($iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], $g_aProfItemCounts[$i])
+        Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], $g_aProfItemCounts[$i])
     Next
 
     For $i = 0 To 1
-        Render_DrawHudBottomAction($iHudY, $iBottomRowX + (($i + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aActionIcons[$i])
+        Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iBottomRowX + (($i + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aActionIcons[$i])
     Next
 EndFunc
 
 Func Render_DrawHudBottomItem($iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
+    Render_DrawHudBottomItemToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
+EndFunc
+
+Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
     Local $iX = Render_HudScaled($iSlotX)
     Local $iY = $iHudY + Render_HudScaled($iSlotY)
 
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
     If $g_aAssets[$iIconAsset] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
 
     If $g_aAssets[$ASSET_HUD_BULLET] <> 0 Then
         Local $iBulletX = $iX + Render_HudScaled(12) + 1
         Local $iBulletY = $iY + Render_HudScaled(13) + 2
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
-        Render_DrawHudCounterDigits(String($iCount), $iBulletX + Render_HudScaled(3.5), $iBulletY + Render_HudScaled(4), False, 1)
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
+        Render_DrawHudCounterDigitsToGraphics($hGraphics, String($iCount), $iBulletX + Render_HudScaled(3.5), $iBulletY + Render_HudScaled(4), False, 1)
     EndIf
 EndFunc
 
 Func Render_DrawHudBottomAction($iHudY, $iSlotX, $iSlotY, $iIconAsset)
+    Render_DrawHudBottomActionToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY, $iSlotX, $iSlotY, $iIconAsset)
+EndFunc
+
+Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $iIconAsset)
     Local $iX = Render_HudScaled($iSlotX)
     Local $iY = $iHudY + Render_HudScaled($iSlotY)
 
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
     If $g_aAssets[$iIconAsset] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
 EndFunc
 
 Func Render_DrawHudCounters($iHudY)
+    Render_DrawHudCountersToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+EndFunc
+
+Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)
     Local $sLeft = String($g_tScene[$SCENE_PROF_HP])
     Local $iTurnsRemaining = $g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]
     If $iTurnsRemaining < 0 Then
@@ -2984,13 +3213,15 @@ Func Render_DrawHudCounters($iHudY)
     EndIf
     Local $sRight = String($iTurnsRemaining)
 
-    Render_DrawHudCounterDigits($sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
-    Render_DrawHudCounterDigits($sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
-;~    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "FPS " & $g_tEngine[$ENGINE_LAST_FPS], 282, 4, 7, 0xFFC9CEDA)
-    WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
+    Render_DrawHudCounterDigitsToGraphics($hGraphics, $sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
+    Render_DrawHudCounterDigitsToGraphics($hGraphics, $sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)
+    Render_DrawHudCounterDigitsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iX, $iY, $bDrawOutline, $iScale)
+EndFunc
+
+Func Render_DrawHudCounterDigitsToGraphics($hGraphics, $sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)
     $iScale = $iScale * $HUD_LOGICAL_SCALE / 2
     Local $iAdvance = 6 * $iScale
     Local $iTextWidth = (StringLen($sText) * (6 * $iScale)) + ((StringLen($sText) - 1) * $iScale)
@@ -3009,21 +3240,25 @@ Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale
         Local $iDigitX = $iBaseX + (($i - 1) * $iAdvance)
 
         If $bDrawOutline Then
-            Render_DrawPixelDigit($sDigit, $iDigitX - $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX - $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX - $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigit($sDigit, $iDigitX + $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
         EndIf
 
-        Render_DrawPixelDigit($sDigit, $iDigitX, $iBaseY, $iScale, 0xFFFFFFFF)
+        Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY, $iScale, 0xFFFFFFFF)
     Next
 EndFunc
 
 Func Render_DrawPixelDigit($sDigit, $iX, $iY, $iScale, $iColor)
+    Render_DrawPixelDigitToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sDigit, $iX, $iY, $iScale, $iColor)
+EndFunc
+
+Func Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iX, $iY, $iScale, $iColor)
     Local $aGlyphs[10][8] = [ _
         ["01110", "10001", "10001", "10001", "10001", "10001", "10001", "01110"], _
         ["00001", "00011", "00101", "00001", "00001", "00001", "00001", "00001"], _
@@ -3047,7 +3282,7 @@ Func Render_DrawPixelDigit($sDigit, $iX, $iY, $iScale, $iColor)
     For $iRow = 0 To 7
         For $iCol = 1 To 5
             If StringMid($aGlyphs[$iDigit][$iRow], $iCol, 1) = "1" Then
-                _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + (($iCol - 1) * $iScale), $iY + ($iRow * $iScale), $iScale, $iScale, $hBrush)
+                _GDIPlus_GraphicsFillRect($hGraphics, $iX + (($iCol - 1) * $iScale), $iY + ($iRow * $iScale), $iScale, $iScale, $hBrush)
             EndIf
         Next
     Next
@@ -3303,9 +3538,9 @@ EndFunc
 Func Game_SyncFrame($hFrameTimer)
     Local $iElapsed = TimerDiff($hFrameTimer)
     Local $iSleep = Floor($GAME_FRAME_MS - $iElapsed)
-
+    
     If $iSleep > 0 Then
-        Sleep($iSleep)
+        _HighPrecisionSleep($iSleep*1000, $hDll)
     EndIf
 EndFunc
 
@@ -3595,6 +3830,8 @@ Func Game_Shutdown()
     Save_Shutdown()
     Student_DisposeTintLayers()
     Student_DisposeCompositeCache()
+    Student_DisposeBarsCache()
+    Render_DisposeHudCache()
 
     For $i = 0 To UBound($g_aFonts) - 1
         If $g_aFonts[$i] <> 0 Then
@@ -3655,4 +3892,20 @@ Func Game_SetTimerPrecision($bEnable)
     Else
         DllCall("winmm.dll", "uint", "timeEndPeriod", "uint", 1)
     EndIf
+EndFunc
+
+Func Game_Stop()
+    $g_tEngine[$ENGINE_RUNNING] = False
+EndFunc
+
+Func _HighPrecisionSleep($iMicroSeconds,$hDll=False)
+    Local $hStruct, $bLoaded
+    If Not $hDll Then
+        $hDll=DllOpen("ntdll.dll")
+        $bLoaded=True
+    EndIf
+    $hStruct=DllStructCreate("int64 time;")
+    DllStructSetData($hStruct,"time",-1*($iMicroSeconds*10))
+    DllCall($hDll,"dword","ZwDelayExecution","int",0,"ptr",DllStructGetPtr($hStruct))
+    If $bLoaded Then DllClose($hDll)
 EndFunc
