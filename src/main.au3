@@ -253,6 +253,8 @@ Global Enum _
     $ASSET_HUD_BULLET, _
     $ASSET_LIFE_ENNUI, _
     $ASSET_LIFE_ENNUI_SMALL1, _
+    $ASSET_LIFE_ENNUI_BIG, _
+    $ASSET_MOUSE, _
     $ASSET_ETATS, _
     $ASSET_SELECTION, _
     $ASSET_SELECTION_ACTIVE, _
@@ -784,6 +786,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_BULLET] = Render_LoadImage("assets/images/usables/bullet.png")
     $g_aAssets[$ASSET_LIFE_ENNUI] = Render_LoadImage("assets/images/gfx/lifeEnnui.png")
     $g_aAssets[$ASSET_LIFE_ENNUI_SMALL1] = Render_LoadImage("assets/images/gfx/lifeEnnui_small1.png")
+    $g_aAssets[$ASSET_LIFE_ENNUI_BIG] = Render_LoadImage("assets/images/gfx/lifeEnnui_big.png")
+    $g_aAssets[$ASSET_MOUSE] = Render_LoadImage("assets/images/gfx/mouse.png")
     $g_aAssets[$ASSET_ETATS] = Render_LoadImage("assets/images/gfx/etats.png")
     $g_aAssets[$ASSET_SELECTION] = Render_LoadImage("assets/images/gfx/selection.png")
     $g_aAssets[$ASSET_SELECTION_ACTIVE] = Render_LoadImage("assets/images/gfx/selection2.png")
@@ -3522,26 +3526,25 @@ EndFunc
 
 Func Render_DrawHoverCard($iStudent)
     Local $hBrushPanel = Render_CreateSolidBrush(0xDD20190F)
-    Local $hBrushBarBack = Render_CreateSolidBrush(0x88321C1F)
-    Local $hBrushHp = Render_CreateSolidBrush(0xFFE53C61)
-    Local $hBrushShield = Render_CreateSolidBrush(0xFFF7F7F7)
+    Local $sFirstName = Render_GetStudentFirstName($iStudent)
+    Local $sAverage = $g_aStudents[$iStudent][$STUDENT_HP] & "/20"
+    Local $sCharacter = $g_aStudents[$iStudent][$STUDENT_CHARACTER]
+    Local $iCardX = 14
+    Local $iCardY = 6
+    Local $iAverageX = $iCardX + 188 - (StringLen($sAverage) * 5)
+    Local $iCharacterX = $iCardX + 188 - (StringLen($sCharacter) * 5)
 
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 0, 0, 136, 40, $hBrushPanel)
-    Render_DrawStudentFallbackPresent($iStudent, 4, 7)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_NAME], 26, 3, 9, 0xFFF4F2DD)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_HP] & "/" & $g_aStudents[$iStudent][$STUDENT_HP_MAX], 113, 3, 8, 0xFFF3F3F3)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, 196, 64, $hBrushPanel)
+    Render_DrawStudentOverlaySprite($iStudent, $iCardX + 3, $iCardY + 6)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sFirstName, $iCardX + 38, $iCardY + 5, 10, 0xFFF4F2DD)
+    Local $iGaugeNextX = Render_DrawHoverGauge($iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
+    Render_DrawHoverGauge($iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
 
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 16, 34, 4, $hBrushBarBack)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 16, Int(34 * ($g_aStudents[$iStudent][$STUDENT_HP] / $g_aStudents[$iStudent][$STUDENT_HP_MAX])), 4, $hBrushHp)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 23, 34, 3, $hBrushBarBack)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 26, 23, Int(34 * ($g_aStudents[$iStudent][$STUDENT_BOREDOM] / $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX])), 3, $hBrushShield)
+    Render_DrawMouseHint($iCardX + 6, $iCardY + 46, True)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-droit : plus d'infos", $iCardX + 20, $iCardY + 49, 7, 0xFFD2C7AC)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iCardY + 49, 7, 0xFFDCAD5A)
 
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-gauche : details", 10, 30, 7, 0xFFD2C7AC)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL], 104, 30, 7, 0xFFE5C73B)
-
-    _GDIPlus_BrushDispose($hBrushShield)
-    _GDIPlus_BrushDispose($hBrushHp)
-    _GDIPlus_BrushDispose($hBrushBarBack)
     _GDIPlus_BrushDispose($hBrushPanel)
 EndFunc
 
@@ -3586,6 +3589,96 @@ Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor)
     _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
 
     _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_GetStudentFirstName($iStudent)
+    Local $aParts = StringSplit(StringStripWS($g_aStudents[$iStudent][$STUDENT_NAME], 3), " ", 2)
+    If UBound($aParts) > 0 Then
+        Return $aParts[0]
+    EndIf
+    Return $g_aStudents[$iStudent][$STUDENT_NAME]
+EndFunc
+
+Func Render_DrawStudentOverlaySprite($iStudent, $iX, $iY)
+    Local $iDrawX = $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
+    Local $iDrawY = $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
+
+    If $g_aStudentCompositeLower[$iStudent] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iStudent], $iDrawX, $iDrawY, _
+                $g_aStudentCompositeLowerWidth[$iStudent], $g_aStudentCompositeLowerHeight[$iStudent])
+    Else
+        Student_DrawCompositeLowerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY)
+    EndIf
+
+    If $g_aStudentCompositeUpper[$iStudent] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iStudent], $iDrawX, $iDrawY, _
+                $g_aStudentCompositeUpperWidth[$iStudent], $g_aStudentCompositeUpperHeight[$iStudent])
+    Else
+        Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY)
+    EndIf
+EndFunc
+
+Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
+    Local $aIconWidths[3] = [14, 12, 14]
+    Local $iSrcX = 0
+    Local $iIconWidth = 0
+    Local $iIconHeight = 0
+
+    If $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
+        $iIconHeight = Render_GetAssetHeight($ASSET_LIFE_ENNUI_BIG)
+        If $iIconFrame < 0 Or $iIconFrame >= UBound($aIconWidths) Then
+            $iIconFrame = 0
+        EndIf
+        For $i = 0 To $iIconFrame - 1
+            $iSrcX += $aIconWidths[$i]
+        Next
+        $iIconWidth = $aIconWidths[$iIconFrame]
+    Else
+        Return $iX
+    EndIf
+    If $iValue < 0 Then
+        $iValue = 0
+    EndIf
+
+    For $i = 0 To $iValue - 1
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_LIFE_ENNUI_BIG], _
+                $iSrcX, 0, $iIconWidth, $iIconHeight, _
+                $iX + ($i * $iIconWidth), $iY, $iIconWidth, $iIconHeight)
+    Next
+
+    Return $iX + ($iValue * $iIconWidth)
+EndFunc
+
+Func Render_DrawMouseHint($iX, $iY, $bRightClick)
+    If $g_aAssets[$ASSET_MOUSE] = 0 Then
+        Return
+    EndIf
+
+    Static $hMouseAnimTimer = 0
+    Local $aFrames[4]
+    If $hMouseAnimTimer = 0 Then
+        $hMouseAnimTimer = TimerInit()
+    EndIf
+
+    If $bRightClick Then
+        $aFrames[0] = 0
+        $aFrames[1] = 1
+        $aFrames[2] = 2
+        $aFrames[3] = 1
+    Else
+        $aFrames[0] = 0
+        $aFrames[1] = 3
+        $aFrames[2] = 4
+        $aFrames[3] = 3
+    EndIf
+
+    Local $iFrameWidth = Int(Render_GetAssetWidth($ASSET_MOUSE) / 5)
+    Local $iFrameHeight = Render_GetAssetHeight($ASSET_MOUSE)
+    Local $iFrameIndex = $aFrames[Mod(Int(TimerDiff($hMouseAnimTimer) / 120), 4)]
+
+    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_MOUSE], _
+            $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, _
+            $iX, $iY, $iFrameWidth, $iFrameHeight)
 EndFunc
 
 Func Render_DrawStudentFallbackPresent($iIndex, $iDstX, $iDstY)
