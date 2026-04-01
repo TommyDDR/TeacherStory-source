@@ -43,8 +43,8 @@ Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
 Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
-Global $tempMoveX = 240
-Global $tempMoveY = 60
+Global $tempMoveX = 98
+Global $tempMoveY = 29
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -157,6 +157,7 @@ Global Enum _
     $ASSET_WALLPART_3, _
     $ASSET_WALLPART_4, _
     $ASSET_WALLPART_5, _
+    $ASSET_WALLPART_6, _
     $ASSET_WALLPART_2_0, _
     $ASSET_WALLPART_2_1, _
     $ASSET_WALLPART_2_2, _
@@ -616,6 +617,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALLPART_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_open.png")
     $g_aAssets[$ASSET_WALLPART_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_rupteur.png")
     $g_aAssets[$ASSET_WALLPART_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_scratch.png")
+    $g_aAssets[$ASSET_WALLPART_6] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_special_corridor.png")
     $g_aAssets[$ASSET_WALLPART_2_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2.png")
     $g_aAssets[$ASSET_WALLPART_2_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_close.png")
     $g_aAssets[$ASSET_WALLPART_2_2] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_fenetre.png")
@@ -1445,6 +1447,8 @@ Func Input_Handle()
     Static $bNumpadOneDown = False
     Static $bNumpadTwoDown = False
     Static $bNumpadThreeDown = False
+    Static $hTempMoveTimer = 0
+    Static $hTempMoveHoldTimer = 0
 
     Local $bNumpadPlusNow = _IsPressed("6B")
     Local $bNumpadMinusNow = _IsPressed("6D")
@@ -1500,25 +1504,49 @@ Func Input_Handle()
             $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] += $iCameraSpeed
         EndIf
     Else
-        If _IsPressed("25") Then
-            $tempMoveX -= 1
-            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-            Render_RebuildStaticScene()
+        Local $bArrowPressed = (_IsPressed("25") Or _IsPressed("27") Or _IsPressed("26") Or _IsPressed("28"))
+        Local $iTempMoveInterval = 100
+
+        If Not $bArrowPressed Then
+            $hTempMoveTimer = 0
+            $hTempMoveHoldTimer = 0
+        Else
+            If $hTempMoveHoldTimer = 0 Then
+                $hTempMoveHoldTimer = TimerInit()
+            EndIf
+
+            Local $iHoldMs = TimerDiff($hTempMoveHoldTimer)
+            Local $iHoldMsMax = 1000
+            If $iHoldMs > $iHoldMsMax Then
+                $iHoldMs = $iHoldMsMax
+            EndIf
+
+            $iTempMoveInterval = 100 - (($iHoldMs / $iHoldMsMax) * 100)
         EndIf
-        If _IsPressed("27") Then
-            $tempMoveX += 1
-            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-            Render_RebuildStaticScene()
-        EndIf
-        If _IsPressed("26") Then
-            $tempMoveY -= 1
-            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-            Render_RebuildStaticScene()
-        EndIf
-        If _IsPressed("28") Then
-            $tempMoveY += 1
-            ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-            Render_RebuildStaticScene()
+
+        If $bArrowPressed And ($hTempMoveTimer = 0 Or TimerDiff($hTempMoveTimer) >= $iTempMoveInterval) Then
+            If _IsPressed("25") Then
+                $tempMoveX -= 1
+                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                Render_RebuildStaticScene()
+            EndIf
+            If _IsPressed("27") Then
+                $tempMoveX += 1
+                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                Render_RebuildStaticScene()
+            EndIf
+            If _IsPressed("26") Then
+                $tempMoveY -= 1
+                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                Render_RebuildStaticScene()
+            EndIf
+            If _IsPressed("28") Then
+                $tempMoveY += 1
+                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                Render_RebuildStaticScene()
+            EndIf
+
+            $hTempMoveTimer = TimerInit()
         EndIf
     EndIf
 
@@ -2175,13 +2203,21 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $aLeftWallAssets2 = [$ASSET_WALLPART_2_0, $ASSET_WALLPART_2_0, $ASSET_WALLPART_2_0, $ASSET_WALLPART_2_1, $ASSET_WALLPART_2_4, $ASSET_WALLPART_2_0, _
                             $ASSET_WALLPART_2_0, $ASSET_WALLPART_2_2, $ASSET_WALLPART_2_0, $ASSET_WALLPART_2_2, $ASSET_WALLPART_2_0, $ASSET_WALLPART_2_0, _
                             $ASSET_WALLPART_2_0]
-    Local $aUpperLeftWallAssets = [$ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, $ASSET_WALLPART_0, _
-                                $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0]
+    Local $aCorridorWallAssets = [$ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, $ASSET_WALLPART_4, $ASSET_WALLPART_0, _
+                                $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, _
+                                $ASSET_WALLPART_4, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, _
+                                $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, $ASSET_WALLPART_0, _
+                                $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, _
+                                $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_6]
 
     ; Other back
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, 278, -67)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, 530, -34)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, 108, 16)
-    Render_DrawWallStripToGraphics($hGraphics, $aUpperLeftWallAssets, 390, 152)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, 114, 37)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $tempMoveX, $tempMoveY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, 387, 97)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 415, 116)
+    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets, 59, 318)
 
     ; Other couloir 1
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 507, 102)
