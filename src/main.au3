@@ -91,7 +91,8 @@ Global Enum _
     $CAMERA_WORLD_HEIGHT, _
     $CAMERA_INTRO_TIMER, _
     $CAMERA_MANUAL_OFFSET_X, _
-    $CAMERA_MANUAL_OFFSET_Y
+    $CAMERA_MANUAL_OFFSET_Y, _
+    $CAMERA_MAX
 
 Global Enum _
     $SCENE_WORLD_WIDTH = 0, _
@@ -282,6 +283,7 @@ Global Enum _
     $STUDENT_CHARACTER, _
     $STUDENT_SKILL, _
     $STUDENT_SKILL_DESC, _
+    $STUDENT_GRADE, _
     $STUDENT_HP, _
     $STUDENT_HP_MAX, _
     $STUDENT_BOREDOM, _
@@ -289,8 +291,6 @@ Global Enum _
     $STUDENT_STATE_ARROW, _
     $STUDENT_ROW, _
     $STUDENT_COL, _
-    $STUDENT_WORLD_X, _
-    $STUDENT_WORLD_Y, _
     $STUDENT_SEATED, _
     $STUDENT_SPRITE_ID, _
     $STUDENT_SEX, _
@@ -302,12 +302,16 @@ Global Enum _
     $STUDENT_EYES_ID, _
     $STUDENT_BOTTOM_TINT, _
     $STUDENT_HAIR_TINT, _
-    $STUDENT_TOP_TINT
+    $STUDENT_TOP_TINT, _
+    $STUDENT_WORLD_X, _
+    $STUDENT_WORLD_Y, _
+    $STUDENT_MAX
 
 Global Enum _
     $TABLE_ROW = 0, _
     $TABLE_COL, _
-    $TABLE_OCCUPANT
+    $TABLE_OCCUPANT, _
+    $TABLE_MAX
 
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
@@ -326,7 +330,7 @@ Global $g_aFonts[65]
 Global $g_hJamesFlip = 0
 Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
-Global $g_aStudents[0][25]
+Global $g_aStudents[0][$STUDENT_MAX]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
 Global $g_aStudentTintHeights[0][3]
@@ -343,7 +347,7 @@ Global $g_aStudentBarsOffsetX[0]
 Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
-Global $g_aTables[0][3]
+Global $g_aTables[0][$TABLE_MAX]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
@@ -413,7 +417,7 @@ Func Engine_CreateState()
 EndFunc
 
 Func Camera_CreateState()
-    Local $tState[9]
+    Local $tState[$CAMERA_MAX]
 
     $tState[$CAMERA_X] = 0
     $tState[$CAMERA_Y] = 0
@@ -1067,7 +1071,7 @@ Func Scene_BuildClassroom()
 EndFunc
 
 Func Scene_GenerateTables()
-    ReDim $g_aTables[0][3]
+    ReDim $g_aTables[0][$TABLE_MAX]
     Scene_InvalidateTableLayoutCache()
     Local $aSeatMask[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
     Scene_GenerateSeatMask($aSeatMask)
@@ -1169,7 +1173,7 @@ EndFunc
 
 Func Scene_AddTableFixed($iRow, $iCol)
     Local $iSize = UBound($g_aTables)
-    ReDim $g_aTables[$iSize + 1][3]
+    ReDim $g_aTables[$iSize + 1][$TABLE_MAX]
 
     $g_aTables[$iSize][$TABLE_ROW] = $iRow
     $g_aTables[$iSize][$TABLE_COL] = $iCol
@@ -1199,7 +1203,7 @@ Func Scene_GenerateStudents()
         $iStudentCount = 0
     EndIf
 
-    ReDim $g_aStudents[$iStudentCount][25]
+    ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
 
     For $i = 0 To $iStudentCount - 1
         Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
@@ -1212,6 +1216,7 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_CHARACTER] = $sCharacter
         $g_aStudents[$i][$STUDENT_SKILL] = $sSkill
         $g_aStudents[$i][$STUDENT_SKILL_DESC] = $sSkillDesc
+        $g_aStudents[$i][$STUDENT_GRADE] = Random(0, 20, 1)
         $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
         $g_aStudents[$i][$STUDENT_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
         $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
@@ -3525,9 +3530,9 @@ Func Render_DrawOverlays()
 EndFunc
 
 Func Render_DrawHoverCard($iStudent)
-    Local $hBrushPanel = Render_CreateSolidBrush(0xDD20190F)
+    Local $hBrushPanel = Render_CreateSolidBrush(0xAA20190F)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
-    Local $sAverage = $g_aStudents[$iStudent][$STUDENT_HP] & "/20"
+    Local $sAverage = $g_aStudents[$iStudent][$STUDENT_GRADE] & "/20"
     Local $sCharacter = $g_aStudents[$iStudent][$STUDENT_CHARACTER]
     Local $iCardX = 14
     Local $iCardY = 6
@@ -3541,7 +3546,7 @@ Func Render_DrawHoverCard($iStudent)
     Render_DrawHoverGauge($iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
 
-    Render_DrawMouseHint($iCardX + 6, $iCardY + 46, True)
+    Render_DrawMouseHint($iCardX + 4, $iCardY + 46, True)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-droit : plus d'infos", $iCardX + 20, $iCardY + 49, 7, 0xFFD2C7AC)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iCardY + 49, 7, 0xFFDCAD5A)
 
@@ -3590,7 +3595,7 @@ Func Render_DrawDetailOverlay($iStudent)
     _GDIPlus_GraphicsDrawRect($g_tEngine[$ENGINE_LOGICAL_GFX], 8, 8, 324, 176, $hPenBorder)
 
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_NAME], 16, 16, 18, 0xFF9DCCFF)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Note  " & $g_aStudents[$iStudent][$STUDENT_HP] & "/" & $g_aStudents[$iStudent][$STUDENT_HP_MAX], 16, 38, 10, 0xFFBFC7D7)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Note  " & $g_aStudents[$iStudent][$STUDENT_GRADE] & "/20", 16, 38, 10, 0xFFBFC7D7)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Caractere : " & $g_aStudents[$iStudent][$STUDENT_CHARACTER], 16, 62, 10, 0xFFEEEEEE)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Betise : " & (5 - $g_aStudents[$iStudent][$STUDENT_BOREDOM]), 16, 76, 10, 0xFFFFE6A2)
     Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Ennui : " & $g_aStudents[$iStudent][$STUDENT_BOREDOM] & "/" & $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 16, 90, 10, 0xFFF7F7F7)
@@ -3634,6 +3639,11 @@ EndFunc
 Func Render_DrawStudentOverlaySprite($iStudent, $iX, $iY)
     Local $iDrawX = $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
     Local $iDrawY = $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
+    Local $iCompositeWidth = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+    Local $iMirrorTranslateX = ($iDrawX * 2) + $iCompositeWidth
+
+    _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iMirrorTranslateX, 0)
+    _GDIPlus_GraphicsScaleTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -1, 1)
 
     If $g_aStudentCompositeLower[$iStudent] <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iStudent], $iDrawX, $iDrawY, _
@@ -3643,6 +3653,7 @@ Func Render_DrawStudentOverlaySprite($iStudent, $iX, $iY)
     EndIf
 
     Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY, 4)
+    _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
 Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
@@ -3944,6 +3955,7 @@ Func Save_EnsureSchema()
             "character TEXT NOT NULL, " & _
             "skill TEXT NOT NULL, " & _
             "skill_desc TEXT NOT NULL, " & _
+            "grade INTEGER NOT NULL DEFAULT 10, " & _
             "hp INTEGER NOT NULL, " & _
             "hp_max INTEGER NOT NULL, " & _
             "boredom INTEGER NOT NULL, " & _
@@ -4026,36 +4038,36 @@ Func Save_LoadClassroomState()
 
     Scene_InvalidateTableLayoutCache()
 
-    If _SQLite_Query($g_hSaveDb, "SELECT save_index, row_idx, col_idx, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT row_idx, col_idx, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
-    ReDim $g_aTables[0][3]
+    ReDim $g_aTables[0][$TABLE_MAX]
     While True
         $iFetch = _SQLite_FetchData($hQuery, $aRow)
         If $iFetch <> $SQLITE_OK Then
             ExitLoop
         EndIf
 
-        ReDim $g_aTables[$iCount + 1][3]
-        $g_aTables[$iCount][$TABLE_ROW] = Number($aRow[1])
-        $g_aTables[$iCount][$TABLE_COL] = Number($aRow[2])
-        $g_aTables[$iCount][$TABLE_OCCUPANT] = Number($aRow[3])
+        ReDim $g_aTables[$iCount + 1][$TABLE_MAX]
+        $g_aTables[$iCount][$TABLE_ROW] = Number($aRow[$TABLE_ROW])
+        $g_aTables[$iCount][$TABLE_COL] = Number($aRow[$TABLE_COL])
+        $g_aTables[$iCount][$TABLE_OCCUPANT] = Number($aRow[$TABLE_OCCUPANT])
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
 
     If $iCount = 0 Then
-        ReDim $g_aTables[0][3]
+        ReDim $g_aTables[0][$TABLE_MAX]
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT save_index, name, character, skill, skill_desc, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
-        ReDim $g_aStudents[0][25]
+    If _SQLite_Query($g_hSaveDb, "SELECT name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+        ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
 
-    ReDim $g_aStudents[0][25]
+    ReDim $g_aStudents[0][$STUDENT_MAX]
     $iCount = 0
     While True
         $iFetch = _SQLite_FetchData($hQuery, $aRow)
@@ -4063,30 +4075,31 @@ Func Save_LoadClassroomState()
             ExitLoop
         EndIf
 
-        ReDim $g_aStudents[$iCount + 1][25]
-        $g_aStudents[$iCount][$STUDENT_NAME] = $aRow[1]
-        $g_aStudents[$iCount][$STUDENT_CHARACTER] = $aRow[2]
-        $g_aStudents[$iCount][$STUDENT_SKILL] = $aRow[3]
-        $g_aStudents[$iCount][$STUDENT_SKILL_DESC] = $aRow[4]
-        $g_aStudents[$iCount][$STUDENT_HP] = Number($aRow[5])
-        $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[6])
-        $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[7])
-        $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[8])
-        $g_aStudents[$iCount][$STUDENT_STATE_ARROW] = Number($aRow[9])
-        $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[10])
-        $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[11])
-        $g_aStudents[$iCount][$STUDENT_SEATED] = Number($aRow[12])
-        $g_aStudents[$iCount][$STUDENT_SPRITE_ID] = Number($aRow[13])
-        $g_aStudents[$iCount][$STUDENT_SEX] = Number($aRow[14])
-        $g_aStudents[$iCount][$STUDENT_HEAD_ID] = Number($aRow[15])
-        $g_aStudents[$iCount][$STUDENT_BOTTOM_ID] = Number($aRow[16])
-        $g_aStudents[$iCount][$STUDENT_HAIR_ID] = Number($aRow[17])
-        $g_aStudents[$iCount][$STUDENT_TOP_ID] = Number($aRow[18])
-        $g_aStudents[$iCount][$STUDENT_MOUTH_IDLE_ID] = Number($aRow[19])
-        $g_aStudents[$iCount][$STUDENT_EYES_ID] = Number($aRow[20])
-        $g_aStudents[$iCount][$STUDENT_BOTTOM_TINT] = Number($aRow[21])
-        $g_aStudents[$iCount][$STUDENT_HAIR_TINT] = Number($aRow[22])
-        $g_aStudents[$iCount][$STUDENT_TOP_TINT] = Number($aRow[23])
+        ReDim $g_aStudents[$iCount + 1][$STUDENT_MAX]
+        $g_aStudents[$iCount][$STUDENT_NAME] = $aRow[$STUDENT_NAME]
+        $g_aStudents[$iCount][$STUDENT_CHARACTER] = $aRow[$STUDENT_CHARACTER]
+        $g_aStudents[$iCount][$STUDENT_SKILL] = $aRow[$STUDENT_SKILL]
+        $g_aStudents[$iCount][$STUDENT_SKILL_DESC] = $aRow[$STUDENT_SKILL_DESC]
+        $g_aStudents[$iCount][$STUDENT_GRADE] = Number($aRow[$STUDENT_GRADE])
+        $g_aStudents[$iCount][$STUDENT_HP] = Number($aRow[$STUDENT_HP])
+        $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[$STUDENT_HP_MAX])
+        $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[$STUDENT_BOREDOM])
+        $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[$STUDENT_BOREDOM_MAX])
+        $g_aStudents[$iCount][$STUDENT_STATE_ARROW] = Number($aRow[$STUDENT_STATE_ARROW])
+        $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[$STUDENT_ROW])
+        $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[$STUDENT_COL])
+        $g_aStudents[$iCount][$STUDENT_SEATED] = Number($aRow[$STUDENT_SEATED])
+        $g_aStudents[$iCount][$STUDENT_SPRITE_ID] = Number($aRow[$STUDENT_SPRITE_ID])
+        $g_aStudents[$iCount][$STUDENT_SEX] = Number($aRow[$STUDENT_SEX])
+        $g_aStudents[$iCount][$STUDENT_HEAD_ID] = Number($aRow[$STUDENT_HEAD_ID])
+        $g_aStudents[$iCount][$STUDENT_BOTTOM_ID] = Number($aRow[$STUDENT_BOTTOM_ID])
+        $g_aStudents[$iCount][$STUDENT_HAIR_ID] = Number($aRow[$STUDENT_HAIR_ID])
+        $g_aStudents[$iCount][$STUDENT_TOP_ID] = Number($aRow[$STUDENT_TOP_ID])
+        $g_aStudents[$iCount][$STUDENT_MOUTH_IDLE_ID] = Number($aRow[$STUDENT_MOUTH_IDLE_ID])
+        $g_aStudents[$iCount][$STUDENT_EYES_ID] = Number($aRow[$STUDENT_EYES_ID])
+        $g_aStudents[$iCount][$STUDENT_BOTTOM_TINT] = Number($aRow[$STUDENT_BOTTOM_TINT])
+        $g_aStudents[$iCount][$STUDENT_HAIR_TINT] = Number($aRow[$STUDENT_HAIR_TINT])
+        $g_aStudents[$iCount][$STUDENT_TOP_TINT] = Number($aRow[$STUDENT_TOP_TINT])
         Scene_ApplyStudentSeatWorldPosition($iCount)
         $iCount += 1
     WEnd
@@ -4125,9 +4138,9 @@ Func Save_SaveClassroomState()
     Next
 
     For $i = 0 To UBound($g_aStudents) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_CHARACTER]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL_DESC]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_STATE_ARROW]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
