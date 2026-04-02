@@ -1521,6 +1521,19 @@ Func Data_GetSkillDescription($sSkill)
     Return ""
 EndFunc
 
+Func Data_GetSkillAsset($sSkill)
+    For $i = 0 To UBound($g_aSkills) - 1
+        If $g_aSkills[$i][0] = $sSkill Then
+            If $i >= 0 And $i <= 6 Then
+                Return $ASSET_SKILL_0 + $i
+            EndIf
+            ExitLoop
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
 Func Game_Run()
     Local $hFrameTimer
     While $g_tEngine[$ENGINE_RUNNING]
@@ -1541,6 +1554,7 @@ Func Input_Handle()
     Static $bNumpadThreeDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
+    Static $bMouseRightDown = False
 
     Local $bNumpadPlusNow = _IsPressed("6B")
     Local $bNumpadMinusNow = _IsPressed("6D")
@@ -1655,7 +1669,10 @@ Func Input_Handle()
         $g_tEngine[$ENGINE_MOUSE_Y] = Int($aCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
         Local $bLeftDown = ($aCursor[2] <> 0)
         Local $bLeftPressed = ($bLeftDown And Not $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN])
+        Local $bRightDown = ($aCursor[3] <> 0)
+        Local $bRightPressed = ($bRightDown And Not $bMouseRightDown)
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = $bLeftDown
+        $bMouseRightDown = $bRightDown
 
         If _IsPressed("1B") Then
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -1670,7 +1687,13 @@ Func Input_Handle()
         If $bLeftPressed Then
             If Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
-            ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+            Else
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            EndIf
+        EndIf
+
+        If $bRightPressed Then
+            If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
             Else
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -3694,31 +3717,70 @@ EndFunc
 Func Render_DrawDetailOverlay($iStudent)
     Local $hBrushShade = Render_CreateSolidBrush(0xB0000000)
     Local $hBrushPanel = Render_CreateSolidBrush(0xE0101014)
-    Local $hPenBorder = _GDIPlus_PenCreate(0xFFFFA31A, 2)
+    Local $hBrushLine = Render_CreateSolidBrush(0x884B4E57)
+    Local $iPanelX = 0
+    Local $iPanelY = 8
+    Local $iPanelWidth = 324
+    Local $iPanelHeight = 176
+    Local $iTextLeft = 16
+    Local $iNameColor = 0xFF9DCCFF
+    Local $iMetaColor = 0xFF53414E
+    Local $iValueColor = 0xFFFF585B
+    Local $iGaugeIconX = 0
+    Local $iGaugeValueX = 0
+    Local $iGaugeY = 0
+    Local $sBoredomValue = "--"
+    Local $sLifeValue = "--"
+    Local $iSkillAsset = Data_GetSkillAsset($g_aStudents[$iStudent][$STUDENT_SKILL])
 
     _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrushShade)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 8, 8, 324, 176, $hBrushPanel)
-    _GDIPlus_GraphicsDrawRect($g_tEngine[$ENGINE_LOGICAL_GFX], 8, 8, 324, 176, $hPenBorder)
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrushPanel)
 
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_NAME], 16, 16, 18, 0xFF9DCCFF)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Note  " & $g_aStudents[$iStudent][$STUDENT_GRADE] & "/20", 16, 38, 10, 0xFFBFC7D7)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Caractere : " & $g_aStudents[$iStudent][$STUDENT_CHARACTER], 16, 62, 10, 0xFFEEEEEE)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Betise : " & (5 - $g_aStudents[$iStudent][$STUDENT_BOREDOM]), 16, 76, 10, 0xFFFFE6A2)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Ennui : " & $g_aStudents[$iStudent][$STUDENT_BOREDOM] & "/" & $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 16, 90, 10, 0xFFF7F7F7)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL], 28, 126, 18, 0xFFF19B2C)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, 148, 10, 0xFFDD9150)
-
-    If $g_aAssets[$ASSET_SKILL_1] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_SKILL_1], 16, 120, 20, 20)
+    If $g_aStudents[$iStudent][$STUDENT_HP] > 0 Then
+        $sLifeValue = String($g_aStudents[$iStudent][$STUDENT_HP])
     EndIf
-    Render_DrawStudentFallbackPresent($iStudent, 224, 58)
+    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 Then
+        $sBoredomValue = String($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+    EndIf
 
-    _GDIPlus_PenDispose($hPenBorder)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, 16, 18, $iNameColor)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Note : " & $g_aStudents[$iStudent][$STUDENT_GRADE] & "/20", $iTextLeft, 40, 10, $iNameColor)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Caractère :", $iTextLeft, 62, 10, 0xFFF7F7F7)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_CHARACTER], 82, 62, 10, 0xFFB66DBA)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Bêtise :", $iTextLeft, 76, 10, 0xFFF7F7F7)
+    $iGaugeValueX = 64
+    $iGaugeY = 76
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLifeValue, $iGaugeValueX, $iGaugeY, 10, $iValueColor)
+    If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
+        $iGaugeIconX = $iGaugeValueX + Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sLifeValue, 10) + 4
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
+                $iGaugeIconX, $iGaugeY + 3, 14, 11)
+    EndIf
+
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Ennui :", $iTextLeft, 90, 10, 0xFFF7F7F7)
+    $iGaugeValueX = 58
+    $iGaugeY = 90
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sBoredomValue, $iGaugeValueX, $iGaugeY, 10, 0xFFF7F7F7)
+    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
+        $iGaugeIconX = $iGaugeValueX + Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBoredomValue, 10) + 4
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
+                $iGaugeIconX, $iGaugeY + 3, 12, 11)
+    EndIf
+
+    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iPanelX + 20, 110, $iPanelWidth - 40, 1, $hBrushLine)
+
+    If $iSkillAsset >= 0 And $g_aAssets[$iSkillAsset] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iSkillAsset], 16, 125, 20, 20)
+    EndIf
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL], 44, 125, 18, 0xFFF19B2C)
+    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, 149, 9, 0xFFDD9150, $iPanelWidth - 26, 40)
+
+    _GDIPlus_BrushDispose($hBrushLine)
     _GDIPlus_BrushDispose($hBrushPanel)
     _GDIPlus_BrushDispose($hBrushShade)
 EndFunc
 
-Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor)
+Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
     If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
         Return
     EndIf
@@ -3727,7 +3789,7 @@ Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor)
         Return
     EndIf
     Local $hBrush = Render_CreateSolidBrush($iColor)
-    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, 320, 40)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iLayoutWidth, $iLayoutHeight)
 
     _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
 

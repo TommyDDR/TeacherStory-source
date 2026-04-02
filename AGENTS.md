@@ -31,3 +31,11 @@ Load from /assets directory.
 
 ## Output
 Always produce COMPLETE working AutoIt files.
+
+## User Story Workflow
+- Work on one user story at a time.
+- For each new user story, create a dedicated branch named `feature/nom_de_l_us`.
+- Before any implementation, provide an action plan for the user story.
+- Discuss that plan with the user and wait for validation before making code changes.
+- Once the plan is validated, implement the user story on its dedicated branch.
+- When the user story is finished, prepare a merge request toward `main`.
