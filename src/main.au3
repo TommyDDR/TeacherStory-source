@@ -12,7 +12,7 @@
 Opt("GUIOnEventMode", 1)
 
 Global Const $GAME_TITLE = "Teacher Story"
-Global Const $GAME_TARGET_FPS = 120
+Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
@@ -47,6 +47,9 @@ Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
 Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
+Global Const $JAMES_GLOW_RING_COUNT = 5
+Global Const $JAMES_GLOW_PADDING = 5
+Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global $tempMoveX = 18
 Global $tempMoveY = 312
 
@@ -127,6 +130,7 @@ Global Enum _
     $SCENE_PROF_SKILL_COUNT, _
     $SCENE_PROF_HP, _
     $SCENE_PROF_HP_MAX, _
+    $SCENE_PROF_GLOW_ACTIVE, _
     $SCENE_TURN_ELAPSED, _
     $SCENE_TURN_MAX, _
     $SCENE_BONAPARTE_ALT_HEAD, _
@@ -378,6 +382,8 @@ Global $g_iHudSelectedIndex = -1
 Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
+Global $g_aJamesGlowBitmap[36][$JAMES_GLOW_MAX_FRAMES]
+Global $g_aJamesGlowFlipBitmap[36][$JAMES_GLOW_MAX_FRAMES]
 
 Global Const $STUDENT_COMPOSITE_LEFT = -4
 Global Const $STUDENT_COMPOSITE_TOP = -6
@@ -480,6 +486,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_SKILL_COUNT] = 3
     $tState[$SCENE_PROF_HP] = 30
     $tState[$SCENE_PROF_HP_MAX] = 30
+    $tState[$SCENE_PROF_GLOW_ACTIVE] = True
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 10
     $tState[$SCENE_BONAPARTE_ALT_HEAD] = False
@@ -533,6 +540,7 @@ Func Game_Init()
     Render_CreateTargets()
     Render_LoadAssets()
     Render_PrewarmHudEffectCaches()
+    Render_PrewarmTeacherGlowCache()
     Data_LoadReferenceData()
     If Not Save_LoadGame() Then
         Scene_BuildClassroom()
@@ -860,6 +868,50 @@ Func Render_LoadImage($sPath)
     EndIf
 
     Return $hImage
+EndFunc
+
+Func Render_LoadImageAbsolute($sFullPath)
+    If $sFullPath = "" Or Not FileExists($sFullPath) Then
+        Return 0
+    EndIf
+
+    Local $hImage = _GDIPlus_ImageLoadFromFile($sFullPath)
+    If $hImage = 0 Then
+        Return 0
+    EndIf
+
+    Return $hImage
+EndFunc
+
+Func Render_SaveBitmapToFile($hBitmap, $sFullPath)
+    If $hBitmap = 0 Or $sFullPath = "" Then
+        Return False
+    EndIf
+
+    Local $iSaved = _GDIPlus_ImageSaveToFile($hBitmap, $sFullPath)
+    Return ($iSaved = 1)
+EndFunc
+
+Func Render_GetCacheDir($sSubDir = "")
+    Local $sCacheDir = @ScriptDir & "\..\\cache"
+    If $sSubDir <> "" Then
+        $sCacheDir &= "\" & $sSubDir
+    EndIf
+    Return $sCacheDir
+EndFunc
+
+Func Render_EnsureCacheDir($sSubDir = "")
+    Local $sBaseDir = Render_GetCacheDir()
+    If Not FileExists($sBaseDir) Then
+        DirCreate($sBaseDir)
+    EndIf
+
+    Local $sTargetDir = Render_GetCacheDir($sSubDir)
+    If FileExists($sTargetDir) Then
+        Return True
+    EndIf
+    DirCreate($sTargetDir)
+    Return FileExists($sTargetDir)
 EndFunc
 
 Func Render_LoadWallReflectionAsset($iBaseAsset, $sPath)
@@ -1294,6 +1346,287 @@ Func Render_CreateHudGlowBitmap($bSelected = False)
     _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
+EndFunc
+
+Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight)
+    If $hImage = 0 Or $iSrcWidth < 1 Or $iSrcHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcWidth, $iSrcHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight, 0, 0, $iSrcWidth, $iSrcHeight)
+    _GDIPlus_GraphicsDispose($hGraphics)
+
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateMirroredBitmap($hSourceBitmap)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iWidth = _GDIPlus_ImageGetWidth($hSourceBitmap)
+    Local $iHeight = _GDIPlus_ImageGetHeight($hSourceBitmap)
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    _GDIPlus_GraphicsTranslateTransform($hGraphics, $iWidth, 0)
+    _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hSourceBitmap, 0, 0, $iWidth, $iHeight)
+    _GDIPlus_GraphicsResetTransform($hGraphics)
+    _GDIPlus_GraphicsDispose($hGraphics)
+
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateJamesGlowBitmap($hSourceBitmap)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iSourceWidth = _GDIPlus_ImageGetWidth($hSourceBitmap)
+    Local $iSourceHeight = _GDIPlus_ImageGetHeight($hSourceBitmap)
+    If $iSourceWidth < 1 Or $iSourceHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $iRadius = $JAMES_GLOW_RING_COUNT
+    Local $iPadding = $JAMES_GLOW_PADDING
+    Local $iGlowWidth = $iSourceWidth + ($iPadding * 2)
+    Local $iGlowHeight = $iSourceHeight + ($iPadding * 2)
+    Local $hGlowBitmap = _GDIPlus_BitmapCreateFromScan0($iGlowWidth, $iGlowHeight)
+    If $hGlowBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $tSourceData, $tGlowData
+    $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iSourceWidth, $iSourceHeight, $tSourceData, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapDispose($hGlowBitmap)
+        Return 0
+    EndIf
+
+    $tGlowData = _GDIPlus_BitmapLockBits($hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, $tGlowData, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
+        _GDIPlus_BitmapDispose($hGlowBitmap)
+        Return 0
+    EndIf
+
+    Local $iSourceStride = Abs(DllStructGetData($tSourceData, "Stride"))
+    Local $iGlowStride = Abs(DllStructGetData($tGlowData, "Stride"))
+    Local $pSourceScan0 = DllStructGetData($tSourceData, "Scan0")
+    Local $pGlowScan0 = DllStructGetData($tGlowData, "Scan0")
+    Local $tSourceBuffer = DllStructCreate("byte[" & ($iSourceStride * $iSourceHeight) & "]", $pSourceScan0)
+    Local $tGlowBuffer = DllStructCreate("byte[" & ($iGlowStride * $iGlowHeight) & "]", $pGlowScan0)
+    Local $aKernelOffsets[0][6]
+
+    For $iOffsetY = -$iRadius To $iRadius
+        For $iOffsetX = -$iRadius To $iRadius
+            If $iOffsetX = 0 And $iOffsetY = 0 Then
+                ContinueLoop
+            EndIf
+
+            Local $fDistance = Sqrt(($iOffsetX * $iOffsetX) + ($iOffsetY * $iOffsetY))
+            If $fDistance > $iRadius Then
+                ContinueLoop
+            EndIf
+
+            ReDim $aKernelOffsets[UBound($aKernelOffsets) + 1][6]
+            Local $iKernelIndex = UBound($aKernelOffsets) - 1
+            Local $iRing = Ceiling($fDistance)
+            If $iRing < 1 Then
+                $iRing = 1
+            ElseIf $iRing > $iRadius Then
+                $iRing = $iRadius
+            EndIf
+
+            $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
+            $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
+            Render_SetHudGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, True)
+        Next
+    Next
+
+    For $iByte = 1 To ($iGlowStride * $iGlowHeight)
+        DllStructSetData($tGlowBuffer, 1, 0, $iByte)
+    Next
+
+    For $y = 0 To $iSourceHeight - 1
+        Local $iSourceRow = ($y * $iSourceStride) + 1
+        For $x = 0 To $iSourceWidth - 1
+            Local $iSourcePixelIndex = $iSourceRow + ($x * 4)
+            Local $iAlpha = DllStructGetData($tSourceBuffer, 1, $iSourcePixelIndex + 3)
+            If $iAlpha < 24 Then
+                ContinueLoop
+            EndIf
+
+            For $iKernel = 0 To UBound($aKernelOffsets) - 1
+                Local $iGlowX = $x + $iPadding + $aKernelOffsets[$iKernel][0]
+                Local $iGlowY = $y + $iPadding + $aKernelOffsets[$iKernel][1]
+                If $iGlowX < 0 Or $iGlowX >= $iGlowWidth Or $iGlowY < 0 Or $iGlowY >= $iGlowHeight Then
+                    ContinueLoop
+                EndIf
+
+                Local $iGlowAlpha = $aKernelOffsets[$iKernel][5]
+                If $iGlowAlpha < 1 Then
+                    ContinueLoop
+                EndIf
+
+                Local $iGlowPixelIndex = ($iGlowY * $iGlowStride) + ($iGlowX * 4) + 1
+                Local $iExistingAlpha = DllStructGetData($tGlowBuffer, 1, $iGlowPixelIndex + 3)
+                If $iGlowAlpha <= $iExistingAlpha Then
+                    ContinueLoop
+                EndIf
+
+                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][2], $iGlowPixelIndex)
+                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][3], $iGlowPixelIndex + 1)
+                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][4], $iGlowPixelIndex + 2)
+                DllStructSetData($tGlowBuffer, 1, $iGlowAlpha, $iGlowPixelIndex + 3)
+            Next
+        Next
+    Next
+
+    _GDIPlus_BitmapUnlockBits($hGlowBitmap, $tGlowData)
+    _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
+    Return $hGlowBitmap
+EndFunc
+
+Func Render_DisposeTeacherGlowCache()
+    For $iAnim = 0 To UBound($g_aJamesGlowBitmap) - 1
+        For $iFrame = 0 To UBound($g_aJamesGlowBitmap, 2) - 1
+            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aJamesGlowBitmap[$iAnim][$iFrame])
+                $g_aJamesGlowBitmap[$iAnim][$iFrame] = 0
+            EndIf
+            If $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aJamesGlowFlipBitmap[$iAnim][$iFrame])
+                $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = 0
+            EndIf
+        Next
+    Next
+EndFunc
+
+Func Render_GetTeacherGlowCacheDir()
+    Return Render_GetCacheDir("james_glow")
+EndFunc
+
+Func Render_EnsureTeacherGlowCacheDir()
+    Return Render_EnsureCacheDir("james_glow")
+EndFunc
+
+Func Render_GetTeacherGlowCachePath($iAnim, $iFrame, $bFlipX = False)
+    Local $sSuffix = ""
+    If $bFlipX Then
+        $sSuffix = "_flip"
+    EndIf
+    Return Render_GetTeacherGlowCacheDir() & "\james_glow_" & $iAnim & "_" & $iFrame & $sSuffix & ".png"
+EndFunc
+
+Func Render_LoadTeacherGlowCacheBitmap($iAnim, $iFrame, $bFlipX = False)
+    Local $sCachePath = Render_GetTeacherGlowCachePath($iAnim, $iFrame, $bFlipX)
+    Return Render_LoadImageAbsolute($sCachePath)
+EndFunc
+
+Func Render_SaveTeacherGlowCacheBitmap($hBitmap, $iAnim, $iFrame, $bFlipX = False)
+    If Not Render_EnsureTeacherGlowCacheDir() Then
+        Return False
+    EndIf
+    Return Render_SaveBitmapToFile($hBitmap, Render_GetTeacherGlowCachePath($iAnim, $iFrame, $bFlipX))
+EndFunc
+
+Func Render_PrewarmTeacherGlowCache()
+    Render_DisposeTeacherGlowCache()
+    If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
+        Return
+    EndIf
+
+    For $iAnim = 0 To UBound($g_aJamesFrameCounts) - 1
+        Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+        If $iFrameCount < 1 Then
+            ContinueLoop
+        EndIf
+        If $iFrameCount > $JAMES_GLOW_MAX_FRAMES Then
+            $iFrameCount = $JAMES_GLOW_MAX_FRAMES
+        EndIf
+
+        For $iFrame = 0 To $iFrameCount - 1
+            $g_aJamesGlowBitmap[$iAnim][$iFrame] = Render_LoadTeacherGlowCacheBitmap($iAnim, $iFrame, False)
+            $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = Render_LoadTeacherGlowCacheBitmap($iAnim, $iFrame, True)
+            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 And $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
+                ContinueLoop
+            EndIf
+
+            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aJamesGlowBitmap[$iAnim][$iFrame])
+                $g_aJamesGlowBitmap[$iAnim][$iFrame] = 0
+            EndIf
+            If $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aJamesGlowFlipBitmap[$iAnim][$iFrame])
+                $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = 0
+            EndIf
+
+            Local $hFrameBitmap = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], $iFrame * $JAMES_FRAME_WIDTH, $iAnim * $JAMES_FRAME_HEIGHT, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
+            If $hFrameBitmap = 0 Then
+                ContinueLoop
+            EndIf
+
+            $g_aJamesGlowBitmap[$iAnim][$iFrame] = Render_CreateJamesGlowBitmap($hFrameBitmap)
+            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
+                Render_SaveTeacherGlowCacheBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame], $iAnim, $iFrame, False)
+                $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = Render_CreateMirroredBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame])
+                If $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
+                    Render_SaveTeacherGlowCacheBitmap($g_aJamesGlowFlipBitmap[$iAnim][$iFrame], $iAnim, $iFrame, True)
+                EndIf
+            EndIf
+            _GDIPlus_BitmapDispose($hFrameBitmap)
+        Next
+    Next
+EndFunc
+
+Func Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX = False)
+    If $iAnim < 0 Or $iAnim >= UBound($g_aJamesGlowBitmap) Then
+        Return 0
+    EndIf
+    If $iFrame < 0 Or $iFrame >= UBound($g_aJamesGlowBitmap, 2) Then
+        Return 0
+    EndIf
+
+    If $bFlipX Then
+        Return $g_aJamesGlowFlipBitmap[$iAnim][$iFrame]
+    EndIf
+    Return $g_aJamesGlowBitmap[$iAnim][$iFrame]
 EndFunc
 
 Func Data_LoadReferenceData()
@@ -1832,6 +2165,7 @@ Func Input_Handle()
     Static $bNumpadOneDown = False
     Static $bNumpadTwoDown = False
     Static $bNumpadThreeDown = False
+    Static $bF7Down = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
     Static $bMouseRightDown = False
@@ -1842,6 +2176,7 @@ Func Input_Handle()
     Local $bNumpadOneNow = _IsPressed("61")
     Local $bNumpadTwoNow = _IsPressed("62")
     Local $bNumpadThreeNow = _IsPressed("63")
+    Local $bF7Now = _IsPressed("76")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $iCameraSpeed = 5
 
@@ -1874,6 +2209,10 @@ Func Input_Handle()
     EndIf
     If $bNumpadThreeNow And Not $bNumpadThreeDown Then
         Scene_SetActiveClassroom(2)
+    EndIf
+    If $bF7Now And Not $bF7Down Then
+        ; Temporary debug toggle until the pill gameplay state is wired in.
+        $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
     EndIf
 
     If $bCtrlNow Then
@@ -1942,6 +2281,7 @@ Func Input_Handle()
     $bNumpadOneDown = $bNumpadOneNow
     $bNumpadTwoDown = $bNumpadTwoNow
     $bNumpadThreeDown = $bNumpadThreeNow
+    $bF7Down = $bF7Now
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
@@ -3126,6 +3466,19 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $hTeacherImage = $g_hJamesFlip
     EndIf
 
+    If $g_tScene[$SCENE_PROF_GLOW_ACTIVE] Then
+        Local $hGlowBitmap = Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX)
+        If $hGlowBitmap <> 0 Then
+            Local $iGlowWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
+            Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
+            Local $iGlowDstX = $iDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
+            Local $iGlowDstY = $iDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
+            Local $iGlowDstWidth = Render_ScaledSize($iGlowWidth)
+            Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
+        EndIf
+    EndIf
+
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
 EndFunc
 
@@ -4103,16 +4456,54 @@ Func Render_PrewarmHudEffectCaches()
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_TWINOIDE)
 EndFunc
 
+Func Render_GetHudGlowCacheDir()
+    Return Render_GetCacheDir("hud_glow")
+EndFunc
+
+Func Render_EnsureHudGlowCacheDir()
+    Return Render_EnsureCacheDir("hud_glow")
+EndFunc
+
+Func Render_GetHudGlowCachePath($bSelected)
+    If $bSelected Then
+        Return Render_GetHudGlowCacheDir() & "\hud_glow_selected.png"
+    EndIf
+    Return Render_GetHudGlowCacheDir() & "\hud_glow_hover.png"
+EndFunc
+
+Func Render_LoadHudGlowCacheBitmap($bSelected)
+    Return Render_LoadImageAbsolute(Render_GetHudGlowCachePath($bSelected))
+EndFunc
+
+Func Render_SaveHudGlowCacheBitmap($hBitmap, $bSelected)
+    If Not Render_EnsureHudGlowCacheDir() Then
+        Return False
+    EndIf
+    Return Render_SaveBitmapToFile($hBitmap, Render_GetHudGlowCachePath($bSelected))
+EndFunc
+
 Func Render_GetHudGlowAsset($bSelected)
     If $bSelected Then
         If $g_hHudGlowStrongBitmap = 0 Then
+            $g_hHudGlowStrongBitmap = Render_LoadHudGlowCacheBitmap(True)
+        EndIf
+        If $g_hHudGlowStrongBitmap = 0 Then
             $g_hHudGlowStrongBitmap = Render_CreateHudGlowBitmap(True)
+            If $g_hHudGlowStrongBitmap <> 0 Then
+                Render_SaveHudGlowCacheBitmap($g_hHudGlowStrongBitmap, True)
+            EndIf
         EndIf
         Return $g_hHudGlowStrongBitmap
     EndIf
 
     If $g_hHudGlowSoftBitmap = 0 Then
+        $g_hHudGlowSoftBitmap = Render_LoadHudGlowCacheBitmap(False)
+    EndIf
+    If $g_hHudGlowSoftBitmap = 0 Then
         $g_hHudGlowSoftBitmap = Render_CreateHudGlowBitmap(False)
+        If $g_hHudGlowSoftBitmap <> 0 Then
+            Render_SaveHudGlowCacheBitmap($g_hHudGlowSoftBitmap, False)
+        EndIf
     EndIf
     Return $g_hHudGlowSoftBitmap
 EndFunc
@@ -5040,6 +5431,7 @@ Func Game_Shutdown()
     Student_DisposeBarsCache()
     Render_DisposeHudCache()
     Render_DisposeHudEffectCaches()
+    Render_DisposeTeacherGlowCache()
 
     For $i = 0 To UBound($g_aFonts) - 1
         If $g_aFonts[$i] <> 0 Then
