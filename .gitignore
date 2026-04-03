@@ -24,6 +24,7 @@ Desktop.ini
 *.zip
 *.7z
 *.db
+cache/
 
 # Python cache if helper scripts appear later
 __pycache__/
