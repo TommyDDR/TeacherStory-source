@@ -50,6 +50,8 @@ Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6,
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
+Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
+Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
 Global $tempMoveX = 18
 Global $tempMoveY = 312
 
@@ -345,6 +347,8 @@ Global $g_aStudentCompositeLowerWidth[0]
 Global $g_aStudentCompositeLowerHeight[0]
 Global $g_aStudentCompositeUpperWidth[0]
 Global $g_aStudentCompositeUpperHeight[0]
+Global $g_aStudentGlowBitmap[0]
+Global $g_aStudentGlowActive[0]
 Global $g_aStudentBarsBitmap[0]
 Global $g_aStudentBarsWidth[0]
 Global $g_aStudentBarsHeight[0]
@@ -1136,55 +1140,47 @@ Func Render_GetHudGlowRingCount($bSelected)
     Return 3
 EndFunc
 
-Func Render_SetHudGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $bSelected)
+Func Render_SetGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $iRingColorRGB, $bSelected)
+    Local $iRed = BitAND(BitShift($iRingColorRGB, 16), 0xFF)
+    Local $iGreen = BitAND(BitShift($iRingColorRGB, 8), 0xFF)
+    Local $iBlue = BitAND($iRingColorRGB, 0xFF)
+    Local $iAlpha = 0x10
+
     If $bSelected Then
         Switch $iRing
             Case 1
-                $aKernelOffsets[$iKernelIndex][2] = 0xD6
-                $aKernelOffsets[$iKernelIndex][3] = 0xF6
-                $aKernelOffsets[$iKernelIndex][4] = 0xFF
-                $aKernelOffsets[$iKernelIndex][5] = 0xFF
+                $iRed = 0xFF
+                $iGreen = 0xFF
+                $iBlue = 0xFF
+                $iAlpha = 0xFF
             Case 2
-                $aKernelOffsets[$iKernelIndex][2] = 0x7C
-                $aKernelOffsets[$iKernelIndex][3] = 0xEF
-                $aKernelOffsets[$iKernelIndex][4] = 0xFF
-                $aKernelOffsets[$iKernelIndex][5] = 0xF0
+                $iAlpha = 0xF0
             Case 3
-                $aKernelOffsets[$iKernelIndex][2] = 0x7C
-                $aKernelOffsets[$iKernelIndex][3] = 0xEF
-                $aKernelOffsets[$iKernelIndex][4] = 0xFF
-                $aKernelOffsets[$iKernelIndex][5] = 0xA0
+                $iAlpha = 0xA0
             Case 4
-                $aKernelOffsets[$iKernelIndex][2] = 0x7C
-                $aKernelOffsets[$iKernelIndex][3] = 0xEF
-                $aKernelOffsets[$iKernelIndex][4] = 0xFF
-                $aKernelOffsets[$iKernelIndex][5] = 0x50
+                $iAlpha = 0x50
             Case Else
-                $aKernelOffsets[$iKernelIndex][2] = 0x7C
-                $aKernelOffsets[$iKernelIndex][3] = 0xEF
-                $aKernelOffsets[$iKernelIndex][4] = 0xFF
-                $aKernelOffsets[$iKernelIndex][5] = 0x10
+                $iAlpha = 0x10
         EndSwitch
-        Return
+    Else
+        Switch $iRing
+            Case 1
+                $iAlpha = 0xA0
+            Case 2
+                $iAlpha = 0x50
+            Case Else
+                $iAlpha = 0x10
+        EndSwitch
     EndIf
 
-    Switch $iRing
-        Case 1
-            $aKernelOffsets[$iKernelIndex][2] = 0x7C
-            $aKernelOffsets[$iKernelIndex][3] = 0xEF
-            $aKernelOffsets[$iKernelIndex][4] = 0xFF
-            $aKernelOffsets[$iKernelIndex][5] = 0xA0
-        Case 2
-            $aKernelOffsets[$iKernelIndex][2] = 0x7C
-            $aKernelOffsets[$iKernelIndex][3] = 0xEF
-            $aKernelOffsets[$iKernelIndex][4] = 0xFF
-            $aKernelOffsets[$iKernelIndex][5] = 0x50
-        Case Else
-            $aKernelOffsets[$iKernelIndex][2] = 0x7C
-            $aKernelOffsets[$iKernelIndex][3] = 0xEF
-            $aKernelOffsets[$iKernelIndex][4] = 0xFF
-            $aKernelOffsets[$iKernelIndex][5] = 0x10
-    EndSwitch
+    $aKernelOffsets[$iKernelIndex][2] = $iBlue
+    $aKernelOffsets[$iKernelIndex][3] = $iGreen
+    $aKernelOffsets[$iKernelIndex][4] = $iRed
+    $aKernelOffsets[$iKernelIndex][5] = $iAlpha
+EndFunc
+
+Func Render_SetHudGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $bSelected)
+    Render_SetGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, 0xFFEF7C, $bSelected)
 EndFunc
 
 Func Render_CreateHudGrayscaleBitmap($iAsset)
@@ -1411,7 +1407,7 @@ Func Render_CreateMirroredBitmap($hSourceBitmap)
     Return $hBitmap
 EndFunc
 
-Func Render_CreateJamesGlowBitmap($hSourceBitmap)
+Func Render_CreateJamesGlowBitmap($hSourceBitmap, $iGlowColorRGB = $JAMES_GLOW_COLOR_RGB)
     If $hSourceBitmap = 0 Then
         Return 0
     EndIf
@@ -1475,7 +1471,7 @@ Func Render_CreateJamesGlowBitmap($hSourceBitmap)
 
             $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
             $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
-            Render_SetHudGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, True)
+            Render_SetGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, $iGlowColorRGB, True)
         Next
     Next
 
@@ -1544,6 +1540,23 @@ EndFunc
 
 Func Render_EnsureTeacherGlowCacheDir()
     Return Render_EnsureCacheDir("james_glow")
+EndFunc
+
+Func Render_GetStudentGlowCacheDir()
+    Return Render_GetCacheDir("student_glow")
+EndFunc
+
+Func Render_EnsureStudentGlowCacheDir()
+    Return Render_EnsureCacheDir("student_glow")
+EndFunc
+
+Func Render_ClearStudentGlowDiskCache()
+    Local $sCacheDir = Render_GetStudentGlowCacheDir()
+    If Not FileExists($sCacheDir) Then
+        Return
+    EndIf
+
+    FileDelete($sCacheDir & "\*")
 EndFunc
 
 Func Render_GetTeacherGlowCachePath($iAnim, $iFrame, $bFlipX = False)
@@ -1678,6 +1691,7 @@ Func Data_LoadSkills($sPath)
 EndFunc
 
 Func Scene_BuildClassroom()
+    Render_ClearStudentGlowDiskCache()
     Scene_GenerateTables()
     Scene_GenerateStudents()
     Student_BuildTintLayers()
@@ -1981,6 +1995,9 @@ Func Student_DisposeCompositeCache()
         If $g_aStudentCompositeUpper[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aStudentCompositeUpper[$i])
         EndIf
+        If $i < UBound($g_aStudentGlowBitmap) And $g_aStudentGlowBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentGlowBitmap[$i])
+        EndIf
     Next
     ReDim $g_aStudentCompositeLower[0]
     ReDim $g_aStudentCompositeUpper[0]
@@ -1988,6 +2005,8 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeLowerHeight[0]
     ReDim $g_aStudentCompositeUpperWidth[0]
     ReDim $g_aStudentCompositeUpperHeight[0]
+    ReDim $g_aStudentGlowBitmap[0]
+    ReDim $g_aStudentGlowActive[0]
 EndFunc
 
 Func Student_DisposeBarsCache()
@@ -2030,10 +2049,20 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentCompositeLowerHeight[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeUpperWidth[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeUpperHeight[UBound($g_aStudents)]
+    ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
+    ReDim $g_aStudentGlowActive[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
         $g_aStudentCompositeLower[$i] = Student_CreateCompositeLowerBitmap($i)
         $g_aStudentCompositeUpper[$i] = Student_CreateCompositeUpperBitmap($i)
+        $g_aStudentGlowBitmap[$i] = Student_LoadGlowCacheBitmap($i)
+        If $g_aStudentGlowBitmap[$i] = 0 Then
+            $g_aStudentGlowBitmap[$i] = Student_CreateGlowBitmap($i)
+            If $g_aStudentGlowBitmap[$i] <> 0 Then
+                Student_SaveGlowCacheBitmap($i, $g_aStudentGlowBitmap[$i])
+            EndIf
+        EndIf
+        $g_aStudentGlowActive[$i] = False
         $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
         $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
@@ -2041,6 +2070,83 @@ Func Student_RebuildCompositeCache()
     Next
 
     Student_InitBarsCache()
+EndFunc
+
+Func Student_CreateGlowSourceBitmap($iIndex)
+    Local $iWidth = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+    Local $iHeight = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    If $g_aStudentCompositeLower[$iIndex] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aStudentCompositeLower[$iIndex], 0, 0, $iWidth, $iHeight)
+    Else
+        Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
+    EndIf
+
+    If $g_aStudentCompositeUpper[$iIndex] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aStudentCompositeUpper[$iIndex], 0, 0, $iWidth, $iHeight)
+    Else
+        Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
+    EndIf
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    Return $hBitmap
+EndFunc
+
+Func Student_CreateGlowBitmap($iIndex)
+    Local $hSourceBitmap = Student_CreateGlowSourceBitmap($iIndex)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGlowBitmap = Render_CreateJamesGlowBitmap($hSourceBitmap, $STUDENT_GLOW_COLOR_RGB)
+    _GDIPlus_BitmapDispose($hSourceBitmap)
+    Return $hGlowBitmap
+EndFunc
+
+Func Student_GetGlowCacheId($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return "student_invalid"
+    EndIf
+
+    Return "student_" & $iIndex
+EndFunc
+
+Func Student_GetGlowCachePath($iIndex)
+    Return Render_GetStudentGlowCacheDir() & "\" & Student_GetGlowCacheId($iIndex) & ".png"
+EndFunc
+
+Func Student_LoadGlowCacheBitmap($iIndex)
+    Return Render_LoadImageAbsolute(Student_GetGlowCachePath($iIndex))
+EndFunc
+
+Func Student_SaveGlowCacheBitmap($iIndex, $hBitmap)
+    If Not Render_EnsureStudentGlowCacheDir() Then
+        Return False
+    EndIf
+    Return Render_SaveBitmapToFile($hBitmap, Student_GetGlowCachePath($iIndex))
+EndFunc
+
+Func Student_ShouldGlow($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowActive) Then
+        Return False
+    EndIf
+    Return ($g_aStudentGlowActive[$iIndex] Or $iIndex = $g_tEngine[$ENGINE_HOVER_STUDENT])
 EndFunc
 
 Func Student_CreateCompositeLowerBitmap($iIndex)
@@ -3487,9 +3593,34 @@ Func Render_DrawStudent($iIndex)
     Render_DrawStudentUpper($iIndex)
 EndFunc
 
+Func Render_DrawStudentGlow($iIndex, $iX, $iY)
+    If Not Student_ShouldGlow($iIndex) Then
+        Return
+    EndIf
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
+        Return
+    EndIf
+    If $g_aStudentGlowBitmap[$iIndex] = 0 Then
+        Return
+    EndIf
+
+    Local $iGlowWidth = _GDIPlus_ImageGetWidth($g_aStudentGlowBitmap[$iIndex])
+    Local $iGlowHeight = _GDIPlus_ImageGetHeight($g_aStudentGlowBitmap[$iIndex])
+    If $iGlowWidth < 1 Or $iGlowHeight < 1 Then
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentGlowBitmap[$iIndex], _
+            $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT) - $JAMES_GLOW_PADDING, _
+            $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - $JAMES_GLOW_PADDING, _
+            $iGlowWidth, $iGlowHeight)
+EndFunc
+
 Func Render_DrawStudentLower($iIndex)
     Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
+
+    Render_DrawStudentGlow($iIndex, $iX, $iY)
 
     If $g_aStudentCompositeLower[$iIndex] <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], _
