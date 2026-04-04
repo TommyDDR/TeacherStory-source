@@ -588,8 +588,8 @@ Func Scene_ApplyClassroomCoordinates(ByRef $tState, $iClassroomIndex)
     $tState[$SCENE_ACTIVE_ROOM_Y] = $iRoomY
     $tState[$SCENE_ROOM_CENTER_X] = $iRoomX + 177
     $tState[$SCENE_ROOM_CENTER_Y] = $iRoomY + 104
-    $tState[$SCENE_PROF_X] = $iRoomX + 140
-    $tState[$SCENE_PROF_Y] = $iRoomY + 112
+    $tState[$SCENE_PROF_X] = $iRoomX + 108
+    $tState[$SCENE_PROF_Y] = $iRoomY + 125
 EndFunc
 
 Func Scene_SetActiveClassroom($iClassroomIndex)
