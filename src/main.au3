@@ -86,6 +86,8 @@ Global Enum _
     $ENGINE_HUD_PRESENT_Y, _
     $ENGINE_STATIC_CAMERA_X, _
     $ENGINE_STATIC_CAMERA_Y, _
+    $ENGINE_STATIC_PROF_X, _
+    $ENGINE_STATIC_PROF_Y, _
     $ENGINE_MAX
 
 Global Enum _
@@ -483,6 +485,8 @@ Func Engine_CreateState()
     $tState[$ENGINE_HUD_PRESENT_Y] = $tState[$ENGINE_WINDOW_HEIGHT] - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE * $tState[$ENGINE_DISPLAY_SCALE])
     $tState[$ENGINE_STATIC_CAMERA_X] = -100000
     $tState[$ENGINE_STATIC_CAMERA_Y] = -100000
+    $tState[$ENGINE_STATIC_PROF_X] = -100000
+    $tState[$ENGINE_STATIC_PROF_Y] = -100000
 
     Return $tState
 EndFunc
@@ -3292,10 +3296,15 @@ Func Render_RebuildStaticScene()
     Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
     $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Render_GetSnappedCameraX()
     $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Render_GetSnappedCameraY()
+    $g_tEngine[$ENGINE_STATIC_PROF_X] = Int($g_tScene[$SCENE_PROF_X])
+    $g_tEngine[$ENGINE_STATIC_PROF_Y] = Int($g_tScene[$SCENE_PROF_Y])
 EndFunc
 
 Func Render_DrawStaticScene()
-    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Then
+    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or _
+            $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Or _
+            $g_tEngine[$ENGINE_STATIC_PROF_X] <> Int($g_tScene[$SCENE_PROF_X]) Or _
+            $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Then
         Render_RebuildStaticScene()
     EndIf
 
@@ -3852,7 +3861,6 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Local $iTeacherCenterX = 0
     Local $iTeacherCenterY = 0
     Render_GetTeacherSpriteCenterScreen($iTeacherCenterX, $iTeacherCenterY)
-
     Local $iCameraX = Render_GetSnappedCameraX()
     Local $iCameraY = Render_GetSnappedCameraY()
     If $g_hActiveRoomMaskedWallBitmap <> 0 And _
