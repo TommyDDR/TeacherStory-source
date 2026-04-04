@@ -396,8 +396,12 @@ Global $g_iHudSelectedIndex = -1
 Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
+Global $g_aHudGlowKernelSoft[0][6]
+Global $g_aHudGlowKernelStrong[0][6]
 Global $g_aJamesGlowBitmap[36][$JAMES_GLOW_MAX_FRAMES]
 Global $g_aJamesGlowFlipBitmap[36][$JAMES_GLOW_MAX_FRAMES]
+Global $g_aJamesGlowKernel[0][6]
+Global $g_iJamesGlowKernelColorRGB = -1
 Global $g_hRoomPlanOutsideCacheBitmap = 0
 Global $g_hRoomPlanOutsideCacheGraphics = 0
 Global $g_iRoomPlanOutsideCacheCameraX = -100000
@@ -432,6 +436,8 @@ Global $g_iRoomPlanOtherBackCacheCameraX = -100000
 Global $g_iRoomPlanOtherBackCacheCameraY = -100000
 Global $g_hRoomMaskImage = 0
 Global $g_aRoomMaskAlphaProc = 0
+Global $g_aMemsetProc = 0
+Global $g_aGlowApplyProc = 0
 Global $g_hActiveRoomMaskedWallBitmap = 0
 Global $g_iActiveRoomMaskedWallClassroom = -1
 Global $g_iActiveRoomMaskedWallTeacherCenterX = -100000
@@ -646,7 +652,6 @@ Func Game_ShowLoadingScreen()
         $iTextY = Int(($g_tEngine[$ENGINE_LOGICAL_HEIGHT] - ($g_iBitmapFontLineHeight * $iScale)) / 2)
         Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLoading, $iTextX, $iTextY, $iScale, -1, 0xFFFFFFFF)
     EndIf
-
     Render_Present()
 EndFunc
 
@@ -959,28 +964,6 @@ Func Render_LoadImage($sPath)
     Return $hImage
 EndFunc
 
-Func Render_LoadImageAbsolute($sFullPath)
-    If $sFullPath = "" Or Not FileExists($sFullPath) Then
-        Return 0
-    EndIf
-
-    Local $hImage = _GDIPlus_ImageLoadFromFile($sFullPath)
-    If $hImage = 0 Then
-        Return 0
-    EndIf
-
-    Return $hImage
-EndFunc
-
-Func Render_SaveBitmapToFile($hBitmap, $sFullPath)
-    If $hBitmap = 0 Or $sFullPath = "" Then
-        Return False
-    EndIf
-
-    Local $iSaved = _GDIPlus_ImageSaveToFile($hBitmap, $sFullPath)
-    Return ($iSaved = 1)
-EndFunc
-
 Func Render_LoadBitmapFont()
     Render_DisposeBitmapFont()
 
@@ -1151,28 +1134,6 @@ Func Render_GetBitmapFontImageForColor($iColor = 0xFFFFFFFF)
     $g_aBitmapFontTintColors[$iNewIndex] = $iColor
     $g_aBitmapFontTintImages[$iNewIndex] = $hTintedBitmap
     Return $hTintedBitmap
-EndFunc
-
-Func Render_GetCacheDir($sSubDir = "")
-    Local $sCacheDir = @ScriptDir & "\..\\cache"
-    If $sSubDir <> "" Then
-        $sCacheDir &= "\" & $sSubDir
-    EndIf
-    Return $sCacheDir
-EndFunc
-
-Func Render_EnsureCacheDir($sSubDir = "")
-    Local $sBaseDir = Render_GetCacheDir()
-    If Not FileExists($sBaseDir) Then
-        DirCreate($sBaseDir)
-    EndIf
-
-    Local $sTargetDir = Render_GetCacheDir($sSubDir)
-    If FileExists($sTargetDir) Then
-        Return True
-    EndIf
-    DirCreate($sTargetDir)
-    Return FileExists($sTargetDir)
 EndFunc
 
 Func Render_LoadWallReflectionAsset($iBaseAsset, $sPath)
@@ -1436,8 +1397,300 @@ Func Render_SetGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $iRin
     $aKernelOffsets[$iKernelIndex][5] = $iAlpha
 EndFunc
 
-Func Render_SetHudGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $bSelected)
-    Render_SetGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, 0xFFEF7C, $bSelected)
+Func Render_BuildGlowKernelOffsets($iRadius, $iGlowColorRGB, $bSelected)
+    Local $aKernelOffsets[0][6]
+
+    For $iOffsetY = -$iRadius To $iRadius
+        For $iOffsetX = -$iRadius To $iRadius
+            If $iOffsetX = 0 And $iOffsetY = 0 Then
+                ContinueLoop
+            EndIf
+
+            Local $fDistance = Sqrt(($iOffsetX * $iOffsetX) + ($iOffsetY * $iOffsetY))
+            If $fDistance > $iRadius Then
+                ContinueLoop
+            EndIf
+
+            ReDim $aKernelOffsets[UBound($aKernelOffsets) + 1][6]
+            Local $iKernelIndex = UBound($aKernelOffsets) - 1
+            Local $iRing = Ceiling($fDistance)
+            If $iRing < 1 Then
+                $iRing = 1
+            ElseIf $iRing > $iRadius Then
+                $iRing = $iRadius
+            EndIf
+
+            $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
+            $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
+            Render_SetGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, $iGlowColorRGB, $bSelected)
+        Next
+    Next
+
+    Return $aKernelOffsets
+EndFunc
+
+Func Render_GetHudGlowKernel($bSelected)
+    If $bSelected Then
+        If UBound($g_aHudGlowKernelStrong, 1) = 0 Then
+            $g_aHudGlowKernelStrong = Render_BuildGlowKernelOffsets(Render_GetHudGlowRingCount(True), 0xFFEF7C, True)
+        EndIf
+        Return $g_aHudGlowKernelStrong
+    EndIf
+
+    If UBound($g_aHudGlowKernelSoft, 1) = 0 Then
+        $g_aHudGlowKernelSoft = Render_BuildGlowKernelOffsets(Render_GetHudGlowRingCount(False), 0xFFEF7C, False)
+    EndIf
+    Return $g_aHudGlowKernelSoft
+EndFunc
+
+Func Render_GetJamesGlowKernel($iGlowColorRGB)
+    If UBound($g_aJamesGlowKernel, 1) = 0 Or $g_iJamesGlowKernelColorRGB <> $iGlowColorRGB Then
+        $g_aJamesGlowKernel = Render_BuildGlowKernelOffsets($JAMES_GLOW_RING_COUNT, $iGlowColorRGB, True)
+        $g_iJamesGlowKernelColorRGB = $iGlowColorRGB
+    EndIf
+    Return $g_aJamesGlowKernel
+EndFunc
+
+Func Render_GetMemsetProc()
+    Local $bProc
+    If @AutoItX64 Then
+        $bProc = Binary("0x574889CF4889D131C0F3AA5FC3")
+    Else
+        $bProc = Binary("0x578B7C24088B4C240C31C0F3AA5FC20800")
+    EndIf
+
+    Local $iLength = BinaryLen($bProc)
+    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, "dword", 0x1000, "dword", 0x0040)
+    If @error Or Not IsArray($aProc) Or $aProc[0] = 0 Then
+        Return 0
+    EndIf
+
+    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
+    DllStructSetData($tProc, 1, $bProc)
+    Return $aProc
+EndFunc
+
+Func Render_EnsureMemsetProc()
+    If IsArray($g_aMemsetProc) And UBound($g_aMemsetProc) > 0 And $g_aMemsetProc[0] <> 0 Then
+        Return True
+    EndIf
+
+    $g_aMemsetProc = Render_GetMemsetProc()
+    Return (IsArray($g_aMemsetProc) And UBound($g_aMemsetProc) > 0 And $g_aMemsetProc[0] <> 0)
+EndFunc
+
+Func Render_ReleaseMemsetProc()
+    If IsArray($g_aMemsetProc) And UBound($g_aMemsetProc) > 0 And $g_aMemsetProc[0] <> 0 Then
+        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_aMemsetProc[0], "ulong_ptr", 0, "dword", 0x4000)
+        $g_aMemsetProc = 0
+    EndIf
+EndFunc
+
+Func Render_GetGlowApplyProc()
+    Local $bProc
+    If @AutoItX64 Then
+        $bProc = Binary("0x4885c90f84490100004c8b014889ca4d85c00f843a01000048837914000f842f01000048837934000f84240100008b411085c00f841c01000041545531ed575631f6538b42088b490c480fafc585c90f84f10000000f1f00bb030000004531d2498d3c00eb1a662e0f1f8400000000004183c20183c3044139ca0f83a800000089d80fb604073b423072e5448b5a2c4585db74dc4531c9660f1f840000000000488b42344e8d04c88b4228450fbf20428d0c104401e13b4a207351450fbf600201f04401e03b42247342448b621c48984863c9490fafc4488d048848034214410fb648073848037323410fb648048808410fb64805884801410fb64806884802410fb64807884803448b5a2c4983c1014539d9728b8b4a0c4183c20183c3044139ca0f8258ffffff83c6013b721073168b42084883c5014c8b02480fafc585c90f8512ffffff5bb8010000005e5f5d415cc331c0c3b801000000c3")
+    Else
+        $bProc = Binary("0x5557565383ec0c8b7c242085ff0f842b0100008b0785c00f84210100008b5f1085db0f84160100008b4f2c85c90f840b0100008b570c85d20f84f10000008b4f08c7442404000000008b5424040faf570485c90f84d60000008db4260000000031f601c2eb152e8db42600000000669083c60139ce0f83940000000fb644b2033b472872eb8b472489042485c074e18954240831db8d76008b472c8d0cd88b47200fbf298d143001ea3b571873458b6c240401e80fbf690201e83b471c73340faf47148d04900347100fb6510738500373210fb6510488100fb651058850010fb651068850020fb651078850038b47248904248b042483c30139c3729b8b4f0883c6018b54240839ce0f826cffffff83442404018b4424043b470c73128b5424048b070faf570485c90f8531ffffff83c40cb8010000005b5e5f5dc2040083c40c31c05b5e5f5dc20400")
+    EndIf
+
+    Local $iLength = BinaryLen($bProc)
+    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, "dword", 0x1000, "dword", 0x0040)
+    If @error Or Not IsArray($aProc) Or $aProc[0] = 0 Then
+        Return 0
+    EndIf
+
+    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
+    DllStructSetData($tProc, 1, $bProc)
+    Return $aProc
+EndFunc
+
+Func Render_EnsureGlowApplyProc()
+    If IsArray($g_aGlowApplyProc) And UBound($g_aGlowApplyProc) > 0 And $g_aGlowApplyProc[0] <> 0 Then
+        Return True
+    EndIf
+
+    $g_aGlowApplyProc = Render_GetGlowApplyProc()
+    Return (IsArray($g_aGlowApplyProc) And UBound($g_aGlowApplyProc) > 0 And $g_aGlowApplyProc[0] <> 0)
+EndFunc
+
+Func Render_ReleaseGlowApplyProc()
+    If IsArray($g_aGlowApplyProc) And UBound($g_aGlowApplyProc) > 0 And $g_aGlowApplyProc[0] <> 0 Then
+        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_aGlowApplyProc[0], "ulong_ptr", 0, "dword", 0x4000)
+        $g_aGlowApplyProc = 0
+    EndIf
+EndFunc
+
+Func Render_CreateGlowKernelBuffer(ByRef $aKernelOffsets)
+    Local $iKernelCount = UBound($aKernelOffsets, 1)
+    If $iKernelCount < 1 Then
+        Return 0
+    EndIf
+
+    Local $tKernel = DllStructCreate("byte[" & ($iKernelCount * 8) & "]")
+    If @error Then
+        Return 0
+    EndIf
+
+    For $i = 0 To $iKernelCount - 1
+        Local $iOffset = ($i * 8) + 1
+        DllStructSetData($tKernel, 1, BitAND($aKernelOffsets[$i][0], 0xFF), $iOffset)
+        DllStructSetData($tKernel, 1, BitAND(BitShift($aKernelOffsets[$i][0], 8), 0xFF), $iOffset + 1)
+        DllStructSetData($tKernel, 1, BitAND($aKernelOffsets[$i][1], 0xFF), $iOffset + 2)
+        DllStructSetData($tKernel, 1, BitAND(BitShift($aKernelOffsets[$i][1], 8), 0xFF), $iOffset + 3)
+        DllStructSetData($tKernel, 1, $aKernelOffsets[$i][2], $iOffset + 4)
+        DllStructSetData($tKernel, 1, $aKernelOffsets[$i][3], $iOffset + 5)
+        DllStructSetData($tKernel, 1, $aKernelOffsets[$i][4], $iOffset + 6)
+        DllStructSetData($tKernel, 1, $aKernelOffsets[$i][5], $iOffset + 7)
+    Next
+
+    Return $tKernel
+EndFunc
+
+Func Render_ApplyGlowKernelNative($pSourceScan0, $iSourceStride, $iSourceWidth, $iSourceHeight, $pGlowScan0, $iGlowStride, $iGlowWidth, $iGlowHeight, $iPadding, ByRef $aKernelOffsets, $iAlphaThreshold)
+    If Not Render_EnsureGlowApplyProc() Then
+        Return False
+    EndIf
+
+    Local $tKernel = Render_CreateGlowKernelBuffer($aKernelOffsets)
+    If Not IsDllStruct($tKernel) Then
+        Return False
+    EndIf
+
+    Local $tParams = DllStructCreate("align 1;" & _
+            "ptr Source;" & _
+            "dword SourceStride;" & _
+            "dword SourceWidth;" & _
+            "dword SourceHeight;" & _
+            "ptr Dest;" & _
+            "dword DestStride;" & _
+            "dword DestWidth;" & _
+            "dword DestHeight;" & _
+            "int Padding;" & _
+            "dword KernelCount;" & _
+            "dword AlphaThreshold;" & _
+            "ptr Kernel")
+    If @error Then
+        Return False
+    EndIf
+
+    DllStructSetData($tParams, "Source", $pSourceScan0)
+    DllStructSetData($tParams, "SourceStride", $iSourceStride)
+    DllStructSetData($tParams, "SourceWidth", $iSourceWidth)
+    DllStructSetData($tParams, "SourceHeight", $iSourceHeight)
+    DllStructSetData($tParams, "Dest", $pGlowScan0)
+    DllStructSetData($tParams, "DestStride", $iGlowStride)
+    DllStructSetData($tParams, "DestWidth", $iGlowWidth)
+    DllStructSetData($tParams, "DestHeight", $iGlowHeight)
+    DllStructSetData($tParams, "Padding", $iPadding)
+    DllStructSetData($tParams, "KernelCount", UBound($aKernelOffsets, 1))
+    DllStructSetData($tParams, "AlphaThreshold", $iAlphaThreshold)
+    DllStructSetData($tParams, "Kernel", DllStructGetPtr($tKernel))
+
+    Local $aResult = DllCallAddress("uint", $g_aGlowApplyProc[0], "ptr", DllStructGetPtr($tParams))
+    If @error Or Not IsArray($aResult) Then
+        Return False
+    EndIf
+
+    Return ($aResult[0] <> 0)
+EndFunc
+
+Func Render_ZeroMemory($pMemory, $iByteCount)
+    If $pMemory = 0 Or $iByteCount < 1 Then
+        Return
+    EndIf
+
+    If Render_EnsureMemsetProc() Then
+        DllCallAddress("none", $g_aMemsetProc[0], "ptr", $pMemory, "ulong_ptr", $iByteCount)
+        Return
+    EndIf
+
+    Local $tBuffer = DllStructCreate("byte[" & $iByteCount & "]", $pMemory)
+    For $iByte = 1 To $iByteCount
+        DllStructSetData($tBuffer, 1, 0, $iByte)
+    Next
+EndFunc
+
+Func Render_CreateGlowBitmapFromSource($hSourceBitmap, ByRef $aKernelOffsets, $iPadding, $iAlphaThreshold = 24)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iSourceWidth = _GDIPlus_ImageGetWidth($hSourceBitmap)
+    Local $iSourceHeight = _GDIPlus_ImageGetHeight($hSourceBitmap)
+    If $iSourceWidth < 1 Or $iSourceHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $iGlowWidth = $iSourceWidth + ($iPadding * 2)
+    Local $iGlowHeight = $iSourceHeight + ($iPadding * 2)
+    Local $hGlowBitmap = _GDIPlus_BitmapCreateFromScan0($iGlowWidth, $iGlowHeight)
+    If $hGlowBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $tSourceData, $tGlowData
+    $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iSourceWidth, $iSourceHeight, $tSourceData, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapDispose($hGlowBitmap)
+        Return 0
+    EndIf
+
+    $tGlowData = _GDIPlus_BitmapLockBits($hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, $tGlowData, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
+        _GDIPlus_BitmapDispose($hGlowBitmap)
+        Return 0
+    EndIf
+
+    Local $iSourceStride = Abs(DllStructGetData($tSourceData, "Stride"))
+    Local $iGlowStride = Abs(DllStructGetData($tGlowData, "Stride"))
+    Local $pSourceScan0 = DllStructGetData($tSourceData, "Scan0")
+    Local $pGlowScan0 = DllStructGetData($tGlowData, "Scan0")
+    Render_ZeroMemory($pGlowScan0, $iGlowStride * $iGlowHeight)
+    If Not Render_ApplyGlowKernelNative($pSourceScan0, $iSourceStride, $iSourceWidth, $iSourceHeight, $pGlowScan0, $iGlowStride, $iGlowWidth, $iGlowHeight, $iPadding, $aKernelOffsets, $iAlphaThreshold) Then
+        Local $tSourceBuffer = DllStructCreate("byte[" & ($iSourceStride * $iSourceHeight) & "]", $pSourceScan0)
+        Local $tGlowBuffer = DllStructCreate("byte[" & ($iGlowStride * $iGlowHeight) & "]", $pGlowScan0)
+
+        For $y = 0 To $iSourceHeight - 1
+            Local $iSourceRow = ($y * $iSourceStride) + 1
+            For $x = 0 To $iSourceWidth - 1
+                Local $iSourcePixelIndex = $iSourceRow + ($x * 4)
+                Local $iAlpha = DllStructGetData($tSourceBuffer, 1, $iSourcePixelIndex + 3)
+                If $iAlpha < $iAlphaThreshold Then
+                    ContinueLoop
+                EndIf
+
+                For $iKernel = 0 To UBound($aKernelOffsets) - 1
+                    Local $iGlowX = $x + $iPadding + $aKernelOffsets[$iKernel][0]
+                    Local $iGlowY = $y + $iPadding + $aKernelOffsets[$iKernel][1]
+                    If $iGlowX < 0 Or $iGlowX >= $iGlowWidth Or $iGlowY < 0 Or $iGlowY >= $iGlowHeight Then
+                        ContinueLoop
+                    EndIf
+
+                    Local $iGlowAlpha = $aKernelOffsets[$iKernel][5]
+                    If $iGlowAlpha < 1 Then
+                        ContinueLoop
+                    EndIf
+
+                    Local $iGlowPixelIndex = ($iGlowY * $iGlowStride) + ($iGlowX * 4) + 1
+                    Local $iExistingAlpha = DllStructGetData($tGlowBuffer, 1, $iGlowPixelIndex + 3)
+                    If $iGlowAlpha <= $iExistingAlpha Then
+                        ContinueLoop
+                    EndIf
+
+                    DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][2], $iGlowPixelIndex)
+                    DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][3], $iGlowPixelIndex + 1)
+                    DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][4], $iGlowPixelIndex + 2)
+                    DllStructSetData($tGlowBuffer, 1, $iGlowAlpha, $iGlowPixelIndex + 3)
+                Next
+            Next
+        Next
+    EndIf
+
+    _GDIPlus_BitmapUnlockBits($hGlowBitmap, $tGlowData)
+    _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
+    Return $hGlowBitmap
 EndFunc
 
 Func Render_CreateHudGrayscaleBitmap($iAsset)
@@ -1485,118 +1738,11 @@ Func Render_CreateHudGlowBitmap($bSelected = False)
         Return 0
     EndIf
 
-    Local $iSourceWidth = _GDIPlus_ImageGetWidth($hSourceBitmap)
-    Local $iSourceHeight = _GDIPlus_ImageGetHeight($hSourceBitmap)
-    If $iSourceWidth < 1 Or $iSourceHeight < 1 Then
-        _GDIPlus_BitmapDispose($hSourceBitmap)
-        Return 0
-    EndIf
-
     Local $iRadius = Render_GetHudGlowRingCount($bSelected)
     ; Exact outer border: one pixel per defined ring, with no extra padding.
     Local $iPadding = $iRadius
-    Local $iGlowWidth = $iSourceWidth + ($iPadding * 2)
-    Local $iGlowHeight = $iSourceHeight + ($iPadding * 2)
-    Local $hGlowBitmap = _GDIPlus_BitmapCreateFromScan0($iGlowWidth, $iGlowHeight)
-    If $hGlowBitmap = 0 Then
-        _GDIPlus_BitmapDispose($hSourceBitmap)
-        Return 0
-    EndIf
-
-    Local $tSourceData, $tGlowData
-    $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iSourceWidth, $iSourceHeight, $tSourceData, $GDIP_PXF32ARGB)
-    If @error Then
-        _GDIPlus_BitmapDispose($hGlowBitmap)
-        _GDIPlus_BitmapDispose($hSourceBitmap)
-        Return 0
-    EndIf
-
-    $tGlowData = _GDIPlus_BitmapLockBits($hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, $tGlowData, $GDIP_PXF32ARGB)
-    If @error Then
-        _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
-        _GDIPlus_BitmapDispose($hGlowBitmap)
-        _GDIPlus_BitmapDispose($hSourceBitmap)
-        Return 0
-    EndIf
-
-    Local $iSourceStride = Abs(DllStructGetData($tSourceData, "Stride"))
-    Local $iGlowStride = Abs(DllStructGetData($tGlowData, "Stride"))
-    Local $pSourceScan0 = DllStructGetData($tSourceData, "Scan0")
-    Local $pGlowScan0 = DllStructGetData($tGlowData, "Scan0")
-    Local $tSourceBuffer = DllStructCreate("byte[" & ($iSourceStride * $iSourceHeight) & "]", $pSourceScan0)
-    Local $tGlowBuffer = DllStructCreate("byte[" & ($iGlowStride * $iGlowHeight) & "]", $pGlowScan0)
-    Local $aKernelOffsets[0][6]
-
-    For $iOffsetY = -$iRadius To $iRadius
-        For $iOffsetX = -$iRadius To $iRadius
-            If $iOffsetX = 0 And $iOffsetY = 0 Then
-                ContinueLoop
-            EndIf
-
-            Local $fDistance = Sqrt(($iOffsetX * $iOffsetX) + ($iOffsetY * $iOffsetY))
-            If $fDistance > $iRadius Then
-                ContinueLoop
-            EndIf
-
-            ReDim $aKernelOffsets[UBound($aKernelOffsets) + 1][6]
-            Local $iKernelIndex = UBound($aKernelOffsets) - 1
-            Local $iRing = Ceiling($fDistance)
-            If $iRing < 1 Then
-                $iRing = 1
-            ElseIf $iRing > $iRadius Then
-                $iRing = $iRadius
-            EndIf
-
-            $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
-            $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
-            Render_SetHudGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, $bSelected)
-        Next
-    Next
-
-    For $iByte = 1 To ($iGlowStride * $iGlowHeight)
-        DllStructSetData($tGlowBuffer, 1, 0, $iByte)
-    Next
-
-    For $y = 0 To $iSourceHeight - 1
-        Local $iSourceRow = ($y * $iSourceStride) + 1
-        For $x = 0 To $iSourceWidth - 1
-            Local $iSourcePixelIndex = $iSourceRow + ($x * 4)
-            Local $iAlpha = DllStructGetData($tSourceBuffer, 1, $iSourcePixelIndex + 3)
-            If $iAlpha < 24 Then
-                ContinueLoop
-            EndIf
-
-            For $iKernel = 0 To UBound($aKernelOffsets) - 1
-                Local $iGlowX = $x + $iPadding + $aKernelOffsets[$iKernel][0]
-                Local $iGlowY = $y + $iPadding + $aKernelOffsets[$iKernel][1]
-                If $iGlowX < 0 Or $iGlowX >= $iGlowWidth Or $iGlowY < 0 Or $iGlowY >= $iGlowHeight Then
-                    ContinueLoop
-                EndIf
-
-                ; Keep the source as a hard mask only. The glow must contain only the
-                ; configured rings with their exact alpha values, and nothing beyond.
-                Local $iGlowAlpha = $aKernelOffsets[$iKernel][5]
-                If $iGlowAlpha < 1 Then
-                    ContinueLoop
-                EndIf
-
-                Local $iGlowPixelIndex = ($iGlowY * $iGlowStride) + ($iGlowX * 4) + 1
-                Local $iExistingAlpha = DllStructGetData($tGlowBuffer, 1, $iGlowPixelIndex + 3)
-                If $iGlowAlpha <= $iExistingAlpha Then
-                    ContinueLoop
-                EndIf
-
-                ; 32bpp ARGB memory order is BGRA.
-                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][2], $iGlowPixelIndex)
-                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][3], $iGlowPixelIndex + 1)
-                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][4], $iGlowPixelIndex + 2)
-                DllStructSetData($tGlowBuffer, 1, $iGlowAlpha, $iGlowPixelIndex + 3)
-            Next
-        Next
-    Next
-
-    _GDIPlus_BitmapUnlockBits($hGlowBitmap, $tGlowData)
-    _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
+    Local $aKernelOffsets = Render_GetHudGlowKernel($bSelected)
+    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
 EndFunc
@@ -1669,111 +1815,10 @@ Func Render_CreateJamesGlowBitmap($hSourceBitmap, $iGlowColorRGB = $JAMES_GLOW_C
         Return 0
     EndIf
 
-    Local $iSourceWidth = _GDIPlus_ImageGetWidth($hSourceBitmap)
-    Local $iSourceHeight = _GDIPlus_ImageGetHeight($hSourceBitmap)
-    If $iSourceWidth < 1 Or $iSourceHeight < 1 Then
-        Return 0
-    EndIf
-
     Local $iRadius = $JAMES_GLOW_RING_COUNT
     Local $iPadding = $JAMES_GLOW_PADDING
-    Local $iGlowWidth = $iSourceWidth + ($iPadding * 2)
-    Local $iGlowHeight = $iSourceHeight + ($iPadding * 2)
-    Local $hGlowBitmap = _GDIPlus_BitmapCreateFromScan0($iGlowWidth, $iGlowHeight)
-    If $hGlowBitmap = 0 Then
-        Return 0
-    EndIf
-
-    Local $tSourceData, $tGlowData
-    $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iSourceWidth, $iSourceHeight, $tSourceData, $GDIP_PXF32ARGB)
-    If @error Then
-        _GDIPlus_BitmapDispose($hGlowBitmap)
-        Return 0
-    EndIf
-
-    $tGlowData = _GDIPlus_BitmapLockBits($hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, $tGlowData, $GDIP_PXF32ARGB)
-    If @error Then
-        _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
-        _GDIPlus_BitmapDispose($hGlowBitmap)
-        Return 0
-    EndIf
-
-    Local $iSourceStride = Abs(DllStructGetData($tSourceData, "Stride"))
-    Local $iGlowStride = Abs(DllStructGetData($tGlowData, "Stride"))
-    Local $pSourceScan0 = DllStructGetData($tSourceData, "Scan0")
-    Local $pGlowScan0 = DllStructGetData($tGlowData, "Scan0")
-    Local $tSourceBuffer = DllStructCreate("byte[" & ($iSourceStride * $iSourceHeight) & "]", $pSourceScan0)
-    Local $tGlowBuffer = DllStructCreate("byte[" & ($iGlowStride * $iGlowHeight) & "]", $pGlowScan0)
-    Local $aKernelOffsets[0][6]
-
-    For $iOffsetY = -$iRadius To $iRadius
-        For $iOffsetX = -$iRadius To $iRadius
-            If $iOffsetX = 0 And $iOffsetY = 0 Then
-                ContinueLoop
-            EndIf
-
-            Local $fDistance = Sqrt(($iOffsetX * $iOffsetX) + ($iOffsetY * $iOffsetY))
-            If $fDistance > $iRadius Then
-                ContinueLoop
-            EndIf
-
-            ReDim $aKernelOffsets[UBound($aKernelOffsets) + 1][6]
-            Local $iKernelIndex = UBound($aKernelOffsets) - 1
-            Local $iRing = Ceiling($fDistance)
-            If $iRing < 1 Then
-                $iRing = 1
-            ElseIf $iRing > $iRadius Then
-                $iRing = $iRadius
-            EndIf
-
-            $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
-            $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
-            Render_SetGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, $iGlowColorRGB, True)
-        Next
-    Next
-
-    For $iByte = 1 To ($iGlowStride * $iGlowHeight)
-        DllStructSetData($tGlowBuffer, 1, 0, $iByte)
-    Next
-
-    For $y = 0 To $iSourceHeight - 1
-        Local $iSourceRow = ($y * $iSourceStride) + 1
-        For $x = 0 To $iSourceWidth - 1
-            Local $iSourcePixelIndex = $iSourceRow + ($x * 4)
-            Local $iAlpha = DllStructGetData($tSourceBuffer, 1, $iSourcePixelIndex + 3)
-            If $iAlpha < 24 Then
-                ContinueLoop
-            EndIf
-
-            For $iKernel = 0 To UBound($aKernelOffsets) - 1
-                Local $iGlowX = $x + $iPadding + $aKernelOffsets[$iKernel][0]
-                Local $iGlowY = $y + $iPadding + $aKernelOffsets[$iKernel][1]
-                If $iGlowX < 0 Or $iGlowX >= $iGlowWidth Or $iGlowY < 0 Or $iGlowY >= $iGlowHeight Then
-                    ContinueLoop
-                EndIf
-
-                Local $iGlowAlpha = $aKernelOffsets[$iKernel][5]
-                If $iGlowAlpha < 1 Then
-                    ContinueLoop
-                EndIf
-
-                Local $iGlowPixelIndex = ($iGlowY * $iGlowStride) + ($iGlowX * 4) + 1
-                Local $iExistingAlpha = DllStructGetData($tGlowBuffer, 1, $iGlowPixelIndex + 3)
-                If $iGlowAlpha <= $iExistingAlpha Then
-                    ContinueLoop
-                EndIf
-
-                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][2], $iGlowPixelIndex)
-                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][3], $iGlowPixelIndex + 1)
-                DllStructSetData($tGlowBuffer, 1, $aKernelOffsets[$iKernel][4], $iGlowPixelIndex + 2)
-                DllStructSetData($tGlowBuffer, 1, $iGlowAlpha, $iGlowPixelIndex + 3)
-            Next
-        Next
-    Next
-
-    _GDIPlus_BitmapUnlockBits($hGlowBitmap, $tGlowData)
-    _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
-    Return $hGlowBitmap
+    Local $aKernelOffsets = Render_GetJamesGlowKernel($iGlowColorRGB)
+    Return Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
 EndFunc
 
 Func Render_DisposeTeacherGlowCache()
@@ -1789,51 +1834,6 @@ Func Render_DisposeTeacherGlowCache()
             EndIf
         Next
     Next
-EndFunc
-
-Func Render_GetTeacherGlowCacheDir()
-    Return Render_GetCacheDir("james_glow")
-EndFunc
-
-Func Render_EnsureTeacherGlowCacheDir()
-    Return Render_EnsureCacheDir("james_glow")
-EndFunc
-
-Func Render_GetStudentGlowCacheDir()
-    Return Render_GetCacheDir("student_glow")
-EndFunc
-
-Func Render_EnsureStudentGlowCacheDir()
-    Return Render_EnsureCacheDir("student_glow")
-EndFunc
-
-Func Render_ClearStudentGlowDiskCache()
-    Local $sCacheDir = Render_GetStudentGlowCacheDir()
-    If Not FileExists($sCacheDir) Then
-        Return
-    EndIf
-
-    FileDelete($sCacheDir & "\*")
-EndFunc
-
-Func Render_GetTeacherGlowCachePath($iAnim, $iFrame, $bFlipX = False)
-    Local $sSuffix = ""
-    If $bFlipX Then
-        $sSuffix = "_flip"
-    EndIf
-    Return Render_GetTeacherGlowCacheDir() & "\james_glow_" & $iAnim & "_" & $iFrame & $sSuffix & ".png"
-EndFunc
-
-Func Render_LoadTeacherGlowCacheBitmap($iAnim, $iFrame, $bFlipX = False)
-    Local $sCachePath = Render_GetTeacherGlowCachePath($iAnim, $iFrame, $bFlipX)
-    Return Render_LoadImageAbsolute($sCachePath)
-EndFunc
-
-Func Render_SaveTeacherGlowCacheBitmap($hBitmap, $iAnim, $iFrame, $bFlipX = False)
-    If Not Render_EnsureTeacherGlowCacheDir() Then
-        Return False
-    EndIf
-    Return Render_SaveBitmapToFile($hBitmap, Render_GetTeacherGlowCachePath($iAnim, $iFrame, $bFlipX))
 EndFunc
 
 Func Render_PrewarmTeacherGlowCache()
@@ -1852,21 +1852,6 @@ Func Render_PrewarmTeacherGlowCache()
         EndIf
 
         For $iFrame = 0 To $iFrameCount - 1
-            $g_aJamesGlowBitmap[$iAnim][$iFrame] = Render_LoadTeacherGlowCacheBitmap($iAnim, $iFrame, False)
-            $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = Render_LoadTeacherGlowCacheBitmap($iAnim, $iFrame, True)
-            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 And $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
-                ContinueLoop
-            EndIf
-
-            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
-                _GDIPlus_BitmapDispose($g_aJamesGlowBitmap[$iAnim][$iFrame])
-                $g_aJamesGlowBitmap[$iAnim][$iFrame] = 0
-            EndIf
-            If $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
-                _GDIPlus_BitmapDispose($g_aJamesGlowFlipBitmap[$iAnim][$iFrame])
-                $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = 0
-            EndIf
-
             Local $hFrameBitmap = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], $iFrame * $JAMES_FRAME_WIDTH, $iAnim * $JAMES_FRAME_HEIGHT, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
             If $hFrameBitmap = 0 Then
                 ContinueLoop
@@ -1874,11 +1859,7 @@ Func Render_PrewarmTeacherGlowCache()
 
             $g_aJamesGlowBitmap[$iAnim][$iFrame] = Render_CreateJamesGlowBitmap($hFrameBitmap)
             If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
-                Render_SaveTeacherGlowCacheBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame], $iAnim, $iFrame, False)
                 $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = Render_CreateMirroredBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame])
-                If $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
-                    Render_SaveTeacherGlowCacheBitmap($g_aJamesGlowFlipBitmap[$iAnim][$iFrame], $iAnim, $iFrame, True)
-                EndIf
             EndIf
             _GDIPlus_BitmapDispose($hFrameBitmap)
         Next
@@ -1948,7 +1929,6 @@ Func Data_LoadSkills($sPath)
 EndFunc
 
 Func Scene_BuildClassroom()
-    Render_ClearStudentGlowDiskCache()
     Scene_GenerateTables()
     Scene_GenerateStudents()
     Student_BuildTintLayers()
@@ -2312,13 +2292,7 @@ Func Student_RebuildCompositeCache()
     For $i = 0 To UBound($g_aStudents) - 1
         $g_aStudentCompositeLower[$i] = Student_CreateCompositeLowerBitmap($i)
         $g_aStudentCompositeUpper[$i] = Student_CreateCompositeUpperBitmap($i)
-        $g_aStudentGlowBitmap[$i] = Student_LoadGlowCacheBitmap($i)
-        If $g_aStudentGlowBitmap[$i] = 0 Then
-            $g_aStudentGlowBitmap[$i] = Student_CreateGlowBitmap($i)
-            If $g_aStudentGlowBitmap[$i] <> 0 Then
-                Student_SaveGlowCacheBitmap($i, $g_aStudentGlowBitmap[$i])
-            EndIf
-        EndIf
+        $g_aStudentGlowBitmap[$i] = Student_CreateGlowBitmap($i)
         $g_aStudentGlowActive[$i] = False
         $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
@@ -2374,29 +2348,6 @@ Func Student_CreateGlowBitmap($iIndex)
     Local $hGlowBitmap = Render_CreateJamesGlowBitmap($hSourceBitmap, $STUDENT_GLOW_COLOR_RGB)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
-EndFunc
-
-Func Student_GetGlowCacheId($iIndex)
-    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
-        Return "student_invalid"
-    EndIf
-
-    Return "student_" & $iIndex
-EndFunc
-
-Func Student_GetGlowCachePath($iIndex)
-    Return Render_GetStudentGlowCacheDir() & "\" & Student_GetGlowCacheId($iIndex) & ".png"
-EndFunc
-
-Func Student_LoadGlowCacheBitmap($iIndex)
-    Return Render_LoadImageAbsolute(Student_GetGlowCachePath($iIndex))
-EndFunc
-
-Func Student_SaveGlowCacheBitmap($iIndex, $hBitmap)
-    If Not Render_EnsureStudentGlowCacheDir() Then
-        Return False
-    EndIf
-    Return Render_SaveBitmapToFile($hBitmap, Student_GetGlowCachePath($iIndex))
 EndFunc
 
 Func Student_ShouldGlow($iIndex)
@@ -5544,54 +5495,16 @@ Func Render_PrewarmHudEffectCaches()
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_TWINOIDE)
 EndFunc
 
-Func Render_GetHudGlowCacheDir()
-    Return Render_GetCacheDir("hud_glow")
-EndFunc
-
-Func Render_EnsureHudGlowCacheDir()
-    Return Render_EnsureCacheDir("hud_glow")
-EndFunc
-
-Func Render_GetHudGlowCachePath($bSelected)
-    If $bSelected Then
-        Return Render_GetHudGlowCacheDir() & "\hud_glow_selected.png"
-    EndIf
-    Return Render_GetHudGlowCacheDir() & "\hud_glow_hover.png"
-EndFunc
-
-Func Render_LoadHudGlowCacheBitmap($bSelected)
-    Return Render_LoadImageAbsolute(Render_GetHudGlowCachePath($bSelected))
-EndFunc
-
-Func Render_SaveHudGlowCacheBitmap($hBitmap, $bSelected)
-    If Not Render_EnsureHudGlowCacheDir() Then
-        Return False
-    EndIf
-    Return Render_SaveBitmapToFile($hBitmap, Render_GetHudGlowCachePath($bSelected))
-EndFunc
-
 Func Render_GetHudGlowAsset($bSelected)
     If $bSelected Then
         If $g_hHudGlowStrongBitmap = 0 Then
-            $g_hHudGlowStrongBitmap = Render_LoadHudGlowCacheBitmap(True)
-        EndIf
-        If $g_hHudGlowStrongBitmap = 0 Then
             $g_hHudGlowStrongBitmap = Render_CreateHudGlowBitmap(True)
-            If $g_hHudGlowStrongBitmap <> 0 Then
-                Render_SaveHudGlowCacheBitmap($g_hHudGlowStrongBitmap, True)
-            EndIf
         EndIf
         Return $g_hHudGlowStrongBitmap
     EndIf
 
     If $g_hHudGlowSoftBitmap = 0 Then
-        $g_hHudGlowSoftBitmap = Render_LoadHudGlowCacheBitmap(False)
-    EndIf
-    If $g_hHudGlowSoftBitmap = 0 Then
         $g_hHudGlowSoftBitmap = Render_CreateHudGlowBitmap(False)
-        If $g_hHudGlowSoftBitmap <> 0 Then
-            Render_SaveHudGlowCacheBitmap($g_hHudGlowSoftBitmap, False)
-        EndIf
     EndIf
     Return $g_hHudGlowSoftBitmap
 EndFunc
@@ -6627,6 +6540,8 @@ Func Game_Shutdown()
     Render_DisposeRoomPlanOutsideCache()
     Render_DisposeActiveRoomMaskedWallCache()
     Render_ReleaseAlphaProc()
+    Render_ReleaseGlowApplyProc()
+    Render_ReleaseMemsetProc()
     Render_DisposeBitmapFont()
 
     For $i = 0 To UBound($g_aFonts) - 1
