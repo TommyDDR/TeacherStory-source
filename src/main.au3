@@ -52,6 +52,10 @@ Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
+Global Const $FPS_WATCHDOG_THRESHOLD = 120
+Global Const $FPS_WATCHDOG_TRIGGER_MS = 2500
+Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
+Global Const $FPS_WATCHDOG_COLOR = 0xFFFF4040
 Global $tempMoveX = 18
 Global $tempMoveY = 312
 
@@ -75,6 +79,8 @@ Global Enum _
     $ENGINE_FRAME_COUNTER, _
     $ENGINE_FPS_TIMER, _
     $ENGINE_LAST_FPS, _
+    $ENGINE_FPS_WATCHDOG_LOW_MS, _
+    $ENGINE_FPS_WATCHDOG_ACTIVE, _
     $ENGINE_MOUSE_X, _
     $ENGINE_MOUSE_Y, _
     $ENGINE_MOUSE_LEFT_DOWN, _
@@ -487,6 +493,9 @@ Func Engine_CreateState()
     $tState[$ENGINE_RUNNING] = True
     $tState[$ENGINE_FRAME_TIMER] = TimerInit()
     $tState[$ENGINE_FPS_TIMER] = TimerInit()
+    $tState[$ENGINE_LAST_FPS] = 0
+    $tState[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
+    $tState[$ENGINE_FPS_WATCHDOG_ACTIVE] = False
     $tState[$ENGINE_HOVER_STUDENT] = -1
     $tState[$ENGINE_DETAIL_STUDENT] = -1
     $tState[$ENGINE_HUD_TOP] = $tState[$ENGINE_LOGICAL_HEIGHT] - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE)
@@ -622,6 +631,8 @@ Func Game_Init()
     $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
     $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
     $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
+    $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
+    $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = False
     Render_RebuildStaticScene()
 EndFunc
 
@@ -3185,9 +3196,26 @@ Func Game_Update()
         $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
     EndIf
 
+    Engine_UpdateFpsWatchdog()
+
     Teacher_Update()
     Camera_Update()
     Skills_EnsureTurnHand()
+EndFunc
+
+Func Engine_UpdateFpsWatchdog()
+    Local $iLastFps = $g_tEngine[$ENGINE_LAST_FPS]
+    If $iLastFps <= 0 Then
+        Return
+    EndIf
+
+    If $iLastFps < $FPS_WATCHDOG_THRESHOLD Then
+        $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] += $g_tEngine[$ENGINE_DELTA_MS]
+    Else
+        $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
+    EndIf
+
+    $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = ($g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] >= $FPS_WATCHDOG_TRIGGER_MS)
 EndFunc
 
 Func Teacher_Update()
@@ -3375,8 +3403,25 @@ Func Render_Frame()
     Render_DrawScene()
     Render_DrawHud()
     Render_DrawOverlays()
+    Render_DrawFpsWatchdog()
     Render_Present()
     Show_Fps()
+EndFunc
+
+Func Render_DrawFpsWatchdog()
+    If Not $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] Then
+        Return
+    EndIf
+
+    Local $iScale = 2
+    Local $iTextWidth = Render_MeasureBitmapFontTextWidth($FPS_WATCHDOG_TEXT, $iScale)
+    Local $iX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTextWidth - 8
+    Local $iY = 8
+    If $iX < 0 Then
+        $iX = 0
+    EndIf
+
+    Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $FPS_WATCHDOG_TEXT, $iX, $iY, $iScale, -1, $FPS_WATCHDOG_COLOR)
 EndFunc
 
 Func Show_Fps()
