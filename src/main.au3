@@ -6565,6 +6565,7 @@ Func Save_EnsureSchema()
             "skill_count INTEGER NOT NULL, " & _
             "hp INTEGER NOT NULL, " & _
             "hp_max INTEGER NOT NULL, " & _
+            "prof_glow_active INTEGER NOT NULL DEFAULT 0, " & _
             "pill_count INTEGER NOT NULL DEFAULT 0, " & _
             "turn_elapsed INTEGER NOT NULL, " & _
             "turn_max INTEGER NOT NULL, " & _
@@ -6656,7 +6657,7 @@ EndFunc
 Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, prof_glow_active, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -6670,17 +6671,18 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[1])
     $g_tScene[$SCENE_PROF_HP] = Number($aRow[2])
     $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[4])
-    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[5])
-    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[6])
-    $g_tScene[$SCENE_PROF_X] = Number($aRow[7])
-    $g_tScene[$SCENE_PROF_Y] = Number($aRow[8])
-    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[9])
-    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[10])
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[11])
-    Save_ParseIntList($aRow[12], $g_aProfSkillUnlocked, 7, 0)
-    Save_ParseIntList($aRow[13], $g_aProfTurnSkills, 3, -1)
-    Save_ParseIntList($aRow[14], $g_aProfCollectibles, 8, 0)
+    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[4]) <> 0)
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[5])
+    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[6])
+    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[7])
+    $g_tScene[$SCENE_PROF_X] = Number($aRow[8])
+    $g_tScene[$SCENE_PROF_Y] = Number($aRow[9])
+    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[10])
+    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[11])
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[12])
+    Save_ParseIntList($aRow[13], $g_aProfSkillUnlocked, 7, 0)
+    Save_ParseIntList($aRow[14], $g_aProfTurnSkills, 3, -1)
+    Save_ParseIntList($aRow[15], $g_aProfCollectibles, 8, 0)
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
         Skills_ResetUnlockedDefaults()
@@ -6783,8 +6785,8 @@ Func Save_SaveTeacherState()
     Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
     Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
-            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, prof_glow_active, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
+            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & _
             Int($g_tScene[$SCENE_TURN_ELAPSED]) & ", " & Int($g_tScene[$SCENE_TURN_MAX]) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
             Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
