@@ -428,6 +428,14 @@ Global $g_hRoomPlanOtherBackCacheBitmap = 0
 Global $g_hRoomPlanOtherBackCacheGraphics = 0
 Global $g_iRoomPlanOtherBackCacheCameraX = -100000
 Global $g_iRoomPlanOtherBackCacheCameraY = -100000
+Global $g_hRoomMaskImage = 0
+Global $g_aRoomMaskAlphaProc = 0
+Global $g_hActiveRoomMaskedWallBitmap = 0
+Global $g_iActiveRoomMaskedWallClassroom = -1
+Global $g_iActiveRoomMaskedWallTeacherCenterX = -100000
+Global $g_iActiveRoomMaskedWallTeacherCenterY = -100000
+Global $g_iActiveRoomMaskedWallCameraX = -100000
+Global $g_iActiveRoomMaskedWallCameraY = -100000
 
 Global Const $STUDENT_COMPOSITE_LEFT = -4
 Global Const $STUDENT_COMPOSITE_TOP = -6
@@ -930,6 +938,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_SKILL_5] = Render_LoadImage("assets/images/skills/5.png")
     $g_aAssets[$ASSET_SKILL_6] = Render_LoadImage("assets/images/skills/6.png")
     $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/add.png")
+    $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
 Func Render_LoadImage($sPath)
@@ -3685,6 +3694,260 @@ Func Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
     Return $g_hRoomPlanRoom4CacheBitmap
 EndFunc
 
+Func Render_DisposeActiveRoomMaskedWallCache()
+    If $g_hActiveRoomMaskedWallBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hActiveRoomMaskedWallBitmap)
+        $g_hActiveRoomMaskedWallBitmap = 0
+    EndIf
+    $g_iActiveRoomMaskedWallClassroom = -1
+    $g_iActiveRoomMaskedWallTeacherCenterX = -100000
+    $g_iActiveRoomMaskedWallTeacherCenterY = -100000
+    $g_iActiveRoomMaskedWallCameraX = -100000
+    $g_iActiveRoomMaskedWallCameraY = -100000
+EndFunc
+
+Func Render_BitmapCreateBitmapWithAlpha($hBitmap, $hAlpha, $iChannel = 0)
+    Local $hGraphics = 0
+    Local $hBmp[2]
+    Local $tData[2] = [$GDIP_ILMWRITE, $GDIP_ILMREAD]
+    Local $aSizeBitmap = _GDIPlus_ImageGetDimension($hBitmap)
+    Local $aSizeAlpha = _GDIPlus_ImageGetDimension($hAlpha)
+
+    If @error Then
+        Return 0
+    EndIf
+
+    $hBmp[0] = _GDIPlus_BitmapCloneArea($hBitmap, 0, 0, $aSizeBitmap[0], $aSizeBitmap[1], $GDIP_PXF32ARGB)
+    If $hBmp[0] = 0 Then
+        Return 0
+    EndIf
+
+    If $aSizeBitmap[0] = $aSizeAlpha[0] And $aSizeBitmap[1] = $aSizeAlpha[1] Then
+        $hBmp[1] = $hAlpha
+    Else
+        $hBmp[1] = _GDIPlus_BitmapCreateFromScan0($aSizeBitmap[0], $aSizeBitmap[1], $GDIP_PXF32ARGB)
+        If $hBmp[1] = 0 Then
+            _GDIPlus_BitmapDispose($hBmp[0])
+            Return 0
+        EndIf
+        $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBmp[1])
+        If $hGraphics = 0 Then
+            _GDIPlus_BitmapDispose($hBmp[1])
+            _GDIPlus_BitmapDispose($hBmp[0])
+            Return 0
+        EndIf
+        _GDIPlus_GraphicsClear($hGraphics, 0)
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hAlpha, 0, 0, $aSizeBitmap[0], $aSizeBitmap[1])
+        _GDIPlus_GraphicsDispose($hGraphics)
+    EndIf
+
+    If $iChannel < 0 Or $iChannel > 3 Then
+        $iChannel = 0
+    EndIf
+
+    For $i = 0 To 1
+        $tData[$i] = _GDIPlus_BitmapLockBits($hBmp[$i], 0, 0, $aSizeBitmap[0], $aSizeBitmap[1], $tData[$i], $GDIP_PXF32ARGB)
+        If @error Then
+            If $i = 1 Then
+                _GDIPlus_BitmapUnlockBits($hBmp[0], $tData[0])
+            EndIf
+            If $hBmp[1] <> $hAlpha And $hBmp[1] <> 0 Then
+                _GDIPlus_BitmapDispose($hBmp[1])
+            EndIf
+            _GDIPlus_BitmapDispose($hBmp[0])
+            Return 0
+        EndIf
+    Next
+
+    DllCallAddress("uint", $g_aRoomMaskAlphaProc[0], "ptr", $tData[0].Scan0, "ptr", $tData[1].Scan0, "uint", $aSizeBitmap[0] * $aSizeBitmap[1], "uint", $iChannel)
+
+    For $i = 0 To 1
+        _GDIPlus_BitmapUnlockBits($hBmp[$i], $tData[$i])
+    Next
+
+    If $hBmp[1] <> $hAlpha Then
+        _GDIPlus_BitmapDispose($hBmp[1])
+    EndIf
+
+    Return $hBmp[0]
+EndFunc
+
+Func Render_GetAlphaProc()
+    Local $bProc
+    If @AutoItX64 Then
+        $bProc = Binary("0x48894C240848895424104C894424184C894C24205541574831C0505050504883EC2848837C24600074054831C0EB0748C7C0010000004821C00F858100000048837C24680074054831C0EB0748C7C0010000004821C07555837C24700074054831C0EB0748C7C0010000004821C0752A4C637C24784D21FF7C0D4C637C24784983FF037F02EB0948C7C001000000EB034831C04821C07502EB0948C7C001000000EB034831C04821C07502EB0948C7C001000000EB034831C04821C07502EB0948C7C001000000EB034831C04821C0740B4831C04863C0E9950000004C8B7C24604983C7034C897C24284C8B7C246848634424784929C74983C7034C897C243048C7442438000000004C637C247049FFCF4C3B7C24387C4A488B6C24284C0FB67D00488B6C2430480FB645004C0FAFF84C89F848C7C1FF000000489948F7F94989C74C89F850488B6C24305888450048834424280448834424300448FF44243871A748C7C0010000004863C0EB034831C04883C448415F5DC3")
+    Else
+        $bProc = Binary("0x555331C0505050837C241800740431C0EB05B80100000021C07568837C241C00740431C0EB05B80100000021C07545837C242000740431C0EB05B80100000021C075228B5C242421DB7C0B8B5C242483FB037F02EB07B801000000EB0231C021C07502EB07B801000000EB0231C021C07502EB07B801000000EB0231C021C07502EB07B801000000EB0231C021C0740431C0EB6B8B5C241883C303891C248B5C241C2B5C242483C303895C2404C7442408000000008B5C24204B3B5C24087C368B2C240FB65D008B6C24040FB645000FAFD889D8B9FF00000099F7F989C3538B6C240458884500830424048344240404FF44240871BFB801000000EB0231C083C40C5B5DC21000")
+    EndIf
+
+    Local $iLength = BinaryLen($bProc)
+    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, "dword", 0x1000, "dword", 0x0040)
+    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
+    DllStructSetData($tProc, 1, $bProc)
+
+    Return $aProc
+EndFunc
+
+Func Render_ReleaseAlphaProc()
+    If IsArray($g_aRoomMaskAlphaProc) And UBound($g_aRoomMaskAlphaProc) > 0 And $g_aRoomMaskAlphaProc[0] <> 0 Then
+        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_aRoomMaskAlphaProc[0], "ulong_ptr", 0, "dword", 0x4000)
+        $g_aRoomMaskAlphaProc = 0
+    EndIf
+EndFunc
+
+Func Render_EnsureAlphaProc()
+    If IsArray($g_aRoomMaskAlphaProc) And UBound($g_aRoomMaskAlphaProc) > 0 And $g_aRoomMaskAlphaProc[0] <> 0 Then
+        Return True
+    EndIf
+    $g_aRoomMaskAlphaProc = Render_GetAlphaProc()
+    Return (IsArray($g_aRoomMaskAlphaProc) And UBound($g_aRoomMaskAlphaProc) > 0 And $g_aRoomMaskAlphaProc[0] <> 0)
+EndFunc
+
+Func Render_GetTeacherSpriteCenterScreen(ByRef $iCenterX, ByRef $iCenterY)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
+    Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
+
+    $iCenterX = $iDstX + Int($iDstWidth / 2)
+    $iCenterY = $iDstY + Int($iDstHeight / 2)
+EndFunc
+
+Func Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, ByRef $iAsset, ByRef $iWallWorldX, ByRef $iWallWorldY)
+    $iAsset = 0
+    $iWallWorldX = 0
+    $iWallWorldY = 0
+
+    Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+        Case 0
+            $iAsset = $ASSET_WALL_FRONT
+            $iWallWorldX = $iRoom1X + 6
+            $iWallWorldY = $iRoom1Y + 86
+        Case 1
+            $iAsset = $ASSET_WALL_BOTTOM_3
+            $iWallWorldX = $iRoom3X
+            $iWallWorldY = $iRoom3Y
+        Case 2
+            $iAsset = $ASSET_WALL_FRONT
+            $iWallWorldX = $iRoom3X + 6
+            $iWallWorldY = $iRoom3Y + 86
+    EndSwitch
+EndFunc
+
+Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    If $g_hRoomMaskImage = 0 Or Not Render_EnsureAlphaProc() Then
+        Return 0
+    EndIf
+
+    Local $iAsset = 0
+    Local $iWallWorldX = 0
+    Local $iWallWorldY = 0
+    Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, $iAsset, $iWallWorldX, $iWallWorldY)
+    If $iAsset = 0 Or $g_aAssets[$iAsset] = 0 Then
+        Return 0
+    EndIf
+
+    Local $iTeacherCenterX = 0
+    Local $iTeacherCenterY = 0
+    Render_GetTeacherSpriteCenterScreen($iTeacherCenterX, $iTeacherCenterY)
+
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hActiveRoomMaskedWallBitmap <> 0 And _
+            $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And _
+            $g_iActiveRoomMaskedWallTeacherCenterX = $iTeacherCenterX And _
+            $g_iActiveRoomMaskedWallTeacherCenterY = $iTeacherCenterY And _
+            $g_iActiveRoomMaskedWallCameraX = $iCameraX And _
+            $g_iActiveRoomMaskedWallCameraY = $iCameraY Then
+        Return $g_hActiveRoomMaskedWallBitmap
+    EndIf
+
+    Render_DisposeActiveRoomMaskedWallCache()
+
+    Local $iWallWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    Local $iWallHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+    If $iWallWidth < 1 Or $iWallHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hWallBitmap = _GDIPlus_BitmapCreateFromScan0($iWallWidth, $iWallHeight, $GDIP_PXF32ARGB)
+    If $hWallBitmap = 0 Then
+        Return 0
+    EndIf
+    Local $hWallGraphics = _GDIPlus_ImageGetGraphicsContext($hWallBitmap)
+    If $hWallGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hWallBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hWallGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hWallGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hWallGraphics, 0)
+    _GDIPlus_GraphicsClear($hWallGraphics, 0x00000000)
+    Render_DrawAssetScreenToGraphics($hWallGraphics, $iAsset, 0, 0, $WORLD_RENDER_SCALE)
+    _GDIPlus_GraphicsDispose($hWallGraphics)
+
+    Local $hMaskBitmap = _GDIPlus_BitmapCreateFromScan0($iWallWidth, $iWallHeight, $GDIP_PXF32ARGB)
+    If $hMaskBitmap = 0 Then
+        _GDIPlus_BitmapDispose($hWallBitmap)
+        Return 0
+    EndIf
+    Local $hMaskGraphics = _GDIPlus_ImageGetGraphicsContext($hMaskBitmap)
+    If $hMaskGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hMaskBitmap)
+        _GDIPlus_BitmapDispose($hWallBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hMaskGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hMaskGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hMaskGraphics, 0)
+    _GDIPlus_GraphicsClear($hMaskGraphics, 0xFF00FF00)
+
+    Local $iMaskWidth = Render_ScaledSize(_GDIPlus_ImageGetWidth($g_hRoomMaskImage))
+    Local $iMaskHeight = Render_ScaledSize(_GDIPlus_ImageGetHeight($g_hRoomMaskImage))
+    Local $iWallScreenX = Render_WorldToScreenX($iWallWorldX)
+    Local $iWallScreenY = Render_WorldToScreenY($iWallWorldY)
+    Local $iMaskX = ($iTeacherCenterX - $iWallScreenX) - Int($iMaskWidth / 2)
+    Local $iMaskY = ($iTeacherCenterY - $iWallScreenY) - Int($iMaskHeight / 2)
+    _GDIPlus_GraphicsDrawImageRect($hMaskGraphics, $g_hRoomMaskImage, $iMaskX, $iMaskY, $iMaskWidth, $iMaskHeight)
+    _GDIPlus_GraphicsDispose($hMaskGraphics)
+
+    $g_hActiveRoomMaskedWallBitmap = Render_BitmapCreateBitmapWithAlpha($hWallBitmap, $hMaskBitmap, 2)
+    _GDIPlus_BitmapDispose($hMaskBitmap)
+    _GDIPlus_BitmapDispose($hWallBitmap)
+
+    If $g_hActiveRoomMaskedWallBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+    $g_iActiveRoomMaskedWallTeacherCenterX = $iTeacherCenterX
+    $g_iActiveRoomMaskedWallTeacherCenterY = $iTeacherCenterY
+    $g_iActiveRoomMaskedWallCameraX = $iCameraX
+    $g_iActiveRoomMaskedWallCameraY = $iCameraY
+    Return $g_hActiveRoomMaskedWallBitmap
+EndFunc
+
+Func Render_DrawClassroomFrontWallToGraphics($hGraphics, $iClassroom, $iAsset, $iWorldX, $iWorldY, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    If $g_tScene[$SCENE_ACTIVE_CLASSROOM] <> $iClassroom Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+
+    Local $hMaskedBitmap = Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    If $hMaskedBitmap = 0 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    _GDIPlus_GraphicsDrawImage($hGraphics, $hMaskedBitmap, $iScreenX, $iScreenY)
+EndFunc
+
 Func Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_1, $iRoom1X + 48, $iRoom1Y + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 32)
@@ -3698,7 +3961,6 @@ Func Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $
 EndFunc
 
 Func Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoom1X + 9, $iRoom1Y + 95)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 29, $iRoom1Y + 106)
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 29, $iRoom1Y + 106)
@@ -3780,7 +4042,6 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, ByR
 EndFunc
 
 Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, ByRef $aLeftWallAssets2)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom3X, $iRoom3Y)
     Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets2, $iRoom3X + 3, $iRoom3Y + 81)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_3, $iRoom3X + 51, $iRoom3Y + 97)
@@ -3802,7 +4063,6 @@ Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, ByR
 EndFunc
 
 Func Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, $iRoom4X + 0, $iRoom4Y + 1)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE, $iRoom4X + 154, $iRoom4Y + 11)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE_MUR, $iRoom4X + 130, $iRoom4Y + 19)
@@ -3875,6 +4135,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
 
     ; Other couloir 2
+    Render_DrawClassroomFrontWallToGraphics($hGraphics, 0, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Local $hOtherCorridor2Cache = Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
     If $hOtherCorridor2Cache <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor2Cache, 0, 0)
@@ -3896,6 +4157,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
 
     ; Room 3
+    Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y, $aLeftWallAssets2)
     If $hRoom3Cache <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
@@ -3910,6 +4172,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
 
     ; Room 4
+    Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Local $hRoom4Cache = Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
     If $hRoom4Cache <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom4Cache, 0, 0)
@@ -6354,6 +6617,8 @@ Func Game_Shutdown()
     Render_DisposeRoomPlanRoom3Cache()
     Render_DisposeRoomPlanRoom4Cache()
     Render_DisposeRoomPlanOutsideCache()
+    Render_DisposeActiveRoomMaskedWallCache()
+    Render_ReleaseAlphaProc()
     Render_DisposeBitmapFont()
 
     For $i = 0 To UBound($g_aFonts) - 1
@@ -6369,6 +6634,9 @@ Func Game_Shutdown()
     EndIf
     If $g_hJamesFlip <> 0 Then
         _GDIPlus_ImageDispose($g_hJamesFlip)
+    EndIf
+    If $g_hRoomMaskImage <> 0 Then
+        _GDIPlus_ImageDispose($g_hRoomMaskImage)
     EndIf
 
     For $i = 0 To UBound($g_aWallReflectionAssets) - 1
