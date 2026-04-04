@@ -134,6 +134,9 @@ Global Enum _
     $SCENE_PROF_SKILL_COUNT, _
     $SCENE_PROF_HP, _
     $SCENE_PROF_HP_MAX, _
+    $SCENE_PROF_DRINK_COUNT, _
+    $SCENE_PROF_SPONGE_COUNT, _
+    $SCENE_PROF_PILL_COUNT, _
     $SCENE_PROF_GLOW_ACTIVE, _
     $SCENE_TURN_ELAPSED, _
     $SCENE_TURN_MAX, _
@@ -382,7 +385,6 @@ Global Const $HUD_SLOT_NONE = -1
 Global Const $HUD_SLOT_SKILL = 0
 Global Const $HUD_SLOT_ITEM = 1
 Global Const $HUD_SLOT_ACTION = 2
-Global $g_aProfItemCounts[3] = [4, 6, 5]
 Global $g_aProfItemUsedThisTurn[3] = [0, 0, 0]
 Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
 Global $g_aProfTurnSkills[3] = [0, 1, 2]
@@ -438,6 +440,8 @@ Global $g_hRoomMaskImage = 0
 Global $g_aRoomMaskAlphaProc = 0
 Global $g_aMemsetProc = 0
 Global $g_aGlowApplyProc = 0
+Global $g_aBitmapTintProc = 0
+Global $g_aBitmapGrayscaleProc = 0
 Global $g_hActiveRoomMaskedWallBitmap = 0
 Global $g_iActiveRoomMaskedWallClassroom = -1
 Global $g_iActiveRoomMaskedWallTeacherCenterX = -100000
@@ -548,6 +552,9 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_SKILL_COUNT] = 3
     $tState[$SCENE_PROF_HP] = 30
     $tState[$SCENE_PROF_HP_MAX] = 30
+    $tState[$SCENE_PROF_DRINK_COUNT] = 4
+    $tState[$SCENE_PROF_SPONGE_COUNT] = 6
+    $tState[$SCENE_PROF_PILL_COUNT] = 5
     $tState[$SCENE_PROF_GLOW_ACTIVE] = True
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 10
@@ -1090,22 +1097,45 @@ Func Render_CreateTintedBitmapFontImage($iColor)
     Local $iColorR = BitAND(BitShift($iColor, 16), 0xFF)
     Local $iColorG = BitAND(BitShift($iColor, 8), 0xFF)
     Local $iColorB = BitAND($iColor, 0xFF)
+    Local $bTinted = False
 
-    For $y = 0 To $iHeight - 1
-        Local $iSourceRow = ($y * $iSourceStride) + 1
-        Local $iTintedRow = ($y * $iTintedStride) + 1
-        For $x = 0 To $iWidth - 1
-            Local $iSourcePixel = $iSourceRow + ($x * 4)
-            Local $iTintedPixel = $iTintedRow + ($x * 4)
-            Local $iSourceAlpha = DllStructGetData($tSourceBuffer, 1, $iSourcePixel + 3)
-            Local $iFinalAlpha = Int(($iSourceAlpha * $iColorA) / 255)
+    If Render_EnsureBitmapTintProc() Then
+        Local $tParams = DllStructCreate("align 1;" & _
+                "ptr Source;" & _
+                "dword SourceStride;" & _
+                "ptr Dest;" & _
+                "dword DestStride;" & _
+                "dword Width;" & _
+                "dword Height;" & _
+                "dword Color")
+        DllStructSetData($tParams, "Source", DllStructGetData($tSourceData, "Scan0"))
+        DllStructSetData($tParams, "SourceStride", $iSourceStride)
+        DllStructSetData($tParams, "Dest", DllStructGetData($tTintedData, "Scan0"))
+        DllStructSetData($tParams, "DestStride", $iTintedStride)
+        DllStructSetData($tParams, "Width", $iWidth)
+        DllStructSetData($tParams, "Height", $iHeight)
+        DllStructSetData($tParams, "Color", $iColor)
+        Local $aResult = DllCallAddress("uint", $g_aBitmapTintProc[0], "ptr", DllStructGetPtr($tParams))
+        $bTinted = (Not @error And IsArray($aResult) And $aResult[0] <> 0)
+    EndIf
 
-            DllStructSetData($tTintedBuffer, 1, $iColorB, $iTintedPixel)
-            DllStructSetData($tTintedBuffer, 1, $iColorG, $iTintedPixel + 1)
-            DllStructSetData($tTintedBuffer, 1, $iColorR, $iTintedPixel + 2)
-            DllStructSetData($tTintedBuffer, 1, $iFinalAlpha, $iTintedPixel + 3)
+    If Not $bTinted Then
+        For $y = 0 To $iHeight - 1
+            Local $iSourceRow = ($y * $iSourceStride) + 1
+            Local $iTintedRow = ($y * $iTintedStride) + 1
+            For $x = 0 To $iWidth - 1
+                Local $iSourcePixel = $iSourceRow + ($x * 4)
+                Local $iTintedPixel = $iTintedRow + ($x * 4)
+                Local $iSourceAlpha = DllStructGetData($tSourceBuffer, 1, $iSourcePixel + 3)
+                Local $iFinalAlpha = Int(($iSourceAlpha * $iColorA) / 255)
+
+                DllStructSetData($tTintedBuffer, 1, $iColorB, $iTintedPixel)
+                DllStructSetData($tTintedBuffer, 1, $iColorG, $iTintedPixel + 1)
+                DllStructSetData($tTintedBuffer, 1, $iColorR, $iTintedPixel + 2)
+                DllStructSetData($tTintedBuffer, 1, $iFinalAlpha, $iTintedPixel + 3)
+            Next
         Next
-    Next
+    EndIf
 
     _GDIPlus_BitmapUnlockBits($hTintedBitmap, $tTintedData)
     _GDIPlus_BitmapUnlockBits($g_hBitmapFontImage, $tSourceData)
@@ -1521,6 +1551,72 @@ Func Render_ReleaseGlowApplyProc()
     EndIf
 EndFunc
 
+Func Render_GetBitmapTintProc()
+    Local $bProc
+    If @AutoItX64 Then
+        $bProc = Binary("0x4885c90f84e50000004c8b194989c84d85db0f84d600000041554154555756534c8b690c4d85ed0f84c40000008b412089c789c30fb6f4440fb6c88b411cc1ef18c1eb1085c00f84940000008b41184531e40fb6db400fb6f6bd818080806690418b5008490fafd44989d2418b50144889d1490fafcc85c074664d01d331d24d8d540d000f1f40008d0c950000000083c201420fb64419030fafc7480fafc548c1e8270fb6c0c1e00809d8c1e00809f0c1e0084409c84189040a418b401839c272c6418d542401413b501c73134d8b184d8b680c4983c401eb86660f1f4400005bb8010000005e5f5d415c415dc331c0c35b31c05e5f5d415c415dc3")
+    Else
+        $bProc = Binary("0x5557565383ec0c8b6c242085ed0f84dd0000008b750085f60f84d20000008b5d0885db0f84c70000008b451889c789c20fb6cc884424078b4514c1ea10890c24c1ef188854240685c00f848e000000c74424080000000089f28b4c24088b75048b45100faff10faf4d0c85c0746f669001d901d631db2e8db4260000000066900fb6549e03b88180808083c30183c1040fafd7f7e20fb64424078841fc0fb60424c1ea078841fd0fb64424068851ff8841fe8b451039c372c783442408018b7424083b7514731689f18b75048b55008b5d080faff10faf4d0c85c0759383c40cb8010000005b5e5f5dc204008d74260083c40c31c05b5e5f5dc20400")
+    EndIf
+    Local $iLength = BinaryLen($bProc)
+    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, "dword", 0x1000, "dword", 0x0040)
+    If @error Or Not IsArray($aProc) Or $aProc[0] = 0 Then
+        Return 0
+    EndIf
+
+    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
+    DllStructSetData($tProc, 1, $bProc)
+    Return $aProc
+EndFunc
+
+Func Render_EnsureBitmapTintProc()
+    If IsArray($g_aBitmapTintProc) And UBound($g_aBitmapTintProc) > 0 And $g_aBitmapTintProc[0] <> 0 Then
+        Return True
+    EndIf
+    $g_aBitmapTintProc = Render_GetBitmapTintProc()
+    Return (IsArray($g_aBitmapTintProc) And UBound($g_aBitmapTintProc) > 0 And $g_aBitmapTintProc[0] <> 0)
+EndFunc
+
+Func Render_ReleaseBitmapTintProc()
+    If IsArray($g_aBitmapTintProc) And UBound($g_aBitmapTintProc) > 0 And $g_aBitmapTintProc[0] <> 0 Then
+        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_aBitmapTintProc[0], "ulong_ptr", 0, "dword", 0x4000)
+        $g_aBitmapTintProc = 0
+    EndIf
+EndFunc
+
+Func Render_GetBitmapGrayscaleProc()
+    Local $bProc
+    If @AutoItX64 Then
+        $bProc = Binary("0x4885c90f842e0100004c8b194989c84d85db0f841f0100004157415641554154555756534c8b790c4d85ff0f84090100008b411c85c00f84cc0000008b411831ff31edbe818080800f1f840000000000458b4808458b50144c0fafcf4c0fafd785c00f84a000000031c9660f1f4400008d148d000000004d8d2c114c01d24d01dd4c01fa410fb6450385c00f848f000000450fb66502450fb6750169c0b300000083c101450fb66d00456be44d4569f696000000456bed1d480fafc64501f44501ec48c1e8274489e30fb6c00fb6dfc1e00809d8c1e00809d8c1e00809d88902418b401839c1728883c501413b681c73174d8b184d8b780c4883c701e94fffffff0f1f80000000005bb8010000005e5f5d415c415d415e415fc3660f1f440000c70200000000418b401883c10139c10f823bffffffebb131c0c35b31c05e5f5d415c415d415e415fc3")
+    Else
+        $bProc = Binary("0x5557565383ec048b6c241885ed0f84ed0000008b450085c00f84e20000008b4d0885c90f84d70000008b551485d20f84bc000000c70424000000008b551089cb8b3c248b75040faff70faf7d0c85d20f849b00000001fb01c631ffeb4e8d76000fb64e020fb6560183c70183c60469c0b300000083c30469d2960000006bc94d01d10fb656fc6bd21d01d1c1e908884bfc884bfd884bfeb981808080f7e1c1ea078853ff8b551039d773270fb6460385c075adc6030083c70183c60483c304c643fd00c643fe00c643ff008b551039d772d9830424018b04243b451473128b45008b5d08e957ffffff8db4260000000083c404b8010000005b5e5f5dc204009083c40431c05b5e5f5dc20400")
+    EndIf
+    Local $iLength = BinaryLen($bProc)
+    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, "dword", 0x1000, "dword", 0x0040)
+    If @error Or Not IsArray($aProc) Or $aProc[0] = 0 Then
+        Return 0
+    EndIf
+
+    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
+    DllStructSetData($tProc, 1, $bProc)
+    Return $aProc
+EndFunc
+
+Func Render_EnsureBitmapGrayscaleProc()
+    If IsArray($g_aBitmapGrayscaleProc) And UBound($g_aBitmapGrayscaleProc) > 0 And $g_aBitmapGrayscaleProc[0] <> 0 Then
+        Return True
+    EndIf
+    $g_aBitmapGrayscaleProc = Render_GetBitmapGrayscaleProc()
+    Return (IsArray($g_aBitmapGrayscaleProc) And UBound($g_aBitmapGrayscaleProc) > 0 And $g_aBitmapGrayscaleProc[0] <> 0)
+EndFunc
+
+Func Render_ReleaseBitmapGrayscaleProc()
+    If IsArray($g_aBitmapGrayscaleProc) And UBound($g_aBitmapGrayscaleProc) > 0 And $g_aBitmapGrayscaleProc[0] <> 0 Then
+        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_aBitmapGrayscaleProc[0], "ulong_ptr", 0, "dword", 0x4000)
+        $g_aBitmapGrayscaleProc = 0
+    EndIf
+EndFunc
+
 Func Render_CreateGlowKernelBuffer(ByRef $aKernelOffsets)
     Local $iKernelCount = UBound($aKernelOffsets, 1)
     If $iKernelCount < 1 Then
@@ -1707,22 +1803,76 @@ Func Render_CreateHudGrayscaleBitmap($iAsset)
         Return 0
     EndIf
 
-    For $y = 0 To $iHeight - 1
-        For $x = 0 To $iWidth - 1
-            Local $iPixel = _GDIPlus_BitmapGetPixel($hSourceBitmap, $x, $y)
-            Local $iAlpha = BitAND(BitShift($iPixel, 24), 0xFF)
-            If $iAlpha = 0 Then
-                ContinueLoop
-            EndIf
+    Local $tSourceData, $tGrayData
+    $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iWidth, $iHeight, $tSourceData, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapDispose($hGrayBitmap)
+        _GDIPlus_BitmapDispose($hSourceBitmap)
+        Return 0
+    EndIf
 
-            Local $iRed = BitAND(BitShift($iPixel, 16), 0xFF)
-            Local $iGreen = BitAND(BitShift($iPixel, 8), 0xFF)
-            Local $iBlue = BitAND($iPixel, 0xFF)
-            Local $iGray = Int(($iRed * 77 + $iGreen * 150 + $iBlue * 29) / 256)
-            Local $iNewColor = Dec(Hex(Int($iAlpha * 0.7), 2) & Hex($iGray, 2) & Hex($iGray, 2) & Hex($iGray, 2))
-            _GDIPlus_BitmapSetPixel($hGrayBitmap, $x, $y, $iNewColor)
+    $tGrayData = _GDIPlus_BitmapLockBits($hGrayBitmap, 0, 0, $iWidth, $iHeight, $tGrayData, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
+        _GDIPlus_BitmapDispose($hGrayBitmap)
+        _GDIPlus_BitmapDispose($hSourceBitmap)
+        Return 0
+    EndIf
+
+    Local $iSourceStride = Abs(DllStructGetData($tSourceData, "Stride"))
+    Local $iGrayStride = Abs(DllStructGetData($tGrayData, "Stride"))
+    Local $tSourceBuffer = DllStructCreate("byte[" & ($iSourceStride * $iHeight) & "]", DllStructGetData($tSourceData, "Scan0"))
+    Local $tGrayBuffer = DllStructCreate("byte[" & ($iGrayStride * $iHeight) & "]", DllStructGetData($tGrayData, "Scan0"))
+    Local $bGrayDone = False
+
+    If Render_EnsureBitmapGrayscaleProc() Then
+        Local $tParams = DllStructCreate("align 1;" & _
+                "ptr Source;" & _
+                "dword SourceStride;" & _
+                "ptr Dest;" & _
+                "dword DestStride;" & _
+                "dword Width;" & _
+                "dword Height;")
+        DllStructSetData($tParams, "Source", DllStructGetData($tSourceData, "Scan0"))
+        DllStructSetData($tParams, "SourceStride", $iSourceStride)
+        DllStructSetData($tParams, "Dest", DllStructGetData($tGrayData, "Scan0"))
+        DllStructSetData($tParams, "DestStride", $iGrayStride)
+        DllStructSetData($tParams, "Width", $iWidth)
+        DllStructSetData($tParams, "Height", $iHeight)
+        Local $aResult = DllCallAddress("uint", $g_aBitmapGrayscaleProc[0], "ptr", DllStructGetPtr($tParams))
+        $bGrayDone = (Not @error And IsArray($aResult) And $aResult[0] <> 0)
+    EndIf
+
+    If Not $bGrayDone Then
+        For $y = 0 To $iHeight - 1
+            Local $iSourceRow = ($y * $iSourceStride) + 1
+            Local $iGrayRow = ($y * $iGrayStride) + 1
+            For $x = 0 To $iWidth - 1
+                Local $iSourcePixel = $iSourceRow + ($x * 4)
+                Local $iGrayPixel = $iGrayRow + ($x * 4)
+                Local $iAlpha = DllStructGetData($tSourceBuffer, 1, $iSourcePixel + 3)
+                If $iAlpha = 0 Then
+                    DllStructSetData($tGrayBuffer, 1, 0, $iGrayPixel)
+                    DllStructSetData($tGrayBuffer, 1, 0, $iGrayPixel + 1)
+                    DllStructSetData($tGrayBuffer, 1, 0, $iGrayPixel + 2)
+                    DllStructSetData($tGrayBuffer, 1, 0, $iGrayPixel + 3)
+                    ContinueLoop
+                EndIf
+
+                Local $iRed = DllStructGetData($tSourceBuffer, 1, $iSourcePixel + 2)
+                Local $iGreen = DllStructGetData($tSourceBuffer, 1, $iSourcePixel + 1)
+                Local $iBlue = DllStructGetData($tSourceBuffer, 1, $iSourcePixel)
+                Local $iGray = Int(($iRed * 77 + $iGreen * 150 + $iBlue * 29) / 256)
+                DllStructSetData($tGrayBuffer, 1, $iGray, $iGrayPixel)
+                DllStructSetData($tGrayBuffer, 1, $iGray, $iGrayPixel + 1)
+                DllStructSetData($tGrayBuffer, 1, $iGray, $iGrayPixel + 2)
+                DllStructSetData($tGrayBuffer, 1, Int(($iAlpha * 179) / 255), $iGrayPixel + 3)
+            Next
         Next
-    Next
+    EndIf
+
+    _GDIPlus_BitmapUnlockBits($hGrayBitmap, $tGrayData)
+    _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
 
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGrayBitmap
@@ -2492,17 +2642,22 @@ Func Input_Handle()
     Local $bNumpadThreeNow = _IsPressed("63")
     Local $bF7Now = _IsPressed("76")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
+    Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
     Local $iCameraSpeed = 5
 
     If $bNumpadPlusNow And Not $bNumpadPlusDown Then
-        If $bCtrlNow Then
+        If $bAltNow Then
+            Scene_AdjustProfPillCount(1)
+        ElseIf $bCtrlNow Then
             Scene_AdjustProfHp(1)
         Else
             Scene_AdjustTurnElapsed(1)
         EndIf
     EndIf
     If $bNumpadMinusNow And Not $bNumpadMinusDown Then
-        If $bCtrlNow Then
+        If $bAltNow Then
+            Scene_AdjustProfPillCount(-1)
+        ElseIf $bCtrlNow Then
             Scene_AdjustProfHp(-1)
         Else
             Scene_AdjustTurnElapsed(-1)
@@ -2939,6 +3094,27 @@ Func Scene_AdjustProfHp($iDelta)
     ElseIf $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
         $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
     EndIf
+EndFunc
+
+Func Scene_AdjustProfPillCount($iDelta)
+    $g_tScene[$SCENE_PROF_PILL_COUNT] += $iDelta
+
+    If $g_tScene[$SCENE_PROF_PILL_COUNT] < 0 Then
+        $g_tScene[$SCENE_PROF_PILL_COUNT] = 0
+    EndIf
+EndFunc
+
+Func Scene_GetProfItemCount($iIndex)
+    Switch $iIndex
+        Case 0
+            Return $g_tScene[$SCENE_PROF_DRINK_COUNT]
+        Case 1
+            Return $g_tScene[$SCENE_PROF_SPONGE_COUNT]
+        Case 2
+            Return $g_tScene[$SCENE_PROF_PILL_COUNT]
+    EndSwitch
+
+    Return 0
 EndFunc
 
 Func Game_Update()
@@ -4889,7 +5065,9 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_TURN_MAX]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & "|"
     $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
-    $sKey &= Save_JoinIntList($g_aProfItemCounts) & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|"
     $sKey &= Save_JoinIntList($g_aProfItemUsedThisTurn) & "|"
     $sKey &= $g_iHudHoverType & ":" & $g_iHudHoverIndex & "|"
     $sKey &= $g_iHudSelectedType & ":" & $g_iHudSelectedIndex
@@ -5101,7 +5279,7 @@ Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
 
     For $i = 0 To 2
         If Not Hud_IsSlotSelected($HUD_SLOT_ITEM, $i) Then
-            Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], $g_aProfItemCounts[$i])
+            Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], Scene_GetProfItemCount($i))
         EndIf
     Next
 
@@ -5120,12 +5298,20 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
     Local $iX = Render_HudScaled($iSlotX)
     Local $iY = $iHudY + Render_HudScaled($iSlotY) - Render_HudScaledOffset($iLiftPx)
     Local $iItemIndex = Hud_GetBottomItemIndex($iSlotX, $iSlotY)
+    Local $bDrawGrayscale = Hud_ShouldDrawItemGrayscale($iItemIndex)
 
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ITEM, $iItemIndex, $iHudY, $iLiftPx)
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        If $bDrawGrayscale Then
+            Local $hGrayBackground = Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_BG)
+            If $hGrayBackground <> 0 Then
+                _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBackground, $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+            EndIf
+        Else
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        EndIf
     EndIf
-    If Hud_ShouldDrawItemGrayscale($iItemIndex) Then
+    If $bDrawGrayscale Then
         Local $hGrayBitmap = Render_GetHudGrayscaleAsset($iIconAsset)
         If $hGrayBitmap <> 0 Then
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBitmap, $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
@@ -5201,7 +5387,7 @@ Func Render_DrawHudSelectedSlotToGraphics($hGraphics, $iHudY)
             Local $iSlotGap = 0.5
             Local $iIconAsset = Hud_GetSlotAsset($HUD_SLOT_ITEM, $g_iHudSelectedIndex)
             If $iIconAsset >= 0 Then
-                Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iBottomRowX + ($g_iHudSelectedIndex * ($iSlotSize + $iSlotGap)), $iBottomRowY, $iIconAsset, $g_aProfItemCounts[$g_iHudSelectedIndex], $iLiftPx)
+                Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iBottomRowX + ($g_iHudSelectedIndex * ($iSlotSize + $iSlotGap)), $iBottomRowY, $iIconAsset, Scene_GetProfItemCount($g_iHudSelectedIndex), $iLiftPx)
             EndIf
 
         Case $HUD_SLOT_ACTION
@@ -5430,10 +5616,10 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
 
     Switch $iType
         Case $HUD_SLOT_ITEM
-            If $iIndex < 0 Or $iIndex >= UBound($g_aProfItemCounts) Then
+            If $iIndex < 0 Or $iIndex >= 3 Then
                 Return False
             EndIf
-            If $g_aProfItemCounts[$iIndex] <= 0 Then
+            If Scene_GetProfItemCount($iIndex) <= 0 Then
                 Return False
             EndIf
             If $g_aProfItemUsedThisTurn[$iIndex] <> 0 Then
@@ -5447,6 +5633,9 @@ EndFunc
 Func Hud_ShouldDrawItemGrayscale($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aProfItemUsedThisTurn) Then
         Return False
+    EndIf
+    If Scene_GetProfItemCount($iIndex) <= 0 Then
+        Return True
     EndIf
     Return ($g_aProfItemUsedThisTurn[$iIndex] <> 0)
 EndFunc
@@ -5490,6 +5679,7 @@ EndFunc
 Func Render_PrewarmHudEffectCaches()
     Render_GetHudGlowAsset(False)
     Render_GetHudGlowAsset(True)
+    Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_BG)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_HEAL)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_EPONGE)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_TWINOIDE)
@@ -6273,6 +6463,7 @@ Func Save_EnsureSchema()
             "skill_count INTEGER NOT NULL, " & _
             "hp INTEGER NOT NULL, " & _
             "hp_max INTEGER NOT NULL, " & _
+            "pill_count INTEGER NOT NULL DEFAULT 0, " & _
             "turn_elapsed INTEGER NOT NULL, " & _
             "turn_max INTEGER NOT NULL, " & _
             "prof_x REAL NOT NULL, " & _
@@ -6283,6 +6474,7 @@ Func Save_EnsureSchema()
             "skill_unlocks TEXT NOT NULL, " & _
             "skill_hand TEXT NOT NULL DEFAULT '-1,-1,-1', " & _
             "collectibles TEXT NOT NULL)")
+    Save_EnsureTeacherPillCountColumn()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -6318,6 +6510,32 @@ Func Save_EnsureSchema()
             "top_tint INTEGER NOT NULL)")
 EndFunc
 
+Func Save_EnsureTeacherPillCountColumn()
+    Local $hQuery = 0
+    Local $aRow
+    Local $bHasColumn = False
+
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "pill_count" Then
+            $bHasColumn = True
+            ExitLoop
+        EndIf
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If Not $bHasColumn Then
+        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN pill_count INTEGER NOT NULL DEFAULT 0")
+    EndIf
+EndFunc
+
 Func Save_LoadGame()
     If $g_hSaveDb = 0 Then
         Return False
@@ -6336,7 +6554,7 @@ EndFunc
 Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -6350,16 +6568,17 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[1])
     $g_tScene[$SCENE_PROF_HP] = Number($aRow[2])
     $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
-    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[4])
-    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[5])
-    $g_tScene[$SCENE_PROF_X] = Number($aRow[6])
-    $g_tScene[$SCENE_PROF_Y] = Number($aRow[7])
-    $g_aProfItemCounts[0] = Number($aRow[8])
-    $g_aProfItemCounts[1] = Number($aRow[9])
-    $g_aProfItemCounts[2] = Number($aRow[10])
-    Save_ParseIntList($aRow[11], $g_aProfSkillUnlocked, 7, 0)
-    Save_ParseIntList($aRow[12], $g_aProfTurnSkills, 3, -1)
-    Save_ParseIntList($aRow[13], $g_aProfCollectibles, 8, 0)
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[4])
+    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[5])
+    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[6])
+    $g_tScene[$SCENE_PROF_X] = Number($aRow[7])
+    $g_tScene[$SCENE_PROF_Y] = Number($aRow[8])
+    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[9])
+    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[10])
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[11])
+    Save_ParseIntList($aRow[12], $g_aProfSkillUnlocked, 7, 0)
+    Save_ParseIntList($aRow[13], $g_aProfTurnSkills, 3, -1)
+    Save_ParseIntList($aRow[14], $g_aProfCollectibles, 8, 0)
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
         Skills_ResetUnlockedDefaults()
@@ -6462,10 +6681,10 @@ Func Save_SaveTeacherState()
     Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
     Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
-            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
+            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & _
             Int($g_tScene[$SCENE_TURN_ELAPSED]) & ", " & Int($g_tScene[$SCENE_TURN_MAX]) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_aProfItemCounts[0]) & ", " & Int($g_aProfItemCounts[1]) & ", " & Int($g_aProfItemCounts[2]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
 EndFunc
 
@@ -6542,6 +6761,8 @@ Func Game_Shutdown()
     Render_ReleaseAlphaProc()
     Render_ReleaseGlowApplyProc()
     Render_ReleaseMemsetProc()
+    Render_ReleaseBitmapTintProc()
+    Render_ReleaseBitmapGrayscaleProc()
     Render_DisposeBitmapFont()
 
     For $i = 0 To UBound($g_aFonts) - 1
