@@ -1230,27 +1230,55 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
     Local $iTintR = BitAND(BitShift($iTintColor, 16), 0xFF)
     Local $iTintG = BitAND(BitShift($iTintColor, 8), 0xFF)
     Local $iTintB = BitAND($iTintColor, 0xFF)
+    Local $tSrcData = _GDIPlus_BitmapLockBits($g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    Local $tDstData = _GDIPlus_BitmapLockBits($hBitmap, 0, 0, $iSrcW, $iSrcH, $GDIP_ILMWRITE, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapUnlockBits($g_aAssets[$iAsset], $tSrcData)
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    Local $iSrcStride = Abs($tSrcData.Stride)
+    Local $iDstStride = Abs($tDstData.Stride)
+    Local $tSrcBytes = DllStructCreate("byte[" & ($iSrcStride * $iSrcH) & "]", $tSrcData.Scan0)
+    Local $tDstBytes = DllStructCreate("byte[" & ($iDstStride * $iSrcH) & "]", $tDstData.Scan0)
 
     For $y = 0 To $iSrcH - 1
+        Local $iSrcRowOffset = $y * $iSrcStride
+        Local $iDstRowOffset = $y * $iDstStride
+        If $tSrcData.Stride < 0 Then
+            $iSrcRowOffset = ($iSrcH - 1 - $y) * $iSrcStride
+        EndIf
+        If $tDstData.Stride < 0 Then
+            $iDstRowOffset = ($iSrcH - 1 - $y) * $iDstStride
+        EndIf
+
         For $x = 0 To $iSrcW - 1
-            Local $iPixel = _GDIPlus_BitmapGetPixel($g_aAssets[$iAsset], $iSrcX + $x, $iSrcY + $y)
-            Local $iA = BitAND(BitShift($iPixel, 24), 0xFF)
-            If $iA = 0 Then
+            Local $iSrcOffset = $iSrcRowOffset + ($x * 4)
+            Local $iAlpha = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 4)
+            If $iAlpha = 0 Then
                 ContinueLoop
             EndIf
 
-            Local $iR = BitAND(BitShift($iPixel, 16), 0xFF)
-            Local $iG = BitAND(BitShift($iPixel, 8), 0xFF)
-            Local $iB = BitAND($iPixel, 0xFF)
+            Local $iBlue = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 1)
+            Local $iGreen = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 2)
+            Local $iRed = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 3)
+            Local $iDstOffset = $iDstRowOffset + ($x * 4)
 
-            $iR = Int(($iR * $iTintR) / 255)
-            $iG = Int(($iG * $iTintG) / 255)
-            $iB = Int(($iB * $iTintB) / 255)
-
-            Local $iNewColor = Dec(Hex($iA, 2) & Hex($iR, 2) & Hex($iG, 2) & Hex($iB, 2))
-            _GDIPlus_BitmapSetPixel($hBitmap, $x, $y, $iNewColor)
+            DllStructSetData($tDstBytes, 1, Int(($iBlue * $iTintB) / 255), $iDstOffset + 1)
+            DllStructSetData($tDstBytes, 1, Int(($iGreen * $iTintG) / 255), $iDstOffset + 2)
+            DllStructSetData($tDstBytes, 1, Int(($iRed * $iTintR) / 255), $iDstOffset + 3)
+            DllStructSetData($tDstBytes, 1, $iAlpha, $iDstOffset + 4)
         Next
     Next
+
+    _GDIPlus_BitmapUnlockBits($hBitmap, $tDstData)
+    _GDIPlus_BitmapUnlockBits($g_aAssets[$iAsset], $tSrcData)
 
     Return $hBitmap
 EndFunc
@@ -1321,6 +1349,23 @@ Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $
 
     Local $iRows = Int($iSheetHeight / $iFrameHeight)
     Local $iCols = Int($iSheetWidth / $iFrameWidth)
+    Local $tSrcData = _GDIPlus_BitmapLockBits($hSourceImage, 0, 0, $iSheetWidth, $iSheetHeight, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    Local $tDstData = _GDIPlus_BitmapLockBits($hBitmap, 0, 0, $iSheetWidth, $iSheetHeight, $GDIP_ILMWRITE, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapUnlockBits($hSourceImage, $tSrcData)
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    Local $iSrcStride = Abs($tSrcData.Stride)
+    Local $iDstStride = Abs($tDstData.Stride)
+    Local $tSrcBytes = DllStructCreate("byte[" & ($iSrcStride * $iSheetHeight) & "]", $tSrcData.Scan0)
+    Local $tDstBytes = DllStructCreate("byte[" & ($iDstStride * $iSheetHeight) & "]", $tDstData.Scan0)
 
     For $iRow = 0 To $iRows - 1
         For $iCol = 0 To $iCols - 1
@@ -1328,25 +1373,37 @@ Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $
             Local $iFrameY = $iRow * $iFrameHeight
 
             For $y = 0 To $iFrameHeight - 1
+                Local $iSrcRow = $iFrameY + $y
+                Local $iDstRow = $iFrameY + $y
+                Local $iSrcRowOffset = $iSrcRow * $iSrcStride
+                Local $iDstRowOffset = $iDstRow * $iDstStride
+                If $tSrcData.Stride < 0 Then
+                    $iSrcRowOffset = ($iSheetHeight - 1 - $iSrcRow) * $iSrcStride
+                EndIf
+                If $tDstData.Stride < 0 Then
+                    $iDstRowOffset = ($iSheetHeight - 1 - $iDstRow) * $iDstStride
+                EndIf
+
                 For $x = 0 To $iFrameWidth - 1
-                    Local $iPixel = _GDIPlus_BitmapGetPixel($hSourceImage, $iFrameX + $x, $iFrameY + $y)
-                    Local $iA = BitAND(BitShift($iPixel, 24), 0xFF)
-                    If $iA = 0 Then
+                    Local $iColOffset = $iFrameX + $x
+                    Local $iSrcOffset = $iSrcRowOffset + ($iColOffset * 4)
+                    Local $iAlphaValue = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 4)
+                    If $iAlphaValue = 0 Then
                         ContinueLoop
                     EndIf
 
-                    Local $iR = BitAND(BitShift($iPixel, 16), 0xFF)
-                    Local $iG = BitAND(BitShift($iPixel, 8), 0xFF)
-                    Local $iB = BitAND($iPixel, 0xFF)
-
-                    $iA = Int(($iA * $iAlpha) / 255)
-
-                    Local $iNewColor = Dec(Hex($iA, 2) & Hex($iR, 2) & Hex($iG, 2) & Hex($iB, 2))
-                    _GDIPlus_BitmapSetPixel($hBitmap, $iFrameX + $x, $iFrameY + $y, $iNewColor)
+                    Local $iDstOffset = $iDstRowOffset + ($iColOffset * 4)
+                    DllStructSetData($tDstBytes, 1, DllStructGetData($tSrcBytes, 1, $iSrcOffset + 1), $iDstOffset + 1)
+                    DllStructSetData($tDstBytes, 1, DllStructGetData($tSrcBytes, 1, $iSrcOffset + 2), $iDstOffset + 2)
+                    DllStructSetData($tDstBytes, 1, DllStructGetData($tSrcBytes, 1, $iSrcOffset + 3), $iDstOffset + 3)
+                    DllStructSetData($tDstBytes, 1, Int(($iAlphaValue * $iAlpha) / 255), $iDstOffset + 4)
                 Next
             Next
         Next
     Next
+
+    _GDIPlus_BitmapUnlockBits($hBitmap, $tDstData)
+    _GDIPlus_BitmapUnlockBits($hSourceImage, $tSrcData)
 
     Return $hBitmap
 EndFunc
