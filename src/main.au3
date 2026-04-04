@@ -3351,9 +3351,9 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86)
 
     ; Other couloir 2
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoom1X + 9, $iRoom1Y + 95)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 29, $iRoom1Y + 106)
     Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 29, $iRoom1Y + 106)
@@ -3364,9 +3364,6 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoom1X + 45, $iRoom1Y + 133)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoom1X + 33, $iRoom1Y + 129)
     Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_1, $iRoom1X + 48, $iRoom1Y + 32)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_3, $iRoom1X + 135, $iRoom1Y + 30)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AGENT, $iRoom1X + 371, $iRoom1Y + 76)
 
     ; Room 2
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_2, $iRoom2X, $iRoom2Y)
@@ -3394,13 +3391,11 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
     EndIf
     Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 32)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 22)
 
     ; Room 3
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom3X, $iRoom3Y)
     Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets2, $iRoom3X + 3, $iRoom3Y + 81)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_3, $iRoom3X + 51, $iRoom3Y + 97)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 179, $iRoom3Y + 11)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 193, $iRoom3Y + 17)
@@ -3423,7 +3418,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom3X + 128, $iRoom3Y + 117)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_3, $iRoom3X + 136, $iRoom3Y + 121)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86)
-
+    Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
 
     ; Room 4
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, $iRoom4X + 0, $iRoom4Y + 1)
@@ -3441,15 +3436,16 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 229, $iRoom4Y + 95)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 208, $iRoom4Y + 85)
 
-
-    ; Room 3 + 4 Front
-    Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
+    ; Outside
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_1, $iRoom1X + 48, $iRoom1Y + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 32)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_3, $iRoom3X + 48, $iRoom3Y + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_3, $iRoom1X + 135, $iRoom1Y + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 22)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_1, $iRoom3X + 81, $iRoom3Y + 41)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AGENT, $iRoom1X + 371, $iRoom1Y + 76)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_FEU_ROUGE, $iRoom3X + 310, $iRoom3Y + 105)
-
-    ; Other Front
 
     ; Active classroom
     If $bIncludeDynamicTables Then
