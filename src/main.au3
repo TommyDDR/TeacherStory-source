@@ -53,9 +53,9 @@ Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
 Global Const $FPS_WATCHDOG_THRESHOLD = 120
-Global Const $FPS_WATCHDOG_TRIGGER_MS = 2500
+Global Const $FPS_WATCHDOG_TRIGGER_MS = 2100
 Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
-Global Const $FPS_WATCHDOG_COLOR = 0xFFFF4040
+Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
 Global $tempMoveX = 18
 Global $tempMoveY = 312
 
@@ -3413,7 +3413,7 @@ Func Render_DrawFpsWatchdog()
         Return
     EndIf
 
-    Local $iScale = 2
+    Local $iScale = 5
     Local $iTextWidth = Render_MeasureBitmapFontTextWidth($FPS_WATCHDOG_TEXT, $iScale)
     Local $iX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTextWidth - 8
     Local $iY = 8
