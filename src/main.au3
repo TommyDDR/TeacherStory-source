@@ -396,6 +396,38 @@ Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
 Global $g_aJamesGlowBitmap[36][$JAMES_GLOW_MAX_FRAMES]
 Global $g_aJamesGlowFlipBitmap[36][$JAMES_GLOW_MAX_FRAMES]
+Global $g_hRoomPlanOutsideCacheBitmap = 0
+Global $g_hRoomPlanOutsideCacheGraphics = 0
+Global $g_iRoomPlanOutsideCacheCameraX = -100000
+Global $g_iRoomPlanOutsideCacheCameraY = -100000
+Global $g_hRoomPlanRoom4CacheBitmap = 0
+Global $g_hRoomPlanRoom4CacheGraphics = 0
+Global $g_iRoomPlanRoom4CacheCameraX = -100000
+Global $g_iRoomPlanRoom4CacheCameraY = -100000
+Global $g_hRoomPlanRoom3CacheBitmap = 0
+Global $g_hRoomPlanRoom3CacheGraphics = 0
+Global $g_iRoomPlanRoom3CacheCameraX = -100000
+Global $g_iRoomPlanRoom3CacheCameraY = -100000
+Global $g_hRoomPlanRoom2CacheBitmap = 0
+Global $g_hRoomPlanRoom2CacheGraphics = 0
+Global $g_iRoomPlanRoom2CacheCameraX = -100000
+Global $g_iRoomPlanRoom2CacheCameraY = -100000
+Global $g_hRoomPlanOtherCorridor2CacheBitmap = 0
+Global $g_hRoomPlanOtherCorridor2CacheGraphics = 0
+Global $g_iRoomPlanOtherCorridor2CacheCameraX = -100000
+Global $g_iRoomPlanOtherCorridor2CacheCameraY = -100000
+Global $g_hRoomPlanRoom1CacheBitmap = 0
+Global $g_hRoomPlanRoom1CacheGraphics = 0
+Global $g_iRoomPlanRoom1CacheCameraX = -100000
+Global $g_iRoomPlanRoom1CacheCameraY = -100000
+Global $g_hRoomPlanOtherCorridor1CacheBitmap = 0
+Global $g_hRoomPlanOtherCorridor1CacheGraphics = 0
+Global $g_iRoomPlanOtherCorridor1CacheCameraX = -100000
+Global $g_iRoomPlanOtherCorridor1CacheCameraY = -100000
+Global $g_hRoomPlanOtherBackCacheBitmap = 0
+Global $g_hRoomPlanOtherBackCacheGraphics = 0
+Global $g_iRoomPlanOtherBackCacheCameraX = -100000
+Global $g_iRoomPlanOtherBackCacheCameraY = -100000
 
 Global Const $STUDENT_COMPOSITE_LEFT = -4
 Global Const $STUDENT_COMPOSITE_TOP = -6
@@ -3277,6 +3309,516 @@ Func Render_DrawWorldBackdropToGraphics($hGraphics)
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
+Func Render_DisposeRoomPlanOutsideCache()
+    If $g_hRoomPlanOutsideCacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanOutsideCacheGraphics)
+        $g_hRoomPlanOutsideCacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanOutsideCacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanOutsideCacheBitmap)
+        $g_hRoomPlanOutsideCacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanOutsideCacheCameraX = -100000
+    $g_iRoomPlanOutsideCacheCameraY = -100000
+EndFunc
+
+Func Render_DisposeRoomPlanRoom4Cache()
+    If $g_hRoomPlanRoom4CacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanRoom4CacheGraphics)
+        $g_hRoomPlanRoom4CacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanRoom4CacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanRoom4CacheBitmap)
+        $g_hRoomPlanRoom4CacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanRoom4CacheCameraX = -100000
+    $g_iRoomPlanRoom4CacheCameraY = -100000
+EndFunc
+
+Func Render_DisposeRoomPlanRoom3Cache()
+    If $g_hRoomPlanRoom3CacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanRoom3CacheGraphics)
+        $g_hRoomPlanRoom3CacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanRoom3CacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanRoom3CacheBitmap)
+        $g_hRoomPlanRoom3CacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanRoom3CacheCameraX = -100000
+    $g_iRoomPlanRoom3CacheCameraY = -100000
+EndFunc
+
+Func Render_DisposeRoomPlanRoom2Cache()
+    If $g_hRoomPlanRoom2CacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanRoom2CacheGraphics)
+        $g_hRoomPlanRoom2CacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanRoom2CacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanRoom2CacheBitmap)
+        $g_hRoomPlanRoom2CacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanRoom2CacheCameraX = -100000
+    $g_iRoomPlanRoom2CacheCameraY = -100000
+EndFunc
+
+Func Render_DisposeRoomPlanOtherCorridor2Cache()
+    If $g_hRoomPlanOtherCorridor2CacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanOtherCorridor2CacheGraphics)
+        $g_hRoomPlanOtherCorridor2CacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanOtherCorridor2CacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanOtherCorridor2CacheBitmap)
+        $g_hRoomPlanOtherCorridor2CacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanOtherCorridor2CacheCameraX = -100000
+    $g_iRoomPlanOtherCorridor2CacheCameraY = -100000
+EndFunc
+
+Func Render_DisposeRoomPlanRoom1Cache()
+    If $g_hRoomPlanRoom1CacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanRoom1CacheGraphics)
+        $g_hRoomPlanRoom1CacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanRoom1CacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanRoom1CacheBitmap)
+        $g_hRoomPlanRoom1CacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanRoom1CacheCameraX = -100000
+    $g_iRoomPlanRoom1CacheCameraY = -100000
+EndFunc
+
+Func Render_DisposeRoomPlanOtherCorridor1Cache()
+    If $g_hRoomPlanOtherCorridor1CacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanOtherCorridor1CacheGraphics)
+        $g_hRoomPlanOtherCorridor1CacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanOtherCorridor1CacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanOtherCorridor1CacheBitmap)
+        $g_hRoomPlanOtherCorridor1CacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanOtherCorridor1CacheCameraX = -100000
+    $g_iRoomPlanOtherCorridor1CacheCameraY = -100000
+EndFunc
+
+Func Render_DisposeRoomPlanOtherBackCache()
+    If $g_hRoomPlanOtherBackCacheGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hRoomPlanOtherBackCacheGraphics)
+        $g_hRoomPlanOtherBackCacheGraphics = 0
+    EndIf
+    If $g_hRoomPlanOtherBackCacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomPlanOtherBackCacheBitmap)
+        $g_hRoomPlanOtherBackCacheBitmap = 0
+    EndIf
+
+    $g_iRoomPlanOtherBackCacheCameraX = -100000
+    $g_iRoomPlanOtherBackCacheCameraY = -100000
+EndFunc
+
+Func Render_EnsureRoomPlanOutsideCache($iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanOutsideCacheBitmap <> 0 And $g_hRoomPlanOutsideCacheGraphics <> 0 And _
+            $g_iRoomPlanOutsideCacheCameraX = $iCameraX And $g_iRoomPlanOutsideCacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanOutsideCacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanOutsideCache()
+
+    $g_hRoomPlanOutsideCacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanOutsideCacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanOutsideCacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanOutsideCacheBitmap)
+    If $g_hRoomPlanOutsideCacheGraphics = 0 Then
+        Render_DisposeRoomPlanOutsideCache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanOutsideCacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanOutsideCacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanOutsideCacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanOutsideCacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanOutsideCacheGraphics, 0x00000000)
+    Render_DrawRoomPlanOutsideFixedToGraphics($g_hRoomPlanOutsideCacheGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
+    $g_iRoomPlanOutsideCacheCameraX = $iCameraX
+    $g_iRoomPlanOutsideCacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanOutsideCacheBitmap
+EndFunc
+
+Func Render_EnsureRoomPlanOtherCorridor1Cache(ByRef $aCorridorWallAssets, ByRef $aCorridorWallAssets2)
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanOtherCorridor1CacheBitmap <> 0 And $g_hRoomPlanOtherCorridor1CacheGraphics <> 0 And _
+            $g_iRoomPlanOtherCorridor1CacheCameraX = $iCameraX And $g_iRoomPlanOtherCorridor1CacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanOtherCorridor1CacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanOtherCorridor1Cache()
+
+    $g_hRoomPlanOtherCorridor1CacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanOtherCorridor1CacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanOtherCorridor1CacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanOtherCorridor1CacheBitmap)
+    If $g_hRoomPlanOtherCorridor1CacheGraphics = 0 Then
+        Render_DisposeRoomPlanOtherCorridor1Cache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanOtherCorridor1CacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanOtherCorridor1CacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanOtherCorridor1CacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanOtherCorridor1CacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanOtherCorridor1CacheGraphics, 0x00000000)
+    Render_DrawRoomPlanOtherCorridor1FixedToGraphics($g_hRoomPlanOtherCorridor1CacheGraphics, $aCorridorWallAssets, $aCorridorWallAssets2)
+    $g_iRoomPlanOtherCorridor1CacheCameraX = $iCameraX
+    $g_iRoomPlanOtherCorridor1CacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanOtherCorridor1CacheBitmap
+EndFunc
+
+Func Render_EnsureRoomPlanOtherBackCache()
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanOtherBackCacheBitmap <> 0 And $g_hRoomPlanOtherBackCacheGraphics <> 0 And _
+            $g_iRoomPlanOtherBackCacheCameraX = $iCameraX And $g_iRoomPlanOtherBackCacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanOtherBackCacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanOtherBackCache()
+
+    $g_hRoomPlanOtherBackCacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanOtherBackCacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanOtherBackCacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanOtherBackCacheBitmap)
+    If $g_hRoomPlanOtherBackCacheGraphics = 0 Then
+        Render_DisposeRoomPlanOtherBackCache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanOtherBackCacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanOtherBackCacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanOtherBackCacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanOtherBackCacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanOtherBackCacheGraphics, 0x00000000)
+    Render_DrawRoomPlanOtherBackFixedToGraphics($g_hRoomPlanOtherBackCacheGraphics)
+    $g_iRoomPlanOtherBackCacheCameraX = $iCameraX
+    $g_iRoomPlanOtherBackCacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanOtherBackCacheBitmap
+EndFunc
+
+Func Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanOtherCorridor2CacheBitmap <> 0 And $g_hRoomPlanOtherCorridor2CacheGraphics <> 0 And _
+            $g_iRoomPlanOtherCorridor2CacheCameraX = $iCameraX And $g_iRoomPlanOtherCorridor2CacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanOtherCorridor2CacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanOtherCorridor2Cache()
+
+    $g_hRoomPlanOtherCorridor2CacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanOtherCorridor2CacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanOtherCorridor2CacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanOtherCorridor2CacheBitmap)
+    If $g_hRoomPlanOtherCorridor2CacheGraphics = 0 Then
+        Render_DisposeRoomPlanOtherCorridor2Cache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanOtherCorridor2CacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanOtherCorridor2CacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanOtherCorridor2CacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanOtherCorridor2CacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanOtherCorridor2CacheGraphics, 0x00000000)
+    Render_DrawRoomPlanOtherCorridor2FixedToGraphics($g_hRoomPlanOtherCorridor2CacheGraphics, $iRoom1X, $iRoom1Y)
+    $g_iRoomPlanOtherCorridor2CacheCameraX = $iCameraX
+    $g_iRoomPlanOtherCorridor2CacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanOtherCorridor2CacheBitmap
+EndFunc
+
+Func Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y, ByRef $aLeftWallAssets)
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanRoom1CacheBitmap <> 0 And $g_hRoomPlanRoom1CacheGraphics <> 0 And _
+            $g_iRoomPlanRoom1CacheCameraX = $iCameraX And $g_iRoomPlanRoom1CacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanRoom1CacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanRoom1Cache()
+
+    $g_hRoomPlanRoom1CacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanRoom1CacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanRoom1CacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanRoom1CacheBitmap)
+    If $g_hRoomPlanRoom1CacheGraphics = 0 Then
+        Render_DisposeRoomPlanRoom1Cache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanRoom1CacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanRoom1CacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanRoom1CacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanRoom1CacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanRoom1CacheGraphics, 0x00000000)
+    Render_DrawRoomPlanRoom1FixedToGraphics($g_hRoomPlanRoom1CacheGraphics, $iRoom1X, $iRoom1Y, $aLeftWallAssets)
+    $g_iRoomPlanRoom1CacheCameraX = $iCameraX
+    $g_iRoomPlanRoom1CacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanRoom1CacheBitmap
+EndFunc
+
+Func Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y, ByRef $aLeftWallAssets)
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanRoom2CacheBitmap <> 0 And $g_hRoomPlanRoom2CacheGraphics <> 0 And _
+            $g_iRoomPlanRoom2CacheCameraX = $iCameraX And $g_iRoomPlanRoom2CacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanRoom2CacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanRoom2Cache()
+
+    $g_hRoomPlanRoom2CacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanRoom2CacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanRoom2CacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanRoom2CacheBitmap)
+    If $g_hRoomPlanRoom2CacheGraphics = 0 Then
+        Render_DisposeRoomPlanRoom2Cache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanRoom2CacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanRoom2CacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanRoom2CacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanRoom2CacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanRoom2CacheGraphics, 0x00000000)
+    Render_DrawRoomPlanRoom2FixedToGraphics($g_hRoomPlanRoom2CacheGraphics, $iRoom2X, $iRoom2Y, $aLeftWallAssets)
+    $g_iRoomPlanRoom2CacheCameraX = $iCameraX
+    $g_iRoomPlanRoom2CacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanRoom2CacheBitmap
+EndFunc
+
+Func Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y, ByRef $aLeftWallAssets2)
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanRoom3CacheBitmap <> 0 And $g_hRoomPlanRoom3CacheGraphics <> 0 And _
+            $g_iRoomPlanRoom3CacheCameraX = $iCameraX And $g_iRoomPlanRoom3CacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanRoom3CacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanRoom3Cache()
+
+    $g_hRoomPlanRoom3CacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanRoom3CacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanRoom3CacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanRoom3CacheBitmap)
+    If $g_hRoomPlanRoom3CacheGraphics = 0 Then
+        Render_DisposeRoomPlanRoom3Cache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanRoom3CacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanRoom3CacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanRoom3CacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanRoom3CacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanRoom3CacheGraphics, 0x00000000)
+    Render_DrawRoomPlanRoom3FixedToGraphics($g_hRoomPlanRoom3CacheGraphics, $iRoom3X, $iRoom3Y, $aLeftWallAssets2)
+    $g_iRoomPlanRoom3CacheCameraX = $iCameraX
+    $g_iRoomPlanRoom3CacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanRoom3CacheBitmap
+EndFunc
+
+Func Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    Local $iCameraX = Render_GetSnappedCameraX()
+    Local $iCameraY = Render_GetSnappedCameraY()
+    If $g_hRoomPlanRoom4CacheBitmap <> 0 And $g_hRoomPlanRoom4CacheGraphics <> 0 And _
+            $g_iRoomPlanRoom4CacheCameraX = $iCameraX And $g_iRoomPlanRoom4CacheCameraY = $iCameraY Then
+        Return $g_hRoomPlanRoom4CacheBitmap
+    EndIf
+
+    Render_DisposeRoomPlanRoom4Cache()
+
+    $g_hRoomPlanRoom4CacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_hRoomPlanRoom4CacheBitmap = 0 Then
+        Return 0
+    EndIf
+
+    $g_hRoomPlanRoom4CacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanRoom4CacheBitmap)
+    If $g_hRoomPlanRoom4CacheGraphics = 0 Then
+        Render_DisposeRoomPlanRoom4Cache()
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanRoom4CacheGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanRoom4CacheGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanRoom4CacheGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanRoom4CacheGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($g_hRoomPlanRoom4CacheGraphics, 0x00000000)
+    Render_DrawRoomPlanRoom4FixedToGraphics($g_hRoomPlanRoom4CacheGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    $g_iRoomPlanRoom4CacheCameraX = $iCameraX
+    $g_iRoomPlanRoom4CacheCameraY = $iCameraY
+
+    Return $g_hRoomPlanRoom4CacheBitmap
+EndFunc
+
+Func Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_1, $iRoom1X + 48, $iRoom1Y + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_3, $iRoom3X + 48, $iRoom3Y + 32)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_3, $iRoom1X + 135, $iRoom1Y + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 22)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_1, $iRoom3X + 81, $iRoom3Y + 41)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AGENT, $iRoom1X + 371, $iRoom1Y + 76)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_FEU_ROUGE, $iRoom3X + 310, $iRoom3Y + 105)
+EndFunc
+
+Func Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoom1X + 9, $iRoom1Y + 95)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 29, $iRoom1Y + 106)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 29, $iRoom1Y + 106)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 41, $iRoom1Y + 112)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 41, $iRoom1Y + 112)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 51, $iRoom1Y + 117)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 51, $iRoom1Y + 117)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoom1X + 45, $iRoom1Y + 133)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoom1X + 33, $iRoom1Y + 129)
+EndFunc
+
+Func Render_DrawRoomPlanOtherCorridor1FixedToGraphics($hGraphics, ByRef $aCorridorWallAssets, ByRef $aCorridorWallAssets2)
+    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets, 59, 318, True)
+    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets2, 49, 318, True, True)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, 15, 309)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, 15, 309)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, 22, 311)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, 22, 311)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 35, 327)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 507, 102)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, 507, 102)
+    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 497, 107)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, 497, 107)
+EndFunc
+
+Func Render_DrawRoomPlanOtherBackFixedToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, 278, -67)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, 530, -34)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, 114, 37)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, 98, 29)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, 387, 97)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 415, 116)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, -66, 129)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, -84, 120)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, -120, 138)
+EndFunc
+
+Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, ByRef $aLeftWallAssets)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoom1X, $iRoom1Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_1, $iRoom1X + 51, $iRoom1Y + 97)
+    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoom1X + 3, $iRoom1Y + 81)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_1, $iRoom1X, $iRoom1Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoom1X + 210, $iRoom1Y + 24)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoom1X + 233, $iRoom1Y + 33)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE_FLIP, $iRoom1X + 317, $iRoom1Y + 78)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom1X + 86, $iRoom1Y + 46)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom1X + 106, $iRoom1Y + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom1X + 110, $iRoom1Y + 101)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom1X + 128, $iRoom1Y + 117)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150)
+EndFunc
+
+Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, ByRef $aLeftWallAssets)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_2, $iRoom2X, $iRoom2Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_2, $iRoom2X + 51, $iRoom2Y + 97)
+    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoom2X + 3, $iRoom2Y + 81)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, $iRoom2X, $iRoom2Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom2X + 189, $iRoom2Y + 22)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iRoom2X + 189, $iRoom2Y + 23)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom2X + 239, $iRoom2Y + 39)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 261, $iRoom2Y + 48)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE_FLIP, $iRoom2X + 295, $iRoom2Y + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_PROF_MUR, $iRoom2X + 112, $iRoom2Y + 43)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_OPEN, $iRoom2X + 86, $iRoom2Y + 43)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom2X + 72, $iRoom2Y + 53)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_1_FLIP, $iRoom2X + 28, $iRoom2Y + 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_2_FLIP, $iRoom2X + 37, $iRoom2Y + 72)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoom2X + 94, $iRoom2Y + 93)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom2X + 106, $iRoom2Y + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom2X + 110, $iRoom2Y + 101)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom2X + 128, $iRoom2Y + 117)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $iRoom2X + 164, $iRoom2Y + 136)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom2X + 174, $iRoom2Y + 132)
+EndFunc
+
+Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, ByRef $aLeftWallAssets2)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom3X, $iRoom3Y)
+    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets2, $iRoom3X + 3, $iRoom3Y + 81)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_3, $iRoom3X + 51, $iRoom3Y + 97)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 179, $iRoom3Y + 11)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 193, $iRoom3Y + 17)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom3X + 211, $iRoom3Y + 25)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoom3X + 203, $iRoom3Y + 35)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 281, $iRoom3Y + 64)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, $iRoom3X + 309, $iRoom3Y + 83)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 319, $iRoom3Y + 81)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE, $iRoom3X + 86, $iRoom3Y + 44)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE, $iRoom3X + 30, $iRoom3Y + 71)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom3X + 76, $iRoom3Y + 94)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom3X + 106, $iRoom3Y + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom3X + 110, $iRoom3Y + 101)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom3X + 128, $iRoom3Y + 117)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_3, $iRoom3X + 136, $iRoom3Y + 121)
+EndFunc
+
+Func Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, $iRoom4X + 0, $iRoom4Y + 1)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE, $iRoom4X + 154, $iRoom4Y + 11)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE_MUR, $iRoom4X + 130, $iRoom4Y + 19)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE_FLIP, $iRoom4X + 301, $iRoom4Y + 67)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 235, $iRoom4Y + 48)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 252, $iRoom4Y + 55)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 275, $iRoom4Y + 75)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 243, $iRoom4Y + 89)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 219, $iRoom4Y + 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 223, $iRoom4Y + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 240, $iRoom4Y + 62)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 264, $iRoom4Y + 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 229, $iRoom4Y + 95)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 208, $iRoom4Y + 85)
+EndFunc
+
 Func Render_DrawRooms()
     Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
 EndFunc
@@ -3307,144 +3849,81 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Local $aCorridorWallAssets2 = [$ASSET_WALLPART_7, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0]
 
     ; Other back
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, 278, -67)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_RECRE, 530, -34)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, 114, 37)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, 98, 29)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, 387, 97)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 415, 116)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, -66, 129)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, -84, 120)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, -120, 138)
+    Local $hOtherBackCache = Render_EnsureRoomPlanOtherBackCache()
+    If $hOtherBackCache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherBackCache, 0, 0)
+    Else
+        Render_DrawRoomPlanOtherBackFixedToGraphics($hGraphics)
+    EndIf
 
 
     ; Other couloir 1
-    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets, 59, 318, True)
-    Render_DrawWallStripToGraphics($hGraphics, $aCorridorWallAssets2, 49, 318, True, True)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, 15, 309)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, 15, 309)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, 22, 311)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, 22, 311)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, 35, 327)
-
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 507, 102)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, 507, 102)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, 497, 107)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, 497, 107)
+    Local $hOtherCorridor1Cache = Render_EnsureRoomPlanOtherCorridor1Cache($aCorridorWallAssets, $aCorridorWallAssets2)
+    If $hOtherCorridor1Cache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor1Cache, 0, 0)
+    Else
+        Render_DrawRoomPlanOtherCorridor1FixedToGraphics($hGraphics, $aCorridorWallAssets, $aCorridorWallAssets2)
+    EndIf
 
     ; Room1
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoom1X, $iRoom1Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_1, $iRoom1X + 51, $iRoom1Y + 97)
-    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoom1X + 3, $iRoom1Y + 81)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_1, $iRoom1X, $iRoom1Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoom1X + 210, $iRoom1Y + 24)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoom1X + 233, $iRoom1Y + 33)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE_FLIP, $iRoom1X + 317, $iRoom1Y + 78)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom1X + 86, $iRoom1Y + 46)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom1X + 106, $iRoom1Y + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom1X + 110, $iRoom1Y + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom1X + 128, $iRoom1Y + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150)
+    Local $hRoom1Cache = Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y, $aLeftWallAssets)
+    If $hRoom1Cache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom1Cache, 0, 0)
+    Else
+        Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $aLeftWallAssets)
+    EndIf
     Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
 
     ; Other couloir 2
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoom1X + 9, $iRoom1Y + 95)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 29, $iRoom1Y + 106)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 29, $iRoom1Y + 106)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 41, $iRoom1Y + 112)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 41, $iRoom1Y + 112)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP, $iRoom1X + 51, $iRoom1Y + 117)
-    Render_DrawGroundReflectionWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, $iRoom1X + 51, $iRoom1Y + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BAG_BLUE_FLIP, $iRoom1X + 45, $iRoom1Y + 133)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SECRETARIAT, $iRoom1X + 33, $iRoom1Y + 129)
+    Local $hOtherCorridor2Cache = Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
+    If $hOtherCorridor2Cache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor2Cache, 0, 0)
+    Else
+        Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+    EndIf
     Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
 
     ; Room 2
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_2, $iRoom2X, $iRoom2Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_2, $iRoom2X + 51, $iRoom2Y + 97)
-    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoom2X + 3, $iRoom2Y + 81)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, $iRoom2X, $iRoom2Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom2X + 189, $iRoom2Y + 22)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iRoom2X + 189, $iRoom2Y + 23)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom2X + 239, $iRoom2Y + 39)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 261, $iRoom2Y + 48)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE_FLIP, $iRoom2X + 295, $iRoom2Y + 65)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_PROF_MUR, $iRoom2X + 112, $iRoom2Y + 43)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_OPEN, $iRoom2X + 86, $iRoom2Y + 43)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom2X + 72, $iRoom2Y + 53)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_1_FLIP, $iRoom2X + 28, $iRoom2Y + 80)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_2_FLIP, $iRoom2X + 37, $iRoom2Y + 72)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoom2X + 94, $iRoom2Y + 93)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom2X + 106, $iRoom2Y + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom2X + 110, $iRoom2Y + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom2X + 128, $iRoom2Y + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $iRoom2X + 164, $iRoom2Y + 136)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom2X + 174, $iRoom2Y + 132)
+    Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y, $aLeftWallAssets)
+    If $hRoom2Cache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom2Cache, 0, 0)
+    Else
+        Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, $aLeftWallAssets)
+    EndIf
     If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
     EndIf
     Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
 
     ; Room 3
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_3, $iRoom3X, $iRoom3Y)
-    Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets2, $iRoom3X + 3, $iRoom3Y + 81)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_3, $iRoom3X + 51, $iRoom3Y + 97)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 179, $iRoom3Y + 11)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 193, $iRoom3Y + 17)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom3X + 211, $iRoom3Y + 25)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoom3X + 203, $iRoom3Y + 35)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 281, $iRoom3Y + 64)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, $iRoom3X + 309, $iRoom3Y + 83)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 319, $iRoom3Y + 81)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE, $iRoom3X + 86, $iRoom3Y + 44)
+    Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y, $aLeftWallAssets2)
+    If $hRoom3Cache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
+    Else
+        Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $aLeftWallAssets2)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
     Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE, $iRoom3X + 30, $iRoom3Y + 71)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom3X + 76, $iRoom3Y + 94)
     If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom3X + 106, $iRoom3Y + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom3X + 110, $iRoom3Y + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom3X + 128, $iRoom3Y + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_3, $iRoom3X + 136, $iRoom3Y + 121)
     Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
 
     ; Room 4
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, $iRoom4X + 0, $iRoom4Y + 1)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE, $iRoom4X + 154, $iRoom4Y + 11)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE_MUR, $iRoom4X + 130, $iRoom4Y + 19)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE_FLIP, $iRoom4X + 301, $iRoom4Y + 67)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 235, $iRoom4Y + 48)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 252, $iRoom4Y + 55)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 275, $iRoom4Y + 75)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 243, $iRoom4Y + 89)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 219, $iRoom4Y + 80)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 223, $iRoom4Y + 54)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 240, $iRoom4Y + 62)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 264, $iRoom4Y + 80)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 229, $iRoom4Y + 95)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 208, $iRoom4Y + 85)
+    Local $hRoom4Cache = Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    If $hRoom4Cache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom4Cache, 0, 0)
+    Else
+        Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    EndIf
 
     ; Outside
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_1, $iRoom1X + 48, $iRoom1Y + 32)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_2, $iRoom2X + 48, $iRoom2Y + 32)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_STREET_3, $iRoom3X + 48, $iRoom3Y + 32)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_3, $iRoom1X + 135, $iRoom1Y + 30)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 22)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_1, $iRoom3X + 81, $iRoom3Y + 41)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AGENT, $iRoom1X + 371, $iRoom1Y + 76)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_FEU_ROUGE, $iRoom3X + 310, $iRoom3Y + 105)
+    Local $hOutsideCache = Render_EnsureRoomPlanOutsideCache($iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
+    If $hOutsideCache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hOutsideCache, 0, 0)
+    Else
+        Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
+    EndIf
 
     ; Active classroom
     If $bIncludeDynamicTables Then
@@ -4536,10 +5015,10 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     Local $iType = $HUD_SLOT_NONE
     Local $iIndex = -1
     If Not Hud_FindSlotAt($iMouseX, $iMouseY, $iType, $iIndex) Then
-        Return True
+        Return False
     EndIf
     If Not Hud_IsSlotAvailable($iType, $iIndex) Then
-        Return True
+        Return False
     EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
@@ -5867,6 +6346,14 @@ Func Game_Shutdown()
     Render_DisposeHudCache()
     Render_DisposeHudEffectCaches()
     Render_DisposeTeacherGlowCache()
+    Render_DisposeRoomPlanOtherCorridor1Cache()
+    Render_DisposeRoomPlanOtherBackCache()
+    Render_DisposeRoomPlanOtherCorridor2Cache()
+    Render_DisposeRoomPlanRoom1Cache()
+    Render_DisposeRoomPlanRoom2Cache()
+    Render_DisposeRoomPlanRoom3Cache()
+    Render_DisposeRoomPlanRoom4Cache()
+    Render_DisposeRoomPlanOutsideCache()
     Render_DisposeBitmapFont()
 
     For $i = 0 To UBound($g_aFonts) - 1
