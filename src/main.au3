@@ -66,6 +66,8 @@ Global Const $JAMES_PILL_START_OFFSET_Y = 20
 Global Const $JAMES_PILL_END_OFFSET_X = 11
 Global Const $JAMES_PILL_END_OFFSET_Y = 18
 Global Const $JAMES_PILL_ARC_HEIGHT = 20
+Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
+Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
 Global Const $JAMES_SPONGE_THROW_FRAME_MS = 120
 Global Const $JAMES_SPONGE_TO_TARGET_MS = 180
 Global Const $JAMES_SPONGE_RETURN_MS = 420
@@ -393,6 +395,7 @@ Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
 Global $g_aParticles[0][9]
+Global $g_aShockwaves[0][4]
 Global $g_aTables[0][$TABLE_MAX]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
@@ -3412,6 +3415,7 @@ Func Game_Update()
     Engine_UpdateFpsWatchdog()
     Hud_UpdateDisplayedResources()
     Particles_Update()
+    Shockwaves_Update()
 
     Teacher_Update()
     Camera_Update()
@@ -3490,6 +3494,44 @@ Func Particles_Update()
     Next
 
     ReDim $g_aParticles[$iWrite][9]
+EndFunc
+
+Func Shockwaves_Update()
+    If UBound($g_aShockwaves) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($g_aShockwaves) - 1
+        Local $fLife = $g_aShockwaves[$i][2] - $fDeltaSeconds
+        If $fLife <= 0 Then
+            ContinueLoop
+        EndIf
+
+        $g_aShockwaves[$i][2] = $fLife
+        If $iWrite <> $i Then
+            For $j = 0 To 3
+                $g_aShockwaves[$iWrite][$j] = $g_aShockwaves[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aShockwaves[$iWrite][4]
+EndFunc
+
+Func Shockwaves_SpawnPillGroundWave($iWorldX, $iWorldY)
+    Local $iBase = UBound($g_aShockwaves)
+    ReDim $g_aShockwaves[$iBase + 1][4]
+    $g_aShockwaves[$iBase][0] = $iWorldX
+    $g_aShockwaves[$iBase][1] = $iWorldY
+    $g_aShockwaves[$iBase][2] = $JAMES_PILL_SHOCKWAVE_DURATION_MS / 1000
+    $g_aShockwaves[$iBase][3] = $g_aShockwaves[$iBase][2]
 EndFunc
 
 Func Particles_SpawnSpongeBurst($iX, $iY)
@@ -3571,6 +3613,53 @@ Func Render_DrawParticles()
         _GDIPlus_BrushDispose($hGlowOuterBrush)
         _GDIPlus_BrushDispose($hGlowInnerBrush)
         _GDIPlus_BrushDispose($hCenterBrush)
+    Next
+EndFunc
+
+Func Render_DrawShockwaves()
+    If UBound($g_aShockwaves) = 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aShockwaves) - 1
+        Local $fLife = $g_aShockwaves[$i][2]
+        Local $fLifeMax = $g_aShockwaves[$i][3]
+        If $fLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fProgress = 1 - ($fLife / $fLifeMax)
+        If $fProgress < 0 Then
+            $fProgress = 0
+        ElseIf $fProgress > 1 Then
+            $fProgress = 1
+        EndIf
+
+        Local $iCenterX = Render_WorldToScreenX($g_aShockwaves[$i][0])
+        Local $iCenterY = Render_WorldToScreenY($g_aShockwaves[$i][1])
+        Local $iRadiusX = Int(Render_ScaledOffset($JAMES_PILL_SHOCKWAVE_MAX_RADIUS) * $fProgress)
+        Local $iDiameterX = $iRadiusX * 2
+        Local $iDiameterY = Int($iDiameterX * 0.5)
+        Local $iRadiusY = Int($iDiameterY / 2)
+        If $iRadiusY < 1 Then
+            $iRadiusY = 1
+        EndIf
+
+        Local $iAlphaOuter = Int(150 * (1 - $fProgress))
+        Local $iAlphaInner = Int(255 * (1 - $fProgress))
+        Local $iOuterPenWidth = Render_ScaledOffset(2)
+        If $iOuterPenWidth < 1 Then
+            $iOuterPenWidth = 1
+        EndIf
+        Local $hOuterBrush = _GDIPlus_BrushCreateSolid(BitOR(BitShift($iAlphaOuter, -24), 0x00FFEF7C))
+        Local $hInnerPen = _GDIPlus_PenCreate(BitOR(BitShift($iAlphaInner, -24), 0x00FFFFFF), 1)
+        Local $offset = 2
+
+        _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], $iCenterX - $iRadiusX - $offset, $iCenterY - $iRadiusY - $offset, $iDiameterX + 2 * $offset, $iDiameterY + 2 * $offset, $hOuterBrush)
+        _GDIPlus_GraphicsDrawEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], $iCenterX - $iRadiusX, $iCenterY - $iRadiusY, $iDiameterX, $iDiameterY, $hInnerPen)
+
+        _GDIPlus_BrushDispose($hOuterBrush)
+        _GDIPlus_PenDispose($hInnerPen)
     Next
 EndFunc
 
@@ -3784,6 +3873,17 @@ Func Teacher_UpdateSpecialAnimation()
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_YAWN
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
+            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
+                Local $iBurstX = 0
+                Local $iBurstY = 0
+                If Teacher_GetPillBurstScreenPoint($iBurstX, $iBurstY) Then
+                    Particles_SpawnSpongeBurst($iBurstX, $iBurstY)
+                EndIf
+                Shockwaves_SpawnPillGroundWave($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
+                $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
+                $g_bTeacherSpecialImpactTriggered = True
+            EndIf
+
             If $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
                 Teacher_StopSpecialAnimation()
             EndIf
@@ -3947,6 +4047,7 @@ EndFunc
 
 Func Render_DrawScene()
     Render_DrawStaticScene()
+    Render_DrawShockwaves()
     Render_DrawDepthSortedClassroom()
     Render_DrawParticles()
     Render_DrawGridSelection()
@@ -5408,6 +5509,24 @@ Func Teacher_GetPillAnimationProgress()
         $fProgress = 1
     EndIf
     Return $fProgress
+EndFunc
+
+Func Teacher_GetPillBurstScreenPoint(ByRef $iX, ByRef $iY)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iFrameWidth = 5
+    Local $iFrameHeight = 5
+    Local $fEndX = $JAMES_PILL_END_OFFSET_X
+
+    If $g_tScene[$SCENE_PROF_FLIP_X] Then
+        $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
+    EndIf
+
+    $iX = $iDstX + Render_ScaledOffset($fEndX + ($iFrameWidth / 2))
+    $iY = $iDstY + Render_ScaledOffset($JAMES_PILL_END_OFFSET_Y + ($iFrameHeight / 2))
+    Return True
 EndFunc
 
 Func Teacher_GetSpongeAnimationProgress()
