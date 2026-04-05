@@ -46,7 +46,14 @@ Global Const $JAMES_ANIM_STOP = 34
 Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
-Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 4, 4, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
+Global Const $STUDENT_EFFECT_TYPE_POSITIVE = "positive"
+Global Const $STUDENT_EFFECT_TYPE_NEGATIVE = "negative"
+Global Const $STUDENT_EFFECT_TYPE_CRITICAL = "critical"
+Global Const $STUDENT_EFFECT_CATEGORY_POSITIVE = "effet positif"
+Global Const $STUDENT_EFFECT_CATEGORY_NEGATIVE = "effet_negatif"
+Global Const $STUDENT_EFFECT_RECORD_SEP = Chr(30)
+Global Const $STUDENT_EFFECT_FIELD_SEP = Chr(31)
+Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 3, 3, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
@@ -59,6 +66,14 @@ Global Const $JAMES_PILL_START_OFFSET_Y = 20
 Global Const $JAMES_PILL_END_OFFSET_X = 11
 Global Const $JAMES_PILL_END_OFFSET_Y = 18
 Global Const $JAMES_PILL_ARC_HEIGHT = 20
+Global Const $JAMES_SPONGE_THROW_FRAME_MS = 120
+Global Const $JAMES_SPONGE_TO_TARGET_MS = 180
+Global Const $JAMES_SPONGE_RETURN_MS = 420
+Global Const $JAMES_SPONGE_RETURN_ARC_HEIGHT = 20
+Global Const $JAMES_SPONGE_IMPACT_OFFSET_X = -8
+Global Const $JAMES_SPONGE_IMPACT_OFFSET_Y = -6
+Global Const $JAMES_SPONGE_END_OFFSET_X = -20
+Global Const $JAMES_SPONGE_END_OFFSET_Y = 2
 Global Const $FPS_WATCHDOG_THRESHOLD = 120
 Global Const $FPS_WATCHDOG_TRIGGER_MS = 2100
 Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
@@ -289,6 +304,7 @@ Global Enum _
     $ASSET_HUD_ITEM_TWINOIDE, _
     $ASSET_HUD_ITEM_ACHAT, _
     $ASSET_ANIM_PILL, _
+    $ASSET_ANIM_SPONGE, _
     $ASSET_HUD_ACTION_SWAP, _
     $ASSET_HUD_ACTION_CHOOSE_PET, _
     $ASSET_ICON_ITEM_0, _
@@ -315,7 +331,7 @@ Global Enum _
     $STUDENT_HP_MAX, _
     $STUDENT_BOREDOM, _
     $STUDENT_BOREDOM_MAX, _
-    $STUDENT_STATE_ARROW, _
+    $STUDENT_EFFECTS, _
     $STUDENT_ROW, _
     $STUDENT_COL, _
     $STUDENT_SEATED, _
@@ -429,8 +445,10 @@ Global $g_aJamesGlowKernel[0][6]
 Global $g_iJamesGlowKernelColorRGB = -1
 Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
 Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
+Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
 Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
 Global $g_hTeacherSpecialAnimTimer = 0
+Global $g_iTeacherSpecialTargetStudent = -1
 Global $g_hRoomPlanOutsideCacheBitmap = 0
 Global $g_hRoomPlanOutsideCacheGraphics = 0
 Global $g_iRoomPlanOutsideCacheCameraX = -100000
@@ -585,7 +603,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_DRINK_COUNT] = 4
     $tState[$SCENE_PROF_SPONGE_COUNT] = 6
     $tState[$SCENE_PROF_PILL_COUNT] = 5
-    $tState[$SCENE_PROF_GLOW_ACTIVE] = True
+    $tState[$SCENE_PROF_GLOW_ACTIVE] = False
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 10
     $tState[$SCENE_BONAPARTE_ALT_HEAD] = False
@@ -1048,6 +1066,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_ITEM_TWINOIDE] = Render_LoadImage("assets/images/usables/Twinoide.png")
     $g_aAssets[$ASSET_HUD_ITEM_ACHAT] = Render_LoadImage("assets/images/usables/achat.png")
     $g_aAssets[$ASSET_ANIM_PILL] = Render_LoadImage("assets/images/anim_objects/pill.png")
+    $g_aAssets[$ASSET_ANIM_SPONGE] = Render_LoadImage("assets/images/anim_objects/sponge.png")
     $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/special_actions/swap.png")
     $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/special_actions/ChoosePet.png")
     $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
@@ -2408,7 +2427,7 @@ Func Scene_GenerateStudents()
         Else
             $g_aStudents[$i][$STUDENT_BOREDOM] = 0
         EndIf
-        $g_aStudents[$i][$STUDENT_STATE_ARROW] = Scene_RandomStateArrow()
+        $g_aStudents[$i][$STUDENT_EFFECTS] = Scene_RandomStudentEffects()
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
         $g_aStudents[$i][$STUDENT_WORLD_X] = Scene_GetTableWorldX($iSeatIndex) + 11
@@ -2743,14 +2762,92 @@ Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
 EndFunc
 
-Func Scene_RandomStateArrow()
+Func Scene_RandomStudentEffects()
     Local $iRoll = Random(0, 100, 1)
     If $iRoll < 25 Then
-        Return -1
+        Local $array = [$STUDENT_EFFECT_TYPE_NEGATIVE, $STUDENT_EFFECT_CATEGORY_NEGATIVE, "Agite", "Perturbe la concentration de l'eleve.", 2]
+        Return Student_BuildEffectsString($array)
     ElseIf $iRoll > 75 Then
-        Return 1
+        Local $array = [$STUDENT_EFFECT_TYPE_POSITIVE, $STUDENT_EFFECT_CATEGORY_POSITIVE, "Motive", "L'eleve se sent motive.", 2]
+        Return Student_BuildEffectsString($array)
     EndIf
-    Return 0
+    Return ""
+EndFunc
+
+Func Student_BuildEffectRecord($sType, $sCategory, $sTitle, $sDescription, $iDuration)
+    Return $sType & $STUDENT_EFFECT_FIELD_SEP & $sCategory & $STUDENT_EFFECT_FIELD_SEP & $sTitle & $STUDENT_EFFECT_FIELD_SEP & $sDescription & $STUDENT_EFFECT_FIELD_SEP & Int($iDuration)
+EndFunc
+
+Func Student_BuildEffectsString($aValues)
+    If UBound($aValues) < 5 Then
+        Return ""
+    EndIf
+
+    Local $sResult = ""
+    For $i = 0 To UBound($aValues) - 5 Step 5
+        If $sResult <> "" Then
+            $sResult &= $STUDENT_EFFECT_RECORD_SEP
+        EndIf
+        $sResult &= Student_BuildEffectRecord($aValues[$i], $aValues[$i + 1], $aValues[$i + 2], $aValues[$i + 3], $aValues[$i + 4])
+    Next
+    Return $sResult
+EndFunc
+
+Func Student_EffectTypeMask($sEffects)
+    If $sEffects = "" Then
+        Return 0
+    EndIf
+
+    Local $aRecords = StringSplit($sEffects, $STUDENT_EFFECT_RECORD_SEP, 2)
+    Local $iMask = 0
+    For $i = 0 To UBound($aRecords) - 1
+        If $aRecords[$i] = "" Then
+            ContinueLoop
+        EndIf
+        Local $aFields = StringSplit($aRecords[$i], $STUDENT_EFFECT_FIELD_SEP, 2)
+        If UBound($aFields) < 5 Then
+            ContinueLoop
+        EndIf
+        Switch StringLower($aFields[0])
+            Case $STUDENT_EFFECT_TYPE_POSITIVE
+                $iMask = BitOR($iMask, 1)
+            Case $STUDENT_EFFECT_TYPE_NEGATIVE, $STUDENT_EFFECT_TYPE_CRITICAL
+                $iMask = BitOR($iMask, 2)
+        EndSwitch
+    Next
+    Return $iMask
+EndFunc
+
+Func Student_ClearNegativeAndCriticalEffects($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $sEffects = String($g_aStudents[$iStudent][$STUDENT_EFFECTS])
+    If $sEffects = "" Then
+        Return
+    EndIf
+
+    Local $aRecords = StringSplit($sEffects, $STUDENT_EFFECT_RECORD_SEP, 2)
+    Local $sKept = ""
+    For $i = 0 To UBound($aRecords) - 1
+        If $aRecords[$i] = "" Then
+            ContinueLoop
+        EndIf
+        Local $aFields = StringSplit($aRecords[$i], $STUDENT_EFFECT_FIELD_SEP, 2)
+        If UBound($aFields) < 5 Then
+            ContinueLoop
+        EndIf
+        If StringLower($aFields[0]) <> $STUDENT_EFFECT_TYPE_POSITIVE Then
+            ContinueLoop
+        EndIf
+        If $sKept <> "" Then
+            $sKept &= $STUDENT_EFFECT_RECORD_SEP
+        EndIf
+        $sKept &= $aRecords[$i]
+    Next
+
+    $g_aStudents[$iStudent][$STUDENT_EFFECTS] = $sKept
 EndFunc
 
 Func Data_GetSkillDescription($sSkill)
@@ -2941,6 +3038,8 @@ Func Input_Handle()
 
         If $bLeftPressed Then
             If Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
             ElseIf Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -3471,9 +3570,54 @@ Func Teacher_StartPillAnimation()
     Return True
 EndFunc
 
+Func Scene_HandleStudentItemClick($iStudent)
+    If $iStudent < 0 Then
+        Return False
+    EndIf
+    If $g_iHudSelectedType <> $HUD_SLOT_ITEM Then
+        Return False
+    EndIf
+
+    Switch $g_iHudSelectedIndex
+        Case 1
+            Return Teacher_StartSpongeAnimation($iStudent)
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Teacher_StartSpongeAnimation($iStudent)
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $g_tScene[$SCENE_PROF_SPONGE_COUNT] <= 0 Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_SPONGE_COUNT] -= 1
+    If $g_tScene[$SCENE_PROF_SPONGE_COUNT] < 0 Then
+        $g_tScene[$SCENE_PROF_SPONGE_COUNT] = 0
+    EndIf
+    $g_aProfItemUsedThisTurn[1] = 1
+    Hud_ClearSelection()
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SPONGE
+    $g_iTeacherSpecialTargetStudent = $iStudent
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+    $g_tScene[$SCENE_PROF_FLIP_X] = ($g_aStudents[$iStudent][$STUDENT_WORLD_X] < $g_tScene[$SCENE_PROF_X])
+    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
+    $g_tScene[$SCENE_PROF_FRAME] = 0
+    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    Return True
+EndFunc
+
 Func Teacher_StopSpecialAnimation()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
     $g_hTeacherSpecialAnimTimer = 0
+    $g_iTeacherSpecialTargetStudent = -1
     If $g_tScene[$SCENE_PROF_FACING_BACK] Then
         Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
     Else
@@ -3500,6 +3644,22 @@ Func Teacher_UpdateSpecialAnimation()
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
             If $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
+                Teacher_StopSpecialAnimation()
+            EndIf
+            Return True
+
+        Case $TEACHER_SPECIAL_ANIM_SPONGE
+            Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
+            Local $iFrame = Int($iElapsedMs / $JAMES_SPONGE_THROW_FRAME_MS)
+            If $iFrame > 3 Then
+                $iFrame = 3
+            EndIf
+
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
+            $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+
+            If $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS) Then
+                Student_ApplySpongeEffect($g_iTeacherSpecialTargetStudent)
                 Teacher_StopSpecialAnimation()
             EndIf
             Return True
@@ -4979,41 +5139,104 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
 EndFunc
 
 Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
-    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_PILL Then
-        Return
-    EndIf
-    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_YAWN Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
-        Return
-    EndIf
-    If $g_aAssets[$ASSET_ANIM_PILL] = 0 Then
-        Return
-    EndIf
+    Switch $g_iTeacherSpecialAnim
+        Case $TEACHER_SPECIAL_ANIM_PILL
+            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_YAWN Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
+                Return
+            EndIf
+            If $g_aAssets[$ASSET_ANIM_PILL] = 0 Then
+                Return
+            EndIf
 
-    Local $fProgress = Teacher_GetPillAnimationProgress()
-    If $fProgress < 0 Or $fProgress > 1 Then
-        Return
-    EndIf
+            Local $fProgress = Teacher_GetPillAnimationProgress()
+            If $fProgress < 0 Or $fProgress > 1 Then
+                Return
+            EndIf
 
-    Local $iFrameWidth = 5
-    Local $iFrameHeight = 5
-    Local $iFrameIndex = Mod(Int($fProgress * 12), 4)
-    Local $fStartX = $JAMES_PILL_START_OFFSET_X
-    Local $fStartY = $JAMES_PILL_START_OFFSET_Y
-    Local $fEndX = $JAMES_PILL_END_OFFSET_X
-    Local $fEndY = $JAMES_PILL_END_OFFSET_Y
-    If $bFlipX Then
-        $fStartX = $JAMES_FRAME_WIDTH - $JAMES_PILL_START_OFFSET_X - $iFrameWidth
-        $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
-    EndIf
+            Local $iFrameWidth = 5
+            Local $iFrameHeight = 5
+            Local $iFrameIndex = Mod(Int($fProgress * 12), 4)
+            Local $fStartX = $JAMES_PILL_START_OFFSET_X
+            Local $fStartY = $JAMES_PILL_START_OFFSET_Y
+            Local $fEndX = $JAMES_PILL_END_OFFSET_X
+            Local $fEndY = $JAMES_PILL_END_OFFSET_Y
+            If $bFlipX Then
+                $fStartX = $JAMES_FRAME_WIDTH - $JAMES_PILL_START_OFFSET_X - $iFrameWidth
+                $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
+            EndIf
 
-    Local $fLocalX = $fStartX + (($fEndX - $fStartX) * $fProgress)
-    Local $fLocalY = $fStartY + (($fEndY - $fStartY) * $fProgress) - ((4 * $JAMES_PILL_ARC_HEIGHT) * $fProgress * (1 - $fProgress))
-    Local $iDrawX = $iDstX + Render_ScaledOffset($fLocalX)
-    Local $iDrawY = $iDstY + Render_ScaledOffset($fLocalY)
-    Local $iDrawWidth = Render_ScaledSize($iFrameWidth)
-    Local $iDrawHeight = Render_ScaledSize($iFrameHeight)
+            Local $fLocalX = $fStartX + (($fEndX - $fStartX) * $fProgress)
+            Local $fLocalY = $fStartY + (($fEndY - $fStartY) * $fProgress) - ((4 * $JAMES_PILL_ARC_HEIGHT) * $fProgress * (1 - $fProgress))
+            Local $iDrawX = $iDstX + Render_ScaledOffset($fLocalX)
+            Local $iDrawY = $iDstY + Render_ScaledOffset($fLocalY)
+            Local $iDrawWidth = Render_ScaledSize($iFrameWidth)
+            Local $iDrawHeight = Render_ScaledSize($iFrameHeight)
 
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_PILL], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, $iDrawX, $iDrawY, $iDrawWidth, $iDrawHeight)
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_PILL], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, $iDrawX, $iDrawY, $iDrawWidth, $iDrawHeight)
+
+        Case $TEACHER_SPECIAL_ANIM_SPONGE
+            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_THROW Or $g_tScene[$SCENE_PROF_FRAME] <> 3 Then
+                Return
+            EndIf
+            If $g_aAssets[$ASSET_ANIM_SPONGE] = 0 Then
+                Return
+            EndIf
+
+            Local $iPhaseElapsedMs = Teacher_GetSpongeAnimationProgress()
+            If $iPhaseElapsedMs < 0 Then
+                Return
+            EndIf
+
+            Local $iTargetX = 0
+            Local $iTargetY = 0
+            If Not Student_GetHeadScreenPoint($g_iTeacherSpecialTargetStudent, $iTargetX, $iTargetY) Then
+                Return
+            EndIf
+            $iTargetX += Render_ScaledOffset($JAMES_SPONGE_IMPACT_OFFSET_X)
+            $iTargetY += Render_ScaledOffset($JAMES_SPONGE_IMPACT_OFFSET_Y)
+
+            Local $iSheetWidth = Render_GetAssetWidth($ASSET_ANIM_SPONGE)
+            Local $iSheetHeight = Render_GetAssetHeight($ASSET_ANIM_SPONGE)
+            Local $iFrameWidth = 9
+            Local $iFrameHeight = 9
+            If $iFrameWidth <= 0 Or $iFrameHeight <= 0 Then
+                Return
+            EndIf
+            If $iSheetWidth < ($iFrameWidth * 7) Or $iSheetHeight < $iFrameHeight Then
+                Return
+            EndIf
+
+            Local $iTotalTravelMs = $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS
+            If $iPhaseElapsedMs > $iTotalTravelMs Then
+                $iPhaseElapsedMs = $iTotalTravelMs
+            EndIf
+            Local $fAnimProgress = $iPhaseElapsedMs / $iTotalTravelMs
+            Local $iFrameIndex = Mod(Int($fAnimProgress * 21), 7)
+            Local $fStartX = $iDstX + Render_ScaledOffset(15)
+            Local $fStartY = $iDstY + Render_ScaledOffset(18)
+            If $bFlipX Then
+                $fStartX = $iDstX + Render_ScaledOffset(6)
+            EndIf
+
+            Local $fDrawX = 0
+            Local $fDrawY = 0
+            If $iPhaseElapsedMs < $JAMES_SPONGE_TO_TARGET_MS Then
+                Local $fPhase = $iPhaseElapsedMs / $JAMES_SPONGE_TO_TARGET_MS
+                $fDrawX = $fStartX + (($iTargetX - $fStartX) * $fPhase)
+                $fDrawY = $fStartY + (($iTargetY - $fStartY) * $fPhase)
+            Else
+                Local $fPhase = ($iPhaseElapsedMs - $JAMES_SPONGE_TO_TARGET_MS) / $JAMES_SPONGE_RETURN_MS
+                If $fPhase > 1 Then
+                    $fPhase = 1
+                EndIf
+                Local $fEndX = $iTargetX + Render_ScaledOffset($JAMES_SPONGE_END_OFFSET_X)
+                Local $fEndY = $iTargetY + Render_ScaledOffset($JAMES_SPONGE_END_OFFSET_Y)
+                $fDrawX = $iTargetX + (($fEndX - $iTargetX) * $fPhase)
+                $fDrawY = $iTargetY + (($fEndY - $iTargetY) * $fPhase) - ((4 * Render_ScaledOffset($JAMES_SPONGE_RETURN_ARC_HEIGHT)) * $fPhase * (1 - $fPhase))
+            EndIf
+
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_SPONGE], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, Int($fDrawX), Int($fDrawY), Render_ScaledSize($iFrameWidth), Render_ScaledSize($iFrameHeight))
+    EndSwitch
 EndFunc
 
 Func Teacher_GetPillAnimationProgress()
@@ -5034,6 +5257,46 @@ Func Teacher_GetPillAnimationProgress()
         $fProgress = 1
     EndIf
     Return $fProgress
+EndFunc
+
+Func Teacher_GetSpongeAnimationProgress()
+    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_SPONGE Then
+        Return -1
+    EndIf
+
+    Local $iStartMs = 3 * $JAMES_SPONGE_THROW_FRAME_MS
+    Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
+    If $iElapsedMs < $iStartMs Then
+        Return -1
+    EndIf
+
+    Return ($iElapsedMs - $iStartMs)
+EndFunc
+
+Func Student_GetHeadScreenPoint($iStudent, ByRef $iX, ByRef $iY)
+    $iX = 0
+    $iY = 0
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    $iX = $iBaseX + Render_ScaledOffset(7)
+    $iY = $iBaseY + Render_ScaledOffset(1)
+    Return True
+EndFunc
+
+Func Student_ApplySpongeEffect($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    $g_aStudents[$iStudent][$STUDENT_BOREDOM] -= 2
+    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
+        $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
+    EndIf
+    Student_ClearNegativeAndCriticalEffects($iStudent)
 EndFunc
 
 Func Render_DrawStudent($iIndex)
@@ -5156,15 +5419,23 @@ Func Student_EnsureBarsBitmap($iIndex)
     Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
     Local $iHp = $g_aStudents[$iIndex][$STUDENT_HP]
     Local $iBoredom = $g_aStudents[$iIndex][$STUDENT_BOREDOM]
-    Local $iStateArrow = $g_aStudents[$iIndex][$STUDENT_STATE_ARROW]
+    Local $iStateMask = Student_EffectTypeMask(String($g_aStudents[$iIndex][$STUDENT_EFFECTS]))
     If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
-            $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $iStateArrow Then
+            $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $iStateMask Then
         Return
     EndIf
 
     Local $iTotal = $iHp + $iBoredom
     Local $iAsset = $ASSET_LIFE_ENNUI
-    Local $bHasState = ($iStateArrow <> 0)
+    Local $bHasPositiveState = BitAND($iStateMask, 1) <> 0
+    Local $bHasNegativeState = BitAND($iStateMask, 2) <> 0
+    Local $iStateCount = 0
+    If $bHasNegativeState Then
+        $iStateCount += 1
+    EndIf
+    If $bHasPositiveState Then
+        $iStateCount += 1
+    EndIf
     Local $iStateWidth = 0
     Local $iPadLeft = 0
     Local $iPadRight = 0
@@ -5193,15 +5464,15 @@ Func Student_EnsureBarsBitmap($iIndex)
     If $iPadRight < 0 Then
         $iPadRight = 0
     EndIf
-    If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
-        $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2)) * $multi
+    If $iStateCount > 0 And $g_aAssets[$ASSET_ETATS] <> 0 Then
+        $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2)) * $multi * $iStateCount
         $iPadLeft = Render_ScaledSize(2) * $multi
     EndIf
 
     Local $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
     Local $iBitmapWidth = $iTotalWidth + $iPadLeft + $iPadRight
     Local $iBitmapHeight = $iDrawSpriteHeight
-    If $bHasState And $g_aAssets[$ASSET_ETATS] <> 0 Then
+    If $iStateCount > 0 And $g_aAssets[$ASSET_ETATS] <> 0 Then
         Local $iStateHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi
         If $iStateHeight > $iBitmapHeight Then
             $iBitmapHeight = $iStateHeight
@@ -5229,14 +5500,17 @@ Func Student_EnsureBarsBitmap($iIndex)
     _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
 
     Local $iDrawX = $iPadLeft
-    If $bHasState And $iStateWidth > 0 Then
+    If $iStateCount > 0 And $iStateWidth > 0 Then
         Local $iStateSpriteWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
-        Local $iStateSrcX = $iStateSpriteWidth
-        If $iStateArrow > 0 Then
-            $iStateSrcX = 0
+        Local $iStateDrawWidth = Render_ScaledSize($iStateSpriteWidth) * $multi
+        If $bHasNegativeState Then
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], $iStateSpriteWidth, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, $iStateDrawWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
+            $iDrawX += $iStateDrawWidth
         EndIf
-        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], $iStateSrcX, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), 0, 0, $iStateWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
-        $iDrawX += $iStateWidth
+        If $bHasPositiveState Then
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], 0, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, $iStateDrawWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
+            $iDrawX += $iStateDrawWidth
+        EndIf
     EndIf
 
     For $i = 1 To $iHp
@@ -5256,7 +5530,7 @@ Func Student_EnsureBarsBitmap($iIndex)
     $g_aStudentBarsOffsetX[$iIndex] = Int($iTotalWidth / 2) + $iPadLeft
     $g_aStudentBarsHp[$iIndex] = $iHp
     $g_aStudentBarsBoredom[$iIndex] = $iBoredom
-    $g_aStudentBarsState[$iIndex] = $iStateArrow
+    $g_aStudentBarsState[$iIndex] = $iStateMask
 EndFunc
 
 Func Render_DrawStateArrow($iX, $iY, $bPositive)
@@ -7054,7 +7328,7 @@ Func Save_EnsureSchema()
             "hp_max INTEGER NOT NULL, " & _
             "boredom INTEGER NOT NULL, " & _
             "boredom_max INTEGER NOT NULL, " & _
-            "state_arrow INTEGER NOT NULL, " & _
+            "effects TEXT NOT NULL DEFAULT '', " & _
             "row_idx INTEGER NOT NULL, " & _
             "col_idx INTEGER NOT NULL, " & _
             "seated INTEGER NOT NULL, " & _
@@ -7069,6 +7343,7 @@ Func Save_EnsureSchema()
             "bottom_tint INTEGER NOT NULL, " & _
             "hair_tint INTEGER NOT NULL, " & _
             "top_tint INTEGER NOT NULL)")
+    Save_EnsureClassroomStudentEffectsColumn()
 EndFunc
 
 Func Save_EnsureTeacherPillCountColumn()
@@ -7094,6 +7369,32 @@ Func Save_EnsureTeacherPillCountColumn()
 
     If Not $bHasColumn Then
         _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN pill_count INTEGER NOT NULL DEFAULT 0")
+    EndIf
+EndFunc
+
+Func Save_EnsureClassroomStudentEffectsColumn()
+    Local $hQuery = 0
+    Local $aRow
+    Local $bHasColumn = False
+
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(classroom_students)", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "effects" Then
+            $bHasColumn = True
+            ExitLoop
+        EndIf
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If Not $bHasColumn Then
+        _SQLite_Exec($g_hSaveDb, "ALTER TABLE classroom_students ADD COLUMN effects TEXT NOT NULL DEFAULT ''")
     EndIf
 EndFunc
 
@@ -7184,7 +7485,7 @@ Func Save_LoadClassroomState()
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
@@ -7207,7 +7508,7 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[$STUDENT_HP_MAX])
         $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[$STUDENT_BOREDOM])
         $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[$STUDENT_BOREDOM_MAX])
-        $g_aStudents[$iCount][$STUDENT_STATE_ARROW] = Number($aRow[$STUDENT_STATE_ARROW])
+        $g_aStudents[$iCount][$STUDENT_EFFECTS] = String($aRow[$STUDENT_EFFECTS])
         $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[$STUDENT_ROW])
         $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[$STUDENT_COL])
         $g_aStudents[$iCount][$STUDENT_SEATED] = Number($aRow[$STUDENT_SEATED])
@@ -7260,10 +7561,10 @@ Func Save_SaveClassroomState()
     Next
 
     For $i = 0 To UBound($g_aStudents) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, state_arrow, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_CHARACTER]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL_DESC]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_STATE_ARROW]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
+                Save_Quote($g_aStudents[$i][$STUDENT_EFFECTS]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_BOTTOM_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_HAIR_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_ID]) & ", " & _
