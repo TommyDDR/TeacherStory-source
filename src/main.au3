@@ -379,6 +379,9 @@ Global $g_bTableCacheDirty = True
 Global $g_hHudBitmap = 0
 Global $g_hHudGraphics = 0
 Global $g_sHudCacheKey = ""
+Global $g_hHoverCardBitmap = 0
+Global $g_hHoverCardGraphics = 0
+Global $g_sHoverCardCacheKey = ""
 Global $g_hDetailOverlayBitmap = 0
 Global $g_hDetailOverlayGraphics = 0
 Global $g_sDetailOverlayCacheKey = ""
@@ -760,6 +763,28 @@ Func Render_CreateDetailOverlayCache()
     $g_sDetailOverlayCacheKey = ""
 EndFunc
 
+Func Render_CreateHoverCardCache()
+    Render_DisposeHoverCardCache()
+
+    $g_hHoverCardBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    If $g_hHoverCardBitmap = 0 Then
+        Return
+    EndIf
+
+    $g_hHoverCardGraphics = _GDIPlus_ImageGetGraphicsContext($g_hHoverCardBitmap)
+    If $g_hHoverCardGraphics = 0 Then
+        _GDIPlus_BitmapDispose($g_hHoverCardBitmap)
+        $g_hHoverCardBitmap = 0
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_hHoverCardGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hHoverCardGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hHoverCardGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hHoverCardGraphics, $TEXT_RENDER_HINT)
+    $g_sHoverCardCacheKey = ""
+EndFunc
+
 Func Render_DisposeHudCache()
     If $g_hHudGraphics <> 0 Then
         _GDIPlus_GraphicsDispose($g_hHudGraphics)
@@ -782,6 +807,18 @@ Func Render_DisposeDetailOverlayCache()
     $g_hDetailOverlayGraphics = 0
     $g_hDetailOverlayBitmap = 0
     $g_sDetailOverlayCacheKey = ""
+EndFunc
+
+Func Render_DisposeHoverCardCache()
+    If $g_hHoverCardGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hHoverCardGraphics)
+    EndIf
+    If $g_hHoverCardBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hHoverCardBitmap)
+    EndIf
+    $g_hHoverCardGraphics = 0
+    $g_hHoverCardBitmap = 0
+    $g_sHoverCardCacheKey = ""
 EndFunc
 
 Func Render_DisposeHudEffectCaches()
@@ -5985,6 +6022,43 @@ Func Render_BuildDetailOverlayCacheKey($iStudent)
     Return $sKey
 EndFunc
 
+Func Render_BuildHoverCardCacheKey($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return ""
+    EndIf
+
+    Local $sKey = ""
+    $sKey &= Int($iStudent) & "|"
+    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
+    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
+    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
+    $sKey &= Int(Render_GetSnappedCameraX()) & "|"
+    $sKey &= Int(Render_GetSnappedCameraY())
+    Return $sKey
+EndFunc
+
+Func Render_EnsureHoverCardCache($iStudent)
+    If $g_hHoverCardGraphics = 0 Or $g_hHoverCardBitmap = 0 Then
+        Render_CreateHoverCardCache()
+    EndIf
+    If $g_hHoverCardGraphics = 0 Or $g_hHoverCardBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $sHoverKey = Render_BuildHoverCardCacheKey($iStudent)
+    If $sHoverKey = $g_sHoverCardCacheKey Then
+        Return
+    EndIf
+
+    Render_RebuildHoverCardCache($iStudent, $sHoverKey)
+EndFunc
+
+Func Render_RebuildHoverCardCache($iStudent, $sHoverKey)
+    _GDIPlus_GraphicsClear($g_hHoverCardGraphics, 0x00000000)
+    Render_DrawHoverCardToGraphics($g_hHoverCardGraphics, $iStudent, False)
+    $g_sHoverCardCacheKey = $sHoverKey
+EndFunc
+
 Func Render_EnsureDetailOverlayCache($iStudent)
     If $g_hDetailOverlayGraphics = 0 Or $g_hDetailOverlayBitmap = 0 Then
         Render_CreateDetailOverlayCache()
@@ -6008,6 +6082,17 @@ Func Render_RebuildDetailOverlayCache($iStudent, $sDetailKey)
 EndFunc
 
 Func Render_DrawHoverCard($iStudent)
+    Render_EnsureHoverCardCache($iStudent)
+    If $g_hHoverCardBitmap <> 0 Then
+        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHoverCardBitmap, 0, 0)
+        Render_DrawMouseHintToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], 20, 55, True)
+        Return
+    EndIf
+
+    Render_DrawHoverCardToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, True)
+EndFunc
+
+Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = True)
     Local $hBrushPanel = Render_CreateSolidBrush(0x55000000)
     Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
@@ -6017,23 +6102,25 @@ Func Render_DrawHoverCard($iStudent)
     Local $iCardY = 6
     Local $iCardWidth = 216
     Local $iCardHeight = 66
-    Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sAverage, 9)
-    Local $iCharacterX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, 7)
+    Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sAverage, 9)
+    Local $iCharacterX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sCharacter, 7)
     Local $iMouseY = $iCardY + $iCardHeight - 17
     Local $iHintY = $iCardY + $iCardHeight - 12
 
-    Render_DrawBlurredBackdrop($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2)
-    Render_FillRoundedRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, $hBrushPanel)
-    Render_FillRoundedRectBottomBand($g_tEngine[$ENGINE_LOGICAL_GFX], $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, 12, $hBrushBottomBand)
-    Render_DrawStudentOverlaySpriteToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iCardX + 3, $iCardY + 6)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sFirstName, $iCardX + 38, $iCardY + 5, 10, 0xFFF4F2DD)
-    Local $iGaugeNextX = Render_DrawHoverGauge($iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
-    Render_DrawHoverGauge($iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
+    Render_DrawBlurredBackdrop($hGraphics, $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2)
+    Render_FillRoundedRect($hGraphics, $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, $hBrushPanel)
+    Render_FillRoundedRectBottomBand($hGraphics, $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, 12, $hBrushBottomBand)
+    Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iCardX + 3, $iCardY + 6)
+    Render_DrawTextOnGraphics($hGraphics, $sFirstName, $iCardX + 38, $iCardY + 5, 10, 0xFFF4F2DD)
+    Local $iGaugeNextX = Render_DrawHoverGaugeToGraphics($hGraphics, $iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
+    Render_DrawHoverGaugeToGraphics($hGraphics, $iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
+    Render_DrawTextOnGraphics($hGraphics, $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
 
-    Render_DrawMouseHint($iCardX + 6, $iMouseY, True)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], "Clic-droit : plus d'infos", $iCardX + 22, $iHintY, 7, 0xFFD2C7AC)
-    Render_DrawTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sCharacter, $iCharacterX, $iHintY, 7, 0xFFFFC000)
+    If $bDrawMouseHint Then
+        Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
+    EndIf
+    Render_DrawTextOnGraphics($hGraphics, "Clic-droit : plus d'infos", $iCardX + 22, $iHintY, 7, 0xFFD2C7AC)
+    Render_DrawTextOnGraphics($hGraphics, $sCharacter, $iCharacterX, $iHintY, 7, 0xFFFFC000)
 
     _GDIPlus_BrushDispose($hBrushBottomBand)
     _GDIPlus_BrushDispose($hBrushPanel)
@@ -6380,6 +6467,10 @@ Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
 EndFunc
 
 Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
+    Return Render_DrawHoverGaugeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
+EndFunc
+
+Func Render_DrawHoverGaugeToGraphics($hGraphics, $iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
     Local $aIconWidths[3] = [14, 12, 14]
     Local $iSrcX = 0
     Local $iIconWidth = 0
@@ -6402,7 +6493,7 @@ Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
     EndIf
 
     For $i = 0 To $iValue - 1
-        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_LIFE_ENNUI_BIG], _
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], _
                 $iSrcX, 0, $iIconWidth, $iIconHeight, _
                 $iX + ($i * $iIconWidth), $iY, $iIconWidth, $iIconHeight)
     Next
@@ -6411,6 +6502,10 @@ Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
 EndFunc
 
 Func Render_DrawMouseHint($iX, $iY, $bRightClick)
+    Render_DrawMouseHintToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, $bRightClick)
+EndFunc
+
+Func Render_DrawMouseHintToGraphics($hGraphics, $iX, $iY, $bRightClick)
     If $g_aAssets[$ASSET_MOUSE] = 0 Then
         Return
     EndIf
@@ -6437,7 +6532,7 @@ Func Render_DrawMouseHint($iX, $iY, $bRightClick)
     Local $iFrameHeight = Render_GetAssetHeight($ASSET_MOUSE)
     Local $iFrameIndex = $aFrames[Mod(Int(TimerDiff($hMouseAnimTimer) / 120), 4)]
 
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_MOUSE], _
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_MOUSE], _
             $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, _
             $iX, $iY, $iFrameWidth, $iFrameHeight)
 EndFunc
@@ -6941,6 +7036,7 @@ Func Game_Shutdown()
     Student_DisposeCompositeCache()
     Student_DisposeBarsCache()
     Render_DisposeHudCache()
+    Render_DisposeHoverCardCache()
     Render_DisposeDetailOverlayCache()
     Render_DisposeHudEffectCaches()
     Render_DisposeTeacherGlowCache()
