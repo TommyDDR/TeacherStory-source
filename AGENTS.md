@@ -43,3 +43,4 @@ Always produce COMPLETE working AutoIt files.
 - Once the plan is validated, implement the user story on its dedicated branch.
 - When the user story is finished, prepare a merge request toward `main`.
 - At the end of every merge request description, add `close #NUMERO_ISSUE`.
+- Write merge request titles in French.
