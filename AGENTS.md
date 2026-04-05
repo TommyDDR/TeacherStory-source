@@ -35,6 +35,7 @@ Always produce COMPLETE working AutoIt files.
 ## User Story Workflow
 - Work on one user story at a time.
 - When discussing a new user story, first create a dedicated GitHub issue to track it.
+- Create GitHub issues with `gh issue create`.
 - Do not create the dedicated branch immediately when the issue is created.
 - Before any implementation, provide an action plan for the user story.
 - Discuss that plan with the user and wait for validation before making code changes.
