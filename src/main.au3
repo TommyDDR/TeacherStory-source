@@ -651,8 +651,8 @@ Func Scene_ApplyClassroomCoordinates(ByRef $tState, $iClassroomIndex)
     $tState[$SCENE_ACTIVE_ROOM_Y] = $iRoomY
     $tState[$SCENE_ROOM_CENTER_X] = $iRoomX + 177
     $tState[$SCENE_ROOM_CENTER_Y] = $iRoomY + 104
-    $tState[$SCENE_PROF_X] = $iRoomX + 108
-    $tState[$SCENE_PROF_Y] = $iRoomY + 125
+    $tState[$SCENE_PROF_X] = $iRoomX + 105
+    $tState[$SCENE_PROF_Y] = $iRoomY + 135
 EndFunc
 
 Func Scene_SetActiveClassroom($iClassroomIndex)
@@ -4256,11 +4256,11 @@ Func Teacher_UpdateSpecialAnimation()
                 If Student_GetHeadScreenPoint($g_iTeacherSpecialTargetStudent, $iImpactX, $iImpactY) Then
                     Particles_SpawnBurst($iImpactX, $iImpactY)
                 EndIf
+                Student_ApplySpongeEffect($g_iTeacherSpecialTargetStudent)
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
 
             If $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS) Then
-                Student_ApplySpongeEffect($g_iTeacherSpecialTargetStudent)
                 Teacher_StopSpecialAnimation()
             EndIf
             Return True
