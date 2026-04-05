@@ -2437,8 +2437,6 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_EFFECTS] = Scene_RandomStudentEffects()
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
-        $g_aStudents[$i][$STUDENT_WORLD_X] = Scene_GetTableWorldX($iSeatIndex) + 11
-        $g_aStudents[$i][$STUDENT_WORLD_Y] = Scene_GetTableWorldY($iSeatIndex) - 6
         $g_aStudents[$i][$STUDENT_SEATED] = True
         $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
         $g_aStudents[$i][$STUDENT_SEX] = Random(0, 1, 1)
@@ -2451,6 +2449,7 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = Student_RandomClothTint()
         $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
         $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
+        Scene_ApplyStudentSeatWorldPosition($i)
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
     Next
