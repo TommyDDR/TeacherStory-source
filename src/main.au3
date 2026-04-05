@@ -385,6 +385,8 @@ Global $g_sHoverCardCacheKey = ""
 Global $g_hDetailOverlayBitmap = 0
 Global $g_hDetailOverlayGraphics = 0
 Global $g_sDetailOverlayCacheKey = ""
+Global $g_fHudDisplayedHp = 0.0
+Global $g_fHudDisplayedTurnElapsed = 0.0
 Global $g_hBitmapFontImage = 0
 Global $g_aBitmapFontChars[0]
 Global $g_aBitmapFontGlyphs[0][7]
@@ -631,6 +633,7 @@ Func Game_Init()
     If Not Save_LoadGame() Then
         Scene_BuildClassroom()
     EndIf
+    Hud_SyncDisplayedResources()
 
     $g_tCamera[$CAMERA_X] = 270
     $g_tCamera[$CAMERA_Y] = 90
@@ -761,6 +764,11 @@ Func Render_CreateDetailOverlayCache()
     _GDIPlus_GraphicsSetSmoothingMode($g_hDetailOverlayGraphics, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($g_hDetailOverlayGraphics, $TEXT_RENDER_HINT)
     $g_sDetailOverlayCacheKey = ""
+EndFunc
+
+Func Hud_SyncDisplayedResources()
+    $g_fHudDisplayedHp = $g_tScene[$SCENE_PROF_HP]
+    $g_fHudDisplayedTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
 EndFunc
 
 Func Render_CreateHoverCardCache()
@@ -3271,10 +3279,32 @@ Func Game_Update()
     EndIf
 
     Engine_UpdateFpsWatchdog()
+    Hud_UpdateDisplayedResources()
 
     Teacher_Update()
     Camera_Update()
     Skills_EnsureTurnHand()
+EndFunc
+
+Func Hud_UpdateDisplayedResources()
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $fHpTarget = $g_tScene[$SCENE_PROF_HP]
+    Local $fTurnTarget = $g_tScene[$SCENE_TURN_ELAPSED]
+    Local $fLerpFactor = 1 - Exp(-8 * $fDeltaSeconds)
+
+    $g_fHudDisplayedHp += ($fHpTarget - $g_fHudDisplayedHp) * $fLerpFactor
+    $g_fHudDisplayedTurnElapsed += ($fTurnTarget - $g_fHudDisplayedTurnElapsed) * $fLerpFactor
+
+    If Abs($g_fHudDisplayedHp - $fHpTarget) < 0.02 Then
+        $g_fHudDisplayedHp = $fHpTarget
+    EndIf
+    If Abs($g_fHudDisplayedTurnElapsed - $fTurnTarget) < 0.02 Then
+        $g_fHudDisplayedTurnElapsed = $fTurnTarget
+    EndIf
 EndFunc
 
 Func Engine_UpdateFpsWatchdog()
@@ -5239,6 +5269,8 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_HP_MAX]) & "|"
     $sKey &= Int($g_tScene[$SCENE_TURN_ELAPSED]) & "|"
     $sKey &= Int($g_tScene[$SCENE_TURN_MAX]) & "|"
+    $sKey &= Int($g_fHudDisplayedHp * 100) & "|"
+    $sKey &= Int($g_fHudDisplayedTurnElapsed * 100) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & "|"
     $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
@@ -5278,17 +5310,20 @@ Func Render_DrawHudLifeToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
-    Local $iHp = $g_tScene[$SCENE_PROF_HP]
-    If $iHp < 0 Then
-        $iHp = 0
-    ElseIf $iHp > $iHpMax Then
-        $iHp = $iHpMax
+    Local $fDisplayedHp = $g_fHudDisplayedHp
+    If $fDisplayedHp < 0 Then
+        $fDisplayedHp = 0
+    ElseIf $fDisplayedHp > $iHpMax Then
+        $fDisplayedHp = $iHpMax
     EndIf
 
-    Local $fRatio = $iHp / $iHpMax
+    Local $fRatio = $fDisplayedHp / $iHpMax
     If $fRatio <= 0 Then
         Return
     EndIf
+
+    ; Keep a small visible fill at low HP and avoid filling the sprite to 100%.
+    $fRatio = 0.043 + (($fRatio) * (0.98 - 0.043))
 
     Local $iSrcWidth = $g_aAssetWidths[$ASSET_HUD_LIFE]
     Local $iSrcHeight = $g_aAssetHeights[$ASSET_HUD_LIFE]
@@ -5325,14 +5360,14 @@ Func Render_DrawHudTimeToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
-    Local $iTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
-    If $iTurnElapsed < 0 Then
-        $iTurnElapsed = 0
-    ElseIf $iTurnElapsed > $iTurnMax Then
-        $iTurnElapsed = $iTurnMax
+    Local $fDisplayedTurnElapsed = $g_fHudDisplayedTurnElapsed
+    If $fDisplayedTurnElapsed < 0 Then
+        $fDisplayedTurnElapsed = 0
+    ElseIf $fDisplayedTurnElapsed > $iTurnMax Then
+        $fDisplayedTurnElapsed = $iTurnMax
     EndIf
 
-    Local $fProgress = $iTurnElapsed / $iTurnMax
+    Local $fProgress = $fDisplayedTurnElapsed / $iTurnMax
     Local $fTopRatio = 1 - $fProgress
     Local $fBottomRatio = $fProgress
     Local $iTimeX = Render_HudScaled(284)
