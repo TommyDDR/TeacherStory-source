@@ -82,6 +82,10 @@ Global Const $FPS_WATCHDOG_THRESHOLD = 120
 Global Const $FPS_WATCHDOG_TRIGGER_MS = 2100
 Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
 Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
+Global Const $STUDENT_LOSS_ICON_MOVE_MS = 260
+Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
+Global Const $STUDENT_LOSS_ICON_TYPE_HP = 0
+Global Const $STUDENT_LOSS_ICON_TYPE_BOREDOM = 1
 Global $tempMoveX = 18
 Global $tempMoveY = 312
 
@@ -393,9 +397,13 @@ Global $g_aStudentBarsBitmap[0]
 Global $g_aStudentBarsWidth[0]
 Global $g_aStudentBarsHeight[0]
 Global $g_aStudentBarsOffsetX[0]
+Global $g_aStudentBarsAnchorOffsetX[0]
+Global $g_aStudentBarsStateAreaWidth[0]
+Global $g_aStudentBarsValuesStartOffsetX[0]
 Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
+Global $g_aStudentLossIcons[0][13]
 Global $g_aParticles[0][9]
 Global $g_aShockwaves[0][4]
 Global $g_aTables[0][$TABLE_MAX]
@@ -2596,6 +2604,9 @@ Func Student_DisposeBarsCache()
     ReDim $g_aStudentBarsWidth[0]
     ReDim $g_aStudentBarsHeight[0]
     ReDim $g_aStudentBarsOffsetX[0]
+    ReDim $g_aStudentBarsAnchorOffsetX[0]
+    ReDim $g_aStudentBarsStateAreaWidth[0]
+    ReDim $g_aStudentBarsValuesStartOffsetX[0]
     ReDim $g_aStudentBarsHp[0]
     ReDim $g_aStudentBarsBoredom[0]
     ReDim $g_aStudentBarsState[0]
@@ -2607,11 +2618,35 @@ Func Student_InitBarsCache()
     ReDim $g_aStudentBarsWidth[UBound($g_aStudents)]
     ReDim $g_aStudentBarsHeight[UBound($g_aStudents)]
     ReDim $g_aStudentBarsOffsetX[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsAnchorOffsetX[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsStateAreaWidth[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsValuesStartOffsetX[UBound($g_aStudents)]
     ReDim $g_aStudentBarsHp[UBound($g_aStudents)]
     ReDim $g_aStudentBarsBoredom[UBound($g_aStudents)]
     ReDim $g_aStudentBarsState[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
+        Local $iAsset = 0
+        Local $iSpriteWidth = 0
+        Local $iSpriteHeight = 0
+        Local $iDrawSpriteWidth = 0
+        Local $iDrawSpriteHeight = 0
+        Local $iStepWidth = 0
+        Local $iPadLeft = 0
+        Local $iPadRight = 0
+        Local $iStateWidth = 0
+        Local $iTotalWidth = 0
+        Local $iStateMask = Student_EffectTypeMask(String($g_aStudents[$i][$STUDENT_EFFECTS]))
+        If Student_GetBarLayoutMetrics($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM], $iStateMask, $iAsset, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, $iStepWidth, $iPadLeft, $iPadRight, $iStateWidth, $iTotalWidth) Then
+            $g_aStudentBarsAnchorOffsetX[$i] = Int($iTotalWidth / 2) + $iPadLeft
+            $g_aStudentBarsStateAreaWidth[$i] = $iStateWidth
+            $g_aStudentBarsValuesStartOffsetX[$i] = $g_aStudentBarsAnchorOffsetX[$i] - $iPadLeft - $iStateWidth
+        Else
+            $g_aStudentBarsAnchorOffsetX[$i] = 0
+            $g_aStudentBarsStateAreaWidth[$i] = 0
+            $g_aStudentBarsValuesStartOffsetX[$i] = 0
+        EndIf
+
         $g_aStudentBarsHp[$i] = -1
         $g_aStudentBarsBoredom[$i] = -1
         $g_aStudentBarsState[$i] = -999
@@ -3415,12 +3450,42 @@ Func Game_Update()
 
     Engine_UpdateFpsWatchdog()
     Hud_UpdateDisplayedResources()
+    Student_UpdateLossIcons()
     Particles_Update()
     Shockwaves_Update()
 
     Teacher_Update()
     Camera_Update()
     Skills_EnsureTurnHand()
+EndFunc
+
+Func Student_UpdateLossIcons()
+    If UBound($g_aStudentLossIcons) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($g_aStudentLossIcons) - 1
+        Local $fLife = $g_aStudentLossIcons[$i][3] - $fDeltaSeconds
+        If $fLife <= 0 Then
+            ContinueLoop
+        EndIf
+
+        $g_aStudentLossIcons[$i][3] = $fLife
+        If $iWrite <> $i Then
+            For $j = 0 To 12
+                $g_aStudentLossIcons[$iWrite][$j] = $g_aStudentLossIcons[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aStudentLossIcons[$iWrite][13]
 EndFunc
 
 Func Hud_UpdateDisplayedResources()
@@ -3535,7 +3600,7 @@ Func Shockwaves_SpawnPillGroundWave($iWorldX, $iWorldY)
     $g_aShockwaves[$iBase][3] = $g_aShockwaves[$iBase][2]
 EndFunc
 
-Func Particles_SpawnSpongeBurst($iX, $iY)
+Func Particles_SpawnBurst($iX, $iY, $iGlowColorRGB = 0xA0FFFF)
     Local $iBase = UBound($g_aParticles)
     Local $iCount = 30
     Local $fSpeedMin = Render_ScaledOffset(5)
@@ -3555,9 +3620,102 @@ Func Particles_SpawnSpongeBurst($iX, $iY)
         $g_aParticles[$iBase + $i][4] = 0.68 + (Random(0, 24) / 100)
         $g_aParticles[$iBase + $i][5] = $g_aParticles[$iBase + $i][4]
         $g_aParticles[$iBase + $i][6] = Render_ScaledOffset(1)
-        $g_aParticles[$iBase + $i][7] = 0x00A0FFFF
+        $g_aParticles[$iBase + $i][7] = BitAND($iGlowColorRGB, 0x00FFFFFF)
         $g_aParticles[$iBase + $i][8] = Random(0, 6.28318530718)
     Next
+EndFunc
+
+Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
+        Return
+    EndIf
+
+    Local $iAsset = $ASSET_LIFE_ENNUI
+    If $iTotalBeforeLoss > 8 Then
+        $iAsset = $ASSET_LIFE_ENNUI_SMALL1
+    EndIf
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iSheetWidth = Render_GetAssetWidth($iAsset)
+    Local $iSheetHeight = Render_GetAssetHeight($iAsset)
+    Local $iSpriteWidth = Int($iSheetWidth / 2)
+    Local $iSrcX = 0
+    If $iType = $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
+        $iSrcX = $iSpriteWidth
+    EndIf
+
+    Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
+    Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth) * $multi
+    Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1) * $multi
+    Local $iTotalWidth = ($iAmount * $iStepWidth) + ($iDrawSpriteWidth - $iStepWidth)
+
+    Local $iBase = UBound($g_aStudentLossIcons)
+    ReDim $g_aStudentLossIcons[$iBase + 1][13]
+    $g_aStudentLossIcons[$iBase][0] = $iStudent
+    $g_aStudentLossIcons[$iBase][1] = $iType
+    $g_aStudentLossIcons[$iBase][2] = $iAmount
+    $g_aStudentLossIcons[$iBase][3] = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
+    $g_aStudentLossIcons[$iBase][4] = $g_aStudentLossIcons[$iBase][3]
+    $g_aStudentLossIcons[$iBase][5] = $iAsset
+    $g_aStudentLossIcons[$iBase][6] = $iSrcX
+    $g_aStudentLossIcons[$iBase][7] = $iSpriteWidth
+    $g_aStudentLossIcons[$iBase][8] = $iSheetHeight
+    $g_aStudentLossIcons[$iBase][9] = $iTotalWidth
+    $g_aStudentLossIcons[$iBase][10] = $iOldHp
+    $g_aStudentLossIcons[$iBase][11] = $iOldBoredom
+    $g_aStudentLossIcons[$iBase][12] = $iOldStateMask
+EndFunc
+
+Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+EndFunc
+
+Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+EndFunc
+
+Func Student_ApplyHpDelta($iStudent, $iDelta)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
+        Return
+    EndIf
+
+    Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
+    Local $iOldTotal = $iOldHp + $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+    Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+    Local $iOldStateMask = Student_EffectTypeMask(String($g_aStudents[$iStudent][$STUDENT_EFFECTS]))
+    $g_aStudents[$iStudent][$STUDENT_HP] += $iDelta
+    If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
+        $g_aStudents[$iStudent][$STUDENT_HP] = 0
+    ElseIf $g_aStudents[$iStudent][$STUDENT_HP] > $g_aStudents[$iStudent][$STUDENT_HP_MAX] Then
+        $g_aStudents[$iStudent][$STUDENT_HP] = $g_aStudents[$iStudent][$STUDENT_HP_MAX]
+    EndIf
+
+    If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
+        Student_AnimateHpLoss($iStudent, $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP], $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+    EndIf
+EndFunc
+
+Func Student_ApplyBoredomDelta($iStudent, $iDelta)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
+        Return
+    EndIf
+
+    Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+    Local $iOldTotal = $g_aStudents[$iStudent][$STUDENT_HP] + $iOldBoredom
+    Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
+    Local $iOldStateMask = Student_EffectTypeMask(String($g_aStudents[$iStudent][$STUDENT_EFFECTS]))
+    $g_aStudents[$iStudent][$STUDENT_BOREDOM] += $iDelta
+    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
+        $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
+    ElseIf $g_aStudents[$iStudent][$STUDENT_BOREDOM] > $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX] Then
+        $g_aStudents[$iStudent][$STUDENT_BOREDOM] = $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX]
+    EndIf
+
+    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
+        Student_AnimateBoredomLoss($iStudent, $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM], $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+    EndIf
 EndFunc
 
 Func Render_DrawParticles()
@@ -3599,8 +3757,8 @@ Func Render_DrawParticles()
         Local $iGlowInnerAlpha = Int(96 * $fAlphaRatio)
         Local $iCenterAlpha = Int(255 * $fAlphaRatio)
 
-        Local $iGlowOuterColor = BitOR(BitShift($iGlowOuterAlpha, -24), 0x00A0FFFF)
-        Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), 0x00A0FFFF)
+        Local $iGlowOuterColor = BitOR(BitShift($iGlowOuterAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
+        Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
         Local $iCenterColor = BitOR(BitShift($iCenterAlpha, -24), 0x00FFFFFF)
 
         Local $hGlowOuterBrush = Render_CreateSolidBrush($iGlowOuterColor)
@@ -3692,6 +3850,168 @@ Func Render_DrawShockwaveEllipseScaled($hGraphics, $iCenterX, $iCenterY, $iRadiu
     _GDIPlus_PenDispose($hInnerPen)
     _GDIPlus_GraphicsDispose($hBitmapGraphics)
     _GDIPlus_BitmapDispose($hBitmap)
+EndFunc
+
+Func Render_CreateFadeImageAttributes($fAlpha)
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
+Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSpriteWidth, ByRef $iSpriteHeight, ByRef $iDrawSpriteWidth, ByRef $iDrawSpriteHeight, ByRef $iStepWidth, ByRef $iPadLeft, ByRef $iPadRight, ByRef $iStateWidth, ByRef $iTotalWidth)
+    Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
+
+    $iAsset = $ASSET_LIFE_ENNUI
+    If $iTotal > 8 Then
+        $iAsset = $ASSET_LIFE_ENNUI_SMALL1
+    EndIf
+    If $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+
+    Local $bHasPositiveState = BitAND($iStateMask, 1) <> 0
+    Local $bHasNegativeState = BitAND($iStateMask, 2) <> 0
+    Local $iStateCount = 0
+    If $bHasNegativeState Then
+        $iStateCount += 1
+    EndIf
+    If $bHasPositiveState Then
+        $iStateCount += 1
+    EndIf
+
+    Local $iSheetWidth = Render_GetAssetWidth($iAsset)
+    Local $iSheetHeight = Render_GetAssetHeight($iAsset)
+    $iSpriteWidth = Int($iSheetWidth / 2)
+    $iSpriteHeight = $iSheetHeight
+    $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth) * $multi
+    $iDrawSpriteHeight = Render_ScaledSize($iSheetHeight) * $multi
+    $iStepWidth = Render_ScaledSize($iSpriteWidth - 1) * $multi
+    $iPadRight = $iDrawSpriteWidth - $iStepWidth
+    If $iPadRight < 0 Then
+        $iPadRight = 0
+    EndIf
+
+    $iStateWidth = 0
+    $iPadLeft = 0
+    If $iStateCount > 0 And $g_aAssets[$ASSET_ETATS] <> 0 Then
+        $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2)) * $multi * $iStateCount
+        If $iStateWidth > 0 Then
+            $iPadLeft = Render_ScaledSize(2) * $multi
+        EndIf
+    EndIf
+
+    $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
+    Return True
+EndFunc
+
+Func Render_DrawStudentLossIcons()
+    If UBound($g_aStudentLossIcons) = 0 Then
+        Return
+    EndIf
+
+    Local $iMoveMs = $STUDENT_LOSS_ICON_MOVE_MS
+    Local $iFadeMs = $STUDENT_LOSS_ICON_FADE_MS
+
+    For $i = 0 To UBound($g_aStudentLossIcons) - 1
+        Local $iStudent = $g_aStudentLossIcons[$i][0]
+        Local $iAsset = $g_aStudentLossIcons[$i][5]
+        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+        If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fLife = $g_aStudentLossIcons[$i][3]
+        Local $fLifeMax = $g_aStudentLossIcons[$i][4]
+        If $fLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iElapsedMs = Int(($fLifeMax - $fLife) * 1000)
+        Local $fMoveProgress = 1
+        Local $fFadeRatio = 1
+        If $iElapsedMs < $iMoveMs Then
+            $fMoveProgress = $iElapsedMs / $iMoveMs
+        ElseIf $iFadeMs > 0 Then
+            $fFadeRatio = 1 - (($iElapsedMs - $iMoveMs) / $iFadeMs)
+        EndIf
+
+        If $fFadeRatio < 0 Then
+            $fFadeRatio = 0
+        ElseIf $fFadeRatio > 1 Then
+            $fFadeRatio = 1
+        EndIf
+
+        Student_EnsureBarsBitmap($iStudent)
+
+        Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+        Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+        Local $iBarX = $iBaseX + Render_ScaledSize(6)
+        Local $iBarY = $iBaseY - Render_ScaledSize(5)
+        Local $iSrcWidth = $g_aStudentLossIcons[$i][7]
+        Local $iSrcHeight = $g_aStudentLossIcons[$i][8]
+        Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
+        Local $iDrawSpriteWidth = Render_ScaledSize($iSrcWidth) * $multi
+        Local $iDrawSpriteHeight = Render_ScaledSize($iSrcHeight) * $multi
+        Local $iStepWidth = Render_ScaledSize($iSrcWidth - 1) * $multi
+        Local $iTotalWidth = $g_aStudentLossIcons[$i][9]
+        Local $iEndX = $iBarX - $g_aStudentBarsValuesStartOffsetX[$iStudent]
+        If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
+            $iEndX += $g_aStudents[$iStudent][$STUDENT_HP] * $iStepWidth
+        EndIf
+        Local $iEndY = $iBarY - $iDrawSpriteHeight
+        Local $iOldHp = $g_aStudentLossIcons[$i][10]
+        Local $iOldBoredom = $g_aStudentLossIcons[$i][11]
+        Local $iOldAsset = 0
+        Local $iOldSpriteWidth = 0
+        Local $iOldSpriteHeight = 0
+        Local $iOldDrawSpriteWidth = 0
+        Local $iOldDrawSpriteHeight = 0
+        Local $iOldStepWidth = 0
+        Local $iOldPadLeft = 0
+        Local $iOldPadRight = 0
+        Local $iOldStateWidth = 0
+        Local $iOldTotalWidth = 0
+        If Not Student_GetBarLayoutMetrics($iOldHp + $iOldBoredom, 3, $iOldAsset, $iOldSpriteWidth, $iOldSpriteHeight, $iOldDrawSpriteWidth, $iOldDrawSpriteHeight, $iOldStepWidth, $iOldPadLeft, $iOldPadRight, $iOldStateWidth, $iOldTotalWidth) Then
+            ContinueLoop
+        EndIf
+
+        Local $iValuesStartX = $iBarX - $g_aStudentBarsValuesStartOffsetX[$iStudent]
+        Local $iStartY = $iBarY
+        Local $iDrawY = Int($iStartY + (($iEndY - $iStartY) * $fMoveProgress))
+
+        Local $hAttributes = Render_CreateFadeImageAttributes($fFadeRatio)
+
+        For $j = 0 To $g_aStudentLossIcons[$i][2] - 1
+            Local $iOldIndex = 0
+            If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_HP Then
+                $iOldIndex = ($iOldHp - $g_aStudentLossIcons[$i][2]) + $j
+            Else
+                $iOldIndex = $iOldHp + (($iOldBoredom - $g_aStudentLossIcons[$i][2]) + $j)
+            EndIf
+
+            Local $iStartX = $iValuesStartX + ($iOldIndex * $iOldStepWidth)
+            Local $iDrawX = $iStartX
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
+        Next
+
+        If $hAttributes <> 0 Then
+            _GDIPlus_ImageAttributesDispose($hAttributes)
+        EndIf
+    Next
 EndFunc
 
 Func Engine_UpdateFpsWatchdog()
@@ -3908,7 +4228,7 @@ Func Teacher_UpdateSpecialAnimation()
                 Local $iBurstX = 0
                 Local $iBurstY = 0
                 If Teacher_GetPillBurstScreenPoint($iBurstX, $iBurstY) Then
-                    Particles_SpawnSpongeBurst($iBurstX, $iBurstY)
+                    Particles_SpawnBurst($iBurstX, $iBurstY, $JAMES_GLOW_COLOR_RGB)
                 EndIf
                 Shockwaves_SpawnPillGroundWave($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
                 $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
@@ -3934,7 +4254,7 @@ Func Teacher_UpdateSpecialAnimation()
                 Local $iImpactX = 0
                 Local $iImpactY = 0
                 If Student_GetHeadScreenPoint($g_iTeacherSpecialTargetStudent, $iImpactX, $iImpactY) Then
-                    Particles_SpawnSpongeBurst($iImpactX, $iImpactY)
+                    Particles_SpawnBurst($iImpactX, $iImpactY)
                 EndIf
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
@@ -4081,6 +4401,7 @@ Func Render_DrawScene()
     Render_DrawShockwaves()
     Render_DrawDepthSortedClassroom()
     Render_DrawParticles()
+    Render_DrawStudentLossIcons()
     Render_DrawGridSelection()
 EndFunc
 
@@ -5121,7 +5442,7 @@ Func Render_DrawSkullyToGraphics($hGraphics, $iWorldX, $iWorldY)
     Local $iHeadX = $iBodyX + Render_ScaledOffset($iHeadOffsetX)
     Local $iHeadY = $iBodyY - Render_ScaledOffset(0)
 
-    
+
 
     Render_DrawAssetScreenToGraphics($hGraphics, $iBodyAsset, $iBodyX, $iBodyY, $WORLD_RENDER_SCALE)
     Render_DrawAssetScreenToGraphics($hGraphics, $iHeadAsset, $iHeadX, $iHeadY, $WORLD_RENDER_SCALE)
@@ -5595,10 +5916,7 @@ Func Student_ApplySpongeEffect($iStudent)
         Return
     EndIf
 
-    $g_aStudents[$iStudent][$STUDENT_BOREDOM] -= 2
-    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
-        $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
-    EndIf
+    Student_ApplyBoredomDelta($iStudent, -2)
     Student_ClearNegativeAndCriticalEffects($iStudent)
 EndFunc
 
@@ -5767,9 +6085,11 @@ Func Student_EnsureBarsBitmap($iIndex)
     If $iPadRight < 0 Then
         $iPadRight = 0
     EndIf
-    If $iStateCount > 0 And $g_aAssets[$ASSET_ETATS] <> 0 Then
-        $iStateWidth = Render_ScaledSize(Int(Render_GetAssetWidth($ASSET_ETATS) / 2)) * $multi * $iStateCount
-        $iPadLeft = Render_ScaledSize(2) * $multi
+    If $iIndex < UBound($g_aStudentBarsStateAreaWidth) Then
+        $iStateWidth = $g_aStudentBarsStateAreaWidth[$iIndex]
+        If $iStateWidth > 0 Then
+            $iPadLeft = Render_ScaledSize(2) * $multi
+        EndIf
     EndIf
 
     Local $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
@@ -5806,15 +6126,17 @@ Func Student_EnsureBarsBitmap($iIndex)
     If $iStateCount > 0 And $iStateWidth > 0 Then
         Local $iStateSpriteWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
         Local $iStateDrawWidth = Render_ScaledSize($iStateSpriteWidth) * $multi
+        Local $iStateDrawX = $iDrawX
         If $bHasNegativeState Then
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], $iStateSpriteWidth, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, $iStateDrawWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
-            $iDrawX += $iStateDrawWidth
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], $iStateSpriteWidth, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iStateDrawX, 0, $iStateDrawWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
+            $iStateDrawX += $iStateDrawWidth
         EndIf
         If $bHasPositiveState Then
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], 0, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, $iStateDrawWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
-            $iDrawX += $iStateDrawWidth
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], 0, 0, $iStateSpriteWidth, Render_GetAssetHeight($ASSET_ETATS), $iStateDrawX, 0, $iStateDrawWidth, Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
         EndIf
     EndIf
+
+    $iDrawX = $iPadLeft + $iStateWidth
 
     For $i = 1 To $iHp
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX, 0, $iDrawSpriteWidth, $iDrawSpriteHeight)
@@ -5830,7 +6152,11 @@ Func Student_EnsureBarsBitmap($iIndex)
     $g_aStudentBarsBitmap[$iIndex] = $hBitmap
     $g_aStudentBarsWidth[$iIndex] = $iBitmapWidth
     $g_aStudentBarsHeight[$iIndex] = $iBitmapHeight
-    $g_aStudentBarsOffsetX[$iIndex] = Int($iTotalWidth / 2) + $iPadLeft
+    If $iIndex < UBound($g_aStudentBarsValuesStartOffsetX) Then
+        $g_aStudentBarsOffsetX[$iIndex] = $g_aStudentBarsValuesStartOffsetX[$iIndex] + $iPadLeft + $iStateWidth
+    Else
+        $g_aStudentBarsOffsetX[$iIndex] = Int($iTotalWidth / 2) + $iPadLeft
+    EndIf
     $g_aStudentBarsHp[$iIndex] = $iHp
     $g_aStudentBarsBoredom[$iIndex] = $iBoredom
     $g_aStudentBarsState[$iIndex] = $iStateMask
@@ -7559,7 +7885,7 @@ EndFunc
 Func Game_SyncFrame($hFrameTimer)
     Local $iElapsed = TimerDiff($hFrameTimer)
     Local $iSleep = Floor($GAME_FRAME_MS - $iElapsed)
-    
+
     If $iSleep > 0 Then
         _HighPrecisionSleep($iSleep*1000, $hDll)
     EndIf
