@@ -52,6 +52,13 @@ Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
+Global Const $JAMES_PILL_FRAME_HOLD_MS = 1000
+Global Const $JAMES_PILL_ANIM_FRAME_MS = 120
+Global Const $JAMES_PILL_START_OFFSET_X = 16
+Global Const $JAMES_PILL_START_OFFSET_Y = 20
+Global Const $JAMES_PILL_END_OFFSET_X = 11
+Global Const $JAMES_PILL_END_OFFSET_Y = 18
+Global Const $JAMES_PILL_ARC_HEIGHT = 20
 Global Const $FPS_WATCHDOG_THRESHOLD = 120
 Global Const $FPS_WATCHDOG_TRIGGER_MS = 2100
 Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
@@ -280,6 +287,8 @@ Global Enum _
     $ASSET_HUD_ITEM_HEAL, _
     $ASSET_HUD_ITEM_EPONGE, _
     $ASSET_HUD_ITEM_TWINOIDE, _
+    $ASSET_HUD_ITEM_ACHAT, _
+    $ASSET_ANIM_PILL, _
     $ASSET_HUD_ACTION_SWAP, _
     $ASSET_HUD_ACTION_CHOOSE_PET, _
     $ASSET_ICON_ITEM_0, _
@@ -418,6 +427,10 @@ Global $g_aJamesGlowBitmap[36][$JAMES_GLOW_MAX_FRAMES]
 Global $g_aJamesGlowFlipBitmap[36][$JAMES_GLOW_MAX_FRAMES]
 Global $g_aJamesGlowKernel[0][6]
 Global $g_iJamesGlowKernelColorRGB = -1
+Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
+Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
+Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
+Global $g_hTeacherSpecialAnimTimer = 0
 Global $g_hRoomPlanOutsideCacheBitmap = 0
 Global $g_hRoomPlanOutsideCacheGraphics = 0
 Global $g_iRoomPlanOutsideCacheCameraX = -100000
@@ -1033,6 +1046,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_ITEM_HEAL] = Render_LoadImage("assets/images/usables/Heal_0.png")
     $g_aAssets[$ASSET_HUD_ITEM_EPONGE] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_HUD_ITEM_TWINOIDE] = Render_LoadImage("assets/images/usables/Twinoide.png")
+    $g_aAssets[$ASSET_HUD_ITEM_ACHAT] = Render_LoadImage("assets/images/usables/achat.png")
+    $g_aAssets[$ASSET_ANIM_PILL] = Render_LoadImage("assets/images/anim_objects/pill.png")
     $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/special_actions/swap.png")
     $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/special_actions/ChoosePet.png")
     $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
@@ -3267,6 +3282,21 @@ Func Scene_GetProfItemCount($iIndex)
     Return 0
 EndFunc
 
+Func Scene_SetProfItemCount($iIndex, $iValue)
+    If $iValue < 0 Then
+        $iValue = 0
+    EndIf
+
+    Switch $iIndex
+        Case 0
+            $g_tScene[$SCENE_PROF_DRINK_COUNT] = $iValue
+        Case 1
+            $g_tScene[$SCENE_PROF_SPONGE_COUNT] = $iValue
+        Case 2
+            $g_tScene[$SCENE_PROF_PILL_COUNT] = $iValue
+    EndSwitch
+EndFunc
+
 Func Game_Update()
     $g_tEngine[$ENGINE_DELTA_MS] = TimerDiff($g_tEngine[$ENGINE_FRAME_TIMER])
     $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
@@ -3323,6 +3353,10 @@ Func Engine_UpdateFpsWatchdog()
 EndFunc
 
 Func Teacher_Update()
+    If Teacher_UpdateSpecialAnimation() Then
+        Return
+    EndIf
+
     Local $fMoveX = 0
     Local $fMoveY = 0
     Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
@@ -3407,6 +3441,71 @@ Func Teacher_Update()
 
     Teacher_SetAnimation($iNextAnim)
     Teacher_UpdateAnimationFrame()
+EndFunc
+
+Func Teacher_HasSpecialAnimation()
+    Return ($g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE)
+EndFunc
+
+Func Teacher_StartPillAnimation()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If $g_tScene[$SCENE_PROF_PILL_COUNT] <= 0 Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_PILL_COUNT] -= 1
+    If $g_tScene[$SCENE_PROF_PILL_COUNT] < 0 Then
+        $g_tScene[$SCENE_PROF_PILL_COUNT] = 0
+    EndIf
+    $g_aProfItemUsedThisTurn[2] = 1
+    Hud_ClearSelection()
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_PILL
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+    $g_tScene[$SCENE_PROF_FLIP_X] = False
+    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_YAWN
+    $g_tScene[$SCENE_PROF_FRAME] = 0
+    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    Return True
+EndFunc
+
+Func Teacher_StopSpecialAnimation()
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
+    $g_hTeacherSpecialAnimTimer = 0
+    If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+        Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
+    Else
+        Teacher_SetAnimation($JAMES_ANIM_IDLE)
+    EndIf
+EndFunc
+
+Func Teacher_UpdateSpecialAnimation()
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE Then
+        Return False
+    EndIf
+
+    Switch $g_iTeacherSpecialAnim
+        Case $TEACHER_SPECIAL_ANIM_PILL
+            Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
+            Local $iFrame = 0
+            If $iElapsedMs >= ($JAMES_PILL_ANIM_FRAME_MS * 2) Then
+                $iFrame = 2
+            ElseIf $iElapsedMs >= $JAMES_PILL_ANIM_FRAME_MS Then
+                $iFrame = 1
+            EndIf
+
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_YAWN
+            $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+
+            If $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
+                Teacher_StopSpecialAnimation()
+            EndIf
+            Return True
+    EndSwitch
+
+    Return False
 EndFunc
 
 Func Teacher_SetAnimation($iAnim)
@@ -4876,6 +4975,65 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     EndIf
 
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+    Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
+EndFunc
+
+Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
+    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_PILL Then
+        Return
+    EndIf
+    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_YAWN Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
+        Return
+    EndIf
+    If $g_aAssets[$ASSET_ANIM_PILL] = 0 Then
+        Return
+    EndIf
+
+    Local $fProgress = Teacher_GetPillAnimationProgress()
+    If $fProgress < 0 Or $fProgress > 1 Then
+        Return
+    EndIf
+
+    Local $iFrameWidth = 5
+    Local $iFrameHeight = 5
+    Local $iFrameIndex = Mod(Int($fProgress * 12), 4)
+    Local $fStartX = $JAMES_PILL_START_OFFSET_X
+    Local $fStartY = $JAMES_PILL_START_OFFSET_Y
+    Local $fEndX = $JAMES_PILL_END_OFFSET_X
+    Local $fEndY = $JAMES_PILL_END_OFFSET_Y
+    If $bFlipX Then
+        $fStartX = $JAMES_FRAME_WIDTH - $JAMES_PILL_START_OFFSET_X - $iFrameWidth
+        $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
+    EndIf
+
+    Local $fLocalX = $fStartX + (($fEndX - $fStartX) * $fProgress)
+    Local $fLocalY = $fStartY + (($fEndY - $fStartY) * $fProgress) - ((4 * $JAMES_PILL_ARC_HEIGHT) * $fProgress * (1 - $fProgress))
+    Local $iDrawX = $iDstX + Render_ScaledOffset($fLocalX)
+    Local $iDrawY = $iDstY + Render_ScaledOffset($fLocalY)
+    Local $iDrawWidth = Render_ScaledSize($iFrameWidth)
+    Local $iDrawHeight = Render_ScaledSize($iFrameHeight)
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_PILL], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, $iDrawX, $iDrawY, $iDrawWidth, $iDrawHeight)
+EndFunc
+
+Func Teacher_GetPillAnimationProgress()
+    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_PILL Then
+        Return -1
+    EndIf
+
+    Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
+    Local $iStartMs = $JAMES_PILL_ANIM_FRAME_MS * 2
+    If $iElapsedMs < $iStartMs Then
+        Return -1
+    EndIf
+
+    Local $fProgress = ($iElapsedMs - $iStartMs) / $JAMES_PILL_FRAME_HOLD_MS
+    If $fProgress < 0 Then
+        $fProgress = 0
+    ElseIf $fProgress > 1 Then
+        $fProgress = 1
+    EndIf
+    Return $fProgress
 EndFunc
 
 Func Render_DrawStudent($iIndex)
@@ -5278,7 +5436,9 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|"
     $sKey &= Save_JoinIntList($g_aProfItemUsedThisTurn) & "|"
     $sKey &= $g_iHudHoverType & ":" & $g_iHudHoverIndex & "|"
-    $sKey &= $g_iHudSelectedType & ":" & $g_iHudSelectedIndex
+    $sKey &= $g_iHudSelectedType & ":" & $g_iHudSelectedIndex & "|"
+    $sKey &= Int(Hud_AreInteractionsLocked()) & "|"
+    $sKey &= $g_iTeacherSpecialAnim
     Return $sKey
 EndFunc
 
@@ -5509,6 +5669,7 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
     Local $iX = Render_HudScaled($iSlotX)
     Local $iY = $iHudY + Render_HudScaled($iSlotY) - Render_HudScaledOffset($iLiftPx)
     Local $iItemIndex = Hud_GetBottomItemIndex($iSlotX, $iSlotY)
+    Local $bOutOfStock = ($iCount <= 0)
     Local $bDrawGrayscale = Hud_ShouldDrawItemGrayscale($iItemIndex)
 
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ITEM, $iItemIndex, $iHudY, $iLiftPx)
@@ -5531,7 +5692,15 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
 
-    If $g_aAssets[$ASSET_HUD_BULLET] <> 0 Then
+    If $bOutOfStock Then
+        If $g_aAssets[$ASSET_HUD_ITEM_ACHAT] <> 0 Then
+            Local $iBuyWidth = Render_GetAssetWidth($ASSET_HUD_ITEM_ACHAT)
+            Local $iBuyHeight = Render_GetAssetHeight($ASSET_HUD_ITEM_ACHAT)
+            Local $iBuyX = $iX + Render_HudScaled(20) - $iBuyWidth - 1
+            Local $iBuyY = $iY + Render_HudScaled(20) - $iBuyHeight - 1
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_ACHAT], $iBuyX, $iBuyY, $iBuyWidth, $iBuyHeight)
+        EndIf
+    ElseIf $g_aAssets[$ASSET_HUD_BULLET] <> 0 Then
         Local $iBulletX = $iX + Render_HudScaled(12) + 1
         Local $iBulletY = $iY + Render_HudScaled(13) + 2
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
@@ -5547,12 +5716,25 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
     Local $iX = Render_HudScaled($iSlotX)
     Local $iY = $iHudY + Render_HudScaled($iSlotY) - Render_HudScaledOffset($iLiftPx)
     Local $iActionIndex = Hud_GetBottomActionIndex($iSlotX, $iSlotY)
+    Local $bDrawGrayscale = Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_ACTION, $iActionIndex)
 
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        If $bDrawGrayscale Then
+            Local $hGrayBackground = Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_BG)
+            If $hGrayBackground <> 0 Then
+                _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBackground, $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+            EndIf
+        Else
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        EndIf
     EndIf
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ACTION, $iActionIndex, $iHudY, $iLiftPx)
-    If $g_aAssets[$iIconAsset] <> 0 Then
+    If $bDrawGrayscale Then
+        Local $hGrayBitmap = Render_GetHudGrayscaleAsset($iIconAsset)
+        If $hGrayBitmap <> 0 Then
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBitmap, $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+        EndIf
+    ElseIf $g_aAssets[$iIconAsset] <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
 EndFunc
@@ -5569,6 +5751,7 @@ Func Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $iSlotIndex, $iDrawIn
     Local $iHudCenterX = 170
     Local $iSkillCount = Hud_GetVisibleSkillCount()
     Local $iAddSlotCount = 0
+    Local $bDrawGrayscale = Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_SKILL, $iSlotIndex)
     If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
         $iAddSlotCount = 1
     EndIf
@@ -5578,10 +5761,20 @@ Func Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $iSlotIndex, $iDrawIn
     Local $iX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
     Local $iY = $iHudY + Render_HudScaled($iTopRowY) - Render_HudScaledOffset($iLiftPx)
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_SKILL, $iSlotIndex, $iHudY, $iLiftPx)
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX + 1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+    If $bDrawGrayscale Then
+        Local $hGrayBitmap = Render_GetHudGrayscaleAsset($iAsset)
+        If $hGrayBitmap <> 0 Then
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBitmap, $iX + 1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+        EndIf
+    Else
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX + 1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+    EndIf
 EndFunc
 
 Func Render_DrawHudSelectedSlotToGraphics($hGraphics, $iHudY)
+    If Hud_AreInteractionsLocked() Then
+        Return
+    EndIf
     If $g_iHudSelectedType = $HUD_SLOT_NONE Or $g_iHudSelectedIndex < 0 Then
         Return
     EndIf
@@ -5614,6 +5807,12 @@ Func Render_DrawHudSelectedSlotToGraphics($hGraphics, $iHudY)
 EndFunc
 
 Func Hud_UpdateHover($iMouseX, $iMouseY)
+    If Hud_AreInteractionsLocked() Then
+        $g_iHudHoverType = $HUD_SLOT_NONE
+        $g_iHudHoverIndex = -1
+        Return
+    EndIf
+
     Local $iType = $HUD_SLOT_NONE
     Local $iIndex = -1
     If Hud_FindSlotAt($iMouseX, $iMouseY, $iType, $iIndex) Then
@@ -5636,8 +5835,19 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If Not Hud_FindSlotAt($iMouseX, $iMouseY, $iType, $iIndex) Then
         Return False
     EndIf
+    If Hud_AreInteractionsLocked() Then
+        Return True
+    EndIf
+    If $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
+        Scene_SetProfItemCount($iIndex, 10)
+        Return True
+    EndIf
     If Not Hud_IsSlotAvailable($iType, $iIndex) Then
         Return False
+    EndIf
+
+    If $iType = $HUD_SLOT_ITEM And $iIndex = 2 Then
+        Return Teacher_StartPillAnimation()
     EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
@@ -5653,6 +5863,10 @@ EndFunc
 Func Hud_ClearSelection()
     $g_iHudSelectedType = $HUD_SLOT_NONE
     $g_iHudSelectedIndex = -1
+EndFunc
+
+Func Hud_AreInteractionsLocked()
+    Return Teacher_HasSpecialAnimation()
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)
@@ -5820,6 +6034,10 @@ Func Hud_GetSlotAsset($iType, $iIndex)
 EndFunc
 
 Func Hud_IsSlotAvailable($iType, $iIndex)
+    If Hud_AreInteractionsLocked() Then
+        Return False
+    EndIf
+
     Local $iAsset = Hud_GetSlotAsset($iType, $iIndex)
     If $iAsset < 0 Or $g_aAssets[$iAsset] = 0 Then
         Return False
@@ -5828,9 +6046,6 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
     Switch $iType
         Case $HUD_SLOT_ITEM
             If $iIndex < 0 Or $iIndex >= 3 Then
-                Return False
-            EndIf
-            If Scene_GetProfItemCount($iIndex) <= 0 Then
                 Return False
             EndIf
             If $g_aProfItemUsedThisTurn[$iIndex] <> 0 Then
@@ -5845,10 +6060,33 @@ Func Hud_ShouldDrawItemGrayscale($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aProfItemUsedThisTurn) Then
         Return False
     EndIf
-    If Scene_GetProfItemCount($iIndex) <= 0 Then
+    If Hud_AreInteractionsLocked() Then
         Return True
     EndIf
+    If Scene_GetProfItemCount($iIndex) <= 0 Then
+        Return False
+    EndIf
     Return ($g_aProfItemUsedThisTurn[$iIndex] <> 0)
+EndFunc
+
+Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
+    If Hud_AreInteractionsLocked() Then
+        Return True
+    EndIf
+    If $iType = $HUD_SLOT_ITEM Then
+        Return Hud_ShouldDrawItemGrayscale($iIndex)
+    EndIf
+    Return False
+EndFunc
+
+Func Hud_CanDrawSlotGlow($iType, $iIndex)
+    If Hud_AreInteractionsLocked() Then
+        Return False
+    EndIf
+    If Hud_GetSlotAsset($iType, $iIndex) < 0 Then
+        Return False
+    EndIf
+    Return (Not Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex))
 EndFunc
 
 Func Hud_GetBottomItemIndex($iSlotX, $iSlotY)
@@ -5911,7 +6149,7 @@ Func Render_GetHudGlowAsset($bSelected)
 EndFunc
 
 Func Render_DrawHudSlotGlowToGraphics($hGraphics, $iType, $iIndex, $iHudY, $iLiftPx = 0)
-    If Not Hud_IsSlotAvailable($iType, $iIndex) Then
+    If Not Hud_CanDrawSlotGlow($iType, $iIndex) Then
         Return
     EndIf
 
