@@ -34,8 +34,12 @@ Always produce COMPLETE working AutoIt files.
 
 ## User Story Workflow
 - Work on one user story at a time.
-- For each new user story, create a dedicated branch named `feature/nom_de_l_us`.
+- When discussing a new user story, first create a dedicated GitHub issue to track it.
+- Do not create the dedicated branch immediately when the issue is created.
 - Before any implementation, provide an action plan for the user story.
 - Discuss that plan with the user and wait for validation before making code changes.
+- Create the dedicated branch named `feature/nom_de_l_us` only when the user explicitly asks to work on that issue.
+- Before making changes for a user story, verify that you are on the correct dedicated branch.
 - Once the plan is validated, implement the user story on its dedicated branch.
 - When the user story is finished, prepare a merge request toward `main`.
+- At the end of every merge request description, add `close #NUMERO_ISSUE`.
