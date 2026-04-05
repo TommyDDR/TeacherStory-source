@@ -392,6 +392,7 @@ Global $g_aStudentBarsOffsetX[0]
 Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
+Global $g_aParticles[0][9]
 Global $g_aTables[0][$TABLE_MAX]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
@@ -449,6 +450,7 @@ Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
 Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
 Global $g_hTeacherSpecialAnimTimer = 0
 Global $g_iTeacherSpecialTargetStudent = -1
+Global $g_bTeacherSpecialImpactTriggered = False
 Global $g_hRoomPlanOutsideCacheBitmap = 0
 Global $g_hRoomPlanOutsideCacheGraphics = 0
 Global $g_iRoomPlanOutsideCacheCameraX = -100000
@@ -3409,6 +3411,7 @@ Func Game_Update()
 
     Engine_UpdateFpsWatchdog()
     Hud_UpdateDisplayedResources()
+    Particles_Update()
 
     Teacher_Update()
     Camera_Update()
@@ -3434,6 +3437,141 @@ Func Hud_UpdateDisplayedResources()
     If Abs($g_fHudDisplayedTurnElapsed - $fTurnTarget) < 0.02 Then
         $g_fHudDisplayedTurnElapsed = $fTurnTarget
     EndIf
+EndFunc
+
+Func Particles_Update()
+    If UBound($g_aParticles) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $iWrite = 0
+    Local $fBaseGravity = Render_ScaledOffset(110)
+    For $i = 0 To UBound($g_aParticles) - 1
+        Local $fLife = $g_aParticles[$i][4] - $fDeltaSeconds
+        If $fLife <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fLifeMax = $g_aParticles[$i][5]
+        Local $fAgeRatio = 0
+        If $fLifeMax > 0 Then
+            $fAgeRatio = 1 - ($fLife / $fLifeMax)
+            If $fAgeRatio < 0 Then
+                $fAgeRatio = 0
+            ElseIf $fAgeRatio > 1 Then
+                $fAgeRatio = 1
+            EndIf
+        EndIf
+        Local $fGravity = $fBaseGravity * (0.65 + (1.35 * $fAgeRatio))
+
+        $g_aParticles[$i][0] += $g_aParticles[$i][2] * $fDeltaSeconds
+        $g_aParticles[$i][1] += $g_aParticles[$i][3] * $fDeltaSeconds
+        $g_aParticles[$i][3] += $fGravity * $fDeltaSeconds
+        If $g_aParticles[$i][3] > 0 Then
+            Local $fHorizontalDamping = 1 - (($g_aParticles[$i][3] / Render_ScaledOffset(220)) * $fDeltaSeconds * 6)
+            If $fHorizontalDamping < 0.78 Then
+                $fHorizontalDamping = 0.78
+            EndIf
+            $g_aParticles[$i][2] *= $fHorizontalDamping
+        EndIf
+        $g_aParticles[$i][4] = $fLife
+
+        If $iWrite <> $i Then
+            For $j = 0 To 8
+                $g_aParticles[$iWrite][$j] = $g_aParticles[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aParticles[$iWrite][9]
+EndFunc
+
+Func Particles_SpawnSpongeBurst($iX, $iY)
+    Local $iBase = UBound($g_aParticles)
+    Local $iCount = 30
+    Local $fSpeedMin = Render_ScaledOffset(5)
+    Local $fSpeedRange = Render_ScaledOffset(60)
+    Local $fHalfSpreadRadians = 1.2217304764 ; 70 degrees
+    ReDim $g_aParticles[$iBase + $iCount][9]
+
+    For $i = 0 To $iCount - 1
+        Local $fNormalizedIndex = ($i + 0.5) / $iCount
+        Local $fAngle = (-1.57079632679 - $fHalfSpreadRadians) + ((2 * $fHalfSpreadRadians) * $fNormalizedIndex)
+        $fAngle += Random(-0.04, 0.04)
+        Local $fSpeed = $fSpeedMin + Random(0, $fSpeedRange)
+        $g_aParticles[$iBase + $i][0] = $iX
+        $g_aParticles[$iBase + $i][1] = $iY
+        $g_aParticles[$iBase + $i][2] = Cos($fAngle) * $fSpeed
+        $g_aParticles[$iBase + $i][3] = Sin($fAngle) * $fSpeed
+        $g_aParticles[$iBase + $i][4] = 0.68 + (Random(0, 24) / 100)
+        $g_aParticles[$iBase + $i][5] = $g_aParticles[$iBase + $i][4]
+        $g_aParticles[$iBase + $i][6] = Render_ScaledOffset(1)
+        $g_aParticles[$iBase + $i][7] = 0x00A0FFFF
+        $g_aParticles[$iBase + $i][8] = Random(0, 6.28318530718)
+    Next
+EndFunc
+
+Func Render_DrawParticles()
+    If UBound($g_aParticles) = 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aParticles) - 1
+        Local $fLife = $g_aParticles[$i][4]
+        Local $fLifeMax = $g_aParticles[$i][5]
+        If $fLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fAlphaRatio = $fLife / $fLifeMax
+        If $fAlphaRatio < 0 Then
+            $fAlphaRatio = 0
+        ElseIf $fAlphaRatio > 1 Then
+            $fAlphaRatio = 1
+        EndIf
+
+        Local $fBlinkProgress = (($fLifeMax - $fLife) * 24) + $g_aParticles[$i][8]
+        Local $fBlinkRatio = 0.45 + (0.55 * ((Sin($fBlinkProgress) + 1) * 0.5))
+        $fAlphaRatio *= $fBlinkRatio
+
+        Local $iSize = $g_aParticles[$i][6]
+        Local $iOuterPad = Render_ScaledOffset(2)
+        Local $iInnerPad = Render_ScaledOffset(1)
+        If $iOuterPad < 1 Then
+            $iOuterPad = 1
+        EndIf
+        If $iInnerPad < 1 Then
+            $iInnerPad = 1
+        EndIf
+        Local $fX = $g_aParticles[$i][0]
+        Local $fY = $g_aParticles[$i][1]
+
+        Local $iGlowOuterAlpha = Int(40 * $fAlphaRatio)
+        Local $iGlowInnerAlpha = Int(96 * $fAlphaRatio)
+        Local $iCenterAlpha = Int(255 * $fAlphaRatio)
+
+        Local $iGlowOuterColor = BitOR(BitShift($iGlowOuterAlpha, -24), 0x00A0FFFF)
+        Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), 0x00A0FFFF)
+        Local $iCenterColor = BitOR(BitShift($iCenterAlpha, -24), 0x00FFFFFF)
+
+        Local $hGlowOuterBrush = Render_CreateSolidBrush($iGlowOuterColor)
+        Local $hGlowInnerBrush = Render_CreateSolidBrush($iGlowInnerColor)
+        Local $hCenterBrush = Render_CreateSolidBrush($iCenterColor)
+
+        _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iOuterPad), Int($fY - $iOuterPad), $iSize + ($iOuterPad * 2), $iSize + ($iOuterPad * 2), $hGlowOuterBrush)
+        _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iInnerPad), Int($fY - $iInnerPad), $iSize + ($iInnerPad * 2), $iSize + ($iInnerPad * 2), $hGlowInnerBrush)
+        _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX), Int($fY), $iSize, $iSize, $hCenterBrush)
+
+        _GDIPlus_BrushDispose($hGlowOuterBrush)
+        _GDIPlus_BrushDispose($hGlowInnerBrush)
+        _GDIPlus_BrushDispose($hCenterBrush)
+    Next
 EndFunc
 
 Func Engine_UpdateFpsWatchdog()
@@ -3562,6 +3700,7 @@ Func Teacher_StartPillAnimation()
     Hud_ClearSelection()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_PILL
     $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = False
     $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_YAWN
@@ -3606,6 +3745,7 @@ Func Teacher_StartSpongeAnimation($iStudent)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SPONGE
     $g_iTeacherSpecialTargetStudent = $iStudent
     $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = ($g_aStudents[$iStudent][$STUDENT_WORLD_X] < $g_tScene[$SCENE_PROF_X])
     $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
@@ -3618,6 +3758,7 @@ Func Teacher_StopSpecialAnimation()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
+    $g_bTeacherSpecialImpactTriggered = False
     If $g_tScene[$SCENE_PROF_FACING_BACK] Then
         Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
     Else
@@ -3657,6 +3798,15 @@ Func Teacher_UpdateSpecialAnimation()
 
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+
+            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS) Then
+                Local $iImpactX = 0
+                Local $iImpactY = 0
+                If Student_GetHeadScreenPoint($g_iTeacherSpecialTargetStudent, $iImpactX, $iImpactY) Then
+                    Particles_SpawnSpongeBurst($iImpactX, $iImpactY)
+                EndIf
+                $g_bTeacherSpecialImpactTriggered = True
+            EndIf
 
             If $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS) Then
                 Student_ApplySpongeEffect($g_iTeacherSpecialTargetStudent)
@@ -3798,6 +3948,7 @@ EndFunc
 Func Render_DrawScene()
     Render_DrawStaticScene()
     Render_DrawDepthSortedClassroom()
+    Render_DrawParticles()
     Render_DrawGridSelection()
 EndFunc
 
