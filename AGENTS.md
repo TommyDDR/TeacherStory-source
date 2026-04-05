@@ -44,3 +44,4 @@ Always produce COMPLETE working AutoIt files.
 - When the user story is finished, prepare a merge request toward `main`.
 - At the end of every merge request description, add `close #NUMERO_ISSUE`.
 - Write merge request titles in French.
+- Write commit messages in French.
