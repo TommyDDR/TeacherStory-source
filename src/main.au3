@@ -173,6 +173,7 @@ Global Enum _
     $SCENE_PROF_DRINK_COUNT, _
     $SCENE_PROF_SPONGE_COUNT, _
     $SCENE_PROF_PILL_COUNT, _
+    $SCENE_PROF_SWAP_COOLDOWN, _
     $SCENE_PROF_GLOW_ACTIVE, _
     $SCENE_TURN_ELAPSED, _
     $SCENE_TURN_MAX, _
@@ -623,6 +624,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_DRINK_COUNT] = 4
     $tState[$SCENE_PROF_SPONGE_COUNT] = 6
     $tState[$SCENE_PROF_PILL_COUNT] = 5
+    $tState[$SCENE_PROF_SWAP_COOLDOWN] = 0
     $tState[$SCENE_PROF_GLOW_ACTIVE] = False
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 10
@@ -2852,11 +2854,27 @@ Func Student_ClearActiveGlowSelection()
     Next
 EndFunc
 
+Func Student_GetActiveGlowSelectedIndex()
+    For $i = 0 To UBound($g_aStudentGlowActive) - 1
+        If $g_aStudentGlowActive[$i] Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
 Func Student_ToggleActiveGlowSelection($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowActive) Then
         Return False
     EndIf
-    $g_aStudentGlowActive[$iIndex] = Not $g_aStudentGlowActive[$iIndex]
+
+    If $g_aStudentGlowActive[$iIndex] Then
+        $g_aStudentGlowActive[$iIndex] = False
+        Return True
+    EndIf
+
+    Student_ClearActiveGlowSelection()
+    $g_aStudentGlowActive[$iIndex] = True
     Return True
 EndFunc
 
@@ -3291,6 +3309,62 @@ Func Scene_RefreshStudentSeatWorldPositions()
     Next
 EndFunc
 
+Func Scene_MoveStudentToTable($iStudent, $iTableIndex)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        Return False
+    EndIf
+
+    Local $iOldTableIndex = Scene_FindTableIndex($g_aStudents[$iStudent][$STUDENT_ROW], $g_aStudents[$iStudent][$STUDENT_COL])
+    If $iOldTableIndex >= 0 And $iOldTableIndex < UBound($g_aTables) Then
+        $g_aTables[$iOldTableIndex][$TABLE_OCCUPANT] = -1
+    EndIf
+
+    $g_aStudents[$iStudent][$STUDENT_ROW] = $g_aTables[$iTableIndex][$TABLE_ROW]
+    $g_aStudents[$iStudent][$STUDENT_COL] = $g_aTables[$iTableIndex][$TABLE_COL]
+    $g_aTables[$iTableIndex][$TABLE_OCCUPANT] = $iStudent
+    Scene_ApplyStudentSeatWorldPosition($iStudent)
+    Return True
+EndFunc
+
+Func Scene_SwapStudentsTables($iStudentA, $iStudentB)
+    If $iStudentA < 0 Or $iStudentA >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $iStudentB < 0 Or $iStudentB >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $iStudentA = $iStudentB Then
+        Return False
+    EndIf
+
+    Local $iTableA = Scene_FindTableIndex($g_aStudents[$iStudentA][$STUDENT_ROW], $g_aStudents[$iStudentA][$STUDENT_COL])
+    Local $iTableB = Scene_FindTableIndex($g_aStudents[$iStudentB][$STUDENT_ROW], $g_aStudents[$iStudentB][$STUDENT_COL])
+    If $iTableA < 0 Or $iTableB < 0 Then
+        Return False
+    EndIf
+
+    Local $iRowA = $g_aStudents[$iStudentA][$STUDENT_ROW]
+    Local $iColA = $g_aStudents[$iStudentA][$STUDENT_COL]
+    $g_aStudents[$iStudentA][$STUDENT_ROW] = $g_aStudents[$iStudentB][$STUDENT_ROW]
+    $g_aStudents[$iStudentA][$STUDENT_COL] = $g_aStudents[$iStudentB][$STUDENT_COL]
+    $g_aStudents[$iStudentB][$STUDENT_ROW] = $iRowA
+    $g_aStudents[$iStudentB][$STUDENT_COL] = $iColA
+
+    $g_aTables[$iTableA][$TABLE_OCCUPANT] = $iStudentB
+    $g_aTables[$iTableB][$TABLE_OCCUPANT] = $iStudentA
+
+    Scene_ApplyStudentSeatWorldPosition($iStudentA)
+    Scene_ApplyStudentSeatWorldPosition($iStudentB)
+    Return True
+EndFunc
+
+Func Scene_ApplySwapActionCooldown()
+    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = 2
+EndFunc
+
 Func Scene_InvalidateTableLayoutCache()
     $g_bTableCacheDirty = True
     $g_iTableCacheClassroom = -1
@@ -3386,6 +3460,10 @@ Func Scene_GetTableWorldY($iTableIndex)
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
+    If Scene_HandleSwapSeatClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -3403,6 +3481,32 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     Return False
+EndFunc
+
+Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
+    If Not Hud_IsSwapActionSelected() Then
+        Return False
+    EndIf
+
+    Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
+    If $iSourceStudent < 0 Then
+        Return False
+    EndIf
+
+    Local $iTableIndex = Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
+    If $iTableIndex < 0 Then
+        Return False
+    EndIf
+    If $g_aTables[$iTableIndex][$TABLE_OCCUPANT] >= 0 Then
+        Return False
+    EndIf
+
+    Local $bMoved = Scene_MoveStudentToTable($iSourceStudent, $iTableIndex)
+    If $bMoved Then
+        Scene_ApplySwapActionCooldown()
+        Hud_ClearSelection()
+    EndIf
+    Return $bMoved
 EndFunc
 
 Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
@@ -3534,6 +3638,13 @@ Func Scene_AdjustTurnElapsed($iDelta)
     EndIf
 
     If $g_tScene[$SCENE_TURN_ELAPSED] <> $iPreviousTurn Then
+        Local $iTurnDelta = Abs($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+        If $iTurnDelta > 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
+            $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] -= $iTurnDelta
+            If $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] < 0 Then
+                $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = 0
+            EndIf
+        EndIf
         Hud_ResetTurnItemUsage()
         Hud_ClearSelection()
     EndIf
@@ -4303,7 +4414,17 @@ Func Scene_HandleStudentItemClick($iStudent)
     EndIf
 
     If Hud_IsSwapActionSelected() Then
-        Return Student_ToggleActiveGlowSelection($iStudent)
+        Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
+        If $iSourceStudent < 0 Or $iSourceStudent = $iStudent Then
+            Return Student_ToggleActiveGlowSelection($iStudent)
+        EndIf
+
+        Local $bSwapped = Scene_SwapStudentsTables($iSourceStudent, $iStudent)
+        If $bSwapped Then
+            Scene_ApplySwapActionCooldown()
+            Hud_ClearSelection()
+        EndIf
+        Return $bSwapped
     EndIf
 
     If $g_iHudSelectedType <> $HUD_SLOT_ITEM Then
@@ -6431,6 +6552,10 @@ Func Render_DrawEmptySeatGhost($iTableIndex)
 EndFunc
 
 Func Scene_IsEmptySeatHovered($iTableIndex)
+    Return Scene_IsPointInsideEmptySeatGhost($iTableIndex, $g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+EndFunc
+
+Func Scene_IsPointInsideEmptySeatGhost($iTableIndex, $iMouseX, $iMouseY)
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
         Return False
     EndIf
@@ -6453,10 +6578,22 @@ Func Scene_IsEmptySeatHovered($iTableIndex)
     Local $iDrawX = $iScreenX + Int((Render_ScaledOffset(12) - $iWidth) / 2)
     Local $iDrawY = $iScreenY + Render_ScaledOffset(-2)
 
-    Return ($g_tEngine[$ENGINE_MOUSE_X] >= $iDrawX And _
-            $g_tEngine[$ENGINE_MOUSE_X] < ($iDrawX + $iWidth) And _
-            $g_tEngine[$ENGINE_MOUSE_Y] >= $iDrawY And _
-            $g_tEngine[$ENGINE_MOUSE_Y] < ($iDrawY + $iHeight))
+    Return ($iMouseX >= $iDrawX And _
+            $iMouseX < ($iDrawX + $iWidth) And _
+            $iMouseY >= $iDrawY And _
+            $iMouseY < ($iDrawY + $iHeight))
+EndFunc
+
+Func Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aTables) - 1
+        If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
+            ContinueLoop
+        EndIf
+        If Scene_IsPointInsideEmptySeatGhost($i, $iMouseX, $iMouseY) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
 EndFunc
 
 Func Scene_ColumnHasStudent($iCol)
@@ -6601,6 +6738,7 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & "|"
     $sKey &= Save_JoinIntList($g_aProfItemUsedThisTurn) & "|"
     $sKey &= $g_iHudHoverType & ":" & $g_iHudHoverIndex & "|"
     $sKey &= $g_iHudSelectedType & ":" & $g_iHudSelectedIndex & "|"
@@ -6903,6 +7041,10 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
         EndIf
     ElseIf $g_aAssets[$iIconAsset] <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+    EndIf
+
+    If $iActionIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
+        Render_DrawHudCounterDigitsToGraphics($hGraphics, String($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]), $iX + Render_HudScaled(10), $iY + Render_HudScaled(10), True)
     EndIf
 EndFunc
 
@@ -7230,6 +7372,10 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
             If $g_aProfItemUsedThisTurn[$iIndex] <> 0 Then
                 Return False
             EndIf
+        Case $HUD_SLOT_ACTION
+            If $iIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
+                Return False
+            EndIf
     EndSwitch
 
     Return True
@@ -7254,6 +7400,11 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
     EndIf
     If $iType = $HUD_SLOT_ITEM Then
         Return Hud_ShouldDrawItemGrayscale($iIndex)
+    EndIf
+    If $iType = $HUD_SLOT_ACTION Then
+        If $iIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
+            Return True
+        EndIf
     EndIf
     Return False
 EndFunc
@@ -8204,6 +8355,7 @@ Func Save_EnsureSchema()
             "hp_max INTEGER NOT NULL, " & _
             "prof_glow_active INTEGER NOT NULL DEFAULT 0, " & _
             "pill_count INTEGER NOT NULL DEFAULT 0, " & _
+            "swap_action_cooldown INTEGER NOT NULL DEFAULT 0, " & _
             "turn_elapsed INTEGER NOT NULL, " & _
             "turn_max INTEGER NOT NULL, " & _
             "prof_x REAL NOT NULL, " & _
@@ -8215,6 +8367,7 @@ Func Save_EnsureSchema()
             "skill_hand TEXT NOT NULL DEFAULT '-1,-1,-1', " & _
             "collectibles TEXT NOT NULL)")
     Save_EnsureTeacherPillCountColumn()
+    Save_EnsureTeacherSwapCooldownColumn()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -8277,6 +8430,32 @@ Func Save_EnsureTeacherPillCountColumn()
     EndIf
 EndFunc
 
+Func Save_EnsureTeacherSwapCooldownColumn()
+    Local $hQuery = 0
+    Local $aRow
+    Local $bHasColumn = False
+
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "swap_action_cooldown" Then
+            $bHasColumn = True
+            ExitLoop
+        EndIf
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If Not $bHasColumn Then
+        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN swap_action_cooldown INTEGER NOT NULL DEFAULT 0")
+    EndIf
+EndFunc
+
 Func Save_EnsureClassroomStudentEffectsColumn()
     Local $hQuery = 0
     Local $aRow
@@ -8321,7 +8500,7 @@ EndFunc
 Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, prof_glow_active, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -8337,16 +8516,17 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
     $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[4]) <> 0)
     $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[5])
-    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[6])
-    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[7])
-    $g_tScene[$SCENE_PROF_X] = Number($aRow[8])
-    $g_tScene[$SCENE_PROF_Y] = Number($aRow[9])
-    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[10])
-    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[11])
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[12])
-    Save_ParseIntList($aRow[13], $g_aProfSkillUnlocked, 7, 0)
-    Save_ParseIntList($aRow[14], $g_aProfTurnSkills, 3, -1)
-    Save_ParseIntList($aRow[15], $g_aProfCollectibles, 8, 0)
+    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = Number($aRow[6])
+    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[7])
+    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[8])
+    $g_tScene[$SCENE_PROF_X] = Number($aRow[9])
+    $g_tScene[$SCENE_PROF_Y] = Number($aRow[10])
+    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[11])
+    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[12])
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[13])
+    Save_ParseIntList($aRow[14], $g_aProfSkillUnlocked, 7, 0)
+    Save_ParseIntList($aRow[15], $g_aProfTurnSkills, 3, -1)
+    Save_ParseIntList($aRow[16], $g_aProfCollectibles, 8, 0)
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
         Skills_ResetUnlockedDefaults()
@@ -8449,8 +8629,8 @@ Func Save_SaveTeacherState()
     Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
     Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, prof_glow_active, pill_count, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
-            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
+            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($g_tScene[$SCENE_TURN_ELAPSED]) & ", " & Int($g_tScene[$SCENE_TURN_MAX]) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
             Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
