@@ -32,6 +32,7 @@ Global Const $CLASSROOM_LAYOUT_COLS = 8
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
+Global Const $JAMES_ANIM_DRINK_GLASS = 3
 Global Const $JAMES_ANIM_IDLE = 16
 Global Const $JAMES_ANIM_POINT = 17
 Global Const $JAMES_ANIM_STOMP_BACK = 18
@@ -39,13 +40,17 @@ Global Const $JAMES_ANIM_PHONE = 19
 Global Const $JAMES_ANIM_HANGUP = 20
 Global Const $JAMES_ANIM_YAWN = 21
 Global Const $JAMES_ANIM_WALK_BACK = 22
-Global Const $JAMES_ANIM_DRINK_WATER = 23
+Global Const $JAMES_ANIM_DRINK_BOTTLE = 23
 Global Const $JAMES_ANIM_STRETCH_BACK = 24
 Global Const $JAMES_ANIM_THROW = 25
+Global Const $JAMES_ANIM_DRINK_JERRICAN = 27
 Global Const $JAMES_ANIM_STAND_FACE = 29
 Global Const $JAMES_ANIM_STAND_BACK = 30
 Global Const $JAMES_ANIM_STOP = 34
 Global Const $JAMES_ANIM_WALK_FACE = 35
+Global Const $PROF_DRINK_TYPE_GLASS = 0
+Global Const $PROF_DRINK_TYPE_BOTTLE = 1
+Global Const $PROF_DRINK_TYPE_JERRICAN = 2
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
 Global Const $STUDENT_EFFECT_TYPE_POSITIVE = "positive"
@@ -55,7 +60,7 @@ Global Const $STUDENT_EFFECT_CATEGORY_POSITIVE = "effet positif"
 Global Const $STUDENT_EFFECT_CATEGORY_NEGATIVE = "effet_negatif"
 Global Const $STUDENT_EFFECT_RECORD_SEP = Chr(30)
 Global Const $STUDENT_EFFECT_FIELD_SEP = Chr(31)
-Global $g_aJamesFrameCounts[36] = [4, 2, 1, 10, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 3, 3, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
+Global $g_aJamesFrameCounts[36] = [4, 2, 1, 4, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 3, 3, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
@@ -86,6 +91,8 @@ Global Const $STUDENT_LOSS_ICON_MOVE_MS = 260
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
 Global Const $STUDENT_LOSS_ICON_TYPE_HP = 0
 Global Const $STUDENT_LOSS_ICON_TYPE_BOREDOM = 1
+Global Const $PARTICLE_TYPE_BURST = 0
+Global Const $PARTICLE_TYPE_DRINK = 1
 Global $tempMoveX = 18
 Global $tempMoveY = 312
 
@@ -170,6 +177,7 @@ Global Enum _
     $SCENE_PROF_SKILL_COUNT, _
     $SCENE_PROF_HP, _
     $SCENE_PROF_HP_MAX, _
+    $SCENE_PROF_DRINK_TYPE, _
     $SCENE_PROF_DRINK_COUNT, _
     $SCENE_PROF_SPONGE_COUNT, _
     $SCENE_PROF_PILL_COUNT, _
@@ -245,7 +253,7 @@ Global Enum _
     $ASSET_AQUARIUM, _
     $ASSET_HAMSTER, _
     $ASSET_TABLE_PROF_MUR, _
-    $ASSET_ARMOIRE_OPEN, _
+    $ASSET_ARMOIRE_DOUBLE_OPEN, _
     $ASSET_MATH_CARDE_1, _
     $ASSET_MATH_CARDE_2, _
     $ASSET_MATH_CARDE_1_FLIP, _
@@ -310,6 +318,8 @@ Global Enum _
     $ASSET_SELECTION_ACTIVE, _
     $ASSET_STUDENT_GHOST, _
     $ASSET_HUD_ITEM_HEAL, _
+    $ASSET_HUD_ITEM_HEAL_1, _
+    $ASSET_HUD_ITEM_HEAL_2, _
     $ASSET_HUD_ITEM_EPONGE, _
     $ASSET_HUD_ITEM_TWINOIDE, _
     $ASSET_HUD_ITEM_ACHAT, _
@@ -408,7 +418,7 @@ Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
 Global $g_aStudentLossIcons[0][13]
-Global $g_aParticles[0][9]
+Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 Global $g_aTables[0][$TABLE_MAX]
 Global $g_aTableWorldX[0]
@@ -466,6 +476,7 @@ Global $g_aStudentSelectableGlowKernel[0][6]
 Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
 Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
 Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
+Global Const $TEACHER_SPECIAL_ANIM_DRINK = 3
 Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
 Global $g_hTeacherSpecialAnimTimer = 0
 Global $g_iTeacherSpecialTargetStudent = -1
@@ -621,6 +632,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_SKILL_COUNT] = 3
     $tState[$SCENE_PROF_HP] = 30
     $tState[$SCENE_PROF_HP_MAX] = 30
+    $tState[$SCENE_PROF_DRINK_TYPE] = $PROF_DRINK_TYPE_GLASS
     $tState[$SCENE_PROF_DRINK_COUNT] = 4
     $tState[$SCENE_PROF_SPONGE_COUNT] = 6
     $tState[$SCENE_PROF_PILL_COUNT] = 5
@@ -1000,7 +1012,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_AQUARIUM] = Render_LoadImage("assets/images/classroom/aquarium.png")
     $g_aAssets[$ASSET_HAMSTER] = Render_LoadImage("assets/images/classroom/hamster.png")
     $g_aAssets[$ASSET_TABLE_PROF_MUR] = Render_LoadImage("assets/images/classroom/table-prof-mur.png")
-    $g_aAssets[$ASSET_ARMOIRE_OPEN] = Render_LoadImage("assets/images/classroom/deco_armoire-open.png")
+    $g_aAssets[$ASSET_ARMOIRE_DOUBLE_OPEN] = Render_LoadImage("assets/images/classroom/deco_armoire-open.png")
     $g_aAssets[$ASSET_MATH_CARDE_1] = Render_LoadImage("assets/images/classroom/math-carde1.png")
     If $g_aAssets[$ASSET_MATH_CARDE_1] <> 0 Then
         $g_aAssets[$ASSET_MATH_CARDE_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_MATH_CARDE_1], Render_GetAssetWidth($ASSET_MATH_CARDE_1), Render_GetAssetHeight($ASSET_MATH_CARDE_1))
@@ -1086,6 +1098,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_SELECTION_ACTIVE] = Render_LoadImage("assets/images/gfx/selection2.png")
     $g_aAssets[$ASSET_STUDENT_GHOST] = Render_LoadImage("assets/images/gfx/student_ghost.png")
     $g_aAssets[$ASSET_HUD_ITEM_HEAL] = Render_LoadImage("assets/images/usables/Heal_0.png")
+    $g_aAssets[$ASSET_HUD_ITEM_HEAL_1] = Render_LoadImage("assets/images/usables/Heal_1.png")
+    $g_aAssets[$ASSET_HUD_ITEM_HEAL_2] = Render_LoadImage("assets/images/usables/Heal_2.png")
     $g_aAssets[$ASSET_HUD_ITEM_EPONGE] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_HUD_ITEM_TWINOIDE] = Render_LoadImage("assets/images/usables/Twinoide.png")
     $g_aAssets[$ASSET_HUD_ITEM_ACHAT] = Render_LoadImage("assets/images/usables/achat.png")
@@ -3123,7 +3137,7 @@ Func Input_Handle()
         If $bAltNow Then
             Scene_AdjustProfPillCount(-1)
         ElseIf $bCtrlNow Then
-            Scene_AdjustProfHp(-1)
+            Scene_AdjustProfHp(-5)
         Else
             Scene_AdjustTurnElapsed(-1)
         EndIf
@@ -3668,6 +3682,51 @@ Func Scene_AdjustProfPillCount($iDelta)
     EndIf
 EndFunc
 
+Func Teacher_GetDrinkType()
+    Local $iDrinkType = Int($g_tScene[$SCENE_PROF_DRINK_TYPE])
+    If $iDrinkType < $PROF_DRINK_TYPE_GLASS Or $iDrinkType > $PROF_DRINK_TYPE_JERRICAN Then
+        Return $PROF_DRINK_TYPE_GLASS
+    EndIf
+    Return $iDrinkType
+EndFunc
+
+Func Teacher_SetDrinkType($iDrinkType)
+    $g_tScene[$SCENE_PROF_DRINK_TYPE] = $iDrinkType
+    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Teacher_GetDrinkType()
+EndFunc
+
+Func Teacher_GetDrinkHudAsset($iDrinkType = -1)
+    If $iDrinkType < 0 Then
+        $iDrinkType = Teacher_GetDrinkType()
+    EndIf
+
+    Switch $iDrinkType
+        Case $PROF_DRINK_TYPE_BOTTLE
+            Return $ASSET_HUD_ITEM_HEAL_1
+
+        Case $PROF_DRINK_TYPE_JERRICAN
+            Return $ASSET_HUD_ITEM_HEAL_2
+    EndSwitch
+
+    Return $ASSET_HUD_ITEM_HEAL
+EndFunc
+
+Func Teacher_GetDrinkAnimation($iDrinkType = -1)
+    If $iDrinkType < 0 Then
+        $iDrinkType = Teacher_GetDrinkType()
+    EndIf
+
+    Switch $iDrinkType
+        Case $PROF_DRINK_TYPE_BOTTLE
+            Return $JAMES_ANIM_DRINK_BOTTLE
+
+        Case $PROF_DRINK_TYPE_JERRICAN
+            Return $JAMES_ANIM_DRINK_JERRICAN
+    EndSwitch
+
+    Return $JAMES_ANIM_DRINK_GLASS
+EndFunc
+
 Func Scene_GetProfItemCount($iIndex)
     Switch $iIndex
         Case 0
@@ -3781,6 +3840,22 @@ Func Particles_Update()
     Local $iWrite = 0
     Local $fBaseGravity = Render_ScaledOffset(110)
     For $i = 0 To UBound($g_aParticles) - 1
+        Local $fSpawnDelay = $g_aParticles[$i][12]
+        If $fSpawnDelay > 0 Then
+            $fSpawnDelay -= $fDeltaSeconds
+            If $fSpawnDelay < 0 Then
+                $fSpawnDelay = 0
+            EndIf
+            $g_aParticles[$i][12] = $fSpawnDelay
+            If $iWrite <> $i Then
+                For $j = 0 To 12
+                    $g_aParticles[$iWrite][$j] = $g_aParticles[$i][$j]
+                Next
+            EndIf
+            $iWrite += 1
+            ContinueLoop
+        EndIf
+
         Local $fLife = $g_aParticles[$i][4] - $fDeltaSeconds
         If $fLife <= 0 Then
             ContinueLoop
@@ -3796,29 +3871,42 @@ Func Particles_Update()
                 $fAgeRatio = 1
             EndIf
         EndIf
-        Local $fGravity = $fBaseGravity * (0.65 + (1.35 * $fAgeRatio))
+        Switch $g_aParticles[$i][9]
+            Case $PARTICLE_TYPE_DRINK
+                Local $fMoveRatio = 1 - ($fLife / $fLifeMax)
+                If $fMoveRatio < 0 Then
+                    $fMoveRatio = 0
+                ElseIf $fMoveRatio > 1 Then
+                    $fMoveRatio = 1
+                EndIf
+                ; Ease-out so the particle slows down as it approaches James's head.
+                Local $fEasedRatio = 1 - ((1 - $fMoveRatio) * (1 - $fMoveRatio))
+                $g_aParticles[$i][1] = $g_aParticles[$i][10] + (($g_aParticles[$i][11] - $g_aParticles[$i][10]) * $fEasedRatio)
 
-        $g_aParticles[$i][0] += $g_aParticles[$i][2] * $fDeltaSeconds
-        $g_aParticles[$i][1] += $g_aParticles[$i][3] * $fDeltaSeconds
-        $g_aParticles[$i][3] += $fGravity * $fDeltaSeconds
-        If $g_aParticles[$i][3] > 0 Then
-            Local $fHorizontalDamping = 1 - (($g_aParticles[$i][3] / Render_ScaledOffset(220)) * $fDeltaSeconds * 6)
-            If $fHorizontalDamping < 0.78 Then
-                $fHorizontalDamping = 0.78
-            EndIf
-            $g_aParticles[$i][2] *= $fHorizontalDamping
-        EndIf
+            Case Else
+                Local $fGravity = $fBaseGravity * (0.65 + (1.35 * $fAgeRatio))
+                $g_aParticles[$i][0] += $g_aParticles[$i][2] * $fDeltaSeconds
+                $g_aParticles[$i][1] += $g_aParticles[$i][3] * $fDeltaSeconds
+                $g_aParticles[$i][3] += $fGravity * $fDeltaSeconds
+                If $g_aParticles[$i][3] > 0 Then
+                    Local $fHorizontalDamping = 1 - (($g_aParticles[$i][3] / Render_ScaledOffset(220)) * $fDeltaSeconds * 6)
+                    If $fHorizontalDamping < 0.78 Then
+                        $fHorizontalDamping = 0.78
+                    EndIf
+                    $g_aParticles[$i][2] *= $fHorizontalDamping
+                EndIf
+        EndSwitch
         $g_aParticles[$i][4] = $fLife
 
         If $iWrite <> $i Then
-            For $j = 0 To 8
+            For $j = 0 To 12
                 $g_aParticles[$iWrite][$j] = $g_aParticles[$i][$j]
             Next
         EndIf
         $iWrite += 1
     Next
 
-    ReDim $g_aParticles[$iWrite][9]
+    ReDim $g_aParticles[$iWrite][13]
 EndFunc
 
 Func Shockwaves_Update()
@@ -3865,7 +3953,7 @@ Func Particles_SpawnBurst($iX, $iY, $iGlowColorRGB = 0xA0FFFF)
     Local $fSpeedMin = Render_ScaledOffset(5)
     Local $fSpeedRange = Render_ScaledOffset(60)
     Local $fHalfSpreadRadians = 1.2217304764 ; 70 degrees
-    ReDim $g_aParticles[$iBase + $iCount][9]
+    ReDim $g_aParticles[$iBase + $iCount][13]
 
     For $i = 0 To $iCount - 1
         Local $fNormalizedIndex = ($i + 0.5) / $iCount
@@ -3881,6 +3969,36 @@ Func Particles_SpawnBurst($iX, $iY, $iGlowColorRGB = 0xA0FFFF)
         $g_aParticles[$iBase + $i][6] = Render_ScaledOffset(1)
         $g_aParticles[$iBase + $i][7] = BitAND($iGlowColorRGB, 0x00FFFFFF)
         $g_aParticles[$iBase + $i][8] = Random(0, 6.28318530718)
+        $g_aParticles[$iBase + $i][9] = $PARTICLE_TYPE_BURST
+        $g_aParticles[$iBase + $i][10] = $iY
+        $g_aParticles[$iBase + $i][11] = $iY
+        $g_aParticles[$iBase + $i][12] = 0
+    Next
+EndFunc
+
+Func Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
+    Local $iBase = UBound($g_aParticles)
+    Local $iCount = 14
+    ReDim $g_aParticles[$iBase + $iCount][13]
+
+    For $i = 0 To $iCount - 1
+        Local $iX = $iFeetX + Render_ScaledOffset(Random(-8, 8, 1))
+        Local $iStartY = $iFeetY + Render_ScaledOffset(Random(-1, 2, 1))
+        Local $iTargetY = $iHeadY + Render_ScaledOffset(Random(-2, 2, 1))
+        Local $fLife = 1.1 + (Random(0, 25) / 100)
+        $g_aParticles[$iBase + $i][0] = $iX
+        $g_aParticles[$iBase + $i][1] = $iStartY
+        $g_aParticles[$iBase + $i][2] = 0
+        $g_aParticles[$iBase + $i][3] = 0
+        $g_aParticles[$iBase + $i][4] = $fLife
+        $g_aParticles[$iBase + $i][5] = $fLife
+        $g_aParticles[$iBase + $i][6] = Render_ScaledOffset(1)
+        $g_aParticles[$iBase + $i][7] = 0xFF8080
+        $g_aParticles[$iBase + $i][8] = 0
+        $g_aParticles[$iBase + $i][9] = $PARTICLE_TYPE_DRINK
+        $g_aParticles[$iBase + $i][10] = $iStartY
+        $g_aParticles[$iBase + $i][11] = $iTargetY
+        $g_aParticles[$iBase + $i][12] = (0.5 * $i) / $iCount
     Next
 EndFunc
 
@@ -3983,6 +4101,9 @@ Func Render_DrawParticles()
     EndIf
 
     For $i = 0 To UBound($g_aParticles) - 1
+        If $g_aParticles[$i][12] > 0 Then
+            ContinueLoop
+        EndIf
         Local $fLife = $g_aParticles[$i][4]
         Local $fLifeMax = $g_aParticles[$i][5]
         If $fLifeMax <= 0 Then
@@ -3996,41 +4117,75 @@ Func Render_DrawParticles()
             $fAlphaRatio = 1
         EndIf
 
-        Local $fBlinkProgress = (($fLifeMax - $fLife) * 24) + $g_aParticles[$i][8]
-        Local $fBlinkRatio = 0.45 + (0.55 * ((Sin($fBlinkProgress) + 1) * 0.5))
-        $fAlphaRatio *= $fBlinkRatio
-
         Local $iSize = $g_aParticles[$i][6]
-        Local $iOuterPad = Render_ScaledOffset(2)
-        Local $iInnerPad = Render_ScaledOffset(1)
-        If $iOuterPad < 1 Then
-            $iOuterPad = 1
-        EndIf
-        If $iInnerPad < 1 Then
-            $iInnerPad = 1
-        EndIf
         Local $fX = $g_aParticles[$i][0]
         Local $fY = $g_aParticles[$i][1]
 
-        Local $iGlowOuterAlpha = Int(40 * $fAlphaRatio)
-        Local $iGlowInnerAlpha = Int(96 * $fAlphaRatio)
-        Local $iCenterAlpha = Int(255 * $fAlphaRatio)
+        Switch $g_aParticles[$i][9]
+            Case $PARTICLE_TYPE_DRINK
+                Local $iOuterPad = Render_ScaledOffset(2)
+                Local $iInnerPad = Render_ScaledOffset(1)
+                If $iOuterPad < 1 Then
+                    $iOuterPad = 1
+                EndIf
+                If $iInnerPad < 1 Then
+                    $iInnerPad = 1
+                EndIf
 
-        Local $iGlowOuterColor = BitOR(BitShift($iGlowOuterAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
-        Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
-        Local $iCenterColor = BitOR(BitShift($iCenterAlpha, -24), 0x00FFFFFF)
+                Local $iGlowOuterAlpha = Int(0x30 * $fAlphaRatio)
+                Local $iGlowInnerAlpha = Int(0x80 * $fAlphaRatio)
+                Local $iCenterAlpha = Int(255 * $fAlphaRatio)
 
-        Local $hGlowOuterBrush = Render_CreateSolidBrush($iGlowOuterColor)
-        Local $hGlowInnerBrush = Render_CreateSolidBrush($iGlowInnerColor)
-        Local $hCenterBrush = Render_CreateSolidBrush($iCenterColor)
+                Local $iGlowOuterColor = BitOR(BitShift($iGlowOuterAlpha, -24), 0x00FF8080)
+                Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), 0x00FF8080)
+                Local $iCenterColor = BitOR(BitShift($iCenterAlpha, -24), 0x00FFFFFF)
 
-        _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iOuterPad), Int($fY - $iOuterPad), $iSize + ($iOuterPad * 2), $iSize + ($iOuterPad * 2), $hGlowOuterBrush)
-        _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iInnerPad), Int($fY - $iInnerPad), $iSize + ($iInnerPad * 2), $iSize + ($iInnerPad * 2), $hGlowInnerBrush)
-        _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX), Int($fY), $iSize, $iSize, $hCenterBrush)
+                Local $hGlowOuterBrush = Render_CreateSolidBrush($iGlowOuterColor)
+                Local $hGlowInnerBrush = Render_CreateSolidBrush($iGlowInnerColor)
+                Local $hCenterBrush = Render_CreateSolidBrush($iCenterColor)
 
-        _GDIPlus_BrushDispose($hGlowOuterBrush)
-        _GDIPlus_BrushDispose($hGlowInnerBrush)
-        _GDIPlus_BrushDispose($hCenterBrush)
+                _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iOuterPad), Int($fY - $iOuterPad), $iSize + ($iOuterPad * 2), $iSize + ($iOuterPad * 2), $hGlowOuterBrush)
+                _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iInnerPad), Int($fY - $iInnerPad), $iSize + ($iInnerPad * 2), $iSize + ($iInnerPad * 2), $hGlowInnerBrush)
+                _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX), Int($fY), $iSize, $iSize, $hCenterBrush)
+
+                _GDIPlus_BrushDispose($hGlowOuterBrush)
+                _GDIPlus_BrushDispose($hGlowInnerBrush)
+                _GDIPlus_BrushDispose($hCenterBrush)
+
+            Case Else
+                Local $fBlinkProgress = (($fLifeMax - $fLife) * 24) + $g_aParticles[$i][8]
+                Local $fBlinkRatio = 0.45 + (0.55 * ((Sin($fBlinkProgress) + 1) * 0.5))
+                $fAlphaRatio *= $fBlinkRatio
+
+                Local $iOuterPad = Render_ScaledOffset(2)
+                Local $iInnerPad = Render_ScaledOffset(1)
+                If $iOuterPad < 1 Then
+                    $iOuterPad = 1
+                EndIf
+                If $iInnerPad < 1 Then
+                    $iInnerPad = 1
+                EndIf
+
+                Local $iGlowOuterAlpha = Int(40 * $fAlphaRatio)
+                Local $iGlowInnerAlpha = Int(96 * $fAlphaRatio)
+                Local $iCenterAlpha = Int(255 * $fAlphaRatio)
+
+                Local $iGlowOuterColor = BitOR(BitShift($iGlowOuterAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
+                Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
+                Local $iCenterColor = BitOR(BitShift($iCenterAlpha, -24), 0x00FFFFFF)
+
+                Local $hGlowOuterBrush = Render_CreateSolidBrush($iGlowOuterColor)
+                Local $hGlowInnerBrush = Render_CreateSolidBrush($iGlowInnerColor)
+                Local $hCenterBrush = Render_CreateSolidBrush($iCenterColor)
+
+                _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iOuterPad), Int($fY - $iOuterPad), $iSize + ($iOuterPad * 2), $iSize + ($iOuterPad * 2), $hGlowOuterBrush)
+                _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iInnerPad), Int($fY - $iInnerPad), $iSize + ($iInnerPad * 2), $iSize + ($iInnerPad * 2), $hGlowInnerBrush)
+                _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX), Int($fY), $iSize, $iSize, $hCenterBrush)
+
+                _GDIPlus_BrushDispose($hGlowOuterBrush)
+                _GDIPlus_BrushDispose($hGlowInnerBrush)
+                _GDIPlus_BrushDispose($hCenterBrush)
+        EndSwitch
     Next
 EndFunc
 
@@ -4408,6 +4563,31 @@ Func Teacher_StartPillAnimation()
     Return True
 EndFunc
 
+Func Teacher_StartDrinkAnimation()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If $g_tScene[$SCENE_PROF_DRINK_COUNT] <= 0 Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_DRINK_COUNT] -= 1
+    If $g_tScene[$SCENE_PROF_DRINK_COUNT] < 0 Then
+        $g_tScene[$SCENE_PROF_DRINK_COUNT] = 0
+    EndIf
+    $g_aProfItemUsedThisTurn[0] = 1
+    Hud_ClearSelection()
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_DRINK
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
+    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+    $g_tScene[$SCENE_PROF_FLIP_X] = False
+    $g_tScene[$SCENE_PROF_ANIM] = Teacher_GetDrinkAnimation()
+    $g_tScene[$SCENE_PROF_FRAME] = 0
+    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    Return True
+EndFunc
+
 Func Scene_HandleStudentItemClick($iStudent)
     If $iStudent < 0 Then
         Return False
@@ -4501,6 +4681,54 @@ Func Teacher_UpdateSpecialAnimation()
     EndIf
 
     Switch $g_iTeacherSpecialAnim
+        Case $TEACHER_SPECIAL_ANIM_DRINK
+            Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
+            Local $iDrinkAnim = Teacher_GetDrinkAnimation()
+            Local $iFrameCount = Teacher_GetAnimationFrameCount($iDrinkAnim)
+            If $iFrameCount < 1 Then
+                $iFrameCount = 1
+            EndIf
+            Local $iFrame = 0
+            Local $iPreHoldMs = 0
+            Local $iParticlesStartMs = 0
+
+            If $iFrameCount > 1 Then
+                $iParticlesStartMs += Teacher_GetDrinkFrameDurationMs($iDrinkAnim, 0)
+            EndIf
+            If $iFrameCount > 2 Then
+                $iParticlesStartMs += Teacher_GetDrinkFrameDurationMs($iDrinkAnim, 1)
+            EndIf
+
+            For $i = 0 To $iFrameCount - 1
+                Local $iFrameEndMs = $iPreHoldMs + Teacher_GetDrinkFrameDurationMs($iDrinkAnim, $i)
+                If $iElapsedMs < $iFrameEndMs Then
+                    $iFrame = $i
+                    ExitLoop
+                EndIf
+                $iPreHoldMs = $iFrameEndMs
+                $iFrame = $i
+            Next
+
+            $g_tScene[$SCENE_PROF_ANIM] = $iDrinkAnim
+            $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+
+            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iParticlesStartMs Then
+                Local $iFeetX = 0
+                Local $iFeetY = 0
+                Local $iHeadX = 0
+                Local $iHeadY = 0
+                If Teacher_GetDrinkParticlePathPoints($iFeetX, $iFeetY, $iHeadX, $iHeadY) Then
+                    Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
+                EndIf
+                $g_bTeacherSpecialImpactTriggered = True
+            EndIf
+
+            If $iElapsedMs >= Teacher_GetDrinkAnimationTotalDurationMs($iDrinkAnim) Then
+                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim))
+                Teacher_StopSpecialAnimation()
+            EndIf
+            Return True
+
         Case $TEACHER_SPECIAL_ANIM_PILL
             Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
             Local $iFrame = 0
@@ -4558,6 +4786,71 @@ Func Teacher_UpdateSpecialAnimation()
     Return False
 EndFunc
 
+Func Teacher_GetDrinkHealAmount($iAnim)
+    Switch $iAnim
+        Case $JAMES_ANIM_DRINK_GLASS
+            Return 15
+
+        Case $JAMES_ANIM_DRINK_BOTTLE
+            Return 22
+
+        Case $JAMES_ANIM_DRINK_JERRICAN
+            Return 30
+    EndSwitch
+
+    Return 15
+EndFunc
+
+Func Teacher_GetDrinkFrameDurationMs($iAnim, $iFrame)
+    Switch $iAnim
+        Case $JAMES_ANIM_DRINK_GLASS
+            Local $aGlassDurations[4] = [250, 250, 1000, 250]
+            If $iFrame >= 0 And $iFrame < UBound($aGlassDurations) Then
+                Return $aGlassDurations[$iFrame]
+            EndIf
+
+        Case $JAMES_ANIM_DRINK_BOTTLE
+            Local $aBottleDurations[3] = [500, 500, 1500]
+            If $iFrame >= 0 And $iFrame < UBound($aBottleDurations) Then
+                Return $aBottleDurations[$iFrame]
+            EndIf
+
+        Case $JAMES_ANIM_DRINK_JERRICAN
+            Local $aJerricanDurations[5] = [250, 250, 1000, 250, 500]
+            If $iFrame >= 0 And $iFrame < UBound($aJerricanDurations) Then
+                Return $aJerricanDurations[$iFrame]
+            EndIf
+    EndSwitch
+
+    Return 250
+EndFunc
+
+Func Teacher_GetDrinkAnimationTotalDurationMs($iAnim)
+    Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+    If $iFrameCount < 1 Then
+        Return 0
+    EndIf
+
+    Local $iTotalMs = 0
+    For $i = 0 To $iFrameCount - 1
+        $iTotalMs += Teacher_GetDrinkFrameDurationMs($iAnim, $i)
+    Next
+    Return $iTotalMs
+EndFunc
+
+Func Teacher_GetDrinkParticlePathPoints(ByRef $iFeetX, ByRef $iFeetY, ByRef $iHeadX, ByRef $iHeadY)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+
+    $iFeetX = $iDstX + Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    $iFeetY = $iDstY + Render_ScaledSize($JAMES_FRAME_HEIGHT) - Render_ScaledOffset(4)
+    $iHeadX = $iFeetX
+    $iHeadY = $iDstY + Render_ScaledOffset(7)
+    Return True
+EndFunc
+
 Func Teacher_SetAnimation($iAnim)
     If $g_tScene[$SCENE_PROF_ANIM] = $iAnim Then
         Return
@@ -4579,7 +4872,7 @@ Func Teacher_UpdateAnimationFrame()
     If $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_IDLE Then
         $iFrameMs = 160
     ElseIf $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PHONE Then
-        $iFrameMs = 90
+        $iFrameMs = 250
     EndIf
 
     If TimerDiff($g_tScene[$SCENE_PROF_ANIM_TIMER]) < $iFrameMs Then
@@ -5522,7 +5815,7 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, ByR
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 261, $iRoom2Y + 48)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE_FLIP, $iRoom2X + 295, $iRoom2Y + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_PROF_MUR, $iRoom2X + 112, $iRoom2Y + 43)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_OPEN, $iRoom2X + 86, $iRoom2Y + 43)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE, $iRoom2X + 86, $iRoom2Y + 43)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom2X + 72, $iRoom2Y + 53)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_1_FLIP, $iRoom2X + 28, $iRoom2Y + 80)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_2_FLIP, $iRoom2X + 37, $iRoom2Y + 72)
@@ -6946,7 +7239,6 @@ Func Render_DrawHudBottomIcons($iHudY)
 EndFunc
 
 Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
-    Local $aItemIcons[3] = [$ASSET_HUD_ITEM_HEAL, $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
     Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
     Local $iBottomRowX = 119.5
     Local $iBottomRowY = 54.5
@@ -6955,7 +7247,7 @@ Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
 
     For $i = 0 To 2
         If Not Hud_IsSlotSelected($HUD_SLOT_ITEM, $i) Then
-            Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aItemIcons[$i], Scene_GetProfItemCount($i))
+            Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iBottomRowX + ($i * ($iSlotSize + $iSlotGap)), $iBottomRowY, Hud_GetSlotAsset($HUD_SLOT_ITEM, $i), Scene_GetProfItemCount($i))
         EndIf
     Next
 
@@ -7158,6 +7450,9 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If $iType = $HUD_SLOT_ITEM And $iIndex = 2 Then
         Return Teacher_StartPillAnimation()
     EndIf
+    If $iType = $HUD_SLOT_ITEM And $iIndex = 0 Then
+        Return Teacher_StartDrinkAnimation()
+    EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
         Hud_ClearSelection()
@@ -7337,7 +7632,7 @@ Func Hud_GetSlotAsset($iType, $iIndex)
             Return $ASSET_SKILL_0 + $iSkillIndex
 
         Case $HUD_SLOT_ITEM
-            Local $aItemIcons[3] = [$ASSET_HUD_ITEM_HEAL, $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
+            Local $aItemIcons[3] = [Teacher_GetDrinkHudAsset(), $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
             If $iIndex < 0 Or $iIndex >= UBound($aItemIcons) Then
                 Return -1
             EndIf
@@ -7460,6 +7755,8 @@ Func Render_PrewarmHudEffectCaches()
     Render_GetHudGlowAsset(True)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_BG)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_HEAL)
+    Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_HEAL_1)
+    Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_HEAL_2)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_EPONGE)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_TWINOIDE)
 EndFunc
@@ -8353,6 +8650,7 @@ Func Save_EnsureSchema()
             "skill_count INTEGER NOT NULL, " & _
             "hp INTEGER NOT NULL, " & _
             "hp_max INTEGER NOT NULL, " & _
+            "drink_type INTEGER NOT NULL DEFAULT 0, " & _
             "prof_glow_active INTEGER NOT NULL DEFAULT 0, " & _
             "pill_count INTEGER NOT NULL DEFAULT 0, " & _
             "swap_action_cooldown INTEGER NOT NULL DEFAULT 0, " & _
@@ -8368,6 +8666,7 @@ Func Save_EnsureSchema()
             "collectibles TEXT NOT NULL)")
     Save_EnsureTeacherPillCountColumn()
     Save_EnsureTeacherSwapCooldownColumn()
+    Save_EnsureTeacherDrinkTypeColumn()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -8402,6 +8701,32 @@ Func Save_EnsureSchema()
             "hair_tint INTEGER NOT NULL, " & _
             "top_tint INTEGER NOT NULL)")
     Save_EnsureClassroomStudentEffectsColumn()
+EndFunc
+
+Func Save_EnsureTeacherDrinkTypeColumn()
+    Local $hQuery = 0
+    Local $aRow
+    Local $bHasColumn = False
+
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "drink_type" Then
+            $bHasColumn = True
+            ExitLoop
+        EndIf
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If Not $bHasColumn Then
+        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN drink_type INTEGER NOT NULL DEFAULT 0")
+    EndIf
 EndFunc
 
 Func Save_EnsureTeacherPillCountColumn()
@@ -8500,7 +8825,7 @@ EndFunc
 Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -8514,19 +8839,20 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[1])
     $g_tScene[$SCENE_PROF_HP] = Number($aRow[2])
     $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
-    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[4]) <> 0)
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[5])
-    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = Number($aRow[6])
-    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[7])
-    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[8])
-    $g_tScene[$SCENE_PROF_X] = Number($aRow[9])
-    $g_tScene[$SCENE_PROF_Y] = Number($aRow[10])
-    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[11])
-    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[12])
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[13])
-    Save_ParseIntList($aRow[14], $g_aProfSkillUnlocked, 7, 0)
-    Save_ParseIntList($aRow[15], $g_aProfTurnSkills, 3, -1)
-    Save_ParseIntList($aRow[16], $g_aProfCollectibles, 8, 0)
+    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Int(Number($aRow[4]))
+    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[5]) <> 0)
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[6])
+    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = Number($aRow[7])
+    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[8])
+    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[9])
+    $g_tScene[$SCENE_PROF_X] = Number($aRow[10])
+    $g_tScene[$SCENE_PROF_Y] = Number($aRow[11])
+    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[12])
+    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[13])
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[14])
+    Save_ParseIntList($aRow[15], $g_aProfSkillUnlocked, 7, 0)
+    Save_ParseIntList($aRow[16], $g_aProfTurnSkills, 3, -1)
+    Save_ParseIntList($aRow[17], $g_aProfCollectibles, 8, 0)
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
         Skills_ResetUnlockedDefaults()
@@ -8629,8 +8955,8 @@ Func Save_SaveTeacherState()
     Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
     Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
-            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
+            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int(Teacher_GetDrinkType()) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($g_tScene[$SCENE_TURN_ELAPSED]) & ", " & Int($g_tScene[$SCENE_TURN_MAX]) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
             Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
