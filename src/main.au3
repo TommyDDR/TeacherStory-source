@@ -91,6 +91,10 @@ Global Const $STUDENT_LOSS_ICON_MOVE_MS = 260
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
 Global Const $STUDENT_LOSS_ICON_TYPE_HP = 0
 Global Const $STUDENT_LOSS_ICON_TYPE_BOREDOM = 1
+Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
+Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
+Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
+Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
 Global Const $PARTICLE_TYPE_DRINK = 1
 Global $tempMoveX = 18
@@ -418,6 +422,7 @@ Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
 Global $g_aStudentLossIcons[0][13]
+Global $g_aTeacherHpChanges[0][8]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 Global $g_aTables[0][$TABLE_MAX]
@@ -3661,12 +3666,18 @@ Func Scene_AdjustTurnElapsed($iDelta)
 EndFunc
 
 Func Scene_AdjustProfHp($iDelta)
+    Local $iOldHp = $g_tScene[$SCENE_PROF_HP]
     $g_tScene[$SCENE_PROF_HP] += $iDelta
 
     If $g_tScene[$SCENE_PROF_HP] < 0 Then
         $g_tScene[$SCENE_PROF_HP] = 0
     ElseIf $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
         $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+    EndIf
+
+    Local $iAppliedDelta = $g_tScene[$SCENE_PROF_HP] - $iOldHp
+    If $iAppliedDelta <> 0 Then
+        Teacher_AnimateHpChange($iAppliedDelta)
     EndIf
 EndFunc
 
@@ -3751,6 +3762,69 @@ Func Scene_SetProfItemCount($iIndex, $iValue)
     EndSwitch
 EndFunc
 
+Func Teacher_GetHpChangeScreenPoint(ByRef $iX, ByRef $iY)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+
+    $iX = $iDstX + Render_ScaledOffset(8)
+    $iY = $iDstY + Render_ScaledOffset(15)
+    Return True
+EndFunc
+
+Func Teacher_AnimateHpChange($iDelta)
+    If $iDelta = 0 Then
+        Return
+    EndIf
+
+    Local $iStartX = 0
+    Local $iStartY = 0
+    If Not Teacher_GetHpChangeScreenPoint($iStartX, $iStartY) Then
+        Return
+    EndIf
+
+    Local $iBase = UBound($g_aTeacherHpChanges)
+    ReDim $g_aTeacherHpChanges[$iBase + 1][8]
+    $g_aTeacherHpChanges[$iBase][0] = $iStartX
+    $g_aTeacherHpChanges[$iBase][1] = $iStartY
+    $g_aTeacherHpChanges[$iBase][2] = Abs($iDelta)
+    $g_aTeacherHpChanges[$iBase][3] = ($TEACHER_HP_CHANGE_DASH_MS + $TEACHER_HP_CHANGE_FADE_MS) / 1000
+    $g_aTeacherHpChanges[$iBase][4] = $g_aTeacherHpChanges[$iBase][3]
+    If $iDelta > 0 Then
+        $g_aTeacherHpChanges[$iBase][5] = $TEACHER_HP_CHANGE_TYPE_GAIN
+    Else
+        $g_aTeacherHpChanges[$iBase][5] = $TEACHER_HP_CHANGE_TYPE_LOSS
+    EndIf
+    $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset(18)
+    $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset(8)
+EndFunc
+
+Func Teacher_UpdateHpChanges()
+    If UBound($g_aTeacherHpChanges) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    Local $iWrite = 0
+    Local $iCount = UBound($g_aTeacherHpChanges)
+    For $i = 0 To $iCount - 1
+        $g_aTeacherHpChanges[$i][3] -= $fDeltaSeconds
+        If $g_aTeacherHpChanges[$i][3] > 0 Then
+            If $iWrite <> $i Then
+                For $j = 0 To 7
+                    $g_aTeacherHpChanges[$iWrite][$j] = $g_aTeacherHpChanges[$i][$j]
+                Next
+            EndIf
+            $iWrite += 1
+        EndIf
+    Next
+
+    If $iWrite <> $iCount Then
+        ReDim $g_aTeacherHpChanges[$iWrite][8]
+    EndIf
+EndFunc
+
 Func Game_Update()
     $g_tEngine[$ENGINE_DELTA_MS] = TimerDiff($g_tEngine[$ENGINE_FRAME_TIMER])
     $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
@@ -3765,6 +3839,7 @@ Func Game_Update()
     Engine_UpdateFpsWatchdog()
     Hud_UpdateDisplayedResources()
     Student_UpdateLossIcons()
+    Teacher_UpdateHpChanges()
     Particles_Update()
     Shockwaves_Update()
 
@@ -4716,11 +4791,11 @@ Func Teacher_UpdateSpecialAnimation()
                 If Teacher_GetDrinkParticlePathPoints($iFeetX, $iFeetY, $iHeadX, $iHeadY) Then
                     Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
                 EndIf
+                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim))
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
 
             If $iElapsedMs >= Teacher_GetDrinkAnimationTotalDurationMs($iDrinkAnim) Then
-                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim))
                 Teacher_StopSpecialAnimation()
             EndIf
             Return True
@@ -4979,8 +5054,93 @@ Func Render_DrawScene()
     Render_DrawShockwaves()
     Render_DrawDepthSortedClassroom()
     Render_DrawParticles()
+    Render_DrawTeacherHpChanges()
     Render_DrawStudentLossIcons()
     Render_DrawGridSelection()
+EndFunc
+
+Func Render_DrawTeacherHpChanges()
+    If UBound($g_aTeacherHpChanges) = 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aTeacherHpChanges) - 1
+        Local $fLife = $g_aTeacherHpChanges[$i][3]
+        Local $fLifeMax = $g_aTeacherHpChanges[$i][4]
+        If $fLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fElapsed = $fLifeMax - $fLife
+        Local $fDashMs = $TEACHER_HP_CHANGE_DASH_MS / 1000
+        Local $fDashRatio = 1.0
+        If $fDashMs > 0 Then
+            $fDashRatio = $fElapsed / $fDashMs
+            If $fDashRatio < 0 Then
+                $fDashRatio = 0
+            ElseIf $fDashRatio > 1 Then
+                $fDashRatio = 1
+            EndIf
+        EndIf
+
+        Local $fFadeElapsed = $fElapsed - $fDashMs
+        If $fFadeElapsed < 0 Then
+            $fFadeElapsed = 0
+        EndIf
+        Local $fFadeMs = $TEACHER_HP_CHANGE_FADE_MS / 1000
+        Local $fFadeRatio = 0
+        If $fFadeMs > 0 Then
+            $fFadeRatio = $fFadeElapsed / $fFadeMs
+            If $fFadeRatio < 0 Then
+                $fFadeRatio = 0
+            ElseIf $fFadeRatio > 1 Then
+                $fFadeRatio = 1
+            EndIf
+        EndIf
+
+        Local $fX = $g_aTeacherHpChanges[$i][0] + (($g_aTeacherHpChanges[$i][6] - $g_aTeacherHpChanges[$i][0]) * $fDashRatio)
+        Local $fY = $g_aTeacherHpChanges[$i][1]
+        If $fElapsed > $fDashMs Then
+            $fY = $g_aTeacherHpChanges[$i][1] + (($g_aTeacherHpChanges[$i][7] - $g_aTeacherHpChanges[$i][1]) * (1 - ((1 - $fFadeRatio) * (1 - $fFadeRatio))))
+        EndIf
+
+        Local $iAlpha = 255
+        If $fElapsed > $fDashMs Then
+            $iAlpha = Int(255 * (1 - $fFadeRatio))
+        EndIf
+        If $iAlpha < 0 Then
+            $iAlpha = 0
+        ElseIf $iAlpha > 255 Then
+            $iAlpha = 255
+        EndIf
+
+        Local $sText = "-" & $g_aTeacherHpChanges[$i][2] & "HP"
+        Local $iRgb = 0xFF5C5C
+        If $g_aTeacherHpChanges[$i][5] = $TEACHER_HP_CHANGE_TYPE_GAIN Then
+            $sText = "+" & $g_aTeacherHpChanges[$i][2] & "HP"
+            $iRgb = 0xFF8080
+        EndIf
+        Local $iColor = BitOR(BitShift($iAlpha, -24), $iRgb)
+        Local $iOutlineRgb = Render_DarkenRgb($iRgb, 0.55)
+        Local $iOutlineColor = BitOR(BitShift($iAlpha, -24), $iOutlineRgb)
+
+        Local $iScale = Render_ScaledOffset(1)
+        If $iScale < 1 Then
+            $iScale = 1
+        EndIf
+        Local $iOutlineOffset = $iScale
+        If $iOutlineOffset < 1 Then
+            $iOutlineOffset = 1
+        EndIf
+        Local $iTextWidth = Render_MeasureBitmapFontTextWidth($sText, $iScale)
+        Local $iDrawX = Int($fX - Int($iTextWidth / 2))
+        Local $iDrawY = Int($fY)
+        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX - $iOutlineOffset, $iDrawY, $iScale, -1, $iOutlineColor)
+        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX + $iOutlineOffset, $iDrawY, $iScale, -1, $iOutlineColor)
+        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY - $iOutlineOffset, $iScale, -1, $iOutlineColor)
+        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY + $iOutlineOffset, $iScale, -1, $iOutlineColor)
+        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY, $iScale, -1, $iColor)
+    Next
 EndFunc
 
 Func Render_DrawDepthSortedClassroom()
@@ -8543,6 +8703,24 @@ EndFunc
 
 Func Render_CreateSolidBrush($iColor)
     Return _GDIPlus_BrushCreateSolid($iColor)
+EndFunc
+
+Func Render_DarkenRgb($iRgb, $fFactor)
+    If $fFactor < 0 Then
+        $fFactor = 0
+    ElseIf $fFactor > 1 Then
+        $fFactor = 1
+    EndIf
+
+    Local $iR = BitAND(BitShift($iRgb, 16), 0xFF)
+    Local $iG = BitAND(BitShift($iRgb, 8), 0xFF)
+    Local $iB = BitAND($iRgb, 0xFF)
+
+    $iR = Int($iR * $fFactor)
+    $iG = Int($iG * $fFactor)
+    $iB = Int($iB * $fFactor)
+
+    Return BitOR(BitShift($iR, -16), BitShift($iG, -8), $iB)
 EndFunc
 
 Func Game_ProjectPath($sRelativePath)
