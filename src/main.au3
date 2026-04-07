@@ -97,8 +97,8 @@ Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
 Global Const $PARTICLE_TYPE_DRINK = 1
-Global $tempMoveX = 18
-Global $tempMoveY = 312
+Global $tempMoveX = 0
+Global $tempMoveY = 0
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -457,6 +457,7 @@ Global Const $HUD_SLOT_NONE = -1
 Global Const $HUD_SLOT_SKILL = 0
 Global Const $HUD_SLOT_ITEM = 1
 Global Const $HUD_SLOT_ACTION = 2
+Global Const $HUD_SLOT_SKILL_ADD = 3
 Global $g_aProfItemUsedThisTurn[3] = [0, 0, 0]
 Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
 Global $g_aProfTurnSkills[3] = [0, 1, 2]
@@ -470,6 +471,8 @@ Global $g_iHudSelectedIndex = -1
 Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
+Global $g_hHudSkillAddGlowSoftBitmap = 0
+Global $g_hHudSkillAddGlowStrongBitmap = 0
 Global $g_aHudGlowKernelSoft[0][6]
 Global $g_aHudGlowKernelStrong[0][6]
 Global $g_aJamesGlowBitmap[36][$JAMES_GLOW_MAX_FRAMES]
@@ -900,6 +903,23 @@ Func Render_DisposeHoverCardCache()
     $g_sHoverCardCacheKey = ""
 EndFunc
 
+Func Render_InvalidateAllCaches()
+    Scene_InvalidateTableLayoutCache()
+    Render_DisposeHudCache()
+    Render_DisposeDetailOverlayCache()
+    Render_DisposeHoverCardCache()
+    Render_DisposeRoomPlanOtherCorridor1Cache()
+    Render_DisposeRoomPlanOtherBackCache()
+    Render_DisposeRoomPlanOtherCorridor2Cache()
+    Render_DisposeRoomPlanRoom1Cache()
+    Render_DisposeRoomPlanRoom2Cache()
+    Render_DisposeRoomPlanRoom3Cache()
+    Render_DisposeRoomPlanRoom4Cache()
+    Render_DisposeRoomPlanOutsideCache()
+    Render_DisposeActiveRoomMaskedWallCache()
+    Render_RebuildStaticScene()
+EndFunc
+
 Func Render_DisposeHudEffectCaches()
     For $i = 0 To UBound($g_aHudGrayAssets) - 1
         If $g_aHudGrayAssets[$i] <> 0 Then
@@ -914,6 +934,14 @@ Func Render_DisposeHudEffectCaches()
     If $g_hHudGlowStrongBitmap <> 0 Then
         _GDIPlus_BitmapDispose($g_hHudGlowStrongBitmap)
         $g_hHudGlowStrongBitmap = 0
+    EndIf
+    If $g_hHudSkillAddGlowSoftBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hHudSkillAddGlowSoftBitmap)
+        $g_hHudSkillAddGlowSoftBitmap = 0
+    EndIf
+    If $g_hHudSkillAddGlowStrongBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hHudSkillAddGlowStrongBitmap)
+        $g_hHudSkillAddGlowStrongBitmap = 0
     EndIf
 EndFunc
 
@@ -1608,6 +1636,35 @@ Func Render_CreateHudScaledAssetBitmap($iAsset)
     Return $hBitmap
 EndFunc
 
+Func Render_CreateHudFittedAssetBitmap($iAsset, $iWidth, $iHeight)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Then
+        Return 0
+    EndIf
+    If $g_aAssets[$iAsset] = 0 Or $iWidth < 1 Or $iHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iWidth, $iHeight)
+    _GDIPlus_GraphicsDispose($hGraphics)
+
+    Return $hBitmap
+EndFunc
+
 Func Render_GetHudGlowRingCount($bSelected)
     If $bSelected Then
         Return 5
@@ -1878,9 +1935,11 @@ EndFunc
 Func Render_GetBitmapGrayscaleProc()
     Local $bProc
     If @AutoItX64 Then
-        $bProc = Binary("0x4885c90f842e0100004c8b194989c84d85db0f841f0100004157415641554154555756534c8b790c4d85ff0f84090100008b411c85c00f84cc0000008b411831ff31edbe818080800f1f840000000000458b4808458b50144c0fafcf4c0fafd785c00f84a000000031c9660f1f4400008d148d000000004d8d2c114c01d24d01dd4c01fa410fb6450385c00f848f000000450fb66502450fb6750169c0b300000083c101450fb66d00456be44d4569f696000000456bed1d480fafc64501f44501ec48c1e8274489e30fb6c00fb6dfc1e00809d8c1e00809d8c1e00809d88902418b401839c1728883c501413b681c73174d8b184d8b780c4883c701e94fffffff0f1f80000000005bb8010000005e5f5d415c415d415e415fc3660f1f440000c70200000000418b401883c10139c10f823bffffffebb131c0c35b31c05e5f5d415c415d415e415fc3")
+        ; Native grayscale conversion for BGRA32 bitmaps.
+        ; Preserves the original alpha channel and only rewrites RGB.
+        $bProc = Binary("0x535657415441554885c90f84c0000000488b314885f60f84b4000000488b790c4885ff0f84a70000008b591885db0f849c000000448b611c4585e40f848f0000004531ed4539e5737a8b4108410fafc54c8d04068b4114410fafc54c8d0c0731d239da7359418a44900384c07444410fb64490026bc04d450fb65490014569d2960000004401d0450fb61490456bd21d4401d0c1e8084188049141884491014188449102418a4490034188449103ffc2ebaf41c7049100000000ffc2eba341ffc5eb81b801000000415d415c5f5e5bc331c0415d415c5f5e5bc3")
     Else
-        $bProc = Binary("0x5557565383ec048b6c241885ed0f84ed0000008b450085c00f84e20000008b4d0885c90f84d70000008b551485d20f84bc000000c70424000000008b551089cb8b3c248b75040faff70faf7d0c85d20f849b00000001fb01c631ffeb4e8d76000fb64e020fb6560183c70183c60469c0b300000083c30469d2960000006bc94d01d10fb656fc6bd21d01d1c1e908884bfc884bfd884bfeb981808080f7e1c1ea078853ff8b551039d773270fb6460385c075adc6030083c70183c60483c304c643fd00c643fe00c643ff008b551039d772d9830424018b04243b451473128b45008b5d08e957ffffff8db4260000000083c404b8010000005b5e5f5dc204009083c40431c05b5e5f5dc20400")
+        $bProc = Binary("0x5356575583ec048b4c241885c90f84b60000008b3185f60f84ac0000008b790885ff0f84a10000008b591085db0f84960000008b691485ed0f848b000000c70424000000008b042439e8736e8b5424188b328b4a040fafc801ce8b7a088b4a0c0fafc801cf31d239da734a0fb64c960385c974370fb64496026bc04d0fb64c960169c99600000001c80fb60c966bc91d01c8c1e80888049788449701884497028a4496038844970342ebbcc704970000000042ebb2ff0424eb8b83c404b8010000005d5f5e5bc2040083c40431c05d5f5e5bc20400")
     EndIf
     Local $iLength = BinaryLen($bProc)
     Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, "dword", 0x1000, "dword", 0x0040)
@@ -2157,7 +2216,7 @@ Func Render_CreateHudGrayscaleBitmap($iAsset)
                 DllStructSetData($tGrayBuffer, 1, $iGray, $iGrayPixel)
                 DllStructSetData($tGrayBuffer, 1, $iGray, $iGrayPixel + 1)
                 DllStructSetData($tGrayBuffer, 1, $iGray, $iGrayPixel + 2)
-                DllStructSetData($tGrayBuffer, 1, Int(($iAlpha * 179) / 255), $iGrayPixel + 3)
+                DllStructSetData($tGrayBuffer, 1, $iAlpha, $iGrayPixel + 3)
             Next
         Next
     EndIf
@@ -2181,6 +2240,31 @@ Func Render_CreateHudGlowBitmap($bSelected = False)
 
     Local $iRadius = Render_GetHudGlowRingCount($bSelected)
     ; Exact outer border: one pixel per defined ring, with no extra padding.
+    Local $iPadding = $iRadius
+    Local $aKernelOffsets = Render_GetHudGlowKernel($bSelected)
+    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
+    _GDIPlus_BitmapDispose($hSourceBitmap)
+    Return $hGlowBitmap
+EndFunc
+
+Func Render_CreateHudGlowBitmapForAsset($iAsset, $bSelected = False, $iWidth = -1, $iHeight = -1)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return 0
+    EndIf
+
+    If $iWidth < 1 Then
+        $iWidth = Render_GetAssetWidth($iAsset)
+    EndIf
+    If $iHeight < 1 Then
+        $iHeight = Render_GetAssetHeight($iAsset)
+    EndIf
+
+    Local $hSourceBitmap = Render_CreateHudFittedAssetBitmap($iAsset, $iWidth, $iHeight)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iRadius = Render_GetHudGlowRingCount($bSelected)
     Local $iPadding = $iRadius
     Local $aKernelOffsets = Render_GetHudGlowKernel($bSelected)
     Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
@@ -3203,25 +3287,31 @@ Func Input_Handle()
         EndIf
 
         If $bArrowPressed And ($hTempMoveTimer = 0 Or TimerDiff($hTempMoveTimer) >= $iTempMoveInterval) Then
+            Local $bTempMoveChanged = False
+
             If _IsPressed("25") Then
                 $tempMoveX -= 1
+                $bTempMoveChanged = True
                 ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-                Render_RebuildStaticScene()
             EndIf
             If _IsPressed("27") Then
                 $tempMoveX += 1
+                $bTempMoveChanged = True
                 ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-                Render_RebuildStaticScene()
             EndIf
             If _IsPressed("26") Then
                 $tempMoveY -= 1
+                $bTempMoveChanged = True
                 ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-                Render_RebuildStaticScene()
             EndIf
             If _IsPressed("28") Then
                 $tempMoveY += 1
+                $bTempMoveChanged = True
                 ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-                Render_RebuildStaticScene()
+            EndIf
+
+            If $bTempMoveChanged Then
+                Render_InvalidateAllCaches()
             EndIf
 
             $hTempMoveTimer = TimerInit()
@@ -5949,7 +6039,7 @@ Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, ByR
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoom1X + 233, $iRoom1Y + 33)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE_FLIP, $iRoom1X + 317, $iRoom1Y + 78)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114 + $tempMoveX, $iRoom1Y + 29 + $tempMoveY)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom1X + 86, $iRoom1Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom1X + 106, $iRoom1Y + 103)
@@ -7382,7 +7472,16 @@ Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
         If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
             Local $iAddX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
             Local $iAddY = $iHudY + Render_HudScaled($iTopRowY)
-            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_SKILL_ADD], $iAddX + 1, $iAddY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+            Local $bDrawGrayscale = Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_SKILL_ADD, 0)
+            Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_SKILL_ADD, 0, $iHudY)
+            If $bDrawGrayscale Then
+                Local $hGrayBitmap = Render_GetHudGrayscaleAsset($ASSET_SKILL_ADD)
+                If $hGrayBitmap <> 0 Then
+                    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBitmap, $iAddX + 1, $iAddY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+                EndIf
+            Else
+                _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_SKILL_ADD], $iAddX + 1, $iAddY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+            EndIf
         EndIf
     EndIf
 
@@ -7595,6 +7694,9 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If Hud_AreInteractionsLocked() Then
         Return True
     EndIf
+    If $iType = $HUD_SLOT_SKILL_ADD Then
+        Return True
+    EndIf
     If $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
         Scene_SetProfItemCount($iIndex, 10)
         Return True
@@ -7685,6 +7787,15 @@ Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
         EndIf
     Next
 
+    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
+        Hud_GetSlotRect($HUD_SLOT_SKILL_ADD, 0, $iX, $iY, $iWidth, $iHeight)
+        If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
+            $iType = $HUD_SLOT_SKILL_ADD
+            $iIndex = 0
+            Return True
+        EndIf
+    EndIf
+
     For $i = 0 To 2
         Hud_GetSlotRect($HUD_SLOT_ITEM, $i, $iX, $iY, $iWidth, $iHeight)
         If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
@@ -7731,6 +7842,19 @@ Func Hud_GetSlotRect($iType, $iIndex, ByRef $iX, ByRef $iY, ByRef $iWidth, ByRef
             $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
             $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
             $iX = Render_HudScaled($iTopRowX + ($iDrawOrder * ($iSlotSize + $iSlotGap))) + 1
+            $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled($iTopRowY)
+
+        Case $HUD_SLOT_SKILL_ADD
+            If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) < 0 Then
+                $iX = -1000
+                $iY = -1000
+                Return
+            EndIf
+            $iSkillCount = Hud_GetVisibleSkillCount()
+            $iAddSlotCount = 1
+            $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
+            $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
+            $iX = Render_HudScaled($iTopRowX + ($iSkillCount * ($iSlotSize + $iSlotGap))) + 1
             $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled($iTopRowY)
 
         Case $HUD_SLOT_ITEM
@@ -7800,6 +7924,12 @@ Func Hud_GetSlotAsset($iType, $iIndex)
                 Return -1
             EndIf
             Return $aActionIcons[$iIndex]
+
+        Case $HUD_SLOT_SKILL_ADD
+            If $iIndex <> 0 Or $g_aAssets[$ASSET_SKILL_ADD] = 0 Then
+                Return -1
+            EndIf
+            Return $ASSET_SKILL_ADD
     EndSwitch
 
     Return -1
@@ -7909,12 +8039,15 @@ EndFunc
 Func Render_PrewarmHudEffectCaches()
     Render_GetHudGlowAsset(False)
     Render_GetHudGlowAsset(True)
+    Render_GetHudSkillAddGlowAsset(False)
+    Render_GetHudSkillAddGlowAsset(True)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_BG)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_HEAL)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_HEAL_1)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_HEAL_2)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_EPONGE)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_TWINOIDE)
+    Render_GetHudGrayscaleAsset($ASSET_SKILL_ADD)
 EndFunc
 
 Func Render_GetHudGlowAsset($bSelected)
@@ -7931,6 +8064,23 @@ Func Render_GetHudGlowAsset($bSelected)
     Return $g_hHudGlowSoftBitmap
 EndFunc
 
+Func Render_GetHudSkillAddGlowAsset($bSelected)
+    Local $iGlowSourceWidth = Render_HudScaled(20)
+    Local $iGlowSourceHeight = Render_HudScaled(20)
+
+    If $bSelected Then
+        If $g_hHudSkillAddGlowStrongBitmap = 0 Then
+            $g_hHudSkillAddGlowStrongBitmap = Render_CreateHudGlowBitmapForAsset($ASSET_SKILL_ADD, True, $iGlowSourceWidth, $iGlowSourceHeight)
+        EndIf
+        Return $g_hHudSkillAddGlowStrongBitmap
+    EndIf
+
+    If $g_hHudSkillAddGlowSoftBitmap = 0 Then
+        $g_hHudSkillAddGlowSoftBitmap = Render_CreateHudGlowBitmapForAsset($ASSET_SKILL_ADD, False, $iGlowSourceWidth, $iGlowSourceHeight)
+    EndIf
+    Return $g_hHudSkillAddGlowSoftBitmap
+EndFunc
+
 Func Render_DrawHudSlotGlowToGraphics($hGraphics, $iType, $iIndex, $iHudY, $iLiftPx = 0)
     If Not Hud_CanDrawSlotGlow($iType, $iIndex) Then
         Return
@@ -7942,7 +8092,12 @@ Func Render_DrawHudSlotGlowToGraphics($hGraphics, $iType, $iIndex, $iHudY, $iLif
         Return
     EndIf
 
-    Local $hGlowBitmap = Render_GetHudGlowAsset($bSelected)
+    Local $hGlowBitmap = 0
+    If $iType = $HUD_SLOT_SKILL_ADD Then
+        $hGlowBitmap = Render_GetHudSkillAddGlowAsset($bSelected)
+    Else
+        $hGlowBitmap = Render_GetHudGlowAsset($bSelected)
+    EndIf
     If $hGlowBitmap = 0 Then
         Return
     EndIf
