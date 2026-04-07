@@ -97,8 +97,16 @@ Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
 Global Const $PARTICLE_TYPE_DRINK = 1
-Global $tempMoveX = 0
-Global $tempMoveY = 0
+Global Const $SCENE_TYPE_SCHOOL = 0
+Global Const $SCENE_TYPE_STAFF_ROOM = 1
+Global Const $STAFF_ROOM_WORLD_WIDTH = 420
+Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
+Global Const $STAFF_ROOM_CENTER_X = 210
+Global Const $STAFF_ROOM_CENTER_Y = 124
+Global Const $STAFF_ROOM_PROF_X = 200
+Global Const $STAFF_ROOM_PROF_Y = 170
+Global $tempMoveX = 160
+Global $tempMoveY = 10
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -152,6 +160,7 @@ Global Enum _
 Global Enum _
     $SCENE_WORLD_WIDTH = 0, _
     $SCENE_WORLD_HEIGHT, _
+    $SCENE_ACTIVE_TYPE, _
     $SCENE_ACTIVE_CLASSROOM, _
     $SCENE_ACTIVE_ROOM_X, _
     $SCENE_ACTIVE_ROOM_Y, _
@@ -263,6 +272,7 @@ Global Enum _
     $ASSET_MATH_CARDE_1_FLIP, _
     $ASSET_MATH_CARDE_2_FLIP, _
     $ASSET_PAPER_1, _
+    $ASSET_PAPER_1_FLIP, _
     $ASSET_PAPER_2, _
     $ASSET_DECO_VIDEOPROJECTEUR, _
     $ASSET_DECO_VIDEOPROJECTEUR_ON, _
@@ -277,8 +287,10 @@ Global Enum _
     $ASSET_BONAPARTE_HAT, _
     $ASSET_TABLE_1, _
     $ASSET_TABLE_2, _
+    $ASSET_TABLE_2_FLIP, _
     $ASSET_TABLE_3, _
     $ASSET_CHAIR, _
+    $ASSET_CHAIR_FLIP, _
     $ASSET_GLOBE_TABLE, _
     $ASSET_DECO_GLOBE, _
     $ASSET_DECO_PAPER_SHEET, _
@@ -343,6 +355,23 @@ Global Enum _
     $ASSET_SKILL_5, _
     $ASSET_SKILL_6, _
     $ASSET_SKILL_ADD, _
+    $ASSET_SALLE_PROF, _
+    $ASSET_MUR_SALLE_PROF, _
+    $ASSET_EARTH, _
+    $ASSET_HORLOGE, _
+    $ASSET_DOSSIER_METAL, _
+    $ASSET_DOSSIER_METAL_FLIP, _
+    $ASSET_CHAISE_PROF, _
+    $ASSET_MACHINE_CAFE, _
+    $ASSET_TABLE_REU, _
+    $ASSET_BN, _
+    $ASSET_CHAISE_METAL, _
+    $ASSET_CHAISE_METAL_FLIP, _
+    $ASSET_CANAPE1, _
+    $ASSET_CANAPE2, _
+    $ASSET_CANAPE2_FLIP, _
+    $ASSET_CANAPE3, _
+    $ASSET_CANAPE4, _
     $ASSET_MAX
 
 Global Enum _
@@ -547,18 +576,13 @@ Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
 
 Global Const $hDll = DllOpen("ntdll.dll")
 
-HotKeySet("²", go)
-
 Main()
 
 Func Main()
     Game_Init()
+    Scene_ApplyStaffRoomLayout($g_tScene)
     Game_Run()
     Game_Shutdown()
-EndFunc
-
-Func go()
-    _ScreenCapture_CaptureWnd(@ScriptDir & "\test.png", $g_tEngine[$ENGINE_GUI], 0, 0, -1, -1, False)
 EndFunc
 
 Func Engine_CreateState()
@@ -608,18 +632,7 @@ EndFunc
 Func Scene_CreateState()
     Local $tState[$SCENE_MAX]
 
-    $tState[$SCENE_WORLD_WIDTH] = 1024
-    $tState[$SCENE_WORLD_HEIGHT] = 576
-    $tState[$SCENE_ROOM_WIDTH] = 354
-    $tState[$SCENE_ROOM_HEIGHT] = 199
-    $tState[$SCENE_ROOM_1_X] = 428
-    $tState[$SCENE_ROOM_1_Y] = 96
-    $tState[$SCENE_ROOM_2_X] = 198
-    $tState[$SCENE_ROOM_2_Y] = 212
-    $tState[$SCENE_ROOM_3_X] = 30
-    $tState[$SCENE_ROOM_3_Y] = 296
     $tState[$SCENE_ACTIVE_CLASSROOM] = 2
-    Scene_ApplyClassroomCoordinates($tState, $tState[$SCENE_ACTIVE_CLASSROOM])
     ; Grid basis aligned to the reference classroom:
     ; X axis = top-left -> bottom-right
     ; Y axis = bottom-left -> top-right
@@ -652,8 +665,71 @@ Func Scene_CreateState()
     $tState[$SCENE_SKULLY_FLIP] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON_2] = False
-
+    Scene_ApplySchoolLayout($tState, $tState[$SCENE_ACTIVE_CLASSROOM])
     Return $tState
+EndFunc
+
+Func Scene_ApplySchoolLayout(ByRef $tState, $iClassroomIndex)
+    $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL
+    $tState[$SCENE_WORLD_WIDTH] = 1024
+    $tState[$SCENE_WORLD_HEIGHT] = 576
+    $tState[$SCENE_ROOM_WIDTH] = 354
+    $tState[$SCENE_ROOM_HEIGHT] = 199
+    $tState[$SCENE_ROOM_1_X] = 428
+    $tState[$SCENE_ROOM_1_Y] = 96
+    $tState[$SCENE_ROOM_2_X] = 198
+    $tState[$SCENE_ROOM_2_Y] = 212
+    $tState[$SCENE_ROOM_3_X] = 30
+    $tState[$SCENE_ROOM_3_Y] = 296
+    Scene_ApplyClassroomCoordinates($tState, $iClassroomIndex)
+EndFunc
+
+Func Scene_ApplyStaffRoomLayout(ByRef $tState)
+    $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM
+    $tState[$SCENE_WORLD_WIDTH] = $STAFF_ROOM_WORLD_WIDTH
+    $tState[$SCENE_WORLD_HEIGHT] = $STAFF_ROOM_WORLD_HEIGHT
+    $tState[$SCENE_ACTIVE_ROOM_X] = 0
+    $tState[$SCENE_ACTIVE_ROOM_Y] = 0
+    $tState[$SCENE_ROOM_CENTER_X] = $STAFF_ROOM_CENTER_X
+    $tState[$SCENE_ROOM_CENTER_Y] = $STAFF_ROOM_CENTER_Y
+    $tState[$SCENE_PROF_X] = $STAFF_ROOM_PROF_X
+    $tState[$SCENE_PROF_Y] = $STAFF_ROOM_PROF_Y
+    $tState[$SCENE_SELECTION_MODE] = 0
+EndFunc
+
+Func Scene_IsSchool()
+    Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL)
+EndFunc
+
+Func Scene_IsStaffRoom()
+    Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func Scene_SyncCameraWorldBounds()
+    $g_tCamera[$CAMERA_WORLD_WIDTH] = $g_tScene[$SCENE_WORLD_WIDTH]
+    $g_tCamera[$CAMERA_WORLD_HEIGHT] = $g_tScene[$SCENE_WORLD_HEIGHT]
+EndFunc
+
+Func Scene_SetActiveScene($iSceneType)
+    $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
+    $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
+    $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+    $g_iHudHoverType = $HUD_SLOT_NONE
+    $g_iHudHoverIndex = -1
+    Hud_ClearSelection()
+    Student_ClearActiveGlowSelection()
+
+    Switch $iSceneType
+        Case $SCENE_TYPE_STAFF_ROOM
+            Scene_ApplyStaffRoomLayout($g_tScene)
+        Case Else
+            Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
+    EndSwitch
+
+    Scene_SyncCameraWorldBounds()
+    $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
+    Render_InvalidateAllCaches()
 EndFunc
 
 Func Scene_ApplyClassroomCoordinates(ByRef $tState, $iClassroomIndex)
@@ -686,7 +762,8 @@ Func Scene_SetActiveClassroom($iClassroomIndex)
     $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
     $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     Student_ClearActiveGlowSelection()
-    Scene_ApplyClassroomCoordinates($g_tScene, $iClassroomIndex)
+    Scene_ApplySchoolLayout($g_tScene, $iClassroomIndex)
+    Scene_SyncCameraWorldBounds()
     Scene_InvalidateTableLayoutCache()
     Scene_RefreshStudentSeatWorldPositions()
     Render_RebuildStaticScene()
@@ -980,6 +1057,31 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALLPART_2_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_open.png")
     $g_aAssets[$ASSET_WALLPART_2_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_rupteur.png")
     $g_aAssets[$ASSET_WALLPART_2_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_scratch.png")
+    $g_aAssets[$ASSET_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/salle-prof2.png")
+    $g_aAssets[$ASSET_MUR_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/murs-prof2.png")
+    $g_aAssets[$ASSET_EARTH] = Render_LoadImage("assets/images/teachers_room/earth.png")
+    $g_aAssets[$ASSET_HORLOGE] = Render_LoadImage("assets/images/teachers_room/horloge.png")
+    $g_aAssets[$ASSET_DOSSIER_METAL] = Render_LoadImage("assets/images/teachers_room/dossier-metal.png")
+    If $g_aAssets[$ASSET_DOSSIER_METAL] <> 0 Then
+        $g_aAssets[$ASSET_DOSSIER_METAL_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOSSIER_METAL], Render_GetAssetWidth($ASSET_DOSSIER_METAL), Render_GetAssetHeight($ASSET_DOSSIER_METAL))
+    EndIf
+    $g_aAssets[$ASSET_CHAISE_PROF] = Render_LoadImage("assets/images/teachers_room/chaise_prof.png")
+    $g_aAssets[$ASSET_MACHINE_CAFE] = Render_LoadImage("assets/images/teachers_room/machine-a-café.png")
+    $g_aAssets[$ASSET_TABLE_REU] = Render_LoadImage("assets/images/teachers_room/table-réu2.png")
+    $g_aAssets[$ASSET_BN] = Render_LoadImage("assets/images/teachers_room/BN.png")
+    $g_aAssets[$ASSET_CHAISE_METAL] = Render_LoadImage("assets/images/teachers_room/chaiseb1.png")
+    If $g_aAssets[$ASSET_CHAISE_METAL] <> 0 Then
+        $g_aAssets[$ASSET_CHAISE_METAL_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CHAISE_METAL], Render_GetAssetWidth($ASSET_CHAISE_METAL), Render_GetAssetHeight($ASSET_CHAISE_METAL))
+    EndIf
+    $g_aAssets[$ASSET_CANAPE1] = Render_LoadImage("assets/images/home/canape.png")
+    $g_aAssets[$ASSET_CANAPE2] = Render_LoadImage("assets/images/home/canape2.png")
+    If $g_aAssets[$ASSET_CANAPE2] <> 0 Then
+        $g_aAssets[$ASSET_CANAPE2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CANAPE2], Render_GetAssetWidth($ASSET_CANAPE2), Render_GetAssetHeight($ASSET_CANAPE2))
+    EndIf
+    
+    $g_aAssets[$ASSET_CANAPE3] = Render_LoadImage("assets/images/home/canape3.png")
+    $g_aAssets[$ASSET_CANAPE4] = Render_LoadImage("assets/images/home/canap4.png")
+
     Render_LoadWallFlipAsset($ASSET_WALLPART_0)
     Render_LoadWallFlipAsset($ASSET_WALLPART_1)
     Render_LoadWallFlipAsset($ASSET_WALLPART_2)
@@ -1055,6 +1157,9 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_MATH_CARDE_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_MATH_CARDE_2], Render_GetAssetWidth($ASSET_MATH_CARDE_2), Render_GetAssetHeight($ASSET_MATH_CARDE_2))
     EndIf
     $g_aAssets[$ASSET_PAPER_1] = Render_LoadImage("assets/images/classroom/paper1.png")
+    If $g_aAssets[$ASSET_PAPER_1] <> 0 Then
+        $g_aAssets[$ASSET_PAPER_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PAPER_1], Render_GetAssetWidth($ASSET_PAPER_1), Render_GetAssetHeight($ASSET_PAPER_1))
+    EndIf
     $g_aAssets[$ASSET_PAPER_2] = Render_LoadImage("assets/images/classroom/paper2.png")
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR] = Render_LoadImage("assets/images/classroom/deco_videoprojecteur.png")
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR_ON] = Render_LoadImage("assets/images/classroom/deco_videoprojecteurON.png")
@@ -1073,11 +1178,13 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_BONAPARTE_HAT] = Render_LoadImage("assets/images/bonaparte/bonaparte-chapeau.png")
     $g_aAssets[$ASSET_TABLE_1] = Render_LoadImage("assets/images/classroom/table1.png")
     $g_aAssets[$ASSET_TABLE_2] = Render_LoadImage("assets/images/classroom/table2.png")
+    If $g_aAssets[$ASSET_TABLE_2] <> 0 Then
+        $g_aAssets[$ASSET_TABLE_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_TABLE_2], Render_GetAssetWidth($ASSET_TABLE_2), Render_GetAssetHeight($ASSET_TABLE_2))
+    EndIf
     $g_aAssets[$ASSET_TABLE_3] = Render_LoadImage("assets/images/classroom/table3.png")
     $g_aAssets[$ASSET_CHAIR] = Render_LoadImage("assets/images/classroom/chaise.png")
     If $g_aAssets[$ASSET_CHAIR] <> 0 Then
-        ; Vertical flip so the chair matches the classroom perspective.
-        _GDIPlus_ImageRotateFlip($g_aAssets[$ASSET_CHAIR], 4)
+        $g_aAssets[$ASSET_CHAIR_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CHAIR], Render_GetAssetWidth($ASSET_CHAIR), Render_GetAssetHeight($ASSET_CHAIR))
     EndIf
     $g_aAssets[$ASSET_GLOBE_TABLE] = Render_LoadImage("assets/images/classroom/deco_table-globe.png")
     $g_aAssets[$ASSET_DECO_GLOBE] = Render_LoadImage("assets/images/classroom/deco_globe.png")
@@ -2459,8 +2566,7 @@ Func Scene_BuildClassroom()
     Student_BuildTintLayers()
     Skills_RollTurnHand()
 
-    $g_tCamera[$CAMERA_WORLD_WIDTH] = $g_tScene[$SCENE_WORLD_WIDTH]
-    $g_tCamera[$CAMERA_WORLD_HEIGHT] = $g_tScene[$SCENE_WORLD_HEIGHT]
+    Scene_SyncCameraWorldBounds()
 EndFunc
 
 Func Scene_GenerateTables()
@@ -3197,6 +3303,8 @@ Func Input_Handle()
     Static $bNumpadOneDown = False
     Static $bNumpadTwoDown = False
     Static $bNumpadThreeDown = False
+    Static $bF5Down = False
+    Static $bF6Down = False
     Static $bF7Down = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
@@ -3208,6 +3316,8 @@ Func Input_Handle()
     Local $bNumpadOneNow = _IsPressed("61")
     Local $bNumpadTwoNow = _IsPressed("62")
     Local $bNumpadThreeNow = _IsPressed("63")
+    Local $bF5Now = _IsPressed("74")
+    Local $bF6Now = _IsPressed("75")
     Local $bF7Now = _IsPressed("76")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
@@ -3246,6 +3356,12 @@ Func Input_Handle()
     EndIf
     If $bNumpadThreeNow And Not $bNumpadThreeDown Then
         Scene_SetActiveClassroom(2)
+    EndIf
+    If $bF5Now And Not $bF5Down Then
+        Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+    EndIf
+    If $bF6Now And Not $bF6Down Then
+        Scene_SetActiveScene($SCENE_TYPE_STAFF_ROOM)
     EndIf
     If $bF7Now And Not $bF7Down Then
         ; Temporary debug toggle until the pill gameplay state is wired in.
@@ -3324,6 +3440,8 @@ Func Input_Handle()
     $bNumpadOneDown = $bNumpadOneNow
     $bNumpadTwoDown = $bNumpadTwoNow
     $bNumpadThreeDown = $bNumpadThreeNow
+    $bF5Down = $bF5Now
+    $bF6Down = $bF6Now
     $bF7Down = $bF7Now
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
@@ -3345,25 +3463,34 @@ Func Input_Handle()
             $g_tScene[$SCENE_SELECTION_MODE] = 0
         EndIf
 
-        $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-        Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+        If Scene_IsSchool() Then
+            $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
 
-        If $bLeftPressed Then
-            If Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
-                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
-            ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
-                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
-            ElseIf Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
-                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
-            Else
-                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            If $bLeftPressed Then
+                If Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                ElseIf Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                Else
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                EndIf
             EndIf
-        EndIf
 
-        If $bRightPressed Then
-            If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
-                $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
-            Else
+            If $bRightPressed Then
+                If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
+                Else
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                EndIf
+            EndIf
+        Else
+            $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+            $g_iHudHoverType = $HUD_SLOT_NONE
+            $g_iHudHoverIndex = -1
+            If $bLeftPressed Or $bRightPressed Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
             EndIf
         EndIf
@@ -3927,15 +4054,17 @@ Func Game_Update()
     EndIf
 
     Engine_UpdateFpsWatchdog()
-    Hud_UpdateDisplayedResources()
-    Student_UpdateLossIcons()
-    Teacher_UpdateHpChanges()
-    Particles_Update()
-    Shockwaves_Update()
-
     Teacher_Update()
     Camera_Update()
-    Skills_EnsureTurnHand()
+
+    If Scene_IsSchool() Then
+        Hud_UpdateDisplayedResources()
+        Student_UpdateLossIcons()
+        Teacher_UpdateHpChanges()
+        Particles_Update()
+        Shockwaves_Update()
+        Skills_EnsureTurnHand()
+    EndIf
 EndFunc
 
 Func Student_UpdateLossIcons()
@@ -5141,12 +5270,18 @@ EndFunc
 
 Func Render_DrawScene()
     Render_DrawStaticScene()
-    Render_DrawShockwaves()
-    Render_DrawDepthSortedClassroom()
-    Render_DrawParticles()
-    Render_DrawTeacherHpChanges()
-    Render_DrawStudentLossIcons()
-    Render_DrawGridSelection()
+
+    If Scene_IsSchool() Then
+        Render_DrawShockwaves()
+        Render_DrawDepthSortedClassroom()
+        Render_DrawParticles()
+        Render_DrawTeacherHpChanges()
+        Render_DrawStudentLossIcons()
+        Render_DrawGridSelection()
+        Return
+    EndIf
+
+    Render_DrawTeacher()
 EndFunc
 
 Func Render_DrawTeacherHpChanges()
@@ -5298,7 +5433,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Local $iY = Scene_GetTableWorldY($iTableIndex)
     Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
 
-    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR, $iX + 11, $iY - 7)
+    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR_FLIP, $iX + 11, $iY - 7)
     If $iStudentIndex >= 0 Then
         Render_DrawStudentLower($iStudentIndex)
     EndIf
@@ -5317,7 +5452,11 @@ Func Render_RebuildStaticScene()
 
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], $BG_COLOR)
     Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
-    Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
+    If Scene_IsStaffRoom() Then
+        Render_DrawStaffRoomToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
+    Else
+        Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
+    EndIf
     $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Render_GetSnappedCameraX()
     $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Render_GetSnappedCameraY()
     $g_tEngine[$ENGINE_STATIC_PROF_X] = Int($g_tScene[$SCENE_PROF_X])
@@ -5338,7 +5477,11 @@ Func Render_DrawStaticScene()
     EndIf
 
     Render_DrawWorldBackdrop()
-    Render_DrawRooms()
+    If Scene_IsStaffRoom() Then
+        Render_DrawStaffRoomToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Else
+        Render_DrawRooms()
+    EndIf
 EndFunc
 
 Func Render_DrawWorldBackdrop()
@@ -5346,9 +5489,59 @@ Func Render_DrawWorldBackdrop()
 EndFunc
 
 Func Render_DrawWorldBackdropToGraphics($hGraphics)
-    Local $hBrush = Render_CreateSolidBrush($BG_COLOR)
+    Local $iBackdropColor = $BG_COLOR
+    If Scene_IsStaffRoom() Then
+        $iBackdropColor = 0xFF7C7264
+    EndIf
+
+    Local $hBrush = Render_CreateSolidBrush($iBackdropColor)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT], $hBrush)
     _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_DrawStaffRoomToGraphics($hGraphics)
+    Local $hBG = Render_CreateSolidBrush(0xFF353973)
+
+    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
+
+    ; Stable placements for the new staff room scene. Future interaction US can reuse these anchors.
+    Local $iRoomTeachersX = 68
+    local $iRoomTeachersY = 57
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EARTH, $iRoomTeachersX + 0, $iRoomTeachersY - 6)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HORLOGE, $iRoomTeachersX + 215, $iRoomTeachersY + 90)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SALLE_PROF, $iRoomTeachersX, $iRoomTeachersY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomTeachersX + 151, $iRoomTeachersY + 23)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL, $iRoomTeachersX + 158, $iRoomTeachersY + 9)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $iRoomTeachersX + 161, $iRoomTeachersY + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iRoomTeachersX + 159, $iRoomTeachersY + 28)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoomTeachersX + 212, $iRoomTeachersY + 37)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MACHINE_CAFE, $iRoomTeachersX + 226, $iRoomTeachersY + 45)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $iRoomTeachersX + 132, $iRoomTeachersY + 17)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 118, $iRoomTeachersY + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 108, $iRoomTeachersY + 22)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE, $iRoomTeachersX + 84, $iRoomTeachersY + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 70, $iRoomTeachersY + 43)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomTeachersX + 31, $iRoomTeachersY + 61)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoomTeachersX + 22, $iRoomTeachersY + 76)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 6, $iRoomTeachersY + 74)
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoomTeachersX + 93, $iRoomTeachersY + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $iRoomTeachersX + 76, $iRoomTeachersY + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $iRoomTeachersX + 125, $iRoomTeachersY + 56)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $iRoomTeachersX + 134, $iRoomTeachersY + 89)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $iRoomTeachersX + 106, $iRoomTeachersY + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $iRoomTeachersX + 77, $iRoomTeachersY + 103)
+
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $iRoomTeachersX + 187, $iRoomTeachersY + 74)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 189, $iRoomTeachersY + 64)
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $iRoomTeachersX, $iRoomTeachersY + 49)
+
+    _GDIPlus_BrushDispose($hBG)
 EndFunc
 
 Func Render_DisposeRoomPlanOutsideCache()
@@ -6039,7 +6232,7 @@ Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, ByR
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoom1X + 233, $iRoom1Y + 33)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE_FLIP, $iRoom1X + 317, $iRoom1Y + 78)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114 + $tempMoveX, $iRoom1Y + 29 + $tempMoveY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom1X + 86, $iRoom1Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom1X + 106, $iRoom1Y + 103)
@@ -6055,7 +6248,7 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, ByR
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_2, $iRoom2X + 51, $iRoom2Y + 97)
     Render_DrawWallStripToGraphics($hGraphics, $aLeftWallAssets, $iRoom2X + 3, $iRoom2Y + 81)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, $iRoom2X, $iRoom2Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom2X + 189, $iRoom2Y + 22)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom2X + 189, $iRoom2Y + 22)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iRoom2X + 189, $iRoom2Y + 23)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom2X + 239, $iRoom2Y + 39)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 261, $iRoom2Y + 48)
@@ -6098,11 +6291,11 @@ Func Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iR
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE, $iRoom4X + 154, $iRoom4Y + 11)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BECANE_MUR, $iRoom4X + 130, $iRoom4Y + 19)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE_FLIP, $iRoom4X + 301, $iRoom4Y + 67)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 235, $iRoom4Y + 48)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 252, $iRoom4Y + 55)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 275, $iRoom4Y + 75)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 243, $iRoom4Y + 89)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoom4X + 219, $iRoom4Y + 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom4X + 235, $iRoom4Y + 48)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom4X + 252, $iRoom4Y + 55)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom4X + 275, $iRoom4Y + 75)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom4X + 243, $iRoom4Y + 89)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom4X + 219, $iRoom4Y + 80)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 223, $iRoom4Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 240, $iRoom4Y + 62)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2, $iRoom4X + 264, $iRoom4Y + 80)
@@ -6483,7 +6676,7 @@ Func Render_DrawChairsToGraphics($hGraphics)
         Local $iX = Scene_GetTableWorldX($i)
         Local $iY = Scene_GetTableWorldY($i)
 
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iX + 11, $iY - 7)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iX + 11, $iY - 7)
     Next
 EndFunc
 
@@ -8209,6 +8402,10 @@ Func Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iX, $iY, $iScale, $iC
 EndFunc
 
 Func Render_DrawOverlays()
+    If Not Scene_IsSchool() Then
+        Return
+    EndIf
+
     If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
         Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
     ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
@@ -9344,6 +9541,11 @@ Func Save_ParseIntList($sValue, ByRef $aTarget, $iExpectedCount, $iDefaultValue 
 EndFunc
 
 Func Game_Shutdown()
+    If Scene_IsStaffRoom() Then
+        Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
+        Scene_SyncCameraWorldBounds()
+    EndIf
+
     Save_SaveGame()
     Save_Shutdown()
     Student_DisposeTintLayers()
