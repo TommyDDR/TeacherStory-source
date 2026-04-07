@@ -36,6 +36,8 @@ Always produce COMPLETE working AutoIt files.
 - Work on one user story at a time.
 - When discussing a new user story, first create a dedicated GitHub issue to track it.
 - Create GitHub issues with `gh issue create`.
+- Read a user story with `gh issue view XX --json number,title,body,labels,assignees,state`.
+- When passing a `gh` command body through the shell, never use backticks inside double-quoted arguments because Bash will interpret them as command substitution.
 - Do not create the dedicated branch immediately when the issue is created.
 - Before any implementation, provide an action plan for the user story.
 - Discuss that plan with the user and wait for validation before making code changes.
