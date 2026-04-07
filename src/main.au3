@@ -355,6 +355,10 @@ Global Enum _
     $ASSET_SKILL_5, _
     $ASSET_SKILL_6, _
     $ASSET_SKILL_ADD, _
+    $ASSET_SKILL_OFFCLASS_REPOS, _
+    $ASSET_SKILL_OFFCLASS_CORRECT, _
+    $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, _
+    $ASSET_SKILL_OFFCLASS_MALADIE, _
     $ASSET_SALLE_PROF, _
     $ASSET_MUR_SALLE_PROF, _
     $ASSET_EARTH, _
@@ -372,6 +376,14 @@ Global Enum _
     $ASSET_CANAPE2_FLIP, _
     $ASSET_CANAPE3, _
     $ASSET_CANAPE4, _
+    $ASSET_ASSIST_DWAYNE, _
+    $ASSET_ASSIST_EDDY, _
+    $ASSET_ASSIST_MUZOT, _
+    $ASSET_ASSIST_NUKE, _
+    $ASSET_ASSIST_PEGGY, _
+    $ASSET_ASSIST_SHERLOCK, _
+    $ASSET_ASSIST_TIPPEX, _
+    $ASSET_ASSIST_TIZOC, _
     $ASSET_MAX
 
 Global Enum _
@@ -497,6 +509,7 @@ Global $g_iHudHoverType = $HUD_SLOT_NONE
 Global $g_iHudHoverIndex = -1
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
+Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
 Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
@@ -703,6 +716,43 @@ EndFunc
 
 Func Scene_IsStaffRoom()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func StaffRoom_GetSkillAsset($iIndex)
+    Local $aSkillAssets[4] = [$ASSET_SKILL_OFFCLASS_REPOS, $ASSET_SKILL_OFFCLASS_CORRECT, $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, $ASSET_SKILL_OFFCLASS_MALADIE]
+    If $iIndex < 0 Or $iIndex >= UBound($aSkillAssets) Then
+        Return -1
+    EndIf
+    Return $aSkillAssets[$iIndex]
+EndFunc
+
+Func StaffRoom_GetAssistantAsset($iSlotIndex)
+    Local $aAssistantAssets[8] = [$ASSET_ASSIST_DWAYNE, $ASSET_ASSIST_EDDY, $ASSET_ASSIST_MUZOT, $ASSET_ASSIST_NUKE, $ASSET_ASSIST_PEGGY, $ASSET_ASSIST_SHERLOCK, $ASSET_ASSIST_TIPPEX, $ASSET_ASSIST_TIZOC]
+    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aStaffRoomAssistantSlots) Then
+        Return -1
+    EndIf
+
+    Local $iAssistantIndex = $g_aStaffRoomAssistantSlots[$iSlotIndex]
+    If $iAssistantIndex < 0 Or $iAssistantIndex >= UBound($aAssistantAssets) Then
+        Return -1
+    EndIf
+
+    Return $aAssistantAssets[$iAssistantIndex]
+EndFunc
+
+Func Hud_GetSkillSlotCount()
+    If Scene_IsStaffRoom() Then
+        Return 4
+    EndIf
+
+    Local $iProfSkillCount = $g_tScene[$SCENE_PROF_SKILL_COUNT]
+    If $iProfSkillCount < 1 Then
+        Return 1
+    EndIf
+    If $iProfSkillCount > UBound($g_aProfTurnSkills) Then
+        Return UBound($g_aProfTurnSkills)
+    EndIf
+    Return $iProfSkillCount
 EndFunc
 
 Func Scene_SyncCameraWorldBounds()
@@ -1081,6 +1131,14 @@ Func Render_LoadAssets()
     
     $g_aAssets[$ASSET_CANAPE3] = Render_LoadImage("assets/images/home/canape3.png")
     $g_aAssets[$ASSET_CANAPE4] = Render_LoadImage("assets/images/home/canap4.png")
+    $g_aAssets[$ASSET_ASSIST_DWAYNE] = Render_LoadImage("assets/images/assistants/assist_dwayne.png")
+    $g_aAssets[$ASSET_ASSIST_EDDY] = Render_LoadImage("assets/images/assistants/assist_eddy.png")
+    $g_aAssets[$ASSET_ASSIST_MUZOT] = Render_LoadImage("assets/images/assistants/assist_muzot.png")
+    $g_aAssets[$ASSET_ASSIST_NUKE] = Render_LoadImage("assets/images/assistants/assist_nuke.png")
+    $g_aAssets[$ASSET_ASSIST_PEGGY] = Render_LoadImage("assets/images/assistants/assist_peggy.png")
+    $g_aAssets[$ASSET_ASSIST_SHERLOCK] = Render_LoadImage("assets/images/assistants/assist_sherlock.png")
+    $g_aAssets[$ASSET_ASSIST_TIPPEX] = Render_LoadImage("assets/images/assistants/assist_tippex.png")
+    $g_aAssets[$ASSET_ASSIST_TIZOC] = Render_LoadImage("assets/images/assistants/assist_tizoc.png")
 
     Render_LoadWallFlipAsset($ASSET_WALLPART_0)
     Render_LoadWallFlipAsset($ASSET_WALLPART_1)
@@ -1251,14 +1309,18 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_ICON_ITEM_1] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_ICON_ITEM_2] = Render_LoadImage("assets/images/usables/bullet.png")
     $g_aAssets[$ASSET_ICON_ITEM_3] = Render_LoadImage("assets/images/usables/bg_icons.png")
-    $g_aAssets[$ASSET_SKILL_0] = Render_LoadImage("assets/images/skills/0.png")
-    $g_aAssets[$ASSET_SKILL_1] = Render_LoadImage("assets/images/skills/1.png")
-    $g_aAssets[$ASSET_SKILL_2] = Render_LoadImage("assets/images/skills/2.png")
-    $g_aAssets[$ASSET_SKILL_3] = Render_LoadImage("assets/images/skills/3.png")
-    $g_aAssets[$ASSET_SKILL_4] = Render_LoadImage("assets/images/skills/4.png")
-    $g_aAssets[$ASSET_SKILL_5] = Render_LoadImage("assets/images/skills/5.png")
-    $g_aAssets[$ASSET_SKILL_6] = Render_LoadImage("assets/images/skills/6.png")
-    $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/add.png")
+    $g_aAssets[$ASSET_SKILL_0] = Render_LoadImage("assets/images/skills/active/0.png")
+    $g_aAssets[$ASSET_SKILL_1] = Render_LoadImage("assets/images/skills/active/1.png")
+    $g_aAssets[$ASSET_SKILL_2] = Render_LoadImage("assets/images/skills/active/2.png")
+    $g_aAssets[$ASSET_SKILL_3] = Render_LoadImage("assets/images/skills/active/3.png")
+    $g_aAssets[$ASSET_SKILL_4] = Render_LoadImage("assets/images/skills/active/4.png")
+    $g_aAssets[$ASSET_SKILL_5] = Render_LoadImage("assets/images/skills/active/5.png")
+    $g_aAssets[$ASSET_SKILL_6] = Render_LoadImage("assets/images/skills/active/6.png")
+    $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/active/add.png")
+    $g_aAssets[$ASSET_SKILL_OFFCLASS_REPOS] = Render_LoadImage("assets/images/skills/off_class/repos.png")
+    $g_aAssets[$ASSET_SKILL_OFFCLASS_CORRECT] = Render_LoadImage("assets/images/skills/off_class/correct.png")
+    $g_aAssets[$ASSET_SKILL_OFFCLASS_REDIGER_COURS_2] = Render_LoadImage("assets/images/skills/off_class/redigerCours2.png")
+    $g_aAssets[$ASSET_SKILL_OFFCLASS_MALADIE] = Render_LoadImage("assets/images/skills/off_class/maladie.png")
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
@@ -3463,9 +3525,10 @@ Func Input_Handle()
             $g_tScene[$SCENE_SELECTION_MODE] = 0
         EndIf
 
+        Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+
         If Scene_IsSchool() Then
             $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-            Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
 
             If $bLeftPressed Then
                 If Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
@@ -3488,9 +3551,10 @@ Func Input_Handle()
             EndIf
         Else
             $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
-            $g_iHudHoverType = $HUD_SLOT_NONE
-            $g_iHudHoverIndex = -1
-            If $bLeftPressed Or $bRightPressed Then
+            If $bLeftPressed Then
+                Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            ElseIf $bRightPressed Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
             EndIf
         EndIf
@@ -4056,13 +4120,13 @@ Func Game_Update()
     Engine_UpdateFpsWatchdog()
     Teacher_Update()
     Camera_Update()
+    Hud_UpdateDisplayedResources()
+    Teacher_UpdateHpChanges()
+    Particles_Update()
+    Shockwaves_Update()
 
     If Scene_IsSchool() Then
-        Hud_UpdateDisplayedResources()
         Student_UpdateLossIcons()
-        Teacher_UpdateHpChanges()
-        Particles_Update()
-        Shockwaves_Update()
         Skills_EnsureTurnHand()
     EndIf
 EndFunc
@@ -5270,9 +5334,9 @@ EndFunc
 
 Func Render_DrawScene()
     Render_DrawStaticScene()
+    Render_DrawShockwaves()
 
     If Scene_IsSchool() Then
-        Render_DrawShockwaves()
         Render_DrawDepthSortedClassroom()
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
@@ -5282,6 +5346,8 @@ Func Render_DrawScene()
     EndIf
 
     Render_DrawTeacher()
+    Render_DrawParticles()
+    Render_DrawTeacherHpChanges()
 EndFunc
 
 Func Render_DrawTeacherHpChanges()
@@ -7629,12 +7695,11 @@ Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
     Local $iSlotGap = 0.5
     Local $iHudCenterX = 170
     Local $iSkillCount = 0
-    Local $iProfSkillCount = $g_tScene[$SCENE_PROF_SKILL_COUNT]
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
+    Local $iAddSlotCount = 0
 
-    If $iProfSkillCount < 1 Then
-        $iProfSkillCount = 1
-    ElseIf $iProfSkillCount > UBound($g_aProfTurnSkills) Then
-        $iProfSkillCount = UBound($g_aProfTurnSkills)
+    If Not Scene_IsStaffRoom() And $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+        $iAddSlotCount = 1
     EndIf
 
     For $i = 0 To $iProfSkillCount - 1
@@ -7644,10 +7709,6 @@ Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
     Next
 
     If $iSkillCount > 0 Then
-        Local $iAddSlotCount = 0
-        If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
-            $iAddSlotCount = 1
-        EndIf
         Local $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
         Local $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
         Local $iDrawIndex = 0
@@ -7662,7 +7723,7 @@ Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
             EndIf
         Next
 
-        If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+        If $iAddSlotCount > 0 Then
             Local $iAddX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
             Local $iAddY = $iHudY + Render_HudScaled($iTopRowY)
             Local $bDrawGrayscale = Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_SKILL_ADD, 0)
@@ -7687,7 +7748,6 @@ Func Render_DrawHudBottomIcons($iHudY)
 EndFunc
 
 Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
-    Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
     Local $iBottomRowX = 119.5
     Local $iBottomRowY = 54.5
     Local $iSlotSize = 20
@@ -7701,7 +7761,7 @@ Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
 
     For $i = 0 To 1
         If Not Hud_IsSlotSelected($HUD_SLOT_ACTION, $i) Then
-            Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iBottomRowX + (($i + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, $aActionIcons[$i])
+            Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iBottomRowX + (($i + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, Hud_GetSlotAsset($HUD_SLOT_ACTION, $i))
         EndIf
     Next
 EndFunc
@@ -7716,6 +7776,10 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
     Local $iItemIndex = Hud_GetBottomItemIndex($iSlotX, $iSlotY)
     Local $bOutOfStock = ($iCount <= 0)
     Local $bDrawGrayscale = Hud_ShouldDrawItemGrayscale($iItemIndex)
+
+    If Scene_IsStaffRoom() And $iItemIndex > 0 Then
+        $bOutOfStock = False
+    EndIf
 
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ITEM, $iItemIndex, $iHudY, $iLiftPx)
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
@@ -7774,6 +7838,9 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
         EndIf
     EndIf
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ACTION, $iActionIndex, $iHudY, $iLiftPx)
+    If $iIconAsset < 0 Then
+        Return
+    EndIf
     If $bDrawGrayscale Then
         Local $hGrayBitmap = Render_GetHudGrayscaleAsset($iIconAsset)
         If $hGrayBitmap <> 0 Then
@@ -7783,7 +7850,7 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
 
-    If $iActionIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
+    If Scene_IsSchool() And $iActionIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
         Render_DrawHudCounterDigitsToGraphics($hGraphics, String($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]), $iX + Render_HudScaled(10), $iY + Render_HudScaled(10), True)
     EndIf
 EndFunc
@@ -7801,7 +7868,7 @@ Func Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $iSlotIndex, $iDrawIn
     Local $iSkillCount = Hud_GetVisibleSkillCount()
     Local $iAddSlotCount = 0
     Local $bDrawGrayscale = Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_SKILL, $iSlotIndex)
-    If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+    If Not Scene_IsStaffRoom() And $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
         $iAddSlotCount = 1
     EndIf
 
@@ -7890,7 +7957,7 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If $iType = $HUD_SLOT_SKILL_ADD Then
         Return True
     EndIf
-    If $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
+    If Scene_IsSchool() And $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
         Scene_SetProfItemCount($iIndex, 10)
         Return True
     EndIf
@@ -7937,6 +8004,9 @@ Func Hud_IsSlotSelected($iType, $iIndex)
 EndFunc
 
 Func Hud_IsSwapActionSelected()
+    If Scene_IsStaffRoom() Then
+        Return False
+    EndIf
     Return ($g_iHudSelectedType = $HUD_SLOT_ACTION And $g_iHudSelectedIndex = 0)
 EndFunc
 
@@ -7961,12 +8031,7 @@ Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
     Local $iWidth = 0
     Local $iHeight = 0
 
-    Local $iProfSkillCount = $g_tScene[$SCENE_PROF_SKILL_COUNT]
-    If $iProfSkillCount < 1 Then
-        $iProfSkillCount = 1
-    ElseIf $iProfSkillCount > UBound($g_aProfTurnSkills) Then
-        $iProfSkillCount = UBound($g_aProfTurnSkills)
-    EndIf
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
 
     For $i = 0 To $iProfSkillCount - 1
         If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) < 0 Then
@@ -8029,7 +8094,7 @@ Func Hud_GetSlotRect($iType, $iIndex, ByRef $iX, ByRef $iY, ByRef $iWidth, ByRef
         Case $HUD_SLOT_SKILL
             $iDrawOrder = Hud_GetSkillDrawOrder($iIndex)
             $iSkillCount = Hud_GetVisibleSkillCount()
-            If $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+            If Not Scene_IsStaffRoom() And $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
                 $iAddSlotCount = 1
             EndIf
             $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
@@ -8066,12 +8131,7 @@ EndFunc
 
 Func Hud_GetVisibleSkillCount()
     Local $iCount = 0
-    Local $iProfSkillCount = $g_tScene[$SCENE_PROF_SKILL_COUNT]
-    If $iProfSkillCount < 1 Then
-        $iProfSkillCount = 1
-    ElseIf $iProfSkillCount > UBound($g_aProfTurnSkills) Then
-        $iProfSkillCount = UBound($g_aProfTurnSkills)
-    EndIf
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
 
     For $i = 0 To $iProfSkillCount - 1
         If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) >= 0 Then
@@ -8095,6 +8155,9 @@ EndFunc
 Func Hud_GetSlotAsset($iType, $iIndex)
     Switch $iType
         Case $HUD_SLOT_SKILL
+            If Scene_IsStaffRoom() Then
+                Return StaffRoom_GetSkillAsset($iIndex)
+            EndIf
             If $iIndex < 0 Or $iIndex >= UBound($g_aProfTurnSkills) Then
                 Return -1
             EndIf
@@ -8112,6 +8175,9 @@ Func Hud_GetSlotAsset($iType, $iIndex)
             Return $aItemIcons[$iIndex]
 
         Case $HUD_SLOT_ACTION
+            If Scene_IsStaffRoom() Then
+                Return StaffRoom_GetAssistantAsset($iIndex)
+            EndIf
             Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
             If $iIndex < 0 Or $iIndex >= UBound($aActionIcons) Then
                 Return -1
@@ -8119,7 +8185,7 @@ Func Hud_GetSlotAsset($iType, $iIndex)
             Return $aActionIcons[$iIndex]
 
         Case $HUD_SLOT_SKILL_ADD
-            If $iIndex <> 0 Or $g_aAssets[$ASSET_SKILL_ADD] = 0 Then
+            If Scene_IsStaffRoom() Or $iIndex <> 0 Or $g_aAssets[$ASSET_SKILL_ADD] = 0 Then
                 Return -1
             EndIf
             Return $ASSET_SKILL_ADD
@@ -8143,10 +8209,16 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
             If $iIndex < 0 Or $iIndex >= 3 Then
                 Return False
             EndIf
+            If Scene_IsStaffRoom() And $iIndex > 0 Then
+                Return False
+            EndIf
             If $g_aProfItemUsedThisTurn[$iIndex] <> 0 Then
                 Return False
             EndIf
         Case $HUD_SLOT_ACTION
+            If Scene_IsStaffRoom() Then
+                Return True
+            EndIf
             If $iIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
                 Return False
             EndIf
@@ -8160,6 +8232,9 @@ Func Hud_ShouldDrawItemGrayscale($iIndex)
         Return False
     EndIf
     If Hud_AreInteractionsLocked() Then
+        Return True
+    EndIf
+    If Scene_IsStaffRoom() And $iIndex > 0 Then
         Return True
     EndIf
     If Scene_GetProfItemCount($iIndex) <= 0 Then
@@ -8176,6 +8251,9 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
         Return Hud_ShouldDrawItemGrayscale($iIndex)
     EndIf
     If $iType = $HUD_SLOT_ACTION Then
+        If Scene_IsStaffRoom() Then
+            Return False
+        EndIf
         If $iIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
             Return True
         EndIf
@@ -8241,6 +8319,18 @@ Func Render_PrewarmHudEffectCaches()
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_EPONGE)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_TWINOIDE)
     Render_GetHudGrayscaleAsset($ASSET_SKILL_ADD)
+    Render_GetHudGrayscaleAsset($ASSET_SKILL_OFFCLASS_REPOS)
+    Render_GetHudGrayscaleAsset($ASSET_SKILL_OFFCLASS_CORRECT)
+    Render_GetHudGrayscaleAsset($ASSET_SKILL_OFFCLASS_REDIGER_COURS_2)
+    Render_GetHudGrayscaleAsset($ASSET_SKILL_OFFCLASS_MALADIE)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_DWAYNE)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_EDDY)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_MUZOT)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_NUKE)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_PEGGY)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_SHERLOCK)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_TIPPEX)
+    Render_GetHudGrayscaleAsset($ASSET_ASSIST_TIZOC)
 EndFunc
 
 Func Render_GetHudGlowAsset($bSelected)
