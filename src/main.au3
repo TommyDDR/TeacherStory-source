@@ -2859,7 +2859,7 @@ Func Student_ShouldGlow($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowActive) Then
         Return False
     EndIf
-    Return ($g_aStudentGlowActive[$iIndex] Or $iIndex = $g_tEngine[$ENGINE_HOVER_STUDENT])
+    Return ($g_aStudentGlowActive[$iIndex] Or (Scene_IsStudentSelectionMode() And $iIndex = $g_tEngine[$ENGINE_HOVER_STUDENT]))
 EndFunc
 
 Func Student_ClearActiveGlowSelection()
@@ -2905,7 +2905,7 @@ Func Student_ShouldShowSelectableGlow($iIndex)
     If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE Then
         Return False
     EndIf
-    Return Hud_IsSwapActionSelected()
+    Return Scene_IsStudentSelectionMode()
 EndFunc
 
 Func Student_CreateCompositeLowerBitmap($iIndex)
@@ -3250,11 +3250,7 @@ Func Input_Handle()
             $g_tScene[$SCENE_SELECTION_MODE] = 0
         EndIf
 
-        If Scene_IsStudentSelectionMode() Then
-            $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-        Else
-            $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
-        EndIf
+        $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
         Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
 
         If $bLeftPressed Then
