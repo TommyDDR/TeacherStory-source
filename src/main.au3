@@ -24,6 +24,9 @@ Global Const $GAME_BASE_HEIGHT = 195 * 2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 ;Global Const $GAME_BASE_HEIGHT = 450*2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $TEXT_RENDER_HINT = 5
+Global Const $TEXT_RENDER_HINT_SMALL = 1
+Global Const $SMALL_TEXT_PADDING_X = 2
+Global Const $SMALL_TEXT_PADDING_Y = 2
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
 Global Const $HUD_LOGICAL_SCALE = Int($GAME_BASE_WIDTH / $HUD_SOURCE_WIDTH)
@@ -464,8 +467,10 @@ Global $g_aWallReflectionWidths[$ASSET_MAX]
 Global $g_aWallReflectionHeights[$ASSET_MAX]
 Global $g_aWallReflectionFlipAssets[$ASSET_MAX]
 Global $g_hFontFamily = 0
+Global $g_hSmallFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
+Global $g_aSmallFonts[65]
 Global $g_hJamesFlip = 0
 Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
@@ -989,6 +994,10 @@ Func Render_CreateTargets()
     Render_CreateHudCache()
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("small")
+    If $g_hSmallFontFamily = 0 Then
+        $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    EndIf
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
 EndFunc
 
@@ -1653,10 +1662,16 @@ Func Render_LoadWallFlipAsset($iBaseAsset)
     $g_aWallFlipAssets[$iBaseAsset] = Render_CreateMirroredSpriteSheet($g_aAssets[$iBaseAsset], Render_GetAssetWidth($iBaseAsset), Render_GetAssetHeight($iBaseAsset))
 EndFunc
 
-Func Render_GetFont($iSize)
+Func Render_NormalizeFontSize($iSize)
+    $iSize = Int($iSize)
     If $iSize < 1 Then
         $iSize = 1
     EndIf
+    Return $iSize * 6
+EndFunc
+
+Func Render_GetFont($iSize)
+    $iSize = Render_NormalizeFontSize($iSize)
     If $iSize >= UBound($g_aFonts) Then
         Return _GDIPlus_FontCreate($g_hFontFamily, $iSize, 0)
     EndIf
@@ -1664,6 +1679,124 @@ Func Render_GetFont($iSize)
         $g_aFonts[$iSize] = _GDIPlus_FontCreate($g_hFontFamily, $iSize, 0)
     EndIf
     Return $g_aFonts[$iSize]
+EndFunc
+
+Func Render_GetSmallFont($iSize)
+    If $g_hSmallFontFamily = 0 Then
+        Return Render_GetFont($iSize)
+    EndIf
+    $iSize = Render_NormalizeFontSize($iSize)
+    If $iSize >= UBound($g_aSmallFonts) Then
+        Return _GDIPlus_FontCreate($g_hSmallFontFamily, $iSize, 0)
+    EndIf
+    If $g_aSmallFonts[$iSize] = 0 Then
+        $g_aSmallFonts[$iSize] = _GDIPlus_FontCreate($g_hSmallFontFamily, $iSize, 0)
+    EndIf
+    Return $g_aSmallFonts[$iSize]
+EndFunc
+
+Func Render_MeasureSmallText($hGraphics, $sText, $iSize)
+    If $g_hStringFormat = 0 Then
+        Return SetError(1, 0, 0)
+    EndIf
+    Local $hFont = Render_GetSmallFont($iSize)
+    If $hFont = 0 Then
+        Return SetError(2, 0, 0)
+    EndIf
+
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    If @error Or Not IsArray($aInfo) Then
+        Return SetError(3, 0, 0)
+    EndIf
+
+    Local $aMeasure[2]
+    $aMeasure[0] = Int(DllStructGetData($aInfo[0], "Width") + 0.5) + ($SMALL_TEXT_PADDING_X * 2)
+    $aMeasure[1] = Int(DllStructGetData($aInfo[0], "Height") + 0.5) + ($SMALL_TEXT_PADDING_Y * 2)
+    Return $aMeasure
+EndFunc
+
+Func Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
+    If $g_hStringFormat = 0 Then
+        Return
+    EndIf
+    Local $hFont = Render_GetSmallFont($iSize)
+    If $hFont = 0 Then
+        Return
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX + $SMALL_TEXT_PADDING_X, $iY + $SMALL_TEXT_PADDING_Y, $iLayoutWidth, $iLayoutHeight)
+
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT_SMALL)
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iOutlineColor, $fAlpha = 1.0, $iOutlineOffset = 1)
+    If $hGraphics = 0 Or $sText = "" Then
+        Return
+    EndIf
+    If $iOutlineOffset < 0 Then
+        $iOutlineOffset = 0
+    EndIf
+
+    Local $aMeasure = Render_MeasureSmallText($hGraphics, $sText, $iSize)
+    If Not IsArray($aMeasure) Then
+        Return
+    EndIf
+
+    Local $iTextWidth = $aMeasure[0]
+    Local $iTextHeight = $aMeasure[1]
+    If $iTextWidth < 1 Then
+        $iTextWidth = Render_NormalizeFontSize($iSize)
+    EndIf
+    If $iTextHeight < 1 Then
+        $iTextHeight = Render_NormalizeFontSize($iSize)
+    EndIf
+
+    Local $iBitmapWidth = $iTextWidth + ($iOutlineOffset * 2)
+    Local $iBitmapHeight = $iTextHeight + ($iOutlineOffset * 2)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iBitmapWidth, $iBitmapHeight)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hBitmapGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hBitmapGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hBitmapGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hBitmapGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hBitmapGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hBitmapGraphics, $TEXT_RENDER_HINT_SMALL)
+    _GDIPlus_GraphicsClear($hBitmapGraphics, 0x00000000)
+
+    Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, 0, $iOutlineOffset, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
+    Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset * 2, $iOutlineOffset, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
+    Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset, 0, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
+    Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset, $iOutlineOffset * 2, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
+    Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset, $iOutlineOffset, $iSize, $iColor, $iTextWidth, $iTextHeight)
+
+    Local $iDrawX = $iX - $iOutlineOffset
+    Local $iDrawY = $iY - $iOutlineOffset
+    If $fAlpha >= 0.999 Then
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iBitmapWidth, $iBitmapHeight, $iDrawX, $iDrawY, $iBitmapWidth, $iBitmapHeight)
+    Else
+        Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+        If $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iBitmapWidth, $iBitmapHeight, $iDrawX, $iDrawY, $iBitmapWidth, $iBitmapHeight, $hAttributes)
+            _GDIPlus_ImageAttributesDispose($hAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iBitmapWidth, $iBitmapHeight, $iDrawX, $iDrawY, $iBitmapWidth, $iBitmapHeight)
+        EndIf
+    EndIf
+
+    _GDIPlus_GraphicsDispose($hBitmapGraphics)
+    _GDIPlus_BitmapDispose($hBitmap)
 EndFunc
 
 Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
@@ -5931,22 +6064,16 @@ Func Render_DrawTeacherHpChanges()
         Local $iOutlineRgb = Render_DarkenRgb($iRgb, 0.55)
         Local $iOutlineColor = BitOR(BitShift($iAlpha, -24), $iOutlineRgb)
 
-        Local $iScale = Render_ScaledOffset(1)
-        If $iScale < 1 Then
-            $iScale = 1
-        EndIf
-        Local $iOutlineOffset = $iScale
-        If $iOutlineOffset < 1 Then
-            $iOutlineOffset = 1
-        EndIf
-        Local $iTextWidth = Render_MeasureBitmapFontTextWidth($sText, $iScale)
-        Local $iDrawX = Int($fX - Int($iTextWidth / 2))
+        Local $iOutlineOffset = 1
         Local $iDrawY = Int($fY)
-        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX - $iOutlineOffset, $iDrawY, $iScale, -1, $iOutlineColor)
-        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX + $iOutlineOffset, $iDrawY, $iScale, -1, $iOutlineColor)
-        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY - $iOutlineOffset, $iScale, -1, $iOutlineColor)
-        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY + $iOutlineOffset, $iScale, -1, $iOutlineColor)
-        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY, $iScale, -1, $iColor)
+        Local $iSmallFontSize = 1
+        Local $aSmallTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iSmallFontSize)
+        Local $iTextWidth = Render_NormalizeFontSize($iSmallFontSize)
+        If IsArray($aSmallTextMeasure) Then
+            $iTextWidth = $aSmallTextMeasure[0]
+        EndIf
+        Local $iDrawX = Int($fX - Int($iTextWidth / 2))
+        Render_DrawSmallOutlinedTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY, $iSmallFontSize, BitOR(0xFF000000, $iRgb), BitOR(0xFF000000, $iOutlineRgb), $iAlpha / 255, $iOutlineOffset)
     Next
 EndFunc
 
