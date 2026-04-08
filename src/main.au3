@@ -36,6 +36,7 @@ Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_DRINK_GLASS = 3
+Global Const $JAMES_ANIM_COMPUTER = 13
 Global Const $JAMES_ANIM_IDLE = 16
 Global Const $JAMES_ANIM_POINT = 17
 Global Const $JAMES_ANIM_STOMP_BACK = 18
@@ -100,6 +101,8 @@ Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
 Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
 Global Const $TEACHER_REST_DURATION_MS = 1000
 Global Const $TEACHER_CORRECT_HOLD_MS = 1000
+Global Const $TEACHER_SHARE_EXPERIENCE_HOLD_MS = 3000
+Global Const $TEACHER_SHARE_EXPERIENCE_GAIN = 4
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
@@ -120,6 +123,14 @@ Global Const $STAFF_ROOM_CORRECT_CHAIR_X = 168
 Global Const $STAFF_ROOM_CORRECT_CHAIR_Y = 138
 Global Const $STAFF_ROOM_CORRECT_EXIT_X = $STAFF_ROOM_CORRECT_CHAIR_X + 4
 Global Const $STAFF_ROOM_CORRECT_EXIT_Y = $STAFF_ROOM_CORRECT_CHAIR_Y - 15
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_X = 230
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_Y = 104
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X = 255
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y = 108
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER = 10
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -6
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 2
+Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 Global $tempMoveX = 160
@@ -382,6 +393,8 @@ Global Enum _
     $ASSET_SKILL_OFFCLASS_CORRECT, _
     $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, _
     $ASSET_SKILL_OFFCLASS_MALADIE, _
+    $ASSET_SCREEN_1, _
+    $ASSET_SCREEN_2, _
     $ASSET_SALLE_PROF, _
     $ASSET_MUR_SALLE_PROF, _
     $ASSET_EARTH, _
@@ -450,6 +463,7 @@ Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
 Global Const $TEACHER_SPECIAL_ANIM_DRINK = 3
 Global Const $TEACHER_SPECIAL_ANIM_REST = 4
 Global Const $TEACHER_SPECIAL_ANIM_CORRECT = 5
+Global Const $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE = 6
 Global Const $TEACHER_ACTION_PHASE_NONE = 0
 Global Const $TEACHER_ACTION_PHASE_MOVE_TO_TARGET = 1
 Global Const $TEACHER_ACTION_PHASE_HOLD = 2
@@ -474,6 +488,8 @@ Global $g_aSmallFonts[65]
 Global $g_hJamesFlip = 0
 Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
+Global $g_iSchoolTurnElapsedBeforeStaffRoom = -1
+Global $g_iSchoolTurnMaxBeforeStaffRoom = -1
 Global $g_aStudents[0][$STUDENT_MAX]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
@@ -629,7 +645,6 @@ Main()
 
 Func Main()
     Game_Init()
-    Scene_ApplyStaffRoomLayout($g_tScene)
     Game_Run()
     Game_Shutdown()
 EndFunc
@@ -850,10 +865,18 @@ Func Scene_SetActiveScene($iSceneType)
 
     Switch $iSceneType
         Case $SCENE_TYPE_STAFF_ROOM
+            $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
+            $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
             Student_CaptureBeatenLastCourse()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case Else
             Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
+            If $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
+                $g_tScene[$SCENE_TURN_ELAPSED] = $g_iSchoolTurnElapsedBeforeStaffRoom
+            EndIf
+            If $g_iSchoolTurnMaxBeforeStaffRoom > 0 Then
+                $g_tScene[$SCENE_TURN_MAX] = $g_iSchoolTurnMaxBeforeStaffRoom
+            EndIf
     EndSwitch
 
     Scene_SyncCameraWorldBounds()
@@ -1412,6 +1435,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_SKILL_OFFCLASS_CORRECT] = Render_LoadImage("assets/images/skills/off_class/correct.png")
     $g_aAssets[$ASSET_SKILL_OFFCLASS_REDIGER_COURS_2] = Render_LoadImage("assets/images/skills/off_class/redigerCours2.png")
     $g_aAssets[$ASSET_SKILL_OFFCLASS_MALADIE] = Render_LoadImage("assets/images/skills/off_class/maladie.png")
+    $g_aAssets[$ASSET_SCREEN_1] = Render_LoadImage("assets/images/gfx/screen-1.png")
+    $g_aAssets[$ASSET_SCREEN_2] = Render_LoadImage("assets/images/gfx/screen-2.png")
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
@@ -1671,7 +1696,10 @@ Func Render_NormalizeFontSize($iSize)
 EndFunc
 
 Func Render_GetFont($iSize)
-    $iSize = Render_NormalizeFontSize($iSize)
+    $iSize = Int($iSize)
+    If $iSize < 1 Then
+        $iSize = 1
+    EndIf
     If $iSize >= UBound($g_aFonts) Then
         Return _GDIPlus_FontCreate($g_hFontFamily, $iSize, 0)
     EndIf
@@ -2768,39 +2796,102 @@ Func Render_DrawWorldGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iAsset, $iW
     _GDIPlus_ImageAttributesDispose($hAttributes)
 EndFunc
 
-Func Render_GetWorldGlowPulseAlpha()
+Func Render_GetWorldGlowPulseAlpha($iPhaseDivisorMs = 220)
     Static $hPulseTimer = 0
     If $hPulseTimer = 0 Then
         $hPulseTimer = TimerInit()
     EndIf
 
-    Local $fPhase = TimerDiff($hPulseTimer) / 220
+    If $iPhaseDivisorMs <= 0 Then
+        $iPhaseDivisorMs = 220
+    EndIf
+
+    Local $fPhase = TimerDiff($hPulseTimer) / $iPhaseDivisorMs
     Return 0.45 + (0.35 * ((Sin($fPhase) + 1) / 2))
 EndFunc
 
-Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY, $iPhaseDivisorMs = 220)
     Local $bHovered = Render_IsMouseOverWorldAsset($iAsset, $iWorldX, $iWorldY)
     If $bHovered Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, 1.0)
         Return
     EndIf
 
-    Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectableWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, Render_GetWorldGlowPulseAlpha())
+    Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectableWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, Render_GetWorldGlowPulseAlpha($iPhaseDivisorMs))
 EndFunc
 
 Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     Local $iRoomTeachersX = 68
     Local $iRoomTeachersY = 57
+    Local $iStaffRoomGlowPulseMs = 80
+    Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD)
+    Local $bCanGlowRest = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0)
+    Local $bCanGlowCorrect = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1)
+    Local $bCanGlowShare = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 2)
+    Local $iChairWorldX = $iRoomTeachersX + 159
+    Local $iChairWorldY = $iRoomTeachersY + 28
 
-    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
-    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54)
-    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59)
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET Then
+        Local $fDeltaX = $g_tScene[$SCENE_PROF_AUTO_TARGET_X] - $g_tScene[$SCENE_PROF_X]
+        Local $fDeltaY = $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] - $g_tScene[$SCENE_PROF_Y]
+        Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
+        If $fDistance < $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER Then
+            Local $fPushRatio = 1 - ($fDistance / $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER)
+            Local $fChairPushX = 0
+            Local $fChairPushY = 0
+            If $fPushRatio < 0 Then
+                $fPushRatio = 0
+            ElseIf $fPushRatio > 1 Then
+                $fPushRatio = 1
+            EndIf
+            $fChairPushX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X * $fPushRatio
+            $fChairPushY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y * $fPushRatio
+            If $fChairPushX >= 0 Then
+                $iChairWorldX += Int($fChairPushX + 0.5)
+            Else
+                $iChairWorldX += Int($fChairPushX - 0.5)
+            EndIf
+            If $fChairPushY >= 0 Then
+                $iChairWorldY += Int($fChairPushY + 0.5)
+            Else
+                $iChairWorldY += Int($fChairPushY - 0.5)
+            EndIf
+        EndIf
+    EndIf
+
+    If $bCanGlowShare And Not $bSharingExperience Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18, $iStaffRoomGlowPulseMs)
+    EndIf
+    If $bCanGlowRest Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54, $iStaffRoomGlowPulseMs)
+    EndIf
+    If $bCanGlowCorrect Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59, $iStaffRoomGlowPulseMs)
+    EndIf
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iRoomTeachersX + 159, $iRoomTeachersY + 28)
+    If $bSharingExperience Then
+        Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
+    Else
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomTeachersX + 31, $iRoomTeachersY + 61)
+EndFunc
+
+Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)
+    Local $iScreenAsset = $ASSET_SCREEN_1
+    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
+        If Mod(Int(TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) / 140), 2) = 1 Then
+            $iScreenAsset = $ASSET_SCREEN_2
+        EndIf
+    EndIf
+    If $g_aAssets[$iScreenAsset] = 0 Then
+        Return
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $iScreenAsset, $iWorldX, $iWorldY - 1)
 EndFunc
 
 Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight)
@@ -4128,6 +4219,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    If Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleSwapSeatClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -4373,6 +4468,24 @@ Func Teacher_AnimateGradeGain($fGradeDelta)
     EndIf
 
     Teacher_ShowFloatingText("+" & Student_FormatGrade($fGradeDelta), $GRADE_CHANGE_COLOR)
+EndFunc
+
+Func Teacher_AnimateXpGain($iXpDelta)
+    If $iXpDelta <= 0 Then
+        Return
+    EndIf
+
+    Teacher_ShowFloatingText("+" & Int($iXpDelta) & "XP", $TEACHER_XP_CHANGE_COLOR)
+EndFunc
+
+Func Teacher_AddExperience($iXpDelta)
+    If $iXpDelta <= 0 Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_LEVEL] += Int($iXpDelta)
+    Teacher_AnimateXpGain($iXpDelta)
+    Return True
 EndFunc
 
 Func Student_ApplyGradeDelta($iStudent, $fDelta)
@@ -5470,6 +5583,28 @@ Func Teacher_StartCorrectCopiesAction()
     Return True
 EndFunc
 
+Func Teacher_StartShareExperienceAction()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
+        Return False
+    EndIf
+
+    Hud_ClearSelection()
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_SHARE_EXPERIENCE_X
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_SHARE_EXPERIENCE_Y
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
+    Return True
+EndFunc
+
 Func Scene_HandleStudentItemClick($iStudent)
     If $iStudent < 0 Then
         Return False
@@ -5631,6 +5766,24 @@ Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
     Return Teacher_StartCorrectCopiesAction()
 EndFunc
 
+Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iComputerWorldX = 68 + 166
+    Local $iComputerWorldY = 57 + 18
+    Local $iScreenX = Render_WorldToScreenX($iComputerWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iComputerWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_ORDI))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ORDI))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartShareExperienceAction()
+EndFunc
+
 Func Teacher_UpdateSpecialAnimation()
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE Then
         Return False
@@ -5755,6 +5908,44 @@ Func Teacher_UpdateSpecialAnimation()
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
                         $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_CORRECT_EXIT_X
                         $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_CORRECT_EXIT_Y
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
+                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+                        Scene_AdjustTurnElapsed(1)
+                        Teacher_StopSpecialAnimation()
+                    EndIf
+                    Return True
+            EndSwitch
+
+        Case $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
+            Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
+                Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
+                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                        $g_tScene[$SCENE_PROF_FLIP_X] = False
+                        Teacher_SetAnimation($JAMES_ANIM_COMPUTER)
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_HOLD
+                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                    $g_tScene[$SCENE_PROF_FLIP_X] = False
+                    Teacher_SetAnimation($JAMES_ANIM_COMPUTER)
+                    Teacher_UpdateAnimationFrame()
+                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_SHARE_EXPERIENCE_HOLD_MS Then
+                        If Not $g_bTeacherSpecialImpactTriggered Then
+                            Teacher_AddExperience($TEACHER_SHARE_EXPERIENCE_GAIN)
+                            $g_bTeacherSpecialImpactTriggered = True
+                        EndIf
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
+                        $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X
+                        $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y
                     EndIf
                     Return True
 
@@ -8615,6 +8806,9 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 1 Then
         Return Teacher_StartCorrectCopiesAction()
     EndIf
+    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 2 Then
+        Return Teacher_StartShareExperienceAction()
+    EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
         Hud_ClearSelection()
@@ -10106,6 +10300,13 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = Number($aRow[7])
     $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[8])
     $g_tScene[$SCENE_TURN_MAX] = Number($aRow[9])
+    If $g_tScene[$SCENE_TURN_ELAPSED] < 0 Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = 0
+    ElseIf $g_tScene[$SCENE_TURN_ELAPSED] > $g_tScene[$SCENE_TURN_MAX] Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
+    EndIf
+    $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
     $g_tScene[$SCENE_PROF_X] = Number($aRow[10])
     $g_tScene[$SCENE_PROF_Y] = Number($aRow[11])
     $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[12])
@@ -10216,9 +10417,19 @@ Func Save_SaveTeacherState()
     Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
     Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
+    Local $iTurnElapsedToSave = $g_tScene[$SCENE_TURN_ELAPSED]
+    Local $iTurnMaxToSave = $g_tScene[$SCENE_TURN_MAX]
+    If Scene_IsStaffRoom() Then
+        If $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
+            $iTurnElapsedToSave = $g_iSchoolTurnElapsedBeforeStaffRoom
+        EndIf
+        If $g_iSchoolTurnMaxBeforeStaffRoom > 0 Then
+            $iTurnMaxToSave = $g_iSchoolTurnMaxBeforeStaffRoom
+        EndIf
+    EndIf
     Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int(Teacher_GetDrinkType()) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
-            Int($g_tScene[$SCENE_TURN_ELAPSED]) & ", " & Int($g_tScene[$SCENE_TURN_MAX]) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
+            Int($iTurnElapsedToSave) & ", " & Int($iTurnMaxToSave) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
             Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
 EndFunc
@@ -10276,11 +10487,6 @@ Func Save_ParseIntList($sValue, ByRef $aTarget, $iExpectedCount, $iDefaultValue 
 EndFunc
 
 Func Game_Shutdown()
-    If Scene_IsStaffRoom() Then
-        Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
-        Scene_SyncCameraWorldBounds()
-    EndIf
-
     Save_SaveGame()
     Save_Shutdown()
     Student_DisposeTintLayers()
