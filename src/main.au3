@@ -46,6 +46,7 @@ Global Const $JAMES_ANIM_THROW = 25
 Global Const $JAMES_ANIM_DRINK_JERRICAN = 27
 Global Const $JAMES_ANIM_STAND_FACE = 29
 Global Const $JAMES_ANIM_STAND_BACK = 30
+Global Const $JAMES_ANIM_SIT_COUCH = 33
 Global Const $JAMES_ANIM_STOP = 34
 Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $PROF_DRINK_TYPE_GLASS = 0
@@ -75,6 +76,7 @@ Global Const $JAMES_PILL_END_OFFSET_Y = 18
 Global Const $JAMES_PILL_ARC_HEIGHT = 20
 Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
 Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
+Global Const $TEACHER_REST_HEAL_AMOUNT = 4
 Global Const $JAMES_SPONGE_THROW_FRAME_MS = 120
 Global Const $JAMES_SPONGE_TO_TARGET_MS = 180
 Global Const $JAMES_SPONGE_RETURN_MS = 420
@@ -93,6 +95,7 @@ Global Const $STUDENT_LOSS_ICON_TYPE_HP = 0
 Global Const $STUDENT_LOSS_ICON_TYPE_BOREDOM = 1
 Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
 Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
+Global Const $TEACHER_REST_DURATION_MS = 1000
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
@@ -105,6 +108,10 @@ Global Const $STAFF_ROOM_CENTER_X = 210
 Global Const $STAFF_ROOM_CENTER_Y = 124
 Global Const $STAFF_ROOM_PROF_X = 200
 Global Const $STAFF_ROOM_PROF_Y = 170
+Global Const $STAFF_ROOM_REST_COUCH_X = 127
+Global Const $STAFF_ROOM_REST_COUCH_Y = 138
+Global Const $STAFF_ROOM_REST_EXIT_X = 132
+Global Const $STAFF_ROOM_REST_EXIT_Y = 140
 Global $tempMoveX = 160
 Global $tempMoveY = 10
 
@@ -194,6 +201,10 @@ Global Enum _
     $SCENE_PROF_DRINK_COUNT, _
     $SCENE_PROF_SPONGE_COUNT, _
     $SCENE_PROF_PILL_COUNT, _
+    $SCENE_PROF_AUTO_TARGET_X, _
+    $SCENE_PROF_AUTO_TARGET_Y, _
+    $SCENE_PROF_RESTING, _
+    $SCENE_PROF_REST_TIMER, _
     $SCENE_PROF_SWAP_COOLDOWN, _
     $SCENE_PROF_GLOW_ACTIVE, _
     $SCENE_TURN_ELAPSED, _
@@ -529,6 +540,7 @@ Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
 Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
 Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
 Global Const $TEACHER_SPECIAL_ANIM_DRINK = 3
+Global Const $TEACHER_SPECIAL_ANIM_REST = 4
 Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
 Global $g_hTeacherSpecialAnimTimer = 0
 Global $g_iTeacherSpecialTargetStudent = -1
@@ -672,6 +684,10 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_DRINK_COUNT] = 4
     $tState[$SCENE_PROF_SPONGE_COUNT] = 6
     $tState[$SCENE_PROF_PILL_COUNT] = 5
+    $tState[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $tState[$SCENE_PROF_RESTING] = False
+    $tState[$SCENE_PROF_REST_TIMER] = 0
     $tState[$SCENE_PROF_SWAP_COOLDOWN] = 0
     $tState[$SCENE_PROF_GLOW_ACTIVE] = False
     $tState[$SCENE_TURN_ELAPSED] = 0
@@ -709,6 +725,12 @@ Func Scene_ApplyStaffRoomLayout(ByRef $tState)
     $tState[$SCENE_ROOM_CENTER_Y] = $STAFF_ROOM_CENTER_Y
     $tState[$SCENE_PROF_X] = $STAFF_ROOM_PROF_X
     $tState[$SCENE_PROF_Y] = $STAFF_ROOM_PROF_Y
+    $tState[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $tState[$SCENE_PROF_RESTING] = False
+    $tState[$SCENE_PROF_REST_TIMER] = 0
+    $tState[$SCENE_TURN_ELAPSED] = 0
+    $tState[$SCENE_TURN_MAX] = 1
     $tState[$SCENE_SELECTION_MODE] = 0
 EndFunc
 
@@ -722,6 +744,9 @@ EndFunc
 
 Func StaffRoom_GetSkillAsset($iIndex)
     Local $aSkillAssets[4] = [$ASSET_SKILL_OFFCLASS_REPOS, $ASSET_SKILL_OFFCLASS_CORRECT, $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, $ASSET_SKILL_OFFCLASS_MALADIE]
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
+        Return -1
+    EndIf
     If $iIndex < 0 Or $iIndex >= UBound($aSkillAssets) Then
         Return -1
     EndIf
@@ -769,6 +794,14 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
     $g_iHudHoverType = $HUD_SLOT_NONE
     $g_iHudHoverIndex = -1
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
+    $g_hTeacherSpecialAnimTimer = 0
+    $g_iTeacherSpecialTargetStudent = -1
+    $g_bTeacherSpecialImpactTriggered = False
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $g_tScene[$SCENE_PROF_RESTING] = False
+    $g_tScene[$SCENE_PROF_REST_TIMER] = 0
     Hud_ClearSelection()
     Student_ClearActiveGlowSelection()
 
@@ -3709,7 +3742,9 @@ Func Input_Handle()
         Else
             $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
             If $bLeftPressed Then
-                Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                If Not Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                EndIf
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
             ElseIf $bRightPressed Then
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -3913,6 +3948,10 @@ Func Scene_GetTableWorldY($iTableIndex)
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
+    If Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleSwapSeatClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -4214,6 +4253,16 @@ EndFunc
 Func Teacher_AnimateHpChange($iDelta)
     If $iDelta = 0 Then
         Return
+    EndIf
+
+    If $iDelta > 0 Then
+        Local $iFeetX = 0
+        Local $iFeetY = 0
+        Local $iHeadX = 0
+        Local $iHeadY = 0
+        If Teacher_GetDrinkParticlePathPoints($iFeetX, $iFeetY, $iHeadX, $iHeadY) Then
+            Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
+        EndIf
     EndIf
 
     Local $iStartX = 0
@@ -4959,6 +5008,10 @@ Func Teacher_Update()
         Return
     EndIf
 
+    Local $bMoveUpLeft = _IsPressed("51")
+    Local $bMoveDownRight = _IsPressed("44")
+    Local $bMoveUpRight = _IsPressed("5A")
+    Local $bMoveDownLeft = _IsPressed("53")
     Local $fMoveX = 0
     Local $fMoveY = 0
     Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
@@ -4979,25 +5032,40 @@ Func Teacher_Update()
         Return
     EndIf
 
-    If _IsPressed("51") Then
+    If $g_tScene[$SCENE_PROF_RESTING] And ($bMoveUpLeft Or $bMoveDownRight Or $bMoveUpRight Or $bMoveDownLeft) Then
+        $g_tScene[$SCENE_PROF_RESTING] = False
+        $g_tScene[$SCENE_PROF_REST_TIMER] = 0
+    ElseIf $g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0 Then
+        If TimerDiff($g_tScene[$SCENE_PROF_REST_TIMER]) >= $TEACHER_REST_DURATION_MS Then
+            $g_tScene[$SCENE_PROF_RESTING] = False
+            $g_tScene[$SCENE_PROF_REST_TIMER] = 0
+            $g_tScene[$SCENE_PROF_X] = $STAFF_ROOM_REST_EXIT_X
+            $g_tScene[$SCENE_PROF_Y] = $STAFF_ROOM_REST_EXIT_Y
+            $g_tScene[$SCENE_PROF_FACING_BACK] = False
+            $g_tScene[$SCENE_PROF_FLIP_X] = False
+            Scene_AdjustTurnElapsed(1)
+        EndIf
+    EndIf
+
+    If $bMoveUpLeft Then
         $fMoveX -= $fIsoStepX
         $fMoveY -= $fIsoStepY
         $g_tScene[$SCENE_PROF_FLIP_X] = True
         $g_tScene[$SCENE_PROF_FACING_BACK] = True
     EndIf
-    If _IsPressed("44") Then
+    If $bMoveDownRight Then
         $fMoveX += $fIsoStepX
         $fMoveY += $fIsoStepY
         $g_tScene[$SCENE_PROF_FLIP_X] = False
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
     EndIf
-    If _IsPressed("5A") Then
+    If $bMoveUpRight Then
         $fMoveX += $fIsoStepX
         $fMoveY -= $fIsoStepY
         $g_tScene[$SCENE_PROF_FACING_BACK] = True
         $g_tScene[$SCENE_PROF_FLIP_X] = False
     EndIf
-    If _IsPressed("53") Then
+    If $bMoveDownLeft Then
         $fMoveX -= $fIsoStepX
         $fMoveY += $fIsoStepY
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
@@ -5031,6 +5099,10 @@ Func Teacher_Update()
         Else
             $iNextAnim = $JAMES_ANIM_WALK_FACE
         EndIf
+    ElseIf $g_tScene[$SCENE_PROF_RESTING] Then
+        $iNextAnim = $JAMES_ANIM_SIT_COUCH
+        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+        $g_tScene[$SCENE_PROF_FLIP_X] = True
     EndIf
 
     If _IsPressed("20") Then
@@ -5096,6 +5168,25 @@ Func Teacher_StartDrinkAnimation()
     $g_tScene[$SCENE_PROF_ANIM] = Teacher_GetDrinkAnimation()
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    Return True
+EndFunc
+
+Func Teacher_StartRestAction()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Hud_ClearSelection()
+    $g_tScene[$SCENE_PROF_RESTING] = False
+    $g_tScene[$SCENE_PROF_REST_TIMER] = 0
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_REST_COUCH_X
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_REST_COUCH_Y
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
     Return True
 EndFunc
 
@@ -5179,11 +5270,67 @@ Func Teacher_StopSpecialAnimation()
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False
+    If $g_tScene[$SCENE_PROF_RESTING] Then
+        Teacher_SetAnimation($JAMES_ANIM_SIT_COUCH)
+        Return
+    EndIf
     If $g_tScene[$SCENE_PROF_FACING_BACK] Then
         Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
     Else
         Teacher_SetAnimation($JAMES_ANIM_IDLE)
     EndIf
+EndFunc
+
+Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        $fDeltaSeconds = 0.016
+    ElseIf $fDeltaSeconds > 0.05 Then
+        $fDeltaSeconds = 0.05
+    EndIf
+
+    Local $fSpeed = $JAMES_MOVE_SPEED * $fDeltaSeconds
+    Local $fDeltaX = $iTargetX - $g_tScene[$SCENE_PROF_X]
+    Local $fDeltaY = $iTargetY - $g_tScene[$SCENE_PROF_Y]
+    Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
+
+    If $fDistance <= $fSpeed Or $fDistance < 1 Then
+        $g_tScene[$SCENE_PROF_X] = $iTargetX
+        $g_tScene[$SCENE_PROF_Y] = $iTargetY
+        Return True
+    EndIf
+
+    Local $fStepRatio = $fSpeed / $fDistance
+    $g_tScene[$SCENE_PROF_X] += $fDeltaX * $fStepRatio
+    $g_tScene[$SCENE_PROF_Y] += $fDeltaY * $fStepRatio
+
+    $g_tScene[$SCENE_PROF_FACING_BACK] = ($fDeltaY < 0)
+    $g_tScene[$SCENE_PROF_FLIP_X] = ($fDeltaX <= 0)
+    If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+        $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_BACK
+    Else
+        $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_FACE
+    EndIf
+    Teacher_UpdateAnimationFrame()
+    Return False
+EndFunc
+
+Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iCouchWorldX = 68 + 39
+    Local $iCouchWorldY = 57 + 54
+    Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_CANAPE2_FLIP))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_CANAPE2_FLIP))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartRestAction()
 EndFunc
 
 Func Teacher_UpdateSpecialAnimation()
@@ -5224,13 +5371,6 @@ Func Teacher_UpdateSpecialAnimation()
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iParticlesStartMs Then
-                Local $iFeetX = 0
-                Local $iFeetY = 0
-                Local $iHeadX = 0
-                Local $iHeadY = 0
-                If Teacher_GetDrinkParticlePathPoints($iFeetX, $iFeetY, $iHeadX, $iHeadY) Then
-                    Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
-                EndIf
                 Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim))
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
@@ -5290,6 +5430,18 @@ Func Teacher_UpdateSpecialAnimation()
 
             If $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS) Then
                 Teacher_StopSpecialAnimation()
+            EndIf
+            Return True
+
+        Case $TEACHER_SPECIAL_ANIM_REST
+            If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                Scene_AdjustProfHp($TEACHER_REST_HEAL_AMOUNT)
+                $g_tScene[$SCENE_PROF_RESTING] = True
+                $g_tScene[$SCENE_PROF_REST_TIMER] = TimerInit()
+                $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                $g_tScene[$SCENE_PROF_FLIP_X] = True
+                Teacher_StopSpecialAnimation()
+                Teacher_SetAnimation($JAMES_ANIM_SIT_COUCH)
             EndIf
             Return True
     EndSwitch
@@ -8124,6 +8276,9 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If $iType = $HUD_SLOT_ITEM And $iIndex = 0 Then
         Return Teacher_StartDrinkAnimation()
     EndIf
+    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 0 Then
+        Return Teacher_StartRestAction()
+    EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
         Hud_ClearSelection()
@@ -8149,7 +8304,7 @@ Func Hud_ClearSelection()
 EndFunc
 
 Func Hud_AreInteractionsLocked()
-    Return Teacher_HasSpecialAnimation()
+    Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0))
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)
