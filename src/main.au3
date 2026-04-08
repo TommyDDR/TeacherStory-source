@@ -511,6 +511,8 @@ Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
 Global $g_aHudGrayAssets[$ASSET_MAX]
+Global $g_aSelectableWorldGlowAssets[$ASSET_MAX]
+Global $g_aSelectedWorldGlowAssets[$ASSET_MAX]
 Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
 Global $g_hHudSkillAddGlowSoftBitmap = 0
@@ -1052,6 +1054,14 @@ Func Render_DisposeHudEffectCaches()
         If $g_aHudGrayAssets[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aHudGrayAssets[$i])
             $g_aHudGrayAssets[$i] = 0
+        EndIf
+        If $g_aSelectableWorldGlowAssets[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aSelectableWorldGlowAssets[$i])
+            $g_aSelectableWorldGlowAssets[$i] = 0
+        EndIf
+        If $g_aSelectedWorldGlowAssets[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aSelectedWorldGlowAssets[$i])
+            $g_aSelectedWorldGlowAssets[$i] = 0
         EndIf
     Next
     If $g_hHudGlowSoftBitmap <> 0 Then
@@ -2439,6 +2449,153 @@ Func Render_CreateHudGlowBitmapForAsset($iAsset, $bSelected = False, $iWidth = -
     Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
+EndFunc
+
+Func Render_GetGlowKernelPadding(ByRef $aKernelOffsets)
+    Local $iPadding = 0
+    For $i = 0 To UBound($aKernelOffsets) - 1
+        Local $iOffsetX = Abs($aKernelOffsets[$i][0])
+        Local $iOffsetY = Abs($aKernelOffsets[$i][1])
+        If $iOffsetX > $iPadding Then
+            $iPadding = $iOffsetX
+        EndIf
+        If $iOffsetY > $iPadding Then
+            $iPadding = $iOffsetY
+        EndIf
+    Next
+    Return $iPadding
+EndFunc
+
+Func Render_CreateWorldGlowBitmapForAsset($iAsset, ByRef $aKernelOffsets)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return 0
+    EndIf
+
+    Local $iPadding = Render_GetGlowKernelPadding($aKernelOffsets)
+    Return Render_CreateGlowBitmapFromSource($g_aAssets[$iAsset], $aKernelOffsets, $iPadding, 24)
+EndFunc
+
+Func Render_CreateSelectableWorldGlowBitmapForAsset($iAsset)
+    Local $aKernelOffsets = Render_GetStudentSelectableGlowKernel()
+    Return Render_CreateWorldGlowBitmapForAsset($iAsset, $aKernelOffsets)
+EndFunc
+
+Func Render_CreateSelectedWorldGlowBitmapForAsset($iAsset)
+    Local $aKernelOffsets = Render_GetJamesGlowKernel($JAMES_GLOW_COLOR_RGB)
+    Return Render_CreateWorldGlowBitmapForAsset($iAsset, $aKernelOffsets)
+EndFunc
+
+Func Render_GetSelectableWorldGlowAsset($iAsset)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aSelectableWorldGlowAssets) Then
+        Return 0
+    EndIf
+    If $g_aSelectableWorldGlowAssets[$iAsset] = 0 Then
+        $g_aSelectableWorldGlowAssets[$iAsset] = Render_CreateSelectableWorldGlowBitmapForAsset($iAsset)
+    EndIf
+    Return $g_aSelectableWorldGlowAssets[$iAsset]
+EndFunc
+
+Func Render_GetSelectedWorldGlowAsset($iAsset)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aSelectedWorldGlowAssets) Then
+        Return 0
+    EndIf
+    If $g_aSelectedWorldGlowAssets[$iAsset] = 0 Then
+        $g_aSelectedWorldGlowAssets[$iAsset] = Render_CreateSelectedWorldGlowBitmapForAsset($iAsset)
+    EndIf
+    Return $g_aSelectedWorldGlowAssets[$iAsset]
+EndFunc
+
+Func Render_IsMouseOverWorldAsset($iAsset, $iWorldX, $iWorldY)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+    Return ($g_tEngine[$ENGINE_MOUSE_X] >= $iScreenX And $g_tEngine[$ENGINE_MOUSE_X] <= $iScreenX + $iWidth And _
+            $g_tEngine[$ENGINE_MOUSE_Y] >= $iScreenY And $g_tEngine[$ENGINE_MOUSE_Y] <= $iScreenY + $iHeight)
+EndFunc
+
+Func Render_DrawWorldGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iAsset, $iWorldX, $iWorldY, $fAlpha = 1.0)
+    If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
+        Return
+    EndIf
+
+    If $hGlowBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $iAssetWidth = Render_GetAssetWidth($iAsset)
+    Local $iAssetHeight = Render_GetAssetHeight($iAsset)
+    If $iAssetWidth < 1 Or $iAssetHeight < 1 Then
+        Return
+    EndIf
+
+    Local $iGlowWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
+    Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
+    If $iGlowWidth < 1 Or $iGlowHeight < 1 Then
+        Return
+    EndIf
+
+    Local $iAssetScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iAssetScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iAssetDrawWidth = Int($iAssetWidth * $WORLD_RENDER_SCALE)
+    Local $iAssetDrawHeight = Int($iAssetHeight * $WORLD_RENDER_SCALE)
+    Local $iGlowDrawWidth = Int($iGlowWidth * $WORLD_RENDER_SCALE)
+    Local $iGlowDrawHeight = Int($iGlowHeight * $WORLD_RENDER_SCALE)
+    Local $iGlowX = $iAssetScreenX - Int(($iGlowDrawWidth - $iAssetDrawWidth) / 2)
+    Local $iGlowY = $iAssetScreenY - Int(($iGlowDrawHeight - $iAssetDrawHeight) / 2)
+
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight)
+        Return
+    EndIf
+
+    Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+    If $hAttributes = 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight, $hAttributes)
+    _GDIPlus_ImageAttributesDispose($hAttributes)
+EndFunc
+
+Func Render_GetWorldGlowPulseAlpha()
+    Static $hPulseTimer = 0
+    If $hPulseTimer = 0 Then
+        $hPulseTimer = TimerInit()
+    EndIf
+
+    Local $fPhase = TimerDiff($hPulseTimer) / 220
+    Return 0.45 + (0.35 * ((Sin($fPhase) + 1) / 2))
+EndFunc
+
+Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    Local $bHovered = Render_IsMouseOverWorldAsset($iAsset, $iWorldX, $iWorldY)
+    If $bHovered Then
+        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, 1.0)
+        Return
+    EndIf
+
+    Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectableWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, Render_GetWorldGlowPulseAlpha())
+EndFunc
+
+Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
+    Local $iRoomTeachersX = 68
+    Local $iRoomTeachersY = 57
+
+    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
+    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54)
+    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59)
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iRoomTeachersX + 159, $iRoomTeachersY + 28)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomTeachersX + 31, $iRoomTeachersY + 61)
 EndFunc
 
 Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight)
@@ -5345,6 +5502,7 @@ Func Render_DrawScene()
         Return
     EndIf
 
+    Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawTeacher()
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
@@ -5579,8 +5737,6 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomTeachersX + 151, $iRoomTeachersY + 23)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL, $iRoomTeachersX + 158, $iRoomTeachersY + 9)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $iRoomTeachersX + 161, $iRoomTeachersY + 18)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iRoomTeachersX + 159, $iRoomTeachersY + 28)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoomTeachersX + 212, $iRoomTeachersY + 37)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MACHINE_CAFE, $iRoomTeachersX + 226, $iRoomTeachersY + 45)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $iRoomTeachersX + 132, $iRoomTeachersY + 17)
@@ -5588,14 +5744,11 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 108, $iRoomTeachersY + 22)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE, $iRoomTeachersX + 84, $iRoomTeachersY + 30)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 70, $iRoomTeachersY + 43)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomTeachersX + 31, $iRoomTeachersY + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoomTeachersX + 22, $iRoomTeachersY + 76)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 6, $iRoomTeachersY + 74)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoomTeachersX + 93, $iRoomTeachersY + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $iRoomTeachersX + 76, $iRoomTeachersY + 65)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $iRoomTeachersX + 125, $iRoomTeachersY + 56)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $iRoomTeachersX + 134, $iRoomTeachersY + 89)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $iRoomTeachersX + 106, $iRoomTeachersY + 103)
