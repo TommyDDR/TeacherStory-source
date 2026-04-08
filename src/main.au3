@@ -96,6 +96,7 @@ Global Const $STUDENT_LOSS_ICON_TYPE_BOREDOM = 1
 Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
 Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
 Global Const $TEACHER_REST_DURATION_MS = 1000
+Global Const $TEACHER_CORRECT_HOLD_MS = 1000
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
@@ -112,6 +113,12 @@ Global Const $STAFF_ROOM_REST_COUCH_X = 127
 Global Const $STAFF_ROOM_REST_COUCH_Y = 138
 Global Const $STAFF_ROOM_REST_EXIT_X = 132
 Global Const $STAFF_ROOM_REST_EXIT_Y = 140
+Global Const $STAFF_ROOM_CORRECT_CHAIR_X = 168
+Global Const $STAFF_ROOM_CORRECT_CHAIR_Y = 138
+Global Const $STAFF_ROOM_CORRECT_EXIT_X = $STAFF_ROOM_CORRECT_CHAIR_X + 4
+Global Const $STAFF_ROOM_CORRECT_EXIT_Y = $STAFF_ROOM_CORRECT_CHAIR_Y - 15
+Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
+Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 Global $tempMoveX = 160
 Global $tempMoveY = 10
 
@@ -205,6 +212,8 @@ Global Enum _
     $SCENE_PROF_AUTO_TARGET_Y, _
     $SCENE_PROF_RESTING, _
     $SCENE_PROF_REST_TIMER, _
+    $SCENE_PROF_ACTION_PHASE, _
+    $SCENE_PROF_ACTION_TIMER, _
     $SCENE_PROF_SWAP_COOLDOWN, _
     $SCENE_PROF_GLOW_ACTIVE, _
     $SCENE_TURN_ELAPSED, _
@@ -432,6 +441,17 @@ Global Enum _
     $TABLE_OCCUPANT, _
     $TABLE_MAX
 
+Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
+Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
+Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
+Global Const $TEACHER_SPECIAL_ANIM_DRINK = 3
+Global Const $TEACHER_SPECIAL_ANIM_REST = 4
+Global Const $TEACHER_SPECIAL_ANIM_CORRECT = 5
+Global Const $TEACHER_ACTION_PHASE_NONE = 0
+Global Const $TEACHER_ACTION_PHASE_MOVE_TO_TARGET = 1
+Global Const $TEACHER_ACTION_PHASE_HOLD = 2
+Global Const $TEACHER_ACTION_PHASE_MOVE_TO_EXIT = 3
+
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
 Global $g_tScene = Scene_CreateState()
@@ -474,9 +494,10 @@ Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
 Global $g_aStudentLossIcons[0][13]
-Global $g_aTeacherHpChanges[0][8]
+Global $g_aTeacherHpChanges[0][10]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
+Global $g_aStudentsBeatenLastCourse[0]
 Global $g_aTables[0][$TABLE_MAX]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
@@ -536,11 +557,7 @@ Global $g_aJamesGlowKernel[0][6]
 Global $g_iJamesGlowKernelColorRGB = -1
 Global $g_aStudentHoverGlowKernel[0][6]
 Global $g_aStudentSelectableGlowKernel[0][6]
-Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
-Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
-Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
-Global Const $TEACHER_SPECIAL_ANIM_DRINK = 3
-Global Const $TEACHER_SPECIAL_ANIM_REST = 4
+
 Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
 Global $g_hTeacherSpecialAnimTimer = 0
 Global $g_iTeacherSpecialTargetStudent = -1
@@ -688,6 +705,8 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
     $tState[$SCENE_PROF_RESTING] = False
     $tState[$SCENE_PROF_REST_TIMER] = 0
+    $tState[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $tState[$SCENE_PROF_ACTION_TIMER] = 0
     $tState[$SCENE_PROF_SWAP_COOLDOWN] = 0
     $tState[$SCENE_PROF_GLOW_ACTIVE] = False
     $tState[$SCENE_TURN_ELAPSED] = 0
@@ -729,6 +748,8 @@ Func Scene_ApplyStaffRoomLayout(ByRef $tState)
     $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
     $tState[$SCENE_PROF_RESTING] = False
     $tState[$SCENE_PROF_REST_TIMER] = 0
+    $tState[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $tState[$SCENE_PROF_ACTION_TIMER] = 0
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 1
     $tState[$SCENE_SELECTION_MODE] = 0
@@ -751,6 +772,21 @@ Func StaffRoom_GetSkillAsset($iIndex)
         Return -1
     EndIf
     Return $aSkillAssets[$iIndex]
+EndFunc
+
+Func Student_CaptureBeatenLastCourse()
+    ReDim $g_aStudentsBeatenLastCourse[0]
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        ; In staff room context, consider a student beaten if both visible resources reached zero.
+        If ($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM]) > 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iCount = UBound($g_aStudentsBeatenLastCourse)
+        ReDim $g_aStudentsBeatenLastCourse[$iCount + 1]
+        $g_aStudentsBeatenLastCourse[$iCount] = $i
+    Next
 EndFunc
 
 Func StaffRoom_GetAssistantAsset($iSlotIndex)
@@ -802,11 +838,14 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = 0
     $g_tScene[$SCENE_PROF_RESTING] = False
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
     Hud_ClearSelection()
     Student_ClearActiveGlowSelection()
 
     Switch $iSceneType
         Case $SCENE_TYPE_STAFF_ROOM
+            Student_CaptureBeatenLastCourse()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case Else
             Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
@@ -3952,6 +3991,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    If Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleSwapSeatClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -4158,6 +4201,78 @@ Func Scene_AdjustProfHp($iDelta)
     EndIf
 EndFunc
 
+Func Student_FormatGrade($fGrade)
+    Local $fRounded = Round(Number($fGrade) * 10) / 10
+    If Abs($fRounded - Round($fRounded)) < 0.001 Then
+        Return String(Int(Round($fRounded)))
+    EndIf
+    Return $fRounded
+EndFunc
+
+Func Teacher_ShowFloatingText($sText, $iRgb)
+    If $sText = "" Then
+        Return
+    EndIf
+
+    Local $iStartX = 0
+    Local $iStartY = 0
+    If Not Teacher_GetHpChangeScreenPoint($iStartX, $iStartY) Then
+        Return
+    EndIf
+
+    Local $iBase = UBound($g_aTeacherHpChanges)
+    ReDim $g_aTeacherHpChanges[$iBase + 1][10]
+    $g_aTeacherHpChanges[$iBase][0] = $iStartX
+    $g_aTeacherHpChanges[$iBase][1] = $iStartY
+    $g_aTeacherHpChanges[$iBase][2] = 0
+    $g_aTeacherHpChanges[$iBase][3] = ($TEACHER_HP_CHANGE_DASH_MS + $TEACHER_HP_CHANGE_FADE_MS) / 1000
+    $g_aTeacherHpChanges[$iBase][4] = $g_aTeacherHpChanges[$iBase][3]
+    $g_aTeacherHpChanges[$iBase][5] = $TEACHER_HP_CHANGE_TYPE_GAIN
+    $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset(18)
+    $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset(8)
+    $g_aTeacherHpChanges[$iBase][8] = $sText
+    $g_aTeacherHpChanges[$iBase][9] = $iRgb
+EndFunc
+
+Func Teacher_AnimateGradeGain($fGradeDelta)
+    If $fGradeDelta <= 0 Then
+        Return
+    EndIf
+
+    Teacher_ShowFloatingText("+" & Student_FormatGrade($fGradeDelta), $GRADE_CHANGE_COLOR)
+EndFunc
+
+Func Student_ApplyGradeDelta($iStudent, $fDelta)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $fDelta = 0 Then
+        Return
+    EndIf
+
+    $g_aStudents[$iStudent][$STUDENT_GRADE] = Round((Number($g_aStudents[$iStudent][$STUDENT_GRADE]) + $fDelta) * 10) / 10
+    If $g_aStudents[$iStudent][$STUDENT_GRADE] < 0 Then
+        $g_aStudents[$iStudent][$STUDENT_GRADE] = 0
+    ElseIf $g_aStudents[$iStudent][$STUDENT_GRADE] > 20 Then
+        $g_aStudents[$iStudent][$STUDENT_GRADE] = 20
+    EndIf
+EndFunc
+
+Func Student_ApplyCorrectCopiesGradeBonus()
+    Local $iAppliedCount = 1
+    For $i = 0 To UBound($g_aStudentsBeatenLastCourse) - 1
+        Local $iStudent = $g_aStudentsBeatenLastCourse[$i]
+        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+
+        Student_ApplyGradeDelta($iStudent, $GRADE_BONUS_PER_CORRECTED_COPY)
+        $iAppliedCount += 1
+    Next
+
+    If $iAppliedCount > 0 Then
+        Teacher_AnimateGradeGain($GRADE_BONUS_PER_CORRECTED_COPY)
+    EndIf
+    Return $iAppliedCount
+EndFunc
+
 Func Scene_AdjustProfPillCount($iDelta)
     $g_tScene[$SCENE_PROF_PILL_COUNT] += $iDelta
 
@@ -4272,7 +4387,7 @@ Func Teacher_AnimateHpChange($iDelta)
     EndIf
 
     Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][8]
+    ReDim $g_aTeacherHpChanges[$iBase + 1][10]
     $g_aTeacherHpChanges[$iBase][0] = $iStartX
     $g_aTeacherHpChanges[$iBase][1] = $iStartY
     $g_aTeacherHpChanges[$iBase][2] = Abs($iDelta)
@@ -4285,6 +4400,13 @@ Func Teacher_AnimateHpChange($iDelta)
     EndIf
     $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset(18)
     $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset(8)
+    If $iDelta > 0 Then
+        $g_aTeacherHpChanges[$iBase][8] = "+" & Abs($iDelta) & "HP"
+        $g_aTeacherHpChanges[$iBase][9] = 0xFF8080
+    Else
+        $g_aTeacherHpChanges[$iBase][8] = "-" & Abs($iDelta) & "HP"
+        $g_aTeacherHpChanges[$iBase][9] = 0xFF5C5C
+    EndIf
 EndFunc
 
 Func Teacher_UpdateHpChanges()
@@ -4299,7 +4421,7 @@ Func Teacher_UpdateHpChanges()
         $g_aTeacherHpChanges[$i][3] -= $fDeltaSeconds
         If $g_aTeacherHpChanges[$i][3] > 0 Then
             If $iWrite <> $i Then
-                For $j = 0 To 7
+                For $j = 0 To 9
                     $g_aTeacherHpChanges[$iWrite][$j] = $g_aTeacherHpChanges[$i][$j]
                 Next
             EndIf
@@ -4308,7 +4430,7 @@ Func Teacher_UpdateHpChanges()
     Next
 
     If $iWrite <> $iCount Then
-        ReDim $g_aTeacherHpChanges[$iWrite][8]
+        ReDim $g_aTeacherHpChanges[$iWrite][10]
     EndIf
 EndFunc
 
@@ -5178,6 +5300,9 @@ Func Teacher_StartRestAction()
     If Not Scene_IsStaffRoom() Then
         Return False
     EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
+        Return False
+    EndIf
 
     Hud_ClearSelection()
     $g_tScene[$SCENE_PROF_RESTING] = False
@@ -5185,6 +5310,28 @@ Func Teacher_StartRestAction()
     $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_REST_COUCH_X
     $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_REST_COUCH_Y
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
+    Return True
+EndFunc
+
+Func Teacher_StartCorrectCopiesAction()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
+        Return False
+    EndIf
+
+    Hud_ClearSelection()
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_CORRECT_CHAIR_X
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_CORRECT_CHAIR_Y
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
     Return True
@@ -5333,6 +5480,24 @@ Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
     Return Teacher_StartRestAction()
 EndFunc
 
+Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iPaperWorldX = 68 + 109
+    Local $iPaperWorldY = 57 + 59
+    Local $iScreenX = Render_WorldToScreenX($iPaperWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iPaperWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_PAPER_1))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_PAPER_1))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartCorrectCopiesAction()
+EndFunc
+
 Func Teacher_UpdateSpecialAnimation()
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE Then
         Return False
@@ -5432,6 +5597,43 @@ Func Teacher_UpdateSpecialAnimation()
                 Teacher_StopSpecialAnimation()
             EndIf
             Return True
+
+        Case $TEACHER_SPECIAL_ANIM_CORRECT
+            Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
+                Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
+                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                        $g_tScene[$SCENE_PROF_FLIP_X] = False
+                        Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_HOLD
+                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                    $g_tScene[$SCENE_PROF_FLIP_X] = False
+                    Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
+                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_CORRECT_HOLD_MS Then
+                        If Not $g_bTeacherSpecialImpactTriggered Then
+                            Student_ApplyCorrectCopiesGradeBonus()
+                            $g_bTeacherSpecialImpactTriggered = True
+                        EndIf
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
+                        $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_CORRECT_EXIT_X
+                        $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_CORRECT_EXIT_Y
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
+                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+                        Scene_AdjustTurnElapsed(1)
+                        Teacher_StopSpecialAnimation()
+                    EndIf
+                    Return True
+            EndSwitch
 
         Case $TEACHER_SPECIAL_ANIM_REST
             If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
@@ -5715,11 +5917,15 @@ Func Render_DrawTeacherHpChanges()
             $iAlpha = 255
         EndIf
 
-        Local $sText = "-" & $g_aTeacherHpChanges[$i][2] & "HP"
-        Local $iRgb = 0xFF5C5C
-        If $g_aTeacherHpChanges[$i][5] = $TEACHER_HP_CHANGE_TYPE_GAIN Then
-            $sText = "+" & $g_aTeacherHpChanges[$i][2] & "HP"
-            $iRgb = 0xFF8080
+        Local $sText = String($g_aTeacherHpChanges[$i][8])
+        Local $iRgb = $g_aTeacherHpChanges[$i][9]
+        If $sText = "" Then
+            $sText = "-" & $g_aTeacherHpChanges[$i][2] & "HP"
+            $iRgb = 0xFF5C5C
+            If $g_aTeacherHpChanges[$i][5] = $TEACHER_HP_CHANGE_TYPE_GAIN Then
+                $sText = "+" & $g_aTeacherHpChanges[$i][2] & "HP"
+                $iRgb = 0xFF8080
+            EndIf
         EndIf
         Local $iColor = BitOR(BitShift($iAlpha, -24), $iRgb)
         Local $iOutlineRgb = Render_DarkenRgb($iRgb, 0.55)
@@ -8279,6 +8485,9 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 0 Then
         Return Teacher_StartRestAction()
     EndIf
+    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 1 Then
+        Return Teacher_StartCorrectCopiesAction()
+    EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
         Hud_ClearSelection()
@@ -8304,7 +8513,8 @@ Func Hud_ClearSelection()
 EndFunc
 
 Func Hud_AreInteractionsLocked()
-    Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0))
+    Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
+            ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE))
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)
@@ -8819,7 +9029,7 @@ Func Render_BuildDetailOverlayCacheKey($iStudent)
     Local $sKey = ""
     $sKey &= Int($iStudent) & "|"
     $sKey &= $g_aStudents[$iStudent][$STUDENT_NAME] & "|"
-    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
+    $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
     $sKey &= $g_aStudents[$iStudent][$STUDENT_CHARACTER] & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
@@ -8835,7 +9045,7 @@ Func Render_BuildHoverCardCacheKey($iStudent)
 
     Local $sKey = ""
     $sKey &= Int($iStudent) & "|"
-    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
+    $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
     $sKey &= Int(Render_GetSnappedCameraX()) & "|"
@@ -8902,7 +9112,7 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $hBrushPanel = Render_CreateSolidBrush(0x55000000)
     Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
-    Local $sAverage = $g_aStudents[$iStudent][$STUDENT_GRADE] & "/20"
+    Local $sAverage = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20"
     Local $sCharacter = $g_aStudents[$iStudent][$STUDENT_CHARACTER]
     Local $iCardX = 14
     Local $iCardY = 6
@@ -9094,7 +9304,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     EndIf
 
     Render_DrawTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, 16, 18, $iNameColor)
-    Render_DrawTextOnGraphics($hGraphics, "Note : " & $g_aStudents[$iStudent][$STUDENT_GRADE] & "/20", $iTextLeft, 40, 10, $iNameColor)
+    Render_DrawTextOnGraphics($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $iTextLeft, 40, 10, $iNameColor)
     Render_DrawTextOnGraphics($hGraphics, "Caractère :", $iTextLeft, 62, 10, 0xFFF7F7F7)
     Render_DrawTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_CHARACTER], 82, 62, 10, 0xFFB66DBA)
     Render_DrawTextOnGraphics($hGraphics, "Bêtise :", $iTextLeft, 76, 10, 0xFFF7F7F7)
@@ -9898,7 +10108,7 @@ Func Save_SaveClassroomState()
     For $i = 0 To UBound($g_aStudents) - 1
         _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_CHARACTER]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL_DESC]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
+                Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Save_Quote($g_aStudents[$i][$STUDENT_EFFECTS]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
