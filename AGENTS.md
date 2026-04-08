@@ -42,6 +42,7 @@ Always produce COMPLETE working AutoIt files.
 - Before any implementation, provide an action plan for the user story.
 - Discuss that plan with the user and wait for validation before making code changes.
 - Create the dedicated branch named `feature/nom_de_l_us` only when the user explicitly asks to work on that issue.
+- Do not include the user story number in the branch name.
 - Before making changes for a user story, verify that you are on the correct dedicated branch.
 - Once the plan is validated, implement the user story on its dedicated branch.
 - When the user story is finished, prepare a merge request toward `main`.
