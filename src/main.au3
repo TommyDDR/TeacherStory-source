@@ -1,6 +1,7 @@
 #pragma compile(Icon, icon.ico)
 
 #include <File.au3>
+#include <Date.au3>
 #include <GUIConstantsEx.au3>
 #include <GDIPlus.au3>
 #include <Misc.au3>
@@ -113,6 +114,7 @@ Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_CENTER_X = 210
 Global Const $STAFF_ROOM_CENTER_Y = 124
+Global Const $STAFF_ROOM_CHRONO_DURATION_HOURS = 5
 Global Const $STAFF_ROOM_PROF_X = 200
 Global Const $STAFF_ROOM_PROF_Y = 170
 Global Const $STAFF_ROOM_REST_COUCH_X = 127
@@ -338,6 +340,7 @@ Global Enum _
     $ASSET_HUD_LIFE, _
     $ASSET_HUD_TIME_TOP, _
     $ASSET_HUD_TIME_BOTTOM, _
+    $ASSET_HUD_CHRONO, _
     $ASSET_HUD_OVER, _
     $ASSET_PROF_BODY, _
     $ASSET_PROF_HAT, _
@@ -482,14 +485,17 @@ Global $g_aWallReflectionHeights[$ASSET_MAX]
 Global $g_aWallReflectionFlipAssets[$ASSET_MAX]
 Global $g_hFontFamily = 0
 Global $g_hSmallFontFamily = 0
+Global $g_hDigitalFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
 Global $g_aSmallFonts[65]
+Global $g_aDigitalFonts[65]
 Global $g_hJamesFlip = 0
 Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
 Global $g_iSchoolTurnElapsedBeforeStaffRoom = -1
 Global $g_iSchoolTurnMaxBeforeStaffRoom = -1
+Global $g_sStaffRoomDeadline = ""
 Global $g_aStudents[0][$STUDENT_MAX]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
@@ -783,6 +789,40 @@ Func Scene_IsStaffRoom()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
 EndFunc
 
+Func StaffRoom_StartChrono()
+    $g_sStaffRoomDeadline = _DateAdd("h", $STAFF_ROOM_CHRONO_DURATION_HOURS, _NowCalc())
+EndFunc
+
+Func StaffRoom_GetRemainingSeconds()
+    If $g_sStaffRoomDeadline = "" Then
+        Return 0
+    EndIf
+
+    Local $iRemaining = _DateDiff("s", _NowCalc(), $g_sStaffRoomDeadline)
+    If $iRemaining < 0 Then
+        $iRemaining = 0
+    EndIf
+    Return $iRemaining
+EndFunc
+
+Func StaffRoom_HasActiveChrono()
+    Return ($g_sStaffRoomDeadline <> "" And StaffRoom_GetRemainingSeconds() > 0)
+EndFunc
+
+Func StaffRoom_EnsureChronoStarted()
+    If Not StaffRoom_HasActiveChrono() Then
+        StaffRoom_StartChrono()
+    EndIf
+EndFunc
+
+Func StaffRoom_FormatRemainingTime()
+    Local $iRemaining = StaffRoom_GetRemainingSeconds()
+    Local $iHours = Int($iRemaining / 3600)
+    Local $iMinutes = Int(Mod($iRemaining, 3600) / 60)
+    Local $iSeconds = Mod($iRemaining, 60)
+    Return StringFormat("%02d:%02d:%02d", $iHours, $iMinutes, $iSeconds)
+EndFunc
+
 Func StaffRoom_GetSkillAsset($iIndex)
     Local $aSkillAssets[4] = [$ASSET_SKILL_OFFCLASS_REPOS, $ASSET_SKILL_OFFCLASS_CORRECT, $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, $ASSET_SKILL_OFFCLASS_MALADIE]
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
@@ -868,6 +908,7 @@ Func Scene_SetActiveScene($iSceneType)
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
             $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
             Student_CaptureBeatenLastCourse()
+            StaffRoom_EnsureChronoStarted()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case Else
             Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
@@ -1018,8 +1059,12 @@ Func Render_CreateTargets()
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("small")
+    $g_hDigitalFontFamily = _GDIPlus_FontFamilyCreate("DS-Digital")
     If $g_hSmallFontFamily = 0 Then
         $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    EndIf
+    If $g_hDigitalFontFamily = 0 Then
+        $g_hDigitalFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     EndIf
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
 EndFunc
@@ -1375,6 +1420,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
     $g_aAssets[$ASSET_HUD_TIME_BOTTOM] = Render_LoadImage("assets/images/hud/hudTime2.png")
+    $g_aAssets[$ASSET_HUD_CHRONO] = Render_LoadImage("assets/images/hud/chrono.png")
     $g_aAssets[$ASSET_HUD_OVER] = Render_LoadImage("assets/images/hud/hudOver.png")
     $g_aAssets[$ASSET_PROF_BODY] = Render_LoadImage("assets/images/james/james.png")
     If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then
@@ -1723,6 +1769,23 @@ Func Render_GetSmallFont($iSize)
     Return $g_aSmallFonts[$iSize]
 EndFunc
 
+Func Render_GetDigitalFont($iSize)
+    If $g_hDigitalFontFamily = 0 Then
+        Return Render_GetFont($iSize)
+    EndIf
+    $iSize = Int($iSize)
+    If $iSize < 1 Then
+        $iSize = 1
+    EndIf
+    If $iSize >= UBound($g_aDigitalFonts) Then
+        Return _GDIPlus_FontCreate($g_hDigitalFontFamily, $iSize, 0)
+    EndIf
+    If $g_aDigitalFonts[$iSize] = 0 Then
+        $g_aDigitalFonts[$iSize] = _GDIPlus_FontCreate($g_hDigitalFontFamily, $iSize, 0)
+    EndIf
+    Return $g_aDigitalFonts[$iSize]
+EndFunc
+
 Func Render_MeasureSmallText($hGraphics, $sText, $iSize)
     If $g_hStringFormat = 0 Then
         Return SetError(1, 0, 0)
@@ -1825,6 +1888,40 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
 
     _GDIPlus_GraphicsDispose($hBitmapGraphics)
     _GDIPlus_BitmapDispose($hBitmap)
+EndFunc
+
+Func Render_DrawDigitalTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
+    If $g_hStringFormat = 0 Then
+        Return
+    EndIf
+    Local $hFont = Render_GetDigitalFont($iSize)
+    If $hFont = 0 Then
+        Return
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iLayoutWidth, $iLayoutHeight)
+
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
+
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_MeasureDigitalTextWidth($hGraphics, $sText, $iSize)
+    If $g_hStringFormat = 0 Then
+        Return 0
+    EndIf
+    Local $hFont = Render_GetDigitalFont($iSize)
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    If @error Or Not IsArray($aInfo) Then
+        Return 0
+    EndIf
+
+    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
 EndFunc
 
 Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
@@ -6184,6 +6281,49 @@ Func Render_DrawScene()
     Render_DrawTeacher()
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
+    Render_DrawStaffRoomChrono()
+EndFunc
+
+Func Render_DrawStaffRoomChrono()
+    If Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+        Return
+    EndIf
+    If $g_aAssets[$ASSET_HUD_CHRONO] = 0 Then
+        Return
+    EndIf
+
+    Local $iX = -2
+    Local $iY = 70
+    Local $iMainSize = 30
+    Local $iSmallSize = 20
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_CHRONO))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_CHRONO))
+    Local $sTime = StaffRoom_FormatRemainingTime()
+    Local $sBaseMain = "00:00"
+    Local $sBaseSeconds = "00"
+    Local $sHours = StringLeft($sTime, 2)
+    Local $sMinutes = StringMid($sTime, 4, 2)
+    Local $sSeconds = StringRight($sTime, 2)
+    Local $iMainWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseMain, $iMainSize)
+    Local $iSecondsWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseSeconds, $iSmallSize)
+    Local $iGap = -10
+    Local $iTotalWidth = $iMainWidth + $iGap + $iSecondsWidth
+    Local $iTextX = $iX + Int(($iWidth - $iTotalWidth) / 2)
+    Local $iMainTextY = $iY + Render_ScaledOffset(12)
+    Local $iSmallTextY = $iMainTextY + Render_ScaledOffset(6)
+    Local $iHoursX = $iTextX
+    Local $iMinutesX = $iTextX + Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00", $iMainSize) - 5
+    Local $iSecondsX = $iTextX + $iMainWidth + $iGap
+
+    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_CHRONO], $iX, $iY, $iWidth, $iHeight)
+    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseMain, $iTextX, $iMainTextY, $iMainSize, 0xFF1F2D31, $iMainWidth + Render_ScaledOffset(1), $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseSeconds, $iSecondsX, $iSmallTextY, $iSmallSize, 0xFF1F2D31, $iSecondsWidth, $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sHours, $iHoursX, $iMainTextY, $iMainSize, 0xFF0EE5E3, Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00", $iMainSize) + Render_ScaledOffset(1), $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sMinutes, $iMinutesX, $iMainTextY, $iMainSize, 0xFF0EE5E3, Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00", $iMainSize) + Render_ScaledOffset(1), $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sSeconds, $iSecondsX, $iSmallTextY, $iSmallSize, 0xFF0EE5E3, $iSecondsWidth, $iHeight - Render_ScaledOffset(12))
 EndFunc
 
 Func Render_DrawTeacherHpChanges()
@@ -10118,10 +10258,12 @@ Func Save_EnsureSchema()
             "item_twinoide INTEGER NOT NULL, " & _
             "skill_unlocks TEXT NOT NULL, " & _
             "skill_hand TEXT NOT NULL DEFAULT '-1,-1,-1', " & _
-            "collectibles TEXT NOT NULL)")
+            "collectibles TEXT NOT NULL, " & _
+            "staff_room_deadline TEXT NOT NULL DEFAULT '')")
     Save_EnsureTeacherPillCountColumn()
     Save_EnsureTeacherSwapCooldownColumn()
     Save_EnsureTeacherDrinkTypeColumn()
+    Save_EnsureTeacherStaffRoomDeadlineColumn()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -10156,6 +10298,32 @@ Func Save_EnsureSchema()
             "hair_tint INTEGER NOT NULL, " & _
             "top_tint INTEGER NOT NULL)")
     Save_EnsureClassroomStudentEffectsColumn()
+EndFunc
+
+Func Save_EnsureTeacherStaffRoomDeadlineColumn()
+    Local $hQuery = 0
+    Local $aRow
+    Local $bHasColumn = False
+
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "staff_room_deadline" Then
+            $bHasColumn = True
+            ExitLoop
+        EndIf
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If Not $bHasColumn Then
+        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN staff_room_deadline TEXT NOT NULL DEFAULT ''")
+    EndIf
 EndFunc
 
 Func Save_EnsureTeacherDrinkTypeColumn()
@@ -10280,7 +10448,7 @@ EndFunc
 Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -10315,6 +10483,7 @@ Func Save_LoadTeacherState()
     Save_ParseIntList($aRow[15], $g_aProfSkillUnlocked, 7, 0)
     Save_ParseIntList($aRow[16], $g_aProfTurnSkills, 3, -1)
     Save_ParseIntList($aRow[17], $g_aProfCollectibles, 8, 0)
+    $g_sStaffRoomDeadline = String($aRow[18])
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
         Skills_ResetUnlockedDefaults()
@@ -10427,10 +10596,10 @@ Func Save_SaveTeacherState()
             $iTurnMaxToSave = $g_iSchoolTurnMaxBeforeStaffRoom
         EndIf
     EndIf
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline) VALUES (" & _
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int(Teacher_GetDrinkType()) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int($iTurnMaxToSave) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
 EndFunc
 
