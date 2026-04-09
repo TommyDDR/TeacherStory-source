@@ -1,6 +1,7 @@
 #pragma compile(Icon, icon.ico)
 
 #include <File.au3>
+#include <Date.au3>
 #include <GUIConstantsEx.au3>
 #include <GDIPlus.au3>
 #include <Misc.au3>
@@ -82,6 +83,7 @@ Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
 Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
 Global Const $TEACHER_REST_HEAL_AMOUNT = 4
 Global Const $JAMES_SPONGE_THROW_FRAME_MS = 120
+Global Const $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS = 2000
 Global Const $JAMES_SPONGE_TO_TARGET_MS = 180
 Global Const $JAMES_SPONGE_RETURN_MS = 420
 Global Const $JAMES_SPONGE_RETURN_ARC_HEIGHT = 20
@@ -103,6 +105,11 @@ Global Const $TEACHER_REST_DURATION_MS = 1000
 Global Const $TEACHER_CORRECT_HOLD_MS = 1000
 Global Const $TEACHER_SHARE_EXPERIENCE_HOLD_MS = 3000
 Global Const $TEACHER_SHARE_EXPERIENCE_GAIN = 4
+Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_MS = 350
+Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_Y = 40
+Global Const $TEACHER_GO_TO_CLASS_EXIT_X = 263
+Global Const $TEACHER_GO_TO_CLASS_EXIT_Y = 110
+Global Const $TEACHER_GO_TO_CLASS_FADE_OUT_MS = 420
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
@@ -113,6 +120,7 @@ Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_CENTER_X = 210
 Global Const $STAFF_ROOM_CENTER_Y = 124
+Global Const $STAFF_ROOM_CHRONO_DURATION_HOURS = 5
 Global Const $STAFF_ROOM_PROF_X = 200
 Global Const $STAFF_ROOM_PROF_Y = 170
 Global Const $STAFF_ROOM_REST_COUCH_X = 127
@@ -127,6 +135,8 @@ Global Const $STAFF_ROOM_SHARE_EXPERIENCE_X = 230
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_Y = 104
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X = 255
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y = 108
+Global Const $STAFF_ROOM_GO_TO_CLASS_X = 242
+Global Const $STAFF_ROOM_GO_TO_CLASS_Y = 118
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER = 10
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -6
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 2
@@ -236,6 +246,7 @@ Global Enum _
     $SCENE_SKULLY_FLIP, _
     $SCENE_VIDEOPROJECTEUR_ON, _
     $SCENE_VIDEOPROJECTEUR_ON_2, _
+    $SCENE_STAFF_ROOM_GO_TO_CLASS_USED, _
     $SCENE_MAX
 
 Global Enum _
@@ -338,6 +349,8 @@ Global Enum _
     $ASSET_HUD_LIFE, _
     $ASSET_HUD_TIME_TOP, _
     $ASSET_HUD_TIME_BOTTOM, _
+    $ASSET_HUD_CHRONO, _
+    $ASSET_HUD_ORANGE_BUTTON, _
     $ASSET_HUD_OVER, _
     $ASSET_PROF_BODY, _
     $ASSET_PROF_HAT, _
@@ -464,10 +477,12 @@ Global Const $TEACHER_SPECIAL_ANIM_DRINK = 3
 Global Const $TEACHER_SPECIAL_ANIM_REST = 4
 Global Const $TEACHER_SPECIAL_ANIM_CORRECT = 5
 Global Const $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE = 6
+Global Const $TEACHER_SPECIAL_ANIM_GO_TO_CLASS = 7
 Global Const $TEACHER_ACTION_PHASE_NONE = 0
 Global Const $TEACHER_ACTION_PHASE_MOVE_TO_TARGET = 1
 Global Const $TEACHER_ACTION_PHASE_HOLD = 2
 Global Const $TEACHER_ACTION_PHASE_MOVE_TO_EXIT = 3
+Global Const $TEACHER_ACTION_PHASE_FADE_OUT = 4
 
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
@@ -482,14 +497,21 @@ Global $g_aWallReflectionHeights[$ASSET_MAX]
 Global $g_aWallReflectionFlipAssets[$ASSET_MAX]
 Global $g_hFontFamily = 0
 Global $g_hSmallFontFamily = 0
+Global $g_hSmallFontCollection = 0
+Global $g_hDigitalFontCollection = 0
+Global $g_hDigitalFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
 Global $g_aSmallFonts[65]
+Global $g_aDigitalFonts[65]
+Global $g_sSmallFontInternalName = ""
+Global $g_sDigitalFontInternalName = ""
 Global $g_hJamesFlip = 0
 Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
 Global $g_iSchoolTurnElapsedBeforeStaffRoom = -1
 Global $g_iSchoolTurnMaxBeforeStaffRoom = -1
+Global $g_sStaffRoomDeadline = ""
 Global $g_aStudents[0][$STUDENT_MAX]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
@@ -570,6 +592,7 @@ Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
 Global $g_hHudSkillAddGlowSoftBitmap = 0
 Global $g_hHudSkillAddGlowStrongBitmap = 0
+Global $g_hHudOrangeButtonGlowBitmap = 0
 Global $g_aHudGlowKernelSoft[0][6]
 Global $g_aHudGlowKernelStrong[0][6]
 Global $g_aJamesGlowBitmap[36][$JAMES_GLOW_MAX_FRAMES]
@@ -735,6 +758,7 @@ Func Scene_CreateState()
     $tState[$SCENE_SKULLY_FLIP] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON_2] = False
+    $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
     Scene_ApplySchoolLayout($tState, $tState[$SCENE_ACTIVE_CLASSROOM])
     Return $tState
 EndFunc
@@ -773,6 +797,7 @@ Func Scene_ApplyStaffRoomLayout(ByRef $tState)
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 1
     $tState[$SCENE_SELECTION_MODE] = 0
+    $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
 EndFunc
 
 Func Scene_IsSchool()
@@ -781,6 +806,40 @@ EndFunc
 
 Func Scene_IsStaffRoom()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func StaffRoom_StartChrono()
+    $g_sStaffRoomDeadline = _DateAdd("h", $STAFF_ROOM_CHRONO_DURATION_HOURS, _NowCalc())
+EndFunc
+
+Func StaffRoom_GetRemainingSeconds()
+    If $g_sStaffRoomDeadline = "" Then
+        Return 0
+    EndIf
+
+    Local $iRemaining = _DateDiff("s", _NowCalc(), $g_sStaffRoomDeadline)
+    If $iRemaining < 0 Then
+        $iRemaining = 0
+    EndIf
+    Return $iRemaining
+EndFunc
+
+Func StaffRoom_HasActiveChrono()
+    Return ($g_sStaffRoomDeadline <> "" And StaffRoom_GetRemainingSeconds() > 0)
+EndFunc
+
+Func StaffRoom_EnsureChronoStarted()
+    If Not StaffRoom_HasActiveChrono() Then
+        StaffRoom_StartChrono()
+    EndIf
+EndFunc
+
+Func StaffRoom_FormatRemainingTime()
+    Local $iRemaining = StaffRoom_GetRemainingSeconds()
+    Local $iHours = Int($iRemaining / 3600)
+    Local $iMinutes = Int(Mod($iRemaining, 3600) / 60)
+    Local $iSeconds = Mod($iRemaining, 60)
+    Return StringFormat("%02d:%02d:%02d", $iHours, $iMinutes, $iSeconds)
 EndFunc
 
 Func StaffRoom_GetSkillAsset($iIndex)
@@ -868,6 +927,7 @@ Func Scene_SetActiveScene($iSceneType)
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
             $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
             Student_CaptureBeatenLastCourse()
+            StaffRoom_EnsureChronoStarted()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case Else
             Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
@@ -1017,9 +1077,13 @@ Func Render_CreateTargets()
     Render_CreateHudCache()
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
-    $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("small")
+    $g_hSmallFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1893_small.ttf", $g_hSmallFontCollection, $g_sSmallFontInternalName, "small")
     If $g_hSmallFontFamily = 0 Then
         $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    EndIf
+    $g_hDigitalFontFamily = Render_CreatePrivateFontFamily("assets/fonts/537_DS-Digital.ttf", $g_hDigitalFontCollection, $g_sDigitalFontInternalName, "DS-Digital")
+    If $g_hDigitalFontFamily = 0 Then
+        $g_hDigitalFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     EndIf
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
 EndFunc
@@ -1183,6 +1247,10 @@ Func Render_DisposeHudEffectCaches()
     If $g_hHudSkillAddGlowStrongBitmap <> 0 Then
         _GDIPlus_BitmapDispose($g_hHudSkillAddGlowStrongBitmap)
         $g_hHudSkillAddGlowStrongBitmap = 0
+    EndIf
+    If $g_hHudOrangeButtonGlowBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hHudOrangeButtonGlowBitmap)
+        $g_hHudOrangeButtonGlowBitmap = 0
     EndIf
 EndFunc
 
@@ -1375,6 +1443,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
     $g_aAssets[$ASSET_HUD_TIME_BOTTOM] = Render_LoadImage("assets/images/hud/hudTime2.png")
+    $g_aAssets[$ASSET_HUD_CHRONO] = Render_LoadImage("assets/images/hud/chrono.png")
+    $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = Render_LoadImage("assets/images/hud/orange_button.png")
     $g_aAssets[$ASSET_HUD_OVER] = Render_LoadImage("assets/images/hud/hudOver.png")
     $g_aAssets[$ASSET_PROF_BODY] = Render_LoadImage("assets/images/james/james.png")
     If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then
@@ -1723,6 +1793,58 @@ Func Render_GetSmallFont($iSize)
     Return $g_aSmallFonts[$iSize]
 EndFunc
 
+Func Render_GetDigitalFont($iSize)
+    If $g_hDigitalFontFamily = 0 Then
+        Return Render_GetFont($iSize)
+    EndIf
+    $iSize = Int($iSize)
+    If $iSize < 1 Then
+        $iSize = 1
+    EndIf
+    If $iSize >= UBound($g_aDigitalFonts) Then
+        Return _GDIPlus_FontCreate($g_hDigitalFontFamily, $iSize, 0)
+    EndIf
+    If $g_aDigitalFonts[$iSize] = 0 Then
+        $g_aDigitalFonts[$iSize] = _GDIPlus_FontCreate($g_hDigitalFontFamily, $iSize, 0)
+    EndIf
+    Return $g_aDigitalFonts[$iSize]
+EndFunc
+
+Func Render_CreatePrivateFontFamily($sRelativeFontPath, ByRef $hFontCollection, ByRef $sFontInternalName, $sFallbackFamilyName = "")
+    If $hFontCollection <> 0 Then
+        _GDIPlus_FontPrivateCollectionDispose($hFontCollection)
+        $hFontCollection = 0
+    EndIf
+
+    $sFontInternalName = ""
+
+    Local $sFontPath = Game_ProjectPath($sRelativeFontPath)
+    If Not FileExists($sFontPath) Then
+        Return 0
+    EndIf
+
+    $sFontInternalName = _WinAPI_GetFontResourceInfo($sFontPath, Default, 1)
+    If $sFontInternalName = "" Then
+        $sFontInternalName = $sFallbackFamilyName
+    EndIf
+
+    $hFontCollection = _GDIPlus_FontPrivateCreateCollection()
+    If $hFontCollection = 0 Then
+        Return 0
+    EndIf
+
+    _GDIPlus_FontPrivateAddFont($hFontCollection, $sFontPath)
+
+    Local $hFontFamily = 0
+    If $sFontInternalName <> "" Then
+        $hFontFamily = _GDIPlus_FontFamilyCreateFromCollection($sFontInternalName, $hFontCollection)
+    EndIf
+    If $hFontFamily = 0 And $sFallbackFamilyName <> "" And $sFallbackFamilyName <> $sFontInternalName Then
+        $hFontFamily = _GDIPlus_FontFamilyCreateFromCollection($sFallbackFamilyName, $hFontCollection)
+    EndIf
+    Return $hFontFamily
+EndFunc
+
 Func Render_MeasureSmallText($hGraphics, $sText, $iSize)
     If $g_hStringFormat = 0 Then
         Return SetError(1, 0, 0)
@@ -1825,6 +1947,49 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
 
     _GDIPlus_GraphicsDispose($hBitmapGraphics)
     _GDIPlus_BitmapDispose($hBitmap)
+EndFunc
+
+Func Render_DrawDigitalTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
+    If $g_hStringFormat = 0 Then
+        Return
+    EndIf
+    Local $hFont = Render_GetDigitalFont($iSize)
+    If $hFont = 0 Then
+        Return
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iLayoutWidth, $iLayoutHeight)
+
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
+
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sText, $iRightX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
+    Local $iTextWidth = Render_MeasureDigitalTextWidth($hGraphics, $sText, $iSize)
+    Local $iDrawX = $iRightX - $iTextWidth
+    If $iLayoutWidth < $iTextWidth Then
+        $iLayoutWidth = $iTextWidth
+    EndIf
+    Render_DrawDigitalTextOnGraphics($hGraphics, $sText, $iDrawX, $iY, $iSize, $iColor, $iLayoutWidth, $iLayoutHeight)
+EndFunc
+
+Func Render_MeasureDigitalTextWidth($hGraphics, $sText, $iSize)
+    If $g_hStringFormat = 0 Then
+        Return 0
+    EndIf
+    Local $hFont = Render_GetDigitalFont($iSize)
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    If @error Or Not IsArray($aInfo) Then
+        Return 0
+    EndIf
+
+    Return Int(DllStructGetData($aInfo[0], "Width"))
 EndFunc
 
 Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
@@ -2682,6 +2847,32 @@ Func Render_CreateHudGlowBitmapForAsset($iAsset, $bSelected = False, $iWidth = -
     Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
+EndFunc
+
+Func Render_CreateHudOrangeButtonGlowBitmap()
+    If $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = 0 Then
+        Return 0
+    EndIf
+
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_ORANGE_BUTTON))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_ORANGE_BUTTON))
+    Local $hSourceBitmap = Render_CreateHudFittedAssetBitmap($ASSET_HUD_ORANGE_BUTTON, $iWidth, $iHeight)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $aKernelOffsets = Render_BuildGlowKernelOffsets(1, 0xFFFFFF, True)
+    Local $iPadding = Render_GetGlowKernelPadding($aKernelOffsets)
+    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
+    _GDIPlus_BitmapDispose($hSourceBitmap)
+    Return $hGlowBitmap
+EndFunc
+
+Func Render_GetHudOrangeButtonGlowAsset()
+    If $g_hHudOrangeButtonGlowBitmap = 0 Then
+        $g_hHudOrangeButtonGlowBitmap = Render_CreateHudOrangeButtonGlowBitmap()
+    EndIf
+    Return $g_hHudOrangeButtonGlowBitmap
 EndFunc
 
 Func Render_GetGlowKernelPadding(ByRef $aKernelOffsets)
@@ -4211,6 +4402,10 @@ Func Scene_GetTableWorldY($iTableIndex)
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
+    If Scene_HandleStaffRoomGoToClassButtonClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -4647,10 +4842,10 @@ Func Teacher_AnimateHpChange($iDelta)
     $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset(18)
     $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset(8)
     If $iDelta > 0 Then
-        $g_aTeacherHpChanges[$iBase][8] = "+" & Abs($iDelta) & "HP"
+        $g_aTeacherHpChanges[$iBase][8] = "+" & Abs($iDelta)
         $g_aTeacherHpChanges[$iBase][9] = 0xFF8080
     Else
-        $g_aTeacherHpChanges[$iBase][8] = "-" & Abs($iDelta) & "HP"
+        $g_aTeacherHpChanges[$iBase][8] = "-" & Abs($iDelta)
         $g_aTeacherHpChanges[$iBase][9] = 0xFF5C5C
     EndIf
 EndFunc
@@ -5442,6 +5637,9 @@ Func Teacher_Update()
 
     $g_tScene[$SCENE_PROF_X] += $fMoveX
     $g_tScene[$SCENE_PROF_Y] += $fMoveY
+    If($fMoveX <> 0 Or $fMoveY <> 0) Then
+        ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & @CRLF)
+    EndIf
 
     If $g_tScene[$SCENE_PROF_X] < 0 Then
         $g_tScene[$SCENE_PROF_X] = 0
@@ -5600,6 +5798,29 @@ Func Teacher_StartShareExperienceAction()
     $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_SHARE_EXPERIENCE_X
     $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_SHARE_EXPERIENCE_Y
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
+    Return True
+EndFunc
+
+Func Teacher_StartGoToClassAction()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+        Return False
+    EndIf
+
+    Hud_ClearSelection()
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_GO_TO_CLASS_X
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_GO_TO_CLASS_Y
+    $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
     Return True
@@ -5784,6 +6005,28 @@ Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
     Return Teacher_StartShareExperienceAction()
 EndFunc
 
+Func Scene_HandleStaffRoomGoToClassButtonClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+        Return False
+    EndIf
+    If $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = 0 Then
+        Return False
+    EndIf
+
+    Local $iButtonX = Render_ScaledOffset(2)
+    Local $iButtonY = Render_ScaledOffset(2)
+    Local $iButtonWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_ORANGE_BUTTON))
+    Local $iButtonHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_ORANGE_BUTTON))
+    If $iMouseX < $iButtonX Or $iMouseX > ($iButtonX + $iButtonWidth) Or $iMouseY < $iButtonY Or $iMouseY > ($iButtonY + $iButtonHeight) Then
+        Return False
+    EndIf
+
+    Return Teacher_StartGoToClassAction()
+EndFunc
+
 Func Teacher_UpdateSpecialAnimation()
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE Then
         Return False
@@ -5955,6 +6198,72 @@ Func Teacher_UpdateSpecialAnimation()
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
                         Scene_AdjustTurnElapsed(1)
                         Teacher_StopSpecialAnimation()
+                    EndIf
+                    Return True
+            EndSwitch
+
+        Case $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
+            Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
+                Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
+                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                        $g_tScene[$SCENE_PROF_FLIP_X] = False
+                        Teacher_SetAnimation($JAMES_ANIM_THROW)
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_HOLD
+                    Local $iElapsedMs = 0
+                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
+                        $iElapsedMs = Int(TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]))
+                    EndIf
+                    Local $iFrameCount = Teacher_GetAnimationFrameCount($JAMES_ANIM_THROW)
+                    If $iFrameCount < 1 Then
+                        $iFrameCount = 1
+                    EndIf
+                    Local $iLastFrameIndex = $iFrameCount - 1
+                    Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
+                    Local $iFrame = 0
+                    If $iElapsedMs >= $iLastFrameStartMs Then
+                        $iFrame = $iLastFrameIndex
+                    Else
+                        $iFrame = Int($iElapsedMs / $JAMES_SPONGE_THROW_FRAME_MS)
+                    EndIf
+
+                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                    $g_tScene[$SCENE_PROF_FLIP_X] = False
+                    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
+                    $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+
+                    If $iElapsedMs >= ($iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS) Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+                        $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $TEACHER_GO_TO_CLASS_EXIT_X
+                        $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $TEACHER_GO_TO_CLASS_EXIT_Y
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
+                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_FADE_OUT
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
+                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                        $g_tScene[$SCENE_PROF_FLIP_X] = False
+                        Teacher_SetAnimation($JAMES_ANIM_IDLE)
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_FADE_OUT
+                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                    $g_tScene[$SCENE_PROF_FLIP_X] = False
+                    Teacher_SetAnimation($JAMES_ANIM_IDLE)
+                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_GO_TO_CLASS_FADE_OUT_MS Then
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+                        Teacher_StopSpecialAnimation()
+                        Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
                     EndIf
                     Return True
             EndSwitch
@@ -6184,6 +6493,112 @@ Func Render_DrawScene()
     Render_DrawTeacher()
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
+    Render_DrawStaffRoomChrono()
+EndFunc
+
+Func Render_DrawStaffRoomChrono()
+    If Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+    If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
+        Return
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+        Return
+    EndIf
+    If $g_aAssets[$ASSET_HUD_CHRONO] = 0 Or $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = 0 Then
+        Return
+    EndIf
+
+    Local $iX = -2
+    Local $iMainSize = 30
+    Local $iSmallSize = 20
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_CHRONO))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_CHRONO))
+    Local $iButtonWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_ORANGE_BUTTON))
+    Local $iButtonHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_ORANGE_BUTTON))
+    Local $iButtonX = Render_ScaledOffset(2)
+    Local $iButtonY = Render_ScaledOffset(2)
+    Local $iY = $iButtonY + $iButtonHeight
+    Local $sTime = StaffRoom_FormatRemainingTime()
+    Local $sBaseMain = "00:00"
+    Local $sBaseSeconds = "00"
+    Local $sHourTens = StringMid($sTime, 1, 1)
+    Local $sHourUnits = StringMid($sTime, 2, 1)
+    Local $sMinuteTens = StringMid($sTime, 4, 1)
+    Local $sMinuteUnits = StringMid($sTime, 5, 1)
+    Local $sSecondTens = StringMid($sTime, 7, 1)
+    Local $sSecondUnits = StringMid($sTime, 8, 1)
+    Local $iMainWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseMain, $iMainSize)
+    Local $iSecondsWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseSeconds, $iSmallSize)
+    Local $iMainDigitWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "0", $iMainSize)
+    Local $iSmallDigitWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "0", $iSmallSize)
+    Local $iGap = -10
+    Local $iTotalWidth = $iMainWidth + $iGap + $iSecondsWidth
+    Local $iTextX = $iX + Int(($iWidth - $iTotalWidth) / 2)
+    Local $iMainTextY = $iY + Render_ScaledOffset(12)
+    Local $iSmallTextY = $iMainTextY + Render_ScaledOffset(6)
+    Local $iSecondsX = $iTextX + $iMainWidth + $iGap
+    Local $iHoursTensRight = $iTextX + $iMainDigitWidth
+    Local $iHoursUnitsRight = $iTextX + Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00", $iMainSize) - 1
+    Local $iMinutesTensRight = $iTextX + Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00:0", $iMainSize) - 2
+    Local $iMinutesUnitsRight = $iTextX + Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00:00", $iMainSize) - 3
+    Local $iSecondsTensRight = $iSecondsX + $iSmallDigitWidth + 1
+    Local $iSecondsUnitsRight = $iSecondsTensRight + $iSmallDigitWidth/2 + 2
+    Local $sButtonText = "Aller en cours"
+    Local $iButtonTextSize = 2
+    Local $aButtonTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextSize)
+    Local $iButtonTextWidth = 0
+    Local $iButtonTextHeight = 0
+    Local $fHudAlpha = 1.0
+    Local $iHudOffsetY = 0
+    If IsArray($aButtonTextMeasure) Then
+        $iButtonTextWidth = $aButtonTextMeasure[0]
+        $iButtonTextHeight = $aButtonTextMeasure[1]
+    EndIf
+
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET Then
+        Local $fHudExitRatio = TimerDiff($g_hTeacherSpecialAnimTimer) / $TEACHER_GO_TO_CLASS_HUD_EXIT_MS
+        If $fHudExitRatio < 0 Then
+            $fHudExitRatio = 0
+        ElseIf $fHudExitRatio > 1 Then
+            $fHudExitRatio = 1
+        EndIf
+        $iHudOffsetY = -Int(Render_ScaledOffset($TEACHER_GO_TO_CLASS_HUD_EXIT_Y) * $fHudExitRatio)
+        $fHudAlpha = 1 - $fHudExitRatio
+    EndIf
+
+    $iButtonY += $iHudOffsetY
+    $iY += $iHudOffsetY
+    $iMainTextY += $iHudOffsetY
+    $iSmallTextY += $iHudOffsetY
+    Local $bButtonHovered = ($g_tEngine[$ENGINE_MOUSE_X] >= $iButtonX And $g_tEngine[$ENGINE_MOUSE_X] <= ($iButtonX + $iButtonWidth) And _
+            $g_tEngine[$ENGINE_MOUSE_Y] >= $iButtonY And $g_tEngine[$ENGINE_MOUSE_Y] <= ($iButtonY + $iButtonHeight))
+    Local $iAlphaByte = Int(255 * $fHudAlpha)
+    If $iAlphaByte < 0 Then
+        $iAlphaByte = 0
+    ElseIf $iAlphaByte > 255 Then
+        $iAlphaByte = 255
+    EndIf
+
+    If $bButtonHovered And $fHudAlpha > 0.01 Then
+        Render_DrawScreenGlowBitmapToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetHudOrangeButtonGlowAsset(), $iButtonX, $iButtonY, $iButtonWidth, $iButtonHeight)
+    EndIf
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_ORANGE_BUTTON], $iButtonX, $iButtonY, $iButtonWidth, $iButtonHeight, $fHudAlpha)
+    If $iButtonTextWidth > 0 And $iButtonTextHeight > 0 Then
+        Local $iButtonTextX = $iButtonX + Int(($iButtonWidth - $iButtonTextWidth) / 2)
+        Local $iButtonTextY = $iButtonY + Int(($iButtonHeight - $iButtonTextHeight) / 2) - Render_ScaledOffset(1)
+        Render_DrawSmallTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextX, $iButtonTextY, $iButtonTextSize, BitOR(BitShift($iAlphaByte, -24), 0x00FFFFFF), $iButtonTextWidth, $iButtonTextHeight)
+    EndIf
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_CHRONO], $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
+    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseMain, $iTextX, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x001F2D31), $iMainWidth + Render_ScaledOffset(1), $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseSeconds, $iSecondsX, $iSmallTextY, $iSmallSize, BitOR(BitShift($iAlphaByte, -24), 0x001F2D31), $iSecondsWidth + Render_ScaledOffset(1), $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sHourTens, $iHoursTensRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sHourUnits, $iHoursUnitsRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sMinuteTens, $iMinutesTensRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sMinuteUnits, $iMinutesUnitsRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sSecondTens, $iSecondsTensRight, $iSmallTextY, $iSmallSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iSmallDigitWidth, $iHeight - Render_ScaledOffset(12))
+    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sSecondUnits, $iSecondsUnitsRight, $iSmallTextY, $iSmallSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iSmallDigitWidth, $iHeight - Render_ScaledOffset(12))
 EndFunc
 
 Func Render_DrawTeacherHpChanges()
@@ -6244,10 +6659,10 @@ Func Render_DrawTeacherHpChanges()
         Local $sText = String($g_aTeacherHpChanges[$i][8])
         Local $iRgb = $g_aTeacherHpChanges[$i][9]
         If $sText = "" Then
-            $sText = "-" & $g_aTeacherHpChanges[$i][2] & "HP"
+            $sText = "-" & $g_aTeacherHpChanges[$i][2]
             $iRgb = 0xFF5C5C
             If $g_aTeacherHpChanges[$i][5] = $TEACHER_HP_CHANGE_TYPE_GAIN Then
-                $sText = "+" & $g_aTeacherHpChanges[$i][2] & "HP"
+                $sText = "+" & $g_aTeacherHpChanges[$i][2]
                 $iRgb = 0xFF8080
             EndIf
         EndIf
@@ -6257,7 +6672,7 @@ Func Render_DrawTeacherHpChanges()
 
         Local $iOutlineOffset = 1
         Local $iDrawY = Int($fY)
-        Local $iSmallFontSize = 1
+        Local $iSmallFontSize = 2
         Local $aSmallTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iSmallFontSize)
         Local $iTextWidth = Render_NormalizeFontSize($iSmallFontSize)
         If IsArray($aSmallTextMeasure) Then
@@ -7615,10 +8030,19 @@ EndFunc
 Func Render_DrawTeacher()
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X])
+    Local $fAlpha = 1.0
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_FADE_OUT And $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
+        $fAlpha = 1 - (TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) / $TEACHER_GO_TO_CLASS_FADE_OUT_MS)
+        If $fAlpha < 0 Then
+            $fAlpha = 0
+        ElseIf $fAlpha > 1 Then
+            $fAlpha = 1
+        EndIf
+    EndIf
+    Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
 EndFunc
 
-Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = False)
+Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = False, $fAlpha = 1.0)
     If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
         Return
     EndIf
@@ -7656,7 +8080,17 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         EndIf
     EndIf
 
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+    Else
+        Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+        If $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $hAttributes)
+            _GDIPlus_ImageAttributesDispose($hAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+        EndIf
+    EndIf
     Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
 EndFunc
 
@@ -9241,6 +9675,47 @@ Func Render_DrawHudSlotGlowToGraphics($hGraphics, $iType, $iIndex, $iHudY, $iLif
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
 EndFunc
 
+Func Render_DrawScreenGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iX, $iY, $iWidth, $iHeight)
+    If $hGraphics = 0 Or $hGlowBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $iGlowWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
+    Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
+    If $iGlowWidth < 1 Or $iGlowHeight < 1 Then
+        Return
+    EndIf
+
+    Local $iGlowX = $iX - Int(($iGlowWidth - $iWidth) / 2)
+    Local $iGlowY = $iY - Int(($iGlowHeight - $iHeight) / 2)
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
+EndFunc
+
+Func Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight, $fAlpha = 1.0)
+    If $hGraphics = 0 Or $hImage = 0 Then
+        Return
+    EndIf
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight)
+        Return
+    EndIf
+
+    Local $iSrcWidth = _GDIPlus_ImageGetWidth($hImage)
+    Local $iSrcHeight = _GDIPlus_ImageGetHeight($hImage)
+    If $iSrcWidth < 1 Or $iSrcHeight < 1 Then
+        Return
+    EndIf
+
+    Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+    If $hAttributes = 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, 0, 0, $iSrcWidth, $iSrcHeight, $iX, $iY, $iWidth, $iHeight, $hAttributes)
+    _GDIPlus_ImageAttributesDispose($hAttributes)
+EndFunc
+
 Func Render_DrawHudCounters($iHudY)
     Render_DrawHudCountersToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
 EndFunc
@@ -10118,10 +10593,12 @@ Func Save_EnsureSchema()
             "item_twinoide INTEGER NOT NULL, " & _
             "skill_unlocks TEXT NOT NULL, " & _
             "skill_hand TEXT NOT NULL DEFAULT '-1,-1,-1', " & _
-            "collectibles TEXT NOT NULL)")
+            "collectibles TEXT NOT NULL, " & _
+            "staff_room_deadline TEXT NOT NULL DEFAULT '')")
     Save_EnsureTeacherPillCountColumn()
     Save_EnsureTeacherSwapCooldownColumn()
     Save_EnsureTeacherDrinkTypeColumn()
+    Save_EnsureTeacherStaffRoomDeadlineColumn()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -10156,6 +10633,32 @@ Func Save_EnsureSchema()
             "hair_tint INTEGER NOT NULL, " & _
             "top_tint INTEGER NOT NULL)")
     Save_EnsureClassroomStudentEffectsColumn()
+EndFunc
+
+Func Save_EnsureTeacherStaffRoomDeadlineColumn()
+    Local $hQuery = 0
+    Local $aRow
+    Local $bHasColumn = False
+
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "staff_room_deadline" Then
+            $bHasColumn = True
+            ExitLoop
+        EndIf
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If Not $bHasColumn Then
+        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN staff_room_deadline TEXT NOT NULL DEFAULT ''")
+    EndIf
 EndFunc
 
 Func Save_EnsureTeacherDrinkTypeColumn()
@@ -10280,7 +10783,7 @@ EndFunc
 Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -10315,6 +10818,7 @@ Func Save_LoadTeacherState()
     Save_ParseIntList($aRow[15], $g_aProfSkillUnlocked, 7, 0)
     Save_ParseIntList($aRow[16], $g_aProfTurnSkills, 3, -1)
     Save_ParseIntList($aRow[17], $g_aProfCollectibles, 8, 0)
+    $g_sStaffRoomDeadline = String($aRow[18])
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
         Skills_ResetUnlockedDefaults()
@@ -10427,10 +10931,10 @@ Func Save_SaveTeacherState()
             $iTurnMaxToSave = $g_iSchoolTurnMaxBeforeStaffRoom
         EndIf
     EndIf
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles) VALUES (" & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline) VALUES (" & _
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int(Teacher_GetDrinkType()) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int($iTurnMaxToSave) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ")"
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
 EndFunc
 
@@ -10518,11 +11022,33 @@ Func Game_Shutdown()
             _GDIPlus_FontDispose($g_aFonts[$i])
         EndIf
     Next
+    For $i = 0 To UBound($g_aSmallFonts) - 1
+        If $g_aSmallFonts[$i] <> 0 Then
+            _GDIPlus_FontDispose($g_aSmallFonts[$i])
+        EndIf
+    Next
+    For $i = 0 To UBound($g_aDigitalFonts) - 1
+        If $g_aDigitalFonts[$i] <> 0 Then
+            _GDIPlus_FontDispose($g_aDigitalFonts[$i])
+        EndIf
+    Next
     If $g_hStringFormat <> 0 Then
         _GDIPlus_StringFormatDispose($g_hStringFormat)
     EndIf
     If $g_hFontFamily <> 0 Then
         _GDIPlus_FontFamilyDispose($g_hFontFamily)
+    EndIf
+    If $g_hSmallFontFamily <> 0 Then
+        _GDIPlus_FontFamilyDispose($g_hSmallFontFamily)
+    EndIf
+    If $g_hSmallFontCollection <> 0 Then
+        _GDIPlus_FontPrivateCollectionDispose($g_hSmallFontCollection)
+    EndIf
+    If $g_hDigitalFontFamily <> 0 Then
+        _GDIPlus_FontFamilyDispose($g_hDigitalFontFamily)
+    EndIf
+    If $g_hDigitalFontCollection <> 0 Then
+        _GDIPlus_FontPrivateCollectionDispose($g_hDigitalFontCollection)
     EndIf
     If $g_hJamesFlip <> 0 Then
         _GDIPlus_ImageDispose($g_hJamesFlip)
