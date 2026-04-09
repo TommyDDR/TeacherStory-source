@@ -29,3 +29,6 @@ cache/
 # Python cache if helper scripts appear later
 __pycache__/
 *.pyc
+
+# Autre
+docs/swf_extracted
