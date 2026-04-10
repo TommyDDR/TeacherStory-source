@@ -1,0 +1,418 @@
+Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
+    Local $iStaffRoomGlowPulseMs = 80
+    Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD)
+    Local $bCanGlowRest = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0)
+    Local $bCanGlowCorrect = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1)
+    Local $bCanGlowShare = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 2)
+    Local $iChairWorldX = $STAFF_ROOM_RENDER_X + 159
+    Local $iChairWorldY = $STAFF_ROOM_RENDER_Y + 28
+
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET Then
+        Local $fDeltaX = $STAFF_ROOM_SHARE_EXPERIENCE_X - $g_tScene[$SCENE_PROF_X]
+        Local $fDeltaY = $STAFF_ROOM_SHARE_EXPERIENCE_Y - $g_tScene[$SCENE_PROF_Y]
+        Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
+        If $fDistance < $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER Then
+            Local $fPushRatio = 1 - ($fDistance / $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER)
+            Local $fChairPushX = 0
+            Local $fChairPushY = 0
+            If $fPushRatio < 0 Then
+                $fPushRatio = 0
+            ElseIf $fPushRatio > 1 Then
+                $fPushRatio = 1
+            EndIf
+            $fChairPushX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X * $fPushRatio
+            $fChairPushY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y * $fPushRatio
+            If $fChairPushX >= 0 Then
+                $iChairWorldX += Int($fChairPushX + 0.5)
+            Else
+                $iChairWorldX += Int($fChairPushX - 0.5)
+            EndIf
+            If $fChairPushY >= 0 Then
+                $iChairWorldY += Int($fChairPushY + 0.5)
+            Else
+                $iChairWorldY += Int($fChairPushY - 0.5)
+            EndIf
+        EndIf
+    EndIf
+
+    If $bCanGlowShare And Not $bSharingExperience Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iStaffRoomGlowPulseMs)
+    EndIf
+    If $bCanGlowRest Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs)
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
+    If $bSharingExperience Then
+        Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
+    Else
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61)
+EndFunc
+
+Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)
+    Local $iScreenAsset = $ASSET_SCREEN_1
+    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
+        If Mod(Int(TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) / 140), 2) = 1 Then
+            $iScreenAsset = $ASSET_SCREEN_2
+        EndIf
+    EndIf
+    If $g_aAssets[$iScreenAsset] = 0 Then
+        Return
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $iScreenAsset, $iWorldX, $iWorldY - 1)
+EndFunc
+
+Func Render_DrawStaffRoomDoorToGraphics($hGraphics)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Local $iDoorX = $STAFF_ROOM_RENDER_X + 198
+    Local $iDoorY = $STAFF_ROOM_RENDER_Y + 28
+    Local $iDoorAsset = $ASSET_DOOR_CLOSE_FLIP
+    If $g_bStaffRoomDoorOpen Then
+        $iDoorAsset = $ASSET_DOOR_OPEN_FLIP
+        $iDoorX += Render_GetAssetWidth($ASSET_DOOR_CLOSE_FLIP) - Render_GetAssetWidth($ASSET_DOOR_OPEN_FLIP) / 2 + 1
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $iDoorAsset, $iDoorX, $iDoorY)
+EndFunc
+
+Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iCouchWorldX = $STAFF_ROOM_RENDER_X + 39
+    Local $iCouchWorldY = $STAFF_ROOM_RENDER_Y + 54
+    Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_CANAPE2_FLIP))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_CANAPE2_FLIP))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartRestAction()
+EndFunc
+
+Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iPaperWorldX = $STAFF_ROOM_RENDER_X + 109
+    Local $iPaperWorldY = $STAFF_ROOM_RENDER_Y + 59
+    Local $iScreenX = Render_WorldToScreenX($iPaperWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iPaperWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_PAPER_1))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_PAPER_1))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartCorrectCopiesAction()
+EndFunc
+
+Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iComputerWorldX = $STAFF_ROOM_RENDER_X + 166
+    Local $iComputerWorldY = $STAFF_ROOM_RENDER_Y + 18
+    Local $iScreenX = Render_WorldToScreenX($iComputerWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iComputerWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_ORDI))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ORDI))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartShareExperienceAction()
+EndFunc
+
+Func Scene_HandleStaffRoomGoToClassButtonClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iButtonWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_ORANGE_BUTTON))
+    Local $iButtonHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_ORANGE_BUTTON))
+    Local $iButtonX = Render_ScaledOffset(2)
+    Local $iButtonY = Render_ScaledOffset(2)
+    If $iMouseX < $iButtonX Or $iMouseX > $iButtonX + $iButtonWidth Or $iMouseY < $iButtonY Or $iMouseY > $iButtonY + $iButtonHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartGoToClassAction()
+EndFunc
+
+Func Render_DrawStaffRoomChrono()
+    If Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+    If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
+        Return
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+        Return
+    EndIf
+    If $g_aAssets[$ASSET_HUD_CHRONO] = 0 Or $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = 0 Then
+        Return
+    EndIf
+    Local $iX = -2
+    Local $iMainSize = 30
+    Local $iSmallSize = 20
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_CHRONO))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_CHRONO))
+    Local $iButtonWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_ORANGE_BUTTON))
+    Local $iButtonHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_ORANGE_BUTTON))
+    Local $iButtonX = Render_ScaledOffset(2)
+    Local $iButtonY = Render_ScaledOffset(2)
+    Local $iY = $iButtonY + $iButtonHeight
+    Local $sTime = StaffRoom_FormatRemainingTime()
+    Local $sButtonText = "Aller en cours"
+    Local $iButtonTextSize = 2
+    Local $aButtonTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextSize)
+    Local $iButtonTextWidth = 0
+    Local $iButtonTextHeight = 0
+    Local $fHudAlpha = 1.0
+    Local $iHudOffsetY = 0
+    If IsArray($aButtonTextMeasure) Then
+        $iButtonTextWidth = $aButtonTextMeasure[0]
+        $iButtonTextHeight = $aButtonTextMeasure[1]
+    EndIf
+
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET Then
+        Local $fHudExitRatio = TimerDiff($g_hTeacherSpecialAnimTimer) / $TEACHER_GO_TO_CLASS_HUD_EXIT_MS
+        If $fHudExitRatio < 0 Then
+            $fHudExitRatio = 0
+        ElseIf $fHudExitRatio > 1 Then
+            $fHudExitRatio = 1
+        EndIf
+        $iHudOffsetY = -Int(Render_ScaledOffset($TEACHER_GO_TO_CLASS_HUD_EXIT_Y) * $fHudExitRatio)
+        $fHudAlpha = 1 - $fHudExitRatio
+    EndIf
+
+    $iButtonY += $iHudOffsetY
+    $iY += $iHudOffsetY
+    Local $bButtonHovered = ($g_tEngine[$ENGINE_MOUSE_X] >= $iButtonX And $g_tEngine[$ENGINE_MOUSE_X] <= ($iButtonX + $iButtonWidth) And _
+            $g_tEngine[$ENGINE_MOUSE_Y] >= $iButtonY And $g_tEngine[$ENGINE_MOUSE_Y] <= ($iButtonY + $iButtonHeight))
+    Local $iAlphaByte = Int(255 * $fHudAlpha)
+    If $iAlphaByte < 0 Then
+        $iAlphaByte = 0
+    ElseIf $iAlphaByte > 255 Then
+        $iAlphaByte = 255
+    EndIf
+
+    If $bButtonHovered And $fHudAlpha > 0.01 Then
+        Render_DrawScreenGlowBitmapToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetHudOrangeButtonGlowAsset(), $iButtonX, $iButtonY, $iButtonWidth, $iButtonHeight)
+    EndIf
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_ORANGE_BUTTON], $iButtonX, $iButtonY, $iButtonWidth, $iButtonHeight, $fHudAlpha)
+    If $iButtonTextWidth > 0 And $iButtonTextHeight > 0 Then
+        Local $iButtonTextX = $iButtonX + Int(($iButtonWidth - $iButtonTextWidth) / 2)
+        Local $iButtonTextY = $iButtonY + Int(($iButtonHeight - $iButtonTextHeight) / 2) - Render_ScaledOffset(1)
+        Render_DrawSmallTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextX, $iButtonTextY, $iButtonTextSize, BitOR(BitShift($iAlphaByte, -24), 0x00FFFFFF), $iButtonTextWidth, $iButtonTextHeight)
+    EndIf
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_CHRONO], $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
+    Render_EnsureStaffRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hStaffRoomChronoTextBitmap, $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
+EndFunc
+
+Func Render_DrawStaffRoomToGraphics($hGraphics)
+    Local $hBG = Render_CreateSolidBrush(0xFF353973)
+
+    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HORLOGE, $STAFF_ROOM_RENDER_X + 215, $STAFF_ROOM_RENDER_Y + 90)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y)
+    Render_DrawStaffRoomDoorToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $STAFF_ROOM_RENDER_X + 151, $STAFF_ROOM_RENDER_Y + 23)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL, $STAFF_ROOM_RENDER_X + 158, $STAFF_ROOM_RENDER_Y + 9)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $STAFF_ROOM_RENDER_X + 161, $STAFF_ROOM_RENDER_Y + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $STAFF_ROOM_RENDER_X + 212, $STAFF_ROOM_RENDER_Y + 37)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MACHINE_CAFE, $STAFF_ROOM_RENDER_X + 226, $STAFF_ROOM_RENDER_Y + 45)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $STAFF_ROOM_RENDER_X + 132, $STAFF_ROOM_RENDER_Y + 17)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 118, $STAFF_ROOM_RENDER_Y + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 108, $STAFF_ROOM_RENDER_Y + 22)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE, $STAFF_ROOM_RENDER_X + 84, $STAFF_ROOM_RENDER_Y + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 22, $STAFF_ROOM_RENDER_Y + 76)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 6, $STAFF_ROOM_RENDER_Y + 74)
+    Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, False)
+
+    _GDIPlus_BrushDispose($hBG)
+EndFunc
+
+Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Local $iStaffRoomGlowPulseMs = 80
+    Local $bMeetingBlockInFront = Not Render_IsTeacherInFrontOfMeetingBlock()
+
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT Then
+        If Not $bFrontLayer Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+            Return
+        EndIf
+    Else
+        If $bFrontLayer <> $bMeetingBlockInFront Then
+            Return
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
+    If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, $iStaffRoomGlowPulseMs)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 106, $STAFF_ROOM_RENDER_Y + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $STAFF_ROOM_RENDER_X + 77, $STAFF_ROOM_RENDER_Y + 103)
+EndFunc
+
+Func Render_GetTeacherGroundSegment(ByRef $iLeftX, ByRef $iLeftY, ByRef $iRightX, ByRef $iRightY)
+    $iLeftX = -5
+    $iLeftY = 2
+    $iRightX = 7
+    $iRightY = 2
+EndFunc
+
+Func Render_PosToIsoSortPos($iWorldX, $iWorldY, ByRef $iIsoX, ByRef $iIsoY)
+    Local $iDet = 4
+    $iIsoY = (($iWorldY * 2) - $iWorldX) / $iDet
+    $iIsoX = ($iWorldX + (2 * $iIsoY)) / 2
+EndFunc
+
+Func Render_EnsureMeetingBlockSortCache()
+    If $g_bMeetingBlockSortCacheReady Then
+        Return
+    EndIf
+
+    $g_iMeetingBlockSortCache[0] = $STAFF_ROOM_RENDER_X + 76 + 0
+    $g_iMeetingBlockSortCache[1] = $STAFF_ROOM_RENDER_Y + 65 + 29
+    $g_iMeetingBlockSortCache[2] = $STAFF_ROOM_RENDER_X + 76 + 72
+    $g_iMeetingBlockSortCache[3] = $STAFF_ROOM_RENDER_Y + 65 + 22
+    $g_bMeetingBlockSortCacheReady = True
+EndFunc
+
+Func Render_EnsureTeacherSortCache()
+    Local $iWorldX = Int($g_tScene[$SCENE_PROF_X])
+    Local $iWorldY = Int($g_tScene[$SCENE_PROF_Y])
+    If $g_iTeacherSortCacheWorldX = $iWorldX And $g_iTeacherSortCacheWorldY = $iWorldY Then
+        Return
+    EndIf
+
+    Local $iLeftX = 0
+    Local $iLeftY = 0
+    Local $iRightX = 0
+    Local $iRightY = 0
+    Render_GetTeacherGroundSegment($iLeftX, $iLeftY, $iRightX, $iRightY)
+    $g_iTeacherSortCacheSegment[0] = $iWorldX + $iLeftX
+    $g_iTeacherSortCacheSegment[1] = $iWorldY + $iLeftY
+    $g_iTeacherSortCacheSegment[2] = $iWorldX + $iRightX
+    $g_iTeacherSortCacheSegment[3] = $iWorldY + $iRightY
+    Render_PosToIsoSortPos($g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheIso[0], $g_iTeacherSortCacheIso[1])
+    Render_PosToIsoSortPos($g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], $g_iTeacherSortCacheIso[2], $g_iTeacherSortCacheIso[3])
+    $g_iTeacherSortCacheWorldX = $iWorldX
+    $g_iTeacherSortCacheWorldY = $iWorldY
+EndFunc
+
+Func Render_CompareGroundSegments($iLeft1X, $iLeft1Y, $iRight1X, $iRight1Y, $iLeft2X, $iLeft2Y, $iRight2X, $iRight2Y)
+    Local $iIso11X = 0
+    Local $iIso11Y = 0
+    Local $iIso12X = 0
+    Local $iIso12Y = 0
+    Local $iIso21X = 0
+    Local $iIso21Y = 0
+    Local $iIso22X = 0
+    Local $iIso22Y = 0
+    Render_PosToIsoSortPos($iLeft1X, $iLeft1Y, $iIso11X, $iIso11Y)
+    Render_PosToIsoSortPos($iRight1X, $iRight1Y, $iIso12X, $iIso12Y)
+    Render_PosToIsoSortPos($iLeft2X, $iLeft2Y, $iIso21X, $iIso21Y)
+    Render_PosToIsoSortPos($iRight2X, $iRight2Y, $iIso22X, $iIso22Y)
+
+    If (($iIso11X >= $iIso22X And $iIso11Y >= $iIso22Y) Or ($iIso12X >= $iIso21X And $iIso12Y >= $iIso21Y)) Then
+        Return 1
+    EndIf
+    If (($iIso11X < $iIso22X And $iIso11Y < $iIso22Y) Or ($iIso12X < $iIso21X And $iIso12Y < $iIso21Y)) Then
+        Return -1
+    EndIf
+    If (($iIso11X > $iIso22X And $iIso11Y < $iIso22Y) Or ($iIso12X < $iIso21X And $iIso12Y > $iIso21Y)) Then
+        Return 0
+    EndIf
+
+    Local $iMid1X = ($iIso11X + $iIso12X) / 2
+    Local $iMid1Y = ($iIso11Y + $iIso12Y) / 2
+    Local $iMid2X = ($iIso21X + $iIso22X) / 2
+    Local $iMid2Y = ($iIso21Y + $iIso22Y) / 2
+    Local $iDiffX = $iMid1X - $iMid2X
+    Local $iDiffY = $iMid1Y - $iMid2Y
+
+    If Abs($iDiffX) >= Abs($iDiffY) Then
+        Return ($iDiffX >= 0) ? 1 : -1
+    EndIf
+    Return ($iDiffY >= 0) ? 1 : -1
+EndFunc
+
+Func Render_DrawIsoGroundSegmentDebug($hGraphics, $iLeftX, $iLeftY, $iRightX, $iRightY, $iColor)
+    Local $iTopX = Int(($iLeftX + $iRightX) / 2)
+    Local $iTopY = Int(($iLeftY + $iRightY) / 2) - Int((($iRightX - $iLeftX) / 2) / 2)
+    Local $iBottomX = Int(($iLeftX + $iRightX) / 2)
+    Local $iBottomY = Int(($iLeftY + $iRightY) / 2) + Int((($iRightX - $iLeftX) / 2) / 2)
+    Local $hPen = _GDIPlus_PenCreate($iColor, 1)
+    Local $hBrushPoint = Render_CreateSolidBrush(0xFFFFFFFF)
+    If $hPen <> 0 Then
+        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iLeftX), Render_WorldToScreenY($iLeftY), Render_WorldToScreenX($iTopX), Render_WorldToScreenY($iTopY), $hPen)
+        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iTopX), Render_WorldToScreenY($iTopY), Render_WorldToScreenX($iRightX), Render_WorldToScreenY($iRightY), $hPen)
+        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iRightX), Render_WorldToScreenY($iRightY), Render_WorldToScreenX($iBottomX), Render_WorldToScreenY($iBottomY), $hPen)
+        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iBottomX), Render_WorldToScreenY($iBottomY), Render_WorldToScreenX($iLeftX), Render_WorldToScreenY($iLeftY), $hPen)
+        _GDIPlus_PenDispose($hPen)
+    EndIf
+    If $hBrushPoint <> 0 Then
+        _GDIPlus_GraphicsFillEllipse($hGraphics, Render_WorldToScreenX($iLeftX) - 2, Render_WorldToScreenY($iLeftY) - 2, 4, 4, $hBrushPoint)
+        _GDIPlus_GraphicsFillEllipse($hGraphics, Render_WorldToScreenX($iRightX) - 2, Render_WorldToScreenY($iRightY) - 2, 4, 4, $hBrushPoint)
+        _GDIPlus_BrushDispose($hBrushPoint)
+    EndIf
+EndFunc
+
+Func Render_DrawMeetingDepthDebug($hGraphics)
+    If Not $g_bSceneZoneDebugEnabled Or Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+
+    Render_EnsureMeetingBlockSortCache()
+    Render_EnsureTeacherSortCache()
+    Local $bTeacherInFront = Render_IsTeacherInFrontOfMeetingBlock()
+    Local $iTeacherColor = $bTeacherInFront ? 0xFF22B14C : 0xFFFF0000
+    Local $iMeetingColor = $bTeacherInFront ? 0xFFFF0000 : 0xFF22B14C
+    Render_DrawIsoGroundSegmentDebug($hGraphics, $g_iMeetingBlockSortCache[0], $g_iMeetingBlockSortCache[1], $g_iMeetingBlockSortCache[2], $g_iMeetingBlockSortCache[3], $iMeetingColor)
+    Render_DrawIsoGroundSegmentDebug($hGraphics, $g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], $iTeacherColor)
+EndFunc
+
+Func Render_IsTeacherInFrontOfMeetingBlock()
+    Render_EnsureMeetingBlockSortCache()
+    Render_EnsureTeacherSortCache()
+    Return (Render_CompareGroundSegments($g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], _
+            $g_iMeetingBlockSortCache[0], $g_iMeetingBlockSortCache[1], $g_iMeetingBlockSortCache[2], $g_iMeetingBlockSortCache[3]) >= 0)
+EndFunc
+
+Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $STAFF_ROOM_RENDER_X + 187, $STAFF_ROOM_RENDER_Y + 74)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 189, $STAFF_ROOM_RENDER_Y + 64)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49)
+EndFunc

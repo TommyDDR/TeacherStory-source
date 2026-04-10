@@ -1,0 +1,381 @@
+Func Render_GetJamesGlowKernel($iGlowColorRGB)
+    If UBound($g_aJamesGlowKernel, 1) = 0 Or $g_iJamesGlowKernelColorRGB <> $iGlowColorRGB Then
+        $g_aJamesGlowKernel = Render_BuildGlowKernelOffsets($JAMES_GLOW_RING_COUNT, $iGlowColorRGB, True)
+        $g_iJamesGlowKernelColorRGB = $iGlowColorRGB
+    EndIf
+    Return $g_aJamesGlowKernel
+EndFunc
+
+Func Render_CreateJamesGlowBitmap($hSourceBitmap, $iGlowColorRGB = $JAMES_GLOW_COLOR_RGB)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iPadding = $JAMES_GLOW_PADDING
+    Local $aKernelOffsets = Render_GetJamesGlowKernel($iGlowColorRGB)
+    Return Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
+EndFunc
+
+Func Render_DisposeTeacherGlowCache()
+    For $iAnim = 0 To UBound($g_aJamesGlowBitmap) - 1
+        For $iFrame = 0 To UBound($g_aJamesGlowBitmap, 2) - 1
+            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aJamesGlowBitmap[$iAnim][$iFrame])
+                $g_aJamesGlowBitmap[$iAnim][$iFrame] = 0
+            EndIf
+            If $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aJamesGlowFlipBitmap[$iAnim][$iFrame])
+                $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = 0
+            EndIf
+        Next
+    Next
+EndFunc
+
+Func Render_PrewarmTeacherGlowCache()
+    Render_DisposeTeacherGlowCache()
+    If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
+        Return
+    EndIf
+
+    For $iAnim = 0 To UBound($g_aJamesFrameCounts) - 1
+        Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+        If $iFrameCount < 1 Then
+            ContinueLoop
+        EndIf
+        If $iFrameCount > $JAMES_GLOW_MAX_FRAMES Then
+            $iFrameCount = $JAMES_GLOW_MAX_FRAMES
+        EndIf
+
+        For $iFrame = 0 To $iFrameCount - 1
+            Local $hFrameBitmap = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], $iFrame * $JAMES_FRAME_WIDTH, $iAnim * $JAMES_FRAME_HEIGHT, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
+            If $hFrameBitmap = 0 Then
+                ContinueLoop
+            EndIf
+
+            $g_aJamesGlowBitmap[$iAnim][$iFrame] = Render_CreateJamesGlowBitmap($hFrameBitmap)
+            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
+                $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = Render_CreateMirroredBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame])
+            EndIf
+            _GDIPlus_BitmapDispose($hFrameBitmap)
+        Next
+    Next
+EndFunc
+
+Func Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX = False)
+    If $iAnim < 0 Or $iAnim >= UBound($g_aJamesGlowBitmap) Then
+        Return 0
+    EndIf
+    If $iFrame < 0 Or $iFrame >= UBound($g_aJamesGlowBitmap, 2) Then
+        Return 0
+    EndIf
+
+    If $bFlipX Then
+        Return $g_aJamesGlowFlipBitmap[$iAnim][$iFrame]
+    EndIf
+    Return $g_aJamesGlowBitmap[$iAnim][$iFrame]
+EndFunc
+
+Func Teacher_GetHpChangeScreenPoint(ByRef $iX, ByRef $iY)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+
+    $iX = $iDstX + Render_ScaledOffset(8)
+    $iY = $iDstY + Render_ScaledOffset(15)
+    Return True
+EndFunc
+
+Func Render_DrawTeacherHpChanges()
+    If UBound($g_aTeacherHpChanges) = 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aTeacherHpChanges) - 1
+        Local $fLife = $g_aTeacherHpChanges[$i][3]
+        Local $fLifeMax = $g_aTeacherHpChanges[$i][4]
+        If $fLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fElapsed = $fLifeMax - $fLife
+        Local $fDashMs = $TEACHER_HP_CHANGE_DASH_MS / 1000
+        Local $fDashRatio = 1.0
+        If $fDashMs > 0 Then
+            $fDashRatio = $fElapsed / $fDashMs
+            If $fDashRatio < 0 Then
+                $fDashRatio = 0
+            ElseIf $fDashRatio > 1 Then
+                $fDashRatio = 1
+            EndIf
+        EndIf
+
+        Local $fFadeElapsed = $fElapsed - $fDashMs
+        If $fFadeElapsed < 0 Then
+            $fFadeElapsed = 0
+        EndIf
+        Local $fFadeMs = $TEACHER_HP_CHANGE_FADE_MS / 1000
+        Local $fFadeRatio = 0
+        If $fFadeMs > 0 Then
+            $fFadeRatio = $fFadeElapsed / $fFadeMs
+            If $fFadeRatio < 0 Then
+                $fFadeRatio = 0
+            ElseIf $fFadeRatio > 1 Then
+                $fFadeRatio = 1
+            EndIf
+        EndIf
+
+        Local $fX = $g_aTeacherHpChanges[$i][0] + (($g_aTeacherHpChanges[$i][6] - $g_aTeacherHpChanges[$i][0]) * $fDashRatio)
+        Local $fY = $g_aTeacherHpChanges[$i][1]
+        If $fElapsed > $fDashMs Then
+            $fY = $g_aTeacherHpChanges[$i][1] + (($g_aTeacherHpChanges[$i][7] - $g_aTeacherHpChanges[$i][1]) * (1 - ((1 - $fFadeRatio) * (1 - $fFadeRatio))))
+        EndIf
+
+        Local $iAlpha = 255
+        If $fElapsed > $fDashMs Then
+            $iAlpha = Int(255 * (1 - $fFadeRatio))
+        EndIf
+        If $iAlpha < 0 Then
+            $iAlpha = 0
+        ElseIf $iAlpha > 255 Then
+            $iAlpha = 255
+        EndIf
+
+        Local $sText = String($g_aTeacherHpChanges[$i][8])
+        Local $iRgb = $g_aTeacherHpChanges[$i][9]
+        If $sText = "" Then
+            $sText = "-" & $g_aTeacherHpChanges[$i][2]
+            $iRgb = 0xFF5C5C
+            If $g_aTeacherHpChanges[$i][5] = $TEACHER_HP_CHANGE_TYPE_GAIN Then
+                $sText = "+" & $g_aTeacherHpChanges[$i][2]
+                $iRgb = 0xFF8080
+            EndIf
+        EndIf
+        Local $iOutlineRgb = Render_DarkenRgb($iRgb, 0.55)
+
+        Local $iOutlineOffset = 1
+        Local $iDrawY = Int($fY)
+        Local $iSmallFontSize = 2
+        Local $aSmallTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iSmallFontSize)
+        Local $iTextWidth = Render_NormalizeFontSize($iSmallFontSize)
+        If IsArray($aSmallTextMeasure) Then
+            $iTextWidth = $aSmallTextMeasure[0]
+        EndIf
+        Local $iDrawX = Int($fX - Int($iTextWidth / 2))
+        Render_DrawSmallOutlinedTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY, $iSmallFontSize, BitOR(0xFF000000, $iRgb), BitOR(0xFF000000, $iOutlineRgb), $iAlpha / 255, $iOutlineOffset)
+    Next
+EndFunc
+
+Func Render_GetTeacherDepthY()
+    Return $g_tScene[$SCENE_PROF_Y] + 4
+EndFunc
+
+Func Render_DrawTeacher()
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $fAlpha = 1.0
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS Then
+        If $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_FADE_OUT And $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
+            $fAlpha = 1 - (TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) / $TEACHER_GO_TO_CLASS_FADE_OUT_MS)
+            If $fAlpha < 0 Then
+                $fAlpha = 0
+            ElseIf $fAlpha > 1 Then
+                $fAlpha = 1
+            EndIf
+        ElseIf $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_POST_EXIT_WAIT Then
+            $fAlpha = 0
+        EndIf
+    EndIf
+    Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
+EndFunc
+
+Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = False, $fAlpha = 1.0)
+    If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
+        Return
+    EndIf
+
+    Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+    If $iFrameCount < 1 Then
+        $iFrameCount = 1
+    EndIf
+    If $iFrame < 0 Or $iFrame >= $iFrameCount Then
+        $iFrame = 0
+    EndIf
+
+    Local $iSrcX = $iFrame * $JAMES_FRAME_WIDTH
+    Local $iSrcY = $iAnim * $JAMES_FRAME_HEIGHT
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
+    Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
+    Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
+
+    If $bFlipX And $g_hJamesFlip <> 0 Then
+        $hTeacherImage = $g_hJamesFlip
+    EndIf
+
+    If $g_tScene[$SCENE_PROF_GLOW_ACTIVE] Then
+        Local $hGlowBitmap = Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX)
+        If $hGlowBitmap <> 0 Then
+            Local $iGlowWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
+            Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
+            Local $iGlowDstX = $iDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
+            Local $iGlowDstY = $iDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
+            Local $iGlowDstWidth = Render_ScaledSize($iGlowWidth)
+            Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
+        EndIf
+    EndIf
+
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+    Else
+        Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+        If $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $hAttributes)
+            _GDIPlus_ImageAttributesDispose($hAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+        EndIf
+    EndIf
+    Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
+EndFunc
+
+Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
+    Switch $g_iTeacherSpecialAnim
+        Case $TEACHER_SPECIAL_ANIM_PILL
+            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_YAWN Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
+                Return
+            EndIf
+            If $g_aAssets[$ASSET_ANIM_PILL] = 0 Then
+                Return
+            EndIf
+
+            Local $fProgress = Teacher_GetPillAnimationProgress()
+            If $fProgress < 0 Or $fProgress > 1 Then
+                Return
+            EndIf
+
+            Local $iFrameWidth = 5
+            Local $iFrameHeight = 5
+            Local $iFrameIndex = Mod(Int($fProgress * 12), 4)
+            Local $fStartX = $JAMES_PILL_START_OFFSET_X
+            Local $fStartY = $JAMES_PILL_START_OFFSET_Y
+            Local $fEndX = $JAMES_PILL_END_OFFSET_X
+            Local $fEndY = $JAMES_PILL_END_OFFSET_Y
+            If $bFlipX Then
+                $fStartX = $JAMES_FRAME_WIDTH - $JAMES_PILL_START_OFFSET_X - $iFrameWidth
+                $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
+            EndIf
+
+            Local $fLocalX = $fStartX + (($fEndX - $fStartX) * $fProgress)
+            Local $fLocalY = $fStartY + (($fEndY - $fStartY) * $fProgress) - ((4 * $JAMES_PILL_ARC_HEIGHT) * $fProgress * (1 - $fProgress))
+            Local $iDrawX = $iDstX + Render_ScaledOffset($fLocalX)
+            Local $iDrawY = $iDstY + Render_ScaledOffset($fLocalY)
+            Local $iDrawWidth = Render_ScaledSize($iFrameWidth)
+            Local $iDrawHeight = Render_ScaledSize($iFrameHeight)
+
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_PILL], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, $iDrawX, $iDrawY, $iDrawWidth, $iDrawHeight)
+
+        Case $TEACHER_SPECIAL_ANIM_SPONGE
+            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_THROW Or $g_tScene[$SCENE_PROF_FRAME] <> 3 Then
+                Return
+            EndIf
+            If $g_aAssets[$ASSET_ANIM_SPONGE] = 0 Then
+                Return
+            EndIf
+
+            Local $iPhaseElapsedMs = Teacher_GetSpongeAnimationProgress()
+            If $iPhaseElapsedMs < 0 Then
+                Return
+            EndIf
+
+            Local $iTargetX = 0
+            Local $iTargetY = 0
+            If Not Student_GetHeadScreenPoint($g_iTeacherSpecialTargetStudent, $iTargetX, $iTargetY) Then
+                Return
+            EndIf
+            $iTargetX += Render_ScaledOffset($JAMES_SPONGE_IMPACT_OFFSET_X)
+            $iTargetY += Render_ScaledOffset($JAMES_SPONGE_IMPACT_OFFSET_Y)
+
+            Local $iSheetWidth = Render_GetAssetWidth($ASSET_ANIM_SPONGE)
+            Local $iSheetHeight = Render_GetAssetHeight($ASSET_ANIM_SPONGE)
+            Local $iFrameWidth = 9
+            Local $iFrameHeight = 9
+            If $iFrameWidth <= 0 Or $iFrameHeight <= 0 Then
+                Return
+            EndIf
+            If $iSheetWidth < ($iFrameWidth * 7) Or $iSheetHeight < $iFrameHeight Then
+                Return
+            EndIf
+
+            Local $iTotalTravelMs = $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS
+            If $iPhaseElapsedMs > $iTotalTravelMs Then
+                $iPhaseElapsedMs = $iTotalTravelMs
+            EndIf
+            Local $fAnimProgress = $iPhaseElapsedMs / $iTotalTravelMs
+            Local $iFrameIndex = Mod(Int($fAnimProgress * 21), 7)
+            Local $fStartX = $iDstX + Render_ScaledOffset(15)
+            Local $fStartY = $iDstY + Render_ScaledOffset(18)
+            If $bFlipX Then
+                $fStartX = $iDstX + Render_ScaledOffset(6)
+            EndIf
+
+            Local $fDrawX = 0
+            Local $fDrawY = 0
+            If $iPhaseElapsedMs < $JAMES_SPONGE_TO_TARGET_MS Then
+                Local $fPhase = $iPhaseElapsedMs / $JAMES_SPONGE_TO_TARGET_MS
+                $fDrawX = $fStartX + (($iTargetX - $fStartX) * $fPhase)
+                $fDrawY = $fStartY + (($iTargetY - $fStartY) * $fPhase)
+            Else
+                Local $fPhase = ($iPhaseElapsedMs - $JAMES_SPONGE_TO_TARGET_MS) / $JAMES_SPONGE_RETURN_MS
+                If $fPhase > 1 Then
+                    $fPhase = 1
+                EndIf
+                Local $fEndX = $iTargetX + Render_ScaledOffset($JAMES_SPONGE_END_OFFSET_X)
+                Local $fEndY = $iTargetY + Render_ScaledOffset($JAMES_SPONGE_END_OFFSET_Y)
+                $fDrawX = $iTargetX + (($fEndX - $iTargetX) * $fPhase)
+                $fDrawY = $iTargetY + (($fEndY - $iTargetY) * $fPhase) - ((4 * Render_ScaledOffset($JAMES_SPONGE_RETURN_ARC_HEIGHT)) * $fPhase * (1 - $fPhase))
+            EndIf
+
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_SPONGE], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, Int($fDrawX), Int($fDrawY), Render_ScaledSize($iFrameWidth), Render_ScaledSize($iFrameHeight))
+    EndSwitch
+EndFunc
+
+Func Teacher_GetPillAnimationProgress()
+    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_PILL Then
+        Return -1
+    EndIf
+
+    Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
+    Local $iStartMs = $JAMES_PILL_ANIM_FRAME_MS * 2
+    If $iElapsedMs < $iStartMs Then
+        Return -1
+    EndIf
+
+    Local $fProgress = ($iElapsedMs - $iStartMs) / $JAMES_PILL_FRAME_HOLD_MS
+    If $fProgress < 0 Then
+        $fProgress = 0
+    ElseIf $fProgress > 1 Then
+        $fProgress = 1
+    EndIf
+    Return $fProgress
+EndFunc
+
+Func Teacher_GetPillBurstScreenPoint(ByRef $iX, ByRef $iY)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iFrameWidth = 5
+    Local $iFrameHeight = 5
+    Local $fEndX = $JAMES_PILL_END_OFFSET_X
+
+    If $g_tScene[$SCENE_PROF_FLIP_X] Then
+        $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
+    EndIf
+
+    $iX = $iDstX + Render_ScaledOffset($fEndX + ($iFrameWidth / 2))
+    $iY = $iDstY + Render_ScaledOffset($JAMES_PILL_END_OFFSET_Y + ($iFrameHeight / 2))
+    Return True
+EndFunc
