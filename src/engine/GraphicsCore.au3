@@ -1,0 +1,319 @@
+Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight)
+    If $hSourceImage = 0 Then
+        Return 0
+    EndIf
+
+    Local $iSheetWidth = _GDIPlus_ImageGetWidth($hSourceImage)
+    Local $iSheetHeight = _GDIPlus_ImageGetHeight($hSourceImage)
+    If $iSheetWidth < 1 Or $iSheetHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    Local $iRows = Int($iSheetHeight / $iFrameHeight)
+    Local $iCols = Int($iSheetWidth / $iFrameWidth)
+
+    For $iRow = 0 To $iRows - 1
+        For $iCol = 0 To $iCols - 1
+            Local $iSrcX = $iCol * $iFrameWidth
+            Local $iSrcY = $iRow * $iFrameHeight
+            Local $iDstX = $iSrcX
+
+            _GDIPlus_GraphicsTranslateTransform($hGraphics, $iDstX + $iFrameWidth, 0)
+            _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSourceImage, $iSrcX, $iSrcY, $iFrameWidth, $iFrameHeight, 0, $iSrcY, $iFrameWidth, $iFrameHeight)
+            _GDIPlus_GraphicsResetTransform($hGraphics)
+        Next
+    Next
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $iAlpha = 30)
+    If $hSourceImage = 0 Then
+        Return 0
+    EndIf
+
+    Local $iSheetWidth = _GDIPlus_ImageGetWidth($hSourceImage)
+    Local $iSheetHeight = _GDIPlus_ImageGetHeight($hSourceImage)
+    If $iSheetWidth < 1 Or $iSheetHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iRows = Int($iSheetHeight / $iFrameHeight)
+    Local $iCols = Int($iSheetWidth / $iFrameWidth)
+    Local $tSrcData = _GDIPlus_BitmapLockBits($hSourceImage, 0, 0, $iSheetWidth, $iSheetHeight, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    Local $tDstData = _GDIPlus_BitmapLockBits($hBitmap, 0, 0, $iSheetWidth, $iSheetHeight, $GDIP_ILMWRITE, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapUnlockBits($hSourceImage, $tSrcData)
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    Local $iSrcStride = Abs($tSrcData.Stride)
+    Local $iDstStride = Abs($tDstData.Stride)
+    Local $tSrcBytes = DllStructCreate("byte[" & ($iSrcStride * $iSheetHeight) & "]", $tSrcData.Scan0)
+    Local $tDstBytes = DllStructCreate("byte[" & ($iDstStride * $iSheetHeight) & "]", $tDstData.Scan0)
+
+    For $iRow = 0 To $iRows - 1
+        For $iCol = 0 To $iCols - 1
+            Local $iFrameX = $iCol * $iFrameWidth
+            Local $iFrameY = $iRow * $iFrameHeight
+
+            For $y = 0 To $iFrameHeight - 1
+                Local $iSrcRow = $iFrameY + $y
+                Local $iDstRow = $iFrameY + $y
+                Local $iSrcRowOffset = $iSrcRow * $iSrcStride
+                Local $iDstRowOffset = $iDstRow * $iDstStride
+                If $tSrcData.Stride < 0 Then
+                    $iSrcRowOffset = ($iSheetHeight - 1 - $iSrcRow) * $iSrcStride
+                EndIf
+                If $tDstData.Stride < 0 Then
+                    $iDstRowOffset = ($iSheetHeight - 1 - $iDstRow) * $iDstStride
+                EndIf
+
+                For $x = 0 To $iFrameWidth - 1
+                    Local $iColOffset = $iFrameX + $x
+                    Local $iSrcOffset = $iSrcRowOffset + ($iColOffset * 4)
+                    Local $iAlphaValue = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 4)
+                    If $iAlphaValue = 0 Then
+                        ContinueLoop
+                    EndIf
+
+                    Local $iDstOffset = $iDstRowOffset + ($iColOffset * 4)
+                    DllStructSetData($tDstBytes, 1, DllStructGetData($tSrcBytes, 1, $iSrcOffset + 1), $iDstOffset + 1)
+                    DllStructSetData($tDstBytes, 1, DllStructGetData($tSrcBytes, 1, $iSrcOffset + 2), $iDstOffset + 2)
+                    DllStructSetData($tDstBytes, 1, DllStructGetData($tSrcBytes, 1, $iSrcOffset + 3), $iDstOffset + 3)
+                    DllStructSetData($tDstBytes, 1, Int(($iAlphaValue * $iAlpha) / 255), $iDstOffset + 4)
+                Next
+            Next
+        Next
+    Next
+
+    _GDIPlus_BitmapUnlockBits($hBitmap, $tDstData)
+    _GDIPlus_BitmapUnlockBits($hSourceImage, $tSrcData)
+
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight)
+    If $hImage = 0 Or $iSrcWidth < 1 Or $iSrcHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcWidth, $iSrcHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight, 0, 0, $iSrcWidth, $iSrcHeight)
+    _GDIPlus_GraphicsDispose($hGraphics)
+
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateMirroredBitmap($hSourceBitmap)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iWidth = _GDIPlus_ImageGetWidth($hSourceBitmap)
+    Local $iHeight = _GDIPlus_ImageGetHeight($hSourceBitmap)
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    _GDIPlus_GraphicsTranslateTransform($hGraphics, $iWidth, 0)
+    _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hSourceBitmap, 0, 0, $iWidth, $iHeight)
+    _GDIPlus_GraphicsResetTransform($hGraphics)
+    _GDIPlus_GraphicsDispose($hGraphics)
+
+    Return $hBitmap
+EndFunc
+
+Func Render_CreateFadeImageAttributes($fAlpha)
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
+Func Render_DrawAssetWorld($iAsset, $iWorldX, $iWorldY)
+    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iWorldX, $iWorldY)
+EndFunc
+
+Func Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY, $iMargin = 8)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iAssetWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    Local $iAssetHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+    Local $iLeft = -Render_ScaledSize($iMargin)
+    Local $iTop = -Render_ScaledSize($iMargin)
+    Local $iRight = $g_tEngine[$ENGINE_LOGICAL_WIDTH] + Render_ScaledSize($iMargin)
+    Local $iBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] + Render_ScaledSize($iMargin)
+
+    If $iScreenX + $iAssetWidth < $iLeft Then
+        Return False
+    EndIf
+    If $iScreenY + $iAssetHeight < $iTop Then
+        Return False
+    EndIf
+    If $iScreenX > $iRight Then
+        Return False
+    EndIf
+    If $iScreenY > $iBottom Then
+        Return False
+    EndIf
+
+    Return True
+EndFunc
+
+Func Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
+        Return
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iScreenX, $iScreenY, $WORLD_RENDER_SCALE)
+EndFunc
+
+Func Render_DrawAssetScreen($iAsset, $iX, $iY, $nZoom = 1)
+    Render_DrawAssetScreenToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iX, $iY, $nZoom)
+EndFunc
+
+Func Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX, $iY, $nZoom = 1)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+    Local $iWidth = Render_GetAssetWidth($iAsset)
+    Local $iHeight = Render_GetAssetHeight($iAsset)
+    Local $iDrawWidth = Int($iWidth * $nZoom)
+    Local $iDrawHeight = Int($iHeight * $nZoom)
+
+    If $iDrawWidth < 1 Then
+        $iDrawWidth = 1
+    EndIf
+    If $iDrawHeight < 1 Then
+        $iDrawHeight = 1
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDrawWidth, $iDrawHeight)
+EndFunc
+
+Func Render_CreateSolidBrush($iColor)
+    Return _GDIPlus_BrushCreateSolid($iColor)
+EndFunc
+
+Func Render_DarkenRgb($iRgb, $fFactor)
+    If $fFactor < 0 Then
+        $fFactor = 0
+    ElseIf $fFactor > 1 Then
+        $fFactor = 1
+    EndIf
+
+    Local $iR = BitAND(BitShift($iRgb, 16), 0xFF)
+    Local $iG = BitAND(BitShift($iRgb, 8), 0xFF)
+    Local $iB = BitAND($iRgb, 0xFF)
+
+    $iR = Int($iR * $fFactor)
+    $iG = Int($iG * $fFactor)
+    $iB = Int($iB * $fFactor)
+
+    Return BitOR(BitShift($iR, -16), BitShift($iG, -8), $iB)
+EndFunc
+
+Func Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight, $fAlpha = 1.0)
+    If $hGraphics = 0 Or $hImage = 0 Then
+        Return
+    EndIf
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight)
+        Return
+    EndIf
+
+    Local $iSrcWidth = _GDIPlus_ImageGetWidth($hImage)
+    Local $iSrcHeight = _GDIPlus_ImageGetHeight($hImage)
+    If $iSrcWidth < 1 Or $iSrcHeight < 1 Then
+        Return
+    EndIf
+
+    Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+    If $hAttributes = 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, 0, 0, $iSrcWidth, $iSrcHeight, $iX, $iY, $iWidth, $iHeight, $hAttributes)
+    _GDIPlus_ImageAttributesDispose($hAttributes)
+EndFunc
