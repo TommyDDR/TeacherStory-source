@@ -5406,10 +5406,10 @@ Func Render_DrawStateArrow($iX, $iY, $bPositive)
     Local $iSheetWidth = Render_GetAssetWidth($ASSET_ETATS)
     Local $iSheetHeight = Render_GetAssetHeight($ASSET_ETATS)
     Local $iSpriteWidth = Int($iSheetWidth / 2)
-    Local $iSrcX = $iSpriteWidth
+    Local $iSrcX = 0
 
     If $bPositive Then
-        $iSrcX = 0
+        $iSrcX = $iSpriteWidth
     EndIf
 
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iSrcX, 0, $iSpriteWidth, $iSheetHeight, $iX, $iY, $iSpriteWidth, $iSheetHeight)

@@ -179,12 +179,16 @@ Func Student_InitBarsCache()
         Local $iPadRight = 0
         Local $iStateWidth = 0
         Local $iTotalWidth = 0
+        Local $iValuesWidth = 0
         Local $iStateMask = Student_EffectTypeMask(String($g_aStudents[$i][$STUDENT_EFFECTS]))
         If Student_GetBarLayoutMetrics($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM], $iStateMask, $iAsset, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, $iStepWidth, $iPadLeft, $iPadRight, $iStateWidth, $iTotalWidth) Then
-            $g_aStudentBarsAnchorOffsetX[$i] = Int($iTotalWidth / 2) + $iPadLeft
+            $iValuesWidth = ($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM]) * $iStepWidth
+            $g_aStudentBarsOffsetX[$i] = $iStateWidth + $iPadLeft + Int($iValuesWidth / 2)
+            $g_aStudentBarsAnchorOffsetX[$i] = $g_aStudentBarsOffsetX[$i]
             $g_aStudentBarsStateAreaWidth[$i] = $iStateWidth
-            $g_aStudentBarsValuesStartOffsetX[$i] = $g_aStudentBarsAnchorOffsetX[$i] - $iPadLeft - $iStateWidth
+            $g_aStudentBarsValuesStartOffsetX[$i] = $g_aStudentBarsAnchorOffsetX[$i] - Int($iValuesWidth / 2)
         Else
+            $g_aStudentBarsOffsetX[$i] = 0
             $g_aStudentBarsAnchorOffsetX[$i] = 0
             $g_aStudentBarsStateAreaWidth[$i] = 0
             $g_aStudentBarsValuesStartOffsetX[$i] = 0
@@ -442,10 +446,8 @@ Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSp
 
     Local $bHasPositiveState = BitAND($iStateMask, 1) <> 0
     Local $bHasNegativeState = BitAND($iStateMask, 2) <> 0
-    Local $iStateCount = 0
-    If $bHasNegativeState Then
-        $iStateCount += 1
-    EndIf
+    ; Reserve the left-most state slot for negative effects even when empty.
+    Local $iStateCount = 1
     If $bHasPositiveState Then
         $iStateCount += 1
     EndIf
@@ -471,7 +473,7 @@ Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSp
         EndIf
     EndIf
 
-    $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth
+    $iTotalWidth = ($iTotal * $iStepWidth) + $iStateWidth + $iPadLeft + $iPadRight
     Return True
 EndFunc
 
@@ -525,9 +527,11 @@ Func Student_EnsureBarsBitmap($iIndex)
     Local $iDrawSpriteHeight = 0
     Local $iStepWidth = 0
     Local $iTotalWidth = 0
+    Local $iValuesWidth = 0
     If Not Student_GetBarLayoutMetrics($iTotal, $iStateMask, $iAsset, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, $iStepWidth, $iPadLeft, $iPadRight, $iStateWidth, $iTotalWidth) Then
         Return
     EndIf
+    $iValuesWidth = $iTotal * $iStepWidth
 
     Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iTotalWidth, $iDrawSpriteHeight)
     If $hBitmap = 0 Then
@@ -548,11 +552,11 @@ Func Student_EnsureBarsBitmap($iIndex)
 
     Local $iDrawX = 0
     If $bHasNegativeState Then
-        _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$ASSET_ETATS], 0, 0, Int(Render_GetAssetWidth($ASSET_ETATS) / 2), Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi), Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi))
-        $iDrawX += Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi)
-    EndIf
-    If $bHasPositiveState Then
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$ASSET_ETATS], Int(Render_GetAssetWidth($ASSET_ETATS) / 2), 0, Int(Render_GetAssetWidth($ASSET_ETATS) / 2), Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi), Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi))
+    EndIf
+    $iDrawX += Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi)
+    If $bHasPositiveState Then
+        _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$ASSET_ETATS], 0, 0, Int(Render_GetAssetWidth($ASSET_ETATS) / 2), Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi), Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi))
         $iDrawX += Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi)
     EndIf
     If $iStateWidth > 0 Then
@@ -572,10 +576,12 @@ Func Student_EnsureBarsBitmap($iIndex)
     $g_aStudentBarsBitmap[$iIndex] = $hBitmap
     $g_aStudentBarsWidth[$iIndex] = $iTotalWidth
     $g_aStudentBarsHeight[$iIndex] = $iDrawSpriteHeight
-    $g_aStudentBarsOffsetX[$iIndex] = Int($iTotalWidth / 2) + $iPadLeft
-    $g_aStudentBarsAnchorOffsetX[$iIndex] = Int($iTotalWidth / 2) + $iPadLeft
-    $g_aStudentBarsStateAreaWidth[$iIndex] = $iStateWidth
-    $g_aStudentBarsValuesStartOffsetX[$iIndex] = $g_aStudentBarsAnchorOffsetX[$iIndex] - $iPadLeft - $iStateWidth
+    If $g_aStudentBarsAnchorOffsetX[$iIndex] <= 0 And $g_aStudentBarsOffsetX[$iIndex] <= 0 Then
+        $g_aStudentBarsOffsetX[$iIndex] = $iStateWidth + $iPadLeft + Int($iValuesWidth / 2)
+        $g_aStudentBarsAnchorOffsetX[$iIndex] = $g_aStudentBarsOffsetX[$iIndex]
+        $g_aStudentBarsStateAreaWidth[$iIndex] = $iStateWidth
+        $g_aStudentBarsValuesStartOffsetX[$iIndex] = $g_aStudentBarsAnchorOffsetX[$iIndex] - Int($iValuesWidth / 2)
+    EndIf
     $g_aStudentBarsHp[$iIndex] = $iHp
     $g_aStudentBarsBoredom[$iIndex] = $iBoredom
     $g_aStudentBarsState[$iIndex] = $iStateMask

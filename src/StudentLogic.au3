@@ -57,6 +57,37 @@ Func Student_EffectTypeMask($sEffects)
     Return $iMask
 EndFunc
 
+Func Student_InvalidateStatusVisuals($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    If $iStudent < UBound($g_aStudentBarsState) Then
+        $g_aStudentBarsState[$iStudent] = -999
+    EndIf
+    If $g_tEngine[$ENGINE_HOVER_STUDENT] = $iStudent Then
+        $g_sHoverCardCacheKey = ""
+    EndIf
+    If $g_tEngine[$ENGINE_DETAIL_STUDENT] = $iStudent Then
+        $g_sDetailOverlayCacheKey = ""
+    EndIf
+EndFunc
+
+Func Student_SetEffects($iStudent, $sEffects)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    $sEffects = String($sEffects)
+    If String($g_aStudents[$iStudent][$STUDENT_EFFECTS]) = $sEffects Then
+        Return False
+    EndIf
+
+    $g_aStudents[$iStudent][$STUDENT_EFFECTS] = $sEffects
+    Student_InvalidateStatusVisuals($iStudent)
+    Return True
+EndFunc
+
 Func Student_ClearNegativeAndCriticalEffects($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
@@ -77,7 +108,12 @@ Func Student_ClearNegativeAndCriticalEffects($iStudent)
         If UBound($aFields) < 5 Then
             ContinueLoop
         EndIf
-        If StringLower($aFields[0]) <> $STUDENT_EFFECT_TYPE_POSITIVE Then
+
+        ; Be tolerant with legacy or malformed effect records: keep only explicit positives.
+        Local $sType = StringLower(StringStripWS(String($aFields[0]), 3))
+        Local $sCategory = StringLower(StringStripWS(String($aFields[1]), 3))
+        Local $bIsPositive = ($sType = $STUDENT_EFFECT_TYPE_POSITIVE Or $sCategory = $STUDENT_EFFECT_CATEGORY_POSITIVE)
+        If Not $bIsPositive Then
             ContinueLoop
         EndIf
         If $sKept <> "" Then
@@ -86,7 +122,7 @@ Func Student_ClearNegativeAndCriticalEffects($iStudent)
         $sKept &= $aRecords[$i]
     Next
 
-    $g_aStudents[$iStudent][$STUDENT_EFFECTS] = $sKept
+    Student_SetEffects($iStudent, $sKept)
 EndFunc
 
 Func Student_FormatGrade($fGrade)
@@ -177,6 +213,7 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     If $iType = $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
         $iSrcX = $iSpriteWidth
     EndIf
+    ConsoleWrite($iSheetWidth & ", " & $iSpriteWidth & " : " & $iSrcX & @CRLF)
 
     Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
     Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth) * $multi
