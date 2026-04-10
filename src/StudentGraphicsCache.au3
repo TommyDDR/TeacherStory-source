@@ -1,3 +1,67 @@
+Func Render_GetStudentHoverGlowKernel()
+    If UBound($g_aStudentHoverGlowKernel, 1) = 0 Then
+        Local $iRadius = 3
+        Local $aKernelOffsets[0][6]
+
+        For $iOffsetY = -$iRadius To $iRadius
+            For $iOffsetX = -$iRadius To $iRadius
+                If $iOffsetX = 0 And $iOffsetY = 0 Then
+                    ContinueLoop
+                EndIf
+
+                Local $fDistance = Sqrt(($iOffsetX * $iOffsetX) + ($iOffsetY * $iOffsetY))
+                If $fDistance > $iRadius Then
+                    ContinueLoop
+                EndIf
+
+                ReDim $aKernelOffsets[UBound($aKernelOffsets) + 1][6]
+                Local $iKernelIndex = UBound($aKernelOffsets) - 1
+                Local $iRing = Ceiling($fDistance)
+                If $iRing < 1 Then
+                    $iRing = 1
+                ElseIf $iRing > $iRadius Then
+                    $iRing = $iRadius
+                EndIf
+
+                $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
+                $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
+
+                Switch $iRing
+                    Case 1
+                        $aKernelOffsets[$iKernelIndex][2] = 0xFF
+                        $aKernelOffsets[$iKernelIndex][3] = 0xFF
+                        $aKernelOffsets[$iKernelIndex][4] = 0xFF
+                        $aKernelOffsets[$iKernelIndex][5] = 0xFF
+                    Case 2
+                        $aKernelOffsets[$iKernelIndex][2] = 0xFF
+                        $aKernelOffsets[$iKernelIndex][3] = 0xFF
+                        $aKernelOffsets[$iKernelIndex][4] = 0xA0
+                        $aKernelOffsets[$iKernelIndex][5] = 0xA0
+                    Case Else
+                        $aKernelOffsets[$iKernelIndex][2] = 0xFF
+                        $aKernelOffsets[$iKernelIndex][3] = 0xFF
+                        $aKernelOffsets[$iKernelIndex][4] = 0xA0
+                        $aKernelOffsets[$iKernelIndex][5] = 0x10
+                EndSwitch
+            Next
+        Next
+
+        $g_aStudentHoverGlowKernel = $aKernelOffsets
+    EndIf
+    Return $g_aStudentHoverGlowKernel
+EndFunc
+
+Func Render_GetStudentSelectableGlowKernel()
+    If UBound($g_aStudentSelectableGlowKernel, 1) = 0 Then
+        Local $iRadius = $JAMES_GLOW_RING_COUNT - Render_ScaledSize(1)
+        If $iRadius < 1 Then
+            $iRadius = 1
+        EndIf
+        $g_aStudentSelectableGlowKernel = Render_BuildGlowKernelOffsets($iRadius, $STUDENT_GLOW_COLOR_RGB, False)
+    EndIf
+    Return $g_aStudentSelectableGlowKernel
+EndFunc
+
 Func Student_RandomHairTint()
     Local $aColors[8] = [0xFF22170F, 0xFF4A2B16, 0xFF6F4525, 0xFF8A5B2A, 0xFFB27A3A, 0xFFC9B16A, 0xFF5A221E, 0xFF2B2B30]
     Return $aColors[Random(0, UBound($aColors) - 1, 1)]

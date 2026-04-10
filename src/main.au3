@@ -755,11 +755,13 @@ Global Const $hDll = DllOpen("ntdll.dll")
 #include "engine/GraphicsText.au3"
 #include "engine/GraphicsBitmapFont.au3"
 #include "engine/GraphicsCore.au3"
+#include "engine/GraphicsUi.au3"
 #include "RenderHud.au3"
 #include "RenderStaffRoom.au3"
 #include "RenderTeacher.au3"
 #include "RenderStudents.au3"
 #include "StudentGraphicsCache.au3"
+#include "StudentLogic.au3"
 
 Main()
 
@@ -949,21 +951,6 @@ Func StaffRoom_GetSkillAsset($iIndex)
         Return -1
     EndIf
     Return $aSkillAssets[$iIndex]
-EndFunc
-
-Func Student_CaptureBeatenLastCourse()
-    ReDim $g_aStudentsBeatenLastCourse[0]
-
-    For $i = 0 To UBound($g_aStudents) - 1
-        ; In staff room context, consider a student beaten if both visible resources reached zero.
-        If ($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM]) > 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iCount = UBound($g_aStudentsBeatenLastCourse)
-        ReDim $g_aStudentsBeatenLastCourse[$iCount + 1]
-        $g_aStudentsBeatenLastCourse[$iCount] = $i
-    Next
 EndFunc
 
 Func StaffRoom_GetAssistantAsset($iSlotIndex)
@@ -1927,70 +1914,6 @@ Func Render_BuildGlowKernelOffsets($iRadius, $iGlowColorRGB, $bSelected)
     Next
 
     Return $aKernelOffsets
-EndFunc
-
-Func Render_GetStudentHoverGlowKernel()
-    If UBound($g_aStudentHoverGlowKernel, 1) = 0 Then
-        Local $iRadius = 3
-        Local $aKernelOffsets[0][6]
-
-        For $iOffsetY = -$iRadius To $iRadius
-            For $iOffsetX = -$iRadius To $iRadius
-                If $iOffsetX = 0 And $iOffsetY = 0 Then
-                    ContinueLoop
-                EndIf
-
-                Local $fDistance = Sqrt(($iOffsetX * $iOffsetX) + ($iOffsetY * $iOffsetY))
-                If $fDistance > $iRadius Then
-                    ContinueLoop
-                EndIf
-
-                ReDim $aKernelOffsets[UBound($aKernelOffsets) + 1][6]
-                Local $iKernelIndex = UBound($aKernelOffsets) - 1
-                Local $iRing = Ceiling($fDistance)
-                If $iRing < 1 Then
-                    $iRing = 1
-                ElseIf $iRing > $iRadius Then
-                    $iRing = $iRadius
-                EndIf
-
-                $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
-                $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
-
-                Switch $iRing
-                    Case 1
-                        $aKernelOffsets[$iKernelIndex][2] = 0xFF
-                        $aKernelOffsets[$iKernelIndex][3] = 0xFF
-                        $aKernelOffsets[$iKernelIndex][4] = 0xFF
-                        $aKernelOffsets[$iKernelIndex][5] = 0xFF
-                    Case 2
-                        $aKernelOffsets[$iKernelIndex][2] = 0xFF
-                        $aKernelOffsets[$iKernelIndex][3] = 0xFF
-                        $aKernelOffsets[$iKernelIndex][4] = 0xA0
-                        $aKernelOffsets[$iKernelIndex][5] = 0xA0
-                    Case Else
-                        $aKernelOffsets[$iKernelIndex][2] = 0xFF
-                        $aKernelOffsets[$iKernelIndex][3] = 0xFF
-                        $aKernelOffsets[$iKernelIndex][4] = 0xA0
-                        $aKernelOffsets[$iKernelIndex][5] = 0x10
-                EndSwitch
-            Next
-        Next
-
-        $g_aStudentHoverGlowKernel = $aKernelOffsets
-    EndIf
-    Return $g_aStudentHoverGlowKernel
-EndFunc
-
-Func Render_GetStudentSelectableGlowKernel()
-    If UBound($g_aStudentSelectableGlowKernel, 1) = 0 Then
-        Local $iRadius = $JAMES_GLOW_RING_COUNT - Render_ScaledSize(1)
-        If $iRadius < 1 Then
-            $iRadius = 1
-        EndIf
-        $g_aStudentSelectableGlowKernel = Render_BuildGlowKernelOffsets($iRadius, $STUDENT_GLOW_COLOR_RGB, False)
-    EndIf
-    Return $g_aStudentSelectableGlowKernel
 EndFunc
 
 Func Render_GetMemsetProc()
@@ -2984,82 +2907,6 @@ Func Scene_RandomStudentEffects()
     Return ""
 EndFunc
 
-Func Student_BuildEffectRecord($sType, $sCategory, $sTitle, $sDescription, $iDuration)
-    Return $sType & $STUDENT_EFFECT_FIELD_SEP & $sCategory & $STUDENT_EFFECT_FIELD_SEP & $sTitle & $STUDENT_EFFECT_FIELD_SEP & $sDescription & $STUDENT_EFFECT_FIELD_SEP & Int($iDuration)
-EndFunc
-
-Func Student_BuildEffectsString($aValues)
-    If UBound($aValues) < 5 Then
-        Return ""
-    EndIf
-
-    Local $sResult = ""
-    For $i = 0 To UBound($aValues) - 5 Step 5
-        If $sResult <> "" Then
-            $sResult &= $STUDENT_EFFECT_RECORD_SEP
-        EndIf
-        $sResult &= Student_BuildEffectRecord($aValues[$i], $aValues[$i + 1], $aValues[$i + 2], $aValues[$i + 3], $aValues[$i + 4])
-    Next
-    Return $sResult
-EndFunc
-
-Func Student_EffectTypeMask($sEffects)
-    If $sEffects = "" Then
-        Return 0
-    EndIf
-
-    Local $aRecords = StringSplit($sEffects, $STUDENT_EFFECT_RECORD_SEP, 2)
-    Local $iMask = 0
-    For $i = 0 To UBound($aRecords) - 1
-        If $aRecords[$i] = "" Then
-            ContinueLoop
-        EndIf
-        Local $aFields = StringSplit($aRecords[$i], $STUDENT_EFFECT_FIELD_SEP, 2)
-        If UBound($aFields) < 5 Then
-            ContinueLoop
-        EndIf
-        Switch StringLower($aFields[0])
-            Case $STUDENT_EFFECT_TYPE_POSITIVE
-                $iMask = BitOR($iMask, 1)
-            Case $STUDENT_EFFECT_TYPE_NEGATIVE, $STUDENT_EFFECT_TYPE_CRITICAL
-                $iMask = BitOR($iMask, 2)
-        EndSwitch
-    Next
-    Return $iMask
-EndFunc
-
-Func Student_ClearNegativeAndCriticalEffects($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return
-    EndIf
-
-    Local $sEffects = String($g_aStudents[$iStudent][$STUDENT_EFFECTS])
-    If $sEffects = "" Then
-        Return
-    EndIf
-
-    Local $aRecords = StringSplit($sEffects, $STUDENT_EFFECT_RECORD_SEP, 2)
-    Local $sKept = ""
-    For $i = 0 To UBound($aRecords) - 1
-        If $aRecords[$i] = "" Then
-            ContinueLoop
-        EndIf
-        Local $aFields = StringSplit($aRecords[$i], $STUDENT_EFFECT_FIELD_SEP, 2)
-        If UBound($aFields) < 5 Then
-            ContinueLoop
-        EndIf
-        If StringLower($aFields[0]) <> $STUDENT_EFFECT_TYPE_POSITIVE Then
-            ContinueLoop
-        EndIf
-        If $sKept <> "" Then
-            $sKept &= $STUDENT_EFFECT_RECORD_SEP
-        EndIf
-        $sKept &= $aRecords[$i]
-    Next
-
-    $g_aStudents[$iStudent][$STUDENT_EFFECTS] = $sKept
-EndFunc
-
 Func Data_GetSkillDescription($sSkill)
     For $i = 0 To UBound($g_aSkills) - 1
         If $g_aSkills[$i][0] = $sSkill Then
@@ -3796,14 +3643,6 @@ Func Scene_AdjustProfHp($iDelta)
     EndIf
 EndFunc
 
-Func Student_FormatGrade($fGrade)
-    Local $fRounded = Round(Number($fGrade) * 10) / 10
-    If Abs($fRounded - Round($fRounded)) < 0.001 Then
-        Return String(Int(Round($fRounded)))
-    EndIf
-    Return $fRounded
-EndFunc
-
 Func Teacher_ShowFloatingText($sText, $iRgb)
     If $sText = "" Then
         Return
@@ -3853,37 +3692,6 @@ Func Teacher_AddExperience($iXpDelta)
     $g_tScene[$SCENE_PROF_LEVEL] += Int($iXpDelta)
     Teacher_AnimateXpGain($iXpDelta)
     Return True
-EndFunc
-
-Func Student_ApplyGradeDelta($iStudent, $fDelta)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $fDelta = 0 Then
-        Return
-    EndIf
-
-    $g_aStudents[$iStudent][$STUDENT_GRADE] = Round((Number($g_aStudents[$iStudent][$STUDENT_GRADE]) + $fDelta) * 10) / 10
-    If $g_aStudents[$iStudent][$STUDENT_GRADE] < 0 Then
-        $g_aStudents[$iStudent][$STUDENT_GRADE] = 0
-    ElseIf $g_aStudents[$iStudent][$STUDENT_GRADE] > 20 Then
-        $g_aStudents[$iStudent][$STUDENT_GRADE] = 20
-    EndIf
-EndFunc
-
-Func Student_ApplyCorrectCopiesGradeBonus()
-    Local $iAppliedCount = 1
-    For $i = 0 To UBound($g_aStudentsBeatenLastCourse) - 1
-        Local $iStudent = $g_aStudentsBeatenLastCourse[$i]
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-            ContinueLoop
-        EndIf
-
-        Student_ApplyGradeDelta($iStudent, $GRADE_BONUS_PER_CORRECTED_COPY)
-        $iAppliedCount += 1
-    Next
-
-    If $iAppliedCount > 0 Then
-        Teacher_AnimateGradeGain($GRADE_BONUS_PER_CORRECTED_COPY)
-    EndIf
-    Return $iAppliedCount
 EndFunc
 
 Func Scene_AdjustProfPillCount($iDelta)
@@ -4059,35 +3867,6 @@ Func Game_Update()
         Student_UpdateLossIcons()
         Skills_EnsureTurnHand()
     EndIf
-EndFunc
-
-Func Student_UpdateLossIcons()
-    If UBound($g_aStudentLossIcons) = 0 Then
-        Return
-    EndIf
-
-    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
-    If $fDeltaSeconds <= 0 Then
-        Return
-    EndIf
-
-    Local $iWrite = 0
-    For $i = 0 To UBound($g_aStudentLossIcons) - 1
-        Local $fLife = $g_aStudentLossIcons[$i][3] - $fDeltaSeconds
-        If $fLife <= 0 Then
-            ContinueLoop
-        EndIf
-
-        $g_aStudentLossIcons[$i][3] = $fLife
-        If $iWrite <> $i Then
-            For $j = 0 To 12
-                $g_aStudentLossIcons[$iWrite][$j] = $g_aStudentLossIcons[$i][$j]
-            Next
-        EndIf
-        $iWrite += 1
-    Next
-
-    ReDim $g_aStudentLossIcons[$iWrite][13]
 EndFunc
 
 Func Hud_UpdateDisplayedResources()
@@ -4284,99 +4063,6 @@ Func Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
         $g_aParticles[$iBase + $i][11] = $iTargetY
         $g_aParticles[$iBase + $i][12] = (0.5 * $i) / $iCount
     Next
-EndFunc
-
-Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
-        Return
-    EndIf
-
-    Local $iAsset = $ASSET_LIFE_ENNUI
-    If $iTotalBeforeLoss > 8 Then
-        $iAsset = $ASSET_LIFE_ENNUI_SMALL1
-    EndIf
-    If $g_aAssets[$iAsset] = 0 Then
-        Return
-    EndIf
-
-    Local $iSheetWidth = Render_GetAssetWidth($iAsset)
-    Local $iSheetHeight = Render_GetAssetHeight($iAsset)
-    Local $iSpriteWidth = Int($iSheetWidth / 2)
-    Local $iSrcX = 0
-    If $iType = $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
-        $iSrcX = $iSpriteWidth
-    EndIf
-
-    Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
-    Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth) * $multi
-    Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1) * $multi
-    Local $iTotalWidth = ($iAmount * $iStepWidth) + ($iDrawSpriteWidth - $iStepWidth)
-
-    Local $iBase = UBound($g_aStudentLossIcons)
-    ReDim $g_aStudentLossIcons[$iBase + 1][13]
-    $g_aStudentLossIcons[$iBase][0] = $iStudent
-    $g_aStudentLossIcons[$iBase][1] = $iType
-    $g_aStudentLossIcons[$iBase][2] = $iAmount
-    $g_aStudentLossIcons[$iBase][3] = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
-    $g_aStudentLossIcons[$iBase][4] = $g_aStudentLossIcons[$iBase][3]
-    $g_aStudentLossIcons[$iBase][5] = $iAsset
-    $g_aStudentLossIcons[$iBase][6] = $iSrcX
-    $g_aStudentLossIcons[$iBase][7] = $iSpriteWidth
-    $g_aStudentLossIcons[$iBase][8] = $iSheetHeight
-    $g_aStudentLossIcons[$iBase][9] = $iTotalWidth
-    $g_aStudentLossIcons[$iBase][10] = $iOldHp
-    $g_aStudentLossIcons[$iBase][11] = $iOldBoredom
-    $g_aStudentLossIcons[$iBase][12] = $iOldStateMask
-EndFunc
-
-Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
-    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
-EndFunc
-
-Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
-    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
-EndFunc
-
-Func Student_ApplyHpDelta($iStudent, $iDelta)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
-        Return
-    EndIf
-
-    Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
-    Local $iOldTotal = $iOldHp + $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-    Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-    Local $iOldStateMask = Student_EffectTypeMask(String($g_aStudents[$iStudent][$STUDENT_EFFECTS]))
-    $g_aStudents[$iStudent][$STUDENT_HP] += $iDelta
-    If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
-        $g_aStudents[$iStudent][$STUDENT_HP] = 0
-    ElseIf $g_aStudents[$iStudent][$STUDENT_HP] > $g_aStudents[$iStudent][$STUDENT_HP_MAX] Then
-        $g_aStudents[$iStudent][$STUDENT_HP] = $g_aStudents[$iStudent][$STUDENT_HP_MAX]
-    EndIf
-
-    If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
-        Student_AnimateHpLoss($iStudent, $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP], $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
-    EndIf
-EndFunc
-
-Func Student_ApplyBoredomDelta($iStudent, $iDelta)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
-        Return
-    EndIf
-
-    Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-    Local $iOldTotal = $g_aStudents[$iStudent][$STUDENT_HP] + $iOldBoredom
-    Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
-    Local $iOldStateMask = Student_EffectTypeMask(String($g_aStudents[$iStudent][$STUDENT_EFFECTS]))
-    $g_aStudents[$iStudent][$STUDENT_BOREDOM] += $iDelta
-    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
-        $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
-    ElseIf $g_aStudents[$iStudent][$STUDENT_BOREDOM] > $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX] Then
-        $g_aStudents[$iStudent][$STUDENT_BOREDOM] = $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX]
-    EndIf
-
-    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
-        Student_AnimateBoredomLoss($iStudent, $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM], $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
-    EndIf
 EndFunc
 
 Func Render_DrawParticles()
@@ -7234,15 +6920,6 @@ Func Teacher_GetSpongeAnimationProgress()
     Return ($iElapsedMs - $iStartMs)
 EndFunc
 
-Func Student_ApplySpongeEffect($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return
-    EndIf
-
-    Student_ApplyBoredomDelta($iStudent, -2)
-    Student_ClearNegativeAndCriticalEffects($iStudent)
-EndFunc
-
 Func Render_DrawStateArrow($iX, $iY, $bPositive)
     If $g_aAssets[$ASSET_ETATS] = 0 Then
         Return
@@ -7914,180 +7591,6 @@ Func Render_DrawOverlays()
     ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
         Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
     EndIf
-EndFunc
-
-Func Render_FillRoundedRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $hBrush)
-    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $hPath = 0 Then
-        _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iWidth, $iHeight, $hBrush)
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrush)
-    _GDIPlus_PathDispose($hPath)
-EndFunc
-
-Func Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $iWidth <= 0 Or $iHeight <= 0 Then
-        Return 0
-    EndIf
-    If $iRadius < 1 Then
-        $iRadius = 0
-    EndIf
-
-    Local $iDiameter = $iRadius * 2
-    If $iDiameter > $iWidth Then
-        $iDiameter = $iWidth
-    EndIf
-    If $iDiameter > $iHeight Then
-        $iDiameter = $iHeight
-    EndIf
-
-    Local $hPath = _GDIPlus_PathCreate()
-    If $hPath = 0 Then
-        Return 0
-    EndIf
-
-    If $iDiameter < 1 Then
-        _GDIPlus_PathAddLine($hPath, $iX, $iY, $iX + $iWidth, $iY)
-        _GDIPlus_PathAddLine($hPath, $iX + $iWidth, $iY, $iX + $iWidth, $iY + $iHeight)
-        _GDIPlus_PathAddLine($hPath, $iX + $iWidth, $iY + $iHeight, $iX, $iY + $iHeight)
-        _GDIPlus_PathCloseFigure($hPath)
-        Return $hPath
-    EndIf
-
-    _GDIPlus_PathAddArc($hPath, $iX, $iY, $iDiameter, $iDiameter, 180, 90)
-    _GDIPlus_PathAddArc($hPath, $iX + $iWidth - $iDiameter, $iY, $iDiameter, $iDiameter, 270, 90)
-    _GDIPlus_PathAddArc($hPath, $iX + $iWidth - $iDiameter, $iY + $iHeight - $iDiameter, $iDiameter, $iDiameter, 0, 90)
-    _GDIPlus_PathAddArc($hPath, $iX, $iY + $iHeight - $iDiameter, $iDiameter, $iDiameter, 90, 90)
-    _GDIPlus_PathCloseFigure($hPath)
-    Return $hPath
-EndFunc
-
-Func Render_DrawBlurredBackdrop($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $g_tEngine[$ENGINE_LOGICAL_BITMAP] = 0 Then
-        Return
-    EndIf
-
-    Local $hSourceBitmap = _GDIPlus_BitmapCreateFromHBITMAP($g_tEngine[$ENGINE_LOGICAL_BITMAP])
-    If $hSourceBitmap = 0 Then
-        Return
-    EndIf
-
-    Local $hBlurBitmap = _GDIPlus_BitmapCloneArea($hSourceBitmap, $iX, $iY, $iWidth, $iHeight, $GDIP_PXF32ARGB)
-    _GDIPlus_BitmapDispose($hSourceBitmap)
-    If $hBlurBitmap = 0 Then
-        Return
-    EndIf
-
-    Local $hEffect = _GDIPlus_EffectCreateBlur(15.0, False)
-    If $hEffect <> 0 Then
-        _GDIPlus_BitmapApplyEffectEx($hBlurBitmap, $hEffect)
-        _GDIPlus_EffectDispose($hEffect)
-    EndIf
-
-    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $hPath <> 0 Then
-        _GDIPlus_GraphicsSetClipPath($hGraphics, $hPath)
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBlurBitmap, $iX, $iY, $iWidth, $iHeight)
-        _GDIPlus_GraphicsResetClip($hGraphics)
-        _GDIPlus_PathDispose($hPath)
-    Else
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBlurBitmap, $iX, $iY, $iWidth, $iHeight)
-    EndIf
-
-    _GDIPlus_BitmapDispose($hBlurBitmap)
-EndFunc
-
-Func Render_FillRoundedRectBottomBand($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $iBandHeight, $hBrush)
-    If $iBandHeight <= 0 Then
-        Return
-    EndIf
-    If $iBandHeight > $iHeight Then
-        $iBandHeight = $iHeight
-    EndIf
-
-    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $hPath = 0 Then
-        _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY + $iHeight - $iBandHeight, $iWidth, $iBandHeight, $hBrush)
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetClipPath($hGraphics, $hPath)
-    _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY + $iHeight - $iBandHeight, $iWidth, $iBandHeight, $hBrush)
-    _GDIPlus_GraphicsResetClip($hGraphics)
-    _GDIPlus_PathDispose($hPath)
-EndFunc
-
-Func Render_MeasureTextWidth($hGraphics, $sText, $iSize)
-    If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
-        Return 0
-    EndIf
-
-    Local $hFont = Render_GetFont($iSize)
-    If $hFont = 0 Then
-        Return 0
-    EndIf
-
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    If @error Or Not IsArray($aInfo) Then
-        Return 0
-    EndIf
-
-    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
-EndFunc
-
-Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
-    If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
-        Return
-    EndIf
-    Local $hFont = Render_GetFont($iSize)
-    If $hFont = 0 Then
-        Return
-    EndIf
-    Local $hBrush = Render_CreateSolidBrush($iColor)
-    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iLayoutWidth, $iLayoutHeight)
-
-    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
-
-    _GDIPlus_BrushDispose($hBrush)
-EndFunc
-
-Func Render_DrawMouseHint($iX, $iY, $bRightClick)
-    Render_DrawMouseHintToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, $bRightClick)
-EndFunc
-
-Func Render_DrawMouseHintToGraphics($hGraphics, $iX, $iY, $bRightClick)
-    If $g_aAssets[$ASSET_MOUSE] = 0 Then
-        Return
-    EndIf
-
-    Static $hMouseAnimTimer = 0
-    Local $aFrames[4]
-    If $hMouseAnimTimer = 0 Then
-        $hMouseAnimTimer = TimerInit()
-    EndIf
-
-    If $bRightClick Then
-        $aFrames[0] = 0
-        $aFrames[1] = 1
-        $aFrames[2] = 2
-        $aFrames[3] = 1
-    Else
-        $aFrames[0] = 0
-        $aFrames[1] = 3
-        $aFrames[2] = 4
-        $aFrames[3] = 3
-    EndIf
-
-    Local $iFrameWidth = Int(Render_GetAssetWidth($ASSET_MOUSE) / 5)
-    Local $iFrameHeight = Render_GetAssetHeight($ASSET_MOUSE)
-    Local $iFrameIndex = $aFrames[Mod(Int(TimerDiff($hMouseAnimTimer) / 120), 4)]
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_MOUSE], _
-            $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, _
-            $iX, $iY, $iFrameWidth, $iFrameHeight)
 EndFunc
 
 Func Render_Present()
