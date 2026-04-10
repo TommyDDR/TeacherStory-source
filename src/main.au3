@@ -110,6 +110,7 @@ Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_Y = 40
 Global Const $TEACHER_GO_TO_CLASS_EXIT_X = 263
 Global Const $TEACHER_GO_TO_CLASS_EXIT_Y = 110
 Global Const $TEACHER_GO_TO_CLASS_FADE_OUT_MS = 420
+Global Const $TEACHER_GO_TO_CLASS_DOOR_CLOSE_WAIT_MS = 500
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
@@ -118,25 +119,74 @@ Global Const $SCENE_TYPE_SCHOOL = 0
 Global Const $SCENE_TYPE_STAFF_ROOM = 1
 Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
+Global Const $STAFF_ROOM_RENDER_X = 78
+Global Const $STAFF_ROOM_RENDER_Y = 50
 Global Const $STAFF_ROOM_CENTER_X = 210
 Global Const $STAFF_ROOM_CENTER_Y = 124
 Global Const $STAFF_ROOM_CHRONO_DURATION_HOURS = 5
-Global Const $STAFF_ROOM_PROF_X = 200
-Global Const $STAFF_ROOM_PROF_Y = 170
-Global Const $STAFF_ROOM_REST_COUCH_X = 127
-Global Const $STAFF_ROOM_REST_COUCH_Y = 138
-Global Const $STAFF_ROOM_REST_EXIT_X = 132
-Global Const $STAFF_ROOM_REST_EXIT_Y = 140
-Global Const $STAFF_ROOM_CORRECT_CHAIR_X = 168
-Global Const $STAFF_ROOM_CORRECT_CHAIR_Y = 138
+Global Const $STAFF_ROOM_PROF_X = $STAFF_ROOM_RENDER_X + 187
+Global Const $STAFF_ROOM_PROF_Y = $STAFF_ROOM_RENDER_Y + 53
+Global Const $STAFF_ROOM_REST_COUCH_X = $STAFF_ROOM_RENDER_X + 59
+Global Const $STAFF_ROOM_REST_COUCH_Y = $STAFF_ROOM_RENDER_Y + 81
+Global Const $STAFF_ROOM_REST_EXIT_X = $STAFF_ROOM_RENDER_X + 64
+Global Const $STAFF_ROOM_REST_EXIT_Y = $STAFF_ROOM_RENDER_Y + 83
+Global Const $STAFF_ROOM_CORRECT_CHAIR_X = $STAFF_ROOM_RENDER_X + 100
+Global Const $STAFF_ROOM_CORRECT_CHAIR_Y = $STAFF_ROOM_RENDER_Y + 81
 Global Const $STAFF_ROOM_CORRECT_EXIT_X = $STAFF_ROOM_CORRECT_CHAIR_X + 4
 Global Const $STAFF_ROOM_CORRECT_EXIT_Y = $STAFF_ROOM_CORRECT_CHAIR_Y - 15
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_X = 230
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_Y = 104
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X = 255
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y = 108
-Global Const $STAFF_ROOM_GO_TO_CLASS_X = 242
-Global Const $STAFF_ROOM_GO_TO_CLASS_Y = 118
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_X = $STAFF_ROOM_RENDER_X + 162
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_Y = $STAFF_ROOM_RENDER_Y + 47
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X = $STAFF_ROOM_RENDER_X + 187
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y = $STAFF_ROOM_RENDER_Y + 51
+Global Const $STAFF_ROOM_GO_TO_CLASS_X = $STAFF_ROOM_RENDER_X + 174
+Global Const $STAFF_ROOM_GO_TO_CLASS_Y = $STAFF_ROOM_RENDER_Y + 61
+Global Const $STAFF_ROOM_GO_TO_CLASS_EXIT_X = $STAFF_ROOM_RENDER_X + 195
+Global Const $STAFF_ROOM_GO_TO_CLASS_EXIT_Y = $STAFF_ROOM_RENDER_Y + 53
+Global Const $STAFF_ROOM_COFFEE_X = $STAFF_ROOM_RENDER_X + 217
+Global Const $STAFF_ROOM_COFFEE_Y = $STAFF_ROOM_RENDER_Y + 71
+Global Const $STAFF_ROOM_PATH_11_X = $STAFF_ROOM_RENDER_X + 163
+Global Const $STAFF_ROOM_PATH_11_Y = $STAFF_ROOM_RENDER_Y + 70
+Global Const $STAFF_ROOM_PATH_12_X = $STAFF_ROOM_RENDER_X + 158
+Global Const $STAFF_ROOM_PATH_12_Y = $STAFF_ROOM_RENDER_Y + 103
+Global Const $STAFF_ROOM_PATH_13_X = $STAFF_ROOM_RENDER_X + 126
+Global Const $STAFF_ROOM_PATH_13_Y = $STAFF_ROOM_RENDER_Y + 120
+Global Const $STAFF_ROOM_PATH_14_X = $STAFF_ROOM_RENDER_X + 101
+Global Const $STAFF_ROOM_PATH_14_Y = $STAFF_ROOM_RENDER_Y + 135
+Global Const $STAFF_ROOM_PATH_15_X = $STAFF_ROOM_RENDER_X + 59
+Global Const $STAFF_ROOM_PATH_15_Y = $STAFF_ROOM_RENDER_Y + 115
+Global Const $STAFF_ROOM_PATH_16_X = $STAFF_ROOM_RENDER_X + 59
+Global Const $STAFF_ROOM_PATH_16_Y = $STAFF_ROOM_RENDER_Y + 97
+Global Const $STAFF_ROOM_PATH_17_X = $STAFF_ROOM_RENDER_X + 45
+Global Const $STAFF_ROOM_PATH_17_Y = $STAFF_ROOM_RENDER_Y + 90
+Global Const $STAFF_ROOM_PATH_18_X = $STAFF_ROOM_RENDER_X + 118
+Global Const $STAFF_ROOM_PATH_18_Y = $STAFF_ROOM_RENDER_Y + 53
+Global Const $STAFF_ROOM_PATH_19_X = $STAFF_ROOM_RENDER_X + 149
+Global Const $STAFF_ROOM_PATH_19_Y = $STAFF_ROOM_RENDER_Y + 59
+Global Const $SCENE_PATH_MAX_NODES = 19
+Global Const $SCENE_PATH_MAX_POINTS = 20
+Global Const $SCENE_PATH_NODE_TYPE_INTEREST = 0
+Global Const $SCENE_PATH_NODE_TYPE_WAYPOINT = 1
+Global Const $SCENE_PATH_NODE_TYPE_EXIT = 2
+Global Const $SCENE_PATH_DEBUG_IMPORTANT_COLOR = 0xFF00A2E8
+Global Const $SCENE_PATH_DEBUG_INTERMEDIATE_COLOR = 0xFF22B14C
+Global Const $SCENE_PATH_DEBUG_EXIT_COLOR = 0xFFFF7F27
+Global Const $SCENE_PATH_DEBUG_LINK_COLOR = 0xCCFFFFFF
+Global Const $SCENE_PATH_DEBUG_NODE_SIZE = 2
+Global Const $SCENE_PATH_DEBUG_HOVER_RADIUS = 8
+Global Const $SCENE_ZONE_DEBUG_CURSOR_COLOR = 0xFFFFFFFF
+Global Const $SCENE_ZONE_DEBUG_DIAMOND_COLOR = 0xFFFF7F27
+Global Const $SCENE_ZONE_DEBUG_POINT_COLOR = 0xFFFFFF00
+Global Const $SCENE_ZONE_DEBUG_CURSOR_SIZE = 10
+Global Const $STAFF_ROOM_PATH_NODE_SPAWN = 1
+Global Const $STAFF_ROOM_PATH_NODE_REST_COUCH = 2
+Global Const $STAFF_ROOM_PATH_NODE_REST_EXIT = 3
+Global Const $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR = 4
+Global Const $STAFF_ROOM_PATH_NODE_CORRECT_EXIT = 5
+Global Const $STAFF_ROOM_PATH_NODE_COMPUTER = 6
+Global Const $STAFF_ROOM_PATH_NODE_SHARE_EXIT = 7
+Global Const $STAFF_ROOM_PATH_NODE_GO_TO_CLASS = 8
+Global Const $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT = 9
+Global Const $STAFF_ROOM_PATH_NODE_COFFEE = 10
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER = 10
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -6
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 2
@@ -284,6 +334,10 @@ Global Enum _
     $ASSET_WALLPART_2_3, _
     $ASSET_WALLPART_2_4, _
     $ASSET_WALLPART_2_5, _
+    $ASSET_DOOR_CLOSE, _
+    $ASSET_DOOR_CLOSE_FLIP, _
+    $ASSET_DOOR_OPEN, _
+    $ASSET_DOOR_OPEN_FLIP, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
     $ASSET_DESK_ORDI, _
@@ -309,6 +363,7 @@ Global Enum _
     $ASSET_TABLEAU_LIEGE_FLIP, _
     $ASSET_ORDI, _
     $ASSET_AQUARIUM, _
+    $ASSET_AQUARIUM_FLASK, _
     $ASSET_HAMSTER, _
     $ASSET_TABLE_PROF_MUR, _
     $ASSET_ARMOIRE_DOUBLE_OPEN, _
@@ -483,6 +538,7 @@ Global Const $TEACHER_ACTION_PHASE_MOVE_TO_TARGET = 1
 Global Const $TEACHER_ACTION_PHASE_HOLD = 2
 Global Const $TEACHER_ACTION_PHASE_MOVE_TO_EXIT = 3
 Global Const $TEACHER_ACTION_PHASE_FADE_OUT = 4
+Global Const $TEACHER_ACTION_PHASE_POST_EXIT_WAIT = 5
 
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
@@ -507,6 +563,34 @@ Global $g_aDigitalFonts[65]
 Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""
 Global $g_hJamesFlip = 0
+Global $g_bScenePathGraphsInitialized = False
+Global $g_aScenePathNodeWorldX[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aScenePathNodeWorldY[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aScenePathNodeType[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aScenePathLinks[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aSceneMovePath[$SCENE_PATH_MAX_POINTS][2]
+Global $g_iSceneMovePathCount = 0
+Global $g_iSceneMovePathIndex = 0
+Global $g_bScenePathDebugEnabled = False
+Global $g_bSceneZoneDebugEnabled = False
+Global $g_iSceneZoneDebugCursorX = 0
+Global $g_iSceneZoneDebugCursorY = 0
+Global $g_iSceneZoneDebugSelectedAsset = -1
+Global $g_sSceneZoneDebugSelectedAssetName = ""
+Global $g_iSceneZoneDebugSelectedAssetWorldX = 0
+Global $g_iSceneZoneDebugSelectedAssetWorldY = 0
+Global $g_iSceneZoneDebugPointCount = 0
+Global $g_iSceneZoneDebugPoint1X = 0
+Global $g_iSceneZoneDebugPoint1Y = 0
+Global $g_iSceneZoneDebugPoint2X = 0
+Global $g_iSceneZoneDebugPoint2Y = 0
+Global $g_iMeetingBlockSortCache[4] = [0, 0, 0, 0]
+Global $g_bMeetingBlockSortCacheReady = False
+Global $g_iTeacherSortCacheWorldX = -100000
+Global $g_iTeacherSortCacheWorldY = -100000
+Global $g_iTeacherSortCacheSegment[4] = [0, 0, 0, 0]
+Global $g_iTeacherSortCacheIso[4] = [0, 0, 0, 0]
+Global $g_bStaffRoomDoorOpen = False
 Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
 Global $g_iSchoolTurnElapsedBeforeStaffRoom = -1
@@ -559,6 +643,8 @@ Global $g_sHoverCardCacheKey = ""
 Global $g_hDetailOverlayBitmap = 0
 Global $g_hDetailOverlayGraphics = 0
 Global $g_sDetailOverlayCacheKey = ""
+Global $g_hStaffRoomChronoTextBitmap = 0
+Global $g_sStaffRoomChronoTextCacheKey = ""
 Global $g_fHudDisplayedHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
 Global $g_hBitmapFontImage = 0
@@ -798,6 +884,7 @@ Func Scene_ApplyStaffRoomLayout(ByRef $tState)
     $tState[$SCENE_TURN_MAX] = 1
     $tState[$SCENE_SELECTION_MODE] = 0
     $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
+    $g_bStaffRoomDoorOpen = False
 EndFunc
 
 Func Scene_IsSchool()
@@ -919,6 +1006,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+    ScenePath_ClearCurrentPath()
     Hud_ClearSelection()
     Student_ClearActiveGlowSelection()
 
@@ -1075,6 +1163,7 @@ Func Render_CreateTargets()
     EndIf
 
     Render_CreateHudCache()
+    Render_DisposeStaffRoomChronoTextCache()
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     $g_hSmallFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1893_small.ttf", $g_hSmallFontCollection, $g_sSmallFontInternalName, "small")
@@ -1289,6 +1378,14 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALLPART_2_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_open.png")
     $g_aAssets[$ASSET_WALLPART_2_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_rupteur.png")
     $g_aAssets[$ASSET_WALLPART_2_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_scratch.png")
+    $g_aAssets[$ASSET_DOOR_CLOSE] = Render_LoadImage("assets/images/classroom/door_close.png")
+    If $g_aAssets[$ASSET_DOOR_CLOSE] <> 0 Then
+        $g_aAssets[$ASSET_DOOR_CLOSE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_CLOSE], Render_GetAssetWidth($ASSET_DOOR_CLOSE), Render_GetAssetHeight($ASSET_DOOR_CLOSE))
+    EndIf
+    $g_aAssets[$ASSET_DOOR_OPEN] = Render_LoadImage("assets/images/classroom/door_open.png")
+    If $g_aAssets[$ASSET_DOOR_OPEN] <> 0 Then
+        $g_aAssets[$ASSET_DOOR_OPEN_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_OPEN], Render_GetAssetWidth($ASSET_DOOR_OPEN), Render_GetAssetHeight($ASSET_DOOR_OPEN))
+    EndIf
     $g_aAssets[$ASSET_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/salle-prof2.png")
     $g_aAssets[$ASSET_MUR_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/murs-prof2.png")
     $g_aAssets[$ASSET_EARTH] = Render_LoadImage("assets/images/teachers_room/earth.png")
@@ -1385,6 +1482,7 @@ Func Render_LoadAssets()
     EndIf
     $g_aAssets[$ASSET_ORDI] = Render_LoadImage("assets/images/classroom/ordi.png")
     $g_aAssets[$ASSET_AQUARIUM] = Render_LoadImage("assets/images/classroom/aquarium.png")
+    $g_aAssets[$ASSET_AQUARIUM_FLASK] = Render_LoadImage("assets/images/classroom/aquarium_flask.png")
     $g_aAssets[$ASSET_HAMSTER] = Render_LoadImage("assets/images/classroom/hamster.png")
     $g_aAssets[$ASSET_TABLE_PROF_MUR] = Render_LoadImage("assets/images/classroom/table-prof-mur.png")
     $g_aAssets[$ASSET_ARMOIRE_DOUBLE_OPEN] = Render_LoadImage("assets/images/classroom/deco_armoire-open.png")
@@ -1990,6 +2088,82 @@ Func Render_MeasureDigitalTextWidth($hGraphics, $sText, $iSize)
     EndIf
 
     Return Int(DllStructGetData($aInfo[0], "Width"))
+EndFunc
+
+Func Render_DisposeStaffRoomChronoTextCache()
+    If $g_hStaffRoomChronoTextBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hStaffRoomChronoTextBitmap)
+    EndIf
+    $g_hStaffRoomChronoTextBitmap = 0
+    $g_sStaffRoomChronoTextCacheKey = ""
+EndFunc
+
+Func Render_EnsureStaffRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
+    If $sTime = $g_sStaffRoomChronoTextCacheKey And $g_hStaffRoomChronoTextBitmap <> 0 Then
+        Return
+    EndIf
+
+    Render_DisposeStaffRoomChronoTextCache()
+
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    Local $sBaseMain = "00:00"
+    Local $sBaseSeconds = "00"
+    Local $sHourTens = StringMid($sTime, 1, 1)
+    Local $sHourUnits = StringMid($sTime, 2, 1)
+    Local $sMinuteTens = StringMid($sTime, 4, 1)
+    Local $sMinuteUnits = StringMid($sTime, 5, 1)
+    Local $sSecondTens = StringMid($sTime, 7, 1)
+    Local $sSecondUnits = StringMid($sTime, 8, 1)
+    Local $iMainWidth = Render_MeasureDigitalTextWidth($hGraphics, $sBaseMain, $iMainSize)
+    Local $iSecondsWidth = Render_MeasureDigitalTextWidth($hGraphics, $sBaseSeconds, $iSmallSize)
+    Local $iMainDigitWidth = Render_MeasureDigitalTextWidth($hGraphics, "0", $iMainSize)
+    Local $iSmallDigitWidth = Render_MeasureDigitalTextWidth($hGraphics, "0", $iSmallSize)
+    Local $iGap = -10
+    Local $iTotalWidth = $iMainWidth + $iGap + $iSecondsWidth
+    Local $iTextX = Int(($iWidth - $iTotalWidth) / 2)
+    Local $iMainTextY = Render_ScaledOffset(12)
+    Local $iSmallTextY = $iMainTextY + Render_ScaledOffset(6)
+    Local $iSecondsX = $iTextX + $iMainWidth + $iGap
+    Local $iHoursTensRight = $iTextX + $iMainDigitWidth
+    Local $iHoursUnitsRight = $iTextX + Render_MeasureDigitalTextWidth($hGraphics, "00", $iMainSize) - 1
+    Local $iMinutesTensRight = $iTextX + Render_MeasureDigitalTextWidth($hGraphics, "00:0", $iMainSize) - 2
+    Local $iMinutesUnitsRight = $iTextX + Render_MeasureDigitalTextWidth($hGraphics, "00:00", $iMainSize) - 3
+    Local $iSecondsTensRight = $iSecondsX + $iSmallDigitWidth + 1
+    Local $iSecondsUnitsRight = $iSecondsTensRight + Int($iSmallDigitWidth / 2) + 2
+    Local $iLayoutHeight = $iHeight - Render_ScaledOffset(12)
+
+    Render_DrawDigitalTextOnGraphics($hGraphics, $sBaseMain, $iTextX, $iMainTextY, $iMainSize, 0xFF1F2D31, $iMainWidth + Render_ScaledOffset(1), $iLayoutHeight)
+    Render_DrawDigitalTextOnGraphics($hGraphics, $sBaseSeconds, $iSecondsX, $iSmallTextY, $iSmallSize, 0xFF1F2D31, $iSecondsWidth + Render_ScaledOffset(1), $iLayoutHeight)
+    Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sHourTens, $iHoursTensRight, $iMainTextY, $iMainSize, 0xFF0EE5E3, $iMainDigitWidth, $iLayoutHeight)
+    Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sHourUnits, $iHoursUnitsRight, $iMainTextY, $iMainSize, 0xFF0EE5E3, $iMainDigitWidth, $iLayoutHeight)
+    Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sMinuteTens, $iMinutesTensRight, $iMainTextY, $iMainSize, 0xFF0EE5E3, $iMainDigitWidth, $iLayoutHeight)
+    Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sMinuteUnits, $iMinutesUnitsRight, $iMainTextY, $iMainSize, 0xFF0EE5E3, $iMainDigitWidth, $iLayoutHeight)
+    Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sSecondTens, $iSecondsTensRight, $iSmallTextY, $iSmallSize, 0xFF0EE5E3, $iSmallDigitWidth, $iLayoutHeight)
+    Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sSecondUnits, $iSecondsUnitsRight, $iSmallTextY, $iSmallSize, 0xFF0EE5E3, $iSmallDigitWidth, $iLayoutHeight)
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    $g_hStaffRoomChronoTextBitmap = $hBitmap
+    $g_sStaffRoomChronoTextCacheKey = $sTime
 EndFunc
 
 Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
@@ -2942,6 +3116,90 @@ Func Render_IsMouseOverWorldAsset($iAsset, $iWorldX, $iWorldY)
             $g_tEngine[$ENGINE_MOUSE_Y] >= $iScreenY And $g_tEngine[$ENGINE_MOUSE_Y] <= $iScreenY + $iHeight)
 EndFunc
 
+Func Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $iPointX, $iPointY)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iAssetWidth = Render_GetAssetWidth($iAsset)
+    Local $iAssetHeight = Render_GetAssetHeight($iAsset)
+    If $iAssetWidth < 1 Or $iAssetHeight < 1 Then
+        Return False
+    EndIf
+
+    Local $iDrawWidth = Render_ScaledSize($iAssetWidth)
+    Local $iDrawHeight = Render_ScaledSize($iAssetHeight)
+    If $iPointX < $iScreenX Or $iPointX >= $iScreenX + $iDrawWidth Or $iPointY < $iScreenY Or $iPointY >= $iScreenY + $iDrawHeight Then
+        Return False
+    EndIf
+
+    Local $iLocalX = Int(($iPointX - $iScreenX) / $WORLD_RENDER_SCALE)
+    Local $iLocalY = Int(($iPointY - $iScreenY) / $WORLD_RENDER_SCALE)
+    If $iLocalX < 0 Or $iLocalX >= $iAssetWidth Or $iLocalY < 0 Or $iLocalY >= $iAssetHeight Then
+        Return False
+    EndIf
+
+    Local $tPixelData = _GDIPlus_BitmapLockBits($g_aAssets[$iAsset], $iLocalX, $iLocalY, 1, 1, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
+    If @error Or Not IsDllStruct($tPixelData) Then
+        Return True
+    EndIf
+
+    Local $tPixel = DllStructCreate("byte[4]", DllStructGetData($tPixelData, "Scan0"))
+    Local $iAlpha = DllStructGetData($tPixel, 1, 4)
+    _GDIPlus_BitmapUnlockBits($g_aAssets[$iAsset], $tPixelData)
+    Return ($iAlpha > 0)
+EndFunc
+
+Func Render_IsPointOverTeacherOpaque($iPointX, $iPointY)
+    If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
+        Return False
+    EndIf
+
+    Local $iFrameCount = Teacher_GetAnimationFrameCount($g_tScene[$SCENE_PROF_ANIM])
+    If $iFrameCount < 1 Then
+        $iFrameCount = 1
+    EndIf
+    Local $iFrame = $g_tScene[$SCENE_PROF_FRAME]
+    If $iFrame < 0 Or $iFrame >= $iFrameCount Then
+        $iFrame = 0
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
+    Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
+    If $iPointX < $iDstX Or $iPointX >= $iDstX + $iDstWidth Or $iPointY < $iDstY Or $iPointY >= $iDstY + $iDstHeight Then
+        Return False
+    EndIf
+
+    Local $iLocalX = Int(($iPointX - $iDstX) / $WORLD_RENDER_SCALE)
+    Local $iLocalY = Int(($iPointY - $iDstY) / $WORLD_RENDER_SCALE)
+    If $iLocalX < 0 Or $iLocalX >= $JAMES_FRAME_WIDTH Or $iLocalY < 0 Or $iLocalY >= $JAMES_FRAME_HEIGHT Then
+        Return False
+    EndIf
+
+    Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
+    If $g_tScene[$SCENE_PROF_FLIP_X] And $g_hJamesFlip <> 0 Then
+        $hTeacherImage = $g_hJamesFlip
+    EndIf
+
+    Local $iSrcX = ($iFrame * $JAMES_FRAME_WIDTH) + $iLocalX
+    Local $iSrcY = ($g_tScene[$SCENE_PROF_ANIM] * $JAMES_FRAME_HEIGHT) + $iLocalY
+    Local $tPixelData = _GDIPlus_BitmapLockBits($hTeacherImage, $iSrcX, $iSrcY, 1, 1, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
+    If @error Or Not IsDllStruct($tPixelData) Then
+        Return True
+    EndIf
+
+    Local $tPixel = DllStructCreate("byte[4]", DllStructGetData($tPixelData, "Scan0"))
+    Local $iAlpha = DllStructGetData($tPixel, 1, 4)
+    _GDIPlus_BitmapUnlockBits($hTeacherImage, $tPixelData)
+    Return ($iAlpha > 0)
+EndFunc
+
 Func Render_DrawWorldGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iAsset, $iWorldX, $iWorldY, $fAlpha = 1.0)
     If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
         Return
@@ -3012,19 +3270,17 @@ Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iW
 EndFunc
 
 Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
-    Local $iRoomTeachersX = 68
-    Local $iRoomTeachersY = 57
     Local $iStaffRoomGlowPulseMs = 80
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD)
     Local $bCanGlowRest = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0)
     Local $bCanGlowCorrect = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1)
     Local $bCanGlowShare = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 2)
-    Local $iChairWorldX = $iRoomTeachersX + 159
-    Local $iChairWorldY = $iRoomTeachersY + 28
+    Local $iChairWorldX = $STAFF_ROOM_RENDER_X + 159
+    Local $iChairWorldY = $STAFF_ROOM_RENDER_Y + 28
 
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET Then
-        Local $fDeltaX = $g_tScene[$SCENE_PROF_AUTO_TARGET_X] - $g_tScene[$SCENE_PROF_X]
-        Local $fDeltaY = $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] - $g_tScene[$SCENE_PROF_Y]
+        Local $fDeltaX = $STAFF_ROOM_SHARE_EXPERIENCE_X - $g_tScene[$SCENE_PROF_X]
+        Local $fDeltaY = $STAFF_ROOM_SHARE_EXPERIENCE_Y - $g_tScene[$SCENE_PROF_Y]
         Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
         If $fDistance < $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER Then
             Local $fPushRatio = 1 - ($fDistance / $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER)
@@ -3051,24 +3307,20 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     EndIf
 
     If $bCanGlowShare And Not $bSharingExperience Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18, $iStaffRoomGlowPulseMs)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iStaffRoomGlowPulseMs)
     EndIf
     If $bCanGlowRest Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54, $iStaffRoomGlowPulseMs)
-    EndIf
-    If $bCanGlowCorrect Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59, $iStaffRoomGlowPulseMs)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs)
     EndIf
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
     If $bSharingExperience Then
-        Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iRoomTeachersX + 166, $iRoomTeachersY + 18)
+        Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
     Else
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $iRoomTeachersX + 39, $iRoomTeachersY + 54)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 109, $iRoomTeachersY + 59)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $iRoomTeachersX + 31, $iRoomTeachersY + 61)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61)
 EndFunc
 
 Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)
@@ -3083,6 +3335,22 @@ Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY
     EndIf
 
     Render_DrawAssetWorldToGraphics($hGraphics, $iScreenAsset, $iWorldX, $iWorldY - 1)
+EndFunc
+
+Func Render_DrawStaffRoomDoorToGraphics($hGraphics)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Local $iDoorX = $STAFF_ROOM_RENDER_X + 198
+    Local $iDoorY = $STAFF_ROOM_RENDER_Y + 28
+    Local $iDoorAsset = $ASSET_DOOR_CLOSE_FLIP
+    If $g_bStaffRoomDoorOpen Then
+        $iDoorAsset = $ASSET_DOOR_OPEN_FLIP
+        $iDoorX += Render_GetAssetWidth($ASSET_DOOR_CLOSE_FLIP) - Render_GetAssetWidth($ASSET_DOOR_OPEN_FLIP)/2 + 1
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $iDoorAsset, $iDoorX, $iDoorY)
 EndFunc
 
 Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight)
@@ -4003,6 +4271,9 @@ Func Game_Run()
 EndFunc
 
 Func Input_Handle()
+    If (Not(Engine_IsGameWindowActive())) Then
+        Return
+    EndIf
     Static $bNumpadPlusDown = False
     Static $bNumpadMinusDown = False
     Static $bNumpadZeroDown = False
@@ -4012,6 +4283,9 @@ Func Input_Handle()
     Static $bF5Down = False
     Static $bF6Down = False
     Static $bF7Down = False
+    Static $bF8Down = False
+    Static $bF9Down = False
+    Static $bEnterDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
     Static $bMouseRightDown = False
@@ -4025,6 +4299,9 @@ Func Input_Handle()
     Local $bF5Now = _IsPressed("74")
     Local $bF6Now = _IsPressed("75")
     Local $bF7Now = _IsPressed("76")
+    Local $bF8Now = _IsPressed("77")
+    Local $bF9Now = _IsPressed("78")
+    Local $bEnterNow = _IsPressed("0D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
     Local $iCameraSpeed = 5
@@ -4073,6 +4350,19 @@ Func Input_Handle()
         ; Temporary debug toggle until the pill gameplay state is wired in.
         $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
     EndIf
+    If $bF8Now And Not $bF8Down Then
+        $g_bScenePathDebugEnabled = Not $g_bScenePathDebugEnabled
+    EndIf
+    If $bF9Now And Not $bF9Down Then
+        $g_bSceneZoneDebugEnabled = Not $g_bSceneZoneDebugEnabled
+        $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
+        $g_iSceneZoneDebugCursorY = Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y])
+        $g_iSceneZoneDebugSelectedAsset = -1
+        $g_sSceneZoneDebugSelectedAssetName = ""
+        $g_iSceneZoneDebugSelectedAssetWorldX = 0
+        $g_iSceneZoneDebugSelectedAssetWorldY = 0
+        $g_iSceneZoneDebugPointCount = 0
+    EndIf
 
     If $bCtrlNow Then
         If _IsPressed("25") Then
@@ -4111,28 +4401,62 @@ Func Input_Handle()
         If $bArrowPressed And ($hTempMoveTimer = 0 Or TimerDiff($hTempMoveTimer) >= $iTempMoveInterval) Then
             Local $bTempMoveChanged = False
 
-            If _IsPressed("25") Then
-                $tempMoveX -= 1
-                $bTempMoveChanged = True
-                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-            EndIf
-            If _IsPressed("27") Then
-                $tempMoveX += 1
-                $bTempMoveChanged = True
-                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-            EndIf
-            If _IsPressed("26") Then
-                $tempMoveY -= 1
-                $bTempMoveChanged = True
-                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-            EndIf
-            If _IsPressed("28") Then
-                $tempMoveY += 1
-                $bTempMoveChanged = True
-                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+            If $g_bSceneZoneDebugEnabled And $g_iSceneZoneDebugPointCount > 0 Then
+                If _IsPressed("25") Then
+                    $g_iSceneZoneDebugPoint1X -= 1
+                    If $g_iSceneZoneDebugPointCount >= 2 Then
+                        $g_iSceneZoneDebugPoint2X -= 1
+                    EndIf
+                    $bTempMoveChanged = True
+                EndIf
+                If _IsPressed("27") Then
+                    $g_iSceneZoneDebugPoint1X += 1
+                    If $g_iSceneZoneDebugPointCount >= 2 Then
+                        $g_iSceneZoneDebugPoint2X += 1
+                    EndIf
+                    $bTempMoveChanged = True
+                EndIf
+                If _IsPressed("26") Then
+                    $g_iSceneZoneDebugPoint1Y -= 1
+                    If $g_iSceneZoneDebugPointCount >= 2 Then
+                        $g_iSceneZoneDebugPoint2Y -= 1
+                    EndIf
+                    $bTempMoveChanged = True
+                EndIf
+                If _IsPressed("28") Then
+                    $g_iSceneZoneDebugPoint1Y += 1
+                    If $g_iSceneZoneDebugPointCount >= 2 Then
+                        $g_iSceneZoneDebugPoint2Y += 1
+                    EndIf
+                    $bTempMoveChanged = True
+                EndIf
+                If $bTempMoveChanged Then
+                    SceneZoneDebug_LogCurrentSelection()
+                EndIf
+            ElseIf Not $g_bSceneZoneDebugEnabled Then
+                If _IsPressed("25") Then
+                    $tempMoveX -= 1
+                    $bTempMoveChanged = True
+                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                EndIf
+                If _IsPressed("27") Then
+                    $tempMoveX += 1
+                    $bTempMoveChanged = True
+                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                EndIf
+                If _IsPressed("26") Then
+                    $tempMoveY -= 1
+                    $bTempMoveChanged = True
+                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                EndIf
+                If _IsPressed("28") Then
+                    $tempMoveY += 1
+                    $bTempMoveChanged = True
+                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
+                EndIf
             EndIf
 
-            If $bTempMoveChanged Then
+            If $bTempMoveChanged And Not $g_bSceneZoneDebugEnabled Then
                 Render_InvalidateAllCaches()
             EndIf
 
@@ -4149,11 +4473,17 @@ Func Input_Handle()
     $bF5Down = $bF5Now
     $bF6Down = $bF6Now
     $bF7Down = $bF7Now
+    $bF8Down = $bF8Now
+    $bF9Down = $bF9Now
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
         $g_tEngine[$ENGINE_MOUSE_X] = Int($aCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
         $g_tEngine[$ENGINE_MOUSE_Y] = Int($aCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
+        If $g_bSceneZoneDebugEnabled Then
+            $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
+            $g_iSceneZoneDebugCursorY = Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y])
+        EndIf
         Local $bLeftDown = ($aCursor[2] <> 0)
         Local $bLeftPressed = ($bLeftDown And Not $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN])
         Local $bRightDown = ($aCursor[3] <> 0)
@@ -4164,12 +4494,23 @@ Func Input_Handle()
         If _IsPressed("1B") Then
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
         EndIf
+        If $g_bSceneZoneDebugEnabled And $bEnterNow And Not $bEnterDown Then
+            SceneZoneDebug_CommitCurrentPoint()
+        EndIf
 
         If $g_tScene[$SCENE_SELECTION_MODE] <> 1 Then
             $g_tScene[$SCENE_SELECTION_MODE] = 0
         EndIf
 
         Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+
+        If $g_bSceneZoneDebugEnabled Then
+            If $bLeftPressed Then
+                SceneZoneDebug_SelectHoveredAsset()
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
 
         If Scene_IsSchool() Then
             $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
@@ -4204,6 +4545,13 @@ Func Input_Handle()
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
             EndIf
         EndIf
+        $bEnterDown = $bEnterNow
+    Else
+        $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = False
+        $g_iHudHoverType = $HUD_SLOT_NONE
+        $g_iHudHoverIndex = -1
+        $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+        $bEnterDown = $bEnterNow
     EndIf
 EndFunc
 
@@ -5566,6 +5914,13 @@ Func Engine_UpdateFpsWatchdog()
     $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = ($g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] >= $FPS_WATCHDOG_TRIGGER_MS)
 EndFunc
 
+Func Engine_IsGameWindowActive()
+    If $g_tEngine[$ENGINE_GUI] = 0 Then
+        Return False
+    EndIf
+    Return (_WinAPI_GetForegroundWindow() = $g_tEngine[$ENGINE_GUI])
+EndFunc
+
 Func Teacher_Update()
     If Teacher_UpdateSpecialAnimation() Then
         Return
@@ -5610,48 +5965,53 @@ Func Teacher_Update()
         EndIf
     EndIf
 
-    If $bMoveUpLeft Then
-        $fMoveX -= $fIsoStepX
-        $fMoveY -= $fIsoStepY
-        $g_tScene[$SCENE_PROF_FLIP_X] = True
-        $g_tScene[$SCENE_PROF_FACING_BACK] = True
-    EndIf
-    If $bMoveDownRight Then
-        $fMoveX += $fIsoStepX
-        $fMoveY += $fIsoStepY
-        $g_tScene[$SCENE_PROF_FLIP_X] = False
-        $g_tScene[$SCENE_PROF_FACING_BACK] = False
-    EndIf
-    If $bMoveUpRight Then
-        $fMoveX += $fIsoStepX
-        $fMoveY -= $fIsoStepY
-        $g_tScene[$SCENE_PROF_FACING_BACK] = True
-        $g_tScene[$SCENE_PROF_FLIP_X] = False
-    EndIf
-    If $bMoveDownLeft Then
-        $fMoveX -= $fIsoStepX
-        $fMoveY += $fIsoStepY
-        $g_tScene[$SCENE_PROF_FACING_BACK] = False
-        $g_tScene[$SCENE_PROF_FLIP_X] = True
-    EndIf
+    If Engine_IsGameWindowActive() Then
+        If $bMoveUpLeft Then
+            $fMoveX -= $fIsoStepX
+            $fMoveY -= $fIsoStepY
+            $g_tScene[$SCENE_PROF_FLIP_X] = True
+            $g_tScene[$SCENE_PROF_FACING_BACK] = True
+        EndIf
+        If $bMoveDownRight Then
+            $fMoveX += $fIsoStepX
+            $fMoveY += $fIsoStepY
+            $g_tScene[$SCENE_PROF_FLIP_X] = False
+            $g_tScene[$SCENE_PROF_FACING_BACK] = False
+        EndIf
+        If $bMoveUpRight Then
+            $fMoveX += $fIsoStepX
+            $fMoveY -= $fIsoStepY
+            $g_tScene[$SCENE_PROF_FACING_BACK] = True
+            $g_tScene[$SCENE_PROF_FLIP_X] = False
+        EndIf
+        If $bMoveDownLeft Then
+            $fMoveX -= $fIsoStepX
+            $fMoveY += $fIsoStepY
+            $g_tScene[$SCENE_PROF_FACING_BACK] = False
+            $g_tScene[$SCENE_PROF_FLIP_X] = True
+        EndIf
 
-    $g_tScene[$SCENE_PROF_X] += $fMoveX
-    $g_tScene[$SCENE_PROF_Y] += $fMoveY
-    If($fMoveX <> 0 Or $fMoveY <> 0) Then
-        ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & @CRLF)
-    EndIf
+        $g_tScene[$SCENE_PROF_X] += $fMoveX
+        $g_tScene[$SCENE_PROF_Y] += $fMoveY
+        If($fMoveX <> 0 Or $fMoveY <> 0) Then
+            ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & @CRLF)
+        EndIf
+        if(_IsPressed("DE")) then
+            ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
+        EndIf
 
-    If $g_tScene[$SCENE_PROF_X] < 0 Then
-        $g_tScene[$SCENE_PROF_X] = 0
-    EndIf
-    If $g_tScene[$SCENE_PROF_Y] < 0 Then
-        $g_tScene[$SCENE_PROF_Y] = 0
-    EndIf
-    If $g_tScene[$SCENE_PROF_X] > $g_tScene[$SCENE_WORLD_WIDTH] - $JAMES_FRAME_WIDTH Then
-        $g_tScene[$SCENE_PROF_X] = $g_tScene[$SCENE_WORLD_WIDTH] - $JAMES_FRAME_WIDTH
-    EndIf
-    If $g_tScene[$SCENE_PROF_Y] > $g_tScene[$SCENE_WORLD_HEIGHT] - $JAMES_FRAME_HEIGHT Then
-        $g_tScene[$SCENE_PROF_Y] = $g_tScene[$SCENE_WORLD_HEIGHT] - $JAMES_FRAME_HEIGHT
+        If $g_tScene[$SCENE_PROF_X] < 0 Then
+            $g_tScene[$SCENE_PROF_X] = 0
+        EndIf
+        If $g_tScene[$SCENE_PROF_Y] < 0 Then
+            $g_tScene[$SCENE_PROF_Y] = 0
+        EndIf
+        If $g_tScene[$SCENE_PROF_X] > $g_tScene[$SCENE_WORLD_WIDTH] - $JAMES_FRAME_WIDTH Then
+            $g_tScene[$SCENE_PROF_X] = $g_tScene[$SCENE_WORLD_WIDTH] - $JAMES_FRAME_WIDTH
+        EndIf
+        If $g_tScene[$SCENE_PROF_Y] > $g_tScene[$SCENE_WORLD_HEIGHT] - $JAMES_FRAME_HEIGHT Then
+            $g_tScene[$SCENE_PROF_Y] = $g_tScene[$SCENE_WORLD_HEIGHT] - $JAMES_FRAME_HEIGHT
+        EndIf
     EndIf
 
     Local $iNextAnim = $JAMES_ANIM_IDLE
@@ -5751,8 +6111,7 @@ Func Teacher_StartRestAction()
     Hud_ClearSelection()
     $g_tScene[$SCENE_PROF_RESTING] = False
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_REST_COUCH_X
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_REST_COUCH_Y
+    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_COUCH)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
@@ -5773,8 +6132,7 @@ Func Teacher_StartCorrectCopiesAction()
     Hud_ClearSelection()
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_CORRECT_CHAIR_X
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_CORRECT_CHAIR_Y
+    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
@@ -5795,8 +6153,7 @@ Func Teacher_StartShareExperienceAction()
     Hud_ClearSelection()
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_SHARE_EXPERIENCE_X
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_SHARE_EXPERIENCE_Y
+    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
@@ -5815,10 +6172,10 @@ Func Teacher_StartGoToClassAction()
     EndIf
 
     Hud_ClearSelection()
+    $g_bStaffRoomDoorOpen = False
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_GO_TO_CLASS_X
-    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_GO_TO_CLASS_Y
+    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
     $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
     $g_hTeacherSpecialAnimTimer = TimerInit()
@@ -5906,6 +6263,7 @@ Func Teacher_StopSpecialAnimation()
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False
+    ScenePath_ClearCurrentPath()
     If $g_tScene[$SCENE_PROF_RESTING] Then
         Teacher_SetAnimation($JAMES_ANIM_SIT_COUCH)
         Return
@@ -5951,13 +6309,471 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
     Return False
 EndFunc
 
+Func ScenePath_ClearCurrentPath()
+    $g_iSceneMovePathCount = 0
+    $g_iSceneMovePathIndex = 0
+EndFunc
+
+Func ScenePath_AddCurrentPathPoint($iX, $iY)
+    If $g_iSceneMovePathCount >= $SCENE_PATH_MAX_POINTS Then
+        Return False
+    EndIf
+
+    $g_aSceneMovePath[$g_iSceneMovePathCount][0] = $iX
+    $g_aSceneMovePath[$g_iSceneMovePathCount][1] = $iY
+    $g_iSceneMovePathCount += 1
+    Return True
+EndFunc
+
+Func ScenePath_AddLink($iSceneType, $iNodeA, $iNodeB)
+    $g_aScenePathLinks[$iSceneType][$iNodeA][$iNodeB] = 1
+    $g_aScenePathLinks[$iSceneType][$iNodeB][$iNodeA] = 1
+EndFunc
+
+Func ScenePath_SetNode($iSceneType, $iNodeId, $iX, $iY, $iNodeType = $SCENE_PATH_NODE_TYPE_INTEREST)
+    $g_aScenePathNodeWorldX[$iSceneType][$iNodeId] = $iX
+    $g_aScenePathNodeWorldY[$iSceneType][$iNodeId] = $iY
+    $g_aScenePathNodeType[$iSceneType][$iNodeId] = $iNodeType
+EndFunc
+
+Func ScenePath_EnsureGraphsInitialized()
+    If $g_bScenePathGraphsInitialized Then
+        Return
+    EndIf
+
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 1, $STAFF_ROOM_PROF_X, $STAFF_ROOM_PROF_Y)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 2, $STAFF_ROOM_REST_COUCH_X, $STAFF_ROOM_REST_COUCH_Y)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 3, $STAFF_ROOM_REST_EXIT_X, $STAFF_ROOM_REST_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 4, $STAFF_ROOM_CORRECT_CHAIR_X, $STAFF_ROOM_CORRECT_CHAIR_Y)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 5, $STAFF_ROOM_CORRECT_EXIT_X, $STAFF_ROOM_CORRECT_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 6, $STAFF_ROOM_SHARE_EXPERIENCE_X, $STAFF_ROOM_SHARE_EXPERIENCE_Y)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 7, $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X, $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 8, $STAFF_ROOM_GO_TO_CLASS_X, $STAFF_ROOM_GO_TO_CLASS_Y)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 9, $STAFF_ROOM_GO_TO_CLASS_EXIT_X, $STAFF_ROOM_GO_TO_CLASS_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 10, $STAFF_ROOM_COFFEE_X, $STAFF_ROOM_COFFEE_Y)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 11, $STAFF_ROOM_PATH_11_X, $STAFF_ROOM_PATH_11_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 12, $STAFF_ROOM_PATH_12_X, $STAFF_ROOM_PATH_12_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 13, $STAFF_ROOM_PATH_13_X, $STAFF_ROOM_PATH_13_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 14, $STAFF_ROOM_PATH_14_X, $STAFF_ROOM_PATH_14_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 15, $STAFF_ROOM_PATH_15_X, $STAFF_ROOM_PATH_15_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 16, $STAFF_ROOM_PATH_16_X, $STAFF_ROOM_PATH_16_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 17, $STAFF_ROOM_PATH_17_X, $STAFF_ROOM_PATH_17_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 18, $STAFF_ROOM_PATH_18_X, $STAFF_ROOM_PATH_18_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_STAFF_ROOM, 19, $STAFF_ROOM_PATH_19_X, $STAFF_ROOM_PATH_19_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 6)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 7)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 8)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 10)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 11)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 12)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 18)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 1, 19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 2, 3)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 3, 4)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 3, 5)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 3, 16)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 3, 17)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 3, 18)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 4, 5)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 5, 18)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 6, 7)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 6, 18)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 6, 19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 7, 8)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 7, 11)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 7, 19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 8, 9)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 8, 11)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 8, 19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 10, 8)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 10, 11)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 11, 12)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 11, 19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 12, 13)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 13, 14)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 14, 15)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 15, 16)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 16, 17)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 18, 19)
+
+    $g_bScenePathGraphsInitialized = True
+EndFunc
+
+Func ScenePath_GetClosestNode($iSceneType, $iWorldX, $iWorldY)
+    ScenePath_EnsureGraphsInitialized()
+
+    Local $iBestNode = 0
+    Local $fBestDistance = 9999999
+    For $i = 1 To $SCENE_PATH_MAX_NODES
+        Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
+        Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
+        If $iNodeX = 0 And $iNodeY = 0 Then
+            ContinueLoop
+        EndIf
+        Local $fDeltaX = $iNodeX - $iWorldX
+        Local $fDeltaY = $iNodeY - $iWorldY
+        Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
+        If $fDistance < $fBestDistance Then
+            $fBestDistance = $fDistance
+            $iBestNode = $i
+        EndIf
+    Next
+    Return $iBestNode
+EndFunc
+
+Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
+    ScenePath_ClearCurrentPath()
+    ScenePath_EnsureGraphsInitialized()
+
+    If $iTargetNodeId < 1 Or $iTargetNodeId > $SCENE_PATH_MAX_NODES Then
+        Return False
+    EndIf
+
+    Local $iStartNodeId = ScenePath_GetClosestNode($iSceneType, $g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
+    If $iStartNodeId = 0 Then
+        Return False
+    EndIf
+    If $iStartNodeId = $iTargetNodeId Then
+        ScenePath_AddCurrentPathPoint($g_aScenePathNodeWorldX[$iSceneType][$iTargetNodeId], $g_aScenePathNodeWorldY[$iSceneType][$iTargetNodeId])
+        Return True
+    EndIf
+
+    Local $aPrev[$SCENE_PATH_MAX_NODES + 1]
+    Local $aVisited[$SCENE_PATH_MAX_NODES + 1]
+    Local $aDistance[$SCENE_PATH_MAX_NODES + 1]
+    For $i = 1 To $SCENE_PATH_MAX_NODES
+        $aDistance[$i] = 9999999
+    Next
+    $aDistance[$iStartNodeId] = 0
+
+    While True
+        Local $iCurrentNode = 0
+        Local $fCurrentDistance = 9999999
+        For $i = 1 To $SCENE_PATH_MAX_NODES
+            If $aVisited[$i] Then
+                ContinueLoop
+            EndIf
+            If $aDistance[$i] < $fCurrentDistance Then
+                $fCurrentDistance = $aDistance[$i]
+                $iCurrentNode = $i
+            EndIf
+        Next
+
+        If $iCurrentNode = 0 Then
+            ExitLoop
+        EndIf
+
+        $aVisited[$iCurrentNode] = 1
+        If $iCurrentNode = $iTargetNodeId Then
+            ExitLoop
+        EndIf
+
+        For $i = 1 To $SCENE_PATH_MAX_NODES
+            If $g_aScenePathLinks[$iSceneType][$iCurrentNode][$i] = 0 Or $aVisited[$i] Then
+                ContinueLoop
+            EndIf
+
+            Local $fDeltaX = $g_aScenePathNodeWorldX[$iSceneType][$i] - $g_aScenePathNodeWorldX[$iSceneType][$iCurrentNode]
+            Local $fDeltaY = $g_aScenePathNodeWorldY[$iSceneType][$i] - $g_aScenePathNodeWorldY[$iSceneType][$iCurrentNode]
+            Local $fLinkDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
+            Local $fNewDistance = $aDistance[$iCurrentNode] + $fLinkDistance
+            If $fNewDistance < $aDistance[$i] Then
+                $aDistance[$i] = $fNewDistance
+                $aPrev[$i] = $iCurrentNode
+            EndIf
+        Next
+    WEnd
+
+    If Not $aVisited[$iTargetNodeId] Then
+        Return False
+    EndIf
+
+    Local $aNodePath[$SCENE_PATH_MAX_NODES + 1]
+    Local $iNodePathCount = 0
+    Local $iTraceNode = $iTargetNodeId
+    While $iTraceNode <> 0
+        $aNodePath[$iNodePathCount] = $iTraceNode
+        $iNodePathCount += 1
+        If $iTraceNode = $iStartNodeId Then
+            ExitLoop
+        EndIf
+        $iTraceNode = $aPrev[$iTraceNode]
+    WEnd
+
+    For $i = $iNodePathCount - 2 To 0 Step -1
+        Local $iNodeId = $aNodePath[$i]
+        ScenePath_AddCurrentPathPoint($g_aScenePathNodeWorldX[$iSceneType][$iNodeId], $g_aScenePathNodeWorldY[$iSceneType][$iNodeId])
+    Next
+    Return ($g_iSceneMovePathCount > 0)
+EndFunc
+
+Func Teacher_FollowSceneMovePath()
+    If $g_iSceneMovePathIndex >= $g_iSceneMovePathCount Then
+        Return True
+    EndIf
+
+    Local $iTargetX = $g_aSceneMovePath[$g_iSceneMovePathIndex][0]
+    Local $iTargetY = $g_aSceneMovePath[$g_iSceneMovePathIndex][1]
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $iTargetX
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $iTargetY
+
+    If Not Teacher_MoveTowardTarget($iTargetX, $iTargetY) Then
+        Return False
+    EndIf
+
+    $g_iSceneMovePathIndex += 1
+    Return ($g_iSceneMovePathIndex >= $g_iSceneMovePathCount)
+EndFunc
+
+Func ScenePath_GetHoveredNode($iSceneType)
+    If Not $g_bScenePathDebugEnabled Then
+        Return 0
+    EndIf
+
+    ScenePath_EnsureGraphsInitialized()
+
+    Local $iHoverRadius = Render_ScaledSize($SCENE_PATH_DEBUG_HOVER_RADIUS)
+    Local $iBestNode = 0
+    Local $fBestDistance = 9999999
+    For $i = 1 To $SCENE_PATH_MAX_NODES
+        Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
+        Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
+        If $iNodeX = 0 And $iNodeY = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iScreenX = Render_WorldToScreenX($iNodeX)
+        Local $iScreenY = Render_WorldToScreenY($iNodeY)
+        Local $fDeltaX = $g_tEngine[$ENGINE_MOUSE_X] - $iScreenX
+        Local $fDeltaY = $g_tEngine[$ENGINE_MOUSE_Y] - $iScreenY
+        Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
+        If $fDistance <= $iHoverRadius And $fDistance < $fBestDistance Then
+            $fBestDistance = $fDistance
+            $iBestNode = $i
+        EndIf
+    Next
+
+    Return $iBestNode
+EndFunc
+
+Func SceneZoneDebug_GetAssetName($iAsset)
+    Switch $iAsset
+        Case $ASSET_EARTH
+            Return "ASSET_EARTH"
+        Case $ASSET_HORLOGE
+            Return "ASSET_HORLOGE"
+        Case $ASSET_SALLE_PROF
+            Return "ASSET_SALLE_PROF"
+        Case $ASSET_CORBEILLE
+            Return "ASSET_CORBEILLE"
+        Case $ASSET_DOSSIER_METAL
+            Return "ASSET_DOSSIER_METAL"
+        Case $ASSET_DESK_ORDI
+            Return "ASSET_DESK_ORDI"
+        Case $ASSET_DECO_DISTRIBUTEUR
+            Return "ASSET_DECO_DISTRIBUTEUR"
+        Case $ASSET_MACHINE_CAFE
+            Return "ASSET_MACHINE_CAFE"
+        Case $ASSET_PAPER_1_FLIP
+            Return "ASSET_PAPER_1_FLIP"
+        Case $ASSET_DOSSIER_METAL_FLIP
+            Return "ASSET_DOSSIER_METAL_FLIP"
+        Case $ASSET_TABLEAU_LIEGE
+            Return "ASSET_TABLEAU_LIEGE"
+        Case $ASSET_CHAIR
+            Return "ASSET_CHAIR"
+        Case $ASSET_TABLE_REU
+            Return "ASSET_TABLE_REU"
+        Case $ASSET_BN
+            Return "ASSET_BN"
+        Case $ASSET_CHAISE_METAL_FLIP
+            Return "ASSET_CHAISE_METAL_FLIP"
+        Case $ASSET_CHAISE_METAL
+            Return "ASSET_CHAISE_METAL"
+        Case $ASSET_TABLE_2_FLIP
+            Return "ASSET_TABLE_2_FLIP"
+        Case $ASSET_PAPER_1
+            Return "ASSET_PAPER_1"
+        Case $ASSET_MUR_SALLE_PROF
+            Return "ASSET_MUR_SALLE_PROF"
+        Case $ASSET_ORDI
+            Return "ASSET_ORDI"
+        Case $ASSET_CHAISE_PROF
+            Return "ASSET_CHAISE_PROF"
+        Case $ASSET_CANAPE2_FLIP
+            Return "ASSET_CANAPE2_FLIP"
+        Case $ASSET_LOCKER_YELLOW
+            Return "ASSET_LOCKER_YELLOW"
+    EndSwitch
+
+    Return "ASSET_" & String($iAsset)
+EndFunc
+
+Func SceneZoneDebug_TryPickAsset($iAsset, $iWorldX, $iWorldY, ByRef $iPickedAsset, ByRef $sPickedName, ByRef $iPickedWorldX, ByRef $iPickedWorldY)
+    If Not Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+        Return False
+    EndIf
+
+    $iPickedAsset = $iAsset
+    $sPickedName = SceneZoneDebug_GetAssetName($iAsset)
+    $iPickedWorldX = $iWorldX
+    $iPickedWorldY = $iWorldY
+    Return True
+EndFunc
+
+Func SceneZoneDebug_GetHoveredAsset(ByRef $sPickedName, ByRef $iPickedWorldX, ByRef $iPickedWorldY)
+    $sPickedName = ""
+    $iPickedWorldX = 0
+    $iPickedWorldY = 0
+    If Render_IsPointOverTeacherOpaque($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+        $sPickedName = "JAMES"
+        $iPickedWorldX = $g_tScene[$SCENE_PROF_X]
+        $iPickedWorldY = $g_tScene[$SCENE_PROF_Y]
+        Return -2000
+    EndIf
+
+    If Not Scene_IsStaffRoom() Then
+        Return -1
+    EndIf
+
+    Local $iPickedAsset = -1
+
+    ; Reverse visual order so the topmost clicked sprite wins.
+    If SceneZoneDebug_TryPickAsset($ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 189, $STAFF_ROOM_RENDER_Y + 64, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_PAPER_1_FLIP, $STAFF_ROOM_RENDER_X + 132, $STAFF_ROOM_RENDER_Y + 17, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_TABLE_2_FLIP, $STAFF_ROOM_RENDER_X + 187, $STAFF_ROOM_RENDER_Y + 74, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CHAISE_METAL, $STAFF_ROOM_RENDER_X + 77, $STAFF_ROOM_RENDER_Y + 103, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 106, $STAFF_ROOM_RENDER_Y + 103, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 6, $STAFF_ROOM_RENDER_Y + 74, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 22, $STAFF_ROOM_RENDER_Y + 76, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_TABLEAU_LIEGE, $STAFF_ROOM_RENDER_X + 84, $STAFF_ROOM_RENDER_Y + 30, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 108, $STAFF_ROOM_RENDER_Y + 22, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 118, $STAFF_ROOM_RENDER_Y + 18, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_MACHINE_CAFE, $STAFF_ROOM_RENDER_X + 226, $STAFF_ROOM_RENDER_Y + 45, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_DECO_DISTRIBUTEUR, $STAFF_ROOM_RENDER_X + 212, $STAFF_ROOM_RENDER_Y + 37, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_DESK_ORDI, $STAFF_ROOM_RENDER_X + 161, $STAFF_ROOM_RENDER_Y + 18, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_DOSSIER_METAL, $STAFF_ROOM_RENDER_X + 158, $STAFF_ROOM_RENDER_Y + 9, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CORBEILLE, $STAFF_ROOM_RENDER_X + 151, $STAFF_ROOM_RENDER_Y + 23, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_HORLOGE, $STAFF_ROOM_RENDER_X + 215, $STAFF_ROOM_RENDER_Y + 90, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CHAISE_PROF, $STAFF_ROOM_RENDER_X + 159, $STAFF_ROOM_RENDER_Y + 28, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+
+    Return -1
+EndFunc
+
+Func SceneZoneDebug_SelectHoveredAsset()
+    Local $sPickedName = ""
+    Local $iPickedWorldX = 0
+    Local $iPickedWorldY = 0
+    Local $iPickedAsset = SceneZoneDebug_GetHoveredAsset($sPickedName, $iPickedWorldX, $iPickedWorldY)
+    If $iPickedAsset = -1 Then
+        Return False
+    EndIf
+
+    $g_iSceneZoneDebugSelectedAsset = $iPickedAsset
+    $g_sSceneZoneDebugSelectedAssetName = $sPickedName
+    $g_iSceneZoneDebugSelectedAssetWorldX = $iPickedWorldX
+    $g_iSceneZoneDebugSelectedAssetWorldY = $iPickedWorldY
+    $g_iSceneZoneDebugPointCount = 0
+    ConsoleWrite($g_sSceneZoneDebugSelectedAssetName & " selected" & @CRLF)
+    Return True
+EndFunc
+
+Func SceneZoneDebug_CommitCurrentPoint()
+    If Not $g_bSceneZoneDebugEnabled Or $g_iSceneZoneDebugSelectedAsset = -1 Then
+        Return False
+    EndIf
+
+    Local $iCursorX = $g_iSceneZoneDebugCursorX
+    Local $iCursorY = $g_iSceneZoneDebugCursorY
+    If $g_iSceneZoneDebugPointCount < 1 Then
+        $g_iSceneZoneDebugPoint1X = $iCursorX
+        $g_iSceneZoneDebugPoint1Y = $iCursorY
+        $g_iSceneZoneDebugPointCount = 1
+        SceneZoneDebug_LogCurrentSelection()
+        Return True
+    EndIf
+
+    If $g_iSceneZoneDebugPointCount = 1 Then
+        Local $iLeftX = $g_iSceneZoneDebugPoint1X
+        Local $iLeftY = $g_iSceneZoneDebugPoint1Y
+        Local $iRightX = $iCursorX
+        Local $iRightY = $iCursorY
+        If $iRightX < $iLeftX Then
+            Local $iTmp = $iLeftX
+            $iLeftX = $iRightX
+            $iRightX = $iTmp
+            $iTmp = $iLeftY
+            $iLeftY = $iRightY
+            $iRightY = $iTmp
+        EndIf
+
+        $g_iSceneZoneDebugPoint1X = $iLeftX
+        $g_iSceneZoneDebugPoint1Y = $iLeftY
+        $g_iSceneZoneDebugPoint2X = $iRightX
+        $g_iSceneZoneDebugPoint2Y = $iRightY
+        $g_iSceneZoneDebugPointCount = 2
+        SceneZoneDebug_LogCurrentSelection()
+        Return True
+    EndIf
+
+    $g_iSceneZoneDebugPoint1X = $iCursorX
+    $g_iSceneZoneDebugPoint1Y = $iCursorY
+    $g_iSceneZoneDebugPointCount = 1
+    SceneZoneDebug_LogCurrentSelection()
+    Return True
+EndFunc
+
+Func SceneZoneDebug_GetDiamondVertices($iLeftX, $iLeftY, $iRightX, $iRightY, ByRef $iTopX, ByRef $iTopY, ByRef $iBottomX, ByRef $iBottomY)
+    Local $fTopX = (($iLeftX + $iRightX) / 2) + ($iLeftY - $iRightY)
+    Local $fTopY = (($iLeftY + $iRightY) / 2) - (($iRightX - $iLeftX) / 4)
+    Local $fBottomX = (($iLeftX + $iRightX) / 2) - ($iLeftY - $iRightY)
+    Local $fBottomY = (($iLeftY + $iRightY) / 2) + (($iRightX - $iLeftX) / 4)
+
+    $iTopX = Int($fTopX + 0.5)
+    $iTopY = Int($fTopY + 0.5)
+    $iBottomX = Int($fBottomX + 0.5)
+    $iBottomY = Int($fBottomY + 0.5)
+EndFunc
+
+Func SceneZoneDebug_LogCurrentSelection()
+    If $g_sSceneZoneDebugSelectedAssetName = "" Or $g_iSceneZoneDebugPointCount < 1 Then
+        Return
+    EndIf
+
+    If $g_iSceneZoneDebugPointCount = 1 Then
+        ConsoleWrite($g_sSceneZoneDebugSelectedAssetName & " point 1: " & _
+                ($g_iSceneZoneDebugPoint1X - $g_iSceneZoneDebugSelectedAssetWorldX) & ", " & _
+                ($g_iSceneZoneDebugPoint1Y - $g_iSceneZoneDebugSelectedAssetWorldY) & @CRLF)
+        Return
+    EndIf
+
+    ConsoleWrite($g_sSceneZoneDebugSelectedAssetName & " : " & _
+            ($g_iSceneZoneDebugPoint1X - $g_iSceneZoneDebugSelectedAssetWorldX) & ", " & _
+            ($g_iSceneZoneDebugPoint1Y - $g_iSceneZoneDebugSelectedAssetWorldY) & ", " & _
+            ($g_iSceneZoneDebugPoint2X - $g_iSceneZoneDebugSelectedAssetWorldX) & ", " & _
+            ($g_iSceneZoneDebugPoint2Y - $g_iSceneZoneDebugSelectedAssetWorldY) & @CRLF)
+EndFunc
+
 Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
     If Not Scene_IsStaffRoom() Then
         Return False
     EndIf
 
-    Local $iCouchWorldX = 68 + 39
-    Local $iCouchWorldY = 57 + 54
+    Local $iCouchWorldX = $STAFF_ROOM_RENDER_X + 39
+    Local $iCouchWorldY = $STAFF_ROOM_RENDER_Y + 54
     Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
     Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_CANAPE2_FLIP))
@@ -5974,8 +6790,8 @@ Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
-    Local $iPaperWorldX = 68 + 109
-    Local $iPaperWorldY = 57 + 59
+    Local $iPaperWorldX = $STAFF_ROOM_RENDER_X + 109
+    Local $iPaperWorldY = $STAFF_ROOM_RENDER_Y + 59
     Local $iScreenX = Render_WorldToScreenX($iPaperWorldX)
     Local $iScreenY = Render_WorldToScreenY($iPaperWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_PAPER_1))
@@ -5992,8 +6808,8 @@ Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
-    Local $iComputerWorldX = 68 + 166
-    Local $iComputerWorldY = 57 + 18
+    Local $iComputerWorldX = $STAFF_ROOM_RENDER_X + 166
+    Local $iComputerWorldY = $STAFF_ROOM_RENDER_Y + 18
     Local $iScreenX = Render_WorldToScreenX($iComputerWorldX)
     Local $iScreenY = Render_WorldToScreenY($iComputerWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_ORDI))
@@ -6130,7 +6946,7 @@ Func Teacher_UpdateSpecialAnimation()
         Case $TEACHER_SPECIAL_ANIM_CORRECT
             Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
                 Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                    If Teacher_FollowSceneMovePath() Then
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
                         $g_tScene[$SCENE_PROF_FACING_BACK] = False
@@ -6149,13 +6965,12 @@ Func Teacher_UpdateSpecialAnimation()
                             $g_bTeacherSpecialImpactTriggered = True
                         EndIf
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                        $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_CORRECT_EXIT_X
-                        $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_CORRECT_EXIT_Y
+                        ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT)
                     EndIf
                     Return True
 
                 Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                    If Teacher_FollowSceneMovePath() Then
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
                         Scene_AdjustTurnElapsed(1)
@@ -6167,7 +6982,7 @@ Func Teacher_UpdateSpecialAnimation()
         Case $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
             Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
                 Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                    If Teacher_FollowSceneMovePath() Then
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
                         $g_tScene[$SCENE_PROF_FACING_BACK] = False
@@ -6187,13 +7002,12 @@ Func Teacher_UpdateSpecialAnimation()
                             $g_bTeacherSpecialImpactTriggered = True
                         EndIf
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                        $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X
-                        $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y
+                        ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SHARE_EXIT)
                     EndIf
                     Return True
 
                 Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                    If Teacher_FollowSceneMovePath() Then
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
                         Scene_AdjustTurnElapsed(1)
@@ -6205,7 +7019,7 @@ Func Teacher_UpdateSpecialAnimation()
         Case $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
             Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
                 Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                    If Teacher_FollowSceneMovePath() Then
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
                         $g_tScene[$SCENE_PROF_FACING_BACK] = False
@@ -6238,28 +7052,36 @@ Func Teacher_UpdateSpecialAnimation()
                     $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
                     If $iElapsedMs >= ($iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS) Then
+                        $g_bStaffRoomDoorOpen = True
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-                        $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = $TEACHER_GO_TO_CLASS_EXIT_X
-                        $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = $TEACHER_GO_TO_CLASS_EXIT_Y
+                        ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT)
                     EndIf
                     Return True
 
                 Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                    If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+                    If Teacher_FollowSceneMovePath() Then
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_FADE_OUT
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
-                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                        $g_tScene[$SCENE_PROF_FACING_BACK] = True
                         $g_tScene[$SCENE_PROF_FLIP_X] = False
-                        Teacher_SetAnimation($JAMES_ANIM_IDLE)
+                        Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
                     EndIf
                     Return True
 
                 Case $TEACHER_ACTION_PHASE_FADE_OUT
-                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+                    $g_tScene[$SCENE_PROF_FACING_BACK] = True
                     $g_tScene[$SCENE_PROF_FLIP_X] = False
-                    Teacher_SetAnimation($JAMES_ANIM_IDLE)
+                    Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
                     If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_GO_TO_CLASS_FADE_OUT_MS Then
+                        $g_bStaffRoomDoorOpen = False
+                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_POST_EXIT_WAIT
+                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
+                    EndIf
+                    Return True
+
+                Case $TEACHER_ACTION_PHASE_POST_EXIT_WAIT
+                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_GO_TO_CLASS_DOOR_CLOSE_WAIT_MS Then
                         $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
                         $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
                         Teacher_StopSpecialAnimation()
@@ -6269,7 +7091,7 @@ Func Teacher_UpdateSpecialAnimation()
             EndSwitch
 
         Case $TEACHER_SPECIAL_ANIM_REST
-            If Teacher_MoveTowardTarget($g_tScene[$SCENE_PROF_AUTO_TARGET_X], $g_tScene[$SCENE_PROF_AUTO_TARGET_Y]) Then
+            If Teacher_FollowSceneMovePath() Then
                 Scene_AdjustProfHp($TEACHER_REST_HEAL_AMOUNT)
                 $g_tScene[$SCENE_PROF_RESTING] = True
                 $g_tScene[$SCENE_PROF_REST_TIMER] = TimerInit()
@@ -6476,6 +7298,148 @@ Func Show_Fps()
     EndIf
 EndFunc
 
+Func Render_DrawScenePathDebug($hGraphics)
+    If Not $g_bScenePathDebugEnabled Or $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
+    ScenePath_EnsureGraphsInitialized()
+
+    Local $iHoveredNode = ScenePath_GetHoveredNode($iSceneType)
+    Local $hLinkPen = _GDIPlus_PenCreate($SCENE_PATH_DEBUG_LINK_COLOR, 1)
+    If $hLinkPen <> 0 And $iHoveredNode > 0 Then
+        Local $iHoveredScreenX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iHoveredNode])
+        Local $iHoveredScreenY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iHoveredNode])
+        For $i = 1 To $SCENE_PATH_MAX_NODES
+            If $g_aScenePathLinks[$iSceneType][$iHoveredNode][$i] = 0 Then
+                ContinueLoop
+            EndIf
+            Local $iLinkedScreenX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$i])
+            Local $iLinkedScreenY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$i])
+            _GDIPlus_GraphicsDrawLine($hGraphics, $iHoveredScreenX, $iHoveredScreenY, $iLinkedScreenX, $iLinkedScreenY, $hLinkPen)
+        Next
+    EndIf
+    If $hLinkPen <> 0 Then
+        _GDIPlus_PenDispose($hLinkPen)
+    EndIf
+
+    Local $iNodeSize = Render_ScaledSize($SCENE_PATH_DEBUG_NODE_SIZE)
+    If $iNodeSize < 4 Then
+        $iNodeSize = 4
+    EndIf
+    Local $iNodeRadius = Int($iNodeSize / 2)
+    Local $iHoveredSize = $iNodeSize + Render_ScaledSize(2)
+    Local $iHoveredRadius = Int($iHoveredSize / 2)
+
+    For $i = 1 To $SCENE_PATH_MAX_NODES
+        Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
+        Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
+        If $iNodeX = 0 And $iNodeY = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iColor = $SCENE_PATH_DEBUG_IMPORTANT_COLOR
+        Switch $g_aScenePathNodeType[$iSceneType][$i]
+            Case $SCENE_PATH_NODE_TYPE_WAYPOINT
+                $iColor = $SCENE_PATH_DEBUG_INTERMEDIATE_COLOR
+            Case $SCENE_PATH_NODE_TYPE_EXIT
+                $iColor = $SCENE_PATH_DEBUG_EXIT_COLOR
+        EndSwitch
+
+        Local $hBrush = Render_CreateSolidBrush($iColor)
+        If $hBrush = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iScreenX = Render_WorldToScreenX($iNodeX)
+        Local $iScreenY = Render_WorldToScreenY($iNodeY)
+        Local $iDrawRadius = $iNodeRadius
+        Local $iDrawSize = $iNodeSize
+        If $i = $iHoveredNode Then
+            $iDrawRadius = $iHoveredRadius
+            $iDrawSize = $iHoveredSize
+        EndIf
+        _GDIPlus_GraphicsFillEllipse($hGraphics, $iScreenX - $iDrawRadius, $iScreenY - $iDrawRadius, $iDrawSize, $iDrawSize, $hBrush)
+        _GDIPlus_BrushDispose($hBrush)
+
+        Local $sNodeId = String($i)
+        Local $aLabelMeasure = Render_MeasureSmallText($hGraphics, $sNodeId, 1)
+        If IsArray($aLabelMeasure) Then
+            Local $iLabelX = $iScreenX - Int($aLabelMeasure[0] / 2)
+            Local $iLabelY = $iScreenY - $iDrawRadius - $aLabelMeasure[1] - Render_ScaledOffset(2)
+            Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sNodeId, $iLabelX, $iLabelY, 1, 0xFFFFFFFF, 0xFF000000)
+        EndIf
+    Next
+EndFunc
+
+Func Render_DrawSceneZoneDebug($hGraphics)
+    If Not $g_bSceneZoneDebugEnabled Or $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Local $iCursorScreenX = Render_WorldToScreenX($g_iSceneZoneDebugCursorX)
+    Local $iCursorScreenY = Render_WorldToScreenY($g_iSceneZoneDebugCursorY)
+    Local $iCrossRadius = Render_ScaledSize($SCENE_ZONE_DEBUG_CURSOR_SIZE)
+    If $iCrossRadius < 4 Then
+        $iCrossRadius = 4
+    EndIf
+    Local $iCrossHalfWidth = $iCrossRadius * 2
+    Local $iCrossHalfHeight = $iCrossRadius
+
+    Local $hCursorPen = _GDIPlus_PenCreate($SCENE_ZONE_DEBUG_CURSOR_COLOR, 1)
+    If $hCursorPen <> 0 Then
+        _GDIPlus_GraphicsDrawLine($hGraphics, $iCursorScreenX - $iCrossHalfWidth, $iCursorScreenY - $iCrossHalfHeight, $iCursorScreenX + $iCrossHalfWidth, $iCursorScreenY + $iCrossHalfHeight, $hCursorPen)
+        _GDIPlus_GraphicsDrawLine($hGraphics, $iCursorScreenX - $iCrossHalfWidth, $iCursorScreenY + $iCrossHalfHeight, $iCursorScreenX + $iCrossHalfWidth, $iCursorScreenY - $iCrossHalfHeight, $hCursorPen)
+        _GDIPlus_PenDispose($hCursorPen)
+    EndIf
+
+    Local $hPointBrush = Render_CreateSolidBrush($SCENE_ZONE_DEBUG_POINT_COLOR)
+    If $hPointBrush <> 0 Then
+        If $g_iSceneZoneDebugPointCount >= 1 Then
+            Local $iPoint1ScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint1X)
+            Local $iPoint1ScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint1Y)
+            _GDIPlus_GraphicsFillEllipse($hGraphics, $iPoint1ScreenX - 3, $iPoint1ScreenY - 3, 6, 6, $hPointBrush)
+        EndIf
+        If $g_iSceneZoneDebugPointCount >= 2 Then
+            Local $iPoint2ScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint2X)
+            Local $iPoint2ScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint2Y)
+            _GDIPlus_GraphicsFillEllipse($hGraphics, $iPoint2ScreenX - 3, $iPoint2ScreenY - 3, 6, 6, $hPointBrush)
+        EndIf
+        _GDIPlus_BrushDispose($hPointBrush)
+    EndIf
+
+    If $g_iSceneZoneDebugPointCount >= 2 Then
+        Local $iTopWorldX = 0
+        Local $iTopWorldY = 0
+        Local $iBottomWorldX = 0
+        Local $iBottomWorldY = 0
+        SceneZoneDebug_GetDiamondVertices($g_iSceneZoneDebugPoint1X, $g_iSceneZoneDebugPoint1Y, $g_iSceneZoneDebugPoint2X, $g_iSceneZoneDebugPoint2Y, $iTopWorldX, $iTopWorldY, $iBottomWorldX, $iBottomWorldY)
+        Local $iTopScreenX = Render_WorldToScreenX($iTopWorldX)
+        Local $iTopScreenY = Render_WorldToScreenY($iTopWorldY)
+        Local $iRightScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint2X)
+        Local $iRightScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint2Y)
+        Local $iBottomScreenX = Render_WorldToScreenX($iBottomWorldX)
+        Local $iBottomScreenY = Render_WorldToScreenY($iBottomWorldY)
+        Local $iLeftScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint1X)
+        Local $iLeftScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint1Y)
+        Local $hDiamondPen = _GDIPlus_PenCreate($SCENE_ZONE_DEBUG_DIAMOND_COLOR, 1)
+        If $hDiamondPen <> 0 Then
+            _GDIPlus_GraphicsDrawLine($hGraphics, $iLeftScreenX, $iLeftScreenY, $iTopScreenX, $iTopScreenY, $hDiamondPen)
+            _GDIPlus_GraphicsDrawLine($hGraphics, $iTopScreenX, $iTopScreenY, $iRightScreenX, $iRightScreenY, $hDiamondPen)
+            _GDIPlus_GraphicsDrawLine($hGraphics, $iRightScreenX, $iRightScreenY, $iBottomScreenX, $iBottomScreenY, $hDiamondPen)
+            _GDIPlus_GraphicsDrawLine($hGraphics, $iBottomScreenX, $iBottomScreenY, $iLeftScreenX, $iLeftScreenY, $hDiamondPen)
+            _GDIPlus_PenDispose($hDiamondPen)
+        EndIf
+    EndIf
+
+    Local $sDebugLabel = "Zone debug"
+    If $g_sSceneZoneDebugSelectedAssetName <> "" Then
+        $sDebugLabel = $g_sSceneZoneDebugSelectedAssetName
+    EndIf
+    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sDebugLabel, $iCursorScreenX + Render_ScaledOffset(0), $iCursorScreenY + Render_ScaledOffset(10), 1, 0xFFFFFFFF, 0xFF000000)
+EndFunc
+
 Func Render_DrawScene()
     Render_DrawStaticScene()
     Render_DrawShockwaves()
@@ -6486,14 +7450,21 @@ Func Render_DrawScene()
         Render_DrawTeacherHpChanges()
         Render_DrawStudentLossIcons()
         Render_DrawGridSelection()
+        Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return
     EndIf
 
     Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawTeacher()
+    Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
+    Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
     Render_DrawStaffRoomChrono()
+    Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
 Func Render_DrawStaffRoomChrono()
@@ -6509,7 +7480,6 @@ Func Render_DrawStaffRoomChrono()
     If $g_aAssets[$ASSET_HUD_CHRONO] = 0 Or $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = 0 Then
         Return
     EndIf
-
     Local $iX = -2
     Local $iMainSize = 30
     Local $iSmallSize = 20
@@ -6521,30 +7491,6 @@ Func Render_DrawStaffRoomChrono()
     Local $iButtonY = Render_ScaledOffset(2)
     Local $iY = $iButtonY + $iButtonHeight
     Local $sTime = StaffRoom_FormatRemainingTime()
-    Local $sBaseMain = "00:00"
-    Local $sBaseSeconds = "00"
-    Local $sHourTens = StringMid($sTime, 1, 1)
-    Local $sHourUnits = StringMid($sTime, 2, 1)
-    Local $sMinuteTens = StringMid($sTime, 4, 1)
-    Local $sMinuteUnits = StringMid($sTime, 5, 1)
-    Local $sSecondTens = StringMid($sTime, 7, 1)
-    Local $sSecondUnits = StringMid($sTime, 8, 1)
-    Local $iMainWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseMain, $iMainSize)
-    Local $iSecondsWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseSeconds, $iSmallSize)
-    Local $iMainDigitWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "0", $iMainSize)
-    Local $iSmallDigitWidth = Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "0", $iSmallSize)
-    Local $iGap = -10
-    Local $iTotalWidth = $iMainWidth + $iGap + $iSecondsWidth
-    Local $iTextX = $iX + Int(($iWidth - $iTotalWidth) / 2)
-    Local $iMainTextY = $iY + Render_ScaledOffset(12)
-    Local $iSmallTextY = $iMainTextY + Render_ScaledOffset(6)
-    Local $iSecondsX = $iTextX + $iMainWidth + $iGap
-    Local $iHoursTensRight = $iTextX + $iMainDigitWidth
-    Local $iHoursUnitsRight = $iTextX + Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00", $iMainSize) - 1
-    Local $iMinutesTensRight = $iTextX + Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00:0", $iMainSize) - 2
-    Local $iMinutesUnitsRight = $iTextX + Render_MeasureDigitalTextWidth($g_tEngine[$ENGINE_LOGICAL_GFX], "00:00", $iMainSize) - 3
-    Local $iSecondsTensRight = $iSecondsX + $iSmallDigitWidth + 1
-    Local $iSecondsUnitsRight = $iSecondsTensRight + $iSmallDigitWidth/2 + 2
     Local $sButtonText = "Aller en cours"
     Local $iButtonTextSize = 2
     Local $aButtonTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextSize)
@@ -6570,8 +7516,6 @@ Func Render_DrawStaffRoomChrono()
 
     $iButtonY += $iHudOffsetY
     $iY += $iHudOffsetY
-    $iMainTextY += $iHudOffsetY
-    $iSmallTextY += $iHudOffsetY
     Local $bButtonHovered = ($g_tEngine[$ENGINE_MOUSE_X] >= $iButtonX And $g_tEngine[$ENGINE_MOUSE_X] <= ($iButtonX + $iButtonWidth) And _
             $g_tEngine[$ENGINE_MOUSE_Y] >= $iButtonY And $g_tEngine[$ENGINE_MOUSE_Y] <= ($iButtonY + $iButtonHeight))
     Local $iAlphaByte = Int(255 * $fHudAlpha)
@@ -6591,14 +7535,8 @@ Func Render_DrawStaffRoomChrono()
         Render_DrawSmallTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextX, $iButtonTextY, $iButtonTextSize, BitOR(BitShift($iAlphaByte, -24), 0x00FFFFFF), $iButtonTextWidth, $iButtonTextHeight)
     EndIf
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_CHRONO], $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
-    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseMain, $iTextX, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x001F2D31), $iMainWidth + Render_ScaledOffset(1), $iHeight - Render_ScaledOffset(12))
-    Render_DrawDigitalTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sBaseSeconds, $iSecondsX, $iSmallTextY, $iSmallSize, BitOR(BitShift($iAlphaByte, -24), 0x001F2D31), $iSecondsWidth + Render_ScaledOffset(1), $iHeight - Render_ScaledOffset(12))
-    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sHourTens, $iHoursTensRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
-    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sHourUnits, $iHoursUnitsRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
-    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sMinuteTens, $iMinutesTensRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
-    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sMinuteUnits, $iMinutesUnitsRight, $iMainTextY, $iMainSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iMainDigitWidth, $iHeight - Render_ScaledOffset(12))
-    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sSecondTens, $iSecondsTensRight, $iSmallTextY, $iSmallSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iSmallDigitWidth, $iHeight - Render_ScaledOffset(12))
-    Render_DrawDigitalTextRightAlignedOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sSecondUnits, $iSecondsUnitsRight, $iSmallTextY, $iSmallSize, BitOR(BitShift($iAlphaByte, -24), 0x000EE5E3), $iSmallDigitWidth, $iHeight - Render_ScaledOffset(12))
+    Render_EnsureStaffRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hStaffRoomChronoTextBitmap, $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
 EndFunc
 
 Func Render_DrawTeacherHpChanges()
@@ -6820,38 +7758,229 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
 
     ; Stable placements for the new staff room scene. Future interaction US can reuse these anchors.
-    Local $iRoomTeachersX = 68
-    local $iRoomTeachersY = 57
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EARTH, $iRoomTeachersX + 0, $iRoomTeachersY - 6)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HORLOGE, $iRoomTeachersX + 215, $iRoomTeachersY + 90)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SALLE_PROF, $iRoomTeachersX, $iRoomTeachersY)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomTeachersX + 151, $iRoomTeachersY + 23)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL, $iRoomTeachersX + 158, $iRoomTeachersY + 9)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $iRoomTeachersX + 161, $iRoomTeachersY + 18)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $iRoomTeachersX + 212, $iRoomTeachersY + 37)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MACHINE_CAFE, $iRoomTeachersX + 226, $iRoomTeachersY + 45)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $iRoomTeachersX + 132, $iRoomTeachersY + 17)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 118, $iRoomTeachersY + 18)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 108, $iRoomTeachersY + 22)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE, $iRoomTeachersX + 84, $iRoomTeachersY + 30)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 70, $iRoomTeachersY + 43)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoomTeachersX + 22, $iRoomTeachersY + 76)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $iRoomTeachersX + 6, $iRoomTeachersY + 74)
-
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $iRoomTeachersX + 93, $iRoomTeachersY + 65)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $iRoomTeachersX + 76, $iRoomTeachersY + 65)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $iRoomTeachersX + 125, $iRoomTeachersY + 56)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $iRoomTeachersX + 134, $iRoomTeachersY + 89)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $iRoomTeachersX + 106, $iRoomTeachersY + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $iRoomTeachersX + 77, $iRoomTeachersY + 103)
-
-
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $iRoomTeachersX + 187, $iRoomTeachersY + 74)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoomTeachersX + 189, $iRoomTeachersY + 64)
-
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $iRoomTeachersX, $iRoomTeachersY + 49)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HORLOGE, $STAFF_ROOM_RENDER_X + 215, $STAFF_ROOM_RENDER_Y + 90)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y)
+    Render_DrawStaffRoomDoorToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $STAFF_ROOM_RENDER_X + 151, $STAFF_ROOM_RENDER_Y + 23)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL, $STAFF_ROOM_RENDER_X + 158, $STAFF_ROOM_RENDER_Y + 9)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $STAFF_ROOM_RENDER_X + 161, $STAFF_ROOM_RENDER_Y + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $STAFF_ROOM_RENDER_X + 212, $STAFF_ROOM_RENDER_Y + 37)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MACHINE_CAFE, $STAFF_ROOM_RENDER_X + 226, $STAFF_ROOM_RENDER_Y + 45)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $STAFF_ROOM_RENDER_X + 132, $STAFF_ROOM_RENDER_Y + 17)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 118, $STAFF_ROOM_RENDER_Y + 18)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 108, $STAFF_ROOM_RENDER_Y + 22)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE, $STAFF_ROOM_RENDER_X + 84, $STAFF_ROOM_RENDER_Y + 30)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 22, $STAFF_ROOM_RENDER_Y + 76)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 6, $STAFF_ROOM_RENDER_Y + 74)
+    Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, False)
 
     _GDIPlus_BrushDispose($hBG)
+EndFunc
+
+Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Local $iStaffRoomGlowPulseMs = 80
+    Local $bMeetingBlockInFront = Not Render_IsTeacherInFrontOfMeetingBlock()
+
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT Then
+        If Not $bFrontLayer Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+            Return
+        EndIf
+    Else
+        If $bFrontLayer <> $bMeetingBlockInFront Then
+            Return
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
+    If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, $iStaffRoomGlowPulseMs)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 106, $STAFF_ROOM_RENDER_Y + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $STAFF_ROOM_RENDER_X + 77, $STAFF_ROOM_RENDER_Y + 103)
+EndFunc
+
+Func Render_GetTeacherGroundSegment(ByRef $iLeftX, ByRef $iLeftY, ByRef $iRightX, ByRef $iRightY)
+    $iLeftX = -5
+    $iLeftY = 2
+    $iRightX = 7
+    $iRightY = 2
+    Return True
+EndFunc
+
+Func Render_PosToIsoSortPos($iWorldX, $iWorldY, ByRef $iIsoX, ByRef $iIsoY)
+    Local $fAddXX = 2
+    Local $fAddXY = 1
+    Local $fAddYX = -2
+    Local $fAddYY = 1
+    Local $fDet = ($fAddYY * $fAddXX) - ($fAddXY * $fAddYX)
+    If $fDet = 0 Then
+        $iIsoX = 0
+        $iIsoY = 0
+        Return
+    EndIf
+
+    Local $fIsoY = (($iWorldY * $fAddXX) - ($fAddXY * $iWorldX)) / $fDet
+    Local $fIsoX = ($iWorldX - ($fAddYX * $fIsoY)) / $fAddXX
+    $iIsoX = $fIsoX
+    $iIsoY = $fIsoY
+EndFunc
+
+Func Render_EnsureMeetingBlockSortCache()
+    If $g_bMeetingBlockSortCacheReady Then
+        Return
+    EndIf
+
+    $g_iMeetingBlockSortCache[0] = $STAFF_ROOM_RENDER_X + 76 + 0
+    $g_iMeetingBlockSortCache[1] = $STAFF_ROOM_RENDER_Y + 65 + 29
+    $g_iMeetingBlockSortCache[2] = $STAFF_ROOM_RENDER_X + 76 + 72
+    $g_iMeetingBlockSortCache[3] = $STAFF_ROOM_RENDER_Y + 65 + 22
+    $g_bMeetingBlockSortCacheReady = True
+EndFunc
+
+Func Render_EnsureTeacherSortCache()
+    Local $iTeacherWorldX = Int($g_tScene[$SCENE_PROF_X])
+    Local $iTeacherWorldY = Int($g_tScene[$SCENE_PROF_Y])
+    If $g_iTeacherSortCacheWorldX = $iTeacherWorldX And $g_iTeacherSortCacheWorldY = $iTeacherWorldY Then
+        Return
+    EndIf
+
+    Local $iTeacherLeftX = 0
+    Local $iTeacherLeftY = 0
+    Local $iTeacherRightX = 0
+    Local $iTeacherRightY = 0
+    Render_GetTeacherGroundSegment($iTeacherLeftX, $iTeacherLeftY, $iTeacherRightX, $iTeacherRightY)
+    $g_iTeacherSortCacheWorldX = $iTeacherWorldX
+    $g_iTeacherSortCacheWorldY = $iTeacherWorldY
+    $g_iTeacherSortCacheSegment[0] = $iTeacherLeftX + $iTeacherWorldX
+    $g_iTeacherSortCacheSegment[1] = $iTeacherLeftY + $iTeacherWorldY
+    $g_iTeacherSortCacheSegment[2] = $iTeacherRightX + $iTeacherWorldX
+    $g_iTeacherSortCacheSegment[3] = $iTeacherRightY + $iTeacherWorldY
+EndFunc
+
+Func Render_CompareGroundSegments($iLeft1X, $iLeft1Y, $iRight1X, $iRight1Y, $iLeft2X, $iLeft2Y, $iRight2X, $iRight2Y)
+    Local $iIso11X = 0
+    Local $iIso11Y = 0
+    Local $iIso12X = 0
+    Local $iIso12Y = 0
+    Local $iIso21X = 0
+    Local $iIso21Y = 0
+    Local $iIso22X = 0
+    Local $iIso22Y = 0
+    Render_PosToIsoSortPos($iLeft1X, $iLeft1Y, $iIso11X, $iIso11Y)
+    Render_PosToIsoSortPos($iRight1X, $iRight1Y, $iIso12X, $iIso12Y)
+    Render_PosToIsoSortPos($iLeft2X, $iLeft2Y, $iIso21X, $iIso21Y)
+    Render_PosToIsoSortPos($iRight2X, $iRight2Y, $iIso22X, $iIso22Y)
+
+    If (($iIso11X >= $iIso22X And $iIso11Y >= $iIso22Y) Or _
+            ($iIso12X >= $iIso21X And $iIso12Y >= $iIso21Y)) Then
+        Return 1
+    EndIf
+    If (($iIso11X < $iIso22X And $iIso11Y < $iIso22Y) Or _
+            ($iIso12X < $iIso21X And $iIso12Y < $iIso21Y)) Then
+        Return -1
+    EndIf
+    If (($iIso11X > $iIso22X And $iIso11Y < $iIso22Y) Or _
+            ($iIso12X < $iIso21X And $iIso12Y > $iIso21Y)) Then
+        Return 0
+    EndIf
+
+    Local $fMid1X = ($iIso11X + $iIso12X) / 2
+    Local $fMid1Y = ($iIso11Y + $iIso12Y) / 2
+    Local $fMid2X = ($iIso21X + $iIso22X) / 2
+    Local $fMid2Y = ($iIso21Y + $iIso22Y) / 2
+    Local $fDiffX = $fMid1X - $fMid2X
+    Local $fDiffY = $fMid1Y - $fMid2Y
+    If Abs($fDiffX) >= Abs($fDiffY) Then
+        Return (($fDiffX >= 0) ? 1 : -1)
+    EndIf
+    Return (($fDiffY >= 0) ? 1 : -1)
+EndFunc
+
+Func Render_DrawIsoGroundSegmentDebug($hGraphics, $iLeftX, $iLeftY, $iRightX, $iRightY, $iColor)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Local $iTopX = 0
+    Local $iTopY = 0
+    Local $iBottomX = 0
+    Local $iBottomY = 0
+    SceneZoneDebug_GetDiamondVertices($iLeftX, $iLeftY, $iRightX, $iRightY, $iTopX, $iTopY, $iBottomX, $iBottomY)
+
+    Local $iLeftScreenX = Render_WorldToScreenX($iLeftX)
+    Local $iLeftScreenY = Render_WorldToScreenY($iLeftY)
+    Local $iTopScreenX = Render_WorldToScreenX($iTopX)
+    Local $iTopScreenY = Render_WorldToScreenY($iTopY)
+    Local $iRightScreenX = Render_WorldToScreenX($iRightX)
+    Local $iRightScreenY = Render_WorldToScreenY($iRightY)
+    Local $iBottomScreenX = Render_WorldToScreenX($iBottomX)
+    Local $iBottomScreenY = Render_WorldToScreenY($iBottomY)
+
+    Local $hPen = _GDIPlus_PenCreate($iColor, 1)
+    If $hPen = 0 Then
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawLine($hGraphics, $iLeftScreenX, $iLeftScreenY, $iTopScreenX, $iTopScreenY, $hPen)
+    _GDIPlus_GraphicsDrawLine($hGraphics, $iTopScreenX, $iTopScreenY, $iRightScreenX, $iRightScreenY, $hPen)
+    _GDIPlus_GraphicsDrawLine($hGraphics, $iRightScreenX, $iRightScreenY, $iBottomScreenX, $iBottomScreenY, $hPen)
+    _GDIPlus_GraphicsDrawLine($hGraphics, $iBottomScreenX, $iBottomScreenY, $iLeftScreenX, $iLeftScreenY, $hPen)
+    _GDIPlus_PenDispose($hPen)
+
+    Local $hPointBrush = Render_CreateSolidBrush(0xFFFFFFFF)
+    If $hPointBrush <> 0 Then
+        _GDIPlus_GraphicsFillEllipse($hGraphics, $iLeftScreenX - 2, $iLeftScreenY - 2, 4, 4, $hPointBrush)
+        _GDIPlus_GraphicsFillEllipse($hGraphics, $iRightScreenX - 2, $iRightScreenY - 2, 4, 4, $hPointBrush)
+        _GDIPlus_BrushDispose($hPointBrush)
+    EndIf
+EndFunc
+
+Func Render_DrawMeetingDepthDebug($hGraphics)
+    If $hGraphics = 0 Or Not $g_bSceneZoneDebugEnabled Or Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+
+    Render_EnsureTeacherSortCache()
+    Render_EnsureMeetingBlockSortCache()
+
+    Local $bTeacherInFront = Render_IsTeacherInFrontOfMeetingBlock()
+    Local $iTeacherColor = 0xFFFF0000
+    Local $iTableColor = 0xFF00FF00
+    If $bTeacherInFront Then
+        $iTeacherColor = 0xFF00FF00
+        $iTableColor = 0xFFFF0000
+    EndIf
+
+    Render_DrawIsoGroundSegmentDebug($hGraphics, $g_iMeetingBlockSortCache[0], $g_iMeetingBlockSortCache[1], $g_iMeetingBlockSortCache[2], $g_iMeetingBlockSortCache[3], $iTableColor)
+    Render_DrawIsoGroundSegmentDebug($hGraphics, $g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], $iTeacherColor)
+EndFunc
+
+Func Render_IsTeacherInFrontOfMeetingBlock()
+    Render_EnsureTeacherSortCache()
+    Render_EnsureMeetingBlockSortCache()
+    Return (Render_CompareGroundSegments($g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], _
+            $g_iMeetingBlockSortCache[0], $g_iMeetingBlockSortCache[1], $g_iMeetingBlockSortCache[2], $g_iMeetingBlockSortCache[3]) >= 0)
+EndFunc
+
+Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $STAFF_ROOM_RENDER_X + 187, $STAFF_ROOM_RENDER_Y + 74)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 189, $STAFF_ROOM_RENDER_Y + 64)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49)
 EndFunc
 
 Func Render_DisposeRoomPlanOutsideCache()
@@ -7561,6 +8690,7 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, ByR
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom2X + 189, $iRoom2Y + 22)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iRoom2X + 189, $iRoom2Y + 23)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom2X + 239, $iRoom2Y + 39)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM_FLASK, $iRoom2X + 254, $iRoom2Y + 62)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 261, $iRoom2Y + 48)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE_FLIP, $iRoom2X + 295, $iRoom2Y + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_PROF_MUR, $iRoom2X + 112, $iRoom2Y + 43)
@@ -8031,12 +9161,16 @@ Func Render_DrawTeacher()
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
     Local $fAlpha = 1.0
-    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_FADE_OUT And $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
-        $fAlpha = 1 - (TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) / $TEACHER_GO_TO_CLASS_FADE_OUT_MS)
-        If $fAlpha < 0 Then
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS Then
+        If $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_FADE_OUT And $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
+            $fAlpha = 1 - (TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) / $TEACHER_GO_TO_CLASS_FADE_OUT_MS)
+            If $fAlpha < 0 Then
+                $fAlpha = 0
+            ElseIf $fAlpha > 1 Then
+                $fAlpha = 1
+            EndIf
+        ElseIf $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_POST_EXIT_WAIT Then
             $fAlpha = 0
-        ElseIf $fAlpha > 1 Then
-            $fAlpha = 1
         EndIf
     EndIf
     Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
@@ -10491,6 +11625,14 @@ Func Render_WorldToScreenY($iWorldY)
     Return ($iWorldY - Render_GetSnappedCameraY()) * $WORLD_RENDER_SCALE
 EndFunc
 
+Func Render_ScreenToWorldX($iScreenX)
+    Return Int(($iScreenX / $WORLD_RENDER_SCALE) + Render_GetSnappedCameraX() + 0.5)
+EndFunc
+
+Func Render_ScreenToWorldY($iScreenY)
+    Return Int(($iScreenY / $WORLD_RENDER_SCALE) + Render_GetSnappedCameraY() + 0.5)
+EndFunc
+
 Func Render_GetSnappedCameraX()
     Return Int($g_tCamera[$CAMERA_X] + 0.5)
 EndFunc
@@ -11010,6 +12152,7 @@ Func Game_Shutdown()
     Render_DisposeRoomPlanRoom4Cache()
     Render_DisposeRoomPlanOutsideCache()
     Render_DisposeActiveRoomMaskedWallCache()
+    Render_DisposeStaffRoomChronoTextCache()
     Render_ReleaseAlphaProc()
     Render_ReleaseGlowApplyProc()
     Render_ReleaseMemsetProc()
