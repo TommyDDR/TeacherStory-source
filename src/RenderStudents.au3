@@ -49,32 +49,10 @@ Func Render_DrawStudentLossIcons()
         Local $iDrawSpriteWidth = Render_ScaledSize($iSrcWidth) * $multi
         Local $iDrawSpriteHeight = Render_ScaledSize($iSrcHeight) * $multi
         Local $iStepWidth = Render_ScaledSize($iSrcWidth - 1) * $multi
-        Local $iEndX = $iBarX - $g_aStudentBarsValuesStartOffsetX[$iStudent]
-        If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
-            $iEndX += $g_aStudents[$iStudent][$STUDENT_HP] * $iStepWidth
-        EndIf
+        Local $iEndX = 0
         Local $iEndY = $iBarY - $iDrawSpriteHeight
-        Local $iOldHp = $g_aStudentLossIcons[$i][10]
-        Local $iOldBoredom = $g_aStudentLossIcons[$i][11]
-        Local $iOldAsset = 0
-        Local $iOldSpriteWidth = 0
-        Local $iOldSpriteHeight = 0
-        Local $iOldDrawSpriteWidth = 0
-        Local $iOldDrawSpriteHeight = 0
-        Local $iOldStepWidth = 0
-        Local $iOldPadLeft = 0
-        Local $iOldPadRight = 0
-        Local $iOldStateWidth = 0
-        Local $iOldTotalWidth = 0
-        If Not Student_GetBarLayoutMetrics($iOldHp + $iOldBoredom, 3, $iOldAsset, $iOldSpriteWidth, $iOldSpriteHeight, $iOldDrawSpriteWidth, $iOldDrawSpriteHeight, $iOldStepWidth, $iOldPadLeft, $iOldPadRight, $iOldStateWidth, $iOldTotalWidth) Then
-            ContinueLoop
-        EndIf
-
-        Local $iValuesStartX = $iBarX - $g_aStudentBarsValuesStartOffsetX[$iStudent]
-        Local $iStartX = $iValuesStartX + ($iOldHp * $iOldStepWidth)
-        If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_HP Then
-            $iStartX -= $iOldStepWidth
-        EndIf
+        Local $iStartX = $g_aStudentLossIcons[$i][13]
+        $iEndX = $iStartX
         Local $iStartY = $iBarY
         Local $fEased = 1 - ((1 - $fMoveProgress) * (1 - $fMoveProgress))
         Local $iDrawX = Int($iStartX + (($iEndX - $iStartX) * $fEased))
@@ -85,11 +63,16 @@ Func Render_DrawStudentLossIcons()
         EndIf
 
         Local $hAttributes = Render_CreateFadeImageAttributes($iAlpha / 255)
+        For $j = 0 To $g_aStudentLossIcons[$i][2] - 1
+            Local $iIconDrawX = $iDrawX + ($j * $iStepWidth)
+            If $hAttributes <> 0 Then
+                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
+            Else
+                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight)
+            EndIf
+        Next
         If $hAttributes <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iSrcWidth, $iSrcHeight, $iDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
             _GDIPlus_ImageAttributesDispose($hAttributes)
-        Else
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iSrcWidth, $iSrcHeight, $iDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight)
         EndIf
     Next
 EndFunc

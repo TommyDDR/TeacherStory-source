@@ -183,14 +183,14 @@ Func Student_UpdateLossIcons()
 
         $g_aStudentLossIcons[$i][3] = $fLife
         If $iWrite <> $i Then
-            For $j = 0 To 12
+            For $j = 0 To 13
                 $g_aStudentLossIcons[$iWrite][$j] = $g_aStudentLossIcons[$i][$j]
             Next
         EndIf
         $iWrite += 1
     Next
 
-    ReDim $g_aStudentLossIcons[$iWrite][13]
+    ReDim $g_aStudentLossIcons[$iWrite][14]
 EndFunc
 
 Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
@@ -213,15 +213,36 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     If $iType = $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
         $iSrcX = $iSpriteWidth
     EndIf
-    ConsoleWrite($iSheetWidth & ", " & $iSpriteWidth & " : " & $iSrcX & @CRLF)
 
     Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
     Local $iDrawSpriteWidth = Render_ScaledSize($iSpriteWidth) * $multi
     Local $iStepWidth = Render_ScaledSize($iSpriteWidth - 1) * $multi
     Local $iTotalWidth = ($iAmount * $iStepWidth) + ($iDrawSpriteWidth - $iStepWidth)
+    Local $iOldAsset = 0
+    Local $iOldSpriteWidth = 0
+    Local $iOldSpriteHeight = 0
+    Local $iOldDrawSpriteWidth = 0
+    Local $iOldDrawSpriteHeight = 0
+    Local $iOldStepWidth = 0
+    Local $iOldPadLeft = 0
+    Local $iOldPadRight = 0
+    Local $iOldStateWidth = 0
+    Local $iOldTotalWidth = 0
+    If Not Student_GetBarLayoutMetrics($iOldHp + $iOldBoredom, $iOldStateMask, $iOldAsset, $iOldSpriteWidth, $iOldSpriteHeight, $iOldDrawSpriteWidth, $iOldDrawSpriteHeight, $iOldStepWidth, $iOldPadLeft, $iOldPadRight, $iOldStateWidth, $iOldTotalWidth) Then
+        Return
+    EndIf
+    Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $iBarX = $iBaseX + Render_ScaledSize(6)
+    Local $iBarLeftX = $iBarX - $g_aStudentBarsOffsetX[$iStudent]
+    Local $iStartX = $iBarLeftX + $iOldStateWidth + $iOldPadLeft
+    If $iType = $STUDENT_LOSS_ICON_TYPE_HP Then
+        $iStartX += (($iOldHp - $iAmount) * $iOldStepWidth)
+    Else
+        $iStartX += (($iOldHp + $iOldBoredom - $iAmount) * $iOldStepWidth)
+    EndIf
 
     Local $iBase = UBound($g_aStudentLossIcons)
-    ReDim $g_aStudentLossIcons[$iBase + 1][13]
+    ReDim $g_aStudentLossIcons[$iBase + 1][14]
     $g_aStudentLossIcons[$iBase][0] = $iStudent
     $g_aStudentLossIcons[$iBase][1] = $iType
     $g_aStudentLossIcons[$iBase][2] = $iAmount
@@ -235,6 +256,7 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     $g_aStudentLossIcons[$iBase][10] = $iOldHp
     $g_aStudentLossIcons[$iBase][11] = $iOldBoredom
     $g_aStudentLossIcons[$iBase][12] = $iOldStateMask
+    $g_aStudentLossIcons[$iBase][13] = $iStartX
 EndFunc
 
 Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
