@@ -472,7 +472,7 @@ Func Render_BuildDetailOverlayCacheKey($iStudent)
     $sKey &= $g_aStudents[$iStudent][$STUDENT_CHARACTER] & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
-    $sKey &= String($g_aStudents[$iStudent][$STUDENT_EFFECTS]) & "|"
+    $sKey &= State_BuildStudentStateKey($iStudent) & "|"
     $sKey &= Int(Render_GetSnappedCameraX()) & "|"
     $sKey &= Int(Render_GetSnappedCameraY())
     Return $sKey
@@ -488,7 +488,7 @@ Func Render_BuildHoverCardCacheKey($iStudent)
     $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
-    $sKey &= String($g_aStudents[$iStudent][$STUDENT_EFFECTS]) & "|"
+    $sKey &= State_BuildStudentStateKey($iStudent) & "|"
     $sKey &= Int(Render_GetSnappedCameraX()) & "|"
     $sKey &= Int(Render_GetSnappedCameraY())
     Return $sKey

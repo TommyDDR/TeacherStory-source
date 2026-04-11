@@ -1,6 +1,7 @@
 #include-once
 #include "SaveSchema.au3"
 #include "GameStateGlobals.au3"
+#include "StateEngine.au3"
 
 Func Save_LoadGame()
     If $g_hSaveDb = 0 Then
@@ -9,6 +10,7 @@ Func Save_LoadGame()
 
     Local $bHasTeacher = Save_LoadTeacherState()
     Local $bHasClassroom = Save_LoadClassroomState()
+    Save_LoadStudentActiveStates()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc
@@ -87,7 +89,7 @@ Func Save_LoadClassroomState()
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
@@ -110,7 +112,6 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[$STUDENT_HP_MAX])
         $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[$STUDENT_BOREDOM])
         $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[$STUDENT_BOREDOM_MAX])
-        $g_aStudents[$iCount][$STUDENT_EFFECTS] = String($aRow[$STUDENT_EFFECTS])
         $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[$STUDENT_ROW])
         $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[$STUDENT_COL])
         $g_aStudents[$iCount][$STUDENT_SEATED] = Number($aRow[$STUDENT_SEATED])
@@ -130,6 +131,24 @@ Func Save_LoadClassroomState()
     _SQLite_QueryFinalize($hQuery)
 
     Return ($iCount > 0)
+EndFunc
+
+Func Save_LoadStudentActiveStates()
+    Local $hQuery = 0
+    Local $aRow
+
+    State_ResetActiveStates()
+
+    If _SQLite_Query($g_hSaveDb, "SELECT student_index, etat_id, source_id, remaining_turns, stacks, flags FROM classroom_student_states ORDER BY student_index, id", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        State_AddActiveState(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), Int(Number($aRow[3])), Int(Number($aRow[4])), String($aRow[5]))
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+    Return True
 EndFunc
 
 Func Save_SaveGame()
@@ -165,6 +184,7 @@ EndFunc
 Func Save_SaveClassroomState()
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_tables")
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_student_states")
 
     For $i = 0 To UBound($g_aTables) - 1
         _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, row_idx, col_idx, occupant) VALUES (" & _
@@ -172,15 +192,22 @@ Func Save_SaveClassroomState()
     Next
 
     For $i = 0 To UBound($g_aStudents) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_CHARACTER]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL_DESC]) & ", " & _
                 Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
-                Save_Quote($g_aStudents[$i][$STUDENT_EFFECTS]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_BOTTOM_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_HAIR_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_ID]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ")")
+    Next
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_student_states (student_index, etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) & ", " & Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ", " & _
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) & ", " & _
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aStudentActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
     Next
 EndFunc
 

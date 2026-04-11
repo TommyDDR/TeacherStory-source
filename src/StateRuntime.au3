@@ -1,0 +1,386 @@
+#include-once
+
+Func State_FindActiveStateIndex($iStudentId, $iEtatId)
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID] = $iEtatId Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func State_GetActiveStateSourceId($iStudentId, $iEtatId)
+    Local $iIndex = State_FindActiveStateIndex($iStudentId, $iEtatId)
+    If $iIndex < 0 Then
+        Return -1
+    EndIf
+    Return Int($g_aStudentActiveStates[$iIndex][$STATE_ACTIVE_SOURCE_ID])
+EndFunc
+
+Func State_SetActiveStateSourceId($iStudentId, $iEtatId, $iSourceId)
+    Local $iIndex = State_FindActiveStateIndex($iStudentId, $iEtatId)
+    If $iIndex < 0 Then
+        Return False
+    EndIf
+    $g_aStudentActiveStates[$iIndex][$STATE_ACTIVE_SOURCE_ID] = $iSourceId
+    Return True
+EndFunc
+
+Func State_IsStudentActive($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    Return (($g_aStudents[$iStudentId][$STUDENT_HP] + $g_aStudents[$iStudentId][$STUDENT_BOREDOM]) > 0)
+EndFunc
+
+Func State_AreStudentsNeighbors($iStudentA, $iStudentB)
+    If $iStudentA < 0 Or $iStudentA >= UBound($g_aStudents) Or $iStudentB < 0 Or $iStudentB >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $iStudentA = $iStudentB Then
+        Return False
+    EndIf
+
+    Return (Abs($g_aStudents[$iStudentA][$STUDENT_ROW] - $g_aStudents[$iStudentB][$STUDENT_ROW]) + _
+            Abs($g_aStudents[$iStudentA][$STUDENT_COL] - $g_aStudents[$iStudentB][$STUDENT_COL]) = 1)
+EndFunc
+
+Func State_CountActiveNeighbors($iStudentId)
+    Local $iCount = 0
+    Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
+    For $i = 0 To UBound($aNeighbors) - 1
+        If State_IsStudentActive($aNeighbors[$i]) Then
+            $iCount += 1
+        EndIf
+    Next
+    Return $iCount
+EndFunc
+
+Func State_FindLinkedStudentCandidate($iStudentId, $bPreferNeighbor = False)
+    If $bPreferNeighbor Then
+        Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
+        For $i = 0 To UBound($aNeighbors) - 1
+            If State_IsStudentActive($aNeighbors[$i]) Then
+                Return $aNeighbors[$i]
+            EndIf
+        Next
+    EndIf
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iStudentId Then
+            ContinueLoop
+        EndIf
+        If State_IsStudentActive($i) Then
+            Return $i
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func State_EnsureLinkedSource($iStudentId, $iEtatId, $bPreferNeighbor = False)
+    Local $iSourceId = State_GetActiveStateSourceId($iStudentId, $iEtatId)
+    If $iSourceId >= 0 And $iSourceId <> $iStudentId And $iSourceId < UBound($g_aStudents) And State_IsStudentActive($iSourceId) Then
+        Return $iSourceId
+    EndIf
+
+    $iSourceId = State_FindLinkedStudentCandidate($iStudentId, $bPreferNeighbor)
+    If $iSourceId >= 0 Then
+        State_SetActiveStateSourceId($iStudentId, $iEtatId, $iSourceId)
+    EndIf
+    Return $iSourceId
+EndFunc
+
+Func State_CopyStudentIdentity($iTargetStudentId, $iSourceStudentId)
+    If $iTargetStudentId < 0 Or $iTargetStudentId >= UBound($g_aStudents) Or $iSourceStudentId < 0 Or $iSourceStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    $g_aStudents[$iTargetStudentId][$STUDENT_CHARACTER] = $g_aStudents[$iSourceStudentId][$STUDENT_CHARACTER]
+    $g_aStudents[$iTargetStudentId][$STUDENT_SKILL] = $g_aStudents[$iSourceStudentId][$STUDENT_SKILL]
+    $g_aStudents[$iTargetStudentId][$STUDENT_SKILL_DESC] = $g_aStudents[$iSourceStudentId][$STUDENT_SKILL_DESC]
+    Student_InvalidateStatusVisuals($iTargetStudentId)
+EndFunc
+
+Func State_RefreshStudentEntity(ByRef $tEntity)
+    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    $tEntity[$STATE_ENTITY_LIFE] = $g_aStudents[$iStudentId][$STUDENT_HP]
+    $tEntity[$STATE_ENTITY_BOREDOM] = $g_aStudents[$iStudentId][$STUDENT_BOREDOM]
+    $tEntity[$STATE_ENTITY_GRADE] = $g_aStudents[$iStudentId][$STUDENT_GRADE]
+EndFunc
+
+Func State_ProcessSourceSimpleStates(ByRef $tEntity, $iEtatId, $iSourceStudentId, $sTiming, ByRef $tContext)
+    If $iSourceStudentId < 0 Or $iSourceStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iSourceStudentId Then
+            ContinueLoop
+        EndIf
+
+        Local $iSourceEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+        If $iSourceEtatId = $iEtatId Then
+            ContinueLoop
+        EndIf
+        If State_GetDefinitionLogicMode($iSourceEtatId) <> $STATE_LOGIC_SIMPLE Then
+            ContinueLoop
+        EndIf
+
+        State_ApplySimpleState($tEntity, $iSourceEtatId, $sTiming, $tContext)
+    Next
+EndFunc
+
+Func State_EnsureRuntimeFlagsSized()
+    If UBound($g_aStudentRuntimeFlags) = UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    ReDim $g_aStudentRuntimeFlags[UBound($g_aStudents)]
+EndFunc
+
+Func State_AddStudentRuntimeFlag($iStudentId, $sFlag)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    State_EnsureRuntimeFlagsSized()
+    If StringInStr(String($g_aStudentRuntimeFlags[$iStudentId]), "|" & $sFlag & "|") > 0 Then
+        Return False
+    EndIf
+
+    $g_aStudentRuntimeFlags[$iStudentId] &= "|" & $sFlag & "|"
+    Student_InvalidateStatusVisuals($iStudentId)
+    Return True
+EndFunc
+
+Func State_ClearStudentRuntimeFlag($iStudentId, $sFlag)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    State_EnsureRuntimeFlagsSized()
+    Local $sOldFlags = String($g_aStudentRuntimeFlags[$iStudentId])
+    Local $sNewFlags = StringReplace($sOldFlags, "|" & $sFlag & "|", "")
+    If $sNewFlags = $sOldFlags Then
+        Return False
+    EndIf
+
+    $g_aStudentRuntimeFlags[$iStudentId] = $sNewFlags
+    Student_InvalidateStatusVisuals($iStudentId)
+    Return True
+EndFunc
+
+Func State_StudentHasRuntimeFlag($iStudentId, $sFlag)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    State_EnsureRuntimeFlagsSized()
+    Return (StringInStr(String($g_aStudentRuntimeFlags[$iStudentId]), "|" & $sFlag & "|") > 0)
+EndFunc
+
+Func State_StateGrantsFlag($iEtatId, $sFlag)
+    Local $sFlagLower = StringLower($sFlag)
+    For $i = 0 To UBound($g_aStateEffects) - 1
+        If $g_aStateEffects[$i][$STATE_EFFECT_ETAT_ID] <> $iEtatId Then
+            ContinueLoop
+        EndIf
+        If $g_aStateEffects[$i][$STATE_EFFECT_TIMING] <> "passive" Then
+            ContinueLoop
+        EndIf
+        If $g_aStateEffects[$i][$STATE_EFFECT_TYPE] <> "flag" Then
+            ContinueLoop
+        EndIf
+        If $g_aStateEffects[$i][$STATE_EFFECT_TARGET] <> "self" Then
+            ContinueLoop
+        EndIf
+        If StringLower($g_aStateEffects[$i][$STATE_EFFECT_STAT]) = $sFlagLower Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+Func State_ScriptedStateHasFlag($iStudentId, $iEtatId, $sLogicKey, $sFlag)
+    Switch StringLower($sLogicKey)
+        Case "amoureux"
+            If StringLower($sFlag) = "insensible" Then
+                Local $iSourceId = State_EnsureLinkedSource($iStudentId, $iEtatId, True)
+                Return ($iSourceId >= 0 And State_AreStudentsNeighbors($iStudentId, $iSourceId))
+            EndIf
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func State_StudentHasFlag($iStudentId, $sFlag)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If State_StudentHasRuntimeFlag($iStudentId, $sFlag) Then
+        Return True
+    EndIf
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
+            ContinueLoop
+        EndIf
+
+        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+        Local $sLogicMode = State_GetDefinitionLogicMode($iEtatId)
+        If $sLogicMode = $STATE_LOGIC_SCRIPTED Then
+            If State_ScriptedStateHasFlag($iStudentId, $iEtatId, State_GetDefinitionLogicKey($iEtatId), $sFlag) Then
+                Return True
+            EndIf
+            ContinueLoop
+        EndIf
+
+        If State_StateGrantsFlag($iEtatId, $sFlag) Then
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+Func State_ApplyPassiveScalarEffects($iStudentId, $sStat, ByRef $vValue)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return $vValue
+    EndIf
+
+    Local $tScalar[$STATE_ENTITY_MAX]
+    $tScalar[$STATE_ENTITY_ID] = $iStudentId
+    $tScalar[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT
+    $tScalar[$STATE_ENTITY_NAME] = ""
+    $tScalar[$STATE_ENTITY_LIFE] = 0
+    $tScalar[$STATE_ENTITY_BOREDOM] = 0
+    $tScalar[$STATE_ENTITY_SELF_CONTROL] = 0
+    $tScalar[$STATE_ENTITY_DAMAGE_TAKEN] = 0
+    $tScalar[$STATE_ENTITY_DAMAGE_DEALT] = 0
+    $tScalar[$STATE_ENTITY_KNOWLEDGE_GAIN] = 0
+    $tScalar[$STATE_ENTITY_GRADE] = 0
+    $tScalar[$STATE_ENTITY_FLAGS] = ""
+
+    Local $iStatIndex = State_ResolveStatIndex($sStat)
+    If $iStatIndex < 0 Then
+        Return $vValue
+    EndIf
+
+    $tScalar[$iStatIndex] = Number($vValue)
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
+            ContinueLoop
+        EndIf
+
+        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+        If State_GetDefinitionLogicMode($iEtatId) <> $STATE_LOGIC_SIMPLE Then
+            ContinueLoop
+        EndIf
+
+        Local $aEffects = State_GetEffectsForTiming($iEtatId, "passive")
+        For $j = 0 To UBound($aEffects) - 1
+            If $aEffects[$j][$STATE_EFFECT_TARGET] <> "self" Then
+                ContinueLoop
+            EndIf
+            If $aEffects[$j][$STATE_EFFECT_STAT] <> StringLower($sStat) Then
+                ContinueLoop
+            EndIf
+            If $aEffects[$j][$STATE_EFFECT_TYPE] <> "stat_flat" And _
+                    $aEffects[$j][$STATE_EFFECT_TYPE] <> "stat_mult" And _
+                    $aEffects[$j][$STATE_EFFECT_TYPE] <> "redirect" Then
+                ContinueLoop
+            EndIf
+
+            State_ApplyStatOperator($tScalar, $iStatIndex, $aEffects[$j][$STATE_EFFECT_OPERATOR], $aEffects[$j][$STATE_EFFECT_VALUE])
+        Next
+    Next
+
+    $vValue = Number($tScalar[$iStatIndex])
+    Return $vValue
+EndFunc
+
+Func State_ModifyStudentIncomingDelta($iStudentId, $iDelta)
+    If $iDelta >= 0 Then
+        Return $iDelta
+    EndIf
+
+    Local $iDamage = Abs(Int($iDelta))
+    State_ApplyPassiveScalarEffects($iStudentId, "damage_taken", $iDamage)
+    Return -Int($iDamage)
+EndFunc
+
+Func State_GetStudentKnowledgeResistFactor($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return 1
+    EndIf
+
+    Local $iFactor = 1
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
+            ContinueLoop
+        EndIf
+
+        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+        If State_GetDefinitionLogicMode($iEtatId) <> $STATE_LOGIC_SIMPLE Then
+            ContinueLoop
+        EndIf
+
+        Local $aEffects = State_GetEffectsForTiming($iEtatId, "passive")
+        For $j = 0 To UBound($aEffects) - 1
+            If $aEffects[$j][$STATE_EFFECT_TARGET] <> "self" Then
+                ContinueLoop
+            EndIf
+            If $aEffects[$j][$STATE_EFFECT_STAT] <> "knowledge_resist" Then
+                ContinueLoop
+            EndIf
+            If $aEffects[$j][$STATE_EFFECT_TYPE] <> "stat_mult" Then
+                ContinueLoop
+            EndIf
+            If $aEffects[$j][$STATE_EFFECT_OPERATOR] <> "mul" Then
+                ContinueLoop
+            EndIf
+
+            $iFactor *= Int(Number($aEffects[$j][$STATE_EFFECT_VALUE]))
+        Next
+    Next
+
+    If $iFactor < 1 Then
+        $iFactor = 1
+    EndIf
+    Return $iFactor
+EndFunc
+
+Func State_IsHarmfulEffect($sStat, $sOperator)
+    $sStat = StringLower($sStat)
+    $sOperator = StringLower($sOperator)
+
+    Switch $sStat
+        Case "life", "boredom", "self_control"
+            Return ($sOperator = "sub")
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func State_ModifyHarmfulEffectValue(ByRef $tSource, ByRef $tTarget, $sStat, $sOperator, $vValue)
+    Local $iResolved = Int(Number($vValue))
+    If Not State_IsHarmfulEffect($sStat, $sOperator) Then
+        Return $iResolved
+    EndIf
+
+    If $tSource[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT Then
+        State_ApplyPassiveScalarEffects(Int($tSource[$STATE_ENTITY_ID]), "damage_dealt", $iResolved)
+    EndIf
+
+    If $tTarget[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT And ($sStat = "life" Or $sStat = "boredom") Then
+        State_ApplyPassiveScalarEffects(Int($tTarget[$STATE_ENTITY_ID]), "damage_taken", $iResolved)
+    EndIf
+
+    Return Int($iResolved)
+EndFunc
