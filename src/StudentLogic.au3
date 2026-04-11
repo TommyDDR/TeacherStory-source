@@ -13,48 +13,22 @@ Func Student_CaptureBeatenLastCourse()
     Next
 EndFunc
 
-Func Student_BuildEffectRecord($sType, $sCategory, $sTitle, $sDescription, $iDuration)
-    Return $sType & $STUDENT_EFFECT_FIELD_SEP & $sCategory & $STUDENT_EFFECT_FIELD_SEP & $sTitle & $STUDENT_EFFECT_FIELD_SEP & $sDescription & $STUDENT_EFFECT_FIELD_SEP & Int($iDuration)
+Func Student_GetStateMask($iStudent)
+    Return State_GetStudentStateMask($iStudent)
 EndFunc
 
-Func Student_BuildEffectsString($aValues)
-    If UBound($aValues) < 5 Then
-        Return ""
+Func Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iEventValue)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iEventValue <= 0 Then
+        Return
     EndIf
 
-    Local $sResult = ""
-    For $i = 0 To UBound($aValues) - 5 Step 5
-        If $sResult <> "" Then
-            $sResult &= $STUDENT_EFFECT_RECORD_SEP
-        EndIf
-        $sResult &= Student_BuildEffectRecord($aValues[$i], $aValues[$i + 1], $aValues[$i + 2], $aValues[$i + 3], $aValues[$i + 4])
-    Next
-    Return $sResult
-EndFunc
+    Local $tDamageContext = State_CreateContext(-1, $iEventValue)
+    State_ProcessStudentTiming($iStudent, "on_damage_taken", $tDamageContext)
 
-Func Student_EffectTypeMask($sEffects)
-    If $sEffects = "" Then
-        Return 0
+    If $iOldTotal > 0 And ($g_aStudents[$iStudent][$STUDENT_HP] + $g_aStudents[$iStudent][$STUDENT_BOREDOM]) <= 0 Then
+        Local $tDefeatContext = State_CreateContext(-1, $iEventValue)
+        State_ProcessStudentTiming($iStudent, "on_defeat", $tDefeatContext)
     EndIf
-
-    Local $aRecords = StringSplit($sEffects, $STUDENT_EFFECT_RECORD_SEP, 2)
-    Local $iMask = 0
-    For $i = 0 To UBound($aRecords) - 1
-        If $aRecords[$i] = "" Then
-            ContinueLoop
-        EndIf
-        Local $aFields = StringSplit($aRecords[$i], $STUDENT_EFFECT_FIELD_SEP, 2)
-        If UBound($aFields) < 5 Then
-            ContinueLoop
-        EndIf
-        Switch StringLower($aFields[0])
-            Case $STUDENT_EFFECT_TYPE_POSITIVE
-                $iMask = BitOR($iMask, 1)
-            Case $STUDENT_EFFECT_TYPE_NEGATIVE, $STUDENT_EFFECT_TYPE_CRITICAL
-                $iMask = BitOR($iMask, 2)
-        EndSwitch
-    Next
-    Return $iMask
 EndFunc
 
 Func Student_InvalidateStatusVisuals($iStudent)
@@ -73,56 +47,76 @@ Func Student_InvalidateStatusVisuals($iStudent)
     EndIf
 EndFunc
 
-Func Student_SetEffects($iStudent, $sEffects)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-
-    $sEffects = String($sEffects)
-    If String($g_aStudents[$iStudent][$STUDENT_EFFECTS]) = $sEffects Then
-        Return False
-    EndIf
-
-    $g_aStudents[$iStudent][$STUDENT_EFFECTS] = $sEffects
-    Student_InvalidateStatusVisuals($iStudent)
-    Return True
-EndFunc
-
 Func Student_ClearNegativeAndCriticalEffects($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
     EndIf
+    State_RemoveNegativeAndCriticalStates($iStudent)
+EndFunc
 
-    Local $sEffects = String($g_aStudents[$iStudent][$STUDENT_EFFECTS])
-    If $sEffects = "" Then
+Func Student_CanAct($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iStudent) Then
+        Return False
+    EndIf
+    If State_StudentHasFlag($iStudent, "cannot_act") Then
+        Return False
+    EndIf
+    Return True
+EndFunc
+
+Func Student_GetTurnActionCount($iStudent)
+    If Not Student_CanAct($iStudent) Then
+        Return 0
+    EndIf
+
+    Local $iCount = 1
+    If State_StudentHasFlag($iStudent, "fast_turn_rate") Then
+        $iCount += 1
+    EndIf
+    Return $iCount
+EndFunc
+
+Func Student_ResolveActionDamage($iStudent)
+    Local $iDamage = 1
+    State_ApplyPassiveScalarEffects($iStudent, "damage_dealt", $iDamage)
+    If $iDamage < 0 Then
+        $iDamage = 0
+    EndIf
+
+    If State_StudentHasRuntimeFlag($iStudent, "violent_attack") Then
+        $iDamage += 1
+        State_ClearStudentRuntimeFlag($iStudent, "violent_attack")
+    EndIf
+
+    Return Int($iDamage)
+EndFunc
+
+Func Student_ProcessTurnActions()
+    If Not Scene_IsSchool() Then
         Return
     EndIf
 
-    Local $aRecords = StringSplit($sEffects, $STUDENT_EFFECT_RECORD_SEP, 2)
-    Local $sKept = ""
-    For $i = 0 To UBound($aRecords) - 1
-        If $aRecords[$i] = "" Then
-            ContinueLoop
-        EndIf
-        Local $aFields = StringSplit($aRecords[$i], $STUDENT_EFFECT_FIELD_SEP, 2)
-        If UBound($aFields) < 5 Then
+    For $i = 0 To UBound($g_aStudents) - 1
+        Local $iActionCount = Student_GetTurnActionCount($i)
+        If $iActionCount <= 0 Then
+            State_ClearStudentRuntimeFlag($i, "violent_attack")
             ContinueLoop
         EndIf
 
-        ; Be tolerant with legacy or malformed effect records: keep only explicit positives.
-        Local $sType = StringLower(StringStripWS(String($aFields[0]), 3))
-        Local $sCategory = StringLower(StringStripWS(String($aFields[1]), 3))
-        Local $bIsPositive = ($sType = $STUDENT_EFFECT_TYPE_POSITIVE Or $sCategory = $STUDENT_EFFECT_CATEGORY_POSITIVE)
-        If Not $bIsPositive Then
-            ContinueLoop
-        EndIf
-        If $sKept <> "" Then
-            $sKept &= $STUDENT_EFFECT_RECORD_SEP
-        EndIf
-        $sKept &= $aRecords[$i]
+        For $j = 1 To $iActionCount
+            If $g_tScene[$SCENE_PROF_HP] <= 0 Then
+                ExitLoop
+            EndIf
+
+            Local $iDamage = Student_ResolveActionDamage($i)
+            If $iDamage > 0 Then
+                Scene_AdjustProfHp(-$iDamage)
+            EndIf
+        Next
     Next
-
-    Student_SetEffects($iStudent, $sKept)
 EndFunc
 
 Func Student_FormatGrade($fGrade)
@@ -137,12 +131,55 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $fDelta = 0 Then
         Return
     EndIf
+    If $fDelta > 0 And State_StudentHasFlag($iStudent, "insensible") Then
+        Return
+    EndIf
+
+    If $fDelta > 0 Then
+        Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
+        Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+        Local $iOldTotal = $iOldHp + $iOldBoredom
+        Local $iOldStateMask = Student_GetStateMask($iStudent)
+        Local $tNextGainContext = State_CreateContext(-1, $fDelta, "|knowledge_gain_resolution|")
+        State_ProcessStudentTiming($iStudent, "next_knowledge_gain", $tNextGainContext)
+        $fDelta = Number($tNextGainContext[$STATE_CONTEXT_EVENT_VALUE])
+        If $fDelta = 0 Then
+            Return
+        EndIf
+
+        Local $iKnowledgeResist = State_GetStudentKnowledgeResistFactor($iStudent)
+        If $iKnowledgeResist > 1 Then
+            $fDelta = Round(Number($fDelta) / $iKnowledgeResist, 1)
+            If $fDelta <= 0 Then
+                Return
+            EndIf
+        EndIf
+
+        If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
+            Local $iHpLoss = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
+            Student_AnimateHpLoss($iStudent, $iHpLoss, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+            Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iHpLoss)
+            $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+            $iOldTotal = $g_aStudents[$iStudent][$STUDENT_HP] + $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+        EndIf
+
+        If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
+            Local $iBoredomLoss = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+            Student_AnimateBoredomLoss($iStudent, $iBoredomLoss, $iOldTotal, $g_aStudents[$iStudent][$STUDENT_HP], $iOldBoredom, $iOldStateMask)
+            Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iBoredomLoss)
+        EndIf
+    EndIf
 
     $g_aStudents[$iStudent][$STUDENT_GRADE] = Round((Number($g_aStudents[$iStudent][$STUDENT_GRADE]) + $fDelta) * 10) / 10
     If $g_aStudents[$iStudent][$STUDENT_GRADE] < 0 Then
         $g_aStudents[$iStudent][$STUDENT_GRADE] = 0
     ElseIf $g_aStudents[$iStudent][$STUDENT_GRADE] > 20 Then
         $g_aStudents[$iStudent][$STUDENT_GRADE] = 20
+    EndIf
+
+    If $fDelta > 0 Then
+        Local $tGainContext = State_CreateContext(-1, $fDelta, "|knowledge_gain_resolution|")
+        State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tGainContext)
     EndIf
 EndFunc
 
@@ -267,15 +304,22 @@ Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp,
     Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
 EndFunc
 
-Func Student_ApplyHpDelta($iStudent, $iDelta)
+Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
+    EndIf
+
+    If Not $bBypassStateModifiers Then
+        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
+        If $iDelta = 0 Then
+            Return
+        EndIf
     EndIf
 
     Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
     Local $iOldTotal = $iOldHp + $g_aStudents[$iStudent][$STUDENT_BOREDOM]
     Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-    Local $iOldStateMask = Student_EffectTypeMask(String($g_aStudents[$iStudent][$STUDENT_EFFECTS]))
+    Local $iOldStateMask = Student_GetStateMask($iStudent)
     $g_aStudents[$iStudent][$STUDENT_HP] += $iDelta
     If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
         $g_aStudents[$iStudent][$STUDENT_HP] = 0
@@ -284,19 +328,28 @@ Func Student_ApplyHpDelta($iStudent, $iDelta)
     EndIf
 
     If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
-        Student_AnimateHpLoss($iStudent, $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP], $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+        Local $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
+        Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+        Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iDamageTaken)
     EndIf
 EndFunc
 
-Func Student_ApplyBoredomDelta($iStudent, $iDelta)
+Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
+    EndIf
+
+    If Not $bBypassStateModifiers Then
+        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
+        If $iDelta = 0 Then
+            Return
+        EndIf
     EndIf
 
     Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
     Local $iOldTotal = $g_aStudents[$iStudent][$STUDENT_HP] + $iOldBoredom
     Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
-    Local $iOldStateMask = Student_EffectTypeMask(String($g_aStudents[$iStudent][$STUDENT_EFFECTS]))
+    Local $iOldStateMask = Student_GetStateMask($iStudent)
     $g_aStudents[$iStudent][$STUDENT_BOREDOM] += $iDelta
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
         $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
@@ -305,7 +358,9 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta)
     EndIf
 
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
-        Student_AnimateBoredomLoss($iStudent, $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM], $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+        Local $iDamageTaken = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
+        Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+        Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iDamageTaken)
     EndIf
 EndFunc
 

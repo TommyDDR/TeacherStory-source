@@ -45,7 +45,6 @@ Func Save_EnsureSchema()
             "hp_max INTEGER NOT NULL, " & _
             "boredom INTEGER NOT NULL, " & _
             "boredom_max INTEGER NOT NULL, " & _
-            "effects TEXT NOT NULL DEFAULT '', " & _
             "row_idx INTEGER NOT NULL, " & _
             "col_idx INTEGER NOT NULL, " & _
             "seated INTEGER NOT NULL, " & _
@@ -60,6 +59,15 @@ Func Save_EnsureSchema()
             "bottom_tint INTEGER NOT NULL, " & _
             "hair_tint INTEGER NOT NULL, " & _
             "top_tint INTEGER NOT NULL)")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_student_states (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "student_index INTEGER NOT NULL, " & _
+            "etat_id INTEGER NOT NULL, " & _
+            "source_id INTEGER NOT NULL DEFAULT -1, " & _
+            "remaining_turns INTEGER NOT NULL DEFAULT -1, " & _
+            "stacks INTEGER NOT NULL DEFAULT 1, " & _
+            "flags TEXT NOT NULL DEFAULT '')")
     Save_EnsureBasicDatas()
 EndFunc
 

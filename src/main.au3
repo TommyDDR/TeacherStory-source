@@ -57,13 +57,6 @@ Global Const $PROF_DRINK_TYPE_BOTTLE = 1
 Global Const $PROF_DRINK_TYPE_JERRICAN = 2
 Global Const $STUDENT_SEX_MALE = 0
 Global Const $STUDENT_SEX_FEMALE = 1
-Global Const $STUDENT_EFFECT_TYPE_POSITIVE = "positive"
-Global Const $STUDENT_EFFECT_TYPE_NEGATIVE = "negative"
-Global Const $STUDENT_EFFECT_TYPE_CRITICAL = "critical"
-Global Const $STUDENT_EFFECT_CATEGORY_POSITIVE = "effet positif"
-Global Const $STUDENT_EFFECT_CATEGORY_NEGATIVE = "effet_negatif"
-Global Const $STUDENT_EFFECT_RECORD_SEP = Chr(30)
-Global Const $STUDENT_EFFECT_FIELD_SEP = Chr(31)
 Global $g_aJamesFrameCounts[36] = [4, 2, 1, 4, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 3, 3, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
@@ -647,6 +640,7 @@ Global Const $hDll = DllOpen("ntdll.dll")
 
 #include "GameStateGlobals.au3"
 $g_tScene = Scene_CreateState()
+#include "StateEngine.au3"
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
@@ -806,6 +800,20 @@ EndFunc
 
 Func Scene_IsStaffRoom()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func Scene_ProcessTurnAdvance($iTurnCount)
+    If $iTurnCount <= 0 Or Not Scene_IsSchool() Then
+        Return
+    EndIf
+
+    Local $tContext = State_CreateContext()
+    For $i = 1 To $iTurnCount
+        State_ProcessAllStudentsTiming("turn_end", $tContext)
+        State_ProcessAllStudentsTiming("next_turn", $tContext)
+        State_ProcessAllStudentsTiming("turn_start", $tContext)
+        Student_ProcessTurnActions()
+    Next
 EndFunc
 
 Func StaffRoom_StartChrono()
@@ -970,7 +978,10 @@ EndFunc
 Func Game_Init()
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
+    State_Init()
     Save_Init(Game_ProjectPath("savegame.db"))
+    State_LoadDefinitions($g_hSaveDb)
+    State_LoadEffects($g_hSaveDb)
     Game_CreateWindow()
     Render_LoadBitmapFont()
     Render_CreateTargets()
@@ -2704,6 +2715,7 @@ Func Scene_GenerateStudents()
     EndIf
 
     ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
+    State_ResetActiveStates()
 
     For $i = 0 To $iStudentCount - 1
         Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
@@ -2725,7 +2737,6 @@ Func Scene_GenerateStudents()
         Else
             $g_aStudents[$i][$STUDENT_BOREDOM] = 0
         EndIf
-        $g_aStudents[$i][$STUDENT_EFFECTS] = Scene_RandomStudentEffects()
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
         $g_aStudents[$i][$STUDENT_SEATED] = True
@@ -2741,6 +2752,7 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
         $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
         Scene_ApplyStudentSeatWorldPosition($i)
+        Scene_AssignRandomStudentStates($i)
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
     Next
@@ -2810,16 +2822,14 @@ Func Skills_ResetUnlockedDefaults()
     Next
 EndFunc
 
-Func Scene_RandomStudentEffects()
-    Local $iRoll = Random(0, 100, 1)
-    If $iRoll < 25 Then
-        Local $array = [$STUDENT_EFFECT_TYPE_NEGATIVE, $STUDENT_EFFECT_CATEGORY_NEGATIVE, "Agite", "Perturbe la concentration de l'eleve.", 2]
-        Return Student_BuildEffectsString($array)
-    ElseIf $iRoll > 75 Then
-        Local $array = [$STUDENT_EFFECT_TYPE_POSITIVE, $STUDENT_EFFECT_CATEGORY_POSITIVE, "Motive", "L'eleve se sent motive.", 2]
-        Return Student_BuildEffectsString($array)
-    EndIf
-    Return ""
+Func Scene_AssignRandomStudentStates($iStudent)
+    Local $iStateCount = Random(0, 2, 1)
+    Local $aSimpleStatePool[8] = [0, 1, 7, 8, 9, 20, 22, 24]
+
+    For $i = 1 To $iStateCount
+        Local $iPick = $aSimpleStatePool[Random(0, UBound($aSimpleStatePool) - 1, 1)]
+        State_AddActiveState($iStudent, $iPick)
+    Next
 EndFunc
 
 Func Data_GetSkillDescription($sSkill)
@@ -3144,6 +3154,12 @@ EndFunc
 Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
     For $i = UBound($g_aStudents) - 1 To 0 Step -1
         If Not $g_aStudents[$i][$STUDENT_SEATED] Then
+            ContinueLoop
+        EndIf
+        If State_StudentHasFlag($i, "hidden_move") Then
+            ContinueLoop
+        EndIf
+        If Scene_IsStudentSelectionMode() And State_StudentHasFlag($i, "untargetable") Then
             ContinueLoop
         EndIf
 
@@ -3531,6 +3547,9 @@ Func Scene_AdjustTurnElapsed($iDelta)
 
     If $g_tScene[$SCENE_TURN_ELAPSED] <> $iPreviousTurn Then
         Local $iTurnDelta = Abs($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+        If $g_tScene[$SCENE_TURN_ELAPSED] > $iPreviousTurn Then
+            Scene_ProcessTurnAdvance($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+        EndIf
         If $iTurnDelta > 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
             $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] -= $iTurnDelta
             If $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] < 0 Then
@@ -4140,6 +4159,9 @@ Func Teacher_StartSpongeAnimation($iStudent)
         Return False
     EndIf
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If State_StudentHasFlag($iStudent, "untargetable") Then
         Return False
     EndIf
     If $g_tScene[$SCENE_PROF_SPONGE_COUNT] <= 0 Then

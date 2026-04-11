@@ -1,0 +1,719 @@
+#include-once
+#include <SQLite.au3>
+#include "GameStateGlobals.au3"
+
+Global Enum _
+    $STATE_DEF_ID = 0, _
+    $STATE_DEF_NAME, _
+    $STATE_DEF_DESC, _
+    $STATE_DEF_TYPE, _
+    $STATE_DEF_LOGIC_MODE, _
+    $STATE_DEF_LOGIC_KEY, _
+    $STATE_DEF_MAX
+
+Global Enum _
+    $STATE_EFFECT_ID = 0, _
+    $STATE_EFFECT_ETAT_ID, _
+    $STATE_EFFECT_TIMING, _
+    $STATE_EFFECT_TYPE, _
+    $STATE_EFFECT_TARGET, _
+    $STATE_EFFECT_STAT, _
+    $STATE_EFFECT_OPERATOR, _
+    $STATE_EFFECT_VALUE, _
+    $STATE_EFFECT_DURATION, _
+    $STATE_EFFECT_CONDITION_KEY, _
+    $STATE_EFFECT_EXTRA, _
+    $STATE_EFFECT_MAX
+
+Global Enum _
+    $STATE_ACTIVE_STUDENT_ID = 0, _
+    $STATE_ACTIVE_ETAT_ID, _
+    $STATE_ACTIVE_SOURCE_ID, _
+    $STATE_ACTIVE_REMAINING, _
+    $STATE_ACTIVE_STACKS, _
+    $STATE_ACTIVE_FLAGS, _
+    $STATE_ACTIVE_MAX
+
+Global Enum _
+    $STATE_ENTITY_ID = 0, _
+    $STATE_ENTITY_KIND, _
+    $STATE_ENTITY_NAME, _
+    $STATE_ENTITY_LIFE, _
+    $STATE_ENTITY_BOREDOM, _
+    $STATE_ENTITY_SELF_CONTROL, _
+    $STATE_ENTITY_DAMAGE_TAKEN, _
+    $STATE_ENTITY_DAMAGE_DEALT, _
+    $STATE_ENTITY_KNOWLEDGE_GAIN, _
+    $STATE_ENTITY_GRADE, _
+    $STATE_ENTITY_FLAGS, _
+    $STATE_ENTITY_MAX
+
+Global Enum _
+    $STATE_CONTEXT_TEACHER_STUDENT_ID = 0, _
+    $STATE_CONTEXT_EVENT_VALUE, _
+    $STATE_CONTEXT_FLAGS, _
+    $STATE_CONTEXT_MAX
+
+Global Const $STATE_ENTITY_KIND_STUDENT = "student"
+Global Const $STATE_ENTITY_KIND_TEACHER = "teacher"
+Global Const $STATE_LOGIC_SIMPLE = "simple"
+Global Const $STATE_LOGIC_SCRIPTED = "scripted"
+
+Global $g_aStateDefinitions[0][$STATE_DEF_MAX]
+Global $g_aStateEffects[0][$STATE_EFFECT_MAX]
+Global $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
+Global $g_aStudentRuntimeFlags[0]
+
+#include "StateRuntime.au3"
+#include "StateScripted.au3"
+
+Func State_Init()
+    ReDim $g_aStateDefinitions[0][$STATE_DEF_MAX]
+    ReDim $g_aStateEffects[0][$STATE_EFFECT_MAX]
+    ReDim $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
+    ReDim $g_aStudentRuntimeFlags[0]
+EndFunc
+
+Func State_ResetActiveStates()
+    ReDim $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
+    ReDim $g_aStudentRuntimeFlags[UBound($g_aStudents)]
+    For $i = 0 To UBound($g_aStudentRuntimeFlags) - 1
+        $g_aStudentRuntimeFlags[$i] = ""
+    Next
+EndFunc
+
+Func State_CreateContext($iTeacherStudentId = -1, $iEventValue = 0, $sFlags = "")
+    Local $tContext[$STATE_CONTEXT_MAX]
+    $tContext[$STATE_CONTEXT_TEACHER_STUDENT_ID] = $iTeacherStudentId
+    $tContext[$STATE_CONTEXT_EVENT_VALUE] = $iEventValue
+    $tContext[$STATE_CONTEXT_FLAGS] = $sFlags
+    Return $tContext
+EndFunc
+
+Func State_LoadDefinitions($hDb)
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    ReDim $g_aStateDefinitions[0][$STATE_DEF_MAX]
+
+    If _SQLite_Query($hDb, "SELECT id, name, desc, type, logic_mode, logic_key FROM etats ORDER BY id", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aStateDefinitions[$iCount + 1][$STATE_DEF_MAX]
+        $g_aStateDefinitions[$iCount][$STATE_DEF_ID] = Int(Number($aRow[0]))
+        $g_aStateDefinitions[$iCount][$STATE_DEF_NAME] = String($aRow[1])
+        $g_aStateDefinitions[$iCount][$STATE_DEF_DESC] = String($aRow[2])
+        $g_aStateDefinitions[$iCount][$STATE_DEF_TYPE] = Int(Number($aRow[3]))
+        $g_aStateDefinitions[$iCount][$STATE_DEF_LOGIC_MODE] = StringLower(String($aRow[4]))
+        $g_aStateDefinitions[$iCount][$STATE_DEF_LOGIC_KEY] = StringLower(String($aRow[5]))
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+    Return True
+EndFunc
+
+Func State_LoadEffects($hDb)
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    ReDim $g_aStateEffects[0][$STATE_EFFECT_MAX]
+
+    If _SQLite_Query($hDb, "SELECT id, etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra FROM etat_effets ORDER BY etat_id, id", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aStateEffects[$iCount + 1][$STATE_EFFECT_MAX]
+        $g_aStateEffects[$iCount][$STATE_EFFECT_ID] = Int(Number($aRow[0]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_ETAT_ID] = Int(Number($aRow[1]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_TIMING] = StringLower(String($aRow[2]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_TYPE] = StringLower(String($aRow[3]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_TARGET] = StringLower(String($aRow[4]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_STAT] = StringLower(String($aRow[5]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_OPERATOR] = StringLower(String($aRow[6]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_VALUE] = Number($aRow[7])
+        $g_aStateEffects[$iCount][$STATE_EFFECT_DURATION] = Int(Number($aRow[8]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_CONDITION_KEY] = StringLower(String($aRow[9]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_EXTRA] = String($aRow[10])
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+    Return True
+EndFunc
+
+Func State_FindDefinitionIndex($iEtatId)
+    For $i = 0 To UBound($g_aStateDefinitions) - 1
+        If $g_aStateDefinitions[$i][$STATE_DEF_ID] = $iEtatId Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func State_GetDefinitionType($iEtatId)
+    Local $iIndex = State_FindDefinitionIndex($iEtatId)
+    If $iIndex < 0 Then
+        Return 0
+    EndIf
+    Return Int($g_aStateDefinitions[$iIndex][$STATE_DEF_TYPE])
+EndFunc
+
+Func State_GetDefinitionLogicMode($iEtatId)
+    Local $iIndex = State_FindDefinitionIndex($iEtatId)
+    If $iIndex < 0 Then
+        Return ""
+    EndIf
+    Return String($g_aStateDefinitions[$iIndex][$STATE_DEF_LOGIC_MODE])
+EndFunc
+
+Func State_GetDefinitionLogicKey($iEtatId)
+    Local $iIndex = State_FindDefinitionIndex($iEtatId)
+    If $iIndex < 0 Then
+        Return ""
+    EndIf
+    Return String($g_aStateDefinitions[$iIndex][$STATE_DEF_LOGIC_KEY])
+EndFunc
+
+Func State_GetDefinitionName($iEtatId)
+    Local $iIndex = State_FindDefinitionIndex($iEtatId)
+    If $iIndex < 0 Then
+        Return ""
+    EndIf
+    Return String($g_aStateDefinitions[$iIndex][$STATE_DEF_NAME])
+EndFunc
+
+Func State_GetEffectsForTiming($iEtatId, $sTiming)
+    Local $aResult[0][$STATE_EFFECT_MAX]
+    Local $iCount = 0
+    $sTiming = StringLower($sTiming)
+
+    For $i = 0 To UBound($g_aStateEffects) - 1
+        If $g_aStateEffects[$i][$STATE_EFFECT_ETAT_ID] <> $iEtatId Then
+            ContinueLoop
+        EndIf
+        If $g_aStateEffects[$i][$STATE_EFFECT_TIMING] <> $sTiming Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aResult[$iCount + 1][$STATE_EFFECT_MAX]
+        For $j = 0 To $STATE_EFFECT_MAX - 1
+            $aResult[$iCount][$j] = $g_aStateEffects[$i][$j]
+        Next
+        $iCount += 1
+    Next
+
+    Return $aResult
+EndFunc
+
+Func State_GetDefaultDuration($iEtatId)
+    Local $iDuration = -1
+    For $i = 0 To UBound($g_aStateEffects) - 1
+        If $g_aStateEffects[$i][$STATE_EFFECT_ETAT_ID] <> $iEtatId Then
+            ContinueLoop
+        EndIf
+        If Int($g_aStateEffects[$i][$STATE_EFFECT_DURATION]) > $iDuration Then
+            $iDuration = Int($g_aStateEffects[$i][$STATE_EFFECT_DURATION])
+        EndIf
+    Next
+    Return $iDuration
+EndFunc
+
+Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOverride = -2, $iStacks = 1, $sFlags = "")
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID] = $iEtatId Then
+            $g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS] += $iStacks
+            Local $iNewDuration = $iDurationOverride
+            If $iDurationOverride = -2 Then
+                $iNewDuration = State_GetDefaultDuration($iEtatId)
+            EndIf
+            If $iNewDuration > Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) Then
+                $g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING] = $iNewDuration
+            EndIf
+            Student_InvalidateStatusVisuals($iStudentId)
+            Return
+        EndIf
+    Next
+
+    Local $iCount = UBound($g_aStudentActiveStates)
+    ReDim $g_aStudentActiveStates[$iCount + 1][$STATE_ACTIVE_MAX]
+    $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_STUDENT_ID] = $iStudentId
+    $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_ETAT_ID] = $iEtatId
+    $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_SOURCE_ID] = $iSourceId
+    If $iDurationOverride = -2 Then
+        $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_REMAINING] = State_GetDefaultDuration($iEtatId)
+    Else
+        $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_REMAINING] = $iDurationOverride
+    EndIf
+    $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_STACKS] = $iStacks
+    $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_FLAGS] = String($sFlags)
+    Student_InvalidateStatusVisuals($iStudentId)
+EndFunc
+
+Func State_RemoveActiveState($iStudentId, $iEtatId)
+    Local $iWrite = 0
+    Local $bChanged = False
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID] = $iEtatId Then
+            $bChanged = True
+            ContinueLoop
+        EndIf
+
+        If $iWrite <> $i Then
+            For $j = 0 To $STATE_ACTIVE_MAX - 1
+                $g_aStudentActiveStates[$iWrite][$j] = $g_aStudentActiveStates[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
+    If $bChanged Then
+        Student_InvalidateStatusVisuals($iStudentId)
+    EndIf
+    Return $bChanged
+EndFunc
+
+Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
+    Local $iWrite = 0
+    Local $bChanged = False
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        Local $bKeep = True
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId Then
+            Local $iType = State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+            If $iKeepPositive Then
+                $bKeep = ($iType > 0)
+            Else
+                $bKeep = ($iType <= 0)
+            EndIf
+            If Not $bKeep Then
+                $bChanged = True
+                ContinueLoop
+            EndIf
+        EndIf
+
+        If $iWrite <> $i Then
+            For $j = 0 To $STATE_ACTIVE_MAX - 1
+                $g_aStudentActiveStates[$iWrite][$j] = $g_aStudentActiveStates[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
+    If $bChanged Then
+        Student_InvalidateStatusVisuals($iStudentId)
+    EndIf
+    Return $bChanged
+EndFunc
+
+Func State_RemoveNegativeAndCriticalStates($iStudentId)
+    Return State_RemoveStatesByPredicate($iStudentId, True)
+EndFunc
+
+Func State_GetStudentStateMask($iStudentId)
+    Local $iMask = 0
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
+            ContinueLoop
+        EndIf
+
+        If State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) > 0 Then
+            $iMask = BitOR($iMask, 1)
+        Else
+            $iMask = BitOR($iMask, 2)
+        EndIf
+    Next
+    Return $iMask
+EndFunc
+
+Func State_BuildStudentStateKey($iStudentId)
+    Local $sKey = ""
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
+            ContinueLoop
+        EndIf
+        If $sKey <> "" Then
+            $sKey &= "|"
+        EndIf
+        $sKey &= Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ":" & _
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) & ":" & _
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS])
+    Next
+    Return $sKey
+EndFunc
+
+Func State_BuildStudentEntity($iStudentId)
+    Local $tEntity[$STATE_ENTITY_MAX]
+    $tEntity[$STATE_ENTITY_ID] = $iStudentId
+    $tEntity[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT
+    $tEntity[$STATE_ENTITY_NAME] = $g_aStudents[$iStudentId][$STUDENT_NAME]
+    $tEntity[$STATE_ENTITY_LIFE] = $g_aStudents[$iStudentId][$STUDENT_HP]
+    $tEntity[$STATE_ENTITY_BOREDOM] = $g_aStudents[$iStudentId][$STUDENT_BOREDOM]
+    $tEntity[$STATE_ENTITY_SELF_CONTROL] = 0
+    $tEntity[$STATE_ENTITY_DAMAGE_TAKEN] = 0
+    $tEntity[$STATE_ENTITY_DAMAGE_DEALT] = 0
+    $tEntity[$STATE_ENTITY_KNOWLEDGE_GAIN] = 0
+    $tEntity[$STATE_ENTITY_GRADE] = $g_aStudents[$iStudentId][$STUDENT_GRADE]
+    $tEntity[$STATE_ENTITY_FLAGS] = ""
+    Return $tEntity
+EndFunc
+
+Func State_WriteStudentEntity(ByRef $tEntity)
+    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    $g_aStudents[$iStudentId][$STUDENT_HP] = Int($tEntity[$STATE_ENTITY_LIFE])
+    If $g_aStudents[$iStudentId][$STUDENT_HP] < 0 Then
+        $g_aStudents[$iStudentId][$STUDENT_HP] = 0
+    ElseIf $g_aStudents[$iStudentId][$STUDENT_HP] > $g_aStudents[$iStudentId][$STUDENT_HP_MAX] Then
+        $g_aStudents[$iStudentId][$STUDENT_HP] = $g_aStudents[$iStudentId][$STUDENT_HP_MAX]
+    EndIf
+
+    $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = Int($tEntity[$STATE_ENTITY_BOREDOM])
+    If $g_aStudents[$iStudentId][$STUDENT_BOREDOM] < 0 Then
+        $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = 0
+    ElseIf $g_aStudents[$iStudentId][$STUDENT_BOREDOM] > $g_aStudents[$iStudentId][$STUDENT_BOREDOM_MAX] Then
+        $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = $g_aStudents[$iStudentId][$STUDENT_BOREDOM_MAX]
+    EndIf
+
+    $g_aStudents[$iStudentId][$STUDENT_GRADE] = Number($tEntity[$STATE_ENTITY_GRADE])
+    Student_InvalidateStatusVisuals($iStudentId)
+EndFunc
+
+Func State_CommitStudentEntity(ByRef $tEntity)
+    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $bChanged = False
+    Local $iHpDelta = Int($tEntity[$STATE_ENTITY_LIFE]) - Int($g_aStudents[$iStudentId][$STUDENT_HP])
+    Local $iBoredomDelta = Int($tEntity[$STATE_ENTITY_BOREDOM]) - Int($g_aStudents[$iStudentId][$STUDENT_BOREDOM])
+    Local $fGrade = Number($tEntity[$STATE_ENTITY_GRADE])
+
+    If $iHpDelta <> 0 Then
+        Student_ApplyHpDelta($iStudentId, $iHpDelta, True)
+        $bChanged = True
+    EndIf
+    If $iBoredomDelta <> 0 Then
+        Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta, True)
+        $bChanged = True
+    EndIf
+
+    If Number($g_aStudents[$iStudentId][$STUDENT_GRADE]) <> $fGrade Then
+        $g_aStudents[$iStudentId][$STUDENT_GRADE] = $fGrade
+        $bChanged = True
+    EndIf
+
+    If $bChanged Then
+        Student_InvalidateStatusVisuals($iStudentId)
+    EndIf
+EndFunc
+
+Func State_BuildTeacherEntity()
+    Local $tEntity[$STATE_ENTITY_MAX]
+    $tEntity[$STATE_ENTITY_ID] = -1
+    $tEntity[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_TEACHER
+    $tEntity[$STATE_ENTITY_NAME] = "Teacher"
+    ; V1: map self_control to the current teacher HP resource until a dedicated teacher entity exists.
+    $tEntity[$STATE_ENTITY_LIFE] = $g_tScene[$SCENE_PROF_HP]
+    $tEntity[$STATE_ENTITY_BOREDOM] = 0
+    $tEntity[$STATE_ENTITY_SELF_CONTROL] = $g_tScene[$SCENE_PROF_HP]
+    $tEntity[$STATE_ENTITY_DAMAGE_TAKEN] = 0
+    $tEntity[$STATE_ENTITY_DAMAGE_DEALT] = 0
+    $tEntity[$STATE_ENTITY_KNOWLEDGE_GAIN] = 0
+    $tEntity[$STATE_ENTITY_GRADE] = 0
+    $tEntity[$STATE_ENTITY_FLAGS] = ""
+    Return $tEntity
+EndFunc
+
+Func State_WriteTeacherEntity(ByRef $tEntity)
+    $g_tScene[$SCENE_PROF_HP] = Int($tEntity[$STATE_ENTITY_SELF_CONTROL])
+    If $g_tScene[$SCENE_PROF_HP] < 0 Then
+        $g_tScene[$SCENE_PROF_HP] = 0
+    ElseIf $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
+        $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+    EndIf
+EndFunc
+
+Func State_ContextHasFlag(ByRef $tContext, $sFlag)
+    If Not IsArray($tContext) Then
+        Return False
+    EndIf
+    Return (StringInStr(String($tContext[$STATE_CONTEXT_FLAGS]), "|" & $sFlag & "|") > 0)
+EndFunc
+
+Func State_ResolveEffectiveOperator($sStat, $sOperator, ByRef $tContext)
+    If State_ContextHasFlag($tContext, "knowledge_gain_resolution") Then
+        Switch StringLower($sStat)
+            Case "life", "boredom"
+                Switch StringLower($sOperator)
+                    Case "add"
+                        Return "sub"
+                    Case "sub"
+                        Return "add"
+                EndSwitch
+        EndSwitch
+    EndIf
+
+    Return $sOperator
+EndFunc
+
+Func State_ResolveStatIndex($sStat)
+    Switch StringLower($sStat)
+        Case "life"
+            Return $STATE_ENTITY_LIFE
+        Case "boredom"
+            Return $STATE_ENTITY_BOREDOM
+        Case "self_control"
+            Return $STATE_ENTITY_SELF_CONTROL
+        Case "damage_taken"
+            Return $STATE_ENTITY_DAMAGE_TAKEN
+        Case "damage_dealt"
+            Return $STATE_ENTITY_DAMAGE_DEALT
+        Case "knowledge_gain"
+            Return $STATE_ENTITY_KNOWLEDGE_GAIN
+        Case "grade"
+            Return $STATE_ENTITY_GRADE
+    EndSwitch
+    Return -1
+EndFunc
+
+Func State_ApplyStatOperator(ByRef $tEntity, $iStatIndex, $sOperator, $vValue)
+    Switch StringLower($sOperator)
+        Case "add"
+            $tEntity[$iStatIndex] = Number($tEntity[$iStatIndex]) + Number($vValue)
+        Case "sub"
+            $tEntity[$iStatIndex] = Number($tEntity[$iStatIndex]) - Number($vValue)
+        Case "set"
+            $tEntity[$iStatIndex] = Number($vValue)
+        Case "mul"
+            $tEntity[$iStatIndex] = Number($tEntity[$iStatIndex]) * Number($vValue)
+        Case "invert"
+            $tEntity[$iStatIndex] = -Number($tEntity[$iStatIndex])
+    EndSwitch
+EndFunc
+
+Func State_GetNeighborStudentIndices($iStudentId)
+    Local $aNeighbors[0]
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return $aNeighbors
+    EndIf
+
+    Local $iRow = $g_aStudents[$iStudentId][$STUDENT_ROW]
+    Local $iCol = $g_aStudents[$iStudentId][$STUDENT_COL]
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iStudentId Then
+            ContinueLoop
+        EndIf
+
+        If Abs($g_aStudents[$i][$STUDENT_ROW] - $iRow) + Abs($g_aStudents[$i][$STUDENT_COL] - $iCol) <> 1 Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aNeighbors[UBound($aNeighbors) + 1]
+        $aNeighbors[UBound($aNeighbors) - 1] = $i
+    Next
+
+    Return $aNeighbors
+EndFunc
+
+Func State_ConditionMatches(ByRef $tEffect, ByRef $tContext)
+    Local $sCondition = String($tEffect[$STATE_EFFECT_CONDITION_KEY])
+    If $sCondition = "" Then
+        Return True
+    EndIf
+
+    Switch $sCondition
+        Case "if_defeated_by_bomb"
+            Return State_ContextHasFlag($tContext, "defeated_by_bomb")
+    EndSwitch
+
+    Return True
+EndFunc
+
+Func State_ApplyEffect(ByRef $tSource, ByRef $tTarget, ByRef $tEffect, ByRef $tContext)
+    If Not State_ConditionMatches($tEffect, $tContext) Then
+        Return ""
+    EndIf
+
+    Switch $tEffect[$STATE_EFFECT_TYPE]
+        Case "flag"
+            If $tEffect[$STATE_EFFECT_STAT] = "remove_state" Then
+                Return "remove_state"
+            EndIf
+            If $tTarget[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT Then
+                State_AddStudentRuntimeFlag(Int($tTarget[$STATE_ENTITY_ID]), $tEffect[$STATE_EFFECT_STAT])
+            EndIf
+            If StringInStr($tTarget[$STATE_ENTITY_FLAGS], "|" & $tEffect[$STATE_EFFECT_STAT] & "|") = 0 Then
+                $tTarget[$STATE_ENTITY_FLAGS] &= "|" & $tEffect[$STATE_EFFECT_STAT] & "|"
+            EndIf
+
+        Case "trigger_bonus"
+            If StringLower($tEffect[$STATE_EFFECT_STAT]) = "knowledge_gain" And IsArray($tContext) Then
+                State_ApplyStatOperator($tContext, $STATE_CONTEXT_EVENT_VALUE, $tEffect[$STATE_EFFECT_OPERATOR], $tEffect[$STATE_EFFECT_VALUE])
+                Return ""
+            EndIf
+
+            Local $iStatIndex = State_ResolveStatIndex($tEffect[$STATE_EFFECT_STAT])
+            If $iStatIndex >= 0 Then
+                Local $sOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
+                Local $iValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sOperator, $tEffect[$STATE_EFFECT_VALUE])
+                State_ApplyStatOperator($tTarget, $iStatIndex, $sOperator, $iValue)
+            EndIf
+
+        Case "stat_flat", "stat_mult", "periodic_stat", "redirect"
+            Local $iStatIndex = State_ResolveStatIndex($tEffect[$STATE_EFFECT_STAT])
+            If $iStatIndex >= 0 Then
+                Local $sOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
+                Local $iValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sOperator, $tEffect[$STATE_EFFECT_VALUE])
+                State_ApplyStatOperator($tTarget, $iStatIndex, $sOperator, $iValue)
+            EndIf
+    EndSwitch
+
+    Return ""
+EndFunc
+
+Func State_ApplyEffectToTarget(ByRef $tSource, $iTargetStudentId, ByRef $tEffect, ByRef $tContext)
+    Local $tTarget = State_BuildStudentEntity($iTargetStudentId)
+    Local $sResult = State_ApplyEffect($tSource, $tTarget, $tEffect, $tContext)
+    State_CommitStudentEntity($tTarget)
+    Return $sResult
+EndFunc
+
+Func State_ApplySimpleState(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
+    Local $aEffects = State_GetEffectsForTiming($iEtatId, $sTiming)
+
+    For $i = 0 To UBound($aEffects) - 1
+        Local $aEffect[$STATE_EFFECT_MAX]
+        For $j = 0 To $STATE_EFFECT_MAX - 1
+            $aEffect[$j] = $aEffects[$i][$j]
+        Next
+
+        Switch $aEffect[$STATE_EFFECT_TARGET]
+            Case "self"
+                Local $sResult = State_ApplyEffect($tEntity, $tEntity, $aEffect, $tContext)
+                If $sResult = "remove_state" Then
+                    State_RemoveActiveState($tEntity[$STATE_ENTITY_ID], $iEtatId)
+                EndIf
+
+            Case "teacher"
+                Local $tTeacher = State_BuildTeacherEntity()
+                State_ApplyEffect($tEntity, $tTeacher, $aEffect, $tContext)
+                State_WriteTeacherEntity($tTeacher)
+
+            Case "neighbors"
+                Local $aNeighbors = State_GetNeighborStudentIndices($tEntity[$STATE_ENTITY_ID])
+                If StringLower(String($aEffect[$STATE_EFFECT_EXTRA])) = "random_one" Then
+                    Local $aEligible[0]
+                    For $k = 0 To UBound($aNeighbors) - 1
+                        If State_IsStudentActive($aNeighbors[$k]) Then
+                            ReDim $aEligible[UBound($aEligible) + 1]
+                            $aEligible[UBound($aEligible) - 1] = $aNeighbors[$k]
+                        EndIf
+                    Next
+                    If UBound($aEligible) > 0 Then
+                        Local $iPick = $aEligible[Random(0, UBound($aEligible) - 1, 1)]
+                        State_ApplyEffectToTarget($tEntity, $iPick, $aEffect, $tContext)
+                    EndIf
+                Else
+                    For $k = 0 To UBound($aNeighbors) - 1
+                        State_ApplyEffectToTarget($tEntity, $aNeighbors[$k], $aEffect, $tContext)
+                    Next
+                EndIf
+        EndSwitch
+    Next
+EndFunc
+
+
+Func State_ShouldConsumeTiming($sTiming)
+    Return (StringLeft(StringLower($sTiming), 5) = "next_")
+EndFunc
+
+Func State_ProcessStudentTiming($iStudentId, $sTiming, ByRef $tContext)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $tEntity = State_BuildStudentEntity($iStudentId)
+    State_ProcessEntityTiming($tEntity, $sTiming, $tContext)
+EndFunc
+
+Func State_ProcessAllStudentsTiming($sTiming, ByRef $tContext)
+    For $i = 0 To UBound($g_aStudents) - 1
+        State_ProcessStudentTiming($i, $sTiming, $tContext)
+    Next
+EndFunc
+
+Func State_ProcessEntityTiming(ByRef $tEntity, $sTiming, ByRef $tContext)
+    If UBound($g_aStudentActiveStates) = 0 Then
+        Return
+    EndIf
+
+    For $i = UBound($g_aStudentActiveStates) - 1 To 0 Step -1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $tEntity[$STATE_ENTITY_ID] Then
+            ContinueLoop
+        EndIf
+
+        Local $iEtatId = $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]
+        Local $sLogicMode = State_GetDefinitionLogicMode($iEtatId)
+        If $sLogicMode = $STATE_LOGIC_SCRIPTED Then
+            State_ApplyScriptedState($tEntity, $iEtatId, State_GetDefinitionLogicKey($iEtatId), $sTiming, $tContext)
+        Else
+            State_ApplySimpleState($tEntity, $iEtatId, $sTiming, $tContext)
+        EndIf
+
+        If State_ShouldConsumeTiming($sTiming) Then
+            State_RemoveActiveState($tEntity[$STATE_ENTITY_ID], $iEtatId)
+        EndIf
+    Next
+
+    State_CommitStudentEntity($tEntity)
+
+    If StringLower($sTiming) = "turn_end" Then
+        State_DecrementStudentDurations($tEntity[$STATE_ENTITY_ID])
+    EndIf
+EndFunc
+
+Func State_DecrementStudentDurations($iStudentId)
+    Local $iWrite = 0
+    Local $bChanged = False
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        Local $bKeep = True
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) > 0 Then
+            $g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING] -= 1
+            If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) <= 0 Then
+                $bKeep = False
+                $bChanged = True
+            EndIf
+        EndIf
+
+        If Not $bKeep Then
+            ContinueLoop
+        EndIf
+
+        If $iWrite <> $i Then
+            For $j = 0 To $STATE_ACTIVE_MAX - 1
+                $g_aStudentActiveStates[$iWrite][$j] = $g_aStudentActiveStates[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
+    If $bChanged Then
+        Student_InvalidateStatusVisuals($iStudentId)
+    EndIf
+EndFunc

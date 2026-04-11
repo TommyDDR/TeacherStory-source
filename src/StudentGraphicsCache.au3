@@ -180,7 +180,7 @@ Func Student_InitBarsCache()
         Local $iStateWidth = 0
         Local $iTotalWidth = 0
         Local $iValuesWidth = 0
-        Local $iStateMask = Student_EffectTypeMask(String($g_aStudents[$i][$STUDENT_EFFECTS]))
+        Local $iStateMask = Student_GetStateMask($i)
         If Student_GetBarLayoutMetrics($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM], $iStateMask, $iAsset, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, $iStepWidth, $iPadLeft, $iPadRight, $iStateWidth, $iTotalWidth) Then
             $iValuesWidth = ($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM]) * $iStepWidth
             $g_aStudentBarsOffsetX[$i] = $iStateWidth + $iPadLeft + Int($iValuesWidth / 2)
@@ -495,7 +495,7 @@ Func Student_EnsureBarsBitmap($iIndex)
     Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
     Local $iHp = $g_aStudents[$iIndex][$STUDENT_HP]
     Local $iBoredom = $g_aStudents[$iIndex][$STUDENT_BOREDOM]
-    Local $iStateMask = Student_EffectTypeMask(String($g_aStudents[$iIndex][$STUDENT_EFFECTS]))
+    Local $iStateMask = Student_GetStateMask($iIndex)
     If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
             $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $iStateMask Then
         Return

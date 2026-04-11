@@ -10,7 +10,6 @@ Global Enum _
     $STUDENT_HP_MAX, _
     $STUDENT_BOREDOM, _
     $STUDENT_BOREDOM_MAX, _
-    $STUDENT_EFFECTS, _
     $STUDENT_ROW, _
     $STUDENT_COL, _
     $STUDENT_SEATED, _
