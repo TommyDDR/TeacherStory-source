@@ -120,11 +120,46 @@ Func Render_MeasureTextWidth($hGraphics, $sText, $iSize)
     Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
 EndFunc
 
+Func Render_MeasureBigTextWidth($hGraphics, $sText, $iSize)
+    If $g_hStringFormat = 0 Then
+        Return 0
+    EndIf
+
+    Local $hFont = Render_GetBigFont($iSize)
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    If @error Or Not IsArray($aInfo) Then
+        Return 0
+    EndIf
+
+    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+EndFunc
+
 Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
     If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
         Return
     EndIf
     Local $hFont = Render_GetFont($iSize)
+    If $hFont = 0 Then
+        Return
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iLayoutWidth, $iLayoutHeight)
+
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
+
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+Func Render_DrawBigTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
+    If $g_hStringFormat = 0 Then
+        Return
+    EndIf
+    Local $hFont = Render_GetBigFont($iSize)
     If $hFont = 0 Then
         Return
     EndIf

@@ -3,7 +3,7 @@ Func Render_NormalizeFontSize($iSize)
     If $iSize < 1 Then
         $iSize = 1
     EndIf
-    Return $iSize * 6
+    Return 6 * 2 ^ ($iSize - 1)
 EndFunc
 
 Func Render_GetFont($iSize)
@@ -18,6 +18,21 @@ Func Render_GetFont($iSize)
         $g_aFonts[$iSize] = _GDIPlus_FontCreate($g_hFontFamily, $iSize, 0)
     EndIf
     Return $g_aFonts[$iSize]
+EndFunc
+
+Func Render_GetBigFont($iSize)
+    If $g_hBigFontFamily = 0 Then
+        Return Render_GetFont($iSize)
+    EndIf
+    $iSize = Render_NormalizeFontSize($iSize)
+
+    If $iSize >= UBound($g_aBigFonts) Then
+        Return _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    EndIf
+    If $g_aBigFonts[$iSize] = 0 Then
+        $g_aBigFonts[$iSize] = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    EndIf
+    Return $g_aBigFonts[$iSize]
 EndFunc
 
 Func Render_GetSmallFont($iSize)
@@ -118,9 +133,7 @@ Func Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColo
     Local $hBrush = Render_CreateSolidBrush($iColor)
     Local $tLayout = _GDIPlus_RectFCreate($iX + $SMALL_TEXT_PADDING_X, $iY + $SMALL_TEXT_PADDING_Y, $iLayoutWidth, $iLayoutHeight)
 
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT_SMALL)
     _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
 
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
@@ -163,7 +176,7 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
     _GDIPlus_GraphicsSetInterpolationMode($hBitmapGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hBitmapGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hBitmapGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hBitmapGraphics, $TEXT_RENDER_HINT_SMALL)
+    _GDIPlus_GraphicsSetTextRenderingHint($hBitmapGraphics, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hBitmapGraphics, 0x00000000)
 
     Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, 0, $iOutlineOffset, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)

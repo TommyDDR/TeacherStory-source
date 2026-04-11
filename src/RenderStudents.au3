@@ -548,6 +548,190 @@ Func Render_DrawDetailOverlay($iStudent)
     Render_DrawDetailOverlayToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent)
 EndFunc
 
+Func Render_DrawStateArrowToGraphics($hGraphics, $iX, $iY, $bPositive)
+    If $hGraphics = 0 Or $g_aAssets[$ASSET_ETATS] = 0 Then
+        Return
+    EndIf
+
+    Local $iSheetWidth = Render_GetAssetWidth($ASSET_ETATS)
+    Local $iSheetHeight = Render_GetAssetHeight($ASSET_ETATS)
+    Local $iSpriteWidth = Int($iSheetWidth / 2)
+    Local $iSrcX = $iSpriteWidth
+    If $bPositive Then
+        $iSrcX = 0
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], $iSrcX, 0, $iSpriteWidth, $iSheetHeight, $iX, $iY, $iSpriteWidth, $iSheetHeight)
+EndFunc
+
+Func Render_GetDetailStateCategory($iEtatType)
+    If $iEtatType > 0 Then
+        Return 0
+    ElseIf $iEtatType < 0 Then
+        Return 2
+    EndIf
+    Return 1
+EndFunc
+
+Func Render_GetDetailStateNameColor($iEtatType)
+    Switch Render_GetDetailStateCategory($iEtatType)
+        Case 0
+            Return 0xFFA4E800
+        Case 2
+            Return 0xFFFF8080
+        Case Else
+            Return 0xFFFFC000
+    EndSwitch
+EndFunc
+
+Func Render_GetInlineTokenIconWidth($sToken)
+    Switch $sToken
+        Case "{life}", "{life2}"
+            Return 14
+        Case "{boredom}"
+            Return 12
+    EndSwitch
+    Return 0
+EndFunc
+
+Func Render_DrawInlineTokenIcon($hGraphics, $sToken, $iX, $iY)
+    If $hGraphics = 0 Or $g_aAssets[$ASSET_LIFE_ENNUI_BIG] = 0 Then
+        Return
+    EndIf
+
+    Local $iSrcX = 0
+    Local $iSrcWidth = 0
+    Switch $sToken
+        Case "{life}"
+            $iSrcX = 0
+            $iSrcWidth = 14
+        Case "{boredom}"
+            $iSrcX = 14
+            $iSrcWidth = 12
+        Case "{life2}"
+            $iSrcX = 26
+            $iSrcWidth = 14
+        Case Else
+            Return
+    EndSwitch
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], $iSrcX, 0, $iSrcWidth, 11, $iX, $iY, $iSrcWidth, 11)
+EndFunc
+
+Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iMaxWidth)
+    Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
+    Local $iCursorX = $iX
+    Local $iCursorY = $iY
+    Local $iLineHeight = 12
+    Local $iContentRight = $iX + $iMaxWidth
+
+    If Not IsArray($aParts) Then
+        Render_DrawBigTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iMaxWidth, $iLineHeight + 4)
+        Return $iLineHeight
+    EndIf
+
+    For $i = 0 To UBound($aParts) - 1
+        Local $sPart = $aParts[$i]
+        Local $iTokenWidth = Render_GetInlineTokenIconWidth($sPart)
+        If $iTokenWidth > 0 Then
+            If $iCursorX + $iTokenWidth > $iContentRight Then
+                $iCursorX = $iX
+                $iCursorY += $iLineHeight
+            EndIf
+            Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY + 1)
+            $iCursorX += $iTokenWidth
+            ContinueLoop
+        EndIf
+
+        Local $aWords = StringRegExp($sPart, "\S+\s*|\s+", 3)
+        If Not IsArray($aWords) Then
+            Local $aFallbackWords[1]
+            $aFallbackWords[0] = $sPart
+            $aWords = $aFallbackWords
+        EndIf
+
+        For $j = 0 To UBound($aWords) - 1
+            Local $sWord = $aWords[$j]
+            Local $iWordWidth = Render_MeasureBigTextWidth($hGraphics, $sWord, $iSize)
+            If StringStripWS($sWord, 8) = "" Then
+                If $iCursorX = $iX Then
+                    ContinueLoop
+                EndIf
+            ElseIf $iCursorX > $iX And $iCursorX + $iWordWidth > $iContentRight Then
+                $iCursorX = $iX
+                $iCursorY += $iLineHeight
+            EndIf
+
+            If StringStripWS($sWord, 8) = "" And $iCursorX = $iX Then
+                ContinueLoop
+            EndIf
+
+            Render_DrawBigTextOnGraphics($hGraphics, $sWord, $iCursorX, $iCursorY, $iSize, $iColor, $iWordWidth + 4, $iLineHeight + 4)
+            $iCursorX += $iWordWidth
+        Next
+    Next
+
+    Return ($iCursorY - $iY) + $iLineHeight
+EndFunc
+
+Func Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
+    Local $aStateIds[0]
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudent Then
+            ContinueLoop
+        EndIf
+
+        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+        If Render_GetDetailStateCategory(State_GetDefinitionType($iEtatId)) <> $iCategory Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aStateIds[UBound($aStateIds) + 1]
+        $aStateIds[UBound($aStateIds) - 1] = $iEtatId
+    Next
+    Return $aStateIds
+EndFunc
+
+Func Render_DrawDetailStateEntry($hGraphics, $iStateId, $iX, $iY, $iMaxWidth)
+    Local $sStateName = State_GetDefinitionName($iStateId)
+    Local $sStateDesc = State_GetDefinitionDesc($iStateId)
+    Local $iStateType = State_GetDefinitionType($iStateId)
+    Local $iNameColor = Render_GetDetailStateNameColor($iStateType)
+    Local $iTextColor = 0xFFF0E6D2
+    Local $iIconY = $iY + 2
+    Local $iNameX = $iX + 10
+    Local $iDescX = $iNameX + Render_MeasureBigTextWidth($hGraphics, $sStateName & ":", $FONT_MEDIUM)
+    Local $iDescWidth = ($iX + $iMaxWidth) - $iDescX
+    Local $iDescHeight = 12
+
+    Render_DrawStateArrowToGraphics($hGraphics, $iX, $iIconY + 2, ($iStateType > 0))
+    Render_DrawBigTextOnGraphics($hGraphics, $sStateName, $iNameX, $iY, $FONT_MEDIUM, $iNameColor, $iMaxWidth - 14, 16)
+    Render_DrawBigTextOnGraphics($hGraphics, ":", $iNameX + Render_MeasureBigTextWidth($hGraphics, $sStateName, $FONT_MEDIUM) - 4, $iY, $FONT_MEDIUM, $iTextColor, 16, 16)
+    If $iDescWidth > 0 Then
+        $iDescHeight = Render_DrawInlineTokenizedText($hGraphics, $sStateDesc, $iDescX, $iY, $FONT_MEDIUM, $iTextColor, $iDescWidth)
+    EndIf
+
+    If $iDescHeight < 12 Then
+        $iDescHeight = 12
+    EndIf
+    Return $iDescHeight
+EndFunc
+
+Func Render_DrawDetailStateSection($hGraphics, $iStudent, $iCategory, $iX, ByRef $iY, $iMaxWidth)
+    Local $aStateIds = Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
+    If UBound($aStateIds) = 0 Then
+        Return 0
+    EndIf
+
+    Local $iSectionStartY = $iY
+    For $i = 0 To UBound($aStateIds) - 1
+        $iY += Render_DrawDetailStateEntry($hGraphics, $aStateIds[$i], $iX, $iY, $iMaxWidth)
+        $iY += 4
+    Next
+
+    Return ($iY - $iSectionStartY)
+EndFunc
+
 Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $hBrushShade = Render_CreateSolidBrush(0xB0000000)
     Local $hBrushPanel = Render_CreateSolidBrush(0xE0101014)
@@ -555,13 +739,17 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $iPanelX = 0
     Local $iPanelY = 8
     Local $iPanelWidth = 324
-    Local $iPanelHeight = 176
+    Local $iPanelHeight = 292
     Local $iTextLeft = 16
     Local $iNameColor = 0xFF9DCCFF
     Local $iValueColor = 0xFFFF585B
     Local $iGaugeIconX = 0
     Local $iGaugeValueX = 0
     Local $iGaugeY = 0
+    Local $iContentY = 120
+    Local $sCharacterLabel = "Caractère :"
+    Local $sLifeLabel = "Bêtise :"
+    Local $sBoredomLabel = "Ennui :"
     Local $sBoredomValue = "--"
     Local $sLifeValue = "--"
     Local $iSkillAsset = Data_GetSkillAsset($g_aStudents[$iStudent][$STUDENT_SKILL])
@@ -576,37 +764,47 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
         $sBoredomValue = String($g_aStudents[$iStudent][$STUDENT_BOREDOM])
     EndIf
 
-    Render_DrawTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, 16, 18, $iNameColor)
-    Render_DrawTextOnGraphics($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $iTextLeft, 40, 10, $iNameColor)
-    Render_DrawTextOnGraphics($hGraphics, "Caractère :", $iTextLeft, 62, 10, 0xFFF7F7F7)
-    Render_DrawTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_CHARACTER], 82, 62, 10, 0xFFB66DBA)
-    Render_DrawTextOnGraphics($hGraphics, "Bêtise :", $iTextLeft, 76, 10, 0xFFF7F7F7)
-    $iGaugeValueX = 64
-    $iGaugeY = 76
-    Render_DrawTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iGaugeY, 10, $iValueColor)
+    Local $iY = 16
+    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, $iY, $FONT_LARGE, $iNameColor)
+    $iY += 30
+    Render_DrawBigTextOnGraphics($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $iTextLeft, $iY, $FONT_MEDIUM, $iNameColor)
+    $iY += 20
+    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_CHARACTER], $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
+    $iY += 16
+    Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+    $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
+    Render_DrawBigTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $iValueColor)
     If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
-        $iGaugeIconX = $iGaugeValueX + Render_MeasureTextWidth($hGraphics, $sLifeValue, 10) + 4
+        $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sLifeValue, $FONT_MEDIUM) + 4
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
-                $iGaugeIconX, $iGaugeY + 3, 14, 11)
+                $iGaugeIconX, $iY + 2, 14, 11)
     EndIf
-
-    Render_DrawTextOnGraphics($hGraphics, "Ennui :", $iTextLeft, 90, 10, 0xFFF7F7F7)
-    $iGaugeValueX = 59
-    $iGaugeY = 90
-    Render_DrawTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iGaugeY, 10, 0xFFF7F7F7)
+    $iY += 16
+    Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+    $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel, $FONT_MEDIUM)
+    Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
-        $iGaugeIconX = $iGaugeValueX + Render_MeasureTextWidth($hGraphics, $sBoredomValue, 10) + 4
+        $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sBoredomValue, $FONT_MEDIUM) + 4
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
-                $iGaugeIconX, $iGaugeY + 3, 12, 11)
+                $iGaugeIconX, $iY + 2, 12, 11)
     EndIf
+    $iY += 20
 
-    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX + 20, 110, $iPanelWidth - 40, 1, $hBrushLine)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 0, 16, $iY, $iPanelWidth - 10)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 1, 16, $iY, $iPanelWidth - 10)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 2, 16, $iY, $iPanelWidth - 10)
+    
+    $iY += 20
+
+    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX + 20, $iY, $iPanelWidth - 40, 1, $hBrushLine)
 
     If $iSkillAsset >= 0 And $g_aAssets[$iSkillAsset] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iSkillAsset], 16, 125, 20, 20)
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iSkillAsset], 16, $iY, 20, 20)
     EndIf
-    Render_DrawTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL], 44, 125, 18, 0xFFF19B2C)
-    Render_DrawTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, 149, 9, 0xFFDD9150, $iPanelWidth - 26, 40)
+    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL], 44, $iY, $FONT_LARGE, 0xFFF19B2C)
+    $iY += 30
+    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, $iY, $FONT_MEDIUM, 0xFFDD9150, $iPanelWidth - 10, 56)
 
     _GDIPlus_BrushDispose($hBrushLine)
     _GDIPlus_BrushDispose($hBrushPanel)
