@@ -58,6 +58,7 @@ Global Const $STATE_ENTITY_KIND_STUDENT = "student"
 Global Const $STATE_ENTITY_KIND_TEACHER = "teacher"
 Global Const $STATE_LOGIC_SIMPLE = "simple"
 Global Const $STATE_LOGIC_SCRIPTED = "scripted"
+Global Const $STATE_DURATION_INFINITE = -1
 
 Global $g_aStateDefinitions[0][$STATE_DEF_MAX]
 Global $g_aStateEffects[0][$STATE_EFFECT_MAX]
@@ -88,6 +89,10 @@ Func State_CreateContext($iTeacherStudentId = -1, $iEventValue = 0, $sFlags = ""
     $tContext[$STATE_CONTEXT_EVENT_VALUE] = $iEventValue
     $tContext[$STATE_CONTEXT_FLAGS] = $sFlags
     Return $tContext
+EndFunc
+
+Func State_IsInfiniteDuration($iDuration)
+    Return (Int($iDuration) = $STATE_DURATION_INFINITE)
 EndFunc
 
 Func State_LoadDefinitions($hDb)
@@ -137,7 +142,7 @@ Func State_LoadEffects($hDb)
         $g_aStateEffects[$iCount][$STATE_EFFECT_STAT] = StringLower(String($aRow[5]))
         $g_aStateEffects[$iCount][$STATE_EFFECT_OPERATOR] = StringLower(String($aRow[6]))
         $g_aStateEffects[$iCount][$STATE_EFFECT_VALUE] = Number($aRow[7])
-        $g_aStateEffects[$iCount][$STATE_EFFECT_DURATION] = Int(Number($aRow[8]))
+        $g_aStateEffects[$iCount][$STATE_EFFECT_DURATION] = Number($aRow[8])
         $g_aStateEffects[$iCount][$STATE_EFFECT_CONDITION_KEY] = StringLower(String($aRow[9]))
         $g_aStateEffects[$iCount][$STATE_EFFECT_EXTRA] = String($aRow[10])
         $iCount += 1
@@ -212,13 +217,15 @@ Func State_GetEffectsForTiming($iEtatId, $sTiming)
 EndFunc
 
 Func State_GetDefaultDuration($iEtatId)
-    Local $iDuration = -1
+    Local $iDuration = $STATE_DURATION_INFINITE
     For $i = 0 To UBound($g_aStateEffects) - 1
         If $g_aStateEffects[$i][$STATE_EFFECT_ETAT_ID] <> $iEtatId Then
             ContinueLoop
         EndIf
-        If Int($g_aStateEffects[$i][$STATE_EFFECT_DURATION]) > $iDuration Then
-            $iDuration = Int($g_aStateEffects[$i][$STATE_EFFECT_DURATION])
+        Local $iEffectDuration = $g_aStateEffects[$i][$STATE_EFFECT_DURATION]
+        If $iEffectDuration > $iDuration Then
+            $iDuration = $iEffectDuration
+            ExitLoop
         EndIf
     Next
     Return $iDuration
@@ -232,7 +239,8 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
             If $iDurationOverride = -2 Then
                 $iNewDuration = State_GetDefaultDuration($iEtatId)
             EndIf
-            If $iNewDuration > Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) Then
+            Local $iCurrentDuration = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING])
+            If Not State_IsInfiniteDuration($iCurrentDuration) And $iNewDuration > $iCurrentDuration Then
                 $g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING] = $iNewDuration
             EndIf
             Student_InvalidateStatusVisuals($iStudentId)
@@ -641,6 +649,15 @@ Func State_ShouldConsumeTiming($sTiming)
     Return (StringLeft(StringLower($sTiming), 5) = "next_")
 EndFunc
 
+Func State_ShouldConsumeStateTiming($iEtatId, $sTiming)
+    If Not State_ShouldConsumeTiming($sTiming) Then
+        Return False
+    EndIf
+
+    Local $aEffects = State_GetEffectsForTiming($iEtatId, $sTiming)
+    Return (UBound($aEffects) > 0)
+EndFunc
+
 Func State_ProcessStudentTiming($iStudentId, $sTiming, ByRef $tContext)
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
         Return
@@ -674,7 +691,7 @@ Func State_ProcessEntityTiming(ByRef $tEntity, $sTiming, ByRef $tContext)
             State_ApplySimpleState($tEntity, $iEtatId, $sTiming, $tContext)
         EndIf
 
-        If State_ShouldConsumeTiming($sTiming) Then
+        If State_ShouldConsumeStateTiming($iEtatId, $sTiming) Then
             State_RemoveActiveState($tEntity[$STATE_ENTITY_ID], $iEtatId)
         EndIf
     Next

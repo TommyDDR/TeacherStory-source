@@ -144,7 +144,7 @@ Func Save_LoadStudentActiveStates()
     EndIf
 
     While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-        State_AddActiveState(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), Int(Number($aRow[3])), Int(Number($aRow[4])), String($aRow[5]))
+        State_AddActiveState(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), $aRow[3], Int(Number($aRow[4])), String($aRow[5]))
     WEnd
 
     _SQLite_QueryFinalize($hQuery)
@@ -204,9 +204,10 @@ Func Save_SaveClassroomState()
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        Local $sRemainingTurns = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING])
         _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_student_states (student_index, etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) & ", " & Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ", " & _
-                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) & ", " & _
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & $sRemainingTurns & ", " & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aStudentActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
     Next
 EndFunc

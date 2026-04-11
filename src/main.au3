@@ -3152,14 +3152,15 @@ Func Input_Handle()
 EndFunc
 
 Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
+    Local $bSpongeSelected = ($g_iHudSelectedType = $HUD_SLOT_ITEM And $g_iHudSelectedIndex = 1)
     For $i = UBound($g_aStudents) - 1 To 0 Step -1
         If Not $g_aStudents[$i][$STUDENT_SEATED] Then
             ContinueLoop
         EndIf
-        If State_StudentHasFlag($i, "hidden_move") Then
+        If Not $bSpongeSelected And State_StudentHasFlag($i, "hidden_move") Then
             ContinueLoop
         EndIf
-        If Scene_IsStudentSelectionMode() And State_StudentHasFlag($i, "untargetable") Then
+        If Scene_IsStudentSelectionMode() And Not $bSpongeSelected And State_StudentHasFlag($i, "untargetable") Then
             ContinueLoop
         EndIf
 
@@ -4159,9 +4160,6 @@ Func Teacher_StartSpongeAnimation($iStudent)
         Return False
     EndIf
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-    If State_StudentHasFlag($iStudent, "untargetable") Then
         Return False
     EndIf
     If $g_tScene[$SCENE_PROF_SPONGE_COUNT] <= 0 Then
