@@ -791,9 +791,9 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     EndIf
     $iY += 20
 
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 0, 16, $iY, $iPanelWidth - 10)
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 1, 16, $iY, $iPanelWidth - 10)
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 2, 16, $iY, $iPanelWidth - 10)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 0, 16, $iY, $iPanelWidth - 15)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 1, 16, $iY, $iPanelWidth - 15)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 2, 16, $iY, $iPanelWidth - 15)
     
     $iY += 20
 
@@ -804,7 +804,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     EndIf
     Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL], 44, $iY, $FONT_LARGE, 0xFFF19B2C)
     $iY += 30
-    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, $iY, $FONT_MEDIUM, 0xFFDD9150, $iPanelWidth - 10, 56)
+    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, $iY, $FONT_MEDIUM, 0xFFDD9150, $iPanelWidth - 15, 56)
 
     _GDIPlus_BrushDispose($hBrushLine)
     _GDIPlus_BrushDispose($hBrushPanel)
