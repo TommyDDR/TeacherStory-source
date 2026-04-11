@@ -6,11 +6,11 @@
 #include <GDIPlus.au3>
 #include <Misc.au3>
 #include <ScreenCapture.au3>
-#include <SQLite.au3>
-#include <SQLite.dll.au3>
 #include <WindowsConstants.au3>
 #include <WinAPI.au3>
 #include <WinAPIGdi.au3>
+
+#include "SceneTypes.au3"
 
 Opt("GUIOnEventMode", 1)
 
@@ -19,10 +19,8 @@ Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
-Global Const $GAME_BASE_WIDTH = 340 * 2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
-Global Const $GAME_BASE_HEIGHT = 195 * 2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
-;Global Const $GAME_BASE_WIDTH = 880*2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
-;Global Const $GAME_BASE_HEIGHT = 450*2;* ($GAME_DEFAULT_SCALE == 1 ? 6 : 1)
+Global Const $GAME_BASE_WIDTH = 340 * 2
+Global Const $GAME_BASE_HEIGHT = 195 * 2
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $TEXT_RENDER_HINT = 5
 Global Const $TEXT_RENDER_HINT_SMALL = 1
@@ -115,8 +113,6 @@ Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Const $PARTICLE_TYPE_BURST = 0
 Global Const $PARTICLE_TYPE_DRINK = 1
-Global Const $SCENE_TYPE_SCHOOL = 0
-Global Const $SCENE_TYPE_STAFF_ROOM = 1
 Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_RENDER_X = 78
@@ -244,60 +240,6 @@ Global Enum _
     $CAMERA_MANUAL_OFFSET_X, _
     $CAMERA_MANUAL_OFFSET_Y, _
     $CAMERA_MAX
-
-Global Enum _
-    $SCENE_WORLD_WIDTH = 0, _
-    $SCENE_WORLD_HEIGHT, _
-    $SCENE_ACTIVE_TYPE, _
-    $SCENE_ACTIVE_CLASSROOM, _
-    $SCENE_ACTIVE_ROOM_X, _
-    $SCENE_ACTIVE_ROOM_Y, _
-    $SCENE_ROOM_WIDTH, _
-    $SCENE_ROOM_HEIGHT, _
-    $SCENE_ROOM_CENTER_X, _
-    $SCENE_ROOM_CENTER_Y, _
-    $SCENE_ROOM_1_X, _
-    $SCENE_ROOM_1_Y, _
-    $SCENE_ROOM_2_X, _
-    $SCENE_ROOM_2_Y, _
-    $SCENE_ROOM_3_X, _
-    $SCENE_ROOM_3_Y, _
-    $SCENE_PROF_X, _
-    $SCENE_PROF_Y, _
-    $SCENE_GRID_STEP_X, _
-    $SCENE_GRID_STEP_Y, _
-    $SCENE_COLUMN_STEP_X, _
-    $SCENE_COLUMN_STEP_Y, _
-    $SCENE_SELECTION_MODE, _
-    $SCENE_PROF_ANIM, _
-    $SCENE_PROF_FRAME, _
-    $SCENE_PROF_ANIM_TIMER, _
-    $SCENE_PROF_FACING_BACK, _
-    $SCENE_PROF_FLIP_X, _
-    $SCENE_PROF_LEVEL, _
-    $SCENE_PROF_SKILL_COUNT, _
-    $SCENE_PROF_HP, _
-    $SCENE_PROF_HP_MAX, _
-    $SCENE_PROF_DRINK_TYPE, _
-    $SCENE_PROF_DRINK_COUNT, _
-    $SCENE_PROF_SPONGE_COUNT, _
-    $SCENE_PROF_PILL_COUNT, _
-    $SCENE_PROF_AUTO_TARGET_X, _
-    $SCENE_PROF_AUTO_TARGET_Y, _
-    $SCENE_PROF_RESTING, _
-    $SCENE_PROF_REST_TIMER, _
-    $SCENE_PROF_ACTION_PHASE, _
-    $SCENE_PROF_ACTION_TIMER, _
-    $SCENE_PROF_SWAP_COOLDOWN, _
-    $SCENE_PROF_GLOW_ACTIVE, _
-    $SCENE_TURN_ELAPSED, _
-    $SCENE_TURN_MAX, _
-    $SCENE_BONAPARTE_ALT_HEAD, _
-    $SCENE_SKULLY_FLIP, _
-    $SCENE_VIDEOPROJECTEUR_ON, _
-    $SCENE_VIDEOPROJECTEUR_ON_2, _
-    $SCENE_STAFF_ROOM_GO_TO_CLASS_USED, _
-    $SCENE_MAX
 
 Global Enum _
     $ASSET_BG_CLASSROOM_1 = 0, _
@@ -490,40 +432,6 @@ Global Enum _
     $ASSET_ASSIST_TIZOC, _
     $ASSET_MAX
 
-Global Enum _
-    $STUDENT_NAME = 0, _
-    $STUDENT_CHARACTER, _
-    $STUDENT_SKILL, _
-    $STUDENT_SKILL_DESC, _
-    $STUDENT_GRADE, _
-    $STUDENT_HP, _
-    $STUDENT_HP_MAX, _
-    $STUDENT_BOREDOM, _
-    $STUDENT_BOREDOM_MAX, _
-    $STUDENT_EFFECTS, _
-    $STUDENT_ROW, _
-    $STUDENT_COL, _
-    $STUDENT_SEATED, _
-    $STUDENT_SPRITE_ID, _
-    $STUDENT_SEX, _
-    $STUDENT_HEAD_ID, _
-    $STUDENT_BOTTOM_ID, _
-    $STUDENT_HAIR_ID, _
-    $STUDENT_TOP_ID, _
-    $STUDENT_MOUTH_IDLE_ID, _
-    $STUDENT_EYES_ID, _
-    $STUDENT_BOTTOM_TINT, _
-    $STUDENT_HAIR_TINT, _
-    $STUDENT_TOP_TINT, _
-    $STUDENT_WORLD_X, _
-    $STUDENT_WORLD_Y, _
-    $STUDENT_MAX
-
-Global Enum _
-    $TABLE_ROW = 0, _
-    $TABLE_COL, _
-    $TABLE_OCCUPANT, _
-    $TABLE_MAX
 
 Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
 Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
@@ -542,7 +450,6 @@ Global Const $TEACHER_ACTION_PHASE_POST_EXIT_WAIT = 5
 
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
-Global $g_tScene = Scene_CreateState()
 Global $g_aAssets[$ASSET_MAX]
 Global $g_aAssetWidths[$ASSET_MAX]
 Global $g_aAssetHeights[$ASSET_MAX]
@@ -593,10 +500,6 @@ Global $g_iTeacherSortCacheIso[4] = [0, 0, 0, 0]
 Global $g_bStaffRoomDoorOpen = False
 Global $g_aCharacters[0][2]
 Global $g_aSkills[0][3]
-Global $g_iSchoolTurnElapsedBeforeStaffRoom = -1
-Global $g_iSchoolTurnMaxBeforeStaffRoom = -1
-Global $g_sStaffRoomDeadline = ""
-Global $g_aStudents[0][$STUDENT_MAX]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
 Global $g_aStudentTintHeights[0][3]
@@ -625,7 +528,6 @@ Global $g_aTeacherHpChanges[0][10]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 Global $g_aStudentsBeatenLastCourse[0]
-Global $g_aTables[0][$TABLE_MAX]
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
@@ -660,11 +562,6 @@ Global Const $HUD_SLOT_SKILL = 0
 Global Const $HUD_SLOT_ITEM = 1
 Global Const $HUD_SLOT_ACTION = 2
 Global Const $HUD_SLOT_SKILL_ADD = 3
-Global $g_aProfItemUsedThisTurn[3] = [0, 0, 0]
-Global $g_aProfSkillUnlocked[7] = [1, 1, 1, 1, 1, 1, 0]
-Global $g_aProfTurnSkills[3] = [0, 1, 2]
-Global $g_iProfSkillHandTurnMarker = -1
-Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 Global $g_aWallStreetWindowSun[3][4]
 Global $g_iHudHoverType = $HUD_SLOT_NONE
 Global $g_iHudHoverIndex = -1
@@ -743,13 +640,13 @@ Global Const $STUDENT_COMPOSITE_WIDTH = 23
 Global Const $STUDENT_COMPOSITE_HEIGHT = 27
 Global $g_aWallStreetWindowX[4] = [166, 186, 216, 236]
 Global $g_aWallStreetWindowY[4] = [137, 127, 112, 102]
-Global $g_hSaveDb = 0
-Global Const $SAVE_DB_PATH = @ScriptDir & "\savegame.db"
 Global Const $BONAPARTE_ROOM_OFFSET_X = 136
 Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
 
 Global Const $hDll = DllOpen("ntdll.dll")
 
+#include "GameStateGlobals.au3"
+$g_tScene = Scene_CreateState()
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
@@ -764,6 +661,7 @@ Global Const $hDll = DllOpen("ntdll.dll")
 #include "StudentLogic.au3"
 #include "RenderWorld.au3"
 #include "RenderEffects.au3"
+#include "SavePersistence.au3"
 
 Main()
 
@@ -1072,7 +970,7 @@ EndFunc
 Func Game_Init()
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
-    Save_Init()
+    Save_Init(Game_ProjectPath("savegame.db"))
     Game_CreateWindow()
     Render_LoadBitmapFont()
     Render_CreateTargets()
@@ -1081,7 +979,9 @@ Func Game_Init()
     Render_PrewarmHudEffectCaches()
     Render_PrewarmTeacherGlowCache()
     Data_LoadReferenceData()
-    If Not Save_LoadGame() Then
+    If Save_LoadGame() Then
+        Game_FinalizeLoadedState()
+    Else
         Scene_BuildClassroom()
     EndIf
     Hud_SyncDisplayedResources()
@@ -1094,6 +994,19 @@ Func Game_Init()
     $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
     $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = False
     Render_RebuildStaticScene()
+EndFunc
+
+Func Game_FinalizeLoadedState()
+    Scene_InvalidateTableLayoutCache()
+    Scene_RefreshStudentSeatWorldPositions()
+    Student_BuildTintLayers()
+
+    If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
+        Skills_ResetUnlockedDefaults()
+    EndIf
+    If $g_aProfTurnSkills[0] < 0 And $g_aProfTurnSkills[1] < 0 And $g_aProfTurnSkills[2] < 0 Then
+        Skills_RollTurnHand()
+    EndIf
 EndFunc
 
 Func Game_CreateWindow()
@@ -6091,451 +6004,6 @@ Func Game_SyncFrame($hFrameTimer)
     If $iSleep > 0 Then
         _HighPrecisionSleep($iSleep*1000, $hDll)
     EndIf
-EndFunc
-
-Func Save_Init()
-    Local $iStartup = _SQLite_Startup("", False, 1)
-    If $iStartup <> $SQLITE_OK Then
-        Return
-    EndIf
-
-	$g_hSaveDb = _SQLite_Open($SAVE_DB_PATH)
-    If @error Then
-        $g_hSaveDb = 0
-        _SQLite_Shutdown()
-        Return
-    EndIf
-
-    Save_EnsureSchema()
-EndFunc
-
-Func Save_Shutdown()
-    If $g_hSaveDb <> 0 Then
-        _SQLite_Close($g_hSaveDb)
-        $g_hSaveDb = 0
-    EndIf
-    _SQLite_Shutdown()
-EndFunc
-
-Func Save_EnsureSchema()
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher (" & _
-            "slot INTEGER PRIMARY KEY, " & _
-            "level INTEGER NOT NULL, " & _
-            "skill_count INTEGER NOT NULL, " & _
-            "hp INTEGER NOT NULL, " & _
-            "hp_max INTEGER NOT NULL, " & _
-            "drink_type INTEGER NOT NULL DEFAULT 0, " & _
-            "prof_glow_active INTEGER NOT NULL DEFAULT 0, " & _
-            "pill_count INTEGER NOT NULL DEFAULT 0, " & _
-            "swap_action_cooldown INTEGER NOT NULL DEFAULT 0, " & _
-            "turn_elapsed INTEGER NOT NULL, " & _
-            "turn_max INTEGER NOT NULL, " & _
-            "prof_x REAL NOT NULL, " & _
-            "prof_y REAL NOT NULL, " & _
-            "item_heal INTEGER NOT NULL, " & _
-            "item_eponge INTEGER NOT NULL, " & _
-            "item_twinoide INTEGER NOT NULL, " & _
-            "skill_unlocks TEXT NOT NULL, " & _
-            "skill_hand TEXT NOT NULL DEFAULT '-1,-1,-1', " & _
-            "collectibles TEXT NOT NULL, " & _
-            "staff_room_deadline TEXT NOT NULL DEFAULT '')")
-    Save_EnsureTeacherPillCountColumn()
-    Save_EnsureTeacherSwapCooldownColumn()
-    Save_EnsureTeacherDrinkTypeColumn()
-    Save_EnsureTeacherStaffRoomDeadlineColumn()
-
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
-            "save_index INTEGER PRIMARY KEY, " & _
-            "row_idx INTEGER NOT NULL, " & _
-            "col_idx INTEGER NOT NULL, " & _
-            "occupant INTEGER NOT NULL)")
-
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_students (" & _
-            "save_index INTEGER PRIMARY KEY, " & _
-            "name TEXT NOT NULL, " & _
-            "character TEXT NOT NULL, " & _
-            "skill TEXT NOT NULL, " & _
-            "skill_desc TEXT NOT NULL, " & _
-            "grade INTEGER NOT NULL DEFAULT 10, " & _
-            "hp INTEGER NOT NULL, " & _
-            "hp_max INTEGER NOT NULL, " & _
-            "boredom INTEGER NOT NULL, " & _
-            "boredom_max INTEGER NOT NULL, " & _
-            "effects TEXT NOT NULL DEFAULT '', " & _
-            "row_idx INTEGER NOT NULL, " & _
-            "col_idx INTEGER NOT NULL, " & _
-            "seated INTEGER NOT NULL, " & _
-            "sprite_id INTEGER NOT NULL, " & _
-            "sex INTEGER NOT NULL, " & _
-            "head_id INTEGER NOT NULL, " & _
-            "bottom_id INTEGER NOT NULL, " & _
-            "hair_id INTEGER NOT NULL, " & _
-            "top_id INTEGER NOT NULL, " & _
-            "mouth_idle_id INTEGER NOT NULL, " & _
-            "eyes_id INTEGER NOT NULL, " & _
-            "bottom_tint INTEGER NOT NULL, " & _
-            "hair_tint INTEGER NOT NULL, " & _
-            "top_tint INTEGER NOT NULL)")
-    Save_EnsureClassroomStudentEffectsColumn()
-EndFunc
-
-Func Save_EnsureTeacherStaffRoomDeadlineColumn()
-    Local $hQuery = 0
-    Local $aRow
-    Local $bHasColumn = False
-
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-
-    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
-        Return
-    EndIf
-
-    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "staff_room_deadline" Then
-            $bHasColumn = True
-            ExitLoop
-        EndIf
-    WEnd
-    _SQLite_QueryFinalize($hQuery)
-
-    If Not $bHasColumn Then
-        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN staff_room_deadline TEXT NOT NULL DEFAULT ''")
-    EndIf
-EndFunc
-
-Func Save_EnsureTeacherDrinkTypeColumn()
-    Local $hQuery = 0
-    Local $aRow
-    Local $bHasColumn = False
-
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-
-    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
-        Return
-    EndIf
-
-    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "drink_type" Then
-            $bHasColumn = True
-            ExitLoop
-        EndIf
-    WEnd
-    _SQLite_QueryFinalize($hQuery)
-
-    If Not $bHasColumn Then
-        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN drink_type INTEGER NOT NULL DEFAULT 0")
-    EndIf
-EndFunc
-
-Func Save_EnsureTeacherPillCountColumn()
-    Local $hQuery = 0
-    Local $aRow
-    Local $bHasColumn = False
-
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-
-    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
-        Return
-    EndIf
-
-    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "pill_count" Then
-            $bHasColumn = True
-            ExitLoop
-        EndIf
-    WEnd
-    _SQLite_QueryFinalize($hQuery)
-
-    If Not $bHasColumn Then
-        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN pill_count INTEGER NOT NULL DEFAULT 0")
-    EndIf
-EndFunc
-
-Func Save_EnsureTeacherSwapCooldownColumn()
-    Local $hQuery = 0
-    Local $aRow
-    Local $bHasColumn = False
-
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-
-    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(teacher)", $hQuery) <> $SQLITE_OK Then
-        Return
-    EndIf
-
-    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "swap_action_cooldown" Then
-            $bHasColumn = True
-            ExitLoop
-        EndIf
-    WEnd
-    _SQLite_QueryFinalize($hQuery)
-
-    If Not $bHasColumn Then
-        _SQLite_Exec($g_hSaveDb, "ALTER TABLE teacher ADD COLUMN swap_action_cooldown INTEGER NOT NULL DEFAULT 0")
-    EndIf
-EndFunc
-
-Func Save_EnsureClassroomStudentEffectsColumn()
-    Local $hQuery = 0
-    Local $aRow
-    Local $bHasColumn = False
-
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-
-    If _SQLite_Query($g_hSaveDb, "PRAGMA table_info(classroom_students)", $hQuery) <> $SQLITE_OK Then
-        Return
-    EndIf
-
-    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-        If UBound($aRow) > 1 And StringLower(String($aRow[1])) = "effects" Then
-            $bHasColumn = True
-            ExitLoop
-        EndIf
-    WEnd
-    _SQLite_QueryFinalize($hQuery)
-
-    If Not $bHasColumn Then
-        _SQLite_Exec($g_hSaveDb, "ALTER TABLE classroom_students ADD COLUMN effects TEXT NOT NULL DEFAULT ''")
-    EndIf
-EndFunc
-
-Func Save_LoadGame()
-    If $g_hSaveDb = 0 Then
-        Return False
-    EndIf
-
-    Local $bHasTeacher = Save_LoadTeacherState()
-    Local $bHasClassroom = Save_LoadClassroomState()
-
-    If $bHasClassroom Then
-        Student_BuildTintLayers()
-    EndIf
-
-    Return ($bHasTeacher And $bHasClassroom)
-EndFunc
-
-Func Save_LoadTeacherState()
-    Local $hQuery = 0
-    Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
-        Return False
-    EndIf
-
-    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
-    _SQLite_QueryFinalize($hQuery)
-    If $iFetch <> $SQLITE_OK Then
-        Return False
-    EndIf
-
-    $g_tScene[$SCENE_PROF_LEVEL] = Number($aRow[0])
-    $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[1])
-    $g_tScene[$SCENE_PROF_HP] = Number($aRow[2])
-    $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
-    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Int(Number($aRow[4]))
-    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[5]) <> 0)
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[6])
-    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = Number($aRow[7])
-    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[8])
-    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[9])
-    If $g_tScene[$SCENE_TURN_ELAPSED] < 0 Then
-        $g_tScene[$SCENE_TURN_ELAPSED] = 0
-    ElseIf $g_tScene[$SCENE_TURN_ELAPSED] > $g_tScene[$SCENE_TURN_MAX] Then
-        $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
-    EndIf
-    $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
-    $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
-    $g_tScene[$SCENE_PROF_X] = Number($aRow[10])
-    $g_tScene[$SCENE_PROF_Y] = Number($aRow[11])
-    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[12])
-    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[13])
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[14])
-    Save_ParseIntList($aRow[15], $g_aProfSkillUnlocked, 7, 0)
-    Save_ParseIntList($aRow[16], $g_aProfTurnSkills, 3, -1)
-    Save_ParseIntList($aRow[17], $g_aProfCollectibles, 8, 0)
-    $g_sStaffRoomDeadline = String($aRow[18])
-    $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
-    If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
-        Skills_ResetUnlockedDefaults()
-    EndIf
-    If $g_aProfTurnSkills[0] < 0 And $g_aProfTurnSkills[1] < 0 And $g_aProfTurnSkills[2] < 0 Then
-        Skills_RollTurnHand()
-    EndIf
-
-    Return True
-EndFunc
-
-Func Save_LoadClassroomState()
-    Local $hQuery = 0
-    Local $aRow
-    Local $iFetch = 0
-    Local $iCount = 0
-
-    Scene_InvalidateTableLayoutCache()
-
-    If _SQLite_Query($g_hSaveDb, "SELECT row_idx, col_idx, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
-        Return False
-    EndIf
-
-    ReDim $g_aTables[0][$TABLE_MAX]
-    While True
-        $iFetch = _SQLite_FetchData($hQuery, $aRow)
-        If $iFetch <> $SQLITE_OK Then
-            ExitLoop
-        EndIf
-
-        ReDim $g_aTables[$iCount + 1][$TABLE_MAX]
-        $g_aTables[$iCount][$TABLE_ROW] = Number($aRow[$TABLE_ROW])
-        $g_aTables[$iCount][$TABLE_COL] = Number($aRow[$TABLE_COL])
-        $g_aTables[$iCount][$TABLE_OCCUPANT] = Number($aRow[$TABLE_OCCUPANT])
-        $iCount += 1
-    WEnd
-    _SQLite_QueryFinalize($hQuery)
-
-    If $iCount = 0 Then
-        ReDim $g_aTables[0][$TABLE_MAX]
-        Return False
-    EndIf
-
-    If _SQLite_Query($g_hSaveDb, "SELECT name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
-        ReDim $g_aStudents[0][$STUDENT_MAX]
-        Return False
-    EndIf
-
-    ReDim $g_aStudents[0][$STUDENT_MAX]
-    $iCount = 0
-    While True
-        $iFetch = _SQLite_FetchData($hQuery, $aRow)
-        If $iFetch <> $SQLITE_OK Then
-            ExitLoop
-        EndIf
-
-        ReDim $g_aStudents[$iCount + 1][$STUDENT_MAX]
-        $g_aStudents[$iCount][$STUDENT_NAME] = $aRow[$STUDENT_NAME]
-        $g_aStudents[$iCount][$STUDENT_CHARACTER] = $aRow[$STUDENT_CHARACTER]
-        $g_aStudents[$iCount][$STUDENT_SKILL] = $aRow[$STUDENT_SKILL]
-        $g_aStudents[$iCount][$STUDENT_SKILL_DESC] = $aRow[$STUDENT_SKILL_DESC]
-        $g_aStudents[$iCount][$STUDENT_GRADE] = Number($aRow[$STUDENT_GRADE])
-        $g_aStudents[$iCount][$STUDENT_HP] = Number($aRow[$STUDENT_HP])
-        $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[$STUDENT_HP_MAX])
-        $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[$STUDENT_BOREDOM])
-        $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[$STUDENT_BOREDOM_MAX])
-        $g_aStudents[$iCount][$STUDENT_EFFECTS] = String($aRow[$STUDENT_EFFECTS])
-        $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[$STUDENT_ROW])
-        $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[$STUDENT_COL])
-        $g_aStudents[$iCount][$STUDENT_SEATED] = Number($aRow[$STUDENT_SEATED])
-        $g_aStudents[$iCount][$STUDENT_SPRITE_ID] = Number($aRow[$STUDENT_SPRITE_ID])
-        $g_aStudents[$iCount][$STUDENT_SEX] = Number($aRow[$STUDENT_SEX])
-        $g_aStudents[$iCount][$STUDENT_HEAD_ID] = Number($aRow[$STUDENT_HEAD_ID])
-        $g_aStudents[$iCount][$STUDENT_BOTTOM_ID] = Number($aRow[$STUDENT_BOTTOM_ID])
-        $g_aStudents[$iCount][$STUDENT_HAIR_ID] = Number($aRow[$STUDENT_HAIR_ID])
-        $g_aStudents[$iCount][$STUDENT_TOP_ID] = Number($aRow[$STUDENT_TOP_ID])
-        $g_aStudents[$iCount][$STUDENT_MOUTH_IDLE_ID] = Number($aRow[$STUDENT_MOUTH_IDLE_ID])
-        $g_aStudents[$iCount][$STUDENT_EYES_ID] = Number($aRow[$STUDENT_EYES_ID])
-        $g_aStudents[$iCount][$STUDENT_BOTTOM_TINT] = Number($aRow[$STUDENT_BOTTOM_TINT])
-        $g_aStudents[$iCount][$STUDENT_HAIR_TINT] = Number($aRow[$STUDENT_HAIR_TINT])
-        $g_aStudents[$iCount][$STUDENT_TOP_TINT] = Number($aRow[$STUDENT_TOP_TINT])
-        Scene_ApplyStudentSeatWorldPosition($iCount)
-        $iCount += 1
-    WEnd
-    _SQLite_QueryFinalize($hQuery)
-
-    Return ($iCount > 0)
-EndFunc
-
-Func Save_SaveGame()
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-
-    Save_SaveTeacherState()
-    Save_SaveClassroomState()
-EndFunc
-
-Func Save_SaveTeacherState()
-    Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
-    Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
-    Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
-    Local $iTurnElapsedToSave = $g_tScene[$SCENE_TURN_ELAPSED]
-    Local $iTurnMaxToSave = $g_tScene[$SCENE_TURN_MAX]
-    If Scene_IsStaffRoom() Then
-        If $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
-            $iTurnElapsedToSave = $g_iSchoolTurnElapsedBeforeStaffRoom
-        EndIf
-        If $g_iSchoolTurnMaxBeforeStaffRoom > 0 Then
-            $iTurnMaxToSave = $g_iSchoolTurnMaxBeforeStaffRoom
-        EndIf
-    EndIf
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline) VALUES (" & _
-            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int(Teacher_GetDrinkType()) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
-            Int($iTurnElapsedToSave) & ", " & Int($iTurnMaxToSave) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ")"
-    _SQLite_Exec($g_hSaveDb, $sSQL)
-EndFunc
-
-Func Save_SaveClassroomState()
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_tables")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
-
-    For $i = 0 To UBound($g_aTables) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, row_idx, col_idx, occupant) VALUES (" & _
-                $i & ", " & Int($g_aTables[$i][$TABLE_ROW]) & ", " & Int($g_aTables[$i][$TABLE_COL]) & ", " & Int($g_aTables[$i][$TABLE_OCCUPANT]) & ")")
-    Next
-
-    For $i = 0 To UBound($g_aStudents) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
-                $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_CHARACTER]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL_DESC]) & ", " & _
-                Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
-                Save_Quote($g_aStudents[$i][$STUDENT_EFFECTS]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_BOTTOM_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_HAIR_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_ID]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ")")
-    Next
-EndFunc
-
-Func Save_Quote($vValue)
-    Return "'" & StringReplace(String($vValue), "'", "''") & "'"
-EndFunc
-
-Func Save_JoinIntList(ByRef $aValues)
-    Local $sValue = ""
-    For $i = 0 To UBound($aValues) - 1
-        If $i > 0 Then
-            $sValue &= ","
-        EndIf
-        $sValue &= Int($aValues[$i])
-    Next
-    Return $sValue
-EndFunc
-
-Func Save_ParseIntList($sValue, ByRef $aTarget, $iExpectedCount, $iDefaultValue = 0)
-    ReDim $aTarget[$iExpectedCount]
-    For $i = 0 To $iExpectedCount - 1
-        $aTarget[$i] = $iDefaultValue
-    Next
-
-    Local $aParts = StringSplit($sValue, ",", 2)
-    For $i = 0 To UBound($aParts) - 1
-        If $i >= UBound($aTarget) Then
-            ExitLoop
-        EndIf
-        $aTarget[$i] = Number($aParts[$i])
-    Next
 EndFunc
 
 Func Game_Shutdown()

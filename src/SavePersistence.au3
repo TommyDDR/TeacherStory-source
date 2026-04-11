@@ -1,0 +1,215 @@
+#include-once
+#include "SaveSchema.au3"
+#include "GameStateGlobals.au3"
+
+Func Save_LoadGame()
+    If $g_hSaveDb = 0 Then
+        Return False
+    EndIf
+
+    Local $bHasTeacher = Save_LoadTeacherState()
+    Local $bHasClassroom = Save_LoadClassroomState()
+
+    Return ($bHasTeacher And $bHasClassroom)
+EndFunc
+
+Func Save_LoadTeacherState()
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    _SQLite_QueryFinalize($hQuery)
+    If $iFetch <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_LEVEL] = Number($aRow[0])
+    $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[1])
+    $g_tScene[$SCENE_PROF_HP] = Number($aRow[2])
+    $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
+    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Int(Number($aRow[4]))
+    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[5]) <> 0)
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[6])
+    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = Number($aRow[7])
+    $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[8])
+    $g_tScene[$SCENE_TURN_MAX] = Number($aRow[9])
+    If $g_tScene[$SCENE_TURN_ELAPSED] < 0 Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = 0
+    ElseIf $g_tScene[$SCENE_TURN_ELAPSED] > $g_tScene[$SCENE_TURN_MAX] Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
+    EndIf
+    $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
+    $g_tScene[$SCENE_PROF_X] = Number($aRow[10])
+    $g_tScene[$SCENE_PROF_Y] = Number($aRow[11])
+    $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[12])
+    $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[13])
+    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[14])
+    Save_ParseIntList($aRow[15], $g_aProfSkillUnlocked, 7, 0)
+    Save_ParseIntList($aRow[16], $g_aProfTurnSkills, 3, -1)
+    Save_ParseIntList($aRow[17], $g_aProfCollectibles, 8, 0)
+    $g_sStaffRoomDeadline = String($aRow[18])
+    $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+
+    Return True
+EndFunc
+
+Func Save_LoadClassroomState()
+    Local $hQuery = 0
+    Local $aRow
+    Local $iFetch = 0
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT row_idx, col_idx, occupant FROM classroom_tables ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    ReDim $g_aTables[0][$TABLE_MAX]
+    While True
+        $iFetch = _SQLite_FetchData($hQuery, $aRow)
+        If $iFetch <> $SQLITE_OK Then
+            ExitLoop
+        EndIf
+
+        ReDim $g_aTables[$iCount + 1][$TABLE_MAX]
+        $g_aTables[$iCount][$TABLE_ROW] = Number($aRow[$TABLE_ROW])
+        $g_aTables[$iCount][$TABLE_COL] = Number($aRow[$TABLE_COL])
+        $g_aTables[$iCount][$TABLE_OCCUPANT] = Number($aRow[$TABLE_OCCUPANT])
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If $iCount = 0 Then
+        ReDim $g_aTables[0][$TABLE_MAX]
+        Return False
+    EndIf
+
+    If _SQLite_Query($g_hSaveDb, "SELECT name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+        ReDim $g_aStudents[0][$STUDENT_MAX]
+        Return False
+    EndIf
+
+    ReDim $g_aStudents[0][$STUDENT_MAX]
+    $iCount = 0
+    While True
+        $iFetch = _SQLite_FetchData($hQuery, $aRow)
+        If $iFetch <> $SQLITE_OK Then
+            ExitLoop
+        EndIf
+
+        ReDim $g_aStudents[$iCount + 1][$STUDENT_MAX]
+        $g_aStudents[$iCount][$STUDENT_NAME] = $aRow[$STUDENT_NAME]
+        $g_aStudents[$iCount][$STUDENT_CHARACTER] = $aRow[$STUDENT_CHARACTER]
+        $g_aStudents[$iCount][$STUDENT_SKILL] = $aRow[$STUDENT_SKILL]
+        $g_aStudents[$iCount][$STUDENT_SKILL_DESC] = $aRow[$STUDENT_SKILL_DESC]
+        $g_aStudents[$iCount][$STUDENT_GRADE] = Number($aRow[$STUDENT_GRADE])
+        $g_aStudents[$iCount][$STUDENT_HP] = Number($aRow[$STUDENT_HP])
+        $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[$STUDENT_HP_MAX])
+        $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[$STUDENT_BOREDOM])
+        $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[$STUDENT_BOREDOM_MAX])
+        $g_aStudents[$iCount][$STUDENT_EFFECTS] = String($aRow[$STUDENT_EFFECTS])
+        $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[$STUDENT_ROW])
+        $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[$STUDENT_COL])
+        $g_aStudents[$iCount][$STUDENT_SEATED] = Number($aRow[$STUDENT_SEATED])
+        $g_aStudents[$iCount][$STUDENT_SPRITE_ID] = Number($aRow[$STUDENT_SPRITE_ID])
+        $g_aStudents[$iCount][$STUDENT_SEX] = Number($aRow[$STUDENT_SEX])
+        $g_aStudents[$iCount][$STUDENT_HEAD_ID] = Number($aRow[$STUDENT_HEAD_ID])
+        $g_aStudents[$iCount][$STUDENT_BOTTOM_ID] = Number($aRow[$STUDENT_BOTTOM_ID])
+        $g_aStudents[$iCount][$STUDENT_HAIR_ID] = Number($aRow[$STUDENT_HAIR_ID])
+        $g_aStudents[$iCount][$STUDENT_TOP_ID] = Number($aRow[$STUDENT_TOP_ID])
+        $g_aStudents[$iCount][$STUDENT_MOUTH_IDLE_ID] = Number($aRow[$STUDENT_MOUTH_IDLE_ID])
+        $g_aStudents[$iCount][$STUDENT_EYES_ID] = Number($aRow[$STUDENT_EYES_ID])
+        $g_aStudents[$iCount][$STUDENT_BOTTOM_TINT] = Number($aRow[$STUDENT_BOTTOM_TINT])
+        $g_aStudents[$iCount][$STUDENT_HAIR_TINT] = Number($aRow[$STUDENT_HAIR_TINT])
+        $g_aStudents[$iCount][$STUDENT_TOP_TINT] = Number($aRow[$STUDENT_TOP_TINT])
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    Return ($iCount > 0)
+EndFunc
+
+Func Save_SaveGame()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Save_SaveTeacherState()
+    Save_SaveClassroomState()
+EndFunc
+
+Func Save_SaveTeacherState()
+    Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
+    Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
+    Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
+    Local $iTurnElapsedToSave = $g_tScene[$SCENE_TURN_ELAPSED]
+    Local $iTurnMaxToSave = $g_tScene[$SCENE_TURN_MAX]
+    If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
+        If $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
+            $iTurnElapsedToSave = $g_iSchoolTurnElapsedBeforeStaffRoom
+        EndIf
+        If $g_iSchoolTurnMaxBeforeStaffRoom > 0 Then
+            $iTurnMaxToSave = $g_iSchoolTurnMaxBeforeStaffRoom
+        EndIf
+    EndIf
+    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline) VALUES (" & _
+            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
+            Int($iTurnElapsedToSave) & ", " & Int($iTurnMaxToSave) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ")"
+    _SQLite_Exec($g_hSaveDb, $sSQL)
+EndFunc
+
+Func Save_SaveClassroomState()
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_tables")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
+
+    For $i = 0 To UBound($g_aTables) - 1
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, row_idx, col_idx, occupant) VALUES (" & _
+                $i & ", " & Int($g_aTables[$i][$TABLE_ROW]) & ", " & Int($g_aTables[$i][$TABLE_COL]) & ", " & Int($g_aTables[$i][$TABLE_OCCUPANT]) & ")")
+    Next
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, character, skill, skill_desc, grade, hp, hp_max, boredom, boredom_max, effects, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
+                $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_CHARACTER]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_SKILL_DESC]) & ", " & _
+                Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
+                Save_Quote($g_aStudents[$i][$STUDENT_EFFECTS]) & ", " & Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_BOTTOM_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_HAIR_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_ID]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ")")
+    Next
+EndFunc
+
+Func Save_Quote($vValue)
+    Return "'" & StringReplace(String($vValue), "'", "''") & "'"
+EndFunc
+
+Func Save_JoinIntList(ByRef $aValues)
+    Local $sValue = ""
+    For $i = 0 To UBound($aValues) - 1
+        If $i > 0 Then
+            $sValue &= ","
+        EndIf
+        $sValue &= Int($aValues[$i])
+    Next
+    Return $sValue
+EndFunc
+
+Func Save_ParseIntList($sValue, ByRef $aTarget, $iExpectedCount, $iDefaultValue = 0)
+    ReDim $aTarget[$iExpectedCount]
+    For $i = 0 To $iExpectedCount - 1
+        $aTarget[$i] = $iDefaultValue
+    Next
+
+    Local $aParts = StringSplit($sValue, ",", 2)
+    For $i = 0 To UBound($aParts) - 1
+        If $i >= UBound($aTarget) Then
+            ExitLoop
+        EndIf
+        $aTarget[$i] = Number($aParts[$i])
+    Next
+EndFunc

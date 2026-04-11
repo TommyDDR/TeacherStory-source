@@ -1,3 +1,5 @@
+#include <GDIPlus.au3>
+
 Func Render_LoadImage($sPath)
     Local $sFullPath = Game_ProjectPath($sPath)
     If Not FileExists($sFullPath) Then
