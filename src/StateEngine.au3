@@ -193,6 +193,14 @@ Func State_GetDefinitionName($iEtatId)
     Return String($g_aStateDefinitions[$iIndex][$STATE_DEF_NAME])
 EndFunc
 
+Func State_GetDefinitionDesc($iEtatId)
+    Local $iIndex = State_FindDefinitionIndex($iEtatId)
+    If $iIndex < 0 Then
+        Return ""
+    EndIf
+    Return String($g_aStateDefinitions[$iIndex][$STATE_DEF_DESC])
+EndFunc
+
 Func State_GetEffectsForTiming($iEtatId, $sTiming)
     Local $aResult[0][$STATE_EFFECT_MAX]
     Local $iCount = 0
@@ -414,7 +422,7 @@ Func State_CommitStudentEntity(ByRef $tEntity)
         $bChanged = True
     EndIf
     If $iBoredomDelta <> 0 Then
-        Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta, True)
+        Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta, True, True)
         $bChanged = True
     EndIf
 

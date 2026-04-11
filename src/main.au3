@@ -22,8 +22,10 @@ Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_BASE_WIDTH = 340 * 2
 Global Const $GAME_BASE_HEIGHT = 195 * 2
 Global Const $BG_COLOR = 0xFFA4B5C0
-Global Const $TEXT_RENDER_HINT = 5
-Global Const $TEXT_RENDER_HINT_SMALL = 1
+Global Const $TEXT_RENDER_HINT = 1
+Global Const $FONT_SMALL = 1
+Global Const $FONT_MEDIUM = 2
+Global Const $FONT_LARGE = 3
 Global Const $SMALL_TEXT_PADDING_X = 2
 Global Const $SMALL_TEXT_PADDING_Y = 2
 Global Const $HUD_SOURCE_WIDTH = 340
@@ -452,14 +454,18 @@ Global $g_aWallReflectionWidths[$ASSET_MAX]
 Global $g_aWallReflectionHeights[$ASSET_MAX]
 Global $g_aWallReflectionFlipAssets[$ASSET_MAX]
 Global $g_hFontFamily = 0
+Global $g_hBigFontFamily = 0
+Global $g_hBigFontCollection = 0
 Global $g_hSmallFontFamily = 0
 Global $g_hSmallFontCollection = 0
 Global $g_hDigitalFontCollection = 0
 Global $g_hDigitalFontFamily = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
+Global $g_aBigFonts[65]
 Global $g_aSmallFonts[65]
 Global $g_aDigitalFonts[65]
+Global $g_sBigFontInternalName = ""
 Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""
 Global $g_hJamesFlip = 0
@@ -1090,6 +1096,10 @@ Func Render_CreateTargets()
     Render_DisposeStaffRoomChronoTextCache()
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    $g_hBigFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1894_big.ttf", $g_hBigFontCollection, $g_sBigFontInternalName, "big")
+    If $g_hBigFontFamily = 0 Then
+        $g_hBigFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    EndIf
     $g_hSmallFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1893_small.ttf", $g_hSmallFontCollection, $g_sSmallFontInternalName, "small")
     If $g_hSmallFontFamily = 0 Then
         $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("Arial")
@@ -3152,15 +3162,8 @@ Func Input_Handle()
 EndFunc
 
 Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
-    Local $bSpongeSelected = ($g_iHudSelectedType = $HUD_SLOT_ITEM And $g_iHudSelectedIndex = 1)
     For $i = UBound($g_aStudents) - 1 To 0 Step -1
         If Not $g_aStudents[$i][$STUDENT_SEATED] Then
-            ContinueLoop
-        EndIf
-        If Not $bSpongeSelected And State_StudentHasFlag($i, "hidden_move") Then
-            ContinueLoop
-        EndIf
-        If Scene_IsStudentSelectionMode() And Not $bSpongeSelected And State_StudentHasFlag($i, "untargetable") Then
             ContinueLoop
         EndIf
 
@@ -6074,6 +6077,12 @@ Func Game_Shutdown()
     EndIf
     If $g_hFontFamily <> 0 Then
         _GDIPlus_FontFamilyDispose($g_hFontFamily)
+    EndIf
+    If $g_hBigFontFamily <> 0 Then
+        _GDIPlus_FontFamilyDispose($g_hBigFontFamily)
+    EndIf
+    If $g_hBigFontCollection <> 0 Then
+        _GDIPlus_FontPrivateCollectionDispose($g_hBigFontCollection)
     EndIf
     If $g_hSmallFontFamily <> 0 Then
         _GDIPlus_FontFamilyDispose($g_hSmallFontFamily)
