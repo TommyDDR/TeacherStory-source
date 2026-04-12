@@ -334,7 +334,7 @@ Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
     EndIf
 EndFunc
 
-Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $bIgnoreBoredomMax = False)
+Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
     EndIf
@@ -353,8 +353,6 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = Fals
     $g_aStudents[$iStudent][$STUDENT_BOREDOM] += $iDelta
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
         $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
-    ElseIf Not $bIgnoreBoredomMax And $g_aStudents[$iStudent][$STUDENT_BOREDOM] > $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX] Then
-        $g_aStudents[$iStudent][$STUDENT_BOREDOM] = $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX]
     EndIf
 
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
@@ -369,6 +367,6 @@ Func Student_ApplySpongeEffect($iStudent)
         Return
     EndIf
 
-    Student_ApplyBoredomDelta($iStudent, -2)
     Student_ClearNegativeAndCriticalEffects($iStudent)
+    Student_ApplyBoredomDelta($iStudent, -2)
 EndFunc
