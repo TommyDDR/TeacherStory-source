@@ -398,8 +398,6 @@ Func State_WriteStudentEntity(ByRef $tEntity)
     $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = Int($tEntity[$STATE_ENTITY_BOREDOM])
     If $g_aStudents[$iStudentId][$STUDENT_BOREDOM] < 0 Then
         $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = 0
-    ElseIf $g_aStudents[$iStudentId][$STUDENT_BOREDOM] > $g_aStudents[$iStudentId][$STUDENT_BOREDOM_MAX] Then
-        $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = $g_aStudents[$iStudentId][$STUDENT_BOREDOM_MAX]
     EndIf
 
     $g_aStudents[$iStudentId][$STUDENT_GRADE] = Number($tEntity[$STATE_ENTITY_GRADE])
@@ -422,7 +420,7 @@ Func State_CommitStudentEntity(ByRef $tEntity)
         $bChanged = True
     EndIf
     If $iBoredomDelta <> 0 Then
-        Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta, True, True)
+        Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta, True)
         $bChanged = True
     EndIf
 
