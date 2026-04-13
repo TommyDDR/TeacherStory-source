@@ -647,6 +647,10 @@ Global Const $hDll = DllOpen("ntdll.dll")
 #include "GameStateGlobals.au3"
 $g_tScene = Scene_CreateState()
 #include "StateEngine.au3"
+#include "SkillsModel.au3"
+#include "SkillsDb.au3"
+#include "SkillsLogic.au3"
+#include "SkillsUi.au3"
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
@@ -986,6 +990,7 @@ Func Game_Init()
     Game_SetTimerPrecision(True)
     State_Init()
     Save_Init(Game_ProjectPath("savegame.db"))
+    Skills_LoadCache()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
     Game_CreateWindow()
@@ -1017,13 +1022,7 @@ Func Game_FinalizeLoadedState()
     Scene_InvalidateTableLayoutCache()
     Scene_RefreshStudentSeatWorldPositions()
     Student_BuildTintLayers()
-
-    If $g_aProfSkillUnlocked[0] = 0 And $g_aProfSkillUnlocked[1] = 0 And $g_aProfSkillUnlocked[2] = 0 And $g_aProfSkillUnlocked[3] = 0 And $g_aProfSkillUnlocked[4] = 0 And $g_aProfSkillUnlocked[5] = 0 And $g_aProfSkillUnlocked[6] = 0 Then
-        Skills_ResetUnlockedDefaults()
-    EndIf
-    If $g_aProfTurnSkills[0] < 0 And $g_aProfTurnSkills[1] < 0 And $g_aProfTurnSkills[2] < 0 Then
-        Skills_RollTurnHand()
-    EndIf
+    Skills_EnsureTeacherState()
 EndFunc
 
 Func Game_CreateWindow()
@@ -2586,6 +2585,7 @@ Func Scene_BuildClassroom()
     Scene_GenerateTables()
     Scene_GenerateStudents()
     Student_BuildTintLayers()
+    Skills_EnsureTeacherState()
     Skills_RollTurnHand()
 
     Scene_SyncCameraWorldBounds()
@@ -2765,70 +2765,6 @@ Func Scene_GenerateStudents()
         Scene_AssignRandomStudentStates($i)
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
-    Next
-EndFunc
-
-Func Skills_EnsureTurnHand()
-    If $g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED] Then
-        Skills_RollTurnHand()
-    EndIf
-EndFunc
-
-Func Skills_RollTurnHand()
-    Local $aUnlocked[0]
-
-    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
-        If $g_aProfSkillUnlocked[$i] <> 0 Then
-            ReDim $aUnlocked[UBound($aUnlocked) + 1]
-            $aUnlocked[UBound($aUnlocked) - 1] = $i
-        EndIf
-    Next
-
-    If UBound($aUnlocked) = 0 Then
-        For $i = 0 To UBound($g_aProfTurnSkills) - 1
-            $g_aProfTurnSkills[$i] = -1
-        Next
-        $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
-        Return
-    EndIf
-
-    Local $iHandSize = $g_tScene[$SCENE_PROF_SKILL_COUNT]
-    If $iHandSize < 1 Then
-        $iHandSize = 1
-    ElseIf $iHandSize > UBound($g_aProfTurnSkills) Then
-        $iHandSize = UBound($g_aProfTurnSkills)
-    EndIf
-
-    For $i = 0 To UBound($g_aProfTurnSkills) - 1
-        $g_aProfTurnSkills[$i] = -1
-    Next
-
-    Local $aPool = $aUnlocked
-    For $i = 0 To $iHandSize - 1
-        If UBound($aPool) = 0 Then
-            ExitLoop
-        EndIf
-
-        Local $iPick = Random(0, UBound($aPool) - 1, 1)
-        $g_aProfTurnSkills[$i] = $aPool[$iPick]
-
-        For $j = $iPick To UBound($aPool) - 2
-            $aPool[$j] = $aPool[$j + 1]
-        Next
-        ReDim $aPool[UBound($aPool) - 1]
-    Next
-
-    $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
-    Hud_ValidateSelection()
-EndFunc
-
-Func Skills_ResetUnlockedDefaults()
-    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
-        $g_aProfSkillUnlocked[$i] = 0
-    Next
-
-    For $i = 0 To 5
-        $g_aProfSkillUnlocked[$i] = 1
     Next
 EndFunc
 
@@ -3553,6 +3489,7 @@ Func Scene_AdjustTurnElapsed($iDelta)
         Local $iTurnDelta = Abs($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
         If $g_tScene[$SCENE_TURN_ELAPSED] > $iPreviousTurn Then
             Scene_ProcessTurnAdvance($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+            Skills_OnTurnAdvance($iTurnDelta)
         EndIf
         If $iTurnDelta > 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
             $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] -= $iTurnDelta
@@ -4117,6 +4054,10 @@ Func Scene_HandleStudentItemClick($iStudent)
         Return False
     EndIf
 
+    If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
+        Return Skills_UseSelectedHudSkillOnStudent($iStudent)
+    EndIf
+
     If Hud_IsSwapActionSelected() Then
         Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
         If $iSourceStudent < 0 Or $iSourceStudent = $iStudent Then
@@ -4144,6 +4085,10 @@ Func Scene_HandleStudentItemClick($iStudent)
 EndFunc
 
 Func Scene_IsStudentSelectionMode()
+    If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
+        Return True
+    EndIf
+
     If $g_iHudSelectedType = $HUD_SLOT_ITEM Then
         Switch $g_iHudSelectedIndex
             Case 1
@@ -5616,6 +5561,11 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 2 Then
         Return Teacher_StartShareExperienceAction()
     EndIf
+    If Not Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL Then
+        If Not Skills_IsStudentTargetRequired(Skills_GetHudSlotSkillId($iIndex)) Then
+            Return Skills_TryUseHudSlot($iIndex)
+        EndIf
+    EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
         Hud_ClearSelection()
@@ -5804,14 +5754,7 @@ Func Hud_GetSlotAsset($iType, $iIndex)
             If Scene_IsStaffRoom() Then
                 Return StaffRoom_GetSkillAsset($iIndex)
             EndIf
-            If $iIndex < 0 Or $iIndex >= UBound($g_aProfTurnSkills) Then
-                Return -1
-            EndIf
-            Local $iSkillIndex = $g_aProfTurnSkills[$iIndex]
-            If $iSkillIndex < 0 Or $iSkillIndex > 6 Then
-                Return -1
-            EndIf
-            Return $ASSET_SKILL_0 + $iSkillIndex
+            Return Skills_GetHudSlotAsset($iIndex)
 
         Case $HUD_SLOT_ITEM
             Local $aItemIcons[3] = [Teacher_GetDrinkHudAsset(), $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
@@ -5851,6 +5794,10 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
     EndIf
 
     Switch $iType
+        Case $HUD_SLOT_SKILL
+            If Not Scene_IsStaffRoom() Then
+                Return Skills_IsHudSlotUsable($iIndex)
+            EndIf
         Case $HUD_SLOT_ITEM
             If $iIndex < 0 Or $iIndex >= 3 Then
                 Return False
@@ -5895,6 +5842,9 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
     EndIf
     If $iType = $HUD_SLOT_ITEM Then
         Return Hud_ShouldDrawItemGrayscale($iIndex)
+    EndIf
+    If $iType = $HUD_SLOT_SKILL And Not Scene_IsStaffRoom() Then
+        Return (Not Skills_IsHudSlotUsable($iIndex))
     EndIf
     If $iType = $HUD_SLOT_ACTION Then
         If Scene_IsStaffRoom() Then

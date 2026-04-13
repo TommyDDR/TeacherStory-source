@@ -60,6 +60,7 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_fHudDisplayedTurnElapsed * 100) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & "|"
     $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
+    $sKey &= Skills_GetHudCacheKey() & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|"
@@ -564,6 +565,7 @@ Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)
 
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
+    SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)
