@@ -74,6 +74,7 @@ EndFunc
 Func Save_EnsureBasicDatas()
     Save_EnsureEtats()
     Save_EnsureEtatsEffets()
+    Save_EnsureSkills()
 EndFunc
 
 Func Save_EnsureEtats()
@@ -195,6 +196,110 @@ Func Save_EnsureEtatsEffets()
   ]
 
   Save_ExecuteSqlArray($aSql, "insertion etat_effets")
+EndFunc
+
+Func Save_EnsureSkills()
+    If Save_TableExists("skills") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS skills (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "name TEXT NOT NULL, " & _
+            "desc TEXT NOT NULL, " & _
+            "cost INTEGER NOT NULL, " & _
+            "cd INTEGER NOT NULL, " & _
+            "quick INTEGER NOT NULL" & _
+            ")")
+
+    Local $aSql[86] = [ _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (0, 'Enseigner', 'Tous les élèves de la table perdent 2 {life}.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (1, 'Donner la parole', 'Donne la parole à l''élève ciblé qui lève le doigt.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (2, 'Répondre', 'Répondre à l''élève.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (3, 'Concentration !', 'Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l''état ''Attentif''.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (4, 'Pointe de sagesse', 'L''élève ciblé perd 2 {life2}. Ce savoir passe à travers ses points d''ennui {boredom}.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (5, 'Hurler le cours', 'Les élèves de la colonne ciblée perdent 2 {life}.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (6, 'Objets', 'Utilise un objet.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (7, 'Changement de place', 'Deux élèves ciblés changent de place.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (8, 'Rappel à l''ordre', 'L''élève perd un état négatif et 1 {boredom}.', 1, 2, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (9, 'Interroger', 'L''élève ciblé perd 4 {life}.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (10, 'Ramasser', 'Ramasser un objet par terre.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (11, 'Acheter', 'Acheter un objet', 0, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (12, 'Choisir un chouchou', 'Choisissez un élève pour récupérer son action spéciale. Vous pourrez l''utiliser tant que l''élève est disponible.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (13, 'Plus de choix', 'Débloque 2 actions supplémentaires pour ce tour de jeu.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (14, 'Interroger', 'L''élève ciblé perd 5 {life}.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (15, 'Interroger', 'L''élève ciblé perd 4 {life}. S''il est battu, ses voisins de table deviennent ''attentifs''.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (16, 'Concentration !', 'Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l''état ''Attentif''.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (17, 'Concentration !', 'Retire 5 {boredom} aux élèves de la table et leur donne l''état ''Attentif''.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (18, 'Hurler le cours', 'Les élèves de la colonne ciblée perdent 2 {life}.', 1, 2, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (19, 'Hurler le cours', 'Les élèves de la colonne ciblée perdent 2 {life}. Le premier élève touché en perd 3 {life}.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (20, 'Rappel à l''ordre', 'L''élève perd un état négatif et 1 {boredom}. Vous gagnez 3 points de self-control.', 1, 1, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (21, 'Rappel à l''ordre', 'Chaque élève de la table perd un état négatif et 1 {boredom}.', 1, 2, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (22, 'Au tableau !', 'L''élève ciblé perd tous ses {boredom}. Il perd ensuite 2 {life}.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (23, 'Exercice', 'Tous les élèves passent les 2 prochains tours à faire un exercice. Chaque élève perd 1 {life} à chaque tour.', 1, 6, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (24, 'Réfléchis un peu !', 'L''élève ciblé perd 1 {boredom} pendant les 3 prochains tours. Il reçoit ensuite l''état ''très attentif''.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (25, 'Punition générale', 'Tous les élèves perdent un état négatif. Chaque élève a 25% de chance de gagner 1 {boredom}.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (26, 'Un peu de sérieux !', 'Les élèves de la table perdent 3 {life}. Si un élève a un état négatif, le savoir passe à travers ses points d''ennui {boredom}.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (27, 'Contre attaque', 'Si l''élève ciblé vient de vous faire des dégâts, vous lui infligez le double des dégâts reçus.', 1, 6, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (28, 'Sacrifice', 'L''élève ciblé perd 3 {life}. Ce savoir passe au travers des points d''ennui {boredom} pour un point de self-control par {boredom} traversé.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (29, 'Travail personnel', 'L''élève ciblé travaille seul jusqu''à la fin du cours. Il perd 1 {life} à chaque tour et ne peut plus être ciblé.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (30, 'Assistant étranger', 'L''assistant étranger prend les dégâts à votre place. Sa résistance physique dépend des jours...', 1, 8, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (31, 'Anecdote captivante', 'Chaque élève de la table ciblée perd 2 {life}. Ce savoir passe au travers des points d''ennui.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (32, 'La bosse des maths', 'L''élève ciblé devient KO. Pour chacun de ses points d''ennui {boredom}, un élève de la classe reçoit l''état ''attentif''.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (33, 'Grand nettoyage', 'Les élèves de la colonne ciblée perdent un état négatif et 1 {boredom}.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (34, 'Documentaire', 'Tous les élèves de la classe perdent 2 {boredom}.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (35, 'Debout là-dedans !', 'Tous les élèves de la rangée ciblée deviennent ''attentifs''.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (36, 'Coup de pouce', 'L''élève ciblé perd 3 {life}. S''il est battu, il reçoit +0.5 point à sa note.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (37, 'Apprentissage avancé', 'Tous les élèves de la table perdent 3 {life}.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (38, 'Inculquer', 'Les élèves de la colonne ciblée perdent 3 {life}.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (39, 'Rafale de savoir', 'Tous les élèves de la rangée ciblée perdent 2 {life}.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (40, 'Hypnotisme', 'L''élève ciblé perd 4 {boredom} et reçoit l''état ""Très attentif"".', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (41, 'Explication apaisante', 'L''élève ciblé perd 3 {life}. Pour chaque {life2} perdu vous gagnez 1 point de self-control.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (42, 'Grand ménage', 'Chaque élève du rang ciblé perd un état négatif et 1 {boredom}.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (43, 'Pichenette éducative', 'L''élève ciblé perd 1 {life}. S''il est battu, il gagne +1.5 à sa note.', 1, 3, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (44, 'Bombe académique', 'L''élève ciblé perd 1 {life} pendant les 3 prochains tours. S''il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (45, 'Transfert vital', 'Pendant 3 tours, l''élève ciblé vous fait gagner 1 point de self-control par élève actif de sa table.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (46, 'Question vicieuse', 'L''élève ciblé perd 4 {life}. S''il est battu, ses voisins de table deviennent ''attentifs''.', 1, 4, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (47, 'Hyper concentration', 'Retire 5 {boredom} aux élèves de la table. Chaque élève qui avait des {boredom} reçoit l''état ''attentif''.', 1, 5, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (48, 'Volonté de fer', 'Vous gagnez 1 point de self-control.', 0, 3, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (49, 'Coup de coude', 'L''élève ciblé perd 1 {boredom}.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (50, 'Méditation', 'L''élève ciblé reçoit 1 {boredom}, vous gagnez 2 points de self-control.', 0, 3, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (51, 'Explications', 'L''élève ciblé perd 1 {life}.', 0, 4, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (52, 'Valium', 'L''élève ciblé reçoit l''état ''Inoffensif''.', 0, 4, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (53, 'Fusil hypodermique', 'L''élève ciblé reçoit l''état ''Ramollo''.', 0, 4, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (54, 'Alzheimer', 'Nouveau tirage des actions.', 0, 3, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (55, 'Gourdin', 'L''élève ciblé reçoit l''état ''Mal au crâne''.', 0, 3, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (56, 'Sonnerie', 'Réveille tous les élèves endormis et les rend ''attentifs''.', 0, 3, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (57, 'Gros cerveau', 'L''élève ciblé reçoit l''état ''Très attentif''.', 0, 4, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (58, 'Electrochoc', 'L''élève ciblé perd tous ses états critiques.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (59, 'Meneur', 'Les élèves se déplacent jusqu''à occuper toutes les places vides devant.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (60, 'Antisèche', 'L''élève ciblé obtiendra +1 à sa note quand il sera battu.', 0, 5, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (61, 'Synergie', 'L''élève ciblé perd 2 {life}. S''il est battu, vous recevez 1 point d''xp supplémentaire.', 0, 4, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (62, 'Chatouilles', 'L''élève ciblé perd tous ses points d''ennui. Il reçoit l''état ''énervé''.', 0, 3, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (63, 'Déménageur', 'La table ciblée est avancée d''un cran s''il y a une place libre.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (64, 'Réconfort', 'Vous gagnez 1 point de self-control à chaque tour. Dure 3 tours.', 0, 5, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (65, 'Exclusion', 'L''élève est exclu. Le cours peut se finir sans lui.', 0, 5, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (66, 'Transfert', 'L''élève ciblé perd ses {boredom}. La moitié est partagée entre ses voisins de table.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (67, 'Même pas drôle', 'Les élèves de la table ciblée perdent l''état ''Mort de rire''.', 0, 4, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (68, 'Chut !', 'Les élèves de la table ciblée perdent 2 états négatifs mais gagnent 1 {boredom}.', 0, 2, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (69, 'Au coin !', 'L''élève ciblé va au coin pendant 3 tours. Il perd tous ses {boredom} et revient avec l''état ''Inoffensif''.', 0, 3, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (70, 'Se détendre un peu', 'Récupérer ::FREEHEAL:: points de self-control.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (71, 'Partager son expérience', 'Gagner ::XPBONUS:: xp.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (72, 'Aller en cours', 'Commencer le cours suivant.', 0, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (73, 'Corriger des exercices', 'La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (74, 'Action supplémentaire', 'Débloquez cet emplacement grâce à votre premier achat de points de budget. Il sera acquis à vie !', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (75, 'Changer les assistants', 'Nouveau tirage des assistants disponibles pour ce cours.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (76, 'Changer les assistants', 'Nouveau tirage des assistants disponibles pour ce cours.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (77, 'Choisir un assistant', 'Choisir un assistant pour le prochain cours.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (78, 'Partager son expérience', 'Gagner ::XPBONUS:: xp.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (79, 'Corriger des exercices', 'La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (80, 'Se détendre un peu', 'Récupérer ::FREEHEAL:: points de self-control.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (81, 'Aller en cours', 'Commencer le cours suivant.', 0, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (82, 'Se mettre en arrêt-maladie', 'Récupérer jusqu''à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (83, 'Se mettre en arrêt-maladie', 'Récupérer jusqu''à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.', 1, 0, 0);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (84, 'Ouvrir un cadeau', 'Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.', 0, 0, 1);", _
+        "INSERT INTO skills (id, name, desc, cost, cd, quick) VALUES (85, 'Ouvrir un cadeau', 'Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.', 0, 0, 1);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion skills")
 EndFunc
 
 Func Save_TableExists($sTableName)
