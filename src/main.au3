@@ -393,6 +393,31 @@ Global Enum _
     $ASSET_SKILL_4, _
     $ASSET_SKILL_5, _
     $ASSET_SKILL_6, _
+    $ASSET_SKILL_7, _
+    $ASSET_SKILL_8, _
+    $ASSET_SKILL_9, _
+    $ASSET_SKILL_10, _
+    $ASSET_SKILL_11, _
+    $ASSET_SKILL_12, _
+    $ASSET_SKILL_13, _
+    $ASSET_SKILL_14, _
+    $ASSET_SKILL_15, _
+    $ASSET_SKILL_16, _
+    $ASSET_SKILL_17, _
+    $ASSET_SKILL_18, _
+    $ASSET_SKILL_19, _
+    $ASSET_SKILL_20, _
+    $ASSET_SKILL_21, _
+    $ASSET_SKILL_22, _
+    $ASSET_SKILL_23, _
+    $ASSET_SKILL_24, _
+    $ASSET_SKILL_25, _
+    $ASSET_SKILL_26, _
+    $ASSET_SKILL_27, _
+    $ASSET_SKILL_28, _
+    $ASSET_SKILL_29, _
+    $ASSET_SKILL_30, _
+    $ASSET_SKILL_31, _
     $ASSET_SKILL_ADD, _
     $ASSET_SKILL_OFFCLASS_REPOS, _
     $ASSET_SKILL_OFFCLASS_CORRECT, _
@@ -1518,19 +1543,15 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_ITEM_ACHAT] = Render_LoadImage("assets/images/usables/achat.png")
     $g_aAssets[$ASSET_ANIM_PILL] = Render_LoadImage("assets/images/anim_objects/pill.png")
     $g_aAssets[$ASSET_ANIM_SPONGE] = Render_LoadImage("assets/images/anim_objects/sponge.png")
-    $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/special_actions/swap.png")
-    $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/special_actions/ChoosePet.png")
+    $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/skills/special_actions/swap.png")
+    $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/skills/special_actions/ChoosePet.png")
     $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
     $g_aAssets[$ASSET_ICON_ITEM_1] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_ICON_ITEM_2] = Render_LoadImage("assets/images/usables/bullet.png")
     $g_aAssets[$ASSET_ICON_ITEM_3] = Render_LoadImage("assets/images/usables/bg_icons.png")
-    $g_aAssets[$ASSET_SKILL_0] = Render_LoadImage("assets/images/skills/active/0.png")
-    $g_aAssets[$ASSET_SKILL_1] = Render_LoadImage("assets/images/skills/active/1.png")
-    $g_aAssets[$ASSET_SKILL_2] = Render_LoadImage("assets/images/skills/active/2.png")
-    $g_aAssets[$ASSET_SKILL_3] = Render_LoadImage("assets/images/skills/active/3.png")
-    $g_aAssets[$ASSET_SKILL_4] = Render_LoadImage("assets/images/skills/active/4.png")
-    $g_aAssets[$ASSET_SKILL_5] = Render_LoadImage("assets/images/skills/active/5.png")
-    $g_aAssets[$ASSET_SKILL_6] = Render_LoadImage("assets/images/skills/active/6.png")
+    For $i = 0 To 31
+        $g_aAssets[$ASSET_SKILL_0 + $i] = Render_LoadImage("assets/images/skills/active/" & $i & ".png")
+    Next
     $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/active/add.png")
     $g_aAssets[$ASSET_SKILL_OFFCLASS_REPOS] = Render_LoadImage("assets/images/skills/off_class/repos.png")
     $g_aAssets[$ASSET_SKILL_OFFCLASS_CORRECT] = Render_LoadImage("assets/images/skills/off_class/correct.png")

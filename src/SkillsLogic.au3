@@ -155,11 +155,23 @@ Func Skills_RollTurnHand()
     Local $aAvailableSkillIds[0]
     Skills_ListAvailableForCharacter($SKILL_CHARACTER_TEACHER, $aAvailableSkillIds)
 
+    Local $aReadySkillIds[0]
+    Local $iReadyCount = 0
+    For $i = 0 To UBound($aAvailableSkillIds) - 1
+        If Skills_GetCooldownRemaining($aAvailableSkillIds[$i]) > 0 Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aReadySkillIds[$iReadyCount + 1]
+        $aReadySkillIds[$iReadyCount] = $aAvailableSkillIds[$i]
+        $iReadyCount += 1
+    Next
+
     For $i = 0 To UBound($g_aProfTurnSkills) - 1
         $g_aProfTurnSkills[$i] = -1
     Next
 
-    If UBound($aAvailableSkillIds) = 0 Then
+    If UBound($aReadySkillIds) = 0 Then
         $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
         Return
     EndIf
@@ -171,7 +183,7 @@ Func Skills_RollTurnHand()
         $iHandSize = UBound($g_aProfTurnSkills)
     EndIf
 
-    Local $aPool = $aAvailableSkillIds
+    Local $aPool = $aReadySkillIds
     For $i = 0 To $iHandSize - 1
         If UBound($aPool) = 0 Then
             ExitLoop
