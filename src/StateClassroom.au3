@@ -2,9 +2,7 @@
 
 Global Enum _
     $STUDENT_NAME = 0, _
-    $STUDENT_CHARACTER, _
-    $STUDENT_SKILL, _
-    $STUDENT_SKILL_DESC, _
+    $STUDENT_CHARACTER_ID, _
     $STUDENT_GRADE, _
     $STUDENT_HP, _
     $STUDENT_HP_MAX, _

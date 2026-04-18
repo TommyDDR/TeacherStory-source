@@ -2207,6 +2207,19 @@ Func Skills_GetFavoriteStudentIndex()
     Return -1
 EndFunc
 
+Func Skills_GetStudentSpecialSkillAsset($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return -1
+    EndIf
+
+    Local $iSkillId = Data_GetStudentSpecialActionId($iStudent)
+    If $iSkillId < 0 Then
+        Return -1
+    EndIf
+
+    Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
+EndFunc
+
 Func Skills_MapStudentSpecialSkillToDbSkillId($sSkillName)
     $sSkillName = Skills_NormalizeSpecialSkillName($sSkillName)
     Switch $sSkillName
@@ -2288,7 +2301,7 @@ Func Skills_GetFavoriteGrantedSkillId()
     If $iFavoriteStudent < 0 Then
         Return -1
     EndIf
-    Return Skills_MapStudentSpecialSkillToDbSkillId($g_aStudents[$iFavoriteStudent][$STUDENT_SKILL])
+    Return Data_GetStudentSpecialActionId($iFavoriteStudent)
 EndFunc
 
 Func Skills_AreAllTurnHandSlotsEmpty()
