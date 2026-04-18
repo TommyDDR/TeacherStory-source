@@ -46,7 +46,6 @@ Func Render_EnsureHudCache()
     If $sHudKey = $g_sHudCacheKey Then
         Return
     EndIf
-
     Render_RebuildHudCache($sHudKey)
 EndFunc
 

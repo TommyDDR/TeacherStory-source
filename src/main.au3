@@ -84,7 +84,7 @@ Global Const $JAMES_SPONGE_IMPACT_OFFSET_X = -8
 Global Const $JAMES_SPONGE_IMPACT_OFFSET_Y = -6
 Global Const $JAMES_SPONGE_END_OFFSET_X = -20
 Global Const $JAMES_SPONGE_END_OFFSET_Y = 2
-Global Const $FPS_WATCHDOG_THRESHOLD = 120
+Global Const $FPS_WATCHDOG_THRESHOLD = 180
 Global Const $FPS_WATCHDOG_TRIGGER_MS = 2100
 Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
 Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
@@ -3270,6 +3270,10 @@ Func Input_Handle()
     Local $bEnterNow = _IsPressed("0D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
+    Local $bArrowLeftNow = _IsPressed("25")
+    Local $bArrowUpNow = _IsPressed("26")
+    Local $bArrowRightNow = _IsPressed("27")
+    Local $bArrowDownNow = _IsPressed("28")
     Local $iCameraSpeed = 5
 
     If $bNumpadPlusNow And Not $bNumpadPlusDown Then
@@ -3331,20 +3335,20 @@ Func Input_Handle()
     EndIf
 
     If $bCtrlNow Then
-        If _IsPressed("25") Then
+        If $bArrowLeftNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_X] -= $iCameraSpeed
         EndIf
-        If _IsPressed("27") Then
+        If $bArrowRightNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_X] += $iCameraSpeed
         EndIf
-        If _IsPressed("26") Then
+        If $bArrowUpNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] -= $iCameraSpeed
         EndIf
-        If _IsPressed("28") Then
+        If $bArrowDownNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] += $iCameraSpeed
         EndIf
     Else
-        Local $bArrowPressed = (_IsPressed("25") Or _IsPressed("27") Or _IsPressed("26") Or _IsPressed("28"))
+        Local $bArrowPressed = ($bArrowLeftNow Or $bArrowRightNow Or $bArrowUpNow Or $bArrowDownNow)
         Local $iTempMoveInterval = 100
 
         If Not $bArrowPressed Then
@@ -3368,28 +3372,28 @@ Func Input_Handle()
             Local $bTempMoveChanged = False
 
             If $g_bSceneZoneDebugEnabled And $g_iSceneZoneDebugPointCount > 0 Then
-                If _IsPressed("25") Then
+                If $bArrowLeftNow Then
                     $g_iSceneZoneDebugPoint1X -= 1
                     If $g_iSceneZoneDebugPointCount >= 2 Then
                         $g_iSceneZoneDebugPoint2X -= 1
                     EndIf
                     $bTempMoveChanged = True
                 EndIf
-                If _IsPressed("27") Then
+                If $bArrowRightNow Then
                     $g_iSceneZoneDebugPoint1X += 1
                     If $g_iSceneZoneDebugPointCount >= 2 Then
                         $g_iSceneZoneDebugPoint2X += 1
                     EndIf
                     $bTempMoveChanged = True
                 EndIf
-                If _IsPressed("26") Then
+                If $bArrowUpNow Then
                     $g_iSceneZoneDebugPoint1Y -= 1
                     If $g_iSceneZoneDebugPointCount >= 2 Then
                         $g_iSceneZoneDebugPoint2Y -= 1
                     EndIf
                     $bTempMoveChanged = True
                 EndIf
-                If _IsPressed("28") Then
+                If $bArrowDownNow Then
                     $g_iSceneZoneDebugPoint1Y += 1
                     If $g_iSceneZoneDebugPointCount >= 2 Then
                         $g_iSceneZoneDebugPoint2Y += 1
@@ -3400,25 +3404,21 @@ Func Input_Handle()
                     SceneZoneDebug_LogCurrentSelection()
                 EndIf
             ElseIf Not $g_bSceneZoneDebugEnabled Then
-                If _IsPressed("25") Then
+                If $bArrowLeftNow Then
                     $tempMoveX -= 1
                     $bTempMoveChanged = True
-                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
                 EndIf
-                If _IsPressed("27") Then
+                If $bArrowRightNow Then
                     $tempMoveX += 1
                     $bTempMoveChanged = True
-                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
                 EndIf
-                If _IsPressed("26") Then
+                If $bArrowUpNow Then
                     $tempMoveY -= 1
                     $bTempMoveChanged = True
-                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
                 EndIf
-                If _IsPressed("28") Then
+                If $bArrowDownNow Then
                     $tempMoveY += 1
                     $bTempMoveChanged = True
-                    ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
                 EndIf
             EndIf
 
@@ -4305,7 +4305,7 @@ Func Teacher_Update()
 
         If $g_tScene[$SCENE_PROF_X] < 0 Then
             $g_tScene[$SCENE_PROF_X] = 0
-        EndIf
+        EndIf 
         If $g_tScene[$SCENE_PROF_Y] < 0 Then
             $g_tScene[$SCENE_PROF_Y] = 0
         EndIf
@@ -5534,6 +5534,8 @@ Func Camera_Update()
 EndFunc
 
 Func Render_Frame()
+    Local $timer = TimerInit()
+    Local $txt = ""
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
     Render_DrawScene()
     Render_DrawHud()
@@ -5980,6 +5982,11 @@ Func Hud_UpdateHover($iMouseX, $iMouseY)
         $g_iHudHoverIndex = -1
         Return
     EndIf
+    If $iMouseY < $g_tEngine[$ENGINE_HUD_TOP] Then
+        $g_iHudHoverType = $HUD_SLOT_NONE
+        $g_iHudHoverIndex = -1
+        Return
+    EndIf
 
     Local $iType = $HUD_SLOT_NONE
     Local $iIndex = -1
@@ -6116,33 +6123,90 @@ Func Hud_ValidateSelection()
     EndIf
 EndFunc
 
+Func Hud_GetSkillRowMetrics(ByRef $iTopRowX, ByRef $iTopRowY, ByRef $iSlotWidth, ByRef $iSlotHeight, ByRef $iSlotStep, ByRef $iVisibleSkillCount)
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
+    Local $iHudCenterX = 170
+    Local $iAddSlotCount = 0
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
+
+    $iVisibleSkillCount = 0
+    For $i = 0 To $iProfSkillCount - 1
+        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) >= 0 Then
+            $iVisibleSkillCount += 1
+        EndIf
+    Next
+
+    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
+        $iAddSlotCount = 1
+    EndIf
+
+    Local $iSlotCount = $iVisibleSkillCount + $iAddSlotCount
+    Local $iRowWidth = 0
+    If $iSlotCount > 0 Then
+        $iRowWidth = ($iSlotCount * $iSlotSize) + (($iSlotCount - 1) * $iSlotGap)
+    EndIf
+
+    $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
+    $iTopRowY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(31.5)
+    $iSlotWidth = Render_HudScaled($iSlotSize)
+    $iSlotHeight = Render_HudScaled($iSlotSize)
+    $iSlotStep = Render_HudScaled($iSlotSize + $iSlotGap)
+EndFunc
+
+Func Hud_FindSkillSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
+    Local $iTopRowX = 0
+    Local $iTopRowY = 0
+    Local $iSlotWidth = 0
+    Local $iSlotHeight = 0
+    Local $iSlotStep = 0
+    Local $iVisibleSkillCount = 0
+    Hud_GetSkillRowMetrics($iTopRowX, $iTopRowY, $iSlotWidth, $iSlotHeight, $iSlotStep, $iVisibleSkillCount)
+
+    If $iSlotWidth < 1 Or $iSlotHeight < 1 Then
+        Return False
+    EndIf
+    If $iMouseY < $iTopRowY Or $iMouseY > ($iTopRowY + $iSlotHeight) Then
+        Return False
+    EndIf
+
+    Local $iBaseSlotX = Render_HudScaled($iTopRowX) + 1
+    Local $iDrawOrder = 0
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
+    For $i = 0 To $iProfSkillCount - 1
+        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) < 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iSlotX = $iBaseSlotX + ($iDrawOrder * $iSlotStep)
+        If $iMouseX >= $iSlotX And $iMouseX <= ($iSlotX + $iSlotWidth) Then
+            $iType = $HUD_SLOT_SKILL
+            $iIndex = $i
+            Return True
+        EndIf
+        $iDrawOrder += 1
+    Next
+
+    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
+        Local $iAddSlotX = $iBaseSlotX + ($iVisibleSkillCount * $iSlotStep)
+        If $iMouseX >= $iAddSlotX And $iMouseX <= ($iAddSlotX + $iSlotWidth) Then
+            $iType = $HUD_SLOT_SKILL_ADD
+            $iIndex = 0
+            Return True
+        EndIf
+    EndIf
+
+    Return False
+EndFunc
+
 Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
     Local $iX = 0
     Local $iY = 0
     Local $iWidth = 0
     Local $iHeight = 0
 
-    Local $iProfSkillCount = Hud_GetSkillSlotCount()
-
-    For $i = 0 To $iProfSkillCount - 1
-        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) < 0 Then
-            ContinueLoop
-        EndIf
-        Hud_GetSlotRect($HUD_SLOT_SKILL, $i, $iX, $iY, $iWidth, $iHeight)
-        If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
-            $iType = $HUD_SLOT_SKILL
-            $iIndex = $i
-            Return True
-        EndIf
-    Next
-
-    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
-        Hud_GetSlotRect($HUD_SLOT_SKILL_ADD, 0, $iX, $iY, $iWidth, $iHeight)
-        If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
-            $iType = $HUD_SLOT_SKILL_ADD
-            $iIndex = 0
-            Return True
-        EndIf
+    If Hud_FindSkillSlotAt($iMouseX, $iMouseY, $iType, $iIndex) Then
+        Return True
     EndIf
 
     For $i = 0 To 2
