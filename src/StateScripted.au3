@@ -55,7 +55,7 @@ Func State_ScriptBombe(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
     Switch $sTiming
         Case "turn_start"
             Local $iOldTotal = $g_aStudents[$iStudentId][$STUDENT_HP] + $g_aStudents[$iStudentId][$STUDENT_BOREDOM]
-            Student_ApplyHpDelta($iStudentId, -1)
+            Student_ApplyLifeDelta($iStudentId, -1)
             State_RefreshStudentEntity($tEntity)
 
             If $iOldTotal > 0 And ($g_aStudents[$iStudentId][$STUDENT_HP] + $g_aStudents[$iStudentId][$STUDENT_BOREDOM]) <= 0 Then
@@ -81,6 +81,44 @@ Func State_ScriptTransfertVital(ByRef $tEntity, $sTiming)
     EndIf
 EndFunc
 
+Func State_ScriptCorner(ByRef $tEntity, $iEtatId, $sTiming)
+    If $sTiming <> "turn_end" Then
+        Return
+    EndIf
+
+    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
+    Local $iStateIndex = State_FindActiveStateIndex($iStudentId, $iEtatId)
+    If $iStateIndex < 0 Then
+        Return
+    EndIf
+
+    If Int($g_aStudentActiveStates[$iStateIndex][$STATE_ACTIVE_REMAINING]) = 1 Then
+        State_AddActiveState($iStudentId, 17)
+    EndIf
+EndFunc
+
+Func State_ScriptReflection(ByRef $tEntity, $iEtatId, $sTiming)
+    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Switch $sTiming
+        Case "turn_start"
+            Student_ApplyBoredomDelta($iStudentId, -1)
+            State_RefreshStudentEntity($tEntity)
+
+        Case "turn_end"
+            Local $iStateIndex = State_FindActiveStateIndex($iStudentId, $iEtatId)
+            If $iStateIndex < 0 Then
+                Return
+            EndIf
+            If Int($g_aStudentActiveStates[$iStateIndex][$STATE_ACTIVE_REMAINING]) = 1 Then
+                State_AddActiveState($iStudentId, 23)
+            EndIf
+    EndSwitch
+EndFunc
+
 Func State_ApplyScriptedState(ByRef $tEntity, $iEtatId, $sLogicKey, $sTiming, ByRef $tContext)
     Switch StringLower($sLogicKey)
         Case "clone"
@@ -93,5 +131,9 @@ Func State_ApplyScriptedState(ByRef $tEntity, $iEtatId, $sLogicKey, $sTiming, By
             State_ScriptBombe($tEntity, $iEtatId, $sTiming, $tContext)
         Case "transfert_vital"
             State_ScriptTransfertVital($tEntity, $sTiming)
+        Case "corner"
+            State_ScriptCorner($tEntity, $iEtatId, $sTiming)
+        Case "reflection"
+            State_ScriptReflection($tEntity, $iEtatId, $sTiming)
     EndSwitch
 EndFunc

@@ -213,6 +213,11 @@ Func State_ScriptedStateHasFlag($iStudentId, $iEtatId, $sLogicKey, $sFlag)
                 Local $iSourceId = State_EnsureLinkedSource($iStudentId, $iEtatId, True)
                 Return ($iSourceId >= 0 And State_AreStudentsNeighbors($iStudentId, $iSourceId))
             EndIf
+        Case "corner"
+            Switch StringLower($sFlag)
+                Case "cannot_act", "untargetable"
+                    Return True
+            EndSwitch
     EndSwitch
 
     Return False
