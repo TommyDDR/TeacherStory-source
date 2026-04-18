@@ -145,7 +145,7 @@ Func SkillsModel_GetAssetIdFromPath($sAssetPath)
         Local $sFavoriteIndex = StringTrimRight(StringTrimLeft($sAssetPath, 23), 4)
         If StringIsInt($sFavoriteIndex) Then
             Local $iFavoriteIndex = Int($sFavoriteIndex)
-            If $iFavoriteIndex >= 0 And $iFavoriteIndex <= 19 Then
+            If $iFavoriteIndex >= 0 And $iFavoriteIndex <= 21 Then
                 Return $ASSET_SKILL_CHOUCHOU_0 + $iFavoriteIndex
             EndIf
         EndIf

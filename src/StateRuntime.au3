@@ -96,9 +96,7 @@ Func State_CopyStudentIdentity($iTargetStudentId, $iSourceStudentId)
         Return
     EndIf
 
-    $g_aStudents[$iTargetStudentId][$STUDENT_CHARACTER] = $g_aStudents[$iSourceStudentId][$STUDENT_CHARACTER]
-    $g_aStudents[$iTargetStudentId][$STUDENT_SKILL] = $g_aStudents[$iSourceStudentId][$STUDENT_SKILL]
-    $g_aStudents[$iTargetStudentId][$STUDENT_SKILL_DESC] = $g_aStudents[$iSourceStudentId][$STUDENT_SKILL_DESC]
+    $g_aStudents[$iTargetStudentId][$STUDENT_CHARACTER_ID] = $g_aStudents[$iSourceStudentId][$STUDENT_CHARACTER_ID]
     Student_InvalidateStatusVisuals($iTargetStudentId)
 EndFunc
 

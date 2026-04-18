@@ -440,6 +440,8 @@ Global Enum _
     $ASSET_SKILL_CHOUCHOU_17, _
     $ASSET_SKILL_CHOUCHOU_18, _
     $ASSET_SKILL_CHOUCHOU_19, _
+    $ASSET_SKILL_CHOUCHOU_20, _
+    $ASSET_SKILL_CHOUCHOU_21, _
     $ASSET_SKILL_OFFCLASS_REPOS, _
     $ASSET_SKILL_OFFCLASS_CORRECT, _
     $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, _
@@ -543,7 +545,12 @@ Global $g_iTeacherSortCacheWorldY = -100000
 Global $g_iTeacherSortCacheSegment[4] = [0, 0, 0, 0]
 Global $g_iTeacherSortCacheIso[4] = [0, 0, 0, 0]
 Global $g_bStaffRoomDoorOpen = False
-Global $g_aCharacters[0][2]
+Global Enum _
+    $CHARACTER_DEF_ID = 0, _
+    $CHARACTER_DEF_NAME, _
+    $CHARACTER_DEF_SPECIAL_ACTION, _
+    $CHARACTER_DEF_MAX
+Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 Global $g_aSkills[0][3]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
@@ -1953,7 +1960,7 @@ Func Render_LoadAssets()
     Next
     $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/active/add.png")
     $g_aAssets[$ASSET_SKILL_LOCK] = Render_LoadImage("assets/images/skills/active/lock.png")
-    For $i = 0 To 19
+    For $i = 0 To 21
         $g_aAssets[$ASSET_SKILL_CHOUCHOU_0 + $i] = Render_LoadImage("assets/images/skills/chouchou/" & $i & ".png")
     Next
     $g_aAssets[$ASSET_SKILL_OFFCLASS_REPOS] = Render_LoadImage("assets/images/skills/off_class/repos.png")
@@ -2963,24 +2970,102 @@ Func Data_LoadReferenceData()
 EndFunc
 
 Func Data_LoadCharacters($sPath)
+    If $g_hSaveDb <> 0 Then
+        Local $hQuery = 0
+        Local $aRow
+        Local $iCount = 0
+
+        If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action FROM characters ORDER BY id", $hQuery) = $SQLITE_OK Then
+            ReDim $g_aCharacters[0][$CHARACTER_DEF_MAX]
+            While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+                ReDim $g_aCharacters[$iCount + 1][$CHARACTER_DEF_MAX]
+                $g_aCharacters[$iCount][$CHARACTER_DEF_ID] = Int(Number($aRow[0]))
+                $g_aCharacters[$iCount][$CHARACTER_DEF_NAME] = String($aRow[1])
+                $g_aCharacters[$iCount][$CHARACTER_DEF_SPECIAL_ACTION] = Int(Number($aRow[2]))
+                $iCount += 1
+            WEnd
+            _SQLite_QueryFinalize($hQuery)
+            If $iCount > 0 Then
+                Return
+            EndIf
+        EndIf
+    EndIf
+
     Local $aLines
     If Not _FileReadToArray(Game_ProjectPath($sPath), $aLines) Then
         Return
     EndIf
 
-    ReDim $g_aCharacters[$aLines[0] - 1][2]
+    ReDim $g_aCharacters[$aLines[0] - 1][$CHARACTER_DEF_MAX]
     Local $iWrite = 0
 
     For $i = 2 To $aLines[0]
         Local $aCols = StringSplit($aLines[$i], ";", 2)
         If UBound($aCols) >= 2 Then
-            $g_aCharacters[$iWrite][0] = $aCols[0]
-            $g_aCharacters[$iWrite][1] = $aCols[1]
+            $g_aCharacters[$iWrite][$CHARACTER_DEF_ID] = $iWrite
+            $g_aCharacters[$iWrite][$CHARACTER_DEF_NAME] = $aCols[0]
+            $g_aCharacters[$iWrite][$CHARACTER_DEF_SPECIAL_ACTION] = Skills_MapStudentSpecialSkillToDbSkillId($aCols[1])
             $iWrite += 1
         EndIf
     Next
 
-    ReDim $g_aCharacters[$iWrite][2]
+    ReDim $g_aCharacters[$iWrite][$CHARACTER_DEF_MAX]
+EndFunc
+
+Func Data_GetCharacterIndexById($iCharacterId)
+    $iCharacterId = Int($iCharacterId)
+    For $i = 0 To UBound($g_aCharacters) - 1
+        If Int($g_aCharacters[$i][$CHARACTER_DEF_ID]) = $iCharacterId Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func Data_GetCharacterNameById($iCharacterId)
+    Local $iIndex = Data_GetCharacterIndexById($iCharacterId)
+    If $iIndex < 0 Then
+        Return ""
+    EndIf
+    Return String($g_aCharacters[$iIndex][$CHARACTER_DEF_NAME])
+EndFunc
+
+Func Data_GetCharacterSpecialActionId($iCharacterId)
+    Local $iIndex = Data_GetCharacterIndexById($iCharacterId)
+    If $iIndex < 0 Then
+        Return -1
+    EndIf
+    Return Int($g_aCharacters[$iIndex][$CHARACTER_DEF_SPECIAL_ACTION])
+EndFunc
+
+Func Data_GetStudentCharacterName($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return ""
+    EndIf
+    Return Data_GetCharacterNameById($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
+EndFunc
+
+Func Data_GetStudentSpecialActionId($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return -1
+    EndIf
+    Return Data_GetCharacterSpecialActionId($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
+EndFunc
+
+Func Data_GetStudentSpecialActionName($iStudent)
+    Local $iSkillId = Data_GetStudentSpecialActionId($iStudent)
+    If $iSkillId < 0 Then
+        Return ""
+    EndIf
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_NAME, ""))
+EndFunc
+
+Func Data_GetStudentSpecialActionDesc($iStudent)
+    Local $iSkillId = Data_GetStudentSpecialActionId($iStudent)
+    If $iSkillId < 0 Then
+        Return ""
+    EndIf
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_DESC, ""))
 EndFunc
 
 Func Data_LoadSkills($sPath)
@@ -3130,13 +3215,16 @@ Func Scene_GenerateStudents()
     Local $aNamePool = StringSplit("Agathe|Josephine|Nadia|Romain|Basile|Melissa|Lina|Hugo|Salome|Axel|Yanis|Chloe|Sofiane|Noemie|Luna|Malik", "|", 2)
     Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
     If UBound($g_aCharacters) = 0 Then
-        ReDim $g_aCharacters[3][2]
-        $g_aCharacters[0][0] = "Violent"
-        $g_aCharacters[0][1] = "Demenageur"
-        $g_aCharacters[1][0] = "Coeur tendre"
-        $g_aCharacters[1][1] = "Reconfort"
-        $g_aCharacters[2][0] = "Curieux"
-        $g_aCharacters[2][1] = "Gros cerveau"
+        ReDim $g_aCharacters[3][$CHARACTER_DEF_MAX]
+        $g_aCharacters[0][$CHARACTER_DEF_ID] = 42
+        $g_aCharacters[0][$CHARACTER_DEF_NAME] = "Violent"
+        $g_aCharacters[0][$CHARACTER_DEF_SPECIAL_ACTION] = 63
+        $g_aCharacters[1][$CHARACTER_DEF_ID] = 5
+        $g_aCharacters[1][$CHARACTER_DEF_NAME] = "Coeur tendre"
+        $g_aCharacters[1][$CHARACTER_DEF_SPECIAL_ACTION] = 64
+        $g_aCharacters[2][$CHARACTER_DEF_ID] = 8
+        $g_aCharacters[2][$CHARACTER_DEF_NAME] = "Curieux"
+        $g_aCharacters[2][$CHARACTER_DEF_SPECIAL_ACTION] = 57
     EndIf
     If $iStudentCount > UBound($g_aTables) Then
         $iStudentCount = UBound($g_aTables)
@@ -3153,15 +3241,10 @@ Func Scene_GenerateStudents()
 
     For $i = 0 To $iStudentCount - 1
         Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
-        Local $sCharacter = $g_aCharacters[$iCharIndex][0]
-        Local $sSkill = $g_aCharacters[$iCharIndex][1]
         Local $iSeatIndex = $i
-        Local $sSkillDesc = Data_GetSkillDescription($sSkill)
 
         $g_aStudents[$i][$STUDENT_NAME] = $aNamePool[Mod($i, UBound($aNamePool))]
-        $g_aStudents[$i][$STUDENT_CHARACTER] = $sCharacter
-        $g_aStudents[$i][$STUDENT_SKILL] = $sSkill
-        $g_aStudents[$i][$STUDENT_SKILL_DESC] = $sSkillDesc
+        $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
         $g_aStudents[$i][$STUDENT_GRADE] = Random(0, 20, 1)
         $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
         $g_aStudents[$i][$STUDENT_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)

@@ -30,6 +30,10 @@ Your name is Dobby.
 ## Assets
 Load from /assets directory.
 
+## Database Rule
+- Never add automatic schema migrations for save databases.
+- If a schema changes, handle it by explicit reset/recreation workflow, not by in-code migration at startup.
+
 ## Output
 Always produce COMPLETE working AutoIt files.
 

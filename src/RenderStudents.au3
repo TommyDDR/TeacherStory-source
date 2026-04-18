@@ -352,7 +352,7 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
     Local $sAverage = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20"
-    Local $sCharacter = $g_aStudents[$iStudent][$STUDENT_CHARACTER]
+    Local $sCharacter = Data_GetStudentCharacterName($iStudent)
     Local $iCardX = 14
     Local $iCardY = 6
     Local $iCardWidth = 216
@@ -469,7 +469,7 @@ Func Render_BuildDetailOverlayCacheKey($iStudent)
     $sKey &= Int($iStudent) & "|"
     $sKey &= $g_aStudents[$iStudent][$STUDENT_NAME] & "|"
     $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
-    $sKey &= $g_aStudents[$iStudent][$STUDENT_CHARACTER] & "|"
+    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
     $sKey &= State_BuildStudentStateKey($iStudent) & "|"
@@ -752,7 +752,9 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $sBoredomLabel = "Ennui :"
     Local $sBoredomValue = "--"
     Local $sLifeValue = "--"
-    Local $iSkillAsset = Data_GetSkillAsset($g_aStudents[$iStudent][$STUDENT_SKILL])
+    ; Resolve the student special skill through the skills DB so the detail overlay
+    ; uses the dedicated chouchou icon declared in asset_path.
+    Local $iSkillAsset = Skills_GetStudentSpecialSkillAsset($iStudent)
 
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrushShade)
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrushPanel)
@@ -770,7 +772,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawBigTextOnGraphics($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $iTextLeft, $iY, $FONT_MEDIUM, $iNameColor)
     $iY += 20
     Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
-    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_CHARACTER], $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
+    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentCharacterName($iStudent), $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
     $iY += 16
     Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
@@ -791,20 +793,22 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     EndIf
     $iY += 20
 
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 0, 16, $iY, $iPanelWidth - 15)
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 1, 16, $iY, $iPanelWidth - 15)
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 2, 16, $iY, $iPanelWidth - 15)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 0, $iTextLeft, $iY, $iPanelWidth - 15)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 1, $iTextLeft, $iY, $iPanelWidth - 15)
+    Render_DrawDetailStateSection($hGraphics, $iStudent, 2, $iTextLeft, $iY, $iPanelWidth - 15)
     
-    $iY += 20
+    $iY += 10
 
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX + 20, $iY, $iPanelWidth - 40, 1, $hBrushLine)
 
+    $iY += 10
+
     If $iSkillAsset >= 0 And $g_aAssets[$iSkillAsset] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iSkillAsset], 16, $iY, 20, 20)
+        _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iSkillAsset], $iTextLeft, $iY)
     EndIf
-    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL], 44, $iY, $FONT_LARGE, 0xFFF19B2C)
-    $iY += 30
-    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_SKILL_DESC], 16, $iY, $FONT_MEDIUM, 0xFFDD9150, $iPanelWidth - 15, 56)
+    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, 0xFFF19B2C)
+    $iY += 45
+    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15, 56)
 
     _GDIPlus_BrushDispose($hBrushLine)
     _GDIPlus_BrushDispose($hBrushPanel)
