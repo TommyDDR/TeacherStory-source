@@ -2,8 +2,8 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     Local $iStaffRoomGlowPulseMs = 80
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD)
     Local $bCanGlowRest = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0)
-    Local $bCanGlowCorrect = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1)
-    Local $bCanGlowShare = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 2)
+    Local $bCanGlowShare = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1)
+    Local $bCanGlowCorrect = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 2)
     Local $iChairWorldX = $STAFF_ROOM_RENDER_X + 159
     Local $iChairWorldY = $STAFF_ROOM_RENDER_Y + 28
 
@@ -245,8 +245,6 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 22, $STAFF_ROOM_RENDER_Y + 76)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 6, $STAFF_ROOM_RENDER_Y + 74)
-    Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, False)
-
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
