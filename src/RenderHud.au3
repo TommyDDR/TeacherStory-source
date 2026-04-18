@@ -58,7 +58,7 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_TURN_MAX]) & "|"
     $sKey &= Int($g_fHudDisplayedHp * 100) & "|"
     $sKey &= Int($g_fHudDisplayedTurnElapsed * 100) & "|"
-    $sKey &= Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & "|"
+    $sKey &= Int(Skills_GetBaseHandSize()) & ":" & Int($g_iProfSkillTempBonus) & ":" & Int(Skills_GetCurrentHandSize()) & "|"
     $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
     $sKey &= Skills_GetHudCacheKey() & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
@@ -224,7 +224,7 @@ Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
     Local $iProfSkillCount = Hud_GetSkillSlotCount()
     Local $iAddSlotCount = 0
 
-    If Not Scene_IsStaffRoom() And $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
         $iAddSlotCount = 1
     EndIf
 
@@ -234,7 +234,7 @@ Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
         EndIf
     Next
 
-    If $iSkillCount > 0 Then
+    If $iSkillCount > 0 Or $iAddSlotCount > 0 Then
         Local $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
         Local $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
         Local $iDrawIndex = 0
@@ -376,8 +376,14 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
     EndIf
 
-    If Scene_IsSchool() And $iActionIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
-        Render_DrawHudCounterDigitsToGraphics($hGraphics, String($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]), $iX + Render_HudScaled(10), $iY + Render_HudScaled(10), True)
+    If Scene_IsSchool() Then
+        Local $iSkillId = Skills_GetHudActionSlotSkillId($iActionIndex)
+        If $iSkillId >= 0 Then
+            Local $iCooldown = Skills_GetCooldownRemaining($iSkillId)
+            If $iCooldown > 0 Then
+                Render_DrawHudCounterDigitsToGraphics($hGraphics, String($iCooldown), $iX + Render_HudScaled(10), $iY + Render_HudScaled(10), True)
+            EndIf
+        EndIf
     EndIf
 EndFunc
 
@@ -394,7 +400,7 @@ Func Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $iSlotIndex, $iDrawIn
     Local $iSkillCount = Hud_GetVisibleSkillCount()
     Local $iAddSlotCount = 0
     Local $bDrawGrayscale = Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_SKILL, $iSlotIndex)
-    If Not Scene_IsStaffRoom() And $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
         $iAddSlotCount = 1
     EndIf
 
@@ -402,14 +408,15 @@ Func Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $iSlotIndex, $iDrawIn
     Local $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
     Local $iX = Render_HudScaled($iTopRowX + ($iDrawIndex * ($iSlotSize + $iSlotGap)))
     Local $iY = $iHudY + Render_HudScaled($iTopRowY) - Render_HudScaledOffset($iLiftPx)
+    Local $iDrawSize = Render_HudScaled($iSlotSize)
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_SKILL, $iSlotIndex, $iHudY, $iLiftPx)
     If $bDrawGrayscale Then
         Local $hGrayBitmap = Render_GetHudGrayscaleAsset($iAsset)
         If $hGrayBitmap <> 0 Then
-            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBitmap, $iX + 1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGrayBitmap, $iX + 1, $iY, $iDrawSize, $iDrawSize)
         EndIf
     Else
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX + 1, $iY, Render_HudScaled($iSlotSize), Render_HudScaled($iSlotSize))
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX + 1, $iY, $iDrawSize, $iDrawSize)
     EndIf
 EndFunc
 
@@ -470,6 +477,7 @@ Func Render_PrewarmHudEffectCaches()
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_EPONGE)
     Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_TWINOIDE)
     Render_GetHudGrayscaleAsset($ASSET_SKILL_ADD)
+    Render_GetHudGrayscaleAsset($ASSET_SKILL_LOCK)
     Render_GetHudGrayscaleAsset($ASSET_SKILL_OFFCLASS_REPOS)
     Render_GetHudGrayscaleAsset($ASSET_SKILL_OFFCLASS_CORRECT)
     Render_GetHudGrayscaleAsset($ASSET_SKILL_OFFCLASS_REDIGER_COURS_2)

@@ -4,61 +4,136 @@
 
 Global $g_aSkillCache[0][$SKILL_DEF_MAX]
 Global $g_aSkillRuntime[0][$SKILL_RUNTIME_MAX]
-Global $g_aTeacherSkillLoadout[0]
+Global $g_aSkillAvailability[0][$SKILL_AVAIL_MAX]
+Global $g_aSkillUnlocks[0][$SKILL_UNLOCK_MAX]
+Global $g_aSkillEffects[0][$SKILL_EFFECT_MAX]
+Global $g_aSkillIdToIndex[0]
+Global $g_aSkillAvailabilityStart[0]
+Global $g_aSkillAvailabilityCount[0]
+Global $g_aSkillUnlockStart[0]
+Global $g_aSkillUnlockCount[0]
+Global $g_aSkillEffectStart[0]
+Global $g_aSkillEffectCount[0]
+Global $g_aSkillAvailCourseSkills[0]
+Global $g_aSkillAvailCourseActions[0]
+Global $g_aSkillAvailEventActions[0]
+Global $g_aSkillAvailFavoriteActions[0]
+Global $g_aSkillAvailTeacherLounge[0]
+Global $g_aSkillAvailHome[0]
 Global $g_sSkillsLastError = ""
+Global $g_sSkillsActiveEventTrigger = ""
+Global $g_iSkillsActiveEventTurnsRemaining = 0
+Global $g_iSkillsActiveEventStudent = -1
+Global $g_iSkillsLastTeacherDamageStudent = -1
+Global $g_iSkillsLastTeacherDamageAmount = 0
+Global $g_sSkillsVisibilityCacheKey = ""
+Global $g_aSkillsCachedSchoolVisible[0]
+Global $g_aSkillsCachedHudActions[0]
+Global $g_aSkillsCachedOffClassSkills[0]
+Global $g_iSkillsCachedHudAddSkill = -1
+Global $g_iSkillsPendingAssistantSlot = -1
+Global $g_iProfSkillTempBonus = 0
 
 Func Skills_LoadCache()
-    Local $aRows[0][6]
-    $g_aTeacherSkillLoadout = SkillsModel_GetTeacherLoadout()
+    Local $aSkillRows[0][$SKILL_DEF_MAX]
+    Local $aAvailabilityRows[0][$SKILL_AVAIL_MAX]
+    Local $aUnlockRows[0][$SKILL_UNLOCK_MAX]
+    Local $aEffectRows[0][$SKILL_EFFECT_MAX]
+
     ReDim $g_aSkillCache[0][$SKILL_DEF_MAX]
     ReDim $g_aSkillRuntime[0][$SKILL_RUNTIME_MAX]
+    ReDim $g_aSkillAvailability[0][$SKILL_AVAIL_MAX]
+    ReDim $g_aSkillUnlocks[0][$SKILL_UNLOCK_MAX]
+    ReDim $g_aSkillEffects[0][$SKILL_EFFECT_MAX]
+    ReDim $g_aSkillIdToIndex[0]
+    ReDim $g_aSkillAvailabilityStart[0]
+    ReDim $g_aSkillAvailabilityCount[0]
+    ReDim $g_aSkillUnlockStart[0]
+    ReDim $g_aSkillUnlockCount[0]
+    ReDim $g_aSkillEffectStart[0]
+    ReDim $g_aSkillEffectCount[0]
+    ReDim $g_aSkillAvailCourseSkills[0]
+    ReDim $g_aSkillAvailCourseActions[0]
+    ReDim $g_aSkillAvailEventActions[0]
+    ReDim $g_aSkillAvailFavoriteActions[0]
+    ReDim $g_aSkillAvailTeacherLounge[0]
+    ReDim $g_aSkillAvailHome[0]
+    ReDim $g_aSkillsCachedSchoolVisible[0]
+    ReDim $g_aSkillsCachedHudActions[0]
+    ReDim $g_aSkillsCachedOffClassSkills[0]
+    $g_sSkillsVisibilityCacheKey = ""
+    $g_iSkillsCachedHudAddSkill = -1
+    $g_iSkillsLastTeacherDamageStudent = -1
+    $g_iSkillsLastTeacherDamageAmount = 0
+    $g_iSkillsPendingAssistantSlot = -1
+    $g_iProfSkillTempBonus = 0
 
-    If Not SkillsDb_LoadRows($aRows) Then
+    If Not SkillsDb_LoadDefinitions($aSkillRows) Then
         Return False
     EndIf
 
-    ReDim $g_aSkillCache[UBound($aRows)][$SKILL_DEF_MAX]
-    ReDim $g_aSkillRuntime[UBound($aRows)][$SKILL_RUNTIME_MAX]
+    SkillsDb_LoadAvailability($aAvailabilityRows)
+    SkillsDb_LoadUnlocks($aUnlockRows)
+    SkillsDb_LoadEffects($aEffectRows)
 
-    For $i = 0 To UBound($aRows) - 1
-        $g_aSkillCache[$i][$SKILL_DEF_ID] = $aRows[$i][0]
-        $g_aSkillCache[$i][$SKILL_DEF_NAME] = $aRows[$i][1]
-        $g_aSkillCache[$i][$SKILL_DEF_DESC] = $aRows[$i][2]
-        $g_aSkillCache[$i][$SKILL_DEF_COST] = $aRows[$i][3]
-        $g_aSkillCache[$i][$SKILL_DEF_CD] = $aRows[$i][4]
-        $g_aSkillCache[$i][$SKILL_DEF_QUICK] = $aRows[$i][5]
-        $g_aSkillCache[$i][$SKILL_DEF_TARGET_MODE] = SkillsModel_GetTargetMode($aRows[$i][0])
-        $g_aSkillCache[$i][$SKILL_DEF_EFFECT_MODE] = SkillsModel_GetEffectMode($aRows[$i][0])
-        $g_aSkillCache[$i][$SKILL_DEF_ICON_ASSET] = SkillsModel_GetTeacherIconAsset($aRows[$i][0])
-
-        $g_aSkillRuntime[$i][$SKILL_RUNTIME_ID] = $aRows[$i][0]
+    ReDim $g_aSkillCache[UBound($aSkillRows)][$SKILL_DEF_MAX]
+    ReDim $g_aSkillRuntime[UBound($aSkillRows)][$SKILL_RUNTIME_MAX]
+    For $i = 0 To UBound($aSkillRows) - 1
+        For $j = 0 To $SKILL_DEF_MAX - 1
+            $g_aSkillCache[$i][$j] = $aSkillRows[$i][$j]
+        Next
+        $g_aSkillRuntime[$i][$SKILL_RUNTIME_ID] = $aSkillRows[$i][$SKILL_DEF_ID]
         $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] = 0
     Next
+
+    ReDim $g_aSkillAvailability[UBound($aAvailabilityRows)][$SKILL_AVAIL_MAX]
+    For $i = 0 To UBound($aAvailabilityRows) - 1
+        For $j = 0 To $SKILL_AVAIL_MAX - 1
+            $g_aSkillAvailability[$i][$j] = $aAvailabilityRows[$i][$j]
+        Next
+    Next
+
+    ReDim $g_aSkillUnlocks[UBound($aUnlockRows)][$SKILL_UNLOCK_MAX]
+    For $i = 0 To UBound($aUnlockRows) - 1
+        For $j = 0 To $SKILL_UNLOCK_MAX - 1
+            $g_aSkillUnlocks[$i][$j] = $aUnlockRows[$i][$j]
+        Next
+    Next
+
+    ReDim $g_aSkillEffects[UBound($aEffectRows)][$SKILL_EFFECT_MAX]
+    For $i = 0 To UBound($aEffectRows) - 1
+        For $j = 0 To $SKILL_EFFECT_MAX - 1
+            $g_aSkillEffects[$i][$j] = $aEffectRows[$i][$j]
+        Next
+    Next
+
+    Skills_BuildStaticIndexes()
 
     Return True
 EndFunc
 
 Func Skills_GetIndexById($iSkillId)
-    For $i = 0 To UBound($g_aSkillCache) - 1
-        If Int($g_aSkillCache[$i][$SKILL_DEF_ID]) = Int($iSkillId) Then
-            Return $i
-        EndIf
-    Next
-
-    Return -1
+    $iSkillId = Int($iSkillId)
+    If $iSkillId < 0 Or $iSkillId >= UBound($g_aSkillIdToIndex) Then
+        Return -1
+    EndIf
+    Return Int($g_aSkillIdToIndex[$iSkillId])
 EndFunc
 
-Func Skills_GetById($iSkillId, ByRef $aSkillDef)
+Func Skills_GetCacheValueById($iSkillId, $iField, $vDefault = "")
     Local $iIndex = Skills_GetIndexById($iSkillId)
     If $iIndex < 0 Then
-        Return False
+        Return $vDefault
     EndIf
+    Return $g_aSkillCache[$iIndex][$iField]
+EndFunc
 
-    ReDim $aSkillDef[$SKILL_DEF_MAX]
-    For $i = 0 To $SKILL_DEF_MAX - 1
-        $aSkillDef[$i] = $g_aSkillCache[$iIndex][$i]
-    Next
-    Return True
+Func Skills_GetSkillTargetType($iSkillId)
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))
+EndFunc
+
+Func Skills_GetSkillLogicKey($iSkillId)
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_LOGIC_KEY, ""))
 EndFunc
 
 Func Skills_GetCooldownRemaining($iSkillId)
@@ -81,109 +156,41 @@ Func Skills_SetCooldownRemaining($iSkillId, $iCooldown)
     EndIf
 EndFunc
 
-Func Skills_GetTeacherSkillIdAtUnlockIndex($iIndex)
-    If $iIndex < 0 Or $iIndex >= UBound($g_aTeacherSkillLoadout) Then
-        Return -1
-    EndIf
-    Return Int($g_aTeacherSkillLoadout[$iIndex])
-EndFunc
-
 Func Skills_IsTeacherSkillIdAllowed($iSkillId)
-    For $i = 0 To UBound($g_aTeacherSkillLoadout) - 1
-        If Int($g_aTeacherSkillLoadout[$i]) = Int($iSkillId) Then
-            Return True
-        EndIf
-    Next
-    Return False
-EndFunc
-
-Func Skills_ResetUnlockedDefaults()
-    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
-        $g_aProfSkillUnlocked[$i] = 0
-    Next
-
-    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
-        If $i < UBound($g_aTeacherSkillLoadout) Then
-            $g_aProfSkillUnlocked[$i] = 1
-        EndIf
-    Next
+    Return Skills_IsUnlocked($iSkillId)
 EndFunc
 
 Func Skills_ListAvailableForCharacter($iCharacterType, ByRef $aSkillIds, $bUsableOnly = False)
     ReDim $aSkillIds[0]
-
     If $iCharacterType <> $SKILL_CHARACTER_TEACHER Then
         Return False
     EndIf
 
-    Local $iWrite = 0
-    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
-        If $g_aProfSkillUnlocked[$i] = 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iSkillId = Skills_GetTeacherSkillIdAtUnlockIndex($i)
-        If $iSkillId < 0 Or Skills_GetIndexById($iSkillId) < 0 Then
-            ContinueLoop
-        EndIf
-        If $bUsableOnly And Not Skills_CanUseSkillNow($iSkillId) Then
-            ContinueLoop
-        EndIf
-
-        ReDim $aSkillIds[$iWrite + 1]
-        $aSkillIds[$iWrite] = $iSkillId
-        $iWrite += 1
-    Next
-
-    Return ($iWrite > 0)
+    Return Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aSkillIds, $bUsableOnly)
 EndFunc
 
 Func Skills_CanUseSkillNow($iSkillId)
-    Local $aSkillDef[0]
-    If Not Skills_GetById($iSkillId, $aSkillDef) Then
-        Return False
-    EndIf
-
-    If Skills_GetCooldownRemaining($iSkillId) > 0 Then
-        Return False
-    EndIf
-
-    Return Skills_HasEnoughCost($aSkillDef[$SKILL_DEF_COST])
+    Local $iValidation = Skills_ValidateUse($iSkillId, -1, False)
+    Return ($iValidation = $SKILL_VALIDATE_OK Or $iValidation = $SKILL_VALIDATE_TARGET)
 EndFunc
 
 Func Skills_RollTurnHand()
     Local $aAvailableSkillIds[0]
-    Skills_ListAvailableForCharacter($SKILL_CHARACTER_TEACHER, $aAvailableSkillIds)
-
-    Local $aReadySkillIds[0]
-    Local $iReadyCount = 0
-    For $i = 0 To UBound($aAvailableSkillIds) - 1
-        If Skills_GetCooldownRemaining($aAvailableSkillIds[$i]) > 0 Then
-            ContinueLoop
-        EndIf
-
-        ReDim $aReadySkillIds[$iReadyCount + 1]
-        $aReadySkillIds[$iReadyCount] = $aAvailableSkillIds[$i]
-        $iReadyCount += 1
-    Next
+    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aAvailableSkillIds, True)
 
     For $i = 0 To UBound($g_aProfTurnSkills) - 1
         $g_aProfTurnSkills[$i] = -1
     Next
 
-    If UBound($aReadySkillIds) = 0 Then
+    If UBound($aAvailableSkillIds) = 0 Then
         $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+        Hud_ValidateSelection()
         Return
     EndIf
 
-    Local $iHandSize = $g_tScene[$SCENE_PROF_SKILL_COUNT]
-    If $iHandSize < 1 Then
-        $iHandSize = 1
-    ElseIf $iHandSize > UBound($g_aProfTurnSkills) Then
-        $iHandSize = UBound($g_aProfTurnSkills)
-    EndIf
+    Local $iHandSize = Skills_GetCurrentHandSize()
 
-    Local $aPool = $aReadySkillIds
+    Local $aPool = $aAvailableSkillIds
     For $i = 0 To $iHandSize - 1
         If UBound($aPool) = 0 Then
             ExitLoop
@@ -203,29 +210,20 @@ Func Skills_RollTurnHand()
 EndFunc
 
 Func Skills_EnsureTurnHand()
-    If $g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED] Then
+    If Scene_IsSchool() And $g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED] Then
         Skills_RollTurnHand()
     EndIf
 EndFunc
 
 Func Skills_EnsureTeacherState()
-    If UBound($g_aTeacherSkillLoadout) = 0 Then
-        $g_aTeacherSkillLoadout = SkillsModel_GetTeacherLoadout()
-    EndIf
-
-    Local $bHasUnlockedSkill = False
-    For $i = 0 To UBound($g_aProfSkillUnlocked) - 1
-        If $g_aProfSkillUnlocked[$i] <> 0 Then
-            $bHasUnlockedSkill = True
-            ExitLoop
-        EndIf
-    Next
-    If Not $bHasUnlockedSkill Then
-        Skills_ResetUnlockedDefaults()
-    EndIf
-
     Local $bNeedReroll = False
+    Local $iBaseHandSize = Skills_GetBaseHandSize()
     For $i = 0 To UBound($g_aProfTurnSkills) - 1
+        If $i >= $iBaseHandSize And $g_aProfTurnSkills[$i] >= 0 Then
+            $g_aProfTurnSkills[$i] = -1
+            $bNeedReroll = True
+            ContinueLoop
+        EndIf
         If $g_aProfTurnSkills[$i] < 0 Then
             ContinueLoop
         EndIf
@@ -235,29 +233,30 @@ Func Skills_EnsureTeacherState()
         EndIf
     Next
 
-    If $bNeedReroll Or ($g_aProfTurnSkills[0] < 0 And $g_aProfTurnSkills[1] < 0 And $g_aProfTurnSkills[2] < 0) Then
+    If Scene_IsSchool() And ($bNeedReroll Or Skills_AreAllTurnHandSlotsEmpty()) Then
         Skills_RollTurnHand()
     EndIf
 EndFunc
 
 Func Skills_GetHudSlotSkillId($iSlotIndex)
-    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aProfTurnSkills) Then
-        Return -1
+    If Not Scene_IsSchool() Then
+        Return Skills_GetOffClassSlotSkillId($iSlotIndex)
     EndIf
-    Return Int($g_aProfTurnSkills[$iSlotIndex])
+
+    Return Skills_GetSchoolVisibleSkillId($iSlotIndex)
 EndFunc
 
 Func Skills_GetHudSlotAsset($iSlotIndex)
+    If Skills_IsLockedPurchaseSlotIndex($iSlotIndex) Then
+        Return $ASSET_SKILL_LOCK
+    EndIf
+
     Local $iSkillId = Skills_GetHudSlotSkillId($iSlotIndex)
     If $iSkillId < 0 Then
         Return -1
     EndIf
 
-    Local $aSkillDef[0]
-    If Not Skills_GetById($iSkillId, $aSkillDef) Then
-        Return -1
-    EndIf
-    Return Int($aSkillDef[$SKILL_DEF_ICON_ASSET])
+    Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
 EndFunc
 
 Func Skills_HasEnoughCost($iCost)
@@ -271,15 +270,28 @@ Func Skills_HasEnoughCost($iCost)
 EndFunc
 
 Func Skills_IsStudentTargetRequired($iSkillId)
-    Local $aSkillDef[0]
-    If Not Skills_GetById($iSkillId, $aSkillDef) Then
-        Return False
-    EndIf
-    Return (Int($aSkillDef[$SKILL_DEF_TARGET_MODE]) = $SKILL_TARGET_STUDENT)
+    Return SkillsModel_TargetRequiresStudent(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))
+EndFunc
+
+Func Skills_IsTableTargetRequired($iSkillId)
+    Return (StringLower(String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))) = $SKILL_TARGET_TABLE)
+EndFunc
+
+Func Skills_IsRowTargetRequired($iSkillId)
+    Return (StringLower(String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))) = $SKILL_TARGET_ROW)
+EndFunc
+
+Func Skills_IsColumnTargetRequired($iSkillId)
+    Return (StringLower(String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))) = $SKILL_TARGET_COLUMN)
+EndFunc
+
+Func Skills_IsStudentClickTargetRequired($iSkillId)
+    Return (Skills_IsStudentTargetRequired($iSkillId) Or Skills_IsTableTargetRequired($iSkillId) Or _
+            Skills_IsRowTargetRequired($iSkillId) Or Skills_IsColumnTargetRequired($iSkillId))
 EndFunc
 
 Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
-    If Not Skills_IsStudentTargetRequired($iSkillId) Then
+    If Not Skills_IsStudentClickTargetRequired($iSkillId) Then
         Return ($iStudent < 0)
     EndIf
 
@@ -293,17 +305,39 @@ Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
         Return False
     EndIf
 
+    If Not Skills_IsTargetCompatibleWithActiveEvent($iSkillId, $iStudent) Then
+        Return False
+    EndIf
+    If Not Skills_IsTargetCompatibleWithSkillLogic($iSkillId, $iStudent) Then
+        Return False
+    EndIf
+
     Return True
 EndFunc
 
-Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1)
-    Local $aSkillDef[0]
-    If Not Skills_GetById($iSkillId, $aSkillDef) Then
+Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation = True)
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
         $g_sSkillsLastError = "Skill introuvable."
         Return $SKILL_VALIDATE_NOT_FOUND
     EndIf
 
-    If Not Skills_HasEnoughCost($aSkillDef[$SKILL_DEF_COST]) Then
+    If Not Skills_IsUnlocked($iSkillId) Then
+        $g_sSkillsLastError = "Skill verrouillee."
+        Return $SKILL_VALIDATE_LOCKED
+    EndIf
+
+    If Not Skills_MatchesCurrentContext($iSkillId) Then
+        $g_sSkillsLastError = "Skill indisponible dans ce contexte."
+        Return $SKILL_VALIDATE_CONTEXT
+    EndIf
+
+    If Not Skills_AreTriggersValidForCurrentContext($iSkillId) Then
+        $g_sSkillsLastError = "Trigger de skill indisponible."
+        Return $SKILL_VALIDATE_TRIGGER
+    EndIf
+
+    If Not Skills_HasEnoughCost($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
         $g_sSkillsLastError = "Cout insuffisant."
         Return $SKILL_VALIDATE_COST
     EndIf
@@ -318,7 +352,7 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1)
         Return $SKILL_VALIDATE_TARGET
     EndIf
 
-    If Int($aSkillDef[$SKILL_DEF_EFFECT_MODE]) = $SKILL_EFFECT_NONE Then
+    If $bRequireImplementation And Not Skills_IsRuntimeImplementedByIndex($iSkillIndex) Then
         $g_sSkillsLastError = "Effet de skill non implemente."
         Return $SKILL_VALIDATE_EFFECT
     EndIf
@@ -327,83 +361,35 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1)
     Return $SKILL_VALIDATE_OK
 EndFunc
 
-Func Skills_ApplyEffect(ByRef $aSkillDef, $iTargetStudent)
-    Local $iSkillId = Int($aSkillDef[$SKILL_DEF_ID])
-    Local $iPrimaryValue = SkillsModel_GetEffectPrimaryValue($iSkillId)
-    Local $iSecondaryValue = SkillsModel_GetEffectSecondaryValue($iSkillId)
-
-    Switch Int($aSkillDef[$SKILL_DEF_EFFECT_MODE])
-        Case $SKILL_EFFECT_DAMAGE_HP
-            Student_ApplyHpDelta($iTargetStudent, -$iPrimaryValue)
-            Return True
-
-        Case $SKILL_EFFECT_CLEAR_NEGATIVE_AND_BOREDOM
-            Student_ClearNegativeAndCriticalEffects($iTargetStudent)
-            Student_ApplyBoredomDelta($iTargetStudent, -$iPrimaryValue)
-            If $iSecondaryValue > 0 Then
-                Scene_AdjustProfHp($iSecondaryValue)
-            EndIf
-            Return True
-
-        Case $SKILL_EFFECT_CLEAR_BOREDOM_AND_DAMAGE_HP
-            Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-            If $iBoredomBefore > 0 Then
-                Student_ApplyBoredomDelta($iTargetStudent, -$iBoredomBefore)
-            EndIf
-            Student_ApplyHpDelta($iTargetStudent, -$iPrimaryValue)
-            Return True
-
-        Case $SKILL_EFFECT_DAMAGE_BOREDOM_AND_STATE
-            Student_ApplyBoredomDelta($iTargetStudent, -$iPrimaryValue)
-            If $iSecondaryValue > 0 Then
-                State_AddActiveState($iTargetStudent, $iSecondaryValue)
-            EndIf
-            Return True
-
-        Case $SKILL_EFFECT_DAMAGE_HP_AND_HEAL_TEACHER
-            Local $iHpBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-            Student_ApplyHpDelta($iTargetStudent, -$iPrimaryValue)
-            Local $iHpLost = $iHpBefore - Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-            If $iHpLost > 0 Then
-                Scene_AdjustProfHp($iHpLost)
-            EndIf
-            Return True
-    EndSwitch
-
-    Return False
-EndFunc
-
 Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
-    Local $iValidation = Skills_ValidateUse($iSkillId, $iTargetStudent)
+    Local $iValidation = Skills_ValidateUse($iSkillId, $iTargetStudent, True)
     If $iValidation <> $SKILL_VALIDATE_OK Then
         Return False
     EndIf
 
-    Local $aSkillDef[0]
-    If Not Skills_GetById($iSkillId, $aSkillDef) Then
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
         Return False
     EndIf
 
-    If Not Skills_ApplyEffect($aSkillDef, $iTargetStudent) Then
-        $g_sSkillsLastError = "Effet de skill non applique."
+    If Not Skills_ApplySkillByIndex($iSkillIndex, $iTargetStudent) Then
+        If $g_sSkillsLastError = "" Then
+            $g_sSkillsLastError = "Effet de skill non applique."
+        EndIf
         Return False
     EndIf
 
-    If Int($aSkillDef[$SKILL_DEF_CD]) > 0 Then
-        Skills_SetCooldownRemaining($iSkillId, $aSkillDef[$SKILL_DEF_CD])
-    EndIf
-
-    Hud_ClearSelection()
-    If SkillsModel_ShouldEndTurn($aSkillDef[$SKILL_DEF_COST]) Then
-        Scene_AdjustTurnElapsed($aSkillDef[$SKILL_DEF_COST])
-    EndIf
-    Return True
+    Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
 EndFunc
 
 Func Skills_OnTurnAdvance($iTurnDelta)
     $iTurnDelta = Int($iTurnDelta)
     If $iTurnDelta <= 0 Then
         Return
+    EndIf
+
+    If $g_iProfSkillTempBonus <> 0 Then
+        $g_iProfSkillTempBonus = 0
     EndIf
 
     For $i = 0 To UBound($g_aSkillRuntime) - 1
@@ -416,17 +402,39 @@ Func Skills_OnTurnAdvance($iTurnDelta)
             $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] = 0
         EndIf
     Next
+
+    If $g_iSkillsActiveEventTurnsRemaining > 0 Then
+        $g_iSkillsActiveEventTurnsRemaining -= $iTurnDelta
+        If $g_iSkillsActiveEventTurnsRemaining <= 0 Then
+            Skills_ClearEventTrigger()
+        EndIf
+    EndIf
+
+    Skills_EnsureActiveEventIsValid()
 EndFunc
 
 Func Skills_GetHudCacheKey()
+    Skills_RefreshVisibilityCache()
+
     Local $sKey = Save_JoinIntList($g_aProfTurnSkills) & "|"
+    $sKey &= Skills_GetCurrentContext() & "|"
+    $sKey &= Int(Skills_GetBaseHandSize()) & ":" & Int($g_iProfSkillTempBonus) & ":" & Int(Skills_GetCurrentHandSize()) & "|"
+    $sKey &= $g_sSkillsActiveEventTrigger & ":" & Int($g_iSkillsActiveEventTurnsRemaining) & ":" & Int($g_iSkillsActiveEventStudent) & "|"
     For $i = 0 To UBound($g_aSkillRuntime) - 1
         $sKey &= Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_ID]) & ":" & Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN]) & ","
     Next
+    $sKey &= "|" & Save_JoinIntList($g_aSkillsCachedSchoolVisible) & "|"
+    $sKey &= Save_JoinIntList($g_aSkillsCachedHudActions) & "|"
+    $sKey &= Int($g_iSkillsCachedHudAddSkill) & "|"
+    $sKey &= Save_JoinIntList($g_aSkillsCachedOffClassSkills)
     Return $sKey
 EndFunc
 
 Func Skills_IsHudSlotUsable($iSlotIndex)
+    If Skills_IsLockedPurchaseSlotIndex($iSlotIndex) Then
+        Return True
+    EndIf
+
     Local $iSkillId = Skills_GetHudSlotSkillId($iSlotIndex)
     If $iSkillId < 0 Then
         Return False
@@ -435,7 +443,7 @@ Func Skills_IsHudSlotUsable($iSlotIndex)
 EndFunc
 
 Func Skills_IsSelectedHudSkillAwaitingStudentTarget()
-    If $g_iHudSelectedType <> $HUD_SLOT_SKILL Or Scene_IsStaffRoom() Then
+    If $g_iHudSelectedType <> $HUD_SLOT_SKILL Then
         Return False
     EndIf
 
@@ -444,7 +452,185 @@ Func Skills_IsSelectedHudSkillAwaitingStudentTarget()
         Return False
     EndIf
 
-    Return Skills_IsStudentTargetRequired($iSkillId)
+    Return Skills_IsStudentClickTargetRequired($iSkillId)
+EndFunc
+
+Func Skills_GetHudActionSlotSkillId($iSlotIndex)
+    Skills_RefreshVisibilityCache()
+
+    If Not Scene_IsSchool() Then
+        Return -1
+    EndIf
+
+    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aSkillsCachedHudActions) Then
+        Return -1
+    EndIf
+
+    Return Int($g_aSkillsCachedHudActions[$iSlotIndex])
+EndFunc
+
+Func Skills_GetHudActionSlotAsset($iSlotIndex)
+    Local $iSkillId = Skills_GetHudActionSlotSkillId($iSlotIndex)
+    If $iSkillId < 0 Then
+        Return -1
+    EndIf
+
+    Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
+EndFunc
+
+Func Skills_GetHudAddSlotSkillId()
+    Skills_RefreshVisibilityCache()
+
+    If Not Scene_IsSchool() Then
+        Return -1
+    EndIf
+
+    Return Int($g_iSkillsCachedHudAddSkill)
+EndFunc
+
+Func Skills_IsHudActionSlotUsable($iSlotIndex)
+    Local $iSkillId = Skills_GetHudActionSlotSkillId($iSlotIndex)
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Local $iValidation = Skills_ValidateUse($iSkillId, -1, True)
+    Return ($iValidation = $SKILL_VALIDATE_OK Or _
+            $iValidation = $SKILL_VALIDATE_TARGET)
+EndFunc
+
+Func Skills_IsHudAddSlotUsable()
+    Local $iSkillId = Skills_GetHudAddSlotSkillId()
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return (Skills_ValidateUse($iSkillId, -1, True) = $SKILL_VALIDATE_OK)
+EndFunc
+
+Func Skills_TryUseHudAddSlot()
+    Local $iSkillId = Skills_GetHudAddSlotSkillId()
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return Skills_UseSkill($iSkillId, -1)
+EndFunc
+
+Func Skills_GetSelectedHudActionSkillId()
+    If $g_iHudSelectedType <> $HUD_SLOT_ACTION Then
+        Return -1
+    EndIf
+
+    Return Skills_GetHudActionSlotSkillId($g_iHudSelectedIndex)
+EndFunc
+
+Func Skills_IsSelectedHudActionSkillAwaitingStudentTarget()
+    Local $iSkillId = Skills_GetSelectedHudActionSkillId()
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return Skills_IsStudentClickTargetRequired($iSkillId)
+EndFunc
+
+Func Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget()
+    Local $iSkillId = Skills_GetSelectedHudActionSkillId()
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return (StringLower(String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))) = $SKILL_TARGET_STUDENT_PAIR)
+EndFunc
+
+Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
+    Local $iSkillId = Skills_GetSelectedHudActionSkillId()
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Then
+        Return Skills_UseSkill($iSkillId, $iStudent)
+    EndIf
+
+    If Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
+        If $iSourceStudent < 0 Or $iSourceStudent = $iStudent Then
+            Return Student_ToggleActiveGlowSelection($iStudent)
+        EndIf
+
+        Return Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iStudent)
+    EndIf
+
+    Return False
+EndFunc
+
+Func Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
+    If Not Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        Return False
+    EndIf
+
+    Local $iSkillId = Skills_GetSelectedHudActionSkillId()
+    Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
+    If $iSkillId < 0 Or $iSourceStudent < 0 Then
+        Return False
+    EndIf
+
+    Return Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
+EndFunc
+
+Func Skills_TryUseHudActionSlot($iSlotIndex)
+    Local $iSkillId = Skills_GetHudActionSlotSkillId($iSlotIndex)
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    If Skills_IsStudentClickTargetRequired($iSkillId) Or _
+            SkillsModel_TargetRequiresTwoStudents(Skills_GetSkillTargetType($iSkillId)) Then
+        Return False
+    EndIf
+
+    Return Skills_UseSkill($iSkillId, -1)
+EndFunc
+
+Func Skills_IsAssistantSlotClickTargetRequired($iSkillId)
+    Return (StringLower(String(Skills_GetSkillLogicKey($iSkillId))) = "offclass_choose_assistants")
+EndFunc
+
+Func Skills_IsSelectedHudSkillAwaitingAssistantSlot()
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+    If $g_iHudSelectedType <> $HUD_SLOT_SKILL Then
+        Return False
+    EndIf
+
+    Local $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return Skills_IsAssistantSlotClickTargetRequired($iSkillId)
+EndFunc
+
+Func Skills_UseSelectedHudSkillOnAssistantSlot($iSlotIndex)
+    If Not Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
+        Return False
+    EndIf
+    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
+        $g_sSkillsLastError = "Assistant indisponible."
+        Return False
+    EndIf
+
+    Local $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    $g_iSkillsPendingAssistantSlot = Int($iSlotIndex)
+    Local $bOk = Skills_UseSkill($iSkillId, -1)
+    $g_iSkillsPendingAssistantSlot = -1
+    Return $bOk
 EndFunc
 
 Func Skills_UseSelectedHudSkillOnStudent($iStudent)
@@ -461,14 +647,2310 @@ Func Skills_UseSelectedHudSkillOnStudent($iStudent)
 EndFunc
 
 Func Skills_TryUseHudSlot($iSlotIndex)
+    If Skills_IsLockedPurchaseSlotIndex($iSlotIndex) Then
+        Return Skills_HandleLockedPurchaseSlot()
+    EndIf
+
     Local $iSkillId = Skills_GetHudSlotSkillId($iSlotIndex)
     If $iSkillId < 0 Then
         Return False
     EndIf
 
-    If Skills_IsStudentTargetRequired($iSkillId) Then
+    If Skills_IsStudentClickTargetRequired($iSkillId) Then
         Return False
     EndIf
 
     Return Skills_UseSkill($iSkillId, -1)
+EndFunc
+
+Func Skills_SetEventTrigger($sTriggerKey, $iTurnsRemaining = 1)
+    $g_sSkillsActiveEventTrigger = String($sTriggerKey)
+    $g_iSkillsActiveEventTurnsRemaining = Int($iTurnsRemaining)
+    $g_iSkillsActiveEventStudent = -1
+    If $g_iSkillsActiveEventTurnsRemaining < 0 Then
+        $g_iSkillsActiveEventTurnsRemaining = 0
+    EndIf
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_SetEventTriggerForStudent($sTriggerKey, $iStudent, $iTurnsRemaining = 1)
+    Skills_SetEventTrigger($sTriggerKey, $iTurnsRemaining)
+    $g_iSkillsActiveEventStudent = Int($iStudent)
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_ClearEventTrigger()
+    $g_sSkillsActiveEventTrigger = ""
+    $g_iSkillsActiveEventTurnsRemaining = 0
+    $g_iSkillsActiveEventStudent = -1
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_InvalidateVisibilityCache()
+    $g_sSkillsVisibilityCacheKey = ""
+EndFunc
+
+Func Skills_HasActiveEventTrigger()
+    Return Skills_EnsureActiveEventIsValid()
+EndFunc
+
+Func Skills_GetActiveEventTrigger()
+    If Not Skills_EnsureActiveEventIsValid() Then
+        Return ""
+    EndIf
+    Return String($g_sSkillsActiveEventTrigger)
+EndFunc
+
+Func Skills_GetActiveEventStudent()
+    If Not Skills_EnsureActiveEventIsValid() Then
+        Return -1
+    EndIf
+    Return Int($g_iSkillsActiveEventStudent)
+EndFunc
+
+Func Skills_QueueTeacherTurnEventForStudent($sTriggerKey, $iStudent, $iTeacherTurnsAvailable = 1)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iStudent) Then
+        Return False
+    EndIf
+    If Skills_HasActiveEventTrigger() Then
+        Return False
+    EndIf
+
+    Local $iStoredTurns = Int($iTeacherTurnsAvailable)
+    If $iStoredTurns < 1 Then
+        $iStoredTurns = 1
+    EndIf
+
+    ; Events are emitted during turn advance before Skills_OnTurnAdvance consumes one turn.
+    Skills_SetEventTriggerForStudent($sTriggerKey, $iStudent, $iStoredTurns + 1)
+    Return True
+EndFunc
+
+Func Skills_DoesEventRequireActiveStudent($sTriggerKey)
+    Switch StringLower(String($sTriggerKey))
+        Case "student_hand_raised", "student_answer_requested"
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
+Func Skills_EnsureActiveEventIsValid()
+    If $g_sSkillsActiveEventTrigger = "" Or $g_iSkillsActiveEventTurnsRemaining <= 0 Then
+        If $g_sSkillsActiveEventTrigger <> "" Or $g_iSkillsActiveEventTurnsRemaining <> 0 Or $g_iSkillsActiveEventStudent <> -1 Then
+            Skills_ClearEventTrigger()
+        EndIf
+        Return False
+    EndIf
+
+    If Skills_DoesEventRequireActiveStudent($g_sSkillsActiveEventTrigger) Then
+        If $g_iSkillsActiveEventStudent < 0 Or $g_iSkillsActiveEventStudent >= UBound($g_aStudents) Then
+            Skills_ClearEventTrigger()
+            Return False
+        EndIf
+        If Not State_IsStudentActive($g_iSkillsActiveEventStudent) Then
+            Skills_ClearEventTrigger()
+            Return False
+        EndIf
+    EndIf
+
+    Return True
+EndFunc
+
+Func Skills_GetCurrentContext()
+    If Scene_IsSchool() Then
+        Return $SKILL_CONTEXT_IN_CLASS
+    EndIf
+    If Scene_IsStaffRoom() Then
+        Return $SKILL_CONTEXT_TEACHER_LOUNGE
+    EndIf
+    Return $SKILL_CONTEXT_HOME
+EndFunc
+
+Func Skills_GetOffClassSlotSkillId($iSlotIndex)
+    Skills_RefreshVisibilityCache()
+
+    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aSkillsCachedOffClassSkills) Then
+        Return -1
+    EndIf
+    Return Int($g_aSkillsCachedOffClassSkills[$iSlotIndex])
+EndFunc
+
+Func Skills_GetSchoolVisibleSkillCount()
+    Skills_RefreshVisibilityCache()
+    Local $iCount = UBound($g_aSkillsCachedSchoolVisible)
+    If Skills_HasLockedPurchaseSlot() Then
+        $iCount += 1
+    EndIf
+    Return $iCount
+EndFunc
+
+Func Skills_GetSchoolVisibleSkillId($iSlotIndex)
+    Skills_RefreshVisibilityCache()
+
+    If Skills_HasLockedPurchaseSlot() Then
+        If $iSlotIndex = 0 Then
+            Return 74
+        EndIf
+        $iSlotIndex -= 1
+    EndIf
+
+    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aSkillsCachedSchoolVisible) Then
+        Return -1
+    EndIf
+    Return Int($g_aSkillsCachedSchoolVisible[$iSlotIndex])
+EndFunc
+
+Func Skills_GetSchoolVisibleSkillIds(ByRef $aSkillIds)
+    Skills_RefreshVisibilityCache()
+    Local $iOffset = 0
+    Local $iCount = UBound($g_aSkillsCachedSchoolVisible)
+    If Skills_HasLockedPurchaseSlot() Then
+        $iCount += 1
+        $iOffset = 1
+    EndIf
+    ReDim $aSkillIds[$iCount]
+    If $iOffset > 0 Then
+        $aSkillIds[0] = 74
+    EndIf
+    For $i = 0 To UBound($g_aSkillsCachedSchoolVisible) - 1
+        $aSkillIds[$i + $iOffset] = $g_aSkillsCachedSchoolVisible[$i]
+    Next
+    Return (UBound($aSkillIds) > 0)
+EndFunc
+
+Func Skills_CollectHudActionSkillIds(ByRef $aSkillIds)
+    ReDim $aSkillIds[0]
+    Local $aCandidates[0]
+    If Not Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_COURSE_ACTIONS, $aCandidates, False) Then
+        Return False
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($aCandidates) - 1
+        Local $iSkillId = Int($aCandidates[$i])
+        Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+        If $iSkillIndex < 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
+        If $sLogicKey = "select_favorite" Then
+            Local $iFavoriteSkillId = Skills_GetFavoriteGrantedSkillId()
+            If $iFavoriteSkillId >= 0 Then
+                $iSkillId = $iFavoriteSkillId
+                $iSkillIndex = Skills_GetIndexById($iSkillId)
+                If $iSkillIndex < 0 Then
+                    ContinueLoop
+                EndIf
+                $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
+            EndIf
+        EndIf
+
+        If $sLogicKey = "more_choices" Or $sLogicKey = "buy" Or $sLogicKey = "use_item_menu" Then
+            ContinueLoop
+        EndIf
+        If Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID]) < 0 Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsRuntimeImplementedByIndex($iSkillIndex) Then
+            ContinueLoop
+        EndIf
+        If Skills_ContainsSkillId($aSkillIds, $iSkillId) Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aSkillIds[$iWrite + 1]
+        $aSkillIds[$iWrite] = $iSkillId
+        $iWrite += 1
+        If $iWrite >= 2 Then
+            ExitLoop
+        EndIf
+    Next
+
+    Return ($iWrite > 0)
+EndFunc
+
+Func Skills_RefreshVisibilityCache()
+    Local $sCacheKey = Skills_BuildVisibilityCacheKey()
+    If $sCacheKey = $g_sSkillsVisibilityCacheKey Then
+        Return
+    EndIf
+
+    ReDim $g_aSkillsCachedSchoolVisible[0]
+    ReDim $g_aSkillsCachedHudActions[0]
+    ReDim $g_aSkillsCachedOffClassSkills[0]
+    $g_iSkillsCachedHudAddSkill = -1
+
+    If Scene_IsSchool() Then
+        Skills_RebuildSchoolVisibilityCache()
+        Skills_CollectHudActionSkillIds($g_aSkillsCachedHudActions)
+        $g_iSkillsCachedHudAddSkill = Skills_FindMoreChoicesSkillId()
+    Else
+        Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_OFFCLASS_SKILLS, $g_aSkillsCachedOffClassSkills, False)
+    EndIf
+
+    $g_sSkillsVisibilityCacheKey = $sCacheKey
+EndFunc
+
+Func Skills_BuildVisibilityCacheKey()
+    Skills_EnsureActiveEventIsValid()
+
+    Local $sKey = Skills_GetCurrentContext() & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_LEVEL]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & "|"
+    $sKey &= Int($g_tScene[$SCENE_TURN_ELAPSED]) & ":" & Int($g_tScene[$SCENE_TURN_MAX]) & "|"
+    $sKey &= Int(Skills_GetBaseHandSize()) & ":" & Int($g_iProfSkillTempBonus) & ":" & Int(Skills_GetCurrentHandSize()) & "|"
+    $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
+    $sKey &= Int(Scene_GetProfItemCount(0)) & ":" & Int(Scene_GetProfItemCount(1)) & ":" & Int(Scene_GetProfItemCount(2)) & "|"
+    $sKey &= Int(Skills_GetFavoriteStudentIndex()) & ":" & Int(Skills_GetFavoriteGrantedSkillId()) & "|"
+    $sKey &= StringLower($g_sSkillsActiveEventTrigger) & ":" & Int($g_iSkillsActiveEventTurnsRemaining) & ":" & Int($g_iSkillsActiveEventStudent) & "|"
+    For $i = 0 To UBound($g_aSkillRuntime) - 1
+        $sKey &= Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_ID]) & ":" & Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN]) & ","
+    Next
+    Return $sKey
+EndFunc
+
+Func Skills_RebuildSchoolVisibilityCache()
+    Local $aEventSkillIds[0]
+    Local $aRandomSkillIds[0]
+    Local $iWrite = 0
+    Local $iMaxSlots = UBound($g_aProfTurnSkills)
+
+    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_EVENT, $SKILL_MODE_EVENT_TRIGGERED, $SKILL_SLOT_GROUP_EVENT_ACTIONS, $aEventSkillIds, True)
+    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aRandomSkillIds, False)
+
+    For $i = 0 To UBound($aEventSkillIds) - 1
+        If $iWrite >= $iMaxSlots Then
+            ExitLoop
+        EndIf
+        ReDim $g_aSkillsCachedSchoolVisible[$iWrite + 1]
+        $g_aSkillsCachedSchoolVisible[$iWrite] = $aEventSkillIds[$i]
+        $iWrite += 1
+    Next
+
+    For $i = 0 To UBound($g_aProfTurnSkills) - 1
+        If $iWrite >= $iMaxSlots Then
+            ExitLoop
+        EndIf
+        Local $iSkillId = Int($g_aProfTurnSkills[$i])
+        If $iSkillId < 0 Then
+            ContinueLoop
+        EndIf
+        If Not Skills_ContainsSkillId($aRandomSkillIds, $iSkillId) Then
+            ContinueLoop
+        EndIf
+        ReDim $g_aSkillsCachedSchoolVisible[$iWrite + 1]
+        $g_aSkillsCachedSchoolVisible[$iWrite] = $iSkillId
+        $iWrite += 1
+    Next
+EndFunc
+
+Func Skills_FindMoreChoicesSkillId()
+    Local $aSkillIds[0]
+    If Not Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_COURSE_ACTIONS, $aSkillIds, False) Then
+        Return -1
+    EndIf
+
+    For $i = 0 To UBound($aSkillIds) - 1
+        Local $iSkillIndex = Skills_GetIndexById($aSkillIds[$i])
+        If $iSkillIndex < 0 Then
+            ContinueLoop
+        EndIf
+        If StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY])) = "more_choices" And Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID]) >= 0 Then
+            Return Int($aSkillIds[$i])
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func Skills_CollectSkillIdsByAvailability($sContext, $sMode, $sSlotGroup, ByRef $aSkillIds, $bUsableOnly = False)
+    ReDim $aSkillIds[0]
+    Local $iExcludedRandomSkillId = -1
+    If $sContext = $SKILL_CONTEXT_IN_CLASS And $sMode = $SKILL_MODE_RANDOM_HAND And $sSlotGroup = $SKILL_SLOT_GROUP_COURSE_SKILLS Then
+        $iExcludedRandomSkillId = Skills_GetFavoriteGrantedSkillId()
+    EndIf
+
+    Local $aCandidates[0]
+    If Skills_TryGetStaticAvailabilityCandidates($sContext, $sMode, $sSlotGroup, $aCandidates) Then
+        For $i = 0 To UBound($aCandidates) - 1
+            Local $iSkillId = Int($aCandidates[$i])
+            If $iExcludedRandomSkillId >= 0 And $iSkillId = $iExcludedRandomSkillId Then
+                ContinueLoop
+            EndIf
+            If Skills_GetIndexById($iSkillId) < 0 Then
+                ContinueLoop
+            EndIf
+            If Not Skills_IsUnlocked($iSkillId) Then
+                ContinueLoop
+            EndIf
+            If Not Skills_IsAvailabilityResolvedForSkill($iSkillId, $sContext, $sMode, $sSlotGroup) Then
+                ContinueLoop
+            EndIf
+            If $bUsableOnly And Not Skills_IsSkillUsableForListing($iSkillId) Then
+                ContinueLoop
+            EndIf
+
+            Local $iCount = UBound($aSkillIds)
+            ReDim $aSkillIds[$iCount + 1]
+            $aSkillIds[$iCount] = $iSkillId
+        Next
+        Return (UBound($aSkillIds) > 0)
+    EndIf
+
+    Local $aPriorities[0]
+    For $i = 0 To UBound($g_aSkillAvailability) - 1
+        If Int($g_aSkillAvailability[$i][$SKILL_AVAIL_ENABLED]) = 0 Then
+            ContinueLoop
+        EndIf
+        If $sContext <> "" And $g_aSkillAvailability[$i][$SKILL_AVAIL_CONTEXT] <> $sContext Then
+            ContinueLoop
+        EndIf
+        If $sMode <> "" And $g_aSkillAvailability[$i][$SKILL_AVAIL_MODE] <> $sMode Then
+            ContinueLoop
+        EndIf
+        If $sSlotGroup <> "" And $g_aSkillAvailability[$i][$SKILL_AVAIL_SLOT_GROUP] <> $sSlotGroup Then
+            ContinueLoop
+        EndIf
+
+        Local $iSkillId = Int($g_aSkillAvailability[$i][$SKILL_AVAIL_SKILL_ID])
+        If $iExcludedRandomSkillId >= 0 And $iSkillId = $iExcludedRandomSkillId Then
+            ContinueLoop
+        EndIf
+        If Skills_GetIndexById($iSkillId) < 0 Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsUnlocked($iSkillId) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsAvailabilityConditionMet($g_aSkillAvailability[$i][$SKILL_AVAIL_CONDITION_KEY], $iSkillId) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsAvailabilityTriggerMet($g_aSkillAvailability[$i][$SKILL_AVAIL_TRIGGER_KEY], $iSkillId) Then
+            ContinueLoop
+        EndIf
+        If $bUsableOnly And Not Skills_IsSkillUsableForListing($iSkillId) Then
+            ContinueLoop
+        EndIf
+
+        Skills_InsertSkillIdByPriority($aSkillIds, $aPriorities, $iSkillId, Int($g_aSkillAvailability[$i][$SKILL_AVAIL_PRIORITY]))
+    Next
+
+    Return (UBound($aSkillIds) > 0)
+EndFunc
+
+Func Skills_BuildStaticIndexes()
+    Local $iMaxSkillId = -1
+    For $i = 0 To UBound($g_aSkillCache) - 1
+        If Int($g_aSkillCache[$i][$SKILL_DEF_ID]) > $iMaxSkillId Then
+            $iMaxSkillId = Int($g_aSkillCache[$i][$SKILL_DEF_ID])
+        EndIf
+    Next
+
+    If $iMaxSkillId < 0 Then
+        ReDim $g_aSkillIdToIndex[0]
+        ReDim $g_aSkillAvailabilityStart[0]
+        ReDim $g_aSkillAvailabilityCount[0]
+        ReDim $g_aSkillUnlockStart[0]
+        ReDim $g_aSkillUnlockCount[0]
+        ReDim $g_aSkillEffectStart[0]
+        ReDim $g_aSkillEffectCount[0]
+    Else
+        ReDim $g_aSkillIdToIndex[$iMaxSkillId + 1]
+        ReDim $g_aSkillAvailabilityStart[$iMaxSkillId + 1]
+        ReDim $g_aSkillAvailabilityCount[$iMaxSkillId + 1]
+        ReDim $g_aSkillUnlockStart[$iMaxSkillId + 1]
+        ReDim $g_aSkillUnlockCount[$iMaxSkillId + 1]
+        ReDim $g_aSkillEffectStart[$iMaxSkillId + 1]
+        ReDim $g_aSkillEffectCount[$iMaxSkillId + 1]
+        For $i = 0 To UBound($g_aSkillIdToIndex) - 1
+            $g_aSkillIdToIndex[$i] = -1
+            $g_aSkillAvailabilityStart[$i] = -1
+            $g_aSkillAvailabilityCount[$i] = 0
+            $g_aSkillUnlockStart[$i] = -1
+            $g_aSkillUnlockCount[$i] = 0
+            $g_aSkillEffectStart[$i] = -1
+            $g_aSkillEffectCount[$i] = 0
+        Next
+        For $i = 0 To UBound($g_aSkillCache) - 1
+            $g_aSkillIdToIndex[Int($g_aSkillCache[$i][$SKILL_DEF_ID])] = $i
+        Next
+    EndIf
+
+    Skills_BuildSkillRowIndex($g_aSkillAvailability, $SKILL_AVAIL_SKILL_ID, $g_aSkillAvailabilityStart, $g_aSkillAvailabilityCount)
+    Skills_BuildSkillRowIndex($g_aSkillUnlocks, $SKILL_UNLOCK_SKILL_ID, $g_aSkillUnlockStart, $g_aSkillUnlockCount)
+    Skills_BuildSkillRowIndex($g_aSkillEffects, $SKILL_EFFECT_SKILL_ID, $g_aSkillEffectStart, $g_aSkillEffectCount)
+
+    ReDim $g_aSkillAvailCourseSkills[0]
+    ReDim $g_aSkillAvailCourseActions[0]
+    ReDim $g_aSkillAvailEventActions[0]
+    ReDim $g_aSkillAvailFavoriteActions[0]
+    ReDim $g_aSkillAvailTeacherLounge[0]
+    ReDim $g_aSkillAvailHome[0]
+
+    Local $aPriorCourseSkills[0]
+    Local $aPriorCourseActions[0]
+    Local $aPriorEventActions[0]
+    Local $aPriorFavoriteActions[0]
+    Local $aPriorTeacherLounge[0]
+    Local $aPriorHome[0]
+
+    For $i = 0 To UBound($g_aSkillAvailability) - 1
+        If Int($g_aSkillAvailability[$i][$SKILL_AVAIL_ENABLED]) = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iSkillId = Int($g_aSkillAvailability[$i][$SKILL_AVAIL_SKILL_ID])
+        Local $iPriority = Int($g_aSkillAvailability[$i][$SKILL_AVAIL_PRIORITY])
+        Local $sContext = $g_aSkillAvailability[$i][$SKILL_AVAIL_CONTEXT]
+        Local $sMode = $g_aSkillAvailability[$i][$SKILL_AVAIL_MODE]
+        Local $sSlotGroup = $g_aSkillAvailability[$i][$SKILL_AVAIL_SLOT_GROUP]
+
+        If $sContext = $SKILL_CONTEXT_IN_CLASS And $sMode = $SKILL_MODE_RANDOM_HAND And $sSlotGroup = $SKILL_SLOT_GROUP_COURSE_SKILLS Then
+            Skills_InsertSkillIdByPriority($g_aSkillAvailCourseSkills, $aPriorCourseSkills, $iSkillId, $iPriority)
+        ElseIf $sContext = $SKILL_CONTEXT_IN_CLASS And $sMode = $SKILL_MODE_FIXED_EVERY_TURN And $sSlotGroup = $SKILL_SLOT_GROUP_COURSE_ACTIONS Then
+            Skills_InsertSkillIdByPriority($g_aSkillAvailCourseActions, $aPriorCourseActions, $iSkillId, $iPriority)
+        ElseIf $sContext = $SKILL_CONTEXT_EVENT And $sMode = $SKILL_MODE_EVENT_TRIGGERED And $sSlotGroup = $SKILL_SLOT_GROUP_EVENT_ACTIONS Then
+            Skills_InsertSkillIdByPriority($g_aSkillAvailEventActions, $aPriorEventActions, $iSkillId, $iPriority)
+        ElseIf $sContext = $SKILL_CONTEXT_IN_CLASS And $sMode = $SKILL_MODE_FAVORITE_GRANTED And $sSlotGroup = $SKILL_SLOT_GROUP_FAVORITE_ACTIONS Then
+            Skills_InsertSkillIdByPriority($g_aSkillAvailFavoriteActions, $aPriorFavoriteActions, $iSkillId, $iPriority)
+        ElseIf $sContext = $SKILL_CONTEXT_TEACHER_LOUNGE And $sMode = $SKILL_MODE_FIXED_EVERY_TURN And $sSlotGroup = $SKILL_SLOT_GROUP_OFFCLASS_SKILLS Then
+            Skills_InsertSkillIdByPriority($g_aSkillAvailTeacherLounge, $aPriorTeacherLounge, $iSkillId, $iPriority)
+        ElseIf $sContext = $SKILL_CONTEXT_HOME And $sMode = $SKILL_MODE_FIXED_EVERY_TURN And $sSlotGroup = $SKILL_SLOT_GROUP_OFFCLASS_SKILLS Then
+            Skills_InsertSkillIdByPriority($g_aSkillAvailHome, $aPriorHome, $iSkillId, $iPriority)
+        EndIf
+    Next
+EndFunc
+
+Func Skills_BuildSkillRowIndex(ByRef $aRows, $iSkillIdColumn, ByRef $aStartIndex, ByRef $aCountIndex)
+    For $i = 0 To UBound($aRows) - 1
+        Local $iSkillId = Int($aRows[$i][$iSkillIdColumn])
+        If $iSkillId < 0 Or $iSkillId >= UBound($aStartIndex) Then
+            ContinueLoop
+        EndIf
+        If Int($aStartIndex[$iSkillId]) < 0 Then
+            $aStartIndex[$iSkillId] = $i
+        EndIf
+        $aCountIndex[$iSkillId] += 1
+    Next
+EndFunc
+
+Func Skills_TryGetStaticAvailabilityCandidates($sContext, $sMode, $sSlotGroup, ByRef $aSkillIds)
+    If $sContext = $SKILL_CONTEXT_IN_CLASS And $sMode = $SKILL_MODE_RANDOM_HAND And $sSlotGroup = $SKILL_SLOT_GROUP_COURSE_SKILLS Then
+        Return Skills_CopyIntArray($g_aSkillAvailCourseSkills, $aSkillIds)
+    EndIf
+    If $sContext = $SKILL_CONTEXT_IN_CLASS And $sMode = $SKILL_MODE_FIXED_EVERY_TURN And $sSlotGroup = $SKILL_SLOT_GROUP_COURSE_ACTIONS Then
+        Return Skills_CopyIntArray($g_aSkillAvailCourseActions, $aSkillIds)
+    EndIf
+    If $sContext = $SKILL_CONTEXT_EVENT And $sMode = $SKILL_MODE_EVENT_TRIGGERED And $sSlotGroup = $SKILL_SLOT_GROUP_EVENT_ACTIONS Then
+        Return Skills_CopyIntArray($g_aSkillAvailEventActions, $aSkillIds)
+    EndIf
+    If $sContext = $SKILL_CONTEXT_IN_CLASS And $sMode = $SKILL_MODE_FAVORITE_GRANTED And $sSlotGroup = $SKILL_SLOT_GROUP_FAVORITE_ACTIONS Then
+        Return Skills_CopyIntArray($g_aSkillAvailFavoriteActions, $aSkillIds)
+    EndIf
+    If $sContext = $SKILL_CONTEXT_TEACHER_LOUNGE And $sMode = $SKILL_MODE_FIXED_EVERY_TURN And $sSlotGroup = $SKILL_SLOT_GROUP_OFFCLASS_SKILLS Then
+        Return Skills_CopyIntArray($g_aSkillAvailTeacherLounge, $aSkillIds)
+    EndIf
+    If $sContext = $SKILL_CONTEXT_HOME And $sMode = $SKILL_MODE_FIXED_EVERY_TURN And $sSlotGroup = $SKILL_SLOT_GROUP_OFFCLASS_SKILLS Then
+        Return Skills_CopyIntArray($g_aSkillAvailHome, $aSkillIds)
+    EndIf
+
+    ReDim $aSkillIds[0]
+    Return False
+EndFunc
+
+Func Skills_CopyIntArray(ByRef $aSource, ByRef $aTarget)
+    ReDim $aTarget[UBound($aSource)]
+    For $i = 0 To UBound($aSource) - 1
+        $aTarget[$i] = $aSource[$i]
+    Next
+    Return (UBound($aTarget) > 0)
+EndFunc
+
+Func Skills_IsAvailabilityResolvedForSkill($iSkillId, $sContext, $sMode, $sSlotGroup)
+    Local $iStart = Skills_GetIndexedRowStart($g_aSkillAvailabilityStart, $iSkillId)
+    Local $iCount = Skills_GetIndexedRowCount($g_aSkillAvailabilityCount, $iSkillId)
+    If $iStart < 0 Or $iCount <= 0 Then
+        Return False
+    EndIf
+
+    For $i = $iStart To $iStart + $iCount - 1
+        If $sContext <> "" And $g_aSkillAvailability[$i][$SKILL_AVAIL_CONTEXT] <> $sContext Then
+            ContinueLoop
+        EndIf
+        If $sMode <> "" And $g_aSkillAvailability[$i][$SKILL_AVAIL_MODE] <> $sMode Then
+            ContinueLoop
+        EndIf
+        If $sSlotGroup <> "" And $g_aSkillAvailability[$i][$SKILL_AVAIL_SLOT_GROUP] <> $sSlotGroup Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsAvailabilityConditionMet($g_aSkillAvailability[$i][$SKILL_AVAIL_CONDITION_KEY], $iSkillId) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsAvailabilityTriggerMet($g_aSkillAvailability[$i][$SKILL_AVAIL_TRIGGER_KEY], $iSkillId) Then
+            ContinueLoop
+        EndIf
+        Return True
+    Next
+
+    Return False
+EndFunc
+
+Func Skills_GetIndexedRowStart(ByRef $aIndex, $iSkillId)
+    $iSkillId = Int($iSkillId)
+    If $iSkillId < 0 Or $iSkillId >= UBound($aIndex) Then
+        Return -1
+    EndIf
+    Return Int($aIndex[$iSkillId])
+EndFunc
+
+Func Skills_GetIndexedRowCount(ByRef $aIndex, $iSkillId)
+    $iSkillId = Int($iSkillId)
+    If $iSkillId < 0 Or $iSkillId >= UBound($aIndex) Then
+        Return 0
+    EndIf
+    Return Int($aIndex[$iSkillId])
+EndFunc
+
+Func Skills_InsertSkillIdByPriority(ByRef $aSkillIds, ByRef $aPriorities, $iSkillId, $iPriority)
+    If Skills_ContainsSkillId($aSkillIds, $iSkillId) Then
+        Return
+    EndIf
+
+    Local $iCount = UBound($aSkillIds)
+    ReDim $aSkillIds[$iCount + 1]
+    ReDim $aPriorities[$iCount + 1]
+
+    Local $iInsertAt = $iCount
+    For $i = 0 To $iCount - 1
+        If Int($aPriorities[$i]) > Int($iPriority) Then
+            $iInsertAt = $i
+            ExitLoop
+        EndIf
+    Next
+
+    For $i = $iCount To $iInsertAt + 1 Step -1
+        $aSkillIds[$i] = $aSkillIds[$i - 1]
+        $aPriorities[$i] = $aPriorities[$i - 1]
+    Next
+
+    $aSkillIds[$iInsertAt] = Int($iSkillId)
+    $aPriorities[$iInsertAt] = Int($iPriority)
+EndFunc
+
+Func Skills_IsUnlocked($iSkillId)
+    Local $bHasRule = False
+    Local $iStart = Skills_GetIndexedRowStart($g_aSkillUnlockStart, $iSkillId)
+    Local $iCount = Skills_GetIndexedRowCount($g_aSkillUnlockCount, $iSkillId)
+    If $iStart < 0 Or $iCount <= 0 Then
+        Return True
+    EndIf
+
+    For $i = $iStart To $iStart + $iCount - 1
+        If Int($g_aSkillUnlocks[$i][$SKILL_UNLOCK_ENABLED]) = 0 Then
+            ContinueLoop
+        EndIf
+
+        $bHasRule = True
+        Switch $g_aSkillUnlocks[$i][$SKILL_UNLOCK_TYPE]
+            Case $SKILL_UNLOCK_DEFAULT
+                Return True
+            Case $SKILL_UNLOCK_LEVEL
+                If Int($g_tScene[$SCENE_PROF_LEVEL]) >= Int($g_aSkillUnlocks[$i][$SKILL_UNLOCK_VALUE]) Then
+                    Return True
+                EndIf
+        EndSwitch
+    Next
+
+    Return (Not $bHasRule)
+EndFunc
+
+Func Skills_MatchesCurrentContext($iSkillId)
+    Local $sContext = Skills_GetCurrentContext()
+    Local $iStart = Skills_GetIndexedRowStart($g_aSkillAvailabilityStart, $iSkillId)
+    Local $iCount = Skills_GetIndexedRowCount($g_aSkillAvailabilityCount, $iSkillId)
+    If $iStart < 0 Or $iCount <= 0 Then
+        Return False
+    EndIf
+
+    For $i = $iStart To $iStart + $iCount - 1
+        If Int($g_aSkillAvailability[$i][$SKILL_AVAIL_ENABLED]) = 0 Then
+            ContinueLoop
+        EndIf
+        If Not Skills_DoesAvailabilityMatchSceneContext($g_aSkillAvailability[$i][$SKILL_AVAIL_CONTEXT], $sContext) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsAvailabilityConditionMet($g_aSkillAvailability[$i][$SKILL_AVAIL_CONDITION_KEY], $iSkillId) Then
+            ContinueLoop
+        EndIf
+        Return Skills_IsAvailabilityTriggerMet($g_aSkillAvailability[$i][$SKILL_AVAIL_TRIGGER_KEY], $iSkillId)
+    Next
+
+    Return False
+EndFunc
+
+Func Skills_AreTriggersValidForCurrentContext($iSkillId)
+    Local $sContext = Skills_GetCurrentContext()
+    Local $iStart = Skills_GetIndexedRowStart($g_aSkillAvailabilityStart, $iSkillId)
+    Local $iCount = Skills_GetIndexedRowCount($g_aSkillAvailabilityCount, $iSkillId)
+    If $iStart < 0 Or $iCount <= 0 Then
+        Return False
+    EndIf
+
+    For $i = $iStart To $iStart + $iCount - 1
+        If Int($g_aSkillAvailability[$i][$SKILL_AVAIL_ENABLED]) = 0 Then
+            ContinueLoop
+        EndIf
+        If Not Skills_DoesAvailabilityMatchSceneContext($g_aSkillAvailability[$i][$SKILL_AVAIL_CONTEXT], $sContext) Then
+            ContinueLoop
+        EndIf
+        If Skills_IsAvailabilityConditionMet($g_aSkillAvailability[$i][$SKILL_AVAIL_CONDITION_KEY], $iSkillId) Then
+            Return Skills_IsAvailabilityTriggerMet($g_aSkillAvailability[$i][$SKILL_AVAIL_TRIGGER_KEY], $iSkillId)
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+Func Skills_IsAvailabilityConditionMet($sConditionKey, $iSkillId = -1)
+    $sConditionKey = StringLower(String($sConditionKey))
+    Switch $sConditionKey
+        Case "", "always"
+            Return True
+        Case "teacher_turn"
+            Return Scene_IsSchool()
+        Case "teacher_lounge"
+            Return Scene_IsStaffRoom()
+        Case "home"
+            Return (Not Scene_IsSchool() And Not Scene_IsStaffRoom())
+        Case "no_item_stock"
+            Return (Scene_GetProfItemCount(0) <= 0 Or Scene_GetProfItemCount(1) <= 0 Or Scene_GetProfItemCount(2) <= 0)
+        Case "has_favorite"
+            Return Skills_HasFavoriteStudent()
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Skills_DoesAvailabilityMatchSceneContext($sAvailabilityContext, $sCurrentContext)
+    If $sAvailabilityContext = $sCurrentContext Then
+        Return True
+    EndIf
+
+    If $sAvailabilityContext = $SKILL_CONTEXT_EVENT And $sCurrentContext = $SKILL_CONTEXT_IN_CLASS Then
+        Return True
+    EndIf
+
+    Return False
+EndFunc
+
+Func Skills_IsAvailabilityTriggerMet($sTriggerKey, $iSkillId = -1)
+    $sTriggerKey = StringLower(String($sTriggerKey))
+    If $sTriggerKey = "" Then
+        Return True
+    EndIf
+
+    If $sTriggerKey = "favorite_selected" Then
+        If $iSkillId < 0 Then
+            Return Skills_HasFavoriteStudent()
+        EndIf
+        Return (Skills_GetFavoriteGrantedSkillId() = Int($iSkillId))
+    EndIf
+
+    If StringLower(Skills_GetActiveEventTrigger()) = $sTriggerKey Then
+        Return True
+    EndIf
+
+    Return False
+EndFunc
+
+Func Skills_IsSkillUsableForListing($iSkillId)
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
+        Return False
+    EndIf
+    If Skills_GetCooldownRemaining($iSkillId) > 0 Then
+        Return False
+    EndIf
+    If Not Skills_HasEnoughCost($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
+        Return False
+    EndIf
+    Return Skills_IsRuntimeImplementedByIndex($iSkillIndex)
+EndFunc
+
+Func Skills_IsRuntimeImplementedByIndex($iSkillIndex)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        Return False
+    EndIf
+
+    Local $sEffectMode = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_EFFECT_MODE]))
+    Switch $sEffectMode
+        Case $SKILL_EFFECT_MODE_DIRECT
+            Return Skills_HasOnUseEffectRows($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID])
+        Case $SKILL_EFFECT_MODE_SCRIPTED
+            Return Skills_IsSupportedScriptedLogic($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY])
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Skills_HasOnUseEffectRows($iSkillId)
+    Local $iStart = Skills_GetIndexedRowStart($g_aSkillEffectStart, $iSkillId)
+    Local $iCount = Skills_GetIndexedRowCount($g_aSkillEffectCount, $iSkillId)
+    If $iStart < 0 Or $iCount <= 0 Then
+        Return False
+    EndIf
+
+    For $i = $iStart To $iStart + $iCount - 1
+        If $g_aSkillEffects[$i][$SKILL_EFFECT_TIMING] = "on_use" Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+Func Skills_IsSupportedScriptedLogic($sLogicKey)
+    Switch StringLower(String($sLogicKey))
+        Case "event_hand_raise", "event_answer", "pick_up", "buy", "more_choices", "select_favorite", _
+                "swap_students", "counter_attack", "offclass_rest", "offclass_correct_copies", "offclass_share_experience", "offclass_go_to_class", _
+                "offclass_sick_leave", "offclass_change_assistants", "offclass_choose_assistants", "add_actions", "assistant"
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
+Func Skills_ApplySkillByIndex($iSkillIndex, $iTargetStudent)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        Return False
+    EndIf
+
+    CourseAssistant_BeginTeacherAction()
+    Local $sEffectMode = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_EFFECT_MODE]))
+    Local $bResult = False
+    Switch $sEffectMode
+        Case $SKILL_EFFECT_MODE_DIRECT
+            $bResult = Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
+        Case $SKILL_EFFECT_MODE_SCRIPTED
+            $bResult = Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
+    EndSwitch
+
+    CourseAssistant_EndTeacherAction($bResult)
+    Return $bResult
+EndFunc
+
+Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        Return False
+    EndIf
+
+    Local $iSkillId = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID])
+    Local $bApplied = False
+    Local $iPostStateStudent = Skills_GetSingleFocusedConcentrationStudent($iSkillId, $iTargetStudent)
+    Local $iStart = Skills_GetIndexedRowStart($g_aSkillEffectStart, $iSkillId)
+    Local $iCount = Skills_GetIndexedRowCount($g_aSkillEffectCount, $iSkillId)
+    If $iStart < 0 Or $iCount <= 0 Then
+        $g_sSkillsLastError = "Effet direct non implemente."
+        Return False
+    EndIf
+
+    For $i = $iStart To $iStart + $iCount - 1
+        If $g_aSkillEffects[$i][$SKILL_EFFECT_TIMING] <> "on_use" Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsEffectConditionMet($g_aSkillEffects[$i][$SKILL_EFFECT_CONDITION_KEY], $iTargetStudent) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_ApplyEffectRowForSkillByIndex($i, $iSkillId, $iTargetStudent) Then
+            Return False
+        EndIf
+        $bApplied = True
+    Next
+
+    If $bApplied Then
+        Return Skills_ApplyDirectPostProcessing($iSkillId, $iTargetStudent, $iPostStateStudent)
+    EndIf
+
+    $g_sSkillsLastError = "Effet direct non implemente."
+    Return False
+EndFunc
+
+Func Skills_ApplyDirectPostProcessing($iSkillId, $iTargetStudent, $iPostStateStudent = -1)
+    Switch Int($iSkillId)
+        Case 3, 16
+            Return Skills_HandleSingleFocusedConcentration($iPostStateStudent)
+    EndSwitch
+
+    Return True
+EndFunc
+
+Func Skills_ApplyEffectRowForSkillByIndex($iEffectIndex, $iSkillId, $iTargetStudent)
+    If $iEffectIndex < 0 Or $iEffectIndex >= UBound($g_aSkillEffects) Then
+        $g_sSkillsLastError = "Ligne d'effet introuvable."
+        Return False
+    EndIf
+
+    Local $sEffectTarget = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TARGET]))
+    If $sEffectTarget <> "selected" Then
+        Return Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
+    EndIf
+
+    Local $aTargetStudents[0]
+    If Not Skills_ResolveSelectedTargets($iSkillId, $iTargetStudent, $aTargetStudents) Then
+        Return False
+    EndIf
+
+    Local $bApplied = False
+    For $i = 0 To UBound($aTargetStudents) - 1
+        If Skills_ApplyEffectRowByIndex($iEffectIndex, $aTargetStudents[$i]) Then
+            $bApplied = True
+        EndIf
+    Next
+
+    Return $bApplied
+EndFunc
+
+Func Skills_ResolveSelectedTargets($iSkillId, $iTargetStudent, ByRef $aTargetStudents)
+    ReDim $aTargetStudents[0]
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Cible invalide."
+        Return False
+    EndIf
+
+    If Skills_IsTableTargetRequired($iSkillId) Then
+        Return Skills_GetContiguousTableStudents($iTargetStudent, $aTargetStudents)
+    EndIf
+    If Skills_IsRowTargetRequired($iSkillId) Then
+        Return Skills_GetRowStudents($iTargetStudent, $aTargetStudents)
+    EndIf
+    If Skills_IsColumnTargetRequired($iSkillId) Then
+        Return Skills_GetColumnStudents($iTargetStudent, $aTargetStudents)
+    EndIf
+
+    ReDim $aTargetStudents[1]
+    $aTargetStudents[0] = $iTargetStudent
+    Return True
+EndFunc
+
+Func Skills_GetContiguousTableStudents($iAnchorStudent, ByRef $aTargetStudents)
+    ReDim $aTargetStudents[0]
+    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iAnchorStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iRow = Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW])
+    Local $iCol = Int($g_aStudents[$iAnchorStudent][$STUDENT_COL])
+    Local $aLeftStudents[0]
+    Local $aRightStudents[0]
+
+    Local $iScanCol = $iCol - 1
+    While True
+        Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol)
+        If $iNeighborStudent < 0 Then
+            ExitLoop
+        EndIf
+        ReDim $aLeftStudents[UBound($aLeftStudents) + 1]
+        $aLeftStudents[UBound($aLeftStudents) - 1] = $iNeighborStudent
+        $iScanCol -= 1
+    WEnd
+
+    $iScanCol = $iCol + 1
+    While True
+        Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol)
+        If $iNeighborStudent < 0 Then
+            ExitLoop
+        EndIf
+        ReDim $aRightStudents[UBound($aRightStudents) + 1]
+        $aRightStudents[UBound($aRightStudents) - 1] = $iNeighborStudent
+        $iScanCol += 1
+    WEnd
+
+    ReDim $aTargetStudents[UBound($aLeftStudents) + 1 + UBound($aRightStudents)]
+    Local $iWrite = 0
+    For $i = UBound($aLeftStudents) - 1 To 0 Step -1
+        $aTargetStudents[$iWrite] = $aLeftStudents[$i]
+        $iWrite += 1
+    Next
+    $aTargetStudents[$iWrite] = $iAnchorStudent
+    $iWrite += 1
+    For $i = 0 To UBound($aRightStudents) - 1
+        $aTargetStudents[$iWrite] = $aRightStudents[$i]
+        $iWrite += 1
+    Next
+
+    Return (UBound($aTargetStudents) > 0)
+EndFunc
+
+Func Skills_GetRowStudents($iAnchorStudent, ByRef $aTargetStudents)
+    ReDim $aTargetStudents[0]
+    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iAnchorStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iRow = Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW])
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Int($g_aStudents[$i][$STUDENT_ROW]) <> $iRow Then
+            ContinueLoop
+        EndIf
+        ReDim $aTargetStudents[UBound($aTargetStudents) + 1]
+        $aTargetStudents[UBound($aTargetStudents) - 1] = $i
+    Next
+
+    Return (UBound($aTargetStudents) > 0)
+EndFunc
+
+Func Skills_GetColumnStudents($iAnchorStudent, ByRef $aTargetStudents)
+    ReDim $aTargetStudents[0]
+    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iAnchorStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iCol = Int($g_aStudents[$iAnchorStudent][$STUDENT_COL])
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Int($g_aStudents[$i][$STUDENT_COL]) <> $iCol Then
+            ContinueLoop
+        EndIf
+        ReDim $aTargetStudents[UBound($aTargetStudents) + 1]
+        $aTargetStudents[UBound($aTargetStudents) - 1] = $i
+    Next
+
+    Return (UBound($aTargetStudents) > 0)
+EndFunc
+
+Func Skills_GetActiveStudentAtSeat($iRow, $iCol)
+    Local $iTableIndex = Scene_FindTableIndex($iRow, $iCol)
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        Return -1
+    EndIf
+
+    Local $iStudent = Int($g_aTables[$iTableIndex][$TABLE_OCCUPANT])
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return -1
+    EndIf
+    If Not State_IsStudentActive($iStudent) Then
+        Return -1
+    EndIf
+    Return $iStudent
+EndFunc
+
+Func Skills_ApplyEffectRow(ByRef $aEffectRow, $iTargetStudent)
+    Local $sTarget = StringLower(String($aEffectRow[$SKILL_EFFECT_TARGET]))
+    Local $sEffectType = StringLower(String($aEffectRow[$SKILL_EFFECT_TYPE]))
+    Local $sStat = StringLower(String($aEffectRow[$SKILL_EFFECT_STAT]))
+    Local $sOperator = StringLower(String($aEffectRow[$SKILL_EFFECT_OPERATOR]))
+    Local $iValue = Int($aEffectRow[$SKILL_EFFECT_VALUE])
+    Local $sExtra = String($aEffectRow[$SKILL_EFFECT_EXTRA])
+    Local $iDurationOverride = -2
+    Local $iDuration = Int($aEffectRow[$SKILL_EFFECT_DURATION])
+    If $iDuration >= 0 Then
+        $iDurationOverride = $iDuration
+    EndIf
+
+    Switch $sEffectType
+        Case "stat"
+            Switch $sTarget
+                Case "selected"
+                    Return Skills_ApplyStatEffectToStudent($iTargetStudent, $sStat, $sOperator, $iValue)
+                Case "self"
+                    Return Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
+                Case "all_students"
+                    Return Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue)
+            EndSwitch
+
+        Case "remove_states_by_type"
+            If $sTarget = "selected" And $sStat = "negative" Then
+                Student_ClearNegativeAndCriticalEffects($iTargetStudent)
+                Return True
+            ElseIf $sTarget = "selected" And $sStat = "critical" Then
+                State_RemoveCriticalStates($iTargetStudent)
+                Return True
+            ElseIf $sTarget = "all_students" Then
+                Return Skills_RemoveStateTypeFromAllActiveStudents($sStat)
+            EndIf
+
+        Case "add_state"
+            If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
+                State_AddActiveState($iTargetStudent, $iValue, -1, $iDurationOverride)
+                Return True
+            ElseIf $sTarget = "all_students" And ($sStat = "state_id" Or $sStat = "") Then
+                Return Skills_AddStateToAllActiveStudents($iValue, $iDurationOverride)
+            ElseIf $sTarget = "self" And ($sStat = "state_id" Or $sStat = "") Then
+                State_AddTeacherActiveState($iValue, -1, $iDurationOverride)
+                Return True
+            EndIf
+
+        Case "remove_state"
+            If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
+                State_RemoveActiveState($iTargetStudent, $iValue)
+                Return True
+            EndIf
+
+        Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
+                "defeat_neighbors_state", "defeat_grade_bonus", "defeat_xp_bonus", "anchor_life", "clear_negative_then_random_boredom", _
+                "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had"
+            Return Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra)
+    EndSwitch
+
+    $g_sSkillsLastError = "Ligne d'effet non supportee."
+    Return False
+EndFunc
+
+Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
+    If $iEffectIndex < 0 Or $iEffectIndex >= UBound($g_aSkillEffects) Then
+        $g_sSkillsLastError = "Ligne d'effet introuvable."
+        Return False
+    EndIf
+
+    Local $sTarget = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TARGET]))
+    Local $sEffectType = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TYPE]))
+    Local $sStat = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_STAT]))
+    Local $sOperator = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_OPERATOR]))
+    Local $iValue = Int($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_VALUE])
+    Local $sExtra = String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_EXTRA])
+
+    Switch $sEffectType
+        Case "stat"
+            Switch $sTarget
+                Case "selected"
+                    Return Skills_ApplyStatEffectToStudent($iTargetStudent, $sStat, $sOperator, $iValue)
+                Case "self"
+                    Return Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
+                Case "all_students"
+                    Return Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue)
+            EndSwitch
+
+        Case "remove_states_by_type"
+            If $sTarget = "selected" And $sStat = "negative" Then
+                Student_ClearNegativeAndCriticalEffects($iTargetStudent)
+                Return True
+            ElseIf $sTarget = "selected" And $sStat = "critical" Then
+                State_RemoveCriticalStates($iTargetStudent)
+                Return True
+            ElseIf $sTarget = "all_students" Then
+                Return Skills_RemoveStateTypeFromAllActiveStudents($sStat)
+            EndIf
+
+        Case "add_state"
+            If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
+                State_AddActiveState($iTargetStudent, $iValue, -1, Skills_GetEffectDurationOverrideByIndex($iEffectIndex))
+                Return True
+            ElseIf $sTarget = "all_students" And ($sStat = "state_id" Or $sStat = "") Then
+                Return Skills_AddStateToAllActiveStudents($iValue, Skills_GetEffectDurationOverrideByIndex($iEffectIndex))
+            ElseIf $sTarget = "self" And ($sStat = "state_id" Or $sStat = "") Then
+                State_AddTeacherActiveState($iValue, -1, Skills_GetEffectDurationOverrideByIndex($iEffectIndex))
+                Return True
+            EndIf
+
+        Case "remove_state"
+            If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
+                State_RemoveActiveState($iTargetStudent, $iValue)
+                Return True
+            EndIf
+
+        Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
+                "defeat_neighbors_state", "defeat_grade_bonus", "defeat_xp_bonus", "anchor_life", "clear_negative_then_random_boredom", _
+                "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had"
+            Return Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra)
+    EndSwitch
+
+    $g_sSkillsLastError = "Ligne d'effet non supportee."
+    Return False
+EndFunc
+
+Func Skills_AddStateToAllActiveStudents($iStateId, $iDurationOverride = -2)
+    Local $bApplied = False
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        State_AddActiveState($i, $iStateId, -1, $iDurationOverride)
+        $bApplied = True
+    Next
+    Return $bApplied
+EndFunc
+
+Func Skills_GetEffectDurationOverrideByIndex($iEffectIndex)
+    If $iEffectIndex < 0 Or $iEffectIndex >= UBound($g_aSkillEffects) Then
+        Return -2
+    EndIf
+
+    Local $iDuration = Int($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_DURATION])
+    If $iDuration >= 0 Then
+        Return $iDuration
+    EndIf
+
+    Return -2
+EndFunc
+
+Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra = "")
+    Switch StringLower(String($sEffectType))
+        Case "reroll_hand"
+            Skills_RollTurnHand()
+            Return True
+
+        Case "life2_to_self_control"
+            If StringLower(String($sTarget)) <> "selected" Then
+                Return False
+            EndIf
+            If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+                Return False
+            EndIf
+
+            Local $iHpBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
+            Student_ApplyLife2Delta($iTargetStudent, -$iValue)
+            Local $iHpLost = $iHpBefore - Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
+            If $iHpLost > 0 Then
+                Scene_AdjustProfHp($iHpLost)
+            EndIf
+            Return True
+
+        Case "advance_to_front"
+            Return Skills_HandleLeaderAction()
+
+        Case "move_forward"
+            Return Skills_HandleMoveStudentForward($iTargetStudent)
+
+        Case "exclude"
+            Return Skills_HandleExcludeStudent($iTargetStudent)
+
+        Case "transfer_boredom"
+            Return Skills_HandleTransferBoredom($iTargetStudent)
+
+        Case "defeat_neighbors_state"
+            Local $iStateId = Int(Number($sExtra))
+            If $iStateId <= 0 Then
+                $iStateId = 22
+            EndIf
+            Return Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iValue, $iStateId)
+
+        Case "defeat_grade_bonus"
+            Return Skills_HandleDefeatTriggersGradeBonus($iTargetStudent, $iValue, Number($sExtra))
+
+        Case "defeat_xp_bonus"
+            Return Skills_HandleDefeatTriggersExperienceBonus($iTargetStudent, $iValue, Int(Number($sExtra)))
+
+        Case "anchor_life"
+            If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+                Return False
+            EndIf
+            Student_ApplyLifeDelta($iTargetStudent, -$iValue)
+            Return True
+
+        Case "clear_negative_then_random_boredom"
+            Return Skills_HandleGeneralPunishmentWithChance(Int($iValue), Int(Number($sExtra)))
+
+        Case "negative_life2_else_life"
+            If Skills_StudentHasNegativeState($iTargetStudent) Then
+                Student_ApplyLife2Delta($iTargetStudent, -$iValue)
+            Else
+                Student_ApplyLifeDelta($iTargetStudent, -$iValue)
+            EndIf
+            Return True
+
+        Case "life2_to_self_control_from_boredom"
+            Return Skills_HandleSacrificeAction($iTargetStudent)
+
+        Case "math_whiz"
+            Return Skills_HandleMathWhizAction($iTargetStudent)
+
+        Case "boredom_state_if_had"
+            If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+                Return False
+            EndIf
+            Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+            Student_ApplyBoredomDelta($iTargetStudent, -$iValue)
+            If $iBoredomBefore > 0 Then
+                Local $iStateId = Int(Number($sExtra))
+                If $iStateId > 0 Then
+                    State_AddActiveState($iTargetStudent, $iStateId)
+                EndIf
+            EndIf
+            Return True
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue)
+    Local $bApplied = False
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Skills_ApplyStatEffectToStudent($i, $sStat, $sOperator, $iValue) Then
+            $bApplied = True
+        EndIf
+    Next
+    Return $bApplied
+EndFunc
+
+Func Skills_RemoveStateTypeFromStudent($iStudent, $sStateType)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Switch $sStateType
+        Case "negative"
+            Student_ClearNegativeAndCriticalEffects($iStudent)
+            Return True
+        Case "critical"
+            State_RemoveCriticalStates($iStudent)
+            Return True
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Skills_RemoveStateTypeFromAllActiveStudents($sStateType)
+    Local $bHadTarget = False
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        $bHadTarget = True
+        Skills_RemoveStateTypeFromStudent($i, $sStateType)
+    Next
+    Return $bHadTarget
+EndFunc
+
+Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
+    Switch $sStat
+        Case "life"
+            If $sOperator = "sub" Then
+                $iValue = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iValue)
+                Student_ApplyLifeDelta($iStudent, -$iValue)
+                Return True
+            ElseIf $sOperator = "add" Then
+                Student_ApplyLifeDelta($iStudent, $iValue)
+                Return True
+            EndIf
+
+        Case "life2"
+            If $sOperator = "sub" Then
+                $iValue = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iValue)
+                Student_ApplyHpDelta($iStudent, -$iValue)
+                Return True
+            ElseIf $sOperator = "add" Then
+                Student_ApplyHpDelta($iStudent, $iValue)
+                Return True
+            EndIf
+
+        Case "boredom"
+            If $sOperator = "sub" Then
+                Student_ApplyBoredomDelta($iStudent, -$iValue)
+                Return True
+            ElseIf $sOperator = "add" Then
+                Student_ApplyBoredomDelta($iStudent, $iValue)
+                Return True
+            ElseIf $sOperator = "set" Then
+                Student_ApplyBoredomDelta($iStudent, $iValue - Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]))
+                Return True
+            EndIf
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
+    If $sStat = "self_control" Or $sStat = "hp" Then
+        If $sOperator = "add" Then
+            Scene_AdjustProfHp($iValue)
+            Return True
+        ElseIf $sOperator = "sub" Then
+            Scene_AdjustProfHp(-$iValue)
+            Return True
+        EndIf
+    EndIf
+
+    Return False
+EndFunc
+
+Func Skills_IsEffectConditionMet($sConditionKey, $iTargetStudent)
+    If $sConditionKey = "" Then
+        Return True
+    EndIf
+    Return False
+EndFunc
+
+Func Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        Return False
+    EndIf
+
+    Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
+    Switch $sLogicKey
+        Case "event_hand_raise"
+            Skills_SetEventTriggerForStudent("student_answer_requested", $iTargetStudent, 1)
+            Return True
+        Case "event_answer"
+            Teacher_ShowFloatingText("Reponse", 0xFFCCE6FF)
+            Skills_ClearEventTrigger()
+            Return True
+        Case "pick_up"
+            Return Skills_HandlePickUpAction()
+        Case "buy"
+            Return Skills_HandleBuyAction()
+        Case "more_choices"
+            Return Skills_HandleMoreChoicesAction()
+        Case "add_actions"
+            Return Skills_HandleAddActionsUnlock()
+        Case "select_favorite"
+            Return Skills_HandleSelectFavorite($iTargetStudent)
+        Case "counter_attack"
+            Return Skills_HandleCounterAttackAction($iTargetStudent)
+        Case "offclass_rest"
+            Return Teacher_StartRestAction()
+        Case "offclass_correct_copies"
+            Return Teacher_StartCorrectCopiesAction()
+        Case "offclass_share_experience"
+            Return Teacher_StartShareExperienceAction()
+        Case "offclass_go_to_class"
+            Return Teacher_StartGoToClassAction()
+        Case "offclass_sick_leave"
+            Return Teacher_StartSickLeaveAction()
+        Case "offclass_change_assistants"
+            Return StaffRoom_RollAssistantOffers()
+        Case "offclass_choose_assistants"
+            Return Skills_HandleChooseAssistantAction()
+        Case "assistant"
+            Return Scene_SummonForeignAssistant()
+    EndSwitch
+
+    $g_sSkillsLastError = "Action scriptée non implemente."
+    Return False
+EndFunc
+
+Func Skills_HandleChooseAssistantAction()
+    If Not Scene_IsStaffRoom() Then
+        $g_sSkillsLastError = "Action reservee a la salle des profs."
+        Return False
+    EndIf
+    If $g_iSkillsPendingAssistantSlot < 0 Then
+        $g_sSkillsLastError = "Choisissez un assistant."
+        Return False
+    EndIf
+    If Not StaffRoom_SelectAssistantSlot($g_iSkillsPendingAssistantSlot) Then
+        $g_sSkillsLastError = "Assistant indisponible."
+        Return False
+    EndIf
+
+    Return True
+EndFunc
+
+Func Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iTargetStudent)
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
+        $g_sSkillsLastError = "Skill introuvable."
+        Return False
+    EndIf
+    If StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_TARGET_TYPE])) <> $SKILL_TARGET_STUDENT_PAIR Then
+        $g_sSkillsLastError = "Type de cible invalide."
+        Return False
+    EndIf
+    If Not Skills_ValidatePairTargets($iSourceStudent, $iTargetStudent) Then
+        Return False
+    EndIf
+    If Not Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex) Then
+        Return False
+    EndIf
+
+    Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
+    Switch $sLogicKey
+        Case "swap_students"
+            If Not Scene_SwapStudentsTables($iSourceStudent, $iTargetStudent) Then
+                $g_sSkillsLastError = "Echange impossible."
+                Return False
+            EndIf
+        Case Else
+            $g_sSkillsLastError = "Action de paire non implemente."
+            Return False
+    EndSwitch
+
+    Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
+EndFunc
+
+Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
+        $g_sSkillsLastError = "Skill introuvable."
+        Return False
+    EndIf
+    If StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY])) <> "swap_students" Then
+        $g_sSkillsLastError = "Action incompatible."
+        Return False
+    EndIf
+    If $iSourceStudent < 0 Or $iSourceStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve source invalide."
+        Return False
+    EndIf
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Or $g_aTables[$iTableIndex][$TABLE_OCCUPANT] >= 0 Then
+        $g_sSkillsLastError = "Place cible invalide."
+        Return False
+    EndIf
+    If Not Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex) Then
+        Return False
+    EndIf
+    If Not Scene_MoveStudentToTable($iSourceStudent, $iTableIndex) Then
+        $g_sSkillsLastError = "Deplacement impossible."
+        Return False
+    EndIf
+
+    Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
+EndFunc
+
+Func Skills_ValidatePairTargets($iSourceStudent, $iTargetStudent)
+    If $iSourceStudent < 0 Or $iSourceStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve source invalide."
+        Return False
+    EndIf
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve cible invalide."
+        Return False
+    EndIf
+    If $iSourceStudent = $iTargetStudent Then
+        $g_sSkillsLastError = "Deux eleves distincts sont requis."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iSourceStudent) Or Not State_IsStudentActive($iTargetStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        $g_sSkillsLastError = "Skill introuvable."
+        Return False
+    EndIf
+
+    Local $iSkillId = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID])
+    If Not Skills_IsUnlocked($iSkillId) Then
+        $g_sSkillsLastError = "Skill verrouillee."
+        Return False
+    EndIf
+    If Not Skills_MatchesCurrentContext($iSkillId) Then
+        $g_sSkillsLastError = "Skill indisponible dans ce contexte."
+        Return False
+    EndIf
+    If Not Skills_AreTriggersValidForCurrentContext($iSkillId) Then
+        $g_sSkillsLastError = "Trigger de skill indisponible."
+        Return False
+    EndIf
+    If Not Skills_HasEnoughCost($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
+        $g_sSkillsLastError = "Cout insuffisant."
+        Return False
+    EndIf
+    If Skills_GetCooldownRemaining($iSkillId) > 0 Then
+        $g_sSkillsLastError = "Skill en cooldown."
+        Return False
+    EndIf
+    If Not Skills_IsRuntimeImplementedByIndex($iSkillIndex) Then
+        $g_sSkillsLastError = "Effet de skill non implemente."
+        Return False
+    EndIf
+
+    $g_sSkillsLastError = ""
+    Return True
+EndFunc
+
+Func Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        Return False
+    EndIf
+
+    If Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_CD]) > 0 Then
+        Skills_SetCooldownRemaining($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID], $g_aSkillCache[$iSkillIndex][$SKILL_DEF_CD])
+    EndIf
+
+    Hud_ClearSelection()
+    If SkillsModel_ShouldEndTurn($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
+        Scene_AdjustTurnElapsed($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST])
+    EndIf
+
+    Return True
+EndFunc
+
+Func Skills_HasFavoriteStudent()
+    Return (Skills_GetFavoriteStudentIndex() >= 0)
+EndFunc
+
+Func Skills_GetFavoriteStudentIndex()
+    For $i = 0 To UBound($g_aStudents) - 1
+        If State_FindActiveStateIndex($i, 19) >= 0 And State_IsStudentActive($i) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func Skills_MapStudentSpecialSkillToDbSkillId($sSkillName)
+    $sSkillName = Skills_NormalizeSpecialSkillName($sSkillName)
+    Switch $sSkillName
+        Case "demenageur"
+            Return 63
+        Case "reconfort"
+            Return 64
+        Case "gros cerveau"
+            Return 57
+        Case "volontedefer"
+            Return 48
+        Case "coupdecoude"
+            Return 49
+        Case "meditation"
+            Return 50
+        Case "explications"
+            Return 51
+        Case "valium", "vallium"
+            Return 52
+        Case "fusilhypodermique"
+            Return 53
+        Case "alzheimer"
+            Return 54
+        Case "gourdin"
+            Return 55
+        Case "sonnerie"
+            Return 56
+        Case "electrochoc"
+            Return 58
+        Case "meneur"
+            Return 59
+        Case "synergie"
+            Return 61
+        Case "chatouilles"
+            Return 62
+        Case "exclusion"
+            Return 65
+        Case "transfert"
+            Return 66
+        Case "memepasdrole"
+            Return 67
+        Case "chut"
+            Return 68
+        Case "aucoin"
+            Return 69
+    EndSwitch
+    Return -1
+EndFunc
+
+Func Skills_NormalizeSpecialSkillName($sSkillName)
+    $sSkillName = StringLower(StringStripWS(String($sSkillName), 3))
+    $sSkillName = StringReplace($sSkillName, "é", "e")
+    $sSkillName = StringReplace($sSkillName, "è", "e")
+    $sSkillName = StringReplace($sSkillName, "ê", "e")
+    $sSkillName = StringReplace($sSkillName, "!", "")
+    $sSkillName = StringReplace($sSkillName, "'", "")
+    $sSkillName = StringReplace($sSkillName, "-", "")
+    $sSkillName = StringReplace($sSkillName, " ", "")
+    $sSkillName = StringReplace($sSkillName, "ë", "e")
+    $sSkillName = StringReplace($sSkillName, "à", "a")
+    $sSkillName = StringReplace($sSkillName, "â", "a")
+    $sSkillName = StringReplace($sSkillName, "ä", "a")
+    $sSkillName = StringReplace($sSkillName, "î", "i")
+    $sSkillName = StringReplace($sSkillName, "ï", "i")
+    $sSkillName = StringReplace($sSkillName, "ô", "o")
+    $sSkillName = StringReplace($sSkillName, "ö", "o")
+    $sSkillName = StringReplace($sSkillName, "ù", "u")
+    $sSkillName = StringReplace($sSkillName, "û", "u")
+    $sSkillName = StringReplace($sSkillName, "ü", "u")
+    $sSkillName = StringReplace($sSkillName, "ç", "c")
+    $sSkillName = StringReplace($sSkillName, "!", "")
+    $sSkillName = StringReplace($sSkillName, "'", "")
+    $sSkillName = StringReplace($sSkillName, " ", "")
+    Return $sSkillName
+EndFunc
+
+Func Skills_GetFavoriteGrantedSkillId()
+    Local $iFavoriteStudent = Skills_GetFavoriteStudentIndex()
+    If $iFavoriteStudent < 0 Then
+        Return -1
+    EndIf
+    Return Skills_MapStudentSpecialSkillToDbSkillId($g_aStudents[$iFavoriteStudent][$STUDENT_SKILL])
+EndFunc
+
+Func Skills_AreAllTurnHandSlotsEmpty()
+    For $i = 0 To UBound($g_aProfTurnSkills) - 1
+        If Int($g_aProfTurnSkills[$i]) >= 0 Then
+            Return False
+        EndIf
+    Next
+    Return True
+EndFunc
+
+Func Skills_HandleBuyAction()
+    For $i = 0 To 2
+        If Scene_GetProfItemCount($i) <= 0 Then
+            Scene_SetProfItemCount($i, 1)
+            Teacher_ShowFloatingText("+1 " & Skills_GetItemPickupLabel($i), 0xFFB7F0A4)
+            Return True
+        EndIf
+    Next
+
+    $g_sSkillsLastError = "Aucun objet a acheter."
+    Return False
+EndFunc
+
+Func Skills_HandlePickUpAction()
+    Local $iItemIndex = Skills_SelectPickupItemIndex()
+    If $iItemIndex < 0 Then
+        $g_sSkillsLastError = "Aucun objet a ramasser."
+        Return False
+    EndIf
+
+    Scene_SetProfItemCount($iItemIndex, Scene_GetProfItemCount($iItemIndex) + 1)
+    Teacher_ShowFloatingText("+1 " & Skills_GetItemPickupLabel($iItemIndex), 0xFFFFD59B)
+    Skills_ClearEventTrigger()
+    Return True
+EndFunc
+
+Func Skills_SelectPickupItemIndex()
+    Local $aEmptyItems[0]
+    Local $aAllItems[3] = [0, 1, 2]
+
+    For $i = 0 To 2
+        If Scene_GetProfItemCount($i) <= 0 Then
+            ReDim $aEmptyItems[UBound($aEmptyItems) + 1]
+            $aEmptyItems[UBound($aEmptyItems) - 1] = $i
+        EndIf
+    Next
+
+    If UBound($aEmptyItems) > 0 Then
+        Return Int($aEmptyItems[Random(0, UBound($aEmptyItems) - 1, 1)])
+    EndIf
+
+    Return Int($aAllItems[Random(0, UBound($aAllItems) - 1, 1)])
+EndFunc
+
+Func Skills_GetItemPickupLabel($iItemIndex)
+    Switch Int($iItemIndex)
+        Case 0
+            Return "boisson"
+        Case 1
+            Return "eponge"
+        Case 2
+            Return "pilule"
+    EndSwitch
+
+    Return "objet"
+EndFunc
+
+Func Skills_HandleMoreChoicesAction()
+    Local $iOldCount = Skills_GetCurrentHandSize()
+    Local $iMaxCount = UBound($g_aProfTurnSkills)
+    $g_iProfSkillTempBonus += 2
+    If Skills_GetCurrentHandSize() > $iMaxCount Then
+        $g_iProfSkillTempBonus -= (Skills_GetCurrentHandSize() - $iMaxCount)
+    EndIf
+
+    If Skills_GetCurrentHandSize() <= $iOldCount Then
+        $g_sSkillsLastError = "Aucun emplacement supplementaire disponible."
+        Return False
+    EndIf
+
+    Skills_RollTurnHand()
+    Return True
+EndFunc
+
+Func Skills_HandleAddActionsUnlock()
+    If Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) > 0 Then
+        $g_sSkillsLastError = "Emplacement deja debloque."
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_MONEY_SPENT] = 1
+    Skills_RollTurnHand()
+    Teacher_ShowFloatingText("+1 SLOT", 0xFFECCB64)
+    Return True
+EndFunc
+
+Func Skills_GetBaseHandSize()
+    Local $iCount = Int($g_tScene[$SCENE_PROF_SKILL_COUNT])
+    If Skills_HasLockedPurchaseSlotConfigured() Then
+        $iCount -= 1
+    EndIf
+    If $iCount < 1 Then
+        Return 1
+    EndIf
+    If $iCount > Skills_GetPermanentHandSizeCap() Then
+        Return Skills_GetPermanentHandSizeCap()
+    EndIf
+    Return $iCount
+EndFunc
+
+Func Skills_GetLockedPurchaseSkillId()
+    Return 74
+EndFunc
+
+Func Skills_HasLockedPurchaseSlotConfigured()
+    If Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) > 0 Then
+        Return False
+    EndIf
+    Return (Skills_GetIndexById(Skills_GetLockedPurchaseSkillId()) >= 0)
+EndFunc
+
+Func Skills_HasLockedPurchaseSlot()
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+    Return Skills_HasLockedPurchaseSlotConfigured()
+EndFunc
+
+Func Skills_IsLockedPurchaseSlotIndex($iSlotIndex)
+    Return (Skills_HasLockedPurchaseSlot() And Int($iSlotIndex) = 0)
+EndFunc
+
+Func Skills_HandleLockedPurchaseSlot()
+    Return Skills_HandleAddActionsUnlock()
+EndFunc
+
+Func Skills_GetPermanentHandSizeCap()
+    Local $iCap = UBound($g_aProfTurnSkills) - 1
+    If $iCap < 1 Then
+        $iCap = 1
+    EndIf
+    Return $iCap
+EndFunc
+
+Func Skills_GetCurrentHandSize()
+    Local $iCount = Skills_GetBaseHandSize() + Int($g_iProfSkillTempBonus)
+    If $iCount < 1 Then
+        Return 1
+    EndIf
+    If $iCount > UBound($g_aProfTurnSkills) Then
+        Return UBound($g_aProfTurnSkills)
+    EndIf
+    Return $iCount
+EndFunc
+
+Func Skills_HandleMoveStudentForward($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iTargetRow = Int($g_aStudents[$iStudent][$STUDENT_ROW]) - 1
+    Local $iTargetCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
+    Local $iTargetTable = Scene_FindTableIndex($iTargetRow, $iTargetCol)
+    If $iTargetTable < 0 Then
+        $g_sSkillsLastError = "Aucune place devant."
+        Return False
+    EndIf
+    If Int($g_aTables[$iTargetTable][$TABLE_OCCUPANT]) >= 0 Then
+        $g_sSkillsLastError = "La place devant est occupee."
+        Return False
+    EndIf
+
+    Return Scene_MoveStudentToTable($iStudent, $iTargetTable)
+EndFunc
+
+Func Skills_HandleLeaderAction()
+    Local $iMaxCol = -1
+    Local $iMaxRow = -1
+    For $i = 0 To UBound($g_aTables) - 1
+        If Int($g_aTables[$i][$TABLE_COL]) > $iMaxCol Then
+            $iMaxCol = Int($g_aTables[$i][$TABLE_COL])
+        EndIf
+        If Int($g_aTables[$i][$TABLE_ROW]) > $iMaxRow Then
+            $iMaxRow = Int($g_aTables[$i][$TABLE_ROW])
+        EndIf
+    Next
+    If $iMaxCol < 0 Or $iMaxRow < 1 Then
+        $g_sSkillsLastError = "Aucun eleve a avancer."
+        Return False
+    EndIf
+
+    Local $aColumnOrder[$iMaxCol + 1]
+    For $i = 0 To $iMaxCol
+        $aColumnOrder[$i] = $i
+    Next
+
+    Local $bMoved = False
+    For $iCol = 0 To UBound($aColumnOrder) - 1
+        For $iRow = 1 To $iMaxRow
+            Local $iTargetTable = Scene_FindTableIndex($iRow - 1, $iCol)
+            Local $iSourceTable = Scene_FindTableIndex($iRow, $iCol)
+            If $iTargetTable < 0 Or $iSourceTable < 0 Then
+                ContinueLoop
+            EndIf
+            If Int($g_aTables[$iTargetTable][$TABLE_OCCUPANT]) >= 0 Then
+                ContinueLoop
+            EndIf
+
+            Local $iStudent = Int($g_aTables[$iSourceTable][$TABLE_OCCUPANT])
+            If $iStudent < 0 Or Not State_IsStudentActive($iStudent) Then
+                ContinueLoop
+            EndIf
+
+            If Scene_MoveStudentToTable($iStudent, $iTargetTable) Then
+                $bMoved = True
+            EndIf
+        Next
+    Next
+
+    If Not $bMoved Then
+        $g_sSkillsLastError = "Aucun eleve a avancer."
+    EndIf
+    Return $bMoved
+EndFunc
+
+Func Skills_HandleLoudLectureFocusAction($iTargetStudent)
+    Local $aTargetStudents[0]
+    If Not Skills_ResolveSelectedTargets(19, $iTargetStudent, $aTargetStudents) Then
+        Return False
+    EndIf
+
+    Local $bApplied = False
+    For $i = 0 To UBound($aTargetStudents) - 1
+        If $aTargetStudents[$i] = $iTargetStudent Then
+            Student_ApplyLifeDelta($aTargetStudents[$i], -3)
+        Else
+            Student_ApplyLifeDelta($aTargetStudents[$i], -2)
+        EndIf
+        $bApplied = True
+    Next
+    Return $bApplied
+EndFunc
+
+Func Skills_HandleGeneralPunishmentAction()
+    Return Skills_HandleGeneralPunishmentWithChance(25, 1)
+EndFunc
+
+Func Skills_HandleGeneralPunishmentWithChance($iChancePercent, $iBoredomDelta)
+    Local $bApplied = False
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+
+        Student_ClearNegativeAndCriticalEffects($i)
+        If Random(1, 100, 1) <= Int($iChancePercent) And Int($iBoredomDelta) <> 0 Then
+            Student_ApplyBoredomDelta($i, Int($iBoredomDelta))
+        EndIf
+        $bApplied = True
+    Next
+    Return $bApplied
+EndFunc
+
+Func Skills_HandleHyperConcentrationAction($iTargetStudent)
+    Local $aTargetStudents[0]
+    If Not Skills_ResolveSelectedTargets(47, $iTargetStudent, $aTargetStudents) Then
+        Return False
+    EndIf
+
+    Local $bApplied = False
+    For $i = 0 To UBound($aTargetStudents) - 1
+        Local $iStudent = $aTargetStudents[$i]
+        Local $iBoredomBefore = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+        Student_ApplyBoredomDelta($iStudent, -5)
+        If $iBoredomBefore > 0 Then
+            State_AddActiveState($iStudent, 22)
+        EndIf
+        $bApplied = True
+    Next
+    Return $bApplied
+EndFunc
+
+Func Skills_GetSingleFocusedConcentrationStudent($iSkillId, $iTargetStudent)
+    If Int($iSkillId) <> 3 And Int($iSkillId) <> 16 Then
+        Return -1
+    EndIf
+
+    Local $aTargetStudents[0]
+    If Not Skills_ResolveSelectedTargets($iSkillId, $iTargetStudent, $aTargetStudents) Then
+        Return -1
+    EndIf
+
+    Local $iEligibleCount = 0
+    Local $iEligibleStudent = -1
+    For $i = 0 To UBound($aTargetStudents) - 1
+        Local $iStudent = $aTargetStudents[$i]
+        If Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
+            $iEligibleCount += 1
+            $iEligibleStudent = $iStudent
+        EndIf
+    Next
+
+    If $iEligibleCount = 1 Then
+        Return $iEligibleStudent
+    EndIf
+    Return -1
+EndFunc
+
+Func Skills_HandleSingleFocusedConcentration($iStudent)
+    If $iStudent >= 0 And $iStudent < UBound($g_aStudents) Then
+        State_AddActiveState($iStudent, 22)
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_HandleSynergyAction($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+
+    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Student_ApplyLifeDelta($iTargetStudent, -2)
+    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    If $iOldTotal > 0 And $iNewTotal <= 0 Then
+        Teacher_AddExperience(1)
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_StudentHasNegativeState($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> $iStudent Then
+            ContinueLoop
+        EndIf
+        If State_GetDefinitionType(Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])) <= 0 Then
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+Func Skills_HandleSeriousBusinessAction($iTargetStudent)
+    Local $aTargetStudents[0]
+    If Not Skills_ResolveSelectedTargets(26, $iTargetStudent, $aTargetStudents) Then
+        Return False
+    EndIf
+
+    Local $bApplied = False
+    For $i = 0 To UBound($aTargetStudents) - 1
+        Local $iStudent = $aTargetStudents[$i]
+        If Not State_IsStudentActive($iStudent) Then
+            ContinueLoop
+        EndIf
+
+        If Skills_StudentHasNegativeState($iStudent) Then
+            Student_ApplyHpDelta($iStudent, -3)
+        Else
+            Student_ApplyLifeDelta($iStudent, -3)
+        EndIf
+        $bApplied = True
+    Next
+
+    If Not $bApplied Then
+        $g_sSkillsLastError = "Aucun eleve cible."
+    EndIf
+    Return $bApplied
+EndFunc
+
+Func Skills_HandleSacrificeAction($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iTargetStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Local $iTraversedBoredom = 3
+    If $iTraversedBoredom > $iBoredomBefore Then
+        $iTraversedBoredom = $iBoredomBefore
+    EndIf
+
+    Student_ApplyHpDelta($iTargetStudent, -3)
+    If $iTraversedBoredom > 0 Then
+        Scene_AdjustProfHp($iTraversedBoredom)
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_HandleCounterAttackAction($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If $g_iSkillsLastTeacherDamageAmount <= 0 Or $g_iSkillsLastTeacherDamageStudent <> $iTargetStudent Then
+        $g_sSkillsLastError = "Aucun degat recent a contrer."
+        Return False
+    EndIf
+
+    Student_ApplyLifeDelta($iTargetStudent, -Int($g_iSkillsLastTeacherDamageAmount) * 2)
+    Skills_ClearTeacherDamageMemory()
+    Return True
+EndFunc
+
+Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $iStateId = 22)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iTargetStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
+    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    If $iOldTotal > 0 And $iNewTotal <= 0 Then
+        Local $aNeighbors = State_GetNeighborStudentIndices($iTargetStudent)
+        For $i = 0 To UBound($aNeighbors) - 1
+            If Not State_IsStudentActive($aNeighbors[$i]) Then
+                ContinueLoop
+            EndIf
+            State_AddActiveState($aNeighbors[$i], $iStateId)
+        Next
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_HandleDefeatTriggersGradeBonus($iTargetStudent, $iDamage, $fGradeBonus)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iTargetStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
+    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    If $iOldTotal > 0 And $iNewTotal <= 0 Then
+        Student_ApplyGradeDelta($iTargetStudent, Number($fGradeBonus))
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_HandleDefeatTriggersExperienceBonus($iTargetStudent, $iDamage, $iXpBonus)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iTargetStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
+    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    If $iOldTotal > 0 And $iNewTotal <= 0 And $iXpBonus > 0 Then
+        Teacher_AddExperience($iXpBonus)
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_HandleMathWhizAction($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iTargetStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Local $iHpBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
+    Local $iOldTotal = $iHpBefore + $iBoredomBefore
+    Student_ApplyHpDelta($iTargetStudent, -$iHpBefore, True)
+    Student_ApplyBoredomDelta($iTargetStudent, -$iBoredomBefore, True)
+    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    If $iOldTotal <= 0 Or $iNewTotal > 0 Then
+        Return True
+    EndIf
+
+    Local $aEligibleStudents[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iTargetStudent Then
+            ContinueLoop
+        EndIf
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        ReDim $aEligibleStudents[UBound($aEligibleStudents) + 1]
+        $aEligibleStudents[UBound($aEligibleStudents) - 1] = $i
+    Next
+
+    If UBound($aEligibleStudents) = 0 Then
+        Return True
+    EndIf
+
+    For $i = 1 To $iBoredomBefore
+        Local $iPick = Random(0, UBound($aEligibleStudents) - 1, 1)
+        State_AddActiveState($aEligibleStudents[$iPick], 22)
+    Next
+    Return True
+EndFunc
+
+Func Skills_HandleExcludeStudent($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iTargetStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
+        Return False
+    EndIf
+
+    Student_ApplyHpDelta($iTargetStudent, -Int($g_aStudents[$iTargetStudent][$STUDENT_HP]), True)
+    Student_ApplyBoredomDelta($iTargetStudent, -Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM]), True)
+    Return True
+EndFunc
+
+Func Skills_HandleTransferBoredom($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+
+    Local $iBoredom = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    If $iBoredom <= 0 Then
+        Return True
+    EndIf
+
+    Student_ApplyBoredomDelta($iTargetStudent, -$iBoredom)
+
+    Local $aNeighbors = State_GetNeighborStudentIndices($iTargetStudent)
+    Local $aActiveNeighbors[0]
+    For $i = 0 To UBound($aNeighbors) - 1
+        If Not State_IsStudentActive($aNeighbors[$i]) Then
+            ContinueLoop
+        EndIf
+        ReDim $aActiveNeighbors[UBound($aActiveNeighbors) + 1]
+        $aActiveNeighbors[UBound($aActiveNeighbors) - 1] = $aNeighbors[$i]
+    Next
+
+    If UBound($aActiveNeighbors) = 0 Then
+        Return True
+    EndIf
+
+    Local $iShared = Int($iBoredom / 2)
+    If $iShared <= 0 Then
+        Return True
+    EndIf
+
+    Local $iPerNeighbor = Int($iShared / UBound($aActiveNeighbors))
+    If $iPerNeighbor <= 0 Then
+        $iPerNeighbor = 1
+    EndIf
+
+    For $i = 0 To UBound($aActiveNeighbors) - 1
+        Student_ApplyBoredomDelta($aActiveNeighbors[$i], $iPerNeighbor)
+    Next
+
+    Return True
+EndFunc
+
+Func Skills_HandleSelectFavorite($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        State_RemoveActiveState($i, 19)
+    Next
+
+    State_AddActiveState($iTargetStudent, 19, $iTargetStudent)
+    Skills_InvalidateVisibilityCache()
+    If Scene_IsSchool() Then
+        Skills_RollTurnHand()
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_IsTargetCompatibleWithActiveEvent($iSkillId, $iStudent)
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
+        Return False
+    EndIf
+
+    Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
+    Switch $sLogicKey
+        Case "event_hand_raise", "event_answer"
+            Local $iActiveEventStudent = Skills_GetActiveEventStudent()
+            If $iActiveEventStudent >= 0 And $iStudent <> $iActiveEventStudent Then
+                Return False
+            EndIf
+    EndSwitch
+
+    Return True
+EndFunc
+
+Func Skills_IsTargetCompatibleWithSkillLogic($iSkillId, $iStudent)
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
+        Return False
+    EndIf
+
+    Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
+    Switch $sLogicKey
+        Case "counter_attack"
+            If $g_iSkillsLastTeacherDamageAmount <= 0 Then
+                Return False
+            EndIf
+            Return ($iStudent = $g_iSkillsLastTeacherDamageStudent)
+    EndSwitch
+
+    Return True
+EndFunc
+
+Func Skills_RegisterTeacherDamage($iStudent, $iDamage)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+    $iDamage = Int($iDamage)
+    If $iDamage <= 0 Then
+        Return
+    EndIf
+
+    $g_iSkillsLastTeacherDamageStudent = $iStudent
+    $g_iSkillsLastTeacherDamageAmount = $iDamage
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_ClearTeacherDamageMemory()
+    $g_iSkillsLastTeacherDamageStudent = -1
+    $g_iSkillsLastTeacherDamageAmount = 0
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_ContainsSkillId(ByRef $aSkillIds, $iSkillId)
+    For $i = 0 To UBound($aSkillIds) - 1
+        If Int($aSkillIds[$i]) = Int($iSkillId) Then
+            Return True
+        EndIf
+    Next
+    Return False
 EndFunc

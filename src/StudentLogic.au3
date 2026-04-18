@@ -1,3 +1,43 @@
+Global Const $STUDENT_EVENT_HAND_RAISE_CHANCE = 10
+Global Const $STUDENT_EVENT_OBJECT_THROW_CHANCE = 5
+
+Func Student_GetActiveCount()
+    Local $iCount = 0
+    For $i = 0 To UBound($g_aStudents) - 1
+        If State_IsStudentActive($i) Then
+            $iCount += 1
+        EndIf
+    Next
+    Return $iCount
+EndFunc
+
+Func Student_TryTriggerSkillEvent($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If Skills_HasActiveEventTrigger() Then
+        Return False
+    EndIf
+
+    Local $iRoll = Random(1, 100, 1)
+    If $iRoll <= $STUDENT_EVENT_HAND_RAISE_CHANCE Then
+        If Skills_QueueTeacherTurnEventForStudent("student_hand_raised", $iStudent, 1) Then
+            Teacher_ShowFloatingText("Question", 0xFFCCE6FF)
+            Return True
+        EndIf
+        Return False
+    EndIf
+
+    If Student_GetActiveCount() > 1 And $iRoll <= ($STUDENT_EVENT_HAND_RAISE_CHANCE + $STUDENT_EVENT_OBJECT_THROW_CHANCE) Then
+        If Skills_QueueTeacherTurnEventForStudent("object_on_ground", $iStudent, 2) Then
+            Teacher_ShowFloatingText("Objet au sol", 0xFFFFD59B)
+            Return True
+        EndIf
+    EndIf
+
+    Return False
+EndFunc
+
 Func Student_CaptureBeatenLastCourse()
     ReDim $g_aStudentsBeatenLastCourse[0]
 
@@ -28,6 +68,7 @@ Func Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iEventValue)
     If $iOldTotal > 0 And ($g_aStudents[$iStudent][$STUDENT_HP] + $g_aStudents[$iStudent][$STUDENT_BOREDOM]) <= 0 Then
         Local $tDefeatContext = State_CreateContext(-1, $iEventValue)
         State_ProcessStudentTiming($iStudent, "on_defeat", $tDefeatContext)
+        CourseAssistant_RegisterStudentDefeat($iStudent)
     EndIf
 EndFunc
 
@@ -49,9 +90,9 @@ EndFunc
 
 Func Student_ClearNegativeAndCriticalEffects($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return
+        Return False
     EndIf
-    State_RemoveNegativeAndCriticalStates($iStudent)
+    Return State_RemoveNegativeAndCriticalStates($iStudent)
 EndFunc
 
 Func Student_CanAct($iStudent)
@@ -111,9 +152,21 @@ Func Student_ProcessTurnActions()
                 ExitLoop
             EndIf
 
+            ; Some student turns now open contextual teacher actions instead of always dealing damage.
+            If Student_TryTriggerSkillEvent($i) Then
+                ContinueLoop
+            EndIf
+
             Local $iDamage = Student_ResolveActionDamage($i)
             If $iDamage > 0 Then
+                Local $iTeacherHpBefore = Int($g_tScene[$SCENE_PROF_HP])
                 Scene_AdjustProfHp(-$iDamage)
+                Local $iAppliedDamage = $iTeacherHpBefore - Int($g_tScene[$SCENE_PROF_HP])
+                If $iAppliedDamage > 0 Then
+                    Skills_RegisterTeacherDamage($i, $iAppliedDamage)
+                Else
+                    Skills_ClearTeacherDamageMemory()
+                EndIf
             EndIf
         Next
     Next
@@ -360,6 +413,88 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = Fals
         Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
         Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iDamageTaken)
     EndIf
+EndFunc
+
+Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
+        Return 0
+    EndIf
+
+    If Not $bBypassStateModifiers Then
+        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
+        If $iDelta = 0 Then
+            Return 0
+        EndIf
+    EndIf
+
+    Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
+    Local $iOldBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+
+    If $iDelta < 0 Then
+        Local $iRemainingDamage = Abs(Int($iDelta))
+        Local $iBoredomDamage = 0
+        Local $iHpDamage = 0
+
+        If $iRemainingDamage > 0 And $iOldBoredom > 0 Then
+            $iBoredomDamage = $iRemainingDamage
+            If $iBoredomDamage > $iOldBoredom Then
+                $iBoredomDamage = $iOldBoredom
+            EndIf
+            Student_ApplyBoredomDelta($iStudent, -$iBoredomDamage, True)
+            $iRemainingDamage -= $iBoredomDamage
+        EndIf
+
+        If $iRemainingDamage > 0 And $iOldHp > 0 Then
+            $iHpDamage = $iRemainingDamage
+            If $iHpDamage > $iOldHp Then
+                $iHpDamage = $iOldHp
+            EndIf
+            Student_ApplyHpDelta($iStudent, -$iHpDamage, True)
+        EndIf
+
+        Return -($iBoredomDamage + $iHpDamage)
+    EndIf
+
+    Student_ApplyHpDelta($iStudent, $iDelta, True)
+    Return Int($g_aStudents[$iStudent][$STUDENT_HP]) - $iOldHp
+EndFunc
+
+Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return 0
+    EndIf
+
+    $iDelta = Int($iDelta)
+    If $iDelta = 0 Then
+        Return 0
+    EndIf
+
+    Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
+    Local $iOldTotal = $iOldHp + Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+    Local $iOldBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+    Local $iOldStateMask = Student_GetStateMask($iStudent)
+
+    If Not $bBypassStateModifiers Then
+        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
+        If $iDelta = 0 Then
+            Return 0
+        EndIf
+    EndIf
+
+    $g_aStudents[$iStudent][$STUDENT_HP] += $iDelta
+    If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
+        $g_aStudents[$iStudent][$STUDENT_HP] = 0
+    ElseIf $g_aStudents[$iStudent][$STUDENT_HP] > $g_aStudents[$iStudent][$STUDENT_HP_MAX] Then
+        $g_aStudents[$iStudent][$STUDENT_HP] = $g_aStudents[$iStudent][$STUDENT_HP_MAX]
+    EndIf
+
+    If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
+        Local $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
+        Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+        Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iDamageTaken)
+    EndIf
+
+    Return Int($g_aStudents[$iStudent][$STUDENT_HP]) - $iOldHp
 EndFunc
 
 Func Student_ApplySpongeEffect($iStudent)

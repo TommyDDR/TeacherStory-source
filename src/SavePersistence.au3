@@ -11,6 +11,7 @@ Func Save_LoadGame()
     Local $bHasTeacher = Save_LoadTeacherState()
     Local $bHasClassroom = Save_LoadClassroomState()
     Save_LoadStudentActiveStates()
+    Save_LoadTeacherActiveStates()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc
@@ -18,7 +19,9 @@ EndFunc
 Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline FROM teacher WHERE slot = 1", $hQuery) <> $SQLITE_OK Then
+    Local $sSql = "SELECT level, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, " & _
+            "assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students FROM teacher WHERE slot = 1"
+    If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -29,12 +32,17 @@ Func Save_LoadTeacherState()
     EndIf
 
     $g_tScene[$SCENE_PROF_LEVEL] = Number($aRow[0])
-    $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[1])
-    $g_tScene[$SCENE_PROF_HP] = Number($aRow[2])
-    $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[3])
-    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Int(Number($aRow[4]))
-    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[5]) <> 0)
-    $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[6])
+    $g_tScene[$SCENE_PROF_MONEY_SPENT] = Number($aRow[1])
+    $g_tScene[$SCENE_PROF_SKILL_COUNT] = Number($aRow[2])
+    If $g_tScene[$SCENE_PROF_SKILL_COUNT] < 1 Then
+        $g_tScene[$SCENE_PROF_SKILL_COUNT] = 1
+    ElseIf $g_tScene[$SCENE_PROF_SKILL_COUNT] > Skills_GetPermanentHandSizeCap() Then
+        $g_tScene[$SCENE_PROF_SKILL_COUNT] = Skills_GetPermanentHandSizeCap()
+    EndIf
+    $g_tScene[$SCENE_PROF_HP] = Number($aRow[3])
+    $g_tScene[$SCENE_PROF_HP_MAX] = Number($aRow[4])
+    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Int(Number($aRow[5]))
+    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = (Number($aRow[6]) <> 0)
     $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = Number($aRow[7])
     $g_tScene[$SCENE_TURN_ELAPSED] = Number($aRow[8])
     $g_tScene[$SCENE_TURN_MAX] = Number($aRow[9])
@@ -50,11 +58,28 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[12])
     $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[13])
     $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[14])
-    Save_ParseIntList($aRow[15], $g_aProfSkillUnlocked, 7, 0)
-    Save_ParseIntList($aRow[16], $g_aProfTurnSkills, 3, -1)
-    Save_ParseIntList($aRow[17], $g_aProfCollectibles, 8, 0)
-    $g_sStaffRoomDeadline = String($aRow[18])
+    Save_ParseIntList($aRow[15], $g_aProfTurnSkills, 5, -1)
+    Local $iSavedHandSize = Int($g_tScene[$SCENE_PROF_SKILL_COUNT])
+    If Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) <= 0 Then
+        $iSavedHandSize -= 1
+    EndIf
+    If $iSavedHandSize < 1 Then
+        $iSavedHandSize = 1
+    EndIf
+    For $i = $iSavedHandSize To UBound($g_aProfTurnSkills) - 1
+        $g_aProfTurnSkills[$i] = -1
+    Next
+    Save_ParseIntList($aRow[16], $g_aProfCollectibles, 8, 0)
+    $g_sStaffRoomDeadline = String($aRow[17])
+    Save_ParseIntList($aRow[18], $g_aStaffRoomAssistantSlots, 2, -1)
+    $g_iStaffRoomSelectedAssistant = Int(Number($aRow[19]))
+    $g_iCourseAssistantActive = Int(Number($aRow[20]))
+    $g_iCourseAssistantRow = Int(Number($aRow[21]))
+    $g_bCourseAssistantTizocUsed = (Int(Number($aRow[22])) <> 0)
+    $g_bCourseAssistantNukeBonusPending = (Int(Number($aRow[23])) <> 0)
+    Save_ParseFlexibleIntList($aRow[24], $g_aCourseAssistantWatchedStudents, -1)
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_iProfSkillTempBonus = 0
 
     Return True
 EndFunc
@@ -151,6 +176,22 @@ Func Save_LoadStudentActiveStates()
     Return True
 EndFunc
 
+Func Save_LoadTeacherActiveStates()
+    Local $hQuery = 0
+    Local $aRow
+
+    If _SQLite_Query($g_hSaveDb, "SELECT etat_id, source_id, remaining_turns, stacks, flags FROM teacher_active_states ORDER BY id", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        State_AddTeacherActiveState(Int(Number($aRow[0])), Int(Number($aRow[1])), $aRow[2], Int(Number($aRow[3])), String($aRow[4]))
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+    Return True
+EndFunc
+
 Func Save_SaveGame()
     If $g_hSaveDb = 0 Then
         Return
@@ -161,9 +202,19 @@ Func Save_SaveGame()
 EndFunc
 
 Func Save_SaveTeacherState()
-    Local $sSkillUnlocks = Save_JoinIntList($g_aProfSkillUnlocked)
-    Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
+    Local $aSkillHandToSave[UBound($g_aProfTurnSkills)]
+    Local $iBaseHandSize = Skills_GetBaseHandSize()
+    For $i = 0 To UBound($g_aProfTurnSkills) - 1
+        If $i < $iBaseHandSize Then
+            $aSkillHandToSave[$i] = Int($g_aProfTurnSkills[$i])
+        Else
+            $aSkillHandToSave[$i] = -1
+        EndIf
+    Next
+    Local $sSkillHand = Save_JoinIntList($aSkillHandToSave)
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
+    Local $sAssistantOffers = Save_JoinIntList($g_aStaffRoomAssistantSlots)
+    Local $sCourseAssistantWatchedStudents = Save_JoinIntList($g_aCourseAssistantWatchedStudents)
     Local $iTurnElapsedToSave = $g_tScene[$SCENE_TURN_ELAPSED]
     Local $iTurnMaxToSave = $g_tScene[$SCENE_TURN_MAX]
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
@@ -174,10 +225,10 @@ Func Save_SaveTeacherState()
             $iTurnMaxToSave = $g_iSchoolTurnMaxBeforeStaffRoom
         EndIf
     EndIf
-    Local $sSQL = "REPLACE INTO teacher (slot, level, skill_count, hp, hp_max, drink_type, prof_glow_active, pill_count, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_unlocks, skill_hand, collectibles, staff_room_deadline) VALUES (" & _
-            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, turn_max, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students) VALUES (" & _
+            "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int($iTurnMaxToSave) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillUnlocks) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ")"
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
 EndFunc
 
@@ -185,6 +236,7 @@ Func Save_SaveClassroomState()
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_tables")
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_student_states")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM teacher_active_states")
 
     For $i = 0 To UBound($g_aTables) - 1
         _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, row_idx, col_idx, occupant) VALUES (" & _
@@ -209,6 +261,14 @@ Func Save_SaveClassroomState()
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) & ", " & Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ", " & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & $sRemainingTurns & ", " & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aStudentActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
+    Next
+
+    For $i = 0 To UBound($g_aTeacherActiveStates) - 1
+        Local $sTeacherRemainingTurns = Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_REMAINING])
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO teacher_active_states (etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
+                Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ", " & _
+                Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & $sTeacherRemainingTurns & ", " & _
+                Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aTeacherActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
     Next
 EndFunc
 
@@ -238,6 +298,23 @@ Func Save_ParseIntList($sValue, ByRef $aTarget, $iExpectedCount, $iDefaultValue 
         If $i >= UBound($aTarget) Then
             ExitLoop
         EndIf
+        $aTarget[$i] = Number($aParts[$i])
+    Next
+EndFunc
+
+Func Save_ParseFlexibleIntList($sValue, ByRef $aTarget, $iDefaultValue = 0)
+    If StringStripWS(String($sValue), 8) = "" Then
+        ReDim $aTarget[0]
+        Return
+    EndIf
+
+    Local $aParts = StringSplit($sValue, ",", 2)
+    ReDim $aTarget[UBound($aParts)]
+    For $i = 0 To UBound($aTarget) - 1
+        $aTarget[$i] = $iDefaultValue
+    Next
+
+    For $i = 0 To UBound($aParts) - 1
         $aTarget[$i] = Number($aParts[$i])
     Next
 EndFunc

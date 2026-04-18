@@ -419,6 +419,27 @@ Global Enum _
     $ASSET_SKILL_30, _
     $ASSET_SKILL_31, _
     $ASSET_SKILL_ADD, _
+    $ASSET_SKILL_LOCK, _
+    $ASSET_SKILL_CHOUCHOU_0, _
+    $ASSET_SKILL_CHOUCHOU_1, _
+    $ASSET_SKILL_CHOUCHOU_2, _
+    $ASSET_SKILL_CHOUCHOU_3, _
+    $ASSET_SKILL_CHOUCHOU_4, _
+    $ASSET_SKILL_CHOUCHOU_5, _
+    $ASSET_SKILL_CHOUCHOU_6, _
+    $ASSET_SKILL_CHOUCHOU_7, _
+    $ASSET_SKILL_CHOUCHOU_8, _
+    $ASSET_SKILL_CHOUCHOU_9, _
+    $ASSET_SKILL_CHOUCHOU_10, _
+    $ASSET_SKILL_CHOUCHOU_11, _
+    $ASSET_SKILL_CHOUCHOU_12, _
+    $ASSET_SKILL_CHOUCHOU_13, _
+    $ASSET_SKILL_CHOUCHOU_14, _
+    $ASSET_SKILL_CHOUCHOU_15, _
+    $ASSET_SKILL_CHOUCHOU_16, _
+    $ASSET_SKILL_CHOUCHOU_17, _
+    $ASSET_SKILL_CHOUCHOU_18, _
+    $ASSET_SKILL_CHOUCHOU_19, _
     $ASSET_SKILL_OFFCLASS_REPOS, _
     $ASSET_SKILL_OFFCLASS_CORRECT, _
     $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, _
@@ -552,6 +573,11 @@ Global $g_aTeacherHpChanges[0][10]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 Global $g_aStudentsBeatenLastCourse[0]
+Global Const $FOREIGN_ASSISTANT_MIN_HP = 4
+Global Const $FOREIGN_ASSISTANT_MAX_HP = 8
+Global Const $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR = 0xFFB7FF8E
+Global Const $FOREIGN_ASSISTANT_BLOCK_TEXT_COLOR = 0xFF9FDDFF
+Global Const $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR = 0xFFFFA44D
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
@@ -592,6 +618,26 @@ Global $g_iHudHoverIndex = -1
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
+Global $g_iStaffRoomSelectedAssistant = -1
+Global Const $COURSE_ASSISTANT_DWAYNE = 0
+Global Const $COURSE_ASSISTANT_EDDY = 1
+Global Const $COURSE_ASSISTANT_MUZOT = 2
+Global Const $COURSE_ASSISTANT_NUKE = 3
+Global Const $COURSE_ASSISTANT_PEGGY = 4
+Global Const $COURSE_ASSISTANT_SHERLOCK = 5
+Global Const $COURSE_ASSISTANT_TIPPEX = 6
+Global Const $COURSE_ASSISTANT_TIZOC = 7
+Global Const $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE = 15
+Global Const $COURSE_ASSISTANT_TIPPEX_CRIT_CHANCE = 20
+Global Const $COURSE_ASSISTANT_TIZOC_SAVE_HP = 3
+Global $g_iCourseAssistantActive = -1
+Global $g_iCourseAssistantRow = -1
+Global $g_bCourseAssistantTizocUsed = False
+Global $g_bCourseAssistantTrackTeacherAction = False
+Global $g_iCourseAssistantTeacherActionDefeats = 0
+Global $g_bCourseAssistantNukeBonusPending = False
+Global $g_aCourseAssistantWatchedStudents[0]
+Global $g_bTeacherSickLeaveAction = False
 Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_aSelectableWorldGlowAssets[$ASSET_MAX]
 Global $g_aSelectedWorldGlowAssets[$ASSET_MAX]
@@ -765,6 +811,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_FACING_BACK] = False
     $tState[$SCENE_PROF_FLIP_X] = False
     $tState[$SCENE_PROF_LEVEL] = 1
+    $tState[$SCENE_PROF_MONEY_SPENT] = 0
     $tState[$SCENE_PROF_SKILL_COUNT] = 3
     $tState[$SCENE_PROF_HP] = 30
     $tState[$SCENE_PROF_HP_MAX] = 30
@@ -786,6 +833,9 @@ Func Scene_CreateState()
     $tState[$SCENE_SKULLY_FLIP] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON_2] = False
+    $tState[$SCENE_FOREIGN_ASSISTANT_ASSET] = -1
+    $tState[$SCENE_FOREIGN_ASSISTANT_HP] = 0
+    $tState[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = 0
     $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
     Scene_ApplySchoolLayout($tState, $tState[$SCENE_ACTIVE_CLASSROOM])
     Return $tState
@@ -845,8 +895,11 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
     Local $tContext = State_CreateContext()
     For $i = 1 To $iTurnCount
         State_ProcessAllStudentsTiming("turn_end", $tContext)
+        State_ProcessTeacherTiming("turn_end", $tContext)
         State_ProcessAllStudentsTiming("next_turn", $tContext)
+        State_ProcessTeacherTiming("next_turn", $tContext)
         State_ProcessAllStudentsTiming("turn_start", $tContext)
+        State_ProcessTeacherTiming("turn_start", $tContext)
         Student_ProcessTurnActions()
     Next
 EndFunc
@@ -897,12 +950,280 @@ Func StaffRoom_GetSkillAsset($iIndex)
 EndFunc
 
 Func StaffRoom_GetAssistantAsset($iSlotIndex)
-    Local $aAssistantAssets[8] = [$ASSET_ASSIST_DWAYNE, $ASSET_ASSIST_EDDY, $ASSET_ASSIST_MUZOT, $ASSET_ASSIST_NUKE, $ASSET_ASSIST_PEGGY, $ASSET_ASSIST_SHERLOCK, $ASSET_ASSIST_TIPPEX, $ASSET_ASSIST_TIZOC]
     If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aStaffRoomAssistantSlots) Then
         Return -1
     EndIf
 
     Local $iAssistantIndex = $g_aStaffRoomAssistantSlots[$iSlotIndex]
+    Return Teacher_GetAssistantAssetByRosterIndex($iAssistantIndex)
+EndFunc
+
+Func StaffRoom_GetSelectedAssistantIndex()
+    Return Int($g_iStaffRoomSelectedAssistant)
+EndFunc
+
+Func StaffRoom_GetAssistantNameByRosterIndex($iAssistantIndex)
+    Local $aAssistantNames[8] = ["Dwayne", "Eddy", "Muzot", "Nuke", "Peggy", "Sherlock", "Tippex", "Tizoc"]
+    If $iAssistantIndex < 0 Or $iAssistantIndex >= UBound($aAssistantNames) Then
+        Return ""
+    EndIf
+
+    Return $aAssistantNames[$iAssistantIndex]
+EndFunc
+
+Func StaffRoom_HasAssistantInSlot($iSlotIndex)
+    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aStaffRoomAssistantSlots) Then
+        Return False
+    EndIf
+
+    Local $iAssistantIndex = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
+    Return ($iAssistantIndex >= 0 And $iAssistantIndex < 8)
+EndFunc
+
+Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
+    Local $iFirst = Random(0, 7, 1)
+    Local $iSecond = $iFirst
+    While $iSecond = $iFirst
+        $iSecond = Random(0, 7, 1)
+    WEnd
+
+    $g_aStaffRoomAssistantSlots[0] = $iFirst
+    $g_aStaffRoomAssistantSlots[1] = $iSecond
+    $g_iStaffRoomSelectedAssistant = -1
+    Render_InvalidateAllCaches()
+    If $bShowFeedback Then
+        Teacher_ShowFloatingText("ASSISTANTS", 0xFFD7EEFF)
+    EndIf
+    Return True
+EndFunc
+
+Func StaffRoom_EnsureAssistantOffers()
+    If StaffRoom_HasAssistantInSlot(0) And StaffRoom_HasAssistantInSlot(1) Then
+        Return
+    EndIf
+
+    StaffRoom_RollAssistantOffers(False)
+EndFunc
+
+Func StaffRoom_SelectAssistantSlot($iSlotIndex)
+    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
+        Return False
+    EndIf
+
+    $g_iStaffRoomSelectedAssistant = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
+    Local $sName = StaffRoom_GetAssistantNameByRosterIndex($g_iStaffRoomSelectedAssistant)
+    If $sName = "" Then
+        $sName = "ASSISTANT"
+    EndIf
+    Teacher_ShowFloatingText($sName, 0xFFB7F0A4)
+    Render_InvalidateAllCaches()
+    Return True
+EndFunc
+
+Func StaffRoom_IsAssistantSlotChosen($iSlotIndex)
+    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
+        Return False
+    EndIf
+
+    Return (Int($g_aStaffRoomAssistantSlots[$iSlotIndex]) = Int($g_iStaffRoomSelectedAssistant))
+EndFunc
+
+Func CourseAssistant_ResetRuntime()
+    $g_iCourseAssistantActive = -1
+    $g_iCourseAssistantRow = -1
+    $g_bCourseAssistantTizocUsed = False
+    $g_bCourseAssistantTrackTeacherAction = False
+    $g_iCourseAssistantTeacherActionDefeats = 0
+    $g_bCourseAssistantNukeBonusPending = False
+    ReDim $g_aCourseAssistantWatchedStudents[0]
+EndFunc
+
+Func CourseAssistant_HasActiveAssistant()
+    Return ($g_iCourseAssistantActive >= 0)
+EndFunc
+
+Func CourseAssistant_IsActive($iAssistantIndex)
+    Return (Int($g_iCourseAssistantActive) = Int($iAssistantIndex))
+EndFunc
+
+Func CourseAssistant_GetMaxRow()
+    Local $iMaxRow = -1
+    For $i = 0 To UBound($g_aTables) - 1
+        Local $iRow = Int($g_aTables[$i][$TABLE_ROW])
+        If $iRow > $iMaxRow Then
+            $iMaxRow = $iRow
+        EndIf
+    Next
+    Return $iMaxRow
+EndFunc
+
+Func CourseAssistant_ActivateSelectedAssistant()
+    CourseAssistant_ResetRuntime()
+    If $g_iStaffRoomSelectedAssistant < 0 Then
+        Return
+    EndIf
+
+    $g_iCourseAssistantActive = Int($g_iStaffRoomSelectedAssistant)
+    $g_iCourseAssistantRow = 0
+
+    If CourseAssistant_IsActive($COURSE_ASSISTANT_DWAYNE) Then
+        CourseAssistant_SelectRandomWatchedTable()
+    EndIf
+EndFunc
+
+Func CourseAssistant_SelectRandomWatchedTable()
+    ReDim $g_aCourseAssistantWatchedStudents[0]
+
+    Local $aEligibleStudents[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        ReDim $aEligibleStudents[UBound($aEligibleStudents) + 1]
+        $aEligibleStudents[UBound($aEligibleStudents) - 1] = $i
+    Next
+
+    If UBound($aEligibleStudents) <= 0 Then
+        Return
+    EndIf
+
+    Local $iAnchorStudent = $aEligibleStudents[Random(0, UBound($aEligibleStudents) - 1, 1)]
+    Skills_GetContiguousTableStudents($iAnchorStudent, $g_aCourseAssistantWatchedStudents)
+EndFunc
+
+Func CourseAssistant_IsStudentInWatchedTable($iStudent)
+    For $i = 0 To UBound($g_aCourseAssistantWatchedStudents) - 1
+        If Int($g_aCourseAssistantWatchedStudents[$i]) = Int($iStudent) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+Func CourseAssistant_IsStudentInCurrentRow($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $g_iCourseAssistantRow < 0 Then
+        Return False
+    EndIf
+    Return (Int($g_aStudents[$iStudent][$STUDENT_ROW]) = Int($g_iCourseAssistantRow))
+EndFunc
+
+Func CourseAssistant_OnTurnAdvance($iTurnDelta)
+    If Not Scene_IsSchool() Or Not CourseAssistant_HasActiveAssistant() Then
+        Return
+    EndIf
+
+    For $iStep = 1 To Int($iTurnDelta)
+        Switch Int($g_iCourseAssistantActive)
+            Case $COURSE_ASSISTANT_MUZOT, $COURSE_ASSISTANT_SHERLOCK, $COURSE_ASSISTANT_TIPPEX
+                Local $iMaxRow = CourseAssistant_GetMaxRow()
+                If $iMaxRow < 0 Then
+                    Return
+                EndIf
+
+                If $g_iCourseAssistantRow < $iMaxRow Then
+                    $g_iCourseAssistantRow += 1
+                EndIf
+
+                If CourseAssistant_IsActive($COURSE_ASSISTANT_MUZOT) Then
+                    CourseAssistant_HandleMuzotArrival()
+                EndIf
+        EndSwitch
+    Next
+EndFunc
+
+Func CourseAssistant_HandleMuzotArrival()
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Not CourseAssistant_IsStudentInCurrentRow($i) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_StudentHasNegativeState($i) Then
+            ContinueLoop
+        EndIf
+        Skills_RemoveStateTypeFromStudent($i, "negative")
+        Teacher_ShowFloatingText("MUZOT", 0xFFD7EEFF)
+        ExitLoop
+    Next
+EndFunc
+
+Func CourseAssistant_BeginTeacherAction()
+    $g_bCourseAssistantTrackTeacherAction = True
+    $g_iCourseAssistantTeacherActionDefeats = 0
+EndFunc
+
+Func CourseAssistant_EndTeacherAction($bActionApplied)
+    If Not $g_bCourseAssistantTrackTeacherAction Then
+        Return
+    EndIf
+
+    $g_bCourseAssistantTrackTeacherAction = False
+    If Not $bActionApplied Then
+        $g_iCourseAssistantTeacherActionDefeats = 0
+        Return
+    EndIf
+
+    If $g_iCourseAssistantTeacherActionDefeats >= 2 Then
+        If CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
+            Teacher_AddExperience($g_iCourseAssistantTeacherActionDefeats * 2)
+        EndIf
+        If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) Then
+            $g_bCourseAssistantNukeBonusPending = True
+            Teacher_ShowFloatingText("NUKE", 0xFFFFD59B)
+        EndIf
+    EndIf
+
+    $g_iCourseAssistantTeacherActionDefeats = 0
+EndFunc
+
+Func CourseAssistant_RegisterStudentDefeat($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    If $g_bCourseAssistantTrackTeacherAction Then
+        $g_iCourseAssistantTeacherActionDefeats += 1
+    EndIf
+
+    If CourseAssistant_IsActive($COURSE_ASSISTANT_DWAYNE) And CourseAssistant_IsStudentInWatchedTable($iStudent) Then
+        Student_ApplyGradeDelta($iStudent, 1)
+    EndIf
+    If CourseAssistant_IsActive($COURSE_ASSISTANT_SHERLOCK) And CourseAssistant_IsStudentInCurrentRow($iStudent) Then
+        Student_ApplyGradeDelta($iStudent, 0.5)
+    EndIf
+EndFunc
+
+Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
+    $iDamage = Int($iDamage)
+    If $iDamage <= 0 Then
+        Return 0
+    EndIf
+    If Not Scene_IsSchool() Or Not CourseAssistant_HasActiveAssistant() Then
+        Return $iDamage
+    EndIf
+
+    If CourseAssistant_IsActive($COURSE_ASSISTANT_TIPPEX) And CourseAssistant_IsStudentInCurrentRow($iStudent) Then
+        If Random(1, 100, 1) <= $COURSE_ASSISTANT_TIPPEX_CRIT_CHANCE Then
+            $iDamage += 1
+            Teacher_ShowFloatingText("TIPPEX", 0xFFFFF0A6)
+        EndIf
+    EndIf
+
+    If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) And $g_bCourseAssistantNukeBonusPending Then
+        $iDamage += 1
+        $g_bCourseAssistantNukeBonusPending = False
+        Teacher_ShowFloatingText("NUKE +1", 0xFFFFD59B)
+    EndIf
+
+    Return $iDamage
+EndFunc
+
+Func Teacher_GetAssistantAssetByRosterIndex($iAssistantIndex)
+    Local $aAssistantAssets[8] = [$ASSET_ASSIST_DWAYNE, $ASSET_ASSIST_EDDY, $ASSET_ASSIST_MUZOT, $ASSET_ASSIST_NUKE, $ASSET_ASSIST_PEGGY, $ASSET_ASSIST_SHERLOCK, $ASSET_ASSIST_TIPPEX, $ASSET_ASSIST_TIZOC]
     If $iAssistantIndex < 0 Or $iAssistantIndex >= UBound($aAssistantAssets) Then
         Return -1
     EndIf
@@ -910,19 +1231,87 @@ Func StaffRoom_GetAssistantAsset($iSlotIndex)
     Return $aAssistantAssets[$iAssistantIndex]
 EndFunc
 
+Func Scene_HasForeignAssistant()
+    Return (Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET]) >= 0 And Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) > 0)
+EndFunc
+
+Func Scene_ResetForeignAssistant()
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET] = -1
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] = 0
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = 0
+EndFunc
+
+Func Scene_SummonForeignAssistant()
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+
+    Local $iAssistantIndex = Random(0, 7, 1)
+    Local $iAssistantAsset = Teacher_GetAssistantAssetByRosterIndex($iAssistantIndex)
+    If $iAssistantAsset < 0 Then
+        Return False
+    EndIf
+
+    Local $iHpMax = Random($FOREIGN_ASSISTANT_MIN_HP, $FOREIGN_ASSISTANT_MAX_HP, 1)
+    If $iHpMax < $FOREIGN_ASSISTANT_MIN_HP Then
+        $iHpMax = $FOREIGN_ASSISTANT_MIN_HP
+    EndIf
+
+    Local $bReplacing = Scene_HasForeignAssistant()
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET] = $iAssistantAsset
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = $iHpMax
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] = $iHpMax
+
+    If $bReplacing Then
+        Teacher_ShowFloatingText("RELEVE", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
+    Else
+        Teacher_ShowFloatingText("ASSISTANT", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
+    EndIf
+    Return True
+EndFunc
+
+Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
+    $iDamage = Int($iDamage)
+    If $iDamage <= 0 Or Not Scene_HasForeignAssistant() Then
+        Return 0
+    EndIf
+
+    Local $iAbsorbed = $iDamage
+    If $iAbsorbed > Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) Then
+        $iAbsorbed = Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP])
+    EndIf
+    If $iAbsorbed <= 0 Then
+        Return 0
+    EndIf
+
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] -= $iAbsorbed
+    Teacher_ShowFloatingText("ASSIST -" & $iAbsorbed, $FOREIGN_ASSISTANT_BLOCK_TEXT_COLOR)
+
+    If Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) <= 0 Then
+        Scene_ResetForeignAssistant()
+        Teacher_ShowFloatingText("ASSIST KO", $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR)
+    EndIf
+
+    Return $iAbsorbed
+EndFunc
+
 Func Hud_GetSkillSlotCount()
     If Scene_IsStaffRoom() Then
         Return 4
     EndIf
 
-    Local $iProfSkillCount = $g_tScene[$SCENE_PROF_SKILL_COUNT]
-    If $iProfSkillCount < 1 Then
-        Return 1
+    If Scene_IsSchool() Then
+        Local $iVisibleCount = Skills_GetSchoolVisibleSkillCount()
+        If $iVisibleCount < 1 Then
+            $iVisibleCount = 1
+        EndIf
+        If $iVisibleCount > UBound($g_aProfTurnSkills) Then
+            $iVisibleCount = UBound($g_aProfTurnSkills)
+        EndIf
+        Return $iVisibleCount
     EndIf
-    If $iProfSkillCount > UBound($g_aProfTurnSkills) Then
-        Return UBound($g_aProfTurnSkills)
-    EndIf
-    Return $iProfSkillCount
+
+    Return 4
 EndFunc
 
 Func Scene_SyncCameraWorldBounds()
@@ -953,13 +1342,17 @@ Func Scene_SetActiveScene($iSceneType)
 
     Switch $iSceneType
         Case $SCENE_TYPE_STAFF_ROOM
+            Scene_ResetForeignAssistant()
+            CourseAssistant_ResetRuntime()
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
             $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
             Student_CaptureBeatenLastCourse()
             StaffRoom_EnsureChronoStarted()
+            StaffRoom_EnsureAssistantOffers()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case Else
             Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
+            CourseAssistant_ActivateSelectedAssistant()
             If $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
                 $g_tScene[$SCENE_TURN_ELAPSED] = $g_iSchoolTurnElapsedBeforeStaffRoom
             EndIf
@@ -1003,6 +1396,7 @@ Func Scene_SetActiveClassroom($iClassroomIndex)
     $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
     $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     Student_ClearActiveGlowSelection()
+    Scene_ResetForeignAssistant()
     Scene_ApplySchoolLayout($g_tScene, $iClassroomIndex)
     Scene_SyncCameraWorldBounds()
     Scene_InvalidateTableLayoutCache()
@@ -1047,6 +1441,11 @@ Func Game_FinalizeLoadedState()
     Scene_InvalidateTableLayoutCache()
     Scene_RefreshStudentSeatWorldPositions()
     Student_BuildTintLayers()
+    If Scene_IsSchool() Then
+        If Not CourseAssistant_HasActiveAssistant() And $g_iStaffRoomSelectedAssistant >= 0 Then
+            CourseAssistant_ActivateSelectedAssistant()
+        EndIf
+    EndIf
     Skills_EnsureTeacherState()
 EndFunc
 
@@ -1553,6 +1952,10 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_SKILL_0 + $i] = Render_LoadImage("assets/images/skills/active/" & $i & ".png")
     Next
     $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/active/add.png")
+    $g_aAssets[$ASSET_SKILL_LOCK] = Render_LoadImage("assets/images/skills/active/lock.png")
+    For $i = 0 To 19
+        $g_aAssets[$ASSET_SKILL_CHOUCHOU_0 + $i] = Render_LoadImage("assets/images/skills/chouchou/" & $i & ".png")
+    Next
     $g_aAssets[$ASSET_SKILL_OFFCLASS_REPOS] = Render_LoadImage("assets/images/skills/off_class/repos.png")
     $g_aAssets[$ASSET_SKILL_OFFCLASS_CORRECT] = Render_LoadImage("assets/images/skills/off_class/correct.png")
     $g_aAssets[$ASSET_SKILL_OFFCLASS_REDIGER_COURS_2] = Render_LoadImage("assets/images/skills/off_class/redigerCours2.png")
@@ -3357,11 +3760,6 @@ Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
-    Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
-    If $iSourceStudent < 0 Then
-        Return False
-    EndIf
-
     Local $iTableIndex = Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
     If $iTableIndex < 0 Then
         Return False
@@ -3370,12 +3768,7 @@ Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
-    Local $bMoved = Scene_MoveStudentToTable($iSourceStudent, $iTableIndex)
-    If $bMoved Then
-        Scene_ApplySwapActionCooldown()
-        Hud_ClearSelection()
-    EndIf
-    Return $bMoved
+    Return Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
 EndFunc
 
 Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
@@ -3506,12 +3899,13 @@ Func Scene_AdjustTurnElapsed($iDelta)
         $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
     EndIf
 
-    If $g_tScene[$SCENE_TURN_ELAPSED] <> $iPreviousTurn Then
-        Local $iTurnDelta = Abs($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
-        If $g_tScene[$SCENE_TURN_ELAPSED] > $iPreviousTurn Then
-            Scene_ProcessTurnAdvance($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
-            Skills_OnTurnAdvance($iTurnDelta)
-        EndIf
+        If $g_tScene[$SCENE_TURN_ELAPSED] <> $iPreviousTurn Then
+            Local $iTurnDelta = Abs($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+            If $g_tScene[$SCENE_TURN_ELAPSED] > $iPreviousTurn Then
+                Scene_ProcessTurnAdvance($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+                Skills_OnTurnAdvance($iTurnDelta)
+                CourseAssistant_OnTurnAdvance($iTurnDelta)
+            EndIf
         If $iTurnDelta > 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
             $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] -= $iTurnDelta
             If $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] < 0 Then
@@ -3524,6 +3918,18 @@ Func Scene_AdjustTurnElapsed($iDelta)
 EndFunc
 
 Func Scene_AdjustProfHp($iDelta)
+    $iDelta = Int($iDelta)
+    If $iDelta < 0 And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
+        If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
+            Teacher_ShowFloatingText("EDDY", 0xFFD7EEFF)
+            Return
+        EndIf
+    EndIf
+    If $iDelta < 0 And Scene_IsSchool() And Scene_HasForeignAssistant() Then
+        Scene_AbsorbDamageWithForeignAssistant(-$iDelta)
+        Return
+    EndIf
+
     Local $iOldHp = $g_tScene[$SCENE_PROF_HP]
     $g_tScene[$SCENE_PROF_HP] += $iDelta
 
@@ -3531,6 +3937,16 @@ Func Scene_AdjustProfHp($iDelta)
         $g_tScene[$SCENE_PROF_HP] = 0
     ElseIf $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
         $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+    EndIf
+
+    If Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_TIZOC) And Not $g_bCourseAssistantTizocUsed And $g_tScene[$SCENE_PROF_HP] <= 0 Then
+        $g_bCourseAssistantTizocUsed = True
+        $g_tScene[$SCENE_PROF_HP] = $COURSE_ASSISTANT_TIZOC_SAVE_HP
+        If $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
+            $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+        EndIf
+        $g_iCourseAssistantActive = -1
+        Teacher_ShowFloatingText("TIZOC", 0xFFB7F0A4)
     EndIf
 
     Local $iAppliedDelta = $g_tScene[$SCENE_PROF_HP] - $iOldHp
@@ -3996,6 +4412,7 @@ Func Teacher_StartRestAction()
     EndIf
 
     Hud_ClearSelection()
+    $g_bTeacherSickLeaveAction = False
     $g_tScene[$SCENE_PROF_RESTING] = False
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
     ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_COUCH)
@@ -4003,6 +4420,28 @@ Func Teacher_StartRestAction()
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
     Return True
+EndFunc
+
+Func Teacher_StartSickLeaveAction()
+    If Not Teacher_StartRestAction() Then
+        Return False
+    EndIf
+
+    $g_bTeacherSickLeaveAction = True
+    Teacher_ShowFloatingText("ARRET", 0xFFFFD27A)
+    Return True
+EndFunc
+
+Func Teacher_GetSickLeaveTargetHp()
+    Local $iHpMax = Int($g_tScene[$SCENE_PROF_HP_MAX])
+    Local $iTargetHp = Int((($iHpMax * 2) + 2) / 3)
+    If $iTargetHp < 1 Then
+        $iTargetHp = 1
+    EndIf
+    If $iTargetHp > $iHpMax Then
+        $iTargetHp = $iHpMax
+    EndIf
+    Return $iTargetHp
 EndFunc
 
 Func Teacher_StartCorrectCopiesAction()
@@ -4079,18 +4518,12 @@ Func Scene_HandleStudentItemClick($iStudent)
         Return Skills_UseSelectedHudSkillOnStudent($iStudent)
     EndIf
 
-    If Hud_IsSwapActionSelected() Then
-        Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
-        If $iSourceStudent < 0 Or $iSourceStudent = $iStudent Then
-            Return Student_ToggleActiveGlowSelection($iStudent)
-        EndIf
+    If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        Return Skills_UseSelectedHudActionSkillOnStudent($iStudent)
+    EndIf
 
-        Local $bSwapped = Scene_SwapStudentsTables($iSourceStudent, $iStudent)
-        If $bSwapped Then
-            Scene_ApplySwapActionCooldown()
-            Hud_ClearSelection()
-        EndIf
-        Return $bSwapped
+    If Hud_IsSwapActionSelected() Then
+        Return Skills_UseSelectedHudActionSkillOnStudent($iStudent)
     EndIf
 
     If $g_iHudSelectedType <> $HUD_SLOT_ITEM Then
@@ -4107,6 +4540,10 @@ EndFunc
 
 Func Scene_IsStudentSelectionMode()
     If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
+        Return True
+    EndIf
+
+    If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
         Return True
     EndIf
 
@@ -4911,11 +5348,24 @@ Func Teacher_UpdateSpecialAnimation()
 
         Case $TEACHER_SPECIAL_ANIM_REST
             If Teacher_FollowSceneMovePath() Then
-                Scene_AdjustProfHp($TEACHER_REST_HEAL_AMOUNT)
+                If $g_bTeacherSickLeaveAction Then
+                    Local $iTargetHp = Teacher_GetSickLeaveTargetHp()
+                    Local $iHealAmount = $iTargetHp - Int($g_tScene[$SCENE_PROF_HP])
+                    If $iHealAmount > 0 Then
+                        Scene_AdjustProfHp($iHealAmount)
+                    EndIf
+                    Local $iRemainingTurns = Int($g_tScene[$SCENE_TURN_MAX]) - Int($g_tScene[$SCENE_TURN_ELAPSED])
+                    If $iRemainingTurns > 0 Then
+                        Scene_AdjustTurnElapsed($iRemainingTurns)
+                    EndIf
+                Else
+                    Scene_AdjustProfHp($TEACHER_REST_HEAL_AMOUNT)
+                EndIf
                 $g_tScene[$SCENE_PROF_RESTING] = True
                 $g_tScene[$SCENE_PROF_REST_TIMER] = TimerInit()
                 $g_tScene[$SCENE_PROF_FACING_BACK] = False
                 $g_tScene[$SCENE_PROF_FLIP_X] = True
+                $g_bTeacherSickLeaveAction = False
                 Teacher_StopSpecialAnimation()
                 Teacher_SetAnimation($JAMES_ANIM_SIT_COUCH)
             EndIf
@@ -5557,6 +6007,9 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         Return True
     EndIf
     If $iType = $HUD_SLOT_SKILL_ADD Then
+        If Skills_IsHudAddSlotUsable() Then
+            Return Skills_TryUseHudAddSlot()
+        EndIf
         Return True
     EndIf
     If Scene_IsSchool() And $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
@@ -5573,18 +6026,26 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If $iType = $HUD_SLOT_ITEM And $iIndex = 0 Then
         Return Teacher_StartDrinkAnimation()
     EndIf
-    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 0 Then
-        Return Teacher_StartRestAction()
-    EndIf
-    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 1 Then
-        Return Teacher_StartCorrectCopiesAction()
-    EndIf
-    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL And $iIndex = 2 Then
-        Return Teacher_StartShareExperienceAction()
-    EndIf
-    If Not Scene_IsStaffRoom() And $iType = $HUD_SLOT_SKILL Then
-        If Not Skills_IsStudentTargetRequired(Skills_GetHudSlotSkillId($iIndex)) Then
+    If $iType = $HUD_SLOT_SKILL Then
+        Local $iHudSkillId = Skills_GetHudSlotSkillId($iIndex)
+        If Scene_IsStaffRoom() And Skills_IsAssistantSlotClickTargetRequired($iHudSkillId) Then
+            ; Keep the skill selected, the assistant slot click will resolve it.
+        ElseIf Not Skills_IsStudentClickTargetRequired($iHudSkillId) Then
             Return Skills_TryUseHudSlot($iIndex)
+        EndIf
+    EndIf
+    If $iType = $HUD_SLOT_ACTION And Scene_IsStaffRoom() Then
+        If Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
+            Return Skills_UseSelectedHudSkillOnAssistantSlot($iIndex)
+        EndIf
+    EndIf
+    If $iType = $HUD_SLOT_ACTION And Scene_IsSchool() Then
+        Local $iActionSkillId = Skills_GetHudActionSlotSkillId($iIndex)
+        If $iActionSkillId >= 0 And Not Skills_IsSelectedHudActionSkillAwaitingStudentTarget() And Not Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+            If Not Skills_IsStudentClickTargetRequired($iActionSkillId) And _
+                    Not SkillsModel_TargetRequiresTwoStudents(Skills_GetSkillTargetType($iActionSkillId)) Then
+                Return Skills_TryUseHudActionSlot($iIndex)
+            EndIf
         EndIf
     EndIf
 
@@ -5617,6 +6078,10 @@ Func Hud_AreInteractionsLocked()
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)
+    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_ACTION And StaffRoom_IsAssistantSlotChosen($iIndex) Then
+        Return True
+    EndIf
+
     Return ($g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex)
 EndFunc
 
@@ -5624,7 +6089,16 @@ Func Hud_IsSwapActionSelected()
     If Scene_IsStaffRoom() Then
         Return False
     EndIf
-    Return ($g_iHudSelectedType = $HUD_SLOT_ACTION And $g_iHudSelectedIndex = 0)
+    If $g_iHudSelectedType <> $HUD_SLOT_ACTION Then
+        Return False
+    EndIf
+
+    Local $iSkillId = Skills_GetHudActionSlotSkillId($g_iHudSelectedIndex)
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return (StringLower(String(Skills_GetSkillLogicKey($iSkillId))) = "swap_students")
 EndFunc
 
 Func Hud_ResetTurnItemUsage()
@@ -5681,6 +6155,9 @@ Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
     Next
 
     For $i = 0 To 1
+        If Hud_GetSlotAsset($HUD_SLOT_ACTION, $i) < 0 Then
+            ContinueLoop
+        EndIf
         Hud_GetSlotRect($HUD_SLOT_ACTION, $i, $iX, $iY, $iWidth, $iHeight)
         If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
             $iType = $HUD_SLOT_ACTION
@@ -5711,7 +6188,7 @@ Func Hud_GetSlotRect($iType, $iIndex, ByRef $iX, ByRef $iY, ByRef $iWidth, ByRef
         Case $HUD_SLOT_SKILL
             $iDrawOrder = Hud_GetSkillDrawOrder($iIndex)
             $iSkillCount = Hud_GetVisibleSkillCount()
-            If Not Scene_IsStaffRoom() And $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+            If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
                 $iAddSlotCount = 1
             EndIf
             $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
@@ -5772,9 +6249,6 @@ EndFunc
 Func Hud_GetSlotAsset($iType, $iIndex)
     Switch $iType
         Case $HUD_SLOT_SKILL
-            If Scene_IsStaffRoom() Then
-                Return StaffRoom_GetSkillAsset($iIndex)
-            EndIf
             Return Skills_GetHudSlotAsset($iIndex)
 
         Case $HUD_SLOT_ITEM
@@ -5788,14 +6262,13 @@ Func Hud_GetSlotAsset($iType, $iIndex)
             If Scene_IsStaffRoom() Then
                 Return StaffRoom_GetAssistantAsset($iIndex)
             EndIf
-            Local $aActionIcons[2] = [$ASSET_HUD_ACTION_SWAP, $ASSET_HUD_ACTION_CHOOSE_PET]
-            If $iIndex < 0 Or $iIndex >= UBound($aActionIcons) Then
-                Return -1
-            EndIf
-            Return $aActionIcons[$iIndex]
+            Return Skills_GetHudActionSlotAsset($iIndex)
 
         Case $HUD_SLOT_SKILL_ADD
             If Scene_IsStaffRoom() Or $iIndex <> 0 Or $g_aAssets[$ASSET_SKILL_ADD] = 0 Then
+                Return -1
+            EndIf
+            If Skills_GetHudAddSlotSkillId() < 0 Then
                 Return -1
             EndIf
             Return $ASSET_SKILL_ADD
@@ -5816,9 +6289,9 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
 
     Switch $iType
         Case $HUD_SLOT_SKILL
-            If Not Scene_IsStaffRoom() Then
-                Return Skills_IsHudSlotUsable($iIndex)
-            EndIf
+            Return Skills_IsHudSlotUsable($iIndex)
+        Case $HUD_SLOT_SKILL_ADD
+            Return Skills_IsHudAddSlotUsable()
         Case $HUD_SLOT_ITEM
             If $iIndex < 0 Or $iIndex >= 3 Then
                 Return False
@@ -5833,9 +6306,7 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
             If Scene_IsStaffRoom() Then
                 Return True
             EndIf
-            If $iIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
-                Return False
-            EndIf
+            Return Skills_IsHudActionSlotUsable($iIndex)
     EndSwitch
 
     Return True
@@ -5871,9 +6342,10 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
         If Scene_IsStaffRoom() Then
             Return False
         EndIf
-        If $iIndex = 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
-            Return True
-        EndIf
+        Return (Not Skills_IsHudActionSlotUsable($iIndex))
+    EndIf
+    If $iType = $HUD_SLOT_SKILL_ADD Then
+        Return (Not Skills_IsHudAddSlotUsable())
     EndIf
     Return False
 EndFunc
