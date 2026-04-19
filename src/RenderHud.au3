@@ -32,6 +32,7 @@ Func Render_DrawHud()
     If $g_hHudBitmap <> 0 Then
         _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHudBitmap, 0, $iHudY)
     EndIf
+    SkillsUi_DrawHudDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
 EndFunc
 
 Func Render_EnsureHudCache()
@@ -572,7 +573,6 @@ Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)
 
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
-    SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)

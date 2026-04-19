@@ -78,7 +78,10 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
     $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
 
     Local $iPanelX = $iSlotX + Int(($iSlotWidth - $iPanelWidth) / 2)
-    Local $iPanelY = $iSlotY - $iPanelHeight
+    Local $iPanelY = $iSlotY - $iPanelHeight - Render_HudScaled(2)
+    If $iPanelY < 0 Then
+        $iPanelY = 0
+    EndIf
 
     Local $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)
