@@ -63,7 +63,7 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
     EndIf
 
     Local $iNameHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sName, 1, $iTextWidth)
-    Local $iDescHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sDesc, 1, $iTextWidth)
+    Local $iDescHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sDesc, 1, $iTextWidth)
     Local $iPanelHeight = $iNameHeight + $iDescHeight
     Local $iSlotType = $HUD_SLOT_NONE
     Local $iSlotIndex = -1
@@ -92,7 +92,7 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
     Local $iDescY = $iTitleY + $iNameHeight
 
     Render_DrawSmallTextOnGraphics($hGraphics, $sName, $iTextX, $iTitleY, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iNameHeight)
-    Render_DrawSmallTextOnGraphics($hGraphics, $sDesc, $iTextX, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth, $iDescHeight)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sDesc, $iTextX, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
 EndFunc
 
 Func SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
@@ -112,4 +112,102 @@ Func SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sText, $iSize, $iLayout
     EndIf
 
     Return Int(DllStructGetData($aInfo[0], "Height") + 0.5) + ($SMALL_TEXT_PADDING_Y * 2)
+EndFunc
+
+Func SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
+    Return SkillsUi_LayoutTokenizedSmallText($hGraphics, $sText, 0, 0, $iSize, 0, $iLayoutWidth, False)
+EndFunc
+
+Func SkillsUi_DrawTokenizedSmallText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth)
+    SkillsUi_LayoutTokenizedSmallText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth, True)
+EndFunc
+
+Func SkillsUi_LayoutTokenizedSmallText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth, $bDraw)
+    Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
+    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($iSize)
+    Local $iCursorX = $iX + $SMALL_TEXT_PADDING_X
+    Local $iCursorY = $iY + $SMALL_TEXT_PADDING_Y
+    Local $iLineStartX = $iCursorX
+    Local $iContentRight = $iLineStartX + $iLayoutWidth
+
+    If Not IsArray($aParts) Then
+        If $bDraw Then
+            Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth, $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
+        EndIf
+        Return $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2)
+    EndIf
+
+    For $i = 0 To UBound($aParts) - 1
+        Local $sPart = $aParts[$i]
+        Local $iTokenWidth = Render_GetInlineTokenIconWidth($sPart)
+        If $iTokenWidth > 0 Then
+            If $iCursorX + $iTokenWidth > $iContentRight Then
+                $iCursorX = $iLineStartX
+                $iCursorY += $iLineHeight
+            EndIf
+            If $bDraw Then
+                Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY)
+            EndIf
+            $iCursorX += $iTokenWidth
+            ContinueLoop
+        EndIf
+
+        Local $aWords = StringRegExp($sPart, "\S+\s*|\s+", 3)
+        If Not IsArray($aWords) Then
+            Local $aFallbackWords[1]
+            $aFallbackWords[0] = $sPart
+            $aWords = $aFallbackWords
+        EndIf
+
+        For $j = 0 To UBound($aWords) - 1
+            Local $sWord = $aWords[$j]
+            Local $iWordWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sWord, $iSize)
+            If StringStripWS($sWord, 8) = "" Then
+                If $iCursorX = $iLineStartX Then
+                    ContinueLoop
+                EndIf
+            ElseIf $iCursorX > $iLineStartX And $iCursorX + $iWordWidth > $iContentRight Then
+                $iCursorX = $iLineStartX
+                $iCursorY += $iLineHeight
+            EndIf
+
+            If StringStripWS($sWord, 8) = "" And $iCursorX = $iLineStartX Then
+                ContinueLoop
+            EndIf
+
+            If $bDraw Then
+                Render_DrawSmallTextOnGraphics($hGraphics, $sWord, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iColor, $iWordWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
+            EndIf
+            $iCursorX += $iWordWidth
+        Next
+    Next
+
+    Return ($iCursorY - $iY) + $iLineHeight + $SMALL_TEXT_PADDING_Y
+EndFunc
+
+Func SkillsUi_GetTokenizedSmallLineHeight($iSize)
+    Local $iLineHeight = Render_NormalizeFontSize($iSize) + 3
+    If $iLineHeight < 11 Then
+        $iLineHeight = 11
+    EndIf
+    Return $iLineHeight
+EndFunc
+
+Func SkillsUi_MeasureSmallTextWidth($hGraphics, $sText, $iSize)
+    If $g_hStringFormat = 0 Then
+        Return StringLen($sText) * Render_NormalizeFontSize($iSize)
+    EndIf
+
+    Local $hFont = Render_GetSmallFont($iSize)
+    If $hFont = 0 Then
+        Return StringLen($sText) * Render_NormalizeFontSize($iSize)
+    EndIf
+
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    If @error Or Not IsArray($aInfo) Then
+        Return StringLen($sText) * Render_NormalizeFontSize($iSize)
+    EndIf
+
+    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
 EndFunc
