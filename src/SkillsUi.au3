@@ -1,6 +1,6 @@
 #include-once
 
-Global Const $SKILLS_UI_POPUP_WIDTH = 100
+Global Const $SKILLS_UI_POPUP_WIDTH = 105
 Global Const $SKILLS_UI_POPUP_NAME_COLOR = 0xFF94A6B7
 Global Const $SKILLS_UI_POPUP_TEXT_COLOR = 0xFFFFFFFF
 Global Const $SKILLS_UI_POPUP_BG_COLOR = 0xFF000000
@@ -89,7 +89,7 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
 
     Local $iTextX = $iPanelX
     Local $iTitleY = $iPanelY
-    Local $iDescY = $iTitleY + $iNameHeight
+    Local $iDescY = $iTitleY + $iNameHeight - Render_HudScaled(2)
 
     Render_DrawSmallTextOnGraphics($hGraphics, $sName, $iTextX, $iTitleY, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iNameHeight)
     SkillsUi_DrawTokenizedSmallText($hGraphics, $sDesc, $iTextX, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
@@ -146,7 +146,7 @@ Func SkillsUi_LayoutTokenizedSmallText($hGraphics, $sText, $iX, $iY, $iSize, $iC
                 $iCursorY += $iLineHeight
             EndIf
             If $bDraw Then
-                Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY)
+                Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY + 1)
             EndIf
             $iCursorX += $iTokenWidth
             ContinueLoop

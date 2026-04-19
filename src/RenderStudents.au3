@@ -602,13 +602,13 @@ Func Render_DrawInlineTokenIcon($hGraphics, $sToken, $iX, $iY)
     Local $iSrcX = 0
     Local $iSrcWidth = 0
     Switch $sToken
-        Case "{life}"
+        Case "{life2}"
             $iSrcX = 0
             $iSrcWidth = 14
         Case "{boredom}"
             $iSrcX = 14
             $iSrcWidth = 12
-        Case "{life2}"
+        Case "{life}"
             $iSrcX = 26
             $iSrcWidth = 14
         Case Else
