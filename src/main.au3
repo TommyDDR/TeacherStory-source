@@ -3238,10 +3238,20 @@ Func Scene_GenerateStudents()
 
     ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
     State_ResetActiveStates()
+    Local $aSeatOrder[UBound($g_aTables)]
+    For $i = 0 To UBound($aSeatOrder) - 1
+        $aSeatOrder[$i] = $i
+    Next
+    For $i = UBound($aSeatOrder) - 1 To 1 Step -1
+        Local $iSwapIndex = Random(0, $i, 1)
+        Local $iTempSeatIndex = $aSeatOrder[$i]
+        $aSeatOrder[$i] = $aSeatOrder[$iSwapIndex]
+        $aSeatOrder[$iSwapIndex] = $iTempSeatIndex
+    Next
 
     For $i = 0 To $iStudentCount - 1
         Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
-        Local $iSeatIndex = $i
+        Local $iSeatIndex = $aSeatOrder[$i]
 
         $g_aStudents[$i][$STUDENT_NAME] = $aNamePool[Mod($i, UBound($aNamePool))]
         $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
