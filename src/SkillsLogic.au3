@@ -2565,9 +2565,53 @@ Func Skills_HandleAddActionsUnlock()
         Return False
     EndIf
 
+    Local $iOldHandSize = Skills_GetCurrentHandSize()
     $g_tScene[$SCENE_PROF_MONEY_SPENT] = 1
-    Skills_RollTurnHand()
+    If Not Skills_FillUnlockedPurchaseSlot($iOldHandSize) Then
+        $g_tScene[$SCENE_PROF_MONEY_SPENT] = 0
+        Return False
+    EndIf
+
+    Skills_InvalidateVisibilityCache()
+    Hud_ValidateSelection()
     Teacher_ShowFloatingText("+1 SLOT", 0xFFECCB64)
+    Return True
+EndFunc
+
+Func Skills_FillUnlockedPurchaseSlot($iOldHandSize)
+    Local $iNewHandSize = Skills_GetCurrentHandSize()
+    If $iNewHandSize <= $iOldHandSize Then
+        $g_sSkillsLastError = "Aucun emplacement supplementaire disponible."
+        Return False
+    EndIf
+
+    Local $aPool[0]
+    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aPool, True)
+    If UBound($aPool) = 0 Then
+        $g_sSkillsLastError = "Aucun skill disponible."
+        Return False
+    EndIf
+
+    For $i = UBound($aPool) - 1 To 0 Step -1
+        If Skills_ContainsSkillId($g_aProfTurnSkills, $aPool[$i]) Then
+            Skills_RemoveIntArrayIndex($aPool, $i)
+        EndIf
+    Next
+    If UBound($aPool) = 0 Then
+        $g_sSkillsLastError = "Aucun nouveau skill disponible."
+        Return False
+    EndIf
+
+    Local $iShiftEnd = $iOldHandSize
+    If $iShiftEnd > UBound($g_aProfTurnSkills) - 1 Then
+        $iShiftEnd = UBound($g_aProfTurnSkills) - 1
+    EndIf
+    For $i = $iShiftEnd To 1 Step -1
+        $g_aProfTurnSkills[$i] = $g_aProfTurnSkills[$i - 1]
+    Next
+
+    Local $iPick = Random(0, UBound($aPool) - 1, 1)
+    $g_aProfTurnSkills[0] = $aPool[$iPick]
     Return True
 EndFunc
 
