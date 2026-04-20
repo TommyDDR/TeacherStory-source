@@ -744,6 +744,7 @@ $g_tScene = Scene_CreateState()
 #include "RenderWorld.au3"
 #include "RenderEffects.au3"
 #include "SavePersistence.au3"
+#include "ProgressionModel.au3"
 
 Main()
 
@@ -818,6 +819,8 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_FACING_BACK] = False
     $tState[$SCENE_PROF_FLIP_X] = False
     $tState[$SCENE_PROF_LEVEL] = 1
+    $tState[$SCENE_PROF_GRADE] = 1
+    $tState[$SCENE_PROF_XP] = 0
     $tState[$SCENE_PROF_MONEY_SPENT] = 0
     $tState[$SCENE_PROF_SKILL_COUNT] = 3
     $tState[$SCENE_PROF_HP] = 30
@@ -4146,7 +4149,27 @@ Func Teacher_AddExperience($iXpDelta)
         Return False
     EndIf
 
-    $g_tScene[$SCENE_PROF_LEVEL] += Int($iXpDelta)
+    If Not Progression_CanTeacherGainExperience() Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_XP] += Int($iXpDelta)
+
+    While Progression_CanTeacherGainExperience()
+        Local $iXpRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
+        If $iXpRequired <= 0 Or $g_tScene[$SCENE_PROF_XP] < $iXpRequired Then
+            ExitLoop
+        EndIf
+
+        $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
+        $g_tScene[$SCENE_PROF_LEVEL] += 1
+
+        If Progression_IsTeacherAtGradeCap() Then
+            $g_tScene[$SCENE_PROF_XP] = 0
+            ExitLoop
+        EndIf
+    WEnd
+
     Teacher_AnimateXpGain($iXpDelta)
     Return True
 EndFunc
