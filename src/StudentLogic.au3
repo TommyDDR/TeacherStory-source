@@ -393,14 +393,14 @@ Func Student_UpdateLossIcons()
 
             $g_aStudentLossIcons[$i][3] = $fLife
             If $iWrite <> $i Then
-                For $j = 0 To 13
+                For $j = 0 To 14
                     $g_aStudentLossIcons[$iWrite][$j] = $g_aStudentLossIcons[$i][$j]
                 Next
             EndIf
             $iWrite += 1
         Next
 
-        ReDim $g_aStudentLossIcons[$iWrite][14]
+        ReDim $g_aStudentLossIcons[$iWrite][15]
     EndIf
 EndFunc
 
@@ -500,7 +500,7 @@ Func Student_AnimateBoredomShift($iStudent, $iAmount, $iOldHp, $iNewHp, $iOldBor
     $g_aStudentBoredomShiftIcons[$iBase][13] = $iNewHp
 EndFunc
 
-Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0)
+Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0, $iHorizontalShiftSteps = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
         Return
     EndIf
@@ -548,7 +548,7 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     EndIf
 
     Local $iBase = UBound($g_aStudentLossIcons)
-    ReDim $g_aStudentLossIcons[$iBase + 1][14]
+    ReDim $g_aStudentLossIcons[$iBase + 1][15]
     Local $fAnimationLife = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
     $g_aStudentLossIcons[$iBase][0] = $iStudent
     $g_aStudentLossIcons[$iBase][1] = $iType
@@ -564,14 +564,15 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     $g_aStudentLossIcons[$iBase][11] = $iOldBoredom
     $g_aStudentLossIcons[$iBase][12] = $iOldStateMask
     $g_aStudentLossIcons[$iBase][13] = $iStartX
+    $g_aStudentLossIcons[$iBase][14] = $iHorizontalShiftSteps
 EndFunc
 
 Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0)
     Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs)
 EndFunc
 
-Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
-    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iHorizontalShiftSteps = 0)
+    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, 0, $iHorizontalShiftSteps)
 EndFunc
 
 Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "", $iAnimationDelayMs = 0)
@@ -610,7 +611,7 @@ Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $s
     EndIf
 EndFunc
 
-Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
+Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $iFollowupHpLoss = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
     EndIf
@@ -633,7 +634,7 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = Fals
 
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
         Local $iDamageTaken = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-        Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+        Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iFollowupHpLoss)
         Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
     EndIf
 EndFunc
@@ -663,7 +664,13 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, 
             If $iBoredomDamage > $iOldBoredom Then
                 $iBoredomDamage = $iOldBoredom
             EndIf
-            Student_ApplyBoredomDelta($iStudent, -$iBoredomDamage, True)
+            Local $iFollowupHpLoss = $iRemainingDamage - $iBoredomDamage
+            If $iFollowupHpLoss > $iOldHp Then
+                $iFollowupHpLoss = $iOldHp
+            ElseIf $iFollowupHpLoss < 0 Then
+                $iFollowupHpLoss = 0
+            EndIf
+            Student_ApplyBoredomDelta($iStudent, -$iBoredomDamage, True, $iFollowupHpLoss)
             $iRemainingDamage -= $iBoredomDamage
         EndIf
 

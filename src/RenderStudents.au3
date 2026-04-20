@@ -138,6 +138,18 @@ Func Render_DrawStudentLossIcons()
         Local $iStartY = $iBarY
         Local $fEased = 1 - ((1 - $fMoveProgress) * (1 - $fMoveProgress))
         Local $iDrawX = Int($iStartX + (($iEndX - $iStartX) * $fEased))
+        If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_BOREDOM And $g_aStudentLossIcons[$i][14] > 0 And $iElapsedMs >= $iMoveMs Then
+            Local $fHorizontalShiftProgress = 1
+            If $iFadeMs > 0 Then
+                $fHorizontalShiftProgress = ($iElapsedMs - $iMoveMs) / $iFadeMs
+            EndIf
+            If $fHorizontalShiftProgress < 0 Then
+                $fHorizontalShiftProgress = 0
+            ElseIf $fHorizontalShiftProgress > 1 Then
+                $fHorizontalShiftProgress = 1
+            EndIf
+            $iDrawX -= Int($g_aStudentLossIcons[$i][14] * $iStepWidth * $fHorizontalShiftProgress)
+        EndIf
         Local $iDrawY = Int($iStartY + (($iEndY - $iStartY) * $fEased))
         Local $iAlpha = Int(255 * $fFadeRatio)
         If $iAlpha <= 0 Then
