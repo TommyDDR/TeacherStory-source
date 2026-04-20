@@ -906,10 +906,11 @@ Func Skills_RefreshVisibilityCache()
             EndIf
         EndIf
     Else
-        Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_OFFCLASS_SKILLS, $g_aSkillsCachedOffClassSkills, False)
+        Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_OFFCLASS_SKILLS, $g_aSkillsCachedOffClassSkills, True)
     EndIf
 
     $g_sSkillsVisibilityCacheKey = $sCacheKey
+    Hud_ValidateSelection()
 EndFunc
 
 Func Skills_BuildVisibilityCacheKey()
