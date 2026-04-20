@@ -54,19 +54,12 @@ Func State_ScriptBombe(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
 
     Switch $sTiming
         Case "turn_start"
-            Local $iOldTotal = $g_aStudents[$iStudentId][$STUDENT_HP] + $g_aStudents[$iStudentId][$STUDENT_BOREDOM]
-            Student_ApplyLifeDelta($iStudentId, -1)
-            State_RefreshStudentEntity($tEntity)
-
-            If $iOldTotal > 0 And ($g_aStudents[$iStudentId][$STUDENT_HP] + $g_aStudents[$iStudentId][$STUDENT_BOREDOM]) <= 0 Then
-                Local $sFlags = "|defeated_by_bomb|"
-                If IsArray($tContext) Then
-                    $sFlags = String($tContext[$STATE_CONTEXT_FLAGS]) & "|defeated_by_bomb|"
-                EndIf
-                Local $tBombContext = State_CreateContext(-1, 1, $sFlags)
-                State_ApplySimpleState($tEntity, $iEtatId, "on_defeat", $tBombContext)
-                State_RefreshStudentEntity($tEntity)
+            Local $sFlags = "|defeated_by_bomb|"
+            If IsArray($tContext) Then
+                $sFlags = String($tContext[$STATE_CONTEXT_FLAGS]) & "|defeated_by_bomb|"
             EndIf
+            Student_ApplyLifeDelta($iStudentId, -1, False, $sFlags)
+            State_RefreshStudentEntity($tEntity)
     EndSwitch
 EndFunc
 

@@ -2849,10 +2849,9 @@ Func Skills_HandleSynergyAction($iTargetStudent)
         Return False
     EndIf
 
-    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
     Student_ApplyLifeDelta($iTargetStudent, -2)
-    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    If $iOldTotal > 0 And $iNewTotal <= 0 Then
+    If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
         Teacher_AddExperience(1)
     EndIf
     Return True
@@ -2950,10 +2949,9 @@ Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $i
         Return False
     EndIf
 
-    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
     Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
-    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    If $iOldTotal > 0 And $iNewTotal <= 0 Then
+    If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
         Local $aNeighbors = State_GetNeighborStudentIndices($iTargetStudent)
         For $i = 0 To UBound($aNeighbors) - 1
             If Not State_IsStudentActive($aNeighbors[$i]) Then
@@ -2975,10 +2973,9 @@ Func Skills_HandleDefeatTriggersGradeBonus($iTargetStudent, $iDamage, $fGradeBon
         Return False
     EndIf
 
-    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
     Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
-    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    If $iOldTotal > 0 And $iNewTotal <= 0 Then
+    If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
         Student_ApplyGradeDelta($iTargetStudent, Number($fGradeBonus))
     EndIf
     Return True
@@ -2994,10 +2991,9 @@ Func Skills_HandleDefeatTriggersExperienceBonus($iTargetStudent, $iDamage, $iXpB
         Return False
     EndIf
 
-    Local $iOldTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
     Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
-    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    If $iOldTotal > 0 And $iNewTotal <= 0 And $iXpBonus > 0 Then
+    If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 And $iXpBonus > 0 Then
         Teacher_AddExperience($iXpBonus)
     EndIf
     Return True
@@ -3015,11 +3011,8 @@ Func Skills_HandleMathWhizAction($iTargetStudent)
 
     Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
     Local $iHpBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-    Local $iOldTotal = $iHpBefore + $iBoredomBefore
     Student_ApplyHpDelta($iTargetStudent, -$iHpBefore, True)
-    Student_ApplyBoredomDelta($iTargetStudent, -$iBoredomBefore, True)
-    Local $iNewTotal = Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) + Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    If $iOldTotal <= 0 Or $iNewTotal > 0 Then
+    If $iHpBefore <= 0 Or Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) > 0 Then
         Return True
     EndIf
 
@@ -3057,7 +3050,6 @@ Func Skills_HandleExcludeStudent($iTargetStudent)
     EndIf
 
     Student_ApplyHpDelta($iTargetStudent, -Int($g_aStudents[$iTargetStudent][$STUDENT_HP]), True)
-    Student_ApplyBoredomDelta($iTargetStudent, -Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM]), True)
     Return True
 EndFunc
 

@@ -128,6 +128,9 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_HP] = Number($aRow[$STUDENT_HP])
         $g_aStudents[$iCount][$STUDENT_HP_MAX] = Number($aRow[$STUDENT_HP_MAX])
         $g_aStudents[$iCount][$STUDENT_BOREDOM] = Number($aRow[$STUDENT_BOREDOM])
+        If Int($g_aStudents[$iCount][$STUDENT_HP]) <= 0 Then
+            $g_aStudents[$iCount][$STUDENT_BOREDOM] = 0
+        EndIf
         $g_aStudents[$iCount][$STUDENT_BOREDOM_MAX] = Number($aRow[$STUDENT_BOREDOM_MAX])
         $g_aStudents[$iCount][$STUDENT_ROW] = Number($aRow[$STUDENT_ROW])
         $g_aStudents[$iCount][$STUDENT_COL] = Number($aRow[$STUDENT_COL])
@@ -228,9 +231,13 @@ Func Save_SaveClassroomState()
     Next
 
     For $i = 0 To UBound($g_aStudents) - 1
+        Local $iBoredomToSave = Int($g_aStudents[$i][$STUDENT_BOREDOM])
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
+            $iBoredomToSave = 0
+        EndIf
         _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_LAST_NAME]) & ", " & Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]) & ", " & _
-                Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
+                Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & $iBoredomToSave & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SEATED]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _

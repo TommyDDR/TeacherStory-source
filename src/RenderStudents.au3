@@ -1,79 +1,235 @@
-Func Render_DrawStudentLossIcons()
-    If UBound($g_aStudentLossIcons) = 0 Then
+Global Const $DETAIL_DEBUG_HIT_NAME = 0
+Global Const $DETAIL_DEBUG_HIT_GRADE = 1
+Global Const $DETAIL_DEBUG_HIT_LIFE = 2
+Global Const $DETAIL_DEBUG_HIT_BOREDOM = 3
+Global Const $DETAIL_DEBUG_HIT_SPECIAL = 4
+Global Const $DETAIL_DEBUG_HIT_MAX = 5
+Global $g_iDetailDebugHitStudent = -1
+Global $g_aDetailDebugHitRects[$DETAIL_DEBUG_HIT_MAX][4]
+Global $g_aDetailDebugStateHitRects[0][5]
+
+Func Render_SetDetailDebugHitRect($iType, $iX, $iY, $iWidth, $iHeight)
+    If $iType < 0 Or $iType >= $DETAIL_DEBUG_HIT_MAX Then
+        Return
+    EndIf
+
+    $g_aDetailDebugHitRects[$iType][0] = $iX
+    $g_aDetailDebugHitRects[$iType][1] = $iY
+    $g_aDetailDebugHitRects[$iType][2] = $iWidth
+    $g_aDetailDebugHitRects[$iType][3] = $iHeight
+EndFunc
+
+Func Render_ResetDetailDebugStateHitRects()
+    ReDim $g_aDetailDebugStateHitRects[0][5]
+EndFunc
+
+Func Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iWidth, $iHeight)
+    Local $iCount = UBound($g_aDetailDebugStateHitRects)
+    ReDim $g_aDetailDebugStateHitRects[$iCount + 1][5]
+    $g_aDetailDebugStateHitRects[$iCount][0] = $iStateId
+    $g_aDetailDebugStateHitRects[$iCount][1] = $iX
+    $g_aDetailDebugStateHitRects[$iCount][2] = $iY
+    $g_aDetailDebugStateHitRects[$iCount][3] = $iWidth
+    $g_aDetailDebugStateHitRects[$iCount][4] = $iHeight
+EndFunc
+
+Func Render_CreateWhiteIconImageAttributes($fAlpha)
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 0, 1)
+    DllStructSetData($tMatrix, "m", 0, 7)
+    DllStructSetData($tMatrix, "m", 0, 13)
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    DllStructSetData($tMatrix, "m", 1, 21)
+    DllStructSetData($tMatrix, "m", 1, 22)
+    DllStructSetData($tMatrix, "m", 1, 23)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
+Func Render_DrawStudentLossIconEntry($i, $bGlowOnly)
+    If $i < 0 Or $i >= UBound($g_aStudentLossIcons) Then
+        Return
+    EndIf
+    If $bGlowOnly And $g_aStudentLossIcons[$i][1] <> $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
         Return
     EndIf
 
     Local $iMoveMs = $STUDENT_LOSS_ICON_MOVE_MS
     Local $iFadeMs = $STUDENT_LOSS_ICON_FADE_MS
+    Local $iStudent = $g_aStudentLossIcons[$i][0]
+    Local $iAsset = $g_aStudentLossIcons[$i][5]
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $fLife = $g_aStudentLossIcons[$i][3]
+    Local $fLifeMax = $g_aStudentLossIcons[$i][4]
+    If $fLifeMax <= 0 Then
+        Return
+    EndIf
+
+    Local $iElapsedMs = 0
+    If $fLife <= $fLifeMax Then
+        $iElapsedMs = Int(($fLifeMax - $fLife) * 1000)
+    EndIf
+    Local $fMoveProgress = 1
+    Local $fFadeRatio = 1
+    If $iElapsedMs < $iMoveMs Then
+        $fMoveProgress = $iElapsedMs / $iMoveMs
+    ElseIf $iFadeMs > 0 Then
+        $fFadeRatio = 1 - (($iElapsedMs - $iMoveMs) / $iFadeMs)
+    EndIf
+
+    If $fFadeRatio < 0 Then
+        $fFadeRatio = 0
+    ElseIf $fFadeRatio > 1 Then
+        $fFadeRatio = 1
+    EndIf
+
+    Student_EnsureBarsBitmap($iStudent)
+
+    Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    Local $iBarX = $iBaseX + Render_ScaledSize(6)
+    Local $iBarY = $iBaseY - Render_ScaledSize(5)
+    Local $iSrcWidth = $g_aStudentLossIcons[$i][7]
+    Local $iSrcHeight = $g_aStudentLossIcons[$i][8]
+    Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
+    Local $iDrawSpriteWidth = Render_ScaledSize($iSrcWidth) * $multi
+    Local $iDrawSpriteHeight = Render_ScaledSize($iSrcHeight) * $multi
+    Local $iStepWidth = Render_ScaledSize($iSrcWidth - 1) * $multi
+    Local $iEndX = 0
+    Local $iEndY = $iBarY - $iDrawSpriteHeight
+    Local $iStartX = $g_aStudentLossIcons[$i][13]
+    $iEndX = $iStartX
+    Local $iStartY = $iBarY
+    Local $fEased = 1 - ((1 - $fMoveProgress) * (1 - $fMoveProgress))
+    Local $iDrawX = Int($iStartX + (($iEndX - $iStartX) * $fEased))
+    If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_BOREDOM And $g_aStudentLossIcons[$i][14] > 0 And $iElapsedMs >= $iMoveMs Then
+        Local $fHorizontalShiftProgress = 1
+        If $iFadeMs > 0 Then
+            $fHorizontalShiftProgress = ($iElapsedMs - $iMoveMs) / $iFadeMs
+        EndIf
+        If $fHorizontalShiftProgress < 0 Then
+            $fHorizontalShiftProgress = 0
+        ElseIf $fHorizontalShiftProgress > 1 Then
+            $fHorizontalShiftProgress = 1
+        EndIf
+        $iDrawX -= Int($g_aStudentLossIcons[$i][14] * $iStepWidth * $fHorizontalShiftProgress)
+    EndIf
+    Local $iDrawY = Int($iStartY + (($iEndY - $iStartY) * $fEased))
+    Local $iAlpha = Int(255 * $fFadeRatio)
+    If $iAlpha <= 0 Then
+        Return
+    EndIf
+
+    Local $hAttributes = 0
+    If $bGlowOnly Then
+        $hAttributes = Render_CreateWhiteIconImageAttributes($iAlpha / 255)
+        If $hAttributes = 0 Then
+            Return
+        EndIf
+    Else
+        $hAttributes = Render_CreateFadeImageAttributes($iAlpha / 255)
+    EndIf
+
+    Local $iOutlineOffset = 1
+
+    For $j = 0 To $g_aStudentLossIcons[$i][2] - 1
+        Local $iIconDrawX = $iDrawX + ($j * $iStepWidth)
+        If $bGlowOnly Then
+            For $iOffsetX = -$iOutlineOffset To $iOutlineOffset Step $iOutlineOffset
+                For $iOffsetY = -$iOutlineOffset To $iOutlineOffset Step $iOutlineOffset
+                    If $iOffsetX = 0 And $iOffsetY = 0 Then
+                        ContinueLoop
+                    EndIf
+                    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX + $iOffsetX, $iDrawY + $iOffsetY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
+                Next
+            Next
+        ElseIf $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight)
+        EndIf
+    Next
+
+    If $hAttributes <> 0 Then
+        _GDIPlus_ImageAttributesDispose($hAttributes)
+    EndIf
+EndFunc
+
+Func Render_DrawStudentLossIcons()
+    Local $iMoveMs = $STUDENT_LOSS_ICON_MOVE_MS
+    Local $iFadeMs = $STUDENT_LOSS_ICON_FADE_MS
+
+    For $i = 0 To UBound($g_aStudentBoredomShiftIcons) - 1
+        Local $iShiftStudent = $g_aStudentBoredomShiftIcons[$i][0]
+        Local $iShiftAsset = $g_aStudentBoredomShiftIcons[$i][4]
+        If $iShiftStudent < 0 Or $iShiftStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+        If $iShiftAsset < 0 Or $iShiftAsset >= UBound($g_aAssets) Or $g_aAssets[$iShiftAsset] = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fShiftLife = $g_aStudentBoredomShiftIcons[$i][3]
+        Local $fShiftLifeMax = $g_aStudentBoredomShiftIcons[$i][2]
+        If $fShiftLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fShiftProgress = 1 - ($fShiftLife / $fShiftLifeMax)
+        If $fShiftProgress < 0 Then
+            $fShiftProgress = 0
+        ElseIf $fShiftProgress > 1 Then
+            $fShiftProgress = 1
+        EndIf
+        Local $fShiftEased = 1 - ((1 - $fShiftProgress) * (1 - $fShiftProgress))
+
+        Local $iShiftBaseY = Render_WorldToScreenY($g_aStudents[$iShiftStudent][$STUDENT_WORLD_Y])
+        Local $iShiftBarY = $iShiftBaseY - Render_ScaledSize(5)
+        Local $iShiftSrcWidth = $g_aStudentBoredomShiftIcons[$i][5]
+        Local $iShiftSrcHeight = $g_aStudentBoredomShiftIcons[$i][6]
+        Local $iShiftDrawSpriteWidth = $g_aStudentBoredomShiftIcons[$i][7]
+        Local $iShiftDrawSpriteHeight = $g_aStudentBoredomShiftIcons[$i][8]
+        Local $iShiftOldStepWidth = $g_aStudentBoredomShiftIcons[$i][9]
+        Local $iShiftNewStepWidth = $g_aStudentBoredomShiftIcons[$i][10]
+        Local $iShiftStartX = $g_aStudentBoredomShiftIcons[$i][11]
+        Local $iShiftEndX = $g_aStudentBoredomShiftIcons[$i][12]
+        Local $iShiftSrcX = $iShiftSrcWidth
+
+        For $j = 0 To $g_aStudentBoredomShiftIcons[$i][1] - 1
+            Local $iIconStartX = $iShiftStartX + ($j * $iShiftOldStepWidth)
+            Local $iIconEndX = $iShiftEndX + ($j * $iShiftNewStepWidth)
+            Local $iShiftIconDrawX = Int($iIconStartX + (($iIconEndX - $iIconStartX) * $fShiftEased))
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iShiftAsset], $iShiftSrcX, 0, $iShiftSrcWidth, $iShiftSrcHeight, $iShiftIconDrawX, $iShiftBarY, $iShiftDrawSpriteWidth, $iShiftDrawSpriteHeight)
+        Next
+    Next
+
+    If UBound($g_aStudentLossIcons) = 0 Then
+        Return
+    EndIf
 
     For $i = 0 To UBound($g_aStudentLossIcons) - 1
-        Local $iStudent = $g_aStudentLossIcons[$i][0]
-        Local $iAsset = $g_aStudentLossIcons[$i][5]
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-            ContinueLoop
-        EndIf
-        If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
-            ContinueLoop
-        EndIf
+        Render_DrawStudentLossIconEntry($i, True)
+    Next
 
-        Local $fLife = $g_aStudentLossIcons[$i][3]
-        Local $fLifeMax = $g_aStudentLossIcons[$i][4]
-        If $fLifeMax <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iElapsedMs = Int(($fLifeMax - $fLife) * 1000)
-        Local $fMoveProgress = 1
-        Local $fFadeRatio = 1
-        If $iElapsedMs < $iMoveMs Then
-            $fMoveProgress = $iElapsedMs / $iMoveMs
-        ElseIf $iFadeMs > 0 Then
-            $fFadeRatio = 1 - (($iElapsedMs - $iMoveMs) / $iFadeMs)
-        EndIf
-
-        If $fFadeRatio < 0 Then
-            $fFadeRatio = 0
-        ElseIf $fFadeRatio > 1 Then
-            $fFadeRatio = 1
-        EndIf
-
-        Student_EnsureBarsBitmap($iStudent)
-
-        Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
-        Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
-        Local $iBarX = $iBaseX + Render_ScaledSize(6)
-        Local $iBarY = $iBaseY - Render_ScaledSize(5)
-        Local $iSrcWidth = $g_aStudentLossIcons[$i][7]
-        Local $iSrcHeight = $g_aStudentLossIcons[$i][8]
-        Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
-        Local $iDrawSpriteWidth = Render_ScaledSize($iSrcWidth) * $multi
-        Local $iDrawSpriteHeight = Render_ScaledSize($iSrcHeight) * $multi
-        Local $iStepWidth = Render_ScaledSize($iSrcWidth - 1) * $multi
-        Local $iEndX = 0
-        Local $iEndY = $iBarY - $iDrawSpriteHeight
-        Local $iStartX = $g_aStudentLossIcons[$i][13]
-        $iEndX = $iStartX
-        Local $iStartY = $iBarY
-        Local $fEased = 1 - ((1 - $fMoveProgress) * (1 - $fMoveProgress))
-        Local $iDrawX = Int($iStartX + (($iEndX - $iStartX) * $fEased))
-        Local $iDrawY = Int($iStartY + (($iEndY - $iStartY) * $fEased))
-        Local $iAlpha = Int(255 * $fFadeRatio)
-        If $iAlpha <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $hAttributes = Render_CreateFadeImageAttributes($iAlpha / 255)
-        For $j = 0 To $g_aStudentLossIcons[$i][2] - 1
-            Local $iIconDrawX = $iDrawX + ($j * $iStepWidth)
-            If $hAttributes <> 0 Then
-                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
-            Else
-                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight)
-            EndIf
-        Next
-        If $hAttributes <> 0 Then
-            _GDIPlus_ImageAttributesDispose($hAttributes)
-        EndIf
+    For $i = 0 To UBound($g_aStudentLossIcons) - 1
+        Render_DrawStudentLossIconEntry($i, False)
     Next
 EndFunc
 
@@ -767,6 +923,7 @@ Func Render_DrawDetailStateEntry($hGraphics, $iStateId, $iX, $iY, $iMaxWidth)
     If $iDescHeight < 12 Then
         $iDescHeight = 12
     EndIf
+    Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iMaxWidth, $iDescHeight)
     Return $iDescHeight
 EndFunc
 
@@ -808,6 +965,8 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     ; Resolve the student special skill through the skills DB so the detail overlay
     ; uses the dedicated chouchou icon declared in asset_path.
     Local $iSkillAsset = Skills_GetStudentSpecialSkillAsset($iStudent)
+    $g_iDetailDebugHitStudent = $iStudent
+    Render_ResetDetailDebugStateHitRects()
 
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrushShade)
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrushPanel)
@@ -821,8 +980,10 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
 
     Local $iY = 16
     Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, $iY, $FONT_LARGE, $iNameColor)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_NAME, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $FONT_LARGE) + 8, 24)
     $iY += 30
     Render_DrawBigTextOnGraphics($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $iTextLeft, $iY, $FONT_MEDIUM, $iNameColor)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_GRADE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $FONT_MEDIUM) + 8, 18)
     $iY += 20
     Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentCharacterName($iStudent), $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
@@ -830,6 +991,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
     Render_DrawBigTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $iValueColor)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sLifeLabel & $sLifeValue, $FONT_MEDIUM) + 28, 16)
     If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
         $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sLifeValue, $FONT_MEDIUM) + 4
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
@@ -839,6 +1001,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel, $FONT_MEDIUM)
     Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel & $sBoredomValue, $FONT_MEDIUM) + 28, 16)
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
         $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sBoredomValue, $FONT_MEDIUM) + 4
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
@@ -859,6 +1022,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     If $iSkillAsset >= 0 And $g_aAssets[$iSkillAsset] <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iSkillAsset], $iTextLeft, $iY)
     EndIf
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iTextLeft, $iY, 48, 42)
     Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, 0xFFF19B2C)
     $iY += 45
     Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15, 56)
