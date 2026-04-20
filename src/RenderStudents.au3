@@ -1,3 +1,38 @@
+Global Const $DETAIL_DEBUG_HIT_NAME = 0
+Global Const $DETAIL_DEBUG_HIT_GRADE = 1
+Global Const $DETAIL_DEBUG_HIT_LIFE = 2
+Global Const $DETAIL_DEBUG_HIT_BOREDOM = 3
+Global Const $DETAIL_DEBUG_HIT_SPECIAL = 4
+Global Const $DETAIL_DEBUG_HIT_MAX = 5
+Global $g_iDetailDebugHitStudent = -1
+Global $g_aDetailDebugHitRects[$DETAIL_DEBUG_HIT_MAX][4]
+Global $g_aDetailDebugStateHitRects[0][5]
+
+Func Render_SetDetailDebugHitRect($iType, $iX, $iY, $iWidth, $iHeight)
+    If $iType < 0 Or $iType >= $DETAIL_DEBUG_HIT_MAX Then
+        Return
+    EndIf
+
+    $g_aDetailDebugHitRects[$iType][0] = $iX
+    $g_aDetailDebugHitRects[$iType][1] = $iY
+    $g_aDetailDebugHitRects[$iType][2] = $iWidth
+    $g_aDetailDebugHitRects[$iType][3] = $iHeight
+EndFunc
+
+Func Render_ResetDetailDebugStateHitRects()
+    ReDim $g_aDetailDebugStateHitRects[0][5]
+EndFunc
+
+Func Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iWidth, $iHeight)
+    Local $iCount = UBound($g_aDetailDebugStateHitRects)
+    ReDim $g_aDetailDebugStateHitRects[$iCount + 1][5]
+    $g_aDetailDebugStateHitRects[$iCount][0] = $iStateId
+    $g_aDetailDebugStateHitRects[$iCount][1] = $iX
+    $g_aDetailDebugStateHitRects[$iCount][2] = $iY
+    $g_aDetailDebugStateHitRects[$iCount][3] = $iWidth
+    $g_aDetailDebugStateHitRects[$iCount][4] = $iHeight
+EndFunc
+
 Func Render_DrawStudentLossIcons()
     If UBound($g_aStudentLossIcons) = 0 Then
         Return
@@ -767,6 +802,7 @@ Func Render_DrawDetailStateEntry($hGraphics, $iStateId, $iX, $iY, $iMaxWidth)
     If $iDescHeight < 12 Then
         $iDescHeight = 12
     EndIf
+    Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iMaxWidth, $iDescHeight)
     Return $iDescHeight
 EndFunc
 
@@ -808,6 +844,8 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     ; Resolve the student special skill through the skills DB so the detail overlay
     ; uses the dedicated chouchou icon declared in asset_path.
     Local $iSkillAsset = Skills_GetStudentSpecialSkillAsset($iStudent)
+    $g_iDetailDebugHitStudent = $iStudent
+    Render_ResetDetailDebugStateHitRects()
 
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrushShade)
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrushPanel)
@@ -821,8 +859,10 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
 
     Local $iY = 16
     Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, $iY, $FONT_LARGE, $iNameColor)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_NAME, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $FONT_LARGE) + 8, 24)
     $iY += 30
     Render_DrawBigTextOnGraphics($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $iTextLeft, $iY, $FONT_MEDIUM, $iNameColor)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_GRADE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $FONT_MEDIUM) + 8, 18)
     $iY += 20
     Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentCharacterName($iStudent), $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
@@ -830,6 +870,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
     Render_DrawBigTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $iValueColor)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sLifeLabel & $sLifeValue, $FONT_MEDIUM) + 28, 16)
     If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
         $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sLifeValue, $FONT_MEDIUM) + 4
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
@@ -839,6 +880,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel, $FONT_MEDIUM)
     Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel & $sBoredomValue, $FONT_MEDIUM) + 28, 16)
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
         $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sBoredomValue, $FONT_MEDIUM) + 4
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
@@ -859,6 +901,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     If $iSkillAsset >= 0 And $g_aAssets[$iSkillAsset] <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iSkillAsset], $iTextLeft, $iY)
     EndIf
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iTextLeft, $iY, 48, 42)
     Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, 0xFFF19B2C)
     $iY += 45
     Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15, 56)

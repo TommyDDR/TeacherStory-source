@@ -183,10 +183,10 @@ Func Student_InitBarsCache()
         Local $iStateMask = Student_GetStateMask($i)
         If Student_GetBarLayoutMetrics($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM], $iStateMask, $iAsset, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, $iStepWidth, $iPadLeft, $iPadRight, $iStateWidth, $iTotalWidth) Then
             $iValuesWidth = ($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM]) * $iStepWidth
-            $g_aStudentBarsOffsetX[$i] = $iStateWidth + $iPadLeft + Int($iValuesWidth / 2)
+            $g_aStudentBarsValuesStartOffsetX[$i] = Int($iValuesWidth / 2)
+            $g_aStudentBarsOffsetX[$i] = $iStateWidth + $iPadLeft + $g_aStudentBarsValuesStartOffsetX[$i]
             $g_aStudentBarsAnchorOffsetX[$i] = $g_aStudentBarsOffsetX[$i]
             $g_aStudentBarsStateAreaWidth[$i] = $iStateWidth
-            $g_aStudentBarsValuesStartOffsetX[$i] = $g_aStudentBarsAnchorOffsetX[$i] - Int($iValuesWidth / 2)
         Else
             $g_aStudentBarsOffsetX[$i] = 0
             $g_aStudentBarsAnchorOffsetX[$i] = 0
@@ -446,8 +446,10 @@ Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSp
 
     Local $bHasPositiveState = BitAND($iStateMask, 1) <> 0
     Local $bHasNegativeState = BitAND($iStateMask, 2) <> 0
-    ; Reserve the left-most state slot for negative effects even when empty.
-    Local $iStateCount = 1
+    Local $iStateCount = 0
+    If $bHasNegativeState Then
+        $iStateCount += 1
+    EndIf
     If $bHasPositiveState Then
         $iStateCount += 1
     EndIf
@@ -496,8 +498,13 @@ Func Student_EnsureBarsBitmap($iIndex)
     Local $iHp = $g_aStudents[$iIndex][$STUDENT_HP]
     Local $iBoredom = $g_aStudents[$iIndex][$STUDENT_BOREDOM]
     Local $iStateMask = Student_GetStateMask($iIndex)
+    Local $iLayoutStateMask = Student_GetPendingDefeatBoredomStateMask($iIndex)
+    If $iLayoutStateMask < 0 Then
+        $iLayoutStateMask = $iStateMask
+    EndIf
+    Local $sStateCacheKey = String($iStateMask) & ":" & String($iLayoutStateMask)
     If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
-            $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $iStateMask Then
+            $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $sStateCacheKey Then
         Return
     EndIf
 
@@ -505,13 +512,8 @@ Func Student_EnsureBarsBitmap($iIndex)
     Local $iAsset = $ASSET_LIFE_ENNUI
     Local $bHasPositiveState = BitAND($iStateMask, 1) <> 0
     Local $bHasNegativeState = BitAND($iStateMask, 2) <> 0
-    Local $iStateCount = 0
-    If $bHasNegativeState Then
-        $iStateCount += 1
-    EndIf
-    If $bHasPositiveState Then
-        $iStateCount += 1
-    EndIf
+    Local $bLayoutHasPositiveState = BitAND($iLayoutStateMask, 1) <> 0
+    Local $bLayoutHasNegativeState = BitAND($iLayoutStateMask, 2) <> 0
     Local $iStateWidth = 0
     Local $iPadLeft = 0
     Local $iPadRight = 0
@@ -528,7 +530,7 @@ Func Student_EnsureBarsBitmap($iIndex)
     Local $iStepWidth = 0
     Local $iTotalWidth = 0
     Local $iValuesWidth = 0
-    If Not Student_GetBarLayoutMetrics($iTotal, $iStateMask, $iAsset, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, $iStepWidth, $iPadLeft, $iPadRight, $iStateWidth, $iTotalWidth) Then
+    If Not Student_GetBarLayoutMetrics($iTotal, $iLayoutStateMask, $iAsset, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, $iStepWidth, $iPadLeft, $iPadRight, $iStateWidth, $iTotalWidth) Then
         Return
     EndIf
     $iValuesWidth = $iTotal * $iStepWidth
@@ -551,13 +553,18 @@ Func Student_EnsureBarsBitmap($iIndex)
     _GDIPlus_GraphicsClear($hBitmapGraphics, 0x00000000)
 
     Local $iDrawX = 0
+    Local $iStateIconWidth = Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi)
     If $bHasNegativeState Then
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$ASSET_ETATS], Int(Render_GetAssetWidth($ASSET_ETATS) / 2), 0, Int(Render_GetAssetWidth($ASSET_ETATS) / 2), Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi), Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi))
     EndIf
-    $iDrawX += Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi)
+    If $bLayoutHasNegativeState And $bLayoutHasPositiveState Then
+        $iDrawX += $iStateIconWidth
+    EndIf
     If $bHasPositiveState Then
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$ASSET_ETATS], 0, 0, Int(Render_GetAssetWidth($ASSET_ETATS) / 2), Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi), Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi))
-        $iDrawX += Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi)
+    EndIf
+    If $bLayoutHasNegativeState Or $bLayoutHasPositiveState Then
+        $iDrawX = $iStateWidth
     EndIf
     If $iStateWidth > 0 Then
         $iDrawX += $iPadLeft
@@ -576,13 +583,10 @@ Func Student_EnsureBarsBitmap($iIndex)
     $g_aStudentBarsBitmap[$iIndex] = $hBitmap
     $g_aStudentBarsWidth[$iIndex] = $iTotalWidth
     $g_aStudentBarsHeight[$iIndex] = $iDrawSpriteHeight
-    If $g_aStudentBarsAnchorOffsetX[$iIndex] <= 0 And $g_aStudentBarsOffsetX[$iIndex] <= 0 Then
-        $g_aStudentBarsOffsetX[$iIndex] = $iStateWidth + $iPadLeft + Int($iValuesWidth / 2)
-        $g_aStudentBarsAnchorOffsetX[$iIndex] = $g_aStudentBarsOffsetX[$iIndex]
-        $g_aStudentBarsStateAreaWidth[$iIndex] = $iStateWidth
-        $g_aStudentBarsValuesStartOffsetX[$iIndex] = $g_aStudentBarsAnchorOffsetX[$iIndex] - Int($iValuesWidth / 2)
-    EndIf
+    $g_aStudentBarsOffsetX[$iIndex] = $iStateWidth + $iPadLeft + $g_aStudentBarsValuesStartOffsetX[$iIndex]
+    $g_aStudentBarsAnchorOffsetX[$iIndex] = $g_aStudentBarsOffsetX[$iIndex]
+    $g_aStudentBarsStateAreaWidth[$iIndex] = $iStateWidth
     $g_aStudentBarsHp[$iIndex] = $iHp
     $g_aStudentBarsBoredom[$iIndex] = $iBoredom
-    $g_aStudentBarsState[$iIndex] = $iStateMask
+    $g_aStudentBarsState[$iIndex] = $sStateCacheKey
 EndFunc

@@ -359,6 +359,31 @@ Func State_RemoveActiveState($iStudentId, $iEtatId)
     Return $bChanged
 EndFunc
 
+Func State_RemoveAllStudentStates($iStudentId)
+    Local $iWrite = 0
+    Local $bChanged = False
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId Then
+            $bChanged = True
+            ContinueLoop
+        EndIf
+
+        If $iWrite <> $i Then
+            For $j = 0 To $STATE_ACTIVE_MAX - 1
+                $g_aStudentActiveStates[$iWrite][$j] = $g_aStudentActiveStates[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
+    If $bChanged Then
+        Student_InvalidateStatusVisuals($iStudentId)
+    EndIf
+    Return $bChanged
+EndFunc
+
 Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
     Local $iWrite = 0
     Local $bChanged = False
@@ -521,7 +546,7 @@ Func State_CommitStudentEntity(ByRef $tEntity)
         Student_ApplyHpDelta($iStudentId, $iHpDelta, True)
         $bChanged = True
     EndIf
-    If $iBoredomDelta <> 0 Then
+    If $iBoredomDelta <> 0 And Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0 Then
         Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta, True)
         $bChanged = True
     EndIf

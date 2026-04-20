@@ -3366,6 +3366,100 @@ Func Game_Run()
     WEnd
 EndFunc
 
+Func Debug_IsPointInDetailHitRect($iType, $iMouseX, $iMouseY)
+    If $iType < 0 Or $iType >= $DETAIL_DEBUG_HIT_MAX Then
+        Return False
+    EndIf
+
+    Local $iX = Int($g_aDetailDebugHitRects[$iType][0])
+    Local $iY = Int($g_aDetailDebugHitRects[$iType][1])
+    Local $iWidth = Int($g_aDetailDebugHitRects[$iType][2])
+    Local $iHeight = Int($g_aDetailDebugHitRects[$iType][3])
+    If $iWidth <= 0 Or $iHeight <= 0 Then
+        Return False
+    EndIf
+
+    Return ($iMouseX >= $iX And $iMouseX < ($iX + $iWidth) And $iMouseY >= $iY And $iMouseY < ($iY + $iHeight))
+EndFunc
+
+Func Debug_GetDetailStateHitAt($iMouseX, $iMouseY)
+    For $i = UBound($g_aDetailDebugStateHitRects) - 1 To 0 Step -1
+        Local $iX = Int($g_aDetailDebugStateHitRects[$i][1])
+        Local $iY = Int($g_aDetailDebugStateHitRects[$i][2])
+        Local $iWidth = Int($g_aDetailDebugStateHitRects[$i][3])
+        Local $iHeight = Int($g_aDetailDebugStateHitRects[$i][4])
+        If $iWidth <= 0 Or $iHeight <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iX And $iMouseX < ($iX + $iWidth) And $iMouseY >= $iY And $iMouseY < ($iY + $iHeight) Then
+            Return Int($g_aDetailDebugStateHitRects[$i][0])
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func Debug_AddRandomStudentStateByType($iStudent, $iStateType)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Local $aCandidates[0]
+    For $i = 0 To UBound($g_aStateDefinitions) - 1
+        If Int($g_aStateDefinitions[$i][$STATE_DEF_TYPE]) <> Int($iStateType) Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aCandidates[UBound($aCandidates) + 1]
+        $aCandidates[UBound($aCandidates) - 1] = Int($g_aStateDefinitions[$i][$STATE_DEF_ID])
+    Next
+
+    If UBound($aCandidates) = 0 Then
+        Return False
+    EndIf
+
+    State_AddActiveState($iStudent, $aCandidates[Random(0, UBound($aCandidates) - 1, 1)])
+    Return True
+EndFunc
+
+Func Debug_HandleDetailOverlayClick($iMouseX, $iMouseY)
+    If Not Skills_IsDebugRandomHandEnabled() Then
+        Return False
+    EndIf
+    If $g_tEngine[$ENGINE_DETAIL_STUDENT] < 0 Or $g_tEngine[$ENGINE_DETAIL_STUDENT] >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $g_iDetailDebugHitStudent <> $g_tEngine[$ENGINE_DETAIL_STUDENT] Then
+        Return False
+    EndIf
+
+    Local $iStudent = $g_tEngine[$ENGINE_DETAIL_STUDENT]
+    Local $iStateHit = Debug_GetDetailStateHitAt($iMouseX, $iMouseY)
+    If $iStateHit >= 0 Then
+        Return State_RemoveActiveState($iStudent, $iStateHit)
+    EndIf
+
+    If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_LIFE, $iMouseX, $iMouseY) Then
+        Student_ApplyHpDelta($iStudent, 1, True)
+        Return True
+    EndIf
+    If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iMouseX, $iMouseY) Then
+        Student_ApplyBoredomDelta($iStudent, 1, True)
+        Return True
+    EndIf
+    If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_NAME, $iMouseX, $iMouseY) Then
+        Return Debug_AddRandomStudentStateByType($iStudent, 0)
+    EndIf
+    If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_GRADE, $iMouseX, $iMouseY) Then
+        Return Debug_AddRandomStudentStateByType($iStudent, 1)
+    EndIf
+    If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iMouseX, $iMouseY) Then
+        Return Debug_AddRandomStudentStateByType($iStudent, -1)
+    EndIf
+
+    Return False
+EndFunc
+
 Func Input_Handle()
     If (Not(Engine_IsGameWindowActive())) Then
         Return
@@ -3630,7 +3724,9 @@ Func Input_Handle()
             $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
 
             If $bLeftPressed Then
-                If Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                If Debug_HandleDetailOverlayClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    ; Keep the detail overlay open while tweaking values in debug mode.
+                ElseIf Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -4345,6 +4441,7 @@ Func Game_Update()
 
     If Scene_IsSchool() Then
         Student_UpdateLossIcons()
+        Student_UpdatePendingDefeatBoredomClears()
         Skills_EnsureTurnHand()
     EndIf
 EndFunc

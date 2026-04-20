@@ -30,7 +30,7 @@ Func State_IsStudentActive($iStudentId)
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
         Return False
     EndIf
-    Return (($g_aStudents[$iStudentId][$STUDENT_HP] + $g_aStudents[$iStudentId][$STUDENT_BOREDOM]) > 0)
+    Return (Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0)
 EndFunc
 
 Func State_AreStudentsNeighbors($iStudentA, $iStudentB)

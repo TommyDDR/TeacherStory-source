@@ -1,5 +1,6 @@
 Global Const $STUDENT_EVENT_HAND_RAISE_CHANCE = 10
 Global Const $STUDENT_EVENT_OBJECT_THROW_CHANCE = 5
+Global $g_aStudentPendingDefeatBoredomClears[0][4]
 
 Func Student_GetActiveCount()
     Local $iCount = 0
@@ -42,8 +43,7 @@ Func Student_CaptureBeatenLastCourse()
     ReDim $g_aStudentsBeatenLastCourse[0]
 
     For $i = 0 To UBound($g_aStudents) - 1
-        ; In staff room context, consider a student beaten if both visible resources reached zero.
-        If ($g_aStudents[$i][$STUDENT_HP] + $g_aStudents[$i][$STUDENT_BOREDOM]) > 0 Then
+        If Int($g_aStudents[$i][$STUDENT_HP]) > 0 Then
             ContinueLoop
         EndIf
 
@@ -57,19 +57,116 @@ Func Student_GetStateMask($iStudent)
     Return State_GetStudentStateMask($iStudent)
 EndFunc
 
-Func Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iEventValue)
+Func Student_ProcessDamageStateTimings($iStudent, $iEventValue)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iEventValue <= 0 Then
         Return
     EndIf
 
     Local $tDamageContext = State_CreateContext(-1, $iEventValue)
     State_ProcessStudentTiming($iStudent, "on_damage_taken", $tDamageContext)
+EndFunc
 
-    If $iOldTotal > 0 And ($g_aStudents[$iStudent][$STUDENT_HP] + $g_aStudents[$iStudent][$STUDENT_BOREDOM]) <= 0 Then
-        Local $tDefeatContext = State_CreateContext(-1, $iEventValue)
-        State_ProcessStudentTiming($iStudent, "on_defeat", $tDefeatContext)
-        CourseAssistant_RegisterStudentDefeat($iStudent)
+Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -1)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
     EndIf
+    If $iStateMask < 0 Then
+        $iStateMask = Student_GetStateMask($iStudent)
+    EndIf
+
+    Local $tDefeatContext = State_CreateContext(-1, $iEventValue, $sFlags)
+    State_ProcessStudentTiming($iStudent, "on_defeat", $tDefeatContext)
+    State_RemoveAllStudentStates($iStudent)
+    CourseAssistant_RegisterStudentDefeat($iStudent)
+    Teacher_AddExperience(1)
+    Student_QueueDefeatBoredomClear($iStudent, $iStateMask)
+EndFunc
+
+Func Student_QueueDefeatBoredomClear($iStudent, $iStateMask)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $iBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+    If $iBoredom <= 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aStudentPendingDefeatBoredomClears) - 1
+        If Int($g_aStudentPendingDefeatBoredomClears[$i][0]) = $iStudent Then
+            $g_aStudentPendingDefeatBoredomClears[$i][1] = $iBoredom
+            $g_aStudentPendingDefeatBoredomClears[$i][2] = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
+            $g_aStudentPendingDefeatBoredomClears[$i][3] = $iStateMask
+            Return
+        EndIf
+    Next
+
+    Local $iCount = UBound($g_aStudentPendingDefeatBoredomClears)
+    ReDim $g_aStudentPendingDefeatBoredomClears[$iCount + 1][4]
+    $g_aStudentPendingDefeatBoredomClears[$iCount][0] = $iStudent
+    $g_aStudentPendingDefeatBoredomClears[$iCount][1] = $iBoredom
+    $g_aStudentPendingDefeatBoredomClears[$iCount][2] = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
+    $g_aStudentPendingDefeatBoredomClears[$iCount][3] = $iStateMask
+EndFunc
+
+Func Student_GetPendingDefeatBoredomStateMask($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return -1
+    EndIf
+
+    For $i = 0 To UBound($g_aStudentPendingDefeatBoredomClears) - 1
+        If Int($g_aStudentPendingDefeatBoredomClears[$i][0]) = $iStudent Then
+            Return Int($g_aStudentPendingDefeatBoredomClears[$i][3])
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func Student_UpdatePendingDefeatBoredomClears()
+    If UBound($g_aStudentPendingDefeatBoredomClears) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($g_aStudentPendingDefeatBoredomClears) - 1
+        Local $iStudent = Int($g_aStudentPendingDefeatBoredomClears[$i][0])
+        Local $iQueuedBoredom = Int($g_aStudentPendingDefeatBoredomClears[$i][1])
+        Local $fDelay = Number($g_aStudentPendingDefeatBoredomClears[$i][2]) - $fDeltaSeconds
+        Local $iQueuedStateMask = Int($g_aStudentPendingDefeatBoredomClears[$i][3])
+
+        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+
+        If $fDelay > 0 Then
+            $g_aStudentPendingDefeatBoredomClears[$i][2] = $fDelay
+            If $iWrite <> $i Then
+                For $j = 0 To 3
+                    $g_aStudentPendingDefeatBoredomClears[$iWrite][$j] = $g_aStudentPendingDefeatBoredomClears[$i][$j]
+                Next
+            EndIf
+            $iWrite += 1
+            ContinueLoop
+        EndIf
+
+        Local $iBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+        If $iQueuedBoredom < $iBoredom Then
+            $iBoredom = $iQueuedBoredom
+        EndIf
+        If $iBoredom > 0 Then
+            Student_AnimateBoredomLoss($iStudent, $iBoredom, $iBoredom, 0, $iBoredom, $iQueuedStateMask)
+            $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
+            Student_InvalidateStatusVisuals($iStudent)
+        EndIf
+    Next
+
+    ReDim $g_aStudentPendingDefeatBoredomClears[$iWrite][4]
 EndFunc
 
 Func Student_InvalidateStatusVisuals($iStudent)
@@ -211,7 +308,10 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
         If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
             Local $iHpLoss = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
             Student_AnimateHpLoss($iStudent, $iHpLoss, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
-            Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iHpLoss)
+            Student_ProcessDamageStateTimings($iStudent, $iHpLoss)
+            If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
+                Student_HandleDefeat($iStudent, $iHpLoss, "", $iOldStateMask)
+            EndIf
             $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
             $iOldTotal = $g_aStudents[$iStudent][$STUDENT_HP] + $g_aStudents[$iStudent][$STUDENT_BOREDOM]
         EndIf
@@ -219,7 +319,7 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
         If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
             Local $iBoredomLoss = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
             Student_AnimateBoredomLoss($iStudent, $iBoredomLoss, $iOldTotal, $g_aStudents[$iStudent][$STUDENT_HP], $iOldBoredom, $iOldStateMask)
-            Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iBoredomLoss)
+            Student_ProcessDamageStateTimings($iStudent, $iBoredomLoss)
         EndIf
     EndIf
 
@@ -323,8 +423,7 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     EndIf
     Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
     Local $iBarX = $iBaseX + Render_ScaledSize(6)
-    Local $iBarLeftX = $iBarX - $g_aStudentBarsOffsetX[$iStudent]
-    Local $iStartX = $iBarLeftX + $iOldStateWidth + $iOldPadLeft
+    Local $iStartX = $iBarX - $g_aStudentBarsValuesStartOffsetX[$iStudent]
     If $iType = $STUDENT_LOSS_ICON_TYPE_HP Then
         $iStartX += (($iOldHp - $iAmount) * $iOldStepWidth)
     Else
@@ -357,7 +456,7 @@ Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp,
     Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
 EndFunc
 
-Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
+Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "")
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
     EndIf
@@ -383,7 +482,10 @@ Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
     If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
         Local $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
         Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
-        Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iDamageTaken)
+        Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
+        If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
+            Student_HandleDefeat($iStudent, $iDamageTaken, $sDefeatFlags, $iOldStateMask)
+        EndIf
     EndIf
 EndFunc
 
@@ -411,11 +513,11 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = Fals
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
         Local $iDamageTaken = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
         Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
-        Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iDamageTaken)
+        Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
     EndIf
 EndFunc
 
-Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
+Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "")
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return 0
     EndIf
@@ -449,7 +551,7 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
             If $iHpDamage > $iOldHp Then
                 $iHpDamage = $iOldHp
             EndIf
-            Student_ApplyHpDelta($iStudent, -$iHpDamage, True)
+            Student_ApplyHpDelta($iStudent, -$iHpDamage, True, $sDefeatFlags)
         EndIf
 
         Return -($iBoredomDamage + $iHpDamage)
@@ -459,7 +561,7 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False)
     Return Int($g_aStudents[$iStudent][$STUDENT_HP]) - $iOldHp
 EndFunc
 
-Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False)
+Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "")
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return 0
     EndIf
@@ -491,7 +593,10 @@ Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False)
     If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
         Local $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
         Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
-        Student_ProcessDamageStateTimings($iStudent, $iOldTotal, $iDamageTaken)
+        Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
+        If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
+            Student_HandleDefeat($iStudent, $iDamageTaken, $sDefeatFlags, $iOldStateMask)
+        EndIf
     EndIf
 
     Return Int($g_aStudents[$iStudent][$STUDENT_HP]) - $iOldHp
