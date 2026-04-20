@@ -352,13 +352,13 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
     Local $sAverage = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20"
-    Local $sCharacter = Data_GetStudentCharacterName($iStudent)
+    Local $sSpecialAction = Data_GetStudentSpecialActionName($iStudent)
     Local $iCardX = 14
     Local $iCardY = 6
-    Local $iCardWidth = 216
+    Local $iCardWidth = 258
     Local $iCardHeight = 66
     Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sAverage, 9)
-    Local $iCharacterX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sCharacter, 7)
+    Local $iSpecialActionX = $iCardX + $iCardWidth - 2 - SkillsUi_MeasureSmallTextWidth($hGraphics, $sSpecialAction, 1)
     Local $iMouseY = $iCardY + $iCardHeight - 17
     Local $iHintY = $iCardY + $iCardHeight - 12
 
@@ -370,15 +370,67 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $iGaugeNextX = Render_DrawHoverGaugeToGraphics($hGraphics, $iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
     Render_DrawHoverGaugeToGraphics($hGraphics, $iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
     Render_DrawTextOnGraphics($hGraphics, $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
+    Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, $iCardY + 37, $iCardWidth - 44, 1)
 
     If $bDrawMouseHint Then
         Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
     EndIf
-    Render_DrawTextOnGraphics($hGraphics, "Clic-droit : plus d'infos", $iCardX + 22, $iHintY, 7, 0xFFD2C7AC)
-    Render_DrawTextOnGraphics($hGraphics, $sCharacter, $iCharacterX, $iHintY, 7, 0xFFFFC000)
+    Render_DrawSmallTextOnGraphics($hGraphics, "Clic-droit : plus d'infos", $iCardX + 22 - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFD2C7AC)
+    Render_DrawSmallTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFFFC000)
 
     _GDIPlus_BrushDispose($hBrushBottomBand)
     _GDIPlus_BrushDispose($hBrushPanel)
+EndFunc
+
+Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxWidth, $iSize, $bDraw = True)
+    Local $iCursorX = $iX
+    Local $iCursorY = $iY
+    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($iSize)
+    Local $iRight = $iX + $iMaxWidth
+    Local $bHasState = False
+    Local $sSeparator = ","
+    Local $paddingRectification = 4
+    Local $iSeparatorColor = 0xFFD2C7AC
+    Local $iSeparatorWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sSeparator, $iSize)
+
+    For $iCategory = 0 To 2
+        Local $aStateIds = Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
+        For $i = 0 To UBound($aStateIds) - 1
+            Local $iStateId = Int($aStateIds[$i])
+            Local $sStateName = State_GetDefinitionName($iStateId)
+            Local $iStateColor = Render_GetDetailStateNameColor(State_GetDefinitionType($iStateId))
+            Local $iStateWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sStateName, $iSize)
+            Local $iTokenWidth = $iStateWidth
+            Local $bDrawSeparator = $bHasState
+            If $bHasState Then
+                $iTokenWidth += $iSeparatorWidth
+            EndIf
+
+            If $iMaxWidth > 0 And $iCursorX > $iX And $iCursorX + $iTokenWidth > $iRight Then
+                $iCursorX = $iX
+                $iCursorY += $iLineHeight
+                $bDrawSeparator = False
+            EndIf
+
+            If $bDrawSeparator Then
+                If $bDraw Then
+                    Render_DrawSmallTextOnGraphics($hGraphics, $sSeparator, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iSeparatorColor, $iSeparatorWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
+                EndIf
+                $iCursorX += $iSeparatorWidth
+            EndIf
+
+            If $bDraw Then
+                Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sStateName, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iStateColor, 0xFF000000)
+            EndIf
+            $iCursorX += $iStateWidth - $paddingRectification
+            $bHasState = True
+        Next
+    Next
+
+    If Not $bHasState Then
+        Return 0
+    EndIf
+    Return ($iCursorY - $iY) + $iLineHeight
 EndFunc
 
 Func Render_GetStudentFirstName($iStudent)
@@ -486,6 +538,7 @@ Func Render_BuildHoverCardCacheKey($iStudent)
     Local $sKey = ""
     $sKey &= Int($iStudent) & "|"
     $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
+    $sKey &= Int(Data_GetStudentSpecialActionId($iStudent)) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
     $sKey &= State_BuildStudentStateKey($iStudent) & "|"
@@ -576,7 +629,7 @@ EndFunc
 Func Render_GetDetailStateNameColor($iEtatType)
     Switch Render_GetDetailStateCategory($iEtatType)
         Case 0
-            Return 0xFFA4E800
+            Return 0xFFCCD83B
         Case 2
             Return 0xFFFF8080
         Case Else
@@ -796,7 +849,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 0, $iTextLeft, $iY, $iPanelWidth - 15)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 1, $iTextLeft, $iY, $iPanelWidth - 15)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 2, $iTextLeft, $iY, $iPanelWidth - 15)
-    
+
     $iY += 10
 
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX + 20, $iY, $iPanelWidth - 40, 1, $hBrushLine)
