@@ -500,7 +500,7 @@ Func Student_AnimateBoredomShift($iStudent, $iAmount, $iOldHp, $iNewHp, $iOldBor
     $g_aStudentBoredomShiftIcons[$iBase][13] = $iNewHp
 EndFunc
 
-Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
         Return
     EndIf
@@ -549,11 +549,12 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
 
     Local $iBase = UBound($g_aStudentLossIcons)
     ReDim $g_aStudentLossIcons[$iBase + 1][14]
+    Local $fAnimationLife = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
     $g_aStudentLossIcons[$iBase][0] = $iStudent
     $g_aStudentLossIcons[$iBase][1] = $iType
     $g_aStudentLossIcons[$iBase][2] = $iAmount
-    $g_aStudentLossIcons[$iBase][3] = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
-    $g_aStudentLossIcons[$iBase][4] = $g_aStudentLossIcons[$iBase][3]
+    $g_aStudentLossIcons[$iBase][3] = $fAnimationLife + ($iDelayMs / 1000)
+    $g_aStudentLossIcons[$iBase][4] = $fAnimationLife
     $g_aStudentLossIcons[$iBase][5] = $iAsset
     $g_aStudentLossIcons[$iBase][6] = $iSrcX
     $g_aStudentLossIcons[$iBase][7] = $iSpriteWidth
@@ -565,15 +566,15 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     $g_aStudentLossIcons[$iBase][13] = $iStartX
 EndFunc
 
-Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
-    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
+Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0)
+    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs)
 EndFunc
 
 Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
     Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask)
 EndFunc
 
-Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "")
+Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "", $iAnimationDelayMs = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
     EndIf
@@ -598,7 +599,7 @@ Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $s
 
     If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
         Local $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
-        Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+        Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iAnimationDelayMs)
         If $iOldBoredom > 0 And Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
             Student_AnimateBoredomShift($iStudent, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]), $iOldHp, Int($g_aStudents[$iStudent][$STUDENT_HP]), $iOldBoredom, $iOldStateMask)
         EndIf
@@ -671,7 +672,11 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, 
             If $iHpDamage > $iOldHp Then
                 $iHpDamage = $iOldHp
             EndIf
-            Student_ApplyHpDelta($iStudent, -$iHpDamage, True, $sDefeatFlags)
+            Local $iHpAnimationDelayMs = 0
+            If $iBoredomDamage > 0 Then
+                $iHpAnimationDelayMs = Int(($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 5)
+            EndIf
+            Student_ApplyHpDelta($iStudent, -$iHpDamage, True, $sDefeatFlags, $iHpAnimationDelayMs)
         EndIf
 
         Return -($iBoredomDamage + $iHpDamage)

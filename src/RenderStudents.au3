@@ -101,7 +101,10 @@ Func Render_DrawStudentLossIcons()
             ContinueLoop
         EndIf
 
-        Local $iElapsedMs = Int(($fLifeMax - $fLife) * 1000)
+        Local $iElapsedMs = 0
+        If $fLife <= $fLifeMax Then
+            $iElapsedMs = Int(($fLifeMax - $fLife) * 1000)
+        EndIf
         Local $fMoveProgress = 1
         Local $fFadeRatio = 1
         If $iElapsedMs < $iMoveMs Then
