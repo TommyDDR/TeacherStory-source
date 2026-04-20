@@ -355,10 +355,10 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $sSpecialAction = Data_GetStudentSpecialActionName($iStudent)
     Local $iCardX = 14
     Local $iCardY = 6
-    Local $iCardWidth = 250
-    Local $iCardHeight = 70
+    Local $iCardWidth = 258
+    Local $iCardHeight = 66
     Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sAverage, 9)
-    Local $iSpecialActionX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sSpecialAction, 7)
+    Local $iSpecialActionX = $iCardX + $iCardWidth - 2 - SkillsUi_MeasureSmallTextWidth($hGraphics, $sSpecialAction, 1)
     Local $iMouseY = $iCardY + $iCardHeight - 17
     Local $iHintY = $iCardY + $iCardHeight - 12
 
@@ -370,13 +370,13 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $iGaugeNextX = Render_DrawHoverGaugeToGraphics($hGraphics, $iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
     Render_DrawHoverGaugeToGraphics($hGraphics, $iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
     Render_DrawTextOnGraphics($hGraphics, $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
-    Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, $iCardY + 38, $iCardWidth - 44, 1)
+    Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, $iCardY + 37, $iCardWidth - 44, 1)
 
     If $bDrawMouseHint Then
         Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
     EndIf
-    Render_DrawTextOnGraphics($hGraphics, "Clic-droit : plus d'infos", $iCardX + 22, $iHintY, 7, 0xFFD2C7AC)
-    Render_DrawTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX, $iHintY, 7, 0xFFFFC000)
+    Render_DrawSmallTextOnGraphics($hGraphics, "Clic-droit : plus d'infos", $iCardX + 22 - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFD2C7AC)
+    Render_DrawSmallTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFFFC000)
 
     _GDIPlus_BrushDispose($hBrushBottomBand)
     _GDIPlus_BrushDispose($hBrushPanel)
