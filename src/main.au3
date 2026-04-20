@@ -87,7 +87,7 @@ Global Const $FPS_WATCHDOG_THRESHOLD = 180
 Global Const $FPS_WATCHDOG_TRIGGER_MS = 2100
 Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
 Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
-Global Const $STUDENT_LOSS_ICON_MOVE_MS = 260
+Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
 Global Const $STUDENT_LOSS_ICON_TYPE_HP = 0
 Global Const $STUDENT_LOSS_ICON_TYPE_BOREDOM = 1
@@ -576,6 +576,7 @@ Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
 Global $g_aStudentLossIcons[0][14]
+Global $g_aStudentBoredomShiftIcons[0][14]
 Global $g_aTeacherHpChanges[0][10]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]

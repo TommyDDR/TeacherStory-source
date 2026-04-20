@@ -497,18 +497,23 @@ Func Student_EnsureBarsBitmap($iIndex)
     Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
     Local $iHp = $g_aStudents[$iIndex][$STUDENT_HP]
     Local $iBoredom = $g_aStudents[$iIndex][$STUDENT_BOREDOM]
+    Local $iDrawBoredom = $iBoredom
+    Local $bBoredomShiftActive = Student_IsBoredomShiftActive($iIndex)
+    If $bBoredomShiftActive Then
+        $iDrawBoredom = 0
+    EndIf
     Local $iStateMask = Student_GetStateMask($iIndex)
     Local $iLayoutStateMask = Student_GetPendingDefeatBoredomStateMask($iIndex)
     If $iLayoutStateMask < 0 Then
         $iLayoutStateMask = $iStateMask
     EndIf
-    Local $sStateCacheKey = String($iStateMask) & ":" & String($iLayoutStateMask)
+    Local $sStateCacheKey = String($iStateMask) & ":" & String($iLayoutStateMask) & ":" & String(Int($bBoredomShiftActive))
     If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
             $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $sStateCacheKey Then
         Return
     EndIf
 
-    Local $iTotal = $iHp + $iBoredom
+    Local $iTotal = $iHp + $iDrawBoredom
     Local $iAsset = $ASSET_LIFE_ENNUI
     Local $bHasPositiveState = BitAND($iStateMask, 1) <> 0
     Local $bHasNegativeState = BitAND($iStateMask, 2) <> 0
@@ -574,7 +579,7 @@ Func Student_EnsureBarsBitmap($iIndex)
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX + ($i * $iStepWidth), 0, $iDrawSpriteWidth, $iDrawSpriteHeight)
     Next
 
-    For $i = 0 To $iBoredom - 1
+    For $i = 0 To $iDrawBoredom - 1
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$iAsset], $iSpriteWidth, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX + (($iHp + $i) * $iStepWidth), 0, $iDrawSpriteWidth, $iDrawSpriteHeight)
     Next
 

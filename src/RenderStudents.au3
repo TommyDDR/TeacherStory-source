@@ -34,12 +34,56 @@ Func Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iWidth, $iHeight)
 EndFunc
 
 Func Render_DrawStudentLossIcons()
+    Local $iMoveMs = $STUDENT_LOSS_ICON_MOVE_MS
+    Local $iFadeMs = $STUDENT_LOSS_ICON_FADE_MS
+
+    For $i = 0 To UBound($g_aStudentBoredomShiftIcons) - 1
+        Local $iShiftStudent = $g_aStudentBoredomShiftIcons[$i][0]
+        Local $iShiftAsset = $g_aStudentBoredomShiftIcons[$i][4]
+        If $iShiftStudent < 0 Or $iShiftStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+        If $iShiftAsset < 0 Or $iShiftAsset >= UBound($g_aAssets) Or $g_aAssets[$iShiftAsset] = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fShiftLife = $g_aStudentBoredomShiftIcons[$i][3]
+        Local $fShiftLifeMax = $g_aStudentBoredomShiftIcons[$i][2]
+        If $fShiftLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fShiftProgress = 1 - ($fShiftLife / $fShiftLifeMax)
+        If $fShiftProgress < 0 Then
+            $fShiftProgress = 0
+        ElseIf $fShiftProgress > 1 Then
+            $fShiftProgress = 1
+        EndIf
+        Local $fShiftEased = 1 - ((1 - $fShiftProgress) * (1 - $fShiftProgress))
+
+        Local $iShiftBaseY = Render_WorldToScreenY($g_aStudents[$iShiftStudent][$STUDENT_WORLD_Y])
+        Local $iShiftBarY = $iShiftBaseY - Render_ScaledSize(5)
+        Local $iShiftSrcWidth = $g_aStudentBoredomShiftIcons[$i][5]
+        Local $iShiftSrcHeight = $g_aStudentBoredomShiftIcons[$i][6]
+        Local $iShiftDrawSpriteWidth = $g_aStudentBoredomShiftIcons[$i][7]
+        Local $iShiftDrawSpriteHeight = $g_aStudentBoredomShiftIcons[$i][8]
+        Local $iShiftOldStepWidth = $g_aStudentBoredomShiftIcons[$i][9]
+        Local $iShiftNewStepWidth = $g_aStudentBoredomShiftIcons[$i][10]
+        Local $iShiftStartX = $g_aStudentBoredomShiftIcons[$i][11]
+        Local $iShiftEndX = $g_aStudentBoredomShiftIcons[$i][12]
+        Local $iShiftSrcX = $iShiftSrcWidth
+
+        For $j = 0 To $g_aStudentBoredomShiftIcons[$i][1] - 1
+            Local $iIconStartX = $iShiftStartX + ($j * $iShiftOldStepWidth)
+            Local $iIconEndX = $iShiftEndX + ($j * $iShiftNewStepWidth)
+            Local $iShiftIconDrawX = Int($iIconStartX + (($iIconEndX - $iIconStartX) * $fShiftEased))
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iShiftAsset], $iShiftSrcX, 0, $iShiftSrcWidth, $iShiftSrcHeight, $iShiftIconDrawX, $iShiftBarY, $iShiftDrawSpriteWidth, $iShiftDrawSpriteHeight)
+        Next
+    Next
+
     If UBound($g_aStudentLossIcons) = 0 Then
         Return
     EndIf
-
-    Local $iMoveMs = $STUDENT_LOSS_ICON_MOVE_MS
-    Local $iFadeMs = $STUDENT_LOSS_ICON_FADE_MS
 
     For $i = 0 To UBound($g_aStudentLossIcons) - 1
         Local $iStudent = $g_aStudentLossIcons[$i][0]
