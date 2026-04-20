@@ -221,10 +221,10 @@ EndFunc
 Func Skills_EnsureTeacherState()
     Local $bNeedReroll = False
     Local $iBaseHandSize = Skills_GetBaseHandSize()
+    Local $iCurrentHandSize = Skills_GetCurrentHandSize()
     For $i = 0 To UBound($g_aProfTurnSkills) - 1
-        If $i >= $iBaseHandSize And $g_aProfTurnSkills[$i] >= 0 Then
+        If $i >= $iCurrentHandSize And $g_aProfTurnSkills[$i] >= 0 Then
             $g_aProfTurnSkills[$i] = -1
-            $bNeedReroll = True
             ContinueLoop
         EndIf
         If $g_aProfTurnSkills[$i] < 0 Then
@@ -232,9 +232,12 @@ Func Skills_EnsureTeacherState()
         EndIf
         If Not Skills_IsTeacherSkillIdAllowed($g_aProfTurnSkills[$i]) Or Skills_GetIndexById($g_aProfTurnSkills[$i]) < 0 Then
             $g_aProfTurnSkills[$i] = -1
-            $bNeedReroll = True
+            If $i < $iBaseHandSize Then
+                $bNeedReroll = True
+            EndIf
         EndIf
     Next
+    Skills_RecalculateTemporaryTurnHandBonusFromHand()
 
     If Scene_IsSchool() And ($bNeedReroll Or Skills_AreAllTurnHandSlotsEmpty()) Then
         Skills_RollTurnHand()
@@ -395,6 +398,7 @@ Func Skills_OnTurnAdvance($iTurnDelta)
 
     If $g_iProfSkillTempBonus <> 0 Then
         $g_iProfSkillTempBonus = 0
+        Skills_ClearTemporaryTurnHandSlots()
     EndIf
 
     For $i = 0 To UBound($g_aSkillRuntime) - 1
@@ -488,6 +492,9 @@ Func Skills_GetHudAddSlotSkillId()
     Skills_RefreshVisibilityCache()
 
     If Not Scene_IsSchool() Then
+        Return -1
+    EndIf
+    If Skills_HasTemporaryTurnHandBonus() Then
         Return -1
     EndIf
 
@@ -894,7 +901,9 @@ Func Skills_RefreshVisibilityCache()
         Skills_RebuildSchoolVisibilityCache()
         If Not Skills_IsDebugRandomHandEnabled() Then
             Skills_CollectHudActionSkillIds($g_aSkillsCachedHudActions)
-            $g_iSkillsCachedHudAddSkill = Skills_FindMoreChoicesSkillId()
+            If Not Skills_HasTemporaryTurnHandBonus() Then
+                $g_iSkillsCachedHudAddSkill = Skills_FindMoreChoicesSkillId()
+            EndIf
         EndIf
     Else
         Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_OFFCLASS_SKILLS, $g_aSkillsCachedOffClassSkills, False)
@@ -2467,20 +2476,87 @@ Func Skills_GetItemPickupLabel($iItemIndex)
 EndFunc
 
 Func Skills_HandleMoreChoicesAction()
-    Local $iOldCount = Skills_GetCurrentHandSize()
-    Local $iMaxCount = UBound($g_aProfTurnSkills)
-    $g_iProfSkillTempBonus += 2
-    If Skills_GetCurrentHandSize() > $iMaxCount Then
-        $g_iProfSkillTempBonus -= (Skills_GetCurrentHandSize() - $iMaxCount)
+    If Skills_HasTemporaryTurnHandBonus() Then
+        $g_sSkillsLastError = "Plus de choix deja utilise."
+        Return False
     EndIf
 
-    If Skills_GetCurrentHandSize() <= $iOldCount Then
+    Local $iAddedCount = Skills_AddTemporaryTurnHandSkills(2)
+    If $iAddedCount <= 0 Then
         $g_sSkillsLastError = "Aucun emplacement supplementaire disponible."
         Return False
     EndIf
 
-    Skills_RollTurnHand()
+    $g_iProfSkillTempBonus += $iAddedCount
+    Skills_InvalidateVisibilityCache()
+    Hud_ValidateSelection()
     Return True
+EndFunc
+
+Func Skills_HasTemporaryTurnHandBonus()
+    Return (Int($g_iProfSkillTempBonus) > 0)
+EndFunc
+
+Func Skills_ClearTemporaryTurnHandSlots()
+    Local $iBaseHandSize = Skills_GetBaseHandSize()
+    For $i = $iBaseHandSize To UBound($g_aProfTurnSkills) - 1
+        $g_aProfTurnSkills[$i] = -1
+    Next
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_RecalculateTemporaryTurnHandBonusFromHand()
+    Local $iBaseHandSize = Skills_GetBaseHandSize()
+    Local $iBonus = 0
+    For $i = $iBaseHandSize To UBound($g_aProfTurnSkills) - 1
+        If Int($g_aProfTurnSkills[$i]) < 0 Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsTeacherSkillIdAllowed($g_aProfTurnSkills[$i]) Or Skills_GetIndexById($g_aProfTurnSkills[$i]) < 0 Then
+            $g_aProfTurnSkills[$i] = -1
+            ContinueLoop
+        EndIf
+        $iBonus += 1
+    Next
+    $g_iProfSkillTempBonus = $iBonus
+EndFunc
+
+Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
+    Local $iStartSlot = Skills_GetCurrentHandSize()
+    Local $iMaxSlots = UBound($g_aProfTurnSkills)
+    If $iStartSlot >= $iMaxSlots Then
+        Return 0
+    EndIf
+
+    Local $aPool[0]
+    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aPool, True)
+    If UBound($aPool) = 0 Then
+        Return 0
+    EndIf
+
+    For $i = UBound($aPool) - 1 To 0 Step -1
+        If Skills_ContainsSkillId($g_aProfTurnSkills, $aPool[$i]) Then
+            Skills_RemoveIntArrayIndex($aPool, $i)
+        EndIf
+    Next
+
+    Local $iAddedCount = 0
+    Local $iTargetCount = Int($iRequestedCount)
+    If $iTargetCount < 1 Then
+        Return 0
+    EndIf
+    For $iSlot = $iStartSlot To $iMaxSlots - 1
+        If $iAddedCount >= $iTargetCount Or UBound($aPool) = 0 Then
+            ExitLoop
+        EndIf
+
+        Local $iPick = Random(0, UBound($aPool) - 1, 1)
+        $g_aProfTurnSkills[$iSlot] = $aPool[$iPick]
+        Skills_RemoveIntArrayIndex($aPool, $iPick)
+        $iAddedCount += 1
+    Next
+
+    Return $iAddedCount
 EndFunc
 
 Func Skills_HandleAddActionsUnlock()
@@ -3065,4 +3141,16 @@ Func Skills_ContainsSkillId(ByRef $aSkillIds, $iSkillId)
         EndIf
     Next
     Return False
+EndFunc
+
+Func Skills_RemoveIntArrayIndex(ByRef $aValues, $iRemoveIndex)
+    If $iRemoveIndex < 0 Or $iRemoveIndex >= UBound($aValues) Then
+        Return False
+    EndIf
+
+    For $i = $iRemoveIndex To UBound($aValues) - 2
+        $aValues[$i] = $aValues[$i + 1]
+    Next
+    ReDim $aValues[UBound($aValues) - 1]
+    Return True
 EndFunc

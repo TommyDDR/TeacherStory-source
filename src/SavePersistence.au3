@@ -59,16 +59,6 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[13])
     $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[14])
     Save_ParseIntList($aRow[15], $g_aProfTurnSkills, 5, -1)
-    Local $iSavedHandSize = Int($g_tScene[$SCENE_PROF_SKILL_COUNT])
-    If Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) <= 0 Then
-        $iSavedHandSize -= 1
-    EndIf
-    If $iSavedHandSize < 1 Then
-        $iSavedHandSize = 1
-    EndIf
-    For $i = $iSavedHandSize To UBound($g_aProfTurnSkills) - 1
-        $g_aProfTurnSkills[$i] = -1
-    Next
     Save_ParseIntList($aRow[16], $g_aProfCollectibles, 8, 0)
     $g_sStaffRoomDeadline = String($aRow[17])
     Save_ParseIntList($aRow[18], $g_aStaffRoomAssistantSlots, 2, -1)
@@ -79,7 +69,7 @@ Func Save_LoadTeacherState()
     $g_bCourseAssistantNukeBonusPending = (Int(Number($aRow[23])) <> 0)
     Save_ParseFlexibleIntList($aRow[24], $g_aCourseAssistantWatchedStudents, -1)
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
-    $g_iProfSkillTempBonus = 0
+    Skills_RecalculateTemporaryTurnHandBonusFromHand()
 
     Return True
 EndFunc
@@ -201,16 +191,7 @@ Func Save_SaveGame()
 EndFunc
 
 Func Save_SaveTeacherState()
-    Local $aSkillHandToSave[UBound($g_aProfTurnSkills)]
-    Local $iBaseHandSize = Skills_GetBaseHandSize()
-    For $i = 0 To UBound($g_aProfTurnSkills) - 1
-        If $i < $iBaseHandSize Then
-            $aSkillHandToSave[$i] = Int($g_aProfTurnSkills[$i])
-        Else
-            $aSkillHandToSave[$i] = -1
-        EndIf
-    Next
-    Local $sSkillHand = Save_JoinIntList($aSkillHandToSave)
+    Local $sSkillHand = Save_JoinIntList($g_aProfTurnSkills)
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
     Local $sAssistantOffers = Save_JoinIntList($g_aStaffRoomAssistantSlots)
     Local $sCourseAssistantWatchedStudents = Save_JoinIntList($g_aCourseAssistantWatchedStudents)
