@@ -33,6 +33,9 @@ Global $g_aSkillsCachedOffClassSkills[0]
 Global $g_iSkillsCachedHudAddSkill = -1
 Global $g_iSkillsPendingAssistantSlot = -1
 Global $g_iProfSkillTempBonus = 0
+Global Const $SKILLS_DEBUG_RANDOM_HAND_PAGE_SIZE = 10
+Global $g_bSkillsDebugRandomHandEnabled = False
+Global $g_iSkillsDebugRandomHandPage = 0
 
 Func Skills_LoadCache()
     Local $aSkillRows[0][$SKILL_DEF_MAX]
@@ -322,29 +325,31 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
         Return $SKILL_VALIDATE_NOT_FOUND
     EndIf
 
-    If Not Skills_IsUnlocked($iSkillId) Then
-        $g_sSkillsLastError = "Skill verrouillee."
-        Return $SKILL_VALIDATE_LOCKED
-    EndIf
+    If Not Skills_DebugCanUseRandomHandSkill($iSkillId) Then
+        If Not Skills_IsUnlocked($iSkillId) Then
+            $g_sSkillsLastError = "Skill verrouillee."
+            Return $SKILL_VALIDATE_LOCKED
+        EndIf
 
-    If Not Skills_MatchesCurrentContext($iSkillId) Then
-        $g_sSkillsLastError = "Skill indisponible dans ce contexte."
-        Return $SKILL_VALIDATE_CONTEXT
-    EndIf
+        If Not Skills_MatchesCurrentContext($iSkillId) Then
+            $g_sSkillsLastError = "Skill indisponible dans ce contexte."
+            Return $SKILL_VALIDATE_CONTEXT
+        EndIf
 
-    If Not Skills_AreTriggersValidForCurrentContext($iSkillId) Then
-        $g_sSkillsLastError = "Trigger de skill indisponible."
-        Return $SKILL_VALIDATE_TRIGGER
-    EndIf
+        If Not Skills_AreTriggersValidForCurrentContext($iSkillId) Then
+            $g_sSkillsLastError = "Trigger de skill indisponible."
+            Return $SKILL_VALIDATE_TRIGGER
+        EndIf
 
-    If Not Skills_HasEnoughCost($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
-        $g_sSkillsLastError = "Cout insuffisant."
-        Return $SKILL_VALIDATE_COST
-    EndIf
+        If Not Skills_HasEnoughCost($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
+            $g_sSkillsLastError = "Cout insuffisant."
+            Return $SKILL_VALIDATE_COST
+        EndIf
 
-    If Skills_GetCooldownRemaining($iSkillId) > 0 Then
-        $g_sSkillsLastError = "Skill en cooldown."
-        Return $SKILL_VALIDATE_COOLDOWN
+        If Skills_GetCooldownRemaining($iSkillId) > 0 Then
+            $g_sSkillsLastError = "Skill en cooldown."
+            Return $SKILL_VALIDATE_COOLDOWN
+        EndIf
     EndIf
 
     If Not Skills_IsTargetStudentValid($iSkillId, $iTargetStudent) Then
@@ -417,6 +422,7 @@ Func Skills_GetHudCacheKey()
     Skills_RefreshVisibilityCache()
 
     Local $sKey = Save_JoinIntList($g_aProfTurnSkills) & "|"
+    $sKey &= Int($g_bSkillsDebugRandomHandEnabled) & ":" & Int($g_iSkillsDebugRandomHandPage) & "|"
     $sKey &= Skills_GetCurrentContext() & "|"
     $sKey &= Int(Skills_GetBaseHandSize()) & ":" & Int($g_iProfSkillTempBonus) & ":" & Int(Skills_GetCurrentHandSize()) & "|"
     $sKey &= $g_sSkillsActiveEventTrigger & ":" & Int($g_iSkillsActiveEventTurnsRemaining) & ":" & Int($g_iSkillsActiveEventStudent) & "|"
@@ -781,7 +787,7 @@ EndFunc
 Func Skills_GetSchoolVisibleSkillCount()
     Skills_RefreshVisibilityCache()
     Local $iCount = UBound($g_aSkillsCachedSchoolVisible)
-    If Skills_HasLockedPurchaseSlot() Then
+    If Not Skills_IsDebugRandomHandEnabled() And Skills_HasLockedPurchaseSlot() Then
         $iCount += 1
     EndIf
     Return $iCount
@@ -790,7 +796,7 @@ EndFunc
 Func Skills_GetSchoolVisibleSkillId($iSlotIndex)
     Skills_RefreshVisibilityCache()
 
-    If Skills_HasLockedPurchaseSlot() Then
+    If Not Skills_IsDebugRandomHandEnabled() And Skills_HasLockedPurchaseSlot() Then
         If $iSlotIndex = 0 Then
             Return 74
         EndIf
@@ -807,7 +813,7 @@ Func Skills_GetSchoolVisibleSkillIds(ByRef $aSkillIds)
     Skills_RefreshVisibilityCache()
     Local $iOffset = 0
     Local $iCount = UBound($g_aSkillsCachedSchoolVisible)
-    If Skills_HasLockedPurchaseSlot() Then
+    If Not Skills_IsDebugRandomHandEnabled() And Skills_HasLockedPurchaseSlot() Then
         $iCount += 1
         $iOffset = 1
     EndIf
@@ -886,8 +892,10 @@ Func Skills_RefreshVisibilityCache()
 
     If Scene_IsSchool() Then
         Skills_RebuildSchoolVisibilityCache()
-        Skills_CollectHudActionSkillIds($g_aSkillsCachedHudActions)
-        $g_iSkillsCachedHudAddSkill = Skills_FindMoreChoicesSkillId()
+        If Not Skills_IsDebugRandomHandEnabled() Then
+            Skills_CollectHudActionSkillIds($g_aSkillsCachedHudActions)
+            $g_iSkillsCachedHudAddSkill = Skills_FindMoreChoicesSkillId()
+        EndIf
     Else
         Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_OFFCLASS_SKILLS, $g_aSkillsCachedOffClassSkills, False)
     EndIf
@@ -899,6 +907,7 @@ Func Skills_BuildVisibilityCacheKey()
     Skills_EnsureActiveEventIsValid()
 
     Local $sKey = Skills_GetCurrentContext() & "|"
+    $sKey &= Int($g_bSkillsDebugRandomHandEnabled) & ":" & Int($g_iSkillsDebugRandomHandPage) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_LEVEL]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_TURN_ELAPSED]) & ":" & Int($g_tScene[$SCENE_TURN_MAX]) & "|"
@@ -914,6 +923,11 @@ Func Skills_BuildVisibilityCacheKey()
 EndFunc
 
 Func Skills_RebuildSchoolVisibilityCache()
+    If Skills_IsDebugRandomHandEnabled() Then
+        Skills_DebugRebuildRandomHandVisibilityCache()
+        Return
+    EndIf
+
     Local $aEventSkillIds[0]
     Local $aRandomSkillIds[0]
     Local $iWrite = 0
@@ -946,6 +960,159 @@ Func Skills_RebuildSchoolVisibilityCache()
         $g_aSkillsCachedSchoolVisible[$iWrite] = $iSkillId
         $iWrite += 1
     Next
+EndFunc
+
+Func Skills_IsDebugRandomHandEnabled()
+    Return (Scene_IsSchool() And $g_bSkillsDebugRandomHandEnabled)
+EndFunc
+
+Func Skills_DebugSetRandomHandEnabled($bEnabled)
+    $g_bSkillsDebugRandomHandEnabled = ($bEnabled <> 0)
+    $g_iSkillsDebugRandomHandPage = 0
+    Hud_ClearSelection()
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_DebugToggleRandomHand()
+    Skills_DebugSetRandomHandEnabled(Not $g_bSkillsDebugRandomHandEnabled)
+EndFunc
+
+Func Skills_DebugChangeRandomHandPage($iDelta)
+    If Not $g_bSkillsDebugRandomHandEnabled Then
+        Return
+    EndIf
+
+    Local $aSkillIds[0]
+    Skills_DebugCollectRandomHandSkillIds($aSkillIds)
+    Local $iPageCount = Skills_DebugGetRandomHandPageCount(UBound($aSkillIds))
+    If $iPageCount <= 0 Then
+        $g_iSkillsDebugRandomHandPage = 0
+        Return
+    EndIf
+
+    $g_iSkillsDebugRandomHandPage += Int($iDelta)
+    If $g_iSkillsDebugRandomHandPage < 0 Then
+        $g_iSkillsDebugRandomHandPage = $iPageCount - 1
+    ElseIf $g_iSkillsDebugRandomHandPage >= $iPageCount Then
+        $g_iSkillsDebugRandomHandPage = 0
+    EndIf
+
+    Hud_ClearSelection()
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+Func Skills_DebugGetRandomHandPageSize()
+    Return $SKILLS_DEBUG_RANDOM_HAND_PAGE_SIZE
+EndFunc
+
+Func Skills_DebugGetRandomHandPageCount($iSkillCount)
+    Local $iPageSize = Skills_DebugGetRandomHandPageSize()
+    If $iPageSize < 1 Then
+        $iPageSize = 1
+    EndIf
+    If $iSkillCount <= 0 Then
+        Return 0
+    EndIf
+    Return Int(($iSkillCount + $iPageSize - 1) / $iPageSize)
+EndFunc
+
+Func Skills_DebugGetRandomHandPageLabel()
+    If Not Skills_IsDebugRandomHandEnabled() Then
+        Return ""
+    EndIf
+
+    Local $aSkillIds[0]
+    Skills_DebugCollectRandomHandSkillIds($aSkillIds)
+    Local $iCount = UBound($aSkillIds)
+    If $iCount <= 0 Then
+        Return "DEBUG RANDOM_HAND 0/0"
+    EndIf
+
+    Local $iPageCount = Skills_DebugGetRandomHandPageCount($iCount)
+    Skills_DebugClampRandomHandPage($iPageCount)
+    Return "DEBUG RANDOM_HAND " & ($g_iSkillsDebugRandomHandPage + 1) & "/" & $iPageCount
+EndFunc
+
+Func Skills_DebugClampRandomHandPage($iPageCount)
+    If $iPageCount <= 0 Then
+        $g_iSkillsDebugRandomHandPage = 0
+        Return
+    EndIf
+    If $g_iSkillsDebugRandomHandPage < 0 Then
+        $g_iSkillsDebugRandomHandPage = 0
+    ElseIf $g_iSkillsDebugRandomHandPage >= $iPageCount Then
+        $g_iSkillsDebugRandomHandPage = $iPageCount - 1
+    EndIf
+EndFunc
+
+Func Skills_DebugRebuildRandomHandVisibilityCache()
+    Local $aSkillIds[0]
+    Skills_DebugCollectRandomHandSkillIds($aSkillIds)
+
+    Local $iPageSize = Skills_DebugGetRandomHandPageSize()
+    If $iPageSize < 1 Then
+        $iPageSize = 1
+    EndIf
+
+    Local $iPageCount = Skills_DebugGetRandomHandPageCount(UBound($aSkillIds))
+    Skills_DebugClampRandomHandPage($iPageCount)
+
+    Local $iStart = $g_iSkillsDebugRandomHandPage * $iPageSize
+    Local $iWrite = 0
+    For $i = $iStart To UBound($aSkillIds) - 1
+        If $iWrite >= $iPageSize Then
+            ExitLoop
+        EndIf
+        ReDim $g_aSkillsCachedSchoolVisible[$iWrite + 1]
+        $g_aSkillsCachedSchoolVisible[$iWrite] = $aSkillIds[$i]
+        $iWrite += 1
+    Next
+EndFunc
+
+Func Skills_DebugCollectRandomHandSkillIds(ByRef $aSkillIds)
+    ReDim $aSkillIds[0]
+    Local $aPriorities[0]
+
+    For $i = 0 To UBound($g_aSkillAvailability) - 1
+        If Int($g_aSkillAvailability[$i][$SKILL_AVAIL_ENABLED]) = 0 Then
+            ContinueLoop
+        EndIf
+        If $g_aSkillAvailability[$i][$SKILL_AVAIL_CONTEXT] <> $SKILL_CONTEXT_IN_CLASS Then
+            ContinueLoop
+        EndIf
+        If $g_aSkillAvailability[$i][$SKILL_AVAIL_MODE] <> $SKILL_MODE_RANDOM_HAND Then
+            ContinueLoop
+        EndIf
+        If $g_aSkillAvailability[$i][$SKILL_AVAIL_SLOT_GROUP] <> $SKILL_SLOT_GROUP_COURSE_SKILLS Then
+            ContinueLoop
+        EndIf
+
+        Local $iSkillId = Int($g_aSkillAvailability[$i][$SKILL_AVAIL_SKILL_ID])
+        Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+        If $iSkillIndex < 0 Then
+            ContinueLoop
+        EndIf
+        If Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID]) < 0 Then
+            ContinueLoop
+        EndIf
+        If Skills_ContainsSkillId($aSkillIds, $iSkillId) Then
+            ContinueLoop
+        EndIf
+
+        Skills_InsertSkillIdByPriority($aSkillIds, $aPriorities, $iSkillId, Int($g_aSkillAvailability[$i][$SKILL_AVAIL_PRIORITY]))
+    Next
+
+    Return (UBound($aSkillIds) > 0)
+EndFunc
+
+Func Skills_DebugCanUseRandomHandSkill($iSkillId)
+    If Not Skills_IsDebugRandomHandEnabled() Then
+        Return False
+    EndIf
+
+    Local $aSkillIds[0]
+    Skills_DebugCollectRandomHandSkillIds($aSkillIds)
+    Return Skills_ContainsSkillId($aSkillIds, $iSkillId)
 EndFunc
 
 Func Skills_FindMoreChoicesSkillId()
@@ -2182,6 +2349,11 @@ Func Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
         Return False
     EndIf
 
+    If Skills_DebugCanUseRandomHandSkill($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID]) Then
+        Hud_ClearSelection()
+        Return True
+    EndIf
+
     If Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_CD]) > 0 Then
         Skills_SetCooldownRemaining($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID], $g_aSkillCache[$iSkillIndex][$SKILL_DEF_CD])
     EndIf
@@ -2350,6 +2522,9 @@ EndFunc
 
 Func Skills_HasLockedPurchaseSlot()
     If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+    If Skills_IsDebugRandomHandEnabled() Then
         Return False
     EndIf
     Return Skills_HasLockedPurchaseSlotConfigured()

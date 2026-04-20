@@ -1312,6 +1312,12 @@ Func Hud_GetSkillSlotCount()
         If $iVisibleCount < 1 Then
             $iVisibleCount = 1
         EndIf
+        If Skills_IsDebugRandomHandEnabled() Then
+            If $iVisibleCount > Skills_DebugGetRandomHandPageSize() Then
+                $iVisibleCount = Skills_DebugGetRandomHandPageSize()
+            EndIf
+            Return $iVisibleCount
+        EndIf
         If $iVisibleCount > UBound($g_aProfTurnSkills) Then
             $iVisibleCount = UBound($g_aProfTurnSkills)
         EndIf
@@ -3372,6 +3378,9 @@ Func Input_Handle()
     Static $bF7Down = False
     Static $bF8Down = False
     Static $bF9Down = False
+    Static $bF1Down = False
+    Static $bF2Down = False
+    Static $bF3Down = False
     Static $bEnterDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
@@ -3388,6 +3397,9 @@ Func Input_Handle()
     Local $bF7Now = _IsPressed("76")
     Local $bF8Now = _IsPressed("77")
     Local $bF9Now = _IsPressed("78")
+    Local $bF1Now = _IsPressed("70")
+    Local $bF2Now = _IsPressed("71")
+    Local $bF3Now = _IsPressed("72")
     Local $bEnterNow = _IsPressed("0D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
@@ -3453,6 +3465,15 @@ Func Input_Handle()
         $g_iSceneZoneDebugSelectedAssetWorldX = 0
         $g_iSceneZoneDebugSelectedAssetWorldY = 0
         $g_iSceneZoneDebugPointCount = 0
+    EndIf
+    If $bF1Now And Not $bF1Down Then
+        Skills_DebugToggleRandomHand()
+    EndIf
+    If $bF2Now And Not $bF2Down Then
+        Skills_DebugChangeRandomHandPage(-1)
+    EndIf
+    If $bF3Now And Not $bF3Down Then
+        Skills_DebugChangeRandomHandPage(1)
     EndIf
 
     If $bCtrlNow Then
@@ -3562,6 +3583,9 @@ Func Input_Handle()
     $bF7Down = $bF7Now
     $bF8Down = $bF8Now
     $bF9Down = $bF9Now
+    $bF1Down = $bF1Now
+    $bF2Down = $bF2Now
+    $bF3Down = $bF3Now
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then

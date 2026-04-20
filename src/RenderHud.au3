@@ -82,8 +82,18 @@ Func Render_RebuildHudCache($sHudKey)
     Render_DrawHudIconsToGraphics($g_hHudGraphics, 0)
     Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD_OVER, 0, 0, $HUD_LOGICAL_SCALE)
     Render_DrawHudCountersToGraphics($g_hHudGraphics, 0)
+    Render_DrawHudDebugSkillsToGraphics($g_hHudGraphics, 0)
 
     $g_sHudCacheKey = $sHudKey
+EndFunc
+
+Func Render_DrawHudDebugSkillsToGraphics($hGraphics, $iHudY)
+    Local $sLabel = Skills_DebugGetRandomHandPageLabel()
+    If $sLabel = "" Then
+        Return
+    EndIf
+
+    Render_DrawSmallTextOnGraphics($hGraphics, $sLabel, Render_HudScaled(108), $iHudY + Render_HudScaled(20), 1, 0xFFFFD55A, Render_HudScaled(130), Render_HudScaled(12))
 EndFunc
 
 Func Render_DrawHudLife($iHudY)
