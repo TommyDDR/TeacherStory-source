@@ -356,7 +356,11 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $iCardX = 14
     Local $iCardY = 6
     Local $iCardWidth = 250
+    Local $iStateListHeight = Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, 0, $iCardWidth - 44, 7, False)
     Local $iCardHeight = 66
+    If $iStateListHeight > 0 Then
+        $iCardHeight += $iStateListHeight + 4
+    EndIf
     Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sAverage, 9)
     Local $iSpecialActionX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sSpecialAction, 7)
     Local $iMouseY = $iCardY + $iCardHeight - 17
@@ -370,6 +374,9 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $iGaugeNextX = Render_DrawHoverGaugeToGraphics($hGraphics, $iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
     Render_DrawHoverGaugeToGraphics($hGraphics, $iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
     Render_DrawTextOnGraphics($hGraphics, $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
+    If $iStateListHeight > 0 Then
+        Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, $iCardY + 40, $iCardWidth - 44, 7)
+    EndIf
 
     If $bDrawMouseHint Then
         Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
@@ -379,6 +386,57 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
 
     _GDIPlus_BrushDispose($hBrushBottomBand)
     _GDIPlus_BrushDispose($hBrushPanel)
+EndFunc
+
+Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxWidth, $iSize, $bDraw = True)
+    Local $iCursorX = $iX
+    Local $iCursorY = $iY
+    Local $iLineHeight = 10
+    Local $iRight = $iX + $iMaxWidth
+    Local $bHasState = False
+    Local $sSeparator = ","
+    Local $iSeparatorColor = 0xFFD2C7AC
+    Local $iSeparatorWidth = Render_MeasureTextWidth($hGraphics, $sSeparator, $iSize)
+
+    For $iCategory = 0 To 2
+        Local $aStateIds = Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
+        For $i = 0 To UBound($aStateIds) - 1
+            Local $iStateId = Int($aStateIds[$i])
+            Local $sStateName = State_GetDefinitionName($iStateId)
+            Local $iStateColor = Render_GetDetailStateNameColor(State_GetDefinitionType($iStateId))
+            Local $iStateWidth = Render_MeasureTextWidth($hGraphics, $sStateName, $iSize)
+            ConsoleWrite($iStateWidth & ", " & $sStateName & @CRLF)
+            Local $iTokenWidth = $iStateWidth
+            Local $bDrawSeparator = $bHasState
+            If $bHasState Then
+                $iTokenWidth += $iSeparatorWidth
+            EndIf
+
+            If $iMaxWidth > 0 And $iCursorX > $iX And $iCursorX + $iTokenWidth > $iRight Then
+                $iCursorX = $iX
+                $iCursorY += $iLineHeight
+                $bDrawSeparator = False
+            EndIf
+
+            If $bDrawSeparator Then
+                If $bDraw Then
+                    Render_DrawTextOnGraphics($hGraphics, $sSeparator, $iCursorX, $iCursorY, $iSize, $iSeparatorColor)
+                EndIf
+                $iCursorX += $iSeparatorWidth
+            EndIf
+
+            If $bDraw Then
+                Render_DrawTextOnGraphics($hGraphics, $sStateName, $iCursorX, $iCursorY, $iSize, $iStateColor)
+            EndIf
+            $iCursorX += $iStateWidth
+            $bHasState = True
+        Next
+    Next
+
+    If Not $bHasState Then
+        Return 0
+    EndIf
+    Return ($iCursorY - $iY) + $iLineHeight
 EndFunc
 
 Func Render_GetStudentFirstName($iStudent)
@@ -577,7 +635,7 @@ EndFunc
 Func Render_GetDetailStateNameColor($iEtatType)
     Switch Render_GetDetailStateCategory($iEtatType)
         Case 0
-            Return 0xFFA4E800
+            Return 0xFFCCD83B
         Case 2
             Return 0xFFFF8080
         Case Else
