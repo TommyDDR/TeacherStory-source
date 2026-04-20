@@ -356,11 +356,7 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $iCardX = 14
     Local $iCardY = 6
     Local $iCardWidth = 250
-    Local $iStateListHeight = Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, 0, $iCardWidth - 44, 7, False)
-    Local $iCardHeight = 66
-    If $iStateListHeight > 0 Then
-        $iCardHeight += $iStateListHeight + 4
-    EndIf
+    Local $iCardHeight = 70
     Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sAverage, 9)
     Local $iSpecialActionX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sSpecialAction, 7)
     Local $iMouseY = $iCardY + $iCardHeight - 17
@@ -374,9 +370,7 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $iGaugeNextX = Render_DrawHoverGaugeToGraphics($hGraphics, $iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
     Render_DrawHoverGaugeToGraphics($hGraphics, $iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
     Render_DrawTextOnGraphics($hGraphics, $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
-    If $iStateListHeight > 0 Then
-        Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, $iCardY + 40, $iCardWidth - 44, 7)
-    EndIf
+    Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, $iCardY + 38, $iCardWidth - 44, 1)
 
     If $bDrawMouseHint Then
         Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
@@ -391,12 +385,13 @@ EndFunc
 Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxWidth, $iSize, $bDraw = True)
     Local $iCursorX = $iX
     Local $iCursorY = $iY
-    Local $iLineHeight = 10
+    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($iSize)
     Local $iRight = $iX + $iMaxWidth
     Local $bHasState = False
     Local $sSeparator = ","
+    Local $paddingRectification = 4
     Local $iSeparatorColor = 0xFFD2C7AC
-    Local $iSeparatorWidth = Render_MeasureTextWidth($hGraphics, $sSeparator, $iSize)
+    Local $iSeparatorWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sSeparator, $iSize)
 
     For $iCategory = 0 To 2
         Local $aStateIds = Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
@@ -404,8 +399,7 @@ Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxW
             Local $iStateId = Int($aStateIds[$i])
             Local $sStateName = State_GetDefinitionName($iStateId)
             Local $iStateColor = Render_GetDetailStateNameColor(State_GetDefinitionType($iStateId))
-            Local $iStateWidth = Render_MeasureTextWidth($hGraphics, $sStateName, $iSize)
-            ConsoleWrite($iStateWidth & ", " & $sStateName & @CRLF)
+            Local $iStateWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sStateName, $iSize)
             Local $iTokenWidth = $iStateWidth
             Local $bDrawSeparator = $bHasState
             If $bHasState Then
@@ -420,15 +414,15 @@ Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxW
 
             If $bDrawSeparator Then
                 If $bDraw Then
-                    Render_DrawTextOnGraphics($hGraphics, $sSeparator, $iCursorX, $iCursorY, $iSize, $iSeparatorColor)
+                    Render_DrawSmallTextOnGraphics($hGraphics, $sSeparator, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iSeparatorColor, $iSeparatorWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
                 EndIf
                 $iCursorX += $iSeparatorWidth
             EndIf
 
             If $bDraw Then
-                Render_DrawTextOnGraphics($hGraphics, $sStateName, $iCursorX, $iCursorY, $iSize, $iStateColor)
+                Render_DrawSmallTextOnGraphics($hGraphics, $sStateName, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iStateColor, $iStateWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
             EndIf
-            $iCursorX += $iStateWidth
+            $iCursorX += $iStateWidth - $paddingRectification
             $bHasState = True
         Next
     Next
@@ -855,7 +849,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 0, $iTextLeft, $iY, $iPanelWidth - 15)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 1, $iTextLeft, $iY, $iPanelWidth - 15)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 2, $iTextLeft, $iY, $iPanelWidth - 15)
-    
+
     $iY += 10
 
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX + 20, $iY, $iPanelWidth - 40, 1, $hBrushLine)
