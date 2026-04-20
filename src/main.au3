@@ -3043,6 +3043,22 @@ Func Data_GetRandomStudentLastName()
     Return $g_aStudentLastNames[Random(0, UBound($g_aStudentLastNames) - 1, 1)]
 EndFunc
 
+Func Data_BuildShuffledNamePool(ByRef $aSourceNames, ByRef $aShuffledNames)
+    Local $iCount = UBound($aSourceNames)
+    ReDim $aShuffledNames[$iCount]
+
+    For $i = 0 To $iCount - 1
+        $aShuffledNames[$i] = $aSourceNames[$i]
+    Next
+
+    For $i = $iCount - 1 To 1 Step -1
+        Local $iSwapIndex = Random(0, $i, 1)
+        Local $sTempName = $aShuffledNames[$i]
+        $aShuffledNames[$i] = $aShuffledNames[$iSwapIndex]
+        $aShuffledNames[$iSwapIndex] = $sTempName
+    Next
+EndFunc
+
 Func Data_LoadCharacters($sPath)
     If $g_hSaveDb <> 0 Then
         Local $hQuery = 0
@@ -3305,12 +3321,26 @@ Func Scene_GenerateStudents()
     If $iStudentCount > 8 Then
         $iStudentCount = 8
     EndIf
+    If UBound($g_aStudentFirstNames) = 0 Or UBound($g_aStudentLastNames) = 0 Then
+        Data_LoadDefaultStudentNames()
+    EndIf
+    If $iStudentCount > UBound($g_aStudentFirstNames) Then
+        $iStudentCount = UBound($g_aStudentFirstNames)
+    EndIf
+    If $iStudentCount > UBound($g_aStudentLastNames) Then
+        $iStudentCount = UBound($g_aStudentLastNames)
+    EndIf
     If $iStudentCount < 0 Then
         $iStudentCount = 0
     EndIf
 
     ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
     State_ResetActiveStates()
+    Local $aFirstNamePool[0]
+    Local $aLastNamePool[0]
+    Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
+    Data_BuildShuffledNamePool($g_aStudentLastNames, $aLastNamePool)
+
     Local $aSeatOrder[UBound($g_aTables)]
     For $i = 0 To UBound($aSeatOrder) - 1
         $aSeatOrder[$i] = $i
@@ -3326,8 +3356,8 @@ Func Scene_GenerateStudents()
         Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
         Local $iSeatIndex = $aSeatOrder[$i]
 
-        $g_aStudents[$i][$STUDENT_NAME] = Data_GetRandomStudentFirstName()
-        $g_aStudents[$i][$STUDENT_LAST_NAME] = Data_GetRandomStudentLastName()
+        $g_aStudents[$i][$STUDENT_NAME] = $aFirstNamePool[$i]
+        $g_aStudents[$i][$STUDENT_LAST_NAME] = $aLastNamePool[$i]
         $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
         $g_aStudents[$i][$STUDENT_GRADE] = Random(0, 20, 1)
         $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
