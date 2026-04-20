@@ -9,6 +9,8 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher (" & _
             "slot INTEGER PRIMARY KEY, " & _
             "level INTEGER NOT NULL, " & _
+            "grade INTEGER NOT NULL DEFAULT 1, " & _
+            "xp INTEGER NOT NULL DEFAULT 0, " & _
             "money_spent INTEGER NOT NULL DEFAULT 0, " & _
             "skill_count INTEGER NOT NULL, " & _
             "hp INTEGER NOT NULL, " & _
@@ -94,6 +96,62 @@ Func Save_EnsureBasicDatas()
     Save_EnsureSkillAvailability()
     Save_EnsureSkillUnlocks()
     Save_EnsureSkillEffects()
+    Save_EnsureTeacherProgression()
+EndFunc
+
+Func Save_EnsureTeacherProgression()
+    If Save_TableExists("teacher_progression") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher_progression (" & _
+            "level INTEGER PRIMARY KEY, " & _
+            "xp_required INTEGER NOT NULL, " & _
+            "reward_type TEXT NOT NULL, " & _
+            "grade_cap INTEGER NOT NULL DEFAULT 0)")
+
+    Local $aSql[40] = [ _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (1, 10, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (2, 40, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (3, 52, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (4, 68, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (5, 88, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (6, 114, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (7, 148, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (8, 178, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (9, 214, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (10, 257, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (11, 308, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (12, 370, 'Passive', 1);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (13, 425, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (14, 489, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (15, 562, 'Passive', 2);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (16, 646, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (17, 743, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (18, 854, 'Passive', 3);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (19, 982, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (20, 1080, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (21, 1188, 'Passive', 4);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (22, 1307, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (23, 1438, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (24, 1582, 'Passive', 5);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (25, 1740, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (26, 1914, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (27, 2105, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (28, 2315, 'Active', 6);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (29, 2548, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (30, 2650, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (31, 2756, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (32, 2866, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (33, 2981, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (34, 3100, 'Active', 7);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (35, 3224, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (36, 3353, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (37, 3487, 'Active', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (38, 3626, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (39, 3771, 'Passive', 0);", _
+        "INSERT INTO teacher_progression (level, xp_required, reward_type, grade_cap) VALUES (40, -1, 'Passive', 8);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion teacher_progression")
 EndFunc
 
 Func Save_EnsureEtats()
