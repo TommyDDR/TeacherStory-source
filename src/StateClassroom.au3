@@ -2,6 +2,7 @@
 
 Global Enum _
     $STUDENT_NAME = 0, _
+    $STUDENT_LAST_NAME, _
     $STUDENT_CHARACTER_ID, _
     $STUDENT_GRADE, _
     $STUDENT_HP, _

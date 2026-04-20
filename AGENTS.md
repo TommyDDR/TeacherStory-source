@@ -33,6 +33,7 @@ Load from /assets directory.
 ## Database Rule
 - Never add automatic schema migrations for save databases.
 - If a schema changes, handle it by explicit reset/recreation workflow, not by in-code migration at startup.
+- No element from the `docs/` directory must appear in code. If the user points to an element in this directory, it is likely meant to be added to the database when it contains data.
 
 ## Output
 Always produce COMPLETE working AutoIt files.
@@ -51,6 +52,7 @@ Always produce COMPLETE working AutoIt files.
 - Before making changes for a user story, verify that you are on the correct dedicated branch.
 - Once the plan is validated, implement the user story on its dedicated branch.
 - When the user story is finished, prepare a merge request toward `main`.
+- Do not push unless the user explicitly asks for it.
 - At the end of every merge request description, add `close #NUMERO_ISSUE`.
 - Write merge request titles in French.
 - Write commit messages in French.

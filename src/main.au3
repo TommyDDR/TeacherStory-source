@@ -552,6 +552,8 @@ Global Enum _
     $CHARACTER_DEF_MAX
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 Global $g_aSkills[0][3]
+Global $g_aStudentFirstNames[0]
+Global $g_aStudentLastNames[0]
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
 Global $g_aStudentTintHeights[0][3]
@@ -2966,7 +2968,95 @@ EndFunc
 
 Func Data_LoadReferenceData()
     Data_LoadCharacters("docs/caracteres.csv")
+    Data_LoadStudentNames()
     Data_LoadSkills("docs/capacites.csv")
+EndFunc
+
+Func Data_LoadStudentNames()
+    If $g_hSaveDb = 0 Then
+        Data_LoadDefaultStudentNames()
+        Return
+    EndIf
+
+    Data_LoadStudentNameTable("prenoms", $g_aStudentFirstNames)
+    Data_LoadStudentNameTable("noms", $g_aStudentLastNames)
+
+    If UBound($g_aStudentFirstNames) = 0 Or UBound($g_aStudentLastNames) = 0 Then
+        Data_LoadDefaultStudentNames()
+    EndIf
+EndFunc
+
+Func Data_LoadStudentNameTable($sTableName, ByRef $aNames)
+    ReDim $aNames[0]
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT name FROM " & $sTableName & " ORDER BY id", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $aNames[$iCount + 1]
+        $aNames[$iCount] = String($aRow[0])
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+Func Data_LoadDefaultStudentNames()
+    Local $aFirstNames = StringSplit("Agathe|Josephine|Nadia|Romain|Basile|Melissa|Lina|Hugo|Salome|Axel|Yanis|Chloe|Sofiane|Noemie|Luna|Malik", "|", 2)
+    ReDim $g_aStudentFirstNames[UBound($aFirstNames)]
+    For $i = 0 To UBound($aFirstNames) - 1
+        $g_aStudentFirstNames[$i] = $aFirstNames[$i]
+    Next
+
+    ReDim $g_aStudentLastNames[1]
+    $g_aStudentLastNames[0] = "Dugenoux"
+EndFunc
+
+Func Data_AddStudentFirstName($sName)
+    Local $iCount = UBound($g_aStudentFirstNames)
+    ReDim $g_aStudentFirstNames[$iCount + 1]
+    $g_aStudentFirstNames[$iCount] = $sName
+EndFunc
+
+Func Data_AddStudentLastName($sName)
+    Local $iCount = UBound($g_aStudentLastNames)
+    ReDim $g_aStudentLastNames[$iCount + 1]
+    $g_aStudentLastNames[$iCount] = $sName
+EndFunc
+
+Func Data_GetRandomStudentFirstName()
+    If UBound($g_aStudentFirstNames) = 0 Then
+        Data_LoadDefaultStudentNames()
+    EndIf
+    Return $g_aStudentFirstNames[Random(0, UBound($g_aStudentFirstNames) - 1, 1)]
+EndFunc
+
+Func Data_GetRandomStudentLastName()
+    If UBound($g_aStudentLastNames) = 0 Then
+        Data_LoadDefaultStudentNames()
+    EndIf
+    Return $g_aStudentLastNames[Random(0, UBound($g_aStudentLastNames) - 1, 1)]
+EndFunc
+
+Func Data_BuildShuffledNamePool(ByRef $aSourceNames, ByRef $aShuffledNames)
+    Local $iCount = UBound($aSourceNames)
+    ReDim $aShuffledNames[$iCount]
+
+    For $i = 0 To $iCount - 1
+        $aShuffledNames[$i] = $aSourceNames[$i]
+    Next
+
+    For $i = $iCount - 1 To 1 Step -1
+        Local $iSwapIndex = Random(0, $i, 1)
+        Local $sTempName = $aShuffledNames[$i]
+        $aShuffledNames[$i] = $aShuffledNames[$iSwapIndex]
+        $aShuffledNames[$iSwapIndex] = $sTempName
+    Next
 EndFunc
 
 Func Data_LoadCharacters($sPath)
@@ -3212,7 +3302,6 @@ Func Scene_AddTableFixed($iRow, $iCol)
 EndFunc
 
 Func Scene_GenerateStudents()
-    Local $aNamePool = StringSplit("Agathe|Josephine|Nadia|Romain|Basile|Melissa|Lina|Hugo|Salome|Axel|Yanis|Chloe|Sofiane|Noemie|Luna|Malik", "|", 2)
     Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
     If UBound($g_aCharacters) = 0 Then
         ReDim $g_aCharacters[3][$CHARACTER_DEF_MAX]
@@ -3232,12 +3321,26 @@ Func Scene_GenerateStudents()
     If $iStudentCount > 8 Then
         $iStudentCount = 8
     EndIf
+    If UBound($g_aStudentFirstNames) = 0 Or UBound($g_aStudentLastNames) = 0 Then
+        Data_LoadDefaultStudentNames()
+    EndIf
+    If $iStudentCount > UBound($g_aStudentFirstNames) Then
+        $iStudentCount = UBound($g_aStudentFirstNames)
+    EndIf
+    If $iStudentCount > UBound($g_aStudentLastNames) Then
+        $iStudentCount = UBound($g_aStudentLastNames)
+    EndIf
     If $iStudentCount < 0 Then
         $iStudentCount = 0
     EndIf
 
     ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
     State_ResetActiveStates()
+    Local $aFirstNamePool[0]
+    Local $aLastNamePool[0]
+    Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
+    Data_BuildShuffledNamePool($g_aStudentLastNames, $aLastNamePool)
+
     Local $aSeatOrder[UBound($g_aTables)]
     For $i = 0 To UBound($aSeatOrder) - 1
         $aSeatOrder[$i] = $i
@@ -3253,7 +3356,8 @@ Func Scene_GenerateStudents()
         Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
         Local $iSeatIndex = $aSeatOrder[$i]
 
-        $g_aStudents[$i][$STUDENT_NAME] = $aNamePool[Mod($i, UBound($aNamePool))]
+        $g_aStudents[$i][$STUDENT_NAME] = $aFirstNamePool[$i]
+        $g_aStudents[$i][$STUDENT_LAST_NAME] = $aLastNamePool[$i]
         $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
         $g_aStudents[$i][$STUDENT_GRADE] = Random(0, 20, 1)
         $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
