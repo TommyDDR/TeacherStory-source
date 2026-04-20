@@ -352,13 +352,13 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
     Local $sAverage = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20"
-    Local $sCharacter = Data_GetStudentCharacterName($iStudent)
+    Local $sSpecialAction = Data_GetStudentSpecialActionName($iStudent)
     Local $iCardX = 14
     Local $iCardY = 6
-    Local $iCardWidth = 216
+    Local $iCardWidth = 250
     Local $iCardHeight = 66
     Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sAverage, 9)
-    Local $iCharacterX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sCharacter, 7)
+    Local $iSpecialActionX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sSpecialAction, 7)
     Local $iMouseY = $iCardY + $iCardHeight - 17
     Local $iHintY = $iCardY + $iCardHeight - 12
 
@@ -375,7 +375,7 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
         Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
     EndIf
     Render_DrawTextOnGraphics($hGraphics, "Clic-droit : plus d'infos", $iCardX + 22, $iHintY, 7, 0xFFD2C7AC)
-    Render_DrawTextOnGraphics($hGraphics, $sCharacter, $iCharacterX, $iHintY, 7, 0xFFFFC000)
+    Render_DrawTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX, $iHintY, 7, 0xFFFFC000)
 
     _GDIPlus_BrushDispose($hBrushBottomBand)
     _GDIPlus_BrushDispose($hBrushPanel)
@@ -486,6 +486,7 @@ Func Render_BuildHoverCardCacheKey($iStudent)
     Local $sKey = ""
     $sKey &= Int($iStudent) & "|"
     $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
+    $sKey &= Int(Data_GetStudentSpecialActionId($iStudent)) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
     $sKey &= State_BuildStudentStateKey($iStudent) & "|"
