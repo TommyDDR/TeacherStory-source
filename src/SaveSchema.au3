@@ -8,9 +8,9 @@ Func Save_EnsureSchema()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher (" & _
             "slot INTEGER PRIMARY KEY, " & _
+            "xp INTEGER NOT NULL DEFAULT 0, " & _
             "level INTEGER NOT NULL, " & _
             "grade INTEGER NOT NULL DEFAULT 1, " & _
-            "xp INTEGER NOT NULL DEFAULT 0, " & _
             "money_spent INTEGER NOT NULL DEFAULT 0, " & _
             "skill_count INTEGER NOT NULL, " & _
             "hp INTEGER NOT NULL, " & _
