@@ -420,7 +420,7 @@ Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxW
             EndIf
 
             If $bDraw Then
-                Render_DrawSmallTextOnGraphics($hGraphics, $sStateName, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iStateColor, $iStateWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
+                Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sStateName, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iStateColor, 0xFF000000)
             EndIf
             $iCursorX += $iStateWidth - $paddingRectification
             $bHasState = True
