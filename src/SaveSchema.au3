@@ -43,6 +43,7 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_students (" & _
             "save_index INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
+            "last_name TEXT NOT NULL DEFAULT '', " & _
             "character_id INTEGER NOT NULL, " & _
             "grade INTEGER NOT NULL DEFAULT 10, " & _
             "hp INTEGER NOT NULL, " & _
@@ -88,6 +89,8 @@ Func Save_EnsureBasicDatas()
     Save_EnsureEtatsEffets()
     Save_EnsureSkills()
     Save_EnsureCharacters()
+    Save_EnsureStudentFirstNames()
+    Save_EnsureStudentLastNames()
     Save_EnsureSkillAvailability()
     Save_EnsureSkillUnlocks()
     Save_EnsureSkillEffects()
@@ -386,6 +389,149 @@ Func Save_EnsureCharacters()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion characters")
+EndFunc
+
+Func Save_EnsureStudentFirstNames()
+    If Save_TableExists("prenoms") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS prenoms (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "name TEXT NOT NULL" & _
+            ")")
+
+    Local $aSql[58] = [ _
+        "INSERT INTO prenoms (id, name) VALUES (0, 'Kévin');", _
+        "INSERT INTO prenoms (id, name) VALUES (1, 'Lola');", _
+        "INSERT INTO prenoms (id, name) VALUES (2, 'Maxime');", _
+        "INSERT INTO prenoms (id, name) VALUES (3, 'Mathéo');", _
+        "INSERT INTO prenoms (id, name) VALUES (4, 'Léa');", _
+        "INSERT INTO prenoms (id, name) VALUES (5, 'Hugo');", _
+        "INSERT INTO prenoms (id, name) VALUES (6, 'Victor');", _
+        "INSERT INTO prenoms (id, name) VALUES (7, 'Julien');", _
+        "INSERT INTO prenoms (id, name) VALUES (8, 'Théo');", _
+        "INSERT INTO prenoms (id, name) VALUES (9, 'Sébastien');", _
+        "INSERT INTO prenoms (id, name) VALUES (10, 'Thomas');", _
+        "INSERT INTO prenoms (id, name) VALUES (11, 'Nicolas');", _
+        "INSERT INTO prenoms (id, name) VALUES (12, 'Hervé');", _
+        "INSERT INTO prenoms (id, name) VALUES (13, 'Alexis');", _
+        "INSERT INTO prenoms (id, name) VALUES (14, 'Rémi');", _
+        "INSERT INTO prenoms (id, name) VALUES (15, 'David');", _
+        "INSERT INTO prenoms (id, name) VALUES (16, 'Margaret');", _
+        "INSERT INTO prenoms (id, name) VALUES (17, 'Ebène');", _
+        "INSERT INTO prenoms (id, name) VALUES (18, 'Titeuf');", _
+        "INSERT INTO prenoms (id, name) VALUES (19, 'Stephen');", _
+        "INSERT INTO prenoms (id, name) VALUES (20, 'Julie');", _
+        "INSERT INTO prenoms (id, name) VALUES (21, 'Marie');", _
+        "INSERT INTO prenoms (id, name) VALUES (22, 'Claire');", _
+        "INSERT INTO prenoms (id, name) VALUES (23, 'Benjamin');", _
+        "INSERT INTO prenoms (id, name) VALUES (24, 'Frédéric');", _
+        "INSERT INTO prenoms (id, name) VALUES (25, 'Jérôme');", _
+        "INSERT INTO prenoms (id, name) VALUES (26, 'Mélanie');", _
+        "INSERT INTO prenoms (id, name) VALUES (27, 'Johnnatan');", _
+        "INSERT INTO prenoms (id, name) VALUES (28, 'Antoine');", _
+        "INSERT INTO prenoms (id, name) VALUES (29, 'Anthony');", _
+        "INSERT INTO prenoms (id, name) VALUES (30, 'Jean-Marc');", _
+        "INSERT INTO prenoms (id, name) VALUES (31, 'Céline');", _
+        "INSERT INTO prenoms (id, name) VALUES (32, 'Chen');", _
+        "INSERT INTO prenoms (id, name) VALUES (33, 'Cédric');", _
+        "INSERT INTO prenoms (id, name) VALUES (34, 'Annabelle');", _
+        "INSERT INTO prenoms (id, name) VALUES (35, 'Fanny');", _
+        "INSERT INTO prenoms (id, name) VALUES (36, 'Dylan');", _
+        "INSERT INTO prenoms (id, name) VALUES (37, 'Morganne');", _
+        "INSERT INTO prenoms (id, name) VALUES (38, 'Morgan');", _
+        "INSERT INTO prenoms (id, name) VALUES (39, 'Abdel-Hakim');", _
+        "INSERT INTO prenoms (id, name) VALUES (40, 'Abdallah');", _
+        "INSERT INTO prenoms (id, name) VALUES (41, 'Abel');", _
+        "INSERT INTO prenoms (id, name) VALUES (42, 'Adeline');", _
+        "INSERT INTO prenoms (id, name) VALUES (43, 'Adelin');", _
+        "INSERT INTO prenoms (id, name) VALUES (44, 'Rachida');", _
+        "INSERT INTO prenoms (id, name) VALUES (45, 'Roxanne');", _
+        "INSERT INTO prenoms (id, name) VALUES (46, 'Richarde');", _
+        "INSERT INTO prenoms (id, name) VALUES (47, 'Christophe');", _
+        "INSERT INTO prenoms (id, name) VALUES (48, 'Audrey');", _
+        "INSERT INTO prenoms (id, name) VALUES (49, 'Julien');", _
+        "INSERT INTO prenoms (id, name) VALUES (50, 'Nadège');", _
+        "INSERT INTO prenoms (id, name) VALUES (51, 'Najette');", _
+        "INSERT INTO prenoms (id, name) VALUES (52, 'Yoann');", _
+        "INSERT INTO prenoms (id, name) VALUES (53, 'Caroline');", _
+        "INSERT INTO prenoms (id, name) VALUES (54, 'Steve');", _
+        "INSERT INTO prenoms (id, name) VALUES (55, 'Colette');", _
+        "INSERT INTO prenoms (id, name) VALUES (56, 'Agathe');", _
+        "INSERT INTO prenoms (id, name) VALUES (57, 'Tom');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion prenoms")
+EndFunc
+
+Func Save_EnsureStudentLastNames()
+    If Save_TableExists("noms") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS noms (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "name TEXT NOT NULL" & _
+            ")")
+
+    Local $aSql[57] = [ _
+        "INSERT INTO noms (id, name) VALUES (0, 'Dugenoux');", _
+        "INSERT INTO noms (id, name) VALUES (1, 'Glandu');", _
+        "INSERT INTO noms (id, name) VALUES (2, 'Chelou');", _
+        "INSERT INTO noms (id, name) VALUES (3, 'Marcelin');", _
+        "INSERT INTO noms (id, name) VALUES (4, 'Du Gouellec');", _
+        "INSERT INTO noms (id, name) VALUES (5, 'Dugland');", _
+        "INSERT INTO noms (id, name) VALUES (6, 'Boulon');", _
+        "INSERT INTO noms (id, name) VALUES (7, 'Ingénu');", _
+        "INSERT INTO noms (id, name) VALUES (8, 'Bragoche');", _
+        "INSERT INTO noms (id, name) VALUES (9, 'Legaffeur');", _
+        "INSERT INTO noms (id, name) VALUES (10, 'Breloque');", _
+        "INSERT INTO noms (id, name) VALUES (11, 'Gromeau');", _
+        "INSERT INTO noms (id, name) VALUES (12, 'Béluchon');", _
+        "INSERT INTO noms (id, name) VALUES (13, 'Molart');", _
+        "INSERT INTO noms (id, name) VALUES (14, 'Chérasse');", _
+        "INSERT INTO noms (id, name) VALUES (15, 'Ratinier');", _
+        "INSERT INTO noms (id, name) VALUES (16, 'Van Damme');", _
+        "INSERT INTO noms (id, name) VALUES (17, 'Strauss');", _
+        "INSERT INTO noms (id, name) VALUES (18, 'Delaporte');", _
+        "INSERT INTO noms (id, name) VALUES (19, 'Lemol');", _
+        "INSERT INTO noms (id, name) VALUES (20, 'Boulay');", _
+        "INSERT INTO noms (id, name) VALUES (21, 'Duflot');", _
+        "INSERT INTO noms (id, name) VALUES (22, 'Gordon');", _
+        "INSERT INTO noms (id, name) VALUES (23, 'Blake');", _
+        "INSERT INTO noms (id, name) VALUES (24, 'Molasse');", _
+        "INSERT INTO noms (id, name) VALUES (25, 'Fasol');", _
+        "INSERT INTO noms (id, name) VALUES (26, 'Chikiboum');", _
+        "INSERT INTO noms (id, name) VALUES (27, 'Poulolo');", _
+        "INSERT INTO noms (id, name) VALUES (28, 'Yahiaoui');", _
+        "INSERT INTO noms (id, name) VALUES (29, 'Boussion');", _
+        "INSERT INTO noms (id, name) VALUES (30, 'Boulagne');", _
+        "INSERT INTO noms (id, name) VALUES (31, 'Boulanger');", _
+        "INSERT INTO noms (id, name) VALUES (32, 'D''Argentot');", _
+        "INSERT INTO noms (id, name) VALUES (33, 'Dumas');", _
+        "INSERT INTO noms (id, name) VALUES (34, 'Carmack');", _
+        "INSERT INTO noms (id, name) VALUES (35, 'Humbert');", _
+        "INSERT INTO noms (id, name) VALUES (36, 'Gromollard');", _
+        "INSERT INTO noms (id, name) VALUES (37, 'Grolard');", _
+        "INSERT INTO noms (id, name) VALUES (38, 'Labute');", _
+        "INSERT INTO noms (id, name) VALUES (39, 'Malfait');", _
+        "INSERT INTO noms (id, name) VALUES (40, 'Monsallot');", _
+        "INSERT INTO noms (id, name) VALUES (41, 'Soulard');", _
+        "INSERT INTO noms (id, name) VALUES (42, 'Allanzot');", _
+        "INSERT INTO noms (id, name) VALUES (43, 'Renaud');", _
+        "INSERT INTO noms (id, name) VALUES (44, 'Cajoux');", _
+        "INSERT INTO noms (id, name) VALUES (45, 'Dechavalle');", _
+        "INSERT INTO noms (id, name) VALUES (46, 'Dervoire');", _
+        "INSERT INTO noms (id, name) VALUES (47, 'Dulnet');", _
+        "INSERT INTO noms (id, name) VALUES (48, 'Farinoux');", _
+        "INSERT INTO noms (id, name) VALUES (49, 'Collet');", _
+        "INSERT INTO noms (id, name) VALUES (50, 'Pagny');", _
+        "INSERT INTO noms (id, name) VALUES (51, 'Boulet');", _
+        "INSERT INTO noms (id, name) VALUES (52, 'Leroux');", _
+        "INSERT INTO noms (id, name) VALUES (53, 'Lebrun');", _
+        "INSERT INTO noms (id, name) VALUES (54, 'Blondin');", _
+        "INSERT INTO noms (id, name) VALUES (55, 'Gromelin');", _
+        "INSERT INTO noms (id, name) VALUES (56, 'Barichet');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion noms")
 EndFunc
 
 Func Save_EnsureSkillAvailability()
