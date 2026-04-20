@@ -33,6 +33,145 @@ Func Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iWidth, $iHeight)
     $g_aDetailDebugStateHitRects[$iCount][4] = $iHeight
 EndFunc
 
+Func Render_CreateWhiteIconImageAttributes($fAlpha)
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 0, 1)
+    DllStructSetData($tMatrix, "m", 0, 7)
+    DllStructSetData($tMatrix, "m", 0, 13)
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    DllStructSetData($tMatrix, "m", 1, 21)
+    DllStructSetData($tMatrix, "m", 1, 22)
+    DllStructSetData($tMatrix, "m", 1, 23)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
+Func Render_DrawStudentLossIconEntry($i, $bGlowOnly)
+    If $i < 0 Or $i >= UBound($g_aStudentLossIcons) Then
+        Return
+    EndIf
+    If $bGlowOnly And $g_aStudentLossIcons[$i][1] <> $STUDENT_LOSS_ICON_TYPE_BOREDOM Then
+        Return
+    EndIf
+
+    Local $iMoveMs = $STUDENT_LOSS_ICON_MOVE_MS
+    Local $iFadeMs = $STUDENT_LOSS_ICON_FADE_MS
+    Local $iStudent = $g_aStudentLossIcons[$i][0]
+    Local $iAsset = $g_aStudentLossIcons[$i][5]
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $fLife = $g_aStudentLossIcons[$i][3]
+    Local $fLifeMax = $g_aStudentLossIcons[$i][4]
+    If $fLifeMax <= 0 Then
+        Return
+    EndIf
+
+    Local $iElapsedMs = 0
+    If $fLife <= $fLifeMax Then
+        $iElapsedMs = Int(($fLifeMax - $fLife) * 1000)
+    EndIf
+    Local $fMoveProgress = 1
+    Local $fFadeRatio = 1
+    If $iElapsedMs < $iMoveMs Then
+        $fMoveProgress = $iElapsedMs / $iMoveMs
+    ElseIf $iFadeMs > 0 Then
+        $fFadeRatio = 1 - (($iElapsedMs - $iMoveMs) / $iFadeMs)
+    EndIf
+
+    If $fFadeRatio < 0 Then
+        $fFadeRatio = 0
+    ElseIf $fFadeRatio > 1 Then
+        $fFadeRatio = 1
+    EndIf
+
+    Student_EnsureBarsBitmap($iStudent)
+
+    Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    Local $iBarX = $iBaseX + Render_ScaledSize(6)
+    Local $iBarY = $iBaseY - Render_ScaledSize(5)
+    Local $iSrcWidth = $g_aStudentLossIcons[$i][7]
+    Local $iSrcHeight = $g_aStudentLossIcons[$i][8]
+    Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
+    Local $iDrawSpriteWidth = Render_ScaledSize($iSrcWidth) * $multi
+    Local $iDrawSpriteHeight = Render_ScaledSize($iSrcHeight) * $multi
+    Local $iStepWidth = Render_ScaledSize($iSrcWidth - 1) * $multi
+    Local $iEndX = 0
+    Local $iEndY = $iBarY - $iDrawSpriteHeight
+    Local $iStartX = $g_aStudentLossIcons[$i][13]
+    $iEndX = $iStartX
+    Local $iStartY = $iBarY
+    Local $fEased = 1 - ((1 - $fMoveProgress) * (1 - $fMoveProgress))
+    Local $iDrawX = Int($iStartX + (($iEndX - $iStartX) * $fEased))
+    If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_BOREDOM And $g_aStudentLossIcons[$i][14] > 0 And $iElapsedMs >= $iMoveMs Then
+        Local $fHorizontalShiftProgress = 1
+        If $iFadeMs > 0 Then
+            $fHorizontalShiftProgress = ($iElapsedMs - $iMoveMs) / $iFadeMs
+        EndIf
+        If $fHorizontalShiftProgress < 0 Then
+            $fHorizontalShiftProgress = 0
+        ElseIf $fHorizontalShiftProgress > 1 Then
+            $fHorizontalShiftProgress = 1
+        EndIf
+        $iDrawX -= Int($g_aStudentLossIcons[$i][14] * $iStepWidth * $fHorizontalShiftProgress)
+    EndIf
+    Local $iDrawY = Int($iStartY + (($iEndY - $iStartY) * $fEased))
+    Local $iAlpha = Int(255 * $fFadeRatio)
+    If $iAlpha <= 0 Then
+        Return
+    EndIf
+
+    Local $hAttributes = 0
+    If $bGlowOnly Then
+        $hAttributes = Render_CreateWhiteIconImageAttributes($iAlpha / 255)
+        If $hAttributes = 0 Then
+            Return
+        EndIf
+    Else
+        $hAttributes = Render_CreateFadeImageAttributes($iAlpha / 255)
+    EndIf
+
+    Local $iOutlineOffset = 1
+
+    For $j = 0 To $g_aStudentLossIcons[$i][2] - 1
+        Local $iIconDrawX = $iDrawX + ($j * $iStepWidth)
+        If $bGlowOnly Then
+            For $iOffsetX = -$iOutlineOffset To $iOutlineOffset Step $iOutlineOffset
+                For $iOffsetY = -$iOutlineOffset To $iOutlineOffset Step $iOutlineOffset
+                    If $iOffsetX = 0 And $iOffsetY = 0 Then
+                        ContinueLoop
+                    EndIf
+                    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX + $iOffsetX, $iDrawY + $iOffsetY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
+                Next
+            Next
+        ElseIf $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight)
+        EndIf
+    Next
+
+    If $hAttributes <> 0 Then
+        _GDIPlus_ImageAttributesDispose($hAttributes)
+    EndIf
+EndFunc
+
 Func Render_DrawStudentLossIcons()
     Local $iMoveMs = $STUDENT_LOSS_ICON_MOVE_MS
     Local $iFadeMs = $STUDENT_LOSS_ICON_FADE_MS
@@ -86,88 +225,11 @@ Func Render_DrawStudentLossIcons()
     EndIf
 
     For $i = 0 To UBound($g_aStudentLossIcons) - 1
-        Local $iStudent = $g_aStudentLossIcons[$i][0]
-        Local $iAsset = $g_aStudentLossIcons[$i][5]
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-            ContinueLoop
-        EndIf
-        If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
-            ContinueLoop
-        EndIf
+        Render_DrawStudentLossIconEntry($i, True)
+    Next
 
-        Local $fLife = $g_aStudentLossIcons[$i][3]
-        Local $fLifeMax = $g_aStudentLossIcons[$i][4]
-        If $fLifeMax <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iElapsedMs = 0
-        If $fLife <= $fLifeMax Then
-            $iElapsedMs = Int(($fLifeMax - $fLife) * 1000)
-        EndIf
-        Local $fMoveProgress = 1
-        Local $fFadeRatio = 1
-        If $iElapsedMs < $iMoveMs Then
-            $fMoveProgress = $iElapsedMs / $iMoveMs
-        ElseIf $iFadeMs > 0 Then
-            $fFadeRatio = 1 - (($iElapsedMs - $iMoveMs) / $iFadeMs)
-        EndIf
-
-        If $fFadeRatio < 0 Then
-            $fFadeRatio = 0
-        ElseIf $fFadeRatio > 1 Then
-            $fFadeRatio = 1
-        EndIf
-
-        Student_EnsureBarsBitmap($iStudent)
-
-        Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
-        Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
-        Local $iBarX = $iBaseX + Render_ScaledSize(6)
-        Local $iBarY = $iBaseY - Render_ScaledSize(5)
-        Local $iSrcWidth = $g_aStudentLossIcons[$i][7]
-        Local $iSrcHeight = $g_aStudentLossIcons[$i][8]
-        Local $multi = $WORLD_RENDER_SCALE == 1 ? 1 : 0.5
-        Local $iDrawSpriteWidth = Render_ScaledSize($iSrcWidth) * $multi
-        Local $iDrawSpriteHeight = Render_ScaledSize($iSrcHeight) * $multi
-        Local $iStepWidth = Render_ScaledSize($iSrcWidth - 1) * $multi
-        Local $iEndX = 0
-        Local $iEndY = $iBarY - $iDrawSpriteHeight
-        Local $iStartX = $g_aStudentLossIcons[$i][13]
-        $iEndX = $iStartX
-        Local $iStartY = $iBarY
-        Local $fEased = 1 - ((1 - $fMoveProgress) * (1 - $fMoveProgress))
-        Local $iDrawX = Int($iStartX + (($iEndX - $iStartX) * $fEased))
-        If $g_aStudentLossIcons[$i][1] = $STUDENT_LOSS_ICON_TYPE_BOREDOM And $g_aStudentLossIcons[$i][14] > 0 And $iElapsedMs >= $iMoveMs Then
-            Local $fHorizontalShiftProgress = 1
-            If $iFadeMs > 0 Then
-                $fHorizontalShiftProgress = ($iElapsedMs - $iMoveMs) / $iFadeMs
-            EndIf
-            If $fHorizontalShiftProgress < 0 Then
-                $fHorizontalShiftProgress = 0
-            ElseIf $fHorizontalShiftProgress > 1 Then
-                $fHorizontalShiftProgress = 1
-            EndIf
-            $iDrawX -= Int($g_aStudentLossIcons[$i][14] * $iStepWidth * $fHorizontalShiftProgress)
-        EndIf
-        Local $iDrawY = Int($iStartY + (($iEndY - $iStartY) * $fEased))
-        Local $iAlpha = Int(255 * $fFadeRatio)
-        If $iAlpha <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $hAttributes = Render_CreateFadeImageAttributes($iAlpha / 255)
-        For $j = 0 To $g_aStudentLossIcons[$i][2] - 1
-            Local $iIconDrawX = $iDrawX + ($j * $iStepWidth)
-            If $hAttributes <> 0 Then
-                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight, $hAttributes)
-            Else
-                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight)
-            EndIf
-        Next
-        If $hAttributes <> 0 Then
-            _GDIPlus_ImageAttributesDispose($hAttributes)
-        EndIf
+    For $i = 0 To UBound($g_aStudentLossIcons) - 1
+        Render_DrawStudentLossIconEntry($i, False)
     Next
 EndFunc
 
