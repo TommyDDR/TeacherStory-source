@@ -1,6 +1,5 @@
 #pragma compile(Icon, icon.ico)
 
-#include <File.au3>
 #include <Date.au3>
 #include <GUIConstantsEx.au3>
 #include <GDIPlus.au3>
@@ -551,7 +550,6 @@ Global Enum _
     $CHARACTER_DEF_SPECIAL_ACTION, _
     $CHARACTER_DEF_MAX
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
-Global $g_aSkills[0][3]
 Global $g_aStudentFirstNames[0]
 Global $g_aStudentLastNames[0]
 Global $g_aStudentTintLayers[0][3]
@@ -722,7 +720,7 @@ Global $g_aWallStreetWindowY[4] = [137, 127, 112, 102]
 Global Const $BONAPARTE_ROOM_OFFSET_X = 136
 Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
 
-Global Const $hDll = DllOpen("ntdll.dll")
+Global Const $hDllNtdll = DllOpen("ntdll.dll")
 
 #include "GameStateGlobals.au3"
 $g_tScene = Scene_CreateState()
@@ -2967,9 +2965,8 @@ Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iW
 EndFunc
 
 Func Data_LoadReferenceData()
-    Data_LoadCharacters("docs/caracteres.csv")
+    Data_LoadCharacters()
     Data_LoadStudentNames()
-    Data_LoadSkills("docs/capacites.csv")
 EndFunc
 
 Func Data_LoadStudentNames()
@@ -3059,47 +3056,28 @@ Func Data_BuildShuffledNamePool(ByRef $aSourceNames, ByRef $aShuffledNames)
     Next
 EndFunc
 
-Func Data_LoadCharacters($sPath)
-    If $g_hSaveDb <> 0 Then
-        Local $hQuery = 0
-        Local $aRow
-        Local $iCount = 0
-
-        If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action FROM characters ORDER BY id", $hQuery) = $SQLITE_OK Then
-            ReDim $g_aCharacters[0][$CHARACTER_DEF_MAX]
-            While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-                ReDim $g_aCharacters[$iCount + 1][$CHARACTER_DEF_MAX]
-                $g_aCharacters[$iCount][$CHARACTER_DEF_ID] = Int(Number($aRow[0]))
-                $g_aCharacters[$iCount][$CHARACTER_DEF_NAME] = String($aRow[1])
-                $g_aCharacters[$iCount][$CHARACTER_DEF_SPECIAL_ACTION] = Int(Number($aRow[2]))
-                $iCount += 1
-            WEnd
-            _SQLite_QueryFinalize($hQuery)
-            If $iCount > 0 Then
-                Return
-            EndIf
-        EndIf
-    EndIf
-
-    Local $aLines
-    If Not _FileReadToArray(Game_ProjectPath($sPath), $aLines) Then
+Func Data_LoadCharacters()
+    ReDim $g_aCharacters[0][$CHARACTER_DEF_MAX]
+    If $g_hSaveDb = 0 Then
         Return
     EndIf
 
-    ReDim $g_aCharacters[$aLines[0] - 1][$CHARACTER_DEF_MAX]
-    Local $iWrite = 0
+    Local $hQuery = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
 
-    For $i = 2 To $aLines[0]
-        Local $aCols = StringSplit($aLines[$i], ";", 2)
-        If UBound($aCols) >= 2 Then
-            $g_aCharacters[$iWrite][$CHARACTER_DEF_ID] = $iWrite
-            $g_aCharacters[$iWrite][$CHARACTER_DEF_NAME] = $aCols[0]
-            $g_aCharacters[$iWrite][$CHARACTER_DEF_SPECIAL_ACTION] = Skills_MapStudentSpecialSkillToDbSkillId($aCols[1])
-            $iWrite += 1
-        EndIf
-    Next
+    Local $aRow
+    Local $iCount = 0
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aCharacters[$iCount + 1][$CHARACTER_DEF_MAX]
+        $g_aCharacters[$iCount][$CHARACTER_DEF_ID] = Int(Number($aRow[0]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_NAME] = String($aRow[1])
+        $g_aCharacters[$iCount][$CHARACTER_DEF_SPECIAL_ACTION] = Int(Number($aRow[2]))
+        $iCount += 1
+    WEnd
 
-    ReDim $g_aCharacters[$iWrite][$CHARACTER_DEF_MAX]
+    _SQLite_QueryFinalize($hQuery)
 EndFunc
 
 Func Data_GetCharacterIndexById($iCharacterId)
@@ -3156,28 +3134,6 @@ Func Data_GetStudentSpecialActionDesc($iStudent)
         Return ""
     EndIf
     Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_DESC, ""))
-EndFunc
-
-Func Data_LoadSkills($sPath)
-    Local $aLines
-    If Not _FileReadToArray(Game_ProjectPath($sPath), $aLines) Then
-        Return
-    EndIf
-
-    ReDim $g_aSkills[$aLines[0] - 1][3]
-    Local $iWrite = 0
-
-    For $i = 2 To $aLines[0]
-        Local $aCols = StringSplit($aLines[$i], ";", 2)
-        If UBound($aCols) >= 3 Then
-            $g_aSkills[$iWrite][0] = $aCols[0]
-            $g_aSkills[$iWrite][1] = $aCols[1]
-            $g_aSkills[$iWrite][2] = $aCols[2]
-            $iWrite += 1
-        EndIf
-    Next
-
-    ReDim $g_aSkills[$iWrite][3]
 EndFunc
 
 Func Scene_BuildClassroom()
@@ -3303,20 +3259,11 @@ EndFunc
 
 Func Scene_GenerateStudents()
     Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
-    If UBound($g_aCharacters) = 0 Then
-        ReDim $g_aCharacters[3][$CHARACTER_DEF_MAX]
-        $g_aCharacters[0][$CHARACTER_DEF_ID] = 42
-        $g_aCharacters[0][$CHARACTER_DEF_NAME] = "Violent"
-        $g_aCharacters[0][$CHARACTER_DEF_SPECIAL_ACTION] = 63
-        $g_aCharacters[1][$CHARACTER_DEF_ID] = 5
-        $g_aCharacters[1][$CHARACTER_DEF_NAME] = "Coeur tendre"
-        $g_aCharacters[1][$CHARACTER_DEF_SPECIAL_ACTION] = 64
-        $g_aCharacters[2][$CHARACTER_DEF_ID] = 8
-        $g_aCharacters[2][$CHARACTER_DEF_NAME] = "Curieux"
-        $g_aCharacters[2][$CHARACTER_DEF_SPECIAL_ACTION] = 57
-    EndIf
     If $iStudentCount > UBound($g_aTables) Then
         $iStudentCount = UBound($g_aTables)
+    EndIf
+    If $iStudentCount > UBound($g_aCharacters) Then
+        $iStudentCount = UBound($g_aCharacters)
     EndIf
     If $iStudentCount > 8 Then
         $iStudentCount = 8
@@ -3397,29 +3344,6 @@ Func Scene_AssignRandomStudentStates($iStudent)
         Local $iPick = $aSimpleStatePool[Random(0, UBound($aSimpleStatePool) - 1, 1)]
         State_AddActiveState($iStudent, $iPick)
     Next
-EndFunc
-
-Func Data_GetSkillDescription($sSkill)
-    For $i = 0 To UBound($g_aSkills) - 1
-        If $g_aSkills[$i][0] = $sSkill Then
-            Return $g_aSkills[$i][1]
-        EndIf
-    Next
-
-    Return ""
-EndFunc
-
-Func Data_GetSkillAsset($sSkill)
-    For $i = 0 To UBound($g_aSkills) - 1
-        If $g_aSkills[$i][0] = $sSkill Then
-            If $i >= 0 And $i <= 6 Then
-                Return $ASSET_SKILL_0 + $i
-            EndIf
-            ExitLoop
-        EndIf
-    Next
-
-    Return -1
 EndFunc
 
 Func Game_Run()
@@ -6730,7 +6654,7 @@ Func Game_SyncFrame($hFrameTimer)
     Local $iSleep = Floor($GAME_FRAME_MS - $iElapsed)
 
     If $iSleep > 0 Then
-        _HighPrecisionSleep($iSleep*1000, $hDll)
+        _HighPrecisionSleep($iSleep*1000, $hDllNtdll)
     EndIf
 EndFunc
 
@@ -6872,14 +6796,14 @@ Func Game_Stop()
     $g_tEngine[$ENGINE_RUNNING] = False
 EndFunc
 
-Func _HighPrecisionSleep($iMicroSeconds,$hDll=False)
+Func _HighPrecisionSleep($iMicroSeconds,$hDllNtdll=False)
     Local $hStruct, $bLoaded
-    If Not $hDll Then
-        $hDll=DllOpen("ntdll.dll")
+    If Not $hDllNtdll Then
+        $hDllNtdll=DllOpen("ntdll.dll")
         $bLoaded=True
     EndIf
     $hStruct=DllStructCreate("int64 time;")
     DllStructSetData($hStruct,"time",-1*($iMicroSeconds*10))
-    DllCall($hDll,"dword","ZwDelayExecution","int",0,"ptr",DllStructGetPtr($hStruct))
-    If $bLoaded Then DllClose($hDll)
+    DllCall($hDllNtdll,"dword","ZwDelayExecution","int",0,"ptr",DllStructGetPtr($hStruct))
+    If $bLoaded Then DllClose($hDllNtdll)
 EndFunc
