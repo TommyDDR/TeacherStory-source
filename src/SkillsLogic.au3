@@ -310,6 +310,9 @@ Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
     If State_StudentHasFlag($iStudent, "untargetable") Then
         Return False
     EndIf
+    If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
+        Return False
+    EndIf
 
     If Not Skills_IsTargetCompatibleWithActiveEvent($iSkillId, $iStudent) Then
         Return False
@@ -356,7 +359,11 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
     EndIf
 
     If Not Skills_IsTargetStudentValid($iSkillId, $iTargetStudent) Then
-        $g_sSkillsLastError = "Cible invalide."
+        If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iTargetStudent) Then
+            $g_sSkillsLastError = "Le chouchou ne peut pas se cibler directement."
+        Else
+            $g_sSkillsLastError = "Cible invalide."
+        EndIf
         Return $SKILL_VALIDATE_TARGET
     EndIf
 
@@ -2250,6 +2257,10 @@ Func Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iTargetStudent)
     If Not Skills_ValidatePairTargets($iSourceStudent, $iTargetStudent) Then
         Return False
     EndIf
+    If Not Skills_ValidateFavoriteGrantedDirectTarget($iSkillId, $iSourceStudent) Or _
+            Not Skills_ValidateFavoriteGrantedDirectTarget($iSkillId, $iTargetStudent) Then
+        Return False
+    EndIf
     If Not Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex) Then
         Return False
     EndIf
@@ -2287,6 +2298,9 @@ Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
         $g_sSkillsLastError = "Place cible invalide."
         Return False
     EndIf
+    If Not Skills_ValidateFavoriteGrantedDirectTarget($iSkillId, $iSourceStudent) Then
+        Return False
+    EndIf
     If Not Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex) Then
         Return False
     EndIf
@@ -2316,6 +2330,32 @@ Func Skills_ValidatePairTargets($iSourceStudent, $iTargetStudent)
         Return False
     EndIf
     Return True
+EndFunc
+
+Func Skills_ValidateFavoriteGrantedDirectTarget($iSkillId, $iStudent)
+    If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
+        $g_sSkillsLastError = "Le chouchou ne peut pas se cibler directement."
+        Return False
+    EndIf
+    Return True
+EndFunc
+
+Func Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Local $iFavoriteStudent = Skills_GetFavoriteStudentIndex()
+    If $iFavoriteStudent < 0 Or $iStudent <> $iFavoriteStudent Then
+        Return False
+    EndIf
+
+    Local $iFavoriteSkillId = Skills_GetFavoriteGrantedSkillId()
+    If $iFavoriteSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return (Int($iSkillId) = Int($iFavoriteSkillId))
 EndFunc
 
 Func Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex)
