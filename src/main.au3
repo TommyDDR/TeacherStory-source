@@ -16,7 +16,7 @@ Opt("GUIOnEventMode", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
+Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -187,6 +187,8 @@ Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 Global $tempMoveX = 160
 Global $tempMoveY = 10
+
+Global $timerDebug
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -6058,13 +6060,19 @@ Func Camera_Update()
 EndFunc
 
 Func Render_Frame()
-    Local $timer = TimerInit()
-    Local $txt = ""
-    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
     RenderOutGameUi_UpdateLayout()
-    RenderOutGameUi_Draw()
+    Local Static $bLastFpsWatchdogActive = False
+    Local $bCanClearOnlyGameView = Not Mission_ShouldChooseOffer()
+    Local $bRedrawOutGameUi = (Not $bCanClearOnlyGameView) Or RenderOutGameUi_ShouldRedraw()
+    If $bRedrawOutGameUi Then
+        _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
+        RenderOutGameUi_Draw(True)
+    Else
+        RenderOutGameUi_ClearGameViewRect()
+    EndIf
     RenderOutGameUi_DrawGameView()
     Render_DrawFpsWatchdog()
+    $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
     Render_Present()
     Show_Fps()
 EndFunc

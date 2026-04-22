@@ -53,17 +53,36 @@ Global Const $OUT_UI_MISSION_CHOICE_CARD_GAP = 10
 Global Const $OUT_UI_MISSION_CHOICE_SCROLL_STEP = 24
 Global Const $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD = 4
 Global Const $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL = 50
+Global Const $OUT_UI_TIMELINE_VISIBLE_CELLS = 8
+
+Global Enum _
+    $OUT_UI_CACHE_FIXED = 0, _
+    $OUT_UI_CACHE_TOP_STATUS, _
+    $OUT_UI_CACHE_TIMELINE, _
+    $OUT_UI_CACHE_OBJECTIVES, _
+    $OUT_UI_CACHE_CLASS_LIST, _
+    $OUT_UI_CACHE_SEND_STUDENT, _
+    $OUT_UI_CACHE_MISSION_CHOICE, _
+    $OUT_UI_CACHE_MAX
+
+Global Enum _
+    $OUT_UI_CACHE_BITMAP = 0, _
+    $OUT_UI_CACHE_GRAPHICS, _
+    $OUT_UI_CACHE_KEY, _
+    $OUT_UI_CACHE_WIDTH, _
+    $OUT_UI_CACHE_HEIGHT, _
+    $OUT_UI_CACHE_FIELD_MAX
 
 Global $g_iOutUiSendStudentX = 0
 Global $g_iOutUiSendStudentY = 0
 Global $g_iOutUiSendStudentW = 0
 Global $g_iOutUiSendStudentH = 0
-Global $g_hOutUiCacheBitmap = 0
-Global $g_hOutUiCacheGraphics = 0
-Global $g_sOutUiCacheKey = ""
+Global $g_aOutUiCaches[$OUT_UI_CACHE_MAX][$OUT_UI_CACHE_FIELD_MAX]
 Global $g_aOutUiMissionOfferHitRects[0][4]
 Global $g_iOutUiMissionChoiceScrollY = 0
 Global $g_iOutUiMissionChoiceMaxScrollY = 0
+Global $g_iOutUiTimelineOffsetCells = 0
+Global $g_sOutUiDrawKey = ""
 
 Func RenderOutGameUi_UpdateLayout()
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
@@ -72,115 +91,225 @@ Func RenderOutGameUi_UpdateLayout()
     $g_tEngine[$ENGINE_GAME_VIEW_HEIGHT] = $GAME_VIEW_HEIGHT
 EndFunc
 
-Func RenderOutGameUi_Draw()
+Func RenderOutGameUi_ShouldRedraw()
+    Return (RenderOutGameUi_BuildCacheKey() <> $g_sOutUiDrawKey)
+EndFunc
+
+Func RenderOutGameUi_ClearGameViewRect()
     Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
     If $hGraphics = 0 Then
         Return
     EndIf
 
-    RenderOutGameUi_EnsureCache()
-    If $g_hOutUiCacheBitmap <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hOutUiCacheBitmap, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    RenderOutGameUi_UpdateLayout()
+    RenderOutGameUi_FillRect($hGraphics, $g_tEngine[$ENGINE_GAME_VIEW_X], $g_tEngine[$ENGINE_GAME_VIEW_Y], _
+            $g_tEngine[$ENGINE_GAME_VIEW_WIDTH], $g_tEngine[$ENGINE_GAME_VIEW_HEIGHT], $BG_COLOR)
+EndFunc
+
+Func RenderOutGameUi_Draw($bForceRedraw = False)
+    Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    If $hGraphics = 0 Then
+        Return False
+    EndIf
+
+    Local $sDrawKey = RenderOutGameUi_BuildCacheKey()
+    If Not $bForceRedraw And $sDrawKey = $g_sOutUiDrawKey Then
+        Return False
+    EndIf
+
+    If Mission_ShouldChooseOffer() Then
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_CHOICE, RenderOutGameUi_BuildMissionChoiceCacheKey())
+        $g_sOutUiDrawKey = $sDrawKey
+        Return True
+    EndIf
+
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_FIXED, RenderOutGameUi_BuildFixedCacheKey())
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TOP_STATUS, RenderOutGameUi_BuildTopStatusCacheKey())
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TIMELINE, RenderOutGameUi_BuildTimelineCacheKey())
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_OBJECTIVES, RenderOutGameUi_BuildObjectivesCacheKey())
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_CLASS_LIST, RenderOutGameUi_BuildClassListCacheKey())
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SEND_STUDENT, RenderOutGameUi_BuildSendStudentCacheKey())
+    RenderOutGameUi_DrawBottomButtons($hGraphics)
+    $g_sOutUiDrawKey = $sDrawKey
+    Return True
+EndFunc
+
+Func RenderOutGameUi_DrawCachedLayer($iCacheIndex, $sKey)
+    If Not RenderOutGameUi_EnsureCache($iCacheIndex) Then
+        Return
+    EndIf
+
+    If $sKey <> String($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY]) Then
+        RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
+    EndIf
+
+    If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP], 0, 0, _
+                $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
     EndIf
 EndFunc
 
-Func RenderOutGameUi_EnsureCache()
-    If $g_hOutUiCacheBitmap = 0 Or $g_hOutUiCacheGraphics = 0 Then
-        RenderOutGameUi_CreateCache()
-    EndIf
-    If $g_hOutUiCacheBitmap = 0 Or $g_hOutUiCacheGraphics = 0 Then
-        Return
+Func RenderOutGameUi_EnsureCache($iCacheIndex)
+    If $iCacheIndex < 0 Or $iCacheIndex >= $OUT_UI_CACHE_MAX Then
+        Return False
     EndIf
 
-    Local $sKey = RenderOutGameUi_BuildCacheKey()
-    If $sKey = $g_sOutUiCacheKey Then
-        Return
+    Local $iWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return False
     EndIf
 
-    RenderOutGameUi_RebuildCache($sKey)
-EndFunc
-
-Func RenderOutGameUi_CreateCache()
-    RenderOutGameUi_DisposeCache()
-
-    $g_hOutUiCacheBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
-    If $g_hOutUiCacheBitmap = 0 Then
-        Return
+    If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] <> 0 And _
+            $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] <> 0 And _
+            Int($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_WIDTH]) = $iWidth And _
+            Int($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_HEIGHT]) = $iHeight Then
+        Return True
     EndIf
 
-    $g_hOutUiCacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hOutUiCacheBitmap)
-    If $g_hOutUiCacheGraphics = 0 Then
-        _GDIPlus_BitmapDispose($g_hOutUiCacheBitmap)
-        $g_hOutUiCacheBitmap = 0
-        Return
+    RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
+
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = 0 Then
+        Return False
     EndIf
 
-    _GDIPlus_GraphicsSetInterpolationMode($g_hOutUiCacheGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hOutUiCacheGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hOutUiCacheGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hOutUiCacheGraphics, $TEXT_RENDER_HINT)
-    $g_sOutUiCacheKey = ""
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] = _GDIPlus_ImageGetGraphicsContext($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP])
+    If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] = 0 Then
+        _GDIPlus_BitmapDispose($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP])
+        $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = 0
+        Return False
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], $TEXT_RENDER_HINT)
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY] = ""
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_WIDTH] = $iWidth
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_HEIGHT] = $iHeight
+    Return True
 EndFunc
 
 Func RenderOutGameUi_DisposeCache()
-    If $g_hOutUiCacheGraphics <> 0 Then
-        _GDIPlus_GraphicsDispose($g_hOutUiCacheGraphics)
-    EndIf
-    If $g_hOutUiCacheBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hOutUiCacheBitmap)
-    EndIf
-    $g_hOutUiCacheGraphics = 0
-    $g_hOutUiCacheBitmap = 0
-    $g_sOutUiCacheKey = ""
+    For $iCacheIndex = 0 To $OUT_UI_CACHE_MAX - 1
+        RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
+    Next
+    $g_sOutUiDrawKey = ""
 EndFunc
 
-Func RenderOutGameUi_BuildCacheKey()
-    Local $sKey = $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "|"
-    $sKey &= Int($g_tScene[$SCENE_PROF_GRADE]) & "|"
-    $sKey &= Int($g_tScene[$SCENE_PROF_LEVEL]) & "|"
-    $sKey &= Int($g_tScene[$SCENE_PROF_XP]) & "|"
-    $sKey &= Int(Scene_GetClassDifficulty()) & "|"
-
-    If Mission_ShouldChooseOffer() Then
-        RenderOutGameUi_ClampMissionChoiceScroll()
-        $sKey &= "mission-choice|"
-        $sKey &= $g_iOutUiMissionChoiceScrollY & "|"
-        For $iOffer = 0 To UBound($g_aMissionOffers) - 1
-            $sKey &= RenderOutGameUi_GetMissionOfferCacheKey($iOffer)
-        Next
-        Return $sKey
+Func RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
+    If $iCacheIndex < 0 Or $iCacheIndex >= $OUT_UI_CACHE_MAX Then
+        Return
     EndIf
 
-    $sKey &= "mission-active|"
-    $sKey &= Mission_GetClassDisplayName() & "|"
-    $sKey &= Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]) & "|"
-    $sKey &= Mission_GetObjectiveText() & "|"
-    $sKey &= Int(Mission_GetCurrentXpReward()) & "|"
-    $sKey &= Mission_GetRemainingRoundsText() & "|"
+    If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] <> 0 Then
+        _GDIPlus_GraphicsDispose($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS])
+    EndIf
+    If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP])
+    EndIf
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] = 0
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = 0
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY] = ""
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_WIDTH] = 0
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_HEIGHT] = 0
+EndFunc
+
+Func RenderOutGameUi_BuildLayoutCacheKey()
+    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+EndFunc
+
+Func RenderOutGameUi_BuildFixedCacheKey()
+    Return "fixed|" & RenderOutGameUi_BuildLayoutCacheKey()
+EndFunc
+
+Func RenderOutGameUi_BuildTopStatusCacheKey()
+    Return "top-status|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
+            Int($g_tScene[$SCENE_PROF_GRADE]) & "|" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|" & Int($g_tScene[$SCENE_PROF_XP])
+EndFunc
+
+Func RenderOutGameUi_GetActiveTimelineCell()
+    Local $iCell = Int($g_tScene[$SCENE_TURN_ELAPSED])
+    If $iCell < 0 Then $iCell = 0
+    Return $iCell
+EndFunc
+
+Func RenderOutGameUi_BuildTimelineCacheKey()
+    Return "timeline|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
+            RenderOutGameUi_GetActiveTimelineCell() & "|" & Int($g_iOutUiTimelineOffsetCells)
+EndFunc
+
+Func RenderOutGameUi_BuildObjectivesCacheKey()
+    Return "objectives|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
+            Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & Mission_GetRemainingRoundsText()
+EndFunc
+
+Func RenderOutGameUi_BuildClassListCacheKey()
+    Local $sKey = "class-list|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & Mission_GetClassDisplayName() & "|" & Int(Mission_GetDifficulty()) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Int($g_aStudents[$i][$STUDENT_GRADE]) & "|"
     Next
     Return $sKey
 EndFunc
 
-Func RenderOutGameUi_RebuildCache($sKey)
-    _GDIPlus_GraphicsClear($g_hOutUiCacheGraphics, 0x00000000)
-    ReDim $g_aOutUiMissionOfferHitRects[0][4]
-    RenderOutGameUi_DrawBackground($g_hOutUiCacheGraphics)
-    If Mission_ShouldChooseOffer() Then
-        RenderOutGameUi_ClampMissionChoiceScroll()
-        RenderOutGameUi_DrawMissionChoicePage($g_hOutUiCacheGraphics)
-        $g_sOutUiCacheKey = $sKey
+Func RenderOutGameUi_BuildSendStudentCacheKey()
+    RenderOutGameUi_UpdateSendStudentRect()
+    Return "send-student|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
+            $g_iOutUiSendStudentX & "," & $g_iOutUiSendStudentY & "," & $g_iOutUiSendStudentW & "," & $g_iOutUiSendStudentH & "|Envoyer un eleve"
+EndFunc
+
+Func RenderOutGameUi_BuildMissionChoiceCacheKey()
+    Local $sKey = "mission-choice|" & RenderOutGameUi_BuildLayoutCacheKey() & "|"
+    RenderOutGameUi_ClampMissionChoiceScroll()
+    $sKey &= $g_iOutUiMissionChoiceScrollY & "|"
+    For $iOffer = 0 To UBound($g_aMissionOffers) - 1
+        $sKey &= RenderOutGameUi_GetMissionOfferCacheKey($iOffer)
+    Next
+    Return $sKey
+EndFunc
+
+Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
+    Local $hCacheGraphics = $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS]
+    If $hCacheGraphics = 0 Then
         Return
     EndIf
 
-    RenderOutGameUi_DrawPaper($g_hOutUiCacheGraphics)
-    RenderOutGameUi_DrawTopStatus($g_hOutUiCacheGraphics)
-    RenderOutGameUi_DrawTimeline($g_hOutUiCacheGraphics)
-    RenderOutGameUi_DrawLeftPanel($g_hOutUiCacheGraphics)
-    RenderOutGameUi_DrawFrame($g_hOutUiCacheGraphics)
-    RenderOutGameUi_DrawBottomButtons($g_hOutUiCacheGraphics)
-    $g_sOutUiCacheKey = $sKey
+    _GDIPlus_GraphicsClear($hCacheGraphics, 0x00000000)
+
+    Switch $iCacheIndex
+        Case $OUT_UI_CACHE_FIXED
+            ReDim $g_aOutUiMissionOfferHitRects[0][4]
+            RenderOutGameUi_DrawBackground($hCacheGraphics)
+            RenderOutGameUi_DrawPaper($hCacheGraphics)
+            RenderOutGameUi_DrawFrame($hCacheGraphics)
+        Case $OUT_UI_CACHE_TOP_STATUS
+            RenderOutGameUi_DrawTopStatus($hCacheGraphics)
+        Case $OUT_UI_CACHE_TIMELINE
+            RenderOutGameUi_DrawTimeline($hCacheGraphics)
+        Case $OUT_UI_CACHE_OBJECTIVES
+            RenderOutGameUi_DrawObjectivesPanel($hCacheGraphics)
+        Case $OUT_UI_CACHE_CLASS_LIST
+            RenderOutGameUi_DrawClassList($hCacheGraphics)
+        Case $OUT_UI_CACHE_SEND_STUDENT
+            RenderOutGameUi_DrawSendStudentButton($hCacheGraphics)
+        Case $OUT_UI_CACHE_MISSION_CHOICE
+            ReDim $g_aOutUiMissionOfferHitRects[0][4]
+            RenderOutGameUi_DrawBackground($hCacheGraphics)
+            RenderOutGameUi_ClampMissionChoiceScroll()
+            RenderOutGameUi_DrawMissionChoicePage($hCacheGraphics)
+    EndSwitch
+
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY] = $sKey
+EndFunc
+
+Func RenderOutGameUi_BuildCacheKey()
+    If Mission_ShouldChooseOffer() Then
+        Return RenderOutGameUi_BuildMissionChoiceCacheKey()
+    EndIf
+    Return RenderOutGameUi_BuildFixedCacheKey() & "|" & RenderOutGameUi_BuildTopStatusCacheKey() & "|" & _
+            RenderOutGameUi_BuildTimelineCacheKey() & "|" & RenderOutGameUi_BuildObjectivesCacheKey() & "|" & _
+            RenderOutGameUi_BuildClassListCacheKey() & "|" & RenderOutGameUi_BuildSendStudentCacheKey()
 EndFunc
 
 Func RenderOutGameUi_DrawGameView()
@@ -365,17 +494,19 @@ EndFunc
 Func RenderOutGameUi_DrawTimeline($hGraphics)
     Local $iX = $OUT_UI_TIMELINE_X
     Local $iY = $OUT_UI_TIMELINE_Y
-    Local $aLabels[8] = ["Cours", "Midi", "Cours", "Soir", "Cours", "Midi", "Cours", "Soir"]
-    Local $iActiveTimelineIndex = 0
+    Local $aLabels[4] = ["Cours", "Midi", "Cours", "Soir"]
+    Local $iActiveTimelineIndex = RenderOutGameUi_GetActiveTimelineCell()
     Local $iRightNavX = $OUT_UI_FRAME_X + $OUT_UI_FRAME_W - $OUT_UI_TIMELINE_NAV_W
 
-    RenderOutGameUi_DrawTimelineNav($hGraphics, $iX, $iY, False, False)
+    RenderOutGameUi_DrawTimelineNav($hGraphics, $iX, $iY, False, ($g_iOutUiTimelineOffsetCells > 0))
     $iX += $OUT_UI_TIMELINE_NAV_W
 
-    For $i = 0 To 7
-        Local $bCourse = ($aLabels[$i] = "Cours")
+    For $i = 0 To $OUT_UI_TIMELINE_VISIBLE_CELLS - 1
+        Local $iTimelineCell = $g_iOutUiTimelineOffsetCells + $i
+        Local $sLabel = $aLabels[Mod($iTimelineCell, 4)]
+        Local $bCourse = ($sLabel = "Cours")
         Local $iCellW = ($bCourse ? $OUT_UI_TIMELINE_COURSE_W : $OUT_UI_TIMELINE_OFFCLASS_W)
-        Local $bActive = ($i = $iActiveTimelineIndex)
+        Local $bActive = ($iTimelineCell = $iActiveTimelineIndex)
         Local $iCellY = ($bActive ? $iY - 4 : $iY)
         Local $iCellH = ($bActive ? $OUT_UI_TIMELINE_H + 8 : $OUT_UI_TIMELINE_H)
         Local $iBg = ($bCourse ? 0xFFFFD35B : 0xFFFCE389)
@@ -389,10 +520,10 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
             Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_JAMES_HEAD, $iHeadX, $iHeadY, 1)
         Else
             Local $iTextSize = ($bCourse ? 9 : 8)
-            Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $aLabels[$i], $iTextSize, $bCourse)
+            Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
             Local $iTextX = $iX + Int(($iCellW - $iTextW) / 2)
             Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2)
-            RenderOutGameUi_DrawText($hGraphics, $aLabels[$i], $iTextX, $iTextY, $iTextSize, 0xFFEF6F32, $bCourse, $iCellW, 16)
+            RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, $iTextSize, 0xFFEF6F32, $bCourse, $iCellW, 16)
         EndIf
         $iX += $iCellW
     Next
@@ -418,6 +549,12 @@ Func RenderOutGameUi_DrawTimelineNav($hGraphics, $iX, $iY, $bRight, $bEnabled)
 EndFunc
 
 Func RenderOutGameUi_DrawLeftPanel($hGraphics)
+    RenderOutGameUi_DrawObjectivesPanel($hGraphics)
+    RenderOutGameUi_DrawClassList($hGraphics)
+    RenderOutGameUi_DrawSendStudentButton($hGraphics)
+EndFunc
+
+Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60
 
@@ -428,8 +565,38 @@ Func RenderOutGameUi_DrawLeftPanel($hGraphics)
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
     $iY += $OUT_UI_BONUS_BOX_H + 10
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
-    $iY += 45
-    RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY)
+EndFunc
+
+Func RenderOutGameUi_GetClassListY()
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + 28 + 60 + $OUT_UI_BONUS_BOX_H + 10 + $OUT_UI_BONUS_BOX_H + 45
+EndFunc
+
+Func RenderOutGameUi_GetDisplayedStudentRows()
+    Local $iRows = UBound($g_aStudents)
+    If $iRows > 6 Then
+        $iRows = 6
+    EndIf
+    If $iRows < 0 Then
+        $iRows = 0
+    EndIf
+    Return $iRows
+EndFunc
+
+Func RenderOutGameUi_UpdateSendStudentRect()
+    $g_iOutUiSendStudentX = $OUT_UI_LEFT_X
+    $g_iOutUiSendStudentY = RenderOutGameUi_GetClassListY() + 26 + 20 + (RenderOutGameUi_GetDisplayedStudentRows() * 21) + 4
+    $g_iOutUiSendStudentW = 108
+    $g_iOutUiSendStudentH = 22
+EndFunc
+
+Func RenderOutGameUi_DrawClassList($hGraphics)
+    RenderOutGameUi_DrawClassInfo($hGraphics, $OUT_UI_LEFT_X, RenderOutGameUi_GetClassListY(), False)
+EndFunc
+
+Func RenderOutGameUi_DrawSendStudentButton($hGraphics)
+    RenderOutGameUi_UpdateSendStudentRect()
+    RenderOutGameUi_FillRect($hGraphics, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, 0xFF085663)
+    RenderOutGameUi_DrawText($hGraphics, "Envoyer un eleve", $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
 EndFunc
 
 Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH)
@@ -457,7 +624,7 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
     RenderOutGameUi_DrawText($hGraphics, "en attente", $iX, $iY, 9, 0xFF258695, True, $OUT_UI_LEFT_W - 116, 14)
 EndFunc
 
-Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY)
+Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton = True)
     RenderOutGameUi_DrawText($hGraphics, Mission_GetClassDisplayName(), $iX, $iY, 12, 0xFFEF6F32, True, 115, 18)
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + Mission_GetDifficulty() - 1
     Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iX + 105, $iY - 2, 1)
@@ -468,10 +635,7 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY)
     RenderOutGameUi_DrawTextRight($hGraphics, "Note", $iClassRightX, $iY, 10, 0xFF258695, True, 55, 16)
     $iY += 20
 
-    Local $iRows = UBound($g_aStudents)
-    If $iRows > 6 Then
-        $iRows = 6
-    EndIf
+    Local $iRows = RenderOutGameUi_GetDisplayedStudentRows()
 
     For $i = 0 To $iRows - 1
         RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 7, $iY, 10, 0xFF258695, False, 90, 16)
@@ -481,12 +645,10 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY)
         $iY += 21
     Next
 
-    $g_iOutUiSendStudentX = $iX
-    $g_iOutUiSendStudentY = $iY + 4
-    $g_iOutUiSendStudentW = 108
-    $g_iOutUiSendStudentH = 22
-    RenderOutGameUi_FillRect($hGraphics, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, 0xFF085663)
-    RenderOutGameUi_DrawText($hGraphics, "Envoyer un eleve", $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
+    RenderOutGameUi_UpdateSendStudentRect()
+    If $bDrawSendStudentButton Then
+        RenderOutGameUi_DrawSendStudentButton($hGraphics)
+    EndIf
 EndFunc
 
 Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
@@ -822,7 +984,7 @@ Func RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta)
 
     RenderOutGameUi_ClampMissionChoiceScroll()
     If $g_iOutUiMissionChoiceScrollY <> $iOldScrollY Then
-        $g_sOutUiCacheKey = ""
+        $g_aOutUiCaches[$OUT_UI_CACHE_MISSION_CHOICE][$OUT_UI_CACHE_KEY] = ""
     EndIf
     Return True
 EndFunc
