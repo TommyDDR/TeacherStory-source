@@ -264,6 +264,7 @@ Func Save_LoadMissionOffers()
     If $iCount > 0 Then
         Save_LoadMissionOfferStudents()
     EndIf
+    Mission_SetOffersDirty(False)
     Return ($iCount > 0)
 EndFunc
 
@@ -403,10 +404,16 @@ EndFunc
 
 Func Save_SaveMissionOffers()
     If Mission_HasActive() Then
-        Save_ClearMissionOffers()
+        If Mission_HasOffers() Or Mission_AreOffersDirty() Then
+            Save_ClearMissionOffers()
+            Mission_SetOffersDirty(False)
+        EndIf
         Return
     EndIf
     If Not Mission_HasOffers() Then
+        Return
+    EndIf
+    If Not Mission_AreOffersDirty() Then
         Return
     EndIf
 
@@ -430,6 +437,7 @@ Func Save_SaveMissionOffers()
                     Int($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_BASE_GRADE]) & ")")
         Next
     Next
+    Mission_SetOffersDirty(False)
 EndFunc
 
 Func Save_ClearMissionOffers()

@@ -31,6 +31,28 @@ Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
 Global Const $OUT_UI_BONUS_ICON_W = 20
 Global Const $OUT_UI_BONUS_BOX_H = 28
 Global Const $OUT_UI_BONUS_RIGHT_PAD = $OUT_UI_LEFT_SECTION_RIGHT_PAD
+Global Const $OUT_UI_MISSION_OFFER_HIT_X = 0
+Global Const $OUT_UI_MISSION_OFFER_HIT_Y = 1
+Global Const $OUT_UI_MISSION_OFFER_HIT_W = 2
+Global Const $OUT_UI_MISSION_OFFER_HIT_H = 3
+Global Const $OUT_UI_MISSION_OFFER_BASE_H = 54
+Global Const $OUT_UI_MISSION_OFFER_ROW_H = 20
+Global Const $OUT_UI_MISSION_OFFER_HEADER_TEXT_H = 13
+Global Const $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H = 13
+Global Const $OUT_UI_MISSION_OFFER_COUNT_BAR_H = 25
+Global Const $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP = 8
+Global Const $OUT_UI_MISSION_OFFER_PAD = 12
+Global Const $OUT_UI_MISSION_OFFER_COLUMN_GAP = 24
+Global Const $OUT_UI_MISSION_OFFER_STUDENTS_W = 320
+Global Const $OUT_UI_MISSION_OFFER_OBJECTIVES_W = 205
+Global Const $OUT_UI_MISSION_CHOICE_TOP_PAD = 20
+Global Const $OUT_UI_MISSION_CHOICE_TITLE_H = 24
+Global Const $OUT_UI_MISSION_CHOICE_SUBTITLE_H = 20
+Global Const $OUT_UI_MISSION_CHOICE_INTRO_H = 30
+Global Const $OUT_UI_MISSION_CHOICE_CARD_GAP = 10
+Global Const $OUT_UI_MISSION_CHOICE_SCROLL_STEP = 24
+Global Const $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD = 4
+Global Const $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL = 50
 
 Global $g_iOutUiSendStudentX = 0
 Global $g_iOutUiSendStudentY = 0
@@ -39,6 +61,9 @@ Global $g_iOutUiSendStudentH = 0
 Global $g_hOutUiCacheBitmap = 0
 Global $g_hOutUiCacheGraphics = 0
 Global $g_sOutUiCacheKey = ""
+Global $g_aOutUiMissionOfferHitRects[0][4]
+Global $g_iOutUiMissionChoiceScrollY = 0
+Global $g_iOutUiMissionChoiceMaxScrollY = 0
 
 Func RenderOutGameUi_UpdateLayout()
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
@@ -115,6 +140,18 @@ Func RenderOutGameUi_BuildCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_LEVEL]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_XP]) & "|"
     $sKey &= Int(Scene_GetClassDifficulty()) & "|"
+
+    If Mission_ShouldChooseOffer() Then
+        RenderOutGameUi_ClampMissionChoiceScroll()
+        $sKey &= "mission-choice|"
+        $sKey &= $g_iOutUiMissionChoiceScrollY & "|"
+        For $iOffer = 0 To UBound($g_aMissionOffers) - 1
+            $sKey &= RenderOutGameUi_GetMissionOfferCacheKey($iOffer)
+        Next
+        Return $sKey
+    EndIf
+
+    $sKey &= "mission-active|"
     $sKey &= Mission_GetClassDisplayName() & "|"
     $sKey &= Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]) & "|"
     $sKey &= Mission_GetObjectiveText() & "|"
@@ -128,7 +165,15 @@ EndFunc
 
 Func RenderOutGameUi_RebuildCache($sKey)
     _GDIPlus_GraphicsClear($g_hOutUiCacheGraphics, 0x00000000)
+    ReDim $g_aOutUiMissionOfferHitRects[0][4]
     RenderOutGameUi_DrawBackground($g_hOutUiCacheGraphics)
+    If Mission_ShouldChooseOffer() Then
+        RenderOutGameUi_ClampMissionChoiceScroll()
+        RenderOutGameUi_DrawMissionChoicePage($g_hOutUiCacheGraphics)
+        $g_sOutUiCacheKey = $sKey
+        Return
+    EndIf
+
     RenderOutGameUi_DrawPaper($g_hOutUiCacheGraphics)
     RenderOutGameUi_DrawTopStatus($g_hOutUiCacheGraphics)
     RenderOutGameUi_DrawTimeline($g_hOutUiCacheGraphics)
@@ -139,6 +184,10 @@ Func RenderOutGameUi_RebuildCache($sKey)
 EndFunc
 
 Func RenderOutGameUi_DrawGameView()
+    If Mission_ShouldChooseOffer() Then
+        Return
+    EndIf
+
     If $g_tEngine[$ENGINE_GAME_VIEW_GFX] = 0 Or $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = 0 Then
         Return
     EndIf
@@ -170,10 +219,18 @@ EndFunc
 Func RenderOutGameUi_DrawBackground($hGraphics)
     RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
 
+    If Mission_ShouldChooseOffer() Then
+        Return
+    EndIf
+
+    RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
+EndFunc
+
+Func RenderOutGameUi_DrawBackgroundDecorations($hGraphics, $iOffsetY)
     Local $iLeftWidth = Render_GetAssetWidth($ASSET_WWW_BG_TOP_LEFT)
     If $iLeftWidth > 0 And $OUT_UI_PAPER_X > 0 Then
         Local $iLeftX = Int(($OUT_UI_PAPER_X - $iLeftWidth) / 2)
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_LEFT, $iLeftX, 0, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_LEFT, $iLeftX, $iOffsetY, 1)
     EndIf
 
     Local $iRightWidth = Render_GetAssetWidth($ASSET_WWW_BG_TOP_RIGHT)
@@ -181,12 +238,84 @@ Func RenderOutGameUi_DrawBackground($hGraphics)
     Local $iRightFreeW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iRightFreeX
     If $iRightWidth > 0 And $iRightFreeW > 0 Then
         Local $iRightX = $iRightFreeX + Int(($iRightFreeW - $iRightWidth) / 2)
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_RIGHT, $iRightX, 0, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_RIGHT, $iRightX, $iOffsetY, 1)
     EndIf
 EndFunc
 
 Func RenderOutGameUi_DrawPaper($hGraphics)
-    RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $OUT_UI_PAPER_H)
+    RenderOutGameUi_DrawPaperAt($hGraphics, $OUT_UI_PAPER_Y)
+EndFunc
+
+Func RenderOutGameUi_DrawPaperAt($hGraphics, $iY)
+    RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $iY, $OUT_UI_PAPER_W, RenderOutGameUi_GetPaperHeight())
+EndFunc
+
+Func RenderOutGameUi_GetPaperHeight()
+    Local $iPaperH = $OUT_UI_PAPER_H
+    If Mission_ShouldChooseOffer() Then
+        Local $iRequiredH = RenderOutGameUi_GetMissionChoicePageBottom() - $OUT_UI_PAPER_Y
+        If $iRequiredH > $iPaperH Then
+            $iPaperH = $iRequiredH
+        EndIf
+    EndIf
+
+    Return $iPaperH
+EndFunc
+
+Func RenderOutGameUi_GetMissionChoiceOfferCount()
+    Local $iOfferCount = UBound($g_aMissionOffers)
+    If $iOfferCount > 3 Then $iOfferCount = 3
+    If $iOfferCount < 0 Then $iOfferCount = 0
+    Return $iOfferCount
+EndFunc
+
+Func RenderOutGameUi_GetMissionChoiceCardsY()
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + $OUT_UI_MISSION_CHOICE_TOP_PAD + _
+            $OUT_UI_MISSION_CHOICE_TITLE_H + $OUT_UI_MISSION_CHOICE_SUBTITLE_H + $OUT_UI_MISSION_CHOICE_INTRO_H
+EndFunc
+
+Func RenderOutGameUi_GetMissionChoiceCardsTotalHeight()
+    Local $iOfferCount = RenderOutGameUi_GetMissionChoiceOfferCount()
+    Local $iTotalH = 0
+    For $iOffer = 0 To $iOfferCount - 1
+        If $iOffer > 0 Then $iTotalH += $OUT_UI_MISSION_CHOICE_CARD_GAP
+        $iTotalH += RenderOutGameUi_GetMissionOfferCardHeight($iOffer)
+    Next
+    Return $iTotalH
+EndFunc
+
+Func RenderOutGameUi_GetMissionChoicePageBottom()
+    Local $iBottom = RenderOutGameUi_GetMissionChoiceCardsY() + RenderOutGameUi_GetMissionChoiceCardsTotalHeight() + $OUT_UI_PAPER_BOTTOM_PAD
+    Local $iDefaultPaperBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H
+    If $iBottom < $iDefaultPaperBottom Then $iBottom = $iDefaultPaperBottom
+    Return $iBottom
+EndFunc
+
+Func RenderOutGameUi_GetMissionChoiceDecorationBottom()
+    Local $iBottom = Render_GetAssetHeight($ASSET_WWW_BG_TOP_LEFT)
+    Local $iRightBottom = Render_GetAssetHeight($ASSET_WWW_BG_TOP_RIGHT)
+    If $iRightBottom > $iBottom Then $iBottom = $iRightBottom
+    Return $iBottom
+EndFunc
+
+Func RenderOutGameUi_GetMissionChoiceScrollableBottom()
+    Return RenderOutGameUi_GetMissionChoicePageBottom() + $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL
+EndFunc
+
+Func RenderOutGameUi_GetMissionChoiceRenderHeight()
+    Local $iPageH = RenderOutGameUi_GetMissionChoiceScrollableBottom()
+    Local $iDecorationBottom = RenderOutGameUi_GetMissionChoiceDecorationBottom()
+    If $iDecorationBottom > $iPageH Then $iPageH = $iDecorationBottom
+    If $iPageH < $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iPageH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    Return $iPageH
+EndFunc
+
+Func RenderOutGameUi_ClampMissionChoiceScroll()
+    Local $iMaxScrollY = RenderOutGameUi_GetMissionChoiceScrollableBottom() - $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    If $iMaxScrollY < 0 Then $iMaxScrollY = 0
+    $g_iOutUiMissionChoiceMaxScrollY = $iMaxScrollY
+    If $g_iOutUiMissionChoiceScrollY < 0 Then $g_iOutUiMissionChoiceScrollY = 0
+    If $g_iOutUiMissionChoiceScrollY > $g_iOutUiMissionChoiceMaxScrollY Then $g_iOutUiMissionChoiceScrollY = $g_iOutUiMissionChoiceMaxScrollY
 EndFunc
 
 Func RenderOutGameUi_DrawTopStatus($hGraphics)
@@ -360,6 +489,344 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY)
     RenderOutGameUi_DrawText($hGraphics, "Envoyer un eleve", $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
 EndFunc
 
+Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
+    Local $iPageH = RenderOutGameUi_GetMissionChoiceRenderHeight()
+
+    Local $hPageBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH)
+    If $hPageBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hPageGraphics = _GDIPlus_ImageGetGraphicsContext($hPageBitmap)
+    If $hPageGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hPageBitmap)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($hPageGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hPageGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hPageGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hPageGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hPageGraphics, 0x00000000)
+
+    RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)
+    RenderOutGameUi_DrawPaperAt($hPageGraphics, $OUT_UI_PAPER_Y)
+    RenderOutGameUi_DrawMissionChoice($hPageGraphics, 0)
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hPageBitmap, 0, $g_iOutUiMissionChoiceScrollY, _
+            $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
+            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    _GDIPlus_GraphicsDispose($hPageGraphics)
+    _GDIPlus_BitmapDispose($hPageBitmap)
+
+    RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
+    RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+EndFunc
+
+Func RenderOutGameUi_OffsetMissionOfferHitRects($iOffsetY)
+    For $iOffer = 0 To UBound($g_aOutUiMissionOfferHitRects) - 1
+        Local $iY = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y] + $iOffsetY
+        Local $iH = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H]
+        Local $iVisibleY = ($iY < 0 ? 0 : $iY)
+        Local $iVisibleBottom = (($iY + $iH) > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] ? $g_tEngine[$ENGINE_LOGICAL_HEIGHT] : ($iY + $iH))
+        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y] = $iVisibleY
+        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
+    Next
+EndFunc
+
+Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
+    Local $iOfferCount = RenderOutGameUi_GetMissionChoiceOfferCount()
+    If $iOfferCount <= 0 Then
+        Return
+    EndIf
+
+    Local $iX = $OUT_UI_LEFT_X
+    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + $OUT_UI_MISSION_CHOICE_TOP_PAD + $iPageOffsetY
+    Local $iW = $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2)
+
+    ReDim $g_aOutUiMissionOfferHitRects[$iOfferCount][4]
+    RenderOutGameUi_ClampMissionChoiceScroll()
+
+    Local $sTitle = "Nouvelle mission !"
+    Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sTitle, 16, True)
+    RenderOutGameUi_DrawText($hGraphics, $sTitle, $iX + Int(($iW - $iTitleW) / 2), $iY, 16, 0xFF258695, True, $iTitleW + 8, 24)
+    $iY += $OUT_UI_MISSION_CHOICE_TITLE_H
+    Local $sSubTitle = "Choisissez une classe parmi celles qui ont besoin de vous."
+    Local $iSubTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSubTitle, 10, False)
+    RenderOutGameUi_DrawText($hGraphics, $sSubTitle, $iX + Int(($iW - $iSubTitleW) / 2), $iY, 10, 0xFF258695, False, $iSubTitleW + 8, 18)
+    $iY += $OUT_UI_MISSION_CHOICE_SUBTITLE_H
+    Local $sBonneChance = "Bonne chance, Mr Norray !"
+    Local $iBonneChanceW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sBonneChance, 10, False)
+    RenderOutGameUi_DrawText($hGraphics, $sBonneChance, $iX + Int(($iW - $iBonneChanceW) / 2), $iY, 10, 0xFF258695, True, $iBonneChanceW + 8, 18)
+    $iY += $OUT_UI_MISSION_CHOICE_INTRO_H
+
+    Local $iCardY = RenderOutGameUi_GetMissionChoiceCardsY() + $iPageOffsetY
+    For $iOffer = 0 To $iOfferCount - 1
+        Local $iCardX = $iX
+        Local $iCardH = RenderOutGameUi_GetMissionOfferCardHeight($iOffer)
+        RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOffer, $iCardX, $iCardY, $iW, $iCardH)
+
+        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_X] = $iX
+        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y] = $iCardY
+        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_W] = $iW
+        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H] = $iCardH
+
+        $iCardY += $iCardH + $OUT_UI_MISSION_CHOICE_CARD_GAP
+    Next
+EndFunc
+
+Func RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $iX, $iY, $iW, $iH)
+    If $g_iOutUiMissionChoiceMaxScrollY <= 0 Then
+        Return
+    EndIf
+
+    Local $iTrackW = 5
+    Local $iTrackX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTrackW - $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD
+    Local $iTrackY = $iY
+    Local $iTrackH = $iH
+    Local $iContentH = RenderOutGameUi_GetMissionChoiceScrollableBottom()
+    Local $iThumbH = Int(($iTrackH * $iTrackH) / $iContentH)
+    If $iThumbH < 28 Then $iThumbH = 28
+    If $iThumbH > $iTrackH Then $iThumbH = $iTrackH
+
+    Local $iThumbTravel = $iTrackH - $iThumbH
+    Local $iThumbY = $iTrackY
+    If $g_iOutUiMissionChoiceMaxScrollY > 0 And $iThumbTravel > 0 Then
+        $iThumbY += Int(($iThumbTravel * $g_iOutUiMissionChoiceScrollY) / $g_iOutUiMissionChoiceMaxScrollY)
+    EndIf
+
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iTrackY, $iTrackW, $iTrackH, 0x33258695)
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, 0xFF258695)
+EndFunc
+
+Func RenderOutGameUi_GetMissionOfferCardHeight($iOfferIndex)
+    Local $iStudentRows = RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
+    Return $OUT_UI_MISSION_OFFER_BASE_H + (($iStudentRows + 1) * $OUT_UI_MISSION_OFFER_ROW_H) + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP * 2 + $OUT_UI_MISSION_OFFER_COUNT_BAR_H
+EndFunc
+
+Func RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return 0
+    EndIf
+
+    Local $iStudentRows = Int($g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
+    If $iStudentRows > UBound($g_aMissionOfferStudents, 2) Then $iStudentRows = UBound($g_aMissionOfferStudents, 2)
+    If $iStudentRows < 0 Then $iStudentRows = 0
+    Return $iStudentRows
+EndFunc
+
+Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $iW, $iH)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return
+    EndIf
+
+    Local $sClassName = String($g_aMissionOffers[$iOfferIndex][$MISSION_CLASS_LEVEL]) & " " & String($g_aMissionOffers[$iOfferIndex][$MISSION_CLASS_LETTER])
+    Local $sCourseType = Mission_GetCourseTypeName($g_aMissionOffers[$iOfferIndex][$MISSION_COURSE_TYPE])
+    Local $sObjective = RenderOutGameUi_GetMissionOfferObjectiveText($iOfferIndex)
+    Local $iDifficulty = Int($g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY])
+    If $iDifficulty < 1 Then $iDifficulty = 1
+    If $iDifficulty > 4 Then $iDifficulty = 4
+
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFEFF0F7)
+    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFDBDBDF)
+
+    Local $iPad = $OUT_UI_MISSION_OFFER_PAD
+    Local $iCursorY = $iY + 9
+    Local $iHeaderY = $iCursorY
+    $iCursorY += 18
+    Local $iSectionTitleY = $iCursorY
+    $iCursorY += 22
+    Local $iContentY = $iCursorY
+    Local $iStudentsX = $iX + $iPad
+    Local $iStudentsW = $OUT_UI_MISSION_OFFER_STUDENTS_W
+    Local $iColumnGap = $OUT_UI_MISSION_OFFER_COLUMN_GAP
+    Local $iObjectivesX = $iStudentsX + $iStudentsW + $iColumnGap
+    Local $iObjectivesW = $OUT_UI_MISSION_OFFER_OBJECTIVES_W
+    Local $iActionX = $iObjectivesX + $iObjectivesW + $iColumnGap
+    Local $iActionW = $iX + $iW - $iActionX - $iPad
+
+    Local $iHeaderTextX = $iX + $iPad
+    Local $sHeaderPart = "La classe de "
+    Local $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, False)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, False, $iHeaderPartW + 4, 16)
+    $iHeaderTextX += $iHeaderPartW
+
+    $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sClassName, 10, True)
+    RenderOutGameUi_DrawText($hGraphics, $sClassName, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, True, $iHeaderPartW + 4, 16)
+    $iHeaderTextX += $iHeaderPartW
+
+    $sHeaderPart = " a besoin de vos connaissances en "
+    $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, False)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, False, $iHeaderPartW + 4, 16)
+    $iHeaderTextX += $iHeaderPartW
+
+    $sHeaderPart = $sCourseType & " !"
+    $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, True)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, True, $iHeaderPartW + 4, 16)
+
+    RenderOutGameUi_DrawText($hGraphics, "Vos élèves :", $iStudentsX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iStudentsW, 16)
+    RenderOutGameUi_DrawText($hGraphics, "Vos objectifs :", $iObjectivesX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iObjectivesW, 16)
+    RenderOutGameUi_DrawText($hGraphics, "Difficulté :", $iActionX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iActionW, 16)
+
+    Local $iStudentTableY = $iContentY + 5
+    Local $iStudentHeaderTextY = $iStudentTableY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_HEADER_TEXT_H) / 2)
+    RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentTableY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, 0xFFDCDCF6)
+    Local $iStudentNameX = $iStudentsX + 5
+    Local $iStudentCharacterX = $iStudentsX + 128
+    Local $iStudentGradeRightX = $iStudentsX + $iStudentsW - 5
+    RenderOutGameUi_DrawText($hGraphics, "Prenom", $iStudentNameX, $iStudentHeaderTextY, 9, 0xFF258695, True, 110, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawText($hGraphics, "Caractere", $iStudentCharacterX, $iStudentHeaderTextY, 9, 0xFF258695, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawTextRight($hGraphics, "Note", $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, 0xFF258695, True, 42, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+
+    Local $iStudentRows = RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
+
+    Local $iTextY = $iStudentTableY + $OUT_UI_MISSION_OFFER_ROW_H
+    For $iStudent = 0 To $iStudentRows - 1
+        Local $sName = String($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_FIRST_NAME])
+        Local $sCharacter = Data_GetCharacterNameById($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID])
+        Local $iGrade = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
+        Local $iGradeColor = ($iGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44)
+        Local $iRowColor = (Mod($iStudent, 2) = 0 ? 0xFFEAEAFB : 0xFFDCDCF6)
+        Local $iStudentTextY = $iTextY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H) / 2)
+        RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iTextY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, $iRowColor)
+        RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, 0xFF258695, False, 112, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, 0xFF258695, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_DrawTextRight($hGraphics, String($iGrade) & "/20", $iStudentGradeRightX, $iStudentTextY, 8, $iGradeColor, True, 42, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        $iTextY += $OUT_UI_MISSION_OFFER_ROW_H
+    Next
+
+    Local $iStudentCountBarY = $iTextY + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP
+    RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, 0xFF085663)
+    Local $sPsyLabel = "Dossiers du psy :"
+    Local $sPsyCount = String($iStudentRows * 2)
+    Local $iPsyLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyLabel, 8, False)
+    Local $iPsyCountW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyCount, 8, True)
+    Local $iPsyIconW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
+    Local $iPsyIconH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
+    Local $iPsyGap = 4
+    Local $iPsyBlockW = $iPsyLabelW + $iPsyGap + $iPsyCountW + $iPsyGap + $iPsyIconW
+    Local $iPsyBlockX = $iStudentsX + Int(($iStudentsW - $iPsyBlockW) / 2)
+    Local $iPsyTextY = $iStudentCountBarY + Int(($OUT_UI_MISSION_OFFER_COUNT_BAR_H - 12) / 2)
+    Local $iPsyIconY = $iStudentCountBarY + Int(($OUT_UI_MISSION_OFFER_COUNT_BAR_H - $iPsyIconH) / 2)
+    RenderOutGameUi_DrawText($hGraphics, $sPsyLabel, $iPsyBlockX, $iPsyTextY, 8, 0xFFFFFFFF, False, $iPsyLabelW + 2, 12)
+    $iPsyBlockX += $iPsyLabelW + $iPsyGap
+    RenderOutGameUi_DrawText($hGraphics, $sPsyCount, $iPsyBlockX, $iPsyTextY, 8, 0xFFEF6F32, True, $iPsyCountW + 2, 12)
+    $iPsyBlockX += $iPsyCountW + $iPsyGap
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_PIG_XS, $iPsyBlockX, $iPsyIconY, 1)
+
+    Local $iObjectiveBoxY = $iContentY + 5
+    Local $iObjectiveTextY = $iObjectiveBoxY + 13
+    RenderOutGameUi_FillRect($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, 0xFFE8E8E8)
+    RenderOutGameUi_DrawRect($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, 0xFF4E787A)
+    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iObjectivesX + 10, $iObjectiveTextY, 10, 0xFF258695, False, $iObjectivesW - 20, 16)
+
+    Local $iRewardLineX = $iObjectivesX + 10
+    Local $iRewardTextY = $iObjectiveBoxY + 32
+    Local $iRewardIconY = $iRewardTextY + 2
+    Local $sXpReward = String(Int($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD]))
+    Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 9, True)
+    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iRewardLineX, $iRewardTextY, 9, 0xFFEF6F32, True, $iXpRewardW + 4, 14)
+    $iRewardLineX += $iXpRewardW + 3
+
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iRewardLineX, $iRewardIconY, 1)
+    $iRewardLineX += Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
+    RenderOutGameUi_DrawText($hGraphics, "(reste " & Int($g_aMissionOffers[$iOfferIndex][$MISSION_MAX_ROUNDS]) & " cours)", $iRewardLineX, $iRewardTextY, 8, 0xFF258695, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
+
+    Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
+    Local $iDifficultyY = $iContentY + 2
+    Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iActionX, $iDifficultyY, 1)
+
+    Local $iButtonY = $iContentY + 38
+    RenderOutGameUi_FillRect($hGraphics, $iActionX, $iButtonY, $iActionW, 28, 0xFF085663)
+    Local $sButton = "Choisir cette mission"
+    Local $iButtonTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sButton, 9, False)
+    RenderOutGameUi_DrawText($hGraphics, $sButton, $iActionX + Int(($iActionW - $iButtonTextW) / 2), $iButtonY + 8, 9, 0xFFFFFFFF, False, $iButtonTextW + 8, 13)
+EndFunc
+
+Func RenderOutGameUi_GetMissionOfferObjectiveText($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return ""
+    EndIf
+
+    Local $iMinGrade = Int($g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE])
+    Local $iRequired = Int($g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT])
+    Local $iStudentCount = Int($g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
+    Return Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
+EndFunc
+
+Func RenderOutGameUi_GetMissionOfferCacheKey($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return ""
+    EndIf
+
+    Local $sKey = ""
+    For $iField = 0 To $MISSION_MAX - 1
+        $sKey &= String($g_aMissionOffers[$iOfferIndex][$iField]) & ":"
+    Next
+    $sKey &= "|"
+    Local $iStudentRows = Int($g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
+    If $iStudentRows > UBound($g_aMissionOfferStudents, 2) Then $iStudentRows = UBound($g_aMissionOfferStudents, 2)
+    For $iStudent = 0 To $iStudentRows - 1
+        $sKey &= String($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_FIRST_NAME]) & ":" & _
+                Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID]) & ":" & _
+                Number($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE]) & "|"
+    Next
+    Return $sKey
+EndFunc
+
+Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
+    If Not Mission_ShouldChooseOffer() Then
+        Return False
+    EndIf
+
+    For $iOffer = 0 To UBound($g_aOutUiMissionOfferHitRects) - 1
+        Local $iX = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_X]
+        Local $iY = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y]
+        Local $iW = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_W]
+        Local $iH = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H]
+        If $iH <= 0 Then ContinueLoop
+        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            If Save_AcceptMissionOffer($iOffer) Then
+                $g_iOutUiMissionChoiceScrollY = 0
+                $g_iOutUiMissionChoiceMaxScrollY = 0
+                $g_tScene[$SCENE_CLASS_DIFFICULTY] = Mission_GetDifficulty()
+                Hud_SyncDisplayedResources()
+                Render_RebuildStaticScene()
+                RenderOutGameUi_DisposeCache()
+            EndIf
+            Return True
+        EndIf
+    Next
+
+    Return True
+EndFunc
+
+Func RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta)
+    If Not Mission_ShouldChooseOffer() Then
+        Return False
+    EndIf
+
+    RenderOutGameUi_ClampMissionChoiceScroll()
+    If $g_iOutUiMissionChoiceMaxScrollY <= 0 Then
+        Return True
+    EndIf
+
+    Local $iOldScrollY = $g_iOutUiMissionChoiceScrollY
+    Local $iNotches = Int(Abs($iWheelDelta) / 120)
+    If $iNotches < 1 Then $iNotches = 1
+    If $iWheelDelta < 0 Then
+        $g_iOutUiMissionChoiceScrollY += $OUT_UI_MISSION_CHOICE_SCROLL_STEP * $iNotches
+    Else
+        $g_iOutUiMissionChoiceScrollY -= $OUT_UI_MISSION_CHOICE_SCROLL_STEP * $iNotches
+    EndIf
+
+    RenderOutGameUi_ClampMissionChoiceScroll()
+    If $g_iOutUiMissionChoiceScrollY <> $iOldScrollY Then
+        $g_sOutUiCacheKey = ""
+    EndIf
+    Return True
+EndFunc
+
 Func RenderOutGameUi_DrawFrame($hGraphics)
     If $g_aAssets[$ASSET_WWW_FRAME_2] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_FRAME_2, $OUT_UI_FRAME_X, $OUT_UI_FRAME_Y, 1)
@@ -380,6 +847,12 @@ EndFunc
 
 Func RenderOutGameUi_ScreenToGamePoint($iScreenX, $iScreenY, ByRef $iGameX, ByRef $iGameY)
     RenderOutGameUi_UpdateLayout()
+    If Mission_ShouldChooseOffer() Then
+        $iGameX = $iScreenX
+        $iGameY = $iScreenY
+        Return False
+    EndIf
+
     Local $iX = $g_tEngine[$ENGINE_GAME_VIEW_X]
     Local $iY = $g_tEngine[$ENGINE_GAME_VIEW_Y]
     Local $iW = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
@@ -397,6 +870,10 @@ Func RenderOutGameUi_ScreenToGamePoint($iScreenX, $iScreenY, ByRef $iGameX, ByRe
 EndFunc
 
 Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
+    If Mission_ShouldChooseOffer() Then
+        Return RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
+    EndIf
+
     If $iMouseX >= $g_iOutUiSendStudentX And $iMouseX <= ($g_iOutUiSendStudentX + $g_iOutUiSendStudentW) And _
             $iMouseY >= $g_iOutUiSendStudentY And $iMouseY <= ($g_iOutUiSendStudentY + $g_iOutUiSendStudentH) Then
         Return True

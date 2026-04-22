@@ -16,7 +16,7 @@ Opt("GUIOnEventMode", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
+Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -498,6 +498,7 @@ Global Enum _
     $ASSET_WWW_ICON_JAMES_HEAD, _
     $ASSET_WWW_ICON_PLUS, _
     $ASSET_WWW_ICON_SMALL_XP, _
+    $ASSET_WWW_PIG_XS, _
     $ASSET_WWW_ICON_DIFF_1, _
     $ASSET_WWW_ICON_DIFF_2, _
     $ASSET_WWW_ICON_DIFF_3, _
@@ -583,6 +584,7 @@ Global Enum _
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 Global $g_aStudentFirstNames[0]
 Global $g_aStudentLastNames[0]
+Global $g_bReferenceDataLoaded = False
 Global $g_aStudentTintLayers[0][3]
 Global $g_aStudentTintWidths[0][3]
 Global $g_aStudentTintHeights[0][3]
@@ -1474,9 +1476,13 @@ Func Game_Init()
     Game_SetTimerPrecision(True)
     State_Init()
     Save_Init(Game_ProjectPath("savegame.db"))
+    If $g_hSaveDb = 0 Then
+        Game_FatalStartupError("Impossible d'ouvrir la base de sauvegarde. Le jeu ne peut pas continuer sans sauvegarde.")
+    EndIf
     Skills_LoadCache()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
+    Data_LoadReferenceData()
     Game_CreateWindow()
     Render_LoadBitmapFont()
     Render_CreateTargets()
@@ -1484,7 +1490,6 @@ Func Game_Init()
     Render_LoadAssets()
     Render_PrewarmHudEffectCaches()
     Render_PrewarmTeacherGlowCache()
-    Data_LoadReferenceData()
     If Save_LoadGame() Then
         Game_FinalizeLoadedState()
     Else
@@ -1508,6 +1513,14 @@ Func Game_Init()
     Render_RebuildStaticScene()
 EndFunc
 
+Func Game_FatalStartupError($sMessage)
+    MsgBox(16, $GAME_TITLE, $sMessage)
+    Save_Shutdown()
+    _GDIPlus_Shutdown()
+    Game_SetTimerPrecision(False)
+    Exit
+EndFunc
+
 Func Game_FinalizeLoadedState()
     Scene_InvalidateTableLayoutCache()
     Scene_RefreshStudentSeatWorldPositions()
@@ -1525,6 +1538,7 @@ Func Game_CreateWindow()
     GUISetOnEvent($GUI_EVENT_CLOSE, Game_Stop, $g_tEngine[$ENGINE_GUI])
     GUISetBkColor(0x111116, $g_tEngine[$ENGINE_GUI])
     GUIRegisterMsg($WM_ERASEBKGND, Game_WMEraseBkgnd)
+    GUIRegisterMsg($WM_MOUSEWHEEL, Game_WMMouseWheel)
     GUISetState(@SW_SHOW, $g_tEngine[$ENGINE_GUI])
 EndFunc
 
@@ -2078,6 +2092,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_ICON_JAMES_HEAD] = Render_LoadImage("assets/images/www/icons/james_poc_head.png")
     $g_aAssets[$ASSET_WWW_ICON_PLUS] = Render_LoadImage("assets/images/www/icons/plus.png")
     $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] = Render_LoadImage("assets/images/www/icons/small_xp.png")
+    $g_aAssets[$ASSET_WWW_PIG_XS] = Render_LoadImage("assets/images/www/pig_xs.png")
     For $i = 0 To 3
         $g_aAssets[$ASSET_WWW_ICON_DIFF_1 + $i] = Render_LoadImage("assets/images/www/icons/diff" & ($i + 1) & ".png")
     Next
@@ -3077,22 +3092,141 @@ Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iW
 EndFunc
 
 Func Data_LoadReferenceData()
+    If $g_bReferenceDataLoaded Then Return
+
     Data_LoadCharacters()
     Data_LoadStudentNames()
+    Data_LoadMissionClassSizeRules()
+    Data_LoadMissionBaseGradeWeights()
+    Data_ValidateReferenceData()
+    $g_bReferenceDataLoaded = True
 EndFunc
 
-Func Data_LoadStudentNames()
-    If $g_hSaveDb = 0 Then
-        Data_LoadDefaultStudentNames()
+Func Data_ValidateReferenceData()
+    If UBound($g_aCharacters) = 0 Then
+        Game_FatalStartupError("Aucun caractere n'a ete charge depuis la base.")
+    EndIf
+    If UBound($g_aStudentFirstNames) = 0 Then
+        Game_FatalStartupError("Aucun prenom d'eleve n'a ete charge depuis la base.")
+    EndIf
+    If UBound($g_aStudentLastNames) = 0 Then
+        Game_FatalStartupError("Aucun nom d'eleve n'a ete charge depuis la base.")
+    EndIf
+    If UBound($g_aMissionClassSizeRules) = 0 Then
+        Game_FatalStartupError("Aucune regle de taille de classe n'a ete chargee depuis la base.")
+    EndIf
+    If UBound($g_aMissionBaseGradeWeights) = 0 Then
+        Game_FatalStartupError("Aucune regle de note de base n'a ete chargee depuis la base.")
+    EndIf
+    If Not Data_AreBaseGradeWeightsValid() Then
+        Game_FatalStartupError("Les regles de note de base chargees depuis la base sont invalides.")
+    EndIf
+    If Data_GetBaseGradeTotalWeight() <= 0 Then
+        Game_FatalStartupError("Les regles de note de base chargees depuis la base sont invalides.")
+    EndIf
+    If Mission_GetClassSizeRuleIndex(1) < 0 Or Mission_GetClassSizeRuleIndex(40) < 0 Then
+        Game_FatalStartupError("Les regles de taille de classe chargees depuis la base sont incompletes.")
+    EndIf
+
+    Local $aCharacterIndexPool[0]
+    Data_BuildAvailableCharacterIndexPool(1, $aCharacterIndexPool)
+    If UBound($aCharacterIndexPool) = 0 Then
+        Game_FatalStartupError("Aucun caractere de niveau 1 n'a ete charge depuis la base.")
+    EndIf
+EndFunc
+
+Func Data_LoadMissionClassSizeRules()
+    ReDim $g_aMissionClassSizeRules[0][4]
+    If $g_hSaveDb = 0 Then Return
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT level_min, level_max, student_min, student_max FROM mission_class_size_rules ORDER BY level_min", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aMissionClassSizeRules[$iCount + 1][4]
+        $g_aMissionClassSizeRules[$iCount][0] = Int(Number($aRow[0]))
+        $g_aMissionClassSizeRules[$iCount][1] = Int(Number($aRow[1]))
+        $g_aMissionClassSizeRules[$iCount][2] = Int(Number($aRow[2]))
+        $g_aMissionClassSizeRules[$iCount][3] = Int(Number($aRow[3]))
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+Func Data_LoadMissionBaseGradeWeights()
+    ReDim $g_aMissionBaseGradeWeights[0][3]
+    If $g_hSaveDb = 0 Then Return
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT note_min, note_max, weight FROM mission_base_grade_weights ORDER BY note_min, note_max", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aMissionBaseGradeWeights[$iCount + 1][3]
+        $g_aMissionBaseGradeWeights[$iCount][$BASE_GRADE_RULE_NOTE_MIN] = Int(Number($aRow[0]))
+        $g_aMissionBaseGradeWeights[$iCount][$BASE_GRADE_RULE_NOTE_MAX] = Int(Number($aRow[1]))
+        $g_aMissionBaseGradeWeights[$iCount][$BASE_GRADE_RULE_WEIGHT] = Int(Number($aRow[2]))
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+Func Data_GetBaseGradeTotalWeight()
+    Local $iTotalWeight = 0
+    For $i = 0 To UBound($g_aMissionBaseGradeWeights) - 1
+        $iTotalWeight += Int($g_aMissionBaseGradeWeights[$i][$BASE_GRADE_RULE_WEIGHT])
+    Next
+    Return $iTotalWeight
+EndFunc
+
+Func Data_AreBaseGradeWeightsValid()
+    For $i = 0 To UBound($g_aMissionBaseGradeWeights) - 1
+        Local $iNoteMin = Int($g_aMissionBaseGradeWeights[$i][$BASE_GRADE_RULE_NOTE_MIN])
+        Local $iNoteMax = Int($g_aMissionBaseGradeWeights[$i][$BASE_GRADE_RULE_NOTE_MAX])
+        Local $iWeight = Int($g_aMissionBaseGradeWeights[$i][$BASE_GRADE_RULE_WEIGHT])
+        If $iNoteMin < 0 Or $iNoteMax > 20 Or $iNoteMax < $iNoteMin Or $iWeight <= 0 Then
+            Return False
+        EndIf
+    Next
+    Return True
+EndFunc
+
+Func Data_GetRandomBaseGrade()
+    Local $iTotalWeight = Data_GetBaseGradeTotalWeight()
+    If $iTotalWeight <= 0 Then
+        Game_FatalStartupError("Impossible de tirer une note de base : regles invalides.")
+    EndIf
+
+    Local $iRoll = Random(1, $iTotalWeight, 1)
+    Local $iCumulativeWeight = 0
+    For $i = 0 To UBound($g_aMissionBaseGradeWeights) - 1
+        $iCumulativeWeight += Int($g_aMissionBaseGradeWeights[$i][$BASE_GRADE_RULE_WEIGHT])
+        If $iRoll <= $iCumulativeWeight Then
+            Local $iNoteMin = Int($g_aMissionBaseGradeWeights[$i][$BASE_GRADE_RULE_NOTE_MIN])
+            Local $iNoteMax = Int($g_aMissionBaseGradeWeights[$i][$BASE_GRADE_RULE_NOTE_MAX])
+            If $iNoteMax < $iNoteMin Then $iNoteMax = $iNoteMin
+            Return Random($iNoteMin, $iNoteMax, 1)
+        EndIf
+    Next
+
+    Game_FatalStartupError("Impossible de tirer une note de base : regles invalides.")
+    Return 0
+EndFunc
+
+Func Data_LoadStudentNames()
+    If $g_hSaveDb = 0 Then Return
+
     Data_LoadStudentNameTable("prenoms", $g_aStudentFirstNames)
     Data_LoadStudentNameTable("noms", $g_aStudentLastNames)
-
-    If UBound($g_aStudentFirstNames) = 0 Or UBound($g_aStudentLastNames) = 0 Then
-        Data_LoadDefaultStudentNames()
-    EndIf
 EndFunc
 
 Func Data_LoadStudentNameTable($sTableName, ByRef $aNames)
@@ -3115,17 +3249,6 @@ Func Data_LoadStudentNameTable($sTableName, ByRef $aNames)
     _SQLite_QueryFinalize($hQuery)
 EndFunc
 
-Func Data_LoadDefaultStudentNames()
-    Local $aFirstNames = StringSplit("Agathe|Josephine|Nadia|Romain|Basile|Melissa|Lina|Hugo|Salome|Axel|Yanis|Chloe|Sofiane|Noemie|Luna|Malik", "|", 2)
-    ReDim $g_aStudentFirstNames[UBound($aFirstNames)]
-    For $i = 0 To UBound($aFirstNames) - 1
-        $g_aStudentFirstNames[$i] = $aFirstNames[$i]
-    Next
-
-    ReDim $g_aStudentLastNames[1]
-    $g_aStudentLastNames[0] = "Dugenoux"
-EndFunc
-
 Func Data_AddStudentFirstName($sName)
     Local $iCount = UBound($g_aStudentFirstNames)
     ReDim $g_aStudentFirstNames[$iCount + 1]
@@ -3139,16 +3262,10 @@ Func Data_AddStudentLastName($sName)
 EndFunc
 
 Func Data_GetRandomStudentFirstName()
-    If UBound($g_aStudentFirstNames) = 0 Then
-        Data_LoadDefaultStudentNames()
-    EndIf
     Return $g_aStudentFirstNames[Random(0, UBound($g_aStudentFirstNames) - 1, 1)]
 EndFunc
 
 Func Data_GetRandomStudentLastName()
-    If UBound($g_aStudentLastNames) = 0 Then
-        Data_LoadDefaultStudentNames()
-    EndIf
     Return $g_aStudentLastNames[Random(0, UBound($g_aStudentLastNames) - 1, 1)]
 EndFunc
 
@@ -3194,6 +3311,7 @@ Func Data_LoadCharacters()
 EndFunc
 
 Func Data_BuildAvailableCharacterIndexPool($iTeacherLevel, ByRef $aCharacterIndexes)
+    If $iTeacherLevel < 1 Then $iTeacherLevel = 1
     ReDim $aCharacterIndexes[0]
     For $i = 0 To UBound($g_aCharacters) - 1
         If Int($g_aCharacters[$i][$CHARACTER_DEF_LEVEL]) <= Int($iTeacherLevel) Then
@@ -3202,20 +3320,11 @@ Func Data_BuildAvailableCharacterIndexPool($iTeacherLevel, ByRef $aCharacterInde
             $aCharacterIndexes[$iCount] = $i
         EndIf
     Next
+EndFunc
 
-    If UBound($aCharacterIndexes) = 0 Then
-        ReDim $aCharacterIndexes[UBound($g_aCharacters)]
-        For $i = 0 To UBound($g_aCharacters) - 1
-            $aCharacterIndexes[$i] = $i
-        Next
-    EndIf
-
-    For $i = UBound($aCharacterIndexes) - 1 To 1 Step -1
-        Local $iSwapIndex = Random(0, $i, 1)
-        Local $iTemp = $aCharacterIndexes[$i]
-        $aCharacterIndexes[$i] = $aCharacterIndexes[$iSwapIndex]
-        $aCharacterIndexes[$iSwapIndex] = $iTemp
-    Next
+Func Data_GetRandomCharacterIndexFromPool(ByRef $aCharacterIndexes)
+    If UBound($aCharacterIndexes) = 0 Then Return -1
+    Return $aCharacterIndexes[Random(0, UBound($aCharacterIndexes) - 1, 1)]
 EndFunc
 
 Func Data_GetCharacterIndexById($iCharacterId)
@@ -3403,9 +3512,6 @@ Func Scene_GenerateStudents()
     If $iStudentCount > 8 Then
         $iStudentCount = 8
     EndIf
-    If UBound($g_aStudentFirstNames) = 0 Or UBound($g_aStudentLastNames) = 0 Then
-        Data_LoadDefaultStudentNames()
-    EndIf
     If $iStudentCount > UBound($g_aStudentFirstNames) Then
         $iStudentCount = UBound($g_aStudentFirstNames)
     EndIf
@@ -3424,10 +3530,6 @@ Func Scene_GenerateStudents()
     Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
     Data_BuildShuffledNamePool($g_aStudentLastNames, $aLastNamePool)
     Data_BuildAvailableCharacterIndexPool(Int($g_tScene[$SCENE_PROF_LEVEL]), $aCharacterIndexPool)
-    If $iStudentCount > UBound($aCharacterIndexPool) Then
-        $iStudentCount = UBound($aCharacterIndexPool)
-        ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
-    EndIf
 
     Local $aSeatOrder[UBound($g_aTables)]
     For $i = 0 To UBound($aSeatOrder) - 1
@@ -3441,13 +3543,13 @@ Func Scene_GenerateStudents()
     Next
 
     For $i = 0 To $iStudentCount - 1
-        Local $iCharIndex = $aCharacterIndexPool[$i]
+        Local $iCharIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool)
         Local $iSeatIndex = $aSeatOrder[$i]
 
         $g_aStudents[$i][$STUDENT_NAME] = $aFirstNamePool[$i]
         $g_aStudents[$i][$STUDENT_LAST_NAME] = $aLastNamePool[$i]
         $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
-        $g_aStudents[$i][$STUDENT_GRADE] = Random(0, 20, 1)
+        $g_aStudents[$i][$STUDENT_GRADE] = Data_GetRandomBaseGrade()
         $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
         $g_aStudents[$i][$STUDENT_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
         $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
@@ -6948,6 +7050,15 @@ EndFunc
 
 Func Game_WMEraseBkgnd($hWnd, $iMsg, $wParam, $lParam)
     Return 1
+EndFunc
+
+Func Game_WMMouseWheel($hWnd, $iMsg, $wParam, $lParam)
+    Local $iWheelDelta = BitShift(BitAND($wParam, 0xFFFF0000), 16)
+    If $iWheelDelta > 32767 Then $iWheelDelta -= 65536
+    If RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta) Then
+        Return 0
+    EndIf
+    Return $GUI_RUNDEFMSG
 EndFunc
 
 Func Game_SyncFrame($hFrameTimer)

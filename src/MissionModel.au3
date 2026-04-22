@@ -34,6 +34,12 @@ Global $g_tMission[$MISSION_MAX]
 Global $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
 Global $g_aMissionOffers[0][$MISSION_MAX]
 Global $g_aMissionOfferStudents[0][0][$MISSION_STUDENT_MAX]
+Global $g_aMissionClassSizeRules[0][4]
+Global Const $BASE_GRADE_RULE_NOTE_MIN = 0
+Global Const $BASE_GRADE_RULE_NOTE_MAX = 1
+Global Const $BASE_GRADE_RULE_WEIGHT = 2
+Global $g_aMissionBaseGradeWeights[0][3]
+Global $g_bMissionOffersDirty = False
 
 Mission_Reset()
 Mission_ResetOffers()
@@ -61,10 +67,23 @@ EndFunc
 Func Mission_ResetOffers()
     ReDim $g_aMissionOffers[0][$MISSION_MAX]
     ReDim $g_aMissionOfferStudents[0][0][$MISSION_STUDENT_MAX]
+    Mission_SetOffersDirty(False)
 EndFunc
 
 Func Mission_HasOffers()
     Return (UBound($g_aMissionOffers) > 0)
+EndFunc
+
+Func Mission_AreOffersDirty()
+    Return $g_bMissionOffersDirty
+EndFunc
+
+Func Mission_SetOffersDirty($bDirty = True)
+    $g_bMissionOffersDirty = $bDirty
+EndFunc
+
+Func Mission_ShouldChooseOffer()
+    Return (Not Mission_HasActive() And Mission_HasOffers())
 EndFunc
 
 Func Mission_CreateDefaultFromClass()
@@ -88,12 +107,14 @@ Func Mission_GenerateDefaultOffers($iOfferCount = 2)
     If $iOfferCount < 2 Then $iOfferCount = 2
     If $iOfferCount > 3 Then $iOfferCount = 3
 
+    Local $iMaxStudentCount = Mission_GetMaxOfferStudentCapacity()
     ReDim $g_aMissionOffers[$iOfferCount][$MISSION_MAX]
-    ReDim $g_aMissionOfferStudents[$iOfferCount][UBound($g_aStudents)][$MISSION_STUDENT_MAX]
+    ReDim $g_aMissionOfferStudents[$iOfferCount][$iMaxStudentCount][$MISSION_STUDENT_MAX]
 
     For $iOffer = 0 To $iOfferCount - 1
         Mission_FillDefaultOffer($iOffer)
     Next
+    Mission_SetOffersDirty(True)
 EndFunc
 
 Func Mission_FillDefaultOffer($iOfferIndex)
@@ -115,9 +136,96 @@ Func Mission_FillDefaultOffer($iOfferIndex)
     $g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY] = Scene_GetClassDifficulty()
     $g_aMissionOffers[$iOfferIndex][$MISSION_STATUS] = ""
     $g_aMissionOffers[$iOfferIndex][$MISSION_CURRENT_ROUND] = 0
-    $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = UBound($g_aStudents)
+    $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = 0
     Mission_NormalizeOffer($iOfferIndex)
-    Mission_SyncOfferStudentsFromClass($iOfferIndex)
+    Mission_GenerateOfferStudents($iOfferIndex)
+EndFunc
+
+Func Mission_GetMaxOfferStudentCapacity()
+    Local $iStudentCount = Mission_GetClassSizeRuleMax(Int($g_tScene[$SCENE_PROF_LEVEL]))
+    If $iStudentCount > UBound($g_aStudentFirstNames) Then
+        $iStudentCount = UBound($g_aStudentFirstNames)
+    EndIf
+    Return $iStudentCount
+EndFunc
+
+Func Mission_GetRandomOfferStudentCount()
+    Local $iMinStudentCount = Mission_GetClassSizeRuleMin(Int($g_tScene[$SCENE_PROF_LEVEL]))
+    Local $iMaxStudentCount = Mission_GetMaxOfferStudentCapacity()
+    If $iMaxStudentCount <= 1 Then
+        Return $iMaxStudentCount
+    EndIf
+
+    If $iMinStudentCount < 1 Then
+        $iMinStudentCount = 1
+    EndIf
+    If $iMinStudentCount > $iMaxStudentCount Then
+        $iMinStudentCount = $iMaxStudentCount
+    EndIf
+    Return Random($iMinStudentCount, $iMaxStudentCount, 1)
+EndFunc
+
+Func Mission_GetClassSizeRuleMin($iTeacherLevel)
+    Local $iRuleIndex = Mission_GetClassSizeRuleIndex($iTeacherLevel)
+    If $iRuleIndex >= 0 Then
+        Return Int($g_aMissionClassSizeRules[$iRuleIndex][2])
+    EndIf
+    Return 0
+EndFunc
+
+Func Mission_GetClassSizeRuleMax($iTeacherLevel)
+    Local $iRuleIndex = Mission_GetClassSizeRuleIndex($iTeacherLevel)
+    If $iRuleIndex >= 0 Then
+        Return Int($g_aMissionClassSizeRules[$iRuleIndex][3])
+    EndIf
+    Return 0
+EndFunc
+
+Func Mission_GetClassSizeRuleIndex($iTeacherLevel)
+    If $iTeacherLevel < 1 Then
+        $iTeacherLevel = 1
+    EndIf
+
+    For $i = 0 To UBound($g_aMissionClassSizeRules) - 1
+        If $iTeacherLevel >= Int($g_aMissionClassSizeRules[$i][0]) And $iTeacherLevel <= Int($g_aMissionClassSizeRules[$i][1]) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func Mission_GenerateOfferStudents($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then Return
+
+    Local $iStudentCount = Mission_GetRandomOfferStudentCount()
+    If $iStudentCount > UBound($g_aMissionOfferStudents, 2) Then
+        $iStudentCount = UBound($g_aMissionOfferStudents, 2)
+    EndIf
+    If $iStudentCount < 1 Then
+        $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = 0
+        Return
+    EndIf
+
+    Local $aFirstNamePool[0]
+    Local $aCharacterIndexPool[0]
+    Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
+    Data_BuildAvailableCharacterIndexPool(Int($g_tScene[$SCENE_PROF_LEVEL]), $aCharacterIndexPool)
+
+    If $iStudentCount > UBound($aFirstNamePool) Then
+        $iStudentCount = UBound($aFirstNamePool)
+    EndIf
+    If $iStudentCount < 1 Then
+        $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = 0
+        Return
+    EndIf
+
+    For $i = 0 To $iStudentCount - 1
+        Local $iCharacterIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool)
+        $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_FIRST_NAME] = String($aFirstNamePool[$i])
+        $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharacterIndex][$CHARACTER_DEF_ID])
+        $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_BASE_GRADE] = Data_GetRandomBaseGrade()
+    Next
+    $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = $iStudentCount
 EndFunc
 
 Func Mission_NormalizeOffer($iOfferIndex)
@@ -189,7 +297,9 @@ Func Mission_Normalize()
         $g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT] = $iRequired
 
         Local $iMinGrade = Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE])
-        If $iMinGrade <= 12 Then
+        If $iMinGrade <= 10 Then
+            $g_tMission[$MISSION_OBJECTIVE_MIN_GRADE] = 10
+        ElseIf $iMinGrade <= 12 Then
             $g_tMission[$MISSION_OBJECTIVE_MIN_GRADE] = 12
         ElseIf $iMinGrade <= 14 Then
             $g_tMission[$MISSION_OBJECTIVE_MIN_GRADE] = 14
@@ -249,10 +359,41 @@ EndFunc
 Func Mission_GetObjectiveText()
     Local $iMinGrade = Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE])
     Local $iRequired = Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT])
-    If $iRequired = -1 Then
-        Return "Toute la classe >= " & $iMinGrade
+    Local $iStudentCount = Int($g_tMission[$MISSION_STUDENT_COUNT])
+    If $iStudentCount <= 0 Then
+        $iStudentCount = UBound($g_aMissionStudents)
     EndIf
-    Return $iRequired & " élèves >= " & $iMinGrade
+    Return Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
+EndFunc
+
+Func Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
+    $iMinGrade = Int($iMinGrade)
+    $iRequired = Int($iRequired)
+    $iStudentCount = Int($iStudentCount)
+
+    If $iRequired = -1 Or $iRequired >= $iStudentCount Then
+        If $iMinGrade = 10 Then
+            Return "Aucun redoublant"
+        EndIf
+        Return "Note minimale : " & $iMinGrade & " / 20"
+    EndIf
+
+    Switch $iMinGrade
+        Case 10
+            Local $iMaxFailing = $iStudentCount - $iRequired
+            If $iMaxFailing < 0 Then $iMaxFailing = 0
+            Local $sPlural = "s"
+            If $iMaxFailing = 1 Then $sPlural = ""
+            Return $iMaxFailing & " redoublant" & $sPlural & " maximum"
+        Case 12
+            Return "Mentions 'Assez Bien' x " & $iRequired
+        Case 14
+            Return "Mentions 'Bien' x " & $iRequired
+        Case 16
+            Return "Mentions 'Très Bien' x " & $iRequired
+    EndSwitch
+
+    Return ""
 EndFunc
 
 Func Mission_GetRemainingRoundsText()

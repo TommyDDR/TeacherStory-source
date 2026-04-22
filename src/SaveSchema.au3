@@ -158,6 +158,8 @@ Func Save_EnsureBasicDatas()
     Save_EnsureSkillUnlocks()
     Save_EnsureSkillEffects()
     Save_EnsureTeacherProgression()
+    Save_EnsureMissionClassSizeRules()
+    Save_EnsureMissionBaseGradeWeights()
 EndFunc
 
 Func Save_EnsureCourseTypes()
@@ -229,6 +231,51 @@ Func Save_EnsureTeacherProgression()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion teacher_progression")
+EndFunc
+
+Func Save_EnsureMissionClassSizeRules()
+    If Save_TableExists("mission_class_size_rules") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_class_size_rules (" & _
+            "level_min INTEGER NOT NULL, " & _
+            "level_max INTEGER NOT NULL, " & _
+            "student_min INTEGER NOT NULL, " & _
+            "student_max INTEGER NOT NULL, " & _
+            "PRIMARY KEY(level_min, level_max))")
+
+    Local $aSql[5] = [ _
+        "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (1, 1, 5, 5);", _
+        "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (2, 8, 5, 6);", _
+        "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (9, 10, 5, 7);", _
+        "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (11, 29, 6, 7);", _
+        "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (14, 40, 6, 8);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion mission_class_size_rules")
+EndFunc
+
+Func Save_EnsureMissionBaseGradeWeights()
+    If Save_TableExists("mission_base_grade_weights") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_base_grade_weights (" & _
+            "note_min INTEGER NOT NULL, " & _
+            "note_max INTEGER NOT NULL, " & _
+            "weight INTEGER NOT NULL, " & _
+            "PRIMARY KEY(note_min, note_max))")
+
+    Local $aSql[9] = [ _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (2, 3, 5);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (4, 5, 12);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (6, 6, 20);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (7, 8, 30);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (9, 9, 20);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (10, 10, 8);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (11, 11, 2);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (12, 12, 2);", _
+        "INSERT INTO mission_base_grade_weights (note_min, note_max, weight) VALUES (13, 13, 1);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion mission_base_grade_weights")
 EndFunc
 
 Func Save_EnsureEtats()
@@ -536,64 +583,137 @@ Func Save_EnsureStudentFirstNames()
             "sexe INTEGER NOT NULL" & _
             ")")
 
-    Local $aSql[57] = [ _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (0, 'Abdallah', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (1, 'Abdel-Hakim', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (2, 'Abel', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (3, 'Adelin', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (4, 'Adeline', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (5, 'Agathe', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (6, 'Alexis', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (7, 'Annabelle', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (8, 'Anthony', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (9, 'Antoine', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (10, 'Audrey', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (11, 'Benjamin', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (12, 'Caroline', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (13, 'Cédric', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (14, 'Céline', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (15, 'Chen', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (16, 'Christophe', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (17, 'Claire', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (18, 'Colette', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (19, 'David', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (20, 'Dylan', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (21, 'Ebène', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (22, 'Fanny', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (23, 'Frédéric', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (24, 'Hervé', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (25, 'Hugo', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (26, 'Jean-Marc', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (27, 'Jérôme', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (28, 'Johnnatan', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (29, 'Julie', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (30, 'Julien', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (31, 'Kévin', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (32, 'Léa', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (33, 'Lola', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (34, 'Margaret', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (35, 'Marie', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (36, 'Mathéo', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (37, 'Maxime', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (38, 'Mélanie', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (39, 'Morgan', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (40, 'Morganne', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (41, 'Nadège', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (42, 'Najette', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (43, 'Nicolas', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (44, 'Rachida', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (45, 'Rémi', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (46, 'Richarde', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (47, 'Roxanne', 1);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (48, 'Sébastien', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (49, 'Stephen', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (50, 'Steve', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (51, 'Théo', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (52, 'Thomas', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (53, 'Titeuf', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (54, 'Tom', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (55, 'Victor', 0);", _
-        "INSERT INTO prenoms (id, name, sexe) VALUES (56, 'Yoann', 0);" _
+    Local $aSql = [ _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (0,   'Adam', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (1,   'Adele', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (2,   'Agathe', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (3,   'Aïcha', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (4,   'Alexandre', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (5,   'Alexis', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (6,   'Alice', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (7,   'Alizée', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (8,   'Amandine', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (9,   'Anaïs', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (10,  'Andress', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (11,  'Angélique', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (12,  'Anna', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (13,  'Antoine', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (14,  'Apolline', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (15,  'Arthur', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (16,  'Athanase', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (17,  'Aurélien', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (18,  'Barbara', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (19,  'Barnabé', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (20,  'Béatrice', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (21,  'Benjamin', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (22,  'Caïn', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (23,  'Camille', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (24,  'Céleste', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (25,  'Chaima', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (26,  'Charles-Edouard', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (27,  'Charlotte', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (28,  'Chloe', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (29,  'Claire', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (30,  'Clara', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (31,  'Clément', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (32,  'Constance', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (33,  'David', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (34,  'Diego', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (35,  'Domitille', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (36,  'Eglantine', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (37,  'Eleonore', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (38,  'Eliott', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (39,  'Elise', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (40,  'Elsa', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (41,  'Emilie', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (42,  'Emma', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (43,  'Enzo', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (44,  'Esteban', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (45,  'Fanchon', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (46,  'Fanny', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (47,  'Félicie', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (48,  'Félix', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (49,  'François', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (50,  'Gaetan', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (51,  'Georgette', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (52,  'Henri', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (53,  'Hugo', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (54,  'Imane', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (55,  'Inaya', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (56,  'Inès', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (57,  'Jean', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (58,  'Jean-Baptiste', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (59,  'Jeanne', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (60,  'Joachim', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (61,  'Jonathan', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (62,  'Joseph', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (63,  'Joshua', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (64,  'Judas', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (65,  'Julie', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (66,  'Justin', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (67,  'Kenza', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (68,  'Kevin', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (69,  'Kimberley', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (70,  'Lenny', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (71,  'Léon', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (72,  'Lili', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (73,  'Loïc', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (74,  'Lou', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (75,  'Louis', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (76,  'Louise', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (77,  'Louna', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (78,  'Lucas', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (79,  'Maélys', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (80,  'Margot', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (81,  'Marie', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (82,  'Marie-Charlotte', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (83,  'Marie-Lou', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (84,  'Marine', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (85,  'Marius', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (86,  'Mathieu', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (87,  'Mathilde', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (88,  'Maxime', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (89,  'Maya', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (90,  'Mehdi', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (91,  'Melinda', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (92,  'Mélissa', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (93,  'Mia', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (94,  'Mohamed', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (95,  'Myriam', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (96,  'Naomie', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (97,  'Nathan', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (98,  'Nicolas', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (99,  'Oscar', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (100, 'Paul', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (101, 'Pauline', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (102, 'Philippine', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (103, 'Pierre', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (104, 'Raoul', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (105, 'Raphael', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (106, 'Rémi', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (107, 'Robin', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (108, 'Romeo', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (109, 'Rose', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (110, 'Samuel', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (111, 'Sébastien', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (112, 'Sofia', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (113, 'Stella', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (114, 'Suzette', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (115, 'Tess', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (116, 'Théo', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (117, 'Thomas', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (118, 'Tiago', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (119, 'Tom', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (120, 'Valentin', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (121, 'Valentine', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (122, 'Victoria', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (123, 'Vincent', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (124, 'Violette', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (125, 'Yann', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (126, 'Yasmine', 1);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (127, 'Yassine', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (128, 'Zlatan', 0);", _
+        "INSERT INTO prenoms (id, name, sexe) VALUES (129, 'Zoé', 1);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion prenoms")
