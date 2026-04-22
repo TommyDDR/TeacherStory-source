@@ -15,3 +15,5 @@ Global $g_aProfItemUsedThisTurn[3] = [0, 0, 0]
 Global $g_aProfTurnSkills[5] = [0, 1, 2, -1, -1]
 Global $g_iProfSkillHandTurnMarker = -1
 Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
+
+#include "MissionModel.au3"

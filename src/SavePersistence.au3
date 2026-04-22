@@ -10,6 +10,7 @@ Func Save_LoadGame()
 
     Local $bHasTeacher = Save_LoadTeacherState()
     Local $bHasClassroom = Save_LoadClassroomState()
+    Save_LoadActiveMission()
     Save_LoadStudentActiveStates()
     Save_LoadTeacherActiveStates()
 
@@ -195,6 +196,278 @@ Func Save_SaveGame()
 
     Save_SaveTeacherState()
     Save_SaveClassroomState()
+    Save_SaveMissionState()
+    Save_SaveMissionOffers()
+EndFunc
+
+Func Save_LoadActiveMission()
+    Mission_Reset()
+    Mission_ResetOffers()
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $sSql = "SELECT id, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round FROM missions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+    If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    _SQLite_QueryFinalize($hQuery)
+    If $iFetch <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    $g_tMission[$MISSION_ID] = Int(Number($aRow[0]))
+    $g_tMission[$MISSION_CLASS_LEVEL] = String($aRow[1])
+    $g_tMission[$MISSION_CLASS_LETTER] = String($aRow[2])
+    $g_tMission[$MISSION_COURSE_TYPE] = Int(Number($aRow[3]))
+    $g_tMission[$MISSION_XP_REWARD] = Int(Number($aRow[4]))
+    $g_tMission[$MISSION_MAX_ROUNDS] = Int(Number($aRow[5]))
+    $g_tMission[$MISSION_DIFFICULTY] = Save_NormalizeClassDifficulty($aRow[6])
+    $g_tMission[$MISSION_STATUS] = String($aRow[7])
+    $g_tMission[$MISSION_CURRENT_ROUND] = Int(Number($aRow[8]))
+    $g_tScene[$SCENE_CLASS_DIFFICULTY] = Mission_GetDifficulty()
+
+    Save_LoadMissionObjective(Int($g_tMission[$MISSION_ID]))
+    Save_LoadMissionStudents(Int($g_tMission[$MISSION_ID]))
+    Mission_Normalize()
+    Return True
+EndFunc
+
+Func Save_LoadMissionOffers()
+    Mission_ResetOffers()
+
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT id, offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count FROM mission_offers ORDER BY offer_index", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    Local $iCount = 0
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aMissionOffers[$iCount + 1][$MISSION_MAX]
+        $g_aMissionOffers[$iCount][$MISSION_ID] = Int(Number($aRow[0]))
+        $g_aMissionOffers[$iCount][$MISSION_CLASS_LEVEL] = String($aRow[2])
+        $g_aMissionOffers[$iCount][$MISSION_CLASS_LETTER] = String($aRow[3])
+        $g_aMissionOffers[$iCount][$MISSION_COURSE_TYPE] = Int(Number($aRow[4]))
+        $g_aMissionOffers[$iCount][$MISSION_XP_REWARD] = Int(Number($aRow[5]))
+        $g_aMissionOffers[$iCount][$MISSION_MAX_ROUNDS] = Int(Number($aRow[6]))
+        $g_aMissionOffers[$iCount][$MISSION_DIFFICULTY] = Save_NormalizeClassDifficulty($aRow[7])
+        $g_aMissionOffers[$iCount][$MISSION_STATUS] = ""
+        $g_aMissionOffers[$iCount][$MISSION_CURRENT_ROUND] = 0
+        $g_aMissionOffers[$iCount][$MISSION_STUDENT_COUNT] = Int(Number($aRow[8]))
+        Save_LoadMissionOfferObjective($iCount, Int($aRow[0]))
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+
+    If $iCount > 0 Then
+        Save_LoadMissionOfferStudents()
+    EndIf
+    Return ($iCount > 0)
+EndFunc
+
+Func Save_LoadMissionOfferObjective($iOfferIndex, $iOfferId)
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT min_grade, required_student_count FROM mission_offer_objectives WHERE offer_id = " & Int($iOfferId), $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    _SQLite_QueryFinalize($hQuery)
+    If $iFetch <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE] = Int(Number($aRow[0]))
+    $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT] = Int(Number($aRow[1]))
+    Mission_NormalizeOffer($iOfferIndex)
+    Return True
+EndFunc
+
+Func Save_LoadMissionOfferStudents()
+    Local $iOfferCount = UBound($g_aMissionOffers)
+    Local $iMaxStudents = Save_GetMissionOfferMaxStudentCount()
+    ReDim $g_aMissionOfferStudents[$iOfferCount][$iMaxStudents][$MISSION_STUDENT_MAX]
+
+    For $iOffer = 0 To $iOfferCount - 1
+        Local $hQuery = 0
+        Local $aRow
+        Local $iStudent = 0
+        Local $iOfferId = Int($g_aMissionOffers[$iOffer][$MISSION_ID])
+        If _SQLite_Query($g_hSaveDb, "SELECT first_name, character_id, base_grade FROM mission_offer_students WHERE offer_id = " & Int($iOfferId) & " ORDER BY student_index", $hQuery) <> $SQLITE_OK Then
+            ContinueLoop
+        EndIf
+
+        While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+            If $iStudent >= $iMaxStudents Then ExitLoop
+            $g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_FIRST_NAME] = String($aRow[0])
+            $g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_CHARACTER_ID] = Int(Number($aRow[1]))
+            $g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_BASE_GRADE] = Number($aRow[2])
+            $iStudent += 1
+        WEnd
+        _SQLite_QueryFinalize($hQuery)
+    Next
+EndFunc
+
+Func Save_GetMissionOfferMaxStudentCount()
+    Local $aResult = 0, $iRows = 0, $iCols = 0
+    Local $iRet = _SQLite_GetTable2d($g_hSaveDb, "SELECT COUNT(*) FROM mission_offer_students GROUP BY offer_id ORDER BY COUNT(*) DESC LIMIT 1", $aResult, $iRows, $iCols)
+    If $iRet <> $SQLITE_OK Or $iRows < 1 Then
+        Return 0
+    EndIf
+    Return Int(Number($aResult[1][0]))
+EndFunc
+
+Func Save_LoadMissionObjective($iMissionId)
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT min_grade, required_student_count FROM mission_objectives WHERE mission_id = " & Int($iMissionId), $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    _SQLite_QueryFinalize($hQuery)
+    If $iFetch <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    $g_tMission[$MISSION_OBJECTIVE_MIN_GRADE] = Int(Number($aRow[0]))
+    $g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT] = Int(Number($aRow[1]))
+    Return True
+EndFunc
+
+Func Save_LoadMissionStudents($iMissionId)
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+    ReDim $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
+
+    If _SQLite_Query($g_hSaveDb, "SELECT first_name, character_id, base_grade FROM mission_students WHERE mission_id = " & Int($iMissionId) & " ORDER BY student_index", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aMissionStudents[$iCount + 1][$MISSION_STUDENT_MAX]
+        $g_aMissionStudents[$iCount][$MISSION_STUDENT_FIRST_NAME] = String($aRow[0])
+        $g_aMissionStudents[$iCount][$MISSION_STUDENT_CHARACTER_ID] = Int(Number($aRow[1]))
+        $g_aMissionStudents[$iCount][$MISSION_STUDENT_BASE_GRADE] = Number($aRow[2])
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+    $g_tMission[$MISSION_STUDENT_COUNT] = $iCount
+    Return True
+EndFunc
+
+Func Save_SaveMissionState()
+    If Not Mission_HasActive() Then
+        Return
+    EndIf
+    Mission_UpdateCurrentRoundFromScene()
+    Mission_Normalize()
+    If UBound($g_aMissionStudents) = 0 And UBound($g_aStudents) > 0 Then
+        Mission_SyncStudentsFromClass()
+    EndIf
+
+    Local $iMissionId = Int($g_tMission[$MISSION_ID])
+    If $iMissionId <= 0 Or Not Save_MissionExists($iMissionId) Then
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round) VALUES (" & _
+                Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_tMission[$MISSION_CLASS_LETTER]) & ", " & Int($g_tMission[$MISSION_COURSE_TYPE]) & ", " & _
+                Int($g_tMission[$MISSION_XP_REWARD]) & ", " & Int($g_tMission[$MISSION_MAX_ROUNDS]) & ", " & Int(Mission_GetDifficulty()) & ", " & _
+                Save_Quote($g_tMission[$MISSION_STATUS]) & ", " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & ")")
+        $iMissionId = Save_GetLastInsertId()
+        $g_tMission[$MISSION_ID] = $iMissionId
+    Else
+        _SQLite_Exec($g_hSaveDb, "UPDATE missions SET class_level = " & Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & _
+                ", class_letter = " & Save_Quote($g_tMission[$MISSION_CLASS_LETTER]) & _
+                ", course_type = " & Int($g_tMission[$MISSION_COURSE_TYPE]) & _
+                ", xp_reward = " & Int($g_tMission[$MISSION_XP_REWARD]) & _
+                ", max_rounds = " & Int($g_tMission[$MISSION_MAX_ROUNDS]) & _
+                ", difficulty = " & Int(Mission_GetDifficulty()) & _
+                ", status = " & Save_Quote($g_tMission[$MISSION_STATUS]) & _
+                ", current_round = " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & _
+                " WHERE id = " & Int($iMissionId))
+    EndIf
+
+    _SQLite_Exec($g_hSaveDb, "REPLACE INTO mission_objectives (mission_id, min_grade, required_student_count) VALUES (" & _
+            Int($iMissionId) & ", " & Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]) & ", " & Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]) & ")")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_students WHERE mission_id = " & Int($iMissionId))
+    For $i = 0 To UBound($g_aMissionStudents) - 1
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_students (mission_id, student_index, first_name, character_id, base_grade) VALUES (" & _
+                Int($iMissionId) & ", " & Int($i) & ", " & Save_Quote($g_aMissionStudents[$i][$MISSION_STUDENT_FIRST_NAME]) & ", " & _
+                Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE]) & ")")
+    Next
+EndFunc
+
+Func Save_SaveMissionOffers()
+    If Mission_HasActive() Then
+        Save_ClearMissionOffers()
+        Return
+    EndIf
+    If Not Mission_HasOffers() Then
+        Return
+    EndIf
+
+    Save_ClearMissionOffers()
+    For $iOffer = 0 To UBound($g_aMissionOffers) - 1
+        Mission_NormalizeOffer($iOffer)
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offers (offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count) VALUES (" & _
+                Int($iOffer) & ", " & Save_Quote($g_aMissionOffers[$iOffer][$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_aMissionOffers[$iOffer][$MISSION_CLASS_LETTER]) & ", " & _
+                Int($g_aMissionOffers[$iOffer][$MISSION_COURSE_TYPE]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_XP_REWARD]) & ", " & _
+                Int($g_aMissionOffers[$iOffer][$MISSION_MAX_ROUNDS]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_DIFFICULTY]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_STUDENT_COUNT]) & ")")
+        Local $iOfferId = Save_GetLastInsertId()
+        $g_aMissionOffers[$iOffer][$MISSION_ID] = $iOfferId
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offer_objectives (offer_id, min_grade, required_student_count) VALUES (" & _
+                Int($iOfferId) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_OBJECTIVE_MIN_GRADE]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]) & ")")
+
+        Local $iStudentCount = Int($g_aMissionOffers[$iOffer][$MISSION_STUDENT_COUNT])
+        If $iStudentCount > UBound($g_aMissionOfferStudents, 2) Then $iStudentCount = UBound($g_aMissionOfferStudents, 2)
+        For $iStudent = 0 To $iStudentCount - 1
+            _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offer_students (offer_id, student_index, first_name, character_id, base_grade) VALUES (" & _
+                    Int($iOfferId) & ", " & Int($iStudent) & ", " & Save_Quote($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_FIRST_NAME]) & ", " & _
+                    Int($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_BASE_GRADE]) & ")")
+        Next
+    Next
+EndFunc
+
+Func Save_ClearMissionOffers()
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offer_students")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offer_objectives")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offers")
+EndFunc
+
+Func Save_AcceptMissionOffer($iOfferIndex)
+    If Not Mission_AcceptOffer($iOfferIndex) Then
+        Return False
+    EndIf
+    Save_SaveMissionState()
+    Save_ClearMissionOffers()
+    Return True
+EndFunc
+
+Func Save_MissionExists($iMissionId)
+    Local $aResult = 0, $iRows = 0, $iCols = 0
+    Local $iRet = _SQLite_GetTable2d($g_hSaveDb, "SELECT id FROM missions WHERE id = " & Int($iMissionId), $aResult, $iRows, $iCols)
+    If $iRet <> $SQLITE_OK Then
+        Return False
+    EndIf
+    Return ($iRows > 0)
+EndFunc
+
+Func Save_GetLastInsertId()
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT last_insert_rowid()", $hQuery) <> $SQLITE_OK Then
+        Return -1
+    EndIf
+    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    _SQLite_QueryFinalize($hQuery)
+    If $iFetch <> $SQLITE_OK Then
+        Return -1
+    EndIf
+    Return Int(Number($aRow[0]))
 EndFunc
 
 Func Save_SaveTeacherState()

@@ -115,6 +115,11 @@ Func RenderOutGameUi_BuildCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_LEVEL]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_XP]) & "|"
     $sKey &= Int(Scene_GetClassDifficulty()) & "|"
+    $sKey &= Mission_GetClassDisplayName() & "|"
+    $sKey &= Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]) & "|"
+    $sKey &= Mission_GetObjectiveText() & "|"
+    $sKey &= Int(Mission_GetCurrentXpReward()) & "|"
+    $sKey &= Mission_GetRemainingRoundsText() & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Int($g_aStudents[$i][$STUDENT_GRADE]) & "|"
     Next
@@ -292,36 +297,41 @@ Func RenderOutGameUi_DrawLeftPanel($hGraphics)
     RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD, 52)
     $iY += 60
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
-    $iY += $OUT_UI_BONUS_BOX_H + 5
+    $iY += $OUT_UI_BONUS_BOX_H + 10
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
-    $iY += 43
+    $iY += 45
     RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY)
 EndFunc
 
 Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH)
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFE8E8E8)
     RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iH, 0xFF4E787A)
-    RenderOutGameUi_DrawText($hGraphics, "1 redoublant maximum", $iX + 8, $iY + 9, 10, 0xFF258695, False, $iW - 16, 16)
-    RenderOutGameUi_DrawText($hGraphics, "70", $iX + 8, $iY + 29, 10, 0xFFEF6F32, True, 26, 16)
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iY + 9, 10, 0xFF258695, False, $iW - 16, 16)
+    RenderOutGameUi_DrawText($hGraphics, String(Mission_GetCurrentXpReward()), $iX + 8, $iY + 29, 10, 0xFFEF6F32, True, 26, 16)
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iX + 27, $iY + 31, 1)
-    RenderOutGameUi_DrawText($hGraphics, "(reste 4 cours)", $iX + 43, $iY + 29, 9, 0xFF258695, False, $iW - 52, 16)
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetRemainingRoundsText(), $iX + 43, $iY + 29, 9, 0xFF258695, False, $iW - 52, 16)
 EndFunc
 
 Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
     Local $iBoxX = $iX + $OUT_UI_BONUS_ICON_W + 5
     Local $iBoxW = ($iX + $OUT_UI_LEFT_W) - $iBoxX - $OUT_UI_BONUS_RIGHT_PAD
+    Local $BONUS_OBJECTIF_WIDTH = 90
 
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_PLUS, $iX, $iY + ($OUT_UI_BONUS_BOX_H - $OUT_UI_BONUS_ICON_W)/2, 1)
     RenderOutGameUi_FillRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFE8E8E8)
     RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
-    RenderOutGameUi_DrawText($hGraphics, "Objectif bonus : ", $iX + 25, $iY + 4, 9, 0xFF258695, False, 85, 14)
-    RenderOutGameUi_DrawText($hGraphics, "en attente", $iX + 107, $iY + 4, 9, 0xFF258695, True, $OUT_UI_LEFT_W - 116, 14)
+    $iY += 6
+    $iX += 30
+    RenderOutGameUi_DrawText($hGraphics, "Objectif bonus : ", $iX, $iY, 9, 0xFF258695, False, $BONUS_OBJECTIF_WIDTH, 14)
+    $iY -= 1
+    $iX += $BONUS_OBJECTIF_WIDTH
+    RenderOutGameUi_DrawText($hGraphics, "en attente", $iX, $iY, 9, 0xFF258695, True, $OUT_UI_LEFT_W - 116, 14)
 EndFunc
 
 Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY)
-    RenderOutGameUi_DrawText($hGraphics, "Quatrieme 3", $iX, $iY, 12, 0xFFEF6F32, True, 115, 18)
-    Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + Scene_GetClassDifficulty() - 1
-    Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iX + 105, $iY + 2, 1)
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetClassDisplayName(), $iX, $iY, 12, 0xFFEF6F32, True, 115, 18)
+    Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + Mission_GetDifficulty() - 1
+    Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iX + 105, $iY - 2, 1)
 
     $iY += 26
     RenderOutGameUi_DrawText($hGraphics, "Prenom", $iX + 7, $iY, 10, 0xFF258695, True, 115, 16)

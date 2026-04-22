@@ -84,10 +84,70 @@ Func Save_EnsureSchema()
             "remaining_turns INTEGER NOT NULL DEFAULT -1, " & _
             "stacks INTEGER NOT NULL DEFAULT 1, " & _
             "flags TEXT NOT NULL DEFAULT '')")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS missions (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "class_level TEXT NOT NULL, " & _
+            "class_letter TEXT NOT NULL, " & _
+            "course_type INTEGER NOT NULL, " & _
+            "xp_reward INTEGER NOT NULL, " & _
+            "max_rounds INTEGER NOT NULL, " & _
+            "difficulty INTEGER NOT NULL, " & _
+            "status TEXT NOT NULL, " & _
+            "current_round INTEGER NOT NULL DEFAULT 0, " & _
+            "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
+            "completed_at TEXT NOT NULL DEFAULT '', " & _
+            "FOREIGN KEY(course_type) REFERENCES course_types(id))")
+    _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS idx_missions_one_active ON missions(status) WHERE status = 'active'")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_objectives (" & _
+            "mission_id INTEGER PRIMARY KEY, " & _
+            "min_grade INTEGER NOT NULL, " & _
+            "required_student_count INTEGER NOT NULL, " & _
+            "FOREIGN KEY(mission_id) REFERENCES missions(id))")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_students (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "mission_id INTEGER NOT NULL, " & _
+            "student_index INTEGER NOT NULL, " & _
+            "first_name TEXT NOT NULL, " & _
+            "character_id INTEGER NOT NULL, " & _
+            "base_grade REAL NOT NULL, " & _
+            "FOREIGN KEY(mission_id) REFERENCES missions(id))")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_offers (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "offer_index INTEGER NOT NULL, " & _
+            "class_level TEXT NOT NULL, " & _
+            "class_letter TEXT NOT NULL, " & _
+            "course_type INTEGER NOT NULL, " & _
+            "xp_reward INTEGER NOT NULL, " & _
+            "max_rounds INTEGER NOT NULL, " & _
+            "difficulty INTEGER NOT NULL, " & _
+            "student_count INTEGER NOT NULL DEFAULT 0, " & _
+            "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
+            "FOREIGN KEY(course_type) REFERENCES course_types(id))")
+    _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS idx_mission_offers_offer_index ON mission_offers(offer_index)")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_offer_objectives (" & _
+            "offer_id INTEGER PRIMARY KEY, " & _
+            "min_grade INTEGER NOT NULL, " & _
+            "required_student_count INTEGER NOT NULL, " & _
+            "FOREIGN KEY(offer_id) REFERENCES mission_offers(id))")
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_offer_students (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "offer_id INTEGER NOT NULL, " & _
+            "student_index INTEGER NOT NULL, " & _
+            "first_name TEXT NOT NULL, " & _
+            "character_id INTEGER NOT NULL, " & _
+            "base_grade REAL NOT NULL, " & _
+            "FOREIGN KEY(offer_id) REFERENCES mission_offers(id))")
     Save_EnsureBasicDatas()
 EndFunc
 
 Func Save_EnsureBasicDatas()
+    Save_EnsureCourseTypes()
     Save_EnsureEtats()
     Save_EnsureEtatsEffets()
     Save_EnsureSkills()
@@ -98,6 +158,22 @@ Func Save_EnsureBasicDatas()
     Save_EnsureSkillUnlocks()
     Save_EnsureSkillEffects()
     Save_EnsureTeacherProgression()
+EndFunc
+
+Func Save_EnsureCourseTypes()
+    If Save_TableExists("course_types") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS course_types (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "name TEXT NOT NULL)")
+
+    Local $aSql[3] = [ _
+        "INSERT INTO course_types (id, name) VALUES (0, 'Histoire/Géo');", _
+        "INSERT INTO course_types (id, name) VALUES (1, 'Maths');", _
+        "INSERT INTO course_types (id, name) VALUES (2, 'Sciences');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion course_types")
 EndFunc
 
 Func Save_EnsureTeacherProgression()
@@ -398,53 +474,54 @@ Func Save_EnsureCharacters()
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS characters (" & _
             "id INTEGER PRIMARY KEY, " & _
-            "name TEXT NOT NULL, " & _
-            "special_action INTEGER NOT NULL)")
+            "special_action INTEGER NOT NULL," & _
+            "level INTEGER NOT NULL," & _
+            "name TEXT NOT NULL)")
 
     Local $aSql[43] = [ _
-        "INSERT INTO characters (id, name, special_action) VALUES (0, 'Appareil dentaire', 52);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (1, 'Appliqué', 68);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (2, 'Brutal', 63);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (3, 'Bruyant', 51);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (4, 'Casse-pied', 59);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (5, 'Coeur tendre', 64);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (6, 'Collectionneur', 59);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (7, 'Cruel', 62);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (8, 'Curieux', 57);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (9, 'Démoniaque', 66);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (10, 'Énergique', 58);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (11, 'Farceur', 62);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (12, 'Fourbe', 65);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (13, 'Fragil', 68);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (14, 'Gourmand', 57);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (15, 'Gros dormeur', 48);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (16, 'Gros fan', 56);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (17, 'Hyperactif', 54);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (18, 'Incontinent', 65);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (19, 'Influençable', 58);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (20, 'Insolent', 65);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (21, 'Insomniaque', 53);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (22, 'Insupportable', 65);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (23, 'Intello', 51);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (24, 'Intéressé', 68);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (25, 'Jovial', 67);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (26, 'Lent', 53);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (27, 'Loquace', 48);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (28, 'Manipulateur', 60);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (29, 'Musqué', 62);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (30, 'Nul', 56);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (31, 'Oeil de lynx', 55);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (32, 'Pas doué', 66);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (33, 'Rêveur', 52);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (34, 'Rigolo', 61);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (35, 'Sans gêne', 56);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (36, 'Sorcier', 61);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (37, 'Tapageur', 55);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (38, 'Timide', 50);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (39, 'Tout mou', 50);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (40, 'Très bavard', 49);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (41, 'Très sérieux', 67);", _
-        "INSERT INTO characters (id, name, special_action) VALUES (42, 'Violent', 63);" _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (0,  52,  0, 'Appareil dentaire');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (1,  68,  0, 'Appliqué');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (2,  63, 20, 'Brutal');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (3,  51, 10, 'Bruyant');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (4,  59,  0, 'Casse-pied');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (5,  64, 12, 'Coeur tendre');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (6,  59, 12, 'Collectionneur');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (7,  62,  1, 'Cruel');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (8,  57,  0, 'Curieux');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (9,  66, 20, 'Démoniaque');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (10, 58,  0, 'Énergique');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (11, 62,  7, 'Farceur');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (12, 65,  0, 'Fourbe');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (13, 68,  0, 'Fragil');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (14, 57,  2, 'Gourmand');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (15, 48,  0, 'Gros dormeur');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (16, 56, 10, 'Gros fan');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (17, 54, 12, 'Hyperactif');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (18, 65,  8, 'Incontinent');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (19, 58, 17, 'Influençable');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (20, 65,  0, 'Insolent');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (21, 53,  0, 'Insomniaque');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (22, 65, 20, 'Insupportable');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (23, 51,  0, 'Intello');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (24, 68,  0, 'Intéressé');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (25, 67,  0, 'Jovial');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (26, 53,  0, 'Lent');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (27, 48,  0, 'Loquace');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (28, 60, 10, 'Manipulateur');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (29, 62,  0, 'Musqué');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (30, 56,  0, 'Nul');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (31, 55,  0, 'Oeil de lynx');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (32, 66,  3, 'Pas doué');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (33, 52,  3, 'Rêveur');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (34, 61,  1, 'Rigolo');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (35, 56,  0, 'Sans gêne');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (36, 61, 15, 'Sorcier');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (37, 55,  0, 'Tapageur');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (38, 50,  0, 'Timide');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (39, 50,  4, 'Tout mou');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (40, 49,  0, 'Très bavard');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (41, 67,  0, 'Très sérieux');", _
+        "INSERT INTO characters (id, special_action, level, name) VALUES (42, 63, 10, 'Violent');" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion characters")

@@ -16,7 +16,7 @@ Opt("GUIOnEventMode", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
+Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -578,6 +578,7 @@ Global Enum _
     $CHARACTER_DEF_ID = 0, _
     $CHARACTER_DEF_NAME, _
     $CHARACTER_DEF_SPECIAL_ACTION, _
+    $CHARACTER_DEF_LEVEL, _
     $CHARACTER_DEF_MAX
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 Global $g_aStudentFirstNames[0]
@@ -1489,6 +1490,12 @@ Func Game_Init()
     Else
         Scene_BuildClassroom()
     EndIf
+    If Not Mission_HasActive() Then
+        If Not Save_LoadMissionOffers() Then
+            Mission_GenerateDefaultOffers()
+            Save_SaveMissionOffers()
+        EndIf
+    EndIf
     Hud_SyncDisplayedResources()
 
     $g_tCamera[$CAMERA_X] = 270
@@ -1861,7 +1868,7 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_CANAPE2] <> 0 Then
         $g_aAssets[$ASSET_CANAPE2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CANAPE2], Render_GetAssetWidth($ASSET_CANAPE2), Render_GetAssetHeight($ASSET_CANAPE2))
     EndIf
-    
+
     $g_aAssets[$ASSET_CANAPE3] = Render_LoadImage("assets/images/home/canape3.png")
     $g_aAssets[$ASSET_CANAPE4] = Render_LoadImage("assets/images/home/canap4.png")
     $g_aAssets[$ASSET_ASSIST_DWAYNE] = Render_LoadImage("assets/images/assistants/assist_dwayne.png")
@@ -3168,7 +3175,7 @@ Func Data_LoadCharacters()
     EndIf
 
     Local $hQuery = 0
-    If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action, level FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
@@ -3179,10 +3186,36 @@ Func Data_LoadCharacters()
         $g_aCharacters[$iCount][$CHARACTER_DEF_ID] = Int(Number($aRow[0]))
         $g_aCharacters[$iCount][$CHARACTER_DEF_NAME] = String($aRow[1])
         $g_aCharacters[$iCount][$CHARACTER_DEF_SPECIAL_ACTION] = Int(Number($aRow[2]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_LEVEL] = Int(Number($aRow[3]))
         $iCount += 1
     WEnd
 
     _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+Func Data_BuildAvailableCharacterIndexPool($iTeacherLevel, ByRef $aCharacterIndexes)
+    ReDim $aCharacterIndexes[0]
+    For $i = 0 To UBound($g_aCharacters) - 1
+        If Int($g_aCharacters[$i][$CHARACTER_DEF_LEVEL]) <= Int($iTeacherLevel) Then
+            Local $iCount = UBound($aCharacterIndexes)
+            ReDim $aCharacterIndexes[$iCount + 1]
+            $aCharacterIndexes[$iCount] = $i
+        EndIf
+    Next
+
+    If UBound($aCharacterIndexes) = 0 Then
+        ReDim $aCharacterIndexes[UBound($g_aCharacters)]
+        For $i = 0 To UBound($g_aCharacters) - 1
+            $aCharacterIndexes[$i] = $i
+        Next
+    EndIf
+
+    For $i = UBound($aCharacterIndexes) - 1 To 1 Step -1
+        Local $iSwapIndex = Random(0, $i, 1)
+        Local $iTemp = $aCharacterIndexes[$i]
+        $aCharacterIndexes[$i] = $aCharacterIndexes[$iSwapIndex]
+        $aCharacterIndexes[$iSwapIndex] = $iTemp
+    Next
 EndFunc
 
 Func Data_GetCharacterIndexById($iCharacterId)
@@ -3367,9 +3400,6 @@ Func Scene_GenerateStudents()
     If $iStudentCount > UBound($g_aTables) Then
         $iStudentCount = UBound($g_aTables)
     EndIf
-    If $iStudentCount > UBound($g_aCharacters) Then
-        $iStudentCount = UBound($g_aCharacters)
-    EndIf
     If $iStudentCount > 8 Then
         $iStudentCount = 8
     EndIf
@@ -3390,8 +3420,14 @@ Func Scene_GenerateStudents()
     State_ResetActiveStates()
     Local $aFirstNamePool[0]
     Local $aLastNamePool[0]
+    Local $aCharacterIndexPool[0]
     Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
     Data_BuildShuffledNamePool($g_aStudentLastNames, $aLastNamePool)
+    Data_BuildAvailableCharacterIndexPool(Int($g_tScene[$SCENE_PROF_LEVEL]), $aCharacterIndexPool)
+    If $iStudentCount > UBound($aCharacterIndexPool) Then
+        $iStudentCount = UBound($aCharacterIndexPool)
+        ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
+    EndIf
 
     Local $aSeatOrder[UBound($g_aTables)]
     For $i = 0 To UBound($aSeatOrder) - 1
@@ -3405,7 +3441,7 @@ Func Scene_GenerateStudents()
     Next
 
     For $i = 0 To $iStudentCount - 1
-        Local $iCharIndex = Mod($i + Random(0, UBound($g_aCharacters) - 1, 1), UBound($g_aCharacters))
+        Local $iCharIndex = $aCharacterIndexPool[$i]
         Local $iSeatIndex = $aSeatOrder[$i]
 
         $g_aStudents[$i][$STUDENT_NAME] = $aFirstNamePool[$i]
@@ -3439,6 +3475,7 @@ Func Scene_GenerateStudents()
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
     Next
+    Mission_SyncStudentsFromClass()
 EndFunc
 
 Func Scene_AssignRandomStudentStates($iStudent)
@@ -4686,7 +4723,7 @@ Func Teacher_Update()
 
         If $g_tScene[$SCENE_PROF_X] < 0 Then
             $g_tScene[$SCENE_PROF_X] = 0
-        EndIf 
+        EndIf
         If $g_tScene[$SCENE_PROF_Y] < 0 Then
             $g_tScene[$SCENE_PROF_Y] = 0
         EndIf
