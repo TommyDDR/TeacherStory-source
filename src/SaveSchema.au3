@@ -20,6 +20,7 @@ Func Save_EnsureSchema()
             "swap_action_cooldown INTEGER NOT NULL DEFAULT 0, " & _
             "turn_elapsed INTEGER NOT NULL, " & _
             "turn_max INTEGER NOT NULL, " & _
+            "class_difficulty INTEGER NOT NULL DEFAULT 1, " & _
             "prof_x REAL NOT NULL, " & _
             "prof_y REAL NOT NULL, " & _
             "item_heal INTEGER NOT NULL, " & _

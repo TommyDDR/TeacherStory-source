@@ -18,8 +18,10 @@ Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
 Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
-Global Const $GAME_BASE_WIDTH = 340 * 2
-Global Const $GAME_BASE_HEIGHT = 195 * 2
+Global Const $GAME_VIEW_WIDTH = 340 * 2
+Global Const $GAME_VIEW_HEIGHT = 195 * 2
+Global Const $GAME_BASE_WIDTH = 1300
+Global Const $GAME_BASE_HEIGHT = 630
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
@@ -29,7 +31,7 @@ Global Const $SMALL_TEXT_PADDING_X = 2
 Global Const $SMALL_TEXT_PADDING_Y = 2
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
-Global Const $HUD_LOGICAL_SCALE = Int($GAME_BASE_WIDTH / $HUD_SOURCE_WIDTH)
+Global Const $HUD_LOGICAL_SCALE = Int($GAME_VIEW_WIDTH / $HUD_SOURCE_WIDTH)
 Global Const $CLASSROOM_LAYOUT_ROWS = 3
 Global Const $CLASSROOM_LAYOUT_COLS = 8
 Global Const $JAMES_FRAME_WIDTH = 26
@@ -195,6 +197,12 @@ Global Enum _
     $ENGINE_LOGICAL_HBITMAP, _
     $ENGINE_STATIC_BITMAP, _
     $ENGINE_STATIC_GFX, _
+    $ENGINE_GAME_VIEW_BITMAP, _
+    $ENGINE_GAME_VIEW_GFX, _
+    $ENGINE_GAME_VIEW_X, _
+    $ENGINE_GAME_VIEW_Y, _
+    $ENGINE_GAME_VIEW_WIDTH, _
+    $ENGINE_GAME_VIEW_HEIGHT, _
     $ENGINE_LOGICAL_WIDTH, _
     $ENGINE_LOGICAL_HEIGHT, _
     $ENGINE_DISPLAY_SCALE, _
@@ -472,6 +480,28 @@ Global Enum _
     $ASSET_ASSIST_SHERLOCK, _
     $ASSET_ASSIST_TIPPEX, _
     $ASSET_ASSIST_TIZOC, _
+    $ASSET_WWW_BG, _
+    $ASSET_WWW_BG_TOP_LEFT, _
+    $ASSET_WWW_BG_TOP_RIGHT, _
+    $ASSET_WWW_PAPER, _
+    $ASSET_WWW_FRAME_2, _
+    $ASSET_WWW_TIMELINE_NAV, _
+    $ASSET_WWW_GRADE_1, _
+    $ASSET_WWW_GRADE_2, _
+    $ASSET_WWW_GRADE_3, _
+    $ASSET_WWW_GRADE_4, _
+    $ASSET_WWW_GRADE_5, _
+    $ASSET_WWW_GRADE_6, _
+    $ASSET_WWW_GRADE_7, _
+    $ASSET_WWW_GRADE_8, _
+    $ASSET_WWW_GRADE_9, _
+    $ASSET_WWW_ICON_JAMES_HEAD, _
+    $ASSET_WWW_ICON_PLUS, _
+    $ASSET_WWW_ICON_SMALL_XP, _
+    $ASSET_WWW_ICON_DIFF_1, _
+    $ASSET_WWW_ICON_DIFF_2, _
+    $ASSET_WWW_ICON_DIFF_3, _
+    $ASSET_WWW_ICON_DIFF_4, _
     $ASSET_MAX
 
 
@@ -736,6 +766,7 @@ $g_tScene = Scene_CreateState()
 #include "engine/GraphicsBitmapFont.au3"
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
+#include "RenderOutGameUi.au3"
 #include "RenderHud.au3"
 #include "RenderStaffRoom.au3"
 #include "RenderTeacher.au3"
@@ -771,7 +802,11 @@ Func Engine_CreateState()
     $tState[$ENGINE_FPS_WATCHDOG_ACTIVE] = False
     $tState[$ENGINE_HOVER_STUDENT] = -1
     $tState[$ENGINE_DETAIL_STUDENT] = -1
-    $tState[$ENGINE_HUD_TOP] = $tState[$ENGINE_LOGICAL_HEIGHT] - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE)
+    $tState[$ENGINE_GAME_VIEW_X] = 0
+    $tState[$ENGINE_GAME_VIEW_Y] = 0
+    $tState[$ENGINE_GAME_VIEW_WIDTH] = $GAME_VIEW_WIDTH
+    $tState[$ENGINE_GAME_VIEW_HEIGHT] = $GAME_VIEW_HEIGHT
+    $tState[$ENGINE_HUD_TOP] = $GAME_VIEW_HEIGHT - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE)
     $tState[$ENGINE_WORLD_VIEW_HEIGHT] = Int(($tState[$ENGINE_HUD_TOP] + 20) / $WORLD_RENDER_SCALE)
     $tState[$ENGINE_HUD_PRESENT_X] = 0
     $tState[$ENGINE_HUD_PRESENT_Y] = $tState[$ENGINE_WINDOW_HEIGHT] - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE * $tState[$ENGINE_DISPLAY_SCALE])
@@ -840,6 +875,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_GLOW_ACTIVE] = False
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 10
+    $tState[$SCENE_CLASS_DIFFICULTY] = 1
     $tState[$SCENE_BONAPARTE_ALT_HEAD] = False
     $tState[$SCENE_SKULLY_FLIP] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON] = False
@@ -896,6 +932,17 @@ EndFunc
 
 Func Scene_IsStaffRoom()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func Scene_GetClassDifficulty()
+    Local $iDifficulty = Int($g_tScene[$SCENE_CLASS_DIFFICULTY])
+    If $iDifficulty < 1 Then
+        Return 1
+    EndIf
+    If $iDifficulty > 4 Then
+        Return 4
+    EndIf
+    Return $iDifficulty
 EndFunc
 
 Func Scene_ProcessTurnAdvance($iTurnCount)
@@ -1532,6 +1579,7 @@ Func Render_CreateTargets()
         _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_STATIC_GFX], $TEXT_RENDER_HINT)
     EndIf
 
+    Render_CreateGameViewTarget()
     Render_CreateHudCache()
     Render_DisposeStaffRoomChronoTextCache()
 
@@ -1549,6 +1597,38 @@ Func Render_CreateTargets()
         $g_hDigitalFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     EndIf
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
+EndFunc
+
+Func Render_CreateGameViewTarget()
+    Render_DisposeGameViewTarget()
+
+    $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = _GDIPlus_BitmapCreateFromScan0($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    If $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = 0 Then
+        Return
+    EndIf
+
+    $g_tEngine[$ENGINE_GAME_VIEW_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_GAME_VIEW_BITMAP])
+    If $g_tEngine[$ENGINE_GAME_VIEW_GFX] = 0 Then
+        _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_GAME_VIEW_BITMAP])
+        $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = 0
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_GAME_VIEW_GFX], 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_GAME_VIEW_GFX], 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_GAME_VIEW_GFX], 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_GAME_VIEW_GFX], $TEXT_RENDER_HINT)
+EndFunc
+
+Func Render_DisposeGameViewTarget()
+    If $g_tEngine[$ENGINE_GAME_VIEW_GFX] <> 0 Then
+        _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_GAME_VIEW_GFX])
+    EndIf
+    If $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] <> 0 Then
+        _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_GAME_VIEW_BITMAP])
+    EndIf
+    $g_tEngine[$ENGINE_GAME_VIEW_GFX] = 0
+    $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = 0
 EndFunc
 
 Func Render_CreateHudCache()
@@ -1979,6 +2059,21 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_SKILL_OFFCLASS_MALADIE] = Render_LoadImage("assets/images/skills/off_class/maladie.png")
     $g_aAssets[$ASSET_SCREEN_1] = Render_LoadImage("assets/images/gfx/screen-1.png")
     $g_aAssets[$ASSET_SCREEN_2] = Render_LoadImage("assets/images/gfx/screen-2.png")
+    $g_aAssets[$ASSET_WWW_BG] = Render_LoadImage("assets/images/www/bg.png")
+    $g_aAssets[$ASSET_WWW_BG_TOP_LEFT] = Render_LoadImage("assets/images/www/bg_top_left.png")
+    $g_aAssets[$ASSET_WWW_BG_TOP_RIGHT] = Render_LoadImage("assets/images/www/bg_top_right.png")
+    $g_aAssets[$ASSET_WWW_PAPER] = Render_LoadImage("assets/images/www/paper.png")
+    $g_aAssets[$ASSET_WWW_FRAME_2] = Render_LoadImage("assets/images/www/frame2.png")
+    $g_aAssets[$ASSET_WWW_TIMELINE_NAV] = Render_LoadImage("assets/images/www/timeline_nav.png")
+    For $i = 0 To 8
+        $g_aAssets[$ASSET_WWW_GRADE_1 + $i] = Render_LoadImage("assets/images/www/grades/grade" & ($i + 1) & ".png")
+    Next
+    $g_aAssets[$ASSET_WWW_ICON_JAMES_HEAD] = Render_LoadImage("assets/images/www/icons/james_poc_head.png")
+    $g_aAssets[$ASSET_WWW_ICON_PLUS] = Render_LoadImage("assets/images/www/icons/plus.png")
+    $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] = Render_LoadImage("assets/images/www/icons/small_xp.png")
+    For $i = 0 To 3
+        $g_aAssets[$ASSET_WWW_ICON_DIFF_1 + $i] = Render_LoadImage("assets/images/www/icons/diff" & ($i + 1) & ".png")
+    Next
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
@@ -3687,11 +3782,18 @@ Func Input_Handle()
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
-        $g_tEngine[$ENGINE_MOUSE_X] = Int($aCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
-        $g_tEngine[$ENGINE_MOUSE_Y] = Int($aCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
+        Local $iUiMouseX = Int($aCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
+        Local $iUiMouseY = Int($aCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
+        Local $iGameMouseX = $iUiMouseX
+        Local $iGameMouseY = $iUiMouseY
+        Local $bMouseInGameView = RenderOutGameUi_ScreenToGamePoint($iUiMouseX, $iUiMouseY, $iGameMouseX, $iGameMouseY)
+        $g_tEngine[$ENGINE_MOUSE_X] = ($bMouseInGameView ? $iGameMouseX : $iUiMouseX)
+        $g_tEngine[$ENGINE_MOUSE_Y] = ($bMouseInGameView ? $iGameMouseY : $iUiMouseY)
         If $g_bSceneZoneDebugEnabled Then
-            $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
-            $g_iSceneZoneDebugCursorY = Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y])
+            If $bMouseInGameView Then
+                $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
+                $g_iSceneZoneDebugCursorY = Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y])
+            EndIf
         EndIf
         Local $bLeftDown = ($aCursor[2] <> 0)
         Local $bLeftPressed = ($bLeftDown And Not $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN])
@@ -3711,17 +3813,30 @@ Func Input_Handle()
             $g_tScene[$SCENE_SELECTION_MODE] = 0
         EndIf
 
-        Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+        If $bMouseInGameView Then
+            Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+        Else
+            $g_iHudHoverType = $HUD_SLOT_NONE
+            $g_iHudHoverIndex = -1
+            $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+        EndIf
 
         If $g_bSceneZoneDebugEnabled Then
-            If $bLeftPressed Then
+            If $bLeftPressed And $bMouseInGameView Then
                 SceneZoneDebug_SelectHoveredAsset()
             EndIf
             $bEnterDown = $bEnterNow
             Return
         EndIf
 
-        If Scene_IsSchool() Then
+        If Not $bMouseInGameView Then
+            If $bLeftPressed Then
+                RenderOutGameUi_HandleLeftClick($iUiMouseX, $iUiMouseY)
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            ElseIf $bRightPressed Then
+                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+            EndIf
+        ElseIf Scene_IsSchool() Then
             $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
 
             If $bLeftPressed Then
@@ -5748,7 +5863,11 @@ EndFunc
 Func Camera_Update()
     Local $iBaseTargetX = 0
     Local $iBaseTargetY = 0
-    Local $iMaxCameraX = $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE)
+    Local $iViewWidth = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
+    If $iViewWidth <= 0 Then
+        $iViewWidth = $GAME_VIEW_WIDTH
+    EndIf
+    Local $iMaxCameraX = $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($iViewWidth / $WORLD_RENDER_SCALE)
     Local $iMaxCameraY = $g_tCamera[$CAMERA_WORLD_HEIGHT] - $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT]
 
     If $iMaxCameraX < 0 Then
@@ -5763,7 +5882,7 @@ Func Camera_Update()
         $iBaseTargetX = $g_tScene[$SCENE_PROF_X] - 70
         $iBaseTargetY = $g_tScene[$SCENE_PROF_Y] - 65
     Else
-        $iBaseTargetX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE) / 2) + 12
+        $iBaseTargetX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($iViewWidth / $WORLD_RENDER_SCALE) / 2) + 12
         $iBaseTargetY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
     EndIf
 
@@ -5803,9 +5922,9 @@ Func Render_Frame()
     Local $timer = TimerInit()
     Local $txt = ""
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
-    Render_DrawScene()
-    Render_DrawHud()
-    Render_DrawOverlays()
+    RenderOutGameUi_UpdateLayout()
+    RenderOutGameUi_Draw()
+    RenderOutGameUi_DrawGameView()
     Render_DrawFpsWatchdog()
     Render_Present()
     Show_Fps()
@@ -6812,6 +6931,8 @@ Func Game_Shutdown()
     Render_DisposeHudCache()
     Render_DisposeHoverCardCache()
     Render_DisposeDetailOverlayCache()
+    Render_DisposeGameViewTarget()
+    RenderOutGameUi_DisposeCache()
     Render_DisposeHudEffectCaches()
     Render_DisposeTeacherGlowCache()
     Render_DisposeRoomPlanOtherCorridor1Cache()

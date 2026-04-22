@@ -47,11 +47,14 @@ Func Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
 EndFunc
 
 Func Render_DrawBlurredBackdrop($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $g_tEngine[$ENGINE_LOGICAL_BITMAP] = 0 Then
-        Return
+    Local $hSourceBitmap = 0
+
+    If $g_tEngine[$ENGINE_LOGICAL_GFX] = $g_tEngine[$ENGINE_GAME_VIEW_GFX] And $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] <> 0 Then
+        $hSourceBitmap = _GDIPlus_BitmapCloneArea($g_tEngine[$ENGINE_GAME_VIEW_BITMAP], 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $GDIP_PXF32ARGB)
+    ElseIf $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
+        $hSourceBitmap = _GDIPlus_BitmapCreateFromHBITMAP($g_tEngine[$ENGINE_LOGICAL_BITMAP])
     EndIf
 
-    Local $hSourceBitmap = _GDIPlus_BitmapCreateFromHBITMAP($g_tEngine[$ENGINE_LOGICAL_BITMAP])
     If $hSourceBitmap = 0 Then
         Return
     EndIf
