@@ -1494,8 +1494,6 @@ Func Game_Init()
     Render_PrewarmTeacherGlowCache()
     If Save_LoadGame() Then
         Game_FinalizeLoadedState()
-    Else
-        Scene_BuildClassroom()
     EndIf
     If Not Mission_HasActive() Then
         If Not Save_LoadMissionOffers() Then
@@ -3399,15 +3397,31 @@ Func Scene_GenerateTables()
     ReDim $g_aTables[0][$TABLE_MAX]
     Scene_InvalidateTableLayoutCache()
     Local $aSeatMask[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
-    Scene_GenerateSeatMask($aSeatMask)
+    Local $iRequiredSeats = Scene_GetRequiredStudentCount()
 
-    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
-        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
-            If $aSeatMask[$iRow][$iCol] Then
-                Scene_AddTableFixed($iRow, $iCol)
-            EndIf
+    For $iTry = 0 To 24
+        ReDim $g_aTables[0][$TABLE_MAX]
+        Scene_GenerateSeatMask($aSeatMask)
+
+        For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+            For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+                If $aSeatMask[$iRow][$iCol] Then
+                    Scene_AddTableFixed($iRow, $iCol)
+                EndIf
+            Next
         Next
+
+        If UBound($g_aTables) >= $iRequiredSeats Then
+            Return
+        EndIf
     Next
+EndFunc
+
+Func Scene_GetRequiredStudentCount()
+    If Mission_HasActive() And UBound($g_aMissionStudents) > 0 Then
+        Return UBound($g_aMissionStudents)
+    EndIf
+    Return 0
 EndFunc
 
 Func Scene_GenerateSeatMask(ByRef $aSeatMask)
@@ -3507,11 +3521,15 @@ Func Scene_AddTableFixed($iRow, $iCol)
 EndFunc
 
 Func Scene_GenerateStudents()
+    Local $bUseMissionStudents = (Mission_HasActive() And UBound($g_aMissionStudents) > 0)
     Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
+    If $bUseMissionStudents Then
+        $iStudentCount = UBound($g_aMissionStudents)
+    EndIf
     If $iStudentCount > UBound($g_aTables) Then
         $iStudentCount = UBound($g_aTables)
     EndIf
-    If $iStudentCount > 8 Then
+    If Not $bUseMissionStudents And $iStudentCount > 8 Then
         $iStudentCount = 8
     EndIf
     If $iStudentCount > UBound($g_aStudentFirstNames) Then
@@ -3529,9 +3547,16 @@ Func Scene_GenerateStudents()
     Local $aFirstNamePool[0]
     Local $aLastNamePool[0]
     Local $aCharacterIndexPool[0]
-    Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
     Data_BuildShuffledNamePool($g_aStudentLastNames, $aLastNamePool)
-    Data_BuildAvailableCharacterIndexPool(Int($g_tScene[$SCENE_PROF_LEVEL]), $aCharacterIndexPool)
+    If $bUseMissionStudents Then
+        ReDim $aFirstNamePool[$iStudentCount]
+        For $i = 0 To $iStudentCount - 1
+            $aFirstNamePool[$i] = String($g_aMissionStudents[$i][$MISSION_STUDENT_FIRST_NAME])
+        Next
+    Else
+        Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
+        Data_BuildAvailableCharacterIndexPool(Int($g_tScene[$SCENE_PROF_LEVEL]), $aCharacterIndexPool)
+    EndIf
 
     Local $aSeatOrder[UBound($g_aTables)]
     For $i = 0 To UBound($aSeatOrder) - 1
@@ -3545,13 +3570,18 @@ Func Scene_GenerateStudents()
     Next
 
     For $i = 0 To $iStudentCount - 1
-        Local $iCharIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool)
         Local $iSeatIndex = $aSeatOrder[$i]
 
         $g_aStudents[$i][$STUDENT_NAME] = $aFirstNamePool[$i]
         $g_aStudents[$i][$STUDENT_LAST_NAME] = $aLastNamePool[$i]
-        $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
-        $g_aStudents[$i][$STUDENT_GRADE] = Data_GetRandomBaseGrade()
+        If $bUseMissionStudents Then
+            $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID])
+            $g_aStudents[$i][$STUDENT_GRADE] = Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE])
+        Else
+            Local $iCharIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool)
+            $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
+            $g_aStudents[$i][$STUDENT_GRADE] = Data_GetRandomBaseGrade()
+        EndIf
         $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
         $g_aStudents[$i][$STUDENT_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
         $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
@@ -3579,7 +3609,9 @@ Func Scene_GenerateStudents()
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
     Next
-    Mission_SyncStudentsFromClass()
+    If Not $bUseMissionStudents Then
+        Mission_SyncStudentsFromClass()
+    EndIf
 EndFunc
 
 Func Scene_AssignRandomStudentStates($iStudent)

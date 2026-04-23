@@ -949,6 +949,9 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         If $iH <= 0 Then ContinueLoop
         If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
             If Save_AcceptMissionOffer($iOffer) Then
+                ; Rebuild the playable classroom immediately from the accepted offer.
+                Scene_BuildClassroom()
+                Save_SaveClassroomState()
                 $g_iOutUiMissionChoiceScrollY = 0
                 $g_iOutUiMissionChoiceMaxScrollY = 0
                 $g_tScene[$SCENE_CLASS_DIFFICULTY] = Mission_GetDifficulty()
