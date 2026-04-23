@@ -3696,6 +3696,27 @@ Func Debug_AddRandomStudentStateByType($iStudent, $iStateType)
     Return True
 EndFunc
 
+Func Debug_CycleStudentCharacter($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If UBound($g_aCharacters) = 0 Then
+        Return False
+    EndIf
+
+    Local $iCurrentCharacterId = Int($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
+    Local $iCharacterIndex = Data_GetCharacterIndexById($iCurrentCharacterId)
+    If $iCharacterIndex < 0 Then
+        $iCharacterIndex = -1
+    EndIf
+
+    Local $iNextIndex = Mod($iCharacterIndex + 1, UBound($g_aCharacters))
+    $g_aStudents[$iStudent][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iNextIndex][$CHARACTER_DEF_ID])
+    Student_InvalidateStatusVisuals($iStudent)
+    Skills_InvalidateVisibilityCache()
+    Return True
+EndFunc
+
 Func Debug_HandleDetailOverlayClick($iMouseX, $iMouseY)
     If Not Skills_IsDebugRandomHandEnabled() Then
         Return False
@@ -3726,6 +3747,9 @@ Func Debug_HandleDetailOverlayClick($iMouseX, $iMouseY)
     EndIf
     If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_GRADE, $iMouseX, $iMouseY) Then
         Return Debug_AddRandomStudentStateByType($iStudent, 1)
+    EndIf
+    If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_CHARACTER, $iMouseX, $iMouseY) Then
+        Return Debug_CycleStudentCharacter($iStudent)
     EndIf
     If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iMouseX, $iMouseY) Then
         Return Debug_AddRandomStudentStateByType($iStudent, -1)

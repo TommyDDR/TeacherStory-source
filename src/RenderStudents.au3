@@ -1,9 +1,10 @@
 Global Const $DETAIL_DEBUG_HIT_NAME = 0
 Global Const $DETAIL_DEBUG_HIT_GRADE = 1
-Global Const $DETAIL_DEBUG_HIT_LIFE = 2
-Global Const $DETAIL_DEBUG_HIT_BOREDOM = 3
-Global Const $DETAIL_DEBUG_HIT_SPECIAL = 4
-Global Const $DETAIL_DEBUG_HIT_MAX = 5
+Global Const $DETAIL_DEBUG_HIT_CHARACTER = 2
+Global Const $DETAIL_DEBUG_HIT_LIFE = 3
+Global Const $DETAIL_DEBUG_HIT_BOREDOM = 4
+Global Const $DETAIL_DEBUG_HIT_SPECIAL = 5
+Global Const $DETAIL_DEBUG_HIT_MAX = 6
 Global $g_iDetailDebugHitStudent = -1
 Global $g_aDetailDebugHitRects[$DETAIL_DEBUG_HIT_MAX][4]
 Global $g_aDetailDebugStateHitRects[0][5]
@@ -985,6 +986,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $iGaugeY = 0
     Local $iContentY = 120
     Local $sCharacterLabel = "Caractère :"
+    Local $sCharacterValue = Data_GetStudentCharacterName($iStudent)
     Local $sLifeLabel = "Bêtise :"
     Local $sBoredomLabel = "Ennui :"
     Local $sBoredomValue = "--"
@@ -1013,7 +1015,8 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_GRADE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $FONT_MEDIUM) + 8, 18)
     $iY += 20
     Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
-    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentCharacterName($iStudent), $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
+    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterValue, $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_CHARACTER, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel & $sCharacterValue, $FONT_MEDIUM) + 8, 18)
     $iY += 16
     Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
