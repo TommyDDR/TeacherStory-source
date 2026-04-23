@@ -77,6 +77,7 @@ Global $g_iOutUiSendStudentX = 0
 Global $g_iOutUiSendStudentY = 0
 Global $g_iOutUiSendStudentW = 0
 Global $g_iOutUiSendStudentH = 0
+Global $g_iOutUiHoveredStudent = -1
 Global $g_aOutUiCaches[$OUT_UI_CACHE_MAX][$OUT_UI_CACHE_FIELD_MAX]
 Global $g_aOutUiMissionOfferHitRects[0][4]
 Global $g_iOutUiMissionChoiceScrollY = 0
@@ -1045,6 +1046,38 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
     EndIf
 
     Return True
+EndFunc
+
+Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
+    If Mission_ShouldChooseOffer() Or Not Scene_IsSchool() Then
+        $g_iOutUiHoveredStudent = -1
+        Return
+    EndIf
+
+    $g_iOutUiHoveredStudent = RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
+EndFunc
+
+Func RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
+    Local $iRows = RenderOutGameUi_GetDisplayedStudentRows()
+    If $iRows <= 0 Then
+        Return -1
+    EndIf
+
+    Local $iRowX = $OUT_UI_LEFT_X
+    Local $iRowRightX = $OUT_UI_LEFT_X + $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
+    Local $iRowY = RenderOutGameUi_GetClassListY() + 26 + 20
+    Local $iRowHeight = 18
+    Local $iRowPitch = 21
+
+    For $iStudent = 0 To $iRows - 1
+        If $iMouseX >= $iRowX And $iMouseX <= $iRowRightX And _
+                $iMouseY >= $iRowY And $iMouseY <= ($iRowY + $iRowHeight) Then
+            Return $iStudent
+        EndIf
+        $iRowY += $iRowPitch
+    Next
+
+    Return -1
 EndFunc
 
 Func RenderOutGameUi_TileAsset($hGraphics, $iAsset, $iX, $iY, $iW, $iH)

@@ -16,7 +16,7 @@ Opt("GUIOnEventMode", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
+Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -377,6 +377,7 @@ Global Enum _
     $ASSET_LIFE_ENNUI_SMALL1, _
     $ASSET_LIFE_ENNUI_BIG, _
     $ASSET_MOUSE, _
+    $ASSET_ARROW, _
     $ASSET_ETATS, _
     $ASSET_SELECTION, _
     $ASSET_SELECTION_ACTIVE, _
@@ -522,6 +523,8 @@ Global Const $TEACHER_ACTION_PHASE_HOLD = 2
 Global Const $TEACHER_ACTION_PHASE_MOVE_TO_EXIT = 3
 Global Const $TEACHER_ACTION_PHASE_FADE_OUT = 4
 Global Const $TEACHER_ACTION_PHASE_POST_EXIT_WAIT = 5
+Global Const $OUT_UI_HOVER_ARROW_AMPLITUDE = 6
+Global Const $OUT_UI_HOVER_ARROW_PERIOD_MS = 900
 
 Global $g_tEngine = Engine_CreateState()
 Global $g_tCamera = Camera_CreateState()
@@ -540,6 +543,7 @@ Global $g_hSmallFontFamily = 0
 Global $g_hSmallFontCollection = 0
 Global $g_hDigitalFontCollection = 0
 Global $g_hDigitalFontFamily = 0
+Global $g_fOutUiHoverArrowAnimMs = 0
 Global $g_hStringFormat = 0
 Global $g_aFonts[65]
 Global $g_aBigFonts[65]
@@ -2048,6 +2052,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_LIFE_ENNUI_SMALL1] = Render_LoadImage("assets/images/gfx/lifeEnnui_small1.png")
     $g_aAssets[$ASSET_LIFE_ENNUI_BIG] = Render_LoadImage("assets/images/gfx/lifeEnnui_big.png")
     $g_aAssets[$ASSET_MOUSE] = Render_LoadImage("assets/images/gfx/mouse.png")
+    $g_aAssets[$ASSET_ARROW] = Render_LoadImage("assets/images/gfx/arrow.png")
     $g_aAssets[$ASSET_ETATS] = Render_LoadImage("assets/images/gfx/etats.png")
     $g_aAssets[$ASSET_SELECTION] = Render_LoadImage("assets/images/gfx/selection.png")
     $g_aAssets[$ASSET_SELECTION_ACTIVE] = Render_LoadImage("assets/images/gfx/selection2.png")
@@ -3988,10 +3993,15 @@ Func Input_Handle()
 
         If $bMouseInGameView Then
             Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            If Scene_IsSchool() Then
+                $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            EndIf
+            $g_iOutUiHoveredStudent = -1
         Else
             $g_iHudHoverType = $HUD_SLOT_NONE
             $g_iHudHoverIndex = -1
-            $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+            RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
+            $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
         EndIf
 
         If $g_bSceneZoneDebugEnabled Then
@@ -4007,11 +4017,13 @@ Func Input_Handle()
                 RenderOutGameUi_HandleLeftClick($iUiMouseX, $iUiMouseY)
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
             ElseIf $bRightPressed Then
-                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
+                Else
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                EndIf
             EndIf
         ElseIf Scene_IsSchool() Then
-            $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-
             If $bLeftPressed Then
                 If Debug_HandleDetailOverlayClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     ; Keep the detail overlay open while tweaking values in debug mode.
@@ -4035,6 +4047,7 @@ Func Input_Handle()
             EndIf
         Else
             $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+            $g_iOutUiHoveredStudent = -1
             If $bLeftPressed Then
                 If Not Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
@@ -4050,6 +4063,7 @@ Func Input_Handle()
         $g_iHudHoverType = $HUD_SLOT_NONE
         $g_iHudHoverIndex = -1
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+        $g_iOutUiHoveredStudent = -1
         $bEnterDown = $bEnterNow
     EndIf
 EndFunc
@@ -4727,11 +4741,24 @@ Func Game_Update()
     Teacher_UpdateHpChanges()
     Particles_Update()
     Shockwaves_Update()
+    RenderOutGameUi_UpdateHoverArrowAnimation()
 
     If Scene_IsSchool() Then
         Student_UpdateLossIcons()
         Student_UpdatePendingDefeatBoredomClears()
         Skills_EnsureTurnHand()
+    EndIf
+EndFunc
+
+Func RenderOutGameUi_UpdateHoverArrowAnimation()
+    If $g_iOutUiHoveredStudent < 0 Then
+        $g_fOutUiHoverArrowAnimMs = 0
+        Return
+    EndIf
+
+    $g_fOutUiHoverArrowAnimMs += $g_tEngine[$ENGINE_DELTA_MS]
+    If $g_fOutUiHoverArrowAnimMs >= ($OUT_UI_HOVER_ARROW_PERIOD_MS * 8) Then
+        $g_fOutUiHoverArrowAnimMs = Mod($g_fOutUiHoverArrowAnimMs, $OUT_UI_HOVER_ARROW_PERIOD_MS)
     EndIf
 EndFunc
 
@@ -6281,6 +6308,7 @@ Func Render_DrawScene()
 
     If Scene_IsSchool() Then
         Render_DrawDepthSortedClassroom()
+        Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
         Render_DrawStudentLossIcons()

@@ -370,6 +370,33 @@ Func Student_GetHeadScreenPoint($iStudent, ByRef $iX, ByRef $iY)
     Return True
 EndFunc
 
+Func Render_DrawOutUiHoveredStudentArrowToGraphics($hGraphics)
+    If $hGraphics = 0 Or $g_iOutUiHoveredStudent < 0 Then
+        Return
+    EndIf
+    If $g_iOutUiHoveredStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+    If $g_aAssets[$ASSET_ARROW] = 0 Then
+        Return
+    EndIf
+
+    Local $iHeadX = 0
+    Local $iHeadY = 0
+    If Not Student_GetHeadScreenPoint($g_iOutUiHoveredStudent, $iHeadX, $iHeadY) Then
+        Return
+    EndIf
+
+    Local $fAngle = (($g_fOutUiHoverArrowAnimMs / $OUT_UI_HOVER_ARROW_PERIOD_MS) * 6.28318530718)
+    Local $iBounceY = Int(((Sin($fAngle) + 1) * 0.5) * Render_ScaledSize($OUT_UI_HOVER_ARROW_AMPLITUDE))
+    Local $iArrowW = Render_GetAssetWidth($ASSET_ARROW) * $WORLD_RENDER_SCALE
+    Local $iArrowH = Render_GetAssetHeight($ASSET_ARROW) * $WORLD_RENDER_SCALE
+    Local $iArrowX = $iHeadX - Int($iArrowW / 2)
+    Local $iArrowY = $iHeadY - $iArrowH - Render_ScaledSize(10) + $iBounceY
+
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_ARROW, $iArrowX, $iArrowY, $WORLD_RENDER_SCALE)
+EndFunc
+
 Func Render_DrawStudent($iIndex)
     Render_DrawStudentLower($iIndex)
     Render_DrawStudentUpper($iIndex)
