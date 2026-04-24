@@ -1154,7 +1154,11 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     Local $iHeaderH = 18
     Local $iAccentH = 18
     Local $iBodyWidth = $iPopupWidth - ($iPadding * 3) - $iIconBoxSize
-    Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBodyText, 9, $iBodyWidth)
+    Local $iBodyTextWidth = $iBodyWidth - ($SMALL_TEXT_PADDING_X * 2)
+    If $iBodyTextWidth < 24 Then
+        $iBodyTextWidth = 24
+    EndIf
+    Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBodyText, 9, $iBodyTextWidth)
     Local $iPopupHeight = $iPadding + $iHeaderH + 8 + $iIconBoxSize + $iPadding
     Local $iPopupX = $iAnchorX - Int($iPopupWidth / 2)
     Local $iPopupY = $iAnchorY - $iPopupHeight - $iPointerH
@@ -1245,7 +1249,7 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     EndIf
 
     RenderOutGameUi_DrawText($hGraphics, $sAccentTitle, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 2, 10, 0xFFF0B326, True, $iBodyWidth, $iAccentH)
-    RenderOutGameUi_DrawText($hGraphics, $sBodyText, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 19, 9, 0xFFF1F1F1, False, $iBodyWidth, $iBodyHeight + 4)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 19, 9, 0xFFF1F1F1, $iBodyTextWidth)
 
     _GDIPlus_BrushDispose($hBrushBorder)
     _GDIPlus_BrushDispose($hBrushPointer)
@@ -1254,23 +1258,7 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
 EndFunc
 
 Func Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
-    If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
-        Return 18
-    EndIf
-
-    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, 1)
-    If $hFont = 0 Then
-        Return 18
-    EndIf
-
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iLayoutWidth, 400)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    _GDIPlus_FontDispose($hFont)
-    If @error Or Not IsArray($aInfo) Then
-        Return 18
-    EndIf
-
-    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+    Return SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
 EndFunc
 
 Func RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)

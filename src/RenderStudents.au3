@@ -1055,7 +1055,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iTextLeft, $iY, 48, 42)
     Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, 0xFFF19B2C)
     $iY += 45
-    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15, 56)
+    Render_DrawInlineTokenizedText($hGraphics, Data_GetStudentSpecialActionDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15)
 
     _GDIPlus_BrushDispose($hBrushLine)
     _GDIPlus_BrushDispose($hBrushPanel)
