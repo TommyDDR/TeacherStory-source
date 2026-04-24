@@ -285,47 +285,6 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
         Return
     EndIf
 
-    If $fDelta > 0 Then
-        Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
-        Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-        Local $iOldTotal = $iOldHp + $iOldBoredom
-        Local $iOldStateMask = Student_GetStateMask($iStudent)
-        Local $tNextGainContext = State_CreateContext(-1, $fDelta, "|knowledge_gain_resolution|")
-        State_ProcessStudentTiming($iStudent, "next_knowledge_gain", $tNextGainContext)
-        $fDelta = Number($tNextGainContext[$STATE_CONTEXT_EVENT_VALUE])
-        If $fDelta = 0 Then
-            Return
-        EndIf
-
-        Local $iKnowledgeResist = State_GetStudentKnowledgeResistFactor($iStudent)
-        If $iKnowledgeResist > 1 Then
-            $fDelta = Round(Number($fDelta) / $iKnowledgeResist, 1)
-            If $fDelta <= 0 Then
-                Return
-            EndIf
-        EndIf
-
-        If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
-            Local $iHpLoss = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
-            Student_AnimateHpLoss($iStudent, $iHpLoss, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
-            If $iOldBoredom > 0 And Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
-                Student_AnimateBoredomShift($iStudent, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]), $iOldHp, Int($g_aStudents[$iStudent][$STUDENT_HP]), $iOldBoredom, $iOldStateMask)
-            EndIf
-            Student_ProcessDamageStateTimings($iStudent, $iHpLoss)
-            If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
-                Student_HandleDefeat($iStudent, $iHpLoss, "", $iOldStateMask)
-            EndIf
-            $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-            $iOldTotal = $g_aStudents[$iStudent][$STUDENT_HP] + $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-        EndIf
-
-        If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
-            Local $iBoredomLoss = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
-            Student_AnimateBoredomLoss($iStudent, $iBoredomLoss, $iOldTotal, $g_aStudents[$iStudent][$STUDENT_HP], $iOldBoredom, $iOldStateMask)
-            Student_ProcessDamageStateTimings($iStudent, $iBoredomLoss)
-        EndIf
-    EndIf
-
     $g_aStudents[$iStudent][$STUDENT_GRADE] = Round((Number($g_aStudents[$iStudent][$STUDENT_GRADE]) + $fDelta) * 10) / 10
     If $g_aStudents[$iStudent][$STUDENT_GRADE] < 0 Then
         $g_aStudents[$iStudent][$STUDENT_GRADE] = 0
@@ -333,10 +292,6 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
         $g_aStudents[$iStudent][$STUDENT_GRADE] = 20
     EndIf
 
-    If $fDelta > 0 Then
-        Local $tGainContext = State_CreateContext(-1, $fDelta, "|knowledge_gain_resolution|")
-        State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tGainContext)
-    EndIf
 EndFunc
 
 Func Student_ApplyCorrectCopiesGradeBonus()
@@ -644,11 +599,39 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, 
         Return 0
     EndIf
 
-    If Not $bBypassStateModifiers Then
+    If $iDelta < 0 And Not $bBypassStateModifiers And State_StudentHasFlag($iStudent, "insensible") Then
+        Return 0
+    EndIf
+
+    If Not $bBypassStateModifiers And $iDelta > 0 Then
         $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
         If $iDelta = 0 Then
             Return 0
         EndIf
+    EndIf
+
+    If $iDelta < 0 And Not $bBypassStateModifiers Then
+        Local $iKnowledgeDamage = Abs(Int($iDelta))
+        Local $tNextGainContext = State_CreateContext(-1, $iKnowledgeDamage, "|knowledge_gain_resolution|")
+        State_ProcessStudentTiming($iStudent, "next_knowledge_gain", $tNextGainContext)
+        $iKnowledgeDamage = Int(Number($tNextGainContext[$STATE_CONTEXT_EVENT_VALUE]))
+        If $iKnowledgeDamage <= 0 Or Not State_IsStudentActive($iStudent) Then
+            Return 0
+        EndIf
+
+        Local $iKnowledgeResist = State_GetStudentKnowledgeResistFactor($iStudent)
+        If $iKnowledgeResist > 1 Then
+            $iKnowledgeDamage = Int(Number($iKnowledgeDamage) / $iKnowledgeResist)
+            If $iKnowledgeDamage <= 0 Then
+                Return 0
+            EndIf
+        EndIf
+
+        State_ApplyPassiveScalarEffects($iStudent, "damage_taken", $iKnowledgeDamage)
+        If $iKnowledgeDamage <= 0 Then
+            Return 0
+        EndIf
+        $iDelta = -Int($iKnowledgeDamage)
     EndIf
 
     Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
@@ -658,19 +641,15 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, 
         Local $iRemainingDamage = Abs(Int($iDelta))
         Local $iBoredomDamage = 0
         Local $iHpDamage = 0
+        Local $bKnowledgeGainProcessed = False
+        Local $iOldTotal = $iOldHp + $iOldBoredom
+        Local $iOldStateMask = Student_GetStateMask($iStudent)
 
         If $iRemainingDamage > 0 And $iOldBoredom > 0 Then
             $iBoredomDamage = $iRemainingDamage
             If $iBoredomDamage > $iOldBoredom Then
                 $iBoredomDamage = $iOldBoredom
             EndIf
-            Local $iFollowupHpLoss = $iRemainingDamage - $iBoredomDamage
-            If $iFollowupHpLoss > $iOldHp Then
-                $iFollowupHpLoss = $iOldHp
-            ElseIf $iFollowupHpLoss < 0 Then
-                $iFollowupHpLoss = 0
-            EndIf
-            Student_ApplyBoredomDelta($iStudent, -$iBoredomDamage, True, $iFollowupHpLoss)
             $iRemainingDamage -= $iBoredomDamage
         EndIf
 
@@ -679,14 +658,51 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, 
             If $iHpDamage > $iOldHp Then
                 $iHpDamage = $iOldHp
             EndIf
+            If Not $bBypassStateModifiers Then
+                Local $tGainContext = State_CreateContext(-1, $iBoredomDamage + $iHpDamage, "|knowledge_gain_resolution|")
+                State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tGainContext)
+                $bKnowledgeGainProcessed = True
+            EndIf
+        EndIf
+
+        Local $iAppliedDamage = $iBoredomDamage + $iHpDamage
+        If $iAppliedDamage > 0 And Not $bBypassStateModifiers And Not $bKnowledgeGainProcessed Then
+            Local $tPostGainContext = State_CreateContext(-1, $iAppliedDamage, "|knowledge_gain_resolution|")
+            State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tPostGainContext)
+        EndIf
+
+        If $iBoredomDamage > 0 Then
+            $g_aStudents[$iStudent][$STUDENT_BOREDOM] -= $iBoredomDamage
+            If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
+                $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
+            EndIf
+            Student_AnimateBoredomLoss($iStudent, $iBoredomDamage, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iHpDamage)
+        EndIf
+
+        If $iHpDamage > 0 Then
+            $g_aStudents[$iStudent][$STUDENT_HP] -= $iHpDamage
+            If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
+                $g_aStudents[$iStudent][$STUDENT_HP] = 0
+            EndIf
             Local $iHpAnimationDelayMs = 0
             If $iBoredomDamage > 0 Then
                 $iHpAnimationDelayMs = Int(($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 5)
             EndIf
-            Student_ApplyHpDelta($iStudent, -$iHpDamage, True, $sDefeatFlags, $iHpAnimationDelayMs)
+            Student_AnimateHpLoss($iStudent, $iHpDamage, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iHpAnimationDelayMs)
+            If $iOldBoredom > 0 And Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
+                Student_AnimateBoredomShift($iStudent, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]), $iOldHp, Int($g_aStudents[$iStudent][$STUDENT_HP]), $iOldBoredom, $iOldStateMask)
+            EndIf
         EndIf
 
-        Return -($iBoredomDamage + $iHpDamage)
+        If $iAppliedDamage > 0 Then
+            Student_ProcessDamageStateTimings($iStudent, $iAppliedDamage)
+            If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
+                Student_HandleDefeat($iStudent, $iAppliedDamage, $sDefeatFlags, $iOldStateMask)
+            EndIf
+            Student_InvalidateStatusVisuals($iStudent)
+        EndIf
+
+        Return -$iAppliedDamage
     EndIf
 
     Student_ApplyHpDelta($iStudent, $iDelta, True)
@@ -703,17 +719,45 @@ Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False,
         Return 0
     EndIf
 
-    Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
-    Local $iOldTotal = $iOldHp + Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
-    Local $iOldBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
-    Local $iOldStateMask = Student_GetStateMask($iStudent)
+    If $iDelta < 0 And Not $bBypassStateModifiers And State_StudentHasFlag($iStudent, "insensible") Then
+        Return 0
+    EndIf
 
-    If Not $bBypassStateModifiers Then
+    If Not $bBypassStateModifiers And $iDelta > 0 Then
         $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
         If $iDelta = 0 Then
             Return 0
         EndIf
     EndIf
+
+    If $iDelta < 0 And Not $bBypassStateModifiers Then
+        Local $iKnowledgeDamage = Abs(Int($iDelta))
+        Local $tNextGainContext = State_CreateContext(-1, $iKnowledgeDamage, "|knowledge_gain_resolution|")
+        State_ProcessStudentTiming($iStudent, "next_knowledge_gain", $tNextGainContext)
+        $iKnowledgeDamage = Int(Number($tNextGainContext[$STATE_CONTEXT_EVENT_VALUE]))
+        If $iKnowledgeDamage <= 0 Or Not State_IsStudentActive($iStudent) Then
+            Return 0
+        EndIf
+
+        Local $iKnowledgeResist = State_GetStudentKnowledgeResistFactor($iStudent)
+        If $iKnowledgeResist > 1 Then
+            $iKnowledgeDamage = Int(Number($iKnowledgeDamage) / $iKnowledgeResist)
+            If $iKnowledgeDamage <= 0 Then
+                Return 0
+            EndIf
+        EndIf
+
+        State_ApplyPassiveScalarEffects($iStudent, "damage_taken", $iKnowledgeDamage)
+        If $iKnowledgeDamage <= 0 Then
+            Return 0
+        EndIf
+        $iDelta = -Int($iKnowledgeDamage)
+    EndIf
+
+    Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
+    Local $iOldTotal = $iOldHp + Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+    Local $iOldBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+    Local $iOldStateMask = Student_GetStateMask($iStudent)
 
     $g_aStudents[$iStudent][$STUDENT_HP] += $iDelta
     If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
@@ -724,6 +768,10 @@ Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False,
 
     If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
         Local $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
+        If Not $bBypassStateModifiers Then
+            Local $tGainContext = State_CreateContext(-1, $iDamageTaken, "|knowledge_gain_resolution|")
+            State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tGainContext)
+        EndIf
         Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
         If $iOldBoredom > 0 And Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
             Student_AnimateBoredomShift($iStudent, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]), $iOldHp, Int($g_aStudents[$iStudent][$STUDENT_HP]), $iOldBoredom, $iOldStateMask)

@@ -712,6 +712,11 @@ Func State_ApplyEffect(ByRef $tSource, ByRef $tTarget, ByRef $tEffect, ByRef $tC
                 Return ""
             EndIf
 
+            If State_ContextHasFlag($tContext, "knowledge_gain_resolution") And StringLower($tEffect[$STATE_EFFECT_STAT]) = "life" And IsArray($tContext) Then
+                State_ApplyStatOperator($tContext, $STATE_CONTEXT_EVENT_VALUE, $tEffect[$STATE_EFFECT_OPERATOR], $tEffect[$STATE_EFFECT_VALUE])
+                Return ""
+            EndIf
+
             If $tTarget[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT And StringLower($tEffect[$STATE_EFFECT_STAT]) = "life" Then
                 Local $sLifeOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
                 Local $iLifeValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sLifeOperator, $tEffect[$STATE_EFFECT_VALUE])

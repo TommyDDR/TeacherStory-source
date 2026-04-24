@@ -60,6 +60,19 @@ Func State_ScriptBombe(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
             EndIf
             Student_ApplyLifeDelta($iStudentId, -1, False, $sFlags)
             State_RefreshStudentEntity($tEntity)
+
+        Case "on_defeat"
+            If Not State_ContextHasFlag($tContext, "defeated_by_bomb") Then
+                Return
+            EndIf
+
+            Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
+            For $i = 0 To UBound($aNeighbors) - 1
+                If Not State_IsStudentActive($aNeighbors[$i]) Then
+                    ContinueLoop
+                EndIf
+                Student_ApplyLifeDelta($aNeighbors[$i], -2, False, "|defeated_by_bomb|")
+            Next
     EndSwitch
 EndFunc
 

@@ -687,6 +687,8 @@ Global $g_bCourseAssistantTrackTeacherAction = False
 Global $g_iCourseAssistantTeacherActionDefeats = 0
 Global $g_bCourseAssistantNukeBonusPending = False
 Global $g_aCourseAssistantWatchedStudents[0]
+Global $g_bTeacherTwinoidDamageActionActive = False
+Global $g_bTeacherTwinoidDamageActionUsed = False
 Global $g_bTeacherSickLeaveAction = False
 Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_aSelectableWorldGlowAssets[$ASSET_MAX]
@@ -1105,6 +1107,8 @@ Func CourseAssistant_ResetRuntime()
     $g_bCourseAssistantTrackTeacherAction = False
     $g_iCourseAssistantTeacherActionDefeats = 0
     $g_bCourseAssistantNukeBonusPending = False
+    $g_bTeacherTwinoidDamageActionActive = False
+    $g_bTeacherTwinoidDamageActionUsed = False
     ReDim $g_aCourseAssistantWatchedStudents[0]
 EndFunc
 
@@ -1224,9 +1228,17 @@ EndFunc
 Func CourseAssistant_BeginTeacherAction()
     $g_bCourseAssistantTrackTeacherAction = True
     $g_iCourseAssistantTeacherActionDefeats = 0
+    $g_bTeacherTwinoidDamageActionActive = (Scene_IsSchool() And $g_tScene[$SCENE_PROF_GLOW_ACTIVE])
+    $g_bTeacherTwinoidDamageActionUsed = False
 EndFunc
 
 Func CourseAssistant_EndTeacherAction($bActionApplied)
+    If $g_bTeacherTwinoidDamageActionUsed Then
+        $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
+    EndIf
+    $g_bTeacherTwinoidDamageActionActive = False
+    $g_bTeacherTwinoidDamageActionUsed = False
+
     If Not $g_bCourseAssistantTrackTeacherAction Then
         Return
     EndIf
@@ -1272,7 +1284,19 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
     If $iDamage <= 0 Then
         Return 0
     EndIf
-    If Not Scene_IsSchool() Or Not CourseAssistant_HasActiveAssistant() Then
+    If Not Scene_IsSchool() Then
+        Return $iDamage
+    EndIf
+
+    If $g_bTeacherTwinoidDamageActionActive Then
+        $iDamage += 2
+        If Not $g_bTeacherTwinoidDamageActionUsed Then
+            $g_bTeacherTwinoidDamageActionUsed = True
+            Teacher_ShowFloatingText("TWINOIDE +2", 0xFFFFF0A6)
+        EndIf
+    EndIf
+
+    If Not CourseAssistant_HasActiveAssistant() Then
         Return $iDamage
     EndIf
 

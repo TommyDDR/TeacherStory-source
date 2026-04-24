@@ -36,6 +36,8 @@ Global $g_iProfSkillTempBonus = 0
 Global Const $SKILLS_DEBUG_RANDOM_HAND_PAGE_SIZE = 10
 Global $g_bSkillsDebugRandomHandEnabled = False
 Global $g_iSkillsDebugRandomHandPage = 0
+Global Const $SKILLS_STATE_SLEEPING = 0
+Global Const $SKILLS_FAVORITE_BELL_ID = 56
 
 Func Skills_LoadCache()
     Local $aSkillRows[0][$SKILL_DEF_MAX]
@@ -296,6 +298,55 @@ Func Skills_IsStudentClickTargetRequired($iSkillId)
             Skills_IsRowTargetRequired($iSkillId) Or Skills_IsColumnTargetRequired($iSkillId))
 EndFunc
 
+Func Skills_IsFavoriteGrantedActionSkill($iSkillId)
+    For $i = 0 To UBound($g_aSkillAvailFavoriteActions) - 1
+        If Int($g_aSkillAvailFavoriteActions[$i]) = Int($iSkillId) Then
+            Return True
+        EndIf
+    Next
+
+    Local $sAssetPath = StringLower(String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_PATH, "")))
+    Return (StringLeft($sAssetPath, 23) = "images/skills/chouchou/")
+EndFunc
+
+Func Skills_IsFavoriteBellAction($iSkillId)
+    Return (Int($iSkillId) = $SKILLS_FAVORITE_BELL_ID)
+EndFunc
+
+Func Skills_IsSleepingStudent($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    Return (State_FindActiveStateIndex($iStudent, $SKILLS_STATE_SLEEPING) >= 0)
+EndFunc
+
+Func Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent)
+    If Not Skills_IsFavoriteGrantedActionSkill($iSkillId) Then
+        Return False
+    EndIf
+    If Skills_IsFavoriteBellAction($iSkillId) Then
+        Return False
+    EndIf
+    Return Skills_IsSleepingStudent($iStudent)
+EndFunc
+
+Func Skills_FilterFavoriteSleepingTargets($iSkillId, ByRef $aTargetStudents)
+    If Not Skills_IsFavoriteGrantedActionSkill($iSkillId) Or Skills_IsFavoriteBellAction($iSkillId) Then
+        Return (UBound($aTargetStudents) > 0)
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($aTargetStudents) - 1
+        If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $aTargetStudents[$i]) Then
+            ContinueLoop
+        EndIf
+        $aTargetStudents[$iWrite] = $aTargetStudents[$i]
+        $iWrite += 1
+    Next
+    ReDim $aTargetStudents[$iWrite]
+    Return ($iWrite > 0)
+EndFunc
+
 Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
     If Not Skills_IsStudentClickTargetRequired($iSkillId) Then
         Return ($iStudent < 0)
@@ -305,6 +356,9 @@ Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
         Return False
     EndIf
     If Not State_IsStudentActive($iStudent) Then
+        Return False
+    EndIf
+    If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent) Then
         Return False
     EndIf
     If State_StudentHasFlag($iStudent, "untargetable") Then
@@ -361,6 +415,8 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
     If Not Skills_IsTargetStudentValid($iSkillId, $iTargetStudent) Then
         If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iTargetStudent) Then
             $g_sSkillsLastError = "Le chouchou ne peut pas se cibler directement."
+        ElseIf Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iTargetStudent) Then
+            $g_sSkillsLastError = "Un eleve endormi ne peut pas etre cible par cette action de chouchou."
         Else
             $g_sSkillsLastError = "Cible invalide."
         EndIf
@@ -1685,6 +1741,10 @@ Func Skills_ApplyEffectRowForSkillByIndex($iEffectIndex, $iSkillId, $iTargetStud
     If Not Skills_ResolveSelectedTargets($iSkillId, $iTargetStudent, $aTargetStudents) Then
         Return False
     EndIf
+    If Not Skills_FilterFavoriteSleepingTargets($iSkillId, $aTargetStudents) Then
+        $g_sSkillsLastError = "Aucune cible valide."
+        Return False
+    EndIf
 
     Local $bApplied = False
     For $i = 0 To UBound($aTargetStudents) - 1
@@ -1890,6 +1950,8 @@ Func Skills_ApplyEffectRow(ByRef $aEffectRow, $iTargetStudent)
             If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
                 State_RemoveActiveState($iTargetStudent, $iValue)
                 Return True
+            ElseIf $sTarget = "all_students" And ($sStat = "state_id" Or $sStat = "") Then
+                Return Skills_RemoveStateFromAllActiveStudents($iValue)
             EndIf
 
         Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
@@ -1914,6 +1976,7 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
     Local $sOperator = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_OPERATOR]))
     Local $iValue = Int($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_VALUE])
     Local $sExtra = String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_EXTRA])
+    Local $iSkillId = Int($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_SKILL_ID])
 
     Switch $sEffectType
         Case "stat"
@@ -1923,7 +1986,7 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
                 Case "self"
                     Return Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
                 Case "all_students"
-                    Return Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue)
+                    Return Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSkillId)
             EndSwitch
 
         Case "remove_states_by_type"
@@ -1934,7 +1997,7 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
                 State_RemoveCriticalStates($iTargetStudent)
                 Return True
             ElseIf $sTarget = "all_students" Then
-                Return Skills_RemoveStateTypeFromAllActiveStudents($sStat)
+                Return Skills_RemoveStateTypeFromAllActiveStudents($sStat, $iSkillId)
             EndIf
 
         Case "add_state"
@@ -1942,7 +2005,7 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
                 State_AddActiveState($iTargetStudent, $iValue, -1, Skills_GetEffectDurationOverrideByIndex($iEffectIndex))
                 Return True
             ElseIf $sTarget = "all_students" And ($sStat = "state_id" Or $sStat = "") Then
-                Return Skills_AddStateToAllActiveStudents($iValue, Skills_GetEffectDurationOverrideByIndex($iEffectIndex))
+                Return Skills_AddStateToAllActiveStudents($iValue, Skills_GetEffectDurationOverrideByIndex($iEffectIndex), $iSkillId)
             ElseIf $sTarget = "self" And ($sStat = "state_id" Or $sStat = "") Then
                 State_AddTeacherActiveState($iValue, -1, Skills_GetEffectDurationOverrideByIndex($iEffectIndex))
                 Return True
@@ -1957,17 +2020,20 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
         Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
                 "defeat_neighbors_state", "defeat_grade_bonus", "defeat_xp_bonus", "anchor_life", "clear_negative_then_random_boredom", _
                 "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had"
-            Return Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra)
+            Return Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra, $iSkillId)
     EndSwitch
 
     $g_sSkillsLastError = "Ligne d'effet non supportee."
     Return False
 EndFunc
 
-Func Skills_AddStateToAllActiveStudents($iStateId, $iDurationOverride = -2)
+Func Skills_AddStateToAllActiveStudents($iStateId, $iDurationOverride = -2, $iSourceSkillId = -1)
     Local $bApplied = False
     For $i = 0 To UBound($g_aStudents) - 1
         If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
             ContinueLoop
         EndIf
         State_AddActiveState($i, $iStateId, -1, $iDurationOverride)
@@ -1989,7 +2055,7 @@ Func Skills_GetEffectDurationOverrideByIndex($iEffectIndex)
     Return -2
 EndFunc
 
-Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra = "")
+Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra = "", $iSourceSkillId = -1)
     Switch StringLower(String($sEffectType))
         Case "reroll_hand"
             Skills_RollTurnHand()
@@ -2004,7 +2070,7 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
             EndIf
 
             Local $iHpBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-            Student_ApplyLife2Delta($iTargetStudent, -$iValue)
+            Skills_ApplyTeacherDirectLife2Damage($iTargetStudent, $iValue)
             Local $iHpLost = $iHpBefore - Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
             If $iHpLost > 0 Then
                 Scene_AdjustProfHp($iHpLost)
@@ -2012,7 +2078,7 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
             Return True
 
         Case "advance_to_front"
-            Return Skills_HandleLeaderAction()
+            Return Skills_HandleLeaderAction($iSourceSkillId)
 
         Case "move_forward"
             Return Skills_HandleMoveStudentForward($iTargetStudent)
@@ -2040,7 +2106,7 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
             If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
                 Return False
             EndIf
-            Student_ApplyLifeDelta($iTargetStudent, -$iValue)
+            Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, $iValue)
             Return True
 
         Case "clear_negative_then_random_boredom"
@@ -2048,9 +2114,9 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
 
         Case "negative_life2_else_life"
             If Skills_StudentHasNegativeState($iTargetStudent) Then
-                Student_ApplyLife2Delta($iTargetStudent, -$iValue)
+                Skills_ApplyTeacherDirectLife2Damage($iTargetStudent, $iValue)
             Else
-                Student_ApplyLifeDelta($iTargetStudent, -$iValue)
+                Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, $iValue)
             EndIf
             Return True
 
@@ -2078,10 +2144,13 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
     Return False
 EndFunc
 
-Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue)
+Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSourceSkillId = -1)
     Local $bApplied = False
     For $i = 0 To UBound($g_aStudents) - 1
         If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
             ContinueLoop
         EndIf
         If Skills_ApplyStatEffectToStudent($i, $sStat, $sOperator, $iValue) Then
@@ -2108,10 +2177,28 @@ Func Skills_RemoveStateTypeFromStudent($iStudent, $sStateType)
     Return False
 EndFunc
 
-Func Skills_RemoveStateTypeFromAllActiveStudents($sStateType)
+Func Skills_RemoveStateFromAllActiveStudents($iStateId, $iSourceSkillId = -1)
     Local $bHadTarget = False
     For $i = 0 To UBound($g_aStudents) - 1
         If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
+            ContinueLoop
+        EndIf
+        $bHadTarget = True
+        State_RemoveActiveState($i, $iStateId)
+    Next
+    Return $bHadTarget
+EndFunc
+
+Func Skills_RemoveStateTypeFromAllActiveStudents($sStateType, $iSourceSkillId = -1)
+    Local $bHadTarget = False
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
             ContinueLoop
         EndIf
         $bHadTarget = True
@@ -2124,8 +2211,7 @@ Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
     Switch $sStat
         Case "life"
             If $sOperator = "sub" Then
-                $iValue = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iValue)
-                Student_ApplyLifeDelta($iStudent, -$iValue)
+                Skills_ApplyTeacherDirectLifeDamage($iStudent, $iValue)
                 Return True
             ElseIf $sOperator = "add" Then
                 Student_ApplyLifeDelta($iStudent, $iValue)
@@ -2134,11 +2220,10 @@ Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
 
         Case "life2"
             If $sOperator = "sub" Then
-                $iValue = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iValue)
-                Student_ApplyHpDelta($iStudent, -$iValue)
+                Skills_ApplyTeacherDirectLife2Damage($iStudent, $iValue)
                 Return True
             ElseIf $sOperator = "add" Then
-                Student_ApplyHpDelta($iStudent, $iValue)
+                Student_ApplyLife2Delta($iStudent, $iValue)
                 Return True
             EndIf
 
@@ -2156,6 +2241,26 @@ Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
     EndSwitch
 
     Return False
+EndFunc
+
+Func Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
+    Return CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
+EndFunc
+
+Func Skills_ApplyTeacherDirectLifeDamage($iStudent, $iDamage)
+    Local $iModifiedDamage = Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
+    If $iModifiedDamage <= 0 Then
+        Return 0
+    EndIf
+    Return Student_ApplyLifeDelta($iStudent, -$iModifiedDamage)
+EndFunc
+
+Func Skills_ApplyTeacherDirectLife2Damage($iStudent, $iDamage)
+    Local $iModifiedDamage = Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
+    If $iModifiedDamage <= 0 Then
+        Return 0
+    EndIf
+    Return Student_ApplyLife2Delta($iStudent, -$iModifiedDamage)
 EndFunc
 
 Func Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
@@ -2335,6 +2440,10 @@ EndFunc
 Func Skills_ValidateFavoriteGrantedDirectTarget($iSkillId, $iStudent)
     If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
         $g_sSkillsLastError = "Le chouchou ne peut pas se cibler directement."
+        Return False
+    EndIf
+    If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent) Then
+        $g_sSkillsLastError = "Un eleve endormi ne peut pas etre cible par cette action de chouchou."
         Return False
     EndIf
     Return True
@@ -2750,7 +2859,7 @@ Func Skills_HandleMoveStudentForward($iStudent)
     Return Scene_MoveStudentToTable($iStudent, $iTargetTable)
 EndFunc
 
-Func Skills_HandleLeaderAction()
+Func Skills_HandleLeaderAction($iSourceSkillId = -1)
     Local $iMaxCol = -1
     Local $iMaxRow = -1
     For $i = 0 To UBound($g_aTables) - 1
@@ -2787,6 +2896,9 @@ Func Skills_HandleLeaderAction()
             If $iStudent < 0 Or Not State_IsStudentActive($iStudent) Then
                 ContinueLoop
             EndIf
+            If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $iStudent) Then
+                ContinueLoop
+            EndIf
 
             If Scene_MoveStudentToTable($iStudent, $iTargetTable) Then
                 $bMoved = True
@@ -2809,9 +2921,9 @@ Func Skills_HandleLoudLectureFocusAction($iTargetStudent)
     Local $bApplied = False
     For $i = 0 To UBound($aTargetStudents) - 1
         If $aTargetStudents[$i] = $iTargetStudent Then
-            Student_ApplyLifeDelta($aTargetStudents[$i], -3)
+            Skills_ApplyTeacherDirectLifeDamage($aTargetStudents[$i], 3)
         Else
-            Student_ApplyLifeDelta($aTargetStudents[$i], -2)
+            Skills_ApplyTeacherDirectLifeDamage($aTargetStudents[$i], 2)
         EndIf
         $bApplied = True
     Next
@@ -2897,7 +3009,7 @@ Func Skills_HandleSynergyAction($iTargetStudent)
     EndIf
 
     Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-    Student_ApplyLifeDelta($iTargetStudent, -2)
+    Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, 2)
     If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
         Teacher_AddExperience(1)
     EndIf
@@ -2935,9 +3047,9 @@ Func Skills_HandleSeriousBusinessAction($iTargetStudent)
         EndIf
 
         If Skills_StudentHasNegativeState($iStudent) Then
-            Student_ApplyHpDelta($iStudent, -3)
+            Skills_ApplyTeacherDirectLife2Damage($iStudent, 3)
         Else
-            Student_ApplyLifeDelta($iStudent, -3)
+            Skills_ApplyTeacherDirectLifeDamage($iStudent, 3)
         EndIf
         $bApplied = True
     Next
@@ -2959,12 +3071,13 @@ Func Skills_HandleSacrificeAction($iTargetStudent)
     EndIf
 
     Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    Local $iTraversedBoredom = 3
+    Local $iDamage = Skills_GetTeacherDirectDamageValue($iTargetStudent, 3)
+    Local $iTraversedBoredom = $iDamage
     If $iTraversedBoredom > $iBoredomBefore Then
         $iTraversedBoredom = $iBoredomBefore
     EndIf
 
-    Student_ApplyHpDelta($iTargetStudent, -3)
+    Student_ApplyLife2Delta($iTargetStudent, -$iDamage)
     If $iTraversedBoredom > 0 Then
         Scene_AdjustProfHp($iTraversedBoredom)
     EndIf
@@ -2981,7 +3094,7 @@ Func Skills_HandleCounterAttackAction($iTargetStudent)
         Return False
     EndIf
 
-    Student_ApplyLifeDelta($iTargetStudent, -Int($g_iSkillsLastTeacherDamageAmount) * 2)
+    Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($g_iSkillsLastTeacherDamageAmount) * 2)
     Skills_ClearTeacherDamageMemory()
     Return True
 EndFunc
@@ -2997,7 +3110,7 @@ Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $i
     EndIf
 
     Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-    Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
+    Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($iDamage))
     If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
         Local $aNeighbors = State_GetNeighborStudentIndices($iTargetStudent)
         For $i = 0 To UBound($aNeighbors) - 1
@@ -3021,7 +3134,7 @@ Func Skills_HandleDefeatTriggersGradeBonus($iTargetStudent, $iDamage, $fGradeBon
     EndIf
 
     Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-    Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
+    Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($iDamage))
     If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
         Student_ApplyGradeDelta($iTargetStudent, Number($fGradeBonus))
     EndIf
@@ -3039,7 +3152,7 @@ Func Skills_HandleDefeatTriggersExperienceBonus($iTargetStudent, $iDamage, $iXpB
     EndIf
 
     Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-    Student_ApplyLifeDelta($iTargetStudent, -Int($iDamage))
+    Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($iDamage))
     If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 And $iXpBonus > 0 Then
         Teacher_AddExperience($iXpBonus)
     EndIf

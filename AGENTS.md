@@ -33,6 +33,7 @@ Load from /assets directory.
 ## Database Rule
 - Never add automatic schema migrations for save databases.
 - If a schema changes, handle it by explicit reset/recreation workflow, not by in-code migration at startup.
+- Do not add runtime fallbacks for legacy save schemas. Saves are expected to be deleted/recreated for each new version.
 - No element from the `docs/` directory must appear in code. If the user points to an element in this directory, it is likely meant to be added to the database when it contains data.
 
 ## Output
