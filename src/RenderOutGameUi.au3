@@ -80,6 +80,8 @@ Global $g_iOutUiSendStudentH = 0
 Global $g_iOutUiHoveredStudent = -1
 Global $g_aOutUiCaches[$OUT_UI_CACHE_MAX][$OUT_UI_CACHE_FIELD_MAX]
 Global $g_aOutUiMissionOfferHitRects[0][4]
+Global $g_aOutUiMissionCharacterHoverRects[0][9]
+Global $g_iOutUiHoveredMissionCharacter = -1
 Global $g_iOutUiMissionChoiceScrollY = 0
 Global $g_iOutUiMissionChoiceMaxScrollY = 0
 Global $g_iOutUiTimelineOffsetCells = 0
@@ -120,6 +122,7 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
 
     If Mission_ShouldChooseOffer() Then
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_CHOICE, RenderOutGameUi_BuildMissionChoiceCacheKey())
+        RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         $g_sOutUiDrawKey = $sDrawKey
         Return True
     EndIf
@@ -683,6 +686,7 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     _GDIPlus_BitmapDispose($hPageBitmap)
 
     RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
+    RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
 EndFunc
 
@@ -697,6 +701,18 @@ Func RenderOutGameUi_OffsetMissionOfferHitRects($iOffsetY)
     Next
 EndFunc
 
+Func RenderOutGameUi_OffsetMissionCharacterHoverRects($iOffsetY)
+    For $i = 0 To UBound($g_aOutUiMissionCharacterHoverRects) - 1
+        Local $iY = Int($g_aOutUiMissionCharacterHoverRects[$i][4]) + $iOffsetY
+        Local $iH = Int($g_aOutUiMissionCharacterHoverRects[$i][6])
+        Local $iVisibleY = ($iY < 0 ? 0 : $iY)
+        Local $iVisibleBottom = (($iY + $iH) > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] ? $g_tEngine[$ENGINE_LOGICAL_HEIGHT] : ($iY + $iH))
+        $g_aOutUiMissionCharacterHoverRects[$i][4] = $iVisibleY
+        $g_aOutUiMissionCharacterHoverRects[$i][6] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
+        $g_aOutUiMissionCharacterHoverRects[$i][8] = Int($g_aOutUiMissionCharacterHoverRects[$i][8]) + $iOffsetY
+    Next
+EndFunc
+
 Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     Local $iOfferCount = RenderOutGameUi_GetMissionChoiceOfferCount()
     If $iOfferCount <= 0 Then
@@ -708,6 +724,7 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     Local $iW = $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2)
 
     ReDim $g_aOutUiMissionOfferHitRects[$iOfferCount][4]
+    ReDim $g_aOutUiMissionCharacterHoverRects[0][9]
     RenderOutGameUi_ClampMissionChoiceScroll()
 
     Local $sTitle = "Nouvelle mission !"
@@ -836,6 +853,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentTableY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, 0xFFDCDCF6)
     Local $iStudentNameX = $iStudentsX + 5
     Local $iStudentCharacterX = $iStudentsX + 128
+    Local $iStudentCharacterCenterX = $iStudentCharacterX + Int(104 / 2)
     Local $iStudentGradeRightX = $iStudentsX + $iStudentsW - 5
     RenderOutGameUi_DrawText($hGraphics, "Prenom", $iStudentNameX, $iStudentHeaderTextY, 9, 0xFF258695, True, 110, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
     RenderOutGameUi_DrawText($hGraphics, "Caractere", $iStudentCharacterX, $iStudentHeaderTextY, 9, 0xFF258695, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
@@ -846,14 +864,22 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iTextY = $iStudentTableY + $OUT_UI_MISSION_OFFER_ROW_H
     For $iStudent = 0 To $iStudentRows - 1
         Local $sName = String($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_FIRST_NAME])
-        Local $sCharacter = Data_GetCharacterNameById($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID])
+        Local $iCharacterId = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID])
+        Local $sCharacter = Data_GetCharacterNameById($iCharacterId)
         Local $iGrade = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
         Local $iGradeColor = ($iGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44)
         Local $iRowColor = (Mod($iStudent, 2) = 0 ? 0xFFEAEAFB : 0xFFDCDCF6)
         Local $iStudentTextY = $iTextY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H) / 2)
+        Local $iCharacterTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sCharacter, 8, False)
+        Local $iHelpBoxSize = 11
+        Local $iHelpBoxX = $iStudentCharacterX + $iCharacterTextW + 3
+        Local $iHelpBoxY = $iStudentTextY + 1
         RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iTextY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, $iRowColor)
         RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, 0xFF258695, False, 112, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, 0xFF258695, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, 0xFF258695)
+        RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, 0xFFFFFFFF, True, $iHelpBoxSize, $iHelpBoxSize + 2)
+        RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudent, $iCharacterId, $iStudentCharacterX, $iTextY, ($iHelpBoxX + $iHelpBoxSize) - $iStudentCharacterX, $OUT_UI_MISSION_OFFER_ROW_H, $iStudentCharacterCenterX, $iTextY)
         RenderOutGameUi_DrawTextRight($hGraphics, String($iGrade) & "/20", $iStudentGradeRightX, $iStudentTextY, 8, $iGradeColor, True, 42, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         $iTextY += $OUT_UI_MISSION_OFFER_ROW_H
     Next
@@ -1049,12 +1075,202 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
 EndFunc
 
 Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
-    If Mission_ShouldChooseOffer() Or Not Scene_IsSchool() Then
+    If Mission_ShouldChooseOffer() Then
+        $g_iOutUiHoveredStudent = -1
+        $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
+        Return
+    EndIf
+
+    $g_iOutUiHoveredMissionCharacter = -1
+    If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
         Return
     EndIf
 
     $g_iOutUiHoveredStudent = RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
+EndFunc
+
+Func RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudentIndex, $iCharacterId, $iX, $iY, $iW, $iH, $iCenterX, $iAnchorY)
+    If $iW <= 0 Or $iH <= 0 Then
+        Return
+    EndIf
+
+    Local $iCount = UBound($g_aOutUiMissionCharacterHoverRects)
+    ReDim $g_aOutUiMissionCharacterHoverRects[$iCount + 1][9]
+    $g_aOutUiMissionCharacterHoverRects[$iCount][0] = $iOfferIndex
+    $g_aOutUiMissionCharacterHoverRects[$iCount][1] = $iStudentIndex
+    $g_aOutUiMissionCharacterHoverRects[$iCount][2] = $iCharacterId
+    $g_aOutUiMissionCharacterHoverRects[$iCount][3] = $iX
+    $g_aOutUiMissionCharacterHoverRects[$iCount][4] = $iY
+    $g_aOutUiMissionCharacterHoverRects[$iCount][5] = $iW
+    $g_aOutUiMissionCharacterHoverRects[$iCount][6] = $iH
+    $g_aOutUiMissionCharacterHoverRects[$iCount][7] = $iCenterX
+    $g_aOutUiMissionCharacterHoverRects[$iCount][8] = $iAnchorY
+EndFunc
+
+Func RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aOutUiMissionCharacterHoverRects) - 1
+        Local $iX = Int($g_aOutUiMissionCharacterHoverRects[$i][3])
+        Local $iY = Int($g_aOutUiMissionCharacterHoverRects[$i][4])
+        Local $iW = Int($g_aOutUiMissionCharacterHoverRects[$i][5])
+        Local $iH = Int($g_aOutUiMissionCharacterHoverRects[$i][6])
+        If $iW <= 0 Or $iH <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            Return $i
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
+    If $g_iOutUiHoveredMissionCharacter < 0 Or $g_iOutUiHoveredMissionCharacter >= UBound($g_aOutUiMissionCharacterHoverRects) Then
+        Return
+    EndIf
+
+    Local $iCharacterId = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][2])
+    Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
+    Local $iSkillAsset = Skills_GetSkillAssetById($iSkillId)
+    Local $sCharacterName = Data_GetCharacterNameById($iCharacterId)
+    Local $sSkillName = Data_GetCharacterSpecialActionNameById($iCharacterId)
+    Local $sSkillDesc = Data_GetCharacterSpecialActionDescById($iCharacterId)
+    Local $iAnchorX = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
+    Local $iAnchorY = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
+
+    Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "Caractère", $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
+EndFunc
+
+Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)
+    Local $iPopupWidth = 278
+    Local $iPadding = 7
+    Local $iRadius = 0
+    Local $iPointerW = 14
+    Local $iPointerH = 8
+    Local $iIconBoxSize = 38
+    Local $iContentX = 0
+    Local $iContentY = 0
+    Local $iHeaderH = 18
+    Local $iAccentH = 18
+    Local $iBodyWidth = $iPopupWidth - ($iPadding * 3) - $iIconBoxSize
+    Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBodyText, 9, $iBodyWidth)
+    Local $iPopupHeight = $iPadding + $iHeaderH + 8 + $iIconBoxSize + $iPadding
+    Local $iPopupX = $iAnchorX - Int($iPopupWidth / 2)
+    Local $iPopupY = $iAnchorY - $iPopupHeight - $iPointerH
+    Local $hBrushPopup = Render_CreateSolidBrush(0xFF1F2129)
+    Local $hBrushIcon = Render_CreateSolidBrush(0xFF30120C)
+    Local $hBrushPointer = Render_CreateSolidBrush(0xFF1F2129)
+    Local $hBrushBorder = Render_CreateSolidBrush(0xFF2F333D)
+    Local $hPath = 0
+    Local $hBorderPath = 0
+    Local $hBorderPen = 0
+    Local $bDrawBelow = False
+    Local $iPointerX = 0
+
+    If $iBodyHeight < 18 Then
+        $iBodyHeight = 18
+    EndIf
+    $iPopupHeight = $iPadding + $iHeaderH + 8 + $iAccentH + 4 + $iBodyHeight + $iPadding
+    If $iPopupY < 6 Then
+        $iPopupY = $iAnchorY + 12
+        $bDrawBelow = True
+    EndIf
+    If $iPopupX < 6 Then
+        $iPopupX = 6
+    EndIf
+    If $iPopupX + $iPopupWidth > $g_tEngine[$ENGINE_LOGICAL_WIDTH] - 6 Then
+        $iPopupX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupWidth - 6
+    EndIf
+    $iPointerX = $iAnchorX
+    If $iPointerX < $iPopupX + 10 Then
+        $iPointerX = $iPopupX + 10
+    EndIf
+    If $iPointerX > $iPopupX + $iPopupWidth - 10 Then
+        $iPointerX = $iPopupX + $iPopupWidth - 10
+    EndIf
+
+    Render_DrawBlurredBackdrop($hGraphics, $iPopupX, $iPopupY, $iPopupWidth, $iPopupHeight, $iRadius)
+    Render_FillRoundedRect($hGraphics, $iPopupX, $iPopupY, $iPopupWidth, $iPopupHeight, $iRadius, $hBrushPopup)
+
+    $hPath = _GDIPlus_PathCreate()
+    If $hPath <> 0 Then
+        If $bDrawBelow Then
+            _GDIPlus_PathAddLine($hPath, $iPointerX - Int($iPointerW / 2)-1, $iPopupY + 1, $iPointerX, $iPopupY - $iPointerH)
+            _GDIPlus_PathAddLine($hPath, $iPointerX, $iPopupY - $iPointerH, $iPointerX + Int($iPointerW / 2)+1, $iPopupY + 1)
+        Else
+            _GDIPlus_PathAddLine($hPath, $iPointerX - Int($iPointerW / 2)-1, $iPopupY + $iPopupHeight - 1, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH)
+            _GDIPlus_PathAddLine($hPath, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH, $iPointerX + Int($iPointerW / 2)+1, $iPopupY + $iPopupHeight - 1)
+        EndIf
+        _GDIPlus_PathCloseFigure($hPath)
+        _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrushPointer)
+        _GDIPlus_PathDispose($hPath)
+    EndIf
+
+    $hBorderPen = _GDIPlus_PenCreate(0xFF535463, 1)
+    If $hBorderPen <> 0 Then
+        $hBorderPath = _GDIPlus_PathCreate()
+        If $hBorderPath <> 0 Then
+            If $bDrawBelow Then
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + 2, $iPointerX - Int($iPointerW / 2), $iPopupY + 2)
+                _GDIPlus_PathAddLine($hBorderPath, $iPointerX - Int($iPointerW / 2), $iPopupY + 2, $iPointerX, $iPopupY - $iPointerH + 3)
+                _GDIPlus_PathAddLine($hBorderPath, $iPointerX, $iPopupY - $iPointerH + 3, $iPointerX + Int($iPointerW / 2), $iPopupY + 2)
+                _GDIPlus_PathAddLine($hBorderPath, $iPointerX + Int($iPointerW / 2), $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + 2)
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1)
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + $iPopupHeight - 1)
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + 1)
+            Else
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + 2)
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1)
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1, $iPointerX + Int($iPointerW / 2) - 1, $iPopupY + $iPopupHeight - 1)
+                _GDIPlus_PathAddLine($hBorderPath, $iPointerX + Int($iPointerW / 2) - 1, $iPopupY + $iPopupHeight - 1, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH - 3)
+                _GDIPlus_PathAddLine($hBorderPath, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH - 3, $iPointerX - Int($iPointerW / 2) + 1, $iPopupY + $iPopupHeight - 1)
+                _GDIPlus_PathAddLine($hBorderPath, $iPointerX - Int($iPointerW / 2) + 1, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + $iPopupHeight - 1)
+                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + 1)
+            EndIf
+            _GDIPlus_GraphicsDrawPath($hGraphics, $hBorderPath, $hBorderPen)
+            _GDIPlus_PathDispose($hBorderPath)
+        EndIf
+        _GDIPlus_PenDispose($hBorderPen)
+    EndIf
+
+    $iContentX = $iPopupX + $iPadding
+    $iContentY = $iPopupY + $iPadding
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderLabel & " : ", $iContentX, $iContentY, 10, 0xFFFFFFFF, True, 110, $iHeaderH)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderValue, $iContentX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderLabel & " : ", 10, True), $iContentY, 10, 0xFFFFFFFF, False, $iPopupWidth - ($iPadding * 2) - 110, $iHeaderH)
+
+    $iContentY += $iHeaderH
+    If $iIconAsset >= 0 Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $iIconAsset, $iContentX + 5, $iContentY + 5, 1)
+    EndIf
+
+    RenderOutGameUi_DrawText($hGraphics, $sAccentTitle, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 2, 10, 0xFFF0B326, True, $iBodyWidth, $iAccentH)
+    RenderOutGameUi_DrawText($hGraphics, $sBodyText, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 19, 9, 0xFFF1F1F1, False, $iBodyWidth, $iBodyHeight + 4)
+
+    _GDIPlus_BrushDispose($hBrushBorder)
+    _GDIPlus_BrushDispose($hBrushPointer)
+    _GDIPlus_BrushDispose($hBrushIcon)
+    _GDIPlus_BrushDispose($hBrushPopup)
+EndFunc
+
+Func Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
+    If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
+        Return 18
+    EndIf
+
+    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, 1)
+    If $hFont = 0 Then
+        Return 18
+    EndIf
+
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iLayoutWidth, 400)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    _GDIPlus_FontDispose($hFont)
+    If @error Or Not IsArray($aInfo) Then
+        Return 18
+    EndIf
+
+    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
 EndFunc
 
 Func RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)

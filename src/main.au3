@@ -3469,6 +3469,22 @@ Func Data_GetCharacterSpecialActionId($iCharacterId)
     Return Int($g_aCharacters[$iIndex][$CHARACTER_DEF_SPECIAL_ACTION])
 EndFunc
 
+Func Data_GetCharacterSpecialActionNameById($iCharacterId)
+    Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
+    If $iSkillId < 0 Then
+        Return ""
+    EndIf
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_NAME, ""))
+EndFunc
+
+Func Data_GetCharacterSpecialActionDescById($iCharacterId)
+    Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
+    If $iSkillId < 0 Then
+        Return ""
+    EndIf
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_DESC, ""))
+EndFunc
+
 Func Data_GetCharacterHostilityById($iCharacterId)
     Local $iIndex = Data_GetCharacterIndexById($iCharacterId)
     If $iIndex < 0 Then

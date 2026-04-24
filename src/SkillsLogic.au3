@@ -2442,6 +2442,13 @@ Func Skills_GetStudentSpecialSkillAsset($iStudent)
     Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
 EndFunc
 
+Func Skills_GetSkillAssetById($iSkillId)
+    If $iSkillId < 0 Then
+        Return -1
+    EndIf
+    Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
+EndFunc
+
 Func Skills_GetFavoriteGrantedSkillId()
     Local $iFavoriteStudent = Skills_GetFavoriteStudentIndex()
     If $iFavoriteStudent < 0 Then
