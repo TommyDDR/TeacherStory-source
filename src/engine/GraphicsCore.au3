@@ -204,6 +204,33 @@ Func Render_CreateFadeImageAttributes($fAlpha)
     Return $hAttributes
 EndFunc
 
+Func Render_CreateBrightnessImageAttributes($fBrightness, $fAlpha = 1)
+    If $fBrightness < 0 Then
+        $fBrightness = 0
+    ElseIf $fBrightness > 1 Then
+        $fBrightness = 1
+    EndIf
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", $fBrightness, 1)
+    DllStructSetData($tMatrix, "m", $fBrightness, 7)
+    DllStructSetData($tMatrix, "m", $fBrightness, 13)
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    DllStructSetData($tMatrix, "m", 1, 25)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
 Func Render_DrawAssetWorld($iAsset, $iWorldX, $iWorldY)
     Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iWorldX, $iWorldY)
 EndFunc

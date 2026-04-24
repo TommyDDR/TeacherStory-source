@@ -300,7 +300,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Render_DrawStudentLower($iStudentIndex)
     EndIf
 
-    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iTableAsset, $iX, $iY - 1)
+    Render_DrawTableTopForStudent($g_tEngine[$ENGINE_LOGICAL_GFX], $iTableAsset, $iX, $iY - 1, $iStudentIndex)
     If $iStudentIndex >= 0 Then
         Render_DrawStudentBagToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + 17, $iY + 9, $iStudentIndex)
         Render_DrawStudentUpper($iStudentIndex)
@@ -330,12 +330,70 @@ Func Render_DrawTablesTopToGraphics($hGraphics)
     For $i = 0 To UBound($g_aTables) - 1
         Local $iX = Scene_GetTableWorldX($i)
         Local $iY = Scene_GetTableWorldY($i)
+        Local $iStudentIndex = $g_aTables[$i][$TABLE_OCCUPANT]
 
-        Render_DrawAssetWorldToGraphics($hGraphics, $iTableAsset, $iX, $iY - 1)
-        If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
-            Render_DrawStudentBagToGraphics($hGraphics, $iX + 15, $iY + 11, $g_aTables[$i][$TABLE_OCCUPANT])
+        Render_DrawTableTopForStudent($hGraphics, $iTableAsset, $iX, $iY - 1, $iStudentIndex)
+        If $iStudentIndex >= 0 Then
+            Render_DrawStudentBagToGraphics($hGraphics, $iX + 15, $iY + 11, $iStudentIndex)
         EndIf
     Next
+EndFunc
+
+Func Render_IsStudentDefeated($iStudentIndex)
+    If $iStudentIndex < 0 Or $iStudentIndex >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Return Not State_IsStudentActive($iStudentIndex)
+EndFunc
+
+Func Render_CreateDefeatedStudentImageAttributes()
+    Static $hAttributes = 0
+    If $hAttributes = 0 Then
+        $hAttributes = Render_CreateBrightnessImageAttributes(0.5, 1)
+    EndIf
+    Return $hAttributes
+EndFunc
+
+Func Render_DrawAssetWorldToGraphicsWithAttributes($hGraphics, $iAsset, $iWorldX, $iWorldY, $hAttributes)
+    If $hAttributes = 0 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+    If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
+        Return
+    EndIf
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iDrawWidth = Int(Render_GetAssetWidth($iAsset) * $WORLD_RENDER_SCALE)
+    Local $iDrawHeight = Int(Render_GetAssetHeight($iAsset) * $WORLD_RENDER_SCALE)
+    If $iDrawWidth < 1 Then
+        $iDrawWidth = 1
+    EndIf
+    If $iDrawHeight < 1 Then
+        $iDrawHeight = 1
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, Render_GetAssetWidth($iAsset), Render_GetAssetHeight($iAsset), $iScreenX, $iScreenY, $iDrawWidth, $iDrawHeight, $hAttributes)
+EndFunc
+
+Func Render_DrawTableTopForStudent($hGraphics, $iTableAsset, $iWorldX, $iWorldY, $iStudentIndex)
+    If Not Render_IsStudentDefeated($iStudentIndex) Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iTableAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+
+    Local $hAttributes = Render_CreateDefeatedStudentImageAttributes()
+    If $hAttributes = 0 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iTableAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+
+    Render_DrawAssetWorldToGraphicsWithAttributes($hGraphics, $iTableAsset, $iWorldX, $iWorldY, $hAttributes)
 EndFunc
 
 Func Render_DrawBagMarker($iWorldX, $iWorldY)
@@ -453,22 +511,46 @@ EndFunc
 Func Render_DrawStudentLower($iIndex)
     Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
+    Local $hAttributes = 0
 
     Render_DrawStudentGlow($iIndex, $iX, $iY)
+    If Render_IsStudentDefeated($iIndex) Then
+        $hAttributes = Render_CreateDefeatedStudentImageAttributes()
+    EndIf
 
     If $g_aStudentCompositeLower[$iIndex] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex])
+        If $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], 0, 0, _
+                    _GDIPlus_ImageGetWidth($g_aStudentCompositeLower[$iIndex]), _GDIPlus_ImageGetHeight($g_aStudentCompositeLower[$iIndex]), _
+                    $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), _
+                    $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex], $hAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex])
+        EndIf
     Else
         Student_DrawCompositeLowerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
     EndIf
+
 EndFunc
 
 Func Render_DrawStudentUpper($iIndex)
     Local $iX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
     Local $iY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
+    Local $hAttributes = 0
+
+    If Render_IsStudentDefeated($iIndex) Then
+        $hAttributes = Render_CreateDefeatedStudentImageAttributes()
+    EndIf
 
     If $g_aStudentCompositeUpper[$iIndex] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex])
+        If $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], 0, 0, _
+                    _GDIPlus_ImageGetWidth($g_aStudentCompositeUpper[$iIndex]), _GDIPlus_ImageGetHeight($g_aStudentCompositeUpper[$iIndex]), _
+                    $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), _
+                    $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex], $hAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex])
+        EndIf
     Else
         Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
     EndIf

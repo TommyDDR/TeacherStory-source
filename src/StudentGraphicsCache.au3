@@ -313,6 +313,9 @@ Func Student_ShouldGlow($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowActive) Then
         Return False
     EndIf
+    If Not State_IsStudentActive($iIndex) Then
+        Return False
+    EndIf
     Return ($g_aStudentGlowActive[$iIndex] Or (Scene_IsStudentSelectionMode() And $iIndex = $g_tEngine[$ENGINE_HOVER_STUDENT]))
 EndFunc
 
@@ -335,6 +338,9 @@ Func Student_ToggleActiveGlowSelection($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowActive) Then
         Return False
     EndIf
+    If Not State_IsStudentActive($iIndex) Then
+        Return False
+    EndIf
 
     If $g_aStudentGlowActive[$iIndex] Then
         $g_aStudentGlowActive[$iIndex] = False
@@ -348,6 +354,9 @@ EndFunc
 
 Func Student_ShouldShowSelectableGlow($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If Not State_IsStudentActive($iIndex) Then
         Return False
     EndIf
     If $g_aStudentGlowActive[$iIndex] Then
