@@ -472,10 +472,10 @@ Func RenderOutGameUi_DrawTopStatus($hGraphics)
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFFDE389)
     Render_DrawAssetScreenToGraphics($hGraphics, $iGradeAsset, $iX + 8, $iY + $iGradePadY, 1)
     Local $iTextY = $iY + Int(($iH - 18) / 2)
-    Local $iXpY = $iY + Int(($iH - 11) / 2)
+    Local $iXpY = $iY + Int(($iH - 15) / 2)
     RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 42, $iTextY, 11, 0xFF258695, True, 85, 18)
     RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 95, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
-    RenderOutGameUi_DrawXpBar($hGraphics, $iX + 112, $iXpY, $iW - 122, 11)
+    RenderOutGameUi_DrawXpBar($hGraphics, $iX + 112, $iXpY, $iW - 122, 15)
 EndFunc
 
 Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
@@ -490,9 +490,9 @@ Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
         $fRatio = 1
     EndIf
 
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFE2BF8B)
-    RenderOutGameUi_FillRect($hGraphics, $iX + 1, $iY + 1, Int(($iW - 2) * $fRatio), $iH - 2, 0xFFFFD35B)
-    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iH, 0xFF9D7F65)
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFF9D7F65)
+    RenderOutGameUi_FillRect($hGraphics, $iX+1, $iY+1, $iW-2, $iH-2, 0xFFE2BF8B)
+    RenderOutGameUi_FillRect($hGraphics, $iX+1, $iY+1, Int(($iW - 2) * $fRatio), $iH-2, 0xFFFFC400)
 EndFunc
 
 Func RenderOutGameUi_DrawTimeline($hGraphics)

@@ -770,6 +770,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "GameStateGlobals.au3"
 $g_tScene = Scene_CreateState()
 #include "StateEngine.au3"
+#include "ItemsModel.au3"
+#include "ItemsDb.au3"
 #include "SkillsModel.au3"
 #include "SkillsDb.au3"
 #include "SkillsLogic.au3"
@@ -1511,6 +1513,9 @@ Func Game_Init()
     Save_Init(Game_ProjectPath("savegame.db"))
     If $g_hSaveDb = 0 Then
         Game_FatalStartupError("Impossible d'ouvrir la base de sauvegarde. Le jeu ne peut pas continuer sans sauvegarde.")
+    EndIf
+    If Not Items_LoadDefinitions() Then
+        Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
     Skills_LoadCache()
     State_LoadDefinitions($g_hSaveDb)
@@ -3149,6 +3154,9 @@ Func Data_ValidateReferenceData()
     EndIf
     If UBound($g_aMissionBaseGradeWeights) = 0 Then
         Game_FatalStartupError("Aucune regle de note de base n'a ete chargee depuis la base.")
+    EndIf
+    If UBound($g_aItemDefs) = 0 Then
+        Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
     If Not Data_AreBaseGradeWeightsValid() Then
         Game_FatalStartupError("Les regles de note de base chargees depuis la base sont invalides.")

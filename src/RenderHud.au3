@@ -33,6 +33,7 @@ Func Render_DrawHud()
         _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHudBitmap, 0, $iHudY)
     EndIf
     SkillsUi_DrawHudDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+    Render_DrawHudItemDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
 EndFunc
 
 Func Render_EnsureHudCache()
@@ -583,6 +584,130 @@ Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)
 
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
+EndFunc
+
+Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
+    Local $iItemIndex = Render_GetFocusedHudItemIndex()
+    If $iItemIndex < 0 Then
+        Return
+    EndIf
+
+    Local $sItemName = Items_GetPopupNameByHudIndex($iItemIndex)
+    Local $sBodyText = Items_GetPopupDescByHudIndex($iItemIndex)
+    Local $sBuyLine = Render_GetHudItemPopupBuyLine($iItemIndex)
+    Local $iSlotX = 0
+    Local $iSlotY = 0
+    Local $iSlotW = 0
+    Local $iSlotH = 0
+    Local $iPanelWidth = Render_HudScaled(122)
+    Local $iMinPanelWidth = $iPanelWidth
+    Local $iTextWidth = 0
+    Local $iNameHeight = 0
+    Local $iDescHeight = 0
+    Local $iBuyHeight = 0
+    Local $iLineHeight = 0
+    Local $iPanelHeight = 0
+    Local $iPanelX = 0
+    Local $iPanelY = 0
+    Local $iTextX = 0
+    Local $iTitleY = 0
+    Local $iDescY = 0
+    Local $iBuyY = 0
+    Local $iBuyTextW = 0
+    Local $iPigW = 0
+    Local $iPigH = 0
+    Local $iPigX = 0
+    Local $iPigY = 0
+    Local $hBrush = 0
+
+    If $sItemName = "" Or $sBodyText = "" Then
+        Return
+    EndIf
+
+    Hud_GetSlotRect($HUD_SLOT_ITEM, $iItemIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
+    $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
+    $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, 1)
+    $iPigW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
+    $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
+    If $iPigW < 0 Then $iPigW = 0
+    If $iPigH < 0 Then $iPigH = 0
+    If $sBuyLine <> "" Then
+        $iBuyTextW = SkillsUi_MeasureSmallTextWidth($hGraphics, $sBuyLine, 1)
+        If ($iBuyTextW + $iPigW + Render_HudScaled(4) + ($SMALL_TEXT_PADDING_X * 2)) > $iPanelWidth Then
+            $iPanelWidth = $iBuyTextW + $iPigW + Render_HudScaled(4) + ($SMALL_TEXT_PADDING_X * 2)
+        EndIf
+        $iBuyHeight = $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2)
+        If $iPigH > $iBuyHeight Then
+            $iBuyHeight = $iPigH
+        EndIf
+    EndIf
+    If $iPanelWidth < $iMinPanelWidth Then
+        $iPanelWidth = $iMinPanelWidth
+    EndIf
+
+    $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
+    If $iTextWidth < Render_HudScaled(24) Then
+        $iTextWidth = Render_HudScaled(24)
+    EndIf
+
+    $iNameHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sItemName, 1, $iTextWidth)
+    $iDescHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sBodyText, 1, $iTextWidth)
+
+    $iPanelHeight = $iNameHeight + $iDescHeight
+    If $iBuyHeight > 0 Then
+        $iPanelHeight += $iBuyHeight + Render_HudScaled(1)
+    EndIf
+
+    $iPanelX = $iSlotX + Int(($iSlotW - $iPanelWidth) / 2)
+    $iPanelY = $iSlotY - $iPanelHeight - Render_HudScaled(2)
+    If $iPanelY < 0 Then
+        $iPanelY = 0
+    EndIf
+
+    $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
+    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+
+    $iTextX = $iPanelX
+    $iTitleY = $iPanelY
+    $iDescY = $iTitleY + $iNameHeight - Render_HudScaled(2)
+
+    Render_DrawSmallTextOnGraphics($hGraphics, $sItemName, $iTextX, $iTitleY, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iNameHeight)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iTextX, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
+
+    If $sBuyLine <> "" Then
+        $iBuyY = $iDescY + $iDescHeight - Render_HudScaled(1)
+        Render_DrawSmallTextOnGraphics($hGraphics, $sBuyLine, $iTextX, $iBuyY, 1, 0xFFBB7122, $iBuyTextW + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
+        If $iPigW > 0 And $iPigH > 0 Then
+            $iPigX = $iTextX + $iBuyTextW + ($SMALL_TEXT_PADDING_X * 2) + Render_HudScaled(2)
+            $iPigY = $iBuyY + Int(($iBuyHeight - $iPigH) / 2)
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_PIG_XS], $iPigX, $iPigY, $iPigW, $iPigH)
+        EndIf
+    EndIf
+EndFunc
+
+Func Render_GetFocusedHudItemIndex()
+    If $g_iHudHoverType = $HUD_SLOT_ITEM And $g_iHudHoverIndex >= 0 And $g_iHudHoverIndex < 3 Then
+        Return $g_iHudHoverIndex
+    EndIf
+    If $g_iHudSelectedType = $HUD_SLOT_ITEM And $g_iHudSelectedIndex >= 0 And $g_iHudSelectedIndex < 3 Then
+        Return $g_iHudSelectedIndex
+    EndIf
+    Return -1
+EndFunc
+
+Func Render_GetHudItemPopupBuyLine($iItemIndex)
+    Local $iItemId = Items_GetActiveDefinitionIdByHudIndex($iItemIndex)
+    If $iItemId < 0 Then
+        Return ""
+    EndIf
+
+    Local $iPack = Int(Items_GetValueById($iItemId, $ITEM_DEF_PACK_1, 0))
+    Local $iCost = Int(Items_GetValueById($iItemId, $ITEM_DEF_COST_1, 0))
+    If $iPack <= 0 Or $iCost <= 0 Then
+        Return ""
+    EndIf
+    Return "Achat: " & $iPack & " pour " & $iCost
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)

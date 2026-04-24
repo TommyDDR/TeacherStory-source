@@ -148,6 +148,7 @@ EndFunc
 
 Func Save_EnsureBasicDatas()
     Save_EnsureCourseTypes()
+    Save_EnsureItems()
     Save_EnsureEtats()
     Save_EnsureEtatsEffets()
     Save_EnsureSkills()
@@ -160,6 +161,35 @@ Func Save_EnsureBasicDatas()
     Save_EnsureTeacherProgression()
     Save_EnsureMissionClassSizeRules()
     Save_EnsureMissionBaseGradeWeights()
+EndFunc
+
+Func Save_EnsureItems()
+    If Save_TableExists("items") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS items (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "hud_slot INTEGER NOT NULL, " & _
+            "variant INTEGER NOT NULL DEFAULT 0, " & _
+            "name TEXT NOT NULL, " & _
+            "desc TEXT NOT NULL, " & _
+            "flavor TEXT NULL, " & _
+            "always_use INTEGER NOT NULL DEFAULT 0, " & _
+            "frame INTEGER NOT NULL DEFAULT 0, " & _
+            "pack_1 INTEGER NOT NULL DEFAULT 0, " & _
+            "pack_2 INTEGER NOT NULL DEFAULT 0, " & _
+            "cost_1 INTEGER NOT NULL DEFAULT 0, " & _
+            "cost_2 INTEGER NOT NULL DEFAULT 0)")
+
+    Local $aSql[6] = [ _
+        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, pack_1, pack_2, cost_1, cost_2) VALUES (0, 0, 0, 'Verre de Batoit', 'Vous récupérez ::OBJHEAL:: points de self-control.', 'Un petit verre d''eau pétillante Batoit, ça fait du bien.', 1, 101, 3, 10, 100, 250);", _
+        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, pack_1, pack_2, cost_1, cost_2) VALUES (1, 0, 1, 'Bouteille de Batoit', 'Vous récupérez ::OBJHEAL:: points de self-control.', 'Une bouteille de Batoit, et ça repart !', 1, 102, 3, 10, 100, 250);", _
+        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, pack_1, pack_2, cost_1, cost_2) VALUES (2, 0, 2, 'Jerrican de Batoit', 'Vous récupérez ::OBJHEAL:: points de self-control.', 'Pour moi la Batoit, c''est cul sec !', 1, 103, 3, 10, 100, 250);", _
+        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, pack_1, pack_2, cost_1, cost_2) VALUES (3, 1, 0, 'Eponge', 'L''élève ciblé perd tous ses états critiques et négatifs, et 2 {boredom}.', 'Toujours en pleine poire.', 0, 105, 3, 10, 50, 120);", _
+        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, pack_1, pack_2, cost_1, cost_2) VALUES (4, 2, 0, 'Twinoïde', '+2 {life} sur votre prochaine action de dégâts directs.', NULL, 0, 113, 3, 10, 60, 150);", _
+        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, pack_1, pack_2, cost_1, cost_2) VALUES (5, 2, 1, 'Twinoïde vitaminée', '+2 {life} sur votre prochaine action de dégâts directs, puis +1 {life} à la suivante.', NULL, 0, 113, 3, 10, 60, 150);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion items")
 EndFunc
 
 Func Save_EnsureCourseTypes()
