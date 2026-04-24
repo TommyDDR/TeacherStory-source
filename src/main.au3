@@ -6153,17 +6153,13 @@ EndFunc
 
 Func Teacher_GetDrinkHealAmount($iAnim)
     Switch $iAnim
-        Case $JAMES_ANIM_DRINK_GLASS
-            Return 15
-
         Case $JAMES_ANIM_DRINK_BOTTLE
-            Return 22
-
+            Return Items_GetDrinkHealAmountByDrinkType($PROF_DRINK_TYPE_BOTTLE)
         Case $JAMES_ANIM_DRINK_JERRICAN
-            Return 30
+            Return Items_GetDrinkHealAmountByDrinkType($PROF_DRINK_TYPE_JERRICAN)
+        Case Else
+            Return Items_GetDrinkHealAmountByDrinkType($PROF_DRINK_TYPE_GLASS)
     EndSwitch
-
-    Return 15
 EndFunc
 
 Func Teacher_GetDrinkFrameDurationMs($iAnim, $iFrame)

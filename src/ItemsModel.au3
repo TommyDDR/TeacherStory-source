@@ -9,6 +9,7 @@ Global Enum _
     $ITEM_DEF_FLAVOR, _
     $ITEM_DEF_ALWAYS, _
     $ITEM_DEF_FRAME, _
+    $ITEM_DEF_HEAL_BASE, _
     $ITEM_DEF_PACK_1, _
     $ITEM_DEF_PACK_2, _
     $ITEM_DEF_COST_1, _
@@ -97,7 +98,15 @@ Func Items_GetPopupDescByHudIndex($iHudItemIndex)
 
     Local $sDesc = String(Items_GetValueById($iItemId, $ITEM_DEF_DESC, ""))
     If Int($iHudItemIndex) = 0 Then
-        $sDesc = StringReplace($sDesc, "::OBJHEAL::", String(Teacher_GetDrinkHealAmount(Teacher_GetDrinkAnimation())))
+        $sDesc = StringReplace($sDesc, "::OBJHEAL::", String(Items_GetDrinkHealAmountByDrinkType(Teacher_GetDrinkType())))
     EndIf
     Return $sDesc
+EndFunc
+
+Func Items_GetDrinkHealAmountByDrinkType($iDrinkType)
+    Local $iItemId = Int($iDrinkType)
+    If $iItemId < $PROF_DRINK_TYPE_GLASS Or $iItemId > $PROF_DRINK_TYPE_JERRICAN Then
+        $iItemId = $PROF_DRINK_TYPE_GLASS
+    EndIf
+    Return Int(Items_GetValueById($iItemId, $ITEM_DEF_HEAL_BASE, 0))
 EndFunc

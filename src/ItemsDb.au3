@@ -13,7 +13,7 @@ Func ItemsDb_LoadDefinitions(ByRef $aRows)
     Local $aRow
     Local $iCount = 0
 
-    If _SQLite_Query($g_hSaveDb, "SELECT id, hud_slot, variant, name, desc, flavor, always_use, frame, pack_1, pack_2, cost_1, cost_2 FROM items ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, hud_slot, variant, name, desc, flavor, always_use, frame, heal_base, pack_1, pack_2, cost_1, cost_2 FROM items ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -27,10 +27,11 @@ Func ItemsDb_LoadDefinitions(ByRef $aRows)
         $aRows[$iCount][$ITEM_DEF_FLAVOR] = ItemsDb_NormalizeNullableText($aRow[5], "")
         $aRows[$iCount][$ITEM_DEF_ALWAYS] = Int(Number($aRow[6]) <> 0)
         $aRows[$iCount][$ITEM_DEF_FRAME] = Int(Number($aRow[7]))
-        $aRows[$iCount][$ITEM_DEF_PACK_1] = Int(Number($aRow[8]))
-        $aRows[$iCount][$ITEM_DEF_PACK_2] = Int(Number($aRow[9]))
-        $aRows[$iCount][$ITEM_DEF_COST_1] = Int(Number($aRow[10]))
-        $aRows[$iCount][$ITEM_DEF_COST_2] = Int(Number($aRow[11]))
+        $aRows[$iCount][$ITEM_DEF_HEAL_BASE] = Int(Number($aRow[8]))
+        $aRows[$iCount][$ITEM_DEF_PACK_1] = Int(Number($aRow[9]))
+        $aRows[$iCount][$ITEM_DEF_PACK_2] = Int(Number($aRow[10]))
+        $aRows[$iCount][$ITEM_DEF_COST_1] = Int(Number($aRow[11]))
+        $aRows[$iCount][$ITEM_DEF_COST_2] = Int(Number($aRow[12]))
         $iCount += 1
     WEnd
 
