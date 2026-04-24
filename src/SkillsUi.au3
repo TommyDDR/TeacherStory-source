@@ -123,70 +123,87 @@ Func SkillsUi_DrawTokenizedSmallText($hGraphics, $sText, $iX, $iY, $iSize, $iCol
 EndFunc
 
 Func SkillsUi_LayoutTokenizedSmallText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth, $bDraw)
-    Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
-    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($iSize)
+    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, $iSize)
     Local $iCursorX = $iX + $SMALL_TEXT_PADDING_X
     Local $iCursorY = $iY + $SMALL_TEXT_PADDING_Y
     Local $iLineStartX = $iCursorX
     Local $iContentRight = $iLineStartX + $iLayoutWidth
+    Local $sNormalizedText = StringReplace(StringReplace(String($sText), @CRLF, @LF), @CR, @LF)
+    Local $aLines = StringSplit($sNormalizedText, @LF, 1)
 
-    If Not IsArray($aParts) Then
+    If Not IsArray($aLines) Then
         If $bDraw Then
             Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth, $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
         EndIf
         Return $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2)
     EndIf
 
-    For $i = 0 To UBound($aParts) - 1
-        Local $sPart = $aParts[$i]
-        Local $iTokenWidth = Render_GetInlineTokenIconWidth($sPart)
-        If $iTokenWidth > 0 Then
-            If $iCursorX + $iTokenWidth > $iContentRight Then
-                $iCursorX = $iLineStartX
-                $iCursorY += $iLineHeight
-            EndIf
-            If $bDraw Then
-                Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY + 1)
-            EndIf
-            $iCursorX += $iTokenWidth
-            ContinueLoop
-        EndIf
-
-        Local $aWords = StringRegExp($sPart, "\S+\s*|\s+", 3)
-        If Not IsArray($aWords) Then
-            Local $aFallbackWords[1]
-            $aFallbackWords[0] = $sPart
-            $aWords = $aFallbackWords
-        EndIf
-
-        For $j = 0 To UBound($aWords) - 1
-            Local $sWord = $aWords[$j]
-            Local $iWordWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sWord, $iSize)
-            If StringStripWS($sWord, 8) = "" Then
-                If $iCursorX = $iLineStartX Then
+    For $iLine = 1 To $aLines[0]
+        Local $aParts = StringRegExp($aLines[$iLine], "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
+        If IsArray($aParts) Then
+            For $i = 0 To UBound($aParts) - 1
+                Local $sPart = $aParts[$i]
+                Local $iTokenWidth = Render_GetInlineTokenIconWidth($sPart)
+                If $iTokenWidth > 0 Then
+                    If $iCursorX + $iTokenWidth > $iContentRight Then
+                        $iCursorX = $iLineStartX
+                        $iCursorY += $iLineHeight
+                    EndIf
+                    If $bDraw Then
+                        Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY + 1)
+                    EndIf
+                    $iCursorX += $iTokenWidth
                     ContinueLoop
                 EndIf
-            ElseIf $iCursorX > $iLineStartX And $iCursorX + $iWordWidth > $iContentRight Then
-                $iCursorX = $iLineStartX
-                $iCursorY += $iLineHeight
-            EndIf
 
-            If StringStripWS($sWord, 8) = "" And $iCursorX = $iLineStartX Then
-                ContinueLoop
-            EndIf
+                Local $aWords = StringRegExp($sPart, "\S+\h*|\h+", 3)
+                If Not IsArray($aWords) Then
+                    Local $aFallbackWords[1]
+                    $aFallbackWords[0] = $sPart
+                    $aWords = $aFallbackWords
+                EndIf
 
-            If $bDraw Then
-                Render_DrawSmallTextOnGraphics($hGraphics, $sWord, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iColor, $iWordWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
-            EndIf
-            $iCursorX += $iWordWidth
-        Next
+                For $j = 0 To UBound($aWords) - 1
+                    Local $sWord = $aWords[$j]
+                    Local $iWordWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sWord, $iSize)
+                    If StringStripWS($sWord, 8) = "" Then
+                        If $iCursorX = $iLineStartX Then
+                            ContinueLoop
+                        EndIf
+                    ElseIf $iCursorX > $iLineStartX And $iCursorX + $iWordWidth > $iContentRight Then
+                        $iCursorX = $iLineStartX
+                        $iCursorY += $iLineHeight
+                    EndIf
+
+                    If StringStripWS($sWord, 8) = "" And $iCursorX = $iLineStartX Then
+                        ContinueLoop
+                    EndIf
+
+                    If $bDraw Then
+                        Render_DrawSmallTextOnGraphics($hGraphics, $sWord, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iColor, $iWordWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
+                    EndIf
+                    $iCursorX += $iWordWidth
+                Next
+            Next
+        EndIf
+
+        If $iLine < $aLines[0] Then
+            $iCursorX = $iLineStartX
+            $iCursorY += $iLineHeight
+        ElseIf $iCursorX < $iLineStartX Then
+            $iCursorX = $iLineStartX
+        EndIf
     Next
 
     Return ($iCursorY - $iY) + $iLineHeight + $SMALL_TEXT_PADDING_Y
 EndFunc
 
-Func SkillsUi_GetTokenizedSmallLineHeight($iSize)
-    Local $iLineHeight = Render_NormalizeFontSize($iSize) + 3
+Func SkillsUi_GetTokenizedSmallLineHeight($hGraphics, $iSize)
+    Local $aMeasure = Render_MeasureSmallText($hGraphics, "Ag", $iSize)
+    Local $iLineHeight = 0
+    If IsArray($aMeasure) Then
+        $iLineHeight = Int($aMeasure[1]) - ($SMALL_TEXT_PADDING_Y * 2)
+    EndIf
     If $iLineHeight < 11 Then
         $iLineHeight = 11
     EndIf

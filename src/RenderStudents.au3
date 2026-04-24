@@ -569,7 +569,7 @@ EndFunc
 Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxWidth, $iSize, $bDraw = True)
     Local $iCursorX = $iX
     Local $iCursorY = $iY
-    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($iSize)
+    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, $iSize)
     Local $iRight = $iX + $iMaxWidth
     Local $bHasState = False
     Local $sSeparator = ","
@@ -909,6 +909,59 @@ Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColo
     Next
 
     Return ($iCursorY - $iY) + $iLineHeight
+EndFunc
+
+Func Render_MeasureInlineTokenizedTextHeight($hGraphics, $sText, $iSize, $iMaxWidth)
+    Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
+    Local $iCursorX = 0
+    Local $iCursorY = 0
+    Local $iLineHeight = 12
+    Local $iContentRight = $iMaxWidth
+
+    If Not IsArray($aParts) Then
+        Return $iLineHeight
+    EndIf
+
+    For $i = 0 To UBound($aParts) - 1
+        Local $sPart = $aParts[$i]
+        Local $iTokenWidth = Render_GetInlineTokenIconWidth($sPart)
+        If $iTokenWidth > 0 Then
+            If $iCursorX + $iTokenWidth > $iContentRight Then
+                $iCursorX = 0
+                $iCursorY += $iLineHeight
+            EndIf
+            $iCursorX += $iTokenWidth
+            ContinueLoop
+        EndIf
+
+        Local $aWords = StringRegExp($sPart, "\S+\s*|\s+", 3)
+        If Not IsArray($aWords) Then
+            Local $aFallbackWords[1]
+            $aFallbackWords[0] = $sPart
+            $aWords = $aFallbackWords
+        EndIf
+
+        For $j = 0 To UBound($aWords) - 1
+            Local $sWord = $aWords[$j]
+            Local $iWordWidth = Render_MeasureBigTextWidth($hGraphics, $sWord, $iSize)
+            If StringStripWS($sWord, 8) = "" Then
+                If $iCursorX = 0 Then
+                    ContinueLoop
+                EndIf
+            ElseIf $iCursorX > 0 And $iCursorX + $iWordWidth > $iContentRight Then
+                $iCursorX = 0
+                $iCursorY += $iLineHeight
+            EndIf
+
+            If StringStripWS($sWord, 8) = "" And $iCursorX = 0 Then
+                ContinueLoop
+            EndIf
+
+            $iCursorX += $iWordWidth
+        Next
+    Next
+
+    Return $iCursorY + $iLineHeight
 EndFunc
 
 Func Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)

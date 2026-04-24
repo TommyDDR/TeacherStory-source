@@ -1149,19 +1149,26 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     Local $iPointerW = 14
     Local $iPointerH = 8
     Local $iIconBoxSize = 38
+    Local $iPopupMargin = 6
+    Local $iBelowOffsetY = 12
     Local $iContentX = 0
     Local $iContentY = 0
     Local $iHeaderH = 18
     Local $iAccentH = 18
     Local $iBodyWidth = $iPopupWidth - ($iPadding * 3) - $iIconBoxSize
-    Local $iBodyTextWidth = $iBodyWidth - ($SMALL_TEXT_PADDING_X * 2)
+    Local $iBodyTextWidth = $iBodyWidth
+    Local $iContentBlockH = 0
+    Local $iIconDrawTop = 5
+    Local $iBodyDrawTop = 19
+    Local $iContentBottom = 0
     If $iBodyTextWidth < 24 Then
         $iBodyTextWidth = 24
     EndIf
-    Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBodyText, 9, $iBodyTextWidth)
-    Local $iPopupHeight = $iPadding + $iHeaderH + 8 + $iIconBoxSize + $iPadding
+    Local $iBodyTextSize = $FONT_SMALL
+    Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBodyText, $iBodyTextSize, $iBodyTextWidth)
+    Local $iPopupHeight = 0
     Local $iPopupX = $iAnchorX - Int($iPopupWidth / 2)
-    Local $iPopupY = $iAnchorY - $iPopupHeight - $iPointerH
+    Local $iPopupY = 0
     Local $hBrushPopup = Render_CreateSolidBrush(0xFF1F2129)
     Local $hBrushIcon = Render_CreateSolidBrush(0xFF30120C)
     Local $hBrushPointer = Render_CreateSolidBrush(0xFF1F2129)
@@ -1171,20 +1178,53 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     Local $hBorderPen = 0
     Local $bDrawBelow = False
     Local $iPointerX = 0
+    Local $iAvailableAbove = 0
+    Local $iAvailableBelow = 0
+    Local $iPopupMaxY = 0
 
     If $iBodyHeight < 18 Then
         $iBodyHeight = 18
     EndIf
-    $iPopupHeight = $iPadding + $iHeaderH + 8 + $iAccentH + 4 + $iBodyHeight + $iPadding
-    If $iPopupY < 6 Then
-        $iPopupY = $iAnchorY + 12
+
+    $iContentBottom = $iBodyDrawTop + $iBodyHeight
+    If $iContentBottom < ($iIconDrawTop + $iIconBoxSize) Then
+        $iContentBottom = $iIconDrawTop + $iIconBoxSize
+    EndIf
+    $iContentBlockH = $iContentBottom + 2
+    $iPopupHeight = $iPadding + $iHeaderH + $iContentBlockH + $iPadding
+
+    $iAvailableAbove = $iAnchorY - $iPointerH - $iPopupMargin
+    $iAvailableBelow = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - ($iAnchorY + $iBelowOffsetY) - $iPopupMargin
+    If $iAvailableAbove < 0 Then $iAvailableAbove = 0
+    If $iAvailableBelow < 0 Then $iAvailableBelow = 0
+
+    If $iPopupHeight <= $iAvailableAbove Then
+        $iPopupY = $iAnchorY - $iPopupHeight - $iPointerH
+    ElseIf $iPopupHeight <= $iAvailableBelow Then
+        $iPopupY = $iAnchorY + $iBelowOffsetY
         $bDrawBelow = True
+    ElseIf $iAvailableBelow > $iAvailableAbove Then
+        $iPopupY = $iAnchorY + $iBelowOffsetY
+        $bDrawBelow = True
+    Else
+        $iPopupY = $iAnchorY - $iPopupHeight - $iPointerH
     EndIf
-    If $iPopupX < 6 Then
-        $iPopupX = 6
+
+    If $iPopupX < $iPopupMargin Then
+        $iPopupX = $iPopupMargin
     EndIf
-    If $iPopupX + $iPopupWidth > $g_tEngine[$ENGINE_LOGICAL_WIDTH] - 6 Then
-        $iPopupX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupWidth - 6
+    If $iPopupX + $iPopupWidth > $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupMargin Then
+        $iPopupX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupWidth - $iPopupMargin
+    EndIf
+    If $iPopupY < $iPopupMargin Then
+        $iPopupY = $iPopupMargin
+    EndIf
+    $iPopupMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $iPopupHeight - $iPopupMargin
+    If $iPopupMaxY < $iPopupMargin Then
+        $iPopupMaxY = $iPopupMargin
+    EndIf
+    If $iPopupY > $iPopupMaxY Then
+        $iPopupY = $iPopupMaxY
     EndIf
     $iPointerX = $iAnchorX
     If $iPointerX < $iPopupX + 10 Then
@@ -1245,11 +1285,11 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
 
     $iContentY += $iHeaderH
     If $iIconAsset >= 0 Then
-        Render_DrawAssetScreenToGraphics($hGraphics, $iIconAsset, $iContentX + 5, $iContentY + 5, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $iIconAsset, $iContentX + $iIconDrawTop, $iContentY + $iIconDrawTop, 1)
     EndIf
 
     RenderOutGameUi_DrawText($hGraphics, $sAccentTitle, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 2, 10, 0xFFF0B326, True, $iBodyWidth, $iAccentH)
-    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 19, 9, 0xFFF1F1F1, $iBodyTextWidth)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iContentX + $iIconBoxSize + $iPadding, $iContentY + $iBodyDrawTop, $iBodyTextSize, 0xFFF1F1F1, $iBodyTextWidth)
 
     _GDIPlus_BrushDispose($hBrushBorder)
     _GDIPlus_BrushDispose($hBrushPointer)
