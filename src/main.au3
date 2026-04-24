@@ -4192,6 +4192,7 @@ Func Input_Handle()
                 $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             EndIf
             $g_iOutUiHoveredStudent = -1
+            $g_iOutUiHoveredXp = 0
         Else
             $g_iHudHoverType = $HUD_SLOT_NONE
             $g_iHudHoverIndex = -1
@@ -4259,6 +4260,7 @@ Func Input_Handle()
         $g_iHudHoverIndex = -1
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
         $g_iOutUiHoveredStudent = -1
+        $g_iOutUiHoveredXp = 0
         $bEnterDown = $bEnterNow
     EndIf
 EndFunc
