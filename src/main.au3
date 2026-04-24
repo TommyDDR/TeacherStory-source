@@ -586,6 +586,9 @@ Global Enum _
     $CHARACTER_DEF_NAME, _
     $CHARACTER_DEF_SPECIAL_ACTION, _
     $CHARACTER_DEF_LEVEL, _
+    $CHARACTER_DEF_HOSTILITY, _
+    $CHARACTER_DEF_RARE, _
+    $CHARACTER_DEF_UNIQUE, _
     $CHARACTER_DEF_MAX
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 Global $g_aStudentFirstNames[0]
@@ -3297,7 +3300,7 @@ Func Data_LoadCharacters()
     EndIf
 
     Local $hQuery = 0
-    If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action, level FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action, level, hostility, rare, uniqu FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
@@ -3309,6 +3312,9 @@ Func Data_LoadCharacters()
         $g_aCharacters[$iCount][$CHARACTER_DEF_NAME] = String($aRow[1])
         $g_aCharacters[$iCount][$CHARACTER_DEF_SPECIAL_ACTION] = Int(Number($aRow[2]))
         $g_aCharacters[$iCount][$CHARACTER_DEF_LEVEL] = Int(Number($aRow[3]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_HOSTILITY] = Int(Number($aRow[4]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_RARE] = Int(Number($aRow[5]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_UNIQUE] = Int(Number($aRow[6]))
         $iCount += 1
     WEnd
 
@@ -3327,9 +3333,114 @@ Func Data_BuildAvailableCharacterIndexPool($iTeacherLevel, ByRef $aCharacterInde
     Next
 EndFunc
 
-Func Data_GetRandomCharacterIndexFromPool(ByRef $aCharacterIndexes)
+Func Data_GetCharacterDrawWeightByRare($iRare)
+    Switch Int($iRare)
+        Case -1
+            Return 12
+        Case 0
+            Return 8
+        Case 1
+            Return 5
+        Case 2
+            Return 3
+        Case 3
+            Return 2
+        Case 4
+            Return 1
+    EndSwitch
+    Return 1
+EndFunc
+
+Func Data_IsCharacterUnique($iCharacterIndex)
+    If $iCharacterIndex < 0 Or $iCharacterIndex >= UBound($g_aCharacters) Then
+        Return False
+    EndIf
+    Return (Int($g_aCharacters[$iCharacterIndex][$CHARACTER_DEF_UNIQUE]) >= 2)
+EndFunc
+
+Func Data_IsCharacterAlreadyUsed(ByRef $aUsedUniqueCharacterIds, $iCharacterId)
+    For $i = 0 To UBound($aUsedUniqueCharacterIds) - 1
+        If Int($aUsedUniqueCharacterIds[$i]) = Int($iCharacterId) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+Func Data_RegisterUniqueCharacterUse(ByRef $aUsedUniqueCharacterIds, $iCharacterIndex)
+    If Not Data_IsCharacterUnique($iCharacterIndex) Then
+        Return
+    EndIf
+
+    Local $iCharacterId = Int($g_aCharacters[$iCharacterIndex][$CHARACTER_DEF_ID])
+    If Data_IsCharacterAlreadyUsed($aUsedUniqueCharacterIds, $iCharacterId) Then
+        Return
+    EndIf
+
+    Local $iCount = UBound($aUsedUniqueCharacterIds)
+    ReDim $aUsedUniqueCharacterIds[$iCount + 1]
+    $aUsedUniqueCharacterIds[$iCount] = $iCharacterId
+EndFunc
+
+Func Data_GetWeightedRandomCharacterIndex(ByRef $aCharacterIndexes)
+    If UBound($aCharacterIndexes) = 0 Then
+        Return -1
+    EndIf
+
+    Local $iTotalWeight = 0
+    For $i = 0 To UBound($aCharacterIndexes) - 1
+        Local $iCharacterIndex = Int($aCharacterIndexes[$i])
+        If $iCharacterIndex < 0 Or $iCharacterIndex >= UBound($g_aCharacters) Then
+            ContinueLoop
+        EndIf
+        $iTotalWeight += Data_GetCharacterDrawWeightByRare($g_aCharacters[$iCharacterIndex][$CHARACTER_DEF_RARE])
+    Next
+
+    If $iTotalWeight <= 0 Then
+        Return Int($aCharacterIndexes[Random(0, UBound($aCharacterIndexes) - 1, 1)])
+    EndIf
+
+    Local $iRoll = Random(1, $iTotalWeight, 1)
+    Local $iAccumulatedWeight = 0
+    For $i = 0 To UBound($aCharacterIndexes) - 1
+        Local $iCharacterIndex = Int($aCharacterIndexes[$i])
+        If $iCharacterIndex < 0 Or $iCharacterIndex >= UBound($g_aCharacters) Then
+            ContinueLoop
+        EndIf
+
+        $iAccumulatedWeight += Data_GetCharacterDrawWeightByRare($g_aCharacters[$iCharacterIndex][$CHARACTER_DEF_RARE])
+        If $iRoll <= $iAccumulatedWeight Then
+            Return $iCharacterIndex
+        EndIf
+    Next
+
+    Return Int($aCharacterIndexes[UBound($aCharacterIndexes) - 1])
+EndFunc
+
+Func Data_GetRandomCharacterIndexFromPool(ByRef $aCharacterIndexes, ByRef $aUsedUniqueCharacterIds)
     If UBound($aCharacterIndexes) = 0 Then Return -1
-    Return $aCharacterIndexes[Random(0, UBound($aCharacterIndexes) - 1, 1)]
+
+    Local $aCandidateIndexes[0]
+    For $i = 0 To UBound($aCharacterIndexes) - 1
+        Local $iCharacterIndex = Int($aCharacterIndexes[$i])
+        If $iCharacterIndex < 0 Or $iCharacterIndex >= UBound($g_aCharacters) Then
+            ContinueLoop
+        EndIf
+
+        Local $iCharacterId = Int($g_aCharacters[$iCharacterIndex][$CHARACTER_DEF_ID])
+        If Data_IsCharacterUnique($iCharacterIndex) And Data_IsCharacterAlreadyUsed($aUsedUniqueCharacterIds, $iCharacterId) Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aCandidateIndexes[UBound($aCandidateIndexes) + 1]
+        $aCandidateIndexes[UBound($aCandidateIndexes) - 1] = $iCharacterIndex
+    Next
+
+    Local $iSelectedCharacterIndex = Data_GetWeightedRandomCharacterIndex($aCandidateIndexes)
+    If $iSelectedCharacterIndex >= 0 Then
+        Data_RegisterUniqueCharacterUse($aUsedUniqueCharacterIds, $iSelectedCharacterIndex)
+    EndIf
+    Return $iSelectedCharacterIndex
 EndFunc
 
 Func Data_GetCharacterIndexById($iCharacterId)
@@ -3356,6 +3467,14 @@ Func Data_GetCharacterSpecialActionId($iCharacterId)
         Return -1
     EndIf
     Return Int($g_aCharacters[$iIndex][$CHARACTER_DEF_SPECIAL_ACTION])
+EndFunc
+
+Func Data_GetCharacterHostilityById($iCharacterId)
+    Local $iIndex = Data_GetCharacterIndexById($iCharacterId)
+    If $iIndex < 0 Then
+        Return 1
+    EndIf
+    Return Int($g_aCharacters[$iIndex][$CHARACTER_DEF_HOSTILITY])
 EndFunc
 
 Func Data_GetStudentCharacterName($iStudent)
@@ -3552,6 +3671,7 @@ Func Scene_GenerateStudents()
     Local $aFirstNamePool[0]
     Local $aLastNamePool[0]
     Local $aCharacterIndexPool[0]
+    Local $aUsedUniqueCharacterIds[0]
     Data_BuildShuffledNamePool($g_aStudentLastNames, $aLastNamePool)
     If $bUseMissionStudents Then
         ReDim $aFirstNamePool[$iStudentCount]
@@ -3583,7 +3703,10 @@ Func Scene_GenerateStudents()
             $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID])
             $g_aStudents[$i][$STUDENT_GRADE] = Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE])
         Else
-            Local $iCharIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool)
+            Local $iCharIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool, $aUsedUniqueCharacterIds)
+            If $iCharIndex < 0 Then
+                Game_FatalStartupError("Le tirage des caracteres est impossible avec les contraintes rarete et unicite.")
+            EndIf
             $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
             $g_aStudents[$i][$STUDENT_GRADE] = Data_GetRandomBaseGrade()
         EndIf

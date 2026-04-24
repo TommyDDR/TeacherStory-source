@@ -208,6 +208,7 @@ Func Mission_GenerateOfferStudents($iOfferIndex)
 
     Local $aFirstNamePool[0]
     Local $aCharacterIndexPool[0]
+    Local $aUsedUniqueCharacterIds[0]
     Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
     Data_BuildAvailableCharacterIndexPool(Int($g_tScene[$SCENE_PROF_LEVEL]), $aCharacterIndexPool)
 
@@ -220,12 +221,44 @@ Func Mission_GenerateOfferStudents($iOfferIndex)
     EndIf
 
     For $i = 0 To $iStudentCount - 1
-        Local $iCharacterIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool)
+        Local $iCharacterIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool, $aUsedUniqueCharacterIds)
+        If $iCharacterIndex < 0 Then
+            Game_FatalStartupError("Le tirage des caracteres mission est impossible avec les contraintes rarete et unicite.")
+        EndIf
         $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_FIRST_NAME] = String($aFirstNamePool[$i])
         $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharacterIndex][$CHARACTER_DEF_ID])
         $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_BASE_GRADE] = Data_GetRandomBaseGrade()
     Next
     $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = $iStudentCount
+    $g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY] = Mission_ComputeOfferDifficultyFromStudents($iOfferIndex)
+EndFunc
+
+Func Mission_ComputeOfferDifficultyFromStudents($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return 1
+    EndIf
+
+    Local $iStudentCount = Int($g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
+    If $iStudentCount <= 0 Then
+        Return 1
+    EndIf
+
+    Local $iHostilityTotal = 0
+    For $i = 0 To $iStudentCount - 1
+        $iHostilityTotal += Data_GetCharacterHostilityById($g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_CHARACTER_ID])
+    Next
+
+    Local $fAverageHostility = $iHostilityTotal / $iStudentCount
+    If $fAverageHostility >= 4.25 Then
+        Return 4
+    EndIf
+    If $fAverageHostility >= 3.25 Then
+        Return 3
+    EndIf
+    If $fAverageHostility >= 2.25 Then
+        Return 2
+    EndIf
+    Return 1
 EndFunc
 
 Func Mission_NormalizeOffer($iOfferIndex)
