@@ -1416,9 +1416,6 @@ Func Hud_GetSkillSlotCount()
             EndIf
             Return $iVisibleCount
         EndIf
-        If $iVisibleCount > UBound($g_aProfTurnSkills) Then
-            $iVisibleCount = UBound($g_aProfTurnSkills)
-        EndIf
         Return $iVisibleCount
     EndIf
 
@@ -1467,13 +1464,24 @@ Func Scene_SetActiveScene($iSceneType)
             StaffRoom_EnsureAssistantOffers()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case Else
+            Local $bNewCourse = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM And Mission_HasActive())
+            If $bNewCourse Then
+                Student_ResetForNewCourse()
+                Scene_RepositionExistingStudents()
+                Skills_ResetAllCooldowns()
+            EndIf
             Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
             CourseAssistant_ActivateSelectedAssistant()
-            If $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
+            If $bNewCourse Then
+                $g_tScene[$SCENE_TURN_ELAPSED] = 0
+            ElseIf $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
                 $g_tScene[$SCENE_TURN_ELAPSED] = $g_iSchoolTurnElapsedBeforeStaffRoom
             EndIf
             If $g_iSchoolTurnMaxBeforeStaffRoom > 0 Then
                 $g_tScene[$SCENE_TURN_MAX] = $g_iSchoolTurnMaxBeforeStaffRoom
+            EndIf
+            If $bNewCourse Then
+                Save_SaveGame()
             EndIf
     EndSwitch
 
@@ -3782,13 +3790,15 @@ Func Scene_GenerateStudents()
             $g_aStudents[$i][$STUDENT_GRADE] = Data_GetRandomBaseGrade()
         EndIf
         $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
-        $g_aStudents[$i][$STUDENT_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
+        $g_aStudents[$i][$STUDENT_BASE_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
+        $g_aStudents[$i][$STUDENT_HP] = $g_aStudents[$i][$STUDENT_BASE_HP]
         $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
         If $g_aStudents[$i][$STUDENT_BOREDOM_MAX] > 0 Then
-            $g_aStudents[$i][$STUDENT_BOREDOM] = Random(0, $g_aStudents[$i][$STUDENT_BOREDOM_MAX], 1)
+            $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = Random(0, $g_aStudents[$i][$STUDENT_BOREDOM_MAX], 1)
         Else
-            $g_aStudents[$i][$STUDENT_BOREDOM] = 0
+            $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = 0
         EndIf
+        $g_aStudents[$i][$STUDENT_BOREDOM] = $g_aStudents[$i][$STUDENT_BASE_BOREDOM]
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
         $g_aStudents[$i][$STUDENT_SEATED] = True
@@ -3804,7 +3814,6 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
         $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
         Scene_ApplyStudentSeatWorldPosition($i)
-        Scene_AssignRandomStudentStates($i)
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
     Next
@@ -3813,13 +3822,38 @@ Func Scene_GenerateStudents()
     EndIf
 EndFunc
 
-Func Scene_AssignRandomStudentStates($iStudent)
-    Local $iStateCount = Random(0, 2, 1)
-    Local $aSimpleStatePool[8] = [0, 1, 7, 8, 9, 20, 22, 24]
+Func Scene_RepositionExistingStudents()
+    Scene_GenerateTables()
 
-    For $i = 1 To $iStateCount
-        Local $iPick = $aSimpleStatePool[Random(0, UBound($aSimpleStatePool) - 1, 1)]
-        State_AddActiveState($iStudent, $iPick)
+    Local $iStudentCount = UBound($g_aStudents)
+    Local $iTableCount = UBound($g_aTables)
+    If $iStudentCount <= 0 Or $iTableCount <= 0 Then
+        Return
+    EndIf
+
+    Local $aSeatOrder[$iTableCount]
+    For $i = 0 To $iTableCount - 1
+        $aSeatOrder[$i] = $i
+    Next
+    For $i = $iTableCount - 1 To 1 Step -1
+        Local $iSwapIndex = Random(0, $i, 1)
+        Local $iTempSeatIndex = $aSeatOrder[$i]
+        $aSeatOrder[$i] = $aSeatOrder[$iSwapIndex]
+        $aSeatOrder[$iSwapIndex] = $iTempSeatIndex
+    Next
+
+    Local $iAssignCount = $iStudentCount
+    If $iAssignCount > $iTableCount Then
+        $iAssignCount = $iTableCount
+    EndIf
+
+    For $i = 0 To $iAssignCount - 1
+        Local $iSeatIndex = $aSeatOrder[$i]
+        $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
+        $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
+        $g_aStudents[$i][$STUDENT_SEATED] = True
+        Scene_ApplyStudentSeatWorldPosition($i)
+        $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
     Next
 EndFunc
 

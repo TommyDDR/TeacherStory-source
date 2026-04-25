@@ -70,7 +70,9 @@ Func Save_EnsureSchema()
             "bottom_tint INTEGER NOT NULL, " & _
             "hair_tint INTEGER NOT NULL, " & _
             "top_tint INTEGER NOT NULL, " & _
-            "grade_gained_in_class REAL NOT NULL DEFAULT 0)")
+            "grade_gained_in_class REAL NOT NULL DEFAULT 0, " & _
+            "base_hp INTEGER NOT NULL DEFAULT 0, " & _
+            "base_boredom INTEGER NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_student_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _

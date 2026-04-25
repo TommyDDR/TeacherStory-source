@@ -161,6 +161,12 @@ Func Skills_SetCooldownRemaining($iSkillId, $iCooldown)
     EndIf
 EndFunc
 
+Func Skills_ResetAllCooldowns()
+    For $i = 0 To UBound($g_aSkillRuntime) - 1
+        $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] = 0
+    Next
+EndFunc
+
 Func Skills_IsTeacherSkillIdAllowed($iSkillId)
     Return Skills_IsUnlocked($iSkillId)
 EndFunc
@@ -1004,24 +1010,17 @@ Func Skills_RebuildSchoolVisibilityCache()
     Local $aEventSkillIds[0]
     Local $aRandomSkillIds[0]
     Local $iWrite = 0
-    Local $iMaxSlots = UBound($g_aProfTurnSkills)
 
     Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_EVENT, $SKILL_MODE_EVENT_TRIGGERED, $SKILL_SLOT_GROUP_EVENT_ACTIONS, $aEventSkillIds, True)
     Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aRandomSkillIds, False)
 
     For $i = 0 To UBound($aEventSkillIds) - 1
-        If $iWrite >= $iMaxSlots Then
-            ExitLoop
-        EndIf
         ReDim $g_aSkillsCachedSchoolVisible[$iWrite + 1]
         $g_aSkillsCachedSchoolVisible[$iWrite] = $aEventSkillIds[$i]
         $iWrite += 1
     Next
 
     For $i = 0 To UBound($g_aProfTurnSkills) - 1
-        If $iWrite >= $iMaxSlots Then
-            ExitLoop
-        EndIf
         Local $iSkillId = Int($g_aProfTurnSkills[$i])
         If $iSkillId < 0 Then
             ContinueLoop
@@ -2679,9 +2678,8 @@ Func Skills_RecalculateTemporaryTurnHandBonusFromHand()
 EndFunc
 
 Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
-    Local $iStartSlot = Skills_GetCurrentHandSize()
-    Local $iMaxSlots = UBound($g_aProfTurnSkills)
-    If $iStartSlot >= $iMaxSlots Then
+    Local $iTargetCount = Int($iRequestedCount)
+    If $iTargetCount < 1 Then
         Return 0
     EndIf
 
@@ -2697,12 +2695,18 @@ Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
         EndIf
     Next
 
-    Local $iAddedCount = 0
-    Local $iTargetCount = Int($iRequestedCount)
-    If $iTargetCount < 1 Then
-        Return 0
+    Local $iStartSlot = Skills_GetCurrentHandSize()
+    Local $iRequiredSize = $iStartSlot + $iTargetCount
+    If $iRequiredSize > UBound($g_aProfTurnSkills) Then
+        Local $iOldSize = UBound($g_aProfTurnSkills)
+        ReDim $g_aProfTurnSkills[$iRequiredSize]
+        For $i = $iOldSize To $iRequiredSize - 1
+            $g_aProfTurnSkills[$i] = -1
+        Next
     EndIf
-    For $iSlot = $iStartSlot To $iMaxSlots - 1
+
+    Local $iAddedCount = 0
+    For $iSlot = $iStartSlot To UBound($g_aProfTurnSkills) - 1
         If $iAddedCount >= $iTargetCount Or UBound($aPool) = 0 Then
             ExitLoop
         EndIf

@@ -39,6 +39,22 @@ Func Student_TryTriggerSkillEvent($iStudent)
     Return False
 EndFunc
 
+Func Student_ResetForNewCourse()
+    For $i = 0 To UBound($g_aStudents) - 1
+        $g_aStudents[$i][$STUDENT_HP] = Int($g_aStudents[$i][$STUDENT_BASE_HP])
+        $g_aStudents[$i][$STUDENT_BOREDOM] = Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM])
+        State_RemoveAllStudentStates($i)
+        If $i < UBound($g_aStudentRuntimeFlags) Then
+            $g_aStudentRuntimeFlags[$i] = ""
+        EndIf
+        Student_InvalidateStatusVisuals($i)
+    Next
+
+    ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
+    ReDim $g_aStudentBoredomShiftIcons[0][14]
+    ReDim $g_aStudentLossIcons[0][15]
+EndFunc
+
 Func Student_CaptureBeatenLastCourse()
     ReDim $g_aStudentsBeatenLastCourse[0]
 
