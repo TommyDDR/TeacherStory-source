@@ -3,6 +3,7 @@
 Global Const $OUT_UI_CONTENT_Y = 18
 Global Const $OUT_UI_PAPER_MARGIN_TOP = 50
 Global Const $OUT_UI_LEFT_W = 230
+Global Const $OUT_UI_MID_RIGHT_W = 250
 Global Const $OUT_UI_FRAME_GAME_OFFSET_X = 17
 Global Const $OUT_UI_FRAME_GAME_OFFSET_Y = 17
 Global Const $OUT_UI_FRAME_W = $GAME_VIEW_WIDTH + ($OUT_UI_FRAME_GAME_OFFSET_X * 2)
@@ -240,7 +241,8 @@ Func RenderOutGameUi_BuildTopStatusCacheKey()
 EndFunc
 
 Func RenderOutGameUi_GetActiveTimelineCell()
-    Local $iCell = Int($g_tScene[$SCENE_TURN_ELAPSED])
+    Local $iIsStaffRoom = ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM) ? 1 : 0
+    Local $iCell = (Int($g_tMission[$MISSION_COURSES_ELAPSED]) * 2) - $iIsStaffRoom
     If $iCell < 0 Then $iCell = 0
     Return $iCell
 EndFunc
@@ -458,9 +460,10 @@ Func RenderOutGameUi_ClampMissionChoiceScroll()
 EndFunc
 
 Func RenderOutGameUi_DrawTopStatus($hGraphics)
-    Local $iX = $OUT_UI_LEFT_X
-    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
-    Local $iW = $OUT_UI_LEFT_W
+    RenderOutGameUi_DrawTopStatusAt($hGraphics, $OUT_UI_LEFT_X, $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y, $OUT_UI_LEFT_W, True)
+EndFunc
+
+Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect = True)
     Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
     If $iGrade < 1 Then
         $iGrade = 1
@@ -481,10 +484,12 @@ Func RenderOutGameUi_DrawTopStatus($hGraphics)
     Local $iXpY = $iY + Int(($iH - 15) / 2)
     RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 42, $iTextY, 11, 0xFF258695, True, 85, 18)
     RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 95, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
-    $g_iOutUiXpRectX = $iX + 112
-    $g_iOutUiXpRectY = $iXpY
-    $g_iOutUiXpRectW = $iW - 122
-    $g_iOutUiXpRectH = 15
+    If $bRegisterXpRect Then
+        $g_iOutUiXpRectX = $iX + 112
+        $g_iOutUiXpRectY = $iXpY
+        $g_iOutUiXpRectW = $iW - 122
+        $g_iOutUiXpRectH = 15
+    EndIf
     RenderOutGameUi_DrawXpBar($hGraphics, $iX + 112, $iXpY, $iW - 122, 15)
 EndFunc
 

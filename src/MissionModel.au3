@@ -5,6 +5,11 @@ Global Const $MISSION_STATUS_COMPLETED = "completed"
 Global Const $MISSION_STATUS_FAILED = "failed"
 Global Const $MISSION_STATUS_ABANDONED = "abandoned"
 
+Global Const $MISSION_END_CAUSE_NONE = 0
+Global Const $MISSION_END_CAUSE_GAMEOVER = 1
+Global Const $MISSION_END_CAUSE_VICTORY_TIMEOUT = 2
+Global Const $MISSION_END_CAUSE_VICTORY_PERFECT = 3
+
 Global Const $COURSE_TYPE_HISTORY_GEO = 0
 Global Const $COURSE_TYPE_MATHS = 1
 Global Const $COURSE_TYPE_SCIENCES = 2
@@ -22,6 +27,7 @@ Global Enum _
     $MISSION_STATUS, _
     $MISSION_CURRENT_ROUND, _
     $MISSION_STUDENT_COUNT, _
+    $MISSION_COURSES_ELAPSED, _
     $MISSION_MAX
 
 Global Enum _
@@ -57,6 +63,7 @@ Func Mission_Reset()
     $g_tMission[$MISSION_STATUS] = ""
     $g_tMission[$MISSION_CURRENT_ROUND] = 0
     $g_tMission[$MISSION_STUDENT_COUNT] = 0
+    $g_tMission[$MISSION_COURSES_ELAPSED] = 0
     ReDim $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
 EndFunc
 
@@ -314,6 +321,7 @@ Func Mission_AcceptOffer($iOfferIndex)
     Next
 
     Mission_ResetOffers()
+    Mission_ResetInClassCounters()
     Return True
 EndFunc
 
@@ -430,13 +438,9 @@ Func Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
 EndFunc
 
 Func Mission_GetRemainingRoundsText()
-    Mission_UpdateCurrentRoundFromScene()
-    Local $iRemaining = Int($g_tMission[$MISSION_MAX_ROUNDS]) - Int($g_tMission[$MISSION_CURRENT_ROUND])
+    Local $iRemaining = Int($g_tMission[$MISSION_MAX_ROUNDS]) - Int($g_tMission[$MISSION_COURSES_ELAPSED])
     If $iRemaining < 0 Then
         $iRemaining = 0
-    EndIf
-    If $iRemaining <= 1 Then
-        Return "(reste " & $iRemaining & " cours)"
     EndIf
     Return "(reste " & $iRemaining & " cours)"
 EndFunc
@@ -467,4 +471,77 @@ Func Mission_GetClassLevelNameByTeacherGrade($iTeacherGrade)
         Case Else
             Return "Troisième"
     EndSwitch
+EndFunc
+
+Func Mission_GetTotalStudentCount()
+    Return UBound($g_aStudents)
+EndFunc
+
+Func Mission_GetDefeatedStudentCount()
+    Local $iCount = 0
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
+            $iCount += 1
+        EndIf
+    Next
+    Return $iCount
+EndFunc
+
+Func Mission_AreAllStudentsDefeated()
+    Local $iTotal = UBound($g_aStudents)
+    If $iTotal <= 0 Then
+        Return False
+    EndIf
+    For $i = 0 To $iTotal - 1
+        If Int($g_aStudents[$i][$STUDENT_HP]) > 0 Then
+            Return False
+        EndIf
+    Next
+    Return True
+EndFunc
+
+Func Mission_GetRemainingRounds()
+    Local $iRemaining = Int($g_tScene[$SCENE_TURN_MAX]) - Int($g_tScene[$SCENE_TURN_ELAPSED])
+    If $iRemaining < 0 Then
+        $iRemaining = 0
+    EndIf
+    Return $iRemaining
+EndFunc
+
+Func Mission_ResolveEndOfCourse($iWillAddTurns = 1)
+    If Not Mission_HasActive() Then
+        Return $MISSION_END_CAUSE_NONE
+    EndIf
+
+    If Int($g_tScene[$SCENE_PROF_HP]) <= 0 Then
+        Return $MISSION_END_CAUSE_GAMEOVER
+    EndIf
+
+    If Mission_AreAllStudentsDefeated() Then
+        Return $MISSION_END_CAUSE_VICTORY_PERFECT
+    EndIf
+
+    Local $iNewElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED]) + Int($iWillAddTurns)
+    If $iNewElapsed >= Int($g_tScene[$SCENE_TURN_MAX]) Then
+        Return $MISSION_END_CAUSE_VICTORY_TIMEOUT
+    EndIf
+
+    Return $MISSION_END_CAUSE_NONE
+EndFunc
+
+Func Mission_ResetInClassCounters()
+    $g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS] = 0
+    For $i = 0 To UBound($g_aStudents) - 1
+        $g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS] = 0
+    Next
+EndFunc
+
+Func Mission_DeriveEndOfCourseCauseFromState()
+    Local $iCause = Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE])
+    If $iCause = $MISSION_END_CAUSE_GAMEOVER Or _
+            $iCause = $MISSION_END_CAUSE_VICTORY_TIMEOUT Or _
+            $iCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
+        Return $iCause
+    EndIf
+    Return $MISSION_END_CAUSE_NONE
 EndFunc

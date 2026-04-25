@@ -506,6 +506,14 @@ Global Enum _
     $ASSET_WWW_ICON_DIFF_2, _
     $ASSET_WWW_ICON_DIFF_3, _
     $ASSET_WWW_ICON_DIFF_4, _
+    $ASSET_WWW_GAMEOVER, _
+    $ASSET_WWW_VICTORY_1, _
+    $ASSET_WWW_VICTORY_2, _
+    $ASSET_WWW_COIN, _
+    $ASSET_WWW_POINT, _
+    $ASSET_WWW_ICON_WHAT, _
+    $ASSET_WWW_ICON_WHAT_FULL, _
+    $ASSET_WWW_ICON_EVOLV_UP, _
     $ASSET_MAX
 
 
@@ -793,6 +801,7 @@ $g_tScene = Scene_CreateState()
 #include "RenderEffects.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
+#include "RenderMissionEnd.au3"
 
 Main()
 
@@ -1422,6 +1431,7 @@ Func Scene_SyncCameraWorldBounds()
 EndFunc
 
 Func Scene_SetActiveScene($iSceneType)
+    Local $iPreviousSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
     $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
     $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
@@ -1444,6 +1454,10 @@ Func Scene_SetActiveScene($iSceneType)
 
     Switch $iSceneType
         Case $SCENE_TYPE_STAFF_ROOM
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
+                $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
+                Save_PersistMissionEndCause()
+            EndIf
             Scene_ResetForeignAssistant()
             CourseAssistant_ResetRuntime()
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
@@ -1537,6 +1551,7 @@ Func Game_Init()
             Save_SaveMissionOffers()
         EndIf
     EndIf
+    MissionEnd_RestoreFromState()
     Hud_SyncDisplayedResources()
 
     $g_tCamera[$CAMERA_X] = 270
@@ -2133,6 +2148,14 @@ Func Render_LoadAssets()
     For $i = 0 To 3
         $g_aAssets[$ASSET_WWW_ICON_DIFF_1 + $i] = Render_LoadImage("assets/images/www/icons/diff" & ($i + 1) & ".png")
     Next
+    $g_aAssets[$ASSET_WWW_GAMEOVER] = Render_LoadImage("assets/images/www/gameover.png")
+    $g_aAssets[$ASSET_WWW_VICTORY_1] = Render_LoadImage("assets/images/www/victory1.png")
+    $g_aAssets[$ASSET_WWW_VICTORY_2] = Render_LoadImage("assets/images/www/victory2.png")
+    $g_aAssets[$ASSET_WWW_COIN] = Render_LoadImage("assets/images/www/coin.png")
+    $g_aAssets[$ASSET_WWW_POINT] = Render_LoadImage("assets/images/www/point.png")
+    $g_aAssets[$ASSET_WWW_ICON_WHAT] = Render_LoadImage("assets/images/www/icons/What.png")
+    $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] = Render_LoadImage("assets/images/www/icons/WhatFull.png")
+    $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] = Render_LoadImage("assets/images/www/icons/evolv_up.png")
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
@@ -4178,6 +4201,15 @@ Func Input_Handle()
         If _IsPressed("1B") Then
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
         EndIf
+
+        If MissionEnd_IsActive() Then
+            If $bLeftPressed Then
+                MissionEnd_HandleClick($iUiMouseX, $iUiMouseY)
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If $g_bSceneZoneDebugEnabled And $bEnterNow And Not $bEnterDown Then
             SceneZoneDebug_CommitCurrentPoint()
         EndIf
@@ -4634,6 +4666,13 @@ Func Scene_HandleVideoprojecteurClick($iMouseX, $iMouseY)
 EndFunc
 
 Func Scene_AdjustTurnElapsed($iDelta)
+    If $iDelta > 0 And Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() Then
+        Local $iCause = Mission_ResolveEndOfCourse($iDelta)
+        If $iCause <> $MISSION_END_CAUSE_NONE Then
+            MissionEnd_Trigger($iCause)
+            Return
+        EndIf
+    EndIf
     Local $iPreviousTurn = $g_tScene[$SCENE_TURN_ELAPSED]
     $g_tScene[$SCENE_TURN_ELAPSED] += $iDelta
 
@@ -4740,7 +4779,7 @@ Func Teacher_AnimateXpGain($iXpDelta)
     Teacher_ShowFloatingText("+" & Int($iXpDelta) & "XP", $TEACHER_XP_CHANGE_COLOR)
 EndFunc
 
-Func Teacher_AddExperience($iXpDelta)
+Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True)
     If $iXpDelta <= 0 Then
         Return False
     EndIf
@@ -4750,6 +4789,9 @@ Func Teacher_AddExperience($iXpDelta)
     EndIf
 
     $g_tScene[$SCENE_PROF_XP] += Int($iXpDelta)
+    If $bTrackInClass And Scene_IsSchool() And Mission_HasActive() Then
+        $g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS] += Int($iXpDelta)
+    EndIf
 
     While Progression_CanTeacherGainExperience()
         Local $iXpRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
@@ -6314,6 +6356,15 @@ EndFunc
 Func Render_Frame()
     RenderOutGameUi_UpdateLayout()
     Local Static $bLastFpsWatchdogActive = False
+    If MissionEnd_IsActive() Then
+        _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
+        MissionEnd_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawFpsWatchdog()
+        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
+        Render_Present()
+        Show_Fps()
+        Return
+    EndIf
     Local $bCanClearOnlyGameView = Not Mission_ShouldChooseOffer()
     Local $bRedrawOutGameUi = (Not $bCanClearOnlyGameView) Or RenderOutGameUi_ShouldRedraw()
     If $bRedrawOutGameUi Then

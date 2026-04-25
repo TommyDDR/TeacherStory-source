@@ -21,7 +21,7 @@ Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
     Local $sSql = "SELECT level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, turn_max, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, " & _
-            "assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students FROM teacher WHERE slot = 1"
+            "assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, budget, xp_earned_in_class, mission_end_cause FROM teacher WHERE slot = 1"
     If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
@@ -73,6 +73,9 @@ Func Save_LoadTeacherState()
     $g_bCourseAssistantTizocUsed = (Int(Number($aRow[25])) <> 0)
     $g_bCourseAssistantNukeBonusPending = (Int(Number($aRow[26])) <> 0)
     Save_ParseFlexibleIntList($aRow[27], $g_aCourseAssistantWatchedStudents, -1)
+    $g_tScene[$SCENE_PROF_BUDGET] = Number($aRow[28])
+    $g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS] = Number($aRow[29])
+    $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = Int(Number($aRow[30]))
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     Skills_RecalculateTemporaryTurnHandBonusFromHand()
 
@@ -109,7 +112,7 @@ Func Save_LoadClassroomState()
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
@@ -148,6 +151,7 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_BOTTOM_TINT] = Number($aRow[$STUDENT_BOTTOM_TINT])
         $g_aStudents[$iCount][$STUDENT_HAIR_TINT] = Number($aRow[$STUDENT_HAIR_TINT])
         $g_aStudents[$iCount][$STUDENT_TOP_TINT] = Number($aRow[$STUDENT_TOP_TINT])
+        $g_aStudents[$iCount][$STUDENT_GRADE_GAINED_IN_CLASS] = Number($aRow[$STUDENT_GRADE_GAINED_IN_CLASS])
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -206,7 +210,7 @@ Func Save_LoadActiveMission()
 
     Local $hQuery = 0
     Local $aRow
-    Local $sSql = "SELECT id, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round FROM missions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+    Local $sSql = "SELECT id, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed FROM missions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
     If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
@@ -226,6 +230,7 @@ Func Save_LoadActiveMission()
     $g_tMission[$MISSION_DIFFICULTY] = Save_NormalizeClassDifficulty($aRow[6])
     $g_tMission[$MISSION_STATUS] = String($aRow[7])
     $g_tMission[$MISSION_CURRENT_ROUND] = Int(Number($aRow[8]))
+    $g_tMission[$MISSION_COURSES_ELAPSED] = Int(Number($aRow[9]))
     $g_tScene[$SCENE_CLASS_DIFFICULTY] = Mission_GetDifficulty()
 
     Save_LoadMissionObjective(Int($g_tMission[$MISSION_ID]))
@@ -374,10 +379,10 @@ Func Save_SaveMissionState()
 
     Local $iMissionId = Int($g_tMission[$MISSION_ID])
     If $iMissionId <= 0 Or Not Save_MissionExists($iMissionId) Then
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round) VALUES (" & _
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed) VALUES (" & _
                 Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_tMission[$MISSION_CLASS_LETTER]) & ", " & Int($g_tMission[$MISSION_COURSE_TYPE]) & ", " & _
                 Int($g_tMission[$MISSION_XP_REWARD]) & ", " & Int($g_tMission[$MISSION_MAX_ROUNDS]) & ", " & Int(Mission_GetDifficulty()) & ", " & _
-                Save_Quote($g_tMission[$MISSION_STATUS]) & ", " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & ")")
+                Save_Quote($g_tMission[$MISSION_STATUS]) & ", " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & ", " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & ")")
         $iMissionId = Save_GetLastInsertId()
         $g_tMission[$MISSION_ID] = $iMissionId
     Else
@@ -389,6 +394,7 @@ Func Save_SaveMissionState()
                 ", difficulty = " & Int(Mission_GetDifficulty()) & _
                 ", status = " & Save_Quote($g_tMission[$MISSION_STATUS]) & _
                 ", current_round = " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & _
+                ", courses_elapsed = " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
                 " WHERE id = " & Int($iMissionId))
     EndIf
 
@@ -455,6 +461,32 @@ Func Save_AcceptMissionOffer($iOfferIndex)
     Return True
 EndFunc
 
+Func Save_PersistMissionStatusUpdate()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+    Local $iMissionId = Int($g_tMission[$MISSION_ID])
+    If $iMissionId <= 0 Then
+        Return
+    EndIf
+    _SQLite_Exec($g_hSaveDb, "UPDATE missions SET status = " & Save_Quote($g_tMission[$MISSION_STATUS]) & _
+            ", current_round = " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & _
+            ", courses_elapsed = " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
+            " WHERE id = " & Int($iMissionId))
+EndFunc
+
+Func Save_PersistMissionEndCause()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+    _SQLite_Exec($g_hSaveDb, "UPDATE teacher SET mission_end_cause = " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & " WHERE slot = 1")
+
+    Local $iMissionId = Int($g_tMission[$MISSION_ID])
+    If $iMissionId > 0 Then
+        _SQLite_Exec($g_hSaveDb, "UPDATE missions SET courses_elapsed = " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & " WHERE id = " & Int($iMissionId))
+    EndIf
+EndFunc
+
 Func Save_MissionExists($iMissionId)
     Local $aResult = 0, $iRows = 0, $iCols = 0
     Local $iRet = _SQLite_GetTable2d($g_hSaveDb, "SELECT id FROM missions WHERE id = " & Int($iMissionId), $aResult, $iRows, $iCols)
@@ -494,10 +526,10 @@ Func Save_SaveTeacherState()
         EndIf
     EndIf
     Progression_NormalizeTeacherState()
-    Local $sSQL = "REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, turn_max, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students) VALUES (" & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, turn_max, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, budget, xp_earned_in_class, mission_end_cause) VALUES (" & _
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_GRADE]) & ", " & Int($g_tScene[$SCENE_PROF_XP]) & ", " & Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int($iTurnMaxToSave) & ", " & Int(Scene_GetClassDifficulty()) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ")"
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ", " & Int($g_tScene[$SCENE_PROF_BUDGET]) & ", " & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & ")"
     _SQLite_Exec($g_hSaveDb, $sSQL)
 EndFunc
 
@@ -528,7 +560,7 @@ Func Save_SaveClassroomState()
         If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
             $iBoredomToSave = 0
         EndIf
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint) VALUES (" & _
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_LAST_NAME]) & ", " & Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]) & ", " & _
                 Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & $iBoredomToSave & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
@@ -536,7 +568,7 @@ Func Save_SaveClassroomState()
                 Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_BOTTOM_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_HAIR_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_ID]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ")")
+                Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ", " & Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) & ")")
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1

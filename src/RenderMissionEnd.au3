@@ -1,0 +1,367 @@
+#include-once
+
+Global Const $MISSION_END_TITLE_COLOR = 0xFFEF6F32
+Global Const $MISSION_END_TEXT_COLOR = 0xFF258695
+Global Const $MISSION_END_RIGHT_LIST_BG = 0xFFFFFBB7
+Global Const $MISSION_END_BUTTON_BG_COLOR = 0xFF085663
+Global Const $MISSION_END_BUTTON_TEXT_COLOR = 0xFFFFFFFF
+Global Const $MISSION_END_BUTTON_W = 140
+Global Const $MISSION_END_BUTTON_H = 30
+Global Const $MISSION_END_COL_GAP = 16
+
+Global $g_bMissionEndSequence = False
+Global $g_iMissionEndCause = $MISSION_END_CAUSE_NONE
+Global $g_iMissionEndDefeatedCount = 0
+Global $g_iMissionEndRemainingTurns = 0
+Global $g_iMissionEndPerfectXpBonus = 0
+Global $g_iMissionEndPerfectCoinBonus = 0
+Global $g_iMissionEndBudgetGain = 0
+Global $g_iMissionEndContinueX = 0
+Global $g_iMissionEndContinueY = 0
+Global $g_iMissionEndContinueW = 0
+Global $g_iMissionEndContinueH = 0
+
+Func MissionEnd_IsActive()
+    Return $g_bMissionEndSequence
+EndFunc
+
+Func MissionEnd_GetCause()
+    Return $g_iMissionEndCause
+EndFunc
+
+Func MissionEnd_Reset()
+    $g_bMissionEndSequence = False
+    $g_iMissionEndCause = $MISSION_END_CAUSE_NONE
+    $g_iMissionEndDefeatedCount = 0
+    $g_iMissionEndRemainingTurns = 0
+    $g_iMissionEndPerfectXpBonus = 0
+    $g_iMissionEndPerfectCoinBonus = 0
+    $g_iMissionEndBudgetGain = 0
+EndFunc
+
+Func MissionEnd_Trigger($iCause)
+    If $iCause = $MISSION_END_CAUSE_NONE Then
+        Return
+    EndIf
+
+    $g_bMissionEndSequence = True
+    $g_iMissionEndCause = $iCause
+    $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
+    $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
+
+    MissionEnd_ApplyRewards($iCause)
+
+    $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $iCause
+    Save_PersistMissionEndCause()
+
+    Render_InvalidateAllCaches()
+EndFunc
+
+Func MissionEnd_RestoreFromState()
+    Local $iCause = Mission_DeriveEndOfCourseCauseFromState()
+    If $iCause = $MISSION_END_CAUSE_NONE Then
+        Return
+    EndIf
+
+    $g_bMissionEndSequence = True
+    $g_iMissionEndCause = $iCause
+    $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
+    $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
+    $g_iMissionEndBudgetGain = $g_iMissionEndDefeatedCount * 3
+    If $iCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
+        $g_iMissionEndPerfectXpBonus = $g_iMissionEndRemainingTurns
+        $g_iMissionEndPerfectCoinBonus = $g_iMissionEndRemainingTurns * 5
+    Else
+        $g_iMissionEndPerfectXpBonus = 0
+        $g_iMissionEndPerfectCoinBonus = 0
+    EndIf
+EndFunc
+
+Func MissionEnd_ApplyRewards($iCause)
+    Local $iDefeated = Mission_GetDefeatedStudentCount()
+    Local $iRemaining = Mission_GetRemainingRounds()
+
+    $g_iMissionEndBudgetGain = $iDefeated * 3
+    $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $g_iMissionEndBudgetGain
+
+    If $iCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
+        $g_iMissionEndPerfectXpBonus = $iRemaining
+        $g_iMissionEndPerfectCoinBonus = $iRemaining * 5
+        $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $g_iMissionEndPerfectCoinBonus
+        Teacher_AddExperience($iRemaining, False)
+    Else
+        $g_iMissionEndPerfectXpBonus = 0
+        $g_iMissionEndPerfectCoinBonus = 0
+    EndIf
+EndFunc
+
+Func MissionEnd_Continue()
+    If Not $g_bMissionEndSequence Then
+        Return
+    EndIf
+
+    $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_NONE
+    Save_PersistMissionEndCause()
+
+    MissionEnd_Reset()
+    Scene_SetActiveScene($SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func MissionEnd_HandleClick($iMouseX, $iMouseY)
+    If Not $g_bMissionEndSequence Then
+        Return False
+    EndIf
+
+    If $g_iMissionEndContinueW <= 0 Or $g_iMissionEndContinueH <= 0 Then
+        Return True
+    EndIf
+
+    If $iMouseX >= $g_iMissionEndContinueX And $iMouseX < ($g_iMissionEndContinueX + $g_iMissionEndContinueW) And _
+            $iMouseY >= $g_iMissionEndContinueY And $iMouseY < ($g_iMissionEndContinueY + $g_iMissionEndContinueH) Then
+        MissionEnd_Continue()
+    EndIf
+    Return True
+EndFunc
+
+Func MissionEnd_GetCharacterAsset()
+    Switch Int($g_iMissionEndCause)
+        Case $MISSION_END_CAUSE_GAMEOVER
+            Return $ASSET_WWW_GAMEOVER
+        Case $MISSION_END_CAUSE_VICTORY_TIMEOUT
+            Return $ASSET_WWW_VICTORY_1
+        Case $MISSION_END_CAUSE_VICTORY_PERFECT
+            Return $ASSET_WWW_VICTORY_2
+    EndSwitch
+    Return -1
+EndFunc
+
+Func MissionEnd_Draw($hGraphics)
+    If Not $g_bMissionEndSequence Or $hGraphics = 0 Then
+        Return
+    EndIf
+
+    RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
+    RenderOutGameUi_DrawPaper($hGraphics)
+
+    Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+    Local $iContentBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H - 8
+    Local $iSideContentTop = $iContentTop + 32
+
+    Local $iLeftX = $OUT_UI_LEFT_X
+    Local $iLeftW = $OUT_UI_LEFT_W
+
+    Local $iRightW = $OUT_UI_MID_RIGHT_W
+    Local $iRightX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $iRightW
+
+    Local $iMiddleW = $OUT_UI_MID_RIGHT_W
+    Local $iMiddleX = $iLeftX + $iLeftW + $MISSION_END_COL_GAP
+
+    MissionEnd_DrawLeftPanel($hGraphics, $iLeftX, $iContentTop, $iLeftW, $iContentBottom - $iContentTop)
+    MissionEnd_DrawMiddlePanel($hGraphics, $iMiddleX, $iSideContentTop, $iMiddleW)
+    MissionEnd_DrawRightPanel($hGraphics, $iRightX, $iSideContentTop, $iRightW, $iContentBottom - $iSideContentTop)
+
+    MissionEnd_DrawContinueButton($hGraphics)
+EndFunc
+
+Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
+    Local $sPrefix = "Bilan du cours : "
+    Local $sCourseName = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
+    RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iY, 14, $MISSION_END_TEXT_COLOR, True, $iW, 22)
+    Local $iPrefixWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPrefix, 14, True)
+    RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX + $iPrefixWidth, $iY, 14, $MISSION_END_TITLE_COLOR, True, $iW - $iPrefixWidth, 22)
+
+    Local $iCharacterAsset = MissionEnd_GetCharacterAsset()
+    If $iCharacterAsset < 0 Or $g_aAssets[$iCharacterAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iAssetW = Render_GetAssetWidth($iCharacterAsset)
+    Local $iAssetH = Render_GetAssetHeight($iCharacterAsset)
+    If $iAssetW <= 0 Or $iAssetH <= 0 Then
+        Return
+    EndIf
+
+    Local $iDrawX = $iX + Int(($iW - $iAssetW) / 2)
+    Local $iDrawY = $iY + 32
+    Render_DrawAssetScreenToGraphics($hGraphics, $iCharacterAsset, $iDrawX, $iDrawY, 1)
+EndFunc
+
+Func MissionEnd_DrawMiddlePanel($hGraphics, $iX, $iY, $iW)
+    Local $iCurY = $iY
+
+    If $g_iMissionEndCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
+        $iCurY += MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iCurY, $iW)
+        $iCurY += 16
+    EndIf
+
+    $iCurY += MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iCurY, $iW)
+    $iCurY += 16
+    $iCurY += MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iCurY, $iW)
+    $iCurY += 16
+    $iCurY += MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iCurY, $iW)
+    $iCurY += 16
+    MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iCurY, $iW)
+EndFunc
+
+Func MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iY, $iLeftAsset, $sValue, $iRightAsset, $sTrailingText)
+    Local $iCurX = $iX
+    If $iLeftAsset >= 0 And $g_aAssets[$iLeftAsset] <> 0 Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $iLeftAsset, $iCurX, $iY, 1)
+        $iCurX += Render_GetAssetWidth($iLeftAsset) + 4
+    EndIf
+    RenderOutGameUi_DrawText($hGraphics, $sValue, $iCurX, $iY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
+    $iCurX += 28
+    If $iRightAsset >= 0 And $g_aAssets[$iRightAsset] <> 0 Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $iRightAsset, $iCurX, $iY, 1)
+        $iCurX += Render_GetAssetWidth($iRightAsset) + 4
+    EndIf
+    If $sTrailingText <> "" Then
+        RenderOutGameUi_DrawText($hGraphics, $sTrailingText, $iCurX, $iY, 10, $MISSION_END_TEXT_COLOR, False, 320, 16)
+    EndIf
+EndFunc
+
+Func MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iY, $iW)
+    RenderOutGameUi_DrawText($hGraphics, "Cours parfait !", $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+
+    Local $sLine = "Bravo, vous finissez le cours avec " & $g_iMissionEndRemainingTurns & " tours d'avance :"
+    Local $iLineH = 32
+    RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
+
+    Local $iIconY = $iY + 22 + $iLineH + 4
+    MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iIconY, _
+            $ASSET_WWW_POINT, String($g_iMissionEndPerfectXpBonus), $ASSET_WWW_ICON_SMALL_XP, "bonus")
+
+    MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iIconY + 20, _
+            $ASSET_WWW_POINT, String($g_iMissionEndPerfectCoinBonus), $ASSET_WWW_COIN, "de réduction sur le cours suivant")
+
+    Return $iIconY + 40 - $iY
+EndFunc
+
+Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
+    RenderOutGameUi_DrawText($hGraphics, "Expérience", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+
+    RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY + 22, $iW, False)
+
+    Local $iTotalXp = Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) + Int($g_iMissionEndPerfectXpBonus)
+    Local $iLineY = $iY + 22 + 56
+    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 80, 16)
+    Local $iValueX = $iX + 70
+    RenderOutGameUi_DrawText($hGraphics, String($iTotalXp), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
+    Local $iIconX = $iValueX + 30
+    If $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] <> 0 Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iLineY, 1)
+    EndIf
+
+    Return 22 + 56 + 20
+EndFunc
+
+Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
+    RenderOutGameUi_DrawText($hGraphics, "Budget", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+
+    Local $iLineY = $iY + 22
+    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 80, 16)
+    Local $iValueX = $iX + 70
+    RenderOutGameUi_DrawText($hGraphics, String($g_iMissionEndBudgetGain), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
+    Local $iIconX = $iValueX + 30
+    If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iIconX, $iLineY, 1)
+    EndIf
+
+    Return 42
+EndFunc
+
+Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
+    RenderOutGameUi_DrawText($hGraphics, "Objets confisqués", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, "Aucun objet confisqué", $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
+    Return 42
+EndFunc
+
+Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
+    RenderOutGameUi_DrawText($hGraphics, "Prochain assistant", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+
+    Local $iIconY = $iY + 22
+    Local $iIconW = 0
+    Local $iIconH = 0
+    If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_WHAT, $iX, $iIconY, 1)
+        $iIconW = Render_GetAssetWidth($ASSET_WWW_ICON_WHAT)
+        $iIconH = Render_GetAssetHeight($ASSET_WWW_ICON_WHAT)
+    EndIf
+
+    Local $iTextX = $iX + $iIconW + 8
+    Local $iTextW = $iW - $iIconW - 8
+    If $iTextW < 80 Then
+        $iTextW = 80
+    EndIf
+    RenderOutGameUi_DrawText($hGraphics, "Chaque objet confisqué vous aide à débloquer un nouvel assistant !", _
+            $iTextX, $iIconY, 9, $MISSION_END_TEXT_COLOR, False, $iTextW, $iIconH)
+
+    Local $iBottom = 22 + $iIconH
+    If $iBottom < 64 Then
+        $iBottom = 64
+    EndIf
+    Return $iBottom
+EndFunc
+
+Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
+    Local $iCurY = $iY
+    RenderOutGameUi_DrawText($hGraphics, "Objectif en cours", $iX, $iCurY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    $iCurY += 24
+
+    Local $iListW = $iW - $OUT_UI_LEFT_SECTION_RIGHT_PAD
+    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iCurY, $iListW, 52)
+    $iCurY += 60
+
+    Local $iListBottom = $iY + $iH
+    Local $iAvailableListH = $iListBottom - $iCurY
+    If $iAvailableListH < 60 Then
+        Return
+    EndIf
+
+    Local $iHeaderH = 30
+    Local $iRowH = 18
+    Local $iBottomPad = 8
+    Local $iStudentCount = UBound($g_aStudents)
+    Local $iMaxRows = Int(($iAvailableListH - $iHeaderH - $iBottomPad) / $iRowH)
+    If $iMaxRows < 0 Then
+        $iMaxRows = 0
+    EndIf
+    Local $iVisibleRows = $iStudentCount
+    If $iVisibleRows > $iMaxRows Then
+        $iVisibleRows = $iMaxRows
+    EndIf
+
+    Local $iListH = $iHeaderH + ($iVisibleRows * $iRowH) + $iBottomPad
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iCurY, $iListW, $iListH, $MISSION_END_RIGHT_LIST_BG)
+
+    Local $iHeaderY = $iCurY + 8
+    RenderOutGameUi_DrawText($hGraphics, "Prénom", $iX + 8, $iHeaderY, 10, $MISSION_END_TEXT_COLOR, True, 100, 16)
+    RenderOutGameUi_DrawText($hGraphics, "Note", $iX + 120, $iHeaderY, 10, $MISSION_END_TEXT_COLOR, True, 60, 16)
+
+    Local $iRowY = $iCurY + $iHeaderH
+    For $i = 0 To $iVisibleRows - 1
+        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 8, $iRowY, 10, $MISSION_END_TEXT_COLOR, False, 100, 16)
+        Local $sGrade = Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE])
+        RenderOutGameUi_DrawText($hGraphics, $sGrade, $iX + 120, $iRowY, 10, $MISSION_END_TEXT_COLOR, False, 60, 16)
+
+        If Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0 And $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] <> 0 Then
+            Local $iEvolvW = Render_GetAssetWidth($ASSET_WWW_ICON_EVOLV_UP)
+            Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_EVOLV_UP, $iX + $iListW - $iEvolvW - 8, $iRowY, 1)
+        EndIf
+
+        $iRowY += $iRowH
+    Next
+EndFunc
+
+Func MissionEnd_DrawContinueButton($hGraphics)
+    $g_iMissionEndContinueX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $MISSION_END_BUTTON_W
+    $g_iMissionEndContinueY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
+    $g_iMissionEndContinueW = $MISSION_END_BUTTON_W
+    $g_iMissionEndContinueH = $MISSION_END_BUTTON_H
+
+    RenderOutGameUi_FillRect($hGraphics, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
+            $g_iMissionEndContinueW, $g_iMissionEndContinueH, $MISSION_END_BUTTON_BG_COLOR)
+    RenderOutGameUi_DrawText($hGraphics, "Continuer", $g_iMissionEndContinueX + 10, $g_iMissionEndContinueY + 7, _
+            12, $MISSION_END_BUTTON_TEXT_COLOR, True, $g_iMissionEndContinueW - 20, 18)
+EndFunc

@@ -285,13 +285,19 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
         Return
     EndIf
 
-    $g_aStudents[$iStudent][$STUDENT_GRADE] = Round((Number($g_aStudents[$iStudent][$STUDENT_GRADE]) + $fDelta) * 10) / 10
+    Local $fOldGrade = Number($g_aStudents[$iStudent][$STUDENT_GRADE])
+    $g_aStudents[$iStudent][$STUDENT_GRADE] = Round(($fOldGrade + $fDelta) * 10) / 10
     If $g_aStudents[$iStudent][$STUDENT_GRADE] < 0 Then
         $g_aStudents[$iStudent][$STUDENT_GRADE] = 0
     ElseIf $g_aStudents[$iStudent][$STUDENT_GRADE] > 20 Then
         $g_aStudents[$iStudent][$STUDENT_GRADE] = 20
     EndIf
 
+    Local $fActualDelta = Number($g_aStudents[$iStudent][$STUDENT_GRADE]) - $fOldGrade
+    If $fActualDelta > 0 And Mission_HasActive() Then
+        $g_aStudents[$iStudent][$STUDENT_GRADE_GAINED_IN_CLASS] = _
+                Number($g_aStudents[$iStudent][$STUDENT_GRADE_GAINED_IN_CLASS]) + $fActualDelta
+    EndIf
 EndFunc
 
 Func Student_ApplyCorrectCopiesGradeBonus()

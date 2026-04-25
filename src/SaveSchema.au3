@@ -35,7 +35,10 @@ Func Save_EnsureSchema()
             "course_assistant_row INTEGER NOT NULL DEFAULT -1, " & _
             "course_assistant_tizoc_used INTEGER NOT NULL DEFAULT 0, " & _
             "course_assistant_nuke_pending INTEGER NOT NULL DEFAULT 0, " & _
-            "course_assistant_watched_students TEXT NOT NULL DEFAULT '')")
+            "course_assistant_watched_students TEXT NOT NULL DEFAULT '', " & _
+            "budget INTEGER NOT NULL DEFAULT 0, " & _
+            "xp_earned_in_class INTEGER NOT NULL DEFAULT 0, " & _
+            "mission_end_cause INTEGER NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -66,7 +69,8 @@ Func Save_EnsureSchema()
             "eyes_id INTEGER NOT NULL, " & _
             "bottom_tint INTEGER NOT NULL, " & _
             "hair_tint INTEGER NOT NULL, " & _
-            "top_tint INTEGER NOT NULL)")
+            "top_tint INTEGER NOT NULL, " & _
+            "grade_gained_in_class REAL NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_student_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
@@ -95,6 +99,7 @@ Func Save_EnsureSchema()
             "difficulty INTEGER NOT NULL, " & _
             "status TEXT NOT NULL, " & _
             "current_round INTEGER NOT NULL DEFAULT 0, " & _
+            "courses_elapsed INTEGER NOT NULL DEFAULT 0, " & _
             "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
             "completed_at TEXT NOT NULL DEFAULT '', " & _
             "FOREIGN KEY(course_type) REFERENCES course_types(id))")
