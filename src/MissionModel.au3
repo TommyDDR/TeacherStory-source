@@ -437,8 +437,23 @@ Func Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
     Return ""
 EndFunc
 
+Func Mission_GetTotalCoursesPlayed()
+    Local $iCourses = Int($g_tMission[$MISSION_MAX_ROUNDS])
+    If $iCourses < 1 Then $iCourses = 1
+    Return $iCourses
+EndFunc
+
+Func Mission_GetTotalCoursesPlayedForOffer($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return 0
+    EndIf
+    Local $iCourses = Int($g_aMissionOffers[$iOfferIndex][$MISSION_MAX_ROUNDS])
+    If $iCourses < 1 Then $iCourses = 1
+    Return $iCourses
+EndFunc
+
 Func Mission_GetRemainingRoundsText()
-    Local $iRemaining = Int($g_tMission[$MISSION_MAX_ROUNDS]) - Int($g_tMission[$MISSION_COURSES_ELAPSED])
+    Local $iRemaining = Mission_GetTotalCoursesPlayed() - Int($g_tMission[$MISSION_COURSES_ELAPSED])
     If $iRemaining < 0 Then
         $iRemaining = 0
     EndIf

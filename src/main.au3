@@ -16,7 +16,7 @@ Opt("GUIOnEventMode", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
+Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -489,6 +489,9 @@ Global Enum _
     $ASSET_WWW_PAPER, _
     $ASSET_WWW_FRAME_2, _
     $ASSET_WWW_TIMELINE_NAV, _
+    $ASSET_WWW_TIMELINE_END_BONUS, _
+    $ASSET_WWW_TIMELINE_CELL_COURS, _
+    $ASSET_WWW_TIMELINE_CELL_MIDISOIR, _
     $ASSET_WWW_GRADE_1, _
     $ASSET_WWW_GRADE_2, _
     $ASSET_WWW_GRADE_3, _
@@ -2146,6 +2149,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_PAPER] = Render_LoadImage("assets/images/www/paper.png")
     $g_aAssets[$ASSET_WWW_FRAME_2] = Render_LoadImage("assets/images/www/frame2.png")
     $g_aAssets[$ASSET_WWW_TIMELINE_NAV] = Render_LoadImage("assets/images/www/timeline_nav.png")
+    $g_aAssets[$ASSET_WWW_TIMELINE_END_BONUS] = Render_LoadImage("assets/images/www/timeline_end_bonus.png")
+    $g_aAssets[$ASSET_WWW_TIMELINE_CELL_COURS] = Render_LoadImage("assets/images/www/cell_cours.png")
+    $g_aAssets[$ASSET_WWW_TIMELINE_CELL_MIDISOIR] = Render_LoadImage("assets/images/www/cell_midisoir.png")
     For $i = 0 To 8
         $g_aAssets[$ASSET_WWW_GRADE_1 + $i] = Render_LoadImage("assets/images/www/grades/grade" & ($i + 1) & ".png")
     Next

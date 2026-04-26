@@ -1,6 +1,6 @@
 #include-once
 
-Global Const $OUT_UI_CONTENT_Y = 18
+Global Const $OUT_UI_CONTENT_Y = 14
 Global Const $OUT_UI_PAPER_MARGIN_TOP = 50
 Global Const $OUT_UI_LEFT_W = 230
 Global Const $OUT_UI_MID_RIGHT_W = 250
@@ -25,8 +25,6 @@ Global Const $OUT_UI_GAME_Y = $OUT_UI_FRAME_Y + $OUT_UI_FRAME_GAME_OFFSET_Y
 Global Const $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
 Global Const $OUT_UI_TIMELINE_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
 Global Const $OUT_UI_TIMELINE_NAV_W = 32
-Global Const $OUT_UI_TIMELINE_COURSE_W = 100
-Global Const $OUT_UI_TIMELINE_OFFCLASS_W = $OUT_UI_TIMELINE_COURSE_W / 2
 Global Const $OUT_UI_TIMELINE_H = 60
 Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
 Global Const $OUT_UI_BONUS_ICON_W = 20
@@ -54,8 +52,6 @@ Global Const $OUT_UI_MISSION_CHOICE_CARD_GAP = 10
 Global Const $OUT_UI_MISSION_CHOICE_SCROLL_STEP = 24
 Global Const $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD = 4
 Global Const $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL = 50
-Global Const $OUT_UI_TIMELINE_VISIBLE_CELLS = 8
-
 Global Enum _
     $OUT_UI_CACHE_FIXED = 0, _
     $OUT_UI_CACHE_TOP_STATUS, _
@@ -90,7 +86,8 @@ Global $g_aOutUiMissionCharacterHoverRects[0][9]
 Global $g_iOutUiHoveredMissionCharacter = -1
 Global $g_iOutUiMissionChoiceScrollY = 0
 Global $g_iOutUiMissionChoiceMaxScrollY = 0
-Global $g_iOutUiTimelineOffsetCells = 0
+Global $g_iOutUiTimelineScrollPx = 0
+Global $g_iOutUiTimelineLastCenteredCell = -1
 Global $g_sOutUiDrawKey = ""
 
 Func RenderOutGameUi_UpdateLayout()
@@ -249,7 +246,8 @@ EndFunc
 
 Func RenderOutGameUi_BuildTimelineCacheKey()
     Return "timeline|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
-            RenderOutGameUi_GetActiveTimelineCell() & "|" & Int($g_iOutUiTimelineOffsetCells)
+            RenderOutGameUi_GetActiveTimelineCell() & "|" & Int($g_tMission[$MISSION_MAX_ROUNDS]) & "|" & _
+            Int(RenderOutGameUi_GetTimelineScrollPx())
 EndFunc
 
 Func RenderOutGameUi_BuildObjectivesCacheKey()
@@ -510,51 +508,185 @@ Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
     RenderOutGameUi_FillRect($hGraphics, $iX+1, $iY+1, Int(($iW - 2) * $fRatio), $iH-2, 0xFFFFC400)
 EndFunc
 
-Func RenderOutGameUi_DrawTimeline($hGraphics)
-    Local $iX = $OUT_UI_TIMELINE_X
-    Local $iY = $OUT_UI_TIMELINE_Y
-    Local $aLabels[4] = ["Cours", "Midi", "Cours", "Soir"]
-    Local $iActiveTimelineIndex = RenderOutGameUi_GetActiveTimelineCell()
+Func RenderOutGameUi_GetTimelineCellSpriteAsset($iCellIndex)
+    Return ((Mod($iCellIndex, 2) = 0) ? $ASSET_WWW_TIMELINE_CELL_COURS : $ASSET_WWW_TIMELINE_CELL_MIDISOIR)
+EndFunc
+
+Func RenderOutGameUi_GetTimelineCellWidth($iCellIndex)
+    Local $iAssetW = Render_GetAssetWidth(RenderOutGameUi_GetTimelineCellSpriteAsset($iCellIndex))
+    If $iAssetW <= 0 Then Return 0
+    Return Int($iAssetW / 3)
+EndFunc
+
+Func RenderOutGameUi_GetTimelineCellSpriteHeight()
+    Local $iH = Render_GetAssetHeight($ASSET_WWW_TIMELINE_CELL_COURS)
+    If $iH <= 0 Then $iH = $OUT_UI_TIMELINE_H
+    Return $iH
+EndFunc
+
+Func RenderOutGameUi_GetTimelineCellSpriteOffsetY()
+    Return Int((RenderOutGameUi_GetTimelineCellSpriteHeight() - $OUT_UI_TIMELINE_H) / 2)
+EndFunc
+
+Func RenderOutGameUi_GetTimelineCellAbsX($iCellIndex)
+    Local $iAbsX = 0
+    For $i = 0 To $iCellIndex - 1
+        $iAbsX += RenderOutGameUi_GetTimelineCellWidth($i)
+    Next
+    Return $iAbsX
+EndFunc
+
+Func RenderOutGameUi_GetTimelineTotalCells()
+    Local $iDays = Int($g_tMission[$MISSION_MAX_ROUNDS])
+    If $iDays < 1 Then $iDays = 1
+    Return $iDays * 4
+EndFunc
+
+Func RenderOutGameUi_GetTimelineCellsWidth()
+    Return RenderOutGameUi_GetTimelineCellAbsX(RenderOutGameUi_GetTimelineTotalCells())
+EndFunc
+
+Func RenderOutGameUi_GetTimelineInnerX()
+    Return $OUT_UI_TIMELINE_X + $OUT_UI_TIMELINE_NAV_W
+EndFunc
+
+Func RenderOutGameUi_GetTimelineInnerW()
     Local $iRightNavX = $OUT_UI_FRAME_X + $OUT_UI_FRAME_W - $OUT_UI_TIMELINE_NAV_W
+    Return $iRightNavX - RenderOutGameUi_GetTimelineInnerX()
+EndFunc
 
-    RenderOutGameUi_DrawTimelineNav($hGraphics, $iX, $iY, False, ($g_iOutUiTimelineOffsetCells > 0))
-    $iX += $OUT_UI_TIMELINE_NAV_W
+Func RenderOutGameUi_GetTimelineMaxScrollPx()
+    Local $iInnerW = RenderOutGameUi_GetTimelineInnerW()
+    Local $iCellsW = RenderOutGameUi_GetTimelineCellsWidth()
+    Local $iMaxScroll = $iCellsW - $iInnerW
+    If $iMaxScroll < 0 Then $iMaxScroll = 0
+    Return $iMaxScroll
+EndFunc
 
-    For $i = 0 To $OUT_UI_TIMELINE_VISIBLE_CELLS - 1
-        Local $iTimelineCell = $g_iOutUiTimelineOffsetCells + $i
-        Local $sLabel = $aLabels[Mod($iTimelineCell, 4)]
+Func RenderOutGameUi_GetTimelineEndBonusBoundaryAbsX()
+    Local $iCourses = Int($g_tMission[$MISSION_MAX_ROUNDS])
+    If $iCourses < 1 Then $iCourses = 1
+    Return RenderOutGameUi_GetTimelineCellAbsX($iCourses * 2)
+EndFunc
+
+Func RenderOutGameUi_ComputeAutoCenterScrollPx($iActiveCell)
+    Local $iInnerW = RenderOutGameUi_GetTimelineInnerW()
+    Local $iActiveAbsX = RenderOutGameUi_GetTimelineCellAbsX($iActiveCell)
+    Local $iActiveCellW = RenderOutGameUi_GetTimelineCellWidth($iActiveCell)
+    Local $iActiveCenter = $iActiveAbsX + Int($iActiveCellW / 2)
+
+    Local $iScrollPx = $iActiveCenter - Int($iInnerW / 2)
+    Local $iMaxScroll = RenderOutGameUi_GetTimelineMaxScrollPx()
+    If $iScrollPx < 0 Then $iScrollPx = 0
+    If $iScrollPx > $iMaxScroll Then $iScrollPx = $iMaxScroll
+    Return $iScrollPx
+EndFunc
+
+Func RenderOutGameUi_GetTimelineScrollPx()
+    Local $iActiveCell = RenderOutGameUi_GetActiveTimelineCell()
+    If $iActiveCell <> $g_iOutUiTimelineLastCenteredCell Then
+        $g_iOutUiTimelineScrollPx = RenderOutGameUi_ComputeAutoCenterScrollPx($iActiveCell)
+        $g_iOutUiTimelineLastCenteredCell = $iActiveCell
+    EndIf
+
+    Local $iMaxScroll = RenderOutGameUi_GetTimelineMaxScrollPx()
+    If $g_iOutUiTimelineScrollPx < 0 Then $g_iOutUiTimelineScrollPx = 0
+    If $g_iOutUiTimelineScrollPx > $iMaxScroll Then $g_iOutUiTimelineScrollPx = $iMaxScroll
+    Return $g_iOutUiTimelineScrollPx
+EndFunc
+
+Func RenderOutGameUi_DrawTimelineCellSprite($hGraphics, $iCellIndex, $iActiveCell, $iCellW, $iScreenX, $iY)
+    Local $iAsset = RenderOutGameUi_GetTimelineCellSpriteAsset($iCellIndex)
+    If $g_aAssets[$iAsset] = 0 Then Return
+
+    Local $iSpriteIndex
+    If $iCellIndex = $iActiveCell Then
+        $iSpriteIndex = 0
+    ElseIf $iCellIndex < $iActiveCell Then
+        $iSpriteIndex = 2
+    Else
+        $iSpriteIndex = 1
+    EndIf
+
+    Local $iAssetH = RenderOutGameUi_GetTimelineCellSpriteHeight()
+    Local $iOffsetY = RenderOutGameUi_GetTimelineCellSpriteOffsetY()
+    Local $iSrcX = $iSpriteIndex * $iCellW
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], _
+            $iSrcX, 0, $iCellW, $iAssetH, _
+            $iScreenX, $iY - $iOffsetY, $iCellW, $iAssetH)
+EndFunc
+
+Func RenderOutGameUi_DrawTimeline($hGraphics)
+    Local $iY = $OUT_UI_TIMELINE_Y
+    Local $iLeftNavX = $OUT_UI_TIMELINE_X
+    Local $iRightNavX = $OUT_UI_FRAME_X + $OUT_UI_FRAME_W - $OUT_UI_TIMELINE_NAV_W
+    Local $iInnerX = RenderOutGameUi_GetTimelineInnerX()
+    Local $iInnerW = RenderOutGameUi_GetTimelineInnerW()
+
+    Local $aLabels[4] = ["Cours", "Midi", "Cours", "Soir"]
+    Local $iActiveCell = RenderOutGameUi_GetActiveTimelineCell()
+    Local $iTotalCells = RenderOutGameUi_GetTimelineTotalCells()
+    Local $iCellsW = RenderOutGameUi_GetTimelineCellsWidth()
+    Local $iEndBonusW = Render_GetAssetWidth($ASSET_WWW_TIMELINE_END_BONUS)
+    Local $iEndBonusH = Render_GetAssetHeight($ASSET_WWW_TIMELINE_END_BONUS)
+    Local $iScrollPx = RenderOutGameUi_GetTimelineScrollPx()
+    Local $iMaxScroll = RenderOutGameUi_GetTimelineMaxScrollPx()
+
+    _GDIPlus_GraphicsSetClipRect($hGraphics, $iInnerX, $iY - 8, $iInnerW, $OUT_UI_TIMELINE_H + 16)
+
+    RenderOutGameUi_FillRect($hGraphics, $iInnerX, $iY, $iInnerW, $OUT_UI_TIMELINE_H, 0xFFFFFFFF)
+
+    Local $iAbsX = 0
+    For $i = 0 To $iTotalCells - 1
+        Local $sLabel = $aLabels[Mod($i, 4)]
         Local $bCourse = ($sLabel = "Cours")
-        Local $iCellW = ($bCourse ? $OUT_UI_TIMELINE_COURSE_W : $OUT_UI_TIMELINE_OFFCLASS_W)
-        Local $bActive = ($iTimelineCell = $iActiveTimelineIndex)
-        Local $iCellY = ($bActive ? $iY - 4 : $iY)
-        Local $iCellH = ($bActive ? $OUT_UI_TIMELINE_H + 8 : $OUT_UI_TIMELINE_H)
-        Local $iBg = ($bCourse ? 0xFFFFD35B : 0xFFFCE389)
-        RenderOutGameUi_FillRect($hGraphics, $iX, $iCellY, $iCellW, $iCellH, $iBg)
-        RenderOutGameUi_DrawRect($hGraphics, $iX, $iCellY, $iCellW, $iCellH, 0xFFD8A743)
-        If $bActive Then
-            Local $iHeadW = Render_GetAssetWidth($ASSET_WWW_ICON_JAMES_HEAD)
-            Local $iHeadH = Render_GetAssetHeight($ASSET_WWW_ICON_JAMES_HEAD)
-            Local $iHeadX = $iX + Int(($iCellW - $iHeadW) / 2)
-            Local $iHeadY = $iCellY + Int(($iCellH - $iHeadH) / 2)
-            Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_JAMES_HEAD, $iHeadX, $iHeadY, 1)
-        Else
-            Local $iTextSize = ($bCourse ? 9 : 8)
-            Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
-            Local $iTextX = $iX + Int(($iCellW - $iTextW) / 2)
-            Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2)
-            RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, $iTextSize, 0xFFEF6F32, $bCourse, $iCellW, 16)
+        Local $iCellW = RenderOutGameUi_GetTimelineCellWidth($i)
+        Local $iScreenX = $iInnerX + $iAbsX - $iScrollPx
+        If ($iScreenX + $iCellW) > $iInnerX And $iScreenX < ($iInnerX + $iInnerW) Then
+            Local $bActive = ($i = $iActiveCell)
+            RenderOutGameUi_DrawTimelineCellSprite($hGraphics, $i, $iActiveCell, $iCellW, $iScreenX, $iY)
+            If $bActive Then
+                Local $iHeadW = Render_GetAssetWidth($ASSET_WWW_ICON_JAMES_HEAD)
+                Local $iHeadH = Render_GetAssetHeight($ASSET_WWW_ICON_JAMES_HEAD)
+                Local $iSpriteH = RenderOutGameUi_GetTimelineCellSpriteHeight()
+                Local $iSpriteOffsetY = RenderOutGameUi_GetTimelineCellSpriteOffsetY()
+                Local $iHeadX = $iScreenX + Int(($iCellW - $iHeadW) / 2)
+                Local $iHeadY = ($iY - $iSpriteOffsetY) + Int(($iSpriteH - $iHeadH) / 2)
+                Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_JAMES_HEAD, $iHeadX, $iHeadY, 1)
+            Else
+                Local $iTextSize = ($bCourse ? 9 : 8)
+                Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
+                Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
+                Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2)
+                Local $iTextColor = ($i < $iActiveCell ? 0xFF948669 : 0xFFEF6F32)
+                RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, $iTextSize, $iTextColor, $bCourse, $iCellW, 16)
+            EndIf
         EndIf
-        $iX += $iCellW
+        $iAbsX += $iCellW
     Next
 
-    RenderOutGameUi_DrawTimelineNav($hGraphics, $iRightNavX, $iY, True, True)
+    If $iEndBonusW > 0 And $g_aAssets[$ASSET_WWW_TIMELINE_END_BONUS] <> 0 Then
+        Local $iBonusBoundaryAbsX = RenderOutGameUi_GetTimelineEndBonusBoundaryAbsX()
+        Local $iBonusScreenX = $iInnerX + $iBonusBoundaryAbsX - $iScrollPx - Int($iEndBonusW / 2)
+        If ($iBonusScreenX + $iEndBonusW) > $iInnerX And $iBonusScreenX < ($iInnerX + $iInnerW) Then
+            Local $iBonusY = $iY + Int(($OUT_UI_TIMELINE_H - $iEndBonusH) / 2)
+            Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_TIMELINE_END_BONUS, $iBonusScreenX, $iBonusY, 1)
+        EndIf
+    EndIf
+
+    _GDIPlus_GraphicsResetClip($hGraphics)
+
+    Local $bLeftEnabled = ($iScrollPx > 0)
+    Local $bRightEnabled = ($iScrollPx < $iMaxScroll)
+    RenderOutGameUi_DrawTimelineNav($hGraphics, $iLeftNavX, $iY, False, $bLeftEnabled)
+    RenderOutGameUi_DrawTimelineNav($hGraphics, $iRightNavX, $iY, True, $bRightEnabled)
 EndFunc
 
 Func RenderOutGameUi_DrawTimelineNav($hGraphics, $iX, $iY, $bRight, $bEnabled)
     If $g_aAssets[$ASSET_WWW_TIMELINE_NAV] = 0 Then
         Return
     EndIf
-    Local $iSrcX = ($bEnabled ? 32 : 0)
+    Local $iSrcX = ($bEnabled ? 0 : 32)
     Local $iNavFrameW = $OUT_UI_TIMELINE_NAV_W
     Local $iNavFrameH = $OUT_UI_TIMELINE_H
     If $bRight Then
@@ -934,7 +1066,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
 
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iRewardLineX, $iRewardIconY, 1)
     $iRewardLineX += Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
-    RenderOutGameUi_DrawText($hGraphics, "(reste " & Int($g_aMissionOffers[$iOfferIndex][$MISSION_MAX_ROUNDS]) & " cours)", $iRewardLineX, $iRewardTextY, 8, 0xFF258695, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
+    RenderOutGameUi_DrawText($hGraphics, "(reste " & Mission_GetTotalCoursesPlayedForOffer($iOfferIndex) & " cours)", $iRewardLineX, $iRewardTextY, 8, 0xFF258695, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
 
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
     Local $iDifficultyY = $iContentY + 2
@@ -1081,12 +1213,51 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
         Return RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
     EndIf
 
+    If RenderOutGameUi_HandleTimelineNavClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If $iMouseX >= $g_iOutUiSendStudentX And $iMouseX <= ($g_iOutUiSendStudentX + $g_iOutUiSendStudentW) And _
             $iMouseY >= $g_iOutUiSendStudentY And $iMouseY <= ($g_iOutUiSendStudentY + $g_iOutUiSendStudentH) Then
         Return True
     EndIf
 
     Return True
+EndFunc
+
+Func RenderOutGameUi_HandleTimelineNavClick($iMouseX, $iMouseY)
+    Local $iY = $OUT_UI_TIMELINE_Y
+    If $iMouseY < $iY Or $iMouseY >= ($iY + $OUT_UI_TIMELINE_H) Then
+        Return False
+    EndIf
+
+    Local $iLeftNavX = $OUT_UI_TIMELINE_X
+    Local $iRightNavX = $OUT_UI_FRAME_X + $OUT_UI_FRAME_W - $OUT_UI_TIMELINE_NAV_W
+    Local $iScrollStep = RenderOutGameUi_GetTimelineCellWidth(0) + RenderOutGameUi_GetTimelineCellWidth(1)
+    Local $iCurrent = RenderOutGameUi_GetTimelineScrollPx()
+    Local $iMaxScroll = RenderOutGameUi_GetTimelineMaxScrollPx()
+
+    If $iMouseX >= $iLeftNavX And $iMouseX < ($iLeftNavX + $OUT_UI_TIMELINE_NAV_W) Then
+        If $iCurrent > 0 Then
+            Local $iNew = $iCurrent - $iScrollStep
+            If $iNew < 0 Then $iNew = 0
+            $g_iOutUiTimelineScrollPx = $iNew
+            Render_InvalidateAllCaches()
+        EndIf
+        Return True
+    EndIf
+
+    If $iMouseX >= $iRightNavX And $iMouseX < ($iRightNavX + $OUT_UI_TIMELINE_NAV_W) Then
+        If $iCurrent < $iMaxScroll Then
+            Local $iNew = $iCurrent + $iScrollStep
+            If $iNew > $iMaxScroll Then $iNew = $iMaxScroll
+            $g_iOutUiTimelineScrollPx = $iNew
+            Render_InvalidateAllCaches()
+        EndIf
+        Return True
+    EndIf
+
+    Return False
 EndFunc
 
 Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
