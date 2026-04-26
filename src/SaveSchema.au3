@@ -38,7 +38,10 @@ Func Save_EnsureSchema()
             "course_assistant_watched_students TEXT NOT NULL DEFAULT '', " & _
             "budget INTEGER NOT NULL DEFAULT 0, " & _
             "xp_earned_in_class INTEGER NOT NULL DEFAULT 0, " & _
-            "mission_end_cause INTEGER NOT NULL DEFAULT 0)")
+            "mission_end_cause INTEGER NOT NULL DEFAULT 0, " & _
+            "scene_active_type INTEGER NOT NULL DEFAULT 0, " & _
+            "staff_room_go_to_class_used INTEGER NOT NULL DEFAULT 0, " & _
+            "staff_room_turn_elapsed INTEGER NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -102,6 +105,7 @@ Func Save_EnsureSchema()
             "status TEXT NOT NULL, " & _
             "current_round INTEGER NOT NULL DEFAULT 0, " & _
             "courses_elapsed INTEGER NOT NULL DEFAULT 0, " & _
+            "defeated_course_cells TEXT NOT NULL DEFAULT '', " & _
             "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
             "completed_at TEXT NOT NULL DEFAULT '', " & _
             "FOREIGN KEY(course_type) REFERENCES course_types(id))")

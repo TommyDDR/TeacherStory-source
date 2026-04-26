@@ -1587,7 +1587,13 @@ Func Game_FinalizeLoadedState()
     Scene_InvalidateTableLayoutCache()
     Scene_RefreshStudentSeatWorldPositions()
     Student_BuildTintLayers()
-    If Scene_IsSchool() Then
+    If Scene_IsStaffRoom() Then
+        Local $bGoToClassUsed = $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED]
+        Local $iStaffRoomTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
+        Scene_ApplyStaffRoomLayout($g_tScene)
+        $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
+        $g_tScene[$SCENE_TURN_ELAPSED] = $iStaffRoomTurnElapsed
+    Else
         If Not CourseAssistant_HasActiveAssistant() And $g_iStaffRoomSelectedAssistant >= 0 Then
             CourseAssistant_ActivateSelectedAssistant()
         EndIf

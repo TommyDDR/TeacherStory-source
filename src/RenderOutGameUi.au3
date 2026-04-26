@@ -515,7 +515,7 @@ EndFunc
 Func RenderOutGameUi_GetTimelineCellWidth($iCellIndex)
     Local $iAssetW = Render_GetAssetWidth(RenderOutGameUi_GetTimelineCellSpriteAsset($iCellIndex))
     If $iAssetW <= 0 Then Return 0
-    Return Int($iAssetW / 3)
+    Return Int($iAssetW / 4)
 EndFunc
 
 Func RenderOutGameUi_GetTimelineCellSpriteHeight()
@@ -599,8 +599,11 @@ Func RenderOutGameUi_DrawTimelineCellSprite($hGraphics, $iCellIndex, $iActiveCel
     Local $iAsset = RenderOutGameUi_GetTimelineCellSpriteAsset($iCellIndex)
     If $g_aAssets[$iAsset] = 0 Then Return
 
+    Local $bCourse = (Mod($iCellIndex, 2) = 0)
     Local $iSpriteIndex
-    If $iCellIndex = $iActiveCell Then
+    If $bCourse And Mission_IsDefeatedCourseCell($iCellIndex) Then
+        $iSpriteIndex = 3
+    ElseIf $iCellIndex = $iActiveCell Then
         $iSpriteIndex = 0
     ElseIf $iCellIndex < $iActiveCell Then
         $iSpriteIndex = 2
@@ -653,7 +656,7 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
                 Local $iHeadX = $iScreenX + Int(($iCellW - $iHeadW) / 2)
                 Local $iHeadY = ($iY - $iSpriteOffsetY) + Int(($iSpriteH - $iHeadH) / 2)
                 Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_JAMES_HEAD, $iHeadX, $iHeadY, 1)
-            Else
+            ElseIf Not ($bCourse And Mission_IsDefeatedCourseCell($i)) Then
                 Local $iTextSize = ($bCourse ? 9 : 8)
                 Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
                 Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)

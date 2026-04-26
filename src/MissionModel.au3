@@ -41,6 +41,7 @@ Global $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
 Global $g_aMissionOffers[0][$MISSION_MAX]
 Global $g_aMissionOfferStudents[0][0][$MISSION_STUDENT_MAX]
 Global $g_aMissionClassSizeRules[0][4]
+Global $g_aMissionDefeatedCourseCells[0]
 Global Const $BASE_GRADE_RULE_NOTE_MIN = 0
 Global Const $BASE_GRADE_RULE_NOTE_MAX = 1
 Global Const $BASE_GRADE_RULE_WEIGHT = 2
@@ -65,6 +66,26 @@ Func Mission_Reset()
     $g_tMission[$MISSION_STUDENT_COUNT] = 0
     $g_tMission[$MISSION_COURSES_ELAPSED] = 0
     ReDim $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
+    ReDim $g_aMissionDefeatedCourseCells[0]
+EndFunc
+
+Func Mission_RecordDefeatedCourseCell($iCellIndex)
+    For $i = 0 To UBound($g_aMissionDefeatedCourseCells) - 1
+        If Int($g_aMissionDefeatedCourseCells[$i]) = Int($iCellIndex) Then
+            Return
+        EndIf
+    Next
+    ReDim $g_aMissionDefeatedCourseCells[UBound($g_aMissionDefeatedCourseCells) + 1]
+    $g_aMissionDefeatedCourseCells[UBound($g_aMissionDefeatedCourseCells) - 1] = Int($iCellIndex)
+EndFunc
+
+Func Mission_IsDefeatedCourseCell($iCellIndex)
+    For $i = 0 To UBound($g_aMissionDefeatedCourseCells) - 1
+        If Int($g_aMissionDefeatedCourseCells[$i]) = Int($iCellIndex) Then
+            Return True
+        EndIf
+    Next
+    Return False
 EndFunc
 
 Func Mission_HasActive()

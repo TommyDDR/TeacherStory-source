@@ -49,6 +49,10 @@ Func MissionEnd_Trigger($iCause)
     $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
     $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
 
+    If $iCause = $MISSION_END_CAUSE_GAMEOVER Then
+        Mission_RecordDefeatedCourseCell(RenderOutGameUi_GetActiveTimelineCell())
+    EndIf
+
     MissionEnd_ApplyRewards($iCause)
 
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $iCause
