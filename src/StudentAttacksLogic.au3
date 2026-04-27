@@ -1,0 +1,392 @@
+#include-once
+#include "StudentAttacksDb.au3"
+
+Global Const $STUDENT_ATTACK_POPUP_DURATION_MS = 2000
+Global $g_iAttackPopupAttacker = -1
+Global $g_sAttackPopupName = ""
+Global $g_iAttackPopupRemainingMs = 0
+Global $g_iPendingStudentTurns = 0
+
+; Joue le tour des élèves : tire un élève actif au hasard et applique une de ses
+; attaques éligibles. Si aucun élève actif ou aucune attaque éligible, ne fait rien.
+Func StudentAttacks_ProcessTurn()
+    StudentAttacks_AccumulateChargeForAll()
+
+    Local $aActive[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If State_StudentHasFlag($i, "cannot_act") Then ContinueLoop
+        ReDim $aActive[UBound($aActive) + 1]
+        $aActive[UBound($aActive) - 1] = $i
+    Next
+
+    If UBound($aActive) = 0 Then Return
+
+    Local $iAttacker = $aActive[Random(0, UBound($aActive) - 1, 1)]
+
+    Local $aPool[0]
+    StudentAttacks_GetEligibleAttackIndexes($iAttacker, $aPool)
+    If UBound($aPool) = 0 Then Return
+
+    Local $iAttackIndex = $aPool[Random(0, UBound($aPool) - 1, 1)]
+    StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+
+    Local $iUltima = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ULTIMA])
+    If $iUltima > 0 Then
+        $g_aStudents[$iAttacker][$STUDENT_ATTACK_CHARGE] = 0
+    EndIf
+EndFunc
+
+Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+    If $iAttackIndex < 0 Or $iAttackIndex >= UBound($g_aStudentAttacks) Then Return
+
+    Local $sName = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_NAME])
+    StudentAttacks_ShowPopup($iAttacker, $sName)
+
+    Local $sLogicKey = StringLower(String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LOGIC_KEY]))
+    Switch $sLogicKey
+        Case "self_or_others_random"
+            StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
+            Return
+        Case "malaise_vagal"
+            StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
+            Return
+        Case "attack_rupture"
+            StudentAttacks_HandleRupture($iAttacker, $iAttackIndex)
+            Return
+        Case "attack_sale_chouchou"
+            StudentAttacks_HandleSaleChouchou($iAttacker, $iAttackIndex)
+            Return
+        Case "attack_tornado"
+            StudentAttacks_HandleTornado($iAttacker, $iAttackIndex)
+            Return
+        Case "attack_clone"
+            StudentAttacks_HandleClone($iAttacker, $iAttackIndex)
+            Return
+        Case "attack_supersonic"
+            StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
+            Return
+        Case "attack_raise_hand", "attack_pass_object", "attack_hell_question"
+            ; Reportées dans une US ultérieure : NOOP côté effets.
+            Return
+    EndSwitch
+
+    StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
+EndFunc
+
+Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
+    Local $sTarget = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_TARGET])
+    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
+    Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
+    Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
+
+    Local $aTargetStudents[0]
+    Local $bTargetTeacher = False
+    StudentAttacks_ResolveTargets($iAttacker, $sTarget, $aTargetStudents, $bTargetTeacher)
+
+    If $bTargetTeacher And $iDamages > 0 Then
+        Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
+        Scene_AdjustProfHp(-$iDamages)
+        Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
+        If $iApplied > 0 Then
+            Skills_RegisterTeacherDamage($iAttacker, $iApplied)
+        Else
+            Skills_ClearTeacherDamageMemory()
+        EndIf
+    EndIf
+
+    For $j = 0 To UBound($aTargetStudents) - 1
+        Local $iTarget = $aTargetStudents[$j]
+        If $iTarget < 0 Or $iTarget >= UBound($g_aStudents) Then ContinueLoop
+        If Int($g_aStudents[$iTarget][$STUDENT_HP]) <= 0 Then ContinueLoop
+
+        If $iDamages > 0 Then
+            Student_ApplyHpDelta($iTarget, -$iDamages)
+        EndIf
+        If $iBoredom > 0 Then
+            Student_ApplyBoredomDelta($iTarget, $iBoredom)
+        EndIf
+        If $iEtat >= 0 Then
+            State_AddActiveState($iTarget, $iEtat, $iAttacker)
+        EndIf
+    Next
+EndFunc
+
+Func StudentAttacks_ResolveDamages($iAttackIndex)
+    Local $sFormula = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_DAMAGES_FORMULA])
+    Switch StringLower($sFormula)
+        Case "x"
+            Return Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LEVEL]) + 1
+        Case "fixed"
+            Return Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_DAMAGES_VALUE])
+    EndSwitch
+    Return 0
+EndFunc
+
+Func StudentAttacks_ResolveTargets($iAttacker, $sTarget, ByRef $aTargetStudents, ByRef $bTargetTeacher)
+    ReDim $aTargetStudents[0]
+    $bTargetTeacher = False
+
+    Local $sNorm = StringLower(StringStripWS($sTarget, 3))
+    Switch $sNorm
+        Case "teacher"
+            $bTargetTeacher = True
+        Case "self"
+            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
+        Case "other"
+            Local $iOther = StudentAttacks_PickRandomOther($iAttacker)
+            If $iOther >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iOther)
+        Case "others"
+            StudentAttacks_AppendAllOthers($aTargetStudents, $iAttacker)
+        Case "neighbour"
+            Local $iNeighbour = StudentAttacks_PickRandomNeighbour($iAttacker)
+            If $iNeighbour >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iNeighbour)
+        Case "neighbours"
+            StudentAttacks_AppendAllNeighbours($aTargetStudents, $iAttacker)
+        Case "table"
+            Local $aTable[0]
+            Skills_GetContiguousTableStudents($iAttacker, $aTable)
+            For $i = 0 To UBound($aTable) - 1
+                StudentAttacks_AppendTarget($aTargetStudents, $aTable[$i])
+            Next
+        Case "all"
+            For $i = 0 To UBound($g_aStudents) - 1
+                If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+                StudentAttacks_AppendTarget($aTargetStudents, $i)
+            Next
+        Case "self+other"
+            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
+            Local $iOther2 = StudentAttacks_PickRandomOther($iAttacker)
+            If $iOther2 >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iOther2)
+        Case "self+others"
+            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
+            StudentAttacks_AppendAllOthers($aTargetStudents, $iAttacker)
+        Case "self+neighbour"
+            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
+            Local $iN = StudentAttacks_PickRandomNeighbour($iAttacker)
+            If $iN >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iN)
+        Case "self/other"
+            If Random(0, 1, 1) = 0 Then
+                StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
+            Else
+                Local $iOther3 = StudentAttacks_PickRandomOther($iAttacker)
+                If $iOther3 >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iOther3)
+            EndIf
+        Case "loved"
+            Local $iLoved = StudentAttacks_FindStudentWithEtat(13)
+            If $iLoved >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iLoved)
+        Case "chouchou"
+            Local $iChouchou = StudentAttacks_FindStudentWithEtat(19)
+            If $iChouchou >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iChouchou)
+    EndSwitch
+EndFunc
+
+Func StudentAttacks_AppendTarget(ByRef $aArr, $iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    For $i = 0 To UBound($aArr) - 1
+        If $aArr[$i] = $iStudent Then Return
+    Next
+    ReDim $aArr[UBound($aArr) + 1]
+    $aArr[UBound($aArr) - 1] = $iStudent
+EndFunc
+
+Func StudentAttacks_PickRandomOther($iAttacker)
+    Local $aPool[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iAttacker Then ContinueLoop
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        ReDim $aPool[UBound($aPool) + 1]
+        $aPool[UBound($aPool) - 1] = $i
+    Next
+    If UBound($aPool) = 0 Then Return -1
+    Return $aPool[Random(0, UBound($aPool) - 1, 1)]
+EndFunc
+
+Func StudentAttacks_AppendAllOthers(ByRef $aArr, $iAttacker)
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iAttacker Then ContinueLoop
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        StudentAttacks_AppendTarget($aArr, $i)
+    Next
+EndFunc
+
+Func StudentAttacks_GetNeighbours($iAttacker, ByRef $aOut)
+    ReDim $aOut[0]
+    If $iAttacker < 0 Or $iAttacker >= UBound($g_aStudents) Then Return
+
+    Local $iRow = Int($g_aStudents[$iAttacker][$STUDENT_ROW])
+    Local $iCol = Int($g_aStudents[$iAttacker][$STUDENT_COL])
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iAttacker Then ContinueLoop
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        Local $dRow = Abs(Int($g_aStudents[$i][$STUDENT_ROW]) - $iRow)
+        Local $dCol = Abs(Int($g_aStudents[$i][$STUDENT_COL]) - $iCol)
+        If $dRow <= 1 And $dCol <= 1 And ($dRow + $dCol) > 0 Then
+            ReDim $aOut[UBound($aOut) + 1]
+            $aOut[UBound($aOut) - 1] = $i
+        EndIf
+    Next
+EndFunc
+
+Func StudentAttacks_PickRandomNeighbour($iAttacker)
+    Local $aN[0]
+    StudentAttacks_GetNeighbours($iAttacker, $aN)
+    If UBound($aN) = 0 Then Return -1
+    Return $aN[Random(0, UBound($aN) - 1, 1)]
+EndFunc
+
+Func StudentAttacks_AppendAllNeighbours(ByRef $aArr, $iAttacker)
+    Local $aN[0]
+    StudentAttacks_GetNeighbours($iAttacker, $aN)
+    For $i = 0 To UBound($aN) - 1
+        StudentAttacks_AppendTarget($aArr, $aN[$i])
+    Next
+EndFunc
+
+Func StudentAttacks_FindStudentWithEtat($iEtatId)
+    Local $aMatches[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If StudentAttacks_StudentHasEtat($i, $iEtatId) Then
+            ReDim $aMatches[UBound($aMatches) + 1]
+            $aMatches[UBound($aMatches) - 1] = $i
+        EndIf
+    Next
+    If UBound($aMatches) = 0 Then Return -1
+    Return $aMatches[Random(0, UBound($aMatches) - 1, 1)]
+EndFunc
+
+; Concert privé / Gaz hilarant : tire au hasard entre {self}, {other}, {self+other}.
+Func StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
+    Local $iMode = Random(0, 2, 1)
+    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
+    Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
+    Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
+
+    Local $aTargets[0]
+    If $iMode = 0 Or $iMode = 2 Then
+        StudentAttacks_AppendTarget($aTargets, $iAttacker)
+    EndIf
+    If $iMode = 1 Or $iMode = 2 Then
+        StudentAttacks_AppendAllOthers($aTargets, $iAttacker)
+    EndIf
+
+    For $j = 0 To UBound($aTargets) - 1
+        Local $iTarget = $aTargets[$j]
+        If $iDamages > 0 Then Student_ApplyHpDelta($iTarget, -$iDamages)
+        If $iBoredom > 0 Then Student_ApplyBoredomDelta($iTarget, $iBoredom)
+        If $iEtat >= 0 Then State_AddActiveState($iTarget, $iEtat, $iAttacker)
+    Next
+EndFunc
+
+; Malaise vagal : self gagne KO (etat 6) ; chaque autre élève gagne Mort de rire (1) ou Dissipé (2) au hasard.
+Func StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
+    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
+    If $iDamages > 0 Then Student_ApplyHpDelta($iAttacker, -$iDamages)
+    State_AddActiveState($iAttacker, 6, $iAttacker)
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iAttacker Then ContinueLoop
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If $iDamages > 0 Then Student_ApplyHpDelta($i, -$iDamages)
+        Local $iRoll = Random(1, 2, 1)
+        State_AddActiveState($i, $iRoll, $iAttacker)
+    Next
+EndFunc
+
+; Rupture : cherche un élève "amoureux" (état 13) et lui applique Coeur brisé (état 14).
+Func StudentAttacks_HandleRupture($iAttacker, $iAttackIndex)
+    Local $iLoved = StudentAttacks_FindStudentWithEtat(13)
+    If $iLoved < 0 Then Return
+    State_AddActiveState($iLoved, 14, $iAttacker)
+EndFunc
+
+; Sale Chouchou : applique état 6 (KO) au chouchou (état 19) + dégâts.
+Func StudentAttacks_HandleSaleChouchou($iAttacker, $iAttackIndex)
+    Local $iChouchou = StudentAttacks_FindStudentWithEtat(19)
+    If $iChouchou < 0 Then Return
+    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
+    If $iDamages > 0 Then Student_ApplyHpDelta($iChouchou, -$iDamages)
+    Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
+    If $iEtat >= 0 Then State_AddActiveState($iChouchou, $iEtat, $iAttacker)
+EndFunc
+
+; Tornade : tous les élèves changent de place. Shuffle des positions de table.
+Func StudentAttacks_HandleTornado($iAttacker, $iAttackIndex)
+    Local $aActive[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        ReDim $aActive[UBound($aActive) + 1]
+        $aActive[UBound($aActive) - 1] = $i
+    Next
+    If UBound($aActive) < 2 Then Return
+
+    For $iLoop = UBound($aActive) - 1 To 1 Step -1
+        Local $iSwap = Random(0, $iLoop, 1)
+        If $iSwap = $iLoop Then ContinueLoop
+        Scene_SwapStudentsTables($aActive[$iLoop], $aActive[$iSwap])
+    Next
+EndFunc
+
+; Clonage : applique l'état Clone (id 11) à l'attaquant.
+Func StudentAttacks_HandleClone($iAttacker, $iAttackIndex)
+    State_AddActiveState($iAttacker, 11, $iAttacker)
+EndFunc
+
+; Supersonique : applique l'état Accélération (id 4) à l'attaquant.
+Func StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
+    State_AddActiveState($iAttacker, 4, $iAttacker)
+EndFunc
+
+Func StudentAttacks_ShowPopup($iAttacker, $sName)
+    $g_iAttackPopupAttacker = $iAttacker
+    $g_sAttackPopupName = $sName
+    $g_iAttackPopupRemainingMs = $STUDENT_ATTACK_POPUP_DURATION_MS
+EndFunc
+
+Func StudentAttacks_QueueTurn()
+    $g_iPendingStudentTurns += 1
+EndFunc
+
+; Une attaque ne peut se déclencher que lorsque les animations de perte de HP/ennui
+; des élèves attaqués (déclenchées par l'action du prof) sont terminées.
+Func StudentAttacks_HasPendingAnimations()
+    If UBound($g_aStudentLossIcons) > 0 Then Return True
+    If UBound($g_aStudentBoredomShiftIcons) > 0 Then Return True
+    If UBound($g_aStudentPendingDefeatBoredomClears) > 0 Then Return True
+    Return False
+EndFunc
+
+Func StudentAttacks_DispatchPendingTurn()
+    If $g_iPendingStudentTurns <= 0 Then Return
+    If StudentAttacks_HasPendingAnimations() Then Return
+    If $g_tScene[$SCENE_PROF_HP] <= 0 Then
+        $g_iPendingStudentTurns = 0
+        Return
+    EndIf
+    $g_iPendingStudentTurns -= 1
+    StudentAttacks_ProcessTurn()
+EndFunc
+
+Func StudentAttacks_UpdatePopup()
+    If $g_iAttackPopupRemainingMs <= 0 Then Return
+    $g_iAttackPopupRemainingMs -= Int($g_tEngine[$ENGINE_DELTA_MS])
+    If $g_iAttackPopupRemainingMs <= 0 Then
+        $g_iAttackPopupAttacker = -1
+        $g_sAttackPopupName = ""
+        $g_iAttackPopupRemainingMs = 0
+    EndIf
+EndFunc
+
+Func StudentAttacks_DrawPopupOverlay($hGraphics)
+    If $g_iAttackPopupRemainingMs <= 0 Then Return
+    If $g_iAttackPopupAttacker < 0 Or $g_iAttackPopupAttacker >= UBound($g_aStudents) Then Return
+    If Int($g_aStudents[$g_iAttackPopupAttacker][$STUDENT_HP]) <= 0 Then Return
+
+    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$g_iAttackPopupAttacker][$STUDENT_WORLD_X])
+    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$g_iAttackPopupAttacker][$STUDENT_WORLD_Y])
+    Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
+    Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $g_sAttackPopupName, "", 0xFF871A00, True)
+EndFunc

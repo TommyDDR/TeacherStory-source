@@ -630,6 +630,7 @@ Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsState[0]
 Global $g_aStudentLossIcons[0][15]
 Global $g_aStudentBoredomShiftIcons[0][14]
+Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_aTeacherHpChanges[0][10]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
@@ -787,6 +788,8 @@ $g_tScene = Scene_CreateState()
 #include "SkillsDb.au3"
 #include "SkillsLogic.au3"
 #include "SkillsUi.au3"
+#include "StudentAttacksDb.au3"
+#include "StudentAttacksLogic.au3"
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
@@ -3175,6 +3178,8 @@ Func Data_LoadReferenceData()
     If $g_bReferenceDataLoaded Then Return
 
     Data_LoadCharacters()
+    Data_LoadStudentAttacks()
+    Data_LoadCharacterAttacks()
     Data_LoadStudentNames()
     Data_LoadMissionClassSizeRules()
     Data_LoadMissionBaseGradeWeights()
@@ -3811,6 +3816,7 @@ Func Scene_GenerateStudents()
             $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = 0
         EndIf
         $g_aStudents[$i][$STUDENT_BOREDOM] = $g_aStudents[$i][$STUDENT_BASE_BOREDOM]
+        $g_aStudents[$i][$STUDENT_ATTACK_CHARGE] = 0
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
         $g_aStudents[$i][$STUDENT_SEATED] = True
@@ -5031,6 +5037,8 @@ Func Game_Update()
     If Scene_IsSchool() Then
         Student_UpdateLossIcons()
         Student_UpdatePendingDefeatBoredomClears()
+        StudentAttacks_DispatchPendingTurn()
+        StudentAttacks_UpdatePopup()
         Skills_EnsureTurnHand()
     EndIf
 EndFunc
@@ -7395,6 +7403,8 @@ Func Render_DrawOverlays()
     ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
         Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
     EndIf
+
+    StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
 Func Render_Present()

@@ -1,6 +1,5 @@
 Global Const $STUDENT_EVENT_HAND_RAISE_CHANCE = 10
 Global Const $STUDENT_EVENT_OBJECT_THROW_CHANCE = 5
-Global $g_aStudentPendingDefeatBoredomClears[0][4]
 
 Func Student_GetActiveCount()
     Local $iCount = 0
@@ -252,37 +251,11 @@ Func Student_ProcessTurnActions()
     If Not Scene_IsSchool() Then
         Return
     EndIf
+    If $g_tScene[$SCENE_PROF_HP] <= 0 Then
+        Return
+    EndIf
 
-    For $i = 0 To UBound($g_aStudents) - 1
-        Local $iActionCount = Student_GetTurnActionCount($i)
-        If $iActionCount <= 0 Then
-            State_ClearStudentRuntimeFlag($i, "violent_attack")
-            ContinueLoop
-        EndIf
-
-        For $j = 1 To $iActionCount
-            If $g_tScene[$SCENE_PROF_HP] <= 0 Then
-                ExitLoop
-            EndIf
-
-            ; Some student turns now open contextual teacher actions instead of always dealing damage.
-            If Student_TryTriggerSkillEvent($i) Then
-                ContinueLoop
-            EndIf
-
-            Local $iDamage = Student_ResolveActionDamage($i)
-            If $iDamage > 0 Then
-                Local $iTeacherHpBefore = Int($g_tScene[$SCENE_PROF_HP])
-                Scene_AdjustProfHp(-$iDamage)
-                Local $iAppliedDamage = $iTeacherHpBefore - Int($g_tScene[$SCENE_PROF_HP])
-                If $iAppliedDamage > 0 Then
-                    Skills_RegisterTeacherDamage($i, $iAppliedDamage)
-                Else
-                    Skills_ClearTeacherDamageMemory()
-                EndIf
-            EndIf
-        Next
-    Next
+    StudentAttacks_QueueTurn()
 EndFunc
 
 Func Student_FormatGrade($fGrade)
