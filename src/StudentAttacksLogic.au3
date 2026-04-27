@@ -93,6 +93,9 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
         Else
             Skills_ClearTeacherDamageMemory()
         EndIf
+        If $iHpBefore > 0 And Int($g_tScene[$SCENE_PROF_HP]) <= 0 Then
+            CrisisCutscene_TriggerForAttacker($iAttacker)
+        EndIf
     EndIf
 
     For $j = 0 To UBound($aTargetStudents) - 1

@@ -38,6 +38,7 @@ Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_DRINK_GLASS = 3
+Global Const $JAMES_ANIM_CRISIS = 9
 Global Const $JAMES_ANIM_COMPUTER = 13
 Global Const $JAMES_ANIM_IDLE = 16
 Global Const $JAMES_ANIM_POINT = 17
@@ -808,6 +809,9 @@ $g_tScene = Scene_CreateState()
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
 #include "RenderMissionEnd.au3"
+#include "TeacherCutscene.au3"
+#include "ClassroomNav.au3"
+#include "CrisisCutscene.au3"
 
 Main()
 
@@ -4016,7 +4020,6 @@ Func Input_Handle()
     Static $bNumpadThreeDown = False
     Static $bF5Down = False
     Static $bF6Down = False
-    Static $bF7Down = False
     Static $bF8Down = False
     Static $bF9Down = False
     Static $bF1Down = False
@@ -4035,7 +4038,6 @@ Func Input_Handle()
     Local $bNumpadThreeNow = _IsPressed("63")
     Local $bF5Now = _IsPressed("74")
     Local $bF6Now = _IsPressed("75")
-    Local $bF7Now = _IsPressed("76")
     Local $bF8Now = _IsPressed("77")
     Local $bF9Now = _IsPressed("78")
     Local $bF1Now = _IsPressed("70")
@@ -4089,10 +4091,6 @@ Func Input_Handle()
     EndIf
     If $bF6Now And Not $bF6Down Then
         Scene_SetActiveScene($SCENE_TYPE_STAFF_ROOM)
-    EndIf
-    If $bF7Now And Not $bF7Down Then
-        ; Temporary debug toggle until the pill gameplay state is wired in.
-        $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
     EndIf
     If $bF8Now And Not $bF8Down Then
         $g_bScenePathDebugEnabled = Not $g_bScenePathDebugEnabled
@@ -4221,7 +4219,6 @@ Func Input_Handle()
     $bNumpadThreeDown = $bNumpadThreeNow
     $bF5Down = $bF5Now
     $bF6Down = $bF6Now
-    $bF7Down = $bF7Now
     $bF8Down = $bF8Now
     $bF9Down = $bF9Now
     $bF1Down = $bF1Now
@@ -5221,6 +5218,7 @@ Func Teacher_Update()
 EndFunc
 
 Func Teacher_HasSpecialAnimation()
+    If TeacherCutscene_IsActive() Then Return True
     Return ($g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE)
 EndFunc
 
@@ -5974,6 +5972,10 @@ Func SceneZoneDebug_LogCurrentSelection()
 EndFunc
 
 Func Teacher_UpdateSpecialAnimation()
+    If TeacherCutscene_IsActive() Then
+        TeacherCutscene_Update()
+        Return True
+    EndIf
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE Then
         Return False
     EndIf
