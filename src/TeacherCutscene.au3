@@ -10,20 +10,40 @@
 ; Pour MOVE_RESOLVED seul le dernier point est utilise.
 ; Pour MOVE_PATH tous les points sont parcourus en sequence.
 
-Global Const $TCS_END           = 0
-Global Const $TCS_WAIT          = 1
-Global Const $TCS_FACE          = 2
-Global Const $TCS_ANIM          = 3
-Global Const $TCS_MOVE_TO       = 4
-Global Const $TCS_MOVE_REL      = 5
-Global Const $TCS_MOVE_RESOLVED = 6
-Global Const $TCS_MOVE_PATH     = 7
-Global Const $TCS_FLOAT_TEXT    = 8
-Global Const $TCS_BURST         = 9
-Global Const $TCS_HP_DELTA      = 10
+Global Enum _
+        $TCS_END = 0, _
+        $TCS_WAIT, _
+        $TCS_FACE, _
+        $TCS_ANIM, _
+        $TCS_MOVE_TO, _
+        $TCS_MOVE_REL, _
+        $TCS_MOVE_RESOLVED, _
+        $TCS_MOVE_PATH, _
+        $TCS_FLOAT_TEXT, _
+        $TCS_BURST, _
+        $TCS_HP_DELTA, _
+        $TCS_SAY, _
+        $TCS_SPLASH_SCREEN, _
+        $TCS_CHARACTER_SHAKE, _
+        $TCS_SCREEN_SHAKE, _
+        $TCS_FADE, _
+        $TCS_TELEPORT
 
-Global Const $TCS_BURST_ANCHOR_HEAD = 0
-Global Const $TCS_BURST_ANCHOR_FEET = 1
+Global Enum _
+        $TCS_FADE_OUT = 0, _
+        $TCS_FADE_IN
+
+Global Enum _
+        $TCS_BURST_ANCHOR_HEAD = 0, _
+        $TCS_BURST_ANCHOR_FEET
+
+Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
+Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
+Global Const $TCS_SAY_TEXT_COLOR = 0xFF000000
+Global Const $TCS_SPLASH_DEFAULT_COLOR = 0xFFD64C42
+Global Const $TCS_SPLASH_OUTLINE_COLOR = 0xFF000000
+Global Const $TCS_SPLASH_FONT_SIZE = 3    ; niveau de font ($FONT_LARGE+1 ~= 48px)
+Global Const $TCS_SPLASH_OUTLINE_THICKNESS = 4
 
 Global Const $TCS_COLS = 6
 
@@ -33,6 +53,49 @@ Global $g_iTeacherCutsceneIndex = -1
 Global $g_hTeacherCutsceneStepTimer = 0
 Global $g_bTeacherCutsceneStepEntered = False
 Global $g_sTeacherCutsceneCallback = ""
+
+; Etat des overlays actifs (SAY / SPLASH_SCREEN).
+Global $g_sTeacherCutsceneSayText = ""
+Global $g_hTeacherCutsceneSayTimer = 0
+Global $g_iTeacherCutsceneSayDurationMs = 0
+Global $g_sTeacherCutsceneSplashText = ""
+Global $g_iTeacherCutsceneSplashColor = $TCS_SPLASH_DEFAULT_COLOR
+Global $g_iTeacherCutsceneSplashOutlineColor = $TCS_SPLASH_OUTLINE_COLOR
+Global $g_hTeacherCutsceneSplashTimer = 0
+Global $g_iTeacherCutsceneSplashDurationMs = 0
+
+; Override du frame_ms de l'animation James pendant la cutscene.
+; 0 = pas d'override (timing par defaut de Teacher_UpdateAnimationFrame).
+Global $g_iTeacherCutsceneAnimFrameMs = 0
+
+; Pour le step MOVE_* en cours : True = Teacher_MoveTowardTarget force
+; WALK_FACE / WALK_BACK comme d'habitude ; False = on conserve l'animation
+; en cours (definie par le dernier step ANIM par exemple). Default True
+; pour preserver le comportement par defaut de la marche.
+Global $g_bTeacherCutsceneMoveUsesWalkAnim = True
+
+; Multiplicateur de vitesse appliquee a Teacher_MoveTowardTarget pendant le
+; step MOVE_* en cours. 1.0 = vitesse normale, 2.0 = 2x plus rapide, etc.
+Global $g_fTeacherCutsceneMoveSpeedMult = 1.0
+
+; Etat des shakes actifs (CHARACTER / SCREEN). Le tremblement est aleatoire
+; dans la plage [-delta, +delta] sur chaque axe, applique chaque frame.
+Global $g_iTeacherCutsceneCharShakeDeltaX = 0
+Global $g_iTeacherCutsceneCharShakeDeltaY = 0
+Global $g_hTeacherCutsceneCharShakeTimer = 0
+Global $g_iTeacherCutsceneCharShakeDurationMs = 0
+Global $g_iTeacherCutsceneScreenShakeDeltaX = 0
+Global $g_iTeacherCutsceneScreenShakeDeltaY = 0
+Global $g_hTeacherCutsceneScreenShakeTimer = 0
+Global $g_iTeacherCutsceneScreenShakeDurationMs = 0
+
+; Etat du fade du personnage en cours. Persiste entre les steps : un
+; FADE_OUT laisse James invisible jusqu'au prochain FADE_IN ou Stop.
+; $g_fTeacherCutsceneCharAlpha 1.0 = pleinement visible, 0.0 = invisible.
+Global $g_fTeacherCutsceneCharAlpha = 1.0
+Global $g_iTeacherCutsceneFadeDirection = $TCS_FADE_OUT
+Global $g_iTeacherCutsceneFadeDurationMs = 0
+Global $g_hTeacherCutsceneFadeTimer = 0
 
 Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
@@ -63,10 +126,98 @@ Func TeacherCutscene_Stop()
     $g_iTeacherCutsceneStepCount = 0
     $g_bTeacherCutsceneStepEntered = False
     $g_sTeacherCutsceneCallback = ""
+    $g_sTeacherCutsceneSayText = ""
+    $g_hTeacherCutsceneSayTimer = 0
+    $g_iTeacherCutsceneSayDurationMs = 0
+    $g_sTeacherCutsceneSplashText = ""
+    $g_hTeacherCutsceneSplashTimer = 0
+    $g_iTeacherCutsceneSplashDurationMs = 0
+    $g_iTeacherCutsceneAnimFrameMs = 0
+    $g_bTeacherCutsceneMoveUsesWalkAnim = True
+    $g_fTeacherCutsceneMoveSpeedMult = 1.0
+    $g_hTeacherCutsceneCharShakeTimer = 0
+    $g_iTeacherCutsceneCharShakeDurationMs = 0
+    $g_hTeacherCutsceneScreenShakeTimer = 0
+    $g_iTeacherCutsceneScreenShakeDurationMs = 0
+    $g_fTeacherCutsceneCharAlpha = 1.0
+    $g_hTeacherCutsceneFadeTimer = 0
+    $g_iTeacherCutsceneFadeDurationMs = 0
     ScenePath_ClearCurrentPath()
 EndFunc
 
+; Renvoie True si un shake de personnage est actif et fournit l'offset
+; (decalage X/Y aleatoire) a appliquer au rendu du sprite.
+Func TeacherCutscene_GetCharShakeOffset(ByRef $iOffsetX, ByRef $iOffsetY)
+    $iOffsetX = 0
+    $iOffsetY = 0
+    If $g_hTeacherCutsceneCharShakeTimer = 0 Then Return False
+    If TimerDiff($g_hTeacherCutsceneCharShakeTimer) >= $g_iTeacherCutsceneCharShakeDurationMs Then Return False
+    If $g_iTeacherCutsceneCharShakeDeltaX > 0 Then
+        $iOffsetX = Random(-$g_iTeacherCutsceneCharShakeDeltaX, $g_iTeacherCutsceneCharShakeDeltaX, 1)
+    EndIf
+    If $g_iTeacherCutsceneCharShakeDeltaY > 0 Then
+        $iOffsetY = Random(-$g_iTeacherCutsceneCharShakeDeltaY, $g_iTeacherCutsceneCharShakeDeltaY, 1)
+    EndIf
+    Return True
+EndFunc
+
+; Renvoie l'alpha (0.0..1.0) a appliquer au sprite de James pendant un
+; fade actif. Renvoie 1.0 si aucun fade en cours.
+Func TeacherCutscene_GetCharAlpha()
+    Return $g_fTeacherCutsceneCharAlpha
+EndFunc
+
+; Lit la col 4 d'un step MOVE_* et configure le multiplicateur de vitesse.
+; col = 0 (defaut) -> 1.0x, col = N (>0) -> Nx.
+Func TeacherCutscene_ApplyMoveSpeed($iIdx)
+    Local $fMult = Number($g_aTeacherCutsceneSteps[$iIdx][4])
+    If $fMult <= 0 Then $fMult = 1.0
+    $g_fTeacherCutsceneMoveSpeedMult = $fMult
+EndFunc
+
+; Renvoie le multiplicateur de vitesse a appliquer pendant un step MOVE_*.
+Func TeacherCutscene_GetMoveSpeedMult()
+    Return $g_fTeacherCutsceneMoveSpeedMult
+EndFunc
+
+; Renvoie True si un shake d'ecran est actif et fournit l'offset.
+Func TeacherCutscene_GetScreenShakeOffset(ByRef $iOffsetX, ByRef $iOffsetY)
+    $iOffsetX = 0
+    $iOffsetY = 0
+    If $g_hTeacherCutsceneScreenShakeTimer = 0 Then Return False
+    If TimerDiff($g_hTeacherCutsceneScreenShakeTimer) >= $g_iTeacherCutsceneScreenShakeDurationMs Then Return False
+    If $g_iTeacherCutsceneScreenShakeDeltaX > 0 Then
+        $iOffsetX = Random(-$g_iTeacherCutsceneScreenShakeDeltaX, $g_iTeacherCutsceneScreenShakeDeltaX, 1)
+    EndIf
+    If $g_iTeacherCutsceneScreenShakeDeltaY > 0 Then
+        $iOffsetY = Random(-$g_iTeacherCutsceneScreenShakeDeltaY, $g_iTeacherCutsceneScreenShakeDeltaY, 1)
+    EndIf
+    Return True
+EndFunc
+
+; Expire les overlays async (SAY / SPLASH_SCREEN) independamment du step
+; en cours. Permet a une popup async de survivre pendant qu'un autre step
+; (MOVE, WAIT, ...) est joue, et de disparaitre au bout de sa duree.
+Func TeacherCutscene_UpdateAsyncOverlays()
+    If $g_sTeacherCutsceneSayText <> "" And $g_hTeacherCutsceneSayTimer <> 0 Then
+        If TimerDiff($g_hTeacherCutsceneSayTimer) >= $g_iTeacherCutsceneSayDurationMs Then
+            $g_sTeacherCutsceneSayText = ""
+            $g_hTeacherCutsceneSayTimer = 0
+        EndIf
+    EndIf
+    If $g_sTeacherCutsceneSplashText <> "" And $g_hTeacherCutsceneSplashTimer <> 0 Then
+        If TimerDiff($g_hTeacherCutsceneSplashTimer) >= $g_iTeacherCutsceneSplashDurationMs Then
+            $g_sTeacherCutsceneSplashText = ""
+            $g_hTeacherCutsceneSplashTimer = 0
+        EndIf
+    EndIf
+EndFunc
+
 Func TeacherCutscene_Update()
+    TeacherCutscene_UpdateAsyncOverlays()
+    ; L'animation avance a chaque frame de la cutscene, meme pendant les
+    ; steps qui ne touchent pas a James (WAIT, SAY async, BURST, etc.).
+    Teacher_UpdateAnimationFrame()
     If $g_iTeacherCutsceneIndex < 0 Then Return False
 
     ; Drain les steps instantanes dans la meme frame, jusqu'a tomber sur un step
@@ -122,20 +273,30 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
         Case $TCS_ANIM
             Local $iAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iFrame = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
             Teacher_SetAnimation($iAnim)
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+            $g_iTeacherCutsceneAnimFrameMs = $iFrameMs
+            $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
 
         Case $TCS_MOVE_TO
+            ; col 5 = keep_anim : 0 (defaut) -> walk forcee, 1 -> conserve l'anim courante.
+            $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            TeacherCutscene_ApplyMoveSpeed($iIdx)
             ScenePath_ClearCurrentPath()
             ScenePath_AddCurrentPathPoint(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
 
         Case $TCS_MOVE_REL
+            $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $iTargetX = Int($g_tScene[$SCENE_PROF_X]) + Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iTargetY = Int($g_tScene[$SCENE_PROF_Y]) + Int($g_aTeacherCutsceneSteps[$iIdx][2])
             ScenePath_ClearCurrentPath()
             ScenePath_AddCurrentPathPoint($iTargetX, $iTargetY)
 
         Case $TCS_MOVE_RESOLVED
+            $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             ScenePath_ClearCurrentPath()
             If IsArray($aPath) Then
@@ -146,6 +307,8 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             EndIf
 
         Case $TCS_MOVE_PATH
+            $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             ScenePath_ClearCurrentPath()
             If IsArray($aPath) Then
@@ -172,6 +335,50 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_HP_DELTA
             Scene_AdjustProfHp(Int($g_aTeacherCutsceneSteps[$iIdx][1]))
+
+        Case $TCS_SAY
+            $g_sTeacherCutsceneSayText = String($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneSayDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_hTeacherCutsceneSayTimer = TimerInit()
+
+        Case $TCS_SPLASH_SCREEN
+            $g_sTeacherCutsceneSplashText = String($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneSplashDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_hTeacherCutsceneSplashTimer = TimerInit()
+            Local $iColor = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            If $iColor = 0 Then $iColor = $TCS_SPLASH_DEFAULT_COLOR
+            $g_iTeacherCutsceneSplashColor = $iColor
+            Local $iOutline = Int($g_aTeacherCutsceneSteps[$iIdx][4])
+            If $iOutline = 0 Then $iOutline = $TCS_SPLASH_OUTLINE_COLOR
+            $g_iTeacherCutsceneSplashOutlineColor = $iOutline
+
+        Case $TCS_CHARACTER_SHAKE
+            $g_iTeacherCutsceneCharShakeDeltaX = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneCharShakeDeltaY = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_iTeacherCutsceneCharShakeDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            $g_hTeacherCutsceneCharShakeTimer = TimerInit()
+
+        Case $TCS_SCREEN_SHAKE
+            $g_iTeacherCutsceneScreenShakeDeltaX = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneScreenShakeDeltaY = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_iTeacherCutsceneScreenShakeDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            $g_hTeacherCutsceneScreenShakeTimer = TimerInit()
+
+        Case $TCS_FADE
+            $g_iTeacherCutsceneFadeDirection = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneFadeDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_hTeacherCutsceneFadeTimer = TimerInit()
+            ; alpha de depart du sprite (1=visible, 0=invisible) selon la direction.
+            If $g_iTeacherCutsceneFadeDirection = $TCS_FADE_IN Then
+                $g_fTeacherCutsceneCharAlpha = 0.0
+            Else
+                $g_fTeacherCutsceneCharAlpha = 1.0
+            EndIf
+
+        Case $TCS_TELEPORT
+            ; Replace James a la position monde donnee, sans deplacement progressif.
+            $g_tScene[$SCENE_PROF_X] = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_tScene[$SCENE_PROF_Y] = Int($g_aTeacherCutsceneSteps[$iIdx][2])
     EndSwitch
 EndFunc
 
@@ -182,9 +389,94 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             If $iDuration <= 0 Then Return True
             Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= $iDuration)
 
+        Case $TCS_ANIM
+            Local $bSync = (Int($g_aTeacherCutsceneSteps[$iIdx][4]) <> 0)
+            If Not $bSync Then Return True
+            Local $iAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Local $iStartFrame = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            If $iFrameMs <= 0 Then $iFrameMs = 120  ; default Teacher_UpdateAnimationFrame
+            Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+            If $iFrameCount < 1 Then $iFrameCount = 1
+            Local $iRemainingFrames = $iFrameCount - $iStartFrame
+            If $iRemainingFrames < 1 Then $iRemainingFrames = 1
+            Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= ($iRemainingFrames * $iFrameMs))
+
         Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
             If $g_iSceneMovePathCount = 0 Then Return True
             Return Teacher_FollowSceneMovePath()
+
+        Case $TCS_SAY
+            Local $bAsync = (Int($g_aTeacherCutsceneSteps[$iIdx][3]) <> 0)
+            If $bAsync Then
+                ; Le step termine immediatement ; la popup expire seule via
+                ; TeacherCutscene_UpdateAsyncOverlays. Si une autre SAY est
+                ; jouee apres, elle remplace celle en cours.
+                Return True
+            EndIf
+            Local $iDuration = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            If $iDuration <= 0 Then
+                $g_sTeacherCutsceneSayText = ""
+                $g_hTeacherCutsceneSayTimer = 0
+                Return True
+            EndIf
+            If TimerDiff($g_hTeacherCutsceneStepTimer) >= $iDuration Then
+                $g_sTeacherCutsceneSayText = ""
+                $g_hTeacherCutsceneSayTimer = 0
+                Return True
+            EndIf
+            Return False
+
+        Case $TCS_SPLASH_SCREEN
+            Local $bAsync = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
+            If $bAsync Then Return True
+            Local $iDuration = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            If $iDuration <= 0 Then
+                $g_sTeacherCutsceneSplashText = ""
+                $g_hTeacherCutsceneSplashTimer = 0
+                Return True
+            EndIf
+            If TimerDiff($g_hTeacherCutsceneStepTimer) >= $iDuration Then
+                $g_sTeacherCutsceneSplashText = ""
+                $g_hTeacherCutsceneSplashTimer = 0
+                Return True
+            EndIf
+            Return False
+
+        Case $TCS_CHARACTER_SHAKE, $TCS_SCREEN_SHAKE
+            Local $bSync = (Int($g_aTeacherCutsceneSteps[$iIdx][4]) <> 0)
+            If Not $bSync Then Return True
+            Local $iDuration = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            If $iDuration <= 0 Then Return True
+            Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= $iDuration)
+
+        Case $TCS_FADE
+            Local $iDuration = $g_iTeacherCutsceneFadeDurationMs
+            If $iDuration <= 0 Then
+                ; Pas de duree : applique la valeur finale du sprite immediatement.
+                If $g_iTeacherCutsceneFadeDirection = $TCS_FADE_IN Then
+                    $g_fTeacherCutsceneCharAlpha = 1.0
+                Else
+                    $g_fTeacherCutsceneCharAlpha = 0.0
+                EndIf
+                Return True
+            EndIf
+            Local $iElapsed = TimerDiff($g_hTeacherCutsceneStepTimer)
+            Local $fRatio = $iElapsed / $iDuration
+            If $fRatio >= 1 Then
+                If $g_iTeacherCutsceneFadeDirection = $TCS_FADE_IN Then
+                    $g_fTeacherCutsceneCharAlpha = 1.0
+                Else
+                    $g_fTeacherCutsceneCharAlpha = 0.0
+                EndIf
+                Return True
+            EndIf
+            If $g_iTeacherCutsceneFadeDirection = $TCS_FADE_IN Then
+                $g_fTeacherCutsceneCharAlpha = $fRatio
+            Else
+                $g_fTeacherCutsceneCharAlpha = 1.0 - $fRatio
+            EndIf
+            Return False
 
         Case Else
             ; FACE / ANIM / FLOAT_TEXT / BURST / HP_DELTA : effets instantanes.
@@ -208,10 +500,49 @@ Func TeacherCutscene_InvokeResolver($iIdx)
     Return $vResult
 EndFunc
 
+; Dessine les overlays SAY (popup au-dessus de James) et SPLASH_SCREEN
+; (gros texte centre sans fond). A appeler en fin de pipeline de rendu, par
+; dessus le HUD.
+Func TeacherCutscene_DrawOverlays($hGraphics)
+    If $hGraphics = 0 Then Return
+
+    If $g_sTeacherCutsceneSayText <> "" Then
+        Local $iAnchorX = 0
+        Local $iAnchorY = 0
+        If Teacher_GetHeadAnchorScreenPoint($iAnchorX, $iAnchorY) Then
+            Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, "", $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+        EndIf
+    EndIf
+
+    If $g_sTeacherCutsceneSplashText <> "" Then
+        TeacherCutscene_DrawSplashScreen($hGraphics, $g_sTeacherCutsceneSplashText, $g_iTeacherCutsceneSplashColor, $g_iTeacherCutsceneSplashOutlineColor)
+    EndIf
+EndFunc
+
+Func TeacherCutscene_DrawSplashScreen($hGraphics, $sText, $iColor, $iOutlineColor)
+    Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    Local $iSize = $TCS_SPLASH_FONT_SIZE
+
+    Local $iTextWidth = 0
+    Local $iTextHeight = Render_NormalizeFontSize($iSize)
+    Local $aMeasure = Render_MeasureSmallText($hGraphics, $sText, $iSize)
+    If IsArray($aMeasure) Then
+        $iTextWidth = Int($aMeasure[0])
+        $iTextHeight = Int($aMeasure[1])
+    EndIf
+    If $iTextWidth <= 0 Then $iTextWidth = StringLen($sText) * Int($iTextHeight / 2)
+
+    Local $iX = Int(($iLogicalW - $iTextWidth) / 2)
+    Local $iY = Int(($iLogicalH - $iTextHeight) / 2) - Int($iTextHeight / 4)
+
+    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iOutlineColor, 1.0, $TCS_SPLASH_OUTLINE_THICKNESS)
+EndFunc
+
 Func TeacherCutscene_GetAnchorScreenPoint($iAnchor, ByRef $iX, ByRef $iY)
     Switch $iAnchor
         Case $TCS_BURST_ANCHOR_HEAD
-            Return Teacher_GetHpChangeScreenPoint($iX, $iY)
+            Return Teacher_GetHeadAnchorScreenPoint($iX, $iY)
 
         Case $TCS_BURST_ANCHOR_FEET
             $iX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])

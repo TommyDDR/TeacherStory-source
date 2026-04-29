@@ -1,10 +1,11 @@
-Global Const $DETAIL_DEBUG_HIT_NAME = 0
-Global Const $DETAIL_DEBUG_HIT_GRADE = 1
-Global Const $DETAIL_DEBUG_HIT_CHARACTER = 2
-Global Const $DETAIL_DEBUG_HIT_LIFE = 3
-Global Const $DETAIL_DEBUG_HIT_BOREDOM = 4
-Global Const $DETAIL_DEBUG_HIT_SPECIAL = 5
-Global Const $DETAIL_DEBUG_HIT_MAX = 6
+Global Enum _
+        $DETAIL_DEBUG_HIT_NAME = 0, _
+        $DETAIL_DEBUG_HIT_GRADE, _
+        $DETAIL_DEBUG_HIT_CHARACTER, _
+        $DETAIL_DEBUG_HIT_LIFE, _
+        $DETAIL_DEBUG_HIT_BOREDOM, _
+        $DETAIL_DEBUG_HIT_SPECIAL, _
+        $DETAIL_DEBUG_HIT_MAX
 Global $g_iDetailDebugHitStudent = -1
 Global $g_aDetailDebugHitRects[$DETAIL_DEBUG_HIT_MAX][4]
 Global $g_aDetailDebugStateHitRects[0][5]

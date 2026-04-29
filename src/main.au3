@@ -16,7 +16,7 @@ Opt("GUIOnEventMode", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
+Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -37,31 +37,54 @@ Global Const $CLASSROOM_LAYOUT_COLS = 8
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
+Global Const $JAMES_ANIM_SPARK = 0
+Global Const $JAMES_ANIM_BAD = 1
+Global Const $JAMES_ANIM_SIT_BED = 2
 Global Const $JAMES_ANIM_DRINK_GLASS = 3
-Global Const $JAMES_ANIM_CRISIS = 9
+Global Const $JAMES_ANIM_CROSS_ARMS = 4
+Global Const $JAMES_ANIM_TIE = 5
+Global Const $JAMES_ANIM_WRITE = 6
+Global Const $JAMES_ANIM_TAPE_PIED_FACE = 7
+Global Const $JAMES_ANIM_FINGER_FACE = 8
+Global Const $JAMES_ANIM_FURAX = 9
+Global Const $JAMES_ANIM_FURAX_RUN_BACK = 10
+Global Const $JAMES_ANIM_FURAX_RUN_FACE = 11
+Global Const $JAMES_ANIM_THROW = 12
 Global Const $JAMES_ANIM_COMPUTER = 13
-Global Const $JAMES_ANIM_IDLE = 16
-Global Const $JAMES_ANIM_POINT = 17
-Global Const $JAMES_ANIM_STOMP_BACK = 18
+Global Const $JAMES_ANIM_POCKET = 14
+Global Const $JAMES_ANIM_RAMASSE = 15
+Global Const $JAMES_ANIM_BACKBOARD = 16
+Global Const $JAMES_ANIM_TALK = 17
+Global Const $JAMES_ANIM_TAPE_PIED_BACK = 18
 Global Const $JAMES_ANIM_PHONE = 19
 Global Const $JAMES_ANIM_HANGUP = 20
-Global Const $JAMES_ANIM_YAWN = 21
+Global Const $JAMES_ANIM_TWINOID = 21
 Global Const $JAMES_ANIM_WALK_BACK = 22
 Global Const $JAMES_ANIM_DRINK_BOTTLE = 23
-Global Const $JAMES_ANIM_STRETCH_BACK = 24
-Global Const $JAMES_ANIM_THROW = 25
+Global Const $JAMES_ANIM_CHARGE_BACK = 24
+Global Const $JAMES_ANIM_FINGER = 25
+Global Const $JAMES_ANIM_FUSIL = 26
 Global Const $JAMES_ANIM_DRINK_JERRICAN = 27
+Global Const $JAMES_ANIM_WAKEUP = 28
 Global Const $JAMES_ANIM_STAND_FACE = 29
 Global Const $JAMES_ANIM_STAND_BACK = 30
-Global Const $JAMES_ANIM_SIT_COUCH = 33
-Global Const $JAMES_ANIM_STOP = 34
+Global Const $JAMES_ANIM_PIJAMA = 31
+Global Const $JAMES_ANIM_PIJAMA_WALK_FACE = 32
+Global Const $JAMES_ANIM_RELAX = 33
+Global Const $JAMES_ANIM_SHOOT = 34
 Global Const $JAMES_ANIM_WALK_FACE = 35
-Global Const $PROF_DRINK_TYPE_GLASS = 0
-Global Const $PROF_DRINK_TYPE_BOTTLE = 1
-Global Const $PROF_DRINK_TYPE_JERRICAN = 2
-Global Const $STUDENT_SEX_MALE = 0
-Global Const $STUDENT_SEX_FEMALE = 1
-Global $g_aJamesFrameCounts[36] = [4, 2, 1, 4, 2, 5, 6, 2, 1, 2, 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, 2, 3, 3, 3, 3, 3, 1, 5, 1, 1, 1, 3, 3, 1, 2, 2]
+Global Const $JAMES_ANIM_CHARGE = 36
+Global Enum _
+        $PROF_DRINK_TYPE_GLASS = 0, _
+        $PROF_DRINK_TYPE_BOTTLE, _
+        $PROF_DRINK_TYPE_JERRICAN
+Global Enum _
+        $STUDENT_SEX_MALE = 0, _
+        $STUDENT_SEX_FEMALE
+Global $g_aJamesFrameCounts = [ 4, 2, 1, 4, 2, 5, 6, 2, 1, 2, _
+                                3, 3, 3, 4, 6, 3, 8, 4, 5, 10, _
+                                2, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
+                                1, 3, 3, 1, 2, 2, 5]
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
@@ -92,8 +115,9 @@ Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
 Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
 Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
-Global Const $STUDENT_LOSS_ICON_TYPE_HP = 0
-Global Const $STUDENT_LOSS_ICON_TYPE_BOREDOM = 1
+Global Enum _
+        $STUDENT_LOSS_ICON_TYPE_HP = 0, _
+        $STUDENT_LOSS_ICON_TYPE_BOREDOM
 Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
 Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
 Global Const $TEACHER_REST_DURATION_MS = 1000
@@ -108,8 +132,9 @@ Global Const $TEACHER_GO_TO_CLASS_FADE_OUT_MS = 420
 Global Const $TEACHER_GO_TO_CLASS_DOOR_CLOSE_WAIT_MS = 500
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
-Global Const $PARTICLE_TYPE_BURST = 0
-Global Const $PARTICLE_TYPE_DRINK = 1
+Global Enum _
+        $PARTICLE_TYPE_BURST = 0, _
+        $PARTICLE_TYPE_DRINK
 Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_RENDER_X = 78
@@ -157,9 +182,10 @@ Global Const $STAFF_ROOM_PATH_19_X = $STAFF_ROOM_RENDER_X + 149
 Global Const $STAFF_ROOM_PATH_19_Y = $STAFF_ROOM_RENDER_Y + 59
 Global Const $SCENE_PATH_MAX_NODES = 19
 Global Const $SCENE_PATH_MAX_POINTS = 20
-Global Const $SCENE_PATH_NODE_TYPE_INTEREST = 0
-Global Const $SCENE_PATH_NODE_TYPE_WAYPOINT = 1
-Global Const $SCENE_PATH_NODE_TYPE_EXIT = 2
+Global Enum _
+        $SCENE_PATH_NODE_TYPE_INTEREST = 0, _
+        $SCENE_PATH_NODE_TYPE_WAYPOINT, _
+        $SCENE_PATH_NODE_TYPE_EXIT
 Global Const $SCENE_PATH_DEBUG_IMPORTANT_COLOR = 0xFF00A2E8
 Global Const $SCENE_PATH_DEBUG_INTERMEDIATE_COLOR = 0xFF22B14C
 Global Const $SCENE_PATH_DEBUG_EXIT_COLOR = 0xFFFF7F27
@@ -170,16 +196,17 @@ Global Const $SCENE_ZONE_DEBUG_CURSOR_COLOR = 0xFFFFFFFF
 Global Const $SCENE_ZONE_DEBUG_DIAMOND_COLOR = 0xFFFF7F27
 Global Const $SCENE_ZONE_DEBUG_POINT_COLOR = 0xFFFFFF00
 Global Const $SCENE_ZONE_DEBUG_CURSOR_SIZE = 10
-Global Const $STAFF_ROOM_PATH_NODE_SPAWN = 1
-Global Const $STAFF_ROOM_PATH_NODE_REST_COUCH = 2
-Global Const $STAFF_ROOM_PATH_NODE_REST_EXIT = 3
-Global Const $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR = 4
-Global Const $STAFF_ROOM_PATH_NODE_CORRECT_EXIT = 5
-Global Const $STAFF_ROOM_PATH_NODE_COMPUTER = 6
-Global Const $STAFF_ROOM_PATH_NODE_SHARE_EXIT = 7
-Global Const $STAFF_ROOM_PATH_NODE_GO_TO_CLASS = 8
-Global Const $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT = 9
-Global Const $STAFF_ROOM_PATH_NODE_COFFEE = 10
+Global Enum _
+        $STAFF_ROOM_PATH_NODE_SPAWN = 1, _
+        $STAFF_ROOM_PATH_NODE_REST_COUCH, _
+        $STAFF_ROOM_PATH_NODE_REST_EXIT, _
+        $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR, _
+        $STAFF_ROOM_PATH_NODE_CORRECT_EXIT, _
+        $STAFF_ROOM_PATH_NODE_COMPUTER, _
+        $STAFF_ROOM_PATH_NODE_SHARE_EXIT, _
+        $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, _
+        $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, _
+        $STAFF_ROOM_PATH_NODE_COFFEE
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER = 10
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -6
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 2
@@ -521,20 +548,22 @@ Global Enum _
     $ASSET_MAX
 
 
-Global Const $TEACHER_SPECIAL_ANIM_NONE = 0
-Global Const $TEACHER_SPECIAL_ANIM_PILL = 1
-Global Const $TEACHER_SPECIAL_ANIM_SPONGE = 2
-Global Const $TEACHER_SPECIAL_ANIM_DRINK = 3
-Global Const $TEACHER_SPECIAL_ANIM_REST = 4
-Global Const $TEACHER_SPECIAL_ANIM_CORRECT = 5
-Global Const $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE = 6
-Global Const $TEACHER_SPECIAL_ANIM_GO_TO_CLASS = 7
-Global Const $TEACHER_ACTION_PHASE_NONE = 0
-Global Const $TEACHER_ACTION_PHASE_MOVE_TO_TARGET = 1
-Global Const $TEACHER_ACTION_PHASE_HOLD = 2
-Global Const $TEACHER_ACTION_PHASE_MOVE_TO_EXIT = 3
-Global Const $TEACHER_ACTION_PHASE_FADE_OUT = 4
-Global Const $TEACHER_ACTION_PHASE_POST_EXIT_WAIT = 5
+Global Enum _
+        $TEACHER_SPECIAL_ANIM_NONE = 0, _
+        $TEACHER_SPECIAL_ANIM_PILL, _
+        $TEACHER_SPECIAL_ANIM_SPONGE, _
+        $TEACHER_SPECIAL_ANIM_DRINK, _
+        $TEACHER_SPECIAL_ANIM_REST, _
+        $TEACHER_SPECIAL_ANIM_CORRECT, _
+        $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE, _
+        $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
+Global Enum _
+        $TEACHER_ACTION_PHASE_NONE = 0, _
+        $TEACHER_ACTION_PHASE_MOVE_TO_TARGET, _
+        $TEACHER_ACTION_PHASE_HOLD, _
+        $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, _
+        $TEACHER_ACTION_PHASE_FADE_OUT, _
+        $TEACHER_ACTION_PHASE_POST_EXIT_WAIT
 Global Const $OUT_UI_HOVER_ARROW_AMPLITUDE = 6
 Global Const $OUT_UI_HOVER_ARROW_PERIOD_MS = 900
 
@@ -670,11 +699,12 @@ Global $g_aBitmapFontTintImages[0]
 Global $g_iBitmapFontLineHeight = 0
 Global $g_iBitmapFontBaselineBottomPadding = 0
 Global $g_iBitmapFontLetterSpacing = 1
-Global Const $HUD_SLOT_NONE = -1
-Global Const $HUD_SLOT_SKILL = 0
-Global Const $HUD_SLOT_ITEM = 1
-Global Const $HUD_SLOT_ACTION = 2
-Global Const $HUD_SLOT_SKILL_ADD = 3
+Global Enum _
+        $HUD_SLOT_NONE = -1, _
+        $HUD_SLOT_SKILL, _
+        $HUD_SLOT_ITEM, _
+        $HUD_SLOT_ACTION, _
+        $HUD_SLOT_SKILL_ADD
 Global $g_aWallStreetWindowSun[3][4]
 Global $g_iHudHoverType = $HUD_SLOT_NONE
 Global $g_iHudHoverIndex = -1
@@ -682,14 +712,15 @@ Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
 Global $g_iStaffRoomSelectedAssistant = -1
-Global Const $COURSE_ASSISTANT_DWAYNE = 0
-Global Const $COURSE_ASSISTANT_EDDY = 1
-Global Const $COURSE_ASSISTANT_MUZOT = 2
-Global Const $COURSE_ASSISTANT_NUKE = 3
-Global Const $COURSE_ASSISTANT_PEGGY = 4
-Global Const $COURSE_ASSISTANT_SHERLOCK = 5
-Global Const $COURSE_ASSISTANT_TIPPEX = 6
-Global Const $COURSE_ASSISTANT_TIZOC = 7
+Global Enum _
+        $COURSE_ASSISTANT_DWAYNE = 0, _
+        $COURSE_ASSISTANT_EDDY, _
+        $COURSE_ASSISTANT_MUZOT, _
+        $COURSE_ASSISTANT_NUKE, _
+        $COURSE_ASSISTANT_PEGGY, _
+        $COURSE_ASSISTANT_SHERLOCK, _
+        $COURSE_ASSISTANT_TIPPEX, _
+        $COURSE_ASSISTANT_TIZOC
 Global Const $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE = 15
 Global Const $COURSE_ASSISTANT_TIPPEX_CRIT_CHANCE = 20
 Global Const $COURSE_ASSISTANT_TIZOC_SAVE_HP = 3
@@ -713,8 +744,8 @@ Global $g_hHudSkillAddGlowStrongBitmap = 0
 Global $g_hHudOrangeButtonGlowBitmap = 0
 Global $g_aHudGlowKernelSoft[0][6]
 Global $g_aHudGlowKernelStrong[0][6]
-Global $g_aJamesGlowBitmap[36][$JAMES_GLOW_MAX_FRAMES]
-Global $g_aJamesGlowFlipBitmap[36][$JAMES_GLOW_MAX_FRAMES]
+Global $g_aJamesGlowBitmap[UBound($g_aJamesFrameCounts)][$JAMES_GLOW_MAX_FRAMES]
+Global $g_aJamesGlowFlipBitmap[UBound($g_aJamesFrameCounts)][$JAMES_GLOW_MAX_FRAMES]
 Global $g_aJamesGlowKernel[0][6]
 Global $g_iJamesGlowKernelColorRGB = -1
 Global $g_aStudentHoverGlowKernel[0][6]
@@ -812,6 +843,7 @@ $g_tScene = Scene_CreateState()
 #include "TeacherCutscene.au3"
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
+#include "CutsceneEditor.au3"
 
 Main()
 
@@ -884,7 +916,7 @@ Func Scene_CreateState()
     $tState[$SCENE_COLUMN_STEP_X] = 14
     $tState[$SCENE_COLUMN_STEP_Y] = 7
     $tState[$SCENE_SELECTION_MODE] = 0
-    $tState[$SCENE_PROF_ANIM] = $JAMES_ANIM_IDLE
+    $tState[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACKBOARD
     $tState[$SCENE_PROF_FRAME] = 0
     $tState[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     $tState[$SCENE_PROF_FACING_BACK] = False
@@ -4012,6 +4044,10 @@ Func Input_Handle()
     If (Not(Engine_IsGameWindowActive())) Then
         Return
     EndIf
+    If CutsceneEditor_HandleKeyboard() Then
+        CutsceneEditor_HandleMouse()
+        Return
+    EndIf
     Static $bNumpadPlusDown = False
     Static $bNumpadMinusDown = False
     Static $bNumpadZeroDown = False
@@ -4794,7 +4830,7 @@ Func Teacher_ShowFloatingText($sText, $iRgb)
 
     Local $iStartX = 0
     Local $iStartY = 0
-    If Not Teacher_GetHpChangeScreenPoint($iStartX, $iStartY) Then
+    If Not Teacher_GetHeadAnchorScreenPoint($iStartX, $iStartY) Then
         Return
     EndIf
 
@@ -4959,7 +4995,7 @@ Func Teacher_AnimateHpChange($iDelta)
 
     Local $iStartX = 0
     Local $iStartY = 0
-    If Not Teacher_GetHpChangeScreenPoint($iStartX, $iStartY) Then
+    If Not Teacher_GetHeadAnchorScreenPoint($iStartX, $iStartY) Then
         Return
     EndIf
 
@@ -5119,7 +5155,7 @@ Func Teacher_Update()
     EndIf
 
     If $bCtrlNow Then
-        Teacher_SetAnimation($JAMES_ANIM_IDLE)
+        Teacher_SetAnimation($JAMES_ANIM_BACKBOARD)
         Teacher_UpdateAnimationFrame()
         Return
     EndIf
@@ -5188,7 +5224,7 @@ Func Teacher_Update()
         EndIf
     EndIf
 
-    Local $iNextAnim = $JAMES_ANIM_IDLE
+    Local $iNextAnim = $JAMES_ANIM_BACKBOARD
     If $g_tScene[$SCENE_PROF_FACING_BACK] Then
         $iNextAnim = $JAMES_ANIM_STAND_BACK
     EndIf
@@ -5200,17 +5236,9 @@ Func Teacher_Update()
             $iNextAnim = $JAMES_ANIM_WALK_FACE
         EndIf
     ElseIf $g_tScene[$SCENE_PROF_RESTING] Then
-        $iNextAnim = $JAMES_ANIM_SIT_COUCH
+        $iNextAnim = $JAMES_ANIM_RELAX
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
         $g_tScene[$SCENE_PROF_FLIP_X] = True
-    EndIf
-
-    If _IsPressed("20") Then
-        $iNextAnim = $JAMES_ANIM_POINT
-    ElseIf _IsPressed("11") Then
-        $iNextAnim = $JAMES_ANIM_STOP
-    ElseIf _IsPressed("54") Then
-        $iNextAnim = $JAMES_ANIM_PHONE
     EndIf
 
     Teacher_SetAnimation($iNextAnim)
@@ -5219,6 +5247,7 @@ EndFunc
 
 Func Teacher_HasSpecialAnimation()
     If TeacherCutscene_IsActive() Then Return True
+    If CutsceneEditor_IsActive() Then Return True
     Return ($g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE)
 EndFunc
 
@@ -5241,7 +5270,7 @@ Func Teacher_StartPillAnimation()
     $g_bTeacherSpecialImpactTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = False
-    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_YAWN
+    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_TWINOID
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     Return True
@@ -5469,13 +5498,13 @@ Func Teacher_StopSpecialAnimation()
     $g_bTeacherSpecialImpactTriggered = False
     ScenePath_ClearCurrentPath()
     If $g_tScene[$SCENE_PROF_RESTING] Then
-        Teacher_SetAnimation($JAMES_ANIM_SIT_COUCH)
+        Teacher_SetAnimation($JAMES_ANIM_RELAX)
         Return
     EndIf
     If $g_tScene[$SCENE_PROF_FACING_BACK] Then
         Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
     Else
-        Teacher_SetAnimation($JAMES_ANIM_IDLE)
+        Teacher_SetAnimation($JAMES_ANIM_BACKBOARD)
     EndIf
 EndFunc
 
@@ -5488,6 +5517,9 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
     EndIf
 
     Local $fSpeed = $JAMES_MOVE_SPEED * $fDeltaSeconds
+    If TeacherCutscene_IsActive() Then
+        $fSpeed *= TeacherCutscene_GetMoveSpeedMult()
+    EndIf
     Local $fDeltaX = $iTargetX - $g_tScene[$SCENE_PROF_X]
     Local $fDeltaY = $iTargetY - $g_tScene[$SCENE_PROF_Y]
     Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
@@ -5504,10 +5536,18 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
 
     $g_tScene[$SCENE_PROF_FACING_BACK] = ($fDeltaY < 0)
     $g_tScene[$SCENE_PROF_FLIP_X] = ($fDeltaX <= 0)
-    If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-        $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_BACK
-    Else
-        $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_FACE
+    ; Hors cutscene on force toujours WALK_*. Pendant une cutscene, le step
+    ; MOVE_* en cours decide (col 5 du step) de forcer ou non.
+    Local $bForceWalkAnim = True
+    If TeacherCutscene_IsActive() Then
+        $bForceWalkAnim = $g_bTeacherCutsceneMoveUsesWalkAnim
+    EndIf
+    If $bForceWalkAnim Then
+        If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_BACK
+        Else
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_FACE
+        EndIf
     EndIf
     Teacher_UpdateAnimationFrame()
     Return False
@@ -6031,7 +6071,7 @@ Func Teacher_UpdateSpecialAnimation()
                 $iFrame = 1
             EndIf
 
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_YAWN
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_TWINOID
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
@@ -6243,7 +6283,7 @@ Func Teacher_UpdateSpecialAnimation()
                 $g_tScene[$SCENE_PROF_FLIP_X] = True
                 $g_bTeacherSickLeaveAction = False
                 Teacher_StopSpecialAnimation()
-                Teacher_SetAnimation($JAMES_ANIM_SIT_COUCH)
+                Teacher_SetAnimation($JAMES_ANIM_RELAX)
             EndIf
             Return True
     EndSwitch
@@ -6330,7 +6370,9 @@ Func Teacher_UpdateAnimationFrame()
     EndIf
 
     Local $iFrameMs = 120
-    If $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_IDLE Then
+    If $g_iTeacherCutsceneAnimFrameMs > 0 Then
+        $iFrameMs = $g_iTeacherCutsceneAnimFrameMs
+    ElseIf $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACKBOARD Then
         $iFrameMs = 160
     ElseIf $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PHONE Then
         $iFrameMs = 250

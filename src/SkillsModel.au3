@@ -19,8 +19,9 @@ Global Enum _
     $SKILL_RUNTIME_COOLDOWN, _
     $SKILL_RUNTIME_MAX
 
-Global Const $SKILL_CHARACTER_NONE = 0
-Global Const $SKILL_CHARACTER_TEACHER = 1
+Global Enum _
+        $SKILL_CHARACTER_NONE = 0, _
+        $SKILL_CHARACTER_TEACHER
 
 Global Enum _
     $SKILL_AVAIL_SKILL_ID = 0, _
@@ -84,15 +85,16 @@ Global Const $SKILL_EFFECT_MODE_SCRIPTED = "scripted"
 Global Const $SKILL_UNLOCK_DEFAULT = "default"
 Global Const $SKILL_UNLOCK_LEVEL = "level"
 
-Global Const $SKILL_VALIDATE_OK = 0
-Global Const $SKILL_VALIDATE_NOT_FOUND = 1
-Global Const $SKILL_VALIDATE_CONTEXT = 2
-Global Const $SKILL_VALIDATE_LOCKED = 3
-Global Const $SKILL_VALIDATE_COST = 4
-Global Const $SKILL_VALIDATE_COOLDOWN = 5
-Global Const $SKILL_VALIDATE_TARGET = 6
-Global Const $SKILL_VALIDATE_TRIGGER = 7
-Global Const $SKILL_VALIDATE_EFFECT = 8
+Global Enum _
+        $SKILL_VALIDATE_OK = 0, _
+        $SKILL_VALIDATE_NOT_FOUND, _
+        $SKILL_VALIDATE_CONTEXT, _
+        $SKILL_VALIDATE_LOCKED, _
+        $SKILL_VALIDATE_COST, _
+        $SKILL_VALIDATE_COOLDOWN, _
+        $SKILL_VALIDATE_TARGET, _
+        $SKILL_VALIDATE_TRIGGER, _
+        $SKILL_VALIDATE_EFFECT
 
 Func SkillsModel_ShouldEndTurn($iCost)
     Return (Int($iCost) > 0)

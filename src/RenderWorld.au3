@@ -164,8 +164,9 @@ EndFunc
 Func Render_GetTeacherSpriteCenterScreen(ByRef $iCenterX, ByRef $iCenterY)
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
-    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstX = 0
+    Local $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
     Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
     Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
 

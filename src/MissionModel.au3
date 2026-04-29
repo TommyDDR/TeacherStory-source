@@ -5,14 +5,16 @@ Global Const $MISSION_STATUS_COMPLETED = "completed"
 Global Const $MISSION_STATUS_FAILED = "failed"
 Global Const $MISSION_STATUS_ABANDONED = "abandoned"
 
-Global Const $MISSION_END_CAUSE_NONE = 0
-Global Const $MISSION_END_CAUSE_GAMEOVER = 1
-Global Const $MISSION_END_CAUSE_VICTORY_TIMEOUT = 2
-Global Const $MISSION_END_CAUSE_VICTORY_PERFECT = 3
+Global Enum _
+        $MISSION_END_CAUSE_NONE = 0, _
+        $MISSION_END_CAUSE_GAMEOVER, _
+        $MISSION_END_CAUSE_VICTORY_TIMEOUT, _
+        $MISSION_END_CAUSE_VICTORY_PERFECT
 
-Global Const $COURSE_TYPE_HISTORY_GEO = 0
-Global Const $COURSE_TYPE_MATHS = 1
-Global Const $COURSE_TYPE_SCIENCES = 2
+Global Enum _
+        $COURSE_TYPE_HISTORY_GEO = 0, _
+        $COURSE_TYPE_MATHS, _
+        $COURSE_TYPE_SCIENCES
 
 Global Enum _
     $MISSION_ID = 0, _
@@ -42,9 +44,10 @@ Global $g_aMissionOffers[0][$MISSION_MAX]
 Global $g_aMissionOfferStudents[0][0][$MISSION_STUDENT_MAX]
 Global $g_aMissionClassSizeRules[0][4]
 Global $g_aMissionDefeatedCourseCells[0]
-Global Const $BASE_GRADE_RULE_NOTE_MIN = 0
-Global Const $BASE_GRADE_RULE_NOTE_MAX = 1
-Global Const $BASE_GRADE_RULE_WEIGHT = 2
+Global Enum _
+        $BASE_GRADE_RULE_NOTE_MIN = 0, _
+        $BASE_GRADE_RULE_NOTE_MAX, _
+        $BASE_GRADE_RULE_WEIGHT
 Global $g_aMissionBaseGradeWeights[0][3]
 Global $g_bMissionOffersDirty = False
 

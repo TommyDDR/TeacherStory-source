@@ -75,14 +75,25 @@ Func Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX = False)
     Return $g_aJamesGlowBitmap[$iAnim][$iFrame]
 EndFunc
 
-Func Teacher_GetHpChangeScreenPoint(ByRef $iX, ByRef $iY)
+; Calcule le coin haut-gauche du sprite de James (zone de dessin) a partir
+; de coords screen aux pieds. Centralise le placement vertical et le
+; centrage horizontal du frame sur ses pieds.
+Func Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, ByRef $iDstX, ByRef $iDstY)
+    $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+EndFunc
+
+; Point d'ancrage au-dessus de la tete de James (pour les popups, les
+; +/-HP flottants, etc.).
+Func Teacher_GetHeadAnchorScreenPoint(ByRef $iX, ByRef $iY)
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
-    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstX = 0
+    Local $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
 
-    $iX = $iDstX + Render_ScaledOffset(8)
-    $iY = $iDstY + Render_ScaledOffset(15)
+    $iX = $iDstX + Render_ScaledOffset(13)
+    $iY = $iDstY + Render_ScaledOffset(12)
     Return True
 EndFunc
 
@@ -186,6 +197,8 @@ Func Render_DrawTeacher()
             $fAlpha = 0
         EndIf
     EndIf
+    ; Combine avec le fade de cutscene (multiplie les alphas).
+    $fAlpha = $fAlpha * TeacherCutscene_GetCharAlpha()
     Render_DrawForeignAssistant($iScreenX, $iScreenY, $fAlpha)
     Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
 EndFunc
@@ -247,8 +260,15 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
 
     Local $iSrcX = $iFrame * $JAMES_FRAME_WIDTH
     Local $iSrcY = $iAnim * $JAMES_FRAME_HEIGHT
-    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
-    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstX = 0
+    Local $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
+    Local $iShakeX = 0
+    Local $iShakeY = 0
+    If TeacherCutscene_GetCharShakeOffset($iShakeX, $iShakeY) Then
+        $iDstX += Render_ScaledOffset($iShakeX)
+        $iDstY += Render_ScaledOffset($iShakeY)
+    EndIf
     Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
     Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
     Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
@@ -287,7 +307,7 @@ EndFunc
 Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
     Switch $g_iTeacherSpecialAnim
         Case $TEACHER_SPECIAL_ANIM_PILL
-            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_YAWN Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
+            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_TWINOID Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
                 Return
             EndIf
             If $g_aAssets[$ASSET_ANIM_PILL] = 0 Then
@@ -408,8 +428,9 @@ EndFunc
 Func Teacher_GetPillBurstScreenPoint(ByRef $iX, ByRef $iY)
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
-    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstX = 0
+    Local $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
     Local $iFrameWidth = 5
     Local $iFrameHeight = 5
     Local $fEndX = $JAMES_PILL_END_OFFSET_X

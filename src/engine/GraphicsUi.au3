@@ -31,10 +31,14 @@ Func Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
     EndIf
 
     If $iDiameter < 1 Then
-        _GDIPlus_PathAddLine($hPath, $iX, $iY, $iX + $iWidth, $iY)
-        _GDIPlus_PathAddLine($hPath, $iX + $iWidth, $iY, $iX + $iWidth, $iY + $iHeight)
-        _GDIPlus_PathAddLine($hPath, $iX + $iWidth, $iY + $iHeight, $iX, $iY + $iHeight)
-        _GDIPlus_PathCloseFigure($hPath)
+        Local $aPoints[5][2] = [ _
+                [4, 0], _
+                [$iX, $iY], _
+                [$iX + $iWidth, $iY], _
+                [$iX + $iWidth, $iY + $iHeight], _
+                [$iX, $iY + $iHeight] _
+        ]
+        _GDIPlus_PathAddPolygon($hPath, $aPoints)
         Return $hPath
     EndIf
 

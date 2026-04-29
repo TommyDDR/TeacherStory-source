@@ -1,4 +1,5 @@
 #include-once
+#include <GDIPlus.au3>
 
 Global Const $OUT_UI_CONTENT_Y = 14
 Global Const $OUT_UI_PAPER_MARGIN_TOP = 50
@@ -30,10 +31,11 @@ Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
 Global Const $OUT_UI_BONUS_ICON_W = 20
 Global Const $OUT_UI_BONUS_BOX_H = 28
 Global Const $OUT_UI_BONUS_RIGHT_PAD = $OUT_UI_LEFT_SECTION_RIGHT_PAD
-Global Const $OUT_UI_MISSION_OFFER_HIT_X = 0
-Global Const $OUT_UI_MISSION_OFFER_HIT_Y = 1
-Global Const $OUT_UI_MISSION_OFFER_HIT_W = 2
-Global Const $OUT_UI_MISSION_OFFER_HIT_H = 3
+Global Enum _
+        $OUT_UI_MISSION_OFFER_HIT_X = 0, _
+        $OUT_UI_MISSION_OFFER_HIT_Y, _
+        $OUT_UI_MISSION_OFFER_HIT_W, _
+        $OUT_UI_MISSION_OFFER_HIT_H
 Global Const $OUT_UI_MISSION_OFFER_BASE_H = 54
 Global Const $OUT_UI_MISSION_OFFER_ROW_H = 20
 Global Const $OUT_UI_MISSION_OFFER_HEADER_TEXT_H = 13
@@ -342,9 +344,25 @@ Func RenderOutGameUi_DrawGameView()
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] = Int(($g_tEngine[$ENGINE_HUD_TOP] + 20) / $WORLD_RENDER_SCALE)
 
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
+
+    ; Shake scene : decale uniquement le rendu de la scene (et les popups
+    ; in-world ancrees a un sprite). Le HUD et l'editeur restent stables.
+    Local $iShakeX = 0
+    Local $iShakeY = 0
+    Local $bShakeActive = TeacherCutscene_GetScreenShakeOffset($iShakeX, $iShakeY)
+
+    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     Render_DrawScene()
+    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
+
     Render_DrawHud()
+
+    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     Render_DrawOverlays()
+    TeacherCutscene_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
+
+    CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hFinalGraphics
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth
@@ -1398,20 +1416,43 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iContentX + $iIconBoxSize + $iPadding, $iContentY + $iBodyDrawTop, $iBodyTextSize, 0xFFF1F1F1, $iBodyTextWidth)
 EndFunc
 
+Func getPoints($aPoints, $offset)
+	Local $points[UBound($aPoints, 1)][UBound($aPoints, 2)]
+	$points[0][0] = $aPoints[0][0]
+	$points[1][0] = $aPoints[1][0] - $offset
+	$points[1][1] = $aPoints[1][1] - $offset
+	$points[2][0] = $aPoints[2][0] + $offset
+	$points[2][1] = $aPoints[2][1] - $offset
+	$points[3][0] = $aPoints[3][0] + $offset
+	$points[3][1] = $aPoints[3][1] + $offset
+	$points[4][0] = $aPoints[4][0]
+	$points[4][1] = $aPoints[4][1] + $offset
+	$points[5][0] = $aPoints[5][0]
+	$points[5][1] = $aPoints[5][1] + $offset
+	$points[6][0] = $aPoints[6][0]
+	$points[6][1] = $aPoints[6][1] + $offset
+	$points[7][0] = $aPoints[7][0] - $offset
+	$points[7][1] = $aPoints[7][1] + $offset
+	Return $points
+EndFunc
 ; Dessine la chrome partagée des popups (fond + pointer + bordure avec notch).
 ; Renvoie la position résolue (above ou below) et l'X du pointer pour le placement du contenu.
-Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX)
-    Local $iPointerW = 14
-    Local $iPointerH = 8
+Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = 0xFF535463, $bBorderOnEdge = False)
+    Local $iPointerH = 7
+    Local $iPointerW = $iPointerH * 2
     Local $iPopupMargin = 6
     Local $iBelowOffsetY = 12
-    Local $iRadius = 0
-    Local $iBorderColor = 0xFF535463
 
-    Local $iPopupX = $iAnchorX - Int($iPopupWidth / 2)
+    $iAnchorX = Int($iAnchorX) + 0.5
+    $iAnchorY = Int($iAnchorY) + 0.5
+
+    $iPopupWidth += Mod($iPopupWidth, 2)
+
+    Local $iPopupX = $iAnchorX - $iPopupWidth / 2
     Local $iPopupY = 0
     Local $bDrawBelow = False
 
+    ; Choix above / below selon l'espace dispo autour de l'ancrage.
     Local $iAvailableAbove = $iAnchorY - $iPointerH - $iPopupMargin
     Local $iAvailableBelow = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - ($iAnchorY + $iBelowOffsetY) - $iPopupMargin
     If $iAvailableAbove < 0 Then $iAvailableAbove = 0
@@ -1429,6 +1470,7 @@ Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPo
         $iPopupY = $iAnchorY - $iPopupHeight - $iPointerH
     EndIf
 
+    ; Clamping pour rester dans l'ecran.
     If $iPopupX < $iPopupMargin Then $iPopupX = $iPopupMargin
     If $iPopupX + $iPopupWidth > $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupMargin Then
         $iPopupX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupWidth - $iPopupMargin
@@ -1443,49 +1485,76 @@ Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPo
     If $iPointerX > $iPopupX + $iPopupWidth - 10 Then $iPointerX = $iPopupX + $iPopupWidth - 10
 
     Local $hBrushBg = Render_CreateSolidBrush($iBgColor)
-    Render_DrawBlurredBackdrop($hGraphics, $iPopupX, $iPopupY, $iPopupWidth, $iPopupHeight, $iRadius)
-    Render_FillRoundedRect($hGraphics, $iPopupX, $iPopupY, $iPopupWidth, $iPopupHeight, $iRadius, $hBrushBg)
+    Local $hPenBg = _GDIPlus_PenCreate($iBgColor, 1)
 
+    Local $aPoints[8][2]
     Local $hPath = _GDIPlus_PathCreate()
     If $hPath <> 0 Then
+        Local $iPointerHalf = $iPointerW / 2
+        Local $iLeft = $iPopupX
+        Local $iRight = $iPopupX + $iPopupWidth
+        Local $iTop = $iPopupY
+        Local $iBottom = $iPopupY + $iPopupHeight
+        Local $iPointerLeft = $iPointerX - $iPointerHalf
+        Local $iPointerRight = $iPointerX + $iPointerHalf
         If $bDrawBelow Then
-            _GDIPlus_PathAddLine($hPath, $iPointerX - Int($iPointerW / 2) - 1, $iPopupY + 1, $iPointerX, $iPopupY - $iPointerH)
-            _GDIPlus_PathAddLine($hPath, $iPointerX, $iPopupY - $iPointerH, $iPointerX + Int($iPointerW / 2) + 1, $iPopupY + 1)
+            ; Rectangle popup + triangle pointer en haut.
+            Local $aTmp[8][2] = [ _
+                    [7, 0], _
+                    [$iLeft, $iTop], _
+                    [$iPointerLeft, $iTop], _
+                    [$iPointerX, $iTop - $iPointerH], _
+                    [$iPointerRight, $iTop], _
+                    [$iRight, $iTop], _
+                    [$iRight, $iBottom], _
+                    [$iLeft, $iBottom] _
+            ]
+            $aPoints = $aTmp
         Else
-            _GDIPlus_PathAddLine($hPath, $iPointerX - Int($iPointerW / 2) - 1, $iPopupY + $iPopupHeight - 1, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH)
-            _GDIPlus_PathAddLine($hPath, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH, $iPointerX + Int($iPointerW / 2) + 1, $iPopupY + $iPopupHeight - 1)
+            ; Rectangle popup + triangle pointer en bas.
+            Local $aTmp[8][2] = [ _
+                    [7, 0], _
+                    [$iLeft, $iTop], _
+                    [$iRight, $iTop], _
+                    [$iRight, $iBottom], _
+                    [$iPointerRight, $iBottom], _
+                    [$iPointerX, $iBottom + $iPointerH], _
+                    [$iPointerLeft, $iBottom], _
+                    [$iLeft, $iBottom] _
+            ]
+            $aPoints = $aTmp
         EndIf
-        _GDIPlus_PathCloseFigure($hPath)
+        _GDIPlus_PathAddPolygon($hPath, $aPoints)
+        _GDIPlus_PenSetAlignment($hPenBg, 1)
         _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrushBg)
-        _GDIPlus_PathDispose($hPath)
+        _GDIPlus_GraphicsDrawPath($hGraphics, $hPath, $hPenBg)
+
     EndIf
     _GDIPlus_BrushDispose($hBrushBg)
+    _GDIPlus_PenDispose($hPenBg)
 
     Local $hBorderPen = _GDIPlus_PenCreate($iBorderColor, 1)
     If $hBorderPen <> 0 Then
+        ; Pen aligne a l'interieur du path : evite l'asymetrie de la regle
+        ; "exclusive endpoint" qui fait disparaitre un pixel sur les segments
+        ; allant vers la gauche ou vers le haut.
+        _GDIPlus_PenSetAlignment($hBorderPen, 1)
         Local $hBorderPath = _GDIPlus_PathCreate()
         If $hBorderPath <> 0 Then
-            If $bDrawBelow Then
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + 2, $iPointerX - Int($iPointerW / 2), $iPopupY + 2)
-                _GDIPlus_PathAddLine($hBorderPath, $iPointerX - Int($iPointerW / 2), $iPopupY + 2, $iPointerX, $iPopupY - $iPointerH + 3)
-                _GDIPlus_PathAddLine($hBorderPath, $iPointerX, $iPopupY - $iPointerH + 3, $iPointerX + Int($iPointerW / 2), $iPopupY + 2)
-                _GDIPlus_PathAddLine($hBorderPath, $iPointerX + Int($iPointerW / 2), $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + 2)
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1)
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + $iPopupHeight - 1)
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + 1)
+            Local $aTmp = Render_CalculatePopupOutline($aPoints, $bDrawBelow)
+            _GDIPlus_PathAddPolygon($hBorderPath, $aTmp)
+            If $bBorderOnEdge Then
+                _GDIPlus_GraphicsDrawPath($hGraphics, $hPath, $hBorderPen)
             Else
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + 2)
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + 2, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1)
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + $iPopupWidth - 1, $iPopupY + $iPopupHeight - 1, $iPointerX + Int($iPointerW / 2) - 1, $iPopupY + $iPopupHeight - 1)
-                _GDIPlus_PathAddLine($hBorderPath, $iPointerX + Int($iPointerW / 2) - 1, $iPopupY + $iPopupHeight - 1, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH - 3)
-                _GDIPlus_PathAddLine($hBorderPath, $iPointerX, $iPopupY + $iPopupHeight + $iPointerH - 3, $iPointerX - Int($iPointerW / 2) + 1, $iPopupY + $iPopupHeight - 1)
-                _GDIPlus_PathAddLine($hBorderPath, $iPointerX - Int($iPointerW / 2) + 1, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + $iPopupHeight - 1)
-                _GDIPlus_PathAddLine($hBorderPath, $iPopupX + 2, $iPopupY + $iPopupHeight - 1, $iPopupX + 2, $iPopupY + 1)
+                _GDIPlus_GraphicsDrawPath($hGraphics, $hBorderPath, $hBorderPen)
             EndIf
-            _GDIPlus_GraphicsDrawPath($hGraphics, $hBorderPath, $hBorderPen)
             _GDIPlus_PathDispose($hBorderPath)
         EndIf
         _GDIPlus_PenDispose($hBorderPen)
+    EndIf
+
+    If $hPath <> 0 Then
+        _GDIPlus_PathDispose($hPath)
     EndIf
 
     $iOutPopupX = $iPopupX
@@ -1494,37 +1563,92 @@ Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPo
     $iOutPointerX = $iPointerX
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderText, $sValueText, $iBgColor = 0xFF1F2129, $bUseSmallFont = False)
-    Local $iPopupWidth = 164
-    Local $iPadding = 9
-    Local $iHeaderH = ($sHeaderText <> "") ? 16 : 0
-    Local $iValueH = ($sValueText <> "") ? 16 : 0
-    Local $iPopupHeight = $iPadding + $iHeaderH + $iValueH + $iPadding
+Func Render_CalculatePopupOutline($aPoints, $bDrawBelow, $offset = 0)
+    If $bDrawBelow Then
+        Local $aTmp[8][2] = [ _
+                [7, 0], _
+                [$aPoints[1][0]-$offset, $aPoints[1][1]-$offset], _
+                [$aPoints[2][0], $aPoints[2][1]-$offset], _
+                [$aPoints[3][0], $aPoints[3][1]-$offset], _
+                [$aPoints[4][0], $aPoints[4][1]-$offset], _
+                [$aPoints[5][0]+$offset, $aPoints[5][1]-$offset], _
+                [$aPoints[6][0]+$offset, $aPoints[6][1]+$offset], _
+                [$aPoints[7][0]-$offset, $aPoints[7][1]+$offset] _
+        ]
+        Return $aTmp
+    Else
+        Local $aTmp[8][2] = [ _
+                [7, 0], _
+                [$aPoints[1][0]-$offset, $aPoints[1][1]-$offset], _
+                [$aPoints[2][0]+$offset, $aPoints[2][1]-$offset], _
+                [$aPoints[3][0]+$offset, $aPoints[3][1]+$offset], _
+                [$aPoints[4][0], $aPoints[4][1]+$offset], _
+                [$aPoints[5][0], $aPoints[5][1]+$offset], _
+                [$aPoints[6][0], $aPoints[6][1]+$offset], _
+                [$aPoints[7][0]-$offset, $aPoints[7][1]+$offset] _
+        ]
+        Return $aTmp
+    EndIf
+EndFunc
 
-    Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
-    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX)
-
-    Local $iContentWidth = $iPopupWidth - ($iPadding * 2)
-    Local $iHeaderWidth = 0
-    Local $iValueWidth = 0
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderText, $sValueText, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8)
+    ; Pour chaque ligne on calcule deux paires de dimensions :
+    ;   - "Render"  : taille a passer a la fonction de DrawText (inclut le
+    ;                 padding interne ajoute par Render_DrawSmallTextOnGraphics
+    ;                 via $SMALL_TEXT_PADDING_*).
+    ;   - "Visual"  : taille reelle des glyphes, utilisee pour dimensionner la
+    ;                 popup et centrer le texte. Sinon le padding interne se
+    ;                 cumulerait avec celui de la popup, donnant un decalage
+    ;                 asymetrique.
+    Local $iHeaderRenderW = 0, $iHeaderRenderH = 0
+    Local $iValueRenderW = 0, $iValueRenderH = 0
+    Local $iHeaderVisualW = 0, $iHeaderVisualH = 0
+    Local $iValueVisualW = 0, $iValueVisualH = 0
     If $sHeaderText <> "" Then
         If $bUseSmallFont Then
             Local $aHeaderMeasure = Render_MeasureSmallText($hGraphics, $sHeaderText, $FONT_SMALL)
-            If IsArray($aHeaderMeasure) Then $iHeaderWidth = Int($aHeaderMeasure[0])
+            If IsArray($aHeaderMeasure) Then
+                $iHeaderRenderW = Int($aHeaderMeasure[0])
+                $iHeaderRenderH = Int($aHeaderMeasure[1])
+                $iHeaderVisualW = $iHeaderRenderW - (2 * $SMALL_TEXT_PADDING_X)
+                $iHeaderVisualH = $iHeaderRenderH - (2 * $SMALL_TEXT_PADDING_Y)
+            EndIf
         Else
-            $iHeaderWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderText, 8, True)
+            $iHeaderRenderW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderText, 8, True)
+            $iHeaderRenderH = Render_NormalizeFontSize(8) + 2
+            $iHeaderVisualW = $iHeaderRenderW
+            $iHeaderVisualH = $iHeaderRenderH
         EndIf
     EndIf
     If $sValueText <> "" Then
         If $bUseSmallFont Then
             Local $aValueMeasure = Render_MeasureSmallText($hGraphics, $sValueText, $FONT_SMALL)
-            If IsArray($aValueMeasure) Then $iValueWidth = Int($aValueMeasure[0])
+            If IsArray($aValueMeasure) Then
+                $iValueRenderW = Int($aValueMeasure[0])
+                $iValueRenderH = Int($aValueMeasure[1])
+                $iValueVisualW = $iValueRenderW - (2 * $SMALL_TEXT_PADDING_X)
+                $iValueVisualH = $iValueRenderH - (2 * $SMALL_TEXT_PADDING_Y)
+            EndIf
         Else
-            $iValueWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sValueText, 8, True)
+            $iValueRenderW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sValueText, 8, True)
+            $iValueRenderH = Render_NormalizeFontSize(8) + 2
+            $iValueVisualW = $iValueRenderW
+            $iValueVisualH = $iValueRenderH
         EndIf
     EndIf
-    Local $iHeaderX = $iPopupX + $iPadding + Int(($iContentWidth - $iHeaderWidth) / 2)
-    Local $iValueX = $iPopupX + $iPadding + Int(($iContentWidth - $iValueWidth) / 2)
+
+    Local $iMaxVisualW = $iHeaderVisualW
+    If $iValueVisualW > $iMaxVisualW Then $iMaxVisualW = $iValueVisualW
+    Local $iPopupWidth = $iMaxVisualW + ($iPadding * 2)
+    Local $iPopupHeight = $iHeaderVisualH + $iValueVisualH + ($iPadding * 2)
+
+    Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
+
+    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge)
+
+    Local $iContentWidth = $iPopupWidth - ($iPadding * 2)
+    Local $iHeaderX = $iPopupX + $iPadding + Int(($iContentWidth - $iHeaderVisualW) / 2)
+    Local $iValueX = $iPopupX + $iPadding + Int(($iContentWidth - $iValueVisualW) / 2)
     If $iHeaderX < ($iPopupX + $iPadding) Then
         $iHeaderX = $iPopupX + $iPadding
     EndIf
@@ -1532,18 +1656,21 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
         $iValueX = $iPopupX + $iPadding
     EndIf
 
+    Local $iHeaderTop = $iPopupY + $iPadding
+    Local $iValueTop = $iHeaderTop + $iHeaderVisualH
+
     If $sHeaderText <> "" Then
         If $bUseSmallFont Then
-            Render_DrawSmallTextOnGraphics($hGraphics, $sHeaderText, $iHeaderX - $SMALL_TEXT_PADDING_X, $iPopupY + $iPadding - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, 0xFFFFFFFF, $iHeaderWidth + 2, $iHeaderH)
+            Render_DrawSmallTextOnGraphics($hGraphics, $sHeaderText, $iHeaderX - $SMALL_TEXT_PADDING_X, $iHeaderTop - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, $iTextColor, $iHeaderRenderW, $iHeaderRenderH)
         Else
-            RenderOutGameUi_DrawText($hGraphics, $sHeaderText, $iHeaderX, $iPopupY + $iPadding, 8, 0xFFFFFFFF, True, $iHeaderWidth + 2, $iHeaderH)
+            RenderOutGameUi_DrawText($hGraphics, $sHeaderText, $iHeaderX, $iHeaderTop, 8, $iTextColor, True, $iHeaderRenderW + 2, $iHeaderRenderH)
         EndIf
     EndIf
     If $sValueText <> "" Then
         If $bUseSmallFont Then
-            Render_DrawSmallTextOnGraphics($hGraphics, $sValueText, $iValueX - $SMALL_TEXT_PADDING_X, $iPopupY + $iPadding + $iHeaderH - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, 0xFFFFFFFF, $iValueWidth + 2, $iValueH)
+            Render_DrawSmallTextOnGraphics($hGraphics, $sValueText, $iValueX - $SMALL_TEXT_PADDING_X, $iValueTop - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, $iTextColor, $iValueRenderW, $iValueRenderH)
         Else
-            RenderOutGameUi_DrawText($hGraphics, $sValueText, $iValueX, $iPopupY + $iPadding + $iHeaderH, 8, 0xFFFFC400, True, $iValueWidth + 2, $iValueH)
+            RenderOutGameUi_DrawText($hGraphics, $sValueText, $iValueX, $iValueTop, 8, 0xFFFFC400, True, $iValueRenderW + 2, $iValueRenderH)
         EndIf
     EndIf
 EndFunc
