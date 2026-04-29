@@ -843,6 +843,7 @@ $g_tScene = Scene_CreateState()
 #include "TeacherCutscene.au3"
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
+#include "StaffRoomCutscenes.au3"
 #include "CutsceneEditor.au3"
 
 Main()
@@ -5316,10 +5317,10 @@ Func Teacher_StartRestAction()
     $g_bTeacherSickLeaveAction = False
     $g_tScene[$SCENE_PROF_RESTING] = False
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
-    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_COUCH)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    StaffRoom_StartRestCutscene()
     Return True
 EndFunc
 
@@ -5359,10 +5360,10 @@ Func Teacher_StartCorrectCopiesAction()
     Hud_ClearSelection()
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    StaffRoom_StartCorrectCutscene()
     Return True
 EndFunc
 
@@ -5380,10 +5381,10 @@ Func Teacher_StartShareExperienceAction()
     Hud_ClearSelection()
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    StaffRoom_StartShareExperienceCutscene()
     Return True
 EndFunc
 
@@ -5402,11 +5403,11 @@ Func Teacher_StartGoToClassAction()
     $g_bStaffRoomDoorOpen = False
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
     $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    StaffRoom_StartGoToClassCutscene()
     Return True
 EndFunc
 
@@ -6115,177 +6116,6 @@ Func Teacher_UpdateSpecialAnimation()
             EndIf
             Return True
 
-        Case $TEACHER_SPECIAL_ANIM_CORRECT
-            Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
-                Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-                    If Teacher_FollowSceneMovePath() Then
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
-                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
-                        $g_tScene[$SCENE_PROF_FLIP_X] = False
-                        Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_HOLD
-                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
-                    $g_tScene[$SCENE_PROF_FLIP_X] = False
-                    Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
-                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_CORRECT_HOLD_MS Then
-                        If Not $g_bTeacherSpecialImpactTriggered Then
-                            Student_ApplyCorrectCopiesGradeBonus()
-                            $g_bTeacherSpecialImpactTriggered = True
-                        EndIf
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                        ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT)
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                    If Teacher_FollowSceneMovePath() Then
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-                        Scene_AdjustTurnElapsed(1)
-                        Teacher_StopSpecialAnimation()
-                    EndIf
-                    Return True
-            EndSwitch
-
-        Case $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
-            Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
-                Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-                    If Teacher_FollowSceneMovePath() Then
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
-                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
-                        $g_tScene[$SCENE_PROF_FLIP_X] = False
-                        Teacher_SetAnimation($JAMES_ANIM_COMPUTER)
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_HOLD
-                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
-                    $g_tScene[$SCENE_PROF_FLIP_X] = False
-                    Teacher_SetAnimation($JAMES_ANIM_COMPUTER)
-                    Teacher_UpdateAnimationFrame()
-                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_SHARE_EXPERIENCE_HOLD_MS Then
-                        If Not $g_bTeacherSpecialImpactTriggered Then
-                            Teacher_AddExperience($TEACHER_SHARE_EXPERIENCE_GAIN)
-                            $g_bTeacherSpecialImpactTriggered = True
-                        EndIf
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                        ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SHARE_EXIT)
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                    If Teacher_FollowSceneMovePath() Then
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-                        Scene_AdjustTurnElapsed(1)
-                        Teacher_StopSpecialAnimation()
-                    EndIf
-                    Return True
-            EndSwitch
-
-        Case $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
-            Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
-                Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-                    If Teacher_FollowSceneMovePath() Then
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
-                        $g_tScene[$SCENE_PROF_FACING_BACK] = False
-                        $g_tScene[$SCENE_PROF_FLIP_X] = False
-                        Teacher_SetAnimation($JAMES_ANIM_THROW)
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_HOLD
-                    Local $iElapsedMs = 0
-                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 Then
-                        $iElapsedMs = Int(TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]))
-                    EndIf
-                    Local $iFrameCount = Teacher_GetAnimationFrameCount($JAMES_ANIM_THROW)
-                    If $iFrameCount < 1 Then
-                        $iFrameCount = 1
-                    EndIf
-                    Local $iLastFrameIndex = $iFrameCount - 1
-                    Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
-                    Local $iFrame = 0
-                    If $iElapsedMs >= $iLastFrameStartMs Then
-                        $iFrame = $iLastFrameIndex
-                    Else
-                        $iFrame = Int($iElapsedMs / $JAMES_SPONGE_THROW_FRAME_MS)
-                    EndIf
-
-                    $g_tScene[$SCENE_PROF_FACING_BACK] = False
-                    $g_tScene[$SCENE_PROF_FLIP_X] = False
-                    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
-                    $g_tScene[$SCENE_PROF_FRAME] = $iFrame
-
-                    If $iElapsedMs >= ($iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS) Then
-                        $g_bStaffRoomDoorOpen = True
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-                        ScenePath_BuildTeacherPathToNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT)
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
-                    If Teacher_FollowSceneMovePath() Then
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_FADE_OUT
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
-                        $g_tScene[$SCENE_PROF_FACING_BACK] = True
-                        $g_tScene[$SCENE_PROF_FLIP_X] = False
-                        Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_FADE_OUT
-                    $g_tScene[$SCENE_PROF_FACING_BACK] = True
-                    $g_tScene[$SCENE_PROF_FLIP_X] = False
-                    Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
-                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_GO_TO_CLASS_FADE_OUT_MS Then
-                        $g_bStaffRoomDoorOpen = False
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_POST_EXIT_WAIT
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
-                    EndIf
-                    Return True
-
-                Case $TEACHER_ACTION_PHASE_POST_EXIT_WAIT
-                    If $g_tScene[$SCENE_PROF_ACTION_TIMER] <> 0 And TimerDiff($g_tScene[$SCENE_PROF_ACTION_TIMER]) >= $TEACHER_GO_TO_CLASS_DOOR_CLOSE_WAIT_MS Then
-                        $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
-                        $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-                        Teacher_StopSpecialAnimation()
-                        Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
-                    EndIf
-                    Return True
-            EndSwitch
-
-        Case $TEACHER_SPECIAL_ANIM_REST
-            If Teacher_FollowSceneMovePath() Then
-                If $g_bTeacherSickLeaveAction Then
-                    Local $iTargetHp = Teacher_GetSickLeaveTargetHp()
-                    Local $iHealAmount = $iTargetHp - Int($g_tScene[$SCENE_PROF_HP])
-                    If $iHealAmount > 0 Then
-                        Scene_AdjustProfHp($iHealAmount)
-                    EndIf
-                    Local $iRemainingTurns = Int($g_tScene[$SCENE_TURN_MAX]) - Int($g_tScene[$SCENE_TURN_ELAPSED])
-                    If $iRemainingTurns > 0 Then
-                        Scene_AdjustTurnElapsed($iRemainingTurns)
-                    EndIf
-                Else
-                    Scene_AdjustProfHp($TEACHER_REST_HEAL_AMOUNT)
-                EndIf
-                $g_tScene[$SCENE_PROF_RESTING] = True
-                $g_tScene[$SCENE_PROF_REST_TIMER] = TimerInit()
-                $g_tScene[$SCENE_PROF_FACING_BACK] = False
-                $g_tScene[$SCENE_PROF_FLIP_X] = True
-                $g_bTeacherSickLeaveAction = False
-                Teacher_StopSpecialAnimation()
-                Teacher_SetAnimation($JAMES_ANIM_RELAX)
-            EndIf
-            Return True
     EndSwitch
 
     Return False

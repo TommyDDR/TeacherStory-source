@@ -27,7 +27,12 @@ Global Enum _
         $TCS_CHARACTER_SHAKE, _
         $TCS_SCREEN_SHAKE, _
         $TCS_FADE, _
-        $TCS_TELEPORT
+        $TCS_TELEPORT, _
+        $TCS_CALL, _
+        $TCS_SET_FLAG, _
+        $TCS_MOVE_NODE, _
+        $TCS_BURST_AT, _
+        $TCS_SHOCKWAVE
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
@@ -35,7 +40,14 @@ Global Enum _
 
 Global Enum _
         $TCS_BURST_ANCHOR_HEAD = 0, _
-        $TCS_BURST_ANCHOR_FEET
+        $TCS_BURST_ANCHOR_FEET, _
+        $TCS_BURST_ANCHOR_POINT, _
+        $TCS_BURST_ANCHOR_NODE
+
+Global Enum _
+        $TCS_SHOCKWAVE_AT_PROF = 0, _
+        $TCS_SHOCKWAVE_AT_POINT, _
+        $TCS_SHOCKWAVE_AT_NODE
 
 Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
 Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
@@ -379,6 +391,56 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; Replace James a la position monde donnee, sans deplacement progressif.
             $g_tScene[$SCENE_PROF_X] = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             $g_tScene[$SCENE_PROF_Y] = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+
+        Case $TCS_CALL
+            ; Appel d'une fonction nommee avec 4 arguments depuis les colonnes
+            ; 2..5. La fonction cible doit accepter exactement 4 arguments
+            ; (typiquement avec defauts a 0). Permet de declencher des effets
+            ; gameplay (bonus de note, ajustement de tour, etc.) depuis une
+            ; cinematique. Effet instantane : le step se termine immediatement.
+            TeacherCutscene_InvokeCall($iIdx)
+
+        Case $TCS_SET_FLAG
+            ; Positionne un flag global par nom. Voir TeacherCutscene_SetFlag
+            ; pour la table des flags reconnus. Effet instantane.
+            TeacherCutscene_SetFlag(String($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
+
+        Case $TCS_MOVE_NODE
+            ; Comme MOVE_TO mais cible un noeud nomme du graphe ScenePath.
+            ; col 1 = scene_type (0 = $SCENE_TYPE_STAFF_ROOM par defaut)
+            ; col 2 = node_id (cf $STAFF_ROOM_PATH_NODE_*)
+            ; col 4 = speed_mult, col 5 = keep_anim (idem MOVE_TO).
+            $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            TeacherCutscene_ApplyMoveSpeed($iIdx)
+            Local $iSceneType = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
+            Local $iNodeId = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            ScenePath_BuildTeacherPathToNode($iSceneType, $iNodeId)
+
+        Case $TCS_BURST_AT
+            ; Burst de particules a une position resolue (HEAD/FEET/POINT/NODE).
+            Local $iAnchor = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Local $iRgb = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iX = 0
+            Local $iY = 0
+            If TeacherCutscene_GetBurstAtScreenPoint($iAnchor, Int($g_aTeacherCutsceneSteps[$iIdx][3]), Int($g_aTeacherCutsceneSteps[$iIdx][4]), $iX, $iY) Then
+                If $iRgb = 0 Then
+                    Particles_SpawnBurst($iX, $iY)
+                Else
+                    Particles_SpawnBurst($iX, $iY, $iRgb)
+                EndIf
+            EndIf
+
+        Case $TCS_SHOCKWAVE
+            ; Onde de choc circulaire au sol (style PILL ground wave). col 1
+            ; selectionne la position : PROF (sous les pieds de James), POINT
+            ; (col 2,3 = world x,y), NODE (col 2 = scene_type, col 3 = node_id).
+            Local $iAnchor = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Local $iWorldX = 0
+            Local $iWorldY = 0
+            If TeacherCutscene_GetShockwaveWorldPoint($iAnchor, Int($g_aTeacherCutsceneSteps[$iIdx][2]), Int($g_aTeacherCutsceneSteps[$iIdx][3]), $iWorldX, $iWorldY) Then
+                Shockwaves_SpawnPillGroundWave($iWorldX, $iWorldY)
+            EndIf
     EndSwitch
 EndFunc
 
@@ -402,7 +464,7 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             If $iRemainingFrames < 1 Then $iRemainingFrames = 1
             Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= ($iRemainingFrames * $iFrameMs))
 
-        Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
+        Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE
             If $g_iSceneMovePathCount = 0 Then Return True
             Return Teacher_FollowSceneMovePath()
 
@@ -550,4 +612,105 @@ Func TeacherCutscene_GetAnchorScreenPoint($iAnchor, ByRef $iX, ByRef $iY)
             Return True
     EndSwitch
     Return False
+EndFunc
+
+; Resout la position ecran d'un BURST_AT en fonction du mode d'ancrage.
+; HEAD/FEET reprennent l'ancrage de James ; POINT prend (col3,col4) en
+; coordonnees monde ; NODE prend (col3=scene_type, col4=node_id) dans le
+; graphe ScenePath.
+Func TeacherCutscene_GetBurstAtScreenPoint($iAnchor, $iCol3, $iCol4, ByRef $iX, ByRef $iY)
+    Switch $iAnchor
+        Case $TCS_BURST_ANCHOR_HEAD
+            Return Teacher_GetHeadAnchorScreenPoint($iX, $iY)
+
+        Case $TCS_BURST_ANCHOR_FEET
+            $iX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+            $iY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+            Return True
+
+        Case $TCS_BURST_ANCHOR_POINT
+            $iX = Render_WorldToScreenX($iCol3)
+            $iY = Render_WorldToScreenY($iCol4)
+            Return True
+
+        Case $TCS_BURST_ANCHOR_NODE
+            Local $iSceneType = $iCol3
+            If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
+            Local $iNodeId = $iCol4
+            If $iNodeId < 1 Or $iNodeId > $SCENE_PATH_MAX_NODES Then Return False
+            $iX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iNodeId])
+            $iY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iNodeId])
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
+; Resout la position monde d'un SHOCKWAVE en fonction du mode d'ancrage.
+; PROF prend la position courante de James, POINT prend (col2,col3),
+; NODE prend (col2=scene_type, col3=node_id).
+Func TeacherCutscene_GetShockwaveWorldPoint($iAnchor, $iCol2, $iCol3, ByRef $iX, ByRef $iY)
+    Switch $iAnchor
+        Case $TCS_SHOCKWAVE_AT_PROF
+            $iX = $g_tScene[$SCENE_PROF_X]
+            $iY = $g_tScene[$SCENE_PROF_Y]
+            Return True
+
+        Case $TCS_SHOCKWAVE_AT_POINT
+            $iX = $iCol2
+            $iY = $iCol3
+            Return True
+
+        Case $TCS_SHOCKWAVE_AT_NODE
+            Local $iSceneType = $iCol2
+            If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
+            Local $iNodeId = $iCol3
+            If $iNodeId < 1 Or $iNodeId > $SCENE_PATH_MAX_NODES Then Return False
+            $iX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
+            $iY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
+; Appelle la fonction nommee dans la col 1 avec les 4 arguments des cols 2..5.
+; La fonction cible peut accepter de 0 a 4 arguments : on essaie d'abord avec
+; les 4 puis on degrade si AutoIt rapporte "trop d'arguments" (@extended=2).
+Func TeacherCutscene_InvokeCall($iIdx)
+    Local $sFn = String($g_aTeacherCutsceneSteps[$iIdx][1])
+    If $sFn = "" Then Return
+    Local $v1 = $g_aTeacherCutsceneSteps[$iIdx][2]
+    Local $v2 = $g_aTeacherCutsceneSteps[$iIdx][3]
+    Local $v3 = $g_aTeacherCutsceneSteps[$iIdx][4]
+    Local $v4 = $g_aTeacherCutsceneSteps[$iIdx][5]
+    Call($sFn, $v1, $v2, $v3, $v4)
+    If Not (@error And @extended = 2) Then Return
+    Call($sFn, $v1, $v2, $v3)
+    If Not (@error And @extended = 2) Then Return
+    Call($sFn, $v1, $v2)
+    If Not (@error And @extended = 2) Then Return
+    Call($sFn, $v1)
+    If Not (@error And @extended = 2) Then Return
+    Call($sFn)
+EndFunc
+
+; Positionne un flag global identifie par son nom logique. Centralise les
+; flags accessibles depuis une cinematique sans exposer les variables
+; globales au moteur.
+Func TeacherCutscene_SetFlag($sFlag, $iValue)
+    Local $bValue = ($iValue <> 0)
+    Switch $sFlag
+        Case "prof_resting"
+            $g_tScene[$SCENE_PROF_RESTING] = $bValue
+            If $bValue Then
+                $g_tScene[$SCENE_PROF_REST_TIMER] = TimerInit()
+            Else
+                $g_tScene[$SCENE_PROF_REST_TIMER] = 0
+            EndIf
+        Case "staff_room_door_open"
+            $g_bStaffRoomDoorOpen = $bValue
+        Case "staff_room_go_to_class_used"
+            $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bValue
+        Case "sick_leave"
+            $g_bTeacherSickLeaveAction = $bValue
+    EndSwitch
 EndFunc

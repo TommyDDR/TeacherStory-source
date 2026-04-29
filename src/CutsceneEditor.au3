@@ -209,10 +209,11 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[17] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_MOVE_TO, $TCS_MOVE_REL, _
-            $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_TELEPORT, $TCS_FLOAT_TEXT, $TCS_SAY, _
-            $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, $TCS_SCREEN_SHAKE, $TCS_FADE, _
-            $TCS_BURST, $TCS_HP_DELTA, $TCS_END]
+    Local $aTypes[22] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+            $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_TELEPORT, _
+            $TCS_FLOAT_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
+            $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
+            $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_END]
     Local $iCurrent = Int($g_aCutsceneEditorSteps[$iIndex][0])
     Local $iIdx = 0
     For $i = 0 To UBound($aTypes) - 1
@@ -330,6 +331,16 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "BURST"
         Case $TCS_HP_DELTA
             Return "HP_DELTA"
+        Case $TCS_CALL
+            Return "CALL"
+        Case $TCS_SET_FLAG
+            Return "SET_FLAG"
+        Case $TCS_MOVE_NODE
+            Return "MOVE_NODE"
+        Case $TCS_BURST_AT
+            Return "BURST_AT"
+        Case $TCS_SHOCKWAVE
+            Return "SHOCKWAVE"
     EndSwitch
     Return "?"
 EndFunc
@@ -363,6 +374,16 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 2
         Case $TCS_BURST
             Return 2
+        Case $TCS_CALL
+            Return 5   ; "fn" + 4 args numeriques
+        Case $TCS_SET_FLAG
+            Return 2   ; "flag" + valeur
+        Case $TCS_MOVE_NODE
+            Return 4   ; "scene" + "node" + "speed" + "keep_anim"
+        Case $TCS_BURST_AT
+            Return 4   ; "anchor" + "rgb" + "x_or_scene" + "y_or_node"
+        Case $TCS_SHOCKWAVE
+            Return 3   ; "anchor" + "x_or_scene" + "y_or_node"
     EndSwitch
     Return 0
 EndFunc
@@ -546,6 +567,76 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 2
             EndIf
+        Case $TCS_CALL
+            If $iSlot = 0 Then
+                $sName = "fn"
+                $iMode = $CE_EDIT_TEXT
+                $iCol = 1
+            ElseIf $iSlot >= 1 And $iSlot <= 4 Then
+                $sName = "arg" & $iSlot
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = $iSlot + 1
+            EndIf
+        Case $TCS_SET_FLAG
+            If $iSlot = 0 Then
+                $sName = "flag"
+                $iMode = $CE_EDIT_TEXT
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "value"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 2
+            EndIf
+        Case $TCS_MOVE_NODE
+            If $iSlot = 0 Then
+                $sName = "scene"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "node"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "speed"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 4
+            ElseIf $iSlot = 3 Then
+                $sName = "keep_anim"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 5
+            EndIf
+        Case $TCS_BURST_AT
+            If $iSlot = 0 Then
+                $sName = "anchor"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "rgb"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "x_or_scene"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            ElseIf $iSlot = 3 Then
+                $sName = "y_or_node"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 4
+            EndIf
+        Case $TCS_SHOCKWAVE
+            If $iSlot = 0 Then
+                $sName = "anchor"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "x_or_scene"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "y_or_node"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            EndIf
     EndSwitch
 EndFunc
 
@@ -619,6 +710,20 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Return $sName & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][2]), 6)
         Case $TCS_HP_DELTA
             Return $sName & " " & Int($g_aCutsceneEditorSteps[$iIndex][1])
+        Case $TCS_CALL
+            Local $sFn = String($g_aCutsceneEditorSteps[$iIndex][1])
+            If $sFn = "" Then $sFn = "<fn>"
+            Return $sName & " " & $sFn & "(" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][3]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][4]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][5]) & ")"
+        Case $TCS_SET_FLAG
+            Local $sFlag = String($g_aCutsceneEditorSteps[$iIndex][1])
+            If $sFlag = "" Then $sFlag = "<flag>"
+            Return $sName & " " & $sFlag & "=" & Int($g_aCutsceneEditorSteps[$iIndex][2])
+        Case $TCS_MOVE_NODE
+            Return $sName & " s=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " n=" & Int($g_aCutsceneEditorSteps[$iIndex][2])
+        Case $TCS_BURST_AT
+            Return $sName & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][2]), 6) & " (" & Int($g_aCutsceneEditorSteps[$iIndex][3]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][4]) & ")"
+        Case $TCS_SHOCKWAVE
+            Return $sName & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " (" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][3]) & ")"
     EndSwitch
     Return $sName
 EndFunc
@@ -693,6 +798,16 @@ Func CutsceneEditor_FormatTypeConst($iType)
             Return "$TCS_BURST"
         Case $TCS_HP_DELTA
             Return "$TCS_HP_DELTA"
+        Case $TCS_CALL
+            Return "$TCS_CALL"
+        Case $TCS_SET_FLAG
+            Return "$TCS_SET_FLAG"
+        Case $TCS_MOVE_NODE
+            Return "$TCS_MOVE_NODE"
+        Case $TCS_BURST_AT
+            Return "$TCS_BURST_AT"
+        Case $TCS_SHOCKWAVE
+            Return "$TCS_SHOCKWAVE"
     EndSwitch
     Return String($iType)
 EndFunc
@@ -730,6 +845,12 @@ Func CutsceneEditor_FormatColumnValue($iIndex, $iCol)
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
         Case $TCS_BURST
             If $iCol = 2 Then Return "0x" & Hex(Int($vRaw), 8)
+        Case $TCS_BURST_AT
+            If $iCol = 2 Then Return "0x" & Hex(Int($vRaw), 8)
+        Case $TCS_CALL
+            If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
+        Case $TCS_SET_FLAG
+            If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
     EndSwitch
     Return String(Int($vRaw))
 EndFunc
@@ -952,9 +1073,14 @@ Func CutsceneEditor_BeginEditCurrentParam()
         Case $CE_EDIT_PLACE_POINT
             CutsceneEditor_BeginPlacePoint()
         Case $CE_EDIT_TOGGLE
-            ; Toggle direct (cycle 0/1, ou face combo 4 etats).
+            ; Toggle direct (cycle 0/1, sauf cas particuliers : FACE 4 etats,
+            ; BURST_AT anchor 4 etats, SHOCKWAVE anchor 3 etats).
             If $iType = $TCS_FACE Then
                 CutsceneEditor_CycleFace($iSel)
+            ElseIf $iType = $TCS_BURST_AT And $iCol = 1 Then
+                $g_aCutsceneEditorSteps[$iSel][$iCol] = Mod(Int($g_aCutsceneEditorSteps[$iSel][$iCol]) + 1, 4)
+            ElseIf $iType = $TCS_SHOCKWAVE And $iCol = 1 Then
+                $g_aCutsceneEditorSteps[$iSel][$iCol] = Mod(Int($g_aCutsceneEditorSteps[$iSel][$iCol]) + 1, 3)
             Else
                 $g_aCutsceneEditorSteps[$iSel][$iCol] = Mod(Int($g_aCutsceneEditorSteps[$iSel][$iCol]) + 1, 2)
             EndIf
