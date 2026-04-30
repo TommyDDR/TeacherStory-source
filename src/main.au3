@@ -207,14 +207,59 @@ Global Enum _
         $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, _
         $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, _
         $STAFF_ROOM_PATH_NODE_COFFEE
+Global Enum _
+        $HOME_PATH_NODE_SPAWN = 1, _
+        $HOME_PATH_NODE_COUCH, _
+        $HOME_PATH_NODE_COUCH_EXIT, _
+        $HOME_PATH_NODE_DESK_CHAIR, _
+        $HOME_PATH_NODE_DESK_EXIT, _
+        $HOME_PATH_NODE_COMPUTER, _
+        $HOME_PATH_NODE_COMPUTER_EXIT, _
+        $HOME_PATH_NODE_BED, _
+        $HOME_PATH_NODE_BED_EXIT, _
+        $HOME_PATH_NODE_DOOR
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER = 10
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -6
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 2
+
+Global Const $HOME_WORLD_WIDTH = 400
+Global Const $HOME_WORLD_HEIGHT = 250
+Global Const $HOME_RENDER_X = 121
+Global Const $HOME_RENDER_Y = 77
+Global Const $HOME_CENTER_X = 200
+Global Const $HOME_CENTER_Y = 124
+Global Const $HOME_PROF_X = $HOME_RENDER_X + 40
+Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 80
+Global Const $HOME_DOOR_X = $HOME_RENDER_X + 30
+Global Const $HOME_DOOR_Y = $HOME_RENDER_Y + 80
+Global Const $HOME_COUCH_X = $HOME_RENDER_X + 80
+Global Const $HOME_COUCH_Y = $HOME_RENDER_Y + 95
+Global Const $HOME_COUCH_EXIT_X = $HOME_RENDER_X + 85
+Global Const $HOME_COUCH_EXIT_Y = $HOME_RENDER_Y + 110
+Global Const $HOME_DESK_CHAIR_X = $HOME_RENDER_X + 175
+Global Const $HOME_DESK_CHAIR_Y = $HOME_RENDER_Y + 80
+Global Const $HOME_DESK_EXIT_X = $HOME_RENDER_X + 175
+Global Const $HOME_DESK_EXIT_Y = $HOME_RENDER_Y + 100
+Global Const $HOME_COMPUTER_X = $HOME_RENDER_X + 180
+Global Const $HOME_COMPUTER_Y = $HOME_RENDER_Y + 50
+Global Const $HOME_COMPUTER_EXIT_X = $HOME_RENDER_X + 195
+Global Const $HOME_COMPUTER_EXIT_Y = $HOME_RENDER_Y + 70
+Global Const $HOME_BED_X = $HOME_RENDER_X + 41
+Global Const $HOME_BED_Y = $HOME_RENDER_Y - 7
+Global Const $HOME_BED_EXIT_X = $HOME_RENDER_X + 280
+Global Const $HOME_BED_EXIT_Y = $HOME_RENDER_Y + 105
+Global Const $HOME_PATH_10_X = $HOME_RENDER_X + 60
+Global Const $HOME_PATH_10_Y = $HOME_RENDER_Y + 105
+Global Const $HOME_PATH_11_X = $HOME_RENDER_X + 130
+Global Const $HOME_PATH_11_Y = $HOME_RENDER_Y + 110
+Global Const $HOME_PATH_12_X = $HOME_RENDER_X + 230
+Global Const $HOME_PATH_12_Y = $HOME_RENDER_Y + 110
+
 Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
-Global $tempMoveX = 160
-Global $tempMoveY = 10
+Global $tempMoveX = $HOME_RENDER_X
+Global $tempMoveY = $HOME_RENDER_Y
 
 Global $timerDebug
 
@@ -314,9 +359,11 @@ Global Enum _
     $ASSET_DOOR_OPEN_FLIP, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
+    $ASSET_DESK_FLIP, _
     $ASSET_DESK_ORDI, _
     $ASSET_DESK_ORDI_FLIP, _
     $ASSET_DESK_STUFF, _
+    $ASSET_DESK_STUFF_FLIP, _
     $ASSET_CORBEILLE, _
     $ASSET_ESTRADE_1, _
     $ASSET_ESTRADE_2, _
@@ -348,6 +395,7 @@ Global Enum _
     $ASSET_PAPER_1, _
     $ASSET_PAPER_1_FLIP, _
     $ASSET_PAPER_2, _
+    $ASSET_PAPER_2_FLIP, _
     $ASSET_DECO_VIDEOPROJECTEUR, _
     $ASSET_DECO_VIDEOPROJECTEUR_ON, _
     $ASSET_COFFRE_FORT, _
@@ -503,6 +551,55 @@ Global Enum _
     $ASSET_CANAPE2_FLIP, _
     $ASSET_CANAPE3, _
     $ASSET_CANAPE4, _
+    $ASSET_HOME_ORDI, _
+    $ASSET_HOME_APPART_BAIGNOIRE_0, _
+    $ASSET_HOME_APPART_BAIGNOIRE_1, _
+    $ASSET_HOME_APPART_BAIGNOIRE_2, _
+    $ASSET_HOME_APPART_GROUND_0, _
+    $ASSET_HOME_APPART_GROUND_1, _
+    $ASSET_HOME_APPART_GROUND_2, _
+    $ASSET_HOME_APPART_GROUND_3, _
+    $ASSET_HOME_APPART_LAVABO_0, _
+    $ASSET_HOME_APPART_LAVABO_1, _
+    $ASSET_HOME_SDB_MUR_0, _
+    $ASSET_HOME_SDB_MUR_1, _
+    $ASSET_HOME_MUR_FOND_0, _
+    $ASSET_HOME_MUR_FOND_1, _
+    $ASSET_HOME_APPART_WALLPAPER_0, _
+    $ASSET_HOME_APPART_WALLPAPER_1, _
+    $ASSET_HOME_APPART_WALLPAPER_2, _
+    $ASSET_HOME_APPART_WALLPAPER_3, _
+    $ASSET_HOME_APPART_WALLPAPER_4, _
+    $ASSET_HOME_APPART_WALLPAPER_5, _
+    $ASSET_HOME_APPART_WALLPAPER_6, _
+    $ASSET_HOME_APPART_WALLPAPER_7, _
+    $ASSET_HOME_APPART_WALLPAPER_ALT_2, _
+    $ASSET_HOME_SDB_MUR_EXT_0, _
+    $ASSET_HOME_SDB_MUR_EXT_1, _
+    $ASSET_HOME_SDB_GROUND_0, _
+    $ASSET_HOME_SDB_GROUND_1, _
+    $ASSET_HOME_SDB_GROUND_2, _
+    $ASSET_HOME_WC_1, _
+    $ASSET_HOME_WC_2, _
+    $ASSET_HOME_PORTE, _
+    $ASSET_HOME_ENCADREMENT_PORTE, _
+    $ASSET_HOME_CANAPE_0, _
+    $ASSET_HOME_CANAPE_1, _
+    $ASSET_HOME_CANAPE_2, _
+    $ASSET_HOME_CANAPE_3, _
+    $ASSET_HOME_CANAP_SUPER, _
+    $ASSET_HOME_LIT_0, _
+    $ASSET_HOME_LIT_1, _
+    $ASSET_HOME_LIT_2, _
+    $ASSET_HOME_LIT_3, _
+    $ASSET_HOME_LIT_4, _
+    $ASSET_HOME_LIT_5, _
+    $ASSET_HOME_TABLE_BASSE_0, _
+    $ASSET_HOME_TABLE_BASSE_1, _
+    $ASSET_HOME_TABLE_BASSE_2, _
+    $ASSET_HOME_TABLE_BASSE_3, _
+    $ASSET_HOME_TABLE_CHEVET, _
+    $ASSET_HOME_VALEUR, _
     $ASSET_ASSIST_DWAYNE, _
     $ASSET_ASSIST_EDDY, _
     $ASSET_ASSIST_MUZOT, _
@@ -595,10 +692,10 @@ Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""
 Global $g_hJamesFlip = 0
 Global $g_bScenePathGraphsInitialized = False
-Global $g_aScenePathNodeWorldX[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1]
-Global $g_aScenePathNodeWorldY[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1]
-Global $g_aScenePathNodeType[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1]
-Global $g_aScenePathLinks[$SCENE_TYPE_STAFF_ROOM + 1][$SCENE_PATH_MAX_NODES + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aScenePathNodeType[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1]
+Global $g_aScenePathLinks[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1][$SCENE_PATH_MAX_NODES + 1]
 Global $g_aSceneMovePath[$SCENE_PATH_MAX_POINTS][2]
 Global $g_iSceneMovePathCount = 0
 Global $g_iSceneMovePathIndex = 0
@@ -831,6 +928,7 @@ $g_tScene = Scene_CreateState()
 #include "RenderOutGameUi.au3"
 #include "RenderHud.au3"
 #include "RenderStaffRoom.au3"
+#include "RenderHome.au3"
 #include "RenderTeacher.au3"
 #include "RenderStudents.au3"
 #include "StudentGraphicsCache.au3"
@@ -994,12 +1092,37 @@ Func Scene_ApplyStaffRoomLayout(ByRef $tState)
     $g_bStaffRoomDoorOpen = False
 EndFunc
 
+Func Scene_ApplyHomeLayout(ByRef $tState)
+    $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME
+    $tState[$SCENE_WORLD_WIDTH] = $HOME_WORLD_WIDTH
+    $tState[$SCENE_WORLD_HEIGHT] = $HOME_WORLD_HEIGHT
+    $tState[$SCENE_ACTIVE_ROOM_X] = 0
+    $tState[$SCENE_ACTIVE_ROOM_Y] = 0
+    $tState[$SCENE_ROOM_CENTER_X] = $HOME_CENTER_X
+    $tState[$SCENE_ROOM_CENTER_Y] = $HOME_CENTER_Y
+    $tState[$SCENE_PROF_X] = $HOME_PROF_X
+    $tState[$SCENE_PROF_Y] = $HOME_PROF_Y
+    $tState[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $tState[$SCENE_PROF_RESTING] = False
+    $tState[$SCENE_PROF_REST_TIMER] = 0
+    $tState[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $tState[$SCENE_PROF_ACTION_TIMER] = 0
+    $tState[$SCENE_TURN_ELAPSED] = 0
+    $tState[$SCENE_TURN_MAX] = 1
+    $tState[$SCENE_SELECTION_MODE] = 0
+EndFunc
+
 Func Scene_IsSchool()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL)
 EndFunc
 
 Func Scene_IsStaffRoom()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func Scene_IsHome()
+    Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME)
 EndFunc
 
 Func Scene_GetClassDifficulty()
@@ -1506,6 +1629,8 @@ Func Scene_SetActiveScene($iSceneType)
             StaffRoom_EnsureChronoStarted()
             StaffRoom_EnsureAssistantOffers()
             Scene_ApplyStaffRoomLayout($g_tScene)
+        Case $SCENE_TYPE_HOME
+            Scene_ApplyHomeLayout($g_tScene)
         Case Else
             Local $bNewCourse = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM And Mission_HasActive())
             If $bNewCourse Then
@@ -1633,6 +1758,12 @@ Func Game_FinalizeLoadedState()
         Scene_ApplyStaffRoomLayout($g_tScene)
         $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
         $g_tScene[$SCENE_TURN_ELAPSED] = $iStaffRoomTurnElapsed
+    ElseIf Scene_IsHome() Then
+        Local $fHomeProfX = $g_tScene[$SCENE_PROF_X]
+        Local $fHomeProfY = $g_tScene[$SCENE_PROF_Y]
+        Scene_ApplyHomeLayout($g_tScene)
+        $g_tScene[$SCENE_PROF_X] = $fHomeProfX
+        $g_tScene[$SCENE_PROF_Y] = $fHomeProfY
     Else
         If Not CourseAssistant_HasActiveAssistant() And $g_iStaffRoomSelectedAssistant >= 0 Then
             CourseAssistant_ActivateSelectedAssistant()
@@ -1993,6 +2124,56 @@ Func Render_LoadAssets()
 
     $g_aAssets[$ASSET_CANAPE3] = Render_LoadImage("assets/images/home/canape3.png")
     $g_aAssets[$ASSET_CANAPE4] = Render_LoadImage("assets/images/home/canap4.png")
+    $g_aAssets[$ASSET_HOME_LIT_5] = Render_LoadImage("assets/images/home/lit.png")
+    $g_aAssets[$ASSET_HOME_ORDI] = Render_LoadImage("assets/images/home/appart-ordi.png")
+    $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_0] = Render_LoadImage("assets/images/home/appart-baignoire0.png")
+    $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_1] = Render_LoadImage("assets/images/home/appart-baignoire1.png")
+    $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_2] = Render_LoadImage("assets/images/home/appart-baignoire2.png")
+    $g_aAssets[$ASSET_HOME_APPART_GROUND_0] = Render_LoadImage("assets/images/home/appart-ground0.png")
+    $g_aAssets[$ASSET_HOME_APPART_GROUND_1] = Render_LoadImage("assets/images/home/appart-ground1.png")
+    $g_aAssets[$ASSET_HOME_APPART_GROUND_2] = Render_LoadImage("assets/images/home/appart-ground2.png")
+    $g_aAssets[$ASSET_HOME_APPART_GROUND_3] = Render_LoadImage("assets/images/home/appart-ground3.png")
+    $g_aAssets[$ASSET_HOME_APPART_LAVABO_0] = Render_LoadImage("assets/images/home/appart-lavabo0.png")
+    $g_aAssets[$ASSET_HOME_APPART_LAVABO_1] = Render_LoadImage("assets/images/home/appart-lavabo1.png")
+    $g_aAssets[$ASSET_HOME_SDB_MUR_0] = Render_LoadImage("assets/images/home/sdb-mur0.png")
+    $g_aAssets[$ASSET_HOME_SDB_MUR_1] = Render_LoadImage("assets/images/home/sdb-mur1.png")
+    $g_aAssets[$ASSET_HOME_MUR_FOND_0] = Render_LoadImage("assets/images/home/appart-mur-fond0.png")
+    $g_aAssets[$ASSET_HOME_MUR_FOND_1] = Render_LoadImage("assets/images/home/appart-mur-fond1.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_0] = Render_LoadImage("assets/images/home/appart-wallpaper0.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_1] = Render_LoadImage("assets/images/home/appart-wallpaper1.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_2] = Render_LoadImage("assets/images/home/appart-wallpaper2.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_3] = Render_LoadImage("assets/images/home/appart-wallpaper3.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_4] = Render_LoadImage("assets/images/home/appart-wallpaper4.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_5] = Render_LoadImage("assets/images/home/appart-wallpaper5.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_6] = Render_LoadImage("assets/images/home/appart-wallpaper6.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_7] = Render_LoadImage("assets/images/home/appart-wallpaper7.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_ALT_2] = Render_LoadImage("assets/images/home/appart_wallapaer2.png")
+    $g_aAssets[$ASSET_HOME_SDB_MUR_EXT_0] = Render_LoadImage("assets/images/home/sdb-mur-ext0.png")
+    $g_aAssets[$ASSET_HOME_SDB_MUR_EXT_1] = Render_LoadImage("assets/images/home/sdb-mur-ext1.png")
+    $g_aAssets[$ASSET_HOME_SDB_GROUND_0] = Render_LoadImage("assets/images/home/sdb-ground0.png")
+    $g_aAssets[$ASSET_HOME_SDB_GROUND_1] = Render_LoadImage("assets/images/home/sdb-ground1.png")
+    $g_aAssets[$ASSET_HOME_SDB_GROUND_2] = Render_LoadImage("assets/images/home/sdb-ground2.png")
+    $g_aAssets[$ASSET_HOME_WC_1] = Render_LoadImage("assets/images/home/wc1.png")
+    $g_aAssets[$ASSET_HOME_WC_2] = Render_LoadImage("assets/images/home/wc2.png")
+    $g_aAssets[$ASSET_HOME_PORTE] = Render_LoadImage("assets/images/home/appart-porte.png")
+    $g_aAssets[$ASSET_HOME_ENCADREMENT_PORTE] = Render_LoadImage("assets/images/home/appart-encadrement-porte.png")
+    $g_aAssets[$ASSET_HOME_CANAPE_0] = Render_LoadImage("assets/images/home/canape0.png")
+    $g_aAssets[$ASSET_HOME_CANAPE_1] = Render_LoadImage("assets/images/home/canape1.png")
+    $g_aAssets[$ASSET_HOME_CANAPE_2] = Render_LoadImage("assets/images/home/canape2.png")
+    $g_aAssets[$ASSET_HOME_CANAPE_3] = Render_LoadImage("assets/images/home/canape3.png")
+    $g_aAssets[$ASSET_HOME_CANAP_SUPER] = Render_LoadImage("assets/images/home/canap-super.png")
+    $g_aAssets[$ASSET_HOME_LIT_0] = Render_LoadImage("assets/images/home/lit0.png")
+    $g_aAssets[$ASSET_HOME_LIT_1] = Render_LoadImage("assets/images/home/lit1.png")
+    $g_aAssets[$ASSET_HOME_LIT_2] = Render_LoadImage("assets/images/home/lit2.png")
+    $g_aAssets[$ASSET_HOME_LIT_3] = Render_LoadImage("assets/images/home/lit3.png")
+    $g_aAssets[$ASSET_HOME_LIT_4] = Render_LoadImage("assets/images/home/lit4.png")
+    $g_aAssets[$ASSET_HOME_LIT_5] = Render_LoadImage("assets/images/home/lit5.png")
+    $g_aAssets[$ASSET_HOME_TABLE_BASSE_0] = Render_LoadImage("assets/images/home/table-basse0.png")
+    $g_aAssets[$ASSET_HOME_TABLE_BASSE_1] = Render_LoadImage("assets/images/home/table-basse1.png")
+    $g_aAssets[$ASSET_HOME_TABLE_BASSE_2] = Render_LoadImage("assets/images/home/table-basse2.png")
+    $g_aAssets[$ASSET_HOME_TABLE_BASSE_3] = Render_LoadImage("assets/images/home/table-basse3.png")
+    $g_aAssets[$ASSET_HOME_TABLE_CHEVET] = Render_LoadImage("assets/images/home/table-chevet.png")
+    $g_aAssets[$ASSET_HOME_VALEUR] = Render_LoadImage("assets/images/home/valeur.png")
     $g_aAssets[$ASSET_ASSIST_DWAYNE] = Render_LoadImage("assets/images/assistants/assist_dwayne.png")
     $g_aAssets[$ASSET_ASSIST_EDDY] = Render_LoadImage("assets/images/assistants/assist_eddy.png")
     $g_aAssets[$ASSET_ASSIST_MUZOT] = Render_LoadImage("assets/images/assistants/assist_muzot.png")
@@ -2032,11 +2213,17 @@ Func Render_LoadAssets()
     Render_LoadWallReflectionAsset($ASSET_WALLPART_2_5, "assets/images/classroom/wall_door/mursolo2_scratch_reflect.png")
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
+    If $g_aAssets[$ASSET_DESK] <> 0 Then
+        $g_aAssets[$ASSET_DESK_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DESK], Render_GetAssetWidth($ASSET_DESK), Render_GetAssetHeight($ASSET_DESK))
+    EndIf
     $g_aAssets[$ASSET_DESK_ORDI] = Render_LoadImage("assets/images/classroom/deco_bureau_ordi.png")
     If $g_aAssets[$ASSET_DESK_ORDI] <> 0 Then
         $g_aAssets[$ASSET_DESK_ORDI_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DESK_ORDI], Render_GetAssetWidth($ASSET_DESK_ORDI), Render_GetAssetHeight($ASSET_DESK_ORDI))
     EndIf
     $g_aAssets[$ASSET_DESK_STUFF] = Render_LoadImage("assets/images/classroom/deco_stuff-desktop.png")
+    If $g_aAssets[$ASSET_DESK_STUFF] <> 0 Then
+        $g_aAssets[$ASSET_DESK_STUFF_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DESK_STUFF], Render_GetAssetWidth($ASSET_DESK_STUFF), Render_GetAssetHeight($ASSET_DESK_STUFF))
+    EndIf
     $g_aAssets[$ASSET_CORBEILLE] = Render_LoadImage("assets/images/classroom/deco_corbeille.png")
     $g_aAssets[$ASSET_ESTRADE_1] = Render_LoadImage("assets/images/classroom/estrade1.png")
     $g_aAssets[$ASSET_ESTRADE_2] = Render_LoadImage("assets/images/classroom/estrade2.png")
@@ -2082,6 +2269,9 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_PAPER_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PAPER_1], Render_GetAssetWidth($ASSET_PAPER_1), Render_GetAssetHeight($ASSET_PAPER_1))
     EndIf
     $g_aAssets[$ASSET_PAPER_2] = Render_LoadImage("assets/images/classroom/paper2.png")
+    If $g_aAssets[$ASSET_PAPER_2] <> 0 Then
+        $g_aAssets[$ASSET_PAPER_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PAPER_2], Render_GetAssetWidth($ASSET_PAPER_2), Render_GetAssetHeight($ASSET_PAPER_2))
+    EndIf
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR] = Render_LoadImage("assets/images/classroom/deco_videoprojecteur.png")
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR_ON] = Render_LoadImage("assets/images/classroom/deco_videoprojecteurON.png")
     $g_aAssets[$ASSET_COFFRE_FORT] = Render_LoadImage("assets/images/classroom/deco_coffre-fort.png")
@@ -4127,7 +4317,11 @@ Func Input_Handle()
         Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
     EndIf
     If $bF6Now And Not $bF6Down Then
-        Scene_SetActiveScene($SCENE_TYPE_STAFF_ROOM)
+        If Scene_IsHome() Then
+            Scene_SetActiveScene($SCENE_TYPE_STAFF_ROOM)
+        Else
+            Scene_SetActiveScene($SCENE_TYPE_HOME)
+        EndIf
     EndIf
     If $bF8Now And Not $bF8Down Then
         $g_bScenePathDebugEnabled = Not $g_bScenePathDebugEnabled
@@ -4241,6 +4435,7 @@ Func Input_Handle()
             EndIf
 
             If $bTempMoveChanged And Not $g_bSceneZoneDebugEnabled Then
+                ConsoleWrite("$HOME_RENDER_X + " & $tempMoveX - $HOME_RENDER_X & ", $HOME_RENDER_Y + " & $tempMoveY - $HOME_RENDER_Y & @CRLF)
                 Render_InvalidateAllCaches()
             EndIf
 
@@ -5642,6 +5837,36 @@ Func ScenePath_EnsureGraphsInitialized()
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 16, 17)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 18, 19)
 
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PROF_X, $HOME_PROF_Y)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH, $HOME_COUCH_X, $HOME_COUCH_Y)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH_EXIT, $HOME_COUCH_EXIT_X, $HOME_COUCH_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_CHAIR, $HOME_DESK_CHAIR_X, $HOME_DESK_CHAIR_Y)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_EXIT, $HOME_DESK_EXIT_X, $HOME_DESK_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_COMPUTER_X, $HOME_COMPUTER_Y)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_COMPUTER_EXIT_X, $HOME_COMPUTER_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $HOME_BED_X, $HOME_BED_Y)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED_EXIT, $HOME_BED_EXIT_X, $HOME_BED_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_DOOR, $HOME_DOOR_X, $HOME_DOOR_Y)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 11, $HOME_PATH_10_X, $HOME_PATH_10_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 12, $HOME_PATH_11_X, $HOME_PATH_11_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 13, $HOME_PATH_12_X, $HOME_PATH_12_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_DOOR)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, 11)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DOOR, 11)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH, $HOME_PATH_NODE_COUCH_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH_EXIT, 11)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH_EXIT, 12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_CHAIR, $HOME_PATH_NODE_DESK_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_EXIT, 12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_COMPUTER_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, 12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_EXIT, $HOME_PATH_NODE_COMPUTER_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $HOME_PATH_NODE_BED_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED_EXIT, 13)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 11, 12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 12, 13)
+
     $g_bScenePathGraphsInitialized = True
 EndFunc
 
@@ -6485,6 +6710,16 @@ Func Render_DrawScene()
         Render_DrawTeacherHpChanges()
         Render_DrawStudentLossIcons()
         Render_DrawGridSelection()
+        Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Return
+    EndIf
+
+    If Scene_IsHome() Then
+        Render_DrawTeacher()
+        Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawParticles()
+        Render_DrawTeacherHpChanges()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return

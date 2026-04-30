@@ -7,6 +7,8 @@ Func Render_RebuildStaticScene()
     Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
     If Scene_IsStaffRoom() Then
         Render_DrawStaffRoomToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
+    ElseIf Scene_IsHome() Then
+        Render_DrawHomeToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
     Else
         Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
     EndIf
@@ -32,6 +34,8 @@ Func Render_DrawStaticScene()
     Render_DrawWorldBackdrop()
     If Scene_IsStaffRoom() Then
         Render_DrawStaffRoomToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ElseIf Scene_IsHome() Then
+        Render_DrawHomeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Else
         Render_DrawRooms()
     EndIf
@@ -45,6 +49,8 @@ Func Render_DrawWorldBackdropToGraphics($hGraphics)
     Local $iBackdropColor = $BG_COLOR
     If Scene_IsStaffRoom() Then
         $iBackdropColor = 0xFF7C7264
+    ElseIf Scene_IsHome() Then
+        $iBackdropColor = 0xFF1F2540
     EndIf
 
     Local $hBrush = Render_CreateSolidBrush($iBackdropColor)
