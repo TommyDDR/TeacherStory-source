@@ -246,6 +246,12 @@ Global Const $HOME_CENTER_X = 200
 Global Const $HOME_CENTER_Y = 124
 Global Const $HOME_PROF_X = $HOME_RENDER_X + 40
 Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 80
+Global Const $HOME_TABLE_BASSE_RENDER_X = $HOME_RENDER_X + 128
+Global Const $HOME_TABLE_BASSE_RENDER_Y = $HOME_RENDER_Y + 39
+Global Const $HOME_SDB_MUR_RENDER_X = $HOME_RENDER_X - 26
+Global Const $HOME_SDB_MUR_RENDER_Y = $HOME_RENDER_Y + 18
+Global Const $HOME_SDB_MUR_EXT_RENDER_X = $HOME_RENDER_X - 26
+Global Const $HOME_SDB_MUR_EXT_RENDER_Y = $HOME_RENDER_Y + 60
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X = $HOME_RENDER_X + 117
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y = $HOME_RENDER_Y + 18
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_X = -8
@@ -258,9 +264,11 @@ Global $HOME_PATH_NODE_REST_COUCH = 0
 Global $HOME_PATH_NODE_REST_EXIT = 0
 Global $HOME_PATH_NODE_CORRECT_CHAIR = 0
 Global $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = 0
+Global $HOME_PATH_NODE_ENTER_BED = 0
 Global $HOME_PATH_NODE_BED = 0
 Global $HOME_PATH_NODE_INTERRUPTEUR = 0
-Global $HOME_PATH_NODE_ENTER_BED = 0
+Global $HOME_PATH_NODE_SDB = 0
+Global $HOME_PATH_NODE_BAIGNOIRE = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
@@ -5376,6 +5384,14 @@ Func Teacher_Update()
         Return
     EndIf
 
+    If NodeEditor_IsActive() And $g_iSceneMovePathCount > 0 Then
+        If Teacher_FollowSceneMovePath() Then
+            ScenePath_ClearCurrentPath()
+        EndIf
+        Teacher_UpdateAnimationFrame()
+        Return
+    EndIf
+
     Local $bMoveUpLeft = _IsPressed("51")
     Local $bMoveDownRight = _IsPressed("44")
     Local $bMoveUpRight = _IsPressed("5A")
@@ -6058,7 +6074,6 @@ Func ScenePath_EnsureGraphsInitialized()
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_20, $iNode_21)
 
 
-
     ; === HOME === (NodeEditor F8 export)
     ; Les nodes labelises requierent une declaration globale
     ;   Global $HOME_PATH_NODE_<LABEL> = 0
@@ -6075,41 +6090,40 @@ Func ScenePath_EnsureGraphsInitialized()
     $HOME_PATH_NODE_ENTER_BED           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 176, 110, "ENTER_BED")
     $HOME_PATH_NODE_BED                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 187, 97, "BED")
     $HOME_PATH_NODE_INTERRUPTEUR        = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 161, 102, "INTERRUPTEUR")
-    Local $iNode_12                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_13                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    $HOME_PATH_NODE_SDB                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "SDB")
+    $HOME_PATH_NODE_BAIGNOIRE           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "BAIGNOIRE")
+    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
     Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
     Local $iNode_16                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
-    Local $iNode_17                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 259, 135, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
     Local $iNode_18                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 208, 131, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_ENTER_BED)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_INTERRUPTEUR)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_14)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_COMPUTER_EXIT)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_REST_COUCH)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_REST_COUCH)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_REST_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH, $HOME_PATH_NODE_REST_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_EXIT, $iNode_17)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_13)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $HOME_PATH_NODE_SDB)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_14)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_18)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_14)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_15)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_17)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_18)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $HOME_PATH_NODE_BED)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $HOME_PATH_NODE_INTERRUPTEUR)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $iNode_12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_13)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_15)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_18)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_13, $iNode_14)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_13, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SDB, $HOME_PATH_NODE_BAIGNOIRE)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SDB, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SDB, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_14, $iNode_15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_14, $iNode_18)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_15, $iNode_16)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_15, $iNode_18)
 
 
     $g_bScenePathGraphsInitialized = True

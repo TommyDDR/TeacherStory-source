@@ -4,6 +4,8 @@ Func Render_DrawHomeToGraphics($hGraphics)
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
     Local $bReturningChair = False
+    Local $bTeacherInFrontOfCoffeeTable = Render_IsTeacherInFrontOfHomeCoffeeTable()
+    Local $bTeacherInFrontOfSdbWall = Render_IsTeacherInFrontOfHomeSdbWall()
     Local $iComputerChairWorldX = $HOME_RENDER_X + 117
     Local $iComputerChairWorldY = $HOME_RENDER_Y + 18
 
@@ -29,7 +31,9 @@ Func Render_DrawHomeToGraphics($hGraphics)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_0, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_BASSE_1, $HOME_RENDER_X + 128, $HOME_RENDER_Y + 39)
+    If $bTeacherInFrontOfCoffeeTable Then
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $HOME_RENDER_X + 93, $HOME_RENDER_Y + 51)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
@@ -37,15 +41,23 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_0, $HOME_RENDER_X - 26, $HOME_RENDER_Y + 18)
-    ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_WC_1, $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_LAVABO_0, $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_BAIGNOIRE_0, $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
+    If $bTeacherInFrontOfSdbWall Then
+        Render_DrawHomeSdbWallToGraphics($hGraphics)
+    EndIf
     
     ;Render_DrawAssetWorldToGraphics($hGraphics, $XXXXXXXXXXXX, $tempMoveX, $tempMoveY)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_EXT_0, $HOME_RENDER_X - 26, $HOME_RENDER_Y + 60)
-
     _GDIPlus_BrushDispose($hBG)
+EndFunc
+
+Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_BASSE_1, $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
+EndFunc
+
+Func Render_DrawHomeSdbWallToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_0, $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_WC_1, $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_LAVABO_0, $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_BAIGNOIRE_0, $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
 EndFunc
 
 Func Render_GetHomeShareExperienceChairWorldPosition(ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)
@@ -76,12 +88,39 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
     Local $bReturningChair = False
+    Local $bTeacherInFrontOfCoffeeTable = Render_IsTeacherInFrontOfHomeCoffeeTable()
+    Local $bTeacherInFrontOfSdbWall = Render_IsTeacherInFrontOfHomeSdbWall()
     Local $iChairWorldX = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X
     Local $iChairWorldY = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetHomeShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
+    If Not $bTeacherInFrontOfCoffeeTable Then
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+    EndIf
+    If Not $bTeacherInFrontOfSdbWall Then
+        Render_DrawHomeSdbWallToGraphics($hGraphics)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_EXT_0, $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
     If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
+EndFunc
+
+Func Render_IsTeacherInFrontOfHomeCoffeeTable()
+    Return Render_IsTeacherInFrontOfHomeObstacle($HOME_TABLE_BASSE_RENDER_X + 3, $HOME_TABLE_BASSE_RENDER_Y + 18, _
+            $HOME_TABLE_BASSE_RENDER_X + 29, $HOME_TABLE_BASSE_RENDER_Y + 12)
+EndFunc
+
+Func Render_IsTeacherInFrontOfHomeSdbWall()
+    ScenePath_EnsureGraphsInitialized()
+    Local $iNodeX = $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME][$HOME_PATH_NODE_SDB]
+    Local $iNodeY = $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME][$HOME_PATH_NODE_SDB]
+    Return Render_IsTeacherInFrontOfHomeObstacle($iNodeX - 1, $iNodeY, $iNodeX + 1, $iNodeY)
+EndFunc
+
+Func Render_IsTeacherInFrontOfHomeObstacle($iLeftX, $iLeftY, $iRightX, $iRightY)
+    Render_EnsureTeacherSortCache()
+    Return (Render_CompareGroundSegments($g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], _
+            $iLeftX, $iLeftY, $iRightX, $iRightY) >= 0)
 EndFunc
 
 Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)

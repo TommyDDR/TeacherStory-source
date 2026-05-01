@@ -47,6 +47,7 @@ Global $g_bNEKeyLDown = False
 Global $g_bNEKeyNDown = False
 Global $g_bNEKeyExportDown = False         ; F9
 Global $g_bNEKeyMouseLeftDown = False
+Global $g_bNEKeyMouseRightDown = False
 
 ;--- Cycle de vie -----------------------------------------------------------
 
@@ -534,12 +535,22 @@ Func NodeEditor_HandleMouse()
     EditorCommon_UpdateMousePosition()
 
     Local $bLeft = _IsPressed("01")
-    Local $bEdge = ($bLeft And Not $g_bNEKeyMouseLeftDown)
+    Local $bRight = _IsPressed("02")
+    Local $bLeftEdge = ($bLeft And Not $g_bNEKeyMouseLeftDown)
+    Local $bRightEdge = ($bRight And Not $g_bNEKeyMouseRightDown)
     $g_bNEKeyMouseLeftDown = $bLeft
-
-    If Not $bEdge Then Return True
+    $g_bNEKeyMouseRightDown = $bRight
 
     Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
+    If $bRightEdge And $g_iNodeEditorMode = $NE_MODE_NAVIGATE Then
+        Local $iHoveredRight = ScenePath_GetHoveredNode($iSceneType)
+        If $iHoveredRight > 0 Then
+            NodeEditor_MoveTeacherToNode($iSceneType, $iHoveredRight)
+        EndIf
+        Return True
+    EndIf
+
+    If Not $bLeftEdge Then Return True
 
     Switch $g_iNodeEditorMode
         Case $NE_MODE_PLACE_POINT
@@ -595,6 +606,23 @@ Func NodeEditor_HandleListClick($iSceneType)
         EndIf
         $iLine -= 1
     Next
+EndFunc
+
+Func NodeEditor_MoveTeacherToNode($iSceneType, $iNodeId)
+    If $iNodeId <= 0 Then
+        Return False
+    EndIf
+    If Teacher_HasSpecialAnimation() Then
+        $g_sNodeEditorStatus = "James est occupe"
+        Return False
+    EndIf
+    If Not ScenePath_BuildTeacherPathToNode($iSceneType, $iNodeId) Then
+        $g_sNodeEditorStatus = "Aucun chemin vers le node"
+        Return False
+    EndIf
+    $g_iNodeEditorSelectedNode = $iNodeId
+    $g_sNodeEditorStatus = "James se deplace vers le node " & String($iNodeId)
+    Return True
 EndFunc
 
 ;--- Render overlay --------------------------------------------------------
