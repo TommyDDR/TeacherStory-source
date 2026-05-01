@@ -13,12 +13,12 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $HOME_RENDER_X + 117, $HOME_RENDER_Y + 18)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_0, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_1, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_0, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_BASSE_0, $HOME_RENDER_X + 128, $HOME_RENDER_Y + 39)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_BASSE_1, $HOME_RENDER_X + 128, $HOME_RENDER_Y + 39)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $HOME_RENDER_X + 93, $HOME_RENDER_Y + 51)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
@@ -49,4 +49,22 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     If $hGraphics = 0 Then
         Return
     EndIf
+EndFunc
+
+Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+
+    Local $iCouchWorldX = $HOME_RENDER_X + 137
+    Local $iCouchWorldY = $HOME_RENDER_Y + 21
+    Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_CANAPE_0))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_CANAPE_0))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartRestAction()
 EndFunc

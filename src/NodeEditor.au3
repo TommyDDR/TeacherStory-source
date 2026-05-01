@@ -327,10 +327,10 @@ EndFunc
 Func NodeEditor_BuildExportString($iSceneType)
     Local $iCapacity = ScenePath_GetCapacity()
     Local $sScene = NodeEditor_GetSceneTypeConst($iSceneType)
-    Local $sOut = "; === " & NodeEditor_GetSceneName($iSceneType) & " === (NodeEditor F8 export)" & @CRLF
-    $sOut &= "; Les nodes labelises requierent une declaration globale" & @CRLF
-    $sOut &= ";   Global $" & NodeEditor_GetSceneName($iSceneType) & "_PATH_NODE_<LABEL> = 0" & @CRLF
-    $sOut &= "; hors de cette fonction. Les anonymes restent locaux." & @CRLF
+    Local $sOut = "    ; === " & NodeEditor_GetSceneName($iSceneType) & " === (NodeEditor F8 export)" & @CRLF
+    $sOut &= "    ; Les nodes labelises requierent une declaration globale" & @CRLF
+    $sOut &= "    ;   Global $" & NodeEditor_GetSceneName($iSceneType) & "_PATH_NODE_<LABEL> = 0" & @CRLF
+    $sOut &= "    ; hors de cette fonction. Les anonymes restent locaux." & @CRLF
     $sOut &= @CRLF
 
     ; Pass 1 : collecte des (lhs, rhs) et calcul de la largeur max du lhs pour
@@ -368,14 +368,14 @@ Func NodeEditor_BuildExportString($iSceneType)
     ; aligner les "=" verticalement.
     Local $sFmt = "%-" & $iMaxLhs & "s = %s" & @CRLF
     For $i = 0 To UBound($aLhs) - 1
-        $sOut &= StringFormat($sFmt, $aLhs[$i], $aRhs[$i])
+        $sOut &= "    " & StringFormat($sFmt, $aLhs[$i], $aRhs[$i])
     Next
 
     $sOut &= @CRLF
     For $i = 1 To $iCapacity
         For $j = $i + 1 To $iCapacity
             If $g_aScenePathLinks[$iSceneType][$i][$j] = 0 Then ContinueLoop
-            $sOut &= "ScenePath_AddLink(" & $sScene & ", " & NodeEditor_GetNodeReference($iSceneType, $i) & ", " & NodeEditor_GetNodeReference($iSceneType, $j) & ")" & @CRLF
+            $sOut &= "    ScenePath_AddLink(" & $sScene & ", " & NodeEditor_GetNodeReference($iSceneType, $i) & ", " & NodeEditor_GetNodeReference($iSceneType, $j) & ")" & @CRLF
         Next
     Next
 

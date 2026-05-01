@@ -1,14 +1,21 @@
 #include-once
 
-; Cinematiques scriptees pour les actions de la salle des profs (REST,
-; CORRECT, SHARE_EXPERIENCE, GO_TO_CLASS). Chaque action publique remplace
-; l'ancienne logique deroulante codee dans Teacher_UpdateSpecialAnimation
-; par un appel a TeacherCutscene_Start avec une sequence definie ici.
+; Cinematiques scriptees pour les actions de scene "room" (staff_room et
+; home). Chaque action publique remplace l'ancienne logique deroulante codee
+; dans Teacher_UpdateSpecialAnimation par un appel a TeacherCutscene_Start
+; avec une sequence definie ici.
 ;
-; Les wrappers en fin de fichier (StaffRoom_RestEffect, etc.) sont les
-; cibles de TCS_CALL : ils acceptent 4 arguments par defaut et delegent
-; aux fonctions metier existantes (Scene_AdjustProfHp,
-; Student_ApplyCorrectCopiesGradeBonus, Teacher_AddExperience...).
+; REST est generique : Room_StartRestCutscene($iSceneType, $iCouchNode)
+; partage le meme code entre staff_room et home, parametre uniquement par
+; le scene_type et le node du canape ou se reposer.
+;
+; Les actions staff-only (CORRECT, SHARE_EXPERIENCE, GO_TO_CLASS) gardent
+; le prefixe StaffRoom_ et leurs node ids dedies.
+;
+; Les wrappers TCS_CALL (Room_RestEffect, StaffRoom_CorrectEffect, etc.)
+; acceptent 4 arguments par defaut et delegent aux fonctions metier
+; existantes (Scene_AdjustProfHp, Student_ApplyCorrectCopiesGradeBonus,
+; Teacher_AddExperience...).
 ;
 ; PILL et SPONGE restent natives : leur rendu (anim frame-perfect,
 ; sprite volant) est trop couple a $g_iTeacherSpecialAnim pour etre
@@ -24,21 +31,25 @@ Func StaffRoom_SetActionPhase($iPhase = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
 EndFunc
 
-;--- REST -------------------------------------------------------------------
+;--- REST (generique staff_room + home) -------------------------------------
 
-Func StaffRoom_StartRestCutscene()
+; Demarre la cutscene REST sur la scene donnee, vers le node de canape donne.
+; Comportement identique entre staff_room et home : marche jusqu'au canape,
+; effet (heal HP, eventuellement arret maladie), face avant, anim RELAX
+; persistante grace au flag prof_resting.
+Func Room_StartRestCutscene($iSceneType, $iCouchNode)
     Local $aSteps[6][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_COUCH, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_RestEffect", 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iCouchNode, 0, 0, 0], _
+            [$TCS_CALL, "Room_RestEffect", 0, 0, 0, 0], _
             [$TCS_FACE, 0, 1, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_RELAX, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "prof_resting", 1, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
-    TeacherCutscene_Start($aSteps, "StaffRoom_OnRestEnd")
+    TeacherCutscene_Start($aSteps, "Room_OnRestEnd")
 EndFunc
 
-Func StaffRoom_OnRestEnd()
+Func Room_OnRestEnd()
     ; Termine le mode "special anim" : prof_resting = True via SET_FLAG ;
     ; Teacher_StopSpecialAnimation reset l'anim a RELAX puisque prof_resting
     ; est arme.
@@ -48,8 +59,8 @@ EndFunc
 ; Applique l'effet de REST : variante normale (heal fixe) ou arret maladie
 ; (heal jusqu'a la HP cible + skip du temps restant). Le drapeau
 ; $g_bTeacherSickLeaveAction est arme par Teacher_StartSickLeaveAction
-; avant de declencher la cinematique.
-Func StaffRoom_RestEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+; avant de declencher la cinematique. L'effet est independant de la scene.
+Func Room_RestEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $g_bTeacherSickLeaveAction Then
         Local $iTargetHp = Teacher_GetSickLeaveTargetHp()
         Local $iHealAmount = $iTargetHp - Int($g_tScene[$SCENE_PROF_HP])

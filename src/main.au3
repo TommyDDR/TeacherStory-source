@@ -227,7 +227,7 @@ Global $HOME_PATH_NODE_SPAWN = 0
 Global $HOME_PATH_NODE_COMPUTER = 0
 Global $HOME_PATH_NODE_COMPUTER_EXIT = 0
 Global $HOME_PATH_NODE_REST_COUCH = 0
-Global $HOME_PATH_NODE_REST_COUCH_EXIT = 0
+Global $HOME_PATH_NODE_REST_EXIT = 0
 Global $HOME_PATH_NODE_CORRECT_CHAIR = 0
 Global $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = 0
 Global $HOME_PATH_NODE_BED = 0
@@ -920,7 +920,7 @@ $g_tScene = Scene_CreateState()
 #include "TeacherCutscene.au3"
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
-#include "StaffRoomCutscenes.au3"
+#include "RoomCutscenes.au3"
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
 #include "NodeEditor.au3"
@@ -1692,6 +1692,10 @@ Func Game_Init()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
     Data_LoadReferenceData()
+    ; Initialise les globals $<SCENE>_PATH_NODE_* avant tout usage par les
+    ; cutscenes (les arrays steps capturent ces valeurs a leur construction,
+    ; donc elles doivent etre resolues avant le 1er appel).
+    ScenePath_EnsureGraphsInitialized()
     Game_CreateWindow()
     Render_LoadBitmapFont()
     Render_CreateTargets()
@@ -4760,6 +4764,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    If Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -5342,8 +5350,13 @@ Func Teacher_Update()
         If TimerDiff($g_tScene[$SCENE_PROF_REST_TIMER]) >= $TEACHER_REST_DURATION_MS Then
             $g_tScene[$SCENE_PROF_RESTING] = False
             $g_tScene[$SCENE_PROF_REST_TIMER] = 0
-            $g_tScene[$SCENE_PROF_X] = $STAFF_ROOM_REST_EXIT_X
-            $g_tScene[$SCENE_PROF_Y] = $STAFF_ROOM_REST_EXIT_Y
+            ; Teleporte au point de sortie REST de la scene courante (resolu
+            ; dynamiquement pour supporter staff_room ET home).
+            Local $iSceneType, $iCouchNode, $iExitNode
+            If Teacher_ResolveCurrentRestContext($iSceneType, $iCouchNode, $iExitNode) Then
+                $g_tScene[$SCENE_PROF_X] = $g_aScenePathNodeWorldX[$iSceneType][$iExitNode]
+                $g_tScene[$SCENE_PROF_Y] = $g_aScenePathNodeWorldY[$iSceneType][$iExitNode]
+            EndIf
             $g_tScene[$SCENE_PROF_FACING_BACK] = False
             $g_tScene[$SCENE_PROF_FLIP_X] = False
             Scene_AdjustTurnElapsed(1)
@@ -5476,11 +5489,29 @@ Func Teacher_StartDrinkAnimation()
     Return True
 EndFunc
 
-Func Teacher_StartRestAction()
-    If Teacher_HasSpecialAnimation() Then
-        Return False
+; Resout le triplet (scene_type, couch_node, exit_node) du REST pour la scene
+; active. Renvoie True si la scene courante supporte REST (staff_room ou
+; home), False sinon. Les nodes references sont initialises par
+; ScenePath_EnsureGraphsInitialized (appele au boot via Game_Init).
+Func Teacher_ResolveCurrentRestContext(ByRef $iSceneType, ByRef $iCouchNode, ByRef $iExitNode)
+    If Scene_IsStaffRoom() Then
+        $iSceneType = $SCENE_TYPE_STAFF_ROOM
+        $iCouchNode = $STAFF_ROOM_PATH_NODE_REST_COUCH
+        $iExitNode = $STAFF_ROOM_PATH_NODE_REST_EXIT
+        Return True
+    ElseIf Scene_IsHome() Then
+        $iSceneType = $SCENE_TYPE_HOME
+        $iCouchNode = $HOME_PATH_NODE_REST_COUCH
+        $iExitNode = $HOME_PATH_NODE_REST_EXIT
+        Return True
     EndIf
-    If Not Scene_IsStaffRoom() Then
+    Return False
+EndFunc
+
+; Demarre la cutscene REST pour la scene+node donnes apres les checks et le
+; setup d'etat communs (special anim, turns restants, reset des flags REST).
+Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
+    If Teacher_HasSpecialAnimation() Then
         Return False
     EndIf
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
@@ -5494,8 +5525,17 @@ Func Teacher_StartRestAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
-    StaffRoom_StartRestCutscene()
+    Room_StartRestCutscene($iSceneType, $iCouchNode)
     Return True
+EndFunc
+
+; Wrapper "scene-aware" : resout le contexte selon la scene active puis lance
+; le REST. Utilise par le click sur canape (staff_room ou home) et par la
+; skill action offclass_rest.
+Func Teacher_StartRestAction()
+    Local $iSceneType, $iCouchNode, $iExitNode
+    If Not Teacher_ResolveCurrentRestContext($iSceneType, $iCouchNode, $iExitNode) Then Return False
+    Return Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
 EndFunc
 
 Func Teacher_StartSickLeaveAction()
@@ -5898,21 +5938,22 @@ Func ScenePath_EnsureGraphsInitialized()
     ;   Global $HOME_PATH_NODE_<LABEL> = 0
     ; hors de cette fonction. Les anonymes restent locaux.
 
-    $HOME_PATH_NODE_SPAWN               = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 155, 104, "SPAWN")
-    $HOME_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 246, 106, "COMPUTER")
-    $HOME_PATH_NODE_COMPUTER_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 253, 115, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_REST_COUCH          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 280, 115, "REST_COUCH")
-    $HOME_PATH_NODE_REST_COUCH_EXIT     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 273, 128, "REST_COUCH_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_CORRECT_CHAIR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 220, 135, "CORRECT_CHAIR")
-    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT  = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 227, 124, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_BED                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 187, 97, "BED")
-    Local $iNode_9                      = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_10                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_11                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_12                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_13                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
-    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 259, 135, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 176, 110, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    $HOME_PATH_NODE_SPAWN              = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 155, 104, "SPAWN")
+    $HOME_PATH_NODE_COMPUTER           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 246, 106, "COMPUTER")
+    $HOME_PATH_NODE_COMPUTER_EXIT      = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 253, 115, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_REST_COUCH         = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 274, 119, "REST_COUCH")
+    $HOME_PATH_NODE_REST_EXIT          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 269, 126, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_CORRECT_CHAIR      = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 220, 135, "CORRECT_CHAIR")
+    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 227, 124, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_BED                = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 187, 97, "BED")
+    Local $iNode_9                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_10                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_11                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_12                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_13                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
+    Local $iNode_14                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 259, 135, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_15                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 176, 110, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_16                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 208, 131, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_9)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_15)
@@ -5921,22 +5962,24 @@ Func ScenePath_EnsureGraphsInitialized()
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $iNode_12)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_REST_COUCH)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH, $HOME_PATH_NODE_REST_COUCH_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH_EXIT, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH, $HOME_PATH_NODE_REST_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_EXIT, $iNode_14)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_9)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_10)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_16)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_9)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_12)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_16)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $iNode_15)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_10)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_12)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_16)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_10, $iNode_11)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_10, $iNode_16)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_13)
-
-
 
     $g_bScenePathGraphsInitialized = True
 EndFunc
