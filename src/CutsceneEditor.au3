@@ -100,7 +100,7 @@ EndFunc
 
 Func CutsceneEditor_CanActivate()
     If MissionEnd_IsActive() Then Return False
-    If Not (Scene_IsSchool() Or Scene_IsStaffRoom()) Then Return False
+    If Not (Scene_IsSchool() Or Scene_IsStaffRoom() Or Scene_IsHome()) Then Return False
     Return True
 EndFunc
 

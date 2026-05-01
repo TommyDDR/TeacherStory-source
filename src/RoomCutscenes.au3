@@ -31,6 +31,147 @@ Func Room_SetActionPhase($iPhase = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
 EndFunc
 
+Func Room_ResetShareChairAnimation($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iShareChairSceneType = -1
+    $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_NONE
+    $g_hShareChairAnimTimer = 0
+    $g_bShareChairVisualStateDirty = True
+EndFunc
+
+Func Room_StartShareChairPush($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHING
+    $g_hShareChairAnimTimer = TimerInit()
+    $g_bShareChairVisualStateDirty = True
+EndFunc
+
+Func Room_StartShareChairReturn($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_RETURNING_TO_COMPUTER
+    $g_hShareChairAnimTimer = TimerInit()
+    $g_bShareChairVisualStateDirty = True
+EndFunc
+
+Func Room_StartShareChairExitPush($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_REPUSHING
+    $g_hShareChairAnimTimer = TimerInit()
+    $g_bShareChairVisualStateDirty = True
+EndFunc
+
+Func Room_StartShareChairReturnToBase($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
+    $g_hShareChairAnimTimer = TimerInit()
+    $g_bShareChairVisualStateDirty = True
+EndFunc
+
+Func Room_ResetShareChairDrawOrder($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iShareChairDrawOrderSceneType = -1
+    $g_iShareChairDrawOrderState = $SHARE_CHAIR_DRAW_ORDER_NORMAL
+    $g_bShareChairVisualStateDirty = True
+EndFunc
+
+Func Room_SetTeacherBehindShareChair($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iShareChairDrawOrderSceneType = Int($iSceneType)
+    $g_iShareChairDrawOrderState = $SHARE_CHAIR_DRAW_ORDER_TEACHER_BEHIND
+    $g_bShareChairVisualStateDirty = True
+EndFunc
+
+Func Room_IsTeacherBehindShareChairForScene($iSceneType)
+    Return ($g_iShareChairDrawOrderSceneType = $iSceneType And _
+            $g_iShareChairDrawOrderState = $SHARE_CHAIR_DRAW_ORDER_TEACHER_BEHIND)
+EndFunc
+
+Func Room_IsShareChairVisualStateDirty()
+    Return $g_bShareChairVisualStateDirty
+EndFunc
+
+Func Room_ClearShareChairVisualStateDirty()
+    $g_bShareChairVisualStateDirty = False
+EndFunc
+
+Func Room_GetShareChairAnimationState($iSceneType, ByRef $iAnimState, ByRef $fProgress)
+    $iAnimState = $SHARE_CHAIR_ANIM_NONE
+    $fProgress = 0.0
+
+    If $g_iShareChairSceneType <> $iSceneType Then
+        Return False
+    EndIf
+
+    $iAnimState = $g_iShareChairAnimState
+    Switch $g_iShareChairAnimState
+        Case $SHARE_CHAIR_ANIM_PUSHING
+            If $g_hShareChairAnimTimer = 0 Then
+                $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
+                $iAnimState = $SHARE_CHAIR_ANIM_PUSHED
+                $fProgress = 1.0
+                Return True
+            EndIf
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            If $fProgress >= 1.0 Then
+                $fProgress = 1.0
+                $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
+                $iAnimState = $SHARE_CHAIR_ANIM_PUSHED
+            EndIf
+            Return True
+
+        Case $SHARE_CHAIR_ANIM_PUSHED
+            $fProgress = 1.0
+            Return True
+
+        Case $SHARE_CHAIR_ANIM_RETURNING_TO_COMPUTER
+            If $g_hShareChairAnimTimer = 0 Then
+                Room_ResetShareChairAnimation()
+                Return False
+            EndIf
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            If $fProgress >= 1.0 Then
+                $fProgress = 1.0
+                $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_NONE
+                $iAnimState = $SHARE_CHAIR_ANIM_NONE
+                $g_bShareChairVisualStateDirty = True
+                Return False
+            EndIf
+            Return True
+
+        Case $SHARE_CHAIR_ANIM_REPUSHING
+            If $g_hShareChairAnimTimer = 0 Then
+                $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
+                $iAnimState = $SHARE_CHAIR_ANIM_PUSHED
+                $fProgress = 1.0
+                Return True
+            EndIf
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            If $fProgress >= 1.0 Then
+                $fProgress = 1.0
+                $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
+                $iAnimState = $SHARE_CHAIR_ANIM_PUSHED
+            EndIf
+            Return True
+
+        Case $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
+            If $g_hShareChairAnimTimer = 0 Then
+                Room_ResetShareChairAnimation()
+                Return False
+            EndIf
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            If $fProgress >= 1.0 Then
+                Room_ResetShareChairAnimation()
+                Return False
+            EndIf
+            Return True
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Room_IsShareChairAnimationActiveForScene($iSceneType)
+    Local $iAnimState = $SHARE_CHAIR_ANIM_NONE
+    Local $fProgress = 0.0
+    Return Room_GetShareChairAnimationState($iSceneType, $iAnimState, $fProgress)
+EndFunc
+
 ;--- REST (generique staff_room + home) -------------------------------------
 
 ; Demarre la cutscene REST sur la scene donnee, vers le node de canape donne.
@@ -105,16 +246,29 @@ EndFunc
 
 ;--- SHARE EXPERIENCE (generique staff_room + home) ------------------------
 
-Func Room_StartShareExperienceCutscene($iSceneType, $iComputerNode, $iExitNode)
-    Local $aSteps[9][$TCS_COLS] = [ _
+Func Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
+    Local $aSteps[24][$TCS_COLS] = [ _
+            [$TCS_CALL, "Room_ResetShareChairAnimation", 0, 0, 0, 0], _
+            [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetTeacherBehindShareChair", $iSceneType, 0, 0, 0], _
+            [$TCS_CALL, "Room_StartShareChairPush", $iSceneType, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_CALL, "Room_StartShareChairReturn", $iSceneType, 0, 0, 0], _
+            [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_COMPUTER, 0, 0, 0, 0], _
             [$TCS_WAIT, $TEACHER_SHARE_EXPERIENCE_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_CALL, "Room_StartShareChairExitPush", $iSceneType, 0, 0, 0], _
+            [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
+            [$TCS_CALL, "Room_StartShareChairReturnToBase", $iSceneType, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
+            [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     TeacherCutscene_Start($aSteps, "Room_OnShareExperienceEnd")
@@ -126,6 +280,8 @@ EndFunc
 
 Func Room_OnShareExperienceEnd()
     Scene_AdjustTurnElapsed(1)
+    Room_ResetShareChairAnimation()
+    Room_ResetShareChairDrawOrder()
     Teacher_StopSpecialAnimation()
 EndFunc
 

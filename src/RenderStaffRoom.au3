@@ -1,39 +1,16 @@
 Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     Local $iStaffRoomGlowPulseMs = 80
-    Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD)
+    Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
+            $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+    Local $bReturningChair = False
     Local $bCanGlowRest = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0)
     Local $bCanGlowShare = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1)
     Local $bCanGlowCorrect = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 2)
-    Local $iChairWorldX = $STAFF_ROOM_RENDER_X + 159
-    Local $iChairWorldY = $STAFF_ROOM_RENDER_Y + 28
+    Local $iChairWorldX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X
+    Local $iChairWorldY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y
 
-    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET Then
-        Local $fDeltaX = $STAFF_ROOM_SHARE_EXPERIENCE_X - $g_tScene[$SCENE_PROF_X]
-        Local $fDeltaY = $STAFF_ROOM_SHARE_EXPERIENCE_Y - $g_tScene[$SCENE_PROF_Y]
-        Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
-        If $fDistance < $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER Then
-            Local $fPushRatio = 1 - ($fDistance / $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER)
-            Local $fChairPushX = 0
-            Local $fChairPushY = 0
-            If $fPushRatio < 0 Then
-                $fPushRatio = 0
-            ElseIf $fPushRatio > 1 Then
-                $fPushRatio = 1
-            EndIf
-            $fChairPushX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X * $fPushRatio
-            $fChairPushY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y * $fPushRatio
-            If $fChairPushX >= 0 Then
-                $iChairWorldX += Int($fChairPushX + 0.5)
-            Else
-                $iChairWorldX += Int($fChairPushX - 0.5)
-            EndIf
-            If $fChairPushY >= 0 Then
-                $iChairWorldY += Int($fChairPushY + 0.5)
-            Else
-                $iChairWorldY += Int($fChairPushY - 0.5)
-            EndIf
-        EndIf
-    EndIf
+    Render_GetStaffRoomShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
 
     If $bCanGlowShare And Not $bSharingExperience Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iStaffRoomGlowPulseMs)
@@ -43,13 +20,111 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     EndIf
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
-    If $bSharingExperience Then
+    If $bSharingExperience And Not $bReturningChair Then
         Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
-    Else
+    ElseIf Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61)
+EndFunc
+
+Func Render_GetStaffRoomShareExperienceChairWorldPosition(ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)
+    ; Cible de retour editable pour ajuster visuellement la position finale.
+    Local Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_X = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X + $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X + $SHARE_EXPERIENCE_CHAIR_PUSH2_X
+    Local Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_Y = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y + $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y + $SHARE_EXPERIENCE_CHAIR_PUSH2_Y
+    Render_GetShareExperienceChairWorldPosition($SCENE_TYPE_STAFF_ROOM, _
+            $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X, $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y, _
+            $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X, $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y, _
+            $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_X, $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_Y, _
+            $iChairWorldX, $iChairWorldY, $bReturningChair)
+EndFunc
+
+Func Render_GetShareExperienceChairWorldPosition($iSceneType, $iBaseX, $iBaseY, $iPushX, $iPushY, $iReturnTargetX, $iReturnTargetY, ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)
+    Local $iAnimState = $SHARE_CHAIR_ANIM_NONE
+    Local $fProgress = 0.0
+
+    $bReturningChair = False
+    If Not Room_GetShareChairAnimationState($iSceneType, $iAnimState, $fProgress) Then
+        Return
+    EndIf
+
+    Local $iPushedChairX = $iBaseX + $iPushX
+    Local $iPushedChairY = $iBaseY + $iPushY
+    Switch $iAnimState
+        Case $SHARE_CHAIR_ANIM_PUSHING, $SHARE_CHAIR_ANIM_PUSHED
+            If $iAnimState = $SHARE_CHAIR_ANIM_PUSHED Then
+                $fProgress = 1.0
+            EndIf
+            Local $fChairX = $iBaseX + ($iPushX * $fProgress)
+            Local $fChairY = $iBaseY + ($iPushY * $fProgress)
+            If $fChairX >= 0 Then
+                $iChairWorldX = Int($fChairX + 0.5)
+            Else
+                $iChairWorldX = Int($fChairX - 0.5)
+            EndIf
+            If $fChairY >= 0 Then
+                $iChairWorldY = Int($fChairY + 0.5)
+            Else
+                $iChairWorldY = Int($fChairY - 0.5)
+            EndIf
+
+        Case $SHARE_CHAIR_ANIM_RETURNING_TO_COMPUTER
+            $bReturningChair = True
+            Local $fChairX = $iPushedChairX + (($iReturnTargetX - $iPushedChairX) * $fProgress)
+            Local $fChairY = $iPushedChairY + (($iReturnTargetY - $iPushedChairY) * $fProgress)
+            If $fChairX >= 0 Then
+                $iChairWorldX = Int($fChairX + 0.5)
+            Else
+                $iChairWorldX = Int($fChairX - 0.5)
+            EndIf
+            If $fChairY >= 0 Then
+                $iChairWorldY = Int($fChairY + 0.5)
+            Else
+                $iChairWorldY = Int($fChairY - 0.5)
+            EndIf
+
+        Case $SHARE_CHAIR_ANIM_REPUSHING
+            $bReturningChair = True
+            Local $fChairX = $iReturnTargetX + (($iPushedChairX - $iReturnTargetX) * $fProgress)
+            Local $fChairY = $iReturnTargetY + (($iPushedChairY - $iReturnTargetY) * $fProgress)
+            If $fChairX >= 0 Then
+                $iChairWorldX = Int($fChairX + 0.5)
+            Else
+                $iChairWorldX = Int($fChairX - 0.5)
+            EndIf
+            If $fChairY >= 0 Then
+                $iChairWorldY = Int($fChairY + 0.5)
+            Else
+                $iChairWorldY = Int($fChairY - 0.5)
+            EndIf
+
+        Case $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
+            $bReturningChair = True
+            Local $fChairX = $iPushedChairX + (($iBaseX - $iPushedChairX) * $fProgress)
+            Local $fChairY = $iPushedChairY + (($iBaseY - $iPushedChairY) * $fProgress)
+            If $fChairX >= 0 Then
+                $iChairWorldX = Int($fChairX + 0.5)
+            Else
+                $iChairWorldX = Int($fChairX - 0.5)
+            EndIf
+            If $fChairY >= 0 Then
+                $iChairWorldY = Int($fChairY + 0.5)
+            Else
+                $iChairWorldY = Int($fChairY - 0.5)
+            EndIf
+    EndSwitch
+EndFunc
+
+Func Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair)
+    Return (Not $bSharingExperience Or $bReturningChair)
+EndFunc
+
+Func Render_ShouldDrawShareExperienceChairInFrontOfTeacher($iSceneType, $bSharingExperience, $bReturningChair)
+    If Not Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) Then
+        Return False
+    EndIf
+    Return Room_IsTeacherBehindShareChairForScene($iSceneType)
 EndFunc
 
 Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)
@@ -431,6 +506,17 @@ EndFunc
 Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
     If $hGraphics = 0 Then
         Return
+    EndIf
+
+    Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
+            $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+    Local $bReturningChair = False
+    Local $iChairWorldX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X
+    Local $iChairWorldY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y
+    Render_GetStaffRoomShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
+    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair) Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $STAFF_ROOM_RENDER_X + 187, $STAFF_ROOM_RENDER_Y + 74)

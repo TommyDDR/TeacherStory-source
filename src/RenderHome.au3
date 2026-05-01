@@ -1,7 +1,15 @@
 Func Render_DrawHomeToGraphics($hGraphics)
     Local $hBG = Render_CreateSolidBrush(0xFF1F2540)
+    Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
+            $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+    Local $bReturningChair = False
+    Local $iComputerChairWorldX = $HOME_RENDER_X + 117
+    Local $iComputerChairWorldY = $HOME_RENDER_Y + 18
 
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
+
+    Render_GetHomeShareExperienceChairWorldPosition($iComputerChairWorldX, $iComputerChairWorldY, $bReturningChair)
 
     Render_DrawHomeDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_GROUND_0, $HOME_RENDER_X, $HOME_RENDER_Y)
@@ -12,7 +20,10 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + -5)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $HOME_RENDER_X + 117, $HOME_RENDER_Y + 18)
+    If Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) And _
+            Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iComputerChairWorldX, $iComputerChairWorldY)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_1, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
 
@@ -37,6 +48,17 @@ Func Render_DrawHomeToGraphics($hGraphics)
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
+Func Render_GetHomeShareExperienceChairWorldPosition(ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)
+    ; Cible de retour editable pour ajuster visuellement la position finale.
+    Local Const $HOME_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_X = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X + $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_X + $SHARE_EXPERIENCE_CHAIR_PUSH2_X
+    Local Const $HOME_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_Y = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y + $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_Y + $SHARE_EXPERIENCE_CHAIR_PUSH2_Y
+    Render_GetShareExperienceChairWorldPosition($SCENE_TYPE_HOME, _
+            $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X, $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y, _
+            $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_X, $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_Y, _
+            $HOME_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_X, $HOME_SHARE_EXPERIENCE_CHAIR_RETURN_TARGET_Y, _
+            $iChairWorldX, $iChairWorldY, $bReturningChair)
+EndFunc
+
 Func Render_DrawHomeDoorToGraphics($hGraphics)
     If $hGraphics = 0 Then
         Return
@@ -48,6 +70,17 @@ EndFunc
 Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     If $hGraphics = 0 Then
         Return
+    EndIf
+
+    Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
+            $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+    Local $bReturningChair = False
+    Local $iChairWorldX = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X
+    Local $iChairWorldY = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y
+    Render_GetHomeShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
+    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
 EndFunc
 

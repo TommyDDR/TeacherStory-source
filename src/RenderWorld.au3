@@ -16,13 +16,16 @@ Func Render_RebuildStaticScene()
     $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Render_GetSnappedCameraY()
     $g_tEngine[$ENGINE_STATIC_PROF_X] = Int($g_tScene[$SCENE_PROF_X])
     $g_tEngine[$ENGINE_STATIC_PROF_Y] = Int($g_tScene[$SCENE_PROF_Y])
+    Room_ClearShareChairVisualStateDirty()
 EndFunc
 
 Func Render_DrawStaticScene()
     If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or _
             $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Or _
             $g_tEngine[$ENGINE_STATIC_PROF_X] <> Int($g_tScene[$SCENE_PROF_X]) Or _
-            $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Then
+            $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Or _
+            Room_IsShareChairAnimationActiveForScene($g_tScene[$SCENE_ACTIVE_TYPE]) Or _
+            Room_IsShareChairVisualStateDirty() Then
         Render_RebuildStaticScene()
     EndIf
 

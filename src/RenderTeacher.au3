@@ -259,6 +259,10 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     If $iHopY <> 0 Then
         $iDstY += Render_ScaledOffset($iHopY)
     EndIf
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $iAnim = $JAMES_ANIM_COMPUTER Then
+        $iDstX += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X)
+        $iDstY += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y)
+    EndIf
     Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
     Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
 
@@ -331,6 +335,12 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         EndIf
     EndIf
     Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
+EndFunc
+
+Func Render_GetShareExperienceComputerAnimOffset(ByRef $iOffsetX, ByRef $iOffsetY)
+    $iOffsetX = $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X
+    $iOffsetY = $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y
+    Return ($iOffsetX <> 0 Or $iOffsetY <> 0)
 EndFunc
 
 Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)

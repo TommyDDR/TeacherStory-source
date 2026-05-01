@@ -12,6 +12,7 @@
 #include "SceneTypes.au3"
 
 Opt("GUIOnEventMode", 1)
+Opt("MustDeclareVars", 1)
 
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
@@ -154,6 +155,10 @@ Global Const $STAFF_ROOM_CORRECT_EXIT_X = $STAFF_ROOM_CORRECT_CHAIR_X + 4
 Global Const $STAFF_ROOM_CORRECT_EXIT_Y = $STAFF_ROOM_CORRECT_CHAIR_Y - 15
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_X = $STAFF_ROOM_RENDER_X + 162
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_Y = $STAFF_ROOM_RENDER_Y + 47
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X = $STAFF_ROOM_RENDER_X + 159
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y = $STAFF_ROOM_RENDER_Y + 28
+Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 1
+Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y = 5
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X = $STAFF_ROOM_RENDER_X + 187
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y = $STAFF_ROOM_RENDER_Y + 51
 Global Const $STAFF_ROOM_GO_TO_CLASS_X = $STAFF_ROOM_RENDER_X + 174
@@ -206,13 +211,32 @@ Global $STAFF_ROOM_PATH_NODE_REST_EXIT = 0
 Global $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR = 0
 Global $STAFF_ROOM_PATH_NODE_CORRECT_EXIT = 0
 Global $STAFF_ROOM_PATH_NODE_COMPUTER = 0
-Global $STAFF_ROOM_PATH_NODE_SHARE_EXIT = 0
+Global $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT = 0
+Global $STAFF_ROOM_PATH_NODE_COMPUTER_WAIT_CHAIR = 0
 Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS = 0
 Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT = 0
 Global $STAFF_ROOM_PATH_NODE_COFFEE = 0
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER = 10
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -6
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 2
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -9
+Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 4
+Global Const $SHARE_EXPERIENCE_CHAIR_PUSH2_X = 5
+Global Const $SHARE_EXPERIENCE_CHAIR_PUSH2_Y = -2
+Global Enum _
+        $SHARE_CHAIR_ANIM_NONE = 0, _
+        $SHARE_CHAIR_ANIM_PUSHING, _
+        $SHARE_CHAIR_ANIM_PUSHED, _
+        $SHARE_CHAIR_ANIM_RETURNING_TO_COMPUTER, _
+        $SHARE_CHAIR_ANIM_REPUSHING, _
+        $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
+Global Enum _
+        $SHARE_CHAIR_DRAW_ORDER_NORMAL = 0, _
+        $SHARE_CHAIR_DRAW_ORDER_TEACHER_BEHIND
+Global Const $SHARE_CHAIR_ANIM_DURATION_MS = 500
+Global $g_iShareChairSceneType = -1
+Global $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_NONE
+Global $g_hShareChairAnimTimer = 0
+Global $g_iShareChairDrawOrderSceneType = -1
+Global $g_iShareChairDrawOrderState = $SHARE_CHAIR_DRAW_ORDER_NORMAL
+Global $g_bShareChairVisualStateDirty = False
 
 Global Const $HOME_WORLD_WIDTH = 400
 Global Const $HOME_WORLD_HEIGHT = 250
@@ -222,10 +246,14 @@ Global Const $HOME_CENTER_X = 200
 Global Const $HOME_CENTER_Y = 124
 Global Const $HOME_PROF_X = $HOME_RENDER_X + 40
 Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 80
-
+Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X = $HOME_RENDER_X + 117
+Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y = $HOME_RENDER_Y + 18
+Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_X = -8
+Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 3
 Global $HOME_PATH_NODE_SPAWN = 0
 Global $HOME_PATH_NODE_COMPUTER = 0
 Global $HOME_PATH_NODE_COMPUTER_EXIT = 0
+Global $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = 0
 Global $HOME_PATH_NODE_REST_COUCH = 0
 Global $HOME_PATH_NODE_REST_EXIT = 0
 Global $HOME_PATH_NODE_CORRECT_CHAIR = 0
@@ -5605,17 +5633,18 @@ Func Teacher_ResolveCurrentCorrectContext(ByRef $iSceneType, ByRef $iChairNode, 
     Return False
 EndFunc
 
-; Resout (scene_type, computer_node, exit_node) pour SHARE_EXPERIENCE.
-Func Teacher_ResolveCurrentShareContext(ByRef $iSceneType, ByRef $iComputerNode, ByRef $iExitNode)
+; Resout (scene_type, computer_exit_node, computer_node) pour
+; SHARE_EXPERIENCE.
+Func Teacher_ResolveCurrentShareContext(ByRef $iSceneType, ByRef $iComputerExitNode, ByRef $iComputerNode)
     If Scene_IsStaffRoom() Then
         $iSceneType = $SCENE_TYPE_STAFF_ROOM
+        $iComputerExitNode = $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT
         $iComputerNode = $STAFF_ROOM_PATH_NODE_COMPUTER
-        $iExitNode = $STAFF_ROOM_PATH_NODE_SHARE_EXIT
         Return True
     ElseIf Scene_IsHome() Then
         $iSceneType = $SCENE_TYPE_HOME
+        $iComputerExitNode = $HOME_PATH_NODE_COMPUTER_EXIT
         $iComputerNode = $HOME_PATH_NODE_COMPUTER
-        $iExitNode = $HOME_PATH_NODE_COMPUTER_EXIT
         Return True
     EndIf
     Return False
@@ -5647,8 +5676,8 @@ Func Teacher_StartShareExperienceAction()
     If Teacher_HasSpecialAnimation() Then
         Return False
     EndIf
-    Local $iSceneType, $iComputerNode, $iExitNode
-    If Not Teacher_ResolveCurrentShareContext($iSceneType, $iComputerNode, $iExitNode) Then
+    Local $iSceneType, $iComputerExitNode, $iComputerNode
+    If Not Teacher_ResolveCurrentShareContext($iSceneType, $iComputerExitNode, $iComputerNode) Then
         Return False
     EndIf
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
@@ -5661,7 +5690,7 @@ Func Teacher_StartShareExperienceAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
-    Room_StartShareExperienceCutscene($iSceneType, $iComputerNode, $iExitNode)
+    Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
     Return True
 EndFunc
 
@@ -5966,112 +5995,122 @@ Func ScenePath_EnsureGraphsInitialized()
     ; Les waypoints intermediaires (PATH_11..19) n'ont pas de label car ils
     ; ne sont jamais references depuis les cutscenes : on capture juste leur
     ; ID dans des locales pour batir les liens.
-    $STAFF_ROOM_PATH_NODE_SPAWN              = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PROF_X, $STAFF_ROOM_PROF_Y, "SPAWN")
-    $STAFF_ROOM_PATH_NODE_REST_COUCH         = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_REST_COUCH_X, $STAFF_ROOM_REST_COUCH_Y, "REST_COUCH")
-    $STAFF_ROOM_PATH_NODE_REST_EXIT          = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_REST_EXIT_X, $STAFF_ROOM_REST_EXIT_Y, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR      = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_CORRECT_CHAIR_X, $STAFF_ROOM_CORRECT_CHAIR_Y, "CORRECT_CHAIR")
-    $STAFF_ROOM_PATH_NODE_CORRECT_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_CORRECT_EXIT_X, $STAFF_ROOM_CORRECT_EXIT_Y, "CORRECT_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $STAFF_ROOM_PATH_NODE_COMPUTER           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_SHARE_EXPERIENCE_X, $STAFF_ROOM_SHARE_EXPERIENCE_Y, "COMPUTER")
-    $STAFF_ROOM_PATH_NODE_SHARE_EXIT         = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X, $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y, "SHARE_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $STAFF_ROOM_PATH_NODE_GO_TO_CLASS        = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_GO_TO_CLASS_X, $STAFF_ROOM_GO_TO_CLASS_Y, "GO_TO_CLASS")
-    $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT   = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_GO_TO_CLASS_EXIT_X, $STAFF_ROOM_GO_TO_CLASS_EXIT_Y, "GO_TO_CLASS_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $STAFF_ROOM_PATH_NODE_COFFEE             = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_COFFEE_X, $STAFF_ROOM_COFFEE_Y, "COFFEE")
-    Local $iStaffPath11 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_11_X, $STAFF_ROOM_PATH_11_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath12 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_12_X, $STAFF_ROOM_PATH_12_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath13 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_13_X, $STAFF_ROOM_PATH_13_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath14 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_14_X, $STAFF_ROOM_PATH_14_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath15 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_15_X, $STAFF_ROOM_PATH_15_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath16 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_16_X, $STAFF_ROOM_PATH_16_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath17 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_17_X, $STAFF_ROOM_PATH_17_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath18 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_18_X, $STAFF_ROOM_PATH_18_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iStaffPath19 = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_19_X, $STAFF_ROOM_PATH_19_Y, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $STAFF_ROOM_PATH_NODE_COMPUTER)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $STAFF_ROOM_PATH_NODE_SHARE_EXIT)
+     ; === STAFF_ROOM === (NodeEditor F8 export)
+    ; Les nodes labelises requierent une declaration globale
+    ;   Global $STAFF_ROOM_PATH_NODE_<LABEL> = 0
+    ; hors de cette fonction. Les anonymes restent locaux.
+
+    $STAFF_ROOM_PATH_NODE_SPAWN               = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 265, 103, "SPAWN")
+    $STAFF_ROOM_PATH_NODE_REST_COUCH          = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 137, 131, "REST_COUCH")
+    $STAFF_ROOM_PATH_NODE_REST_EXIT           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 142, 133, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR       = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 178, 131, "CORRECT_CHAIR")
+    $STAFF_ROOM_PATH_NODE_CORRECT_EXIT        = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 182, 116, "CORRECT_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    ;$STAFF_ROOM_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 240, 97, "COMPUTER")
+    $STAFF_ROOM_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 239, 92, "COMPUTER")
+    $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 255, 100, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $STAFF_ROOM_PATH_NODE_COMPUTER_WAIT_CHAIR = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 248, 93, "COMPUTER_WAIT_CHAIR")
+    $STAFF_ROOM_PATH_NODE_GO_TO_CLASS         = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 252, 111, "GO_TO_CLASS")
+    $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT    = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 273, 103, "GO_TO_CLASS_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $STAFF_ROOM_PATH_NODE_COFFEE              = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 295, 121, "COFFEE")
+    Local $iNode_13                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 241, 120, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_14                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 236, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_15                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 204, 170, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_16                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 179, 185, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_17                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 137, 165, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_18                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 137, 147, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_19                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 123, 140, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_20                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 196, 103, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_21                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 227, 109, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $STAFF_ROOM_PATH_NODE_COFFEE)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iStaffPath11)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iStaffPath12)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iStaffPath18)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iStaffPath19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iNode_13)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iNode_20)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SPAWN, $iNode_21)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_COUCH, $STAFF_ROOM_PATH_NODE_REST_EXIT)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $iStaffPath16)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $iStaffPath17)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $iStaffPath18)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $iNode_19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_EXIT, $iNode_20)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT, $iStaffPath18)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER, $STAFF_ROOM_PATH_NODE_SHARE_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER, $iStaffPath18)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER, $iStaffPath19)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SHARE_EXIT, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SHARE_EXIT, $iStaffPath11)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SHARE_EXIT, $iStaffPath19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT, $iNode_20)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER, $STAFF_ROOM_PATH_NODE_COMPUTER_WAIT_CHAIR)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT, $STAFF_ROOM_PATH_NODE_COMPUTER_WAIT_CHAIR)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT, $iNode_13)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT, $iNode_21)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, $iStaffPath11)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, $iStaffPath19)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COFFEE, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COFFEE, $iStaffPath11)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath11, $iStaffPath12)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath11, $iStaffPath19)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath12, $iStaffPath13)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath13, $iStaffPath14)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath14, $iStaffPath15)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath15, $iStaffPath16)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath16, $iStaffPath17)
-    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iStaffPath18, $iStaffPath19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, $STAFF_ROOM_PATH_NODE_COFFEE)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, $iNode_13)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, $iNode_21)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COFFEE, $iNode_13)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_13, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_13, $iNode_21)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_14, $iNode_15)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_15, $iNode_16)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_16, $iNode_17)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_17, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_18, $iNode_19)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_20, $iNode_21)
+
+
 
     ; === HOME === (NodeEditor F8 export)
     ; Les nodes labelises requierent une declaration globale
     ;   Global $HOME_PATH_NODE_<LABEL> = 0
     ; hors de cette fonction. Les anonymes restent locaux.
 
-    $HOME_PATH_NODE_SPAWN              = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 155, 104, "SPAWN")
-    $HOME_PATH_NODE_COMPUTER           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 246, 106, "COMPUTER")
-    $HOME_PATH_NODE_COMPUTER_EXIT      = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 253, 115, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_REST_COUCH         = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 274, 119, "REST_COUCH")
-    $HOME_PATH_NODE_REST_EXIT          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 269, 126, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_CORRECT_CHAIR      = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 220, 135, "CORRECT_CHAIR")
-    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 227, 124, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_BED                = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 187, 97, "BED")
-    $HOME_PATH_NODE_INTERRUPTEUR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 161, 102, "INTERRUPTEUR")
-    $HOME_PATH_NODE_ENTER_BED          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 176, 110, "ENTER_BED")
-    Local $iNode_11                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_12                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_13                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_14                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_15                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
-    Local $iNode_16                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 259, 135, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_17                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 208, 131, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    $HOME_PATH_NODE_SPAWN               = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 155, 104, "SPAWN")
+    $HOME_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 241, 108, "COMPUTER")
+    $HOME_PATH_NODE_COMPUTER_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 253, 115, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 253, 115, "COMPUTER_WAIT_CHAIR", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_REST_COUCH          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 274, 119, "REST_COUCH")
+    $HOME_PATH_NODE_REST_EXIT           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 269, 126, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_CORRECT_CHAIR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 220, 135, "CORRECT_CHAIR")
+    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT  = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 227, 124, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_ENTER_BED           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 176, 110, "ENTER_BED")
+    $HOME_PATH_NODE_BED                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 187, 97, "BED")
+    $HOME_PATH_NODE_INTERRUPTEUR        = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 161, 102, "INTERRUPTEUR")
+    Local $iNode_12                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_13                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_16                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
+    Local $iNode_17                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 259, 135, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_18                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 208, 131, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_INTERRUPTEUR)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_ENTER_BED)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_11)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_INTERRUPTEUR)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_12)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_COMPUTER_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_REST_COUCH)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH, $HOME_PATH_NODE_REST_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_EXIT, $iNode_16)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_EXIT, $iNode_17)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_11)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_17)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_11)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_14)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_16)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_13)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_15)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_17)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $HOME_PATH_NODE_ENTER_BED)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, $HOME_PATH_NODE_ENTER_BED)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $iNode_11)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_11, $iNode_12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_11, $iNode_14)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_11, $iNode_17)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $HOME_PATH_NODE_BED)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $HOME_PATH_NODE_INTERRUPTEUR)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $iNode_12)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_13)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_17)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_14, $iNode_15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_13, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_13, $iNode_18)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_15, $iNode_16)
+
 
     $g_bScenePathGraphsInitialized = True
 EndFunc
@@ -6344,7 +6383,7 @@ Func SceneZoneDebug_GetHoveredAsset(ByRef $sPickedName, ByRef $iPickedWorldX, By
     If SceneZoneDebug_TryPickAsset($ASSET_HORLOGE, $STAFF_ROOM_RENDER_X + 215, $STAFF_ROOM_RENDER_Y + 90, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
-    If SceneZoneDebug_TryPickAsset($ASSET_CHAISE_PROF, $STAFF_ROOM_RENDER_X + 159, $STAFF_ROOM_RENDER_Y + 28, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CHAISE_PROF, $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X, $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
