@@ -319,6 +319,8 @@ Global Enum _
     $ENGINE_STATIC_CAMERA_Y, _
     $ENGINE_STATIC_PROF_X, _
     $ENGINE_STATIC_PROF_Y, _
+    $ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT, _
+    $ENGINE_STATIC_HOME_SDB_WALL_FRONT, _
     $ENGINE_MAX
 
 Global Enum _
@@ -1001,6 +1003,8 @@ Func Engine_CreateState()
     $tState[$ENGINE_STATIC_CAMERA_Y] = -100000
     $tState[$ENGINE_STATIC_PROF_X] = -100000
     $tState[$ENGINE_STATIC_PROF_Y] = -100000
+    $tState[$ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT] = -1
+    $tState[$ENGINE_STATIC_HOME_SDB_WALL_FRONT] = -1
 
     Return $tState
 EndFunc

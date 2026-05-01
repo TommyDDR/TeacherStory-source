@@ -384,12 +384,6 @@ Func Render_GetTeacherGroundSegment(ByRef $iLeftX, ByRef $iLeftY, ByRef $iRightX
     $iRightY = 2
 EndFunc
 
-Func Render_PosToIsoSortPos($iWorldX, $iWorldY, ByRef $iIsoX, ByRef $iIsoY)
-    Local $iDet = 4
-    $iIsoY = (($iWorldY * 2) - $iWorldX) / $iDet
-    $iIsoX = ($iWorldX + (2 * $iIsoY)) / 2
-EndFunc
-
 Func Render_EnsureMeetingBlockSortCache()
     If $g_bMeetingBlockSortCacheReady Then
         Return

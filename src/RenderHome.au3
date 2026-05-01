@@ -4,8 +4,8 @@ Func Render_DrawHomeToGraphics($hGraphics)
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
     Local $bReturningChair = False
-    Local $bTeacherInFrontOfCoffeeTable = Render_IsTeacherInFrontOfHomeCoffeeTable()
-    Local $bTeacherInFrontOfSdbWall = Render_IsTeacherInFrontOfHomeSdbWall()
+    Local $bDrawCoffeeTableInFrontOfTeacher = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
+    Local $bDrawSdbWallInFrontOfTeacher = Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
     Local $iComputerChairWorldX = $HOME_RENDER_X + 117
     Local $iComputerChairWorldY = $HOME_RENDER_Y + 18
 
@@ -31,17 +31,11 @@ Func Render_DrawHomeToGraphics($hGraphics)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_2, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
-    If $bTeacherInFrontOfCoffeeTable Then
+    If Not $bDrawCoffeeTableInFrontOfTeacher Then
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $HOME_RENDER_X + 93, $HOME_RENDER_Y + 51)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
 
-    If $bTeacherInFrontOfSdbWall Then
+    If Not $bDrawSdbWallInFrontOfTeacher Then
         Render_DrawHomeSdbWallToGraphics($hGraphics)
     EndIf
     
@@ -54,6 +48,12 @@ Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
 EndFunc
 
 Func Render_DrawHomeSdbWallToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $HOME_RENDER_X + 93, $HOME_RENDER_Y + 51)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_0, $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_WC_1, $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_LAVABO_0, $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
@@ -88,15 +88,15 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
     Local $bReturningChair = False
-    Local $bTeacherInFrontOfCoffeeTable = Render_IsTeacherInFrontOfHomeCoffeeTable()
-    Local $bTeacherInFrontOfSdbWall = Render_IsTeacherInFrontOfHomeSdbWall()
+    Local $bDrawCoffeeTableInFrontOfTeacher = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
+    Local $bDrawSdbWallInFrontOfTeacher = Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
     Local $iChairWorldX = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X
     Local $iChairWorldY = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetHomeShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
-    If Not $bTeacherInFrontOfCoffeeTable Then
+    If $bDrawCoffeeTableInFrontOfTeacher Then
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     EndIf
-    If Not $bTeacherInFrontOfSdbWall Then
+    If $bDrawSdbWallInFrontOfTeacher Then
         Render_DrawHomeSdbWallToGraphics($hGraphics)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_EXT_0, $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
@@ -110,11 +110,32 @@ Func Render_IsTeacherInFrontOfHomeCoffeeTable()
             $HOME_TABLE_BASSE_RENDER_X + 29, $HOME_TABLE_BASSE_RENDER_Y + 12)
 EndFunc
 
+; La pile locale home doit toujours respecter l'ordre table -> mur.
+; James peut seulement s'inserer avant la table, entre table et mur, ou
+; apres les deux. Si la table passe devant James, le mur doit aussi rester
+; devant lui, meme si son test geometrique seul dirait l'inverse.
+Func Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
+    Return Not Render_IsTeacherInFrontOfHomeCoffeeTable()
+EndFunc
+
+Func Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
+    If Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() Then
+        Return True
+    EndIf
+    Return Not Render_IsTeacherInFrontOfHomeSdbWall()
+EndFunc
+
 Func Render_IsTeacherInFrontOfHomeSdbWall()
     ScenePath_EnsureGraphsInitialized()
     Local $iNodeX = $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME][$HOME_PATH_NODE_SDB]
     Local $iNodeY = $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME][$HOME_PATH_NODE_SDB]
-    Return Render_IsTeacherInFrontOfHomeObstacle($iNodeX - 1, $iNodeY, $iNodeX + 1, $iNodeY)
+    Local $iTeacherIsoX = 0
+    Local $iTeacherIsoY = 0
+    Local $iNodeIsoX = 0
+    Local $iNodeIsoY = 0
+    Render_PosToIsoSortPos($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y], $iTeacherIsoX, $iTeacherIsoY)
+    Render_PosToIsoSortPos($iNodeX, $iNodeY, $iNodeIsoX, $iNodeIsoY)
+    Return ($iTeacherIsoY > $iNodeIsoY)
 EndFunc
 
 Func Render_IsTeacherInFrontOfHomeObstacle($iLeftX, $iLeftY, $iRightX, $iRightY)

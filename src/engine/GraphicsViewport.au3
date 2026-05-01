@@ -6,6 +6,14 @@ Func Render_WorldToScreenY($iWorldY)
     Return ($iWorldY - Render_GetSnappedCameraY()) * $WORLD_RENDER_SCALE
 EndFunc
 
+; Convertit une position monde vers les coordonnees de tri isometrique
+; utilisees par le moteur pour comparer les segments au sol.
+Func Render_PosToIsoSortPos($iWorldX, $iWorldY, ByRef $iIsoX, ByRef $iIsoY)
+    Local $iDet = 4
+    $iIsoY = (($iWorldY * 2) - $iWorldX) / $iDet
+    $iIsoX = ($iWorldX + (2 * $iIsoY)) / 2
+EndFunc
+
 Func Render_ScreenToWorldX($iScreenX)
     Return Int(($iScreenX / $WORLD_RENDER_SCALE) + Render_GetSnappedCameraX() + 0.5)
 EndFunc
