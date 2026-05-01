@@ -14,7 +14,8 @@
 Global Enum _
         $NE_MODE_NAVIGATE = 0, _
         $NE_MODE_PLACE_POINT, _
-        $NE_MODE_LINK
+        $NE_MODE_LINK, _
+        $NE_MODE_EDIT_LABEL
 
 Global Const $NE_EXPORT_PATH = "cache/scene_nodes_export.au3"
 
@@ -43,6 +44,7 @@ Global $g_bNEKeyInsertDown = False
 Global $g_bNEKeyDeleteDown = False
 Global $g_bNEKeyTabDown = False
 Global $g_bNEKeyLDown = False
+Global $g_bNEKeyNDown = False
 Global $g_bNEKeyExportDown = False         ; F9
 Global $g_bNEKeyMouseLeftDown = False
 
@@ -278,31 +280,102 @@ Func NodeEditor_CommitPlacePoint($iWorldX, $iWorldY)
     $g_iNodeEditorMode = $NE_MODE_NAVIGATE
 EndFunc
 
+;--- Mode EDIT_LABEL -------------------------------------------------------
+
+Func NodeEditor_BeginEditLabel()
+    If $g_iNodeEditorSelectedNode < 1 Then Return
+    Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
+    $g_iNodeEditorMode = $NE_MODE_EDIT_LABEL
+    EditorCommon_BeginTextEdit(ScenePath_GetNodeName($iSceneType, $g_iNodeEditorSelectedNode))
+EndFunc
+
+Func NodeEditor_CommitEditLabel()
+    If $g_iNodeEditorSelectedNode >= 1 Then
+        Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
+        ScenePath_SetNodeName($iSceneType, $g_iNodeEditorSelectedNode, EditorCommon_GetTextBuffer())
+    EndIf
+    EditorCommon_BeginTextEdit("")
+    $g_iNodeEditorMode = $NE_MODE_NAVIGATE
+EndFunc
+
 ;--- Export -----------------------------------------------------------------
+
+; Sanitise un label pour qu'il soit utilisable comme suffixe de variable AutoIt
+; (uppercase, remplace tout non-[A-Z0-9_] par _).
+Func NodeEditor_SanitizeLabel($sLabel)
+    Local $sUp = StringUpper($sLabel)
+    Local $sOut = ""
+    For $i = 1 To StringLen($sUp)
+        Local $iAsc = Asc(StringMid($sUp, $i, 1))
+        Local $bOk = (($iAsc >= 0x41 And $iAsc <= 0x5A) Or ($iAsc >= 0x30 And $iAsc <= 0x39) Or $iAsc = 0x5F)
+        $sOut &= ($bOk ? StringMid($sUp, $i, 1) : "_")
+    Next
+    Return $sOut
+EndFunc
+
+; Renvoie la reference Au3 a utiliser pour designer le node $iId dans l'export :
+; - global $<SCENE>_PATH_NODE_<LABEL> si labelise
+; - local $iNode_<id> sinon (declaree dans le bloc emis par BuildExportString)
+Func NodeEditor_GetNodeReference($iSceneType, $iId)
+    Local $sLabel = ScenePath_GetNodeName($iSceneType, $iId)
+    If $sLabel = "" Then
+        Return "$iNode_" & $iId
+    EndIf
+    Return "$" & NodeEditor_GetSceneName($iSceneType) & "_PATH_NODE_" & NodeEditor_SanitizeLabel($sLabel)
+EndFunc
 
 Func NodeEditor_BuildExportString($iSceneType)
     Local $iCapacity = ScenePath_GetCapacity()
     Local $sScene = NodeEditor_GetSceneTypeConst($iSceneType)
     Local $sOut = "; === " & NodeEditor_GetSceneName($iSceneType) & " === (NodeEditor F8 export)" & @CRLF
+    $sOut &= "; Les nodes labelises requierent une declaration globale" & @CRLF
+    $sOut &= ";   Global $" & NodeEditor_GetSceneName($iSceneType) & "_PATH_NODE_<LABEL> = 0" & @CRLF
+    $sOut &= "; hors de cette fonction. Les anonymes restent locaux." & @CRLF
+    $sOut &= @CRLF
 
+    ; Pass 1 : collecte des (lhs, rhs) et calcul de la largeur max du lhs pour
+    ; aligner les "=" sur toutes les lignes.
+    Local $aLhs[0]
+    Local $aRhs[0]
+    Local $iMaxLhs = 0
     For $i = 1 To $iCapacity
         If Not NodeEditor_IsNodeOccupied($iSceneType, $i) Then ContinueLoop
         Local $iX = $g_aScenePathNodeWorldX[$iSceneType][$i]
         Local $iY = $g_aScenePathNodeWorldY[$iSceneType][$i]
         Local $iType = $g_aScenePathNodeType[$iSceneType][$i]
+        Local $sLabel = ScenePath_GetNodeName($iSceneType, $i)
+        Local $sLabelArg = '"' & NodeEditor_SanitizeLabel($sLabel) & '"'
         Local $sTypeArg = NodeEditor_GetTypeConst($iType)
-        If $sTypeArg = "" Then
-            $sOut &= "ScenePath_SetNode(" & $sScene & ", " & $i & ", " & $iX & ", " & $iY & ")" & @CRLF
+        Local $sLhs
+        If $sLabel = "" Then
+            $sLhs = "Local $iNode_" & $i
         Else
-            $sOut &= "ScenePath_SetNode(" & $sScene & ", " & $i & ", " & $iX & ", " & $iY & ", " & $sTypeArg & ")" & @CRLF
+            $sLhs = "$" & NodeEditor_GetSceneName($iSceneType) & "_PATH_NODE_" & NodeEditor_SanitizeLabel($sLabel)
         EndIf
+        Local $sCall = "ScenePath_AddNamedNode(" & $sScene & ", " & $iX & ", " & $iY & ", " & $sLabelArg
+        If $sTypeArg <> "" Then $sCall &= ", " & $sTypeArg
+        $sCall &= ")"
+
+        Local $iCount = UBound($aLhs)
+        ReDim $aLhs[$iCount + 1]
+        ReDim $aRhs[$iCount + 1]
+        $aLhs[$iCount] = $sLhs
+        $aRhs[$iCount] = $sCall
+        If StringLen($sLhs) > $iMaxLhs Then $iMaxLhs = StringLen($sLhs)
+    Next
+
+    ; Pass 2 : emission avec lhs left-justified sur $iMaxLhs caracteres pour
+    ; aligner les "=" verticalement.
+    Local $sFmt = "%-" & $iMaxLhs & "s = %s" & @CRLF
+    For $i = 0 To UBound($aLhs) - 1
+        $sOut &= StringFormat($sFmt, $aLhs[$i], $aRhs[$i])
     Next
 
     $sOut &= @CRLF
     For $i = 1 To $iCapacity
         For $j = $i + 1 To $iCapacity
             If $g_aScenePathLinks[$iSceneType][$i][$j] = 0 Then ContinueLoop
-            $sOut &= "ScenePath_AddLink(" & $sScene & ", " & $i & ", " & $j & ")" & @CRLF
+            $sOut &= "ScenePath_AddLink(" & $sScene & ", " & NodeEditor_GetNodeReference($iSceneType, $i) & ", " & NodeEditor_GetNodeReference($iSceneType, $j) & ")" & @CRLF
         Next
     Next
 
@@ -343,6 +416,19 @@ Func NodeEditor_HandleKeyboard()
 
     Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
     Local $bEscEdge = EditorCommon_DetectEscEdge()
+
+    ; Mode EDIT_LABEL : delegue la saisie texte a EditorCommon. Reagit
+    ; uniquement au statut de retour (commit / cancel) et bloque le reste
+    ; des raccourcis pour eviter la collision avec les lettres saisies.
+    If $g_iNodeEditorMode = $NE_MODE_EDIT_LABEL Then
+        Local $iStatus = EditorCommon_HandleTextInput($bEscEdge)
+        If $iStatus = $EDITOR_INPUT_COMMITTED Then
+            NodeEditor_CommitEditLabel()
+        ElseIf $iStatus = $EDITOR_INPUT_CANCELLED Then
+            $g_iNodeEditorMode = $NE_MODE_NAVIGATE
+        EndIf
+        Return True
+    EndIf
 
     Local $bH = _IsPressed("48")
     If $bH And Not $g_bNEKeyHDown Then
@@ -424,6 +510,12 @@ Func NodeEditor_HandleKeyboard()
         EndIf
     EndIf
     $g_bNEKeyLDown = $bL
+
+    Local $bN = _IsPressed("4E")
+    If $bN And Not $g_bNEKeyNDown And $g_iNodeEditorSelectedNode >= 1 Then
+        NodeEditor_BeginEditLabel()
+    EndIf
+    $g_bNEKeyNDown = $bN
 
     Local $bF9 = _IsPressed("78")
     If $bF9 And Not $g_bNEKeyExportDown Then
@@ -532,6 +624,8 @@ Func NodeEditor_GetModeName()
             Return "PLACE POINT"
         Case $NE_MODE_LINK
             Return "LINK"
+        Case $NE_MODE_EDIT_LABEL
+            Return "EDIT LABEL"
     EndSwitch
     Return ""
 EndFunc
@@ -686,14 +780,20 @@ Func NodeEditor_DrawEditPanel($hGraphics)
     Local $iWY = $g_aScenePathNodeWorldY[$iSceneType][$iSel]
     Local $iType = $g_aScenePathNodeType[$iSceneType][$iSel]
 
+    Local $sLabel = ScenePath_GetNodeName($iSceneType, $iSel)
+    Local $sLabelDisplay = ($sLabel = "" ? "(sans nom)" : $sLabel)
+
     EditorCommon_DrawText($hGraphics, "node #" & $iSel & "  type=" & NodeEditor_GetTypeName($iType) & " (Tab pour cycler)", $iX + 4, $iY + 2)
     EditorCommon_DrawText($hGraphics, "x=" & $iWX & "  y=" & $iWY & "  (Enter pour deplacer)", $iX + 4, $iY + 14)
-    EditorCommon_DrawText($hGraphics, "voisins : " & NodeEditor_BuildNeighborList($iSceneType, $iSel), $iX + 4, $iY + 26)
+    EditorCommon_DrawText($hGraphics, "label : " & $sLabelDisplay & "  (N pour editer)", $iX + 4, $iY + 26)
+    EditorCommon_DrawText($hGraphics, "voisins : " & NodeEditor_BuildNeighborList($iSceneType, $iSel), $iX + 4, $iY + 38)
 
     If $g_iNodeEditorMode = $NE_MODE_PLACE_POINT Then
-        EditorCommon_DrawText($hGraphics, "clic dans la scene pour repositionner", $iX + 4, $iY + 42, $EDITOR_BADGE_COLOR)
+        EditorCommon_DrawText($hGraphics, "clic dans la scene pour repositionner", $iX + 4, $iY + 54, $EDITOR_BADGE_COLOR)
     ElseIf $g_iNodeEditorMode = $NE_MODE_LINK Then
-        EditorCommon_DrawText($hGraphics, "clic sur un autre node pour toggle le lien (L pour sortir)", $iX + 4, $iY + 42, $EDITOR_BADGE_COLOR)
+        EditorCommon_DrawText($hGraphics, "clic sur un autre node pour toggle le lien (L pour sortir)", $iX + 4, $iY + 54, $EDITOR_BADGE_COLOR)
+    ElseIf $g_iNodeEditorMode = $NE_MODE_EDIT_LABEL Then
+        EditorCommon_DrawText($hGraphics, "saisie label : " & EditorCommon_GetTextBuffer() & "_", $iX + 4, $iY + 54, $EDITOR_BADGE_COLOR)
     Else
         If $g_sNodeEditorStatus <> "" Then
             EditorCommon_DrawText($hGraphics, $g_sNodeEditorStatus, $iX + 4, $iY + 54, $EDITOR_BADGE_COLOR)
@@ -707,7 +807,7 @@ Func NodeEditor_DrawHelpPanel($hGraphics)
     Local $iY = $EDITOR_PANEL_PAD
     Local $iW = $EDITOR_PANEL_RIGHT_W
 
-    Local $aRows[11][2] = [ _
+    Local $aRows[12][2] = [ _
             ["F8",         "toggle editeur"], _
             ["H",          "toggle aide"], _
             ["Up/Down",    "selection node"], _
@@ -716,6 +816,7 @@ Func NodeEditor_DrawHelpPanel($hGraphics)
             ["Tab",        "cycler type"], _
             ["Enter",      "deplacer (clic souris)"], _
             ["L",          "mode LINK (clic = toggle)"], _
+            ["N",          "editer label (saisie texte)"], _
             ["²",          "annuler sous-mode"], _
             ["F9",         "export Au3"], _
             ["",           "Clic node = selection"] _
