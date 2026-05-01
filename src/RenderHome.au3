@@ -29,7 +29,7 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_1, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_0, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_2, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
     If $bTeacherInFrontOfCoffeeTable Then
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)

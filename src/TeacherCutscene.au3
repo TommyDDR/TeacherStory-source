@@ -119,9 +119,12 @@ Global $g_iTeacherCutsceneHopDurationMs = 0
 Global $g_hTeacherCutsceneHopTimer = 0
 
 ; Override du sprite James : asset_id non zero remplace le rendu spritesheet
-; par l'asset donne (centre sur la position du sprite). Persiste entre les
-; steps jusqu'au prochain TCS_SPRITE_OVERRIDE 0 ou Stop.
+; par l'asset donne (centre sur la position du sprite). Un offset XY optionnel
+; peut etre porte par le step. Persiste jusqu'au prochain TCS_SPRITE_OVERRIDE
+; 0 ou Stop.
 Global $g_iTeacherCutsceneSpriteOverrideAsset = 0
+Global $g_iTeacherCutsceneSpriteOverrideOffsetX = 0
+Global $g_iTeacherCutsceneSpriteOverrideOffsetY = 0
 
 ; Etat du fade de scene complet (overlay opaque par dessus la game view).
 ; Persiste entre les steps : OUT laisse l'overlay opaque jusqu'au prochain IN.
@@ -181,6 +184,8 @@ Func TeacherCutscene_Stop()
     $g_iTeacherCutsceneHopDurationMs = 0
     $g_hTeacherCutsceneHopTimer = 0
     $g_iTeacherCutsceneSpriteOverrideAsset = 0
+    $g_iTeacherCutsceneSpriteOverrideOffsetX = 0
+    $g_iTeacherCutsceneSpriteOverrideOffsetY = 0
     ; $g_fTeacherCutsceneSceneFadeAlpha N'EST PAS reset ici : il persiste entre
     ; cutscenes pour permettre une fade out -> transition de scene -> fade in
     ; orchestree sur deux cutscenes successives sans cut brusque entre les deux.
@@ -225,6 +230,12 @@ EndFunc
 ; Renvoie l'asset_id qui remplace le sprite James, ou 0 si pas d'override.
 Func TeacherCutscene_GetSpriteOverrideAsset()
     Return $g_iTeacherCutsceneSpriteOverrideAsset
+EndFunc
+
+; Renvoie l'offset XY a appliquer au sprite override de James.
+Func TeacherCutscene_GetSpriteOverrideOffset(ByRef $iOffsetX, ByRef $iOffsetY)
+    $iOffsetX = $g_iTeacherCutsceneSpriteOverrideOffsetX
+    $iOffsetY = $g_iTeacherCutsceneSpriteOverrideOffsetY
 EndFunc
 
 ; Renvoie True + (alpha 0..1, color RGB) si un fade de scene est actif (alpha > 0),
@@ -507,8 +518,16 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_SPRITE_OVERRIDE
             ; Remplace le rendu spritesheet de James par un asset statique.
-            ; col 1 = asset_id (0 pour retablir le rendu normal). Persistant.
+            ; col 1 = asset_id (0 pour retablir le rendu normal)
+            ; col 2 = offset_x, col 3 = offset_y. Persistant.
             $g_iTeacherCutsceneSpriteOverrideAsset = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            If $g_iTeacherCutsceneSpriteOverrideAsset = 0 Then
+                $g_iTeacherCutsceneSpriteOverrideOffsetX = 0
+                $g_iTeacherCutsceneSpriteOverrideOffsetY = 0
+            Else
+                $g_iTeacherCutsceneSpriteOverrideOffsetX = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+                $g_iTeacherCutsceneSpriteOverrideOffsetY = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            EndIf
 
         Case $TCS_SCENE_FADE
             ; Fade de la game view entiere vers (ou depuis) une couleur opaque.

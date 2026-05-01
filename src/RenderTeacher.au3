@@ -266,8 +266,8 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
     Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
 
-    ; Sprite override : asset statique a la place du spritesheet (cas
-    ; cinematique go_to_bed, james dort). Centre sur l'origine du sprite.
+    ; Sprite override : asset statique a la place du spritesheet, centre sur
+    ; l'origine du sprite puis ajuste par l'offset eventuel de cutscene.
     Local $iOverrideAsset = TeacherCutscene_GetSpriteOverrideAsset()
     If $iOverrideAsset > 0 And $g_aAssets[$iOverrideAsset] <> 0 Then
         Local $iOverrideW = Render_GetAssetWidth($iOverrideAsset)
@@ -276,6 +276,11 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         Local $iOverrideDstH = Render_ScaledSize($iOverrideH)
         Local $iOverrideDstX = $iDstX + Render_ScaledOffset(Int(($JAMES_FRAME_WIDTH - $iOverrideW) / 2))
         Local $iOverrideDstY = $iDstY + Render_ScaledOffset($JAMES_FRAME_HEIGHT - $iOverrideH)
+        Local $iOverrideOffsetX = 0
+        Local $iOverrideOffsetY = 0
+        TeacherCutscene_GetSpriteOverrideOffset($iOverrideOffsetX, $iOverrideOffsetY)
+        $iOverrideDstX += Render_ScaledOffset($iOverrideOffsetX)
+        $iOverrideDstY += Render_ScaledOffset($iOverrideOffsetY)
         If $fAlpha >= 0.995 Then
             _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iOverrideAsset], $iOverrideDstX, $iOverrideDstY, $iOverrideDstW, $iOverrideDstH)
         Else

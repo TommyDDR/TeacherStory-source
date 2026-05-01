@@ -338,15 +338,16 @@ Global Const $HOME_GO_TO_BED_DORT_1_MS = 100
 Global Const $HOME_GO_TO_BED_FADE_COLOR = 0x2B1E41
 
 Func Home_StartGoToBedCutscene()
-    Local $aSteps[10][$TCS_COLS] = [ _
+    Local $aSteps[11][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE,        $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
             [$TCS_HOP,              $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
             [$TCS_MOVE_NODE,        $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
             [$TCS_FACE,             1, 1, 0, 0, 0], _
-            [$TCS_ANIM,             $JAMES_ANIM_SIT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _
-            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_1, 0, 0, 0, 0], _
+            [$TCS_ANIM,             $JAMES_ANIM_SIT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS + 2000, 1, 0], _
+            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_1, 11, -9, 0, 0], _
             [$TCS_WAIT,             $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
-            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_2, 0, 0, 0, 0], _
+            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_2, 11, -9, 0, 0], _
+            [$TCS_WAIT,             1000, 0, 0, 0, 0], _
             [$TCS_SCENE_FADE,       $TCS_FADE_OUT, $HOME_GO_TO_BED_FADE_MS, $HOME_GO_TO_BED_FADE_COLOR, 0, 0], _
             [$TCS_END,              0, 0, 0, 0, 0] _
             ]

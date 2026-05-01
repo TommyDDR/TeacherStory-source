@@ -389,7 +389,7 @@ Func CutsceneEditor_GetParamSlotCount($iType)
         Case $TCS_HOP
             Return 3   ; "height" + "ms" + "sync"
         Case $TCS_SPRITE_OVERRIDE
-            Return 1   ; "asset" (id, 0 = clear)
+            Return 3   ; "asset" + "offset_x" + "offset_y"
         Case $TCS_SCENE_FADE
             Return 3   ; "direction" + "ms" + "rgb"
     EndSwitch
@@ -664,6 +664,14 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $sName = "asset"
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "offset_x"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "offset_y"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
             EndIf
         Case $TCS_SCENE_FADE
             If $iSlot = 0 Then
@@ -773,7 +781,7 @@ Func CutsceneEditor_GetStepSummary($iIndex)
         Case $TCS_SPRITE_OVERRIDE
             Local $iAsset = Int($g_aCutsceneEditorSteps[$iIndex][1])
             If $iAsset = 0 Then Return $sName & " (clear)"
-            Return $sName & " #" & $iAsset
+            Return $sName & " #" & $iAsset & " (" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][3]) & ")"
         Case $TCS_SCENE_FADE
             Local $sDir = "out"
             If Int($g_aCutsceneEditorSteps[$iIndex][1]) <> 0 Then $sDir = "in"
