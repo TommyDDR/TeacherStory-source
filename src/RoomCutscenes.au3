@@ -1,5 +1,8 @@
 #include-once
 
+Global Const $GO_TO_BED_FADE_MS = 800
+Global Const $GO_TO_BED_FADE_COLOR = 0x2B1E41
+
 ; Cinematiques scriptees pour les actions de scene "room" (staff_room et
 ; home). Chaque action publique remplace l'ancienne logique deroulante codee
 ; dans Teacher_UpdateSpecialAnimation par un appel a TeacherCutscene_Start
@@ -299,7 +302,7 @@ Func StaffRoom_StartGoToClassCutscene()
     Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
     Local $iThrowDoorOpenMs = $iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS
 
-    Local $aSteps[14][$TCS_COLS] = [ _
+    Local $aSteps[15][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
@@ -312,7 +315,7 @@ Func StaffRoom_StartGoToClassCutscene()
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $TEACHER_GO_TO_CLASS_FADE_OUT_MS, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 0, 0, 0, 0], _
-            [$TCS_WAIT, $TEACHER_GO_TO_CLASS_DOOR_CLOSE_WAIT_MS, 0, 0, 0, 0], _
+            [$TCS_SCENE_FADE,       $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     TeacherCutscene_Start($aSteps, "StaffRoom_OnGoToClassEnd")
@@ -330,12 +333,10 @@ EndFunc
 ; James est remplace par James_dort-1 (100ms) puis James_dort-2 (persistant
 ; jusqu'a la fin du fade). Fade scene-wide vers 0x2B1E41 puis transition
 ; vers la scene school.
-Global Const $HOME_GO_TO_BED_FADE_MS = 800
 Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
 Global Const $HOME_GO_TO_BED_HOP_MS = 250
 Global Const $HOME_GO_TO_BED_SIT_BED_MS = 500
 Global Const $HOME_GO_TO_BED_DORT_1_MS = 100
-Global Const $HOME_GO_TO_BED_FADE_COLOR = 0x2B1E41
 
 Func Home_StartGoToBedCutscene()
     Local $aSteps[11][$TCS_COLS] = [ _
@@ -348,7 +349,7 @@ Func Home_StartGoToBedCutscene()
             [$TCS_WAIT,             $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
             [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_2, 17, -9, 0, 0], _
             [$TCS_WAIT,             1000, 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE,       $TCS_FADE_OUT, $HOME_GO_TO_BED_FADE_MS, $HOME_GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_SCENE_FADE,       $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
             [$TCS_END,              0, 0, 0, 0, 0] _
             ]
     TeacherCutscene_Start($aSteps, "Home_OnGoToBedEnd")
