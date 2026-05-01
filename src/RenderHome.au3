@@ -68,3 +68,59 @@ Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
 
     Return Teacher_StartRestAction()
 EndFunc
+
+Func Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY)
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+
+    ; Hitbox sur le bureau (chair + desk + paper) en home : bornes alignees
+    ; sur les assets dessines dans Render_DrawHomeToGraphics.
+    Local $iDeskWorldX = $HOME_RENDER_X + 93
+    Local $iDeskWorldY = $HOME_RENDER_Y + 51
+    Local $iScreenX = Render_WorldToScreenX($iDeskWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iDeskWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_DESK_FLIP))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_DESK_FLIP))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartCorrectCopiesAction()
+EndFunc
+
+Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+
+    Local $iOrdiWorldX = $HOME_RENDER_X + 124
+    Local $iOrdiWorldY = $HOME_RENDER_Y + 8
+    Local $iScreenX = Render_WorldToScreenX($iOrdiWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iOrdiWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_ORDI))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_ORDI))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartShareExperienceAction()
+EndFunc
+
+Func Scene_HandleHomeBedClick($iMouseX, $iMouseY)
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+
+    Local $iBedWorldX = $HOME_RENDER_X + 41
+    Local $iBedWorldY = $HOME_RENDER_Y - 7
+    Local $iScreenX = Render_WorldToScreenX($iBedWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iBedWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_LIT_0))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_LIT_0))
+    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+        Return False
+    EndIf
+
+    Return Teacher_StartGoToBedAction()
+EndFunc

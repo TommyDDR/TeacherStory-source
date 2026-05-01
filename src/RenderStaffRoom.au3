@@ -136,8 +136,11 @@ Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
     Return Teacher_StartShareExperienceAction()
 EndFunc
 
-Func Scene_HandleStaffRoomGoToClassButtonClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
+; Click handler partage entre staff_room et home : meme bouton "Aller en
+; cours" / "Aller au lit", meme hitbox, meme dispatcher Teacher_StartGoToClassAction
+; (qui route vers staff GO_TO_CLASS ou home GO_TO_BED selon la scene active).
+Func Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY)
+    If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
         Return False
     EndIf
 
@@ -152,14 +155,34 @@ Func Scene_HandleStaffRoomGoToClassButtonClick($iMouseX, $iMouseY)
     Return Teacher_StartGoToClassAction()
 EndFunc
 
-Func Render_DrawStaffRoomChrono()
-    If Not Scene_IsStaffRoom() Then
+; Chrono + bouton "Aller en cours" (staff_room) / "Aller au lit" (home),
+; affiches quand le compteur de tours arrive a 0. Code mutualise entre les
+; deux scenes : le flag $SCENE_STAFF_ROOM_GO_TO_CLASS_USED sert pour les
+; deux (set par Teacher_StartGoToClassAction et Teacher_StartGoToBedAction).
+;
+; Affichage gate sur :
+;  - Teacher_HasSpecialAnimation : tant qu'une cinematique special anim
+;    (REST/CORRECT/SHARE/GO_TO_CLASS) est en cours, le chrono reste cache
+;  - le sablier (lerp de $g_fHudDisplayedTurnElapsed) doit avoir rattrape
+;    le compteur reel : evite que le chrono apparaisse pendant que le
+;    sablier est encore en train de drainer son animation visuelle
+Func Render_DrawRoomChrono()
+    If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
         Return
     EndIf
     If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
         Return
     EndIf
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+        Return
+    EndIf
+    If Teacher_HasSpecialAnimation() Then
+        Return
+    EndIf
+    ; Sync avec le sablier HUD : on attend que le lerp visuel ait rejoint
+    ; la cible. La marge de 0.05 correspond au seuil de snap dans
+    ; Hud_UpdateDisplayedResources (settle a 0.02 + tolerance).
+    If Abs($g_fHudDisplayedTurnElapsed - $g_tScene[$SCENE_TURN_ELAPSED]) > 0.05 Then
         Return
     EndIf
     If $g_aAssets[$ASSET_HUD_CHRONO] = 0 Or $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = 0 Then
@@ -175,7 +198,7 @@ Func Render_DrawStaffRoomChrono()
     Local $iButtonX = Render_ScaledOffset(2)
     Local $iButtonY = Render_ScaledOffset(2)
     Local $iY = $iButtonY + $iButtonHeight
-    Local $sTime = StaffRoom_FormatRemainingTime()
+    Local $sTime = Room_FormatRemainingTime()
     Local $sButtonText = "Aller en cours"
     Local $iButtonTextSize = 2
     Local $aButtonTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextSize)
@@ -220,8 +243,8 @@ Func Render_DrawStaffRoomChrono()
         Render_DrawSmallTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextX, $iButtonTextY, $iButtonTextSize, BitOR(BitShift($iAlphaByte, -24), 0x00FFFFFF), $iButtonTextWidth, $iButtonTextHeight)
     EndIf
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_CHRONO], $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
-    Render_EnsureStaffRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
-    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hStaffRoomChronoTextBitmap, $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
+    Render_EnsureRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hRoomChronoTextBitmap, $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
 EndFunc
 
 Func Render_DrawStaffRoomToGraphics($hGraphics)

@@ -204,10 +204,11 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[22] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+    Local $aTypes[25] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_MOVE_TO, $TCS_MOVE_REL, _
             $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_TELEPORT, _
             $TCS_FLOAT_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
             $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
+            $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_SCENE_FADE, _
             $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_END]
     Local $iCurrent = Int($g_aCutsceneEditorSteps[$iIndex][0])
     Local $iIdx = 0
@@ -336,6 +337,12 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "BURST_AT"
         Case $TCS_SHOCKWAVE
             Return "SHOCKWAVE"
+        Case $TCS_HOP
+            Return "HOP"
+        Case $TCS_SPRITE_OVERRIDE
+            Return "SPRITE_OVERRIDE"
+        Case $TCS_SCENE_FADE
+            Return "SCENE_FADE"
     EndSwitch
     Return "?"
 EndFunc
@@ -379,6 +386,12 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 4   ; "anchor" + "rgb" + "x_or_scene" + "y_or_node"
         Case $TCS_SHOCKWAVE
             Return 3   ; "anchor" + "x_or_scene" + "y_or_node"
+        Case $TCS_HOP
+            Return 3   ; "height" + "ms" + "sync"
+        Case $TCS_SPRITE_OVERRIDE
+            Return 1   ; "asset" (id, 0 = clear)
+        Case $TCS_SCENE_FADE
+            Return 3   ; "direction" + "ms" + "rgb"
     EndSwitch
     Return 0
 EndFunc
@@ -632,6 +645,40 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 3
             EndIf
+        Case $TCS_HOP
+            If $iSlot = 0 Then
+                $sName = "height"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "ms"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "sync"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 3
+            EndIf
+        Case $TCS_SPRITE_OVERRIDE
+            If $iSlot = 0 Then
+                $sName = "asset"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 1
+            EndIf
+        Case $TCS_SCENE_FADE
+            If $iSlot = 0 Then
+                $sName = "direction"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "ms"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "rgb"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            EndIf
     EndSwitch
 EndFunc
 
@@ -719,6 +766,18 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Return $sName & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][2]), 6) & " (" & Int($g_aCutsceneEditorSteps[$iIndex][3]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][4]) & ")"
         Case $TCS_SHOCKWAVE
             Return $sName & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " (" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][3]) & ")"
+        Case $TCS_HOP
+            Local $sSync = ""
+            If Int($g_aCutsceneEditorSteps[$iIndex][3]) <> 0 Then $sSync = " sync"
+            Return $sName & " h=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " " & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "ms" & $sSync
+        Case $TCS_SPRITE_OVERRIDE
+            Local $iAsset = Int($g_aCutsceneEditorSteps[$iIndex][1])
+            If $iAsset = 0 Then Return $sName & " (clear)"
+            Return $sName & " #" & $iAsset
+        Case $TCS_SCENE_FADE
+            Local $sDir = "out"
+            If Int($g_aCutsceneEditorSteps[$iIndex][1]) <> 0 Then $sDir = "in"
+            Return $sName & " " & $sDir & " " & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "ms 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][3]), 6)
     EndSwitch
     Return $sName
 EndFunc
@@ -803,6 +862,12 @@ Func CutsceneEditor_FormatTypeConst($iType)
             Return "$TCS_BURST_AT"
         Case $TCS_SHOCKWAVE
             Return "$TCS_SHOCKWAVE"
+        Case $TCS_HOP
+            Return "$TCS_HOP"
+        Case $TCS_SPRITE_OVERRIDE
+            Return "$TCS_SPRITE_OVERRIDE"
+        Case $TCS_SCENE_FADE
+            Return "$TCS_SCENE_FADE"
     EndSwitch
     Return String($iType)
 EndFunc
@@ -846,6 +911,8 @@ Func CutsceneEditor_FormatColumnValue($iIndex, $iCol)
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
         Case $TCS_SET_FLAG
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
+        Case $TCS_SCENE_FADE
+            If $iCol = 3 Then Return "0x" & Hex(Int($vRaw), 6)
     EndSwitch
     Return String(Int($vRaw))
 EndFunc

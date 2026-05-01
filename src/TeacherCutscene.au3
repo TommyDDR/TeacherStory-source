@@ -32,7 +32,10 @@ Global Enum _
         $TCS_SET_FLAG, _
         $TCS_MOVE_NODE, _
         $TCS_BURST_AT, _
-        $TCS_SHOCKWAVE
+        $TCS_SHOCKWAVE, _
+        $TCS_HOP, _
+        $TCS_SPRITE_OVERRIDE, _
+        $TCS_SCENE_FADE
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
@@ -109,6 +112,26 @@ Global $g_iTeacherCutsceneFadeDirection = $TCS_FADE_OUT
 Global $g_iTeacherCutsceneFadeDurationMs = 0
 Global $g_hTeacherCutsceneFadeTimer = 0
 
+; Etat du HOP en cours (saut sur place vertical, courbe sin). Le offset
+; Y applique au sprite varie de 0 a -height puis revient a 0 sur la duree.
+Global $g_iTeacherCutsceneHopHeight = 0
+Global $g_iTeacherCutsceneHopDurationMs = 0
+Global $g_hTeacherCutsceneHopTimer = 0
+
+; Override du sprite James : asset_id non zero remplace le rendu spritesheet
+; par l'asset donne (centre sur la position du sprite). Persiste entre les
+; steps jusqu'au prochain TCS_SPRITE_OVERRIDE 0 ou Stop.
+Global $g_iTeacherCutsceneSpriteOverrideAsset = 0
+
+; Etat du fade de scene complet (overlay opaque par dessus la game view).
+; Persiste entre les steps : OUT laisse l'overlay opaque jusqu'au prochain IN.
+; Alpha 1.0 = overlay totalement opaque, 0.0 = transparent (invisible).
+Global $g_fTeacherCutsceneSceneFadeAlpha = 0.0
+Global $g_iTeacherCutsceneSceneFadeColor = 0x000000
+Global $g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_OUT
+Global $g_iTeacherCutsceneSceneFadeDurationMs = 0
+Global $g_hTeacherCutsceneSceneFadeTimer = 0
+
 Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
 EndFunc
@@ -154,6 +177,15 @@ Func TeacherCutscene_Stop()
     $g_fTeacherCutsceneCharAlpha = 1.0
     $g_hTeacherCutsceneFadeTimer = 0
     $g_iTeacherCutsceneFadeDurationMs = 0
+    $g_iTeacherCutsceneHopHeight = 0
+    $g_iTeacherCutsceneHopDurationMs = 0
+    $g_hTeacherCutsceneHopTimer = 0
+    $g_iTeacherCutsceneSpriteOverrideAsset = 0
+    ; $g_fTeacherCutsceneSceneFadeAlpha N'EST PAS reset ici : il persiste entre
+    ; cutscenes pour permettre une fade out -> transition de scene -> fade in
+    ; orchestree sur deux cutscenes successives sans cut brusque entre les deux.
+    $g_hTeacherCutsceneSceneFadeTimer = 0
+    $g_iTeacherCutsceneSceneFadeDurationMs = 0
     ScenePath_ClearCurrentPath()
 EndFunc
 
@@ -177,6 +209,30 @@ EndFunc
 ; fade actif. Renvoie 1.0 si aucun fade en cours.
 Func TeacherCutscene_GetCharAlpha()
     Return $g_fTeacherCutsceneCharAlpha
+EndFunc
+
+; Renvoie l'offset Y du HOP en cours (negatif = vers le haut). Courbe sin(pi * t/duration)
+; * height : 0 a t=0, -height a mi-parcours, 0 a la fin. Renvoie 0 si pas de hop actif.
+Func TeacherCutscene_GetHopOffsetY()
+    If $g_hTeacherCutsceneHopTimer = 0 Then Return 0
+    If $g_iTeacherCutsceneHopDurationMs <= 0 Then Return 0
+    Local $iElapsed = TimerDiff($g_hTeacherCutsceneHopTimer)
+    If $iElapsed >= $g_iTeacherCutsceneHopDurationMs Then Return 0
+    Local $fT = $iElapsed / $g_iTeacherCutsceneHopDurationMs
+    Return -Round(Sin(3.14159265 * $fT) * $g_iTeacherCutsceneHopHeight)
+EndFunc
+
+; Renvoie l'asset_id qui remplace le sprite James, ou 0 si pas d'override.
+Func TeacherCutscene_GetSpriteOverrideAsset()
+    Return $g_iTeacherCutsceneSpriteOverrideAsset
+EndFunc
+
+; Renvoie True + (alpha 0..1, color RGB) si un fade de scene est actif (alpha > 0),
+; permettant au rendu d'appliquer un overlay opaque sur la game view.
+Func TeacherCutscene_GetSceneFadeOverlay(ByRef $fAlpha, ByRef $iColor)
+    $fAlpha = $g_fTeacherCutsceneSceneFadeAlpha
+    $iColor = $g_iTeacherCutsceneSceneFadeColor
+    Return ($fAlpha > 0.0)
 EndFunc
 
 ; Lit la col 4 d'un step MOVE_* et configure le multiplicateur de vitesse.
@@ -441,6 +497,32 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             If TeacherCutscene_GetShockwaveWorldPoint($iAnchor, Int($g_aTeacherCutsceneSteps[$iIdx][2]), Int($g_aTeacherCutsceneSteps[$iIdx][3]), $iWorldX, $iWorldY) Then
                 Shockwaves_SpawnPillGroundWave($iWorldX, $iWorldY)
             EndIf
+
+        Case $TCS_HOP
+            ; Saut sur place vertical (offset Y deterministe en sin sur la duree).
+            ; col 1 = height_px, col 2 = duration_ms, col 3 = sync.
+            $g_iTeacherCutsceneHopHeight = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneHopDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_hTeacherCutsceneHopTimer = TimerInit()
+
+        Case $TCS_SPRITE_OVERRIDE
+            ; Remplace le rendu spritesheet de James par un asset statique.
+            ; col 1 = asset_id (0 pour retablir le rendu normal). Persistant.
+            $g_iTeacherCutsceneSpriteOverrideAsset = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+
+        Case $TCS_SCENE_FADE
+            ; Fade de la game view entiere vers (ou depuis) une couleur opaque.
+            ; col 1 = direction (FADE_OUT/IN), col 2 = duration_ms, col 3 = color RGB.
+            $g_iTeacherCutsceneSceneFadeDirection = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneSceneFadeDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_iTeacherCutsceneSceneFadeColor = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            $g_hTeacherCutsceneSceneFadeTimer = TimerInit()
+            ; alpha de depart selon la direction.
+            If $g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_IN Then
+                $g_fTeacherCutsceneSceneFadeAlpha = 1.0
+            Else
+                $g_fTeacherCutsceneSceneFadeAlpha = 0.0
+            EndIf
     EndSwitch
 EndFunc
 
@@ -540,8 +622,43 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             EndIf
             Return False
 
+        Case $TCS_HOP
+            Local $bSync = (Int($g_aTeacherCutsceneSteps[$iIdx][3]) <> 0)
+            If Not $bSync Then Return True
+            Local $iDuration = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            If $iDuration <= 0 Then Return True
+            Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= $iDuration)
+
+        Case $TCS_SCENE_FADE
+            Local $iDuration = $g_iTeacherCutsceneSceneFadeDurationMs
+            If $iDuration <= 0 Then
+                ; Pas de duree : applique la valeur finale immediatement.
+                If $g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_IN Then
+                    $g_fTeacherCutsceneSceneFadeAlpha = 0.0
+                Else
+                    $g_fTeacherCutsceneSceneFadeAlpha = 1.0
+                EndIf
+                Return True
+            EndIf
+            Local $iElapsed = TimerDiff($g_hTeacherCutsceneStepTimer)
+            Local $fRatio = $iElapsed / $iDuration
+            If $fRatio >= 1 Then
+                If $g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_IN Then
+                    $g_fTeacherCutsceneSceneFadeAlpha = 0.0
+                Else
+                    $g_fTeacherCutsceneSceneFadeAlpha = 1.0
+                EndIf
+                Return True
+            EndIf
+            If $g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_IN Then
+                $g_fTeacherCutsceneSceneFadeAlpha = 1.0 - $fRatio
+            Else
+                $g_fTeacherCutsceneSceneFadeAlpha = $fRatio
+            EndIf
+            Return False
+
         Case Else
-            ; FACE / ANIM / FLOAT_TEXT / BURST / HP_DELTA : effets instantanes.
+            ; FACE / ANIM / FLOAT_TEXT / BURST / HP_DELTA / SPRITE_OVERRIDE : instantanes.
             Return True
     EndSwitch
 EndFunc
@@ -567,6 +684,24 @@ EndFunc
 ; dessus le HUD.
 Func TeacherCutscene_DrawOverlays($hGraphics)
     If $hGraphics = 0 Then Return
+
+    ; Overlay de fade scene-wide (couvre la totalite de la zone logique :
+    ; game view + HUD). Dessine en premier pour que SAY/SPLASH/editeurs
+    ; restent au-dessus si jamais ils sont actifs en parallele.
+    Local $fSceneFadeAlpha = 0.0
+    Local $iSceneFadeColor = 0
+    If TeacherCutscene_GetSceneFadeOverlay($fSceneFadeAlpha, $iSceneFadeColor) Then
+        Local $iAlphaByte = Int($fSceneFadeAlpha * 255)
+        If $iAlphaByte > 255 Then $iAlphaByte = 255
+        If $iAlphaByte > 0 Then
+            Local $iArgb = BitOR(BitShift($iAlphaByte, -24), BitAND($iSceneFadeColor, 0x00FFFFFF))
+            Local $hBrush = _GDIPlus_BrushCreateSolid($iArgb)
+            If $hBrush <> 0 Then
+                _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrush)
+                _GDIPlus_BrushDispose($hBrush)
+            EndIf
+        EndIf
+    EndIf
 
     If $g_sTeacherCutsceneSayText <> "" Then
         Local $iAnchorX = 0

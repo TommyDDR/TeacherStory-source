@@ -246,6 +246,46 @@ Func Render_DrawForeignAssistant($iTeacherScreenX, $iTeacherScreenY, $fAlpha = 1
 EndFunc
 
 Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = False, $fAlpha = 1.0)
+    Local $iDstX = 0
+    Local $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
+    Local $iShakeX = 0
+    Local $iShakeY = 0
+    If TeacherCutscene_GetCharShakeOffset($iShakeX, $iShakeY) Then
+        $iDstX += Render_ScaledOffset($iShakeX)
+        $iDstY += Render_ScaledOffset($iShakeY)
+    EndIf
+    Local $iHopY = TeacherCutscene_GetHopOffsetY()
+    If $iHopY <> 0 Then
+        $iDstY += Render_ScaledOffset($iHopY)
+    EndIf
+    Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
+    Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
+
+    ; Sprite override : asset statique a la place du spritesheet (cas
+    ; cinematique go_to_bed, james dort). Centre sur l'origine du sprite.
+    Local $iOverrideAsset = TeacherCutscene_GetSpriteOverrideAsset()
+    If $iOverrideAsset > 0 And $g_aAssets[$iOverrideAsset] <> 0 Then
+        Local $iOverrideW = Render_GetAssetWidth($iOverrideAsset)
+        Local $iOverrideH = Render_GetAssetHeight($iOverrideAsset)
+        Local $iOverrideDstW = Render_ScaledSize($iOverrideW)
+        Local $iOverrideDstH = Render_ScaledSize($iOverrideH)
+        Local $iOverrideDstX = $iDstX + Render_ScaledOffset(Int(($JAMES_FRAME_WIDTH - $iOverrideW) / 2))
+        Local $iOverrideDstY = $iDstY + Render_ScaledOffset($JAMES_FRAME_HEIGHT - $iOverrideH)
+        If $fAlpha >= 0.995 Then
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iOverrideAsset], $iOverrideDstX, $iOverrideDstY, $iOverrideDstW, $iOverrideDstH)
+        Else
+            Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+            If $hAttribs <> 0 Then
+                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iOverrideAsset], 0, 0, $iOverrideW, $iOverrideH, $iOverrideDstX, $iOverrideDstY, $iOverrideDstW, $iOverrideDstH, $hAttribs)
+                _GDIPlus_ImageAttributesDispose($hAttribs)
+            Else
+                _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iOverrideAsset], $iOverrideDstX, $iOverrideDstY, $iOverrideDstW, $iOverrideDstH)
+            EndIf
+        EndIf
+        Return
+    EndIf
+
     If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
         Return
     EndIf
@@ -260,17 +300,6 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
 
     Local $iSrcX = $iFrame * $JAMES_FRAME_WIDTH
     Local $iSrcY = $iAnim * $JAMES_FRAME_HEIGHT
-    Local $iDstX = 0
-    Local $iDstY = 0
-    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
-    Local $iShakeX = 0
-    Local $iShakeY = 0
-    If TeacherCutscene_GetCharShakeOffset($iShakeX, $iShakeY) Then
-        $iDstX += Render_ScaledOffset($iShakeX)
-        $iDstY += Render_ScaledOffset($iShakeY)
-    EndIf
-    Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
-    Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
     Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
 
     If $bFlipX And $g_hJamesFlip <> 0 Then

@@ -231,6 +231,8 @@ Global $HOME_PATH_NODE_REST_EXIT = 0
 Global $HOME_PATH_NODE_CORRECT_CHAIR = 0
 Global $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = 0
 Global $HOME_PATH_NODE_BED = 0
+Global $HOME_PATH_NODE_INTERRUPTEUR = 0
+Global $HOME_PATH_NODE_ENTER_BED = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
@@ -408,6 +410,8 @@ Global Enum _
     $ASSET_HUD_OVER, _
     $ASSET_PROF_BODY, _
     $ASSET_PROF_HAT, _
+    $ASSET_JAMES_DORT_1, _
+    $ASSET_JAMES_DORT_2, _
     $ASSET_STUDENT_SHEET, _
     $ASSET_STUDENT_LEGS, _
     $ASSET_STUDENT_TORSO, _
@@ -763,8 +767,8 @@ Global $g_sHoverCardCacheKey = ""
 Global $g_hDetailOverlayBitmap = 0
 Global $g_hDetailOverlayGraphics = 0
 Global $g_sDetailOverlayCacheKey = ""
-Global $g_hStaffRoomChronoTextBitmap = 0
-Global $g_sStaffRoomChronoTextCacheKey = ""
+Global $g_hRoomChronoTextBitmap = 0
+Global $g_sRoomChronoTextCacheKey = ""
 Global $g_fHudDisplayedHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
 Global $g_hBitmapFontImage = 0
@@ -1160,7 +1164,7 @@ Func StaffRoom_EnsureChronoStarted()
     EndIf
 EndFunc
 
-Func StaffRoom_FormatRemainingTime()
+Func Room_FormatRemainingTime()
     Local $iRemaining = StaffRoom_GetRemainingSeconds()
     Local $iHours = Int($iRemaining / 3600)
     Local $iMinutes = Int(Mod($iRemaining, 3600) / 60)
@@ -1826,7 +1830,7 @@ Func Render_CreateTargets()
 
     Render_CreateGameViewTarget()
     Render_CreateHudCache()
-    Render_DisposeStaffRoomChronoTextCache()
+    Render_DisposeRoomChronoTextCache()
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     $g_hBigFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1894_big.ttf", $g_hBigFontCollection, $g_sBigFontInternalName, "big")
@@ -2306,6 +2310,8 @@ Func Render_LoadAssets()
         $g_hJamesFlip = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PROF_BODY], $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
     EndIf
     $g_aAssets[$ASSET_PROF_HAT] = 0
+    $g_aAssets[$ASSET_JAMES_DORT_1] = Render_LoadImage("assets/images/james/James_dort-1.png")
+    $g_aAssets[$ASSET_JAMES_DORT_2] = Render_LoadImage("assets/images/james/James_dort-2.png")
     $g_aAssets[$ASSET_STUDENT_SHEET] = Render_LoadImage("assets/images/students/characters.png")
     $g_aAssets[$ASSET_STUDENT_LEGS] = Render_LoadImage("assets/images/students/legs.png")
     $g_aAssets[$ASSET_STUDENT_TORSO] = Render_LoadImage("assets/images/students/torse.png")
@@ -2431,20 +2437,20 @@ Func Render_LoadWallFlipAsset($iBaseAsset)
     $g_aWallFlipAssets[$iBaseAsset] = Render_CreateMirroredSpriteSheet($g_aAssets[$iBaseAsset], Render_GetAssetWidth($iBaseAsset), Render_GetAssetHeight($iBaseAsset))
 EndFunc
 
-Func Render_DisposeStaffRoomChronoTextCache()
-    If $g_hStaffRoomChronoTextBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hStaffRoomChronoTextBitmap)
+Func Render_DisposeRoomChronoTextCache()
+    If $g_hRoomChronoTextBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomChronoTextBitmap)
     EndIf
-    $g_hStaffRoomChronoTextBitmap = 0
-    $g_sStaffRoomChronoTextCacheKey = ""
+    $g_hRoomChronoTextBitmap = 0
+    $g_sRoomChronoTextCacheKey = ""
 EndFunc
 
-Func Render_EnsureStaffRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
-    If $sTime = $g_sStaffRoomChronoTextCacheKey And $g_hStaffRoomChronoTextBitmap <> 0 Then
+Func Render_EnsureRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
+    If $sTime = $g_sRoomChronoTextCacheKey And $g_hRoomChronoTextBitmap <> 0 Then
         Return
     EndIf
 
-    Render_DisposeStaffRoomChronoTextCache()
+    Render_DisposeRoomChronoTextCache()
 
     If $iWidth < 1 Or $iHeight < 1 Then
         Return
@@ -2503,8 +2509,8 @@ Func Render_EnsureStaffRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize
     Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sSecondUnits, $iSecondsUnitsRight, $iSmallTextY, $iSmallSize, 0xFF0EE5E3, $iSmallDigitWidth, $iLayoutHeight)
 
     _GDIPlus_GraphicsDispose($hGraphics)
-    $g_hStaffRoomChronoTextBitmap = $hBitmap
-    $g_sStaffRoomChronoTextCacheKey = $sTime
+    $g_hRoomChronoTextBitmap = $hBitmap
+    $g_sRoomChronoTextCacheKey = $sTime
 EndFunc
 
 Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
@@ -4756,7 +4762,7 @@ Func Scene_GetTableWorldY($iTableIndex)
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
-    If Scene_HandleStaffRoomGoToClassButtonClick($iMouseX, $iMouseY) Then
+    If Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
@@ -4765,6 +4771,18 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     If Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeBedClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
@@ -5278,15 +5296,26 @@ Func Hud_UpdateDisplayedResources()
     EndIf
 
     Local $fHpTarget = $g_tScene[$SCENE_PROF_HP]
-    Local $fTurnTarget = $g_tScene[$SCENE_TURN_ELAPSED]
     Local $fLerpFactor = 1 - Exp(-8 * $fDeltaSeconds)
 
     $g_fHudDisplayedHp += ($fHpTarget - $g_fHudDisplayedHp) * $fLerpFactor
-    $g_fHudDisplayedTurnElapsed += ($fTurnTarget - $g_fHudDisplayedTurnElapsed) * $fLerpFactor
-
     If Abs($g_fHudDisplayedHp - $fHpTarget) < 0.02 Then
         $g_fHudDisplayedHp = $fHpTarget
     EndIf
+
+    ; Sablier (turn HUD) freeze pendant les special anims ET pendant la
+    ; periode de repos (prof_resting). Evite de drainer visuellement le
+    ; compteur de tours pendant qu'une cutscene tourne ou que James est
+    ; assis dans le RELAX (la consommation de tour intervient a la fin
+    ; du timer rest, dans Teacher_Update). Le lerp reprend une fois les
+    ; deux etats relaches, ce qui synchronise visuellement le drain du
+    ; sablier avec l'apparition du chrono via Render_DrawRoomChrono.
+    If Teacher_HasSpecialAnimation() Or $g_tScene[$SCENE_PROF_RESTING] Then
+        Return
+    EndIf
+
+    Local $fTurnTarget = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_fHudDisplayedTurnElapsed += ($fTurnTarget - $g_fHudDisplayedTurnElapsed) * $fLerpFactor
     If Abs($g_fHudDisplayedTurnElapsed - $fTurnTarget) < 0.02 Then
         $g_fHudDisplayedTurnElapsed = $fTurnTarget
     EndIf
@@ -5560,11 +5589,44 @@ Func Teacher_GetSickLeaveTargetHp()
     Return $iTargetHp
 EndFunc
 
+; Resout (scene_type, chair_node, exit_node) pour CORRECT selon la scene active.
+Func Teacher_ResolveCurrentCorrectContext(ByRef $iSceneType, ByRef $iChairNode, ByRef $iExitNode)
+    If Scene_IsStaffRoom() Then
+        $iSceneType = $SCENE_TYPE_STAFF_ROOM
+        $iChairNode = $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR
+        $iExitNode  = $STAFF_ROOM_PATH_NODE_CORRECT_EXIT
+        Return True
+    ElseIf Scene_IsHome() Then
+        $iSceneType = $SCENE_TYPE_HOME
+        $iChairNode = $HOME_PATH_NODE_CORRECT_CHAIR
+        $iExitNode  = $HOME_PATH_NODE_CORRECT_CHAIR_EXIT
+        Return True
+    EndIf
+    Return False
+EndFunc
+
+; Resout (scene_type, computer_node, exit_node) pour SHARE_EXPERIENCE.
+Func Teacher_ResolveCurrentShareContext(ByRef $iSceneType, ByRef $iComputerNode, ByRef $iExitNode)
+    If Scene_IsStaffRoom() Then
+        $iSceneType = $SCENE_TYPE_STAFF_ROOM
+        $iComputerNode = $STAFF_ROOM_PATH_NODE_COMPUTER
+        $iExitNode = $STAFF_ROOM_PATH_NODE_SHARE_EXIT
+        Return True
+    ElseIf Scene_IsHome() Then
+        $iSceneType = $SCENE_TYPE_HOME
+        $iComputerNode = $HOME_PATH_NODE_COMPUTER
+        $iExitNode = $HOME_PATH_NODE_COMPUTER_EXIT
+        Return True
+    EndIf
+    Return False
+EndFunc
+
 Func Teacher_StartCorrectCopiesAction()
     If Teacher_HasSpecialAnimation() Then
         Return False
     EndIf
-    If Not Scene_IsStaffRoom() Then
+    Local $iSceneType, $iChairNode, $iExitNode
+    If Not Teacher_ResolveCurrentCorrectContext($iSceneType, $iChairNode, $iExitNode) Then
         Return False
     EndIf
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
@@ -5577,7 +5639,7 @@ Func Teacher_StartCorrectCopiesAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
-    StaffRoom_StartCorrectCutscene()
+    Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
     Return True
 EndFunc
 
@@ -5585,7 +5647,8 @@ Func Teacher_StartShareExperienceAction()
     If Teacher_HasSpecialAnimation() Then
         Return False
     EndIf
-    If Not Scene_IsStaffRoom() Then
+    Local $iSceneType, $iComputerNode, $iExitNode
+    If Not Teacher_ResolveCurrentShareContext($iSceneType, $iComputerNode, $iExitNode) Then
         Return False
     EndIf
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
@@ -5598,13 +5661,20 @@ Func Teacher_StartShareExperienceAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
-    StaffRoom_StartShareExperienceCutscene()
+    Room_StartShareExperienceCutscene($iSceneType, $iComputerNode, $iExitNode)
     Return True
 EndFunc
 
 Func Teacher_StartGoToClassAction()
     If Teacher_HasSpecialAnimation() Then
         Return False
+    EndIf
+    ; Dispatch home -> goToBed cutscene (sleep -> next class).
+    If Scene_IsHome() Then
+        If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+            Return False
+        EndIf
+        Return Teacher_StartGoToBedAction()
     EndIf
     If Not Scene_IsStaffRoom() Then
         Return False
@@ -5622,6 +5692,25 @@ Func Teacher_StartGoToClassAction()
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
     StaffRoom_StartGoToClassCutscene()
+    Return True
+EndFunc
+
+Func Teacher_StartGoToBedAction()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+
+    Hud_ClearSelection()
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+    $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
+    $g_hTeacherSpecialAnimTimer = TimerInit()
+    $g_bTeacherSpecialImpactTriggered = False
+    Home_StartGoToBedCutscene()
     Return True
 EndFunc
 
@@ -5946,40 +6035,43 @@ Func ScenePath_EnsureGraphsInitialized()
     $HOME_PATH_NODE_CORRECT_CHAIR      = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 220, 135, "CORRECT_CHAIR")
     $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 227, 124, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
     $HOME_PATH_NODE_BED                = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 187, 97, "BED")
-    Local $iNode_9                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_10                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_11                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_12                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_13                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
-    Local $iNode_14                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 259, 135, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_15                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 176, 110, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_16                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 208, 131, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    $HOME_PATH_NODE_INTERRUPTEUR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 161, 102, "INTERRUPTEUR")
+    $HOME_PATH_NODE_ENTER_BED          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 176, 110, "ENTER_BED")
+    Local $iNode_11                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_12                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_13                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_14                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_15                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
+    Local $iNode_16                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 259, 135, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_17                    = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 208, 131, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_9)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_INTERRUPTEUR)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_ENTER_BED)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $iNode_11)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_COMPUTER_EXIT)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $iNode_12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $iNode_14)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_REST_COUCH)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH, $HOME_PATH_NODE_REST_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_EXIT, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_EXIT, $iNode_16)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_9)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_10)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_16)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_9)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_11)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $iNode_17)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_11)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_14)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_16)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $iNode_15)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_10)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_15)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_9, $iNode_16)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_10, $iNode_11)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_10, $iNode_16)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT, $iNode_17)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $HOME_PATH_NODE_ENTER_BED)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, $HOME_PATH_NODE_ENTER_BED)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $iNode_11)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_11, $iNode_12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_11, $iNode_14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_11, $iNode_17)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_13)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_12, $iNode_17)
+    ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_14, $iNode_15)
 
     $g_bScenePathGraphsInitialized = True
 EndFunc
@@ -6838,6 +6930,7 @@ Func Render_DrawScene()
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
+        Render_DrawRoomChrono()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return
@@ -6851,7 +6944,7 @@ Func Render_DrawScene()
     Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
-    Render_DrawStaffRoomChrono()
+    Render_DrawRoomChrono()
     Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
@@ -7687,7 +7780,7 @@ Func Game_Shutdown()
     Render_DisposeRoomPlanRoom4Cache()
     Render_DisposeRoomPlanOutsideCache()
     Render_DisposeActiveRoomMaskedWallCache()
-    Render_DisposeStaffRoomChronoTextCache()
+    Render_DisposeRoomChronoTextCache()
     Render_ReleaseAlphaProc()
     Render_ReleaseGlowApplyProc()
     Render_ReleaseMemsetProc()

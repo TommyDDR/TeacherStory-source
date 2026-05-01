@@ -5,14 +5,14 @@
 ; dans Teacher_UpdateSpecialAnimation par un appel a TeacherCutscene_Start
 ; avec une sequence definie ici.
 ;
-; REST est generique : Room_StartRestCutscene($iSceneType, $iCouchNode)
-; partage le meme code entre staff_room et home, parametre uniquement par
-; le scene_type et le node du canape ou se reposer.
+; REST/CORRECT/SHARE_EXPERIENCE sont generiques :
+; Room_Start*Cutscene($iSceneType, ...) partage le meme code entre staff_room
+; et home, parametre uniquement par le scene_type et les nodes specifiques.
 ;
-; Les actions staff-only (CORRECT, SHARE_EXPERIENCE, GO_TO_CLASS) gardent
-; le prefixe StaffRoom_ et leurs node ids dedies.
+; GO_TO_CLASS reste staff-only (logique de porte specifique). GO_TO_BED
+; est home-only (sequence interrupteur + saut + lit + sprite override).
 ;
-; Les wrappers TCS_CALL (Room_RestEffect, StaffRoom_CorrectEffect, etc.)
+; Les wrappers TCS_CALL (Room_RestEffect, Room_CorrectEffect, etc.)
 ; acceptent 4 arguments par defaut et delegent aux fonctions metier
 ; existantes (Scene_AdjustProfHp, Student_ApplyCorrectCopiesGradeBonus,
 ; Teacher_AddExperience...).
@@ -25,8 +25,8 @@
 ; Wrapper TCS_CALL : avance la phase d'action visible par le rendu (les
 ; hooks RenderStaffRoom et RenderTeacher s'appuient sur SCENE_PROF_ACTION_PHASE
 ; pour declencher des effets graphiques contextuels comme la chaise repoussee
-; ou l'ecran d'ordi animes).
-Func StaffRoom_SetActionPhase($iPhase = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+; ou l'ecran d'ordi animes). Scene-agnostique : utilise par staff_room et home.
+Func Room_SetActionPhase($iPhase = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $iPhase
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = TimerInit()
 EndFunc
@@ -77,54 +77,54 @@ Func Room_RestEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     EndIf
 EndFunc
 
-;--- CORRECT COPIES ---------------------------------------------------------
+;--- CORRECT COPIES (generique staff_room + home) --------------------------
 
-Func StaffRoom_StartCorrectCutscene()
+Func Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
     Local $aSteps[9][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
             [$TCS_WAIT, $TEACHER_CORRECT_HOLD_MS, 0, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_CorrectEffect", 0, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT, 0, 0, 0], _
+            [$TCS_CALL, "Room_CorrectEffect", 0, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
-    TeacherCutscene_Start($aSteps, "StaffRoom_OnCorrectEnd")
+    TeacherCutscene_Start($aSteps, "Room_OnCorrectEnd")
 EndFunc
 
-Func StaffRoom_CorrectEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+Func Room_CorrectEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Student_ApplyCorrectCopiesGradeBonus()
 EndFunc
 
-Func StaffRoom_OnCorrectEnd()
+Func Room_OnCorrectEnd()
     Scene_AdjustTurnElapsed(1)
     Teacher_StopSpecialAnimation()
 EndFunc
 
-;--- SHARE EXPERIENCE -------------------------------------------------------
+;--- SHARE EXPERIENCE (generique staff_room + home) ------------------------
 
-Func StaffRoom_StartShareExperienceCutscene()
+Func Room_StartShareExperienceCutscene($iSceneType, $iComputerNode, $iExitNode)
     Local $aSteps[9][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iComputerNode, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_COMPUTER, 0, 0, 0, 0], _
             [$TCS_WAIT, $TEACHER_SHARE_EXPERIENCE_HOLD_MS, 0, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_ShareExperienceEffect", 0, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_SHARE_EXIT, 0, 0, 0], _
+            [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
-    TeacherCutscene_Start($aSteps, "StaffRoom_OnShareExperienceEnd")
+    TeacherCutscene_Start($aSteps, "Room_OnShareExperienceEnd")
 EndFunc
 
-Func StaffRoom_ShareExperienceEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+Func Room_ShareExperienceEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Teacher_AddExperience($TEACHER_SHARE_EXPERIENCE_GAIN)
 EndFunc
 
-Func StaffRoom_OnShareExperienceEnd()
+Func Room_OnShareExperienceEnd()
     Scene_AdjustTurnElapsed(1)
     Teacher_StopSpecialAnimation()
 EndFunc
@@ -145,12 +145,12 @@ Func StaffRoom_StartGoToClassCutscene()
 
     Local $aSteps[14][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_THROW, 0, $JAMES_SPONGE_THROW_FRAME_MS, 0, 0], _
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
-            [$TCS_CALL, "StaffRoom_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, 0, 0, 1], _
             [$TCS_FACE, 1, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
@@ -163,6 +163,41 @@ Func StaffRoom_StartGoToClassCutscene()
 EndFunc
 
 Func StaffRoom_OnGoToClassEnd()
+    Teacher_StopSpecialAnimation()
+    Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+EndFunc
+
+;--- GO TO BED (home only) -------------------------------------------------
+
+; Cinematique de fin de soiree home : marche jusqu'a l'interrupteur, saute
+; sur place, marche au pied du lit, se tourne, s'asseoit, puis le sprite
+; James est remplace par James_dort-1 (100ms) puis James_dort-2 (persistant
+; jusqu'a la fin du fade). Fade scene-wide vers 0x2B1E41 puis transition
+; vers la scene school.
+Global Const $HOME_GO_TO_BED_FADE_MS = 800
+Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
+Global Const $HOME_GO_TO_BED_HOP_MS = 250
+Global Const $HOME_GO_TO_BED_SIT_BED_MS = 500
+Global Const $HOME_GO_TO_BED_DORT_1_MS = 100
+Global Const $HOME_GO_TO_BED_FADE_COLOR = 0x2B1E41
+
+Func Home_StartGoToBedCutscene()
+    Local $aSteps[10][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE,        $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
+            [$TCS_HOP,              $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
+            [$TCS_MOVE_NODE,        $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
+            [$TCS_FACE,             1, 1, 0, 0, 0], _
+            [$TCS_ANIM,             $JAMES_ANIM_SIT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _
+            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_1, 0, 0, 0, 0], _
+            [$TCS_WAIT,             $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
+            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_2, 0, 0, 0, 0], _
+            [$TCS_SCENE_FADE,       $TCS_FADE_OUT, $HOME_GO_TO_BED_FADE_MS, $HOME_GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_END,              0, 0, 0, 0, 0] _
+            ]
+    TeacherCutscene_Start($aSteps, "Home_OnGoToBedEnd")
+EndFunc
+
+Func Home_OnGoToBedEnd()
     Teacher_StopSpecialAnimation()
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
 EndFunc
