@@ -180,7 +180,7 @@ Global Const $STAFF_ROOM_PATH_18_X = $STAFF_ROOM_RENDER_X + 118
 Global Const $STAFF_ROOM_PATH_18_Y = $STAFF_ROOM_RENDER_Y + 53
 Global Const $STAFF_ROOM_PATH_19_X = $STAFF_ROOM_RENDER_X + 149
 Global Const $STAFF_ROOM_PATH_19_Y = $STAFF_ROOM_RENDER_Y + 59
-Global Const $SCENE_PATH_MAX_NODES = 19
+Global Const $SCENE_PATH_NODE_CHUNK = 100   ; pas de croissance des arrays nodes/links
 Global Const $SCENE_PATH_MAX_POINTS = 20
 Global Enum _
         $SCENE_PATH_NODE_TYPE_INTEREST = 0, _
@@ -207,17 +207,6 @@ Global Enum _
         $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, _
         $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, _
         $STAFF_ROOM_PATH_NODE_COFFEE
-Global Enum _
-        $HOME_PATH_NODE_SPAWN = 1, _
-        $HOME_PATH_NODE_COUCH, _
-        $HOME_PATH_NODE_COUCH_EXIT, _
-        $HOME_PATH_NODE_DESK_CHAIR, _
-        $HOME_PATH_NODE_DESK_EXIT, _
-        $HOME_PATH_NODE_COMPUTER, _
-        $HOME_PATH_NODE_COMPUTER_EXIT, _
-        $HOME_PATH_NODE_BED, _
-        $HOME_PATH_NODE_BED_EXIT, _
-        $HOME_PATH_NODE_DOOR
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_TRIGGER = 10
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -6
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 2
@@ -230,30 +219,6 @@ Global Const $HOME_CENTER_X = 200
 Global Const $HOME_CENTER_Y = 124
 Global Const $HOME_PROF_X = $HOME_RENDER_X + 40
 Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 80
-Global Const $HOME_DOOR_X = $HOME_RENDER_X + 30
-Global Const $HOME_DOOR_Y = $HOME_RENDER_Y + 80
-Global Const $HOME_COUCH_X = $HOME_RENDER_X + 80
-Global Const $HOME_COUCH_Y = $HOME_RENDER_Y + 95
-Global Const $HOME_COUCH_EXIT_X = $HOME_RENDER_X + 85
-Global Const $HOME_COUCH_EXIT_Y = $HOME_RENDER_Y + 110
-Global Const $HOME_DESK_CHAIR_X = $HOME_RENDER_X + 175
-Global Const $HOME_DESK_CHAIR_Y = $HOME_RENDER_Y + 80
-Global Const $HOME_DESK_EXIT_X = $HOME_RENDER_X + 175
-Global Const $HOME_DESK_EXIT_Y = $HOME_RENDER_Y + 100
-Global Const $HOME_COMPUTER_X = $HOME_RENDER_X + 180
-Global Const $HOME_COMPUTER_Y = $HOME_RENDER_Y + 50
-Global Const $HOME_COMPUTER_EXIT_X = $HOME_RENDER_X + 195
-Global Const $HOME_COMPUTER_EXIT_Y = $HOME_RENDER_Y + 70
-Global Const $HOME_BED_X = $HOME_RENDER_X + 41
-Global Const $HOME_BED_Y = $HOME_RENDER_Y - 7
-Global Const $HOME_BED_EXIT_X = $HOME_RENDER_X + 280
-Global Const $HOME_BED_EXIT_Y = $HOME_RENDER_Y + 105
-Global Const $HOME_PATH_10_X = $HOME_RENDER_X + 60
-Global Const $HOME_PATH_10_Y = $HOME_RENDER_Y + 105
-Global Const $HOME_PATH_11_X = $HOME_RENDER_X + 130
-Global Const $HOME_PATH_11_Y = $HOME_RENDER_Y + 110
-Global Const $HOME_PATH_12_X = $HOME_RENDER_X + 230
-Global Const $HOME_PATH_12_Y = $HOME_RENDER_Y + 110
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
@@ -548,8 +513,8 @@ Global Enum _
     $ASSET_CHAISE_METAL_FLIP, _
     $ASSET_CANAPE1, _
     $ASSET_CANAPE2, _
-    $ASSET_CANAPE2_FLIP, _
     $ASSET_CANAPE3, _
+    $ASSET_CANAPE3_FLIP, _
     $ASSET_CANAPE4, _
     $ASSET_HOME_ORDI, _
     $ASSET_HOME_APPART_BAIGNOIRE_0, _
@@ -692,14 +657,15 @@ Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""
 Global $g_hJamesFlip = 0
 Global $g_bScenePathGraphsInitialized = False
-Global $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1]
-Global $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1]
-Global $g_aScenePathNodeType[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1]
-Global $g_aScenePathLinks[$SCENE_TYPE_HOME + 1][$SCENE_PATH_MAX_NODES + 1][$SCENE_PATH_MAX_NODES + 1]
+; Arrays redimensionnes par chunks de $SCENE_PATH_NODE_CHUNK via ScenePath_EnsureCapacity.
+; Slot 0 inutilise (1-based), slot vide = (x=0, y=0).
+Global $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME + 1][1]
+Global $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME + 1][1]
+Global $g_aScenePathNodeType[$SCENE_TYPE_HOME + 1][1]
+Global $g_aScenePathLinks[$SCENE_TYPE_HOME + 1][1][1]
 Global $g_aSceneMovePath[$SCENE_PATH_MAX_POINTS][2]
 Global $g_iSceneMovePathCount = 0
 Global $g_iSceneMovePathIndex = 0
-Global $g_bScenePathDebugEnabled = False
 Global $g_bSceneZoneDebugEnabled = False
 Global $g_iSceneZoneDebugCursorX = 0
 Global $g_iSceneZoneDebugCursorY = 0
@@ -942,7 +908,9 @@ $g_tScene = Scene_CreateState()
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
 #include "StaffRoomCutscenes.au3"
+#include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
+#include "NodeEditor.au3"
 
 Main()
 
@@ -2118,11 +2086,10 @@ Func Render_LoadAssets()
     EndIf
     $g_aAssets[$ASSET_CANAPE1] = Render_LoadImage("assets/images/home/canape.png")
     $g_aAssets[$ASSET_CANAPE2] = Render_LoadImage("assets/images/home/canape2.png")
-    If $g_aAssets[$ASSET_CANAPE2] <> 0 Then
-        $g_aAssets[$ASSET_CANAPE2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CANAPE2], Render_GetAssetWidth($ASSET_CANAPE2), Render_GetAssetHeight($ASSET_CANAPE2))
-    EndIf
-
     $g_aAssets[$ASSET_CANAPE3] = Render_LoadImage("assets/images/home/canape3.png")
+    If $g_aAssets[$ASSET_CANAPE3] <> 0 Then
+        $g_aAssets[$ASSET_CANAPE3_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CANAPE3], Render_GetAssetWidth($ASSET_CANAPE3), Render_GetAssetHeight($ASSET_CANAPE3))
+    EndIf
     $g_aAssets[$ASSET_CANAPE4] = Render_LoadImage("assets/images/home/canap4.png")
     $g_aAssets[$ASSET_HOME_LIT_5] = Render_LoadImage("assets/images/home/lit.png")
     $g_aAssets[$ASSET_HOME_ORDI] = Render_LoadImage("assets/images/home/appart-ordi.png")
@@ -4239,6 +4206,10 @@ Func Input_Handle()
         CutsceneEditor_HandleMouse()
         Return
     EndIf
+    If NodeEditor_HandleKeyboard() Then
+        NodeEditor_HandleMouse()
+        Return
+    EndIf
     Static $bNumpadPlusDown = False
     Static $bNumpadMinusDown = False
     Static $bNumpadZeroDown = False
@@ -4247,7 +4218,6 @@ Func Input_Handle()
     Static $bNumpadThreeDown = False
     Static $bF5Down = False
     Static $bF6Down = False
-    Static $bF8Down = False
     Static $bF9Down = False
     Static $bF1Down = False
     Static $bF2Down = False
@@ -4265,7 +4235,6 @@ Func Input_Handle()
     Local $bNumpadThreeNow = _IsPressed("63")
     Local $bF5Now = _IsPressed("74")
     Local $bF6Now = _IsPressed("75")
-    Local $bF8Now = _IsPressed("77")
     Local $bF9Now = _IsPressed("78")
     Local $bF1Now = _IsPressed("70")
     Local $bF2Now = _IsPressed("71")
@@ -4323,9 +4292,7 @@ Func Input_Handle()
             Scene_SetActiveScene($SCENE_TYPE_HOME)
         EndIf
     EndIf
-    If $bF8Now And Not $bF8Down Then
-        $g_bScenePathDebugEnabled = Not $g_bScenePathDebugEnabled
-    EndIf
+    ; F8 = NodeEditor (gere dans NodeEditor_HandleKeyboard)
     If $bF9Now And Not $bF9Down Then
         $g_bSceneZoneDebugEnabled = Not $g_bSceneZoneDebugEnabled
         $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
@@ -4451,7 +4418,6 @@ Func Input_Handle()
     $bNumpadThreeDown = $bNumpadThreeNow
     $bF5Down = $bF5Now
     $bF6Down = $bF6Now
-    $bF8Down = $bF8Now
     $bF9Down = $bF9Now
     $bF1Down = $bF1Now
     $bF2Down = $bF2Now
@@ -5765,12 +5731,51 @@ Func ScenePath_AddCurrentPathPoint($iX, $iY)
     Return True
 EndFunc
 
+; Nombre de slots nodes utilisables (les indices vont de 1 a ScenePath_GetCapacity()).
+Func ScenePath_GetCapacity()
+    Return UBound($g_aScenePathNodeWorldX, 2) - 1
+EndFunc
+
+; Garantit que les arrays peuvent stocker au moins $iMinNodes (croissance par chunks).
+; Le tableau de noeuds (2D) est ReDim sur la derniere dim (preservation OK en AutoIt).
+; Le tableau de liens (3D) est reconstruit a la main car ReDim ne preserve que la
+; derniere dimension : on doit grandir les 2 dims node-side ensemble.
+Func ScenePath_EnsureCapacity($iMinNodes)
+    Local $iCurrent = ScenePath_GetCapacity()
+    If $iMinNodes <= $iCurrent Then Return
+
+    Local $iNew = $iCurrent
+    If $iNew < 1 Then $iNew = 0
+    While $iNew < $iMinNodes
+        $iNew += $SCENE_PATH_NODE_CHUNK
+    WEnd
+
+    Local $iSceneCount = $SCENE_TYPE_HOME + 1
+    ReDim $g_aScenePathNodeWorldX[$iSceneCount][$iNew + 1]
+    ReDim $g_aScenePathNodeWorldY[$iSceneCount][$iNew + 1]
+    ReDim $g_aScenePathNodeType[$iSceneCount][$iNew + 1]
+
+    Local $aNewLinks[$iSceneCount][$iNew + 1][$iNew + 1]
+    For $s = 0 To $iSceneCount - 1
+        For $i = 0 To $iCurrent
+            For $j = 0 To $iCurrent
+                $aNewLinks[$s][$i][$j] = $g_aScenePathLinks[$s][$i][$j]
+            Next
+        Next
+    Next
+    $g_aScenePathLinks = $aNewLinks
+EndFunc
+
 Func ScenePath_AddLink($iSceneType, $iNodeA, $iNodeB)
+    Local $iMax = $iNodeA
+    If $iNodeB > $iMax Then $iMax = $iNodeB
+    ScenePath_EnsureCapacity($iMax)
     $g_aScenePathLinks[$iSceneType][$iNodeA][$iNodeB] = 1
     $g_aScenePathLinks[$iSceneType][$iNodeB][$iNodeA] = 1
 EndFunc
 
 Func ScenePath_SetNode($iSceneType, $iNodeId, $iX, $iY, $iNodeType = $SCENE_PATH_NODE_TYPE_INTEREST)
+    ScenePath_EnsureCapacity($iNodeId)
     $g_aScenePathNodeWorldX[$iSceneType][$iNodeId] = $iX
     $g_aScenePathNodeWorldY[$iSceneType][$iNodeId] = $iY
     $g_aScenePathNodeType[$iSceneType][$iNodeId] = $iNodeType
@@ -5837,35 +5842,45 @@ Func ScenePath_EnsureGraphsInitialized()
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 16, 17)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, 18, 19)
 
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PROF_X, $HOME_PROF_Y)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH, $HOME_COUCH_X, $HOME_COUCH_Y)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH_EXIT, $HOME_COUCH_EXIT_X, $HOME_COUCH_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_CHAIR, $HOME_DESK_CHAIR_X, $HOME_DESK_CHAIR_Y)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_EXIT, $HOME_DESK_EXIT_X, $HOME_DESK_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_COMPUTER_X, $HOME_COMPUTER_Y)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_COMPUTER_EXIT_X, $HOME_COMPUTER_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $HOME_BED_X, $HOME_BED_Y)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED_EXIT, $HOME_BED_EXIT_X, $HOME_BED_EXIT_Y, $SCENE_PATH_NODE_TYPE_EXIT)
-    ScenePath_SetNode($SCENE_TYPE_HOME, $HOME_PATH_NODE_DOOR, $HOME_DOOR_X, $HOME_DOOR_Y)
-    ScenePath_SetNode($SCENE_TYPE_HOME, 11, $HOME_PATH_10_X, $HOME_PATH_10_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    ScenePath_SetNode($SCENE_TYPE_HOME, 12, $HOME_PATH_11_X, $HOME_PATH_11_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    ScenePath_SetNode($SCENE_TYPE_HOME, 13, $HOME_PATH_12_X, $HOME_PATH_12_Y, $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_DOOR)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, 11)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DOOR, 11)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH, $HOME_PATH_NODE_COUCH_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH_EXIT, 11)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COUCH_EXIT, 12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_CHAIR, $HOME_PATH_NODE_DESK_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_EXIT, 12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER, $HOME_PATH_NODE_COMPUTER_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, 12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_DESK_EXIT, $HOME_PATH_NODE_COMPUTER_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED, $HOME_PATH_NODE_BED_EXIT)
-    ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_BED_EXIT, 13)
-    ScenePath_AddLink($SCENE_TYPE_HOME, 11, 12)
-    ScenePath_AddLink($SCENE_TYPE_HOME, 12, 13)
+    ; === HOME === (NodeEditor F8 export)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 1, 155, 104)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 2, 246, 106)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 3, 253, 115, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 4, 280, 115)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 5, 273, 128, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 6, 220, 135)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 7, 227, 124, $SCENE_PATH_NODE_TYPE_EXIT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 8, 187, 97)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 9, 192, 124, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 10, 189, 151, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 11, 148, 153, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 12, 230, 106, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 13, 200, 88)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 14, 259, 135, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    ScenePath_SetNode($SCENE_TYPE_HOME, 15, 176, 110, $SCENE_PATH_NODE_TYPE_WAYPOINT)
+
+    ScenePath_AddLink($SCENE_TYPE_HOME, 1, 9)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 1, 15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 2, 3)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 2, 7)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 2, 12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 3, 4)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 3, 7)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 4, 5)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 5, 14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 6, 7)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 6, 9)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 6, 10)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 7, 9)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 7, 12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 7, 14)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 8, 15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 9, 10)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 9, 12)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 9, 15)
+    ScenePath_AddLink($SCENE_TYPE_HOME, 10, 11)
+ScenePath_AddLink($SCENE_TYPE_HOME, 12, 13)
 
     $g_bScenePathGraphsInitialized = True
 EndFunc
@@ -5873,9 +5888,10 @@ EndFunc
 Func ScenePath_GetClosestNode($iSceneType, $iWorldX, $iWorldY)
     ScenePath_EnsureGraphsInitialized()
 
+    Local $iCapacity = ScenePath_GetCapacity()
     Local $iBestNode = 0
     Local $fBestDistance = 9999999
-    For $i = 1 To $SCENE_PATH_MAX_NODES
+    For $i = 1 To $iCapacity
         Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
         Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
         If $iNodeX = 0 And $iNodeY = 0 Then
@@ -5896,7 +5912,8 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
     ScenePath_ClearCurrentPath()
     ScenePath_EnsureGraphsInitialized()
 
-    If $iTargetNodeId < 1 Or $iTargetNodeId > $SCENE_PATH_MAX_NODES Then
+    Local $iCapacity = ScenePath_GetCapacity()
+    If $iTargetNodeId < 1 Or $iTargetNodeId > $iCapacity Then
         Return False
     EndIf
 
@@ -5909,10 +5926,10 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
         Return True
     EndIf
 
-    Local $aPrev[$SCENE_PATH_MAX_NODES + 1]
-    Local $aVisited[$SCENE_PATH_MAX_NODES + 1]
-    Local $aDistance[$SCENE_PATH_MAX_NODES + 1]
-    For $i = 1 To $SCENE_PATH_MAX_NODES
+    Local $aPrev[$iCapacity + 1]
+    Local $aVisited[$iCapacity + 1]
+    Local $aDistance[$iCapacity + 1]
+    For $i = 1 To $iCapacity
         $aDistance[$i] = 9999999
     Next
     $aDistance[$iStartNodeId] = 0
@@ -5920,7 +5937,7 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
     While True
         Local $iCurrentNode = 0
         Local $fCurrentDistance = 9999999
-        For $i = 1 To $SCENE_PATH_MAX_NODES
+        For $i = 1 To $iCapacity
             If $aVisited[$i] Then
                 ContinueLoop
             EndIf
@@ -5939,7 +5956,7 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
             ExitLoop
         EndIf
 
-        For $i = 1 To $SCENE_PATH_MAX_NODES
+        For $i = 1 To $iCapacity
             If $g_aScenePathLinks[$iSceneType][$iCurrentNode][$i] = 0 Or $aVisited[$i] Then
                 ContinueLoop
             EndIf
@@ -5959,7 +5976,7 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
         Return False
     EndIf
 
-    Local $aNodePath[$SCENE_PATH_MAX_NODES + 1]
+    Local $aNodePath[$iCapacity + 1]
     Local $iNodePathCount = 0
     Local $iTraceNode = $iTargetNodeId
     While $iTraceNode <> 0
@@ -5997,16 +6014,17 @@ Func Teacher_FollowSceneMovePath()
 EndFunc
 
 Func ScenePath_GetHoveredNode($iSceneType)
-    If Not $g_bScenePathDebugEnabled Then
+    If Not NodeEditor_IsActive() Then
         Return 0
     EndIf
 
     ScenePath_EnsureGraphsInitialized()
 
+    Local $iCapacity = ScenePath_GetCapacity()
     Local $iHoverRadius = Render_ScaledSize($SCENE_PATH_DEBUG_HOVER_RADIUS)
     Local $iBestNode = 0
     Local $fBestDistance = 9999999
-    For $i = 1 To $SCENE_PATH_MAX_NODES
+    For $i = 1 To $iCapacity
         Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
         Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
         If $iNodeX = 0 And $iNodeY = 0 Then
@@ -6071,8 +6089,8 @@ Func SceneZoneDebug_GetAssetName($iAsset)
             Return "ASSET_ORDI"
         Case $ASSET_CHAISE_PROF
             Return "ASSET_CHAISE_PROF"
-        Case $ASSET_CANAPE2_FLIP
-            Return "ASSET_CANAPE2_FLIP"
+        Case $ASSET_CANAPE3_FLIP
+            Return "ASSET_CANAPE3_FLIP"
         Case $ASSET_LOCKER_YELLOW
             Return "ASSET_LOCKER_YELLOW"
     EndSwitch
@@ -6136,7 +6154,7 @@ Func SceneZoneDebug_GetHoveredAsset(ByRef $sPickedName, ByRef $iPickedWorldX, By
     If SceneZoneDebug_TryPickAsset($ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_CHAISE_PROF, $STAFF_ROOM_RENDER_X + 159, $STAFF_ROOM_RENDER_Y + 28, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
-    If SceneZoneDebug_TryPickAsset($ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
+    If SceneZoneDebug_TryPickAsset($ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
     If SceneZoneDebug_TryPickAsset($ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49, $iPickedAsset, $sPickedName, $iPickedWorldX, $iPickedWorldY) Then Return $iPickedAsset
 
@@ -6558,19 +6576,20 @@ Func Show_Fps()
 EndFunc
 
 Func Render_DrawScenePathDebug($hGraphics)
-    If Not $g_bScenePathDebugEnabled Or $hGraphics = 0 Then
+    If Not NodeEditor_IsActive() Or $hGraphics = 0 Then
         Return
     EndIf
 
     Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
     ScenePath_EnsureGraphsInitialized()
 
+    Local $iCapacity = ScenePath_GetCapacity()
     Local $iHoveredNode = ScenePath_GetHoveredNode($iSceneType)
     Local $hLinkPen = _GDIPlus_PenCreate($SCENE_PATH_DEBUG_LINK_COLOR, 1)
     If $hLinkPen <> 0 And $iHoveredNode > 0 Then
         Local $iHoveredScreenX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iHoveredNode])
         Local $iHoveredScreenY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iHoveredNode])
-        For $i = 1 To $SCENE_PATH_MAX_NODES
+        For $i = 1 To $iCapacity
             If $g_aScenePathLinks[$iSceneType][$iHoveredNode][$i] = 0 Then
                 ContinueLoop
             EndIf
@@ -6591,7 +6610,7 @@ Func Render_DrawScenePathDebug($hGraphics)
     Local $iHoveredSize = $iNodeSize + Render_ScaledSize(2)
     Local $iHoveredRadius = Int($iHoveredSize / 2)
 
-    For $i = 1 To $SCENE_PATH_MAX_NODES
+    For $i = 1 To $iCapacity
         Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
         Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
         If $iNodeX = 0 And $iNodeY = 0 Then

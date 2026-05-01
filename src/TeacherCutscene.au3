@@ -637,7 +637,7 @@ Func TeacherCutscene_GetBurstAtScreenPoint($iAnchor, $iCol3, $iCol4, ByRef $iX, 
             Local $iSceneType = $iCol3
             If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
             Local $iNodeId = $iCol4
-            If $iNodeId < 1 Or $iNodeId > $SCENE_PATH_MAX_NODES Then Return False
+            If $iNodeId < 1 Or $iNodeId > ScenePath_GetCapacity() Then Return False
             $iX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iNodeId])
             $iY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iNodeId])
             Return True
@@ -664,7 +664,7 @@ Func TeacherCutscene_GetShockwaveWorldPoint($iAnchor, $iCol2, $iCol3, ByRef $iX,
             Local $iSceneType = $iCol2
             If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
             Local $iNodeId = $iCol3
-            If $iNodeId < 1 Or $iNodeId > $SCENE_PATH_MAX_NODES Then Return False
+            If $iNodeId < 1 Or $iNodeId > ScenePath_GetCapacity() Then Return False
             $iX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
             $iY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
             Return True

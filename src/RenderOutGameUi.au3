@@ -363,6 +363,7 @@ Func RenderOutGameUi_DrawGameView()
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
 
     CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+    NodeEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hFinalGraphics
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth

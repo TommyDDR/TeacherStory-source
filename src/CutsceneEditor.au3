@@ -27,24 +27,7 @@ Global Enum _
         $CE_EDIT_PLACE_POINT, _
         $CE_EDIT_TOGGLE
 
-; Couleurs UI
-Global Const $CE_BG_COLOR        = 0xC0101010
-Global Const $CE_BORDER_COLOR    = 0xFF555555
-Global Const $CE_TEXT_COLOR      = 0xFFFFFFFF
-Global Const $CE_TEXT_DIM_COLOR  = 0xFFAAAAAA
-Global Const $CE_HIGHLIGHT_COLOR = 0x80FFD700
-Global Const $CE_BADGE_COLOR     = 0xFFFFD700
-Global Const $CE_POINT_COLOR     = 0xFFFFD700
-Global Const $CE_POINT_LINK_COLOR = 0xFFFF7F27
-
-Global Const $CE_PANEL_LEFT_W   = 178
-Global Const $CE_PANEL_BOTTOM_H = 70
-Global Const $CE_PANEL_RIGHT_W  = 168
-Global Const $CE_PANEL_PAD      = 6
-Global Const $CE_LIST_LINE_H    = 13
-Global Const $CE_HELP_LINE_H    = 10
-
-Global Const $CE_MAX_TEXT_LEN = 64
+; Couleurs / layout / saisie : voir EditorCommon.au3 ($EDITOR_BG_COLOR, etc.).
 Global Const $CE_EXPORT_PATH  = "cache/cutscene_export.au3"
 
 ;--- Etat persistant --------------------------------------------------------
@@ -88,17 +71,13 @@ Global $g_bCutsceneEditorEnabled = False
 Global $g_bCutsceneEditorHelpVisible = True
 Global $g_iCutsceneEditorSelected = -1
 Global $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
-Global $g_sCutsceneEditorTextBuffer = ""
 Global $g_sCutsceneEditorTextTarget = ""    ; "text" / "fn"
-Global $g_sCutsceneEditorNumberBuffer = ""
-Global $g_iCutsceneEditorNumberSign = 1
 Global $g_iCutsceneEditorNumberCol = 0       ; 1..5 colonne du step ciblee
 Global $g_iCutsceneEditorAnimPreview = -1
 Global $g_sCutsceneEditorStatus = ""          ; message court (ex. "exporte")
 Global $g_iCutsceneEditorParamSlot = 0        ; slot du parametre selectionne dans le step courant
-Global $g_bCutsceneEditorNumberIsHex = False  ; saisie numerique en mode hexa (params rgb)
 
-; Edge detection clavier.
+; Edge detection clavier (etat texte/nombre/Esc partage via EditorCommon).
 Global $g_bCEKeyF7Down = False
 Global $g_bCEKeyHDown = False
 Global $g_bCEKeyUpDown = False
@@ -106,19 +85,9 @@ Global $g_bCEKeyDownDown = False
 Global $g_bCEKeyInsertDown = False
 Global $g_bCEKeyDeleteDown = False
 Global $g_bCEKeyTabDown = False
-Global $g_bCEKeyADown = False
-Global $g_bCEKeyMDown = False
-Global $g_bCEKeyTDown = False
-Global $g_bCEKeyWDown = False
-Global $g_bCEKeyFDown = False
-Global $g_bCEKeyBDown = False
 Global $g_bCEKeySpaceDown = False
-Global $g_bCEKeyEscDown = False
 Global $g_bCEKeyExportDown = False
-Global $g_bCEKeyEnterDown = False
 Global $g_bCEKeyPlusDown = False
-Global $g_bCEKeyMinusDown = False
-Global $g_bCEKeyBackspaceDown = False
 Global $g_bCEKeyMouseLeftDown = False
 Global $g_bCEKeyLeftDown = False
 Global $g_bCEKeyRightDown = False
@@ -147,8 +116,8 @@ EndFunc
 Func CutsceneEditor_Open()
     $g_bCutsceneEditorEnabled = True
     $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
-    $g_sCutsceneEditorTextBuffer = ""
-    $g_sCutsceneEditorNumberBuffer = ""
+    EditorCommon_BeginTextEdit("")
+    EditorCommon_BeginNumberEdit(0, False)
     $g_iCutsceneEditorAnimPreview = -1
     $g_sCutsceneEditorStatus = ""
 
@@ -930,22 +899,22 @@ Func CutsceneEditor_BeginEditText($sTarget)
     $g_sCutsceneEditorTextTarget = $sTarget
     Local $iSel = $g_iCutsceneEditorSelected
     If $iSel < 0 Then
-        $g_sCutsceneEditorTextBuffer = ""
+        EditorCommon_BeginTextEdit("")
         Return
     EndIf
     Local $iType = Int($g_aCutsceneEditorSteps[$iSel][0])
     Local $iCol = 1
     If $sTarget = "text" And $iType = $TCS_FLOAT_TEXT Then $iCol = 1
     If $sTarget = "fn" And ($iType = $TCS_MOVE_RESOLVED Or $iType = $TCS_MOVE_PATH) Then $iCol = 1
-    $g_sCutsceneEditorTextBuffer = String($g_aCutsceneEditorSteps[$iSel][$iCol])
+    EditorCommon_BeginTextEdit(String($g_aCutsceneEditorSteps[$iSel][$iCol]))
 EndFunc
 
 Func CutsceneEditor_CommitEditText()
     Local $iSel = $g_iCutsceneEditorSelected
     If $iSel >= 0 Then
-        $g_aCutsceneEditorSteps[$iSel][1] = $g_sCutsceneEditorTextBuffer
+        $g_aCutsceneEditorSteps[$iSel][1] = EditorCommon_GetTextBuffer()
     EndIf
-    $g_sCutsceneEditorTextBuffer = ""
+    EditorCommon_BeginTextEdit("")
     $g_sCutsceneEditorTextTarget = ""
     $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
 EndFunc
@@ -953,33 +922,21 @@ EndFunc
 Func CutsceneEditor_BeginEditNumber($iCol, $bHex = False)
     $g_iCutsceneEditorMode = $CE_MODE_EDIT_NUMBER
     $g_iCutsceneEditorNumberCol = $iCol
-    $g_bCutsceneEditorNumberIsHex = $bHex
-    $g_iCutsceneEditorNumberSign = 1
 
+    Local $iInitial = 0
     If $bHex Then
         Local $iSel = $g_iCutsceneEditorSelected
-        Local $iVal = 0
-        If $iSel >= 0 Then
-            $iVal = Int($g_aCutsceneEditorSteps[$iSel][$iCol])
-        EndIf
-        $g_sCutsceneEditorNumberBuffer = "0x" & Hex($iVal, 8)
-    Else
-        $g_sCutsceneEditorNumberBuffer = ""
+        If $iSel >= 0 Then $iInitial = Int($g_aCutsceneEditorSteps[$iSel][$iCol])
     EndIf
+    EditorCommon_BeginNumberEdit($iInitial, $bHex)
 EndFunc
 
 Func CutsceneEditor_CommitEditNumber()
     Local $iSel = $g_iCutsceneEditorSelected
     If $iSel >= 0 And $g_iCutsceneEditorNumberCol >= 1 Then
-        Local $iVal = 0
-        If $g_sCutsceneEditorNumberBuffer <> "" Then
-            $iVal = Number($g_sCutsceneEditorNumberBuffer) * $g_iCutsceneEditorNumberSign
-        EndIf
-        $g_aCutsceneEditorSteps[$iSel][$g_iCutsceneEditorNumberCol] = $iVal
+        $g_aCutsceneEditorSteps[$iSel][$g_iCutsceneEditorNumberCol] = EditorCommon_GetNumberValue()
     EndIf
-    $g_sCutsceneEditorNumberBuffer = ""
-    $g_iCutsceneEditorNumberSign = 1
-    $g_bCutsceneEditorNumberIsHex = False
+    EditorCommon_BeginNumberEdit(0, False)
     $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
 EndFunc
 
@@ -1035,6 +992,22 @@ Func CutsceneEditor_BeginPlacePoint()
     Local $iType = Int($g_aCutsceneEditorSteps[$iSel][0])
     If $iType <> $TCS_MOVE_TO And $iType <> $TCS_MOVE_REL And $iType <> $TCS_TELEPORT Then Return
     $g_iCutsceneEditorMode = $CE_MODE_PLACE_POINT
+
+    ; Warp souris a la position courante du point pour eviter de traverser
+    ; l'ecran a la main quand on veut juste l'ajuster.
+    Local $iWX = 0
+    Local $iWY = 0
+    Switch $iType
+        Case $TCS_MOVE_TO, $TCS_TELEPORT
+            $iWX = Int($g_aCutsceneEditorSteps[$iSel][1])
+            $iWY = Int($g_aCutsceneEditorSteps[$iSel][2])
+        Case $TCS_MOVE_REL
+            $iWX = Int($g_tScene[$SCENE_PROF_X]) + Int($g_aCutsceneEditorSteps[$iSel][1])
+            $iWY = Int($g_tScene[$SCENE_PROF_Y]) + Int($g_aCutsceneEditorSteps[$iSel][2])
+    EndSwitch
+    If $iWX <> 0 Or $iWY <> 0 Then
+        EditorCommon_WarpCursorToWorldPoint($iWX, $iWY)
+    EndIf
 EndFunc
 
 Func CutsceneEditor_CommitPlacePoint($iWorldX, $iWorldY)
@@ -1133,16 +1106,25 @@ Func CutsceneEditor_HandleKeyboard()
     $g_bCEKeyHDown = $bH
 
     ; Touche d'annulation : ² (VK_OEM_8 sur AZERTY FR, au-dessus de Tab).
-    Local $bEsc = _IsPressed("DF")
-    Local $bEscEdge = ($bEsc And Not $g_bCEKeyEscDown)
-    $g_bCEKeyEscDown = $bEsc
+    Local $bEscEdge = EditorCommon_DetectEscEdge()
 
+    Local $iStatus = $EDITOR_INPUT_IN_PROGRESS
     Switch $g_iCutsceneEditorMode
         Case $CE_MODE_EDIT_TEXT
-            CutsceneEditor_HandleTextInput($bEscEdge)
+            $iStatus = EditorCommon_HandleTextInput($bEscEdge)
+            If $iStatus = $EDITOR_INPUT_COMMITTED Then
+                CutsceneEditor_CommitEditText()
+            ElseIf $iStatus = $EDITOR_INPUT_CANCELLED Then
+                $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
+            EndIf
             Return True
         Case $CE_MODE_EDIT_NUMBER
-            CutsceneEditor_HandleNumberInput($bEscEdge)
+            $iStatus = EditorCommon_HandleNumberInput($bEscEdge)
+            If $iStatus = $EDITOR_INPUT_COMMITTED Then
+                CutsceneEditor_CommitEditNumber()
+            ElseIf $iStatus = $EDITOR_INPUT_CANCELLED Then
+                $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
+            EndIf
             Return True
         Case $CE_MODE_PICK_ANIM
             CutsceneEditor_HandlePickAnimInput($bEscEdge)
@@ -1219,10 +1201,10 @@ Func CutsceneEditor_HandleKeyboard()
     $g_bCEKeyTabDown = $bTab
 
     Local $bEnter = _IsPressed("0D")
-    If $bEnter And Not $g_bCEKeyEnterDown And $g_iCutsceneEditorSelected >= 0 Then
+    If $bEnter And Not $g_bEditorKeyEnterDown And $g_iCutsceneEditorSelected >= 0 Then
         CutsceneEditor_BeginEditCurrentParam()
     EndIf
-    $g_bCEKeyEnterDown = $bEnter
+    $g_bEditorKeyEnterDown = $bEnter
 
     Local $bSpace = _IsPressed("20")
     If $bSpace And Not $g_bCEKeySpaceDown Then
@@ -1239,185 +1221,6 @@ Func CutsceneEditor_HandleKeyboard()
     Return True
 EndFunc
 
-Func CutsceneEditor_HandleTextInput($bEscEdge)
-    If $bEscEdge Then
-        $g_sCutsceneEditorTextBuffer = ""
-        $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
-        Return
-    EndIf
-
-    Local $bEnter = _IsPressed("0D")
-    If $bEnter And Not $g_bCEKeyEnterDown Then
-        CutsceneEditor_CommitEditText()
-        $g_bCEKeyEnterDown = $bEnter
-        Return
-    EndIf
-    $g_bCEKeyEnterDown = $bEnter
-
-    Local $bBs = _IsPressed("08")
-    If $bBs And Not $g_bCEKeyBackspaceDown Then
-        If StringLen($g_sCutsceneEditorTextBuffer) > 0 Then
-            $g_sCutsceneEditorTextBuffer = StringLeft($g_sCutsceneEditorTextBuffer, StringLen($g_sCutsceneEditorTextBuffer) - 1)
-        EndIf
-    EndIf
-    $g_bCEKeyBackspaceDown = $bBs
-
-    ; Lettres / chiffres / underscore (charset volontairement restreint)
-    CutsceneEditor_AppendPressedTextChar()
-EndFunc
-
-Func CutsceneEditor_AppendPressedTextChar()
-    Static $aDown[256]
-    If StringLen($g_sCutsceneEditorTextBuffer) >= $CE_MAX_TEXT_LEN Then Return
-
-    ; Scanne les VK pertinents et delegue le mapping au layout courant
-    ; via ToUnicode : marche pour AZERTY/QWERTY, lettres, chiffres, ponctuations.
-    For $iVk = 0x30 To 0x39
-        CutsceneEditor_TryAppendCharForVk($iVk, $aDown)
-    Next
-    For $iVk = 0x41 To 0x5A
-        CutsceneEditor_TryAppendCharForVk($iVk, $aDown)
-    Next
-    For $iVk = 0x60 To 0x69
-        CutsceneEditor_TryAppendCharForVk($iVk, $aDown)
-    Next
-    CutsceneEditor_TryAppendCharForVk(0x20, $aDown)
-    For $iVk = 0xBA To 0xC0
-        CutsceneEditor_TryAppendCharForVk($iVk, $aDown)
-    Next
-    For $iVk = 0xDB To 0xDE
-        CutsceneEditor_TryAppendCharForVk($iVk, $aDown)
-    Next
-    ; 0xDF (touche ²) reservee a l'annulation : on ne l'ajoute pas au texte.
-    CutsceneEditor_TryAppendCharForVk(0xE2, $aDown)
-EndFunc
-
-Func CutsceneEditor_TryAppendCharForVk($iVk, ByRef $aDown)
-    Local $bDown = _IsPressed(Hex($iVk, 2))
-    If $bDown And Not $aDown[$iVk] Then
-        If StringLen($g_sCutsceneEditorTextBuffer) < $CE_MAX_TEXT_LEN Then
-            Local $sCh = CutsceneEditor_GetUnicodeForVk($iVk)
-            If $sCh <> "" Then
-                $g_sCutsceneEditorTextBuffer &= $sCh
-            EndIf
-        EndIf
-    EndIf
-    $aDown[$iVk] = $bDown
-EndFunc
-
-; Convertit un VK en caractere Unicode selon le layout clavier courant.
-; Renvoie une chaine vide si la touche n'a pas de caractere imprimable
-; (modificateur, dead key, etc.).
-Func CutsceneEditor_GetUnicodeForVk($iVk)
-    Local $tKeyState = DllStructCreate("byte[256]")
-    DllCall("user32.dll", "bool", "GetKeyboardState", "struct*", $tKeyState)
-    If @error Then Return ""
-
-    Local $tBuf = DllStructCreate("wchar[4]")
-    Local $aRet = DllCall("user32.dll", "int", "ToUnicode", _
-            "uint", $iVk, _
-            "uint", 0, _
-            "struct*", $tKeyState, _
-            "struct*", $tBuf, _
-            "int", 4, _
-            "uint", 0)
-
-    If @error Or Not IsArray($aRet) Or $aRet[0] <= 0 Then Return ""
-
-    Local $sResult = DllStructGetData($tBuf, 1)
-    If StringLen($sResult) = 0 Then Return ""
-    Local $iAsc = AscW($sResult)
-    If $iAsc < 32 Then Return ""
-    Return $sResult
-EndFunc
-
-Func CutsceneEditor_HandleNumberInput($bEscEdge)
-    If $bEscEdge Then
-        $g_sCutsceneEditorNumberBuffer = ""
-        $g_iCutsceneEditorMode = $CE_MODE_NAVIGATE
-        Return
-    EndIf
-
-    Local $bEnter = _IsPressed("0D")
-    If $bEnter And Not $g_bCEKeyEnterDown Then
-        CutsceneEditor_CommitEditNumber()
-        $g_bCEKeyEnterDown = $bEnter
-        Return
-    EndIf
-    $g_bCEKeyEnterDown = $bEnter
-
-    Local $bBs = _IsPressed("08")
-    If $bBs And Not $g_bCEKeyBackspaceDown Then
-        If StringLen($g_sCutsceneEditorNumberBuffer) > 0 Then
-            $g_sCutsceneEditorNumberBuffer = StringLeft($g_sCutsceneEditorNumberBuffer, StringLen($g_sCutsceneEditorNumberBuffer) - 1)
-        EndIf
-    EndIf
-    $g_bCEKeyBackspaceDown = $bBs
-
-    ; Signe - (uniquement en saisie decimale).
-    If Not $g_bCutsceneEditorNumberIsHex Then
-        Local $bMin = _IsPressed("BD") Or _IsPressed("6D")
-        If $bMin And Not $g_bCEKeyMinusDown Then
-            $g_iCutsceneEditorNumberSign = -$g_iCutsceneEditorNumberSign
-        EndIf
-        $g_bCEKeyMinusDown = $bMin
-    EndIf
-
-    Local $iMaxLen = 8
-    If $g_bCutsceneEditorNumberIsHex Then $iMaxLen = 10  ; "0x" + 8 chiffres hex
-
-    Static $aDownNum[256]
-    Local $bShift = (_IsPressed("10") Or _IsPressed("A0") Or _IsPressed("A1"))
-
-    ; Chiffres top row 0-9
-    For $iVk = 0x30 To 0x39
-        Local $bDown = _IsPressed(Hex($iVk, 2))
-        If $bDown And Not $aDownNum[$iVk] Then
-            If StringLen($g_sCutsceneEditorNumberBuffer) < $iMaxLen Then
-                $g_sCutsceneEditorNumberBuffer &= Chr($iVk)
-            EndIf
-        EndIf
-        $aDownNum[$iVk] = $bDown
-    Next
-
-    ; Pave numerique 0-9
-    For $iVk = 0x60 To 0x69
-        Local $bDown = _IsPressed(Hex($iVk, 2))
-        If $bDown And Not $aDownNum[$iVk] Then
-            If StringLen($g_sCutsceneEditorNumberBuffer) < $iMaxLen Then
-                $g_sCutsceneEditorNumberBuffer &= Chr($iVk - 0x30)
-            EndIf
-        EndIf
-        $aDownNum[$iVk] = $bDown
-    Next
-
-    ; Chiffres hex (a-f, x) en mode hex.
-    If $g_bCutsceneEditorNumberIsHex Then
-        For $iVk = 0x41 To 0x46  ; A-F
-            Local $bDown = _IsPressed(Hex($iVk, 2))
-            If $bDown And Not $aDownNum[$iVk] Then
-                If StringLen($g_sCutsceneEditorNumberBuffer) < $iMaxLen Then
-                    Local $sCh = Chr($iVk)
-                    If Not $bShift Then $sCh = StringLower($sCh)
-                    $g_sCutsceneEditorNumberBuffer &= $sCh
-                EndIf
-            EndIf
-            $aDownNum[$iVk] = $bDown
-        Next
-        Local $bX = _IsPressed("58")
-        If $bX And Not $aDownNum[0x58] Then
-            If StringLen($g_sCutsceneEditorNumberBuffer) < $iMaxLen Then
-                If $bShift Then
-                    $g_sCutsceneEditorNumberBuffer &= "X"
-                Else
-                    $g_sCutsceneEditorNumberBuffer &= "x"
-                EndIf
-            EndIf
-        EndIf
-        $aDownNum[0x58] = $bX
-    EndIf
-EndFunc
-
 Func CutsceneEditor_HandlePickAnimInput($bEscEdge)
     If $bEscEdge Then
         $g_iCutsceneEditorAnimPreview = -1
@@ -1426,12 +1229,12 @@ Func CutsceneEditor_HandlePickAnimInput($bEscEdge)
     EndIf
 
     Local $bEnter = _IsPressed("0D")
-    If $bEnter And Not $g_bCEKeyEnterDown Then
+    If $bEnter And Not $g_bEditorKeyEnterDown Then
         CutsceneEditor_CommitPickAnim()
-        $g_bCEKeyEnterDown = $bEnter
+        $g_bEditorKeyEnterDown = $bEnter
         Return
     EndIf
-    $g_bCEKeyEnterDown = $bEnter
+    $g_bEditorKeyEnterDown = $bEnter
 
     Local $bPlus = _IsPressed("6B") Or _IsPressed("BB")
     If $bPlus And Not $g_bCEKeyPlusDown Then
@@ -1440,10 +1243,10 @@ Func CutsceneEditor_HandlePickAnimInput($bEscEdge)
     $g_bCEKeyPlusDown = $bPlus
 
     Local $bMin = _IsPressed("6D") Or _IsPressed("BD")
-    If $bMin And Not $g_bCEKeyMinusDown Then
+    If $bMin And Not $g_bEditorKeyMinusDown Then
         CutsceneEditor_CycleAnimPreview(-1)
     EndIf
-    $g_bCEKeyMinusDown = $bMin
+    $g_bEditorKeyMinusDown = $bMin
 EndFunc
 
 ;--- Input mouse -----------------------------------------------------------
@@ -1452,16 +1255,7 @@ Func CutsceneEditor_HandleMouse()
     If Not $g_bCutsceneEditorEnabled Then Return False
 
     ; Met a jour la position souris (Input_Handle a court-circuite son propre update).
-    Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
-    If IsArray($aCursor) Then
-        Local $iUiMouseX = Int($aCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
-        Local $iUiMouseY = Int($aCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
-        Local $iGameMouseX = $iUiMouseX
-        Local $iGameMouseY = $iUiMouseY
-        Local $bMouseInGameView = RenderOutGameUi_ScreenToGamePoint($iUiMouseX, $iUiMouseY, $iGameMouseX, $iGameMouseY)
-        $g_tEngine[$ENGINE_MOUSE_X] = ($bMouseInGameView ? $iGameMouseX : $iUiMouseX)
-        $g_tEngine[$ENGINE_MOUSE_Y] = ($bMouseInGameView ? $iGameMouseY : $iUiMouseY)
-    EndIf
+    EditorCommon_UpdateMousePosition()
 
     Local $bLeft = _IsPressed("01")
     Local $bEdge = ($bLeft And Not $g_bCEKeyMouseLeftDown)
@@ -1479,12 +1273,12 @@ Func CutsceneEditor_HandleMouse()
     ; Clic sur la liste des steps : selectionner la ligne survolee.
     Local $iMx = $g_tEngine[$ENGINE_MOUSE_X]
     Local $iMy = $g_tEngine[$ENGINE_MOUSE_Y]
-    Local $iListX = $CE_PANEL_PAD
-    Local $iListY = $CE_PANEL_PAD
-    Local $iListW = $CE_PANEL_LEFT_W
-    Local $iListBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $CE_PANEL_BOTTOM_H - $CE_PANEL_PAD
+    Local $iListX = $EDITOR_PANEL_PAD
+    Local $iListY = $EDITOR_PANEL_PAD
+    Local $iListW = $EDITOR_PANEL_LEFT_W
+    Local $iListBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $EDITOR_PANEL_BOTTOM_H - $EDITOR_PANEL_PAD
     If $iMx >= $iListX And $iMx < $iListX + $iListW And $iMy >= $iListY And $iMy < $iListBottom Then
-        Local $iLine = Int(($iMy - $iListY - 12) / $CE_LIST_LINE_H)
+        Local $iLine = Int(($iMy - $iListY - 12) / $EDITOR_LIST_LINE_H)
         If $iLine >= 0 And $iLine < UBound($g_aCutsceneEditorSteps) Then
             $g_iCutsceneEditorSelected = $iLine
         EndIf
@@ -1493,17 +1287,6 @@ Func CutsceneEditor_HandleMouse()
 EndFunc
 
 ;--- Render overlay --------------------------------------------------------
-
-Func CutsceneEditor_FillRect($hGraphics, $iX, $iY, $iW, $iH, $iColor)
-    Local $hBrush = _GDIPlus_BrushCreateSolid($iColor)
-    If $hBrush = 0 Then Return
-    _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iW, $iH, $hBrush)
-    _GDIPlus_BrushDispose($hBrush)
-EndFunc
-
-Func CutsceneEditor_DrawText($hGraphics, $sText, $iX, $iY, $iColor = $CE_TEXT_COLOR)
-    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, 1, $iColor, 0xFF000000)
-EndFunc
 
 Func CutsceneEditor_Render($hGraphics)
     If Not $g_bCutsceneEditorEnabled Or $hGraphics = 0 Then Return
@@ -1533,36 +1316,36 @@ Func CutsceneEditor_Render($hGraphics)
 EndFunc
 
 Func CutsceneEditor_DrawListPanel($hGraphics)
-    Local $iX = $CE_PANEL_PAD
-    Local $iY = $CE_PANEL_PAD
-    Local $iW = $CE_PANEL_LEFT_W
-    Local $iH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $CE_PANEL_BOTTOM_H - ($CE_PANEL_PAD * 2)
+    Local $iX = $EDITOR_PANEL_PAD
+    Local $iY = $EDITOR_PANEL_PAD
+    Local $iW = $EDITOR_PANEL_LEFT_W
+    Local $iH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $EDITOR_PANEL_BOTTOM_H - ($EDITOR_PANEL_PAD * 2)
 
-    CutsceneEditor_FillRect($hGraphics, $iX, $iY, $iW, $iH, $CE_BG_COLOR)
-    CutsceneEditor_DrawText($hGraphics, "STEPS (" & UBound($g_aCutsceneEditorSteps) & ")", $iX + 4, $iY + 2)
+    EditorCommon_FillRect($hGraphics, $iX, $iY, $iW, $iH, $EDITOR_BG_COLOR)
+    EditorCommon_DrawText($hGraphics, "STEPS (" & UBound($g_aCutsceneEditorSteps) & ")", $iX + 4, $iY + 2)
 
     Local $iLineY = $iY + 14
     Local $iCount = UBound($g_aCutsceneEditorSteps)
     For $i = 0 To $iCount - 1
-        If $iLineY + $CE_LIST_LINE_H > $iY + $iH Then ExitLoop
+        If $iLineY + $EDITOR_LIST_LINE_H > $iY + $iH Then ExitLoop
         If $i = $g_iCutsceneEditorSelected Then
-            CutsceneEditor_FillRect($hGraphics, $iX + 1, $iLineY + 3, $iW - 2, $CE_LIST_LINE_H, $CE_HIGHLIGHT_COLOR)
+            EditorCommon_FillRect($hGraphics, $iX + 1, $iLineY + 3, $iW - 2, $EDITOR_LIST_LINE_H, $EDITOR_HIGHLIGHT_COLOR)
         EndIf
         Local $sLine = "[" & $i & "] " & CutsceneEditor_GetStepSummary($i)
-        CutsceneEditor_DrawText($hGraphics, $sLine, $iX + 3, $iLineY)
-        $iLineY += $CE_LIST_LINE_H
+        EditorCommon_DrawText($hGraphics, $sLine, $iX + 3, $iLineY)
+        $iLineY += $EDITOR_LIST_LINE_H
     Next
 EndFunc
 
 Func CutsceneEditor_DrawEditorPanel($hGraphics)
     Local $iLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
-    Local $iX = $CE_PANEL_PAD
-    Local $iY = $iLogicalH - $CE_PANEL_BOTTOM_H - $CE_PANEL_PAD
-    Local $iW = $iLogicalW - ($CE_PANEL_PAD * 2)
-    Local $iH = $CE_PANEL_BOTTOM_H
+    Local $iX = $EDITOR_PANEL_PAD
+    Local $iY = $iLogicalH - $EDITOR_PANEL_BOTTOM_H - $EDITOR_PANEL_PAD
+    Local $iW = $iLogicalW - ($EDITOR_PANEL_PAD * 2)
+    Local $iH = $EDITOR_PANEL_BOTTOM_H
 
-    CutsceneEditor_FillRect($hGraphics, $iX, $iY, $iW, $iH, $CE_BG_COLOR)
+    EditorCommon_FillRect($hGraphics, $iX, $iY, $iW, $iH, $EDITOR_BG_COLOR)
 
     Local $iSel = $g_iCutsceneEditorSelected
     Local $iCount = UBound($g_aCutsceneEditorSteps)
@@ -1570,11 +1353,11 @@ Func CutsceneEditor_DrawEditorPanel($hGraphics)
     If $iSel < 0 Or $iSel >= $iCount Then
         $sHeader = "aucun step (Insert pour ajouter)"
     EndIf
-    CutsceneEditor_DrawText($hGraphics, $sHeader, $iX + 4, $iY + 2)
+    EditorCommon_DrawText($hGraphics, $sHeader, $iX + 4, $iY + 2)
 
     If $iSel >= 0 And $iSel < $iCount Then
         Local $iType = Int($g_aCutsceneEditorSteps[$iSel][0])
-        CutsceneEditor_DrawText($hGraphics, "type : " & CutsceneEditor_GetTypeName($iType) & " (Tab pour cycler)", $iX + 4, $iY + 14)
+        EditorCommon_DrawText($hGraphics, "type : " & CutsceneEditor_GetTypeName($iType) & " (Tab pour cycler)", $iX + 4, $iY + 14)
 
         ; Liste horizontale des slots de parametres avec highlight du courant.
         Local $iSlotCount = CutsceneEditor_GetParamSlotCount($iType)
@@ -1598,48 +1381,46 @@ Func CutsceneEditor_DrawEditorPanel($hGraphics)
             If IsArray($aMeasure) Then $iLabelW = Int($aMeasure[0]) + 6
 
             If $iSlot = $g_iCutsceneEditorParamSlot Then
-                CutsceneEditor_FillRect($hGraphics, $iSlotX - 2, $iSlotY + 3, $iLabelW, 13, $CE_HIGHLIGHT_COLOR)
+                EditorCommon_FillRect($hGraphics, $iSlotX - 2, $iSlotY + 3, $iLabelW, 13, $EDITOR_HIGHLIGHT_COLOR)
             EndIf
-            CutsceneEditor_DrawText($hGraphics, $sLabel, $iSlotX, $iSlotY)
+            EditorCommon_DrawText($hGraphics, $sLabel, $iSlotX, $iSlotY)
             $iSlotX += $iLabelW + 6
         Next
     EndIf
 
     If $g_iCutsceneEditorMode = $CE_MODE_EDIT_TEXT Then
-        CutsceneEditor_DrawText($hGraphics, "saisie [" & $g_sCutsceneEditorTextTarget & "] : " & $g_sCutsceneEditorTextBuffer & "_", $iX + 4, $iY + 42, $CE_BADGE_COLOR)
-        CutsceneEditor_DrawText($hGraphics, "Enter valide, ² annule, Backspace efface", $iX + 4, $iY + 54, $CE_TEXT_DIM_COLOR)
+        EditorCommon_DrawText($hGraphics, "saisie [" & $g_sCutsceneEditorTextTarget & "] : " & EditorCommon_GetTextBuffer() & "_", $iX + 4, $iY + 42, $EDITOR_BADGE_COLOR)
+        EditorCommon_DrawText($hGraphics, "Enter valide, ² annule, Backspace efface", $iX + 4, $iY + 54, $EDITOR_TEXT_DIM_COLOR)
     ElseIf $g_iCutsceneEditorMode = $CE_MODE_EDIT_NUMBER Then
-        Local $sShown = $g_sCutsceneEditorNumberBuffer
-        If Not $g_bCutsceneEditorNumberIsHex And $g_iCutsceneEditorNumberSign < 0 Then $sShown = "-" & $sShown
         Local $sLabel = "saisie [col " & $g_iCutsceneEditorNumberCol & "]"
-        If $g_bCutsceneEditorNumberIsHex Then $sLabel &= " (hex)"
-        CutsceneEditor_DrawText($hGraphics, $sLabel & " : " & $sShown & "_", $iX + 4, $iY + 42, $CE_BADGE_COLOR)
-        If $g_bCutsceneEditorNumberIsHex Then
-            CutsceneEditor_DrawText($hGraphics, "Enter valide, ² annule, 0-9 / a-f / x autorises", $iX + 4, $iY + 54, $CE_TEXT_DIM_COLOR)
+        If EditorCommon_GetNumberIsHex() Then $sLabel &= " (hex)"
+        EditorCommon_DrawText($hGraphics, $sLabel & " : " & EditorCommon_GetNumberDisplay() & "_", $iX + 4, $iY + 42, $EDITOR_BADGE_COLOR)
+        If EditorCommon_GetNumberIsHex() Then
+            EditorCommon_DrawText($hGraphics, "Enter valide, ² annule, 0-9 / a-f / x autorises", $iX + 4, $iY + 54, $EDITOR_TEXT_DIM_COLOR)
         Else
-            CutsceneEditor_DrawText($hGraphics, "Enter valide, ² annule, - inverse signe", $iX + 4, $iY + 54, $CE_TEXT_DIM_COLOR)
+            EditorCommon_DrawText($hGraphics, "Enter valide, ² annule, - inverse signe", $iX + 4, $iY + 54, $EDITOR_TEXT_DIM_COLOR)
         EndIf
     ElseIf $g_iCutsceneEditorMode = $CE_MODE_PICK_ANIM Then
         Local $aChoices
         CutsceneEditor_GetAnimChoices($aChoices)
         If $g_iCutsceneEditorAnimPreview >= 0 And $g_iCutsceneEditorAnimPreview < UBound($aChoices) Then
-            CutsceneEditor_DrawText($hGraphics, "anim : " & String($aChoices[$g_iCutsceneEditorAnimPreview][1]) & " (#" & Int($aChoices[$g_iCutsceneEditorAnimPreview][0]) & ")", $iX + 4, $iY + 42, $CE_BADGE_COLOR)
+            EditorCommon_DrawText($hGraphics, "anim : " & String($aChoices[$g_iCutsceneEditorAnimPreview][1]) & " (#" & Int($aChoices[$g_iCutsceneEditorAnimPreview][0]) & ")", $iX + 4, $iY + 42, $EDITOR_BADGE_COLOR)
         EndIf
-        CutsceneEditor_DrawText($hGraphics, "+/- cycle, Enter valide, ² annule", $iX + 4, $iY + 54, $CE_TEXT_DIM_COLOR)
+        EditorCommon_DrawText($hGraphics, "+/- cycle, Enter valide, ² annule", $iX + 4, $iY + 54, $EDITOR_TEXT_DIM_COLOR)
     ElseIf $g_iCutsceneEditorMode = $CE_MODE_PLACE_POINT Then
-        CutsceneEditor_DrawText($hGraphics, "clic dans la scene pour poser le point", $iX + 4, $iY + 42, $CE_BADGE_COLOR)
+        EditorCommon_DrawText($hGraphics, "clic dans la scene pour poser le point", $iX + 4, $iY + 42, $EDITOR_BADGE_COLOR)
     Else
         If $g_sCutsceneEditorStatus <> "" Then
-            CutsceneEditor_DrawText($hGraphics, $g_sCutsceneEditorStatus, $iX + 4, $iY + 54, $CE_BADGE_COLOR)
+            EditorCommon_DrawText($hGraphics, $g_sCutsceneEditorStatus, $iX + 4, $iY + 54, $EDITOR_BADGE_COLOR)
         EndIf
     EndIf
 EndFunc
 
 Func CutsceneEditor_DrawHelpPanel($hGraphics)
     Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
-    Local $iX = $iLogicalW - $CE_PANEL_RIGHT_W - $CE_PANEL_PAD
-    Local $iY = $CE_PANEL_PAD
-    Local $iW = $CE_PANEL_RIGHT_W
+    Local $iX = $iLogicalW - $EDITOR_PANEL_RIGHT_W - $EDITOR_PANEL_PAD
+    Local $iY = $EDITOR_PANEL_PAD
+    Local $iW = $EDITOR_PANEL_RIGHT_W
 
     Local $aRows[12][2] = [ _
             ["F7",          "toggle editeur"], _
@@ -1656,11 +1437,11 @@ Func CutsceneEditor_DrawHelpPanel($hGraphics)
             ["",            "Saisie : 0-9, A-Z, Bksp, -"] _
     ]
 
-    Local $iH = 30 + ($CE_HELP_LINE_H * UBound($aRows))
-    CutsceneEditor_FillRect($hGraphics, $iX, $iY, $iW, $iH, $CE_BG_COLOR)
+    Local $iH = 30 + ($EDITOR_HELP_LINE_H * UBound($aRows))
+    EditorCommon_FillRect($hGraphics, $iX, $iY, $iW, $iH, $EDITOR_BG_COLOR)
 
     Local $iLineY = $iY + 4
-    CutsceneEditor_DrawText($hGraphics, "AIDE (H)", $iX + 4, $iLineY)
+    EditorCommon_DrawText($hGraphics, "AIDE (H)", $iX + 4, $iLineY)
     $iLineY += 14
 
     Local $iLeftX = $iX + 4
@@ -1671,7 +1452,7 @@ Func CutsceneEditor_DrawHelpPanel($hGraphics)
         Local $sDesc = $aRows[$i][1]
 
         If $sKey <> "" Then
-            CutsceneEditor_DrawText($hGraphics, $sKey, $iLeftX, $iLineY, $CE_TEXT_DIM_COLOR)
+            EditorCommon_DrawText($hGraphics, $sKey, $iLeftX, $iLineY, $EDITOR_TEXT_DIM_COLOR)
         EndIf
 
         If $sDesc <> "" Then
@@ -1680,31 +1461,20 @@ Func CutsceneEditor_DrawHelpPanel($hGraphics)
             If IsArray($aMeasure) Then
                 $iDescW = Int($aMeasure[0])
             EndIf
-            CutsceneEditor_DrawText($hGraphics, $sDesc, $iRightEdge - $iDescW, $iLineY, $CE_TEXT_DIM_COLOR)
+            EditorCommon_DrawText($hGraphics, $sDesc, $iRightEdge - $iDescW, $iLineY, $EDITOR_TEXT_DIM_COLOR)
         EndIf
 
-        $iLineY += $CE_HELP_LINE_H
+        $iLineY += $EDITOR_HELP_LINE_H
     Next
 EndFunc
 
 Func CutsceneEditor_DrawBadge($hGraphics)
-    Local $sMode = CutsceneEditor_GetModeName()
-    Local $sLabel = "[F7 EDITOR " & $sMode & "]"
-    Local $iX = Int($g_tEngine[$ENGINE_LOGICAL_WIDTH] / 2) - 60
-    Local $iY = 2
-    CutsceneEditor_FillRect($hGraphics, $iX - 2, $iY - 1, 130, 20, $CE_BG_COLOR)
-    CutsceneEditor_DrawText($hGraphics, $sLabel, $iX, $iY, $CE_BADGE_COLOR)
+    EditorCommon_DrawBadge($hGraphics, "[F7 EDITOR " & CutsceneEditor_GetModeName() & "]")
 EndFunc
 
 Func CutsceneEditor_DrawCrosshairIfPlacing($hGraphics)
     If $g_iCutsceneEditorMode <> $CE_MODE_PLACE_POINT Then Return
-    Local $iMx = $g_tEngine[$ENGINE_MOUSE_X]
-    Local $iMy = $g_tEngine[$ENGINE_MOUSE_Y]
-    Local $hPen = _GDIPlus_PenCreate($CE_BADGE_COLOR, 1)
-    If $hPen = 0 Then Return
-    _GDIPlus_GraphicsDrawLine($hGraphics, $iMx - 6, $iMy, $iMx + 6, $iMy, $hPen)
-    _GDIPlus_GraphicsDrawLine($hGraphics, $iMx, $iMy - 6, $iMx, $iMy + 6, $hPen)
-    _GDIPlus_PenDispose($hPen)
+    EditorCommon_DrawCrosshair($hGraphics)
 EndFunc
 
 Func CutsceneEditor_DrawWorldMarkers($hGraphics)
@@ -1727,7 +1497,7 @@ Func CutsceneEditor_DrawWorldMarkers($hGraphics)
     Local $iSx = Render_WorldToScreenX($iWX)
     Local $iSy = Render_WorldToScreenY($iWY)
 
-    Local $hBrush = _GDIPlus_BrushCreateSolid($CE_POINT_COLOR)
+    Local $hBrush = _GDIPlus_BrushCreateSolid($EDITOR_POINT_COLOR)
     If $hBrush <> 0 Then
         _GDIPlus_GraphicsFillEllipse($hGraphics, $iSx - 3, $iSy - 3, 6, 6, $hBrush)
         _GDIPlus_BrushDispose($hBrush)
@@ -1735,7 +1505,7 @@ Func CutsceneEditor_DrawWorldMarkers($hGraphics)
 
     Local $iProfSx = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iProfSy = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $hPen = _GDIPlus_PenCreate($CE_POINT_LINK_COLOR, 1)
+    Local $hPen = _GDIPlus_PenCreate($EDITOR_POINT_LINK_COLOR, 1)
     If $hPen <> 0 Then
         _GDIPlus_GraphicsDrawLine($hGraphics, $iProfSx, $iProfSy, $iSx, $iSy, $hPen)
         _GDIPlus_PenDispose($hPen)

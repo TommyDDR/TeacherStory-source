@@ -39,7 +39,7 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iStaffRoomGlowPulseMs)
     EndIf
     If $bCanGlowRest Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs)
     EndIf
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
@@ -48,7 +48,7 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     Else
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE2_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61)
 EndFunc
 
@@ -91,8 +91,8 @@ Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
     Local $iCouchWorldY = $STAFF_ROOM_RENDER_Y + 54
     Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
     Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_CANAPE2_FLIP))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_CANAPE2_FLIP))
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_CANAPE3_FLIP))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_CANAPE3_FLIP))
     If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
         Return False
     EndIf
