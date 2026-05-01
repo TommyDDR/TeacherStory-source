@@ -4822,10 +4822,6 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    If Scene_HandleHomeBedClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
     If Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY) Then
         Return True
     EndIf

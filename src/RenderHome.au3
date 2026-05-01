@@ -199,21 +199,3 @@ Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
 
     Return Teacher_StartShareExperienceAction()
 EndFunc
-
-Func Scene_HandleHomeBedClick($iMouseX, $iMouseY)
-    If Not Scene_IsHome() Then
-        Return False
-    EndIf
-
-    Local $iBedWorldX = $HOME_RENDER_X + 41
-    Local $iBedWorldY = $HOME_RENDER_Y - 7
-    Local $iScreenX = Render_WorldToScreenX($iBedWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iBedWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_LIT_0))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_LIT_0))
-    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
-        Return False
-    EndIf
-
-    Return Teacher_StartGoToBedAction()
-EndFunc
