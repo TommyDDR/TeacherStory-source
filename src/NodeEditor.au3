@@ -55,10 +55,10 @@ Func NodeEditor_IsActive()
     Return $g_bNodeEditorEnabled
 EndFunc
 
-; Editeur autorise uniquement dans les scenes qui ont des nodes (staff_room, home).
+; Editeur autorise dans les scenes qui exposent un graphe de nodes editable.
 Func NodeEditor_CanActivate()
     If MissionEnd_IsActive() Then Return False
-    If Scene_IsStaffRoom() Or Scene_IsHome() Then Return True
+    If Scene_IsStaffRoom() Or Scene_IsHome() Or Scene_IsSchool() Then Return True
     Return False
 EndFunc
 
@@ -90,9 +90,7 @@ EndFunc
 ;--- Helpers nodes ---------------------------------------------------------
 
 Func NodeEditor_IsNodeOccupied($iSceneType, $iNodeId)
-    Local $iX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
-    Local $iY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
-    Return ($iX <> 0 Or $iY <> 0)
+    Return Not ScenePath_IsNodeEmpty($iSceneType, $iNodeId)
 EndFunc
 
 Func NodeEditor_FirstOccupiedNode($iSceneType)
@@ -205,12 +203,20 @@ EndFunc
 
 Func NodeEditor_AddNode($iSceneType, $iWorldX, $iWorldY)
     Local $iSlot = NodeEditor_FirstFreeSlot($iSceneType)
-    If $iWorldX = 0 And $iWorldY = 0 Then
-        ; (0,0) est le marqueur "vide" : decale d'un pixel pour distinguer.
-        $iWorldX = 1
-        $iWorldY = 1
+    ; Le marker (raw=0,0) signale un slot vide. Pour SCHOOL le storage est
+    ; relatif a la classroom, donc on verifie la valeur APRES soustraction
+    ; eventuelle de l'offset avant de decaler d'un pixel.
+    Local $iCheckX = $iWorldX
+    Local $iCheckY = $iWorldY
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then
+        $iCheckX -= $g_tScene[$SCENE_ACTIVE_ROOM_X]
+        $iCheckY -= $g_tScene[$SCENE_ACTIVE_ROOM_Y]
     EndIf
-    ScenePath_SetNode($iSceneType, $iSlot, $iWorldX, $iWorldY, $SCENE_PATH_NODE_TYPE_INTEREST)
+    If $iCheckX = 0 And $iCheckY = 0 Then
+        $iWorldX += 1
+        $iWorldY += 1
+    EndIf
+    ScenePath_SetNodeWorldPos($iSceneType, $iSlot, $iWorldX, $iWorldY, $SCENE_PATH_NODE_TYPE_INTEREST)
     Return $iSlot
 EndFunc
 
@@ -262,9 +268,9 @@ Func NodeEditor_BeginPlacePoint($bWarp = True)
     If Not $bWarp Then Return
 
     Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
-    Local $iWX = $g_aScenePathNodeWorldX[$iSceneType][$g_iNodeEditorSelectedNode]
-    Local $iWY = $g_aScenePathNodeWorldY[$iSceneType][$g_iNodeEditorSelectedNode]
-    If $iWX <> 0 Or $iWY <> 0 Then
+    If Not ScenePath_IsNodeEmpty($iSceneType, $g_iNodeEditorSelectedNode) Then
+        Local $iWX = ScenePath_GetNodeWorldX($iSceneType, $g_iNodeEditorSelectedNode)
+        Local $iWY = ScenePath_GetNodeWorldY($iSceneType, $g_iNodeEditorSelectedNode)
         EditorCommon_WarpCursorToWorldPoint($iWX, $iWY)
     EndIf
 EndFunc
@@ -272,12 +278,20 @@ EndFunc
 Func NodeEditor_CommitPlacePoint($iWorldX, $iWorldY)
     If $g_iNodeEditorSelectedNode < 1 Then Return
     Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
-    If $iWorldX = 0 And $iWorldY = 0 Then
-        $iWorldX = 1
-        $iWorldY = 1
+    ; Le marker (0,0) est reserve aux slots vides : si l'utilisateur clique
+    ; pile sur l'origine relative de la classroom (cas SCHOOL) ou monde, on
+    ; decale d'un pixel pour ne pas etre confondu avec un slot libre.
+    Local $iCheckX = $iWorldX
+    Local $iCheckY = $iWorldY
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then
+        $iCheckX -= $g_tScene[$SCENE_ACTIVE_ROOM_X]
+        $iCheckY -= $g_tScene[$SCENE_ACTIVE_ROOM_Y]
     EndIf
-    $g_aScenePathNodeWorldX[$iSceneType][$g_iNodeEditorSelectedNode] = $iWorldX
-    $g_aScenePathNodeWorldY[$iSceneType][$g_iNodeEditorSelectedNode] = $iWorldY
+    If $iCheckX = 0 And $iCheckY = 0 Then
+        $iWorldX += 1
+        $iWorldY += 1
+    EndIf
+    ScenePath_SetNodeWorldPos($iSceneType, $g_iNodeEditorSelectedNode, $iWorldX, $iWorldY, $g_aScenePathNodeType[$iSceneType][$g_iNodeEditorSelectedNode])
     $g_iNodeEditorMode = $NE_MODE_NAVIGATE
 EndFunc
 
@@ -666,8 +680,8 @@ Func NodeEditor_DrawWorldOverlay($hGraphics)
     Local $iSel = $g_iNodeEditorSelectedNode
     If $iSel < 1 Or Not NodeEditor_IsNodeOccupied($iSceneType, $iSel) Then Return
 
-    Local $iSelX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iSel])
-    Local $iSelY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iSel])
+    Local $iSelX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $iSel))
+    Local $iSelY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $iSel))
 
     ; Anneau de selection.
     Local $hPenSel = _GDIPlus_PenCreate($NE_SELECTED_COLOR, 2)
@@ -682,8 +696,8 @@ Func NodeEditor_DrawWorldOverlay($hGraphics)
         If $hPenExisting <> 0 Then
             For $i = 1 To $iCapacity
                 If $g_aScenePathLinks[$iSceneType][$iSel][$i] = 0 Then ContinueLoop
-                Local $iX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$i])
-                Local $iY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$i])
+                Local $iX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
+                Local $iY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
                 _GDIPlus_GraphicsDrawLine($hGraphics, $iSelX, $iSelY, $iX, $iY, $hPenExisting)
             Next
             _GDIPlus_PenDispose($hPenExisting)
@@ -695,8 +709,8 @@ Func NodeEditor_DrawWorldOverlay($hGraphics)
             Local $iColor = ($iAlreadyLinked ? $NE_LINK_EXISTING_COLOR : $NE_LINK_CANDIDATE_COLOR)
             Local $hPenC = _GDIPlus_PenCreate($iColor, 2)
             If $hPenC <> 0 Then
-                Local $iX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iHovered])
-                Local $iY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iHovered])
+                Local $iX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $iHovered))
+                Local $iY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $iHovered))
                 _GDIPlus_GraphicsDrawLine($hGraphics, $iSelX, $iSelY, $iX, $iY, $hPenC)
                 _GDIPlus_PenDispose($hPenC)
             EndIf
@@ -750,8 +764,8 @@ Func NodeEditor_DrawListPanel($hGraphics)
         EndIf
 
         Local $sType = NodeEditor_GetTypeName($g_aScenePathNodeType[$iSceneType][$i])
-        Local $iWX = $g_aScenePathNodeWorldX[$iSceneType][$i]
-        Local $iWY = $g_aScenePathNodeWorldY[$iSceneType][$i]
+        Local $iWX = ScenePath_GetNodeWorldX($iSceneType, $i)
+        Local $iWY = ScenePath_GetNodeWorldY($iSceneType, $i)
         Local $iDeg = NodeEditor_CountNeighbors($iSceneType, $i)
         Local $sLine = "[" & $i & "] " & StringLeft($sType, 1) & " " & $iWX & "," & $iWY & " d" & $iDeg
         EditorCommon_DrawText($hGraphics, $sLine, $iX + 3, $iLineY)
@@ -804,8 +818,8 @@ Func NodeEditor_DrawEditPanel($hGraphics)
         Return
     EndIf
 
-    Local $iWX = $g_aScenePathNodeWorldX[$iSceneType][$iSel]
-    Local $iWY = $g_aScenePathNodeWorldY[$iSceneType][$iSel]
+    Local $iWX = ScenePath_GetNodeWorldX($iSceneType, $iSel)
+    Local $iWY = ScenePath_GetNodeWorldY($iSceneType, $iSel)
     Local $iType = $g_aScenePathNodeType[$iSceneType][$iSel]
 
     Local $sLabel = ScenePath_GetNodeName($iSceneType, $iSel)

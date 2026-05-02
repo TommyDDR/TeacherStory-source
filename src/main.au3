@@ -101,7 +101,7 @@ Global Const $JAMES_PILL_ARC_HEIGHT = 20
 Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
 Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
 Global Const $TEACHER_REST_HEAL_AMOUNT = 4
-Global Const $JAMES_SPONGE_THROW_FRAME_MS = 120
+Global Const $JAMES_SPONGE_THROW_FRAME_MS = 50
 Global Const $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS = 2000
 Global Const $JAMES_SPONGE_TO_TARGET_MS = 180
 Global Const $JAMES_SPONGE_RETURN_MS = 420
@@ -269,6 +269,14 @@ Global $HOME_PATH_NODE_BED = 0
 Global $HOME_PATH_NODE_INTERRUPTEUR = 0
 Global $HOME_PATH_NODE_SDB = 0
 Global $HOME_PATH_NODE_BAIGNOIRE = 0
+
+Global $SCHOOL_PATH_NODE_BACKBOARD = 0
+Global $SCHOOL_PATH_NODE_DESKTOP = 0
+Global $SCHOOL_PATH_NODE_DOOR = 0
+Global $SCHOOL_PATH_NODE_ATTACK = 0
+Global $SCHOOL_PATH_NODE_DOOR_EXT = 0
+Global $SCHOOL_PATH_NODE_JAMES_COULOIR = 0
+Global $SCHOOL_PATH_NODE_BONJOUR = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
@@ -740,6 +748,7 @@ Global $g_iTeacherSortCacheWorldY = -100000
 Global $g_iTeacherSortCacheSegment[4] = [0, 0, 0, 0]
 Global $g_iTeacherSortCacheIso[4] = [0, 0, 0, 0]
 Global $g_bStaffRoomDoorOpen = False
+Global $g_bSchoolIntroDoorOpen = False
 Global Enum _
     $CHARACTER_DEF_ID = 0, _
     $CHARACTER_DEF_NAME, _
@@ -1620,6 +1629,8 @@ EndFunc
 
 Func Scene_SetActiveScene($iSceneType)
     Local $iPreviousSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    Room_ResetCutsceneCamera()
+    $g_bSchoolIntroDoorOpen = False
     $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
     $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
@@ -1681,6 +1692,9 @@ Func Scene_SetActiveScene($iSceneType)
     Scene_SyncCameraWorldBounds()
     $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
     Render_InvalidateAllCaches()
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then
+        School_StartArrivalCutscene()
+    EndIf
 EndFunc
 
 Func Scene_ApplyClassroomCoordinates(ByRef $tState, $iClassroomIndex)
@@ -4377,17 +4391,25 @@ Func Input_Handle()
     EndIf
 
     If $bCtrlNow Then
+        Local $bCameraChanged = false
         If $bArrowLeftNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_X] -= $iCameraSpeed
+            $bCameraChanged = True
         EndIf
         If $bArrowRightNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_X] += $iCameraSpeed
+            $bCameraChanged = True
         EndIf
         If $bArrowUpNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] -= $iCameraSpeed
+            $bCameraChanged = True
         EndIf
         If $bArrowDownNow Then
             $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] += $iCameraSpeed
+            $bCameraChanged = True
+        EndIf
+        If($bCameraChanged) Then
+            ConsoleWrite($g_tCamera[$CAMERA_MANUAL_OFFSET_X] & ", " & $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] & @CRLF)
         EndIf
     Else
         Local $bArrowPressed = ($bArrowLeftNow Or $bArrowRightNow Or $bArrowUpNow Or $bArrowDownNow)
@@ -5411,7 +5433,7 @@ Func Teacher_Update()
     EndIf
 
     If $bCtrlNow Then
-        Teacher_SetAnimation($JAMES_ANIM_BACKBOARD)
+        Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
         Teacher_UpdateAnimationFrame()
         Return
     EndIf
@@ -5427,8 +5449,8 @@ Func Teacher_Update()
             ; dynamiquement pour supporter staff_room ET home).
             Local $iSceneType, $iCouchNode, $iExitNode
             If Teacher_ResolveCurrentRestContext($iSceneType, $iCouchNode, $iExitNode) Then
-                $g_tScene[$SCENE_PROF_X] = $g_aScenePathNodeWorldX[$iSceneType][$iExitNode]
-                $g_tScene[$SCENE_PROF_Y] = $g_aScenePathNodeWorldY[$iSceneType][$iExitNode]
+                $g_tScene[$SCENE_PROF_X] = ScenePath_GetNodeWorldX($iSceneType, $iExitNode)
+                $g_tScene[$SCENE_PROF_Y] = ScenePath_GetNodeWorldY($iSceneType, $iExitNode)
             EndIf
             $g_tScene[$SCENE_PROF_FACING_BACK] = False
             $g_tScene[$SCENE_PROF_FLIP_X] = False
@@ -5465,7 +5487,7 @@ Func Teacher_Update()
         $g_tScene[$SCENE_PROF_X] += $fMoveX
         $g_tScene[$SCENE_PROF_Y] += $fMoveY
         If($fMoveX <> 0 Or $fMoveY <> 0) Then
-            ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & @CRLF)
+            ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
         EndIf
         if(_IsPressed("DE")) then
             ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
@@ -5485,9 +5507,15 @@ Func Teacher_Update()
         EndIf
     EndIf
 
-    Local $iNextAnim = $JAMES_ANIM_BACKBOARD
-    If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+    ; En classe et pile sur le node tableau, James ecrit par defaut quand
+    ; il ne fait rien. Ailleurs (dont en school hors-tableau), pose neutre.
+    Local $iNextAnim
+    If Teacher_IsAtSchoolBackboard() Then
+        $iNextAnim = $JAMES_ANIM_WRITE
+    ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
         $iNextAnim = $JAMES_ANIM_STAND_BACK
+    Else
+        $iNextAnim = $JAMES_ANIM_STAND_FACE
     EndIf
 
     If $fMoveX <> 0 Or $fMoveY <> 0 Then
@@ -5834,10 +5862,25 @@ Func Teacher_StartSpongeAnimation($iStudent)
     $g_bTeacherSpecialImpactTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = ($g_aStudents[$iStudent][$STUDENT_WORLD_X] < $g_tScene[$SCENE_PROF_X])
-    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
+    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FINGER
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     Return True
+EndFunc
+
+; True si James est en classe ET pile sur le node BACKBOARD. Sert a
+; declencher l'animation WRITE par defaut quand il ne fait rien d'autre :
+; si on a quitte le tableau, on retombe sur STAND_FACE/STAND_BACK normal.
+Func Teacher_IsAtSchoolBackboard()
+    If Not Scene_IsSchool() Then Return False
+    Return Teacher_IsAtNode($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
+EndFunc
+
+Func Teacher_IsAtNode($iSceneType, $iNodeId)
+    Local $iNodeX = ScenePath_GetNodeWorldX($iSceneType, $iNodeId)
+    Local $iNodeY = ScenePath_GetNodeWorldY($iSceneType, $iNodeId)
+    Return (Abs($g_tScene[$SCENE_PROF_X] - $iNodeX) < 1 _
+            And Abs($g_tScene[$SCENE_PROF_Y] - $iNodeY) < 1)
 EndFunc
 
 Func Teacher_StopSpecialAnimation()
@@ -5850,10 +5893,12 @@ Func Teacher_StopSpecialAnimation()
         Teacher_SetAnimation($JAMES_ANIM_RELAX)
         Return
     EndIf
-    If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+    If Teacher_IsAtSchoolBackboard() Then
+        Teacher_SetAnimation($JAMES_ANIM_WRITE)
+    ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
         Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
     Else
-        Teacher_SetAnimation($JAMES_ANIM_BACKBOARD)
+        Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
     EndIf
 EndFunc
 
@@ -5969,6 +6014,44 @@ Func ScenePath_SetNode($iSceneType, $iNodeId, $iX, $iY, $iNodeType = $SCENE_PATH
     $g_aScenePathNodeType[$iSceneType][$iNodeId] = $iNodeType
 EndFunc
 
+; Coord monde absolue d'un node, recomposee a partir du storage. Pour SCHOOL,
+; les nodes sont stockes en relatif a la classroom active : on ajoute l'offset
+; $SCENE_ACTIVE_ROOM_X/Y a la lecture pour que le pathfinding et le rendering
+; obtiennent la coord world reelle. Slot vide -> renvoie 0 (compatible avec
+; les checks "(X=0 et Y=0) = vide" mais prefer ScenePath_IsNodeEmpty).
+Func ScenePath_GetNodeWorldX($iSceneType, $iNodeId)
+    Local $iRawX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
+    Local $iRawY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
+    If $iRawX = 0 And $iRawY = 0 Then Return 0
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then Return $iRawX + $g_tScene[$SCENE_ACTIVE_ROOM_X]
+    Return $iRawX
+EndFunc
+
+Func ScenePath_GetNodeWorldY($iSceneType, $iNodeId)
+    Local $iRawX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
+    Local $iRawY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
+    If $iRawX = 0 And $iRawY = 0 Then Return 0
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then Return $iRawY + $g_tScene[$SCENE_ACTIVE_ROOM_Y]
+    Return $iRawY
+EndFunc
+
+; Stocke un node a partir d'une coord world absolue (typiquement venue d'un
+; clic souris dans l'editeur). Pour SCHOOL, soustrait l'offset classroom avant
+; storage pour que la coord soit classroom-invariante.
+Func ScenePath_SetNodeWorldPos($iSceneType, $iNodeId, $iWorldX, $iWorldY, $iNodeType = $SCENE_PATH_NODE_TYPE_INTEREST)
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then
+        $iWorldX -= $g_tScene[$SCENE_ACTIVE_ROOM_X]
+        $iWorldY -= $g_tScene[$SCENE_ACTIVE_ROOM_Y]
+    EndIf
+    ScenePath_SetNode($iSceneType, $iNodeId, $iWorldX, $iWorldY, $iNodeType)
+EndFunc
+
+; Slot vide = (raw_x=0, raw_y=0). Convention partagee avec ScenePath_AddNamedNode.
+Func ScenePath_IsNodeEmpty($iSceneType, $iNodeId)
+    Return ($g_aScenePathNodeWorldX[$iSceneType][$iNodeId] = 0 _
+            And $g_aScenePathNodeWorldY[$iSceneType][$iNodeId] = 0)
+EndFunc
+
 Func ScenePath_SetNodeName($iSceneType, $iNodeId, $sName)
     ScenePath_EnsureCapacity($iNodeId)
     $g_aScenePathNodeName[$iSceneType][$iNodeId] = String($sName)
@@ -5986,7 +6069,7 @@ EndFunc
 Func ScenePath_AddNamedNode($iSceneType, $iX, $iY, $sName = "", $iNodeType = $SCENE_PATH_NODE_TYPE_INTEREST)
     Local $iCapacity = ScenePath_GetCapacity()
     For $i = 1 To $iCapacity
-        If $g_aScenePathNodeWorldX[$iSceneType][$i] = 0 And $g_aScenePathNodeWorldY[$iSceneType][$i] = 0 Then
+        If ScenePath_IsNodeEmpty($iSceneType, $i) Then
             ScenePath_SetNode($iSceneType, $i, $iX, $iY, $iNodeType)
             ScenePath_SetNodeName($iSceneType, $i, $sName)
             Return $i
@@ -6125,6 +6208,40 @@ Func ScenePath_EnsureGraphsInitialized()
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_15, $iNode_16)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_15, $iNode_18)
 
+    ; Coords stockees en RELATIF a la classroom active : la coord world
+    ; absolue est recomposee a la lecture via ScenePath_GetNodeWorldX/Y
+    ; en ajoutant $g_tScene[$SCENE_ACTIVE_ROOM_X/Y]. Permet d'utiliser le
+    ; meme jeu de nodes pour les 3 classrooms (room_1/2/3) du school.
+
+    ; === SCHOOL === (NodeEditor F8 export)
+    ; Les nodes labelises requierent une declaration globale
+    ;   Global $SCHOOL_PATH_NODE_<LABEL> = 0
+    ; hors de cette fonction. Les anonymes restent locaux.
+
+    $SCHOOL_PATH_NODE_BACKBOARD     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 100, 137, "BACKBOARD")
+    $SCHOOL_PATH_NODE_DESKTOP       = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 110, 124, "DESKTOP")
+    $SCHOOL_PATH_NODE_DOOR          = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 63, 91, "DOOR")
+    $SCHOOL_PATH_NODE_ATTACK        = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 120, 131, "ATTACK")
+    $SCHOOL_PATH_NODE_DOOR_EXT      = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 38, 64, "DOOR_EXT")
+    $SCHOOL_PATH_NODE_JAMES_COULOIR = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, -60, 113, "JAMES_COULOIR")
+    $SCHOOL_PATH_NODE_BONJOUR       = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 92, 101, "BONJOUR")
+    Local $iNode_8                  = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 89, 105, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_9                  = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 109, 133, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_10                 = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 103, 107, "")
+    Local $iNode_11                 = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 99, 117, "")
+
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, $iNode_9)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, $iNode_9)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, $iNode_11)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, $SCHOOL_PATH_NODE_DOOR_EXT)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, $SCHOOL_PATH_NODE_BONJOUR)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, $iNode_9)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, $SCHOOL_PATH_NODE_JAMES_COULOIR)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, $iNode_8)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, $iNode_10)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $iNode_8, $iNode_11)
+    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $iNode_10, $iNode_11)
+
 
     $g_bScenePathGraphsInitialized = True
 EndFunc
@@ -6136,11 +6253,11 @@ Func ScenePath_GetClosestNode($iSceneType, $iWorldX, $iWorldY)
     Local $iBestNode = 0
     Local $fBestDistance = 9999999
     For $i = 1 To $iCapacity
-        Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
-        Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
-        If $iNodeX = 0 And $iNodeY = 0 Then
+        If ScenePath_IsNodeEmpty($iSceneType, $i) Then
             ContinueLoop
         EndIf
+        Local $iNodeX = ScenePath_GetNodeWorldX($iSceneType, $i)
+        Local $iNodeY = ScenePath_GetNodeWorldY($iSceneType, $i)
         Local $fDeltaX = $iNodeX - $iWorldX
         Local $fDeltaY = $iNodeY - $iWorldY
         Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
@@ -6166,7 +6283,7 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
         Return False
     EndIf
     If $iStartNodeId = $iTargetNodeId Then
-        ScenePath_AddCurrentPathPoint($g_aScenePathNodeWorldX[$iSceneType][$iTargetNodeId], $g_aScenePathNodeWorldY[$iSceneType][$iTargetNodeId])
+        ScenePath_AddCurrentPathPoint(ScenePath_GetNodeWorldX($iSceneType, $iTargetNodeId), ScenePath_GetNodeWorldY($iSceneType, $iTargetNodeId))
         Return True
     EndIf
 
@@ -6205,8 +6322,8 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
                 ContinueLoop
             EndIf
 
-            Local $fDeltaX = $g_aScenePathNodeWorldX[$iSceneType][$i] - $g_aScenePathNodeWorldX[$iSceneType][$iCurrentNode]
-            Local $fDeltaY = $g_aScenePathNodeWorldY[$iSceneType][$i] - $g_aScenePathNodeWorldY[$iSceneType][$iCurrentNode]
+            Local $fDeltaX = ScenePath_GetNodeWorldX($iSceneType, $i) - ScenePath_GetNodeWorldX($iSceneType, $iCurrentNode)
+            Local $fDeltaY = ScenePath_GetNodeWorldY($iSceneType, $i) - ScenePath_GetNodeWorldY($iSceneType, $iCurrentNode)
             Local $fLinkDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
             Local $fNewDistance = $aDistance[$iCurrentNode] + $fLinkDistance
             If $fNewDistance < $aDistance[$i] Then
@@ -6234,7 +6351,7 @@ Func ScenePath_BuildTeacherPathToNode($iSceneType, $iTargetNodeId)
 
     For $i = $iNodePathCount - 2 To 0 Step -1
         Local $iNodeId = $aNodePath[$i]
-        ScenePath_AddCurrentPathPoint($g_aScenePathNodeWorldX[$iSceneType][$iNodeId], $g_aScenePathNodeWorldY[$iSceneType][$iNodeId])
+        ScenePath_AddCurrentPathPoint(ScenePath_GetNodeWorldX($iSceneType, $iNodeId), ScenePath_GetNodeWorldY($iSceneType, $iNodeId))
     Next
     Return ($g_iSceneMovePathCount > 0)
 EndFunc
@@ -6269,14 +6386,12 @@ Func ScenePath_GetHoveredNode($iSceneType)
     Local $iBestNode = 0
     Local $fBestDistance = 9999999
     For $i = 1 To $iCapacity
-        Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
-        Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
-        If $iNodeX = 0 And $iNodeY = 0 Then
+        If ScenePath_IsNodeEmpty($iSceneType, $i) Then
             ContinueLoop
         EndIf
 
-        Local $iScreenX = Render_WorldToScreenX($iNodeX)
-        Local $iScreenY = Render_WorldToScreenY($iNodeY)
+        Local $iScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
+        Local $iScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
         Local $fDeltaX = $g_tEngine[$ENGINE_MOUSE_X] - $iScreenX
         Local $fDeltaY = $g_tEngine[$ENGINE_MOUSE_Y] - $iScreenY
         Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
@@ -6585,7 +6700,7 @@ Func Teacher_UpdateSpecialAnimation()
                 $iFrame = 3
             EndIf
 
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_THROW
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FINGER
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS) Then
@@ -6689,10 +6804,6 @@ Func Teacher_UpdateAnimationFrame()
     Local $iFrameMs = 120
     If $g_iTeacherCutsceneAnimFrameMs > 0 Then
         $iFrameMs = $g_iTeacherCutsceneAnimFrameMs
-    ElseIf $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACKBOARD Then
-        $iFrameMs = 160
-    ElseIf $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PHONE Then
-        $iFrameMs = 250
     EndIf
 
     If TimerDiff($g_tScene[$SCENE_PROF_ANIM_TIMER]) < $iFrameMs Then
@@ -6725,6 +6836,26 @@ Func Camera_Update()
     EndIf
     If $iMaxCameraY < 0 Then
         $iMaxCameraY = 0
+    EndIf
+
+    Local $iCutsceneCameraX = 0
+    Local $iCutsceneCameraY = 0
+    If Room_GetCutsceneCameraTarget($iCutsceneCameraX, $iCutsceneCameraY) Then
+        If $iCutsceneCameraX < 0 Then
+            $iCutsceneCameraX = 0
+        ElseIf $iCutsceneCameraX > $iMaxCameraX Then
+            $iCutsceneCameraX = $iMaxCameraX
+        EndIf
+        If $iCutsceneCameraY < 0 Then
+            $iCutsceneCameraY = 0
+        ElseIf $iCutsceneCameraY > $iMaxCameraY Then
+            $iCutsceneCameraY = $iMaxCameraY
+        EndIf
+        $g_tCamera[$CAMERA_TARGET_X] = $iCutsceneCameraX
+        $g_tCamera[$CAMERA_TARGET_Y] = $iCutsceneCameraY
+        $g_tCamera[$CAMERA_X] = $iCutsceneCameraX
+        $g_tCamera[$CAMERA_Y] = $iCutsceneCameraY
+        Return
     EndIf
 
     Local $iIntroMs = TimerDiff($g_tCamera[$CAMERA_INTRO_TIMER])
@@ -6831,14 +6962,14 @@ Func Render_DrawScenePathDebug($hGraphics)
     Local $iHoveredNode = ScenePath_GetHoveredNode($iSceneType)
     Local $hLinkPen = _GDIPlus_PenCreate($SCENE_PATH_DEBUG_LINK_COLOR, 1)
     If $hLinkPen <> 0 And $iHoveredNode > 0 Then
-        Local $iHoveredScreenX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iHoveredNode])
-        Local $iHoveredScreenY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iHoveredNode])
+        Local $iHoveredScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $iHoveredNode))
+        Local $iHoveredScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $iHoveredNode))
         For $i = 1 To $iCapacity
             If $g_aScenePathLinks[$iSceneType][$iHoveredNode][$i] = 0 Then
                 ContinueLoop
             EndIf
-            Local $iLinkedScreenX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$i])
-            Local $iLinkedScreenY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$i])
+            Local $iLinkedScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
+            Local $iLinkedScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
             _GDIPlus_GraphicsDrawLine($hGraphics, $iHoveredScreenX, $iHoveredScreenY, $iLinkedScreenX, $iLinkedScreenY, $hLinkPen)
         Next
     EndIf
@@ -6855,9 +6986,7 @@ Func Render_DrawScenePathDebug($hGraphics)
     Local $iHoveredRadius = Int($iHoveredSize / 2)
 
     For $i = 1 To $iCapacity
-        Local $iNodeX = $g_aScenePathNodeWorldX[$iSceneType][$i]
-        Local $iNodeY = $g_aScenePathNodeWorldY[$iSceneType][$i]
-        If $iNodeX = 0 And $iNodeY = 0 Then
+        If ScenePath_IsNodeEmpty($iSceneType, $i) Then
             ContinueLoop
         EndIf
 
@@ -6874,8 +7003,8 @@ Func Render_DrawScenePathDebug($hGraphics)
             ContinueLoop
         EndIf
 
-        Local $iScreenX = Render_WorldToScreenX($iNodeX)
-        Local $iScreenY = Render_WorldToScreenY($iNodeY)
+        Local $iScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
+        Local $iScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
         Local $iDrawRadius = $iNodeRadius
         Local $iDrawSize = $iNodeSize
         If $i = $iHoveredNode Then

@@ -868,6 +868,23 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
                                 $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_1, _
                                 $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_6]
     Local $aCorridorWallAssets2 = [$ASSET_WALLPART_7, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0]
+    Local $aRoom1WallAssets[UBound($aLeftWallAssets)]
+    Local $aRoom2WallAssets[UBound($aLeftWallAssets)]
+    Local $aRoom3WallAssets[UBound($aLeftWallAssets2)]
+    Render_CopyAssetArray($aLeftWallAssets, $aRoom1WallAssets)
+    Render_CopyAssetArray($aLeftWallAssets, $aRoom2WallAssets)
+    Render_CopyAssetArray($aLeftWallAssets2, $aRoom3WallAssets)
+
+    If $g_bSchoolIntroDoorOpen Then
+        Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+            Case 1
+                $aRoom2WallAssets[3] = $ASSET_WALLPART_3
+            Case 2
+                $aRoom3WallAssets[3] = $ASSET_WALLPART_2_3
+            Case Else
+                $aRoom1WallAssets[3] = $ASSET_WALLPART_3
+        EndSwitch
+    EndIf
 
     Local $hOtherBackCache = Render_EnsureRoomPlanOtherBackCache()
     If $hOtherBackCache <> 0 Then
@@ -883,11 +900,11 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
         Render_DrawRoomPlanOtherCorridor1FixedToGraphics($hGraphics, $aCorridorWallAssets, $aCorridorWallAssets2)
     EndIf
 
-    Local $hRoom1Cache = Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y, $aLeftWallAssets)
+    Local $hRoom1Cache = Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y, $aRoom1WallAssets)
     If $hRoom1Cache <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom1Cache, 0, 0)
     Else
-        Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $aLeftWallAssets)
+        Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $aRoom1WallAssets)
     EndIf
     Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
 
@@ -900,11 +917,11 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     EndIf
     Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
 
-    Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y, $aLeftWallAssets)
+    Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y, $aRoom2WallAssets)
     If $hRoom2Cache <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom2Cache, 0, 0)
     Else
-        Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, $aLeftWallAssets)
+        Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y, $aRoom2WallAssets)
     EndIf
     If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
@@ -912,11 +929,11 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
 
     Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-    Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y, $aLeftWallAssets2)
+    Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y, $aRoom3WallAssets)
     If $hRoom3Cache <> 0 Then
         _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
     Else
-        Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $aLeftWallAssets2)
+        Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $aRoom3WallAssets)
     EndIf
     If $g_tScene[$SCENE_ACTIVE_CLASSROOM] = 2 Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
@@ -947,6 +964,12 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
         Render_DrawChairs()
         Render_DrawTablesTop()
     EndIf
+EndFunc
+
+Func Render_CopyAssetArray(ByRef $aSrc, ByRef $aDst)
+    For $i = 0 To UBound($aSrc) - 1
+        $aDst[$i] = $aSrc[$i]
+    Next
 EndFunc
 
 Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY)

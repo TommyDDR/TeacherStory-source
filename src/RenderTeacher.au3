@@ -385,7 +385,7 @@ Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $i
             _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_PILL], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, $iDrawX, $iDrawY, $iDrawWidth, $iDrawHeight)
 
         Case $TEACHER_SPECIAL_ANIM_SPONGE
-            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_THROW Or $g_tScene[$SCENE_PROF_FRAME] <> 3 Then
+            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FINGER Or $g_tScene[$SCENE_PROF_FRAME] <> 3 Then
                 Return
             EndIf
             If $g_aAssets[$ASSET_ANIM_SPONGE] = 0 Then

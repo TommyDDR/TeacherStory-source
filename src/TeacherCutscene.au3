@@ -35,7 +35,9 @@ Global Enum _
         $TCS_SHOCKWAVE, _
         $TCS_HOP, _
         $TCS_SPRITE_OVERRIDE, _
-        $TCS_SCENE_FADE
+        $TCS_SCENE_FADE, _
+        $TCS_CAMERA_JUMP, _
+        $TCS_CAMERA_TRAVEL
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
@@ -244,6 +246,18 @@ Func TeacherCutscene_GetSceneFadeOverlay(ByRef $fAlpha, ByRef $iColor)
     $fAlpha = $g_fTeacherCutsceneSceneFadeAlpha
     $iColor = $g_iTeacherCutsceneSceneFadeColor
     Return ($fAlpha > 0.0)
+EndFunc
+
+; Force explicitement l'overlay de fade de scene. Utilise pour demarrer une
+; nouvelle cutscene de fade in sur une scene fraichement chargee sans flash.
+Func TeacherCutscene_ForceSceneFadeOverlay($fAlpha, $iColor)
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+    $g_fTeacherCutsceneSceneFadeAlpha = $fAlpha
+    $g_iTeacherCutsceneSceneFadeColor = Int($iColor)
 EndFunc
 
 ; Lit la col 4 d'un step MOVE_* et configure le multiplicateur de vitesse.
@@ -474,13 +488,13 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_MOVE_NODE
             ; Comme MOVE_TO mais cible un noeud nomme du graphe ScenePath.
-            ; col 1 = scene_type (0 = $SCENE_TYPE_STAFF_ROOM par defaut)
-            ; col 2 = node_id (cf $STAFF_ROOM_PATH_NODE_*)
+            ; col 1 = scene_type ($SCENE_TYPE_SCHOOL/STAFF_ROOM/HOME, doit etre
+            ; explicite : 0 = SCHOOL n'est pas un fallback)
+            ; col 2 = node_id (cf $*_PATH_NODE_*)
             ; col 4 = speed_mult, col 5 = keep_anim (idem MOVE_TO).
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $iSceneType = Int($g_aTeacherCutsceneSteps[$iIdx][1])
-            If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
             Local $iNodeId = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             ScenePath_BuildTeacherPathToNode($iSceneType, $iNodeId)
 
@@ -542,6 +556,14 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Else
                 $g_fTeacherCutsceneSceneFadeAlpha = 0.0
             EndIf
+
+        Case $TCS_CAMERA_JUMP
+            ; col 1 = camera_x, col 2 = camera_y.
+            Room_CutsceneCameraJump(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
+
+        Case $TCS_CAMERA_TRAVEL
+            ; col 1 = camera_x, col 2 = camera_y, col 3 = duration_ms, col 4 = sync.
+            Room_CutsceneCameraTravel(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]), Int($g_aTeacherCutsceneSteps[$iIdx][3]))
     EndSwitch
 EndFunc
 
@@ -676,6 +698,15 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             EndIf
             Return False
 
+        Case $TCS_CAMERA_JUMP
+            Return True
+
+        Case $TCS_CAMERA_TRAVEL
+            Local $bSync = (Int($g_aTeacherCutsceneSteps[$iIdx][4]) <> 0)
+            If Not $bSync Then Return True
+            If Not Room_HasCutsceneCameraOverride() Then Return True
+            Return Not Room_IsCutsceneCameraTravelRunning()
+
         Case Else
             ; FACE / ANIM / FLOAT_TEXT / BURST / HP_DELTA / SPRITE_OVERRIDE : instantanes.
             Return True
@@ -789,11 +820,10 @@ Func TeacherCutscene_GetBurstAtScreenPoint($iAnchor, $iCol3, $iCol4, ByRef $iX, 
 
         Case $TCS_BURST_ANCHOR_NODE
             Local $iSceneType = $iCol3
-            If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
             Local $iNodeId = $iCol4
             If $iNodeId < 1 Or $iNodeId > ScenePath_GetCapacity() Then Return False
-            $iX = Render_WorldToScreenX($g_aScenePathNodeWorldX[$iSceneType][$iNodeId])
-            $iY = Render_WorldToScreenY($g_aScenePathNodeWorldY[$iSceneType][$iNodeId])
+            $iX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $iNodeId))
+            $iY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $iNodeId))
             Return True
     EndSwitch
     Return False
@@ -816,11 +846,10 @@ Func TeacherCutscene_GetShockwaveWorldPoint($iAnchor, $iCol2, $iCol3, ByRef $iX,
 
         Case $TCS_SHOCKWAVE_AT_NODE
             Local $iSceneType = $iCol2
-            If $iSceneType = 0 Then $iSceneType = $SCENE_TYPE_STAFF_ROOM
             Local $iNodeId = $iCol3
             If $iNodeId < 1 Or $iNodeId > ScenePath_GetCapacity() Then Return False
-            $iX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
-            $iY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
+            $iX = ScenePath_GetNodeWorldX($iSceneType, $iNodeId)
+            $iY = ScenePath_GetNodeWorldY($iSceneType, $iNodeId)
             Return True
     EndSwitch
     Return False
@@ -862,6 +891,9 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
             EndIf
         Case "staff_room_door_open"
             $g_bStaffRoomDoorOpen = $bValue
+        Case "school_intro_door_open"
+            $g_bSchoolIntroDoorOpen = $bValue
+            Render_InvalidateAllCaches()
         Case "staff_room_go_to_class_used"
             $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bValue
         Case "sick_leave"

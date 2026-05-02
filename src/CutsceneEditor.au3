@@ -18,6 +18,15 @@ Global Enum _
         $CE_MODE_EDIT_NUMBER, _
         $CE_MODE_PREVIEW
 
+Global Enum _
+        $CE_CUTSCENE_LABEL = 0, _
+        $CE_CUTSCENE_BUILDER_FN, _
+        $CE_CUTSCENE_ARG1, _
+        $CE_CUTSCENE_ARG2, _
+        $CE_CUTSCENE_ARG3, _
+        $CE_CUTSCENE_ARG4, _
+        $CE_CUTSCENE_COLS
+
 ; Modes d'edition par slot.
 Global Enum _
         $CE_EDIT_NONE = 0, _
@@ -76,6 +85,8 @@ Global $g_iCutsceneEditorNumberCol = 0       ; 1..5 colonne du step ciblee
 Global $g_iCutsceneEditorAnimPreview = -1
 Global $g_sCutsceneEditorStatus = ""          ; message court (ex. "exporte")
 Global $g_iCutsceneEditorParamSlot = 0        ; slot du parametre selectionne dans le step courant
+Global $g_aCutsceneEditorSceneLibrary[0][$CE_CUTSCENE_COLS]
+Global $g_iCutsceneEditorSceneLibraryIndex = -1
 
 ; Edge detection clavier (etat texte/nombre/Esc partage via EditorCommon).
 Global $g_bCEKeyF7Down = False
@@ -120,19 +131,14 @@ Func CutsceneEditor_Open()
     EditorCommon_BeginNumberEdit(0, False)
     $g_iCutsceneEditorAnimPreview = -1
     $g_sCutsceneEditorStatus = ""
-
-    Local $iCount = UBound($g_aCutsceneEditorPreloadSteps)
-    If $iCount > 0 Then
-        ReDim $g_aCutsceneEditorSteps[$iCount][$TCS_COLS]
-        For $i = 0 To $iCount - 1
-            For $j = 0 To $TCS_COLS - 1
-                $g_aCutsceneEditorSteps[$i][$j] = $g_aCutsceneEditorPreloadSteps[$i][$j]
-            Next
-        Next
-        $g_iCutsceneEditorSelected = 0
+    CutsceneEditor_RebuildSceneLibrary()
+    If UBound($g_aCutsceneEditorSceneLibrary) > 0 Then
+        CutsceneEditor_LoadSceneLibraryEntry(0)
     Else
-        ReDim $g_aCutsceneEditorSteps[0][$TCS_COLS]
-        $g_iCutsceneEditorSelected = -1
+        CutsceneEditor_ApplySteps($g_aCutsceneEditorPreloadSteps)
+        If UBound($g_aCutsceneEditorSteps) = 0 Then
+            $g_sCutsceneEditorStatus = "aucune cinematique pour cette scene"
+        EndIf
     EndIf
 EndFunc
 
@@ -145,6 +151,107 @@ EndFunc
 
 Func CutsceneEditor_StepCount()
     Return UBound($g_aCutsceneEditorSteps)
+EndFunc
+
+Func CutsceneEditor_ApplySteps(ByRef $aSteps)
+    Local $iCount = UBound($aSteps)
+    If $iCount <= 0 Then
+        ReDim $g_aCutsceneEditorSteps[0][$TCS_COLS]
+        $g_iCutsceneEditorSelected = -1
+        $g_iCutsceneEditorParamSlot = 0
+        Return
+    EndIf
+
+    ReDim $g_aCutsceneEditorSteps[$iCount][$TCS_COLS]
+    ReDim $g_aCutsceneEditorPreloadSteps[$iCount][$TCS_COLS]
+    For $i = 0 To $iCount - 1
+        For $j = 0 To $TCS_COLS - 1
+            $g_aCutsceneEditorSteps[$i][$j] = $aSteps[$i][$j]
+            $g_aCutsceneEditorPreloadSteps[$i][$j] = $aSteps[$i][$j]
+        Next
+    Next
+    $g_iCutsceneEditorSelected = 0
+    $g_iCutsceneEditorParamSlot = 0
+EndFunc
+
+Func CutsceneEditor_RegisterSceneCutscene($sLabel, $sBuilderFn, $vArg1 = 0, $vArg2 = 0, $vArg3 = 0, $vArg4 = 0)
+    Local $iCount = UBound($g_aCutsceneEditorSceneLibrary)
+    ReDim $g_aCutsceneEditorSceneLibrary[$iCount + 1][$CE_CUTSCENE_COLS]
+    $g_aCutsceneEditorSceneLibrary[$iCount][$CE_CUTSCENE_LABEL] = $sLabel
+    $g_aCutsceneEditorSceneLibrary[$iCount][$CE_CUTSCENE_BUILDER_FN] = $sBuilderFn
+    $g_aCutsceneEditorSceneLibrary[$iCount][$CE_CUTSCENE_ARG1] = $vArg1
+    $g_aCutsceneEditorSceneLibrary[$iCount][$CE_CUTSCENE_ARG2] = $vArg2
+    $g_aCutsceneEditorSceneLibrary[$iCount][$CE_CUTSCENE_ARG3] = $vArg3
+    $g_aCutsceneEditorSceneLibrary[$iCount][$CE_CUTSCENE_ARG4] = $vArg4
+EndFunc
+
+Func CutsceneEditor_RebuildSceneLibrary()
+    ReDim $g_aCutsceneEditorSceneLibrary[0][$CE_CUTSCENE_COLS]
+    $g_iCutsceneEditorSceneLibraryIndex = -1
+
+    Switch $g_tScene[$SCENE_ACTIVE_TYPE]
+        Case $SCENE_TYPE_STAFF_ROOM
+            CutsceneEditor_RegisterSceneCutscene("staff rest", "Room_BuildRestCutscene", $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_COUCH)
+            CutsceneEditor_RegisterSceneCutscene("staff correct", "Room_BuildCorrectCutscene", $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT)
+            CutsceneEditor_RegisterSceneCutscene("staff share", "Room_BuildShareExperienceCutscene", $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT, $STAFF_ROOM_PATH_NODE_COMPUTER)
+            CutsceneEditor_RegisterSceneCutscene("staff go class", "StaffRoom_BuildGoToClassCutscene")
+
+        Case $SCENE_TYPE_HOME
+            CutsceneEditor_RegisterSceneCutscene("home rest", "Room_BuildRestCutscene", $SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH)
+            CutsceneEditor_RegisterSceneCutscene("home correct", "Room_BuildCorrectCutscene", $SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
+            CutsceneEditor_RegisterSceneCutscene("home share", "Room_BuildShareExperienceCutscene", $SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_COMPUTER)
+            CutsceneEditor_RegisterSceneCutscene("home go bed", "Home_BuildGoToBedCutscene")
+
+        Case $SCENE_TYPE_SCHOOL
+            CutsceneEditor_RegisterSceneCutscene("school arrival", "School_BuildArrivalCutscene")
+    EndSwitch
+EndFunc
+
+Func CutsceneEditor_LoadSceneLibraryEntry($iIndex)
+    Local $iCount = UBound($g_aCutsceneEditorSceneLibrary)
+    If $iCount <= 0 Then
+        ReDim $g_aCutsceneEditorSteps[0][$TCS_COLS]
+        $g_iCutsceneEditorSelected = -1
+        $g_iCutsceneEditorParamSlot = 0
+        $g_iCutsceneEditorSceneLibraryIndex = -1
+        $g_sCutsceneEditorStatus = "aucune cinematique pour cette scene"
+        Return False
+    EndIf
+
+    While $iIndex < 0
+        $iIndex += $iCount
+    WEnd
+    If $iIndex >= $iCount Then
+        $iIndex = Mod($iIndex, $iCount)
+    EndIf
+
+    Local $sBuilderFn = String($g_aCutsceneEditorSceneLibrary[$iIndex][$CE_CUTSCENE_BUILDER_FN])
+    Local $vSteps = Call($sBuilderFn, _
+            $g_aCutsceneEditorSceneLibrary[$iIndex][$CE_CUTSCENE_ARG1], _
+            $g_aCutsceneEditorSceneLibrary[$iIndex][$CE_CUTSCENE_ARG2], _
+            $g_aCutsceneEditorSceneLibrary[$iIndex][$CE_CUTSCENE_ARG3], _
+            $g_aCutsceneEditorSceneLibrary[$iIndex][$CE_CUTSCENE_ARG4])
+    If @error Or Not IsArray($vSteps) Then
+        $g_sCutsceneEditorStatus = "chargement impossible : " & $sBuilderFn
+        Return False
+    EndIf
+
+    $g_iCutsceneEditorSceneLibraryIndex = $iIndex
+    CutsceneEditor_ApplySteps($vSteps)
+    $g_sCutsceneEditorStatus = "[" & ($iIndex + 1) & "/" & $iCount & "] " & String($g_aCutsceneEditorSceneLibrary[$iIndex][$CE_CUTSCENE_LABEL])
+    Return True
+EndFunc
+
+Func CutsceneEditor_CycleSceneLibrary($iDelta)
+    If UBound($g_aCutsceneEditorSceneLibrary) <= 0 Then
+        $g_sCutsceneEditorStatus = "aucune cinematique pour cette scene"
+        Return
+    EndIf
+    If $g_iCutsceneEditorSceneLibraryIndex < 0 Then
+        CutsceneEditor_LoadSceneLibraryEntry(0)
+        Return
+    EndIf
+    CutsceneEditor_LoadSceneLibraryEntry($g_iCutsceneEditorSceneLibraryIndex + $iDelta)
 EndFunc
 
 Func CutsceneEditor_AppendStep($iType)
@@ -204,11 +311,11 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[25] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+    Local $aTypes[27] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_MOVE_TO, $TCS_MOVE_REL, _
             $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_TELEPORT, _
             $TCS_FLOAT_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
             $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
-            $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_SCENE_FADE, _
+            $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_SCENE_FADE, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL, _
             $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_END]
     Local $iCurrent = Int($g_aCutsceneEditorSteps[$iIndex][0])
     Local $iIdx = 0
@@ -343,6 +450,10 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "SPRITE_OVERRIDE"
         Case $TCS_SCENE_FADE
             Return "SCENE_FADE"
+        Case $TCS_CAMERA_JUMP
+            Return "CAMERA_JUMP"
+        Case $TCS_CAMERA_TRAVEL
+            Return "CAMERA_TRAVEL"
     EndSwitch
     Return "?"
 EndFunc
@@ -360,6 +471,10 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 5
         Case $TCS_MOVE_TO, $TCS_MOVE_REL
             Return 3   ; "point" + "keep_anim" + "speed"
+        Case $TCS_CAMERA_JUMP
+            Return 1   ; "point" (camera_x + camera_y)
+        Case $TCS_CAMERA_TRAVEL
+            Return 3   ; "point" + "ms" + "sync"
         Case $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
             Return 5   ; "fn" + "arg1" + "arg2" + "keep_anim" + "speed"
         Case $TCS_TELEPORT
@@ -461,6 +576,26 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
             ElseIf $iSlot = 2 Then
                 $sName = "speed"
                 $iMode = $CE_EDIT_NUMBER
+                $iCol = 4
+            EndIf
+        Case $TCS_CAMERA_JUMP
+            If $iSlot = 0 Then
+                $sName = "point"
+                $iMode = $CE_EDIT_PLACE_POINT
+                $iCol = 1
+            EndIf
+        Case $TCS_CAMERA_TRAVEL
+            If $iSlot = 0 Then
+                $sName = "point"
+                $iMode = $CE_EDIT_PLACE_POINT
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "ms"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            ElseIf $iSlot = 2 Then
+                $sName = "sync"
+                $iMode = $CE_EDIT_TOGGLE
                 $iCol = 4
             EndIf
         Case $TCS_TELEPORT
@@ -729,6 +864,12 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Return $sName & " (" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][2]) & ")"
         Case $TCS_MOVE_REL
             Return $sName & " (" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][2]) & ")"
+        Case $TCS_CAMERA_JUMP
+            Return $sName & " (" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][2]) & ")"
+        Case $TCS_CAMERA_TRAVEL
+            Local $sSync = ""
+            If Int($g_aCutsceneEditorSteps[$iIndex][4]) <> 0 Then $sSync = " sync"
+            Return $sName & " (" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][2]) & ") " & Int($g_aCutsceneEditorSteps[$iIndex][3]) & "ms" & $sSync
         Case $TCS_TELEPORT
             Return $sName & " (" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][2]) & ")"
         Case $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
@@ -876,6 +1017,10 @@ Func CutsceneEditor_FormatTypeConst($iType)
             Return "$TCS_SPRITE_OVERRIDE"
         Case $TCS_SCENE_FADE
             Return "$TCS_SCENE_FADE"
+        Case $TCS_CAMERA_JUMP
+            Return "$TCS_CAMERA_JUMP"
+        Case $TCS_CAMERA_TRAVEL
+            Return "$TCS_CAMERA_TRAVEL"
     EndSwitch
     Return String($iType)
 EndFunc
@@ -1073,7 +1218,7 @@ Func CutsceneEditor_BeginPlacePoint()
     Local $iWX = 0
     Local $iWY = 0
     Switch $iType
-        Case $TCS_MOVE_TO, $TCS_TELEPORT
+        Case $TCS_MOVE_TO, $TCS_TELEPORT, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL
             $iWX = Int($g_aCutsceneEditorSteps[$iSel][1])
             $iWY = Int($g_aCutsceneEditorSteps[$iSel][2])
         Case $TCS_MOVE_REL
@@ -1090,7 +1235,7 @@ Func CutsceneEditor_CommitPlacePoint($iWorldX, $iWorldY)
     If $iSel < 0 Then Return
     Local $iType = Int($g_aCutsceneEditorSteps[$iSel][0])
     Switch $iType
-        Case $TCS_MOVE_TO, $TCS_TELEPORT
+        Case $TCS_MOVE_TO, $TCS_TELEPORT, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL
             $g_aCutsceneEditorSteps[$iSel][1] = $iWorldX
             $g_aCutsceneEditorSteps[$iSel][2] = $iWorldY
         Case $TCS_MOVE_REL
@@ -1286,6 +1431,18 @@ Func CutsceneEditor_HandleKeyboard()
         CutsceneEditor_StartPreview()
     EndIf
     $g_bCEKeySpaceDown = $bSpace
+
+    Local $bPlus = _IsPressed("6B") Or _IsPressed("BB")
+    If $bPlus And Not $g_bCEKeyPlusDown Then
+        CutsceneEditor_CycleSceneLibrary(1)
+    EndIf
+    $g_bCEKeyPlusDown = $bPlus
+
+    Local $bMin = _IsPressed("6D") Or _IsPressed("BD")
+    If $bMin And Not $g_bEditorKeyMinusDown Then
+        CutsceneEditor_CycleSceneLibrary(-1)
+    EndIf
+    $g_bEditorKeyMinusDown = $bMin
 
     Local $bF8 = _IsPressed("77")
     If $bF8 And Not $g_bCEKeyExportDown Then
@@ -1497,7 +1654,7 @@ Func CutsceneEditor_DrawHelpPanel($hGraphics)
     Local $iY = $EDITOR_PANEL_PAD
     Local $iW = $EDITOR_PANEL_RIGHT_W
 
-    Local $aRows[12][2] = [ _
+    Local $aRows[13][2] = [ _
             ["F7",          "toggle editeur"], _
             ["H",           "toggle aide"], _
             ["Up/Down",     "selection step"], _
@@ -1507,6 +1664,7 @@ Func CutsceneEditor_DrawHelpPanel($hGraphics)
             ["Suppr",       "retirer step"], _
             ["Tab",         "cycler type"], _
             ["Espace",      "preview"], _
+            ["+ / -",       "charger autre cine scene"], _
             ["²",           "annuler mode"], _
             ["F8",          "export Au3"], _
             ["",            "Saisie : 0-9, A-Z, Bksp, -"] _

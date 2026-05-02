@@ -3,6 +3,14 @@
 Global Const $GO_TO_BED_FADE_MS = 800
 Global Const $GO_TO_BED_FADE_COLOR = 0x2B1E41
 
+Global $g_bRoomCutsceneCameraActive = False
+Global $g_iRoomCutsceneCameraTargetX = 0
+Global $g_iRoomCutsceneCameraTargetY = 0
+Global $g_iRoomCutsceneCameraStartX = 0
+Global $g_iRoomCutsceneCameraStartY = 0
+Global $g_iRoomCutsceneCameraDurationMs = 0
+Global $g_hRoomCutsceneCameraTimer = 0
+
 ; Cinematiques scriptees pour les actions de scene "room" (staff_room et
 ; home). Chaque action publique remplace l'ancienne logique deroulante codee
 ; dans Teacher_UpdateSpecialAnimation par un appel a TeacherCutscene_Start
@@ -181,7 +189,7 @@ EndFunc
 ; Comportement identique entre staff_room et home : marche jusqu'au canape,
 ; effet (heal HP, eventuellement arret maladie), face avant, anim RELAX
 ; persistante grace au flag prof_resting.
-Func Room_StartRestCutscene($iSceneType, $iCouchNode)
+Func Room_BuildRestCutscene($iSceneType = 0, $iCouchNode = 0, $iArg3 = 0, $iArg4 = 0)
     Local $aSteps[6][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iCouchNode, 0, 0, 0], _
             [$TCS_CALL, "Room_RestEffect", 0, 0, 0, 0], _
@@ -190,6 +198,11 @@ Func Room_StartRestCutscene($iSceneType, $iCouchNode)
             [$TCS_SET_FLAG, "prof_resting", 1, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
+    Return $aSteps
+EndFunc
+
+Func Room_StartRestCutscene($iSceneType, $iCouchNode)
+    Local $aSteps = Room_BuildRestCutscene($iSceneType, $iCouchNode)
     TeacherCutscene_Start($aSteps, "Room_OnRestEnd")
 EndFunc
 
@@ -223,7 +236,7 @@ EndFunc
 
 ;--- CORRECT COPIES (generique staff_room + home) --------------------------
 
-Func Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
+Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0, $iArg4 = 0)
     Local $aSteps[9][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
@@ -235,6 +248,11 @@ Func Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
             [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
+    Return $aSteps
+EndFunc
+
+Func Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
+    Local $aSteps = Room_BuildCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
     TeacherCutscene_Start($aSteps, "Room_OnCorrectEnd")
 EndFunc
 
@@ -249,8 +267,8 @@ EndFunc
 
 ;--- SHARE EXPERIENCE (generique staff_room + home) ------------------------
 
-Func Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
-    Local $aSteps[24][$TCS_COLS] = [ _
+Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, $iComputerNode = 0, $iArg4 = 0)
+    Local $aSteps[22][$TCS_COLS] = [ _
             [$TCS_CALL, "Room_ResetShareChairAnimation", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
@@ -274,6 +292,11 @@ Func Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComput
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
+    Return $aSteps
+EndFunc
+
+Func Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
+    Local $aSteps = Room_BuildShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
     TeacherCutscene_Start($aSteps, "Room_OnShareExperienceEnd")
 EndFunc
 
@@ -288,15 +311,83 @@ Func Room_OnShareExperienceEnd()
     Teacher_StopSpecialAnimation()
 EndFunc
 
+Func Room_ResetCutsceneCamera($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_bRoomCutsceneCameraActive = False
+    $g_iRoomCutsceneCameraDurationMs = 0
+    $g_hRoomCutsceneCameraTimer = 0
+EndFunc
+
+Func Room_CutsceneCameraJump($iTargetX = 0, $iTargetY = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_bRoomCutsceneCameraActive = True
+    $g_iRoomCutsceneCameraTargetX = Int($iTargetX)
+    $g_iRoomCutsceneCameraTargetY = Int($iTargetY)
+    $g_iRoomCutsceneCameraStartX = $g_iRoomCutsceneCameraTargetX
+    $g_iRoomCutsceneCameraStartY = $g_iRoomCutsceneCameraTargetY
+    $g_iRoomCutsceneCameraDurationMs = 0
+    $g_hRoomCutsceneCameraTimer = 0
+EndFunc
+
+Func Room_CutsceneCameraTravel($iTargetX = 0, $iTargetY = 0, $iDurationMs = 0, $iArg4 = 0)
+    $iDurationMs = Int($iDurationMs)
+    If $iDurationMs <= 0 Then
+        Room_CutsceneCameraJump($iTargetX, $iTargetY)
+        Return
+    EndIf
+
+    Local $iCurrentX = Int($g_tCamera[$CAMERA_X])
+    Local $iCurrentY = Int($g_tCamera[$CAMERA_Y])
+    If $g_bRoomCutsceneCameraActive Then
+        Room_GetCutsceneCameraTarget($iCurrentX, $iCurrentY)
+    EndIf
+
+    $g_bRoomCutsceneCameraActive = True
+    $g_iRoomCutsceneCameraStartX = $iCurrentX
+    $g_iRoomCutsceneCameraStartY = $iCurrentY
+    $g_iRoomCutsceneCameraTargetX = Int($iTargetX)
+    $g_iRoomCutsceneCameraTargetY = Int($iTargetY)
+    $g_iRoomCutsceneCameraDurationMs = $iDurationMs
+    $g_hRoomCutsceneCameraTimer = TimerInit()
+EndFunc
+
+Func Room_HasCutsceneCameraOverride()
+    Return $g_bRoomCutsceneCameraActive
+EndFunc
+
+Func Room_IsCutsceneCameraTravelRunning()
+    Return ($g_bRoomCutsceneCameraActive And $g_iRoomCutsceneCameraDurationMs > 0 And $g_hRoomCutsceneCameraTimer <> 0)
+EndFunc
+
+Func Room_GetCutsceneCameraTarget(ByRef $iCameraX, ByRef $iCameraY)
+    If Not $g_bRoomCutsceneCameraActive Then
+        Return False
+    EndIf
+
+    If $g_iRoomCutsceneCameraDurationMs <= 0 Or $g_hRoomCutsceneCameraTimer = 0 Then
+        $iCameraX = $g_iRoomCutsceneCameraTargetX
+        $iCameraY = $g_iRoomCutsceneCameraTargetY
+        Return True
+    EndIf
+
+    Local $fRatio = TimerDiff($g_hRoomCutsceneCameraTimer) / $g_iRoomCutsceneCameraDurationMs
+    If $fRatio >= 1.0 Then
+        $g_iRoomCutsceneCameraStartX = $g_iRoomCutsceneCameraTargetX
+        $g_iRoomCutsceneCameraStartY = $g_iRoomCutsceneCameraTargetY
+        $g_iRoomCutsceneCameraDurationMs = 0
+        $g_hRoomCutsceneCameraTimer = 0
+        $iCameraX = $g_iRoomCutsceneCameraTargetX
+        $iCameraY = $g_iRoomCutsceneCameraTargetY
+        Return True
+    EndIf
+
+    $iCameraX = Int($g_iRoomCutsceneCameraStartX + (($g_iRoomCutsceneCameraTargetX - $g_iRoomCutsceneCameraStartX) * $fRatio))
+    $iCameraY = Int($g_iRoomCutsceneCameraStartY + (($g_iRoomCutsceneCameraTargetY - $g_iRoomCutsceneCameraStartY) * $fRatio))
+    Return True
+EndFunc
+
 ;--- GO TO CLASS ------------------------------------------------------------
 
-Func StaffRoom_StartGoToClassCutscene()
-    ; Reproduit la sequence native :
-    ;  1) marche jusqu'a la porte
-    ;  2) anim THROW (ouverture de la porte) + flag door_open=1 a la fin
-    ;  3) marche jusqu'a la sortie en STAND_BACK
-    ;  4) fade out, attente porte fermee, transition vers la classe
-    Local $iThrowFrames = Teacher_GetAnimationFrameCount($JAMES_ANIM_THROW)
+Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iThrowFrames = Teacher_GetAnimationFrameCount($JAMES_ANIM_FINGER)
     If $iThrowFrames < 1 Then $iThrowFrames = 1
     Local $iLastFrameIndex = $iThrowFrames - 1
     Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
@@ -306,7 +397,7 @@ Func StaffRoom_StartGoToClassCutscene()
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_THROW, 0, $JAMES_SPONGE_THROW_FRAME_MS, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FINGER, 2, $iThrowDoorOpenMs, 0, 0], _
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
@@ -315,9 +406,19 @@ Func StaffRoom_StartGoToClassCutscene()
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $TEACHER_GO_TO_CLASS_FADE_OUT_MS, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE,       $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
+    Return $aSteps
+EndFunc
+
+Func StaffRoom_StartGoToClassCutscene()
+    ; Reproduit la sequence native :
+    ;  1) marche jusqu'a la porte
+    ;  2) anim THROW (ouverture de la porte) + flag door_open=1 a la fin
+    ;  3) marche jusqu'a la sortie en STAND_BACK
+    ;  4) fade out, attente porte fermee, transition vers la classe
+    Local $aSteps = StaffRoom_BuildGoToClassCutscene()
     TeacherCutscene_Start($aSteps, "StaffRoom_OnGoToClassEnd")
 EndFunc
 
@@ -338,24 +439,114 @@ Global Const $HOME_GO_TO_BED_HOP_MS = 250
 Global Const $HOME_GO_TO_BED_SIT_BED_MS = 500
 Global Const $HOME_GO_TO_BED_DORT_1_MS = 100
 
-Func Home_StartGoToBedCutscene()
+Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $aSteps[11][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE,        $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
-            [$TCS_HOP,              $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
-            [$TCS_MOVE_NODE,        $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
-            [$TCS_FACE,             1, 1, 0, 0, 0], _
-            [$TCS_ANIM,             $JAMES_ANIM_SIT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _
-            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_1, 17, -9, 0, 0], _
-            [$TCS_WAIT,             $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
-            [$TCS_SPRITE_OVERRIDE,  $ASSET_JAMES_DORT_2, 17, -9, 0, 0], _
-            [$TCS_WAIT,             1000, 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE,       $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
-            [$TCS_END,              0, 0, 0, 0, 0] _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
+            [$TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
+            [$TCS_FACE, 1, 1, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_SIT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _
+            [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_DORT_1, 17, -9, 0, 0], _
+            [$TCS_WAIT, $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
+            [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_DORT_2, 17, -9, 0, 0], _
+            [$TCS_WAIT, 1000, 0, 0, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
             ]
+    Return $aSteps
+EndFunc
+
+Func Home_StartGoToBedCutscene()
+    Local $aSteps = Home_BuildGoToBedCutscene()
     TeacherCutscene_Start($aSteps, "Home_OnGoToBedEnd")
 EndFunc
 
 Func Home_OnGoToBedEnd()
     Teacher_StopSpecialAnimation()
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+EndFunc
+
+; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
+; ment locales a la fonction pour etre retouchees facilement.
+Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iRoomX = Int($g_tScene[$SCENE_ACTIVE_ROOM_X])
+    Local $iRoomY = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y])
+    Local $iViewWidth = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
+    If $iViewWidth <= 0 Then
+        $iViewWidth = $GAME_VIEW_WIDTH
+    EndIf
+    Local $iBaseCameraX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($iViewWidth / $WORLD_RENDER_SCALE) / 2) + 12
+    Local $iBaseCameraY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
+
+    Local $iFadeInMs = 800
+    Local $iCameraTravelMs = 2000
+    Local $iDoorOpenMs = 350
+    Local $iJamesFadeMs = 180
+    Local $iSayMs = 1200
+    Local $iSplashMs = 1200
+    Local $iStandBackMs = 100
+
+    Local $iCameraIntroX = $iBaseCameraX + 42
+    Local $iCameraIntroY = $iBaseCameraY
+    Local $iCameraDoorX = $iBaseCameraX - 70
+    Local $iCameraDoorY = $iBaseCameraY - 19
+    Local $iCameraBoardX = $iBaseCameraX
+    Local $iCameraBoardY = $iBaseCameraY
+
+    Local $iJamesCorridorStartX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
+    Local $iJamesCorridorStartY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
+    Local $iJamesInsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
+    Local $iJamesInsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
+    ConsoleWrite($iJamesCorridorStartX & ", " & $iJamesCorridorStartX & " | " & $iRoomX & ", " & $iRoomY & @CRLF)
+
+    Room_ResetCutsceneCamera()
+    $g_bSchoolIntroDoorOpen = False
+    $g_tScene[$SCENE_PROF_X] = $iJamesCorridorStartX
+    $g_tScene[$SCENE_PROF_Y] = $iJamesCorridorStartY
+    Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
+    $g_tScene[$SCENE_PROF_FRAME] = 0
+    TeacherCutscene_ForceSceneFadeOverlay(1.0, $GO_TO_BED_FADE_COLOR)
+
+    Local $aSteps = [ _
+            [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
+            [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_TIE, 0, 0, 1, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
+            [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
+            [$TCS_WAIT, $iDoorOpenMs, 0, 0, 0, 0], _
+            [$TCS_FADE, $TCS_FADE_OUT, $iJamesFadeMs, 0, 0, 0], _
+            [$TCS_TELEPORT, $iJamesInsideX, $iJamesInsideY, 0, 0, 0], _
+            [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
+            [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
+            [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, 0, 0, 0], _
+            [$TCS_WAIT, 100, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_SAY, "Bonjour.", $iSayMs, 1, 0, 0], _
+            [$TCS_WAIT, 1000, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
+            [$TCS_SAY, "Allons-y.", $iSayMs, 1, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_TAPE_PIED_BACK, 0, 0, 1, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _
+            [$TCS_SPLASH_SCREEN, "Enseignez !", $iSplashMs, 0, 0, 1], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+Func School_StartArrivalCutscene()
+    Local $aSteps = School_BuildArrivalCutscene()
+    TeacherCutscene_Start($aSteps, "School_OnArrivalCutsceneEnd")
+EndFunc
+
+Func School_OnArrivalCutsceneEnd()
+    Room_ResetCutsceneCamera()
+    $g_bSchoolIntroDoorOpen = False
+    Render_InvalidateAllCaches()
+    Teacher_StopSpecialAnimation()
 EndFunc

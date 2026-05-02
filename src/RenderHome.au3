@@ -127,8 +127,8 @@ EndFunc
 
 Func Render_IsTeacherInFrontOfHomeSdbWall()
     ScenePath_EnsureGraphsInitialized()
-    Local $iNodeX = $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME][$HOME_PATH_NODE_SDB]
-    Local $iNodeY = $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME][$HOME_PATH_NODE_SDB]
+    Local $iNodeX = ScenePath_GetNodeWorldX($SCENE_TYPE_HOME, $HOME_PATH_NODE_SDB)
+    Local $iNodeY = ScenePath_GetNodeWorldY($SCENE_TYPE_HOME, $HOME_PATH_NODE_SDB)
     Local $iTeacherIsoX = 0
     Local $iTeacherIsoY = 0
     Local $iNodeIsoX = 0
