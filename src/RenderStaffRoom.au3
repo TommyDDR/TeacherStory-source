@@ -150,8 +150,8 @@ Func Render_DrawStaffRoomDoorToGraphics($hGraphics)
     Local $iDoorY = $STAFF_ROOM_RENDER_Y + 28
     Local $iDoorAsset = $ASSET_DOOR_CLOSE_2_FLIP
     If $g_bStaffRoomDoorOpen Then
-        $iDoorAsset = $ASSET_DOOR_OPEN_FLIP
-        $iDoorX += Render_GetAssetWidth($ASSET_DOOR_CLOSE_2_FLIP) - Render_GetAssetWidth($ASSET_DOOR_OPEN_FLIP) / 2 + 1
+        $iDoorAsset = $ASSET_DOOR_OPEN_2_FLIP
+        $iDoorX += Render_GetAssetWidth($ASSET_DOOR_CLOSE_2_FLIP) - Render_GetAssetWidth($ASSET_DOOR_OPEN_2_FLIP) / 2 + 1
     EndIf
 
     Render_DrawAssetWorldToGraphics($hGraphics, $iDoorAsset, $iDoorX, $iDoorY)

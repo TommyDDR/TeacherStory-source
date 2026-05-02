@@ -384,8 +384,8 @@ Global Enum _
     $ASSET_DOOR_CLOSE_1_FLIP, _
     $ASSET_DOOR_CLOSE_2, _
     $ASSET_DOOR_CLOSE_2_FLIP, _
-    $ASSET_DOOR_OPEN, _
-    $ASSET_DOOR_OPEN_FLIP, _
+    $ASSET_DOOR_OPEN_2, _
+    $ASSET_DOOR_OPEN_2_FLIP, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
     $ASSET_DESK_FLIP, _
@@ -899,10 +899,12 @@ Global $g_hRoomPlanRoom3CacheBitmap = 0
 Global $g_hRoomPlanRoom3CacheGraphics = 0
 Global $g_iRoomPlanRoom3CacheCameraX = -100000
 Global $g_iRoomPlanRoom3CacheCameraY = -100000
+Global $g_bRoomPlanRoom3CacheDoorOpen = False
 Global $g_hRoomPlanRoom2CacheBitmap = 0
 Global $g_hRoomPlanRoom2CacheGraphics = 0
 Global $g_iRoomPlanRoom2CacheCameraX = -100000
 Global $g_iRoomPlanRoom2CacheCameraY = -100000
+Global $g_bRoomPlanRoom2CacheDoorOpen = False
 Global $g_hRoomPlanOtherCorridor2CacheBitmap = 0
 Global $g_hRoomPlanOtherCorridor2CacheGraphics = 0
 Global $g_iRoomPlanOtherCorridor2CacheCameraX = -100000
@@ -911,6 +913,7 @@ Global $g_hRoomPlanRoom1CacheBitmap = 0
 Global $g_hRoomPlanRoom1CacheGraphics = 0
 Global $g_iRoomPlanRoom1CacheCameraX = -100000
 Global $g_iRoomPlanRoom1CacheCameraY = -100000
+Global $g_bRoomPlanRoom1CacheDoorOpen = False
 Global $g_hRoomPlanOtherCorridor1CacheBitmap = 0
 Global $g_hRoomPlanOtherCorridor1CacheGraphics = 0
 Global $g_iRoomPlanOtherCorridor1CacheCameraX = -100000
@@ -940,6 +943,11 @@ Global $g_aWallStreetWindowX[4] = [166, 186, 216, 236]
 Global $g_aWallStreetWindowY[4] = [137, 127, 112, 102]
 Global Const $BONAPARTE_ROOM_OFFSET_X = 136
 Global Const $BONAPARTE_ROOM_OFFSET_Y = 25
+
+; Position relative de la porte dans une salle de classe (offsets a partir
+; de l'origine $iRoomNX/Y). Partage par les 3 salles.
+Global Const $CLASSROOM_DOOR_OFFSET_X = 37
+Global Const $CLASSROOM_DOOR_OFFSET_Y = 63
 
 Global Const $hDllNtdll = DllOpen("ntdll.dll")
 
@@ -2150,9 +2158,9 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_DOOR_CLOSE_2] <> 0 Then
         $g_aAssets[$ASSET_DOOR_CLOSE_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_CLOSE_2], Render_GetAssetWidth($ASSET_DOOR_CLOSE_2), Render_GetAssetHeight($ASSET_DOOR_CLOSE_2))
     EndIf
-    $g_aAssets[$ASSET_DOOR_OPEN] = Render_LoadImage("assets/images/classroom/door_open.png")
-    If $g_aAssets[$ASSET_DOOR_OPEN] <> 0 Then
-        $g_aAssets[$ASSET_DOOR_OPEN_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_OPEN], Render_GetAssetWidth($ASSET_DOOR_OPEN), Render_GetAssetHeight($ASSET_DOOR_OPEN))
+    $g_aAssets[$ASSET_DOOR_OPEN_2] = Render_LoadImage("assets/images/classroom/door_open2.png")
+    If $g_aAssets[$ASSET_DOOR_OPEN_2] <> 0 Then
+        $g_aAssets[$ASSET_DOOR_OPEN_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_OPEN_2], Render_GetAssetWidth($ASSET_DOOR_OPEN_2), Render_GetAssetHeight($ASSET_DOOR_OPEN_2))
     EndIf
     $g_aAssets[$ASSET_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/salle-prof2.png")
     $g_aAssets[$ASSET_MUR_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/murs-prof2.png")
@@ -4499,7 +4507,7 @@ Func Input_Handle()
             EndIf
 
             If $bTempMoveChanged And Not $g_bSceneZoneDebugEnabled Then
-                ConsoleWrite("$HOME_RENDER_X + " & $tempMoveX - $HOME_RENDER_X & ", $HOME_RENDER_Y + " & $tempMoveY - $HOME_RENDER_Y & @CRLF)
+                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
                 Render_InvalidateAllCaches()
             EndIf
 
