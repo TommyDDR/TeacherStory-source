@@ -21,7 +21,7 @@ Local $aSteps[24][$TCS_COLS] = [ _
     [$TCS_ANIM, $JAMES_ANIM_BAD, 0, 100, 0, 0], _
     [$TCS_CHARACTER_SHAKE, 1, 0, 2000, 0, 0], _
     [$TCS_SCREEN_SHAKE, 0, 2, 2000, 1, 0], _
-    [$TCS_SPLASH_SCREEN, "Craquage nerveux !", 6000, 0xFFFF1A00, 0xFF6E0B02, 1], _
+    [$TCS_SPLASH_SCREEN, "Craquage nerveux !", 6000, 0xFFFF1A00, 0xFF6E0B02, $TCS_SPLASH_EDGE_NONE, $TCS_SPLASH_MODE_CENTER], _
     [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 0, 0, 0], _
     [$TCS_MOVE_TO, 96, 408, 0, 2, 1], _
     [$TCS_MOVE_TO, 93, 386, 0, 2, 1], _

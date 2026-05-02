@@ -364,6 +364,8 @@ Global Enum _
     $ASSET_WALL_STREET_2, _
     $ASSET_WALL_STREET_3, _
     $ASSET_RECRE, _
+    $ASSET_WALL_CLASSROOM_0, _
+    $ASSET_WALL_CLASSROOM_2, _
     $ASSET_WALLPART_0, _
     $ASSET_WALLPART_1, _
     $ASSET_WALLPART_2, _
@@ -1037,7 +1039,7 @@ EndFunc
 Func Scene_CreateState()
     Local $tState[$SCENE_MAX]
 
-    $tState[$SCENE_ACTIVE_CLASSROOM] = 2
+    $tState[$SCENE_ACTIVE_CLASSROOM] = 0
     ; Grid basis aligned to the reference classroom:
     ; X axis = top-left -> bottom-right
     ; Y axis = bottom-left -> top-right
@@ -2121,6 +2123,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALL_STREET_2] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
     $g_aAssets[$ASSET_WALL_STREET_3] = Render_LoadImage("assets/images/exterieur/wall_street3.png")
     $g_aAssets[$ASSET_RECRE] = Render_LoadImage("assets/images/other_rooms/récré.png")
+    $g_aAssets[$ASSET_WALL_CLASSROOM_0] = Render_LoadImage("assets/images/classroom/mur-salle-0.png")
+    $g_aAssets[$ASSET_WALL_CLASSROOM_2] = Render_LoadImage("assets/images/classroom/mur-salle-2.png")
     $g_aAssets[$ASSET_WALLPART_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo.png")
     $g_aAssets[$ASSET_WALLPART_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_close.png")
     $g_aAssets[$ASSET_WALLPART_2] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_fenetre.png")

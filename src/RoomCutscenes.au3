@@ -401,7 +401,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, 0, 0, 1], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, 0, 0, 0], _
             [$TCS_FACE, 1, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $TEACHER_GO_TO_CLASS_FADE_OUT_MS, 0, 0, 0], _
@@ -532,8 +532,11 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_ANIM, $JAMES_ANIM_TAPE_PIED_BACK, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _
-            [$TCS_SPLASH_SCREEN, "Enseignez !", $iSplashMs, 0, 0, 1], _
+            [$TCS_SCREEN_SHAKE, 0, 2, 500, 0, 0], _
+            [$TCS_SPLASH_SCREEN, "Enseignez !", $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_WRITE, 0, 0, 0, 1], _
+            [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps

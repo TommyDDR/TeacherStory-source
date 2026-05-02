@@ -62,7 +62,31 @@ Global Const $TCS_SPLASH_OUTLINE_COLOR = 0xFF000000
 Global Const $TCS_SPLASH_FONT_SIZE = 3    ; niveau de font ($FONT_LARGE+1 ~= 48px)
 Global Const $TCS_SPLASH_OUTLINE_THICKNESS = 4
 
-Global Const $TCS_COLS = 6
+; Bord d'entree du splash : NONE = comportement historique (centre, pas de
+; slide), sinon le texte glisse depuis le bord choisi.
+Global Enum _
+        $TCS_SPLASH_EDGE_NONE = 0, _
+        $TCS_SPLASH_EDGE_LEFT, _
+        $TCS_SPLASH_EDGE_RIGHT, _
+        $TCS_SPLASH_EDGE_TOP, _
+        $TCS_SPLASH_EDGE_BOTTOM
+
+; Mode du splash quand un bord d'entree est defini :
+; CENTER = slide jusqu'au centre puis sortie en fondu en repartant vers le
+;          bord d'origine ; EDGE = s'arrete pres du bord puis fondu sur place.
+Global Enum _
+        $TCS_SPLASH_MODE_CENTER = 0, _
+        $TCS_SPLASH_MODE_EDGE
+
+Global Const $TCS_SPLASH_SLIDE_IN_MS = 100
+Global Const $TCS_SPLASH_FADE_OUT_MS = 1000
+Global Const $TCS_SPLASH_EDGE_MARGIN_PX = 20
+; En MODE_CENTER, sortie : le texte continue de quelques pixels dans la
+; meme direction que le slide-in initial (pas de retour vers le bord) tout
+; en s'estompant.
+Global Const $TCS_SPLASH_FADE_OUT_DRIFT_PX = 10
+
+Global Const $TCS_COLS = 7
 
 Global $g_aTeacherCutsceneSteps[0][$TCS_COLS]
 Global $g_iTeacherCutsceneStepCount = 0
@@ -80,6 +104,8 @@ Global $g_iTeacherCutsceneSplashColor = $TCS_SPLASH_DEFAULT_COLOR
 Global $g_iTeacherCutsceneSplashOutlineColor = $TCS_SPLASH_OUTLINE_COLOR
 Global $g_hTeacherCutsceneSplashTimer = 0
 Global $g_iTeacherCutsceneSplashDurationMs = 0
+Global $g_iTeacherCutsceneSplashEdge = $TCS_SPLASH_EDGE_NONE
+Global $g_iTeacherCutsceneSplashMode = $TCS_SPLASH_MODE_CENTER
 
 ; Override du frame_ms de l'animation James pendant la cutscene.
 ; 0 = pas d'override (timing par defaut de Teacher_UpdateAnimationFrame).
@@ -375,12 +401,14 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
         Case $TCS_MOVE_TO
             ; col 5 = keep_anim : 0 (defaut) -> walk forcee, 1 -> conserve l'anim courante.
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             ScenePath_ClearCurrentPath()
             ScenePath_AddCurrentPathPoint(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
 
         Case $TCS_MOVE_REL
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $iTargetX = Int($g_tScene[$SCENE_PROF_X]) + Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iTargetY = Int($g_tScene[$SCENE_PROF_Y]) + Int($g_aTeacherCutsceneSteps[$iIdx][2])
@@ -389,6 +417,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_MOVE_RESOLVED
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             ScenePath_ClearCurrentPath()
@@ -401,6 +430,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_MOVE_PATH
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             ScenePath_ClearCurrentPath()
@@ -444,6 +474,8 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Local $iOutline = Int($g_aTeacherCutsceneSteps[$iIdx][4])
             If $iOutline = 0 Then $iOutline = $TCS_SPLASH_OUTLINE_COLOR
             $g_iTeacherCutsceneSplashOutlineColor = $iOutline
+            $g_iTeacherCutsceneSplashEdge = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+            $g_iTeacherCutsceneSplashMode = Int($g_aTeacherCutsceneSteps[$iIdx][6])
 
         Case $TCS_CHARACTER_SHAKE
             $g_iTeacherCutsceneCharShakeDeltaX = Int($g_aTeacherCutsceneSteps[$iIdx][1])
@@ -493,6 +525,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; col 2 = node_id (cf $*_PATH_NODE_*)
             ; col 4 = speed_mult, col 5 = keep_anim (idem MOVE_TO).
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $iSceneType = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iNodeId = Int($g_aTeacherCutsceneSteps[$iIdx][2])
@@ -613,20 +646,9 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             Return False
 
         Case $TCS_SPLASH_SCREEN
-            Local $bAsync = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
-            If $bAsync Then Return True
-            Local $iDuration = Int($g_aTeacherCutsceneSteps[$iIdx][2])
-            If $iDuration <= 0 Then
-                $g_sTeacherCutsceneSplashText = ""
-                $g_hTeacherCutsceneSplashTimer = 0
-                Return True
-            EndIf
-            If TimerDiff($g_hTeacherCutsceneStepTimer) >= $iDuration Then
-                $g_sTeacherCutsceneSplashText = ""
-                $g_hTeacherCutsceneSplashTimer = 0
-                Return True
-            EndIf
-            Return False
+            ; Splash toujours async : la cutscene avance immediatement, l'overlay
+            ; est gere par TeacherCutscene_TickOverlays (duree + sortie en fondu).
+            Return True
 
         Case $TCS_CHARACTER_SHAKE, $TCS_SCREEN_SHAKE
             Local $bSync = (Int($g_aTeacherCutsceneSteps[$iIdx][4]) <> 0)
@@ -780,10 +802,111 @@ Func TeacherCutscene_DrawSplashScreen($hGraphics, $sText, $iColor, $iOutlineColo
     EndIf
     If $iTextWidth <= 0 Then $iTextWidth = StringLen($sText) * Int($iTextHeight / 2)
 
-    Local $iX = Int(($iLogicalW - $iTextWidth) / 2)
-    Local $iY = Int(($iLogicalH - $iTextHeight) / 2) - Int($iTextHeight / 4)
+    Local $iCenterX = Int(($iLogicalW - $iTextWidth) / 2)
+    Local $iCenterY = Int(($iLogicalH - $iTextHeight) / 2) - Int($iTextHeight / 4)
 
-    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iOutlineColor, 1.0, $TCS_SPLASH_OUTLINE_THICKNESS)
+    Local $iEdge = $g_iTeacherCutsceneSplashEdge
+    Local $iMode = $g_iTeacherCutsceneSplashMode
+
+    Local $iX = $iCenterX
+    Local $iY = $iCenterY
+    Local $fAlpha = 1.0
+
+    If $iEdge <> $TCS_SPLASH_EDGE_NONE Then
+        ; Position "cible" stable selon le mode (centre vs colle au bord).
+        Local $iTargetX = $iCenterX
+        Local $iTargetY = $iCenterY
+        If $iMode = $TCS_SPLASH_MODE_EDGE Then
+            Switch $iEdge
+                Case $TCS_SPLASH_EDGE_LEFT
+                    $iTargetX = $TCS_SPLASH_EDGE_MARGIN_PX
+                Case $TCS_SPLASH_EDGE_RIGHT
+                    $iTargetX = $iLogicalW - $iTextWidth - $TCS_SPLASH_EDGE_MARGIN_PX
+                Case $TCS_SPLASH_EDGE_TOP
+                    $iTargetY = $TCS_SPLASH_EDGE_MARGIN_PX
+                Case $TCS_SPLASH_EDGE_BOTTOM
+                    $iTargetY = $iLogicalH - $iTextHeight - $TCS_SPLASH_EDGE_MARGIN_PX
+            EndSwitch
+        EndIf
+
+        ; Position "hors-ecran" cote bord d'origine (point de depart slide-in et
+        ; point de fuite sortie en MODE_CENTER).
+        Local $iOffX = $iTargetX
+        Local $iOffY = $iTargetY
+        Switch $iEdge
+            Case $TCS_SPLASH_EDGE_LEFT
+                $iOffX = -$iTextWidth
+            Case $TCS_SPLASH_EDGE_RIGHT
+                $iOffX = $iLogicalW
+            Case $TCS_SPLASH_EDGE_TOP
+                $iOffY = -$iTextHeight
+            Case $TCS_SPLASH_EDGE_BOTTOM
+                $iOffY = $iLogicalH
+        EndSwitch
+
+        Local $iElapsed = 0
+        If $g_hTeacherCutsceneSplashTimer <> 0 Then
+            $iElapsed = Int(TimerDiff($g_hTeacherCutsceneSplashTimer))
+        EndIf
+        Local $iDuration = $g_iTeacherCutsceneSplashDurationMs
+        Local $iSlideIn = $TCS_SPLASH_SLIDE_IN_MS
+        Local $iFadeOut = $TCS_SPLASH_FADE_OUT_MS
+        ; Garde-fou : si la duree est trop courte pour contenir IN+OUT, on
+        ; reduit proportionnellement.
+        If $iSlideIn + $iFadeOut > $iDuration And $iDuration > 0 Then
+            Local $fScale = $iDuration / ($iSlideIn + $iFadeOut)
+            $iSlideIn = Int($iSlideIn * $fScale)
+            $iFadeOut = Int($iFadeOut * $fScale)
+        EndIf
+        Local $iFadeStart = $iDuration - $iFadeOut
+
+        If $iElapsed < $iSlideIn Then
+            ; Phase IN : interpolation hors-ecran -> cible, alpha plein.
+            Local $fT = 1.0
+            If $iSlideIn > 0 Then $fT = $iElapsed / $iSlideIn
+            If $fT < 0 Then $fT = 0
+            If $fT > 1 Then $fT = 1
+            $iX = Int($iOffX + ($iTargetX - $iOffX) * $fT)
+            $iY = Int($iOffY + ($iTargetY - $iOffY) * $fT)
+            $fAlpha = 1.0
+        ElseIf $iElapsed < $iFadeStart Then
+            ; Phase HOLD : cible stable, alpha plein.
+            $iX = $iTargetX
+            $iY = $iTargetY
+            $fAlpha = 1.0
+        Else
+            ; Phase OUT : alpha 1 -> 0 ; en MODE_CENTER on derive de quelques
+            ; pixels dans le sens du mouvement initial (continuation, pas
+            ; retour vers le bord), en MODE_EDGE on reste en place.
+            Local $fT = 1.0
+            If $iFadeOut > 0 Then $fT = ($iElapsed - $iFadeStart) / $iFadeOut
+            If $fT < 0 Then $fT = 0
+            If $fT > 1 Then $fT = 1
+            If $iMode = $TCS_SPLASH_MODE_CENTER Then
+                Local $iDriftX = 0
+                Local $iDriftY = 0
+                Switch $iEdge
+                    Case $TCS_SPLASH_EDGE_LEFT
+                        $iDriftX = $TCS_SPLASH_FADE_OUT_DRIFT_PX
+                    Case $TCS_SPLASH_EDGE_RIGHT
+                        $iDriftX = -$TCS_SPLASH_FADE_OUT_DRIFT_PX
+                    Case $TCS_SPLASH_EDGE_TOP
+                        $iDriftY = $TCS_SPLASH_FADE_OUT_DRIFT_PX
+                    Case $TCS_SPLASH_EDGE_BOTTOM
+                        $iDriftY = -$TCS_SPLASH_FADE_OUT_DRIFT_PX
+                EndSwitch
+                $iX = Int($iTargetX + $iDriftX * $fT)
+                $iY = Int($iTargetY + $iDriftY * $fT)
+            Else
+                $iX = $iTargetX
+                $iY = $iTargetY
+            EndIf
+            $fAlpha = 1.0 - $fT
+            If $fAlpha < 0 Then $fAlpha = 0
+        EndIf
+    EndIf
+
+    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iOutlineColor, $fAlpha, $TCS_SPLASH_OUTLINE_THICKNESS)
 EndFunc
 
 Func TeacherCutscene_GetAnchorScreenPoint($iAnchor, ByRef $iX, ByRef $iY)

@@ -55,7 +55,7 @@ Local $aSteps[24][$TCS_COLS] = [ _
     [$TCS_ANIM, $JAMES_ANIM_BAD, 0, 100, 0, 0], _
     [$TCS_CHARACTER_SHAKE, 1, 0, 2000, 0, 0], _
     [$TCS_SCREEN_SHAKE, 0, 2, 2000, 1, 0], _
-    [$TCS_SPLASH_SCREEN, "Craquage nerveux !", 6000, 0xFFFF1A00, 0xFF6E0B02, 1], _
+    [$TCS_SPLASH_SCREEN, "Craquage nerveux !", 6000, 0xFFFF1A00, 0xFF6E0B02, $TCS_SPLASH_EDGE_NONE, $TCS_SPLASH_MODE_CENTER], _
     [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 0, 0, 0], _
     [$TCS_MOVE_TO, 96, 408, 0, 2, 1], _
     [$TCS_MOVE_TO, 93, 386, 0, 2, 1], _
@@ -484,7 +484,7 @@ Func CutsceneEditor_GetParamSlotCount($iType)
         Case $TCS_SAY
             Return 3
         Case $TCS_SPLASH_SCREEN
-            Return 5
+            Return 6
         Case $TCS_CHARACTER_SHAKE, $TCS_SCREEN_SHAKE
             Return 4
         Case $TCS_FADE
@@ -668,9 +668,13 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 4
             ElseIf $iSlot = 4 Then
-                $sName = "async"
+                $sName = "edge"
                 $iMode = $CE_EDIT_TOGGLE
                 $iCol = 5
+            ElseIf $iSlot = 5 Then
+                $sName = "mode"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 6
             EndIf
         Case $TCS_CHARACTER_SHAKE, $TCS_SCREEN_SHAKE
             If $iSlot = 0 Then
@@ -886,9 +890,11 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Return $sName & " '" & $sText & "' " & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "ms" & $sSuffix
         Case $TCS_SPLASH_SCREEN
             Local $sText = String($g_aCutsceneEditorSteps[$iIndex][1])
-            Local $sAsync = ""
-            If Int($g_aCutsceneEditorSteps[$iIndex][5]) <> 0 Then $sAsync = " async"
-            Return $sName & " '" & $sText & "' " & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "ms" & $sAsync
+            Local $sEdge = CutsceneEditor_FormatSplashEdge(Int($g_aCutsceneEditorSteps[$iIndex][5]))
+            Local $sMode = CutsceneEditor_FormatSplashMode(Int($g_aCutsceneEditorSteps[$iIndex][6]))
+            Local $sExtra = ""
+            If $sEdge <> "NONE" Then $sExtra = " " & $sEdge & "/" & $sMode
+            Return $sName & " '" & $sText & "' " & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "ms" & $sExtra
         Case $TCS_CHARACTER_SHAKE, $TCS_SCREEN_SHAKE
             Local $sSync = ""
             If Int($g_aCutsceneEditorSteps[$iIndex][4]) <> 0 Then $sSync = " sync"
@@ -1038,6 +1044,44 @@ Func CutsceneEditor_FormatStringLiteral($sText)
     Return '"' & $sEscaped & '"'
 EndFunc
 
+Func CutsceneEditor_FormatSplashEdge($iEdge)
+    Switch $iEdge
+        Case $TCS_SPLASH_EDGE_LEFT
+            Return "LEFT"
+        Case $TCS_SPLASH_EDGE_RIGHT
+            Return "RIGHT"
+        Case $TCS_SPLASH_EDGE_TOP
+            Return "TOP"
+        Case $TCS_SPLASH_EDGE_BOTTOM
+            Return "BOTTOM"
+    EndSwitch
+    Return "NONE"
+EndFunc
+
+Func CutsceneEditor_FormatSplashMode($iMode)
+    If $iMode = $TCS_SPLASH_MODE_EDGE Then Return "EDGE"
+    Return "CENTER"
+EndFunc
+
+Func CutsceneEditor_FormatSplashEdgeConst($iEdge)
+    Switch $iEdge
+        Case $TCS_SPLASH_EDGE_LEFT
+            Return "$TCS_SPLASH_EDGE_LEFT"
+        Case $TCS_SPLASH_EDGE_RIGHT
+            Return "$TCS_SPLASH_EDGE_RIGHT"
+        Case $TCS_SPLASH_EDGE_TOP
+            Return "$TCS_SPLASH_EDGE_TOP"
+        Case $TCS_SPLASH_EDGE_BOTTOM
+            Return "$TCS_SPLASH_EDGE_BOTTOM"
+    EndSwitch
+    Return "$TCS_SPLASH_EDGE_NONE"
+EndFunc
+
+Func CutsceneEditor_FormatSplashModeConst($iMode)
+    If $iMode = $TCS_SPLASH_MODE_EDGE Then Return "$TCS_SPLASH_MODE_EDGE"
+    Return "$TCS_SPLASH_MODE_CENTER"
+EndFunc
+
 Func CutsceneEditor_FormatColumnValue($iIndex, $iCol)
     Local $iType = Int($g_aCutsceneEditorSteps[$iIndex][0])
     Local $vRaw = $g_aCutsceneEditorSteps[$iIndex][$iCol]
@@ -1054,6 +1098,8 @@ Func CutsceneEditor_FormatColumnValue($iIndex, $iCol)
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
             If $iCol = 3 Then Return "0x" & Hex(Int($vRaw), 8)
             If $iCol = 4 Then Return "0x" & Hex(Int($vRaw), 8)
+            If $iCol = 5 Then Return CutsceneEditor_FormatSplashEdgeConst(Int($vRaw))
+            If $iCol = 6 Then Return CutsceneEditor_FormatSplashModeConst(Int($vRaw))
         Case $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
         Case $TCS_BURST
@@ -1300,6 +1346,9 @@ Func CutsceneEditor_BeginEditCurrentParam()
                 $g_aCutsceneEditorSteps[$iSel][$iCol] = Mod(Int($g_aCutsceneEditorSteps[$iSel][$iCol]) + 1, 4)
             ElseIf $iType = $TCS_SHOCKWAVE And $iCol = 1 Then
                 $g_aCutsceneEditorSteps[$iSel][$iCol] = Mod(Int($g_aCutsceneEditorSteps[$iSel][$iCol]) + 1, 3)
+            ElseIf $iType = $TCS_SPLASH_SCREEN And $iCol = 5 Then
+                ; edge : NONE / LEFT / RIGHT / TOP / BOTTOM (5 etats)
+                $g_aCutsceneEditorSteps[$iSel][$iCol] = Mod(Int($g_aCutsceneEditorSteps[$iSel][$iCol]) + 1, 5)
             Else
                 $g_aCutsceneEditorSteps[$iSel][$iCol] = Mod(Int($g_aCutsceneEditorSteps[$iSel][$iCol]) + 1, 2)
             EndIf
