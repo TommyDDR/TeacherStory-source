@@ -6218,7 +6218,7 @@ Func ScenePath_EnsureGraphsInitialized()
     ;   Global $SCHOOL_PATH_NODE_<LABEL> = 0
     ; hors de cette fonction. Les anonymes restent locaux.
 
-    $SCHOOL_PATH_NODE_BACKBOARD     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 100, 137, "BACKBOARD")
+    $SCHOOL_PATH_NODE_BACKBOARD     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 102, 137, "BACKBOARD")
     $SCHOOL_PATH_NODE_DESKTOP       = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 110, 124, "DESKTOP")
     $SCHOOL_PATH_NODE_DOOR          = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 63, 91, "DOOR")
     $SCHOOL_PATH_NODE_ATTACK        = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 120, 131, "ATTACK")

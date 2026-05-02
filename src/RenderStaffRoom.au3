@@ -456,10 +456,16 @@ Func Render_CompareGroundSegments($iLeft1X, $iLeft1Y, $iRight1X, $iRight1Y, $iLe
 EndFunc
 
 Func Render_DrawIsoGroundSegmentDebug($hGraphics, $iLeftX, $iLeftY, $iRightX, $iRightY, $iColor)
-    Local $iTopX = Int(($iLeftX + $iRightX) / 2)
-    Local $iTopY = Int(($iLeftY + $iRightY) / 2) - Int((($iRightX - $iLeftX) / 2) / 2)
-    Local $iBottomX = Int(($iLeftX + $iRightX) / 2)
-    Local $iBottomY = Int(($iLeftY + $iRightY) / 2) + Int((($iRightX - $iLeftX) / 2) / 2)
+    ; Left et Right sont 2 sommets opposes d'un parallelogramme iso 2:1 (cotes selon (2, +/-1)).
+    ; Top et Bot se deduisent geometriquement sans supposer le segment horizontal.
+    Local $iDeltaX = $iRightX - $iLeftX
+    Local $iDeltaY = $iRightY - $iLeftY
+    Local $iMidX = ($iLeftX + $iRightX) / 2
+    Local $iMidY = ($iLeftY + $iRightY) / 2
+    Local $iTopX = Int($iMidX - $iDeltaY)
+    Local $iTopY = Int($iMidY - $iDeltaX / 4)
+    Local $iBottomX = Int($iMidX + $iDeltaY)
+    Local $iBottomY = Int($iMidY + $iDeltaX / 4)
     Local $hPen = _GDIPlus_PenCreate($iColor, 1)
     Local $hBrushPoint = Render_CreateSolidBrush(0xFFFFFFFF)
     If $hPen <> 0 Then
