@@ -240,8 +240,8 @@ Global $g_bShareChairVisualStateDirty = False
 
 Global Const $HOME_WORLD_WIDTH = 400
 Global Const $HOME_WORLD_HEIGHT = 250
-Global Const $HOME_RENDER_X = 121
-Global Const $HOME_RENDER_Y = 77
+Global Const $HOME_RENDER_X = 130
+Global Const $HOME_RENDER_Y = 80
 Global Const $HOME_CENTER_X = 200
 Global Const $HOME_CENTER_Y = 124
 Global Const $HOME_PROF_X = $HOME_RENDER_X + 40
@@ -380,8 +380,10 @@ Global Enum _
     $ASSET_WALLPART_2_3, _
     $ASSET_WALLPART_2_4, _
     $ASSET_WALLPART_2_5, _
-    $ASSET_DOOR_CLOSE, _
-    $ASSET_DOOR_CLOSE_FLIP, _
+    $ASSET_DOOR_CLOSE_1, _
+    $ASSET_DOOR_CLOSE_1_FLIP, _
+    $ASSET_DOOR_CLOSE_2, _
+    $ASSET_DOOR_CLOSE_2_FLIP, _
     $ASSET_DOOR_OPEN, _
     $ASSET_DOOR_OPEN_FLIP, _
     $ASSET_WALL_FRONT, _
@@ -608,6 +610,7 @@ Global Enum _
     $ASSET_HOME_SDB_GROUND_0, _
     $ASSET_HOME_SDB_GROUND_1, _
     $ASSET_HOME_SDB_GROUND_2, _
+    $ASSET_HOME_WC_0, _
     $ASSET_HOME_WC_1, _
     $ASSET_HOME_WC_2, _
     $ASSET_HOME_PORTE, _
@@ -2139,9 +2142,13 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALLPART_2_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_open.png")
     $g_aAssets[$ASSET_WALLPART_2_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_rupteur.png")
     $g_aAssets[$ASSET_WALLPART_2_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_scratch.png")
-    $g_aAssets[$ASSET_DOOR_CLOSE] = Render_LoadImage("assets/images/classroom/door_close.png")
-    If $g_aAssets[$ASSET_DOOR_CLOSE] <> 0 Then
-        $g_aAssets[$ASSET_DOOR_CLOSE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_CLOSE], Render_GetAssetWidth($ASSET_DOOR_CLOSE), Render_GetAssetHeight($ASSET_DOOR_CLOSE))
+    $g_aAssets[$ASSET_DOOR_CLOSE_1] = Render_LoadImage("assets/images/classroom/door_close1.png")
+    If $g_aAssets[$ASSET_DOOR_CLOSE_1] <> 0 Then
+        $g_aAssets[$ASSET_DOOR_CLOSE_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_CLOSE_1], Render_GetAssetWidth($ASSET_DOOR_CLOSE_1), Render_GetAssetHeight($ASSET_DOOR_CLOSE_1))
+    EndIf
+    $g_aAssets[$ASSET_DOOR_CLOSE_2] = Render_LoadImage("assets/images/classroom/door_close2.png")
+    If $g_aAssets[$ASSET_DOOR_CLOSE_2] <> 0 Then
+        $g_aAssets[$ASSET_DOOR_CLOSE_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_CLOSE_2], Render_GetAssetWidth($ASSET_DOOR_CLOSE_2), Render_GetAssetHeight($ASSET_DOOR_CLOSE_2))
     EndIf
     $g_aAssets[$ASSET_DOOR_OPEN] = Render_LoadImage("assets/images/classroom/door_open.png")
     If $g_aAssets[$ASSET_DOOR_OPEN] <> 0 Then
@@ -2199,6 +2206,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_SDB_GROUND_0] = Render_LoadImage("assets/images/home/sdb-ground0.png")
     $g_aAssets[$ASSET_HOME_SDB_GROUND_1] = Render_LoadImage("assets/images/home/sdb-ground1.png")
     $g_aAssets[$ASSET_HOME_SDB_GROUND_2] = Render_LoadImage("assets/images/home/sdb-ground2.png")
+    $g_aAssets[$ASSET_HOME_WC_0] = Render_LoadImage("assets/images/home/wc0.png")
     $g_aAssets[$ASSET_HOME_WC_1] = Render_LoadImage("assets/images/home/wc1.png")
     $g_aAssets[$ASSET_HOME_WC_2] = Render_LoadImage("assets/images/home/wc2.png")
     $g_aAssets[$ASSET_HOME_PORTE] = Render_LoadImage("assets/images/home/appart-porte.png")
@@ -6166,23 +6174,23 @@ Func ScenePath_EnsureGraphsInitialized()
     ;   Global $HOME_PATH_NODE_<LABEL> = 0
     ; hors de cette fonction. Les anonymes restent locaux.
 
-    $HOME_PATH_NODE_SPAWN               = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 155, 104, "SPAWN")
-    $HOME_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 241, 108, "COMPUTER")
-    $HOME_PATH_NODE_COMPUTER_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 253, 115, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 253, 115, "COMPUTER_WAIT_CHAIR", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_REST_COUCH          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 274, 119, "REST_COUCH")
-    $HOME_PATH_NODE_REST_EXIT           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 269, 126, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_CORRECT_CHAIR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 220, 135, "CORRECT_CHAIR")
-    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT  = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 227, 124, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_ENTER_BED           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 170, 110, "ENTER_BED")
-    $HOME_PATH_NODE_BED                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 187, 97, "BED")
-    $HOME_PATH_NODE_INTERRUPTEUR        = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 161, 102, "INTERRUPTEUR")
-    $HOME_PATH_NODE_SDB                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 189, 151, "SDB")
-    $HOME_PATH_NODE_BAIGNOIRE           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 148, 153, "BAIGNOIRE")
-    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 192, 124, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 230, 106, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_16                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 200, 88, "")
-    Local $iNode_18                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 208, 131, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    $HOME_PATH_NODE_SPAWN               = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 164, 107, "SPAWN")
+    $HOME_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 250, 111, "COMPUTER")
+    $HOME_PATH_NODE_COMPUTER_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 262, 118, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 262, 118, "COMPUTER_WAIT_CHAIR", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_REST_COUCH          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 283, 122, "REST_COUCH")
+    $HOME_PATH_NODE_REST_EXIT           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 278, 129, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_CORRECT_CHAIR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 229, 138, "CORRECT_CHAIR")
+    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT  = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 236, 127, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_ENTER_BED           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 179, 113, "ENTER_BED")
+    $HOME_PATH_NODE_BED                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 196, 100, "BED")
+    $HOME_PATH_NODE_INTERRUPTEUR        = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 170, 105, "INTERRUPTEUR")
+    $HOME_PATH_NODE_SDB                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 198, 154, "SDB")
+    $HOME_PATH_NODE_BAIGNOIRE           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 157, 156, "BAIGNOIRE")
+    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 201, 127, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 239, 109, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_16                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 209, 91, "")
+    Local $iNode_18                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 209, 134, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_ENTER_BED)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_INTERRUPTEUR)

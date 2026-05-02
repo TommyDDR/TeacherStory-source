@@ -14,6 +14,7 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_GetHomeShareExperienceChairWorldPosition($iComputerChairWorldX, $iComputerChairWorldY, $bReturningChair)
 
     Render_DrawHomeDoorToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 20, $HOME_RENDER_Y + 5)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_GROUND_0, $HOME_RENDER_X, $HOME_RENDER_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_GROUND_0, $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_MUR_FOND_0, $HOME_RENDER_X + -2, $HOME_RENDER_Y + -24)
@@ -26,10 +27,10 @@ Func Render_DrawHomeToGraphics($hGraphics)
             Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iComputerChairWorldX, $iComputerChairWorldY)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_1, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_0, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_2, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_0, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
     If Not $bDrawCoffeeTableInFrontOfTeacher Then
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)
@@ -38,13 +39,11 @@ Func Render_DrawHomeToGraphics($hGraphics)
     If Not $bDrawSdbWallInFrontOfTeacher Then
         Render_DrawHomeSdbWallToGraphics($hGraphics)
     EndIf
-    
-    ;Render_DrawAssetWorldToGraphics($hGraphics, $XXXXXXXXXXXX, $tempMoveX, $tempMoveY)
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
 Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_BASSE_1, $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_BASSE_0, $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
 EndFunc
 
 Func Render_DrawHomeSdbWallToGraphics($hGraphics)
@@ -55,7 +54,7 @@ Func Render_DrawHomeSdbWallToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_0, $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_WC_1, $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_WC_0, $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_LAVABO_0, $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_BAIGNOIRE_0, $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
 EndFunc
@@ -76,7 +75,7 @@ Func Render_DrawHomeDoorToGraphics($hGraphics)
         Return
     EndIf
 
-    ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_FLIP, $iDoorX, $iDoorY)
+    ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_2_FLIP, $iDoorX, $iDoorY)
 EndFunc
 
 Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
