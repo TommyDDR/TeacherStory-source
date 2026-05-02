@@ -17,7 +17,7 @@ Opt("MustDeclareVars", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-Global Const $GAME_DEFAULT_SCALE = 2 ; Zoom final
+Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -240,8 +240,8 @@ Global $g_bShareChairVisualStateDirty = False
 
 Global Const $HOME_WORLD_WIDTH = 400
 Global Const $HOME_WORLD_HEIGHT = 250
-Global Const $HOME_RENDER_X = 130
-Global Const $HOME_RENDER_Y = 80
+Global Const $HOME_RENDER_X = 121 ;130
+Global Const $HOME_RENDER_Y = 77  ;80
 Global Const $HOME_CENTER_X = 200
 Global Const $HOME_CENTER_Y = 124
 Global Const $HOME_PROF_X = $HOME_RENDER_X + 40

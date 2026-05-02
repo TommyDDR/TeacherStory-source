@@ -14,7 +14,7 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_GetHomeShareExperienceChairWorldPosition($iComputerChairWorldX, $iComputerChairWorldY, $bReturningChair)
 
     Render_DrawHomeDoorToGraphics($hGraphics)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 20, $HOME_RENDER_Y + 5)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 8, $HOME_RENDER_Y + 5)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_GROUND_0, $HOME_RENDER_X, $HOME_RENDER_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_GROUND_0, $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_MUR_FOND_0, $HOME_RENDER_X + -2, $HOME_RENDER_Y + -24)
