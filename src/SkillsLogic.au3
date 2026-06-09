@@ -680,7 +680,7 @@ Func Skills_IsAssistantSlotClickTargetRequired($iSkillId)
 EndFunc
 
 Func Skills_IsSelectedHudSkillAwaitingAssistantSlot()
-    If Not Scene_IsStaffRoom() Then
+    If Not Scene_IsRestRoom() Then
         Return False
     EndIf
     If $g_iHudSelectedType <> $HUD_SLOT_SKILL Then
@@ -2332,8 +2332,8 @@ Func Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
 EndFunc
 
 Func Skills_HandleChooseAssistantAction()
-    If Not Scene_IsStaffRoom() Then
-        $g_sSkillsLastError = "Action reservee a la salle des profs."
+    If Not Scene_IsRestRoom() Then
+        $g_sSkillsLastError = "Action reservee a la salle des profs ou home."
         Return False
     EndIf
     If $g_iSkillsPendingAssistantSlot < 0 Then

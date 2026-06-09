@@ -314,7 +314,7 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
     Local $bOutOfStock = ($iCount <= 0)
     Local $bDrawGrayscale = Hud_ShouldDrawItemGrayscale($iItemIndex)
 
-    If Scene_IsStaffRoom() And $iItemIndex > 0 Then
+    If Scene_IsRestRoom() And $iItemIndex > 0 Then
         $bOutOfStock = False
     EndIf
 

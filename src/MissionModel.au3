@@ -467,6 +467,23 @@ Func Mission_GetTotalCoursesPlayed()
     Return $iCourses
 EndFunc
 
+; Un round = un cours. Les cours pairs (0, 2, ...) sont du matin, les impairs
+; (1, 3, ...) sont de l'apres-midi. La parite est lue sur le compteur de
+; cours deja termines : tant qu'il vaut 0, le cours en cours est celui du
+; matin du jour 1.
+Func Mission_IsMorningCourse()
+    Return (Mod(Int($g_tMission[$MISSION_COURSES_ELAPSED]), 2) = 0)
+EndFunc
+
+; Choisit la scene de pause apres un cours selon le moment de la journee :
+; matin -> salle des profs (midi), apres-midi -> home (soir).
+Func Mission_GetNextSceneAfterCourse()
+    If Mission_IsMorningCourse() Then
+        Return $SCENE_TYPE_STAFF_ROOM
+    EndIf
+    Return $SCENE_TYPE_HOME
+EndFunc
+
 Func Mission_GetTotalCoursesPlayedForOffer($iOfferIndex)
     If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
         Return 0

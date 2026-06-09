@@ -240,8 +240,11 @@ Func RenderOutGameUi_BuildTopStatusCacheKey()
 EndFunc
 
 Func RenderOutGameUi_GetActiveTimelineCell()
-    Local $iIsStaffRoom = ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM) ? 1 : 0
-    Local $iCell = (Int($g_tMission[$MISSION_COURSES_ELAPSED]) * 2) - $iIsStaffRoom
+    ; Une scene de pause (salle des profs apres un cours du matin, home apres
+    ; un cours de l'apres-midi) est toujours rendue sur la cellule juste avant
+    ; (COURSES_ELAPSED * 2), c'est-a-dire (COURSES_ELAPSED * 2 - 1).
+    Local $iIsRest = ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Or $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME) ? 1 : 0
+    Local $iCell = (Int($g_tMission[$MISSION_COURSES_ELAPSED]) * 2) - $iIsRest
     If $iCell < 0 Then $iCell = 0
     Return $iCell
 EndFunc
@@ -556,9 +559,12 @@ Func RenderOutGameUi_GetTimelineCellAbsX($iCellIndex)
 EndFunc
 
 Func RenderOutGameUi_GetTimelineTotalCells()
-    Local $iDays = Int($g_tMission[$MISSION_MAX_ROUNDS])
-    If $iDays < 1 Then $iDays = 1
-    Return $iDays * 4
+    ; La timeline affiche MAX_ROUNDS * 2 rounds (un round = un lot
+    ; "cours + scene de pause", soit cours+staff_room ou cours+home),
+    ; ce qui donne MAX_ROUNDS * 4 cellules au total.
+    Local $iRounds = Int($g_tMission[$MISSION_MAX_ROUNDS])
+    If $iRounds < 1 Then $iRounds = 1
+    Return $iRounds * 4
 EndFunc
 
 Func RenderOutGameUi_GetTimelineCellsWidth()

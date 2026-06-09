@@ -108,7 +108,7 @@ Func MissionEnd_Continue()
     Save_PersistMissionEndCause()
 
     MissionEnd_Reset()
-    Scene_SetActiveScene($SCENE_TYPE_STAFF_ROOM)
+    Scene_SetActiveScene(Mission_GetNextSceneAfterCourse())
 EndFunc
 
 Func MissionEnd_HandleClick($iMouseX, $iMouseY)

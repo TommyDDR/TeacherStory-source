@@ -1158,6 +1158,7 @@ Func Scene_ApplyHomeLayout(ByRef $tState)
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_TURN_MAX] = 1
     $tState[$SCENE_SELECTION_MODE] = 0
+    $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
 EndFunc
 
 Func Scene_IsSchool()
@@ -1170,6 +1171,14 @@ EndFunc
 
 Func Scene_IsHome()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME)
+EndFunc
+
+; Vrai si on est dans une scene de pause off-class (salle des profs ou home).
+; Staff_room et home partagent la meme mecanique : chrono, offres d'assistants,
+; skills off-class, items de stock unique, etc. Seuls le rendu, les nodes de
+; pathing et les cinematiques de sortie different.
+Func Scene_IsRestRoom()
+    Return (Scene_IsStaffRoom() Or Scene_IsHome())
 EndFunc
 
 Func Scene_GetClassDifficulty()
@@ -1614,7 +1623,7 @@ Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
 EndFunc
 
 Func Hud_GetSkillSlotCount()
-    If Scene_IsStaffRoom() Then
+    If Scene_IsRestRoom() Then
         Return 4
     EndIf
 
@@ -1679,17 +1688,29 @@ Func Scene_SetActiveScene($iSceneType)
             StaffRoom_EnsureAssistantOffers()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
+                $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
+                Save_PersistMissionEndCause()
+            EndIf
+            Scene_ResetForeignAssistant()
+            CourseAssistant_ResetRuntime()
+            $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
+            $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
+            Student_CaptureBeatenLastCourse()
+            StaffRoom_EnsureChronoStarted()
+            StaffRoom_EnsureAssistantOffers()
             Scene_ApplyHomeLayout($g_tScene)
         Case Else
-            Local $bNewCourse = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM And Mission_HasActive())
-            If $bNewCourse Then
+            Local $bComingFromRest = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM Or $iPreviousSceneType = $SCENE_TYPE_HOME)
+            Local $bNewCourse = ($bComingFromRest And Mission_HasActive())
+            If $bComingFromRest Then
                 Student_ResetForNewCourse()
                 Scene_RepositionExistingStudents()
                 Skills_ResetAllCooldowns()
             EndIf
             Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
             CourseAssistant_ActivateSelectedAssistant()
-            If $bNewCourse Then
+            If $bComingFromRest Then
                 $g_tScene[$SCENE_TURN_ELAPSED] = 0
             ElseIf $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
                 $g_tScene[$SCENE_TURN_ELAPSED] = $g_iSchoolTurnElapsedBeforeStaffRoom
@@ -1815,9 +1836,13 @@ Func Game_FinalizeLoadedState()
         $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
         $g_tScene[$SCENE_TURN_ELAPSED] = $iStaffRoomTurnElapsed
     ElseIf Scene_IsHome() Then
+        Local $bGoToClassUsed = $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED]
+        Local $iHomeTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
         Local $fHomeProfX = $g_tScene[$SCENE_PROF_X]
         Local $fHomeProfY = $g_tScene[$SCENE_PROF_Y]
         Scene_ApplyHomeLayout($g_tScene)
+        $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
+        $g_tScene[$SCENE_TURN_ELAPSED] = $iHomeTurnElapsed
         $g_tScene[$SCENE_PROF_X] = $fHomeProfX
         $g_tScene[$SCENE_PROF_Y] = $fHomeProfY
     Else
@@ -6182,23 +6207,23 @@ Func ScenePath_EnsureGraphsInitialized()
     ;   Global $HOME_PATH_NODE_<LABEL> = 0
     ; hors de cette fonction. Les anonymes restent locaux.
 
-    $HOME_PATH_NODE_SPAWN               = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 164, 107, "SPAWN")
-    $HOME_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 250, 111, "COMPUTER")
-    $HOME_PATH_NODE_COMPUTER_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 262, 118, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 262, 118, "COMPUTER_WAIT_CHAIR", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_REST_COUCH          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 283, 122, "REST_COUCH")
-    $HOME_PATH_NODE_REST_EXIT           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 278, 129, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_CORRECT_CHAIR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 229, 138, "CORRECT_CHAIR")
-    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT  = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 236, 127, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
-    $HOME_PATH_NODE_ENTER_BED           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 179, 113, "ENTER_BED")
-    $HOME_PATH_NODE_BED                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 196, 100, "BED")
-    $HOME_PATH_NODE_INTERRUPTEUR        = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 170, 105, "INTERRUPTEUR")
-    $HOME_PATH_NODE_SDB                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 198, 154, "SDB")
-    $HOME_PATH_NODE_BAIGNOIRE           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 157, 156, "BAIGNOIRE")
-    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 201, 127, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 239, 109, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_16                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 209, 91, "")
-    Local $iNode_18                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, 209, 134, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    $HOME_PATH_NODE_SPAWN               = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 34, $HOME_RENDER_Y + 27, "SPAWN")
+    $HOME_PATH_NODE_COMPUTER            = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 120, $HOME_RENDER_Y + 31, "COMPUTER")
+    $HOME_PATH_NODE_COMPUTER_EXIT       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 132, $HOME_RENDER_Y + 38, "COMPUTER_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 132, $HOME_RENDER_Y + 38, "COMPUTER_WAIT_CHAIR", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_REST_COUCH          = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 153, $HOME_RENDER_Y + 42, "REST_COUCH")
+    $HOME_PATH_NODE_REST_EXIT           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 148, $HOME_RENDER_Y + 49, "REST_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_CORRECT_CHAIR       = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 99, $HOME_RENDER_Y + 58, "CORRECT_CHAIR")
+    $HOME_PATH_NODE_CORRECT_CHAIR_EXIT  = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 106, $HOME_RENDER_Y + 47, "CORRECT_CHAIR_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
+    $HOME_PATH_NODE_ENTER_BED           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 49, $HOME_RENDER_Y + 33, "ENTER_BED")
+    $HOME_PATH_NODE_BED                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 66, $HOME_RENDER_Y + 20, "BED")
+    $HOME_PATH_NODE_INTERRUPTEUR        = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 40, $HOME_RENDER_Y + 25, "INTERRUPTEUR")
+    $HOME_PATH_NODE_SDB                 = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 68, $HOME_RENDER_Y + 74, "SDB")
+    $HOME_PATH_NODE_BAIGNOIRE           = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 27, $HOME_RENDER_Y + 76, "BAIGNOIRE")
+    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 71, $HOME_RENDER_Y + 47, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 109, $HOME_RENDER_Y + 29, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
+    Local $iNode_16                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 79, $HOME_RENDER_Y + 11, "")
+    Local $iNode_18                     = ScenePath_AddNamedNode($SCENE_TYPE_HOME, $HOME_RENDER_X + 87, $HOME_RENDER_Y + 54, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
 
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_ENTER_BED)
     ScenePath_AddLink($SCENE_TYPE_HOME, $HOME_PATH_NODE_SPAWN, $HOME_PATH_NODE_INTERRUPTEUR)
@@ -7448,13 +7473,13 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     EndIf
     If $iType = $HUD_SLOT_SKILL Then
         Local $iHudSkillId = Skills_GetHudSlotSkillId($iIndex)
-        If Scene_IsStaffRoom() And Skills_IsAssistantSlotClickTargetRequired($iHudSkillId) Then
+        If Scene_IsRestRoom() And Skills_IsAssistantSlotClickTargetRequired($iHudSkillId) Then
             ; Keep the skill selected, the assistant slot click will resolve it.
         ElseIf Not Skills_IsStudentClickTargetRequired($iHudSkillId) Then
             Return Skills_TryUseHudSlot($iIndex)
         EndIf
     EndIf
-    If $iType = $HUD_SLOT_ACTION And Scene_IsStaffRoom() Then
+    If $iType = $HUD_SLOT_ACTION And Scene_IsRestRoom() Then
         If Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
             Return Skills_UseSelectedHudSkillOnAssistantSlot($iIndex)
         EndIf
@@ -7498,7 +7523,7 @@ Func Hud_AreInteractionsLocked()
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)
-    If Scene_IsStaffRoom() And $iType = $HUD_SLOT_ACTION And StaffRoom_IsAssistantSlotChosen($iIndex) Then
+    If Scene_IsRestRoom() And $iType = $HUD_SLOT_ACTION And StaffRoom_IsAssistantSlotChosen($iIndex) Then
         Return True
     EndIf
 
@@ -7506,7 +7531,7 @@ Func Hud_IsSlotSelected($iType, $iIndex)
 EndFunc
 
 Func Hud_IsSwapActionSelected()
-    If Scene_IsStaffRoom() Then
+    If Scene_IsRestRoom() Then
         Return False
     EndIf
     If $g_iHudSelectedType <> $HUD_SLOT_ACTION Then
@@ -7736,13 +7761,13 @@ Func Hud_GetSlotAsset($iType, $iIndex)
             Return $aItemIcons[$iIndex]
 
         Case $HUD_SLOT_ACTION
-            If Scene_IsStaffRoom() Then
+            If Scene_IsRestRoom() Then
                 Return StaffRoom_GetAssistantAsset($iIndex)
             EndIf
             Return Skills_GetHudActionSlotAsset($iIndex)
 
         Case $HUD_SLOT_SKILL_ADD
-            If Scene_IsStaffRoom() Or $iIndex <> 0 Or $g_aAssets[$ASSET_SKILL_ADD] = 0 Then
+            If Scene_IsRestRoom() Or $iIndex <> 0 Or $g_aAssets[$ASSET_SKILL_ADD] = 0 Then
                 Return -1
             EndIf
             If Skills_GetHudAddSlotSkillId() < 0 Then
@@ -7773,14 +7798,14 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
             If $iIndex < 0 Or $iIndex >= 3 Then
                 Return False
             EndIf
-            If Scene_IsStaffRoom() And $iIndex > 0 Then
+            If Scene_IsRestRoom() And $iIndex > 0 Then
                 Return False
             EndIf
             If $g_aProfItemUsedThisTurn[$iIndex] <> 0 Then
                 Return False
             EndIf
         Case $HUD_SLOT_ACTION
-            If Scene_IsStaffRoom() Then
+            If Scene_IsRestRoom() Then
                 Return True
             EndIf
             Return Skills_IsHudActionSlotUsable($iIndex)
@@ -7796,7 +7821,7 @@ Func Hud_ShouldDrawItemGrayscale($iIndex)
     If Hud_AreInteractionsLocked() Then
         Return True
     EndIf
-    If Scene_IsStaffRoom() And $iIndex > 0 Then
+    If Scene_IsRestRoom() And $iIndex > 0 Then
         Return True
     EndIf
     If Scene_GetProfItemCount($iIndex) <= 0 Then
@@ -7812,11 +7837,11 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
     If $iType = $HUD_SLOT_ITEM Then
         Return Hud_ShouldDrawItemGrayscale($iIndex)
     EndIf
-    If $iType = $HUD_SLOT_SKILL And Not Scene_IsStaffRoom() Then
+    If $iType = $HUD_SLOT_SKILL And Not Scene_IsRestRoom() Then
         Return (Not Skills_IsHudSlotUsable($iIndex))
     EndIf
     If $iType = $HUD_SLOT_ACTION Then
-        If Scene_IsStaffRoom() Then
+        If Scene_IsRestRoom() Then
             Return False
         EndIf
         Return (Not Skills_IsHudActionSlotUsable($iIndex))
