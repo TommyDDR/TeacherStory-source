@@ -556,6 +556,17 @@ Func Mission_AreAllStudentsDefeated()
     Return True
 EndFunc
 
+Func Mission_GetBonusObjectiveCount()
+    Return 0
+EndFunc
+
+Func Mission_GetTurnMax()
+    If $g_tScene[$SCENE_ACTIVE_TYPE] <> $SCENE_TYPE_SCHOOL Then
+        Return 1
+    EndIf
+    Return 10 + Mission_GetBonusObjectiveCount()
+EndFunc
+
 Func Mission_GetRemainingRounds()
     Local $iRemaining = Int($g_tScene[$SCENE_TURN_MAX]) - Int($g_tScene[$SCENE_TURN_ELAPSED])
     If $iRemaining < 0 Then

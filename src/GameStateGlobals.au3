@@ -5,7 +5,6 @@
 
 Global $g_tScene[$SCENE_MAX]
 Global $g_iSchoolTurnElapsedBeforeStaffRoom = -1
-Global $g_iSchoolTurnMaxBeforeStaffRoom = -1
 Global $g_sStaffRoomDeadline = ""
 
 Global $g_aStudents[0][$STUDENT_MAX]

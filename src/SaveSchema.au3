@@ -19,7 +19,6 @@ Func Save_EnsureSchema()
             "prof_glow_active INTEGER NOT NULL DEFAULT 0, " & _
             "swap_action_cooldown INTEGER NOT NULL DEFAULT 0, " & _
             "turn_elapsed INTEGER NOT NULL, " & _
-            "turn_max INTEGER NOT NULL, " & _
             "class_difficulty INTEGER NOT NULL DEFAULT 1, " & _
             "prof_x REAL NOT NULL, " & _
             "prof_y REAL NOT NULL, " & _

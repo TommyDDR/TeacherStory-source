@@ -1087,7 +1087,6 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_SWAP_COOLDOWN] = 0
     $tState[$SCENE_PROF_GLOW_ACTIVE] = False
     $tState[$SCENE_TURN_ELAPSED] = 0
-    $tState[$SCENE_TURN_MAX] = 10
     $tState[$SCENE_CLASS_DIFFICULTY] = 1
     $tState[$SCENE_BONAPARTE_ALT_HEAD] = False
     $tState[$SCENE_SKULLY_FLIP] = False
@@ -1103,6 +1102,7 @@ EndFunc
 
 Func Scene_ApplySchoolLayout(ByRef $tState, $iClassroomIndex)
     $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL
+    $tState[$SCENE_TURN_MAX] = 10 + Mission_GetBonusObjectiveCount()
     $tState[$SCENE_WORLD_WIDTH] = 1024
     $tState[$SCENE_WORLD_HEIGHT] = 576
     $tState[$SCENE_ROOM_WIDTH] = 354
@@ -1682,7 +1682,6 @@ Func Scene_SetActiveScene($iSceneType)
             Scene_ResetForeignAssistant()
             CourseAssistant_ResetRuntime()
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
-            $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
             Student_CaptureBeatenLastCourse()
             StaffRoom_EnsureChronoStarted()
             StaffRoom_EnsureAssistantOffers()
@@ -1695,7 +1694,6 @@ Func Scene_SetActiveScene($iSceneType)
             Scene_ResetForeignAssistant()
             CourseAssistant_ResetRuntime()
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
-            $g_iSchoolTurnMaxBeforeStaffRoom = $g_tScene[$SCENE_TURN_MAX]
             Student_CaptureBeatenLastCourse()
             StaffRoom_EnsureChronoStarted()
             StaffRoom_EnsureAssistantOffers()
@@ -1714,9 +1712,6 @@ Func Scene_SetActiveScene($iSceneType)
                 $g_tScene[$SCENE_TURN_ELAPSED] = 0
             ElseIf $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
                 $g_tScene[$SCENE_TURN_ELAPSED] = $g_iSchoolTurnElapsedBeforeStaffRoom
-            EndIf
-            If $g_iSchoolTurnMaxBeforeStaffRoom > 0 Then
-                $g_tScene[$SCENE_TURN_MAX] = $g_iSchoolTurnMaxBeforeStaffRoom
             EndIf
             If $bNewCourse Then
                 Save_SaveGame()

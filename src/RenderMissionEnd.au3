@@ -173,7 +173,7 @@ Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
     Local $sCourseName = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
     RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iY, 14, $MISSION_END_TEXT_COLOR, True, $iW, 22)
     Local $iPrefixWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPrefix, 14, True)
-    RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX + $iPrefixWidth, $iY, 14, $MISSION_END_TITLE_COLOR, True, $iW - $iPrefixWidth, 22)
+    RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX + $iPrefixWidth, $iY, 14, $MISSION_END_TITLE_COLOR, True, $iW - $iPrefixWidth + 20, 22)
 
     Local $iCharacterAsset = MissionEnd_GetCharacterAsset()
     If $iCharacterAsset < 0 Or $g_aAssets[$iCharacterAsset] = 0 Then
@@ -186,8 +186,8 @@ Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
         Return
     EndIf
 
-    Local $iDrawX = $iX + Int(($iW - $iAssetW) / 2)
-    Local $iDrawY = $iY + 32
+    Local $iDrawX = $iX + Int(($iW - $iAssetW) / 2) - 40
+    Local $iDrawY = $iY + 60
     Render_DrawAssetScreenToGraphics($hGraphics, $iCharacterAsset, $iDrawX, $iDrawY, 1)
 EndFunc
 
@@ -249,12 +249,12 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
 
     Local $iTotalXp = Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) + Int($g_iMissionEndPerfectXpBonus)
     Local $iLineY = $iY + 22 + 56
-    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 80, 16)
-    Local $iValueX = $iX + 70
+    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
+    Local $iValueX = $iX + 85
     RenderOutGameUi_DrawText($hGraphics, String($iTotalXp), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
     Local $iIconX = $iValueX + 30
     If $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] <> 0 Then
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iLineY, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iLineY + 3, 1)
     EndIf
 
     Return 22 + 56 + 20
@@ -264,12 +264,12 @@ Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, "Budget", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     Local $iLineY = $iY + 22
-    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 80, 16)
-    Local $iValueX = $iX + 70
+    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
+    Local $iValueX = $iX + 85
     RenderOutGameUi_DrawText($hGraphics, String($g_iMissionEndBudgetGain), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
     Local $iIconX = $iValueX + 30
     If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iIconX, $iLineY, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iIconX, $iLineY + 1, 1)
     EndIf
 
     Return 42
