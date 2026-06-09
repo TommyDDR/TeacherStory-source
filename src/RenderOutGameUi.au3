@@ -1622,7 +1622,7 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
             EndIf
         Else
             $iHeaderRenderW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderText, 8, True)
-            $iHeaderRenderH = Render_NormalizeFontSize(8) + 2
+            $iHeaderRenderH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sHeaderText, 8, True)
             $iHeaderVisualW = $iHeaderRenderW
             $iHeaderVisualH = $iHeaderRenderH
         EndIf
@@ -1638,7 +1638,7 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
             EndIf
         Else
             $iValueRenderW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sValueText, 8, True)
-            $iValueRenderH = Render_NormalizeFontSize(8) + 2
+            $iValueRenderH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sValueText, 8, True)
             $iValueVisualW = $iValueRenderW
             $iValueVisualH = $iValueRenderH
         EndIf
@@ -1789,4 +1789,22 @@ Func RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold = False
         Return 0
     EndIf
     Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+EndFunc
+
+Func RenderOutGameUi_MeasureTextHeight($hGraphics, $sText, $iSize, $bBold = False)
+    If $g_hFontFamily = 0 Or $sText = "" Then
+        Return 0
+    EndIf
+    Local $iStyle = ($bBold ? 1 : 0)
+    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
+    _GDIPlus_FontDispose($hFont)
+    If @error Or Not IsArray($aInfo) Then
+        Return 0
+    EndIf
+    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
 EndFunc
