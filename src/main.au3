@@ -793,6 +793,7 @@ Global $g_aStudentBarsState[0]
 Global $g_aStudentLossIcons[0][15]
 Global $g_aStudentBoredomShiftIcons[0][14]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
+Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][10]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
@@ -5053,7 +5054,7 @@ Func Scene_AdjustTurnElapsed($iDelta)
     If $iDelta > 0 And Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() Then
         Local $iCause = Mission_ResolveEndOfCourse($iDelta)
         If $iCause <> $MISSION_END_CAUSE_NONE Then
-            MissionEnd_Trigger($iCause)
+            $g_iMissionPendingEndCause = $iCause
             Return
         EndIf
     EndIf
@@ -5372,6 +5373,14 @@ Func Game_Update()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
         Skills_EnsureTurnHand()
+        If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
+            If MissionEnd_IsActive() Then
+                $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
+            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 Then
+                MissionEnd_Trigger($g_iMissionPendingEndCause)
+                $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
+            EndIf
+        EndIf
     EndIf
 EndFunc
 
