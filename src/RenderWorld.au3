@@ -30,11 +30,13 @@ EndFunc
 
 Func Render_DrawStaticScene()
     Local $bHomeLayerStateChanged = False
+    Local $bHomeGlowActive = False
     If Scene_IsHome() Then
         Local $iHomeCoffeeTableFront = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() ? 1 : 0
         Local $iHomeSdbWallFront = Render_ShouldDrawHomeSdbWallInFrontOfTeacher() ? 1 : 0
         $bHomeLayerStateChanged = ($g_tEngine[$ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT] <> $iHomeCoffeeTableFront Or _
                 $g_tEngine[$ENGINE_STATIC_HOME_SDB_WALL_FRONT] <> $iHomeSdbWallFront)
+        $bHomeGlowActive = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0)
     EndIf
 
     If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or _
@@ -42,6 +44,7 @@ Func Render_DrawStaticScene()
             $g_tEngine[$ENGINE_STATIC_PROF_X] <> Int($g_tScene[$SCENE_PROF_X]) Or _
             $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Or _
             $bHomeLayerStateChanged Or _
+            $bHomeGlowActive Or _
             Room_IsShareChairAnimationActiveForScene($g_tScene[$SCENE_ACTIVE_TYPE]) Or _
             Room_IsShareChairVisualStateDirty() Then
         Render_RebuildStaticScene()

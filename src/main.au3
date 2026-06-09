@@ -7157,6 +7157,7 @@ Func Render_DrawScene()
     EndIf
 
     If Scene_IsHome() Then
+        Render_DrawHomeInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawTeacher()
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
