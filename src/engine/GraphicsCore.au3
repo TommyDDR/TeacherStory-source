@@ -204,6 +204,19 @@ Func Render_CreateFadeImageAttributes($fAlpha)
     Return $hAttributes
 EndFunc
 
+Func Render_ApplyFadeImageAttributes($fAlpha)
+    If $g_hFadeImageAttributes = 0 Then Return 0
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    _GDIPlus_ImageAttributesSetColorMatrix($g_hFadeImageAttributes, 0, True, $tMatrix)
+    Return $g_hFadeImageAttributes
+EndFunc
+
 Func Render_CreateBrightnessImageAttributes($fBrightness, $fAlpha = 1)
     If $fBrightness < 0 Then
         $fBrightness = 0

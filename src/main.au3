@@ -715,6 +715,8 @@ Global $g_hDigitalFontCollection = 0
 Global $g_hDigitalFontFamily = 0
 Global $g_fOutUiHoverArrowAnimMs = 0
 Global $g_hStringFormat = 0
+Global $g_hFadeImageAttributes = 0
+Global $g_hWhiteIconImageAttributes = 0
 Global $g_aFonts[65]
 Global $g_aBigFonts[65]
 Global $g_aSmallFonts[65]
@@ -1954,6 +1956,8 @@ Func Render_CreateTargets()
         $g_hDigitalFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     EndIf
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
+    $g_hFadeImageAttributes = _GDIPlus_ImageAttributesCreate()
+    $g_hWhiteIconImageAttributes = _GDIPlus_ImageAttributesCreate()
 EndFunc
 
 Func Render_CreateGameViewTarget()

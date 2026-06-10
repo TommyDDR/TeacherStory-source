@@ -59,6 +59,25 @@ Func Render_CreateWhiteIconImageAttributes($fAlpha)
     Return $hAttributes
 EndFunc
 
+Func Render_ApplyWhiteIconImageAttributes($fAlpha)
+    If $g_hWhiteIconImageAttributes = 0 Then Return 0
+    If $fAlpha < 0 Then
+        $fAlpha = 0
+    ElseIf $fAlpha > 1 Then
+        $fAlpha = 1
+    EndIf
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 0, 1)
+    DllStructSetData($tMatrix, "m", 0, 7)
+    DllStructSetData($tMatrix, "m", 0, 13)
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    DllStructSetData($tMatrix, "m", 1, 21)
+    DllStructSetData($tMatrix, "m", 1, 22)
+    DllStructSetData($tMatrix, "m", 1, 23)
+    _GDIPlus_ImageAttributesSetColorMatrix($g_hWhiteIconImageAttributes, 0, True, $tMatrix)
+    Return $g_hWhiteIconImageAttributes
+EndFunc
+
 Func Render_DrawStudentLossIconEntry($i, $bGlowOnly)
     If $i < 0 Or $i >= UBound($g_aStudentLossIcons) Then
         Return
@@ -141,12 +160,12 @@ Func Render_DrawStudentLossIconEntry($i, $bGlowOnly)
 
     Local $hAttributes = 0
     If $bGlowOnly Then
-        $hAttributes = Render_CreateWhiteIconImageAttributes($iAlpha / 255)
+        $hAttributes = Render_ApplyWhiteIconImageAttributes($iAlpha / 255)
         If $hAttributes = 0 Then
             Return
         EndIf
     Else
-        $hAttributes = Render_CreateFadeImageAttributes($iAlpha / 255)
+        $hAttributes = Render_ApplyFadeImageAttributes($iAlpha / 255)
     EndIf
 
     Local $iOutlineOffset = 1
@@ -168,10 +187,6 @@ Func Render_DrawStudentLossIconEntry($i, $bGlowOnly)
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentLossIcons[$i][6], 0, $iSrcWidth, $iSrcHeight, $iIconDrawX, $iDrawY, $iDrawSpriteWidth, $iDrawSpriteHeight)
         EndIf
     Next
-
-    If $hAttributes <> 0 Then
-        _GDIPlus_ImageAttributesDispose($hAttributes)
-    EndIf
 EndFunc
 
 Func Render_DrawStudentLossIcons()
