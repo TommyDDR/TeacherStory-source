@@ -7,6 +7,9 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
     Local $iComputerChairWorldY = $HOME_RENDER_Y + 18
     Render_GetHomeShareExperienceChairWorldPosition($iComputerChairWorldX, $iComputerChairWorldY, $bReturningChair)
 
+    If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0) Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80)
+    EndIf
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) And Not $bSharingExperience Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, 80)
     EndIf
@@ -43,9 +46,6 @@ Func Render_DrawHomeToGraphics($hGraphics)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_5, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
-    If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0) Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80)
-    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     If Not $bDrawCoffeeTableInFrontOfTeacher Then
