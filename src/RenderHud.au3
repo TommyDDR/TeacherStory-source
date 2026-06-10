@@ -39,12 +39,51 @@ EndFunc
 Func Render_EnsureHudCache()
     If $g_hHudGraphics = 0 Or $g_hHudBitmap = 0 Then
         Render_CreateHudCache()
+        $g_iHudAnimHp100 = -999
+        $g_iHudAnimTurn100 = -999
     EndIf
     If $g_hHudGraphics = 0 Or $g_hHudBitmap = 0 Then
         Return
     EndIf
 
+    ; Garde 1 — scalaires non-animés O(1) : évite la construction de la clé (JoinIntList × 3+)
+    Local $iItemPack = Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) * 1000 + Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) * 100 + Int($g_tScene[$SCENE_PROF_PILL_COUNT]) * 10 + Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN])
+    If $g_iHudScalarHP = Int($g_tScene[$SCENE_PROF_HP]) And _
+            $g_iHudScalarTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED]) And _
+            $g_iHudScalarHandSize = Int(Skills_GetCurrentHandSize()) And _
+            $g_iHudScalarSkillTempBonus = $g_iProfSkillTempBonus And _
+            $g_iHudScalarHoverType = $g_iHudHoverType And _
+            $g_iHudScalarHoverIndex = $g_iHudHoverIndex And _
+            $g_iHudScalarSelectedType = $g_iHudSelectedType And _
+            $g_iHudScalarSelectedIndex = $g_iHudSelectedIndex And _
+            $g_iHudScalarTeacherAnim = $g_iTeacherSpecialAnim And _
+            $g_iHudScalarItemPack = $iItemPack Then
+        ; Garde 2 — valeurs interpolées animées : rebuild léger sans reconstruire la clé
+        Local $iHp100 = Int($g_fHudDisplayedHp * 100)
+        Local $iTurn100 = Int($g_fHudDisplayedTurnElapsed * 100)
+        If $g_iHudAnimHp100 = $iHp100 And $g_iHudAnimTurn100 = $iTurn100 Then
+            Return
+        EndIf
+        $g_iHudAnimHp100 = $iHp100
+        $g_iHudAnimTurn100 = $iTurn100
+        Render_RebuildHudCache($g_sHudCacheKey)
+        Return
+    EndIf
+
+    ; Scalaire non-animé changé — construction complète de la clé
     Local $sHudKey = Render_BuildHudCacheKey()
+    $g_iHudScalarHP = Int($g_tScene[$SCENE_PROF_HP])
+    $g_iHudScalarTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
+    $g_iHudScalarHandSize = Int(Skills_GetCurrentHandSize())
+    $g_iHudScalarSkillTempBonus = $g_iProfSkillTempBonus
+    $g_iHudScalarHoverType = $g_iHudHoverType
+    $g_iHudScalarHoverIndex = $g_iHudHoverIndex
+    $g_iHudScalarSelectedType = $g_iHudSelectedType
+    $g_iHudScalarSelectedIndex = $g_iHudSelectedIndex
+    $g_iHudScalarTeacherAnim = $g_iTeacherSpecialAnim
+    $g_iHudScalarItemPack = $iItemPack
+    $g_iHudAnimHp100 = Int($g_fHudDisplayedHp * 100)
+    $g_iHudAnimTurn100 = Int($g_fHudDisplayedTurnElapsed * 100)
     If $sHudKey = $g_sHudCacheKey Then
         Return
     EndIf
@@ -57,10 +96,7 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_HP_MAX]) & "|"
     $sKey &= Int($g_tScene[$SCENE_TURN_ELAPSED]) & "|"
     $sKey &= Int($g_tScene[$SCENE_TURN_MAX]) & "|"
-    $sKey &= Int($g_fHudDisplayedHp * 100) & "|"
-    $sKey &= Int($g_fHudDisplayedTurnElapsed * 100) & "|"
     $sKey &= Int(Skills_GetBaseHandSize()) & ":" & Int($g_iProfSkillTempBonus) & ":" & Int(Skills_GetCurrentHandSize()) & "|"
-    $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
     $sKey &= Skills_GetHudCacheKey() & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & "|"
@@ -76,7 +112,6 @@ EndFunc
 
 Func Render_RebuildHudCache($sHudKey)
     _GDIPlus_GraphicsClear($g_hHudGraphics, 0x00000000)
-
     Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD, 0, 0, $HUD_LOGICAL_SCALE)
     Render_DrawHudLifeToGraphics($g_hHudGraphics, 0)
     Render_DrawHudTimeToGraphics($g_hHudGraphics, 0)
@@ -84,7 +119,6 @@ Func Render_RebuildHudCache($sHudKey)
     Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD_OVER, 0, 0, $HUD_LOGICAL_SCALE)
     Render_DrawHudCountersToGraphics($g_hHudGraphics, 0)
     Render_DrawHudDebugSkillsToGraphics($g_hHudGraphics, 0)
-
     $g_sHudCacheKey = $sHudKey
 EndFunc
 

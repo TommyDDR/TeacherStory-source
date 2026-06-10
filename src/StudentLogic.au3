@@ -189,8 +189,8 @@ Func Student_InvalidateStatusVisuals($iStudent)
         Return
     EndIf
 
-    If $iStudent < UBound($g_aStudentBarsState) Then
-        $g_aStudentBarsState[$iStudent] = -999
+    If $iStudent < UBound($g_aStudentBarsStatePacked) Then
+        $g_aStudentBarsStatePacked[$iStudent] = -1
     EndIf
     If $g_tEngine[$ENGINE_HOVER_STUDENT] = $iStudent Then
         $g_sHoverCardCacheKey = ""

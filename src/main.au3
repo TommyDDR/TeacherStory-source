@@ -780,6 +780,12 @@ Global $g_aStudentGlowBitmap[0]
 Global $g_aStudentActiveGlowBitmap[0]
 Global $g_aStudentSelectableGlowBitmap[0]
 Global $g_aStudentGlowActive[0]
+Global $g_iStudentGlowBitmapW = 0
+Global $g_iStudentGlowBitmapH = 0
+Global $g_iStudentActiveGlowBitmapW = 0
+Global $g_iStudentActiveGlowBitmapH = 0
+Global $g_iStudentSelectableGlowBitmapW = 0
+Global $g_iStudentSelectableGlowBitmapH = 0
 Global $g_aStudentBarsBitmap[0]
 Global $g_aStudentBarsWidth[0]
 Global $g_aStudentBarsHeight[0]
@@ -789,7 +795,7 @@ Global $g_aStudentBarsStateAreaWidth[0]
 Global $g_aStudentBarsValuesStartOffsetX[0]
 Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
-Global $g_aStudentBarsState[0]
+Global $g_aStudentBarsStatePacked[0]
 Global $g_aStudentLossIcons[0][15]
 Global $g_aStudentBoredomShiftIcons[0][14]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
@@ -814,6 +820,20 @@ Global $g_bTableCacheDirty = True
 Global $g_hHudBitmap = 0
 Global $g_hHudGraphics = 0
 Global $g_sHudCacheKey = ""
+; Scalaires rapides pour court-circuiter la construction du cache key HUD (évite JoinIntList × 3+)
+Global $g_iHudScalarHP = -999
+Global $g_iHudScalarTurnElapsed = -999
+Global $g_iHudScalarHandSize = -999
+Global $g_iHudScalarSkillTempBonus = -999
+Global $g_iHudScalarHoverType = -999
+Global $g_iHudScalarHoverIndex = -999
+Global $g_iHudScalarSelectedType = -999
+Global $g_iHudScalarSelectedIndex = -999
+Global $g_iHudScalarTeacherAnim = -999
+Global $g_iHudScalarItemPack = -999
+; Garde animée séparée (valeurs interpolées — rebuild cache sans reconstruire la clé)
+Global $g_iHudAnimHp100 = -999
+Global $g_iHudAnimTurn100 = -999
 Global $g_hHoverCardBitmap = 0
 Global $g_hHoverCardGraphics = 0
 Global $g_sHoverCardCacheKey = ""

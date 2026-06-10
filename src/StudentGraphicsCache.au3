@@ -135,6 +135,12 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
     ReDim $g_aStudentGlowActive[0]
+    $g_iStudentGlowBitmapW = 0
+    $g_iStudentGlowBitmapH = 0
+    $g_iStudentActiveGlowBitmapW = 0
+    $g_iStudentActiveGlowBitmapH = 0
+    $g_iStudentSelectableGlowBitmapW = 0
+    $g_iStudentSelectableGlowBitmapH = 0
 EndFunc
 
 Func Student_DisposeBarsCache()
@@ -152,7 +158,7 @@ Func Student_DisposeBarsCache()
     ReDim $g_aStudentBarsValuesStartOffsetX[0]
     ReDim $g_aStudentBarsHp[0]
     ReDim $g_aStudentBarsBoredom[0]
-    ReDim $g_aStudentBarsState[0]
+    ReDim $g_aStudentBarsStatePacked[0]
 EndFunc
 
 Func Student_InitBarsCache()
@@ -166,7 +172,7 @@ Func Student_InitBarsCache()
     ReDim $g_aStudentBarsValuesStartOffsetX[UBound($g_aStudents)]
     ReDim $g_aStudentBarsHp[UBound($g_aStudents)]
     ReDim $g_aStudentBarsBoredom[UBound($g_aStudents)]
-    ReDim $g_aStudentBarsState[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsStatePacked[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
         Local $iAsset = 0
@@ -196,7 +202,7 @@ Func Student_InitBarsCache()
 
         $g_aStudentBarsHp[$i] = -1
         $g_aStudentBarsBoredom[$i] = -1
-        $g_aStudentBarsState[$i] = -999
+        $g_aStudentBarsStatePacked[$i] = -1
     Next
 EndFunc
 
@@ -225,6 +231,19 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
     Next
+
+    If UBound($g_aStudentGlowBitmap) > 0 And $g_aStudentGlowBitmap[0] <> 0 Then
+        $g_iStudentGlowBitmapW = _GDIPlus_ImageGetWidth($g_aStudentGlowBitmap[0])
+        $g_iStudentGlowBitmapH = _GDIPlus_ImageGetHeight($g_aStudentGlowBitmap[0])
+    EndIf
+    If UBound($g_aStudentActiveGlowBitmap) > 0 And $g_aStudentActiveGlowBitmap[0] <> 0 Then
+        $g_iStudentActiveGlowBitmapW = _GDIPlus_ImageGetWidth($g_aStudentActiveGlowBitmap[0])
+        $g_iStudentActiveGlowBitmapH = _GDIPlus_ImageGetHeight($g_aStudentActiveGlowBitmap[0])
+    EndIf
+    If UBound($g_aStudentSelectableGlowBitmap) > 0 And $g_aStudentSelectableGlowBitmap[0] <> 0 Then
+        $g_iStudentSelectableGlowBitmapW = _GDIPlus_ImageGetWidth($g_aStudentSelectableGlowBitmap[0])
+        $g_iStudentSelectableGlowBitmapH = _GDIPlus_ImageGetHeight($g_aStudentSelectableGlowBitmap[0])
+    EndIf
 
     Student_InitBarsCache()
 EndFunc
@@ -516,9 +535,9 @@ Func Student_EnsureBarsBitmap($iIndex)
     If $iLayoutStateMask < 0 Then
         $iLayoutStateMask = $iStateMask
     EndIf
-    Local $sStateCacheKey = String($iStateMask) & ":" & String($iLayoutStateMask) & ":" & String(Int($bBoredomShiftActive))
+    Local $iStatePacked = $iStateMask + ($iLayoutStateMask * 4) + (Int($bBoredomShiftActive) * 16)
     If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
-            $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsState[$iIndex] = $sStateCacheKey Then
+            $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsStatePacked[$iIndex] = $iStatePacked Then
         Return
     EndIf
 
@@ -602,5 +621,5 @@ Func Student_EnsureBarsBitmap($iIndex)
     $g_aStudentBarsStateAreaWidth[$iIndex] = $iStateWidth
     $g_aStudentBarsHp[$iIndex] = $iHp
     $g_aStudentBarsBoredom[$iIndex] = $iBoredom
-    $g_aStudentBarsState[$iIndex] = $sStateCacheKey
+    $g_aStudentBarsStatePacked[$iIndex] = $iStatePacked
 EndFunc
