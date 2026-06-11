@@ -328,8 +328,6 @@ Global Enum _
     $ENGINE_STATIC_CAMERA_Y, _
     $ENGINE_STATIC_PROF_X, _
     $ENGINE_STATIC_PROF_Y, _
-    $ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT, _
-    $ENGINE_STATIC_HOME_SDB_WALL_FRONT, _
     $ENGINE_STATIC_ACTIVE_CLASSROOM, _
     $ENGINE_MAX
 
@@ -1052,8 +1050,6 @@ Func Engine_CreateState()
     $tState[$ENGINE_STATIC_CAMERA_Y] = -100000
     $tState[$ENGINE_STATIC_PROF_X] = -100000
     $tState[$ENGINE_STATIC_PROF_Y] = -100000
-    $tState[$ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT] = -1
-    $tState[$ENGINE_STATIC_HOME_SDB_WALL_FRONT] = -1
     $tState[$ENGINE_STATIC_ACTIVE_CLASSROOM] = -1
 
     Return $tState
@@ -7237,6 +7233,12 @@ Func Render_DrawScene()
 
     If Scene_IsHome() Then
         Render_DrawHomeInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Le groupe mur SDB n'est plus dans la couche statique : il se dessine
+        ; toujours apres les elements de la piece principale (glows compris),
+        ; avant ou apres James selon sa position.
+        If Not Render_ShouldDrawHomeSdbWallInFrontOfTeacher() Then
+            Render_DrawHomeSdbWallToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        EndIf
         Render_DrawTeacher()
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()

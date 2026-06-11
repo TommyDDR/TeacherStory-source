@@ -3,13 +3,6 @@ Func Render_RebuildStaticScene()
         Return
     EndIf
 
-    Local $iHomeCoffeeTableFront = 0
-    Local $iHomeSdbWallFront = 0
-    If Scene_IsHome() Then
-        $iHomeCoffeeTableFront = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() ? 1 : 0
-        $iHomeSdbWallFront = Render_ShouldDrawHomeSdbWallInFrontOfTeacher() ? 1 : 0
-    EndIf
-
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], $BG_COLOR)
     Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
     If Scene_IsStaffRoom() Then
@@ -27,27 +20,16 @@ Func Render_RebuildStaticScene()
     $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Render_GetSnappedCameraY()
     $g_tEngine[$ENGINE_STATIC_PROF_X] = Int($g_tScene[$SCENE_PROF_X])
     $g_tEngine[$ENGINE_STATIC_PROF_Y] = Int($g_tScene[$SCENE_PROF_Y])
-    $g_tEngine[$ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT] = $iHomeCoffeeTableFront
-    $g_tEngine[$ENGINE_STATIC_HOME_SDB_WALL_FRONT] = $iHomeSdbWallFront
     $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
     Room_ClearShareChairVisualStateDirty()
 EndFunc
 
 Func Render_DrawStaticScene()
-    Local $bHomeLayerStateChanged = False
-    If Scene_IsHome() Then
-        Local $iHomeCoffeeTableFront = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() ? 1 : 0
-        Local $iHomeSdbWallFront = Render_ShouldDrawHomeSdbWallInFrontOfTeacher() ? 1 : 0
-        $bHomeLayerStateChanged = ($g_tEngine[$ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT] <> $iHomeCoffeeTableFront Or _
-                $g_tEngine[$ENGINE_STATIC_HOME_SDB_WALL_FRONT] <> $iHomeSdbWallFront)
-    EndIf
-
     If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or _
             $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Or _
             $g_tEngine[$ENGINE_STATIC_PROF_X] <> Int($g_tScene[$SCENE_PROF_X]) Or _
             $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Or _
             $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] <> Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) Or _
-            $bHomeLayerStateChanged Or _
             Room_IsShareChairAnimationActiveForScene($g_tScene[$SCENE_ACTIVE_TYPE]) Or _
             Room_IsShareChairVisualStateDirty() Then
         Render_RebuildStaticScene()

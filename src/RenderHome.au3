@@ -7,8 +7,15 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
     Local $iComputerChairWorldY = $HOME_RENDER_Y + 18
     Render_GetHomeShareExperienceChairWorldPosition($iComputerChairWorldX, $iComputerChairWorldY, $bReturningChair)
 
+    ; Le canape et la table basse sont dessines ici (et non dans la couche
+    ; statique) pour que le glow pulse chaque frame juste derriere le canape.
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0) Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    If Not Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() Then
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     EndIf
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) And Not $bSharingExperience Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, 80)
@@ -18,19 +25,10 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
             Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iComputerChairWorldX, $iComputerChairWorldY)
     EndIf
-
-    If Not Render_ShouldDrawHomeSdbWallInFrontOfTeacher() Then
-        If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
-            Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
-        EndIf
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
-    EndIf
 EndFunc
 
 Func Render_DrawHomeToGraphics($hGraphics)
     Local $hBG = Render_CreateSolidBrush(0xFF1F2540)
-    Local $bDrawCoffeeTableInFrontOfTeacher = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
-    Local $bDrawSdbWallInFrontOfTeacher = Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
 
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
 
@@ -46,15 +44,6 @@ Func Render_DrawHomeToGraphics($hGraphics)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_5, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
-    If Not $bDrawCoffeeTableInFrontOfTeacher Then
-        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
-    EndIf
-
-    If Not $bDrawSdbWallInFrontOfTeacher Then
-        Render_DrawHomeSdbWallToGraphics($hGraphics)
-    EndIf
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
@@ -68,6 +57,10 @@ Func Render_DrawHomeSdbWallToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
+    If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_1, $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_WC_2, $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_LAVABO_1, $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
@@ -112,12 +105,8 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     EndIf
     If $bDrawSdbWallInFrontOfTeacher Then
         Render_DrawHomeSdbWallToGraphics($hGraphics)
-        If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
-            Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
-        EndIf
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_EXT_0, $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_EXT_1, $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
     If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
