@@ -94,6 +94,15 @@ Func Save_EnsureSchema()
             "stacks INTEGER NOT NULL DEFAULT 1, " & _
             "flags TEXT NOT NULL DEFAULT '')")
 
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher_skill_choices (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "slot INTEGER NOT NULL, " & _
+            "level INTEGER NOT NULL, " & _
+            "skill_type TEXT NOT NULL, " & _
+            "proposals TEXT NOT NULL, " & _
+            "chosen_skill_id INTEGER NOT NULL DEFAULT -1, " & _
+            "FOREIGN KEY(slot) REFERENCES teacher(slot))")
+
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS missions (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "class_level TEXT NOT NULL, " & _
@@ -1397,8 +1406,11 @@ Func Save_EnsureSkillUnlocks()
             "enabled INTEGER NOT NULL DEFAULT 1" & _
             ")")
 
-    Local $aSql[21] = [ _
+    Local $aSql[53] = [ _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (0, 'default', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (3, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (4, 'default', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (5, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (8, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (9, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (6, 'default', 1, 1);", _
@@ -1414,11 +1426,40 @@ Func Save_EnsureSkillUnlocks()
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (72, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (73, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (82, 'default', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (20, 'level', 2, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (22, 'level', 3, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (40, 'level', 4, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (41, 'level', 5, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (48, 'level', 2, 1);" _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (14, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (15, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (16, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (17, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (18, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (19, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (20, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (21, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (22, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (23, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (24, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (25, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (26, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (27, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (28, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (29, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (30, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (31, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (32, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (33, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (34, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (35, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (36, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (37, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (38, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (39, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (40, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (41, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (42, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (43, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (44, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (45, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (46, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (47, 'choice', 1, 1);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion skill_unlocks")
