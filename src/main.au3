@@ -4471,6 +4471,7 @@ Func Input_Handle()
     EndIf
     If $bF1Now And Not $bF1Down Then
         Skills_DebugToggleRandomHand()
+        Render_InvalidateHudCache()
     EndIf
     If $bF2Now And Not $bF2Down Then
         Skills_DebugChangeRandomHandPage(-1)

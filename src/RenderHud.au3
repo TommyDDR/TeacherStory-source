@@ -90,6 +90,12 @@ Func Render_EnsureHudCache()
     Render_RebuildHudCache($sHudKey)
 EndFunc
 
+Func Render_InvalidateHudCache()
+    ; Casse la garde scalaire ET la clé : force la reconstruction au prochain Render_DrawHud()
+    $g_iHudScalarHP = -999
+    $g_sHudCacheKey = ""
+EndFunc
+
 Func Render_BuildHudCacheKey()
     Local $sKey = ""
     $sKey &= Int($g_tScene[$SCENE_PROF_HP]) & "|"
