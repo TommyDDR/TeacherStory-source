@@ -11,6 +11,20 @@ Func Render_LoadImage($sPath)
         Return 0
     EndIf
 
+    ; Conversion en 32bppPARGB : GDI+ blende les sources pre-multipliees
+    ; nettement plus vite (pas de premultiplication par pixel a chaque
+    ; DrawImage). Les LockBits existants demandent explicitement le format
+    ; ARGB, GDI+ convertit au lock — aucune autre adaptation requise.
+    Local $iWidth = _GDIPlus_ImageGetWidth($hImage)
+    Local $iHeight = _GDIPlus_ImageGetHeight($hImage)
+    If $iWidth > 0 And $iHeight > 0 Then
+        Local $hPremultiplied = _GDIPlus_BitmapCloneArea($hImage, 0, 0, $iWidth, $iHeight, $GDIP_PXF32PARGB)
+        If $hPremultiplied <> 0 Then
+            _GDIPlus_ImageDispose($hImage)
+            $hImage = $hPremultiplied
+        EndIf
+    EndIf
+
     Return $hImage
 EndFunc
 

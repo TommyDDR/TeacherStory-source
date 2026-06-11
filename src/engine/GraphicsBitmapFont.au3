@@ -102,14 +102,16 @@ Func Render_CreateTintedBitmapFontImage($iColor)
         Return 0
     EndIf
 
-    Local $tSourceData, $tTintedData
-    $tSourceData = _GDIPlus_BitmapLockBits($g_hBitmapFontImage, 0, 0, $iWidth, $iHeight, $tSourceData, $GDIP_PXF32ARGB)
+    ; Flags de lock explicites : la police bitmap est chargee en PARGB, le
+    ; lock ARGB passe donc par une conversion — sans ILMREAD le buffer
+    ; source reste vide.
+    Local $tSourceData = _GDIPlus_BitmapLockBits($g_hBitmapFontImage, 0, 0, $iWidth, $iHeight, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapDispose($hTintedBitmap)
         Return 0
     EndIf
 
-    $tTintedData = _GDIPlus_BitmapLockBits($hTintedBitmap, 0, 0, $iWidth, $iHeight, $tTintedData, $GDIP_PXF32ARGB)
+    Local $tTintedData = _GDIPlus_BitmapLockBits($hTintedBitmap, 0, 0, $iWidth, $iHeight, BitOR($GDIP_ILMREAD, $GDIP_ILMWRITE), $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapUnlockBits($g_hBitmapFontImage, $tSourceData)
         _GDIPlus_BitmapDispose($hTintedBitmap)

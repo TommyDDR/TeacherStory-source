@@ -126,13 +126,13 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     EndIf
 
     If Mission_ShouldChooseOffer() Then
-        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_CHOICE, RenderOutGameUi_BuildMissionChoiceCacheKey())
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_CHOICE, RenderOutGameUi_BuildMissionChoiceCacheKey(), True)
         RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         $g_sOutUiDrawKey = $sDrawKey
         Return True
     EndIf
 
-    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_FIXED, RenderOutGameUi_BuildFixedCacheKey())
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_FIXED, RenderOutGameUi_BuildFixedCacheKey(), True)
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TOP_STATUS, RenderOutGameUi_BuildTopStatusCacheKey())
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TIMELINE, RenderOutGameUi_BuildTimelineCacheKey())
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_OBJECTIVES, RenderOutGameUi_BuildObjectivesCacheKey())
@@ -144,7 +144,7 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     Return True
 EndFunc
 
-Func RenderOutGameUi_DrawCachedLayer($iCacheIndex, $sKey)
+Func RenderOutGameUi_DrawCachedLayer($iCacheIndex, $sKey, $bOpaque = False)
     If Not RenderOutGameUi_EnsureCache($iCacheIndex) Then
         Return
     EndIf
@@ -154,8 +154,12 @@ Func RenderOutGameUi_DrawCachedLayer($iCacheIndex, $sKey)
     EndIf
 
     If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] <> 0 Then
+        ; Les couches opaques (fond plein ecran) sont copiees en SourceCopy
+        ; au lieu d'un alpha-blend per-pixel sur 1300x630.
+        If $bOpaque Then _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 1)
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP], 0, 0, _
                 $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+        If $bOpaque Then _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
     EndIf
 EndFunc
 
@@ -179,7 +183,7 @@ Func RenderOutGameUi_EnsureCache($iCacheIndex)
 
     RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
 
-    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
     If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = 0 Then
         Return False
     EndIf
@@ -355,14 +359,20 @@ Func RenderOutGameUi_DrawGameView()
     Local $bShakeActive = TeacherCutscene_GetScreenShakeOffset($iShakeX, $iShakeY)
 
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
+    Perf_Begin($PERF_SECTION_SCENE)
     Render_DrawScene()
+    Perf_End($PERF_SECTION_SCENE)
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
 
+    Perf_Begin($PERF_SECTION_HUD)
     Render_DrawHud()
+    Perf_End($PERF_SECTION_HUD)
 
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
+    Perf_Begin($PERF_SECTION_OVERLAYS)
     Render_DrawOverlays()
     TeacherCutscene_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Perf_End($PERF_SECTION_OVERLAYS)
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
 
     CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -373,8 +383,13 @@ Func RenderOutGameUi_DrawGameView()
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iFinalHeight
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] = $iFinalWorldViewHeight
 
+    Perf_Begin($PERF_SECTION_VIEW_BLIT)
+    ; La game view est opaque (clear $BG_COLOR) : copie directe sans blend.
+    _GDIPlus_GraphicsSetCompositingMode($hFinalGraphics, 1)
     _GDIPlus_GraphicsDrawImageRect($hFinalGraphics, $g_tEngine[$ENGINE_GAME_VIEW_BITMAP], _
             $g_tEngine[$ENGINE_GAME_VIEW_X], $g_tEngine[$ENGINE_GAME_VIEW_Y], $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    _GDIPlus_GraphicsSetCompositingMode($hFinalGraphics, 0)
+    Perf_End($PERF_SECTION_VIEW_BLIT)
 EndFunc
 
 Func RenderOutGameUi_DrawBackground($hGraphics)
@@ -833,7 +848,7 @@ EndFunc
 Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     Local $iPageH = RenderOutGameUi_GetMissionChoiceRenderHeight()
 
-    Local $hPageBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH)
+    Local $hPageBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $GDIP_PXF32PARGB)
     If $hPageBitmap = 0 Then
         Return
     EndIf

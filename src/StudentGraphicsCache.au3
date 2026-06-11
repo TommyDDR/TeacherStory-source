@@ -251,7 +251,7 @@ EndFunc
 Func Student_CreateGlowSourceBitmap($iIndex)
     Local $iWidth = $STUDENT_COMPOSITE_WIDTH
     Local $iHeight = $STUDENT_COMPOSITE_HEIGHT
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -391,7 +391,7 @@ Func Student_ShouldShowSelectableGlow($iIndex)
 EndFunc
 
 Func Student_CreateCompositeLowerBitmap($iIndex)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT))
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -415,7 +415,7 @@ Func Student_CreateCompositeLowerBitmap($iIndex)
 EndFunc
 
 Func Student_CreateCompositeUpperBitmap($iIndex)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT))
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -568,7 +568,7 @@ Func Student_EnsureBarsBitmap($iIndex)
     EndIf
     $iValuesWidth = $iTotal * $iStepWidth
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iTotalWidth, $iDrawSpriteHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iTotalWidth, $iDrawSpriteHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return
     EndIf

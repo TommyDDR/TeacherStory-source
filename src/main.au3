@@ -10,6 +10,7 @@
 #include <WinAPIGdi.au3>
 
 #include "SceneTypes.au3"
+#include "PerfProfiler.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -1918,7 +1919,9 @@ Func Render_CreateTargets()
     If $g_tEngine[$ENGINE_PRESENT_DC] <> 0 Then
         $g_tEngine[$ENGINE_PRESENT_MEM_DC] = _WinAPI_CreateCompatibleDC($g_tEngine[$ENGINE_PRESENT_DC])
         If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
-            $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _WinAPI_CreateCompatibleBitmap($g_tEngine[$ENGINE_PRESENT_DC], $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+            ; DIB section 32bpp au lieu d'un DDB : GDI+ dessine directement
+            ; en memoire sans conversion de format, et StretchBlt reste rapide.
+            $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _WinAPI_CreateDIB($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
             If $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
                 $g_tEngine[$ENGINE_LOGICAL_HBITMAP] = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $g_tEngine[$ENGINE_LOGICAL_BITMAP])
                 $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_GraphicsCreateFromHDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
@@ -1928,7 +1931,7 @@ Func Render_CreateTargets()
     EndIf
     $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
-    $g_hSchoolForegroundBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    $g_hSchoolForegroundBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
     If $g_hSchoolForegroundBitmap <> 0 Then
         $g_hSchoolForegroundGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolForegroundBitmap)
     EndIf
@@ -1976,7 +1979,7 @@ EndFunc
 Func Render_CreateGameViewTarget()
     Render_DisposeGameViewTarget()
 
-    $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = _GDIPlus_BitmapCreateFromScan0($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = _GDIPlus_BitmapCreateFromScan0($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $GDIP_PXF32PARGB)
     If $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = 0 Then
         Return
     EndIf
@@ -2013,7 +2016,7 @@ Func Render_CreateHudCache()
         Return
     EndIf
 
-    $g_hHudBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iHudHeight)
+    $g_hHudBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iHudHeight, $GDIP_PXF32PARGB)
     If $g_hHudBitmap = 0 Then
         Return
     EndIf
@@ -2035,7 +2038,7 @@ EndFunc
 Func Render_CreateDetailOverlayCache()
     Render_DisposeDetailOverlayCache()
 
-    $g_hDetailOverlayBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    $g_hDetailOverlayBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
     If $g_hDetailOverlayBitmap = 0 Then
         Return
     EndIf
@@ -2062,7 +2065,7 @@ EndFunc
 Func Render_CreateHoverCardCache()
     Render_DisposeHoverCardCache()
 
-    $g_hHoverCardBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    $g_hHoverCardBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
     If $g_hHoverCardBitmap = 0 Then
         Return
     EndIf
@@ -2588,7 +2591,7 @@ Func Render_EnsureRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iS
         Return
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return
     EndIf
@@ -2720,7 +2723,7 @@ Func Render_CreateHudScaledAssetBitmap($iAsset)
     EndIf
 
     Local $iScaledSize = Render_GetAssetHeight($iAsset)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iScaledSize, $iScaledSize)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iScaledSize, $iScaledSize, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -2749,7 +2752,7 @@ Func Render_CreateHudFittedAssetBitmap($iAsset, $iWidth, $iHeight)
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -3087,14 +3090,16 @@ Func Render_CreateGlowBitmapFromSource($hSourceBitmap, ByRef $aKernelOffsets, $i
         Return 0
     EndIf
 
-    Local $tSourceData, $tGlowData
-    $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iSourceWidth, $iSourceHeight, $tSourceData, $GDIP_PXF32ARGB)
+    ; Flags de lock explicites : les sources etant en PARGB, GDI+ passe par
+    ; une conversion de format au lock — sans ILMREAD le buffer n'est jamais
+    ; rempli (l'acces memoire direct n'existe qu'a format identique).
+    Local $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iSourceWidth, $iSourceHeight, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapDispose($hGlowBitmap)
         Return 0
     EndIf
 
-    $tGlowData = _GDIPlus_BitmapLockBits($hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, $tGlowData, $GDIP_PXF32ARGB)
+    Local $tGlowData = _GDIPlus_BitmapLockBits($hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, BitOR($GDIP_ILMREAD, $GDIP_ILMWRITE), $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
         _GDIPlus_BitmapDispose($hGlowBitmap)
@@ -3165,15 +3170,17 @@ Func Render_CreateHudGrayscaleBitmap($iAsset)
         Return 0
     EndIf
 
-    Local $tSourceData, $tGrayData
-    $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iWidth, $iHeight, $tSourceData, $GDIP_PXF32ARGB)
+    ; Flags de lock explicites : la source (asset HUD redimensionne) est en
+    ; PARGB, le lock ARGB passe donc par une conversion — sans ILMREAD le
+    ; buffer reste vide et le grayscale produit des icones transparentes.
+    Local $tSourceData = _GDIPlus_BitmapLockBits($hSourceBitmap, 0, 0, $iWidth, $iHeight, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapDispose($hGrayBitmap)
         _GDIPlus_BitmapDispose($hSourceBitmap)
         Return 0
     EndIf
 
-    $tGrayData = _GDIPlus_BitmapLockBits($hGrayBitmap, 0, 0, $iWidth, $iHeight, $tGrayData, $GDIP_PXF32ARGB)
+    Local $tGrayData = _GDIPlus_BitmapLockBits($hGrayBitmap, 0, 0, $iWidth, $iHeight, BitOR($GDIP_ILMREAD, $GDIP_ILMWRITE), $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
         _GDIPlus_BitmapDispose($hGrayBitmap)
@@ -4228,9 +4235,14 @@ Func Game_Run()
     Local $hFrameTimer
     While $g_tEngine[$ENGINE_RUNNING]
         $hFrameTimer = TimerInit()
+        Perf_Begin($PERF_SECTION_INPUT)
         Input_Handle()
+        Perf_End($PERF_SECTION_INPUT)
+        Perf_Begin($PERF_SECTION_UPDATE)
         Game_Update()
+        Perf_End($PERF_SECTION_UPDATE)
         Render_Frame()
+        Perf_OnFrameEnd($hFrameTimer)
         Game_SyncFrame($hFrameTimer)
     WEnd
 EndFunc
@@ -4377,6 +4389,7 @@ Func Input_Handle()
     Static $bF1Down = False
     Static $bF2Down = False
     Static $bF3Down = False
+    Static $bF4Down = False
     Static $bEnterDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
@@ -4394,6 +4407,7 @@ Func Input_Handle()
     Local $bF1Now = _IsPressed("70")
     Local $bF2Now = _IsPressed("71")
     Local $bF3Now = _IsPressed("72")
+    Local $bF4Now = _IsPressed("73")
     Local $bEnterNow = _IsPressed("0D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
@@ -4579,12 +4593,17 @@ Func Input_Handle()
     $bNumpadOneDown = $bNumpadOneNow
     $bNumpadTwoDown = $bNumpadTwoNow
     $bNumpadThreeDown = $bNumpadThreeNow
+    If $bF4Now And Not $bF4Down Then
+        Perf_Toggle()
+    EndIf
+
     $bF5Down = $bF5Now
     $bF6Down = $bF6Now
     $bF9Down = $bF9Now
     $bF1Down = $bF1Now
     $bF2Down = $bF2Now
     $bF3Down = $bF3Now
+    $bF4Down = $bF4Now
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
@@ -6997,6 +7016,7 @@ Func Render_Frame()
         Show_Fps()
         Return
     EndIf
+    Perf_Begin($PERF_SECTION_OUTUI)
     Local $bCanClearOnlyGameView = Not Mission_ShouldChooseOffer()
     Local $bRedrawOutGameUi = (Not $bCanClearOnlyGameView) Or RenderOutGameUi_ShouldRedraw()
     If $bRedrawOutGameUi Then
@@ -7005,10 +7025,13 @@ Func Render_Frame()
     Else
         RenderOutGameUi_ClearGameViewRect()
     EndIf
+    Perf_End($PERF_SECTION_OUTUI)
     RenderOutGameUi_DrawGameView()
     Render_DrawFpsWatchdog()
     $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
+    Perf_Begin($PERF_SECTION_PRESENT)
     Render_Present()
+    Perf_End($PERF_SECTION_PRESENT)
     Show_Fps()
 EndFunc
 
@@ -7030,9 +7053,16 @@ EndFunc
 
 Func Show_Fps()
     Local Static $lastFps = Null
-    If($g_tEngine[$ENGINE_LAST_FPS] <> $lastFps) Then
+    Local Static $sLastPerfSummary = ""
+    Local $sPerfSummary = Perf_GetSummary()
+    If $g_tEngine[$ENGINE_LAST_FPS] <> $lastFps Or $sPerfSummary <> $sLastPerfSummary Then
         $lastFps = $g_tEngine[$ENGINE_LAST_FPS]
-        WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps")
+        $sLastPerfSummary = $sPerfSummary
+        Local $sTitle = $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps"
+        If $sPerfSummary <> "" Then
+            $sTitle &= " | " & $sPerfSummary
+        EndIf
+        WinSetTitle($g_tEngine[$ENGINE_GUI], "", $sTitle)
     EndIf
 EndFunc
 
@@ -7178,16 +7208,22 @@ Func Render_DrawSceneZoneDebug($hGraphics)
 EndFunc
 
 Func Render_DrawScene()
+    Perf_Begin($PERF_SECTION_STATIC)
     Render_DrawStaticScene()
+    Perf_End($PERF_SECTION_STATIC)
     Render_DrawShockwaves()
 
     If Scene_IsSchool() Then
+        Perf_Begin($PERF_SECTION_CLASSROOM)
         Render_DrawDepthSortedClassroom()
+        Perf_End($PERF_SECTION_CLASSROOM)
+        Perf_Begin($PERF_SECTION_FOREGROUND)
         If $g_hSchoolForegroundBitmap <> 0 Then
             _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hSchoolForegroundBitmap, 0, 0)
         Else
             Render_DrawRoomsForegroundToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
         EndIf
+        Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()

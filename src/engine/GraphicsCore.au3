@@ -9,7 +9,7 @@ Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -128,7 +128,7 @@ Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSr
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcWidth, $iSrcHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcWidth, $iSrcHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -161,7 +161,7 @@ Func Render_CreateMirroredBitmap($hSourceBitmap)
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf

@@ -54,7 +54,11 @@ Func Render_DrawStaticScene()
     EndIf
 
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
+        ; Le bitmap statique est opaque : SourceCopy remplace le blend
+        ; per-pixel par une copie directe, puis on restaure SourceOver.
+        _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 1)
         _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], 0, 0)
+        _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
         Return
     EndIf
 

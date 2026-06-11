@@ -162,7 +162,7 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
 
     Local $iBitmapWidth = $iTextWidth + ($iOutlineOffset * 2)
     Local $iBitmapHeight = $iTextHeight + ($iOutlineOffset * 2)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iBitmapWidth, $iBitmapHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iBitmapWidth, $iBitmapHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return
     EndIf
