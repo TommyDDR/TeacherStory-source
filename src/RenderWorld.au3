@@ -17,7 +17,11 @@ Func Render_RebuildStaticScene()
     ElseIf Scene_IsHome() Then
         Render_DrawHomeToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
     Else
-        Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False)
+        Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 1)
+        If $g_hSchoolForegroundBitmap <> 0 And $g_hSchoolForegroundGraphics <> 0 Then
+            _GDIPlus_GraphicsClear($g_hSchoolForegroundGraphics, 0x00000000)
+            Render_DrawRoomsForegroundFixedToGraphics($g_hSchoolForegroundGraphics, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
+        EndIf
     EndIf
     $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Render_GetSnappedCameraX()
     $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Render_GetSnappedCameraY()
@@ -25,6 +29,7 @@ Func Render_RebuildStaticScene()
     $g_tEngine[$ENGINE_STATIC_PROF_Y] = Int($g_tScene[$SCENE_PROF_Y])
     $g_tEngine[$ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT] = $iHomeCoffeeTableFront
     $g_tEngine[$ENGINE_STATIC_HOME_SDB_WALL_FRONT] = $iHomeSdbWallFront
+    $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
     Room_ClearShareChairVisualStateDirty()
 EndFunc
 
@@ -41,6 +46,7 @@ Func Render_DrawStaticScene()
             $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Or _
             $g_tEngine[$ENGINE_STATIC_PROF_X] <> Int($g_tScene[$SCENE_PROF_X]) Or _
             $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Or _
+            $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] <> Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) Or _
             $bHomeLayerStateChanged Or _
             Room_IsShareChairAnimationActiveForScene($g_tScene[$SCENE_ACTIVE_TYPE]) Or _
             Room_IsShareChairVisualStateDirty() Then
@@ -885,7 +891,103 @@ Func Render_DrawRooms()
     Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
 EndFunc
 
-Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
+Func Render_DrawRoomsForegroundToGraphics($hGraphics, $iMinRoom)
+    If $iMinRoom > 4 Then Return
+    Local $iRoom1X = $g_tScene[$SCENE_ROOM_1_X]
+    Local $iRoom1Y = $g_tScene[$SCENE_ROOM_1_Y]
+    Local $iRoom2X = $g_tScene[$SCENE_ROOM_2_X]
+    Local $iRoom2Y = $g_tScene[$SCENE_ROOM_2_Y]
+    Local $iRoom3X = $g_tScene[$SCENE_ROOM_3_X]
+    Local $iRoom3Y = $g_tScene[$SCENE_ROOM_3_Y]
+    Local $iRoom4X = $iRoom3X - 168
+    Local $iRoom4Y = $iRoom3Y + 83
+
+    If $iMinRoom <= 2 Then
+        Local $hOtherCorridor2Cache = Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
+        If $hOtherCorridor2Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor2Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+        EndIf
+        Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
+        If $hRoom2Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom2Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
+        EndIf
+        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
+        EndIf
+        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
+    EndIf
+
+    If $iMinRoom <= 3 Then
+        Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+        Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y)
+        If $hRoom3Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+        EndIf
+        If $g_tScene[$SCENE_ACTIVE_CLASSROOM] = 2 Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
+        Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
+        EndIf
+        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
+    EndIf
+
+    Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    Local $hRoom4Cache = Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    If $hRoom4Cache <> 0 Then
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom4Cache, 0, 0)
+    Else
+        Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    EndIf
+EndFunc
+
+Func Render_DrawRoomsForegroundFixedToGraphics($hGraphics, $iMinRoom)
+    If $iMinRoom > 4 Then Return
+    Local $iRoom1X = $g_tScene[$SCENE_ROOM_1_X]
+    Local $iRoom1Y = $g_tScene[$SCENE_ROOM_1_Y]
+    Local $iRoom2X = $g_tScene[$SCENE_ROOM_2_X]
+    Local $iRoom2Y = $g_tScene[$SCENE_ROOM_2_Y]
+    Local $iRoom3X = $g_tScene[$SCENE_ROOM_3_X]
+    Local $iRoom3Y = $g_tScene[$SCENE_ROOM_3_Y]
+    Local $iRoom4X = $iRoom3X - 168
+    Local $iRoom4Y = $iRoom3Y + 83
+
+    If $iMinRoom <= 2 Then
+        Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+        Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
+        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
+        EndIf
+        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
+    EndIf
+
+    If $iMinRoom <= 3 Then
+        Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+        Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+        If $g_tScene[$SCENE_ACTIVE_CLASSROOM] = 2 Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
+        Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
+        EndIf
+        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
+    EndIf
+
+    Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+EndFunc
+
+Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMaxRoom = 4)
     Local $iRoom1X = $g_tScene[$SCENE_ROOM_1_X]
     Local $iRoom1Y = $g_tScene[$SCENE_ROOM_1_Y]
     Local $iRoom2X = $g_tScene[$SCENE_ROOM_2_X]
@@ -927,48 +1029,54 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True)
     Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
 
     Render_DrawClassroomFrontWallToGraphics($hGraphics, 0, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-    Local $hOtherCorridor2Cache = Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
-    If $hOtherCorridor2Cache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor2Cache, 0, 0)
-    Else
-        Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
-    EndIf
     Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
 
-    Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
-    If $hRoom2Cache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom2Cache, 0, 0)
-    Else
-        Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
+    If $iMaxRoom >= 2 Then
+        Local $hOtherCorridor2Cache = Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
+        If $hOtherCorridor2Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor2Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+        EndIf
+        Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
+        If $hRoom2Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom2Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
+        EndIf
+        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
+        EndIf
+        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
     EndIf
-    If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
-    EndIf
-    Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
 
-    Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-    Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y)
-    If $hRoom3Cache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
-    Else
-        Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+    If $iMaxRoom >= 3 Then
+        Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+        Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y)
+        If $hRoom3Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+        EndIf
+        If $g_tScene[$SCENE_ACTIVE_CLASSROOM] = 2 Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
+        Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
+        EndIf
+        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
     EndIf
-    If $g_tScene[$SCENE_ACTIVE_CLASSROOM] = 2 Then
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
-    EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
-    Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
-    If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
-    EndIf
-    Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
 
-    Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-    Local $hRoom4Cache = Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
-    If $hRoom4Cache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom4Cache, 0, 0)
-    Else
-        Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+    If $iMaxRoom >= 4 Then
+        Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+        Local $hRoom4Cache = Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+        If $hRoom4Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom4Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+        EndIf
     EndIf
 
     Local $hOutsideCache = Render_EnsureRoomPlanOutsideCache($iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)

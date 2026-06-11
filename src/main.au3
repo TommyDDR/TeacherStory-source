@@ -329,6 +329,7 @@ Global Enum _
     $ENGINE_STATIC_PROF_Y, _
     $ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT, _
     $ENGINE_STATIC_HOME_SDB_WALL_FRONT, _
+    $ENGINE_STATIC_ACTIVE_CLASSROOM, _
     $ENGINE_MAX
 
 Global Enum _
@@ -836,6 +837,8 @@ Global $g_iHudScalarItemPack = -999
 ; Garde animée séparée (valeurs interpolées — rebuild cache sans reconstruire la clé)
 Global $g_iHudAnimHp100 = -999
 Global $g_iHudAnimTurn100 = -999
+Global $g_hSchoolForegroundBitmap = 0
+Global $g_hSchoolForegroundGraphics = 0
 Global $g_hHoverCardBitmap = 0
 Global $g_hHoverCardGraphics = 0
 Global $g_sHoverCardCacheKey = ""
@@ -1050,6 +1053,7 @@ Func Engine_CreateState()
     $tState[$ENGINE_STATIC_PROF_Y] = -100000
     $tState[$ENGINE_STATIC_HOME_COFFEE_TABLE_FRONT] = -1
     $tState[$ENGINE_STATIC_HOME_SDB_WALL_FRONT] = -1
+    $tState[$ENGINE_STATIC_ACTIVE_CLASSROOM] = -1
 
     Return $tState
 EndFunc
@@ -1924,6 +1928,10 @@ Func Render_CreateTargets()
     EndIf
     $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
+    $g_hSchoolForegroundBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    If $g_hSchoolForegroundBitmap <> 0 Then
+        $g_hSchoolForegroundGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolForegroundBitmap)
+    EndIf
 
     If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
@@ -1936,6 +1944,11 @@ Func Render_CreateTargets()
         _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_STATIC_GFX], 2)
         _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_STATIC_GFX], 0)
         _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_STATIC_GFX], $TEXT_RENDER_HINT)
+    EndIf
+    If $g_hSchoolForegroundGraphics <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolForegroundGraphics, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolForegroundGraphics, 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolForegroundGraphics, 0)
     EndIf
 
     Render_CreateGameViewTarget()
@@ -7170,6 +7183,11 @@ Func Render_DrawScene()
 
     If Scene_IsSchool() Then
         Render_DrawDepthSortedClassroom()
+        If $g_hSchoolForegroundBitmap <> 0 Then
+            _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hSchoolForegroundBitmap, 0, 0)
+        Else
+            Render_DrawRoomsForegroundToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
+        EndIf
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
@@ -8126,6 +8144,14 @@ Func Game_Shutdown()
     EndIf
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_STATIC_BITMAP])
+    EndIf
+    If $g_hSchoolForegroundBitmap <> 0 Then
+        If $g_hSchoolForegroundGraphics <> 0 Then
+            _GDIPlus_GraphicsDispose($g_hSchoolForegroundGraphics)
+            $g_hSchoolForegroundGraphics = 0
+        EndIf
+        _GDIPlus_BitmapDispose($g_hSchoolForegroundBitmap)
+        $g_hSchoolForegroundBitmap = 0
     EndIf
     If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
         _WinAPI_DeleteDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
