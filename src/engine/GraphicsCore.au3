@@ -248,9 +248,17 @@ Func Render_DrawAssetWorld($iAsset, $iWorldX, $iWorldY)
     Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iWorldX, $iWorldY)
 EndFunc
 
+; Mis a True pendant la construction d'un composite hors ecran (groupe de
+; table) : les coordonnees ecran y sont remappees par un TranslateTransform,
+; le culling contre les bornes logiques n'a donc aucun sens dans ce contexte.
+Global $g_bRenderSkipWorldCulling = False
+
 Func Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY, $iMargin = 8)
     If $g_aAssets[$iAsset] = 0 Then
         Return False
+    EndIf
+    If $g_bRenderSkipWorldCulling Then
+        Return True
     EndIf
 
     Local $iScreenX = Render_WorldToScreenX($iWorldX)

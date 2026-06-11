@@ -108,6 +108,9 @@ Func Student_DisposeTintLayers()
 EndFunc
 
 Func Student_DisposeCompositeCache()
+    ; Les composites par groupe de table referencent ces bitmaps : toute
+    ; destruction/reconstruction doit invalider leurs caches.
+    Render_BumpStudentVisualVersion()
     For $i = 0 To UBound($g_aStudentCompositeLower) - 1
         If $g_aStudentCompositeLower[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aStudentCompositeLower[$i])

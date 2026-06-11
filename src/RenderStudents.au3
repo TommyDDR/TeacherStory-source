@@ -306,11 +306,102 @@ Func Render_GetTableGroupDepthY($iTableIndex)
     Return $g_aTableDepthY[$iTableIndex]
 EndFunc
 
-Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
+; --- Cache composite par groupe de table (issue #226) -----------------------
+; Chaque groupe (chaise + bas eleve + plateau + sac + haut eleve + barres)
+; est pre-compose dans un bitmap PARGB et invalide uniquement quand son etat
+; visuel change : le rendu par frame se reduit a un DrawImage par table.
+; Les composites sont invariants par deplacement de camera : WorldToScreen
+; est lineaire (world - cameraSnap) * scale et les positions monde des
+; tables et des eleves assis sont entieres.
+Global $g_aTableGroupBitmap[0]
+Global $g_aTableGroupGraphics[0]
+Global $g_aTableGroupOffsetX[0]
+Global $g_aTableGroupOffsetY[0]
+Global $g_aTableGroupWidth[0]
+Global $g_aTableGroupHeight[0]
+Global Enum _
+        $TABLE_GROUP_STATE_ASSET = 0, _
+        $TABLE_GROUP_STATE_OCCUPANT, _
+        $TABLE_GROUP_STATE_DEFEATED, _
+        $TABLE_GROUP_STATE_GLOW, _
+        $TABLE_GROUP_STATE_BARS_HP, _
+        $TABLE_GROUP_STATE_BARS_BOREDOM, _
+        $TABLE_GROUP_STATE_BARS_PACKED, _
+        $TABLE_GROUP_STATE_VISUAL_VERSION, _
+        $TABLE_GROUP_STATE_MAX
+Global $g_aTableGroupState[0][$TABLE_GROUP_STATE_MAX]
+; Incremente a chaque rebuild global des composites eleves : protege le cache
+; contre la reutilisation d'une adresse de bitmap par GDI+ apres dispose.
+Global $g_iStudentVisualVersion = 0
+
+Func Render_BumpStudentVisualVersion()
+    $g_iStudentVisualVersion += 1
+EndFunc
+
+Func Render_DisposeTableGroupCaches()
+    For $i = 0 To UBound($g_aTableGroupBitmap) - 1
+        If $g_aTableGroupGraphics[$i] <> 0 Then
+            _GDIPlus_GraphicsDispose($g_aTableGroupGraphics[$i])
+        EndIf
+        If $g_aTableGroupBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aTableGroupBitmap[$i])
+        EndIf
+    Next
+    ReDim $g_aTableGroupBitmap[0]
+    ReDim $g_aTableGroupGraphics[0]
+    ReDim $g_aTableGroupOffsetX[0]
+    ReDim $g_aTableGroupOffsetY[0]
+    ReDim $g_aTableGroupWidth[0]
+    ReDim $g_aTableGroupHeight[0]
+    ReDim $g_aTableGroupState[0][$TABLE_GROUP_STATE_MAX]
+EndFunc
+
+Func Render_EnsureTableGroupCacheArrays()
+    Local $iCount = UBound($g_aTables)
+    If UBound($g_aTableGroupBitmap) = $iCount Then
+        Return
+    EndIf
+
+    Render_DisposeTableGroupCaches()
+    ReDim $g_aTableGroupBitmap[$iCount]
+    ReDim $g_aTableGroupGraphics[$iCount]
+    ReDim $g_aTableGroupOffsetX[$iCount]
+    ReDim $g_aTableGroupOffsetY[$iCount]
+    ReDim $g_aTableGroupWidth[$iCount]
+    ReDim $g_aTableGroupHeight[$iCount]
+    ReDim $g_aTableGroupState[$iCount][$TABLE_GROUP_STATE_MAX]
+    For $i = 0 To $iCount - 1
+        $g_aTableGroupBitmap[$i] = 0
+        $g_aTableGroupGraphics[$i] = 0
+    Next
+EndFunc
+
+; Reproduit la priorite de Render_DrawStudentGlow : actif > survol > selectionnable.
+Func Render_GetStudentGlowKind($iIndex)
+    If $iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex] Then
+        Return 1
+    EndIf
+    If Student_ShouldGlow($iIndex) Then
+        Return 2
+    EndIf
+    If Student_ShouldShowSelectableGlow($iIndex) Then
+        Return 3
+    EndIf
+    Return 0
+EndFunc
+
+Func Render_ExpandTableGroupBounds(ByRef $iMinX, ByRef $iMinY, ByRef $iMaxX, ByRef $iMaxY, $iX1, $iY1, $iX2, $iY2)
+    If $iX1 < $iMinX Then $iMinX = $iX1
+    If $iY1 < $iMinY Then $iMinY = $iY1
+    If $iX2 > $iMaxX Then $iMaxX = $iX2
+    If $iY2 > $iMaxY Then $iMaxY = $iY2
+EndFunc
+
+; Dessin direct du groupe (sequence historique), utilise pour remplir le
+; composite et comme repli si la creation du bitmap echoue.
+Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
     Local $iX = Scene_GetTableWorldX($iTableIndex)
     Local $iY = Scene_GetTableWorldY($iTableIndex)
-    Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
-    Local $bDefeated = Render_IsStudentDefeated($iStudentIndex)
     Local $iScrX = 0, $iScrY = 0
     If $iStudentIndex >= 0 Then
         $iScrX = Render_WorldToScreenX($g_aStudents[$iStudentIndex][$STUDENT_WORLD_X])
@@ -327,6 +418,182 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Render_DrawStudentBagToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + 17, $iY + 9, $iStudentIndex)
         Render_DrawStudentUpper($iStudentIndex, $iScrX, $iScrY, $bDefeated)
     EndIf
+EndFunc
+
+Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+    Local $iScale = $WORLD_RENDER_SCALE
+    Local $iTableX = Scene_GetTableWorldX($iTableIndex)
+    Local $iTableY = Scene_GetTableWorldY($iTableIndex)
+
+    ; Bounding box en pixels ecran, relative a l'origine ecran de la table.
+    ; Chaise a (+11, -7).
+    Local $iMinX = 11 * $iScale
+    Local $iMinY = -7 * $iScale
+    Local $iMaxX = (11 + Render_GetAssetWidth($ASSET_CHAIR_FLIP)) * $iScale
+    Local $iMaxY = (-7 + Render_GetAssetHeight($ASSET_CHAIR_FLIP)) * $iScale
+    ; Plateau a (0, -1).
+    Render_ExpandTableGroupBounds($iMinX, $iMinY, $iMaxX, $iMaxY, 0, -1 * $iScale, _
+            Render_GetAssetWidth($iTableAsset) * $iScale, (-1 + Render_GetAssetHeight($iTableAsset)) * $iScale)
+
+    If $iStudentIndex >= 0 Then
+        ; Sac a (+17, +9).
+        Local $iBagAsset = Render_GetStudentBagAsset($iStudentIndex)
+        Render_ExpandTableGroupBounds($iMinX, $iMinY, $iMaxX, $iMaxY, 17 * $iScale, 9 * $iScale, _
+                (17 + Render_GetAssetWidth($iBagAsset)) * $iScale, (9 + Render_GetAssetHeight($iBagAsset)) * $iScale)
+
+        ; Boite du composite eleve, elargie de la plus grande marge de glow.
+        Local $iStudentRelX = (Int($g_aStudents[$iStudentIndex][$STUDENT_WORLD_X]) - $iTableX) * $iScale
+        Local $iStudentRelY = (Int($g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y]) - $iTableY) * $iScale
+        Local $iCompX = $iStudentRelX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
+        Local $iCompY = $iStudentRelY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
+        Local $iCompW = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+        Local $iCompH = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+        Local $iGlowSrcW = $g_iStudentGlowBitmapW
+        If $g_iStudentActiveGlowBitmapW > $iGlowSrcW Then $iGlowSrcW = $g_iStudentActiveGlowBitmapW
+        If $g_iStudentSelectableGlowBitmapW > $iGlowSrcW Then $iGlowSrcW = $g_iStudentSelectableGlowBitmapW
+        Local $iGlowSrcH = $g_iStudentGlowBitmapH
+        If $g_iStudentActiveGlowBitmapH > $iGlowSrcH Then $iGlowSrcH = $g_iStudentActiveGlowBitmapH
+        If $g_iStudentSelectableGlowBitmapH > $iGlowSrcH Then $iGlowSrcH = $g_iStudentSelectableGlowBitmapH
+        Local $iGlowMarginX = Int((Render_ScaledSize($iGlowSrcW) - $iCompW) / 2) + 1
+        Local $iGlowMarginY = Int((Render_ScaledSize($iGlowSrcH) - $iCompH) / 2) + 1
+        If $iGlowMarginX < 0 Then $iGlowMarginX = 0
+        If $iGlowMarginY < 0 Then $iGlowMarginY = 0
+        Render_ExpandTableGroupBounds($iMinX, $iMinY, $iMaxX, $iMaxY, $iCompX - $iGlowMarginX, $iCompY - $iGlowMarginY, _
+                $iCompX + $iCompW + $iGlowMarginX, $iCompY + $iCompH + $iGlowMarginY)
+
+        ; Barres de vie/ennui (deja en pixels ecran), dessinees par
+        ; Render_DrawStudentUpper a (eleve + 6*scale - offsetX, eleve - 5*scale).
+        If $iStudentIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iStudentIndex] <> 0 Then
+            Local $iBarsX = $iStudentRelX + Render_ScaledSize(6) - $g_aStudentBarsOffsetX[$iStudentIndex]
+            Local $iBarsY = $iStudentRelY - Render_ScaledSize(5)
+            Render_ExpandTableGroupBounds($iMinX, $iMinY, $iMaxX, $iMaxY, $iBarsX, $iBarsY, _
+                    $iBarsX + $g_aStudentBarsWidth[$iStudentIndex], $iBarsY + $g_aStudentBarsHeight[$iStudentIndex])
+        EndIf
+    EndIf
+
+    ; Marge de securite contre les arrondis.
+    $iMinX -= 2
+    $iMinY -= 2
+    $iMaxX += 2
+    $iMaxY += 2
+
+    Local $iWidth = $iMaxX - $iMinX
+    Local $iHeight = $iMaxY - $iMinY
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return False
+    EndIf
+
+    If $g_aTableGroupBitmap[$iTableIndex] <> 0 And _
+            ($g_aTableGroupWidth[$iTableIndex] <> $iWidth Or $g_aTableGroupHeight[$iTableIndex] <> $iHeight) Then
+        If $g_aTableGroupGraphics[$iTableIndex] <> 0 Then
+            _GDIPlus_GraphicsDispose($g_aTableGroupGraphics[$iTableIndex])
+            $g_aTableGroupGraphics[$iTableIndex] = 0
+        EndIf
+        _GDIPlus_BitmapDispose($g_aTableGroupBitmap[$iTableIndex])
+        $g_aTableGroupBitmap[$iTableIndex] = 0
+    EndIf
+
+    If $g_aTableGroupBitmap[$iTableIndex] = 0 Then
+        $g_aTableGroupBitmap[$iTableIndex] = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+        If $g_aTableGroupBitmap[$iTableIndex] = 0 Then
+            Return False
+        EndIf
+        $g_aTableGroupGraphics[$iTableIndex] = _GDIPlus_ImageGetGraphicsContext($g_aTableGroupBitmap[$iTableIndex])
+        If $g_aTableGroupGraphics[$iTableIndex] = 0 Then
+            _GDIPlus_BitmapDispose($g_aTableGroupBitmap[$iTableIndex])
+            $g_aTableGroupBitmap[$iTableIndex] = 0
+            Return False
+        EndIf
+        _GDIPlus_GraphicsSetInterpolationMode($g_aTableGroupGraphics[$iTableIndex], 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_aTableGroupGraphics[$iTableIndex], 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_aTableGroupGraphics[$iTableIndex], 0)
+        $g_aTableGroupWidth[$iTableIndex] = $iWidth
+        $g_aTableGroupHeight[$iTableIndex] = $iHeight
+    EndIf
+
+    Local $hGfx = $g_aTableGroupGraphics[$iTableIndex]
+    _GDIPlus_GraphicsClear($hGfx, 0x00000000)
+
+    ; Rejoue la sequence de dessin historique en remappant les coordonnees
+    ; ecran courantes vers le bitmap via une translation, culling desactive
+    ; (le groupe peut etre hors ecran au moment du rebuild).
+    Local $iOriginScreenX = Render_WorldToScreenX($iTableX) + $iMinX
+    Local $iOriginScreenY = Render_WorldToScreenY($iTableY) + $iMinY
+    Local $hPrevGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    $g_tEngine[$ENGINE_LOGICAL_GFX] = $hGfx
+    $g_bRenderSkipWorldCulling = True
+    _GDIPlus_GraphicsTranslateTransform($hGfx, -$iOriginScreenX, -$iOriginScreenY)
+    Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+    _GDIPlus_GraphicsResetTransform($hGfx)
+    $g_bRenderSkipWorldCulling = False
+    $g_tEngine[$ENGINE_LOGICAL_GFX] = $hPrevGfx
+
+    $g_aTableGroupOffsetX[$iTableIndex] = $iMinX
+    $g_aTableGroupOffsetY[$iTableIndex] = $iMinY
+    Return True
+EndFunc
+
+Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
+    Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
+    Local $bDefeated = Render_IsStudentDefeated($iStudentIndex)
+
+    Render_EnsureTableGroupCacheArrays()
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+        Return
+    EndIf
+
+    Local $iGlowKind = 0
+    Local $iBarsHp = 0
+    Local $iBarsBoredom = 0
+    Local $iBarsPacked = 0
+    If $iStudentIndex >= 0 Then
+        Student_EnsureBarsBitmap($iStudentIndex)
+        $iGlowKind = Render_GetStudentGlowKind($iStudentIndex)
+        If $iStudentIndex < UBound($g_aStudentBarsHp) Then
+            $iBarsHp = Int($g_aStudentBarsHp[$iStudentIndex])
+            $iBarsBoredom = Int($g_aStudentBarsBoredom[$iStudentIndex])
+            $iBarsPacked = Int($g_aStudentBarsStatePacked[$iStudentIndex])
+        EndIf
+    EndIf
+
+    Local $bDirty = ($g_aTableGroupBitmap[$iTableIndex] = 0)
+    If Not $bDirty Then
+        $bDirty = ($g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_ASSET] <> $iTableAsset Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_OCCUPANT] <> $iStudentIndex Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_DEFEATED] <> Int($bDefeated) Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_GLOW] <> $iGlowKind Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_HP] <> $iBarsHp Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_BOREDOM] <> $iBarsBoredom Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_PACKED] <> $iBarsPacked Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_VISUAL_VERSION] <> $g_iStudentVisualVersion)
+    EndIf
+
+    If $bDirty Then
+        If Not Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated) Then
+            Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+            Return
+        EndIf
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_ASSET] = $iTableAsset
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_OCCUPANT] = $iStudentIndex
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_DEFEATED] = Int($bDefeated)
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_GLOW] = $iGlowKind
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_HP] = $iBarsHp
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_BOREDOM] = $iBarsBoredom
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_PACKED] = $iBarsPacked
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_VISUAL_VERSION] = $g_iStudentVisualVersion
+    EndIf
+
+    Local $iDrawX = Render_WorldToScreenX(Scene_GetTableWorldX($iTableIndex)) + $g_aTableGroupOffsetX[$iTableIndex]
+    Local $iDrawY = Render_WorldToScreenY(Scene_GetTableWorldY($iTableIndex)) + $g_aTableGroupOffsetY[$iTableIndex]
+    If $iDrawX + $g_aTableGroupWidth[$iTableIndex] < 0 Or $iDrawY + $g_aTableGroupHeight[$iTableIndex] < 0 Then
+        Return
+    EndIf
+    If $iDrawX > $g_tEngine[$ENGINE_LOGICAL_WIDTH] Or $iDrawY > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aTableGroupBitmap[$iTableIndex], $iDrawX, $iDrawY)
 EndFunc
 
 Func Render_DrawChairs()
@@ -430,17 +697,21 @@ Func Render_DrawBagMarkerToGraphics($hGraphics, $iWorldX, $iWorldY)
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
-Func Render_DrawStudentBagToGraphics($hGraphics, $iWorldX, $iWorldY, $iStudentIndex)
-    Local $iAsset = $ASSET_BAG_BLUE
+Func Render_GetStudentBagAsset($iStudentIndex)
     Switch Mod($iStudentIndex, 4)
         Case 1
-            $iAsset = $ASSET_BAG_MAUVE
+            Return $ASSET_BAG_MAUVE
         Case 2
-            $iAsset = $ASSET_BAG_RED
+            Return $ASSET_BAG_RED
         Case 3
-            $iAsset = $ASSET_BAG_GREEN
+            Return $ASSET_BAG_GREEN
+        Case Else
+            Return $ASSET_BAG_BLUE
     EndSwitch
-    Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+EndFunc
+
+Func Render_DrawStudentBagToGraphics($hGraphics, $iWorldX, $iWorldY, $iStudentIndex)
+    Render_DrawAssetWorldToGraphics($hGraphics, Render_GetStudentBagAsset($iStudentIndex), $iWorldX, $iWorldY)
 EndFunc
 
 Func Student_GetHeadScreenPoint($iStudent, ByRef $iX, ByRef $iY)
