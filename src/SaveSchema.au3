@@ -171,6 +171,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureSkillAvailability()
     Save_EnsureSkillUnlocks()
     Save_EnsureSkillEffects()
+    Save_EnsurePassiveSkills()
     Save_EnsureTeacherProgression()
     Save_EnsureMissionClassSizeRules()
     Save_EnsureMissionBaseGradeWeights()
@@ -1519,6 +1520,64 @@ Func Save_EnsureSkillEffects()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion skill_effects")
+EndFunc
+
+Func Save_EnsurePassiveSkills()
+    If Save_TableExists("passive_skills") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS passive_skills (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "name TEXT NOT NULL, " & _
+            "desc TEXT NOT NULL, " & _
+            "logic_key TEXT NOT NULL, " & _
+            "value INTEGER NOT NULL DEFAULT 0, " & _
+            "asset_path TEXT NOT NULL" & _
+            ")")
+
+    Local $aSql[40] = [ _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (0,  'Coup critique amélioré',              'crit_chance_up',         1, 'images/skills/passive/0.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (1,  'Coup critique amélioré niv 2',        'crit_chance_up',         2, 'images/skills/passive/1.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (2,  'Coup critique amélioré niv 3',        'crit_chance_up',         3, 'images/skills/passive/2.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (3,  'Augmentation du Self Control',        'self_control_max_add',   3, 'images/skills/passive/3.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (4,  'Augmentation du Self Control niv 2',  'self_control_max_add',   3, 'images/skills/passive/4.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (5,  'Augmentation du Self Control niv 3',  'self_control_max_add',   3, 'images/skills/passive/5.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (6,  'Augmentation du Self Control niv 4',  'self_control_max_add',   3, 'images/skills/passive/6.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (7,  'Augmentation du Self Control niv 5',  'self_control_max_add',   3, 'images/skills/passive/7.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (8,  'Augmentation du Self Control niv 6',  'self_control_max_add',   3, 'images/skills/passive/8.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (9,  'Crainte',                             'negative_state_fade_up', 1, 'images/skills/passive/9.png',  'Les états ''Mort de rire'', ''Dissipé'' et ''Largué'' ont plus de chance de disparaître à chaque tour.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (10, 'Fin gourmet',                         'heal_item_boost_pct',   10, 'images/skills/passive/10.png', 'Vos objets de soin sont 10% plus efficaces.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (11, 'Fin gourmet niv 2',                   'heal_item_boost_pct',   10, 'images/skills/passive/11.png', 'Vos objets de soin sont 10% plus efficaces.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (12, 'Orateur',                             'answer_cost_reduction',  1, 'images/skills/passive/12.png', 'Répondre à une question d''un élève vous coûte un point de self-control en moins (avec un minimum de 1).');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (13, 'Acheteur redouté',                    'buy_price_discount_pct', 5, 'images/skills/passive/13.png', 'Le prix d''achat des objets est réduit de 5%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (14, 'Acheteur redouté niv 2',              'buy_price_discount_pct', 5, 'images/skills/passive/14.png', 'Le prix d''achat des objets est réduit de 5%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (15, 'Détente améliorée',                   'offclass_gain_up',       2, 'images/skills/passive/15.png', 'Vous gagnez plus de self-control et plus d''expérience avec vos actions d''inter-cours.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (16, 'Détente améliorée niv 2',             'offclass_gain_up',       2, 'images/skills/passive/16.png', 'Vous gagnez plus de self-control et plus d''expérience avec vos actions d''inter-cours.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (17, 'Détente améliorée niv 3',             'offclass_gain_up',       2, 'images/skills/passive/17.png', 'Vous gagnez plus de self-control et plus d''expérience avec vos actions d''inter-cours.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (18, 'Twinoïde vitaminée',                  'twinoid_upgrade',        1, 'images/skills/passive/18.png', 'Vos Twinoïdes agissent pendant 2 tours : +2 points de dégâts le premier tour, +1 point de dégât le second.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (19, 'Potion de soin améliorée',            'batoit_upgrade',         1, 'images/skills/passive/19.png', 'Vos verres de Batoit deviennent des bouteilles de Batoit, plus efficaces.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (20, 'Potion de soin améliorée niv 2',      'batoit_upgrade',         2, 'images/skills/passive/20.png', 'Vos bouteilles de Batoit deviennent des jerrican de Batoit, plus efficaces.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (21, 'Horloge trafiquée',                   'extra_turn',             1, 'images/skills/passive/21.png', 'Un tour de jeu supplémentaire à chaque cours.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (22, 'Horloge trafiquée niv 2',             'extra_turn',             1, 'images/skills/passive/22.png', 'Un tour de jeu supplémentaire à chaque cours.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (23, 'Bonne mémoire',                       'extra_action_draw',      1, 'images/skills/passive/23.png', 'Une action supplémentaire tirée au hasard à chaque tour.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (24, 'Bonne mémoire niv 2',                 'extra_action_draw',      1, 'images/skills/passive/24.png', 'Une action supplémentaire tirée au hasard à chaque tour.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (25, 'Classe supplémentaire',               'extra_class_choice',     1, 'images/skills/passive/25.png', '+1 classe disponible quand vous choisissez une nouvelle mission.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (26, 'Classe supplémentaire niv 2',         'extra_class_choice',     1, 'images/skills/passive/26.png', '+1 classe disponible quand vous choisissez une nouvelle mission.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (27, 'Dossiers du psy',                     'reveal_students',        2, 'images/skills/passive/27.png', 'Les informations de 2 élèves sont révélées lors de la sélection de mission.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (28, 'Dossiers du psy niv 2',               'reveal_students',        3, 'images/skills/passive/28.png', 'Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (29, 'Dossiers du psy niv 3',               'reveal_students',        3, 'images/skills/passive/29.png', 'Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (30, 'Dossiers du psy niv 4',               'reveal_students',       -1, 'images/skills/passive/30.png', 'Les informations de tous les élèves sont révélées lors de la sélection de mission.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (31, 'Résistance améliorée',                'damage_resist_pct',      2, 'images/skills/passive/31.png', 'Votre chance de résister aux dégâts des élèves augmente de 2%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (32, 'Résistance améliorée niv 2',          'damage_resist_pct',      2, 'images/skills/passive/32.png', 'Votre chance de résister aux dégâts des élèves augmente de 2%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (33, 'Résistance améliorée niv 3',          'damage_resist_pct',      2, 'images/skills/passive/33.png', 'Votre chance de résister aux dégâts des élèves augmente de 2%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (34, 'Résistance améliorée niv 4',          'damage_resist_pct',      2, 'images/skills/passive/34.png', 'Votre chance de résister aux dégâts des élèves augmente de 2%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (35, 'Résistance améliorée niv 5',          'damage_resist_pct',      2, 'images/skills/passive/35.png', 'Votre chance de résister aux dégâts des élèves augmente de 2%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (36, 'Résistance améliorée niv 6',          'damage_resist_pct',      2, 'images/skills/passive/36.png', 'Votre chance de résister aux dégâts des élèves augmente de 2%.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (37, 'Magnétisme',                          'item_bring_chance_pct', 15, 'images/skills/passive/37.png', '+15% de chance que les élèves apportent des objets en cours.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (38, 'Magnétisme niv 2',                    'item_bring_chance_pct', 15, 'images/skills/passive/38.png', '+15% de chance que les élèves apportent des objets en cours.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (39, 'Assistant bonus',                     'extra_assistant',        1, 'images/skills/passive/39.png', 'Un assistant supplémentaire disponible en inter-cours.');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion passive_skills")
 EndFunc
 
 Func Save_TableExists($sTableName)
