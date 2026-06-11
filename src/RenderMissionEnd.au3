@@ -108,6 +108,8 @@ Func MissionEnd_Continue()
     Save_PersistMissionEndCause()
 
     MissionEnd_Reset()
+    ; Libere le bitmap plein ecran de la couche en cache, inutile hors bilan.
+    RenderOutGameUi_DisposeCacheLayer($OUT_UI_CACHE_MISSION_END)
     Scene_SetActiveScene(Mission_GetNextSceneAfterCourse())
 EndFunc
 
@@ -137,6 +139,24 @@ Func MissionEnd_GetCharacterAsset()
             Return $ASSET_WWW_VICTORY_2
     EndSwitch
     Return -1
+EndFunc
+
+Func MissionEnd_BuildCacheKey()
+    ; Doit couvrir tout ce que MissionEnd_Draw affiche : si une de ces valeurs
+    ; change, la couche en cache est reconstruite.
+    Local $sKey = "mission-end|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
+            Int($g_iMissionEndCause) & "|" & Int($g_tMission[$MISSION_COURSE_TYPE]) & "|" & _
+            Int($g_iMissionEndRemainingTurns) & "|" & Int($g_iMissionEndPerfectXpBonus) & "|" & _
+            Int($g_iMissionEndPerfectCoinBonus) & "|" & Int($g_iMissionEndBudgetGain) & "|" & _
+            Int($g_tScene[$SCENE_PROF_GRADE]) & "|" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|" & _
+            Int($g_tScene[$SCENE_PROF_XP]) & "|" & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & "|" & _
+            Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & _
+            Mission_GetRemainingRoundsText() & "|"
+    For $i = 0 To UBound($g_aStudents) - 1
+        $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
+                ((Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0) ? 1 : 0) & "|"
+    Next
+    Return $sKey
 EndFunc
 
 Func MissionEnd_Draw($hGraphics)

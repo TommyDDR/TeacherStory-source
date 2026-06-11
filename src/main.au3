@@ -7005,8 +7005,9 @@ Func Render_Frame()
     RenderOutGameUi_UpdateLayout()
     Local Static $bLastFpsWatchdogActive = False
     If MissionEnd_IsActive() Then
-        _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
-        MissionEnd_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Ecran statique : pre-compose dans une couche en cache (blit SourceCopy)
+        ; au lieu de re-tiler fond/papier et re-creer fonts/brushes a chaque frame.
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_END, MissionEnd_BuildCacheKey(), True)
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
