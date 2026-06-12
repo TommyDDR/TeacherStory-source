@@ -84,6 +84,7 @@ Global Const $SKILL_EFFECT_MODE_SCRIPTED = "scripted"
 
 Global Const $SKILL_UNLOCK_DEFAULT = "default"
 Global Const $SKILL_UNLOCK_LEVEL = "level"
+Global Const $SKILL_UNLOCK_CHOICE = "choice"
 
 Global Enum _
         $SKILL_VALIDATE_OK = 0, _

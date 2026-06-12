@@ -1,0 +1,716 @@
+#include-once
+#include "SaveDb.au3"
+
+; Choix de skill au passage de niveau (issue #240).
+; Chaque niveau gagné crée une entrée "en attente" avec 3 propositions tirées
+; selon le type lu dans teacher_progression.reward_type. L'écran de choix
+; (page plein écran type bilan de cours) s'affiche aux transitions :
+; fermeture du bilan de cours, ou clic sur "Aller en cours" en inter-cours.
+
+Global Const $SKILL_CHOICE_TYPE_ACTIVE = "active"
+Global Const $SKILL_CHOICE_TYPE_PASSIVE = "passive"
+
+Global Const $SKILL_CHOICE_TITLE_COLOR = 0xFFEF6F32
+Global Const $SKILL_CHOICE_TEXT_COLOR = 0xFF258695
+Global Const $SKILL_CHOICE_ROW_HOVER_BG_COLOR = 0xFFFCE0C4
+Global Const $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR = 0xFFEF6F32
+Global Const $SKILL_CHOICE_ROW_H = 56
+Global Const $SKILL_CHOICE_ROW_GAP = 10
+Global Const $SKILL_CHOICE_GRID_PANEL_BG_COLOR = 0xFFF3CFD4
+Global Const $SKILL_CHOICE_GRID_ICON_SIZE = 40
+Global Const $SKILL_CHOICE_GRID_ICON_GAP = 6
+Global Const $SKILL_CHOICE_GRID_COLS = 9
+Global Const $SKILL_CHOICE_GRID_PANEL_PAD = 12
+Global Const $SKILL_CHOICE_SEEN_ALPHA = 0.45
+Global Const $SKILL_CHOICE_SCROLL_STEP = 24
+Global Const $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL = 50
+
+Global Enum $SKILL_CHOICE_LEVEL = 0, $SKILL_CHOICE_TYPE, $SKILL_CHOICE_PROPOSALS, $SKILL_CHOICE_CHOSEN, $SKILL_CHOICE_MAX
+Global $g_aSkillChoices[0][$SKILL_CHOICE_MAX]
+
+Global Enum $SKILL_CHOICE_CONT_NONE = 0, $SKILL_CHOICE_CONT_MISSION_END, $SKILL_CHOICE_CONT_GO_TO_CLASS
+Global $g_bSkillChoiceActive = False
+Global $g_iSkillChoiceContinuation = $SKILL_CHOICE_CONT_NONE
+Global $g_iSkillChoiceCurrent = -1
+Global $g_iSkillChoiceHoveredCard = -1
+Global $g_aSkillChoiceCardRects[0][4]
+Global $g_iSkillChoiceScrollY = 0
+Global $g_iSkillChoiceMaxScrollY = 0
+
+; Définitions des skills passifs (table passive_skills), chargées à la demande.
+Global Enum $PASSIVE_DEF_ID = 0, $PASSIVE_DEF_NAME, $PASSIVE_DEF_DESC, $PASSIVE_DEF_LOGIC_KEY, $PASSIVE_DEF_VALUE, $PASSIVE_DEF_ASSET_PATH, $PASSIVE_DEF_MAX
+Global $g_aPassiveSkillDefs[0][$PASSIVE_DEF_MAX]
+Global $g_bPassiveSkillDefsLoaded = False
+
+; Skills actifs affichés dans "Vos compétences actuelles" : uniquement les
+; skills débloquables par choix (les skills de départ sont exclus).
+Global $g_aSkillChoiceGridActives[0]
+Global $g_bSkillChoiceGridActivesLoaded = False
+
+; === Persistance ============================================================
+
+Func SkillChoice_LoadFromDb()
+    ReDim $g_aSkillChoices[0][$SKILL_CHOICE_MAX]
+    $g_bSkillChoiceActive = False
+    $g_iSkillChoiceContinuation = $SKILL_CHOICE_CONT_NONE
+    $g_iSkillChoiceCurrent = -1
+
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_type, proposals, chosen_skill_id FROM teacher_skill_choices WHERE slot = 1 ORDER BY id", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aSkillChoices[$iCount + 1][$SKILL_CHOICE_MAX]
+        $g_aSkillChoices[$iCount][$SKILL_CHOICE_LEVEL] = Int(Number($aRow[0]))
+        $g_aSkillChoices[$iCount][$SKILL_CHOICE_TYPE] = String($aRow[1])
+        $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = String($aRow[2])
+        $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = Int(Number($aRow[3]))
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+Func SkillChoice_SaveToDb()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM teacher_skill_choices WHERE slot = 1")
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO teacher_skill_choices (slot, level, skill_type, proposals, chosen_skill_id) VALUES (1, " & _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_LEVEL]) & ", " & _
+                Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_TYPE]) & ", " & _
+                Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS]) & ", " & _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) & ")")
+    Next
+EndFunc
+
+; === Définitions passives ===================================================
+
+Func SkillChoice_EnsurePassiveDefs()
+    If $g_bPassiveSkillDefsLoaded Then
+        Return
+    EndIf
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT id, name, desc, logic_key, value, asset_path FROM passive_skills ORDER BY id", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aPassiveSkillDefs[$iCount + 1][$PASSIVE_DEF_MAX]
+        $g_aPassiveSkillDefs[$iCount][$PASSIVE_DEF_ID] = Int(Number($aRow[0]))
+        $g_aPassiveSkillDefs[$iCount][$PASSIVE_DEF_NAME] = String($aRow[1])
+        $g_aPassiveSkillDefs[$iCount][$PASSIVE_DEF_DESC] = String($aRow[2])
+        $g_aPassiveSkillDefs[$iCount][$PASSIVE_DEF_LOGIC_KEY] = String($aRow[3])
+        $g_aPassiveSkillDefs[$iCount][$PASSIVE_DEF_VALUE] = Int(Number($aRow[4]))
+        $g_aPassiveSkillDefs[$iCount][$PASSIVE_DEF_ASSET_PATH] = String($aRow[5])
+        $iCount += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+    $g_bPassiveSkillDefsLoaded = True
+EndFunc
+
+Func SkillChoice_GetPassiveDefIndex($iPassiveId)
+    SkillChoice_EnsurePassiveDefs()
+    For $i = 0 To UBound($g_aPassiveSkillDefs) - 1
+        If Int($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_ID]) = Int($iPassiveId) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+; === Etat des choix =========================================================
+
+Func SkillChoice_HasPending()
+    Return (SkillChoice_GetFirstPendingIndex() >= 0)
+EndFunc
+
+Func SkillChoice_GetFirstPendingIndex()
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) < 0 Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func SkillChoice_IsActiveSkillChosen($iSkillId)
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] = $SKILL_CHOICE_TYPE_ACTIVE And _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iSkillId) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+Func SkillChoice_IsPassiveSkillOwned($iPassiveId)
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] = $SKILL_CHOICE_TYPE_PASSIVE And _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iPassiveId) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Un skill est réservé s'il a déjà été choisi, ou s'il figure dans les
+; propositions d'un choix encore en attente (évite les doublons quand
+; plusieurs niveaux sont gagnés d'un coup).
+Func SkillChoice_IsSkillReserved($sType, $iSkillId)
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] <> $sType Then
+            ContinueLoop
+        EndIf
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iSkillId) Then
+            Return True
+        EndIf
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) < 0 Then
+            Local $aProposals = StringSplit($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS], ",", 2)
+            For $j = 0 To UBound($aProposals) - 1
+                If Int(Number($aProposals[$j])) = Int($iSkillId) Then
+                    Return True
+                EndIf
+            Next
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; === Tirage au passage de niveau ============================================
+
+Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
+    Local $sType = StringLower(StringStripWS(String($sRewardType), 3))
+    If $sType <> "active" And $sType <> "passive" Then
+        Return
+    EndIf
+
+    Local $aCandidates[0]
+    If $sType = "active" Then
+        SkillChoice_BuildActiveCandidates($aCandidates)
+    Else
+        SkillChoice_BuildPassiveCandidates($aCandidates)
+    EndIf
+    If UBound($aCandidates) = 0 Then
+        Return
+    EndIf
+
+    ; Tirage de 3 candidats distincts maximum (Fisher-Yates partiel).
+    Local $iPickCount = 3
+    If $iPickCount > UBound($aCandidates) Then
+        $iPickCount = UBound($aCandidates)
+    EndIf
+
+    Local $sProposals = ""
+    For $i = 0 To $iPickCount - 1
+        Local $iSwap = Random($i, UBound($aCandidates) - 1, 1)
+        Local $iPicked = $aCandidates[$iSwap]
+        $aCandidates[$iSwap] = $aCandidates[$i]
+        $aCandidates[$i] = $iPicked
+        If $sProposals <> "" Then
+            $sProposals &= ","
+        EndIf
+        $sProposals &= $iPicked
+    Next
+
+    Local $iCount = UBound($g_aSkillChoices)
+    ReDim $g_aSkillChoices[$iCount + 1][$SKILL_CHOICE_MAX]
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_LEVEL] = Int($iLevelReached)
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_TYPE] = ($sType = "active") ? $SKILL_CHOICE_TYPE_ACTIVE : $SKILL_CHOICE_TYPE_PASSIVE
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = $sProposals
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = -1
+EndFunc
+
+Func SkillChoice_BuildActiveCandidates(ByRef $aCandidates)
+    ReDim $aCandidates[0]
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT skill_id FROM skill_unlocks WHERE unlock_type = 'choice' AND enabled = 1 ORDER BY skill_id", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        Local $iSkillId = Int(Number($aRow[0]))
+        If SkillChoice_IsSkillReserved($SKILL_CHOICE_TYPE_ACTIVE, $iSkillId) Then
+            ContinueLoop
+        EndIf
+        ReDim $aCandidates[UBound($aCandidates) + 1]
+        $aCandidates[UBound($aCandidates) - 1] = $iSkillId
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+Func SkillChoice_BuildPassiveCandidates(ByRef $aCandidates)
+    ReDim $aCandidates[0]
+    SkillChoice_EnsurePassiveDefs()
+
+    For $i = 0 To UBound($g_aPassiveSkillDefs) - 1
+        Local $iPassiveId = Int($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_ID])
+        If SkillChoice_IsSkillReserved($SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId) Then
+            ContinueLoop
+        EndIf
+
+        ; Un "niv N" n'est proposable que si tous les niveaux précédents de la
+        ; même chaîne (même logic_key, ids inférieurs) sont déjà possédés.
+        Local $bBlocked = False
+        For $j = 0 To $i - 1
+            If $g_aPassiveSkillDefs[$j][$PASSIVE_DEF_LOGIC_KEY] <> $g_aPassiveSkillDefs[$i][$PASSIVE_DEF_LOGIC_KEY] Then
+                ContinueLoop
+            EndIf
+            If Not SkillChoice_IsPassiveSkillOwned(Int($g_aPassiveSkillDefs[$j][$PASSIVE_DEF_ID])) Then
+                $bBlocked = True
+                ExitLoop
+            EndIf
+        Next
+        If $bBlocked Then
+            ContinueLoop
+        EndIf
+
+        ReDim $aCandidates[UBound($aCandidates) + 1]
+        $aCandidates[UBound($aCandidates) - 1] = $iPassiveId
+    Next
+EndFunc
+
+; === Ecran de choix =========================================================
+
+Func SkillChoice_IsActive()
+    Return $g_bSkillChoiceActive
+EndFunc
+
+Func SkillChoice_Open($iContinuation)
+    Local $iPending = SkillChoice_GetFirstPendingIndex()
+    If $iPending < 0 Then
+        Return False
+    EndIf
+
+    $g_bSkillChoiceActive = True
+    $g_iSkillChoiceContinuation = $iContinuation
+    $g_iSkillChoiceCurrent = $iPending
+    $g_iSkillChoiceHoveredCard = -1
+    $g_iSkillChoiceScrollY = 0
+    ReDim $g_aSkillChoiceCardRects[0][4]
+    Return True
+EndFunc
+
+Func SkillChoice_Close()
+    $g_bSkillChoiceActive = False
+    $g_iSkillChoiceCurrent = -1
+    $g_iSkillChoiceHoveredCard = -1
+    ReDim $g_aSkillChoiceCardRects[0][4]
+    RenderOutGameUi_DisposeCacheLayer($OUT_UI_CACHE_SKILL_CHOICE)
+
+    ; La transition interceptée reprend là où elle s'était arrêtée : la
+    ; fonction rappelée ne retombe pas ici puisque plus rien n'est en attente.
+    Local $iContinuation = $g_iSkillChoiceContinuation
+    $g_iSkillChoiceContinuation = $SKILL_CHOICE_CONT_NONE
+    Switch $iContinuation
+        Case $SKILL_CHOICE_CONT_MISSION_END
+            MissionEnd_Continue()
+        Case $SKILL_CHOICE_CONT_GO_TO_CLASS
+            Teacher_StartGoToClassAction()
+    EndSwitch
+EndFunc
+
+Func SkillChoice_UpdateHover($iMouseX, $iMouseY)
+    $g_iSkillChoiceHoveredCard = -1
+    For $i = 0 To UBound($g_aSkillChoiceCardRects) - 1
+        If $iMouseX >= $g_aSkillChoiceCardRects[$i][0] And $iMouseX < ($g_aSkillChoiceCardRects[$i][0] + $g_aSkillChoiceCardRects[$i][2]) And _
+                $iMouseY >= $g_aSkillChoiceCardRects[$i][1] And $iMouseY < ($g_aSkillChoiceCardRects[$i][1] + $g_aSkillChoiceCardRects[$i][3]) Then
+            $g_iSkillChoiceHoveredCard = $i
+            Return
+        EndIf
+    Next
+EndFunc
+
+Func SkillChoice_HandleClick($iMouseX, $iMouseY)
+    If Not $g_bSkillChoiceActive Then
+        Return False
+    EndIf
+    If $g_iSkillChoiceCurrent < 0 Or $g_iSkillChoiceCurrent >= UBound($g_aSkillChoices) Then
+        SkillChoice_Close()
+        Return True
+    EndIf
+
+    For $i = 0 To UBound($g_aSkillChoiceCardRects) - 1
+        If $iMouseX >= $g_aSkillChoiceCardRects[$i][0] And $iMouseX < ($g_aSkillChoiceCardRects[$i][0] + $g_aSkillChoiceCardRects[$i][2]) And _
+                $iMouseY >= $g_aSkillChoiceCardRects[$i][1] And $iMouseY < ($g_aSkillChoiceCardRects[$i][1] + $g_aSkillChoiceCardRects[$i][3]) Then
+            Local $aProposals = StringSplit($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS], ",", 2)
+            If $i >= UBound($aProposals) Then
+                ExitLoop
+            EndIf
+            $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_CHOSEN] = Int(Number($aProposals[$i]))
+
+            Local $iNextPending = SkillChoice_GetFirstPendingIndex()
+            If $iNextPending >= 0 Then
+                $g_iSkillChoiceCurrent = $iNextPending
+                $g_iSkillChoiceHoveredCard = -1
+                $g_iSkillChoiceScrollY = 0
+                ReDim $g_aSkillChoiceCardRects[0][4]
+            Else
+                SkillChoice_Close()
+            EndIf
+            ExitLoop
+        EndIf
+    Next
+    Return True
+EndFunc
+
+; === Rendu ==================================================================
+
+Func SkillChoice_BuildCacheKey()
+    Local $sKey = "skill-choice|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & $g_iSkillChoiceCurrent & "|" & $g_iSkillChoiceHoveredCard & "|" & $g_iSkillChoiceScrollY & "|"
+    If $g_iSkillChoiceCurrent >= 0 And $g_iSkillChoiceCurrent < UBound($g_aSkillChoices) Then
+        $sKey &= $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_LEVEL] & "|" & _
+                $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_TYPE] & "|" & _
+                $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS]
+    EndIf
+    Return $sKey
+EndFunc
+
+; Hauteur totale du contenu de la page. Elle dépasse l'écran : la page est
+; alors défilable à la molette, comme le choix de mission.
+Func SkillChoice_ComputePageBottom()
+    SkillChoice_EnsureGridActives()
+    SkillChoice_EnsurePassiveDefs()
+
+    Local $iRowCount = 0
+    If $g_iSkillChoiceCurrent >= 0 And $g_iSkillChoiceCurrent < UBound($g_aSkillChoices) Then
+        Local $aProposals = StringSplit($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS], ",", 2)
+        $iRowCount = UBound($aProposals)
+    EndIf
+
+    Local $iTotalCount = UBound($g_aSkillChoiceGridActives) + UBound($g_aPassiveSkillDefs)
+    Local $iStep = $SKILL_CHOICE_GRID_ICON_SIZE + $SKILL_CHOICE_GRID_ICON_GAP
+    Local $iGridRows = Int(($iTotalCount + $SKILL_CHOICE_GRID_COLS - 1) / $SKILL_CHOICE_GRID_COLS)
+    Local $iGridH = 0
+    If $iGridRows > 0 Then
+        $iGridH = ($iGridRows * $iStep) - $SKILL_CHOICE_GRID_ICON_GAP
+    EndIf
+
+    Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+    Local $iRowsBottom = $iContentTop + 64 + ($iRowCount * ($SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP))
+    ; 16 = marge avant le titre du panneau (26), puis le panneau et la marge basse.
+    Return $iRowsBottom + 16 + 26 + $iGridH + (2 * $SKILL_CHOICE_GRID_PANEL_PAD) + $OUT_UI_PAPER_BOTTOM_PAD + 20
+EndFunc
+
+Func SkillChoice_ClampScroll()
+    Local $iMaxScrollY = SkillChoice_ComputePageBottom() + $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL - $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    If $iMaxScrollY < 0 Then $iMaxScrollY = 0
+    $g_iSkillChoiceMaxScrollY = $iMaxScrollY
+    If $g_iSkillChoiceScrollY < 0 Then $g_iSkillChoiceScrollY = 0
+    If $g_iSkillChoiceScrollY > $g_iSkillChoiceMaxScrollY Then $g_iSkillChoiceScrollY = $g_iSkillChoiceMaxScrollY
+EndFunc
+
+Func SkillChoice_HandleScroll($iWheelDelta)
+    If Not $g_bSkillChoiceActive Then
+        Return False
+    EndIf
+
+    Local $iNotches = Int(Abs($iWheelDelta) / 120)
+    If $iNotches < 1 Then $iNotches = 1
+    If $iWheelDelta < 0 Then
+        $g_iSkillChoiceScrollY += $SKILL_CHOICE_SCROLL_STEP * $iNotches
+    Else
+        $g_iSkillChoiceScrollY -= $SKILL_CHOICE_SCROLL_STEP * $iNotches
+    EndIf
+    SkillChoice_ClampScroll()
+    Return True
+EndFunc
+
+; Ramène les hit rects (calculés en coordonnées page) en coordonnées écran,
+; en tronquant la partie hors de la vue.
+Func SkillChoice_OffsetCardRects($iOffsetY)
+    For $i = 0 To UBound($g_aSkillChoiceCardRects) - 1
+        Local $iY = $g_aSkillChoiceCardRects[$i][1] + $iOffsetY
+        Local $iH = $g_aSkillChoiceCardRects[$i][3]
+        Local $iVisibleY = ($iY < 0 ? 0 : $iY)
+        Local $iVisibleBottom = (($iY + $iH) > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] ? $g_tEngine[$ENGINE_LOGICAL_HEIGHT] : ($iY + $iH))
+        $g_aSkillChoiceCardRects[$i][1] = $iVisibleY
+        $g_aSkillChoiceCardRects[$i][3] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
+    Next
+EndFunc
+
+Func SkillChoice_DrawScrollBar($hGraphics)
+    If $g_iSkillChoiceMaxScrollY <= 0 Then
+        Return
+    EndIf
+
+    Local $iTrackW = 5
+    Local $iTrackX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTrackW - $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD
+    Local $iTrackH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    Local $iContentH = SkillChoice_ComputePageBottom() + $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL
+    Local $iThumbH = Int(($iTrackH * $iTrackH) / $iContentH)
+    If $iThumbH < 28 Then $iThumbH = 28
+    If $iThumbH > $iTrackH Then $iThumbH = $iTrackH
+
+    Local $iThumbTravel = $iTrackH - $iThumbH
+    Local $iThumbY = 0
+    If $iThumbTravel > 0 Then
+        $iThumbY = Int(($iThumbTravel * $g_iSkillChoiceScrollY) / $g_iSkillChoiceMaxScrollY)
+    EndIf
+
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, 0, $iTrackW, $iTrackH, 0x33258695)
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, 0xFF258695)
+EndFunc
+
+Func SkillChoice_Draw($hGraphics)
+    If Not $g_bSkillChoiceActive Or $hGraphics = 0 Then
+        Return
+    EndIf
+    If $g_iSkillChoiceCurrent < 0 Or $g_iSkillChoiceCurrent >= UBound($g_aSkillChoices) Then
+        Return
+    EndIf
+
+    Local $sType = String($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_TYPE])
+    Local $iLevel = Int($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_LEVEL])
+    Local $aProposals = StringSplit($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS], ",", 2)
+    Local $iRowCount = UBound($aProposals)
+    If $iRowCount < 1 Then
+        Return
+    EndIf
+
+    SkillChoice_ClampScroll()
+
+    Local $iPageBottom = SkillChoice_ComputePageBottom()
+    ; Le bitmap couvre aussi la marge d'over-scroll pour ne jamais blitter
+    ; au-delà du fond (sinon bande noire en bas de page).
+    Local $iPageH = $iPageBottom + $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL
+    If $iPageH < $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
+        $iPageH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    EndIf
+
+    Local $hPageBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $GDIP_PXF32PARGB)
+    If $hPageBitmap = 0 Then
+        Return
+    EndIf
+    Local $hPageGraphics = _GDIPlus_ImageGetGraphicsContext($hPageBitmap)
+    If $hPageGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hPageBitmap)
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetInterpolationMode($hPageGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hPageGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hPageGraphics, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hPageGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hPageGraphics, 0x00000000)
+
+    RenderOutGameUi_TileAsset($hPageGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH)
+    RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)
+    ; Papier étendu jusqu'au bas du contenu.
+    Local $iPaperH = $OUT_UI_PAPER_H
+    If ($iPageBottom - $OUT_UI_PAPER_Y) > $iPaperH Then
+        $iPaperH = $iPageBottom - $OUT_UI_PAPER_Y
+    EndIf
+    RenderOutGameUi_TileAsset($hPageGraphics, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $iPaperH)
+
+    Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+    Local $iContentX = $OUT_UI_LEFT_X
+    Local $iContentW = ($OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X) - $iContentX
+
+    RenderOutGameUi_DrawText($hPageGraphics, "Niveau " & $iLevel & " !", $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
+    RenderOutGameUi_DrawText($hPageGraphics, "Choisissez une nouvelle compétence !", $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
+
+    Local $iRowY = $iContentTop + 64
+    ReDim $g_aSkillChoiceCardRects[$iRowCount][4]
+    For $i = 0 To $iRowCount - 1
+        SkillChoice_DrawRow($hPageGraphics, $i, $sType, Int(Number($aProposals[$i])), $iContentX, $iRowY, $iContentW)
+        $g_aSkillChoiceCardRects[$i][0] = $iContentX
+        $g_aSkillChoiceCardRects[$i][1] = $iRowY
+        $g_aSkillChoiceCardRects[$i][2] = $iContentW
+        $g_aSkillChoiceCardRects[$i][3] = $SKILL_CHOICE_ROW_H
+        $iRowY += $SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP
+    Next
+
+    SkillChoice_DrawCurrentSkillsPanel($hPageGraphics, $iRowY + 16)
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hPageBitmap, 0, $g_iSkillChoiceScrollY, _
+            $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
+            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    _GDIPlus_GraphicsDispose($hPageGraphics)
+    _GDIPlus_BitmapDispose($hPageBitmap)
+
+    SkillChoice_OffsetCardRects(-$g_iSkillChoiceScrollY)
+    SkillChoice_DrawScrollBar($hGraphics)
+EndFunc
+
+Func SkillChoice_DrawRow($hGraphics, $iRowIndex, $sType, $iSkillId, $iX, $iY, $iW)
+    Local $sName = ""
+    Local $sDesc = ""
+    Local $iAsset = -1
+
+    If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
+        Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iSkillId)
+        If $iDefIndex >= 0 Then
+            $sName = String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_NAME])
+            $sDesc = String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_DESC])
+            $iAsset = $ASSET_SKILL_PASSIVE_0 + $iSkillId
+        EndIf
+    Else
+        Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+        If $iSkillIndex >= 0 Then
+            $sName = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_NAME])
+            $sDesc = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC])
+            $iAsset = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID])
+        EndIf
+    EndIf
+
+    ; Fond et bordure uniquement au survol.
+    If $iRowIndex = $g_iSkillChoiceHoveredCard Then
+        RenderOutGameUi_FillRect($hGraphics, $iX - 2, $iY - 2, $iW + 4, $SKILL_CHOICE_ROW_H + 4, $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR)
+        RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $SKILL_CHOICE_ROW_H, $SKILL_CHOICE_ROW_HOVER_BG_COLOR)
+    EndIf
+
+    If $iAsset >= 0 And $g_aAssets[$iAsset] <> 0 Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX + 8, $iY + Int(($SKILL_CHOICE_ROW_H - Render_GetAssetHeight($iAsset)) / 2), 1)
+    EndIf
+
+    Local $iTextX = $iX + 60
+    RenderOutGameUi_DrawText($hGraphics, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iW - 70, 18)
+    Render_DrawInlineTokenizedText($hGraphics, $sDesc, $iTextX, $iY + 30, $FONT_MEDIUM, $SKILL_CHOICE_TEXT_COLOR, $iW - 70)
+EndFunc
+
+; === Panneau "Vos compétences actuelles" ====================================
+
+Func SkillChoice_EnsureGridActives()
+    If $g_bSkillChoiceGridActivesLoaded Then
+        Return
+    EndIf
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $sSql = "SELECT skill_id FROM skill_unlocks WHERE unlock_type = 'choice' AND enabled = 1 ORDER BY skill_id"
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aSkillChoiceGridActives[UBound($g_aSkillChoiceGridActives) + 1]
+        $g_aSkillChoiceGridActives[UBound($g_aSkillChoiceGridActives) - 1] = Int(Number($aRow[0]))
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+    $g_bSkillChoiceGridActivesLoaded = True
+EndFunc
+
+; Un skill a été "vu" s'il est apparu dans les propositions (ou le choix)
+; d'au moins un passage de niveau.
+Func SkillChoice_HasSkillBeenSeen($sType, $iSkillId)
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] <> $sType Then
+            ContinueLoop
+        EndIf
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iSkillId) Then
+            Return True
+        EndIf
+        Local $aProposals = StringSplit($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS], ",", 2)
+        For $j = 0 To UBound($aProposals) - 1
+            If Int(Number($aProposals[$j])) = Int($iSkillId) Then
+                Return True
+            EndIf
+        Next
+    Next
+    Return False
+EndFunc
+
+Func SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $iSize, $fAlpha)
+    If $iAsset < 0 Or $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iSrcW = Render_GetAssetWidth($iAsset)
+    Local $iSrcH = Render_GetAssetHeight($iAsset)
+    If $iSrcW < 1 Or $iSrcH < 1 Then
+        Return
+    EndIf
+
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iSize, $iSize)
+        Return
+    EndIf
+
+    Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+    If $hAttributes = 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iSize, $iSize)
+        Return
+    EndIf
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iSrcW, $iSrcH, $iX, $iY, $iSize, $iSize, $hAttributes)
+    _GDIPlus_ImageAttributesDispose($hAttributes)
+EndFunc
+
+; Etat d'affichage d'un skill dans la grille : jamais vu = What.png semi
+; transparent, vu dans un tirage = icône semi transparente, débloqué = opaque.
+Func SkillChoice_DrawGridSkillIcon($hGraphics, $sType, $iSkillId, $iAsset, $bUnlocked, $iX, $iY)
+    If $bUnlocked Then
+        SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, 1.0)
+    ElseIf SkillChoice_HasSkillBeenSeen($sType, $iSkillId) Then
+        SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, $SKILL_CHOICE_SEEN_ALPHA)
+    Else
+        SkillChoice_DrawIconScaled($hGraphics, $ASSET_WWW_ICON_WHAT, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, $SKILL_CHOICE_SEEN_ALPHA)
+    EndIf
+EndFunc
+
+Func SkillChoice_DrawCurrentSkillsPanel($hGraphics, $iY)
+    SkillChoice_EnsureGridActives()
+    SkillChoice_EnsurePassiveDefs()
+
+    Local $iActiveCount = UBound($g_aSkillChoiceGridActives)
+    Local $iPassiveCount = UBound($g_aPassiveSkillDefs)
+    Local $iTotalCount = $iActiveCount + $iPassiveCount
+    If $iTotalCount < 1 Then
+        Return
+    EndIf
+
+    Local $iStep = $SKILL_CHOICE_GRID_ICON_SIZE + $SKILL_CHOICE_GRID_ICON_GAP
+    Local $iGridW = ($SKILL_CHOICE_GRID_COLS * $iStep) - $SKILL_CHOICE_GRID_ICON_GAP
+    Local $iGridRows = Int(($iTotalCount + $SKILL_CHOICE_GRID_COLS - 1) / $SKILL_CHOICE_GRID_COLS)
+    Local $iGridH = ($iGridRows * $iStep) - $SKILL_CHOICE_GRID_ICON_GAP
+    Local $iPanelPad = $SKILL_CHOICE_GRID_PANEL_PAD
+    Local $iPanelW = $iGridW + (2 * $iPanelPad)
+    Local $iPanelH = $iGridH + (2 * $iPanelPad)
+    Local $iPanelX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iPanelW) / 2)
+
+    Local $sPanelTitle = "Vos compétences actuelles"
+    Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPanelTitle, 13, True)
+    RenderOutGameUi_DrawText($hGraphics, $sPanelTitle, $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTitleW) / 2), $iY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $OUT_UI_PAPER_W, 20)
+
+    Local $iPanelY = $iY + 26
+    RenderOutGameUi_FillRect($hGraphics, $iPanelX, $iPanelY, $iPanelW, $iPanelH, $SKILL_CHOICE_GRID_PANEL_BG_COLOR)
+
+    For $i = 0 To $iTotalCount - 1
+        Local $iIconX = $iPanelX + $iPanelPad + (Mod($i, $SKILL_CHOICE_GRID_COLS) * $iStep)
+        Local $iIconY = $iPanelY + $iPanelPad + (Int($i / $SKILL_CHOICE_GRID_COLS) * $iStep)
+
+        If $i < $iActiveCount Then
+            Local $iSkillId = Int($g_aSkillChoiceGridActives[$i])
+            Local $iAsset = -1
+            Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+            If $iSkillIndex >= 0 Then
+                $iAsset = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID])
+            EndIf
+            SkillChoice_DrawGridSkillIcon($hGraphics, $SKILL_CHOICE_TYPE_ACTIVE, $iSkillId, $iAsset, Skills_IsUnlocked($iSkillId), $iIconX, $iIconY)
+        Else
+            Local $iPassiveId = Int($g_aPassiveSkillDefs[$i - $iActiveCount][$PASSIVE_DEF_ID])
+            SkillChoice_DrawGridSkillIcon($hGraphics, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, SkillChoice_IsPassiveSkillOwned($iPassiveId), $iIconX, $iIconY)
+        EndIf
+    Next
+EndFunc

@@ -13,6 +13,7 @@ Func Save_LoadGame()
     Save_LoadActiveMission()
     Save_LoadStudentActiveStates()
     Save_LoadTeacherActiveStates()
+    SkillChoice_LoadFromDb()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc
@@ -209,6 +210,7 @@ Func Save_SaveGame()
     Save_SaveClassroomState()
     Save_SaveMissionState()
     Save_SaveMissionOffers()
+    SkillChoice_SaveToDb()
 EndFunc
 
 Func Save_LoadActiveMission()

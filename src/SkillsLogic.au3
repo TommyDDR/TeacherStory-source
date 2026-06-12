@@ -1501,6 +1501,10 @@ Func Skills_IsUnlocked($iSkillId)
                 If Int($g_tScene[$SCENE_PROF_LEVEL]) >= Int($g_aSkillUnlocks[$i][$SKILL_UNLOCK_VALUE]) Then
                     Return True
                 EndIf
+            Case $SKILL_UNLOCK_CHOICE
+                If SkillChoice_IsActiveSkillChosen($iSkillId) Then
+                    Return True
+                EndIf
         EndSwitch
     Next
 

@@ -563,6 +563,46 @@ Global Enum _
     $ASSET_SKILL_OFFCLASS_CORRECT, _
     $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, _
     $ASSET_SKILL_OFFCLASS_MALADIE, _
+    $ASSET_SKILL_PASSIVE_0, _
+    $ASSET_SKILL_PASSIVE_1, _
+    $ASSET_SKILL_PASSIVE_2, _
+    $ASSET_SKILL_PASSIVE_3, _
+    $ASSET_SKILL_PASSIVE_4, _
+    $ASSET_SKILL_PASSIVE_5, _
+    $ASSET_SKILL_PASSIVE_6, _
+    $ASSET_SKILL_PASSIVE_7, _
+    $ASSET_SKILL_PASSIVE_8, _
+    $ASSET_SKILL_PASSIVE_9, _
+    $ASSET_SKILL_PASSIVE_10, _
+    $ASSET_SKILL_PASSIVE_11, _
+    $ASSET_SKILL_PASSIVE_12, _
+    $ASSET_SKILL_PASSIVE_13, _
+    $ASSET_SKILL_PASSIVE_14, _
+    $ASSET_SKILL_PASSIVE_15, _
+    $ASSET_SKILL_PASSIVE_16, _
+    $ASSET_SKILL_PASSIVE_17, _
+    $ASSET_SKILL_PASSIVE_18, _
+    $ASSET_SKILL_PASSIVE_19, _
+    $ASSET_SKILL_PASSIVE_20, _
+    $ASSET_SKILL_PASSIVE_21, _
+    $ASSET_SKILL_PASSIVE_22, _
+    $ASSET_SKILL_PASSIVE_23, _
+    $ASSET_SKILL_PASSIVE_24, _
+    $ASSET_SKILL_PASSIVE_25, _
+    $ASSET_SKILL_PASSIVE_26, _
+    $ASSET_SKILL_PASSIVE_27, _
+    $ASSET_SKILL_PASSIVE_28, _
+    $ASSET_SKILL_PASSIVE_29, _
+    $ASSET_SKILL_PASSIVE_30, _
+    $ASSET_SKILL_PASSIVE_31, _
+    $ASSET_SKILL_PASSIVE_32, _
+    $ASSET_SKILL_PASSIVE_33, _
+    $ASSET_SKILL_PASSIVE_34, _
+    $ASSET_SKILL_PASSIVE_35, _
+    $ASSET_SKILL_PASSIVE_36, _
+    $ASSET_SKILL_PASSIVE_37, _
+    $ASSET_SKILL_PASSIVE_38, _
+    $ASSET_SKILL_PASSIVE_39, _
     $ASSET_SCREEN_1, _
     $ASSET_SCREEN_2, _
     $ASSET_SALLE_PROF, _
@@ -1005,6 +1045,7 @@ $g_tScene = Scene_CreateState()
 #include "RenderEffects.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
+#include "SkillChoice.au3"
 #include "RenderMissionEnd.au3"
 #include "TeacherCutscene.au3"
 #include "ClassroomNav.au3"
@@ -2494,6 +2535,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_SKILL_LOCK] = Render_LoadImage("assets/images/skills/active/lock.png")
     For $i = 0 To 21
         $g_aAssets[$ASSET_SKILL_CHOUCHOU_0 + $i] = Render_LoadImage("assets/images/skills/chouchou/" & $i & ".png")
+    Next
+    For $i = 0 To 39
+        $g_aAssets[$ASSET_SKILL_PASSIVE_0 + $i] = Render_LoadImage("assets/images/skills/passive/" & $i & ".png")
     Next
     $g_aAssets[$ASSET_SKILL_OFFCLASS_REPOS] = Render_LoadImage("assets/images/skills/off_class/repos.png")
     $g_aAssets[$ASSET_SKILL_OFFCLASS_CORRECT] = Render_LoadImage("assets/images/skills/off_class/correct.png")
@@ -4629,6 +4673,15 @@ Func Input_Handle()
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
         EndIf
 
+        If SkillChoice_IsActive() Then
+            SkillChoice_UpdateHover($iUiMouseX, $iUiMouseY)
+            If $bLeftPressed Then
+                SkillChoice_HandleClick($iUiMouseX, $iUiMouseY)
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If MissionEnd_IsActive() Then
             If $bLeftPressed Then
                 MissionEnd_HandleClick($iUiMouseX, $iUiMouseY)
@@ -5238,8 +5291,11 @@ Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True)
             ExitLoop
         EndIf
 
+        ; La ligne du niveau quitté porte le type de skill proposé au passage.
+        Local $sRewardType = Progression_GetRewardTypeForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
         $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
         $g_tScene[$SCENE_PROF_LEVEL] += 1
+        SkillChoice_OnLevelUp(Int($g_tScene[$SCENE_PROF_LEVEL]), $sRewardType)
 
         If Progression_IsTeacherAtGradeCap() Then
             $g_tScene[$SCENE_PROF_XP] = 0
@@ -5850,6 +5906,13 @@ Func Teacher_StartGoToClassAction()
         If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
             Return False
         EndIf
+        ; Level-up en inter-cours : le choix de skill s'intercale avant le
+        ; depart en cours ; cette action est rappelee une fois le choix fait.
+        If SkillChoice_HasPending() Then
+            If SkillChoice_Open($SKILL_CHOICE_CONT_GO_TO_CLASS) Then
+                Return True
+            EndIf
+        EndIf
         Return Teacher_StartGoToBedAction()
     EndIf
     If Not Scene_IsStaffRoom() Then
@@ -5857,6 +5920,11 @@ Func Teacher_StartGoToClassAction()
     EndIf
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
         Return False
+    EndIf
+    If SkillChoice_HasPending() Then
+        If SkillChoice_Open($SKILL_CHOICE_CONT_GO_TO_CLASS) Then
+            Return True
+        EndIf
     EndIf
 
     Hud_ClearSelection()
@@ -7005,6 +7073,15 @@ EndFunc
 Func Render_Frame()
     RenderOutGameUi_UpdateLayout()
     Local Static $bLastFpsWatchdogActive = False
+    If SkillChoice_IsActive() Then
+        ; Ecran statique : meme strategie de couche en cache que le bilan.
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SKILL_CHOICE, SkillChoice_BuildCacheKey(), True)
+        Render_DrawFpsWatchdog()
+        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
+        Render_Present()
+        Show_Fps()
+        Return
+    EndIf
     If MissionEnd_IsActive() Then
         ; Ecran statique : pre-compose dans une couche en cache (blit SourceCopy)
         ; au lieu de re-tiler fond/papier et re-creer fonts/brushes a chaque frame.
@@ -8058,6 +8135,9 @@ EndFunc
 Func Game_WMMouseWheel($hWnd, $iMsg, $wParam, $lParam)
     Local $iWheelDelta = BitShift(BitAND($wParam, 0xFFFF0000), 16)
     If $iWheelDelta > 32767 Then $iWheelDelta -= 65536
+    If SkillChoice_HandleScroll($iWheelDelta) Then
+        Return 0
+    EndIf
     If RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta) Then
         Return 0
     EndIf

@@ -63,6 +63,7 @@ Global Enum _
     $OUT_UI_CACHE_SEND_STUDENT, _
     $OUT_UI_CACHE_MISSION_CHOICE, _
     $OUT_UI_CACHE_MISSION_END, _
+    $OUT_UI_CACHE_SKILL_CHOICE, _
     $OUT_UI_CACHE_MAX
 
 Global Enum _
@@ -320,6 +321,8 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
             RenderOutGameUi_DrawMissionChoicePage($hCacheGraphics)
         Case $OUT_UI_CACHE_MISSION_END
             MissionEnd_Draw($hCacheGraphics)
+        Case $OUT_UI_CACHE_SKILL_CHOICE
+            SkillChoice_Draw($hCacheGraphics)
     EndSwitch
 
     $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY] = $sKey

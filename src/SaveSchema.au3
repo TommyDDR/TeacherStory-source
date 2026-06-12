@@ -1426,14 +1426,14 @@ Func Save_EnsureSkillUnlocks()
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (72, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (73, 'default', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (82, 'default', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (14, 'choice', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (15, 'choice', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (16, 'choice', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (17, 'choice', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (18, 'choice', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (19, 'choice', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (20, 'choice', 1, 1);", _
-        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (21, 'choice', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (14, 'variant', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (15, 'variant', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (16, 'variant', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (17, 'variant', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (18, 'variant', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (19, 'variant', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (20, 'variant', 1, 1);", _
+        "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (21, 'variant', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (22, 'choice', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (23, 'choice', 1, 1);", _
         "INSERT INTO skill_unlocks (skill_id, unlock_type, unlock_value, enabled) VALUES (24, 'choice', 1, 1);", _

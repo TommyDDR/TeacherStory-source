@@ -104,6 +104,14 @@ Func MissionEnd_Continue()
         Return
     EndIf
 
+    ; Level-up pendant le cours : le choix de skill s'intercale avant la
+    ; sortie du bilan ; MissionEnd_Continue est rappelé une fois le choix fait.
+    If SkillChoice_HasPending() Then
+        If SkillChoice_Open($SKILL_CHOICE_CONT_MISSION_END) Then
+            Return
+        EndIf
+    EndIf
+
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_NONE
     Save_PersistMissionEndCause()
 
