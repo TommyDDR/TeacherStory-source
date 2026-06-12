@@ -28,7 +28,10 @@ Func Student_TryTriggerSkillEvent($iStudent)
         Return False
     EndIf
 
-    If Student_GetActiveCount() > 1 And $iRoll <= ($STUDENT_EVENT_HAND_RAISE_CHANCE + $STUDENT_EVENT_OBJECT_THROW_CHANCE) Then
+    ; Chance d'apport d'objet augmentée par le passif item_bring_chance_pct
+    ; (points de % cumulés par niveau).
+    Local $iObjectChance = $STUDENT_EVENT_OBJECT_THROW_CHANCE + SkillChoice_GetPassiveTotal("item_bring_chance_pct")
+    If Student_GetActiveCount() > 1 And $iRoll <= ($STUDENT_EVENT_HAND_RAISE_CHANCE + $iObjectChance) Then
         If Skills_QueueTeacherTurnEventForStudent("object_on_ground", $iStudent, 2) Then
             Teacher_ShowFloatingText("Objet au sol", 0xFFFFD59B)
             Return True

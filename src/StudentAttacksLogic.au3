@@ -68,6 +68,9 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
             Return
         Case "attack_raise_hand", "attack_pass_object", "attack_hell_question"
             ; Reportées dans une US ultérieure : NOOP côté effets.
+            ; Quand le choix de réponse coûtera du self-control, appliquer le
+            ; passif answer_cost_reduction : coût réduit de
+            ; SkillChoice_GetPassiveTotal("answer_cost_reduction"), minimum 1.
             Return
     EndSwitch
 
@@ -85,16 +88,24 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
     StudentAttacks_ResolveTargets($iAttacker, $sTarget, $aTargetStudents, $bTargetTeacher)
 
     If $bTargetTeacher And $iDamages > 0 Then
-        Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
-        Scene_AdjustProfHp(-$iDamages)
-        Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
-        If $iApplied > 0 Then
-            Skills_RegisterTeacherDamage($iAttacker, $iApplied)
-        Else
+        ; Résistance (passif damage_resist_pct) : chance d'annuler entièrement
+        ; les dégâts subis par le prof sur cette attaque.
+        Local $iResistChance = $TEACHER_BASE_DAMAGE_RESIST_CHANCE + SkillChoice_GetPassiveTotal("damage_resist_pct")
+        If $iResistChance > 0 And Random(1, 100, 1) <= $iResistChance Then
+            Teacher_ShowFloatingText("RESISTE", 0xFFCCE6FF)
             Skills_ClearTeacherDamageMemory()
-        EndIf
-        If $iHpBefore > 0 And Int($g_tScene[$SCENE_PROF_HP]) <= 0 Then
-            CrisisCutscene_TriggerForAttacker($iAttacker)
+        Else
+            Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
+            Scene_AdjustProfHp(-$iDamages)
+            Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
+            If $iApplied > 0 Then
+                Skills_RegisterTeacherDamage($iAttacker, $iApplied)
+            Else
+                Skills_ClearTeacherDamageMemory()
+            EndIf
+            If $iHpBefore > 0 And Int($g_tScene[$SCENE_PROF_HP]) <= 0 Then
+                CrisisCutscene_TriggerForAttacker($iAttacker)
+            EndIf
         EndIf
     EndIf
 

@@ -102,6 +102,10 @@ Global Const $JAMES_PILL_ARC_HEIGHT = 20
 Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
 Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
 Global Const $TEACHER_REST_HEAL_AMOUNT = 4
+; Valeurs de base modifiées par les skills passifs (issue #241).
+Global Const $TEACHER_BASE_SELF_CONTROL_MAX = 30
+Global Const $TEACHER_BASE_CRIT_CHANCE = 5          ; % de chance de coup critique (dégâts doublés)
+Global Const $TEACHER_BASE_DAMAGE_RESIST_CHANCE = 5 ; % de chance de résister aux dégâts des élèves
 Global Const $JAMES_SPONGE_THROW_FRAME_MS = 50
 Global Const $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS = 2000
 Global Const $JAMES_SPONGE_TO_TARGET_MS = 180
@@ -1137,8 +1141,8 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_XP] = 0
     $tState[$SCENE_PROF_MONEY_SPENT] = 0
     $tState[$SCENE_PROF_SKILL_COUNT] = 3
-    $tState[$SCENE_PROF_HP] = 30
-    $tState[$SCENE_PROF_HP_MAX] = 30
+    $tState[$SCENE_PROF_HP] = $TEACHER_BASE_SELF_CONTROL_MAX
+    $tState[$SCENE_PROF_HP_MAX] = $TEACHER_BASE_SELF_CONTROL_MAX
     $tState[$SCENE_PROF_DRINK_TYPE] = $PROF_DRINK_TYPE_GLASS
     $tState[$SCENE_PROF_DRINK_COUNT] = 4
     $tState[$SCENE_PROF_SPONGE_COUNT] = 6

@@ -2247,7 +2247,16 @@ Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
 EndFunc
 
 Func Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
-    Return CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
+    Local $iModifiedDamage = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
+
+    ; Coup critique (passif crit_chance_up) : dégâts de l'action doublés.
+    Local $iCritChance = $TEACHER_BASE_CRIT_CHANCE + SkillChoice_GetPassiveTotal("crit_chance_up")
+    If $iModifiedDamage > 0 And $iCritChance > 0 And Random(1, 100, 1) <= $iCritChance Then
+        $iModifiedDamage *= 2
+        Teacher_ShowFloatingText("CRITIQUE", 0xFFFFF0A6)
+    EndIf
+
+    Return $iModifiedDamage
 EndFunc
 
 Func Skills_ApplyTeacherDirectLifeDamage($iStudent, $iDamage)

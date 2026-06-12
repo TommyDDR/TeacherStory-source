@@ -133,6 +133,49 @@ Func SkillChoice_GetPassiveDefIndex($iPassiveId)
     Return -1
 EndFunc
 
+; === Effets des passifs possédés ============================================
+
+; Helper central de lecture des passifs (issue #241) : somme des `value` des
+; skills passifs choisis (teacher_skill_choices) pour un logic_key donné.
+; Retourne 0 sans skill débloqué : les effets sont alors neutres.
+Func SkillChoice_GetPassiveTotal($sLogicKey)
+    SkillChoice_EnsurePassiveDefs()
+
+    Local $iTotal = 0
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] <> $SKILL_CHOICE_TYPE_PASSIVE Then
+            ContinueLoop
+        EndIf
+        Local $iChosen = Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN])
+        If $iChosen < 0 Then
+            ContinueLoop
+        EndIf
+        Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iChosen)
+        If $iDefIndex < 0 Then
+            ContinueLoop
+        EndIf
+        If String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_LOGIC_KEY]) = String($sLogicKey) Then
+            $iTotal += Int($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_VALUE])
+        EndIf
+    Next
+    Return $iTotal
+EndFunc
+
+; Effets appliqués une seule fois, au moment où le passif est choisi (les
+; autres effets sont relus dynamiquement via SkillChoice_GetPassiveTotal).
+Func SkillChoice_ApplyImmediatePassiveEffect($iPassiveId)
+    Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iPassiveId)
+    If $iDefIndex < 0 Then
+        Return
+    EndIf
+
+    If String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_LOGIC_KEY]) = "self_control_max_add" Then
+        ; +N self-control max uniquement (le self-control courant ne bouge pas).
+        ; La valeur est persistée avec le reste de la scène (hp_max).
+        $g_tScene[$SCENE_PROF_HP_MAX] = Int($g_tScene[$SCENE_PROF_HP_MAX]) + Int($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_VALUE])
+    EndIf
+EndFunc
+
 ; === Etat des choix =========================================================
 
 Func SkillChoice_HasPending()
@@ -357,6 +400,9 @@ Func SkillChoice_HandleClick($iMouseX, $iMouseY)
                 ExitLoop
             EndIf
             $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_CHOSEN] = Int(Number($aProposals[$i]))
+            If $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_TYPE] = $SKILL_CHOICE_TYPE_PASSIVE Then
+                SkillChoice_ApplyImmediatePassiveEffect(Int(Number($aProposals[$i])))
+            EndIf
 
             Local $iNextPending = SkillChoice_GetFirstPendingIndex()
             If $iNextPending >= 0 Then

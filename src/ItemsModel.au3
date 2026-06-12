@@ -108,5 +108,30 @@ Func Items_GetDrinkHealAmountByDrinkType($iDrinkType)
     If $iItemId < $PROF_DRINK_TYPE_GLASS Or $iItemId > $PROF_DRINK_TYPE_JERRICAN Then
         $iItemId = $PROF_DRINK_TYPE_GLASS
     EndIf
-    Return Int(Items_GetValueById($iItemId, $ITEM_DEF_HEAL_BASE, 0))
+
+    ; Boost des objets de soin (passif heal_item_boost_pct), en % cumulés.
+    Local $iHeal = Int(Items_GetValueById($iItemId, $ITEM_DEF_HEAL_BASE, 0))
+    Local $iBoostPct = SkillChoice_GetPassiveTotal("heal_item_boost_pct")
+    If $iHeal > 0 And $iBoostPct > 0 Then
+        $iHeal = Int(($iHeal * (100 + $iBoostPct)) / 100)
+    EndIf
+    Return $iHeal
+EndFunc
+
+; Prix d'achat effectif d'un objet : cost_1 réduit par le passif
+; buy_price_discount_pct (% cumulés), avec un minimum de 1.
+Func Items_GetBuyCostById($iItemId)
+    Local $iCost = Int(Items_GetValueById($iItemId, $ITEM_DEF_COST_1, 0))
+    If $iCost <= 0 Then
+        Return $iCost
+    EndIf
+
+    Local $iDiscountPct = SkillChoice_GetPassiveTotal("buy_price_discount_pct")
+    If $iDiscountPct > 0 Then
+        $iCost = Int(($iCost * (100 - $iDiscountPct)) / 100)
+        If $iCost < 1 Then
+            $iCost = 1
+        EndIf
+    EndIf
+    Return $iCost
 EndFunc

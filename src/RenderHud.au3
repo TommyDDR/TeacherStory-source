@@ -743,7 +743,7 @@ Func Render_GetHudItemPopupBuyLine($iItemIndex)
     EndIf
 
     Local $iPack = Int(Items_GetValueById($iItemId, $ITEM_DEF_PACK_1, 0))
-    Local $iCost = Int(Items_GetValueById($iItemId, $ITEM_DEF_COST_1, 0))
+    Local $iCost = Items_GetBuyCostById($iItemId)
     If $iPack <= 0 Or $iCost <= 0 Then
         Return ""
     EndIf
