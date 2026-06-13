@@ -36,6 +36,14 @@ Global Enum _
         $OUT_UI_MISSION_OFFER_HIT_Y, _
         $OUT_UI_MISSION_OFFER_HIT_W, _
         $OUT_UI_MISSION_OFFER_HIT_H
+Global Enum _
+        $OUT_UI_MISSION_PSY_HIT_X = 0, _
+        $OUT_UI_MISSION_PSY_HIT_Y, _
+        $OUT_UI_MISSION_PSY_HIT_W, _
+        $OUT_UI_MISSION_PSY_HIT_H, _
+        $OUT_UI_MISSION_PSY_HIT_COST, _
+        $OUT_UI_MISSION_PSY_HIT_ENABLED, _
+        $OUT_UI_MISSION_PSY_HIT_FIELDS
 Global Const $OUT_UI_MISSION_OFFER_BASE_H = 54
 Global Const $OUT_UI_MISSION_OFFER_ROW_H = 20
 Global Const $OUT_UI_MISSION_OFFER_HEADER_TEXT_H = 13
@@ -100,6 +108,7 @@ Global $g_iOutUiXpRectW = 0
 Global $g_iOutUiXpRectH = 0
 Global $g_aOutUiCaches[$OUT_UI_CACHE_MAX][$OUT_UI_CACHE_FIELD_MAX]
 Global $g_aOutUiMissionOfferHitRects[0][4]
+Global $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
 Global $g_aOutUiMissionCharacterHoverRects[0][9]
 Global $g_iOutUiHoveredMissionCharacter = -1
 Global $g_iOutUiMissionChoiceScrollY = 0
@@ -321,6 +330,7 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
     Switch $iCacheIndex
         Case $OUT_UI_CACHE_FIXED
             ReDim $g_aOutUiMissionOfferHitRects[0][4]
+            ReDim $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
             RenderOutGameUi_DrawBackground($hCacheGraphics)
             RenderOutGameUi_DrawPaper($hCacheGraphics)
             RenderOutGameUi_DrawFrame($hCacheGraphics)
@@ -336,6 +346,7 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
             RenderOutGameUi_DrawSendStudentButton($hCacheGraphics)
         Case $OUT_UI_CACHE_MISSION_CHOICE
             ReDim $g_aOutUiMissionOfferHitRects[0][4]
+            ReDim $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
             RenderOutGameUi_DrawBackground($hCacheGraphics)
             RenderOutGameUi_ClampMissionChoiceScroll()
             RenderOutGameUi_DrawMissionChoicePage($hCacheGraphics)
@@ -906,6 +917,7 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     _GDIPlus_BitmapDispose($hPageBitmap)
 
     RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
+    RenderOutGameUi_OffsetMissionPsyHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
 EndFunc
@@ -1081,6 +1093,18 @@ Func RenderOutGameUi_OffsetMissionOfferHitRects($iOffsetY)
     Next
 EndFunc
 
+Func RenderOutGameUi_OffsetMissionPsyHitRects($iOffsetY)
+    For $iOffer = 0 To UBound($g_aOutUiMissionPsyHitRects) - 1
+        Local $iH = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_H]
+        If $iH <= 0 Then ContinueLoop
+        Local $iY = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_Y] + $iOffsetY
+        Local $iVisibleY = ($iY < 0 ? 0 : $iY)
+        Local $iVisibleBottom = (($iY + $iH) > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] ? $g_tEngine[$ENGINE_LOGICAL_HEIGHT] : ($iY + $iH))
+        $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_Y] = $iVisibleY
+        $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_H] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
+    Next
+EndFunc
+
 Func RenderOutGameUi_OffsetMissionCharacterHoverRects($iOffsetY)
     For $i = 0 To UBound($g_aOutUiMissionCharacterHoverRects) - 1
         Local $iY = Int($g_aOutUiMissionCharacterHoverRects[$i][4]) + $iOffsetY
@@ -1104,6 +1128,7 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     Local $iW = $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2)
 
     ReDim $g_aOutUiMissionOfferHitRects[$iOfferCount][4]
+    ReDim $g_aOutUiMissionPsyHitRects[$iOfferCount][$OUT_UI_MISSION_PSY_HIT_FIELDS]
     ReDim $g_aOutUiMissionCharacterHoverRects[0][9]
     RenderOutGameUi_ClampMissionChoiceScroll()
 
@@ -1161,7 +1186,14 @@ EndFunc
 
 Func RenderOutGameUi_GetMissionOfferCardHeight($iOfferIndex)
     Local $iStudentRows = RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
-    Return $OUT_UI_MISSION_OFFER_BASE_H + (($iStudentRows + 1) * $OUT_UI_MISSION_OFFER_ROW_H) + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP * 2 + $OUT_UI_MISSION_OFFER_COUNT_BAR_H
+    Local $iHeight = $OUT_UI_MISSION_OFFER_BASE_H + (($iStudentRows + 1) * $OUT_UI_MISSION_OFFER_ROW_H) + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP * 2 + $OUT_UI_MISSION_OFFER_COUNT_BAR_H
+    ; Tout révélé (passif ou Dossiers du psy payés) : pas de barre, on récupère sa
+    ; hauteur en laissant une seule marge basse (le min de 5 élèves garde la carte
+    ; assez haute pour la colonne de droite).
+    If Mission_GetOfferHiddenRowCount($iOfferIndex) <= 0 Then
+        $iHeight -= ($OUT_UI_MISSION_OFFER_COUNT_BAR_GAP + $OUT_UI_MISSION_OFFER_COUNT_BAR_H)
+    EndIf
+    Return $iHeight
 EndFunc
 
 Func RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
@@ -1276,24 +1308,49 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         $iTextY += $OUT_UI_MISSION_OFFER_ROW_H
     Next
 
-    Local $iStudentCountBarY = $iTextY + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP
-    RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, 0xFF085663)
-    Local $sPsyLabel = "Dossiers du psy :"
-    Local $sPsyCount = String($iStudentRows * 2)
-    Local $iPsyLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyLabel, 8, False)
-    Local $iPsyCountW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyCount, 8, True)
-    Local $iPsyIconW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
-    Local $iPsyIconH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
-    Local $iPsyGap = 4
-    Local $iPsyBlockW = $iPsyLabelW + $iPsyGap + $iPsyCountW + $iPsyGap + $iPsyIconW
-    Local $iPsyBlockX = $iStudentsX + Int(($iStudentsW - $iPsyBlockW) / 2)
-    Local $iPsyTextY = $iStudentCountBarY + Int(($OUT_UI_MISSION_OFFER_COUNT_BAR_H - 12) / 2)
-    Local $iPsyIconY = $iStudentCountBarY + Int(($OUT_UI_MISSION_OFFER_COUNT_BAR_H - $iPsyIconH) / 2)
-    RenderOutGameUi_DrawText($hGraphics, $sPsyLabel, $iPsyBlockX, $iPsyTextY, 8, 0xFFFFFFFF, False, $iPsyLabelW + 2, 12)
-    $iPsyBlockX += $iPsyLabelW + $iPsyGap
-    RenderOutGameUi_DrawText($hGraphics, $sPsyCount, $iPsyBlockX, $iPsyTextY, 8, 0xFFEF6F32, True, $iPsyCountW + 2, 12)
-    $iPsyBlockX += $iPsyCountW + $iPsyGap
-    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_PIG_XS, $iPsyBlockX, $iPsyIconY, 1)
+    ; Barre « Dossiers du psy » : payer (lignes masquées × 2) pour tout révéler.
+    ; Si plus aucune ligne n'est masquée (passif ou déjà payé), pas de barre.
+    Local $iHiddenRows = 0
+    For $iR = 0 To UBound($aRevealed) - 1
+        If Not $aRevealed[$iR] Then $iHiddenRows += 1
+    Next
+    If $iHiddenRows > 0 Then
+        Local $iPsyCost = $iHiddenRows * 2
+        Local $bPsyAffordable = (Int($g_tScene[$SCENE_PROF_BUDGET]) >= $iPsyCost)
+        Local $iStudentCountBarY = $iTextY + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP
+        ; Budget insuffisant : barre grisée, non cliquable.
+        Local $iPsyBarColor = ($bPsyAffordable ? 0xFF085663 : 0xFF8A9499)
+        Local $iPsyLabelColor = ($bPsyAffordable ? 0xFFFFFFFF : 0xFFD8DDDE)
+        Local $iPsyCountColor = ($bPsyAffordable ? 0xFFEF6F32 : 0xFFD8DDDE)
+        RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, $iPsyBarColor)
+        Local $sPsyLabel = "Dossiers du psy :"
+        Local $sPsyCount = String($iPsyCost)
+        Local $iPsyLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyLabel, 8, False)
+        Local $iPsyCountW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyCount, 8, True)
+        Local $iPsyIconW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
+        Local $iPsyIconH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
+        Local $iPsyGap = 4
+        Local $iPsyBlockW = $iPsyLabelW + $iPsyGap + $iPsyCountW + $iPsyGap + $iPsyIconW
+        Local $iPsyBlockX = $iStudentsX + Int(($iStudentsW - $iPsyBlockW) / 2)
+        Local $iPsyTextY = $iStudentCountBarY + Int(($OUT_UI_MISSION_OFFER_COUNT_BAR_H - 12) / 2)
+        Local $iPsyIconY = $iStudentCountBarY + Int(($OUT_UI_MISSION_OFFER_COUNT_BAR_H - $iPsyIconH) / 2)
+        RenderOutGameUi_DrawText($hGraphics, $sPsyLabel, $iPsyBlockX, $iPsyTextY, 8, $iPsyLabelColor, False, $iPsyLabelW + 2, 12)
+        $iPsyBlockX += $iPsyLabelW + $iPsyGap
+        RenderOutGameUi_DrawText($hGraphics, $sPsyCount, $iPsyBlockX, $iPsyTextY, 8, $iPsyCountColor, True, $iPsyCountW + 2, 12)
+        $iPsyBlockX += $iPsyCountW + $iPsyGap
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_PIG_XS, $iPsyBlockX, $iPsyIconY, 1)
+
+        ; Hit-rect de la barre : enregistrée même grisée pour absorber le clic
+        ; (sinon il accepterait la mission via le hit-rect de la carte entière).
+        If $iOfferIndex >= 0 And $iOfferIndex < UBound($g_aOutUiMissionPsyHitRects) Then
+            $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_X] = $iStudentsX
+            $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_Y] = $iStudentCountBarY
+            $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_W] = $iStudentsW
+            $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_H] = $OUT_UI_MISSION_OFFER_COUNT_BAR_H
+            $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_COST] = $iPsyCost
+            $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_ENABLED] = ($bPsyAffordable ? 1 : 0)
+        EndIf
+    EndIf
 
     Local $iObjectiveBoxY = $iContentY + 5
     Local $iObjectiveTextY = $iObjectiveBoxY + 13
@@ -1363,6 +1420,23 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
+    ; Bouton « Dossiers du psy » : testé avant l'acceptation, car le hit-rect de la
+    ; carte entière accepterait sinon la mission. Un clic dans la barre est toujours
+    ; absorbé (même grisée) ; il ne déclenche le paiement que si elle est active.
+    For $iOffer = 0 To UBound($g_aOutUiMissionPsyHitRects) - 1
+        Local $iPsyH = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_H]
+        If $iPsyH <= 0 Then ContinueLoop
+        Local $iPsyX = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_X]
+        Local $iPsyY = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_Y]
+        Local $iPsyW = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_W]
+        If $iMouseX >= $iPsyX And $iMouseX <= ($iPsyX + $iPsyW) And $iMouseY >= $iPsyY And $iMouseY <= ($iPsyY + $iPsyH) Then
+            If Int($g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_ENABLED]) <> 0 Then
+                RenderOutGameUi_BuyMissionOfferPsy($iOffer)
+            EndIf
+            Return True
+        EndIf
+    Next
+
     For $iOffer = 0 To UBound($g_aOutUiMissionOfferHitRects) - 1
         Local $iX = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_X]
         Local $iY = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y]
@@ -1386,6 +1460,27 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
     Next
 
     Return True
+EndFunc
+
+; Achat « Dossiers du psy » : débite le budget, marque l'offre révélée et sauvegarde.
+; Le cache de la carte se reconstruit seul (la clé inclut $MISSION_PSY_UNLOCKED).
+Func RenderOutGameUi_BuyMissionOfferPsy($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return
+    EndIf
+    Local $iCost = Mission_GetOfferPsyCost($iOfferIndex)
+    If $iCost <= 0 Then
+        Return
+    EndIf
+    If Int($g_tScene[$SCENE_PROF_BUDGET]) < $iCost Then
+        Return
+    EndIf
+
+    $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) - $iCost
+    $g_aMissionOffers[$iOfferIndex][$MISSION_PSY_UNLOCKED] = 1
+    Mission_SetOffersDirty(True)
+    Save_SaveGame()
+    Hud_SyncDisplayedResources()
 EndFunc
 
 Func RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta)

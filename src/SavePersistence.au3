@@ -258,7 +258,7 @@ Func Save_LoadMissionOffers()
 
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT id, offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count FROM mission_offers ORDER BY offer_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count, psy_unlocked FROM mission_offers ORDER BY offer_index", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -275,6 +275,7 @@ Func Save_LoadMissionOffers()
         $g_aMissionOffers[$iCount][$MISSION_STATUS] = ""
         $g_aMissionOffers[$iCount][$MISSION_CURRENT_ROUND] = 0
         $g_aMissionOffers[$iCount][$MISSION_STUDENT_COUNT] = Int(Number($aRow[8]))
+        $g_aMissionOffers[$iCount][$MISSION_PSY_UNLOCKED] = Int(Number($aRow[9]))
         Save_LoadMissionOfferObjective($iCount, Int($aRow[0]))
         $iCount += 1
     WEnd
@@ -442,10 +443,10 @@ Func Save_SaveMissionOffers()
     Save_ClearMissionOffers()
     For $iOffer = 0 To UBound($g_aMissionOffers) - 1
         Mission_NormalizeOffer($iOffer)
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offers (offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count) VALUES (" & _
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offers (offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count, psy_unlocked) VALUES (" & _
                 Int($iOffer) & ", " & Save_Quote($g_aMissionOffers[$iOffer][$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_aMissionOffers[$iOffer][$MISSION_CLASS_LETTER]) & ", " & _
                 Int($g_aMissionOffers[$iOffer][$MISSION_COURSE_TYPE]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_XP_REWARD]) & ", " & _
-                Int($g_aMissionOffers[$iOffer][$MISSION_MAX_ROUNDS]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_DIFFICULTY]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_STUDENT_COUNT]) & ")")
+                Int($g_aMissionOffers[$iOffer][$MISSION_MAX_ROUNDS]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_DIFFICULTY]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_STUDENT_COUNT]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_PSY_UNLOCKED]) & ")")
         Local $iOfferId = Save_GetLastInsertId()
         $g_aMissionOffers[$iOffer][$MISSION_ID] = $iOfferId
         _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offer_objectives (offer_id, min_grade, required_student_count) VALUES (" & _

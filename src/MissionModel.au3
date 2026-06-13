@@ -30,6 +30,7 @@ Global Enum _
     $MISSION_CURRENT_ROUND, _
     $MISSION_STUDENT_COUNT, _
     $MISSION_COURSES_ELAPSED, _
+    $MISSION_PSY_UNLOCKED, _
     $MISSION_MAX
 
 Global Enum _
@@ -68,6 +69,7 @@ Func Mission_Reset()
     $g_tMission[$MISSION_CURRENT_ROUND] = 0
     $g_tMission[$MISSION_STUDENT_COUNT] = 0
     $g_tMission[$MISSION_COURSES_ELAPSED] = 0
+    $g_tMission[$MISSION_PSY_UNLOCKED] = 0
     ReDim $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
     ReDim $g_aMissionDefeatedCourseCells[0]
 EndFunc
@@ -170,6 +172,7 @@ Func Mission_FillDefaultOffer($iOfferIndex)
     $g_aMissionOffers[$iOfferIndex][$MISSION_STATUS] = ""
     $g_aMissionOffers[$iOfferIndex][$MISSION_CURRENT_ROUND] = 0
     $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = 0
+    $g_aMissionOffers[$iOfferIndex][$MISSION_PSY_UNLOCKED] = 0
     Mission_NormalizeOffer($iOfferIndex)
     Mission_GenerateOfferStudents($iOfferIndex)
 EndFunc
@@ -192,7 +195,9 @@ Func Mission_BuildOfferRevealedFlags($iOfferIndex, ByRef $aRevealed)
     EndIf
 
     ReDim $aRevealed[$iStudentCount]
-    Local $bRevealAll = SkillChoice_HasPassiveUnlimited("reveal_students")
+    ; L'offre payée aux « Dossiers du psy » révèle tout le monde, comme le passif niv 4.
+    Local $bPsyUnlocked = ($iOfferIndex >= 0 And $iOfferIndex < UBound($g_aMissionOffers) And Int($g_aMissionOffers[$iOfferIndex][$MISSION_PSY_UNLOCKED]) <> 0)
+    Local $bRevealAll = $bPsyUnlocked Or SkillChoice_HasPassiveUnlimited("reveal_students")
     Local $iQuota = SkillChoice_GetPassiveTotal("reveal_students")
     If $bRevealAll Or $iQuota >= $iStudentCount Then
         For $i = 0 To $iStudentCount - 1
@@ -234,6 +239,23 @@ Func Mission_BuildOfferRevealedFlags($iOfferIndex, ByRef $aRevealed)
         $aOrder[$iPick] = $aOrder[$iRemaining - 1]
         $iRemaining -= 1
     Next
+EndFunc
+
+; Nombre de lignes (élèves) encore masquées dans l'offre (ni révélées par le
+; passif reveal_students ni par un paiement des Dossiers du psy).
+Func Mission_GetOfferHiddenRowCount($iOfferIndex)
+    Local $aRevealed[0]
+    Mission_BuildOfferRevealedFlags($iOfferIndex, $aRevealed)
+    Local $iHidden = 0
+    For $i = 0 To UBound($aRevealed) - 1
+        If Not $aRevealed[$i] Then $iHidden += 1
+    Next
+    Return $iHidden
+EndFunc
+
+; Coût en budget pour révéler toutes les lignes masquées de l'offre (2 par ligne).
+Func Mission_GetOfferPsyCost($iOfferIndex)
+    Return Mission_GetOfferHiddenRowCount($iOfferIndex) * 2
 EndFunc
 
 Func Mission_GetMaxOfferStudentCapacity()

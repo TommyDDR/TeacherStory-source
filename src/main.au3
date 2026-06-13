@@ -1156,6 +1156,7 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_GRADE] = 1
     $tState[$SCENE_PROF_XP] = 0
     $tState[$SCENE_PROF_MONEY_SPENT] = 0
+    $tState[$SCENE_PROF_BUDGET] = 100
     $tState[$SCENE_PROF_SKILL_COUNT] = 3
     $tState[$SCENE_PROF_HP] = $TEACHER_BASE_SELF_CONTROL_MAX
     $tState[$SCENE_PROF_HP_MAX] = $TEACHER_BASE_SELF_CONTROL_MAX

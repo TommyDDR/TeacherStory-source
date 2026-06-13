@@ -145,6 +145,7 @@ Func Save_EnsureSchema()
             "max_rounds INTEGER NOT NULL, " & _
             "difficulty INTEGER NOT NULL, " & _
             "student_count INTEGER NOT NULL DEFAULT 0, " & _
+            "psy_unlocked INTEGER NOT NULL DEFAULT 0, " & _
             "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
             "FOREIGN KEY(course_type) REFERENCES course_types(id))")
     _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS idx_mission_offers_offer_index ON mission_offers(offer_index)")
