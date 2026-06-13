@@ -2,7 +2,7 @@
 #include <GDIPlus.au3>
 
 Global Const $OUT_UI_CONTENT_Y = 14
-Global Const $OUT_UI_PAPER_MARGIN_TOP = 50
+Global Const $OUT_UI_PAPER_MARGIN_TOP = 50 + $OUT_UI_TOPBAR_RESERVED_H
 Global Const $OUT_UI_LEFT_W = 230
 Global Const $OUT_UI_MID_RIGHT_W = 250
 Global Const $OUT_UI_FRAME_GAME_OFFSET_X = 17
@@ -54,6 +54,19 @@ Global Const $OUT_UI_MISSION_CHOICE_CARD_GAP = 10
 Global Const $OUT_UI_MISSION_CHOICE_SCROLL_STEP = 24
 Global Const $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD = 4
 Global Const $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL = 50
+; Bandeau de menu superieur (issue #247) : logo + 4 icones rondes + budget,
+; rendu sur tous les ecrans en overlay transparent. Tous les elements sont
+; dessines a leur taille native, espaces de $OUT_UI_TOPBAR_GAP et le groupe
+; entier est centre horizontalement par rapport a l'ecran.
+Global Const $OUT_UI_TOPBAR_GAP = 20
+Global Const $OUT_UI_TOPBAR_LABEL_H = 14
+Global Const $OUT_UI_TOPBAR_ICON_COUNT = 4
+; Index d'affichage gauche->droite : 0=Jouer, 1=Chez soi, 2=Classement, 3=Forums
+Global Enum _
+    $OUT_UI_TOPBAR_JOUER = 0, _
+    $OUT_UI_TOPBAR_CHEZ_SOI, _
+    $OUT_UI_TOPBAR_CLASSEMENT, _
+    $OUT_UI_TOPBAR_FORUMS
 Global Enum _
     $OUT_UI_CACHE_FIXED = 0, _
     $OUT_UI_CACHE_TOP_STATUS, _
@@ -64,6 +77,7 @@ Global Enum _
     $OUT_UI_CACHE_MISSION_CHOICE, _
     $OUT_UI_CACHE_MISSION_END, _
     $OUT_UI_CACHE_SKILL_CHOICE, _
+    $OUT_UI_CACHE_TOPBAR, _
     $OUT_UI_CACHE_MAX
 
 Global Enum _
@@ -92,6 +106,10 @@ Global $g_iOutUiMissionChoiceScrollY = 0
 Global $g_iOutUiMissionChoiceMaxScrollY = 0
 Global $g_iOutUiTimelineScrollPx = 0
 Global $g_iOutUiTimelineLastCenteredCell = -1
+Global $g_iOutUiTopBarHoverIcon = -1
+; Hit-rects des 4 icones du bandeau (x, y, w, h), recalcules a chaque dessin
+; car la position du groupe centre depend de la largeur du montant de budget.
+Global $g_aOutUiTopBarIconRects[$OUT_UI_TOPBAR_ICON_COUNT][4]
 Global $g_sOutUiDrawKey = ""
 
 Func RenderOutGameUi_UpdateLayout()
@@ -130,6 +148,7 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     If Mission_ShouldChooseOffer() Then
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_CHOICE, RenderOutGameUi_BuildMissionChoiceCacheKey(), True)
         RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
+        RenderOutGameUi_DrawTopBarCached()
         $g_sOutUiDrawKey = $sDrawKey
         Return True
     EndIf
@@ -142,6 +161,7 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SEND_STUDENT, RenderOutGameUi_BuildSendStudentCacheKey())
     RenderOutGameUi_DrawBottomButtons($hGraphics)
     RenderOutGameUi_DrawXpPopup($hGraphics)
+    RenderOutGameUi_DrawTopBarCached()
     $g_sOutUiDrawKey = $sDrawKey
     Return True
 EndFunc
@@ -323,6 +343,8 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
             MissionEnd_Draw($hCacheGraphics)
         Case $OUT_UI_CACHE_SKILL_CHOICE
             SkillChoice_Draw($hCacheGraphics)
+        Case $OUT_UI_CACHE_TOPBAR
+            RenderOutGameUi_DrawTopBar($hCacheGraphics)
     EndSwitch
 
     $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY] = $sKey
@@ -334,7 +356,8 @@ Func RenderOutGameUi_BuildCacheKey()
     EndIf
     Return RenderOutGameUi_BuildFixedCacheKey() & "|" & RenderOutGameUi_BuildTopStatusCacheKey() & "|" & _
             RenderOutGameUi_BuildTimelineCacheKey() & "|" & RenderOutGameUi_BuildObjectivesCacheKey() & "|" & _
-            RenderOutGameUi_BuildClassListCacheKey() & "|" & RenderOutGameUi_BuildSendStudentCacheKey() & "|xp-hover:" & Int($g_iOutUiHoveredXp)
+            RenderOutGameUi_BuildClassListCacheKey() & "|" & RenderOutGameUi_BuildSendStudentCacheKey() & "|xp-hover:" & Int($g_iOutUiHoveredXp) & _
+            "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET])
 EndFunc
 
 Func RenderOutGameUi_DrawGameView()
@@ -885,31 +908,166 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
-    RenderOutGameUi_DrawBudgetIndicator($hGraphics)
 EndFunc
 
-; Indicateur de budget de James (cochon + montant + pièce), en overlay fixe en
-; haut à droite. Le budget est stocké dans $g_tScene[$SCENE_PROF_BUDGET].
-; Brique de base pour le futur bandeau de menu (issue #247) et le bouton payant
-; des dossiers du psy (issue #246).
-Func RenderOutGameUi_DrawBudgetIndicator($hGraphics)
-    Local $iPigW = 63
-    Local $iPigH = 70
-    Local $iMargin = 12
-    Local $iPigX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPigW - $iMargin
-    Local $iPigY = 8
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_COCHON], $iPigX, $iPigY, $iPigW, $iPigH)
+; Retourne l'index de l'icone de menu sous le curseur (0..3), ou -1 si aucune.
+; S'appuie sur les hit-rects calcules lors du dernier dessin du bandeau.
+Func RenderOutGameUi_GetTopBarIconAt($iMouseX, $iMouseY)
+    For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
+        Local $iX = Int($g_aOutUiTopBarIconRects[$i][0])
+        Local $iY = Int($g_aOutUiTopBarIconRects[$i][1])
+        Local $iW = Int($g_aOutUiTopBarIconRects[$i][2])
+        Local $iH = Int($g_aOutUiTopBarIconRects[$i][3])
+        If $iW <= 0 Or $iH <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
 
-    Local $sAmount = String(Int($g_tScene[$SCENE_PROF_BUDGET]))
-    Local $iAmountW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sAmount, 11, True)
+; Met a jour l'icone du bandeau survolee. Appele globalement (tous ecrans).
+Func RenderOutGameUi_UpdateTopBarHover($iMouseX, $iMouseY)
+    $g_iOutUiTopBarHoverIcon = RenderOutGameUi_GetTopBarIconAt($iMouseX, $iMouseY)
+EndFunc
+
+; Gere un clic sur le bandeau. Retourne True si le clic est consomme.
+Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
+    Local $iIcon = RenderOutGameUi_GetTopBarIconAt($iMouseX, $iMouseY)
+    If $iIcon < 0 Then
+        Return False
+    EndIf
+    Switch $iIcon
+        Case $OUT_UI_TOPBAR_JOUER
+            ; Acces au jeu : si aucune mission active ni offre en attente, on
+            ; (re)genere des offres pour ouvrir l'ecran de selection de mission.
+            If Not Mission_HasActive() And Not Mission_HasOffers() Then
+                Mission_GenerateDefaultOffers()
+                Save_SaveMissionOffers()
+                Render_InvalidateAllCaches()
+            EndIf
+        Case $OUT_UI_TOPBAR_CHEZ_SOI, $OUT_UI_TOPBAR_CLASSEMENT, $OUT_UI_TOPBAR_FORUMS
+            ; Inactifs pour l'instant : « Chez soi » est traite dans l'issue #249,
+            ; « Classement » / « Forums » n'ont pas encore d'ecran cible.
+    EndSwitch
+    Return True
+EndFunc
+
+; Clé de cache du bandeau : invalidée par l'icone survolee et le montant du
+; budget (les seuls etats qui changent son rendu).
+Func RenderOutGameUi_BuildTopBarCacheKey()
+    Return "topbar|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
+            Int($g_iOutUiTopBarHoverIcon) & "|" & Int($g_tScene[$SCENE_PROF_BUDGET])
+EndFunc
+
+; Compose le bandeau depuis son layer en cache. Le layer fait la taille de
+; l'ecran (infra de cache partagee) mais le bandeau ne remplit que la bande
+; reservee en haut : on ne blit donc que ces $OUT_UI_PAPER_MARGIN_TOP lignes,
+; au lieu d'alpha-composer ~77% de pixels transparents chaque frame sur les
+; ecrans qui se redessinent en continu (selection de mission, modaux).
+Func RenderOutGameUi_DrawTopBarCached()
+    If Not RenderOutGameUi_EnsureCache($OUT_UI_CACHE_TOPBAR) Then
+        Return
+    EndIf
+
+    Local $sKey = RenderOutGameUi_BuildTopBarCacheKey()
+    If $sKey <> String($g_aOutUiCaches[$OUT_UI_CACHE_TOPBAR][$OUT_UI_CACHE_KEY]) Then
+        RenderOutGameUi_RebuildCache($OUT_UI_CACHE_TOPBAR, $sKey)
+    EndIf
+
+    If $g_aOutUiCaches[$OUT_UI_CACHE_TOPBAR][$OUT_UI_CACHE_BITMAP] = 0 Then
+        Return
+    EndIf
+
+    Local $iBandH = $OUT_UI_PAPER_MARGIN_TOP
+    If $iBandH > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iBandH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aOutUiCaches[$OUT_UI_CACHE_TOPBAR][$OUT_UI_CACHE_BITMAP], _
+            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $iBandH, _
+            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $iBandH)
+EndFunc
+
+; Bandeau de menu superieur (issue #247) : logo « Teacher Story », 4 icones
+; rondes de navigation et indicateur de budget (cochon + montant + piece).
+; Tous les elements sont a leur taille native, espaces de $OUT_UI_TOPBAR_GAP,
+; et le groupe entier est centre horizontalement. Fond transparent.
+Func RenderOutGameUi_DrawTopBar($hGraphics)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    ; L'ordre d'affichage (Jouer/Chez soi/Classement/Forums) ne suit pas l'ordre
+    ; des colonnes du sprite : on mappe chaque entree vers sa vraie colonne.
+    Local $aSpriteCol[$OUT_UI_TOPBAR_ICON_COUNT] = [3, 0, 1, 2]
+    Local $aLabels[$OUT_UI_TOPBAR_ICON_COUNT] = ["Jouer", "Chez soi", "Classement", "Forums"]
+    Local $aColors[$OUT_UI_TOPBAR_ICON_COUNT] = [0xFF7DB23F, 0xFFE8862E, 0xFFDB7CB0, 0xFF4FA8DB]
+
+    Local $iLogoW = Render_GetAssetWidth($ASSET_WWW_LOGO)
+    Local $iLogoH = Render_GetAssetHeight($ASSET_WWW_LOGO)
+    Local $iCellW = Int(Render_GetAssetWidth($ASSET_WWW_MENU) / 4)
+    Local $iCellH = Int(Render_GetAssetHeight($ASSET_WWW_MENU) / 2)
+    Local $iPigW = Render_GetAssetWidth($ASSET_WWW_COCHON)
+    Local $iPigH = Render_GetAssetHeight($ASSET_WWW_COCHON)
     Local $iCoinW = Render_GetAssetWidth($ASSET_WWW_COIN)
     Local $iCoinH = Render_GetAssetHeight($ASSET_WWW_COIN)
-    Local $iGap = 3
-    Local $iBlockW = $iAmountW + $iGap + $iCoinW
-    Local $iBlockX = $iPigX + Int(($iPigW - $iBlockW) / 2)
-    Local $iBlockY = $iPigY + $iPigH + 1
-    RenderOutGameUi_DrawText($hGraphics, $sAmount, $iBlockX, $iBlockY, 11, 0xFFEF6F32, True, $iAmountW + 4, 16)
-    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iBlockX + $iAmountW + $iGap, $iBlockY + Int((16 - $iCoinH) / 2), 1)
+    Local $sAmount = String(Int($g_tScene[$SCENE_PROF_BUDGET]))
+    Local $iAmountW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sAmount, 12, True)
+
+    ; Largeur totale du groupe : 6 elements (logo, 4 icones, cochon) separes par
+    ; 5 espaces. Le montant + piece forment un bloc centre SOUS le cochon, ils
+    ; n'entrent donc pas dans la largeur de la rangee.
+    Local $iTotalW = $iLogoW + ($iCellW * $OUT_UI_TOPBAR_ICON_COUNT) + $iPigW + ($OUT_UI_TOPBAR_GAP * 5)
+
+    ; Hauteur de la bande = element le plus haut, pour centrer verticalement.
+    Local $iBandH = $iLogoH
+    Local $iIconUnitH = $iCellH + 2 + $OUT_UI_TOPBAR_LABEL_H
+    If $iIconUnitH > $iBandH Then $iBandH = $iIconUnitH
+    If $iPigH > $iBandH Then $iBandH = $iPigH
+    Local $iCenterY = Int($iBandH / 2)
+
+    Local $iX = Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTotalW) / 2)
+
+    ; Logo
+    If $g_aAssets[$ASSET_WWW_LOGO] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_LOGO], $iX, $iCenterY - Int($iLogoH / 2), $iLogoW, $iLogoH)
+    EndIf
+    $iX += $iLogoW + $OUT_UI_TOPBAR_GAP
+
+    ; 4 icones rondes (taille native), avec etat hover (ligne 2 du sprite) et
+    ; label colore dessous. On memorise le hit-rect de chaque icone.
+    Local $iIconTop = $iCenterY - Int($iCellH / 2)
+    For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
+        Local $iRow = ($g_iOutUiTopBarHoverIcon = $i) ? 1 : 0
+        If $g_aAssets[$ASSET_WWW_MENU] <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_WWW_MENU], _
+                    $aSpriteCol[$i] * $iCellW, $iRow * $iCellH, $iCellW, $iCellH, _
+                    $iX, $iIconTop, $iCellW, $iCellH)
+        EndIf
+        Local $iLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $aLabels[$i], 8, True)
+        RenderOutGameUi_DrawText($hGraphics, $aLabels[$i], $iX + Int(($iCellW - $iLabelW) / 2), $iIconTop + $iCellH + 2, _
+                8, $aColors[$i], True, $iLabelW + 6, $OUT_UI_TOPBAR_LABEL_H)
+
+        $g_aOutUiTopBarIconRects[$i][0] = $iX
+        $g_aOutUiTopBarIconRects[$i][1] = $iIconTop
+        $g_aOutUiTopBarIconRects[$i][2] = $iCellW
+        $g_aOutUiTopBarIconRects[$i][3] = $iCellH
+        $iX += $iCellW + $OUT_UI_TOPBAR_GAP
+    Next
+
+    ; Indicateur de budget : image du cochon (taille native), avec le bloc
+    ; "montant + piece" centre horizontalement juste en dessous, comme les
+    ; labels sous les icones. Le coin.png est colle a droite du montant.
+    Local $iPigX = $iX
+    If $g_aAssets[$ASSET_WWW_COCHON] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_COCHON], $iPigX, $iCenterY - Int($iPigH / 2), $iPigW, $iPigH)
+    EndIf
+    Local $iCoinGap = 3
+    Local $iBudgetBlockW = $iAmountW + $iCoinGap + $iCoinW
+    Local $iBudgetBlockX = $iPigX + Int(($iPigW - $iBudgetBlockW) / 2)
+    Local $iBudgetBlockY = $iCenterY + Int($iPigH / 2) + 2
+    RenderOutGameUi_DrawText($hGraphics, $sAmount, $iBudgetBlockX, $iBudgetBlockY, 12, 0xFFEF6F32, True, $iAmountW + 6, 18)
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iBudgetBlockX + $iAmountW + $iCoinGap, $iBudgetBlockY + Int((16 - $iCoinH) / 2), 1)
 EndFunc
 
 Func RenderOutGameUi_OffsetMissionOfferHitRects($iOffsetY)

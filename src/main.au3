@@ -24,6 +24,12 @@ Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
 Global Const $GAME_BASE_WIDTH = 1300
 Global Const $GAME_BASE_HEIGHT = 630
+; Hauteur reservee en haut de l'ecran pour le bandeau de menu (issue #247).
+; Tout le contenu du jeu (chrome, game view, ecrans modaux) est decale vers le
+; bas de cette valeur via $OUT_UI_PAPER_MARGIN_TOP, et la hauteur logique de la
+; fenetre est agrandie d'autant, afin que rien ne s'affiche sous le bandeau.
+; Cale pour degager le plus grand element du bandeau (logo 162px de haut).
+Global Const $OUT_UI_TOPBAR_RESERVED_H = 124
 Global Const $BG_COLOR = 0xFFA4B5C0
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
@@ -719,6 +725,8 @@ Global Enum _
     $ASSET_WWW_ICON_WHAT, _
     $ASSET_WWW_ICON_WHAT_FULL, _
     $ASSET_WWW_ICON_EVOLV_UP, _
+    $ASSET_WWW_LOGO, _
+    $ASSET_WWW_MENU, _
     $ASSET_MAX
 
 
@@ -1079,7 +1087,7 @@ Func Engine_CreateState()
     Local $tState[$ENGINE_MAX]
 
     $tState[$ENGINE_LOGICAL_WIDTH] = $GAME_BASE_WIDTH
-    $tState[$ENGINE_LOGICAL_HEIGHT] = $GAME_BASE_HEIGHT
+    $tState[$ENGINE_LOGICAL_HEIGHT] = $GAME_BASE_HEIGHT + $OUT_UI_TOPBAR_RESERVED_H
     $tState[$ENGINE_DISPLAY_SCALE] = $GAME_DEFAULT_SCALE
     $tState[$ENGINE_WINDOW_WIDTH] = $tState[$ENGINE_LOGICAL_WIDTH] * $tState[$ENGINE_DISPLAY_SCALE]
     $tState[$ENGINE_WINDOW_HEIGHT] = $tState[$ENGINE_LOGICAL_HEIGHT] * $tState[$ENGINE_DISPLAY_SCALE]
@@ -2621,6 +2629,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_ICON_WHAT] = Render_LoadImage("assets/images/www/icons/What.png")
     $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] = Render_LoadImage("assets/images/www/icons/WhatFull.png")
     $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] = Render_LoadImage("assets/images/www/icons/evolv_up.png")
+    $g_aAssets[$ASSET_WWW_LOGO] = Render_LoadImage("assets/images/www/logo.png")
+    $g_aAssets[$ASSET_WWW_MENU] = Render_LoadImage("assets/images/www/menu.png")
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
@@ -4717,6 +4727,15 @@ Func Input_Handle()
         Local $bRightPressed = ($bRightDown And Not $bMouseRightDown)
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = $bLeftDown
         $bMouseRightDown = $bRightDown
+
+        ; Bandeau de menu superieur (issue #247) : hover + clic geres globalement,
+        ; sur tous les ecrans, avant les autres handlers. La barre est en haut,
+        ; hors de la game-view, donc un clic dedans n'est jamais "in game view".
+        RenderOutGameUi_UpdateTopBarHover($iUiMouseX, $iUiMouseY)
+        If $bLeftPressed And RenderOutGameUi_HandleTopBarClick($iUiMouseX, $iUiMouseY) Then
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
 
         If _IsPressed("1B") Then
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -7138,6 +7157,7 @@ Func Render_Frame()
     If SkillChoice_IsActive() Then
         ; Ecran statique : meme strategie de couche en cache que le bilan.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SKILL_CHOICE, SkillChoice_BuildCacheKey(), True)
+        RenderOutGameUi_DrawTopBarCached()
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
@@ -7148,6 +7168,7 @@ Func Render_Frame()
         ; Ecran statique : pre-compose dans une couche en cache (blit SourceCopy)
         ; au lieu de re-tiler fond/papier et re-creer fonts/brushes a chaque frame.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_END, MissionEnd_BuildCacheKey(), True)
+        RenderOutGameUi_DrawTopBarCached()
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
