@@ -8,12 +8,15 @@ Func Save_LoadGame()
         Return False
     EndIf
 
+    ; Chargé en premier : les passifs influencent le reste du chargement
+    ; (turn_max via extra_turn, taille de main via extra_action_draw, ...).
+    SkillChoice_LoadFromDb()
+
     Local $bHasTeacher = Save_LoadTeacherState()
     Local $bHasClassroom = Save_LoadClassroomState()
     Save_LoadActiveMission()
     Save_LoadStudentActiveStates()
     Save_LoadTeacherActiveStates()
-    SkillChoice_LoadFromDb()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc
@@ -57,10 +60,11 @@ Func Save_LoadTeacherState()
     $g_tScene[$SCENE_PROF_DRINK_COUNT] = Number($aRow[14])
     $g_tScene[$SCENE_PROF_SPONGE_COUNT] = Number($aRow[15])
     $g_tScene[$SCENE_PROF_PILL_COUNT] = Number($aRow[16])
-    Save_ParseIntList($aRow[17], $g_aProfTurnSkills, 5, -1)
+    Save_ParseIntList($aRow[17], $g_aProfTurnSkills, UBound($g_aProfTurnSkills), -1)
     Save_ParseIntList($aRow[18], $g_aProfCollectibles, 8, 0)
     $g_sStaffRoomDeadline = String($aRow[19])
-    Save_ParseIntList($aRow[20], $g_aStaffRoomAssistantSlots, 2, -1)
+    ; Longueur variable : 2 assistants de base, +1 par niveau du passif extra_assistant.
+    Save_ParseFlexibleIntList($aRow[20], $g_aStaffRoomAssistantSlots, -1)
     $g_iStaffRoomSelectedAssistant = Int(Number($aRow[21]))
     $g_iCourseAssistantActive = Int(Number($aRow[22]))
     $g_iCourseAssistantRow = Int(Number($aRow[23]))

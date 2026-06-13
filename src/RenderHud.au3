@@ -336,7 +336,7 @@ Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
         EndIf
     Next
 
-    For $i = 0 To 1
+    For $i = 0 To Hud_GetActionSlotCount() - 1
         If Not Hud_IsSlotSelected($HUD_SLOT_ACTION, $i) Then
             Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iBottomRowX + (($i + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, Hud_GetSlotAsset($HUD_SLOT_ACTION, $i))
         EndIf

@@ -2795,10 +2795,17 @@ Func Skills_GetBaseHandSize()
         $iCount -= 1
     EndIf
     If $iCount < 1 Then
-        Return 1
+        $iCount = 1
+    ElseIf $iCount > Skills_GetPermanentHandSizeCap() Then
+        $iCount = Skills_GetPermanentHandSizeCap()
     EndIf
-    If $iCount > Skills_GetPermanentHandSizeCap() Then
-        Return Skills_GetPermanentHandSizeCap()
+
+    ; +1 skill tiré au hasard par tour et par niveau du passif extra_action_draw.
+    ; Le dernier slot du tableau reste réservé au bonus temporaire (more_choices).
+    $iCount += SkillChoice_GetPassiveTotal("extra_action_draw")
+    Local $iMaxSlots = UBound($g_aProfTurnSkills) - 1
+    If $iCount > $iMaxSlots Then
+        $iCount = $iMaxSlots
     EndIf
     Return $iCount
 EndFunc
@@ -2832,12 +2839,10 @@ Func Skills_HandleLockedPurchaseSlot()
     Return Skills_HandleAddActionsUnlock()
 EndFunc
 
+; Cap des slots permanents achetables (hors passif extra_action_draw et bonus
+; temporaire) : valeur historique, decorrelee de la taille du tableau.
 Func Skills_GetPermanentHandSizeCap()
-    Local $iCap = UBound($g_aProfTurnSkills) - 1
-    If $iCap < 1 Then
-        $iCap = 1
-    EndIf
-    Return $iCap
+    Return 4
 EndFunc
 
 Func Skills_GetCurrentHandSize()

@@ -135,8 +135,10 @@ Func Mission_CreateDefaultFromClass()
 EndFunc
 
 Func Mission_GenerateDefaultOffers($iOfferCount = 2)
+    ; +1 classe proposée par niveau du passif extra_class_choice (max +2).
+    $iOfferCount += SkillChoice_GetPassiveTotal("extra_class_choice")
     If $iOfferCount < 2 Then $iOfferCount = 2
-    If $iOfferCount > 3 Then $iOfferCount = 3
+    If $iOfferCount > 4 Then $iOfferCount = 4
 
     Local $iMaxStudentCount = Mission_GetMaxOfferStudentCapacity()
     ReDim $g_aMissionOffers[$iOfferCount][$MISSION_MAX]
@@ -170,6 +172,68 @@ Func Mission_FillDefaultOffer($iOfferIndex)
     $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = 0
     Mission_NormalizeOffer($iOfferIndex)
     Mission_GenerateOfferStudents($iOfferIndex)
+EndFunc
+
+; Remplit $aRevealed (un booléen par élève de l'offre) : le passif
+; reveal_students révèle caractère et note de N élèves tirés au hasard
+; (cumul 2, +3, +3 ; la valeur -1 du niv 4 révèle tout le monde).
+; Le tirage est pseudo-aléatoire mais déterministe (seed dérivée du contenu
+; de l'offre) pour rester stable entre frames et après sauvegarde/chargement.
+Func Mission_BuildOfferRevealedFlags($iOfferIndex, ByRef $aRevealed)
+    Local $iStudentCount = 0
+    If $iOfferIndex >= 0 And $iOfferIndex < UBound($g_aMissionOffers) Then
+        $iStudentCount = Int($g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
+        If $iStudentCount > UBound($g_aMissionOfferStudents, 2) Then
+            $iStudentCount = UBound($g_aMissionOfferStudents, 2)
+        EndIf
+        If $iStudentCount < 0 Then
+            $iStudentCount = 0
+        EndIf
+    EndIf
+
+    ReDim $aRevealed[$iStudentCount]
+    Local $bRevealAll = SkillChoice_HasPassiveUnlimited("reveal_students")
+    Local $iQuota = SkillChoice_GetPassiveTotal("reveal_students")
+    If $bRevealAll Or $iQuota >= $iStudentCount Then
+        For $i = 0 To $iStudentCount - 1
+            $aRevealed[$i] = True
+        Next
+        Return
+    EndIf
+
+    For $i = 0 To $iStudentCount - 1
+        $aRevealed[$i] = False
+    Next
+    If $iQuota <= 0 Then
+        Return
+    EndIf
+
+    Local $iSeed = $iOfferIndex + 1
+    For $i = 0 To $iStudentCount - 1
+        Local $sKey = String($g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_FIRST_NAME]) & _
+                Int($g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_CHARACTER_ID]) & _
+                Int($g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_BASE_GRADE])
+        For $j = 1 To StringLen($sKey)
+            $iSeed = Mod(($iSeed * 31) + AscW(StringMid($sKey, $j, 1)), 2147483647)
+        Next
+    Next
+    If $iSeed <= 0 Then
+        $iSeed = 1
+    EndIf
+
+    ; Tirage sans remise : $aOrder contient les indices restants.
+    Local $aOrder[$iStudentCount]
+    For $i = 0 To $iStudentCount - 1
+        $aOrder[$i] = $i
+    Next
+    Local $iRemaining = $iStudentCount
+    For $i = 1 To $iQuota
+        $iSeed = Mod($iSeed * 48271, 2147483647)
+        Local $iPick = Mod($iSeed, $iRemaining)
+        $aRevealed[$aOrder[$iPick]] = True
+        $aOrder[$iPick] = $aOrder[$iRemaining - 1]
+        $iRemaining -= 1
+    Next
 EndFunc
 
 Func Mission_GetMaxOfferStudentCapacity()
@@ -560,11 +624,17 @@ Func Mission_GetBonusObjectiveCount()
     Return 0
 EndFunc
 
+; Nombre de tours d'un cours : base 10, prolongé par le passif extra_turn
+; (+1 tour par niveau, cumulatif).
+Func Mission_GetSchoolTurnMax()
+    Return 10 + Mission_GetBonusObjectiveCount() + SkillChoice_GetPassiveTotal("extra_turn")
+EndFunc
+
 Func Mission_GetTurnMax()
     If $g_tScene[$SCENE_ACTIVE_TYPE] <> $SCENE_TYPE_SCHOOL Then
         Return 1
     EndIf
-    Return 10 + Mission_GetBonusObjectiveCount()
+    Return Mission_GetSchoolTurnMax()
 EndFunc
 
 Func Mission_GetRemainingRounds()

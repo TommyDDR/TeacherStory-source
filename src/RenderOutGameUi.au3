@@ -446,7 +446,8 @@ EndFunc
 
 Func RenderOutGameUi_GetMissionChoiceOfferCount()
     Local $iOfferCount = UBound($g_aMissionOffers)
-    If $iOfferCount > 3 Then $iOfferCount = 3
+    ; 2 offres de base + 2 max du passif extra_class_choice.
+    If $iOfferCount > 4 Then $iOfferCount = 4
     If $iOfferCount < 0 Then $iOfferCount = 0
     Return $iOfferCount
 EndFunc
@@ -884,6 +885,31 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    RenderOutGameUi_DrawBudgetIndicator($hGraphics)
+EndFunc
+
+; Indicateur de budget de James (cochon + montant + pièce), en overlay fixe en
+; haut à droite. Le budget est stocké dans $g_tScene[$SCENE_PROF_BUDGET].
+; Brique de base pour le futur bandeau de menu (issue #247) et le bouton payant
+; des dossiers du psy (issue #246).
+Func RenderOutGameUi_DrawBudgetIndicator($hGraphics)
+    Local $iPigW = 63
+    Local $iPigH = 70
+    Local $iMargin = 12
+    Local $iPigX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPigW - $iMargin
+    Local $iPigY = 8
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_COCHON], $iPigX, $iPigY, $iPigW, $iPigH)
+
+    Local $sAmount = String(Int($g_tScene[$SCENE_PROF_BUDGET]))
+    Local $iAmountW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sAmount, 11, True)
+    Local $iCoinW = Render_GetAssetWidth($ASSET_WWW_COIN)
+    Local $iCoinH = Render_GetAssetHeight($ASSET_WWW_COIN)
+    Local $iGap = 3
+    Local $iBlockW = $iAmountW + $iGap + $iCoinW
+    Local $iBlockX = $iPigX + Int(($iPigW - $iBlockW) / 2)
+    Local $iBlockY = $iPigY + $iPigH + 1
+    RenderOutGameUi_DrawText($hGraphics, $sAmount, $iBlockX, $iBlockY, 11, 0xFFEF6F32, True, $iAmountW + 4, 16)
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iBlockX + $iAmountW + $iGap, $iBlockY + Int((16 - $iCoinH) / 2), 1)
 EndFunc
 
 Func RenderOutGameUi_OffsetMissionOfferHitRects($iOffsetY)
@@ -1057,13 +1083,21 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
 
     Local $iStudentRows = RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
 
+    ; Passif reveal_students : seuls les élèves révélés montrent leur caractère et
+    ; leur note ; les autres affichent "Caractère inconnu" et "??/20".
+    Local $aRevealed[0]
+    Mission_BuildOfferRevealedFlags($iOfferIndex, $aRevealed)
+
     Local $iTextY = $iStudentTableY + $OUT_UI_MISSION_OFFER_ROW_H
     For $iStudent = 0 To $iStudentRows - 1
+        Local $bRevealed = ($iStudent < UBound($aRevealed) And $aRevealed[$iStudent])
         Local $sName = String($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_FIRST_NAME])
         Local $iCharacterId = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID])
-        Local $sCharacter = Data_GetCharacterNameById($iCharacterId)
+        Local $sCharacter = ($bRevealed ? Data_GetCharacterNameById($iCharacterId) : "Caractère inconnu")
         Local $iGrade = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
-        Local $iGradeColor = ($iGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44)
+        Local $sGradeText = ($bRevealed ? String($iGrade) & "/20" : "??/20")
+        ; Note masquée : couleur du titre du tableau (pas d'indice rouge/vert).
+        Local $iGradeColor = ($bRevealed ? ($iGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44) : 0xFF258695)
         Local $iRowColor = (Mod($iStudent, 2) = 0 ? 0xFFEAEAFB : 0xFFDCDCF6)
         Local $iStudentTextY = $iTextY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H) / 2)
         Local $iCharacterTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sCharacter, 8, False)
@@ -1075,8 +1109,12 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, 0xFF258695, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, 0xFF258695)
         RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, 0xFFFFFFFF, True, $iHelpBoxSize, $iHelpBoxSize + 2)
-        RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudent, $iCharacterId, $iStudentCharacterX, $iTextY, ($iHelpBoxX + $iHelpBoxSize) - $iStudentCharacterX, $OUT_UI_MISSION_OFFER_ROW_H, $iStudentCharacterCenterX, $iTextY)
-        RenderOutGameUi_DrawTextRight($hGraphics, String($iGrade) & "/20", $iStudentGradeRightX, $iStudentTextY, 8, $iGradeColor, True, 42, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        ; Le survol ne révèle le caractère que pour un élève déjà révélé,
+        ; sinon il laisserait fuiter l'information masquée.
+        If $bRevealed Then
+            RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudent, $iCharacterId, $iStudentCharacterX, $iTextY, ($iHelpBoxX + $iHelpBoxSize) - $iStudentCharacterX, $OUT_UI_MISSION_OFFER_ROW_H, $iStudentCharacterCenterX, $iTextY)
+        EndIf
+        RenderOutGameUi_DrawTextRight($hGraphics, $sGradeText, $iStudentGradeRightX, $iStudentTextY, 8, $iGradeColor, True, 42, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         $iTextY += $OUT_UI_MISSION_OFFER_ROW_H
     Next
 
@@ -1156,6 +1194,9 @@ Func RenderOutGameUi_GetMissionOfferCacheKey($iOfferIndex)
                 Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID]) & ":" & _
                 Number($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE]) & "|"
     Next
+    ; Le passif reveal_students change l'affichage (caractère/note masqués) sans
+    ; toucher aux données de l'offre : intégré à la clé pour recomposer la carte.
+    $sKey &= "R" & Int(SkillChoice_GetPassiveTotal("reveal_students")) & ":" & Int(SkillChoice_HasPassiveUnlimited("reveal_students"))
     Return $sKey
 EndFunc
 

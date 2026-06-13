@@ -706,6 +706,7 @@ Global Enum _
     $ASSET_WWW_ICON_PLUS, _
     $ASSET_WWW_ICON_SMALL_XP, _
     $ASSET_WWW_PIG_XS, _
+    $ASSET_WWW_COCHON, _
     $ASSET_WWW_ICON_DIFF_1, _
     $ASSET_WWW_ICON_DIFF_2, _
     $ASSET_WWW_ICON_DIFF_3, _
@@ -934,6 +935,9 @@ Global $g_bCourseAssistantNukeBonusPending = False
 Global $g_aCourseAssistantWatchedStudents[0]
 Global $g_bTeacherTwinoidDamageActionActive = False
 Global $g_bTeacherTwinoidDamageActionUsed = False
+; twinoid_upgrade : nombre d'actions damageantes deja servies par le twinoide
+; arme courant (0 = premiere -> +2 ; ensuite -> +1). Runtime, non persiste.
+Global $g_iTeacherTwinoidUsedActions = 0
 Global $g_bTeacherSickLeaveAction = False
 Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_aSelectableWorldGlowAssets[$ASSET_MAX]
@@ -1021,7 +1025,6 @@ Global Const $CLASSROOM_DOOR_OFFSET_Y = 63
 Global Const $hDllNtdll = DllOpen("ntdll.dll")
 
 #include "GameStateGlobals.au3"
-$g_tScene = Scene_CreateState()
 #include "StateEngine.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
@@ -1058,6 +1061,11 @@ $g_tScene = Scene_CreateState()
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
 #include "NodeEditor.au3"
+
+; Etat de scène initial : créé après tous les includes pour que les globals
+; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
+; nombre de tours via extra_turn) soient déclarés avant l'appel.
+$g_tScene = Scene_CreateState()
 
 Main()
 
@@ -1171,7 +1179,7 @@ EndFunc
 
 Func Scene_ApplySchoolLayout(ByRef $tState, $iClassroomIndex)
     $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL
-    $tState[$SCENE_TURN_MAX] = 10 + Mission_GetBonusObjectiveCount()
+    $tState[$SCENE_TURN_MAX] = Mission_GetSchoolTurnMax()
     $tState[$SCENE_WORLD_WIDTH] = 1024
     $tState[$SCENE_WORLD_HEIGHT] = 576
     $tState[$SCENE_ROOM_WIDTH] = 354
@@ -1354,15 +1362,32 @@ Func StaffRoom_HasAssistantInSlot($iSlotIndex)
     Return ($iAssistantIndex >= 0 And $iAssistantIndex < 8)
 EndFunc
 
-Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
-    Local $iFirst = Random(0, 7, 1)
-    Local $iSecond = $iFirst
-    While $iSecond = $iFirst
-        $iSecond = Random(0, 7, 1)
-    WEnd
+; extra_assistant : nombre d'assistants proposes en inter-cours (2 de base,
+; +1 par niveau du passif), plafonne a la taille du roster (8).
+Func StaffRoom_GetDesiredAssistantCount()
+    Local $iCount = 2 + SkillChoice_GetPassiveTotal("extra_assistant")
+    If $iCount < 2 Then $iCount = 2
+    If $iCount > 8 Then $iCount = 8
+    Return $iCount
+EndFunc
 
-    $g_aStaffRoomAssistantSlots[0] = $iFirst
-    $g_aStaffRoomAssistantSlots[1] = $iSecond
+Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
+    Local $iCount = StaffRoom_GetDesiredAssistantCount()
+    ReDim $g_aStaffRoomAssistantSlots[$iCount]
+
+    ; Tirage sans remise de $iCount assistants distincts dans le roster 0..7.
+    Local $aPool[8]
+    For $i = 0 To 7
+        $aPool[$i] = $i
+    Next
+    For $i = 0 To $iCount - 1
+        Local $iPick = Random($i, 7, 1)
+        Local $iTmp = $aPool[$i]
+        $aPool[$i] = $aPool[$iPick]
+        $aPool[$iPick] = $iTmp
+        $g_aStaffRoomAssistantSlots[$i] = $aPool[$i]
+    Next
+
     $g_iStaffRoomSelectedAssistant = -1
     Render_InvalidateAllCaches()
     If $bShowFeedback Then
@@ -1372,8 +1397,17 @@ Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
 EndFunc
 
 Func StaffRoom_EnsureAssistantOffers()
-    If StaffRoom_HasAssistantInSlot(0) And StaffRoom_HasAssistantInSlot(1) Then
-        Return
+    If UBound($g_aStaffRoomAssistantSlots) = StaffRoom_GetDesiredAssistantCount() Then
+        Local $bAllFilled = True
+        For $i = 0 To UBound($g_aStaffRoomAssistantSlots) - 1
+            If Not StaffRoom_HasAssistantInSlot($i) Then
+                $bAllFilled = False
+                ExitLoop
+            EndIf
+        Next
+        If $bAllFilled Then
+            Return
+        EndIf
     EndIf
 
     StaffRoom_RollAssistantOffers(False)
@@ -1411,6 +1445,7 @@ Func CourseAssistant_ResetRuntime()
     $g_bCourseAssistantNukeBonusPending = False
     $g_bTeacherTwinoidDamageActionActive = False
     $g_bTeacherTwinoidDamageActionUsed = False
+    $g_iTeacherTwinoidUsedActions = 0
     ReDim $g_aCourseAssistantWatchedStudents[0]
 EndFunc
 
@@ -1536,7 +1571,14 @@ EndFunc
 
 Func CourseAssistant_EndTeacherAction($bActionApplied)
     If $g_bTeacherTwinoidDamageActionUsed Then
-        $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
+        ; twinoid_upgrade : le twinoide sert 1 + niveau actions damageantes
+        ; (+2 puis +1) avant d'etre consomme.
+        $g_iTeacherTwinoidUsedActions += 1
+        Local $iTwinoidMaxActions = 1 + SkillChoice_GetPassiveTotal("twinoid_upgrade")
+        If $g_iTeacherTwinoidUsedActions >= $iTwinoidMaxActions Then
+            $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
+            $g_iTeacherTwinoidUsedActions = 0
+        EndIf
     EndIf
     $g_bTeacherTwinoidDamageActionActive = False
     $g_bTeacherTwinoidDamageActionUsed = False
@@ -1591,10 +1633,12 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
     EndIf
 
     If $g_bTeacherTwinoidDamageActionActive Then
-        $iDamage += 2
+        ; twinoid_upgrade : +2 sur la premiere action servie, +1 sur la seconde.
+        Local $iTwinoidBonus = ($g_iTeacherTwinoidUsedActions = 0 ? 2 : 1)
+        $iDamage += $iTwinoidBonus
         If Not $g_bTeacherTwinoidDamageActionUsed Then
             $g_bTeacherTwinoidDamageActionUsed = True
-            Teacher_ShowFloatingText("TWINOIDE +2", 0xFFFFF0A6)
+            Teacher_ShowFloatingText("TWINOIDE +" & $iTwinoidBonus, 0xFFFFF0A6)
         EndIf
     EndIf
 
@@ -2565,6 +2609,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_ICON_PLUS] = Render_LoadImage("assets/images/www/icons/plus.png")
     $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] = Render_LoadImage("assets/images/www/icons/small_xp.png")
     $g_aAssets[$ASSET_WWW_PIG_XS] = Render_LoadImage("assets/images/www/pig_xs.png")
+    $g_aAssets[$ASSET_WWW_COCHON] = Render_LoadImage("assets/images/www/cochon.png")
     For $i = 0 To 3
         $g_aAssets[$ASSET_WWW_ICON_DIFF_1 + $i] = Render_LoadImage("assets/images/www/icons/diff" & ($i + 1) & ".png")
     Next
@@ -5319,17 +5364,29 @@ Func Scene_AdjustProfPillCount($iDelta)
     EndIf
 EndFunc
 
-Func Teacher_GetDrinkType()
+Func Teacher_GetDrinkTypeBase()
     Local $iDrinkType = Int($g_tScene[$SCENE_PROF_DRINK_TYPE])
-    If $iDrinkType < $PROF_DRINK_TYPE_GLASS Or $iDrinkType > $PROF_DRINK_TYPE_JERRICAN Then
+    If $iDrinkType < $PROF_DRINK_TYPE_GLASS Then
         Return $PROF_DRINK_TYPE_GLASS
+    EndIf
+    If $iDrinkType > $PROF_DRINK_TYPE_JERRICAN Then
+        Return $PROF_DRINK_TYPE_JERRICAN
+    EndIf
+    Return $iDrinkType
+EndFunc
+
+Func Teacher_GetDrinkType()
+    ; batoit_upgrade : verre -> bouteille -> jerrican (cumul par niveau, plafonne au jerrican).
+    Local $iDrinkType = Teacher_GetDrinkTypeBase() + SkillChoice_GetPassiveTotal("batoit_upgrade")
+    If $iDrinkType > $PROF_DRINK_TYPE_JERRICAN Then
+        Return $PROF_DRINK_TYPE_JERRICAN
     EndIf
     Return $iDrinkType
 EndFunc
 
 Func Teacher_SetDrinkType($iDrinkType)
     $g_tScene[$SCENE_PROF_DRINK_TYPE] = $iDrinkType
-    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Teacher_GetDrinkType()
+    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Teacher_GetDrinkTypeBase()
 EndFunc
 
 Func Teacher_GetDrinkHudAsset($iDrinkType = -1)
@@ -6860,6 +6917,7 @@ Func Teacher_UpdateSpecialAnimation()
                 EndIf
                 Shockwaves_SpawnPillGroundWave($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
                 $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
+                $g_iTeacherTwinoidUsedActions = 0
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
 
@@ -8044,12 +8102,21 @@ Func Hud_GetBottomItemIndex($iSlotX, $iSlotY)
     Return -1
 EndFunc
 
+; Nombre de slots d'action de la rangee basse du HUD : 2 en cours, et en
+; inter-cours autant que d'assistants proposes (passif extra_assistant).
+Func Hud_GetActionSlotCount()
+    If Scene_IsRestRoom() Then
+        Return UBound($g_aStaffRoomAssistantSlots)
+    EndIf
+    Return 2
+EndFunc
+
 Func Hud_GetBottomActionIndex($iSlotX, $iSlotY)
     Local $iBaseX = 119.5
     Local $iBaseY = 54.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
-    For $i = 0 To 1
+    For $i = 0 To Hud_GetActionSlotCount() - 1
         If Abs($iSlotX - ($iBaseX + (($i + 3) * ($iSlotSize + $iSlotGap)))) < 0.01 And Abs($iSlotY - $iBaseY) < 0.01 Then
             Return $i
         EndIf

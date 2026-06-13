@@ -11,7 +11,8 @@ Global $g_aStudents[0][$STUDENT_MAX]
 Global $g_aTables[0][$TABLE_MAX]
 
 Global $g_aProfItemUsedThisTurn[3] = [0, 0, 0]
-Global $g_aProfTurnSkills[5] = [0, 1, 2, -1, -1]
+; 4 slots permanents max + 2 du passif extra_action_draw + 1 temporaire (more_choices).
+Global $g_aProfTurnSkills[7] = [0, 1, 2, -1, -1, -1, -1]
 Global $g_iProfSkillHandTurnMarker = -1
 Global $g_aProfCollectibles[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 

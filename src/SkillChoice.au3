@@ -161,6 +161,31 @@ Func SkillChoice_GetPassiveTotal($sLogicKey)
     Return $iTotal
 EndFunc
 
+; Vrai si un passif possédé du logic_key donné porte la valeur spéciale -1
+; (ex : reveal_students niv 4 = toutes les infos révélées, sans plafond).
+Func SkillChoice_HasPassiveUnlimited($sLogicKey)
+    SkillChoice_EnsurePassiveDefs()
+
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] <> $SKILL_CHOICE_TYPE_PASSIVE Then
+            ContinueLoop
+        EndIf
+        Local $iChosen = Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN])
+        If $iChosen < 0 Then
+            ContinueLoop
+        EndIf
+        Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iChosen)
+        If $iDefIndex < 0 Then
+            ContinueLoop
+        EndIf
+        If String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_LOGIC_KEY]) = String($sLogicKey) And _
+                Int($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_VALUE]) < 0 Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
 ; Effets appliqués une seule fois, au moment où le passif est choisi (les
 ; autres effets sont relus dynamiquement via SkillChoice_GetPassiveTotal).
 Func SkillChoice_ApplyImmediatePassiveEffect($iPassiveId)
