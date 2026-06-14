@@ -27,6 +27,11 @@ Global $g_iSkillsActiveEventStudent = -1
 Global $g_iSkillsLastTeacherDamageStudent = -1
 Global $g_iSkillsLastTeacherDamageAmount = 0
 Global $g_sSkillsVisibilityCacheKey = ""
+; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
+; debloques)) a chaque appel. Le hit-test du HUD et le rendu appellent
+; Skills_RefreshVisibilityCache des dizaines de fois par frame ; on ne fait donc
+; le travail qu'une fois par frame. Mis a -1 par toute invalidation explicite.
+Global $g_iSkillsVisibilityCacheFrame = -1
 Global $g_aSkillsCachedSchoolVisible[0]
 Global $g_aSkillsCachedHudActions[0]
 Global $g_aSkillsCachedOffClassSkills[0]
@@ -770,6 +775,8 @@ EndFunc
 
 Func Skills_InvalidateVisibilityCache()
     $g_sSkillsVisibilityCacheKey = ""
+    ; Force un vrai refresh meme si on a deja rafraichi dans la frame courante.
+    $g_iSkillsVisibilityCacheFrame = -1
 EndFunc
 
 Func Skills_HasActiveEventTrigger()
@@ -956,6 +963,16 @@ Func Skills_CollectHudActionSkillIds(ByRef $aSkillIds)
 EndFunc
 
 Func Skills_RefreshVisibilityCache()
+    ; Garde par frame : la visibilite ne peut pas changer entre deux appels d'une
+    ; meme frame (toute mutation passe par Skills_InvalidateVisibilityCache, qui
+    ; remet le stamp a -1). On evite ainsi de reconstruire la cle O(skills) a
+    ; chaque appel — le hit-test du HUD en fait des dizaines par frame.
+    Local $iFrame = $g_tEngine[$ENGINE_FRAME_COUNTER]
+    If $iFrame = $g_iSkillsVisibilityCacheFrame Then
+        Return
+    EndIf
+    $g_iSkillsVisibilityCacheFrame = $iFrame
+
     Local $sCacheKey = Skills_BuildVisibilityCacheKey()
     If $sCacheKey = $g_sSkillsVisibilityCacheKey Then
         Return
