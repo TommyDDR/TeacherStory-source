@@ -953,6 +953,8 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
     EndIf
     Switch $iIcon
         Case $OUT_UI_TOPBAR_JOUER
+            ; Retour au jeu : on quitte l'ecran « Chez soi » s'il etait ouvert.
+            ChezSoi_Exit()
             ; Acces au jeu : si aucune mission active ni offre en attente, on
             ; (re)genere des offres pour ouvrir l'ecran de selection de mission.
             If Not Mission_HasActive() And Not Mission_HasOffers() Then
@@ -960,9 +962,11 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
                 Save_SaveMissionOffers()
                 Render_InvalidateAllCaches()
             EndIf
-        Case $OUT_UI_TOPBAR_CHEZ_SOI, $OUT_UI_TOPBAR_CLASSEMENT, $OUT_UI_TOPBAR_FORUMS
-            ; Inactifs pour l'instant : « Chez soi » est traite dans l'issue #249,
-            ; « Classement » / « Forums » n'ont pas encore d'ecran cible.
+        Case $OUT_UI_TOPBAR_CHEZ_SOI
+            ; Ouvre l'ecran « Chez soi » (issue #249).
+            ChezSoi_Enter()
+        Case $OUT_UI_TOPBAR_CLASSEMENT, $OUT_UI_TOPBAR_FORUMS
+            ; Inactifs : « Classement » / « Forums » n'ont pas encore d'ecran cible.
     EndSwitch
     Return True
 EndFunc

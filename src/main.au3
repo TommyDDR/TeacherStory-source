@@ -1062,6 +1062,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ProgressionModel.au3"
 #include "SkillChoice.au3"
 #include "RenderMissionEnd.au3"
+#include "ChezSoi.au3"
 #include "TeacherCutscene.au3"
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
@@ -4759,6 +4760,16 @@ Func Input_Handle()
             Return
         EndIf
 
+        ; Ecran « Chez soi » (issue #249) : read-only, seuls les onglets reagissent.
+        ; Le bandeau (Jouer / Chez soi) est deja traite plus haut.
+        If ChezSoi_IsActive() Then
+            If $bLeftPressed Then
+                ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If $g_bSceneZoneDebugEnabled And $bEnterNow And Not $bEnterDown Then
             SceneZoneDebug_CommitCurrentPoint()
         EndIf
@@ -5550,6 +5561,13 @@ Func Game_Update()
     EndIf
 
     Engine_UpdateFpsWatchdog()
+
+    ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
+    ; aucune simulation ne tourne tant qu'il est ouvert.
+    If ChezSoi_IsActive() Then
+        Return
+    EndIf
+
     Teacher_Update()
     Camera_Update()
     Hud_UpdateDisplayedResources()
@@ -7155,6 +7173,16 @@ EndFunc
 Func Render_Frame()
     RenderOutGameUi_UpdateLayout()
     Local Static $bLastFpsWatchdogActive = False
+    If ChezSoi_IsActive() Then
+        ; Ecran statique : home read-only + liste des deblocages (issue #249).
+        ; Le bandeau est dessine dans la page defilante par ChezSoi_Render.
+        ChezSoi_Render()
+        Render_DrawFpsWatchdog()
+        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
+        Render_Present()
+        Show_Fps()
+        Return
+    EndIf
     If SkillChoice_IsActive() Then
         ; Ecran statique : meme strategie de couche en cache que le bilan.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SKILL_CHOICE, SkillChoice_BuildCacheKey(), True)
@@ -8228,6 +8256,9 @@ EndFunc
 Func Game_WMMouseWheel($hWnd, $iMsg, $wParam, $lParam)
     Local $iWheelDelta = BitShift(BitAND($wParam, 0xFFFF0000), 16)
     If $iWheelDelta > 32767 Then $iWheelDelta -= 65536
+    If ChezSoi_HandleScroll($iWheelDelta) Then
+        Return 0
+    EndIf
     If SkillChoice_HandleScroll($iWheelDelta) Then
         Return 0
     EndIf
