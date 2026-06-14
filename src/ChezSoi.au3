@@ -18,8 +18,22 @@ Global Const $CHEZ_SOI_EXTRA_BOTTOM_SCROLL = 100
 Global $g_bChezSoiActive = False
 Global $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES
 Global $g_hChezSoiHomeBitmap = 0
+; Mode debug (F1) : toutes les competences s'affichent en « deja vu » et un clic
+; sur une icone bascule son etat obtenu <-> vu (cf. ChezSoi_DebugToggleSkill).
+Global $g_bChezSoiDebugMode = False
 ; Hit-rects des onglets (x, y, w, h), recalcules a chaque rendu.
 Global $g_aChezSoiTabRects[2][4]
+; Hit-rects des icones de la grille de competences (uniquement en mode debug).
+; Colonnes : x, y, w, h, type ($SKILL_CHOICE_TYPE_*), id.
+Global $g_aChezSoiSkillRects[0][6]
+; Cache de rendu plein ecran (l'ecran est statique tant que rien ne change) :
+; on ne reconstruit le bitmap que lorsque la cle d'invalidation change, sinon on
+; se contente de re-blitter le cache. Cf. RenderOutGameUi_DrawCachedLayer.
+Global $g_hChezSoiPageCache = 0
+Global $g_hChezSoiPageCacheGfx = 0
+Global $g_sChezSoiCacheKey = ""
+Global $g_iChezSoiCacheW = 0
+Global $g_iChezSoiCacheH = 0
 ; Defilement vertical : le home est rendu a sa taille native (680x390), donc le
 ; contenu depasse la zone papier et doit pouvoir defiler.
 Global $g_iChezSoiScrollY = 0
@@ -36,6 +50,8 @@ Func ChezSoi_Enter()
     ChezSoi_BuildHomeBitmap()
     $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES
     $g_iChezSoiScrollY = 0
+    $g_bChezSoiDebugMode = False
+    $g_sChezSoiCacheKey = ""
     $g_bChezSoiActive = True
 EndFunc
 
@@ -44,10 +60,91 @@ Func ChezSoi_Exit()
         Return
     EndIf
     $g_bChezSoiActive = False
+    $g_bChezSoiDebugMode = False
     If $g_hChezSoiHomeBitmap <> 0 Then
         _GDIPlus_BitmapDispose($g_hChezSoiHomeBitmap)
         $g_hChezSoiHomeBitmap = 0
     EndIf
+    ChezSoi_DisposePageCache()
+EndFunc
+
+; Libere le bitmap de cache plein ecran (a la sortie de l'ecran).
+Func ChezSoi_DisposePageCache()
+    If $g_hChezSoiPageCacheGfx <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hChezSoiPageCacheGfx)
+        $g_hChezSoiPageCacheGfx = 0
+    EndIf
+    If $g_hChezSoiPageCache <> 0 Then
+        _GDIPlus_BitmapDispose($g_hChezSoiPageCache)
+        $g_hChezSoiPageCache = 0
+    EndIf
+    $g_iChezSoiCacheW = 0
+    $g_iChezSoiCacheH = 0
+    $g_sChezSoiCacheKey = ""
+EndFunc
+
+; === Mode debug (F1) ========================================================
+
+; Bascule le mode debug compétences. Appelé par la touche F1 quand l'écran
+; Chez soi est actif (cf. Input_Handle).
+Func ChezSoi_ToggleDebugMode()
+    If Not $g_bChezSoiActive Then
+        Return
+    EndIf
+    $g_bChezSoiDebugMode = Not $g_bChezSoiDebugMode
+EndFunc
+
+Func ChezSoi_IsDebugMode()
+    Return $g_bChezSoiActive And $g_bChezSoiDebugMode
+EndFunc
+
+; Bascule l'état obtenu <-> vu d'une compétence (débug). On manipule directement
+; la table des choix $g_aSkillChoices : ajout d'une ligne « chosen » synthétique
+; pour débloquer, retrait de la (des) ligne(s) chosen pour reverrouiller.
+Func ChezSoi_DebugToggleSkill($sType, $iSkillId)
+    Local $bOwned
+    If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
+        $bOwned = SkillChoice_IsPassiveSkillOwned($iSkillId)
+    Else
+        $bOwned = SkillChoice_IsActiveSkillChosen($iSkillId)
+    EndIf
+
+    If $bOwned Then
+        ChezSoi_DebugRemoveChosen($sType, $iSkillId)
+    Else
+        ; Ligne synthétique : level 0, pas de propositions, choisie d'office.
+        Local $iN = UBound($g_aSkillChoices)
+        ReDim $g_aSkillChoices[$iN + 1][$SKILL_CHOICE_MAX]
+        $g_aSkillChoices[$iN][$SKILL_CHOICE_LEVEL] = 0
+        $g_aSkillChoices[$iN][$SKILL_CHOICE_TYPE] = $sType
+        $g_aSkillChoices[$iN][$SKILL_CHOICE_PROPOSALS] = ""
+        $g_aSkillChoices[$iN][$SKILL_CHOICE_CHOSEN] = Int($iSkillId)
+        If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
+            SkillChoice_ApplyImmediatePassiveEffect($iSkillId)
+        EndIf
+    EndIf
+
+    SkillChoice_SaveToDb()
+    Render_InvalidateHudCache()
+EndFunc
+
+; Retire toutes les lignes de choix marquant $iSkillId comme choisi pour ce type.
+Func ChezSoi_DebugRemoveChosen($sType, $iSkillId)
+    Local $iCount = UBound($g_aSkillChoices)
+    Local $aKept[$iCount][$SKILL_CHOICE_MAX]
+    Local $iKept = 0
+    For $i = 0 To $iCount - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] = $sType And _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iSkillId) Then
+            ContinueLoop
+        EndIf
+        For $j = 0 To $SKILL_CHOICE_MAX - 1
+            $aKept[$iKept][$j] = $g_aSkillChoices[$i][$j]
+        Next
+        $iKept += 1
+    Next
+    ReDim $aKept[$iKept][$SKILL_CHOICE_MAX]
+    $g_aSkillChoices = $aKept
 EndFunc
 
 ; === Capture read-only de la home ==========================================
@@ -238,14 +335,13 @@ EndFunc
 ; Rendu identique à l'écran de choix de mission : le contenu est dessiné dans un
 ; bitmap de page (plus haut que l'écran), dont on blitte la tranche visible selon
 ; le défilement, puis on dessine une scrollbar à droite.
+; L'écran étant statique tant que rien ne change (cf. Game_Update qui ne simule
+; rien), le résultat plein écran est mis en cache : on ne reconstruit le bitmap
+; que lorsque la clé d'invalidation change, sinon on re-blitte simplement.
 Func ChezSoi_Render()
     Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
     Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
     Local $iLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-
-    _GDIPlus_GraphicsClear($hGfx, $BG_COLOR)
-    ; Fond bois + décorations : fixes derrière la page défilante.
-    RenderOutGameUi_DrawBackground($hGfx)
 
     Local $iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY
     ChezSoi_GetLayout($iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY)
@@ -258,6 +354,23 @@ Func ChezSoi_Render()
     $g_iChezSoiMaxScrollY = $iPageH - $iLogicalH
     If $g_iChezSoiMaxScrollY < 0 Then $g_iChezSoiMaxScrollY = 0
     ChezSoi_ClampScroll()
+
+    ChezSoi_EnsurePageCache($iLogicalW, $iLogicalH)
+    Local $sKey = ChezSoi_BuildCacheKey()
+
+    ; Cache valide et inchangé : on re-blitte sans rien reconstruire. Les hit-rects
+    ; (onglets, bandeau, grille) restent valides car le scroll fait partie de la clé.
+    If $g_hChezSoiPageCache <> 0 And $sKey == $g_sChezSoiCacheKey Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hChezSoiPageCache, 0, 0, $iLogicalW, $iLogicalH)
+        Return
+    EndIf
+
+    ; Cible de rendu : le cache si disponible, sinon directement l'écran (secours).
+    Local $hDst = ($g_hChezSoiPageCacheGfx <> 0) ? $g_hChezSoiPageCacheGfx : $hGfx
+
+    _GDIPlus_GraphicsClear($hDst, $BG_COLOR)
+    ; Fond bois + décorations : fixes derrière la page défilante.
+    RenderOutGameUi_DrawBackground($hDst)
 
     Local $hPage = _GDIPlus_BitmapCreateFromScan0($iLogicalW, $iPageH, $GDIP_PXF32PARGB)
     If $hPage = 0 Then
@@ -293,7 +406,7 @@ Func ChezSoi_Render()
     EndIf
 
     ; Blit de la tranche visible (comme RenderOutGameUi_DrawMissionChoicePage).
-    _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hPage, 0, $g_iChezSoiScrollY, $iLogicalW, $iLogicalH, 0, 0, $iLogicalW, $iLogicalH)
+    _GDIPlus_GraphicsDrawImageRectRect($hDst, $hPage, 0, $g_iChezSoiScrollY, $iLogicalW, $iLogicalH, 0, 0, $iLogicalW, $iLogicalH)
     _GDIPlus_GraphicsDispose($hPageGfx)
     _GDIPlus_BitmapDispose($hPage)
 
@@ -304,8 +417,61 @@ Func ChezSoi_Render()
     For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
         $g_aOutUiTopBarIconRects[$i][1] = Int($g_aOutUiTopBarIconRects[$i][1]) - $g_iChezSoiScrollY
     Next
+    ; Idem pour les icones de la grille (debug) : page -> ecran.
+    If $g_bChezSoiDebugMode Then
+        For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
+            $g_aChezSoiSkillRects[$i][1] = Int($g_aChezSoiSkillRects[$i][1]) - $g_iChezSoiScrollY
+        Next
+    EndIf
 
-    ChezSoi_DrawScrollBar($hGfx)
+    ChezSoi_DrawScrollBar($hDst)
+
+    $g_sChezSoiCacheKey = $sKey
+    If $g_hChezSoiPageCache <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hChezSoiPageCache, 0, 0, $iLogicalW, $iLogicalH)
+    EndIf
+EndFunc
+
+; (Re)cree le bitmap de cache plein ecran si besoin (taille changee ou absent).
+Func ChezSoi_EnsurePageCache($iW, $iH)
+    If $g_hChezSoiPageCache <> 0 And $g_hChezSoiPageCacheGfx <> 0 _
+            And $g_iChezSoiCacheW = $iW And $g_iChezSoiCacheH = $iH Then
+        Return
+    EndIf
+    ChezSoi_DisposePageCache()
+
+    $g_hChezSoiPageCache = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $g_hChezSoiPageCache = 0 Then
+        Return
+    EndIf
+    $g_hChezSoiPageCacheGfx = _GDIPlus_ImageGetGraphicsContext($g_hChezSoiPageCache)
+    If $g_hChezSoiPageCacheGfx = 0 Then
+        _GDIPlus_BitmapDispose($g_hChezSoiPageCache)
+        $g_hChezSoiPageCache = 0
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetInterpolationMode($g_hChezSoiPageCacheGfx, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hChezSoiPageCacheGfx, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hChezSoiPageCacheGfx, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hChezSoiPageCacheGfx, $TEXT_RENDER_HINT)
+    $g_iChezSoiCacheW = $iW
+    $g_iChezSoiCacheH = $iH
+    $g_sChezSoiCacheKey = ""
+EndFunc
+
+; Cle d'invalidation du cache : tout ce qui change le rendu de l'ecran. Cle
+; volontairement approximative (cf. RenderOutGameUi_Build*CacheKey) : pour la
+; grille on se contente du compteur de competences possedees, qui change a chaque
+; toggle debug.
+Func ChezSoi_BuildCacheKey()
+    Local $sKey = "chezsoi|t" & $g_iChezSoiTab & "|d" & ($g_bChezSoiDebugMode ? 1 : 0)
+    $sKey &= "|s" & $g_iChezSoiScrollY & "|m" & $g_iChezSoiMaxScrollY
+    $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
+    $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
+    $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
+    $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
+    $sKey &= "|tb" & Int($g_iOutUiTopBarHoverIcon)
+    Return $sKey
 EndFunc
 
 Func ChezSoi_ClampScroll()
@@ -473,9 +639,16 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
         $iCols = 1
     EndIf
 
+    ; En mode debug, on (re)constitue les hit-rects des icones a chaque rendu.
+    Local $bDebug = $g_bChezSoiDebugMode
+    If $bDebug Then
+        ReDim $g_aChezSoiSkillRects[$iTotal][6]
+    EndIf
+
     For $i = 0 To $iTotal - 1
         Local $iIconX = $iX + (Mod($i, $iCols) * $iStep)
         Local $iIconY = $iY + (Int($i / $iCols) * $iStep)
+        Local $sSkillType, $iSkillIdRect
         If $i < $iActiveCount Then
             Local $iSkillId = Int($g_aSkillChoiceGridActives[$i])
             Local $iAsset = -1
@@ -483,10 +656,22 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
             If $iSkillIndex >= 0 Then
                 $iAsset = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID])
             EndIf
-            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_ACTIVE, $iSkillId, $iAsset, Skills_IsUnlocked($iSkillId), $iIconX, $iIconY)
+            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_ACTIVE, $iSkillId, $iAsset, Skills_IsUnlocked($iSkillId), $iIconX, $iIconY, $bDebug)
+            $sSkillType = $SKILL_CHOICE_TYPE_ACTIVE
+            $iSkillIdRect = $iSkillId
         Else
             Local $iPassiveId = Int($g_aPassiveSkillDefs[$i - $iActiveCount][$PASSIVE_DEF_ID])
-            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, SkillChoice_IsPassiveSkillOwned($iPassiveId), $iIconX, $iIconY)
+            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, SkillChoice_IsPassiveSkillOwned($iPassiveId), $iIconX, $iIconY, $bDebug)
+            $sSkillType = $SKILL_CHOICE_TYPE_PASSIVE
+            $iSkillIdRect = $iPassiveId
+        EndIf
+        If $bDebug Then
+            $g_aChezSoiSkillRects[$i][0] = $iIconX
+            $g_aChezSoiSkillRects[$i][1] = $iIconY
+            $g_aChezSoiSkillRects[$i][2] = $SKILL_CHOICE_GRID_ICON_SIZE
+            $g_aChezSoiSkillRects[$i][3] = $SKILL_CHOICE_GRID_ICON_SIZE
+            $g_aChezSoiSkillRects[$i][4] = $sSkillType
+            $g_aChezSoiSkillRects[$i][5] = $iSkillIdRect
         EndIf
     Next
 
@@ -519,6 +704,23 @@ EndFunc
 ; === Entrée souris ==========================================================
 ; Retourne True si le clic est consommé.
 Func ChezSoi_HandleClick($iMouseX, $iMouseY)
+    ; Mode debug : clic sur une icone de la grille de competences = toggle obtenu/vu.
+    If $g_bChezSoiDebugMode And $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
+        For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
+            Local $iSx = Int($g_aChezSoiSkillRects[$i][0])
+            Local $iSy = Int($g_aChezSoiSkillRects[$i][1])
+            Local $iSw = Int($g_aChezSoiSkillRects[$i][2])
+            Local $iSh = Int($g_aChezSoiSkillRects[$i][3])
+            If $iSw <= 0 Or $iSh <= 0 Then
+                ContinueLoop
+            EndIf
+            If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+                ChezSoi_DebugToggleSkill($g_aChezSoiSkillRects[$i][4], Int($g_aChezSoiSkillRects[$i][5]))
+                Return True
+            EndIf
+        Next
+    EndIf
+
     For $i = 0 To 1
         Local $iX = Int($g_aChezSoiTabRects[$i][0])
         Local $iY = Int($g_aChezSoiTabRects[$i][1])

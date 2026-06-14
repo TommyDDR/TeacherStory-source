@@ -5,6 +5,15 @@ Global Const $SKILLS_UI_POPUP_NAME_COLOR = 0xFF94A6B7
 Global Const $SKILLS_UI_POPUP_TEXT_COLOR = 0xFFFFFFFF
 Global Const $SKILLS_UI_POPUP_BG_COLOR = 0xFF000000
 
+; Cache des popups de detail au survol des skills. Le contenu (fond + nom +
+; description tokenisee) ne depend que du skill et de la largeur, mais son rendu
+; mesure chaque mot via GDI+ MeasureString — bien trop couteux a refaire chaque
+; frame. On stocke donc TOUS les popups deja affiches, indexes par id de skill :
+; au survol, on lit le cache et on ne le construit que s'il n'existe pas encore.
+; Colonnes : skillId, bitmap, graphics, largeur, hauteur.
+Global Enum $SKILLS_UI_POPUP_ID = 0, $SKILLS_UI_POPUP_BMP, $SKILLS_UI_POPUP_GFX, $SKILLS_UI_POPUP_W, $SKILLS_UI_POPUP_H, $SKILLS_UI_POPUP_FIELDS
+Global $g_aSkillsUiPopupCache[0][$SKILLS_UI_POPUP_FIELDS]
+
 Func SkillsUi_GetFocusedSkillId()
     If $g_iHudHoverType = $HUD_SLOT_SKILL Then
         Return Skills_GetHudSlotSkillId($g_iHudHoverIndex)
@@ -54,17 +63,19 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
-    Local $sName = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_NAME])
-    Local $sDesc = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC])
     Local $iPanelWidth = Render_HudScaled($SKILLS_UI_POPUP_WIDTH)
     Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
     If $iTextWidth < Render_HudScaled(24) Then
         $iTextWidth = Render_HudScaled(24)
     EndIf
 
-    Local $iNameHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sName, 1, $iTextWidth)
-    Local $iDescHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sDesc, 1, $iTextWidth)
-    Local $iPanelHeight = $iNameHeight + $iDescHeight
+    ; Lecture du cache (un popup par skill, construit a la demande).
+    Local $iEntry = SkillsUi_EnsurePopupCache($hGraphics, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
+    If $iEntry < 0 Then
+        Return
+    EndIf
+
+    Local $iPanelHeight = Int($g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_H])
     Local $iSlotType = $HUD_SLOT_NONE
     Local $iSlotIndex = -1
     Local $iSlotX = 0
@@ -83,16 +94,95 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
         $iPanelY = 0
     EndIf
 
+    _GDIPlus_GraphicsDrawImage($hGraphics, $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
+EndFunc
+
+; Retourne l'index du popup en cache pour ce skill, en le construisant s'il
+; n'existe pas encore (ou si la largeur a change). -1 en cas d'echec.
+Func SkillsUi_EnsurePopupCache($hGraphics, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
+    For $i = 0 To UBound($g_aSkillsUiPopupCache) - 1
+        If Int($g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_ID]) = $iSkillId Then
+            If $g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_BMP] <> 0 And Int($g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_W]) = $iPanelWidth Then
+                Return $i
+            EndIf
+            ; Largeur changee (rescale HUD) : on reconstruit cette entree.
+            SkillsUi_BuildPopupEntry($hGraphics, $i, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
+            Return ($g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_BMP] <> 0 ? $i : -1)
+        EndIf
+    Next
+
+    Local $iN = UBound($g_aSkillsUiPopupCache)
+    ReDim $g_aSkillsUiPopupCache[$iN + 1][$SKILLS_UI_POPUP_FIELDS]
+    $g_aSkillsUiPopupCache[$iN][$SKILLS_UI_POPUP_ID] = $iSkillId
+    $g_aSkillsUiPopupCache[$iN][$SKILLS_UI_POPUP_BMP] = 0
+    $g_aSkillsUiPopupCache[$iN][$SKILLS_UI_POPUP_GFX] = 0
+    SkillsUi_BuildPopupEntry($hGraphics, $iN, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
+    Return ($g_aSkillsUiPopupCache[$iN][$SKILLS_UI_POPUP_BMP] <> 0 ? $iN : -1)
+EndFunc
+
+; Rend le contenu du popup (fond + nom + description) dans le bitmap de l'entree,
+; en coordonnees locales (0,0). (Re)cree le bitmap a la bonne taille.
+Func SkillsUi_BuildPopupEntry($hGraphics, $iEntry, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
+    Local $sName = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_NAME])
+    Local $sDesc = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC])
+
+    Local $iNameHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sName, 1, $iTextWidth)
+    Local $iDescHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sDesc, 1, $iTextWidth)
+    Local $iPanelHeight = $iNameHeight + $iDescHeight
+    If $iPanelHeight < 1 Then
+        $iPanelHeight = 1
+    EndIf
+
+    ; Libere l'eventuel ancien bitmap de l'entree avant d'en recreer un.
+    If $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_GFX] <> 0 Then
+        _GDIPlus_GraphicsDispose($g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_GFX])
+        $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_GFX] = 0
+    EndIf
+    If $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP])
+        $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP] = 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iPanelWidth, $iPanelHeight, $GDIP_PXF32PARGB)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGfx = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hGfx, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hGfx, $TEXT_RENDER_HINT)
+
     Local $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
-    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)
+    _GDIPlus_GraphicsFillRect($hGfx, 0, 0, $iPanelWidth, $iPanelHeight, $hBrush)
     _GDIPlus_BrushDispose($hBrush)
 
-    Local $iTextX = $iPanelX
-    Local $iTitleY = $iPanelY
-    Local $iDescY = $iTitleY + $iNameHeight - Render_HudScaled(2)
+    Local $iDescY = $iNameHeight - Render_HudScaled(2)
+    Render_DrawSmallTextOnGraphics($hGfx, $sName, 0, 0, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iNameHeight)
+    SkillsUi_DrawTokenizedSmallText($hGfx, $sDesc, 0, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
 
-    Render_DrawSmallTextOnGraphics($hGraphics, $sName, $iTextX, $iTitleY, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iNameHeight)
-    SkillsUi_DrawTokenizedSmallText($hGraphics, $sDesc, $iTextX, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
+    $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_ID] = $iSkillId
+    $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP] = $hBitmap
+    $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_GFX] = $hGfx
+    $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_W] = $iPanelWidth
+    $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_H] = $iPanelHeight
+EndFunc
+
+Func SkillsUi_DisposePopupCache()
+    For $i = 0 To UBound($g_aSkillsUiPopupCache) - 1
+        If $g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_GFX] <> 0 Then
+            _GDIPlus_GraphicsDispose($g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_GFX])
+            $g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_GFX] = 0
+        EndIf
+        If $g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_BMP] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_BMP])
+            $g_aSkillsUiPopupCache[$i][$SKILLS_UI_POPUP_BMP] = 0
+        EndIf
+    Next
+    ReDim $g_aSkillsUiPopupCache[0][$SKILLS_UI_POPUP_FIELDS]
 EndFunc
 
 Func SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)

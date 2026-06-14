@@ -875,13 +875,15 @@ Global $g_bTableCacheDirty = True
 Global $g_hHudBitmap = 0
 Global $g_hHudGraphics = 0
 Global $g_sHudCacheKey = ""
+; Vrai pendant la reconstruction du bitmap HUD cache : le glow de SURVOL n'y est
+; pas peint (il depend de la souris et est dessine en overlay chaque frame, pour
+; ne pas invalider le cache a chaque mouvement de souris sur le HUD).
+Global $g_bHudRenderingToCache = False
 ; Scalaires rapides pour court-circuiter la construction du cache key HUD (évite JoinIntList × 3+)
 Global $g_iHudScalarHP = -999
 Global $g_iHudScalarTurnElapsed = -999
 Global $g_iHudScalarHandSize = -999
 Global $g_iHudScalarSkillTempBonus = -999
-Global $g_iHudScalarHoverType = -999
-Global $g_iHudScalarHoverIndex = -999
 Global $g_iHudScalarSelectedType = -999
 Global $g_iHudScalarSelectedIndex = -999
 Global $g_iHudScalarTeacherAnim = -999
@@ -4575,8 +4577,13 @@ Func Input_Handle()
         $g_iSceneZoneDebugPointCount = 0
     EndIf
     If $bF1Now And Not $bF1Down Then
-        Skills_DebugToggleRandomHand()
-        Render_InvalidateHudCache()
+        If ChezSoi_IsActive() Then
+            ; Dans l'ecran Chez soi, F1 bascule le mode debug competences (#253).
+            ChezSoi_ToggleDebugMode()
+        Else
+            Skills_DebugToggleRandomHand()
+            Render_InvalidateHudCache()
+        EndIf
     EndIf
     If $bF2Now And Not $bF2Down Then
         Skills_DebugChangeRandomHandPage(-1)
@@ -8285,6 +8292,8 @@ Func Game_Shutdown()
     Student_DisposeBarsCache()
     Render_DisposeTableGroupCaches()
     Render_DisposeHudCache()
+    SkillsUi_DisposePopupCache()
+    ChezSoi_DisposePageCache()
     Render_DisposeHoverCardCache()
     Render_DisposeDetailOverlayCache()
     Render_DisposeGameViewTarget()

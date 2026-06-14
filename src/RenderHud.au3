@@ -32,8 +32,60 @@ Func Render_DrawHud()
     If $g_hHudBitmap <> 0 Then
         _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHudBitmap, 0, $iHudY)
     EndIf
+    ; Glow de survol : dessine par-dessus le HUD cache, hors cache (pour ne pas le
+    ; reconstruire a chaque mouvement de souris sur le HUD).
+    Render_DrawHudHoverGlowOverlay($iHudY)
     SkillsUi_DrawHudDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawHudItemDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+EndFunc
+
+; Redessine le slot survole COMPLET (glow puis icone) par-dessus le HUD cache, pour
+; que le glow reste DERRIERE l'icone (le cache, lui, ne contient pas ce glow). Le
+; slot selectionne a deja son glow dans le cache : on ne le retraite pas ici.
+Func Render_DrawHudHoverGlowOverlay($iHudY)
+    If $g_iHudHoverType = $HUD_SLOT_NONE Or $g_iHudHoverIndex < 0 Then
+        Return
+    EndIf
+    If $g_iHudHoverType = $g_iHudSelectedType And $g_iHudHoverIndex = $g_iHudSelectedIndex Then
+        Return
+    EndIf
+
+    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $iBottomRowX = 119.5
+    Local $iBottomRowY = 54.5
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
+
+    Switch $g_iHudHoverType
+        Case $HUD_SLOT_SKILL
+            Render_DrawHudSkillSlotToGraphics($hGfx, $iHudY, $g_iHudHoverIndex, Hud_GetSkillDrawOrder($g_iHudHoverIndex), 0)
+
+        Case $HUD_SLOT_ITEM
+            Local $iIconAsset = Hud_GetSlotAsset($HUD_SLOT_ITEM, $g_iHudHoverIndex)
+            If $iIconAsset >= 0 Then
+                Render_DrawHudBottomItemToGraphics($hGfx, $iHudY, $iBottomRowX + ($g_iHudHoverIndex * ($iSlotSize + $iSlotGap)), $iBottomRowY, $iIconAsset, Scene_GetProfItemCount($g_iHudHoverIndex), 0)
+            EndIf
+
+        Case $HUD_SLOT_ACTION
+            Local $iIconAsset = Hud_GetSlotAsset($HUD_SLOT_ACTION, $g_iHudHoverIndex)
+            If $iIconAsset >= 0 Then
+                Render_DrawHudBottomActionToGraphics($hGfx, $iHudY, $iBottomRowX + (($g_iHudHoverIndex + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, $iIconAsset, 0)
+            EndIf
+
+        Case $HUD_SLOT_SKILL_ADD
+            Render_DrawHudSlotGlowToGraphics($hGfx, $HUD_SLOT_SKILL_ADD, 0, $iHudY)
+            Local $iAddX = 0, $iAddY = 0, $iAddW = 0, $iAddH = 0
+            Hud_GetSlotRect($HUD_SLOT_SKILL_ADD, 0, $iAddX, $iAddY, $iAddW, $iAddH)
+            $iAddY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
+            If Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_SKILL_ADD, 0) Then
+                Local $hGray = Render_GetHudGrayscaleAsset($ASSET_SKILL_ADD)
+                If $hGray <> 0 Then
+                    _GDIPlus_GraphicsDrawImageRect($hGfx, $hGray, $iAddX, $iAddY, $iAddW, $iAddH)
+                EndIf
+            ElseIf $g_aAssets[$ASSET_SKILL_ADD] <> 0 Then
+                _GDIPlus_GraphicsDrawImageRect($hGfx, $g_aAssets[$ASSET_SKILL_ADD], $iAddX, $iAddY, $iAddW, $iAddH)
+            EndIf
+    EndSwitch
 EndFunc
 
 Func Render_EnsureHudCache()
@@ -48,12 +100,13 @@ Func Render_EnsureHudCache()
 
     ; Garde 1 — scalaires non-animés O(1) : évite la construction de la clé (JoinIntList × 3+)
     Local $iItemPack = Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) * 1000 + Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) * 100 + Int($g_tScene[$SCENE_PROF_PILL_COUNT]) * 10 + Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN])
+    ; NB : le survol (hover) ne fait PAS partie de la garde ni de la cle — son glow
+    ; est dessine en overlay (Render_DrawHudHoverGlowOverlay), donc bouger la souris
+    ; sur le HUD ne reconstruit plus le bitmap cache.
     If $g_iHudScalarHP = Int($g_tScene[$SCENE_PROF_HP]) And _
             $g_iHudScalarTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED]) And _
             $g_iHudScalarHandSize = Int(Skills_GetCurrentHandSize()) And _
             $g_iHudScalarSkillTempBonus = $g_iProfSkillTempBonus And _
-            $g_iHudScalarHoverType = $g_iHudHoverType And _
-            $g_iHudScalarHoverIndex = $g_iHudHoverIndex And _
             $g_iHudScalarSelectedType = $g_iHudSelectedType And _
             $g_iHudScalarSelectedIndex = $g_iHudSelectedIndex And _
             $g_iHudScalarTeacherAnim = $g_iTeacherSpecialAnim And _
@@ -76,8 +129,6 @@ Func Render_EnsureHudCache()
     $g_iHudScalarTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
     $g_iHudScalarHandSize = Int(Skills_GetCurrentHandSize())
     $g_iHudScalarSkillTempBonus = $g_iProfSkillTempBonus
-    $g_iHudScalarHoverType = $g_iHudHoverType
-    $g_iHudScalarHoverIndex = $g_iHudHoverIndex
     $g_iHudScalarSelectedType = $g_iHudSelectedType
     $g_iHudScalarSelectedIndex = $g_iHudSelectedIndex
     $g_iHudScalarTeacherAnim = $g_iTeacherSpecialAnim
@@ -109,7 +160,7 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & "|"
     $sKey &= Save_JoinIntList($g_aProfItemUsedThisTurn) & "|"
-    $sKey &= $g_iHudHoverType & ":" & $g_iHudHoverIndex & "|"
+    ; Le survol n'entre pas dans la cle : son glow est un overlay (cf. Render_DrawHud).
     $sKey &= $g_iHudSelectedType & ":" & $g_iHudSelectedIndex & "|"
     $sKey &= Int(Hud_AreInteractionsLocked()) & "|"
     $sKey &= $g_iTeacherSpecialAnim
@@ -117,6 +168,8 @@ Func Render_BuildHudCacheKey()
 EndFunc
 
 Func Render_RebuildHudCache($sHudKey)
+    ; Pendant le rebuild, on n'imprime pas le glow de survol (overlay par frame).
+    $g_bHudRenderingToCache = True
     _GDIPlus_GraphicsClear($g_hHudGraphics, 0x00000000)
     Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD, 0, 0, $HUD_LOGICAL_SCALE)
     Render_DrawHudLifeToGraphics($g_hHudGraphics, 0)
@@ -125,6 +178,7 @@ Func Render_RebuildHudCache($sHudKey)
     Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD_OVER, 0, 0, $HUD_LOGICAL_SCALE)
     Render_DrawHudCountersToGraphics($g_hHudGraphics, 0)
     Render_DrawHudDebugSkillsToGraphics($g_hHudGraphics, 0)
+    $g_bHudRenderingToCache = False
     $g_sHudCacheKey = $sHudKey
 EndFunc
 
@@ -580,7 +634,9 @@ Func Render_DrawHudSlotGlowToGraphics($hGraphics, $iType, $iIndex, $iHudY, $iLif
     EndIf
 
     Local $bSelected = ($g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex)
-    Local $bHovered = ($g_iHudHoverType = $iType And $g_iHudHoverIndex = $iIndex)
+    ; Le glow de survol n'est pas peint dans le bitmap cache : il est ajoute en
+    ; overlay chaque frame (cf. Render_DrawHudHoverGlowOverlay).
+    Local $bHovered = (Not $g_bHudRenderingToCache) And ($g_iHudHoverType = $iType And $g_iHudHoverIndex = $iIndex)
     If Not $bSelected And Not $bHovered Then
         Return
     EndIf

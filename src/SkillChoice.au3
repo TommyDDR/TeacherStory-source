@@ -730,10 +730,12 @@ EndFunc
 
 ; Etat d'affichage d'un skill dans la grille : jamais vu = What.png semi
 ; transparent, vu dans un tirage = icône semi transparente, débloqué = opaque.
-Func SkillChoice_DrawGridSkillIcon($hGraphics, $sType, $iSkillId, $iAsset, $bUnlocked, $iX, $iY)
+; $bForceSeen (mode débug Chez soi) force le rendu « déjà vu » (icône réelle
+; semi transparente) même pour un skill jamais vu, au lieu de What.png.
+Func SkillChoice_DrawGridSkillIcon($hGraphics, $sType, $iSkillId, $iAsset, $bUnlocked, $iX, $iY, $bForceSeen = False)
     If $bUnlocked Then
         SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, 1.0)
-    ElseIf SkillChoice_HasSkillBeenSeen($sType, $iSkillId) Then
+    ElseIf $bForceSeen Or SkillChoice_HasSkillBeenSeen($sType, $iSkillId) Then
         SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, $SKILL_CHOICE_SEEN_ALPHA)
     Else
         SkillChoice_DrawIconScaled($hGraphics, $ASSET_WWW_ICON_WHAT, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, $SKILL_CHOICE_SEEN_ALPHA)
