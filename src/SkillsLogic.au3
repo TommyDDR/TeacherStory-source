@@ -2089,8 +2089,10 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
                 Return False
             EndIf
 
+            ; Les degats traversent d'abord l'ennui (boredom) puis la betise (HP).
+            ; Le self-control gagne ne compte que la betise reellement retiree.
             Local $iHpBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-            Skills_ApplyTeacherDirectLife2Damage($iTargetStudent, $iValue)
+            Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, $iValue)
             Local $iHpLost = $iHpBefore - Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
             If $iHpLost > 0 Then
                 Scene_AdjustProfHp($iHpLost)
