@@ -3205,11 +3205,12 @@ Func Skills_HandleDefeatTriggersGradeBonus($iTargetStudent, $iDamage, $fGradeBon
         Return False
     EndIf
 
-    Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
+    ; Le bonus de note du skill est applique dans le flux de defaite (via la note en
+    ; attente) afin qu'il soit compte dans le total affiche par le texte flottant
+    ; "Note : +X". S'il n'y a pas de defaite, le bonus en attente est simplement remis a 0.
+    $g_fPendingDefeatGradeBonus = Number($fGradeBonus)
     Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($iDamage))
-    If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
-        Student_ApplyGradeDelta($iTargetStudent, Number($fGradeBonus))
-    EndIf
+    $g_fPendingDefeatGradeBonus = 0
     Return True
 EndFunc
 

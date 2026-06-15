@@ -311,7 +311,7 @@ EndFunc
 Func RenderOutGameUi_BuildClassListCacheKey()
     Local $sKey = "class-list|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & Mission_GetClassDisplayName() & "|" & Int(Mission_GetDifficulty()) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
-        $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Int($g_aStudents[$i][$STUDENT_GRADE]) & "|"
+        $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Number($g_aStudents[$i][$STUDENT_GRADE]) & "|"
     Next
     Return $sKey
 EndFunc
@@ -978,9 +978,9 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton
 
     For $i = 0 To $iRows - 1
         RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 7, $iY, 10, 0xFF258695, False, 90, 16)
-        Local $iGrade = Int($g_aStudents[$i][$STUDENT_GRADE])
-        Local $iGradeColor = ($iGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44)
-        RenderOutGameUi_DrawTextRight($hGraphics, String($iGrade) & " / 20", $iClassRightX, $iY, 10, $iGradeColor, False, 65, 16)
+        Local $fGrade = Number($g_aStudents[$i][$STUDENT_GRADE])
+        Local $iGradeColor = ($fGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44)
+        RenderOutGameUi_DrawTextRight($hGraphics, Student_FormatGrade($fGrade) & " / 20", $iClassRightX, $iY, 10, $iGradeColor, False, 65, 16)
         $iY += 21
     Next
 
@@ -1402,10 +1402,10 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $sName = String($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_FIRST_NAME])
         Local $iCharacterId = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID])
         Local $sCharacter = ($bRevealed ? Data_GetCharacterNameById($iCharacterId) : "Caractère inconnu")
-        Local $iGrade = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
-        Local $sGradeText = ($bRevealed ? String($iGrade) & "/20" : "??/20")
+        Local $fGrade = Number($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
+        Local $sGradeText = ($bRevealed ? Student_FormatGrade($fGrade) & "/20" : "??/20")
         ; Note masquée : couleur du titre du tableau (pas d'indice rouge/vert).
-        Local $iGradeColor = ($bRevealed ? ($iGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44) : 0xFF258695)
+        Local $iGradeColor = ($bRevealed ? ($fGrade < 8 ? 0xFFE22A2A : 0xFF3A8E44) : 0xFF258695)
         Local $iRowColor = (Mod($iStudent, 2) = 0 ? 0xFFEAEAFB : 0xFFDCDCF6)
         Local $iStudentTextY = $iTextY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H) / 2)
         Local $iCharacterTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sCharacter, 8, False)

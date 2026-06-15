@@ -70,7 +70,7 @@ Func Student_AnimateGradeFloat($iStudent, $iBonus)
     $g_aStudentGradeFloats[$iBase][0] = $iStudent
     $g_aStudentGradeFloats[$iBase][1] = $fAnimationLife
     $g_aStudentGradeFloats[$iBase][2] = $fAnimationLife
-    $g_aStudentGradeFloats[$iBase][3] = "Note : +" & Int($iBonus)
+    $g_aStudentGradeFloats[$iBase][3] = "Note : +" & Student_FormatGrade($iBonus)
     $g_aStudentGradeFloats[$iBase][4] = $GRADE_CHANGE_COLOR
 EndFunc
 
@@ -138,6 +138,14 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
         $iStateMask = Student_GetStateMask($iStudent)
     EndIf
 
+    ; On capture la note avant la defaite et le bonus de note eventuel apporte par le
+    ; skill declencheur, afin que le texte flottant affiche la somme totale recue
+    ; (bonus de rang + etats Note+1 + assistants + skill). On consomme le bonus en
+    ; attente tout de suite pour qu'une defaite en chaine (voisins) ne le recupere pas.
+    Local $fGradeBefore = Number($g_aStudents[$iStudent][$STUDENT_GRADE])
+    Local $fSkillGradeBonus = $g_fPendingDefeatGradeBonus
+    $g_fPendingDefeatGradeBonus = 0
+
     Local $tDefeatContext = State_CreateContext(-1, $iEventValue, $sFlags)
     State_ProcessStudentTiming($iStudent, "on_defeat", $tDefeatContext)
     State_RemoveAllStudentStates($iStudent)
@@ -145,6 +153,12 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
     Teacher_AddExperience(1)
     Student_QueueDefeatBoredomClear($iStudent, $iStateMask)
     Student_AwardDefeatGradeByRow($iStudent)
+    If $fSkillGradeBonus <> 0 Then
+        Student_ApplyGradeDelta($iStudent, $fSkillGradeBonus)
+    EndIf
+
+    Local $fTotalGain = Number($g_aStudents[$iStudent][$STUDENT_GRADE]) - $fGradeBefore
+    Student_AnimateGradeFloat($iStudent, $fTotalGain)
 EndFunc
 
 ; A la defaite, la note de l'eleve augmente selon son rang dans la classe.
@@ -162,7 +176,6 @@ Func Student_AwardDefeatGradeByRow($iStudent)
     If $iBonus > 0 Then
         Student_ApplyGradeDelta($iStudent, $iBonus)
     EndIf
-    Student_AnimateGradeFloat($iStudent, $iBonus)
 EndFunc
 
 Func Student_QueueDefeatBoredomClear($iStudent, $iStateMask)
