@@ -37,6 +37,22 @@ Local $aSteps[24][$TCS_COLS] = [ _
     [$TCS_END, 0, 0, 0, 0, 0] _
 ]
 
+    ; Les coordonnees absolues ci-dessus ont ete calees pour la classe 3
+    ; (coin de salle $SCENE_ROOM_3_X/Y). On translate les steps a coords monde
+    ; (MOVE_TO / TELEPORT) vers la salle du cours en cours via le delta entre la
+    ; salle active et la salle 3. Les MOVE_REL restent inchanges (relatifs a la
+    ; position courante de James). Delta nul en classe 3 -> aucun changement.
+    Local $iRoomDeltaX = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) - Int($g_tScene[$SCENE_ROOM_3_X])
+    Local $iRoomDeltaY = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) - Int($g_tScene[$SCENE_ROOM_3_Y])
+    If $iRoomDeltaX <> 0 Or $iRoomDeltaY <> 0 Then
+        For $iStep = 0 To UBound($aSteps) - 1
+            Switch $aSteps[$iStep][0]
+                Case $TCS_MOVE_TO, $TCS_TELEPORT
+                    $aSteps[$iStep][1] = Int($aSteps[$iStep][1]) + $iRoomDeltaX
+                    $aSteps[$iStep][2] = Int($aSteps[$iStep][2]) + $iRoomDeltaY
+            EndSwitch
+        Next
+    EndIf
 
     TeacherCutscene_Start($aSteps, "CrisisCutscene_OnEnd")
 EndFunc
