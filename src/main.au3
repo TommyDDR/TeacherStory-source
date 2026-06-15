@@ -731,6 +731,7 @@ Global Enum _
     $ASSET_WWW_LOGO, _
     $ASSET_WWW_MENU, _
     $ASSET_WWW_GREEN_TICK_BIG, _
+    $ASSET_WWW_ICON_NEW, _
     $ASSET_MAX
 
 
@@ -2647,6 +2648,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_LOGO] = Render_LoadImage("assets/images/www/logo.png")
     $g_aAssets[$ASSET_WWW_MENU] = Render_LoadImage("assets/images/www/menu.png")
     $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] = Render_LoadImage("assets/images/www/green_tick_big.png")
+    $g_aAssets[$ASSET_WWW_ICON_NEW] = Render_LoadImage("assets/images/www/new.png")
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 

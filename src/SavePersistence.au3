@@ -17,8 +17,51 @@ Func Save_LoadGame()
     Save_LoadActiveMission()
     Save_LoadStudentActiveStates()
     Save_LoadTeacherActiveStates()
+    Save_LoadEncounteredCharacters()
 
     Return ($bHasTeacher And $bHasClassroom)
+EndFunc
+
+; Caracteres deja rencontres en cours (cumulatif sur la partie).
+Func Save_LoadEncounteredCharacters()
+    ReDim $g_aEncounteredCharacterIds[0]
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT character_id FROM encountered_characters", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        Local $iCount = UBound($g_aEncounteredCharacterIds)
+        ReDim $g_aEncounteredCharacterIds[$iCount + 1]
+        $g_aEncounteredCharacterIds[$iCount] = Int(Number($aRow[0]))
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+Func Character_HasBeenEncountered($iCharacterId)
+    For $i = 0 To UBound($g_aEncounteredCharacterIds) - 1
+        If Int($g_aEncounteredCharacterIds[$i]) = Int($iCharacterId) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Marque un caractere comme rencontre en cours (memoire + base, idempotent).
+Func Character_MarkEncountered($iCharacterId)
+    If Character_HasBeenEncountered($iCharacterId) Then
+        Return
+    EndIf
+    Local $iCount = UBound($g_aEncounteredCharacterIds)
+    ReDim $g_aEncounteredCharacterIds[$iCount + 1]
+    $g_aEncounteredCharacterIds[$iCount] = Int($iCharacterId)
+    If $g_hSaveDb <> 0 Then
+        _SQLite_Exec($g_hSaveDb, "INSERT OR IGNORE INTO encountered_characters (character_id) VALUES (" & Int($iCharacterId) & ")")
+    EndIf
 EndFunc
 
 Func Save_LoadTeacherState()
@@ -474,6 +517,11 @@ Func Save_AcceptMissionOffer($iOfferIndex)
     If Not Mission_AcceptOffer($iOfferIndex) Then
         Return False
     EndIf
+    ; Les eleves de la mission validee deviennent la classe : leurs caracteres
+    ; sont desormais "rencontres en cours".
+    For $i = 0 To UBound($g_aMissionStudents) - 1
+        Character_MarkEncountered(Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID]))
+    Next
     Save_SaveMissionState()
     Save_ClearMissionOffers()
     Return True

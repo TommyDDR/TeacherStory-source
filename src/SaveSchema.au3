@@ -165,6 +165,12 @@ Func Save_EnsureSchema()
             "character_id INTEGER NOT NULL, " & _
             "base_grade REAL NOT NULL, " & _
             "FOREIGN KEY(offer_id) REFERENCES mission_offers(id))")
+
+    ; Caracteres deja rencontres en cours (cumulatif sur la partie). Sert a
+    ; l'icone "new" sur les caracteres inconnus jamais croises au choix de mission.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS encountered_characters (" & _
+            "character_id INTEGER PRIMARY KEY)")
+
     Save_EnsureBasicDatas()
 EndFunc
 
