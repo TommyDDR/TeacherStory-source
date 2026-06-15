@@ -311,11 +311,11 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[30] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+    Local $aTypes[31] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
             $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE, $TCS_TELEPORT, _
             $TCS_FLOAT_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
             $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
-            $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE, $TCS_SCENE_FADE, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL, _
+            $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE, $TCS_SCENE_FADE, $TCS_OVERLAY, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL, _
             $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_END]
     Local $iCurrent = Int($g_aCutsceneEditorSteps[$iIndex][0])
     Local $iIdx = 0
@@ -456,6 +456,8 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "SPRITE_OVERRIDE"
         Case $TCS_SCENE_FADE
             Return "SCENE_FADE"
+        Case $TCS_OVERLAY
+            Return "OVERLAY"
         Case $TCS_CAMERA_JUMP
             Return "CAMERA_JUMP"
         Case $TCS_CAMERA_TRAVEL
@@ -517,6 +519,8 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 3   ; "asset" + "offset_x" + "offset_y"
         Case $TCS_SCENE_FADE
             Return 3   ; "direction" + "ms" + "rgb"
+        Case $TCS_OVERLAY
+            Return 4   ; "position" + "alpha%" + "rgb" + "ms"
     EndSwitch
     Return 0
 EndFunc
@@ -872,6 +876,24 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 3
             EndIf
+        Case $TCS_OVERLAY
+            If $iSlot = 0 Then
+                $sName = "position"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "alpha%"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "rgb"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            ElseIf $iSlot = 3 Then
+                $sName = "ms"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 4
+            EndIf
     EndSwitch
 EndFunc
 
@@ -985,6 +1007,10 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Local $sDir = "out"
             If Int($g_aCutsceneEditorSteps[$iIndex][1]) <> 0 Then $sDir = "in"
             Return $sName & " " & $sDir & " " & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "ms 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][3]), 6)
+        Case $TCS_OVERLAY
+            Local $sPos = "sous HUD"
+            If Int($g_aCutsceneEditorSteps[$iIndex][1]) <> 0 Then $sPos = "sur HUD"
+            Return $sName & " " & $sPos & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "% 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][3]), 6) & " " & Int($g_aCutsceneEditorSteps[$iIndex][4]) & "ms"
     EndSwitch
     Return $sName
 EndFunc
@@ -1081,6 +1107,8 @@ Func CutsceneEditor_FormatTypeConst($iType)
             Return "$TCS_SPRITE_OVERRIDE"
         Case $TCS_SCENE_FADE
             Return "$TCS_SCENE_FADE"
+        Case $TCS_OVERLAY
+            Return "$TCS_OVERLAY"
         Case $TCS_CAMERA_JUMP
             Return "$TCS_CAMERA_JUMP"
         Case $TCS_CAMERA_TRAVEL

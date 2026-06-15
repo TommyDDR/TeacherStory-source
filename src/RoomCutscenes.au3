@@ -447,11 +447,18 @@ Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
 Global Const $HOME_GO_TO_BED_HOP_MS = 250
 Global Const $HOME_GO_TO_BED_SIT_BED_MS = 500
 Global Const $HOME_GO_TO_BED_DORT_1_MS = 100
+; Extinction de la lumiere : calque sombre sous le HUD pose juste apres
+; l'appui sur l'interrupteur (HOP). Noir, fondu court ; James rejoint
+; ensuite le lit dans une chambre assombrie.
+Global Const $HOME_GO_TO_BED_LIGHTS_OFF_COLOR = 0x000000
+Global Const $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA = 40   ; %
+Global Const $HOME_GO_TO_BED_LIGHTS_OFF_MS = 10
 
 Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[11][$TCS_COLS] = [ _
+    Local $aSteps[12][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
             [$TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
+            [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
             [$TCS_FACE, 1, 1, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_SIT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _

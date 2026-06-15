@@ -428,6 +428,11 @@ Func RenderOutGameUi_DrawGameView()
     Perf_End($PERF_SECTION_SCENE)
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
 
+    ; Calque overlay cinematique "sous le HUD" : assombrit la scene mais
+    ; laisse le HUD lisible par dessus (ex. extinction de la lumiere). Aplat
+    ; uniforme : pas de shake (eviterait une bande non couverte sur un bord).
+    TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     Perf_Begin($PERF_SECTION_HUD)
     Render_DrawHud()
     Perf_End($PERF_SECTION_HUD)

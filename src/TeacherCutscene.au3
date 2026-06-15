@@ -40,11 +40,17 @@ Global Enum _
         $TCS_CAMERA_TRAVEL, _
         $TCS_JUMP_NODE, _
         $TCS_ANIM_ONCE, _
-        $TCS_BEHIND_SPRITE
+        $TCS_BEHIND_SPRITE, _
+        $TCS_OVERLAY
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
         $TCS_FADE_IN
+
+; Position du calque overlay ($TCS_OVERLAY) par rapport au HUD.
+Global Enum _
+        $TCS_OVERLAY_UNDER_HUD = 0, _
+        $TCS_OVERLAY_OVER_HUD
 
 Global Enum _
         $TCS_BURST_ANCHOR_HEAD = 0, _
@@ -188,6 +194,19 @@ Global $g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_OUT
 Global $g_iTeacherCutsceneSceneFadeDurationMs = 0
 Global $g_hTeacherCutsceneSceneFadeTimer = 0
 
+; Etat du calque overlay ($TCS_OVERLAY) : couche de couleur semi-opaque
+; dessinee soit sous le HUD ($TCS_OVERLAY_UNDER_HUD), soit au dessus
+; ($TCS_OVERLAY_OVER_HUD). Persiste entre les steps comme le scene fade :
+; sert notamment a "eteindre la lumiere" pendant la cinematique du coucher.
+; Alpha cible 0.0..1.0 ; pendant un fondu on interpole de Start vers Target.
+Global $g_iTeacherCutsceneOverlayPosition = $TCS_OVERLAY_UNDER_HUD
+Global $g_iTeacherCutsceneOverlayColor = 0x000000
+Global $g_fTeacherCutsceneOverlayAlpha = 0.0
+Global $g_fTeacherCutsceneOverlayAlphaStart = 0.0
+Global $g_fTeacherCutsceneOverlayAlphaTarget = 0.0
+Global $g_iTeacherCutsceneOverlayDurationMs = 0
+Global $g_hTeacherCutsceneOverlayTimer = 0
+
 Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
 EndFunc
@@ -245,6 +264,16 @@ Func TeacherCutscene_Stop()
     $g_iTeacherCutsceneBehindAsset = 0
     $g_iTeacherCutsceneBehindOffsetX = 0
     $g_iTeacherCutsceneBehindOffsetY = 0
+    ; Calque overlay : reset complet au stop d'une cutscene (contrairement au
+    ; scene fade, on ne veut pas qu'un assombrissement persiste sur la scene
+    ; suivante). Une cutscene qui veut conserver le calque doit le re-poser.
+    $g_iTeacherCutsceneOverlayPosition = $TCS_OVERLAY_UNDER_HUD
+    $g_iTeacherCutsceneOverlayColor = 0x000000
+    $g_fTeacherCutsceneOverlayAlpha = 0.0
+    $g_fTeacherCutsceneOverlayAlphaStart = 0.0
+    $g_fTeacherCutsceneOverlayAlphaTarget = 0.0
+    $g_iTeacherCutsceneOverlayDurationMs = 0
+    $g_hTeacherCutsceneOverlayTimer = 0
     ; $g_fTeacherCutsceneSceneFadeAlpha N'EST PAS reset ici : il persiste entre
     ; cutscenes pour permettre une fade out -> transition de scene -> fade in
     ; orchestree sur deux cutscenes successives sans cut brusque entre les deux.
@@ -314,6 +343,14 @@ Func TeacherCutscene_GetSceneFadeOverlay(ByRef $fAlpha, ByRef $iColor)
     $fAlpha = $g_fTeacherCutsceneSceneFadeAlpha
     $iColor = $g_iTeacherCutsceneSceneFadeColor
     Return ($fAlpha > 0.0)
+EndFunc
+
+; Renvoie True + (alpha 0..1, color RGB) si le calque overlay ($TCS_OVERLAY)
+; est actif (alpha > 0) ET correspond a la position demandee (sous/sur HUD).
+Func TeacherCutscene_GetOverlay($iPosition, ByRef $fAlpha, ByRef $iColor)
+    $fAlpha = $g_fTeacherCutsceneOverlayAlpha
+    $iColor = $g_iTeacherCutsceneOverlayColor
+    Return ($fAlpha > 0.0 And $g_iTeacherCutsceneOverlayPosition = $iPosition)
 EndFunc
 
 ; Force explicitement l'overlay de fade de scene. Utilise pour demarrer une
@@ -689,6 +726,28 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
         Case $TCS_CAMERA_TRAVEL
             ; col 1 = camera_x, col 2 = camera_y, col 3 = duration_ms, col 4 = sync.
             Room_CutsceneCameraTravel(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]), Int($g_aTeacherCutsceneSteps[$iIdx][3]))
+
+        Case $TCS_OVERLAY
+            ; Calque de couleur semi-opaque par dessus la scene.
+            ; col 1 = position (UNDER_HUD/OVER_HUD), col 2 = alpha cible en %
+            ; (0..100), col 3 = couleur RGB, col 4 = duree du fondu en ms
+            ; (0 = instantane). Persistant jusqu'au prochain TCS_OVERLAY ou la
+            ; fin de la cutscene. Poser alpha 0 pour rallumer / effacer.
+            $g_iTeacherCutsceneOverlayPosition = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_iTeacherCutsceneOverlayColor = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            Local $fOverlayTarget = Int($g_aTeacherCutsceneSteps[$iIdx][2]) / 100.0
+            If $fOverlayTarget < 0.0 Then $fOverlayTarget = 0.0
+            If $fOverlayTarget > 1.0 Then $fOverlayTarget = 1.0
+            $g_iTeacherCutsceneOverlayDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][4])
+            $g_fTeacherCutsceneOverlayAlphaStart = $g_fTeacherCutsceneOverlayAlpha
+            $g_fTeacherCutsceneOverlayAlphaTarget = $fOverlayTarget
+            If $g_iTeacherCutsceneOverlayDurationMs <= 0 Then
+                ; Instantane : on saute directement a la cible.
+                $g_fTeacherCutsceneOverlayAlpha = $fOverlayTarget
+                $g_hTeacherCutsceneOverlayTimer = 0
+            Else
+                $g_hTeacherCutsceneOverlayTimer = TimerInit()
+            EndIf
     EndSwitch
 EndFunc
 
@@ -853,6 +912,22 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             If Not Room_HasCutsceneCameraOverride() Then Return True
             Return Not Room_IsCutsceneCameraTravelRunning()
 
+        Case $TCS_OVERLAY
+            ; Interpolation lineaire de l'alpha du calque vers la cible. Le step
+            ; est synchrone : il ne se termine qu'une fois le fondu acheve.
+            If $g_iTeacherCutsceneOverlayDurationMs <= 0 Then
+                $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaTarget
+                Return True
+            EndIf
+            Local $iElapsed = TimerDiff($g_hTeacherCutsceneOverlayTimer)
+            Local $fRatio = $iElapsed / $g_iTeacherCutsceneOverlayDurationMs
+            If $fRatio >= 1 Then
+                $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaTarget
+                Return True
+            EndIf
+            $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaStart + ($g_fTeacherCutsceneOverlayAlphaTarget - $g_fTeacherCutsceneOverlayAlphaStart) * $fRatio
+            Return False
+
         Case Else
             ; FACE / ANIM / FLOAT_TEXT / BURST / HP_DELTA / SPRITE_OVERRIDE : instantanes.
             Return True
@@ -875,6 +950,31 @@ Func TeacherCutscene_InvokeResolver($iIdx)
     Return $vResult
 EndFunc
 
+; Remplit toute la zone logique (game view + HUD) d'un calque de couleur
+; semi-opaque. $fAlpha 0..1, $iColor RGB. No-op si alpha <= 0.
+Func TeacherCutscene_FillLogicalOverlay($hGraphics, $fAlpha, $iColor)
+    Local $iAlphaByte = Int($fAlpha * 255)
+    If $iAlphaByte > 255 Then $iAlphaByte = 255
+    If $iAlphaByte <= 0 Then Return
+    Local $iArgb = BitOR(BitShift($iAlphaByte, -24), BitAND($iColor, 0x00FFFFFF))
+    Local $hBrush = _GDIPlus_BrushCreateSolid($iArgb)
+    If $hBrush = 0 Then Return
+    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+; Dessine le calque overlay ($TCS_OVERLAY) marque "sous le HUD". A appeler
+; AVANT le rendu du HUD pour que celui-ci reste lisible par dessus
+; l'assombrissement de la scene (ex. extinction de la lumiere).
+Func TeacherCutscene_DrawUnderHudOverlays($hGraphics)
+    If $hGraphics = 0 Then Return
+    Local $fAlpha = 0.0
+    Local $iColor = 0
+    If TeacherCutscene_GetOverlay($TCS_OVERLAY_UNDER_HUD, $fAlpha, $iColor) Then
+        TeacherCutscene_FillLogicalOverlay($hGraphics, $fAlpha, $iColor)
+    EndIf
+EndFunc
+
 ; Dessine les overlays SAY (popup au-dessus de James) et SPLASH_SCREEN
 ; (gros texte centre sans fond). A appeler en fin de pipeline de rendu, par
 ; dessus le HUD.
@@ -887,16 +987,14 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
     Local $fSceneFadeAlpha = 0.0
     Local $iSceneFadeColor = 0
     If TeacherCutscene_GetSceneFadeOverlay($fSceneFadeAlpha, $iSceneFadeColor) Then
-        Local $iAlphaByte = Int($fSceneFadeAlpha * 255)
-        If $iAlphaByte > 255 Then $iAlphaByte = 255
-        If $iAlphaByte > 0 Then
-            Local $iArgb = BitOR(BitShift($iAlphaByte, -24), BitAND($iSceneFadeColor, 0x00FFFFFF))
-            Local $hBrush = _GDIPlus_BrushCreateSolid($iArgb)
-            If $hBrush <> 0 Then
-                _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrush)
-                _GDIPlus_BrushDispose($hBrush)
-            EndIf
-        EndIf
+        TeacherCutscene_FillLogicalOverlay($hGraphics, $fSceneFadeAlpha, $iSceneFadeColor)
+    EndIf
+
+    ; Calque overlay marque "sur le HUD" : assombrit aussi le HUD.
+    Local $fOverlayAlpha = 0.0
+    Local $iOverlayColor = 0
+    If TeacherCutscene_GetOverlay($TCS_OVERLAY_OVER_HUD, $fOverlayAlpha, $iOverlayColor) Then
+        TeacherCutscene_FillLogicalOverlay($hGraphics, $fOverlayAlpha, $iOverlayColor)
     EndIf
 
     If $g_sTeacherCutsceneSayText <> "" Then
