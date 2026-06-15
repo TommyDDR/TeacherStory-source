@@ -264,6 +264,13 @@ EndFunc
 Func Room_OnCorrectEnd()
     Scene_AdjustTurnElapsed(1)
     Teacher_StopSpecialAnimation()
+
+    ; Objectif de mission valide grace a la correction des copies (issue #271) :
+    ; on bascule directement sur le recapitulatif de fin de mission, sans attendre
+    ; la fin d'un cours. Vrai en home comme en salle des profs (cutscene commune).
+    If Mission_HasActive() And Mission_IsObjectiveReached() Then
+        MissionEnd_TriggerObjectiveValidatedFromHub()
+    EndIf
 EndFunc
 
 ;--- SHARE EXPERIENCE (generique staff_room + home) ------------------------

@@ -73,6 +73,34 @@ Func MissionEnd_Trigger($iCause)
     Render_InvalidateAllCaches()
 EndFunc
 
+; Objectif valide en dehors du bilan de cours (ex. apres « Corriger les copies »
+; dans le hub) : on bascule directement sur l'ecran recapitulatif « Mission
+; accomplie ! », sans repasser par le bilan. Le bouton « Continuer » du recap
+; cloture ensuite la mission via MissionEnd_Continue -> Mission_ValidateAndGoHome,
+; ce qui ramene au HOME post-mission (meme depuis la salle des profs).
+; Aucune recompense de cours n'est (re)appliquee : le bilan du cours a deja eu lieu.
+Func MissionEnd_TriggerObjectiveValidatedFromHub()
+    If Not Mission_HasActive() Or Not Mission_IsObjectiveReached() Then
+        Return False
+    EndIf
+
+    $g_bMissionEndSequence = True
+    $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP
+    $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_RECAP
+    $g_iMissionEndCause = $MISSION_END_CAUSE_VICTORY_TIMEOUT
+    $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
+    $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
+    $g_iMissionEndBudgetGain = $g_iMissionEndDefeatedCount * 3
+    $g_iMissionEndPerfectXpBonus = 0
+    $g_iMissionEndPerfectCoinBonus = 0
+
+    $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_VICTORY_TIMEOUT
+    Save_PersistMissionEndCause()
+
+    Render_InvalidateAllCaches()
+    Return True
+EndFunc
+
 Func MissionEnd_RestoreFromState()
     Local $iCause = Mission_DeriveEndOfCourseCauseFromState()
     If $iCause = $MISSION_END_CAUSE_NONE Then
