@@ -547,6 +547,31 @@ Func Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
     Return ""
 EndFunc
 
+; Vrai si l'objectif courant (deja defini sur la mission) est atteint : on
+; compte les eleves dont la note >= note minimale requise et on compare a
+; l'effectif requis ($MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT = -1 => tous).
+; Coherent avec Mission_FormatObjectiveText().
+Func Mission_IsObjectiveReached()
+    Local $iTotal = UBound($g_aStudents)
+    If $iTotal <= 0 Then
+        Return False
+    EndIf
+
+    Local $iMinGrade = Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE])
+    Local $iRequired = Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT])
+    If $iRequired = -1 Or $iRequired > $iTotal Then
+        $iRequired = $iTotal
+    EndIf
+
+    Local $iReached = 0
+    For $i = 0 To $iTotal - 1
+        If Number($g_aStudents[$i][$STUDENT_GRADE]) >= $iMinGrade Then
+            $iReached += 1
+        EndIf
+    Next
+    Return ($iReached >= $iRequired)
+EndFunc
+
 Func Mission_GetTotalCoursesPlayed()
     Local $iCourses = Int($g_tMission[$MISSION_MAX_ROUNDS])
     If $iCourses < 1 Then $iCourses = 1

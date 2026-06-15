@@ -727,6 +727,7 @@ Global Enum _
     $ASSET_WWW_ICON_EVOLV_UP, _
     $ASSET_WWW_LOGO, _
     $ASSET_WWW_MENU, _
+    $ASSET_WWW_GREEN_TICK_BIG, _
     $ASSET_MAX
 
 
@@ -1918,7 +1919,10 @@ Func Game_Init()
     If Save_LoadGame() Then
         Game_FinalizeLoadedState()
     EndIf
-    If Not Mission_HasActive() Then
+    ; Hub post-mission (maison, mission validee) : on ne regenere pas d'offres,
+    ; sinon l'ecran de choix de mission s'ouvrirait par-dessus le hub. Le joueur
+    ; relance une mission via le bouton « Nouvelle mission ».
+    If Not Mission_HasActive() And Not Scene_IsHome() Then
         If Not Save_LoadMissionOffers() Then
             Mission_GenerateDefaultOffers()
             Save_SaveMissionOffers()
@@ -2635,6 +2639,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] = Render_LoadImage("assets/images/www/icons/evolv_up.png")
     $g_aAssets[$ASSET_WWW_LOGO] = Render_LoadImage("assets/images/www/logo.png")
     $g_aAssets[$ASSET_WWW_MENU] = Render_LoadImage("assets/images/www/menu.png")
+    $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] = Render_LoadImage("assets/images/www/green_tick_big.png")
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
@@ -6013,6 +6018,14 @@ Func Teacher_StartGoToClassAction()
     If Scene_IsHome() Then
         If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
             Return False
+        EndIf
+        ; Hub post-mission (mission validee) : le bouton « Nouvelle mission »
+        ; genere un nouveau pool d'offres et ouvre l'ecran de choix de mission.
+        If Not Mission_HasActive() Then
+            Mission_GenerateDefaultOffers()
+            Save_SaveMissionOffers()
+            Render_InvalidateAllCaches()
+            Return True
         EndIf
         ; Level-up en inter-cours : le choix de skill s'intercale avant le
         ; depart en cours ; cette action est rappelee une fois le choix fait.

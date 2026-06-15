@@ -993,16 +993,47 @@ Func Skills_RefreshVisibilityCache()
         EndIf
     Else
         Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_OFFCLASS_SKILLS, $g_aSkillsCachedOffClassSkills, True)
+        ; Hub post-mission (maison, mission validee) : « corriger des exercices »
+        ; n'a plus de cours precedent a noter ; on ne laisse que repos + partage
+        ; (canape + ordinateur).
+        If Not Mission_HasActive() Then
+            Skills_RemoveOffClassSkillsByLogicKey("offclass_correct_copies")
+        EndIf
     EndIf
 
     $g_sSkillsVisibilityCacheKey = $sCacheKey
     Hud_ValidateSelection()
 EndFunc
 
+; Retire de la main off-class toutes les competences au logic_key donne.
+Func Skills_RemoveOffClassSkillsByLogicKey($sLogicKey)
+    Local $iCount = UBound($g_aSkillsCachedOffClassSkills)
+    If $iCount = 0 Then
+        Return
+    EndIf
+
+    Local $aKept[$iCount]
+    Local $iKept = 0
+    For $i = 0 To $iCount - 1
+        Local $iSkillId = Int($g_aSkillsCachedOffClassSkills[$i])
+        Local $iIdx = Skills_GetIndexById($iSkillId)
+        If $iIdx >= 0 And StringLower(String($g_aSkillCache[$iIdx][$SKILL_DEF_LOGIC_KEY])) = StringLower($sLogicKey) Then
+            ContinueLoop
+        EndIf
+        $aKept[$iKept] = $iSkillId
+        $iKept += 1
+    Next
+    ReDim $aKept[$iKept]
+    $g_aSkillsCachedOffClassSkills = $aKept
+EndFunc
+
 Func Skills_BuildVisibilityCacheKey()
     Skills_EnsureActiveEventIsValid()
 
     Local $sKey = Skills_GetCurrentContext() & "|"
+    ; Le hub post-mission masque « corriger des exercices » : la cle doit suivre
+    ; l'etat de mission pour reconstruire la main off-class a la transition.
+    $sKey &= (Mission_HasActive() ? 1 : 0) & "|"
     $sKey &= Int($g_bSkillsDebugRandomHandEnabled) & ":" & Int($g_iSkillsDebugRandomHandPage) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_LEVEL]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & "|"

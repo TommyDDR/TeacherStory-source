@@ -6,6 +6,7 @@ Global Const $MISSION_END_RIGHT_LIST_BG = 0xFFFFFBB7
 Global Const $MISSION_END_BUTTON_BG_COLOR = 0xFF085663
 Global Const $MISSION_END_BUTTON_TEXT_COLOR = 0xFFFFFFFF
 Global Const $MISSION_END_BUTTON_W = 140
+Global Const $MISSION_END_BUTTON_W_WIDE = 200
 Global Const $MISSION_END_BUTTON_H = 30
 Global Const $MISSION_END_COL_GAP = 16
 
@@ -112,13 +113,38 @@ Func MissionEnd_Continue()
         EndIf
     EndIf
 
+    ; Objectif atteint : la mission est validee et cloturee ; on rentre a la
+    ; maison en mode « hub post-mission » (cf. Mission_ValidateAndGoHome).
+    Local $bValidated = Mission_IsObjectiveReached()
+
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_NONE
     Save_PersistMissionEndCause()
 
     MissionEnd_Reset()
     ; Libere le bitmap plein ecran de la couche en cache, inutile hors bilan.
     RenderOutGameUi_DisposeCacheLayer($OUT_UI_CACHE_MISSION_END)
+
+    If $bValidated Then
+        Mission_ValidateAndGoHome()
+        Return
+    EndIf
+
     Scene_SetActiveScene(Mission_GetNextSceneAfterCourse())
+EndFunc
+
+; Mission validee (objectif atteint) : on cloture la mission (statut completed,
+; persiste en base) puis on bascule a la maison. Mission_HasActive() devient
+; faux, ce qui masque le HUD mission (timeline / objectifs / eleves) et ne
+; laisse que les actions canape + ordinateur. Le statut est passe a completed
+; AVANT le changement de scene pour eviter l'increment de courses_elapsed du
+; cas HOME de Scene_SetActiveScene (qui ne s'applique qu'a une mission active).
+Func Mission_ValidateAndGoHome()
+    $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
+    Save_PersistMissionStatusUpdate()
+
+    Scene_SetActiveScene($SCENE_TYPE_HOME)
+    ; Persiste la scene HOME + le statut pour revenir au hub apres rechargement.
+    Save_SaveGame()
 EndFunc
 
 Func MissionEnd_HandleClick($iMouseX, $iMouseY)
@@ -159,7 +185,7 @@ Func MissionEnd_BuildCacheKey()
             Int($g_tScene[$SCENE_PROF_GRADE]) & "|" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|" & _
             Int($g_tScene[$SCENE_PROF_XP]) & "|" & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & "|" & _
             Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & _
-            Mission_GetRemainingRoundsText() & "|"
+            Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
                 ((Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0) ? 1 : 0) & "|"
@@ -343,6 +369,15 @@ Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
 
     Local $iListW = $iW - $OUT_UI_LEFT_SECTION_RIGHT_PAD
     RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iCurY, $iListW, 52)
+
+    ; Objectif rempli : tampon vert a droite du cadre « Objectif en cours ».
+    If Mission_IsObjectiveReached() And $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
+        Local $iTickW = Render_GetAssetWidth($ASSET_WWW_GREEN_TICK_BIG)
+        Local $iTickH = Render_GetAssetHeight($ASSET_WWW_GREEN_TICK_BIG)
+        Local $iTickX = $iX + $iListW - $iTickW - 6
+        Local $iTickY = $iCurY + Int((52 - $iTickH) / 2)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK_BIG, $iTickX, $iTickY, 1)
+    EndIf
     $iCurY += 60
 
     Local $iListBottom = $iY + $iH
@@ -387,13 +422,22 @@ Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
 EndFunc
 
 Func MissionEnd_DrawContinueButton($hGraphics)
-    $g_iMissionEndContinueX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $MISSION_END_BUTTON_W
+    ; Objectif rempli : on valide la mission ; sinon on poursuit le cours.
+    Local $bObjectiveReached = Mission_IsObjectiveReached()
+    Local $sLabel = "Continuer"
+    Local $iButtonW = $MISSION_END_BUTTON_W
+    If $bObjectiveReached Then
+        $sLabel = "Valider votre mission !"
+        $iButtonW = $MISSION_END_BUTTON_W_WIDE
+    EndIf
+
+    $g_iMissionEndContinueX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $iButtonW
     $g_iMissionEndContinueY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
-    $g_iMissionEndContinueW = $MISSION_END_BUTTON_W
+    $g_iMissionEndContinueW = $iButtonW
     $g_iMissionEndContinueH = $MISSION_END_BUTTON_H
 
     RenderOutGameUi_FillRect($hGraphics, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
             $g_iMissionEndContinueW, $g_iMissionEndContinueH, $MISSION_END_BUTTON_BG_COLOR)
-    RenderOutGameUi_DrawText($hGraphics, "Continuer", $g_iMissionEndContinueX + 10, $g_iMissionEndContinueY + 7, _
+    RenderOutGameUi_DrawText($hGraphics, $sLabel, $g_iMissionEndContinueX + 10, $g_iMissionEndContinueY + 7, _
             12, $MISSION_END_BUTTON_TEXT_COLOR, True, $g_iMissionEndContinueW - 20, 18)
 EndFunc

@@ -165,10 +165,14 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
 
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_FIXED, RenderOutGameUi_BuildFixedCacheKey(), True)
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TOP_STATUS, RenderOutGameUi_BuildTopStatusCacheKey())
-    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TIMELINE, RenderOutGameUi_BuildTimelineCacheKey())
-    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_OBJECTIVES, RenderOutGameUi_BuildObjectivesCacheKey())
-    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_CLASS_LIST, RenderOutGameUi_BuildClassListCacheKey())
-    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SEND_STUDENT, RenderOutGameUi_BuildSendStudentCacheKey())
+    ; Hub post-mission (maison, mission validee) : la timeline, les objectifs et
+    ; la liste des eleves n'ont plus de sens tant qu'aucune mission n'est active.
+    If Mission_HasActive() Then
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TIMELINE, RenderOutGameUi_BuildTimelineCacheKey())
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_OBJECTIVES, RenderOutGameUi_BuildObjectivesCacheKey())
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_CLASS_LIST, RenderOutGameUi_BuildClassListCacheKey())
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SEND_STUDENT, RenderOutGameUi_BuildSendStudentCacheKey())
+    EndIf
     RenderOutGameUi_DrawBottomButtons($hGraphics)
     RenderOutGameUi_DrawXpPopup($hGraphics)
     RenderOutGameUi_DrawTopBarCached()
@@ -372,7 +376,8 @@ Func RenderOutGameUi_BuildCacheKey()
     Return RenderOutGameUi_BuildFixedCacheKey() & "|" & RenderOutGameUi_BuildTopStatusCacheKey() & "|" & _
             RenderOutGameUi_BuildTimelineCacheKey() & "|" & RenderOutGameUi_BuildObjectivesCacheKey() & "|" & _
             RenderOutGameUi_BuildClassListCacheKey() & "|" & RenderOutGameUi_BuildSendStudentCacheKey() & "|xp-hover:" & Int($g_iOutUiHoveredXp) & _
-            "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET])
+            "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
+            "|mission-active:" & (Mission_HasActive() ? 1 : 0)
 EndFunc
 
 Func RenderOutGameUi_DrawGameView()
@@ -969,7 +974,9 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
             ChezSoi_Exit()
             ; Acces au jeu : si aucune mission active ni offre en attente, on
             ; (re)genere des offres pour ouvrir l'ecran de selection de mission.
-            If Not Mission_HasActive() And Not Mission_HasOffers() Then
+            ; Exception : le hub post-mission (maison, mission validee) ne relance
+            ; une mission que via le bouton « Nouvelle mission », pas par « Jouer ».
+            If Not Mission_HasActive() And Not Mission_HasOffers() And Not Scene_IsHome() Then
                 Mission_GenerateDefaultOffers()
                 Save_SaveMissionOffers()
                 Render_InvalidateAllCaches()
@@ -1470,6 +1477,12 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
                 Hud_SyncDisplayedResources()
                 Render_RebuildStaticScene()
                 RenderOutGameUi_DisposeCache()
+                ; Nouvelle mission acceptee depuis le hub maison : on demarre le
+                ; cours. Au tout premier lancement la scene est deja l'ecole, donc
+                ; on ne bascule que si on vient d'ailleurs (hub post-mission).
+                If Not Scene_IsSchool() Then
+                    Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+                EndIf
             EndIf
             Return True
         EndIf

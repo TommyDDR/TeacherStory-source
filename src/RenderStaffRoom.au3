@@ -273,7 +273,12 @@ Func Render_DrawRoomChrono()
     Local $iButtonY = Render_ScaledOffset(2)
     Local $iY = $iButtonY + $iButtonHeight
     Local $sTime = Room_FormatRemainingTime()
+    ; Hub post-mission (maison, mission validee) : le bouton relance la selection
+    ; d'une nouvelle mission au lieu d'enchainer sur un cours.
     Local $sButtonText = "Aller en cours"
+    If Scene_IsHome() And Not Mission_HasActive() Then
+        $sButtonText = "Nouvelle mission"
+    EndIf
     Local $iButtonTextSize = 2
     Local $aButtonTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextSize)
     Local $iButtonTextWidth = 0

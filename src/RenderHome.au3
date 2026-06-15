@@ -57,7 +57,10 @@ Func Render_DrawHomeSdbWallToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
-    If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
+    ; Corriger les copies n'est proposee que pendant une mission active : dans le
+    ; hub post-mission (maison, mission validee), seuls le canape et l'ordinateur
+    ; restent interactifs, donc pas de glow sur le bureau.
+    If Mission_HasActive() And Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
@@ -171,6 +174,12 @@ EndFunc
 
 Func Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
+        Return False
+    EndIf
+
+    ; Hub post-mission : corriger les copies est indisponible (plus de mission /
+    ; d'eleves a noter). Seuls canape (repos) et ordinateur (partage) subsistent.
+    If Not Mission_HasActive() Then
         Return False
     EndIf
 
