@@ -392,6 +392,9 @@ Func MissionEnd_DrawMiddlePanel($hGraphics, $iX, $iY, $iW)
     If $g_iMissionEndCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
         $iCurY += MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iCurY, $iW)
         $iCurY += 16
+    ElseIf $g_iMissionEndCause = $MISSION_END_CAUSE_GAMEOVER Then
+        $iCurY += MissionEnd_DrawGameOverBlock($hGraphics, $iX, $iCurY, $iW)
+        $iCurY += 16
     EndIf
 
     $iCurY += MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iCurY, $iW)
@@ -437,6 +440,16 @@ Func MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iY, $iW)
     Return $iIconY + 40 - $iY
 EndFunc
 
+Func MissionEnd_DrawGameOverBlock($hGraphics, $iX, $iY, $iW)
+    RenderOutGameUi_DrawText($hGraphics, "Crise de nerf", $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+
+    Local $sLine = "Vous n'avez pas tenu jusqu'à la fin du cours... Courage, vous ferez mieux au prochain !"
+    Local $iLineH = 48
+    RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
+
+    Return 22 + $iLineH
+EndFunc
+
 Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, "Expérience", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
@@ -477,7 +490,7 @@ Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
 EndFunc
 
 Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Prochain assistant", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, "Prochain assistant", $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
 
     Local $iIconY = $iY + 22
     Local $iIconW = 0
