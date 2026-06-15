@@ -5782,7 +5782,7 @@ Func Teacher_Update()
         $g_tScene[$SCENE_PROF_X] += $fMoveX
         $g_tScene[$SCENE_PROF_Y] += $fMoveY
         If($fMoveX <> 0 Or $fMoveY <> 0) Then
-            ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
+            ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
         EndIf
         if(_IsPressed("DE")) then
             ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
