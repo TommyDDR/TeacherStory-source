@@ -102,14 +102,52 @@ EndFunc
 ; la table des choix $g_aSkillChoices : ajout d'une ligne « chosen » synthétique
 ; pour débloquer, retrait de la (des) ligne(s) chosen pour reverrouiller.
 Func ChezSoi_DebugToggleSkill($sType, $iSkillId)
-    Local $bOwned
+    Local $bOwned = ChezSoi_DebugIsSkillOwned($sType, $iSkillId)
+    ChezSoi_DebugSetSkillState($sType, $iSkillId, Not $bOwned)
+
+    SkillChoice_SaveToDb()
+    Render_InvalidateHudCache()
+EndFunc
+
+; Ctrl+clic en F1 : bascule tous les skills du meme type que celui clique.
+; La direction est donnee par l'etat du skill clique : s'il est obtenu, on bloque
+; tout le type, sinon on le debloque. Sauvegarde et invalidation du cache HUD une
+; seule fois apres l'operation de masse.
+Func ChezSoi_DebugToggleSkillType($sType, $iClickedSkillId)
+    Local $bWantOwned = Not ChezSoi_DebugIsSkillOwned($sType, $iClickedSkillId)
+
     If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
-        $bOwned = SkillChoice_IsPassiveSkillOwned($iSkillId)
+        SkillChoice_EnsurePassiveDefs()
+        For $i = 0 To UBound($g_aPassiveSkillDefs) - 1
+            ChezSoi_DebugSetSkillState($sType, Int($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_ID]), $bWantOwned)
+        Next
     Else
-        $bOwned = SkillChoice_IsActiveSkillChosen($iSkillId)
+        SkillChoice_EnsureGridActives()
+        For $i = 0 To UBound($g_aSkillChoiceGridActives) - 1
+            ChezSoi_DebugSetSkillState($sType, Int($g_aSkillChoiceGridActives[$i]), $bWantOwned)
+        Next
     EndIf
 
-    If $bOwned Then
+    SkillChoice_SaveToDb()
+    Render_InvalidateHudCache()
+EndFunc
+
+Func ChezSoi_DebugIsSkillOwned($sType, $iSkillId)
+    If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
+        Return SkillChoice_IsPassiveSkillOwned($iSkillId)
+    EndIf
+    Return SkillChoice_IsActiveSkillChosen($iSkillId)
+EndFunc
+
+; Applique l'etat obtenu/non-obtenu d'un skill sans sauvegarder ni invalider le
+; cache (l'appelant s'en charge une fois, y compris pour les operations de masse).
+Func ChezSoi_DebugSetSkillState($sType, $iSkillId, $bWantOwned)
+    Local $bOwned = ChezSoi_DebugIsSkillOwned($sType, $iSkillId)
+    If $bOwned = $bWantOwned Then
+        Return
+    EndIf
+
+    If Not $bWantOwned Then
         ChezSoi_DebugRemoveChosen($sType, $iSkillId)
     Else
         ; Ligne synthétique : level 0, pas de propositions, choisie d'office.
@@ -123,9 +161,6 @@ Func ChezSoi_DebugToggleSkill($sType, $iSkillId)
             SkillChoice_ApplyImmediatePassiveEffect($iSkillId)
         EndIf
     EndIf
-
-    SkillChoice_SaveToDb()
-    Render_InvalidateHudCache()
 EndFunc
 
 ; Retire toutes les lignes de choix marquant $iSkillId comme choisi pour ce type.
@@ -715,7 +750,12 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
                 ContinueLoop
             EndIf
             If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
-                ChezSoi_DebugToggleSkill($g_aChezSoiSkillRects[$i][4], Int($g_aChezSoiSkillRects[$i][5]))
+                ; Ctrl+clic : toggle de masse sur tout le type ; sinon toggle unitaire.
+                If _IsPressed("11") Then
+                    ChezSoi_DebugToggleSkillType($g_aChezSoiSkillRects[$i][4], Int($g_aChezSoiSkillRects[$i][5]))
+                Else
+                    ChezSoi_DebugToggleSkill($g_aChezSoiSkillRects[$i][4], Int($g_aChezSoiSkillRects[$i][5]))
+                EndIf
                 Return True
             EndIf
         Next
