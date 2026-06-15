@@ -163,6 +163,10 @@ Func MissionEnd_Continue()
     ; maison en mode « hub post-mission » (cf. Mission_ValidateAndGoHome).
     Local $bValidated = Mission_IsObjectiveReached()
 
+    ; Capture de la cause avant MissionEnd_Reset (qui la remet a NONE) : sert a
+    ; router vers la pause "arret maladie" forcee en cas de game over.
+    Local $iCause = Int($g_iMissionEndCause)
+
     ; Objectif rempli depuis le bilan : on intercale l'ecran recapitulatif
     ; « Mission accomplie ! ». Son bouton « Continuer » rappelle MissionEnd_Continue
     ; avec la phase RECAP active, ce qui poursuit la cloture ci-dessous.
@@ -184,6 +188,19 @@ Func MissionEnd_Continue()
 
     If $bValidated Then
         Mission_ValidateAndGoHome()
+        Return
+    EndIf
+
+    ; Game over : James est mis en arret maladie. La scene est forcee a home
+    ; (quel que soit le moment de la journee) au lieu de la pause habituelle
+    ; salle des profs / home. La cellule de pause (impaire) qui suit le cours
+    ; perdu devient une cellule "arret maladie" sur la timeline.
+    If $iCause = $MISSION_END_CAUSE_GAMEOVER Then
+        Scene_SetActiveScene($SCENE_TYPE_HOME)
+        ; James alite : on le positionne a l'emplacement "malade" (l'image
+        ; james-malade est rendue a partir de cette position monde).
+        $g_tScene[$SCENE_PROF_X] = 185
+        $g_tScene[$SCENE_PROF_Y] = 100
         Return
     EndIf
 

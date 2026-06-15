@@ -82,6 +82,7 @@ Global Const $JAMES_ANIM_RELAX = 33
 Global Const $JAMES_ANIM_SHOOT = 34
 Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $JAMES_ANIM_CHARGE = 36
+Global Const $JAMES_ANIM_SUPERJAMES = 37
 Global Enum _
         $PROF_DRINK_TYPE_GLASS = 0, _
         $PROF_DRINK_TYPE_BOTTLE, _
@@ -92,7 +93,7 @@ Global Enum _
 Global $g_aJamesFrameCounts = [ 4, 2, 1, 4, 2, 5, 6, 2, 1, 2, _
                                 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, _
                                 2, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
-                                1, 3, 3, 1, 2, 2, 5]
+                                1, 3, 3, 1, 2, 2, 5, 6]
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
@@ -475,6 +476,9 @@ Global Enum _
     $ASSET_PROF_HAT, _
     $ASSET_JAMES_DORT_1, _
     $ASSET_JAMES_DORT_2, _
+    $ASSET_JAMES_MALADE, _
+    $ASSET_JAMES_SUPER_PIJ_1, _
+    $ASSET_JAMES_SUPER_PIJ_2, _
     $ASSET_STUDENT_SHEET, _
     $ASSET_STUDENT_LEGS, _
     $ASSET_STUDENT_TORSO, _
@@ -702,6 +706,7 @@ Global Enum _
     $ASSET_WWW_TIMELINE_END_BONUS, _
     $ASSET_WWW_TIMELINE_CELL_COURS, _
     $ASSET_WWW_TIMELINE_CELL_MIDISOIR, _
+    $ASSET_WWW_TIMELINE_CELL_ARRET_MALADIE, _
     $ASSET_WWW_GRADE_1, _
     $ASSET_WWW_GRADE_2, _
     $ASSET_WWW_GRADE_3, _
@@ -2557,6 +2562,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_PROF_HAT] = 0
     $g_aAssets[$ASSET_JAMES_DORT_1] = Render_LoadImage("assets/images/james/James_dort-1.png")
     $g_aAssets[$ASSET_JAMES_DORT_2] = Render_LoadImage("assets/images/james/James_dort-2.png")
+    $g_aAssets[$ASSET_JAMES_MALADE] = Render_LoadImage("assets/images/james/james-malade.png")
+    $g_aAssets[$ASSET_JAMES_SUPER_PIJ_1] = Render_LoadImage("assets/images/james/super-pij-1.png")
+    $g_aAssets[$ASSET_JAMES_SUPER_PIJ_2] = Render_LoadImage("assets/images/james/super-pij-2.png")
     $g_aAssets[$ASSET_STUDENT_SHEET] = Render_LoadImage("assets/images/students/characters.png")
     $g_aAssets[$ASSET_STUDENT_LEGS] = Render_LoadImage("assets/images/students/legs.png")
     $g_aAssets[$ASSET_STUDENT_TORSO] = Render_LoadImage("assets/images/students/torse.png")
@@ -2626,6 +2634,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_TIMELINE_END_BONUS] = Render_LoadImage("assets/images/www/timeline_end_bonus.png")
     $g_aAssets[$ASSET_WWW_TIMELINE_CELL_COURS] = Render_LoadImage("assets/images/www/cell_cours.png")
     $g_aAssets[$ASSET_WWW_TIMELINE_CELL_MIDISOIR] = Render_LoadImage("assets/images/www/cell_midisoir.png")
+    $g_aAssets[$ASSET_WWW_TIMELINE_CELL_ARRET_MALADIE] = Render_LoadImage("assets/images/www/cell_arret_maladie.png")
     For $i = 0 To 8
         $g_aAssets[$ASSET_WWW_GRADE_1 + $i] = Render_LoadImage("assets/images/www/grades/grade" & ($i + 1) & ".png")
     Next
@@ -4860,7 +4869,11 @@ Func Input_Handle()
             $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
             $g_iOutUiHoveredStudent = -1
             If $bLeftPressed Then
-                If Not Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                If Mission_IsCurrentSceneSickLeave() Then
+                    ; Arret maladie (game over) : aucune action possible, seul le
+                    ; bouton "Se lever !" (chrono) est cliquable.
+                    Scene_HandleRoomGoToClassButtonClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                ElseIf Not Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 EndIf
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -5769,7 +5782,7 @@ Func Teacher_Update()
         $g_tScene[$SCENE_PROF_X] += $fMoveX
         $g_tScene[$SCENE_PROF_Y] += $fMoveY
         If($fMoveX <> 0 Or $fMoveY <> 0) Then
-            ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
+            ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
         EndIf
         if(_IsPressed("DE")) then
             ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
@@ -6086,6 +6099,23 @@ Func Teacher_StartGoToBedAction()
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
     Home_StartGoToBedCutscene()
+    Return True
+EndFunc
+
+; Arret maladie (game over) : clic sur "Se lever !". Lance la cinematique de
+; reveil "super James" (saut hors du lit, replique, gain de vie, cape super-pij)
+; qui enchaine ensuite sur le prochain cours (cf. SickLeave_OnGetUpEnd).
+Func Teacher_StartSickLeaveGetUpAction()
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If Not Mission_IsCurrentSceneSickLeave() Then
+        Return False
+    EndIf
+
+    Hud_ClearSelection()
+    $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
+    SickLeave_StartGetUpCutscene()
     Return True
 EndFunc
 
@@ -7098,6 +7128,12 @@ Func Teacher_SetAnimation($iAnim)
 EndFunc
 
 Func Teacher_UpdateAnimationFrame()
+    ; Frame fige par une cinematique (TCS_JUMP_NODE / TCS_ANIM_ONCE) : on ne fait
+    ; pas avancer le frame courant (le step le pilote lui-meme si besoin).
+    If $g_bTeacherCutsceneAnimFrozen Then
+        Return
+    EndIf
+
     Local $iFrameCount = Teacher_GetAnimationFrameCount($g_tScene[$SCENE_PROF_ANIM])
     If $iFrameCount <= 1 Then
         $g_tScene[$SCENE_PROF_FRAME] = 0

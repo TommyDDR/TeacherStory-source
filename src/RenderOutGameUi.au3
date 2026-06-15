@@ -306,6 +306,7 @@ EndFunc
 Func RenderOutGameUi_BuildTimelineCacheKey()
     Return "timeline|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
             RenderOutGameUi_GetActiveTimelineCell() & "|" & Int($g_tMission[$MISSION_MAX_ROUNDS]) & "|" & _
+            Mission_GetDefeatedCourseCellsSignature() & "|" & _
             Int(RenderOutGameUi_GetTimelineScrollPx())
 EndFunc
 
@@ -610,13 +611,19 @@ Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
 EndFunc
 
 Func RenderOutGameUi_GetTimelineCellSpriteAsset($iCellIndex)
+    If Mission_IsSickLeaveRestCell($iCellIndex) Then
+        Return $ASSET_WWW_TIMELINE_CELL_ARRET_MALADIE
+    EndIf
     Return ((Mod($iCellIndex, 2) = 0) ? $ASSET_WWW_TIMELINE_CELL_COURS : $ASSET_WWW_TIMELINE_CELL_MIDISOIR)
 EndFunc
 
 Func RenderOutGameUi_GetTimelineCellWidth($iCellIndex)
     Local $iAssetW = Render_GetAssetWidth(RenderOutGameUi_GetTimelineCellSpriteAsset($iCellIndex))
     If $iAssetW <= 0 Then Return 0
-    Return Int($iAssetW / 4)
+    ; La cellule "arret maladie" ne contient que 2 sprites (active / passee),
+    ; les autres en contiennent 4 (active / future / passee / defaite).
+    Local $iSpriteCount = (Mission_IsSickLeaveRestCell($iCellIndex) ? 2 : 4)
+    Return Int($iAssetW / $iSpriteCount)
 EndFunc
 
 Func RenderOutGameUi_GetTimelineCellSpriteHeight()
@@ -705,7 +712,11 @@ Func RenderOutGameUi_DrawTimelineCellSprite($hGraphics, $iCellIndex, $iActiveCel
 
     Local $bCourse = (Mod($iCellIndex, 2) = 0)
     Local $iSpriteIndex
-    If $bCourse And Mission_IsDefeatedCourseCell($iCellIndex) Then
+    If Mission_IsSickLeaveRestCell($iCellIndex) Then
+        ; Cellule "arret maladie" : 2 sprites seulement, pas de cas "future"
+        ; (la cellule n'existe qu'apres le game over, elle est donc active ou passee).
+        $iSpriteIndex = ($iCellIndex = $iActiveCell ? 0 : 1)
+    ElseIf $bCourse And Mission_IsDefeatedCourseCell($iCellIndex) Then
         $iSpriteIndex = 3
     ElseIf $iCellIndex = $iActiveCell Then
         $iSpriteIndex = 0
@@ -760,11 +771,18 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
                 Local $iHeadX = $iScreenX + Int(($iCellW - $iHeadW) / 2)
                 Local $iHeadY = ($iY - $iSpriteOffsetY) + Int(($iSpriteH - $iHeadH) / 2)
                 Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_JAMES_HEAD, $iHeadX, $iHeadY, 1)
+            ElseIf Mission_IsSickLeaveRestCell($i) Then
+                ; Cellule "arret maladie" non active (passee) : libelle blanc.
+                Local $sSickLabel = "Arrêt maladie"
+                Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSickLabel, 8, False)
+                Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
+                Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
+                RenderOutGameUi_DrawText($hGraphics, $sSickLabel, $iTextX, $iTextY, 8, 0xFFFFFFFF, False, $iCellW, 16)
             ElseIf Not ($bCourse And Mission_IsDefeatedCourseCell($i)) Then
                 Local $iTextSize = ($bCourse ? 9 : 8)
                 Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
                 Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
-                Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2)
+                Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
                 Local $iTextColor = ($i < $iActiveCell ? 0xFF948669 : 0xFFEF6F32)
                 RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, $iTextSize, $iTextColor, $bCourse, $iCellW, 16)
             EndIf

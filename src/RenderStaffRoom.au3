@@ -226,6 +226,12 @@ Func Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
+    ; Arret maladie (game over) : le bouton "Se lever !" soigne entierement
+    ; James puis enchaine directement sur le prochain cours.
+    If Mission_IsCurrentSceneSickLeave() Then
+        Return Teacher_StartSickLeaveGetUpAction()
+    EndIf
+
     Return Teacher_StartGoToClassAction()
 EndFunc
 
@@ -247,8 +253,14 @@ Func Render_DrawRoomChrono()
     If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
         Return
     EndIf
-    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
-        Return
+    ; Arret maladie (game over) : le bouton "Se lever !" est disponible
+    ; immediatement, sans attendre l'epuisement des tours ni le sablier HUD
+    ; (aucun tour n'est consomme dans cette pause forcee).
+    Local $bSickLeave = Mission_IsCurrentSceneSickLeave()
+    If Not $bSickLeave Then
+        If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
+            Return
+        EndIf
     EndIf
     If Teacher_HasSpecialAnimation() Then
         Return
@@ -256,8 +268,10 @@ Func Render_DrawRoomChrono()
     ; Sync avec le sablier HUD : on attend que le lerp visuel ait rejoint
     ; la cible. La marge de 0.05 correspond au seuil de snap dans
     ; Hud_UpdateDisplayedResources (settle a 0.02 + tolerance).
-    If Abs($g_fHudDisplayedTurnElapsed - $g_tScene[$SCENE_TURN_ELAPSED]) > 0.05 Then
-        Return
+    If Not $bSickLeave Then
+        If Abs($g_fHudDisplayedTurnElapsed - $g_tScene[$SCENE_TURN_ELAPSED]) > 0.05 Then
+            Return
+        EndIf
     EndIf
     If $g_aAssets[$ASSET_HUD_CHRONO] = 0 Or $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = 0 Then
         Return
@@ -276,7 +290,9 @@ Func Render_DrawRoomChrono()
     ; Hub post-mission (maison, mission validee) : le bouton relance la selection
     ; d'une nouvelle mission au lieu d'enchainer sur un cours.
     Local $sButtonText = "Aller en cours"
-    If Scene_IsHome() And Not Mission_HasActive() Then
+    If $bSickLeave Then
+        $sButtonText = "Se lever !"
+    ElseIf Scene_IsHome() And Not Mission_HasActive() Then
         $sButtonText = "Nouvelle mission"
     EndIf
     Local $iButtonTextSize = 2

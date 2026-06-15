@@ -859,6 +859,13 @@ Func Skills_GetCurrentContext()
 EndFunc
 
 Func Skills_GetOffClassSlotSkillId($iSlotIndex)
+    ; Arret maladie (game over) : aucune action inter-cours n'est disponible.
+    ; On masque tous les slots de skills off-class (affichage HUD et clics) ;
+    ; seul le bouton "Se lever !" (chrono) reste actif.
+    If Mission_IsCurrentSceneSickLeave() Then
+        Return -1
+    EndIf
+
     Skills_RefreshVisibilityCache()
 
     If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aSkillsCachedOffClassSkills) Then

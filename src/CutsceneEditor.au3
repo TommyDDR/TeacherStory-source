@@ -311,11 +311,11 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[27] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_MOVE_TO, $TCS_MOVE_REL, _
-            $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_TELEPORT, _
+    Local $aTypes[30] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+            $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE, $TCS_TELEPORT, _
             $TCS_FLOAT_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
             $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
-            $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_SCENE_FADE, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL, _
+            $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE, $TCS_SCENE_FADE, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL, _
             $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_END]
     Local $iCurrent = Int($g_aCutsceneEditorSteps[$iIndex][0])
     Local $iIdx = 0
@@ -408,6 +408,8 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "FACE"
         Case $TCS_ANIM
             Return "ANIM"
+        Case $TCS_ANIM_ONCE
+            Return "ANIM_ONCE"
         Case $TCS_MOVE_TO
             Return "MOVE_TO"
         Case $TCS_MOVE_REL
@@ -440,6 +442,10 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "SET_FLAG"
         Case $TCS_MOVE_NODE
             Return "MOVE_NODE"
+        Case $TCS_JUMP_NODE
+            Return "JUMP_NODE"
+        Case $TCS_BEHIND_SPRITE
+            Return "BEHIND_SPRITE"
         Case $TCS_BURST_AT
             Return "BURST_AT"
         Case $TCS_SHOCKWAVE
@@ -469,6 +475,8 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 2
         Case $TCS_ANIM
             Return 5
+        Case $TCS_ANIM_ONCE
+            Return 4   ; "anim" + "frame" + "frame_ms" + "flip"
         Case $TCS_MOVE_TO, $TCS_MOVE_REL
             Return 3   ; "point" + "keep_anim" + "speed"
         Case $TCS_CAMERA_JUMP
@@ -497,13 +505,15 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 2   ; "flag" + valeur
         Case $TCS_MOVE_NODE
             Return 4   ; "scene" + "node" + "speed" + "keep_anim"
+        Case $TCS_JUMP_NODE
+            Return 4   ; "scene" + "node" + "ms" + "arc"
         Case $TCS_BURST_AT
             Return 4   ; "anchor" + "rgb" + "x_or_scene" + "y_or_node"
         Case $TCS_SHOCKWAVE
             Return 3   ; "anchor" + "x_or_scene" + "y_or_node"
         Case $TCS_HOP
             Return 3   ; "height" + "ms" + "sync"
-        Case $TCS_SPRITE_OVERRIDE
+        Case $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE
             Return 3   ; "asset" + "offset_x" + "offset_y"
         Case $TCS_SCENE_FADE
             Return 3   ; "direction" + "ms" + "rgb"
@@ -560,6 +570,24 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_TOGGLE
                 $iCol = 4
             ElseIf $iSlot = 4 Then
+                $sName = "flip"
+                $iMode = $CE_EDIT_TOGGLE
+                $iCol = 5
+            EndIf
+        Case $TCS_ANIM_ONCE
+            If $iSlot = 0 Then
+                $sName = "anim"
+                $iMode = $CE_EDIT_PICK_ANIM
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "frame"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "frame_ms"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            ElseIf $iSlot = 3 Then
                 $sName = "flip"
                 $iMode = $CE_EDIT_TOGGLE
                 $iCol = 5
@@ -752,6 +780,24 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_TOGGLE
                 $iCol = 5
             EndIf
+        Case $TCS_JUMP_NODE
+            If $iSlot = 0 Then
+                $sName = "scene"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "node"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "ms"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            ElseIf $iSlot = 3 Then
+                $sName = "arc"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 4
+            EndIf
         Case $TCS_BURST_AT
             If $iSlot = 0 Then
                 $sName = "anchor"
@@ -798,7 +844,7 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_TOGGLE
                 $iCol = 3
             EndIf
-        Case $TCS_SPRITE_OVERRIDE
+        Case $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE
             If $iSlot = 0 Then
                 $sName = "asset"
                 $iMode = $CE_EDIT_NUMBER
@@ -864,6 +910,10 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Local $sFlip = ""
             If Int($g_aCutsceneEditorSteps[$iIndex][5]) <> 0 Then $sFlip = " flip"
             Return $sName & " " & CutsceneEditor_GetAnimName(Int($g_aCutsceneEditorSteps[$iIndex][1])) & " f" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & $sFrameMs & $sSync & $sFlip
+        Case $TCS_ANIM_ONCE
+            Local $sOnceFlip = ""
+            If Int($g_aCutsceneEditorSteps[$iIndex][5]) <> 0 Then $sOnceFlip = " flip"
+            Return $sName & " " & CutsceneEditor_GetAnimName(Int($g_aCutsceneEditorSteps[$iIndex][1])) & " f" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & " " & Int($g_aCutsceneEditorSteps[$iIndex][3]) & "ms/frame" & $sOnceFlip
         Case $TCS_MOVE_TO
             Return $sName & " (" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][2]) & ")"
         Case $TCS_MOVE_REL
@@ -917,6 +967,8 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Return $sName & " " & $sFlag & "=" & Int($g_aCutsceneEditorSteps[$iIndex][2])
         Case $TCS_MOVE_NODE
             Return $sName & " s=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " n=" & Int($g_aCutsceneEditorSteps[$iIndex][2])
+        Case $TCS_JUMP_NODE
+            Return $sName & " s=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " n=" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & " " & Int($g_aCutsceneEditorSteps[$iIndex][3]) & "ms arc=" & Int($g_aCutsceneEditorSteps[$iIndex][4])
         Case $TCS_BURST_AT
             Return $sName & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][2]), 6) & " (" & Int($g_aCutsceneEditorSteps[$iIndex][3]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][4]) & ")"
         Case $TCS_SHOCKWAVE
@@ -925,7 +977,7 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Local $sSync = ""
             If Int($g_aCutsceneEditorSteps[$iIndex][3]) <> 0 Then $sSync = " sync"
             Return $sName & " h=" & Int($g_aCutsceneEditorSteps[$iIndex][1]) & " " & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "ms" & $sSync
-        Case $TCS_SPRITE_OVERRIDE
+        Case $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE
             Local $iAsset = Int($g_aCutsceneEditorSteps[$iIndex][1])
             If $iAsset = 0 Then Return $sName & " (clear)"
             Return $sName & " #" & $iAsset & " (" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "," & Int($g_aCutsceneEditorSteps[$iIndex][3]) & ")"
@@ -981,6 +1033,8 @@ Func CutsceneEditor_FormatTypeConst($iType)
             Return "$TCS_FACE"
         Case $TCS_ANIM
             Return "$TCS_ANIM"
+        Case $TCS_ANIM_ONCE
+            Return "$TCS_ANIM_ONCE"
         Case $TCS_MOVE_TO
             Return "$TCS_MOVE_TO"
         Case $TCS_MOVE_REL
@@ -1013,6 +1067,10 @@ Func CutsceneEditor_FormatTypeConst($iType)
             Return "$TCS_SET_FLAG"
         Case $TCS_MOVE_NODE
             Return "$TCS_MOVE_NODE"
+        Case $TCS_JUMP_NODE
+            Return "$TCS_JUMP_NODE"
+        Case $TCS_BEHIND_SPRITE
+            Return "$TCS_BEHIND_SPRITE"
         Case $TCS_BURST_AT
             Return "$TCS_BURST_AT"
         Case $TCS_SHOCKWAVE

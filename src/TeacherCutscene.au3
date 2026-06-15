@@ -37,7 +37,10 @@ Global Enum _
         $TCS_SPRITE_OVERRIDE, _
         $TCS_SCENE_FADE, _
         $TCS_CAMERA_JUMP, _
-        $TCS_CAMERA_TRAVEL
+        $TCS_CAMERA_TRAVEL, _
+        $TCS_JUMP_NODE, _
+        $TCS_ANIM_ONCE, _
+        $TCS_BEHIND_SPRITE
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
@@ -154,6 +157,28 @@ Global $g_iTeacherCutsceneSpriteOverrideAsset = 0
 Global $g_iTeacherCutsceneSpriteOverrideOffsetX = 0
 Global $g_iTeacherCutsceneSpriteOverrideOffsetY = 0
 
+; Frame d'animation figee : quand True, Teacher_UpdateAnimationFrame ne fait
+; plus avancer le frame courant. Utilise par TCS_JUMP_NODE (fige sur le frame
+; courant pendant le saut) et TCS_ANIM_ONCE (pilote le frame manuellement).
+Global $g_bTeacherCutsceneAnimFrozen = False
+
+; Etat du saut parabolique (TCS_JUMP_NODE) en cours : depart, cible (node
+; resolu en coord monde), duree et hauteur d'arc.
+Global $g_iTeacherCutsceneJumpStartX = 0
+Global $g_iTeacherCutsceneJumpStartY = 0
+Global $g_iTeacherCutsceneJumpTargetX = 0
+Global $g_iTeacherCutsceneJumpTargetY = 0
+Global $g_iTeacherCutsceneJumpDurationMs = 0
+Global $g_iTeacherCutsceneJumpArc = 0
+Global $g_hTeacherCutsceneJumpTimer = 0
+
+; Sprite rendu DERRIERE James (ex. cape super-pij). asset_id 0 = aucun. Un
+; offset XY optionnel positionne l'asset par rapport a l'origine du sprite.
+; Persiste jusqu'au prochain TCS_BEHIND_SPRITE 0 ou Stop.
+Global $g_iTeacherCutsceneBehindAsset = 0
+Global $g_iTeacherCutsceneBehindOffsetX = 0
+Global $g_iTeacherCutsceneBehindOffsetY = 0
+
 ; Etat du fade de scene complet (overlay opaque par dessus la game view).
 ; Persiste entre les steps : OUT laisse l'overlay opaque jusqu'au prochain IN.
 ; Alpha 1.0 = overlay totalement opaque, 0.0 = transparent (invisible).
@@ -214,6 +239,12 @@ Func TeacherCutscene_Stop()
     $g_iTeacherCutsceneSpriteOverrideAsset = 0
     $g_iTeacherCutsceneSpriteOverrideOffsetX = 0
     $g_iTeacherCutsceneSpriteOverrideOffsetY = 0
+    $g_bTeacherCutsceneAnimFrozen = False
+    $g_iTeacherCutsceneJumpDurationMs = 0
+    $g_hTeacherCutsceneJumpTimer = 0
+    $g_iTeacherCutsceneBehindAsset = 0
+    $g_iTeacherCutsceneBehindOffsetX = 0
+    $g_iTeacherCutsceneBehindOffsetY = 0
     ; $g_fTeacherCutsceneSceneFadeAlpha N'EST PAS reset ici : il persiste entre
     ; cutscenes pour permettre une fade out -> transition de scene -> fade in
     ; orchestree sur deux cutscenes successives sans cut brusque entre les deux.
@@ -264,6 +295,17 @@ EndFunc
 Func TeacherCutscene_GetSpriteOverrideOffset(ByRef $iOffsetX, ByRef $iOffsetY)
     $iOffsetX = $g_iTeacherCutsceneSpriteOverrideOffsetX
     $iOffsetY = $g_iTeacherCutsceneSpriteOverrideOffsetY
+EndFunc
+
+; Asset rendu DERRIERE James (TCS_BEHIND_SPRITE), 0 si aucun.
+Func TeacherCutscene_GetBehindSpriteAsset()
+    Return $g_iTeacherCutsceneBehindAsset
+EndFunc
+
+; Offset XY a appliquer au sprite "derriere James".
+Func TeacherCutscene_GetBehindSpriteOffset(ByRef $iOffsetX, ByRef $iOffsetY)
+    $iOffsetX = $g_iTeacherCutsceneBehindOffsetX
+    $iOffsetY = $g_iTeacherCutsceneBehindOffsetY
 EndFunc
 
 ; Renvoie True + (alpha 0..1, color RGB) si un fade de scene est actif (alpha > 0),
@@ -393,14 +435,60 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Local $iAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iFrame = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             Local $iFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            $g_bTeacherCutsceneAnimFrozen = False
             Teacher_SetAnimation($iAnim)
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
             $g_iTeacherCutsceneAnimFrameMs = $iFrameMs
             $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
 
+        Case $TCS_ANIM_ONCE
+            ; Joue une animation une seule fois (start_frame -> dernier frame) au
+            ; rythme frame_ms, sans boucler, et fige sur le dernier frame. Le
+            ; frame est pilote manuellement dans TickStep (frozen = True pour que
+            ; Teacher_UpdateAnimationFrame ne reboucle pas par-dessus).
+            ; col1 = anim, col2 = start_frame, col3 = frame_ms, col5 = flip_x.
+            Local $iAnimOnce = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Teacher_SetAnimation($iAnimOnce)
+            $g_tScene[$SCENE_PROF_FRAME] = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
+            $g_bTeacherCutsceneAnimFrozen = True
+
+        Case $TCS_JUMP_NODE
+            ; Saut parabolique : deplace James de sa position actuelle vers un
+            ; node (resolu en coord monde) en suivant une parabole (montee puis
+            ; descente) de hauteur arc_px, sur duration_ms. L'animation courante
+            ; est conservee et figee sur son frame (frozen) le temps du saut.
+            ; col1 = scene_type, col2 = node_id, col3 = duration_ms, col4 = arc_px.
+            $g_bTeacherCutsceneMoveUsesWalkAnim = False
+            $g_bTeacherCutsceneAnimFrozen = True
+            ScenePath_ClearCurrentPath()
+            Local $iJumpScene = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Local $iJumpNode = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_iTeacherCutsceneJumpStartX = Int($g_tScene[$SCENE_PROF_X])
+            $g_iTeacherCutsceneJumpStartY = Int($g_tScene[$SCENE_PROF_Y])
+            $g_iTeacherCutsceneJumpTargetX = ScenePath_GetNodeWorldX($iJumpScene, $iJumpNode)
+            $g_iTeacherCutsceneJumpTargetY = ScenePath_GetNodeWorldY($iJumpScene, $iJumpNode)
+            $g_iTeacherCutsceneJumpDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            $g_iTeacherCutsceneJumpArc = Int($g_aTeacherCutsceneSteps[$iIdx][4])
+            $g_hTeacherCutsceneJumpTimer = TimerInit()
+
+        Case $TCS_BEHIND_SPRITE
+            ; Asset rendu derriere James (cape, etc.). col1 = asset_id (0 = aucun),
+            ; col2 = offset_x, col3 = offset_y. Instantane, persistant.
+            $g_iTeacherCutsceneBehindAsset = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            If $g_iTeacherCutsceneBehindAsset = 0 Then
+                $g_iTeacherCutsceneBehindOffsetX = 0
+                $g_iTeacherCutsceneBehindOffsetY = 0
+            Else
+                $g_iTeacherCutsceneBehindOffsetX = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+                $g_iTeacherCutsceneBehindOffsetY = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            EndIf
+
         Case $TCS_MOVE_TO
             ; col 5 = keep_anim : 0 (defaut) -> walk forcee, 1 -> conserve l'anim courante.
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             ScenePath_ClearCurrentPath()
@@ -408,6 +496,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_MOVE_REL
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $iTargetX = Int($g_tScene[$SCENE_PROF_X]) + Int($g_aTeacherCutsceneSteps[$iIdx][1])
@@ -417,6 +506,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_MOVE_RESOLVED
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
@@ -430,6 +520,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
 
         Case $TCS_MOVE_PATH
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
@@ -525,6 +616,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; col 2 = node_id (cf $*_PATH_NODE_*)
             ; col 4 = speed_mult, col 5 = keep_anim (idem MOVE_TO).
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
+            $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             Local $iSceneType = Int($g_aTeacherCutsceneSteps[$iIdx][1])
@@ -623,6 +715,38 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
         Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE
             If $g_iSceneMovePathCount = 0 Then Return True
             Return Teacher_FollowSceneMovePath()
+
+        Case $TCS_JUMP_NODE
+            Local $iJumpDur = $g_iTeacherCutsceneJumpDurationMs
+            Local $fJumpT = 1.0
+            If $iJumpDur > 0 Then
+                $fJumpT = TimerDiff($g_hTeacherCutsceneJumpTimer) / $iJumpDur
+            EndIf
+            If $fJumpT < 0 Then $fJumpT = 0
+            If $fJumpT > 1 Then $fJumpT = 1
+            ; Position au sol interpolee + arc parabolique (pic a t=0.5).
+            Local $fBaseX = $g_iTeacherCutsceneJumpStartX + ($g_iTeacherCutsceneJumpTargetX - $g_iTeacherCutsceneJumpStartX) * $fJumpT
+            Local $fBaseY = $g_iTeacherCutsceneJumpStartY + ($g_iTeacherCutsceneJumpTargetY - $g_iTeacherCutsceneJumpStartY) * $fJumpT
+            Local $fArc = $g_iTeacherCutsceneJumpArc * 4 * $fJumpT * (1 - $fJumpT)
+            $g_tScene[$SCENE_PROF_X] = Int($fBaseX)
+            $g_tScene[$SCENE_PROF_Y] = Int($fBaseY - $fArc)
+            Return ($fJumpT >= 1)
+
+        Case $TCS_ANIM_ONCE
+            Local $iOnceAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Local $iOnceStart = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iOnceFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            If $iOnceFrameMs <= 0 Then $iOnceFrameMs = 120
+            Local $iOnceCount = Teacher_GetAnimationFrameCount($iOnceAnim)
+            If $iOnceCount < 1 Then $iOnceCount = 1
+            Local $iOnceLast = $iOnceCount - 1
+            Local $iOnceFrame = $iOnceStart + Int(TimerDiff($g_hTeacherCutsceneStepTimer) / $iOnceFrameMs)
+            If $iOnceFrame >= $iOnceLast Then
+                $g_tScene[$SCENE_PROF_FRAME] = $iOnceLast
+                Return True
+            EndIf
+            $g_tScene[$SCENE_PROF_FRAME] = $iOnceFrame
+            Return False
 
         Case $TCS_SAY
             Local $bAsync = (Int($g_aTeacherCutsceneSteps[$iIdx][3]) <> 0)

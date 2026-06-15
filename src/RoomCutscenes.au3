@@ -475,6 +475,55 @@ Func Home_OnGoToBedEnd()
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
 EndFunc
 
+; Cinematique "Se lever !" depuis l'arret maladie (game over) : James bondit
+; du lit vers le node 9 (ENTER_BED) en parabole (1er frame de SUPERJAMES fige,
+; sprite flippe), lance
+; sa replique, attend 2s, recupere toute sa vie, joue le reste de l'animation,
+; puis la cape super-pij apparait derriere lui (frame 1 puis frame 2 figee).
+; A la fin, on enchaine sur le prochain cours (school).
+Global Const $SICK_LEAVE_JUMP_MS = 700
+Global Const $SICK_LEAVE_JUMP_ARC = 20
+Global Const $SICK_LEAVE_SAY_MS = 3000
+Global Const $SICK_LEAVE_ANIM_FRAME_MS = 130
+Global Const $SICK_LEAVE_PIJ_1_MS = 80
+Global Const $SICK_LEAVE_PIJ_2_HOLD_MS = 1000
+
+; TCS_CALL : soigne James a fond (gain de vie de l'arret maladie).
+Func SickLeave_FullHeal($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iHeal = Int($g_tScene[$SCENE_PROF_HP_MAX]) - Int($g_tScene[$SCENE_PROF_HP])
+    If $iHeal > 0 Then
+        Scene_AdjustProfHp($iHeal)
+    EndIf
+EndFunc
+
+Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $aSteps[12][$TCS_COLS] = [ _
+            [$TCS_ANIM, $JAMES_ANIM_SUPERJAMES, 0, 0, 0, 1], _
+            [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
+            [$TCS_WAIT, 500, 0, 0, 0, 0], _
+            [$TCS_SAY, "Mais qu'est-ce qui m'arrive ? Je suis James Norray !", $SICK_LEAVE_SAY_MS, 0, 0, 0], _
+            [$TCS_CALL, "SickLeave_FullHeal", 0, 0, 0, 0], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_SUPERJAMES, 1, $SICK_LEAVE_ANIM_FRAME_MS, 0, 1], _
+            [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_1, 0, 0, 0, 0], _
+            [$TCS_WAIT, $SICK_LEAVE_PIJ_1_MS, 0, 0, 0, 0], _
+            [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_2, 0, 0, 0, 0], _
+            [$TCS_WAIT, $SICK_LEAVE_PIJ_2_HOLD_MS, 0, 0, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+Func SickLeave_StartGetUpCutscene()
+    Local $aSteps = SickLeave_BuildGetUpCutscene()
+    TeacherCutscene_Start($aSteps, "SickLeave_OnGetUpEnd")
+EndFunc
+
+Func SickLeave_OnGetUpEnd()
+    Teacher_StopSpecialAnimation()
+    Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+EndFunc
+
 ; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
 ; ment locales a la fonction pour etre retouchees facilement.
 Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)

@@ -200,7 +200,47 @@ Func Render_DrawTeacher()
     ; Combine avec le fade de cutscene (multiplie les alphas).
     $fAlpha = $fAlpha * TeacherCutscene_GetCharAlpha()
     Render_DrawForeignAssistant($iScreenX, $iScreenY, $fAlpha)
+    ; Sprite rendu DERRIERE James (cape super-pij, etc.) pose par une cinematique.
+    Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha)
     Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
+EndFunc
+
+; Dessine l'asset "derriere James" arme par TCS_BEHIND_SPRITE, centre comme le
+; sprite override (horizontalement dans le cadre James, aligne au sol) + offset.
+Func Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha = 1.0)
+    Local $iAsset = TeacherCutscene_GetBehindSpriteAsset()
+    If $iAsset <= 0 Or $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iDstX = 0
+    Local $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
+
+    Local $iW = Render_GetAssetWidth($iAsset)
+    Local $iH = Render_GetAssetHeight($iAsset)
+    If $iW <= 0 Or $iH <= 0 Then
+        Return
+    EndIf
+    Local $iOffX = 0
+    Local $iOffY = 0
+    TeacherCutscene_GetBehindSpriteOffset($iOffX, $iOffY)
+    Local $iDstW = Render_ScaledSize($iW)
+    Local $iDstH = Render_ScaledSize($iH)
+    Local $iX = $iDstX + Render_ScaledOffset(Int(($JAMES_FRAME_WIDTH - $iW) / 2)) + Render_ScaledOffset($iOffX)
+    Local $iY = $iDstY + Render_ScaledOffset($JAMES_FRAME_HEIGHT - $iH) + Render_ScaledOffset($iOffY)
+
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
+    Else
+        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        If $hAttribs <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
+            _GDIPlus_ImageAttributesDispose($hAttribs)
+        Else
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
+        EndIf
+    EndIf
 EndFunc
 
 Func Render_DrawForeignAssistant($iTeacherScreenX, $iTeacherScreenY, $fAlpha = 1.0)
@@ -269,6 +309,12 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     ; Sprite override : asset statique a la place du spritesheet, centre sur
     ; l'origine du sprite puis ajuste par l'offset eventuel de cutscene.
     Local $iOverrideAsset = TeacherCutscene_GetSpriteOverrideAsset()
+    Local $bCutsceneOverride = ($iOverrideAsset > 0)
+    ; Arret maladie (game over) a home, tant qu'on n'a pas clique "Se lever !" :
+    ; James est remplace par l'image "malade" statique (aucune cinematique active).
+    If Not $bCutsceneOverride And Mission_IsCurrentSceneSickLeave() And Not Teacher_HasSpecialAnimation() Then
+        $iOverrideAsset = $ASSET_JAMES_MALADE
+    EndIf
     If $iOverrideAsset > 0 And $g_aAssets[$iOverrideAsset] <> 0 Then
         Local $iOverrideW = Render_GetAssetWidth($iOverrideAsset)
         Local $iOverrideH = Render_GetAssetHeight($iOverrideAsset)
@@ -278,7 +324,9 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         Local $iOverrideDstY = $iDstY + Render_ScaledOffset($JAMES_FRAME_HEIGHT - $iOverrideH)
         Local $iOverrideOffsetX = 0
         Local $iOverrideOffsetY = 0
-        TeacherCutscene_GetSpriteOverrideOffset($iOverrideOffsetX, $iOverrideOffsetY)
+        If $bCutsceneOverride Then
+            TeacherCutscene_GetSpriteOverrideOffset($iOverrideOffsetX, $iOverrideOffsetY)
+        EndIf
         $iOverrideDstX += Render_ScaledOffset($iOverrideOffsetX)
         $iOverrideDstY += Render_ScaledOffset($iOverrideOffsetY)
         If $fAlpha >= 0.995 Then

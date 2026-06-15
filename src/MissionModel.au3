@@ -93,6 +93,36 @@ Func Mission_IsDefeatedCourseCell($iCellIndex)
     Return False
 EndFunc
 
+; Signature des cellules de cours defaites : utilisee dans les cles de cache de
+; la timeline (l'apparition d'une cellule "arret maladie" modifie la largeur et
+; donc la mise en page, il faut invalider le bitmap mis en cache).
+Func Mission_GetDefeatedCourseCellsSignature()
+    Local $sSig = ""
+    For $i = 0 To UBound($g_aMissionDefeatedCourseCells) - 1
+        $sSig &= Int($g_aMissionDefeatedCourseCells[$i]) & ","
+    Next
+    Return $sSig
+EndFunc
+
+; Une cellule de pause (impaire) est une cellule "arret maladie" si elle suit
+; directement un cours perdu (game over). La cellule de cours defaite a ete
+; enregistree au game over ; la pause forcee a home prend sa suite.
+Func Mission_IsSickLeaveRestCell($iCellIndex)
+    If Mod(Int($iCellIndex), 2) = 0 Then
+        Return False
+    EndIf
+    Return Mission_IsDefeatedCourseCell(Int($iCellIndex) - 1)
+EndFunc
+
+; Vrai quand la scene active est la pause forcee "arret maladie" (home) qui suit
+; un game over : aucune action n'est possible, seul le bouton "Se lever !" agit.
+Func Mission_IsCurrentSceneSickLeave()
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+    Return Mission_IsSickLeaveRestCell(RenderOutGameUi_GetActiveTimelineCell())
+EndFunc
+
 Func Mission_HasActive()
     Return (String($g_tMission[$MISSION_STATUS]) = $MISSION_STATUS_ACTIVE)
 EndFunc
