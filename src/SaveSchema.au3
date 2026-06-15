@@ -38,6 +38,7 @@ Func Save_EnsureSchema()
             "budget INTEGER NOT NULL DEFAULT 0, " & _
             "xp_earned_in_class INTEGER NOT NULL DEFAULT 0, " & _
             "mission_end_cause INTEGER NOT NULL DEFAULT 0, " & _
+            "mission_end_phase INTEGER NOT NULL DEFAULT 0, " & _
             "scene_active_type INTEGER NOT NULL DEFAULT 0, " & _
             "staff_room_go_to_class_used INTEGER NOT NULL DEFAULT 0, " & _
             "staff_room_turn_elapsed INTEGER NOT NULL DEFAULT 0)")

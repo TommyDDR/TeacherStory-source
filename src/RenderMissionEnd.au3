@@ -2,7 +2,6 @@
 
 Global Const $MISSION_END_TITLE_COLOR = 0xFFEF6F32
 Global Const $MISSION_END_TEXT_COLOR = 0xFF258695
-Global Const $MISSION_END_RIGHT_LIST_BG = 0xFFFFFBB7
 Global Const $MISSION_END_BUTTON_BG_COLOR = 0xFF085663
 Global Const $MISSION_END_BUTTON_TEXT_COLOR = 0xFFFFFFFF
 Global Const $MISSION_END_BUTTON_W = 140
@@ -10,7 +9,16 @@ Global Const $MISSION_END_BUTTON_W_WIDE = 200
 Global Const $MISSION_END_BUTTON_H = 30
 Global Const $MISSION_END_COL_GAP = 16
 
+; Phases de la sequence de fin de mission :
+;  - BILAN : ecran « Bilan du cours » (recompenses detaillees, bouton « Valider votre mission ! »)
+;  - RECAP : ecran « Mission accomplie ! » affiche apres validation, avant le retour au hub maison
+Global Const $MISSION_END_PHASE_BILAN = 0
+Global Const $MISSION_END_PHASE_RECAP = 1
+
+Global Const $MISSION_END_RECAP_TITLE = "Mission accomplie !"
+
 Global $g_bMissionEndSequence = False
+Global $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN
 Global $g_iMissionEndCause = $MISSION_END_CAUSE_NONE
 Global $g_iMissionEndDefeatedCount = 0
 Global $g_iMissionEndRemainingTurns = 0
@@ -32,6 +40,7 @@ EndFunc
 
 Func MissionEnd_Reset()
     $g_bMissionEndSequence = False
+    $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN
     $g_iMissionEndCause = $MISSION_END_CAUSE_NONE
     $g_iMissionEndDefeatedCount = 0
     $g_iMissionEndRemainingTurns = 0
@@ -46,6 +55,8 @@ Func MissionEnd_Trigger($iCause)
     EndIf
 
     $g_bMissionEndSequence = True
+    $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN
+    $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_BILAN
     $g_iMissionEndCause = $iCause
     $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
     $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
@@ -69,6 +80,13 @@ Func MissionEnd_RestoreFromState()
     EndIf
 
     $g_bMissionEndSequence = True
+    ; La phase RECAP n'est valide que si l'objectif est rempli ; sinon on revient
+    ; au bilan (l'objectif a pu evoluer entre la sauvegarde et le rechargement).
+    $g_iMissionEndPhase = Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE])
+    If $g_iMissionEndPhase <> $MISSION_END_PHASE_RECAP Or Not Mission_IsObjectiveReached() Then
+        $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN
+        $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_BILAN
+    EndIf
     $g_iMissionEndCause = $iCause
     $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
     $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
@@ -117,7 +135,19 @@ Func MissionEnd_Continue()
     ; maison en mode « hub post-mission » (cf. Mission_ValidateAndGoHome).
     Local $bValidated = Mission_IsObjectiveReached()
 
+    ; Objectif rempli depuis le bilan : on intercale l'ecran recapitulatif
+    ; « Mission accomplie ! ». Son bouton « Continuer » rappelle MissionEnd_Continue
+    ; avec la phase RECAP active, ce qui poursuit la cloture ci-dessous.
+    If $bValidated And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
+        $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP
+        $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_RECAP
+        Save_PersistMissionEndCause()
+        Render_InvalidateAllCaches()
+        Return
+    EndIf
+
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_NONE
+    $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_BILAN
     Save_PersistMissionEndCause()
 
     MissionEnd_Reset()
@@ -179,6 +209,7 @@ Func MissionEnd_BuildCacheKey()
     ; Doit couvrir tout ce que MissionEnd_Draw affiche : si une de ces valeurs
     ; change, la couche en cache est reconstruite.
     Local $sKey = "mission-end|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
+            Int($g_iMissionEndPhase) & "|" & _
             Int($g_iMissionEndCause) & "|" & Int($g_tMission[$MISSION_COURSE_TYPE]) & "|" & _
             Int($g_iMissionEndRemainingTurns) & "|" & Int($g_iMissionEndPerfectXpBonus) & "|" & _
             Int($g_iMissionEndPerfectCoinBonus) & "|" & Int($g_iMissionEndBudgetGain) & "|" & _
@@ -202,6 +233,11 @@ Func MissionEnd_Draw($hGraphics)
     RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
     RenderOutGameUi_DrawPaper($hGraphics)
 
+    If $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
+        MissionEnd_DrawRecap($hGraphics)
+        Return
+    EndIf
+
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
     Local $iContentBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H - 8
     Local $iSideContentTop = $iContentTop + 32
@@ -220,6 +256,83 @@ Func MissionEnd_Draw($hGraphics)
     MissionEnd_DrawRightPanel($hGraphics, $iRightX, $iSideContentTop, $iRightW, $iContentBottom - $iSideContentTop)
 
     MissionEnd_DrawContinueButton($hGraphics)
+EndFunc
+
+; Ecran « Mission accomplie ! » : recapitulatif affiche apres validation de la
+; mission (objectif rempli), avant le retour au hub maison post-mission.
+Func MissionEnd_DrawRecap($hGraphics)
+    Local $iInnerX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_PAD_X
+    Local $iInnerW = $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2)
+    Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+
+    Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $MISSION_END_RECAP_TITLE, 16, True)
+    RenderOutGameUi_DrawText($hGraphics, $MISSION_END_RECAP_TITLE, $iInnerX + Int(($iInnerW - $iTitleW) / 2), _
+            $iContentTop, 16, $OUT_UI_TEXT_BLUE_COLOR, True, $iTitleW + 8, 24)
+
+    Local $iColTop = $iContentTop + 44
+    Local $iContentBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H - 16
+
+    ; Deux blocs rapproches du centre : on centre l'ensemble (recompenses + gap +
+    ; resultats) dans la largeur du papier au lieu de coller aux bords.
+    Local $iRewardsW = 300
+    Local $iResultsW = 210
+    Local $iGap = 30
+    Local $iTotalW = $iRewardsW + $iGap + $iResultsW
+    Local $iLeftX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTotalW) / 2)
+    Local $iRightX = $iLeftX + $iRewardsW + $iGap
+
+    MissionEnd_DrawRecapRewards($hGraphics, $iLeftX, $iColTop, $iRewardsW)
+    RenderOutGameUi_DrawClassResultsBox($hGraphics, $iRightX, $iColTop, $iResultsW, $iContentBottom - $iColTop, "Résultats de la classe :", False)
+
+    MissionEnd_DrawRecapContinueButton($hGraphics)
+EndFunc
+
+Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
+    RenderOutGameUi_DrawText($hGraphics, "Vos récompenses", $iX, $iY, 14, $OUT_UI_TEXT_BLUE_COLOR, True, $iW, 22)
+
+    ; Objectif dans son cadre (comme les autres ecrans) mais sans la ligne
+    ; XP/cours restants : cadre plus bas et plus large, avec la coche verte
+    ; (objectif rempli) a droite a l'interieur du cadre.
+    Local $iBoxY = $iY + 30
+    Local $iBoxW = 230
+    Local $iBoxH = 30
+    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iBoxY, $iBoxW, $iBoxH, False)
+
+    ; Coche a taille reelle : elle deborde volontairement du cadre (trop bas).
+    If $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
+        Local $iTickW = Render_GetAssetWidth($ASSET_WWW_GREEN_TICK_BIG)
+        Local $iTickH = Render_GetAssetHeight($ASSET_WWW_GREEN_TICK_BIG)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK_BIG, _
+                $iX + $iBoxW - $iTickW - 4, $iBoxY + Int(($iBoxH - $iTickH) / 2), 1)
+    EndIf
+
+    ; XP de la mission + icone, juste a droite du cadre objectif.
+    Local $sXp = String(Mission_GetCurrentXpReward())
+    Local $iXpX = $iX + $iBoxW + 12
+    Local $iXpY = $iBoxY + Int(($iBoxH - 18) / 2)
+    RenderOutGameUi_DrawText($hGraphics, $sXp, $iXpX, $iXpY, 13, $MISSION_END_TITLE_COLOR, True, 50, 18)
+    If $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] <> 0 Then
+        Local $iXpValW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXp, 13, True)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iXpX + $iXpValW + 4, $iXpY + 3, 1)
+    EndIf
+
+    RenderOutGameUi_DrawText($hGraphics, "Objectif réussi dans les temps !", $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
+EndFunc
+
+Func MissionEnd_DrawRecapContinueButton($hGraphics)
+    Local $iButtonW = $MISSION_END_BUTTON_W
+    $g_iMissionEndContinueX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iButtonW) / 2)
+    $g_iMissionEndContinueY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
+    $g_iMissionEndContinueW = $iButtonW
+    $g_iMissionEndContinueH = $MISSION_END_BUTTON_H
+
+    RenderOutGameUi_FillRect($hGraphics, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
+            $g_iMissionEndContinueW, $g_iMissionEndContinueH, $MISSION_END_BUTTON_BG_COLOR)
+
+    Local $sLabel = "Continuer"
+    Local $iLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, 12, True)
+    RenderOutGameUi_DrawText($hGraphics, $sLabel, $g_iMissionEndContinueX + Int(($g_iMissionEndContinueW - $iLabelW) / 2), _
+            $g_iMissionEndContinueY + 7, 12, $MISSION_END_BUTTON_TEXT_COLOR, True, $iLabelW + 8, 18)
 EndFunc
 
 Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
@@ -386,39 +499,9 @@ Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
         Return
     EndIf
 
-    Local $iHeaderH = 30
-    Local $iRowH = 18
-    Local $iBottomPad = 8
-    Local $iStudentCount = UBound($g_aStudents)
-    Local $iMaxRows = Int(($iAvailableListH - $iHeaderH - $iBottomPad) / $iRowH)
-    If $iMaxRows < 0 Then
-        $iMaxRows = 0
-    EndIf
-    Local $iVisibleRows = $iStudentCount
-    If $iVisibleRows > $iMaxRows Then
-        $iVisibleRows = $iMaxRows
-    EndIf
-
-    Local $iListH = $iHeaderH + ($iVisibleRows * $iRowH) + $iBottomPad
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iCurY, $iListW, $iListH, $MISSION_END_RIGHT_LIST_BG)
-
-    Local $iHeaderY = $iCurY + 8
-    RenderOutGameUi_DrawText($hGraphics, "Prénom", $iX + 8, $iHeaderY, 10, $MISSION_END_TEXT_COLOR, True, 100, 16)
-    RenderOutGameUi_DrawText($hGraphics, "Note", $iX + 120, $iHeaderY, 10, $MISSION_END_TEXT_COLOR, True, 60, 16)
-
-    Local $iRowY = $iCurY + $iHeaderH
-    For $i = 0 To $iVisibleRows - 1
-        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 8, $iRowY, 10, $MISSION_END_TEXT_COLOR, False, 100, 16)
-        Local $sGrade = Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE])
-        RenderOutGameUi_DrawText($hGraphics, $sGrade, $iX + 120, $iRowY, 10, $MISSION_END_TEXT_COLOR, False, 60, 16)
-
-        If Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0 And $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] <> 0 Then
-            Local $iEvolvW = Render_GetAssetWidth($ASSET_WWW_ICON_EVOLV_UP)
-            Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_EVOLV_UP, $iX + $iListW - $iEvolvW - 8, $iRowY, 1)
-        EndIf
-
-        $iRowY += $iRowH
-    Next
+    ; Tableau Prenom / Note partage avec l'ecran recapitulatif (affichage des
+    ; notes identique partout) ; pas de titre interne sur le bilan.
+    RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iCurY, $iListW, $iAvailableListH, "")
 EndFunc
 
 Func MissionEnd_DrawContinueButton($hGraphics)

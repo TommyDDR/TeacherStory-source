@@ -31,6 +31,14 @@ Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
 Global Const $OUT_UI_BONUS_ICON_W = 20
 Global Const $OUT_UI_BONUS_BOX_H = 28
 Global Const $OUT_UI_BONUS_RIGHT_PAD = $OUT_UI_LEFT_SECTION_RIGHT_PAD
+
+; Couleurs partagees par les ecrans hors-jeu (bilan, recapitulatif, ...).
+Global Const $OUT_UI_TEXT_BLUE_COLOR = 0xFF258695
+Global Const $OUT_UI_RESULTS_BG_COLOR = 0xFFFFFBB7
+; Notes : rouge si < 10, verte si >= 10 (affichage generique « XX /20 »).
+Global Const $OUT_UI_GRADE_PASS_COLOR = 0xFF2E9E3F
+Global Const $OUT_UI_GRADE_FAIL_COLOR = 0xFFC0392B
+
 Global Enum _
         $OUT_UI_MISSION_OFFER_HIT_X = 0, _
         $OUT_UI_MISSION_OFFER_HIT_Y, _
@@ -843,13 +851,100 @@ Func RenderOutGameUi_DrawSendStudentButton($hGraphics)
     RenderOutGameUi_DrawText($hGraphics, "Envoyer un eleve", $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
 EndFunc
 
-Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH)
+; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
+; l'objectif. L'ecran recapitulatif la masque (il affiche l'XP a part).
+Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True)
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFE8E8E8)
     RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iH, 0xFF4E787A)
     RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iY + 9, 10, 0xFF258695, False, $iW - 16, 16)
+    If Not $bShowReward Then
+        Return
+    EndIf
     RenderOutGameUi_DrawText($hGraphics, String(Mission_GetCurrentXpReward()), $iX + 8, $iY + 29, 10, 0xFFEF6F32, True, 26, 16)
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iX + 27, $iY + 31, 1)
     RenderOutGameUi_DrawText($hGraphics, Mission_GetRemainingRoundsText(), $iX + 43, $iY + 29, 9, 0xFF258695, False, $iW - 52, 16)
+EndFunc
+
+; Affichage generique d'une note d'eleve : « XX /20 », rouge si < 10, verte sinon.
+; Centralise ici pour rester identique sur tous les ecrans (bilan, recap, ...).
+Func RenderOutGameUi_FormatStudentGrade($vGrade)
+    Return Student_FormatGrade($vGrade) & " /20"
+EndFunc
+
+Func RenderOutGameUi_GetGradeColor($vGrade)
+    If Number($vGrade) >= 10 Then
+        Return $OUT_UI_GRADE_PASS_COLOR
+    EndIf
+    Return $OUT_UI_GRADE_FAIL_COLOR
+EndFunc
+
+; Bloc jaune « Resultats de la classe » : tableau Prenom / Note (colorisee, « XX /20 »,
+; alignee a droite) de TOUS les eleves, hauteur de ligne adaptative pour eviter le
+; defilement. Le titre optionnel ($sCaption) s'affiche a l'interieur du bloc ; il
+; n'apparait que sur les ecrans qui le demandent (recap), pas sur le bilan.
+; $bShowEvolution : tampon vert d'evolution a droite des eleves ayant progresse
+; pendant le cours (masque sur l'ecran recapitulatif).
+Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCaption = "", $bShowEvolution = True)
+    If $iH < 40 Then
+        Return
+    EndIf
+
+    Local $iTopPad = 6
+    ; +10px d'espace entre le titre « Resultats de la classe » et l'entete Prenom/Note.
+    Local $iCaptionH = ($sCaption <> "") ? 32 : 0
+    Local $iHeaderH = 24
+    Local $iBottomPad = 6
+    Local $iStudentCount = UBound($g_aStudents)
+
+    Local $iRowsAreaH = $iH - $iTopPad - $iCaptionH - $iHeaderH - $iBottomPad
+    If $iRowsAreaH < 0 Then
+        $iRowsAreaH = 0
+    EndIf
+
+    Local $iRowH = 18
+    If $iStudentCount > 0 Then
+        $iRowH = Int($iRowsAreaH / $iStudentCount)
+        If $iRowH > 20 Then
+            $iRowH = 20
+        ElseIf $iRowH < 14 Then
+            $iRowH = 14
+        EndIf
+    EndIf
+
+    Local $iBoxH = $iTopPad + $iCaptionH + $iHeaderH + ($iStudentCount * $iRowH) + $iBottomPad
+    If $iBoxH > $iH Then
+        $iBoxH = $iH
+    EndIf
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iBoxH, $OUT_UI_RESULTS_BG_COLOR)
+
+    ; Bord droit de la colonne « Note » : on reserve la place du tampon d'evolution
+    ; quand il peut s'afficher, pour que les notes alignees a droite ne le chevauchent pas.
+    Local $iEvolutionReserve = $bShowEvolution ? 22 : 0
+    Local $iNoteRight = $iX + $iW - 8 - $iEvolutionReserve
+
+    Local $iCurY = $iY + $iTopPad
+    If $sCaption <> "" Then
+        RenderOutGameUi_DrawText($hGraphics, $sCaption, $iX + 8, $iCurY, 12, $OUT_UI_TEXT_BLUE_COLOR, True, $iW - 16, 18)
+        $iCurY += $iCaptionH
+    EndIf
+
+    RenderOutGameUi_DrawText($hGraphics, "Prénom", $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
+    RenderOutGameUi_DrawTextRight($hGraphics, "Note", $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 60, 16)
+    $iCurY += $iHeaderH
+
+    For $i = 0 To $iStudentCount - 1
+        If ($iCurY + $iRowH) > ($iY + $iBoxH) Then
+            ExitLoop
+        EndIf
+        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
+        RenderOutGameUi_DrawTextRight($hGraphics, RenderOutGameUi_FormatStudentGrade($g_aStudents[$i][$STUDENT_GRADE]), _
+                $iNoteRight, $iCurY, 10, RenderOutGameUi_GetGradeColor($g_aStudents[$i][$STUDENT_GRADE]), False, 60, 16)
+        If $bShowEvolution And Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0 And $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] <> 0 Then
+            Local $iEvolvW = Render_GetAssetWidth($ASSET_WWW_ICON_EVOLV_UP)
+            Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_EVOLV_UP, $iX + $iW - $iEvolvW - 8, $iCurY, 1)
+        EndIf
+        $iCurY += $iRowH
+    Next
 EndFunc
 
 Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
