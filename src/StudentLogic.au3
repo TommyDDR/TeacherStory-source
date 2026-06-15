@@ -55,6 +55,52 @@ Func Student_ResetForNewCourse()
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]
     ReDim $g_aStudentLossIcons[0][15]
+    ReDim $g_aStudentGradeFloats[0][5]
+EndFunc
+
+; Texte flottant "Note : +X" au-dessus de la tete de l'eleve : monte puis se stabilise et s'estompe.
+Func Student_AnimateGradeFloat($iStudent, $iBonus)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $fAnimationLife = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
+    Local $iBase = UBound($g_aStudentGradeFloats)
+    ReDim $g_aStudentGradeFloats[$iBase + 1][5]
+    $g_aStudentGradeFloats[$iBase][0] = $iStudent
+    $g_aStudentGradeFloats[$iBase][1] = $fAnimationLife
+    $g_aStudentGradeFloats[$iBase][2] = $fAnimationLife
+    $g_aStudentGradeFloats[$iBase][3] = "Note : +" & Int($iBonus)
+    $g_aStudentGradeFloats[$iBase][4] = $GRADE_CHANGE_COLOR
+EndFunc
+
+Func Student_UpdateGradeFloats()
+    If UBound($g_aStudentGradeFloats) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($g_aStudentGradeFloats) - 1
+        Local $fLife = $g_aStudentGradeFloats[$i][1] - $fDeltaSeconds
+        If $fLife <= 0 Then
+            ContinueLoop
+        EndIf
+
+        $g_aStudentGradeFloats[$i][1] = $fLife
+        If $iWrite <> $i Then
+            For $j = 0 To 4
+                $g_aStudentGradeFloats[$iWrite][$j] = $g_aStudentGradeFloats[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aStudentGradeFloats[$iWrite][5]
 EndFunc
 
 Func Student_CaptureBeatenLastCourse()
@@ -98,6 +144,25 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
     CourseAssistant_RegisterStudentDefeat($iStudent)
     Teacher_AddExperience(1)
     Student_QueueDefeatBoredomClear($iStudent, $iStateMask)
+    Student_AwardDefeatGradeByRow($iStudent)
+EndFunc
+
+; A la defaite, la note de l'eleve augmente selon son rang dans la classe.
+Func Student_AwardDefeatGradeByRow($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $iRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
+    Local $iBonus = 0
+    If $iRow >= 0 And $iRow < UBound($g_aGradeBonusByRow) Then
+        $iBonus = $g_aGradeBonusByRow[$iRow]
+    EndIf
+
+    If $iBonus > 0 Then
+        Student_ApplyGradeDelta($iStudent, $iBonus)
+    EndIf
+    Student_AnimateGradeFloat($iStudent, $iBonus)
 EndFunc
 
 Func Student_QueueDefeatBoredomClear($iStudent, $iStateMask)

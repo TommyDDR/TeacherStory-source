@@ -292,6 +292,9 @@ Global $SCHOOL_PATH_NODE_BONJOUR = 0
 Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
+; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
+; Row 0 = 1er rang : +2, Row 1 = 2eme : +1, Row 2 = 3eme : +0.
+Global Const $g_aGradeBonusByRow[3] = [2, 1, 0]
 Global $tempMoveX = $HOME_RENDER_X
 Global $tempMoveY = $HOME_RENDER_Y
 
@@ -854,6 +857,7 @@ Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsStatePacked[0]
 Global $g_aStudentLossIcons[0][15]
 Global $g_aStudentBoredomShiftIcons[0][14]
+Global $g_aStudentGradeFloats[0][5]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][10]
@@ -5592,6 +5596,7 @@ Func Game_Update()
 
     If Scene_IsSchool() Then
         Student_UpdateLossIcons()
+        Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
@@ -7438,6 +7443,7 @@ Func Render_DrawScene()
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
         Render_DrawStudentLossIcons()
+        Render_DrawStudentGradeFloats()
         Render_DrawGridSelection()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
