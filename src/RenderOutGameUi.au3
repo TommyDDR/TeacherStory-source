@@ -119,6 +119,9 @@ Global $g_aOutUiMissionOfferHitRects[0][4]
 Global $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
 Global $g_aOutUiMissionCharacterHoverRects[0][9]
 Global $g_iOutUiHoveredMissionCharacter = -1
+; Hover-rects de l'icone de difficulte (une par offre) : x, y, w, h, centerX, anchorY.
+Global $g_aOutUiMissionDifficultyHoverRects[0][6]
+Global $g_iOutUiHoveredMissionDifficulty = -1
 Global $g_iOutUiMissionChoiceScrollY = 0
 Global $g_iOutUiMissionChoiceMaxScrollY = 0
 Global $g_iOutUiTimelineScrollPx = 0
@@ -1026,6 +1029,7 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionPsyHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
+    RenderOutGameUi_OffsetMissionDifficultyHoverRects(-$g_iOutUiMissionChoiceScrollY)
     ; Le bandeau etant dessine dans la page, ses hit-rects passent en coordonnees
     ; ecran pour que clic et survol restent alignes apres defilement (issue #263).
     For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
@@ -1235,6 +1239,18 @@ Func RenderOutGameUi_OffsetMissionCharacterHoverRects($iOffsetY)
     Next
 EndFunc
 
+Func RenderOutGameUi_OffsetMissionDifficultyHoverRects($iOffsetY)
+    For $i = 0 To UBound($g_aOutUiMissionDifficultyHoverRects) - 1
+        Local $iY = Int($g_aOutUiMissionDifficultyHoverRects[$i][1]) + $iOffsetY
+        Local $iH = Int($g_aOutUiMissionDifficultyHoverRects[$i][3])
+        Local $iVisibleY = ($iY < 0 ? 0 : $iY)
+        Local $iVisibleBottom = (($iY + $iH) > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] ? $g_tEngine[$ENGINE_LOGICAL_HEIGHT] : ($iY + $iH))
+        $g_aOutUiMissionDifficultyHoverRects[$i][1] = $iVisibleY
+        $g_aOutUiMissionDifficultyHoverRects[$i][3] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
+        $g_aOutUiMissionDifficultyHoverRects[$i][5] = Int($g_aOutUiMissionDifficultyHoverRects[$i][5]) + $iOffsetY
+    Next
+EndFunc
+
 Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     Local $iOfferCount = RenderOutGameUi_GetMissionChoiceOfferCount()
     If $iOfferCount <= 0 Then
@@ -1248,6 +1264,7 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     ReDim $g_aOutUiMissionOfferHitRects[$iOfferCount][4]
     ReDim $g_aOutUiMissionPsyHitRects[$iOfferCount][$OUT_UI_MISSION_PSY_HIT_FIELDS]
     ReDim $g_aOutUiMissionCharacterHoverRects[0][9]
+    ReDim $g_aOutUiMissionDifficultyHoverRects[0][6]
     RenderOutGameUi_ClampMissionChoiceScroll()
 
     Local $sTitle = "Nouvelle mission !"
@@ -1491,6 +1508,8 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
     Local $iDifficultyY = $iContentY + 2
     Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iActionX, $iDifficultyY, 1)
+    RenderOutGameUi_AddMissionDifficultyHoverRect($iActionX, $iDifficultyY, _
+            Render_GetAssetWidth($iDifficultyAsset), Render_GetAssetHeight($iDifficultyAsset))
 
     Local $iButtonY = $iContentY + 38
     RenderOutGameUi_FillRect($hGraphics, $iActionX, $iButtonY, $iActionW, 28, 0xFF085663)
@@ -1732,10 +1751,12 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
+        $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
         Return
     EndIf
 
     $g_iOutUiHoveredMissionCharacter = -1
+    $g_iOutUiHoveredMissionDifficulty = -1
     If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
@@ -1790,21 +1811,87 @@ Func RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
-Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
-    If $g_iOutUiHoveredMissionCharacter < 0 Or $g_iOutUiHoveredMissionCharacter >= UBound($g_aOutUiMissionCharacterHoverRects) Then
+Func RenderOutGameUi_AddMissionDifficultyHoverRect($iX, $iY, $iW, $iH)
+    If $iW <= 0 Or $iH <= 0 Then
         Return
     EndIf
 
-    Local $iCharacterId = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][2])
-    Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
-    Local $iSkillAsset = Skills_GetSkillAssetById($iSkillId)
-    Local $sCharacterName = Data_GetCharacterNameById($iCharacterId)
-    Local $sSkillName = Data_GetCharacterSpecialActionNameById($iCharacterId)
-    Local $sSkillDesc = Data_GetCharacterSpecialActionDescById($iCharacterId)
-    Local $iAnchorX = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
-    Local $iAnchorY = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
+    Local $iCount = UBound($g_aOutUiMissionDifficultyHoverRects)
+    ReDim $g_aOutUiMissionDifficultyHoverRects[$iCount + 1][6]
+    $g_aOutUiMissionDifficultyHoverRects[$iCount][0] = $iX
+    $g_aOutUiMissionDifficultyHoverRects[$iCount][1] = $iY
+    $g_aOutUiMissionDifficultyHoverRects[$iCount][2] = $iW
+    $g_aOutUiMissionDifficultyHoverRects[$iCount][3] = $iH
+    $g_aOutUiMissionDifficultyHoverRects[$iCount][4] = $iX + Int($iW / 2)
+    $g_aOutUiMissionDifficultyHoverRects[$iCount][5] = $iY
+EndFunc
 
-    Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "Caractère", $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
+Func RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aOutUiMissionDifficultyHoverRects) - 1
+        Local $iX = Int($g_aOutUiMissionDifficultyHoverRects[$i][0])
+        Local $iY = Int($g_aOutUiMissionDifficultyHoverRects[$i][1])
+        Local $iW = Int($g_aOutUiMissionDifficultyHoverRects[$i][2])
+        Local $iH = Int($g_aOutUiMissionDifficultyHoverRects[$i][3])
+        If $iW <= 0 Or $iH <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            Return $i
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
+    If $g_iOutUiHoveredMissionCharacter >= 0 And $g_iOutUiHoveredMissionCharacter < UBound($g_aOutUiMissionCharacterHoverRects) Then
+        Local $iCharacterId = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][2])
+        Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
+        Local $iSkillAsset = Skills_GetSkillAssetById($iSkillId)
+        Local $sCharacterName = Data_GetCharacterNameById($iCharacterId)
+        Local $sSkillName = Data_GetCharacterSpecialActionNameById($iCharacterId)
+        Local $sSkillDesc = Data_GetCharacterSpecialActionDescById($iCharacterId)
+        Local $iCharAnchorX = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
+        Local $iCharAnchorY = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
+
+        Render_DrawHelperPopupToGraphics($hGraphics, $iCharAnchorX, $iCharAnchorY, "Caractère", $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
+        Return
+    EndIf
+
+    If $g_iOutUiHoveredMissionDifficulty >= 0 And $g_iOutUiHoveredMissionDifficulty < UBound($g_aOutUiMissionDifficultyHoverRects) Then
+        Local $iDiffAnchorX = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][4])
+        Local $iDiffAnchorY = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][5])
+        Render_DrawTitleBodyPopupToGraphics($hGraphics, $iDiffAnchorX, $iDiffAnchorY, _
+                "Difficulté de cette classe.", _
+                "Plus elle est élevée, plus les caractères des élèves sont réputés difficiles à gérer.")
+    EndIf
+EndFunc
+
+; Popup minimaliste : un titre en accent + un corps de texte qui s'enroule, sans
+; icone ni ligne d'en-tete. Reutilise la chrome partagee des autres popups.
+Func Render_DrawTitleBodyPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sTitle, $sBody)
+    Local $iPadding = 8
+    Local $iTitleH = 16
+    Local $iTitleBodyGap = 4
+    ; Largeur : au moins 200px, mais elargie si le titre ne tient pas sur une ligne.
+    Local $iPopupWidth = 200
+    Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sTitle, 10, True) + ($iPadding * 2) + 4
+    If $iTitleW > $iPopupWidth Then $iPopupWidth = $iTitleW
+    Local $iTextWidth = $iPopupWidth - ($iPadding * 2)
+    If $iTextWidth < 24 Then $iTextWidth = 24
+    Local $iBodyTextSize = $FONT_SMALL
+    Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBody, $iBodyTextSize, $iTextWidth)
+    If $iBodyHeight < 16 Then $iBodyHeight = 16
+
+    Local $iPopupHeight = $iPadding + $iTitleH + $iTitleBodyGap + $iBodyHeight + $iPadding
+
+    Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
+    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, 0xFF1F2129, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX)
+
+    Local $iContentX = $iPopupX + $iPadding
+    Local $iContentY = $iPopupY + $iPadding
+    RenderOutGameUi_DrawText($hGraphics, $sTitle, $iContentX, $iContentY, 10, 0xFFF0B326, True, $iTextWidth, $iTitleH)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBody, $iContentX, $iContentY + $iTitleH + $iTitleBodyGap, $iBodyTextSize, 0xFFF1F1F1, $iTextWidth)
 EndFunc
 
 Func RenderOutGameUi_DrawXpPopup($hGraphics)
