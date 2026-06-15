@@ -122,6 +122,9 @@ Global $g_iOutUiHoveredMissionCharacter = -1
 ; Hover-rects de l'icone de difficulte (une par offre) : x, y, w, h, centerX, anchorY.
 Global $g_aOutUiMissionDifficultyHoverRects[0][6]
 Global $g_iOutUiHoveredMissionDifficulty = -1
+; Offre dont la barre « Dossiers du psy » est survolee (les hit-rects sont
+; reutilises depuis $g_aOutUiMissionPsyHitRects, deja en coordonnees ecran).
+Global $g_iOutUiHoveredMissionPsy = -1
 Global $g_iOutUiMissionChoiceScrollY = 0
 Global $g_iOutUiMissionChoiceMaxScrollY = 0
 Global $g_iOutUiTimelineScrollPx = 0
@@ -1418,7 +1421,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $bRevealed = ($iStudent < UBound($aRevealed) And $aRevealed[$iStudent])
         Local $sName = String($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_FIRST_NAME])
         Local $iCharacterId = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID])
-        Local $sCharacter = ($bRevealed ? Data_GetCharacterNameById($iCharacterId) : "Caractère inconnu")
+        Local $sCharacter = ($bRevealed ? Data_GetCharacterNameById($iCharacterId) : "Inconnu")
         Local $fGrade = Number($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
         Local $sGradeText = ($bRevealed ? Student_FormatGrade($fGrade) & "/20" : "??/20")
         ; Note masquée : couleur du titre du tableau (pas d'indice rouge/vert).
@@ -1434,11 +1437,11 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, 0xFF258695, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, 0xFF258695)
         RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, 0xFFFFFFFF, True, $iHelpBoxSize, $iHelpBoxSize + 2)
-        ; Le survol ne révèle le caractère que pour un élève déjà révélé,
-        ; sinon il laisserait fuiter l'information masquée.
-        If $bRevealed Then
-            RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudent, $iCharacterId, $iStudentCharacterX, $iTextY, ($iHelpBoxX + $iHelpBoxSize) - $iStudentCharacterX, $OUT_UI_MISSION_OFFER_ROW_H, $iStudentCharacterCenterX, $iTextY)
-        EndIf
+        ; Survol : un élève révélé montre son caractère complet ; un élève masqué
+        ; n'expose qu'une popup "Caractère inconnu" (characterId sentinelle -1) pour
+        ; ne pas laisser fuiter l'information cachée.
+        Local $iHoverCharacterId = ($bRevealed ? $iCharacterId : -1)
+        RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudent, $iHoverCharacterId, $iStudentCharacterX, $iTextY, ($iHelpBoxX + $iHelpBoxSize) - $iStudentCharacterX, $OUT_UI_MISSION_OFFER_ROW_H, $iStudentCharacterCenterX, $iTextY)
         RenderOutGameUi_DrawTextRight($hGraphics, $sGradeText, $iStudentGradeRightX, $iStudentTextY, 8, $iGradeColor, True, 42, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         $iTextY += $OUT_UI_MISSION_OFFER_ROW_H
     Next
@@ -1752,11 +1755,13 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredXp = 0
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
+        $g_iOutUiHoveredMissionPsy = RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
         Return
     EndIf
 
     $g_iOutUiHoveredMissionCharacter = -1
     $g_iOutUiHoveredMissionDifficulty = -1
+    $g_iOutUiHoveredMissionPsy = -1
     If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
@@ -1843,9 +1848,33 @@ Func RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
+Func RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aOutUiMissionPsyHitRects) - 1
+        Local $iX = Int($g_aOutUiMissionPsyHitRects[$i][$OUT_UI_MISSION_PSY_HIT_X])
+        Local $iY = Int($g_aOutUiMissionPsyHitRects[$i][$OUT_UI_MISSION_PSY_HIT_Y])
+        Local $iW = Int($g_aOutUiMissionPsyHitRects[$i][$OUT_UI_MISSION_PSY_HIT_W])
+        Local $iH = Int($g_aOutUiMissionPsyHitRects[$i][$OUT_UI_MISSION_PSY_HIT_H])
+        If $iW <= 0 Or $iH <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            Return $i
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
 Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
     If $g_iOutUiHoveredMissionCharacter >= 0 And $g_iOutUiHoveredMissionCharacter < UBound($g_aOutUiMissionCharacterHoverRects) Then
         Local $iCharacterId = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][2])
+        Local $iCharAnchorX2 = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
+        Local $iCharAnchorY2 = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
+        ; Caractère masqué (sentinelle -1) : popup sobre sans révéler l'information.
+        If $iCharacterId < 0 Then
+            Render_DrawTitleBodyPopupToGraphics($hGraphics, $iCharAnchorX2, $iCharAnchorY2, "", "Caractère inconnu")
+            Return
+        EndIf
         Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
         Local $iSkillAsset = Skills_GetSkillAssetById($iSkillId)
         Local $sCharacterName = Data_GetCharacterNameById($iCharacterId)
@@ -1864,34 +1893,60 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Render_DrawTitleBodyPopupToGraphics($hGraphics, $iDiffAnchorX, $iDiffAnchorY, _
                 "Difficulté de cette classe.", _
                 "Plus elle est élevée, plus les caractères des élèves sont réputés difficiles à gérer.")
+        Return
+    EndIf
+
+    If $g_iOutUiHoveredMissionPsy >= 0 And $g_iOutUiHoveredMissionPsy < UBound($g_aOutUiMissionPsyHitRects) Then
+        Local $iPsyX = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_X])
+        Local $iPsyW = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_W])
+        Local $iPsyAnchorX = $iPsyX + Int($iPsyW / 2)
+        Local $iPsyAnchorY = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_Y])
+        Render_DrawTitleBodyPopupToGraphics($hGraphics, $iPsyAnchorX, $iPsyAnchorY, _
+                "", _
+                "Révéler le caractère et la note actuelle de tous les élèves.")
     EndIf
 EndFunc
 
-; Popup minimaliste : un titre en accent + un corps de texte qui s'enroule, sans
-; icone ni ligne d'en-tete. Reutilise la chrome partagee des autres popups.
+; Popup minimaliste : un titre en accent (optionnel) + un corps de texte qui
+; s'enroule, sans icone ni ligne d'en-tete. Reutilise la chrome partagee des
+; autres popups. Un titre vide masque la ligne de titre (corps seul).
 Func Render_DrawTitleBodyPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sTitle, $sBody)
     Local $iPadding = 8
     Local $iTitleH = 16
     Local $iTitleBodyGap = 4
-    ; Largeur : au moins 200px, mais elargie si le titre ne tient pas sur une ligne.
-    Local $iPopupWidth = 200
-    Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sTitle, 10, True) + ($iPadding * 2) + 4
-    If $iTitleW > $iPopupWidth Then $iPopupWidth = $iTitleW
-    Local $iTextWidth = $iPopupWidth - ($iPadding * 2)
-    If $iTextWidth < 24 Then $iTextWidth = 24
     Local $iBodyTextSize = $FONT_SMALL
+    Local $bHasTitle = ($sTitle <> "")
+    ; Largeur adaptee au contenu : on part de la largeur naturelle (mono-ligne) du
+    ; corps, plafonnee a $iMaxTextWidth pour que les textes longs s'enroulent. Un
+    ; titre plus large que ce plafond peut elargir la popup (il reste mono-ligne).
+    Local $iMaxTextWidth = 184
+    Local $iTextWidth = $iMaxTextWidth
+    Local $aBodyMeasure = Render_MeasureSmallText($hGraphics, $sBody, $iBodyTextSize)
+    If IsArray($aBodyMeasure) Then
+        Local $iBodyNaturalW = Int($aBodyMeasure[0]) - (2 * $SMALL_TEXT_PADDING_X) + 4
+        If $iBodyNaturalW < $iTextWidth Then $iTextWidth = $iBodyNaturalW
+    EndIf
+    If $bHasTitle Then
+        Local $iTitleNaturalW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sTitle, 10, True) + 4
+        If $iTitleNaturalW > $iTextWidth Then $iTextWidth = $iTitleNaturalW
+    EndIf
+    If $iTextWidth < 24 Then $iTextWidth = 24
+    Local $iPopupWidth = $iTextWidth + ($iPadding * 2)
     Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBody, $iBodyTextSize, $iTextWidth)
     If $iBodyHeight < 16 Then $iBodyHeight = 16
 
-    Local $iPopupHeight = $iPadding + $iTitleH + $iTitleBodyGap + $iBodyHeight + $iPadding
+    Local $iTitleBlockH = ($bHasTitle ? $iTitleH + $iTitleBodyGap : 0)
+    Local $iPopupHeight = $iPadding + $iTitleBlockH + $iBodyHeight + $iPadding
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
     Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, 0xFF1F2129, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX)
 
     Local $iContentX = $iPopupX + $iPadding
     Local $iContentY = $iPopupY + $iPadding
-    RenderOutGameUi_DrawText($hGraphics, $sTitle, $iContentX, $iContentY, 10, 0xFFF0B326, True, $iTextWidth, $iTitleH)
-    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBody, $iContentX, $iContentY + $iTitleH + $iTitleBodyGap, $iBodyTextSize, 0xFFF1F1F1, $iTextWidth)
+    If $bHasTitle Then
+        RenderOutGameUi_DrawText($hGraphics, $sTitle, $iContentX, $iContentY, 10, 0xFFF0B326, True, $iTextWidth, $iTitleH)
+    EndIf
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBody, $iContentX, $iContentY + $iTitleBlockH, $iBodyTextSize, 0xFFF1F1F1, $iTextWidth)
 EndFunc
 
 Func RenderOutGameUi_DrawXpPopup($hGraphics)
