@@ -155,9 +155,10 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     EndIf
 
     If Mission_ShouldChooseOffer() Then
+        ; Le bandeau est dessine dans la page defilante (issue #263) : pas d'overlay
+        ; fixe ici. Il reste cale en haut de page tant qu'on n'a pas scrolle.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_CHOICE, RenderOutGameUi_BuildMissionChoiceCacheKey(), True)
         RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
-        RenderOutGameUi_DrawTopBarCached()
         $g_sOutUiDrawKey = $sDrawKey
         Return True
     EndIf
@@ -313,6 +314,9 @@ Func RenderOutGameUi_BuildMissionChoiceCacheKey()
     Local $sKey = "mission-choice|" & RenderOutGameUi_BuildLayoutCacheKey() & "|"
     RenderOutGameUi_ClampMissionChoiceScroll()
     $sKey &= $g_iOutUiMissionChoiceScrollY & "|"
+    ; Le bandeau est dessine dans la page (issue #263) : le survol d'une icone
+    ; change le sprite, il doit donc invalider le cache de la page.
+    $sKey &= "tb" & Int($g_iOutUiTopBarHoverIcon) & "|"
     For $iOffer = 0 To UBound($g_aMissionOffers) - 1
         $sKey &= RenderOutGameUi_GetMissionOfferCacheKey($iOffer)
     Next
@@ -908,6 +912,9 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
 
     RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)
     RenderOutGameUi_DrawPaperAt($hPageGraphics, $OUT_UI_PAPER_Y)
+    ; Le bandeau superieur est dessine dans la page : il defile avec le contenu
+    ; (issue #263), comme sur l'ecran « Chez soi ». Plus de DrawTopBarCached fixe.
+    RenderOutGameUi_DrawTopBar($hPageGraphics)
     RenderOutGameUi_DrawMissionChoice($hPageGraphics, 0)
 
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hPageBitmap, 0, $g_iOutUiMissionChoiceScrollY, _
@@ -919,6 +926,11 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionPsyHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
+    ; Le bandeau etant dessine dans la page, ses hit-rects passent en coordonnees
+    ; ecran pour que clic et survol restent alignes apres defilement (issue #263).
+    For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
+        $g_aOutUiTopBarIconRects[$i][1] = Int($g_aOutUiTopBarIconRects[$i][1]) - $g_iOutUiMissionChoiceScrollY
+    Next
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
 EndFunc
 
