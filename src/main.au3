@@ -4587,9 +4587,11 @@ Func Input_Handle()
     EndIf
     If $bF2Now And Not $bF2Down Then
         Skills_DebugChangeRandomHandPage(-1)
+        Render_InvalidateHudCache()
     EndIf
     If $bF3Now And Not $bF3Down Then
         Skills_DebugChangeRandomHandPage(1)
+        Render_InvalidateHudCache()
     EndIf
 
     If $bCtrlNow Then
