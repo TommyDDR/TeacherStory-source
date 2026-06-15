@@ -2056,11 +2056,14 @@ Func getPoints($aPoints, $offset)
 EndFunc
 ; Dessine la chrome partagée des popups (fond + pointer + bordure avec notch).
 ; Renvoie la position résolue (above ou below) et l'X du pointer pour le placement du contenu.
-Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = 0xFF535463, $bBorderOnEdge = False)
+Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0)
     Local $iPointerH = 7
     Local $iPointerW = $iPointerH * 2
     Local $iPopupMargin = 6
-    Local $iBelowOffsetY = 12
+    ; Decalage vertical de la popup quand elle part en dessous de l'ancrage.
+    ; $iBelowExtraOffsetY (>0 pour les popups d'eleve) descend la popup pour
+    ; que l'eleve reste visible au-dessus au lieu d'etre recouvert.
+    Local $iBelowOffsetY = 12 + $iBelowExtraOffsetY
 
     $iAnchorX = Int($iAnchorX) + 0.5
     $iAnchorY = Int($iAnchorY) + 0.5
@@ -2210,7 +2213,7 @@ Func Render_CalculatePopupOutline($aPoints, $bDrawBelow, $offset = 0)
     EndIf
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderText, $sValueText, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderText, $sValueText, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0)
     ; Pour chaque ligne on calcule deux paires de dimensions :
     ;   - "Render"  : taille a passer a la fonction de DrawText (inclut le
     ;                 padding interne ajoute par Render_DrawSmallTextOnGraphics
@@ -2263,7 +2266,7 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
 
-    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge)
+    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge, $iBelowExtraOffsetY)
 
     Local $iContentWidth = $iPopupWidth - ($iPadding * 2)
     Local $iHeaderX = $iPopupX + $iPadding + Int(($iContentWidth - $iHeaderVisualW) / 2)
