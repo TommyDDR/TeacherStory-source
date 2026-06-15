@@ -1273,7 +1273,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     $sHeaderPart = " a besoin de vos connaissances en "
     $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, False)
     RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, False, $iHeaderPartW + 4, 16)
-    $iHeaderTextX += $iHeaderPartW
+    $iHeaderTextX += $iHeaderPartW - 10
 
     $sHeaderPart = $sCourseType & " !"
     $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, True)

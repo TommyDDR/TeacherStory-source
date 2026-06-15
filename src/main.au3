@@ -1923,11 +1923,14 @@ Func Game_Init()
     If Save_LoadGame() Then
         Game_FinalizeLoadedState()
     EndIf
-    ; Hub post-mission (maison, mission validee) : on ne regenere pas d'offres,
-    ; sinon l'ecran de choix de mission s'ouvrirait par-dessus le hub. Le joueur
-    ; relance une mission via le bouton « Nouvelle mission ».
-    If Not Mission_HasActive() And Not Scene_IsHome() Then
-        If Not Save_LoadMissionOffers() Then
+    ; Si des offres sont presentes en base sans mission active, on les recharge
+    ; toujours : l'ecran de choix de mission rouvre a l'identique (meme pool deja
+    ; tire), y compris quand on avait quitte le jeu sur ce choix depuis le hub
+    ; maison. On ne GENERE un nouveau pool que hors du hub maison : au hub
+    ; post-mission, l'absence d'offres sauvegardees signifie que le joueur n'a
+    ; pas encore clique « Nouvelle mission » et doit donc rester dans le hub.
+    If Not Mission_HasActive() Then
+        If Not Save_LoadMissionOffers() And Not Scene_IsHome() Then
             Mission_GenerateDefaultOffers()
             Save_SaveMissionOffers()
         EndIf
