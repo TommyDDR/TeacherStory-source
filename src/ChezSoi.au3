@@ -283,9 +283,9 @@ Func ChezSoi_DrawHomeRoomToGraphics($hGraphics)
     ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
 
     ; Mobilier (canapé, table basse, ordinateur) sans les glows.
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     If HomeDeco_CanapeHasSuper() Then
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+        HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     EndIf
     Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8)

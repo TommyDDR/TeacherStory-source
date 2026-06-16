@@ -13,9 +13,9 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0) Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     If HomeDeco_CanapeHasSuper() Then
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+        HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     EndIf
     If Not Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() Then
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)

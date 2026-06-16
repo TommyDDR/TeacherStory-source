@@ -216,6 +216,9 @@ EndFunc
 Func Mission_ValidateAndGoHome()
     $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
     Save_PersistMissionStatusUpdate()
+    ; Une mission de plus est terminee : le compteur (deblocages deco) doit se
+    ; recalculer pour refleter les nouveaux elements debloques dans le Home.
+    Save_InvalidateCompletedMissionCount()
 
     Scene_SetActiveScene($SCENE_TYPE_HOME)
     ; Persiste la scene HOME + le statut pour revenir au hub apres rechargement.
@@ -261,7 +264,8 @@ Func MissionEnd_BuildCacheKey()
             Int($g_tScene[$SCENE_PROF_GRADE]) & "|" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|" & _
             Int($g_tScene[$SCENE_PROF_XP]) & "|" & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & "|" & _
             Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & _
-            Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|"
+            Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|" & _
+            "mc" & Save_GetCompletedMissionCount() & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
                 ((Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0) ? 1 : 0) & "|"
@@ -329,7 +333,91 @@ Func MissionEnd_DrawRecap($hGraphics)
     MissionEnd_DrawRecapRewards($hGraphics, $iLeftX, $iColTop, $iRewardsW)
     RenderOutGameUi_DrawClassResultsBox($hGraphics, $iRightX, $iColTop, $iResultsW, $iContentBottom - $iColTop, "Résultats de la classe :", False)
 
+    MissionEnd_DrawRecapUnlocks($hGraphics)
     MissionEnd_DrawRecapContinueButton($hGraphics)
+EndFunc
+
+; Bloc « Niveau de vie augmenté : » centre en bas du recap, juste au-dessus du
+; bouton « Continuer ». Liste la/les description(s) des recompenses de deco
+; debloquees par cette mission. Au moment du recap la mission n'est pas encore
+; cloturee (cf. Mission_ValidateAndGoHome) : le palier franchi vaut donc le
+; nombre de missions terminees + 1. Rien n'est dessine si aucun deblocage.
+Func MissionEnd_DrawRecapUnlocks($hGraphics)
+    Local $aDescs = HomeUnlocks_GetDescriptionsForThreshold(Save_GetCompletedMissionCount() + 1)
+    If UBound($aDescs) < 1 Then
+        Return
+    EndIf
+
+    Local $sBody = ""
+    For $i = 0 To UBound($aDescs) - 1
+        If $i > 0 Then
+            $sBody &= @CRLF
+        EndIf
+        $sBody &= $aDescs[$i]
+    Next
+
+    Local $iBlockW = 420
+    If $iBlockW > $OUT_UI_PAPER_W - 40 Then
+        $iBlockW = $OUT_UI_PAPER_W - 40
+    EndIf
+    Local $iBlockX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iBlockW) / 2)
+
+    Local $sTitle = "Niveau de vie augmenté :"
+    Local $iTitleH = MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sTitle, $iBlockW, 12, True)
+    Local $iGap = 4
+    Local $iBodyH = MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sBody, $iBlockW, 11, True)
+
+    Local $iButtonY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
+    Local $iBlockY = $iButtonY - 12 - ($iTitleH + $iGap + $iBodyH)
+
+    MissionEnd_DrawCenteredWrappedText($hGraphics, $sTitle, $iBlockX, $iBlockY, $iBlockW, 12, $OUT_UI_TEXT_BLUE_COLOR, True)
+    MissionEnd_DrawCenteredWrappedText($hGraphics, $sBody, $iBlockX, $iBlockY + $iTitleH + $iGap, $iBlockW, 11, 0xFF7AA7B0, True)
+EndFunc
+
+; Texte centre horizontalement et renvoye a la ligne dans une largeur donnee.
+; Retourne la hauteur occupee (pour empiler titre + corps).
+Func MissionEnd_DrawCenteredWrappedText($hGraphics, $sText, $iX, $iY, $iW, $iSize, $iColor, $bBold = True)
+    If $g_hFontFamily = 0 Or $sText = "" Then
+        Return 0
+    EndIf
+    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, ($bBold ? 1 : 0))
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+    Local $hFmt = _GDIPlus_StringFormatCreate()
+    _GDIPlus_StringFormatSetAlign($hFmt, 1) ; centre horizontal
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iW, 1000)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $hFmt)
+    Local $iHeight = 0
+    If IsArray($aInfo) Then
+        $iHeight = Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $hFmt, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+    _GDIPlus_StringFormatDispose($hFmt)
+    _GDIPlus_FontDispose($hFont)
+    Return $iHeight
+EndFunc
+
+Func MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sText, $iW, $iSize, $bBold = True)
+    If $g_hFontFamily = 0 Or $sText = "" Then
+        Return 0
+    EndIf
+    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, ($bBold ? 1 : 0))
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+    Local $hFmt = _GDIPlus_StringFormatCreate()
+    _GDIPlus_StringFormatSetAlign($hFmt, 1)
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iW, 1000)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $hFmt)
+    _GDIPlus_StringFormatDispose($hFmt)
+    _GDIPlus_FontDispose($hFont)
+    If Not IsArray($aInfo) Then
+        Return 0
+    EndIf
+    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
 EndFunc
 
 Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
