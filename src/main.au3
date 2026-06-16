@@ -1091,6 +1091,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderHud.au3"
 #include "RenderStaffRoom.au3"
 #include "HomeDecoration.au3"
+#include "HomeUnlocks.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "RenderTeacher.au3"

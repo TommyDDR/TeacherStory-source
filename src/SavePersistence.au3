@@ -65,6 +65,9 @@ Func Character_MarkEncountered($iCharacterId)
 EndFunc
 
 Func Save_LoadTeacherState()
+    ; Le compteur de missions terminees (deblocages deco) sera recalcule depuis
+    ; la base chargee, avant le clamp des variantes dans HomeDeco_Deserialize.
+    Save_InvalidateCompletedMissionCount()
     Local $hQuery = 0
     Local $aRow
     Local $sSql = "SELECT level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, " & _
@@ -376,6 +379,34 @@ Func Save_LoadMissionOfferStudents()
         WEnd
         _SQLite_QueryFinalize($hQuery)
     Next
+EndFunc
+
+; Nombre TOTAL de missions terminees (lignes 'completed' de la table missions).
+; Pilote le deblocage progressif de la deco du Home (cf. HomeUnlocks.au3).
+; Mis en cache memoire ($g_iCompletedMissionCount = -1 => a recalculer) pour
+; eviter un COUNT SQL a chaque frame (la cle de cache du menu deco le lit).
+Global $g_iCompletedMissionCount = -1
+
+Func Save_GetCompletedMissionCount()
+    If $g_iCompletedMissionCount >= 0 Then
+        Return $g_iCompletedMissionCount
+    EndIf
+    $g_iCompletedMissionCount = 0
+    If $g_hSaveDb = 0 Then
+        Return 0
+    EndIf
+    Local $aResult = 0, $iRows = 0, $iCols = 0
+    Local $iRet = _SQLite_GetTable2d($g_hSaveDb, "SELECT COUNT(*) FROM missions WHERE status = " & Save_Quote($MISSION_STATUS_COMPLETED), $aResult, $iRows, $iCols)
+    If $iRet = $SQLITE_OK And $iRows >= 1 Then
+        $g_iCompletedMissionCount = Int(Number($aResult[1][0]))
+    EndIf
+    Return $g_iCompletedMissionCount
+EndFunc
+
+; Invalide le cache du compteur (chargement d'une partie, nouvelle mission
+; terminee...). Le prochain Save_GetCompletedMissionCount recalcule depuis la base.
+Func Save_InvalidateCompletedMissionCount()
+    $g_iCompletedMissionCount = -1
 EndFunc
 
 Func Save_GetMissionOfferMaxStudentCount()

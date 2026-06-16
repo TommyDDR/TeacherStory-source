@@ -17,7 +17,7 @@ Global Const $HOMEDECO_MENU_TEXT_SIZE = 1
 
 ; Definition des lignes (de haut en bas). La premiere est l'en-tete cliquable
 ; qui ouvre / ferme le reste.
-Global $g_aHomeDecoMenuRowLabel[15] = [ _
+Global $g_aHomeDecoMenuRowLabel[16] = [ _
     "Personnaliser la déco", _
     "Mur chambre", "> Couleur", _
     "Sol chambre", "> Couleur", _
@@ -27,10 +27,10 @@ Global $g_aHomeDecoMenuRowLabel[15] = [ _
     "Lavabo", _
     "WC", _
     "Table basse", _
-    "Canapé", _
+    "Canapé", "> Couleur", _
     "Lit"]
 
-Global $g_aHomeDecoMenuRowKind[15] = [ _
+Global $g_aHomeDecoMenuRowKind[16] = [ _
     $HOMEDECO_ROW_HEADER, _
     $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
     $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
@@ -40,10 +40,10 @@ Global $g_aHomeDecoMenuRowKind[15] = [ _
     $HOMEDECO_ROW_CATEGORY, _
     $HOMEDECO_ROW_CATEGORY, _
     $HOMEDECO_ROW_CATEGORY, _
-    $HOMEDECO_ROW_CATEGORY, _
+    $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
     $HOMEDECO_ROW_CATEGORY]
 
-Global $g_aHomeDecoMenuRowCat[15] = [ _
+Global $g_aHomeDecoMenuRowCat[16] = [ _
     -1, _
     $HOMEDECO_MUR_CHAMBRE, -1, _
     $HOMEDECO_SOL_CHAMBRE, -1, _
@@ -53,7 +53,7 @@ Global $g_aHomeDecoMenuRowCat[15] = [ _
     $HOMEDECO_LAVABO, _
     $HOMEDECO_WC, _
     $HOMEDECO_TABLE_BASSE, _
-    $HOMEDECO_CANAPE, _
+    $HOMEDECO_CANAPE, -1, _
     $HOMEDECO_LIT]
 
 Global $g_bHomeDecoMenuOpen = False
@@ -193,7 +193,8 @@ EndFunc
 
 ; Cle d'invalidation : tout ce qui change l'apparence du menu + nuancier.
 Func HomeDecoMenu_BuildCacheKey()
-    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|pc" & $g_iHomeDecoPickerCategory
+    ; Le compteur de missions terminees pilote l'etat verrouille/grise des lignes.
+    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|pc" & $g_iHomeDecoPickerCategory & "|mc" & Save_GetCompletedMissionCount()
     For $i = 0 To $HOMEDECO_COUNT - 1
         $sKey &= "|" & HomeDeco_GetColor($i)
     Next
@@ -248,6 +249,22 @@ Func HomeDecoMenu_GetColorRowCategory($iRow)
         Return -1
     EndIf
     Return $g_aHomeDecoMenuRowCat[$iRow - 1]
+EndFunc
+
+; Une ligne est-elle active (cliquable) ? L'en-tete l'est toujours. Une categorie
+; n'est active que si au moins une variante au-dela de la base est debloquee ; une
+; ligne "> Couleur" que si la couleur de sa categorie est debloquee. Les lignes
+; inactives sont grisees et inertes (cf. issue #301).
+Func HomeDecoMenu_IsRowEnabled($iRow)
+    Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
+    If $iKind = $HOMEDECO_ROW_HEADER Then
+        Return True
+    ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
+        Return HomeUnlocks_HasUnlockedVariantBeyondBase($g_aHomeDecoMenuRowCat[$iRow])
+    ElseIf $iKind = $HOMEDECO_ROW_COLOR Then
+        Return HomeUnlocks_IsColorUnlocked(HomeDecoMenu_GetColorRowCategory($iRow))
+    EndIf
+    Return False
 EndFunc
 
 ; Couleur (RGB packe) de la case (colonne, ligne) du nuancier.
@@ -415,6 +432,8 @@ Func HomeDecoMenu_DrawRow($hGfx, $iRow)
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     HomeDecoMenu_GetRowRect($iRow, $iX, $iY, $iW, $iH)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
+    ; Ligne verrouillee (deblocage deco) : grisee et inerte.
+    Local $bEnabled = HomeDecoMenu_IsRowEnabled($iRow)
 
     ; Fond noir translucide.
     Local $hBg = Render_CreateSolidBrush(0xE6101010)
@@ -435,9 +454,9 @@ Func HomeDecoMenu_DrawRow($hGfx, $iRow)
         _GDIPlus_BrushDispose($hActive)
     EndIf
 
-    ; Surbrillance au survol pour les lignes cliquables.
+    ; Surbrillance au survol pour les lignes cliquables ET debloquees.
     Local $bClickable = ($iKind = $HOMEDECO_ROW_HEADER Or $iKind = $HOMEDECO_ROW_CATEGORY Or $iKind = $HOMEDECO_ROW_COLOR)
-    If $bClickable And HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iRow) Then
+    If $bClickable And $bEnabled And HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iRow) Then
         Local $hHover = Render_CreateSolidBrush(0x33FFFFFF)
         _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hHover)
         _GDIPlus_BrushDispose($hHover)
@@ -449,6 +468,10 @@ Func HomeDecoMenu_DrawRow($hGfx, $iRow)
     If $iKind = $HOMEDECO_ROW_COLOR Then
         $iTextColor = 0xFFBBBBBB
         $iTextX = $iX + Render_ScaledOffset(8)
+    EndIf
+    ; Texte grise pour les lignes verrouillees.
+    If Not $bEnabled Then
+        $iTextColor = 0xFF666666
     EndIf
 
     ; Pastille de la couleur appliquee, a droite des lignes "> Couleur".
@@ -485,6 +508,10 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
     For $i = 0 To $iRowCount - 1
         If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $i) Then
             Local $iKind = $g_aHomeDecoMenuRowKind[$i]
+            ; Ligne verrouillee : clic consomme (sous le panneau du menu) mais inerte.
+            If Not HomeDecoMenu_IsRowEnabled($i) Then
+                Return True
+            EndIf
             If $iKind = $HOMEDECO_ROW_COLOR Then
                 ; Bascule / change la cible du nuancier ; reclic sur la meme ligne
                 ; le ferme.

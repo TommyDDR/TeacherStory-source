@@ -257,15 +257,25 @@ Func HomeDeco_HslToRgb($fH, $fS, $fL)
     Return BitOR(BitShift($iR, -16), BitShift($iG, -8), $iB)
 EndFunc
 
-; Passe a la variante suivante (avec retour au debut), persiste et invalide le
-; cache du decor statique.
+; Passe a la variante DEBLOQUEE suivante (avec retour au debut), persiste et
+; invalide le cache du decor statique. Les variantes verrouillees (cf.
+; HomeUnlocks) sont ignorees. Si aucune autre variante n'est debloquee, ne fait
+; rien (la categorie reste sur la variante courante).
 Func HomeDeco_Cycle($iCategory)
     If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then
         Return
     EndIf
-    HomeDeco_SetVariant($iCategory, HomeDeco_GetVariant($iCategory) + 1)
-    HomeDeco_MarkStaticDirty()
-    Save_SaveTeacherState()
+    Local $iCount = $g_aHomeDecoVariantCount[$iCategory]
+    Local $iCurrent = HomeDeco_GetVariant($iCategory)
+    For $iStep = 1 To $iCount - 1
+        Local $iNext = Mod($iCurrent + $iStep, $iCount)
+        If HomeUnlocks_IsVariantUnlocked($iCategory, $iNext) Then
+            HomeDeco_SetVariant($iCategory, $iNext)
+            HomeDeco_MarkStaticDirty()
+            Save_SaveTeacherState()
+            Return
+        EndIf
+    Next
 EndFunc
 
 Func HomeDeco_MarkStaticDirty()
@@ -300,6 +310,18 @@ Func HomeDeco_Deserialize($sValue)
         EndIf
         HomeDeco_SetVariant($i, Number($aParts[$i]))
     Next
+    HomeDeco_ClampVariantsToUnlocked()
+EndFunc
+
+; Ramene a la variante de base toute categorie dont la variante selectionnee est
+; desormais verrouillee (sauvegardes anterieures au deblocage progressif, ou
+; coherence apres rechargement). Cf. HomeUnlocks.
+Func HomeDeco_ClampVariantsToUnlocked()
+    For $i = 0 To $HOMEDECO_COUNT - 1
+        If Not HomeUnlocks_IsVariantUnlocked($i, HomeDeco_GetVariant($i)) Then
+            $g_aHomeDecoVariant[$i] = $g_aHomeDecoDefault[$i]
+        EndIf
+    Next
 EndFunc
 
 ; Serialisation des couleurs : liste d'entiers (RGB packe ou -1) separes par des
@@ -323,5 +345,17 @@ Func HomeDeco_DeserializeColors($sValue)
             $iRgb = -1
         EndIf
         $g_aHomeDecoColor[$i] = $iRgb
+    Next
+    HomeDeco_ClampColorsToUnlocked()
+EndFunc
+
+; Retire la teinte de toute categorie dont la couleur n'est pas (ou plus)
+; debloquee (sauvegardes anterieures / coherence apres rechargement).
+Func HomeDeco_ClampColorsToUnlocked()
+    For $i = 0 To $HOMEDECO_COUNT - 1
+        If $g_aHomeDecoColor[$i] >= 0 And Not HomeUnlocks_IsColorUnlocked($i) Then
+            HomeDeco_InvalidateTintAttr($i)
+            $g_aHomeDecoColor[$i] = -1
+        EndIf
     Next
 EndFunc
