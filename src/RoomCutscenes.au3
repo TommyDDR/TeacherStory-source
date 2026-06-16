@@ -238,13 +238,23 @@ EndFunc
 ;--- CORRECT COPIES (generique staff_room + home) --------------------------
 
 Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0, $iArg4 = 0)
-    Local $aSteps[9][$TCS_COLS] = [ _
+    ; James reste assis pendant l'apparition sequentielle des prenoms "+0.5"
+    ; (un par eleve recompense), avant de repartir vers la sortie. La duree
+    ; couvre le dernier prenom seme + son fondu.
+    Local $iNamesCount = UBound($g_aStudentsBeatenLastCourse)
+    Local $iNamesHoldMs = 0
+    If $iNamesCount > 0 Then
+        $iNamesHoldMs = ($iNamesCount - 1) * $TEACHER_CORRECT_NAME_STAGGER_MS + $TCS_TAP_TEXT_LIFE_MS
+    EndIf
+
+    Local $aSteps[10][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
             [$TCS_WAIT, $TEACHER_CORRECT_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_CorrectEffect", 0, 0, 0, 0], _
+            [$TCS_WAIT, $iNamesHoldMs, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
@@ -259,6 +269,9 @@ EndFunc
 
 Func Room_CorrectEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Student_ApplyCorrectCopiesGradeBonus()
+    ; Prenoms "Prenom +0.5" flottants au-dessus de James (un par eleve
+    ; recompense), en remplacement de l'ancien popup global "+0.5".
+    Teacher_SpawnCorrectCopiesNames()
 EndFunc
 
 Func Room_OnCorrectEnd()

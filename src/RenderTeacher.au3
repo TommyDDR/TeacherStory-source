@@ -203,26 +203,49 @@ Func Render_DrawTeacherTapTexts()
             $fT = 1
         EndIf
 
-        Local $iY = $g_aTeacherTapTexts[$i][1] - Int($iRise * $fT)
-        Local $iAlpha = Int(255 * (1 - $fT))
+        ; Montee avec deceleration (ease-out cubique) : rapide au depart, puis
+        ; ralentit jusqu'a l'arret en fin de course.
+        Local $fInv = 1 - $fT
+        Local $fRise = 1 - ($fInv * $fInv * $fInv)
+        Local $iY = $g_aTeacherTapTexts[$i][1] - Int($iRise * $fRise)
+
+        ; Opaque pendant la montee, puis fondu sur la fin de vie.
+        Local $fFade = 1.0
+        If $fT > $TCS_TAP_TEXT_FADE_START Then
+            $fFade = 1 - (($fT - $TCS_TAP_TEXT_FADE_START) / (1 - $TCS_TAP_TEXT_FADE_START))
+        EndIf
+        Local $iAlpha = Int(255 * $fFade)
         If $iAlpha < 0 Then
             $iAlpha = 0
         ElseIf $iAlpha > 255 Then
             $iAlpha = 255
         EndIf
 
-        Local $iColor = BitOR(BitShift($iAlpha, -24), BitAND(Int($g_aTeacherTapTexts[$i][3]), 0x00FFFFFF))
         Local $sText = String($g_aTeacherTapTexts[$i][2])
+        Local $iFontSize = Int($g_aTeacherTapTexts[$i][8])
+        If $iFontSize < 1 Then
+            $iFontSize = $TCS_TAP_TEXT_FONT_SIZE
+        EndIf
+        Local $iOutlineRgb = Int($g_aTeacherTapTexts[$i][7])
 
         ; Centrage horizontal sur le point d'origine.
-        Local $aMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $TCS_TAP_TEXT_FONT_SIZE)
-        Local $iTextWidth = Render_NormalizeFontSize($TCS_TAP_TEXT_FONT_SIZE)
+        Local $aMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iFontSize)
+        Local $iTextWidth = Render_NormalizeFontSize($iFontSize)
         If IsArray($aMeasure) Then
             $iTextWidth = $aMeasure[0]
         EndIf
         Local $iDrawX = Int($g_aTeacherTapTexts[$i][0] - Int($iTextWidth / 2))
 
-        Render_DrawSmallTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iY, $TCS_TAP_TEXT_FONT_SIZE, $iColor)
+        Local $iRgb = BitAND(Int($g_aTeacherTapTexts[$i][3]), 0x00FFFFFF)
+        If $iOutlineRgb >= 0 Then
+            ; Prenom recompense : texte + contour colores selon le genre, le
+            ; fondu (montee/disparition) etant porte par l'alpha image.
+            Render_DrawSmallOutlinedTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iY, $iFontSize, _
+                    BitOR(0xFF000000, $iRgb), BitOR(0xFF000000, BitAND($iOutlineRgb, 0x00FFFFFF)), $iAlpha / 255)
+        Else
+            Local $iColor = BitOR(BitShift($iAlpha, -24), $iRgb)
+            Render_DrawSmallTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iY, $iFontSize, $iColor)
+        EndIf
     Next
 EndFunc
 

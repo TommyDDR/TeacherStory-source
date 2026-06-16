@@ -382,9 +382,8 @@ Func Student_ApplyCorrectCopiesGradeBonus()
         $iAppliedCount += 1
     Next
 
-    If $iAppliedCount > 0 Then
-        Teacher_AnimateGradeGain($GRADE_BONUS_PER_CORRECTED_COPY)
-    EndIf
+    ; Le retour visuel est desormais porte par Teacher_SpawnCorrectCopiesNames
+    ; (un "Prenom +0.5" par eleve), declenche par la cinematique CORRECT.
     Return $iAppliedCount
 EndFunc
 

@@ -141,6 +141,20 @@ Global Const $TCS_TAP_TEXT_LIFE_MS = 700
 Global Const $TCS_TAP_TEXT_RISE_PX = 20
 Global Const $TCS_TAP_TEXT_FONT_SIZE = 1
 Global Const $TCS_TAP_TEXT_STAGGER_MS = 250
+; Fraction de la duree de vie a partir de laquelle le texte commence a
+; disparaitre : avant, il monte (decelere jusqu'a l'arret) en restant opaque ;
+; apres, il s'efface en fondu.
+Global Const $TCS_TAP_TEXT_FADE_START = 0.6
+; Cinematique "correction des copies" : prenoms "Prenom +0.5" flottants au-
+; dessus de James, apparition sequentielle (reutilise le systeme de tap texts).
+; Police plus grosse que le tap text, et couleurs (texte + contour) selon le
+; genre de l'eleve.
+Global Const $TEACHER_CORRECT_NAME_FONT_SIZE = 2
+Global Const $TEACHER_CORRECT_NAME_STAGGER_MS = 1000  ; 1 prenom par seconde
+Global Const $TEACHER_CORRECT_NAME_BOY_COLOR = 0xDFF4FF
+Global Const $TEACHER_CORRECT_NAME_BOY_OUTLINE = 0x697985
+Global Const $TEACHER_CORRECT_NAME_GIRL_COLOR = 0xEFDEEF
+Global Const $TEACHER_CORRECT_NAME_GIRL_OUTLINE = 0x7A6A7F
 Global Const $TEACHER_REST_DURATION_MS = 1000
 Global Const $TEACHER_CORRECT_HOLD_MS = 1000
 Global Const $TEACHER_SHARE_EXPERIENCE_HOLD_MS = 3000
@@ -876,8 +890,9 @@ Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][10]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
-; vie restante (s), vie max (s), delai d'apparition restant (s)].
-Global $g_aTeacherTapTexts[0][7]
+; vie restante (s), vie max (s), delai d'apparition restant (s),
+; rgb contour (-1 = aucun), taille de police].
+Global $g_aTeacherTapTexts[0][9]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 Global $g_aStudentsBeatenLastCourse[0]
@@ -5384,12 +5399,12 @@ EndFunc
 
 ; Sème un seul texte "tap" flottant a une position ecran donnee. $fDelaySeconds
 ; permet de differer son apparition (effet de frappe sequentielle).
-Func Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds = 0)
+Func Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds = 0, $iOutlineRgb = -1, $iFontSize = $TCS_TAP_TEXT_FONT_SIZE)
     If $sText = "" Then
         Return
     EndIf
     Local $iBase = UBound($g_aTeacherTapTexts)
-    ReDim $g_aTeacherTapTexts[$iBase + 1][7]
+    ReDim $g_aTeacherTapTexts[$iBase + 1][9]
     $g_aTeacherTapTexts[$iBase][0] = $iScreenX
     $g_aTeacherTapTexts[$iBase][1] = $iScreenY
     $g_aTeacherTapTexts[$iBase][2] = $sText
@@ -5397,6 +5412,8 @@ Func Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds = 
     $g_aTeacherTapTexts[$iBase][4] = $TCS_TAP_TEXT_LIFE_MS / 1000
     $g_aTeacherTapTexts[$iBase][5] = $TCS_TAP_TEXT_LIFE_MS / 1000
     $g_aTeacherTapTexts[$iBase][6] = $fDelaySeconds
+    $g_aTeacherTapTexts[$iBase][7] = $iOutlineRgb
+    $g_aTeacherTapTexts[$iBase][8] = $iFontSize
 EndFunc
 
 ; Sème une rafale de textes "tap" autour d'un node de la scene active.
@@ -5449,7 +5466,7 @@ Func Teacher_UpdateTapTexts()
         EndIf
         If $g_aTeacherTapTexts[$i][4] > 0 Then
             If $iWrite <> $i Then
-                For $j = 0 To 6
+                For $j = 0 To 8
                     $g_aTeacherTapTexts[$iWrite][$j] = $g_aTeacherTapTexts[$i][$j]
                 Next
             EndIf
@@ -5458,8 +5475,45 @@ Func Teacher_UpdateTapTexts()
     Next
 
     If $iWrite <> $iCount Then
-        ReDim $g_aTeacherTapTexts[$iWrite][7]
+        ReDim $g_aTeacherTapTexts[$iWrite][9]
     EndIf
+EndFunc
+
+; Cinematique "correction des copies" : seme un "Prenom +0.5" flottant par
+; eleve recompense (ceux de $g_aStudentsBeatenLastCourse), au-dessus de la tete
+; de James, en apparition sequentielle. Couleurs texte + contour selon le genre.
+Func Teacher_SpawnCorrectCopiesNames()
+    Local $iCount = UBound($g_aStudentsBeatenLastCourse)
+    If $iCount = 0 Then
+        Return
+    EndIf
+
+    Local $iStartX = 0
+    Local $iStartY = 0
+    If Not Teacher_GetHeadAnchorScreenPoint($iStartX, $iStartY) Then
+        Return
+    EndIf
+
+    Local $sBonus = " +" & Student_FormatGrade($GRADE_BONUS_PER_CORRECTED_COPY)
+    Local $iShown = 0
+    For $i = 0 To $iCount - 1
+        Local $iStudent = $g_aStudentsBeatenLastCourse[$i]
+        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+
+        Local $iRgb = $TEACHER_CORRECT_NAME_BOY_COLOR
+        Local $iOutline = $TEACHER_CORRECT_NAME_BOY_OUTLINE
+        If Int($g_aStudents[$iStudent][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE Then
+            $iRgb = $TEACHER_CORRECT_NAME_GIRL_COLOR
+            $iOutline = $TEACHER_CORRECT_NAME_GIRL_OUTLINE
+        EndIf
+
+        Local $sText = $g_aStudents[$iStudent][$STUDENT_NAME] & $sBonus
+        Local $fDelay = ($iShown * $TEACHER_CORRECT_NAME_STAGGER_MS) / 1000
+        Teacher_SpawnTapText($iStartX, $iStartY, $sText, $iRgb, $fDelay, $iOutline, $TEACHER_CORRECT_NAME_FONT_SIZE)
+        $iShown += 1
+    Next
 EndFunc
 
 Func Teacher_AnimateGradeGain($fGradeDelta)
