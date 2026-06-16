@@ -55,6 +55,16 @@ Global $g_aHomeDecoDefault[$HOMEDECO_COUNT] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 ; ecrasee par le chargement de la sauvegarde si une partie existe).
 Global $g_aHomeDecoVariant[$HOMEDECO_COUNT] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
+; Couleur (teinte) appliquee par categorie. -1 = aucune teinte (texture brute) ;
+; sinon RGB packe 0xRRGGBB issu du nuancier (cf. HomeDeco_HslToRgb). Seules les
+; categories disposant d'une ligne "> Couleur" dans le menu sont teintables, mais
+; on garde un emplacement par categorie pour rester aligne sur $g_aHomeDecoVariant.
+Global $g_aHomeDecoColor[$HOMEDECO_COUNT] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+
+; Cache des ImageAttributes de teinte (un par categorie). Construit a la demande
+; et invalide a chaque changement de couleur. 0 / "" = non construit.
+Global $g_ahHomeDecoTintAttr[$HOMEDECO_COUNT]
+
 ; Marque le decor statique Home a reconstruire apres un changement de variante
 ; (le decor de la piece est mis en cache dans un bitmap statique, cf.
 ; Render_DrawStaticScene).
@@ -63,6 +73,13 @@ Global $g_bHomeDecoStaticDirty = False
 Func HomeDeco_ResetToDefaults()
     For $i = 0 To $HOMEDECO_COUNT - 1
         $g_aHomeDecoVariant[$i] = $g_aHomeDecoDefault[$i]
+    Next
+EndFunc
+
+Func HomeDeco_ResetColorsToDefaults()
+    For $i = 0 To $HOMEDECO_COUNT - 1
+        HomeDeco_InvalidateTintAttr($i)
+        $g_aHomeDecoColor[$i] = -1
     Next
 EndFunc
 
@@ -134,6 +151,112 @@ Func HomeDeco_CanapeHasSuper()
     Return (HomeDeco_GetVariant($HOMEDECO_CANAPE) = 4)
 EndFunc
 
+; === Couleur (teinte) ======================================================
+; Une couleur choisie dans le nuancier teinte la texture de l'element tout en
+; conservant ses motifs (teinte par multiplication, cf.
+; Render_CreateTintImageAttributes). La couleur est persistee en base.
+
+Func HomeDeco_GetColor($iCategory)
+    If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then
+        Return -1
+    EndIf
+    Return $g_aHomeDecoColor[$iCategory]
+EndFunc
+
+Func HomeDeco_HasColor($iCategory)
+    Return (HomeDeco_GetColor($iCategory) >= 0)
+EndFunc
+
+; Definit (ou retire si $iRgb < 0) la couleur d'une categorie, invalide le cache
+; de teinte + le decor statique, puis persiste.
+Func HomeDeco_SetColor($iCategory, $iRgb)
+    If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then
+        Return
+    EndIf
+    If $iRgb < 0 Then
+        $iRgb = -1
+    EndIf
+    $g_aHomeDecoColor[$iCategory] = $iRgb
+    HomeDeco_InvalidateTintAttr($iCategory)
+    HomeDeco_MarkStaticDirty()
+    Save_SaveTeacherState()
+EndFunc
+
+Func HomeDeco_ClearColor($iCategory)
+    HomeDeco_SetColor($iCategory, -1)
+EndFunc
+
+; ImageAttributes de teinte de la categorie (0 si aucune couleur). Construit a la
+; demande et mis en cache pour eviter une allocation par frame sur les elements
+; dessines en direct (mur SdB exterieur).
+Func HomeDeco_GetTintAttr($iCategory)
+    If Not HomeDeco_HasColor($iCategory) Then
+        Return 0
+    EndIf
+    Local $hAttr = $g_ahHomeDecoTintAttr[$iCategory]
+    If $hAttr <> 0 And $hAttr <> "" Then
+        Return $hAttr
+    EndIf
+    $hAttr = Render_CreateTintImageAttributes(HomeDeco_GetColor($iCategory))
+    $g_ahHomeDecoTintAttr[$iCategory] = $hAttr
+    Return $hAttr
+EndFunc
+
+Func HomeDeco_InvalidateTintAttr($iCategory)
+    If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then
+        Return
+    EndIf
+    Local $hAttr = $g_ahHomeDecoTintAttr[$iCategory]
+    If $hAttr <> 0 And $hAttr <> "" Then
+        _GDIPlus_ImageAttributesDispose($hAttr)
+    EndIf
+    $g_ahHomeDecoTintAttr[$iCategory] = 0
+EndFunc
+
+; Dessine un asset en appliquant la teinte de la categorie (ou sans teinte si
+; aucune couleur n'est definie).
+Func HomeDeco_DrawAsset($hGraphics, $iCategory, $iAsset, $iWorldX, $iWorldY)
+    Render_DrawAssetWorldToGraphicsTinted($hGraphics, $iAsset, $iWorldX, $iWorldY, HomeDeco_GetTintAttr($iCategory))
+EndFunc
+
+; Conversion HSL -> RGB packe 0xRRGGBB. $fH dans [0,360], $fS et $fL dans [0,1].
+Func HomeDeco_HslToRgb($fH, $fS, $fL)
+    Local $fC = (1 - Abs(2 * $fL - 1)) * $fS
+    Local $fHp = $fH / 60
+    Local $fX = $fC * (1 - Abs(Mod($fHp, 2) - 1))
+    Local $fR1 = 0, $fG1 = 0, $fB1 = 0
+    If $fHp < 1 Then
+        $fR1 = $fC
+        $fG1 = $fX
+    ElseIf $fHp < 2 Then
+        $fR1 = $fX
+        $fG1 = $fC
+    ElseIf $fHp < 3 Then
+        $fG1 = $fC
+        $fB1 = $fX
+    ElseIf $fHp < 4 Then
+        $fG1 = $fX
+        $fB1 = $fC
+    ElseIf $fHp < 5 Then
+        $fR1 = $fX
+        $fB1 = $fC
+    Else
+        $fR1 = $fC
+        $fB1 = $fX
+    EndIf
+    Local $fM = $fL - $fC / 2
+    Local $iR = Int(($fR1 + $fM) * 255 + 0.5)
+    Local $iG = Int(($fG1 + $fM) * 255 + 0.5)
+    Local $iB = Int(($fB1 + $fM) * 255 + 0.5)
+    If $iR < 0 Then $iR = 0
+    If $iR > 255 Then $iR = 255
+    If $iG < 0 Then $iG = 0
+    If $iG > 255 Then $iG = 255
+    If $iB < 0 Then $iB = 0
+    If $iB > 255 Then $iB = 255
+    Return BitOR(BitShift($iR, -16), BitShift($iG, -8), $iB)
+EndFunc
+
 ; Passe a la variante suivante (avec retour au debut), persiste et invalide le
 ; cache du decor statique.
 Func HomeDeco_Cycle($iCategory)
@@ -176,5 +299,29 @@ Func HomeDeco_Deserialize($sValue)
             ExitLoop
         EndIf
         HomeDeco_SetVariant($i, Number($aParts[$i]))
+    Next
+EndFunc
+
+; Serialisation des couleurs : liste d'entiers (RGB packe ou -1) separes par des
+; virgules, alignee sur les categories.
+Func HomeDeco_SerializeColors()
+    Return Save_JoinIntList($g_aHomeDecoColor)
+EndFunc
+
+Func HomeDeco_DeserializeColors($sValue)
+    HomeDeco_ResetColorsToDefaults()
+    If StringStripWS(String($sValue), 8) = "" Then
+        Return
+    EndIf
+    Local $aParts = StringSplit($sValue, ",", 2)
+    For $i = 0 To UBound($aParts) - 1
+        If $i >= $HOMEDECO_COUNT Then
+            ExitLoop
+        EndIf
+        Local $iRgb = Int(Number($aParts[$i]))
+        If $iRgb < 0 Then
+            $iRgb = -1
+        EndIf
+        $g_aHomeDecoColor[$i] = $iRgb
     Next
 EndFunc

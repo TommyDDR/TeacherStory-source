@@ -244,6 +244,31 @@ Func Render_CreateBrightnessImageAttributes($fBrightness, $fAlpha = 1)
     Return $hAttributes
 EndFunc
 
+; ImageAttributes de teinte par multiplication : chaque canal de la texture est
+; multiplie par le canal correspondant de la couleur cible (0xRRGGBB). Le blanc
+; devient la couleur cible, le noir reste noir et les tons intermediaires sont
+; teintes : la variation de luminance (donc les motifs de la texture) est
+; preservee. Cf. usage par HomeDeco_GetTintAttr.
+Func Render_CreateTintImageAttributes($iRgb)
+    Local $fR = BitAND(BitShift($iRgb, 16), 0xFF) / 255
+    Local $fG = BitAND(BitShift($iRgb, 8), 0xFF) / 255
+    Local $fB = BitAND($iRgb, 0xFF) / 255
+
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", $fR, 1)
+    DllStructSetData($tMatrix, "m", $fG, 7)
+    DllStructSetData($tMatrix, "m", $fB, 13)
+    DllStructSetData($tMatrix, "m", 1, 19)
+    DllStructSetData($tMatrix, "m", 1, 25)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
 Func Render_DrawAssetWorld($iAsset, $iWorldX, $iWorldY)
     Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iWorldX, $iWorldY)
 EndFunc
@@ -294,6 +319,38 @@ Func Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
     Local $iScreenX = Render_WorldToScreenX($iWorldX)
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
     Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iScreenX, $iScreenY, $WORLD_RENDER_SCALE)
+EndFunc
+
+; Variante teintee de Render_DrawAssetWorldToGraphics : applique l'ImageAttributes
+; fourni (cf. Render_CreateTintImageAttributes). $hImageAttributes = 0 retombe sur
+; le dessin normal.
+Func Render_DrawAssetWorldToGraphicsTinted($hGraphics, $iAsset, $iWorldX, $iWorldY, $hImageAttributes)
+    If $hImageAttributes = 0 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+    If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
+        Return
+    EndIf
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+
+    Local $iWidth = Render_GetAssetWidth($iAsset)
+    Local $iHeight = Render_GetAssetHeight($iAsset)
+    Local $iDrawWidth = Int($iWidth * $WORLD_RENDER_SCALE)
+    Local $iDrawHeight = Int($iHeight * $WORLD_RENDER_SCALE)
+    If $iDrawWidth < 1 Then
+        $iDrawWidth = 1
+    EndIf
+    If $iDrawHeight < 1 Then
+        $iDrawHeight = 1
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iWidth, $iHeight, _
+            $iScreenX, $iScreenY, $iDrawWidth, $iDrawHeight, $hImageAttributes)
 EndFunc
 
 Func Render_DrawAssetScreen($iAsset, $iX, $iY, $nZoom = 1)

@@ -37,10 +37,10 @@ Func Render_DrawHomeToGraphics($hGraphics)
 
     Render_DrawHomeDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 8, $HOME_RENDER_Y + 5)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_CHAMBRE), $HOME_RENDER_X, $HOME_RENDER_Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X + -2, $HOME_RENDER_Y + -24)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_SOL_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_SOL_CHAMBRE), $HOME_RENDER_X, $HOME_RENDER_Y)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_SOL_SDB, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_SDB, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X + -2, $HOME_RENDER_Y + -24)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_CHEVET, $HOME_RENDER_X + 65, $HOME_RENDER_Y - 6)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + -5)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
@@ -67,7 +67,7 @@ Func Render_DrawHomeSdbWallToGraphics($hGraphics)
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_MUR_SDB), $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_SDB, HomeDeco_GetAsset($HOMEDECO_MUR_SDB), $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_WC), $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LAVABO), $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_BAIGNOIRE), $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
@@ -112,7 +112,7 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     If $bDrawSdbWallInFrontOfTeacher Then
         Render_DrawHomeSdbWallToGraphics($hGraphics)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_SDB, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
     If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf

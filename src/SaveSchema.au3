@@ -42,7 +42,8 @@ Func Save_EnsureSchema()
             "scene_active_type INTEGER NOT NULL DEFAULT 0, " & _
             "staff_room_go_to_class_used INTEGER NOT NULL DEFAULT 0, " & _
             "staff_room_turn_elapsed INTEGER NOT NULL DEFAULT 0, " & _
-            "home_decoration TEXT NOT NULL DEFAULT '')")
+            "home_decoration TEXT NOT NULL DEFAULT '', " & _
+            "home_decoration_colors TEXT NOT NULL DEFAULT '')")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
