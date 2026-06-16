@@ -1090,6 +1090,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderOutGameUi.au3"
 #include "RenderHud.au3"
 #include "RenderStaffRoom.au3"
+#include "HomeDecoration.au3"
+#include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "RenderTeacher.au3"
 #include "RenderStudents.au3"
@@ -5114,6 +5116,10 @@ Func Scene_GetTableWorldY($iTableIndex)
 EndFunc
 
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
+    If HomeDecoMenu_HandleClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -7652,6 +7658,7 @@ Func Render_DrawScene()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawRoomChrono()
+        HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return

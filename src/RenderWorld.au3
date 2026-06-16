@@ -22,6 +22,7 @@ Func Render_RebuildStaticScene()
     $g_tEngine[$ENGINE_STATIC_PROF_Y] = Int($g_tScene[$SCENE_PROF_Y])
     $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
     Room_ClearShareChairVisualStateDirty()
+    HomeDeco_ClearStaticDirty()
 EndFunc
 
 Func Render_DrawStaticScene()
@@ -31,7 +32,8 @@ Func Render_DrawStaticScene()
             $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Or _
             $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] <> Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) Or _
             Room_IsShareChairAnimationActiveForScene($g_tScene[$SCENE_ACTIVE_TYPE]) Or _
-            Room_IsShareChairVisualStateDirty() Then
+            Room_IsShareChairVisualStateDirty() Or _
+            HomeDeco_IsStaticDirty() Then
         Render_RebuildStaticScene()
     EndIf
 

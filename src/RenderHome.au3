@@ -9,11 +9,14 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
 
     ; Le canape et la table basse sont dessines ici (et non dans la couche
     ; statique) pour que le glow pulse chaque frame juste derriere le canape.
+    Local $iCanapeAsset = HomeDeco_GetCanapeAsset()
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0) Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAPE_2, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    Render_DrawAssetWorldToGraphics($hGraphics, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    If HomeDeco_CanapeHasSuper() Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
+    EndIf
     If Not Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() Then
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     EndIf
@@ -34,21 +37,21 @@ Func Render_DrawHomeToGraphics($hGraphics)
 
     Render_DrawHomeDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 8, $HOME_RENDER_Y + 5)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_GROUND_1, $HOME_RENDER_X, $HOME_RENDER_Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_GROUND_2, $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_MUR_FOND_1, $HOME_RENDER_X + -2, $HOME_RENDER_Y + -24)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_WALLPAPER_2, $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_CHAMBRE), $HOME_RENDER_X, $HOME_RENDER_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X + -2, $HOME_RENDER_Y + -24)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_CHEVET, $HOME_RENDER_X + 65, $HOME_RENDER_Y - 6)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + -5)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_LIT_5, $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
+    ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
 Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_BASSE_2, $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_TABLE_BASSE), $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
 EndFunc
 
 Func Render_DrawHomeSdbWallToGraphics($hGraphics)
@@ -64,10 +67,10 @@ Func Render_DrawHomeSdbWallToGraphics($hGraphics)
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_1, $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_WC_2, $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_LAVABO_1, $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_APPART_BAIGNOIRE_2, $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_MUR_SDB), $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_WC), $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LAVABO), $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_BAIGNOIRE), $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
 EndFunc
 
 Func Render_GetHomeShareExperienceChairWorldPosition(ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)
@@ -109,7 +112,7 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     If $bDrawSdbWallInFrontOfTeacher Then
         Render_DrawHomeSdbWallToGraphics($hGraphics)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_SDB_MUR_EXT_1, $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
     If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
@@ -163,8 +166,9 @@ Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
     Local $iCouchWorldY = $HOME_RENDER_Y + 21
     Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
     Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_CANAPE_0))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_CANAPE_0))
+    Local $iCanapeAsset = HomeDeco_GetCanapeAsset()
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iCanapeAsset))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iCanapeAsset))
     If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
         Return False
     EndIf
