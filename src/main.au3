@@ -133,6 +133,14 @@ Global Enum _
         $STUDENT_LOSS_ICON_TYPE_BOREDOM
 Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
 Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
+; Texte "tap" flottant ($TCS_TAP_TEXT) : duree de vie, hauteur de montee,
+; taille de police (small text) et etalement temporel entre repetitions
+; (effet "frappe"). Declares ici (avant les #include) pour etre visibles du
+; rendu (RenderTeacher.au3) comme du moteur de cinematique.
+Global Const $TCS_TAP_TEXT_LIFE_MS = 700
+Global Const $TCS_TAP_TEXT_RISE_PX = 20
+Global Const $TCS_TAP_TEXT_FONT_SIZE = 1
+Global Const $TCS_TAP_TEXT_STAGGER_MS = 250
 Global Const $TEACHER_REST_DURATION_MS = 1000
 Global Const $TEACHER_CORRECT_HOLD_MS = 1000
 Global Const $TEACHER_SHARE_EXPERIENCE_HOLD_MS = 3000
@@ -867,6 +875,9 @@ Global $g_aStudentGradeFloats[0][5]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][10]
+; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
+; vie restante (s), vie max (s), delai d'apparition restant (s)].
+Global $g_aTeacherTapTexts[0][7]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 Global $g_aStudentsBeatenLastCourse[0]
@@ -5371,6 +5382,86 @@ Func Teacher_ShowFloatingText($sText, $iRgb)
     $g_aTeacherHpChanges[$iBase][9] = $iRgb
 EndFunc
 
+; Sème un seul texte "tap" flottant a une position ecran donnee. $fDelaySeconds
+; permet de differer son apparition (effet de frappe sequentielle).
+Func Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds = 0)
+    If $sText = "" Then
+        Return
+    EndIf
+    Local $iBase = UBound($g_aTeacherTapTexts)
+    ReDim $g_aTeacherTapTexts[$iBase + 1][7]
+    $g_aTeacherTapTexts[$iBase][0] = $iScreenX
+    $g_aTeacherTapTexts[$iBase][1] = $iScreenY
+    $g_aTeacherTapTexts[$iBase][2] = $sText
+    $g_aTeacherTapTexts[$iBase][3] = $iRgb
+    $g_aTeacherTapTexts[$iBase][4] = $TCS_TAP_TEXT_LIFE_MS / 1000
+    $g_aTeacherTapTexts[$iBase][5] = $TCS_TAP_TEXT_LIFE_MS / 1000
+    $g_aTeacherTapTexts[$iBase][6] = $fDelaySeconds
+EndFunc
+
+; Sème une rafale de textes "tap" autour d'un node de la scene active.
+; $iNode resolu en coord monde -> ecran, decale de ($iOffsetX, $iOffsetY).
+; Chaque exemplaire est legerement eparpille (Random dans [-scatter, scatter])
+; et apparait avec un petit decalage temporel croissant (effet de frappe).
+Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRepeat, $iScatter)
+    If $sText = "" Then
+        Return
+    EndIf
+    If $iRgb = 0 Then
+        $iRgb = 0xFFFFFF
+    EndIf
+    If $iRepeat < 1 Then
+        $iRepeat = 1
+    EndIf
+
+    Local $iSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    Local $iWorldX = ScenePath_GetNodeWorldX($iSceneType, $iNode)
+    Local $iWorldY = ScenePath_GetNodeWorldY($iSceneType, $iNode)
+    Local $iBaseX = Render_WorldToScreenX($iWorldX) + Render_ScaledOffset($iOffsetX)
+    Local $iBaseY = Render_WorldToScreenY($iWorldY) + Render_ScaledOffset($iOffsetY)
+
+    For $i = 0 To $iRepeat - 1
+        Local $iSpawnX = $iBaseX
+        Local $iSpawnY = $iBaseY
+        If $iScatter > 0 Then
+            $iSpawnX += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
+            $iSpawnY += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
+        EndIf
+        Local $fDelay = ($i * $TCS_TAP_TEXT_STAGGER_MS) / 1000
+        Teacher_SpawnTapText($iSpawnX, $iSpawnY, $sText, $iRgb, $fDelay)
+    Next
+EndFunc
+
+Func Teacher_UpdateTapTexts()
+    If UBound($g_aTeacherTapTexts) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    Local $iWrite = 0
+    Local $iCount = UBound($g_aTeacherTapTexts)
+    For $i = 0 To $iCount - 1
+        If $g_aTeacherTapTexts[$i][6] > 0 Then
+            ; Encore en attente d'apparition : on consomme le delai sans vieillir.
+            $g_aTeacherTapTexts[$i][6] -= $fDeltaSeconds
+        Else
+            $g_aTeacherTapTexts[$i][4] -= $fDeltaSeconds
+        EndIf
+        If $g_aTeacherTapTexts[$i][4] > 0 Then
+            If $iWrite <> $i Then
+                For $j = 0 To 6
+                    $g_aTeacherTapTexts[$iWrite][$j] = $g_aTeacherTapTexts[$i][$j]
+                Next
+            EndIf
+            $iWrite += 1
+        EndIf
+    Next
+
+    If $iWrite <> $iCount Then
+        ReDim $g_aTeacherTapTexts[$iWrite][7]
+    EndIf
+EndFunc
+
 Func Teacher_AnimateGradeGain($fGradeDelta)
     If $fGradeDelta <= 0 Then
         Return
@@ -5608,6 +5699,7 @@ Func Game_Update()
     Camera_Update()
     Hud_UpdateDisplayedResources()
     Teacher_UpdateHpChanges()
+    Teacher_UpdateTapTexts()
     Particles_Update()
     Shockwaves_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
@@ -7483,6 +7575,7 @@ Func Render_DrawScene()
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
+        Render_DrawTeacherTapTexts()
         Render_DrawStudentLossIcons()
         Render_DrawStudentGradeFloats()
         Render_DrawGridSelection()
@@ -7503,6 +7596,7 @@ Func Render_DrawScene()
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
+        Render_DrawTeacherTapTexts()
         Render_DrawRoomChrono()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -7517,6 +7611,7 @@ Func Render_DrawScene()
     Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
+    Render_DrawTeacherTapTexts()
     Render_DrawRoomChrono()
     Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

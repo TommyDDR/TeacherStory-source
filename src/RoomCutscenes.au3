@@ -276,7 +276,7 @@ EndFunc
 ;--- SHARE EXPERIENCE (generique staff_room + home) ------------------------
 
 Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, $iComputerNode = 0, $iArg4 = 0)
-    Local $aSteps[22][$TCS_COLS] = [ _
+    Local $aSteps[23][$TCS_COLS] = [ _
             [$TCS_CALL, "Room_ResetShareChairAnimation", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
@@ -289,6 +289,7 @@ Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, 
             [$TCS_CALL, "Room_StartShareChairReturn", $iSceneType, 0, 0, 0], _
             [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_COMPUTER, 0, 0, 0, 0], _
+            [$TCS_TAP_TEXT, "tap", 0, $iComputerNode, 20, -15, 10, 5], _
             [$TCS_WAIT, $TEACHER_SHARE_EXPERIENCE_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _

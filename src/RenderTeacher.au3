@@ -177,6 +177,55 @@ Func Render_DrawTeacherHpChanges()
     Next
 EndFunc
 
+; Textes "tap" flottants ($TCS_TAP_TEXT) : style epure (texte simple, sans
+; contour ni fond), montee verticale + fondu sur la duree de vie.
+Func Render_DrawTeacherTapTexts()
+    If UBound($g_aTeacherTapTexts) = 0 Then
+        Return
+    EndIf
+
+    Local $iRise = Render_ScaledOffset($TCS_TAP_TEXT_RISE_PX)
+    For $i = 0 To UBound($g_aTeacherTapTexts) - 1
+        ; Pas encore apparu (delai de frappe en cours).
+        If $g_aTeacherTapTexts[$i][6] > 0 Then
+            ContinueLoop
+        EndIf
+        Local $fLife = $g_aTeacherTapTexts[$i][4]
+        Local $fLifeMax = $g_aTeacherTapTexts[$i][5]
+        If $fLifeMax <= 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fT = 1 - ($fLife / $fLifeMax)   ; 0 (apparition) -> 1 (fin de vie)
+        If $fT < 0 Then
+            $fT = 0
+        ElseIf $fT > 1 Then
+            $fT = 1
+        EndIf
+
+        Local $iY = $g_aTeacherTapTexts[$i][1] - Int($iRise * $fT)
+        Local $iAlpha = Int(255 * (1 - $fT))
+        If $iAlpha < 0 Then
+            $iAlpha = 0
+        ElseIf $iAlpha > 255 Then
+            $iAlpha = 255
+        EndIf
+
+        Local $iColor = BitOR(BitShift($iAlpha, -24), BitAND(Int($g_aTeacherTapTexts[$i][3]), 0x00FFFFFF))
+        Local $sText = String($g_aTeacherTapTexts[$i][2])
+
+        ; Centrage horizontal sur le point d'origine.
+        Local $aMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $TCS_TAP_TEXT_FONT_SIZE)
+        Local $iTextWidth = Render_NormalizeFontSize($TCS_TAP_TEXT_FONT_SIZE)
+        If IsArray($aMeasure) Then
+            $iTextWidth = $aMeasure[0]
+        EndIf
+        Local $iDrawX = Int($g_aTeacherTapTexts[$i][0] - Int($iTextWidth / 2))
+
+        Render_DrawSmallTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iY, $TCS_TAP_TEXT_FONT_SIZE, $iColor)
+    Next
+EndFunc
+
 Func Render_GetTeacherDepthY()
     Return $g_tScene[$SCENE_PROF_Y] + 4
 EndFunc

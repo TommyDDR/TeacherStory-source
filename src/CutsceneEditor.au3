@@ -311,9 +311,9 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[31] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+    Local $aTypes[32] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
             $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE, $TCS_TELEPORT, _
-            $TCS_FLOAT_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
+            $TCS_FLOAT_TEXT, $TCS_TAP_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
             $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
             $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE, $TCS_SCENE_FADE, $TCS_OVERLAY, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL, _
             $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_END]
@@ -422,6 +422,8 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "TELEPORT"
         Case $TCS_FLOAT_TEXT
             Return "FLOAT_TEXT"
+        Case $TCS_TAP_TEXT
+            Return "TAP_TEXT"
         Case $TCS_SAY
             Return "SAY"
         Case $TCS_SPLASH_SCREEN
@@ -491,6 +493,8 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 1   ; "point" (x+y via PLACE_POINT)
         Case $TCS_FLOAT_TEXT
             Return 2
+        Case $TCS_TAP_TEXT
+            Return 7   ; "text" + "rgb" + "node" + "dx" + "dy" + "repeat" + "scatter"
         Case $TCS_SAY
             Return 3
         Case $TCS_SPLASH_SCREEN
@@ -667,6 +671,36 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $sName = "rgb"
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 2
+            EndIf
+        Case $TCS_TAP_TEXT
+            If $iSlot = 0 Then
+                $sName = "text"
+                $iMode = $CE_EDIT_TEXT
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "rgb"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "node"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
+            ElseIf $iSlot = 3 Then
+                $sName = "dx"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 4
+            ElseIf $iSlot = 4 Then
+                $sName = "dy"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 5
+            ElseIf $iSlot = 5 Then
+                $sName = "repeat"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 6
+            ElseIf $iSlot = 6 Then
+                $sName = "scatter"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 7
             EndIf
         Case $TCS_SAY
             If $iSlot = 0 Then
@@ -955,6 +989,9 @@ Func CutsceneEditor_GetStepSummary($iIndex)
         Case $TCS_FLOAT_TEXT
             Local $sText = String($g_aCutsceneEditorSteps[$iIndex][1])
             Return $sName & " '" & $sText & "'"
+        Case $TCS_TAP_TEXT
+            Local $sText = String($g_aCutsceneEditorSteps[$iIndex][1])
+            Return $sName & " '" & $sText & "' n" & Int($g_aCutsceneEditorSteps[$iIndex][3]) & " x" & Int($g_aCutsceneEditorSteps[$iIndex][6]) & " sc" & Int($g_aCutsceneEditorSteps[$iIndex][7])
         Case $TCS_SAY
             Local $sText = String($g_aCutsceneEditorSteps[$iIndex][1])
             Local $sSuffix = ""
@@ -1073,6 +1110,8 @@ Func CutsceneEditor_FormatTypeConst($iType)
             Return "$TCS_TELEPORT"
         Case $TCS_FLOAT_TEXT
             Return "$TCS_FLOAT_TEXT"
+        Case $TCS_TAP_TEXT
+            Return "$TCS_TAP_TEXT"
         Case $TCS_SAY
             Return "$TCS_SAY"
         Case $TCS_SPLASH_SCREEN
@@ -1178,6 +1217,9 @@ Func CutsceneEditor_FormatColumnValue($iIndex, $iCol)
         Case $TCS_FLOAT_TEXT
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
             If $iCol = 2 Then Return "0x" & Hex(Int($vRaw), 8)
+        Case $TCS_TAP_TEXT
+            If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
+            If $iCol = 2 Then Return "0x" & Hex(Int($vRaw), 6)
         Case $TCS_SAY
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
         Case $TCS_SPLASH_SCREEN
@@ -1414,7 +1456,7 @@ Func CutsceneEditor_BeginEditCurrentParam()
             CutsceneEditor_BeginEditNumber($iCol, ($sName = "rgb" Or $sName = "outline"))
         Case $CE_EDIT_TEXT
             ; Differencie le sens "fn" / "text" pour l'affichage de saisie.
-            If $iType = $TCS_FLOAT_TEXT Or $iType = $TCS_SAY Or $iType = $TCS_SPLASH_SCREEN Then
+            If $iType = $TCS_FLOAT_TEXT Or $iType = $TCS_TAP_TEXT Or $iType = $TCS_SAY Or $iType = $TCS_SPLASH_SCREEN Then
                 CutsceneEditor_BeginEditText("text")
             Else
                 CutsceneEditor_BeginEditText("fn")

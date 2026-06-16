@@ -41,7 +41,8 @@ Global Enum _
         $TCS_JUMP_NODE, _
         $TCS_ANIM_ONCE, _
         $TCS_BEHIND_SPRITE, _
-        $TCS_OVERLAY
+        $TCS_OVERLAY, _
+        $TCS_TAP_TEXT
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
@@ -95,7 +96,14 @@ Global Const $TCS_SPLASH_EDGE_MARGIN_PX = 20
 ; en s'estompant.
 Global Const $TCS_SPLASH_FADE_OUT_DRIFT_PX = 10
 
-Global Const $TCS_COLS = 7
+; 8 colonnes : type ($TCS_*) + 6 parametres historiques, plus une 7e colonne
+; de parametre ajoutee pour $TCS_TAP_TEXT (texte/couleur/node/dx/dy/repet/scatter).
+; Les litteraux de cinematique existants (qui ne remplissent que 6 ou 7 elements)
+; restent valides : AutoIt complete les colonnes manquantes par "".
+Global Const $TCS_COLS = 8
+; Constantes du texte "tap" flottant ($TCS_TAP_TEXT) : voir main.au3
+; ($TCS_TAP_TEXT_LIFE_MS / RISE_PX / FONT_SIZE / STAGGER_MS), declarees la-bas
+; car referencees par le rendu (RenderTeacher.au3) inclus avant ce fichier.
 
 Global $g_aTeacherCutsceneSteps[0][$TCS_COLS]
 Global $g_iTeacherCutsceneStepCount = 0
@@ -748,6 +756,22 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Else
                 $g_hTeacherCutsceneOverlayTimer = TimerInit()
             EndIf
+
+        Case $TCS_TAP_TEXT
+            ; Texte "tap" flottant epure : part d'un node (de la scene active)
+            ; + offset, monte et s'estompe. Plusieurs exemplaires sont semes
+            ; autour du point, legerement eparpilles au hasard. Instantane.
+            ; col1 = texte, col2 = rgb (0 = blanc), col3 = node,
+            ; col4 = offset_x, col5 = offset_y, col6 = repetitions,
+            ; col7 = eparpillement (px max autour du point).
+            Local $sTapText = String($g_aTeacherCutsceneSteps[$iIdx][1])
+            Local $iTapRgb = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iTapNode = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            Local $iTapDx = Int($g_aTeacherCutsceneSteps[$iIdx][4])
+            Local $iTapDy = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+            Local $iTapRepeat = Int($g_aTeacherCutsceneSteps[$iIdx][6])
+            Local $iTapScatter = Int($g_aTeacherCutsceneSteps[$iIdx][7])
+            Teacher_SpawnTapTextBurst($iTapNode, $iTapDx, $iTapDy, $sTapText, $iTapRgb, $iTapRepeat, $iTapScatter)
     EndSwitch
 EndFunc
 
