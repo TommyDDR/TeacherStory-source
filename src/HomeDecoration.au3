@@ -23,6 +23,7 @@ Global Enum _
     $HOMEDECO_TABLE_BASSE, _
     $HOMEDECO_CANAPE, _
     $HOMEDECO_LIT, _
+    $HOMEDECO_MUR_EXT, _
     $HOMEDECO_COUNT
 
 ; Asset de base (variante 0) de chaque categorie.
@@ -36,30 +37,36 @@ Global $g_aHomeDecoBaseAsset[$HOMEDECO_COUNT] = [ _
     $ASSET_HOME_WC_0, _
     $ASSET_HOME_TABLE_BASSE_0, _
     $ASSET_HOME_CANAPE_0, _
-    $ASSET_HOME_LIT_0]
+    $ASSET_HOME_LIT_0, _
+    $ASSET_HOME_SDB_MUR_EXT_0]
 
 ; Nombre de variantes disponibles par categorie.
 ;  - Mur chambre = papier peint (WALLPAPER_0..7), 8 variantes.
-;  - Mur SdB pilote 3 murs a la fois (MUR_FOND, SDB_MUR, SDB_MUR_EXT), tous a
-;    2 variantes : on cycle donc sur 2 etats. Cf. HomeDeco_GetMurFondAsset /
-;    HomeDeco_GetSdbMurExtAsset ; le mur SdB lui-meme passe par HomeDeco_GetAsset.
-Global $g_aHomeDecoVariantCount[$HOMEDECO_COUNT] = [8, 4, 3, 2, 3, 2, 3, 4, 5, 6]
+;  - Mur SdB : papier peint de la SdB, TOUJOURS affiche en overlay (2 variantes :
+;    WALLPAPER_ALT_1 par defaut, WALLPAPER_ALT_2). Independant de la base du mur.
+;    Cf. HomeDeco_GetSdbWallpaperAsset.
+;  - Murs exterieurs : pilote (meme index, 2 variantes) le fond de mur appart
+;    (MUR_FOND), le mur de la SdB (SDB_MUR) ET le mur exterieur de la SdB
+;    (SDB_MUR_EXT). Ils basculent ensemble. Cf. HomeDeco_GetMurFondAsset /
+;    HomeDeco_GetSdbMurAsset / HomeDeco_GetSdbMurExtAsset.
+Global $g_aHomeDecoVariantCount[$HOMEDECO_COUNT] = [8, 4, 3, 2, 3, 2, 3, 4, 5, 6, 2]
 
 ; Variante par defaut : une nouvelle partie demarre avec toutes les categories
 ; sur l'index 0 (asset _0). Pour les categories composites, l'index 0 vaut
-; WALLPAPER_0 (mur chambre), MUR_FOND_0 / SDB_MUR_0 / SDB_MUR_EXT_0 (mur SdB) et
-; CANAPE_0 sans surcouche (canape).
-Global $g_aHomeDecoDefault[$HOMEDECO_COUNT] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+; WALLPAPER_0 (mur chambre), aucun papier peint de SdB (mur SdB),
+; MUR_FOND_0 / SDB_MUR_0 / SDB_MUR_EXT_0 (murs exterieurs) et CANAPE_0 sans
+; surcouche (canape).
+Global $g_aHomeDecoDefault[$HOMEDECO_COUNT] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 ; Variante actuellement selectionnee par categorie (initialisee aux defauts ;
 ; ecrasee par le chargement de la sauvegarde si une partie existe).
-Global $g_aHomeDecoVariant[$HOMEDECO_COUNT] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+Global $g_aHomeDecoVariant[$HOMEDECO_COUNT] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 ; Couleur (teinte) appliquee par categorie. -1 = aucune teinte (texture brute) ;
 ; sinon RGB packe 0xRRGGBB issu du nuancier (cf. HomeDeco_HslToRgb). Seules les
 ; categories disposant d'une ligne "> Couleur" dans le menu sont teintables, mais
 ; on garde un emplacement par categorie pour rester aligne sur $g_aHomeDecoVariant.
-Global $g_aHomeDecoColor[$HOMEDECO_COUNT] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+Global $g_aHomeDecoColor[$HOMEDECO_COUNT] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
 
 ; Cache des ImageAttributes de teinte (un par categorie). Construit a la demande
 ; et invalide a chaque changement de couleur. 0 / "" = non construit.
@@ -121,20 +128,34 @@ EndFunc
 ; ($HOMEDECO_MUR_CHAMBRE, base WALLPAPER_0). Le fond de mur de l'appart n'est
 ; PAS pilote par cette categorie.
 ;
-; Mur SdB applique le meme index a tous les murs structurels : fond de l'appart
-; (MUR_FOND), mur de la salle de bain (SDB_MUR) et son mur exterieur
-; (SDB_MUR_EXT). Ils basculent donc ensemble. Le SDB_MUR passe directement par
-; HomeDeco_GetAsset($HOMEDECO_MUR_SDB) (base SDB_MUR_0) ; les deux autres murs
-; reutilisent ce meme index via les fonctions ci-dessous.
+; Mur SdB : cette categorie ne pilote QUE l'overlay de papier peint, TOUJOURS
+; dessine par-dessus le mur de la SdB (variante 0 = WALLPAPER_ALT_1 par defaut,
+; variante 1 = WALLPAPER_ALT_2). Independant de la base du mur. Cf.
+; HomeDeco_GetSdbWallpaperAsset et le rendu dans RenderHome.
+;
+; Murs exterieurs applique le meme index au fond de l'appart (MUR_FOND), au mur de
+; la salle de bain (SDB_MUR) et a son mur exterieur (SDB_MUR_EXT). Ils basculent
+; donc ensemble via les fonctions ci-dessous.
 
-; Fond de mur de l'appart, pilote par Mur SdB.
-Func HomeDeco_GetMurFondAsset()
-    Return $ASSET_HOME_MUR_FOND_0 + HomeDeco_GetVariant($HOMEDECO_MUR_SDB)
+; Papier peint de la salle de bain : TOUJOURS affiche en overlay. Pilote par
+; "Mur SdB" : variante 0 = WALLPAPER_ALT_1 (defaut), variante 1 = WALLPAPER_ALT_2.
+Func HomeDeco_GetSdbWallpaperAsset()
+    Return $ASSET_HOME_APPART_WALLPAPER_ALT_1 + HomeDeco_GetVariant($HOMEDECO_MUR_SDB)
 EndFunc
 
-; Mur exterieur de la salle de bain, pilote par Mur SdB.
+; Fond de mur de l'appart, pilote par Murs exterieurs.
+Func HomeDeco_GetMurFondAsset()
+    Return $ASSET_HOME_MUR_FOND_0 + HomeDeco_GetVariant($HOMEDECO_MUR_EXT)
+EndFunc
+
+; Mur exterieur de la salle de bain, pilote par Murs exterieurs.
 Func HomeDeco_GetSdbMurExtAsset()
-    Return $ASSET_HOME_SDB_MUR_EXT_0 + HomeDeco_GetVariant($HOMEDECO_MUR_SDB)
+    Return $ASSET_HOME_SDB_MUR_EXT_0 + HomeDeco_GetVariant($HOMEDECO_MUR_EXT)
+EndFunc
+
+; Mur de la salle de bain, pilote par Murs exterieurs.
+Func HomeDeco_GetSdbMurAsset()
+    Return $ASSET_HOME_SDB_MUR_0 + HomeDeco_GetVariant($HOMEDECO_MUR_EXT)
 EndFunc
 
 ; === Canape : rotation composite ===========================================

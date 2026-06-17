@@ -40,9 +40,9 @@ Global $g_aHomeUnlocks[28][$HOMEUNLOCK_FIELD_COUNT] = [ _
     [29,  $HOMEDECO_SOL_SDB,     1, -1,                  -1, $HOMEDECO_SOL_SDB,   "Carrelage de salle de bain disponible ! Vous pouvez même choisir la couleur."], _
     [35,  $HOMEDECO_TABLE_BASSE, 1, -1,                  -1, -1,                  "Table basse disponible ! C'est tout de même mieux que des cartons."], _
     [41,  $HOMEDECO_CANAPE,      1, -1,                  -1, -1,                  "Nouveau canapé disponible ! Enfin, nouveau… C'est juste un vieux canapé usé récupéré en bas."], _
-    [48,  $HOMEDECO_MUR_SDB,     1, -1,                  -1, $HOMEDECO_MUR_SDB,   "Nouveaux murs disponibles ! Vous pouvez changer la couleur extérieure et les plinthes."], _
+    [48,  $HOMEDECO_MUR_SDB,     1, $HOMEDECO_MUR_EXT,    1, $HOMEDECO_MUR_SDB,   "Nouveaux murs disponibles ! Vous pouvez habiller le mur de la salle de bain d'un papier peint (et en changer la couleur), et personnaliser les murs extérieurs."], _
     [55,  $HOMEDECO_MUR_CHAMBRE, 2, -1,                  -1, -1,                  "Papier peint motif fleurs disponible ! Vous pouvez même changer la couleur."], _
-    [63,  $HOMEDECO_CANAPE,      2, -1,                  -1, $HOMEDECO_CANAPE,    "Nouveau canapé disponible ! En cuir synthétique, mais c'est mieux que rien. Vous pouvez quand même changer la couleur."], _
+    [63,  $HOMEDECO_CANAPE,      2, -1,                  -1, -1,                  "Nouveau canapé disponible ! En cuir synthétique, mais c'est mieux que rien."], _
     [71,  $HOMEDECO_MUR_CHAMBRE, 3, -1,                  -1, -1,                  "Papier peint motif coeurs disponible ! Vous pouvez même changer la couleur."], _
     [80,  $HOMEDECO_BAIGNOIRE,   2, -1,                  -1, -1,                  "Baignoire disponible !"], _
     [89,  $HOMEDECO_LIT,         3, -1,                  -1, -1,                  "Nouveau lit disponible ! En chêne massif noir laqué, la classe totale."], _
@@ -51,7 +51,7 @@ Global $g_aHomeUnlocks[28][$HOMEUNLOCK_FIELD_COUNT] = [ _
     [120, $HOMEDECO_TABLE_BASSE, 2, -1,                  -1, -1,                  "Table basse de luxe disponible ! Une table basse en verre. Ca rendra bien dans votre appartement."], _
     [131, $HOMEDECO_MUR_CHAMBRE, 5, $HOMEDECO_MUR_CHAMBRE, 6, -1,                "Mur plancher disponible ! Vous pouvez même changer la couleur."], _
     [143, $HOMEDECO_LIT,         4, -1,                  -1, -1,                  "Nouveau lit disponible ! Celui-ci est en chêne avec des barres dorées."], _
-    [155, $HOMEDECO_CANAPE,      3, $HOMEDECO_CANAPE,    4, -1,                  "Nouveau canapé disponible ! La structure est renforcée en alliage de titane et d'or. Le nano-cuir est à la fois très résistant et souple. Vous pouvez même choisir la couleur !"], _
+    [155, $HOMEDECO_CANAPE,      3, $HOMEDECO_CANAPE,    4, -1,                  "Nouveau canapé disponible ! La structure est renforcée en alliage de titane et d'or. Le nano-cuir est à la fois très résistant et souple."], _
     [168, $HOMEDECO_TABLE_BASSE, 3, -1,                  -1, -1,                  "Nouvelle table basse disponible ! Elle est composée d'une plaque de cristal de roche qui lui assure une grande resistance aux rayures. Une maginfique lampe à auto-alimentation Tesla est offerte."], _
     [181, $HOMEDECO_MUR_CHAMBRE, 7, -1,                  -1, -1,                  "Nouveau mur disponible ! Le plancher du mur est orné d'une plinthe doré."], _
     [195, $HOMEDECO_SOL_SDB,     2, -1,                  -1, -1,                  "Nouveau carrelage de salle de bain disponible ! Il est composé de lingots d'or massif et résiste de ce fait à toute oxidation."], _

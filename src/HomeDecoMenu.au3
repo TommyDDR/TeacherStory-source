@@ -26,8 +26,9 @@ Global $g_aHomeDecoMenuRowLabel[16] = [ _
     "Baignoire", _
     "Lavabo", _
     "WC", _
+    "Murs extérieurs", _
     "Table basse", _
-    "Canapé", "> Couleur", _
+    "Canapé", _
     "Lit"]
 
 Global $g_aHomeDecoMenuRowKind[16] = [ _
@@ -40,7 +41,8 @@ Global $g_aHomeDecoMenuRowKind[16] = [ _
     $HOMEDECO_ROW_CATEGORY, _
     $HOMEDECO_ROW_CATEGORY, _
     $HOMEDECO_ROW_CATEGORY, _
-    $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
+    $HOMEDECO_ROW_CATEGORY, _
+    $HOMEDECO_ROW_CATEGORY, _
     $HOMEDECO_ROW_CATEGORY]
 
 Global $g_aHomeDecoMenuRowCat[16] = [ _
@@ -52,8 +54,9 @@ Global $g_aHomeDecoMenuRowCat[16] = [ _
     $HOMEDECO_BAIGNOIRE, _
     $HOMEDECO_LAVABO, _
     $HOMEDECO_WC, _
+    $HOMEDECO_MUR_EXT, _
     $HOMEDECO_TABLE_BASSE, _
-    $HOMEDECO_CANAPE, -1, _
+    $HOMEDECO_CANAPE, _
     $HOMEDECO_LIT]
 
 Global $g_bHomeDecoMenuOpen = False
@@ -107,7 +110,7 @@ Func HomeDecoMenu_EnsureMetrics($hGfx)
     If $iTextH <= 0 Then
         $iTextH = Render_ScaledOffset(7)
     EndIf
-    $g_iHomeDecoMenuRowH = $iTextH
+    $g_iHomeDecoMenuRowH = $iTextH - 3
     $g_iHomeDecoMenuWidth = $iMaxW + Render_ScaledOffset(8)
 EndFunc
 
@@ -521,7 +524,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
             _GDIPlus_BrushDispose($hSwatch)
         EndIf
     EndIf
-    Local $iTextY = $iY + Render_ScaledOffset(1)
+    Local $iTextY = $iY; + Render_ScaledOffset(1)
     Render_DrawSmallTextOnGraphics($hGfx, $g_aHomeDecoMenuRowLabel[$iRow], $iTextX, $iTextY, $HOMEDECO_MENU_TEXT_SIZE, $iTextColor, $iW, $iH)
 EndFunc
 

@@ -318,8 +318,8 @@ Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
 ; Row 0 = 1er rang : +2, Row 1 = 2eme : +1, Row 2 = 3eme : +0.
 Global Const $g_aGradeBonusByRow[3] = [2, 1, 0]
-Global $tempMoveX = $HOME_RENDER_X
-Global $tempMoveY = $HOME_RENDER_Y
+Global $tempMoveX = 0
+Global $tempMoveY = 0
 
 Global $timerDebug
 
@@ -683,6 +683,7 @@ Global Enum _
     $ASSET_HOME_APPART_WALLPAPER_5, _
     $ASSET_HOME_APPART_WALLPAPER_6, _
     $ASSET_HOME_APPART_WALLPAPER_7, _
+    $ASSET_HOME_APPART_WALLPAPER_ALT_1, _
     $ASSET_HOME_APPART_WALLPAPER_ALT_2, _
     $ASSET_HOME_SDB_MUR_EXT_0, _
     $ASSET_HOME_SDB_MUR_EXT_1, _
@@ -2413,6 +2414,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_5] = Render_LoadImage("assets/images/home/appart-wallpaper5.png")
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_6] = Render_LoadImage("assets/images/home/appart-wallpaper6.png")
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_7] = Render_LoadImage("assets/images/home/appart-wallpaper7.png")
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_ALT_1] = Render_LoadImage("assets/images/home/appart_wallapaer1.png")
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_ALT_2] = Render_LoadImage("assets/images/home/appart_wallapaer2.png")
     $g_aAssets[$ASSET_HOME_SDB_MUR_EXT_0] = Render_LoadImage("assets/images/home/sdb-mur-ext0.png")
     $g_aAssets[$ASSET_HOME_SDB_MUR_EXT_1] = Render_LoadImage("assets/images/home/sdb-mur-ext1.png")
