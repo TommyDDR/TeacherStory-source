@@ -1105,6 +1105,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderWorld.au3"
 #include "Bus.au3"
 #include "RenderEffects.au3"
+#include "SoundSystem.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
 #include "SkillChoice.au3"
@@ -1988,6 +1989,7 @@ Func Game_Init()
     $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
     $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = False
     Render_RebuildStaticScene()
+    Sound_Init()
 EndFunc
 
 Func Game_FatalStartupError($sMessage)
@@ -5771,6 +5773,11 @@ Func Game_Update()
 
     Engine_UpdateFpsWatchdog()
 
+    ; Audio : la musique d'ambiance suit la scene active et boucle. Place avant
+    ; le return « Chez soi » pour que la musique continue meme sur cet ecran fige.
+    Sound_UpdateSceneMusic()
+    Sound_Update()
+
     ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
     ; aucune simulation ne tourne tant qu'il est ouvert.
     If ChezSoi_IsActive() Then
@@ -8529,6 +8536,7 @@ Func Game_SyncFrame($hFrameTimer)
 EndFunc
 
 Func Game_Shutdown()
+    Sound_Shutdown()
     Save_SaveGame()
     Save_Shutdown()
     Student_DisposeTintLayers()
