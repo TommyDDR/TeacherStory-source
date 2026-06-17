@@ -111,7 +111,9 @@ Func HomeDecoMenu_EnsureMetrics($hGfx)
     $g_iHomeDecoMenuWidth = $iMaxW + Render_ScaledOffset(8)
 EndFunc
 
-Func HomeDecoMenu_GetRowRect($iRow, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+; $iPos = position d'AFFICHAGE (0 = en-tete, puis lignes visibles compactees),
+; et non l'index absolu de ligne : les lignes cachees ne laissent pas de trou.
+Func HomeDecoMenu_GetRowRect($iPos, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
     $iW = $g_iHomeDecoMenuWidth
     $iH = $g_iHomeDecoMenuRowH
     ; Ancre en haut a droite de la game view. On utilise la constante
@@ -121,12 +123,13 @@ Func HomeDecoMenu_GetRowRect($iRow, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
     ; est restaure a une autre valeur apres le rendu de la game view, donc il
     ; differe entre le rendu et le clic.
     $iX = $GAME_VIEW_WIDTH - $iW - Render_ScaledOffset(2)
-    $iY = Render_ScaledOffset(2) + $iRow * $g_iHomeDecoMenuRowH
+    $iY = Render_ScaledOffset(2) + $iPos * $g_iHomeDecoMenuRowH
 EndFunc
 
-Func HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iRow)
+; $iPos = position d'affichage (cf. HomeDecoMenu_GetRowRect).
+Func HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos)
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
-    HomeDecoMenu_GetRowRect($iRow, $iX, $iY, $iW, $iH)
+    HomeDecoMenu_GetRowRect($iPos, $iX, $iY, $iW, $iH)
     ; Bornes mi-ouvertes (< sur les bords bas/droit) : deux lignes adjacentes ne
     ; se chevauchent jamais sur la ligne de separation. Sinon, au passage d'une
     ; ligne a l'autre, le survol peut etre capture sur les deux lignes a la fois
@@ -134,11 +137,41 @@ Func HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iRow)
     Return ($iMouseX >= $iX And $iMouseX < $iX + $iW And $iMouseY >= $iY And $iMouseY < $iY + $iH)
 EndFunc
 
-Func HomeDecoMenu_GetVisibleRowCount()
-    If $g_bHomeDecoMenuOpen Then
-        Return UBound($g_aHomeDecoMenuRowLabel)
+; Une ligne est-elle AFFICHEE dans le menu (cf. issue #303) ? L'en-tete l'est
+; toujours. Une categorie ne s'affiche que si une variante au-dela de la base est
+; debloquee (sinon cachee, au lieu d'etre grisee). Une ligne "> Couleur" s'affiche
+; tant que son parent (la categorie precedente) est affiche ; elle peut rester
+; visible mais grisee/inerte si sa propre teinte n'est pas debloquee
+; (cf. HomeDecoMenu_IsRowEnabled).
+Func HomeDecoMenu_IsRowVisible($iRow)
+    Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
+    If $iKind = $HOMEDECO_ROW_HEADER Then
+        Return True
+    ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
+        Return HomeUnlocks_HasUnlockedVariantBeyondBase($g_aHomeDecoMenuRowCat[$iRow])
+    ElseIf $iKind = $HOMEDECO_ROW_COLOR Then
+        ; Le parent est la categorie qui precede immediatement.
+        Return HomeDecoMenu_IsRowVisible($iRow - 1)
     EndIf
-    Return 1
+    Return False
+EndFunc
+
+; Indices absolus des lignes affichees, dans l'ordre d'affichage (compacte). La
+; premiere est toujours l'en-tete. Menu ferme : uniquement l'en-tete.
+Func HomeDecoMenu_GetVisibleRows()
+    Local $aRows[UBound($g_aHomeDecoMenuRowLabel)]
+    $aRows[0] = 0
+    Local $iN = 1
+    If $g_bHomeDecoMenuOpen Then
+        For $i = 1 To UBound($g_aHomeDecoMenuRowLabel) - 1
+            If HomeDecoMenu_IsRowVisible($i) Then
+                $aRows[$iN] = $i
+                $iN += 1
+            EndIf
+        Next
+    EndIf
+    ReDim $aRows[$iN]
+    Return $aRows
 EndFunc
 
 Func HomeDecoMenu_Render($hGfx)
@@ -173,19 +206,19 @@ EndFunc
 
 ; Dessine le contenu (lignes + nuancier) sur le graphique fourni (cache ou direct).
 Func HomeDecoMenu_RenderContent($hGfx)
-    Local $iRowCount = HomeDecoMenu_GetVisibleRowCount()
-    For $i = 0 To $iRowCount - 1
-        HomeDecoMenu_DrawRow($hGfx, $i)
+    Local $aRows = HomeDecoMenu_GetVisibleRows()
+    For $iPos = 0 To UBound($aRows) - 1
+        HomeDecoMenu_DrawRow($hGfx, $iPos, $aRows[$iPos])
     Next
     HomeDecoColorPicker_Render($hGfx)
 EndFunc
 
-; Ligne du menu actuellement survolee (-1 si aucune).
+; Position d'affichage de la ligne actuellement survolee (-1 si aucune).
 Func HomeDecoMenu_GetHoveredRow()
-    Local $iCount = HomeDecoMenu_GetVisibleRowCount()
-    For $i = 0 To $iCount - 1
-        If HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $i) Then
-            Return $i
+    Local $aRows = HomeDecoMenu_GetVisibleRows()
+    For $iPos = 0 To UBound($aRows) - 1
+        If HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iPos) Then
+            Return $iPos
         EndIf
     Next
     Return -1
@@ -251,10 +284,11 @@ Func HomeDecoMenu_GetColorRowCategory($iRow)
     Return $g_aHomeDecoMenuRowCat[$iRow - 1]
 EndFunc
 
-; Une ligne est-elle active (cliquable) ? L'en-tete l'est toujours. Une categorie
-; n'est active que si au moins une variante au-dela de la base est debloquee ; une
-; ligne "> Couleur" que si la couleur de sa categorie est debloquee. Les lignes
-; inactives sont grisees et inertes (cf. issue #301).
+; Une ligne AFFICHEE est-elle active (cliquable) ? L'en-tete l'est toujours. Une
+; categorie n'est active que si une variante au-dela de la base est debloquee
+; (mais une categorie inactive est desormais cachee, cf. issue #303). Une ligne
+; "> Couleur" n'est active que si la couleur de sa categorie est debloquee : sinon
+; elle reste affichee (tant que son parent l'est) mais grisee et inerte.
 Func HomeDecoMenu_IsRowEnabled($iRow)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
     If $iKind = $HOMEDECO_ROW_HEADER Then
@@ -428,9 +462,10 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
     Return False
 EndFunc
 
-Func HomeDecoMenu_DrawRow($hGfx, $iRow)
+; $iPos = position d'affichage (geometrie) ; $iRow = index absolu (contenu/etat).
+Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
-    HomeDecoMenu_GetRowRect($iRow, $iX, $iY, $iW, $iH)
+    HomeDecoMenu_GetRowRect($iPos, $iX, $iY, $iW, $iH)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
     ; Ligne verrouillee (deblocage deco) : grisee et inerte.
     Local $bEnabled = HomeDecoMenu_IsRowEnabled($iRow)
@@ -456,7 +491,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iRow)
 
     ; Surbrillance au survol pour les lignes cliquables ET debloquees.
     Local $bClickable = ($iKind = $HOMEDECO_ROW_HEADER Or $iKind = $HOMEDECO_ROW_CATEGORY Or $iKind = $HOMEDECO_ROW_COLOR)
-    If $bClickable And $bEnabled And HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iRow) Then
+    If $bClickable And $bEnabled And HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iPos) Then
         Local $hHover = Render_CreateSolidBrush(0x33FFFFFF)
         _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hHover)
         _GDIPlus_BrushDispose($hHover)
@@ -504,18 +539,20 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    Local $iRowCount = HomeDecoMenu_GetVisibleRowCount()
-    For $i = 0 To $iRowCount - 1
-        If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $i) Then
-            Local $iKind = $g_aHomeDecoMenuRowKind[$i]
-            ; Ligne verrouillee : clic consomme (sous le panneau du menu) mais inerte.
-            If Not HomeDecoMenu_IsRowEnabled($i) Then
+    Local $aRows = HomeDecoMenu_GetVisibleRows()
+    For $iPos = 0 To UBound($aRows) - 1
+        If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
+            Local $iRow = $aRows[$iPos]
+            Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
+            ; Ligne grisee (ex. "> Couleur" dont la teinte n'est pas debloquee) :
+            ; clic consomme (sous le panneau du menu) mais inerte.
+            If Not HomeDecoMenu_IsRowEnabled($iRow) Then
                 Return True
             EndIf
             If $iKind = $HOMEDECO_ROW_COLOR Then
                 ; Bascule / change la cible du nuancier ; reclic sur la meme ligne
                 ; le ferme.
-                Local $iCat = HomeDecoMenu_GetColorRowCategory($i)
+                Local $iCat = HomeDecoMenu_GetColorRowCategory($iRow)
                 If $g_iHomeDecoPickerCategory = $iCat Then
                     $g_iHomeDecoPickerCategory = -1
                 Else
@@ -527,7 +564,7 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
                 If $iKind = $HOMEDECO_ROW_HEADER Then
                     $g_bHomeDecoMenuOpen = Not $g_bHomeDecoMenuOpen
                 ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
-                    HomeDeco_Cycle($g_aHomeDecoMenuRowCat[$i])
+                    HomeDeco_Cycle($g_aHomeDecoMenuRowCat[$iRow])
                 EndIf
             EndIf
             Return True
