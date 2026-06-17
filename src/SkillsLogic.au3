@@ -1852,25 +1852,26 @@ Func Skills_GetContiguousTableStudents($iAnchorStudent, ByRef $aTargetStudents)
     Local $aLeftStudents[0]
     Local $aRightStudents[0]
 
+    ; On scanne tant qu'une table existe sur le siege : une table vide (ou
+    ; occupee par un eleve inactif) ne coupe pas le groupe, seul l'absence de
+    ; table (allee / bord de salle) arrete le scan. (issue #307)
     Local $iScanCol = $iCol - 1
-    While True
+    While Scene_FindTableIndex($iRow, $iScanCol) >= 0
         Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol)
-        If $iNeighborStudent < 0 Then
-            ExitLoop
+        If $iNeighborStudent >= 0 Then
+            ReDim $aLeftStudents[UBound($aLeftStudents) + 1]
+            $aLeftStudents[UBound($aLeftStudents) - 1] = $iNeighborStudent
         EndIf
-        ReDim $aLeftStudents[UBound($aLeftStudents) + 1]
-        $aLeftStudents[UBound($aLeftStudents) - 1] = $iNeighborStudent
         $iScanCol -= 1
     WEnd
 
     $iScanCol = $iCol + 1
-    While True
+    While Scene_FindTableIndex($iRow, $iScanCol) >= 0
         Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol)
-        If $iNeighborStudent < 0 Then
-            ExitLoop
+        If $iNeighborStudent >= 0 Then
+            ReDim $aRightStudents[UBound($aRightStudents) + 1]
+            $aRightStudents[UBound($aRightStudents) - 1] = $iNeighborStudent
         EndIf
-        ReDim $aRightStudents[UBound($aRightStudents) + 1]
-        $aRightStudents[UBound($aRightStudents) - 1] = $iNeighborStudent
         $iScanCol += 1
     WEnd
 
