@@ -760,6 +760,9 @@ Global Enum _
     $ASSET_WWW_MENU, _
     $ASSET_WWW_GREEN_TICK_BIG, _
     $ASSET_WWW_ICON_NEW, _
+    $ASSET_BUS, _
+    $ASSET_BUS_ROUES, _
+    $ASSET_BUS_OMBRE, _
     $ASSET_MAX
 
 
@@ -1100,6 +1103,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StudentGraphicsCache.au3"
 #include "StudentLogic.au3"
 #include "RenderWorld.au3"
+#include "Bus.au3"
 #include "RenderEffects.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
@@ -1816,6 +1820,7 @@ Func Scene_SyncCameraWorldBounds()
 EndFunc
 
 Func Scene_SetActiveScene($iSceneType)
+    ConsoleWrite("plop" & @crlf)
     Local $iPreviousSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
@@ -1888,6 +1893,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
     Render_InvalidateAllCaches()
     If $iSceneType = $SCENE_TYPE_SCHOOL Then
+        Bus_ResetForCourse()
         School_StartArrivalCutscene()
     EndIf
 EndFunc
@@ -2016,6 +2022,9 @@ Func Game_FinalizeLoadedState()
         If Not CourseAssistant_HasActiveAssistant() And $g_iStaffRoomSelectedAssistant >= 0 Then
             CourseAssistant_ActivateSelectedAssistant()
         EndIf
+        ; Demarrage direct en classe (save chargee) : Scene_SetActiveScene n'est
+        ; pas appele, on arme donc ici le passage de bus du cours (issue #309).
+        Bus_ResetForCourse()
     EndIf
     Skills_EnsureTeacherState()
 EndFunc
@@ -2327,6 +2336,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALL_BOTTOM_1] = Render_LoadImage("assets/images/classroom/wall_bottom1.png")
     $g_aAssets[$ASSET_WALL_STREET_1] = Render_LoadImage("assets/images/exterieur/wall_street1.png")
     $g_aAssets[$ASSET_ABRI] = Render_LoadImage("assets/images/exterieur/abri.png")
+    $g_aAssets[$ASSET_BUS] = Render_LoadImage("assets/images/bus/bus.png")
+    $g_aAssets[$ASSET_BUS_ROUES] = Render_LoadImage("assets/images/bus/bus_roues.png")
+    $g_aAssets[$ASSET_BUS_OMBRE] = Render_LoadImage("assets/images/bus/bus_ombre.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -4548,6 +4560,7 @@ Func Input_Handle()
     Static $bF2Down = False
     Static $bF3Down = False
     Static $bF4Down = False
+    Static $bBDown = False
     Static $bEnterDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
@@ -4566,6 +4579,7 @@ Func Input_Handle()
     Local $bF2Now = _IsPressed("71")
     Local $bF3Now = _IsPressed("72")
     Local $bF4Now = _IsPressed("73")
+    Local $bBNow = _IsPressed("42")
     Local $bEnterNow = _IsPressed("0D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
@@ -4646,6 +4660,10 @@ Func Input_Handle()
     If $bF3Now And Not $bF3Down Then
         Skills_DebugChangeRandomHandPage(1)
         Render_InvalidateHudCache()
+    EndIf
+    ; B = declenche manuellement un passage de bus dans la rue (issue #309).
+    If $bBNow And Not $bBDown And Scene_IsSchool() Then
+        Bus_TriggerManualPass()
     EndIf
 
     If $bCtrlNow Then
@@ -4770,6 +4788,7 @@ Func Input_Handle()
     $bF2Down = $bF2Now
     $bF3Down = $bF3Now
     $bF4Down = $bF4Now
+    $bBDown = $bBNow
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
@@ -5768,6 +5787,7 @@ Func Game_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
 
     If Scene_IsSchool() Then
+        Bus_Update()
         Student_UpdateLossIcons()
         Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
@@ -7625,6 +7645,9 @@ Func Render_DrawScene()
     Render_DrawShockwaves()
 
     If Scene_IsSchool() Then
+        ; Bus d'ambiance dans la rue (issue #309) : dessine par-dessus le decor
+        ; exterieur fige (donc devant l'abri), avant les entites de la classe.
+        Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_Begin($PERF_SECTION_CLASSROOM)
         Render_DrawDepthSortedClassroom()
         Perf_End($PERF_SECTION_CLASSROOM)
