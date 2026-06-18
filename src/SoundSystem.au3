@@ -38,6 +38,11 @@ Global $g_aSoundSfxPaths[0]
 Global $g_aSoundSfxAliases[0]
 Global $g_iSoundSfxCounter = 0
 
+; SFX joue en boucle (ex. brassage de la roulette). Comme la musique, MCI ne
+; boucle pas le fichier nativement : Sound_Update le relance des qu'il s'arrete.
+Global $g_sSoundLoopSfxAlias = ""
+Global $g_hSoundLoopSfxTimer = 0
+
 ; --- Volume ------------------------------------------------------------------
 ; Volume par type de son, en pourcentage par paliers (0 / 50 / 100). Applique
 ; via MCI "setaudio <alias> volume to <0-1000>", separement musique et SFX :
@@ -168,6 +173,7 @@ EndFunc
 ; Boucle de la musique : a appeler chaque frame. MCI ne boucle pas le mp3
 ; nativement, donc on relance la piste des qu'elle s'arrete.
 Func Sound_Update()
+    _Sound_UpdateLoopSfx()
     If $g_sSoundMusicAlias = "" Then Return
     If TimerDiff($g_hSoundMusicPlayTimer) < $SOUND_LOOP_GUARD_MS Then Return
 
@@ -202,6 +208,38 @@ Func Sound_PlaySfx($sRelPath)
     _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
     _Sound_Mci("seek " & $sAlias & " to start")
     _Sound_Mci("play " & $sAlias)
+EndFunc
+
+; Joue un SFX en boucle (un seul a la fois). Relance par Sound_Update a la fin.
+Func Sound_PlaySfxLoop($sRelPath)
+    If Not $g_bSoundInitialized Then Return
+    Local $sAlias = _Sound_GetSfxAlias($sRelPath)
+    If $sAlias = "" Then Return
+    $g_sSoundLoopSfxAlias = $sAlias
+    _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
+    _Sound_Mci("seek " & $sAlias & " to start")
+    _Sound_Mci("play " & $sAlias)
+    $g_hSoundLoopSfxTimer = TimerInit()
+EndFunc
+
+; Arrete le SFX en boucle en cours (no-op si aucun).
+Func Sound_StopSfxLoop()
+    If $g_sSoundLoopSfxAlias <> "" Then _Sound_Mci("stop " & $g_sSoundLoopSfxAlias)
+    $g_sSoundLoopSfxAlias = ""
+EndFunc
+
+; Relance le SFX en boucle des qu'il s'arrete (meme principe que la musique).
+Func _Sound_UpdateLoopSfx()
+    If $g_sSoundLoopSfxAlias = "" Then Return
+    If TimerDiff($g_hSoundLoopSfxTimer) < $SOUND_LOOP_GUARD_MS Then Return
+
+    Local $sMode = _Sound_Mci("status " & $g_sSoundLoopSfxAlias & " mode", True)
+    If @error Then Return
+    If StringStripWS($sMode, 3) = "stopped" Then
+        _Sound_Mci("seek " & $g_sSoundLoopSfxAlias & " to start")
+        _Sound_Mci("play " & $g_sSoundLoopSfxAlias)
+        $g_hSoundLoopSfxTimer = TimerInit()
+    EndIf
 EndFunc
 
 Func _Sound_GetSfxAlias($sRelPath)

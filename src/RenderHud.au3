@@ -37,6 +37,7 @@ Func Render_DrawHud()
     Render_DrawHudHoverGlowOverlay($iHudY)
     SkillsUi_DrawHudDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawHudItemDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+    Render_DrawSkillRouletteOverlay($iHudY)
 EndFunc
 
 ; Redessine le slot survole COMPLET (glow puis icone) par-dessus le HUD cache, pour
@@ -493,6 +494,12 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
 EndFunc
 
 Func Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $iSlotIndex, $iDrawIndex, $iLiftPx = 0)
+    ; Roue animee par la roulette : son icone est dessinee par l'overlay
+    ; (Render_DrawSkillRouletteOverlay), on laisse le slot vide ici (issue #325).
+    If SkillRoulette_IsReelAnimated($iDrawIndex) Then
+        Return
+    EndIf
+
     Local $iAsset = Hud_GetSlotAsset($HUD_SLOT_SKILL, $iSlotIndex)
     If $iAsset < 0 Then
         Return

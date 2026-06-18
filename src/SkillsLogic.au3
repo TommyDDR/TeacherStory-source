@@ -38,6 +38,9 @@ Global $g_aSkillsCachedOffClassSkills[0]
 Global $g_iSkillsCachedHudAddSkill = -1
 Global $g_iSkillsPendingAssistantSlot = -1
 Global $g_iProfSkillTempBonus = 0
+; Tirage de la main bloque tant que la cinematique d'arrivee en classe joue : la
+; main n'est tiree (et animee en roulette) qu'a la fin de l'entree (issue #325).
+Global $g_bSkillsRollPendingArrival = False
 Global Const $SKILLS_DEBUG_RANDOM_HAND_PAGE_SIZE = 10
 Global $g_bSkillsDebugRandomHandEnabled = False
 Global $g_iSkillsDebugRandomHandPage = 0
@@ -190,7 +193,33 @@ Func Skills_CanUseSkillNow($iSkillId)
     Return ($iValidation = $SKILL_VALIDATE_OK Or $iValidation = $SKILL_VALIDATE_TARGET)
 EndFunc
 
+; Vrai tant que le tirage doit attendre la fin de la cinematique d'arrivee.
+Func Skills_IsTurnHandRollBlocked()
+    Return $g_bSkillsRollPendingArrival
+EndFunc
+
+; Entree en classe : vide la main et bloque tout tirage jusqu'a la fin de
+; l'animation d'entree (les slots restent vides pendant la cinematique).
+Func Skills_BeginArrivalRollDefer()
+    $g_bSkillsRollPendingArrival = True
+    For $i = 0 To UBound($g_aProfTurnSkills) - 1
+        $g_aProfTurnSkills[$i] = -1
+    Next
+    $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+    Skills_InvalidateVisibilityCache()
+EndFunc
+
+; Fin de la cinematique d'arrivee : leve le blocage (le tirage + la roulette
+; sont declenches juste apres par l'appelant via Skills_RollTurnHand).
+Func Skills_EndArrivalRollDefer()
+    $g_bSkillsRollPendingArrival = False
+EndFunc
+
 Func Skills_RollTurnHand()
+    If Skills_IsTurnHandRollBlocked() Then
+        Return
+    EndIf
+
     Local $aAvailableSkillIds[0]
     Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aAvailableSkillIds, True)
 
@@ -223,6 +252,9 @@ Func Skills_RollTurnHand()
 
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     Hud_ValidateSelection()
+
+    ; Animation de roulette sur la main fraichement tiree (no-op hors ecole).
+    SkillRoulette_Start()
 EndFunc
 
 Func Skills_EnsureTurnHand()
@@ -566,6 +598,11 @@ Func Skills_GetHudAddSlotSkillId()
     Skills_RefreshVisibilityCache()
 
     If Not Scene_IsSchool() Then
+        Return -1
+    EndIf
+    ; Pendant la cinematique d'arrivee en cours, le bouton "plus d'actions" est
+    ; cache au meme titre que la main (issue #325).
+    If Skills_IsTurnHandRollBlocked() Then
         Return -1
     EndIf
     If Skills_HasTemporaryTurnHandBonus() Then
@@ -2723,6 +2760,10 @@ Func Skills_HandleMoreChoicesAction()
     $g_iProfSkillTempBonus += $iAddedCount
     Skills_InvalidateVisibilityCache()
     Hud_ValidateSelection()
+
+    ; Roulette uniquement sur les actions supplementaires qui viennent d'apparaitre
+    ; (les dernieres roues visibles), les actions deja en place restent affichees.
+    SkillRoulette_StartRange(Hud_GetVisibleSkillCount() - $iAddedCount, $iAddedCount)
     Return True
 EndFunc
 

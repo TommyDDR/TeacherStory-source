@@ -994,6 +994,8 @@ Global $g_bTeacherTwinoidDamageActionUsed = False
 Global $g_iTeacherTwinoidUsedActions = 0
 Global $g_bTeacherSickLeaveAction = False
 Global $g_aHudGrayAssets[$ASSET_MAX]
+; Cache des icones de skills floutees pour l'animation de roulette (issue #325).
+Global $g_aSkillRouletteBlur[$ASSET_MAX]
 Global $g_aSelectableWorldGlowAssets[$ASSET_MAX]
 Global $g_aSelectedWorldGlowAssets[$ASSET_MAX]
 Global $g_hHudGlowSoftBitmap = 0
@@ -1118,6 +1120,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
+#include "SkillRoulette.au3"
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
 #include "NodeEditor.au3"
@@ -1897,6 +1900,9 @@ Func Scene_SetActiveScene($iSceneType)
     Render_InvalidateAllCaches()
     If $iSceneType = $SCENE_TYPE_SCHOOL Then
         Bus_ResetForCourse()
+        ; Le tirage de la main est differe jusqu'a la fin de la cinematique
+        ; d'arrivee (issue #325) : les slots restent vides pendant l'entree.
+        Skills_BeginArrivalRollDefer()
         School_StartArrivalCutscene()
     EndIf
 EndFunc
@@ -2308,6 +2314,10 @@ Func Render_DisposeHudEffectCaches()
         If $g_aSelectedWorldGlowAssets[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aSelectedWorldGlowAssets[$i])
             $g_aSelectedWorldGlowAssets[$i] = 0
+        EndIf
+        If $g_aSkillRouletteBlur[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aSkillRouletteBlur[$i])
+            $g_aSkillRouletteBlur[$i] = 0
         EndIf
     Next
     If $g_hHudGlowSoftBitmap <> 0 Then
@@ -5809,6 +5819,7 @@ Func Game_Update()
     Particles_Update()
     Shockwaves_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
+    SkillRoulette_Update()
 
     If Scene_IsSchool() Then
         Bus_Update()
@@ -8081,7 +8092,8 @@ EndFunc
 
 Func Hud_AreInteractionsLocked()
     Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
-            ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE))
+            ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsActive() Or _
+            $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE)
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)

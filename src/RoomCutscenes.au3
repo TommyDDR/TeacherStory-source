@@ -636,4 +636,8 @@ Func School_OnArrivalCutsceneEnd()
     $g_bSchoolIntroDoorOpen = False
     Render_InvalidateAllCaches()
     Teacher_StopSpecialAnimation()
+    ; Maintenant seulement, on tire la main : Skills_RollTurnHand lance la
+    ; roulette dans la foulee (issue #325).
+    Skills_EndArrivalRollDefer()
+    Skills_RollTurnHand()
 EndFunc
