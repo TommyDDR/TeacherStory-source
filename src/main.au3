@@ -760,6 +760,9 @@ Global Enum _
     $ASSET_WWW_MENU, _
     $ASSET_WWW_GREEN_TICK_BIG, _
     $ASSET_WWW_ICON_NEW, _
+    $ASSET_WWW_VOL_0, _
+    $ASSET_WWW_VOL_1, _
+    $ASSET_WWW_VOL_2, _
     $ASSET_BUS, _
     $ASSET_BUS_ROUES, _
     $ASSET_BUS_OMBRE, _
@@ -2702,6 +2705,10 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_MENU] = Render_LoadImage("assets/images/www/menu.png")
     $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] = Render_LoadImage("assets/images/www/green_tick_big.png")
     $g_aAssets[$ASSET_WWW_ICON_NEW] = Render_LoadImage("assets/images/www/new.png")
+    ; Icones de volume (0 % / 50 % / 100 %) des boutons Musique / Sons (issue #323).
+    For $i = 0 To 2
+        $g_aAssets[$ASSET_WWW_VOL_0 + $i] = Render_LoadImage("assets/images/www/vol" & $i & ".png")
+    Next
     $g_hRoomMaskImage = Render_LoadImage("assets/images/classroom/mask.png")
 EndFunc
 
@@ -4849,6 +4856,14 @@ Func Input_Handle()
             If $bLeftPressed Then
                 ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Boutons de volume Musique / Sons (issue #323) : visibles uniquement sur
+        ; la vue de jeu normale (pas pendant le choix de mission). Traites avant
+        ; le clic scene car ils surplombent le coin bas-droit de la zone de jeu.
+        If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_HandleVolumeButtonsClick($iUiMouseX, $iUiMouseY) Then
             $bEnterDown = $bEnterNow
             Return
         EndIf
@@ -7467,6 +7482,9 @@ Func Render_Frame()
     EndIf
     Perf_End($PERF_SECTION_OUTUI)
     RenderOutGameUi_DrawGameView()
+    ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
+    ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
+    RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawFpsWatchdog()
     $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
     Perf_Begin($PERF_SECTION_PRESENT)

@@ -694,6 +694,36 @@ Func Save_Quote($vValue)
     Return "'" & StringReplace(String($vValue), "'", "''") & "'"
 EndFunc
 
+; Lit un reglage applicatif global (table app_settings). Retourne $sDefault si
+; la cle est absente ou la base indisponible.
+Func Save_GetSetting($sKey, $sDefault = "")
+    If $g_hSaveDb = 0 Then
+        Return $sDefault
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT value FROM app_settings WHERE key = " & Save_Quote($sKey), $hQuery) <> $SQLITE_OK Then
+        Return $sDefault
+    EndIf
+
+    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    _SQLite_QueryFinalize($hQuery)
+    If $iFetch <> $SQLITE_OK Then
+        Return $sDefault
+    EndIf
+    Return $aRow[0]
+EndFunc
+
+; Ecrit (cree ou remplace) un reglage applicatif global.
+Func Save_SetSetting($sKey, $sValue)
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+    _SQLite_Exec($g_hSaveDb, "INSERT OR REPLACE INTO app_settings (key, value) VALUES (" & _
+            Save_Quote($sKey) & ", " & Save_Quote($sValue) & ")")
+EndFunc
+
 Func Save_JoinIntList(ByRef $aValues)
     Local $sValue = ""
     For $i = 0 To UBound($aValues) - 1

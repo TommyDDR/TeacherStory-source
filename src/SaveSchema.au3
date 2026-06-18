@@ -173,6 +173,12 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS encountered_characters (" & _
             "character_id INTEGER PRIMARY KEY)")
 
+    ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
+    ; sauvegarde : volume musique / SFX, etc. (issue #323).
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS app_settings (" & _
+            "key TEXT PRIMARY KEY, " & _
+            "value TEXT NOT NULL)")
+
     Save_EnsureBasicDatas()
 EndFunc
 

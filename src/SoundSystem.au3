@@ -38,6 +38,16 @@ Global $g_aSoundSfxPaths[0]
 Global $g_aSoundSfxAliases[0]
 Global $g_iSoundSfxCounter = 0
 
+; --- Volume ------------------------------------------------------------------
+; Volume par type de son, en pourcentage par paliers (0 / 50 / 100). Applique
+; via MCI "setaudio <alias> volume to <0-1000>", separement musique et SFX :
+; chaque son a son propre alias, le gain est donc gere independamment par le
+; mixeur Windows. Persistes dans la table app_settings (cles ci-dessous).
+Global $g_iSoundMusicVolume = 100
+Global $g_iSoundSfxVolume = 100
+Global Const $SOUND_SETTING_MUSIC_VOLUME = "music_volume"
+Global Const $SOUND_SETTING_SFX_VOLUME = "sfx_volume"
+
 ; Garde anti-rebond : on ignore un "stopped" dans les premieres ms qui suivent
 ; un play, le temps que MCI bascule reellement le mode sur "playing".
 Global Const $SOUND_LOOP_GUARD_MS = 300
@@ -56,9 +66,12 @@ Func _Sound_Mci($sCommand, $bWantReturn = False)
 EndFunc
 
 ; Ouvre un fichier sous un alias MCI donne. Retourne True si succes.
-Func _Sound_OpenAlias($sFullPath, $sAlias)
+; $sType force le device MCI (ex. "mpegvideo"). Vide => MCI choisit selon
+; l'extension (.mp3 -> mpegvideo, .wav -> waveaudio).
+Func _Sound_OpenAlias($sFullPath, $sAlias, $sType = "")
     If Not FileExists($sFullPath) Then Return False
-    _Sound_Mci('open "' & $sFullPath & '" alias ' & $sAlias)
+    Local $sTypeClause = ($sType <> "" ? ' type ' & $sType : '')
+    _Sound_Mci('open "' & $sFullPath & '"' & $sTypeClause & ' alias ' & $sAlias)
     If @error Then Return False
     Return True
 EndFunc
@@ -74,6 +87,16 @@ Func Sound_Init()
     _Sound_PreloadMusic($SCENE_TYPE_STAFF_ROOM, "assets/sounds/music/StaffroomV0.4.mp3", "ts_music_staff")
     _Sound_PreloadMusic($SCENE_TYPE_HOME, "assets/sounds/music/apartmentV0.4.mp3", "ts_music_home")
     _Sound_PreloadMusic($SCENE_TYPE_SCHOOL, "assets/sounds/music/ClassroomV0.4.mp3", "ts_music_school")
+
+    _Sound_LoadVolumeSettings()
+EndFunc
+
+; Recharge les volumes persistes (defaut 100 % si base indisponible / absent).
+; A appeler une fois la base ouverte. Le volume sera reellement applique aux
+; pistes a leur prochaine lecture (Sound_PlayMusic / Sound_PlaySfx).
+Func _Sound_LoadVolumeSettings()
+    $g_iSoundMusicVolume = _Sound_NormalizeVolume(Save_GetSetting($SOUND_SETTING_MUSIC_VOLUME, 100))
+    $g_iSoundSfxVolume = _Sound_NormalizeVolume(Save_GetSetting($SOUND_SETTING_SFX_VOLUME, 100))
 EndFunc
 
 Func _Sound_PreloadMusic($iSceneType, $sRelPath, $sAlias)
@@ -111,6 +134,7 @@ Func Sound_PlayMusic($iSceneType)
     $g_sSoundMusicAlias = $sAlias
     $g_iSoundMusicSceneType = $iSceneType
     _Sound_Mci("seek " & $sAlias & " to start")
+    _Sound_ApplyMciVolume($sAlias, $g_iSoundMusicVolume)
     _Sound_Mci("play " & $sAlias)
     $g_hSoundMusicPlayTimer = TimerInit()
 EndFunc
@@ -175,6 +199,7 @@ Func Sound_PlaySfx($sRelPath)
     If Not $g_bSoundInitialized Then Return
     Local $sAlias = _Sound_GetSfxAlias($sRelPath)
     If $sAlias = "" Then Return
+    _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
     _Sound_Mci("seek " & $sAlias & " to start")
     _Sound_Mci("play " & $sAlias)
 EndFunc
@@ -186,7 +211,10 @@ Func _Sound_GetSfxAlias($sRelPath)
 
     Local $sAlias = "ts_sfx_" & $g_iSoundSfxCounter
     $g_iSoundSfxCounter += 1
-    If Not _Sound_OpenAlias(Game_ProjectPath($sRelPath), $sAlias) Then Return ""
+    ; type mpegvideo (DirectShow) impose : le device waveaudio par defaut des .wav
+    ; ne supporte pas "setaudio volume", le reglage du volume SFX serait ignore
+    ; (issue #323). DirectShow joue les .wav et accepte le controle de volume.
+    If Not _Sound_OpenAlias(Game_ProjectPath($sRelPath), $sAlias, "mpegvideo") Then Return ""
 
     Local $iN = UBound($g_aSoundSfxPaths)
     ReDim $g_aSoundSfxPaths[$iN + 1]
@@ -194,4 +222,80 @@ Func _Sound_GetSfxAlias($sRelPath)
     $g_aSoundSfxPaths[$iN] = $sRelPath
     $g_aSoundSfxAliases[$iN] = $sAlias
     Return $sAlias
+EndFunc
+
+; ----------------------------------------------------------------------------
+;  Volume (musique / SFX, paliers 0 / 50 / 100)
+; ----------------------------------------------------------------------------
+; Applique un volume (pourcentage 0-100) a un alias MCI ouvert. MCI attend une
+; echelle 0-1000. Le reglage est persistant sur le device tant qu'il reste
+; ouvert : inutile de le reappliquer a chaque relecture d'une meme piste.
+Func _Sound_ApplyMciVolume($sAlias, $iPercent)
+    If $sAlias = "" Then Return
+    _Sound_Mci("setaudio " & $sAlias & " volume to " & (_Sound_NormalizeVolume($iPercent) * 10))
+EndFunc
+
+; Ramene une valeur quelconque au palier valide le plus proche (0 / 50 / 100).
+Func _Sound_NormalizeVolume($iValue)
+    Local $i = Int(Number($iValue))
+    If $i <= 25 Then Return 0
+    If $i <= 75 Then Return 50
+    Return 100
+EndFunc
+
+; Palier suivant dans le cycle 0 -> 50 -> 100 -> 0.
+Func _Sound_NextVolumeStep($iPercent)
+    Switch _Sound_NormalizeVolume($iPercent)
+        Case 0
+            Return 50
+        Case 50
+            Return 100
+        Case Else
+            Return 0
+    EndSwitch
+EndFunc
+
+Func Sound_GetMusicVolume()
+    Return $g_iSoundMusicVolume
+EndFunc
+
+Func Sound_GetSfxVolume()
+    Return $g_iSoundSfxVolume
+EndFunc
+
+; Index d'icone (0 = muet, 1 = 50 %, 2 = 100 %) pour un pourcentage de volume.
+Func Sound_GetVolumeIconIndex($iPercent)
+    Switch _Sound_NormalizeVolume($iPercent)
+        Case 0
+            Return 0
+        Case 50
+            Return 1
+        Case Else
+            Return 2
+    EndSwitch
+EndFunc
+
+; Regle le volume de la musique : applique a la piste en cours et persiste.
+Func Sound_SetMusicVolume($iPercent)
+    $g_iSoundMusicVolume = _Sound_NormalizeVolume($iPercent)
+    _Sound_ApplyMciVolume($g_sSoundMusicAlias, $g_iSoundMusicVolume)
+    Save_SetSetting($SOUND_SETTING_MUSIC_VOLUME, $g_iSoundMusicVolume)
+EndFunc
+
+; Regle le volume des SFX : applique a tous les effets deja ouverts (les futurs
+; le prennent au prochain play) et persiste.
+Func Sound_SetSfxVolume($iPercent)
+    $g_iSoundSfxVolume = _Sound_NormalizeVolume($iPercent)
+    For $i = 0 To UBound($g_aSoundSfxAliases) - 1
+        _Sound_ApplyMciVolume($g_aSoundSfxAliases[$i], $g_iSoundSfxVolume)
+    Next
+    Save_SetSetting($SOUND_SETTING_SFX_VOLUME, $g_iSoundSfxVolume)
+EndFunc
+
+Func Sound_CycleMusicVolume()
+    Sound_SetMusicVolume(_Sound_NextVolumeStep($g_iSoundMusicVolume))
+EndFunc
+
+Func Sound_CycleSfxVolume()
+    Sound_SetSfxVolume(_Sound_NextVolumeStep($g_iSoundSfxVolume))
 EndFunc

@@ -134,6 +134,10 @@ Global $g_iOutUiTopBarHoverIcon = -1
 ; car la position du groupe centre depend de la largeur du montant de budget.
 Global $g_aOutUiTopBarIconRects[$OUT_UI_TOPBAR_ICON_COUNT][4]
 Global $g_sOutUiDrawKey = ""
+; Hit-rects (x, y, w, h) des boutons de volume Musique / Sons (issue #323),
+; recalcules a chaque dessin de l'overlay (coordonnees logiques = celles du clic).
+Global $g_aOutUiVolumeMusicHit[4] = [0, 0, 0, 0]
+Global $g_aOutUiVolumeSfxHit[4] = [0, 0, 0, 0]
 
 Func RenderOutGameUi_UpdateLayout()
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
@@ -1695,13 +1699,91 @@ Func RenderOutGameUi_DrawFrame($hGraphics)
 EndFunc
 
 Func RenderOutGameUi_DrawBottomButtons($hGraphics)
-    Local $iY = 371
-    RenderOutGameUi_FillRect($hGraphics, 734, $iY, 60, 21, 0xFF085663)
-    RenderOutGameUi_DrawText($hGraphics, "Musique", 740, $iY + 4, 9, 0xFFFFFFFF, False, 48, 14)
-    RenderOutGameUi_FillRect($hGraphics, 798, $iY, 46, 21, 0xFF085663)
-    RenderOutGameUi_DrawText($hGraphics, "Sons", 808, $iY + 4, 9, 0xFFFFFFFF, False, 32, 14)
     RenderOutGameUi_FillRect($hGraphics, 815, 398, 35, 24, 0xFFFFD35B)
     RenderOutGameUi_DrawText($hGraphics, "Aide", 823, 405, 9, 0xFF258695, False, 28, 14)
+EndFunc
+
+; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu.
+; Dessines en overlay APRES le blit de la game view (issue #323), donc chaque
+; frame : l'icone reflete immediatement le volume courant, sans cache a invalider.
+Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
+    If $hGraphics = 0 Or Mission_ShouldChooseOffer() Then
+        Return
+    EndIf
+
+    Local $iGameRight = $OUT_UI_GAME_X + $GAME_VIEW_WIDTH
+    Local $iGameBottom = $OUT_UI_GAME_Y + $GAME_VIEW_HEIGHT
+    If $iGameBottom > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
+        $iGameBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    EndIf
+
+    Local $iMargin = 10
+    Local $iBtnH = 22
+    Local $iBtnGap = 8
+    Local $iBtnY = $iGameBottom + 3 * $iMargin
+    Local $iRightX = $iGameRight
+
+    ; Ordre visuel gauche -> droite : Musique, Sons. On part de la droite (Sons
+    ; colle au bord droit) et on chaine vers la gauche.
+    $iRightX = RenderOutGameUi_DrawVolumeButton($hGraphics, "Sons", Sound_GetSfxVolume(), _
+            $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeSfxHit)
+    $iRightX -= $iBtnGap
+    RenderOutGameUi_DrawVolumeButton($hGraphics, "Musique", Sound_GetMusicVolume(), _
+            $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeMusicHit)
+EndFunc
+
+; Dessine un bouton de volume aligne sur son bord DROIT ($iRightX). Remplit le
+; hit-rect (ByRef) et retourne le bord gauche du bouton (pour chainer a gauche).
+Func RenderOutGameUi_DrawVolumeButton($hGraphics, $sLabel, $iVolume, $iRightX, $iY, $iH, ByRef $aHit)
+    Local $iPadX = 8
+    Local $iIconSize = 16
+    Local $iTextIconGap = 5
+    Local $iTextSize = 9
+
+    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, False)
+    Local $iBtnW = $iPadX + $iTextW + $iTextIconGap + $iIconSize + $iPadX
+    Local $iX = $iRightX - $iBtnW
+
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iBtnW, $iH, 0xFF085663)
+    RenderOutGameUi_DrawText($hGraphics, $sLabel, $iX + $iPadX, $iY + Int(($iH - 14) / 2), _
+            $iTextSize, 0xFFFFFFFF, False, $iTextW + 6, 14)
+
+    Local $iIconAsset = $ASSET_WWW_VOL_0 + Sound_GetVolumeIconIndex($iVolume)
+    If $g_aAssets[$iIconAsset] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], _
+                $iX + $iPadX + $iTextW + $iTextIconGap, $iY + Int(($iH - $iIconSize) / 2), $iIconSize, $iIconSize)
+    EndIf
+
+    $aHit[0] = $iX
+    $aHit[1] = $iY
+    $aHit[2] = $iBtnW
+    $aHit[3] = $iH
+    Return $iX
+EndFunc
+
+; Clic sur un bouton de volume : cycle le palier (0 -> 50 -> 100 -> 0) du type
+; concerne et joue un SFX de retour (audible au nouveau volume pour « Sons »).
+; Retourne True si le clic est consomme.
+Func RenderOutGameUi_HandleVolumeButtonsClick($iMouseX, $iMouseY)
+    If RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeMusicHit) Then
+        Sound_CycleMusicVolume()
+        Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+        Return True
+    EndIf
+    If RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeSfxHit) Then
+        Sound_CycleSfxVolume()
+        Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+        Return True
+    EndIf
+    Return False
+EndFunc
+
+Func RenderOutGameUi_PointInVolumeRect($iX, $iY, ByRef $aRect)
+    If $aRect[2] <= 0 Or $aRect[3] <= 0 Then
+        Return False
+    EndIf
+    Return ($iX >= $aRect[0] And $iX < ($aRect[0] + $aRect[2]) And _
+            $iY >= $aRect[1] And $iY < ($aRect[1] + $aRect[3]))
 EndFunc
 
 Func RenderOutGameUi_ScreenToGamePoint($iScreenX, $iScreenY, ByRef $iGameX, ByRef $iGameY)
