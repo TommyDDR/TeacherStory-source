@@ -1328,3 +1328,15 @@ Func Render_GetVideoprojecteurScreenBoundsAt($iWorldX, $iWorldY, ByRef $iLeft, B
     $iRight = $iScreenX + $iWidth
     $iBottom = $iScreenY + $iHeight
 EndFunc
+
+Func Render_GetAquariumScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_ROOM_2_X] + 261)
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_ROOM_2_Y] + 48)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_AQUARIUM))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_AQUARIUM))
+
+    $iLeft = $iScreenX
+    $iTop = $iScreenY
+    $iRight = $iScreenX + $iWidth
+    $iBottom = $iScreenY + $iHeight
+EndFunc

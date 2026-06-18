@@ -5255,6 +5255,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    If Scene_HandleAquariumClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     Return False
 EndFunc
 
@@ -5387,6 +5391,25 @@ Func Scene_HandleVideoprojecteurClick($iMouseX, $iMouseY)
             Render_RebuildStaticScene()
             Return True
         EndIf
+    EndIf
+
+    Return False
+EndFunc
+
+Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
+    Local $iLeft = 0
+    Local $iTop = 0
+    Local $iRight = 0
+    Local $iBottom = 0
+
+    Render_GetAquariumScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    If $iRight <= $iLeft Or $iBottom <= $iTop Then
+        Return False
+    EndIf
+
+    If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+        Sound_PlaySfx("assets/sounds/sfx/38__SFX_fishTank.wav")
+        Return True
     EndIf
 
     Return False
