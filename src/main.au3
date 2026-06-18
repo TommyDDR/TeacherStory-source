@@ -861,6 +861,7 @@ Global Enum _
     $CHARACTER_DEF_MAX
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 Global $g_aStudentFirstNames[0]
+Global $g_aStudentFirstNameSexes[0] ; sexe associe a chaque prenom (meme ordre que $g_aStudentFirstNames)
 Global $g_aStudentLastNames[0]
 Global $g_bReferenceDataLoaded = False
 Global $g_aStudentTintLayers[0][3]
@@ -3859,8 +3860,44 @@ EndFunc
 Func Data_LoadStudentNames()
     If $g_hSaveDb = 0 Then Return
 
-    Data_LoadStudentNameTable("prenoms", $g_aStudentFirstNames)
+    Data_LoadStudentFirstNames()
     Data_LoadStudentNameTable("noms", $g_aStudentLastNames)
+EndFunc
+
+; Charge les prenoms ET leur sexe associe (table prenoms) dans deux tableaux
+; paralleles, afin que le sexe d'un eleve soit determine par son prenom.
+Func Data_LoadStudentFirstNames()
+    ReDim $g_aStudentFirstNames[0]
+    ReDim $g_aStudentFirstNameSexes[0]
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT name, sexe FROM prenoms ORDER BY id", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aStudentFirstNames[$iCount + 1]
+        ReDim $g_aStudentFirstNameSexes[$iCount + 1]
+        $g_aStudentFirstNames[$iCount] = String($aRow[0])
+        $g_aStudentFirstNameSexes[$iCount] = Int(Number($aRow[1]))
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+; Renvoie le sexe (0 = garcon, 1 = fille) associe a un prenom. Defaut garcon si
+; le prenom est introuvable (ne devrait pas arriver, les prenoms venant de la table).
+Func Data_GetSexForFirstName($sName)
+    For $i = 0 To UBound($g_aStudentFirstNames) - 1
+        If $g_aStudentFirstNames[$i] = $sName Then
+            Return Int($g_aStudentFirstNameSexes[$i])
+        EndIf
+    Next
+    Return $STUDENT_SEX_MALE
 EndFunc
 
 Func Data_LoadStudentNameTable($sTableName, ByRef $aNames)
@@ -4367,7 +4404,7 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
         $g_aStudents[$i][$STUDENT_SEATED] = True
         $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
-        $g_aStudents[$i][$STUDENT_SEX] = Random(0, 1, 1)
+        $g_aStudents[$i][$STUDENT_SEX] = Data_GetSexForFirstName($aFirstNamePool[$i])
         $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
         $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
         $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, 14, 1)
