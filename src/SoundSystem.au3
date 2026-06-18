@@ -121,6 +121,26 @@ Func Sound_StopMusic()
     $g_iSoundMusicSceneType = -1
 EndFunc
 
+; Met en pause la musique d'ambiance en cours (gele la position). No-op si
+; aucune musique ne tourne. L'etat MCI passe a "paused" (et non "stopped"),
+; donc Sound_Update ne la relance pas tant qu'on n'a pas repris la lecture.
+Func Sound_PauseMusic()
+    If Not $g_bSoundInitialized Then Return
+    If $g_sSoundMusicAlias = "" Then Return
+    _Sound_Mci("pause " & $g_sSoundMusicAlias)
+EndFunc
+
+; Reprend la musique d'ambiance mise en pause, depuis la position courante.
+; No-op si aucune musique n'est selectionnee.
+Func Sound_ResumeMusic()
+    If Not $g_bSoundInitialized Then Return
+    If $g_sSoundMusicAlias = "" Then Return
+    _Sound_Mci("resume " & $g_sSoundMusicAlias)
+    ; Rearme l'anti-rebond pour eviter que Sound_Update ne croie a une fin de
+    ; boucle dans les ms qui suivent la reprise.
+    $g_hSoundMusicPlayTimer = TimerInit()
+EndFunc
+
 ; Boucle de la musique : a appeler chaque frame. MCI ne boucle pas le mp3
 ; nativement, donc on relance la piste des qu'elle s'arrete.
 Func Sound_Update()

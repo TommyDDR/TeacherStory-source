@@ -311,12 +311,12 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[32] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+    Local $aTypes[33] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
             $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE, $TCS_TELEPORT, _
             $TCS_FLOAT_TEXT, $TCS_TAP_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
             $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
             $TCS_HOP, $TCS_SPRITE_OVERRIDE, $TCS_BEHIND_SPRITE, $TCS_SCENE_FADE, $TCS_OVERLAY, $TCS_CAMERA_JUMP, $TCS_CAMERA_TRAVEL, _
-            $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_END]
+            $TCS_HP_DELTA, $TCS_CALL, $TCS_SET_FLAG, $TCS_SOUND, $TCS_END]
     Local $iCurrent = Int($g_aCutsceneEditorSteps[$iIndex][0])
     Local $iIdx = 0
     For $i = 0 To UBound($aTypes) - 1
@@ -464,6 +464,8 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "CAMERA_JUMP"
         Case $TCS_CAMERA_TRAVEL
             Return "CAMERA_TRAVEL"
+        Case $TCS_SOUND
+            Return "SOUND"
     EndSwitch
     Return "?"
 EndFunc
@@ -525,6 +527,8 @@ Func CutsceneEditor_GetParamSlotCount($iType)
             Return 3   ; "direction" + "ms" + "rgb"
         Case $TCS_OVERLAY
             Return 4   ; "position" + "alpha%" + "rgb" + "ms"
+        Case $TCS_SOUND
+            Return 2   ; "action" (0=sfx/1=pause/2=resume) + "sfx" (chemin)
     EndSwitch
     Return 0
 EndFunc
@@ -928,6 +932,16 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 4
             EndIf
+        Case $TCS_SOUND
+            If $iSlot = 0 Then
+                $sName = "action" ; 0=sfx 1=pause 2=resume
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 1
+            ElseIf $iSlot = 1 Then
+                $sName = "sfx"
+                $iMode = $CE_EDIT_TEXT
+                $iCol = 2
+            EndIf
     EndSwitch
 EndFunc
 
@@ -1048,6 +1062,11 @@ Func CutsceneEditor_GetStepSummary($iIndex)
             Local $sPos = "sous HUD"
             If Int($g_aCutsceneEditorSteps[$iIndex][1]) <> 0 Then $sPos = "sur HUD"
             Return $sName & " " & $sPos & " a=" & Int($g_aCutsceneEditorSteps[$iIndex][2]) & "% 0x" & Hex(Int($g_aCutsceneEditorSteps[$iIndex][3]), 6) & " " & Int($g_aCutsceneEditorSteps[$iIndex][4]) & "ms"
+        Case $TCS_SOUND
+            Local $iSoundAction = Int($g_aCutsceneEditorSteps[$iIndex][1])
+            If $iSoundAction = $TCS_SOUND_MUSIC_PAUSE Then Return $sName & " music pause"
+            If $iSoundAction = $TCS_SOUND_MUSIC_RESUME Then Return $sName & " music resume"
+            Return $sName & " sfx '" & String($g_aCutsceneEditorSteps[$iIndex][2]) & "'"
     EndSwitch
     Return $sName
 EndFunc

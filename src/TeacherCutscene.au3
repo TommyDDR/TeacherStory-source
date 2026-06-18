@@ -42,11 +42,21 @@ Global Enum _
         $TCS_ANIM_ONCE, _
         $TCS_BEHIND_SPRITE, _
         $TCS_OVERLAY, _
-        $TCS_TAP_TEXT
+        $TCS_TAP_TEXT, _
+        $TCS_SOUND
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
         $TCS_FADE_IN
+
+; Actions du step $TCS_SOUND (col 1) :
+;   SFX           = joue un effet ponctuel (chemin relatif en col 2)
+;   MUSIC_PAUSE   = met en pause la musique d'ambiance
+;   MUSIC_RESUME  = reprend la musique d'ambiance
+Global Enum _
+        $TCS_SOUND_SFX = 0, _
+        $TCS_SOUND_MUSIC_PAUSE, _
+        $TCS_SOUND_MUSIC_RESUME
 
 ; Position du calque overlay ($TCS_OVERLAY) par rapport au HUD.
 Global Enum _
@@ -772,6 +782,21 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Local $iTapRepeat = Int($g_aTeacherCutsceneSteps[$iIdx][6])
             Local $iTapScatter = Int($g_aTeacherCutsceneSteps[$iIdx][7])
             Teacher_SpawnTapTextBurst($iTapNode, $iTapDx, $iTapDy, $sTapText, $iTapRgb, $iTapRepeat, $iTapScatter)
+
+        Case $TCS_SOUND
+            ; Pilotage du son depuis une cinematique. Instantane (retombe sur
+            ; Case Else dans TickStep). col 1 = action ($TCS_SOUND_*),
+            ; col 2 = chemin relatif du SFX (pour l'action SFX uniquement).
+            Local $iSoundAction = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Switch $iSoundAction
+                Case $TCS_SOUND_MUSIC_PAUSE
+                    Sound_PauseMusic()
+                Case $TCS_SOUND_MUSIC_RESUME
+                    Sound_ResumeMusic()
+                Case Else ; $TCS_SOUND_SFX
+                    Local $sSfxPath = String($g_aTeacherCutsceneSteps[$iIdx][2])
+                    If $sSfxPath <> "" Then Sound_PlaySfx($sSfxPath)
+            EndSwitch
     EndSwitch
 EndFunc
 

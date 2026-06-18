@@ -586,7 +586,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_FRAME] = 0
     TeacherCutscene_ForceSceneFadeOverlay(1.0, $GO_TO_BED_FADE_COLOR)
 
-    Local $aSteps[30][$TCS_COLS] = [ _
+    Local $aSteps[32][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $GO_TO_BED_FADE_COLOR, 0, 0], _
@@ -595,10 +595,12 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_ANIM, $JAMES_ANIM_TIE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/65__SFX_doorOpen.wav", 0, 0, 0], _
             [$TCS_WAIT, $iDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesInsideX, $iJamesInsideY, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/39__SFX_doorClose.wav", 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, 0, 0, 0], _
