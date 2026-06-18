@@ -31,6 +31,10 @@ Global $g_aSoundMusicAlias[3] = ["", "", ""]
 Global $g_iSoundMusicSceneType = -1     ; type de scene dont la musique tourne
 Global $g_sSoundMusicAlias = ""         ; alias de la piste en cours ("" = aucune)
 Global $g_hSoundMusicPlayTimer = 0      ; anti-rebond du detecteur de fin de boucle
+; Vrai quand un ecran-overlay hors scene (choix de mission, fin de mission, choix
+; de competence) masque la scene : la musique d'ambiance est alors mise en pause
+; et reprise a la fermeture de l'ecran (issue #329).
+Global $g_bSoundSceneBlocked = False
 
 ; --- SFX ---------------------------------------------------------------------
 ; Cache chemin -> alias, pour ne payer l'ouverture qu'une fois par effet.
@@ -188,10 +192,33 @@ EndFunc
 
 ; Synchronise la musique d'ambiance avec la scene active. A appeler chaque
 ; frame ; ne declenche un changement qu'au changement reel de scene.
-Func Sound_UpdateSceneMusic()
+;
+; $bBlocked : vrai quand un ecran-overlay hors scene (choix de mission, fin de
+; mission, choix de competence) est affiche. La musique est alors mise en pause
+; et reprise a la fermeture de l'ecran (issue #329). On agit uniquement sur les
+; transitions bloque <-> debloque : appeler Sound_ResumeMusic chaque frame
+; rearmerait l'anti-rebond et casserait la detection de fin de boucle.
+Func Sound_UpdateSceneMusic($bBlocked = False)
     If Not $g_bSoundInitialized Then Return
+
+    If $bBlocked Then
+        If Not $g_bSoundSceneBlocked Then
+            $g_bSoundSceneBlocked = True
+            Sound_PauseMusic()
+        EndIf
+        Return
+    EndIf
+
+    Local $bWasBlocked = $g_bSoundSceneBlocked
+    $g_bSoundSceneBlocked = False
+
     Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
-    If $iSceneType = $g_iSoundMusicSceneType Then Return
+    If $iSceneType = $g_iSoundMusicSceneType Then
+        ; Meme scene qu'avant le blocage : reprendre la piste a sa position.
+        If $bWasBlocked Then Sound_ResumeMusic()
+        Return
+    EndIf
+    ; Scene differente (ou aucune musique en cours) : (re)lancer la piste.
     Sound_PlayMusic($iSceneType)
 EndFunc
 

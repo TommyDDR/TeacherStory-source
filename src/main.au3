@@ -5792,6 +5792,17 @@ Func Teacher_UpdateHpChanges()
     EndIf
 EndFunc
 
+; Vrai quand un ecran-overlay masque la scene ecole / staff / home et doit donc
+; couper la musique d'ambiance (issue #329). Les cinematiques gerent leur propre
+; pause/reprise et ne sont pas listees ici ; l'ecran « Chez soi » reste la scene
+; HOME, sa musique continue.
+Func Game_IsMusicBlocked()
+    If Mission_ShouldChooseOffer() Then Return True ; ecran de choix de mission
+    If MissionEnd_IsActive() Then Return True       ; ecran de fin de mission
+    If SkillChoice_IsActive() Then Return True      ; ecran de choix de competence
+    Return False
+EndFunc
+
 Func Game_Update()
     $g_tEngine[$ENGINE_DELTA_MS] = TimerDiff($g_tEngine[$ENGINE_FRAME_TIMER])
     $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
@@ -5807,7 +5818,8 @@ Func Game_Update()
 
     ; Audio : la musique d'ambiance suit la scene active et boucle. Place avant
     ; le return « Chez soi » pour que la musique continue meme sur cet ecran fige.
-    Sound_UpdateSceneMusic()
+    ; Hors des ecrans ecole / staff / home, on met la musique en pause (issue #329).
+    Sound_UpdateSceneMusic(Game_IsMusicBlocked())
     Sound_Update()
 
     ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
