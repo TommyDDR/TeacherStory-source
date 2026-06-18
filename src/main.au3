@@ -1821,7 +1821,6 @@ Func Scene_SyncCameraWorldBounds()
 EndFunc
 
 Func Scene_SetActiveScene($iSceneType)
-    ConsoleWrite("plop" & @crlf)
     Local $iPreviousSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
@@ -5400,6 +5399,9 @@ Func Scene_AdjustProfHp($iDelta)
     If $iAppliedDelta <> 0 Then
         Teacher_AnimateHpChange($iAppliedDelta)
     EndIf
+    If $iAppliedDelta > 0 Then
+        Sound_PlaySfx("assets/sounds/sfx/69__SFX_heal01.wav")
+    EndIf
 EndFunc
 
 Func Teacher_ShowFloatingText($sText, $iRgb)
@@ -8039,6 +8041,13 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         Else
             $g_tScene[$SCENE_SELECTION_MODE] = 0
             Student_ClearActiveGlowSelection()
+        EndIf
+        ; SFX : un skill vient d'etre selectionne et attend sa cible.
+        If Skills_IsSelectedHudSkillAwaitingStudentTarget() _
+                Or Skills_IsSelectedHudActionSkillAwaitingStudentTarget() _
+                Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() _
+                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
+            Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
         EndIf
     EndIf
 

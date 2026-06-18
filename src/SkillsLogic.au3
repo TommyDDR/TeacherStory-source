@@ -637,7 +637,9 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
     EndIf
 
     If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Then
-        Return Skills_UseSkill($iSkillId, $iStudent)
+        Local $bOk = Skills_UseSkill($iSkillId, $iStudent)
+        If $bOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        Return $bOk
     EndIf
 
     If Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
@@ -646,7 +648,9 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
             Return Student_ToggleActiveGlowSelection($iStudent)
         EndIf
 
-        Return Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iStudent)
+        Local $bPairOk = Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iStudent)
+        If $bPairOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        Return $bPairOk
     EndIf
 
     Return False
@@ -730,7 +734,9 @@ Func Skills_UseSelectedHudSkillOnStudent($iStudent)
         Return False
     EndIf
 
-    Return Skills_UseSkill($iSkillId, $iStudent)
+    Local $bOk = Skills_UseSkill($iSkillId, $iStudent)
+    If $bOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    Return $bOk
 EndFunc
 
 Func Skills_TryUseHudSlot($iSlotIndex)

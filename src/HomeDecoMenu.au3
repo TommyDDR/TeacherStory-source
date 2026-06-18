@@ -445,6 +445,7 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
     If $iMouseX >= $iWhiteX And $iMouseX < $iWhiteX + $HOMEDECO_PICKER_CELL And _
             $iMouseY >= $iWhiteY And $iMouseY < $iWhiteY + $HOMEDECO_PICKER_CELL Then
         HomeDeco_ClearColor($g_iHomeDecoPickerCategory)
+        Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
         Return True
     EndIf
 
@@ -459,6 +460,7 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
             $iRow = $HOMEDECO_PICKER_ROWS - 1
         EndIf
         HomeDeco_SetColor($g_iHomeDecoPickerCategory, HomeDecoColorPicker_CellColor($iCol, $iRow))
+        Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
         Return True
     EndIf
 
@@ -561,6 +563,7 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
                 Else
                     $g_iHomeDecoPickerCategory = $iCat
                 EndIf
+                Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
             Else
                 ; Tout autre element de la liste ferme le nuancier.
                 $g_iHomeDecoPickerCategory = -1
@@ -569,6 +572,7 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
                 ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
                     HomeDeco_Cycle($g_aHomeDecoMenuRowCat[$iRow])
                 EndIf
+                Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
             EndIf
             Return True
         EndIf

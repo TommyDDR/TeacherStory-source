@@ -110,6 +110,7 @@ Func Bus_Update()
                 $g_fBusK = 0
                 $g_iBusPhase = $BUS_PHASE_STOPPED
                 $g_hBusWaitTimer = TimerInit()
+                Sound_PlaySfx("assets/sounds/sfx/87__SFX_busBrake.wav")
             EndIf
 
         Case $BUS_PHASE_STOPPED
