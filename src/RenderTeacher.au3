@@ -163,6 +163,9 @@ Func Render_DrawTeacherHpChanges()
             EndIf
         EndIf
         Local $iOutlineRgb = Render_DarkenRgb($iRgb, 0.55)
+        If $g_aTeacherHpChanges[$i][10] >= 0 Then
+            $iOutlineRgb = $g_aTeacherHpChanges[$i][10]
+        EndIf
 
         Local $iOutlineOffset = 1
         Local $iDrawY = Int($fY)

@@ -312,7 +312,9 @@ Global $SCHOOL_PATH_NODE_DOOR_EXT = 0
 Global $SCHOOL_PATH_NODE_JAMES_COULOIR = 0
 Global $SCHOOL_PATH_NODE_BONJOUR = 0
 
-Global Const $TEACHER_XP_CHANGE_COLOR = 0x5BD0FF
+Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
+Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
+Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
@@ -895,7 +897,7 @@ Global $g_aStudentBoredomShiftIcons[0][14]
 Global $g_aStudentGradeFloats[0][5]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_iMissionPendingEndCause = 0
-Global $g_aTeacherHpChanges[0][10]
+Global $g_aTeacherHpChanges[0][11]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
 ; vie restante (s), vie max (s), delai d'apparition restant (s),
 ; rgb contour (-1 = aucun), taille de police].
@@ -5429,7 +5431,7 @@ Func Scene_AdjustProfHp($iDelta)
     EndIf
 EndFunc
 
-Func Teacher_ShowFloatingText($sText, $iRgb)
+Func Teacher_ShowFloatingText($sText, $iRgb, $iOutlineRgb = -1)
     If $sText = "" Then
         Return
     EndIf
@@ -5441,7 +5443,7 @@ Func Teacher_ShowFloatingText($sText, $iRgb)
     EndIf
 
     Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][10]
+    ReDim $g_aTeacherHpChanges[$iBase + 1][11]
     $g_aTeacherHpChanges[$iBase][0] = $iStartX
     $g_aTeacherHpChanges[$iBase][1] = $iStartY
     $g_aTeacherHpChanges[$iBase][2] = 0
@@ -5452,6 +5454,7 @@ Func Teacher_ShowFloatingText($sText, $iRgb)
     $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset(8)
     $g_aTeacherHpChanges[$iBase][8] = $sText
     $g_aTeacherHpChanges[$iBase][9] = $iRgb
+    $g_aTeacherHpChanges[$iBase][10] = $iOutlineRgb
 EndFunc
 
 ; Sème un seul texte "tap" flottant a une position ecran donnee. $fDelaySeconds
@@ -5586,7 +5589,8 @@ Func Teacher_AnimateXpGain($iXpDelta)
         Return
     EndIf
 
-    Teacher_ShowFloatingText("+" & Int($iXpDelta) & "XP", $TEACHER_XP_CHANGE_COLOR)
+    Teacher_ShowFloatingText("+" & Int($iXpDelta) & "XP", $TEACHER_XP_CHANGE_COLOR, $TEACHER_XP_CHANGE_OUTLINE_COLOR)
+    Sound_PlaySfx($TEACHER_XP_GAIN_SFX)
 EndFunc
 
 Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True)
@@ -5740,7 +5744,7 @@ Func Teacher_AnimateHpChange($iDelta)
     EndIf
 
     Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][10]
+    ReDim $g_aTeacherHpChanges[$iBase + 1][11]
     $g_aTeacherHpChanges[$iBase][0] = $iStartX
     $g_aTeacherHpChanges[$iBase][1] = $iStartY
     $g_aTeacherHpChanges[$iBase][2] = Abs($iDelta)
@@ -5760,6 +5764,7 @@ Func Teacher_AnimateHpChange($iDelta)
         $g_aTeacherHpChanges[$iBase][8] = "-" & Abs($iDelta)
         $g_aTeacherHpChanges[$iBase][9] = 0xFF5C5C
     EndIf
+    $g_aTeacherHpChanges[$iBase][10] = -1
 EndFunc
 
 Func Teacher_UpdateHpChanges()
@@ -5774,7 +5779,7 @@ Func Teacher_UpdateHpChanges()
         $g_aTeacherHpChanges[$i][3] -= $fDeltaSeconds
         If $g_aTeacherHpChanges[$i][3] > 0 Then
             If $iWrite <> $i Then
-                For $j = 0 To 9
+                For $j = 0 To 10
                     $g_aTeacherHpChanges[$iWrite][$j] = $g_aTeacherHpChanges[$i][$j]
                 Next
             EndIf
@@ -5783,7 +5788,7 @@ Func Teacher_UpdateHpChanges()
     Next
 
     If $iWrite <> $iCount Then
-        ReDim $g_aTeacherHpChanges[$iWrite][10]
+        ReDim $g_aTeacherHpChanges[$iWrite][11]
     EndIf
 EndFunc
 
