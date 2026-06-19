@@ -4904,6 +4904,7 @@ Func Input_Handle()
         EndIf
 
         If MissionEnd_IsActive() Then
+            MissionEnd_UpdateXpHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
                 MissionEnd_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
@@ -7602,6 +7603,9 @@ Func Render_Frame()
         ; Ecran statique : pre-compose dans une couche en cache (blit SourceCopy)
         ; au lieu de re-tiler fond/papier et re-creer fonts/brushes a chaque frame.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_END, MissionEnd_BuildCacheKey(), True)
+        ; Popup d'experience au survol, dessinee hors cache par-dessus le bilan
+        ; (le calque est blit a chaque frame, le survol se rafraichit donc seul) (issue #349).
+        MissionEnd_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         RenderOutGameUi_DrawTopBarCached()
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]

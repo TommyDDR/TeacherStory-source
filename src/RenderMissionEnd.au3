@@ -258,6 +258,24 @@ Func MissionEnd_HandleClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
+; Survol de la barre d'XP sur l'ecran de bilan (phase BILAN uniquement : la phase
+; RECAP n'affiche pas le bloc Experience). Met a jour l'etat de survol partage
+; avec l'UI de jeu, qui pilote RenderOutGameUi_DrawXpPopup (issue #349).
+Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
+    If $g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
+        $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+    Else
+        $g_iOutUiHoveredXp = 0
+    EndIf
+EndFunc
+
+Func MissionEnd_DrawXpPopup($hGraphics)
+    If Not ($g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN) Then
+        Return
+    EndIf
+    RenderOutGameUi_DrawXpPopup($hGraphics)
+EndFunc
+
 Func MissionEnd_GetCharacterAsset()
     Switch Int($g_iMissionEndCause)
         Case $MISSION_END_CAUSE_GAMEOVER
@@ -575,7 +593,9 @@ EndFunc
 Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, "Expérience", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
-    RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY + 22, $iW, False)
+    ; Enregistre la zone de survol de la barre d'XP : permet d'afficher la popup
+    ; d'experience au survol sur l'ecran de bilan (issue #349).
+    RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY + 22, $iW, True)
 
     Local $iTotalXp = Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) + Int($g_iMissionEndPerfectXpBonus)
     Local $iLineY = $iY + 22 + 56
