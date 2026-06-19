@@ -642,9 +642,19 @@ Func Mission_GetRemainingRoundsText()
     Return "(reste " & $iRemaining & " cours)"
 EndFunc
 
+; XP appliquee a James a la fin de la mission (et affichee dans l'encadre de
+; mission) : 100% si l'objectif est atteint dans le nombre de cours prevus
+; (MISSION_MAX_ROUNDS), 50% au-dela (heures sup).
+; Un cours ecoule = scene cours + rest qui suit ; MISSION_COURSES_ELAPSED n'est
+; incremente qu'a la sortie de l'ecole. Pendant le bilan, en classe, le cours
+; qui vient de se terminer n'est donc pas encore compte : on l'ajoute. Une fois
+; en pause (validation depuis le hub), il l'est deja.
 Func Mission_GetCurrentXpReward()
-    Mission_UpdateCurrentRoundFromScene()
-    If Int($g_tMission[$MISSION_CURRENT_ROUND]) > Int($g_tMission[$MISSION_MAX_ROUNDS]) Then
+    Local $iCoursesTaken = Int($g_tMission[$MISSION_COURSES_ELAPSED])
+    If Scene_IsSchool() Then
+        $iCoursesTaken += 1
+    EndIf
+    If $iCoursesTaken > Int($g_tMission[$MISSION_MAX_ROUNDS]) Then
         Return Int(Int($g_tMission[$MISSION_XP_REWARD]) / 2)
     EndIf
     Return Int($g_tMission[$MISSION_XP_REWARD])

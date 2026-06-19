@@ -94,6 +94,13 @@ Func MissionEnd_TriggerObjectiveValidatedFromHub()
     $g_iMissionEndPerfectXpBonus = 0
     $g_iMissionEndPerfectCoinBonus = 0
 
+    ; Objectif valide depuis le hub : on credite l'XP de mission a James, comme
+    ; le fait MissionEnd_ApplyRewards pour la validation en fin de cours (ici en
+    ; pause, le dernier cours est deja compte dans MISSION_COURSES_ELAPSED ; cf.
+    ; Mission_GetCurrentXpReward). Une seule fois : ce trigger n'est appele qu'a
+    ; la validation, pas au rechargement (MissionEnd_RestoreFromState).
+    Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_VICTORY_TIMEOUT
     Save_PersistMissionEndCause()
 
@@ -143,6 +150,16 @@ Func MissionEnd_ApplyRewards($iCause)
     Else
         $g_iMissionEndPerfectXpBonus = 0
         $g_iMissionEndPerfectCoinBonus = 0
+    EndIf
+
+    ; Objectif atteint a ce bilan : la mission va etre validee. On credite des
+    ; maintenant l'XP de la mission a James (100% dans les temps, 50% au-dela ;
+    ; cf. Mission_GetCurrentXpReward). Comme le bonus de victoire parfaite, c'est
+    ; fait ici pour que d'eventuelles montees de niveau soient drainees par le
+    ; bloc SkillChoice_HasPending de MissionEnd_Continue, et une seule fois :
+    ; MissionEnd_RestoreFromState ne repasse pas par ici au rechargement.
+    If Mission_IsObjectiveReached() Then
+        Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
     EndIf
 EndFunc
 
