@@ -7571,6 +7571,13 @@ EndFunc
 Func Render_Frame()
     RenderOutGameUi_UpdateLayout()
     Local Static $bLastFpsWatchdogActive = False
+    ; Les ecrans plein ecran (chez soi, choix de skill, bilan) recouvrent toute
+    ; l'UI hors-jeu sans toucher sa cle de cache : on l'invalide tant qu'ils sont
+    ; affiches pour forcer un redraw complet au retour dans la scene (sinon seule
+    ; la zone de jeu est redessinee et l'overlay reste visible) (issue #347).
+    If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Then
+        RenderOutGameUi_RequestRedraw()
+    EndIf
     If ChezSoi_IsActive() Then
         ; Ecran statique : home read-only + liste des deblocages (issue #249).
         ; Le bandeau est dessine dans la page defilante par ChezSoi_Render.

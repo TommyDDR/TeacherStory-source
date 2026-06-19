@@ -150,6 +150,15 @@ Func RenderOutGameUi_ShouldRedraw()
     Return (RenderOutGameUi_BuildCacheKey() <> $g_sOutUiDrawKey)
 EndFunc
 
+; Force un redessin complet de l'UI hors-jeu au prochain frame normal.
+; A appeler quand un overlay plein ecran (choix de skill, bilan, chez soi)
+; a recouvert l'ecran : sa cle de cache n'inclut pas l'etat overlay, donc sans
+; cette invalidation le retour dans la meme scene ne redessine que la zone de
+; jeu et laisse l'overlay visible par-dessous.
+Func RenderOutGameUi_RequestRedraw()
+    $g_sOutUiDrawKey = ""
+EndFunc
+
 Func RenderOutGameUi_ClearGameViewRect()
     Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
     If $hGraphics = 0 Then
