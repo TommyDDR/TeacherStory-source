@@ -489,14 +489,30 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Return $aSteps
 EndFunc
 
-Func Home_StartGoToBedCutscene()
+Func Home_StartGoToBedCutscene($bNewMission = False)
     Local $aSteps = Home_BuildGoToBedCutscene()
-    TeacherCutscene_Start($aSteps, "Home_OnGoToBedEnd")
+    Local $sCallback = "Home_OnGoToBedEnd"
+    If $bNewMission Then
+        $sCallback = "Home_OnGoToBedNewMissionEnd"
+    EndIf
+    TeacherCutscene_Start($aSteps, $sCallback)
 EndFunc
 
 Func Home_OnGoToBedEnd()
     Teacher_StopSpecialAnimation()
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+EndFunc
+
+; Fin de la cinematique « aller au lit » declenchee par « Nouvelle mission » :
+; on reste dans le home (pas de transition de scene), on efface le fondu au noir
+; laisse par la cinematique, puis on genere un nouveau pool d'offres et on ouvre
+; l'ecran de choix de mission.
+Func Home_OnGoToBedNewMissionEnd()
+    Teacher_StopSpecialAnimation()
+    TeacherCutscene_ForceSceneFadeOverlay(0, $GO_TO_BED_FADE_COLOR)
+    Mission_GenerateDefaultOffers()
+    Save_SaveMissionOffers()
+    Render_InvalidateAllCaches()
 EndFunc
 
 ; Cinematique "Se lever !" depuis l'arret maladie (game over) : James bondit

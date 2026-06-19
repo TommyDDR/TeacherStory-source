@@ -6355,12 +6355,10 @@ Func Teacher_StartGoToClassAction()
             Return False
         EndIf
         ; Hub post-mission (mission validee) : le bouton « Nouvelle mission »
-        ; genere un nouveau pool d'offres et ouvre l'ecran de choix de mission.
+        ; joue la meme cinematique « aller au lit » que « Aller en cours »,
+        ; puis ouvre l'ecran de choix de mission a la fin du fondu.
         If Not Mission_HasActive() Then
-            Mission_GenerateDefaultOffers()
-            Save_SaveMissionOffers()
-            Render_InvalidateAllCaches()
-            Return True
+            Return Teacher_StartGoToBedAction(True)
         EndIf
         ; Level-up en inter-cours : le choix de skill s'intercale avant le
         ; depart en cours ; cette action est rappelee une fois le choix fait.
@@ -6396,7 +6394,10 @@ Func Teacher_StartGoToClassAction()
     Return True
 EndFunc
 
-Func Teacher_StartGoToBedAction()
+; $bNewMission = True : hub post-mission, le bouton « Nouvelle mission » joue la
+; meme cinematique mais ouvre l'ecran de choix de mission a la fin (au lieu
+; d'enchainer sur le prochain cours).
+Func Teacher_StartGoToBedAction($bNewMission = False)
     If Teacher_HasSpecialAnimation() Then
         Return False
     EndIf
@@ -6412,7 +6413,7 @@ Func Teacher_StartGoToBedAction()
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
-    Home_StartGoToBedCutscene()
+    Home_StartGoToBedCutscene($bNewMission)
     Return True
 EndFunc
 
