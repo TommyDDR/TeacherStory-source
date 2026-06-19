@@ -27,6 +27,10 @@ Global Const $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
 Global Const $OUT_UI_TIMELINE_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
 Global Const $OUT_UI_TIMELINE_NAV_W = 32
 Global Const $OUT_UI_TIMELINE_H = 60
+; Decalage vertical applique a la zone de jeu (cadre + game view) quand aucune
+; mission n'est active (HOME post-mission) : la timeline etant cachee, on remonte
+; le cadre la ou elle se trouvait pour combler le trou laisse en haut de la feuille.
+Global Const $OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET = $OUT_UI_FRAME_Y - $OUT_UI_TIMELINE_Y
 Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
 Global Const $OUT_UI_BONUS_ICON_W = 20
 Global Const $OUT_UI_BONUS_BOX_H = 28
@@ -141,9 +145,16 @@ Global $g_aOutUiVolumeSfxHit[4] = [0, 0, 0, 0]
 
 Func RenderOutGameUi_UpdateLayout()
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
-    $g_tEngine[$ENGINE_GAME_VIEW_Y] = $OUT_UI_GAME_Y
+    $g_tEngine[$ENGINE_GAME_VIEW_Y] = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY()
     $g_tEngine[$ENGINE_GAME_VIEW_WIDTH] = $GAME_VIEW_WIDTH
     $g_tEngine[$ENGINE_GAME_VIEW_HEIGHT] = $GAME_VIEW_HEIGHT
+EndFunc
+
+; Decalage vertical de la zone de jeu : nul tant qu'une mission est active (la
+; timeline occupe le haut de la feuille), negatif en HOME post-mission pour
+; remonter le cadre et combler le trou laisse par la timeline cachee (issue #354).
+Func RenderOutGameUi_GetGameZoneOffsetY()
+    Return Mission_HasActive() ? 0 : -$OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET
 EndFunc
 
 Func RenderOutGameUi_ShouldRedraw()
@@ -298,7 +309,9 @@ Func RenderOutGameUi_BuildLayoutCacheKey()
 EndFunc
 
 Func RenderOutGameUi_BuildFixedCacheKey()
-    Return "fixed|" & RenderOutGameUi_BuildLayoutCacheKey()
+    ; Le cadre est dessine dans ce calque a un Y dependant de l'etat mission
+    ; active (decalage si la timeline est cachee) : la cle doit en tenir compte.
+    Return "fixed|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & (Mission_HasActive() ? 1 : 0)
 EndFunc
 
 Func RenderOutGameUi_BuildTopStatusCacheKey()
@@ -1700,10 +1713,11 @@ Func RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta)
 EndFunc
 
 Func RenderOutGameUi_DrawFrame($hGraphics)
+    Local $iFrameY = $OUT_UI_FRAME_Y + RenderOutGameUi_GetGameZoneOffsetY()
     If $g_aAssets[$ASSET_WWW_FRAME_2] <> 0 Then
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_FRAME_2, $OUT_UI_FRAME_X, $OUT_UI_FRAME_Y, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_FRAME_2, $OUT_UI_FRAME_X, $iFrameY, 1)
     Else
-        RenderOutGameUi_FillRect($hGraphics, $OUT_UI_FRAME_X, $OUT_UI_FRAME_Y, $OUT_UI_FRAME_W, $OUT_UI_FRAME_H, 0xFFFFD35B)
+        RenderOutGameUi_FillRect($hGraphics, $OUT_UI_FRAME_X, $iFrameY, $OUT_UI_FRAME_W, $OUT_UI_FRAME_H, 0xFFFFD35B)
     EndIf
 EndFunc
 
@@ -1721,7 +1735,7 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     EndIf
 
     Local $iGameRight = $OUT_UI_GAME_X + $GAME_VIEW_WIDTH
-    Local $iGameBottom = $OUT_UI_GAME_Y + $GAME_VIEW_HEIGHT
+    Local $iGameBottom = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY() + $GAME_VIEW_HEIGHT
     If $iGameBottom > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
         $iGameBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     EndIf
