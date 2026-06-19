@@ -230,6 +230,12 @@ EndFunc
 ; depuis le debut. L'alias est ouvert a la premiere demande puis memorise.
 Func Sound_PlaySfx($sRelPath)
     If Not $g_bSoundInitialized Then Return
+    ; Hors ecran de jeu (overlay choix/fin de mission, choix de competence), on ne
+    ; joue aucun SFX (issue #339). On interroge la condition en direct plutot que le
+    ; flag $g_bSoundSceneBlocked, rafraichi une seule fois par frame : un SFX one-shot
+    ; (ex. gain d'XP applique des MissionEnd_Trigger) part au moment meme de la
+    ; transition, avant que le flag de la frame ne soit a jour -> il fuirait.
+    If Game_IsMusicBlocked() Then Return
     Local $sAlias = _Sound_GetSfxAlias($sRelPath)
     If $sAlias = "" Then Return
     _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
@@ -240,6 +246,8 @@ EndFunc
 ; Joue un SFX en boucle (un seul a la fois). Relance par Sound_Update a la fin.
 Func Sound_PlaySfxLoop($sRelPath)
     If Not $g_bSoundInitialized Then Return
+    ; Idem Sound_PlaySfx : pas de SFX en boucle non plus hors ecran de jeu (issue #339).
+    If Game_IsMusicBlocked() Then Return
     Local $sAlias = _Sound_GetSfxAlias($sRelPath)
     If $sAlias = "" Then Return
     $g_sSoundLoopSfxAlias = $sAlias
