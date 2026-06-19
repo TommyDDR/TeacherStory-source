@@ -370,6 +370,23 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
     EndIf
 EndFunc
 
+; Ajustement brut de la note en mode debug (F1) : +/- delta, clampe 0-20, sans
+; flag insensible ni comptage GRADE_GAINED_IN_CLASS (pur outil debug, issue #343).
+Func Student_ApplyDebugGradeDelta($iStudent, $iDelta)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
+        Return False
+    EndIf
+
+    Local $iGrade = Number($g_aStudents[$iStudent][$STUDENT_GRADE]) + $iDelta
+    If $iGrade < 0 Then
+        $iGrade = 0
+    ElseIf $iGrade > 20 Then
+        $iGrade = 20
+    EndIf
+    $g_aStudents[$iStudent][$STUDENT_GRADE] = $iGrade
+    Return True
+EndFunc
+
 Func Student_ApplyCorrectCopiesGradeBonus()
     Local $iAppliedCount = 1
     For $i = 0 To UBound($g_aStudentsBeatenLastCourse) - 1

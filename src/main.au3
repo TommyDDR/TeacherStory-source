@@ -4961,10 +4961,18 @@ Func Input_Handle()
 
         If Not $bMouseInGameView Then
             If $bLeftPressed Then
-                RenderOutGameUi_HandleLeftClick($iUiMouseX, $iUiMouseY)
-                $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                ; Mode F1 : clic gauche sur la note d'un eleve (panneau gauche) = +1 (issue #343).
+                If RenderOutGameUi_HandleClassListGradeDebugClick($iUiMouseX, $iUiMouseY, 1) Then
+                    ; Ajustement de note en debug : on garde le detail eventuel ouvert.
+                Else
+                    RenderOutGameUi_HandleLeftClick($iUiMouseX, $iUiMouseY)
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                EndIf
             ElseIf $bRightPressed Then
-                If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+                ; Mode F1 : clic droit sur la note d'un eleve (panneau gauche) = -1 (issue #343).
+                If RenderOutGameUi_HandleClassListGradeDebugClick($iUiMouseX, $iUiMouseY, -1) Then
+                    ; Ajustement de note en debug : on n'ouvre pas le detail.
+                ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
                 Else
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1

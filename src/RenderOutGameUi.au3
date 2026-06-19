@@ -1827,6 +1827,21 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
+; Mode debug F1 : un clic sur la ligne d'un eleve dans le panneau de gauche
+; (liste de classe) ajuste sa note de +/- $iDelta (issue #343).
+Func RenderOutGameUi_HandleClassListGradeDebugClick($iMouseX, $iMouseY, $iDelta)
+    If Not Skills_IsDebugRandomHandEnabled() Then
+        Return False
+    EndIf
+
+    Local $iStudent = RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
+    If $iStudent < 0 Then
+        Return False
+    EndIf
+
+    Return Student_ApplyDebugGradeDelta($iStudent, $iDelta)
+EndFunc
+
 Func RenderOutGameUi_HandleTimelineNavClick($iMouseX, $iMouseY)
     Local $iY = $OUT_UI_TIMELINE_Y
     If $iMouseY < $iY Or $iMouseY >= ($iY + $OUT_UI_TIMELINE_H) Then
