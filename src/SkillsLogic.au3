@@ -428,7 +428,7 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
         Return $SKILL_VALIDATE_NOT_FOUND
     EndIf
 
-    If Not Skills_DebugCanUseRandomHandSkill($iSkillId) Then
+    If Not Skills_DebugCanUseRandomHandSkill($iSkillId) And Not Skills_DebugCanUseHudActionSkill($iSkillId) Then
         If Not Skills_IsUnlocked($iSkillId) Then
             $g_sSkillsLastError = "Skill verrouillee."
             Return $SKILL_VALIDATE_LOCKED
@@ -1035,8 +1035,11 @@ Func Skills_RefreshVisibilityCache()
 
     If Scene_IsSchool() Then
         Skills_RebuildSchoolVisibilityCache()
+        ; Les actions speciales (deplacer eleves, choisir un chouchou) restent
+        ; presentes meme en mode debug random hand (issue #356). Seul le bouton
+        ; "plus d'actions" (more_choices) demeure masque en debug.
+        Skills_CollectHudActionSkillIds($g_aSkillsCachedHudActions)
         If Not Skills_IsDebugRandomHandEnabled() Then
-            Skills_CollectHudActionSkillIds($g_aSkillsCachedHudActions)
             If Not Skills_HasTemporaryTurnHandBonus() Then
                 $g_iSkillsCachedHudAddSkill = Skills_FindMoreChoicesSkillId()
             EndIf
@@ -1283,6 +1286,17 @@ Func Skills_DebugCanUseRandomHandSkill($iSkillId)
     Local $aSkillIds[0]
     Skills_DebugCollectRandomHandSkillIds($aSkillIds)
     Return Skills_ContainsSkillId($aSkillIds, $iSkillId)
+EndFunc
+
+; En mode debug (F1), les actions speciales presentes dans la rangee d'actions
+; (deplacer eleves, choisir un chouchou, et l'action du chouchou deja choisi)
+; doivent etre utilisables librement, sans contrainte de cout/cooldown/verrou,
+; au meme titre que les skills du random hand (issue #356).
+Func Skills_DebugCanUseHudActionSkill($iSkillId)
+    If Not Skills_IsDebugRandomHandEnabled() Then
+        Return False
+    EndIf
+    Return Skills_ContainsSkillId($g_aSkillsCachedHudActions, $iSkillId)
 EndFunc
 
 Func Skills_FindMoreChoicesSkillId()
