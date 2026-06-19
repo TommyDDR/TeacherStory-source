@@ -315,6 +315,10 @@ Global $SCHOOL_PATH_NODE_BONJOUR = 0
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
 Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
+; Correction des copies : SFX joue a chaque note qui monte (synchro avec le
+; prenom) + SFX d'ecriture joue en boucle tant que James corrige.
+Global Const $TEACHER_CORRECT_GRADE_SFX = "assets/sounds/sfx/92__SFX_levelUp.wav"
+Global Const $TEACHER_CORRECT_WRITE_SFX_LOOP = "assets/sounds/sfx/40__SFX_write.wav"
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
@@ -906,6 +910,10 @@ Global $g_aTeacherTapTexts[0][9]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 Global $g_aStudentsBeatenLastCourse[0]
+; File d'application differee des bonus de note "correction des copies" : chaque
+; note monte (et joue le SFX levelUp) quand le prenom correspondant apparait.
+; [index eleve, delai restant avant application (s)].
+Global $g_aCorrectCopiesGradeQueue[0][2]
 Global Const $FOREIGN_ASSISTANT_MIN_HP = 4
 Global Const $FOREIGN_ASSISTANT_MAX_HP = 8
 Global Const $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR = 0xFFB7FF8E
@@ -5663,6 +5671,62 @@ Func Teacher_SpawnCorrectCopiesNames()
     Next
 EndFunc
 
+; Prepare la montee sequentielle des notes (correction des copies) : une note par
+; eleve recompense, appliquee avec le meme stagger que les prenoms flottants pour
+; rester synchronisee. Demarre aussi le SFX d'ecriture en boucle (coupe en fin de
+; correction par Room_OnCorrectEnd).
+Func Teacher_StartCorrectCopiesGrades()
+    ReDim $g_aCorrectCopiesGradeQueue[0][2]
+
+    Local $iCount = UBound($g_aStudentsBeatenLastCourse)
+    Local $iShown = 0
+    For $i = 0 To $iCount - 1
+        Local $iStudent = $g_aStudentsBeatenLastCourse[$i]
+        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+
+        Local $iBase = UBound($g_aCorrectCopiesGradeQueue)
+        ReDim $g_aCorrectCopiesGradeQueue[$iBase + 1][2]
+        $g_aCorrectCopiesGradeQueue[$iBase][0] = $iStudent
+        $g_aCorrectCopiesGradeQueue[$iBase][1] = ($iShown * $TEACHER_CORRECT_NAME_STAGGER_MS) / 1000
+        $iShown += 1
+    Next
+
+    If UBound($g_aCorrectCopiesGradeQueue) > 0 Then
+        Sound_PlaySfxLoop($TEACHER_CORRECT_WRITE_SFX_LOOP)
+    EndIf
+EndFunc
+
+; Applique chaque bonus de note quand son delai est ecoule (= apparition du prenom
+; correspondant), et joue le SFX levelUp a ce moment-la.
+Func Teacher_UpdateCorrectCopiesGrades()
+    Local $iCount = UBound($g_aCorrectCopiesGradeQueue)
+    If $iCount = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    Local $iWrite = 0
+    For $i = 0 To $iCount - 1
+        $g_aCorrectCopiesGradeQueue[$i][1] -= $fDeltaSeconds
+        If $g_aCorrectCopiesGradeQueue[$i][1] <= 0 Then
+            Student_ApplyGradeDelta(Int($g_aCorrectCopiesGradeQueue[$i][0]), $GRADE_BONUS_PER_CORRECTED_COPY)
+            Sound_PlaySfx($TEACHER_CORRECT_GRADE_SFX)
+        Else
+            If $iWrite <> $i Then
+                $g_aCorrectCopiesGradeQueue[$iWrite][0] = $g_aCorrectCopiesGradeQueue[$i][0]
+                $g_aCorrectCopiesGradeQueue[$iWrite][1] = $g_aCorrectCopiesGradeQueue[$i][1]
+            EndIf
+            $iWrite += 1
+        EndIf
+    Next
+
+    If $iWrite <> $iCount Then
+        ReDim $g_aCorrectCopiesGradeQueue[$iWrite][2]
+    EndIf
+EndFunc
+
 Func Teacher_AnimateGradeGain($fGradeDelta)
     If $fGradeDelta <= 0 Then
         Return
@@ -5920,6 +5984,7 @@ Func Game_Update()
     Hud_UpdateDisplayedResources()
     Teacher_UpdateHpChanges()
     Teacher_UpdateTapTexts()
+    Teacher_UpdateCorrectCopiesGrades()
     Particles_Update()
     Shockwaves_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()

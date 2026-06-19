@@ -25,7 +25,7 @@ Global $g_hRoomCutsceneCameraTimer = 0
 ;
 ; Les wrappers TCS_CALL (Room_RestEffect, Room_CorrectEffect, etc.)
 ; acceptent 4 arguments par defaut et delegent aux fonctions metier
-; existantes (Scene_AdjustProfHp, Student_ApplyCorrectCopiesGradeBonus,
+; existantes (Scene_AdjustProfHp, Teacher_StartCorrectCopiesGrades,
 ; Teacher_AddExperience...).
 ;
 ; PILL et SPONGE restent natives : leur rendu (anim frame-perfect,
@@ -247,12 +247,11 @@ Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0,
         $iNamesHoldMs = ($iNamesCount - 1) * $TEACHER_CORRECT_NAME_STAGGER_MS + $TCS_TAP_TEXT_LIFE_MS
     EndIf
 
-    Local $aSteps[10][$TCS_COLS] = [ _
+    Local $aSteps[9][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
-            [$TCS_WAIT, $TEACHER_CORRECT_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_CorrectEffect", 0, 0, 0, 0], _
             [$TCS_WAIT, $iNamesHoldMs, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
@@ -268,15 +267,20 @@ Func Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
 EndFunc
 
 Func Room_CorrectEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Student_ApplyCorrectCopiesGradeBonus()
-    ; Prenoms "Prenom +0.5" flottants au-dessus de James (un par eleve
-    ; recompense), en remplacement de l'ancien popup global "+0.5".
+    ; Les notes montent une par une, synchronisees avec l'apparition des prenoms
+    ; (meme stagger), chacune accompagnee du SFX levelUp ; le SFX d'ecriture tourne
+    ; en boucle pendant la correction. Prenoms "Prenom +0.5" flottants au-dessus de
+    ; James (un par eleve recompense), en remplacement de l'ancien popup global "+0.5".
+    Teacher_StartCorrectCopiesGrades()
     Teacher_SpawnCorrectCopiesNames()
 EndFunc
 
 Func Room_OnCorrectEnd()
     Scene_AdjustTurnElapsed(1)
     Teacher_StopSpecialAnimation()
+    ; Fin de la correction : on coupe le SFX d'ecriture en boucle (no-op si non
+    ; demarre). Les dernieres notes sont deja appliquees avant la fin de l'attente.
+    Sound_StopSfxLoop()
 
     ; Objectif de mission valide grace a la correction des copies (issue #271) :
     ; on bascule directement sur le recapitulatif de fin de mission, sans attendre

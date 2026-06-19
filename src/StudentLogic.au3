@@ -387,23 +387,6 @@ Func Student_ApplyDebugGradeDelta($iStudent, $iDelta)
     Return True
 EndFunc
 
-Func Student_ApplyCorrectCopiesGradeBonus()
-    Local $iAppliedCount = 1
-    For $i = 0 To UBound($g_aStudentsBeatenLastCourse) - 1
-        Local $iStudent = $g_aStudentsBeatenLastCourse[$i]
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-            ContinueLoop
-        EndIf
-
-        Student_ApplyGradeDelta($iStudent, $GRADE_BONUS_PER_CORRECTED_COPY)
-        $iAppliedCount += 1
-    Next
-
-    ; Le retour visuel est desormais porte par Teacher_SpawnCorrectCopiesNames
-    ; (un "Prenom +0.5" par eleve), declenche par la cinematique CORRECT.
-    Return $iAppliedCount
-EndFunc
-
 Func Student_UpdateLossIcons()
     Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
     If $fDeltaSeconds <= 0 Then
