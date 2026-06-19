@@ -1906,6 +1906,12 @@ Func Scene_SetActiveScene($iSceneType)
                 $g_tScene[$SCENE_TURN_ELAPSED] = $g_iSchoolTurnElapsedBeforeStaffRoom
             EndIf
             If $bNewCourse Then
+                ; Nouveau cours d'une meme mission : on remet a zero les compteurs
+                ; « gagne en cours » (XP du prof + evolution de note par eleve), sinon
+                ; ils tireraient du cours precedent (XP residuelle au bilan, tampon
+                ; vert d'evolution sur des eleves non travailles). Fait avant la
+                ; sauvegarde pour que le save reflete les compteurs remis a zero.
+                Mission_ResetInClassCounters()
                 Save_SaveGame()
             EndIf
     EndSwitch
