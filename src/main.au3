@@ -1863,7 +1863,11 @@ Func Scene_SetActiveScene($iSceneType)
             CourseAssistant_ResetRuntime()
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
             Student_CaptureBeatenLastCourse()
-            StaffRoom_EnsureChronoStarted()
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
+                StaffRoom_StartChrono() ; sortie de classe : reset complet, meme si deja actif
+            Else
+                StaffRoom_EnsureChronoStarted()
+            EndIf
             StaffRoom_EnsureAssistantOffers()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
@@ -1875,7 +1879,11 @@ Func Scene_SetActiveScene($iSceneType)
             CourseAssistant_ResetRuntime()
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
             Student_CaptureBeatenLastCourse()
-            StaffRoom_EnsureChronoStarted()
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
+                StaffRoom_StartChrono() ; sortie de classe : reset complet, meme si deja actif
+            Else
+                StaffRoom_EnsureChronoStarted()
+            EndIf
             StaffRoom_EnsureAssistantOffers()
             Scene_ApplyHomeLayout($g_tScene)
         Case Else
