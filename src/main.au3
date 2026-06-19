@@ -1019,6 +1019,9 @@ Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
 Global $g_hTeacherSpecialAnimTimer = 0
 Global $g_iTeacherSpecialTargetStudent = -1
 Global $g_bTeacherSpecialImpactTriggered = False
+; Garde one-shot du SFX joue au moment ou James lance le projectile (eponge /
+; pilule), distinct de l'impact : le jet sonne avant que l'effet ne touche.
+Global $g_bTeacherSpecialThrowSoundTriggered = False
 Global $g_hRoomPlanOutsideCacheBitmap = 0
 Global $g_hRoomPlanOutsideCacheGraphics = 0
 Global $g_iRoomPlanOutsideCacheCameraX = -100000
@@ -1843,6 +1846,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = 0
     $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = 0
     $g_tScene[$SCENE_PROF_RESTING] = False
@@ -6147,6 +6151,7 @@ Func Teacher_StartPillAnimation()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_PILL
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = False
     $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_TWINOID
@@ -6172,6 +6177,7 @@ Func Teacher_StartDrinkAnimation()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_DRINK
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = False
     $g_tScene[$SCENE_PROF_ANIM] = Teacher_GetDrinkAnimation()
@@ -6216,6 +6222,7 @@ Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     Room_StartRestCutscene($iSceneType, $iCouchNode)
     Return True
 EndFunc
@@ -6302,6 +6309,7 @@ Func Teacher_StartCorrectCopiesAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
     Return True
 EndFunc
@@ -6324,6 +6332,7 @@ Func Teacher_StartShareExperienceAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
     Return True
 EndFunc
@@ -6374,6 +6383,7 @@ Func Teacher_StartGoToClassAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     StaffRoom_StartGoToClassCutscene()
     Return True
 EndFunc
@@ -6393,6 +6403,7 @@ Func Teacher_StartGoToBedAction()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_GO_TO_CLASS
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     Home_StartGoToBedCutscene()
     Return True
 EndFunc
@@ -6487,6 +6498,7 @@ Func Teacher_StartSpongeAnimation($iStudent)
     $g_iTeacherSpecialTargetStudent = $iStudent
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = ($g_aStudents[$iStudent][$STUDENT_WORLD_X] < $g_tScene[$SCENE_PROF_X])
     $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FINGER
@@ -6515,6 +6527,7 @@ Func Teacher_StopSpecialAnimation()
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
     ScenePath_ClearCurrentPath()
     If $g_tScene[$SCENE_PROF_RESTING] Then
         Teacher_SetAnimation($JAMES_ANIM_RELAX)
@@ -7304,6 +7317,12 @@ Func Teacher_UpdateSpecialAnimation()
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_TWINOID
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
+            ; Jet de la pilule en l'air (depart du projectile) : whoosh court.
+            If Not $g_bTeacherSpecialThrowSoundTriggered And $iElapsedMs >= ($JAMES_PILL_ANIM_FRAME_MS * 2) Then
+                Sound_PlaySfx("assets/sounds/sfx/45__SFX_windShort.wav")
+                $g_bTeacherSpecialThrowSoundTriggered = True
+            EndIf
+
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
                 Local $iBurstX = 0
                 Local $iBurstY = 0
@@ -7311,6 +7330,7 @@ Func Teacher_UpdateSpecialAnimation()
                     Particles_SpawnBurst($iBurstX, $iBurstY, $JAMES_GLOW_COLOR_RGB)
                 EndIf
                 Shockwaves_SpawnPillGroundWave($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
+                Sound_PlaySfx("assets/sounds/sfx/103__SFX_explosion03.wav")
                 $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
                 $g_iTeacherTwinoidUsedActions = 0
                 $g_bTeacherSpecialImpactTriggered = True
@@ -7330,6 +7350,12 @@ Func Teacher_UpdateSpecialAnimation()
 
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FINGER
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+
+            ; Jet de l'eponge (depart du projectile, fin des frames de lancer) : whoosh long.
+            If Not $g_bTeacherSpecialThrowSoundTriggered And $iElapsedMs >= (3 * $JAMES_SPONGE_THROW_FRAME_MS) Then
+                Sound_PlaySfx("assets/sounds/sfx/93__SFX_windLong.wav")
+                $g_bTeacherSpecialThrowSoundTriggered = True
+            EndIf
 
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS) Then
                 Local $iImpactX = 0
