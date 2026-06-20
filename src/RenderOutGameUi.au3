@@ -210,6 +210,10 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_OBJECTIVES, RenderOutGameUi_BuildObjectivesCacheKey())
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_CLASS_LIST, RenderOutGameUi_BuildClassListCacheKey())
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SEND_STUDENT, RenderOutGameUi_BuildSendStudentCacheKey())
+    Else
+        ; Aucune mission active : on comble le vide laisse par les objectifs
+        ; masques par un bloc d'invite a relancer un cours (issue #361).
+        RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     EndIf
     RenderOutGameUi_DrawBottomButtons($hGraphics)
     RenderOutGameUi_DrawXpPopup($hGraphics)
@@ -877,6 +881,66 @@ Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
     $iY += $OUT_UI_BONUS_BOX_H + 10
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
+EndFunc
+; Bloc « Mission suivante » affiche en HOME post-mission (aucune mission active),
+; a la place des objectifs masques : invite le joueur a relancer un cours.
+Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
+    Local $iX = $OUT_UI_LEFT_X
+    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60
+    Local $iW = $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
+
+    RenderOutGameUi_DrawText($hGraphics, "Mission suivante", $iX, $iY, 13, 0xFFEF6F32, True, $iW, 20)
+    $iY += 28
+
+    Local $sText = "Choisissez une **nouvelle classe** à sauver dès que vous êtes prêt à retourner en cours !"
+    Local $iPad = 10
+    Local $iLineH = 18
+    Local $iTextX = $iX + $iPad
+    Local $iTextY = $iY + $iPad
+    Local $iTextW = $iW - ($iPad * 2)
+
+    ; 1er passage en mesure pour dimensionner l'encadre, 2e passage pour dessiner.
+    Local $iTextH = RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iTextX, $iTextY, $iTextW, 10, $OUT_UI_TEXT_BLUE_COLOR, $iLineH, False)
+    Local $iBoxH = $iTextH + ($iPad * 2)
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iBoxH, 0xFFEAF3F5)
+    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iBoxH, 0xFF4E787A)
+    RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iTextX, $iTextY, $iTextW, 10, $OUT_UI_TEXT_BLUE_COLOR, $iLineH, True)
+EndFunc
+
+; Dessine un texte multi-lignes avec gras inline (portions entre marqueurs **...**),
+; en gerant le retour a la ligne au mot pres dans la largeur $iMaxW. Retourne la
+; hauteur totale occupee. $bDraw a False ne fait que mesurer (pas de rendu).
+Func RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iX, $iY, $iMaxW, $iSize, $iColor, $iLineH, $bDraw = True)
+    ; Largeur d'une espace (MeasureString rogne les espaces de fin : on la deduit
+    ; de la difference entre deux mots colles et separes par une espace).
+    Local $iSpaceW = RenderOutGameUi_MeasureTextWidth($hGraphics, "n n", $iSize, False) - _
+            RenderOutGameUi_MeasureTextWidth($hGraphics, "nn", $iSize, False)
+    If $iSpaceW < 1 Then $iSpaceW = Int($iSize / 2) + 1
+
+    ; Decoupe en segments alternes normal/gras autour des marqueurs "**".
+    Local $aSegments = StringSplit($sText, "**", 1)
+    Local $iCurX = $iX
+    Local $iCurY = $iY
+    For $iSeg = 1 To $aSegments[0]
+        Local $bBold = (Mod($iSeg, 2) = 0)
+        Local $aWords = StringSplit($aSegments[$iSeg], " ", 2)
+        For $iWord = 0 To UBound($aWords) - 1
+            Local $sWord = $aWords[$iWord]
+            If $sWord = "" Then ContinueLoop
+            Local $iWordW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sWord, $iSize, $bBold)
+            Local $bNeedSpace = ($iCurX > $iX)
+            ; Retour a la ligne si le mot (precede de son espace) deborde.
+            If $bNeedSpace And ($iCurX + $iSpaceW + $iWordW > $iX + $iMaxW) Then
+                $iCurY += $iLineH
+                $iCurX = $iX
+                $bNeedSpace = False
+            EndIf
+            If $bNeedSpace Then $iCurX += $iSpaceW
+            If $bDraw Then RenderOutGameUi_DrawText($hGraphics, $sWord, $iCurX, $iCurY, $iSize, $iColor, $bBold, $iWordW + 8, $iLineH)
+            $iCurX += $iWordW
+        Next
+    Next
+    Return ($iCurY - $iY) + $iLineH
 EndFunc
 
 Func RenderOutGameUi_GetClassListY()
