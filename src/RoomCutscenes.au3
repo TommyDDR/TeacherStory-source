@@ -278,6 +278,12 @@ EndFunc
 Func Room_OnCorrectEnd()
     Scene_AdjustTurnElapsed(1)
     Teacher_StopSpecialAnimation()
+    ; On reste dans la piece apres l'action : il faut liberer la phase d'action
+    ; (laissee a MOVE_TO_EXIT par la cinematique), sinon Hud_AreInteractionsLocked
+    ; garde tout le HUD verrouille et le choix d'assistant devient impossible
+    ; jusqu'au depart en cours (issue #373).
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
     ; Fin de la correction : on coupe le SFX d'ecriture en boucle (no-op si non
     ; demarre). Les dernieres notes sont deja appliquees avant la fin de l'attente.
     Sound_StopSfxLoop()
@@ -337,6 +343,11 @@ Func Room_OnShareExperienceEnd()
     Room_ResetShareChairAnimation()
     Room_ResetShareChairDrawOrder()
     Teacher_StopSpecialAnimation()
+    ; On reste dans la piece apres l'action : on libere la phase d'action
+    ; (laissee a MOVE_TO_EXIT par la cinematique) pour ne pas garder le HUD
+    ; verrouille et bloquer le choix d'assistant (issue #373).
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
 EndFunc
 
 Func Room_ResetCutsceneCamera($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
