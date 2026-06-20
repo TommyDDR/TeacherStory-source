@@ -421,11 +421,13 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
     Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
     Local $iThrowDoorOpenMs = $iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS
 
-    Local $aSteps[15][$TCS_COLS] = [ _
+    Local $aSteps[17][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FINGER, 2, $iThrowDoorOpenMs, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/65__SFX_doorOpen.wav", 0, 0, 0], _
