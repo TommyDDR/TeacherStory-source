@@ -1099,6 +1099,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
 #include "AssistantsDb.au3"
+#include "AssistantUnlock.au3"
 #include "SkillsModel.au3"
 #include "SkillsDb.au3"
 #include "SkillsLogic.au3"
@@ -1448,6 +1449,10 @@ Func StaffRoom_GetDesiredAssistantCount()
     Local $iCount = 2 + SkillChoice_GetPassiveTotal("extra_assistant")
     If $iCount < 2 Then $iCount = 2
     If $iCount > 8 Then $iCount = 8
+    ; Plafonne au nombre d'assistants debloques (issue #367) : on ne propose
+    ; jamais plus d'assistants que ceux disponibles (0 si aucun debloque).
+    Local $iUnlocked = AssistantUnlock_GetUnlockedCount()
+    If $iCount > $iUnlocked Then $iCount = $iUnlocked
     Return $iCount
 EndFunc
 
@@ -1455,13 +1460,11 @@ Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
     Local $iCount = StaffRoom_GetDesiredAssistantCount()
     ReDim $g_aStaffRoomAssistantSlots[$iCount]
 
-    ; Tirage sans remise de $iCount assistants distincts dans le roster 0..7.
-    Local $aPool[8]
-    For $i = 0 To 7
-        $aPool[$i] = $i
-    Next
+    ; Tirage sans remise de $iCount assistants distincts parmi ceux debloques.
+    Local $aPool = AssistantUnlock_GetUnlockedRoster()
+    Local $iPoolSize = UBound($aPool)
     For $i = 0 To $iCount - 1
-        Local $iPick = Random($i, 7, 1)
+        Local $iPick = Random($i, $iPoolSize - 1, 1)
         Local $iTmp = $aPool[$i]
         $aPool[$i] = $aPool[$iPick]
         $aPool[$iPick] = $iTmp
@@ -4653,6 +4656,7 @@ Func Input_Handle()
     Local $bEnterNow = _IsPressed("0D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
+    Local $bShiftNow = (_IsPressed("10") Or _IsPressed("A0") Or _IsPressed("A1"))
     Local $bArrowLeftNow = _IsPressed("25")
     Local $bArrowUpNow = _IsPressed("26")
     Local $bArrowRightNow = _IsPressed("27")
@@ -4660,7 +4664,10 @@ Func Input_Handle()
     Local $iCameraSpeed = 5
 
     If $bNumpadPlusNow And Not $bNumpadPlusDown Then
-        If $bAltNow Then
+        If $bShiftNow Then
+            ; Debug (issue #367) : ajoute 10 points de confiscation.
+            AssistantUnlock_DebugAddPoints(10)
+        ElseIf $bAltNow Then
             Scene_AdjustProfPillCount(1)
         ElseIf $bCtrlNow Then
             Scene_AdjustProfHp(1)
@@ -4669,7 +4676,10 @@ Func Input_Handle()
         EndIf
     EndIf
     If $bNumpadMinusNow And Not $bNumpadMinusDown Then
-        If $bAltNow Then
+        If $bShiftNow Then
+            ; Debug (issue #367) : retire 10 points de confiscation.
+            AssistantUnlock_DebugAddPoints(-10)
+        ElseIf $bAltNow Then
             Scene_AdjustProfPillCount(-1)
         ElseIf $bCtrlNow Then
             Scene_AdjustProfHp(-5)

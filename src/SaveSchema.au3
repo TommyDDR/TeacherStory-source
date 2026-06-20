@@ -43,7 +43,9 @@ Func Save_EnsureSchema()
             "staff_room_go_to_class_used INTEGER NOT NULL DEFAULT 0, " & _
             "staff_room_turn_elapsed INTEGER NOT NULL DEFAULT 0, " & _
             "home_decoration TEXT NOT NULL DEFAULT '', " & _
-            "home_decoration_colors TEXT NOT NULL DEFAULT '')")
+            "home_decoration_colors TEXT NOT NULL DEFAULT '', " & _
+            "points INTEGER NOT NULL DEFAULT 0, " & _
+            "unlocked_assistants TEXT NOT NULL DEFAULT '')")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -186,6 +188,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureCourseTypes()
     Save_EnsureItems()
     Save_EnsureAssistants()
+    Save_EnsureAssistantUnlocks()
     Save_EnsureEtats()
     Save_EnsureEtatsEffets()
     Save_EnsureSkills()
@@ -253,6 +256,33 @@ Func Save_EnsureAssistants()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion assistants")
+EndFunc
+
+Func Save_EnsureAssistantUnlocks()
+    If Save_TableExists("assistant_unlocks") Then Return
+
+    ; Paliers de deblocage (issue #367). roster_index >= 0 : assistant fixe
+    ; debloque a ce palier. roster_index = -1 : tirage aleatoire d'un assistant
+    ; verrouille restant, fige une seule fois en sauvegarde.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS assistant_unlocks (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "threshold INTEGER NOT NULL, " & _
+            "roster_index INTEGER NOT NULL)")
+
+    ; Palier 10 : Eddy (1), Peggy (4), Tizoc (7) fixes.
+    ; Paliers 25/80/260/800/2200 : un assistant aleatoire chacun.
+    Local $aSql[8] = [ _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (10, 1);", _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (10, 4);", _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (10, 7);", _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (25, -1);", _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (80, -1);", _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (260, -1);", _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (800, -1);", _
+        "INSERT INTO assistant_unlocks (threshold, roster_index) VALUES (2200, -1);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion assistant_unlocks")
 EndFunc
 
 Func Save_EnsureCourseTypes()
