@@ -37,6 +37,7 @@ Func Render_DrawHud()
     Render_DrawHudHoverGlowOverlay($iHudY)
     SkillsUi_DrawHudDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawHudItemDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
+    Render_DrawHudAssistantDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawSkillRouletteOverlay($iHudY)
 EndFunc
 
@@ -52,7 +53,7 @@ Func Render_DrawHudHoverGlowOverlay($iHudY)
     EndIf
 
     Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
-    Local $iBottomRowX = 119.5
+    Local $iBottomRowX = Hud_GetBottomRowX()
     Local $iBottomRowY = 54.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
@@ -380,7 +381,7 @@ Func Render_DrawHudBottomIcons($iHudY)
 EndFunc
 
 Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
-    Local $iBottomRowX = 119.5
+    Local $iBottomRowX = Hud_GetBottomRowX()
     Local $iBottomRowY = 54.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
@@ -546,7 +547,7 @@ Func Render_DrawHudSelectedSlotToGraphics($hGraphics, $iHudY)
             Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $g_iHudSelectedIndex, Hud_GetSkillDrawOrder($g_iHudSelectedIndex), $iLiftPx)
 
         Case $HUD_SLOT_ITEM
-            Local $iBottomRowX = 119.5
+            Local $iBottomRowX = Hud_GetBottomRowX()
             Local $iBottomRowY = 54.5
             Local $iSlotSize = 20
             Local $iSlotGap = 0.5
@@ -556,7 +557,7 @@ Func Render_DrawHudSelectedSlotToGraphics($hGraphics, $iHudY)
             EndIf
 
         Case $HUD_SLOT_ACTION
-            Local $iBottomRowX = 119.5
+            Local $iBottomRowX = Hud_GetBottomRowX()
             Local $iBottomRowY = 54.5
             Local $iSlotSize = 20
             Local $iSlotGap = 0.5
@@ -797,6 +798,71 @@ Func Render_GetFocusedHudItemIndex()
         Return $g_iHudSelectedIndex
     EndIf
     Return -1
+EndFunc
+
+; Slot d'action survole correspondant a un assistant valide (rest room), ou -1.
+Func Render_GetFocusedHudAssistantSlot()
+    If Not Scene_IsRestRoom() Then
+        Return -1
+    EndIf
+    If $g_iHudHoverType <> $HUD_SLOT_ACTION Then
+        Return -1
+    EndIf
+    Local $iIndex = $g_iHudHoverIndex
+    If $iIndex < 0 Or $iIndex >= Hud_GetActionSlotCount() Then
+        Return -1
+    EndIf
+    If Not StaffRoom_HasAssistantInSlot($iIndex) Then
+        Return -1
+    EndIf
+    Return $iIndex
+EndFunc
+
+; Popup au survol d'un assistant (rest room) : titre fixe + description de
+; l'assistant, meme style que la popup d'objet (Render_DrawHudItemDetails).
+Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
+    Local $iSlotIndex = Render_GetFocusedHudAssistantSlot()
+    If $iSlotIndex < 0 Then
+        Return
+    EndIf
+
+    Local $iRoster = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
+    Local $sTitle = "Engager le surveillant pour le cours suivant"
+    Local $sBodyText = Assistants_GetDescription($iRoster)
+    If $sBodyText = "" Then
+        Return
+    EndIf
+
+    Local $iSlotX = 0, $iSlotY = 0, $iSlotW = 0, $iSlotH = 0
+    Hud_GetSlotRect($HUD_SLOT_ACTION, $iSlotIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
+    $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
+
+    Local $iPanelWidth = Render_HudScaled(122)
+    Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
+    If $iTextWidth < Render_HudScaled(24) Then
+        $iTextWidth = Render_HudScaled(24)
+    EndIf
+
+    Local $iTitleHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sTitle, 1, $iTextWidth)
+    Local $iDescHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sBodyText, 1, $iTextWidth)
+    Local $iPanelHeight = $iTitleHeight + $iDescHeight
+
+    Local $iPanelX = $iSlotX + Int(($iSlotW - $iPanelWidth) / 2)
+    Local $iPanelY = $iSlotY - $iPanelHeight - Render_HudScaled(2)
+    If $iPanelY < 0 Then
+        $iPanelY = 0
+    EndIf
+
+    Local $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
+    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+
+    Local $iTextX = $iPanelX
+    Local $iTitleY = $iPanelY
+    Local $iDescY = $iTitleY + $iTitleHeight - Render_HudScaled(2)
+
+    Render_DrawSmallTextOnGraphics($hGraphics, $sTitle, $iTextX, $iTitleY, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iTitleHeight)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iTextX, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
 EndFunc
 
 Func Render_GetHudItemPopupBuyLine($iItemIndex)

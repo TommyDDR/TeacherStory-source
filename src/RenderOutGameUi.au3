@@ -463,6 +463,11 @@ Func RenderOutGameUi_DrawGameView()
     Render_DrawHud()
     Perf_End($PERF_SECTION_HUD)
 
+    ; Composit de l'assistant selectionne : figee a l'ecran (hors shake, comme le
+    ; HUD), dessine avant les overlays pour etre couvert par le fondu de scene.
+    AssistantComposit_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+    AssistantComposit_DrawInvocation($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     Perf_Begin($PERF_SECTION_OVERLAYS)
     Render_DrawOverlays()

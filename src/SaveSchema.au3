@@ -185,6 +185,7 @@ EndFunc
 Func Save_EnsureBasicDatas()
     Save_EnsureCourseTypes()
     Save_EnsureItems()
+    Save_EnsureAssistants()
     Save_EnsureEtats()
     Save_EnsureEtatsEffets()
     Save_EnsureSkills()
@@ -230,6 +231,28 @@ Func Save_EnsureItems()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion items")
+EndFunc
+
+Func Save_EnsureAssistants()
+    If Save_TableExists("assistants") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS assistants (" & _
+            "roster_index INTEGER PRIMARY KEY, " & _
+            "name TEXT NOT NULL, " & _
+            "description TEXT NOT NULL)")
+
+    Local $aSql[8] = [ _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (0, 'Monsieur Dwayne', 'Surveille une table tirée au hasard. Les élèves assis là gagnent +1 à leur note quand ils sont battus.');", _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (1, 'Eddy Throttle', 'Chance de résister aux dégâts des élèves améliorée de 15%.');", _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (2, 'Mme Muzot, directrice', 'Avance dans les rangs à chaque tour. Quand elle arrive, la directrice supprime un état négatif sur un élève du rang.');", _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (3, 'Monsieur Nuke', 'Si vous battez plusieurs élèves en même temps, +1 à votre prochaine action de dégâts directs.');", _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (4, 'Peggy Douz', 'Si vous battez plusieurs élèves en même temps, vous gagnez 2 points d''xp au lieu d''un par élève.');", _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (5, 'L''inspecteur d''académie', 'Avance dans les rangs à chaque tour. Les élèves battus dans le rang de l''inspecteur gagnent +0.5 à leur note.');", _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (6, 'Tippex le chien', 'Avance dans les rangs à chaque tour. +20% de chances d''obtenir un coup critique dans le rang de Tippex le chien.');", _
+        "INSERT INTO assistants (roster_index, name, description) VALUES (7, 'Tizoc le pigeon trilingue', 'Si vous perdez tout votre self-control, Tizoc le pigeon vous en rend 3 points pour vous sauver. Il quitte ensuite la classe.');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion assistants")
 EndFunc
 
 Func Save_EnsureCourseTypes()

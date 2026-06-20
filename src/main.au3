@@ -1098,6 +1098,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StateEngine.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
+#include "AssistantsDb.au3"
 #include "SkillsModel.au3"
 #include "SkillsDb.au3"
 #include "SkillsLogic.au3"
@@ -1117,6 +1118,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeUnlocks.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
+#include "AssistantComposit.au3"
 #include "RenderTeacher.au3"
 #include "RenderStudents.au3"
 #include "StudentGraphicsCache.au3"
@@ -1474,34 +1476,14 @@ Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
     Return True
 EndFunc
 
-Func StaffRoom_EnsureAssistantOffers()
-    If UBound($g_aStaffRoomAssistantSlots) = StaffRoom_GetDesiredAssistantCount() Then
-        Local $bAllFilled = True
-        For $i = 0 To UBound($g_aStaffRoomAssistantSlots) - 1
-            If Not StaffRoom_HasAssistantInSlot($i) Then
-                $bAllFilled = False
-                ExitLoop
-            EndIf
-        Next
-        If $bAllFilled Then
-            Return
-        EndIf
-    EndIf
-
-    StaffRoom_RollAssistantOffers(False)
-EndFunc
-
 Func StaffRoom_SelectAssistantSlot($iSlotIndex)
     If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
         Return False
     EndIf
 
     $g_iStaffRoomSelectedAssistant = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
-    Local $sName = StaffRoom_GetAssistantNameByRosterIndex($g_iStaffRoomSelectedAssistant)
-    If $sName = "" Then
-        $sName = "ASSISTANT"
-    EndIf
-    Teacher_ShowFloatingText($sName, 0xFFB7F0A4)
+    AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
+    AssistantComposit_ShowInvocation($g_iStaffRoomSelectedAssistant)
     Render_InvalidateAllCaches()
     Return True
 EndFunc
@@ -1880,7 +1862,10 @@ Func Scene_SetActiveScene($iSceneType)
             Else
                 StaffRoom_EnsureChronoStarted()
             EndIf
-            StaffRoom_EnsureAssistantOffers()
+            ; Toute transition vers le repos = nouveau tirage du pool d'assistants
+            ; (qui remet aussi le choix a -1). Le chargement d'une partie deja en
+            ; repos passe par Game_FinalizeLoadedState et ne re-tire pas.
+            StaffRoom_RollAssistantOffers(False)
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
             If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
@@ -1896,7 +1881,8 @@ Func Scene_SetActiveScene($iSceneType)
             Else
                 StaffRoom_EnsureChronoStarted()
             EndIf
-            StaffRoom_EnsureAssistantOffers()
+            ; Idem cote home : nouveau passage au repos = nouveau tirage + choix a -1.
+            StaffRoom_RollAssistantOffers(False)
             Scene_ApplyHomeLayout($g_tScene)
         Case Else
             Local $bComingFromRest = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM Or $iPreviousSceneType = $SCENE_TYPE_HOME)
@@ -1985,6 +1971,7 @@ Func Game_Init()
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
+    Assistants_LoadDefinitions()
     Skills_LoadCache()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
@@ -8251,6 +8238,10 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         If Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
             Return Skills_UseSelectedHudSkillOnAssistantSlot($iIndex)
         EndIf
+        ; En rest room, les slots d'action sont les assistants proposes : un clic
+        ; choisit directement l'assistant (pas de pre-selection "en attente").
+        StaffRoom_SelectAssistantSlot($iIndex)
+        Return True
     EndIf
     If $iType = $HUD_SLOT_ACTION And Scene_IsSchool() Then
         Local $iActionSkillId = Skills_GetHudActionSlotSkillId($iIndex)
@@ -8299,10 +8290,9 @@ Func Hud_AreInteractionsLocked()
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)
-    If Scene_IsRestRoom() And $iType = $HUD_SLOT_ACTION And StaffRoom_IsAssistantSlotChosen($iIndex) Then
-        Return True
-    EndIf
-
+    ; L'assistant choisi reste dessine en couche de base (grise via
+    ; Hud_ShouldDrawInteractiveSlotGrayscale), il ne doit donc pas etre traite
+    ; comme un slot "selectionne" (qui serait masque de la base).
     Return ($g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex)
 EndFunc
 
@@ -8432,7 +8422,7 @@ Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
         EndIf
     Next
 
-    For $i = 0 To 1
+    For $i = 0 To Hud_GetActionSlotCount() - 1
         If Hud_GetSlotAsset($HUD_SLOT_ACTION, $i) < 0 Then
             ContinueLoop
         EndIf
@@ -8451,7 +8441,7 @@ Func Hud_GetSlotRect($iType, $iIndex, ByRef $iX, ByRef $iY, ByRef $iWidth, ByRef
     $iWidth = Render_HudScaled(20)
     $iHeight = Render_HudScaled(20)
     Local $iTopRowY = 31.5
-    Local $iBottomRowX = 119.5
+    Local $iBottomRowX = Hud_GetBottomRowX()
     Local $iBottomRowY = 54.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
@@ -8582,7 +8572,8 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
             EndIf
         Case $HUD_SLOT_ACTION
             If Scene_IsRestRoom() Then
-                Return True
+                ; Plus selectionnable une fois un assistant choisi.
+                Return ($g_iStaffRoomSelectedAssistant < 0)
             EndIf
             Return Skills_IsHudActionSlotUsable($iIndex)
     EndSwitch
@@ -8618,7 +8609,8 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
     EndIf
     If $iType = $HUD_SLOT_ACTION Then
         If Scene_IsRestRoom() Then
-            Return False
+            ; Tous les assistants grises une fois un choix effectue.
+            Return ($g_iStaffRoomSelectedAssistant >= 0)
         EndIf
         Return (Not Skills_IsHudActionSlotUsable($iIndex))
     EndIf
@@ -8639,7 +8631,7 @@ Func Hud_CanDrawSlotGlow($iType, $iIndex)
 EndFunc
 
 Func Hud_GetBottomItemIndex($iSlotX, $iSlotY)
-    Local $iBaseX = 119.5
+    Local $iBaseX = Hud_GetBottomRowX()
     Local $iBaseY = 54.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
@@ -8660,8 +8652,20 @@ Func Hud_GetActionSlotCount()
     Return 2
 EndFunc
 
+; X (logique, avant Render_HudScaled) du 1er slot de la rangee basse du HUD.
+; La rangee = 3 objets + N actions/assistants ; le bloc complet est recentre
+; horizontalement quel que soit le nombre d'assistants (centre 170.5, qui
+; reproduit l'ancrage 119.5 d'origine pour le cas 3 objets + 2 actions).
+Func Hud_GetBottomRowX()
+    Local $iSlotSize = 20
+    Local $iSlotStep = $iSlotSize + 0.5
+    Local $iTotalSlots = 3 + Hud_GetActionSlotCount()
+    Local $iRowSpan = (($iTotalSlots - 1) * $iSlotStep) + $iSlotSize
+    Return 170.5 - ($iRowSpan / 2)
+EndFunc
+
 Func Hud_GetBottomActionIndex($iSlotX, $iSlotY)
-    Local $iBaseX = 119.5
+    Local $iBaseX = Hud_GetBottomRowX()
     Local $iBaseY = 54.5
     Local $iSlotSize = 20
     Local $iSlotGap = 0.5
@@ -8791,6 +8795,7 @@ Func Game_Shutdown()
     Render_DisposeDetailOverlayCache()
     Render_DisposeGameViewTarget()
     RenderOutGameUi_DisposeCache()
+    AssistantComposit_Dispose()
     Render_DisposeHudEffectCaches()
     Render_DisposeTeacherGlowCache()
     Render_DisposeRoomPlanOtherCorridor1Cache()
