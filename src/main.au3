@@ -1909,6 +1909,10 @@ Func Scene_SetActiveScene($iSceneType)
                 ; vert d'evolution sur des eleves non travailles). Fait avant la
                 ; sauvegarde pour que le save reflete les compteurs remis a zero.
                 Mission_ResetInClassCounters()
+                ; Nouvelle fenetre de suivi des deblocages d'assistants : le bilan
+                ; de fin de cours n'annoncera que les paliers franchis pendant ce
+                ; cours (issue #369).
+                AssistantUnlock_BeginUnlockBatch()
                 Save_SaveGame()
             EndIf
     EndSwitch

@@ -30,6 +30,13 @@ Global $g_iMissionEndContinueY = 0
 Global $g_iMissionEndContinueW = 0
 Global $g_iMissionEndContinueH = 0
 
+; Zone de survol de la jauge « Prochain assistant » (popup au survol, issue #369).
+Global $g_iMissionEndAssistantRectX = 0
+Global $g_iMissionEndAssistantRectY = 0
+Global $g_iMissionEndAssistantRectW = 0
+Global $g_iMissionEndAssistantRectH = 0
+Global $g_iOutUiHoveredAssistant = 0
+
 Func MissionEnd_IsActive()
     Return $g_bMissionEndSequence
 EndFunc
@@ -264,9 +271,22 @@ EndFunc
 Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
     If $g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredAssistant = MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
     Else
         $g_iOutUiHoveredXp = 0
+        $g_iOutUiHoveredAssistant = 0
     EndIf
+EndFunc
+
+Func MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
+    If $g_iMissionEndAssistantRectW <= 0 Or $g_iMissionEndAssistantRectH <= 0 Then
+        Return 0
+    EndIf
+    If $iMouseX >= $g_iMissionEndAssistantRectX And $iMouseX <= ($g_iMissionEndAssistantRectX + $g_iMissionEndAssistantRectW) And _
+            $iMouseY >= $g_iMissionEndAssistantRectY And $iMouseY <= ($g_iMissionEndAssistantRectY + $g_iMissionEndAssistantRectH) Then
+        Return 1
+    EndIf
+    Return 0
 EndFunc
 
 Func MissionEnd_DrawXpPopup($hGraphics)
@@ -274,6 +294,27 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         Return
     EndIf
     RenderOutGameUi_DrawXpPopup($hGraphics)
+    MissionEnd_DrawNextAssistantPopup($hGraphics)
+EndFunc
+
+; Popup au survol de la jauge « Prochain assistant » : nombre de points restants
+; avant le prochain palier, ou message lorsque tout est deja debloque (issue #369).
+Func MissionEnd_DrawNextAssistantPopup($hGraphics)
+    If Not $g_iOutUiHoveredAssistant Then
+        Return
+    EndIf
+
+    Local $sValue
+    Local $iRemaining = AssistantUnlock_GetPointsToNextUnlock()
+    If $iRemaining <= 0 Then
+        $sValue = "Tous les assistants débloqués"
+    Else
+        $sValue = String($iRemaining) & " points"
+    EndIf
+
+    Local $iAnchorX = $g_iMissionEndAssistantRectX + Int($g_iMissionEndAssistantRectW / 2)
+    Local $iAnchorY = $g_iMissionEndAssistantRectY
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "Prochain assistant", $sValue)
 EndFunc
 
 Func MissionEnd_GetCharacterAsset()
@@ -300,7 +341,8 @@ Func MissionEnd_BuildCacheKey()
             Int($g_tScene[$SCENE_PROF_XP]) & "|" & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & "|" & _
             Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & _
             Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|" & _
-            "mc" & Save_GetCompletedMissionCount() & "|"
+            "mc" & Save_GetCompletedMissionCount() & "|" & _
+            "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
                 ((Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0) ? 1 : 0) & "|"
@@ -634,21 +676,53 @@ EndFunc
 Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, "Prochain assistant", $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
 
+    ; Assistant(s) debloque(s) pendant ce cours : la jauge s'affiche pleine et le
+    ; texte annonce le(s) nom(s) plutot que la phrase explicative (issue #369).
+    Local $aNewly = AssistantUnlock_GetNewlyUnlocked()
+    Local $bJustUnlocked = (UBound($aNewly) > 0)
+
     Local $iIconY = $iY + 22
     Local $iIconW = 0
     Local $iIconH = 0
     If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
+        ; Jauge de progression : icone « vide » en fond, puis portion gauche de
+        ; l'icone « pleine » selon l'avancement vers le prochain palier (issue #369).
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_WHAT, $iX, $iIconY, 1)
+        If $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] <> 0 Then
+            ; Un palier vient d'etre franchi : on force l'icone pleine en entier.
+            Local $fProgress = ($bJustUnlocked ? 1.0 : AssistantUnlock_GetNextUnlockProgress())
+            Render_DrawAssetClippedLeftToGraphics($hGraphics, $ASSET_WWW_ICON_WHAT_FULL, $iX, $iIconY, $fProgress)
+        EndIf
         $iIconW = Render_GetAssetWidth($ASSET_WWW_ICON_WHAT)
         $iIconH = Render_GetAssetHeight($ASSET_WWW_ICON_WHAT)
     EndIf
+
+    ; Enregistre la zone de survol de l'icone pour la popup « Prochain assistant ».
+    $g_iMissionEndAssistantRectX = $iX
+    $g_iMissionEndAssistantRectY = $iIconY
+    $g_iMissionEndAssistantRectW = $iIconW
+    $g_iMissionEndAssistantRectH = $iIconH
 
     Local $iTextX = $iX + $iIconW + 8
     Local $iTextW = $iW - $iIconW - 8
     If $iTextW < 80 Then
         $iTextW = 80
     EndIf
-    RenderOutGameUi_DrawText($hGraphics, "Chaque objet confisqué vous aide à débloquer un nouvel assistant !", _
+
+    ; Si des assistants viennent d'etre debloques pendant ce cours, on annonce
+    ; leur nom a la place de la phrase explicative (issue #369).
+    Local $sText = "Chaque objet confisqué vous aide à débloquer un nouvel assistant !"
+    If $bJustUnlocked Then
+        Local $sNames = ""
+        For $i = 0 To UBound($aNewly) - 1
+            If $i > 0 Then
+                $sNames &= ", "
+            EndIf
+            $sNames &= StaffRoom_GetAssistantNameByRosterIndex(Int($aNewly[$i]))
+        Next
+        $sText = "Nouvel assistant débloqué : " & $sNames
+    EndIf
+    RenderOutGameUi_DrawText($hGraphics, $sText, _
             $iTextX, $iIconY, 9, $MISSION_END_TEXT_COLOR, False, $iTextW, $iIconH)
 
     Local $iBottom = 22 + $iIconH

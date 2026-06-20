@@ -18,11 +18,32 @@
 
 Global $g_iAssistantPoints = 0
 Global $g_aAssistantUnlocked[0]
+; Assistants debloques depuis le dernier AssistantUnlock_BeginUnlockBatch (debut
+; de cours) : permet au bilan de fin de cours d'annoncer les nouveaux assistants.
+Global $g_aAssistantNewlyUnlocked[0]
 
 ; Reinitialise l'etat runtime (nouvelle partie / avant chargement).
 Func AssistantUnlock_ResetRuntime()
     $g_iAssistantPoints = 0
     ReDim $g_aAssistantUnlocked[0]
+    ReDim $g_aAssistantNewlyUnlocked[0]
+EndFunc
+
+; Ouvre une nouvelle "fenetre" de suivi des deblocages : vide la liste des
+; nouveaux assistants. Appele au debut de chaque cours pour que le bilan
+; n'annonce que les paliers franchis pendant ce cours.
+Func AssistantUnlock_BeginUnlockBatch()
+    ReDim $g_aAssistantNewlyUnlocked[0]
+EndFunc
+
+; Renvoie une copie des roster_index debloques depuis le dernier
+; AssistantUnlock_BeginUnlockBatch.
+Func AssistantUnlock_GetNewlyUnlocked()
+    Local $aResult[UBound($g_aAssistantNewlyUnlocked)]
+    For $i = 0 To UBound($g_aAssistantNewlyUnlocked) - 1
+        $aResult[$i] = Int($g_aAssistantNewlyUnlocked[$i])
+    Next
+    Return $aResult
 EndFunc
 
 Func AssistantUnlock_GetPoints()
@@ -97,6 +118,11 @@ Func _AssistantUnlock_MarkUnlocked($iRoster)
     Local $iCount = UBound($g_aAssistantUnlocked)
     ReDim $g_aAssistantUnlocked[$iCount + 1]
     $g_aAssistantUnlocked[$iCount] = Int($iRoster)
+
+    ; Trace ce deblocage dans la fenetre courante (annonce au bilan de cours).
+    Local $iNewCount = UBound($g_aAssistantNewlyUnlocked)
+    ReDim $g_aAssistantNewlyUnlocked[$iNewCount + 1]
+    $g_aAssistantNewlyUnlocked[$iNewCount] = Int($iRoster)
 EndFunc
 
 ; Construit le pool des assistants encore verrouilles eligibles au tirage
@@ -231,4 +257,67 @@ Func AssistantUnlock_Evaluate()
         Local $iPick = $aPool[Random(0, UBound($aPool) - 1, 1)]
         _AssistantUnlock_MarkUnlocked($iPick)
     Next
+EndFunc
+
+; Renvoie le palier de points qui borne l'avancement courant, par reference :
+;   - $iPrev : plus grand seuil deja atteint (<= points), 0 si aucun.
+;   - $iNext : plus petit seuil non encore atteint (> points), 0 si tout est
+;     debloque (plus de palier au-dela).
+Func _AssistantUnlock_GetSurroundingThresholds(ByRef $iPrev, ByRef $iNext)
+    $iPrev = 0
+    $iNext = 0
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $hQuery = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT DISTINCT threshold FROM assistant_unlocks ORDER BY threshold ASC", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    Local $aRow
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        Local $iThreshold = Int(Number($aRow[0]))
+        If $iThreshold <= $g_iAssistantPoints Then
+            $iPrev = $iThreshold
+        ElseIf $iNext = 0 Then
+            $iNext = $iThreshold
+        EndIf
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+; Avancement (0.0 a 1.0) dans le palier courant vers le prochain deblocage.
+; Renvoie 1.0 quand il n'y a plus de palier au-dela (tout est debloque).
+Func AssistantUnlock_GetNextUnlockProgress()
+    Local $iPrev = 0, $iNext = 0
+    _AssistantUnlock_GetSurroundingThresholds($iPrev, $iNext)
+    If $iNext <= 0 Then
+        Return 1.0
+    EndIf
+    If $iNext <= $iPrev Then
+        Return 0.0
+    EndIf
+    Local $fProgress = ($g_iAssistantPoints - $iPrev) / ($iNext - $iPrev)
+    If $fProgress < 0 Then
+        $fProgress = 0
+    ElseIf $fProgress > 1 Then
+        $fProgress = 1
+    EndIf
+    Return $fProgress
+EndFunc
+
+; Points restants avant d'atteindre le prochain palier. Renvoie 0 quand tout est
+; deja debloque.
+Func AssistantUnlock_GetPointsToNextUnlock()
+    Local $iPrev = 0, $iNext = 0
+    _AssistantUnlock_GetSurroundingThresholds($iPrev, $iNext)
+    If $iNext <= 0 Then
+        Return 0
+    EndIf
+    Local $iRemaining = $iNext - $g_iAssistantPoints
+    If $iRemaining < 0 Then
+        $iRemaining = 0
+    EndIf
+    Return $iRemaining
 EndFunc

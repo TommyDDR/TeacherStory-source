@@ -376,6 +376,36 @@ Func Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX, $iY, $nZoom = 1)
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDrawWidth, $iDrawHeight)
 EndFunc
 
+; Dessine uniquement la portion gauche d'un asset (fraction 0.0 a 1.0 de sa
+; largeur), a l'echelle 1:1 et au meme point d'origine que l'asset complet. Sert
+; aux jauges "remplissage par recouvrement" (ex. icone WhatFull par-dessus What).
+Func Render_DrawAssetClippedLeftToGraphics($hGraphics, $iAsset, $iX, $iY, $fFraction)
+    If $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+    If $fFraction <= 0 Then
+        Return
+    EndIf
+    If $fFraction > 1 Then
+        $fFraction = 1
+    EndIf
+
+    Local $iWidth = Render_GetAssetWidth($iAsset)
+    Local $iHeight = Render_GetAssetHeight($iAsset)
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return
+    EndIf
+
+    Local $iClipW = Int($iWidth * $fFraction)
+    If $iClipW < 1 Then
+        $iClipW = 1
+    EndIf
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], _
+            0, 0, $iClipW, $iHeight, _
+            $iX, $iY, $iClipW, $iHeight)
+EndFunc
+
 Func Render_CreateSolidBrush($iColor)
     Return _GDIPlus_BrushCreateSolid($iColor)
 EndFunc
