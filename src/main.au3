@@ -1886,6 +1886,10 @@ Func Scene_SetActiveScene($iSceneType)
             EndIf
             ; Idem cote home : nouveau passage au repos = nouveau tirage + choix a -1.
             StaffRoom_RollAssistantOffers(False)
+            ; Le menu de deco (et son nuancier) doit etre referme a l'arrivee dans
+            ; la home, meme s'il etait ouvert avant le depart en cours (issue #371).
+            $g_bHomeDecoMenuOpen = False
+            $g_iHomeDecoPickerCategory = -1
             Scene_ApplyHomeLayout($g_tScene)
         Case Else
             Local $bComingFromRest = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM Or $iPreviousSceneType = $SCENE_TYPE_HOME)
@@ -2046,6 +2050,9 @@ Func Game_FinalizeLoadedState()
         Local $iHomeTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
         Local $fHomeProfX = $g_tScene[$SCENE_PROF_X]
         Local $fHomeProfY = $g_tScene[$SCENE_PROF_Y]
+        ; Save chargee directement en home : menu de deco referme (issue #371).
+        $g_bHomeDecoMenuOpen = False
+        $g_iHomeDecoPickerCategory = -1
         Scene_ApplyHomeLayout($g_tScene)
         $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
         $g_tScene[$SCENE_TURN_ELAPSED] = $iHomeTurnElapsed
