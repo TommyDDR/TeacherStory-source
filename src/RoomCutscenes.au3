@@ -453,6 +453,14 @@ EndFunc
 
 Func StaffRoom_OnGoToClassEnd()
     Teacher_StopSpecialAnimation()
+    ; Level-up : le choix de skill s'intercale APRÈS l'animation de James,
+    ; juste avant le départ en cours. La transition vers la classe est alors
+    ; différée jusqu'à la fermeture du choix (continuation GO_TO_CLASS).
+    If SkillChoice_HasPending() Then
+        If SkillChoice_Open($SKILL_CHOICE_CONT_GO_TO_CLASS) Then
+            Return
+        EndIf
+    EndIf
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
 EndFunc
 
@@ -504,6 +512,12 @@ EndFunc
 
 Func Home_OnGoToBedEnd()
     Teacher_StopSpecialAnimation()
+    ; Level-up en inter-cours : choix de skill après l'animation, puis cours.
+    If SkillChoice_HasPending() Then
+        If SkillChoice_Open($SKILL_CHOICE_CONT_GO_TO_CLASS) Then
+            Return
+        EndIf
+    EndIf
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
 EndFunc
 
@@ -513,6 +527,21 @@ EndFunc
 ; l'ecran de choix de mission.
 Func Home_OnGoToBedNewMissionEnd()
     Teacher_StopSpecialAnimation()
+    ; Level-up post-mission : choix de skill après l'animation, puis ouverture
+    ; du choix de mission (finalisation différée via continuation NEW_MISSION).
+    If SkillChoice_HasPending() Then
+        If SkillChoice_Open($SKILL_CHOICE_CONT_NEW_MISSION) Then
+            Return
+        EndIf
+    EndIf
+    Home_FinalizeNewMission()
+EndFunc
+
+; Finalisation de « Nouvelle mission » : on efface le fondu au noir laissé par la
+; cinématique, on génère un nouveau pool d'offres et on ouvre l'écran de choix de
+; mission. Appelée directement en fin de cinématique, ou après la fermeture du
+; choix de skill (level-up) le cas échéant.
+Func Home_FinalizeNewMission()
     TeacherCutscene_ForceSceneFadeOverlay(0, $GO_TO_BED_FADE_COLOR)
     Mission_GenerateDefaultOffers()
     Save_SaveMissionOffers()

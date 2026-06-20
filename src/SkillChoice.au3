@@ -28,7 +28,7 @@ Global Const $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL = 50
 Global Enum $SKILL_CHOICE_LEVEL = 0, $SKILL_CHOICE_TYPE, $SKILL_CHOICE_PROPOSALS, $SKILL_CHOICE_CHOSEN, $SKILL_CHOICE_MAX
 Global $g_aSkillChoices[0][$SKILL_CHOICE_MAX]
 
-Global Enum $SKILL_CHOICE_CONT_NONE = 0, $SKILL_CHOICE_CONT_MISSION_END, $SKILL_CHOICE_CONT_GO_TO_CLASS
+Global Enum $SKILL_CHOICE_CONT_NONE = 0, $SKILL_CHOICE_CONT_MISSION_END, $SKILL_CHOICE_CONT_GO_TO_CLASS, $SKILL_CHOICE_CONT_NEW_MISSION
 Global $g_bSkillChoiceActive = False
 Global $g_iSkillChoiceContinuation = $SKILL_CHOICE_CONT_NONE
 Global $g_iSkillChoiceCurrent = -1
@@ -385,15 +385,19 @@ Func SkillChoice_Close()
     ReDim $g_aSkillChoiceCardRects[0][4]
     RenderOutGameUi_DisposeCacheLayer($OUT_UI_CACHE_SKILL_CHOICE)
 
-    ; La transition interceptée reprend là où elle s'était arrêtée : la
-    ; fonction rappelée ne retombe pas ici puisque plus rien n'est en attente.
+    ; La transition interceptée reprend là où elle s'était arrêtée. Le choix de
+    ; skill (level-up) est désormais ouvert APRÈS la cinématique de James : la
+    ; continuation ne relance donc pas l'animation, elle enchaîne directement sur
+    ; la transition finale (cours suivant / nouvelles offres de mission).
     Local $iContinuation = $g_iSkillChoiceContinuation
     $g_iSkillChoiceContinuation = $SKILL_CHOICE_CONT_NONE
     Switch $iContinuation
         Case $SKILL_CHOICE_CONT_MISSION_END
             MissionEnd_Continue()
         Case $SKILL_CHOICE_CONT_GO_TO_CLASS
-            Teacher_StartGoToClassAction()
+            Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+        Case $SKILL_CHOICE_CONT_NEW_MISSION
+            Home_FinalizeNewMission()
     EndSwitch
 EndFunc
 

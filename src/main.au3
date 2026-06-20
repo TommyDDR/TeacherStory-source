@@ -6419,13 +6419,8 @@ Func Teacher_StartGoToClassAction()
         If Not Mission_HasActive() Then
             Return Teacher_StartGoToBedAction(True)
         EndIf
-        ; Level-up en inter-cours : le choix de skill s'intercale avant le
-        ; depart en cours ; cette action est rappelee une fois le choix fait.
-        If SkillChoice_HasPending() Then
-            If SkillChoice_Open($SKILL_CHOICE_CONT_GO_TO_CLASS) Then
-                Return True
-            EndIf
-        EndIf
+        ; Level-up en inter-cours : le choix de skill s'intercale desormais
+        ; APRES la cinematique (cf. Home_OnGoToBedEnd), pas au clic.
         Return Teacher_StartGoToBedAction()
     EndIf
     If Not Scene_IsStaffRoom() Then
@@ -6434,12 +6429,9 @@ Func Teacher_StartGoToClassAction()
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
         Return False
     EndIf
-    If SkillChoice_HasPending() Then
-        If SkillChoice_Open($SKILL_CHOICE_CONT_GO_TO_CLASS) Then
-            Return True
-        EndIf
-    EndIf
 
+    ; Le choix de skill (level-up) s'intercale desormais APRES la cinematique
+    ; (cf. StaffRoom_OnGoToClassEnd), pas au clic.
     Hud_ClearSelection()
     $g_bStaffRoomDoorOpen = False
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
