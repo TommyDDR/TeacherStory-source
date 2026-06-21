@@ -106,6 +106,7 @@ Func ChezSoi_DebugToggleSkill($sType, $iSkillId)
     ChezSoi_DebugSetSkillState($sType, $iSkillId, Not $bOwned)
 
     SkillChoice_SaveToDb()
+    SkillChoice_InvalidatePassiveCache()
     Render_InvalidateHudCache()
 EndFunc
 
@@ -129,6 +130,7 @@ Func ChezSoi_DebugToggleSkillType($sType, $iClickedSkillId)
     EndIf
 
     SkillChoice_SaveToDb()
+    SkillChoice_InvalidatePassiveCache()
     Render_InvalidateHudCache()
 EndFunc
 

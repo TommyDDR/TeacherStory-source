@@ -42,6 +42,14 @@ Global Enum $PASSIVE_DEF_ID = 0, $PASSIVE_DEF_NAME, $PASSIVE_DEF_DESC, $PASSIVE_
 Global $g_aPassiveSkillDefs[0][$PASSIVE_DEF_MAX]
 Global $g_bPassiveSkillDefsLoaded = False
 
+; Cache des totaux de passifs par logic_key (issue #377). SkillChoice_GetPassiveTotal
+; est appele plusieurs fois par frame dans le chemin HUD (taille de main, icone
+; batoit, slots d'action) : recalculer la somme O(choix x defs) a chaque appel
+; faisait passer la frame HUD de 0.10 a 0.74 ms. On memoise les totaux et on ne
+; reconstruit qu'a chaque mutation de $g_aSkillChoices (load, choix, debug F1).
+Global $g_aPassiveTotalsCache[0][2] ; [logic_key, total]
+Global $g_bPassiveTotalsCacheValid = False
+
 ; Skills actifs affichés dans "Vos compétences actuelles" : uniquement les
 ; skills débloquables par choix (les skills de départ sont exclus).
 Global $g_aSkillChoiceGridActives[0]
@@ -75,6 +83,7 @@ Func SkillChoice_LoadFromDb()
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
+    SkillChoice_InvalidatePassiveCache()
 EndFunc
 
 Func SkillChoice_SaveToDb()
@@ -138,10 +147,26 @@ EndFunc
 ; Helper central de lecture des passifs (issue #241) : somme des `value` des
 ; skills passifs choisis (teacher_skill_choices) pour un logic_key donné.
 ; Retourne 0 sans skill débloqué : les effets sont alors neutres.
-Func SkillChoice_GetPassiveTotal($sLogicKey)
-    SkillChoice_EnsurePassiveDefs()
+; Marque le cache des totaux de passifs comme perime. A appeler apres toute
+; mutation de $g_aSkillChoices (choix d'un skill, chargement, debug F1).
+Func SkillChoice_InvalidatePassiveCache()
+    $g_bPassiveTotalsCacheValid = False
+EndFunc
 
-    Local $iTotal = 0
+; Reconstruit le cache en une seule passe : somme des `value` par logic_key des
+; passifs choisis. Conserve la semantique d'origine (les valeurs negatives, ex.
+; reveal_students = -1, sont sommees telles quelles).
+Func SkillChoice_RebuildPassiveTotalsCache()
+    ReDim $g_aPassiveTotalsCache[0][2]
+
+    SkillChoice_EnsurePassiveDefs()
+    ; Defs indisponibles (DB pas encore prete) : on laisse le cache invalide pour
+    ; reessayer au prochain appel, comme le faisait l'ancienne version.
+    If Not $g_bPassiveSkillDefsLoaded Then
+        Return
+    EndIf
+
+    Local $iCacheCount = 0
     For $i = 0 To UBound($g_aSkillChoices) - 1
         If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] <> $SKILL_CHOICE_TYPE_PASSIVE Then
             ContinueLoop
@@ -154,11 +179,42 @@ Func SkillChoice_GetPassiveTotal($sLogicKey)
         If $iDefIndex < 0 Then
             ContinueLoop
         EndIf
-        If String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_LOGIC_KEY]) = String($sLogicKey) Then
-            $iTotal += Int($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_VALUE])
+
+        Local $sKey = String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_LOGIC_KEY])
+        Local $iVal = Int($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_VALUE])
+
+        Local $iFound = -1
+        For $j = 0 To $iCacheCount - 1
+            If $g_aPassiveTotalsCache[$j][0] = $sKey Then
+                $iFound = $j
+                ExitLoop
+            EndIf
+        Next
+        If $iFound >= 0 Then
+            $g_aPassiveTotalsCache[$iFound][1] = Int($g_aPassiveTotalsCache[$iFound][1]) + $iVal
+        Else
+            ReDim $g_aPassiveTotalsCache[$iCacheCount + 1][2]
+            $g_aPassiveTotalsCache[$iCacheCount][0] = $sKey
+            $g_aPassiveTotalsCache[$iCacheCount][1] = $iVal
+            $iCacheCount += 1
         EndIf
     Next
-    Return $iTotal
+
+    $g_bPassiveTotalsCacheValid = True
+EndFunc
+
+Func SkillChoice_GetPassiveTotal($sLogicKey)
+    If Not $g_bPassiveTotalsCacheValid Then
+        SkillChoice_RebuildPassiveTotalsCache()
+    EndIf
+
+    Local $sKey = String($sLogicKey)
+    For $i = 0 To UBound($g_aPassiveTotalsCache) - 1
+        If $g_aPassiveTotalsCache[$i][0] = $sKey Then
+            Return Int($g_aPassiveTotalsCache[$i][1])
+        EndIf
+    Next
+    Return 0
 EndFunc
 
 ; Vrai si un passif possédé du logic_key donné porte la valeur spéciale -1
@@ -301,6 +357,7 @@ Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
     $g_aSkillChoices[$iCount][$SKILL_CHOICE_TYPE] = ($sType = "active") ? $SKILL_CHOICE_TYPE_ACTIVE : $SKILL_CHOICE_TYPE_PASSIVE
     $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = $sProposals
     $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = -1
+    SkillChoice_InvalidatePassiveCache()
 EndFunc
 
 Func SkillChoice_BuildActiveCandidates(ByRef $aCandidates)
@@ -432,6 +489,7 @@ Func SkillChoice_HandleClick($iMouseX, $iMouseY)
             If $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_TYPE] = $SKILL_CHOICE_TYPE_PASSIVE Then
                 SkillChoice_ApplyImmediatePassiveEffect(Int(Number($aProposals[$i])))
             EndIf
+            SkillChoice_InvalidatePassiveCache()
 
             Local $iNextPending = SkillChoice_GetFirstPendingIndex()
             If $iNextPending >= 0 Then
