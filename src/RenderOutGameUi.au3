@@ -1006,7 +1006,7 @@ EndFunc
 ; alignee a droite) de TOUS les eleves, hauteur de ligne adaptative pour eviter le
 ; defilement. Le titre optionnel ($sCaption) s'affiche a l'interieur du bloc ; il
 ; n'apparait que sur les ecrans qui le demandent (recap), pas sur le bilan.
-; $bShowEvolution : tampon vert d'evolution a droite des eleves ayant progresse
+; $bShowEvolution : tampon vert a droite des eleves ayant ete battus (HP <= 0)
 ; pendant le cours (masque sur l'ecran recapitulatif).
 Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCaption = "", $bShowEvolution = True)
     If $iH < 40 Then
@@ -1063,7 +1063,7 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
         RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
         RenderOutGameUi_DrawTextRight($hGraphics, RenderOutGameUi_FormatStudentGrade($g_aStudents[$i][$STUDENT_GRADE]), _
                 $iNoteRight, $iCurY, 10, RenderOutGameUi_GetGradeColor($g_aStudents[$i][$STUDENT_GRADE]), False, 60, 16)
-        If $bShowEvolution And Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0 And $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] <> 0 Then
+        If $bShowEvolution And Int($g_aStudents[$i][$STUDENT_HP]) <= 0 And $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] <> 0 Then
             Local $iEvolvW = Render_GetAssetWidth($ASSET_WWW_ICON_EVOLV_UP)
             Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_EVOLV_UP, $iX + $iW - $iEvolvW - 8, $iCurY, 1)
         EndIf

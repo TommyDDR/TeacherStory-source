@@ -345,7 +345,7 @@ Func MissionEnd_BuildCacheKey()
             "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
-                ((Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) > 0) ? 1 : 0) & "|"
+                ((Int($g_aStudents[$i][$STUDENT_HP]) <= 0) ? 1 : 0) & "|"
     Next
     Return $sKey
 EndFunc
