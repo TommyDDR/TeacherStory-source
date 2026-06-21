@@ -72,12 +72,25 @@ Func MissionEnd_Trigger($iCause)
         Mission_RecordDefeatedCourseCell(RenderOutGameUi_GetActiveTimelineCell())
     EndIf
 
+    ; Palier atteint PENDANT le cours (issue #379) : on intercale le choix de
+    ; skill AVANT le bilan. La capture se fait avant MissionEnd_ApplyRewards pour
+    ; distinguer ce cas du palier atteint via l'XP du bilan lui-meme (qui, lui,
+    ; s'affiche en validant le bilan, cf. MissionEnd_Continue).
+    Local $bSkillChoiceFromCourse = SkillChoice_HasPending()
+
     MissionEnd_ApplyRewards($iCause)
 
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $iCause
     Save_PersistMissionEndCause()
 
     Render_InvalidateAllCaches()
+
+    ; Le bilan reste actif dessous : l'ecran de choix (rendu en priorite sur le
+    ; bilan, cf. Render_Frame) s'affiche par-dessus puis, une fois valide, laisse
+    ; place au bilan (continuation NONE, pas d'enchainement de transition).
+    If $bSkillChoiceFromCourse Then
+        SkillChoice_Open($SKILL_CHOICE_CONT_NONE)
+    EndIf
 EndFunc
 
 ; Objectif valide en dehors du bilan de cours (ex. apres « Corriger les copies »

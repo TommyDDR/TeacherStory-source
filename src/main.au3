@@ -4645,6 +4645,7 @@ Func Input_Handle()
     Static $bF3Down = False
     Static $bF4Down = False
     Static $bBDown = False
+    Static $bXDown = False
     Static $bEnterDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
@@ -4756,6 +4757,14 @@ Func Input_Handle()
     If $bBNow And Not $bBDown And Scene_IsSchool() Then
         Bus_TriggerManualPass()
     EndIf
+
+    ; Debug : 'X' ajoute 10 XP en cours, uniquement quand le mode debug F1
+    ; (random hand) est actif. Pratique pour tester le passage de niveau.
+    Local $bXNow = _IsPressed("58")
+    If $bXNow And Not $bXDown And Skills_IsDebugRandomHandEnabled() Then
+        Teacher_AddExperience(10, False)
+    EndIf
+    $bXDown = $bXNow
 
     If $bCtrlNow Then
         Local $bCameraChanged = false
@@ -5766,26 +5775,75 @@ Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True)
         $g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS] += Int($iXpDelta)
     EndIf
 
-    While Progression_CanTeacherGainExperience()
-        Local $iXpRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
-        If $iXpRequired <= 0 Or $g_tScene[$SCENE_PROF_XP] < $iXpRequired Then
-            ExitLoop
-        EndIf
-
-        ; La ligne du niveau quitté porte le type de skill proposé au passage.
-        Local $sRewardType = Progression_GetRewardTypeForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
-        $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
-        $g_tScene[$SCENE_PROF_LEVEL] += 1
-        SkillChoice_OnLevelUp(Int($g_tScene[$SCENE_PROF_LEVEL]), $sRewardType)
-
-        If Progression_IsTeacherAtGradeCap() Then
-            $g_tScene[$SCENE_PROF_XP] = 0
-            ExitLoop
-        EndIf
-    WEnd
+    ; Le passage de niveau n'est plus appliqué ici (issue #379) : la barre d'XP
+    ; reste pleine et un choix de skill est mis en attente. C'est le choix du
+    ; skill (Teacher_ValidateLevelUp) qui validera le niveau et fera redescendre
+    ; l'XP. L'XP continue de s'accumuler tant que le choix n'est pas fait.
+    Teacher_RefreshPendingLevelUp()
 
     Teacher_AnimateXpGain($iXpDelta)
     Return True
+EndFunc
+
+; Crée un choix de skill en attente quand la barre d'XP est pleine (XP >= requis)
+; sans toucher au niveau ni à l'XP : la barre reste pleine jusqu'au choix. On ne
+; crée qu'un seul choix à la fois ; les niveaux suivants s'enchaînent à la
+; validation (Teacher_ValidateLevelUp).
+;
+; Cas particulier : si aucun skill n'est proposable (tous déjà débloqués),
+; SkillChoice_OnLevelUp ne crée aucun choix. On valide alors le niveau
+; immédiatement (comportement historique) pour ne jamais bloquer la progression
+; — sans choix possible, la barre resterait pleine à l'infini.
+Func Teacher_RefreshPendingLevelUp()
+    While Not SkillChoice_HasPending()
+        If Not Progression_CanTeacherGainExperience() Then
+            Return
+        EndIf
+
+        Local $iXpRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
+        If $iXpRequired <= 0 Or $g_tScene[$SCENE_PROF_XP] < $iXpRequired Then
+            Return
+        EndIf
+
+        ; La ligne du niveau courant (celui quitté) porte le type de skill proposé.
+        Local $iBefore = UBound($g_aSkillChoices)
+        Local $sRewardType = Progression_GetRewardTypeForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
+        SkillChoice_OnLevelUp(Int($g_tScene[$SCENE_PROF_LEVEL]) + 1, $sRewardType)
+        If UBound($g_aSkillChoices) > $iBefore Then
+            ; Choix créé : on attend que le joueur le valide (barre pleine).
+            Return
+        EndIf
+
+        ; Aucun skill proposable : montée de niveau immédiate, puis on boucle
+        ; pour enchaîner d'éventuels niveaux suivants.
+        $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
+        $g_tScene[$SCENE_PROF_LEVEL] += 1
+        If Progression_IsTeacherAtGradeCap() Then
+            $g_tScene[$SCENE_PROF_XP] = 0
+            Return
+        EndIf
+    WEnd
+EndFunc
+
+; Valide le passage de niveau au moment du choix du skill (issue #379) :
+; incrémente le niveau, retire l'XP requise, gère le grade cap, puis ré-évalue
+; pour enchaîner un éventuel niveau suivant (la barre reste pleine entre chaque
+; choix tant que l'XP accumulée le permet).
+Func Teacher_ValidateLevelUp()
+    Local $iXpRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
+    If $iXpRequired <= 0 Or $g_tScene[$SCENE_PROF_XP] < $iXpRequired Then
+        Return
+    EndIf
+
+    $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
+    $g_tScene[$SCENE_PROF_LEVEL] += 1
+
+    If Progression_IsTeacherAtGradeCap() Then
+        $g_tScene[$SCENE_PROF_XP] = 0
+        Return
+    EndIf
+
+    Teacher_RefreshPendingLevelUp()
 EndFunc
 
 Func Scene_AdjustProfPillCount($iDelta)

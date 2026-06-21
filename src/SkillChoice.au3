@@ -491,6 +491,11 @@ Func SkillChoice_HandleClick($iMouseX, $iMouseY)
             EndIf
             SkillChoice_InvalidatePassiveCache()
 
+            ; Le choix du skill valide le passage de niveau (issue #379) : le
+            ; niveau monte et l'XP redescend maintenant, pas au remplissage de la
+            ; barre. Enchaîne un éventuel niveau suivant en recréant un pending.
+            Teacher_ValidateLevelUp()
+
             Local $iNextPending = SkillChoice_GetFirstPendingIndex()
             If $iNextPending >= 0 Then
                 $g_iSkillChoiceCurrent = $iNextPending

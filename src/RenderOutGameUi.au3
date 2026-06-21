@@ -2177,7 +2177,13 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     Local $iRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
     Local $sXpValue = ""
     If $iRequired > 0 Then
-        $sXpValue = String(Int($g_tScene[$SCENE_PROF_XP])) & "/" & String(Int($iRequired))
+        ; Barre pleine en attente du choix de skill (issue #379) : on n'affiche
+        ; jamais plus que le requis, pour lire "100/100" et non "250/100".
+        Local $iXpShown = Int($g_tScene[$SCENE_PROF_XP])
+        If $iXpShown > $iRequired Then
+            $iXpShown = $iRequired
+        EndIf
+        $sXpValue = String($iXpShown) & "/" & String(Int($iRequired))
     Else
         $sXpValue = String(Int($g_tScene[$SCENE_PROF_XP])) & "/MAX"
     EndIf
