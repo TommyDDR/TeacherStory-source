@@ -2687,7 +2687,7 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
     Return $aOut
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0, $iMaxWidth = 0)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0, $iMaxWidth = 220)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees,
