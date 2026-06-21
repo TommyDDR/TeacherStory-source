@@ -2210,7 +2210,7 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
 
     Local $iAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
     Local $iAnchorY = $g_iOutUiXpRectY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "Votre expérience :", $sXpValue)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Votre expérience" & @LF & "[0xFFC400]" & $sXpValue)
 EndFunc
 
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)
@@ -2428,88 +2428,123 @@ Func Render_CalculatePopupOutline($aPoints, $bDrawBelow, $offset = 0)
     EndIf
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderText, $sValueText, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0)
-    ; Pour chaque ligne on calcule deux paires de dimensions :
-    ;   - "Render"  : taille a passer a la fonction de DrawText (inclut le
-    ;                 padding interne ajoute par Render_DrawSmallTextOnGraphics
-    ;                 via $SMALL_TEXT_PADDING_*).
-    ;   - "Visual"  : taille reelle des glyphes, utilisee pour dimensionner la
-    ;                 popup et centrer le texte. Sinon le padding interne se
-    ;                 cumulerait avec celui de la popup, donnant un decalage
-    ;                 asymetrique.
-    Local $iHeaderRenderW = 0, $iHeaderRenderH = 0
-    Local $iValueRenderW = 0, $iValueRenderH = 0
-    Local $iHeaderVisualW = 0, $iHeaderVisualH = 0
-    Local $iValueVisualW = 0, $iValueVisualH = 0
-    If $sHeaderText <> "" Then
-        If $bUseSmallFont Then
-            Local $aHeaderMeasure = Render_MeasureSmallText($hGraphics, $sHeaderText, $FONT_SMALL)
-            If IsArray($aHeaderMeasure) Then
-                $iHeaderRenderW = Int($aHeaderMeasure[0])
-                $iHeaderRenderH = Int($aHeaderMeasure[1])
-                $iHeaderVisualW = $iHeaderRenderW - (2 * $SMALL_TEXT_PADDING_X)
-                $iHeaderVisualH = $iHeaderRenderH - (2 * $SMALL_TEXT_PADDING_Y)
-            EndIf
-        Else
-            $iHeaderRenderW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderText, 8, True)
-            $iHeaderRenderH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sHeaderText, 8, True)
-            $iHeaderVisualW = $iHeaderRenderW
-            $iHeaderVisualH = $iHeaderRenderH
+; Parse un contenu au format markup couleur en segments [ligne, couleur, texte].
+; - "[0xRRGGBB]" fixe la couleur (RGB 6 chiffres) du texte qui suit, jusqu'a la
+;   balise suivante (la couleur reste active d'une ligne a l'autre).
+; - Le texte avant toute balise prend la couleur par defaut $iDefaultColor.
+; - Les sauts de ligne (@CRLF/@CR/@LF) decoupent les lignes (index 0-based).
+; Renvoie un tableau [n][3] : [0]=index de ligne, [1]=couleur ARGB, [2]=texte.
+Func Render_ParseColorMarkup($sContent, $iDefaultColor)
+    Local $sNorm = StringReplace(StringReplace(String($sContent), @CRLF, @LF), @CR, @LF)
+    Local $aLines = StringSplit($sNorm, @LF, 1)
+    Local $aSegs[1][3]
+    Local $iCount = 0
+    Local $iCurColor = $iDefaultColor
+    For $iLine = 1 To $aLines[0]
+        Local $aParts = StringRegExp($aLines[$iLine], "(\[0x[0-9A-Fa-f]{6}\]|[^\[]+|\[)", 3)
+        Local $bAdded = False
+        If IsArray($aParts) Then
+            For $i = 0 To UBound($aParts) - 1
+                Local $sPart = $aParts[$i]
+                If StringRegExp($sPart, "^\[0x[0-9A-Fa-f]{6}\]$") Then
+                    $iCurColor = Int("0xFF" & StringMid($sPart, 4, 6))
+                    ContinueLoop
+                EndIf
+                ReDim $aSegs[$iCount + 1][3]
+                $aSegs[$iCount][0] = $iLine - 1
+                $aSegs[$iCount][1] = $iCurColor
+                $aSegs[$iCount][2] = $sPart
+                $iCount += 1
+                $bAdded = True
+            Next
         EndIf
-    EndIf
-    If $sValueText <> "" Then
-        If $bUseSmallFont Then
-            Local $aValueMeasure = Render_MeasureSmallText($hGraphics, $sValueText, $FONT_SMALL)
-            If IsArray($aValueMeasure) Then
-                $iValueRenderW = Int($aValueMeasure[0])
-                $iValueRenderH = Int($aValueMeasure[1])
-                $iValueVisualW = $iValueRenderW - (2 * $SMALL_TEXT_PADDING_X)
-                $iValueVisualH = $iValueRenderH - (2 * $SMALL_TEXT_PADDING_Y)
-            EndIf
-        Else
-            $iValueRenderW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sValueText, 8, True)
-            $iValueRenderH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sValueText, 8, True)
-            $iValueVisualW = $iValueRenderW
-            $iValueVisualH = $iValueRenderH
+        ; Ligne vide : on garde un segment vide pour qu'elle occupe sa hauteur.
+        If Not $bAdded Then
+            ReDim $aSegs[$iCount + 1][3]
+            $aSegs[$iCount][0] = $iLine - 1
+            $aSegs[$iCount][1] = $iCurColor
+            $aSegs[$iCount][2] = ""
+            $iCount += 1
         EndIf
-    EndIf
+    Next
+    Return $aSegs
+EndFunc
 
-    Local $iMaxVisualW = $iHeaderVisualW
-    If $iValueVisualW > $iMaxVisualW Then $iMaxVisualW = $iValueVisualW
+; Largeur visuelle d'un segment selon le chemin de police de la popup style XP.
+Func Render_MeasureSimplePopupSegmentWidth($hGraphics, $sText, $bUseSmallFont)
+    If $sText = "" Then Return 0
+    If $bUseSmallFont Then
+        Return SkillsUi_MeasureSmallTextWidth($hGraphics, $sText, $FONT_SMALL)
+    EndIf
+    Return RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, 8, True)
+EndFunc
+
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0)
+    ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
+    ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
+    ; lignes partagent une meme hauteur (police identique) pour rester alignees,
+    ; et chaque ligne est centree horizontalement comme l'ancienne popup.
+    Local $aSegs = Render_ParseColorMarkup($sContent, $iTextColor)
+    Local $iSegCount = UBound($aSegs)
+
+    ; Hauteur de ligne de reference (independante du contenu, gere les lignes vides).
+    Local $iLineH = 0
+    If $bUseSmallFont Then
+        Local $aRefMeasure = Render_MeasureSmallText($hGraphics, "Ag", $FONT_SMALL)
+        If IsArray($aRefMeasure) Then $iLineH = Int($aRefMeasure[1]) - (2 * $SMALL_TEXT_PADDING_Y)
+    Else
+        $iLineH = RenderOutGameUi_MeasureTextHeight($hGraphics, "Ag", 8, True)
+    EndIf
+    If $iLineH < 1 Then $iLineH = 12
+
+    ; Largeur visuelle de chaque ligne = somme des largeurs de ses segments.
+    Local $iNumLines = 0
+    For $i = 0 To $iSegCount - 1
+        If Int($aSegs[$i][0]) + 1 > $iNumLines Then $iNumLines = Int($aSegs[$i][0]) + 1
+    Next
+    If $iNumLines < 1 Then $iNumLines = 1
+
+    Local $aLineW[$iNumLines]
+    For $iLine = 0 To $iNumLines - 1
+        $aLineW[$iLine] = 0
+    Next
+    For $i = 0 To $iSegCount - 1
+        Local $iLineIdx = Int($aSegs[$i][0])
+        $aLineW[$iLineIdx] += Render_MeasureSimplePopupSegmentWidth($hGraphics, $aSegs[$i][2], $bUseSmallFont)
+    Next
+
+    Local $iMaxVisualW = 0
+    For $iLine = 0 To $iNumLines - 1
+        If $aLineW[$iLine] > $iMaxVisualW Then $iMaxVisualW = $aLineW[$iLine]
+    Next
+
     Local $iPopupWidth = $iMaxVisualW + ($iPadding * 2)
-    Local $iPopupHeight = $iHeaderVisualH + $iValueVisualH + ($iPadding * 2)
+    Local $iPopupHeight = ($iNumLines * $iLineH) + ($iPadding * 2)
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
 
     Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge, $iBelowExtraOffsetY)
 
     Local $iContentWidth = $iPopupWidth - ($iPadding * 2)
-    Local $iHeaderX = $iPopupX + $iPadding + Int(($iContentWidth - $iHeaderVisualW) / 2)
-    Local $iValueX = $iPopupX + $iPadding + Int(($iContentWidth - $iValueVisualW) / 2)
-    If $iHeaderX < ($iPopupX + $iPadding) Then
-        $iHeaderX = $iPopupX + $iPadding
-    EndIf
-    If $iValueX < ($iPopupX + $iPadding) Then
-        $iValueX = $iPopupX + $iPadding
-    EndIf
-
-    Local $iHeaderTop = $iPopupY + $iPadding
-    Local $iValueTop = $iHeaderTop + $iHeaderVisualH
-
-    If $sHeaderText <> "" Then
-        If $bUseSmallFont Then
-            Render_DrawSmallTextOnGraphics($hGraphics, $sHeaderText, $iHeaderX - $SMALL_TEXT_PADDING_X, $iHeaderTop - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, $iTextColor, $iHeaderRenderW, $iHeaderRenderH)
-        Else
-            RenderOutGameUi_DrawText($hGraphics, $sHeaderText, $iHeaderX, $iHeaderTop, 8, $iTextColor, True, $iHeaderRenderW + 2, $iHeaderRenderH)
-        EndIf
-    EndIf
-    If $sValueText <> "" Then
-        If $bUseSmallFont Then
-            Render_DrawSmallTextOnGraphics($hGraphics, $sValueText, $iValueX - $SMALL_TEXT_PADDING_X, $iValueTop - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, $iTextColor, $iValueRenderW, $iValueRenderH)
-        Else
-            RenderOutGameUi_DrawText($hGraphics, $sValueText, $iValueX, $iValueTop, 8, 0xFFFFC400, True, $iValueRenderW + 2, $iValueRenderH)
-        EndIf
-    EndIf
+    For $iLine = 0 To $iNumLines - 1
+        Local $iLineTop = $iPopupY + $iPadding + ($iLine * $iLineH)
+        Local $iCursorX = $iPopupX + $iPadding + Int(($iContentWidth - $aLineW[$iLine]) / 2)
+        If $iCursorX < ($iPopupX + $iPadding) Then $iCursorX = $iPopupX + $iPadding
+        ; Segments de la ligne, dessines de gauche a droite avec leur couleur.
+        For $i = 0 To $iSegCount - 1
+            If Int($aSegs[$i][0]) <> $iLine Then ContinueLoop
+            Local $sSeg = $aSegs[$i][2]
+            If $sSeg = "" Then ContinueLoop
+            Local $iSegColor = $aSegs[$i][1]
+            Local $iSegW = Render_MeasureSimplePopupSegmentWidth($hGraphics, $sSeg, $bUseSmallFont)
+            If $bUseSmallFont Then
+                Render_DrawSmallTextOnGraphics($hGraphics, $sSeg, $iCursorX - $SMALL_TEXT_PADDING_X, $iLineTop - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, $iSegColor, $iSegW + (2 * $SMALL_TEXT_PADDING_X), $iLineH + (2 * $SMALL_TEXT_PADDING_Y))
+            Else
+                RenderOutGameUi_DrawText($hGraphics, $sSeg, $iCursorX, $iLineTop, 8, $iSegColor, True, $iSegW + 2, $iLineH)
+            EndIf
+            $iCursorX += $iSegW
+        Next
+    Next
 EndFunc
 
 Func Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)

@@ -327,7 +327,7 @@ Func MissionEnd_DrawNextAssistantPopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndAssistantRectX + Int($g_iMissionEndAssistantRectW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantRectY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "Prochain assistant", $sValue)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Prochain assistant" & @LF & "[0xFFC400]" & $sValue)
 EndFunc
 
 Func MissionEnd_GetCharacterAsset()

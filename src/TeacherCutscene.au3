@@ -1050,7 +1050,7 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
         Local $iAnchorX = 0
         Local $iAnchorY = 0
         If Teacher_GetHeadAnchorScreenPoint($iAnchorX, $iAnchorY) Then
-            Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, "", $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
         EndIf
     EndIf
 
