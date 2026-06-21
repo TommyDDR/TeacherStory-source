@@ -393,10 +393,14 @@ EndFunc
 ; (y=0 = haut de l'écran), identiques que l'on mesure ou que l'on dessine.
 Func ChezSoi_GetLayout(ByRef $iInnerX, ByRef $iInnerW, ByRef $iSidebarW, ByRef $iHomeX, ByRef $iBaseY)
     Local $iPad = 16
-    $iInnerX = $OUT_UI_PAPER_X + $iPad
+    ; La sidebar est calee sur la colonne de gauche de l'ecran "Jouer" (reference,
+    ; issue #393) : meme X, meme largeur, meme Y de depart que le bloc XP du hub,
+    ; pour que le bloc XP et le bouton "Grandes vacances" tombent exactement au
+    ; meme endroit et a la meme taille (cf. ChezSoi_DrawSidebar).
+    $iInnerX = $OUT_UI_LEFT_X
     $iInnerW = $OUT_UI_PAPER_W - (2 * $iPad)
-    $iBaseY = $OUT_UI_PAPER_Y + $iPad
-    $iSidebarW = 240
+    $iBaseY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+    $iSidebarW = $OUT_UI_LEFT_W
     $iHomeX = $iInnerX + $iSidebarW + 18
 EndFunc
 
@@ -772,18 +776,17 @@ Func ChezSoi_HandleScroll($iWheelDelta)
 EndFunc
 
 Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
-    ; Bloc XP identique aux autres ecrans (school, home, bilan) : on reutilise le
-    ; rendu standard, qui dessine aussi l'icone de grade et enregistre la zone de
-    ; survol partagee ($g_iOutUiXpRect*) pilotant RenderOutGameUi_DrawXpPopup.
-    ; Le bloc etant dessine dans la page defilante, sa zone de survol est en
-    ; coordonnees page : ChezSoi_Render la repasse en coordonnees ecran apres blit.
-    RenderOutGameUi_DrawTopStatusAt($hGfx, $iX, $iY, $iW, True)
+    ; Bloc XP et bouton « Grandes vacances » : exactement les memes appels que
+    ; l'ecran « Jouer » (reference, issue #393). La colonne ayant ete calee sur les
+    ; constantes du hub ($OUT_UI_LEFT_X / $OUT_UI_LEFT_W / $OUT_UI_PAPER_MARGIN_TOP +
+    ; $OUT_UI_CONTENT_Y, cf. ChezSoi_GetLayout), on reutilise directement les
+    ; wrappers du hub : le bloc XP et le bouton tombent au meme endroit et a la
+    ; meme taille. DrawTopStatus enregistre aussi la zone de survol partagee
+    ; ($g_iOutUiXpRect*) ; le bloc etant dessine dans la page defilante, sa zone est
+    ; en coordonnees page que ChezSoi_Render repasse en coordonnees ecran apres blit.
+    RenderOutGameUi_DrawTopStatus($hGfx)
     Local $iBlockH = RenderOutGameUi_GetTopStatusHeight()
-
-    ; Bouton « Grandes vacances » sous le bloc XP au plafond de grade (issue #389) :
-    ; il s'intercale entre le bloc XP et la section suivante (Assistants) et la
-    ; decale d'autant.
-    RenderOutGameUi_DrawSeasonBreakButtonAt($hGfx, $iX, $iY + $iBlockH + $OUT_UI_SEASON_BREAK_MARGIN_TOP)
+    RenderOutGameUi_DrawSeasonBreakButton($hGfx)
 
     Local $iAsstY = $iY + $iBlockH + 18 + RenderOutGameUi_GetSeasonBreakOffset()
     RenderOutGameUi_DrawText($hGfx, "Assistants", $iX, $iAsstY, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iW, 16)
