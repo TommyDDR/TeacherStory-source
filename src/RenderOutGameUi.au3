@@ -118,6 +118,17 @@ Global $g_iOutUiXpRectX = 0
 Global $g_iOutUiXpRectY = 0
 Global $g_iOutUiXpRectW = 0
 Global $g_iOutUiXpRectH = 0
+; Bouton « Grandes vacances » affiche sous le bloc XP quand le prof a atteint le
+; niveau max de son grade (issue #389). Meme style que « Envoyer un eleve ».
+Global Const $OUT_UI_SEASON_BREAK_W = 108
+Global Const $OUT_UI_SEASON_BREAK_H = 22
+Global Const $OUT_UI_SEASON_BREAK_MARGIN_TOP = 6
+Global Const $OUT_UI_SEASON_BREAK_MARGIN_BOTTOM = 8
+Global $g_iOutUiSeasonBreakX = 0
+Global $g_iOutUiSeasonBreakY = 0
+Global $g_iOutUiSeasonBreakW = 0
+Global $g_iOutUiSeasonBreakH = 0
+Global $g_iOutUiHoveredSeasonBreak = 0
 Global $g_aOutUiCaches[$OUT_UI_CACHE_MAX][$OUT_UI_CACHE_FIELD_MAX]
 Global $g_aOutUiMissionOfferHitRects[0][4]
 Global $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
@@ -215,8 +226,10 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
         ; masques par un bloc d'invite a relancer un cours (issue #361).
         RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     EndIf
+    RenderOutGameUi_DrawSeasonBreakButton($hGraphics)
     RenderOutGameUi_DrawBottomButtons($hGraphics)
     RenderOutGameUi_DrawXpPopup($hGraphics)
+    RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
     RenderOutGameUi_DrawTopBarCached()
     $g_sOutUiDrawKey = $sDrawKey
     Return True
@@ -342,11 +355,12 @@ EndFunc
 
 Func RenderOutGameUi_BuildObjectivesCacheKey()
     Return "objectives|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
-            Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & Mission_GetRemainingRoundsText()
+            Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & Mission_GetRemainingRoundsText() & _
+            "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset())
 EndFunc
 
 Func RenderOutGameUi_BuildClassListCacheKey()
-    Local $sKey = "class-list|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & Mission_GetClassDisplayName() & "|" & Int(Mission_GetDifficulty()) & "|"
+    Local $sKey = "class-list|" & RenderOutGameUi_BuildLayoutCacheKey() & "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & "|" & Mission_GetClassDisplayName() & "|" & Int(Mission_GetDifficulty()) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Number($g_aStudents[$i][$STUDENT_GRADE]) & "|"
     Next
@@ -421,6 +435,7 @@ Func RenderOutGameUi_BuildCacheKey()
     Return RenderOutGameUi_BuildFixedCacheKey() & "|" & RenderOutGameUi_BuildTopStatusCacheKey() & "|" & _
             RenderOutGameUi_BuildTimelineCacheKey() & "|" & RenderOutGameUi_BuildObjectivesCacheKey() & "|" & _
             RenderOutGameUi_BuildClassListCacheKey() & "|" & RenderOutGameUi_BuildSendStudentCacheKey() & "|xp-hover:" & Int($g_iOutUiHoveredXp) & _
+            "|sb-hover:" & Int($g_iOutUiHoveredSeasonBreak) & _
             "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
             "|mission-active:" & (Mission_HasActive() ? 1 : 0)
 EndFunc
@@ -656,7 +671,11 @@ EndFunc
 Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
     Local $iRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
     Local $fRatio = 0
-    If $iRequired > 0 Then
+    If Progression_IsTeacherAtGradeCap() Then
+        ; Au plafond de grade, l'XP est figee a 0 (plus de montee possible) mais la
+        ; barre s'affiche pleine : le prof a « rempli » son dernier niveau (#389).
+        $fRatio = 1
+    ElseIf $iRequired > 0 Then
         $fRatio = $g_tScene[$SCENE_PROF_XP] / $iRequired
     EndIf
     If $fRatio < 0 Then
@@ -892,7 +911,7 @@ EndFunc
 
 Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
-    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60
+    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
 
     RenderOutGameUi_DrawText($hGraphics, "Objectifs", $iX, $iY, 13, 0xFFEF6F32, True, 150, 20)
     $iY += 28
@@ -906,7 +925,7 @@ EndFunc
 ; a la place des objectifs masques : invite le joueur a relancer un cours.
 Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
-    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60
+    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
     Local $iW = $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
 
     RenderOutGameUi_DrawText($hGraphics, "Mission suivante", $iX, $iY, 13, 0xFFEF6F32, True, $iW, 20)
@@ -964,7 +983,7 @@ Func RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iX, $iY, $iMaxW, $
 EndFunc
 
 Func RenderOutGameUi_GetClassListY()
-    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + 28 + 60 + $OUT_UI_BONUS_BOX_H + 10 + $OUT_UI_BONUS_BOX_H + 45
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + 28 + 60 + $OUT_UI_BONUS_BOX_H + 10 + $OUT_UI_BONUS_BOX_H + 45 + RenderOutGameUi_GetSeasonBreakOffset()
 EndFunc
 
 Func RenderOutGameUi_GetDisplayedStudentRows()
@@ -993,6 +1012,63 @@ Func RenderOutGameUi_DrawSendStudentButton($hGraphics)
     RenderOutGameUi_UpdateSendStudentRect()
     RenderOutGameUi_FillRect($hGraphics, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, 0xFF085663)
     RenderOutGameUi_DrawText($hGraphics, "Envoyer un eleve", $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
+EndFunc
+
+; Hauteur reservee sous le bloc XP pour le bouton « Grandes vacances » (issue
+; #389). Nulle hors plafond de grade ; sinon, tous les blocs qui suivent le bloc
+; XP (objectifs, mission suivante, liste des eleves...) decalent d'autant.
+Func RenderOutGameUi_GetSeasonBreakOffset()
+    If Not Progression_IsTeacherAtGradeCap() Then
+        Return 0
+    EndIf
+    Return $OUT_UI_SEASON_BREAK_MARGIN_TOP + $OUT_UI_SEASON_BREAK_H + $OUT_UI_SEASON_BREAK_MARGIN_BOTTOM
+EndFunc
+
+; Dessine le bouton « Grandes vacances » a la position donnee (coin haut-gauche)
+; et enregistre sa zone cliquable/survolee. Hors plafond de grade, n'affiche rien
+; et neutralise la zone (W=0) pour que le hit-test soit faux.
+Func RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $iX, $iY)
+    $g_iOutUiSeasonBreakX = $iX
+    $g_iOutUiSeasonBreakY = $iY
+    $g_iOutUiSeasonBreakH = $OUT_UI_SEASON_BREAK_H
+    If Not Progression_IsTeacherAtGradeCap() Then
+        $g_iOutUiSeasonBreakW = 0
+        Return
+    EndIf
+    $g_iOutUiSeasonBreakW = $OUT_UI_SEASON_BREAK_W
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $OUT_UI_SEASON_BREAK_W, $OUT_UI_SEASON_BREAK_H, 0xFF085663)
+    RenderOutGameUi_DrawText($hGraphics, "Grandes vacances", $iX + 5, $iY + 3, 8, 0xFFFFFFFF, False, $OUT_UI_SEASON_BREAK_W - 8, 12)
+EndFunc
+
+; Position du bouton dans le hub (juste sous le bloc XP, au-dessus des objectifs).
+Func RenderOutGameUi_GetSeasonBreakButtonY()
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + $OUT_UI_SEASON_BREAK_MARGIN_TOP
+EndFunc
+
+; Variante hub : positionne le bouton sous le bloc XP de la colonne de gauche.
+Func RenderOutGameUi_DrawSeasonBreakButton($hGraphics)
+    RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $OUT_UI_LEFT_X, RenderOutGameUi_GetSeasonBreakButtonY())
+EndFunc
+
+Func RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
+    If $g_iOutUiSeasonBreakW <= 0 Or $g_iOutUiSeasonBreakH <= 0 Then
+        Return 0
+    EndIf
+
+    Return ($iMouseX >= $g_iOutUiSeasonBreakX And $iMouseX <= ($g_iOutUiSeasonBreakX + $g_iOutUiSeasonBreakW) And _
+            $iMouseY >= $g_iOutUiSeasonBreakY And $iMouseY <= ($g_iOutUiSeasonBreakY + $g_iOutUiSeasonBreakH))
+EndFunc
+
+; Popup au survol du bouton, dessinee hors cache (comme la popup d'XP).
+Func RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
+    If Not $g_iOutUiHoveredSeasonBreak Then
+        Return
+    EndIf
+
+    Local $iAnchorX = $g_iOutUiSeasonBreakX + Int($g_iOutUiSeasonBreakW / 2)
+    Local $iAnchorY = $g_iOutUiSeasonBreakY
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+            "[0xFFFFFF]Vous avez atteint le niveau maximum, il est temps de passer à [0xFFC400]une nouvelle année scolaire !")
 EndFunc
 
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
@@ -1993,6 +2069,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     If Mission_ShouldChooseOffer() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
+        $g_iOutUiHoveredSeasonBreak = 0
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionPsy = RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
@@ -2005,11 +2082,13 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
         Return
     EndIf
 
     $g_iOutUiHoveredStudent = RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
     $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+    $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
 EndFunc
 
 Func RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
@@ -2191,6 +2270,16 @@ EndFunc
 
 Func RenderOutGameUi_DrawXpPopup($hGraphics)
     If Not $g_iOutUiHoveredXp Then
+        Return
+    EndIf
+
+    ; Au plafond de grade, la jauge est pleine et fige : la popup l'explique au
+    ; lieu d'afficher une valeur d'XP (issue #389).
+    If Progression_IsTeacherAtGradeCap() Then
+        Local $iCapAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
+        Local $iCapAnchorY = $g_iOutUiXpRectY
+        Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iCapAnchorX, $iCapAnchorY, _
+                "[0xFFFFFF]Vous avez atteint le niveau maximum pour cette année scolaire")
         Return
     EndIf
 

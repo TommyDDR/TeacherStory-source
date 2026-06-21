@@ -500,6 +500,8 @@ Func ChezSoi_Render()
     ; Idem pour la zone de survol du bloc XP enregistrée par DrawTopStatusAt
     ; (en coords page) : la popup d'expérience est testée en coords écran.
     $g_iOutUiXpRectY = Int($g_iOutUiXpRectY) - $g_iChezSoiScrollY
+    ; Idem pour la zone du bouton « Grandes vacances » (issue #389).
+    $g_iOutUiSeasonBreakY = Int($g_iOutUiSeasonBreakY) - $g_iChezSoiScrollY
     For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
         $g_aOutUiTopBarIconRects[$i][1] = Int($g_aOutUiTopBarIconRects[$i][1]) - $g_iChezSoiScrollY
     Next
@@ -521,8 +523,10 @@ EndFunc
 Func ChezSoi_UpdateXpHover($iMouseX, $iMouseY)
     If ChezSoi_IsActive() Then
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
     Else
         $g_iOutUiHoveredXp = 0
+        $g_iOutUiHoveredSeasonBreak = 0
     EndIf
 EndFunc
 
@@ -534,6 +538,7 @@ Func ChezSoi_DrawXpPopup($hGraphics)
         Return
     EndIf
     RenderOutGameUi_DrawXpPopup($hGraphics)
+    RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
 EndFunc
 
 ; Met a jour la competence debloquee survolee (popup nom + description, issue
@@ -714,6 +719,7 @@ Func ChezSoi_BuildCacheKey()
     Local $sKey = "chezsoi|t" & $g_iChezSoiTab & "|d" & ($g_bChezSoiDebugMode ? 1 : 0)
     $sKey &= "|s" & $g_iChezSoiScrollY & "|m" & $g_iChezSoiMaxScrollY
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
+    $sKey &= "|sb" & Int(RenderOutGameUi_GetSeasonBreakOffset())
     $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
     $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
@@ -774,7 +780,12 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     RenderOutGameUi_DrawTopStatusAt($hGfx, $iX, $iY, $iW, True)
     Local $iBlockH = RenderOutGameUi_GetTopStatusHeight()
 
-    Local $iAsstY = $iY + $iBlockH + 18
+    ; Bouton « Grandes vacances » sous le bloc XP au plafond de grade (issue #389) :
+    ; il s'intercale entre le bloc XP et la section suivante (Assistants) et la
+    ; decale d'autant.
+    RenderOutGameUi_DrawSeasonBreakButtonAt($hGfx, $iX, $iY + $iBlockH + $OUT_UI_SEASON_BREAK_MARGIN_TOP)
+
+    Local $iAsstY = $iY + $iBlockH + 18 + RenderOutGameUi_GetSeasonBreakOffset()
     RenderOutGameUi_DrawText($hGfx, "Assistants", $iX, $iAsstY, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iW, 16)
 
     Local $iIconBox = 40
