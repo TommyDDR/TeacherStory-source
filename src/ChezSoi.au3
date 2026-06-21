@@ -39,6 +39,15 @@ Global $g_iChezSoiCacheH = 0
 Global $g_iChezSoiScrollY = 0
 Global $g_iChezSoiMaxScrollY = 0
 
+; Memoisation du compte de competences possedees (issue #381). ChezSoi_BuildCacheKey
+; est appelee chaque frame (avant le test de cache) et appelait
+; ChezSoi_GetCompetenceOwned, un scan O(actifs x choix + passifs x choix) qui
+; grandit a chaque deblocage : la frame de l'ecran "Chez soi" devenait quadratique
+; en nombre de skills. On memoise le resultat, signe par (nombre de lignes de choix,
+; niveau du prof) — les deux seuls leviers qui changent le compte possede.
+Global $g_iChezSoiOwnedCache = -1
+Global $g_sChezSoiOwnedCacheSig = ""
+
 Func ChezSoi_IsActive()
     Return $g_bChezSoiActive
 EndFunc
@@ -52,6 +61,10 @@ Func ChezSoi_Enter()
     $g_iChezSoiScrollY = 0
     $g_bChezSoiDebugMode = False
     $g_sChezSoiCacheKey = ""
+    ; Repart d'un compte possede neuf : evite une collision de signature entre
+    ; deux sauvegardes (meme nombre de choix + meme niveau, skills differents).
+    $g_iChezSoiOwnedCache = -1
+    $g_sChezSoiOwnedCacheSig = ""
     $g_bChezSoiActive = True
 EndFunc
 
@@ -320,6 +333,16 @@ EndFunc
 Func ChezSoi_GetCompetenceOwned()
     SkillChoice_EnsureGridActives()
     SkillChoice_EnsurePassiveDefs()
+
+    ; Signature O(1) : le compte possede ne change qu'a un deblocage (ajout/retrait
+    ; d'une ligne de choix -> UBound varie) ou a une montee de niveau (unlocks de
+    ; type LEVEL -> $SCENE_PROF_LEVEL varie). Tant qu'elle est stable, on renvoie
+    ; le compte memoise sans rejouer le scan O(N^2).
+    Local $sSig = UBound($g_aSkillChoices) & "|" & Int($g_tScene[$SCENE_PROF_LEVEL])
+    If $g_iChezSoiOwnedCache >= 0 And $sSig == $g_sChezSoiOwnedCacheSig Then
+        Return $g_iChezSoiOwnedCache
+    EndIf
+
     Local $iOwned = 0
     For $i = 0 To UBound($g_aSkillChoiceGridActives) - 1
         If Skills_IsUnlocked(Int($g_aSkillChoiceGridActives[$i])) Then
@@ -331,6 +354,9 @@ Func ChezSoi_GetCompetenceOwned()
             $iOwned += 1
         EndIf
     Next
+
+    $g_iChezSoiOwnedCache = $iOwned
+    $g_sChezSoiOwnedCacheSig = $sSig
     Return $iOwned
 EndFunc
 
