@@ -23,9 +23,23 @@ Global $g_hChezSoiHomeBitmap = 0
 Global $g_bChezSoiDebugMode = False
 ; Hit-rects des onglets (x, y, w, h), recalcules a chaque rendu.
 Global $g_aChezSoiTabRects[2][4]
-; Hit-rects des icones de la grille de competences (uniquement en mode debug).
-; Colonnes : x, y, w, h, type ($SKILL_CHOICE_TYPE_*), id.
-Global $g_aChezSoiSkillRects[0][6]
+; Hit-rects des icones de la grille de competences, reconstruits a chaque rendu.
+; Servent au survol (popup nom + description des competences debloquees, issue
+; #387) et, en mode debug, au clic de toggle obtenu/vu.
+; Colonnes : x, y, w, h, type ($SKILL_CHOICE_TYPE_*), id, owned (debloquee ?).
+Global $g_aChezSoiSkillRects[0][7]
+; Index dans $g_aChezSoiSkillRects de la competence debloquee survolee, ou -1.
+Global $g_iChezSoiHoveredSkill = -1
+; Cache de la popup de survol (issue #387). Re-rendre la popup chaque frame
+; (parse markup + enroulement + un dessin GDI+ par mot/icone) faisait chuter les
+; FPS tant qu'une popup etait affichee. On la rend une seule fois dans un bitmap
+; overlay plein ecran (transparent), reconstruit seulement quand la cle change
+; (competence survolee + position d'ancrage), puis re-blitte chaque frame.
+Global $g_hChezSoiPopupCache = 0
+Global $g_hChezSoiPopupCacheGfx = 0
+Global $g_sChezSoiPopupCacheKey = ""
+Global $g_iChezSoiPopupCacheW = 0
+Global $g_iChezSoiPopupCacheH = 0
 ; Cache de rendu plein ecran (l'ecran est statique tant que rien ne change) :
 ; on ne reconstruit le bitmap que lorsque la cle d'invalidation change, sinon on
 ; se contente de re-blitter le cache. Cf. RenderOutGameUi_DrawCachedLayer.
@@ -65,6 +79,7 @@ Func ChezSoi_Enter()
     ; deux sauvegardes (meme nombre de choix + meme niveau, skills differents).
     $g_iChezSoiOwnedCache = -1
     $g_sChezSoiOwnedCacheSig = ""
+    $g_iChezSoiHoveredSkill = -1
     $g_bChezSoiActive = True
 EndFunc
 
@@ -74,11 +89,13 @@ Func ChezSoi_Exit()
     EndIf
     $g_bChezSoiActive = False
     $g_bChezSoiDebugMode = False
+    $g_iChezSoiHoveredSkill = -1
     If $g_hChezSoiHomeBitmap <> 0 Then
         _GDIPlus_BitmapDispose($g_hChezSoiHomeBitmap)
         $g_hChezSoiHomeBitmap = 0
     EndIf
     ChezSoi_DisposePageCache()
+    ChezSoi_DisposePopupCache()
 EndFunc
 
 ; Libere le bitmap de cache plein ecran (a la sortie de l'ecran).
@@ -486,12 +503,10 @@ Func ChezSoi_Render()
     For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
         $g_aOutUiTopBarIconRects[$i][1] = Int($g_aOutUiTopBarIconRects[$i][1]) - $g_iChezSoiScrollY
     Next
-    ; Idem pour les icones de la grille (debug) : page -> ecran.
-    If $g_bChezSoiDebugMode Then
-        For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
-            $g_aChezSoiSkillRects[$i][1] = Int($g_aChezSoiSkillRects[$i][1]) - $g_iChezSoiScrollY
-        Next
-    EndIf
+    ; Idem pour les icones de la grille (survol + debug) : page -> ecran.
+    For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
+        $g_aChezSoiSkillRects[$i][1] = Int($g_aChezSoiSkillRects[$i][1]) - $g_iChezSoiScrollY
+    Next
 
     ChezSoi_DrawScrollBar($hDst)
 
@@ -519,6 +534,149 @@ Func ChezSoi_DrawXpPopup($hGraphics)
         Return
     EndIf
     RenderOutGameUi_DrawXpPopup($hGraphics)
+EndFunc
+
+; Met a jour la competence debloquee survolee (popup nom + description, issue
+; #387). On ne reagit qu'a l'onglet Competences et qu'aux icones marquees owned
+; (les hit-rects sont en coords ecran apres ChezSoi_Render). A appeler depuis le
+; handler souris, comme ChezSoi_UpdateXpHover.
+Func ChezSoi_UpdateSkillHover($iMouseX, $iMouseY)
+    $g_iChezSoiHoveredSkill = -1
+    If Not ChezSoi_IsActive() Or $g_iChezSoiTab <> $CHEZ_SOI_TAB_COMPETENCES Then
+        Return
+    EndIf
+    For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
+        If Int($g_aChezSoiSkillRects[$i][6]) = 0 Then
+            ContinueLoop
+        EndIf
+        Local $iSx = Int($g_aChezSoiSkillRects[$i][0])
+        Local $iSy = Int($g_aChezSoiSkillRects[$i][1])
+        Local $iSw = Int($g_aChezSoiSkillRects[$i][2])
+        Local $iSh = Int($g_aChezSoiSkillRects[$i][3])
+        If $iSw <= 0 Or $iSh <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+            $g_iChezSoiHoveredSkill = $i
+            Return
+        EndIf
+    Next
+EndFunc
+
+; Recupere nom + description d'une competence (active ou passive), meme source de
+; donnees que SkillChoice_DrawRow.
+Func ChezSoi_GetSkillNameDesc($sType, $iSkillId, ByRef $sName, ByRef $sDesc)
+    $sName = ""
+    $sDesc = ""
+    If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
+        Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iSkillId)
+        If $iDefIndex >= 0 Then
+            $sName = String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_NAME])
+            $sDesc = String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_DESC])
+        EndIf
+    Else
+        Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+        If $iSkillIndex >= 0 Then
+            $sName = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_NAME])
+            $sDesc = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC])
+        EndIf
+    EndIf
+EndFunc
+
+; Popup au survol d'une competence debloquee : nom en dore + description en blanc,
+; au format markup couleur (meme rendu que la popup XP). Dessinee hors cache plein
+; ecran (re-blittee chaque frame) : le survol se rafraichit sans invalider la cle.
+Func ChezSoi_DrawSkillPopup($hGraphics)
+    If Not ChezSoi_IsActive() Then
+        Return
+    EndIf
+    If $g_iChezSoiHoveredSkill < 0 Or $g_iChezSoiHoveredSkill >= UBound($g_aChezSoiSkillRects) Then
+        Return
+    EndIf
+
+    Local $sType = $g_aChezSoiSkillRects[$g_iChezSoiHoveredSkill][4]
+    Local $iSkillId = Int($g_aChezSoiSkillRects[$g_iChezSoiHoveredSkill][5])
+    Local $sName, $sDesc
+    ChezSoi_GetSkillNameDesc($sType, $iSkillId, $sName, $sDesc)
+    If $sName = "" And $sDesc = "" Then
+        Return
+    EndIf
+
+    Local $iSx = Int($g_aChezSoiSkillRects[$g_iChezSoiHoveredSkill][0])
+    Local $iSy = Int($g_aChezSoiSkillRects[$g_iChezSoiHoveredSkill][1])
+    Local $iSw = Int($g_aChezSoiSkillRects[$g_iChezSoiHoveredSkill][2])
+    Local $iAnchorX = $iSx + Int($iSw / 2)
+    Local $iAnchorY = $iSy
+
+    Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    ChezSoi_EnsurePopupCache($iLogicalW, $iLogicalH)
+    ; Secours (allocation echouee) : dessin direct, sans cache.
+    If $g_hChezSoiPopupCache = 0 Or $g_hChezSoiPopupCacheGfx = 0 Then
+        ChezSoi_RenderSkillPopupContent($hGraphics, $iAnchorX, $iAnchorY, $sName, $sDesc)
+        Return
+    EndIf
+
+    ; Cle = competence + ancrage (le defilement deplace l'icone). Tant qu'elle est
+    ; stable, on re-blitte l'overlay sans rejouer le rendu texte de la popup.
+    Local $sKey = $sType & "#" & $iSkillId & "|" & $iAnchorX & "|" & $iAnchorY
+    If $sKey <> $g_sChezSoiPopupCacheKey Then
+        _GDIPlus_GraphicsClear($g_hChezSoiPopupCacheGfx, 0x00000000)
+        ChezSoi_RenderSkillPopupContent($g_hChezSoiPopupCacheGfx, $iAnchorX, $iAnchorY, $sName, $sDesc)
+        $g_sChezSoiPopupCacheKey = $sKey
+    EndIf
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hChezSoiPopupCache, 0, 0, $iLogicalW, $iLogicalH)
+EndFunc
+
+; Rendu effectif de la popup de competence (nom dore + description blanche, tokens
+; icone parses, enroulement a 200px). Cible = le bitmap overlay (cache) ou, en
+; secours, directement l'ecran.
+Func ChezSoi_RenderSkillPopupContent($hGfx, $iAnchorX, $iAnchorY, $sName, $sDesc)
+    Local $sContent = "[0xFFC400]" & $sName & @LF & "[0xFFFFFF]" & $sDesc
+    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sContent, _
+            0xFF1F2129, False, 0xFF535463, False, 0xFFFFFFFF, 8, 0, 200)
+EndFunc
+
+; (Re)cree le bitmap overlay du cache popup si besoin (taille changee ou absent).
+Func ChezSoi_EnsurePopupCache($iW, $iH)
+    If $g_hChezSoiPopupCache <> 0 And $g_hChezSoiPopupCacheGfx <> 0 _
+            And $g_iChezSoiPopupCacheW = $iW And $g_iChezSoiPopupCacheH = $iH Then
+        Return
+    EndIf
+    ChezSoi_DisposePopupCache()
+
+    $g_hChezSoiPopupCache = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $g_hChezSoiPopupCache = 0 Then
+        Return
+    EndIf
+    $g_hChezSoiPopupCacheGfx = _GDIPlus_ImageGetGraphicsContext($g_hChezSoiPopupCache)
+    If $g_hChezSoiPopupCacheGfx = 0 Then
+        _GDIPlus_BitmapDispose($g_hChezSoiPopupCache)
+        $g_hChezSoiPopupCache = 0
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetInterpolationMode($g_hChezSoiPopupCacheGfx, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hChezSoiPopupCacheGfx, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hChezSoiPopupCacheGfx, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hChezSoiPopupCacheGfx, $TEXT_RENDER_HINT)
+    $g_iChezSoiPopupCacheW = $iW
+    $g_iChezSoiPopupCacheH = $iH
+    $g_sChezSoiPopupCacheKey = ""
+EndFunc
+
+; Libere le bitmap overlay du cache popup.
+Func ChezSoi_DisposePopupCache()
+    If $g_hChezSoiPopupCacheGfx <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hChezSoiPopupCacheGfx)
+        $g_hChezSoiPopupCacheGfx = 0
+    EndIf
+    If $g_hChezSoiPopupCache <> 0 Then
+        _GDIPlus_BitmapDispose($g_hChezSoiPopupCache)
+        $g_hChezSoiPopupCache = 0
+    EndIf
+    $g_iChezSoiPopupCacheW = 0
+    $g_iChezSoiPopupCacheH = 0
+    $g_sChezSoiPopupCacheKey = ""
 EndFunc
 
 ; (Re)cree le bitmap de cache plein ecran si besoin (taille changee ou absent).
@@ -720,16 +878,16 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
         $iCols = 1
     EndIf
 
-    ; En mode debug, on (re)constitue les hit-rects des icones a chaque rendu.
+    ; On (re)constitue les hit-rects des icones a chaque rendu : ils pilotent le
+    ; survol (popup nom + description des competences debloquees, issue #387) et,
+    ; en mode debug, le clic de toggle obtenu/vu.
     Local $bDebug = $g_bChezSoiDebugMode
-    If $bDebug Then
-        ReDim $g_aChezSoiSkillRects[$iTotal][6]
-    EndIf
+    ReDim $g_aChezSoiSkillRects[$iTotal][7]
 
     For $i = 0 To $iTotal - 1
         Local $iIconX = $iX + (Mod($i, $iCols) * $iStep)
         Local $iIconY = $iY + (Int($i / $iCols) * $iStep)
-        Local $sSkillType, $iSkillIdRect
+        Local $sSkillType, $iSkillIdRect, $bOwned
         If $i < $iActiveCount Then
             Local $iSkillId = Int($g_aSkillChoiceGridActives[$i])
             Local $iAsset = -1
@@ -737,23 +895,24 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
             If $iSkillIndex >= 0 Then
                 $iAsset = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID])
             EndIf
-            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_ACTIVE, $iSkillId, $iAsset, Skills_IsUnlocked($iSkillId), $iIconX, $iIconY, $bDebug)
+            $bOwned = Skills_IsUnlocked($iSkillId)
+            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_ACTIVE, $iSkillId, $iAsset, $bOwned, $iIconX, $iIconY, $bDebug)
             $sSkillType = $SKILL_CHOICE_TYPE_ACTIVE
             $iSkillIdRect = $iSkillId
         Else
             Local $iPassiveId = Int($g_aPassiveSkillDefs[$i - $iActiveCount][$PASSIVE_DEF_ID])
-            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, SkillChoice_IsPassiveSkillOwned($iPassiveId), $iIconX, $iIconY, $bDebug)
+            $bOwned = SkillChoice_IsPassiveSkillOwned($iPassiveId)
+            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, $bOwned, $iIconX, $iIconY, $bDebug)
             $sSkillType = $SKILL_CHOICE_TYPE_PASSIVE
             $iSkillIdRect = $iPassiveId
         EndIf
-        If $bDebug Then
-            $g_aChezSoiSkillRects[$i][0] = $iIconX
-            $g_aChezSoiSkillRects[$i][1] = $iIconY
-            $g_aChezSoiSkillRects[$i][2] = $SKILL_CHOICE_GRID_ICON_SIZE
-            $g_aChezSoiSkillRects[$i][3] = $SKILL_CHOICE_GRID_ICON_SIZE
-            $g_aChezSoiSkillRects[$i][4] = $sSkillType
-            $g_aChezSoiSkillRects[$i][5] = $iSkillIdRect
-        EndIf
+        $g_aChezSoiSkillRects[$i][0] = $iIconX
+        $g_aChezSoiSkillRects[$i][1] = $iIconY
+        $g_aChezSoiSkillRects[$i][2] = $SKILL_CHOICE_GRID_ICON_SIZE
+        $g_aChezSoiSkillRects[$i][3] = $SKILL_CHOICE_GRID_ICON_SIZE
+        $g_aChezSoiSkillRects[$i][4] = $sSkillType
+        $g_aChezSoiSkillRects[$i][5] = $iSkillIdRect
+        $g_aChezSoiSkillRects[$i][6] = ($bOwned ? 1 : 0)
     Next
 
     Local $iRows = Int(($iTotal + $iCols - 1) / $iCols)

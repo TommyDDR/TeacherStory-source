@@ -2473,18 +2473,147 @@ EndFunc
 ; Largeur visuelle d'un segment selon le chemin de police de la popup style XP.
 Func Render_MeasureSimplePopupSegmentWidth($hGraphics, $sText, $bUseSmallFont)
     If $sText = "" Then Return 0
+    ; Token icone ({life}, {life2}, {boredom}) : largeur de l'icone, pas du texte.
+    Local $iTokIconW = Render_GetInlineTokenIconWidth($sText)
+    If $iTokIconW > 0 Then Return $iTokIconW
     If $bUseSmallFont Then
         Return SkillsUi_MeasureSmallTextWidth($hGraphics, $sText, $FONT_SMALL)
     EndIf
     Return RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, 8, True)
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0)
+; Re-decoupe des segments de markup couleur pour isoler chaque token icone
+; ({life}, {life2}, {boredom}) dans son propre segment (ligne + couleur d'origine
+; conservees). Le texte normal reste groupe. Sans token, chaque segment d'entree
+; ressort inchange. Permet ensuite de mesurer / dessiner les tokens comme icones.
+Func Render_SplitSegmentsOnInlineTokens($aSegs)
+    Local $iCount = UBound($aSegs)
+    If $iCount < 1 Then
+        Return $aSegs
+    EndIf
+
+    Local $aOut[1][3]
+    Local $iOut = 0
+    For $i = 0 To $iCount - 1
+        Local $iLine = $aSegs[$i][0]
+        Local $iColor = $aSegs[$i][1]
+        Local $sText = $aSegs[$i][2]
+
+        Local $aParts = 0
+        If $sText <> "" Then
+            $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
+        EndIf
+        ; Segment vide ou non decoupable : on le conserve tel quel.
+        If Not IsArray($aParts) Then
+            ReDim $aOut[$iOut + 1][3]
+            $aOut[$iOut][0] = $iLine
+            $aOut[$iOut][1] = $iColor
+            $aOut[$iOut][2] = $sText
+            $iOut += 1
+            ContinueLoop
+        EndIf
+        For $p = 0 To UBound($aParts) - 1
+            ReDim $aOut[$iOut + 1][3]
+            $aOut[$iOut][0] = $iLine
+            $aOut[$iOut][1] = $iColor
+            $aOut[$iOut][2] = $aParts[$p]
+            $iOut += 1
+        Next
+    Next
+    Return $aOut
+EndFunc
+
+; Re-enroule des segments de markup couleur (issus de Render_ParseColorMarkup)
+; pour qu'aucune ligne ne depasse $iMaxWidth. On coupe aux frontieres de mots ;
+; un mot plus large que $iMaxWidth reste seul sur sa ligne (debordement tolere).
+; La couleur de chaque segment est preservee, et les sauts de ligne explicites
+; (lignes source distinctes) forcent toujours un retour a la ligne.
+Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFont)
+    Local $iCount = UBound($aSegs)
+    If $iCount < 1 Then
+        Return $aSegs
+    EndIf
+
+    Local $aOut[1][3]
+    Local $iOut = 0
+    Local $iNewLine = 0
+    Local $iPrevSrcLine = -1
+    Local $iCursorX = 0
+
+    For $i = 0 To $iCount - 1
+        Local $iSrcLine = Int($aSegs[$i][0])
+        Local $iColor = $aSegs[$i][1]
+        Local $sText = $aSegs[$i][2]
+
+        ; Saut de ligne explicite (nouvelle ligne source) : on passe a une nouvelle
+        ; ligne de sortie et on remet le curseur au bord gauche.
+        If $iSrcLine <> $iPrevSrcLine Then
+            If $iPrevSrcLine <> -1 Then
+                $iNewLine += 1
+                $iCursorX = 0
+            EndIf
+            $iPrevSrcLine = $iSrcLine
+        EndIf
+
+        ; Segment vide : on le conserve pour preserver la hauteur d'une ligne vide.
+        If $sText = "" Then
+            ReDim $aOut[$iOut + 1][3]
+            $aOut[$iOut][0] = $iNewLine
+            $aOut[$iOut][1] = $iColor
+            $aOut[$iOut][2] = ""
+            $iOut += 1
+            ContinueLoop
+        EndIf
+
+        ; Tokens = suites d'espaces ou de non-espaces, pour couper aux espaces.
+        Local $aTokens = StringRegExp($sText, "(\s+|\S+)", 3)
+        If Not IsArray($aTokens) Then
+            ContinueLoop
+        EndIf
+
+        For $t = 0 To UBound($aTokens) - 1
+            Local $sTok = $aTokens[$t]
+            Local $bIsSpace = StringRegExp($sTok, "^\s+$")
+            Local $iTokW = Render_MeasureSimplePopupSegmentWidth($hGraphics, $sTok, $bUseSmallFont)
+
+            ; Mot qui ne tient plus sur la ligne courante (non vide) : on enroule.
+            If Not $bIsSpace And $iCursorX > 0 And ($iCursorX + $iTokW) > $iMaxWidth Then
+                $iNewLine += 1
+                $iCursorX = 0
+            EndIf
+            ; Espace en debut de ligne : on l'ignore (pas d'indentation parasite).
+            If $bIsSpace And $iCursorX = 0 Then
+                ContinueLoop
+            EndIf
+
+            ReDim $aOut[$iOut + 1][3]
+            $aOut[$iOut][0] = $iNewLine
+            $aOut[$iOut][1] = $iColor
+            $aOut[$iOut][2] = $sTok
+            $iOut += 1
+            $iCursorX += $iTokW
+        Next
+    Next
+
+    Return $aOut
+EndFunc
+
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0, $iMaxWidth = 0)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees,
     ; et chaque ligne est centree horizontalement comme l'ancienne popup.
     Local $aSegs = Render_ParseColorMarkup($sContent, $iTextColor)
+    ; Isole les tokens icone ({life}, {life2}, {boredom}) en segments atomiques :
+    ; ils sont ensuite mesures / dessines comme des icones inline. Sans effet sur
+    ; un contenu sans token.
+    $aSegs = Render_SplitSegmentsOnInlineTokens($aSegs)
+    ; $iMaxWidth > 0 : on enroule le texte aux frontieres de mots pour ne pas
+    ; deborder cette largeur (les couleurs de chaque segment sont conservees).
+    ; 0 = pas d'enroulement (comportement historique des popups courtes type XP).
+    If $iMaxWidth > 0 Then
+        $aSegs = Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFont)
+    EndIf
     Local $iSegCount = UBound($aSegs)
 
     ; Hauteur de ligne de reference (independante du contenu, gere les lignes vides).
@@ -2537,6 +2666,13 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
             If $sSeg = "" Then ContinueLoop
             Local $iSegColor = $aSegs[$i][1]
             Local $iSegW = Render_MeasureSimplePopupSegmentWidth($hGraphics, $sSeg, $bUseSmallFont)
+            ; Token icone : dessine l'icone (centree verticalement) au lieu du texte.
+            Local $iTokIconW = Render_GetInlineTokenIconWidth($sSeg)
+            If $iTokIconW > 0 Then
+                Render_DrawInlineTokenIcon($hGraphics, $sSeg, $iCursorX, $iLineTop + Int(($iLineH - 11) / 2))
+                $iCursorX += $iSegW
+                ContinueLoop
+            EndIf
             If $bUseSmallFont Then
                 Render_DrawSmallTextOnGraphics($hGraphics, $sSeg, $iCursorX - $SMALL_TEXT_PADDING_X, $iLineTop - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, $iSegColor, $iSegW + (2 * $SMALL_TEXT_PADDING_X), $iLineH + (2 * $SMALL_TEXT_PADDING_Y))
             Else
