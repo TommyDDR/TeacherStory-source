@@ -955,6 +955,15 @@ EndFunc
 ; === Entrée souris ==========================================================
 ; Retourne True si le clic est consommé.
 Func ChezSoi_HandleClick($iMouseX, $iMouseY)
+    ; Bouton « Grandes vacances » (sidebar) : ouvre l'ecran Grandes vacances
+    ; (issue #391). La zone cliquable est en coords ecran (repositionnee par
+    ; ChezSoi_Render apres blit). Le retour se fera vers « Chez soi ».
+    If RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY) Then
+        ChezSoi_Exit()
+        GrandesVacances_Enter(True)
+        Return True
+    EndIf
+
     ; Mode debug : clic sur une icone de la grille de competences = toggle obtenu/vu.
     If $g_bChezSoiDebugMode And $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
         For $i = 0 To UBound($g_aChezSoiSkillRects) - 1

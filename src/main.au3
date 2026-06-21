@@ -730,6 +730,7 @@ Global Enum _
     $ASSET_WWW_BG_TOP_LEFT, _
     $ASSET_WWW_BG_TOP_RIGHT, _
     $ASSET_WWW_PAPER, _
+    $ASSET_WWW_EMPTY, _
     $ASSET_WWW_FRAME_2, _
     $ASSET_WWW_TIMELINE_NAV, _
     $ASSET_WWW_TIMELINE_END_BONUS, _
@@ -1133,6 +1134,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillChoice.au3"
 #include "RenderMissionEnd.au3"
 #include "ChezSoi.au3"
+#include "GrandesVacances.au3"
 #include "TeacherCutscene.au3"
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
@@ -2716,6 +2718,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_BG_TOP_LEFT] = Render_LoadImage("assets/images/www/bg_top_left.png")
     $g_aAssets[$ASSET_WWW_BG_TOP_RIGHT] = Render_LoadImage("assets/images/www/bg_top_right.png")
     $g_aAssets[$ASSET_WWW_PAPER] = Render_LoadImage("assets/images/www/paper.png")
+    $g_aAssets[$ASSET_WWW_EMPTY] = Render_LoadImage("assets/images/www/empty.png")
     $g_aAssets[$ASSET_WWW_FRAME_2] = Render_LoadImage("assets/images/www/frame2.png")
     $g_aAssets[$ASSET_WWW_TIMELINE_NAV] = Render_LoadImage("assets/images/www/timeline_nav.png")
     $g_aAssets[$ASSET_WWW_TIMELINE_END_BONUS] = Render_LoadImage("assets/images/www/timeline_end_bonus.png")
@@ -4925,6 +4928,16 @@ Func Input_Handle()
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
         EndIf
 
+        ; Ecran « Grandes vacances » (issue #391) : seuls ses boutons/icones
+        ; reagissent ; le bandeau superieur est deja traite plus haut.
+        If GrandesVacances_IsActive() Then
+            If $bLeftPressed Then
+                GrandesVacances_HandleClick($iUiMouseX, $iUiMouseY)
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If SkillChoice_IsActive() Then
             SkillChoice_UpdateHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
@@ -4951,6 +4964,15 @@ Func Input_Handle()
             If $bLeftPressed Then
                 ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Bouton « Grandes vacances » du hub (issue #391) : visible uniquement au
+        ; plafond de grade, hors choix de mission. Un clic ouvre l'ecran Grandes
+        ; vacances (retour vers le jeu).
+        If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsSeasonBreakRectHovered($iUiMouseX, $iUiMouseY) Then
+            GrandesVacances_Enter(False)
             $bEnterDown = $bEnterNow
             Return
         EndIf
@@ -6042,8 +6064,9 @@ Func Game_Update()
     Sound_Update()
 
     ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
-    ; aucune simulation ne tourne tant qu'il est ouvert.
-    If ChezSoi_IsActive() Then
+    ; aucune simulation ne tourne tant qu'il est ouvert. Idem pour l'ecran
+    ; « Grandes vacances » (issue #391), statique tant qu'il est affiche.
+    If ChezSoi_IsActive() Or GrandesVacances_IsActive() Then
         Return
     EndIf
 
@@ -7707,8 +7730,19 @@ Func Render_Frame()
     ; l'UI hors-jeu sans toucher sa cle de cache : on l'invalide tant qu'ils sont
     ; affiches pour forcer un redraw complet au retour dans la scene (sinon seule
     ; la zone de jeu est redessinee et l'overlay reste visible) (issue #347).
-    If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Then
+    If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or GrandesVacances_IsActive() Then
         RenderOutGameUi_RequestRedraw()
+    EndIf
+    If GrandesVacances_IsActive() Then
+        ; Ecran statique : deux panneaux papier en cache plein ecran (issue #391).
+        ; Le bandeau superieur est dessine a part comme pour Chez soi / le bilan.
+        GrandesVacances_Render()
+        RenderOutGameUi_DrawTopBarCached()
+        Render_DrawFpsWatchdog()
+        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
+        Render_Present()
+        Show_Fps()
+        Return
     EndIf
     If ChezSoi_IsActive() Then
         ; Ecran statique : home read-only + liste des deblocages (issue #249).

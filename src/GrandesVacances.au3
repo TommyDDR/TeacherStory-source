@@ -1,0 +1,563 @@
+#include-once
+
+; Écran « Grandes vacances » (issue #391).
+; Atteint au plafond de grade via le bouton « Grandes vacances » (issue #389),
+; depuis le hub ou la sidebar de l'écran « Chez soi ». Propose de choisir une
+; compétence débloquée à conserver pour l'année suivante (passage de grade).
+;
+; PÉRIMÈTRE (US #391) : écran + sélection uniquement. Le passage de grade réel
+; (avance de grade, reset niveau/XP, persistance des compétences conservées) est
+; hors scope et fera l'objet d'une US ultérieure : le bouton « Oui, je passe au
+; grade supérieur » n'a pas d'effet final pour l'instant. La règle de prérequis
+; (compétence de niveau > 1) est également ignorée : toute compétence débloquée
+; non encore conservée est sélectionnable.
+;
+; Rendu mis en cache plein écran (comme « Chez soi ») : l'écran est statique tant
+; que la sélection ne change pas, on ne reconstruit le bitmap que sur changement
+; de clé (sélection + signature de déblocages), sinon on re-blitte simplement.
+
+; Couleurs (alignées sur SkillChoice / onglets Chez soi).
+Global Const $GV_TITLE_COLOR = 0xFFEF6F32
+Global Const $GV_HEADING_COLOR = 0xFFEF6F32
+Global Const $GV_TEXT_COLOR = 0xFF258695
+Global Const $GV_PANEL_BORDER_COLOR = 0xFF4E787A
+Global Const $GV_BTN_ACTIVE_BG = 0xFF085663
+Global Const $GV_BTN_ACTIVE_TEXT = 0xFFFFFFFF
+Global Const $GV_BTN_DISABLED_BG = 0xFFB9C7C9
+Global Const $GV_BTN_DISABLED_TEXT = 0xFF7E9395
+Global Const $GV_YELLOW_BG = 0xFFFCF3B5
+Global Const $GV_YELLOW_BORDER = 0xFFE3C95A
+
+Global Const $GV_PAD = 16
+; Mêmes dimensions que la grille de SkillChoice (littéraux pour éviter une
+; dépendance d'ordre d'init au niveau racine du module).
+Global Const $GV_ICON = 40
+Global Const $GV_ICON_GAP = 6
+Global Const $GV_BTN_H = 24
+
+Global $g_bGrandesVacancesActive = False
+; Écran d'origine : True = ouvert depuis « Chez soi » (retour vers Chez soi),
+; False = ouvert depuis le hub (retour vers le jeu).
+Global $g_bGvFromChezSoi = False
+; Compétence sélectionnée (déplacée dans la case) : type + id, ou "" / -1.
+Global $g_sGvSelType = ""
+Global $g_iGvSelId = -1
+
+; Hit-rects (coords écran). Skills sélectionnables : [n][6] = x,y,w,h,type,id.
+Global $g_aGvSkillRects[0][6]
+; Case de la compétence choisie : x,y,w,h (w=0 si vide).
+Global $g_aGvBoxRect[4] = [0, 0, 0, 0]
+; Bouton « Oui, je passe au grade supérieur » : x,y,w,h (w=0 si désactivé).
+Global $g_aGvConfirmRect[4] = [0, 0, 0, 0]
+; Bouton « Je reste au grade actuel » : x,y,w,h.
+Global $g_aGvStayRect[4] = [0, 0, 0, 0]
+
+; Cache plein écran.
+Global $g_hGvPageCache = 0
+Global $g_hGvPageCacheGfx = 0
+Global $g_sGvCacheKey = ""
+Global $g_iGvCacheW = 0
+Global $g_iGvCacheH = 0
+
+Func GrandesVacances_IsActive()
+    Return $g_bGrandesVacancesActive
+EndFunc
+
+Func GrandesVacances_Enter($bFromChezSoi = False)
+    If $g_bGrandesVacancesActive Then
+        Return
+    EndIf
+    $g_bGvFromChezSoi = $bFromChezSoi
+    $g_sGvSelType = ""
+    $g_iGvSelId = -1
+    $g_sGvCacheKey = ""
+    GrandesVacances_ResetRects()
+    $g_bGrandesVacancesActive = True
+EndFunc
+
+Func GrandesVacances_Exit()
+    If Not $g_bGrandesVacancesActive Then
+        Return
+    EndIf
+    $g_bGrandesVacancesActive = False
+    GrandesVacances_DisposePageCache()
+EndFunc
+
+Func GrandesVacances_ResetRects()
+    ReDim $g_aGvSkillRects[0][6]
+    For $i = 0 To 3
+        $g_aGvBoxRect[$i] = 0
+        $g_aGvConfirmRect[$i] = 0
+        $g_aGvStayRect[$i] = 0
+    Next
+EndFunc
+
+Func GrandesVacances_DisposePageCache()
+    If $g_hGvPageCacheGfx <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hGvPageCacheGfx)
+        $g_hGvPageCacheGfx = 0
+    EndIf
+    If $g_hGvPageCache <> 0 Then
+        _GDIPlus_BitmapDispose($g_hGvPageCache)
+        $g_hGvPageCache = 0
+    EndIf
+    $g_iGvCacheW = 0
+    $g_iGvCacheH = 0
+    $g_sGvCacheKey = ""
+EndFunc
+
+; === Données ================================================================
+
+; Liste ordonnée des compétences débloquées (actives puis passives), filtrée sur
+; ce que le joueur possède. Retourne un tableau [n][2] = type, id.
+Func GrandesVacances_BuildUnlockedList()
+    SkillChoice_EnsureGridActives()
+    SkillChoice_EnsurePassiveDefs()
+
+    Local $aList[0][2]
+    Local $iN = 0
+    For $i = 0 To UBound($g_aSkillChoiceGridActives) - 1
+        Local $iId = Int($g_aSkillChoiceGridActives[$i])
+        If Skills_IsUnlocked($iId) Then
+            ReDim $aList[$iN + 1][2]
+            $aList[$iN][0] = $SKILL_CHOICE_TYPE_ACTIVE
+            $aList[$iN][1] = $iId
+            $iN += 1
+        EndIf
+    Next
+    For $i = 0 To UBound($g_aPassiveSkillDefs) - 1
+        Local $iPid = Int($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_ID])
+        If SkillChoice_IsPassiveSkillOwned($iPid) Then
+            ReDim $aList[$iN + 1][2]
+            $aList[$iN][0] = $SKILL_CHOICE_TYPE_PASSIVE
+            $aList[$iN][1] = $iPid
+            $iN += 1
+        EndIf
+    Next
+    Return $aList
+EndFunc
+
+; Compétences déjà conservées des années précédentes. PÉRIMÈTRE US #391 : aucune
+; persistance pour l'instant, la liste est donc vide. La fonction centralise la
+; source pour que l'écran soit prêt quand la persistance arrivera.
+Func GrandesVacances_BuildConservedList()
+    Local $aList[0][2]
+    Return $aList
+EndFunc
+
+; Une compétence (type,id) fait-elle déjà partie des conservées ? (toujours False
+; pour l'instant, cf. GrandesVacances_BuildConservedList.)
+Func GrandesVacances_IsConserved($sType, $iId)
+    Local $aConserved = GrandesVacances_BuildConservedList()
+    For $i = 0 To UBound($aConserved) - 1
+        If $aConserved[$i][0] = $sType And Int($aConserved[$i][1]) = Int($iId) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Asset d'une compétence selon son type.
+Func GrandesVacances_GetSkillAsset($sType, $iId)
+    If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
+        Return $ASSET_SKILL_PASSIVE_0 + Int($iId)
+    EndIf
+    Local $iIndex = Skills_GetIndexById(Int($iId))
+    If $iIndex >= 0 Then
+        Return Int($g_aSkillCache[$iIndex][$SKILL_DEF_ASSET_ID])
+    EndIf
+    Return -1
+EndFunc
+
+Func GrandesVacances_HasSelection()
+    Return ($g_sGvSelType <> "" And $g_iGvSelId >= 0)
+EndFunc
+
+; === Rendu ==================================================================
+
+Func GrandesVacances_BuildCacheKey()
+    Local $sKey = "gv|from" & ($g_bGvFromChezSoi ? 1 : 0)
+    $sKey &= "|sel" & $g_sGvSelType & ":" & $g_iGvSelId
+    ; Signature de déblocages : change à un déblocage ou une montée de niveau.
+    $sKey &= "|sig" & UBound($g_aSkillChoices) & ":" & Int($g_tScene[$SCENE_PROF_LEVEL]) & ":" & Int($g_tScene[$SCENE_PROF_GRADE])
+    Return $sKey
+EndFunc
+
+Func GrandesVacances_EnsurePageCache($iW, $iH)
+    If $g_hGvPageCache <> 0 And $g_hGvPageCacheGfx <> 0 _
+            And $g_iGvCacheW = $iW And $g_iGvCacheH = $iH Then
+        Return
+    EndIf
+    GrandesVacances_DisposePageCache()
+
+    $g_hGvPageCache = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $g_hGvPageCache = 0 Then
+        Return
+    EndIf
+    $g_hGvPageCacheGfx = _GDIPlus_ImageGetGraphicsContext($g_hGvPageCache)
+    If $g_hGvPageCacheGfx = 0 Then
+        _GDIPlus_BitmapDispose($g_hGvPageCache)
+        $g_hGvPageCache = 0
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetInterpolationMode($g_hGvPageCacheGfx, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hGvPageCacheGfx, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hGvPageCacheGfx, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($g_hGvPageCacheGfx, $TEXT_RENDER_HINT)
+    $g_iGvCacheW = $iW
+    $g_iGvCacheH = $iH
+    $g_sGvCacheKey = ""
+EndFunc
+
+Func GrandesVacances_Render()
+    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+
+    GrandesVacances_EnsurePageCache($iLogicalW, $iLogicalH)
+    Local $sKey = GrandesVacances_BuildCacheKey()
+
+    ; Cache valide et inchangé : on re-blitte. Les hit-rects restent valides car
+    ; la mise en page ne dépend que de la sélection (incluse dans la clé).
+    If $g_hGvPageCache <> 0 And $sKey == $g_sGvCacheKey Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hGvPageCache, 0, 0, $iLogicalW, $iLogicalH)
+        Return
+    EndIf
+
+    Local $hDst = ($g_hGvPageCacheGfx <> 0) ? $g_hGvPageCacheGfx : $hGfx
+
+    _GDIPlus_GraphicsClear($hDst, $BG_COLOR)
+    RenderOutGameUi_DrawBackground($hDst)
+
+    ; Une seule zone « papier » continue, tuilée une fois. Les deux panneaux
+    ; (gauche ~66 %, droit ~33 %) sont des régions de contenu de ce même papier,
+    ; sans fond bois entre elles.
+    Local $iZoneX = $OUT_UI_PAPER_X
+    Local $iZoneY = $OUT_UI_PAPER_Y
+    Local $iZoneW = $OUT_UI_PAPER_W
+    Local $iZoneH = $OUT_UI_PAPER_H
+    RenderOutGameUi_TileAsset($hDst, $ASSET_WWW_PAPER, $iZoneX, $iZoneY, $iZoneW, $iZoneH)
+
+    Local $iLeftW = Int($iZoneW * 2 / 3)
+    Local $iRightW = $iZoneW - $iLeftW
+    Local $iLeftX = $iZoneX
+    Local $iRightX = $iLeftX + $iLeftW
+
+    GrandesVacances_DrawLeftPanel($hDst, $iLeftX, $iZoneY, $iLeftW, $iZoneH)
+    GrandesVacances_DrawRightPanel($hDst, $iRightX, $iZoneY, $iRightW, $iZoneH)
+
+    $g_sGvCacheKey = $sKey
+    If $g_hGvPageCache <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hGvPageCache, 0, 0, $iLogicalW, $iLogicalH)
+    EndIf
+EndFunc
+
+Func GrandesVacances_DrawLeftPanel($hGfx, $iX, $iY, $iW, $iH)
+    Local $iContentX = $iX + $GV_PAD
+    Local $iContentW = $iW - (2 * $GV_PAD)
+    Local $iCursorY = $iY + $GV_PAD
+
+    ; Zone informative : titre + description.
+    RenderOutGameUi_DrawText($hGfx, "C'est les vacances !", $iContentX, $iCursorY, 16, $GV_TITLE_COLOR, True, $iContentW, 26)
+    $iCursorY += 30
+
+    ; Intro en gras (sans puce).
+    Local $sIntro = GrandesVacances_GetIntroText()
+    Local $iIntroH = GrandesVacances_MeasureWrappedHeight($hGfx, $sIntro, 9, True, $iContentW)
+    If $iIntroH < 14 Then $iIntroH = 14
+    RenderOutGameUi_DrawText($hGfx, $sIntro, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, True, $iContentW, $iIntroH + 4)
+    $iCursorY += $iIntroH + 6
+
+    ; Puces : le glyphe « • » reste calé à gauche, le texte est rendu dans une
+    ; colonne indentée (indentation suspendue) pour que les lignes enroulées
+    ; s'alignent sous le texte et non sous la puce.
+    Local $iBulletIndent = RenderOutGameUi_MeasureTextWidth($hGfx, "• ", 9, False) + 2
+    Local $iBulletTextW = $iContentW - $iBulletIndent
+    Local $aBullets = GrandesVacances_BuildDescription()
+    For $i = 0 To UBound($aBullets) - 1
+        Local $iLineH = GrandesVacances_MeasureWrappedHeight($hGfx, $aBullets[$i], 9, False, $iBulletTextW)
+        If $iLineH < 14 Then $iLineH = 14
+        RenderOutGameUi_DrawText($hGfx, "•", $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iBulletIndent, 16)
+        RenderOutGameUi_DrawText($hGfx, $aBullets[$i], $iContentX + $iBulletIndent, $iCursorY, 9, $GV_TEXT_COLOR, False, $iBulletTextW, $iLineH + 4)
+        $iCursorY += $iLineH + 4
+    Next
+    $iCursorY += 40
+
+    ; Bloc de choix de la compétence à conserver.
+    RenderOutGameUi_DrawText($hGfx, "Je passe à l'année suivante !", $iContentX, $iCursorY, 13, $GV_TEXT_COLOR, True, $iContentW, 20)
+    $iCursorY += 22
+    RenderOutGameUi_DrawText($hGfx, "Choisissez la compétence à conserver :", $iContentX, $iCursorY, 10, $GV_TEXT_COLOR, False, $iContentW, 16)
+    $iCursorY += 20
+
+    ; Grille des compétences sélectionnables (multi-lignes).
+    Local $iGridBottom = GrandesVacances_DrawSkillGrid($hGfx, $iContentX, $iCursorY, $iContentW)
+    $iCursorY = $iGridBottom + 12
+
+    ; Case (empty.png ou compétence choisie) + bouton « Oui ... ».
+    Local $iBoxX = $iContentX
+    Local $iBoxY = $iCursorY
+    GrandesVacances_DrawBox($hGfx, $iBoxX, $iBoxY)
+    GrandesVacances_DrawConfirmButton($hGfx, $iBoxX + $GV_ICON + 12, $iBoxY + Int(($GV_ICON - $GV_BTN_H) / 2))
+    $iCursorY += $GV_ICON + 16
+
+    ; Zone « Pas décidé ? ».
+    RenderOutGameUi_DrawText($hGfx, "Pas décidé ?", $iContentX, $iCursorY, 11, $GV_TEXT_COLOR, True, $iContentW, 18)
+    $iCursorY += 18
+    Local $sNote = "Vous pouvez continuer à jouer l'année scolaire actuelle si vous le souhaitez. " & _
+            "Une fois votre jauge d'expérience pleine, vous resterez au niveau actuel et ne gagnerez plus de points pour le classement."
+    Local $iNoteH = GrandesVacances_MeasureWrappedHeight($hGfx, $sNote, 9, False, $iContentW)
+    If $iNoteH < 14 Then $iNoteH = 14
+    RenderOutGameUi_DrawText($hGfx, $sNote, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iContentW, $iNoteH + 4)
+    $iCursorY += $iNoteH + 10
+
+    ; Bouton « Je reste au grade actuel ».
+    GrandesVacances_DrawStayButton($hGfx, $iContentX, $iCursorY)
+EndFunc
+
+; Grille des compétences débloquées sélectionnables. La compétence choisie (dans
+; la case) est exclue, les autres se décalent pour ne pas laisser de trou. Les
+; compétences déjà conservées sont semi-transparentes et non cliquables.
+; Retourne le bas (y) de la grille.
+Func GrandesVacances_DrawSkillGrid($hGfx, $iX, $iY, $iW)
+    Local $aList = GrandesVacances_BuildUnlockedList()
+    Local $iStep = $GV_ICON + $GV_ICON_GAP
+    Local $iCols = Int(($iW + $GV_ICON_GAP) / $iStep)
+    If $iCols < 1 Then $iCols = 1
+
+    ReDim $g_aGvSkillRects[0][6]
+    Local $iRectN = 0
+    Local $iSlot = 0
+    For $i = 0 To UBound($aList) - 1
+        Local $sType = $aList[$i][0]
+        Local $iId = Int($aList[$i][1])
+        ; La compétence choisie est retirée de la liste (affichée dans la case).
+        If GrandesVacances_HasSelection() And $sType = $g_sGvSelType And $iId = $g_iGvSelId Then
+            ContinueLoop
+        EndIf
+
+        Local $iIconX = $iX + (Mod($iSlot, $iCols) * $iStep)
+        Local $iIconY = $iY + (Int($iSlot / $iCols) * $iStep)
+        Local $iAsset = GrandesVacances_GetSkillAsset($sType, $iId)
+        Local $bConserved = GrandesVacances_IsConserved($sType, $iId)
+        Local $fAlpha = $bConserved ? $SKILL_CHOICE_SEEN_ALPHA : 1.0
+        SkillChoice_DrawIconScaled($hGfx, $iAsset, $iIconX, $iIconY, $GV_ICON, $fAlpha)
+
+        ; Seules les compétences sélectionnables (non conservées) ont un hit-rect.
+        If Not $bConserved Then
+            ReDim $g_aGvSkillRects[$iRectN + 1][6]
+            $g_aGvSkillRects[$iRectN][0] = $iIconX
+            $g_aGvSkillRects[$iRectN][1] = $iIconY
+            $g_aGvSkillRects[$iRectN][2] = $GV_ICON
+            $g_aGvSkillRects[$iRectN][3] = $GV_ICON
+            $g_aGvSkillRects[$iRectN][4] = $sType
+            $g_aGvSkillRects[$iRectN][5] = $iId
+            $iRectN += 1
+        EndIf
+        $iSlot += 1
+    Next
+
+    If $iSlot < 1 Then
+        Return $iY
+    EndIf
+    Local $iRows = Int(($iSlot + $iCols - 1) / $iCols)
+    Return $iY + ($iRows * $iStep) - $GV_ICON_GAP
+EndFunc
+
+Func GrandesVacances_DrawBox($hGfx, $iX, $iY)
+    If GrandesVacances_HasSelection() Then
+        Local $iAsset = GrandesVacances_GetSkillAsset($g_sGvSelType, $g_iGvSelId)
+        SkillChoice_DrawIconScaled($hGfx, $iAsset, $iX, $iY, $GV_ICON, 1.0)
+    ElseIf $g_aAssets[$ASSET_WWW_EMPTY] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_aAssets[$ASSET_WWW_EMPTY], $iX, $iY, $GV_ICON, $GV_ICON)
+    Else
+        RenderOutGameUi_DrawRect($hGfx, $iX, $iY, $GV_ICON, $GV_ICON, $GV_PANEL_BORDER_COLOR)
+    EndIf
+    ; Hit-rect de la case (pour annuler la sélection en re-cliquant).
+    $g_aGvBoxRect[0] = $iX
+    $g_aGvBoxRect[1] = $iY
+    $g_aGvBoxRect[2] = GrandesVacances_HasSelection() ? $GV_ICON : 0
+    $g_aGvBoxRect[3] = $GV_ICON
+EndFunc
+
+Func GrandesVacances_DrawConfirmButton($hGfx, $iX, $iY)
+    Local $sLabel = "Oui, je passe au grade supérieur"
+    Local $bEnabled = GrandesVacances_HasSelection()
+    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, 9, True)
+    Local $iBtnW = $iTextW + 20
+    Local $iBg = $bEnabled ? $GV_BTN_ACTIVE_BG : $GV_BTN_DISABLED_BG
+    Local $iFg = $bEnabled ? $GV_BTN_ACTIVE_TEXT : $GV_BTN_DISABLED_TEXT
+
+    RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iBtnW, $GV_BTN_H, $iBg)
+    RenderOutGameUi_DrawText($hGfx, $sLabel, $iX + 10, $iY + 5, 9, $iFg, True, $iBtnW - 16, 16)
+
+    ; Hit-rect actif seulement si une compétence est sélectionnée.
+    $g_aGvConfirmRect[0] = $iX
+    $g_aGvConfirmRect[1] = $iY
+    $g_aGvConfirmRect[2] = $bEnabled ? $iBtnW : 0
+    $g_aGvConfirmRect[3] = $GV_BTN_H
+EndFunc
+
+Func GrandesVacances_DrawStayButton($hGfx, $iX, $iY)
+    Local $sLabel = "Je reste au grade actuel"
+    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, 9, True)
+    Local $iBtnW = $iTextW + 20
+    RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iBtnW, $GV_BTN_H, $GV_BTN_ACTIVE_BG)
+    RenderOutGameUi_DrawText($hGfx, $sLabel, $iX + 10, $iY + 5, 9, $GV_BTN_ACTIVE_TEXT, True, $iBtnW - 16, 16)
+    $g_aGvStayRect[0] = $iX
+    $g_aGvStayRect[1] = $iY
+    $g_aGvStayRect[2] = $iBtnW
+    $g_aGvStayRect[3] = $GV_BTN_H
+EndFunc
+
+Func GrandesVacances_DrawRightPanel($hGfx, $iX, $iY, $iW, $iH)
+    Local $iInnerPad = 10
+    ; Marges verticales haut/bas du cadre jaune.
+    Local $iVMargin = 40
+    Local $iBoxX = $iX + $GV_PAD
+    Local $iBoxY = $iY + $GV_PAD
+    Local $iBoxW = $iW - (2 * $GV_PAD)
+    Local $iContentX = $iBoxX + $iInnerPad
+    Local $iContentW = $iBoxW - (2 * $iInnerPad)
+
+    Local $sIntro = "Vous avez choisi les compétences suivantes jusqu'à maintenant :"
+    Local $iIntroH = GrandesVacances_MeasureWrappedHeight($hGfx, $sIntro, 9, False, $iContentW)
+    If $iIntroH < 14 Then $iIntroH = 14
+
+    ; Liste des compétences conservées (vide pour l'instant, cf. périmètre US).
+    Local $aConserved = GrandesVacances_BuildConservedList()
+    Local $iStep = $GV_ICON + $GV_ICON_GAP
+    Local $iCols = Int(($iContentW + $GV_ICON_GAP) / $iStep)
+    If $iCols < 1 Then $iCols = 1
+    Local $iCount = UBound($aConserved)
+
+    ; Hauteur de la zone des skills : ajustée au nombre de lignes ; par défaut
+    ; (aucun skill) l'équivalent d'une ligne vide pour ne pas coller au texte.
+    Local $iSkillsAreaH = GrandesVacances_MeasureWrappedHeight($hGfx, "Ag", 9, False, $iContentW)
+    If $iSkillsAreaH < 14 Then $iSkillsAreaH = 14
+    If $iCount > 0 Then
+        Local $iRows = Int(($iCount + $iCols - 1) / $iCols)
+        $iSkillsAreaH = ($iRows * $iStep) - $GV_ICON_GAP
+    EndIf
+
+    ; La zone jaune s'adapte à son contenu (intro + skills), avec une marge
+    ; verticale de $iVMargin en haut et en bas.
+    Local $iBoxH = $iVMargin + $iIntroH + $iInnerPad + $iSkillsAreaH + $iVMargin
+    RenderOutGameUi_FillRect($hGfx, $iBoxX, $iBoxY, $iBoxW, $iBoxH, $GV_YELLOW_BG)
+    RenderOutGameUi_DrawRect($hGfx, $iBoxX, $iBoxY, $iBoxW, $iBoxH, $GV_YELLOW_BORDER)
+
+    Local $iCursorY = $iBoxY + $iVMargin
+    RenderOutGameUi_DrawText($hGfx, $sIntro, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iContentW, $iIntroH + 4)
+    $iCursorY += $iIntroH + $iInnerPad
+
+    For $i = 0 To $iCount - 1
+        Local $iIconX = $iContentX + (Mod($i, $iCols) * $iStep)
+        Local $iIconY = $iCursorY + (Int($i / $iCols) * $iStep)
+        Local $iAsset = GrandesVacances_GetSkillAsset($aConserved[$i][0], Int($aConserved[$i][1]))
+        SkillChoice_DrawIconScaled($hGfx, $iAsset, $iIconX, $iIconY, $GV_ICON, 1.0)
+    Next
+EndFunc
+
+; Phrase d'introduction (affichée en gras, sans puce, au-dessus des puces).
+Func GrandesVacances_GetIntroText()
+    Return "Vous avez atteint le niveau maximum, il est temps de passer à une nouvelle année scolaire :"
+EndFunc
+
+; Puces de la description (sans le glyphe « • », ajouté au rendu pour gérer
+; l'indentation suspendue). La plage de niveaux débloqués est calculée depuis la
+; progression (grade courant -> grade suivant) pour rester correcte.
+Func GrandesVacances_BuildDescription()
+    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
+    If $iGrade < 1 Then $iGrade = 1
+    Local $iCurMax = Progression_GetMaxLevelForGrade($iGrade)
+    Local $iNextMax = Progression_GetMaxLevelForGrade($iGrade + 1)
+
+    Local $sLevelsClause = "Vous commencez la nouvelle année au niveau 1. Vous conservez une compétence au choix"
+    If $iNextMax > $iCurMax Then
+        $sLevelsClause &= " et débloquez les niveaux " & _
+                ($iCurMax + 1) & " à " & $iNextMax & "."
+    Else
+        $sLevelsClause &= "."
+    EndIf
+
+    Local $aBullets[4]
+    $aBullets[0] = "Passez au grade supérieur !"
+    $aBullets[1] = "James Norray part en vacances à la recherche de ses ancêtres. Il ramènera des souvenirs uniques pour la nouvelle année scolaire !"
+    $aBullets[2] = $sLevelsClause
+    $aBullets[3] = "Vous conservez bien sûr vos meubles et vos objets de collection."
+    Return $aBullets
+EndFunc
+
+; Hauteur d'un texte enroulé à une largeur donnée (l'aide standard mesure à 1000
+; px de large, ce qui ne convient pas pour un texte de panneau).
+Func GrandesVacances_MeasureWrappedHeight($hGfx, $sText, $iSize, $bBold, $iWidth)
+    If $g_hFontFamily = 0 Or $sText = "" Then
+        Return 0
+    EndIf
+    Local $iStyle = ($bBold ? 1 : 0)
+    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
+    If $hFont = 0 Then
+        Return 0
+    EndIf
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iWidth, 1000)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGfx, $sText, $hFont, $tLayout, $g_hStringFormat)
+    _GDIPlus_FontDispose($hFont)
+    If @error Or Not IsArray($aInfo) Then
+        Return 0
+    EndIf
+    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+EndFunc
+
+; === Entrée souris ==========================================================
+; Retourne True si le clic est consommé.
+Func GrandesVacances_HandleClick($iMouseX, $iMouseY)
+    ; Bouton « Je reste au grade actuel » : retour à l'écran d'origine.
+    If GrandesVacances_PointInRect($iMouseX, $iMouseY, $g_aGvStayRect) Then
+        Local $bFromChezSoi = $g_bGvFromChezSoi
+        GrandesVacances_Exit()
+        If $bFromChezSoi Then
+            ChezSoi_Enter()
+        EndIf
+        Return True
+    EndIf
+
+    ; Bouton « Oui, je passe au grade supérieur » : actif seulement avec une
+    ; sélection. PÉRIMÈTRE US #391 : sans effet final (passage de grade hors scope).
+    If GrandesVacances_PointInRect($iMouseX, $iMouseY, $g_aGvConfirmRect) Then
+        Return True
+    EndIf
+
+    ; Re-clic sur la case : annule la sélection (la compétence revient dans la liste).
+    If GrandesVacances_PointInRect($iMouseX, $iMouseY, $g_aGvBoxRect) Then
+        $g_sGvSelType = ""
+        $g_iGvSelId = -1
+        Return True
+    EndIf
+
+    ; Clic sur une compétence sélectionnable : la déplacer dans la case.
+    For $i = 0 To UBound($g_aGvSkillRects) - 1
+        Local $iSx = Int($g_aGvSkillRects[$i][0])
+        Local $iSy = Int($g_aGvSkillRects[$i][1])
+        Local $iSw = Int($g_aGvSkillRects[$i][2])
+        Local $iSh = Int($g_aGvSkillRects[$i][3])
+        If $iSw <= 0 Or $iSh <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+            $g_sGvSelType = $g_aGvSkillRects[$i][4]
+            $g_iGvSelId = Int($g_aGvSkillRects[$i][5])
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+Func GrandesVacances_PointInRect($iMouseX, $iMouseY, ByRef $aRect)
+    Local $iW = Int($aRect[2])
+    Local $iH = Int($aRect[3])
+    If $iW <= 0 Or $iH <= 0 Then
+        Return False
+    EndIf
+    Local $iX = Int($aRect[0])
+    Local $iY = Int($aRect[1])
+    Return ($iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH))
+EndFunc

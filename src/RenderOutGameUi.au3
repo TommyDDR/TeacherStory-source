@@ -1286,8 +1286,10 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
     EndIf
     Switch $iIcon
         Case $OUT_UI_TOPBAR_JOUER
-            ; Retour au jeu : on quitte l'ecran « Chez soi » s'il etait ouvert.
+            ; Retour au jeu : on quitte les ecrans « Chez soi » / « Grandes
+            ; vacances » s'ils etaient ouverts.
             ChezSoi_Exit()
+            GrandesVacances_Exit()
             ; Acces au jeu : si aucune mission active ni offre en attente, on
             ; (re)genere des offres pour ouvrir l'ecran de selection de mission.
             ; Exception : le hub post-mission (maison, mission validee) ne relance
@@ -1299,6 +1301,7 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
             EndIf
         Case $OUT_UI_TOPBAR_CHEZ_SOI
             ; Ouvre l'ecran « Chez soi » (issue #249).
+            GrandesVacances_Exit()
             ChezSoi_Enter()
         Case $OUT_UI_TOPBAR_CLASSEMENT, $OUT_UI_TOPBAR_FORUMS
             ; Inactifs : « Classement » / « Forums » n'ont pas encore d'ecran cible.
