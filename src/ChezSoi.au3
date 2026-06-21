@@ -480,6 +480,9 @@ Func ChezSoi_Render()
     For $i = 0 To 1
         $g_aChezSoiTabRects[$i][1] = Int($g_aChezSoiTabRects[$i][1]) - $g_iChezSoiScrollY
     Next
+    ; Idem pour la zone de survol du bloc XP enregistrée par DrawTopStatusAt
+    ; (en coords page) : la popup d'expérience est testée en coords écran.
+    $g_iOutUiXpRectY = Int($g_iOutUiXpRectY) - $g_iChezSoiScrollY
     For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
         $g_aOutUiTopBarIconRects[$i][1] = Int($g_aOutUiTopBarIconRects[$i][1]) - $g_iChezSoiScrollY
     Next
@@ -496,6 +499,26 @@ Func ChezSoi_Render()
     If $g_hChezSoiPageCache <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hChezSoiPageCache, 0, 0, $iLogicalW, $iLogicalH)
     EndIf
+EndFunc
+
+; Met a jour le survol du bloc XP (zone enregistree par DrawTopStatusAt, repassee
+; en coords ecran par ChezSoi_Render). A appeler depuis le handler souris.
+Func ChezSoi_UpdateXpHover($iMouseX, $iMouseY)
+    If ChezSoi_IsActive() Then
+        $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+    Else
+        $g_iOutUiHoveredXp = 0
+    EndIf
+EndFunc
+
+; Popup d'experience au survol, dessinee hors cache plein ecran (comme le bilan,
+; cf. MissionEnd_DrawXpPopup) : le cache est re-blitte chaque frame, le survol se
+; rafraichit donc seul sans invalider la cle de cache.
+Func ChezSoi_DrawXpPopup($hGraphics)
+    If Not ChezSoi_IsActive() Then
+        Return
+    EndIf
+    RenderOutGameUi_DrawXpPopup($hGraphics)
 EndFunc
 
 ; (Re)cree le bitmap de cache plein ecran si besoin (taille changee ou absent).
@@ -585,23 +608,15 @@ Func ChezSoi_HandleScroll($iWheelDelta)
 EndFunc
 
 Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
-    Local $iLevel = Int($g_tScene[$SCENE_PROF_LEVEL])
-    RenderOutGameUi_DrawText($hGfx, "Niveau " & $iLevel, $iX, $iY, 12, $SKILL_CHOICE_TITLE_COLOR, True, $iW, 18)
+    ; Bloc XP identique aux autres ecrans (school, home, bilan) : on reutilise le
+    ; rendu standard, qui dessine aussi l'icone de grade et enregistre la zone de
+    ; survol partagee ($g_iOutUiXpRect*) pilotant RenderOutGameUi_DrawXpPopup.
+    ; Le bloc etant dessine dans la page defilante, sa zone de survol est en
+    ; coordonnees page : ChezSoi_Render la repasse en coordonnees ecran apres blit.
+    RenderOutGameUi_DrawTopStatusAt($hGfx, $iX, $iY, $iW, True)
+    Local $iBlockH = RenderOutGameUi_GetTopStatusHeight()
 
-    Local $iBarY = $iY + 22
-    Local $iBarH = 12
-    Local $iReq = Progression_GetXpRequiredForLevel($iLevel)
-    Local $fFrac = 0
-    If $iReq > 0 Then
-        $fFrac = Int($g_tScene[$SCENE_PROF_XP]) / $iReq
-    EndIf
-    If $fFrac < 0 Then $fFrac = 0
-    If $fFrac > 1 Then $fFrac = 1
-    RenderOutGameUi_FillRect($hGfx, $iX, $iBarY, $iW, $iBarH, 0xFFDCDCF6)
-    RenderOutGameUi_FillRect($hGfx, $iX, $iBarY, Int($iW * $fFrac), $iBarH, 0xFFEF6F32)
-    RenderOutGameUi_DrawRect($hGfx, $iX, $iBarY, $iW, $iBarH, 0xFF4E787A)
-
-    Local $iAsstY = $iBarY + $iBarH + 18
+    Local $iAsstY = $iY + $iBlockH + 18
     RenderOutGameUi_DrawText($hGfx, "Assistants", $iX, $iAsstY, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iW, 16)
 
     Local $iIconBox = 40

@@ -603,15 +603,35 @@ Func RenderOutGameUi_DrawTopStatus($hGraphics)
     RenderOutGameUi_DrawTopStatusAt($hGraphics, $OUT_UI_LEFT_X, $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y, $OUT_UI_LEFT_W, True)
 EndFunc
 
-Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect = True)
+; Grade affiche dans le bloc de statut (clampe a la plage des assets disponibles).
+Func RenderOutGameUi_GetTopStatusGrade()
     Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
     If $iGrade < 1 Then
-        $iGrade = 1
+        Return 1
     ElseIf $iGrade > 9 Then
-        $iGrade = 9
+        Return 9
     EndIf
+    Return $iGrade
+EndFunc
+
+; Padding vertical de l'icone de grade dans le bloc de statut.
+Global Const $OUT_UI_TOP_STATUS_GRADE_PAD_Y = 6
+
+; Hauteur du bloc de statut (icone de grade + padding). Partagee pour que les
+; ecrans qui reutilisent le bloc (ex. Chez soi) puissent reflower ce qui suit.
+Func RenderOutGameUi_GetTopStatusHeight()
+    Local $iGradeAsset = $ASSET_WWW_GRADE_1 + RenderOutGameUi_GetTopStatusGrade() - 1
+    Local $iGradeH = Render_GetAssetHeight($iGradeAsset)
+    If $iGradeH <= 0 Then
+        $iGradeH = 40
+    EndIf
+    Return $iGradeH + ($OUT_UI_TOP_STATUS_GRADE_PAD_Y * 2)
+EndFunc
+
+Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect = True)
+    Local $iGrade = RenderOutGameUi_GetTopStatusGrade()
     Local $iGradeAsset = $ASSET_WWW_GRADE_1 + $iGrade - 1
-    Local $iGradePadY = 6
+    Local $iGradePadY = $OUT_UI_TOP_STATUS_GRADE_PAD_Y
     Local $iGradeH = Render_GetAssetHeight($iGradeAsset)
     If $iGradeH <= 0 Then
         $iGradeH = 40
@@ -619,11 +639,11 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
     Local $iH = $iGradeH + ($iGradePadY * 2)
 
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFFDE389)
-    Render_DrawAssetScreenToGraphics($hGraphics, $iGradeAsset, $iX + 8, $iY + $iGradePadY, 1)
+    Render_DrawAssetScreenToGraphics($hGraphics, $iGradeAsset, $iX - 2, $iY + $iGradePadY, 1)
     Local $iTextY = $iY + Int(($iH - 18) / 2)
     Local $iXpY = $iY + Int(($iH - 15) / 2)
-    RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 42, $iTextY, 11, 0xFF258695, True, 85, 18)
-    RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 95, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
+    RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 32, $iTextY, 11, 0xFF258695, True, 85, 18)
+    RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 85, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
     If $bRegisterXpRect Then
         $g_iOutUiXpRectX = $iX + 112
         $g_iOutUiXpRectY = $iXpY

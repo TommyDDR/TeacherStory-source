@@ -4946,6 +4946,7 @@ Func Input_Handle()
         ; Ecran « Chez soi » (issue #249) : read-only, seuls les onglets reagissent.
         ; Le bandeau (Jouer / Chez soi) est deja traite plus haut.
         If ChezSoi_IsActive() Then
+            ChezSoi_UpdateXpHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
                 ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
@@ -7712,6 +7713,9 @@ Func Render_Frame()
         ; Ecran statique : home read-only + liste des deblocages (issue #249).
         ; Le bandeau est dessine dans la page defilante par ChezSoi_Render.
         ChezSoi_Render()
+        ; Popup d'experience au survol, dessinee hors cache par-dessus l'ecran
+        ; (le cache plein ecran est re-blitte chaque frame) (issue #383).
+        ChezSoi_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
