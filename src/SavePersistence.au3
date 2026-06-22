@@ -550,6 +550,23 @@ Func Save_ClearMissionOffers()
     _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offers")
 EndFunc
 
+; Supprime de la base la mission en cours (lignes missions / mission_students /
+; mission_objectives). Utilise au passage de grade (Grandes vacances) : une
+; mission non terminee est effacee plutot que marquee « completed », pour ne pas
+; compter dans le total des missions validees.
+Func Save_DeleteActiveMission()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+    Local $iMissionId = Int($g_tMission[$MISSION_ID])
+    If $iMissionId <= 0 Then
+        Return
+    EndIf
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_students WHERE mission_id = " & $iMissionId)
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_objectives WHERE mission_id = " & $iMissionId)
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM missions WHERE id = " & $iMissionId)
+EndFunc
+
 Func Save_AcceptMissionOffer($iOfferIndex)
     If Not Mission_AcceptOffer($iOfferIndex) Then
         Return False

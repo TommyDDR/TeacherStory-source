@@ -343,6 +343,32 @@ Func SkillChoice_SetConserved($sType, $iId, $iGrade)
     Return False
 EndFunc
 
+; Retire les compétences déblocables non conservées (lignes de montée de niveau)
+; lors d'un passage de grade : seules subsistent les compétences conservées
+; définitivement (conserved_grade > 0). Persiste et invalide le cache des passifs.
+; Les propositions d'origine de chaque ligne conservée sont réduites à la seule
+; compétence choisie : sinon les skills proposés mais non choisis des années
+; passées resteraient marqués « vus » (semi-transparents) alors que James repart
+; au niveau 1 et ne devrait connaître que les compétences réellement conservées.
+Func SkillChoice_RemoveNonConserved()
+    Local $aKept[0][$SKILL_CHOICE_MAX]
+    Local $iN = 0
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) <= 0 Then
+            ContinueLoop
+        EndIf
+        ReDim $aKept[$iN + 1][$SKILL_CHOICE_MAX]
+        For $j = 0 To $SKILL_CHOICE_MAX - 1
+            $aKept[$iN][$j] = $g_aSkillChoices[$i][$j]
+        Next
+        $aKept[$iN][$SKILL_CHOICE_PROPOSALS] = String(Int($aKept[$iN][$SKILL_CHOICE_CHOSEN]))
+        $iN += 1
+    Next
+    $g_aSkillChoices = $aKept
+    SkillChoice_SaveToDb()
+    SkillChoice_InvalidatePassiveCache()
+EndFunc
+
 ; Le prérequis de chaîne d'une compétence est-il satisfait pour la conserver ?
 ; Vrai si la compétence est sans chaîne (actif, ou passif seul de son logic_key)
 ; ou si c'est le premier tier de sa chaîne ; sinon vrai seulement si le tier

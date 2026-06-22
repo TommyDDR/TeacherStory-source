@@ -5,12 +5,11 @@
 ; depuis le hub ou la sidebar de l'écran « Chez soi ». Propose de choisir une
 ; compétence débloquée à conserver pour l'année suivante (passage de grade).
 ;
-; PÉRIMÈTRE (US #391) : écran + sélection uniquement. Le passage de grade réel
-; (avance de grade, reset niveau/XP, persistance des compétences conservées) est
-; hors scope et fera l'objet d'une US ultérieure : le bouton « Oui, je passe au
-; grade supérieur » n'a pas d'effet final pour l'instant. La règle de prérequis
-; (compétence de niveau > 1) est également ignorée : toute compétence débloquée
-; non encore conservée est sélectionnable.
+; Le bouton « Oui, je passe au grade supérieur » déclenche le passage de grade
+; effectif (issue #401) : la compétence sélectionnée est conservée définitivement,
+; James repart au niveau 1 / 0 XP au grade supérieur, les autres compétences
+; déblocables sont retirées, et l'écran de choix de mission s'ouvre. Voir
+; GrandesVacances_ConfirmGradeUp().
 ;
 ; Rendu mis en cache plein écran (comme « Chez soi ») : l'écran est statique tant
 ; que la sélection ne change pas, on ne reconstruit le bitmap que sur changement
@@ -532,6 +531,53 @@ Func GrandesVacances_MeasureWrappedHeight($hGfx, $sText, $iSize, $bBold, $iWidth
     Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
 EndFunc
 
+; === Passage de grade =======================================================
+
+; Passage de grade effectif (issue #401), déclenché par « Oui, je passe au grade
+; supérieur » (une sélection est garantie par l'appelant). Étapes :
+;   1. la compétence sélectionnée est conservée définitivement au grade courant ;
+;   2. les autres compétences déblocables (montées de niveau) sont retirées ;
+;   3. James repart au niveau 1, 0 XP, au grade supérieur ;
+;   4. le self-control max est recalculé selon les seuls passifs conservés ;
+;   5. la mission en cours (non terminée) est supprimée de la base, un nouveau
+;      pool d'offres est généré et l'écran de choix de mission s'ouvre directement.
+Func GrandesVacances_ConfirmGradeUp()
+    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
+    If $iGrade < 1 Then $iGrade = 1
+
+    ; 1. La compétence sélectionnée est conservée définitivement au grade courant.
+    SkillChoice_SetConserved($g_sGvSelType, $g_iGvSelId, $iGrade)
+
+    ; 2. Retrait des compétences déblocables non conservées.
+    SkillChoice_RemoveNonConserved()
+
+    ; 3. James repart au niveau 1, 0 XP, au grade supérieur.
+    $g_tScene[$SCENE_PROF_GRADE] = $iGrade + 1
+    $g_tScene[$SCENE_PROF_LEVEL] = 1
+    $g_tScene[$SCENE_PROF_XP] = 0
+    Progression_NormalizeTeacherState()
+
+    ; 4. Self-control max recalculé selon les seuls passifs conservés, puis plein
+    ;    (nouvelle année : James revient frais).
+    $g_tScene[$SCENE_PROF_HP_MAX] = $TEACHER_BASE_SELF_CONTROL_MAX + SkillChoice_GetPassiveTotal("self_control_max_add")
+    $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+
+    ; 5. Mission en cours non terminée : supprimée (pas marquée « completed ») pour
+    ;    ne pas compter comme validée, puis nouveau pool d'offres -> écran de choix
+    ;    de mission direct.
+    If Mission_HasActive() Then
+        Save_DeleteActiveMission()
+        Mission_Reset()
+    EndIf
+    Scene_SetActiveScene($SCENE_TYPE_HOME)
+    Mission_GenerateDefaultOffers()
+    Save_SaveMissionOffers()
+
+    GrandesVacances_Exit()
+    Save_SaveGame()
+    Render_InvalidateAllCaches()
+EndFunc
+
 ; === Entrée souris ==========================================================
 ; Retourne True si le clic est consommé.
 Func GrandesVacances_HandleClick($iMouseX, $iMouseY)
@@ -546,19 +592,10 @@ Func GrandesVacances_HandleClick($iMouseX, $iMouseY)
     EndIf
 
     ; Bouton « Oui, je passe au grade supérieur » : actif seulement avec une
-    ; sélection. Persiste la compétence conservée au grade courant, puis revient à
-    ; l'écran d'origine. PÉRIMÈTRE : le passage de grade réel (avance de grade,
-    ; reset niveau/XP) reste hors scope.
+    ; sélection. Déclenche le passage de grade effectif (issue #401).
     If GrandesVacances_PointInRect($iMouseX, $iMouseY, $g_aGvConfirmRect) Then
         If GrandesVacances_HasSelection() Then
-            Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
-            If $iGrade < 1 Then $iGrade = 1
-            SkillChoice_SetConserved($g_sGvSelType, $g_iGvSelId, $iGrade)
-        EndIf
-        Local $bFromChezSoiConfirm = $g_bGvFromChezSoi
-        GrandesVacances_Exit()
-        If $bFromChezSoiConfirm Then
-            ChezSoi_Enter()
+            GrandesVacances_ConfirmGradeUp()
         EndIf
         Return True
     EndIf
