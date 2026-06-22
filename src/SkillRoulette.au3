@@ -53,6 +53,21 @@ Func SkillRoulette_GetReelStopMs($iReel)
     Return $SKILL_ROULETTE_SPIN_PHASE_MS + (($iReel - $g_iSkillRouletteFirstReel) * $SKILL_ROULETTE_STOP_INTERVAL_MS)
 EndFunc
 
+; Vrai si la roue $iReel (draw order) correspond au slot verrou (lock.png).
+; Ce slot n'est pas un vrai tirage : il ne joue ni l'animation ni le SFX d'arret.
+Func SkillRoulette_IsLockReel($iReel)
+    Local $iSlotCount = Hud_GetSkillSlotCount()
+    For $i = 0 To $iSlotCount - 1
+        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) < 0 Then
+            ContinueLoop
+        EndIf
+        If Hud_GetSkillDrawOrder($i) = $iReel Then
+            Return (Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) = $ASSET_SKILL_LOCK)
+        EndIf
+    Next
+    Return False
+EndFunc
+
 ; Vrai si la roue $iReel (draw order) fait partie des roues actuellement animees.
 Func SkillRoulette_IsReelAnimated($iReel)
     If Not $g_bSkillRouletteActive Then
@@ -104,10 +119,15 @@ Func SkillRoulette_Update()
 
     Local $iElapsed = TimerDiff($g_hSkillRouletteTimer)
 
-    ; Un SFX d'arret par nouvelle roue immobilisee.
+    ; Un SFX d'arret par nouvelle roue immobilisee. Les roues s'arretent dans
+    ; l'ordre croissant des reels : la k-eme roue a s'arreter est FirstReel + k.
+    ; Le slot verrou (lock.png) ne joue pas de son d'arret.
     Local $iStoppedNow = SkillRoulette_GetStoppedReelCount($iElapsed)
     While $g_iSkillRouletteStoppedReels < $iStoppedNow
-        Sound_PlaySfx($SKILL_ROULETTE_SFX_STOP)
+        Local $iJustStopped = $g_iSkillRouletteFirstReel + $g_iSkillRouletteStoppedReels
+        If Not SkillRoulette_IsLockReel($iJustStopped) Then
+            Sound_PlaySfx($SKILL_ROULETTE_SFX_STOP)
+        EndIf
         $g_iSkillRouletteStoppedReels += 1
     WEnd
 
@@ -259,6 +279,15 @@ Func Render_DrawSkillRouletteOverlay($iHudY)
 
         Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
         Hud_GetSlotRect($HUD_SLOT_SKILL, $i, $iX, $iY, $iW, $iH)
+
+        ; Slot verrou (lock.png) : pas un vrai tirage -> pas d'animation. L'icone
+        ; cadenas apparait directement, fixe, des le debut de la roulette.
+        If $iRealAsset = $ASSET_SKILL_LOCK Then
+            If $g_aAssets[$iRealAsset] <> 0 Then
+                _GDIPlus_GraphicsDrawImageRect($hGfx, $g_aAssets[$iRealAsset], $iX, $iY, $iW, $iH)
+            EndIf
+            ContinueLoop
+        EndIf
 
         Local $iStopMs = SkillRoulette_GetReelStopMs($iReel)
         If $iElapsed < $iStopMs Then
