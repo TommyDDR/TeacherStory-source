@@ -1092,9 +1092,13 @@ Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward
     If Not $bShowReward Then
         Return
     EndIf
-    RenderOutGameUi_DrawText($hGraphics, String(Mission_GetCurrentXpReward()), $iX + 8, $iY + 29, 10, 0xFFEF6F32, True, 26, 16)
-    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iX + 27, $iY + 31, 1)
-    RenderOutGameUi_DrawText($hGraphics, Mission_GetRemainingRoundsText(), $iX + 43, $iY + 29, 9, 0xFF258695, False, $iW - 52, 16)
+    Local $sXpReward = String(Mission_GetCurrentXpReward())
+    Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 10, True)
+    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iX + 8, $iY + 29, 10, 0xFFEF6F32, True, $iXpRewardW + 4, 16)
+    Local $iIconX = $iX + 8 + $iXpRewardW + 3
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iY + 31, 1)
+    Local $iRemainingX = $iIconX + Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetRemainingRoundsText(), $iRemainingX, $iY + 29, 9, 0xFF258695, False, ($iX + $iW) - $iRemainingX - 8, 16)
 EndFunc
 
 ; Affichage generique d'une note d'eleve : « XX /20 », rouge si < 10, verte sinon.
