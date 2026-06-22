@@ -979,6 +979,9 @@ Global Enum _
 Global $g_aWallStreetWindowSun[3][4]
 Global $g_iHudHoverType = $HUD_SLOT_NONE
 Global $g_iHudHoverIndex = -1
+; Skill off-class de l'objet rest room survole (canape/copies/ordi), ou -1 :
+; pilote le popup d'action ancre sur la souris (issue #427).
+Global $g_iRestRoomHoveredActionSkillId = -1
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
@@ -1840,6 +1843,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
     $g_iHudHoverType = $HUD_SLOT_NONE
     $g_iHudHoverIndex = -1
+    $g_iRestRoomHoveredActionSkillId = -1
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
@@ -5004,6 +5008,7 @@ Func Input_Handle()
 
         If $bMouseInGameView Then
             Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            $g_iRestRoomHoveredActionSkillId = Scene_GetHoveredRestRoomActionSkillId($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             If Scene_IsSchool() Then
                 $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             EndIf
@@ -5013,6 +5018,7 @@ Func Input_Handle()
         Else
             $g_iHudHoverType = $HUD_SLOT_NONE
             $g_iHudHoverIndex = -1
+            $g_iRestRoomHoveredActionSkillId = -1
             RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
             $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
         EndIf
@@ -5087,6 +5093,7 @@ Func Input_Handle()
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = False
         $g_iHudHoverType = $HUD_SLOT_NONE
         $g_iHudHoverIndex = -1
+        $g_iRestRoomHoveredActionSkillId = -1
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
@@ -5347,6 +5354,29 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     Return False
+EndFunc
+
+; Survol des objets d'action en rest room (issue #427) : renvoie l'id du skill
+; off-class correspondant a l'objet survole (canape = repos, copies = correction,
+; ordinateur = partage), ou -1. Mutualise les hitboxes des handlers de clic ;
+; le mapping passe par la main off-class reelle, donc une action indisponible
+; (ex. correction dans le hub post-mission) ne renvoie aucun skill.
+Func Scene_GetHoveredRestRoomActionSkillId($iMouseX, $iMouseY)
+    If Not Scene_IsRestRoom() Then
+        Return -1
+    EndIf
+
+    If Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY) Or Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY) Then
+        Return Skills_GetOffClassSkillIdByLogicKey("offclass_rest")
+    EndIf
+    If Scene_IsStaffRoomCorrectCopiesHovered($iMouseX, $iMouseY) Or Scene_IsHomeCorrectCopiesHovered($iMouseX, $iMouseY) Then
+        Return Skills_GetOffClassSkillIdByLogicKey("offclass_correct_copies")
+    EndIf
+    If Scene_IsStaffRoomShareExperienceHovered($iMouseX, $iMouseY) Or Scene_IsHomeShareExperienceHovered($iMouseX, $iMouseY) Then
+        Return Skills_GetOffClassSkillIdByLogicKey("offclass_share_experience")
+    EndIf
+
+    Return -1
 EndFunc
 
 Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)

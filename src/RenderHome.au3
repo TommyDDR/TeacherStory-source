@@ -200,7 +200,9 @@ Func Render_IsTeacherInFrontOfHomeObstacle($iLeftX, $iLeftY, $iRightX, $iRightY)
             $iLeftX, $iLeftY, $iRightX, $iRightY) >= 0)
 EndFunc
 
-Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
+; Hitbox du canape (repos) chez soi. Mutualisee entre le clic et le survol
+; (popup d'action, issue #427).
+Func Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
         Return False
     EndIf
@@ -212,14 +214,18 @@ Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
     Local $iCanapeAsset = HomeDeco_GetCanapeAsset()
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iCanapeAsset))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iCanapeAsset))
-    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
+    If Not Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY) Then
         Return False
     EndIf
 
     Return Teacher_StartRestAction()
 EndFunc
 
-Func Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY)
+Func Scene_IsHomeCorrectCopiesHovered($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
         Return False
     EndIf
@@ -238,14 +244,18 @@ Func Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY)
     Local $iScreenY = Render_WorldToScreenY($iDeskWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_DESK_FLIP))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_DESK_FLIP))
-    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY)
+    If Not Scene_IsHomeCorrectCopiesHovered($iMouseX, $iMouseY) Then
         Return False
     EndIf
 
     Return Teacher_StartCorrectCopiesAction()
 EndFunc
 
-Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
+Func Scene_IsHomeShareExperienceHovered($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
         Return False
     EndIf
@@ -256,7 +266,11 @@ Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
     Local $iScreenY = Render_WorldToScreenY($iOrdiWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_ORDI))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_ORDI))
-    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
+    If Not Scene_IsHomeShareExperienceHovered($iMouseX, $iMouseY) Then
         Return False
     EndIf
 

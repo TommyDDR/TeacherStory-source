@@ -1073,6 +1073,25 @@ Func Skills_RefreshVisibilityCache()
     Hud_ValidateSelection()
 EndFunc
 
+; Renvoie l'id de la competence off-class actuellement disponible au logic_key
+; donne, ou -1 si aucune. Sert au survol des objets de la rest room (canape =
+; offclass_rest, copies = offclass_correct_copies, ordi = offclass_share_experience) :
+; comme la lecture passe par la main off-class reelle, une action masquee (ex.
+; correct_copies dans le hub post-mission) renvoie -1, donc pas de popup.
+Func Skills_GetOffClassSkillIdByLogicKey($sLogicKey)
+    Skills_RefreshVisibilityCache()
+
+    Local $sTarget = StringLower($sLogicKey)
+    For $i = 0 To UBound($g_aSkillsCachedOffClassSkills) - 1
+        Local $iSkillId = Int($g_aSkillsCachedOffClassSkills[$i])
+        Local $iIdx = Skills_GetIndexById($iSkillId)
+        If $iIdx >= 0 And StringLower(String($g_aSkillCache[$iIdx][$SKILL_DEF_LOGIC_KEY])) = $sTarget Then
+            Return $iSkillId
+        EndIf
+    Next
+    Return -1
+EndFunc
+
 ; Retire de la main off-class toutes les competences au logic_key donne.
 Func Skills_RemoveOffClassSkillsByLogicKey($sLogicKey)
     Local $iCount = UBound($g_aSkillsCachedOffClassSkills)

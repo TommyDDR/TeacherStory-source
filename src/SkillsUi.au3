@@ -58,24 +58,13 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
-    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
-    If $iSkillIndex < 0 Then
-        Return
-    EndIf
-
-    Local $iPanelWidth = Render_HudScaled($SKILLS_UI_POPUP_WIDTH)
-    Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
-    If $iTextWidth < Render_HudScaled(24) Then
-        $iTextWidth = Render_HudScaled(24)
-    EndIf
-
-    ; Lecture du cache (un popup par skill, construit a la demande).
-    Local $iEntry = SkillsUi_EnsurePopupCache($hGraphics, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
+    Local $iPanelWidth = 0
+    Local $iPanelHeight = 0
+    Local $iEntry = SkillsUi_ResolvePopupEntry($hGraphics, $iSkillId, $iPanelWidth, $iPanelHeight)
     If $iEntry < 0 Then
         Return
     EndIf
 
-    Local $iPanelHeight = Int($g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_H])
     Local $iSlotType = $HUD_SLOT_NONE
     Local $iSlotIndex = -1
     Local $iSlotX = 0
@@ -95,6 +84,73 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
     EndIf
 
     _GDIPlus_GraphicsDrawImage($hGraphics, $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
+EndFunc
+
+; Popup d'action au survol d'un objet de la rest room (issue #427) : meme contenu
+; que le popup HUD, mais ancre sur la souris (centre horizontalement, 20px dessous)
+; et suivant le curseur tant qu'on survole l'objet (canape/copies/ordinateur).
+Func SkillsUi_DrawRestRoomWorldHoverPopupToGraphics($hGraphics)
+    Local $iSkillId = $g_iRestRoomHoveredActionSkillId
+    If $iSkillId < 0 Then
+        Return
+    EndIf
+
+    Local $iPanelWidth = 0
+    Local $iPanelHeight = 0
+    Local $iEntry = SkillsUi_ResolvePopupEntry($hGraphics, $iSkillId, $iPanelWidth, $iPanelHeight)
+    If $iEntry < 0 Then
+        Return
+    EndIf
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iPanelX = $iMouseX - Int($iPanelWidth / 2)
+    Local $iPanelY = $iMouseY + Render_HudScaled(20)
+
+    ; Clamp dans la zone logique pour ne pas deborder sous le bord droit/bas.
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPanelWidth
+    If $iPanelX > $iMaxX Then
+        $iPanelX = $iMaxX
+    EndIf
+    If $iPanelX < 0 Then
+        $iPanelX = 0
+    EndIf
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $iPanelHeight
+    If $iPanelY > $iMaxY Then
+        $iPanelY = $iMaxY
+    EndIf
+    If $iPanelY < 0 Then
+        $iPanelY = 0
+    EndIf
+
+    _GDIPlus_GraphicsDrawImage($hGraphics, $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
+EndFunc
+
+; Resout (et construit a la demande) l'entree de cache du popup pour un skill.
+; Renvoie l'index de cache (-1 si echec) et remonte largeur/hauteur du panneau.
+Func SkillsUi_ResolvePopupEntry($hGraphics, $iSkillId, ByRef $iPanelWidth, ByRef $iPanelHeight)
+    $iPanelWidth = 0
+    $iPanelHeight = 0
+
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
+        Return -1
+    EndIf
+
+    $iPanelWidth = Render_HudScaled($SKILLS_UI_POPUP_WIDTH)
+    Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
+    If $iTextWidth < Render_HudScaled(24) Then
+        $iTextWidth = Render_HudScaled(24)
+    EndIf
+
+    ; Lecture du cache (un popup par skill, construit a la demande).
+    Local $iEntry = SkillsUi_EnsurePopupCache($hGraphics, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
+    If $iEntry < 0 Then
+        Return -1
+    EndIf
+
+    $iPanelHeight = Int($g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_H])
+    Return $iEntry
 EndFunc
 
 ; Retourne l'index du popup en cache pour ce skill, en le construisant s'il

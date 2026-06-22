@@ -156,7 +156,9 @@ Func Render_DrawStaffRoomDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $iDoorAsset, $iDoorX, $iDoorY)
 EndFunc
 
-Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
+; Hitbox du canape (repos) en salle des profs. Mutualisee entre le clic et le
+; survol (popup d'action, issue #427).
+Func Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY)
     If Not Scene_IsStaffRoom() Then
         Return False
     EndIf
@@ -167,14 +169,18 @@ Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
     Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_CANAPE3_FLIP))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_CANAPE3_FLIP))
-    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY) Then
         Return False
     EndIf
 
     Return Teacher_StartRestAction()
 EndFunc
 
-Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
+Func Scene_IsStaffRoomCorrectCopiesHovered($iMouseX, $iMouseY)
     If Not Scene_IsStaffRoom() Then
         Return False
     EndIf
@@ -185,14 +191,18 @@ Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
     Local $iScreenY = Render_WorldToScreenY($iPaperWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_PAPER_1))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_PAPER_1))
-    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoomCorrectCopiesHovered($iMouseX, $iMouseY) Then
         Return False
     EndIf
 
     Return Teacher_StartCorrectCopiesAction()
 EndFunc
 
-Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
+Func Scene_IsStaffRoomShareExperienceHovered($iMouseX, $iMouseY)
     If Not Scene_IsStaffRoom() Then
         Return False
     EndIf
@@ -203,7 +213,11 @@ Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
     Local $iScreenY = Render_WorldToScreenY($iComputerWorldY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_ORDI))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ORDI))
-    If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoomShareExperienceHovered($iMouseX, $iMouseY) Then
         Return False
     EndIf
 
