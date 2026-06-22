@@ -688,6 +688,21 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Return $aSteps
 EndFunc
 
+; Sequence d'entree en cours : arme le passage de bus, differe le tirage de la
+; main jusqu'a la fin de la cinematique (issue #325, slots vides pendant l'entree)
+; puis lance la cinematique d'arrivee. Appelee a chaque passage en classe, que ce
+; soit via Scene_SetActiveScene ou directement au tout premier choix de mission
+; d'une sauvegarde (scene deja l'ecole, issue #417).
+Func School_BeginCourseArrival()
+    Bus_ResetForCourse()
+    ; Coupe toute roulette encore en cours (et son SFX) avant l'entree : sinon
+    ; une roulette residuelle finirait son animation/ses sons pendant la
+    ; cinematique. La seule roulette doit etre celle du tirage de fin (#417).
+    SkillRoulette_Finish()
+    Skills_BeginArrivalRollDefer()
+    School_StartArrivalCutscene()
+EndFunc
+
 Func School_StartArrivalCutscene()
     Local $aSteps = School_BuildArrivalCutscene()
     TeacherCutscene_Start($aSteps, "School_OnArrivalCutsceneEnd")

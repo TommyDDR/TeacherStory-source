@@ -219,6 +219,15 @@ Func Skills_RollTurnHand()
     If Skills_IsTurnHandRollBlocked() Then
         Return
     EndIf
+    ; Tant que l'ecran de choix de mission est ouvert, aucun tirage : sinon, au
+    ; 1er choix d'une partie neuve (scene deja l'ecole), Skills_EnsureTurnHand
+    ; lancerait la roulette pendant l'overlay. Ses SFX, coupes par l'overlay,
+    ; se feraient entendre des l'acceptation (overlay ferme) en plus de la vraie
+    ; roulette d'apres-cinematique. Le tirage n'aura lieu qu'a la fin de la
+    ; cinematique d'entree (#417).
+    If Mission_ShouldChooseOffer() Then
+        Return
+    EndIf
 
     Local $aAvailableSkillIds[0]
     Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aAvailableSkillIds, True)

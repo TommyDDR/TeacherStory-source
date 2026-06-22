@@ -1834,6 +1834,14 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         If $iH <= 0 Then ContinueLoop
         If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
             If Save_AcceptMissionOffer($iOffer) Then
+                ; Le tirage de la main (et sa roulette) doit etre differe jusqu'a la
+                ; fin de la cinematique d'entree : on arme le blocage AVANT
+                ; Scene_BuildClassroom, qui tire la main immediatement. Au 1er cours
+                ; la scene est deja l'ecole, donc cette roulette sonnerait une 1ere
+                ; fois ici, en plus de celle d'apres-cinematique (#417). Hors ecole
+                ; (cours suivants) la roulette de Scene_BuildClassroom etait deja
+                ; muette (SkillRoulette_Start sort si on n'est pas en classe).
+                Skills_BeginArrivalRollDefer()
                 ; Rebuild the playable classroom immediately from the accepted offer.
                 Scene_BuildClassroom()
                 Save_SaveClassroomState()
@@ -1848,6 +1856,11 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
                 ; on ne bascule que si on vient d'ailleurs (hub post-mission).
                 If Not Scene_IsSchool() Then
                     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+                Else
+                    ; Tout premier choix de mission d'une sauvegarde : la scene est
+                    ; deja l'ecole, donc Scene_SetActiveScene n'est pas rappele et la
+                    ; cinematique d'entree ne jouait pas. On la declenche ici (#417).
+                    School_BeginCourseArrival()
                 EndIf
             EndIf
             Return True

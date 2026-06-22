@@ -1930,11 +1930,9 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
     Render_InvalidateAllCaches()
     If $iSceneType = $SCENE_TYPE_SCHOOL Then
-        Bus_ResetForCourse()
         ; Le tirage de la main est differe jusqu'a la fin de la cinematique
         ; d'arrivee (issue #325) : les slots restent vides pendant l'entree.
-        Skills_BeginArrivalRollDefer()
-        School_StartArrivalCutscene()
+        School_BeginCourseArrival()
     EndIf
 EndFunc
 
