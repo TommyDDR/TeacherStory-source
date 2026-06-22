@@ -143,6 +143,10 @@ Global $g_iOutUiSeasonBreakY = 0
 Global $g_iOutUiSeasonBreakW = 0
 Global $g_iOutUiSeasonBreakH = 0
 Global $g_iOutUiHoveredSeasonBreak = 0
+; Zones survolables des deux blocs « Objectif bonus » du panneau Objectifs (issue #433).
+; [index][x, y, w, h] ; $g_iOutUiHoveredBonus = index du bloc survole (-1 = aucun).
+Global $g_aOutUiBonusHitRects[2][4]
+Global $g_iOutUiHoveredBonus = -1
 Global $g_aOutUiCaches[$OUT_UI_CACHE_MAX][$OUT_UI_CACHE_FIELD_MAX]
 Global $g_aOutUiMissionOfferHitRects[0][4]
 Global $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
@@ -251,6 +255,7 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     RenderOutGameUi_DrawXpPopup($hGraphics)
     RenderOutGameUi_DrawGradePopup($hGraphics)
     RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
+    RenderOutGameUi_DrawBonusPopup($hGraphics)
     $g_sOutUiDrawKey = $sDrawKey
     Return True
 EndFunc
@@ -379,7 +384,8 @@ EndFunc
 Func RenderOutGameUi_BuildObjectivesCacheKey()
     Return "objectives|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
             Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & Mission_GetRemainingRoundsText() & _
-            "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset())
+            "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & _
+            "|bonus-hover:" & Int($g_iOutUiHoveredBonus)
 EndFunc
 
 Func RenderOutGameUi_BuildClassListCacheKey()
@@ -963,9 +969,9 @@ Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     $iY += 28
     RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD, 52)
     $iY += 60
-    RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
+    RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, 0)
     $iY += $OUT_UI_BONUS_BOX_H + 10
-    RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
+    RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, 1)
 EndFunc
 ; Bloc « Mission suivante » affiche en HOME post-mission (aucune mission active),
 ; a la place des objectifs masques : invite le joueur a relancer un cours.
@@ -1116,6 +1122,34 @@ Func RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
             "[0xFFFFFF]Vous avez atteint le niveau maximum, il est temps de passer à [0xFFC400]une nouvelle année scolaire !")
 EndFunc
 
+; Index du bloc « Objectif bonus » sous le curseur, -1 si aucun (issue #433).
+Func RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aOutUiBonusHitRects) - 1
+        Local $iW = $g_aOutUiBonusHitRects[$i][2]
+        Local $iH = $g_aOutUiBonusHitRects[$i][3]
+        If $iW <= 0 Or $iH <= 0 Then ContinueLoop
+        Local $iX = $g_aOutUiBonusHitRects[$i][0]
+        Local $iY = $g_aOutUiBonusHitRects[$i][1]
+        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+; Popup au survol d'un bloc « Objectif bonus », dessinee hors cache (issue #433).
+Func RenderOutGameUi_DrawBonusPopup($hGraphics)
+    If $g_iOutUiHoveredBonus < 0 Or $g_iOutUiHoveredBonus >= UBound($g_aOutUiBonusHitRects) Then
+        Return
+    EndIf
+
+    Local $iAnchorX = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][0] + Int($g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][2] / 2)
+    Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1]
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+            "[0xFFFFFF]Un objectif bonus, c'est un [0xFFC400]tour de jeu supplémentaire[0xFFFFFF] à chaque cours, un [0xFFC400]cours supplémentaire[0xFFFFFF] pour finir votre mission, et une [0xFFC400]récompense surprise[0xFFFFFF] si vous le réussissez !" & @LF & _
+            "Demandez à un ami de vous envoyez un élève pour débloquer cet objectif bonus !")
+EndFunc
+
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
 ; l'objectif. L'ecran recapitulatif la masque (il affiche l'XP a part).
 Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True)
@@ -1216,20 +1250,35 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
     Next
 EndFunc
 
-Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY)
+Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     Local $iBoxX = $iX + $OUT_UI_BONUS_ICON_W + 5
     Local $iBoxW = ($iX + $OUT_UI_LEFT_W) - $iBoxX - $OUT_UI_BONUS_RIGHT_PAD
     Local $BONUS_OBJECTIF_WIDTH = 90
 
+    ; Memorise la zone survolable du bloc (issue #433) : reutilisee par
+    ; RenderOutGameUi_UpdateHover pour declencher soulignement + popup.
+    If $iIndex >= 0 And $iIndex < UBound($g_aOutUiBonusHitRects) Then
+        $g_aOutUiBonusHitRects[$iIndex][0] = $iBoxX
+        $g_aOutUiBonusHitRects[$iIndex][1] = $iY
+        $g_aOutUiBonusHitRects[$iIndex][2] = $iBoxW
+        $g_aOutUiBonusHitRects[$iIndex][3] = $OUT_UI_BONUS_BOX_H
+    EndIf
+    Local $bHover = ($g_iOutUiHoveredBonus = $iIndex)
+
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_PLUS, $iX, $iY + ($OUT_UI_BONUS_BOX_H - $OUT_UI_BONUS_ICON_W)/2, 1)
     RenderOutGameUi_FillRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFE8E8E8)
     RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
-    $iY += 6
-    $iX += 30
-    RenderOutGameUi_DrawText($hGraphics, "Objectif bonus : ", $iX, $iY, 9, 0xFF258695, False, $BONUS_OBJECTIF_WIDTH, 14)
-    $iY -= 1
-    $iX += $BONUS_OBJECTIF_WIDTH
-    RenderOutGameUi_DrawText($hGraphics, "en attente", $iX, $iY, 9, 0xFF258695, True, $OUT_UI_LEFT_W - 116, 14)
+    Local $iTextX = $iX + 30
+    Local $iTextY = $iY + 6
+    RenderOutGameUi_DrawText($hGraphics, "Objectif bonus : ", $iTextX, $iTextY, 9, 0xFF258695, False, $BONUS_OBJECTIF_WIDTH, 14)
+    Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
+    RenderOutGameUi_DrawText($hGraphics, "en attente", $iEnAttenteX, $iTextY - 1, 9, 0xFF258695, True, $OUT_UI_LEFT_W - 116, 14)
+
+    ; Soulignement de la ligne « Objectif bonus : en attente » au survol du bloc.
+    If $bHover Then
+        Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, "en attente", 9, True)
+        RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, ($iEnAttenteX + $iEnAttenteW) - $iTextX, 1, 0xFF258695)
+    EndIf
 EndFunc
 
 Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton = True)
@@ -2143,6 +2192,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredXp = 0
         $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredSeasonBreak = 0
+        $g_iOutUiHoveredBonus = -1
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionPsy = RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
@@ -2157,6 +2207,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
         Return
     EndIf
 
@@ -2164,6 +2215,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
     $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
     $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
+    $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
 EndFunc
 
 Func RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
