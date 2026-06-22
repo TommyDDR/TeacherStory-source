@@ -22,7 +22,7 @@ Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
-Global Const $GAME_BASE_WIDTH = 1300
+Global Const $GAME_BASE_WIDTH = 1350
 Global Const $GAME_BASE_HEIGHT = 630
 ; Hauteur reservee en haut de l'ecran pour le bandeau de menu (issue #247).
 ; Tout le contenu du jeu (chrome, game view, ecrans modaux) est decale vers le

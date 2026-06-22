@@ -3,19 +3,27 @@
 
 Global Const $OUT_UI_CONTENT_Y = 14
 Global Const $OUT_UI_PAPER_MARGIN_TOP = 50 + $OUT_UI_TOPBAR_RESERVED_H
-Global Const $OUT_UI_LEFT_W = 230
+Global Const $OUT_UI_PAPER_PAD_X = 15
+; Largeur de la « region gauche » : de l'origine du contenu jusqu'au cadre de jeu.
+; C'est l'unique levier pour agrandir la colonne de gauche (blocs XP/profil,
+; objectifs/mission, bonus, liste des eleves) : $OUT_UI_LEFT_W, $OUT_UI_FRAME_X et
+; $OUT_UI_CONTENT_W en derivent, et le fond « paper » s'etend donc automatiquement
+; pour englober le contenu (issue #411). Valeur historique : 260.
+Global Const $OUT_UI_LEFT_REGION_W = 280
+; Largeur des blocs gauche : region moins la marge gauche ($OUT_UI_PAPER_PAD_X) et
+; l'ecart de 15 px conserve avec le cadre de jeu.
+Global Const $OUT_UI_LEFT_W = $OUT_UI_LEFT_REGION_W - $OUT_UI_PAPER_PAD_X - 15
 Global Const $OUT_UI_MID_RIGHT_W = 250
 Global Const $OUT_UI_FRAME_GAME_OFFSET_X = 17
 Global Const $OUT_UI_FRAME_GAME_OFFSET_Y = 17
 Global Const $OUT_UI_FRAME_W = $GAME_VIEW_WIDTH + ($OUT_UI_FRAME_GAME_OFFSET_X * 2)
 Global Const $OUT_UI_FRAME_H = $GAME_VIEW_HEIGHT + ($OUT_UI_FRAME_GAME_OFFSET_Y * 2)
-Global Const $OUT_UI_PAPER_PAD_X = 15
 Global Const $OUT_UI_PAPER_BOTTOM_PAD = 15
-Global Const $OUT_UI_CONTENT_W = (325 + $OUT_UI_FRAME_W + $OUT_UI_PAPER_PAD_X) - (80 - $OUT_UI_PAPER_PAD_X)
+Global Const $OUT_UI_CONTENT_W = $OUT_UI_LEFT_REGION_W + $OUT_UI_FRAME_W + $OUT_UI_PAPER_PAD_X
 Global Const $OUT_UI_ORIGIN_X = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
 Global Const $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
 Global Const $OUT_UI_TOP_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 8
-Global Const $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + 260
+Global Const $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
 Global Const $OUT_UI_FRAME_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 68
 Global Const $OUT_UI_PAPER_X = $OUT_UI_LEFT_X - $OUT_UI_PAPER_PAD_X
 Global Const $OUT_UI_PAPER_Y = $OUT_UI_PAPER_MARGIN_TOP
@@ -670,15 +678,15 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
     Render_DrawAssetScreenToGraphics($hGraphics, $iGradeAsset, $iX - 2, $iY + $iGradePadY, 1)
     Local $iTextY = $iY + Int(($iH - 18) / 2)
     Local $iXpY = $iY + Int(($iH - 15) / 2)
-    RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 32, $iTextY, 11, 0xFF258695, True, 85, 18)
-    RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 85, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
+    RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 40, $iTextY, 11, 0xFF258695, True, 85, 18)
+    RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 93, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
     If $bRegisterXpRect Then
         $g_iOutUiXpRectX = $iX + 112
         $g_iOutUiXpRectY = $iXpY
         $g_iOutUiXpRectW = $iW - 122
         $g_iOutUiXpRectH = 15
     EndIf
-    RenderOutGameUi_DrawXpBar($hGraphics, $iX + 112, $iXpY, $iW - 122, 15)
+    RenderOutGameUi_DrawXpBar($hGraphics, $iX + 120, $iXpY, $iW - 130, 15)
 EndFunc
 
 Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
@@ -996,7 +1004,7 @@ Func RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iX, $iY, $iMaxW, $
 EndFunc
 
 Func RenderOutGameUi_GetClassListY()
-    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + 28 + 60 + $OUT_UI_BONUS_BOX_H + 10 + $OUT_UI_BONUS_BOX_H + 45 + RenderOutGameUi_GetSeasonBreakOffset()
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + 60 + $OUT_UI_BONUS_BOX_H + 10 + $OUT_UI_BONUS_BOX_H + 45 + RenderOutGameUi_GetSeasonBreakOffset()
 EndFunc
 
 Func RenderOutGameUi_GetDisplayedStudentRows()
