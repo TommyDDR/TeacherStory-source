@@ -6595,6 +6595,10 @@ Func Teacher_StartSickLeaveGetUpAction()
     EndIf
 
     Hud_ClearSelection()
+    ; Consomme l'arret maladie sur la cellule de pause courante : le home ne
+    ; reaffichera plus le skin malade / "Se lever !" sur cette cellule, meme si
+    ; le hub post-mission y est rendu apres validation (issue #403).
+    Mission_RecordConsumedSickLeaveCell(RenderOutGameUi_GetActiveTimelineCell())
     $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
     SickLeave_StartGetUpCutscene()
     Return True

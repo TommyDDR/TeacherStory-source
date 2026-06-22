@@ -45,6 +45,10 @@ Global $g_aMissionOffers[0][$MISSION_MAX]
 Global $g_aMissionOfferStudents[0][0][$MISSION_STUDENT_MAX]
 Global $g_aMissionClassSizeRules[0][4]
 Global $g_aMissionDefeatedCourseCells[0]
+; Cellules de pause "arret maladie" deja quittees (clic "Se lever !"). Une fois
+; consommee, la cellule ne re-declenche plus l'etat malade meme si le home y
+; revient (ex. hub post-mission rendu sur la meme cellule, cf. issue #403).
+Global $g_aMissionConsumedSickLeaveCells[0]
 Global Enum _
         $BASE_GRADE_RULE_NOTE_MIN = 0, _
         $BASE_GRADE_RULE_NOTE_MAX, _
@@ -72,6 +76,7 @@ Func Mission_Reset()
     $g_tMission[$MISSION_PSY_UNLOCKED] = 0
     ReDim $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
     ReDim $g_aMissionDefeatedCourseCells[0]
+    ReDim $g_aMissionConsumedSickLeaveCells[0]
 EndFunc
 
 Func Mission_RecordDefeatedCourseCell($iCellIndex)
@@ -87,6 +92,26 @@ EndFunc
 Func Mission_IsDefeatedCourseCell($iCellIndex)
     For $i = 0 To UBound($g_aMissionDefeatedCourseCells) - 1
         If Int($g_aMissionDefeatedCourseCells[$i]) = Int($iCellIndex) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Marque la cellule de pause "arret maladie" comme quittee (clic "Se lever !").
+Func Mission_RecordConsumedSickLeaveCell($iCellIndex)
+    For $i = 0 To UBound($g_aMissionConsumedSickLeaveCells) - 1
+        If Int($g_aMissionConsumedSickLeaveCells[$i]) = Int($iCellIndex) Then
+            Return
+        EndIf
+    Next
+    ReDim $g_aMissionConsumedSickLeaveCells[UBound($g_aMissionConsumedSickLeaveCells) + 1]
+    $g_aMissionConsumedSickLeaveCells[UBound($g_aMissionConsumedSickLeaveCells) - 1] = Int($iCellIndex)
+EndFunc
+
+Func Mission_IsConsumedSickLeaveCell($iCellIndex)
+    For $i = 0 To UBound($g_aMissionConsumedSickLeaveCells) - 1
+        If Int($g_aMissionConsumedSickLeaveCells[$i]) = Int($iCellIndex) Then
             Return True
         EndIf
     Next
@@ -120,7 +145,13 @@ Func Mission_IsCurrentSceneSickLeave()
     If Not Scene_IsHome() Then
         Return False
     EndIf
-    Return Mission_IsSickLeaveRestCell(RenderOutGameUi_GetActiveTimelineCell())
+    Local $iCell = RenderOutGameUi_GetActiveTimelineCell()
+    ; Une fois "Se lever !" clique, l'arret maladie est consomme : tout home
+    ; rendu sur cette meme cellule (ex. hub post-mission) reste sain (issue #403).
+    If Mission_IsConsumedSickLeaveCell($iCell) Then
+        Return False
+    EndIf
+    Return Mission_IsSickLeaveRestCell($iCell)
 EndFunc
 
 Func Mission_HasActive()
