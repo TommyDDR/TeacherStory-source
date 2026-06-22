@@ -2415,7 +2415,7 @@ Func RenderOutGameUi_DrawGradePopup($hGraphics)
     Local $iAnchorX = $g_iOutUiGradeRectX + Int($g_iOutUiGradeRectW / 2)
     Local $iAnchorY = $g_iOutUiGradeRectY
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]Grade " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @CRLF & "[0xFFFFFF]Le grade correspond au nombre d'années scolaires réalisées.")
+            "[0xFFFFFF]Grade " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @LF & "[0xFFFFFF]Le grade correspond au nombre d'années scolaires réalisées.")
 EndFunc
 
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)

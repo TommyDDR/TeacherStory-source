@@ -37,8 +37,19 @@ Global $g_iMissionEndAssistantRectW = 0
 Global $g_iMissionEndAssistantRectH = 0
 Global $g_iOutUiHoveredAssistant = 0
 
+; Zone de survol du reste du bloc « Prochain assistant » (hors icone WHAT) : popup
+; explicative sur le role des assistants (issue #425).
+Global $g_iMissionEndAssistantBlockX = 0
+Global $g_iMissionEndAssistantBlockY = 0
+Global $g_iMissionEndAssistantBlockW = 0
+Global $g_iMissionEndAssistantBlockH = 0
+Global $g_iMissionEndHoveredAssistantBlock = 0
+
 ; Survol du bouton « Continuer » du recap (popup au survol, issue #423).
 Global $g_iMissionEndHoveredContinue = 0
+
+; Survol du bouton « Valider votre mission ! » du bilan (popup au survol, issue #425).
+Global $g_iMissionEndHoveredValidate = 0
 
 Func MissionEnd_IsActive()
     Return $g_bMissionEndSequence
@@ -295,10 +306,19 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredAssistant = MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
+        ; Reste du bloc « Prochain assistant » (hors icone WHAT) : popup explicative.
+        ; L'icone garde sa propre popup (points restants, issue #369), donc on
+        ; n'active la popup du bloc que hors de l'icone (issue #425).
+        $g_iMissionEndHoveredAssistantBlock = (Not $g_iOutUiHoveredAssistant And MissionEnd_IsAssistantBlockRectHovered($iMouseX, $iMouseY))
+        ; Bouton « Valider votre mission ! » : popup d'aide uniquement quand l'objectif
+        ; est atteint (sinon le label est « Continuer », issue #425).
+        $g_iMissionEndHoveredValidate = (Mission_IsObjectiveReached() And MissionEnd_IsContinueRectHovered($iMouseX, $iMouseY))
     Else
         $g_iOutUiHoveredXp = 0
         $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredAssistant = 0
+        $g_iMissionEndHoveredAssistantBlock = 0
+        $g_iMissionEndHoveredValidate = 0
     EndIf
 
     ; Phase RECAP : survol du bouton « Continuer » (popup d'aide, issue #423). Le
@@ -332,6 +352,17 @@ Func MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
     Return 0
 EndFunc
 
+Func MissionEnd_IsAssistantBlockRectHovered($iMouseX, $iMouseY)
+    If $g_iMissionEndAssistantBlockW <= 0 Or $g_iMissionEndAssistantBlockH <= 0 Then
+        Return 0
+    EndIf
+    If $iMouseX >= $g_iMissionEndAssistantBlockX And $iMouseX <= ($g_iMissionEndAssistantBlockX + $g_iMissionEndAssistantBlockW) And _
+            $iMouseY >= $g_iMissionEndAssistantBlockY And $iMouseY <= ($g_iMissionEndAssistantBlockY + $g_iMissionEndAssistantBlockH) Then
+        Return 1
+    EndIf
+    Return 0
+EndFunc
+
 Func MissionEnd_DrawXpPopup($hGraphics)
     If Not $g_bMissionEndSequence Then
         Return
@@ -340,9 +371,23 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         RenderOutGameUi_DrawXpPopup($hGraphics)
         RenderOutGameUi_DrawGradePopup($hGraphics)
         MissionEnd_DrawNextAssistantPopup($hGraphics)
+        MissionEnd_DrawAssistantBlockPopup($hGraphics)
+        MissionEnd_DrawBilanValidatePopup($hGraphics)
     ElseIf $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         MissionEnd_DrawRecapContinuePopup($hGraphics)
     EndIf
+EndFunc
+
+; Popup au survol du bouton « Valider votre mission ! » du bilan du cours (issue #425).
+Func MissionEnd_DrawBilanValidatePopup($hGraphics)
+    If Not $g_iMissionEndHoveredValidate Then
+        Return
+    EndIf
+
+    Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
+    Local $iAnchorY = $g_iMissionEndContinueY
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+            "[0xFFFFFF]Validez pour [0xFFC400]recevoir vos récompenses [0xFFFFFF]et repartir vers de nouvelles aventures enseignantes !")
 EndFunc
 
 ; Popup au survol du bouton « Continuer » du recap « Mission accomplie ! » (issue #423).
@@ -374,6 +419,19 @@ Func MissionEnd_DrawNextAssistantPopup($hGraphics)
     Local $iAnchorX = $g_iMissionEndAssistantRectX + Int($g_iMissionEndAssistantRectW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantRectY
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Prochain assistant" & @LF & "[0xFFC400]" & $sValue)
+EndFunc
+
+; Popup au survol du reste du bloc « Prochain assistant » (hors icone WHAT) :
+; explique le role des assistants et comment les debloquer (issue #425).
+Func MissionEnd_DrawAssistantBlockPopup($hGraphics)
+    If Not $g_iMissionEndHoveredAssistantBlock Then
+        Return
+    EndIf
+
+    Local $iAnchorX = $g_iMissionEndAssistantBlockX + Int($g_iMissionEndAssistantBlockW / 2)
+    Local $iAnchorY = $g_iMissionEndAssistantBlockY
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+            "[0xFFFFFF]Un assistant peut vous aider pendant un cours. Choisissez-en un en inter-cours avant de commencer la partie." & @LF & "[0xFFC400]Confisquez des objets de collection pour débloquer vos assistants. Plus l'objet est rare, plus il vous rapporte de points !")
 EndFunc
 
 Func MissionEnd_GetCharacterAsset()
@@ -788,6 +846,14 @@ Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
     If $iBottom < 64 Then
         $iBottom = 64
     EndIf
+
+    ; Zone de survol du bloc entier (titre + texte) pour la popup explicative ;
+    ; l'icone WHAT conserve sa propre popup (points restants, issue #425/#369).
+    $g_iMissionEndAssistantBlockX = $iX
+    $g_iMissionEndAssistantBlockY = $iY
+    $g_iMissionEndAssistantBlockW = $iW
+    $g_iMissionEndAssistantBlockH = $iBottom
+
     Return $iBottom
 EndFunc
 
