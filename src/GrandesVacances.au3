@@ -137,24 +137,40 @@ Func GrandesVacances_BuildUnlockedList()
     Return $aList
 EndFunc
 
-; Compétences déjà conservées des années précédentes. PÉRIMÈTRE US #391 : aucune
-; persistance pour l'instant, la liste est donc vide. La fonction centralise la
-; source pour que l'écran soit prêt quand la persistance arrivera.
+; Compétences déjà conservées (toutes années confondues) : lignes de choix dont
+; conserved_grade > 0. La liste s'accumule d'une compétence par grade conservé.
+; Retourne un tableau [n][2] = type, id, ordonné par grade de conservation.
 Func GrandesVacances_BuildConservedList()
     Local $aList[0][2]
+    Local $iN = 0
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) <= 0 Then
+            ContinueLoop
+        EndIf
+        Local $iChosen = Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN])
+        If $iChosen < 0 Then
+            ContinueLoop
+        EndIf
+        ReDim $aList[$iN + 1][2]
+        $aList[$iN][0] = $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE]
+        $aList[$iN][1] = $iChosen
+        $iN += 1
+    Next
     Return $aList
 EndFunc
 
-; Une compétence (type,id) fait-elle déjà partie des conservées ? (toujours False
-; pour l'instant, cf. GrandesVacances_BuildConservedList.)
+; Une compétence (type,id) fait-elle déjà partie des conservées ?
 Func GrandesVacances_IsConserved($sType, $iId)
-    Local $aConserved = GrandesVacances_BuildConservedList()
-    For $i = 0 To UBound($aConserved) - 1
-        If $aConserved[$i][0] = $sType And Int($aConserved[$i][1]) = Int($iId) Then
-            Return True
-        EndIf
-    Next
-    Return False
+    Return SkillChoice_IsConserved($sType, $iId)
+EndFunc
+
+; Une compétence (type,id) est-elle sélectionnable pour conservation ? Vrai si
+; elle n'est pas déjà conservée et que son prérequis de chaîne est conservé.
+Func GrandesVacances_IsSelectable($sType, $iId)
+    If SkillChoice_IsConserved($sType, $iId) Then
+        Return False
+    EndIf
+    Return SkillChoice_IsChainPrereqConserved($sType, $iId)
 EndFunc
 
 ; Asset d'une compétence selon son type.
@@ -180,6 +196,14 @@ Func GrandesVacances_BuildCacheKey()
     $sKey &= "|sel" & $g_sGvSelType & ":" & $g_iGvSelId
     ; Signature de déblocages : change à un déblocage ou une montée de niveau.
     $sKey &= "|sig" & UBound($g_aSkillChoices) & ":" & Int($g_tScene[$SCENE_PROF_LEVEL]) & ":" & Int($g_tScene[$SCENE_PROF_GRADE])
+    ; Signature des conservés : change à chaque conservation (grisage + panneau droit).
+    Local $iConservedSig = 0
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) > 0 Then
+            $iConservedSig += 1
+        EndIf
+    Next
+    $sKey &= "|cons" & $iConservedSig
     Return $sKey
 EndFunc
 
@@ -338,12 +362,13 @@ Func GrandesVacances_DrawSkillGrid($hGfx, $iX, $iY, $iW)
         Local $iIconX = $iX + (Mod($iSlot, $iCols) * $iStep)
         Local $iIconY = $iY + (Int($iSlot / $iCols) * $iStep)
         Local $iAsset = GrandesVacances_GetSkillAsset($sType, $iId)
-        Local $bConserved = GrandesVacances_IsConserved($sType, $iId)
-        Local $fAlpha = $bConserved ? $SKILL_CHOICE_SEEN_ALPHA : 1.0
+        ; Non sélectionnable = déjà conservée OU prérequis de chaîne non conservé.
+        Local $bSelectable = GrandesVacances_IsSelectable($sType, $iId)
+        Local $fAlpha = $bSelectable ? 1.0 : $SKILL_CHOICE_SEEN_ALPHA
         SkillChoice_DrawIconScaled($hGfx, $iAsset, $iIconX, $iIconY, $GV_ICON, $fAlpha)
 
-        ; Seules les compétences sélectionnables (non conservées) ont un hit-rect.
-        If Not $bConserved Then
+        ; Seules les compétences sélectionnables ont un hit-rect.
+        If $bSelectable Then
             ReDim $g_aGvSkillRects[$iRectN + 1][6]
             $g_aGvSkillRects[$iRectN][0] = $iIconX
             $g_aGvSkillRects[$iRectN][1] = $iIconY
@@ -521,8 +546,20 @@ Func GrandesVacances_HandleClick($iMouseX, $iMouseY)
     EndIf
 
     ; Bouton « Oui, je passe au grade supérieur » : actif seulement avec une
-    ; sélection. PÉRIMÈTRE US #391 : sans effet final (passage de grade hors scope).
+    ; sélection. Persiste la compétence conservée au grade courant, puis revient à
+    ; l'écran d'origine. PÉRIMÈTRE : le passage de grade réel (avance de grade,
+    ; reset niveau/XP) reste hors scope.
     If GrandesVacances_PointInRect($iMouseX, $iMouseY, $g_aGvConfirmRect) Then
+        If GrandesVacances_HasSelection() Then
+            Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
+            If $iGrade < 1 Then $iGrade = 1
+            SkillChoice_SetConserved($g_sGvSelType, $g_iGvSelId, $iGrade)
+        EndIf
+        Local $bFromChezSoiConfirm = $g_bGvFromChezSoi
+        GrandesVacances_Exit()
+        If $bFromChezSoiConfirm Then
+            ChezSoi_Enter()
+        EndIf
         Return True
     EndIf
 

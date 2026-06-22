@@ -25,7 +25,7 @@ Global Const $SKILL_CHOICE_SEEN_ALPHA = 0.45
 Global Const $SKILL_CHOICE_SCROLL_STEP = 24
 Global Const $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL = 50
 
-Global Enum $SKILL_CHOICE_LEVEL = 0, $SKILL_CHOICE_TYPE, $SKILL_CHOICE_PROPOSALS, $SKILL_CHOICE_CHOSEN, $SKILL_CHOICE_MAX
+Global Enum $SKILL_CHOICE_LEVEL = 0, $SKILL_CHOICE_TYPE, $SKILL_CHOICE_PROPOSALS, $SKILL_CHOICE_CHOSEN, $SKILL_CHOICE_CONSERVED_GRADE, $SKILL_CHOICE_MAX
 Global $g_aSkillChoices[0][$SKILL_CHOICE_MAX]
 
 Global Enum $SKILL_CHOICE_CONT_NONE = 0, $SKILL_CHOICE_CONT_MISSION_END, $SKILL_CHOICE_CONT_GO_TO_CLASS, $SKILL_CHOICE_CONT_NEW_MISSION
@@ -70,7 +70,7 @@ Func SkillChoice_LoadFromDb()
     Local $hQuery = 0
     Local $aRow
     Local $iCount = 0
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_type, proposals, chosen_skill_id FROM teacher_skill_choices WHERE slot = 1 ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_type, proposals, chosen_skill_id, conserved_grade FROM teacher_skill_choices WHERE slot = 1 ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
@@ -80,6 +80,7 @@ Func SkillChoice_LoadFromDb()
         $g_aSkillChoices[$iCount][$SKILL_CHOICE_TYPE] = String($aRow[1])
         $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = String($aRow[2])
         $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = Int(Number($aRow[3]))
+        $g_aSkillChoices[$iCount][$SKILL_CHOICE_CONSERVED_GRADE] = Int(Number($aRow[4]))
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -93,11 +94,12 @@ Func SkillChoice_SaveToDb()
 
     _SQLite_Exec($g_hSaveDb, "DELETE FROM teacher_skill_choices WHERE slot = 1")
     For $i = 0 To UBound($g_aSkillChoices) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO teacher_skill_choices (slot, level, skill_type, proposals, chosen_skill_id) VALUES (1, " & _
+        _SQLite_Exec($g_hSaveDb, "INSERT INTO teacher_skill_choices (slot, level, skill_type, proposals, chosen_skill_id, conserved_grade) VALUES (1, " & _
                 Int($g_aSkillChoices[$i][$SKILL_CHOICE_LEVEL]) & ", " & _
                 Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_TYPE]) & ", " & _
                 Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS]) & ", " & _
-                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) & ")")
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) & ", " & _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) & ")")
     Next
 EndFunc
 
@@ -315,6 +317,77 @@ Func SkillChoice_IsSkillReserved($sType, $iSkillId)
     Return False
 EndFunc
 
+; === Conservation (Grandes vacances) ========================================
+
+; Une compétence (type, id) est-elle conservée ? (conserved_grade > 0)
+Func SkillChoice_IsConserved($sType, $iId)
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] = $sType And _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iId) Then
+            Return (Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) > 0)
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Marque la compétence (type, id) comme conservée au grade $iGrade et persiste.
+Func SkillChoice_SetConserved($sType, $iId, $iGrade)
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] = $sType And _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iId) Then
+            $g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE] = Int($iGrade)
+            SkillChoice_SaveToDb()
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Le prérequis de chaîne d'une compétence est-il satisfait pour la conserver ?
+; Vrai si la compétence est sans chaîne (actif, ou passif seul de son logic_key)
+; ou si c'est le premier tier de sa chaîne ; sinon vrai seulement si le tier
+; précédent de la même chaîne (même logic_key, id inférieur immédiat possédé)
+; est déjà conservé.
+Func SkillChoice_IsChainPrereqConserved($sType, $iId)
+    ; Les compétences actives n'ont pas de chaîne de tiers.
+    If $sType <> $SKILL_CHOICE_TYPE_PASSIVE Then
+        Return True
+    EndIf
+
+    SkillChoice_EnsurePassiveDefs()
+    Local $iIndex = -1
+    For $i = 0 To UBound($g_aPassiveSkillDefs) - 1
+        If Int($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_ID]) = Int($iId) Then
+            $iIndex = $i
+            ExitLoop
+        EndIf
+    Next
+    If $iIndex < 0 Then
+        Return True
+    EndIf
+
+    ; Tier précédent = passif possédé de même logic_key, d'id immédiatement
+    ; inférieur (mêmes définitions ordonnées par id que BuildPassiveCandidates).
+    Local $sKey = $g_aPassiveSkillDefs[$iIndex][$PASSIVE_DEF_LOGIC_KEY]
+    Local $iPrevId = -1
+    For $j = $iIndex - 1 To 0 Step -1
+        If $g_aPassiveSkillDefs[$j][$PASSIVE_DEF_LOGIC_KEY] <> $sKey Then
+            ContinueLoop
+        EndIf
+        Local $iCandId = Int($g_aPassiveSkillDefs[$j][$PASSIVE_DEF_ID])
+        If SkillChoice_IsPassiveSkillOwned($iCandId) Then
+            $iPrevId = $iCandId
+            ExitLoop
+        EndIf
+    Next
+
+    ; Pas de tier précédent possédé : c'est le premier tier détenu -> conservable.
+    If $iPrevId < 0 Then
+        Return True
+    EndIf
+    Return SkillChoice_IsConserved($SKILL_CHOICE_TYPE_PASSIVE, $iPrevId)
+EndFunc
+
 ; === Tirage au passage de niveau ============================================
 
 Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
@@ -357,6 +430,7 @@ Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
     $g_aSkillChoices[$iCount][$SKILL_CHOICE_TYPE] = ($sType = "active") ? $SKILL_CHOICE_TYPE_ACTIVE : $SKILL_CHOICE_TYPE_PASSIVE
     $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = $sProposals
     $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = -1
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_CONSERVED_GRADE] = 0
     SkillChoice_InvalidatePassiveCache()
 EndFunc
 
