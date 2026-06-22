@@ -670,6 +670,8 @@ Global Enum _
     $ASSET_HOME_ORDI, _
     $ASSET_HOME_VALEUR_EMPTY, _
     $ASSET_HOME_VALEUR_EMPTY_FLIP, _
+    $ASSET_HOME_VALEUR, _
+    $ASSET_HOME_VALEUR_FLIP, _
     $ASSET_HOME_APPART_BAIGNOIRE_0, _
     $ASSET_HOME_APPART_BAIGNOIRE_1, _
     $ASSET_HOME_APPART_BAIGNOIRE_2, _
@@ -719,7 +721,6 @@ Global Enum _
     $ASSET_HOME_TABLE_BASSE_2, _
     $ASSET_HOME_TABLE_BASSE_3, _
     $ASSET_HOME_TABLE_CHEVET, _
-    $ASSET_HOME_VALEUR, _
     $ASSET_ASSIST_DWAYNE, _
     $ASSET_ASSIST_EDDY, _
     $ASSET_ASSIST_MUZOT, _
@@ -2457,6 +2458,11 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_HOME_VALEUR_EMPTY] <> 0 Then
         $g_aAssets[$ASSET_HOME_VALEUR_EMPTY_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_HOME_VALEUR_EMPTY], Render_GetAssetWidth($ASSET_HOME_VALEUR_EMPTY), Render_GetAssetHeight($ASSET_HOME_VALEUR_EMPTY))
     EndIf
+    $g_aAssets[$ASSET_HOME_VALEUR] = Render_LoadImage("assets/images/home/valeur.png")
+    If $g_aAssets[$ASSET_HOME_VALEUR] <> 0 Then
+        $g_aAssets[$ASSET_HOME_VALEUR_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_HOME_VALEUR], Render_GetAssetWidth($ASSET_HOME_VALEUR), Render_GetAssetHeight($ASSET_HOME_VALEUR))
+    EndIf
+
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_0] = Render_LoadImage("assets/images/home/appart-baignoire0.png")
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_1] = Render_LoadImage("assets/images/home/appart-baignoire1.png")
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_2] = Render_LoadImage("assets/images/home/appart-baignoire2.png")
@@ -2506,7 +2512,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_TABLE_BASSE_2] = Render_LoadImage("assets/images/home/table-basse2.png")
     $g_aAssets[$ASSET_HOME_TABLE_BASSE_3] = Render_LoadImage("assets/images/home/table-basse3.png")
     $g_aAssets[$ASSET_HOME_TABLE_CHEVET] = Render_LoadImage("assets/images/home/table-chevet.png")
-    $g_aAssets[$ASSET_HOME_VALEUR] = Render_LoadImage("assets/images/home/valeur.png")
     $g_aAssets[$ASSET_ASSIST_DWAYNE] = Render_LoadImage("assets/images/assistants/assist_dwayne.png")
     $g_aAssets[$ASSET_ASSIST_EDDY] = Render_LoadImage("assets/images/assistants/assist_eddy.png")
     $g_aAssets[$ASSET_ASSIST_MUZOT] = Render_LoadImage("assets/images/assistants/assist_muzot.png")

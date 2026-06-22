@@ -60,14 +60,37 @@ EndFunc
 ; ajuster pour la position. A appeler juste apres le dessin du mur du fond.
 ; Position de depart "hauteur du regard" ; a affiner manuellement.
 Func Render_DrawHomeValeurFrameToGraphics($hGraphics)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 13, $HOME_RENDER_Y + 16)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 46, $HOME_RENDER_Y + -2)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 56, $HOME_RENDER_Y + -7)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 67, $HOME_RENDER_Y + -13)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 76, $HOME_RENDER_Y + -16)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY_FLIP, $HOME_RENDER_X + 86, $HOME_RENDER_Y + -14)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY_FLIP, $HOME_RENDER_X + 107, $HOME_RENDER_Y + -2)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY_FLIP, $HOME_RENDER_X + 116, $HOME_RENDER_Y + 0)
+    ; Deblocage des tableaux (issue #399) : chaque cadre "valeur" est debloque par
+    ; un grade obtenu au-dela du grade 1. Grade 1 -> aucun tableau, grade 3 -> les
+    ; 2 premiers, etc. (nb de tableaux = grade - 1). Les emplacements encore
+    ; verrouilles gardent le cadre vide "valeur_empty". L'image valeur represente
+    ; un tableau. Pas de borne haute : si on ajoute des grades, il suffira d'ajouter
+    ; des emplacements ici (la boucle ne parcourt que les slots declares).
+    Local Const $iValeurSlots = 8
+    Local $aValeurX[$iValeurSlots] = [12, 45, 55, 66, 76, 86, 107, 116]
+    Local $aValeurY[$iValeurSlots] = [16, -2, -7, -13, -16, -14, -2, 0]
+    Local $aValeurFlip[$iValeurSlots] = [False, False, False, False, False, True, True, True]
+
+    Local $iUnlocked = Int($g_tScene[$SCENE_PROF_GRADE]) - 1
+    If $iUnlocked < 0 Then $iUnlocked = 0
+
+    For $i = 0 To $iValeurSlots - 1
+        Local $iAsset
+        If $i < $iUnlocked Then
+            If $aValeurFlip[$i] Then
+                $iAsset = $ASSET_HOME_VALEUR_FLIP
+            Else
+                $iAsset = $ASSET_HOME_VALEUR
+            EndIf
+        Else
+            If $aValeurFlip[$i] Then
+                $iAsset = $ASSET_HOME_VALEUR_EMPTY_FLIP
+            Else
+                $iAsset = $ASSET_HOME_VALEUR_EMPTY
+            EndIf
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $HOME_RENDER_X + $aValeurX[$i], $HOME_RENDER_Y + $aValeurY[$i])
+    Next
 EndFunc
 
 Func Render_DrawHomeSdbWallToGraphics($hGraphics)
