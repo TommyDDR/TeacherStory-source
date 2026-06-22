@@ -328,7 +328,10 @@ EndFunc
 Func RenderOutGameUi_BuildFixedCacheKey()
     ; Le cadre est dessine dans ce calque a un Y dependant de l'etat mission
     ; active (decalage si la timeline est cachee) : la cle doit en tenir compte.
-    Return "fixed|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & (Mission_HasActive() ? 1 : 0)
+    ; La hauteur de feuille varie aussi avec la taille de classe (issue #407) :
+    ; on l'inclut pour redessiner la feuille quand la liste s'allonge.
+    Return "fixed|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & (Mission_HasActive() ? 1 : 0) & _
+            "|ph:" & Int(RenderOutGameUi_GetPaperHeight())
 EndFunc
 
 Func RenderOutGameUi_BuildTopStatusCacheKey()
@@ -549,6 +552,16 @@ Func RenderOutGameUi_GetPaperHeight()
     Local $iPaperH = $OUT_UI_PAPER_H
     If Mission_ShouldChooseOffer() Then
         Local $iRequiredH = RenderOutGameUi_GetMissionChoicePageBottom() - $OUT_UI_PAPER_Y
+        If $iRequiredH > $iPaperH Then
+            $iPaperH = $iRequiredH
+        EndIf
+    ElseIf Mission_HasActive() Then
+        ; Mission en cours : la liste des eleves (issue #407) peut depasser le bas
+        ; par defaut quand la classe est grande (jusqu'a 8 eleves), surtout au
+        ; plafond de grade. On allonge la feuille pour englober le bouton
+        ; « Envoyer un eleve ». Hors mission active, la liste n'est pas dessinee.
+        RenderOutGameUi_UpdateSendStudentRect()
+        Local $iRequiredH = $g_iOutUiSendStudentY + $g_iOutUiSendStudentH + $OUT_UI_PAPER_BOTTOM_PAD - $OUT_UI_PAPER_Y
         If $iRequiredH > $iPaperH Then
             $iPaperH = $iRequiredH
         EndIf
@@ -987,10 +1000,9 @@ Func RenderOutGameUi_GetClassListY()
 EndFunc
 
 Func RenderOutGameUi_GetDisplayedStudentRows()
+    ; Affiche toute la classe (jusqu'a 8 eleves) : pas de plafond. La feuille
+    ; s'allonge si besoin via RenderOutGameUi_GetPaperHeight (cf. issue #407).
     Local $iRows = UBound($g_aStudents)
-    If $iRows > 6 Then
-        $iRows = 6
-    EndIf
     If $iRows < 0 Then
         $iRows = 0
     EndIf
