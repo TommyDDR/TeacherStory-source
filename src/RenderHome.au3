@@ -276,3 +276,38 @@ Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
 
     Return Teacher_StartShareExperienceAction()
 EndFunc
+
+; Clic sur un cadre "valeur" debloque du mur de la chambre : ouvre l'overlay du
+; tableau correspondant (issue #429). La geometrie et la regle de deblocage sont
+; alignees sur Render_DrawHomeValeurFrameToGraphics : le slot i (debloque quand
+; grade > i+1) affiche le tableau d'id i+1.
+Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+
+    Local Const $iValeurSlots = 8
+    Local $aValeurX[$iValeurSlots] = [12, 45, 55, 66, 76, 86, 107, 116]
+    Local $aValeurY[$iValeurSlots] = [16, -2, -7, -13, -16, -14, -2, 0]
+
+    Local $iUnlocked = Int($g_tScene[$SCENE_PROF_GRADE]) - 1
+    If $iUnlocked < 0 Then $iUnlocked = 0
+
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_VALEUR))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_VALEUR))
+
+    For $i = 0 To $iValeurSlots - 1
+        If $i >= $iUnlocked Then
+            ContinueLoop
+        EndIf
+        Local $iScreenX = Render_WorldToScreenX($HOME_RENDER_X + $aValeurX[$i])
+        Local $iScreenY = Render_WorldToScreenY($HOME_RENDER_Y + $aValeurY[$i])
+        If $iMouseX >= $iScreenX And $iMouseX <= $iScreenX + $iWidth And _
+                $iMouseY >= $iScreenY And $iMouseY <= $iScreenY + $iHeight Then
+            ValeurTableau_Open($i + 1)
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc

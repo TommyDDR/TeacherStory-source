@@ -189,6 +189,7 @@ EndFunc
 Func Save_EnsureBasicDatas()
     Save_EnsureCourseTypes()
     Save_EnsureItems()
+    Save_EnsureValeurs()
     Save_EnsureAssistants()
     Save_EnsureAssistantUnlocks()
     Save_EnsureEtats()
@@ -236,6 +237,33 @@ Func Save_EnsureItems()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion items")
+EndFunc
+
+; Valeurs du passe (tableaux affiches au clic sur un cadre de la chambre, issue
+; #429). id = numero du tableau (1..8). metier/description vides pour l'id 8
+; (James Norray, "valeur du present").
+Func Save_EnsureValeurs()
+    If Save_TableExists("valeurs") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS valeurs (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "metier TEXT NOT NULL, " & _
+            "nom TEXT NOT NULL, " & _
+            "titre TEXT NOT NULL, " & _
+            "description TEXT NOT NULL)")
+
+    Local $aSql[8] = [ _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (1, 'shérif', 'John Norray', 'L''autorité', 'Né en 1864, disparu à cheval le 21 décembre 1901 à Groom Lake.');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (2, 'capitaine', 'Jack Mc Norroy', 'La découverte', 'Né en 1702, disparu en mer le 21 décembre 1740 au nord-ouest de Porto Rico.');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (3, 'templier', 'Jean de Nauret', 'Le devoir', 'Né en 1410, disparu mystérieusement le 21 décembre 1482 au pic de Bugarach.');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (4, 'général', 'Julian Caius Norius', 'Le respect', 'Né en -52 av JC, disparu la nuit du 21 décembre en 0 pendant JC dans l''archipel de Santorin.');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (5, 'architecte', 'Noris', 'Le savoir', 'Né aux environs de -7000 av JC, disparu mystérieusement un 21 décembre sur le plateau de Gizeh.');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (6, 'grand prêtre', 'Naruhati', 'La loyauté', 'Né aux environs de -12000 av JC, disparu mystérieusement un 21 décembre à Puma Punku.');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (7, 'chasseur', 'Noru''k', 'Le partage', 'Apparu mystérieusement au Crétacé il y a 65 millions d''années dans le Yucatan.');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (8, '', 'James Norray', 'La patience', '');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion valeurs")
 EndFunc
 
 Func Save_EnsureAssistants()

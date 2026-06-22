@@ -517,6 +517,10 @@ Func RenderOutGameUi_DrawGameView()
     Perf_End($PERF_SECTION_OVERLAYS)
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
 
+    ; Overlay tableau "valeur" (clic sur un cadre de la chambre, issue #429) :
+    ; par-dessus toute la zone de jeu et le HUD, sans subir le shake.
+    ValeurTableau_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
     NodeEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 

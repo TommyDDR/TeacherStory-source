@@ -776,6 +776,15 @@ Global Enum _
     $ASSET_BUS, _
     $ASSET_BUS_ROUES, _
     $ASSET_BUS_OMBRE, _
+    $ASSET_HOME_TABLEAU_CADRE, _
+    $ASSET_HOME_TABLEAU_1, _
+    $ASSET_HOME_TABLEAU_2, _
+    $ASSET_HOME_TABLEAU_3, _
+    $ASSET_HOME_TABLEAU_4, _
+    $ASSET_HOME_TABLEAU_5, _
+    $ASSET_HOME_TABLEAU_6, _
+    $ASSET_HOME_TABLEAU_7, _
+    $ASSET_HOME_TABLEAU_8, _
     $ASSET_MAX
 
 
@@ -1105,6 +1114,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StateEngine.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
+#include "ValeursModel.au3"
+#include "ValeursDb.au3"
 #include "AssistantsDb.au3"
 #include "AssistantUnlock.au3"
 #include "SkillsModel.au3"
@@ -1124,6 +1135,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderStaffRoom.au3"
 #include "HomeDecoration.au3"
 #include "HomeUnlocks.au3"
+#include "ValeurTableau.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
@@ -1989,6 +2001,7 @@ Func Game_Init()
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
+    Valeurs_LoadDefinitions()
     Assistants_LoadDefinitions()
     Skills_LoadCache()
     State_LoadDefinitions($g_hSaveDb)
@@ -2464,6 +2477,17 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_HOME_VALEUR] <> 0 Then
         $g_aAssets[$ASSET_HOME_VALEUR_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_HOME_VALEUR], Render_GetAssetWidth($ASSET_HOME_VALEUR), Render_GetAssetHeight($ASSET_HOME_VALEUR))
     EndIf
+
+    ; Tableaux "valeurs du passe" affiches en plein cadre au clic (issue #429).
+    $g_aAssets[$ASSET_HOME_TABLEAU_CADRE] = Render_LoadImage("assets/images/home/tableaux/cadre.png")
+    $g_aAssets[$ASSET_HOME_TABLEAU_1] = Render_LoadImage("assets/images/home/tableaux/01_norray_cboy_19012012.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_2] = Render_LoadImage("assets/images/home/tableaux/02_norroy_cptain_17409845.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_3] = Render_LoadImage("assets/images/home/tableaux/03_nauret_temp_148298165.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_4] = Render_LoadImage("assets/images/home/tableaux/04_norius_temp_5269191.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_5] = Render_LoadImage("assets/images/home/tableaux/05_noris_70006981.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_6] = Render_LoadImage("assets/images/home/tableaux/06_naruhatl_12000984.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_7] = Render_LoadImage("assets/images/home/tableaux/07_noruk_65M81651.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_8] = Render_LoadImage("assets/images/home/tableaux/08_norray_1997657844.jpg")
 
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_0] = Render_LoadImage("assets/images/home/appart-baignoire0.png")
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_1] = Render_LoadImage("assets/images/home/appart-baignoire1.png")
@@ -4928,6 +4952,15 @@ Func Input_Handle()
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = $bLeftDown
         $bMouseRightDown = $bRightDown
 
+        ; Overlay tableau "valeur" (issue #429) : modal. Tant qu'il est ouvert, un
+        ; clic (gauche ou droit) n'importe ou le ferme et est consomme ; aucune
+        ; autre action ne se declenche.
+        If ValeurTableau_IsOpen() Then
+            If $bLeftPressed Or $bRightPressed Then ValeurTableau_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         ; Bandeau de menu superieur (issue #247) : hover + clic geres globalement,
         ; sur tous les ecrans, avant les autres handlers. La barre est en haut,
         ; hors de la game-view, donc un clic dedans n'est jamais "in game view".
@@ -5318,6 +5351,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     If Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
