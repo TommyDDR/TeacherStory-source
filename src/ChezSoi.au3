@@ -449,6 +449,7 @@ Func ChezSoi_Render()
     ; (onglets, bandeau, grille) restent valides car le scroll fait partie de la clé.
     If $g_hChezSoiPageCache <> 0 And $sKey == $g_sChezSoiCacheKey Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hChezSoiPageCache, 0, 0, $iLogicalW, $iLogicalH)
+        RenderOutGameUi_DrawTopBar($hGfx, -$g_iChezSoiScrollY)
         Return
     EndIf
 
@@ -477,9 +478,9 @@ Func ChezSoi_Render()
     ; Papier étendu à la hauteur du contenu.
     RenderOutGameUi_TileAsset($hPageGfx, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $iContentBottom - $OUT_UI_PAPER_Y)
 
-    ; Le bandeau supérieur est dessiné dans la page : il défile avec le contenu.
-    RenderOutGameUi_DrawTopBar($hPageGfx)
-
+    ; Le bandeau supérieur n'est plus dessiné dans le bitmap de page mis en cache :
+    ; il est composé en overlay (offset -scrollY) après le blit pour que son survol
+    ; ne reconstruise plus toute la page (issue #421).
     ChezSoi_DrawSidebar($hPageGfx, $iInnerX, $iBaseY, $iSidebarW)
     Local $iHomeH = ChezSoi_DrawHomePanel($hPageGfx, $iHomeX, $iBaseY)
 
@@ -508,9 +509,8 @@ Func ChezSoi_Render()
     $g_iOutUiGradeRectY = Int($g_iOutUiGradeRectY) - $g_iChezSoiScrollY
     ; Idem pour la zone du bouton « Grandes vacances » (issue #389).
     $g_iOutUiSeasonBreakY = Int($g_iOutUiSeasonBreakY) - $g_iChezSoiScrollY
-    For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
-        $g_aOutUiTopBarIconRects[$i][1] = Int($g_aOutUiTopBarIconRects[$i][1]) - $g_iChezSoiScrollY
-    Next
+    ; Les hit-rects du bandeau sont poses par l'overlay ChezSoi_DrawTopBarOverlay
+    ; (avec son propre offset de scroll), plus besoin de les reajuster ici (#421).
     ; Idem pour les icones de la grille (survol + debug) : page -> ecran.
     For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
         $g_aChezSoiSkillRects[$i][1] = Int($g_aChezSoiSkillRects[$i][1]) - $g_iChezSoiScrollY
@@ -522,6 +522,9 @@ Func ChezSoi_Render()
     If $g_hChezSoiPageCache <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hChezSoiPageCache, 0, 0, $iLogicalW, $iLogicalH)
     EndIf
+    ; Bandeau dessine en overlay (hors cache de page) decale du scroll : defile
+    ; avec le contenu sans reconstruire la page au survol (issue #421).
+    RenderOutGameUi_DrawTopBar($hGfx, -$g_iChezSoiScrollY)
 EndFunc
 
 ; Met a jour le survol du bloc XP (zone enregistree par DrawTopStatusAt, repassee
@@ -732,7 +735,8 @@ Func ChezSoi_BuildCacheKey()
     $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
     $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
-    $sKey &= "|tb" & Int($g_iOutUiTopBarHoverIcon)
+    ; Le survol du bandeau n'entre plus dans la cle : il est dessine en overlay
+    ; hors du cache de page (issue #421).
     Return $sKey
 EndFunc
 

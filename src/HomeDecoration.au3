@@ -15,8 +15,8 @@
 Global Enum _
     $HOMEDECO_MUR_CHAMBRE, _
     $HOMEDECO_SOL_CHAMBRE, _
-    $HOMEDECO_SOL_SDB, _
     $HOMEDECO_MUR_SDB, _
+    $HOMEDECO_SOL_SDB, _
     $HOMEDECO_BAIGNOIRE, _
     $HOMEDECO_LAVABO, _
     $HOMEDECO_WC, _
@@ -30,8 +30,8 @@ Global Enum _
 Global $g_aHomeDecoBaseAsset[$HOMEDECO_COUNT] = [ _
     $ASSET_HOME_APPART_WALLPAPER_0, _
     $ASSET_HOME_APPART_GROUND_0, _
-    $ASSET_HOME_SDB_GROUND_0, _
     $ASSET_HOME_SDB_MUR_0, _
+    $ASSET_HOME_SDB_GROUND_0, _
     $ASSET_HOME_APPART_BAIGNOIRE_0, _
     $ASSET_HOME_APPART_LAVABO_0, _
     $ASSET_HOME_WC_0, _
@@ -49,7 +49,7 @@ Global $g_aHomeDecoBaseAsset[$HOMEDECO_COUNT] = [ _
 ;    (MUR_FOND), le mur de la SdB (SDB_MUR) ET le mur exterieur de la SdB
 ;    (SDB_MUR_EXT). Ils basculent ensemble. Cf. HomeDeco_GetMurFondAsset /
 ;    HomeDeco_GetSdbMurAsset / HomeDeco_GetSdbMurExtAsset.
-Global $g_aHomeDecoVariantCount[$HOMEDECO_COUNT] = [8, 4, 3, 2, 3, 2, 3, 4, 5, 6, 2]
+Global $g_aHomeDecoVariantCount[$HOMEDECO_COUNT] = [8, 4, 2, 3, 3, 2, 3, 4, 5, 6, 2]
 
 ; Variante par defaut : une nouvelle partie demarre avec toutes les categories
 ; sur l'index 0 (asset _0). Pour les categories composites, l'index 0 vaut

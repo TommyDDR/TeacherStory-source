@@ -21,8 +21,8 @@ Global $g_aHomeDecoMenuRowLabel[16] = [ _
     "Personnaliser la déco", _
     "Mur chambre", "> Couleur", _
     "Sol chambre", "> Couleur", _
-    "Sol SdB", "> Couleur", _
     "Mur SdB", "> Couleur", _
+    "Sol SdB", "> Couleur", _
     "Baignoire", _
     "Lavabo", _
     "WC", _
@@ -49,8 +49,8 @@ Global $g_aHomeDecoMenuRowCat[16] = [ _
     -1, _
     $HOMEDECO_MUR_CHAMBRE, -1, _
     $HOMEDECO_SOL_CHAMBRE, -1, _
-    $HOMEDECO_SOL_SDB, -1, _
     $HOMEDECO_MUR_SDB, -1, _
+    $HOMEDECO_SOL_SDB, -1, _
     $HOMEDECO_BAIGNOIRE, _
     $HOMEDECO_LAVABO, _
     $HOMEDECO_WC, _

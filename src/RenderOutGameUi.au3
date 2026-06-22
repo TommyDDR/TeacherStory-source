@@ -221,6 +221,9 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
         ; Le bandeau est dessine dans la page defilante (issue #263) : pas d'overlay
         ; fixe ici. Il reste cale en haut de page tant qu'on n'a pas scrolle.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_CHOICE, RenderOutGameUi_BuildMissionChoiceCacheKey(), True)
+        ; Bandeau dessine en overlay hors cache, decale du scroll pour defiler avec
+        ; la page (issue #263) sans la reconstruire au survol (issue #421).
+        RenderOutGameUi_DrawTopBar($hGraphics, -$g_iOutUiMissionChoiceScrollY)
         RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         $g_sOutUiDrawKey = $sDrawKey
         Return True
@@ -397,9 +400,8 @@ Func RenderOutGameUi_BuildMissionChoiceCacheKey()
     Local $sKey = "mission-choice|" & RenderOutGameUi_BuildLayoutCacheKey() & "|"
     RenderOutGameUi_ClampMissionChoiceScroll()
     $sKey &= $g_iOutUiMissionChoiceScrollY & "|"
-    ; Le bandeau est dessine dans la page (issue #263) : le survol d'une icone
-    ; change le sprite, il doit donc invalider le cache de la page.
-    $sKey &= "tb" & Int($g_iOutUiTopBarHoverIcon) & "|"
+    ; Le bandeau n'est plus dans la page : il est dessine en overlay apres le blit
+    ; (issue #421), son survol n'invalide donc plus le cache de la page.
     For $iOffer = 0 To UBound($g_aMissionOffers) - 1
         $sKey &= RenderOutGameUi_GetMissionOfferCacheKey($iOffer)
     Next
@@ -1275,9 +1277,9 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
 
     RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)
     RenderOutGameUi_DrawPaperAt($hPageGraphics, $OUT_UI_PAPER_Y)
-    ; Le bandeau superieur est dessine dans la page : il defile avec le contenu
-    ; (issue #263), comme sur l'ecran « Chez soi ». Plus de DrawTopBarCached fixe.
-    RenderOutGameUi_DrawTopBar($hPageGraphics)
+    ; Le bandeau superieur n'est plus dessine dans le bitmap de page mis en cache :
+    ; il est compose en overlay (avec offset -scrollY) apres le blit, pour que son
+    ; survol ne reconstruise plus toute la page (issue #421).
     RenderOutGameUi_DrawMissionChoice($hPageGraphics, 0)
 
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hPageBitmap, 0, $g_iOutUiMissionChoiceScrollY, _
@@ -1290,11 +1292,8 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionPsyHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionDifficultyHoverRects(-$g_iOutUiMissionChoiceScrollY)
-    ; Le bandeau etant dessine dans la page, ses hit-rects passent en coordonnees
-    ; ecran pour que clic et survol restent alignes apres defilement (issue #263).
-    For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
-        $g_aOutUiTopBarIconRects[$i][1] = Int($g_aOutUiTopBarIconRects[$i][1]) - $g_iOutUiMissionChoiceScrollY
-    Next
+    ; Les hit-rects du bandeau sont desormais poses par l'overlay DrawTopBar (avec
+    ; son propre offset de scroll), plus besoin de les reajuster ici (issue #421).
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
 EndFunc
 
@@ -1389,10 +1388,16 @@ EndFunc
 ; rondes de navigation et indicateur de budget (cochon + montant + piece).
 ; Tous les elements sont a leur taille native, espaces de $OUT_UI_TOPBAR_GAP,
 ; et le groupe entier est centre horizontalement. Fond transparent.
-Func RenderOutGameUi_DrawTopBar($hGraphics)
+; $iOffsetY decale tout le bandeau verticalement (et ses hit-rects) : il vaut 0
+; pour la couche en cache fixe, et -scrollY sur les ecrans defilants (selection
+; de mission, Chez soi) ou le bandeau est dessine en overlay hors du cache de
+; page pour que le survol ne reconstruise plus la page entiere (issue #421).
+Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
     If $hGraphics = 0 Then
         Return
     EndIf
+
+    If $iOffsetY <> 0 Then _GDIPlus_GraphicsTranslateTransform($hGraphics, 0, $iOffsetY)
 
     ; L'ordre d'affichage (Jouer/Chez soi/Classement/Forums) ne suit pas l'ordre
     ; des colonnes du sprite : on mappe chaque entree vers sa vraie colonne.
@@ -1445,8 +1450,10 @@ Func RenderOutGameUi_DrawTopBar($hGraphics)
         RenderOutGameUi_DrawText($hGraphics, $aLabels[$i], $iX + Int(($iCellW - $iLabelW) / 2), $iIconTop + $iCellH + 2, _
                 8, $aColors[$i], True, $iLabelW + 6, $OUT_UI_TOPBAR_LABEL_H)
 
+        ; Le hit-rect est stocke en coords ecran : le dessin est decale par la
+        ; transform, on ajoute donc $iOffsetY au Y memorise pour rester aligne.
         $g_aOutUiTopBarIconRects[$i][0] = $iX
-        $g_aOutUiTopBarIconRects[$i][1] = $iIconTop
+        $g_aOutUiTopBarIconRects[$i][1] = $iIconTop + $iOffsetY
         $g_aOutUiTopBarIconRects[$i][2] = $iCellW
         $g_aOutUiTopBarIconRects[$i][3] = $iCellH
         $iX += $iCellW + $OUT_UI_TOPBAR_GAP
@@ -1465,6 +1472,8 @@ Func RenderOutGameUi_DrawTopBar($hGraphics)
     Local $iBudgetBlockY = $iCenterY + Int($iPigH / 2) + 2
     RenderOutGameUi_DrawText($hGraphics, $sAmount, $iBudgetBlockX, $iBudgetBlockY, 12, 0xFFEF6F32, True, $iAmountW + 6, 18)
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iBudgetBlockX + $iAmountW + $iCoinGap, $iBudgetBlockY + Int((16 - $iCoinH) / 2), 1)
+
+    If $iOffsetY <> 0 Then _GDIPlus_GraphicsTranslateTransform($hGraphics, 0, -$iOffsetY)
 EndFunc
 
 Func RenderOutGameUi_OffsetMissionOfferHitRects($iOffsetY)
