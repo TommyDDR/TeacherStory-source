@@ -37,6 +37,9 @@ Global $g_iMissionEndAssistantRectW = 0
 Global $g_iMissionEndAssistantRectH = 0
 Global $g_iOutUiHoveredAssistant = 0
 
+; Survol du bouton « Continuer » du recap (popup au survol, issue #423).
+Global $g_iMissionEndHoveredContinue = 0
+
 Func MissionEnd_IsActive()
     Return $g_bMissionEndSequence
 EndFunc
@@ -283,9 +286,10 @@ Func MissionEnd_HandleClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
-; Survol de la barre d'XP sur l'ecran de bilan (phase BILAN uniquement : la phase
-; RECAP n'affiche pas le bloc Experience). Met a jour l'etat de survol partage
-; avec l'UI de jeu, qui pilote RenderOutGameUi_DrawXpPopup (issue #349).
+; Survol des elements interactifs de l'ecran de fin de mission. En phase BILAN :
+; barre d'XP / grade / jauge assistant (le bloc Experience n'existe pas en RECAP).
+; En phase RECAP : bouton « Continuer » (popup d'aide, issue #423). Met a jour
+; l'etat de survol partage avec l'UI de jeu (issue #349).
 Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
     If $g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
@@ -296,6 +300,25 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredAssistant = 0
     EndIf
+
+    ; Phase RECAP : survol du bouton « Continuer » (popup d'aide, issue #423). Le
+    ; rect est renseigne chaque frame par MissionEnd_DrawRecapContinueButton.
+    If $g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
+        $g_iMissionEndHoveredContinue = MissionEnd_IsContinueRectHovered($iMouseX, $iMouseY)
+    Else
+        $g_iMissionEndHoveredContinue = 0
+    EndIf
+EndFunc
+
+Func MissionEnd_IsContinueRectHovered($iMouseX, $iMouseY)
+    If $g_iMissionEndContinueW <= 0 Or $g_iMissionEndContinueH <= 0 Then
+        Return 0
+    EndIf
+    If $iMouseX >= $g_iMissionEndContinueX And $iMouseX <= ($g_iMissionEndContinueX + $g_iMissionEndContinueW) And _
+            $iMouseY >= $g_iMissionEndContinueY And $iMouseY <= ($g_iMissionEndContinueY + $g_iMissionEndContinueH) Then
+        Return 1
+    EndIf
+    Return 0
 EndFunc
 
 Func MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
@@ -310,12 +333,27 @@ Func MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
 EndFunc
 
 Func MissionEnd_DrawXpPopup($hGraphics)
-    If Not ($g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN) Then
+    If Not $g_bMissionEndSequence Then
         Return
     EndIf
-    RenderOutGameUi_DrawXpPopup($hGraphics)
-    RenderOutGameUi_DrawGradePopup($hGraphics)
-    MissionEnd_DrawNextAssistantPopup($hGraphics)
+    If $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
+        RenderOutGameUi_DrawXpPopup($hGraphics)
+        RenderOutGameUi_DrawGradePopup($hGraphics)
+        MissionEnd_DrawNextAssistantPopup($hGraphics)
+    ElseIf $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
+        MissionEnd_DrawRecapContinuePopup($hGraphics)
+    EndIf
+EndFunc
+
+; Popup au survol du bouton « Continuer » du recap « Mission accomplie ! » (issue #423).
+Func MissionEnd_DrawRecapContinuePopup($hGraphics)
+    If Not $g_iMissionEndHoveredContinue Then
+        Return
+    EndIf
+
+    Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
+    Local $iAnchorY = $g_iMissionEndContinueY
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Repartir vers de nouvelles aventures enseignantes !")
 EndFunc
 
 ; Popup au survol de la jauge « Prochain assistant » : nombre de points restants
