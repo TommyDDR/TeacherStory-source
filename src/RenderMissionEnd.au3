@@ -172,15 +172,12 @@ Func MissionEnd_ApplyRewards($iCause)
         $g_iMissionEndPerfectCoinBonus = 0
     EndIf
 
-    ; Objectif atteint a ce bilan : la mission va etre validee. On credite des
-    ; maintenant l'XP de la mission a James (100% dans les temps, 50% au-dela ;
-    ; cf. Mission_GetCurrentXpReward). Comme le bonus de victoire parfaite, c'est
-    ; fait ici pour que d'eventuelles montees de niveau soient drainees par le
-    ; bloc SkillChoice_HasPending de MissionEnd_Continue, et une seule fois :
-    ; MissionEnd_RestoreFromState ne repasse pas par ici au rechargement.
-    If Mission_IsObjectiveReached() Then
-        Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
-    EndIf
+    ; NB : l'XP de recompense de mission (Mission_GetCurrentXpReward) n'est PAS
+    ; creditee ici. Affichee sur l'ecran recapitulatif « Mission accomplie ! »
+    ; (phase RECAP, bloc « Vos recompenses »), elle est creditee au passage du
+    ; bilan vers ce recap (cf. MissionEnd_Continue, transition BILAN->RECAP).
+    ; Seuls l'XP gagnee en cours et le bonus « cours parfait » (ci-dessus),
+    ; affiches sur le bilan, sont credites a ce stade.
 EndFunc
 
 Func MissionEnd_Continue()
@@ -208,6 +205,14 @@ Func MissionEnd_Continue()
     ; « Mission accomplie ! ». Son bouton « Continuer » rappelle MissionEnd_Continue
     ; avec la phase RECAP active, ce qui poursuit la cloture ci-dessous.
     If $bValidated And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
+        ; On credite ici l'XP de recompense de mission a James (100% dans les
+        ; temps, 50% au-dela ; cf. Mission_GetCurrentXpReward), au moment ou le
+        ; recap « Mission accomplie ! » qui l'affiche s'ouvre, et non au bilan.
+        ; Une seule fois : MissionEnd_RestoreFromState ne repasse pas par ici au
+        ; rechargement. Une eventuelle montee de niveau est drainee par le bloc
+        ; SkillChoice_HasPending ci-dessus au clic « Continuer » du recap.
+        Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+
         $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP
         $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_RECAP
         Save_PersistMissionEndCause()
