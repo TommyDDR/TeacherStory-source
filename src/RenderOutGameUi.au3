@@ -126,6 +126,12 @@ Global $g_iOutUiXpRectX = 0
 Global $g_iOutUiXpRectY = 0
 Global $g_iOutUiXpRectW = 0
 Global $g_iOutUiXpRectH = 0
+; Zone survolable de l'icone de grade dans le bloc de statut (issue #419).
+Global $g_iOutUiHoveredGrade = 0
+Global $g_iOutUiGradeRectX = 0
+Global $g_iOutUiGradeRectY = 0
+Global $g_iOutUiGradeRectW = 0
+Global $g_iOutUiGradeRectH = 0
 ; Bouton « Grandes vacances » affiche sous le bloc XP quand le prof a atteint le
 ; niveau max de son grade (issue #389). Meme style que « Envoyer un eleve ».
 Global Const $OUT_UI_SEASON_BREAK_W = 108
@@ -236,9 +242,12 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     EndIf
     RenderOutGameUi_DrawSeasonBreakButton($hGraphics)
     RenderOutGameUi_DrawBottomButtons($hGraphics)
-    RenderOutGameUi_DrawXpPopup($hGraphics)
-    RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
+    ; Le bandeau du haut est dessine avant les popups pour que celles-ci
+    ; s'affichent par dessus lui (issue #419).
     RenderOutGameUi_DrawTopBarCached()
+    RenderOutGameUi_DrawXpPopup($hGraphics)
+    RenderOutGameUi_DrawGradePopup($hGraphics)
+    RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
     $g_sOutUiDrawKey = $sDrawKey
     Return True
 EndFunc
@@ -446,6 +455,7 @@ Func RenderOutGameUi_BuildCacheKey()
     Return RenderOutGameUi_BuildFixedCacheKey() & "|" & RenderOutGameUi_BuildTopStatusCacheKey() & "|" & _
             RenderOutGameUi_BuildTimelineCacheKey() & "|" & RenderOutGameUi_BuildObjectivesCacheKey() & "|" & _
             RenderOutGameUi_BuildClassListCacheKey() & "|" & RenderOutGameUi_BuildSendStudentCacheKey() & "|xp-hover:" & Int($g_iOutUiHoveredXp) & _
+            "|grade-hover:" & Int($g_iOutUiHoveredGrade) & _
             "|sb-hover:" & Int($g_iOutUiHoveredSeasonBreak) & _
             "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
             "|mission-active:" & (Mission_HasActive() ? 1 : 0)
@@ -676,6 +686,15 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
 
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFFDE389)
     Render_DrawAssetScreenToGraphics($hGraphics, $iGradeAsset, $iX - 2, $iY + $iGradePadY, 1)
+    If $bRegisterXpRect Then
+        ; Zone survolable de l'icone de grade pour la popup (issue #419).
+        Local $iGradeW = Render_GetAssetWidth($iGradeAsset)
+        If $iGradeW <= 0 Then $iGradeW = 40
+        $g_iOutUiGradeRectX = $iX - 2
+        $g_iOutUiGradeRectY = $iY + $iGradePadY
+        $g_iOutUiGradeRectW = $iGradeW
+        $g_iOutUiGradeRectH = $iGradeH
+    EndIf
     Local $iTextY = $iY + Int(($iH - 18) / 2)
     Local $iXpY = $iY + Int(($iH - 15) / 2)
     RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 40, $iTextY, 11, 0xFF258695, True, 85, 18)
@@ -2109,6 +2128,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     If Mission_ShouldChooseOffer() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
+        $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredSeasonBreak = 0
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
@@ -2122,12 +2142,14 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
         Return
     EndIf
 
     $g_iOutUiHoveredStudent = RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
     $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+    $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
     $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
 EndFunc
 
@@ -2138,6 +2160,15 @@ Func RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
 
     Return ($iMouseX >= $g_iOutUiXpRectX And $iMouseX <= ($g_iOutUiXpRectX + $g_iOutUiXpRectW) And _
             $iMouseY >= $g_iOutUiXpRectY And $iMouseY <= ($g_iOutUiXpRectY + $g_iOutUiXpRectH))
+EndFunc
+
+Func RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
+    If $g_iOutUiGradeRectW <= 0 Or $g_iOutUiGradeRectH <= 0 Then
+        Return 0
+    EndIf
+
+    Return ($iMouseX >= $g_iOutUiGradeRectX And $iMouseX <= ($g_iOutUiGradeRectX + $g_iOutUiGradeRectW) And _
+            $iMouseY >= $g_iOutUiGradeRectY And $iMouseY <= ($g_iOutUiGradeRectY + $g_iOutUiGradeRectH))
 EndFunc
 
 Func RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudentIndex, $iCharacterId, $iX, $iY, $iW, $iH, $iCenterX, $iAnchorY)
@@ -2340,6 +2371,42 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     Local $iAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
     Local $iAnchorY = $g_iOutUiXpRectY
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Votre expérience" & @LF & "[0xFFC400]" & $sXpValue)
+EndFunc
+
+; Nom du grade associe au nombre d'annees scolaires realisees (issue #419).
+Func RenderOutGameUi_GetGradeName($iGrade)
+    Switch $iGrade
+        Case 1
+            Return "Stagiaire"
+        Case 2
+            Return "Instituteur"
+        Case 3
+            Return "Maître"
+        Case 4
+            Return "Professeur"
+        Case 5
+            Return "Grand frère"
+        Case 6
+            Return "Sergent-instructeur"
+        Case 7
+            Return "Lieutenant"
+        Case 8
+            Return "Colonel"
+        Case Else
+            Return "Général"
+    EndSwitch
+EndFunc
+
+Func RenderOutGameUi_DrawGradePopup($hGraphics)
+    If Not $g_iOutUiHoveredGrade Then
+        Return
+    EndIf
+
+    Local $iGrade = RenderOutGameUi_GetTopStatusGrade()
+    Local $iAnchorX = $g_iOutUiGradeRectX + Int($g_iOutUiGradeRectW / 2)
+    Local $iAnchorY = $g_iOutUiGradeRectY
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+            "[0xFFFFFF]Grade " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @CRLF & "[0xFFFFFF]Le grade correspond au nombre d'années scolaires réalisées.")
 EndFunc
 
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)

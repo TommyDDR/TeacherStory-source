@@ -289,9 +289,11 @@ EndFunc
 Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
     If $g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredAssistant = MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
     Else
         $g_iOutUiHoveredXp = 0
+        $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredAssistant = 0
     EndIf
 EndFunc
@@ -312,6 +314,7 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         Return
     EndIf
     RenderOutGameUi_DrawXpPopup($hGraphics)
+    RenderOutGameUi_DrawGradePopup($hGraphics)
     MissionEnd_DrawNextAssistantPopup($hGraphics)
 EndFunc
 

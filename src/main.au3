@@ -5009,6 +5009,7 @@ Func Input_Handle()
             EndIf
             $g_iOutUiHoveredStudent = -1
             $g_iOutUiHoveredXp = 0
+            $g_iOutUiHoveredGrade = 0
         Else
             $g_iHudHoverType = $HUD_SLOT_NONE
             $g_iHudHoverIndex = -1
@@ -5089,6 +5090,7 @@ Func Input_Handle()
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
+        $g_iOutUiHoveredGrade = 0
         $bEnterDown = $bEnterNow
     EndIf
 EndFunc
@@ -7787,10 +7789,12 @@ Func Render_Frame()
         ; Ecran statique : pre-compose dans une couche en cache (blit SourceCopy)
         ; au lieu de re-tiler fond/papier et re-creer fonts/brushes a chaque frame.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_END, MissionEnd_BuildCacheKey(), True)
+        ; Le bandeau du haut est dessine avant les popups pour qu'elles s'affichent
+        ; par dessus lui (issue #419).
+        RenderOutGameUi_DrawTopBarCached()
         ; Popup d'experience au survol, dessinee hors cache par-dessus le bilan
         ; (le calque est blit a chaque frame, le survol se rafraichit donc seul) (issue #349).
         MissionEnd_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
-        RenderOutGameUi_DrawTopBarCached()
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()

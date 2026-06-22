@@ -504,6 +504,8 @@ Func ChezSoi_Render()
     ; Idem pour la zone de survol du bloc XP enregistrée par DrawTopStatusAt
     ; (en coords page) : la popup d'expérience est testée en coords écran.
     $g_iOutUiXpRectY = Int($g_iOutUiXpRectY) - $g_iChezSoiScrollY
+    ; Idem pour la zone de l'icone de grade (issue #419).
+    $g_iOutUiGradeRectY = Int($g_iOutUiGradeRectY) - $g_iChezSoiScrollY
     ; Idem pour la zone du bouton « Grandes vacances » (issue #389).
     $g_iOutUiSeasonBreakY = Int($g_iOutUiSeasonBreakY) - $g_iChezSoiScrollY
     For $i = 0 To $OUT_UI_TOPBAR_ICON_COUNT - 1
@@ -527,9 +529,11 @@ EndFunc
 Func ChezSoi_UpdateXpHover($iMouseX, $iMouseY)
     If ChezSoi_IsActive() Then
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
     Else
         $g_iOutUiHoveredXp = 0
+        $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredSeasonBreak = 0
     EndIf
 EndFunc
@@ -542,6 +546,7 @@ Func ChezSoi_DrawXpPopup($hGraphics)
         Return
     EndIf
     RenderOutGameUi_DrawXpPopup($hGraphics)
+    RenderOutGameUi_DrawGradePopup($hGraphics)
     RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
 EndFunc
 
