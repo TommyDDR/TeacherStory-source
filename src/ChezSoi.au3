@@ -308,11 +308,11 @@ Func ChezSoi_DrawHomeRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X - 2, $HOME_RENDER_Y - 24)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
+    Render_DrawHomeValeurFrameToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_CHEVET, $HOME_RENDER_X + 65, $HOME_RENDER_Y - 6)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y - 5)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
-    ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
 
     ; Mobilier (canapé, table basse, ordinateur) sans les glows.
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)

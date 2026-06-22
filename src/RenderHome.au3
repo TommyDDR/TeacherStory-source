@@ -41,17 +41,33 @@ Func Render_DrawHomeToGraphics($hGraphics)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_SOL_SDB, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X + -2, $HOME_RENDER_Y + -24)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
+    Render_DrawHomeValeurFrameToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_CHEVET, $HOME_RENDER_X + 65, $HOME_RENDER_Y - 6)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + -5)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
 
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
-    ;Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ENCADREMENT_PORTE, $HOME_RENDER_X + 21, $HOME_RENDER_Y + 3)
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
 Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_TABLE_BASSE), $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
+EndFunc
+
+; Cadre decoratif "valeur_empty" accroche sur le mur du fond, a gauche de la porte
+; (issue #397). Helper commun a la scene home (Render_DrawHomeToGraphics) et a la
+; vue read-only "Chez soi" (ChezSoi_DrawHomeRoomToGraphics) : un seul endroit a
+; ajuster pour la position. A appeler juste apres le dessin du mur du fond.
+; Position de depart "hauteur du regard" ; a affiner manuellement.
+Func Render_DrawHomeValeurFrameToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 13, $HOME_RENDER_Y + 16)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 46, $HOME_RENDER_Y + -2)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 56, $HOME_RENDER_Y + -7)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 67, $HOME_RENDER_Y + -13)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY, $HOME_RENDER_X + 76, $HOME_RENDER_Y + -16)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY_FLIP, $HOME_RENDER_X + 86, $HOME_RENDER_Y + -14)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY_FLIP, $HOME_RENDER_X + 107, $HOME_RENDER_Y + -2)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_VALEUR_EMPTY_FLIP, $HOME_RENDER_X + 116, $HOME_RENDER_Y + 0)
 EndFunc
 
 Func Render_DrawHomeSdbWallToGraphics($hGraphics)

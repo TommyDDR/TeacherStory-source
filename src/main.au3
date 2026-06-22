@@ -668,6 +668,8 @@ Global Enum _
     $ASSET_CANAPE3_FLIP, _
     $ASSET_CANAPE4, _
     $ASSET_HOME_ORDI, _
+    $ASSET_HOME_VALEUR_EMPTY, _
+    $ASSET_HOME_VALEUR_EMPTY_FLIP, _
     $ASSET_HOME_APPART_BAIGNOIRE_0, _
     $ASSET_HOME_APPART_BAIGNOIRE_1, _
     $ASSET_HOME_APPART_BAIGNOIRE_2, _
@@ -2451,6 +2453,10 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_CANAPE4] = Render_LoadImage("assets/images/home/canap4.png")
     $g_aAssets[$ASSET_HOME_LIT_5] = Render_LoadImage("assets/images/home/lit.png")
     $g_aAssets[$ASSET_HOME_ORDI] = Render_LoadImage("assets/images/home/appart-ordi.png")
+    $g_aAssets[$ASSET_HOME_VALEUR_EMPTY] = Render_LoadImage("assets/images/home/valeur_empty.png")
+    If $g_aAssets[$ASSET_HOME_VALEUR_EMPTY] <> 0 Then
+        $g_aAssets[$ASSET_HOME_VALEUR_EMPTY_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_HOME_VALEUR_EMPTY], Render_GetAssetWidth($ASSET_HOME_VALEUR_EMPTY), Render_GetAssetHeight($ASSET_HOME_VALEUR_EMPTY))
+    EndIf
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_0] = Render_LoadImage("assets/images/home/appart-baignoire0.png")
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_1] = Render_LoadImage("assets/images/home/appart-baignoire1.png")
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_2] = Render_LoadImage("assets/images/home/appart-baignoire2.png")

@@ -114,8 +114,6 @@ Func HomeDeco_SetVariant($iCategory, $iIndex)
 EndFunc
 
 ; Asset effectif a dessiner pour une categorie (base + variante selectionnee).
-; NB : ne pas utiliser pour $HOMEDECO_MUR_CHAMBRE (rotation composite, cf.
-; HomeDeco_GetMurChambre*).
 Func HomeDeco_GetAsset($iCategory)
     If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then
         Return 0
