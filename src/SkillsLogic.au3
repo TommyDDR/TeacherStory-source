@@ -299,6 +299,12 @@ EndFunc
 
 Func Skills_GetHudSlotAsset($iSlotIndex)
     If Skills_IsLockedPurchaseSlotIndex($iSlotIndex) Then
+        ; Pendant la cinematique d'entree (tirage differe), le slot verrou
+        ; reste cache comme les skills normaux ; il apparait avec eux a la
+        ; fin de la cinematique via la roulette.
+        If Skills_IsTurnHandRollBlocked() Then
+            Return -1
+        EndIf
         Return $ASSET_SKILL_LOCK
     EndIf
 
