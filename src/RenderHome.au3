@@ -277,13 +277,13 @@ Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
     Return Teacher_StartShareExperienceAction()
 EndFunc
 
-; Clic sur un cadre "valeur" debloque du mur de la chambre : ouvre l'overlay du
-; tableau correspondant (issue #429). La geometrie et la regle de deblocage sont
-; alignees sur Render_DrawHomeValeurFrameToGraphics : le slot i (debloque quand
-; grade > i+1) affiche le tableau d'id i+1.
-Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
+; Id du tableau "valeur" (1..8) sous le curseur en home, ou -1. La geometrie et la
+; regle de deblocage sont alignees sur Render_DrawHomeValeurFrameToGraphics : le
+; slot i (debloque quand grade > i+1) affiche le tableau d'id i+1. Mutualise entre
+; le clic (ouverture de l'overlay, issue #429) et le survol (popup nom, issue #431).
+Func Scene_GetHomeValeurIdAt($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
-        Return False
+        Return -1
     EndIf
 
     Local Const $iValeurSlots = 8
@@ -304,10 +304,20 @@ Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
         Local $iScreenY = Render_WorldToScreenY($HOME_RENDER_Y + $aValeurY[$i])
         If $iMouseX >= $iScreenX And $iMouseX <= $iScreenX + $iWidth And _
                 $iMouseY >= $iScreenY And $iMouseY <= $iScreenY + $iHeight Then
-            ValeurTableau_Open($i + 1)
-            Return True
+            Return $i + 1
         EndIf
     Next
 
-    Return False
+    Return -1
+EndFunc
+
+; Clic sur un cadre "valeur" debloque du mur de la chambre : ouvre l'overlay du
+; tableau correspondant (issue #429).
+Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
+    Local $iId = Scene_GetHomeValeurIdAt($iMouseX, $iMouseY)
+    If $iId < 1 Then
+        Return False
+    EndIf
+    ValeurTableau_Open($iId)
+    Return True
 EndFunc

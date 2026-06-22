@@ -239,3 +239,89 @@ Func ValeurTableau_EnsurePopupCache($hMeasureGfx, $iId, $iWidth)
     $g_iValeurPopupCacheH = $iTotalH
     $g_sValeurPopupCacheKey = $sKey
 EndFunc
+
+; --- Popup "nom" au survol d'un tableau en home (issue #431) -----------------
+; Petit popup style HUD (fond noir, texte blanc, police small) ancre sur la
+; souris, affichant le nom de la valeur (champ `nom`). Cache 1 entree, reconstruit
+; seulement quand l'id change (le nom ne depend que de l'id). Non affiche quand
+; l'overlay du tableau (clic) est ouvert.
+Global $g_hValeurNamePopupBmp = 0
+Global $g_iValeurNamePopupCacheId = -1
+Global $g_iValeurNamePopupW = 0
+Global $g_iValeurNamePopupH = 0
+
+Func ValeurTableau_DrawHoverNamePopup($hGfx)
+    If $g_iHomeHoveredValeurId < 1 Then Return
+    If ValeurTableau_IsOpen() Then Return
+    If $hGfx = 0 Then Return
+
+    ValeurTableau_EnsureNamePopupCache($hGfx, $g_iHomeHoveredValeurId)
+    If $g_hValeurNamePopupBmp = 0 Then Return
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iX = $iMouseX - Int($g_iValeurNamePopupW / 2)
+    Local $iY = $iMouseY + Render_HudScaled(15)
+
+    ; Clamp dans la zone logique pour ne pas deborder sous les bords.
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iValeurNamePopupW
+    If $iX > $iMaxX Then $iX = $iMaxX
+    If $iX < 0 Then $iX = 0
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iValeurNamePopupH
+    If $iY > $iMaxY Then $iY = $iMaxY
+    If $iY < 0 Then $iY = 0
+
+    _GDIPlus_GraphicsDrawImage($hGfx, $g_hValeurNamePopupBmp, $iX, $iY)
+EndFunc
+
+; (Re)construit le cache du popup nom (fond noir + texte blanc) si l'id a change.
+Func ValeurTableau_EnsureNamePopupCache($hMeasureGfx, $iId)
+    If $g_hValeurNamePopupBmp <> 0 And $g_iValeurNamePopupCacheId = $iId Then Return
+
+    ValeurTableau_DisposeHoverNameCache()
+
+    Local $sNom = String(Valeurs_GetFieldById($iId, $VALEUR_DEF_NOM))
+    If $sNom = "" Then Return
+
+    Local $aMeasure = Render_MeasureSmallText($hMeasureGfx, $sNom, $FONT_SMALL)
+    If Not IsArray($aMeasure) Then Return
+    Local $iW = Int($aMeasure[0])
+    Local $iH = Int($aMeasure[1])
+    If $iW < 1 Or $iH < 1 Then Return
+
+    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $hBmp = 0 Then Return
+    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
+    If $hG = 0 Then
+        _GDIPlus_BitmapDispose($hBmp)
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hG, 0x00000000)
+
+    ; Fond noir opaque.
+    Local $hBg = Render_CreateSolidBrush(0xFF000000)
+    _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
+    _GDIPlus_BrushDispose($hBg)
+
+    ; Texte blanc opaque.
+    Render_DrawSmallTextOnGraphics($hG, $sNom, 0, 0, $FONT_SMALL, 0xFFFFFFFF, $iW, $iH)
+
+    _GDIPlus_GraphicsDispose($hG)
+    $g_hValeurNamePopupBmp = $hBmp
+    $g_iValeurNamePopupCacheId = $iId
+    $g_iValeurNamePopupW = $iW
+    $g_iValeurNamePopupH = $iH
+EndFunc
+
+Func ValeurTableau_DisposeHoverNameCache()
+    If $g_hValeurNamePopupBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hValeurNamePopupBmp)
+        $g_hValeurNamePopupBmp = 0
+    EndIf
+    $g_iValeurNamePopupCacheId = -1
+    $g_iValeurNamePopupW = 0
+    $g_iValeurNamePopupH = 0
+EndFunc

@@ -105,7 +105,7 @@ Func SkillsUi_DrawRestRoomWorldHoverPopupToGraphics($hGraphics)
     Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
     Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
     Local $iPanelX = $iMouseX - Int($iPanelWidth / 2)
-    Local $iPanelY = $iMouseY + Render_HudScaled(20)
+    Local $iPanelY = $iMouseY + Render_HudScaled(15)
 
     ; Clamp dans la zone logique pour ne pas deborder sous le bord droit/bas.
     Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPanelWidth

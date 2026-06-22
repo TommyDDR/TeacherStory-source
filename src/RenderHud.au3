@@ -39,6 +39,7 @@ Func Render_DrawHud()
     Render_DrawHudItemDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawHudAssistantDetailsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     SkillsUi_DrawRestRoomWorldHoverPopupToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ValeurTableau_DrawHoverNamePopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSkillRouletteOverlay($iHudY)
 EndFunc
 

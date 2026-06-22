@@ -991,6 +991,9 @@ Global $g_iHudHoverIndex = -1
 ; Skill off-class de l'objet rest room survole (canape/copies/ordi), ou -1 :
 ; pilote le popup d'action ancre sur la souris (issue #427).
 Global $g_iRestRoomHoveredActionSkillId = -1
+; Id du tableau "valeur" survole en home (1..8), ou -1 : pilote la popup nom
+; ancree sur la souris (issue #431).
+Global $g_iHomeHoveredValeurId = -1
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
@@ -1856,6 +1859,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iHudHoverType = $HUD_SLOT_NONE
     $g_iHudHoverIndex = -1
     $g_iRestRoomHoveredActionSkillId = -1
+    $g_iHomeHoveredValeurId = -1
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
@@ -5042,6 +5046,13 @@ Func Input_Handle()
         If $bMouseInGameView Then
             Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             $g_iRestRoomHoveredActionSkillId = Scene_GetHoveredRestRoomActionSkillId($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            ; Survol d'un tableau "valeur" en home (issue #431). Supprime quand
+            ; l'overlay tableau (clic) est ouvert : il prend toute la zone de jeu.
+            If ValeurTableau_IsOpen() Then
+                $g_iHomeHoveredValeurId = -1
+            Else
+                $g_iHomeHoveredValeurId = Scene_GetHomeValeurIdAt($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            EndIf
             If Scene_IsSchool() Then
                 $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             EndIf
@@ -5052,6 +5063,7 @@ Func Input_Handle()
             $g_iHudHoverType = $HUD_SLOT_NONE
             $g_iHudHoverIndex = -1
             $g_iRestRoomHoveredActionSkillId = -1
+            $g_iHomeHoveredValeurId = -1
             RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
             $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
         EndIf
@@ -5127,6 +5139,7 @@ Func Input_Handle()
         $g_iHudHoverType = $HUD_SLOT_NONE
         $g_iHudHoverIndex = -1
         $g_iRestRoomHoveredActionSkillId = -1
+        $g_iHomeHoveredValeurId = -1
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
@@ -8987,6 +9000,7 @@ Func Game_Shutdown()
     Render_DisposeTableGroupCaches()
     Render_DisposeHudCache()
     SkillsUi_DisposePopupCache()
+    ValeurTableau_DisposeHoverNameCache()
     ChezSoi_DisposePageCache()
     Render_DisposeHoverCardCache()
     Render_DisposeDetailOverlayCache()
