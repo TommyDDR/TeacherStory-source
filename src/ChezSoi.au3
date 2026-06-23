@@ -797,20 +797,62 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     Local $iBlockH = RenderOutGameUi_GetTopStatusHeight()
     RenderOutGameUi_DrawSeasonBreakButton($hGfx)
 
-    Local $iAsstY = $iY + $iBlockH + 18 + RenderOutGameUi_GetSeasonBreakOffset()
-    RenderOutGameUi_DrawText($hGfx, "Assistants", $iX, $iAsstY, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iW, 16)
+    Local $iBlockTopY = $iY + $iBlockH + 18 + RenderOutGameUi_GetSeasonBreakOffset()
 
+    ; Le bloc est calE dans un cadre jaune identique au bloc XP (cf.
+    ; RenderOutGameUi_DrawTopStatusAt, meme couleur 0xFFFDE389) : on calcule donc
+    ; d'abord ses dimensions (titre + grille + marges) pour peindre le fond.
+    Local $iPad = 10
     Local $iIconBox = 40
     Local $iIconGap = 6
-    Local $iPerRow = Int(($iW + $iIconGap) / ($iIconBox + $iIconGap))
+    Local $iTitleH = 16
+    Local $iTitleGap = 6
+    Local $iInnerX = $iX + $iPad
+    Local $iInnerW = $iW - ($iPad * 2)
+    Local $iPerRow = Int(($iInnerW + $iIconGap) / ($iIconBox + $iIconGap))
     If $iPerRow < 1 Then $iPerRow = 1
-    Local $iIconY0 = $iAsstY + 20
+    Local $iRows = Int((8 + $iPerRow - 1) / $iPerRow)
+    Local $iGridH = ($iRows * ($iIconBox + $iIconGap)) - $iIconGap
+    Local $iBlockH2 = $iPad + $iTitleH + $iTitleGap + $iGridH + $iPad
+
+    RenderOutGameUi_FillRect($hGfx, $iX, $iBlockTopY, $iW, $iBlockH2, 0xFFFDE389)
+
+    Local $iAsstY = $iBlockTopY + $iPad
+    RenderOutGameUi_DrawText($hGfx, "Assistants", $iInnerX, $iAsstY, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iInnerW, $iTitleH)
+
+    Local $iIconY0 = $iAsstY + $iTitleH + $iTitleGap
+
+    ; Les 8 emplacements refletent l'etat de deblocage du roster (issue #441) :
+    ;  - les premiers : assistants debloques, dans l'ordre de deblocage (vrai sprite) ;
+    ;  - un emplacement : assistant en cours de deblocage (jauge WHAT + WHAT_FULL,
+    ;    comme le recap de cours, cf. MissionEnd_DrawNextAssistantBlock) ;
+    ;  - le reste : assistants encore verrouilles (icone WHAT en semi-transparent).
+    Local $aUnlocked = AssistantUnlock_GetUnlockedRoster()
+    Local $iUnlockedCount = UBound($aUnlocked)
+    Local $bHasNext = (AssistantUnlock_GetPointsToNextUnlock() > 0)
+    Local $iNextSlot = ($bHasNext ? $iUnlockedCount : -1)
+    Local $fProgress = AssistantUnlock_GetNextUnlockProgress()
+
     For $i = 0 To 7
         Local $iCol = Mod($i, $iPerRow)
         Local $iRow = Int($i / $iPerRow)
-        Local $iIx = $iX + ($iCol * ($iIconBox + $iIconGap))
+        Local $iIx = $iInnerX + ($iCol * ($iIconBox + $iIconGap))
         Local $iIy = $iIconY0 + ($iRow * ($iIconBox + $iIconGap))
-        ChezSoi_DrawAssetFit($hGfx, Teacher_GetAssistantAssetByRosterIndex($i), $iIx, $iIy, $iIconBox, $iIconBox)
+        If $i < $iUnlockedCount Then
+            ChezSoi_DrawAssetFit($hGfx, Teacher_GetAssistantAssetByRosterIndex(Int($aUnlocked[$i])), $iIx, $iIy, $iIconBox, $iIconBox)
+        ElseIf $i = $iNextSlot Then
+            ; Jauge de progression : WHAT « vide » en fond, portion gauche de WHAT_FULL.
+            If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
+                Render_DrawAssetScreenToGraphics($hGfx, $ASSET_WWW_ICON_WHAT, $iIx, $iIy, 1)
+                If $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] <> 0 Then
+                    Render_DrawAssetClippedLeftToGraphics($hGfx, $ASSET_WWW_ICON_WHAT_FULL, $iIx, $iIy, $fProgress)
+                EndIf
+            EndIf
+        Else
+            If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
+                Render_DrawImageWithAlphaToGraphics($hGfx, $g_aAssets[$ASSET_WWW_ICON_WHAT], $iIx, $iIy, $iIconBox, $iIconBox, 0.1)
+            EndIf
+        EndIf
     Next
 EndFunc
 
