@@ -56,6 +56,59 @@ Func Student_ResetForNewCourse()
     ReDim $g_aStudentBoredomShiftIcons[0][14]
     ReDim $g_aStudentLossIcons[0][15]
     ReDim $g_aStudentGradeFloats[0][5]
+    ReDim $g_aStudentGradeFlashMs[0]
+EndFunc
+
+; Surbrillance de ligne au gain de note : 1 s pleine puis fondu de 500 ms.
+Global Const $STUDENT_GRADE_FLASH_FADE_MS = 500
+Global Const $STUDENT_GRADE_FLASH_TOTAL_MS = 1000 + $STUDENT_GRADE_FLASH_FADE_MS
+
+; (Re)arme la surbrillance de la ligne de l'eleve : chaque gain repart de 1,5 s.
+Func Student_TriggerGradeFlash($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+    If UBound($g_aStudentGradeFlashMs) < UBound($g_aStudents) Then
+        ReDim $g_aStudentGradeFlashMs[UBound($g_aStudents)]
+    EndIf
+    $g_aStudentGradeFlashMs[$iStudent] = $STUDENT_GRADE_FLASH_TOTAL_MS
+EndFunc
+
+Func Student_UpdateGradeFlashes()
+    Local $iCount = UBound($g_aStudentGradeFlashMs)
+    If $iCount = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
+    If $fDeltaMs <= 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To $iCount - 1
+        If $g_aStudentGradeFlashMs[$i] > 0 Then
+            $g_aStudentGradeFlashMs[$i] -= $fDeltaMs
+            If $g_aStudentGradeFlashMs[$i] < 0 Then
+                $g_aStudentGradeFlashMs[$i] = 0
+            EndIf
+        EndIf
+    Next
+EndFunc
+
+; Alpha 0..255 de la surbrillance de la ligne (0 = pas de flash).
+Func Student_GetGradeFlashAlpha($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudentGradeFlashMs) Then
+        Return 0
+    EndIf
+
+    Local $fRemaining = $g_aStudentGradeFlashMs[$iStudent]
+    If $fRemaining <= 0 Then
+        Return 0
+    EndIf
+    If $fRemaining >= $STUDENT_GRADE_FLASH_FADE_MS Then
+        Return 255
+    EndIf
+    Return Int(255 * ($fRemaining / $STUDENT_GRADE_FLASH_FADE_MS))
 EndFunc
 
 ; Texte flottant "Note : +X" au-dessus de la tete de l'eleve : monte puis se stabilise et s'estompe.
@@ -364,9 +417,12 @@ Func Student_ApplyGradeDelta($iStudent, $fDelta)
     EndIf
 
     Local $fActualDelta = Number($g_aStudents[$iStudent][$STUDENT_GRADE]) - $fOldGrade
-    If $fActualDelta > 0 And Mission_HasActive() Then
-        $g_aStudents[$iStudent][$STUDENT_GRADE_GAINED_IN_CLASS] = _
-                Number($g_aStudents[$iStudent][$STUDENT_GRADE_GAINED_IN_CLASS]) + $fActualDelta
+    If $fActualDelta > 0 Then
+        Student_TriggerGradeFlash($iStudent)
+        If Mission_HasActive() Then
+            $g_aStudents[$iStudent][$STUDENT_GRADE_GAINED_IN_CLASS] = _
+                    Number($g_aStudents[$iStudent][$STUDENT_GRADE_GAINED_IN_CLASS]) + $fActualDelta
+        EndIf
     EndIf
 EndFunc
 

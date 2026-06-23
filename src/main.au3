@@ -913,6 +913,10 @@ Global $g_aStudentBarsStatePacked[0]
 Global $g_aStudentLossIcons[0][15]
 Global $g_aStudentBoredomShiftIcons[0][14]
 Global $g_aStudentGradeFloats[0][5]
+; Surbrillance jaune de la ligne d'un eleve dans la liste de gauche au moment ou
+; il gagne de la note (cours ou correction des copies) : ms restantes par eleve,
+; indexe comme $g_aStudents. 1 s plein puis fondu de 500 ms vers transparent.
+Global $g_aStudentGradeFlashMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][11]
@@ -6167,6 +6171,7 @@ Func Game_Update()
     Teacher_UpdateHpChanges()
     Teacher_UpdateTapTexts()
     Teacher_UpdateCorrectCopiesGrades()
+    Student_UpdateGradeFlashes()
     Particles_Update()
     Shockwaves_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()

@@ -389,9 +389,11 @@ Func RenderOutGameUi_BuildObjectivesCacheKey()
 EndFunc
 
 Func RenderOutGameUi_BuildClassListCacheKey()
-    Local $sKey = "class-list|" & RenderOutGameUi_BuildLayoutCacheKey() & "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & "|" & Mission_GetClassDisplayName() & "|" & Int(Mission_GetDifficulty()) & "|"
+    Local $sKey = "class-list|" & RenderOutGameUi_BuildLayoutCacheKey() & "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & "|" & Mission_GetClassDisplayName() & "|" & Int(Mission_GetDifficulty()) & "|clh:" & Int($g_iOutUiHoveredStudent) & "|"
+    ; Alpha de flash par eleve : varie a chaque frame tant qu'une ligne s'estompe,
+    ; ce qui force la reconstruction du calque pendant l'animation (issue #435).
     For $i = 0 To UBound($g_aStudents) - 1
-        $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Number($g_aStudents[$i][$STUDENT_GRADE]) & "|"
+        $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Number($g_aStudents[$i][$STUDENT_GRADE]) & ":" & Student_GetGradeFlashAlpha($i) & "|"
     Next
     Return $sKey
 EndFunc
@@ -1294,7 +1296,20 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton
 
     Local $iRows = RenderOutGameUi_GetDisplayedStudentRows()
 
+    ; Largeur de surbrillance de ligne : alignee sur la zone survolable
+    ; (cf. RenderOutGameUi_GetHoveredClassListStudent).
+    Local $iRowW = $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
+
     For $i = 0 To $iRows - 1
+        ; Fond jaune de la ligne : plein au survol, sinon flash anime au gain de note.
+        If $g_iOutUiHoveredStudent = $i Then
+            RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iRowW, 18, 0xFFFFFCCA)
+        Else
+            Local $iFlashAlpha = Student_GetGradeFlashAlpha($i)
+            If $iFlashAlpha > 0 Then
+                RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iRowW, 18, BitOR(BitShift($iFlashAlpha, -24), 0xFFFCCA))
+            EndIf
+        EndIf
         RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 7, $iY, 10, 0xFF258695, False, 90, 16)
         Local $fGrade = Number($g_aStudents[$i][$STUDENT_GRADE])
         Local $iGradeColor = RenderOutGameUi_GetGradeColor($fGrade)
