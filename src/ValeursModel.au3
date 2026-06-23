@@ -10,6 +10,7 @@ Global Enum _
     $VALEUR_DEF_NOM, _
     $VALEUR_DEF_TITRE, _
     $VALEUR_DEF_DESC, _
+    $VALEUR_DEF_CHAPEAU, _
     $VALEUR_DEF_MAX
 
 Global $g_aValeurDefs[0][$VALEUR_DEF_MAX]

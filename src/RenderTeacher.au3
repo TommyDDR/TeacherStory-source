@@ -462,7 +462,61 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
         EndIf
     EndIf
+    Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
+EndFunc
+
+; Dessine le chapeau debloque/porte au-dessus de la tete de James (issue #444).
+; Appele uniquement dans le chemin spritesheet (pas sur les sprites override :
+; malade, cinematiques). Variante de dos ("-2") et miroir selon l'animation /
+; le flip horizontal ; rien si tete nue ($g_sSelectedHat = "").
+; Position = ancrage tete (par animation/frame) + offset propre au chapeau.
+Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1.0)
+    Local $iIdx = Hats_GetSelectedIndex()
+    If $iIdx < 0 Then Return
+
+    ; Offset 1 : ancrage de la tete pour cette animation / frame.
+    Local $bShow = True, $iHeadCx = 13, $iHeadBotY = 8, $bBack = False
+    Hats_GetAnimPlacement($iAnim, $iFrame, $bShow, $iHeadCx, $iHeadBotY, $bBack)
+    If Not $bShow Then Return
+
+    ; Offset 2 : decalage additionnel propre au chapeau porte (distinct de dos).
+    Local $iHatDx = 0, $iHatDy = 0
+    Hats_GetHatOffset($iIdx, $bBack, $iHatDx, $iHatDy)
+
+    Local $iVariant
+    If $bBack Then
+        $iVariant = $bFlipX ? $HAT_BMP_BACK_FLIP : $HAT_BMP_BACK
+    Else
+        $iVariant = $bFlipX ? $HAT_BMP_FRONT_FLIP : $HAT_BMP_FRONT
+    EndIf
+
+    Local $hHat = $g_aHatBitmaps[$iIdx][$iVariant]
+    If $hHat = 0 Then Return
+
+    Local $iHatW = _GDIPlus_ImageGetWidth($hHat)
+    Local $iHatH = _GDIPlus_ImageGetHeight($hHat)
+    If $iHatW <= 0 Or $iHatH <= 0 Then Return
+
+    ; Combine les deux offsets puis applique le miroir horizontal sur l'axe X.
+    Local $iCx = $iHeadCx + $iHatDx
+    If $bFlipX Then $iCx = $JAMES_FRAME_WIDTH - $iCx
+    Local $iX = $iDstX + Render_ScaledOffset($iCx - Int($iHatW / 2))
+    Local $iY = $iDstY + Render_ScaledOffset(($iHeadBotY + $iHatDy) - $iHatH)
+    Local $iDstW = Render_ScaledSize($iHatW)
+    Local $iDstH = Render_ScaledSize($iHatH)
+
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
+    Else
+        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        If $hAttribs <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, 0, 0, $iHatW, $iHatH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
+            _GDIPlus_ImageAttributesDispose($hAttribs)
+        Else
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
+        EndIf
+    EndIf
 EndFunc
 
 Func Render_GetShareExperienceComputerAnimOffset(ByRef $iOffsetX, ByRef $iOffsetY)

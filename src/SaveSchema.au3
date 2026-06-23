@@ -45,6 +45,7 @@ Func Save_EnsureSchema()
             "home_decoration TEXT NOT NULL DEFAULT '', " & _
             "home_decoration_colors TEXT NOT NULL DEFAULT '', " & _
             "points INTEGER NOT NULL DEFAULT 0, " & _
+            "selected_hat TEXT NOT NULL DEFAULT '', " & _
             "unlocked_assistants TEXT NOT NULL DEFAULT '')")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
@@ -250,17 +251,20 @@ Func Save_EnsureValeurs()
             "metier TEXT NOT NULL, " & _
             "nom TEXT NOT NULL, " & _
             "titre TEXT NOT NULL, " & _
-            "description TEXT NOT NULL)")
+            "description TEXT NOT NULL, " & _
+            "chapeau TEXT NOT NULL DEFAULT '')")
 
+    ; Colonne `chapeau` : cle du chapeau debloque au grade id+1 (issue #444).
+    ; La valeur d'id i correspond au chapeau du grade i+1 (grade 1 = tete nue).
     Local $aSql[8] = [ _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (1, 'shérif', 'John Norray', 'L''autorité', 'Né en 1864, disparu à cheval le 21 décembre 1901 à Groom Lake.');", _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (2, 'capitaine', 'Jack Mc Norroy', 'La découverte', 'Né en 1702, disparu en mer le 21 décembre 1740 au nord-ouest de Porto Rico.');", _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (3, 'templier', 'Jean de Nauret', 'Le devoir', 'Né en 1410, disparu mystérieusement le 21 décembre 1482 au pic de Bugarach.');", _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (4, 'général', 'Julian Caius Norius', 'Le respect', 'Né en -52 av JC, disparu la nuit du 21 décembre en 0 pendant JC dans l''archipel de Santorin.');", _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (5, 'architecte', 'Noris', 'Le savoir', 'Né aux environs de -7000 av JC, disparu mystérieusement un 21 décembre sur le plateau de Gizeh.');", _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (6, 'grand prêtre', 'Naruhati', 'La loyauté', 'Né aux environs de -12000 av JC, disparu mystérieusement un 21 décembre à Puma Punku.');", _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (7, 'chasseur', 'Noru''k', 'Le partage', 'Apparu mystérieusement au Crétacé il y a 65 millions d''années dans le Yucatan.');", _
-        "INSERT INTO valeurs (id, metier, nom, titre, description) VALUES (8, '', 'James Norray', 'La patience', '');" _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (1, 'shérif', 'John Norray', 'L''autorité', 'Né en 1864, disparu à cheval le 21 décembre 1901 à Groom Lake.', 'cowboy');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (2, 'capitaine', 'Jack Mc Norroy', 'La découverte', 'Né en 1702, disparu en mer le 21 décembre 1740 au nord-ouest de Porto Rico.', 'tricorne');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (3, 'templier', 'Jean de Nauret', 'Le devoir', 'Né en 1410, disparu mystérieusement le 21 décembre 1482 au pic de Bugarach.', 'templier');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (4, 'général', 'Julian Caius Norius', 'Le respect', 'Né en -52 av JC, disparu la nuit du 21 décembre en 0 pendant JC dans l''archipel de Santorin.', 'centurion');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (5, 'architecte', 'Noris', 'Le savoir', 'Né aux environs de -7000 av JC, disparu mystérieusement un 21 décembre sur le plateau de Gizeh.', 'egyptien');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (6, 'grand prêtre', 'Naruhati', 'La loyauté', 'Né aux environs de -12000 av JC, disparu mystérieusement un 21 décembre à Puma Punku.', 'peruvien');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (7, 'chasseur', 'Noru''k', 'Le partage', 'Apparu mystérieusement au Crétacé il y a 65 millions d''années dans le Yucatan.', 'trex');", _
+        "INSERT INTO valeurs (id, metier, nom, titre, description, chapeau) VALUES (8, '', 'James Norray', 'La patience', '', 'tizoc');" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion valeurs")

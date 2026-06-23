@@ -1135,6 +1135,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ItemsDb.au3"
 #include "ValeursModel.au3"
 #include "ValeursDb.au3"
+#include "HatsModel.au3"
 #include "AssistantsDb.au3"
 #include "AssistantUnlock.au3"
 #include "SkillsModel.au3"
@@ -2706,6 +2707,8 @@ Func Render_LoadAssets()
         $g_hJamesFlip = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PROF_BODY], $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
     EndIf
     $g_aAssets[$ASSET_PROF_HAT] = 0
+    ; Chapeaux debloques par grade (issue #444) : charges depuis la table valeurs.
+    Hats_LoadAssets()
     $g_aAssets[$ASSET_JAMES_DORT_1] = Render_LoadImage("assets/images/james/James_dort-1.png")
     $g_aAssets[$ASSET_JAMES_DORT_2] = Render_LoadImage("assets/images/james/James_dort-2.png")
     $g_aAssets[$ASSET_JAMES_MALADE] = Render_LoadImage("assets/images/james/james-malade.png")
@@ -6333,6 +6336,14 @@ Func Teacher_Update()
     EndIf
 
     If Engine_IsGameWindowActive() Then
+        ; Touche « c » : change le chapeau porte (cycle nu + debloques, issue #444).
+        Static Local $bHatKeyDown = False
+        Local $bHatKeyNow = _IsPressed("43")
+        If $bHatKeyNow And Not $bHatKeyDown Then
+            Hats_CycleSelected()
+        EndIf
+        $bHatKeyDown = $bHatKeyNow
+
         If $bMoveUpLeft Then
             $fMoveX -= $fIsoStepX
             $fMoveY -= $fIsoStepY

@@ -15,7 +15,7 @@ Func ValeursDb_LoadDefinitions(ByRef $aRows)
     Local $aRow
     Local $iCount = 0
 
-    If _SQLite_Query($g_hSaveDb, "SELECT id, metier, nom, titre, description FROM valeurs ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, metier, nom, titre, description, chapeau FROM valeurs ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -26,6 +26,7 @@ Func ValeursDb_LoadDefinitions(ByRef $aRows)
         $aRows[$iCount][$VALEUR_DEF_NOM] = String($aRow[2])
         $aRows[$iCount][$VALEUR_DEF_TITRE] = String($aRow[3])
         $aRows[$iCount][$VALEUR_DEF_DESC] = String($aRow[4])
+        $aRows[$iCount][$VALEUR_DEF_CHAPEAU] = String($aRow[5])
         $iCount += 1
     WEnd
 
