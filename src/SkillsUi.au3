@@ -37,6 +37,20 @@ Func SkillsUi_GetFocusedSkillId()
     Return -1
 EndFunc
 
+; Vrai si un skill/action selectionne attend une cible eleve (phase de ciblage).
+Func SkillsUi_IsTargetingStudent()
+    Return Skills_IsSelectedHudSkillAwaitingStudentTarget() Or _
+            Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Or _
+            Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget()
+EndFunc
+
+; Vrai si la souris survole effectivement un slot de skill/action/ajout du HUD.
+Func SkillsUi_IsHoveringHudSkillSlot()
+    Return $g_iHudHoverType = $HUD_SLOT_SKILL Or _
+            $g_iHudHoverType = $HUD_SLOT_ACTION Or _
+            $g_iHudHoverType = $HUD_SLOT_SKILL_ADD
+EndFunc
+
 Func SkillsUi_GetFocusedSkillSlot(ByRef $iType, ByRef $iIndex)
     If $g_iHudHoverType = $HUD_SLOT_SKILL Or $g_iHudHoverType = $HUD_SLOT_ACTION Or $g_iHudHoverType = $HUD_SLOT_SKILL_ADD Then
         $iType = $g_iHudHoverType
@@ -53,6 +67,14 @@ Func SkillsUi_GetFocusedSkillSlot(ByRef $iType, ByRef $iIndex)
 EndFunc
 
 Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
+    ; Pendant le ciblage d'une cible eleve (skill/action selectionne en attente),
+    ; ne pas garder la popup affichee a cause de la selection : on ne l'affiche que
+    ; si la souris survole effectivement un slot du HUD (issue #439). Le titre du
+    ; skill suit deja le curseur dans ce cas (US #437).
+    If SkillsUi_IsTargetingStudent() And Not SkillsUi_IsHoveringHudSkillSlot() Then
+        Return
+    EndIf
+
     Local $iSkillId = SkillsUi_GetFocusedSkillId()
     If $iSkillId < 0 Then
         Return
