@@ -369,8 +369,8 @@ Func CutsceneEditor_GetAnimChoices(ByRef $aOut)
             [$JAMES_ANIM_WAKEUP,           "WAKEUP"], _
             [$JAMES_ANIM_STAND_FACE,       "STAND_FACE"], _
             [$JAMES_ANIM_STAND_BACK,       "STAND_BACK"], _
-            [$JAMES_ANIM_PIJAMA,           "PIJAMA"], _
             [$JAMES_ANIM_PIJAMA_WALK_FACE, "PIJAMA_WALK_FACE"], _
+            [$JAMES_ANIM_PIJAMA_WALK_BACK, "PIJAMA_WALK_BACK"], _
             [$JAMES_ANIM_RELAX,            "RELAX"], _
             [$JAMES_ANIM_SHOOT,            "SHOOT"], _
             [$JAMES_ANIM_WALK_FACE,        "WALK_FACE"], _

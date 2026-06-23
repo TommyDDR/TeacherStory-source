@@ -76,8 +76,8 @@ Global Const $JAMES_ANIM_DRINK_JERRICAN = 27
 Global Const $JAMES_ANIM_WAKEUP = 28
 Global Const $JAMES_ANIM_STAND_FACE = 29
 Global Const $JAMES_ANIM_STAND_BACK = 30
-Global Const $JAMES_ANIM_PIJAMA = 31
-Global Const $JAMES_ANIM_PIJAMA_WALK_FACE = 32
+Global Const $JAMES_ANIM_PIJAMA_WALK_FACE = 31
+Global Const $JAMES_ANIM_PIJAMA_WALK_BACK = 32
 Global Const $JAMES_ANIM_RELAX = 33
 Global Const $JAMES_ANIM_SHOOT = 34
 Global Const $JAMES_ANIM_WALK_FACE = 35
@@ -1065,6 +1065,11 @@ Global $g_bTeacherSpecialImpactTriggered = False
 ; Garde one-shot du SFX joue au moment ou James lance le projectile (eponge /
 ; pilule), distinct de l'impact : le jet sonne avant que l'effet ne touche.
 Global $g_bTeacherSpecialThrowSoundTriggered = False
+; Chez soi : passe a True des que James effectue une action (repos / corriger /
+; partager). Ses deplacements libres passent alors en pyjama (PIJAMA_WALK_FACE /
+; PIJAMA_WALK_BACK). Remis a False a chaque changement de scene (Scene_SetActiveScene),
+; donc il faut une nouvelle action a chaque retour a la maison pour le re-armer.
+Global $g_bHomePyjama = False
 Global $g_hRoomPlanOutsideCacheBitmap = 0
 Global $g_hRoomPlanOutsideCacheGraphics = 0
 Global $g_iRoomPlanOutsideCacheCameraX = -100000
@@ -1886,6 +1891,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = 0
     $g_tScene[$SCENE_PROF_RESTING] = False
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
+    $g_bHomePyjama = False
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
     ScenePath_ClearCurrentPath()
@@ -6415,6 +6421,27 @@ Func Teacher_Update()
         $g_tScene[$SCENE_PROF_FLIP_X] = True
     EndIf
 
+    ; Chez soi, apres une action, James est en pyjama : ses deplacements (et la
+    ; pose immobile) basculent sur les anims pyjama. Pas d'anim pyjama dediee a
+    ; l'arret -> on gele la frame 0 de l'anim de marche correspondante. Le repos
+    ; (RELAX) garde sa propre anim et n'est pas concerne.
+    If $g_bHomePyjama And Scene_IsHome() And Not $g_tScene[$SCENE_PROF_RESTING] Then
+        Local $bMovingNow = ($fMoveX <> 0 Or $fMoveY <> 0)
+        If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+            $iNextAnim = $JAMES_ANIM_PIJAMA_WALK_BACK
+        Else
+            $iNextAnim = $JAMES_ANIM_PIJAMA_WALK_FACE
+        EndIf
+        Teacher_SetAnimation($iNextAnim)
+        If Not $bMovingNow Then
+            $g_tScene[$SCENE_PROF_FRAME] = 0
+            $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+        Else
+            Teacher_UpdateAnimationFrame()
+        EndIf
+        Return
+    EndIf
+
     Teacher_SetAnimation($iNextAnim)
     Teacher_UpdateAnimationFrame()
 EndFunc
@@ -6865,7 +6892,18 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
         $bForceWalkAnim = $g_bTeacherCutsceneMoveUsesWalkAnim
     EndIf
     If $bForceWalkAnim Then
-        If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+        ; Chez soi en pyjama (apres une action ou pendant l'aller-au-lit) : les
+        ; deplacements pilotes par cutscene utilisent les anims de marche pyjama.
+        ; Double garde Scene_IsHome() : le flag est deja vide en quittant home
+        ; (Scene_SetActiveScene), mais on s'assure que le pyjama ne fuite jamais
+        ; vers une autre scene.
+        If $g_bHomePyjama And Scene_IsHome() Then
+            If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PIJAMA_WALK_BACK
+            Else
+                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PIJAMA_WALK_FACE
+            EndIf
+        ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_BACK
         Else
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_FACE

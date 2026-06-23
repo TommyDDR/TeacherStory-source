@@ -211,6 +211,9 @@ Func Room_OnRestEnd()
     ; Teacher_StopSpecialAnimation reset l'anim a RELAX puisque prof_resting
     ; est arme.
     Teacher_StopSpecialAnimation()
+    ; Chez soi : une fois l'action terminee, James passe en pyjama pour ses
+    ; deplacements libres (le flag s'arme a la fin de l'action, pas a son debut).
+    If Scene_IsHome() Then $g_bHomePyjama = True
 EndFunc
 
 ; Applique l'effet de REST : variante normale (heal fixe) ou arret maladie
@@ -278,6 +281,8 @@ EndFunc
 Func Room_OnCorrectEnd()
     Scene_AdjustTurnElapsed(1)
     Teacher_StopSpecialAnimation()
+    ; Chez soi : James passe en pyjama apres l'action (cf. Room_OnRestEnd).
+    If Scene_IsHome() Then $g_bHomePyjama = True
     ; On reste dans la piece apres l'action : il faut liberer la phase d'action
     ; (laissee a MOVE_TO_EXIT par la cinematique), sinon Hud_AreInteractionsLocked
     ; garde tout le HUD verrouille et le choix d'assistant devient impossible
@@ -343,6 +348,8 @@ Func Room_OnShareExperienceEnd()
     Room_ResetShareChairAnimation()
     Room_ResetShareChairDrawOrder()
     Teacher_StopSpecialAnimation()
+    ; Chez soi : James passe en pyjama apres l'action (cf. Room_OnRestEnd).
+    If Scene_IsHome() Then $g_bHomePyjama = True
     ; On reste dans la piece apres l'action : on libere la phase d'action
     ; (laissee a MOVE_TO_EXIT par la cinematique) pour ne pas garder le HUD
     ; verrouille et bloquer le choix d'assistant (issue #373).
@@ -496,7 +503,8 @@ Global Const $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA = 40   ; %
 Global Const $HOME_GO_TO_BED_LIGHTS_OFF_MS = 10
 
 Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[13][$TCS_COLS] = [ _
+    Local $aSteps[14][$TCS_COLS] = [ _
+            [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
             [$TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav", 0, 0, 0], _

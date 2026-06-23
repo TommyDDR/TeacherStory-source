@@ -1292,5 +1292,7 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
             $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bValue
         Case "sick_leave"
             $g_bTeacherSickLeaveAction = $bValue
+        Case "home_pyjama"
+            $g_bHomePyjama = $bValue
     EndSwitch
 EndFunc

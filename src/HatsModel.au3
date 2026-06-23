@@ -119,8 +119,8 @@ Func Hats_GetAnimPlacement($iAnim, $iFrame, ByRef $bShow, ByRef $iHeadCx, ByRef 
             $bBack = True
 
         ; --- Poses sans chapeau (tete cachee / hors-sujet) --------------------
-        Case $JAMES_ANIM_SIT_BED, $JAMES_ANIM_WAKEUP, $JAMES_ANIM_PIJAMA, _
-                $JAMES_ANIM_PIJAMA_WALK_FACE, $JAMES_ANIM_RELAX, $JAMES_ANIM_SUPERJAMES
+        Case $JAMES_ANIM_SIT_BED, $JAMES_ANIM_WAKEUP, $JAMES_ANIM_PIJAMA_WALK_FACE, _
+                $JAMES_ANIM_PIJAMA_WALK_BACK, $JAMES_ANIM_RELAX, $JAMES_ANIM_SUPERJAMES
             $bShow = False
     EndSwitch
 
