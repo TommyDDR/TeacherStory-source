@@ -138,17 +138,24 @@ Func Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColo
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
-Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iOutlineColor, $fAlpha = 1.0, $iOutlineOffset = 1)
-    If $hGraphics = 0 Or $sText = "" Then
-        Return
+; Construit un bitmap autonome (PARGB) contenant le texte "small" avec sa bordure,
+; dimensionne au plus juste, et remonte sa taille via ByRef. Renvoie 0 en cas
+; d'echec ; l'appelant doit disposer le bitmap. Sert au rendu direct
+; (Render_DrawSmallOutlinedTextOnGraphics) comme aux caches qui conservent le
+; bitmap entre les frames (cf. titre de ciblage, US #437).
+Func Render_CreateSmallOutlinedTextBitmap($hMeasureGraphics, $sText, $iSize, $iColor, $iOutlineColor, $iOutlineOffset, ByRef $iBitmapWidth, ByRef $iBitmapHeight)
+    $iBitmapWidth = 0
+    $iBitmapHeight = 0
+    If $hMeasureGraphics = 0 Or $sText = "" Then
+        Return 0
     EndIf
     If $iOutlineOffset < 0 Then
         $iOutlineOffset = 0
     EndIf
 
-    Local $aMeasure = Render_MeasureSmallText($hGraphics, $sText, $iSize)
+    Local $aMeasure = Render_MeasureSmallText($hMeasureGraphics, $sText, $iSize)
     If Not IsArray($aMeasure) Then
-        Return
+        Return 0
     EndIf
 
     Local $iTextWidth = $aMeasure[0]
@@ -160,17 +167,17 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
         $iTextHeight = Render_NormalizeFontSize($iSize)
     EndIf
 
-    Local $iBitmapWidth = $iTextWidth + ($iOutlineOffset * 2)
-    Local $iBitmapHeight = $iTextHeight + ($iOutlineOffset * 2)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iBitmapWidth, $iBitmapHeight, $GDIP_PXF32PARGB)
+    Local $iW = $iTextWidth + ($iOutlineOffset * 2)
+    Local $iH = $iTextHeight + ($iOutlineOffset * 2)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
-        Return
+        Return 0
     EndIf
 
     Local $hBitmapGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
     If $hBitmapGraphics = 0 Then
         _GDIPlus_BitmapDispose($hBitmap)
-        Return
+        Return 0
     EndIf
 
     _GDIPlus_GraphicsSetInterpolationMode($hBitmapGraphics, 5)
@@ -184,6 +191,27 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
     Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset, 0, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
     Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset, $iOutlineOffset * 2, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
     Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset, $iOutlineOffset, $iSize, $iColor, $iTextWidth, $iTextHeight)
+
+    _GDIPlus_GraphicsDispose($hBitmapGraphics)
+    $iBitmapWidth = $iW
+    $iBitmapHeight = $iH
+    Return $hBitmap
+EndFunc
+
+Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iOutlineColor, $fAlpha = 1.0, $iOutlineOffset = 1)
+    If $hGraphics = 0 Or $sText = "" Then
+        Return
+    EndIf
+    If $iOutlineOffset < 0 Then
+        $iOutlineOffset = 0
+    EndIf
+
+    Local $iBitmapWidth = 0
+    Local $iBitmapHeight = 0
+    Local $hBitmap = Render_CreateSmallOutlinedTextBitmap($hGraphics, $sText, $iSize, $iColor, $iOutlineColor, $iOutlineOffset, $iBitmapWidth, $iBitmapHeight)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
 
     Local $iDrawX = $iX - $iOutlineOffset
     Local $iDrawY = $iY - $iOutlineOffset
@@ -199,7 +227,6 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
         EndIf
     EndIf
 
-    _GDIPlus_GraphicsDispose($hBitmapGraphics)
     _GDIPlus_BitmapDispose($hBitmap)
 EndFunc
 

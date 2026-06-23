@@ -947,6 +947,13 @@ Global $g_bTableCacheDirty = True
 Global $g_hHudBitmap = 0
 Global $g_hHudGraphics = 0
 Global $g_sHudCacheKey = ""
+; Cache mono-entree du titre de ciblage (US #437) : le bitmap du titre borde ne
+; depend que du skill selectionne ; on le construit une fois et on le re-blit a
+; la position du curseur chaque frame (cf. Render_DrawTargetingSkillTitleToGraphics).
+Global $g_iTargetingTitleCacheSkillId = -1
+Global $g_hTargetingTitleCacheBitmap = 0
+Global $g_iTargetingTitleCacheW = 0
+Global $g_iTargetingTitleCacheH = 0
 ; Vrai pendant la reconstruction du bitmap HUD cache : le glow de SURVOL n'y est
 ; pas peint (il depend de la souris et est dessine en overlay chaque frame, pour
 ; ne pas invalider le cache a chaque mouvement de souris sur le HUD).
@@ -992,6 +999,11 @@ Global Enum _
 Global $g_aWallStreetWindowSun[3][4]
 Global $g_iHudHoverType = $HUD_SLOT_NONE
 Global $g_iHudHoverIndex = -1
+; True quand le curseur est au-dessus de la vue de jeu : dans ce cas
+; ENGINE_MOUSE_X/Y est local au bitmap "game view" ; sinon c'est une coordonnee
+; client (UI plein ecran) qu'il faut decaler de ENGINE_GAME_VIEW_X/Y pour
+; dessiner sur ce bitmap (cf. Render_DrawTargetingSkillTitleToGraphics).
+Global $g_bMouseInGameView = False
 ; Skill off-class de l'objet rest room survole (canape/copies/ordi), ou -1 :
 ; pilote le popup d'action ancre sur la souris (issue #427).
 Global $g_iRestRoomHoveredActionSkillId = -1
@@ -4945,6 +4957,7 @@ Func Input_Handle()
         Local $iGameMouseX = $iUiMouseX
         Local $iGameMouseY = $iUiMouseY
         Local $bMouseInGameView = RenderOutGameUi_ScreenToGamePoint($iUiMouseX, $iUiMouseY, $iGameMouseX, $iGameMouseY)
+        $g_bMouseInGameView = $bMouseInGameView
         $g_tEngine[$ENGINE_MOUSE_X] = ($bMouseInGameView ? $iGameMouseX : $iUiMouseX)
         $g_tEngine[$ENGINE_MOUSE_Y] = ($bMouseInGameView ? $iGameMouseY : $iUiMouseY)
         If $g_bSceneZoneDebugEnabled Then
@@ -9004,6 +9017,7 @@ Func Game_Shutdown()
     Student_DisposeBarsCache()
     Render_DisposeTableGroupCaches()
     Render_DisposeHudCache()
+    Render_DisposeTargetingTitleCache()
     SkillsUi_DisposePopupCache()
     ValeurTableau_DisposeHoverNameCache()
     ChezSoi_DisposePageCache()

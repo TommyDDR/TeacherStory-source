@@ -41,6 +41,86 @@ Func Render_DrawHud()
     SkillsUi_DrawRestRoomWorldHoverPopupToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     ValeurTableau_DrawHoverNamePopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSkillRouletteOverlay($iHudY)
+    Render_DrawTargetingSkillTitleToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+EndFunc
+
+Global Const $TARGETING_TITLE_OUTLINE = 1
+Global Const $TARGETING_TITLE_CURSOR_OFFSET = 10
+
+; Titre du skill/action selectionne en attente d'une cible eleve (US #437) :
+; suit le curseur (decale de +10px en X et +10px en Y), police "small", texte
+; 0xFFE764, bordure 1px noire. Dessine dans l'espace du bitmap "game view" (cf.
+; RenderOutGameUi_DrawGameView). Uniquement a l'ecole (pas de ciblage ailleurs).
+; Le texte borde ne depend que du skill : on le garde en cache (bitmap) et on se
+; contente de le re-blitter chaque frame a la position du curseur.
+Func Render_DrawTargetingSkillTitleToGraphics($hGraphics)
+    Local $iSkillId = -1
+    If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
+        $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
+    ElseIf Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Or _
+            Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        $iSkillId = Skills_GetSelectedHudActionSkillId()
+    EndIf
+    If $iSkillId < 0 Then
+        Return
+    EndIf
+
+    If Not Render_EnsureTargetingTitleCache($hGraphics, $iSkillId) Then
+        Return
+    EndIf
+
+    ; En vue de jeu, ENGINE_MOUSE_X/Y est deja local au bitmap "game view".
+    ; Hors vue de jeu, c'est une coordonnee client (UI plein ecran) : on la
+    ; ramene dans le repere du bitmap en retranchant l'origine de la vue.
+    Local $iX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iY = $g_tEngine[$ENGINE_MOUSE_Y]
+    If Not $g_bMouseInGameView Then
+        $iX -= $g_tEngine[$ENGINE_GAME_VIEW_X]
+        $iY -= $g_tEngine[$ENGINE_GAME_VIEW_Y]
+    EndIf
+
+    ; -OUTLINE pour reproduire le placement de Render_DrawSmallOutlinedTextOnGraphics
+    ; (le bitmap inclut la bordure et se dessine decale de l'epaisseur de bordure).
+    Local $iDrawX = $iX + $TARGETING_TITLE_CURSOR_OFFSET - $TARGETING_TITLE_OUTLINE
+    Local $iDrawY = $iY + $TARGETING_TITLE_CURSOR_OFFSET - $TARGETING_TITLE_OUTLINE
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_hTargetingTitleCacheBitmap, _
+            0, 0, $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH, _
+            $iDrawX, $iDrawY, $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH)
+EndFunc
+
+; Construit (ou reutilise) le bitmap en cache du titre borde pour ce skill.
+; Renvoie False si le titre est vide ou le rendu a echoue.
+Func Render_EnsureTargetingTitleCache($hGraphics, $iSkillId)
+    If $iSkillId = $g_iTargetingTitleCacheSkillId And $g_hTargetingTitleCacheBitmap <> 0 Then
+        Return True
+    EndIf
+
+    Render_DisposeTargetingTitleCache()
+
+    Local $sTitle = String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_NAME, ""))
+    If $sTitle = "" Then
+        Return False
+    EndIf
+
+    $g_hTargetingTitleCacheBitmap = Render_CreateSmallOutlinedTextBitmap($hGraphics, $sTitle, _
+            $FONT_SMALL, 0xFFFFE764, 0xFF000000, $TARGETING_TITLE_OUTLINE, _
+            $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH)
+    If $g_hTargetingTitleCacheBitmap = 0 Then
+        Return False
+    EndIf
+
+    $g_iTargetingTitleCacheSkillId = $iSkillId
+    Return True
+EndFunc
+
+Func Render_DisposeTargetingTitleCache()
+    If $g_hTargetingTitleCacheBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hTargetingTitleCacheBitmap)
+        $g_hTargetingTitleCacheBitmap = 0
+    EndIf
+    $g_iTargetingTitleCacheSkillId = -1
+    $g_iTargetingTitleCacheW = 0
+    $g_iTargetingTitleCacheH = 0
 EndFunc
 
 ; Redessine le slot survole COMPLET (glow puis icone) par-dessus le HUD cache, pour

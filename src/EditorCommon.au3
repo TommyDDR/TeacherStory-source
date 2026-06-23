@@ -80,6 +80,7 @@ Func EditorCommon_UpdateMousePosition()
     Local $iGameMouseX = $iUiMouseX
     Local $iGameMouseY = $iUiMouseY
     Local $bInGame = RenderOutGameUi_ScreenToGamePoint($iUiMouseX, $iUiMouseY, $iGameMouseX, $iGameMouseY)
+    $g_bMouseInGameView = $bInGame
     $g_tEngine[$ENGINE_MOUSE_X] = ($bInGame ? $iGameMouseX : $iUiMouseX)
     $g_tEngine[$ENGINE_MOUSE_Y] = ($bInGame ? $iGameMouseY : $iUiMouseY)
     Return $bInGame
