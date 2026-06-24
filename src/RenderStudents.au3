@@ -328,9 +328,14 @@ Func Render_DrawDepthSortedClassroom()
     Local $bTeacherDrawn = False
     Local $iTeacherDepthY = Render_GetTeacherDepthY()
     Local $iTableAsset = Render_GetClassroomTableAsset()
+    ; Cache de layout garanti frais par le Scene_EnsureTableLayoutCache ci-dessus :
+    ; on lit directement $g_aTableDepthY/$g_aTableWorldX au lieu de repasser par les
+    ; getters (Render_GetTableGroupDepthY / Scene_GetTableWorldX), qui rappellent
+    ; chacun Scene_EnsureTableLayoutCache. A ~30 tables x plusieurs appels/table et
+    ; un budget de 2 ms/frame (500 FPS cibles), cet overlay d'appels est mesurable.
     For $i = 0 To UBound($g_aTableOrder) - 1
         Local $iTableIndex = $g_aTableOrder[$i]
-        If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], Render_GetTableGroupDepthY($iTableIndex), Scene_GetTableWorldX($iTableIndex)) <= 0 Then
+        If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], $g_aTableDepthY[$iTableIndex], $g_aTableWorldX[$iTableIndex]) <= 0 Then
             Render_DrawTeacher()
             $bTeacherDrawn = True
         EndIf
@@ -656,8 +661,10 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_VISUAL_VERSION] = $g_iStudentVisualVersion
     EndIf
 
-    Local $iDrawX = Render_WorldToScreenX(Scene_GetTableWorldX($iTableIndex)) + $g_aTableGroupOffsetX[$iTableIndex]
-    Local $iDrawY = Render_WorldToScreenY(Scene_GetTableWorldY($iTableIndex)) + $g_aTableGroupOffsetY[$iTableIndex]
+    ; Position monde lue directement dans le cache de layout (deja garanti frais par
+    ; Render_DrawDepthSortedClassroom, unique appelant) plutot que via les getters.
+    Local $iDrawX = Render_WorldToScreenX($g_aTableWorldX[$iTableIndex]) + $g_aTableGroupOffsetX[$iTableIndex]
+    Local $iDrawY = Render_WorldToScreenY($g_aTableWorldY[$iTableIndex]) + $g_aTableGroupOffsetY[$iTableIndex]
     If $iDrawX + $g_aTableGroupWidth[$iTableIndex] < 0 Or $iDrawY + $g_aTableGroupHeight[$iTableIndex] < 0 Then
         Return
     EndIf

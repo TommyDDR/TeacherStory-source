@@ -167,6 +167,21 @@ Global $g_iOutUiTopBarHoverIcon = -1
 ; car la position du groupe centre depend de la largeur du montant de budget.
 Global $g_aOutUiTopBarIconRects[$OUT_UI_TOPBAR_ICON_COUNT][4]
 Global $g_sOutUiDrawKey = ""
+; Optimisation FPS : construire la cle de cache complete (BuildCacheKey) coute
+; ~1 ms/frame (boucle eleves + nombreux Mission_Get* + grosse concatenation) et
+; etait fait CHAQUE frame juste pour detecter un changement qui, au repos,
+; n'arrive jamais. On garde donc une signature scalaire "bon marche" : tant
+; qu'elle est stable, qu'aucun flash de note n'anime la liste de classe et que
+; le rebuild periodique de securite n'est pas du, on saute la cle complete.
+Global $g_sOutUiCheapKey = ""
+; Vrai tant qu'au moins un flash de note (surbrillance de ligne) s'estompe :
+; maintenu par Student_UpdateGradeFlashes. Seule entree ANIMEE par frame de la
+; cle ; quand actif on reconstruit la cle complete chaque frame (anim fluide).
+Global $g_bOutUiAnyGradeFlashActive = False
+; Rebuild complet force toutes les N frames meme si la signature parait stable :
+; filet de securite qui rattrape tout etat non capture par la signature, avec au
+; plus N frames de retard (imperceptible). Cout amorti : ~1 ms / N par frame.
+Global Const $OUT_UI_KEY_FULL_INTERVAL = 12
 ; Hit-rects (x, y, w, h) des boutons de volume Musique / Sons (issue #323),
 ; recalcules a chaque dessin de l'overlay (coordonnees logiques = celles du clic).
 Global $g_aOutUiVolumeMusicHit[4] = [0, 0, 0, 0]
@@ -186,7 +201,45 @@ Func RenderOutGameUi_GetGameZoneOffsetY()
     Return Mission_HasActive() ? 0 : -$OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET
 EndFunc
 
+; Signature scalaire "bon marche" de toutes les entrees DISCRETES de la cle de
+; cache hors-jeu (survols, scores, etat/config de mission, defilements, nombre
+; d'eleves...). Que des lectures d'entiers et une courte concatenation : aucune
+; boucle eleve ni Mission_Get* construisant du texte. La seule entree ANIMEE par
+; frame de la cle complete (alpha de flash de note) n'est volontairement PAS ici
+; mais geree par $g_bOutUiAnyGradeFlashActive dans ShouldRedraw.
+Func RenderOutGameUi_BuildCheapKey()
+    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & _
+            "|m:" & Int($g_tMission[$MISSION_STATUS]) & "," & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
+            "," & Int($g_tMission[$MISSION_CURRENT_ROUND]) & "," & Int($g_tMission[$MISSION_MAX_ROUNDS]) & _
+            "," & Int($g_tMission[$MISSION_XP_REWARD]) & "," & Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]) & _
+            "," & Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]) & _
+            "," & String($g_tMission[$MISSION_CLASS_LEVEL]) & String($g_tMission[$MISSION_CLASS_LETTER]) & _
+            "," & Int($g_tMission[$MISSION_COURSE_TYPE]) & "," & Int($g_tMission[$MISSION_DIFFICULTY]) & _
+            "|p:" & Int($g_tScene[$SCENE_PROF_GRADE]) & "," & Int($g_tScene[$SCENE_PROF_LEVEL]) & _
+            "," & Int($g_tScene[$SCENE_PROF_XP]) & "," & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
+            "," & Int($g_tScene[$SCENE_TURN_ELAPSED]) & _
+            "|n:" & UBound($g_aStudents) & "," & UBound($g_aMissionDefeatedCourseCells) & _
+            "|h:" & Int($g_iOutUiHoveredXp) & "," & Int($g_iOutUiHoveredGrade) & "," & Int($g_iOutUiHoveredSeasonBreak) & _
+            "," & Int($g_iOutUiTopBarHoverIcon) & "," & Int($g_iOutUiHoveredStudent) & "," & Int($g_iOutUiHoveredBonus) & _
+            "," & Int($g_iOutUiMissionChoiceScrollY)
+EndFunc
+
 Func RenderOutGameUi_ShouldRedraw()
+    Local Static $iFramesSinceFull = $OUT_UI_KEY_FULL_INTERVAL
+    $iFramesSinceFull += 1
+
+    ; Chemin rapide : pas de flash de note en cours, signature scalaire inchangee
+    ; et rebuild periodique de securite pas encore du => l'UI hors-jeu est
+    ; identique a la frame precedente, on evite la cle complete (~1 ms). Le filet
+    ; periodique et $g_bOutUiAnyGradeFlashActive garantissent qu'aucun changement
+    ; (anime ou non capture par la signature) ne reste affiche en retard.
+    Local $sCheap = RenderOutGameUi_BuildCheapKey()
+    If Not $g_bOutUiAnyGradeFlashActive And $iFramesSinceFull < $OUT_UI_KEY_FULL_INTERVAL And $sCheap == $g_sOutUiCheapKey Then
+        Return False
+    EndIf
+
+    $g_sOutUiCheapKey = $sCheap
+    $iFramesSinceFull = 0
     Return (RenderOutGameUi_BuildCacheKey() <> $g_sOutUiDrawKey)
 EndFunc
 
@@ -197,6 +250,10 @@ EndFunc
 ; jeu et laisse l'overlay visible par-dessous.
 Func RenderOutGameUi_RequestRedraw()
     $g_sOutUiDrawKey = ""
+    ; Invalide aussi la signature bon marche : BuildCheapKey ne renvoie jamais ""
+    ; donc le gate de ShouldRedraw ne prendra pas le chemin rapide et forcera la
+    ; reconstruction complete au prochain frame (sinon le redraw force serait saute).
+    $g_sOutUiCheapKey = ""
 EndFunc
 
 Func RenderOutGameUi_ClearGameViewRect()

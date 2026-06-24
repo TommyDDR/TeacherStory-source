@@ -85,14 +85,23 @@ Func Student_UpdateGradeFlashes()
         Return
     EndIf
 
+    ; Un flash de note anime l'alpha d'une ligne de la liste de classe a chaque
+    ; frame : on signale "au moins un actif" pour que RenderOutGameUi_ShouldRedraw
+    ; reconstruise la cle complete chaque frame pendant l'anim (sinon le gate bon
+    ; marche figerait l'estompage). Voir $g_bOutUiAnyGradeFlashActive.
+    Local $bAnyFlashActive = False
     For $i = 0 To $iCount - 1
         If $g_aStudentGradeFlashMs[$i] > 0 Then
             $g_aStudentGradeFlashMs[$i] -= $fDeltaMs
             If $g_aStudentGradeFlashMs[$i] < 0 Then
                 $g_aStudentGradeFlashMs[$i] = 0
             EndIf
+            If $g_aStudentGradeFlashMs[$i] > 0 Then
+                $bAnyFlashActive = True
+            EndIf
         EndIf
     Next
+    $g_bOutUiAnyGradeFlashActive = $bAnyFlashActive
 EndFunc
 
 ; Alpha 0..255 de la surbrillance de la ligne (0 = pas de flash).
