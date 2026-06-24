@@ -318,6 +318,34 @@ Func Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha = 1.0)
     EndIf
 EndFunc
 
+; Point d'ancrage ecran (haut-centre) de l'assistant etranger, calque sur la
+; position de rendu de Render_DrawForeignAssistant. Garde uniquement sur la
+; validite de l'asset (et non Scene_HasForeignAssistant) afin qu'un coup fatal,
+; qui amene les HP a 0 avant le reset, puisse encore semer son texte flottant.
+Func Teacher_GetForeignAssistantAnchorScreenPoint(ByRef $iX, ByRef $iY)
+    Local $iAsset = Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET])
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+
+    Local $iImageWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
+    Local $iImageHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
+    If $iImageWidth <= 0 Or $iImageHeight <= 0 Then
+        Return False
+    EndIf
+
+    Local $iTeacherScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iTeacherScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstWidth = Render_ScaledSize($iImageWidth)
+    Local $iDstHeight = Render_ScaledSize($iImageHeight)
+    Local $iDstX = $iTeacherScreenX - Render_ScaledOffset(28) - Int($iDstWidth / 2)
+    Local $iDstY = $iTeacherScreenY - $iDstHeight + Render_ScaledOffset(10)
+
+    $iX = $iDstX + Int($iDstWidth / 2) - Render_ScaledOffset(8)
+    $iY = $iDstY - Render_ScaledOffset(8)
+    Return True
+EndFunc
+
 Func Render_DrawForeignAssistant($iTeacherScreenX, $iTeacherScreenY, $fAlpha = 1.0)
     If Not Scene_HasForeignAssistant() Then
         Return

@@ -939,6 +939,10 @@ Global Const $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR = 0xFFFFA44D
 ; absorption par l'assistant étranger).
 Global Const $TEACHER_RESIST_TEXT_COLOR = 0xFFE9E9E9
 Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
+; Texte flottant "-X" affiché sur l'assistant étranger : HP qu'il a perdus en
+; absorbant des dégâts à la place de James.
+Global Const $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR = 0xFFFDA169
+Global Const $FOREIGN_ASSISTANT_DAMAGE_OUTLINE_COLOR = 0xFF7D3401
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
@@ -1837,6 +1841,9 @@ Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
 
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] -= $iAbsorbed
     Teacher_ShowFloatingText("Résiste", $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
+    ; HP retires a l'assistant, ancres sur lui (avant un eventuel reset, qui
+    ; effacerait l'asset necessaire au calcul de la position).
+    Teacher_ShowForeignAssistantFloatingText("-" & $iAbsorbed, $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR, $FOREIGN_ASSISTANT_DAMAGE_OUTLINE_COLOR)
 
     If Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) <= 0 Then
         Scene_ResetForeignAssistant()
@@ -5688,13 +5695,27 @@ Func Scene_AdjustProfHp($iDelta)
 EndFunc
 
 Func Teacher_ShowFloatingText($sText, $iRgb, $iOutlineRgb = -1)
-    If $sText = "" Then
-        Return
-    EndIf
-
     Local $iStartX = 0
     Local $iStartY = 0
     If Not Teacher_GetHeadAnchorScreenPoint($iStartX, $iStartY) Then
+        Return
+    EndIf
+    Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb)
+EndFunc
+
+; Variante ancree sur l'assistant etranger (et non sur la tete de James), pour
+; afficher les HP qu'il perd en absorbant des degats.
+Func Teacher_ShowForeignAssistantFloatingText($sText, $iRgb, $iOutlineRgb = -1)
+    Local $iStartX = 0
+    Local $iStartY = 0
+    If Not Teacher_GetForeignAssistantAnchorScreenPoint($iStartX, $iStartY) Then
+        Return
+    EndIf
+    Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb)
+EndFunc
+
+Func Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb = -1)
+    If $sText = "" Then
         Return
     EndIf
 
