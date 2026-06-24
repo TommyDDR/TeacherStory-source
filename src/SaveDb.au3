@@ -20,6 +20,13 @@ Func Save_Init($sDbPath)
         Return
     EndIf
 
+    ; Jeu mono-processus : on relâche la durabilité maximale de SQLite pour
+    ; éliminer le fsync par instruction (défaut DELETE + FULL). WAL + NORMAL
+    ; ne synchronise plus qu'aux checkpoints, ce qui supprime la latence
+    ; ressentie lors des sauvegardes massives (acceptation de mission, etc.).
+    _SQLite_Exec($g_hSaveDb, "PRAGMA journal_mode = WAL;")
+    _SQLite_Exec($g_hSaveDb, "PRAGMA synchronous = NORMAL;")
+
     Save_EnsureSchema()
 EndFunc
 

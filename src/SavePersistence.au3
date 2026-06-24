@@ -3,6 +3,34 @@
 #include "GameStateGlobals.au3"
 #include "StateEngine.au3"
 
+; Compteur d'imbrication des transactions : SQLite ne supporte pas les
+; BEGIN imbriqués. On n'ouvre une vraie transaction qu'au niveau 0, ce qui
+; permet d'encadrer une fonction isolée comme un bloc plus large sans risque.
+Global $g_iSaveTxDepth = 0
+
+Func Save_BeginTx()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+    If $g_iSaveTxDepth = 0 Then
+        _SQLite_Exec($g_hSaveDb, "BEGIN TRANSACTION;")
+    EndIf
+    $g_iSaveTxDepth += 1
+EndFunc
+
+Func Save_CommitTx()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+    If $g_iSaveTxDepth <= 0 Then
+        Return
+    EndIf
+    $g_iSaveTxDepth -= 1
+    If $g_iSaveTxDepth = 0 Then
+        _SQLite_Exec($g_hSaveDb, "COMMIT;")
+    EndIf
+EndFunc
+
 Func Save_LoadGame()
     If $g_hSaveDb = 0 Then
         Return False
@@ -479,6 +507,7 @@ Func Save_SaveMissionState()
     Local $sDefeatedCells = Save_JoinIntList($g_aMissionDefeatedCourseCells)
     Local $sConsumedSickLeaveCells = Save_JoinIntList($g_aMissionConsumedSickLeaveCells)
     Local $iMissionId = Int($g_tMission[$MISSION_ID])
+    Save_BeginTx()
     If $iMissionId <= 0 Or Not Save_MissionExists($iMissionId) Then
         _SQLite_Exec($g_hSaveDb, "INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed, defeated_course_cells, consumed_sick_leave_cells) VALUES (" & _
                 Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_tMission[$MISSION_CLASS_LETTER]) & ", " & Int($g_tMission[$MISSION_COURSE_TYPE]) & ", " & _
@@ -509,6 +538,7 @@ Func Save_SaveMissionState()
                 Int($iMissionId) & ", " & Int($i) & ", " & Save_Quote($g_aMissionStudents[$i][$MISSION_STUDENT_FIRST_NAME]) & ", " & _
                 Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE]) & ")")
     Next
+    Save_CommitTx()
 EndFunc
 
 Func Save_SaveMissionOffers()
@@ -526,6 +556,7 @@ Func Save_SaveMissionOffers()
         Return
     EndIf
 
+    Save_BeginTx()
     Save_ClearMissionOffers()
     For $iOffer = 0 To UBound($g_aMissionOffers) - 1
         Mission_NormalizeOffer($iOffer)
@@ -546,13 +577,16 @@ Func Save_SaveMissionOffers()
                     Int($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_BASE_GRADE]) & ")")
         Next
     Next
+    Save_CommitTx()
     Mission_SetOffersDirty(False)
 EndFunc
 
 Func Save_ClearMissionOffers()
+    Save_BeginTx()
     _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offer_students")
     _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offer_objectives")
     _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offers")
+    Save_CommitTx()
 EndFunc
 
 ; Supprime de la base la mission en cours (lignes missions / mission_students /
@@ -675,6 +709,7 @@ Func Save_NormalizeClassDifficulty($vDifficulty)
 EndFunc
 
 Func Save_SaveClassroomState()
+    Save_BeginTx()
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_tables")
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
     _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_student_states")
@@ -716,6 +751,7 @@ Func Save_SaveClassroomState()
                 Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & $sTeacherRemainingTurns & ", " & _
                 Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aTeacherActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
     Next
+    Save_CommitTx()
 EndFunc
 
 Func Save_Quote($vValue)

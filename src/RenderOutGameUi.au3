@@ -1986,6 +1986,9 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         Local $iH = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H]
         If $iH <= 0 Then ContinueLoop
         If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            ; Transaction externe : toutes les écritures de la chaîne d'acceptation
+            ; (mission, offres, classe) sont condensées en un seul commit/fsync.
+            Save_BeginTx()
             If Save_AcceptMissionOffer($iOffer) Then
                 ; Le tirage de la main (et sa roulette) doit etre differe jusqu'a la
                 ; fin de la cinematique d'entree : on arme le blocage AVANT
@@ -2016,6 +2019,7 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
                     School_BeginCourseArrival()
                 EndIf
             EndIf
+            Save_CommitTx()
             Return True
         EndIf
     Next
