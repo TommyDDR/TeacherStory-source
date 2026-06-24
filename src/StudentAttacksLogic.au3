@@ -366,6 +366,15 @@ Func StudentAttacks_QueueTurn()
     $g_iPendingStudentTurns += 1
 EndFunc
 
+; Vrai tant que le tour des élèves n'est pas entièrement résolu : une attaque
+; reste en file, ou ses animations (perte de HP/ennui) sont encore en cours. Sert
+; à différer le tirage du pool de skills du tour suivant jusqu'après le tour des
+; élèves (#448).
+Func StudentAttacks_IsTurnPending()
+    If $g_iPendingStudentTurns > 0 Then Return True
+    Return StudentAttacks_HasPendingAnimations()
+EndFunc
+
 ; Une attaque ne peut se déclencher que lorsque les animations de perte de HP/ennui
 ; des élèves attaqués (déclenchées par l'action du prof) sont terminées.
 Func StudentAttacks_HasPendingAnimations()

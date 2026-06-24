@@ -198,6 +198,18 @@ Func Skills_IsTurnHandRollBlocked()
     Return $g_bSkillsRollPendingArrival
 EndFunc
 
+; Vrai en classe entre l'usage d'un skill (le tour a avance) et le tirage de la
+; main du tour suivant : tout le HUD doit rester grise/inerte pendant cette
+; fenetre (tour des eleves puis roulette du pool) (#449). Le marqueur est remis a
+; jour par Skills_RollTurnHand, qui demarre la roulette ; SkillRoulette_IsActive
+; prend ensuite le relais jusqu'a l'apparition de la nouvelle main.
+Func Skills_IsAwaitingNextTurnHand()
+    If Not Scene_IsSchool() Or Skills_IsTurnHandRollBlocked() Then
+        Return False
+    EndIf
+    Return ($g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED])
+EndFunc
+
 ; Entree en classe : vide la main et bloque tout tirage jusqu'a la fin de
 ; l'animation d'entree (les slots restent vides pendant la cinematique).
 Func Skills_BeginArrivalRollDefer()
@@ -268,6 +280,12 @@ EndFunc
 
 Func Skills_EnsureTurnHand()
     If Scene_IsSchool() And $g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED] Then
+        ; Le pool du tour suivant n'est tiré (roulette comprise) qu'une fois le
+        ; tour des élèves entièrement joué : ils attaquent d'abord, on retire
+        ; ensuite (#448). L'ancienne main reste affichée entre-temps.
+        If StudentAttacks_IsTurnPending() Then
+            Return
+        EndIf
         Skills_RollTurnHand()
     EndIf
 EndFunc
