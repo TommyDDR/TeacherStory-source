@@ -2919,7 +2919,6 @@ Func Skills_HandleAddActionsUnlock()
 
     Skills_InvalidateVisibilityCache()
     Hud_ValidateSelection()
-    Teacher_ShowFloatingText("+1 SLOT", 0xFFECCB64)
     Return True
 EndFunc
 
