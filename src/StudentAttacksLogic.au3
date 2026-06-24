@@ -95,7 +95,7 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
         ; les dégâts subis par le prof sur cette attaque.
         Local $iResistChance = $TEACHER_BASE_DAMAGE_RESIST_CHANCE + SkillChoice_GetPassiveTotal("damage_resist_pct")
         If $iResistChance > 0 And Random(1, 100, 1) <= $iResistChance Then
-            Teacher_ShowFloatingText("RESISTE", 0xFFCCE6FF)
+            Teacher_ShowFloatingText("Résiste", $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
             Skills_ClearTeacherDamageMemory()
         Else
             Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])

@@ -934,8 +934,11 @@ Global $g_aCorrectCopiesGradeQueue[0][2]
 Global Const $FOREIGN_ASSISTANT_MIN_HP = 4
 Global Const $FOREIGN_ASSISTANT_MAX_HP = 8
 Global Const $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR = 0xFFB7FF8E
-Global Const $FOREIGN_ASSISTANT_BLOCK_TEXT_COLOR = 0xFF9FDDFF
 Global Const $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR = 0xFFFFA44D
+; Texte flottant "Résiste" affiché quand James évite des dégâts (esquive ou
+; absorption par l'assistant étranger).
+Global Const $TEACHER_RESIST_TEXT_COLOR = 0xFFE9E9E9
+Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
@@ -1833,7 +1836,7 @@ Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
     EndIf
 
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] -= $iAbsorbed
-    Teacher_ShowFloatingText("ASSIST -" & $iAbsorbed, $FOREIGN_ASSISTANT_BLOCK_TEXT_COLOR)
+    Teacher_ShowFloatingText("Résiste", $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
 
     If Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) <= 0 Then
         Scene_ResetForeignAssistant()
