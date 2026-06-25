@@ -135,7 +135,7 @@ NewStudent=Un nouvel élève a rejoint votre classe ! Il vous a été envoyé pa
 NewStudentWithGift=Un nouvel élève a rejoint votre classe ! Il vous a été envoyé par un autre professeur, **::name::**.<br/>Tiens, on dirait qu'il tient <font color='0x439ECB'>quelque chose</font>...
 GiveGift=Monsieur, un cadeau pour vous !
 Subscribe_required=Action disponible une fois votre compte créé.
-Resist=Resiste
+Resist=Résiste
 Critic=Dégâts X2 !!
 LowQuality=Qualité réduite
 StandardQuality=Qualité normale

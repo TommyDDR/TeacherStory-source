@@ -1150,6 +1150,7 @@ Global Const $CLASSROOM_DOOR_OFFSET_Y = 63
 Global Const $hDllNtdll = DllOpen("ntdll.dll")
 
 #include "GameStateGlobals.au3"
+#include "Localization.au3"
 #include "StateEngine.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
@@ -1849,7 +1850,7 @@ Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
     EndIf
 
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] -= $iAbsorbed
-    Teacher_ShowFloatingText("Résiste", $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
+    Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
     ; HP retires a l'assistant, ancres sur lui (avant un eventuel reset, qui
     ; effacerait l'asset necessaire au calcul de la position).
     Teacher_ShowForeignAssistantFloatingText("-" & $iAbsorbed, $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR, $FOREIGN_ASSISTANT_DAMAGE_OUTLINE_COLOR)
@@ -2039,6 +2040,7 @@ Func Scene_SetActiveClassroom($iClassroomIndex)
 EndFunc
 
 Func Game_Init()
+    L10n_Init("fr")
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
     State_Init()
