@@ -19,6 +19,16 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs)
     EndIf
 
+    ; Glow de survol sur la machine a cafe : feedback visuel pur (pas une action
+    ; d'inter-cours), donc seulement la version "selectionnee" au survol, sans
+    ; pulsation permanente. Dessine dans la couche dynamique (par-frame) car le
+    ; rendu statique de la machine est mis en cache et ne reagit pas a la souris ;
+    ; on redessine la machine par-dessus son glow, comme l'ORDI et le canape.
+    If Render_IsMouseOverWorldAsset($ASSET_MACHINE_CAFE, $STAFF_ROOM_RENDER_X + 226, $STAFF_ROOM_RENDER_Y + 45) Then
+        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_MACHINE_CAFE), $ASSET_MACHINE_CAFE, $STAFF_ROOM_RENDER_X + 226, $STAFF_ROOM_RENDER_Y + 45, 1.0)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MACHINE_CAFE, $STAFF_ROOM_RENDER_X + 226, $STAFF_ROOM_RENDER_Y + 45)
+    EndIf
+
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
     If $bSharingExperience And Not $bReturningChair Then
         Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
