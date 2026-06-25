@@ -2556,6 +2556,7 @@ Func Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iTargetStudent)
                 $g_sSkillsLastError = "Echange impossible."
                 Return False
             EndIf
+            ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
         Case Else
             $g_sSkillsLastError = "Action de paire non implemente."
             Return False
@@ -2592,6 +2593,7 @@ Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
         $g_sSkillsLastError = "Deplacement impossible."
         Return False
     EndIf
+    ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
 
     Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
 EndFunc
@@ -2699,6 +2701,9 @@ Func Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
     Hud_ClearSelection()
     If SkillsModel_ShouldEndTurn($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
         Scene_AdjustTurnElapsed($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST])
+    ElseIf Skills_IsFavoriteGrantedActionSkill($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID]) Then
+        ; Action du chouchou : gratuite (ne consomme pas de tour) -> "Rejouez !" (#463)
+        ReplayText_Request()
     EndIf
 
     Return True
@@ -3465,6 +3470,7 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
     ; main de sorts du tour. L'invalidation du cache de visibilite suffit a faire
     ; apparaitre l'action speciale du chouchou (groupe d'actions HUD). (#461)
     Skills_InvalidateVisibilityCache()
+    ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
     Return True
 EndFunc
 

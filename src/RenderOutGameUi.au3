@@ -574,6 +574,7 @@ Func RenderOutGameUi_DrawGameView()
     ; HUD), dessine avant les overlays pour etre couvert par le fondu de scene.
     AssistantComposit_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
     AssistantComposit_DrawInvocation($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ReplayText_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     Perf_Begin($PERF_SECTION_OVERLAYS)

@@ -1179,6 +1179,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
+#include "ReplayText.au3"
 #include "RenderTeacher.au3"
 #include "RenderStudents.au3"
 #include "StudentGraphicsCache.au3"
@@ -1905,6 +1906,8 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
+    $g_bReplayTextPending = False ; pas de "Rejouez !" en attente d'une scene a l'autre (#463)
+    $g_hReplayTextTimer = 0
     $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = 0
     $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = 0
     $g_tScene[$SCENE_PROF_RESTING] = False
@@ -6256,6 +6259,7 @@ Func Game_Update()
     SkillRoulette_Update()
 
     If Scene_IsSchool() Then
+        ReplayText_Update()
         Bus_Update()
         Student_UpdateLossIcons()
         Student_UpdateGradeFloats()
@@ -6531,6 +6535,7 @@ Func Teacher_StartPillAnimation()
     $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_TWINOID
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
     Return True
 EndFunc
 
@@ -6557,6 +6562,7 @@ Func Teacher_StartDrinkAnimation()
     $g_tScene[$SCENE_PROF_ANIM] = Teacher_GetDrinkAnimation()
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
     Return True
 EndFunc
 
@@ -6875,6 +6881,7 @@ Func Teacher_StartSpongeAnimation($iStudent)
     $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FINGER
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
     Return True
 EndFunc
 
