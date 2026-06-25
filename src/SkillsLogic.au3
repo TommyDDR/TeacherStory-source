@@ -3461,10 +3461,10 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
     Next
 
     State_AddActiveState($iTargetStudent, 19, $iTargetStudent)
+    ; Choisir un chouchou est une action gratuite (cout 0) : on ne reroll pas la
+    ; main de sorts du tour. L'invalidation du cache de visibilite suffit a faire
+    ; apparaitre l'action speciale du chouchou (groupe d'actions HUD). (#461)
     Skills_InvalidateVisibilityCache()
-    If Scene_IsSchool() Then
-        Skills_RollTurnHand()
-    EndIf
     Return True
 EndFunc
 
