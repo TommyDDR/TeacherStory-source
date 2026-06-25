@@ -332,3 +332,152 @@ CustUnlock_roomWall_10=Murs en planches de bois clair disponibles !
 CustUnlock_roomWall_11=Murs en planches de bois foncé disponibles !
 CustUnlock_bed_6=Nouveau lit disponible ! Monture noire laquée, s'il vous plait ! la grande classe quoi.!
 CustUnlock_bed_7=Nouveau lit disponible ! Le lit de Louis XVI en personne. ...Ben quoi, c'est vrai.
+
+# ============================================================================
+# ENTREES MANUELLES (issue #473)
+# Textes d'ecrans ajoutes apres l'export du jeu d'origine : absents de
+# docs/textes/*.bin, donc NON regeneres par tools/convert_resources.py.
+# Ne pas relancer le generateur sans reporter ces cles, sous peine de les perdre.
+# ============================================================================
+
+# --- HomeUnlocks : palier combinant deux deblocages (mur SdB + murs ext.) ---
+CustUnlock_bathWallExt_1=Nouveaux murs disponibles ! Vous pouvez habiller le mur de la salle de bain d'un papier peint (et en changer la couleur), et personnaliser les murs extérieurs.
+
+# --- Cinematiques (RoomCutscenes) ---
+T_LetsGo=Allons-y.
+T_SickLeaveGetUp=Mais qu'est-ce qui m'arrive ? Je suis James Norray !
+
+# --- HUD : ligne d'achat de la popup d'objet (sans icone budget) ---
+BuyItemLine=Achat: ::n:: pour ::cost::
+
+# --- Overlay de detail d'un eleve (clic droit) : libelles simples ---
+DetailOverlay_CharacterLabel=Caractère :
+DetailOverlay_LifeLabel=Bêtise :
+DetailOverlay_BoredomLabel=Ennui :
+DetailOverlay_NoteLine=Note : ::n::/20
+
+# --- Missions : niveaux de classe ---
+ClassLevel_Sixieme=Sixième
+ClassLevel_Cinquieme=Cinquième
+ClassLevel_Quatrieme=Quatrième
+ClassLevel_Troisieme=Troisième
+
+# --- Missions : noms courts de matiere ---
+CourseType_HistoryGeo=Histoire/Géo
+CourseType_Maths=Maths
+CourseType_Sciences=Sciences
+CourseType_Default=Cours
+
+# --- Missions : libelles d'objectif (parametres) ---
+Objective_NoRepeater=Aucun redoublant
+Objective_MinNote=Note minimale : ::n:: / 20
+Objective_MaxRepeaters=::n:: redoublant::s:: maximum
+Objective_MentionAB=Mentions 'Assez Bien' x ::n::
+Objective_MentionB=Mentions 'Bien' x ::n::
+Objective_MentionTB=Mentions 'Très Bien' x ::n::
+
+# --- Valeurs (ancetres) : en-tete et ligne "Representee par" ---
+Valeur_HeaderPresent=Voici la valeur du présent :
+Valeur_HeaderPast=::ordinal:: valeur du passé :
+Valeur_RepresenteePresent=Représentée par vous, James Norray. Soyez en digne.
+Valeur_RepresenteePast=Représentée par ::who::
+Ordinal_Septieme=Septième
+Ordinal_Sixieme=Sixième
+Ordinal_Cinquieme=Cinquième
+Ordinal_Quatrieme=Quatrième
+Ordinal_Troisieme=Troisième
+Ordinal_Deuxieme=Deuxième
+Ordinal_Premiere=Première
+
+# --- Grandes vacances (passage de grade) ---
+Vacances_Title=C'est les vacances !
+Vacances_Intro=Vous avez atteint le niveau maximum, il est temps de passer à une nouvelle année scolaire :
+Vacances_NextYearTitle=Je passe à l'année suivante !
+Vacances_ChooseSkill=Choisissez la compétence à conserver :
+Vacances_NotDecided=Pas décidé ?
+Vacances_NotDecidedNote=Vous pouvez continuer à jouer l'année scolaire actuelle si vous le souhaitez. Une fois votre jauge d'expérience pleine, vous resterez au niveau actuel et ne gagnerez plus de points pour le classement.
+Vacances_ConfirmButton=Oui, je passe au grade supérieur
+Vacances_StayButton=Je reste au grade actuel
+Vacances_ConservedIntro=Vous avez choisi les compétences suivantes jusqu'à maintenant :
+Vacances_Bullet_Grade=Passez au grade supérieur !
+Vacances_Bullet_Vacation=James Norray part en vacances à la recherche de ses ancêtres. Il ramènera des souvenirs uniques pour la nouvelle année scolaire !
+Vacances_Bullet_Furniture=Vous conservez bien sûr vos meubles et vos objets de collection.
+Vacances_LevelsClause=Vous commencez la nouvelle année au niveau 1. Vous conservez une compétence au choix.
+Vacances_LevelsClauseUnlock=Vous commencez la nouvelle année au niveau 1. Vous conservez une compétence au choix et débloquez les niveaux ::from:: à ::to::.
+
+# --- Fin de mission / bilan de cours (RenderMissionEnd) ---
+MissionEnd_RecapTitle=Mission accomplie !
+MissionEnd_Continue=Continuer
+MissionEnd_ValidateMission=Valider votre mission !
+MissionEnd_CourseSummaryPrefix=Bilan du cours :
+MissionEnd_ClassResults=Résultats de la classe :
+MissionEnd_LifeLevelUp=Niveau de vie augmenté :
+MissionEnd_Rewards=Vos récompenses
+MissionEnd_ObjectiveInTime=Objectif réussi dans les temps !
+MissionEnd_ObjectiveOngoing=Objectif en cours
+MissionEnd_Experience=Expérience
+MissionEnd_Budget=Budget
+MissionEnd_YouGain=Vous gagnez
+MissionEnd_ConfiscatedItems=Objets confisqués
+MissionEnd_NoConfiscatedItems=Aucun objet confisqué
+MissionEnd_NextAssistant=Prochain assistant
+MissionEnd_AllAssistantsUnlocked=Tous les assistants débloqués
+MissionEnd_AssistantPoints=::n:: points
+MissionEnd_AssistantHint=Chaque objet confisqué vous aide à débloquer un nouvel assistant !
+MissionEnd_NewAssistantUnlocked=Nouvel assistant débloqué : ::names::
+MissionEnd_PerfectTitle=Cours parfait !
+MissionEnd_PerfectIntro=Bravo, vous finissez le cours avec ::n:: tours d'avance :
+MissionEnd_XpBonusLabel=bonus
+MissionEnd_CoinReductionLabel=de réduction sur le cours suivant
+MissionEnd_GameOverTitle=Crise de nerf
+MissionEnd_GameOverText=Vous n'avez pas tenu jusqu'à la fin du cours... Courage, vous ferez mieux au prochain !
+# Popups (markup couleur inclus ; @LF reste assemble en code pour le multi-ligne)
+MissionEnd_ValidatePopup=[0xFFFFFF]Validez pour [0xFFC400]recevoir vos récompenses [0xFFFFFF]et repartir vers de nouvelles aventures enseignantes !
+MissionEnd_RecapContinuePopup=[0xFFFFFF]Repartir vers de nouvelles aventures enseignantes !
+MissionEnd_AssistantHelpL1=[0xFFFFFF]Un assistant peut vous aider pendant un cours. Choisissez-en un en inter-cours avant de commencer la partie.
+MissionEnd_AssistantHelpL2=[0xFFC400]Confisquez des objets de collection pour débloquer vos assistants. Plus l'objet est rare, plus il vous rapporte de points !
+
+# --- Choix de competence (level-up) ---
+SkillChoice_LevelTitle=Niveau ::n:: !
+SkillChoice_ChooseNew=Choisissez une nouvelle compétence !
+SkillChoice_CurrentTitle=Vos compétences actuelles
+
+# --- UI hors-jeu (RenderOutGameUi) ---
+OutUi_SickLeave=Arrêt maladie
+OutUi_ChooseClass=Choisissez une **nouvelle classe** à sauver dès que vous êtes prêt à retourner en cours !
+OutUi_ColFirstName=Prénom
+OutUi_ColNote=Note
+OutUi_Character=Caractère
+OutUi_LevelLabel=Niveau
+OutUi_BonusObjective=Objectif bonus :
+OutUi_NextMissionTitle=Mission suivante
+OutUi_MissionChoiceTitle=Nouvelle mission !
+OutUi_MissionChoiceSubtitle=Choisissez une classe parmi celles qui ont besoin de vous.
+OutUi_GoodLuck=Bonne chance, Mr Norray !
+OutUi_YourStudents=Vos élèves :
+OutUi_YourObjectives=Vos objectifs :
+OutUi_Difficulty=Difficulté :
+OutUi_PsyFiles=Dossiers du psy :
+OutUi_UnknownCharacter=Caractère inconnu
+OutUi_DifficultyPopupTitle=Difficulté de cette classe.
+OutUi_DifficultyPopupBody=Plus elle est élevée, plus les caractères des élèves sont réputés difficiles à gérer.
+OutUi_RevealPopup=Révéler le caractère et la note actuelle de tous les élèves.
+OutUi_YourExperience=Votre expérience
+OutUi_GradeWord=Grade
+OutUi_GradePopupDesc=Le grade correspond au nombre d'années scolaires réalisées.
+# Popups (markup couleur inclus ; @LF assemble en code)
+OutUi_MaxLevelPopup=[0xFFFFFF]Vous avez atteint le niveau maximum, il est temps de passer à [0xFFC400]une nouvelle année scolaire !
+OutUi_MaxLevelYearPopup=[0xFFFFFF]Vous avez atteint le niveau maximum pour cette année scolaire
+OutUi_BonusObjectivePopupL1=[0xFFFFFF]Un objectif bonus, c'est un [0xFFC400]tour de jeu supplémentaire[0xFFFFFF] à chaque cours, un [0xFFC400]cours supplémentaire[0xFFFFFF] pour finir votre mission, et une [0xFFC400]récompense surprise[0xFFFFFF] si vous le réussissez !
+OutUi_BonusObjectivePopupL2=Demandez à un ami de vous envoyez un élève pour débloquer cet objectif bonus !
+
+# --- Grades du professeur ---
+GradeName_1=Stagiaire
+GradeName_2=Instituteur
+GradeName_3=Maître
+GradeName_4=Professeur
+GradeName_5=Grand frère
+GradeName_6=Sergent-instructeur
+GradeName_7=Lieutenant
+GradeName_8=Colonel
+GradeName_Default=Général

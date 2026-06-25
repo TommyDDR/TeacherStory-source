@@ -189,7 +189,9 @@ Func AssistantComposit_ShowInvocation($iRoster)
     If $sName = "" Then
         Return
     EndIf
-    $g_sAssistantInvocationText = "Invocation : " & $sName & " !"
+    Local $mParams[]
+    $mParams["name"] = $sName
+    $g_sAssistantInvocationText = L10n_Get("HelperCalled", $mParams)
     $g_hAssistantInvocationTimer = TimerInit()
 EndFunc
 

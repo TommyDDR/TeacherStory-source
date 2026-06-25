@@ -11,17 +11,17 @@ Func CrisisCutscene_TriggerForAttacker($iAttacker)
     If TeacherCutscene_IsActive() Then Return
 
 Local $aSteps[24][$TCS_COLS] = [ _
-    [$TCS_SAY, "Mais vous allez vous CALMER !!!", 1000, 1, 0, 0], _
+    [$TCS_SAY, L10n_Get("T_Death1"), 1000, 1, 0, 0], _
     [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 100, 0, 0], _
     [$TCS_MOVE_TO, 151, 428, 0, 2, 1], _
     [$TCS_ANIM, $JAMES_ANIM_CHARGE, 0, 150, 1, 0], _
-    [$TCS_SAY, "...BORDEL !!", 1500, 1, 0, 0], _
+    [$TCS_SAY, L10n_Get("T_Death2"), 1500, 1, 0, 0], _
     [$TCS_ANIM, $JAMES_ANIM_FURAX, 0, 1000, 1, 1], _
-    [$TCS_SAY, "RAAAAAAAAaaaah !!", 2000, 1, 0, 0], _
+    [$TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1, 0, 0], _
     [$TCS_ANIM, $JAMES_ANIM_BAD, 0, 100, 0, 0], _
     [$TCS_CHARACTER_SHAKE, 1, 0, 2000, 0, 0], _
     [$TCS_SCREEN_SHAKE, 0, 2, 2000, 1, 0], _
-    [$TCS_SPLASH_SCREEN, "Craquage nerveux !", 6000, 0xFFFF1A00, 0xFF6E0B02, $TCS_SPLASH_EDGE_NONE, $TCS_SPLASH_MODE_CENTER], _
+    [$TCS_SPLASH_SCREEN, L10n_Get("GameOver"), 6000, 0xFFFF1A00, 0xFF6E0B02, $TCS_SPLASH_EDGE_NONE, $TCS_SPLASH_MODE_CENTER], _
     [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 0, 0, 0], _
     [$TCS_MOVE_TO, 96, 408, 0, 2, 1], _
     [$TCS_MOVE_TO, 93, 386, 0, 2, 1], _

@@ -15,7 +15,7 @@ Global Const $MISSION_END_COL_GAP = 16
 Global Const $MISSION_END_PHASE_BILAN = 0
 Global Const $MISSION_END_PHASE_RECAP = 1
 
-Global Const $MISSION_END_RECAP_TITLE = "Mission accomplie !"
+Global Const $MISSION_END_RECAP_TITLE_KEY = "MissionEnd_RecapTitle" ; cle L10n (resolue au rendu)
 
 Global $g_bMissionEndSequence = False
 Global $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN
@@ -387,7 +387,7 @@ Func MissionEnd_DrawBilanValidatePopup($hGraphics)
     Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
     Local $iAnchorY = $g_iMissionEndContinueY
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]Validez pour [0xFFC400]recevoir vos récompenses [0xFFFFFF]et repartir vers de nouvelles aventures enseignantes !")
+            L10n_Get("MissionEnd_ValidatePopup"))
 EndFunc
 
 ; Popup au survol du bouton « Continuer » du recap « Mission accomplie ! » (issue #423).
@@ -398,7 +398,7 @@ Func MissionEnd_DrawRecapContinuePopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
     Local $iAnchorY = $g_iMissionEndContinueY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Repartir vers de nouvelles aventures enseignantes !")
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, L10n_Get("MissionEnd_RecapContinuePopup"))
 EndFunc
 
 ; Popup au survol de la jauge « Prochain assistant » : nombre de points restants
@@ -411,14 +411,16 @@ Func MissionEnd_DrawNextAssistantPopup($hGraphics)
     Local $sValue
     Local $iRemaining = AssistantUnlock_GetPointsToNextUnlock()
     If $iRemaining <= 0 Then
-        $sValue = "Tous les assistants débloqués"
+        $sValue = L10n_Get("MissionEnd_AllAssistantsUnlocked")
     Else
-        $sValue = String($iRemaining) & " points"
+        Local $mP[]
+        $mP["n"] = $iRemaining
+        $sValue = L10n_Get("MissionEnd_AssistantPoints", $mP)
     EndIf
 
     Local $iAnchorX = $g_iMissionEndAssistantRectX + Int($g_iMissionEndAssistantRectW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantRectY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Prochain assistant" & @LF & "[0xFFC400]" & $sValue)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("MissionEnd_NextAssistant") & @LF & "[0xFFC400]" & $sValue)
 EndFunc
 
 ; Popup au survol du reste du bloc « Prochain assistant » (hors icone WHAT) :
@@ -431,7 +433,7 @@ Func MissionEnd_DrawAssistantBlockPopup($hGraphics)
     Local $iAnchorX = $g_iMissionEndAssistantBlockX + Int($g_iMissionEndAssistantBlockW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantBlockY
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]Un assistant peut vous aider pendant un cours. Choisissez-en un en inter-cours avant de commencer la partie." & @LF & "[0xFFC400]Confisquez des objets de collection pour débloquer vos assistants. Plus l'objet est rare, plus il vous rapporte de points !")
+            L10n_Get("MissionEnd_AssistantHelpL1") & @LF & L10n_Get("MissionEnd_AssistantHelpL2"))
 EndFunc
 
 Func MissionEnd_GetCharacterAsset()
@@ -508,8 +510,9 @@ Func MissionEnd_DrawRecap($hGraphics)
     Local $iInnerW = $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2)
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
 
-    Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $MISSION_END_RECAP_TITLE, 16, True)
-    RenderOutGameUi_DrawText($hGraphics, $MISSION_END_RECAP_TITLE, $iInnerX + Int(($iInnerW - $iTitleW) / 2), _
+    Local $sRecapTitle = L10n_Get($MISSION_END_RECAP_TITLE_KEY)
+    Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sRecapTitle, 16, True)
+    RenderOutGameUi_DrawText($hGraphics, $sRecapTitle, $iInnerX + Int(($iInnerW - $iTitleW) / 2), _
             $iContentTop, 16, $OUT_UI_TEXT_BLUE_COLOR, True, $iTitleW + 8, 24)
 
     Local $iColTop = $iContentTop + 44
@@ -525,7 +528,7 @@ Func MissionEnd_DrawRecap($hGraphics)
     Local $iRightX = $iLeftX + $iRewardsW + $iGap
 
     MissionEnd_DrawRecapRewards($hGraphics, $iLeftX, $iColTop, $iRewardsW)
-    RenderOutGameUi_DrawClassResultsBox($hGraphics, $iRightX, $iColTop, $iResultsW, $iContentBottom - $iColTop, "Résultats de la classe :", False)
+    RenderOutGameUi_DrawClassResultsBox($hGraphics, $iRightX, $iColTop, $iResultsW, $iContentBottom - $iColTop, L10n_Get("MissionEnd_ClassResults"), False)
 
     MissionEnd_DrawRecapUnlocks($hGraphics)
     MissionEnd_DrawRecapContinueButton($hGraphics)
@@ -556,7 +559,7 @@ Func MissionEnd_DrawRecapUnlocks($hGraphics)
     EndIf
     Local $iBlockX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iBlockW) / 2)
 
-    Local $sTitle = "Niveau de vie augmenté :"
+    Local $sTitle = L10n_Get("MissionEnd_LifeLevelUp")
     Local $iTitleH = MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sTitle, $iBlockW, 12, True)
     Local $iGap = 4
     Local $iBodyH = MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sBody, $iBlockW, 11, True)
@@ -615,7 +618,7 @@ Func MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sText, $iW, $iSize
 EndFunc
 
 Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Vos récompenses", $iX, $iY, 14, $OUT_UI_TEXT_BLUE_COLOR, True, $iW, 22)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Rewards"), $iX, $iY, 14, $OUT_UI_TEXT_BLUE_COLOR, True, $iW, 22)
 
     ; Objectif dans son cadre (comme les autres ecrans) mais sans la ligne
     ; XP/cours restants : cadre plus bas et plus large, avec la coche verte
@@ -643,7 +646,7 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iXpX + $iXpValW + 4, $iXpY + 3, 1)
     EndIf
 
-    RenderOutGameUi_DrawText($hGraphics, "Objectif réussi dans les temps !", $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ObjectiveInTime"), $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
 EndFunc
 
 Func MissionEnd_DrawRecapContinueButton($hGraphics)
@@ -656,14 +659,14 @@ Func MissionEnd_DrawRecapContinueButton($hGraphics)
     RenderOutGameUi_FillRect($hGraphics, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
             $g_iMissionEndContinueW, $g_iMissionEndContinueH, $MISSION_END_BUTTON_BG_COLOR)
 
-    Local $sLabel = "Continuer"
+    Local $sLabel = L10n_Get("MissionEnd_Continue")
     Local $iLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, 12, True)
     RenderOutGameUi_DrawText($hGraphics, $sLabel, $g_iMissionEndContinueX + Int(($g_iMissionEndContinueW - $iLabelW) / 2), _
             $g_iMissionEndContinueY + 7, 12, $MISSION_END_BUTTON_TEXT_COLOR, True, $iLabelW + 8, 18)
 EndFunc
 
 Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
-    Local $sPrefix = "Bilan du cours : "
+    Local $sPrefix = L10n_Get("MissionEnd_CourseSummaryPrefix") & " "
     Local $sCourseName = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
     RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iY, 14, $MISSION_END_TEXT_COLOR, True, $iW, 22)
     Local $iPrefixWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPrefix, 14, True)
@@ -723,26 +726,28 @@ Func MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iY, $iLeftAsset, $sValue, $i
 EndFunc
 
 Func MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Cours parfait !", $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_PerfectTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
 
-    Local $sLine = "Bravo, vous finissez le cours avec " & $g_iMissionEndRemainingTurns & " tours d'avance :"
+    Local $mPerfect[]
+    $mPerfect["n"] = $g_iMissionEndRemainingTurns
+    Local $sLine = L10n_Get("MissionEnd_PerfectIntro", $mPerfect)
     Local $iLineH = 32
     RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
 
     Local $iIconY = $iY + 22 + $iLineH + 4
     MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iIconY, _
-            $ASSET_WWW_POINT, String($g_iMissionEndPerfectXpBonus), $ASSET_WWW_ICON_SMALL_XP, "bonus")
+            $ASSET_WWW_POINT, String($g_iMissionEndPerfectXpBonus), $ASSET_WWW_ICON_SMALL_XP, L10n_Get("MissionEnd_XpBonusLabel"))
 
     MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iIconY + 20, _
-            $ASSET_WWW_POINT, String($g_iMissionEndPerfectCoinBonus), $ASSET_WWW_COIN, "de réduction sur le cours suivant")
+            $ASSET_WWW_POINT, String($g_iMissionEndPerfectCoinBonus), $ASSET_WWW_COIN, L10n_Get("MissionEnd_CoinReductionLabel"))
 
     Return $iIconY + 40 - $iY
 EndFunc
 
 Func MissionEnd_DrawGameOverBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Crise de nerf", $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_GameOverTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
 
-    Local $sLine = "Vous n'avez pas tenu jusqu'à la fin du cours... Courage, vous ferez mieux au prochain !"
+    Local $sLine = L10n_Get("MissionEnd_GameOverText")
     Local $iLineH = 48
     RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
 
@@ -750,7 +755,7 @@ Func MissionEnd_DrawGameOverBlock($hGraphics, $iX, $iY, $iW)
 EndFunc
 
 Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Expérience", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Experience"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     ; Enregistre la zone de survol de la barre d'XP : permet d'afficher la popup
     ; d'experience au survol sur l'ecran de bilan (issue #349).
@@ -758,7 +763,7 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
 
     Local $iTotalXp = Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) + Int($g_iMissionEndPerfectXpBonus)
     Local $iLineY = $iY + 22 + 56
-    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
     Local $iValueX = $iX + 85
     RenderOutGameUi_DrawText($hGraphics, String($iTotalXp), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
     Local $iIconX = $iValueX + 30
@@ -770,10 +775,10 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
 EndFunc
 
 Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Budget", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Budget"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     Local $iLineY = $iY + 22
-    RenderOutGameUi_DrawText($hGraphics, "Vous gagnez", $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
     Local $iValueX = $iX + 85
     RenderOutGameUi_DrawText($hGraphics, String($g_iMissionEndBudgetGain), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
     Local $iIconX = $iValueX + 30
@@ -785,13 +790,13 @@ Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
 EndFunc
 
 Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Objets confisqués", $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
-    RenderOutGameUi_DrawText($hGraphics, "Aucun objet confisqué", $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ConfiscatedItems"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NoConfiscatedItems"), $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
     Return 42
 EndFunc
 
 Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, "Prochain assistant", $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NextAssistant"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
 
     ; Assistant(s) debloque(s) pendant ce cours : la jauge s'affiche pleine et le
     ; texte annonce le(s) nom(s) plutot que la phrase explicative (issue #369).
@@ -828,7 +833,7 @@ Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
 
     ; Si des assistants viennent d'etre debloques pendant ce cours, on annonce
     ; leur nom a la place de la phrase explicative (issue #369).
-    Local $sText = "Chaque objet confisqué vous aide à débloquer un nouvel assistant !"
+    Local $sText = L10n_Get("MissionEnd_AssistantHint")
     If $bJustUnlocked Then
         Local $sNames = ""
         For $i = 0 To UBound($aNewly) - 1
@@ -837,7 +842,9 @@ Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
             EndIf
             $sNames &= StaffRoom_GetAssistantNameByRosterIndex(Int($aNewly[$i]))
         Next
-        $sText = "Nouvel assistant débloqué : " & $sNames
+        Local $mNames[]
+        $mNames["names"] = $sNames
+        $sText = L10n_Get("MissionEnd_NewAssistantUnlocked", $mNames)
     EndIf
     RenderOutGameUi_DrawText($hGraphics, $sText, _
             $iTextX, $iIconY, 9, $MISSION_END_TEXT_COLOR, False, $iTextW, $iIconH)
@@ -859,7 +866,7 @@ EndFunc
 
 Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
     Local $iCurY = $iY
-    RenderOutGameUi_DrawText($hGraphics, "Objectif en cours", $iX, $iCurY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ObjectiveOngoing"), $iX, $iCurY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
     $iCurY += 24
 
     Local $iListW = $iW - $OUT_UI_LEFT_SECTION_RIGHT_PAD
@@ -889,10 +896,10 @@ EndFunc
 Func MissionEnd_DrawContinueButton($hGraphics)
     ; Objectif rempli : on valide la mission ; sinon on poursuit le cours.
     Local $bObjectiveReached = Mission_IsObjectiveReached()
-    Local $sLabel = "Continuer"
+    Local $sLabel = L10n_Get("MissionEnd_Continue")
     Local $iButtonW = $MISSION_END_BUTTON_W
     If $bObjectiveReached Then
-        $sLabel = "Valider votre mission !"
+        $sLabel = L10n_Get("MissionEnd_ValidateMission")
         $iButtonW = $MISSION_END_BUTTON_W_WIDE
     EndIf
 

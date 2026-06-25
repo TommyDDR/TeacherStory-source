@@ -2162,7 +2162,7 @@ Func Game_ShowLoadingScreen()
     _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrush)
     _GDIPlus_BrushDispose($hBrush)
 
-    Local $sLoading = "Chargement..."
+    Local $sLoading = L10n_Get("Loading")
     Local $iScale = 2
     Local $iTextWidth = 0
     Local $iTextX = 0

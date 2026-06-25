@@ -61,6 +61,9 @@ Mission_ResetOffers()
 
 Func Mission_Reset()
     $g_tMission[$MISSION_ID] = -1
+    ; Defaut transitoire (Mission_Reset est appele au chargement du module, avant
+    ; L10n_Init) : litteral volontaire, ecrase par un vrai niveau localise avant
+    ; tout affichage (cf. Mission_GetClassLevelNameByTeacherGrade).
     $g_tMission[$MISSION_CLASS_LEVEL] = "Quatrième"
     $g_tMission[$MISSION_CLASS_LETTER] = "A"
     $g_tMission[$MISSION_COURSE_TYPE] = $COURSE_TYPE_MATHS
@@ -559,13 +562,13 @@ EndFunc
 Func Mission_GetCourseTypeName($iCourseType)
     Switch Int($iCourseType)
         Case $COURSE_TYPE_HISTORY_GEO
-            Return "Histoire/Géo"
+            Return L10n_Get("CourseType_HistoryGeo")
         Case $COURSE_TYPE_MATHS
-            Return "Maths"
+            Return L10n_Get("CourseType_Maths")
         Case $COURSE_TYPE_SCIENCES
-            Return "Sciences"
+            Return L10n_Get("CourseType_Sciences")
     EndSwitch
-    Return "Cours"
+    Return L10n_Get("CourseType_Default")
 EndFunc
 
 Func Mission_GetObjectiveText()
@@ -583,26 +586,31 @@ Func Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
     $iRequired = Int($iRequired)
     $iStudentCount = Int($iStudentCount)
 
+    Local $mP[]
     If $iRequired = -1 Or $iRequired >= $iStudentCount Then
         If $iMinGrade = 10 Then
-            Return "Aucun redoublant"
+            Return L10n_Get("Objective_NoRepeater")
         EndIf
-        Return "Note minimale : " & $iMinGrade & " / 20"
+        $mP["n"] = $iMinGrade
+        Return L10n_Get("Objective_MinNote", $mP)
     EndIf
 
     Switch $iMinGrade
         Case 10
             Local $iMaxFailing = $iStudentCount - $iRequired
             If $iMaxFailing < 0 Then $iMaxFailing = 0
-            Local $sPlural = "s"
-            If $iMaxFailing = 1 Then $sPlural = ""
-            Return $iMaxFailing & " redoublant" & $sPlural & " maximum"
+            $mP["n"] = $iMaxFailing
+            $mP["s"] = ($iMaxFailing = 1) ? "" : "s"
+            Return L10n_Get("Objective_MaxRepeaters", $mP)
         Case 12
-            Return "Mentions 'Assez Bien' x " & $iRequired
+            $mP["n"] = $iRequired
+            Return L10n_Get("Objective_MentionAB", $mP)
         Case 14
-            Return "Mentions 'Bien' x " & $iRequired
+            $mP["n"] = $iRequired
+            Return L10n_Get("Objective_MentionB", $mP)
         Case 16
-            Return "Mentions 'Très Bien' x " & $iRequired
+            $mP["n"] = $iRequired
+            Return L10n_Get("Objective_MentionTB", $mP)
     EndSwitch
 
     Return ""
@@ -701,13 +709,13 @@ EndFunc
 Func Mission_GetClassLevelNameByTeacherGrade($iTeacherGrade)
     Switch Int($iTeacherGrade)
         Case 1, 2
-            Return "Sixième"
+            Return L10n_Get("ClassLevel_Sixieme")
         Case 3, 4
-            Return "Cinquième"
+            Return L10n_Get("ClassLevel_Cinquieme")
         Case 5, 6
-            Return "Quatrième"
+            Return L10n_Get("ClassLevel_Quatrieme")
         Case Else
-            Return "Troisième"
+            Return L10n_Get("ClassLevel_Troisieme")
     EndSwitch
 EndFunc
 

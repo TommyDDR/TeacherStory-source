@@ -281,7 +281,7 @@ Func GrandesVacances_DrawLeftPanel($hGfx, $iX, $iY, $iW, $iH)
     Local $iCursorY = $iY + $GV_PAD
 
     ; Zone informative : titre + description.
-    RenderOutGameUi_DrawText($hGfx, "C'est les vacances !", $iContentX, $iCursorY, 16, $GV_TITLE_COLOR, True, $iContentW, 26)
+    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_Title"), $iContentX, $iCursorY, 16, $GV_TITLE_COLOR, True, $iContentW, 26)
     $iCursorY += 30
 
     ; Intro en gras (sans puce).
@@ -307,9 +307,9 @@ Func GrandesVacances_DrawLeftPanel($hGfx, $iX, $iY, $iW, $iH)
     $iCursorY += 40
 
     ; Bloc de choix de la compétence à conserver.
-    RenderOutGameUi_DrawText($hGfx, "Je passe à l'année suivante !", $iContentX, $iCursorY, 13, $GV_TEXT_COLOR, True, $iContentW, 20)
+    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NextYearTitle"), $iContentX, $iCursorY, 13, $GV_TEXT_COLOR, True, $iContentW, 20)
     $iCursorY += 22
-    RenderOutGameUi_DrawText($hGfx, "Choisissez la compétence à conserver :", $iContentX, $iCursorY, 10, $GV_TEXT_COLOR, False, $iContentW, 16)
+    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_ChooseSkill"), $iContentX, $iCursorY, 10, $GV_TEXT_COLOR, False, $iContentW, 16)
     $iCursorY += 20
 
     ; Grille des compétences sélectionnables (multi-lignes).
@@ -324,10 +324,9 @@ Func GrandesVacances_DrawLeftPanel($hGfx, $iX, $iY, $iW, $iH)
     $iCursorY += $GV_ICON + 16
 
     ; Zone « Pas décidé ? ».
-    RenderOutGameUi_DrawText($hGfx, "Pas décidé ?", $iContentX, $iCursorY, 11, $GV_TEXT_COLOR, True, $iContentW, 18)
+    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NotDecided"), $iContentX, $iCursorY, 11, $GV_TEXT_COLOR, True, $iContentW, 18)
     $iCursorY += 18
-    Local $sNote = "Vous pouvez continuer à jouer l'année scolaire actuelle si vous le souhaitez. " & _
-            "Une fois votre jauge d'expérience pleine, vous resterez au niveau actuel et ne gagnerez plus de points pour le classement."
+    Local $sNote = L10n_Get("Vacances_NotDecidedNote")
     Local $iNoteH = GrandesVacances_MeasureWrappedHeight($hGfx, $sNote, 9, False, $iContentW)
     If $iNoteH < 14 Then $iNoteH = 14
     RenderOutGameUi_DrawText($hGfx, $sNote, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iContentW, $iNoteH + 4)
@@ -404,7 +403,7 @@ Func GrandesVacances_DrawBox($hGfx, $iX, $iY)
 EndFunc
 
 Func GrandesVacances_DrawConfirmButton($hGfx, $iX, $iY)
-    Local $sLabel = "Oui, je passe au grade supérieur"
+    Local $sLabel = L10n_Get("Vacances_ConfirmButton")
     Local $bEnabled = GrandesVacances_HasSelection()
     Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, 9, True)
     Local $iBtnW = $iTextW + 20
@@ -422,7 +421,7 @@ Func GrandesVacances_DrawConfirmButton($hGfx, $iX, $iY)
 EndFunc
 
 Func GrandesVacances_DrawStayButton($hGfx, $iX, $iY)
-    Local $sLabel = "Je reste au grade actuel"
+    Local $sLabel = L10n_Get("Vacances_StayButton")
     Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, 9, True)
     Local $iBtnW = $iTextW + 20
     RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iBtnW, $GV_BTN_H, $GV_BTN_ACTIVE_BG)
@@ -443,7 +442,7 @@ Func GrandesVacances_DrawRightPanel($hGfx, $iX, $iY, $iW, $iH)
     Local $iContentX = $iBoxX + $iInnerPad
     Local $iContentW = $iBoxW - (2 * $iInnerPad)
 
-    Local $sIntro = "Vous avez choisi les compétences suivantes jusqu'à maintenant :"
+    Local $sIntro = L10n_Get("Vacances_ConservedIntro")
     Local $iIntroH = GrandesVacances_MeasureWrappedHeight($hGfx, $sIntro, 9, False, $iContentW)
     If $iIntroH < 14 Then $iIntroH = 14
 
@@ -483,7 +482,7 @@ EndFunc
 
 ; Phrase d'introduction (affichée en gras, sans puce, au-dessus des puces).
 Func GrandesVacances_GetIntroText()
-    Return "Vous avez atteint le niveau maximum, il est temps de passer à une nouvelle année scolaire :"
+    Return L10n_Get("Vacances_Intro")
 EndFunc
 
 ; Puces de la description (sans le glyphe « • », ajouté au rendu pour gérer
@@ -495,19 +494,21 @@ Func GrandesVacances_BuildDescription()
     Local $iCurMax = Progression_GetMaxLevelForGrade($iGrade)
     Local $iNextMax = Progression_GetMaxLevelForGrade($iGrade + 1)
 
-    Local $sLevelsClause = "Vous commencez la nouvelle année au niveau 1. Vous conservez une compétence au choix"
+    Local $sLevelsClause
     If $iNextMax > $iCurMax Then
-        $sLevelsClause &= " et débloquez les niveaux " & _
-                ($iCurMax + 1) & " à " & $iNextMax & "."
+        Local $mP[]
+        $mP["from"] = $iCurMax + 1
+        $mP["to"] = $iNextMax
+        $sLevelsClause = L10n_Get("Vacances_LevelsClauseUnlock", $mP)
     Else
-        $sLevelsClause &= "."
+        $sLevelsClause = L10n_Get("Vacances_LevelsClause")
     EndIf
 
     Local $aBullets[4]
-    $aBullets[0] = "Passez au grade supérieur !"
-    $aBullets[1] = "James Norray part en vacances à la recherche de ses ancêtres. Il ramènera des souvenirs uniques pour la nouvelle année scolaire !"
+    $aBullets[0] = L10n_Get("Vacances_Bullet_Grade")
+    $aBullets[1] = L10n_Get("Vacances_Bullet_Vacation")
     $aBullets[2] = $sLevelsClause
-    $aBullets[3] = "Vous conservez bien sûr vos meubles et vos objets de collection."
+    $aBullets[3] = L10n_Get("Vacances_Bullet_Furniture")
     Return $aBullets
 EndFunc
 

@@ -318,7 +318,7 @@ Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, 
             [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_COMPUTER, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/41__SFX_keyboard.wav", 0, 0, 0], _
-            [$TCS_TAP_TEXT, "tap", 0, $iComputerNode, 20, -15, 10, 5], _
+            [$TCS_TAP_TEXT, L10n_Get("KeyboardTypeSound"), 0, $iComputerNode, 20, -15, 10, 5], _
             [$TCS_WAIT, $TEACHER_SHARE_EXPERIENCE_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
@@ -595,7 +595,7 @@ Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
             [$TCS_ANIM, $JAMES_ANIM_SUPERJAMES, 0, 0, 0, 1], _
             [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_SAY, "Mais qu'est-ce qui m'arrive ? Je suis James Norray !", $SICK_LEAVE_SAY_MS, 0, 0, 0], _
+            [$TCS_SAY, L10n_Get("T_SickLeaveGetUp"), $SICK_LEAVE_SAY_MS, 0, 0, 0], _
             [$TCS_CALL, "SickLeave_FullHeal", 0, 0, 0, 0], _
             [$TCS_ANIM_ONCE, $JAMES_ANIM_SUPERJAMES, 1, $SICK_LEAVE_ANIM_FRAME_MS, 0, 1], _
             [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_1, 0, 0, 0, 0], _
@@ -679,15 +679,15 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, 0, 0, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
-            [$TCS_SAY, "Bonjour.", $iSayMs, 1, 0, 0], _
+            [$TCS_SAY, L10n_Get("T_GoodMorning"), $iSayMs, 1, 0, 0], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
-            [$TCS_SAY, "Allons-y.", $iSayMs, 1, 0, 0], _
+            [$TCS_SAY, L10n_Get("T_LetsGo"), $iSayMs, 1, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_TAPE_PIED_BACK, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _
             [$TCS_SCREEN_SHAKE, 0, 2, 500, 0, 0], _
-            [$TCS_SPLASH_SCREEN, "Enseignez !", $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
+            [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_WRITE, 0, 0, 0, 1], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _

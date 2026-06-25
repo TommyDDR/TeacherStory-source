@@ -1026,7 +1026,7 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     If $bDrawMouseHint Then
         Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
     EndIf
-    Render_DrawSmallTextOnGraphics($hGraphics, "Clic-droit : plus d'infos", $iCardX + 22 - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFD2C7AC)
+    Render_DrawSmallTextOnGraphics($hGraphics, L10n_Get("MoreInformation"), $iCardX + 22 - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFD2C7AC)
     Render_DrawSmallTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFFFC000)
 
     _GDIPlus_BrushDispose($hBrushBottomBand)
@@ -1452,10 +1452,10 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $iGaugeValueX = 0
     Local $iGaugeY = 0
     Local $iContentY = 120
-    Local $sCharacterLabel = "Caractère :"
+    Local $sCharacterLabel = L10n_Get("DetailOverlay_CharacterLabel")
     Local $sCharacterValue = Data_GetStudentCharacterName($iStudent)
-    Local $sLifeLabel = "Bêtise :"
-    Local $sBoredomLabel = "Ennui :"
+    Local $sLifeLabel = L10n_Get("DetailOverlay_LifeLabel")
+    Local $sBoredomLabel = L10n_Get("DetailOverlay_BoredomLabel")
     Local $sBoredomValue = "--"
     Local $sLifeValue = "--"
     ; Resolve the student special skill through the skills DB so the detail overlay
@@ -1478,8 +1478,11 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, $iY, $FONT_LARGE, $iNameColor)
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_NAME, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $FONT_LARGE) + 8, 24)
     $iY += 30
-    Render_DrawBigTextOnGraphics($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $iTextLeft, $iY, $FONT_MEDIUM, $iNameColor)
-    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_GRADE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, "Note : " & Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20", $FONT_MEDIUM) + 8, 18)
+    Local $mNote[]
+    $mNote["n"] = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE])
+    Local $sNoteLine = L10n_Get("DetailOverlay_NoteLine", $mNote)
+    Render_DrawBigTextOnGraphics($hGraphics, $sNoteLine, $iTextLeft, $iY, $FONT_MEDIUM, $iNameColor)
+    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_GRADE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sNoteLine, $FONT_MEDIUM) + 8, 18)
     $iY += 20
     Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
     Render_DrawBigTextOnGraphics($hGraphics, $sCharacterValue, $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)

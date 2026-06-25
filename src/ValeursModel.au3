@@ -99,11 +99,17 @@ EndFunc
 Func Valeurs_BuildHeaderLine($iId)
     $iId = Int($iId)
     If $iId = $VALEUR_PRESENT_ID Then
-        Return "Voici la valeur du présent :"
+        Return L10n_Get("Valeur_HeaderPresent")
     EndIf
-    Local $aOrdinaux[7] = ["Septième", "Sixième", "Cinquième", "Quatrième", "Troisième", "Deuxième", "Première"]
+    Local $aOrdinaux[7] = [ _
+            L10n_Get("Ordinal_Septieme"), L10n_Get("Ordinal_Sixieme"), _
+            L10n_Get("Ordinal_Cinquieme"), L10n_Get("Ordinal_Quatrieme"), _
+            L10n_Get("Ordinal_Troisieme"), L10n_Get("Ordinal_Deuxieme"), _
+            L10n_Get("Ordinal_Premiere")]
     If $iId < 1 Or $iId > 7 Then Return ""
-    Return $aOrdinaux[$iId - 1] & " valeur du passé :"
+    Local $mP[]
+    $mP["ordinal"] = $aOrdinaux[$iId - 1]
+    Return L10n_Get("Valeur_HeaderPast", $mP)
 EndFunc
 
 ; "le shérif" / "l'architecte" : "l'" si le metier commence par une voyelle,
@@ -122,9 +128,11 @@ EndFunc
 Func Valeurs_BuildRepresenteeLine($iId)
     $iId = Int($iId)
     If $iId = $VALEUR_PRESENT_ID Then
-        Return "Représentée par vous, James Norray. Soyez en digne."
+        Return L10n_Get("Valeur_RepresenteePresent")
     EndIf
     Local $sMetier = Valeurs_GetFieldById($iId, $VALEUR_DEF_METIER)
     Local $sNom = Valeurs_GetFieldById($iId, $VALEUR_DEF_NOM)
-    Return "Représentée par " & Valeurs_MetierWithArticle($sMetier) & " " & $sNom
+    Local $mP[]
+    $mP["who"] = Valeurs_MetierWithArticle($sMetier) & " " & $sNom
+    Return L10n_Get("Valeur_RepresenteePast", $mP)
 EndFunc

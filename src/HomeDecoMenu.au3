@@ -16,20 +16,21 @@ Global Const $HOMEDECO_ROW_COLOR = 2
 Global Const $HOMEDECO_MENU_TEXT_SIZE = 1
 
 ; Definition des lignes (de haut en bas). La premiere est l'en-tete cliquable
-; qui ouvre / ferme le reste.
-Global $g_aHomeDecoMenuRowLabel[16] = [ _
-    "Personnaliser la déco", _
-    "Mur chambre", "> Couleur", _
-    "Sol chambre", "> Couleur", _
-    "Mur SdB", "> Couleur", _
-    "Sol SdB", "> Couleur", _
-    "Baignoire", _
-    "Lavabo", _
-    "WC", _
-    "Murs extérieurs", _
-    "Table basse", _
-    "Canapé", _
-    "Lit"]
+; qui ouvre / ferme le reste. On stocke les CLES L10n (pas le texte) : le libelle
+; affiche est resolu au rendu via HomeDecoMenu_RowLabel (L10n_Init a deja tourne).
+Global $g_aHomeDecoMenuRowKey[16] = [ _
+    "CustomizeHome", _
+    "Cust_roomWall", "Color", _
+    "Cust_roomGround", "Color", _
+    "Cust_bathWall", "Color", _
+    "Cust_bathGround", "Color", _
+    "Cust_bath", _
+    "Cust_sink", _
+    "Cust_wc", _
+    "Cust_base", _
+    "Cust_smallTable", _
+    "Cust_sofa", _
+    "Cust_bed"]
 
 Global $g_aHomeDecoMenuRowKind[16] = [ _
     $HOMEDECO_ROW_HEADER, _
@@ -58,6 +59,16 @@ Global $g_aHomeDecoMenuRowCat[16] = [ _
     $HOMEDECO_TABLE_BASSE, _
     $HOMEDECO_CANAPE, _
     $HOMEDECO_LIT]
+
+; Libelle affiche d'une ligne, localise au moment du rendu. Les lignes "Couleur"
+; sont prefixees "> " comme dans la maquette d'origine.
+Func HomeDecoMenu_RowLabel($iRow)
+    Local $sText = L10n_Get($g_aHomeDecoMenuRowKey[$iRow])
+    If $g_aHomeDecoMenuRowKind[$iRow] = $HOMEDECO_ROW_COLOR Then
+        Return "> " & $sText
+    EndIf
+    Return $sText
+EndFunc
 
 Global $g_bHomeDecoMenuOpen = False
 Global $g_iHomeDecoMenuWidth = 0
@@ -96,8 +107,8 @@ Func HomeDecoMenu_EnsureMetrics($hGfx)
     EndIf
     Local $iMaxW = 0
     Local $iTextH = 0
-    For $i = 0 To UBound($g_aHomeDecoMenuRowLabel) - 1
-        Local $aMeasure = Render_MeasureSmallText($hGfx, $g_aHomeDecoMenuRowLabel[$i], $HOMEDECO_MENU_TEXT_SIZE)
+    For $i = 0 To UBound($g_aHomeDecoMenuRowKey) - 1
+        Local $aMeasure = Render_MeasureSmallText($hGfx, HomeDecoMenu_RowLabel($i), $HOMEDECO_MENU_TEXT_SIZE)
         If IsArray($aMeasure) Then
             If $aMeasure[0] > $iMaxW Then
                 $iMaxW = $aMeasure[0]
@@ -162,11 +173,11 @@ EndFunc
 ; Indices absolus des lignes affichees, dans l'ordre d'affichage (compacte). La
 ; premiere est toujours l'en-tete. Menu ferme : uniquement l'en-tete.
 Func HomeDecoMenu_GetVisibleRows()
-    Local $aRows[UBound($g_aHomeDecoMenuRowLabel)]
+    Local $aRows[UBound($g_aHomeDecoMenuRowKey)]
     $aRows[0] = 0
     Local $iN = 1
     If $g_bHomeDecoMenuOpen Then
-        For $i = 1 To UBound($g_aHomeDecoMenuRowLabel) - 1
+        For $i = 1 To UBound($g_aHomeDecoMenuRowKey) - 1
             If HomeDecoMenu_IsRowVisible($i) Then
                 $aRows[$iN] = $i
                 $iN += 1
@@ -527,7 +538,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
         EndIf
     EndIf
     Local $iTextY = $iY; + Render_ScaledOffset(1)
-    Render_DrawSmallTextOnGraphics($hGfx, $g_aHomeDecoMenuRowLabel[$iRow], $iTextX, $iTextY, $HOMEDECO_MENU_TEXT_SIZE, $iTextColor, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hGfx, HomeDecoMenu_RowLabel($iRow), $iTextX, $iTextY, $HOMEDECO_MENU_TEXT_SIZE, $iTextColor, $iW, $iH)
 EndFunc
 
 ; Gere un clic souris. Renvoie True si le clic a ete consomme par le menu.

@@ -958,7 +958,10 @@ Func Render_GetHudItemPopupBuyLine($iItemIndex)
     If $iPack <= 0 Or $iCost <= 0 Then
         Return ""
     EndIf
-    Return "Achat: " & $iPack & " pour " & $iCost
+    Local $mParams[]
+    $mParams["n"] = $iPack
+    $mParams["cost"] = $iCost
+    Return L10n_Get("BuyItemLine", $mParams)
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)

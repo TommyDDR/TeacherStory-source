@@ -18,7 +18,7 @@
 ; appele chaque frame, attend que les interactions soient de nouveau permises).
 ; ============================================================================
 
-Global Const $REPLAY_TEXT = "Rejouez !"
+Global Const $REPLAY_TEXT_KEY = "AnnouncePlayAgain" ; cle L10n, resolue au rendu
 Global Const $REPLAY_TEXT_FONT = 3
 Global Const $REPLAY_TEXT_COLOR = 0xBEE900
 Global Const $REPLAY_RISE_MS = 500
@@ -65,10 +65,12 @@ Func ReplayText_Draw($hGraphics)
     EndIf
     If Not Scene_IsSchool() Then Return
 
+    Local $sText = L10n_Get($REPLAY_TEXT_KEY)
+
     ; Mesure du texte pour le centrage horizontal dans la game view.
     Local $iTextWidth = Render_NormalizeFontSize($REPLAY_TEXT_FONT)
     Local $iTextHeight = $iTextWidth
-    Local $aMeasure = Render_MeasureSmallText($hGraphics, $REPLAY_TEXT, $REPLAY_TEXT_FONT)
+    Local $aMeasure = Render_MeasureSmallText($hGraphics, $sText, $REPLAY_TEXT_FONT)
     If IsArray($aMeasure) Then
         $iTextWidth = $aMeasure[0]
         $iTextHeight = $aMeasure[1]
@@ -97,5 +99,5 @@ Func ReplayText_Draw($hGraphics)
     If $iAlpha255 < 0 Then $iAlpha255 = 0
     If $iAlpha255 > 255 Then $iAlpha255 = 255
     Local $iColor = BitOR(BitShift($iAlpha255, -24), $REPLAY_TEXT_COLOR)
-    Render_DrawSmallTextOnGraphics($hGraphics, $REPLAY_TEXT, $iCenterX, Int($fY), $REPLAY_TEXT_FONT, $iColor, $iTextWidth + 16, $iTextHeight + 8)
+    Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iCenterX, Int($fY), $REPLAY_TEXT_FONT, $iColor, $iTextWidth + 16, $iTextHeight + 8)
 EndFunc

@@ -313,11 +313,11 @@ Func Render_DrawRoomChrono()
     Local $sTime = Room_FormatRemainingTime()
     ; Hub post-mission (maison, mission validee) : le bouton relance la selection
     ; d'une nouvelle mission au lieu d'enchainer sur un cours.
-    Local $sButtonText = "Aller en cours"
+    Local $sButtonText = L10n_Get("SkipChronoLabel")
     If $bSickLeave Then
-        $sButtonText = "Se lever !"
+        $sButtonText = L10n_Get("HealChronoLabel")
     ElseIf Scene_IsHome() And Not Mission_HasActive() Then
-        $sButtonText = "Nouvelle mission"
+        $sButtonText = L10n_Get("NewMissionChronoLabel")
     EndIf
     Local $iButtonTextSize = 2
     Local $aButtonTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sButtonText, $iButtonTextSize)

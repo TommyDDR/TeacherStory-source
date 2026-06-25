@@ -132,7 +132,9 @@ Func Student_AnimateGradeFloat($iStudent, $iBonus)
     $g_aStudentGradeFloats[$iBase][0] = $iStudent
     $g_aStudentGradeFloats[$iBase][1] = $fAnimationLife
     $g_aStudentGradeFloats[$iBase][2] = $fAnimationLife
-    $g_aStudentGradeFloats[$iBase][3] = "Note : +" & Student_FormatGrade($iBonus)
+    Local $mGain[]
+    $mGain["gain"] = Student_FormatGrade($iBonus)
+    $g_aStudentGradeFloats[$iBase][3] = L10n_Get("LevelUp", $mGain)
     $g_aStudentGradeFloats[$iBase][4] = $GRADE_CHANGE_COLOR
 EndFunc
 

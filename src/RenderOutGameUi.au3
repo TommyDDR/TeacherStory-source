@@ -769,7 +769,7 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
     EndIf
     Local $iTextY = $iY + Int(($iH - 18) / 2)
     Local $iXpY = $iY + Int(($iH - 15) / 2)
-    RenderOutGameUi_DrawText($hGraphics, "Niveau", $iX + 40, $iTextY, 11, 0xFF258695, True, 85, 18)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_LevelLabel"), $iX + 40, $iTextY, 11, 0xFF258695, True, 85, 18)
     RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 93, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
     If $bRegisterXpRect Then
         $g_iOutUiXpRectX = $iX + 112
@@ -964,7 +964,7 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
                 Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_JAMES_HEAD, $iHeadX, $iHeadY, 1)
             ElseIf Mission_IsSickLeaveRestCell($i) Then
                 ; Cellule "arret maladie" non active (passee) : libelle blanc.
-                Local $sSickLabel = "Arrêt maladie"
+                Local $sSickLabel = L10n_Get("OutUi_SickLeave")
                 Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSickLabel, 8, False)
                 Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
@@ -1040,10 +1040,10 @@ Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
     Local $iW = $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
 
-    RenderOutGameUi_DrawText($hGraphics, "Mission suivante", $iX, $iY, 13, 0xFFEF6F32, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_NextMissionTitle"), $iX, $iY, 13, 0xFFEF6F32, True, $iW, 20)
     $iY += 28
 
-    Local $sText = "Choisissez une **nouvelle classe** à sauver dès que vous êtes prêt à retourner en cours !"
+    Local $sText = L10n_Get("OutUi_ChooseClass")
     Local $iPad = 10
     Local $iLineH = 18
     Local $iTextX = $iX + $iPad
@@ -1179,7 +1179,7 @@ Func RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
     Local $iAnchorX = $g_iOutUiSeasonBreakX + Int($g_iOutUiSeasonBreakW / 2)
     Local $iAnchorY = $g_iOutUiSeasonBreakY
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]Vous avez atteint le niveau maximum, il est temps de passer à [0xFFC400]une nouvelle année scolaire !")
+            L10n_Get("OutUi_MaxLevelPopup"))
 EndFunc
 
 ; Index du bloc « Objectif bonus » sous le curseur, -1 si aucun (issue #433).
@@ -1206,8 +1206,7 @@ Func RenderOutGameUi_DrawBonusPopup($hGraphics)
     Local $iAnchorX = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][0] + Int($g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][2] / 2)
     Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1]
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]Un objectif bonus, c'est un [0xFFC400]tour de jeu supplémentaire[0xFFFFFF] à chaque cours, un [0xFFC400]cours supplémentaire[0xFFFFFF] pour finir votre mission, et une [0xFFC400]récompense surprise[0xFFFFFF] si vous le réussissez !" & @LF & _
-            "Demandez à un ami de vous envoyez un élève pour débloquer cet objectif bonus !")
+            L10n_Get("OutUi_BonusObjectivePopupL1") & @LF & L10n_Get("OutUi_BonusObjectivePopupL2"))
 EndFunc
 
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
@@ -1291,8 +1290,8 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
         $iCurY += $iCaptionH
     EndIf
 
-    RenderOutGameUi_DrawText($hGraphics, "Prénom", $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
-    RenderOutGameUi_DrawTextRight($hGraphics, "Note", $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 60, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 60, 16)
     $iCurY += $iHeaderH
 
     For $i = 0 To $iStudentCount - 1
@@ -1330,7 +1329,7 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
     Local $iTextX = $iX + 30
     Local $iTextY = $iY + 6
-    RenderOutGameUi_DrawText($hGraphics, "Objectif bonus : ", $iTextX, $iTextY, 9, 0xFF258695, False, $BONUS_OBJECTIF_WIDTH, 14)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, 0xFF258695, False, $BONUS_OBJECTIF_WIDTH, 14)
     Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
     RenderOutGameUi_DrawText($hGraphics, "en attente", $iEnAttenteX, $iTextY - 1, 9, 0xFF258695, True, $OUT_UI_LEFT_W - 116, 14)
 
@@ -1347,9 +1346,9 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton
     Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iX + 105, $iY - 2, 1)
 
     $iY += 26
-    RenderOutGameUi_DrawText($hGraphics, "Prenom", $iX + 7, $iY, 10, 0xFF258695, True, 115, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 7, $iY, 10, 0xFF258695, True, 115, 16)
     Local $iClassRightX = $iX + $OUT_UI_LEFT_W - 20 - $OUT_UI_LEFT_SECTION_RIGHT_PAD
-    RenderOutGameUi_DrawTextRight($hGraphics, "Note", $iClassRightX, $iY, 10, 0xFF258695, True, 55, 16)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iClassRightX, $iY, 10, 0xFF258695, True, 55, 16)
     $iY += 20
 
     Local $iRows = RenderOutGameUi_GetDisplayedStudentRows()
@@ -1665,15 +1664,15 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     ReDim $g_aOutUiMissionDifficultyHoverRects[0][6]
     RenderOutGameUi_ClampMissionChoiceScroll()
 
-    Local $sTitle = "Nouvelle mission !"
+    Local $sTitle = L10n_Get("OutUi_MissionChoiceTitle")
     Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sTitle, 16, True)
     RenderOutGameUi_DrawText($hGraphics, $sTitle, $iX + Int(($iW - $iTitleW) / 2), $iY, 16, 0xFF258695, True, $iTitleW + 8, 24)
     $iY += $OUT_UI_MISSION_CHOICE_TITLE_H
-    Local $sSubTitle = "Choisissez une classe parmi celles qui ont besoin de vous."
+    Local $sSubTitle = L10n_Get("OutUi_MissionChoiceSubtitle")
     Local $iSubTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSubTitle, 10, False)
     RenderOutGameUi_DrawText($hGraphics, $sSubTitle, $iX + Int(($iW - $iSubTitleW) / 2), $iY, 10, 0xFF258695, False, $iSubTitleW + 8, 18)
     $iY += $OUT_UI_MISSION_CHOICE_SUBTITLE_H
-    Local $sBonneChance = "Bonne chance, Mr Norray !"
+    Local $sBonneChance = L10n_Get("OutUi_GoodLuck")
     Local $iBonneChanceW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sBonneChance, 10, False)
     RenderOutGameUi_DrawText($hGraphics, $sBonneChance, $iX + Int(($iW - $iBonneChanceW) / 2), $iY, 10, 0xFF258695, True, $iBonneChanceW + 8, 18)
     $iY += $OUT_UI_MISSION_CHOICE_INTRO_H
@@ -1789,9 +1788,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, True)
     RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, True, $iHeaderPartW + 4, 16)
 
-    RenderOutGameUi_DrawText($hGraphics, "Vos élèves :", $iStudentsX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iStudentsW, 16)
-    RenderOutGameUi_DrawText($hGraphics, "Vos objectifs :", $iObjectivesX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iObjectivesW, 16)
-    RenderOutGameUi_DrawText($hGraphics, "Difficulté :", $iActionX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iActionW, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourStudents"), $iStudentsX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iStudentsW, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourObjectives"), $iObjectivesX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iObjectivesW, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Difficulty"), $iActionX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iActionW, 16)
 
     Local $iStudentTableY = $iContentY + 5
     Local $iStudentHeaderTextY = $iStudentTableY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_HEADER_TEXT_H) / 2)
@@ -1800,9 +1799,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iStudentCharacterX = $iStudentsX + 128
     Local $iStudentCharacterCenterX = $iStudentCharacterX + Int(104 / 2)
     Local $iStudentGradeRightX = $iStudentsX + $iStudentsW - 5
-    RenderOutGameUi_DrawText($hGraphics, "Prenom", $iStudentNameX, $iStudentHeaderTextY, 9, 0xFF258695, True, 110, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
-    RenderOutGameUi_DrawText($hGraphics, "Caractere", $iStudentCharacterX, $iStudentHeaderTextY, 9, 0xFF258695, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
-    RenderOutGameUi_DrawTextRight($hGraphics, "Note", $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, 0xFF258695, True, 42, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iStudentNameX, $iStudentHeaderTextY, 9, 0xFF258695, True, 110, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Character"), $iStudentCharacterX, $iStudentHeaderTextY, 9, 0xFF258695, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, 0xFF258695, True, 42, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
 
     Local $iStudentRows = RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
 
@@ -1864,7 +1863,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $iPsyLabelColor = ($bPsyAffordable ? 0xFFFFFFFF : 0xFFD8DDDE)
         Local $iPsyCountColor = ($bPsyAffordable ? 0xFFEF6F32 : 0xFFD8DDDE)
         RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, $iPsyBarColor)
-        Local $sPsyLabel = "Dossiers du psy :"
+        Local $sPsyLabel = L10n_Get("OutUi_PsyFiles")
         Local $sPsyCount = String($iPsyCost)
         Local $iPsyLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyLabel, 8, False)
         Local $iPsyCountW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyCount, 8, True)
@@ -2404,7 +2403,7 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iCharAnchorY2 = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
         ; Caractère masqué (sentinelle -1) : popup sobre sans révéler l'information.
         If $iCharacterId < 0 Then
-            Render_DrawTitleBodyPopupToGraphics($hGraphics, $iCharAnchorX2, $iCharAnchorY2, "", "Caractère inconnu")
+            Render_DrawTitleBodyPopupToGraphics($hGraphics, $iCharAnchorX2, $iCharAnchorY2, "", L10n_Get("OutUi_UnknownCharacter"))
             Return
         EndIf
         Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
@@ -2415,7 +2414,7 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iCharAnchorX = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
         Local $iCharAnchorY = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
 
-        Render_DrawHelperPopupToGraphics($hGraphics, $iCharAnchorX, $iCharAnchorY, "Caractère", $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
+        Render_DrawHelperPopupToGraphics($hGraphics, $iCharAnchorX, $iCharAnchorY, L10n_Get("OutUi_Character"), $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
         Return
     EndIf
 
@@ -2423,8 +2422,8 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iDiffAnchorX = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][4])
         Local $iDiffAnchorY = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][5])
         Render_DrawTitleBodyPopupToGraphics($hGraphics, $iDiffAnchorX, $iDiffAnchorY, _
-                "Difficulté de cette classe.", _
-                "Plus elle est élevée, plus les caractères des élèves sont réputés difficiles à gérer.")
+                L10n_Get("OutUi_DifficultyPopupTitle"), _
+                L10n_Get("OutUi_DifficultyPopupBody"))
         Return
     EndIf
 
@@ -2435,7 +2434,7 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iPsyAnchorY = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_Y])
         Render_DrawTitleBodyPopupToGraphics($hGraphics, $iPsyAnchorX, $iPsyAnchorY, _
                 "", _
-                "Révéler le caractère et la note actuelle de tous les élèves.")
+                L10n_Get("OutUi_RevealPopup"))
     EndIf
 EndFunc
 
@@ -2492,7 +2491,7 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
         Local $iCapAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
         Local $iCapAnchorY = $g_iOutUiXpRectY
         Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iCapAnchorX, $iCapAnchorY, _
-                "[0xFFFFFF]Vous avez atteint le niveau maximum pour cette année scolaire")
+                L10n_Get("OutUi_MaxLevelYearPopup"))
         Return
     EndIf
 
@@ -2512,30 +2511,30 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
 
     Local $iAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
     Local $iAnchorY = $g_iOutUiXpRectY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]Votre expérience" & @LF & "[0xFFC400]" & $sXpValue)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue)
 EndFunc
 
 ; Nom du grade associe au nombre d'annees scolaires realisees (issue #419).
 Func RenderOutGameUi_GetGradeName($iGrade)
     Switch $iGrade
         Case 1
-            Return "Stagiaire"
+            Return L10n_Get("GradeName_1")
         Case 2
-            Return "Instituteur"
+            Return L10n_Get("GradeName_2")
         Case 3
-            Return "Maître"
+            Return L10n_Get("GradeName_3")
         Case 4
-            Return "Professeur"
+            Return L10n_Get("GradeName_4")
         Case 5
-            Return "Grand frère"
+            Return L10n_Get("GradeName_5")
         Case 6
-            Return "Sergent-instructeur"
+            Return L10n_Get("GradeName_6")
         Case 7
-            Return "Lieutenant"
+            Return L10n_Get("GradeName_7")
         Case 8
-            Return "Colonel"
+            Return L10n_Get("GradeName_8")
         Case Else
-            Return "Général"
+            Return L10n_Get("GradeName_Default")
     EndSwitch
 EndFunc
 
@@ -2548,7 +2547,7 @@ Func RenderOutGameUi_DrawGradePopup($hGraphics)
     Local $iAnchorX = $g_iOutUiGradeRectX + Int($g_iOutUiGradeRectW / 2)
     Local $iAnchorY = $g_iOutUiGradeRectY
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]Grade " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @LF & "[0xFFFFFF]Le grade correspond au nombre d'années scolaires réalisées.")
+            "[0xFFFFFF]" & L10n_Get("OutUi_GradeWord") & " " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_GradePopupDesc"))
 EndFunc
 
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)

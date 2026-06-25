@@ -763,8 +763,10 @@ Func SkillChoice_Draw($hGraphics)
     Local $iContentX = $OUT_UI_LEFT_X
     Local $iContentW = ($OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X) - $iContentX
 
-    RenderOutGameUi_DrawText($hPageGraphics, "Niveau " & $iLevel & " !", $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
-    RenderOutGameUi_DrawText($hPageGraphics, "Choisissez une nouvelle compétence !", $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
+    Local $mLevel[]
+    $mLevel["n"] = $iLevel
+    RenderOutGameUi_DrawText($hPageGraphics, L10n_Get("SkillChoice_LevelTitle", $mLevel), $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
+    RenderOutGameUi_DrawText($hPageGraphics, L10n_Get("SkillChoice_ChooseNew"), $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
 
     Local $iRowY = $iContentTop + 64
     ReDim $g_aSkillChoiceCardRects[$iRowCount][4]
@@ -929,7 +931,7 @@ Func SkillChoice_DrawCurrentSkillsPanel($hGraphics, $iY)
     Local $iPanelH = $iGridH + (2 * $iPanelPad)
     Local $iPanelX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iPanelW) / 2)
 
-    Local $sPanelTitle = "Vos compétences actuelles"
+    Local $sPanelTitle = L10n_Get("SkillChoice_CurrentTitle")
     Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPanelTitle, 13, True)
     RenderOutGameUi_DrawText($hGraphics, $sPanelTitle, $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTitleW) / 2), $iY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $OUT_UI_PAPER_W, 20)
 
