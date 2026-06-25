@@ -587,7 +587,10 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             EndIf
 
         Case $TCS_FLOAT_TEXT
-            Teacher_ShowFloatingText(String($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
+            ; Colonne 3 = couleur de bordure (0 => bordure auto par defaut).
+            Local $iFloatOutline = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            If $iFloatOutline = 0 Then $iFloatOutline = -1
+            Teacher_ShowFloatingText(String($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]), $iFloatOutline)
 
         Case $TCS_BURST
             Local $iAnchor = Int($g_aTeacherCutsceneSteps[$iIdx][1])

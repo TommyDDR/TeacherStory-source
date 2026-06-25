@@ -133,6 +133,14 @@ Global Enum _
         $STUDENT_LOSS_ICON_TYPE_BOREDOM
 Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
 Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
+; Texte flottant "Twinoid" affiche a la fin de l'animation de prise de pilule :
+; part du sommet de la tete de James, monte de 10px en fondu sur 1 seconde.
+Global Const $TWINOID_FLOAT_TEXT = "Twinoïde"
+Global Const $TWINOID_FLOAT_COLOR = 0xF3ED61
+Global Const $TWINOID_FLOAT_OUTLINE = 0x8A7700
+Global Const $TWINOID_FLOAT_RISE_PX = 5
+Global Const $TWINOID_FLOAT_DASH_MS = 500
+Global Const $TWINOID_FLOAT_FADE_MS = 1000
 ; Texte "tap" flottant ($TCS_TAP_TEXT) : duree de vie, hauteur de montee,
 ; taille de police (small text) et etalement temporel entre repetitions
 ; (effet "frappe"). Declares ici (avant les #include) pour etre visibles du
@@ -919,7 +927,7 @@ Global $g_aStudentGradeFloats[0][5]
 Global $g_aStudentGradeFlashMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_iMissionPendingEndCause = 0
-Global $g_aTeacherHpChanges[0][11]
+Global $g_aTeacherHpChanges[0][13]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
 ; vie restante (s), vie max (s), delai d'apparition restant (s),
 ; rgb contour (-1 = aucun), taille de police].
@@ -5703,6 +5711,19 @@ Func Teacher_ShowFloatingText($sText, $iRgb, $iOutlineRgb = -1)
     Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb)
 EndFunc
 
+; Texte flottant "Twinoid" affiche a la fin de l'animation de prise de pilule :
+; sommet de la tete, montee de 10px en fondu sur 1 seconde (constantes dediees).
+Func Teacher_ShowTwinoidFloatingText()
+    Local $iStartX = 0
+    Local $iStartY = 0
+    If Not Teacher_GetHeadAnchorScreenPoint($iStartX, $iStartY) Then
+        Return
+    EndIf
+    $iStartY -= 30
+    Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $TWINOID_FLOAT_TEXT, $TWINOID_FLOAT_COLOR, _
+            $TWINOID_FLOAT_OUTLINE, $TWINOID_FLOAT_RISE_PX, $TWINOID_FLOAT_DASH_MS, $TWINOID_FLOAT_FADE_MS, 0)
+EndFunc
+
 ; Variante ancree sur l'assistant etranger (et non sur la tete de James), pour
 ; afficher les HP qu'il perd en absorbant des degats.
 Func Teacher_ShowForeignAssistantFloatingText($sText, $iRgb, $iOutlineRgb = -1)
@@ -5714,24 +5735,33 @@ Func Teacher_ShowForeignAssistantFloatingText($sText, $iRgb, $iOutlineRgb = -1)
     Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb)
 EndFunc
 
-Func Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb = -1)
+; $iRisePx / $iDashMs / $iFadeMs : montee verticale et duree de la courbe de
+; fondu propres a CET item (defauts = comportement historique des pertes/gains HP),
+; lus par item dans Render_DrawTeacherHpChanges (indices 11/12).
+; $iDriftPx : derive horizontale (vers la gauche) pendant la phase de dash.
+; Defaut = 18 (gains/pertes HP) ; passer 0 pour une montee strictement verticale.
+Func Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb = -1, _
+        $iRisePx = 8, $iDashMs = $TEACHER_HP_CHANGE_DASH_MS, $iFadeMs = $TEACHER_HP_CHANGE_FADE_MS, _
+        $iDriftPx = 18)
     If $sText = "" Then
         Return
     EndIf
 
     Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][11]
+    ReDim $g_aTeacherHpChanges[$iBase + 1][13]
     $g_aTeacherHpChanges[$iBase][0] = $iStartX
     $g_aTeacherHpChanges[$iBase][1] = $iStartY
     $g_aTeacherHpChanges[$iBase][2] = 0
-    $g_aTeacherHpChanges[$iBase][3] = ($TEACHER_HP_CHANGE_DASH_MS + $TEACHER_HP_CHANGE_FADE_MS) / 1000
+    $g_aTeacherHpChanges[$iBase][3] = ($iDashMs + $iFadeMs) / 1000
     $g_aTeacherHpChanges[$iBase][4] = $g_aTeacherHpChanges[$iBase][3]
     $g_aTeacherHpChanges[$iBase][5] = $TEACHER_HP_CHANGE_TYPE_GAIN
-    $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset(18)
-    $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset(8)
+    $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset($iDriftPx)
+    $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset($iRisePx)
     $g_aTeacherHpChanges[$iBase][8] = $sText
     $g_aTeacherHpChanges[$iBase][9] = $iRgb
     $g_aTeacherHpChanges[$iBase][10] = $iOutlineRgb
+    $g_aTeacherHpChanges[$iBase][11] = $iDashMs
+    $g_aTeacherHpChanges[$iBase][12] = $iFadeMs
 EndFunc
 
 ; Sème un seul texte "tap" flottant a une position ecran donnee. $fDelaySeconds
@@ -6126,7 +6156,7 @@ Func Teacher_AnimateHpChange($iDelta)
     EndIf
 
     Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][11]
+    ReDim $g_aTeacherHpChanges[$iBase + 1][13]
     $g_aTeacherHpChanges[$iBase][0] = $iStartX
     $g_aTeacherHpChanges[$iBase][1] = $iStartY
     $g_aTeacherHpChanges[$iBase][2] = Abs($iDelta)
@@ -6147,6 +6177,8 @@ Func Teacher_AnimateHpChange($iDelta)
         $g_aTeacherHpChanges[$iBase][9] = 0xFF5C5C
     EndIf
     $g_aTeacherHpChanges[$iBase][10] = -1
+    $g_aTeacherHpChanges[$iBase][11] = $TEACHER_HP_CHANGE_DASH_MS
+    $g_aTeacherHpChanges[$iBase][12] = $TEACHER_HP_CHANGE_FADE_MS
 EndFunc
 
 Func Teacher_UpdateHpChanges()
@@ -7683,6 +7715,7 @@ Func Teacher_UpdateSpecialAnimation()
                 Sound_PlaySfx("assets/sounds/sfx/103__SFX_explosion03.wav")
                 $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
                 $g_iTeacherTwinoidUsedActions = 0
+                Teacher_ShowTwinoidFloatingText()
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
 

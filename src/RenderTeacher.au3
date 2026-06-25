@@ -110,7 +110,7 @@ Func Render_DrawTeacherHpChanges()
         EndIf
 
         Local $fElapsed = $fLifeMax - $fLife
-        Local $fDashMs = $TEACHER_HP_CHANGE_DASH_MS / 1000
+        Local $fDashMs = $g_aTeacherHpChanges[$i][11] / 1000
         Local $fDashRatio = 1.0
         If $fDashMs > 0 Then
             $fDashRatio = $fElapsed / $fDashMs
@@ -125,7 +125,7 @@ Func Render_DrawTeacherHpChanges()
         If $fFadeElapsed < 0 Then
             $fFadeElapsed = 0
         EndIf
-        Local $fFadeMs = $TEACHER_HP_CHANGE_FADE_MS / 1000
+        Local $fFadeMs = $g_aTeacherHpChanges[$i][12] / 1000
         Local $fFadeRatio = 0
         If $fFadeMs > 0 Then
             $fFadeRatio = $fFadeElapsed / $fFadeMs

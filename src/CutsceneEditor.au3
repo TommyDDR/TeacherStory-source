@@ -494,7 +494,7 @@ Func CutsceneEditor_GetParamSlotCount($iType)
         Case $TCS_TELEPORT
             Return 1   ; "point" (x+y via PLACE_POINT)
         Case $TCS_FLOAT_TEXT
-            Return 2
+            Return 3   ; "text" + "rgb" + "outline"
         Case $TCS_TAP_TEXT
             Return 7   ; "text" + "rgb" + "node" + "dx" + "dy" + "repeat" + "scatter"
         Case $TCS_SAY
@@ -675,6 +675,10 @@ Func CutsceneEditor_GetParamSlot($iType, $iSlot, ByRef $sName, ByRef $iMode, ByR
                 $sName = "rgb"
                 $iMode = $CE_EDIT_NUMBER
                 $iCol = 2
+            ElseIf $iSlot = 2 Then
+                $sName = "outline"
+                $iMode = $CE_EDIT_NUMBER
+                $iCol = 3
             EndIf
         Case $TCS_TAP_TEXT
             If $iSlot = 0 Then
@@ -1236,6 +1240,7 @@ Func CutsceneEditor_FormatColumnValue($iIndex, $iCol)
         Case $TCS_FLOAT_TEXT
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
             If $iCol = 2 Then Return "0x" & Hex(Int($vRaw), 8)
+            If $iCol = 3 Then Return "0x" & Hex(Int($vRaw), 8)
         Case $TCS_TAP_TEXT
             If $iCol = 1 Then Return CutsceneEditor_FormatStringLiteral(String($vRaw))
             If $iCol = 2 Then Return "0x" & Hex(Int($vRaw), 6)
