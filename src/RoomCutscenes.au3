@@ -648,6 +648,31 @@ Func StaffRoom_StartCoffeeSay()
     Return True
 EndFunc
 
+; Clic sur un range-dossier / le casier jaune (salle des profs, issue #477) :
+; James commente la replique fournie (FileDescN / FileYellowDesc) sans se
+; deplacer. Le step SAY (synchrone) maintient la bulle ancree sur sa tete
+; pendant $STAFF_ROOM_FILE_SAY_MS puis l'efface : pas de WAIT separe, fin
+; immediate de la cutscene. Ignoree si une cutscene tourne deja.
+Global Const $STAFF_ROOM_FILE_SAY_MS = 1500
+
+Func StaffRoom_StartFileSay($sSayKey)
+    If TeacherCutscene_IsActive() Then
+        Return False
+    EndIf
+
+    Local $sLine = L10n_Get($sSayKey)
+    If $sLine = "" Then
+        Return False
+    EndIf
+
+    Local $aSteps[2][$TCS_COLS] = [ _
+            [$TCS_SAY, $sLine, $STAFF_ROOM_FILE_SAY_MS, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    TeacherCutscene_Start($aSteps)
+    Return True
+EndFunc
+
 ; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
 ; ment locales a la fonction pour etre retouchees facilement.
 Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)

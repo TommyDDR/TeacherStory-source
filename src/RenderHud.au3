@@ -41,6 +41,7 @@ Func Render_DrawHud()
     SkillsUi_DrawRestRoomWorldHoverPopupToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     ValeurTableau_DrawHoverNamePopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomCoffeeHoverPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawStaffRoomFileHoverPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSkillRouletteOverlay($iHudY)
     Render_DrawTargetingSkillTitleToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc

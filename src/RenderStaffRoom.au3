@@ -348,6 +348,144 @@ Func Render_DisposeStaffRoomCoffeePopupCache()
     $g_iStaffRoomCoffeePopupH = 0
 EndFunc
 
+; --- Range-dossiers + casier jaune : popup au survol + replique de James au
+; clic (issue #477). Meme principe que la machine a cafe (#475) : cartouche
+; texte au survol (cle L10n "hover"), puis mini-cutscene SAY au clic (cle "say",
+; 1500ms, James parle sur place). Table des meubles interactifs, une ligne par
+; element : {offsetX, offsetY, asset, cleHover, cleSay}. Les offsets sont relatifs
+; a $STAFF_ROOM_RENDER_X/Y, alignes sur les Render_DrawAssetWorldToGraphics du
+; decor statique (cf. Render_DrawStaffRoomToGraphics et les LOCKER_YELLOW glows).
+Global Enum $STAFF_FILE_OFFX, $STAFF_FILE_OFFY, $STAFF_FILE_ASSET, $STAFF_FILE_HOVER_KEY, $STAFF_FILE_SAY_KEY, $STAFF_FILE_COLS
+Global $g_aStaffRoomFileItems[5][$STAFF_FILE_COLS] = [ _
+        [118, 18, $ASSET_DOSSIER_METAL_FLIP, "File", "FileDesc1"], _
+        [108, 22, $ASSET_DOSSIER_METAL_FLIP, "File", "FileDesc2"], _
+        [70, 43, $ASSET_DOSSIER_METAL_FLIP, "File", "FileDesc3"], _
+        [6, 74, $ASSET_DOSSIER_METAL_FLIP, "File", "FileDesc4"], _
+        [31, 61, $ASSET_LOCKER_YELLOW, "FileYellow", "FileYellowDesc"] _
+        ]
+
+; Renvoie l'index (dans $g_aStaffRoomFileItems) du meuble survole, ou -1. Parcours
+; en sens inverse de l'ordre de dessin (cf. Render_DrawStaffRoomToGraphics, ordre
+; 1->4) : quand deux hitboxes se chevauchent, c'est l'element dessine en dernier,
+; donc affiche au-dessus, qui doit etre considere sous la souris. Hitbox identique
+; au cafe.
+Func Scene_GetStaffRoomFileHovered($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return -1
+    EndIf
+
+    For $i = UBound($g_aStaffRoomFileItems) - 1 To 0 Step -1
+        Local $iAsset = $g_aStaffRoomFileItems[$i][$STAFF_FILE_ASSET]
+        Local $iScreenX = Render_WorldToScreenX($STAFF_ROOM_RENDER_X + $g_aStaffRoomFileItems[$i][$STAFF_FILE_OFFX])
+        Local $iScreenY = Render_WorldToScreenY($STAFF_ROOM_RENDER_Y + $g_aStaffRoomFileItems[$i][$STAFF_FILE_OFFY])
+        Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
+        Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+        If Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+; Clic sur un range-dossier / le casier jaune : James commente avec la replique
+; associee (FileDescN / FileYellowDesc) via une mini-cutscene SAY (issue #477).
+Func Scene_HandleStaffRoomFileClick($iMouseX, $iMouseY)
+    Local $iIndex = Scene_GetStaffRoomFileHovered($iMouseX, $iMouseY)
+    If $iIndex < 0 Then
+        Return False
+    EndIf
+
+    Return StaffRoom_StartFileSay($g_aStaffRoomFileItems[$iIndex][$STAFF_FILE_SAY_KEY])
+EndFunc
+
+; Popup "nom du meuble" au survol des range-dossiers / casier jaune (issue #477).
+; Reprend a l'identique le style et le cache du popup cafe : un seul cartouche a
+; la fois, cache texte-keye (reconstruit seulement quand le texte resolu change,
+; ex. changement de langue ou survol d'un meuble a libelle different).
+Global $g_hStaffRoomFilePopupBmp = 0
+Global $g_sStaffRoomFilePopupCacheText = ""
+Global $g_iStaffRoomFilePopupW = 0
+Global $g_iStaffRoomFilePopupH = 0
+
+Func Render_DrawStaffRoomFileHoverPopup($hGfx)
+    If $hGfx = 0 Then Return
+    If Not Scene_IsStaffRoom() Then Return
+    ; Pas de popup pendant que James parle deja (bulle du clic).
+    If TeacherCutscene_IsActive() Then Return
+    Local $iIndex = Scene_GetStaffRoomFileHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+    If $iIndex < 0 Then Return
+
+    Local $sText = L10n_Get($g_aStaffRoomFileItems[$iIndex][$STAFF_FILE_HOVER_KEY])
+    If $sText = "" Then Return
+
+    Render_EnsureStaffRoomFilePopupCache($hGfx, $sText)
+    If $g_hStaffRoomFilePopupBmp = 0 Then Return
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iX = $iMouseX - Int($g_iStaffRoomFilePopupW / 2)
+    Local $iY = $iMouseY + Render_HudScaled(15)
+
+    ; Clamp dans la zone logique pour ne pas deborder sous les bords.
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomFilePopupW
+    If $iX > $iMaxX Then $iX = $iMaxX
+    If $iX < 0 Then $iX = 0
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomFilePopupH
+    If $iY > $iMaxY Then $iY = $iMaxY
+    If $iY < 0 Then $iY = 0
+
+    _GDIPlus_GraphicsDrawImage($hGfx, $g_hStaffRoomFilePopupBmp, $iX, $iY)
+EndFunc
+
+; (Re)construit le cache du popup (fond noir + texte blanc) si le texte a change.
+Func Render_EnsureStaffRoomFilePopupCache($hMeasureGfx, $sText)
+    If $g_hStaffRoomFilePopupBmp <> 0 And $g_sStaffRoomFilePopupCacheText = $sText Then Return
+
+    Render_DisposeStaffRoomFilePopupCache()
+
+    Local $aMeasure = Render_MeasureSmallText($hMeasureGfx, $sText, $FONT_SMALL)
+    If Not IsArray($aMeasure) Then Return
+    Local $iW = Int($aMeasure[0])
+    Local $iH = Int($aMeasure[1])
+    If $iW < 1 Or $iH < 1 Then Return
+
+    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $hBmp = 0 Then Return
+    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
+    If $hG = 0 Then
+        _GDIPlus_BitmapDispose($hBmp)
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hG, 0x00000000)
+
+    ; Fond noir opaque.
+    Local $hBg = Render_CreateSolidBrush(0xFF000000)
+    _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
+    _GDIPlus_BrushDispose($hBg)
+
+    ; Texte blanc opaque.
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, 0xFFFFFFFF, $iW, $iH)
+
+    _GDIPlus_GraphicsDispose($hG)
+    $g_hStaffRoomFilePopupBmp = $hBmp
+    $g_sStaffRoomFilePopupCacheText = $sText
+    $g_iStaffRoomFilePopupW = $iW
+    $g_iStaffRoomFilePopupH = $iH
+EndFunc
+
+Func Render_DisposeStaffRoomFilePopupCache()
+    If $g_hStaffRoomFilePopupBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hStaffRoomFilePopupBmp)
+        $g_hStaffRoomFilePopupBmp = 0
+    EndIf
+    $g_sStaffRoomFilePopupCacheText = ""
+    $g_iStaffRoomFilePopupW = 0
+    $g_iStaffRoomFilePopupH = 0
+EndFunc
+
 ; Click handler partage entre staff_room et home : meme bouton "Aller en
 ; cours" / "Aller au lit", meme hitbox, meme dispatcher Teacher_StartGoToClassAction
 ; (qui route vers staff GO_TO_CLASS ou home GO_TO_BED selon la scene active).

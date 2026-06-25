@@ -83,6 +83,7 @@ Global Const $JAMES_ANIM_SHOOT = 34
 Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $JAMES_ANIM_CHARGE = 36
 Global Const $JAMES_ANIM_SUPERJAMES = 37
+Global Const $JAMES_ANIM_CORRECT = 38
 Global Enum _
         $PROF_DRINK_TYPE_GLASS = 0, _
         $PROF_DRINK_TYPE_BOTTLE, _
@@ -93,7 +94,7 @@ Global Enum _
 Global $g_aJamesFrameCounts = [ 4, 2, 1, 4, 2, 5, 6, 2, 1, 2, _
                                 3, 3, 3, 4, 6, 3, 8, 4, 5, 10, _
                                 2, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
-                                1, 3, 3, 1, 2, 2, 5, 6]
+                                1, 3, 3, 1, 2, 2, 5, 6, 10]
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
@@ -5429,6 +5430,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     If Scene_HandleStaffRoomCoffeeClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomFileClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
