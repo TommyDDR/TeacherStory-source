@@ -241,6 +241,13 @@ Func Skills_RollTurnHand()
         Return
     EndIf
 
+    ; Le bonus du « + » (Plus de choix) ne vaut que pour le tour ecoule : on le
+    ; remet a zero ici, au tirage de la nouvelle main (et non au changement de
+    ; tour). Les slots supplementaires restent ainsi affiches/grises pendant la
+    ; fenetre d'attente du tour suivant, et « + » ne reapparait qu'avec la
+    ; nouvelle main. La main fraiche repart a la taille de base.
+    $g_iProfSkillTempBonus = 0
+
     Local $aAvailableSkillIds[0]
     Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aAvailableSkillIds, True)
 
@@ -535,10 +542,10 @@ Func Skills_OnTurnAdvance($iTurnDelta)
         Return
     EndIf
 
-    If $g_iProfSkillTempBonus <> 0 Then
-        $g_iProfSkillTempBonus = 0
-        Skills_ClearTemporaryTurnHandSlots()
-    EndIf
+    ; Le bonus du « + » et ses slots supplementaires ne sont PLUS vides ici : ils
+    ; restent affiches/grises pendant la fenetre d'attente du tour suivant. Le
+    ; reset (bonus a zero + slots vides) a lieu au tirage de la nouvelle main,
+    ; dans Skills_RollTurnHand.
 
     For $i = 0 To UBound($g_aSkillRuntime) - 1
         If $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] <= 0 Then
@@ -2842,14 +2849,6 @@ Func Skills_HasTemporaryTurnHandBonus()
     Return (Int($g_iProfSkillTempBonus) > 0)
 EndFunc
 
-Func Skills_ClearTemporaryTurnHandSlots()
-    Local $iBaseHandSize = Skills_GetBaseHandSize()
-    For $i = $iBaseHandSize To UBound($g_aProfTurnSkills) - 1
-        $g_aProfTurnSkills[$i] = -1
-    Next
-    Skills_InvalidateVisibilityCache()
-EndFunc
-
 Func Skills_RecalculateTemporaryTurnHandBonusFromHand()
     Local $iBaseHandSize = Skills_GetBaseHandSize()
     Local $iBonus = 0
@@ -2872,8 +2871,12 @@ Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
         Return 0
     EndIf
 
+    ; Le « + » (Plus de choix) tire parmi tous les skills debloques non deja en
+    ; main, sans filtre d'utilisabilite ($bUsableOnly = False) : le cooldown et le
+    ; cout-en-tours de fin de cours ne doivent pas reduire le pool, sinon sur une
+    ; partie neuve (peu de skills debloques) le tirage de 2 n'en sort qu'1 voire 0.
     Local $aPool[0]
-    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aPool, True)
+    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aPool, False)
     If UBound($aPool) = 0 Then
         Return 0
     EndIf
@@ -2901,7 +2904,11 @@ Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
         EndIf
 
         Local $iPick = Random(0, UBound($aPool) - 1, 1)
-        $g_aProfTurnSkills[$iSlot] = $aPool[$iPick]
+        Local $iPickedSkillId = $aPool[$iPick]
+        $g_aProfTurnSkills[$iSlot] = $iPickedSkillId
+        ; Le « + » peut tirer un skill en cooldown : on remet son cooldown a 0 pour
+        ; qu'il soit immediatement jouable (sinon il s'afficherait grise/inutilisable).
+        Skills_SetCooldownRemaining($iPickedSkillId, 0)
         Skills_RemoveIntArrayIndex($aPool, $iPick)
         $iAddedCount += 1
     Next
