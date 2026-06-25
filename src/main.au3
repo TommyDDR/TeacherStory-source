@@ -5428,6 +5428,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    If Scene_HandleStaffRoomCoffeeClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleSwapSeatClick($iMouseX, $iMouseY) Then
         Return True
     EndIf

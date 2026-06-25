@@ -234,6 +234,120 @@ Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
     Return Teacher_StartShareExperienceAction()
 EndFunc
 
+; Hitbox de la machine a cafe en salle des profs. Mutualisee entre le glow de
+; survol, la popup "DrinkCoffee" et le clic (replique de James, issue #475).
+Func Scene_IsStaffRoomCoffeeHovered($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + 226
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + 45
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_MACHINE_CAFE))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_MACHINE_CAFE))
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+; Clic sur la machine a cafe : James commente avec une replique tiree au hasard
+; du groupe random "m_cafejames", via une mini-cutscene SAY (issue #475).
+Func Scene_HandleStaffRoomCoffeeClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoomCoffeeHovered($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+
+    Return StaffRoom_StartCoffeeSay()
+EndFunc
+
+; --- Popup "DrinkCoffee" au survol de la machine a cafe (issue #475) ----------
+; Reprend le style de la popup "nom" des valeurs (cf. ValeurTableau) : petit
+; cartouche fond noir / texte blanc (police small) ancre sur la souris. Texte
+; constant (cle L10n DrinkCoffee) : cache 1 entree, reconstruit seulement quand
+; le texte resolu change (changement de langue).
+Global $g_hStaffRoomCoffeePopupBmp = 0
+Global $g_sStaffRoomCoffeePopupCacheText = ""
+Global $g_iStaffRoomCoffeePopupW = 0
+Global $g_iStaffRoomCoffeePopupH = 0
+
+Func Render_DrawStaffRoomCoffeeHoverPopup($hGfx)
+    If $hGfx = 0 Then Return
+    If Not Scene_IsStaffRoom() Then Return
+    ; Pas de popup pendant que James parle deja (bulle du clic).
+    If TeacherCutscene_IsActive() Then Return
+    If Not Scene_IsStaffRoomCoffeeHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
+
+    Local $sText = L10n_Get("DrinkCoffee")
+    If $sText = "" Then Return
+
+    Render_EnsureStaffRoomCoffeePopupCache($hGfx, $sText)
+    If $g_hStaffRoomCoffeePopupBmp = 0 Then Return
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iX = $iMouseX - Int($g_iStaffRoomCoffeePopupW / 2)
+    Local $iY = $iMouseY + Render_HudScaled(15)
+
+    ; Clamp dans la zone logique pour ne pas deborder sous les bords.
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomCoffeePopupW
+    If $iX > $iMaxX Then $iX = $iMaxX
+    If $iX < 0 Then $iX = 0
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomCoffeePopupH
+    If $iY > $iMaxY Then $iY = $iMaxY
+    If $iY < 0 Then $iY = 0
+
+    _GDIPlus_GraphicsDrawImage($hGfx, $g_hStaffRoomCoffeePopupBmp, $iX, $iY)
+EndFunc
+
+; (Re)construit le cache du popup (fond noir + texte blanc) si le texte a change.
+Func Render_EnsureStaffRoomCoffeePopupCache($hMeasureGfx, $sText)
+    If $g_hStaffRoomCoffeePopupBmp <> 0 And $g_sStaffRoomCoffeePopupCacheText = $sText Then Return
+
+    Render_DisposeStaffRoomCoffeePopupCache()
+
+    Local $aMeasure = Render_MeasureSmallText($hMeasureGfx, $sText, $FONT_SMALL)
+    If Not IsArray($aMeasure) Then Return
+    Local $iW = Int($aMeasure[0])
+    Local $iH = Int($aMeasure[1])
+    If $iW < 1 Or $iH < 1 Then Return
+
+    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $hBmp = 0 Then Return
+    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
+    If $hG = 0 Then
+        _GDIPlus_BitmapDispose($hBmp)
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hG, 0x00000000)
+
+    ; Fond noir opaque.
+    Local $hBg = Render_CreateSolidBrush(0xFF000000)
+    _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
+    _GDIPlus_BrushDispose($hBg)
+
+    ; Texte blanc opaque.
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, 0xFFFFFFFF, $iW, $iH)
+
+    _GDIPlus_GraphicsDispose($hG)
+    $g_hStaffRoomCoffeePopupBmp = $hBmp
+    $g_sStaffRoomCoffeePopupCacheText = $sText
+    $g_iStaffRoomCoffeePopupW = $iW
+    $g_iStaffRoomCoffeePopupH = $iH
+EndFunc
+
+Func Render_DisposeStaffRoomCoffeePopupCache()
+    If $g_hStaffRoomCoffeePopupBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hStaffRoomCoffeePopupBmp)
+        $g_hStaffRoomCoffeePopupBmp = 0
+    EndIf
+    $g_sStaffRoomCoffeePopupCacheText = ""
+    $g_iStaffRoomCoffeePopupW = 0
+    $g_iStaffRoomCoffeePopupH = 0
+EndFunc
+
 ; Click handler partage entre staff_room et home : meme bouton "Aller en
 ; cours" / "Aller au lit", meme hitbox, meme dispatcher Teacher_StartGoToClassAction
 ; (qui route vers staff GO_TO_CLASS ou home GO_TO_BED selon la scene active).

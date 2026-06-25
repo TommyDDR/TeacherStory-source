@@ -618,6 +618,36 @@ Func SickLeave_OnGetUpEnd()
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
 EndFunc
 
+; Clic sur la machine a cafe (salle des profs, issue #475) : James marche jusqu'au
+; node COFFEE, boit un verre (animation DRINK_GLASS jouee une fois), revient en
+; position debout, puis commente avec une replique tiree au hasard du groupe
+; random "m_cafejames". Le step SAY (synchrone) maintient la bulle ancree sur sa
+; tete pendant $STAFF_ROOM_COFFEE_SAY_MS puis l'efface : pas de WAIT separe.
+; Ignoree si une cutscene tourne deja (evite d'empiler les bulles).
+Global Const $STAFF_ROOM_COFFEE_SAY_MS = 2000
+Global Const $STAFF_ROOM_COFFEE_DRINK_FRAME_MS = 300
+
+Func StaffRoom_StartCoffeeSay()
+    If TeacherCutscene_IsActive() Then
+        Return False
+    EndIf
+
+    Local $sLine = L10n_Random("m_cafejames")
+    If $sLine = "" Then
+        Return False
+    EndIf
+
+    Local $aSteps[5][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COFFEE, 0, 0, 0], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_DRINK_GLASS, 0, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
+            [$TCS_SAY, $sLine, $STAFF_ROOM_COFFEE_SAY_MS, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    TeacherCutscene_Start($aSteps)
+    Return True
+EndFunc
+
 ; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
 ; ment locales a la fonction pour etre retouchees facilement.
 Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
