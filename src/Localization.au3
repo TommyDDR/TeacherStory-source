@@ -1,0 +1,228 @@
+#include-once
+
+; Localisation (i18n) - socle (issue #469).
+;
+; Charge les fichiers de langue lang/<locale>/ UNE SEULE FOIS au demarrage dans
+; des Maps natives (lookup O(1)) : aucun parsing par frame (cf. lecon perf #242).
+;
+;   L10n_Init("fr")                         ; a appeler une fois au demarrage
+;   L10n_Get("T_GoodMorning")               ; -> "Bonjour."
+;   L10n_Get("T_What", __L10n_P("name", "Charlotte"))  ; -> "Oui Charlotte ?"
+;   L10n_Random("m_eddy")                   ; pioche + expansion de grammaire
+;
+; Deux familles de contenu :
+;   ui.txt     cle=valeur          (textes UI/dialogues, ::param:: runtime)
+;   random.txt groupes nommes      (generation procedurale : %groupe% recursif)
+;
+; ::param:: = substitue a l'execution via le parametre $mParams (Map cle->valeur).
+; %groupe%  = expanse recursivement depuis random.txt au moment du tirage.
+
+Global $g_sL10nLocale = ""
+Global $g_mL10nUi[]              ; locale active   : cle -> texte
+Global $g_mL10nUiFallback[]      ; repli "fr"      : cle -> texte
+Global $g_mL10nRandom[]          ; locale active   : groupe -> tableau d'entrees
+Global $g_mL10nRandomFallback[]  ; repli "fr"      : groupe -> tableau d'entrees
+
+Const $L10N_MAX_EXPAND_DEPTH = 12
+
+; --- API publique -----------------------------------------------------------
+
+; Charge la locale active (+ repli "fr" si differente). Retourne True si le
+; fichier ui de la locale active a ete charge avec au moins une entree.
+Func L10n_Init($sLocale = "fr")
+    $g_sL10nLocale = $sLocale
+
+    Local $mU[], $mR[], $mUf[], $mRf[]
+    $g_mL10nUi = $mU
+    $g_mL10nRandom = $mR
+    $g_mL10nUiFallback = $mUf
+    $g_mL10nRandomFallback = $mRf
+
+    Local $iUi = __L10n_LoadUi($sLocale, $g_mL10nUi)
+    __L10n_LoadRandom($sLocale, $g_mL10nRandom)
+
+    If $sLocale <> "fr" Then
+        __L10n_LoadUi("fr", $g_mL10nUiFallback)
+        __L10n_LoadRandom("fr", $g_mL10nRandomFallback)
+    EndIf
+
+    Return ($iUi > 0)
+EndFunc
+
+; Retourne le texte UI pour $sKey, parametres ::x:: substitues depuis $mParams.
+; Repli : locale active -> "fr" -> "[cle]" (visible en dev, jamais un plantage).
+Func L10n_Get($sKey, $mParams = Default)
+    Local $sText
+    If MapExists($g_mL10nUi, $sKey) Then
+        $sText = $g_mL10nUi[$sKey]
+    ElseIf MapExists($g_mL10nUiFallback, $sKey) Then
+        $sText = $g_mL10nUiFallback[$sKey]
+    Else
+        Return "[" & $sKey & "]"
+    EndIf
+    Return __L10n_Format($sText, $mParams)
+EndFunc
+
+; True si la cle existe (locale active ou repli).
+Func L10n_Has($sKey)
+    Return MapExists($g_mL10nUi, $sKey) Or MapExists($g_mL10nUiFallback, $sKey)
+EndFunc
+
+; Tire une entree aleatoire du groupe $sKey, expanse la grammaire %...% puis
+; substitue les ::param::. Retourne "" si le groupe est inconnu.
+Func L10n_Random($sKey, $mParams = Default)
+    Local $sText = __L10n_Expand($sKey, 0)
+    Return __L10n_Format($sText, $mParams)
+EndFunc
+
+; Code de la locale active ("fr", "en", ...).
+Func L10n_Locale()
+    Return $g_sL10nLocale
+EndFunc
+
+; Petit helper pour construire un Map de parametres en une ligne :
+;   L10n_Get("T_What", __L10n_P("name", "Charlotte"))
+Func __L10n_P($sKey, $vValue)
+    Local $m[]
+    $m[$sKey] = $vValue
+    Return $m
+EndFunc
+
+; --- Interne : formatage et grammaire ---------------------------------------
+
+; Substitue les jetons ::cle:: par les valeurs de $mParams (Map). Sans params,
+; renvoie le texte tel quel (les ::cle:: restantes sont laissees visibles).
+Func __L10n_Format($sText, $mParams)
+    If $mParams == Default Then Return $sText
+    If Not IsMap($mParams) Then Return $sText
+    Local $aKeys = MapKeys($mParams)
+    For $i = 0 To UBound($aKeys) - 1
+        $sText = StringReplace($sText, "::" & $aKeys[$i] & "::", $mParams[$aKeys[$i]])
+    Next
+    Return $sText
+EndFunc
+
+; Tire une entree du groupe $sKey et expanse recursivement les %sousgroupe%.
+Func __L10n_Expand($sKey, $iDepth)
+    If $iDepth > $L10N_MAX_EXPAND_DEPTH Then Return ""
+
+    Local $aList = __L10n_RandomList($sKey)
+    If Not IsArray($aList) Then Return ""
+    Local $iN = UBound($aList)
+    If $iN = 0 Then Return ""
+
+    Local $sText = $aList[Random(0, $iN - 1, 1)]
+
+    ; Expansion : remplace chaque %groupe% par un tirage de ce groupe.
+    ; La garde de profondeur ($iDepth) protege des references circulaires ;
+    ; un %groupe% inconnu s'expanse en "" et disparait donc de la boucle.
+    Local $aMatch
+    While 1
+        $aMatch = StringRegExp($sText, "%(\w+)%", 1)
+        If @error Then ExitLoop
+        Local $sSub = $aMatch[0]
+        Local $sRep = __L10n_Expand($sSub, $iDepth + 1)
+        $sText = StringReplace($sText, "%" & $sSub & "%", $sRep, 1)
+    WEnd
+
+    Return $sText
+EndFunc
+
+; Retourne le tableau d'entrees du groupe $sKey (locale active puis repli), "" sinon.
+Func __L10n_RandomList($sKey)
+    If MapExists($g_mL10nRandom, $sKey) Then Return $g_mL10nRandom[$sKey]
+    If MapExists($g_mL10nRandomFallback, $sKey) Then Return $g_mL10nRandomFallback[$sKey]
+    Return ""
+EndFunc
+
+; --- Interne : chargement des fichiers ---------------------------------------
+
+Func __L10n_Path($sLocale, $sFile)
+    Return @ScriptDir & "\..\lang\" & $sLocale & "\" & $sFile
+EndFunc
+
+; Parse ui.txt (cle=valeur) dans $mOut. Retourne le nb d'entrees, -1 si absent.
+Func __L10n_LoadUi($sLocale, ByRef $mOut)
+    Local $sPath = __L10n_Path($sLocale, "ui.txt")
+    If Not FileExists($sPath) Then Return -1
+
+    Local $aLines = __L10n_ReadLines($sPath)
+    Local $iCount = 0
+    For $i = 0 To UBound($aLines) - 1
+        Local $sLine = $aLines[$i]
+        If $sLine = "" Then ContinueLoop
+        If StringLeft($sLine, 1) = "#" Then ContinueLoop
+
+        Local $iEq = StringInStr($sLine, "=", 0, 1) ; 1er '='
+        If $iEq <= 1 Then ContinueLoop
+
+        Local $sKey = StringStripWS(StringLeft($sLine, $iEq - 1), 3)
+        If $sKey = "" Then ContinueLoop
+        $mOut[$sKey] = StringMid($sLine, $iEq + 1)
+        $iCount += 1
+    Next
+    Return $iCount
+EndFunc
+
+; Parse random.txt (groupes indentes) dans $mOut. Retourne le nb de groupes.
+Func __L10n_LoadRandom($sLocale, ByRef $mOut)
+    Local $sPath = __L10n_Path($sLocale, "random.txt")
+    If Not FileExists($sPath) Then Return -1
+
+    Local $aLines = __L10n_ReadLines($sPath)
+    Local $sCurKey = ""
+    Local $aCur[64]
+    Local $iCur = 0
+    Local $iGroups = 0
+
+    For $i = 0 To UBound($aLines) - 1
+        Local $sLine = $aLines[$i]
+        If $sLine = "" Then ContinueLoop
+
+        Local $sFirst = StringLeft($sLine, 1)
+        If $sFirst = "#" Then ContinueLoop
+
+        ; Un en-tete de groupe n'est pas indente et a la forme "nom:".
+        If $sFirst <> @TAB And $sFirst <> " " Then
+            Local $aHead = StringRegExp($sLine, "^(\w+):\s*$", 1)
+            If Not @error Then
+                If $sCurKey <> "" Then
+                    ReDim $aCur[$iCur]
+                    $mOut[$sCurKey] = $aCur
+                    $iGroups += 1
+                EndIf
+                $sCurKey = $aHead[0]
+                Local $aFresh[64]
+                $aCur = $aFresh
+                $iCur = 0
+                ContinueLoop
+            EndIf
+        EndIf
+
+        ; Sinon : entree du groupe courant (espaces de tete retires).
+        If $sCurKey = "" Then ContinueLoop
+        Local $sEntry = StringStripWS($sLine, 1)
+        If $sEntry = "" Then ContinueLoop
+
+        If $iCur >= UBound($aCur) Then ReDim $aCur[UBound($aCur) * 2]
+        $aCur[$iCur] = $sEntry
+        $iCur += 1
+    Next
+
+    If $sCurKey <> "" Then
+        ReDim $aCur[$iCur]
+        $mOut[$sCurKey] = $aCur
+        $iGroups += 1
+    EndIf
+    Return $iGroups
+EndFunc
+
+; Lit un fichier texte et le decoupe en lignes (BOM et CR neutralises).
+; FileRead auto-detecte l'encodage UTF-8 BOM des fichiers de langue.
+Func __L10n_ReadLines($sPath)
+    Local $sData = FileRead($sPath)
+    If StringLeft($sData, 1) = Chr(0xFEFF) Then $sData = StringTrimLeft($sData, 1)
+    $sData = StringReplace($sData, @CRLF, @LF)
+    $sData = StringReplace($sData, @CR, @LF)
+    Return StringSplit($sData, @LF, 2) ; 2 = sans element de comptage
+EndFunc

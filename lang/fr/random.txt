@@ -1,0 +1,1408 @@
+﻿# Grammaire de generation procedurale - genere par tools/convert_resources.py
+# 'nom:' demarre un groupe ; lignes indentees = entrees.
+# %groupe% = expansion recursive ; ::token:: = parametre runtime.
+
+for:
+	Dela
+	De
+	Du
+
+last:
+	borde
+	porte
+	pont
+
+m_name:
+	Dugenoux
+	Glandu
+	Chelou
+	Marcelin
+	Du Gouellec
+	Dugland
+	Boulon
+	Ingénu
+	Bragoche
+	Legaffeur
+	Breloque
+	Gromeau
+	Béluchon
+	Molart
+	Chérasse
+	Ratinier
+	Van Damme
+	Strauss
+	Delaporte
+	Lemol
+	Boulay
+	Duflot
+	Gordon
+	Blake
+	Molasse
+	Fasol
+	Chikiboum
+	Poulolo
+	Yahiaoui
+	Boussion
+	Boulagne
+	Boulanger
+	D'Argentot
+	Dumas
+	Carmack
+	Humbert
+	Gromollard
+	Grolard
+	Labute
+	Malfait
+	Monsallot
+	Soulard
+	Allanzot
+	Renaud
+	Cajoux
+	Dechavalle
+	Dervoire
+	Dulnet
+	Farinoux
+	Collet
+	Pagny
+	Boulet
+	Leroux
+	Lebrun
+	Blondin
+	Gromelin
+	Barichet
+	Clapet
+	Dridi
+	Osborne
+	Joly
+	Jolibois
+	Greer
+
+m_sit:
+	Asseyez-vous.
+	Vous pouvez vous assoir.
+
+langue:
+	du russe
+	du maya
+	de l'indien
+	du chinois
+	de l'espagnol
+	de l'anglais
+	du japonais
+
+mathsign:
+	racine carrée
+	dièse
+	pi
+	plus
+
+digit:
+	1
+	2
+	3
+	4
+	5
+	6
+	7
+	8
+	9
+
+page:
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%%digit%
+	%digit%%digit%%digit%
+	%digit%%digit%%digit%
+	1%digit%%digit%%digit%
+
+badfaction:
+	les orques du Mordor
+	les bisounours
+	les clones de l'Empire
+	les Jedi
+	les Nazis
+	les petits poneys
+
+scientific:
+	Franck Einstein
+	D'Artagnan
+
+planet:
+	Cybertron
+	Tatooïne
+	Vega
+	Naboo
+	Corneria
+	Namek
+
+hero:
+	Chuck Norris
+	Zlatan Ibrahimovic
+	Matt Trakker
+	l'Agence Tout Risque
+	Michael Knight
+	Stallone
+	Jean Claude Van Damme
+	Jeanne d'Arc
+	Jules César
+	D'Artagnan
+
+year:
+	1980
+	1983
+	1987
+	1990
+	1992
+
+assassin:
+	Jack Sparrow
+	Altaïr
+	Obélix
+	Dark Vador
+
+murdered:
+	Lincoln
+	Napoléon
+	Kennedy
+
+interro:
+	World of Warcraft
+	MineCraft
+	les jeux vidéo
+	les Minikeums
+	les dessins animés
+	les Pokémon
+	les mangas
+
+rockband:
+	Metallica
+	Anthrax
+	DragonForce
+	Demoniac
+	Black Sabbath
+	Iron Maiden
+	Motörhead
+	Judas Priest
+	Slayer
+	Megadeth
+
+nanar:
+	Maximum Overdrive
+	Bionic Ninja
+	Kung-Fu Contre Yoga
+	Decapitron
+	Mortal Kombat : Destruction Finale
+	Braindead
+	L'Homme Puma
+	Super Riders
+	Devil Rider
+	Les Machines du Diable
+	Los Angeles 2013
+	Hellriders
+	Torque
+	La Course à la Mort de l'an 2000
+	Motor Killer
+	Carnage
+	Eaux Sauvages
+	Emmuré Vivant
+	Mad Mutilator
+	Aerobic Killer
+	Clash Commando
+	Blood Freak
+	La Revanche de Samson
+	Ultime combat
+	Les Aventuriers du Système Solaire
+	Virus Cannibale
+	Jaguar Force
+	Samuraï Cop
+	2020 Texas Gladiators
+	Le Gladiateur du Futur
+	Metalstorm
+	Crocodile Fury
+	Circuitry Man
+	Creepozoids
+	Hologram Man
+	Carnosaur 2
+	2001 L'Odyssée de l'Espace
+	Arac Attack
+
+book:
+	Candide ou l'Optimisme
+	Notre Dame de Paris
+	Les Fleurs du Mal
+	Germinal
+	Le Journal d'Anne Frank
+	Le Vieil Homme et la Mer
+	Les Trois Petits Cochons
+	Alice au pays des merveilles
+	Canard PC
+
+myAnimal:
+	Mon chien
+	Mon chat
+	Mon lapin
+	Mon cochon d'ingue
+	Mon hamster
+	Mon poisson rouge
+
+myFamilyMember:
+	ma soeur
+	mon petit frère
+	ma petite soeur
+	ma cousine
+	mon oncle
+	ma tante
+
+kidnappers:
+	Des aliens
+	Des ninjas
+	des zombys
+	Des poneys
+	des malfaisants
+
+didBadThing:
+	a mangé %myFamilyMember%
+	a attaqué %myFamilyMember%
+	a volé mon réveil
+	a chanté tout la nuit
+	a fait une fugue
+	a mangé tous mes devoirs
+
+mathSubject:
+	%mathSubject1% %mathSubject2%
+
+mathSubject1:
+	le parallélisme
+	les équations
+	la résolution d'un problème
+	l'analyse
+	les probabilités
+	les quaternions
+	le triangle carré
+	le parallélépipède
+	la décomposition du rectangle
+	la méthodologie chaotique
+	l'adéquation cartésienne
+	la racine circulaire
+	les axiomes de géométrie ternaire
+	la super-division de Pythagore
+	les nombres hyper-complexes
+	les nombres seconds
+	le calcul de l'âge du capitaine
+	comment changer une roue
+	le tétraèdre
+	la matrice isotrope de vecteurs de Buckminster Fuller
+	la géométrie des lunettes de Mac Lesggy
+	les solides de Platon
+	les particularité %platon%
+	l'hypercube
+	l'équation d'un trou de ver
+	le magnétohydrodynamisme
+
+platon:
+	de l'héxaèdre
+	du tétraèdre
+	de l'octaèdre
+	du dodécaèdre
+	de l'icosaèdre
+
+mathSubject2:
+	dans un repère tri-différentiel
+	dans les matrices subluminiques
+	dans un repère torique, dit de "G55"
+	dans un univers non-euclidien
+	selon le cousin de Platon
+	dans une hyperbole de Soop
+	avec des multiplications bipolaires
+	dans une projection orthopédique
+	dans l'espace trigonométrique
+	dans un volume fractal
+	à 4 dimensions
+	à 5 inconnues
+	en géométrie grise
+	en trigonométrie exponentielle
+
+nativeSubject:
+	%nativeSubject1% %nativeSubject2%
+
+nativeSubject1:
+	le paradoxe du passé du subjonctif
+	la pluralité du langage
+	la composition du phrasé
+	le sujet et le verbe
+	la temporalité cartésienne
+	la dualité des temps
+	la conjugaison
+
+nativeSubject2:
+	dans le futur de l'imparfait
+	sans complément substantif
+	dans le français moderne
+	avec une sémantique croisée
+	sans contraposée du complément
+	par juxtaposition de la virgule
+
+brianPlace:
+	in the kitchen
+	on the table
+	in the pool
+	in Onyxia's lair
+	under the truck
+	behind the tree
+	on Coruscant
+
+intro:
+	Bien.
+	Hop...
+	Bon.
+	Très bien.
+	Ok.
+	Bon...
+	Ne perdons pas de temps.
+	On ne traîne pas.
+	Un peu de silence.
+	Allons-y.
+	Allez.
+
+m_start_native:
+	%intro% Sortez "%book%", à la page %page%.
+	%intro% Sortez "%book%", à la page %page%.
+	%intro% Page %page%. Nous étudierons %nativeSubject%
+	%intro% Sortez "%book%". Nous allons étudier %nativeSubject%.
+	%intro% Ouvrez votre livre page %page% : "%nativeSubject%".
+	%intro% Nous allons étudier %nativeSubject%.
+	%intro% Sortez votre livre de grammaire. Page %page%.
+	%intro% Sortez votre livre de français à la page %page%.
+
+m_native:
+	Victor Hugo etait un romancier du peuple qui rencontra un grand succès avec "les Misérables" en 1862...
+	...128 ans plus tard, les Inconnus connaissent une consécration planétaire grâce à la suite "Les Miséroïdes".
+	Le champ lexical désigne un ensemble théorique de noms, de substantifs, d'adjectifs et de verbes appartenant à une même catégorie syntaxique...
+	... Cette figure de style se retrouve donc dans la littérature et dans l'expression poétique, mais elle est d'un usage quotidien dans l'emploi d'épithètes...
+	... L'axe paradigmatique matérialise des éléments ne faisant plus référence au discours mais à tout ce qu’il y a autour...
+	... Les principales figures sont ici d'ordres poétique et rythmique comme l'allitération et l'assonance, l'homéotéleute, mais aussi la gradation...
+	... La grammaire descriptive étudie les règles qui régissent une langue donnée et permettent de construire des énoncés reconnus par les locuteurs natifs de cette langue...
+	On trouve au sein de la philosophie des domaines d'étude distincts : la logique, l'éthique, la métaphysique, la philosophie politique et la théorie de la connaissance.
+	... Ceci nous amène directement au chapitre suivant : la métaphysique et ses diverses branches.
+	... Le processus de normalisation s'attache à trois éléments de la langue. La grammaire, la syntaxe et l'orthographe...
+	... Non, le COD n'est pas un jeu vidéo...
+	... C'est un complément direct du verbe d'action employé à la voix active. C'est-à-dire qu'il subit l'action accomplie par un sujet actif...
+
+m_start_maths:
+	%intro% Sortez votre livre de maths. Page %page%.
+	%intro% Nous allons étudier %mathSubject%.
+	%intro% Nous allons aborder %mathSubject%.
+	%intro% Vous allez découvrir %mathSubject%.
+	%intro% Je vais vous expliquer %mathSubject%.
+
+m_maths:
+	... une racine cubique d'un nombre complexe z est un nombre u qui, élevé au cube, donne z. C'est-à-dire tel que u puissance 3 = z...
+	... Je pose 2 et je retiens 1...
+	La probabilité d'un événement est un nombre réel compris entre 0 et 1. Plus ce nombre est grand, plus le risque que l'événement se produise est grand.
+	*soupir*... Non, L'arithmétique n'est pas un sport... Enfin, ça dépend.
+	... C'est une branche des mathématiques qui comprend la partie de la théorie des nombres qui utilise des méthodes de la géométrie algébrique et de la théorie des groupes.
+	... Le théorème d'Euler, correspondant à un résultat plus fort que celui du petit théorème de Fermat, illustre une généralisation...
+	Si vous avez compris, nous allons immédiatement attaquer l'arithmétique des polynômes.
+	La géométrie euclidienne est la géométrie des droites et des cercles, donc de la règle et du compas.
+	Il faut savoir qu'au Moyen Age, le savoir de la géométrie appartenait au maître architecte. Il discutait sur un pied d'égalité avec les dirigeants religieux.
+	... La bissectrice d'un angle, ou plus précisément d'un secteur angulaire, est l'axe de symétrie de ce secteur...
+	... Il n'est pas toujours possible de découper, à la règle et au compas, un angle en trois parts égales. C'est le problème de la trisection de l'angle.
+	*soupir*... Non, ce n'est pas %langue%, c'est le signe "%mathsign%"...
+	Le tétraèdre est la représentation géométrique de l'infini pour les quantités infiniment petites. Autrement dit, la représentation mathématique de l'effondrement.
+	... tandis que la sphère est la représentation géométrique de l'infiniment grand, de l'expansion.
+	Qu'est ce que l'Univers ? C'est une fractale.
+	Pour demain, vous regarderez la vidéo de la conférence de Nassim Haramein à la librarie métaphysique de la Vallée de Rogue. Vous aimerez la géométrie après ça.
+	Sachez que la première solution aux équations de champs d'Einstein était infinie. Autrement dit, un trou noir. Cela s'appelle la "Singularité de Schwarzschild".
+	... ensuite, nous étudierons la matrice isotrope de vecteurs de Buckminster Fuller.
+	Quand j'avais 4 ans, j'ai fait tourner un gyroscope pour calculer sa durée de rotation. Il tourne encore...
+	L'icosaèdre est un volume de vingt facettes inscriptibles dans une sphère. Il est donc parfaitement équilibré dans l'espace.
+	Bien. Maintenant, voyons les principes de la stéréoscopie. Combinée à une stéréophonie, l'illusion 3D se rapproche de la réalité.
+	Selon ces calculs, vous pouvez constater que l'illusion 3D est imparfaite malgré un son et une image 3D. L'oreille interne doit également être trompée.
+
+m_start_history:
+	%intro% Sortez votre livre d'histoire. Page %page%.
+	%intro% Sortez votre livre d'histoire. Page %page%.
+	%intro% Sortez votre livre d'histoire. Non, pas celui de l'école. Le mien.
+	%intro% Nous allons étudier l'ouvrage le plus célèbre de notre ère.
+	%intro% Nous allons étudier l'ouvrage le plus célèbre de notre ère.
+	%intro% Sortez votre livre d'histoire anticipée. Nous allons étudier les différentes étapes du projet Blue Beam.
+	%intro% Sortez mon livre d'histoire. Nous allons étudier les découvertes de la mission Apollo 20.
+
+heroic:
+	continuent de veiller sur l'Humanité
+	sont de valeureux gardiens de l'Humanité
+
+badside:
+	à la corruption du pouvoir
+	à la cupidité
+	au coté obscur
+
+tool:
+	des pinces
+	des pinces
+	des haches
+	des massues
+	des fléaux
+	des barres de fer chauffé à blanc
+	des épées
+
+mars:
+	ce qui a engendré une guerre suivie de l'extinction de l'epèce dominante de la Terre : les dinosaures.
+	laissant derrière eux une planète en ruines.
+
+captain:
+	Sparrow
+	Mc Norroy
+	Aubrey
+	Davy Jones
+	Roger
+	Newgate
+	Long John Silver
+	Threepwood
+
+adventure:
+	s'échappa
+	s'évada
+	navigua
+
+m_history:
+	... et c'est ainsi que Roland, dit "Roland le Preux", né en 736, pourfendit un rocher en voulant casser son épée...
+	... voilà comment Romano Prodi est devenu Président du Conseil des Ministres en 1996. Je m'en souviens très bien, il pleuvait ce jour-là.
+	... Et c'est ainsi que %badfaction% furent vaincus.
+	... voilà comment le Comte de Montmirail Godefroy Amaury de Malfète a sauvé le roi lors de la bataille de Montlhéry.
+	... Une lettre écrite sur papier, dite du XIIe siècle, est certainement fausse car on écrivait sur du parchemin à cette époque tandis que...
+	... fils d'un capitaine de navire, Alexandre-Prosper-Hubert Le Grand a retrouvé, en 1863, un vieux grimoire parmi...
+	... Nous ne déchiffrons pas de cartes pour exhumer un trésor, et un X n'a jamais, jamais marqué son emplacement.
+	... C'est en l'an 1784 que vint l'idée à Benjamin Franklin d'instaurer l'heure d'été.
+	... C'est cette nuit du 5 novembre 1955 que la foudre s'est abattue sur l'horloge de l'hôtel de ville. Elle est arrêtée depuis.
+	... A propos du Moyen-Age, vous savez ce que les professeurs de cette époque faisaient aux élèves indisciplinés ?
+	... Voilà pourquoi l'oeil de la providence et le texte "Novus Ordo Seclorum" figurent sur tous les billets d'un dollar.
+	...Vous connaissez maintenant les plans machiavéliques de ces sociétés secrètes. Elles contrôleront le monde par l'économie avant de...
+	... Les Templiers existent toujours, mais ont été divisés. Certains descendants ont resisté %badside% et %heroic%. Ils sont Anonymes.
+	Vous savez, au Moyen-Age les professeurs n'avaient pas de règle en plastique pour taper sur les doigts des mauvais élèves. Ils avaient %tool%.
+	Mars a quitté la zone habitable il a des millions d'années. Les peuples ont dû déménager sur la Terre,  %mars%
+	*soupir*... Non, Quasimodo n'était pas un modérateur de la cathédrale Notre Dame...
+	*soupir*... Non, la dérive des continents n'a pas été provoquée par un écureuil pendant la période glacière...
+	*soupir*... Non, Hong Kong n'est pas un gorille géant...
+	*soupir*... Non ! Donkey Kong n'est pas une grande ville de Chine !
+	*soupir*... Non, ce n'est pas %hero% qui était ministre de la défense en %year%...
+	*soupir*... Non, pas "Jeanne Dark"... "Jeanne D'Arc" !
+	*soupir*... Non, les tricératops n'étaient pas les licornes du Moyen-Age...
+	Bien sûr que je sais où se trouve l'Arche d'Alliance. Elle est actuellement gardée par mon arrière-grand-père à l'Eglise Sainte-Marie-de-Sion, en Ethiopie.
+	Les dimensions des couloirs des grandes pyramides d'Egypte correspondent aux dimensions de l'Arche d'Alliance décrite dans la Bible.
+	Le Saint Graal n'a jamais existé. C'était un nom de code inventé par les Templiers pour désigner l'Arche d'Alliance afin de tromper l'Inquisition.
+	Avez-vous remarqué que la forme du Saint Graal est en fait une représentation d'un trou de ver ?
+	Non, les immortels n'existent pas. Le dernier est mort l'année dernière sur le parking des Epinettes à 02h34 du matin.
+	*soupir*... Non, Jésus Christ et Moïse n'étaient pas des X-Men...
+	... Les Kurgans étaient un ancien peuple originaire des steppes de Russie.
+	Nikola Tesla est né le 10 juillet 1856 à Smiljan...
+	*soupir*... Non, Wolverine n'était pas un apôtre !
+	*soupir*... Non, ce n'est pas Magneto qui a ouvert la Mer Rouge...
+	Durant une période, Mars a tourné à la vitesse lui permettant de bénéficier d'une atmosphère, grace à des disques tournants injectant des gravitons.
+	Deux de ces disques tournants se trouvent dans les sous-sol de Mars, au niveau du cratère de Cydonia. De nombreux crop circles confirment leurs positions.
+	Le village d'Avebury situé au sud de l'Angleterre est une reproduction à l'échelle 1/14 de Cydonia et de ses disques tournants...
+	... Et c'est ainsi que le capitaine %captain% %adventure% vers de nouvelles aventures... La suite au prochain cours d'histoire.
+	... Voilà comment Skynet pourrait prendre le contrôle des machines et anéantir le monde si je n'étais pas là.
+	Le clan MacLeod est un clan écossais des Highlands attaché à l'île de Skye. J'y suis allé en vacances une fois, ils sont sympas.
+	Ethan Hunt est né le 3 juillet 1962 à Syracuse. En 1996, il a récupéré la liste des agents d'Europe centrale, sauvant ainsi leurs vies.
+	Ce site, constatons-le, met en lumière un des plus grand dangers de l'archélogie...
+	... Ho, pas un danger physique, certes, quoi que celui-ci ne soit pas toujours absent... Non, je parle du folklore.
+	... Bon, maintenant revenons à notre tumulus près d'Hazelton. Il contient un long couloir et trois salles...
+	Comme vous pouvez le voir sur cet extrait vidéo du KGB, les uniformes et l'attitude des soldats Russes correspondent à l'époque supposée. Ce n'est donc pas un canular.
+	Bien sûr que la Zone 51 existe. J'y ai travaillé de 1983 à 1987. Au fait, les petits extraterestres ne sont pas verts, ils sont gris.
+	... Leur population est d'environ 21,3 milliards d'individus répartis sur trois planètes de leur système solaire. Leur taille moyenne est de 100,8 cm...
+	L'Idole de la Fertilité est en or massif, mais ce n'est qu'un leurre pour explorateurs idiots et cupides. La statuette originale qui détient le vrai Pouvoir est en pierre.
+	le 21 aout 2001 à Chilbolton, nous avons reçu une réponse au message SETI sous forme de crop circle, tracé tout près de l'installation gouvernementale surveillée SETI.
+	Pourquoi ont-ils dessiné un crop circle au lieu d'envoyer un message radio au programme SETI ? Parce que si ils l'avaient fait, nous ne l'aurions jamais su.
+	Oui, le projet HAARP est une composante du projet Blue Beam. Maitriser l'ionosphère en y injectant des hautes fréquences permet d'en faire un écran reflecteur planétaire.
+	... C'est pour cette raison que la phase 2 sera lancée juste après un déluge mondial artificiel. Tous les nuages pouvant gêner le spectacle holographique auront fondu.
+	Comment coordonner et projeter un programme holographique visuel et sonore à l'échelle planétaire ? Par satellites, ou via des stations émettrices terrestres.
+	Du son artificiel peut aussi être généré via l'ionosphère. Ce soir, vous taperez "strange sounds" sur YouTube. Ce sont des tests du programme HAARP.
+	Bien sûr qu'une technologie holographique avancée existe. Regardez le niveau technologique utilisé pour les concerts, et demandez-vous quel peut être le niveau militaire.
+	La diversion est une statégie militaire fondamentale. L'hologramme est donc un objectif technologique obligatoire.
+
+pupil:
+	Robert
+
+m_start_science:
+	%intro% Sortez votre livre de sciences. Aujourd'hui, nous allons étudier l'inversion des pôles et ses conséquences.
+	%intro% Sortez votre livre de sciences. Aujourd'hui, nous allons étudier le passage de Nibiru dans notre système solaire.
+	%intro% Sortez votre livre de géologie. Page %page%.
+	%intro% Sortez votre livre de métaphysique à la page %page%.
+
+m_science:
+	Le Varan de Komodo est l'un des plus grands lézards actuels et... Non, ils ne crachent pas de feu...
+	Ouvrez vos livres à la page %page%.
+	... "Al kem" signifie aujourd'hui en arabe la quantité, attestant que la chimie passe par une précoce approche quantitative de la matière...
+	... Regardez... si un astéroïde de cette taille frappait la Terre, vous seriez tous morts instantanément.
+	...  Voilà ce que signifie vraiment le crop-circle de Crabwood. La prochaine fois, je vous expliquerai pourquoi, comment, et par qui il a été fait.
+	... C'est ce qu'on appelle un "fluide non newtonien". Il suffit de mélanger de l'eau et de la farine de maïs pour obtenir un exemple.
+	... Heu, oui, on peut dire ça... Un peu comme les playmobil qui tombent à cause du volcan en carton, comme dans C'est Pas Sorcier...
+	... Leurs structures mégalithiques permettaient de stocker cette énergie et de la distribuer aux habitations environnantes.
+	La fonction des pyramides de Gizeh était de capter l'énergie de la ionosphère grace à une pointe en or, parfait conducteur électrique.
+	... Le magnétisme de leurs gigantesques structures pyramidales parfaitement alignées aux points cardinaux permettait de stocker cette énergie...
+	... Voilà pourquoi les pyramides ne respectaient pas les habitudes artistiques figuratives de ces civilisations : c'était en fait des centrales énergétiques.
+	Si l'Humanité ne prend pas soin de la Terre, c'est parce que ce n'est pas dans sa nature, ce n'est pas sa planète d'origine.
+	*soupir*... Non, Louis Pasteur n'a pas inventé le lait...
+	*soupir*... Non, %planet% ne fait pas partie du système solaire...
+	*soupir*... Pas "la Voie Laiteuse" ! La "Voie Lactée !"
+	*soupir*... Non, les Super Saiyens ne sont pas une source d'energie alternative au nucléaire...
+	Non, ce n'est pas Albert Einstein qui a trouvé E=MC2... C'est moi.
+	Non, le guépard n'est pas un insecte qui pique...
+	Non, ce n'est pas %scientific% qui a trouvé E=MC2...
+	*soupir*... Pas "la Voie Laiteuse" ! La "Voie Lactée !"
+	Les physiciens disent que l'univers est en expansion, comme si quelqu'un soufflait dans un ballon recouvert de pièces... mais ils ont oublié l'équation de la personne.
+	Première loi de la physique : pour chaque action, il existe une réaction égale et opposée. Donc si notre univers est en expansion, un autre se contracte.
+	Si on souffle dans un ballon, il s'expand, et nos poumons se contractent. Nous voyons bien l'Univers en expansion, mais pas les "poumons" qui se contractent.
+	Les pauvres physiciens qui prétendent connaitre ce monde pensent que les ondes sont des courbes sinusoïdales... En fait ce sont des spirales, commme le Makankosappo.
+	Les taches solaires sont en fait ce à quoi elles ressemblent : des trous noirs. La preuve, elles possèdent chacune une tache solaire identique diamètralement opposée.
+	Ces taches solaires sont directement reliées à la singularité du Soleil. Ce qui en fait un portail interdimensionnel.
+	Nibiru est une planète mythique qui est sensée visiter notre système solaire en ayant des répercutions importantes sur la Terre. Mais elle est déjà ici, depuis trente mille ans.
+	Nibiru, aussi appelée Planête X, ne causera pas de dommages à la Terre quand elle arrivera, mais quand elle partira, car elle est déjà là. Nous avons appelé Nibiru : la Lune.
+	Bien sûr que les taches solaires sont des trous noirs. Quoi d'autre de couleur noire pourrait exister à la surface d'une étoile ardente ?
+	la Terre possède aussi son réseau de trous noirs interdimensionnels. Les accès les plus utilisés sont les volcans.
+	C'est pour cela que les observations d'ovnis sont courantes autour des volcans. Ils accèdent aux trous noirs par les cratères.
+	Oui, je connais Nassim Haramein, je l'ai recontré en vacances au ski où je l'ai formé. Il est doué, ii a compris du premier coup.
+	Ensuite, nous passerons au chapitre de la photographie plénoptique et ses applications potentielles en médecine.
+	La façon dont nous percevons les sons ne dépend pas que de nos oreilles. Notre crâne capte aussi les vibrations nous permettant de localiser l'origine sonore.
+	*soupir*... Non, Bertrand Cantat n'est pas l'inventeur de la physique quantique...
+	Demain, nous étudierons le principe de l'érnegie gratuite. En TP, nous fabriquerons un moteur magnétique entièrement autonome.
+	NON, J'AI DIT !! Les Super Saiyens ne sont pas une source d'energie exploitable !... *soupir*... Oui, même si on faisait comme dans Matrix !
+	Notre univers est dans un trou noir. Nous vivons dans un trou noir. C'est pour ça que la nuit, le ciel est noir.
+	Le nombre d'or appelé "phi" est présent partout. Sa valeur de 1,618 est une particularité de toutes les fractales obeservables... Et nous sommes nous-même une fractale.
+	Voici un exemple du nombre phi : votre première phalange est 1,618 fois plus petite que la précédente, le doigt est 1,618 fois plus petit que votre main, etc...
+	La physique quantique est une arnaque. Elle a été inventée pour esquiver les problèmes que la physique conventionnelle ne résout pas, sans pour autant les résoudre.
+	Le tore de Stanford est un concept de colonie spatiale, un projet de la Nasa. Oui, comme dans Halo.
+	Une rotation du tore de Stanford permettra d'obtenir une gravité artificielle sur la paroie intérieure, comparable à celle de la Terre.
+	Oui, le projet HAARP est une composante du projet Blue Beam. Maitriser l'ionosphère en y injectant des hautes fréquences permet d'en faire un écran reflecteur planétaire.
+	... C'est pour cette raison que la phase 2 sera lancée juste après un déluge mondial artificiel. Tous les nuages pouvant gêner le spectacle holographique auront fondu.
+	Comment coordonner et projeter un programme holographique visuel et sonore à l'échelle planétaire ? Par satellites, ou via des stations émettrices terrestres.
+	Du son artificiel peut aussi être généré via l'ionosphère. Ce soir, vous taperez "strange sounds" sur YouTube. Ce sont des tests du programme HAARP.
+	Bien sûr qu'une technologie holographique avancée existe. Regardez le niveau technologique utilisé pour les concerts, et demandez-vous quel peut être le niveau militaire.
+	Le projet "Aurora" ou "HyperSoar" est un projet d'avion hypersonique américain. Son système de propulsion est de type magnétohydrodynamique, à la fois accelérateur et convertisseur.
+	Aurora peut littéralement rebondir sur notre atmosphère, et ansi parcourir des des milliers de kilomètres très rapidement et furtivement.
+	La propulsion MHD permet d'obtenir des vitesses supérieures à Mach 12 en évitant toute onde de choc. Ceci en fait un appareil à la fois très performant et extrêmement furtif.
+	Souvenez-vous que si les militaires dévoilent au public l'existence d'un appareil "top sercet" comme le F117, le B2, ou Hypersoar, c'est qu'ils possèdent déjà beaucoup mieux.
+	Les designs officiels du B2 et d'Aurora sont erronés. Les entrées d'air du B2 et les dérives verticales d'Aurora sont hors-sujet dans la propulsion MHD. C'est de la désinformation.
+	Le bombardier B2 et Aurora ne peuvent pas être confondus avec tous les ovnis. Ces deux appareils ne peuvent faire du sur-place ou des virages serrés.
+
+m_start_foreign:
+	Please open your book, page %page%.
+
+m_foreign:
+	My tailor is rich.
+	With great powers, comes great responsibility.
+	Where is Brian?
+	Brian is %brianPlace%.
+	Let's make a sentence.
+	It's time to kick ass and chew bubble gum... and I'm all outta gum.
+	... They call it a Royale with cheese.
+	... The Terminator's an infiltration unit. Part man, part machine. Underneath, it's a hyperalloy combat chassis, microprocessor-controlled...
+	... You’ll release the dogs, or the bees, or the dogs with bees in their mouths, and when they bark, they shoot bees at you?
+
+usa:
+	States
+	Etats-Unis
+	USA
+
+actor:
+	Al Pacino
+	De Niro
+	Jeff Goldblum. Je devais être sa doublure dans La Mouche
+	Will Smith dans Men In Black
+	Kevin Kostner
+	Jean Reno
+	Tom Cruise
+	Johnny Depp
+	Stallone
+	Schwarzy
+	Lee Van Cleef
+	Eastwood
+	Nicolas Cage
+	Travolta
+	Jean Claude Van Damme
+	Sharon Stone
+	Meg Ryan
+	Nicole Kidman
+	Gwyneth Paltrow
+	Isabelle Adjani
+	Pénélope Cruz
+	Helen Hunt
+	Pamela Anderson
+	Angelina Jolie
+	Uma Thurman
+	Sigourney Weaver
+
+blockbuster:
+	Mission Impossible
+	Mission Impossible 2
+	Le Parrain
+	Heat
+	Independance Day
+	Jurassic Park
+	Les visiteurs
+	Terminator
+	Terminator 2
+	La Fureur du Dragon
+	Bloodsport
+	Le Seigneur des Anneaux
+	Twister
+	Robocop
+	Pulp Fiction
+	Alien 2
+	Predator
+
+disguise:
+	le chien Croquette dans Fraggle Rock
+	le Power Ranger noir
+	léguman du Téléchat
+
+food:
+	un poulpe
+	un crapeau
+	une chauve-souris
+	une mygale géante
+	un centri... un cenpitre... un mille-pattes
+	un chameau
+	un sanglier
+	un truc qu'on dirait un mélange entre une mygale et un scorpion
+
+m_eddy:
+	Non mais c'est quoi cette zik ? Je vais faire des cauchemars moi...
+	On se croierait dans une maison de retraite à Fondcombe...
+	Mmmmm ?
+	Mmmmmmm... Quelle heure il est...
+	Ouais ouais, ça va... J'les corrigerai demain...
+	Yo man, t'as pas une aspirine ?
+	Hey, pssst, t'as pas de la twinoïde ?
+	C'est quoi ça ? Le trombinoscope ? La vache, on dirait un poster d'Iron Maiden...
+	Une p'tite bière ?
+	J'aime l'odeur du moteur de ma Harley au petit matin... Mais je préfère l'après-midi.
+	Hey, psssst ! T'as pas dix balles ?
+	Pas terrible la zikmu ici... On dirait du Metallica sous vide...
+	Paye ton ambiance... y'a pas une chaine qui crache les watts, ici ? J'ai toujours un cd de survie de %rockband% sur moi...
+	J'ai un élève qui s'appelle Justin Bribel... ou Bieber... ou un truc comme ça... Il m'énerve déjà.
+	Ouaip, moi aussi j'aime bien cliquer sur la tronche des gens comme ça...
+	Au fait, j'suis en train d'installer des boutons sur ma guitare pour jouer à tétris. J'tiens un méga concept, là...
+	Hein ? Quoi ? Où j'suis ? Au paradis ? J'suis mort ? Quelle heure il est ?
+	Vous voulez pas r'peindre les murs en rouge et le plafond en noir ?
+	Hey, psssst, C'est qui le vieux là bas ?
+	Pssst, t'as pas du coca ? C'est pour nettoyer les chromes de ma bécane... J'ai vu ça dans Mythbusters.
+	Hey, j'ai un élève en double cette année... Je te l'échange contre dix balles.
+	Au fait, y'a Titanic qu'est sorti. Tu vas aller le voir j'parie... Bwahahaha j'en étais sûr !!
+	Tu m'battras jamais. J'te prends à l'horoscope quand tu veux, mec !
+	Mmmmm ? Qu'est-ce que t'veux ? J'suis méga occupé là...
+	T'as la Megadrive ou la Super ?
+	J'dois me reposer. J'vais à un concert ce soir...
+	Tu préfères quoi toi ? Le trash metal, ou le power metal ?
+	J'ai encore rayé la Cresta du dirlo ce matin... T'as pas du blanc correcteur ?
+	J'ai encore rayé la poignée de frein de ma becane avec la Cresta du dirlo ce matin...
+	Je vais leur apprendre la chronologie et les migrations du groupe %rockband% en histoire-géo.
+	J'vais leur faire une interro sur %rockband%. Ils vont kiffer.
+	Tiens, j'ai regardé "Bad Taste" hier soir, d'un certain Peter Jackson... Ca f'ra un bon sujet de dissert' pour les mioches.
+	J'crois que j'vais me mater "%nanar%" ce soir. T'l'as vu ?
+	T'y crois toi au bug de l'an 2000 ? Si ça s'trouve c'est des conneries...
+	Tiens c'est marrant, j'ai un élève en double cette année... Ouais voilà, c'est ça. Des jumeaux.
+	Charlotte ? Cette gamine pourrait assommer un groupe de trash metal à mains nues...
+	Charlotte ? Cette gamine pourrait neutraliser un groupe de heavy metal à distance...
+	C'est quoi le nom de famille de la petite Charlotte ? Hiroshima ?
+	Yo man.
+	Tu veux bien me rapprocher le canap', il est trop loin de la table.
+	On passe à l'euro bientôt. Je capte rien à tout ce bordel moi... Dix mètres ça fait combien en euros ?
+	Pfff... Chui complètement crevé... Pas toi ?
+	Synchronisation des montres !
+	... On a cold winter morning, in the time befoooore the liiiight ! Na na naaa, na na naaaa naaa !
+	Dis, j'ai un petit blème en géométrie... C'est quoi un tétra... trétroid... tétra sa mère, là.
+	T'y crois toi au calandrier Maya ?... Et pourquoi pas le calendrier Mayo, c'est meilleur... Pfffff  bwa ha ha !!!
+	... bwaaa ha ha ha !!!... ...beeauurg... aaaarg... *tousse tousse*... La vache, j'ai été un peu trop loin dans la vanne, là.
+	Le calendrier Maya s'arrête en 2012 ? Et alors ?... Mon calendrier du facteur se termine au début l'année prochaine...
+	J'ai déjà été brancardier une fois. C'est marrant, mais ça glisse vachement dans les couloirs quand on arrive à fond.
+	Ouais ouais, je les gère ces p'tits monstres. Bon laisse-moi, je dois terminer la punition qu'ils m'ont donné...
+	C'est à qui la tondeuse, là ? Je peux la chourrer ?... Y'a de l'herbe qui pousse dans ma salle de bain...
+	J'ai déjà été aux %usa%, moi. Même que j'ai failli tourner avec %actor%.
+	J'ai déjà été aux %usa%, moi. Même que j'ai déjà rencontré Al Pacino... Tu connais ? Mario Al Pacino. Trop bonnes ses pizzas.
+	J'ai déjà été aux %usa%, moi. Même que j'ai failli tourner dans %blockbuster%. Si, j'te jure.
+	J'ai déjà fait de la télé, moi. Tu vois %disguise% ? Ben dedans, c'était moi.
+	... Si on dit pas "j'ai déjà été", on dit quoi alors ?
+	J'ai perdu mon cheeseburger... T'l'as pas vu ?
+	J'ai paumé mes lunettes noires... des lunettes super classes de beau gosse... J'crois que c'est un gamin qui me les a chourré...
+	T'aimes pas mes chaussons ? C'est la faute au dirlo qui veut pas voir mes santiags customisées dans l'école... Alors j'viens en escadrilles.
+	T'as pas dit au dirlo que j'étais là, hein ?
+	Hey ! Tu fais quoi ? T'es dans mon espace là !
+	Tu sens l'aura qui se dégage de moi ?
+	... On a qu'à faire un sondage sur le forum.
+	Moi je suis toujours en arrêt maladie. Ouais, juste au cas où.
+	Il était troooop mortel le concert hier !
+	Pffiouuu... J'ai un coup de barre moi. Faut que je fasse gaffe au surmenage... Ca se dit "surmenage" ?
+	Bon, j'ai la dalle moi... Elle est où Peggy ?
+	"Peggy"... Bwahaha il est tout chelou son prénom !
+	T'as vu Man VS Wild hier ? C'était mortel ! Il a bouffé %food% !
+	Pourquoi on met pas de "s" à "mille" ? Si y'en a mille c'est qu'y en a plusieurs...
+	T'as une tache... Pistache !
+	T'as un trou... Pistrou !
+	Hey pssst !... Qu'est-ce qu'il fout là le hobbit ?
+	T'es comme le H de Hawaï... Tu sers à rien ! Bwahaha !! J't'ai cassé là !
+	Y cause bizarre le vieux. Je pige rien.
+	Hey ! Tu touches pas mes Choco BM, ok ?
+	Hé, touche pô mes BM !
+
+m_eddyend:
+	Hey, lâche-moi.
+	Bon, t'as fini d'me cliquer dessus ?
+	Grmmmbl...
+	Allez, lâche-moi le sprite.
+	Bon, laisse-moi mec... Faut que j'finisse ma pause...
+	Lâche-moi, j'ai pas envie d'y retourner...
+	Toi tu vas en cours, et moi je m'occupe de la pause. Ok ?
+	La sortie, c'est par là.
+
+gouter:
+	Mousse au chocolat
+	Tarte au citron
+	Tartines de gelée de groseilles
+	Tartines au brie
+	Raclette
+	Choucroute garnie
+	Tiramisu
+	Sandwich aux cornichons
+	Champignons au sucre
+	Crêpes au chocolat
+	Crêpes à la vanille
+	Tartiflette
+	Langue de boeuf à la chantilly
+	Paté de foie de canard
+	Rhumsteack au miel
+	Sandwich à la mayonnaise
+	Oeufs Mimosa
+	yeux de brochet en gelée
+
+prepareGouter:
+	Je leur ai préparé un goûter aujourd'hui !
+	J'ai terminé de préparer le goûter !
+	Le goûter, voyons... Je sais !
+	Le goûter d'aujourd'hui ?  Alors voyons... J'ai trouvé !
+
+m_peggy:
+	Bonjour Monsieur James ! Je vous ai dit bonjour aujourd'hui ?
+	Regardez ce qu'ils m'ont offert ! Ils sont tellement gentils !
+	Bonjour Monsieur James ! Vous voulez bien que je vous aide à corriger vos copies ?
+	Bonjour Monsieur James ! Je peux vous aider à corriger vos copies ?
+	Bonjour Monsieur James ! Vous voulez un peu de mayonnaise dans votre sandwitch ?
+	On a perdu le hamster aujourd'hui... Ho mais ne dites rien au directeur, hein ! On va le retrouver !
+	Ho non ! J'ai encore perdu mon dossier... C'est un gros dossier orange, vous ne l'avez pas vu ?
+	%prepareGouter% %gouter% pour tout le monde ! Vous viendrez ? C'est à 16h30 dans la salle 02 !
+	Quoi ? Quelle odeur ?... Ha ça ! c'est le goûter que je viens de préparer. %gouter% !
+	Ha, Monsieur James ! Je voulais vous demander... Vous pourriez me donner votre célèbre recette de pâtes au saumon ?
+	Hi hi ! Je me suis mariée ! Je m'appelle madame Douz maintenant. Mais vous monsieur James, vous pouvez toujours m'appeler Peggy !
+
+m_peggyend:
+	Excusez-moi Monsieur James, mais je dois aller préparer le goûter.
+	A tout à l'heure Monsieur James ! Amusez-vous bien !
+	Vous retournez déjà en classe ?
+
+m_einstein:
+	Sans maitrise, la puissance n'est rien.
+	E=MC2. C'est dans cette salle que j'ai trouvé la feuille de la formule. C'était à vous ?
+	Je vois votre futur... des quiz merveilleux... Vous deviendrez le plus respecté des présenteurs télévisés, jeune James.
+	Je vois votre avenir, jeune James... Je vois... un homme avec des cheveux blonds... des lunettes noires... et... Ho !!! Non, pas elle !
+	Des interférences oranges, roses, et vertes troublent mes ondes cérébrales...
+	Je vois... un coréen... des lunettes noires... La conquête du monde...
+	Patience est mère de sûreté. Vous en aurez besoin ici.
+	L'imagination est plus importante que le savoir.
+	Le culte de la personnalité reste à mes yeux toujours injustifié. Sauf envers vous, bien évidemment.
+	L'enseignement devrait être ainsi : celui qui le reçoit le recueille comme un don inestimable mais jamais comme une contrainte pénible.
+	C'est le rôle essentiel du professeur d'éveiller la joie de travailler et de connaître.
+	La valeur morale ne peut pas être remplacée par la valeur intelligence et j'ajouterai : Dieu merci !
+	Soit A un succès dans la vie. Alors A = x + y + z, où x = travailler, y = s'amuser, z = se taire.
+	N'essayez pas de devenir un homme qui a du succès. Essayez de devenir un homme qui a de la valeur.
+	La Connaissance s'acquiert par l'expérience, tout le reste n'est que de l'information. Quand vous en aurez assez, revenez me voir.
+	Je ne dors pas longtemps, mais je dors vite. Pas comme Eddy...
+	Ce qui est incompréhensible, c'est que le monde soit compréhensible.
+	La perfection des moyens et la confusion des buts semblent caractériser notre époque.
+	Il n'existe que deux choses infinies, l'univers et la bêtise humaine... mais pour l'univers, je n'ai pas de certitude absolue.
+	Il n'y a que deux façons de vivre sa vie : l'une en faisant comme si rien n'était un miracle, l'autre sur Twinoid.
+	Inventer, c'est penser à côté. Voilà pourquoi Charlotte aime bricoler.
+	Ne t'inquiète pas si tu as des difficultés en maths, je peux t'assurer que les miennes sont bien plus importantes !
+	Ce qui compte ne peut pas toujours être compté, et ce qui peut être compté ne compte pas forcément.
+	La valeur d'un homme tient dans sa capacité à donner et non dans sa capacité à recevoir.
+	J'aime penser que la lune est là même si je ne la regarde pas... Ha ? Elle n'est pas là ?... Bon, tant pis...
+	Un estomac creux n'est pas un bon conseiller politique.
+	Un problème sans solution est un problème mal posé.
+	J'affirme que le sentiment religieux cosmique est le motif le plus puissant et le plus noble de la recherche scientifique.
+	La distinction entre le passé, le présent, le futur n'est qu'une illusion, aussi tenace soit-elle.
+	Rendez les choses aussi simples que possible, mais pas plus simples.
+	Les amères leçons du passé doivent être réapprises sans cesse.
+	Un problème créé ne peut être résolu en réfléchissant de la même manière qu'il a été créé.
+	C'est le devoir de chaque homme de rendre au monde au moins autant qu'il en a reçu.
+	Tout ce qui est vraiment grand et inspiré n'a été réalisé que par des individus travaillant librement. Voyez Twinoid...
+	Si vous ne pouvez expliquer un concept à un enfant de six ans, c'est que vous ne le comprenez pas complètement.
+	L'école devrait toujours avoir pour but de donner à ses élèves une personnalité harmonieuse, et non de les former en spécialiste.
+	L'homme solitaire pense seul et crée des nouvelles valeurs pour la communauté.
+	Un être humain est une partie du tout que nous appelons "Univers"... Une partie limitée dans le Temps et dans l'Espace.
+	Si les faits ne correspondent pas à la théorie, changez les faits.
+	La seule chose absolue dans un monde comme le nôtre, c'est l'humour.
+	Ce n'est pas que je suis si intelligent, c'est que je reste plus longtemps avec les problèmes.
+
+einsteinOld:
+	Fans maitriVe, la puiFFanFe n'est rien.
+	E=MFé2. F'est dans Fette Falle que V'ai trouvé la feuille de la formule. F'était à vous ?
+	Ve vois votre futur... des quiVV merveilleux... Vous deviendrez le plus reFpecté des préVentateurs téléviVés, Veune DvamFes.
+	Ve vois votre avenir, Veune DvamFes... Ve vois... un homme avec des Feveux blonds... des lunettes noires... et... Ho !!! Non, pas elle !
+	Des Vinterférences oranVes, roVes, et vertes troublent mes ondes Férébrales...
+	Ve vois... un coréen... des lunettes noires... La conquête du monde...
+	PaFienFe est mère de Fûreté. Vous V'en aurez beVoin iFi.
+	L'imaVinaFion est plus Vimportante que le Favoir.
+	Le cultFe de la perFonnalité reVte à mes Vyeux touVours inVuFtifié. Fauf envers vous, bien évidemment.
+	L'enFeignement devrait être ainFi : Felui qui le reFoit le recueille comme un don ineFtimable mais Vamais comme une contrainte pénible.
+	F'est le rôle eFFenFiel du professeur d'évFeiller la Voie de travFailler et de connaître.
+	La vFaleur morale ne peut pas Vêtre remplaFée par la valeur intelligenFe et V'aVouterai : Dieu merFi !
+	Foit A un FuccFFès dans la vie. Alors A = ikF pluF y pluF Vèd, où ikF = travFailler, y = F'amuVer, Vèd = Fe taire.
+	N'eFFayez pas de devFenir un homme qui a du succFFès. EFFayez de devFenir un homme qui a de la vFaleur.
+	La ConnaiFFanFe F'acquiert par l'exFpérienFe, tout le reFte n'est que de l'informaFion. Quand vous en aurez aFFez, revFenez me vFoir.
+	Ve ne dors pas longtFemps, mais Ve dors vite. PFas comme Eddy...
+	Fe qui est incompréhenFible, F'est que le monde Foit compréhenFible.
+	La perfecFion des moyens et la confuVion des buts Femblent caractériVer notrFe époque.
+	Il n'exViFte que deux FoVes infinies, l'univers et la bêtiVe humaine... mais pFour l'univers, Ve n'ai pas de FertitFude abFolue.
+	Il n'y a que deux faFons de vivre Fa vie : l'une en faiVant comme Fi rien n'étFait un miracle, l'autre Fur Twinoid.
+	InventFer, F'est penFer à côtFé. Voilà pourquFoi Farlotte aime bricoler.
+	Ne t'inquiètFe pas Fi tu as des difficultés en matFs, Ve peux t'aFFurer que les miennes Font bien plus impFortantes !
+	Fe qui comptFe ne peut pas touVours être compté, et Fe qui peut être compté ne comptFe pas forFément.
+	La Fvaleur d'un homme tient dans Fa capaFité à donner et non dans Fa capaFité à reFevoir.
+	V'aime penFer que la lune est là même Fi Ve ne la regardFe pas... Ha ? Elle n'est pFas là ?... Bon, tant pFis...
+	Un eFtomac creux n'est pas Vun bon conFeiller politFique.
+	Un problème Fans Folution est TFun problème mal poVé.
+	V'affirme que le Fentiment reliVieux coFmique est le motif le plFus puiFFant et le plFus noble de la reFerFe Fientifique.
+	La diFtinction entre le paFFé, le préVent, le futFur n'est qu'une illuVion, auFFi tenaFe Foit-elle.
+	Rendez les FoVes auFFi Fimples que poFFible, mais pas plFus Fimples.
+	Les amères leFons du paFFé doivent TFêtre réapprFiVes Fans FeFFe.
+	Un problFème créé ne peut TVêtre réVolu en réfléFFiFFant de la même manière qu'il a été créé.
+	F'est le devFoir de Faque homme de rendre au monde au moins autant qu'il en a reFu.
+	Tout Fe qui est vFraiment grand et inFpiré n'a été réaliVé que par des Vindividus travaillant librement. Voyez Twinoid...
+	Fi vous ne pouvez exFpliquer un conFepFt à un enfant de Fix Vans, F'est que vous ne le comprenez pFas compFlètement.
+	L'école devFrait touVours avoir pour but de donner à Fes élèves une perFonnalité harmonieuVe, et non de les fFormer en FpécialiFte.
+	L'homme Folitaire penFe Feul et crée des nouvFelles valeurs pFour la communauté.
+	Un être humain est une pFartFie du tout que nous Vappelons "UnivFers"... Une pFartFie limitFée dans le Temps et dans l'EFpace.
+	Fi les faits ne correFpondent pas à la thFéorie, chanVez les fFaits.
+	La Feule FoVe abFolue dans Vun monde comme le nôtrFe, F'est l'humour.
+	Fe n'est pas que Ve suis Fi intelligent, F'est que Ve restFe plFus longtFemps avec les problèmes.
+
+m_skully:
+	Enfin un peu de calme. J'ai un de ces mal de crâne...
+	C'est décidé ! L'année prochaine je déménage dans une maison de retraite. Foie de Skully !
+	Pfiouuu, quelle journée ! Je suis sur les rotules...
+	*tousse*... Toute cette poussière de craie... Ce n'est pas bon pour mes voies respiratoires ça, je vais finir par avoir des problèmes.
+	Attendez... Je crois que j'ai de la fièvre...
+	Et voilà... On m'oublie encore...
+	Je vais finir par avoir une crampe...
+	*soupirs*...
+	Docteur, je crois que j'ai un problème... Je... je... Je vois des vivants !
+	Pfff... Je me suis encore fait raccrocher... Ils pourraient faire attention, j'ai la peau sensible moi !
+	Ils m'ont bousculé en sortant... Je vais encore avoir un bleu !
+	J'ai mauvaise mine, je devrais prendre des vacances. J'ai toujours révé d'aller en Côte d'Ivoire.
+	J'ai le nez froid... Je vais encore avoir le rhume, à tous les coups !
+	Quelle bande de sauvages ! Ils ont failli me déboiter l'épaule...
+	Et voilà, on me laisse encore en plan ! Pfff... J'ai vraiment pas de peau.
+	Hey ! Attendez !!!... Trop tard.
+	Je suis debout en permanence, c'est pas bon pour mon dos ça... Je vais finir par avoir des problèmes.
+	Monsieur Norray !! Vous pouvez enlever le chewing-gum collé sur mon sternum ?... Trop tard, il est parti...
+
+m_cafejames:
+	Pas mauvais... Mais le café n'a pas d'effet sur moi.
+	Pas mal. Ca me rappelle le café de chez Snuckey.
+	What else ?
+	"Ne pique pas les yeux, évite les noeuds". Drôle de slogan pour du café...
+	"Le calcaire, c'est son affaire". Drôle de slogan pour du café...
+	Rien à redire. Motion Twin sait faire du bon café.
+	Très bon aussi ce chocolat chaud.
+	Il y a aussi de la Valvic. "L'eau a l'état liquide".
+	Ce distributeur ne distribue pas de Batoit. Dommage.
+	Peut-on envisager un cours sans Batoit ?
+	::user::, si un jour je rate le panier, je t'offre 10000 Points de Budget.
+
+m_noMoreCoffee:
+	J'ai assez bu.
+	La boisson s'apprécie avec modération.
+	Je vais en laisser un peu aux autres.
+	Je n'ai plus soif.
+	Non, ça ira pour cette fois.
+	Un seul, ça me suffit.
+	Non, ça ira.
+	Pas besoin de plus.
+
+m_sleep:
+	Grmmmbl...
+	Mmmmm ?
+	Mmmmmmm...
+	Rffffl...
+
+m_mister:
+	Monsieuuuuur ?
+	Monsieur !
+	M'sieur !
+	S'il vous plait monsieur Norray !
+
+m_out:
+	Je peux aller aux toilettes s'il vous plait ?
+	Je peux aller faire pipi ?
+	Je peux aller faire pipi s'il vous plait ?
+	Je peux aller faire caca ?
+	J'ai envie d'aller faire pipi...
+
+m_retard:
+	Avalanche de neige devant le garage... 2h pour déblayer.
+	Accident sur la route. un transformer a cassé une parti de la chaussette. Chui resté un peu pour aider à réparer les dégats.
+	Un spy a saboté mon réveil.... mais ej me suis vengé aprés avec le pyro !
+	Sur la route, la voiture a foncé dans un loup garou.
+	Une soucoupe volante a arouti au milieu de la route. Un champ maniétique puissant EMP (comme les portoss) a désactiver la voiture pendant 2h enemi.
+	J'ai été coincer dans un vortex temporal.
+	J'ai été sauvé un chaton au milieu de l'autoroute.
+	%myAnimal% %didBadThing%.
+	%myAnimal% %didBadThing%.
+	%kidnappers% ont essayé de m'enlever. mis j'ai réUssi à m'écharper pour venir a l'école !
+	%kidnappers% ont kidnappé %myFamilyMember%.
+	Ma grand-mère est encore morte.
+	Voeuyez m'escxuser pour le retart. siGné : Papa.
+	Le bus a été détourné vers Cuba.
+	j'ai été perdue dans le triangle des bermuda pendant la route du trajet.
+	j'ai du sauvé cet enfant des grifes d'un méchant malfaisant. veuyez l'ecscuser du retart. signé : superman.
+	le bus de l'école a été détouré par des pirate de l'air.
+	je m'été perdu dans le couloir de l'école.
+	j'ai été attaqué par un groooooos kaiju !!!!!
+	j'ai tombé dans les égoux.
+	le chient de la grand-maire d'un ami de la soeur de mon voisin est morte.
+	Pardon monsieur.
+	Pitié !
+	j'ai pas pu écrire d'exskuse car le skuzotron ne marchait pas.
+	j'ai été ralenti par une équation de pitagore.
+	jai été bouché la breche du pacifik.
+	lait, dentifrice, biscottes, beurre, épinards, pates, tomates, PQ, sucre
+	j'ai zlatané un voleur qui s'évadait dans la liberté.
+	veuillier m'ecscuser du retart. veuillier ne pas me donné une punission parpitier.
+	Un voleur à voler mon réveil en rentrant dans la maison par diffraction !
+
+m_endGameLose:
+	Pfff...
+	C'est vraiment pas mon jour...
+	Quelle galère...
+	J'ai connu mieux...
+	Mal à la tête, moi...
+	J'aurais pu faire mieux...
+
+m_endGameWin:
+	Pas trop tôt...
+	Ca, c'est fait.
+	Bien.
+	Une bonne chose de faite.
+	Encore une victoire de James.
+	Je m'attendais à plus ardu.
+	C'était pas si difficile, finalement.
+
+m_pickUpObject:
+	Hop, ça c'est pour ma collection.
+	Je confisque ça.
+	Ca, je confisque !
+	Je garde ça.
+	Hop, confisqué.
+	Confisqué !
+	Cool, un cadeau pour moi.
+	Voila qui rejoindra ma collection.
+	Maintenant, c'est à moi.
+	Je vais pouvoir frimer sur Twinoid avec ça.
+
+m_deliver1:
+	Bonjour ! Colissito, j'ai un colis pour... monsieur "Norray".
+	Colissito ! Un colis pour... monsieur "James Norray".
+	Colissito ! Un colis pour monsieur "James Norray".
+	Colissito ! J'ai un colis pour "James Norray".
+	Colissito ! Un colis pour "James Norray".
+	Bonjour ! J'ai un colis pour monsieur "Norray".
+
+m_deliver2:
+	Bonjour ! Colissito. Un colis pour monsieur Norray.
+	Colissito ! Un colis pour monsieur Norray !... Signez là.
+
+m_deliver3:
+	Salut James, ça va ? J'ai un colis pour toi.
+	Salut James, j'ai un colis pour toi. Signe ici.
+	Hello James. Un colis pour toi.
+
+m_deliver4:
+	Yo James, ça roule ? Un colis pour toi.
+	Yo James. Colis pour toi... Alors ces mioches ? Pas trop relous ?
+
+m_taunt:
+	Y en a marre de ce cours !
+	Il craint ce cours !
+	Le prof sent des pieds !
+	Bon c'est quand la récré ?!
+	On s'emmerde !
+	Pff quelle plaie ce cours !
+
+temp:
+	49,7
+	46,2
+	45,3
+	42,6
+
+fever:
+	Voyons la fièvre...
+	Voyons votre température...
+	Température
+
+m_medic1:
+	%fever% %temp%. Je crois qu'il vous faut du repos monsieur Norray.
+	%fever% 46,2. Ce n'est rien. Juste un peu de surmenage.
+	%fever% %temp%. Et bien alors ? On perd son sang froid ?
+	%fever% %temp%. Ce n'est rien, vous avez juste perdu votre sang-froid.
+
+m_medic2:
+	Je vous prescris quelques heures de repos. Et surtout, ne buvez pas de Batoit !
+	Quelques heures de repos absolu, et interdiction de boire de la Batoit.
+	Régime sans Batoit, et surtout, repos absolu pendant quelques heures !
+	Je vous mets sous perfusion de self-control. En attendant, plus de Batoit.
+	Une petite perfusion de self-control, et dans quelques heures il n'y paraîtra plus !
+	Je vous laisse sous perfusion pendant quelques heures. Mais vous devrez vous passer de Batoit.
+
+m_medicbye:
+	Au revoir monsieur Norray ! Reposez-vous bien.
+	Au revoir monsieur Norray ! Et bonne chance avec vos élèves.
+	Au revoir monsieur Norray. Bonne chance à l'école !
+
+m_superjames:
+	Elle a oublié qui je suis. Je suis James Norray !
+	Non mais ça va pas ou quoi ? Je suis James Norray !
+	Mais qu'est-ce qui m'arrive ? Je suis James Norray !
+	Ce n'est pas digne de James Norray ça. Allez hop, au boulot !
+	Allez, debout ! Je suis James Norray après tout.
+	Qu'est-ce que c'est cette histoire ?! Je suis James Norray, non mais ho !
+	Ca ne va pas du tout ça ! Allez James, reprends toi !
+
+player:
+	Rhumsteack
+	Hyoga
+	HunterBill
+	Fuzz
+	Labestdu56
+	Athena
+
+itemDelirium:
+	vaches
+	tondeuses
+	chaises
+	dentiers
+
+game:
+	Majority
+	DinoRPG
+	Labrute
+	Studio Quiz
+	Croquemotel
+	Arkadeo
+	Mush
+	Hordes
+
+demon:
+	Baal
+	le diable
+	Pazuzu
+	un démon
+	Andarielle
+	Tal Rasha
+
+m_agony:
+	Aaarrgh...
+	Je.. je vois des élèves... partout...
+	Doooormiiiir...
+	je vais mourir, je vois une lumière... Ha non, c'est mon ordinateur...
+	Me voilà dans de beaux draps...
+	Me voilà dans de beaux draps... Normal, ce sont les miens.
+	Il ne manque plus que Rascar Capac... Heureusement que je suis éloigné des fenêtres...
+	Si mes ancêtres me voyaient...
+	... Tiens, salut Tyrael. Alors mon vieux, comment ça va ?...
+	Enfin un peu de calme...
+	Il me faut un haricot magique...
+	Dommage que les développeurs n'aient pas pu mettre de haricots magiques dans ce jeu... Une histoire de copyright je crois...
+	O puissant Quetzalcoatl, pardonne-moi... j'ai échoué...
+	Huitzilopochtli mon ami, pardonne-moi... J'ai failli à la mission que tu m'as confié...
+	O grand Kamehameha 1er, je n'ai pas été digne de ton enseignement... pardonne-moi...
+	Je devrais peut-être changer de métier... Je me verrai bien en présentateur télé...
+	Monsieuuuur... J'ai envie de pipiii...
+	Gna-gna-gna "j'ai pas compris" gna-gna-gna... p'tits cons...
+	*Snurrrfl*... Je crois que j'ai encore un bout de gomme dans le nez...
+	Jarvis, j'ai besoin que la Mark XII soit opérationnelle dès demain... Tu as entendu ?... Jarvis ?
+	C'est grave docteur ?... Docteur ?
+	Laissez-moi mouriiiiir...
+	Je préfère encore être possédé par %demon% plutôt que d'affronter à nouveau ces fléaux de l'humanité...
+	Ne... ne vous approchez pas de moi ! Arrière, démons !!...
+	Dites-moi la vérité docteur... Je vais mourir, c'est ça ?
+	Dites-moi la vérité... Je suis possédé, n'est-ce pas ?
+	... Ca y est ? La mise à jour de DinoRPG est sortie ?...
+	I'm a poooor lonesome cowbooooy...
+	Ils arrivent !! Déployez des chars de siège et des Vikings sur le flan gauche ! Vite !!
+	... Je te retrouverai Kerriga... *tousse* *tousse*...
+	Alfred, préparez-moi la voiture... Alfred ? Vous êtes là ?...
+	Tant que je ne vois pas de licorne rose, ça va...
+	Tant que je ne vois pas de licorne rose, ça va... HAAAAA !! Unne licorne rose !!...
+	HAAAAA !! Unne licorne rose !!...
+	... Kitt, arrête-le ! Il va nous échapper !...
+	Pitié docteur, ne me faites pas de cliqûre... je déteste les cliqûres...
+	Un anneau pour les gouverner tous... et dans les ténèbres les lier...
+	Mon précieux... Tu es venu à moi, à moi seul, mon trésor, mon presssiiieux....
+	... Nous ne ferons pas d'arrêt avant la tombée de la nuit... Les collines grouillent d'orques...
+	ZZzzz... Grrrrmmbl... Tuer tous les humains... ZZZZzz...
+	VOUS... NE PASSEREZ... PAAAAS !... Si vous ne révisez pas pour l'examen...
+	... Ne jamais croiser les effluves... Ca serait mal...
+	... Megatron est revenu ?...
+	Je vois des %itemDelirium% qui volent... C'est grave, docteur ?
+	Le serveur met un peu de temps à répondre...
+	...Quelqu'un à la régie ? Allo ?...
+	Bonjour et bienvenue sur le plateau de Studio Quiz. Vous pouvez vous asseoir...
+	ZZzzz...Je suis James Norray, votre animateur durant toute cette émission... ZZZzzz...
+	La partie semble déjà gagnée pour %player%. Réveillez-vous les autres...
+	Il faut récupérer l'almanach... L'avenir du monde en dépend...
+	ZZZzz... C'est MADAME McFly... Je vous pLie de ne pas oublier le "madame"... ZZzzz
+	Je crois que je me suis fracturé le continuum espace-temps...
+	... Monte dans la voiture, Tannen. C’est ton jour de chance...
+	... %player% mène largement cette manche avec 32 points...
+	ZZZzz... James Norray est absent pour le moment... Laissez un message après le ZZzz sonore... ZZZzzz...
+	... et c'est alors que l'attaque survient. Elle ne vient pas de face, mais par les côtés : pfiiuu !
+	ZZZzz... Répond, ou je laisse le courant jusqu'à ce qu'on le coupe pour facture impayée !... ZZZzz...
+	ZZZzz... je mets les pieds où je veux, Little John... ZZzzz...
+	Dodgson ! Dodgson est parmis nous ! Dodgson est là !
+	Ils se déplacent en troupeaux.... ils se déplacent en troupeaux !...
+	...Vous avez créé des raptors...
+	Dieu ait pitié de nous : nous sommes à la merci des développeurs...
+	Je ne blâme pas les gens pour les erreurs qu'ils commettent, mais qu'ils en assument les conséquences...
+	N'oubliez pas de vous laver les mains avant de manger, hein.
+	Faites-moi penser à remercier le proviseur pour cette charmante semaine...
+	Vous avez entendu ?... C'est... C'est un pas qui fait trembler la terre...
+	Je suis avec Eywa...
+	Est-ce que vous avez déjà travaillé en laboratoire ?
+	James, écoute moi. Il faut que tu prennes conscience de ton corps. Tu n'es pas encore habitué. C'est dangereux...
+	Je me suis dit que c'était un enfer comme un autre...
+	ZZzzz... C'est une parade de défense du territoire. Ne fuyez pas, il risquerait de charger... ZZzzz...
+	ZZzzz... Tu vois le tableau ? Des frites noyées dans de la mayonnaise... beuuark !... ZZzzz...
+	ZZzz... "Veuillez vous identifier" ? Je vais t'en donner moi, de l'identification !... ZZzz...
+	ZZZz... Pour devenir professeur, il faut que tu choisisses ton Ikran et il faut qu'il te choisisse... ZZzzz...
+	Chaque jour, il faut suivre les pistes, déchiffrer les traces, interpréter la moindre odeur, le moindre bruit...
+	ZZZzzz... Pour un gros arbre, c'est un gros arbre... ZZzzz...
+	Bon, et ben voilà. On dirait que la diplomatie n'a rien donné...
+	Je suis dans le lieu que l'oeil ne voit pas...
+	Je dois récolter des prélèvements...
+	La seule façon d'assurer la sécurité, c'est de lancer une attaque préventive. Nous allons combattre la terreur par la terreur.
+	ZZzzz... C'est Papa Dragon qui vous parle... ZZzz...
+	Tant que je respirerai, rien ne sera terminé.
+	Tant que je respirerai, rien ne sera terminé... *tousse* *tousse*... haaa... j'étouffe !!...
+	ZZZzz... Si un seul d'entre vous fait un geste, bande d'enfoirés, ce sera l'éxécution sommaire pour vous tous jusqu'au dernier !... ZZzzz...
+	ZZzzz... Appelez-moi "Snake"... ZZzzz...
+	Petites pestes... Il vaut mieux pour vous que je ne revienne pas...
+	Tais-toi pour voir ?... Ha ouais, c'est bien aussi.
+	... Trois tomates se baladent dans l'avenue. Papa tomate, maman tomate et bébé tomate...
+	... Je crois que je me suis pété une côte...
+	Arrête de me regarder comme ça ! Arrête, je sens le poids de ton regard !
+	Bon, arrête de me regarder comme ça... Je sais pas moi, va jouer à %game%.
+	Bon, t'as rien d'autre à faire ?... Comme jouer à %game% par exemple...
+	Bon, laisse moi tranquille... Allez, va jouer à %game%...
+	J'ai une chance de m'en tirer, docteur ?
+	J'ai une chance de m'en sortir, docteur ?
+	...Docteur, reculez... la route est trop courte pour atteindre 88 miles à l'heure...
+	... Comment ça un taxi ? Enfin, je croyais qu’on volait !...
+	Comme vous pouvez le constater, la foudre a fait sauter la puce électronique de régulation du circuit temporel.
+	ZZzzz... Copernic ! Allez, vient mon garçon !... ZZZzz...
+	Marty, je t'avais formellement interdit de mettre les pieds ici, tu devais repartir directement en 1985.
+	Par pitié... Cliquez sur ce bouton rouge, là, juste en dessous de mon réveil...
+	J'ai un petit service à vous demander... Vous pouvez cliquer sur le bouton "Se lever", là ?...
+	Hey toi, derrière ton écran... Oui, toi là... Tu veux bien cliquer sur ce gros bouton rouge, là ?
+	Tu peux cliquer sur ce bouton rouge s'il te plait ?... Non ?... Au moins, j'aurais essayé...
+	Aller quoi... Clique sur le bouton "Se lever"... Il n'est pas assez gros ?
+	... Au lieu de me regarder crever, tu ne voudrais pas plutôt cliquer sur le bouton "Se lever" ?...
+	Ecoute, nous allons faire un jeu : le premier qui clique sur le bouton "Se lever" a gagné. Ok ?
+	ZZzz... THIS IS SPARTAAAAAA !!!... grmmbgnff... spartaaa... ZZZzzz...
+	... Mon taux de midi-chloriens a dû baisser... probablement en dessous du milliard...
+	Engagez-vous, rengagez-vous, qu'ils disaient...
+	Je ne pensais pas que ça ferait aussi mal...
+	Je devrais peut-être essayer un autre métier... Catcheur, ça serait pas mal.
+	Il ne peut y en rester qu'un !
+	Maintenant, je vais compter jusqu'à 10, et tu vas me dire où est la patte de lapin.
+	Alors c'est ça, des gremlins...
+	Ombre et poussière...
+	Ombre et poussière, Maximus !
+	Si vous vous retrouvez seul, chevauchant dans de verts pâturages avec le soleil sur le visage, n'en soyez pas troublé !
+	Ce que l'on fait dans sa vie... raisonne dans l'éternité.
+	Le gel... bloque parfois la lame dans son fourreau.
+	Pourquoi est-ce que le sol bouge comme ça ?
+	Tu as perdu aujourd'hui, mais ça ne veut pas dire que ça doit te plaire.
+	C'est ça, Nurachi ?
+	Tu veux que je te montre le Dim Mak ?
+	On a hésité, et voilà le résultat... Il ne faut JAMAIS hésiter !... Sauf quand on n'est pas sûr, évidemment...
+	Joe Dante a l'air d'avoir été sérieusement traumatisé par des petites bestioles... A mon avis, il a été professeur.
+	Arrêtez de me regarder comme ça, vous faites baisser mon quotient intellectuel.
+	Taisez-vous ! Vous faites baisser le QI de toute la rue.
+	Pour un gars doté d'un QI à quatre chiffres, j'ai dû rater un détail...
+	Les kaijus, c'était du gateau à coté...
+	Je veux savoir où est Bill Carson...
+	Ils sont cachés au cimetière de Sad Hill, dans la tombe sans nom près de celle de Stanton.
+	Rodoss ! On m'a dit que vous cherchez quelqu'un... Ca tombe bien parce que moi justement j'suis chômeur.
+	La Vanité... C'est décidément mon péché préféré.
+	"Voici que je vous envoie comme des brebis au milieu des loups." Il ne plaisantait pas le directeur...
+	La pression... Ca peut tout changer, la pression. Sous la pression, certains s'épanouissent, d'autres s'effondrent.
+	Il y a six milliards d'êtres humains sur cette planète. Pourquoi moi ?
+	Demain, nous neutraliserons l'appocalypse !
+	C'est décidé. Je vais devenir catcheur après ça.
+	Le kumité de Hong Kong, c'était une promenade de santé...
+	Je dois... y aller... Je... je dois arrêter Freezer...
+	Je n'ai pas réussi à supporter la charge neuronale de la classe... J'aurai besoin d'un assistant.
+	Il faudrait passer quelques musiques épiques de films. Ca me ferait du bien.
+	Game Over.
+	Kamoulox !
+	Hey, toi ! Tu sais que t'as la tête de quelqu'un qui vaut deux milles dollars ?
+	Le premier village est à cent-dix kilomètres d'ici. Si tu économises ton souffle, tu devrais pouvoir y arriver.
+	Le monde se divise en deux catégories...
+	T'as une tache... Pistache !
+	Pirouette cacahuète !
+	j'ai vraiment besoin d'un assistant...
+	Docteur, dites-moi la vérité... Mon QI a baissé, c'est ça ?
+	Docteur, dites-moi la vérité... Mon quotient intellectuel a baissé, c'est ça ?
+	J'ai connu quelqu'un qui éternuait comme ça : "Haaa... Haaaa... HADOOOKEN !!". En moins fort, ça faisait : "Tchouryuken !".
+	Je suis dans le même état qu'après avoir essayé de comprendre un film de Uwe Boll...
+	Je suis dans le même état qu'après avoir regardé %nanar%...
+	Je me sens tout bizarre... Ca me fait pareil à chaque fois que je regarde %nanar%...
+	Haaaaa !... Je viens de réaliser que je suis dans le même état qu'Eddy.
+	Me voilà au même niveau qu'Eddy...
+	Alors c'est ça, être malade...
+	Docteur, c'est grave ?... Je suis sûr que mon activité cérébrale a diminué !
+	Allez, dégage...
+	C'est ça, va voir sur Twinoid si j'y suis...
+	C'est ça, bon vent...
+
+m_endOfDay:
+	Bon, une autre journée de terminée.
+	Allez hop, au lit.
+	Enfin un peu de paix.
+
+m_deliriumNameReplacement:
+	Bidule monstrueux
+	Le Truc
+	Le machin chelou
+	Livre de maths
+	Cartable
+	Avion en papier
+	Boulette en papier
+	Elastique
+	Eponge
+	Crayon interstellaire
+	Sandwitch au paté
+	Plume de canard
+	Rillettes de veau
+	Pâtes au saumon
+	Haut-parleur
+	Lance-piles
+	Nuage burger
+	Potion d'Irma
+	Boule de cristal
+	Cornet de glace
+	Dragon géant
+	Licorne rose
+	Petit poney
+	Téléphone rouge
+	Satellite
+	Formule 1
+	Footballeur
+	Coquelicot
+	Gobelet
+	Tasse en bois
+	Sandale en verre
+	Gorilloz blond
+	Optimus Prime
+	Rideau
+	Yacht
+	Boeuf aux carottes
+	Criquet infernal
+	Casquette
+	Serpent en poudre
+	Navette solaire
+	Satellite en mousse
+	cacahuète salée
+
+m_deliriumDescReplacement:
+	A quoi ça sert déjà ce truc ?
+	Raaaaah...
+	Je... Où suis-je ?
+	Y a quelqu'un ?
+	C'est à moi ce machin ?
+	Qu'est-ce que c'est que ça ?
+	Qui me parle ?
+	Tiens, je ne savais pas que j'avais ça chez moi...
+	Alors c'est ça, être malade...
+
+m_skipStaffRoom:
+	C'est reparti !
+	Allez, je vais leur apprendre, moi, à ces monstres !
+	Ils ne m'échapperont pas !
+	Je dois accomplir ma mission !
+	L'Education vaincra !
+
+m_mpfShort:
+	Mm
+	mM
+	pf
+	m
+	mf
+
+m_mpfLong:
+	mmMmM
+	Mmpf
+	mmMMmf
+	mmPpf
+	mMmm
+	mmfmMm
+	mMMpf
+	mMMm
+
+m_hat:
+	J'adore votre chapeau, monsieur Norray !
+	Monsieur Norray ! Il est trop bien votre chapeau !
+	Il est trop bien votre chapeau monsieuuur !!
+	Monsieur, vous avez quelque chose sur la tête...
+	Vous l'avez eu où votre chapeau ?
+
+stock:
+	Non ::pupil::, Quasimodo n'était pas un modérateur de la cathédrale Notre Dame...
+	Non ::pupil:: ! Molière n'est pas une grosse dent !
+	Non, ce n'est pas un quiz, c'est une interro !
+	Non ::pupil::, ce n'est pas une devinette... C'est une question sérieuse !
+	Non ::pupil::... Ce n'est pas Usul qui a inventé la mythologie !
+	Non ::pupil::... Ce n'est pas Usul qui a inventé la poésie !
+	Non ::pupil::, ce n'est pas %langue%, c'est le signe "%mathsign%"...
+	Non, ce n'est pas un quiz, c'est une interro !
+	Non ::pupil::, ce n'est pas une devinette... C'est une question sérieuse !
+	Non ::pupil::, la dérive des continents n'a pas été provoquée par Scrat pendant la période glacière...
+	Non ::pupil::, je ne ferai pas d'interro sur %interro% !
+	Non ::pupil::... Hong Kong n'est pas un gorille géant...
+	Non ::pupil:: ! Donkey Kong n'est pas la capitale de la Chine !
+	Non ::pupil::... %murdered% ne s'est pas fait assassiner par %assassin%...
+	Non ::pupil::, Louis Pasteur n'a pas inventé le lait...
+	Non ::pupil::, Louis Pasteur n'a pas inventé la rage...
+	Non ::pupil::, Céline Dion n'est pas morte dans le Titanic...
+	Non ::pupil::, ce n'est pas %hero% qui était ministre de la défense en %year%...
+	Non ::pupil::, pas "Jeanne Dark"... "Jeanne D'Arc" !
+	Non, ce n'est pas un quiz, c'est une interro !
+	Heu... Oui ::pupil::, on peut dire que les dinosaures ont été "powned" par la nature...
+	Non ::pupil::, le guépard n'est pas un insecte qui pique...
+	Non ::pupil::, un mirador n'est pas une race de chien...
+	Non ::pupil::, ce n'est pas %scientific% qui a trouvé E=MC2...
+	Non ::pupil::, ce n'est pas Albert Einstein qui a trouvé E=MC2... C'est moi.
+	Non ::pupil::, %planet% ne fait pas partie du système solaire...
+	Non ::pupil::, pas "la Voie Laiteuse" ! La "Voie Lactée !"
+	Non, ce n'est pas un quiz, c'est une interro !
+	Non ::pupil::... Les Super Saiyens ne sont pas une source d'energie alternative au nucléaire...
+	::pupil::, make a sentence, please.
+	Non ::pupil::, les tricératops n'étaient pas les licornes du moyen-âge...
+	Nibiru, appelée aussi "Planète X", est une comète de deux fois la taille de Jupiter qui traversera le système solaire en février 2003.
+	... C'est exact, les perturbations du passage de Nibiru dans notre système solaire seront la cause du réchauffement climatique de la Terre.
+
