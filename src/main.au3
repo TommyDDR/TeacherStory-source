@@ -6203,11 +6203,12 @@ Func Teacher_UpdateHpChanges()
     Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
     Local $iWrite = 0
     Local $iCount = UBound($g_aTeacherHpChanges)
+    Local $iCols = UBound($g_aTeacherHpChanges, 2)
     For $i = 0 To $iCount - 1
         $g_aTeacherHpChanges[$i][3] -= $fDeltaSeconds
         If $g_aTeacherHpChanges[$i][3] > 0 Then
             If $iWrite <> $i Then
-                For $j = 0 To 10
+                For $j = 0 To $iCols - 1
                     $g_aTeacherHpChanges[$iWrite][$j] = $g_aTeacherHpChanges[$i][$j]
                 Next
             EndIf
@@ -6216,7 +6217,7 @@ Func Teacher_UpdateHpChanges()
     Next
 
     If $iWrite <> $iCount Then
-        ReDim $g_aTeacherHpChanges[$iWrite][11]
+        ReDim $g_aTeacherHpChanges[$iWrite][$iCols]
     EndIf
 EndFunc
 
