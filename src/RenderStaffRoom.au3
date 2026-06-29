@@ -653,7 +653,13 @@ Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT Then
         If Not $bFrontLayer Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
-            Return
+            ; Phase de boucle : James par-dessus la table -> on dessine tout le
+            ; bloc reunion en couche arriere. Sinon il reste en couche avant.
+            If Not $g_bCorrectCopiesOverTable Then Return
+        Else
+            ; Couche avant : en phase de boucle la table est deja passee en
+            ; arriere, on ne la redessine pas par-dessus James.
+            If $g_bCorrectCopiesOverTable Then Return
         EndIf
     Else
         If $bFrontLayer <> $bMeetingBlockInFront Then

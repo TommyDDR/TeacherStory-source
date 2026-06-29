@@ -160,6 +160,12 @@ Global Const $TCS_TAP_TEXT_FADE_START = 0.6
 ; genre de l'eleve.
 Global Const $TEACHER_CORRECT_NAME_FONT_SIZE = 2
 Global Const $TEACHER_CORRECT_NAME_STAGGER_MS = 1000  ; 1 prenom par seconde
+; Cadence de l'animation JAMES_ANIM_CORRECT (intro/boucle/outro) pendant la
+; correction des copies. L'intro joue les frames 0..INTRO_LAST, la boucle joue
+; les frames LOOP_FIRST..dernier frame.
+Global Const $TEACHER_CORRECT_ANIM_FRAME_MS = 120
+Global Const $TEACHER_CORRECT_ANIM_INTRO_LAST = 3   ; 4 premieres frames (0..3)
+Global Const $TEACHER_CORRECT_ANIM_LOOP_FIRST = 4
 Global Const $TEACHER_CORRECT_NAME_BOY_COLOR = 0xDFF4FF
 Global Const $TEACHER_CORRECT_NAME_BOY_OUTLINE = 0x697985
 Global Const $TEACHER_CORRECT_NAME_GIRL_COLOR = 0xEFDEEF
@@ -1075,6 +1081,10 @@ Global $g_aStudentHoverGlowKernel[0][6]
 Global $g_aStudentSelectableGlowKernel[0][6]
 
 Global $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
+; Pendant la phase de boucle de la correction des copies, James est dessine
+; par-dessus la table (de reunion en salle des profs / basse en home). Hors de
+; cette phase (intro/outro), la table reste devant lui (comportement normal).
+Global $g_bCorrectCopiesOverTable = False
 Global $g_hTeacherSpecialAnimTimer = 0
 Global $g_iTeacherSpecialTargetStudent = -1
 Global $g_bTeacherSpecialImpactTriggered = False
@@ -6914,6 +6924,7 @@ EndFunc
 
 Func Teacher_StopSpecialAnimation()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
+    $g_bCorrectCopiesOverTable = False
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False

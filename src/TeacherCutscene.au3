@@ -43,7 +43,17 @@ Global Enum _
         $TCS_BEHIND_SPRITE, _
         $TCS_OVERLAY, _
         $TCS_TAP_TEXT, _
-        $TCS_SOUND
+        $TCS_SOUND, _
+        $TCS_ANIM_RANGE
+
+; Modes de lecture du step $TCS_ANIM_RANGE (col 5) :
+;   FORWARD = joue start_frame -> end_frame une fois puis fige sur end_frame
+;   LOOP    = boucle start_frame -> end_frame pendant duration_ms (col 6)
+;   REVERSE = joue end_frame -> start_frame (a l'envers) puis fige sur start_frame
+Global Enum _
+        $TCS_ANIM_RANGE_FORWARD = 0, _
+        $TCS_ANIM_RANGE_LOOP, _
+        $TCS_ANIM_RANGE_REVERSE
 
 Global Enum _
         $TCS_FADE_OUT = 0, _
@@ -509,6 +519,28 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_iTeacherCutsceneAnimFrameMs = 0
             $g_bTeacherCutsceneAnimFrozen = True
 
+        Case $TCS_ANIM_RANGE
+            ; Joue une sous-plage de frames [start_frame, end_frame] selon un mode
+            ; (FORWARD / LOOP / REVERSE). Le frame est pilote manuellement dans
+            ; TickStep (frozen = True pour que Teacher_UpdateAnimationFrame ne
+            ; reboucle pas sur l'anim entiere par-dessus).
+            ; col1 = anim, col2 = start_frame, col3 = end_frame, col4 = frame_ms,
+            ; col5 = mode, col6 = duration_ms (LOOP), col7 = flip_x.
+            Local $iRangeAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Local $iRangeStart = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iRangeEnd = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            Local $iRangeMode = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+            Teacher_SetAnimation($iRangeAnim)
+            ; En REVERSE on part du dernier frame de la plage, sinon du premier.
+            If $iRangeMode = $TCS_ANIM_RANGE_REVERSE Then
+                $g_tScene[$SCENE_PROF_FRAME] = $iRangeEnd
+            Else
+                $g_tScene[$SCENE_PROF_FRAME] = $iRangeStart
+            EndIf
+            $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][7]) <> 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
+            $g_bTeacherCutsceneAnimFrozen = True
+
         Case $TCS_JUMP_NODE
             ; Saut parabolique : deplace James de sa position actuelle vers un
             ; node (resolu en coord monde) en suivant une parabole (montee puis
@@ -858,6 +890,42 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             EndIf
             $g_tScene[$SCENE_PROF_FRAME] = $iOnceFrame
             Return False
+
+        Case $TCS_ANIM_RANGE
+            Local $iRangeStart = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iRangeEnd = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            Local $iRangeFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][4])
+            If $iRangeFrameMs <= 0 Then $iRangeFrameMs = 120
+            Local $iRangeMode = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+            Local $iRangeSpan = $iRangeEnd - $iRangeStart
+            If $iRangeSpan < 0 Then $iRangeSpan = 0
+            Local $iRangeElapsedFrames = Int(TimerDiff($g_hTeacherCutsceneStepTimer) / $iRangeFrameMs)
+            Switch $iRangeMode
+                Case $TCS_ANIM_RANGE_REVERSE
+                    Local $iRevFrame = $iRangeEnd - $iRangeElapsedFrames
+                    If $iRevFrame <= $iRangeStart Then
+                        $g_tScene[$SCENE_PROF_FRAME] = $iRangeStart
+                        Return True
+                    EndIf
+                    $g_tScene[$SCENE_PROF_FRAME] = $iRevFrame
+                    Return False
+
+                Case $TCS_ANIM_RANGE_LOOP
+                    Local $iRangeDuration = Int($g_aTeacherCutsceneSteps[$iIdx][6])
+                    Local $iLoopLen = $iRangeSpan + 1
+                    $g_tScene[$SCENE_PROF_FRAME] = $iRangeStart + Mod($iRangeElapsedFrames, $iLoopLen)
+                    If $iRangeDuration <= 0 Then Return True
+                    Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= $iRangeDuration)
+
+                Case Else ; $TCS_ANIM_RANGE_FORWARD
+                    Local $iFwdFrame = $iRangeStart + $iRangeElapsedFrames
+                    If $iFwdFrame >= $iRangeEnd Then
+                        $g_tScene[$SCENE_PROF_FRAME] = $iRangeEnd
+                        Return True
+                    EndIf
+                    $g_tScene[$SCENE_PROF_FRAME] = $iFwdFrame
+                    Return False
+            EndSwitch
 
         Case $TCS_SAY
             Local $bAsync = (Int($g_aTeacherCutsceneSteps[$iIdx][3]) <> 0)

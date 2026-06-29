@@ -171,6 +171,8 @@ EndFunc
 ; apres les deux. Si la table passe devant James, le mur doit aussi rester
 ; devant lui, meme si son test geometrique seul dirait l'inverse.
 Func Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
+    ; Phase de boucle de la correction : James passe par-dessus la table basse.
+    If $g_bCorrectCopiesOverTable Then Return False
     Return Not Render_IsTeacherInFrontOfHomeCoffeeTable()
 EndFunc
 

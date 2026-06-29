@@ -94,6 +94,15 @@ Func Room_IsTeacherBehindShareChairForScene($iSceneType)
             $g_iShareChairDrawOrderState = $SHARE_CHAIR_DRAW_ORDER_TEACHER_BEHIND)
 EndFunc
 
+; Pendant la phase de boucle de la correction, James passe par-dessus la table.
+Func Room_SetCorrectOverTable($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_bCorrectCopiesOverTable = True
+EndFunc
+
+Func Room_ResetCorrectOverTable($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_bCorrectCopiesOverTable = False
+EndFunc
+
 Func Room_IsShareChairVisualStateDirty()
     Return $g_bShareChairVisualStateDirty
 EndFunc
@@ -250,13 +259,22 @@ Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0,
         $iNamesHoldMs = ($iNamesCount - 1) * $TEACHER_CORRECT_NAME_STAGGER_MS + $TCS_TAP_TEXT_LIFE_MS
     EndIf
 
-    Local $aSteps[9][$TCS_COLS] = [ _
+    ; Animation JAMES_ANIM_CORRECT en 3 phases : intro (4 premieres frames),
+    ; boucle des frames suivantes pendant l'apparition des notes, puis outro
+    ; (4 premieres frames en sens inverse).
+    Local $iCorrectLastFrame = Teacher_GetAnimationFrameCount($JAMES_ANIM_CORRECT) - 1
+    If $iCorrectLastFrame < $TEACHER_CORRECT_ANIM_INTRO_LAST Then $iCorrectLastFrame = $TEACHER_CORRECT_ANIM_INTRO_LAST
+
+    Local $aSteps[12][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_CORRECT, 0, $TEACHER_CORRECT_ANIM_INTRO_LAST, $TEACHER_CORRECT_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_CALL, "Room_CorrectEffect", 0, 0, 0, 0], _
-            [$TCS_WAIT, $iNamesHoldMs, 0, 0, 0, 0], _
+            [$TCS_CALL, "Room_SetCorrectOverTable", 0, 0, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_CORRECT, $TEACHER_CORRECT_ANIM_LOOP_FIRST, $iCorrectLastFrame, $TEACHER_CORRECT_ANIM_FRAME_MS, $TCS_ANIM_RANGE_LOOP, $iNamesHoldMs, 0], _
+            [$TCS_CALL, "Room_ResetCorrectOverTable", 0, 0, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_CORRECT, 0, $TEACHER_CORRECT_ANIM_INTRO_LAST, $TEACHER_CORRECT_ANIM_FRAME_MS, $TCS_ANIM_RANGE_REVERSE, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
