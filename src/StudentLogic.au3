@@ -1,6 +1,11 @@
 Global Const $STUDENT_EVENT_HAND_RAISE_CHANCE = 10
 Global Const $STUDENT_EVENT_OBJECT_THROW_CHANCE = 5
 
+; SFX joues quand un eleve subit des degats (perte d'ennui / de vie / mise KO).
+Global Const $STUDENT_SFX_BOREDOM_LOSS = "assets/sounds/sfx/53__SFX_studentHit02.wav"
+Global Const $STUDENT_SFX_HP_LOSS = "assets/sounds/sfx/106__SFX_studentHit01.wav"
+Global Const $STUDENT_SFX_KO = "assets/sounds/sfx/20__SFX_studentHit03.wav"
+
 Func Student_GetActiveCount()
     Local $iCount = 0
     For $i = 0 To UBound($g_aStudents) - 1
@@ -54,7 +59,7 @@ Func Student_ResetForNewCourse()
 
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]
-    ReDim $g_aStudentLossIcons[0][15]
+    ReDim $g_aStudentLossIcons[0][16]
     ReDim $g_aStudentGradeFloats[0][5]
     ReDim $g_aStudentGradeFlashMs[0]
 EndFunc
@@ -489,15 +494,23 @@ Func Student_UpdateLossIcons()
             EndIf
 
             $g_aStudentLossIcons[$i][3] = $fLife
+            ; SFX joue au moment ou l'icone commence a bouger visuellement : tant
+            ; que la vie restante depasse fLifeMax ([4]), l'icone est en phase de
+            ; delai et reste immobile. Des qu'elle passe sous ce seuil, le son en
+            ; attente ([15]) part une seule fois puis est efface.
+            If $g_aStudentLossIcons[$i][15] <> "" And $fLife <= $g_aStudentLossIcons[$i][4] Then
+                Sound_PlaySfx($g_aStudentLossIcons[$i][15])
+                $g_aStudentLossIcons[$i][15] = ""
+            EndIf
             If $iWrite <> $i Then
-                For $j = 0 To 14
+                For $j = 0 To 15
                     $g_aStudentLossIcons[$iWrite][$j] = $g_aStudentLossIcons[$i][$j]
                 Next
             EndIf
             $iWrite += 1
         Next
 
-        ReDim $g_aStudentLossIcons[$iWrite][15]
+        ReDim $g_aStudentLossIcons[$iWrite][16]
     EndIf
 EndFunc
 
@@ -597,7 +610,7 @@ Func Student_AnimateBoredomShift($iStudent, $iAmount, $iOldHp, $iNewHp, $iOldBor
     $g_aStudentBoredomShiftIcons[$iBase][13] = $iNewHp
 EndFunc
 
-Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0, $iHorizontalShiftSteps = 0)
+Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0, $iHorizontalShiftSteps = 0, $sLossSfx = "")
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
         Return
     EndIf
@@ -645,7 +658,7 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     EndIf
 
     Local $iBase = UBound($g_aStudentLossIcons)
-    ReDim $g_aStudentLossIcons[$iBase + 1][15]
+    ReDim $g_aStudentLossIcons[$iBase + 1][16]
     Local $fAnimationLife = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
     $g_aStudentLossIcons[$iBase][0] = $iStudent
     $g_aStudentLossIcons[$iBase][1] = $iType
@@ -662,14 +675,21 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     $g_aStudentLossIcons[$iBase][12] = $iOldStateMask
     $g_aStudentLossIcons[$iBase][13] = $iStartX
     $g_aStudentLossIcons[$iBase][14] = $iHorizontalShiftSteps
+    $g_aStudentLossIcons[$iBase][15] = $sLossSfx
 EndFunc
 
 Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0)
-    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs)
+    ; SFX de perte de vie, joue par Student_UpdateLossIcons quand l'icone commence
+    ; a bouger. Les PV sont deja decrementes par l'appelant et cette fonction n'est
+    ; appelee que sur une perte effective : PV <= 0 signifie donc que cette perte
+    ; met l'eleve KO -> son dedie a la place du son standard.
+    Local $sSfx = (Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0) ? $STUDENT_SFX_KO : $STUDENT_SFX_HP_LOSS
+    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs, 0, $sSfx)
 EndFunc
 
 Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iHorizontalShiftSteps = 0)
-    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, 0, $iHorizontalShiftSteps)
+    ; SFX de perte d'ennui, joue par Student_UpdateLossIcons au debut du mouvement.
+    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, 0, $iHorizontalShiftSteps, $STUDENT_SFX_BOREDOM_LOSS)
 EndFunc
 
 Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "", $iAnimationDelayMs = 0)

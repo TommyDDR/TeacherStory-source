@@ -925,7 +925,7 @@ Global $g_aStudentBarsValuesStartOffsetX[0]
 Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsStatePacked[0]
-Global $g_aStudentLossIcons[0][15]
+Global $g_aStudentLossIcons[0][16]
 Global $g_aStudentBoredomShiftIcons[0][14]
 Global $g_aStudentGradeFloats[0][5]
 ; Surbrillance jaune de la ligne d'un eleve dans la liste de gauche au moment ou
