@@ -1,0 +1,130 @@
+#include-once
+
+; Logique de la salle des profs (issue #511) : chrono, tirage/selection des
+; assistants, assets, slots. Fonctions StaffRoom_* extraites de main.au3 sans
+; modification ; distinctes du rendu (RenderStaffRoom). Globals/constantes
+; restent declares dans main.au3 et sont vus au runtime.
+
+Func StaffRoom_StartChrono()
+    $g_sStaffRoomDeadline = _DateAdd("h", $STAFF_ROOM_CHRONO_DURATION_HOURS, _NowCalc())
+EndFunc
+
+Func StaffRoom_GetRemainingSeconds()
+    If $g_sStaffRoomDeadline = "" Then
+        Return 0
+    EndIf
+
+    Local $iRemaining = _DateDiff("s", _NowCalc(), $g_sStaffRoomDeadline)
+    If $iRemaining < 0 Then
+        $iRemaining = 0
+    EndIf
+    Return $iRemaining
+EndFunc
+
+Func StaffRoom_HasActiveChrono()
+    Return ($g_sStaffRoomDeadline <> "" And StaffRoom_GetRemainingSeconds() > 0)
+EndFunc
+
+Func StaffRoom_EnsureChronoStarted()
+    If Not StaffRoom_HasActiveChrono() Then
+        StaffRoom_StartChrono()
+    EndIf
+EndFunc
+
+Func StaffRoom_GetSkillAsset($iIndex)
+    Local $aSkillAssets[4] = [$ASSET_SKILL_OFFCLASS_REPOS, $ASSET_SKILL_OFFCLASS_CORRECT, $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, $ASSET_SKILL_OFFCLASS_MALADIE]
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
+        Return -1
+    EndIf
+    If $iIndex < 0 Or $iIndex >= UBound($aSkillAssets) Then
+        Return -1
+    EndIf
+    Return $aSkillAssets[$iIndex]
+EndFunc
+
+Func StaffRoom_GetAssistantAsset($iSlotIndex)
+    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aStaffRoomAssistantSlots) Then
+        Return -1
+    EndIf
+
+    Local $iAssistantIndex = $g_aStaffRoomAssistantSlots[$iSlotIndex]
+    Return Teacher_GetAssistantAssetByRosterIndex($iAssistantIndex)
+EndFunc
+
+Func StaffRoom_GetSelectedAssistantIndex()
+    Return Int($g_iStaffRoomSelectedAssistant)
+EndFunc
+
+Func StaffRoom_GetAssistantNameByRosterIndex($iAssistantIndex)
+    Local $aAssistantNames[8] = ["Dwayne", "Eddy", "Muzot", "Nuke", "Peggy", "Sherlock", "Tippex", "Tizoc"]
+    If $iAssistantIndex < 0 Or $iAssistantIndex >= UBound($aAssistantNames) Then
+        Return ""
+    EndIf
+
+    Return $aAssistantNames[$iAssistantIndex]
+EndFunc
+
+Func StaffRoom_HasAssistantInSlot($iSlotIndex)
+    If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aStaffRoomAssistantSlots) Then
+        Return False
+    EndIf
+
+    Local $iAssistantIndex = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
+    Return ($iAssistantIndex >= 0 And $iAssistantIndex < 8)
+EndFunc
+
+; extra_assistant : nombre d'assistants proposes en inter-cours (2 de base,
+; +1 par niveau du passif), plafonne a la taille du roster (8).
+Func StaffRoom_GetDesiredAssistantCount()
+    Local $iCount = 2 + SkillChoice_GetPassiveTotal("extra_assistant")
+    If $iCount < 2 Then $iCount = 2
+    If $iCount > 8 Then $iCount = 8
+    ; Plafonne au nombre d'assistants debloques (issue #367) : on ne propose
+    ; jamais plus d'assistants que ceux disponibles (0 si aucun debloque).
+    Local $iUnlocked = AssistantUnlock_GetUnlockedCount()
+    If $iCount > $iUnlocked Then $iCount = $iUnlocked
+    Return $iCount
+EndFunc
+
+Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
+    Local $iCount = StaffRoom_GetDesiredAssistantCount()
+    ReDim $g_aStaffRoomAssistantSlots[$iCount]
+
+    ; Tirage sans remise de $iCount assistants distincts parmi ceux debloques.
+    Local $aPool = AssistantUnlock_GetUnlockedRoster()
+    Local $iPoolSize = UBound($aPool)
+    For $i = 0 To $iCount - 1
+        Local $iPick = Random($i, $iPoolSize - 1, 1)
+        Local $iTmp = $aPool[$i]
+        $aPool[$i] = $aPool[$iPick]
+        $aPool[$iPick] = $iTmp
+        $g_aStaffRoomAssistantSlots[$i] = $aPool[$i]
+    Next
+
+    $g_iStaffRoomSelectedAssistant = -1
+    Render_InvalidateAllCaches()
+    If $bShowFeedback Then
+        Teacher_ShowFloatingText("ASSISTANTS", 0xFFD7EEFF)
+    EndIf
+    Return True
+EndFunc
+
+Func StaffRoom_SelectAssistantSlot($iSlotIndex)
+    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
+        Return False
+    EndIf
+
+    $g_iStaffRoomSelectedAssistant = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
+    AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
+    AssistantComposit_ShowInvocation($g_iStaffRoomSelectedAssistant)
+    Render_InvalidateAllCaches()
+    Return True
+EndFunc
+
+Func StaffRoom_IsAssistantSlotChosen($iSlotIndex)
+    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
+        Return False
+    EndIf
+
+    Return (Int($g_aStaffRoomAssistantSlots[$iSlotIndex]) = Int($g_iStaffRoomSelectedAssistant))
+EndFunc
