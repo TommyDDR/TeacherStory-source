@@ -7,12 +7,17 @@
 ; BEGIN imbriqués. On n'ouvre une vraie transaction qu'au niveau 0, ce qui
 ; permet d'encadrer une fonction isolée comme un bloc plus large sans risque.
 Global $g_iSaveTxDepth = 0
+; Drapeau d'echec de la transaction de sauvegarde courante (issue #491). Mis a
+; True par Save_Exec si une ecriture echoue dans une transaction ; Save_CommitTx
+; fait alors un ROLLBACK au lieu d'un COMMIT. Remis a False a l'ouverture (depth 0).
+Global $g_bSaveTxError = False
 
 Func Save_BeginTx()
     If $g_hSaveDb = 0 Then
         Return
     EndIf
     If $g_iSaveTxDepth = 0 Then
+        $g_bSaveTxError = False
         _SQLite_Exec($g_hSaveDb, "BEGIN TRANSACTION;")
     EndIf
     $g_iSaveTxDepth += 1
@@ -27,8 +32,34 @@ Func Save_CommitTx()
     EndIf
     $g_iSaveTxDepth -= 1
     If $g_iSaveTxDepth = 0 Then
-        _SQLite_Exec($g_hSaveDb, "COMMIT;")
+        ; Si une ecriture a echoue pendant la transaction, on annule tout plutot
+        ; que de committer une sauvegarde partielle (issue #491).
+        If $g_bSaveTxError Then
+            _SQLite_Exec($g_hSaveDb, "ROLLBACK;")
+            ConsoleWrite("[Save] Transaction annulee (ROLLBACK) suite a une erreur SQLite." & @CRLF)
+        Else
+            _SQLite_Exec($g_hSaveDb, "COMMIT;")
+        EndIf
     EndIf
+EndFunc
+
+; Exec verifie pour toutes les ecritures de sauvegarde (issue #491). Logue en cas
+; d'echec et, si on est dans une transaction, la marque pour ROLLBACK au commit.
+; Convention : les ecritures de sauvegarde passent par Save_Exec (pas
+; _SQLite_Exec direct), et les ecritures multi-instructions sont encadrees par
+; Save_BeginTx / Save_CommitTx.
+Func Save_Exec($sSql)
+    If $g_hSaveDb = 0 Then
+        Return $SQLITE_ERROR
+    EndIf
+    Local $iRet = _SQLite_Exec($g_hSaveDb, $sSql)
+    If $iRet <> $SQLITE_OK Then
+        If $g_iSaveTxDepth > 0 Then
+            $g_bSaveTxError = True
+        EndIf
+        ConsoleWrite("[Save] Echec SQLite (code " & $iRet & ") : " & StringLeft($sSql, 120) & @CRLF)
+    EndIf
+    Return $iRet
 EndFunc
 
 Func Save_LoadGame()
@@ -88,7 +119,7 @@ Func Character_MarkEncountered($iCharacterId)
     ReDim $g_aEncounteredCharacterIds[$iCount + 1]
     $g_aEncounteredCharacterIds[$iCount] = Int($iCharacterId)
     If $g_hSaveDb <> 0 Then
-        _SQLite_Exec($g_hSaveDb, "INSERT OR IGNORE INTO encountered_characters (character_id) VALUES (" & Int($iCharacterId) & ")")
+        Save_Exec("INSERT OR IGNORE INTO encountered_characters (character_id) VALUES (" & Int($iCharacterId) & ")")
     EndIf
 EndFunc
 
@@ -293,11 +324,16 @@ Func Save_SaveGame()
         Return
     EndIf
 
+    ; Sauvegarde complete atomique (issue #491) : les sous-sauvegardes, deja
+    ; transactionnelles individuellement, sont regroupees en une seule
+    ; transaction via le compteur de profondeur. Un echec annule tout le lot.
+    Save_BeginTx()
     Save_SaveTeacherState()
     Save_SaveClassroomState()
     Save_SaveMissionState()
     Save_SaveMissionOffers()
     SkillChoice_SaveToDb()
+    Save_CommitTx()
 EndFunc
 
 Func Save_LoadActiveMission()
@@ -509,14 +545,14 @@ Func Save_SaveMissionState()
     Local $iMissionId = Int($g_tMission[$MISSION_ID])
     Save_BeginTx()
     If $iMissionId <= 0 Or Not Save_MissionExists($iMissionId) Then
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed, defeated_course_cells, consumed_sick_leave_cells) VALUES (" & _
+        Save_Exec("INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed, defeated_course_cells, consumed_sick_leave_cells) VALUES (" & _
                 Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_tMission[$MISSION_CLASS_LETTER]) & ", " & Int($g_tMission[$MISSION_COURSE_TYPE]) & ", " & _
                 Int($g_tMission[$MISSION_XP_REWARD]) & ", " & Int($g_tMission[$MISSION_MAX_ROUNDS]) & ", " & Int(Mission_GetDifficulty()) & ", " & _
                 Save_Quote($g_tMission[$MISSION_STATUS]) & ", " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & ", " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & ", " & Save_Quote($sDefeatedCells) & ", " & Save_Quote($sConsumedSickLeaveCells) & ")")
         $iMissionId = Save_GetLastInsertId()
         $g_tMission[$MISSION_ID] = $iMissionId
     Else
-        _SQLite_Exec($g_hSaveDb, "UPDATE missions SET class_level = " & Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & _
+        Save_Exec("UPDATE missions SET class_level = " & Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & _
                 ", class_letter = " & Save_Quote($g_tMission[$MISSION_CLASS_LETTER]) & _
                 ", course_type = " & Int($g_tMission[$MISSION_COURSE_TYPE]) & _
                 ", xp_reward = " & Int($g_tMission[$MISSION_XP_REWARD]) & _
@@ -530,11 +566,11 @@ Func Save_SaveMissionState()
                 " WHERE id = " & Int($iMissionId))
     EndIf
 
-    _SQLite_Exec($g_hSaveDb, "REPLACE INTO mission_objectives (mission_id, min_grade, required_student_count) VALUES (" & _
+    Save_Exec("REPLACE INTO mission_objectives (mission_id, min_grade, required_student_count) VALUES (" & _
             Int($iMissionId) & ", " & Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]) & ", " & Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]) & ")")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_students WHERE mission_id = " & Int($iMissionId))
+    Save_Exec("DELETE FROM mission_students WHERE mission_id = " & Int($iMissionId))
     For $i = 0 To UBound($g_aMissionStudents) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_students (mission_id, student_index, first_name, character_id, base_grade) VALUES (" & _
+        Save_Exec("INSERT INTO mission_students (mission_id, student_index, first_name, character_id, base_grade) VALUES (" & _
                 Int($iMissionId) & ", " & Int($i) & ", " & Save_Quote($g_aMissionStudents[$i][$MISSION_STUDENT_FIRST_NAME]) & ", " & _
                 Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE]) & ")")
     Next
@@ -560,19 +596,19 @@ Func Save_SaveMissionOffers()
     Save_ClearMissionOffers()
     For $iOffer = 0 To UBound($g_aMissionOffers) - 1
         Mission_NormalizeOffer($iOffer)
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offers (offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count, psy_unlocked) VALUES (" & _
+        Save_Exec("INSERT INTO mission_offers (offer_index, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, student_count, psy_unlocked) VALUES (" & _
                 Int($iOffer) & ", " & Save_Quote($g_aMissionOffers[$iOffer][$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_aMissionOffers[$iOffer][$MISSION_CLASS_LETTER]) & ", " & _
                 Int($g_aMissionOffers[$iOffer][$MISSION_COURSE_TYPE]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_XP_REWARD]) & ", " & _
                 Int($g_aMissionOffers[$iOffer][$MISSION_MAX_ROUNDS]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_DIFFICULTY]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_STUDENT_COUNT]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_PSY_UNLOCKED]) & ")")
         Local $iOfferId = Save_GetLastInsertId()
         $g_aMissionOffers[$iOffer][$MISSION_ID] = $iOfferId
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offer_objectives (offer_id, min_grade, required_student_count) VALUES (" & _
+        Save_Exec("INSERT INTO mission_offer_objectives (offer_id, min_grade, required_student_count) VALUES (" & _
                 Int($iOfferId) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_OBJECTIVE_MIN_GRADE]) & ", " & Int($g_aMissionOffers[$iOffer][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]) & ")")
 
         Local $iStudentCount = Int($g_aMissionOffers[$iOffer][$MISSION_STUDENT_COUNT])
         If $iStudentCount > UBound($g_aMissionOfferStudents, 2) Then $iStudentCount = UBound($g_aMissionOfferStudents, 2)
         For $iStudent = 0 To $iStudentCount - 1
-            _SQLite_Exec($g_hSaveDb, "INSERT INTO mission_offer_students (offer_id, student_index, first_name, character_id, base_grade) VALUES (" & _
+            Save_Exec("INSERT INTO mission_offer_students (offer_id, student_index, first_name, character_id, base_grade) VALUES (" & _
                     Int($iOfferId) & ", " & Int($iStudent) & ", " & Save_Quote($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_FIRST_NAME]) & ", " & _
                     Int($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionOfferStudents[$iOffer][$iStudent][$MISSION_STUDENT_BASE_GRADE]) & ")")
         Next
@@ -583,9 +619,9 @@ EndFunc
 
 Func Save_ClearMissionOffers()
     Save_BeginTx()
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offer_students")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offer_objectives")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_offers")
+    Save_Exec("DELETE FROM mission_offer_students")
+    Save_Exec("DELETE FROM mission_offer_objectives")
+    Save_Exec("DELETE FROM mission_offers")
     Save_CommitTx()
 EndFunc
 
@@ -601,9 +637,11 @@ Func Save_DeleteActiveMission()
     If $iMissionId <= 0 Then
         Return
     EndIf
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_students WHERE mission_id = " & $iMissionId)
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM mission_objectives WHERE mission_id = " & $iMissionId)
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM missions WHERE id = " & $iMissionId)
+    Save_BeginTx()
+    Save_Exec("DELETE FROM mission_students WHERE mission_id = " & $iMissionId)
+    Save_Exec("DELETE FROM mission_objectives WHERE mission_id = " & $iMissionId)
+    Save_Exec("DELETE FROM missions WHERE id = " & $iMissionId)
+    Save_CommitTx()
 EndFunc
 
 Func Save_AcceptMissionOffer($iOfferIndex)
@@ -628,7 +666,7 @@ Func Save_PersistMissionStatusUpdate()
     If $iMissionId <= 0 Then
         Return
     EndIf
-    _SQLite_Exec($g_hSaveDb, "UPDATE missions SET status = " & Save_Quote($g_tMission[$MISSION_STATUS]) & _
+    Save_Exec("UPDATE missions SET status = " & Save_Quote($g_tMission[$MISSION_STATUS]) & _
             ", current_round = " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & _
             ", courses_elapsed = " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
             " WHERE id = " & Int($iMissionId))
@@ -638,16 +676,18 @@ Func Save_PersistMissionEndCause()
     If $g_hSaveDb = 0 Then
         Return
     EndIf
-    _SQLite_Exec($g_hSaveDb, "UPDATE teacher SET mission_end_cause = " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & _
+    Save_BeginTx()
+    Save_Exec("UPDATE teacher SET mission_end_cause = " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & _
             ", mission_end_phase = " & Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE]) & " WHERE slot = 1")
 
     Local $iMissionId = Int($g_tMission[$MISSION_ID])
     If $iMissionId > 0 Then
-        _SQLite_Exec($g_hSaveDb, "UPDATE missions SET courses_elapsed = " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
+        Save_Exec("UPDATE missions SET courses_elapsed = " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
                 ", defeated_course_cells = " & Save_Quote(Save_JoinIntList($g_aMissionDefeatedCourseCells)) & _
                 ", consumed_sick_leave_cells = " & Save_Quote(Save_JoinIntList($g_aMissionConsumedSickLeaveCells)) & _
                 " WHERE id = " & Int($iMissionId))
     EndIf
+    Save_CommitTx()
 EndFunc
 
 Func Save_MissionExists($iMissionId)
@@ -694,7 +734,7 @@ Func Save_SaveTeacherState()
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_GRADE]) & ", " & Int($g_tScene[$SCENE_PROF_XP]) & ", " & Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int(Scene_GetClassDifficulty()) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
             Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ", " & Int($g_tScene[$SCENE_PROF_BUDGET]) & ", " & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & ", " & Int($g_tScene[$SCENE_ACTIVE_TYPE]) & ", " & Int($g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] <> 0) & ", " & $iStaffRoomTurnElapsedToSave & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE]) & ", " & Save_Quote(HomeDeco_Serialize()) & ", " & Save_Quote(HomeDeco_SerializeColors()) & ", " & Int(AssistantUnlock_GetPoints()) & ", " & Save_Quote($sUnlockedAssistants) & ", " & Save_Quote($g_sSelectedHat) & ")"
-    _SQLite_Exec($g_hSaveDb, $sSQL)
+    Save_Exec($sSQL)
 EndFunc
 
 Func Save_NormalizeClassDifficulty($vDifficulty)
@@ -710,13 +750,13 @@ EndFunc
 
 Func Save_SaveClassroomState()
     Save_BeginTx()
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_tables")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_students")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM classroom_student_states")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM teacher_active_states")
+    Save_Exec("DELETE FROM classroom_tables")
+    Save_Exec("DELETE FROM classroom_students")
+    Save_Exec("DELETE FROM classroom_student_states")
+    Save_Exec("DELETE FROM teacher_active_states")
 
     For $i = 0 To UBound($g_aTables) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_tables (save_index, row_idx, col_idx, occupant) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_tables (save_index, row_idx, col_idx, occupant) VALUES (" & _
                 $i & ", " & Int($g_aTables[$i][$TABLE_ROW]) & ", " & Int($g_aTables[$i][$TABLE_COL]) & ", " & Int($g_aTables[$i][$TABLE_OCCUPANT]) & ")")
     Next
 
@@ -725,7 +765,7 @@ Func Save_SaveClassroomState()
         If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
             $iBoredomToSave = 0
         EndIf
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_LAST_NAME]) & ", " & Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]) & ", " & _
                 Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & $iBoredomToSave & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
@@ -738,7 +778,7 @@ Func Save_SaveClassroomState()
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         Local $sRemainingTurns = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING])
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO classroom_student_states (student_index, etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_student_states (student_index, etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) & ", " & Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ", " & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & $sRemainingTurns & ", " & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aStudentActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
@@ -746,7 +786,7 @@ Func Save_SaveClassroomState()
 
     For $i = 0 To UBound($g_aTeacherActiveStates) - 1
         Local $sTeacherRemainingTurns = Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_REMAINING])
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO teacher_active_states (etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
+        Save_Exec("INSERT INTO teacher_active_states (etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
                 Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ", " & _
                 Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & $sTeacherRemainingTurns & ", " & _
                 Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aTeacherActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
@@ -784,7 +824,7 @@ Func Save_SetSetting($sKey, $sValue)
     If $g_hSaveDb = 0 Then
         Return
     EndIf
-    _SQLite_Exec($g_hSaveDb, "INSERT OR REPLACE INTO app_settings (key, value) VALUES (" & _
+    Save_Exec("INSERT OR REPLACE INTO app_settings (key, value) VALUES (" & _
             Save_Quote($sKey) & ", " & Save_Quote($sValue) & ")")
 EndFunc
 

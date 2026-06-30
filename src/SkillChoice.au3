@@ -92,15 +92,19 @@ Func SkillChoice_SaveToDb()
         Return
     EndIf
 
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM teacher_skill_choices WHERE slot = 1")
+    ; Ecriture groupee (DELETE + N INSERT) encadree par une transaction (issue
+    ; #491). Imbriquee dans la transaction de Save_SaveGame le cas echeant.
+    Save_BeginTx()
+    Save_Exec("DELETE FROM teacher_skill_choices WHERE slot = 1")
     For $i = 0 To UBound($g_aSkillChoices) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO teacher_skill_choices (slot, level, skill_type, proposals, chosen_skill_id, conserved_grade) VALUES (1, " & _
+        Save_Exec("INSERT INTO teacher_skill_choices (slot, level, skill_type, proposals, chosen_skill_id, conserved_grade) VALUES (1, " & _
                 Int($g_aSkillChoices[$i][$SKILL_CHOICE_LEVEL]) & ", " & _
                 Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_TYPE]) & ", " & _
                 Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS]) & ", " & _
                 Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) & ", " & _
                 Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) & ")")
     Next
+    Save_CommitTx()
 EndFunc
 
 ; === Définitions passives ===================================================
