@@ -722,7 +722,6 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iJamesCorridorStartY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
     Local $iJamesInsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
     Local $iJamesInsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
-    ConsoleWrite($iJamesCorridorStartX & ", " & $iJamesCorridorStartX & " | " & $iRoomX & ", " & $iRoomY & @CRLF)
 
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
