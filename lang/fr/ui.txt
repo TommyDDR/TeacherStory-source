@@ -471,6 +471,17 @@ OutUi_MaxLevelYearPopup=[0xFFFFFF]Vous avez atteint le niveau maximum pour cette
 OutUi_BonusObjectivePopupL1=[0xFFFFFF]Un objectif bonus, c'est un [0xFFC400]tour de jeu supplémentaire[0xFFFFFF] à chaque cours, un [0xFFC400]cours supplémentaire[0xFFFFFF] pour finir votre mission, et une [0xFFC400]récompense surprise[0xFFFFFF] si vous le réussissez !
 OutUi_BonusObjectivePopupL2=Demandez à un ami de vous envoyez un élève pour débloquer cet objectif bonus !
 
+# --- Libelles UI cables au rendu (issue #519) : valeurs identiques a l'existant ---
+OutUi_ObjectivesTitle=Objectifs
+OutUi_Help=Aide
+OutUi_SendStudent=Envoyer un eleve
+OutUi_SeasonBreakButton=Grandes vacances
+OutUi_Pending=en attente
+OutUi_VolumeSfx=Sons
+OutUi_VolumeMusic=Musique
+OutUi_RemainingCourses=(reste ::count:: cours)
+ChezSoi_AssistantsTitle=Assistants
+
 # --- Grades du professeur ---
 GradeName_1=Stagiaire
 GradeName_2=Instituteur

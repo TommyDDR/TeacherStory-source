@@ -1025,7 +1025,7 @@ Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
 
-    RenderOutGameUi_DrawText($hGraphics, "Objectifs", $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, 150, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ObjectivesTitle"), $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, 150, 20)
     $iY += 28
     RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD, 52)
     $iY += 60
@@ -1122,7 +1122,7 @@ EndFunc
 Func RenderOutGameUi_DrawSendStudentButton($hGraphics)
     RenderOutGameUi_UpdateSendStudentRect()
     RenderOutGameUi_FillRect($hGraphics, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, $COLOR_BRAND_TEAL_DARK)
-    RenderOutGameUi_DrawText($hGraphics, "Envoyer un eleve", $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_SendStudent"), $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
 EndFunc
 
 ; Hauteur reservee sous le bloc XP pour le bouton « Grandes vacances » (issue
@@ -1148,7 +1148,7 @@ Func RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $iX, $iY)
     EndIf
     $g_iOutUiSeasonBreakW = $OUT_UI_SEASON_BREAK_W
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $OUT_UI_SEASON_BREAK_W, $OUT_UI_SEASON_BREAK_H, $COLOR_BRAND_TEAL_DARK)
-    RenderOutGameUi_DrawText($hGraphics, "Grandes vacances", $iX + 5, $iY + 3, 8, 0xFFFFFFFF, False, $OUT_UI_SEASON_BREAK_W - 8, 12)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_SeasonBreakButton"), $iX + 5, $iY + 3, 8, 0xFFFFFFFF, False, $OUT_UI_SEASON_BREAK_W - 8, 12)
 EndFunc
 
 ; Position du bouton dans le hub (juste sous le bloc XP, au-dessus des objectifs).
@@ -1331,11 +1331,11 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     Local $iTextY = $iY + 6
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $BONUS_OBJECTIF_WIDTH, 14)
     Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
-    RenderOutGameUi_DrawText($hGraphics, "en attente", $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_LEFT_W - 116, 14)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Pending"), $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_LEFT_W - 116, 14)
 
     ; Soulignement de la ligne « Objectif bonus : en attente » au survol du bloc.
     If $bHover Then
-        Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, "en attente", 9, True)
+        Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, L10n_Get("OutUi_Pending"), 9, True)
         RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, ($iEnAttenteX + $iEnAttenteW) - $iTextX, 1, $COLOR_BRAND_TEAL)
     EndIf
 EndFunc
@@ -1908,7 +1908,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
 
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iRewardLineX, $iRewardIconY, 1)
     $iRewardLineX += Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
-    RenderOutGameUi_DrawText($hGraphics, "(reste " & Mission_GetTotalCoursesPlayedForOffer($iOfferIndex) & " cours)", $iRewardLineX, $iRewardTextY, 8, $COLOR_BRAND_TEAL, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
+    Local $mRemaining[]
+    $mRemaining["count"] = Mission_GetTotalCoursesPlayedForOffer($iOfferIndex)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_RemainingCourses", $mRemaining), $iRewardLineX, $iRewardTextY, 8, $COLOR_BRAND_TEAL, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
 
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
     Local $iDifficultyY = $iContentY + 2
@@ -2085,7 +2087,7 @@ EndFunc
 
 Func RenderOutGameUi_DrawBottomButtons($hGraphics)
     RenderOutGameUi_FillRect($hGraphics, 815, 398, 35, 24, 0xFFFFD35B)
-    RenderOutGameUi_DrawText($hGraphics, "Aide", 823, 405, 9, $COLOR_BRAND_TEAL, False, 28, 14)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Help"), 823, 405, 9, $COLOR_BRAND_TEAL, False, 28, 14)
 EndFunc
 
 ; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu.
@@ -2110,10 +2112,10 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
 
     ; Ordre visuel gauche -> droite : Musique, Sons. On part de la droite (Sons
     ; colle au bord droit) et on chaine vers la gauche.
-    $iRightX = RenderOutGameUi_DrawVolumeButton($hGraphics, "Sons", Sound_GetSfxVolume(), _
+    $iRightX = RenderOutGameUi_DrawVolumeButton($hGraphics, L10n_Get("OutUi_VolumeSfx"), Sound_GetSfxVolume(), _
             $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeSfxHit)
     $iRightX -= $iBtnGap
-    RenderOutGameUi_DrawVolumeButton($hGraphics, "Musique", Sound_GetMusicVolume(), _
+    RenderOutGameUi_DrawVolumeButton($hGraphics, L10n_Get("OutUi_VolumeMusic"), Sound_GetMusicVolume(), _
             $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeMusicHit)
 EndFunc
 

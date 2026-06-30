@@ -818,7 +818,7 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     RenderOutGameUi_FillRect($hGfx, $iX, $iBlockTopY, $iW, $iBlockH2, $COLOR_HIGHLIGHT_YELLOW)
 
     Local $iAsstY = $iBlockTopY + $iPad
-    RenderOutGameUi_DrawText($hGfx, "Assistants", $iInnerX, $iAsstY, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iInnerW, $iTitleH)
+    RenderOutGameUi_DrawText($hGfx, L10n_Get("ChezSoi_AssistantsTitle"), $iInnerX, $iAsstY, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iInnerW, $iTitleH)
 
     Local $iIconY0 = $iAsstY + $iTitleH + $iTitleGap
 
