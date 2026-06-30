@@ -2,6 +2,7 @@
 #include "SaveSchema.au3"
 #include "GameStateGlobals.au3"
 #include "StateEngine.au3"
+#include "SaveSerialize.au3"
 
 ; Compteur d'imbrication des transactions : SQLite ne supporte pas les
 ; BEGIN imbriqués. On n'ouvre une vraie transaction qu'au niveau 0, ce qui
@@ -826,47 +827,4 @@ Func Save_SetSetting($sKey, $sValue)
     EndIf
     Save_Exec("INSERT OR REPLACE INTO app_settings (key, value) VALUES (" & _
             Save_Quote($sKey) & ", " & Save_Quote($sValue) & ")")
-EndFunc
-
-Func Save_JoinIntList(ByRef $aValues)
-    Local $sValue = ""
-    For $i = 0 To UBound($aValues) - 1
-        If $i > 0 Then
-            $sValue &= ","
-        EndIf
-        $sValue &= Int($aValues[$i])
-    Next
-    Return $sValue
-EndFunc
-
-Func Save_ParseIntList($sValue, ByRef $aTarget, $iExpectedCount, $iDefaultValue = 0)
-    ReDim $aTarget[$iExpectedCount]
-    For $i = 0 To $iExpectedCount - 1
-        $aTarget[$i] = $iDefaultValue
-    Next
-
-    Local $aParts = StringSplit($sValue, ",", 2)
-    For $i = 0 To UBound($aParts) - 1
-        If $i >= UBound($aTarget) Then
-            ExitLoop
-        EndIf
-        $aTarget[$i] = Number($aParts[$i])
-    Next
-EndFunc
-
-Func Save_ParseFlexibleIntList($sValue, ByRef $aTarget, $iDefaultValue = 0)
-    If StringStripWS(String($sValue), 8) = "" Then
-        ReDim $aTarget[0]
-        Return
-    EndIf
-
-    Local $aParts = StringSplit($sValue, ",", 2)
-    ReDim $aTarget[UBound($aParts)]
-    For $i = 0 To UBound($aTarget) - 1
-        $aTarget[$i] = $iDefaultValue
-    Next
-
-    For $i = 0 To UBound($aParts) - 1
-        $aTarget[$i] = Number($aParts[$i])
-    Next
 EndFunc

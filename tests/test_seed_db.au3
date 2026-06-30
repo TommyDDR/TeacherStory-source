@@ -30,6 +30,16 @@ Func _Test_Count($sTable)
     Return Int($aRes[1][0])
 EndFunc
 
+; Nombre de lignes orphelines : $sChild.$sFk ne correspond a aucun $sParent.id.
+Func _Test_Orphans($sChild, $sFk, $sParent)
+    Local $aRes, $iRows, $iCols
+    Local $sSql = "SELECT COUNT(*) FROM " & $sChild & " WHERE " & $sFk & " NOT IN (SELECT id FROM " & $sParent & ")"
+    If _SQLite_GetTable2d($g_hSaveDb, $sSql, $aRes, $iRows, $iCols) <> $SQLITE_OK Then
+        Return -1
+    EndIf
+    Return Int($aRes[1][0])
+EndFunc
+
 Func Test_SeedDb()
     _Test_Section("Seed DB")
     Local $sDb = _Test_OpenSeededDb()
@@ -64,6 +74,14 @@ Func Test_SeedDb()
     Next
     _ok($bMono, "courbe d'XP croissante (niv 1..20)" & ($bMono ? "" : " cassee au niv " & $iBadLvl))
     _ok(Progression_GetHighestLevel() >= 40, "highest level >= 40")
+
+    ; Integrite referentielle du seed : aucun orphelin (FK pointant vers un parent absent).
+    _ok(_Test_Orphans("skill_effects", "skill_id", "skills") = 0, "skill_effects.skill_id -> skills (0 orphelin)")
+    _ok(_Test_Orphans("skill_unlocks", "skill_id", "skills") = 0, "skill_unlocks.skill_id -> skills (0 orphelin)")
+    _ok(_Test_Orphans("skill_availability", "skill_id", "skills") = 0, "skill_availability.skill_id -> skills (0 orphelin)")
+    _ok(_Test_Orphans("character_attacks", "character_id", "characters") = 0, "character_attacks.character_id -> characters (0 orphelin)")
+    _ok(_Test_Orphans("character_attacks", "attack_id", "student_attacks") = 0, "character_attacks.attack_id -> student_attacks (0 orphelin)")
+    _ok(_Test_Orphans("etat_effets", "etat_id", "etats") = 0, "etat_effets.etat_id -> etats (0 orphelin)")
 
     ; Nettoyage
     _SQLite_Close($g_hSaveDb)

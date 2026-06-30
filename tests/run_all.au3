@@ -8,12 +8,14 @@
 
 #include "_assert.au3"
 #include "test_localization.au3"
+#include "test_save_serialize.au3"
 #include "test_seed_db.au3"
 
 ; SQLite demarre une fois (les tests DB ouvrent des bases temporaires).
 _SQLite_Startup(_Test_SqliteDllPath(), False, 1)
 
 Test_Localization()
+Test_SaveSerialize()
 Test_SeedDb()
 
 _SQLite_Shutdown()
