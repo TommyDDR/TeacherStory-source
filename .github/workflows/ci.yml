@@ -1,0 +1,67 @@
+name: CI
+
+# Valide chaque PR vers main (et les push sur main) sans lancer le jeu :
+# Au3Check (analyse statique de main.au3) + suite de tests headless.
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+jobs:
+  check-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install AutoIt (Chocolatey)
+        shell: pwsh
+        run: choco install autoit -y --no-progress
+
+      - name: Locate AutoIt3.exe / Au3Check.exe
+        id: autoit
+        shell: pwsh
+        run: |
+          $roots = @("C:\Program Files (x86)\AutoIt3", "C:\Program Files\AutoIt3")
+          $a3  = Get-ChildItem -Path $roots -Filter AutoIt3.exe  -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          $chk = Get-ChildItem -Path $roots -Filter Au3Check.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $a3)  { Write-Error "AutoIt3.exe introuvable apres l'installation"; exit 1 }
+          if (-not $chk) { Write-Error "Au3Check.exe introuvable apres l'installation"; exit 1 }
+          Write-Host "AutoIt3 :  $($a3.FullName)"
+          Write-Host "Au3Check : $($chk.FullName)"
+          "autoit3=$($a3.FullName)"   | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "au3check=$($chk.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Au3Check (analyse statique de main.au3)
+        shell: pwsh
+        working-directory: src
+        run: |
+          $out = & "${{ steps.autoit.outputs.au3check }}" -q "main.au3" 2>&1
+          $out | ForEach-Object { Write-Host $_ }
+          if ($out -match ":\s*error:") {
+            Write-Error "Au3Check : des erreurs ont ete detectees."
+            exit 1
+          }
+          Write-Host "Au3Check OK (aucune erreur)."
+
+      - name: Suite de tests (headless)
+        shell: pwsh
+        working-directory: tests
+        run: |
+          # Lance le runner avec un garde-fou : si AutoIt ouvre un dialogue d'erreur
+          # (test fautif), le process est tue apres 3 min plutot que de bloquer.
+          $p = Start-Process -FilePath "${{ steps.autoit.outputs.autoit3 }}" `
+                 -ArgumentList "run_all.au3" -PassThru -WindowStyle Hidden
+          if (-not $p.WaitForExit(180000)) {
+            Stop-Process -Id $p.Id -Force
+            Write-Error "Suite de tests : timeout 3 min (dialogue d'erreur AutoIt ?)."
+            exit 1
+          }
+          if (Test-Path "last_results.txt") { Get-Content "last_results.txt" | ForEach-Object { Write-Host $_ } }
+          if ($p.ExitCode -ne 0) {
+            Write-Error "Suite de tests : $($p.ExitCode) echec(s)."
+            exit 1
+          }
+          Write-Host "Tous les tests passent."
