@@ -1,0 +1,1386 @@
+#include-once
+
+; Gestion des scenes (issue #505) : etat/creation de scene, layouts, generation
+; d'eleves, geometrie de grille iso, clics scene. Fonctions Scene_* extraites de
+; main.au3 sans modification. Les globals ($g_tScene, $g_aStudents, $g_aTables...)
+; et constantes ($SCENE_*, $STUDENT_*...) restent declares dans main.au3
+; (references massivement ailleurs) et sont vus au runtime par ces fonctions.
+
+Func Scene_CreateState()
+    Local $tState[$SCENE_MAX]
+
+    $tState[$SCENE_ACTIVE_CLASSROOM] = 0
+    ; Grid basis aligned to the reference classroom:
+    ; X axis = top-left -> bottom-right
+    ; Y axis = bottom-left -> top-right
+    ; Internal world coordinates are rendered at x2 on screen, so:
+    ; screen delta (28, 14) => logical delta (14, 7)
+    ; screen delta (56, -28) => logical delta (28, -14)
+    $tState[$SCENE_GRID_STEP_X] = 28
+    $tState[$SCENE_GRID_STEP_Y] = -14
+    $tState[$SCENE_COLUMN_STEP_X] = 14
+    $tState[$SCENE_COLUMN_STEP_Y] = 7
+    $tState[$SCENE_SELECTION_MODE] = 0
+    $tState[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACKBOARD
+    $tState[$SCENE_PROF_FRAME] = 0
+    $tState[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    $tState[$SCENE_PROF_FACING_BACK] = False
+    $tState[$SCENE_PROF_FLIP_X] = False
+    $tState[$SCENE_PROF_LEVEL] = 1
+    $tState[$SCENE_PROF_GRADE] = 1
+    $tState[$SCENE_PROF_XP] = 0
+    $tState[$SCENE_PROF_MONEY_SPENT] = 0
+    $tState[$SCENE_PROF_BUDGET] = 100
+    $tState[$SCENE_PROF_SKILL_COUNT] = 3
+    $tState[$SCENE_PROF_HP] = $TEACHER_BASE_SELF_CONTROL_MAX
+    $tState[$SCENE_PROF_HP_MAX] = $TEACHER_BASE_SELF_CONTROL_MAX
+    $tState[$SCENE_PROF_DRINK_TYPE] = $PROF_DRINK_TYPE_GLASS
+    $tState[$SCENE_PROF_DRINK_COUNT] = 4
+    $tState[$SCENE_PROF_SPONGE_COUNT] = 6
+    $tState[$SCENE_PROF_PILL_COUNT] = 5
+    $tState[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $tState[$SCENE_PROF_RESTING] = False
+    $tState[$SCENE_PROF_REST_TIMER] = 0
+    $tState[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $tState[$SCENE_PROF_ACTION_TIMER] = 0
+    $tState[$SCENE_PROF_SWAP_COOLDOWN] = 0
+    $tState[$SCENE_PROF_GLOW_ACTIVE] = False
+    $tState[$SCENE_TURN_ELAPSED] = 0
+    $tState[$SCENE_CLASS_DIFFICULTY] = 1
+    $tState[$SCENE_BONAPARTE_ALT_HEAD] = False
+    $tState[$SCENE_SKULLY_FLIP] = False
+    $tState[$SCENE_VIDEOPROJECTEUR_ON] = False
+    $tState[$SCENE_VIDEOPROJECTEUR_ON_2] = False
+    $tState[$SCENE_FOREIGN_ASSISTANT_ASSET] = -1
+    $tState[$SCENE_FOREIGN_ASSISTANT_HP] = 0
+    $tState[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = 0
+    $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
+    Scene_ApplySchoolLayout($tState, $tState[$SCENE_ACTIVE_CLASSROOM])
+    Return $tState
+EndFunc
+
+Func Scene_ApplySchoolLayout(ByRef $tState, $iClassroomIndex)
+    $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL
+    $tState[$SCENE_TURN_MAX] = Mission_GetSchoolTurnMax()
+    $tState[$SCENE_WORLD_WIDTH] = 1024
+    $tState[$SCENE_WORLD_HEIGHT] = 576
+    $tState[$SCENE_ROOM_WIDTH] = 354
+    $tState[$SCENE_ROOM_HEIGHT] = 199
+    $tState[$SCENE_ROOM_1_X] = 428
+    $tState[$SCENE_ROOM_1_Y] = 96
+    $tState[$SCENE_ROOM_2_X] = 198
+    $tState[$SCENE_ROOM_2_Y] = 212
+    $tState[$SCENE_ROOM_3_X] = 30
+    $tState[$SCENE_ROOM_3_Y] = 296
+    Scene_ApplyClassroomCoordinates($tState, $iClassroomIndex)
+EndFunc
+
+Func Scene_ApplyStaffRoomLayout(ByRef $tState)
+    $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM
+    $tState[$SCENE_WORLD_WIDTH] = $STAFF_ROOM_WORLD_WIDTH
+    $tState[$SCENE_WORLD_HEIGHT] = $STAFF_ROOM_WORLD_HEIGHT
+    $tState[$SCENE_ACTIVE_ROOM_X] = 0
+    $tState[$SCENE_ACTIVE_ROOM_Y] = 0
+    $tState[$SCENE_ROOM_CENTER_X] = $STAFF_ROOM_CENTER_X
+    $tState[$SCENE_ROOM_CENTER_Y] = $STAFF_ROOM_CENTER_Y
+    $tState[$SCENE_PROF_X] = $STAFF_ROOM_PROF_X
+    $tState[$SCENE_PROF_Y] = $STAFF_ROOM_PROF_Y
+    $tState[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $tState[$SCENE_PROF_RESTING] = False
+    $tState[$SCENE_PROF_REST_TIMER] = 0
+    $tState[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $tState[$SCENE_PROF_ACTION_TIMER] = 0
+    $tState[$SCENE_TURN_ELAPSED] = 0
+    $tState[$SCENE_TURN_MAX] = 1
+    $tState[$SCENE_SELECTION_MODE] = 0
+    $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
+    $g_bStaffRoomDoorOpen = False
+EndFunc
+
+Func Scene_ApplyHomeLayout(ByRef $tState)
+    $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME
+    $tState[$SCENE_WORLD_WIDTH] = $HOME_WORLD_WIDTH
+    $tState[$SCENE_WORLD_HEIGHT] = $HOME_WORLD_HEIGHT
+    $tState[$SCENE_ACTIVE_ROOM_X] = 0
+    $tState[$SCENE_ACTIVE_ROOM_Y] = 0
+    $tState[$SCENE_ROOM_CENTER_X] = $HOME_CENTER_X
+    $tState[$SCENE_ROOM_CENTER_Y] = $HOME_CENTER_Y
+    $tState[$SCENE_PROF_X] = $HOME_PROF_X
+    $tState[$SCENE_PROF_Y] = $HOME_PROF_Y
+    $tState[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $tState[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $tState[$SCENE_PROF_RESTING] = False
+    $tState[$SCENE_PROF_REST_TIMER] = 0
+    $tState[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $tState[$SCENE_PROF_ACTION_TIMER] = 0
+    $tState[$SCENE_TURN_ELAPSED] = 0
+    $tState[$SCENE_TURN_MAX] = 1
+    $tState[$SCENE_SELECTION_MODE] = 0
+    $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
+EndFunc
+
+Func Scene_IsSchool()
+    Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL)
+EndFunc
+
+Func Scene_IsStaffRoom()
+    Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM)
+EndFunc
+
+Func Scene_IsHome()
+    Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME)
+EndFunc
+
+; Vrai si on est dans une scene de pause off-class (salle des profs ou home).
+; Staff_room et home partagent la meme mecanique : chrono, offres d'assistants,
+; skills off-class, items de stock unique, etc. Seuls le rendu, les nodes de
+; pathing et les cinematiques de sortie different.
+Func Scene_IsRestRoom()
+    Return (Scene_IsStaffRoom() Or Scene_IsHome())
+EndFunc
+
+Func Scene_GetClassDifficulty()
+    Local $iDifficulty = Int($g_tScene[$SCENE_CLASS_DIFFICULTY])
+    If $iDifficulty < 1 Then
+        Return 1
+    EndIf
+    If $iDifficulty > 4 Then
+        Return 4
+    EndIf
+    Return $iDifficulty
+EndFunc
+
+Func Scene_ProcessTurnAdvance($iTurnCount)
+    If $iTurnCount <= 0 Or Not Scene_IsSchool() Then
+        Return
+    EndIf
+
+    Local $tContext = State_CreateContext()
+    For $i = 1 To $iTurnCount
+        State_ProcessAllStudentsTiming("turn_end", $tContext)
+        State_ProcessTeacherTiming("turn_end", $tContext)
+        State_ProcessAllStudentsTiming("next_turn", $tContext)
+        State_ProcessTeacherTiming("next_turn", $tContext)
+        State_ProcessAllStudentsTiming("turn_start", $tContext)
+        State_ProcessTeacherTiming("turn_start", $tContext)
+        Student_ProcessTurnActions()
+    Next
+EndFunc
+
+Func Scene_HasForeignAssistant()
+    Return (Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET]) >= 0 And Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) > 0)
+EndFunc
+
+Func Scene_ResetForeignAssistant()
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET] = -1
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] = 0
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = 0
+EndFunc
+
+Func Scene_SummonForeignAssistant()
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+
+    Local $iAssistantIndex = Random(0, 7, 1)
+    Local $iAssistantAsset = Teacher_GetAssistantAssetByRosterIndex($iAssistantIndex)
+    If $iAssistantAsset < 0 Then
+        Return False
+    EndIf
+
+    Local $iHpMax = Random($FOREIGN_ASSISTANT_MIN_HP, $FOREIGN_ASSISTANT_MAX_HP, 1)
+    If $iHpMax < $FOREIGN_ASSISTANT_MIN_HP Then
+        $iHpMax = $FOREIGN_ASSISTANT_MIN_HP
+    EndIf
+
+    Local $bReplacing = Scene_HasForeignAssistant()
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET] = $iAssistantAsset
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = $iHpMax
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] = $iHpMax
+
+    If $bReplacing Then
+        Teacher_ShowFloatingText("RELEVE", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
+    Else
+        Teacher_ShowFloatingText("ASSISTANT", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
+    EndIf
+    Return True
+EndFunc
+
+Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
+    $iDamage = Int($iDamage)
+    If $iDamage <= 0 Or Not Scene_HasForeignAssistant() Then
+        Return 0
+    EndIf
+
+    Local $iAbsorbed = $iDamage
+    If $iAbsorbed > Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) Then
+        $iAbsorbed = Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP])
+    EndIf
+    If $iAbsorbed <= 0 Then
+        Return 0
+    EndIf
+
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] -= $iAbsorbed
+    Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
+    ; HP retires a l'assistant, ancres sur lui (avant un eventuel reset, qui
+    ; effacerait l'asset necessaire au calcul de la position).
+    Teacher_ShowForeignAssistantFloatingText("-" & $iAbsorbed, $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR, $FOREIGN_ASSISTANT_DAMAGE_OUTLINE_COLOR)
+
+    If Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) <= 0 Then
+        Scene_ResetForeignAssistant()
+        Teacher_ShowFloatingText("ASSIST KO", $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR)
+    EndIf
+
+    Return $iAbsorbed
+EndFunc
+
+Func Scene_SyncCameraWorldBounds()
+    $g_tCamera[$CAMERA_WORLD_WIDTH] = $g_tScene[$SCENE_WORLD_WIDTH]
+    $g_tCamera[$CAMERA_WORLD_HEIGHT] = $g_tScene[$SCENE_WORLD_HEIGHT]
+EndFunc
+
+Func Scene_SetActiveScene($iSceneType)
+    Local $iPreviousSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    Room_ResetCutsceneCamera()
+    $g_bSchoolIntroDoorOpen = False
+    $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
+    $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
+    $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+    $g_iHudHoverType = $HUD_SLOT_NONE
+    $g_iHudHoverIndex = -1
+    $g_iRestRoomHoveredActionSkillId = -1
+    $g_iHomeHoveredValeurId = -1
+    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
+    $g_hTeacherSpecialAnimTimer = 0
+    $g_iTeacherSpecialTargetStudent = -1
+    $g_bTeacherSpecialImpactTriggered = False
+    $g_bTeacherSpecialThrowSoundTriggered = False
+    $g_bReplayTextPending = False ; pas de "Rejouez !" en attente d'une scene a l'autre (#463)
+    $g_hReplayTextTimer = 0
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = 0
+    $g_tScene[$SCENE_PROF_AUTO_TARGET_Y] = 0
+    $g_tScene[$SCENE_PROF_RESTING] = False
+    $g_tScene[$SCENE_PROF_REST_TIMER] = 0
+    $g_bHomePyjama = False
+    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
+    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+    ScenePath_ClearCurrentPath()
+    Hud_ClearSelection()
+    Student_ClearActiveGlowSelection()
+
+    Switch $iSceneType
+        Case $SCENE_TYPE_STAFF_ROOM
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
+                $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
+                Save_PersistMissionEndCause()
+            EndIf
+            Scene_ResetForeignAssistant()
+            CourseAssistant_ResetRuntime()
+            $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
+            Student_CaptureBeatenLastCourse()
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
+                StaffRoom_StartChrono() ; sortie de classe : reset complet, meme si deja actif
+            Else
+                StaffRoom_EnsureChronoStarted()
+            EndIf
+            ; Toute transition vers le repos = nouveau tirage du pool d'assistants
+            ; (qui remet aussi le choix a -1). Le chargement d'une partie deja en
+            ; repos passe par Game_FinalizeLoadedState et ne re-tire pas.
+            StaffRoom_RollAssistantOffers(False)
+            Scene_ApplyStaffRoomLayout($g_tScene)
+        Case $SCENE_TYPE_HOME
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
+                $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
+                Save_PersistMissionEndCause()
+            EndIf
+            Scene_ResetForeignAssistant()
+            CourseAssistant_ResetRuntime()
+            $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
+            Student_CaptureBeatenLastCourse()
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
+                StaffRoom_StartChrono() ; sortie de classe : reset complet, meme si deja actif
+            Else
+                StaffRoom_EnsureChronoStarted()
+            EndIf
+            ; Idem cote home : nouveau passage au repos = nouveau tirage + choix a -1.
+            StaffRoom_RollAssistantOffers(False)
+            ; Le menu de deco (et son nuancier) doit etre referme a l'arrivee dans
+            ; la home, meme s'il etait ouvert avant le depart en cours (issue #371).
+            $g_bHomeDecoMenuOpen = False
+            $g_iHomeDecoPickerCategory = -1
+            Scene_ApplyHomeLayout($g_tScene)
+        Case Else
+            Local $bComingFromRest = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM Or $iPreviousSceneType = $SCENE_TYPE_HOME)
+            Local $bNewCourse = ($bComingFromRest And Mission_HasActive())
+            If $bComingFromRest Then
+                Student_ResetForNewCourse()
+                Scene_RepositionExistingStudents()
+                Skills_ResetAllCooldowns()
+            EndIf
+            Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
+            CourseAssistant_ActivateSelectedAssistant()
+            If $bComingFromRest Then
+                $g_tScene[$SCENE_TURN_ELAPSED] = 0
+            ElseIf $g_iSchoolTurnElapsedBeforeStaffRoom >= 0 Then
+                $g_tScene[$SCENE_TURN_ELAPSED] = $g_iSchoolTurnElapsedBeforeStaffRoom
+            EndIf
+            If $bNewCourse Then
+                ; Nouveau cours d'une meme mission : on remet a zero les compteurs
+                ; « gagne en cours » (XP du prof + evolution de note par eleve), sinon
+                ; ils tireraient du cours precedent (XP residuelle au bilan, tampon
+                ; vert d'evolution sur des eleves non travailles). Fait avant la
+                ; sauvegarde pour que le save reflete les compteurs remis a zero.
+                Mission_ResetInClassCounters()
+                ; Nouvelle fenetre de suivi des deblocages d'assistants : le bilan
+                ; de fin de cours n'annoncera que les paliers franchis pendant ce
+                ; cours (issue #369).
+                AssistantUnlock_BeginUnlockBatch()
+                Save_SaveGame()
+            EndIf
+    EndSwitch
+
+    Scene_SyncCameraWorldBounds()
+    $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
+    Render_InvalidateAllCaches()
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then
+        ; Le tirage de la main est differe jusqu'a la fin de la cinematique
+        ; d'arrivee (issue #325) : les slots restent vides pendant l'entree.
+        School_BeginCourseArrival()
+    EndIf
+EndFunc
+
+Func Scene_ApplyClassroomCoordinates(ByRef $tState, $iClassroomIndex)
+    Local $iRoomX = 0
+    Local $iRoomY = 0
+
+    Switch $iClassroomIndex
+        Case 1
+            $iRoomX = $tState[$SCENE_ROOM_2_X]
+            $iRoomY = $tState[$SCENE_ROOM_2_Y]
+        Case 2
+            $iRoomX = $tState[$SCENE_ROOM_3_X]
+            $iRoomY = $tState[$SCENE_ROOM_3_Y]
+        Case Else
+            $iClassroomIndex = 0
+            $iRoomX = $tState[$SCENE_ROOM_1_X]
+            $iRoomY = $tState[$SCENE_ROOM_1_Y]
+    EndSwitch
+
+    $tState[$SCENE_ACTIVE_CLASSROOM] = $iClassroomIndex
+    $tState[$SCENE_ACTIVE_ROOM_X] = $iRoomX
+    $tState[$SCENE_ACTIVE_ROOM_Y] = $iRoomY
+    $tState[$SCENE_ROOM_CENTER_X] = $iRoomX + 177
+    $tState[$SCENE_ROOM_CENTER_Y] = $iRoomY + 104
+    $tState[$SCENE_PROF_X] = $iRoomX + 105
+    $tState[$SCENE_PROF_Y] = $iRoomY + 135
+EndFunc
+
+Func Scene_SetActiveClassroom($iClassroomIndex)
+    $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
+    $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
+    Student_ClearActiveGlowSelection()
+    Scene_ResetForeignAssistant()
+    Scene_ApplySchoolLayout($g_tScene, $iClassroomIndex)
+    Scene_SyncCameraWorldBounds()
+    Scene_InvalidateTableLayoutCache()
+    Scene_RefreshStudentSeatWorldPositions()
+    Render_RebuildStaticScene()
+EndFunc
+
+Func Scene_BuildClassroom()
+    Scene_GenerateTables()
+    Scene_GenerateStudents()
+    Student_BuildTintLayers()
+    Skills_EnsureTeacherState()
+    Skills_RollTurnHand()
+
+    Scene_SyncCameraWorldBounds()
+EndFunc
+
+Func Scene_GenerateTables()
+    ReDim $g_aTables[0][$TABLE_MAX]
+    Scene_InvalidateTableLayoutCache()
+    Local $aSeatMask[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
+    Local $iRequiredSeats = Scene_GetRequiredStudentCount()
+
+    For $iTry = 0 To 24
+        ReDim $g_aTables[0][$TABLE_MAX]
+        Scene_GenerateSeatMask($aSeatMask)
+
+        For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+            For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+                If $aSeatMask[$iRow][$iCol] Then
+                    Scene_AddTableFixed($iRow, $iCol)
+                EndIf
+            Next
+        Next
+
+        If UBound($g_aTables) >= $iRequiredSeats Then
+            Return
+        EndIf
+    Next
+EndFunc
+
+Func Scene_GetRequiredStudentCount()
+    If Mission_HasActive() And UBound($g_aMissionStudents) > 0 Then
+        Return UBound($g_aMissionStudents)
+    EndIf
+    Return 0
+EndFunc
+
+Func Scene_GenerateSeatMask(ByRef $aSeatMask)
+    Local $aColumnPatterns[11] = [ _
+        "00XX0X00", _
+        "00X0XX00", _
+        "00XX0XX0", _
+        "0X0XX0X0", _
+        "XX0XX0XX", _
+        "XX0XX0X0", _
+        "X0XX0XX0", _
+        "0XXX0X00", _
+        "00X0XXX0", _
+        "0XXX0XX0", _
+        "0XX0XXX0" _
+    ]
+    Local $sPattern = $aColumnPatterns[Random(0, UBound($aColumnPatterns) - 1, 1)]
+
+    For $iTry = 0 To 32
+        For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+            For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+                $aSeatMask[$iRow][$iCol] = False
+            Next
+        Next
+
+        Local $iSingleTableColumns = 0
+
+        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+            If StringMid($sPattern, $iCol + 1, 1) <> "X" Then
+                ContinueLoop
+            EndIf
+
+            Local $iTableCount = Scene_RollColumnTableCount()
+            If $iTableCount = 1 Then
+                $iSingleTableColumns += 1
+            EndIf
+            Scene_ApplyColumnSeatMask($aSeatMask, $iCol, $iTableCount)
+        Next
+
+        If $iSingleTableColumns < 3 Then
+            Return
+        EndIf
+    Next
+
+    ; Fallback if all retries hit the mono-table constraint.
+    For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+        If StringMid($sPattern, $iCol + 1, 1) = "X" Then
+            Scene_ApplyColumnSeatMask($aSeatMask, $iCol, 2)
+        EndIf
+    Next
+EndFunc
+
+Func Scene_RollColumnTableCount()
+    Local $iRoll = Random(1, 100, 1)
+    If $iRoll <= 20 Then
+        Return 1
+    ElseIf $iRoll <= 75 Then
+        Return 2
+    EndIf
+    Return 3
+EndFunc
+
+Func Scene_ApplyColumnSeatMask(ByRef $aSeatMask, $iCol, $iTableCount)
+    Switch $iTableCount
+        Case 1
+            $aSeatMask[Random(0, $CLASSROOM_LAYOUT_ROWS - 1, 1)][$iCol] = True
+
+        Case 2
+            Local $iPair = Random(0, 2, 1)
+            Switch $iPair
+                Case 0
+                    $aSeatMask[0][$iCol] = True
+                    $aSeatMask[1][$iCol] = True
+                Case 1
+                    $aSeatMask[0][$iCol] = True
+                    $aSeatMask[2][$iCol] = True
+                Case 2
+                    $aSeatMask[1][$iCol] = True
+                    $aSeatMask[2][$iCol] = True
+            EndSwitch
+
+        Case Else
+            For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+                $aSeatMask[$iRow][$iCol] = True
+            Next
+    EndSwitch
+EndFunc
+
+Func Scene_AddTableFixed($iRow, $iCol)
+    Local $iSize = UBound($g_aTables)
+    ReDim $g_aTables[$iSize + 1][$TABLE_MAX]
+
+    $g_aTables[$iSize][$TABLE_ROW] = $iRow
+    $g_aTables[$iSize][$TABLE_COL] = $iCol
+    $g_aTables[$iSize][$TABLE_OCCUPANT] = -1
+    Scene_InvalidateTableLayoutCache()
+EndFunc
+
+Func Scene_GenerateStudents()
+    Local $bUseMissionStudents = (Mission_HasActive() And UBound($g_aMissionStudents) > 0)
+    Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
+    If $bUseMissionStudents Then
+        $iStudentCount = UBound($g_aMissionStudents)
+    EndIf
+    If $iStudentCount > UBound($g_aTables) Then
+        $iStudentCount = UBound($g_aTables)
+    EndIf
+    If Not $bUseMissionStudents And $iStudentCount > 8 Then
+        $iStudentCount = 8
+    EndIf
+    If $iStudentCount > UBound($g_aStudentFirstNames) Then
+        $iStudentCount = UBound($g_aStudentFirstNames)
+    EndIf
+    If $iStudentCount > UBound($g_aStudentLastNames) Then
+        $iStudentCount = UBound($g_aStudentLastNames)
+    EndIf
+    If $iStudentCount < 0 Then
+        $iStudentCount = 0
+    EndIf
+
+    ReDim $g_aStudents[$iStudentCount][$STUDENT_MAX]
+    State_ResetActiveStates()
+    Local $aFirstNamePool[0]
+    Local $aLastNamePool[0]
+    Local $aCharacterIndexPool[0]
+    Local $aUsedUniqueCharacterIds[0]
+    Data_BuildShuffledNamePool($g_aStudentLastNames, $aLastNamePool)
+    If $bUseMissionStudents Then
+        ReDim $aFirstNamePool[$iStudentCount]
+        For $i = 0 To $iStudentCount - 1
+            $aFirstNamePool[$i] = String($g_aMissionStudents[$i][$MISSION_STUDENT_FIRST_NAME])
+        Next
+    Else
+        Data_BuildShuffledNamePool($g_aStudentFirstNames, $aFirstNamePool)
+        Data_BuildAvailableCharacterIndexPool(Int($g_tScene[$SCENE_PROF_LEVEL]), $aCharacterIndexPool)
+    EndIf
+
+    Local $aSeatOrder[UBound($g_aTables)]
+    For $i = 0 To UBound($aSeatOrder) - 1
+        $aSeatOrder[$i] = $i
+    Next
+    For $i = UBound($aSeatOrder) - 1 To 1 Step -1
+        Local $iSwapIndex = Random(0, $i, 1)
+        Local $iTempSeatIndex = $aSeatOrder[$i]
+        $aSeatOrder[$i] = $aSeatOrder[$iSwapIndex]
+        $aSeatOrder[$iSwapIndex] = $iTempSeatIndex
+    Next
+
+    For $i = 0 To $iStudentCount - 1
+        Local $iSeatIndex = $aSeatOrder[$i]
+
+        $g_aStudents[$i][$STUDENT_NAME] = $aFirstNamePool[$i]
+        $g_aStudents[$i][$STUDENT_LAST_NAME] = $aLastNamePool[$i]
+        If $bUseMissionStudents Then
+            $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID])
+            $g_aStudents[$i][$STUDENT_GRADE] = Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE])
+        Else
+            Local $iCharIndex = Data_GetRandomCharacterIndexFromPool($aCharacterIndexPool, $aUsedUniqueCharacterIds)
+            If $iCharIndex < 0 Then
+                Game_FatalStartupError("Le tirage des caracteres est impossible avec les contraintes rarete et unicite.")
+            EndIf
+            $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
+            $g_aStudents[$i][$STUDENT_GRADE] = Data_GetRandomBaseGrade()
+        EndIf
+        $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
+        $g_aStudents[$i][$STUDENT_BASE_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
+        $g_aStudents[$i][$STUDENT_HP] = $g_aStudents[$i][$STUDENT_BASE_HP]
+        $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
+        If $g_aStudents[$i][$STUDENT_BOREDOM_MAX] > 0 Then
+            $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = Random(0, $g_aStudents[$i][$STUDENT_BOREDOM_MAX], 1)
+        Else
+            $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = 0
+        EndIf
+        $g_aStudents[$i][$STUDENT_BOREDOM] = $g_aStudents[$i][$STUDENT_BASE_BOREDOM]
+        $g_aStudents[$i][$STUDENT_ATTACK_CHARGE] = 0
+        $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
+        $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
+        $g_aStudents[$i][$STUDENT_SEATED] = True
+        $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
+        $g_aStudents[$i][$STUDENT_SEX] = Data_GetSexForFirstName($aFirstNamePool[$i])
+        $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
+        $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
+        $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, 14, 1)
+        $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
+        $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = 2;Random(9, 19, 1)
+        $g_aStudents[$i][$STUDENT_EYES_ID] = Random(0, 14, 1)
+        $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = Student_RandomClothTint()
+        $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
+        $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
+        Scene_ApplyStudentSeatWorldPosition($i)
+
+        $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
+    Next
+    If Not $bUseMissionStudents Then
+        Mission_SyncStudentsFromClass()
+    EndIf
+EndFunc
+
+Func Scene_RepositionExistingStudents()
+    Scene_GenerateTables()
+
+    Local $iStudentCount = UBound($g_aStudents)
+    Local $iTableCount = UBound($g_aTables)
+    If $iStudentCount <= 0 Or $iTableCount <= 0 Then
+        Return
+    EndIf
+
+    Local $aSeatOrder[$iTableCount]
+    For $i = 0 To $iTableCount - 1
+        $aSeatOrder[$i] = $i
+    Next
+    For $i = $iTableCount - 1 To 1 Step -1
+        Local $iSwapIndex = Random(0, $i, 1)
+        Local $iTempSeatIndex = $aSeatOrder[$i]
+        $aSeatOrder[$i] = $aSeatOrder[$iSwapIndex]
+        $aSeatOrder[$iSwapIndex] = $iTempSeatIndex
+    Next
+
+    Local $iAssignCount = $iStudentCount
+    If $iAssignCount > $iTableCount Then
+        $iAssignCount = $iTableCount
+    EndIf
+
+    For $i = 0 To $iAssignCount - 1
+        Local $iSeatIndex = $aSeatOrder[$i]
+        $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
+        $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
+        $g_aStudents[$i][$STUDENT_SEATED] = True
+        Scene_ApplyStudentSeatWorldPosition($i)
+        $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
+    Next
+EndFunc
+
+Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
+    For $i = UBound($g_aStudents) - 1 To 0 Step -1
+        If Not $g_aStudents[$i][$STUDENT_SEATED] Then
+            ContinueLoop
+        EndIf
+
+        Local $iScreenX = Render_WorldToScreenX($g_aStudents[$i][$STUDENT_WORLD_X])
+        Local $iScreenY = Render_WorldToScreenY($g_aStudents[$i][$STUDENT_WORLD_Y])
+
+        If $iMouseX >= $iScreenX And $iMouseX <= $iScreenX + Render_ScaledSize(12) And $iMouseY >= $iScreenY And $iMouseY <= $iScreenY + Render_ScaledSize(22) Then
+            Return $i
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+Func Scene_FindTableIndex($iRow, $iCol)
+    Scene_EnsureTableLayoutCache()
+    If $iRow < 0 Or $iRow >= $CLASSROOM_LAYOUT_ROWS Or $iCol < 0 Or $iCol >= $CLASSROOM_LAYOUT_COLS Then
+        Return -1
+    EndIf
+    Return $g_aTableIndexGrid[$iRow][$iCol]
+EndFunc
+
+Func Scene_ApplyStudentSeatWorldPosition($iStudentIndex)
+    Local $iTableIndex = Scene_FindTableIndex($g_aStudents[$iStudentIndex][$STUDENT_ROW], $g_aStudents[$iStudentIndex][$STUDENT_COL])
+    If $iTableIndex < 0 Then
+        $g_aStudents[$iStudentIndex][$STUDENT_WORLD_X] = 0
+        $g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y] = 0
+        Return False
+    EndIf
+
+    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_X] = Scene_GetTableWorldX($iTableIndex) + 11
+    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y] = Scene_GetTableWorldY($iTableIndex) - 12
+    Return True
+EndFunc
+
+Func Scene_RefreshStudentSeatWorldPositions()
+    For $i = 0 To UBound($g_aStudents) - 1
+        Scene_ApplyStudentSeatWorldPosition($i)
+    Next
+EndFunc
+
+Func Scene_MoveStudentToTable($iStudent, $iTableIndex)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        Return False
+    EndIf
+
+    Local $iOldTableIndex = Scene_FindTableIndex($g_aStudents[$iStudent][$STUDENT_ROW], $g_aStudents[$iStudent][$STUDENT_COL])
+    If $iOldTableIndex >= 0 And $iOldTableIndex < UBound($g_aTables) Then
+        $g_aTables[$iOldTableIndex][$TABLE_OCCUPANT] = -1
+    EndIf
+
+    $g_aStudents[$iStudent][$STUDENT_ROW] = $g_aTables[$iTableIndex][$TABLE_ROW]
+    $g_aStudents[$iStudent][$STUDENT_COL] = $g_aTables[$iTableIndex][$TABLE_COL]
+    $g_aTables[$iTableIndex][$TABLE_OCCUPANT] = $iStudent
+    Scene_ApplyStudentSeatWorldPosition($iStudent)
+    Return True
+EndFunc
+
+Func Scene_SwapStudentsTables($iStudentA, $iStudentB)
+    If $iStudentA < 0 Or $iStudentA >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $iStudentB < 0 Or $iStudentB >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If $iStudentA = $iStudentB Then
+        Return False
+    EndIf
+
+    Local $iTableA = Scene_FindTableIndex($g_aStudents[$iStudentA][$STUDENT_ROW], $g_aStudents[$iStudentA][$STUDENT_COL])
+    Local $iTableB = Scene_FindTableIndex($g_aStudents[$iStudentB][$STUDENT_ROW], $g_aStudents[$iStudentB][$STUDENT_COL])
+    If $iTableA < 0 Or $iTableB < 0 Then
+        Return False
+    EndIf
+
+    Local $iRowA = $g_aStudents[$iStudentA][$STUDENT_ROW]
+    Local $iColA = $g_aStudents[$iStudentA][$STUDENT_COL]
+    $g_aStudents[$iStudentA][$STUDENT_ROW] = $g_aStudents[$iStudentB][$STUDENT_ROW]
+    $g_aStudents[$iStudentA][$STUDENT_COL] = $g_aStudents[$iStudentB][$STUDENT_COL]
+    $g_aStudents[$iStudentB][$STUDENT_ROW] = $iRowA
+    $g_aStudents[$iStudentB][$STUDENT_COL] = $iColA
+
+    $g_aTables[$iTableA][$TABLE_OCCUPANT] = $iStudentB
+    $g_aTables[$iTableB][$TABLE_OCCUPANT] = $iStudentA
+
+    Scene_ApplyStudentSeatWorldPosition($iStudentA)
+    Scene_ApplyStudentSeatWorldPosition($iStudentB)
+    Return True
+EndFunc
+
+Func Scene_ApplySwapActionCooldown()
+    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = 2
+EndFunc
+
+Func Scene_InvalidateTableLayoutCache()
+    $g_bTableCacheDirty = True
+    $g_iTableCacheClassroom = -1
+    $g_iTableCacheCount = -1
+EndFunc
+
+Func Scene_GetActiveClassroomGridOrigin(ByRef $iGridOriginX, ByRef $iGridOriginY)
+    Local $iRoomX = 0
+    Local $iRoomY = 0
+
+    Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+        Case 1
+            $iRoomX = $g_tScene[$SCENE_ROOM_2_X]
+            $iRoomY = $g_tScene[$SCENE_ROOM_2_Y]
+        Case 2
+            $iRoomX = $g_tScene[$SCENE_ROOM_3_X]
+            $iRoomY = $g_tScene[$SCENE_ROOM_3_Y]
+        Case Else
+            $iRoomX = $g_tScene[$SCENE_ROOM_1_X]
+            $iRoomY = $g_tScene[$SCENE_ROOM_1_Y]
+    EndSwitch
+
+    $iGridOriginX = $iRoomX + 114
+    $iGridOriginY = $iRoomY + 111
+EndFunc
+
+Func Scene_EnsureTableLayoutCache()
+    Local $iTableCount = UBound($g_aTables)
+    If Not $g_bTableCacheDirty And $g_iTableCacheClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And $g_iTableCacheCount = $iTableCount Then
+        Return
+    EndIf
+
+    ReDim $g_aTableWorldX[$iTableCount]
+    ReDim $g_aTableWorldY[$iTableCount]
+    ReDim $g_aTableDepthY[$iTableCount]
+    ReDim $g_aTableOrder[$iTableCount]
+    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+            $g_aTableIndexGrid[$iRow][$iCol] = -1
+        Next
+    Next
+
+    Local $iGridOriginX = 0
+    Local $iGridOriginY = 0
+    Local $iTableAsset = Render_GetClassroomTableAsset()
+    Local $iTableHeight = Render_GetAssetHeight($iTableAsset)
+    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
+
+    For $i = 0 To $iTableCount - 1
+        Local $iWorldX = $iGridOriginX + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_X]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_X]) - 16
+        Local $iWorldY = $iGridOriginY + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_Y]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 38
+
+        $g_aTableWorldX[$i] = $iWorldX
+        $g_aTableWorldY[$i] = $iWorldY
+        $g_aTableDepthY[$i] = ($iWorldY - 1) + $iTableHeight
+        $g_aTableOrder[$i] = $i
+        If $g_aTables[$i][$TABLE_ROW] >= 0 And $g_aTables[$i][$TABLE_ROW] < $CLASSROOM_LAYOUT_ROWS And $g_aTables[$i][$TABLE_COL] >= 0 And $g_aTables[$i][$TABLE_COL] < $CLASSROOM_LAYOUT_COLS Then
+            $g_aTableIndexGrid[$g_aTables[$i][$TABLE_ROW]][$g_aTables[$i][$TABLE_COL]] = $i
+        EndIf
+    Next
+
+    For $i = 0 To $iTableCount - 2
+        For $j = $i + 1 To $iTableCount - 1
+            Local $iTableA = $g_aTableOrder[$i]
+            Local $iTableB = $g_aTableOrder[$j]
+            If Render_CompareDepth($g_aTableDepthY[$iTableA], $g_aTableWorldX[$iTableA], $g_aTableDepthY[$iTableB], $g_aTableWorldX[$iTableB]) > 0 Then
+                Local $iTemp = $g_aTableOrder[$i]
+                $g_aTableOrder[$i] = $g_aTableOrder[$j]
+                $g_aTableOrder[$j] = $iTemp
+            EndIf
+        Next
+    Next
+
+    $g_bTableCacheDirty = False
+    $g_iTableCacheClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+    $g_iTableCacheCount = $iTableCount
+EndFunc
+
+Func Scene_GetTableWorldX($iTableIndex)
+    Scene_EnsureTableLayoutCache()
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableWorldX) Then
+        Return 0
+    EndIf
+    Return $g_aTableWorldX[$iTableIndex]
+EndFunc
+
+Func Scene_GetTableWorldY($iTableIndex)
+    Scene_EnsureTableLayoutCache()
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableWorldY) Then
+        Return 0
+    EndIf
+    Return $g_aTableWorldY[$iTableIndex]
+EndFunc
+
+Func Scene_HandleDecorClick($iMouseX, $iMouseY)
+    If HomeDecoMenu_HandleClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomCoffeeClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomFileClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleSwapSeatClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleSkullyClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleBonaparteClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleVideoprojecteurClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleAquariumClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    Return False
+EndFunc
+
+; Survol des objets d'action en rest room (issue #427) : renvoie l'id du skill
+; off-class correspondant a l'objet survole (canape = repos, copies = correction,
+; ordinateur = partage), ou -1. Mutualise les hitboxes des handlers de clic ;
+; le mapping passe par la main off-class reelle, donc une action indisponible
+; (ex. correction dans le hub post-mission) ne renvoie aucun skill.
+Func Scene_GetHoveredRestRoomActionSkillId($iMouseX, $iMouseY)
+    If Not Scene_IsRestRoom() Then
+        Return -1
+    EndIf
+
+    If Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY) Or Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY) Then
+        Return Skills_GetOffClassSkillIdByLogicKey("offclass_rest")
+    EndIf
+    If Scene_IsStaffRoomCorrectCopiesHovered($iMouseX, $iMouseY) Or Scene_IsHomeCorrectCopiesHovered($iMouseX, $iMouseY) Then
+        Return Skills_GetOffClassSkillIdByLogicKey("offclass_correct_copies")
+    EndIf
+    If Scene_IsStaffRoomShareExperienceHovered($iMouseX, $iMouseY) Or Scene_IsHomeShareExperienceHovered($iMouseX, $iMouseY) Then
+        Return Skills_GetOffClassSkillIdByLogicKey("offclass_share_experience")
+    EndIf
+
+    Return -1
+EndFunc
+
+Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
+    If Not Hud_IsSwapActionSelected() Then
+        Return False
+    EndIf
+
+    Local $iTableIndex = Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
+    If $iTableIndex < 0 Then
+        Return False
+    EndIf
+    If $g_aTables[$iTableIndex][$TABLE_OCCUPANT] >= 0 Then
+        Return False
+    EndIf
+
+    Return Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
+EndFunc
+
+Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
+    Local $aWallWorldX[3] = [$g_tScene[$SCENE_ROOM_1_X] + 48, $g_tScene[$SCENE_ROOM_2_X] + 48, $g_tScene[$SCENE_ROOM_3_X] + 48]
+    Local $aWallWorldY[3] = [$g_tScene[$SCENE_ROOM_1_Y] + 32, $g_tScene[$SCENE_ROOM_2_Y] + 31, $g_tScene[$SCENE_ROOM_3_Y] + 32]
+    Local $iWindowWidth = 20
+    Local $iWindowHeight = 15
+
+    For $iWall = 0 To 2
+        Local $iBaseScreenX = Render_WorldToScreenX($aWallWorldX[$iWall])
+        Local $iBaseScreenY = Render_WorldToScreenY($aWallWorldY[$iWall])
+
+        For $iWindow = 0 To 3
+            Local $iBottomLeftX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$iWindow])
+            Local $iBottomLeftY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$iWindow])
+
+            If Scene_IsPointInsideIsoWallWindow($iMouseX, $iMouseY, $iBottomLeftX, $iBottomLeftY, $iWindowWidth, $iWindowHeight) Then
+                $g_aWallStreetWindowSun[$iWall][$iWindow] = 1 - $g_aWallStreetWindowSun[$iWall][$iWindow]
+                Render_RebuildStaticScene()
+                Return True
+            EndIf
+        Next
+    Next
+
+    Return False
+EndFunc
+
+Func Scene_IsPointInsideIsoWallWindow($iPointX, $iPointY, $iBottomLeftX, $iBottomLeftY, $iWidth, $iHeight)
+    Local $fU1 = Render_ScaledSize($iWidth)
+    Local $fU2 = -Render_ScaledSize($iWidth / 2)
+    Local $fV1 = 0
+    Local $fV2 = -Render_ScaledSize($iHeight)
+    Local $fDx = $iPointX - $iBottomLeftX
+    Local $fDy = $iPointY - $iBottomLeftY
+
+    If $fU1 = 0 Or $fV2 = 0 Then
+        Return False
+    EndIf
+
+    Local $fA = $fDx / $fU1
+    Local $fB = ($fDy - ($fA * $fU2)) / $fV2
+
+    Return ($fA >= 0 And $fA <= 1 And $fB >= 0 And $fB <= 1)
+EndFunc
+
+Func Scene_HandleSkullyClick($iMouseX, $iMouseY)
+    If Not Scene_IsPointInsideSkully($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_SKULLY_FLIP] = Not $g_tScene[$SCENE_SKULLY_FLIP]
+    Render_RebuildStaticScene()
+    Return True
+EndFunc
+
+Func Scene_IsPointInsideSkully($iMouseX, $iMouseY)
+    Local $iLeft = 0
+    Local $iTop = 0
+    Local $iRight = 0
+    Local $iBottom = 0
+
+    Render_GetSkullyScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    If $iRight <= $iLeft Or $iBottom <= $iTop Then
+        Return False
+    EndIf
+
+    Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
+EndFunc
+
+Func Scene_HandleBonaparteClick($iMouseX, $iMouseY)
+    If Not Scene_IsPointInsideBonaparte($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_BONAPARTE_ALT_HEAD] = Not $g_tScene[$SCENE_BONAPARTE_ALT_HEAD]
+    Render_RebuildStaticScene()
+    Return True
+EndFunc
+
+Func Scene_IsPointInsideBonaparte($iMouseX, $iMouseY)
+    Local $iLeft = 0
+    Local $iTop = 0
+    Local $iRight = 0
+    Local $iBottom = 0
+
+    Render_GetBonaparteScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    If $iRight <= $iLeft Or $iBottom <= $iTop Then
+        Return False
+    EndIf
+
+    Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
+EndFunc
+
+Func Scene_HandleVideoprojecteurClick($iMouseX, $iMouseY)
+    Local $iLeft = 0
+    Local $iTop = 0
+    Local $iRight = 0
+    Local $iBottom = 0
+
+    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_2_X] + 174, $g_tScene[$SCENE_ROOM_2_Y] + 132, $iLeft, $iTop, $iRight, $iBottom)
+    If $iRight > $iLeft And $iBottom > $iTop Then
+        If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+            $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] = Not $g_tScene[$SCENE_VIDEOPROJECTEUR_ON]
+            Render_RebuildStaticScene()
+            Return True
+        EndIf
+    EndIf
+
+    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_3_X] + 76, $g_tScene[$SCENE_ROOM_3_Y] + 94, $iLeft, $iTop, $iRight, $iBottom)
+    If $iRight > $iLeft And $iBottom > $iTop Then
+        If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+            $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] = Not $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2]
+            Render_RebuildStaticScene()
+            Return True
+        EndIf
+    EndIf
+
+    Return False
+EndFunc
+
+Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
+    Local $iLeft = 0
+    Local $iTop = 0
+    Local $iRight = 0
+    Local $iBottom = 0
+
+    Render_GetAquariumScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    If $iRight <= $iLeft Or $iBottom <= $iTop Then
+        Return False
+    EndIf
+
+    If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+        Sound_PlaySfx("assets/sounds/sfx/38__SFX_fishTank.wav")
+        Return True
+    EndIf
+
+    Return False
+EndFunc
+
+Func Scene_AdjustTurnElapsed($iDelta)
+    If $iDelta > 0 And Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() Then
+        Local $iCause = Mission_ResolveEndOfCourse($iDelta)
+        If $iCause <> $MISSION_END_CAUSE_NONE Then
+            $g_iMissionPendingEndCause = $iCause
+            Return
+        EndIf
+    EndIf
+    Local $iPreviousTurn = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_tScene[$SCENE_TURN_ELAPSED] += $iDelta
+
+    If $g_tScene[$SCENE_TURN_ELAPSED] < 0 Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = 0
+    ElseIf $g_tScene[$SCENE_TURN_ELAPSED] > $g_tScene[$SCENE_TURN_MAX] Then
+        $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
+    EndIf
+
+        If $g_tScene[$SCENE_TURN_ELAPSED] <> $iPreviousTurn Then
+            Local $iTurnDelta = Abs($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+            If $g_tScene[$SCENE_TURN_ELAPSED] > $iPreviousTurn Then
+                Scene_ProcessTurnAdvance($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
+                Skills_OnTurnAdvance($iTurnDelta)
+                CourseAssistant_OnTurnAdvance($iTurnDelta)
+            EndIf
+        If $iTurnDelta > 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
+            $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] -= $iTurnDelta
+            If $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] < 0 Then
+                $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = 0
+            EndIf
+        EndIf
+        Hud_ResetTurnItemUsage()
+        Hud_ClearSelection()
+    EndIf
+EndFunc
+
+Func Scene_AdjustProfHp($iDelta)
+    $iDelta = Int($iDelta)
+    If $iDelta < 0 And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
+        If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
+            Teacher_ShowFloatingText("EDDY", 0xFFD7EEFF)
+            Return
+        EndIf
+    EndIf
+    If $iDelta < 0 And Scene_IsSchool() And Scene_HasForeignAssistant() Then
+        Scene_AbsorbDamageWithForeignAssistant(-$iDelta)
+        Return
+    EndIf
+
+    Local $iOldHp = $g_tScene[$SCENE_PROF_HP]
+    $g_tScene[$SCENE_PROF_HP] += $iDelta
+
+    If $g_tScene[$SCENE_PROF_HP] < 0 Then
+        $g_tScene[$SCENE_PROF_HP] = 0
+    ElseIf $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
+        $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+    EndIf
+
+    If Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_TIZOC) And Not $g_bCourseAssistantTizocUsed And $g_tScene[$SCENE_PROF_HP] <= 0 Then
+        $g_bCourseAssistantTizocUsed = True
+        $g_tScene[$SCENE_PROF_HP] = $COURSE_ASSISTANT_TIZOC_SAVE_HP
+        If $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
+            $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+        EndIf
+        $g_iCourseAssistantActive = -1
+        Teacher_ShowFloatingText("TIZOC", 0xFFB7F0A4)
+    EndIf
+
+    Local $iAppliedDelta = $g_tScene[$SCENE_PROF_HP] - $iOldHp
+    If $iAppliedDelta <> 0 Then
+        Teacher_AnimateHpChange($iAppliedDelta)
+    EndIf
+    If $iAppliedDelta > 0 Then
+        Sound_PlaySfx("assets/sounds/sfx/69__SFX_heal01.wav")
+    EndIf
+EndFunc
+
+Func Scene_AdjustProfPillCount($iDelta)
+    $g_tScene[$SCENE_PROF_PILL_COUNT] += $iDelta
+
+    If $g_tScene[$SCENE_PROF_PILL_COUNT] < 0 Then
+        $g_tScene[$SCENE_PROF_PILL_COUNT] = 0
+    EndIf
+EndFunc
+
+Func Scene_GetProfItemCount($iIndex)
+    Switch $iIndex
+        Case 0
+            Return $g_tScene[$SCENE_PROF_DRINK_COUNT]
+        Case 1
+            Return $g_tScene[$SCENE_PROF_SPONGE_COUNT]
+        Case 2
+            Return $g_tScene[$SCENE_PROF_PILL_COUNT]
+    EndSwitch
+
+    Return 0
+EndFunc
+
+Func Scene_SetProfItemCount($iIndex, $iValue)
+    If $iValue < 0 Then
+        $iValue = 0
+    EndIf
+
+    Switch $iIndex
+        Case 0
+            $g_tScene[$SCENE_PROF_DRINK_COUNT] = $iValue
+        Case 1
+            $g_tScene[$SCENE_PROF_SPONGE_COUNT] = $iValue
+        Case 2
+            $g_tScene[$SCENE_PROF_PILL_COUNT] = $iValue
+    EndSwitch
+EndFunc
+
+Func Scene_HandleStudentItemClick($iStudent)
+    If $iStudent < 0 Then
+        Return False
+    EndIf
+
+    If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
+        Return Skills_UseSelectedHudSkillOnStudent($iStudent)
+    EndIf
+
+    If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        Return Skills_UseSelectedHudActionSkillOnStudent($iStudent)
+    EndIf
+
+    If Hud_IsSwapActionSelected() Then
+        Return Skills_UseSelectedHudActionSkillOnStudent($iStudent)
+    EndIf
+
+    If $g_iHudSelectedType <> $HUD_SLOT_ITEM Then
+        Return False
+    EndIf
+
+    Switch $g_iHudSelectedIndex
+        Case 1
+            Return Teacher_StartSpongeAnimation($iStudent)
+    EndSwitch
+
+    Return False
+EndFunc
+
+Func Scene_IsStudentSelectionMode()
+    If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
+        Return True
+    EndIf
+
+    If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        Return True
+    EndIf
+
+    If $g_iHudSelectedType = $HUD_SLOT_ITEM Then
+        Switch $g_iHudSelectedIndex
+            Case 1
+                Return True
+        EndSwitch
+    EndIf
+
+    If Hud_IsSwapActionSelected() Then
+        Return True
+    EndIf
+
+    Return False
+EndFunc
+
+Func Scene_IsEmptySeatHovered($iTableIndex)
+    Return Scene_IsPointInsideEmptySeatGhost($iTableIndex, $g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+EndFunc
+
+Func Scene_IsPointInsideEmptySeatGhost($iTableIndex, $iMouseX, $iMouseY)
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        Return False
+    EndIf
+
+    If $g_aAssets[$ASSET_STUDENT_GHOST] = 0 Then
+        Return False
+    EndIf
+
+    Local $iX = Scene_GetTableWorldX($iTableIndex) + 11
+    Local $iY = Scene_GetTableWorldY($iTableIndex) - 12
+    Local $iScreenX = Render_WorldToScreenX($iX)
+    Local $iScreenY = Render_WorldToScreenY($iY)
+    Local $iFrameWidth = Int(Render_GetAssetWidth($ASSET_STUDENT_GHOST) / 2)
+    Local $iWidth = Render_ScaledSize($iFrameWidth)
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_STUDENT_GHOST))
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return False
+    EndIf
+
+    Local $iDrawX = $iScreenX + Int((Render_ScaledOffset(12) - $iWidth) / 2)
+    Local $iDrawY = $iScreenY + Render_ScaledOffset(-2)
+
+    Return ($iMouseX >= $iDrawX And _
+            $iMouseX < ($iDrawX + $iWidth) And _
+            $iMouseY >= $iDrawY And _
+            $iMouseY < ($iDrawY + $iHeight))
+EndFunc
+
+Func Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aTables) - 1
+        If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
+            ContinueLoop
+        EndIf
+        If Scene_IsPointInsideEmptySeatGhost($i, $iMouseX, $iMouseY) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func Scene_ColumnHasStudent($iCol)
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $g_aStudents[$i][$STUDENT_COL] = $iCol Then
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+Func Scene_GetHoveredSelectionColumn($bAllowEmptyGridCell)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_SELECTION))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_SELECTION))
+
+    For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+        If Not Scene_ColumnHasStudent($iCol) Then
+            ContinueLoop
+        EndIf
+
+        For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+            Local $iWorldX = 0
+            Local $iWorldY = 0
+            If $bAllowEmptyGridCell Then
+                Scene_GetGridCellWorldPosition($iRow, $iCol, $iWorldX, $iWorldY)
+            ElseIf Not Scene_GetTableWorldPosition($iRow, $iCol, $iWorldX, $iWorldY) Then
+                ContinueLoop
+            EndIf
+
+            Local $iScreenX = Render_WorldToScreenX($iWorldX) + Render_ScaledSize(2)
+            Local $iScreenY = Render_WorldToScreenY($iWorldY) + Render_ScaledSize(6)
+            If Scene_IsPointInIsoDiamond($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iScreenX, $iScreenY, $iWidth, $iHeight) Then
+                Return $iCol
+            EndIf
+        Next
+    Next
+
+    Return -1
+EndFunc
+
+Func Scene_IsPointInIsoDiamond($iPointX, $iPointY, $iDiamondX, $iDiamondY, $iDiamondWidth, $iDiamondHeight)
+    Local $fHalfWidth = $iDiamondWidth / 2
+    Local $fHalfHeight = $iDiamondHeight / 2
+    If $fHalfWidth <= 0 Or $fHalfHeight <= 0 Then
+        Return False
+    EndIf
+
+    Local $fCenterX = $iDiamondX + $fHalfWidth
+    Local $fCenterY = $iDiamondY + $fHalfHeight
+    Local $fNormX = Abs($iPointX - $fCenterX) / $fHalfWidth
+    Local $fNormY = Abs($iPointY - $fCenterY) / $fHalfHeight
+
+    Return ($fNormX + $fNormY) <= 1
+EndFunc
+
+Func Scene_GetGridCellWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
+    Local $iGridOriginX = 0
+    Local $iGridOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
+    $iWorldX = $iGridOriginX + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 17
+    $iWorldY = $iGridOriginY + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 43
+EndFunc
+
+Func Scene_GetTableWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
+    Local $iTableIndex = Scene_FindTableIndex($iRow, $iCol)
+    If $iTableIndex >= 0 Then
+        $iWorldX = Scene_GetTableWorldX($iTableIndex)
+        $iWorldY = Scene_GetTableWorldY($iTableIndex)
+        Return True
+    EndIf
+    Return False
+EndFunc
