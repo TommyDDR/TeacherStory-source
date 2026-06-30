@@ -1215,6 +1215,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
 #include "RenderOutGameUi.au3"
+#include "RenderOutGameUiTimeline.au3"
+#include "RenderOutGameUiPopups.au3"
 #include "RenderHud.au3"
 #include "RenderStaffRoom.au3"
 #include "HomeDecoration.au3"
