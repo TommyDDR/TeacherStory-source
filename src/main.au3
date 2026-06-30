@@ -39,6 +39,16 @@ Global Const $COLOR_BRAND_TEAL = 0xFF258695        ; teal principal (textes, jau
 Global Const $COLOR_BRAND_TEAL_DARK = 0xFF085663   ; teal fonce (fonds de boutons)
 Global Const $COLOR_BRAND_TEAL_MUTED = 0xFF4E787A  ; teal grise (bordures de panneaux)
 Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
+Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond de scrollbar)
+; Couleurs cross-ecrans dupliquees inline, centralisees ici (issue #517).
+Global Const $COLOR_POPUP_BG = 0xFF1F2129          ; fond de popup
+Global Const $COLOR_POPUP_BORDER = 0xFF535463      ; bordure de popup
+Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
+Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
+; Textes flottants de feedback gameplay (Teacher_ShowFloatingText).
+Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu clair)
+Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)
+Global Const $COLOR_FLOAT_YELLOW = 0xFFFFF0A6       ; feedback (jaune)
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
 Global Const $FONT_MEDIUM = 2
@@ -969,7 +979,7 @@ Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
 ; Texte flottant "Dégâts X2 !!" (clé [Critic]) affiché sur un coup critique de
 ; James : style bordé comme "Résiste", aux couleurs Twinoide (remplissage clair,
 ; contour = même teinte en plus foncé pour rester lisible).
-Global Const $TEACHER_CRIT_TEXT_COLOR = 0xFFFFF0A6
+Global Const $TEACHER_CRIT_TEXT_COLOR = $COLOR_FLOAT_YELLOW
 Global Const $TEACHER_CRIT_OUTLINE_COLOR = 0xFF736C4B
 ; Texte flottant "-X" affiché sur l'assistant étranger : HP qu'il a perdus en
 ; absorbant des dégâts à la place de James.

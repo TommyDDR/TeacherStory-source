@@ -756,7 +756,7 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
     EndIf
     Local $iH = $iGradeH + ($iGradePadY * 2)
 
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFFDE389)
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, $COLOR_HIGHLIGHT_YELLOW)
     Render_DrawAssetScreenToGraphics($hGraphics, $iGradeAsset, $iX - 2, $iY + $iGradePadY, 1)
     If $bRegisterXpRect Then
         ; Zone survolable de l'icone de grade pour la popup (issue #419).
@@ -1712,7 +1712,7 @@ Func RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $iX, $iY, $iW, $iH)
         $iThumbY += Int(($iThumbTravel * $g_iOutUiMissionChoiceScrollY) / $g_iOutUiMissionChoiceMaxScrollY)
     EndIf
 
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iTrackY, $iTrackW, $iTrackH, 0x33258695)
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iTrackY, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
     RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
@@ -2470,7 +2470,7 @@ Func Render_DrawTitleBodyPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sTit
     Local $iPopupHeight = $iPadding + $iTitleBlockH + $iBodyHeight + $iPadding
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
-    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, 0xFF1F2129, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX)
+    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $COLOR_POPUP_BG, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX)
 
     Local $iContentX = $iPopupX + $iPadding
     Local $iContentY = $iPopupY + $iPadding
@@ -2571,7 +2571,7 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     Local $iPopupHeight = $iPadding + $iHeaderH + ($iContentBottom + 2) + $iPadding
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
-    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, 0xFF1F2129, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX)
+    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $COLOR_POPUP_BG, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX)
 
     Local $iContentX = $iPopupX + $iPadding
     Local $iContentY = $iPopupY + $iPadding
@@ -2608,7 +2608,7 @@ Func getPoints($aPoints, $offset)
 EndFunc
 ; Dessine la chrome partagée des popups (fond + pointer + bordure avec notch).
 ; Renvoie la position résolue (above ou below) et l'X du pointer pour le placement du contenu.
-Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0)
+Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0)
     Local $iPointerH = 7
     Local $iPointerW = $iPointerH * 2
     Local $iPopupMargin = 6
@@ -2935,7 +2935,7 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
     Return $aOut
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = 0xFF1F2129, $bUseSmallFont = False, $iBorderColor = 0xFF535463, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0, $iMaxWidth = 220)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0, $iMaxWidth = 220)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees,

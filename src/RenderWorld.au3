@@ -65,7 +65,7 @@ Func Render_DrawWorldBackdropToGraphics($hGraphics)
     If Scene_IsStaffRoom() Then
         $iBackdropColor = 0xFF7C7264
     ElseIf Scene_IsHome() Then
-        $iBackdropColor = 0xFF1F2540
+        $iBackdropColor = $COLOR_DARK_NAVY
     EndIf
 
     Local $hBrush = Render_CreateSolidBrush($iBackdropColor)

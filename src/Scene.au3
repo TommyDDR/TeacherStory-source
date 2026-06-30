@@ -1143,7 +1143,7 @@ Func Scene_AdjustProfHp($iDelta)
     $iDelta = Int($iDelta)
     If $iDelta < 0 And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
-            Teacher_ShowFloatingText("EDDY", 0xFFD7EEFF)
+            Teacher_ShowFloatingText("EDDY", $COLOR_FLOAT_BLUE)
             Return
         EndIf
     EndIf

@@ -126,7 +126,7 @@ Func CourseAssistant_HandleMuzotArrival()
             ContinueLoop
         EndIf
         Skills_RemoveStateTypeFromStudent($i, "negative")
-        Teacher_ShowFloatingText("MUZOT", 0xFFD7EEFF)
+        Teacher_ShowFloatingText("MUZOT", $COLOR_FLOAT_BLUE)
         ExitLoop
     Next
 EndFunc
@@ -168,7 +168,7 @@ Func CourseAssistant_EndTeacherAction($bActionApplied)
         EndIf
         If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) Then
             $g_bCourseAssistantNukeBonusPending = True
-            Teacher_ShowFloatingText("NUKE", 0xFFFFD59B)
+            Teacher_ShowFloatingText("NUKE", $COLOR_FLOAT_PEACH)
         EndIf
     EndIf
 
@@ -207,7 +207,7 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
         $iDamage += $iTwinoidBonus
         If Not $g_bTeacherTwinoidDamageActionUsed Then
             $g_bTeacherTwinoidDamageActionUsed = True
-            Teacher_ShowFloatingText("TWINOIDE +" & $iTwinoidBonus, 0xFFFFF0A6)
+            Teacher_ShowFloatingText("TWINOIDE +" & $iTwinoidBonus, $COLOR_FLOAT_YELLOW)
         EndIf
     EndIf
 
@@ -218,14 +218,14 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
     If CourseAssistant_IsActive($COURSE_ASSISTANT_TIPPEX) And CourseAssistant_IsStudentInCurrentRow($iStudent) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_TIPPEX_CRIT_CHANCE Then
             $iDamage += 1
-            Teacher_ShowFloatingText("TIPPEX", 0xFFFFF0A6)
+            Teacher_ShowFloatingText("TIPPEX", $COLOR_FLOAT_YELLOW)
         EndIf
     EndIf
 
     If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) And $g_bCourseAssistantNukeBonusPending Then
         $iDamage += 1
         $g_bCourseAssistantNukeBonusPending = False
-        Teacher_ShowFloatingText("NUKE +1", 0xFFFFD59B)
+        Teacher_ShowFloatingText("NUKE +1", $COLOR_FLOAT_PEACH)
     EndIf
 
     Return $iDamage

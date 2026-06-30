@@ -72,7 +72,7 @@ Func AssistantUnlock_DebugAddPoints($iDelta)
     Local $iBefore = AssistantUnlock_GetUnlockedCount()
     AssistantUnlock_AddPoints($iDelta)
     Local $iAfter = AssistantUnlock_GetUnlockedCount()
-    Teacher_ShowFloatingText("Points : " & AssistantUnlock_GetPoints() & " (" & $iAfter & " assistant(s))", 0xFFD7EEFF)
+    Teacher_ShowFloatingText("Points : " & AssistantUnlock_GetPoints() & " (" & $iAfter & " assistant(s))", $COLOR_FLOAT_BLUE)
     If $iAfter > $iBefore Then
         Render_InvalidateAllCaches()
     EndIf

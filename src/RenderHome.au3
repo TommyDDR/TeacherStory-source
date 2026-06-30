@@ -31,7 +31,7 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
 EndFunc
 
 Func Render_DrawHomeToGraphics($hGraphics)
-    Local $hBG = Render_CreateSolidBrush(0xFF1F2540)
+    Local $hBG = Render_CreateSolidBrush($COLOR_DARK_NAVY)
 
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
 

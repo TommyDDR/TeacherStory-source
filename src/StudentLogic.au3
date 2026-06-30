@@ -38,7 +38,7 @@ Func Student_TryTriggerSkillEvent($iStudent)
     Local $iObjectChance = $STUDENT_EVENT_OBJECT_THROW_CHANCE + SkillChoice_GetPassiveTotal("item_bring_chance_pct")
     If Student_GetActiveCount() > 1 And $iRoll <= ($STUDENT_EVENT_HAND_RAISE_CHANCE + $iObjectChance) Then
         If Skills_QueueTeacherTurnEventForStudent("object_on_ground", $iStudent, 2) Then
-            Teacher_ShowFloatingText("Objet au sol", 0xFFFFD59B)
+            Teacher_ShowFloatingText("Objet au sol", $COLOR_FLOAT_PEACH)
             Return True
         EndIf
     EndIf

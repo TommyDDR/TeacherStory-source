@@ -709,7 +709,7 @@ Func SkillChoice_DrawScrollBar($hGraphics)
         $iThumbY = Int(($iThumbTravel * $g_iSkillChoiceScrollY) / $g_iSkillChoiceMaxScrollY)
     EndIf
 
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, 0, $iTrackW, $iTrackH, 0x33258695)
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, 0, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
     RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 

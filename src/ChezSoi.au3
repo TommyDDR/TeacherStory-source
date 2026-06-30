@@ -298,7 +298,7 @@ EndFunc
 ; offsets que RenderHome.au3 (DrawHomeToGraphics / DrawHomeInteractiveGlows /
 ; DrawHomeSdbWallToGraphics / DrawHomeFrontLayerToGraphics), glows omis.
 Func ChezSoi_DrawHomeRoomToGraphics($hGraphics)
-    Local $hBG = Render_CreateSolidBrush(0xFF1F2540)
+    Local $hBG = Render_CreateSolidBrush($COLOR_DARK_NAVY)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
     _GDIPlus_BrushDispose($hBG)
 
@@ -651,7 +651,7 @@ EndFunc
 Func ChezSoi_RenderSkillPopupContent($hGfx, $iAnchorX, $iAnchorY, $sName, $sDesc)
     Local $sContent = "[0xFFC400]" & $sName & @LF & "[0xFFFFFF]" & $sDesc
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sContent, _
-            0xFF1F2129, False, 0xFF535463, False, 0xFFFFFFFF, 8, 0, 200)
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, 8, 0, 200)
 EndFunc
 
 ; (Re)cree le bitmap overlay du cache popup si besoin (taille changee ou absent).
@@ -765,7 +765,7 @@ Func ChezSoi_DrawScrollBar($hGfx)
         $iThumbY += Int(($iThumbTravel * $g_iChezSoiScrollY) / $g_iChezSoiMaxScrollY)
     EndIf
 
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iTrackY, $iTrackW, $iTrackH, 0x33258695)
+    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iTrackY, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
     RenderOutGameUi_FillRect($hGfx, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
@@ -800,7 +800,7 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     Local $iBlockTopY = $iY + $iBlockH + 18 + RenderOutGameUi_GetSeasonBreakOffset()
 
     ; Le bloc est calE dans un cadre jaune identique au bloc XP (cf.
-    ; RenderOutGameUi_DrawTopStatusAt, meme couleur 0xFFFDE389) : on calcule donc
+    ; RenderOutGameUi_DrawTopStatusAt, meme couleur $COLOR_HIGHLIGHT_YELLOW) : on calcule donc
     ; d'abord ses dimensions (titre + grille + marges) pour peindre le fond.
     Local $iPad = 10
     Local $iIconBox = 40
@@ -815,7 +815,7 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     Local $iGridH = ($iRows * ($iIconBox + $iIconGap)) - $iIconGap
     Local $iBlockH2 = $iPad + $iTitleH + $iTitleGap + $iGridH + $iPad
 
-    RenderOutGameUi_FillRect($hGfx, $iX, $iBlockTopY, $iW, $iBlockH2, 0xFFFDE389)
+    RenderOutGameUi_FillRect($hGfx, $iX, $iBlockTopY, $iW, $iBlockH2, $COLOR_HIGHLIGHT_YELLOW)
 
     Local $iAsstY = $iBlockTopY + $iPad
     RenderOutGameUi_DrawText($hGfx, "Assistants", $iInnerX, $iAsstY, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iInnerW, $iTitleH)

@@ -104,7 +104,7 @@ Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
     $g_iStaffRoomSelectedAssistant = -1
     Render_InvalidateAllCaches()
     If $bShowFeedback Then
-        Teacher_ShowFloatingText("ASSISTANTS", 0xFFD7EEFF)
+        Teacher_ShowFloatingText("ASSISTANTS", $COLOR_FLOAT_BLUE)
     EndIf
     Return True
 EndFunc

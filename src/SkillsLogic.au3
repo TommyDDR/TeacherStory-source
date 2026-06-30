@@ -2787,7 +2787,7 @@ Func Skills_HandlePickUpAction()
     EndIf
 
     Scene_SetProfItemCount($iItemIndex, Scene_GetProfItemCount($iItemIndex) + 1)
-    Teacher_ShowFloatingText("+1 " & Skills_GetItemPickupLabel($iItemIndex), 0xFFFFD59B)
+    Teacher_ShowFloatingText("+1 " & Skills_GetItemPickupLabel($iItemIndex), $COLOR_FLOAT_PEACH)
     Skills_ClearEventTrigger()
     Return True
 EndFunc
