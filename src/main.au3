@@ -4264,6 +4264,13 @@ Func Input_Handle()
         NodeEditor_HandleMouse()
         Return
     EndIf
+    Input_HandleKeyboard()
+    Input_HandleMouse()
+EndFunc
+
+; Saisie clavier (issue #495) : touches debug/dev, changement de scene, camera
+; manuelle et deplacement temporaire. Extraite de Input_Handle sans reordonner.
+Func Input_HandleKeyboard()
     Static $bNumpadPlusDown = False
     Static $bNumpadMinusDown = False
     Static $bNumpadZeroDown = False
@@ -4279,10 +4286,8 @@ Func Input_Handle()
     Static $bF4Down = False
     Static $bBDown = False
     Static $bXDown = False
-    Static $bEnterDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
-    Static $bMouseRightDown = False
 
     Local $bNumpadPlusNow = _IsPressed("6B")
     Local $bNumpadMinusNow = _IsPressed("6D")
@@ -4298,7 +4303,6 @@ Func Input_Handle()
     Local $bF3Now = _IsPressed("72")
     Local $bF4Now = _IsPressed("73")
     Local $bBNow = _IsPressed("42")
-    Local $bEnterNow = _IsPressed("0D")
     Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
     Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
     Local $bShiftNow = (_IsPressed("10") Or _IsPressed("A0") Or _IsPressed("A1"))
@@ -4522,6 +4526,16 @@ Func Input_Handle()
     $bF3Down = $bF3Now
     $bF4Down = $bF4Now
     $bBDown = $bBNow
+EndFunc
+
+; Saisie souris (issue #495) : hover global + clics par overlay/scene, dans
+; l'ordre d'origine (chaque overlay actif consomme le clic et sort). Extraite de
+; Input_Handle sans reordonner. $bEnterNow/$bEnterDown et $bMouseRightDown, qui ne
+; servent qu'ici, y sont desormais declares.
+Func Input_HandleMouse()
+    Static $bMouseRightDown = False
+    Static $bEnterDown = False
+    Local $bEnterNow = _IsPressed("0D")
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
