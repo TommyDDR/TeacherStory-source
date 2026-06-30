@@ -1002,3 +1002,575 @@ Func Render_DrawHudCounterDigitsToGraphics($hGraphics, $sText, $iX, $iY, $bDrawO
         Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY, $iScale, 0xFFFFFFFF)
     Next
 EndFunc
+
+; === Fonctions Hud_* deplacees depuis main.au3 (issue #494) ================
+; Logique/etat du HUD (slots de competences et d'items, hover, selection,
+; geometrie). Deplacees telles quelles ; les globals/constantes restent
+; declares dans main.au3 et sont vus au runtime.
+
+Func Hud_GetSkillSlotCount()
+    If Scene_IsRestRoom() Then
+        Return 4
+    EndIf
+
+    If Scene_IsSchool() Then
+        Local $iVisibleCount = Skills_GetSchoolVisibleSkillCount()
+        If $iVisibleCount < 1 Then
+            $iVisibleCount = 1
+        EndIf
+        If Skills_IsDebugRandomHandEnabled() Then
+            If $iVisibleCount > Skills_DebugGetRandomHandPageSize() Then
+                $iVisibleCount = Skills_DebugGetRandomHandPageSize()
+            EndIf
+            Return $iVisibleCount
+        EndIf
+        Return $iVisibleCount
+    EndIf
+
+    Return 4
+EndFunc
+
+Func Hud_SyncDisplayedResources()
+    $g_fHudDisplayedHp = $g_tScene[$SCENE_PROF_HP]
+    $g_fHudDisplayedTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
+EndFunc
+
+Func Hud_UpdateDisplayedResources()
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $fHpTarget = $g_tScene[$SCENE_PROF_HP]
+    Local $fLerpFactor = 1 - Exp(-8 * $fDeltaSeconds)
+
+    $g_fHudDisplayedHp += ($fHpTarget - $g_fHudDisplayedHp) * $fLerpFactor
+    If Abs($g_fHudDisplayedHp - $fHpTarget) < 0.02 Then
+        $g_fHudDisplayedHp = $fHpTarget
+    EndIf
+
+    ; Sablier (turn HUD) freeze pendant les special anims ET pendant la
+    ; periode de repos (prof_resting). Evite de drainer visuellement le
+    ; compteur de tours pendant qu'une cutscene tourne ou que James est
+    ; assis dans le RELAX (la consommation de tour intervient a la fin
+    ; du timer rest, dans Teacher_Update). Le lerp reprend une fois les
+    ; deux etats relaches, ce qui synchronise visuellement le drain du
+    ; sablier avec l'apparition du chrono via Render_DrawRoomChrono.
+    If Teacher_HasSpecialAnimation() Or $g_tScene[$SCENE_PROF_RESTING] Then
+        Return
+    EndIf
+
+    Local $fTurnTarget = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_fHudDisplayedTurnElapsed += ($fTurnTarget - $g_fHudDisplayedTurnElapsed) * $fLerpFactor
+    If Abs($g_fHudDisplayedTurnElapsed - $fTurnTarget) < 0.02 Then
+        $g_fHudDisplayedTurnElapsed = $fTurnTarget
+    EndIf
+EndFunc
+
+Func Hud_UpdateHover($iMouseX, $iMouseY)
+    If Hud_AreInteractionsLocked() Then
+        $g_iHudHoverType = $HUD_SLOT_NONE
+        $g_iHudHoverIndex = -1
+        Return
+    EndIf
+    If $iMouseY < $g_tEngine[$ENGINE_HUD_TOP] Then
+        $g_iHudHoverType = $HUD_SLOT_NONE
+        $g_iHudHoverIndex = -1
+        Return
+    EndIf
+
+    Local $iType = $HUD_SLOT_NONE
+    Local $iIndex = -1
+    If Hud_FindSlotAt($iMouseX, $iMouseY, $iType, $iIndex) Then
+        $g_iHudHoverType = $iType
+        $g_iHudHoverIndex = $iIndex
+        Return
+    EndIf
+
+    $g_iHudHoverType = $HUD_SLOT_NONE
+    $g_iHudHoverIndex = -1
+EndFunc
+
+Func Hud_HandleLeftClick($iMouseX, $iMouseY)
+    If $iMouseY < $g_tEngine[$ENGINE_HUD_TOP] Then
+        Return False
+    EndIf
+
+    Local $iType = $HUD_SLOT_NONE
+    Local $iIndex = -1
+    If Not Hud_FindSlotAt($iMouseX, $iMouseY, $iType, $iIndex) Then
+        Return False
+    EndIf
+    If Hud_AreInteractionsLocked() Then
+        Return True
+    EndIf
+    If $iType = $HUD_SLOT_SKILL_ADD Then
+        If Skills_IsHudAddSlotUsable() Then
+            Return Skills_TryUseHudAddSlot()
+        EndIf
+        Return True
+    EndIf
+    If Scene_IsSchool() And $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
+        Scene_SetProfItemCount($iIndex, 10)
+        Return True
+    EndIf
+    If Not Hud_IsSlotAvailable($iType, $iIndex) Then
+        Return False
+    EndIf
+
+    If $iType = $HUD_SLOT_ITEM And $iIndex = 2 Then
+        Return Teacher_StartPillAnimation()
+    EndIf
+    If $iType = $HUD_SLOT_ITEM And $iIndex = 0 Then
+        Return Teacher_StartDrinkAnimation()
+    EndIf
+    If $iType = $HUD_SLOT_SKILL Then
+        Local $iHudSkillId = Skills_GetHudSlotSkillId($iIndex)
+        If Scene_IsRestRoom() And Skills_IsAssistantSlotClickTargetRequired($iHudSkillId) Then
+            ; Keep the skill selected, the assistant slot click will resolve it.
+        ElseIf Not Skills_IsStudentClickTargetRequired($iHudSkillId) Then
+            Return Skills_TryUseHudSlot($iIndex)
+        EndIf
+    EndIf
+    If $iType = $HUD_SLOT_ACTION And Scene_IsRestRoom() Then
+        If Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
+            Return Skills_UseSelectedHudSkillOnAssistantSlot($iIndex)
+        EndIf
+        ; En rest room, les slots d'action sont les assistants proposes : un clic
+        ; choisit directement l'assistant (pas de pre-selection "en attente").
+        StaffRoom_SelectAssistantSlot($iIndex)
+        Return True
+    EndIf
+    If $iType = $HUD_SLOT_ACTION And Scene_IsSchool() Then
+        Local $iActionSkillId = Skills_GetHudActionSlotSkillId($iIndex)
+        If $iActionSkillId >= 0 And Not Skills_IsSelectedHudActionSkillAwaitingStudentTarget() And Not Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+            If Not Skills_IsStudentClickTargetRequired($iActionSkillId) And _
+                    Not SkillsModel_TargetRequiresTwoStudents(Skills_GetSkillTargetType($iActionSkillId)) Then
+                Return Skills_TryUseHudActionSlot($iIndex)
+            EndIf
+        EndIf
+    EndIf
+
+    If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
+        Hud_ClearSelection()
+    Else
+        $g_iHudSelectedType = $iType
+        $g_iHudSelectedIndex = $iIndex
+        If Hud_IsSwapActionSelected() Then
+            $g_tScene[$SCENE_SELECTION_MODE] = 1
+        Else
+            $g_tScene[$SCENE_SELECTION_MODE] = 0
+            Student_ClearActiveGlowSelection()
+        EndIf
+        ; SFX : un skill vient d'etre selectionne et attend sa cible.
+        If Skills_IsSelectedHudSkillAwaitingStudentTarget() _
+                Or Skills_IsSelectedHudActionSkillAwaitingStudentTarget() _
+                Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() _
+                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
+            Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+        EndIf
+    EndIf
+
+    Return True
+EndFunc
+
+Func Hud_ClearSelection()
+    $g_iHudSelectedType = $HUD_SLOT_NONE
+    $g_iHudSelectedIndex = -1
+    $g_tScene[$SCENE_SELECTION_MODE] = 0
+    Student_ClearActiveGlowSelection()
+EndFunc
+
+Func Hud_AreInteractionsLocked()
+    Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
+            ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsActive() Or _
+            $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Or Skills_IsAwaitingNextTurnHand())
+EndFunc
+
+Func Hud_IsSlotSelected($iType, $iIndex)
+    ; L'assistant choisi reste dessine en couche de base (grise via
+    ; Hud_ShouldDrawInteractiveSlotGrayscale), il ne doit donc pas etre traite
+    ; comme un slot "selectionne" (qui serait masque de la base).
+    Return ($g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex)
+EndFunc
+
+Func Hud_IsSwapActionSelected()
+    If Scene_IsRestRoom() Then
+        Return False
+    EndIf
+    If $g_iHudSelectedType <> $HUD_SLOT_ACTION Then
+        Return False
+    EndIf
+
+    Local $iSkillId = Skills_GetHudActionSlotSkillId($g_iHudSelectedIndex)
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return (StringLower(String(Skills_GetSkillLogicKey($iSkillId))) = "swap_students")
+EndFunc
+
+Func Hud_ResetTurnItemUsage()
+    For $i = 0 To UBound($g_aProfItemUsedThisTurn) - 1
+        $g_aProfItemUsedThisTurn[$i] = 0
+    Next
+EndFunc
+
+Func Hud_ValidateSelection()
+    If $g_iHudSelectedType = $HUD_SLOT_NONE Then
+        Return
+    EndIf
+    If Not Hud_IsSlotAvailable($g_iHudSelectedType, $g_iHudSelectedIndex) Then
+        Hud_ClearSelection()
+    EndIf
+EndFunc
+
+Func Hud_GetSkillRowMetrics(ByRef $iTopRowX, ByRef $iTopRowY, ByRef $iSlotWidth, ByRef $iSlotHeight, ByRef $iSlotStep, ByRef $iVisibleSkillCount)
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
+    Local $iHudCenterX = 170
+    Local $iAddSlotCount = 0
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
+
+    $iVisibleSkillCount = 0
+    For $i = 0 To $iProfSkillCount - 1
+        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) >= 0 Then
+            $iVisibleSkillCount += 1
+        EndIf
+    Next
+
+    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
+        $iAddSlotCount = 1
+    EndIf
+
+    Local $iSlotCount = $iVisibleSkillCount + $iAddSlotCount
+    Local $iRowWidth = 0
+    If $iSlotCount > 0 Then
+        $iRowWidth = ($iSlotCount * $iSlotSize) + (($iSlotCount - 1) * $iSlotGap)
+    EndIf
+
+    $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
+    $iTopRowY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(31.5)
+    $iSlotWidth = Render_HudScaled($iSlotSize)
+    $iSlotHeight = Render_HudScaled($iSlotSize)
+    $iSlotStep = Render_HudScaled($iSlotSize + $iSlotGap)
+EndFunc
+
+Func Hud_FindSkillSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
+    Local $iTopRowX = 0
+    Local $iTopRowY = 0
+    Local $iSlotWidth = 0
+    Local $iSlotHeight = 0
+    Local $iSlotStep = 0
+    Local $iVisibleSkillCount = 0
+    Hud_GetSkillRowMetrics($iTopRowX, $iTopRowY, $iSlotWidth, $iSlotHeight, $iSlotStep, $iVisibleSkillCount)
+
+    If $iSlotWidth < 1 Or $iSlotHeight < 1 Then
+        Return False
+    EndIf
+    If $iMouseY < $iTopRowY Or $iMouseY > ($iTopRowY + $iSlotHeight) Then
+        Return False
+    EndIf
+
+    Local $iBaseSlotX = Render_HudScaled($iTopRowX) + 1
+    Local $iDrawOrder = 0
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
+    For $i = 0 To $iProfSkillCount - 1
+        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) < 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $iSlotX = $iBaseSlotX + ($iDrawOrder * $iSlotStep)
+        If $iMouseX >= $iSlotX And $iMouseX <= ($iSlotX + $iSlotWidth) Then
+            $iType = $HUD_SLOT_SKILL
+            $iIndex = $i
+            Return True
+        EndIf
+        $iDrawOrder += 1
+    Next
+
+    If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
+        Local $iAddSlotX = $iBaseSlotX + ($iVisibleSkillCount * $iSlotStep)
+        If $iMouseX >= $iAddSlotX And $iMouseX <= ($iAddSlotX + $iSlotWidth) Then
+            $iType = $HUD_SLOT_SKILL_ADD
+            $iIndex = 0
+            Return True
+        EndIf
+    EndIf
+
+    Return False
+EndFunc
+
+Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
+    Local $iX = 0
+    Local $iY = 0
+    Local $iWidth = 0
+    Local $iHeight = 0
+
+    If Hud_FindSkillSlotAt($iMouseX, $iMouseY, $iType, $iIndex) Then
+        Return True
+    EndIf
+
+    For $i = 0 To 2
+        Hud_GetSlotRect($HUD_SLOT_ITEM, $i, $iX, $iY, $iWidth, $iHeight)
+        If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
+            $iType = $HUD_SLOT_ITEM
+            $iIndex = $i
+            Return True
+        EndIf
+    Next
+
+    For $i = 0 To Hud_GetActionSlotCount() - 1
+        If Hud_GetSlotAsset($HUD_SLOT_ACTION, $i) < 0 Then
+            ContinueLoop
+        EndIf
+        Hud_GetSlotRect($HUD_SLOT_ACTION, $i, $iX, $iY, $iWidth, $iHeight)
+        If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
+            $iType = $HUD_SLOT_ACTION
+            $iIndex = $i
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+Func Hud_GetSlotRect($iType, $iIndex, ByRef $iX, ByRef $iY, ByRef $iWidth, ByRef $iHeight)
+    $iWidth = Render_HudScaled(20)
+    $iHeight = Render_HudScaled(20)
+    Local $iTopRowY = 31.5
+    Local $iBottomRowX = Hud_GetBottomRowX()
+    Local $iBottomRowY = 54.5
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
+    Local $iHudCenterX = 170
+    Local $iDrawOrder = 0
+    Local $iSkillCount = 0
+    Local $iAddSlotCount = 0
+    Local $iRowWidth = 0
+    Local $iTopRowX = 0
+
+    Switch $iType
+        Case $HUD_SLOT_SKILL
+            $iDrawOrder = Hud_GetSkillDrawOrder($iIndex)
+            $iSkillCount = Hud_GetVisibleSkillCount()
+            If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) >= 0 Then
+                $iAddSlotCount = 1
+            EndIf
+            $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
+            $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
+            $iX = Render_HudScaled($iTopRowX + ($iDrawOrder * ($iSlotSize + $iSlotGap))) + 1
+            $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled($iTopRowY)
+
+        Case $HUD_SLOT_SKILL_ADD
+            If Hud_GetSlotAsset($HUD_SLOT_SKILL_ADD, 0) < 0 Then
+                $iX = -1000
+                $iY = -1000
+                Return
+            EndIf
+            $iSkillCount = Hud_GetVisibleSkillCount()
+            $iAddSlotCount = 1
+            $iRowWidth = (($iSkillCount + $iAddSlotCount) * $iSlotSize) + (($iSkillCount + $iAddSlotCount - 1) * $iSlotGap)
+            $iTopRowX = $iHudCenterX - ($iRowWidth / 2)
+            $iX = Render_HudScaled($iTopRowX + ($iSkillCount * ($iSlotSize + $iSlotGap))) + 1
+            $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled($iTopRowY)
+
+        Case $HUD_SLOT_ITEM
+            $iX = Render_HudScaled($iBottomRowX + ($iIndex * ($iSlotSize + $iSlotGap)))
+            $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled($iBottomRowY)
+
+        Case $HUD_SLOT_ACTION
+            $iX = Render_HudScaled($iBottomRowX + (($iIndex + 3) * ($iSlotSize + $iSlotGap)))
+            $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled($iBottomRowY)
+
+        Case Else
+            $iX = -1000
+            $iY = -1000
+    EndSwitch
+EndFunc
+
+Func Hud_GetVisibleSkillCount()
+    Local $iCount = 0
+    Local $iProfSkillCount = Hud_GetSkillSlotCount()
+
+    For $i = 0 To $iProfSkillCount - 1
+        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) >= 0 Then
+            $iCount += 1
+        EndIf
+    Next
+
+    Return $iCount
+EndFunc
+
+Func Hud_GetSkillDrawOrder($iSkillSlotIndex)
+    Local $iDrawOrder = 0
+    For $i = 0 To $iSkillSlotIndex - 1
+        If Hud_GetSlotAsset($HUD_SLOT_SKILL, $i) >= 0 Then
+            $iDrawOrder += 1
+        EndIf
+    Next
+    Return $iDrawOrder
+EndFunc
+
+Func Hud_GetSlotAsset($iType, $iIndex)
+    Switch $iType
+        Case $HUD_SLOT_SKILL
+            Return Skills_GetHudSlotAsset($iIndex)
+
+        Case $HUD_SLOT_ITEM
+            Local $aItemIcons[3] = [Teacher_GetDrinkHudAsset(), $ASSET_HUD_ITEM_EPONGE, $ASSET_HUD_ITEM_TWINOIDE]
+            If $iIndex < 0 Or $iIndex >= UBound($aItemIcons) Then
+                Return -1
+            EndIf
+            Return $aItemIcons[$iIndex]
+
+        Case $HUD_SLOT_ACTION
+            If Scene_IsRestRoom() Then
+                Return StaffRoom_GetAssistantAsset($iIndex)
+            EndIf
+            Return Skills_GetHudActionSlotAsset($iIndex)
+
+        Case $HUD_SLOT_SKILL_ADD
+            If Scene_IsRestRoom() Or $iIndex <> 0 Or $g_aAssets[$ASSET_SKILL_ADD] = 0 Then
+                Return -1
+            EndIf
+            If Skills_GetHudAddSlotSkillId() < 0 Then
+                Return -1
+            EndIf
+            Return $ASSET_SKILL_ADD
+    EndSwitch
+
+    Return -1
+EndFunc
+
+Func Hud_IsSlotAvailable($iType, $iIndex)
+    If Hud_AreInteractionsLocked() Then
+        Return False
+    EndIf
+
+    Local $iAsset = Hud_GetSlotAsset($iType, $iIndex)
+    If $iAsset < 0 Or $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+
+    Switch $iType
+        Case $HUD_SLOT_SKILL
+            Return Skills_IsHudSlotUsable($iIndex)
+        Case $HUD_SLOT_SKILL_ADD
+            Return Skills_IsHudAddSlotUsable()
+        Case $HUD_SLOT_ITEM
+            If $iIndex < 0 Or $iIndex >= 3 Then
+                Return False
+            EndIf
+            If Scene_IsRestRoom() And $iIndex > 0 Then
+                Return False
+            EndIf
+            If $g_aProfItemUsedThisTurn[$iIndex] <> 0 Then
+                Return False
+            EndIf
+        Case $HUD_SLOT_ACTION
+            If Scene_IsRestRoom() Then
+                ; Plus selectionnable une fois un assistant choisi.
+                Return ($g_iStaffRoomSelectedAssistant < 0)
+            EndIf
+            Return Skills_IsHudActionSlotUsable($iIndex)
+    EndSwitch
+
+    Return True
+EndFunc
+
+Func Hud_ShouldDrawItemGrayscale($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aProfItemUsedThisTurn) Then
+        Return False
+    EndIf
+    If Hud_AreInteractionsLocked() Then
+        Return True
+    EndIf
+    If Scene_IsRestRoom() And $iIndex > 0 Then
+        Return True
+    EndIf
+    If Scene_GetProfItemCount($iIndex) <= 0 Then
+        Return False
+    EndIf
+    Return ($g_aProfItemUsedThisTurn[$iIndex] <> 0)
+EndFunc
+
+Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
+    If Hud_AreInteractionsLocked() Then
+        Return True
+    EndIf
+    If $iType = $HUD_SLOT_ITEM Then
+        Return Hud_ShouldDrawItemGrayscale($iIndex)
+    EndIf
+    If $iType = $HUD_SLOT_SKILL And Not Scene_IsRestRoom() Then
+        Return (Not Skills_IsHudSlotUsable($iIndex))
+    EndIf
+    If $iType = $HUD_SLOT_ACTION Then
+        If Scene_IsRestRoom() Then
+            ; Tous les assistants grises une fois un choix effectue.
+            Return ($g_iStaffRoomSelectedAssistant >= 0)
+        EndIf
+        Return (Not Skills_IsHudActionSlotUsable($iIndex))
+    EndIf
+    If $iType = $HUD_SLOT_SKILL_ADD Then
+        Return (Not Skills_IsHudAddSlotUsable())
+    EndIf
+    Return False
+EndFunc
+
+Func Hud_CanDrawSlotGlow($iType, $iIndex)
+    If Hud_AreInteractionsLocked() Then
+        Return False
+    EndIf
+    If Hud_GetSlotAsset($iType, $iIndex) < 0 Then
+        Return False
+    EndIf
+    Return (Not Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex))
+EndFunc
+
+Func Hud_GetBottomItemIndex($iSlotX, $iSlotY)
+    Local $iBaseX = Hud_GetBottomRowX()
+    Local $iBaseY = 54.5
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
+    For $i = 0 To 2
+        If Abs($iSlotX - ($iBaseX + ($i * ($iSlotSize + $iSlotGap)))) < 0.01 And Abs($iSlotY - $iBaseY) < 0.01 Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+; Nombre de slots d'action de la rangee basse du HUD : 2 en cours, et en
+; inter-cours autant que d'assistants proposes (passif extra_assistant).
+Func Hud_GetActionSlotCount()
+    If Scene_IsRestRoom() Then
+        Return UBound($g_aStaffRoomAssistantSlots)
+    EndIf
+    Return 2
+EndFunc
+
+; X (logique, avant Render_HudScaled) du 1er slot de la rangee basse du HUD.
+; La rangee = 3 objets + N actions/assistants ; le bloc complet est recentre
+; horizontalement quel que soit le nombre d'assistants (centre 170.5, qui
+; reproduit l'ancrage 119.5 d'origine pour le cas 3 objets + 2 actions).
+Func Hud_GetBottomRowX()
+    Local $iSlotSize = 20
+    Local $iSlotStep = $iSlotSize + 0.5
+    Local $iTotalSlots = 3 + Hud_GetActionSlotCount()
+    Local $iRowSpan = (($iTotalSlots - 1) * $iSlotStep) + $iSlotSize
+    Return 170.5 - ($iRowSpan / 2)
+EndFunc
+
+Func Hud_GetBottomActionIndex($iSlotX, $iSlotY)
+    Local $iBaseX = Hud_GetBottomRowX()
+    Local $iBaseY = 54.5
+    Local $iSlotSize = 20
+    Local $iSlotGap = 0.5
+    For $i = 0 To Hud_GetActionSlotCount() - 1
+        If Abs($iSlotX - ($iBaseX + (($i + 3) * ($iSlotSize + $iSlotGap)))) < 0.01 And Abs($iSlotY - $iBaseY) < 0.01 Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
