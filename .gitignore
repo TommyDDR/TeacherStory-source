@@ -26,6 +26,7 @@ Desktop.ini
 *.7z
 *.db
 cache/
+tests/last_results.txt
 
 # Python cache if helper scripts appear later
 __pycache__/

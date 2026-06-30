@@ -1,0 +1,53 @@
+#include-once
+#include "..\src\Localization.au3"
+#include "_assert.au3"
+
+; Tests du socle de localisation (issue #469) : chargement + API, sans lancer le
+; jeu. Migre depuis tools\test_localization.au3 vers le runner unifie.
+Func Test_Localization()
+    _Test_Section("Localization")
+
+    _ok(L10n_Init("fr"), "L10n_Init('fr') retourne True")
+    _eq(L10n_Locale(), "fr", "locale active = fr")
+
+    ; Lookups UI simples
+    _eq(L10n_Get("T_GoodMorning"), "Bonjour.", "T_GoodMorning")
+    _eq(L10n_Get("Cust_roomWall"), "Mur chambre", "Cust_roomWall")
+    _ok(StringInStr(L10n_Get("CustUnlock_sofa_1"), "canap") > 0, "CustUnlock_sofa_1 present")
+
+    ; Cle manquante
+    _eq(L10n_Get("CleInexistante"), "[CleInexistante]", "cle absente -> [cle]")
+    _ok(Not L10n_Has("CleInexistante"), "L10n_Has(absente) = False")
+    _ok(L10n_Has("T_GoodMorning"), "L10n_Has(presente) = True")
+
+    ; Substitution de parametres ::x::
+    _eq(L10n_Get("T_What", __L10n_P("name", "Charlotte")), "Oui Charlotte ?", "T_What + name")
+    Local $mP[]
+    $mP["name1"] = "Eddy"
+    $mP["name2"] = "Peggy"
+    _eq(L10n_Get("T_SwapTwoStudents", $mP), "Eddy et Peggy vous échangez vos places !", "T_SwapTwoStudents")
+    _ok(StringInStr(L10n_Get("T_What"), "::name::") > 0, "T_What sans params garde ::name::")
+
+    ; Random : groupe simple
+    Local $sSit = L10n_Random("m_sit")
+    _ok($sSit = "Asseyez-vous." Or $sSit = "Vous pouvez vous assoir.", "m_sit tire une des 2 (" & $sSit & ")")
+    _eq(L10n_Random("groupe_inexistant"), "", "random groupe absent -> ''")
+
+    ; Random : expansion de grammaire %...% (aucun token residuel sur 200 tirages)
+    Local $aDeep[4] = ["m_start_native", "m_maths", "m_history", "m_science"]
+    Local $bLeftover = False, $sSample = ""
+    For $g = 0 To UBound($aDeep) - 1
+        For $iter = 1 To 200
+            Local $s = L10n_Random($aDeep[$g])
+            If StringRegExp($s, "%\w+%") Then
+                $bLeftover = True
+                $sSample = $aDeep[$g] & " -> " & $s
+                ExitLoop
+            EndIf
+        Next
+    Next
+    _ok(Not $bLeftover, "aucun %token% residuel apres expansion" & ($bLeftover ? " (" & $sSample & ")" : ""))
+
+    ; Random + param ::pupil::
+    _ok(StringInStr(L10n_Random("stock", __L10n_P("pupil", "Robert")), "::pupil::") = 0, "stock : ::pupil:: substitue")
+EndFunc
