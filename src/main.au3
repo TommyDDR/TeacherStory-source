@@ -892,6 +892,10 @@ Global Enum _
     $CHARACTER_DEF_UNIQUE, _
     $CHARACTER_DEF_MAX
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
+; Map id -> index pour Data_GetCharacterIndexById (issue #488) : evite le scan
+; O(n) du tableau personnages. Tableau creux indexe par id, reconstruit a chaque
+; chargement par Data_BuildCharacterIdIndex, sur le modele de $g_aSkillIdToIndex.
+Global $g_aCharacterIdToIndex[0]
 Global $g_aStudentFirstNames[0]
 Global $g_aStudentFirstNameSexes[0] ; sexe associe a chaque prenom (meme ordre que $g_aStudentFirstNames)
 Global $g_aStudentLastNames[0]
@@ -4093,6 +4097,9 @@ EndFunc
 
 Func Data_LoadCharacters()
     ReDim $g_aCharacters[0][$CHARACTER_DEF_MAX]
+    ; Vide la map id->index des le debut : si on sort en avance (db absente,
+    ; requete en echec), elle reste coherente avec un tableau personnages vide.
+    ReDim $g_aCharacterIdToIndex[0]
     If $g_hSaveDb = 0 Then
         Return
     EndIf
@@ -4117,6 +4124,34 @@ Func Data_LoadCharacters()
     WEnd
 
     _SQLite_QueryFinalize($hQuery)
+
+    Data_BuildCharacterIdIndex()
+EndFunc
+
+; Construit la map id -> index consultee par Data_GetCharacterIndexById
+; (issue #488), sur le modele de Skills_BuildStaticIndexes. Tableau creux
+; indexe par id ; -1 pour les ids absents.
+Func Data_BuildCharacterIdIndex()
+    Local $iMaxId = -1
+    For $i = 0 To UBound($g_aCharacters) - 1
+        Local $iId = Int($g_aCharacters[$i][$CHARACTER_DEF_ID])
+        If $iId > $iMaxId Then
+            $iMaxId = $iId
+        EndIf
+    Next
+
+    If $iMaxId < 0 Then
+        ReDim $g_aCharacterIdToIndex[0]
+        Return
+    EndIf
+
+    ReDim $g_aCharacterIdToIndex[$iMaxId + 1]
+    For $i = 0 To $iMaxId
+        $g_aCharacterIdToIndex[$i] = -1
+    Next
+    For $i = 0 To UBound($g_aCharacters) - 1
+        $g_aCharacterIdToIndex[Int($g_aCharacters[$i][$CHARACTER_DEF_ID])] = $i
+    Next
 EndFunc
 
 Func Data_BuildAvailableCharacterIndexPool($iTeacherLevel, ByRef $aCharacterIndexes)
@@ -4242,13 +4277,14 @@ Func Data_GetRandomCharacterIndexFromPool(ByRef $aCharacterIndexes, ByRef $aUsed
 EndFunc
 
 Func Data_GetCharacterIndexById($iCharacterId)
+    ; Lookup O(1) via la map id -> index (issue #488), tenue coherente avec
+    ; $g_aCharacters par Data_BuildCharacterIdIndex. Memes bornes que
+    ; Skills_GetIndexById : id hors plage => -1.
     $iCharacterId = Int($iCharacterId)
-    For $i = 0 To UBound($g_aCharacters) - 1
-        If Int($g_aCharacters[$i][$CHARACTER_DEF_ID]) = $iCharacterId Then
-            Return $i
-        EndIf
-    Next
-    Return -1
+    If $iCharacterId < 0 Or $iCharacterId >= UBound($g_aCharacterIdToIndex) Then
+        Return -1
+    EndIf
+    Return Int($g_aCharacterIdToIndex[$iCharacterId])
 EndFunc
 
 Func Data_GetCharacterNameById($iCharacterId)
@@ -9305,13 +9341,16 @@ Func Game_Stop()
 EndFunc
 
 Func _HighPrecisionSleep($iMicroSeconds,$hDllNtdll=False)
-    Local $hStruct, $bLoaded
+    ; Struct d'intervalle reutilisee entre les frames : creee une seule fois
+    ; (issue #488). _HighPrecisionSleep est appele ~500x/s depuis Game_SyncFrame ;
+    ; un DllStructCreate par frame etait du gaspillage dans le chemin le plus chaud.
+    Local Static $tSleepInterval = DllStructCreate("int64 time;")
+    Local $bLoaded = False
     If Not $hDllNtdll Then
         $hDllNtdll=DllOpen("ntdll.dll")
         $bLoaded=True
     EndIf
-    $hStruct=DllStructCreate("int64 time;")
-    DllStructSetData($hStruct,"time",-1*($iMicroSeconds*10))
-    DllCall($hDllNtdll,"dword","ZwDelayExecution","int",0,"ptr",DllStructGetPtr($hStruct))
+    DllStructSetData($tSleepInterval,"time",-1*($iMicroSeconds*10))
+    DllCall($hDllNtdll,"dword","ZwDelayExecution","int",0,"ptr",DllStructGetPtr($tSleepInterval))
     If $bLoaded Then DllClose($hDllNtdll)
 EndFunc
