@@ -45,7 +45,7 @@ Global Const $OUT_UI_BONUS_BOX_H = 28
 Global Const $OUT_UI_BONUS_RIGHT_PAD = $OUT_UI_LEFT_SECTION_RIGHT_PAD
 
 ; Couleurs partagees par les ecrans hors-jeu (bilan, recapitulatif, ...).
-Global Const $OUT_UI_TEXT_BLUE_COLOR = 0xFF258695
+Global Const $OUT_UI_TEXT_BLUE_COLOR = $COLOR_BRAND_TEAL
 Global Const $OUT_UI_RESULTS_BG_COLOR = 0xFFFFFBB7
 ; Notes : rouge si < 10, verte si >= 10 (affichage generique « XX /20 »).
 Global Const $OUT_UI_GRADE_PASS_COLOR = 0xFF2E9E3F
@@ -769,8 +769,8 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
     EndIf
     Local $iTextY = $iY + Int(($iH - 18) / 2)
     Local $iXpY = $iY + Int(($iH - 15) / 2)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_LevelLabel"), $iX + 40, $iTextY, 11, 0xFF258695, True, 85, 18)
-    RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 93, $iTextY, 11, 0xFFEF6F32, True, 28, 18)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_LevelLabel"), $iX + 40, $iTextY, 11, $COLOR_BRAND_TEAL, True, 85, 18)
+    RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 93, $iTextY, 11, $COLOR_BRAND_ORANGE, True, 28, 18)
     If $bRegisterXpRect Then
         $g_iOutUiXpRectX = $iX + 112
         $g_iOutUiXpRectY = $iXpY
@@ -974,7 +974,7 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
                 Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
                 Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
-                Local $iTextColor = ($i < $iActiveCell ? 0xFF948669 : 0xFFEF6F32)
+                Local $iTextColor = ($i < $iActiveCell ? 0xFF948669 : $COLOR_BRAND_ORANGE)
                 RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, $iTextSize, $iTextColor, $bCourse, $iCellW, 16)
             EndIf
         EndIf
@@ -1025,7 +1025,7 @@ Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
 
-    RenderOutGameUi_DrawText($hGraphics, "Objectifs", $iX, $iY, 13, 0xFFEF6F32, True, 150, 20)
+    RenderOutGameUi_DrawText($hGraphics, "Objectifs", $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, 150, 20)
     $iY += 28
     RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD, 52)
     $iY += 60
@@ -1040,7 +1040,7 @@ Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
     Local $iW = $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_NextMissionTitle"), $iX, $iY, 13, 0xFFEF6F32, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_NextMissionTitle"), $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, $iW, 20)
     $iY += 28
 
     Local $sText = L10n_Get("OutUi_ChooseClass")
@@ -1054,7 +1054,7 @@ Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     Local $iTextH = RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iTextX, $iTextY, $iTextW, 10, $OUT_UI_TEXT_BLUE_COLOR, $iLineH, False)
     Local $iBoxH = $iTextH + ($iPad * 2)
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iBoxH, 0xFFEAF3F5)
-    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iBoxH, 0xFF4E787A)
+    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iBoxH, $COLOR_BRAND_TEAL_MUTED)
     RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iTextX, $iTextY, $iTextW, 10, $OUT_UI_TEXT_BLUE_COLOR, $iLineH, True)
 EndFunc
 
@@ -1121,7 +1121,7 @@ EndFunc
 
 Func RenderOutGameUi_DrawSendStudentButton($hGraphics)
     RenderOutGameUi_UpdateSendStudentRect()
-    RenderOutGameUi_FillRect($hGraphics, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, 0xFF085663)
+    RenderOutGameUi_FillRect($hGraphics, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, $COLOR_BRAND_TEAL_DARK)
     RenderOutGameUi_DrawText($hGraphics, "Envoyer un eleve", $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
 EndFunc
 
@@ -1147,7 +1147,7 @@ Func RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $iX, $iY)
         Return
     EndIf
     $g_iOutUiSeasonBreakW = $OUT_UI_SEASON_BREAK_W
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $OUT_UI_SEASON_BREAK_W, $OUT_UI_SEASON_BREAK_H, 0xFF085663)
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $OUT_UI_SEASON_BREAK_W, $OUT_UI_SEASON_BREAK_H, $COLOR_BRAND_TEAL_DARK)
     RenderOutGameUi_DrawText($hGraphics, "Grandes vacances", $iX + 5, $iY + 3, 8, 0xFFFFFFFF, False, $OUT_UI_SEASON_BREAK_W - 8, 12)
 EndFunc
 
@@ -1213,18 +1213,18 @@ EndFunc
 ; l'objectif. L'ecran recapitulatif la masque (il affiche l'XP a part).
 Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True)
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFE8E8E8)
-    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iH, 0xFF4E787A)
-    RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iY + 9, 10, 0xFF258695, False, $iW - 16, 16)
+    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iH, $COLOR_BRAND_TEAL_MUTED)
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iY + 9, 10, $COLOR_BRAND_TEAL, False, $iW - 16, 16)
     If Not $bShowReward Then
         Return
     EndIf
     Local $sXpReward = String(Mission_GetCurrentXpReward())
     Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 10, True)
-    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iX + 8, $iY + 29, 10, 0xFFEF6F32, True, $iXpRewardW + 4, 16)
+    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iX + 8, $iY + 29, 10, $COLOR_BRAND_ORANGE, True, $iXpRewardW + 4, 16)
     Local $iIconX = $iX + 8 + $iXpRewardW + 3
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iY + 31, 1)
     Local $iRemainingX = $iIconX + Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
-    RenderOutGameUi_DrawText($hGraphics, Mission_GetRemainingRoundsText(), $iRemainingX, $iY + 29, 9, 0xFF258695, False, ($iX + $iW) - $iRemainingX - 8, 16)
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetRemainingRoundsText(), $iRemainingX, $iY + 29, 9, $COLOR_BRAND_TEAL, False, ($iX + $iW) - $iRemainingX - 8, 16)
 EndFunc
 
 ; Affichage generique d'une note d'eleve : « XX /20 », rouge si < 10, verte sinon.
@@ -1329,26 +1329,26 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
     Local $iTextX = $iX + 30
     Local $iTextY = $iY + 6
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, 0xFF258695, False, $BONUS_OBJECTIF_WIDTH, 14)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $BONUS_OBJECTIF_WIDTH, 14)
     Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
-    RenderOutGameUi_DrawText($hGraphics, "en attente", $iEnAttenteX, $iTextY - 1, 9, 0xFF258695, True, $OUT_UI_LEFT_W - 116, 14)
+    RenderOutGameUi_DrawText($hGraphics, "en attente", $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_LEFT_W - 116, 14)
 
     ; Soulignement de la ligne « Objectif bonus : en attente » au survol du bloc.
     If $bHover Then
         Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, "en attente", 9, True)
-        RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, ($iEnAttenteX + $iEnAttenteW) - $iTextX, 1, 0xFF258695)
+        RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, ($iEnAttenteX + $iEnAttenteW) - $iTextX, 1, $COLOR_BRAND_TEAL)
     EndIf
 EndFunc
 
 Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton = True)
-    RenderOutGameUi_DrawText($hGraphics, Mission_GetClassDisplayName(), $iX, $iY, 12, 0xFFEF6F32, True, 115, 18)
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetClassDisplayName(), $iX, $iY, 12, $COLOR_BRAND_ORANGE, True, 115, 18)
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + Mission_GetDifficulty() - 1
     Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iX + 105, $iY - 2, 1)
 
     $iY += 26
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 7, $iY, 10, 0xFF258695, True, 115, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 7, $iY, 10, $COLOR_BRAND_TEAL, True, 115, 16)
     Local $iClassRightX = $iX + $OUT_UI_LEFT_W - 20 - $OUT_UI_LEFT_SECTION_RIGHT_PAD
-    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iClassRightX, $iY, 10, 0xFF258695, True, 55, 16)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iClassRightX, $iY, 10, $COLOR_BRAND_TEAL, True, 55, 16)
     $iY += 20
 
     Local $iRows = RenderOutGameUi_GetDisplayedStudentRows()
@@ -1367,7 +1367,7 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton
                 RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iRowW, 18, BitOR(BitShift($iFlashAlpha, -24), 0xFFFCCA))
             EndIf
         EndIf
-        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 7, $iY, 10, 0xFF258695, False, 90, 16)
+        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 7, $iY, 10, $COLOR_BRAND_TEAL, False, 90, 16)
         Local $fGrade = Number($g_aStudents[$i][$STUDENT_GRADE])
         Local $iGradeColor = RenderOutGameUi_GetGradeColor($fGrade)
         RenderOutGameUi_DrawTextRight($hGraphics, Student_FormatGrade($fGrade) & " / 20", $iClassRightX, $iY, 10, $iGradeColor, False, 65, 16)
@@ -1595,7 +1595,7 @@ Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
     Local $iBudgetBlockW = $iAmountW + $iCoinGap + $iCoinW
     Local $iBudgetBlockX = $iPigX + Int(($iPigW - $iBudgetBlockW) / 2)
     Local $iBudgetBlockY = $iCenterY + Int($iPigH / 2) + 2
-    RenderOutGameUi_DrawText($hGraphics, $sAmount, $iBudgetBlockX, $iBudgetBlockY, 12, 0xFFEF6F32, True, $iAmountW + 6, 18)
+    RenderOutGameUi_DrawText($hGraphics, $sAmount, $iBudgetBlockX, $iBudgetBlockY, 12, $COLOR_BRAND_ORANGE, True, $iAmountW + 6, 18)
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iBudgetBlockX + $iAmountW + $iCoinGap, $iBudgetBlockY + Int((16 - $iCoinH) / 2), 1)
 
     If $iOffsetY <> 0 Then _GDIPlus_GraphicsTranslateTransform($hGraphics, 0, -$iOffsetY)
@@ -1666,15 +1666,15 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
 
     Local $sTitle = L10n_Get("OutUi_MissionChoiceTitle")
     Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sTitle, 16, True)
-    RenderOutGameUi_DrawText($hGraphics, $sTitle, $iX + Int(($iW - $iTitleW) / 2), $iY, 16, 0xFF258695, True, $iTitleW + 8, 24)
+    RenderOutGameUi_DrawText($hGraphics, $sTitle, $iX + Int(($iW - $iTitleW) / 2), $iY, 16, $COLOR_BRAND_TEAL, True, $iTitleW + 8, 24)
     $iY += $OUT_UI_MISSION_CHOICE_TITLE_H
     Local $sSubTitle = L10n_Get("OutUi_MissionChoiceSubtitle")
     Local $iSubTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSubTitle, 10, False)
-    RenderOutGameUi_DrawText($hGraphics, $sSubTitle, $iX + Int(($iW - $iSubTitleW) / 2), $iY, 10, 0xFF258695, False, $iSubTitleW + 8, 18)
+    RenderOutGameUi_DrawText($hGraphics, $sSubTitle, $iX + Int(($iW - $iSubTitleW) / 2), $iY, 10, $COLOR_BRAND_TEAL, False, $iSubTitleW + 8, 18)
     $iY += $OUT_UI_MISSION_CHOICE_SUBTITLE_H
     Local $sBonneChance = L10n_Get("OutUi_GoodLuck")
     Local $iBonneChanceW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sBonneChance, 10, False)
-    RenderOutGameUi_DrawText($hGraphics, $sBonneChance, $iX + Int(($iW - $iBonneChanceW) / 2), $iY, 10, 0xFF258695, True, $iBonneChanceW + 8, 18)
+    RenderOutGameUi_DrawText($hGraphics, $sBonneChance, $iX + Int(($iW - $iBonneChanceW) / 2), $iY, 10, $COLOR_BRAND_TEAL, True, $iBonneChanceW + 8, 18)
     $iY += $OUT_UI_MISSION_CHOICE_INTRO_H
 
     Local $iCardY = RenderOutGameUi_GetMissionChoiceCardsY() + $iPageOffsetY
@@ -1713,7 +1713,7 @@ Func RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $iX, $iY, $iW, $iH)
     EndIf
 
     RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iTrackY, $iTrackW, $iTrackH, 0x33258695)
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, 0xFF258695)
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
 Func RenderOutGameUi_GetMissionOfferCardHeight($iOfferIndex)
@@ -1772,25 +1772,25 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iHeaderTextX = $iX + $iPad
     Local $sHeaderPart = "La classe de "
     Local $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, False)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, False, $iHeaderPartW + 4, 16)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, False, $iHeaderPartW + 4, 16)
     $iHeaderTextX += $iHeaderPartW
 
     $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sClassName, 10, True)
-    RenderOutGameUi_DrawText($hGraphics, $sClassName, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, True, $iHeaderPartW + 4, 16)
+    RenderOutGameUi_DrawText($hGraphics, $sClassName, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, True, $iHeaderPartW + 4, 16)
     $iHeaderTextX += $iHeaderPartW
 
     $sHeaderPart = " a besoin de vos connaissances en "
     $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, False)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, False, $iHeaderPartW + 4, 16)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, False, $iHeaderPartW + 4, 16)
     $iHeaderTextX += $iHeaderPartW - 10
 
     $sHeaderPart = $sCourseType & " !"
     $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, True)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, 0xFF258695, True, $iHeaderPartW + 4, 16)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, True, $iHeaderPartW + 4, 16)
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourStudents"), $iStudentsX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iStudentsW, 16)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourObjectives"), $iObjectivesX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iObjectivesW, 16)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Difficulty"), $iActionX, $iSectionTitleY, 10, 0xFFEF6F32, True, $iActionW, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourStudents"), $iStudentsX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iStudentsW, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourObjectives"), $iObjectivesX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iObjectivesW, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Difficulty"), $iActionX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iActionW, 16)
 
     Local $iStudentTableY = $iContentY + 5
     Local $iStudentHeaderTextY = $iStudentTableY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_HEADER_TEXT_H) / 2)
@@ -1799,9 +1799,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iStudentCharacterX = $iStudentsX + 128
     Local $iStudentCharacterCenterX = $iStudentCharacterX + Int(104 / 2)
     Local $iStudentGradeRightX = $iStudentsX + $iStudentsW - 5
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iStudentNameX, $iStudentHeaderTextY, 9, 0xFF258695, True, 110, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Character"), $iStudentCharacterX, $iStudentHeaderTextY, 9, 0xFF258695, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
-    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, 0xFF258695, True, 42, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iStudentNameX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 110, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Character"), $iStudentCharacterX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 42, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
 
     Local $iStudentRows = RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
 
@@ -1819,7 +1819,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $fGrade = Number($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
         Local $sGradeText = ($bRevealed ? Student_FormatGrade($fGrade) & "/20" : "??/20")
         ; Note masquée : couleur du titre du tableau (pas d'indice rouge/vert).
-        Local $iGradeColor = ($bRevealed ? RenderOutGameUi_GetGradeColor($fGrade) : 0xFF258695)
+        Local $iGradeColor = ($bRevealed ? RenderOutGameUi_GetGradeColor($fGrade) : $COLOR_BRAND_TEAL)
         Local $iRowColor = (Mod($iStudent, 2) = 0 ? 0xFFEAEAFB : 0xFFDCDCF6)
         Local $iStudentTextY = $iTextY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H) / 2)
         Local $iCharacterTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sCharacter, 8, False)
@@ -1827,9 +1827,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $iHelpBoxX = $iStudentCharacterX + $iCharacterTextW + 3
         Local $iHelpBoxY = $iStudentTextY + 1
         RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iTextY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, $iRowColor)
-        RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, 0xFF258695, False, 112, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
-        RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, 0xFF258695, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
-        RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, 0xFF258695)
+        RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, 112, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, $COLOR_BRAND_TEAL)
         RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, 0xFFFFFFFF, True, $iHelpBoxSize, $iHelpBoxSize + 2)
         ; Icone "new" a droite de la pastille "?" : caractere inconnu (ligne non
         ; devoilee) dont le caractere n'a jamais ete rencontre en cours.
@@ -1859,9 +1859,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $bPsyAffordable = (Int($g_tScene[$SCENE_PROF_BUDGET]) >= $iPsyCost)
         Local $iStudentCountBarY = $iTextY + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP
         ; Budget insuffisant : barre grisée, non cliquable.
-        Local $iPsyBarColor = ($bPsyAffordable ? 0xFF085663 : 0xFF8A9499)
+        Local $iPsyBarColor = ($bPsyAffordable ? $COLOR_BRAND_TEAL_DARK : 0xFF8A9499)
         Local $iPsyLabelColor = ($bPsyAffordable ? 0xFFFFFFFF : 0xFFD8DDDE)
-        Local $iPsyCountColor = ($bPsyAffordable ? 0xFFEF6F32 : 0xFFD8DDDE)
+        Local $iPsyCountColor = ($bPsyAffordable ? $COLOR_BRAND_ORANGE : 0xFFD8DDDE)
         RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, $iPsyBarColor)
         Local $sPsyLabel = L10n_Get("OutUi_PsyFiles")
         Local $sPsyCount = String($iPsyCost)
@@ -1895,20 +1895,20 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iObjectiveBoxY = $iContentY + 5
     Local $iObjectiveTextY = $iObjectiveBoxY + 13
     RenderOutGameUi_FillRect($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, 0xFFE8E8E8)
-    RenderOutGameUi_DrawRect($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, 0xFF4E787A)
-    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iObjectivesX + 10, $iObjectiveTextY, 10, 0xFF258695, False, $iObjectivesW - 20, 16)
+    RenderOutGameUi_DrawRect($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, $COLOR_BRAND_TEAL_MUTED)
+    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iObjectivesX + 10, $iObjectiveTextY, 10, $COLOR_BRAND_TEAL, False, $iObjectivesW - 20, 16)
 
     Local $iRewardLineX = $iObjectivesX + 10
     Local $iRewardTextY = $iObjectiveBoxY + 32
     Local $iRewardIconY = $iRewardTextY + 2
     Local $sXpReward = String(Int($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD]))
     Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 9, True)
-    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iRewardLineX, $iRewardTextY, 9, 0xFFEF6F32, True, $iXpRewardW + 4, 14)
+    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iRewardLineX, $iRewardTextY, 9, $COLOR_BRAND_ORANGE, True, $iXpRewardW + 4, 14)
     $iRewardLineX += $iXpRewardW + 3
 
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iRewardLineX, $iRewardIconY, 1)
     $iRewardLineX += Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
-    RenderOutGameUi_DrawText($hGraphics, "(reste " & Mission_GetTotalCoursesPlayedForOffer($iOfferIndex) & " cours)", $iRewardLineX, $iRewardTextY, 8, 0xFF258695, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
+    RenderOutGameUi_DrawText($hGraphics, "(reste " & Mission_GetTotalCoursesPlayedForOffer($iOfferIndex) & " cours)", $iRewardLineX, $iRewardTextY, 8, $COLOR_BRAND_TEAL, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
 
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
     Local $iDifficultyY = $iContentY + 2
@@ -1917,7 +1917,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
             Render_GetAssetWidth($iDifficultyAsset), Render_GetAssetHeight($iDifficultyAsset))
 
     Local $iButtonY = $iContentY + 38
-    RenderOutGameUi_FillRect($hGraphics, $iActionX, $iButtonY, $iActionW, 28, 0xFF085663)
+    RenderOutGameUi_FillRect($hGraphics, $iActionX, $iButtonY, $iActionW, 28, $COLOR_BRAND_TEAL_DARK)
     Local $sButton = "Choisir cette mission"
     Local $iButtonTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sButton, 9, False)
     RenderOutGameUi_DrawText($hGraphics, $sButton, $iActionX + Int(($iActionW - $iButtonTextW) / 2), $iButtonY + 8, 9, 0xFFFFFFFF, False, $iButtonTextW + 8, 13)
@@ -2085,7 +2085,7 @@ EndFunc
 
 Func RenderOutGameUi_DrawBottomButtons($hGraphics)
     RenderOutGameUi_FillRect($hGraphics, 815, 398, 35, 24, 0xFFFFD35B)
-    RenderOutGameUi_DrawText($hGraphics, "Aide", 823, 405, 9, 0xFF258695, False, 28, 14)
+    RenderOutGameUi_DrawText($hGraphics, "Aide", 823, 405, 9, $COLOR_BRAND_TEAL, False, 28, 14)
 EndFunc
 
 ; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu.
@@ -2129,7 +2129,7 @@ Func RenderOutGameUi_DrawVolumeButton($hGraphics, $sLabel, $iVolume, $iRightX, $
     Local $iBtnW = $iPadX + $iTextW + $iTextIconGap + $iIconSize + $iPadX
     Local $iX = $iRightX - $iBtnW
 
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iBtnW, $iH, 0xFF085663)
+    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iBtnW, $iH, $COLOR_BRAND_TEAL_DARK)
     RenderOutGameUi_DrawText($hGraphics, $sLabel, $iX + $iPadX, $iY + Int(($iH - 14) / 2), _
             $iTextSize, 0xFFFFFFFF, False, $iTextW + 6, 14)
 

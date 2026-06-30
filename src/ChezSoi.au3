@@ -766,7 +766,7 @@ Func ChezSoi_DrawScrollBar($hGfx)
     EndIf
 
     RenderOutGameUi_FillRect($hGfx, $iTrackX, $iTrackY, $iTrackW, $iTrackH, 0x33258695)
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iThumbY, $iTrackW, $iThumbH, 0xFF258695)
+    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
 ; Molette : défile le contenu de l'écran Chez soi. Retourne True si consommé.
@@ -867,7 +867,7 @@ Func ChezSoi_DrawHomePanel($hGfx, $iX, $iY)
     Local $iPanelH = $GAME_VIEW_HEIGHT
     Local $iPanelY = $iY + 24
 
-    RenderOutGameUi_DrawRect($hGfx, $iX - 2, $iPanelY - 2, $iPanelW + 4, $iPanelH + 4, 0xFF4E787A)
+    RenderOutGameUi_DrawRect($hGfx, $iX - 2, $iPanelY - 2, $iPanelW + 4, $iPanelH + 4, $COLOR_BRAND_TEAL_MUTED)
     If $g_hChezSoiHomeBitmap <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hChezSoiHomeBitmap, $iX, $iPanelY, $iPanelW, $iPanelH)
     EndIf
@@ -887,8 +887,8 @@ Func ChezSoi_DrawTabs($hGfx, $iX, $iY, $iW)
     For $i = 0 To 1
         Local $iTabX = $iX + ($i * ($iTabW + $iGap))
         Local $bActive = ($g_iChezSoiTab = $i)
-        Local $iBg = ($bActive ? 0xFF085663 : 0xFFB9C7C9)
-        Local $iFg = ($bActive ? 0xFFFFFFFF : 0xFF4E787A)
+        Local $iBg = ($bActive ? $COLOR_BRAND_TEAL_DARK : 0xFFB9C7C9)
+        Local $iFg = ($bActive ? 0xFFFFFFFF : $COLOR_BRAND_TEAL_MUTED)
         RenderOutGameUi_FillRect($hGfx, $iTabX, $iY, $iTabW, $iTabH, $iBg)
         Local $iTw = RenderOutGameUi_MeasureTextWidth($hGfx, $aLabels[$i], 10, True)
         RenderOutGameUi_DrawText($hGfx, $aLabels[$i], $iTabX + Int(($iTabW - $iTw) / 2), $iY + 8, 10, $iFg, True, $iTw + 8, 16)

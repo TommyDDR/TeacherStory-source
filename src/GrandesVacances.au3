@@ -16,11 +16,11 @@
 ; de clé (sélection + signature de déblocages), sinon on re-blitte simplement.
 
 ; Couleurs (alignées sur SkillChoice / onglets Chez soi).
-Global Const $GV_TITLE_COLOR = 0xFFEF6F32
-Global Const $GV_HEADING_COLOR = 0xFFEF6F32
-Global Const $GV_TEXT_COLOR = 0xFF258695
-Global Const $GV_PANEL_BORDER_COLOR = 0xFF4E787A
-Global Const $GV_BTN_ACTIVE_BG = 0xFF085663
+Global Const $GV_TITLE_COLOR = $COLOR_BRAND_ORANGE
+Global Const $GV_HEADING_COLOR = $COLOR_BRAND_ORANGE
+Global Const $GV_TEXT_COLOR = $COLOR_BRAND_TEAL
+Global Const $GV_PANEL_BORDER_COLOR = $COLOR_BRAND_TEAL_MUTED
+Global Const $GV_BTN_ACTIVE_BG = $COLOR_BRAND_TEAL_DARK
 Global Const $GV_BTN_ACTIVE_TEXT = 0xFFFFFFFF
 Global Const $GV_BTN_DISABLED_BG = 0xFFB9C7C9
 Global Const $GV_BTN_DISABLED_TEXT = 0xFF7E9395

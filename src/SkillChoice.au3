@@ -10,10 +10,10 @@
 Global Const $SKILL_CHOICE_TYPE_ACTIVE = "active"
 Global Const $SKILL_CHOICE_TYPE_PASSIVE = "passive"
 
-Global Const $SKILL_CHOICE_TITLE_COLOR = 0xFFEF6F32
-Global Const $SKILL_CHOICE_TEXT_COLOR = 0xFF258695
+Global Const $SKILL_CHOICE_TITLE_COLOR = $COLOR_BRAND_ORANGE
+Global Const $SKILL_CHOICE_TEXT_COLOR = $COLOR_BRAND_TEAL
 Global Const $SKILL_CHOICE_ROW_HOVER_BG_COLOR = 0xFFFCE0C4
-Global Const $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR = 0xFFEF6F32
+Global Const $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR = $COLOR_BRAND_ORANGE
 Global Const $SKILL_CHOICE_ROW_H = 56
 Global Const $SKILL_CHOICE_ROW_GAP = 10
 Global Const $SKILL_CHOICE_GRID_PANEL_BG_COLOR = 0xFFF3CFD4
@@ -706,7 +706,7 @@ Func SkillChoice_DrawScrollBar($hGraphics)
     EndIf
 
     RenderOutGameUi_FillRect($hGraphics, $iTrackX, 0, $iTrackW, $iTrackH, 0x33258695)
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, 0xFF258695)
+    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
 Func SkillChoice_Draw($hGraphics)

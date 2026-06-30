@@ -31,6 +31,14 @@ Global Const $GAME_BASE_HEIGHT = 630
 ; Cale pour degager le plus grand element du bandeau (logo 162px de haut).
 Global Const $OUT_UI_TOPBAR_RESERVED_H = 124
 Global Const $BG_COLOR = 0xFFA4B5C0
+; Palette de theme de l'UI hors-jeu (issue #490). Ces couleurs de marque etaient
+; dupliquees inline ET sous plusieurs noms par module ($GV_TEXT_COLOR,
+; $MISSION_END_TEXT_COLOR, $OUT_UI_TEXT_BLUE_COLOR... = le meme teal). Source
+; unique ici ; les constantes de module referencent desormais ces valeurs.
+Global Const $COLOR_BRAND_TEAL = 0xFF258695        ; teal principal (textes, jauges, fills)
+Global Const $COLOR_BRAND_TEAL_DARK = 0xFF085663   ; teal fonce (fonds de boutons)
+Global Const $COLOR_BRAND_TEAL_MUTED = 0xFF4E787A  ; teal grise (bordures de panneaux)
+Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
 Global Const $FONT_MEDIUM = 2
