@@ -977,6 +977,9 @@ Global $g_iTableCacheCount = -1
 Global $g_bTableCacheDirty = True
 Global $g_hHudBitmap = 0
 Global $g_hHudGraphics = 0
+; Registre des disposers de caches GDI+ (issue #489) : liste de noms de fonctions
+; Dispose a appeler au shutdown. Voir Render_RegisterDisposer / Render_RunDisposers.
+Global $g_aDisposers[0]
 Global $g_sHudCacheKey = ""
 ; Cache mono-entree du titre de ciblage (US #437) : le bitmap du titre borde ne
 ; depend que du skill selectionne ; on le construit une fois et on le re-blit a
@@ -9185,42 +9188,74 @@ Func Game_SyncFrame($hFrameTimer)
     EndIf
 EndFunc
 
+; === Registre de disposers GDI+ (issue #489) ================================
+; Decouple Game_Shutdown de la liste des liberations de caches. Regle de codage :
+; tout NOUVEAU cache GDI+ appelle Render_RegisterDisposer("<sa fonction Dispose>")
+; dans sa fonction de creation -> il sera libere au shutdown sans jamais toucher
+; Game_Shutdown. Les disposers "moteur" historiques restent listes en bloc dans
+; Render_RegisterEngineDisposers (migration sans risque). Tous les disposers sont
+; idempotents (gardent leur If <> 0) et independants de l'ordre.
+Func Render_RegisterDisposer($sDisposeFunc)
+    For $i = 0 To UBound($g_aDisposers) - 1
+        If $g_aDisposers[$i] = $sDisposeFunc Then
+            Return ; deja enregistre (cache recree) : dedup
+        EndIf
+    Next
+    ReDim $g_aDisposers[UBound($g_aDisposers) + 1]
+    $g_aDisposers[UBound($g_aDisposers) - 1] = $sDisposeFunc
+EndFunc
+
+Func Render_RunDisposers()
+    For $i = 0 To UBound($g_aDisposers) - 1
+        Call($g_aDisposers[$i])
+    Next
+    ReDim $g_aDisposers[0]
+EndFunc
+
+Func Render_RegisterEngineDisposers()
+    Render_RegisterDisposer("Student_DisposeTintLayers")
+    Render_RegisterDisposer("Student_DisposeCompositeCache")
+    Render_RegisterDisposer("Student_DisposeBarsCache")
+    Render_RegisterDisposer("Render_DisposeTableGroupCaches")
+    Render_RegisterDisposer("Render_DisposeHudCache")
+    Render_RegisterDisposer("Render_DisposeTargetingTitleCache")
+    Render_RegisterDisposer("SkillsUi_DisposePopupCache")
+    Render_RegisterDisposer("ValeurTableau_DisposeHoverNameCache")
+    Render_RegisterDisposer("ChezSoi_DisposePageCache")
+    Render_RegisterDisposer("Render_DisposeHoverCardCache")
+    Render_RegisterDisposer("Render_DisposeDetailOverlayCache")
+    Render_RegisterDisposer("Render_DisposeGameViewTarget")
+    Render_RegisterDisposer("RenderOutGameUi_DisposeCache")
+    Render_RegisterDisposer("AssistantComposit_Dispose")
+    Render_RegisterDisposer("Render_DisposeHudEffectCaches")
+    Render_RegisterDisposer("Render_DisposeTeacherGlowCache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanOtherCorridor1Cache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanOtherBackCache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanOtherCorridor2Cache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanRoom1Cache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanRoom2Cache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanRoom3Cache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanRoom4Cache")
+    Render_RegisterDisposer("Render_DisposeRoomPlanOutsideCache")
+    Render_RegisterDisposer("Render_DisposeActiveRoomMaskedWallCache")
+    Render_RegisterDisposer("Render_DisposeRoomChronoTextCache")
+    Render_RegisterDisposer("Render_ReleaseAlphaProc")
+    Render_RegisterDisposer("Render_ReleaseGlowApplyProc")
+    Render_RegisterDisposer("Render_ReleaseMemsetProc")
+    Render_RegisterDisposer("Render_ReleaseBitmapTintProc")
+    Render_RegisterDisposer("Render_ReleaseBitmapGrayscaleProc")
+    Render_RegisterDisposer("Render_DisposeBitmapFont")
+EndFunc
+
 Func Game_Shutdown()
     Sound_Shutdown()
     Save_SaveGame()
     Save_Shutdown()
-    Student_DisposeTintLayers()
-    Student_DisposeCompositeCache()
-    Student_DisposeBarsCache()
-    Render_DisposeTableGroupCaches()
-    Render_DisposeHudCache()
-    Render_DisposeTargetingTitleCache()
-    SkillsUi_DisposePopupCache()
-    ValeurTableau_DisposeHoverNameCache()
-    ChezSoi_DisposePageCache()
-    Render_DisposeHoverCardCache()
-    Render_DisposeDetailOverlayCache()
-    Render_DisposeGameViewTarget()
-    RenderOutGameUi_DisposeCache()
-    AssistantComposit_Dispose()
-    Render_DisposeHudEffectCaches()
-    Render_DisposeTeacherGlowCache()
-    Render_DisposeRoomPlanOtherCorridor1Cache()
-    Render_DisposeRoomPlanOtherBackCache()
-    Render_DisposeRoomPlanOtherCorridor2Cache()
-    Render_DisposeRoomPlanRoom1Cache()
-    Render_DisposeRoomPlanRoom2Cache()
-    Render_DisposeRoomPlanRoom3Cache()
-    Render_DisposeRoomPlanRoom4Cache()
-    Render_DisposeRoomPlanOutsideCache()
-    Render_DisposeActiveRoomMaskedWallCache()
-    Render_DisposeRoomChronoTextCache()
-    Render_ReleaseAlphaProc()
-    Render_ReleaseGlowApplyProc()
-    Render_ReleaseMemsetProc()
-    Render_ReleaseBitmapTintProc()
-    Render_ReleaseBitmapGrayscaleProc()
-    Render_DisposeBitmapFont()
+    ; Liberation des caches GDI+ via le registre de disposers (issue #489) :
+    ; remplace l'enumeration manuelle, source d'oublis. On (re)enregistre les
+    ; disposers moteur juste avant : idempotent et independant de l'ordre d'init.
+    Render_RegisterEngineDisposers()
+    Render_RunDisposers()
 
     For $i = 0 To UBound($g_aFonts) - 1
         If $g_aFonts[$i] <> 0 Then
