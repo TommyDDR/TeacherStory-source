@@ -117,6 +117,7 @@ Func StaffRoom_SelectAssistantSlot($iSlotIndex)
     $g_iStaffRoomSelectedAssistant = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
     AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
     AssistantComposit_ShowInvocation($g_iStaffRoomSelectedAssistant)
+    AssistantInvocation_StartPhoneCall($g_iStaffRoomSelectedAssistant)
     Render_InvalidateAllCaches()
     Return True
 EndFunc

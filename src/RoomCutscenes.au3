@@ -728,6 +728,130 @@ Func StaffRoom_StartFileSay($sSayKey)
     Return True
 EndFunc
 
+; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
+; James joue l'anim PHONE : compose (frames 0..2), fait sonner en bouclant la
+; plage 3-4 six fois (un "Bip" a la tete a chaque entree dans la frame 3), puis
+; se fige sur la frame 5 ou il prononce sa replique HelperCall_* (decoupee sur
+; "|" : plusieurs dialogues enchaines, duree = nb_mots/3 s, min 1 s), avant de
+; raccrocher (anim HANGUP) et de revenir debout. Le composit et le texte
+; "Invocation : [nom] !" restent joues en parallele. Ignoree si une cutscene
+; tourne deja ou hors salle des profs / home.
+Global Const $ASSIST_PHONE_FRAME_MS = 130
+; Frames 3-4 (sonnerie) : defilement x2 plus rapide que le reste de l'anim.
+Global Const $ASSIST_PHONE_DIAL_FRAME_MS = 60
+Global Const $ASSIST_PHONE_DIAL_START = 3
+Global Const $ASSIST_PHONE_DIAL_END = 4
+Global Const $ASSIST_PHONE_DIAL_LOOPS = 6
+Global Const $ASSIST_PHONE_TALK_FRAME = 5
+Global Const $ASSIST_PHONE_BIP_SFX = "assets/sounds/sfx/95__SFX_bip02.wav"
+
+; Cle de replique "HelperCall_*" (bulle telephone) selon le roster invoque.
+; Renvoie "" si le roster est inconnu.
+Func AssistantInvocation_GetHelperCallKey($iRoster)
+    Switch $iRoster
+        Case $COURSE_ASSISTANT_DWAYNE
+            Return "HelperCall_Supervisor"
+        Case $COURSE_ASSISTANT_EDDY
+            Return "HelperCall_Eddy"
+        Case $COURSE_ASSISTANT_MUZOT
+            Return "HelperCall_Director"
+        Case $COURSE_ASSISTANT_NUKE
+            Return "HelperCall_Duke"
+        Case $COURSE_ASSISTANT_PEGGY
+            Return "HelperCall_Peggy"
+        Case $COURSE_ASSISTANT_SHERLOCK
+            Return "HelperCall_Inspector"
+        Case $COURSE_ASSISTANT_TIPPEX
+            Return "HelperCall_Dog"
+        Case $COURSE_ASSISTANT_TIZOC
+            Return "HelperCall_Tizoc"
+    EndSwitch
+    Return ""
+EndFunc
+
+Func AssistantInvocation_StartPhoneCall($iRoster)
+    If TeacherCutscene_IsActive() Then
+        Return False
+    EndIf
+    If Not Scene_IsRestRoom() Then
+        Return False
+    EndIf
+
+    Local $sKey = AssistantInvocation_GetHelperCallKey($iRoster)
+    If $sKey = "" Then
+        Return False
+    EndIf
+    Local $sLine = L10n_Get($sKey)
+    If $sLine = "" Then
+        Return False
+    EndIf
+
+    ; Une replique peut contenir plusieurs dialogues separes par "|" : chacun
+    ; est enchaine, avec une duree fonction du nombre de mots (min 1 s).
+    Local $aSegments = StringSplit($sLine, "|", 2) ; 2 = pas de compteur en [0]
+    Local $iSegCount = UBound($aSegments)
+    Local $sBip = L10n_Get("PhoneDialNoise")
+
+    ; 3 steps d'anim (compose / sonne / parle) + un SAY par segment + raccroche
+    ; + retour debout + END.
+    Local $iRows = 3 + $iSegCount + 3
+    Local $aSteps[$iRows][$TCS_COLS]
+    Local $iR = 0
+
+    ; 1) Composition : frames 0..2 de l'anim PHONE (synchrone).
+    $aSteps[$iR][0] = $TCS_ANIM_RANGE
+    $aSteps[$iR][1] = $JAMES_ANIM_PHONE
+    $aSteps[$iR][2] = 0
+    $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_START - 1
+    $aSteps[$iR][4] = $ASSIST_PHONE_FRAME_MS
+    $aSteps[$iR][5] = $TCS_ANIM_RANGE_FORWARD
+    $iR += 1
+
+    ; 2) Sonnerie : plage 3-4 bouclee 6 fois, "Bip" + SFX au debut de chaque boucle.
+    $aSteps[$iR][0] = $TCS_ANIM_LOOP
+    $aSteps[$iR][1] = $JAMES_ANIM_PHONE
+    $aSteps[$iR][2] = $ASSIST_PHONE_DIAL_START
+    $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_END
+    $aSteps[$iR][4] = $ASSIST_PHONE_DIAL_FRAME_MS
+    $aSteps[$iR][5] = $ASSIST_PHONE_DIAL_LOOPS
+    $aSteps[$iR][6] = $sBip
+    $aSteps[$iR][7] = $ASSIST_PHONE_BIP_SFX
+    $iR += 1
+
+    ; 3) James parle : fige sur la frame 5 (anim jouee une fois depuis la frame 5).
+    $aSteps[$iR][0] = $TCS_ANIM_ONCE
+    $aSteps[$iR][1] = $JAMES_ANIM_PHONE
+    $aSteps[$iR][2] = $ASSIST_PHONE_TALK_FRAME
+    $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
+    $iR += 1
+
+    ; 4) Un dialogue synchrone par segment (James reste fige sur la frame 5).
+    For $i = 0 To $iSegCount - 1
+        Local $sSeg = StringStripWS($aSegments[$i], 3) ; 3 = trim gauche + droite
+        $aSteps[$iR][0] = $TCS_SAY
+        $aSteps[$iR][1] = $sSeg
+        $aSteps[$iR][2] = TeacherCutscene_SayDurationMs($sSeg)
+        $iR += 1
+    Next
+
+    ; 5) Raccrochage : anim HANGUP jouee une fois.
+    $aSteps[$iR][0] = $TCS_ANIM_ONCE
+    $aSteps[$iR][1] = $JAMES_ANIM_HANGUP
+    $aSteps[$iR][2] = 0
+    $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
+    $iR += 1
+
+    ; 6) Retour a la posture debout, face.
+    $aSteps[$iR][0] = $TCS_ANIM
+    $aSteps[$iR][1] = $JAMES_ANIM_STAND_FACE
+    $iR += 1
+
+    $aSteps[$iR][0] = $TCS_END
+
+    TeacherCutscene_Start($aSteps)
+    Return True
+EndFunc
+
 ; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
 ; ment locales a la fonction pour etre retouchees facilement.
 Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)

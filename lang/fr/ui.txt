@@ -347,6 +347,9 @@ CustUnlock_bathWallExt_1=Nouveaux murs disponibles ! Vous pouvez habiller le mur
 T_LetsGo=Allons-y.
 T_SickLeaveGetUp=Mais qu'est-ce qui m'arrive ? Je suis James Norray !
 
+# --- Invocation assistant : onomatopee de numerotation telephonique (issue #547) ---
+PhoneDialNoise=Bip
+
 # --- HUD : ligne d'achat de la popup d'objet (sans icone budget) ---
 BuyItemLine=Achat: ::n:: pour ::cost::
 

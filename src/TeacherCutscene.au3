@@ -44,7 +44,8 @@ Global Enum _
         $TCS_OVERLAY, _
         $TCS_TAP_TEXT, _
         $TCS_SOUND, _
-        $TCS_ANIM_RANGE
+        $TCS_ANIM_RANGE, _
+        $TCS_ANIM_LOOP
 
 ; Modes de lecture du step $TCS_ANIM_RANGE (col 5) :
 ;   FORWARD = joue start_frame -> end_frame une fois puis fige sur end_frame
@@ -196,6 +197,13 @@ Global $g_iTeacherCutsceneSpriteOverrideOffsetY = 0
 ; courant pendant le saut) et TCS_ANIM_ONCE (pilote le frame manuellement).
 Global $g_bTeacherCutsceneAnimFrozen = False
 
+; Frame joue a l'iteration precedente d'un step $TCS_ANIM_LOOP : sert a ne semer
+; le tap-text (ex. "Bip") qu'une seule fois par ENTREE dans la frame declencheuse.
+Global $g_iTeacherCutsceneAnimLoopPrevFrame = -1
+; Nombre de tap-texts deja semes par le step $TCS_ANIM_LOOP courant : sert au
+; decalage horizontal cyclique (n%3)*5px pour eviter la superposition parfaite.
+Global $g_iTeacherCutsceneAnimLoopTapCount = 0
+
 ; Etat du saut parabolique (TCS_JUMP_NODE) en cours : depart, cible (node
 ; resolu en coord monde), duree et hauteur d'arc.
 Global $g_iTeacherCutsceneJumpStartX = 0
@@ -287,6 +295,8 @@ Func TeacherCutscene_Stop()
     $g_iTeacherCutsceneSpriteOverrideOffsetX = 0
     $g_iTeacherCutsceneSpriteOverrideOffsetY = 0
     $g_bTeacherCutsceneAnimFrozen = False
+    $g_iTeacherCutsceneAnimLoopPrevFrame = -1
+    $g_iTeacherCutsceneAnimLoopTapCount = 0
     $g_iTeacherCutsceneJumpDurationMs = 0
     $g_hTeacherCutsceneJumpTimer = 0
     $g_iTeacherCutsceneBehindAsset = 0
@@ -540,6 +550,21 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][7]) <> 0)
             $g_iTeacherCutsceneAnimFrameMs = 0
             $g_bTeacherCutsceneAnimFrozen = True
+
+        Case $TCS_ANIM_LOOP
+            ; Joue la sous-plage [start_frame, end_frame] en boucle un nombre
+            ; FIXE de fois (col5), puis avance. Au DEBUT de chaque iteration
+            ; (entree dans start_frame) : seme un tap-text (col6, ex. "Bip") a la
+            ; tete de James et joue un SFX (col7). Frame pilote manuellement dans
+            ; TickStep (frozen).
+            ; col1 = anim, col2 = start_frame, col3 = end_frame, col4 = frame_ms,
+            ; col5 = nb_boucles, col6 = tap_text ("" = aucun), col7 = sfx ("" = aucun).
+            Teacher_SetAnimation(Int($g_aTeacherCutsceneSteps[$iIdx][1]))
+            $g_tScene[$SCENE_PROF_FRAME] = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_iTeacherCutsceneAnimFrameMs = 0
+            $g_bTeacherCutsceneAnimFrozen = True
+            $g_iTeacherCutsceneAnimLoopPrevFrame = -1
+            $g_iTeacherCutsceneAnimLoopTapCount = 0
 
         Case $TCS_JUMP_NODE
             ; Saut parabolique : deplace James de sa position actuelle vers un
@@ -927,6 +952,44 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
                     Return False
             EndSwitch
 
+        Case $TCS_ANIM_LOOP
+            Local $iLoopStart = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            Local $iLoopEnd = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            Local $iLoopFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][4])
+            If $iLoopFrameMs <= 0 Then $iLoopFrameMs = 120
+            Local $iLoopCount = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+            If $iLoopCount < 1 Then $iLoopCount = 1
+            Local $sLoopTap = String($g_aTeacherCutsceneSteps[$iIdx][6])
+            Local $sLoopSfx = String($g_aTeacherCutsceneSteps[$iIdx][7])
+            Local $iLoopLen = $iLoopEnd - $iLoopStart
+            If $iLoopLen < 0 Then $iLoopLen = 0
+            $iLoopLen += 1
+            Local $iLoopElapsed = Int(TimerDiff($g_hTeacherCutsceneStepTimer) / $iLoopFrameMs)
+            ; Fin apres nb_boucles iterations completes de la plage.
+            If $iLoopElapsed >= $iLoopCount * $iLoopLen Then
+                $g_tScene[$SCENE_PROF_FRAME] = $iLoopEnd
+                $g_iTeacherCutsceneAnimLoopPrevFrame = -1
+                Return True
+            EndIf
+            Local $iLoopFrame = $iLoopStart + Mod($iLoopElapsed, $iLoopLen)
+            ; Au DEBUT de chaque iteration (entree dans start_frame) : tap-text + SFX.
+            If $iLoopFrame = $iLoopStart And $iLoopFrame <> $g_iTeacherCutsceneAnimLoopPrevFrame Then
+                If $sLoopTap <> "" Then
+                    Local $iLoopTapX = 0, $iLoopTapY = 0
+                    If TeacherCutscene_GetAnchorScreenPoint($TCS_BURST_ANCHOR_HEAD, $iLoopTapX, $iLoopTapY) Then
+                        ; Decalage horizontal cyclique (n%3)*5px : plusieurs tap-texts
+                        ; peuvent coexister (rythme rapide) sans se superposer parfaitement.
+                        $iLoopTapX += Render_ScaledOffset(Mod($g_iTeacherCutsceneAnimLoopTapCount, 3) * 5)
+                        Teacher_SpawnTapText($iLoopTapX, $iLoopTapY, $sLoopTap, 0xFFFFFF)
+                        $g_iTeacherCutsceneAnimLoopTapCount += 1
+                    EndIf
+                EndIf
+                If $sLoopSfx <> "" Then Sound_PlaySfx($sLoopSfx)
+            EndIf
+            $g_tScene[$SCENE_PROF_FRAME] = $iLoopFrame
+            $g_iTeacherCutsceneAnimLoopPrevFrame = $iLoopFrame
+            Return False
+
         Case $TCS_SAY
             Local $bAsync = (Int($g_aTeacherCutsceneSteps[$iIdx][3]) <> 0)
             If $bAsync Then
@@ -1068,6 +1131,18 @@ Func TeacherCutscene_InvokeResolver($iIdx)
         Return $aEmpty
     EndIf
     Return $vResult
+EndFunc
+
+; Duree d'affichage (ms) d'un segment de dialogue selon sa longueur :
+; (nombre de mots / 3) secondes, avec un minimum de 1 seconde. Utilise pour
+; les repliques contenant "|" (plusieurs dialogues enchaines, cf issue #547).
+Func TeacherCutscene_SayDurationMs($sText)
+    Local $aWords = StringRegExp($sText, "\S+", 3)
+    Local $iWords = 0
+    If IsArray($aWords) Then $iWords = UBound($aWords)
+    Local $iMs = Int(Round(($iWords / 3.0) * 1000))
+    If $iMs < 1000 Then $iMs = 1000
+    Return $iMs
 EndFunc
 
 ; Remplit toute la zone logique (game view + HUD) d'un calque de couleur

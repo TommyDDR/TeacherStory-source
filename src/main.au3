@@ -112,8 +112,8 @@ Global Enum _
         $STUDENT_SEX_MALE = 0, _
         $STUDENT_SEX_FEMALE
 Global $g_aJamesFrameCounts = [ 4, 2, 1, 4, 2, 5, 6, 2, 1, 2, _
-                                3, 3, 3, 4, 6, 3, 8, 4, 5, 10, _
-                                2, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
+                                3, 3, 3, 4, 6, 3, 8, 4, 5, 6, _
+                                6, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
                                 1, 3, 3, 1, 2, 2, 5, 6, 10]
 Global Const $JAMES_GLOW_RING_COUNT = 5
 Global Const $JAMES_GLOW_PADDING = 5
