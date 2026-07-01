@@ -278,9 +278,9 @@ Func AssistantComposit_DrawInvocation($hGraphics)
     Local $fAlpha = 1.0
 
     If $iElapsed < $ASSIST_INVOC_RISE_MS Then
-        ; Phase 1 : montee ease-in (acceleration) jusqu'a Y=280.
+        ; Phase 1 : montee ease-out (deceleration) jusqu'a Y=280.
         Local $fT = $iElapsed / $ASSIST_INVOC_RISE_MS
-        Local $fEase = $fT * $fT
+        Local $fEase = 1.0 - (1.0 - $fT) * (1.0 - $fT)
         $fY = $iStartY + $fEase * ($ASSIST_INVOC_TARGET_Y - $iStartY)
     ElseIf $iElapsed < $ASSIST_INVOC_RISE_MS + $ASSIST_INVOC_HOLD_MS Then
         ; Phase 2 : arret a Y=280.

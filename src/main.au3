@@ -1231,6 +1231,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
 #include "ReplayText.au3"
+#include "TurnAnnounce.au3"
 #include "RenderTeacher.au3"
 #include "RenderStudents.au3"
 #include "StudentGraphicsCache.au3"

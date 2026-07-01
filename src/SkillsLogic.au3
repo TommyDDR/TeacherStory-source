@@ -41,6 +41,10 @@ Global $g_iProfSkillTempBonus = 0
 ; Tirage de la main bloque tant que la cinematique d'arrivee en classe joue : la
 ; main n'est tiree (et animee en roulette) qu'a la fin de l'entree (issue #325).
 Global $g_bSkillsRollPendingArrival = False
+; Vrai pour le seul tirage d'entree en classe (tour 1) : ce tirage n'est pas une
+; vraie transition de tour (le marqueur est deja aligne), on force malgre tout
+; l'annonce "Tour X" (#535). Consomme par Skills_RollTurnHand.
+Global $g_bSkillsArrivalRoll = False
 Global Const $SKILLS_DEBUG_RANDOM_HAND_PAGE_SIZE = 10
 Global $g_bSkillsDebugRandomHandEnabled = False
 Global $g_iSkillsDebugRandomHandPage = 0
@@ -225,6 +229,7 @@ EndFunc
 ; sont declenches juste apres par l'appelant via Skills_RollTurnHand).
 Func Skills_EndArrivalRollDefer()
     $g_bSkillsRollPendingArrival = False
+    $g_bSkillsArrivalRoll = True
 EndFunc
 
 Func Skills_RollTurnHand()
@@ -245,6 +250,11 @@ Func Skills_RollTurnHand()
     ; reroll de la main du tour courant : sert a n'armer l'alerte de fin de cours
     ; qu'une seule fois, au vrai passage au tour concerne (pas sur un reroll).
     Local $bNewTurnRoll = ($g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED])
+
+    ; Tirage d'entree en classe (tour 1) : consomme le signal. Ce tirage n'est pas
+    ; une transition de tour (marqueur deja aligne) mais doit annoncer "Tour X".
+    Local $bArrivalRoll = $g_bSkillsArrivalRoll
+    $g_bSkillsArrivalRoll = False
 
     ; Le bonus du « + » (Plus de choix) ne vaut que pour le tour ecoule : on le
     ; remet a zero ici, au tirage de la nouvelle main (et non au changement de
@@ -291,6 +301,13 @@ Func Skills_RollTurnHand()
     ; seule fois (au vrai passage au tour, pas sur un reroll) et seulement en classe.
     If $bNewTurnRoll And Scene_IsSchool() And Mission_GetRemainingRounds() = $TURN_END_WARNING_TRIGGER_TURNS Then
         TurnEndWarning_Trigger($TURN_END_WARNING_TRIGGER_TURNS)
+    EndIf
+
+    ; Annonce "Tour X" (#535) : a chaque vrai passage de tour et au tirage d'entree
+    ; en classe (tour 1), texte flottant sur le modele de l'invocation d'assistant.
+    ; Numero = tours ecoules + 1. Pas sur un simple reroll de la main du tour.
+    If ($bNewTurnRoll Or $bArrivalRoll) And Scene_IsSchool() Then
+        TurnAnnounce_Trigger($g_tScene[$SCENE_TURN_ELAPSED] + 1)
     EndIf
 
     ; Animation de roulette sur la main fraichement tiree (no-op hors ecole).
