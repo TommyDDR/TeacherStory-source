@@ -50,6 +50,7 @@ Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu clair)
 Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)
 Global Const $COLOR_FLOAT_YELLOW = 0xFFFFF0A6       ; feedback (jaune)
+Global Const $COLOR_SMOKE_TINT_RGB = 0xCBD5E3       ; teinte de base des nuages de fumee (pyjama)
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
 Global Const $FONT_MEDIUM = 2
@@ -128,6 +129,21 @@ Global Const $JAMES_PILL_END_OFFSET_Y = 18
 Global Const $JAMES_PILL_ARC_HEIGHT = 20
 Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
 Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
+; Transition en pyjama a la maison (issue #539) : apres une action, James joue
+; JAMES_ANIM_RAMASSE puis apparait en pyjama pendant qu'un nuage de fumee (teinte
+; $COLOR_SMOKE_TINT_RGB) se dissipe.
+Global Const $JAMES_PYJAMA_RAMASSE_FRAME_MS = 150     ; cadence de l'anim RAMASSE (jouee une fois)
+Global Const $JAMES_PYJAMA_SMOKE_COUNT = 5            ; nombre de nuages de fumee
+Global Const $JAMES_PYJAMA_SMOKE_SPAWN_RADIUS = 10    ; dispersion initiale autour du centre (+/- px design)
+Global Const $JAMES_PYJAMA_SMOKE_SPEED_MIN = 6        ; vitesse d'ecartement min (px/s design)
+Global Const $JAMES_PYJAMA_SMOKE_SPEED_MAX = 15       ; vitesse d'ecartement max (px/s design)
+Global Const $JAMES_PYJAMA_SMOKE_LIFE_MIN_MS = 1500   ; duree de vie min d'un nuage
+Global Const $JAMES_PYJAMA_SMOKE_LIFE_MAX_MS = 2000   ; duree de vie max d'un nuage
+Global Const $JAMES_PYJAMA_SMOKE_FADE_OUT_MS = 500    ; fondu de sortie sur les dernieres ms de vie
+Global Const $JAMES_PYJAMA_SMOKE_SIZE = 7             ; rayon de base d'un nuage (px design)
+Global Const $JAMES_PYJAMA_SMOKE_COLOR_VARIATION = 14 ; amplitude de variation par canal RGB
+Global Const $JAMES_PYJAMA_SMOKE_TEXTURE_COUNT = 4    ; nb de textures de fumee pre-cuites (variantes)
+Global Const $JAMES_PYJAMA_SMOKE_TEXTURE_SIZE = 64    ; taille source (px) d'une texture de fumee
 Global Const $TEACHER_REST_HEAL_AMOUNT = 4
 ; Valeurs de base modifiées par les skills passifs (issue #241).
 Global Const $TEACHER_BASE_SELF_CONTROL_MAX = 30
@@ -203,7 +219,8 @@ Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Enum _
         $PARTICLE_TYPE_BURST = 0, _
-        $PARTICLE_TYPE_DRINK
+        $PARTICLE_TYPE_DRINK, _
+        $PARTICLE_TYPE_SMOKE
 Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_RENDER_X = 78
@@ -964,6 +981,9 @@ Global $g_aTeacherHpChanges[0][13]
 Global $g_aTeacherTapTexts[0][9]
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
+; Textures de nuage de fumee (transition pyjama, issue #539) pre-cuites une fois
+; (bords irreguliers) puis simplement blittees par particule -> faible cout/frame.
+Global $g_ahSmokePuffBitmaps[0]
 Global $g_aStudentsBeatenLastCourse[0]
 ; File d'application differee des bonus de note "correction des copies" : chaque
 ; note monte (et joue le SFX levelUp) quand le prenom correspondant apparait.

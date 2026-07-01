@@ -97,6 +97,20 @@ Func Teacher_GetHeadAnchorScreenPoint(ByRef $iX, ByRef $iY)
     Return True
 EndFunc
 
+; Point d'ancrage au centre du corps de James (pour les effets qui l'enveloppent,
+; ex. le nuage de fumee de la transition pyjama, issue #539).
+Func Teacher_GetBodyCenterScreenPoint(ByRef $iX, ByRef $iY)
+    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
+    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
+    Local $iDstX = 0
+    Local $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
+
+    $iX = $iDstX + Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
+    $iY = $iDstY + Int(Render_ScaledSize($JAMES_FRAME_HEIGHT) / 2)
+    Return True
+EndFunc
+
 Func Render_DrawTeacherHpChanges()
     If UBound($g_aTeacherHpChanges) = 0 Then
         Return

@@ -220,9 +220,10 @@ Func Room_OnRestEnd()
     ; Teacher_StopSpecialAnimation reset l'anim a RELAX puisque prof_resting
     ; est arme.
     Teacher_StopSpecialAnimation()
-    ; Chez soi : une fois l'action terminee, James passe en pyjama pour ses
-    ; deplacements libres (le flag s'arme a la fin de l'action, pas a son debut).
-    If Scene_IsHome() Then $g_bHomePyjama = True
+    ; Chez soi : une fois l'action terminee, James "passe en pyjama" via une breve
+    ; transition (anim RAMASSE + nuage de fumee) qui arme home_pyjama a la fin de
+    ; l'animation, et non plus a son debut (issue #539).
+    If Scene_IsHome() Then Home_StartPyjamaTransition()
 EndFunc
 
 ; Applique l'effet de REST : variante normale (heal fixe) ou arret maladie
@@ -299,8 +300,6 @@ EndFunc
 Func Room_OnCorrectEnd()
     Scene_AdjustTurnElapsed(1)
     Teacher_StopSpecialAnimation()
-    ; Chez soi : James passe en pyjama apres l'action (cf. Room_OnRestEnd).
-    If Scene_IsHome() Then $g_bHomePyjama = True
     ; On reste dans la piece apres l'action : il faut liberer la phase d'action
     ; (laissee a MOVE_TO_EXIT par la cinematique), sinon Hud_AreInteractionsLocked
     ; garde tout le HUD verrouille et le choix d'assistant devient impossible
@@ -314,8 +313,12 @@ Func Room_OnCorrectEnd()
     ; Objectif de mission valide grace a la correction des copies (issue #271) :
     ; on bascule directement sur le recapitulatif de fin de mission, sans attendre
     ; la fin d'un cours. Vrai en home comme en salle des profs (cutscene commune).
+    ; Sinon, chez soi, James enchaine la transition en pyjama (issue #539) : on ne
+    ; la declenche pas quand on part au recap, qui quitte la scene home.
     If Mission_HasActive() And Mission_IsObjectiveReached() Then
         MissionEnd_TriggerObjectiveValidatedFromHub()
+    ElseIf Scene_IsHome() Then
+        Home_StartPyjamaTransition()
     EndIf
 EndFunc
 
@@ -366,13 +369,48 @@ Func Room_OnShareExperienceEnd()
     Room_ResetShareChairAnimation()
     Room_ResetShareChairDrawOrder()
     Teacher_StopSpecialAnimation()
-    ; Chez soi : James passe en pyjama apres l'action (cf. Room_OnRestEnd).
-    If Scene_IsHome() Then $g_bHomePyjama = True
+    ; Chez soi : transition en pyjama apres l'action (RAMASSE + fumee, issue #539).
+    If Scene_IsHome() Then Home_StartPyjamaTransition()
     ; On reste dans la piece apres l'action : on libere la phase d'action
     ; (laissee a MOVE_TO_EXIT par la cinematique) pour ne pas garder le HUD
     ; verrouille et bloquer le choix d'assistant (issue #373).
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+EndFunc
+
+;--- TRANSITION PYJAMA (home only) ----------------------------------------
+
+; Chez soi, apres une action, James "passe en pyjama" : au lieu de basculer le
+; flag home_pyjama instantanement, il joue une breve animation JAMES_ANIM_RAMASSE ;
+; a la DERNIERE frame de RAMASSE, un nuage de fumee jaillit et le flag s'arme dans
+; la foulee => James apparait en pyjama pendant que la fumee se dissipe (issue
+; #539). Le CALL de spawn est place apres l'ANIM_ONCE (qui se termine sur sa
+; derniere frame), juste avant le SET_FLAG.
+Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $aSteps[5][$TCS_COLS] = [ _
+            [$TCS_FACE, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, 0], _
+            [$TCS_CALL, "Home_SpawnPyjamaSmoke", 0, 0, 0, 0], _
+            [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Spawn du nuage de fumee, declenche par le step CALL a la fin de RAMASSE : la
+; fumee jaillit pile sur sa derniere frame, centree sur le corps de James (immobile
+; pendant l'anim). Les particules sont dessinees par-dessus James en scene home.
+Func Home_SpawnPyjamaSmoke($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iSmokeX = 0
+    Local $iSmokeY = 0
+    If Teacher_GetBodyCenterScreenPoint($iSmokeX, $iSmokeY) Then
+        Particles_SpawnSmokePuff($iSmokeX, $iSmokeY + 10)
+    EndIf
+EndFunc
+
+Func Home_StartPyjamaTransition()
+    Local $aSteps = Home_BuildPyjamaTransitionCutscene()
+    TeacherCutscene_Start($aSteps, "")
 EndFunc
 
 Func Room_ResetCutsceneCamera($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
