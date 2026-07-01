@@ -52,6 +52,9 @@ Func Scene_CreateState()
     $tState[$SCENE_SKULLY_FLIP] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON] = False
     $tState[$SCENE_VIDEOPROJECTEUR_ON_2] = False
+    $tState[$SCENE_ARMOIRE_DOUBLE_OPEN_1] = False
+    $tState[$SCENE_ARMOIRE_DOUBLE_OPEN_2] = False
+    $tState[$SCENE_ARMOIRE_DOUBLE_OPEN_3] = False
     $tState[$SCENE_FOREIGN_ASSISTANT_ASSET] = -1
     $tState[$SCENE_FOREIGN_ASSISTANT_HP] = 0
     $tState[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = 0
@@ -925,6 +928,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    If Scene_HandleArmoireDoubleClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     Return False
 EndFunc
 
@@ -1098,6 +1105,48 @@ Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
 
     If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
         Sound_PlaySfx("assets/sounds/sfx/38__SFX_fishTank.wav")
+        Return True
+    EndIf
+
+    Return False
+EndFunc
+
+; Armoire double cliquable (#557) : chaque clic ouvre/ferme l'armoire (echange du
+; sprite via la cle de cache de pièce, comme la porte) et joue le SFX doorCreek.
+; Les 3 instances (pièces 1 miroir, 2 et 3) sont testees ; seule l'ecole les affiche.
+Func Scene_HandleArmoireDoubleClick($iMouseX, $iMouseY)
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+
+    If Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $SCENE_ARMOIRE_DOUBLE_OPEN_1, $g_tScene[$SCENE_ROOM_1_X] + 317, $g_tScene[$SCENE_ROOM_1_Y] + 78) Then
+        Return True
+    EndIf
+    If Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $SCENE_ARMOIRE_DOUBLE_OPEN_2, $g_tScene[$SCENE_ROOM_2_X] + 86, $g_tScene[$SCENE_ROOM_2_Y] + 43) Then
+        Return True
+    EndIf
+    If Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $SCENE_ARMOIRE_DOUBLE_OPEN_3, $g_tScene[$SCENE_ROOM_3_X] + 30, $g_tScene[$SCENE_ROOM_3_Y] + 71) Then
+        Return True
+    EndIf
+
+    Return False
+EndFunc
+
+Func Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $iStateField, $iWorldX, $iWorldY)
+    Local $iLeft = 0
+    Local $iTop = 0
+    Local $iRight = 0
+    Local $iBottom = 0
+
+    Render_GetArmoireDoubleScreenBoundsAt($iWorldX, $iWorldY, $iLeft, $iTop, $iRight, $iBottom)
+    If $iRight <= $iLeft Or $iBottom <= $iTop Then
+        Return False
+    EndIf
+
+    If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+        $g_tScene[$iStateField] = Not $g_tScene[$iStateField]
+        Sound_PlaySfx("assets/sounds/sfx/58__SFX_doorCreek.wav")
+        Render_RebuildStaticScene()
         Return True
     EndIf
 

@@ -558,9 +558,10 @@ Func Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y)
     Local $iCameraX = Render_GetSnappedCameraX()
     Local $iCameraY = Render_GetSnappedCameraY()
     Local $bDoorOpen = Render_IsClassroomDoorOpen(1)
+    Local $bArmoireOpen = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_1]
     If $g_hRoomPlanRoom1CacheBitmap <> 0 And $g_hRoomPlanRoom1CacheGraphics <> 0 And _
             $g_iRoomPlanRoom1CacheCameraX = $iCameraX And $g_iRoomPlanRoom1CacheCameraY = $iCameraY And _
-            $g_bRoomPlanRoom1CacheDoorOpen = $bDoorOpen Then
+            $g_bRoomPlanRoom1CacheDoorOpen = $bDoorOpen And $g_bRoomPlanRoom1CacheArmoireOpen = $bArmoireOpen Then
         Return $g_hRoomPlanRoom1CacheBitmap
     EndIf
 
@@ -586,6 +587,7 @@ Func Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y)
     $g_iRoomPlanRoom1CacheCameraX = $iCameraX
     $g_iRoomPlanRoom1CacheCameraY = $iCameraY
     $g_bRoomPlanRoom1CacheDoorOpen = $bDoorOpen
+    $g_bRoomPlanRoom1CacheArmoireOpen = $bArmoireOpen
 
     Return $g_hRoomPlanRoom1CacheBitmap
 EndFunc
@@ -594,9 +596,10 @@ Func Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
     Local $iCameraX = Render_GetSnappedCameraX()
     Local $iCameraY = Render_GetSnappedCameraY()
     Local $bDoorOpen = Render_IsClassroomDoorOpen(2)
+    Local $bArmoireOpen = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_2]
     If $g_hRoomPlanRoom2CacheBitmap <> 0 And $g_hRoomPlanRoom2CacheGraphics <> 0 And _
             $g_iRoomPlanRoom2CacheCameraX = $iCameraX And $g_iRoomPlanRoom2CacheCameraY = $iCameraY And _
-            $g_bRoomPlanRoom2CacheDoorOpen = $bDoorOpen Then
+            $g_bRoomPlanRoom2CacheDoorOpen = $bDoorOpen And $g_bRoomPlanRoom2CacheArmoireOpen = $bArmoireOpen Then
         Return $g_hRoomPlanRoom2CacheBitmap
     EndIf
 
@@ -622,6 +625,7 @@ Func Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
     $g_iRoomPlanRoom2CacheCameraX = $iCameraX
     $g_iRoomPlanRoom2CacheCameraY = $iCameraY
     $g_bRoomPlanRoom2CacheDoorOpen = $bDoorOpen
+    $g_bRoomPlanRoom2CacheArmoireOpen = $bArmoireOpen
 
     Return $g_hRoomPlanRoom2CacheBitmap
 EndFunc
@@ -630,9 +634,10 @@ Func Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y)
     Local $iCameraX = Render_GetSnappedCameraX()
     Local $iCameraY = Render_GetSnappedCameraY()
     Local $bDoorOpen = Render_IsClassroomDoorOpen(3)
+    Local $bArmoireOpen = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_3]
     If $g_hRoomPlanRoom3CacheBitmap <> 0 And $g_hRoomPlanRoom3CacheGraphics <> 0 And _
             $g_iRoomPlanRoom3CacheCameraX = $iCameraX And $g_iRoomPlanRoom3CacheCameraY = $iCameraY And _
-            $g_bRoomPlanRoom3CacheDoorOpen = $bDoorOpen Then
+            $g_bRoomPlanRoom3CacheDoorOpen = $bDoorOpen And $g_bRoomPlanRoom3CacheArmoireOpen = $bArmoireOpen Then
         Return $g_hRoomPlanRoom3CacheBitmap
     EndIf
 
@@ -658,6 +663,7 @@ Func Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y)
     $g_iRoomPlanRoom3CacheCameraX = $iCameraX
     $g_iRoomPlanRoom3CacheCameraY = $iCameraY
     $g_bRoomPlanRoom3CacheDoorOpen = $bDoorOpen
+    $g_bRoomPlanRoom3CacheArmoireOpen = $bArmoireOpen
 
     Return $g_hRoomPlanRoom3CacheBitmap
 EndFunc
@@ -800,7 +806,7 @@ Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COUCOU, $iRoom1X + 210, $iRoom1Y + 24)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PLANISPHERE, $iRoom1X + 233, $iRoom1Y + 33)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE_FLIP, $iRoom1X + 317, $iRoom1Y + 78)
+    Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_1] ? $ASSET_ARMOIRE_DOUBLE_OPEN_FLIP : $ASSET_ARMOIRE_DOUBLE_FLIP), $iRoom1X + 317, $iRoom1Y + 78)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom1X + 86, $iRoom1Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
@@ -825,7 +831,7 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 258, $iRoom2Y + 48)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE_FLIP, $iRoom2X + 295, $iRoom2Y + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_PROF_MUR, $iRoom2X + 112, $iRoom2Y + 43)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE, $iRoom2X + 86, $iRoom2Y + 43)
+    Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_2] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE), $iRoom2X + 86, $iRoom2Y + 43)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom2X + 72, $iRoom2Y + 53)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_1_FLIP, $iRoom2X + 28, $iRoom2Y + 80)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_2_FLIP, $iRoom2X + 37, $iRoom2Y + 72)
@@ -850,7 +856,7 @@ Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, $iRoom3X + 309, $iRoom3Y + 83)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 319, $iRoom3Y + 81)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE, $iRoom3X + 86, $iRoom3Y + 44)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_DOUBLE, $iRoom3X + 30, $iRoom3Y + 71)
+    Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_3] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE), $iRoom3X + 30, $iRoom3Y + 71)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom3X + 76, $iRoom3Y + 94)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom3X + 106, $iRoom3Y + 103)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom3X + 110, $iRoom3Y + 101)
@@ -1334,6 +1340,20 @@ Func Render_GetAquariumScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, By
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_ROOM_2_Y] + 48)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_AQUARIUM))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_AQUARIUM))
+
+    $iLeft = $iScreenX
+    $iTop = $iScreenY
+    $iRight = $iScreenX + $iWidth
+    $iBottom = $iScreenY + $iHeight
+EndFunc
+
+; Bounds ecran d'une armoire double dessinee au monde (roomX+dx, roomY+dy). La
+; version miroir a les memes dimensions, on mesure donc l'asset de base (#557).
+Func Render_GetArmoireDoubleScreenBoundsAt($iWorldX, $iWorldY, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_ARMOIRE_DOUBLE))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ARMOIRE_DOUBLE))
 
     $iLeft = $iScreenX
     $iTop = $iScreenY

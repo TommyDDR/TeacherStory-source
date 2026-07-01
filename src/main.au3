@@ -515,6 +515,7 @@ Global Enum _
     $ASSET_HAMSTER, _
     $ASSET_TABLE_PROF_MUR, _
     $ASSET_ARMOIRE_DOUBLE_OPEN, _
+    $ASSET_ARMOIRE_DOUBLE_OPEN_FLIP, _
     $ASSET_MATH_CARDE_1, _
     $ASSET_MATH_CARDE_2, _
     $ASSET_MATH_CARDE_1_FLIP, _
@@ -1172,11 +1173,13 @@ Global $g_hRoomPlanRoom3CacheGraphics = 0
 Global $g_iRoomPlanRoom3CacheCameraX = -100000
 Global $g_iRoomPlanRoom3CacheCameraY = -100000
 Global $g_bRoomPlanRoom3CacheDoorOpen = False
+Global $g_bRoomPlanRoom3CacheArmoireOpen = False
 Global $g_hRoomPlanRoom2CacheBitmap = 0
 Global $g_hRoomPlanRoom2CacheGraphics = 0
 Global $g_iRoomPlanRoom2CacheCameraX = -100000
 Global $g_iRoomPlanRoom2CacheCameraY = -100000
 Global $g_bRoomPlanRoom2CacheDoorOpen = False
+Global $g_bRoomPlanRoom2CacheArmoireOpen = False
 Global $g_hRoomPlanOtherCorridor2CacheBitmap = 0
 Global $g_hRoomPlanOtherCorridor2CacheGraphics = 0
 Global $g_iRoomPlanOtherCorridor2CacheCameraX = -100000
@@ -1186,6 +1189,7 @@ Global $g_hRoomPlanRoom1CacheGraphics = 0
 Global $g_iRoomPlanRoom1CacheCameraX = -100000
 Global $g_iRoomPlanRoom1CacheCameraY = -100000
 Global $g_bRoomPlanRoom1CacheDoorOpen = False
+Global $g_bRoomPlanRoom1CacheArmoireOpen = False
 Global $g_hRoomPlanOtherCorridor1CacheBitmap = 0
 Global $g_hRoomPlanOtherCorridor1CacheGraphics = 0
 Global $g_iRoomPlanOtherCorridor1CacheCameraX = -100000
@@ -1988,6 +1992,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HAMSTER] = Render_LoadImage("assets/images/classroom/hamster.png")
     $g_aAssets[$ASSET_TABLE_PROF_MUR] = Render_LoadImage("assets/images/classroom/table-prof-mur.png")
     $g_aAssets[$ASSET_ARMOIRE_DOUBLE_OPEN] = Render_LoadImage("assets/images/classroom/deco_armoire-open.png")
+    If $g_aAssets[$ASSET_ARMOIRE_DOUBLE_OPEN] <> 0 Then
+        $g_aAssets[$ASSET_ARMOIRE_DOUBLE_OPEN_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_ARMOIRE_DOUBLE_OPEN], Render_GetAssetWidth($ASSET_ARMOIRE_DOUBLE_OPEN), Render_GetAssetHeight($ASSET_ARMOIRE_DOUBLE_OPEN))
+    EndIf
     $g_aAssets[$ASSET_MATH_CARDE_1] = Render_LoadImage("assets/images/classroom/math-carde1.png")
     If $g_aAssets[$ASSET_MATH_CARDE_1] <> 0 Then
         $g_aAssets[$ASSET_MATH_CARDE_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_MATH_CARDE_1], Render_GetAssetWidth($ASSET_MATH_CARDE_1), Render_GetAssetHeight($ASSET_MATH_CARDE_1))
