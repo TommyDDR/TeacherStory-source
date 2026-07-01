@@ -46,7 +46,8 @@ Func Save_EnsureSchema()
             "home_decoration_colors TEXT NOT NULL DEFAULT '', " & _
             "points INTEGER NOT NULL DEFAULT 0, " & _
             "selected_hat TEXT NOT NULL DEFAULT '', " & _
-            "unlocked_assistants TEXT NOT NULL DEFAULT '')")
+            "unlocked_assistants TEXT NOT NULL DEFAULT '', " & _
+            "students_beaten_last_course TEXT NOT NULL DEFAULT '')")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _

@@ -131,7 +131,7 @@ Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
     Local $sSql = "SELECT level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, " & _
-            "assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat FROM teacher WHERE slot = 1"
+            "assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course FROM teacher WHERE slot = 1"
     If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
@@ -191,6 +191,10 @@ Func Save_LoadTeacherState()
     AssistantUnlock_SetPoints(Number($aRow[36]))
     ; Chapeau porte par James ("" = tete nue) (issue #444).
     $g_sSelectedHat = String($aRow[38])
+    ; Eleves battus au cours precedent : persistes pour survivre a un save/reload
+    ; au repos (correction des copies). Vides au lancement d'un nouveau cours
+    ; (Student_ResetForNewCourse). Issue #537.
+    Save_ParseFlexibleIntList($aRow[39], $g_aStudentsBeatenLastCourse, -1)
     $g_tScene[$SCENE_TURN_MAX] = Mission_GetTurnMax()
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
         $g_tScene[$SCENE_TURN_ELAPSED] = Int(Number($aRow[32]))
@@ -719,6 +723,7 @@ Func Save_SaveTeacherState()
     Local $sCollectibles = Save_JoinIntList($g_aProfCollectibles)
     Local $sAssistantOffers = Save_JoinIntList($g_aStaffRoomAssistantSlots)
     Local $sCourseAssistantWatchedStudents = Save_JoinIntList($g_aCourseAssistantWatchedStudents)
+    Local $sStudentsBeatenLastCourse = Save_JoinIntList($g_aStudentsBeatenLastCourse)
     Local $sUnlockedAssistants = AssistantUnlock_SerializeUnlocked()
     Local $iTurnElapsedToSave = $g_tScene[$SCENE_TURN_ELAPSED]
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
@@ -731,10 +736,10 @@ Func Save_SaveTeacherState()
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
         $iStaffRoomTurnElapsedToSave = Int($g_tScene[$SCENE_TURN_ELAPSED])
     EndIf
-    Local $sSQL = "REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat) VALUES (" & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, swap_action_cooldown, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course) VALUES (" & _
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_GRADE]) & ", " & Int($g_tScene[$SCENE_PROF_XP]) & ", " & Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int(Scene_GetClassDifficulty()) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ", " & Int($g_tScene[$SCENE_PROF_BUDGET]) & ", " & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & ", " & Int($g_tScene[$SCENE_ACTIVE_TYPE]) & ", " & Int($g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] <> 0) & ", " & $iStaffRoomTurnElapsedToSave & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE]) & ", " & Save_Quote(HomeDeco_Serialize()) & ", " & Save_Quote(HomeDeco_SerializeColors()) & ", " & Int(AssistantUnlock_GetPoints()) & ", " & Save_Quote($sUnlockedAssistants) & ", " & Save_Quote($g_sSelectedHat) & ")"
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ", " & Int($g_tScene[$SCENE_PROF_BUDGET]) & ", " & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & ", " & Int($g_tScene[$SCENE_ACTIVE_TYPE]) & ", " & Int($g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] <> 0) & ", " & $iStaffRoomTurnElapsedToSave & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE]) & ", " & Save_Quote(HomeDeco_Serialize()) & ", " & Save_Quote(HomeDeco_SerializeColors()) & ", " & Int(AssistantUnlock_GetPoints()) & ", " & Save_Quote($sUnlockedAssistants) & ", " & Save_Quote($g_sSelectedHat) & ", " & Save_Quote($sStudentsBeatenLastCourse) & ")"
     Save_Exec($sSQL)
 EndFunc
 

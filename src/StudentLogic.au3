@@ -62,6 +62,11 @@ Func Student_ResetForNewCourse()
     ReDim $g_aStudentLossIcons[0][16]
     ReDim $g_aStudentGradeFloats[0][5]
     ReDim $g_aStudentGradeFlashMs[0]
+
+    ; La liste des eleves battus au cours precedent (correction des copies) ne
+    ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau
+    ; cours demarre (issue #537).
+    ReDim $g_aStudentsBeatenLastCourse[0]
 EndFunc
 
 ; Surbrillance de ligne au gain de note : 1 s pleine puis fondu de 500 ms.
