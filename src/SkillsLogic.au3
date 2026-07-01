@@ -241,6 +241,11 @@ Func Skills_RollTurnHand()
         Return
     EndIf
 
+    ; Tirage d'un nouveau tour (marqueur different du tour ecoule) vs simple
+    ; reroll de la main du tour courant : sert a n'armer l'alerte de fin de cours
+    ; qu'une seule fois, au vrai passage au tour concerne (pas sur un reroll).
+    Local $bNewTurnRoll = ($g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED])
+
     ; Le bonus du « + » (Plus de choix) ne vaut que pour le tour ecoule : on le
     ; remet a zero ici, au tirage de la nouvelle main (et non au changement de
     ; tour). Les slots supplementaires restent ainsi affiches/grises pendant la
@@ -280,6 +285,13 @@ Func Skills_RollTurnHand()
 
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
     Hud_ValidateSelection()
+
+    ; Alerte de fin de cours (#533) : au tirage de la main du tour ou il ne reste
+    ; que $TURN_END_WARNING_TRIGGER_TURNS tours de jeu, on avertit le joueur. Une
+    ; seule fois (au vrai passage au tour, pas sur un reroll) et seulement en classe.
+    If $bNewTurnRoll And Scene_IsSchool() And Mission_GetRemainingRounds() = $TURN_END_WARNING_TRIGGER_TURNS Then
+        TurnEndWarning_Trigger($TURN_END_WARNING_TRIGGER_TURNS)
+    EndIf
 
     ; Animation de roulette sur la main fraichement tiree (no-op hors ecole).
     SkillRoulette_Start()

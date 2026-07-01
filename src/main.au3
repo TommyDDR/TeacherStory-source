@@ -43,6 +43,7 @@ Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond d
 ; Couleurs cross-ecrans dupliquees inline, centralisees ici (issue #517).
 Global Const $COLOR_POPUP_BG = 0xFF1F2129          ; fond de popup
 Global Const $COLOR_POPUP_BORDER = 0xFF535463      ; bordure de popup
+Global Const $COLOR_POPUP_WARNING_BG = 0xFF5B2632  ; fond de popup d'alerte (fin de cours)
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 ; Textes flottants de feedback gameplay (Teacher_ShowFloatingText).
@@ -1203,6 +1204,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "AssistantUnlock.au3"
 #include "SkillsModel.au3"
 #include "SkillsDb.au3"
+#include "TurnEndWarning.au3"
 #include "SkillsLogic.au3"
 #include "SkillsUi.au3"
 #include "StudentAttacksDb.au3"
@@ -3814,6 +3816,7 @@ Func Game_Update()
         Student_UpdatePendingDefeatBoredomClears()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
+        TurnEndWarning_Update()
         Skills_EnsureTurnHand()
         If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
             If MissionEnd_IsActive() Then
@@ -4432,6 +4435,7 @@ Func Render_DrawOverlays()
     EndIf
 
     StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    TurnEndWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
 Func Render_Present()

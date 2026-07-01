@@ -1,0 +1,59 @@
+#include-once
+
+; ============================================================================
+;  TurnEndWarning.au3
+;  Alerte de fin de cours (issue #533).
+;
+;  Au tirage de la main d'actions (Skills_RollTurnHand -> SkillRoulette_Start),
+;  quand il ne reste que quelques tours de jeu dans le cours, on avertit le
+;  joueur via une popup « style XP » (Render_DrawSimpleHelperPopupToGraphics)
+;  avec un fond specifique ($COLOR_POPUP_WARNING_BG), ancree juste au-dessus du
+;  compteur de tours du HUD.
+;
+;  Temporisee et auto-disparaissante, sur le modele de la popup d'attaque
+;  d'eleve (StudentAttacks_*Popup) : Trigger arme la duree, Update la decremente
+;  chaque frame, DrawOverlay la dessine tant qu'elle est active.
+; ============================================================================
+
+Global Const $TURN_END_WARNING_DURATION_MS = 3000
+; Nombre de tours restants qui declenche l'alerte (une seule fois, a ce tour).
+Global Const $TURN_END_WARNING_TRIGGER_TURNS = 3
+
+Global $g_iTurnEndWarningRemainingMs = 0
+Global $g_iTurnEndWarningTurns = 0
+
+; Arme la popup pour $TURN_END_WARNING_DURATION_MS, en memorisant le nombre de
+; tours restants a afficher.
+Func TurnEndWarning_Trigger($iTurns)
+    $g_iTurnEndWarningTurns = Int($iTurns)
+    $g_iTurnEndWarningRemainingMs = $TURN_END_WARNING_DURATION_MS
+EndFunc
+
+; A appeler chaque frame en classe : decremente la duree et efface a expiration.
+Func TurnEndWarning_Update()
+    If $g_iTurnEndWarningRemainingMs <= 0 Then
+        Return
+    EndIf
+    $g_iTurnEndWarningRemainingMs -= Int($g_tEngine[$ENGINE_DELTA_MS])
+    If $g_iTurnEndWarningRemainingMs <= 0 Then
+        $g_iTurnEndWarningRemainingMs = 0
+        $g_iTurnEndWarningTurns = 0
+    EndIf
+EndFunc
+
+; Overlay dessine par-dessus le HUD : popup ancree au-dessus du compteur de tours.
+Func TurnEndWarning_DrawOverlay($hGraphics)
+    If $g_iTurnEndWarningRemainingMs <= 0 Then
+        Return
+    EndIf
+
+    Local $sContent = L10n_Get("TurnEndWarning_Body", __L10n_P("n", $g_iTurnEndWarningTurns))
+
+    ; Ancre = centre horizontal du compteur de tours du HUD, juste au-dessus.
+    ; La popup n'est PAS centree sur l'ancre : comme le compteur est au bord droit,
+    ; le clamping de Render_DrawPopupChrome decale la popup vers la gauche pour
+    ; rester a l'ecran (sinon coupee a droite), le pointeur reste sur le compteur.
+    Local $iAnchorX = Render_HudScaled(302.5)
+    Local $iAnchorY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(30)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, false, 0xFFFFFFFF, 8, 0, 150)
+EndFunc
