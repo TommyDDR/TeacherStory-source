@@ -1545,6 +1545,12 @@ EndFunc
 ; inter-cours autant que d'assistants proposes (passif extra_assistant).
 Func Hud_GetActionSlotCount()
     If Scene_IsRestRoom() Then
+        ; Arret maladie (game over) : aucun assistant propose, comme les skills
+        ; off-class deja masques (cf. Skills_GetOffClassSlotSkillId). Renvoyer 0
+        ; retire les slots du dessin, du hit-test et du recentrage de la rangee.
+        If Mission_IsCurrentSceneSickLeave() Then
+            Return 0
+        EndIf
         Return UBound($g_aStaffRoomAssistantSlots)
     EndIf
     Return 2
