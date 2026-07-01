@@ -253,6 +253,10 @@ Func MissionEnd_Continue()
     ; perdu devient une cellule "arret maladie" sur la timeline.
     If $iCause = $MISSION_END_CAUSE_GAMEOVER Then
         Scene_SetActiveScene($SCENE_TYPE_HOME)
+        ; James survit a son craquage : on le ramene a 1 PV (il etait a 0 depuis
+        ; la crise de nerfs) au moment de partir en arret maladie, pour que sa
+        ; jauge n'apparaisse plus vide pendant la convalescence.
+        $g_tScene[$SCENE_PROF_HP] = 1
         ; James alite : on le positionne a l'emplacement "malade" (l'image
         ; james-malade est rendue a partir de cette position monde).
         $g_tScene[$SCENE_PROF_X] = 185
