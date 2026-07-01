@@ -577,6 +577,14 @@ Func Teacher_GetMouthPlacement($iAnim, $iFrame, ByRef $bShow, ByRef $iCx, ByRef 
     Switch $iAnim
         Case $JAMES_ANIM_PHONE, $JAMES_ANIM_STAND_FACE
             $bShow = True
+        Case $JAMES_ANIM_SUPERJAMES
+            ; Uniquement la frame 0 (pose de depart) : James parle avant de se
+            ; transformer (ex. retour d'arret maladie, SickLeave_BuildGetUpCutscene).
+            ; Bouche plus haute que le defaut : le visage barbu est plus haut dans
+            ; le sprite que sur PHONE / STAND_FACE.
+            If $iFrame = 0 Then
+                $bShow = True
+            EndIf
     EndSwitch
 EndFunc
 
