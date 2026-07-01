@@ -559,11 +559,12 @@ Global Const $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA = 40   ; %
 Global Const $HOME_GO_TO_BED_LIGHTS_OFF_MS = 10
 
 Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[14][$TCS_COLS] = [ _
+    Local $aSteps[15][$TCS_COLS] = [ _
             [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
             [$TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav", 0, 0, 0], _
+            [$TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $HOME_PATH_NODE_INTERRUPTEUR, 0, -12, 1, 0], _
             [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
             [$TCS_FACE, 1, 1, 0, 0, 0], _
