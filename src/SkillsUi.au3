@@ -202,7 +202,7 @@ EndFunc
 ; en coordonnees locales (0,0). (Re)cree le bitmap a la bonne taille.
 Func SkillsUi_BuildPopupEntry($hGraphics, $iEntry, $iSkillIndex, $iSkillId, $iPanelWidth, $iTextWidth)
     Local $sName = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_NAME])
-    Local $sDesc = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC])
+    Local $sDesc = Skills_ResolveDescValueTokens(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC]))
 
     Local $iNameHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sName, 1, $iTextWidth)
     Local $iDescHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sDesc, 1, $iTextWidth)

@@ -595,7 +595,7 @@ Func ChezSoi_GetSkillNameDesc($sType, $iSkillId, ByRef $sName, ByRef $sDesc)
         Local $iSkillIndex = Skills_GetIndexById($iSkillId)
         If $iSkillIndex >= 0 Then
             $sName = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_NAME])
-            $sDesc = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC])
+            $sDesc = Skills_ResolveDescValueTokens(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC]))
         EndIf
     EndIf
 EndFunc
@@ -693,6 +693,13 @@ Func ChezSoi_DisposePopupCache()
     EndIf
     $g_iChezSoiPopupCacheW = 0
     $g_iChezSoiPopupCacheH = 0
+    $g_sChezSoiPopupCacheKey = ""
+EndFunc
+
+; Force le re-rendu du popup de competence au prochain dessin (sans liberer le
+; bitmap) : appelee quand une valeur affichee change, ex. le token ::FREEHEAL:: /
+; ::XPBONUS:: apres l'acquisition du passif offclass_gain_up (issue #545).
+Func ChezSoi_InvalidateSkillPopupCache()
     $g_sChezSoiPopupCacheKey = ""
 EndFunc
 

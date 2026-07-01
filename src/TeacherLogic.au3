@@ -857,6 +857,19 @@ Func Teacher_StartShareExperienceAction()
     Return True
 EndFunc
 
+; Valeur reelle du soin de l'action REPOS off-class : base + passif offclass_gain_up
+; (cumul par niveau). Source unique partagee par le grant (RoomCutscenes) et par
+; l'affichage des descriptions (token ::FREEHEAL::, issue #545).
+Func Teacher_GetRestHealAmount()
+    Return $TEACHER_REST_HEAL_AMOUNT + SkillChoice_GetPassiveTotal("offclass_gain_up")
+EndFunc
+
+; Valeur reelle du gain d'XP de l'action PARTAGE D'EXPERIENCE : base + passif
+; offclass_gain_up. Source unique (grant + token ::XPBONUS::, issue #545).
+Func Teacher_GetShareExperienceGain()
+    Return $TEACHER_SHARE_EXPERIENCE_GAIN + SkillChoice_GetPassiveTotal("offclass_gain_up")
+EndFunc
+
 Func Teacher_StartGoToClassAction()
     If Teacher_HasSpecialAnimation() Then
         Return False

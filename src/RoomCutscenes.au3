@@ -243,8 +243,7 @@ Func Room_RestEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
         EndIf
         $g_bTeacherSickLeaveAction = False
     Else
-        ; Gain augmenté par le passif offclass_gain_up (cumul par niveau).
-        Scene_AdjustProfHp($TEACHER_REST_HEAL_AMOUNT + SkillChoice_GetPassiveTotal("offclass_gain_up"))
+        Scene_AdjustProfHp(Teacher_GetRestHealAmount())
     EndIf
 EndFunc
 
@@ -360,8 +359,7 @@ Func Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComput
 EndFunc
 
 Func Room_ShareExperienceEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; Gain augmenté par le passif offclass_gain_up (cumul par niveau).
-    Teacher_AddExperience($TEACHER_SHARE_EXPERIENCE_GAIN + SkillChoice_GetPassiveTotal("offclass_gain_up"))
+    Teacher_AddExperience(Teacher_GetShareExperienceGain())
 EndFunc
 
 Func Room_OnShareExperienceEnd()

@@ -145,6 +145,23 @@ Func Skills_GetCacheValueById($iSkillId, $iField, $vDefault = "")
     Return $g_aSkillCache[$iIndex][$iField]
 EndFunc
 
+; Remplace les tokens de valeur EN MAJUSCULES d'une description de skill par leur
+; valeur de jeu reelle a l'affichage (issue #545). No-op si le texte n'en contient
+; aucun (court-circuit ::). Tokens gérés : ::FREEHEAL:: (soin du repos off-class),
+; ::XPBONUS:: (gain d'XP du partage d'experience).
+Func Skills_ResolveDescValueTokens($sDesc)
+    If Not StringInStr($sDesc, "::") Then
+        Return $sDesc
+    EndIf
+    If StringInStr($sDesc, "::FREEHEAL::") Then
+        $sDesc = StringReplace($sDesc, "::FREEHEAL::", String(Teacher_GetRestHealAmount()))
+    EndIf
+    If StringInStr($sDesc, "::XPBONUS::") Then
+        $sDesc = StringReplace($sDesc, "::XPBONUS::", String(Teacher_GetShareExperienceGain()))
+    EndIf
+    Return $sDesc
+EndFunc
+
 Func Skills_GetSkillTargetType($iSkillId)
     Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))
 EndFunc

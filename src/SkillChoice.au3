@@ -157,6 +157,11 @@ EndFunc
 ; mutation de $g_aSkillChoices (choix d'un skill, chargement, debug F1).
 Func SkillChoice_InvalidatePassiveCache()
     $g_bPassiveTotalsCacheValid = False
+    ; Les popups de description mettent en cache des valeurs derivees des passifs
+    ; (::FREEHEAL:: / ::XPBONUS::, resolus via base + offclass_gain_up) : on les
+    ; force a se reconstruire pour ne pas afficher une valeur perimee (issue #545).
+    SkillsUi_DisposePopupCache()
+    ChezSoi_InvalidateSkillPopupCache()
 EndFunc
 
 ; Reconstruit le cache en une seule passe : somme des `value` par logic_key des
@@ -811,7 +816,7 @@ Func SkillChoice_DrawRow($hGraphics, $iRowIndex, $sType, $iSkillId, $iX, $iY, $i
         Local $iSkillIndex = Skills_GetIndexById($iSkillId)
         If $iSkillIndex >= 0 Then
             $sName = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_NAME])
-            $sDesc = String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC])
+            $sDesc = Skills_ResolveDescValueTokens(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_DESC]))
             $iAsset = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID])
         EndIf
     EndIf
