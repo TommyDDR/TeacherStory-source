@@ -504,6 +504,7 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
         EndIf
     EndIf
+    Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
 EndFunc
@@ -557,6 +558,70 @@ Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1
             _GDIPlus_ImageAttributesDispose($hAttribs)
         Else
             _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
+        EndIf
+    EndIf
+EndFunc
+
+; --- Bouche animee de James (issue #549) --------------------------------------
+; Ancre de la bouche (px frame, avant miroir) pour une animation / frame donnee.
+; $bShow = False par defaut : seules les animations ou James "parle" portent une
+; ancre (PHONE au telephone, STAND_FACE debout de face). $iCx = centre horizontal
+; de la bouche ; $iTopY = ligne de la levre superieure (fixe), les frames plus
+; ouvertes s'etirant vers le bas (machoire qui s'abaisse). Valeurs de calibrage
+; faciles a retoucher, comme Hats_GetAnimPlacement.
+Func Teacher_GetMouthPlacement($iAnim, $iFrame, ByRef $bShow, ByRef $iCx, ByRef $iTopY)
+    $bShow = False
+    $iCx = 14
+    $iTopY = 20
+
+    Switch $iAnim
+        Case $JAMES_ANIM_PHONE, $JAMES_ANIM_STAND_FACE
+            $bShow = True
+    EndSwitch
+EndFunc
+
+; Index de frame de bouche courant : cycle 0 -> 1 -> 2 -> 3 pilote par le temps
+; ($JAMES_MOUTH_FRAME_MS par frame), independant du frame du corps de James.
+Func Teacher_GetMouthFrameIndex()
+    Static $hTimer = 0
+    If $hTimer = 0 Then $hTimer = TimerInit()
+    Return Mod(Int(TimerDiff($hTimer) / $JAMES_MOUTH_FRAME_MS), $JAMES_MOUTH_FRAME_COUNT)
+EndFunc
+
+; Dessine la bouche animee par-dessus le visage de James, uniquement pendant une
+; replique (bulle SAY active). Ancre miroir sur l'axe X quand James regarde a
+; gauche ($bFlipX), comme le chapeau ; sprites symetriques => meme bitmap dans
+; les deux sens.
+Func Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1.0)
+    If Not TeacherCutscene_IsSaying() Then Return
+
+    Local $bShow = False, $iCx, $iTopY
+    Teacher_GetMouthPlacement($iAnim, $iFrame, $bShow, $iCx, $iTopY)
+    If Not $bShow Then Return
+
+    Local $iAsset = $ASSET_JAMES_MOUTH_1 + Teacher_GetMouthFrameIndex()
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then Return
+
+    Local $iW = Render_GetAssetWidth($iAsset)
+    Local $iH = Render_GetAssetHeight($iAsset)
+    If $iW <= 0 Or $iH <= 0 Then Return
+
+    ; Centrage horizontal sur $iCx puis miroir eventuel de l'ancre (axe X frame).
+    If $bFlipX Then $iCx = $JAMES_FRAME_WIDTH - $iCx
+    Local $iX = $iDstX + Render_ScaledOffset($iCx - Int($iW / 2))
+    Local $iY = $iDstY + Render_ScaledOffset($iTopY)
+    Local $iDstW = Render_ScaledSize($iW)
+    Local $iDstH = Render_ScaledSize($iH)
+
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
+    Else
+        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        If $hAttribs <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
+            _GDIPlus_ImageAttributesDispose($hAttribs)
+        Else
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
         EndIf
     EndIf
 EndFunc

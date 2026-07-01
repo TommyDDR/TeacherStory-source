@@ -104,6 +104,11 @@ Global Const $JAMES_ANIM_WALK_FACE = 35
 Global Const $JAMES_ANIM_CHARGE = 36
 Global Const $JAMES_ANIM_SUPERJAMES = 37
 Global Const $JAMES_ANIM_CORRECT = 38
+; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 assets
+; james-bouche-1..4 sont enchaines (frame_ms ci-dessous) pour simuler la parole,
+; ancres au niveau de la bouche par Teacher_GetMouthPlacement / Render_DrawTeacherMouth.
+Global Const $JAMES_MOUTH_FRAME_COUNT = 4
+Global Const $JAMES_MOUTH_FRAME_MS = 150
 Global Enum _
         $PROF_DRINK_TYPE_GLASS = 0, _
         $PROF_DRINK_TYPE_BOTTLE, _
@@ -558,6 +563,10 @@ Global Enum _
     $ASSET_JAMES_MALADE, _
     $ASSET_JAMES_SUPER_PIJ_1, _
     $ASSET_JAMES_SUPER_PIJ_2, _
+    $ASSET_JAMES_MOUTH_1, _
+    $ASSET_JAMES_MOUTH_2, _
+    $ASSET_JAMES_MOUTH_3, _
+    $ASSET_JAMES_MOUTH_4, _
     $ASSET_STUDENT_SHEET, _
     $ASSET_STUDENT_LEGS, _
     $ASSET_STUDENT_TORSO, _
@@ -2052,6 +2061,11 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_JAMES_MALADE] = Render_LoadImage("assets/images/james/james-malade.png")
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_1] = Render_LoadImage("assets/images/james/super-pij-1.png")
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_2] = Render_LoadImage("assets/images/james/super-pij-2.png")
+    ; Frames de bouche animee (issue #549). Sprites symetriques => pas de miroir.
+    $g_aAssets[$ASSET_JAMES_MOUTH_1] = Render_LoadImage("assets/images/james/james-bouche-1.png")
+    $g_aAssets[$ASSET_JAMES_MOUTH_2] = Render_LoadImage("assets/images/james/james-bouche-2.png")
+    $g_aAssets[$ASSET_JAMES_MOUTH_3] = Render_LoadImage("assets/images/james/james-bouche-3.png")
+    $g_aAssets[$ASSET_JAMES_MOUTH_4] = Render_LoadImage("assets/images/james/james-bouche-4.png")
     $g_aAssets[$ASSET_STUDENT_SHEET] = Render_LoadImage("assets/images/students/characters.png")
     $g_aAssets[$ASSET_STUDENT_LEGS] = Render_LoadImage("assets/images/students/legs.png")
     $g_aAssets[$ASSET_STUDENT_TORSO] = Render_LoadImage("assets/images/students/torse.png")

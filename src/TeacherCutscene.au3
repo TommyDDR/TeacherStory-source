@@ -247,6 +247,13 @@ Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
 EndFunc
 
+; Vrai quand une replique (bulle SAY) de James est affichee : sert a declencher
+; l'animation de bouche (issue #549). Couvre les SAY synchrones comme async, la
+; bulle etant portee par $g_sTeacherCutsceneSayText jusqu'a son expiration.
+Func TeacherCutscene_IsSaying()
+    Return ($g_sTeacherCutsceneSayText <> "")
+EndFunc
+
 Func TeacherCutscene_Start(ByRef $aSteps, $sCallbackName = "")
     TeacherCutscene_Stop()
     Local $iCount = UBound($aSteps)
