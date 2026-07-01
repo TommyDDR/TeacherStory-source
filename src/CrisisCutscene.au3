@@ -10,13 +10,17 @@ Func CrisisCutscene_TriggerForAttacker($iAttacker)
     If MissionEnd_IsActive() Then Return
     If TeacherCutscene_IsActive() Then Return
 
-Local $aSteps[24][$TCS_COLS] = [ _
+Local $aSteps[28][$TCS_COLS] = [ _
+    [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
+    [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/43__SFX_death01.wav", 0, 0, 0], _
     [$TCS_SAY, L10n_Get("T_Death1"), 1000, 1, 0, 0], _
     [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 100, 0, 0], _
     [$TCS_MOVE_TO, 151, 428, 0, 2, 1], _
     [$TCS_ANIM, $JAMES_ANIM_CHARGE, 0, 150, 1, 0], _
     [$TCS_SAY, L10n_Get("T_Death2"), 1500, 1, 0, 0], _
     [$TCS_ANIM, $JAMES_ANIM_FURAX, 0, 1000, 1, 1], _
+    [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/60__SFX_deathCry01.wav", 0, 0, 0], _
+    [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/78__SFX_death03.wav", 0, 0, 0], _
     [$TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1, 0, 0], _
     [$TCS_ANIM, $JAMES_ANIM_BAD, 0, 100, 0, 0], _
     [$TCS_CHARACTER_SHAKE, 1, 0, 2000, 0, 0], _
