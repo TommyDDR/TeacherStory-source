@@ -1080,9 +1080,12 @@ Global $g_bMouseInGameView = False
 ; Skill off-class de l'objet rest room survole (canape/copies/ordi), ou -1 :
 ; pilote le popup d'action ancre sur la souris (issue #427).
 Global $g_iRestRoomHoveredActionSkillId = -1
-; Id du tableau "valeur" survole en home (1..8), ou -1 : pilote la popup nom
-; ancree sur la souris (issue #431).
-Global $g_iHomeHoveredValeurId = -1
+; Id du tableau "valeur" survole en home : pilote la popup ancree sur la souris.
+;   -1 = rien survole ; 0 = cadre vide survole ("Marque sur le mur", issue #541) ;
+;   1..8 = cadre debloque (nom de la valeur, issue #431).
+Global Const $VALEUR_HOVER_NONE = -1
+Global Const $VALEUR_HOVER_EMPTY = 0
+Global $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]

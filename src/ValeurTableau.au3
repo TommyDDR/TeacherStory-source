@@ -240,18 +240,19 @@ Func ValeurTableau_EnsurePopupCache($hMeasureGfx, $iId, $iWidth)
     $g_sValeurPopupCacheKey = $sKey
 EndFunc
 
-; --- Popup "nom" au survol d'un tableau en home (issue #431) -----------------
+; --- Popup au survol d'un cadre "valeur" en home ----------------------------
 ; Petit popup style HUD (fond noir, texte blanc, police small) ancre sur la
-; souris, affichant le nom de la valeur (champ `nom`). Cache 1 entree, reconstruit
-; seulement quand l'id change (le nom ne depend que de l'id). Non affiche quand
-; l'overlay du tableau (clic) est ouvert.
+; souris. Cadre debloque (id 1..8) -> nom de la valeur (issue #431) ; cadre vide
+; ($VALEUR_HOVER_EMPTY) -> "Marque sur le mur" (issue #541). Cache 1 entree,
+; reconstruit seulement quand l'id change (le texte ne depend que de l'id). Non
+; affiche quand l'overlay du tableau (clic) est ouvert.
 Global $g_hValeurNamePopupBmp = 0
-Global $g_iValeurNamePopupCacheId = -1
+Global $g_iValeurNamePopupCacheId = $VALEUR_HOVER_NONE
 Global $g_iValeurNamePopupW = 0
 Global $g_iValeurNamePopupH = 0
 
 Func ValeurTableau_DrawHoverNamePopup($hGfx)
-    If $g_iHomeHoveredValeurId < 1 Then Return
+    If $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE Then Return
     If ValeurTableau_IsOpen() Then Return
     If $hGfx = 0 Then Return
 
@@ -274,13 +275,19 @@ Func ValeurTableau_DrawHoverNamePopup($hGfx)
     _GDIPlus_GraphicsDrawImage($hGfx, $g_hValeurNamePopupBmp, $iX, $iY)
 EndFunc
 
-; (Re)construit le cache du popup nom (fond noir + texte blanc) si l'id a change.
+; (Re)construit le cache du popup (fond noir + texte blanc) si l'id a change.
+; Texte : "Marque sur le mur" pour un cadre vide, sinon le nom de la valeur.
 Func ValeurTableau_EnsureNamePopupCache($hMeasureGfx, $iId)
     If $g_hValeurNamePopupBmp <> 0 And $g_iValeurNamePopupCacheId = $iId Then Return
 
     ValeurTableau_DisposeHoverNameCache()
 
-    Local $sNom = String(Valeurs_GetFieldById($iId, $VALEUR_DEF_NOM))
+    Local $sNom
+    If $iId = $VALEUR_HOVER_EMPTY Then
+        $sNom = L10n_Get("Valeur_EmptyMark")
+    Else
+        $sNom = String(Valeurs_GetFieldById($iId, $VALEUR_DEF_NOM))
+    EndIf
     If $sNom = "" Then Return
 
     Local $aMeasure = Render_MeasureSmallText($hMeasureGfx, $sNom, $FONT_SMALL)
@@ -321,7 +328,7 @@ Func ValeurTableau_DisposeHoverNameCache()
         _GDIPlus_BitmapDispose($g_hValeurNamePopupBmp)
         $g_hValeurNamePopupBmp = 0
     EndIf
-    $g_iValeurNamePopupCacheId = -1
+    $g_iValeurNamePopupCacheId = $VALEUR_HOVER_NONE
     $g_iValeurNamePopupW = 0
     $g_iValeurNamePopupH = 0
 EndFunc

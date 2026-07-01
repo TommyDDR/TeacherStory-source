@@ -377,6 +377,7 @@ Objective_MentionB=Mentions 'Bien' x ::n::
 Objective_MentionTB=Mentions 'Très Bien' x ::n::
 
 # --- Valeurs (ancetres) : en-tete et ligne "Representee par" ---
+Valeur_EmptyMark=Marque sur le mur
 Valeur_HeaderPresent=Voici la valeur du présent :
 Valeur_HeaderPast=::ordinal:: valeur du passé :
 Valeur_RepresenteePresent=Représentée par vous, James Norray. Soyez en digne.

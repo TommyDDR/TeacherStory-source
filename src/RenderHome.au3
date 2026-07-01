@@ -279,13 +279,18 @@ Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
     Return Teacher_StartShareExperienceAction()
 EndFunc
 
-; Id du tableau "valeur" (1..8) sous le curseur en home, ou -1. La geometrie et la
-; regle de deblocage sont alignees sur Render_DrawHomeValeurFrameToGraphics : le
-; slot i (debloque quand grade > i+1) affiche le tableau d'id i+1. Mutualise entre
-; le clic (ouverture de l'overlay, issue #429) et le survol (popup nom, issue #431).
+; Cadre "valeur" sous le curseur en home. Renvoie l'id du tableau (1..8) pour un
+; cadre debloque, $VALEUR_HOVER_EMPTY (0) pour un cadre vide ("Marque sur le mur",
+; issue #541), ou $VALEUR_HOVER_NONE (-1) si aucun. La geometrie et la regle de
+; deblocage sont alignees sur Render_DrawHomeValeurFrameToGraphics : le slot i
+; (debloque quand grade > i+1) affiche le tableau d'id i+1. Mutualise entre le clic
+; (ouverture de l'overlay, cadres debloques seulement, issue #429) et le survol
+; (popup nom pour les debloques issue #431, "Marque sur le mur" pour les vides #541).
+; Priorite aux cadres debloques : ils renvoient leur id immediatement, un cadre vide
+; n'est retenu que si aucun cadre debloque n'est sous le curseur.
 Func Scene_GetHomeValeurIdAt($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
-        Return -1
+        Return $VALEUR_HOVER_NONE
     EndIf
 
     Local Const $iValeurSlots = 8
@@ -298,19 +303,21 @@ Func Scene_GetHomeValeurIdAt($iMouseX, $iMouseY)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_VALEUR))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_VALEUR))
 
+    Local $iEmptyHit = $VALEUR_HOVER_NONE
     For $i = 0 To $iValeurSlots - 1
-        If $i >= $iUnlocked Then
-            ContinueLoop
-        EndIf
         Local $iScreenX = Render_WorldToScreenX($HOME_RENDER_X + $aValeurX[$i])
         Local $iScreenY = Render_WorldToScreenY($HOME_RENDER_Y + $aValeurY[$i])
-        If $iMouseX >= $iScreenX And $iMouseX <= $iScreenX + $iWidth And _
-                $iMouseY >= $iScreenY And $iMouseY <= $iScreenY + $iHeight Then
+        If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or _
+                $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
+            ContinueLoop
+        EndIf
+        If $i < $iUnlocked Then
             Return $i + 1
         EndIf
+        $iEmptyHit = $VALEUR_HOVER_EMPTY
     Next
 
-    Return -1
+    Return $iEmptyHit
 EndFunc
 
 ; Clic sur un cadre "valeur" debloque du mur de la chambre : ouvre l'overlay du
