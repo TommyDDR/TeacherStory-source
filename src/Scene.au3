@@ -1188,7 +1188,7 @@ Func Scene_AdjustTurnElapsed($iDelta)
     EndIf
 EndFunc
 
-Func Scene_AdjustProfHp($iDelta)
+Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False)
     $iDelta = Int($iDelta)
     If $iDelta < 0 And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
@@ -1224,7 +1224,10 @@ Func Scene_AdjustProfHp($iDelta)
     If $iAppliedDelta <> 0 Then
         Teacher_AnimateHpChange($iAppliedDelta)
     EndIf
-    If $iAppliedDelta > 0 Then
+    ; $bSilentHeal : le regain de vie de l'arret maladie ("Se lever !") joue son
+    ; propre SFX (30__SFX_powerUp04.wav via SickLeave_FullHeal) au lieu du heal
+    ; normal ; on coupe alors le SFX de soin par defaut.
+    If $iAppliedDelta > 0 And Not $bSilentHeal Then
         Sound_PlaySfx("assets/sounds/sfx/69__SFX_heal01.wav")
     EndIf
 

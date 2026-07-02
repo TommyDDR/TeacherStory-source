@@ -636,16 +636,23 @@ Global Const $SICK_LEAVE_ANIM_FRAME_MS = 130
 Global Const $SICK_LEAVE_PIJ_1_MS = 80
 Global Const $SICK_LEAVE_PIJ_2_HOLD_MS = 1000
 
-; TCS_CALL : soigne James a fond (gain de vie de l'arret maladie).
+; TCS_CALL : soigne James a fond (gain de vie de l'arret maladie). Le heal se
+; fait en mode silencieux ($bSilentHeal) pour remplacer le SFX de soin normal
+; (69__SFX_heal01.wav) par le power-up 30__SFX_powerUp04.wav.
 Func SickLeave_FullHeal($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iHeal = Int($g_tScene[$SCENE_PROF_HP_MAX]) - Int($g_tScene[$SCENE_PROF_HP])
     If $iHeal > 0 Then
-        Scene_AdjustProfHp($iHeal)
+        Scene_AdjustProfHp($iHeal, True)
+        Sound_PlaySfx("assets/sounds/sfx/30__SFX_powerUp04.wav")
     EndIf
 EndFunc
 
 Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[12][$TCS_COLS] = [ _
+    ; Au clic sur "Se lever !", on coupe la musique d'ambiance et on joue le
+    ; jingle (comme "Aller en cours") ; la scene school relancera sa musique.
+    Local $aSteps[14][$TCS_COLS] = [ _
+            [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_SUPERJAMES, 0, 0, 0, 1], _
             [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
