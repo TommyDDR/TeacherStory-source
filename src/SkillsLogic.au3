@@ -350,6 +350,13 @@ Func Skills_EnsureTurnHand()
         If StudentAttacks_IsTurnPending() Then
             Return
         EndIf
+        ; Crise de nerfs / fin de mission en cours : on ne tire pas de nouvelle
+        ; main (ni roulette, ni annonce « Tour X ») par-dessus la cinematique de
+        ; mort. La crise se termine par MissionEnd_Trigger(GAMEOVER) puis un
+        ; changement de scene, donc la main n'aura jamais a etre tiree (#569).
+        If TeacherCutscene_IsActive() Or MissionEnd_IsActive() Then
+            Return
+        EndIf
         Skills_RollTurnHand()
     EndIf
 EndFunc
