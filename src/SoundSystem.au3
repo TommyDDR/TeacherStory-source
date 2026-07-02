@@ -36,6 +36,16 @@ Global $g_hSoundMusicPlayTimer = 0      ; anti-rebond du detecteur de fin de bou
 ; et reprise a la fermeture de l'ecran (issue #329).
 Global $g_bSoundSceneBlocked = False
 
+; Retenue de la musique de scene (issue #561). Tant qu'elle est active,
+; Sound_UpdateSceneMusic ne (re)lance aucune piste d'ambiance (silence force).
+; Utilisee par la cinematique d'arrivee en classe, qui veut du silence jusqu'au
+; jingle « Enseignez ! » puis une reprise programmee. Distinct de
+; $g_bSoundSceneBlocked (qui coupe aussi les SFX via Game_IsMusicBlocked) : ici
+; les SFX de la cutscene (portes, jingle) doivent continuer a sonner.
+Global $g_bSoundSceneMusicHold = False
+Global $g_hSoundSceneMusicReleaseTimer = 0   ; 0 = aucune reprise programmee
+Global $g_iSoundSceneMusicReleaseDelayMs = 0
+
 ; --- SFX ---------------------------------------------------------------------
 ; Cache chemin -> alias, pour ne payer l'ouverture qu'une fois par effet.
 Global $g_aSoundSfxPaths[0]
@@ -174,6 +184,45 @@ Func Sound_ResumeMusic()
     $g_hSoundMusicPlayTimer = TimerInit()
 EndFunc
 
+; --- Retenue de la musique de scene (issue #561) ----------------------------
+; Coupe et retient la musique de scene : silence force tant que la retenue n'est
+; pas levee. Stoppe la piste en cours pour garantir le silence quel que soit
+; l'etat anterieur (paused/playing) et empeche Sound_UpdateSceneMusic de
+; relancer la musique d'ambiance.
+Func Sound_HoldSceneMusic()
+    $g_bSoundSceneMusicHold = True
+    $g_hSoundSceneMusicReleaseTimer = 0
+    $g_iSoundSceneMusicReleaseDelayMs = 0
+    Sound_StopMusic()
+EndFunc
+
+; Programme la reprise de la musique de scene dans $iDelayMs (a partir de
+; maintenant). La reprise effective a lieu dans Sound_UpdateSceneMusic a
+; l'echeance (relance la piste d'ambiance depuis le debut). No-op si aucune
+; retenue n'est active.
+Func Sound_ReleaseSceneMusicAfter($iDelayMs)
+    If Not $g_bSoundSceneMusicHold Then Return
+    $g_hSoundSceneMusicReleaseTimer = TimerInit()
+    $g_iSoundSceneMusicReleaseDelayMs = Int($iDelayMs)
+EndFunc
+
+; Leve immediatement la retenue de la musique de scene.
+Func Sound_ReleaseSceneMusic()
+    $g_bSoundSceneMusicHold = False
+    $g_hSoundSceneMusicReleaseTimer = 0
+    $g_iSoundSceneMusicReleaseDelayMs = 0
+EndFunc
+
+; Filet de securite : leve la retenue uniquement si aucune reprise n'est
+; programmee (sinon on laisse la reprise a echeance s'appliquer). Sert a ne pas
+; laisser la musique coupee si la cinematique se termine avant d'avoir arme la
+; reprise (cas anormal).
+Func Sound_ReleaseSceneMusicIfUnscheduled()
+    If $g_bSoundSceneMusicHold And $g_hSoundSceneMusicReleaseTimer = 0 Then
+        Sound_ReleaseSceneMusic()
+    EndIf
+EndFunc
+
 ; Boucle de la musique : a appeler chaque frame. MCI ne boucle pas le mp3
 ; nativement, donc on relance la piste des qu'elle s'arrete.
 Func Sound_Update()
@@ -200,6 +249,19 @@ EndFunc
 ; rearmerait l'anti-rebond et casserait la detection de fin de boucle.
 Func Sound_UpdateSceneMusic($bBlocked = False)
     If Not $g_bSoundInitialized Then Return
+
+    ; Retenue de la musique de scene (issue #561). Tant qu'elle est active on ne
+    ; relance rien (silence). Quand la reprise programmee arrive a echeance, on
+    ; leve la retenue et on tombe dans la logique normale ci-dessous pour
+    ; (re)lancer la piste d'ambiance des cette frame, depuis le debut.
+    If $g_bSoundSceneMusicHold Then
+        If $g_hSoundSceneMusicReleaseTimer <> 0 _
+                And TimerDiff($g_hSoundSceneMusicReleaseTimer) >= $g_iSoundSceneMusicReleaseDelayMs Then
+            Sound_ReleaseSceneMusic()
+        Else
+            Return
+        EndIf
+    EndIf
 
     If $bBlocked Then
         If Not $g_bSoundSceneBlocked Then

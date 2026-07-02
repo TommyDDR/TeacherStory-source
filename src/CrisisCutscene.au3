@@ -10,7 +10,7 @@ Func CrisisCutscene_TriggerForAttacker($iAttacker)
     If MissionEnd_IsActive() Then Return
     If TeacherCutscene_IsActive() Then Return
 
-Local $aSteps[28][$TCS_COLS] = [ _
+Local $aSteps[29][$TCS_COLS] = [ _
     [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
     [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/43__SFX_death01.wav", 0, 0, 0], _
     [$TCS_SAY, L10n_Get("T_Death1"), 1000, 1, 0, 0], _
@@ -30,6 +30,7 @@ Local $aSteps[28][$TCS_COLS] = [ _
     [$TCS_MOVE_TO, 96, 408, 0, 2, 1], _
     [$TCS_MOVE_TO, 93, 386, 0, 2, 1], _
     [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 1], _
+    [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
     [$TCS_FADE, 0, 500, 0, 0, 0], _
     [$TCS_TELEPORT, 74, 357, 0, 0, 0], _
     [$TCS_FADE, 1, 0, 0, 0, 0], _

@@ -1437,8 +1437,10 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
                 $g_tScene[$SCENE_PROF_REST_TIMER] = 0
             EndIf
         Case "staff_room_door_open"
+            If $bValue <> $g_bStaffRoomDoorOpen Then TeacherCutscene_PlayDoorSfx($bValue)
             $g_bStaffRoomDoorOpen = $bValue
         Case "school_intro_door_open"
+            If $bValue <> $g_bSchoolIntroDoorOpen Then TeacherCutscene_PlayDoorSfx($bValue)
             $g_bSchoolIntroDoorOpen = $bValue
             Render_InvalidateAllCaches()
         Case "staff_room_go_to_class_used"
@@ -1448,4 +1450,13 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
         Case "home_pyjama"
             $g_bHomePyjama = $bValue
     EndSwitch
+EndFunc
+
+; Joue le SFX correspondant a une transition d'etat de porte pilotee par
+; cinematique : ouverture -> 65__SFX_doorOpen, fermeture -> 39__SFX_doorClose.
+; Centralise ici (appele depuis TeacherCutscene_SetFlag sur changement reel du
+; flag) pour garantir le son a CHAQUE ouverture/fermeture de porte, sans avoir a
+; ajouter un step SFX explicite dans chaque cinematique.
+Func TeacherCutscene_PlayDoorSfx($bOpen)
+    Sound_PlaySfx($bOpen ? "assets/sounds/sfx/65__SFX_doorOpen.wav" : "assets/sounds/sfx/39__SFX_doorClose.wav")
 EndFunc

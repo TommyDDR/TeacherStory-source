@@ -493,7 +493,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
     Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
     Local $iThrowDoorOpenMs = $iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS
 
-    Local $aSteps[17][$TCS_COLS] = [ _
+    Local $aSteps[16][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
@@ -502,7 +502,6 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/65__SFX_doorOpen.wav", 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, 0, 0, 0], _
             [$TCS_FACE, 1, 0, 0, 0, 0], _
@@ -852,6 +851,18 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
     Return True
 EndFunc
 
+; Delai (ms) entre le debut du jingle « Enseignez ! » et la reprise de la
+; musique d'ambiance de l'ecole pendant l'arrivee en classe (issue #561).
+Global Const $SCHOOL_ARRIVAL_MUSIC_DELAY_MS = 2000
+
+; Appelee par la cinematique d'arrivee au moment de la banniere « Enseignez ! » :
+; joue le jingle et programme la reprise de la musique de scene 2 s plus tard
+; (la musique ayant ete coupee au debut de l'arrivee via Sound_HoldSceneMusic).
+Func School_ArrivalPlayFightJingle($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Sound_PlaySfx("assets/sounds/sfx/27__SFX_jingle.wav")
+    Sound_ReleaseSceneMusicAfter($SCHOOL_ARRIVAL_MUSIC_DELAY_MS)
+EndFunc
+
 ; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
 ; ment locales a la fonction pour etre retouchees facilement.
 Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -892,7 +903,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_FRAME] = 0
     TeacherCutscene_ForceSceneFadeOverlay(1.0, $GO_TO_BED_FADE_COLOR)
 
-    Local $aSteps[32][$TCS_COLS] = [ _
+    Local $aSteps[31][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $GO_TO_BED_FADE_COLOR, 0, 0], _
@@ -901,12 +912,10 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_ANIM, $JAMES_ANIM_TIE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/65__SFX_doorOpen.wav", 0, 0, 0], _
             [$TCS_WAIT, $iDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesInsideX, $iJamesInsideY, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/39__SFX_doorClose.wav", 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, 0, 0, 0], _
@@ -920,6 +929,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _
             [$TCS_SCREEN_SHAKE, 0, 2, 500, 0, 0], _
+            [$TCS_CALL, "School_ArrivalPlayFightJingle", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_WRITE, 0, 0, 0, 1], _
@@ -935,6 +945,10 @@ EndFunc
 ; soit via Scene_SetActiveScene ou directement au tout premier choix de mission
 ; d'une sauvegarde (scene deja l'ecole, issue #417).
 Func School_BeginCourseArrival()
+    ; Coupe la musique d'ambiance des l'entree en classe (issue #561) : silence
+    ; jusqu'au jingle « Enseignez ! », qui reprogramme la reprise a +2 s. Fait
+    ; ici (avant la 1re frame en scene) pour eviter tout blip de la musique ecole.
+    Sound_HoldSceneMusic()
     Bus_ResetForCourse()
     ; Coupe toute roulette encore en cours (et son SFX) avant l'entree : sinon
     ; une roulette residuelle finirait son animation/ses sons pendant la
@@ -952,6 +966,11 @@ EndFunc
 Func School_OnArrivalCutsceneEnd()
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
+    ; Filet de securite (issue #561) : normalement la reprise de la musique est
+    ; programmee par le jingle « Enseignez ! » (+2 s) et s'applique meme apres la
+    ; fin de la cinematique. Si la retenue est encore active sans reprise
+    ; programmee (cinematique ecourtee avant le splash), on la leve ici.
+    Sound_ReleaseSceneMusicIfUnscheduled()
     Render_InvalidateAllCaches()
     Teacher_StopSpecialAnimation()
     ; Maintenant seulement, on tire la main : Skills_RollTurnHand lance la

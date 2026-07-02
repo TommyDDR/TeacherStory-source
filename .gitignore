@@ -25,6 +25,8 @@ Desktop.ini
 *.zip
 *.7z
 *.db
+*.db-shm
+*.db-wal
 cache/
 tests/last_results.txt
 
