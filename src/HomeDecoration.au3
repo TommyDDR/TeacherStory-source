@@ -72,6 +72,14 @@ Global $g_aHomeDecoColor[$HOMEDECO_COUNT] = [-1, -1, -1, -1, -1, -1, -1, -1, -1,
 ; et invalide a chaque changement de couleur. 0 / "" = non construit.
 Global $g_ahHomeDecoTintAttr[$HOMEDECO_COUNT]
 
+; Variantes teintees pre-rendues, indexees par asset (issue #565) : la teinte
+; par matrice couleur est le chemin lent de GDI+ ; appliquee chaque frame sur
+; les elements dessines en direct (canape...), elle coutait ~0,2 ms par draw.
+; On la cuit une fois dans un bitmap PARGB a la taille source, le dessin par
+; frame redevient un DrawImage rapide. Invalide en bloc au changement de
+; couleur (rare). Tableau redimensionne paresseusement sur $g_aAssets.
+Global $g_ahHomeDecoTintedAssets[1]
+
 ; Marque le decor statique Home a reconstruire apres un changement de variante
 ; (le decor de la piece est mis en cache dans un bitmap statique, cf.
 ; Render_DrawStaticScene).
@@ -230,12 +238,82 @@ Func HomeDeco_InvalidateTintAttr($iCategory)
         _GDIPlus_ImageAttributesDispose($hAttr)
     EndIf
     $g_ahHomeDecoTintAttr[$iCategory] = 0
+    ; Une teinte a change : les variantes teintees pre-rendues sont perimees.
+    HomeDeco_DisposeTintedAssets()
+EndFunc
+
+Func HomeDeco_DisposeTintedAssets()
+    For $i = 0 To UBound($g_ahHomeDecoTintedAssets) - 1
+        If $g_ahHomeDecoTintedAssets[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_ahHomeDecoTintedAssets[$i])
+            $g_ahHomeDecoTintedAssets[$i] = 0
+        EndIf
+    Next
+EndFunc
+
+; Bitmap teinte pre-rendu de l'asset (construit a la demande). 0 si echec :
+; l'appelant retombe sur le dessin teinte direct.
+Func HomeDeco_GetTintedAssetBitmap($iAsset, $hAttr)
+    If UBound($g_ahHomeDecoTintedAssets) < UBound($g_aAssets) Then
+        ReDim $g_ahHomeDecoTintedAssets[UBound($g_aAssets)]
+    EndIf
+    If $iAsset < 0 Or $iAsset >= UBound($g_ahHomeDecoTintedAssets) Then
+        Return 0
+    EndIf
+    If $g_ahHomeDecoTintedAssets[$iAsset] <> 0 Then
+        Return $g_ahHomeDecoTintedAssets[$iAsset]
+    EndIf
+
+    Local $iWidth = Render_GetAssetWidth($iAsset)
+    Local $iHeight = Render_GetAssetHeight($iAsset)
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGfx = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+    _GDIPlus_GraphicsClear($hGfx, 0x00000000)
+    ; Teinte appliquee une seule fois, a l'echelle source (la mise a l'echelle
+    ; du blit par frame est en NearestNeighbor : resultat identique).
+    _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_aAssets[$iAsset], 0, 0, $iWidth, $iHeight, 0, 0, $iWidth, $iHeight, $hAttr)
+    _GDIPlus_GraphicsDispose($hGfx)
+
+    $g_ahHomeDecoTintedAssets[$iAsset] = $hBitmap
+    Return $hBitmap
 EndFunc
 
 ; Dessine un asset en appliquant la teinte de la categorie (ou sans teinte si
 ; aucune couleur n'est definie).
 Func HomeDeco_DrawAsset($hGraphics, $iCategory, $iAsset, $iWorldX, $iWorldY)
-    Render_DrawAssetWorldToGraphicsTinted($hGraphics, $iAsset, $iWorldX, $iWorldY, HomeDeco_GetTintAttr($iCategory))
+    Local $hAttr = HomeDeco_GetTintAttr($iCategory)
+    If $hAttr = 0 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+
+    ; Variante teintee pre-rendue (issue #565) : blit rapide au lieu de la
+    ; matrice couleur par frame. Fallback en dessin teinte direct si echec.
+    Local $hTinted = HomeDeco_GetTintedAssetBitmap($iAsset, $hAttr)
+    If $hTinted = 0 Then
+        Render_DrawAssetWorldToGraphicsTinted($hGraphics, $iAsset, $iWorldX, $iWorldY, $hAttr)
+        Return
+    EndIf
+
+    If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
+        Return
+    EndIf
+    Local $iWidth = Render_GetAssetWidth($iAsset)
+    Local $iHeight = Render_GetAssetHeight($iAsset)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hTinted, 0, 0, $iWidth, $iHeight, _
+            Render_WorldToScreenX($iWorldX), Render_WorldToScreenY($iWorldY), _
+            Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))
 EndFunc
 
 ; Conversion HSL -> RGB packe 0xRRGGBB. $fH dans [0,360], $fS et $fL dans [0,1].

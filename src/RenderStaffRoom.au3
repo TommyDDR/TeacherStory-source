@@ -642,6 +642,29 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
+; Contenu pur du bloc reunion (chaise, table, BN, copies, chaises metal), SANS
+; le glow pulse : builder du calque mobilier (issue #565), appele a la
+; reconstruction de la scene statique. L'ordre de dessin est celui d'origine.
+Func Render_DrawStaffRoomMeetingBlockToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 106, $STAFF_ROOM_RENDER_Y + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $STAFF_ROOM_RENDER_X + 77, $STAFF_ROOM_RENDER_Y + 103)
+EndFunc
+
+; Glow pulse des copies a corriger + redessin de paper_1 par-dessus (le glow
+; reste hors calque pour pulser chaque frame sans invalider le cache).
+Func Render_DrawStaffRoomMeetingPaperGlowToGraphics($hGraphics)
+    If Not Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
+        Return
+    EndIf
+    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, 80)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
+EndFunc
+
 Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
     If $hGraphics = 0 Then
         Return
@@ -651,6 +674,8 @@ Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
     Local $bMeetingBlockInFront = Not Render_IsTeacherInFrontOfMeetingBlock()
 
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT Then
+        ; Animation "corriger les copies" : entrelacement special chaise/bloc
+        ; par phase, on garde le dessin direct d'origine (rare, hors calque).
         If Not $bFrontLayer Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
             ; Phase de boucle : James par-dessus la table -> on dessine tout le
@@ -661,22 +686,29 @@ Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
             ; arriere, on ne la redessine pas par-dessus James.
             If $g_bCorrectCopiesOverTable Then Return
         EndIf
-    Else
-        If $bFrontLayer <> $bMeetingBlockInFront Then
-            Return
+
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
+        If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
+            Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, $iStaffRoomGlowPulseMs)
         EndIf
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 106, $STAFF_ROOM_RENDER_Y + 103)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $STAFF_ROOM_RENDER_X + 77, $STAFF_ROOM_RENDER_Y + 103)
+        Return
     EndIf
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
-    If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, $iStaffRoomGlowPulseMs)
+    If $bFrontLayer <> $bMeetingBlockInFront Then
+        Return
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 106, $STAFF_ROOM_RENDER_Y + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $STAFF_ROOM_RENDER_X + 77, $STAFF_ROOM_RENDER_Y + 103)
+
+    ; Bloc non anime : 1 blit du calque mobilier au lieu de ~8 draws par frame
+    ; (issue #565). Fallback en dessin direct si le calque n'existe pas.
+    If Not Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerABitmap) Then
+        Render_DrawStaffRoomMeetingBlockToGraphics($hGraphics)
+    EndIf
+    Render_DrawStaffRoomMeetingPaperGlowToGraphics($hGraphics)
 EndFunc
 
 Func Render_GetTeacherGroundSegment(ByRef $iLeftX, ByRef $iLeftY, ByRef $iRightX, ByRef $iRightY)
@@ -805,6 +837,14 @@ Func Render_IsTeacherInFrontOfMeetingBlock()
             $g_iMeetingBlockSortCache[0], $g_iMeetingBlockSortCache[1], $g_iMeetingBlockSortCache[2], $g_iMeetingBlockSortCache[3]) >= 0)
 EndFunc
 
+; Contenu pur de la couche avant fixe (table d'appoint, copie, mur) : builder
+; du calque mobilier B (issue #565), appele a la reconstruction du statique.
+Func Render_DrawStaffRoomFrontTrioToGraphics($hGraphics)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $STAFF_ROOM_RENDER_X + 187, $STAFF_ROOM_RENDER_Y + 74)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 189, $STAFF_ROOM_RENDER_Y + 64)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49)
+EndFunc
+
 Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
     If $hGraphics = 0 Then
         Return
@@ -821,7 +861,8 @@ Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $STAFF_ROOM_RENDER_X + 187, $STAFF_ROOM_RENDER_Y + 74)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 189, $STAFF_ROOM_RENDER_Y + 64)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49)
+    ; Trio non anime : 1 blit du calque mobilier B (issue #565), fallback direct.
+    If Not Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerBBitmap) Then
+        Render_DrawStaffRoomFrontTrioToGraphics($hGraphics)
+    EndIf
 EndFunc

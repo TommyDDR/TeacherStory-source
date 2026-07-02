@@ -1,12 +1,14 @@
 #include-once
 
-; Cinematique de crise de nerfs : declenchee quand une attaque d'eleve met les
-; HP de James a 0. Elle prend la main jusqu'a la fin, puis declenche la
-; resolution GAMEOVER de la mission via son callback de fin.
+; Cinematique de crise de nerfs : declenchee des que le self-control de James
+; tombe a 0 en classe, quelle que soit la source des degats (check centralise
+; dans Scene_AdjustProfHp : attaque directe, etat par tour type Supplice
+; vaudou, cout d'un skill). Elle prend la main jusqu'a la fin, puis declenche
+; la resolution GAMEOVER de la mission via son callback de fin.
 
 Global Const $CRISIS_FLOAT_TEXT_COLOR = 0xFFFFD27A
 
-Func CrisisCutscene_TriggerForAttacker($iAttacker)
+Func CrisisCutscene_Trigger()
     If MissionEnd_IsActive() Then Return
     If TeacherCutscene_IsActive() Then Return
 

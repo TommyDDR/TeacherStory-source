@@ -424,8 +424,7 @@ Global Enum _
     $ENGINE_HUD_PRESENT_Y, _
     $ENGINE_STATIC_CAMERA_X, _
     $ENGINE_STATIC_CAMERA_Y, _
-    $ENGINE_STATIC_PROF_X, _
-    $ENGINE_STATIC_PROF_Y, _
+    $ENGINE_STATIC_SCENE_TYPE, _
     $ENGINE_STATIC_ACTIVE_CLASSROOM, _
     $ENGINE_MAX
 
@@ -1041,6 +1040,26 @@ Global $g_iTargetingTitleCacheH = 0
 ; pas peint (il depend de la souris et est dessine en overlay chaque frame, pour
 ; ne pas invalider le cache a chaque mouvement de souris sur le HUD).
 Global $g_bHudRenderingToCache = False
+; Memo de l'usabilite des slots HUD (issue #565) : la chaine Skills_ValidateUse
+; (~0,5 ms) etait recalculee plusieurs fois PAR FRAME via les glows home/staff
+; (Hud_CanDrawSlotGlow) et l'overlay de survol (grisaille + glow). Cle scalaire
+; bon marche + filet periodique, meme patron que RenderOutGameUi_ShouldRedraw.
+; -1 = inconnu, 0 = inutilisable, 1 = utilisable. Indexe [type][index].
+Global $g_aHudUsableCache[4][12]
+Global $g_sHudUsableCacheKey = ""
+Global $g_iHudUsableCacheFrames = 999
+; Etat clavier batche (issue #565) : 1 DllCall GetKeyboardState par frame au
+; lieu de ~27 GetAsyncKeyState (~11 µs piece) dans Input_HandleKeyboard.
+; Struct byte[256] creee au premier frame (Input_RefreshKeyboardState).
+Global $g_tInputKeyboardState = 0
+; Cache des glows pre-fondus (issue #565) : l'alpha du pulse variait chaque
+; frame et forcait un DrawImage a matrice couleur (chemin lent). On quantifie
+; l'alpha sur $GLOW_FADE_LEVELS niveaux et on pre-rend chaque niveau une fois ;
+; le dessin par frame redevient un DrawImage rapide. Petites entrees (une par
+; bitmap de glow source), lookup lineaire. Voir Render_GetFadedGlowBitmap.
+Global Const $GLOW_FADE_LEVELS = 16
+Global $g_aFadedGlowSources[0]
+Global $g_aFadedGlowBitmaps[0][$GLOW_FADE_LEVELS + 1]
 ; Scalaires rapides pour court-circuiter la construction du cache key HUD (évite JoinIntList × 3+)
 Global $g_iHudScalarHP = -999
 Global $g_iHudScalarTurnElapsed = -999
@@ -1054,6 +1073,14 @@ Global $g_iHudScalarItemPack = -999
 Global $g_iHudAnimHp100 = -999
 Global $g_iHudAnimTurn100 = -999
 Global $g_hSchoolForegroundBitmap = 0
+; Calques mobilier home / salle des profs (issue #565), geres dans RenderWorld
+; (Render_EnsureSceneFurnitureLayers / Render_DisposeSceneFurnitureLayers).
+Global $g_hSceneFurnitureLayerABitmap = 0
+Global $g_hSceneFurnitureLayerAGraphics = 0
+Global $g_hSceneFurnitureLayerBBitmap = 0
+Global $g_hSceneFurnitureLayerBGraphics = 0
+Global $g_iSceneFurnitureLayerWidth = 0
+Global $g_iSceneFurnitureLayerHeight = 0
 Global $g_hSchoolForegroundGraphics = 0
 Global $g_hHoverCardBitmap = 0
 Global $g_hHoverCardGraphics = 0
@@ -1206,10 +1233,10 @@ Global $g_aBitmapTintProc = 0
 Global $g_aBitmapGrayscaleProc = 0
 Global $g_hActiveRoomMaskedWallBitmap = 0
 Global $g_iActiveRoomMaskedWallClassroom = -1
-Global $g_iActiveRoomMaskedWallTeacherCenterX = -100000
-Global $g_iActiveRoomMaskedWallTeacherCenterY = -100000
-Global $g_iActiveRoomMaskedWallCameraX = -100000
-Global $g_iActiveRoomMaskedWallCameraY = -100000
+; Cle du composite du mur masque : offset du trou relatif au mur (independant
+; de la camera, cf. Render_EnsureActiveRoomMaskedWall, issue #565).
+Global $g_iActiveRoomMaskedWallMaskX = -100000
+Global $g_iActiveRoomMaskedWallMaskY = -100000
 
 Global Const $STUDENT_COMPOSITE_LEFT = -4
 Global Const $STUDENT_COMPOSITE_TOP = -6
@@ -1295,6 +1322,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CourseAssistant.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
+#include "PerfAutopilot.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -1335,8 +1363,7 @@ Func Engine_CreateState()
     $tState[$ENGINE_HUD_PRESENT_Y] = $tState[$ENGINE_WINDOW_HEIGHT] - ($HUD_SOURCE_HEIGHT * $HUD_LOGICAL_SCALE * $tState[$ENGINE_DISPLAY_SCALE])
     $tState[$ENGINE_STATIC_CAMERA_X] = -100000
     $tState[$ENGINE_STATIC_CAMERA_Y] = -100000
-    $tState[$ENGINE_STATIC_PROF_X] = -100000
-    $tState[$ENGINE_STATIC_PROF_Y] = -100000
+    $tState[$ENGINE_STATIC_SCENE_TYPE] = -1
     $tState[$ENGINE_STATIC_ACTIVE_CLASSROOM] = -1
 
     Return $tState
@@ -3101,6 +3128,69 @@ Func Render_IsPointOverTeacherOpaque($iPointX, $iPointY)
     Return ($iAlpha > 0)
 EndFunc
 
+Func Render_DisposeFadedGlowCache()
+    For $i = 0 To UBound($g_aFadedGlowSources) - 1
+        For $iLevel = 0 To $GLOW_FADE_LEVELS
+            If $g_aFadedGlowBitmaps[$i][$iLevel] <> 0 Then
+                _GDIPlus_BitmapDispose($g_aFadedGlowBitmaps[$i][$iLevel])
+                $g_aFadedGlowBitmaps[$i][$iLevel] = 0
+            EndIf
+        Next
+    Next
+    ReDim $g_aFadedGlowSources[0]
+    ReDim $g_aFadedGlowBitmaps[0][$GLOW_FADE_LEVELS + 1]
+EndFunc
+
+; Bitmap du glow pre-fondu au niveau demande (0..$GLOW_FADE_LEVELS), construit
+; a la demande. 0 si echec (l'appelant retombe sur la matrice couleur directe).
+Func Render_GetFadedGlowBitmap($hGlowBitmap, $iLevel)
+    Local $iEntry = -1
+    For $i = 0 To UBound($g_aFadedGlowSources) - 1
+        If $g_aFadedGlowSources[$i] = $hGlowBitmap Then
+            $iEntry = $i
+            ExitLoop
+        EndIf
+    Next
+    If $iEntry < 0 Then
+        $iEntry = UBound($g_aFadedGlowSources)
+        ReDim $g_aFadedGlowSources[$iEntry + 1]
+        ReDim $g_aFadedGlowBitmaps[$iEntry + 1][$GLOW_FADE_LEVELS + 1]
+        $g_aFadedGlowSources[$iEntry] = $hGlowBitmap
+        For $iL = 0 To $GLOW_FADE_LEVELS
+            $g_aFadedGlowBitmaps[$iEntry][$iL] = 0
+        Next
+    EndIf
+
+    If $g_aFadedGlowBitmaps[$iEntry][$iLevel] <> 0 Then
+        Return $g_aFadedGlowBitmaps[$iEntry][$iLevel]
+    EndIf
+
+    Local $iWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
+    Local $iHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return 0
+    EndIf
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGfx = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return 0
+    EndIf
+    _GDIPlus_GraphicsClear($hGfx, 0x00000000)
+    Local $hAttributes = Render_CreateFadeImageAttributes($iLevel / $GLOW_FADE_LEVELS)
+    If $hAttributes <> 0 Then
+        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hGlowBitmap, 0, 0, $iWidth, $iHeight, 0, 0, $iWidth, $iHeight, $hAttributes)
+        _GDIPlus_ImageAttributesDispose($hAttributes)
+    EndIf
+    _GDIPlus_GraphicsDispose($hGfx)
+
+    $g_aFadedGlowBitmaps[$iEntry][$iLevel] = $hBitmap
+    Return $hBitmap
+EndFunc
+
 Func Render_DrawWorldGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iAsset, $iWorldX, $iWorldY, $fAlpha = 1.0)
     If Not Render_IsWorldAssetVisible($iAsset, $iWorldX, $iWorldY) Then
         Return
@@ -3133,6 +3223,21 @@ Func Render_DrawWorldGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iAsset, $iW
 
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight)
+        Return
+    EndIf
+
+    ; Alpha quantifie -> bitmap pre-fondu en cache : DrawImage rapide au lieu
+    ; de la matrice couleur par frame (issue #565). La quantification sur
+    ; 16 niveaux est invisible sur un pulse sinusoidal.
+    Local $iLevel = Round($fAlpha * $GLOW_FADE_LEVELS)
+    If $iLevel < 0 Then
+        $iLevel = 0
+    ElseIf $iLevel > $GLOW_FADE_LEVELS Then
+        $iLevel = $GLOW_FADE_LEVELS
+    EndIf
+    Local $hFaded = Render_GetFadedGlowBitmap($hGlowBitmap, $iLevel)
+    If $hFaded <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hFaded, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight)
         Return
     EndIf
 
@@ -3308,6 +3413,7 @@ Func Input_Handle()
     If (Not(Engine_IsGameWindowActive())) Then
         Return
     EndIf
+    Input_RefreshKeyboardState()
     If CutsceneEditor_HandleKeyboard() Then
         CutsceneEditor_HandleMouse()
         Return
@@ -3318,6 +3424,21 @@ Func Input_Handle()
     EndIf
     Input_HandleKeyboard()
     Input_HandleMouse()
+EndFunc
+
+; Rafraichit l'etat clavier du frame en un seul DllCall (issue #565).
+; GetKeyboardState lit l'etat synchronise a la file de messages du thread :
+; equivalent a GetAsyncKeyState pour une fenetre active qui pompe ses messages
+; a chaque frame, pour ~27x moins d'appels DLL.
+Func Input_RefreshKeyboardState()
+    If Not IsDllStruct($g_tInputKeyboardState) Then
+        $g_tInputKeyboardState = DllStructCreate("byte[256]")
+    EndIf
+    DllCall("user32.dll", "bool", "GetKeyboardState", "struct*", $g_tInputKeyboardState)
+EndFunc
+
+Func Input_IsKeyDown($iVirtualKey)
+    Return (BitAND(DllStructGetData($g_tInputKeyboardState, 1, $iVirtualKey + 1), 0x80) <> 0)
 EndFunc
 
 ; Saisie clavier (issue #495) : touches debug/dev, changement de scene, camera
@@ -3341,27 +3462,29 @@ Func Input_HandleKeyboard()
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
 
-    Local $bNumpadPlusNow = _IsPressed("6B")
-    Local $bNumpadMinusNow = _IsPressed("6D")
-    Local $bNumpadZeroNow = _IsPressed("60")
-    Local $bNumpadOneNow = _IsPressed("61")
-    Local $bNumpadTwoNow = _IsPressed("62")
-    Local $bNumpadThreeNow = _IsPressed("63")
-    Local $bF5Now = _IsPressed("74")
-    Local $bF6Now = _IsPressed("75")
-    Local $bF9Now = _IsPressed("78")
-    Local $bF1Now = _IsPressed("70")
-    Local $bF2Now = _IsPressed("71")
-    Local $bF3Now = _IsPressed("72")
-    Local $bF4Now = _IsPressed("73")
-    Local $bBNow = _IsPressed("42")
-    Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
-    Local $bAltNow = (_IsPressed("12") Or _IsPressed("A4") Or _IsPressed("A5"))
-    Local $bShiftNow = (_IsPressed("10") Or _IsPressed("A0") Or _IsPressed("A1"))
-    Local $bArrowLeftNow = _IsPressed("25")
-    Local $bArrowUpNow = _IsPressed("26")
-    Local $bArrowRightNow = _IsPressed("27")
-    Local $bArrowDownNow = _IsPressed("28")
+    ; Etat clavier lu dans le snapshot batche du frame (issue #565), au lieu
+    ; d'un DllCall GetAsyncKeyState par touche.
+    Local $bNumpadPlusNow = Input_IsKeyDown(0x6B)
+    Local $bNumpadMinusNow = Input_IsKeyDown(0x6D)
+    Local $bNumpadZeroNow = Input_IsKeyDown(0x60)
+    Local $bNumpadOneNow = Input_IsKeyDown(0x61)
+    Local $bNumpadTwoNow = Input_IsKeyDown(0x62)
+    Local $bNumpadThreeNow = Input_IsKeyDown(0x63)
+    Local $bF5Now = Input_IsKeyDown(0x74)
+    Local $bF6Now = Input_IsKeyDown(0x75)
+    Local $bF9Now = Input_IsKeyDown(0x78)
+    Local $bF1Now = Input_IsKeyDown(0x70)
+    Local $bF2Now = Input_IsKeyDown(0x71)
+    Local $bF3Now = Input_IsKeyDown(0x72)
+    Local $bF4Now = Input_IsKeyDown(0x73)
+    Local $bBNow = Input_IsKeyDown(0x42)
+    Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
+    Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
+    Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
+    Local $bArrowLeftNow = Input_IsKeyDown(0x25)
+    Local $bArrowUpNow = Input_IsKeyDown(0x26)
+    Local $bArrowRightNow = Input_IsKeyDown(0x27)
+    Local $bArrowDownNow = Input_IsKeyDown(0x28)
     Local $iCameraSpeed = 5
 
     If $bNumpadPlusNow And Not $bNumpadPlusDown Then
@@ -3449,7 +3572,7 @@ Func Input_HandleKeyboard()
 
     ; Debug : 'X' ajoute 10 XP en cours, uniquement quand le mode debug F1
     ; (random hand) est actif. Pratique pour tester le passage de niveau.
-    Local $bXNow = _IsPressed("58")
+    Local $bXNow = Input_IsKeyDown(0x58)
     If $bXNow And Not $bXDown And Skills_IsDebugRandomHandEnabled() Then
         Teacher_AddExperience(10, False)
     EndIf
@@ -3587,7 +3710,7 @@ EndFunc
 Func Input_HandleMouse()
     Static $bMouseRightDown = False
     Static $bEnterDown = False
-    Local $bEnterNow = _IsPressed("0D")
+    Local $bEnterNow = Input_IsKeyDown(0x0D)
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
@@ -3621,16 +3744,42 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Gate des hit-tests de survol (issue #565) : souris immobile, camera
+        ; stable et aucun clic => les cibles de survol n'ont pas change, on
+        ; garde l'etat du frame precedent. Un filet periodique (12 frames,
+        ; meme tolerance que le cache de l'UI hors-jeu) rattrape les objets
+        ; qui bougent sous un curseur immobile.
+        Static $iHoverLastMouseX = -99999
+        Static $iHoverLastMouseY = -99999
+        Static $iHoverLastCameraX = -99999
+        Static $iHoverLastCameraY = -99999
+        Static $iHoverFramesSinceRefresh = 999
+        $iHoverFramesSinceRefresh += 1
+        Local $bHoverDirty = ($bLeftPressed Or $bRightPressed Or _
+                $iUiMouseX <> $iHoverLastMouseX Or $iUiMouseY <> $iHoverLastMouseY Or _
+                Render_GetSnappedCameraX() <> $iHoverLastCameraX Or _
+                Render_GetSnappedCameraY() <> $iHoverLastCameraY Or _
+                $iHoverFramesSinceRefresh >= 12)
+        If $bHoverDirty Then
+            $iHoverLastMouseX = $iUiMouseX
+            $iHoverLastMouseY = $iUiMouseY
+            $iHoverLastCameraX = Render_GetSnappedCameraX()
+            $iHoverLastCameraY = Render_GetSnappedCameraY()
+            $iHoverFramesSinceRefresh = 0
+        EndIf
+
         ; Bandeau de menu superieur (issue #247) : hover + clic geres globalement,
         ; sur tous les ecrans, avant les autres handlers. La barre est en haut,
         ; hors de la game-view, donc un clic dedans n'est jamais "in game view".
-        RenderOutGameUi_UpdateTopBarHover($iUiMouseX, $iUiMouseY)
+        If $bHoverDirty Then
+            RenderOutGameUi_UpdateTopBarHover($iUiMouseX, $iUiMouseY)
+        EndIf
         If $bLeftPressed And RenderOutGameUi_HandleTopBarClick($iUiMouseX, $iUiMouseY) Then
             $bEnterDown = $bEnterNow
             Return
         EndIf
 
-        If _IsPressed("1B") Then
+        If Input_IsKeyDown(0x1B) Then
             $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
         EndIf
 
@@ -3699,29 +3848,31 @@ Func Input_HandleMouse()
             $g_tScene[$SCENE_SELECTION_MODE] = 0
         EndIf
 
-        If $bMouseInGameView Then
-            Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-            $g_iRestRoomHoveredActionSkillId = Scene_GetHoveredRestRoomActionSkillId($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-            ; Survol d'un tableau "valeur" en home (issue #431). Supprime quand
-            ; l'overlay tableau (clic) est ouvert : il prend toute la zone de jeu.
-            If ValeurTableau_IsOpen() Then
-                $g_iHomeHoveredValeurId = -1
+        If $bHoverDirty Then
+            If $bMouseInGameView Then
+                Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                $g_iRestRoomHoveredActionSkillId = Scene_GetHoveredRestRoomActionSkillId($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                ; Survol d'un tableau "valeur" en home (issue #431). Supprime quand
+                ; l'overlay tableau (clic) est ouvert : il prend toute la zone de jeu.
+                If ValeurTableau_IsOpen() Then
+                    $g_iHomeHoveredValeurId = -1
+                Else
+                    $g_iHomeHoveredValeurId = Scene_GetHomeValeurIdAt($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                EndIf
+                If Scene_IsSchool() Then
+                    $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                EndIf
+                $g_iOutUiHoveredStudent = -1
+                $g_iOutUiHoveredXp = 0
+                $g_iOutUiHoveredGrade = 0
             Else
-                $g_iHomeHoveredValeurId = Scene_GetHomeValeurIdAt($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                $g_iHudHoverType = $HUD_SLOT_NONE
+                $g_iHudHoverIndex = -1
+                $g_iRestRoomHoveredActionSkillId = -1
+                $g_iHomeHoveredValeurId = -1
+                RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
+                $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
             EndIf
-            If Scene_IsSchool() Then
-                $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-            EndIf
-            $g_iOutUiHoveredStudent = -1
-            $g_iOutUiHoveredXp = 0
-            $g_iOutUiHoveredGrade = 0
-        Else
-            $g_iHudHoverType = $HUD_SLOT_NONE
-            $g_iHudHoverIndex = -1
-            $g_iRestRoomHoveredActionSkillId = -1
-            $g_iHomeHoveredValeurId = -1
-            RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
-            $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
         EndIf
 
         If $g_bSceneZoneDebugEnabled Then
@@ -3819,6 +3970,9 @@ Func Game_Update()
     $g_tEngine[$ENGINE_DELTA_MS] = TimerDiff($g_tEngine[$ENGINE_FRAME_TIMER])
     $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
 
+    ; Harnais de mesure perf (issue #565) : inactif sans perf_autopilot.flag.
+    PerfAutopilot_Update()
+
     $g_tEngine[$ENGINE_FRAME_COUNTER] += 1
     If TimerDiff($g_tEngine[$ENGINE_FPS_TIMER]) >= 1000 Then
         $g_tEngine[$ENGINE_LAST_FPS] = $g_tEngine[$ENGINE_FRAME_COUNTER]
@@ -3902,6 +4056,12 @@ Func Engine_UpdateFpsWatchdog()
 EndFunc
 
 Func Engine_IsGameWindowActive()
+    ; Harnais de mesure perf (issue #565) : pendant une session autopilote,
+    ; l'input est traite comme si la fenetre etait active (le focus ne peut
+    ; pas etre donne au jeu depuis une session automatisee).
+    If $g_bPerfApForceActive Then
+        Return True
+    EndIf
     If $g_tEngine[$ENGINE_GUI] = 0 Then
         Return False
     EndIf
@@ -4250,6 +4410,11 @@ EndFunc
 Func Render_DrawScene()
     Perf_Begin($PERF_SECTION_STATIC)
     Render_DrawStaticScene()
+    ; Mur masque de la classe 0 : il terminait la couche statique, il se
+    ; dessine desormais par frame juste apres son blit (issue #565).
+    If Scene_IsSchool() And Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = 0 And $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
+        Render_DrawActiveRoomMaskedWallOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
     Perf_End($PERF_SECTION_STATIC)
     Render_DrawShockwaves()
 
@@ -4262,7 +4427,15 @@ Func Render_DrawScene()
         Perf_End($PERF_SECTION_CLASSROOM)
         Perf_Begin($PERF_SECTION_FOREGROUND)
         If $g_hSchoolForegroundBitmap <> 0 Then
-            _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hSchoolForegroundBitmap, 0, 0)
+            ; Mur masque des classes 1 et 2 : il ouvrait la couche foreground,
+            ; il se dessine desormais par frame juste avant son blit (issue #565).
+            If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) >= 1 Then
+                Render_DrawActiveRoomMaskedWallOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+            EndIf
+            Local $iFgBlitOffsetX = 0
+            Local $iFgBlitOffsetY = 0
+            Render_GetStaticSceneBlitOffset($iFgBlitOffsetX, $iFgBlitOffsetY)
+            _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hSchoolForegroundBitmap, $iFgBlitOffsetX, $iFgBlitOffsetY)
         Else
             Render_DrawRoomsForegroundToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
         EndIf
@@ -4280,6 +4453,7 @@ Func Render_DrawScene()
     EndIf
 
     If Scene_IsHome() Then
+        Perf_Begin($PERF_SECTION_CLASSROOM)
         Render_DrawHomeInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Le groupe mur SDB n'est plus dans la couche statique : il se dessine
         ; toujours apres les elements de la piece principale (glows compris),
@@ -4287,8 +4461,11 @@ Func Render_DrawScene()
         If Not Render_ShouldDrawHomeSdbWallInFrontOfTeacher() Then
             Render_DrawHomeSdbWallToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         EndIf
+        Perf_End($PERF_SECTION_CLASSROOM)
+        Perf_Begin($PERF_SECTION_FOREGROUND)
         Render_DrawTeacher()
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawParticles()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
@@ -4299,11 +4476,15 @@ Func Render_DrawScene()
         Return
     EndIf
 
+    Perf_Begin($PERF_SECTION_CLASSROOM)
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
     Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Perf_End($PERF_SECTION_CLASSROOM)
+    Perf_Begin($PERF_SECTION_FOREGROUND)
     Render_DrawTeacher()
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Perf_End($PERF_SECTION_FOREGROUND)
     Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
@@ -4564,6 +4745,9 @@ Func Render_RegisterEngineDisposers()
     Render_RegisterDisposer("RenderOutGameUi_DisposeCache")
     Render_RegisterDisposer("AssistantComposit_Dispose")
     Render_RegisterDisposer("Render_DisposeHudEffectCaches")
+    Render_RegisterDisposer("Render_DisposeSceneFurnitureLayers")
+    Render_RegisterDisposer("Render_DisposeFadedGlowCache")
+    Render_RegisterDisposer("HomeDeco_DisposeTintedAssets")
     Render_RegisterDisposer("Render_DisposeTeacherGlowCache")
     Render_RegisterDisposer("Render_DisposeRoomPlanOtherCorridor1Cache")
     Render_RegisterDisposer("Render_DisposeRoomPlanOtherBackCache")

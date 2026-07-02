@@ -99,15 +99,14 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
             Skills_ClearTeacherDamageMemory()
         Else
             Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
+            ; La crise de nerfs a HP 0 est declenchee par Scene_AdjustProfHp
+            ; (check centralise, commun a toutes les sources de degats).
             Scene_AdjustProfHp(-$iDamages)
             Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
             If $iApplied > 0 Then
                 Skills_RegisterTeacherDamage($iAttacker, $iApplied)
             Else
                 Skills_ClearTeacherDamageMemory()
-            EndIf
-            If $iHpBefore > 0 And Int($g_tScene[$SCENE_PROF_HP]) <= 0 Then
-                CrisisCutscene_TriggerForAttacker($iAttacker)
             EndIf
         EndIf
     EndIf

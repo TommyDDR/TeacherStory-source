@@ -32,6 +32,11 @@ Global $g_sSkillsVisibilityCacheKey = ""
 ; Skills_RefreshVisibilityCache des dizaines de fois par frame ; on ne fait donc
 ; le travail qu'une fois par frame. Mis a -1 par toute invalidation explicite.
 Global $g_iSkillsVisibilityCacheFrame = -1
+; Filet periodique de la cle de visibilite (issue #565) : la cle complete est
+; O(skills) (~0,7 ms, JoinIntList + boucle cooldowns) ; toute mutation connue
+; passant par Skills_InvalidateVisibilityCache, la cle ne sert que de
+; rattrapage et n'est reconstruite qu'une fois toutes les 12 frames.
+Global $g_iSkillsVisibilityKeyFrames = 999
 Global $g_aSkillsCachedSchoolVisible[0]
 Global $g_aSkillsCachedHudActions[0]
 Global $g_aSkillsCachedOffClassSkills[0]
@@ -289,6 +294,7 @@ Func Skills_RollTurnHand()
 
     If UBound($aAvailableSkillIds) = 0 Then
         $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+        Skills_InvalidateVisibilityCache()
         Hud_ValidateSelection()
         Return
     EndIf
@@ -311,6 +317,11 @@ Func Skills_RollTurnHand()
     Next
 
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+    ; La main et le bonus du « + » viennent de changer : sans invalidation
+    ; immediate, le filet 12 frames (#565) laisserait SkillRoulette_Start lire
+    ; l'ancien nombre de slots visibles (roues en trop apres un « + » au tour
+    ; precedent, roulette muette sur main encore vide a l'arrivee en classe).
+    Skills_InvalidateVisibilityCache()
     Hud_ValidateSelection()
 
     ; Alerte de fin de cours (#533) : au tirage de la main du tour ou il ne reste
@@ -906,6 +917,8 @@ Func Skills_InvalidateVisibilityCache()
     $g_sSkillsVisibilityCacheKey = ""
     ; Force un vrai refresh meme si on a deja rafraichi dans la frame courante.
     $g_iSkillsVisibilityCacheFrame = -1
+    ; La main a change : le memo d'usabilite des slots HUD est perime (issue #565).
+    $g_sHudUsableCacheKey = ""
 EndFunc
 
 Func Skills_HasActiveEventTrigger()
@@ -1108,6 +1121,16 @@ Func Skills_RefreshVisibilityCache()
         Return
     EndIf
     $g_iSkillsVisibilityCacheFrame = $iFrame
+
+    ; Filet periodique (issue #565) : cache deja valide et pas encore l'heure
+    ; du rattrapage -> on saute la reconstruction de la cle complete (~0,7 ms).
+    ; Toute mutation immediate passe par Skills_InvalidateVisibilityCache (qui
+    ; vide la cle, donc ne prend pas ce raccourci).
+    $g_iSkillsVisibilityKeyFrames += 1
+    If $g_sSkillsVisibilityCacheKey <> "" And $g_iSkillsVisibilityKeyFrames < 12 Then
+        Return
+    EndIf
+    $g_iSkillsVisibilityKeyFrames = 0
 
     Local $sCacheKey = Skills_BuildVisibilityCacheKey()
     If $sCacheKey = $g_sSkillsVisibilityCacheKey Then

@@ -1227,6 +1227,15 @@ Func Scene_AdjustProfHp($iDelta)
     If $iAppliedDelta > 0 Then
         Sound_PlaySfx("assets/sounds/sfx/69__SFX_heal01.wav")
     EndIf
+
+    ; Crise de nerfs : le self-control vient de tomber a zero en classe. Check
+    ; centralise ici (apres la sauvegarde Tizoc) pour couvrir toutes les sources
+    ; de degats : attaques directes des eleves, mais aussi degats indirects qui
+    ; ne passaient par aucun declencheur (etats par tour type Supplice vaudou,
+    ; couts de skills en self-control).
+    If $iOldHp > 0 And Int($g_tScene[$SCENE_PROF_HP]) <= 0 And Scene_IsSchool() And Mission_HasActive() Then
+        CrisisCutscene_Trigger()
+    EndIf
 EndFunc
 
 Func Scene_AdjustProfPillCount($iDelta)

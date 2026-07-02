@@ -93,18 +93,15 @@ Func Render_DrawHomeValeurFrameToGraphics($hGraphics)
     Next
 EndFunc
 
-Func Render_DrawHomeSdbWallToGraphics($hGraphics)
+; Contenu pur du groupe mur SdB (bureau, papiers, murs, sanitaires), SANS le
+; glow pulse : c'est le builder du calque mobilier (issue #565), appele a la
+; reconstruction de la scene statique. L'ordre de dessin est celui d'origine.
+Func Render_DrawHomeSdbWallGroupToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $HOME_RENDER_X + 93, $HOME_RENDER_Y + 51)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
-    ; Corriger les copies n'est proposee que pendant une mission active : dans le
-    ; hub post-mission (maison, mission validee), seuls le canape et l'ordinateur
-    ; restent interactifs, donc pas de glow sur le bureau.
-    If Mission_HasActive() And Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
-    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
     ; Mur de la SdB : la base (SDB_MUR) tourne avec "Murs exterieurs" ; le papier
     ; peint est un overlay TOUJOURS affiche, independant, pilote/teinte uniquement
@@ -114,6 +111,23 @@ Func Render_DrawHomeSdbWallToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_WC), $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LAVABO), $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_BAIGNOIRE), $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
+EndFunc
+
+Func Render_DrawHomeSdbWallToGraphics($hGraphics)
+    ; Groupe non anime : 1 blit du calque mobilier au lieu de ~11 draws par
+    ; frame (issue #565). Fallback en dessin direct si le calque n'existe pas.
+    If Not Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerABitmap) Then
+        Render_DrawHomeSdbWallGroupToGraphics($hGraphics)
+    EndIf
+    ; Corriger les copies n'est proposee que pendant une mission active : dans le
+    ; hub post-mission (maison, mission validee), seuls le canape et l'ordinateur
+    ; restent interactifs, donc pas de glow sur le bureau. Le glow pulse chaque
+    ; frame : il reste hors calque, et paper_2 est redessine par-dessus pour
+    ; conserver l'ordre glow-derriere-objet.
+    If Mission_HasActive() And Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
+    EndIf
 EndFunc
 
 Func Render_GetHomeShareExperienceChairWorldPosition(ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)

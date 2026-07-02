@@ -1495,6 +1495,56 @@ Func Hud_ShouldDrawItemGrayscale($iIndex)
     Return ($g_aProfItemUsedThisTurn[$iIndex] <> 0)
 EndFunc
 
+; Calcul brut de l'usabilite d'un slot skill/action/ajout : chaine
+; Skills_ValidateUse complete (~0,5 ms). Toujours passer par
+; Hud_IsSlotUsableCached en rendu par-frame (issue #565).
+Func Hud_ComputeSlotUsable($iType, $iIndex)
+    Switch $iType
+        Case $HUD_SLOT_SKILL
+            Return Skills_IsHudSlotUsable($iIndex)
+        Case $HUD_SLOT_ACTION
+            Return Skills_IsHudActionSlotUsable($iIndex)
+        Case $HUD_SLOT_SKILL_ADD
+            Return Skills_IsHudAddSlotUsable()
+    EndSwitch
+    Return False
+EndFunc
+
+; Usabilite memoisee d'un slot (issue #565) : le resultat ne change qu'avec
+; l'etat de jeu (tour, main, budget, selection...), resume dans une cle
+; scalaire bon marche ; un filet periodique force le recalcul au plus tard
+; toutes les 12 frames pour rattraper tout etat non capture (meme tolerance
+; que le cache de l'UI hors-jeu). Le memo ne sert qu'au VISUEL (grisaille,
+; glow) : les clics revalident toujours via Skills_ValidateUse.
+Func Hud_IsSlotUsableCached($iType, $iIndex)
+    Local $sKey = Int($g_tScene[$SCENE_ACTIVE_TYPE]) & "|" & Int($g_tScene[$SCENE_TURN_ELAPSED]) & _
+            "|" & $g_iProfSkillHandTurnMarker & "|" & $g_iProfSkillTempBonus & _
+            "|" & Int($g_tScene[$SCENE_PROF_HP]) & "|" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
+            "|" & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|" & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & _
+            "|" & $g_iHudSelectedType & ":" & $g_iHudSelectedIndex & _
+            "|" & (Hud_AreInteractionsLocked() ? 1 : 0)
+
+    $g_iHudUsableCacheFrames += 1
+    If $sKey <> $g_sHudUsableCacheKey Or $g_iHudUsableCacheFrames >= 12 Then
+        For $t = 0 To 3
+            For $i = 0 To 11
+                $g_aHudUsableCache[$t][$i] = -1
+            Next
+        Next
+        $g_sHudUsableCacheKey = $sKey
+        $g_iHudUsableCacheFrames = 0
+    EndIf
+
+    If $iType < 0 Or $iType > 3 Or $iIndex < 0 Or $iIndex > 11 Then
+        Return Hud_ComputeSlotUsable($iType, $iIndex)
+    EndIf
+
+    If $g_aHudUsableCache[$iType][$iIndex] = -1 Then
+        $g_aHudUsableCache[$iType][$iIndex] = (Hud_ComputeSlotUsable($iType, $iIndex) ? 1 : 0)
+    EndIf
+    Return ($g_aHudUsableCache[$iType][$iIndex] = 1)
+EndFunc
+
 Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
     If Hud_AreInteractionsLocked() Then
         Return True
@@ -1503,17 +1553,17 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
         Return Hud_ShouldDrawItemGrayscale($iIndex)
     EndIf
     If $iType = $HUD_SLOT_SKILL And Not Scene_IsRestRoom() Then
-        Return (Not Skills_IsHudSlotUsable($iIndex))
+        Return (Not Hud_IsSlotUsableCached($iType, $iIndex))
     EndIf
     If $iType = $HUD_SLOT_ACTION Then
         If Scene_IsRestRoom() Then
             ; Tous les assistants grises une fois un choix effectue.
             Return ($g_iStaffRoomSelectedAssistant >= 0)
         EndIf
-        Return (Not Skills_IsHudActionSlotUsable($iIndex))
+        Return (Not Hud_IsSlotUsableCached($iType, $iIndex))
     EndIf
     If $iType = $HUD_SLOT_SKILL_ADD Then
-        Return (Not Skills_IsHudAddSlotUsable())
+        Return (Not Hud_IsSlotUsableCached($iType, 0))
     EndIf
     Return False
 EndFunc

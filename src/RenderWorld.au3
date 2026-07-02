@@ -1,14 +1,129 @@
+; Marge du cache statique (en pixels monde) : le bitmap statique (et le
+; foreground ecole) est rendu avec ce debord de chaque cote, puis blitte
+; decale du delta camera. Pendant un pan (traveling d'entree en cours,
+; offset manuel), le rebuild complet (~11 ms en ecole) ne se declenche donc
+; que quand le pan sort de la marge, au lieu de chaque pixel de camera
+; (issue #565). Les bitmaps sont crees a la taille fenetre (plus grands que
+; la game view) : la marge tient dans l'espace deja alloue.
+Global Const $STATIC_SCENE_PAD_WORLD_X = 128
+Global Const $STATIC_SCENE_PAD_WORLD_Y = 64
+; Pendant la reconstruction des couches cachees (statique / foreground), le
+; mur avant de la classe ACTIVE (celui au trou suiveur autour de James) n'y
+; est pas peint : il est dessine par frame via
+; Render_DrawActiveRoomMaskedWallOverlay, pour que la position de James
+; n'invalide plus tout le cache statique (issue #565).
+Global $g_bRenderSkipActiveMaskedWall = False
+
+; Calques "mobilier" par scene (issue #565) : groupes de decor non animes de
+; la home (groupe mur SdB) et de la salle des profs (bloc reunion = calque A,
+; trio avant = calque B), reconstruits avec la scene statique au meme
+; origin/marge et blittes chaque frame a leur position d'origine dans la
+; sequence de dessin. Les glows pulses restent dessines par frame, objet
+; redessine par-dessus. Crees paresseusement a la premiere reconstruction.
+Func Render_EnsureSceneFurnitureLayers()
+    Local $iWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return False
+    EndIf
+
+    If $g_hSceneFurnitureLayerABitmap <> 0 And $g_hSceneFurnitureLayerBBitmap <> 0 And _
+            $g_iSceneFurnitureLayerWidth = $iWidth And $g_iSceneFurnitureLayerHeight = $iHeight Then
+        Return True
+    EndIf
+
+    Render_DisposeSceneFurnitureLayers()
+
+    $g_hSceneFurnitureLayerABitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    If $g_hSceneFurnitureLayerABitmap <> 0 Then
+        $g_hSceneFurnitureLayerAGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSceneFurnitureLayerABitmap)
+    EndIf
+    $g_hSceneFurnitureLayerBBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    If $g_hSceneFurnitureLayerBBitmap <> 0 Then
+        $g_hSceneFurnitureLayerBGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSceneFurnitureLayerBBitmap)
+    EndIf
+    If $g_hSceneFurnitureLayerAGraphics = 0 Or $g_hSceneFurnitureLayerBGraphics = 0 Then
+        Render_DisposeSceneFurnitureLayers()
+        Return False
+    EndIf
+
+    $g_iSceneFurnitureLayerWidth = $iWidth
+    $g_iSceneFurnitureLayerHeight = $iHeight
+    Return True
+EndFunc
+
+Func Render_DisposeSceneFurnitureLayers()
+    If $g_hSceneFurnitureLayerAGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hSceneFurnitureLayerAGraphics)
+        $g_hSceneFurnitureLayerAGraphics = 0
+    EndIf
+    If $g_hSceneFurnitureLayerABitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hSceneFurnitureLayerABitmap)
+        $g_hSceneFurnitureLayerABitmap = 0
+    EndIf
+    If $g_hSceneFurnitureLayerBGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hSceneFurnitureLayerBGraphics)
+        $g_hSceneFurnitureLayerBGraphics = 0
+    EndIf
+    If $g_hSceneFurnitureLayerBBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hSceneFurnitureLayerBBitmap)
+        $g_hSceneFurnitureLayerBBitmap = 0
+    EndIf
+    $g_iSceneFurnitureLayerWidth = 0
+    $g_iSceneFurnitureLayerHeight = 0
+EndFunc
+
+; Blitte un calque mobilier a l'offset du statique. Renvoie False si le calque
+; n'existe pas (l'appelant retombe alors sur le dessin direct).
+Func Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $hLayerBitmap)
+    If $hLayerBitmap = 0 Then
+        Return False
+    EndIf
+
+    Local $iOffsetX = 0
+    Local $iOffsetY = 0
+    Render_GetStaticSceneBlitOffset($iOffsetX, $iOffsetY)
+    _GDIPlus_GraphicsDrawImage($hGraphics, $hLayerBitmap, $iOffsetX, $iOffsetY)
+    Return True
+EndFunc
+
 Func Render_RebuildStaticScene()
     If $g_tEngine[$ENGINE_STATIC_GFX] = 0 Then
         Return
     EndIf
 
+    ; Repere decale : camera reculee de la marge + bornes logiques elargies,
+    ; pour que WorldToScreen et le culling remplissent tout le bitmap a marge.
+    Local $fSavedCameraX = $g_tCamera[$CAMERA_X]
+    Local $fSavedCameraY = $g_tCamera[$CAMERA_Y]
+    Local $iSavedLogicalWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iSavedLogicalHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    Local $iSavedWorldViewHeight = $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT]
+    Local $iOriginCameraX = Render_GetSnappedCameraX()
+    Local $iOriginCameraY = Render_GetSnappedCameraY()
+    $g_tCamera[$CAMERA_X] = $iOriginCameraX - $STATIC_SCENE_PAD_WORLD_X
+    $g_tCamera[$CAMERA_Y] = $iOriginCameraY - $STATIC_SCENE_PAD_WORLD_Y
+    $g_tEngine[$ENGINE_LOGICAL_WIDTH] += 2 * Render_ScaledOffset($STATIC_SCENE_PAD_WORLD_X)
+    $g_tEngine[$ENGINE_LOGICAL_HEIGHT] += 2 * Render_ScaledOffset($STATIC_SCENE_PAD_WORLD_Y)
+    $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] += 2 * $STATIC_SCENE_PAD_WORLD_Y
+    $g_bRenderSkipActiveMaskedWall = True
+
     _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], $BG_COLOR)
     Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
     If Scene_IsStaffRoom() Then
         Render_DrawStaffRoomToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
+        If Render_EnsureSceneFurnitureLayers() Then
+            _GDIPlus_GraphicsClear($g_hSceneFurnitureLayerAGraphics, 0x00000000)
+            Render_DrawStaffRoomMeetingBlockToGraphics($g_hSceneFurnitureLayerAGraphics)
+            _GDIPlus_GraphicsClear($g_hSceneFurnitureLayerBGraphics, 0x00000000)
+            Render_DrawStaffRoomFrontTrioToGraphics($g_hSceneFurnitureLayerBGraphics)
+        EndIf
     ElseIf Scene_IsHome() Then
         Render_DrawHomeToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
+        If Render_EnsureSceneFurnitureLayers() Then
+            _GDIPlus_GraphicsClear($g_hSceneFurnitureLayerAGraphics, 0x00000000)
+            Render_DrawHomeSdbWallGroupToGraphics($g_hSceneFurnitureLayerAGraphics)
+        EndIf
     Else
         Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 1)
         If $g_hSchoolForegroundBitmap <> 0 And $g_hSchoolForegroundGraphics <> 0 Then
@@ -16,32 +131,51 @@ Func Render_RebuildStaticScene()
             Render_DrawRoomsForegroundFixedToGraphics($g_hSchoolForegroundGraphics, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
         EndIf
     EndIf
-    $g_tEngine[$ENGINE_STATIC_CAMERA_X] = Render_GetSnappedCameraX()
-    $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = Render_GetSnappedCameraY()
-    $g_tEngine[$ENGINE_STATIC_PROF_X] = Int($g_tScene[$SCENE_PROF_X])
-    $g_tEngine[$ENGINE_STATIC_PROF_Y] = Int($g_tScene[$SCENE_PROF_Y])
+
+    $g_bRenderSkipActiveMaskedWall = False
+    $g_tCamera[$CAMERA_X] = $fSavedCameraX
+    $g_tCamera[$CAMERA_Y] = $fSavedCameraY
+    $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iSavedLogicalWidth
+    $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iSavedLogicalHeight
+    $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] = $iSavedWorldViewHeight
+
+    $g_tEngine[$ENGINE_STATIC_CAMERA_X] = $iOriginCameraX
+    $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = $iOriginCameraY
+    $g_tEngine[$ENGINE_STATIC_SCENE_TYPE] = Int($g_tScene[$SCENE_ACTIVE_TYPE])
     $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
     Room_ClearShareChairVisualStateDirty()
     HomeDeco_ClearStaticDirty()
 EndFunc
 
+; Offset de blit (pixels ecran) du bitmap statique / foreground : marge + delta
+; camera depuis la reconstruction. Renvoie False si le pan est sorti de la
+; marge (rebuild necessaire).
+Func Render_GetStaticSceneBlitOffset(ByRef $iOffsetX, ByRef $iOffsetY)
+    Local $iDeltaX = Render_GetSnappedCameraX() - $g_tEngine[$ENGINE_STATIC_CAMERA_X]
+    Local $iDeltaY = Render_GetSnappedCameraY() - $g_tEngine[$ENGINE_STATIC_CAMERA_Y]
+    $iOffsetX = -Render_ScaledOffset($STATIC_SCENE_PAD_WORLD_X + $iDeltaX)
+    $iOffsetY = -Render_ScaledOffset($STATIC_SCENE_PAD_WORLD_Y + $iDeltaY)
+    Return (Abs($iDeltaX) <= $STATIC_SCENE_PAD_WORLD_X And Abs($iDeltaY) <= $STATIC_SCENE_PAD_WORLD_Y)
+EndFunc
+
 Func Render_DrawStaticScene()
-    If $g_tEngine[$ENGINE_STATIC_CAMERA_X] <> Render_GetSnappedCameraX() Or _
-            $g_tEngine[$ENGINE_STATIC_CAMERA_Y] <> Render_GetSnappedCameraY() Or _
-            $g_tEngine[$ENGINE_STATIC_PROF_X] <> Int($g_tScene[$SCENE_PROF_X]) Or _
-            $g_tEngine[$ENGINE_STATIC_PROF_Y] <> Int($g_tScene[$SCENE_PROF_Y]) Or _
+    Local $iBlitOffsetX = 0
+    Local $iBlitOffsetY = 0
+    If Not Render_GetStaticSceneBlitOffset($iBlitOffsetX, $iBlitOffsetY) Or _
+            $g_tEngine[$ENGINE_STATIC_SCENE_TYPE] <> Int($g_tScene[$SCENE_ACTIVE_TYPE]) Or _
             $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] <> Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) Or _
             Room_IsShareChairAnimationActiveForScene($g_tScene[$SCENE_ACTIVE_TYPE]) Or _
             Room_IsShareChairVisualStateDirty() Or _
             HomeDeco_IsStaticDirty() Then
         Render_RebuildStaticScene()
+        Render_GetStaticSceneBlitOffset($iBlitOffsetX, $iBlitOffsetY)
     EndIf
 
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         ; Le bitmap statique est opaque : SourceCopy remplace le blend
         ; per-pixel par une copie directe, puis on restaure SourceOver.
         _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 1)
-        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], 0, 0)
+        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], $iBlitOffsetX, $iBlitOffsetY)
         _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
         Return
     EndIf
@@ -79,10 +213,8 @@ Func Render_DisposeActiveRoomMaskedWallCache()
         $g_hActiveRoomMaskedWallBitmap = 0
     EndIf
     $g_iActiveRoomMaskedWallClassroom = -1
-    $g_iActiveRoomMaskedWallTeacherCenterX = -100000
-    $g_iActiveRoomMaskedWallTeacherCenterY = -100000
-    $g_iActiveRoomMaskedWallCameraX = -100000
-    $g_iActiveRoomMaskedWallCameraY = -100000
+    $g_iActiveRoomMaskedWallMaskX = -100000
+    $g_iActiveRoomMaskedWallMaskY = -100000
 EndFunc
 
 Func Render_BitmapCreateBitmapWithAlpha($hBitmap, $hAlpha, $iChannel = 0)
@@ -229,17 +361,20 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
         Return 0
     EndIf
 
+    ; Cle du composite = offset du trou RELATIF au mur (independant de la
+    ; camera) : un pan ne le reconstruit plus, seul un deplacement de James
+    ; relatif au mur le fait (issue #565).
     Local $iTeacherCenterX = 0
     Local $iTeacherCenterY = 0
     Render_GetTeacherSpriteCenterScreen($iTeacherCenterX, $iTeacherCenterY)
-    Local $iCameraX = Render_GetSnappedCameraX()
-    Local $iCameraY = Render_GetSnappedCameraY()
+    Local $iKeyMaskWidth = Render_ScaledSize(_GDIPlus_ImageGetWidth($g_hRoomMaskImage))
+    Local $iKeyMaskHeight = Render_ScaledSize(_GDIPlus_ImageGetHeight($g_hRoomMaskImage))
+    Local $iKeyMaskX = ($iTeacherCenterX - Render_WorldToScreenX($iWallWorldX)) - Int($iKeyMaskWidth / 2)
+    Local $iKeyMaskY = ($iTeacherCenterY - Render_WorldToScreenY($iWallWorldY)) - Int($iKeyMaskHeight / 2)
     If $g_hActiveRoomMaskedWallBitmap <> 0 And _
             $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And _
-            $g_iActiveRoomMaskedWallTeacherCenterX = $iTeacherCenterX And _
-            $g_iActiveRoomMaskedWallTeacherCenterY = $iTeacherCenterY And _
-            $g_iActiveRoomMaskedWallCameraX = $iCameraX And _
-            $g_iActiveRoomMaskedWallCameraY = $iCameraY Then
+            $g_iActiveRoomMaskedWallMaskX = $iKeyMaskX And _
+            $g_iActiveRoomMaskedWallMaskY = $iKeyMaskY Then
         Return $g_hActiveRoomMaskedWallBitmap
     EndIf
 
@@ -285,13 +420,7 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     _GDIPlus_GraphicsSetSmoothingMode($hMaskGraphics, 0)
     _GDIPlus_GraphicsClear($hMaskGraphics, 0xFF00FF00)
 
-    Local $iMaskWidth = Render_ScaledSize(_GDIPlus_ImageGetWidth($g_hRoomMaskImage))
-    Local $iMaskHeight = Render_ScaledSize(_GDIPlus_ImageGetHeight($g_hRoomMaskImage))
-    Local $iWallScreenX = Render_WorldToScreenX($iWallWorldX)
-    Local $iWallScreenY = Render_WorldToScreenY($iWallWorldY)
-    Local $iMaskX = ($iTeacherCenterX - $iWallScreenX) - Int($iMaskWidth / 2)
-    Local $iMaskY = ($iTeacherCenterY - $iWallScreenY) - Int($iMaskHeight / 2)
-    _GDIPlus_GraphicsDrawImageRect($hMaskGraphics, $g_hRoomMaskImage, $iMaskX, $iMaskY, $iMaskWidth, $iMaskHeight)
+    _GDIPlus_GraphicsDrawImageRect($hMaskGraphics, $g_hRoomMaskImage, $iKeyMaskX, $iKeyMaskY, $iKeyMaskWidth, $iKeyMaskHeight)
     _GDIPlus_GraphicsDispose($hMaskGraphics)
 
     $g_hActiveRoomMaskedWallBitmap = Render_BitmapCreateBitmapWithAlpha($hWallBitmap, $hMaskBitmap, 2)
@@ -302,11 +431,18 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
         Return 0
     EndIf
 
+    ; Le composite est desormais blitte chaque frame (issue #565) : on le
+    ; convertit en PARGB pour prendre le chemin de blend rapide de GDI+
+    ; (l'ARGB non-premultiplie est ~3x plus lent au DrawImage).
+    Local $hPremultiplied = _GDIPlus_BitmapCloneArea($g_hActiveRoomMaskedWallBitmap, 0, 0, $iWallWidth, $iWallHeight, $GDIP_PXF32PARGB)
+    If $hPremultiplied <> 0 Then
+        _GDIPlus_BitmapDispose($g_hActiveRoomMaskedWallBitmap)
+        $g_hActiveRoomMaskedWallBitmap = $hPremultiplied
+    EndIf
+
     $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
-    $g_iActiveRoomMaskedWallTeacherCenterX = $iTeacherCenterX
-    $g_iActiveRoomMaskedWallTeacherCenterY = $iTeacherCenterY
-    $g_iActiveRoomMaskedWallCameraX = $iCameraX
-    $g_iActiveRoomMaskedWallCameraY = $iCameraY
+    $g_iActiveRoomMaskedWallMaskX = $iKeyMaskX
+    $g_iActiveRoomMaskedWallMaskY = $iKeyMaskY
     Return $g_hActiveRoomMaskedWallBitmap
 EndFunc
 
@@ -707,6 +843,12 @@ Func Render_DrawClassroomFrontWallToGraphics($hGraphics, $iClassroom, $iAsset, $
         Return
     EndIf
 
+    ; Couches cachees : le mur masque de la classe active n'y est pas peint,
+    ; il est dessine par frame en overlay (cf. commentaire du flag, issue #565).
+    If $g_bRenderSkipActiveMaskedWall Then
+        Return
+    EndIf
+
     Local $hMaskedBitmap = Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     If $hMaskedBitmap = 0 Then
         Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
@@ -716,6 +858,27 @@ Func Render_DrawClassroomFrontWallToGraphics($hGraphics, $iClassroom, $iAsset, $
     Local $iScreenX = Render_WorldToScreenX($iWorldX)
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
     _GDIPlus_GraphicsDrawImage($hGraphics, $hMaskedBitmap, $iScreenX, $iScreenY)
+EndFunc
+
+; Dessine par frame le mur avant de la classe active (masque troue autour de
+; James). Sorti des couches cachees (issue #565) : quand James ou la camera
+; bouge, seul ce petit composite se met a jour, plus tout le decor. Pour la
+; classe 0 il se dessine juste apres le blit statique (fin de couche statique),
+; pour les classes 1 et 2 juste avant le blit du foreground (tete de couche).
+Func Render_DrawActiveRoomMaskedWallOverlay($hGraphics)
+    Local $iRoom1X = $g_tScene[$SCENE_ROOM_1_X]
+    Local $iRoom1Y = $g_tScene[$SCENE_ROOM_1_Y]
+    Local $iRoom3X = $g_tScene[$SCENE_ROOM_3_X]
+    Local $iRoom3Y = $g_tScene[$SCENE_ROOM_3_Y]
+    Local $iAsset = 0
+    Local $iWallWorldX = 0
+    Local $iWallWorldY = 0
+    Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, $iAsset, $iWallWorldX, $iWallWorldY)
+    If $iAsset = 0 Then
+        Return
+    EndIf
+
+    Render_DrawClassroomFrontWallToGraphics($hGraphics, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]), $iAsset, $iWallWorldX, $iWallWorldY, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
 EndFunc
 
 Func Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
