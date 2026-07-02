@@ -623,7 +623,10 @@ EndFunc
 ; === Rendu ==================================================================
 
 Func SkillChoice_BuildCacheKey()
-    Local $sKey = "skill-choice|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & $g_iSkillChoiceCurrent & "|" & $g_iSkillChoiceHoveredCard & "|" & $g_iSkillChoiceScrollY & "|"
+    ; Le survol n'est volontairement PAS dans la cle : il est dessine hors
+    ; cache par SkillChoice_DrawHoverOverlay, changer de ligne survolee ne
+    ; reconstruit donc plus la page entiere (issue #563).
+    Local $sKey = "skill-choice|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & $g_iSkillChoiceCurrent & "|" & $g_iSkillChoiceScrollY & "|"
     If $g_iSkillChoiceCurrent >= 0 And $g_iSkillChoiceCurrent < UBound($g_aSkillChoices) Then
         $sKey &= $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_LEVEL] & "|" & _
                 $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_TYPE] & "|" & _
@@ -780,7 +783,7 @@ Func SkillChoice_Draw($hGraphics)
     Local $iRowY = $iContentTop + 64
     ReDim $g_aSkillChoiceCardRects[$iRowCount][4]
     For $i = 0 To $iRowCount - 1
-        SkillChoice_DrawRow($hPageGraphics, $i, $sType, Int(Number($aProposals[$i])), $iContentX, $iRowY, $iContentW)
+        SkillChoice_DrawRow($hPageGraphics, False, $sType, Int(Number($aProposals[$i])), $iContentX, $iRowY, $iContentW)
         $g_aSkillChoiceCardRects[$i][0] = $iContentX
         $g_aSkillChoiceCardRects[$i][1] = $iRowY
         $g_aSkillChoiceCardRects[$i][2] = $iContentW
@@ -800,7 +803,7 @@ Func SkillChoice_Draw($hGraphics)
     SkillChoice_DrawScrollBar($hGraphics)
 EndFunc
 
-Func SkillChoice_DrawRow($hGraphics, $iRowIndex, $sType, $iSkillId, $iX, $iY, $iW)
+Func SkillChoice_DrawRow($hGraphics, $bHovered, $sType, $iSkillId, $iX, $iY, $iW)
     Local $sName = ""
     Local $sDesc = ""
     Local $iAsset = -1
@@ -821,8 +824,9 @@ Func SkillChoice_DrawRow($hGraphics, $iRowIndex, $sType, $iSkillId, $iX, $iY, $i
         EndIf
     EndIf
 
-    ; Fond et bordure uniquement au survol.
-    If $iRowIndex = $g_iSkillChoiceHoveredCard Then
+    ; Fond et bordure uniquement au survol. La page en cache est dessinee sans
+    ; survol ; seul l'overlay hors cache passe $bHovered = True.
+    If $bHovered Then
         RenderOutGameUi_FillRect($hGraphics, $iX - 2, $iY - 2, $iW + 4, $SKILL_CHOICE_ROW_H + 4, $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR)
         RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $SKILL_CHOICE_ROW_H, $SKILL_CHOICE_ROW_HOVER_BG_COLOR)
     EndIf
@@ -834,6 +838,33 @@ Func SkillChoice_DrawRow($hGraphics, $iRowIndex, $sType, $iSkillId, $iX, $iY, $i
     Local $iTextX = $iX + 60
     RenderOutGameUi_DrawText($hGraphics, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iW - 70, 18)
     Render_DrawInlineTokenizedText($hGraphics, $sDesc, $iTextX, $iY + 30, $FONT_MEDIUM, $SKILL_CHOICE_TEXT_COLOR, $iW - 70)
+EndFunc
+
+; Surbrillance de la ligne survolee, dessinee hors cache par-dessus le calque
+; blitte (patron des issues #421/#349). Le fond hover etant opaque, la ligne
+; complete est redessinee par-dessus : rendu identique a l'ancien dessin dans
+; la page, sans reconstruire celle-ci. Position ecran recalculee comme dans
+; SkillChoice_Draw (les hit rects, eux, sont tronques a l'ecran).
+Func SkillChoice_DrawHoverOverlay($hGraphics)
+    If Not $g_bSkillChoiceActive Or $hGraphics = 0 Or $g_iSkillChoiceHoveredCard < 0 Then
+        Return
+    EndIf
+    If $g_iSkillChoiceCurrent < 0 Or $g_iSkillChoiceCurrent >= UBound($g_aSkillChoices) Then
+        Return
+    EndIf
+
+    Local $sType = String($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_TYPE])
+    Local $aProposals = StringSplit($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS], ",", 2)
+    If $g_iSkillChoiceHoveredCard >= UBound($aProposals) Then
+        Return
+    EndIf
+
+    Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+    Local $iContentX = $OUT_UI_LEFT_X
+    Local $iContentW = ($OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X) - $iContentX
+    Local $iRowY = $iContentTop + 64 + ($g_iSkillChoiceHoveredCard * ($SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP)) - $g_iSkillChoiceScrollY
+
+    SkillChoice_DrawRow($hGraphics, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY, $iContentW)
 EndFunc
 
 ; === Panneau "Vos compétences actuelles" ====================================

@@ -4026,6 +4026,10 @@ Func Render_Frame()
     If SkillChoice_IsActive() Then
         ; Ecran statique : meme strategie de couche en cache que le bilan.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SKILL_CHOICE, SkillChoice_BuildCacheKey(), True)
+        ; Surbrillance de la ligne survolee hors cache, par-dessus le calque :
+        ; le survol ne reconstruit plus la page entiere (issue #563). Avant le
+        ; bandeau du haut, qui reste au-dessus comme pour la page.
+        SkillChoice_DrawHoverOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         RenderOutGameUi_DrawTopBarCached()
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
