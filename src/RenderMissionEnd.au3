@@ -390,8 +390,10 @@ Func MissionEnd_DrawBilanValidatePopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
     Local $iAnchorY = $g_iMissionEndContinueY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_validate")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
             L10n_Get("MissionEnd_ValidatePopup"))
+    PopupAnim_EndLayer($hGraphics, "missionend_validate", False)
 EndFunc
 
 ; Popup au survol du bouton « Continuer » du recap « Mission accomplie ! » (issue #423).
@@ -402,7 +404,9 @@ Func MissionEnd_DrawRecapContinuePopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
     Local $iAnchorY = $g_iMissionEndContinueY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, L10n_Get("MissionEnd_RecapContinuePopup"))
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_recap")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, L10n_Get("MissionEnd_RecapContinuePopup"))
+    PopupAnim_EndLayer($hGraphics, "missionend_recap", False)
 EndFunc
 
 ; Popup au survol de la jauge « Prochain assistant » : nombre de points restants
@@ -424,7 +428,9 @@ Func MissionEnd_DrawNextAssistantPopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndAssistantRectX + Int($g_iMissionEndAssistantRectW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantRectY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("MissionEnd_NextAssistant") & @LF & "[0xFFC400]" & $sValue)
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_nextassistant")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("MissionEnd_NextAssistant") & @LF & "[0xFFC400]" & $sValue)
+    PopupAnim_EndLayer($hGraphics, "missionend_nextassistant", False)
 EndFunc
 
 ; Popup au survol du reste du bloc « Prochain assistant » (hors icone WHAT) :
@@ -436,8 +442,10 @@ Func MissionEnd_DrawAssistantBlockPopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndAssistantBlockX + Int($g_iMissionEndAssistantBlockW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantBlockY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_assistantblock")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
             L10n_Get("MissionEnd_AssistantHelpL1") & @LF & L10n_Get("MissionEnd_AssistantHelpL2"))
+    PopupAnim_EndLayer($hGraphics, "missionend_assistantblock", False)
 EndFunc
 
 Func MissionEnd_GetCharacterAsset()

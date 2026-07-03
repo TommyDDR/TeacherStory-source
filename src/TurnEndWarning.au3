@@ -63,5 +63,7 @@ Func TurnEndWarning_DrawOverlay($hGraphics)
     ; rester a l'ecran (sinon coupee a droite), le pointeur reste sur le compteur.
     Local $iAnchorX = Render_HudScaled(302.5)
     Local $iAnchorY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(30)
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, false, 0xFFFFFFFF, 8, 0, 150)
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "turn_end_warning")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, false, 0xFFFFFFFF, 8, 0, 150)
+    PopupAnim_EndLayer($hGraphics, "turn_end_warning", False)
 EndFunc

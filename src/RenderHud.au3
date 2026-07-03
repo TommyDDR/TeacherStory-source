@@ -812,6 +812,11 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
+    ; Popup HUD rectangulaire dessinee en immediat : on la rend dans un calque pour
+    ; l'apparition en fade-in (issue #581). isHud=True -> pas de montee ni fade-out.
+    Local $hRealGfx = $hGraphics
+    $hGraphics = PopupAnim_BeginLayer($hRealGfx, "hud_item")
+
     Hud_GetSlotRect($HUD_SLOT_ITEM, $iItemIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
     $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
     $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, 1)
@@ -872,6 +877,12 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_PIG_XS], $iPigX, $iPigY, $iPigW, $iPigH)
         EndIf
     EndIf
+
+    $g_iPopupBoundsX = $iPanelX - 1
+    $g_iPopupBoundsY = $iPanelY - 1
+    $g_iPopupBoundsW = $iPanelWidth + 2
+    $g_iPopupBoundsH = $iPanelHeight + 2
+    PopupAnim_EndLayer($hRealGfx, "hud_item", True)
 EndFunc
 
 Func Render_GetFocusedHudItemIndex()
@@ -917,6 +928,11 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
+    ; Popup HUD rectangulaire dessinee en immediat : rendue dans un calque pour le
+    ; fade-in (issue #581). isHud=True -> pas de montee ni fade-out.
+    Local $hRealGfx = $hGraphics
+    $hGraphics = PopupAnim_BeginLayer($hRealGfx, "hud_assistant")
+
     Local $iSlotX = 0, $iSlotY = 0, $iSlotW = 0, $iSlotH = 0
     Hud_GetSlotRect($HUD_SLOT_ACTION, $iSlotIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
     $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
@@ -947,6 +963,12 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
 
     Render_DrawSmallTextOnGraphics($hGraphics, $sTitle, $iTextX, $iTitleY, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iTitleHeight)
     SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iTextX, $iDescY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
+
+    $g_iPopupBoundsX = $iPanelX - 1
+    $g_iPopupBoundsY = $iPanelY - 1
+    $g_iPopupBoundsW = $iPanelWidth + 2
+    $g_iPopupBoundsH = $iPanelHeight + 2
+    PopupAnim_EndLayer($hRealGfx, "hud_assistant", True)
 EndFunc
 
 Func Render_GetHudItemPopupBuyLine($iItemIndex)

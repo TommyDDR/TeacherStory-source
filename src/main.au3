@@ -888,6 +888,18 @@ Global $g_fOutUiHoverArrowAnimMs = 0
 Global $g_hStringFormat = 0
 Global $g_hFadeImageAttributes = 0
 Global $g_hWhiteIconImageAttributes = 0
+; Animation d'apparition/disparition des popups (issue #581, cf. PopupAnim.au3).
+; Fade-in 250 ms pour toutes ; les popups non-HUD (a ancre) montent en plus de
+; $POPUP_RISE_PX px en ease-out puis disparaissent en fade-out.
+Global Const $POPUP_FADE_MS = 250
+Global Const $POPUP_RISE_PX = 5
+; Bounding box de la derniere popup dessinee, rapportee par Render_DrawPopupChrome
+; (ou par l'appelant pour une popup rectangulaire) et lue par PopupAnim_EndLayer
+; pour ne compositer que cette zone du calque plein ecran.
+Global $g_iPopupBoundsX = 0
+Global $g_iPopupBoundsY = 0
+Global $g_iPopupBoundsW = 0
+Global $g_iPopupBoundsH = 0
 Global $g_aFonts[65]
 Global $g_aBigFonts[65]
 Global $g_aSmallFonts[65]
@@ -1279,6 +1291,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "engine/GraphicsBitmapFont.au3"
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
+#include "PopupAnim.au3"
 #include "RenderOutGameUi.au3"
 #include "RenderOutGameUiTimeline.au3"
 #include "RenderOutGameUiPopups.au3"
@@ -4673,6 +4686,11 @@ Func Render_Present()
     If $g_tEngine[$ENGINE_PRESENT_DC] = 0 Or $g_tEngine[$ENGINE_PRESENT_MEM_DC] = 0 Then
         Return
     EndIf
+
+    ; Fade-out des popups d'UI (cible = buffer logique) non redessinees cette frame,
+    ; en tout dernier (par-dessus tout), puis avance du compteur de frame (issue #581).
+    PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
+    PopupAnim_EndFrame()
 
     _WinAPI_StretchBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], _
             $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $SRCCOPY)

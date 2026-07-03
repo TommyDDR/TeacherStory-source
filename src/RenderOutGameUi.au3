@@ -228,6 +228,13 @@ Func RenderOutGameUi_ShouldRedraw()
     Local Static $iFramesSinceFull = $OUT_UI_KEY_FULL_INTERVAL
     $iFramesSinceFull += 1
 
+    ; Une popup d'UI s'anime (fade-in/out sur le buffer logique) : forcer le redraw
+    ; complet chaque frame pour repeindre le fond sous la popup et la recompositer a
+    ; son nouvel alpha/offset (sinon le buffer persistant fige la 1re frame) (#581).
+    If PopupAnim_HasActiveForTarget($g_tEngine[$ENGINE_LOGICAL_GFX]) Then
+        Return True
+    EndIf
+
     ; Chemin rapide : pas de flash de note en cours, signature scalaire inchangee
     ; et rebuild periodique de securite pas encore du => l'UI hors-jeu est
     ; identique a la frame precedente, on evite la cle complete (~1 ms). Le filet
@@ -581,6 +588,10 @@ Func RenderOutGameUi_DrawGameView()
     Perf_Begin($PERF_SECTION_OVERLAYS)
     Render_DrawOverlays()
     TeacherCutscene_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Fade-out des popups en scene (attaque, alerte fin de tour, bulle prof) non
+    ; redessinees cette frame : compositees dans le bitmap game view (meme z-order
+    ; et shake que les popups vivantes) avant son blit vers le buffer logique (#581).
+    PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_OVERLAYS)
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
 
@@ -798,8 +809,10 @@ Func RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
 
     Local $iAnchorX = $g_iOutUiSeasonBreakX + Int($g_iOutUiSeasonBreakW / 2)
     Local $iAnchorY = $g_iOutUiSeasonBreakY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "seasonbreak")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
             L10n_Get("OutUi_MaxLevelPopup"))
+    PopupAnim_EndLayer($hGraphics, "seasonbreak", False)
 EndFunc
 
 ; Index du bloc « Objectif bonus » sous le curseur, -1 si aucun (issue #433).
@@ -825,8 +838,10 @@ Func RenderOutGameUi_DrawBonusPopup($hGraphics)
 
     Local $iAnchorX = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][0] + Int($g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][2] / 2)
     Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1]
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "bonus")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
             L10n_Get("OutUi_BonusObjectivePopupL1") & @LF & L10n_Get("OutUi_BonusObjectivePopupL2"))
+    PopupAnim_EndLayer($hGraphics, "bonus", False)
 EndFunc
 
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous

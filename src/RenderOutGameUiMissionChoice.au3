@@ -670,7 +670,9 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iCharAnchorY2 = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
         ; Caractère masqué (sentinelle -1) : popup sobre sans révéler l'information.
         If $iCharacterId < 0 Then
-            Render_DrawTitleBodyPopupToGraphics($hGraphics, $iCharAnchorX2, $iCharAnchorY2, "", L10n_Get("OutUi_UnknownCharacter"))
+            Local $hLu = PopupAnim_BeginLayer($hGraphics, "mc_char")
+            Render_DrawTitleBodyPopupToGraphics($hLu, $iCharAnchorX2, $iCharAnchorY2, "", L10n_Get("OutUi_UnknownCharacter"))
+            PopupAnim_EndLayer($hGraphics, "mc_char", False)
             Return
         EndIf
         Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
@@ -681,16 +683,20 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iCharAnchorX = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
         Local $iCharAnchorY = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
 
-        Render_DrawHelperPopupToGraphics($hGraphics, $iCharAnchorX, $iCharAnchorY, L10n_Get("OutUi_Character"), $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
+        Local $hLc = PopupAnim_BeginLayer($hGraphics, "mc_char")
+        Render_DrawHelperPopupToGraphics($hLc, $iCharAnchorX, $iCharAnchorY, L10n_Get("OutUi_Character"), $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
+        PopupAnim_EndLayer($hGraphics, "mc_char", False)
         Return
     EndIf
 
     If $g_iOutUiHoveredMissionDifficulty >= 0 And $g_iOutUiHoveredMissionDifficulty < UBound($g_aOutUiMissionDifficultyHoverRects) Then
         Local $iDiffAnchorX = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][4])
         Local $iDiffAnchorY = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][5])
-        Render_DrawTitleBodyPopupToGraphics($hGraphics, $iDiffAnchorX, $iDiffAnchorY, _
+        Local $hLd = PopupAnim_BeginLayer($hGraphics, "mc_diff")
+        Render_DrawTitleBodyPopupToGraphics($hLd, $iDiffAnchorX, $iDiffAnchorY, _
                 L10n_Get("OutUi_DifficultyPopupTitle"), _
                 L10n_Get("OutUi_DifficultyPopupBody"))
+        PopupAnim_EndLayer($hGraphics, "mc_diff", False)
         Return
     EndIf
 
@@ -699,8 +705,10 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iPsyW = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_W])
         Local $iPsyAnchorX = $iPsyX + Int($iPsyW / 2)
         Local $iPsyAnchorY = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_Y])
-        Render_DrawTitleBodyPopupToGraphics($hGraphics, $iPsyAnchorX, $iPsyAnchorY, _
+        Local $hLp = PopupAnim_BeginLayer($hGraphics, "mc_psy")
+        Render_DrawTitleBodyPopupToGraphics($hLp, $iPsyAnchorX, $iPsyAnchorY, _
                 "", _
                 L10n_Get("OutUi_RevealPopup"))
+        PopupAnim_EndLayer($hGraphics, "mc_psy", False)
     EndIf
 EndFunc

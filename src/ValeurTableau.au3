@@ -272,7 +272,7 @@ Func ValeurTableau_DrawHoverNamePopup($hGfx)
     If $iY > $iMaxY Then $iY = $iMaxY
     If $iY < 0 Then $iY = 0
 
-    _GDIPlus_GraphicsDrawImage($hGfx, $g_hValeurNamePopupBmp, $iX, $iY)
+    PopupAnim_BlitBitmapHud($hGfx, "valeur_name", $g_hValeurNamePopupBmp, $iX, $iY)
 EndFunc
 
 ; (Re)construit le cache du popup (fond noir + texte blanc) si l'id a change.

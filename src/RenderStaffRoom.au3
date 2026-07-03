@@ -296,7 +296,7 @@ Func Render_DrawStaffRoomCoffeeHoverPopup($hGfx)
     If $iY > $iMaxY Then $iY = $iMaxY
     If $iY < 0 Then $iY = 0
 
-    _GDIPlus_GraphicsDrawImage($hGfx, $g_hStaffRoomCoffeePopupBmp, $iX, $iY)
+    PopupAnim_BlitBitmapHud($hGfx, "staff_coffee", $g_hStaffRoomCoffeePopupBmp, $iX, $iY)
 EndFunc
 
 ; (Re)construit le cache du popup (fond noir + texte blanc) si le texte a change.
@@ -434,7 +434,7 @@ Func Render_DrawStaffRoomFileHoverPopup($hGfx)
     If $iY > $iMaxY Then $iY = $iMaxY
     If $iY < 0 Then $iY = 0
 
-    _GDIPlus_GraphicsDrawImage($hGfx, $g_hStaffRoomFilePopupBmp, $iX, $iY)
+    PopupAnim_BlitBitmapHud($hGfx, "staff_file", $g_hStaffRoomFilePopupBmp, $iX, $iY)
 EndFunc
 
 ; (Re)construit le cache du popup (fond noir + texte blanc) si le texte a change.

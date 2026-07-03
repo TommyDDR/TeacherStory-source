@@ -642,7 +642,10 @@ Func ChezSoi_DrawSkillPopup($hGraphics)
         ChezSoi_RenderSkillPopupContent($g_hChezSoiPopupCacheGfx, $iAnchorX, $iAnchorY, $sName, $sDesc)
         $g_sChezSoiPopupCacheKey = $sKey
     EndIf
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hChezSoiPopupCache, 0, 0, $iLogicalW, $iLogicalH)
+    ; Popup a ancre (non-HUD) : compositee via PopupAnim pour le fade-in + montee
+    ; 5px + fade-out (issue #581). Le cache plein ecran (emprunte) reste la source ;
+    ; PopupAnim en conserve la reference pour compositer le fade-out apres le survol.
+    PopupAnim_BlitBitmap($hGraphics, "chezsoi_skill", $g_hChezSoiPopupCache, 0, 0, False)
 EndFunc
 
 ; Rendu effectif de la popup de competence (nom dore + description blanche, tokens

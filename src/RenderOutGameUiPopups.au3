@@ -58,8 +58,10 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     If Progression_IsTeacherAtGradeCap() Then
         Local $iCapAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
         Local $iCapAnchorY = $g_iOutUiXpRectY
-        Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iCapAnchorX, $iCapAnchorY, _
+        Local $hLcap = PopupAnim_BeginLayer($hGraphics, "xp")
+        Render_DrawSimpleHelperPopupToGraphics($hLcap, $iCapAnchorX, $iCapAnchorY, _
                 L10n_Get("OutUi_MaxLevelYearPopup"))
+        PopupAnim_EndLayer($hGraphics, "xp", False)
         Return
     EndIf
 
@@ -79,7 +81,9 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
 
     Local $iAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
     Local $iAnchorY = $g_iOutUiXpRectY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue)
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "xp")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue)
+    PopupAnim_EndLayer($hGraphics, "xp", False)
 EndFunc
 
 ; Nom du grade associe au nombre d'annees scolaires realisees (issue #419).
@@ -114,8 +118,10 @@ Func RenderOutGameUi_DrawGradePopup($hGraphics)
     Local $iGrade = RenderOutGameUi_GetTopStatusGrade()
     Local $iAnchorX = $g_iOutUiGradeRectX + Int($g_iOutUiGradeRectW / 2)
     Local $iAnchorY = $g_iOutUiGradeRectY
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, _
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "grade")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
             "[0xFFFFFF]" & L10n_Get("OutUi_GradeWord") & " " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_GradePopupDesc"))
+    PopupAnim_EndLayer($hGraphics, "grade", False)
 EndFunc
 
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)
@@ -304,6 +310,15 @@ Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPo
     $iOutPopupY = $iPopupY
     $bOutDrawBelow = $bDrawBelow
     $iOutPointerX = $iPointerX
+
+    ; Bounding box pour l'animation de popup (issue #581) : rectangle + marge pour
+    ; le pointeur (au-dessus OU en dessous) et la bordure. Lu par PopupAnim_EndLayer
+    ; pour ne compositer que cette zone du calque.
+    Local $iBoundsMargin = $iPointerH + 2
+    $g_iPopupBoundsX = $iPopupX - 2
+    $g_iPopupBoundsY = $iPopupY - $iBoundsMargin
+    $g_iPopupBoundsW = $iPopupWidth + 4
+    $g_iPopupBoundsH = $iPopupHeight + (2 * $iBoundsMargin)
 EndFunc
 
 Func Render_CalculatePopupOutline($aPoints, $bDrawBelow, $offset = 0)

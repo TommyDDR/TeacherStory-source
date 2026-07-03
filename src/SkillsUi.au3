@@ -105,7 +105,7 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
         $iPanelY = 0
     EndIf
 
-    _GDIPlus_GraphicsDrawImage($hGraphics, $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
+    PopupAnim_BlitBitmapHud($hGraphics, "hud_skill", $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
 EndFunc
 
 ; Popup d'action au survol d'un objet de la rest room (issue #427) : meme contenu
@@ -145,7 +145,7 @@ Func SkillsUi_DrawRestRoomWorldHoverPopupToGraphics($hGraphics)
         $iPanelY = 0
     EndIf
 
-    _GDIPlus_GraphicsDrawImage($hGraphics, $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
+    PopupAnim_BlitBitmapHud($hGraphics, "restroom_skill", $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
 EndFunc
 
 ; Resout (et construit a la demande) l'entree de cache du popup pour un skill.
