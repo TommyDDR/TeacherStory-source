@@ -385,8 +385,18 @@ EndFunc
 ; #539). Le CALL de spawn est place apres l'ANIM_ONCE (qui se termine sur sa
 ; derniere frame), juste avant le SET_FLAG.
 Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[5][$TCS_COLS] = [ _
+    ; Avant de se baisser (RAMASSE) puis le nuage de fumee, James lache une
+    ; replique de fin de journee tiree au hasard du groupe m_endOfDay, debout et
+    ; face a la camera (issue #579). SAY synchrone : la bulle est tenue le temps
+    ; de la replique avant la suite ; duree 0 si le groupe est vide (pas de bulle
+    ; vide, le rendu ignore un texte vide).
+    Local $sLine = L10n_Random("m_endOfDay")
+    Local $iSayMs = 0
+    If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
+
+    Local $aSteps[6][$TCS_COLS] = [ _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
+            [$TCS_SAY, $sLine, $iSayMs, 0, 0, 0], _
             [$TCS_ANIM_ONCE, $JAMES_ANIM_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, 0], _
             [$TCS_CALL, "Home_SpawnPyjamaSmoke", 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
@@ -493,10 +503,20 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
     Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
     Local $iThrowDoorOpenMs = $iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS
 
-    Local $aSteps[16][$TCS_COLS] = [ _
+    ; James lache une replique "retour au combat" tiree au hasard du groupe
+    ; m_skipStaffRoom (issue #579), prononcee PENDANT l'anim FINGER (ouverture de
+    ; la porte) : SAY async (col 3 = 1), le step rend la main aussitot et la bulle
+    ; survit par-dessus le finger le temps de la replique, expirant seule (ou
+    ; effacee a la fin de la cinematique). Duree 0 si le groupe est vide.
+    Local $sLine = L10n_Random("m_skipStaffRoom")
+    Local $iSayMs = 0
+    If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
+
+    Local $aSteps[17][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
+            [$TCS_SAY, $sLine, $iSayMs, 1, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FINGER, 2, $iThrowDoorOpenMs, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
