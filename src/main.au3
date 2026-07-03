@@ -4768,6 +4768,12 @@ Func Render_RegisterEngineDisposers()
 EndFunc
 
 Func Game_Shutdown()
+    ; Quitter pendant une cinematique : on l'avance jusqu'a son etat final
+    ; (effets gameplay + callback de fin) AVANT la sauvegarde, pour ne pas
+    ; persister un etat intermediaire (issue #571 : crise de nerfs sans game
+    ; over acte, "Se lever !" sans soin ni depart en cours). Avant
+    ; Sound_Shutdown : les callbacks peuvent toucher au son.
+    TeacherCutscene_SkipToEnd()
     Sound_Shutdown()
     Save_SaveGame()
     Save_Shutdown()

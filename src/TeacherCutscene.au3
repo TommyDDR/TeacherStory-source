@@ -133,6 +133,10 @@ Global $g_hTeacherCutsceneStepTimer = 0
 Global $g_bTeacherCutsceneStepEntered = False
 Global $g_sTeacherCutsceneCallback = ""
 
+; True pendant TeacherCutscene_SkipToEnd (fermeture du jeu) : signale aux
+; callbacks de fin qu'aucune UI ne peut etre presentee (cf. SkillChoice_Open).
+Global $g_bTeacherCutsceneSkipToEnd = False
+
 ; Etat des overlays actifs (SAY / SPLASH_SCREEN).
 Global $g_sTeacherCutsceneSayText = ""
 Global $g_hTeacherCutsceneSayTimer = 0
@@ -505,6 +509,99 @@ Func TeacherCutscene_FinishAndCallback()
     If $sCallback <> "" Then
         Call($sCallback)
     EndIf
+EndFunc
+
+Func TeacherCutscene_IsSkippingToEnd()
+    Return $g_bTeacherCutsceneSkipToEnd
+EndFunc
+
+; Avance rapide de la cinematique en cours jusqu'a son etat final : execute les
+; steps restants porteurs d'etat gameplay (CALL / SET_FLAG / HP_DELTA /
+; TELEPORT), avance James sur sa position finale (steps MOVE_* / JUMP_NODE),
+; puis appelle le callback de fin. Les steps purement visuels ou temporels
+; (WAIT, ANIM, FADE, SAY, SOUND, ...) sont sautes. Utilise a la fermeture du
+; jeu (issue #571) pour que la sauvegarde capture l'etat post-cinematique et
+; non un etat intermediaire. La boucle externe est bornee : un callback de fin
+; peut enchainer une autre cinematique (ex. transition pyjama apres le repos),
+; qui est alors fast-forwardee a son tour.
+Func TeacherCutscene_SkipToEnd()
+    $g_bTeacherCutsceneSkipToEnd = True
+    Local $iGuard = 8
+    While TeacherCutscene_IsActive() And $iGuard > 0
+        $iGuard -= 1
+        Local $iIdx = $g_iTeacherCutsceneIndex
+        While $iIdx < $g_iTeacherCutsceneStepCount
+            Local $iType = Int($g_aTeacherCutsceneSteps[$iIdx][0])
+            If $iType = $TCS_END Then ExitLoop
+            ; Le step courant deja entre a deja applique son effet instantane
+            ; (EnterStep) : on ne le rejoue pas. Un deplacement en cours, lui,
+            ; n'a pas termine son effet (la position finale de James).
+            Local $bEntered = ($iIdx = $g_iTeacherCutsceneIndex And $g_bTeacherCutsceneStepEntered)
+            Switch $iType
+                Case $TCS_CALL, $TCS_SET_FLAG, $TCS_HP_DELTA, $TCS_TELEPORT
+                    If Not $bEntered Then TeacherCutscene_EnterStep($iIdx, $iType)
+
+                Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE
+                    TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
+            EndSwitch
+            $iIdx += 1
+        WEnd
+        ; Effets gameplay etales dans le temps demarres par un CALL (file de
+        ; notes de la correction de copies) : appliques integralement AVANT le
+        ; callback de fin, qui peut en dependre (verification de l'objectif de
+        ; mission dans Room_OnCorrectEnd).
+        Teacher_FlushCorrectCopiesGrades()
+        TeacherCutscene_FinishAndCallback()
+    WEnd
+    $g_bTeacherCutsceneSkipToEnd = False
+EndFunc
+
+; Positionne James sur la cible finale d'un step de deplacement pendant le
+; fast-forward. Step courant deja entre : la cible resolue est deja disponible
+; (dernier point du chemin courant, ou cible du saut) ; steps suivants :
+; resolution par type, MOVE_REL etant relatif a la position deja fast-forwardee.
+Func TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
+    Local $iTargetX = Int($g_tScene[$SCENE_PROF_X])
+    Local $iTargetY = Int($g_tScene[$SCENE_PROF_Y])
+
+    If $bEntered Then
+        If $iType = $TCS_JUMP_NODE Then
+            $iTargetX = $g_iTeacherCutsceneJumpTargetX
+            $iTargetY = $g_iTeacherCutsceneJumpTargetY
+        ElseIf $g_iSceneMovePathCount > 0 Then
+            $iTargetX = Int($g_aSceneMovePath[$g_iSceneMovePathCount - 1][0])
+            $iTargetY = Int($g_aSceneMovePath[$g_iSceneMovePathCount - 1][1])
+        EndIf
+    Else
+        Switch $iType
+            Case $TCS_MOVE_TO
+                $iTargetX = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+                $iTargetY = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+
+            Case $TCS_MOVE_REL
+                $iTargetX += Int($g_aTeacherCutsceneSteps[$iIdx][1])
+                $iTargetY += Int($g_aTeacherCutsceneSteps[$iIdx][2])
+
+            Case $TCS_MOVE_NODE, $TCS_JUMP_NODE
+                Local $iNodeX = ScenePath_GetNodeWorldX(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
+                Local $iNodeY = ScenePath_GetNodeWorldY(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
+                ; Node non renseigne (0,0 brut) : on conserve la position courante.
+                If $iNodeX <> 0 Or $iNodeY <> 0 Then
+                    $iTargetX = $iNodeX
+                    $iTargetY = $iNodeY
+                EndIf
+
+            Case $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
+                Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
+                If IsArray($aPath) And UBound($aPath) > 0 Then
+                    $iTargetX = Int($aPath[UBound($aPath) - 1][0])
+                    $iTargetY = Int($aPath[UBound($aPath) - 1][1])
+                EndIf
+        EndSwitch
+    EndIf
+
+    $g_tScene[$SCENE_PROF_X] = $iTargetX
+    $g_tScene[$SCENE_PROF_Y] = $iTargetY
 EndFunc
 
 Func TeacherCutscene_EnterStep($iIdx, $iType)

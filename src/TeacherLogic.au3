@@ -252,6 +252,19 @@ Func Teacher_UpdateCorrectCopiesGrades()
     EndIf
 EndFunc
 
+; Applique immediatement tous les bonus de note encore en attente dans la file
+; (normalement etales frame par frame par Teacher_UpdateCorrectCopiesGrades).
+; Utilise par le fast-forward de fermeture (TeacherCutscene_SkipToEnd, issue
+; #571) : la boucle de jeu ne tournera plus pour les drainer. Pas de SFX ni de
+; coupure du loop d'ecriture ici : le callback de fin (Room_OnCorrectEnd) et la
+; fermeture du son s'en chargent.
+Func Teacher_FlushCorrectCopiesGrades()
+    For $i = 0 To UBound($g_aCorrectCopiesGradeQueue) - 1
+        Student_ApplyGradeDelta(Int($g_aCorrectCopiesGradeQueue[$i][0]), $GRADE_BONUS_PER_CORRECTED_COPY)
+    Next
+    ReDim $g_aCorrectCopiesGradeQueue[0][2]
+EndFunc
+
 Func Teacher_AnimateGradeGain($fGradeDelta)
     If $fGradeDelta <= 0 Then
         Return

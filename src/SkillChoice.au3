@@ -530,6 +530,15 @@ Func SkillChoice_IsActive()
 EndFunc
 
 Func SkillChoice_Open($iContinuation)
+    ; Fermeture du jeu en cours de cinematique (fast-forward, issue #571) :
+    ; impossible de presenter un choix au joueur. On refuse l'ouverture pour
+    ; laisser la continuation (transition de scene) se derouler ; le choix
+    ; reste pending en base et sera repropose au prochain point de passage
+    ; apres rechargement.
+    If TeacherCutscene_IsSkippingToEnd() Then
+        Return False
+    EndIf
+
     Local $iPending = SkillChoice_GetFirstPendingIndex()
     If $iPending < 0 Then
         Return False
