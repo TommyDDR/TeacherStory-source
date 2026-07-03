@@ -4774,6 +4774,11 @@ Func Game_Shutdown()
     ; over acte, "Se lever !" sans soin ni depart en cours). Avant
     ; Sound_Shutdown : les callbacks peuvent toucher au son.
     TeacherCutscene_SkipToEnd()
+    ; Fin de tour interrompue par la fermeture (issue #575) : attaques des
+    ; eleves en file et tirage de la main du tour suivant sont resolus avant
+    ; la sauvegarde, comme les cinematiques ci-dessus. Avant Sound_Shutdown :
+    ; la resolution peut jouer des SFX.
+    Skills_FlushTurnEndForShutdown()
     Sound_Shutdown()
     Save_SaveGame()
     Save_Shutdown()

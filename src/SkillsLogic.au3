@@ -342,12 +342,15 @@ Func Skills_RollTurnHand()
     SkillRoulette_Start()
 EndFunc
 
-Func Skills_EnsureTurnHand()
+; $bShutdownFlush : fermeture du jeu (issue #575) — les animations cosmetiques
+; encore en cours (icones de perte HP/ennui) ne retiennent plus le tirage, plus
+; aucune frame ne viendra les terminer. Les autres gardes restent valables.
+Func Skills_EnsureTurnHand($bShutdownFlush = False)
     If Scene_IsSchool() And $g_iProfSkillHandTurnMarker <> $g_tScene[$SCENE_TURN_ELAPSED] Then
         ; Le pool du tour suivant n'est tiré (roulette comprise) qu'une fois le
         ; tour des élèves entièrement joué : ils attaquent d'abord, on retire
         ; ensuite (#448). L'ancienne main reste affichée entre-temps.
-        If StudentAttacks_IsTurnPending() Then
+        If Not $bShutdownFlush And StudentAttacks_IsTurnPending() Then
             Return
         EndIf
         ; Crise de nerfs / fin de mission en cours : on ne tire pas de nouvelle
@@ -359,6 +362,26 @@ Func Skills_EnsureTurnHand()
         EndIf
         Skills_RollTurnHand()
     EndIf
+EndFunc
+
+; Fermeture du jeu pendant la fenetre de fin de tour (issue #575) : le tour des
+; eleves puis le tirage de la main suivante sont normalement etales sur les
+; frames (StudentAttacks_DispatchPendingTurn puis Skills_EnsureTurnHand), en
+; attente des animations. A la fermeture, plus aucune frame ne tourne : sans
+; resolution ici, la sauvegarde capture le tour suivant avec la main du tour
+; precedent (jamais retiree au chargement, le marqueur y est realigne) et des
+; eleves qui n'ont jamais riposte — exploit quitter/recharger.
+Func Skills_FlushTurnEndForShutdown()
+    If Not Scene_IsSchool() Then
+        Return
+    EndIf
+
+    StudentAttacks_FlushPendingTurnsForShutdown()
+
+    ; Pas besoin de resoudre la file d'ennui des eleves battus (remise a zero
+    ; differee le temps de l'animation de defaite) : la sauvegarde normalise
+    ; deja l'ennui a zero des eleves a 0 HP a l'ecriture (Save_SaveClassroomState).
+    Skills_EnsureTurnHand(True)
 EndFunc
 
 Func Skills_EnsureTeacherState()

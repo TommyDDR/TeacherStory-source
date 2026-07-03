@@ -394,6 +394,24 @@ Func StudentAttacks_DispatchPendingTurn()
     StudentAttacks_ProcessTurn()
 EndFunc
 
+; Fermeture du jeu (issue #575) : resout instantanement les tours des eleves
+; encore en file, sans attendre les animations qui sequencent normalement la
+; phase (StudentAttacks_DispatchPendingTurn ne traite qu'un tour par frame).
+; Une attaque peut faire tomber James a 0 HP et declencher la crise de nerfs :
+; sa cinematique est fast-forwardee comme le reste de la fermeture (#571)
+; avant de poursuivre.
+Func StudentAttacks_FlushPendingTurnsForShutdown()
+    While $g_iPendingStudentTurns > 0
+        If $g_tScene[$SCENE_PROF_HP] <= 0 Then
+            $g_iPendingStudentTurns = 0
+            ExitLoop
+        EndIf
+        $g_iPendingStudentTurns -= 1
+        StudentAttacks_ProcessTurn()
+        TeacherCutscene_SkipToEnd()
+    WEnd
+EndFunc
+
 Func StudentAttacks_UpdatePopup()
     If $g_iAttackPopupRemainingMs <= 0 Then Return
     $g_iAttackPopupRemainingMs -= Int($g_tEngine[$ENGINE_DELTA_MS])
