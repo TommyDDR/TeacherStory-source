@@ -47,6 +47,16 @@ Func Render_EnsureSceneFurnitureLayers()
         Return False
     EndIf
 
+    ; NearestNeighbor obligatoire : les assets sont dessines dans les calques a
+    ; l'echelle WORLD_RENDER_SCALE ; l'interpolation bilineaire par defaut de
+    ; GDI+ rendait le pixel art flou (murs SdB / salle des profs, issue #573).
+    _GDIPlus_GraphicsSetInterpolationMode($g_hSceneFurnitureLayerAGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hSceneFurnitureLayerAGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hSceneFurnitureLayerAGraphics, 0)
+    _GDIPlus_GraphicsSetInterpolationMode($g_hSceneFurnitureLayerBGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($g_hSceneFurnitureLayerBGraphics, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($g_hSceneFurnitureLayerBGraphics, 0)
+
     $g_iSceneFurnitureLayerWidth = $iWidth
     $g_iSceneFurnitureLayerHeight = $iHeight
     Return True
