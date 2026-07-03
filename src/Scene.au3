@@ -256,6 +256,12 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iHudHoverIndex = -1
     $g_iRestRoomHoveredActionSkillId = -1
     $g_iHomeHoveredValeurId = -1
+    ; Changement de scene : masquer toutes les popups (issue #577). Survols de
+    ; l'UI hors-jeu + popups d'evenement temporisees (leur minuteur ne tourne
+    ; qu'en classe : sans reset elles ressurgissent au retour en cours).
+    RenderOutGameUi_ResetHover()
+    StudentAttacks_ResetPopup()
+    TurnEndWarning_Reset()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1

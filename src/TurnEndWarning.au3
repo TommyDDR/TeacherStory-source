@@ -41,6 +41,14 @@ Func TurnEndWarning_Update()
     EndIf
 EndFunc
 
+; Efface immediatement l'alerte (issue #577). Appelee au changement de scene :
+; sinon le minuteur, mis a jour uniquement en classe, gele et l'alerte ressurgit
+; au retour en cours.
+Func TurnEndWarning_Reset()
+    $g_iTurnEndWarningRemainingMs = 0
+    $g_iTurnEndWarningTurns = 0
+EndFunc
+
 ; Overlay dessine par-dessus le HUD : popup ancree au-dessus du compteur de tours.
 Func TurnEndWarning_DrawOverlay($hGraphics)
     If $g_iTurnEndWarningRemainingMs <= 0 Then

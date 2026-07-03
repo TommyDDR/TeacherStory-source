@@ -1188,6 +1188,22 @@ Func RenderOutGameUi_HandleTimelineNavClick($iMouseX, $iMouseY)
     Return False
 EndFunc
 
+; Remet a « aucun » toutes les cibles de survol de l'UI hors-jeu (issue #577).
+; Appele quand la souris entre dans la zone de jeu et a chaque changement de
+; scene, pour qu'aucune popup de survol (objectif bonus, XP, note, coupure de
+; saison, choix de mission, bandeau du haut) ne reste figee a l'ecran.
+Func RenderOutGameUi_ResetHover()
+    $g_iOutUiHoveredStudent = -1
+    $g_iOutUiHoveredXp = 0
+    $g_iOutUiHoveredGrade = 0
+    $g_iOutUiHoveredSeasonBreak = 0
+    $g_iOutUiHoveredBonus = -1
+    $g_iOutUiHoveredMissionCharacter = -1
+    $g_iOutUiHoveredMissionDifficulty = -1
+    $g_iOutUiHoveredMissionPsy = -1
+    $g_iOutUiTopBarHoverIcon = -1
+EndFunc
+
 Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     If Mission_ShouldChooseOffer() Then
         $g_iOutUiHoveredStudent = -1

@@ -3862,9 +3862,10 @@ Func Input_HandleMouse()
                 If Scene_IsSchool() Then
                     $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 EndIf
-                $g_iOutUiHoveredStudent = -1
-                $g_iOutUiHoveredXp = 0
-                $g_iOutUiHoveredGrade = 0
+                ; Souris dans la zone de jeu : plus aucune cible de survol hors-jeu.
+                ; Reset complet (pas seulement eleve/XP/note) sinon la popup
+                ; « Objectif bonus » reste figee quand on file vers la classe (#577).
+                RenderOutGameUi_ResetHover()
             Else
                 $g_iHudHoverType = $HUD_SLOT_NONE
                 $g_iHudHoverIndex = -1

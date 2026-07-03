@@ -422,6 +422,15 @@ Func StudentAttacks_UpdatePopup()
     EndIf
 EndFunc
 
+; Efface immediatement la popup d'attaque (issue #577). Appelee au changement de
+; scene : sinon le minuteur, mis a jour uniquement en classe, gele et la popup
+; ressurgit au retour en cours.
+Func StudentAttacks_ResetPopup()
+    $g_iAttackPopupAttacker = -1
+    $g_sAttackPopupName = ""
+    $g_iAttackPopupRemainingMs = 0
+EndFunc
+
 Func StudentAttacks_DrawPopupOverlay($hGraphics)
     If $g_iAttackPopupRemainingMs <= 0 Then Return
     If $g_iAttackPopupAttacker < 0 Or $g_iAttackPopupAttacker >= UBound($g_aStudents) Then Return
