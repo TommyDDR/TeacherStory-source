@@ -42,6 +42,7 @@ Func Render_DrawHud()
     ValeurTableau_DrawHoverNamePopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomCoffeeHoverPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomFileHoverPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawHudStatTooltips($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawSkillRouletteOverlay($iHudY)
     Render_DrawTargetingSkillTitleToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
@@ -969,6 +970,149 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
     $g_iPopupBoundsW = $iPanelWidth + 2
     $g_iPopupBoundsH = $iPanelHeight + 2
     PopupAnim_EndLayer($hRealGfx, "hud_assistant", True)
+EndFunc
+
+; === Popups d'aide au survol du sablier / self-control (issue #585) ==========
+; Deux elements non-slot du HUD (jauge de self-control a gauche, sablier de temps
+; a droite) affichent au survol une popup "type HUD" : la valeur i18n suit la
+; convention "Titre|Texte" (le 1er '|' separe le titre accent du corps). Actives
+; en cours, salle des profs et chez soi. Meme cartouche que les popups d'objet.
+Func Render_DrawHudStatTooltips($hGraphics, $iHudY)
+    If Not (Scene_IsSchool() Or Scene_IsRestRoom()) Then
+        Return
+    EndIf
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+
+    If Hud_IsSelfControlHovered($iMouseX, $iMouseY) Then
+        Local $mLife[]
+        $mLife["n"] = Int($g_tScene[$SCENE_PROF_HP])
+        $mLife["max"] = Int($g_tScene[$SCENE_PROF_HP_MAX])
+        Local $iAnchorX = Render_HudScaled(6 + Int(Render_GetAssetWidth($ASSET_HUD_LIFE) / 2))
+        Local $iAnchorY = $iHudY + Render_HudScaledOffset(30)
+        Render_DrawHudTipPopupToGraphics($hGraphics, L10n_Get("LifeTip", $mLife), $iAnchorX, $iAnchorY, "hud_lifetip")
+        Return
+    EndIf
+
+    If Hud_IsHourglassHovered($iMouseX, $iMouseY) Then
+        Local $mTime[]
+        $mTime["n"] = Mission_GetRemainingRounds()
+        Local $iAnchorX = Render_HudScaled(284 + Int(Render_GetAssetWidth($ASSET_HUD_TIME_TOP) / 2))
+        Local $iAnchorY = $iHudY + Render_HudScaled(29)
+        Render_DrawHudTipPopupToGraphics($hGraphics, L10n_Get("TimeTip", $mTime), $iAnchorX, $iAnchorY, "hud_timetip")
+        Return
+    EndIf
+EndFunc
+
+; Hitbox (coords ecran) de la jauge de self-control : rect complet de l'asset
+; hudLife (ancre a (6,30) en design), couvre la jauge et son compteur.
+Func Hud_IsSelfControlHovered($iMouseX, $iMouseY)
+    If $g_aAssets[$ASSET_HUD_LIFE] = 0 Then
+        Return False
+    EndIf
+    Local $iX = Render_HudScaled(6)
+    Local $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaledOffset(30)
+    Local $iW = Render_HudScaled(Render_GetAssetWidth($ASSET_HUD_LIFE))
+    Local $iH = Render_HudScaled(Render_GetAssetHeight($ASSET_HUD_LIFE))
+    Return Not ($iMouseX < $iX Or $iMouseX > $iX + $iW Or $iMouseY < $iY Or $iMouseY > $iY + $iH)
+EndFunc
+
+; Hitbox (coords ecran) du sablier : moitie haute (y=29) jusqu'au bas de la
+; moitie basse (y=51 + hauteur hudTime2), largeur de l'asset hudTime (x=284).
+; Couvre aussi le compteur de tours restants.
+Func Hud_IsHourglassHovered($iMouseX, $iMouseY)
+    If $g_aAssets[$ASSET_HUD_TIME_TOP] = 0 Then
+        Return False
+    EndIf
+    Local $iX = Render_HudScaled(284)
+    Local $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(29)
+    Local $iW = Render_HudScaled(Render_GetAssetWidth($ASSET_HUD_TIME_TOP))
+    Local $iBottomDesign = 51 + Render_GetAssetHeight($ASSET_HUD_TIME_BOTTOM)
+    Local $iH = Render_HudScaled($iBottomDesign - 29)
+    Return Not ($iMouseX < $iX Or $iMouseX > $iX + $iW Or $iMouseY < $iY Or $iMouseY > $iY + $iH)
+EndFunc
+
+; Popup "type HUD" ancree au-dessus d'un element : la valeur est splittee sur le
+; 1er '|' en Titre|Texte (titre optionnel). Reprend le cartouche des popups
+; d'objet (fond, couleurs, mesure) avec fade-in via PopupAnim (isHud -> pas de
+; montee ni fade-out).
+Func Render_DrawHudTipPopupToGraphics($hGraphics, $sText, $iAnchorCenterX, $iAnchorTopY, $sLayerName)
+    If $sText = "" Then
+        Return
+    EndIf
+
+    Local $sTitle = ""
+    Local $sBody = $sText
+    Local $iSep = StringInStr($sText, "|")
+    If $iSep > 0 Then
+        $sTitle = StringLeft($sText, $iSep - 1)
+        $sBody = StringMid($sText, $iSep + 1)
+    EndIf
+
+    Local $hRealGfx = $hGraphics
+    $hGraphics = PopupAnim_BeginLayer($hRealGfx, $sLayerName)
+
+    ; Largeur adaptee au contenu : largeur naturelle (mono-ligne) du titre et du
+    ; corps, +2px de marge anti-retour a la ligne, plafonnee pour que les textes
+    ; longs s'enroulent quand meme.
+    Local $iMaxPanelWidth = Render_HudScaled(122)
+    Local $iContentW = SkillsUi_MeasureSmallTextWidth($hGraphics, $sBody, 1)
+    If $sTitle <> "" Then
+        Local $iTitleW = SkillsUi_MeasureSmallTextWidth($hGraphics, $sTitle, 1)
+        If $iTitleW > $iContentW Then
+            $iContentW = $iTitleW
+        EndIf
+    EndIf
+    $iContentW += 2
+
+    Local $iPanelWidth = $iContentW + ($SMALL_TEXT_PADDING_X * 2)
+    If $iPanelWidth > $iMaxPanelWidth Then
+        $iPanelWidth = $iMaxPanelWidth
+    EndIf
+    Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
+    If $iTextWidth < Render_HudScaled(24) Then
+        $iTextWidth = Render_HudScaled(24)
+        $iPanelWidth = $iTextWidth + ($SMALL_TEXT_PADDING_X * 2)
+    EndIf
+
+    Local $iTitleHeight = 0
+    If $sTitle <> "" Then
+        $iTitleHeight = SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sTitle, 1, $iTextWidth)
+    EndIf
+    Local $iBodyHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sBody, 1, $iTextWidth)
+    Local $iPanelHeight = $iTitleHeight + $iBodyHeight
+
+    Local $iPanelX = $iAnchorCenterX - Int($iPanelWidth / 2)
+    Local $iPanelY = $iAnchorTopY - $iPanelHeight - Render_HudScaled(2)
+    If $iPanelY < 0 Then
+        $iPanelY = 0
+    EndIf
+    If $iPanelX < 0 Then
+        $iPanelX = 0
+    EndIf
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPanelWidth
+    If $iPanelX > $iMaxX Then
+        $iPanelX = $iMaxX
+    EndIf
+
+    Local $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
+    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+
+    Local $iTextX = $iPanelX
+    Local $iBodyY = $iPanelY
+    If $sTitle <> "" Then
+        Render_DrawSmallTextOnGraphics($hGraphics, $sTitle, $iTextX, $iPanelY, 1, $SKILLS_UI_POPUP_NAME_COLOR, $iTextWidth, $iTitleHeight)
+        $iBodyY = $iPanelY + $iTitleHeight - Render_HudScaled(2)
+    EndIf
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBody, $iTextX, $iBodyY, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
+
+    $g_iPopupBoundsX = $iPanelX - 1
+    $g_iPopupBoundsY = $iPanelY - 1
+    $g_iPopupBoundsW = $iPanelWidth + 2
+    $g_iPopupBoundsH = $iPanelHeight + 2
+    PopupAnim_EndLayer($hRealGfx, $sLayerName, True)
 EndFunc
 
 Func Render_GetHudItemPopupBuyLine($iItemIndex)
