@@ -65,6 +65,8 @@ Global Const $CLASSROOM_LAYOUT_COLS = 8
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
+; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
+Global Const $STUDENT_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_SPARK = 0
 Global Const $JAMES_ANIM_BAD = 1
 Global Const $JAMES_ANIM_SIT_BED = 2
@@ -1309,6 +1311,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ReplayText.au3"
 #include "TurnAnnounce.au3"
 #include "RenderTeacher.au3"
+#include "StudentWalk.au3"
 #include "RenderStudents.au3"
 #include "StudentGraphicsCache.au3"
 #include "StudentLogic.au3"
@@ -4024,6 +4027,7 @@ Func Game_Update()
     If Scene_IsSchool() Then
         ReplayText_Update()
         Bus_Update()
+        StudentWalk_Update()
         Student_UpdateLossIcons()
         Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()

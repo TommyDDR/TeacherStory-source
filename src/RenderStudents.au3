@@ -325,8 +325,45 @@ EndFunc
 Func Render_DrawDepthSortedClassroom()
     Scene_EnsureTableLayoutCache()
 
-    Local $bTeacherDrawn = False
-    Local $iTeacherDepthY = Render_GetTeacherDepthY()
+    ; Acteurs mobiles a intercaler entre les groupes de tables : James +
+    ; les eleves en deplacement (issue #583), tries par profondeur.
+    ; Indice -1 = James, sinon indice d'eleve marcheur.
+    Local $iWalkerCount = UBound($g_aStudentWalkers)
+    Local $aActorDepthY[$iWalkerCount + 1]
+    Local $aActorWorldX[$iWalkerCount + 1]
+    Local $aActorStudent[$iWalkerCount + 1]
+    $aActorDepthY[0] = Render_GetTeacherDepthY()
+    $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
+    $aActorStudent[0] = -1
+    Local $iActorCount = 1
+    For $i = 0 To $iWalkerCount - 1
+        Local $iWalkStudent = Int($g_aStudentWalkers[$i][$SWALK_STUDENT])
+        If $iWalkStudent < 0 Or $iWalkStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+        $aActorDepthY[$iActorCount] = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_Y] + $STUDENT_WALK_DEPTH_OFFSET
+        $aActorWorldX[$iActorCount] = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_X]
+        $aActorStudent[$iActorCount] = $iWalkStudent
+        $iActorCount += 1
+    Next
+    ; Tri par insertion (au plus une dizaine d'acteurs).
+    For $i = 1 To $iActorCount - 1
+        Local $fKeyDepth = $aActorDepthY[$i]
+        Local $fKeyX = $aActorWorldX[$i]
+        Local $iKeyStudent = $aActorStudent[$i]
+        Local $j = $i - 1
+        While $j >= 0 And Render_CompareDepth($aActorDepthY[$j], $aActorWorldX[$j], $fKeyDepth, $fKeyX) > 0
+            $aActorDepthY[$j + 1] = $aActorDepthY[$j]
+            $aActorWorldX[$j + 1] = $aActorWorldX[$j]
+            $aActorStudent[$j + 1] = $aActorStudent[$j]
+            $j -= 1
+        WEnd
+        $aActorDepthY[$j + 1] = $fKeyDepth
+        $aActorWorldX[$j + 1] = $fKeyX
+        $aActorStudent[$j + 1] = $iKeyStudent
+    Next
+
+    Local $iNextActor = 0
     Local $iTableAsset = Render_GetClassroomTableAsset()
     ; Cache de layout garanti frais par le Scene_EnsureTableLayoutCache ci-dessus :
     ; on lit directement $g_aTableDepthY/$g_aTableWorldX au lieu de repasser par les
@@ -335,17 +372,63 @@ Func Render_DrawDepthSortedClassroom()
     ; un budget de 2 ms/frame (500 FPS cibles), cet overlay d'appels est mesurable.
     For $i = 0 To UBound($g_aTableOrder) - 1
         Local $iTableIndex = $g_aTableOrder[$i]
-        If Not $bTeacherDrawn And Render_CompareDepth($iTeacherDepthY, $g_tScene[$SCENE_PROF_X], $g_aTableDepthY[$iTableIndex], $g_aTableWorldX[$iTableIndex]) <= 0 Then
-            Render_DrawTeacher()
-            $bTeacherDrawn = True
-        EndIf
+        While $iNextActor < $iActorCount And Render_CompareDepth($aActorDepthY[$iNextActor], $aActorWorldX[$iNextActor], $g_aTableDepthY[$iTableIndex], $g_aTableWorldX[$iTableIndex]) <= 0
+            Render_DrawClassroomActor($aActorStudent[$iNextActor])
+            $iNextActor += 1
+        WEnd
 
         Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Next
 
-    If Not $bTeacherDrawn Then
+    While $iNextActor < $iActorCount
+        Render_DrawClassroomActor($aActorStudent[$iNextActor])
+        $iNextActor += 1
+    WEnd
+EndFunc
+
+Func Render_DrawClassroomActor($iStudent)
+    If $iStudent < 0 Then
         Render_DrawTeacher()
+    Else
+        Render_DrawWalkingStudent($iStudent)
     EndIf
+EndFunc
+
+; Eleve en deplacement (issue #583) : le bas du corps est dessine en direct
+; (et non via le composite cache) pour animer les pieds a chaque frame
+; (ASSET_STUDENT_FOOT, 6 frames, cf. Student_DrawCompositeLowerToGraphics
+; quand $STUDENT_SEATED = False). Le haut reste servi par le composite cache
+; (statique), barres de vie/ennui comprises.
+Func Render_DrawWalkingStudent($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $iScrX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
+    Local $iScrY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
+    Local $bDefeated = Render_IsStudentDefeated($iIndex)
+
+    ; Marche vers la droite (issue #583) : sprite complet (bas anime + haut)
+    ; mirore horizontalement autour du centre du composite, meme patron que
+    ; Render_DrawStudentOverlaySpriteToGraphics. Les barres de vie/ennui sont
+    ; des jauges d'UI : dessinees hors transform, elles ne sont jamais flippees.
+    Local $bFlip = StudentWalk_IsFacingRight($iIndex)
+    If $bFlip Then
+        Local $iDrawX = $iScrX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
+        Local $iMirrorTranslateX = ($iDrawX * 2) + Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+        _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorTranslateX, 0)
+        _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+    EndIf
+
+    Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+    Render_DrawStudentUpperSprite($iIndex, $iScrX, $iScrY, $bDefeated)
+
+    If $bFlip Then
+        _GDIPlus_GraphicsResetTransform($hGraphics)
+    EndIf
+
+    Render_DrawStudentBars($iIndex, $iScrX + Render_ScaledSize(6), $iScrY - Render_ScaledSize(5))
 EndFunc
 
 Func Render_CompareDepth($iDepthYA, $iWorldXA, $iDepthYB, $iWorldXB)
@@ -612,6 +695,12 @@ EndFunc
 
 Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
+    ; Eleve en deplacement (issue #583) : il est dessine comme acteur mobile
+    ; par Render_DrawDepthSortedClassroom, sa table est rendue vide. La cle
+    ; d'etat du cache voit -1 -> rebuild aux deux transitions.
+    If $iStudentIndex >= 0 And $iStudentIndex < UBound($g_aStudents) And Not $g_aStudents[$iStudentIndex][$STUDENT_SEATED] Then
+        $iStudentIndex = -1
+    EndIf
     Local $bDefeated = Render_IsStudentDefeated($iStudentIndex)
 
     Render_EnsureTableGroupCacheArrays()
@@ -921,6 +1010,14 @@ Func Render_DrawStudentLower($iIndex, $iX, $iY, $bDefeated)
 EndFunc
 
 Func Render_DrawStudentUpper($iIndex, $iX, $iY, $bDefeated)
+    Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
+    Render_DrawStudentBars($iIndex, $iX + Render_ScaledSize(6), $iY - Render_ScaledSize(5))
+EndFunc
+
+; Haut du sprite eleve sans les barres de vie/ennui (jauges d'UI). Scinde de
+; Render_DrawStudentUpper pour que la marche vers la droite puisse flipper le
+; seul sprite (issue #583) et dessiner les barres a part, non miroir.
+Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
     Local $hAttributes = 0
 
     If $bDefeated Then
@@ -939,8 +1036,6 @@ Func Render_DrawStudentUpper($iIndex, $iX, $iY, $bDefeated)
     Else
         Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
     EndIf
-
-    Render_DrawStudentBars($iIndex, $iX + Render_ScaledSize(6), $iY - Render_ScaledSize(5))
 EndFunc
 
 Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)

@@ -329,6 +329,11 @@ Func Save_SaveGame()
         Return
     EndIf
 
+    ; Marches en cours terminees avant serialisation (issue #583) : le save
+    ; stocke $STUDENT_SEATED et la position monde ; un eleve fige non assis
+    ; ne se rassoirait jamais au chargement.
+    StudentWalk_FinishAll()
+
     ; Sauvegarde complete atomique (issue #491) : les sous-sauvegardes, deja
     ; transactionnelles individuellement, sont regroupees en une seule
     ; transaction via le compteur de profondeur. Un echec annule tout le lot.

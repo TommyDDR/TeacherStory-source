@@ -282,6 +282,9 @@ Func Scene_SetActiveScene($iSceneType)
     ScenePath_ClearCurrentPath()
     Hud_ClearSelection()
     Student_ClearActiveGlowSelection()
+    ; Changement de scene : les eleves en deplacement (issue #583) terminent
+    ; leur marche instantanement, avant que le layout de la scene ne change.
+    StudentWalk_FinishAll()
 
     Switch $iSceneType
         Case $SCENE_TYPE_STAFF_ROOM
@@ -734,7 +737,11 @@ Func Scene_MoveStudentToTable($iStudent, $iTableIndex)
     $g_aStudents[$iStudent][$STUDENT_ROW] = $g_aTables[$iTableIndex][$TABLE_ROW]
     $g_aStudents[$iStudent][$STUDENT_COL] = $g_aTables[$iTableIndex][$TABLE_COL]
     $g_aTables[$iTableIndex][$TABLE_OCCUPANT] = $iStudent
-    Scene_ApplyStudentSeatWorldPosition($iStudent)
+    ; Deplacement anime (issue #583) : la logique est deja resolue, l'eleve
+    ; marche vers sa nouvelle place ; placement instantane en repli.
+    If Not StudentWalk_Start($iStudent) Then
+        Scene_ApplyStudentSeatWorldPosition($iStudent)
+    EndIf
     Return True
 EndFunc
 
@@ -765,8 +772,14 @@ Func Scene_SwapStudentsTables($iStudentA, $iStudentB)
     $g_aTables[$iTableA][$TABLE_OCCUPANT] = $iStudentB
     $g_aTables[$iTableB][$TABLE_OCCUPANT] = $iStudentA
 
-    Scene_ApplyStudentSeatWorldPosition($iStudentA)
-    Scene_ApplyStudentSeatWorldPosition($iStudentB)
+    ; Deplacement anime (issue #583) : les deux eleves marchent vers leur
+    ; nouvelle place ; placement instantane en repli.
+    If Not StudentWalk_Start($iStudentA) Then
+        Scene_ApplyStudentSeatWorldPosition($iStudentA)
+    EndIf
+    If Not StudentWalk_Start($iStudentB) Then
+        Scene_ApplyStudentSeatWorldPosition($iStudentB)
+    EndIf
     Return True
 EndFunc
 
