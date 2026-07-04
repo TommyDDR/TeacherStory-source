@@ -784,6 +784,11 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
     Local $sItemName = Items_GetPopupNameByHudIndex($iItemIndex)
     Local $sBodyText = Items_GetPopupDescByHudIndex($iItemIndex)
     Local $sBuyLine = Render_GetHudItemPopupBuyLine($iItemIndex)
+    ; La valeur BuyTip contient le marqueur _{budget} qui represente l'icone
+    ; cochon (dessinee en dur) : on le retire du texte affiche et le cochon
+    ; n'est dessine qu'a son emplacement (ici, la fin de la ligne).
+    Local $bBuyPig = (StringInStr($sBuyLine, "_{budget}") > 0)
+    If $bBuyPig Then $sBuyLine = StringReplace($sBuyLine, "_{budget}", "")
     Local $iSlotX = 0
     Local $iSlotY = 0
     Local $iSlotW = 0
@@ -825,6 +830,11 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
     $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
     If $iPigW < 0 Then $iPigW = 0
     If $iPigH < 0 Then $iPigH = 0
+    ; Pas de marqueur _{budget} dans la phrase -> aucune reservation ni dessin du cochon.
+    If Not $bBuyPig Then
+        $iPigW = 0
+        $iPigH = 0
+    EndIf
     If $sBuyLine <> "" Then
         $iBuyTextW = SkillsUi_MeasureSmallTextWidth($hGraphics, $sBuyLine, 1)
         If ($iBuyTextW + $iPigW + Render_HudScaled(4) + ($SMALL_TEXT_PADDING_X * 2)) > $iPanelWidth Then
@@ -1129,7 +1139,7 @@ Func Render_GetHudItemPopupBuyLine($iItemIndex)
     Local $mParams[]
     $mParams["n"] = $iPack
     $mParams["cost"] = $iCost
-    Return L10n_Get("BuyItemLine", $mParams)
+    Return L10n_Get("BuyTip", $mParams)
 EndFunc
 
 Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)

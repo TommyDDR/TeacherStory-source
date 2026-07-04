@@ -343,15 +343,8 @@ CustUnlock_bed_7=Nouveau lit disponible ! Le lit de Louis XVI en personne. ...Be
 # --- HomeUnlocks : palier combinant deux deblocages (mur SdB + murs ext.) ---
 CustUnlock_bathWallExt_1=Nouveaux murs disponibles ! Vous pouvez habiller le mur de la salle de bain d'un papier peint (et en changer la couleur), et personnaliser les murs extérieurs.
 
-# --- Cinematiques (RoomCutscenes) ---
-T_LetsGo=Allons-y.
-T_SickLeaveGetUp=Mais qu'est-ce qui m'arrive ? Je suis James Norray !
-
 # --- Invocation assistant : onomatopee de numerotation telephonique (issue #547) ---
 PhoneDialNoise=Bip
-
-# --- HUD : ligne d'achat de la popup d'objet (sans icone budget) ---
-BuyItemLine=Achat: ::n:: pour ::cost::
 
 # --- Overlay de detail d'un eleve (clic droit) : libelles simples ---
 DetailOverlay_CharacterLabel=Caractère :

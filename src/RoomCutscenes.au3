@@ -651,7 +651,6 @@ EndFunc
 ; A la fin, on enchaine sur le prochain cours (school).
 Global Const $SICK_LEAVE_JUMP_MS = 700
 Global Const $SICK_LEAVE_JUMP_ARC = 20
-Global Const $SICK_LEAVE_SAY_MS = 3000
 Global Const $SICK_LEAVE_ANIM_FRAME_MS = 130
 Global Const $SICK_LEAVE_PIJ_1_MS = 80
 Global Const $SICK_LEAVE_PIJ_2_HOLD_MS = 1000
@@ -670,13 +669,16 @@ EndFunc
 Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; Au clic sur "Se lever !", on coupe la musique d'ambiance et on joue le
     ; jingle (comme "Aller en cours") ; la scene school relancera sa musique.
+    ; Replique tiree au hasard (m_superjames) ; duree = ~1 s pour 3 mots.
+    Local $sSay = L10n_Random("m_superjames")
+    Local $iSayMs = TeacherCutscene_SayDurationMs($sSay)
     Local $aSteps[14][$TCS_COLS] = [ _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_SUPERJAMES, 0, 0, 0, 1], _
             [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_SAY, L10n_Get("T_SickLeaveGetUp"), $SICK_LEAVE_SAY_MS, 0, 0, 0], _
+            [$TCS_SAY, $sSay, $iSayMs, 0, 0, 0], _
             [$TCS_CALL, "SickLeave_FullHeal", 0, 0, 0, 0], _
             [$TCS_ANIM_ONCE, $JAMES_ANIM_SUPERJAMES, 1, $SICK_LEAVE_ANIM_FRAME_MS, 0, 1], _
             [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_1, 0, 0, 0, 0], _
@@ -910,6 +912,11 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iSplashMs = 1200
     Local $iStandBackMs = 100
 
+    ; Replique de debut de cours tiree au hasard (m_start_native) ; duree = ~1 s
+    ; pour 3 mots (les phrases sont plus longues que l'ancien "Allons-y.").
+    Local $sStartNativeSay = L10n_Random("m_start_native")
+    Local $iStartNativeSayMs = TeacherCutscene_SayDurationMs($sStartNativeSay)
+
     Local $iCameraIntroX = $iBaseCameraX + 42
     Local $iCameraIntroY = $iBaseCameraY
     Local $iCameraDoorX = $iBaseCameraX - 70
@@ -951,7 +958,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_SAY, L10n_Get("T_GoodMorning"), $iSayMs, 1, 0, 0], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
-            [$TCS_SAY, L10n_Get("T_LetsGo"), $iSayMs, 1, 0, 0], _
+            [$TCS_SAY, $sStartNativeSay, $iStartNativeSayMs, 1, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_TAPE_PIED_BACK, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _

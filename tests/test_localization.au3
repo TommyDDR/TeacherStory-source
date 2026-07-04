@@ -50,4 +50,21 @@ Func Test_Localization()
 
     ; Random + param ::pupil::
     _ok(StringInStr(L10n_Random("stock", __L10n_P("pupil", "Robert")), "::pupil::") = 0, "stock : ::pupil:: substitue")
+
+    ; --- US #587 : phrases fixes (ui.txt) -> tirages random + marqueur budget ---
+    ; Anciennes cles manuelles retirees de ui.txt (remplacees par des tirages).
+    _ok(Not L10n_Has("T_LetsGo"), "T_LetsGo retiree de ui.txt")
+    _ok(Not L10n_Has("T_SickLeaveGetUp"), "T_SickLeaveGetUp retiree de ui.txt")
+    _ok(Not L10n_Has("BuyItemLine"), "BuyItemLine retiree de ui.txt")
+
+    ; m_superjames : chaque replique nomme James Norray.
+    _ok(StringInStr(L10n_Random("m_superjames"), "James") > 0, "m_superjames cite James")
+
+    ; BuyTip : ::param:: substitues, marqueur _{budget} conserve pour le rendu du cochon.
+    Local $mBuy[]
+    $mBuy["n"] = 2
+    $mBuy["cost"] = 12
+    Local $sBuy = L10n_Get("BuyTip", $mBuy)
+    _ok(StringInStr($sBuy, "_{budget}") > 0, "BuyTip garde le marqueur _{budget}")
+    _ok(StringInStr($sBuy, "::") = 0, "BuyTip : tous les ::param:: substitues (" & $sBuy & ")")
 EndFunc
