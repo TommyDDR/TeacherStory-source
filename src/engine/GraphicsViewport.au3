@@ -22,12 +22,27 @@ Func Render_ScreenToWorldY($iScreenY)
     Return Int(($iScreenY / $WORLD_RENDER_SCALE) + Render_GetSnappedCameraY() + 0.5)
 EndFunc
 
+; Camera arrondie au pixel entier. Int() tronque vers zero en AutoIt : pour une
+; valeur negative il arrondirait vers le haut. Or la camera passe en negatif
+; pendant la reconstruction du cache (Render_RebuildStaticScene la recule de la
+; marge PAD, et en salle des profs / chez soi la coordonnee est plus petite que
+; PAD). On arrondit donc a l'entier le plus proche en tenant compte du signe,
+; sinon le decor en cache (statique + calques mobilier) se retrouve decale d'1
+; unite monde des dessins par-frame (glows, bloc de correction) (issue #591).
 Func Render_GetSnappedCameraX()
-    Return Int($g_tCamera[$CAMERA_X] + 0.5)
+    Local $fCamera = $g_tCamera[$CAMERA_X]
+    If $fCamera >= 0 Then
+        Return Int($fCamera + 0.5)
+    EndIf
+    Return Int($fCamera - 0.5)
 EndFunc
 
 Func Render_GetSnappedCameraY()
-    Return Int($g_tCamera[$CAMERA_Y] + 0.5)
+    Local $fCamera = $g_tCamera[$CAMERA_Y]
+    If $fCamera >= 0 Then
+        Return Int($fCamera + 0.5)
+    EndIf
+    Return Int($fCamera - 0.5)
 EndFunc
 
 Func Render_ScaledSize($iValue)
