@@ -8,6 +8,13 @@ Global Const $MISSION_END_BUTTON_W = 140
 Global Const $MISSION_END_BUTTON_W_WIDE = 200
 Global Const $MISSION_END_BUTTON_H = 30
 Global Const $MISSION_END_COL_GAP = 16
+; Largeur de la colonne de gauche du bilan (bilan du cours + personnage). La
+; colonne de droite reprend $OUT_UI_MID_RIGHT_W ; celle du milieu s'adapte pour
+; garder $MISSION_END_COL_GAP de marge de chaque cote (issue #589).
+Global Const $MISSION_END_LEFT_COL_W = 400
+; Les valeurs numeriques (xp / budget gagnes) sont remontees de ce nombre de px
+; pour mieux s'aligner avec leurs libelles et icones (issue #589).
+Global Const $MISSION_END_VALUE_RAISE = 3
 
 ; Phases de la sequence de fin de mission :
 ;  - BILAN : ecran « Bilan du cours » (recompenses detaillees, bouton « Valider votre mission ! »)
@@ -500,13 +507,15 @@ Func MissionEnd_Draw($hGraphics)
     Local $iSideContentTop = $iContentTop + 32
 
     Local $iLeftX = $OUT_UI_LEFT_X
-    Local $iLeftW = $OUT_UI_LEFT_W
+    Local $iLeftW = $MISSION_END_LEFT_COL_W
 
     Local $iRightW = $OUT_UI_MID_RIGHT_W
     Local $iRightX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $iRightW
 
-    Local $iMiddleW = $OUT_UI_MID_RIGHT_W
+    ; Colonne du milieu : occupe tout l'espace entre la colonne de gauche et celle
+    ; de droite, avec $MISSION_END_COL_GAP de marge de chaque cote (issue #589).
     Local $iMiddleX = $iLeftX + $iLeftW + $MISSION_END_COL_GAP
+    Local $iMiddleW = $iRightX - $MISSION_END_COL_GAP - $iMiddleX
 
     MissionEnd_DrawLeftPanel($hGraphics, $iLeftX, $iContentTop, $iLeftW, $iContentBottom - $iContentTop)
     MissionEnd_DrawMiddlePanel($hGraphics, $iMiddleX, $iSideContentTop, $iMiddleW)
@@ -695,7 +704,7 @@ Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
         Return
     EndIf
 
-    Local $iDrawX = $iX + Int(($iW - $iAssetW) / 2) - 40
+    Local $iDrawX = $iX
     Local $iDrawY = $iY + 60
     Render_DrawAssetScreenToGraphics($hGraphics, $iCharacterAsset, $iDrawX, $iDrawY, 1)
 EndFunc
@@ -726,8 +735,9 @@ Func MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iY, $iLeftAsset, $sValue, $i
         Render_DrawAssetScreenToGraphics($hGraphics, $iLeftAsset, $iCurX, $iY, 1)
         $iCurX += Render_GetAssetWidth($iLeftAsset) + 4
     EndIf
-    RenderOutGameUi_DrawText($hGraphics, $sValue, $iCurX, $iY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
-    $iCurX += 28
+    RenderOutGameUi_DrawText($hGraphics, $sValue, $iCurX, $iY - $MISSION_END_VALUE_RAISE, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
+    ; Icone de droite collee juste apres la valeur (largeur mesuree), pas a un pas fixe (issue #589).
+    $iCurX += RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 11, True) + 4
     If $iRightAsset >= 0 And $g_aAssets[$iRightAsset] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $iRightAsset, $iCurX, $iY, 1)
         $iCurX += Render_GetAssetWidth($iRightAsset) + 4
@@ -770,15 +780,19 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Experience"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     ; Enregistre la zone de survol de la barre d'XP : permet d'afficher la popup
-    ; d'experience au survol sur l'ecran de bilan (issue #349).
-    RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY + 22, $iW, True)
+    ; d'experience au survol sur l'ecran de bilan (issue #349). Largeur fixe
+    ; $OUT_UI_LEFT_W pour que le bloc soit identique a celui affiche en cours et
+    ; Chez soi (et non etire sur la largeur de la colonne du milieu) (issue #589).
+    RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY + 22, $OUT_UI_LEFT_W, True)
 
     Local $iTotalXp = Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) + Int($g_iMissionEndPerfectXpBonus)
     Local $iLineY = $iY + 22 + 56
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
     Local $iValueX = $iX + 85
-    RenderOutGameUi_DrawText($hGraphics, String($iTotalXp), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
-    Local $iIconX = $iValueX + 30
+    Local $sValue = String($iTotalXp)
+    RenderOutGameUi_DrawText($hGraphics, $sValue, $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
+    ; Icone collee juste apres la valeur (largeur mesuree), pas a une position fixe (issue #589).
+    Local $iIconX = $iValueX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 11, True) + 4
     If $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iLineY + 3, 1)
     EndIf
@@ -792,8 +806,10 @@ Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
     Local $iLineY = $iY + 22
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
     Local $iValueX = $iX + 85
-    RenderOutGameUi_DrawText($hGraphics, String($g_iMissionEndBudgetGain), $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
-    Local $iIconX = $iValueX + 30
+    Local $sValue = String($g_iMissionEndBudgetGain)
+    RenderOutGameUi_DrawText($hGraphics, $sValue, $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
+    ; Icone collee juste apres la valeur (largeur mesuree), pas a une position fixe (issue #589).
+    Local $iIconX = $iValueX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 11, True) + 4
     If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iIconX, $iLineY + 1, 1)
     EndIf

@@ -925,8 +925,8 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
         $iCurY += $iCaptionH
     EndIf
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
-    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 60, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 100, 16)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 60, 16)
     $iCurY += $iHeaderH
 
     For $i = 0 To $iStudentCount - 1
