@@ -743,7 +743,7 @@ Func MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iY, $iLeftAsset, $sValue, $i
         $iCurX += Render_GetAssetWidth($iRightAsset) + 4
     EndIf
     If $sTrailingText <> "" Then
-        RenderOutGameUi_DrawText($hGraphics, $sTrailingText, $iCurX, $iY, 10, $MISSION_END_TEXT_COLOR, False, 320, 16)
+        RenderOutGameUi_DrawText($hGraphics, $sTrailingText, $iCurX, $iY - $MISSION_END_VALUE_RAISE, 10, $MISSION_END_TEXT_COLOR, False, 320, 16)
     EndIf
 EndFunc
 
