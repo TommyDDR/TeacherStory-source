@@ -334,13 +334,17 @@ Func Scene_GetHomeValeurIdAt($iMouseX, $iMouseY)
     Return $iEmptyHit
 EndFunc
 
-; Clic sur un cadre "valeur" debloque du mur de la chambre : ouvre l'overlay du
-; tableau correspondant (issue #429).
+; Clic sur un cadre "valeur" du mur de la chambre : cadre debloque -> ouvre
+; l'overlay du tableau correspondant (issue #429) ; cadre vide -> James commente
+; sans se deplacer ("UnknownAncestorDesc", issue #601).
 Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
     Local $iId = Scene_GetHomeValeurIdAt($iMouseX, $iMouseY)
-    If $iId < 1 Then
-        Return False
+    If $iId >= 1 Then
+        ValeurTableau_Open($iId)
+        Return True
     EndIf
-    ValeurTableau_Open($iId)
-    Return True
+    If $iId = $VALEUR_HOVER_EMPTY Then
+        Return Room_StartDecorSay("UnknownAncestorDesc")
+    EndIf
+    Return False
 EndFunc

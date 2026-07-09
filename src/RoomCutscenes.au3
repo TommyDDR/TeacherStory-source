@@ -812,14 +812,15 @@ Func StaffRoom_UpdateCoffeeCup()
     $g_iStaffRoomCupFrame = Mod(Int($iElapsed / $STAFF_ROOM_CUP_SPIN_FRAME_MS), $STAFF_ROOM_CUP_FRAME_COUNT)
 EndFunc
 
-; Clic sur un range-dossier / le casier jaune (salle des profs, issue #477) :
-; James commente la replique fournie (FileDescN / FileYellowDesc) sans se
-; deplacer. Le step SAY (synchrone) maintient la bulle ancree sur sa tete
-; pendant $STAFF_ROOM_FILE_SAY_MS puis l'efface : pas de WAIT separe, fin
-; immediate de la cutscene. Ignoree si une cutscene tourne deja.
+; Clic sur un objet de decor sans action de gameplay (range-dossiers/casier de la
+; salle des profs issue #477, cadre vide de la chambre issue #601...) : James
+; commente la replique fournie sans se deplacer. Le step SAY (synchrone) maintient
+; la bulle ancree sur sa tete pendant $iMs puis l'efface : pas de WAIT separe, fin
+; immediate de la cutscene. $iMs <= 0 => duree auto calculee sur le nombre de mots
+; (TeacherCutscene_SayDurationMs). Ignoree si une cutscene tourne deja.
 Global Const $STAFF_ROOM_FILE_SAY_MS = 1500
 
-Func StaffRoom_StartFileSay($sSayKey)
+Func Room_StartDecorSay($sSayKey, $iMs = 0)
     If TeacherCutscene_IsActive() Then
         Return False
     EndIf
@@ -829,12 +830,20 @@ Func StaffRoom_StartFileSay($sSayKey)
         Return False
     EndIf
 
+    If $iMs <= 0 Then $iMs = TeacherCutscene_SayDurationMs($sLine)
+
     Local $aSteps[2][$TCS_COLS] = [ _
-            [$TCS_SAY, $sLine, $STAFF_ROOM_FILE_SAY_MS, 0, 0, 0], _
+            [$TCS_SAY, $sLine, $iMs, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     TeacherCutscene_Start($aSteps)
     Return True
+EndFunc
+
+; Wrapper salle des profs (issue #477) : duree fixe $STAFF_ROOM_FILE_SAY_MS quelle
+; que soit la longueur de la replique (FileDescN / FileYellowDesc, textes courts).
+Func StaffRoom_StartFileSay($sSayKey)
+    Return Room_StartDecorSay($sSayKey, $STAFF_ROOM_FILE_SAY_MS)
 EndFunc
 
 ; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :

@@ -284,7 +284,7 @@ Func ValeurTableau_EnsureNamePopupCache($hMeasureGfx, $iId)
 
     Local $sNom
     If $iId = $VALEUR_HOVER_EMPTY Then
-        $sNom = L10n_Get("Valeur_EmptyMark")
+        $sNom = L10n_Get("UnknownAncestor")
     Else
         $sNom = String(Valeurs_GetFieldById($iId, $VALEUR_DEF_NOM))
     EndIf
