@@ -223,6 +223,7 @@ Func Render_DisposeActiveRoomMaskedWallCache()
         $g_hActiveRoomMaskedWallBitmap = 0
     EndIf
     $g_iActiveRoomMaskedWallClassroom = -1
+    $g_iActiveRoomMaskedWallSceneType = -1
     $g_iActiveRoomMaskedWallMaskX = -100000
     $g_iActiveRoomMaskedWallMaskY = -100000
 EndFunc
@@ -342,6 +343,16 @@ Func Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRo
     $iWallWorldX = 0
     $iWallWorldY = 0
 
+    ; Salle des profs : mur avant unique masque autour de James (issue #595),
+    ; meme systeme que le mur avant de la classe active. Les coords de piece
+    ; (salle de cours) sont ignorees ici.
+    If Scene_IsStaffRoom() Then
+        $iAsset = $ASSET_MUR_SALLE_PROF
+        $iWallWorldX = $STAFF_ROOM_RENDER_X
+        $iWallWorldY = $STAFF_ROOM_RENDER_Y + 49
+        Return
+    EndIf
+
     Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
         Case 0
             $iAsset = $ASSET_WALL_FRONT
@@ -382,6 +393,7 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Local $iKeyMaskX = ($iTeacherCenterX - Render_WorldToScreenX($iWallWorldX)) - Int($iKeyMaskWidth / 2)
     Local $iKeyMaskY = ($iTeacherCenterY - Render_WorldToScreenY($iWallWorldY)) - Int($iKeyMaskHeight / 2)
     If $g_hActiveRoomMaskedWallBitmap <> 0 And _
+            $g_iActiveRoomMaskedWallSceneType = $g_tScene[$SCENE_ACTIVE_TYPE] And _
             $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And _
             $g_iActiveRoomMaskedWallMaskX = $iKeyMaskX And _
             $g_iActiveRoomMaskedWallMaskY = $iKeyMaskY Then
@@ -450,6 +462,7 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
         $g_hActiveRoomMaskedWallBitmap = $hPremultiplied
     EndIf
 
+    $g_iActiveRoomMaskedWallSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
     $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
     $g_iActiveRoomMaskedWallMaskX = $iKeyMaskX
     $g_iActiveRoomMaskedWallMaskY = $iKeyMaskY
@@ -853,8 +866,15 @@ Func Render_DrawClassroomFrontWallToGraphics($hGraphics, $iClassroom, $iAsset, $
         Return
     EndIf
 
-    ; Couches cachees : le mur masque de la classe active n'y est pas peint,
-    ; il est dessine par frame en overlay (cf. commentaire du flag, issue #565).
+    Render_DrawMaskedWallCompositeToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+EndFunc
+
+; Peint le mur avant courant troue autour de James (composite mur + masque).
+; Utilise par la salle de cours (classe active) et la salle des profs (mur
+; ASSET_MUR_SALLE_PROF, issue #595). Respecte $g_bRenderSkipActiveMaskedWall :
+; pendant le bake statique/mobilier, le mur n'est pas peint (il sera dessine
+; par frame en overlay). Fallback en dessin direct si le composite echoue.
+Func Render_DrawMaskedWallCompositeToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     If $g_bRenderSkipActiveMaskedWall Then
         Return
     EndIf
@@ -870,11 +890,12 @@ Func Render_DrawClassroomFrontWallToGraphics($hGraphics, $iClassroom, $iAsset, $
     _GDIPlus_GraphicsDrawImage($hGraphics, $hMaskedBitmap, $iScreenX, $iScreenY)
 EndFunc
 
-; Dessine par frame le mur avant de la classe active (masque troue autour de
-; James). Sorti des couches cachees (issue #565) : quand James ou la camera
-; bouge, seul ce petit composite se met a jour, plus tout le decor. Pour la
-; classe 0 il se dessine juste apres le blit statique (fin de couche statique),
-; pour les classes 1 et 2 juste avant le blit du foreground (tete de couche).
+; Dessine par frame le mur avant courant (masque troue autour de James). Sorti
+; des couches cachees (issue #565) : quand James ou la camera bouge, seul ce
+; petit composite se met a jour, plus tout le decor. Salle de cours : classe 0
+; juste apres le blit statique (fin de couche statique), classes 1 et 2 juste
+; avant le blit du foreground (tete de couche). Salle des profs (issue #595) :
+; juste apres le blit du calque mobilier B (mur ASSET_MUR_SALLE_PROF).
 Func Render_DrawActiveRoomMaskedWallOverlay($hGraphics)
     Local $iRoom1X = $g_tScene[$SCENE_ROOM_1_X]
     Local $iRoom1Y = $g_tScene[$SCENE_ROOM_1_Y]
@@ -888,7 +909,7 @@ Func Render_DrawActiveRoomMaskedWallOverlay($hGraphics)
         Return
     EndIf
 
-    Render_DrawClassroomFrontWallToGraphics($hGraphics, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]), $iAsset, $iWallWorldX, $iWallWorldY, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    Render_DrawMaskedWallCompositeToGraphics($hGraphics, $iAsset, $iWallWorldX, $iWallWorldY, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
 EndFunc
 
 Func Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)

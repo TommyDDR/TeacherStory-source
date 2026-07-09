@@ -1281,6 +1281,9 @@ Global $g_aBitmapTintProc = 0
 Global $g_aBitmapGrayscaleProc = 0
 Global $g_hActiveRoomMaskedWallBitmap = 0
 Global $g_iActiveRoomMaskedWallClassroom = -1
+; Type de scene du composite en cache : le mur masque sert aussi en salle des
+; profs (mur ASSET_MUR_SALLE_PROF, issue #595), on distingue cours / profs.
+Global $g_iActiveRoomMaskedWallSceneType = -1
 ; Cle du composite du mur masque : offset du trou relatif au mur (independant
 ; de la camera, cf. Render_EnsureActiveRoomMaskedWall, issue #565).
 Global $g_iActiveRoomMaskedWallMaskX = -100000

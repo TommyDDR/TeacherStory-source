@@ -868,7 +868,10 @@ EndFunc
 Func Render_DrawStaffRoomFrontTrioToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_2_FLIP, $STAFF_ROOM_RENDER_X + 187, $STAFF_ROOM_RENDER_Y + 74)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 189, $STAFF_ROOM_RENDER_Y + 64)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49)
+    ; Mur salle des profs masque autour de James (issue #595) : exclu du bake du
+    ; calque mobilier B ($g_bRenderSkipActiveMaskedWall), dessine par frame en
+    ; overlay masque. En fallback direct (calque absent) il se dessine ici.
+    Render_DrawMaskedWallCompositeToGraphics($hGraphics, $ASSET_MUR_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y + 49, 0, 0, 0, 0)
 EndFunc
 
 Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
@@ -888,7 +891,12 @@ Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
     EndIf
 
     ; Trio non anime : 1 blit du calque mobilier B (issue #565), fallback direct.
-    If Not Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerBBitmap) Then
+    ; Le mur (ASSET_MUR_SALLE_PROF) est exclu du calque B : il se dessine par
+    ; frame en overlay masque autour de James (issue #595). Le fallback direct
+    ; le dessine deja (via Render_DrawStaffRoomFrontTrioToGraphics).
+    If Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerBBitmap) Then
+        Render_DrawActiveRoomMaskedWallOverlay($hGraphics)
+    Else
         Render_DrawStaffRoomFrontTrioToGraphics($hGraphics)
     EndIf
 EndFunc
