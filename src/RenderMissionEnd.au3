@@ -824,37 +824,56 @@ Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
 EndFunc
 
 Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NextAssistant"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    ; Carte blanche arrondie : le rect recu est celui du bloc ; le contenu se
+    ; place a $OUT_UI_INFO_BLOCK_MARGIN px des quatre bords (issue #597).
+    Local $iContentX = $iX + $OUT_UI_INFO_BLOCK_MARGIN
+    Local $iContentY = $iY + $OUT_UI_INFO_BLOCK_MARGIN
+    Local $iContentW = $iW - ($OUT_UI_INFO_BLOCK_MARGIN * 2)
+
+    ; Dimensions calculees avant tout dessin : le fond de la carte doit etre
+    ; rempli avant le titre et la jauge.
+    Local $iIconY = $iContentY + 22
+    Local $iIconW = 0
+    Local $iIconH = 0
+    If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
+        $iIconW = Render_GetAssetWidth($ASSET_WWW_ICON_WHAT)
+        $iIconH = Render_GetAssetHeight($ASSET_WWW_ICON_WHAT)
+    EndIf
+
+    Local $iContentH = 22 + $iIconH
+    If $iContentH < 64 Then
+        $iContentH = 64
+    EndIf
+    Local $iBlockH = $iContentH + ($OUT_UI_INFO_BLOCK_MARGIN * 2)
+
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iBlockH, $COLOR_WHITE)
+
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NextAssistant"), $iContentX, $iContentY, 13, $MISSION_END_TITLE_COLOR, True, $iContentW, 20)
 
     ; Assistant(s) debloque(s) pendant ce cours : la jauge s'affiche pleine et le
     ; texte annonce le(s) nom(s) plutot que la phrase explicative (issue #369).
     Local $aNewly = AssistantUnlock_GetNewlyUnlocked()
     Local $bJustUnlocked = (UBound($aNewly) > 0)
 
-    Local $iIconY = $iY + 22
-    Local $iIconW = 0
-    Local $iIconH = 0
     If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
         ; Jauge de progression : icone « vide » en fond, puis portion gauche de
         ; l'icone « pleine » selon l'avancement vers le prochain palier (issue #369).
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_WHAT, $iX, $iIconY, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_WHAT, $iContentX, $iIconY, 1)
         If $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] <> 0 Then
             ; Un palier vient d'etre franchi : on force l'icone pleine en entier.
             Local $fProgress = ($bJustUnlocked ? 1.0 : AssistantUnlock_GetNextUnlockProgress())
-            Render_DrawAssetClippedLeftToGraphics($hGraphics, $ASSET_WWW_ICON_WHAT_FULL, $iX, $iIconY, $fProgress)
+            Render_DrawAssetClippedLeftToGraphics($hGraphics, $ASSET_WWW_ICON_WHAT_FULL, $iContentX, $iIconY, $fProgress)
         EndIf
-        $iIconW = Render_GetAssetWidth($ASSET_WWW_ICON_WHAT)
-        $iIconH = Render_GetAssetHeight($ASSET_WWW_ICON_WHAT)
     EndIf
 
     ; Enregistre la zone de survol de l'icone pour la popup « Prochain assistant ».
-    $g_iMissionEndAssistantRectX = $iX
+    $g_iMissionEndAssistantRectX = $iContentX
     $g_iMissionEndAssistantRectY = $iIconY
     $g_iMissionEndAssistantRectW = $iIconW
     $g_iMissionEndAssistantRectH = $iIconH
 
-    Local $iTextX = $iX + $iIconW + 8
-    Local $iTextW = $iW - $iIconW - 8
+    Local $iTextX = $iContentX + $iIconW + 8
+    Local $iTextW = $iContentW - $iIconW - 8
     If $iTextW < 80 Then
         $iTextW = 80
     EndIf
@@ -877,19 +896,14 @@ Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, $sText, _
             $iTextX, $iIconY, 9, $MISSION_END_TEXT_COLOR, False, $iTextW, $iIconH)
 
-    Local $iBottom = 22 + $iIconH
-    If $iBottom < 64 Then
-        $iBottom = 64
-    EndIf
-
-    ; Zone de survol du bloc entier (titre + texte) pour la popup explicative ;
+    ; Zone de survol du bloc entier (carte complete) pour la popup explicative ;
     ; l'icone WHAT conserve sa propre popup (points restants, issue #425/#369).
     $g_iMissionEndAssistantBlockX = $iX
     $g_iMissionEndAssistantBlockY = $iY
     $g_iMissionEndAssistantBlockW = $iW
-    $g_iMissionEndAssistantBlockH = $iBottom
+    $g_iMissionEndAssistantBlockH = $iBlockH
 
-    Return $iBottom
+    Return $iBlockH
 EndFunc
 
 Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)

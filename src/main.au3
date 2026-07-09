@@ -46,6 +46,8 @@ Global Const $COLOR_POPUP_BORDER = 0xFF535463      ; bordure de popup
 Global Const $COLOR_POPUP_WARNING_BG = 0xFF5B2632  ; fond de popup d'alerte (fin de cours)
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
+Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
+Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
 ; Textes flottants de feedback gameplay (Teacher_ShowFloatingText).
 Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu clair)
 Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)

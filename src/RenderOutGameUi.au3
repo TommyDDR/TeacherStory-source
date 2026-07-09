@@ -47,6 +47,19 @@ Global Const $OUT_UI_BONUS_RIGHT_PAD = $OUT_UI_LEFT_SECTION_RIGHT_PAD
 ; Couleurs partagees par les ecrans hors-jeu (bilan, recapitulatif, ...).
 Global Const $OUT_UI_TEXT_BLUE_COLOR = $COLOR_BRAND_TEAL
 Global Const $OUT_UI_RESULTS_BG_COLOR = 0xFFFFFBB7
+; Blocs d'informations « carte » (RenderOutGameUi_DrawInfoBlockBg, issue #597) :
+; le contenu se place a MARGIN px des quatre bords du bloc ; l'ombre portee est
+; un halo de SHADOW_SIZE px autour du bloc, en couches noires translucides
+; superposees (LAYER_ALPHA chacune : opaque pres du bord, fondu vers l'exterieur).
+Global Const $OUT_UI_INFO_BLOCK_MARGIN = 20
+; Ombre tres estompee : couches quasi transparentes (~2% chacune), cumul ~11%
+; de noir au ras du bloc, fondu progressif sur SHADOW_SIZE px.
+Global Const $OUT_UI_INFO_BLOCK_SHADOW_SIZE = 6
+Global Const $OUT_UI_INFO_BLOCK_SHADOW_LAYER_ALPHA = 0x05
+; Cadre « objectif de mission » (RenderOutGameUi_DrawMissionBox et le cadre
+; equivalent de l'ecran de choix de mission) : coins legerement arrondis,
+; sur tous les ecrans qui l'affichent (issue #597).
+Global Const $OUT_UI_MISSION_BOX_RADIUS = 3
 ; Notes : rouge si < 10, verte si >= 10 (affichage generique « XX /20 »).
 Global Const $OUT_UI_GRADE_PASS_COLOR = 0xFF2E9E3F
 Global Const $OUT_UI_GRADE_FAIL_COLOR = 0xFFC0392B
@@ -847,8 +860,7 @@ EndFunc
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
 ; l'objectif. L'ecran recapitulatif la masque (il affiche l'XP a part).
 Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True)
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFFE8E8E8)
-    RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iH, $COLOR_BRAND_TEAL_MUTED)
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
     RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iY + 9, 10, $COLOR_BRAND_TEAL, False, $iW - 16, 16)
     If Not $bShowReward Then
         Return
@@ -875,6 +887,54 @@ Func RenderOutGameUi_GetGradeColor($vGrade)
     Return $OUT_UI_GRADE_FAIL_COLOR
 EndFunc
 
+; Bloc d'informations « carte » (bilan, recap, ...) : legere ombre portee, fond de
+; couleur parametrable, coins arrondis optionnels ($iCornerRadius = 0 : coins
+; droits) et fine bordure d'1px optionnelle ($iBorderColor = 0 : pas de bordure).
+; L'ombre et la bordure suivent le contour du bloc (arrondi ou droit). Le rect
+; recu est celui du BLOC ; l'appelant place son contenu a
+; $OUT_UI_INFO_BLOCK_MARGIN px des bords (issue #597).
+Func RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iH, $iBgColor, $iCornerRadius = 0, $iBorderColor = 0)
+    ; Arrondis et fondu de l'ombre : antialiasing temporaire (patron RenderEffects),
+    ; le moteur travaille en mode 0 (pixel art) partout ailleurs.
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
+
+    ; Ombre : couches concentriques translucides, du halo exterieur (1 couche)
+    ; vers le bord du bloc (SHADOW_SIZE couches superposees), le fond opaque du
+    ; bloc recouvrant ensuite le centre. Le rayon suit celui du bloc.
+    Local $hShadowBrush = Render_CreateSolidBrush(BitShift($OUT_UI_INFO_BLOCK_SHADOW_LAYER_ALPHA, -24))
+    If $hShadowBrush <> 0 Then
+        For $i = $OUT_UI_INFO_BLOCK_SHADOW_SIZE To 1 Step -1
+            Local $iLayerRadius = ($iCornerRadius > 0) ? ($iCornerRadius + $i) : 0
+            Render_FillRoundedRect($hGraphics, $iX - $i, $iY - $i, $iW + ($i * 2), $iH + ($i * 2), $iLayerRadius, $hShadowBrush)
+        Next
+        _GDIPlus_BrushDispose($hShadowBrush)
+    EndIf
+
+    Local $hBgBrush = Render_CreateSolidBrush($iBgColor)
+    If $hBgBrush <> 0 Then
+        Render_FillRoundedRect($hGraphics, $iX, $iY, $iW, $iH, $iCornerRadius, $hBgBrush)
+        _GDIPlus_BrushDispose($hBgBrush)
+    EndIf
+
+    If $iBorderColor <> 0 Then
+        ; Contour trace sur des demi-pixels (+0.5, rect reduit d'1px) avec un pen
+        ; 1px centre : sur des coordonnees entieres, l'antialiasing etalerait le
+        ; trait sur 2px a ~50% d'opacite (bordure qui parait epaisse et delavee).
+        ; Ainsi le trait couvre exactement la rangee de pixels du bord du bloc.
+        Local $hBorderPath = Render_CreateRoundedRectPath($iX + 0.5, $iY + 0.5, $iW - 1, $iH - 1, $iCornerRadius)
+        If $hBorderPath <> 0 Then
+            Local $hBorderPen = _GDIPlus_PenCreate($iBorderColor, 1)
+            If $hBorderPen <> 0 Then
+                _GDIPlus_GraphicsDrawPath($hGraphics, $hBorderPath, $hBorderPen)
+                _GDIPlus_PenDispose($hBorderPen)
+            EndIf
+            _GDIPlus_PathDispose($hBorderPath)
+        EndIf
+    EndIf
+
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+EndFunc
+
 ; Bloc jaune « Resultats de la classe » : tableau Prenom / Note (colorisee, « XX /20 »,
 ; alignee a droite) de TOUS les eleves, hauteur de ligne adaptative pour eviter le
 ; defilement. Le titre optionnel ($sCaption) s'affiche a l'interieur du bloc ; il
@@ -886,11 +946,11 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
         Return
     EndIf
 
-    Local $iTopPad = 6
+    Local $iTopPad = $OUT_UI_INFO_BLOCK_MARGIN
     ; +10px d'espace entre le titre « Resultats de la classe » et l'entete Prenom/Note.
     Local $iCaptionH = ($sCaption <> "") ? 32 : 0
     Local $iHeaderH = 24
-    Local $iBottomPad = 6
+    Local $iBottomPad = $OUT_UI_INFO_BLOCK_MARGIN
     Local $iStudentCount = UBound($g_aStudents)
 
     Local $iRowsAreaH = $iH - $iTopPad - $iCaptionH - $iHeaderH - $iBottomPad
@@ -912,20 +972,20 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
     If $iBoxH > $iH Then
         $iBoxH = $iH
     EndIf
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iBoxH, $OUT_UI_RESULTS_BG_COLOR)
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iBoxH, $OUT_UI_RESULTS_BG_COLOR)
 
     ; Bord droit de la colonne « Note » : on reserve la place du tampon d'evolution
     ; quand il peut s'afficher, pour que les notes alignees a droite ne le chevauchent pas.
     Local $iEvolutionReserve = $bShowEvolution ? 22 : 0
-    Local $iNoteRight = $iX + $iW - 8 - $iEvolutionReserve
+    Local $iNoteRight = $iX + $iW - $OUT_UI_INFO_BLOCK_MARGIN - $iEvolutionReserve
 
     Local $iCurY = $iY + $iTopPad
     If $sCaption <> "" Then
-        RenderOutGameUi_DrawText($hGraphics, $sCaption, $iX + 8, $iCurY, 12, $OUT_UI_TEXT_BLUE_COLOR, True, $iW - 16, 18)
+        RenderOutGameUi_DrawText($hGraphics, $sCaption, $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 12, $OUT_UI_TEXT_BLUE_COLOR, True, $iW - ($OUT_UI_INFO_BLOCK_MARGIN * 2), 18)
         $iCurY += $iCaptionH
     EndIf
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 100, 16)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 100, 16)
     RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 60, 16)
     $iCurY += $iHeaderH
 
@@ -933,12 +993,12 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
         If ($iCurY + $iRowH) > ($iY + $iBoxH) Then
             ExitLoop
         EndIf
-        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 8, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
+        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
         RenderOutGameUi_DrawTextRight($hGraphics, RenderOutGameUi_FormatStudentGrade($g_aStudents[$i][$STUDENT_GRADE]), _
                 $iNoteRight, $iCurY, 10, RenderOutGameUi_GetGradeColor($g_aStudents[$i][$STUDENT_GRADE]), False, 60, 16)
         If $bShowEvolution And Int($g_aStudents[$i][$STUDENT_HP]) <= 0 And $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] <> 0 Then
             Local $iEvolvW = Render_GetAssetWidth($ASSET_WWW_ICON_EVOLV_UP)
-            Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_EVOLV_UP, $iX + $iW - $iEvolvW - 8, $iCurY, 1)
+            Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_EVOLV_UP, $iX + $iW - $iEvolvW - $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 1)
         EndIf
         $iCurY += $iRowH
     Next
@@ -960,7 +1020,7 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     Local $bHover = ($g_iOutUiHoveredBonus = $iIndex)
 
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_PLUS, $iX, $iY + ($OUT_UI_BONUS_BOX_H - $OUT_UI_BONUS_ICON_W)/2, 1)
-    RenderOutGameUi_FillRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFE8E8E8)
+    RenderOutGameUi_FillRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, $COLOR_LIGHT_GREY)
     RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
     Local $iTextX = $iX + 30
     Local $iTextY = $iY + 6

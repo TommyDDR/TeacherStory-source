@@ -397,8 +397,8 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
 
     Local $iObjectiveBoxY = $iContentY + 5
     Local $iObjectiveTextY = $iObjectiveBoxY + 13
-    RenderOutGameUi_FillRect($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, 0xFFE8E8E8)
-    RenderOutGameUi_DrawRect($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, $COLOR_BRAND_TEAL_MUTED)
+    ; Meme cadre « objectif » que RenderOutGameUi_DrawMissionBox (issue #597).
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
     RenderOutGameUi_DrawText($hGraphics, $sObjective, $iObjectivesX + 10, $iObjectiveTextY, 10, $COLOR_BRAND_TEAL, False, $iObjectivesW - 20, 16)
 
     Local $iRewardLineX = $iObjectivesX + 10
