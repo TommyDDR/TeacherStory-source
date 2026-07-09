@@ -325,6 +325,18 @@ Func Sound_StopSfxLoop()
     $g_sSoundLoopSfxAlias = ""
 EndFunc
 
+; Arrete un SFX one-shot en cours de lecture (identifie par son chemin relatif).
+; Lookup seul (pas d'ouverture d'alias) : no-op si l'effet n'a jamais ete joue,
+; ou s'il est deja termine ("stop" MCI sur un alias arrete est sans effet).
+Func Sound_StopSfx($sRelPath)
+    For $i = 0 To UBound($g_aSoundSfxPaths) - 1
+        If $g_aSoundSfxPaths[$i] = $sRelPath Then
+            If $g_aSoundSfxAliases[$i] <> "" Then _Sound_Mci("stop " & $g_aSoundSfxAliases[$i])
+            Return
+        EndIf
+    Next
+EndFunc
+
 ; Relance le SFX en boucle des qu'il s'arrete (meme principe que la musique).
 Func _Sound_UpdateLoopSfx()
     If $g_sSoundLoopSfxAlias = "" Then Return

@@ -337,7 +337,7 @@ EndFunc
 
 ; Liste ordonnee des anims (anim_id, nom lisible) pour le picker.
 Func CutsceneEditor_GetAnimChoices(ByRef $aOut)
-    Local $aChoices[37][2] = [ _
+    Local $aChoices[38][2] = [ _
             [$JAMES_ANIM_SPARK,            "SPARK"], _
             [$JAMES_ANIM_BAD,              "BAD"], _
             [$JAMES_ANIM_SIT_BED,          "SIT_BED"], _
@@ -374,7 +374,8 @@ Func CutsceneEditor_GetAnimChoices(ByRef $aOut)
             [$JAMES_ANIM_RELAX,            "RELAX"], _
             [$JAMES_ANIM_SHOOT,            "SHOOT"], _
             [$JAMES_ANIM_WALK_FACE,        "WALK_FACE"], _
-            [$JAMES_ANIM_CHARGE,           "CHARGE"] _
+            [$JAMES_ANIM_CHARGE,           "CHARGE"], _
+            [$JAMES_ANIM_BUY_COFFE,        "BUY_COFFE"] _
     ]
     $aOut = $aChoices
 EndFunc

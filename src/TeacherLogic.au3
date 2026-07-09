@@ -1128,14 +1128,10 @@ Func Teacher_UpdateSpecialAnimation()
             EndIf
             Local $iFrame = 0
             Local $iPreHoldMs = 0
-            Local $iParticlesStartMs = 0
-
-            If $iFrameCount > 1 Then
-                $iParticlesStartMs += Teacher_GetDrinkFrameDurationMs($iDrinkAnim, 0)
-            EndIf
-            If $iFrameCount > 2 Then
-                $iParticlesStartMs += Teacher_GetDrinkFrameDurationMs($iDrinkAnim, 1)
-            EndIf
+            ; Le flux de soin part quand James porte le verre a sa bouche = la
+            ; frame de "gorgee" (hold le plus long). Generique pour verre (6e
+            ; frame depuis #593), bouteille et jerrican (3e frame).
+            Local $iParticlesStartMs = Teacher_GetDrinkStreamStartMs($iDrinkAnim)
 
             For $i = 0 To $iFrameCount - 1
                 Local $iFrameEndMs = $iPreHoldMs + Teacher_GetDrinkFrameDurationMs($iDrinkAnim, $i)
@@ -1247,7 +1243,8 @@ EndFunc
 Func Teacher_GetDrinkFrameDurationMs($iAnim, $iFrame)
     Switch $iAnim
         Case $JAMES_ANIM_DRINK_GLASS
-            Local $aGlassDurations[4] = [250, 250, 1000, 250]
+            ; 7 frames depuis #593 : la gorgee (hold long) est sur la 6e frame.
+            Local $aGlassDurations[7] = [250, 250, 200, 200, 200, 1000, 250]
             If $iFrame >= 0 And $iFrame < UBound($aGlassDurations) Then
                 Return $aGlassDurations[$iFrame]
             EndIf
@@ -1279,6 +1276,34 @@ Func Teacher_GetDrinkAnimationTotalDurationMs($iAnim)
         $iTotalMs += Teacher_GetDrinkFrameDurationMs($iAnim, $i)
     Next
     Return $iTotalMs
+EndFunc
+
+; Delai (ms) avant le debut du flux de soin d'une animation de boisson : cumul
+; des durees des frames precedant la frame de "gorgee". Cette derniere est
+; identifiee comme la frame au hold le plus long (le verre reste a la bouche) :
+; verre 7 frames -> 6e frame, bouteille/jerrican -> 3e frame (comportement
+; historique preserve). Issue #593.
+Func Teacher_GetDrinkStreamStartMs($iAnim)
+    Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+    If $iFrameCount < 1 Then
+        Return 0
+    EndIf
+
+    Local $iDrinkFrame = 0
+    Local $iMaxMs = -1
+    For $i = 0 To $iFrameCount - 1
+        Local $iMs = Teacher_GetDrinkFrameDurationMs($iAnim, $i)
+        If $iMs > $iMaxMs Then
+            $iMaxMs = $iMs
+            $iDrinkFrame = $i
+        EndIf
+    Next
+
+    Local $iStartMs = 0
+    For $i = 0 To $iDrinkFrame - 1
+        $iStartMs += Teacher_GetDrinkFrameDurationMs($iAnim, $i)
+    Next
+    Return $iStartMs
 EndFunc
 
 Func Teacher_GetDrinkParticlePathPoints(ByRef $iFeetX, ByRef $iFeetY, ByRef $iHeadX, ByRef $iHeadY)
