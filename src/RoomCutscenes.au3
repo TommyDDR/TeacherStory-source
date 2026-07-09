@@ -753,6 +753,9 @@ Func StaffRoom_StartCoffeeSay()
             [$TCS_SAY, $sLine, $STAFF_ROOM_COFFEE_SAY_MS, 0, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
             ]
+    ; Bip de retour au clic sur la machine a cafe, item interactif (issue #603) ;
+    ; distinct du 54__SFX_click joue plus tard a l'achat dans la cutscene.
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
     TeacherCutscene_Start($aSteps)
     Return True
 EndFunc
@@ -836,6 +839,8 @@ Func Room_StartDecorSay($sSayKey, $iMs = 0)
             [$TCS_SAY, $sLine, $iMs, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
+    ; Bip de retour au clic sur un item interactif ou James commente (issue #603).
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
     TeacherCutscene_Start($aSteps)
     Return True
 EndFunc

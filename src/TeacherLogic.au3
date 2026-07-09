@@ -757,6 +757,9 @@ Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
     Room_StartRestCutscene($iSceneType, $iCouchNode)
+    ; Son de validation d'action d'inter-cours (issue #603) : couvre le clic sur le
+    ; canape et le skill off-class offclass_rest / arret maladie.
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     Return True
 EndFunc
 
@@ -844,6 +847,9 @@ Func Teacher_StartCorrectCopiesAction()
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
     Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
+    ; Son de validation d'action d'inter-cours (issue #603) : clic sur les copies
+    ; ou skill off-class offclass_correct_copies.
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     Return True
 EndFunc
 
@@ -867,6 +873,9 @@ Func Teacher_StartShareExperienceAction()
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
     Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
+    ; Son de validation d'action d'inter-cours (issue #603) : clic sur l'ordinateur
+    ; ou skill off-class offclass_share_experience.
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     Return True
 EndFunc
 
