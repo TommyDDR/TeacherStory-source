@@ -361,11 +361,13 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $iPsyCost = $iHiddenRows * 2
         Local $bPsyAffordable = (Int($g_tScene[$SCENE_PROF_BUDGET]) >= $iPsyCost)
         Local $iStudentCountBarY = $iTextY + $OUT_UI_MISSION_OFFER_COUNT_BAR_GAP
-        ; Budget insuffisant : barre grisée, non cliquable.
-        Local $iPsyBarColor = ($bPsyAffordable ? $COLOR_BRAND_TEAL_DARK : 0xFF8A9499)
+        ; Budget insuffisant : barre grisée, non cliquable. Sinon bouton « fin »
+        ; (issue #599), allumé quand la barre elle-même est survolée.
+        Local $bPsyHovered = ($bPsyAffordable And $g_iOutUiHoveredMissionPsy = $iOfferIndex)
+        Local $iPsyBarColor = ($bPsyAffordable ? 0 : 0xFF8A9499)
         Local $iPsyLabelColor = ($bPsyAffordable ? 0xFFFFFFFF : 0xFFD8DDDE)
         Local $iPsyCountColor = ($bPsyAffordable ? $COLOR_BRAND_ORANGE : 0xFFD8DDDE)
-        RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, $iPsyBarColor)
+        RenderOutGameUi_DrawButtonBg($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, $bPsyHovered, $iPsyBarColor)
         Local $sPsyLabel = L10n_Get("OutUi_PsyFiles")
         Local $sPsyCount = String($iPsyCost)
         Local $iPsyLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPsyLabel, 8, False)
@@ -422,10 +424,26 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
             Render_GetAssetWidth($iDifficultyAsset), Render_GetAssetHeight($iDifficultyAsset))
 
     Local $iButtonY = $iContentY + 38
-    RenderOutGameUi_FillRect($hGraphics, $iActionX, $iButtonY, $iActionW, 28, $COLOR_BRAND_TEAL_DARK)
-    Local $sButton = "Choisir cette mission"
-    Local $iButtonTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sButton, 9, False)
-    RenderOutGameUi_DrawText($hGraphics, $sButton, $iActionX + Int(($iActionW - $iButtonTextW) / 2), $iButtonY + 8, 9, 0xFFFFFFFF, False, $iButtonTextW + 8, 13)
+    ; Bouton « fin » (issue #599), garde la largeur de la colonne d'action ; il
+    ; s'allume des que la carte (zone cliquable entiere) est survolee.
+    RenderOutGameUi_DrawButtonRect($hGraphics, "Choisir cette mission", $iActionX, $iButtonY, $iActionW, 28, _
+            9, False, ($g_iOutUiHoveredMissionOffer = $iOfferIndex))
+EndFunc
+
+; Index de l'offre de mission dont la carte est sous le curseur, -1 si aucune
+; (hit-rects de cartes deja en coordonnees ecran, clampes a la zone visible).
+Func RenderOutGameUi_GetHoveredMissionOffer($iMouseX, $iMouseY)
+    For $iOffer = 0 To UBound($g_aOutUiMissionOfferHitRects) - 1
+        Local $iW = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_W]
+        Local $iH = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H]
+        If $iW <= 0 Or $iH <= 0 Then ContinueLoop
+        Local $iX = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_X]
+        Local $iY = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y]
+        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+            Return $iOffer
+        EndIf
+    Next
+    Return -1
 EndFunc
 
 Func RenderOutGameUi_GetMissionOfferObjectiveText($iOfferIndex)

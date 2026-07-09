@@ -36,8 +36,11 @@ Global Const $BG_COLOR = 0xFFA4B5C0
 ; $MISSION_END_TEXT_COLOR, $OUT_UI_TEXT_BLUE_COLOR... = le meme teal). Source
 ; unique ici ; les constantes de module referencent desormais ces valeurs.
 Global Const $COLOR_BRAND_TEAL = 0xFF258695        ; teal principal (textes, jauges, fills)
-Global Const $COLOR_BRAND_TEAL_DARK = 0xFF085663   ; teal fonce (fonds de boutons)
+Global Const $COLOR_BRAND_TEAL_DARK = 0xFF085663   ; teal fonce (anciens fonds de boutons)
 Global Const $COLOR_BRAND_TEAL_MUTED = 0xFF4E787A  ; teal grise (bordures de panneaux)
+; Boutons plats « fins » / « gras » (issue #599) : fond commun et variante survolee.
+Global Const $COLOR_BRAND_BUTTON = 0xFF055465       ; fond des boutons
+Global Const $COLOR_BRAND_BUTTON_HOVER = 0xFF004B5E ; fond des boutons au survol
 Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
 Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond de scrollbar)
 ; Couleurs cross-ecrans dupliquees inline, centralisees ici (issue #517).
@@ -4260,6 +4263,9 @@ Func Render_Frame()
         ; Ecran statique : pre-compose dans une couche en cache (blit SourceCopy)
         ; au lieu de re-tiler fond/papier et re-creer fonts/brushes a chaque frame.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_END, MissionEnd_BuildCacheKey(), True)
+        ; Bouton Continuer / Valider hors cache, par-dessus le calque : le survol
+        ; change sa couleur sans reconstruire la page (issue #599).
+        MissionEnd_DrawContinueButtonOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Le bandeau du haut est dessine avant les popups pour qu'elles s'affichent
         ; par dessus lui (issue #419).
         RenderOutGameUi_DrawTopBarCached()

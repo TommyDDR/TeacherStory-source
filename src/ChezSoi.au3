@@ -745,6 +745,9 @@ Func ChezSoi_BuildCacheKey()
     $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
     $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
+    ; Bouton « Grandes vacances » dessine dans la page : son etat survole entre
+    ; dans la cle pour reconstruire la page a chaque transition (issue #599).
+    $sKey &= "|sbh" & Int($g_iOutUiHoveredSeasonBreak)
     ; Le survol du bandeau n'entre plus dans la cle : il est dessine en overlay
     ; hors du cache de page (issue #421).
     Return $sKey

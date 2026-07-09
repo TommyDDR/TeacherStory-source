@@ -103,7 +103,8 @@ EndFunc
 Func RenderOutGameUi_UpdateSendStudentRect()
     $g_iOutUiSendStudentX = $OUT_UI_LEFT_X
     $g_iOutUiSendStudentY = RenderOutGameUi_GetClassListY() + 26 + 20 + (RenderOutGameUi_GetDisplayedStudentRows() * 21) + 4
-    $g_iOutUiSendStudentW = 108
+    ; Bouton « fin » (issue #599) : largeur ajustee au libelle + marge interieure.
+    $g_iOutUiSendStudentW = RenderOutGameUi_MeasureButtonWidth($g_tEngine[$ENGINE_LOGICAL_GFX], L10n_Get("OutUi_SendStudent"), 8, False)
     $g_iOutUiSendStudentH = 22
 EndFunc
 
@@ -113,6 +114,6 @@ EndFunc
 
 Func RenderOutGameUi_DrawSendStudentButton($hGraphics)
     RenderOutGameUi_UpdateSendStudentRect()
-    RenderOutGameUi_FillRect($hGraphics, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, $COLOR_BRAND_TEAL_DARK)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_SendStudent"), $g_iOutUiSendStudentX + 5, $g_iOutUiSendStudentY + 3, 8, 0xFFFFFFFF, False, $g_iOutUiSendStudentW - 8, 12)
+    RenderOutGameUi_DrawButtonRect($hGraphics, L10n_Get("OutUi_SendStudent"), $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, _
+            $g_iOutUiSendStudentW, $g_iOutUiSendStudentH, 8, False, $g_iOutUiHoveredSendStudent)
 EndFunc

@@ -60,6 +60,13 @@ Global Const $OUT_UI_INFO_BLOCK_SHADOW_LAYER_ALPHA = 0x05
 ; equivalent de l'ecran de choix de mission) : coins legerement arrondis,
 ; sur tous les ecrans qui l'affichent (issue #597).
 Global Const $OUT_UI_MISSION_BOX_RADIUS = 3
+; Boutons plats (issue #599) : coins arrondis, fond $COLOR_BRAND_BUTTON
+; ($COLOR_BRAND_BUTTON_HOVER au survol), libelle blanc. Deux declinaisons :
+; « fin » (marge interieure 5px, texte normal) et « gras » (marge interieure
+; 10px, texte en gras — boutons de fin de cours / de mission).
+Global Const $OUT_UI_BUTTON_RADIUS = 6
+Global Const $OUT_UI_BUTTON_THIN_PAD = 5
+Global Const $OUT_UI_BUTTON_BOLD_PAD = 10
 ; Notes : rouge si < 10, verte si >= 10 (affichage generique « XX /20 »).
 Global Const $OUT_UI_GRADE_PASS_COLOR = 0xFF2E9E3F
 Global Const $OUT_UI_GRADE_FAIL_COLOR = 0xFFC0392B
@@ -133,6 +140,9 @@ Global $g_iOutUiSendStudentX = 0
 Global $g_iOutUiSendStudentY = 0
 Global $g_iOutUiSendStudentW = 0
 Global $g_iOutUiSendStudentH = 0
+; Bouton « Envoyer un eleve » survole : le bouton vit dans sa couche en cache,
+; l'etat entre donc dans sa cle (et dans la cle scalaire) pour etre redessine.
+Global $g_iOutUiHoveredSendStudent = 0
 Global $g_iOutUiHoveredStudent = -1
 Global $g_iOutUiHoveredXp = 0
 Global $g_iOutUiXpRectX = 0
@@ -146,8 +156,8 @@ Global $g_iOutUiGradeRectY = 0
 Global $g_iOutUiGradeRectW = 0
 Global $g_iOutUiGradeRectH = 0
 ; Bouton « Grandes vacances » affiche sous le bloc XP quand le prof a atteint le
-; niveau max de son grade (issue #389). Meme style que « Envoyer un eleve ».
-Global Const $OUT_UI_SEASON_BREAK_W = 108
+; niveau max de son grade (issue #389). Meme style que « Envoyer un eleve » ;
+; largeur ajustee au libelle au dessin (issue #599).
 Global Const $OUT_UI_SEASON_BREAK_H = 22
 Global Const $OUT_UI_SEASON_BREAK_MARGIN_TOP = 6
 Global Const $OUT_UI_SEASON_BREAK_MARGIN_BOTTOM = 8
@@ -171,6 +181,9 @@ Global $g_iOutUiHoveredMissionDifficulty = -1
 ; Offre dont la barre « Dossiers du psy » est survolee (les hit-rects sont
 ; reutilises depuis $g_aOutUiMissionPsyHitRects, deja en coordonnees ecran).
 Global $g_iOutUiHoveredMissionPsy = -1
+; Offre de mission survolee (carte entiere) : allume le bouton « Choisir cette
+; mission » de la carte, dessine dans le calque en cache (issue #599).
+Global $g_iOutUiHoveredMissionOffer = -1
 Global $g_iOutUiMissionChoiceScrollY = 0
 Global $g_iOutUiMissionChoiceMaxScrollY = 0
 Global $g_iOutUiTimelineScrollPx = 0
@@ -234,6 +247,7 @@ Func RenderOutGameUi_BuildCheapKey()
             "|n:" & UBound($g_aStudents) & "," & UBound($g_aMissionDefeatedCourseCells) & _
             "|h:" & Int($g_iOutUiHoveredXp) & "," & Int($g_iOutUiHoveredGrade) & "," & Int($g_iOutUiHoveredSeasonBreak) & _
             "," & Int($g_iOutUiTopBarHoverIcon) & "," & Int($g_iOutUiHoveredStudent) & "," & Int($g_iOutUiHoveredBonus) & _
+            "," & Int($g_iOutUiHoveredSendStudent) & "," & Int($g_iOutUiHoveredMissionOffer) & "," & Int($g_iOutUiHoveredMissionPsy) & _
             "," & Int($g_iOutUiMissionChoiceScrollY)
 EndFunc
 
@@ -478,13 +492,18 @@ EndFunc
 Func RenderOutGameUi_BuildSendStudentCacheKey()
     RenderOutGameUi_UpdateSendStudentRect()
     Return "send-student|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
-            $g_iOutUiSendStudentX & "," & $g_iOutUiSendStudentY & "," & $g_iOutUiSendStudentW & "," & $g_iOutUiSendStudentH & "|Envoyer un eleve"
+            $g_iOutUiSendStudentX & "," & $g_iOutUiSendStudentY & "," & $g_iOutUiSendStudentW & "," & $g_iOutUiSendStudentH & _
+            "|h:" & Int($g_iOutUiHoveredSendStudent) & "|Envoyer un eleve"
 EndFunc
 
 Func RenderOutGameUi_BuildMissionChoiceCacheKey()
     Local $sKey = "mission-choice|" & RenderOutGameUi_BuildLayoutCacheKey() & "|"
     RenderOutGameUi_ClampMissionChoiceScroll()
     $sKey &= $g_iOutUiMissionChoiceScrollY & "|"
+    ; Carte survolee (bouton « Choisir cette mission ») et barre « Dossiers du
+    ; psy » survolee : leur couleur change, la page en cache doit donc etre
+    ; reconstruite a chaque transition de survol (issue #599).
+    $sKey &= "bh:" & Int($g_iOutUiHoveredMissionOffer) & ",ph:" & Int($g_iOutUiHoveredMissionPsy) & "|"
     ; Le bandeau n'est plus dans la page : il est dessine en overlay apres le blit
     ; (issue #421), son survol n'invalide donc plus le cache de la page.
     For $iOffer = 0 To UBound($g_aMissionOffers) - 1
@@ -790,9 +809,11 @@ Func RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $iX, $iY)
         $g_iOutUiSeasonBreakW = 0
         Return
     EndIf
-    $g_iOutUiSeasonBreakW = $OUT_UI_SEASON_BREAK_W
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $OUT_UI_SEASON_BREAK_W, $OUT_UI_SEASON_BREAK_H, $COLOR_BRAND_TEAL_DARK)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_SeasonBreakButton"), $iX + 5, $iY + 3, 8, 0xFFFFFFFF, False, $OUT_UI_SEASON_BREAK_W - 8, 12)
+    ; Bouton « fin » (issue #599) : largeur ajustee au libelle + marge interieure.
+    Local $sLabel = L10n_Get("OutUi_SeasonBreakButton")
+    $g_iOutUiSeasonBreakW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 8, False)
+    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $iX, $iY, $g_iOutUiSeasonBreakW, $OUT_UI_SEASON_BREAK_H, _
+            8, False, $g_iOutUiHoveredSeasonBreak)
 EndFunc
 
 ; Position du bouton dans le hub (juste sous le bloc XP, au-dessus des objectifs).
@@ -933,6 +954,54 @@ Func RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iH, $iBgColor, 
     EndIf
 
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+EndFunc
+
+; Marge interieure d'un bouton plat selon sa declinaison (issue #599).
+Func RenderOutGameUi_GetButtonPad($bBold)
+    Return $bBold ? $OUT_UI_BUTTON_BOLD_PAD : $OUT_UI_BUTTON_THIN_PAD
+EndFunc
+
+; Largeur d'un bouton plat dimensionne sur son libelle (marge interieure de
+; part et d'autre du texte).
+Func RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, $iTextSize, $bBold)
+    Return RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bBold) + (2 * RenderOutGameUi_GetButtonPad($bBold))
+EndFunc
+
+; Fond arrondi d'un bouton plat, en couleur normale ou survolee. $iBgColor <> 0
+; force une couleur (ex. bouton desactive) qui ignore alors l'etat survole.
+; Antialiasing temporaire pour les arrondis, patron RenderOutGameUi_DrawInfoBlockBg.
+Func RenderOutGameUi_DrawButtonBg($hGraphics, $iX, $iY, $iW, $iH, $bHovered = False, $iBgColor = 0)
+    If $iBgColor = 0 Then
+        $iBgColor = $bHovered ? $COLOR_BRAND_BUTTON_HOVER : $COLOR_BRAND_BUTTON
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iBgColor)
+    If $hBrush = 0 Then
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
+    Render_FillRoundedRect($hGraphics, $iX, $iY, $iW, $iH, $OUT_UI_BUTTON_RADIUS, $hBrush)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
+; Bouton plat complet : fond arrondi + libelle centre dans le rect fourni.
+; $bBold vaut pour la declinaison (« gras » = marge 10px) ET le style du texte.
+Func RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $iX, $iY, $iW, $iH, $iTextSize, $bBold, $bHovered = False, $iBgColor = 0, $iTextColor = $COLOR_WHITE)
+    RenderOutGameUi_DrawButtonBg($hGraphics, $iX, $iY, $iW, $iH, $bHovered, $iBgColor)
+    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bBold)
+    Local $iTextH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sLabel, $iTextSize, $bBold)
+    RenderOutGameUi_DrawText($hGraphics, $sLabel, $iX + Int(($iW - $iTextW) / 2), $iY + Int(($iH - $iTextH) / 2), _
+            $iTextSize, $iTextColor, $bBold, $iTextW + 8, $iTextH + 4)
+EndFunc
+
+; Survol immediat d'un rect en coordonnees logiques : pour les boutons dessines
+; chaque frame hors cache (volume, bilan / recap), sans global d'etat a keyer.
+Func RenderOutGameUi_IsRectHoveredNow($iX, $iY, $iW, $iH)
+    If $iW <= 0 Or $iH <= 0 Then
+        Return False
+    EndIf
+    Return ($g_tEngine[$ENGINE_MOUSE_X] >= $iX And $g_tEngine[$ENGINE_MOUSE_X] < ($iX + $iW) And _
+            $g_tEngine[$ENGINE_MOUSE_Y] >= $iY And $g_tEngine[$ENGINE_MOUSE_Y] < ($iY + $iH))
 EndFunc
 
 ; Bloc jaune « Resultats de la classe » : tableau Prenom / Note (colorisee, « XX /20 »,
@@ -1085,8 +1154,10 @@ Func RenderOutGameUi_DrawFrame($hGraphics)
 EndFunc
 
 Func RenderOutGameUi_DrawBottomButtons($hGraphics)
-    RenderOutGameUi_FillRect($hGraphics, 815, 398, 35, 24, 0xFFFFD35B)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Help"), 823, 405, 9, $COLOR_BRAND_TEAL, False, 28, 14)
+    ; Bouton « fin » non cliquable : pas d'etat survole (issue #599).
+    Local $sLabel = L10n_Get("OutUi_Help")
+    Local $iBtnW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 9, False)
+    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, 815, 398, $iBtnW, 24, 9, False)
 EndFunc
 
 ; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu.
@@ -1104,7 +1175,8 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     EndIf
 
     Local $iMargin = 10
-    Local $iBtnH = 22
+    ; Hauteur = texte (size 9, ~14px) + marge interieure « fin » haut et bas.
+    Local $iBtnH = 24
     Local $iBtnGap = 8
     Local $iBtnY = $iGameBottom + 3 * $iMargin
     Local $iRightX = $iGameRight
@@ -1121,7 +1193,7 @@ EndFunc
 ; Dessine un bouton de volume aligne sur son bord DROIT ($iRightX). Remplit le
 ; hit-rect (ByRef) et retourne le bord gauche du bouton (pour chainer a gauche).
 Func RenderOutGameUi_DrawVolumeButton($hGraphics, $sLabel, $iVolume, $iRightX, $iY, $iH, ByRef $aHit)
-    Local $iPadX = 8
+    Local $iPadX = $OUT_UI_BUTTON_THIN_PAD
     Local $iIconSize = 16
     Local $iTextIconGap = 5
     Local $iTextSize = 9
@@ -1130,7 +1202,8 @@ Func RenderOutGameUi_DrawVolumeButton($hGraphics, $sLabel, $iVolume, $iRightX, $
     Local $iBtnW = $iPadX + $iTextW + $iTextIconGap + $iIconSize + $iPadX
     Local $iX = $iRightX - $iBtnW
 
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iBtnW, $iH, $COLOR_BRAND_TEAL_DARK)
+    ; Dessine chaque frame en overlay : le survol se lit directement a la souris.
+    RenderOutGameUi_DrawButtonBg($hGraphics, $iX, $iY, $iBtnW, $iH, RenderOutGameUi_IsRectHoveredNow($iX, $iY, $iBtnW, $iH))
     RenderOutGameUi_DrawText($hGraphics, $sLabel, $iX + $iPadX, $iY + Int(($iH - 14) / 2), _
             $iTextSize, 0xFFFFFFFF, False, $iTextW + 6, 14)
 
@@ -1286,21 +1359,25 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredSeasonBreak = 0
         $g_iOutUiHoveredBonus = -1
+        $g_iOutUiHoveredSendStudent = 0
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionPsy = RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
+        $g_iOutUiHoveredMissionOffer = RenderOutGameUi_GetHoveredMissionOffer($iMouseX, $iMouseY)
         Return
     EndIf
 
     $g_iOutUiHoveredMissionCharacter = -1
     $g_iOutUiHoveredMissionDifficulty = -1
     $g_iOutUiHoveredMissionPsy = -1
+    $g_iOutUiHoveredMissionOffer = -1
     If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
+        $g_iOutUiHoveredSendStudent = Mission_HasActive() ? RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) : 0
         Return
     EndIf
 
@@ -1309,6 +1386,17 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
     $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
     $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
+    $g_iOutUiHoveredSendStudent = Mission_HasActive() ? RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) : 0
+EndFunc
+
+; Survol du bouton « Envoyer un eleve » (rect renseigne par
+; RenderOutGameUi_UpdateSendStudentRect, en coordonnees ecran).
+Func RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY)
+    If $g_iOutUiSendStudentW <= 0 Or $g_iOutUiSendStudentH <= 0 Then
+        Return 0
+    EndIf
+    Return ($iMouseX >= $g_iOutUiSendStudentX And $iMouseX <= ($g_iOutUiSendStudentX + $g_iOutUiSendStudentW) And _
+            $iMouseY >= $g_iOutUiSendStudentY And $iMouseY <= ($g_iOutUiSendStudentY + $g_iOutUiSendStudentH))
 EndFunc
 
 Func RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)

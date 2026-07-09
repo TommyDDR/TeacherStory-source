@@ -2,11 +2,9 @@
 
 Global Const $MISSION_END_TITLE_COLOR = $COLOR_BRAND_ORANGE
 Global Const $MISSION_END_TEXT_COLOR = $COLOR_BRAND_TEAL
-Global Const $MISSION_END_BUTTON_BG_COLOR = $COLOR_BRAND_TEAL_DARK
-Global Const $MISSION_END_BUTTON_TEXT_COLOR = 0xFFFFFFFF
-Global Const $MISSION_END_BUTTON_W = 140
-Global Const $MISSION_END_BUTTON_W_WIDE = 200
-Global Const $MISSION_END_BUTTON_H = 30
+; Bouton « gras » de fin de cours / mission (issue #599) : largeur ajustee au
+; libelle ; hauteur = texte size 12 gras (~18px) + marge interieure 10px x2.
+Global Const $MISSION_END_BUTTON_H = 38
 Global Const $MISSION_END_COL_GAP = 16
 ; Largeur de la colonne de gauche du bilan (bilan du cours + personnage). La
 ; colonne de droite reprend $OUT_UI_MID_RIGHT_W ; celle du milieu s'adapte pour
@@ -520,8 +518,8 @@ Func MissionEnd_Draw($hGraphics)
     MissionEnd_DrawLeftPanel($hGraphics, $iLeftX, $iContentTop, $iLeftW, $iContentBottom - $iContentTop)
     MissionEnd_DrawMiddlePanel($hGraphics, $iMiddleX, $iSideContentTop, $iMiddleW)
     MissionEnd_DrawRightPanel($hGraphics, $iRightX, $iSideContentTop, $iRightW, $iContentBottom - $iSideContentTop)
-
-    MissionEnd_DrawContinueButton($hGraphics)
+    ; Le bouton Continuer / Valider est dessine hors cache, par-dessus le calque
+    ; (MissionEnd_DrawContinueButtonOverlay), pour le survol (issue #599).
 EndFunc
 
 ; Ecran « Mission accomplie ! » : recapitulatif affiche apres validation de la
@@ -552,7 +550,6 @@ Func MissionEnd_DrawRecap($hGraphics)
     RenderOutGameUi_DrawClassResultsBox($hGraphics, $iRightX, $iColTop, $iResultsW, $iContentBottom - $iColTop, L10n_Get("MissionEnd_ClassResults"), False)
 
     MissionEnd_DrawRecapUnlocks($hGraphics)
-    MissionEnd_DrawRecapContinueButton($hGraphics)
 EndFunc
 
 ; Bloc « Niveau de vie augmenté : » centre en bas du recap, juste au-dessus du
@@ -671,19 +668,16 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
 EndFunc
 
 Func MissionEnd_DrawRecapContinueButton($hGraphics)
-    Local $iButtonW = $MISSION_END_BUTTON_W
+    Local $sLabel = L10n_Get("MissionEnd_Continue")
+    Local $iButtonW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 12, True)
     $g_iMissionEndContinueX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iButtonW) / 2)
     $g_iMissionEndContinueY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
     $g_iMissionEndContinueW = $iButtonW
     $g_iMissionEndContinueH = $MISSION_END_BUTTON_H
 
-    RenderOutGameUi_FillRect($hGraphics, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
-            $g_iMissionEndContinueW, $g_iMissionEndContinueH, $MISSION_END_BUTTON_BG_COLOR)
-
-    Local $sLabel = L10n_Get("MissionEnd_Continue")
-    Local $iLabelW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, 12, True)
-    RenderOutGameUi_DrawText($hGraphics, $sLabel, $g_iMissionEndContinueX + Int(($g_iMissionEndContinueW - $iLabelW) / 2), _
-            $g_iMissionEndContinueY + 7, 12, $MISSION_END_BUTTON_TEXT_COLOR, True, $iLabelW + 8, 18)
+    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
+            $g_iMissionEndContinueW, $g_iMissionEndContinueH, 12, True, _
+            RenderOutGameUi_IsRectHoveredNow($g_iMissionEndContinueX, $g_iMissionEndContinueY, $g_iMissionEndContinueW, $g_iMissionEndContinueH))
 EndFunc
 
 Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
@@ -937,21 +931,32 @@ EndFunc
 
 Func MissionEnd_DrawContinueButton($hGraphics)
     ; Objectif rempli : on valide la mission ; sinon on poursuit le cours.
-    Local $bObjectiveReached = Mission_IsObjectiveReached()
     Local $sLabel = L10n_Get("MissionEnd_Continue")
-    Local $iButtonW = $MISSION_END_BUTTON_W
-    If $bObjectiveReached Then
+    If Mission_IsObjectiveReached() Then
         $sLabel = L10n_Get("MissionEnd_ValidateMission")
-        $iButtonW = $MISSION_END_BUTTON_W_WIDE
     EndIf
+    Local $iButtonW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 12, True)
 
     $g_iMissionEndContinueX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $iButtonW
     $g_iMissionEndContinueY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
     $g_iMissionEndContinueW = $iButtonW
     $g_iMissionEndContinueH = $MISSION_END_BUTTON_H
 
-    RenderOutGameUi_FillRect($hGraphics, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
-            $g_iMissionEndContinueW, $g_iMissionEndContinueH, $MISSION_END_BUTTON_BG_COLOR)
-    RenderOutGameUi_DrawText($hGraphics, $sLabel, $g_iMissionEndContinueX + 10, $g_iMissionEndContinueY + 7, _
-            12, $MISSION_END_BUTTON_TEXT_COLOR, True, $g_iMissionEndContinueW - 20, 18)
+    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
+            $g_iMissionEndContinueW, $g_iMissionEndContinueH, 12, True, _
+            RenderOutGameUi_IsRectHoveredNow($g_iMissionEndContinueX, $g_iMissionEndContinueY, $g_iMissionEndContinueW, $g_iMissionEndContinueH))
+EndFunc
+
+; Bouton Continuer / Valider dessine hors du calque en cache, par-dessus le blit
+; (issue #599, patron du survol hors cache #563) : sa couleur de survol change
+; chaque frame sans reconstruire la page, et son rect de clic reste a jour.
+Func MissionEnd_DrawContinueButtonOverlay($hGraphics)
+    If Not $g_bMissionEndSequence Or $hGraphics = 0 Then
+        Return
+    EndIf
+    If $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
+        MissionEnd_DrawRecapContinueButton($hGraphics)
+    Else
+        MissionEnd_DrawContinueButton($hGraphics)
+    EndIf
 EndFunc

@@ -20,8 +20,7 @@ Global Const $GV_TITLE_COLOR = $COLOR_BRAND_ORANGE
 Global Const $GV_HEADING_COLOR = $COLOR_BRAND_ORANGE
 Global Const $GV_TEXT_COLOR = $COLOR_BRAND_TEAL
 Global Const $GV_PANEL_BORDER_COLOR = $COLOR_BRAND_TEAL_MUTED
-Global Const $GV_BTN_ACTIVE_BG = $COLOR_BRAND_TEAL_DARK
-Global Const $GV_BTN_ACTIVE_TEXT = 0xFFFFFFFF
+; Boutons actifs : style « fin » commun (RenderOutGameUi_DrawButtonRect, issue #599).
 Global Const $GV_BTN_DISABLED_BG = 0xFFB9C7C9
 Global Const $GV_BTN_DISABLED_TEXT = 0xFF7E9395
 Global Const $GV_YELLOW_BG = 0xFFFCF3B5
@@ -203,6 +202,9 @@ Func GrandesVacances_BuildCacheKey()
         EndIf
     Next
     $sKey &= "|cons" & $iConservedSig
+    ; Survol des boutons Confirmer / Rester : leur couleur change avec la souris,
+    ; la page en cache doit donc être reconstruite à chaque transition (issue #599).
+    $sKey &= "|bh" & (GrandesVacances_IsConfirmHovered() ? 1 : 0) & (GrandesVacances_IsStayHovered() ? 1 : 0)
     Return $sKey
 EndFunc
 
@@ -402,16 +404,27 @@ Func GrandesVacances_DrawBox($hGfx, $iX, $iY)
     $g_aGvBoxRect[3] = $GV_ICON
 EndFunc
 
+; Survol des boutons de la page (dessinée en cache : l'état entre dans la clé
+; de cache, la page est reconstruite quand il change) (issue #599).
+Func GrandesVacances_IsConfirmHovered()
+    Return GrandesVacances_PointInRect($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $g_aGvConfirmRect)
+EndFunc
+
+Func GrandesVacances_IsStayHovered()
+    Return GrandesVacances_PointInRect($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $g_aGvStayRect)
+EndFunc
+
 Func GrandesVacances_DrawConfirmButton($hGfx, $iX, $iY)
     Local $sLabel = L10n_Get("Vacances_ConfirmButton")
     Local $bEnabled = GrandesVacances_HasSelection()
-    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, 9, True)
-    Local $iBtnW = $iTextW + 20
-    Local $iBg = $bEnabled ? $GV_BTN_ACTIVE_BG : $GV_BTN_DISABLED_BG
-    Local $iFg = $bEnabled ? $GV_BTN_ACTIVE_TEXT : $GV_BTN_DISABLED_TEXT
+    Local $iBtnW = RenderOutGameUi_MeasureButtonWidth($hGfx, $sLabel, 9, False)
 
-    RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iBtnW, $GV_BTN_H, $iBg)
-    RenderOutGameUi_DrawText($hGfx, $sLabel, $iX + 10, $iY + 5, 9, $iFg, True, $iBtnW - 16, 16)
+    ; Bouton « fin » (issue #599) ; désactivé : couleurs grisées conservées.
+    If $bEnabled Then
+        RenderOutGameUi_DrawButtonRect($hGfx, $sLabel, $iX, $iY, $iBtnW, $GV_BTN_H, 9, False, GrandesVacances_IsConfirmHovered())
+    Else
+        RenderOutGameUi_DrawButtonRect($hGfx, $sLabel, $iX, $iY, $iBtnW, $GV_BTN_H, 9, False, False, $GV_BTN_DISABLED_BG, $GV_BTN_DISABLED_TEXT)
+    EndIf
 
     ; Hit-rect actif seulement si une compétence est sélectionnée.
     $g_aGvConfirmRect[0] = $iX
@@ -422,10 +435,8 @@ EndFunc
 
 Func GrandesVacances_DrawStayButton($hGfx, $iX, $iY)
     Local $sLabel = L10n_Get("Vacances_StayButton")
-    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, 9, True)
-    Local $iBtnW = $iTextW + 20
-    RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iBtnW, $GV_BTN_H, $GV_BTN_ACTIVE_BG)
-    RenderOutGameUi_DrawText($hGfx, $sLabel, $iX + 10, $iY + 5, 9, $GV_BTN_ACTIVE_TEXT, True, $iBtnW - 16, 16)
+    Local $iBtnW = RenderOutGameUi_MeasureButtonWidth($hGfx, $sLabel, 9, False)
+    RenderOutGameUi_DrawButtonRect($hGfx, $sLabel, $iX, $iY, $iBtnW, $GV_BTN_H, 9, False, GrandesVacances_IsStayHovered())
     $g_aGvStayRect[0] = $iX
     $g_aGvStayRect[1] = $iY
     $g_aGvStayRect[2] = $iBtnW
