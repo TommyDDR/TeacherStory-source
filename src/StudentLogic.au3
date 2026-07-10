@@ -62,6 +62,9 @@ Func Student_ResetForNewCourse()
     ReDim $g_aStudentLossIcons[0][16]
     ReDim $g_aStudentGradeFloats[0][5]
     ReDim $g_aStudentGradeFlashMs[0]
+    ; File d'attaque sequencee (#609) : les entrees residuelles visent l'ancienne
+    ; classe -> on les jette (sans appliquer) au demarrage d'un nouveau cours.
+    Skills_ClearPendingSequencedAttacks()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

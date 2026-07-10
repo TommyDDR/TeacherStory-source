@@ -380,6 +380,9 @@ Func StudentAttacks_HasPendingAnimations()
     If UBound($g_aStudentLossIcons) > 0 Then Return True
     If UBound($g_aStudentBoredomShiftIcons) > 0 Then Return True
     If UBound($g_aStudentPendingDefeatBoredomClears) > 0 Then Return True
+    ; Attaque multi-cible sequencee de James encore en cours (#609) : les eleves
+    ; ne ripostent qu'une fois toute la sequence resolue.
+    If UBound($g_aPendingSequencedAttacks) > 0 Then Return True
     Return False
 EndFunc
 

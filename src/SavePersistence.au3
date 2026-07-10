@@ -334,6 +334,11 @@ Func Save_SaveGame()
     ; ne se rassoirait jamais au chargement.
     StudentWalk_FinishAll()
 
+    ; Attaque multi-cible sequencee encore en file (#609) : degats restants
+    ; appliques avant serialisation pour capturer l'etat complet (no-op hors classe,
+    ; la file n'est alimentee qu'en cours).
+    Skills_FlushPendingSequencedAttacks()
+
     ; Sauvegarde complete atomique (issue #491) : les sous-sauvegardes, deja
     ; transactionnelles individuellement, sont regroupees en une seule
     ; transaction via le compteur de profondeur. Un echec annule tout le lot.

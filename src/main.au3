@@ -181,6 +181,10 @@ Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
 Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
 Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
+; Pas temporel entre deux eleves d'une attaque multi-cible sequencee (#609) :
+; chaque eleve suivant demarre sa perte apres ce delai, pour un enchainement
+; "un par un" (cible d'abord, puis colonne 1er->dernier rang / table gauche->droite).
+Global Const $SKILL_SEQUENCED_ATTACK_STEP_MS = $STUDENT_LOSS_ICON_MOVE_MS
 Global Enum _
         $STUDENT_LOSS_ICON_TYPE_HP = 0, _
         $STUDENT_LOSS_ICON_TYPE_BOREDOM
@@ -1023,6 +1027,11 @@ Global $g_aStudentGradeFloats[0][5]
 ; indexe comme $g_aStudents. 1 s plein puis fondu de 500 ms vers transparent.
 Global $g_aStudentGradeFlashMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
+; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, delaiMsRestant].
+; La cible est appliquee immediatement, les autres eleves sont enfiles avec un delai
+; croissant et resolus un par un par Skills_UpdatePendingSequencedAttacks (l'etat -
+; ennui/betise/XP - s'applique donc progressivement, sur plusieurs frames).
+Global $g_aPendingSequencedAttacks[0][3]
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][13]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
@@ -4075,6 +4084,7 @@ Func Game_Update()
         Student_UpdateLossIcons()
         Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
+        Skills_UpdatePendingSequencedAttacks()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
         TurnEndWarning_Update()
@@ -4082,7 +4092,7 @@ Func Game_Update()
         If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
             If MissionEnd_IsActive() Then
                 $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
-            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 Then
+            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 Then
                 MissionEnd_Trigger($g_iMissionPendingEndCause)
                 $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
             EndIf

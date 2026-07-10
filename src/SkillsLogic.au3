@@ -376,6 +376,12 @@ Func Skills_FlushTurnEndForShutdown()
         Return
     EndIf
 
+    ; Attaque multi-cible sequencee encore en file (#609) : on applique tous les
+    ; degats restants AVANT de resoudre le tour des eleves, pour que James finisse
+    ; son attaque avant leur riposte (et que la sauvegarde capture l'etat complet -
+    ; sinon exploit quitter/recharger en pleine sequence).
+    Skills_FlushPendingSequencedAttacks()
+
     StudentAttacks_FlushPendingTurnsForShutdown()
 
     ; Pas besoin de resoudre la file d'ennui des eleves battus (remise a zero
@@ -2019,6 +2025,20 @@ Func Skills_ApplyEffectRowForSkillByIndex($iEffectIndex, $iSkillId, $iTargetStud
         Return False
     EndIf
 
+    ; Attaque multi-cible sequencee (#609) : la cible d'abord (appliquee tout de
+    ; suite pour la reactivite), puis les autres eleves enfiles un par un dans
+    ; l'ordre geometrique (colonne 1er->dernier rang / table gauche->droite).
+    ; Seuls les effets de degats sont sequences ; le reste garde la boucle
+    ; immediate (etats sur une zone, etc.).
+    If UBound($aTargetStudents) > 1 And Skills_IsDamagingEffectRow($iEffectIndex) Then
+        Skills_OrderSequencedTargets($iSkillId, $iTargetStudent, $aTargetStudents)
+        Skills_ApplyEffectRowByIndex($iEffectIndex, $aTargetStudents[0])
+        For $i = 1 To UBound($aTargetStudents) - 1
+            Skills_EnqueueSequencedAttack($iEffectIndex, $aTargetStudents[$i], $i * $SKILL_SEQUENCED_ATTACK_STEP_MS)
+        Next
+        Return True
+    EndIf
+
     Local $bApplied = False
     For $i = 0 To UBound($aTargetStudents) - 1
         If Skills_ApplyEffectRowByIndex($iEffectIndex, $aTargetStudents[$i]) Then
@@ -2172,6 +2192,153 @@ Func Skills_GetActiveStudentAtSeat($iRow, $iCol)
         Return -1
     EndIf
     Return $iStudent
+EndFunc
+
+; --- Attaques multi-cibles sequencees (#609) ---------------------------------
+; Vrai si la ligne d'effet est une ATTAQUE (retrait de vie/savoir : l'ennui puis
+; la betise partent, puis l'XP). Seules ces lignes sont sequencees ; le soutien
+; (retrait d'ennui seul, retrait d'etats sur une zone) reste instantane.
+Func Skills_IsDamagingEffectRow($iEffectIndex)
+    If $iEffectIndex < 0 Or $iEffectIndex >= UBound($g_aSkillEffects) Then
+        Return False
+    EndIf
+
+    Local $sEffectType = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TYPE]))
+    ; Effet custom qui inflige toujours des degats de savoir a une zone (skill 26 :
+    ; life2 si l'eleve a un etat negatif, sinon life).
+    If $sEffectType = "negative_life2_else_life" Then
+        Return True
+    EndIf
+    ; Attaque directe : retrait de vie (life) ou de savoir traversant l'ennui (life2).
+    If $sEffectType <> "stat" Then
+        Return False
+    EndIf
+    If StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_OPERATOR])) <> "sub" Then
+        Return False
+    EndIf
+    Local $sStat = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_STAT]))
+    Return ($sStat = "life" Or $sStat = "life2")
+EndFunc
+
+; Cle de tri geometrique : colonne -> rang (1er->dernier) ; table/rangee -> colonne
+; (gauche->droite).
+Func Skills_GetSequencedSortKey($iStudent, $bByRow)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return 0
+    EndIf
+    If $bByRow Then
+        Return Int($g_aStudents[$iStudent][$STUDENT_ROW])
+    EndIf
+    Return Int($g_aStudents[$iStudent][$STUDENT_COL])
+EndFunc
+
+; Reordonne les cibles : l'eleve cible d'abord, puis les autres dans l'ordre
+; geometrique du type de cible (colonne = 1er->dernier rang ; table/rangee =
+; gauche->droite). La cible n'est pas rejouee dans le balayage geometrique.
+Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
+    Local $iCount = UBound($aTargets)
+    If $iCount <= 1 Then
+        Return
+    EndIf
+
+    Local $bByRow = Skills_IsColumnTargetRequired($iSkillId)
+
+    ; On extrait tout sauf la cible (si elle est encore presente apres filtrage).
+    Local $bAnchorPresent = False
+    Local $aOthers[$iCount]
+    Local $iOthers = 0
+    For $i = 0 To $iCount - 1
+        If $aTargets[$i] = $iAnchorStudent Then
+            $bAnchorPresent = True
+            ContinueLoop
+        EndIf
+        $aOthers[$iOthers] = $aTargets[$i]
+        $iOthers += 1
+    Next
+    ReDim $aOthers[$iOthers]
+
+    ; Tri par insertion croissant selon la cle geometrique.
+    For $i = 1 To $iOthers - 1
+        Local $iCur = $aOthers[$i]
+        Local $iKey = Skills_GetSequencedSortKey($iCur, $bByRow)
+        Local $j = $i - 1
+        While $j >= 0 And Skills_GetSequencedSortKey($aOthers[$j], $bByRow) > $iKey
+            $aOthers[$j + 1] = $aOthers[$j]
+            $j -= 1
+        WEnd
+        $aOthers[$j + 1] = $iCur
+    Next
+
+    Local $iWrite = 0
+    If $bAnchorPresent Then
+        $aTargets[0] = $iAnchorStudent
+        $iWrite = 1
+    EndIf
+    For $i = 0 To $iOthers - 1
+        $aTargets[$iWrite] = $aOthers[$i]
+        $iWrite += 1
+    Next
+EndFunc
+
+; Enfile un eleve pour une resolution differee dans $iDelayMs (etat non applique
+; tout de suite : ennui/betise/XP tomberont quand le delai sera ecoule).
+Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iDelayMs)
+    Local $iBase = UBound($g_aPendingSequencedAttacks)
+    ReDim $g_aPendingSequencedAttacks[$iBase + 1][3]
+    $g_aPendingSequencedAttacks[$iBase][0] = $iEffectIndex
+    $g_aPendingSequencedAttacks[$iBase][1] = $iStudent
+    $g_aPendingSequencedAttacks[$iBase][2] = $iDelayMs
+EndFunc
+
+; Fait avancer la file chaque frame : applique l'effet aux eleves dont le delai
+; est ecoule (dans l'ordre d'enfilage = ordre geometrique), compacte le reste.
+Func Skills_UpdatePendingSequencedAttacks()
+    If UBound($g_aPendingSequencedAttacks) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
+    If $fDeltaMs <= 0 Then
+        Return
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($g_aPendingSequencedAttacks) - 1
+        Local $fRemaining = Number($g_aPendingSequencedAttacks[$i][2]) - $fDeltaMs
+        If $fRemaining > 0 Then
+            $g_aPendingSequencedAttacks[$i][2] = $fRemaining
+            If $iWrite <> $i Then
+                For $j = 0 To 2
+                    $g_aPendingSequencedAttacks[$iWrite][$j] = $g_aPendingSequencedAttacks[$i][$j]
+                Next
+            EndIf
+            $iWrite += 1
+            ContinueLoop
+        EndIf
+        Skills_ApplyEffectRowByIndex(Int($g_aPendingSequencedAttacks[$i][0]), Int($g_aPendingSequencedAttacks[$i][1]))
+    Next
+
+    ReDim $g_aPendingSequencedAttacks[$iWrite][3]
+EndFunc
+
+; Resout instantanement toute la file (fermeture / sauvegarde / transition) : les
+; degats restants sont appliques dans l'ordre, sans attendre les delais.
+Func Skills_FlushPendingSequencedAttacks()
+    If UBound($g_aPendingSequencedAttacks) = 0 Then
+        Return
+    EndIf
+
+    Local $aQueue = $g_aPendingSequencedAttacks
+    ReDim $g_aPendingSequencedAttacks[0][3]
+    For $i = 0 To UBound($aQueue) - 1
+        Skills_ApplyEffectRowByIndex(Int($aQueue[$i][0]), Int($aQueue[$i][1]))
+    Next
+EndFunc
+
+; Vide la file sans appliquer (nouveau cours : les index/eleves de la file
+; visent l'ancienne classe, les appliquer apres reset serait errone).
+Func Skills_ClearPendingSequencedAttacks()
+    ReDim $g_aPendingSequencedAttacks[0][3]
 EndFunc
 
 Func Skills_ApplyEffectRow(ByRef $aEffectRow, $iTargetStudent)
