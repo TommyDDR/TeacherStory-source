@@ -823,12 +823,12 @@ EndFunc
 ; (TeacherCutscene_SayDurationMs). Ignoree si une cutscene tourne deja.
 Global Const $STAFF_ROOM_FILE_SAY_MS = 1500
 
-Func Room_StartDecorSay($sSayKey, $iMs = 0)
+Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
     If TeacherCutscene_IsActive() Then
         Return False
     EndIf
 
-    Local $sLine = L10n_Get($sSayKey)
+    Local $sLine = L10n_Get($sSayKey, $mParams)
     If $sLine = "" Then
         Return False
     EndIf

@@ -2658,6 +2658,11 @@ Func Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iTargetStudent)
     Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
     Switch $sLogicKey
         Case "swap_students"
+            ; James annonce l'echange avant que les eleves ne se deplacent (#605).
+            Local $mSwapNames[]
+            $mSwapNames["name1"] = Render_GetStudentFirstName($iSourceStudent)
+            $mSwapNames["name2"] = Render_GetStudentFirstName($iTargetStudent)
+            Room_StartDecorSay("T_SwapTwoStudents", 0, $mSwapNames)
             If Not Scene_SwapStudentsTables($iSourceStudent, $iTargetStudent) Then
                 $g_sSkillsLastError = "Echange impossible."
                 Return False
@@ -2695,6 +2700,10 @@ Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
     If Not Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex) Then
         Return False
     EndIf
+    ; James annonce le changement de place avant que l'eleve ne se deplace (#605).
+    Local $mSwapName[]
+    $mSwapName["name"] = Render_GetStudentFirstName($iSourceStudent)
+    Room_StartDecorSay("T_SwapOneStudent", 0, $mSwapName)
     If Not Scene_MoveStudentToTable($iSourceStudent, $iTableIndex) Then
         $g_sSkillsLastError = "Deplacement impossible."
         Return False
