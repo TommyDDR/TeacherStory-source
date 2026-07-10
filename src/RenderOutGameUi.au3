@@ -67,6 +67,14 @@ Global Const $OUT_UI_MISSION_BOX_RADIUS = 3
 Global Const $OUT_UI_BUTTON_RADIUS = 6
 Global Const $OUT_UI_BUTTON_THIN_PAD = 5
 Global Const $OUT_UI_BUTTON_BOLD_PAD = 10
+; Boutons de volume Musique / Sons (issue #323) : metriques partagees entre leur
+; dessin (RenderOutGameUi_DrawVolumeButtons) et la feuille qui doit les englober
+; pour poser le bouton « Aide » en dessous (RenderOutGameUi_GetPaperHeight, #611).
+Global Const $OUT_UI_VOLUME_BTN_H = 24
+Global Const $OUT_UI_VOLUME_BTN_MARGIN = 10
+; Marge sous les boutons de volume pour que la feuille les contienne (serree :
+; l'espace vertical restant sous la zone de jeu doit aussi loger le bouton Aide).
+Global Const $OUT_UI_PAPER_VOLUME_PAD = 4
 ; Notes : rouge si < 10, verte si >= 10 (affichage generique « XX /20 »).
 Global Const $OUT_UI_GRADE_PASS_COLOR = 0xFF2E9E3F
 Global Const $OUT_UI_GRADE_FAIL_COLOR = 0xFFC0392B
@@ -701,6 +709,16 @@ Func RenderOutGameUi_GetPaperHeight()
         EndIf
     EndIf
 
+    ; La feuille doit englober les boutons de volume Musique / Sons (issue #611) :
+    ; le bouton « Aide » se pose alors proprement en dessous, sans les chevaucher.
+    ; Hors du mode « choix d'offre » ou ces boutons ne sont pas dessines.
+    If Not Mission_ShouldChooseOffer() Then
+        Local $iVolRequiredH = RenderOutGameUi_GetVolumeButtonsTopY() + $OUT_UI_VOLUME_BTN_H + $OUT_UI_PAPER_VOLUME_PAD - $OUT_UI_PAPER_Y
+        If $iVolRequiredH > $iPaperH Then
+            $iPaperH = $iVolRequiredH
+        EndIf
+    EndIf
+
     Return $iPaperH
 EndFunc
 
@@ -1154,10 +1172,36 @@ Func RenderOutGameUi_DrawFrame($hGraphics)
 EndFunc
 
 Func RenderOutGameUi_DrawBottomButtons($hGraphics)
-    ; Bouton « fin » non cliquable : pas d'etat survole (issue #599).
+    ; Bouton « Aide » non cliquable, skin JAUNE distinct des boutons plats teal
+    ; (fond de marque + texte teal, comme avant #599). Coins A ANGLE DROIT : on
+    ; N'UTILISE PAS le helper de bouton plat (arrondi), on remplit un rect net puis
+    ; on centre le libelle (issue #611). COLLE au bord bas de la feuille (haut du
+    ; bouton = bas de la feuille, sans ecart) et aligne PILE a droite dessus (bord
+    ; droit du bouton = bord droit de la feuille, sans marge). Y depuis la hauteur
+    ; DYNAMIQUE de la feuille (GetPaperHeight), qui englobe desormais les boutons de
+    ; volume : le bouton se pose sous eux. En classe tres chargee la feuille
+    ; s'allonge : le bouton descend et se decouvre au defilement (validation user).
     Local $sLabel = L10n_Get("OutUi_Help")
     Local $iBtnW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 9, False)
-    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, 815, 398, $iBtnW, 24, 9, False)
+    Local $iBtnH = 24
+    Local $iBtnX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $iBtnW
+    Local $iBtnY = $OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight()
+    RenderOutGameUi_FillRect($hGraphics, $iBtnX, $iBtnY, $iBtnW, $iBtnH, $COLOR_BRAND_YELLOW)
+    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, 9, False)
+    Local $iTextH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sLabel, 9, False)
+    RenderOutGameUi_DrawText($hGraphics, $sLabel, $iBtnX + Int(($iBtnW - $iTextW) / 2), $iBtnY + Int(($iBtnH - $iTextH) / 2), _
+            9, $COLOR_BRAND_TEAL, False, $iTextW + 8, $iTextH + 4)
+EndFunc
+
+; Y du haut des boutons de volume Musique / Sons (bas de la zone de jeu + marge).
+; Partage entre leur dessin et la feuille qui doit les englober (issue #611) pour
+; que les deux restent d'accord sur leur position quel que soit l'etat mission.
+Func RenderOutGameUi_GetVolumeButtonsTopY()
+    Local $iGameBottom = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY() + $GAME_VIEW_HEIGHT
+    If $iGameBottom > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
+        $iGameBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    EndIf
+    Return $iGameBottom + 3 * $OUT_UI_VOLUME_BTN_MARGIN
 EndFunc
 
 ; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu.
@@ -1169,16 +1213,10 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     EndIf
 
     Local $iGameRight = $OUT_UI_GAME_X + $GAME_VIEW_WIDTH
-    Local $iGameBottom = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY() + $GAME_VIEW_HEIGHT
-    If $iGameBottom > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
-        $iGameBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-    EndIf
-
-    Local $iMargin = 10
     ; Hauteur = texte (size 9, ~14px) + marge interieure « fin » haut et bas.
-    Local $iBtnH = 24
+    Local $iBtnH = $OUT_UI_VOLUME_BTN_H
     Local $iBtnGap = 8
-    Local $iBtnY = $iGameBottom + 3 * $iMargin
+    Local $iBtnY = RenderOutGameUi_GetVolumeButtonsTopY()
     Local $iRightX = $iGameRight
 
     ; Ordre visuel gauche -> droite : Musique, Sons. On part de la droite (Sons

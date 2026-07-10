@@ -42,6 +42,7 @@ Global Const $COLOR_BRAND_TEAL_MUTED = 0xFF4E787A  ; teal grise (bordures de pan
 Global Const $COLOR_BRAND_BUTTON = 0xFF055465       ; fond des boutons
 Global Const $COLOR_BRAND_BUTTON_HOVER = 0xFF004B5E ; fond des boutons au survol
 Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
+Global Const $COLOR_BRAND_YELLOW = 0xFFFFD35B      ; jaune de marque (cadre de jeu, bouton Aide)
 Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond de scrollbar)
 ; Couleurs cross-ecrans dupliquees inline, centralisees ici (issue #517).
 Global Const $COLOR_POPUP_BG = 0xFF1F2129          ; fond de popup
