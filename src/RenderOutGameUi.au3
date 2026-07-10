@@ -67,6 +67,9 @@ Global Const $OUT_UI_MISSION_BOX_RADIUS = 3
 Global Const $OUT_UI_BUTTON_RADIUS = 6
 Global Const $OUT_UI_BUTTON_THIN_PAD = 5
 Global Const $OUT_UI_BUTTON_BOLD_PAD = 10
+; Barre d'XP du bloc de statut (issue #613) : hauteur et coins arrondis.
+Global Const $OUT_UI_XP_BAR_H = 19
+Global Const $OUT_UI_XP_BAR_RADIUS = 3
 ; Boutons de volume Musique / Sons (issue #323) : metriques partagees entre leur
 ; dessin (RenderOutGameUi_DrawVolumeButtons) et la feuille qui doit les englober
 ; pour poser le bouton « Aide » en dessous (RenderOutGameUi_GetPaperHeight, #611).
@@ -773,16 +776,16 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
         $g_iOutUiGradeRectH = $iGradeH
     EndIf
     Local $iTextY = $iY + Int(($iH - 18) / 2)
-    Local $iXpY = $iY + Int(($iH - 15) / 2)
+    Local $iXpY = $iY + Int(($iH - $OUT_UI_XP_BAR_H) / 2)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_LevelLabel"), $iX + 40, $iTextY, 11, $COLOR_BRAND_TEAL, True, 85, 18)
     RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 93, $iTextY, 11, $COLOR_BRAND_ORANGE, True, 28, 18)
     If $bRegisterXpRect Then
         $g_iOutUiXpRectX = $iX + 112
         $g_iOutUiXpRectY = $iXpY
         $g_iOutUiXpRectW = $iW - 122
-        $g_iOutUiXpRectH = 15
+        $g_iOutUiXpRectH = $OUT_UI_XP_BAR_H
     EndIf
-    RenderOutGameUi_DrawXpBar($hGraphics, $iX + 120, $iXpY, $iW - 130, 15)
+    RenderOutGameUi_DrawXpBar($hGraphics, $iX + 120, $iXpY, $iW - 130, $OUT_UI_XP_BAR_H)
 EndFunc
 
 Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
@@ -801,9 +804,35 @@ Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
         $fRatio = 1
     EndIf
 
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, 0xFF9D7F65)
-    RenderOutGameUi_FillRect($hGraphics, $iX+1, $iY+1, $iW-2, $iH-2, 0xFFE2BF8B)
-    RenderOutGameUi_FillRect($hGraphics, $iX+1, $iY+1, Int(($iW - 2) * $fRatio), $iH-2, 0xFFFFC400)
+    ; Coins arrondis (issue #613) : antialiasing temporaire, patron
+    ; RenderOutGameUi_DrawButtonBg ; le moteur rend en mode 0 (pixel art) ailleurs.
+    ; Bord / piste / remplissage concentriques : la piste et le remplissage sont
+    ; en retrait d'1px, leur rayon suit donc celui du bord moins 1.
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
+    Local $iInnerRadius = $OUT_UI_XP_BAR_RADIUS - 1
+
+    Local $hBorderBrush = Render_CreateSolidBrush(0xFF9D7F65)
+    If $hBorderBrush <> 0 Then
+        Render_FillRoundedRect($hGraphics, $iX, $iY, $iW, $iH, $OUT_UI_XP_BAR_RADIUS, $hBorderBrush)
+        _GDIPlus_BrushDispose($hBorderBrush)
+    EndIf
+
+    Local $hTrackBrush = Render_CreateSolidBrush(0xFFE2BF8B)
+    If $hTrackBrush <> 0 Then
+        Render_FillRoundedRect($hGraphics, $iX + 1, $iY + 1, $iW - 2, $iH - 2, $iInnerRadius, $hTrackBrush)
+        _GDIPlus_BrushDispose($hTrackBrush)
+    EndIf
+
+    Local $iFillW = Int(($iW - 2) * $fRatio)
+    If $iFillW > 0 Then
+        Local $hFillBrush = Render_CreateSolidBrush(0xFFFFC400)
+        If $hFillBrush <> 0 Then
+            Render_FillRoundedRect($hGraphics, $iX + 1, $iY + 1, $iFillW, $iH - 2, $iInnerRadius, $hFillBrush)
+            _GDIPlus_BrushDispose($hFillBrush)
+        EndIf
+    EndIf
+
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
 EndFunc
 
 ; Hauteur reservee sous le bloc XP pour le bouton « Grandes vacances » (issue
