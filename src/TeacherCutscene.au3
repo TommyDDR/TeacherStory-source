@@ -1536,8 +1536,13 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
                 $g_tScene[$SCENE_PROF_REST_TIMER] = 0
             EndIf
         Case "staff_room_door_open"
-            If $bValue <> $g_bStaffRoomDoorOpen Then TeacherCutscene_PlayDoorSfx($bValue)
-            $g_bStaffRoomDoorOpen = $bValue
+            ; La porte est cuite dans le decor statique (issue #565) : sur
+            ; changement reel, rebuild pour rendre l'etat visible (issue #607).
+            If $bValue <> $g_bStaffRoomDoorOpen Then
+                TeacherCutscene_PlayDoorSfx($bValue)
+                $g_bStaffRoomDoorOpen = $bValue
+                Render_RebuildStaticScene()
+            EndIf
         Case "school_intro_door_open"
             If $bValue <> $g_bSchoolIntroDoorOpen Then TeacherCutscene_PlayDoorSfx($bValue)
             $g_bSchoolIntroDoorOpen = $bValue

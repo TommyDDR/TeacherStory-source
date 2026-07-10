@@ -151,19 +151,32 @@ Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY
     Render_DrawAssetWorldToGraphics($hGraphics, $iScreenAsset, $iWorldX, $iWorldY - 1)
 EndFunc
 
+; Porte de la salle des profs, cote decor statique : seulement fermee. Ouverte,
+; le battant pivote dans la piece DEVANT le passage : James le traverse par
+; derriere, la porte ouverte se dessine donc apres James en passe avant-plan
+; (Render_DrawStaffRoomOpenDoorToGraphics, issue #607).
 Func Render_DrawStaffRoomDoorToGraphics($hGraphics)
     If $hGraphics = 0 Then
         Return
     EndIf
-
-    Local $iDoorX = $STAFF_ROOM_RENDER_X + 198
-    Local $iDoorY = $STAFF_ROOM_RENDER_Y + 28
-    Local $iDoorAsset = $ASSET_DOOR_CLOSE_2_FLIP
     If $g_bStaffRoomDoorOpen Then
-        $iDoorAsset = $ASSET_DOOR_OPEN_2_FLIP
+        Return
     EndIf
 
-    Render_DrawAssetWorldToGraphics($hGraphics, $iDoorAsset, $iDoorX, $iDoorY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_2_FLIP, $STAFF_ROOM_RENDER_X + 198, $STAFF_ROOM_RENDER_Y + 28)
+EndFunc
+
+; Passe avant-plan de la porte ouverte (battant + encadrement), par-dessus
+; James. No-op porte fermee.
+Func Render_DrawStaffRoomOpenDoorToGraphics($hGraphics)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+    If Not $g_bStaffRoomDoorOpen Then
+        Return
+    EndIf
+
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_OPEN_2_FLIP, $STAFF_ROOM_RENDER_X + 198, $STAFF_ROOM_RENDER_Y + 28)
 EndFunc
 
 ; Hitbox du canape (repos) en salle des profs. Mutualisee entre le clic et le
