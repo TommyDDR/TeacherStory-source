@@ -1205,9 +1205,20 @@ Global Const $COURSE_ASSISTANT_TIZOC_SAVE_HP = 3
 Global $g_iCourseAssistantActive = -1
 Global $g_iCourseAssistantRow = -1
 Global $g_bCourseAssistantTizocUsed = False
-Global $g_bCourseAssistantTrackTeacherAction = False
-Global $g_iCourseAssistantTeacherActionDefeats = 0
+; Eleves battus dans le TOUR courant (effets Peggy / Nuke, issue #615).
+; Runtime, remis a zero a la cloture du tour (accalmie des animations qui
+; suivent l'avancee de tour, cf. CourseAssistant_UpdateTurnSettlement).
+Global $g_iCourseAssistantTurnDefeats = 0
+; Tour en cours de cloture : l'avancee a eu lieu, on attend la fin des
+; animations sequencees pour solder le tour (bonus Peggy, remise a zero).
+Global $g_bCourseAssistantTurnSettling = False
+; Annonce Peggy en attente : declenchee quand 2+ eleves sont battus dans le
+; meme tour, jouee apres l'accalmie des animations (perte de vie, XP).
+Global $g_bCourseAssistantPeggyPending = False
+Global $g_iCourseAssistantPeggyDefeats = 0
 Global $g_bCourseAssistantNukeBonusPending = False
+; Table surveillee par Dwayne : siege ancre stocke en [rang, colonne] (reutilise
+; la colonne de save course_assistant_watched_students, issue #615).
 Global $g_aCourseAssistantWatchedStudents[0]
 Global $g_bTeacherTwinoidDamageActionActive = False
 Global $g_bTeacherTwinoidDamageActionUsed = False
@@ -1388,6 +1399,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Scene.au3"
 #include "TeacherLogic.au3"
 #include "CourseAssistant.au3"
+#include "CourseAssistantVisual.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
@@ -4082,6 +4094,7 @@ Func Game_Update()
         ReplayText_Update()
         Bus_Update()
         StudentWalk_Update()
+        AssistVisual_Update()
         Student_UpdateLossIcons()
         Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
@@ -4089,6 +4102,9 @@ Func Game_Update()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
         TurnEndWarning_Update()
+        ; Cloture de tour des assistants (issue #615) : avant le check de fin
+        ; de mission pour que l'XP bonus de Peggy compte dans le cours.
+        CourseAssistant_UpdateTurnSettlement()
         Skills_EnsureTurnHand()
         If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
             If MissionEnd_IsActive() Then
@@ -4522,6 +4538,9 @@ Func Render_DrawScene()
         Render_DrawTeacherTapTexts()
         Render_DrawStudentLossIcons()
         Render_DrawStudentGradeFloats()
+        ; Overlays de l'assistant de cours (issue #615) : projectile crotte de
+        ; nez + bulle de replique, dans la couche des textes flottants.
+        AssistVisual_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

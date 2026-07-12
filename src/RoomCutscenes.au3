@@ -1032,7 +1032,13 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_FRAME] = 0
     TeacherCutscene_ForceSceneFadeOverlay(1.0, $GO_TO_BED_FADE_COLOR)
 
-    Local $aSteps[31][$TCS_COLS] = [ _
+    ; Arrivee de l'assistant de cours (issue #615) : peu apres James, la porte
+    ; se rouvre (sfx), l'assistant apparait en fondu cote classe, la porte se
+    ; referme, puis il attend a gauche de James. Entierement ASYNCHRONE : le
+    ; TCS_CALL AssistVisual_ArrivalBegin arme une timeline geree par
+    ; AssistVisual_Update, la cinematique de James n'est jamais mise en pause
+    ; (no-op sans assistant).
+    Local $aSteps[33][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $GO_TO_BED_FADE_COLOR, 0, 0], _
@@ -1047,6 +1053,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
+            [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, 0, 0, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
@@ -1060,6 +1067,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_SCREEN_SHAKE, 0, 2, 500, 0, 0], _
             [$TCS_CALL, "School_ArrivalPlayFightJingle", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
+            [$TCS_CALL, "AssistVisual_ArrivalGoPost", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_WRITE, 0, 0, 0, 1], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _

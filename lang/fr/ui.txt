@@ -346,6 +346,9 @@ CustUnlock_bathWallExt_1=Nouveaux murs disponibles ! Vous pouvez habiller le mur
 # --- Invocation assistant : onomatopee de numerotation telephonique (issue #547) ---
 PhoneDialNoise=Bip
 
+# --- Assistant en classe : replique de Peggy quand 2+ eleves sont battus dans le meme tour (issue #615) ---
+PeggyTriggered=Joli enchaînement ! Ça mérite un bonus d'expérience !
+
 # --- Overlay de detail d'un eleve (clic droit) : libelles simples ---
 DetailOverlay_CharacterLabel=Caractère :
 DetailOverlay_LifeLabel=Bêtise :

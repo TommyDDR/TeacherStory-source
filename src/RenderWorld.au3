@@ -991,6 +991,52 @@ Func Render_DrawClassroomDoorToGraphics($hGraphics, $iRoomX, $iRoomY, $iRoomNumb
     Render_DrawAssetWorldToGraphics($hGraphics, $iDoorAsset, $iDoorX, $iDoorY)
 EndFunc
 
+; ============================================================================
+; Groupes de decor extraits des plans fixes (issue #615) : le bureau de James
+; (chaque salle) et la table du globe (salle 1) sont dessines dans le TRI DE
+; PROFONDEUR de la salle ACTIVE pour que les assistants (Peggy derriere le
+; bureau, Eddy pres du globe) passent correctement derriere. Les salles non
+; actives continuent de les dessiner dans leur plan statique.
+; ============================================================================
+
+Func Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoomX, $iRoomY)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117)
+EndFunc
+
+Func Render_DrawActiveRoomDeskGroup()
+    Render_DrawClassroomDeskGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ACTIVE_ROOM_X], $g_tScene[$SCENE_ACTIVE_ROOM_Y])
+EndFunc
+
+; Cle de profondeur du groupe bureau : ligne au sol de la table (meme patron
+; que les tables d'eleves : y - 1 + hauteur).
+Func Render_GetActiveRoomDeskGroupDepthY()
+    Return $g_tScene[$SCENE_ACTIVE_ROOM_Y] + 103 + Render_GetAssetHeight($ASSET_DESK) - 1
+EndFunc
+
+Func Render_GetActiveRoomDeskGroupWorldX()
+    Return $g_tScene[$SCENE_ACTIVE_ROOM_X] + 106
+EndFunc
+
+Func Render_DrawRoom1GlobeGroupAtToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150)
+EndFunc
+
+Func Render_DrawRoom1GlobeGroup()
+    Render_DrawRoom1GlobeGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y])
+EndFunc
+
+Func Render_GetRoom1GlobeGroupDepthY()
+    Return $g_tScene[$SCENE_ROOM_1_Y] + 149 + Render_GetAssetHeight($ASSET_GLOBE_TABLE) - 1
+EndFunc
+
+Func Render_GetRoom1GlobeGroupWorldX()
+    Return $g_tScene[$SCENE_ROOM_1_X] + 174
+EndFunc
+
 Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_1, $iRoom1X + 51, $iRoom1Y + 97)
@@ -1004,12 +1050,12 @@ Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom1X + 86, $iRoom1Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom1X + 106, $iRoom1Y + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom1X + 110, $iRoom1Y + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom1X + 128, $iRoom1Y + 117)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150)
+    ; Bureau et table du globe : dessines ici seulement si la salle 1 n'est pas
+    ; la classe active (sinon ils passent par le tri de profondeur, issue #615).
+    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 0 Then
+        Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+        Render_DrawRoom1GlobeGroupAtToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+    EndIf
 EndFunc
 
 Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
@@ -1030,9 +1076,10 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_1_FLIP, $iRoom2X + 28, $iRoom2Y + 80)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_2_FLIP, $iRoom2X + 37, $iRoom2Y + 72)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoom2X + 94, $iRoom2Y + 93)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom2X + 106, $iRoom2Y + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom2X + 110, $iRoom2Y + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom2X + 128, $iRoom2Y + 117)
+    ; Bureau : via le tri de profondeur quand la salle 2 est active (issue #615).
+    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 1 Then
+        Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $iRoom2X + 164, $iRoom2Y + 136)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom2X + 174, $iRoom2Y + 132)
 EndFunc
@@ -1052,9 +1099,10 @@ Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE, $iRoom3X + 86, $iRoom3Y + 44)
     Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_3] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE), $iRoom3X + 30, $iRoom3Y + 71)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom3X + 76, $iRoom3Y + 94)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoom3X + 106, $iRoom3Y + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoom3X + 110, $iRoom3Y + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoom3X + 128, $iRoom3Y + 117)
+    ; Bureau : via le tri de profondeur quand la salle 3 est active (issue #615).
+    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 2 Then
+        Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_3, $iRoom3X + 136, $iRoom3Y + 121)
 EndFunc
 

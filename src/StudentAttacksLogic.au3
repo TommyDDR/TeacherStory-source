@@ -101,7 +101,8 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
             Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
             ; La crise de nerfs a HP 0 est declenchee par Scene_AdjustProfHp
             ; (check centralise, commun a toutes les sources de degats).
-            Scene_AdjustProfHp(-$iDamages)
+            ; $bStudentAttack : seule source que le blocage d'Eddy intercepte.
+            Scene_AdjustProfHp(-$iDamages, False, True)
             Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
             If $iApplied > 0 Then
                 Skills_RegisterTeacherDamage($iAttacker, $iApplied)

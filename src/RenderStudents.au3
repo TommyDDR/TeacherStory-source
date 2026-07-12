@@ -325,17 +325,35 @@ EndFunc
 Func Render_DrawDepthSortedClassroom()
     Scene_EnsureTableLayoutCache()
 
-    ; Acteurs mobiles a intercaler entre les groupes de tables : James +
-    ; les eleves en deplacement (issue #583), tries par profondeur.
-    ; Indice -1 = James, sinon indice d'eleve marcheur.
+    ; Acteurs a intercaler entre les groupes de tables : James + les eleves en
+    ; deplacement (issue #583) + l'assistant de cours et les groupes de decor
+    ; extraits des plans fixes (bureau, table du globe, issue #615), tries par
+    ; profondeur. Indice -1 = James, -2 = assistant, -3 = bureau de la salle
+    ; active, -4 = table du globe (salle 1), sinon indice d'eleve marcheur.
     Local $iWalkerCount = UBound($g_aStudentWalkers)
-    Local $aActorDepthY[$iWalkerCount + 1]
-    Local $aActorWorldX[$iWalkerCount + 1]
-    Local $aActorStudent[$iWalkerCount + 1]
+    Local $aActorDepthY[$iWalkerCount + 4]
+    Local $aActorWorldX[$iWalkerCount + 4]
+    Local $aActorStudent[$iWalkerCount + 4]
     $aActorDepthY[0] = Render_GetTeacherDepthY()
     $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
     $aActorStudent[0] = -1
     Local $iActorCount = 1
+    If AssistVisual_IsVisible() Then
+        $aActorDepthY[$iActorCount] = AssistVisual_GetDepthY()
+        $aActorWorldX[$iActorCount] = AssistVisual_GetWorldX()
+        $aActorStudent[$iActorCount] = -2
+        $iActorCount += 1
+    EndIf
+    $aActorDepthY[$iActorCount] = Render_GetActiveRoomDeskGroupDepthY()
+    $aActorWorldX[$iActorCount] = Render_GetActiveRoomDeskGroupWorldX()
+    $aActorStudent[$iActorCount] = -3
+    $iActorCount += 1
+    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = 0 Then
+        $aActorDepthY[$iActorCount] = Render_GetRoom1GlobeGroupDepthY()
+        $aActorWorldX[$iActorCount] = Render_GetRoom1GlobeGroupWorldX()
+        $aActorStudent[$iActorCount] = -4
+        $iActorCount += 1
+    EndIf
     For $i = 0 To $iWalkerCount - 1
         Local $iWalkStudent = Int($g_aStudentWalkers[$i][$SWALK_STUDENT])
         If $iWalkStudent < 0 Or $iWalkStudent >= UBound($g_aStudents) Then
@@ -387,11 +405,18 @@ Func Render_DrawDepthSortedClassroom()
 EndFunc
 
 Func Render_DrawClassroomActor($iStudent)
-    If $iStudent < 0 Then
-        Render_DrawTeacher()
-    Else
-        Render_DrawWalkingStudent($iStudent)
-    EndIf
+    Switch $iStudent
+        Case -4
+            Render_DrawRoom1GlobeGroup()
+        Case -3
+            Render_DrawActiveRoomDeskGroup()
+        Case -2
+            AssistVisual_Draw()
+        Case -1
+            Render_DrawTeacher()
+        Case Else
+            Render_DrawWalkingStudent($iStudent)
+    EndSwitch
 EndFunc
 
 ; Eleve en deplacement (issue #583) : le bas du corps est dessine en direct

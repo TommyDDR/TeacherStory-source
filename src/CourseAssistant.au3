@@ -1,16 +1,26 @@
 #include-once
 
 ; Assistant de cours (issue #509) : selection/activation, surveillance de tables,
-; degats/soins directs, avancement de tour. Fonctions CourseAssistant_* extraites
-; de main.au3 sans modification. Globals/constantes ($g_iCourseAssistant*...)
-; restent declares dans main.au3 et sont vus au runtime.
+; degats/soins directs, avancement de tour. Globals/constantes
+; ($g_iCourseAssistant*...) declares dans main.au3 et vus au runtime.
+;
+; Revision #615 :
+; - les effets "plusieurs eleves battus" (Peggy, Nuke) comptent par TOUR et non
+;   plus par action ;
+; - le rang des marcheurs (Muzot, Sherlock, Tippex) boucle 1 -> 2 -> 3 -> 1 en
+;   sautant les rangs sans table ;
+; - la table surveillee de Dwayne est memorisee par SIEGE (rang + colonne de
+;   l'eleve ancre) : l'effet couvre dynamiquement le bloc de tables contigues
+;   (sans allee) autour de ce siege.
 
 Func CourseAssistant_ResetRuntime()
     $g_iCourseAssistantActive = -1
     $g_iCourseAssistantRow = -1
     $g_bCourseAssistantTizocUsed = False
-    $g_bCourseAssistantTrackTeacherAction = False
-    $g_iCourseAssistantTeacherActionDefeats = 0
+    $g_iCourseAssistantTurnDefeats = 0
+    $g_bCourseAssistantTurnSettling = False
+    $g_bCourseAssistantPeggyPending = False
+    $g_iCourseAssistantPeggyDefeats = 0
     $g_bCourseAssistantNukeBonusPending = False
     $g_bTeacherTwinoidDamageActionActive = False
     $g_bTeacherTwinoidDamageActionUsed = False
@@ -37,6 +47,54 @@ Func CourseAssistant_GetMaxRow()
     Return $iMaxRow
 EndFunc
 
+Func CourseAssistant_RowHasTable($iRow)
+    For $i = 0 To UBound($g_aTables) - 1
+        If Int($g_aTables[$i][$TABLE_ROW]) = Int($iRow) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Colonne de la table la plus a gauche du rang (-1 si rang vide). Sert au
+; placement "au bout gauche du rang" des marcheurs (issue #615).
+Func CourseAssistant_RowLeftmostTableCol($iRow)
+    Local $iLeft = -1
+    For $i = 0 To UBound($g_aTables) - 1
+        If Int($g_aTables[$i][$TABLE_ROW]) <> Int($iRow) Then
+            ContinueLoop
+        EndIf
+        Local $iCol = Int($g_aTables[$i][$TABLE_COL])
+        If $iLeft < 0 Or $iCol < $iLeft Then
+            $iLeft = $iCol
+        EndIf
+    Next
+    Return $iLeft
+EndFunc
+
+; Premier rang (depuis 0) possedant au moins une table.
+Func CourseAssistant_FirstRowWithTables()
+    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        If CourseAssistant_RowHasTable($iRow) Then
+            Return $iRow
+        EndIf
+    Next
+    Return 0
+EndFunc
+
+; Rang suivant possedant des tables, en bouclant (1 -> 2 -> 3 -> 1...). Un rang
+; sans aucune table est saute ; un rang avec tables mais sans eleve compte.
+Func CourseAssistant_NextRowWithTables($iFromRow)
+    Local $iRow = Int($iFromRow)
+    For $iStep = 1 To $CLASSROOM_LAYOUT_ROWS
+        $iRow = Mod($iRow + 1, $CLASSROOM_LAYOUT_ROWS)
+        If CourseAssistant_RowHasTable($iRow) Then
+            Return $iRow
+        EndIf
+    Next
+    Return Int($iFromRow)
+EndFunc
+
 Func CourseAssistant_ActivateSelectedAssistant()
     CourseAssistant_ResetRuntime()
     If $g_iStaffRoomSelectedAssistant < 0 Then
@@ -44,13 +102,16 @@ Func CourseAssistant_ActivateSelectedAssistant()
     EndIf
 
     $g_iCourseAssistantActive = Int($g_iStaffRoomSelectedAssistant)
-    $g_iCourseAssistantRow = 0
+    $g_iCourseAssistantRow = CourseAssistant_FirstRowWithTables()
 
     If CourseAssistant_IsActive($COURSE_ASSISTANT_DWAYNE) Then
         CourseAssistant_SelectRandomWatchedTable()
     EndIf
 EndFunc
 
+; Tire la table surveillee de Dwayne : un eleve actif au hasard, dont le SIEGE
+; (rang + colonne) devient l'ancre. Stocke en [rang, colonne] dans
+; $g_aCourseAssistantWatchedStudents (colonne de save reutilisee, issue #615).
 Func CourseAssistant_SelectRandomWatchedTable()
     ReDim $g_aCourseAssistantWatchedStudents[0]
 
@@ -68,16 +129,48 @@ Func CourseAssistant_SelectRandomWatchedTable()
     EndIf
 
     Local $iAnchorStudent = $aEligibleStudents[Random(0, UBound($aEligibleStudents) - 1, 1)]
-    Skills_GetContiguousTableStudents($iAnchorStudent, $g_aCourseAssistantWatchedStudents)
+    ReDim $g_aCourseAssistantWatchedStudents[2]
+    $g_aCourseAssistantWatchedStudents[0] = Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW])
+    $g_aCourseAssistantWatchedStudents[1] = Int($g_aStudents[$iAnchorStudent][$STUDENT_COL])
 EndFunc
 
+; Siege ancre de la table surveillee. Retourne False si aucune table surveillee.
+Func CourseAssistant_GetWatchedSeat(ByRef $iRow, ByRef $iCol)
+    If UBound($g_aCourseAssistantWatchedStudents) < 2 Then
+        Return False
+    EndIf
+    $iRow = Int($g_aCourseAssistantWatchedStudents[0])
+    $iCol = Int($g_aCourseAssistantWatchedStudents[1])
+    Return ($iRow >= 0 And $iCol >= 0)
+EndFunc
+
+; L'eleve est-il assis dans le bloc de tables contigues surveille par Dwayne ?
+; Le bloc s'etend a gauche et a droite du siege ancre tant qu'une table existe
+; (seule une allee - absence de table - coupe le bloc), cf. issue #615.
 Func CourseAssistant_IsStudentInWatchedTable($iStudent)
-    For $i = 0 To UBound($g_aCourseAssistantWatchedStudents) - 1
-        If Int($g_aCourseAssistantWatchedStudents[$i]) = Int($iStudent) Then
-            Return True
-        EndIf
-    Next
-    Return False
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Local $iWatchedRow = -1
+    Local $iWatchedCol = -1
+    If Not CourseAssistant_GetWatchedSeat($iWatchedRow, $iWatchedCol) Then
+        Return False
+    EndIf
+    If Int($g_aStudents[$iStudent][$STUDENT_ROW]) <> $iWatchedRow Then
+        Return False
+    EndIf
+
+    Local $iStudentCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
+    Local $iLo = $iWatchedCol
+    While Scene_FindTableIndex($iWatchedRow, $iLo - 1) >= 0
+        $iLo -= 1
+    WEnd
+    Local $iHi = $iWatchedCol
+    While Scene_FindTableIndex($iWatchedRow, $iHi + 1) >= 0
+        $iHi += 1
+    WEnd
+    Return ($iStudentCol >= $iLo And $iStudentCol <= $iHi)
 EndFunc
 
 Func CourseAssistant_IsStudentInCurrentRow($iStudent)
@@ -96,16 +189,15 @@ Func CourseAssistant_OnTurnAdvance($iTurnDelta)
     EndIf
 
     For $iStep = 1 To Int($iTurnDelta)
+        ; Le tour avance des la fin de l'action (Skills_FinalizeAppliedSkill),
+        ; AVANT les pertes de vie sequencees (#609) : la cloture du tour
+        ; (bonus Peggy + remise a zero du compteur de vaincus) est differee a
+        ; l'accalmie des animations, cf. CourseAssistant_UpdateTurnSettlement.
+        $g_bCourseAssistantTurnSettling = True
+
         Switch Int($g_iCourseAssistantActive)
             Case $COURSE_ASSISTANT_MUZOT, $COURSE_ASSISTANT_SHERLOCK, $COURSE_ASSISTANT_TIPPEX
-                Local $iMaxRow = CourseAssistant_GetMaxRow()
-                If $iMaxRow < 0 Then
-                    Return
-                EndIf
-
-                If $g_iCourseAssistantRow < $iMaxRow Then
-                    $g_iCourseAssistantRow += 1
-                EndIf
+                $g_iCourseAssistantRow = CourseAssistant_NextRowWithTables($g_iCourseAssistantRow)
 
                 If CourseAssistant_IsActive($COURSE_ASSISTANT_MUZOT) Then
                     CourseAssistant_HandleMuzotArrival()
@@ -132,14 +224,16 @@ Func CourseAssistant_HandleMuzotArrival()
 EndFunc
 
 Func CourseAssistant_BeginTeacherAction()
-    $g_bCourseAssistantTrackTeacherAction = True
-    $g_iCourseAssistantTeacherActionDefeats = 0
     $g_bTeacherTwinoidDamageActionActive = (Scene_IsSchool() And $g_tScene[$SCENE_PROF_GLOW_ACTIVE])
     $g_bTeacherTwinoidDamageActionUsed = False
 EndFunc
 
+; $bActionApplied conserve pour les appelants (SkillsLogic) ; depuis le passage
+; des effets Peggy/Nuke au comptage par tour (issue #615), seule la logique du
+; twinoide vit encore ici ($g_bTeacherTwinoidDamageActionUsed n'est arme que si
+; l'action a effectivement porte des degats).
 Func CourseAssistant_EndTeacherAction($bActionApplied)
-    If $g_bTeacherTwinoidDamageActionUsed Then
+    If $g_bTeacherTwinoidDamageActionUsed And $bActionApplied Then
         ; twinoid_upgrade : le twinoide sert 1 + niveau actions damageantes
         ; (+2 puis +1) avant d'etre consomme.
         $g_iTeacherTwinoidUsedActions += 1
@@ -151,28 +245,6 @@ Func CourseAssistant_EndTeacherAction($bActionApplied)
     EndIf
     $g_bTeacherTwinoidDamageActionActive = False
     $g_bTeacherTwinoidDamageActionUsed = False
-
-    If Not $g_bCourseAssistantTrackTeacherAction Then
-        Return
-    EndIf
-
-    $g_bCourseAssistantTrackTeacherAction = False
-    If Not $bActionApplied Then
-        $g_iCourseAssistantTeacherActionDefeats = 0
-        Return
-    EndIf
-
-    If $g_iCourseAssistantTeacherActionDefeats >= 2 Then
-        If CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
-            Teacher_AddExperience($g_iCourseAssistantTeacherActionDefeats * 2)
-        EndIf
-        If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) Then
-            $g_bCourseAssistantNukeBonusPending = True
-            Teacher_ShowFloatingText("NUKE", $COLOR_FLOAT_PEACH)
-        EndIf
-    EndIf
-
-    $g_iCourseAssistantTeacherActionDefeats = 0
 EndFunc
 
 Func CourseAssistant_RegisterStudentDefeat($iStudent)
@@ -180,8 +252,19 @@ Func CourseAssistant_RegisterStudentDefeat($iStudent)
         Return
     EndIf
 
-    If $g_bCourseAssistantTrackTeacherAction Then
-        $g_iCourseAssistantTeacherActionDefeats += 1
+    ; Effets "plusieurs eleves battus dans le meme tour" (issue #615).
+    $g_iCourseAssistantTurnDefeats += 1
+    If $g_iCourseAssistantTurnDefeats >= 2 Then
+        If CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
+            ; L'annonce (+X XP) est differee apres les animations de perte de
+            ; vie / gains d'XP, cf. CourseAssistant_UpdatePendingPeggy.
+            $g_bCourseAssistantPeggyPending = True
+            $g_iCourseAssistantPeggyDefeats = $g_iCourseAssistantTurnDefeats
+        EndIf
+        If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) And $g_iCourseAssistantTurnDefeats = 2 Then
+            $g_bCourseAssistantNukeBonusPending = True
+            Teacher_ShowFloatingText("NUKE", $COLOR_FLOAT_PEACH)
+        EndIf
     EndIf
 
     If CourseAssistant_IsActive($COURSE_ASSISTANT_DWAYNE) And CourseAssistant_IsStudentInWatchedTable($iStudent) Then
@@ -189,6 +272,58 @@ Func CourseAssistant_RegisterStudentDefeat($iStudent)
     EndIf
     If CourseAssistant_IsActive($COURSE_ASSISTANT_SHERLOCK) And CourseAssistant_IsStudentInCurrentRow($iStudent) Then
         Student_ApplyGradeDelta($iStudent, 0.5)
+    EndIf
+EndFunc
+
+; Bonus de Peggy (issue #615) : quand 2 eleves ou plus sont battus dans le
+; MEME tour, Peggy dit sa replique puis James gagne X XP (X = eleves battus du
+; tour ; le +1 de base par eleve est deja accorde par StudentLogic, le total
+; fait bien "2 points au lieu d'un par eleve"). Tombe a la FIN du tour :
+; declenche par CourseAssistant_OnTurnAdvance juste avant le tour suivant, ou
+; par CourseAssistant_UpdatePendingPeggy juste avant de quitter la classe si le
+; cours s'acheve sans nouveau tour (tous les eleves battus).
+Func CourseAssistant_FirePendingPeggy()
+    If Not $g_bCourseAssistantPeggyPending Then
+        Return
+    EndIf
+    $g_bCourseAssistantPeggyPending = False
+    Local $iBonus = Int($g_iCourseAssistantPeggyDefeats)
+    $g_iCourseAssistantPeggyDefeats = 0
+    If $iBonus <= 0 Or Not CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
+        Return
+    EndIf
+    AssistVisual_Say(L10n_Get("PeggyTriggered"))
+    Teacher_AddExperience($iBonus)
+EndFunc
+
+; Cloture asynchrone du tour (issue #615) : le compteur de tours a deja avance
+; a la fin de l'action, mais les defaites de cette action arrivent PENDANT les
+; animations sequencees qui suivent. La vraie « fin du tour » est donc
+; l'accalmie de ces animations : c'est la que tombe le bonus de Peggy et que
+; le compteur de vaincus du tour repart a zero. Couvre aussi la fin de cours
+; sans nouveau tour (tous les eleves battus) : bonus juste avant le bilan.
+; Appele chaque frame en classe, AVANT le declenchement de la fin de mission
+; en attente (Game_Update).
+Func CourseAssistant_UpdateTurnSettlement()
+    If Not $g_bCourseAssistantTurnSettling And Not $g_bCourseAssistantPeggyPending Then
+        Return
+    EndIf
+    ; Meme condition d'accalmie que la fin de mission en attente (Game_Update).
+    If UBound($g_aStudentLossIcons) > 0 Or UBound($g_aStudentPendingDefeatBoredomClears) > 0 Or UBound($g_aPendingSequencedAttacks) > 0 Then
+        Return
+    EndIf
+
+    If $g_bCourseAssistantTurnSettling Then
+        $g_bCourseAssistantTurnSettling = False
+        CourseAssistant_FirePendingPeggy()
+        $g_iCourseAssistantTurnDefeats = 0
+        Return
+    EndIf
+
+    ; Bonus encore en attente sans avancee de tour : uniquement si le cours se
+    ; termine (le bonus tombe juste avant de quitter la classe).
+    If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE And Not MissionEnd_IsActive() Then
+        CourseAssistant_FirePendingPeggy()
     EndIf
 EndFunc
 
