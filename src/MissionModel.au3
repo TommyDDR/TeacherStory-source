@@ -571,6 +571,22 @@ Func Mission_GetCourseTypeName($iCourseType)
     Return L10n_Get("CourseType_Default")
 EndFunc
 
+; Salle de cours associee a la matiere de la mission (issue #628) :
+; Histoire-Geo -> salle 1 (index 0), Maths -> salle 2 (index 1),
+; Sciences -> salle 3 (index 2). Mapping explicite : ne pas s'appuyer sur
+; l'egalite fortuite des valeurs d'enum $COURSE_TYPE_* et des index de salle.
+Func Mission_GetCourseClassroomIndex()
+    Switch Int($g_tMission[$MISSION_COURSE_TYPE])
+        Case $COURSE_TYPE_HISTORY_GEO
+            Return 0
+        Case $COURSE_TYPE_MATHS
+            Return 1
+        Case $COURSE_TYPE_SCIENCES
+            Return 2
+    EndSwitch
+    Return 0
+EndFunc
+
 Func Mission_GetObjectiveText()
     Local $iMinGrade = Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE])
     Local $iRequired = Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT])

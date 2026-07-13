@@ -348,12 +348,19 @@ Func Scene_SetActiveScene($iSceneType)
         Case Else
             Local $bComingFromRest = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM Or $iPreviousSceneType = $SCENE_TYPE_HOME)
             Local $bNewCourse = ($bComingFromRest And Mission_HasActive())
+            ; Le cours se deroule dans la salle de sa matiere (issue #628). On
+            ; applique le layout de cette salle AVANT de repositionner les eleves :
+            ; leurs places (et celles des tables) sont calculees sur la grille de
+            ; la salle active. Hors mission active (exploration/debug), on garde la
+            ; salle courante pour que les touches pave num. 1/2/3 restent operantes.
+            Local $iCourseClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+            If Mission_HasActive() Then $iCourseClassroom = Mission_GetCourseClassroomIndex()
+            Scene_ApplySchoolLayout($g_tScene, $iCourseClassroom)
             If $bComingFromRest Then
                 Student_ResetForNewCourse()
                 Scene_RepositionExistingStudents()
                 Skills_ResetAllCooldowns()
             EndIf
-            Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
             CourseAssistant_ActivateSelectedAssistant()
             ; Presence visuelle (issue #615) : l'assistant entre par la porte
             ; et marche jusqu'a son poste.

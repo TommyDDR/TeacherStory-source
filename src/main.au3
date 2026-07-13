@@ -1566,6 +1566,19 @@ Func Game_FinalizeLoadedState()
         $g_tScene[$SCENE_PROF_X] = $fHomeProfX
         $g_tScene[$SCENE_PROF_Y] = $fHomeProfY
     Else
+        ; Save chargee directement en classe : Scene_SetActiveScene n'est pas
+        ; appele, on derive donc ici la salle depuis la matiere (issue #628).
+        ; $SCENE_ACTIVE_CLASSROOM n'est pas persiste (defaut 0 = salle 1) : sans
+        ; ce realignement, James, les eleves et l'assistant reapparaissent en
+        ; salle 1 au lieu de la salle de la matiere. On re-applique le layout de
+        ; la bonne salle puis on rafraichit tables et places (le rafraichissement
+        ; plus haut portait encore sur la salle 0).
+        If Mission_HasActive() Then
+            $g_tScene[$SCENE_ACTIVE_CLASSROOM] = Mission_GetCourseClassroomIndex()
+            Scene_ApplySchoolLayout($g_tScene, $g_tScene[$SCENE_ACTIVE_CLASSROOM])
+            Scene_InvalidateTableLayoutCache()
+            Scene_RefreshStudentSeatWorldPositions()
+        EndIf
         If Not CourseAssistant_HasActiveAssistant() And $g_iStaffRoomSelectedAssistant >= 0 Then
             CourseAssistant_ActivateSelectedAssistant()
         EndIf
