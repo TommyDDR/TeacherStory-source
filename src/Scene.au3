@@ -362,6 +362,14 @@ Func Scene_SetActiveScene($iSceneType)
 
     Scene_SyncCameraWorldBounds()
     $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
+    ; Le contexte (ecole/salle des profs/home) determine la main de skills
+    ; visible (cours vs off-class) ; sans invalidation immediate, le filet
+    ; periodique de Skills_RefreshVisibilityCache (jusqu'a 12 frames) peut ne
+    ; pas encore avoir rafraichi $g_aSkillsCachedOffClassSkills au moment ou
+    ; Render_InvalidateAllCaches() force le rebuild du bitmap HUD juste apres :
+    ; celui-ci fige alors une main perimee (icones invisibles mais restant
+    ; cliquables, le hit-test relisant l'etat a jour a chaque frame).
+    Skills_InvalidateVisibilityCache()
     Render_InvalidateAllCaches()
     If $iSceneType = $SCENE_TYPE_SCHOOL Then
         ; Le tirage de la main est differe jusqu'a la fin de la cinematique

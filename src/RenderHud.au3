@@ -1197,7 +1197,7 @@ EndFunc
 
 Func Hud_GetSkillSlotCount()
     If Scene_IsRestRoom() Then
-        Return 4
+        Return Skills_GetOffClassSlotCount()
     EndIf
 
     If Scene_IsSchool() Then

@@ -1052,6 +1052,19 @@ Func Skills_GetOffClassSlotSkillId($iSlotIndex)
     Return Int($g_aSkillsCachedOffClassSkills[$iSlotIndex])
 EndFunc
 
+; Nombre de slots off-class a parcourir pour le HUD (Hud_GetSkillSlotCount) :
+; base sur la taille reelle de la main off-class, pour qu'une action de
+; priorite basse (ex. arret maladie, conditionnee au HP) reste atteignable
+; meme derriere d'autres actions fixes deja presentes.
+Func Skills_GetOffClassSlotCount()
+    If Mission_IsCurrentSceneSickLeave() Then
+        Return 0
+    EndIf
+
+    Skills_RefreshVisibilityCache()
+    Return UBound($g_aSkillsCachedOffClassSkills)
+EndFunc
+
 Func Skills_GetSchoolVisibleSkillCount()
     Skills_RefreshVisibilityCache()
     Local $iCount = UBound($g_aSkillsCachedSchoolVisible)
@@ -1192,10 +1205,12 @@ Func Skills_RefreshVisibilityCache()
     Else
         Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_FIXED_EVERY_TURN, $SKILL_SLOT_GROUP_OFFCLASS_SKILLS, $g_aSkillsCachedOffClassSkills, True)
         ; Hub post-mission (maison, mission validee) : « corriger des exercices »
-        ; n'a plus de cours precedent a noter ; on ne laisse que repos + partage
-        ; (canape + ordinateur).
+        ; n'a plus de cours precedent a noter, et l'arret maladie n'a plus de
+        ; cours a remplacer ; on ne laisse que repos + partage (canape +
+        ; ordinateur).
         If Not Mission_HasActive() Then
             Skills_RemoveOffClassSkillsByLogicKey("offclass_correct_copies")
+            Skills_RemoveOffClassSkillsByLogicKey("offclass_sick_leave")
         EndIf
     EndIf
 
@@ -1259,6 +1274,10 @@ Func Skills_BuildVisibilityCacheKey()
     $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
     $sKey &= Int(Scene_GetProfItemCount(0)) & ":" & Int(Scene_GetProfItemCount(1)) & ":" & Int(Scene_GetProfItemCount(2)) & "|"
     $sKey &= Int(Skills_GetFavoriteStudentIndex()) & ":" & Int(Skills_GetFavoriteGrantedSkillId()) & "|"
+    ; HP de James : necessaire au condition_key "hp_below_half" (arret maladie),
+    ; sinon le filet periodique (cf. Skills_RefreshVisibilityCache) ne detecterait
+    ; jamais le franchissement du seuil puisque la cle resterait inchangee.
+    $sKey &= Int($g_tScene[$SCENE_PROF_HP]) & ":" & Int($g_tScene[$SCENE_PROF_HP_MAX]) & "|"
     $sKey &= StringLower($g_sSkillsActiveEventTrigger) & ":" & Int($g_iSkillsActiveEventTurnsRemaining) & ":" & Int($g_iSkillsActiveEventStudent) & "|"
     For $i = 0 To UBound($g_aSkillRuntime) - 1
         $sKey &= Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_ID]) & ":" & Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN]) & ","
@@ -1849,6 +1868,8 @@ Func Skills_IsAvailabilityConditionMet($sConditionKey, $iSkillId = -1)
             Return (Scene_GetProfItemCount(0) <= 0 Or Scene_GetProfItemCount(1) <= 0 Or Scene_GetProfItemCount(2) <= 0)
         Case "has_favorite"
             Return Skills_HasFavoriteStudent()
+        Case "hp_below_half"
+            Return (Int($g_tScene[$SCENE_PROF_HP]) * 2 < Int($g_tScene[$SCENE_PROF_HP_MAX]))
     EndSwitch
 
     Return False
