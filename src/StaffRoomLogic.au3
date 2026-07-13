@@ -101,7 +101,11 @@ Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
         $g_aStaffRoomAssistantSlots[$i] = $aPool[$i]
     Next
 
-    $g_iStaffRoomSelectedAssistant = -1
+    ; Le choix d'assistant n'est PAS remis a -1 ici : il l'est a la sortie d'un
+    ; cours (Scene_SetActiveScene). Ainsi un assistant invoque en inter-cours
+    ; puis « perdu » par une fin de mission via corriger les copies (transition
+    ; offclass -> hub, sans cours joue) est reporte au 1er cours de la mission
+    ; suivante (US #624).
     Render_InvalidateAllCaches()
     If $bShowFeedback Then
         Teacher_ShowFloatingText("ASSISTANTS", $COLOR_FLOAT_BLUE)

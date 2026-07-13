@@ -294,6 +294,14 @@ Func Scene_SetActiveScene($iSceneType)
             EndIf
             Scene_ResetForeignAssistant()
             CourseAssistant_ResetRuntime()
+            ; Sortie de cours : l'assistant invoque a ete consomme par le cours
+            ; joue, on solde l'invocation. Une transition offclass -> offclass
+            ; (fin de mission via « corriger les copies » -> hub post-mission) la
+            ; PRESERVE, pour reporter l'assistant au 1er cours de la mission
+            ; suivante (US #624).
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
+                $g_iStaffRoomSelectedAssistant = -1
+            EndIf
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
             Student_CaptureBeatenLastCourse()
             If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
@@ -301,9 +309,10 @@ Func Scene_SetActiveScene($iSceneType)
             Else
                 StaffRoom_EnsureChronoStarted()
             EndIf
-            ; Toute transition vers le repos = nouveau tirage du pool d'assistants
-            ; (qui remet aussi le choix a -1). Le chargement d'une partie deja en
-            ; repos passe par Game_FinalizeLoadedState et ne re-tire pas.
+            ; Transition vers le repos = nouveau tirage du pool d'assistants. Le
+            ; choix d'assistant, lui, n'est solde qu'a la sortie d'un cours
+            ; (ci-dessus). Le chargement d'une partie deja en repos passe par
+            ; Game_FinalizeLoadedState et ne re-tire pas.
             StaffRoom_RollAssistantOffers(False)
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
@@ -313,6 +322,14 @@ Func Scene_SetActiveScene($iSceneType)
             EndIf
             Scene_ResetForeignAssistant()
             CourseAssistant_ResetRuntime()
+            ; Sortie de cours : l'assistant invoque a ete consomme par le cours
+            ; joue, on solde l'invocation. Une transition offclass -> offclass
+            ; (fin de mission via « corriger les copies » -> hub post-mission) la
+            ; PRESERVE, pour reporter l'assistant au 1er cours de la mission
+            ; suivante (US #624).
+            If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
+                $g_iStaffRoomSelectedAssistant = -1
+            EndIf
             $g_iSchoolTurnElapsedBeforeStaffRoom = $g_tScene[$SCENE_TURN_ELAPSED]
             Student_CaptureBeatenLastCourse()
             If $iPreviousSceneType = $SCENE_TYPE_SCHOOL Then
@@ -320,7 +337,8 @@ Func Scene_SetActiveScene($iSceneType)
             Else
                 StaffRoom_EnsureChronoStarted()
             EndIf
-            ; Idem cote home : nouveau passage au repos = nouveau tirage + choix a -1.
+            ; Idem cote home : nouveau passage au repos = nouveau tirage. Le choix
+            ; d'assistant n'est solde qu'a la sortie d'un cours (ci-dessus).
             StaffRoom_RollAssistantOffers(False)
             ; Le menu de deco (et son nuancier) doit etre referme a l'arrivee dans
             ; la home, meme s'il etait ouvert avant le depart en cours (issue #371).

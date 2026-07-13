@@ -2794,6 +2794,10 @@ Func Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
         Case "offclass_sick_leave"
             Return Teacher_StartSickLeaveAction()
         Case "offclass_change_assistants"
+            ; Re-tirer les offres = re-choisir : on solde le choix courant (le
+            ; reset n'est plus porte par StaffRoom_RollAssistantOffers depuis le
+            ; report d'assistant en fin de mission, US #624).
+            $g_iStaffRoomSelectedAssistant = -1
             Return StaffRoom_RollAssistantOffers()
         Case "offclass_choose_assistants"
             Return Skills_HandleChooseAssistantAction()
