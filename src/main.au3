@@ -1402,6 +1402,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TeacherLogic.au3"
 #include "CourseAssistant.au3"
 #include "CourseAssistantVisual.au3"
+#include "CorridorProf.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
@@ -4097,6 +4098,7 @@ Func Game_Update()
         Bus_Update()
         StudentWalk_Update()
         AssistVisual_Update()
+        CorridorProf_Update()
         Student_UpdateLossIcons()
         Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
@@ -4516,6 +4518,9 @@ Func Render_DrawScene()
         ; Bus d'ambiance dans la rue (issue #309) : dessine par-dessus le decor
         ; exterieur fige (donc devant l'abri), avant les entites de la classe.
         Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Prof d'ambiance dans le couloir (issue #626) : figurant d'arriere-plan,
+        ; dessine apres le decor du couloir et avant les entites de la classe.
+        CorridorProf_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_Begin($PERF_SECTION_CLASSROOM)
         Render_DrawDepthSortedClassroom()
         Perf_End($PERF_SECTION_CLASSROOM)
