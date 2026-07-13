@@ -190,6 +190,15 @@ Func Render_EnsureHudCache()
     ; NB : le survol (hover) ne fait PAS partie de la garde ni de la cle — son glow
     ; est dessine en overlay (Render_DrawHudHoverGlowOverlay), donc bouger la souris
     ; sur le HUD ne reconstruit plus le bitmap cache.
+    ; $g_iTeacherSpecialAnim ne suffit pas a lui seul a detecter un changement du
+    ; verrouillage HUD : Hud_AreInteractionsLocked() depend aussi de
+    ; TeacherCutscene_IsActive() (cinematiques generiques comme l'appel
+    ; telephonique d'invocation d'un assistant, issue #547), de la phase d'action,
+    ; de la roulette de competences, etc. Sans ce suivi, une cinematique qui ne
+    ; touche jamais $g_iTeacherSpecialAnim peut se terminer sans qu'aucun scalaire
+    ; de la garde ne change : le cache reste alors fige sur son rendu grise
+    ; (issue #620).
+    Local $iInteractionsLocked = Int(Hud_AreInteractionsLocked())
     If $g_iHudScalarHP = Int($g_tScene[$SCENE_PROF_HP]) And _
             $g_iHudScalarTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED]) And _
             $g_iHudScalarHandSize = Int(Skills_GetCurrentHandSize()) And _
@@ -197,7 +206,8 @@ Func Render_EnsureHudCache()
             $g_iHudScalarSelectedType = $g_iHudSelectedType And _
             $g_iHudScalarSelectedIndex = $g_iHudSelectedIndex And _
             $g_iHudScalarTeacherAnim = $g_iTeacherSpecialAnim And _
-            $g_iHudScalarItemPack = $iItemPack Then
+            $g_iHudScalarItemPack = $iItemPack And _
+            $g_iHudScalarInteractionsLocked = $iInteractionsLocked Then
         ; Garde 2 — valeurs interpolées animées : rebuild léger sans reconstruire la clé
         Local $iHp100 = Int($g_fHudDisplayedHp * 100)
         Local $iTurn100 = Int($g_fHudDisplayedTurnElapsed * 100)
@@ -220,6 +230,7 @@ Func Render_EnsureHudCache()
     $g_iHudScalarSelectedIndex = $g_iHudSelectedIndex
     $g_iHudScalarTeacherAnim = $g_iTeacherSpecialAnim
     $g_iHudScalarItemPack = $iItemPack
+    $g_iHudScalarInteractionsLocked = $iInteractionsLocked
     $g_iHudAnimHp100 = Int($g_fHudDisplayedHp * 100)
     $g_iHudAnimTurn100 = Int($g_fHudDisplayedTurnElapsed * 100)
     If $sHudKey = $g_sHudCacheKey Then

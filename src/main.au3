@@ -1133,6 +1133,7 @@ Global $g_iHudScalarSelectedType = -999
 Global $g_iHudScalarSelectedIndex = -999
 Global $g_iHudScalarTeacherAnim = -999
 Global $g_iHudScalarItemPack = -999
+Global $g_iHudScalarInteractionsLocked = -999
 ; Garde animée séparée (valeurs interpolées — rebuild cache sans reconstruire la clé)
 Global $g_iHudAnimHp100 = -999
 Global $g_iHudAnimTurn100 = -999
