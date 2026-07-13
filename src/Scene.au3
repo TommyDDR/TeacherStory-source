@@ -925,7 +925,7 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    If Scene_HandleStaffRoomFileClick($iMouseX, $iMouseY) Then
+    If Scene_HandleStaffRoomDecorClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 

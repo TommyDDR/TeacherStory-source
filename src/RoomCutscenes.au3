@@ -821,8 +821,6 @@ EndFunc
 ; la bulle ancree sur sa tete pendant $iMs puis l'efface : pas de WAIT separe, fin
 ; immediate de la cutscene. $iMs <= 0 => duree auto calculee sur le nombre de mots
 ; (TeacherCutscene_SayDurationMs). Ignoree si une cutscene tourne deja.
-Global Const $STAFF_ROOM_FILE_SAY_MS = 1500
-
 Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
     If TeacherCutscene_IsActive() Then
         Return False
@@ -845,10 +843,24 @@ Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
     Return True
 EndFunc
 
-; Wrapper salle des profs (issue #477) : duree fixe $STAFF_ROOM_FILE_SAY_MS quelle
-; que soit la longueur de la replique (FileDescN / FileYellowDesc, textes courts).
-Func StaffRoom_StartFileSay($sSayKey)
-    Return Room_StartDecorSay($sSayKey, $STAFF_ROOM_FILE_SAY_MS)
+; Clic sur le tableau de liege (issue #618) : James se rend devant le panneau
+; (mini-cutscene MOVE_NODE vers le node RANKING) et se tourne vers le mur pour le
+; consulter (STAND_BACK). Pas de replique : le futur ecran de classement s'ouvrira
+; a partir de la. Ignoree si une cutscene tourne deja.
+Func StaffRoom_StartRankingBoardWalk()
+    If TeacherCutscene_IsActive() Then
+        Return False
+    EndIf
+
+    Local $aSteps[3][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_RANKING, 0, 0, 0], _
+            [$TCS_FACE, 1, 1, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    ; Bip de retour au clic sur un item interactif (issue #603).
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    TeacherCutscene_Start($aSteps)
+    Return True
 EndFunc
 
 ; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
