@@ -1234,6 +1234,16 @@ Func Scene_AdjustTurnElapsed($iDelta)
                 Scene_ProcessTurnAdvance($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
                 Skills_OnTurnAdvance($iTurnDelta)
                 CourseAssistant_OnTurnAdvance($iTurnDelta)
+                ; Un effet de fin/debut de tour (bombe, DoT...) applique dans
+                ; Scene_ProcessTurnAdvance a pu mettre le dernier eleve a 0 PV :
+                ; re-verifier la fin de cours tout de suite pour ne pas la detecter
+                ; seulement au tour suivant (issue #630). Le timeout est deja gere
+                ; en amont (retour anticipe avant l'increment), d'ou Willadd = 0.
+                If Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() _
+                        And $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE Then
+                    Local $iPostCause = Mission_ResolveEndOfCourse(0)
+                    If $iPostCause <> $MISSION_END_CAUSE_NONE Then $g_iMissionPendingEndCause = $iPostCause
+                EndIf
             EndIf
         If $iTurnDelta > 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
             $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] -= $iTurnDelta
