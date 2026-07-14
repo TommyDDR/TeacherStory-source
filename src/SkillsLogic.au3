@@ -26,6 +26,10 @@ Global $g_iSkillsActiveEventTurnsRemaining = 0
 Global $g_iSkillsActiveEventStudent = -1
 Global $g_iSkillsLastTeacherDamageStudent = -1
 Global $g_iSkillsLastTeacherDamageAmount = 0
+; Depart echelonne du skill Meneur (issue #632) : fenetre (ms) sur laquelle les
+; eleves partent ~en meme temps ; chaque eleve tire un delai aleatoire dans
+; [0, cette valeur] avant de quitter sa place, pour un aspect moins robotise.
+Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
 Global $g_sSkillsVisibilityCacheKey = ""
 ; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
 ; debloques)) a chaque appel. Le hit-test du HUD et le rendu appellent
@@ -3379,20 +3383,26 @@ Func Skills_HandleLeaderAction($iSourceSkillId = -1)
         Return False
     EndIf
 
-    Local $aColumnOrder[$iMaxCol + 1]
-    For $i = 0 To $iMaxCol
-        $aColumnOrder[$i] = $i
+    ; Compactage vers l'avant (issue #632). On traite les rangs des eleves du
+    ; FOND vers le tableau : chaque eleve vise la place libre la plus avancee
+    ; possible (scan du 1er rang vers l'arriere, arret a son propre rang). Les
+    ; places retenues sont reservees dans une occupation locale pour que les
+    ; eleves suivants les voient prises, mais le deplacement reel est DIFFERE :
+    ; l'eleve reste assis a sa place jusqu'a l'expiration de son delai aleatoire
+    ; (depart ~simultane sur une fenetre de 500 ms, sans se lever avant). Des
+    ; qu'un eleve ne peut pas avancer on s'arrete : traiter du fond garantit
+    ; qu'aucun eleve plus avance ne le pourra (les rangs devant sont tous pleins).
+    Local $aOccupied[UBound($g_aTables)]
+    For $i = 0 To UBound($g_aTables) - 1
+        $aOccupied[$i] = (Int($g_aTables[$i][$TABLE_OCCUPANT]) >= 0)
     Next
 
-    Local $bMoved = False
-    For $iCol = 0 To UBound($aColumnOrder) - 1
-        For $iRow = 1 To $iMaxRow
-            Local $iTargetTable = Scene_FindTableIndex($iRow - 1, $iCol)
+    Local $iMoveCount = 0
+    Local $bStop = False
+    For $iRow = $iMaxRow To 1 Step -1
+        For $iCol = 0 To $iMaxCol
             Local $iSourceTable = Scene_FindTableIndex($iRow, $iCol)
-            If $iTargetTable < 0 Or $iSourceTable < 0 Then
-                ContinueLoop
-            EndIf
-            If Int($g_aTables[$iTargetTable][$TABLE_OCCUPANT]) >= 0 Then
+            If $iSourceTable < 0 Then
                 ContinueLoop
             EndIf
 
@@ -3404,16 +3414,56 @@ Func Skills_HandleLeaderAction($iSourceSkillId = -1)
                 ContinueLoop
             EndIf
 
-            If Scene_MoveStudentToTable($iStudent, $iTargetTable) Then
-                $bMoved = True
+            Local $iTargetTable = Skills_FindFrontmostFreeSeat($iRow, $iCol, $iMaxCol, $aOccupied)
+            If $iTargetTable < 0 Then
+                $bStop = True
+                ExitLoop
             EndIf
+
+            $aOccupied[$iTargetTable] = True
+            StudentMove_EnqueueDelayed($iStudent, $iTargetTable, Random(0, $SKILLS_LEADER_WALK_STAGGER_MS, 1))
+            $iMoveCount += 1
         Next
+        If $bStop Then
+            ExitLoop
+        EndIf
     Next
 
-    If Not $bMoved Then
+    If $iMoveCount = 0 Then
         $g_sSkillsLastError = "Aucun eleve a avancer."
+        Return False
     EndIf
-    Return $bMoved
+    Return True
+EndFunc
+
+; Place libre la plus proche du tableau devant un eleve assis en
+; ($iCurrentRow, $iCurrentCol). Balaye les rangs du 1er (0) jusqu'a celui juste
+; devant l'eleve ; sur le premier rang offrant une place, retient la colonne la
+; plus proche de l'eleve. $aOccupied (par table) reflete les places deja prises
+; ou reservees. Retourne l'index de table, ou -1 si rien devant.
+Func Skills_FindFrontmostFreeSeat($iCurrentRow, $iCurrentCol, $iMaxCol, ByRef $aOccupied)
+    For $iRow = 0 To $iCurrentRow - 1
+        Local $iBestTable = -1
+        Local $iBestDist = 0
+        For $iCol = 0 To $iMaxCol
+            Local $iTable = Scene_FindTableIndex($iRow, $iCol)
+            If $iTable < 0 Then
+                ContinueLoop
+            EndIf
+            If $aOccupied[$iTable] Then
+                ContinueLoop
+            EndIf
+            Local $iDist = Abs($iCol - $iCurrentCol)
+            If $iBestTable < 0 Or $iDist < $iBestDist Then
+                $iBestTable = $iTable
+                $iBestDist = $iDist
+            EndIf
+        Next
+        If $iBestTable >= 0 Then
+            Return $iBestTable
+        EndIf
+    Next
+    Return -1
 EndFunc
 
 Func Skills_HandleLoudLectureFocusAction($iTargetStudent)

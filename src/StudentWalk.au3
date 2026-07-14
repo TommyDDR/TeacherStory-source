@@ -70,6 +70,19 @@ Global Const $SWALK_POINTS_BASE = 4
 Global Const $SWALK_MAX = $SWALK_POINTS_BASE + ($STUDENT_WALK_MAX_POINTS * 2)
 Global $g_aStudentWalkers[0][$SWALK_MAX]
 
+; File de deplacements differes (depart echelonne du skill Meneur, issue #632).
+; L'eleve reste ASSIS a sa place d'origine (logique inchangee) jusqu'a ce que son
+; delai aleatoire expire ; on applique alors Scene_MoveStudentToTable (bascule
+; d'occupant + marche animee). Les places cibles sont toujours des sieges
+; initialement vides et les sources des sieges occupes (ensembles disjoints) :
+; differer chaque deplacement independamment ne cree donc aucun conflit.
+Global Enum _
+    $SMOVE_STUDENT = 0, _
+    $SMOVE_TABLE, _
+    $SMOVE_DELAY, _
+    $SMOVE_MAX
+Global $g_aStudentPendingMoves[0][$SMOVE_MAX]
+
 Func StudentWalk_FindWalkerIndex($iStudent)
     For $i = 0 To UBound($g_aStudentWalkers) - 1
         If Int($g_aStudentWalkers[$i][$SWALK_STUDENT]) = $iStudent Then
@@ -81,6 +94,54 @@ EndFunc
 
 Func StudentWalk_IsWalking($iStudent)
     Return StudentWalk_FindWalkerIndex($iStudent) >= 0
+EndFunc
+
+; Programme un deplacement differe : l'eleve rejoindra $iTargetTable dans
+; $fDelayMs (il reste assis a sa place actuelle d'ici la). Issue #632.
+Func StudentMove_EnqueueDelayed($iStudent, $iTargetTable, $fDelayMs)
+    Local $iIdx = UBound($g_aStudentPendingMoves)
+    ReDim $g_aStudentPendingMoves[$iIdx + 1][$SMOVE_MAX]
+    $g_aStudentPendingMoves[$iIdx][$SMOVE_STUDENT] = $iStudent
+    $g_aStudentPendingMoves[$iIdx][$SMOVE_TABLE] = $iTargetTable
+    $g_aStudentPendingMoves[$iIdx][$SMOVE_DELAY] = $fDelayMs
+EndFunc
+
+Func StudentMove_RemovePending($iIdx)
+    Local $iLast = UBound($g_aStudentPendingMoves) - 1
+    If $iIdx < 0 Or $iIdx > $iLast Then
+        Return
+    EndIf
+    If $iIdx < $iLast Then
+        For $i = 0 To $SMOVE_MAX - 1
+            $g_aStudentPendingMoves[$iIdx][$i] = $g_aStudentPendingMoves[$iLast][$i]
+        Next
+    EndIf
+    ReDim $g_aStudentPendingMoves[$iLast][$SMOVE_MAX]
+EndFunc
+
+; Decompte les delais ; declenche le deplacement reel (bascule d'occupant +
+; marche animee) des qu'un delai est ecoule. Appele chaque frame en classe.
+Func StudentMove_UpdatePending($fDeltaMs)
+    Local $i = 0
+    While $i < UBound($g_aStudentPendingMoves)
+        Local $fDelay = Number($g_aStudentPendingMoves[$i][$SMOVE_DELAY]) - $fDeltaMs
+        If $fDelay <= 0 Then
+            Scene_MoveStudentToTable(Int($g_aStudentPendingMoves[$i][$SMOVE_STUDENT]), Int($g_aStudentPendingMoves[$i][$SMOVE_TABLE]))
+            StudentMove_RemovePending($i)
+        Else
+            $g_aStudentPendingMoves[$i][$SMOVE_DELAY] = $fDelay
+            $i += 1
+        EndIf
+    WEnd
+EndFunc
+
+; Applique instantanement tous les deplacements differes restants (avant
+; sauvegarde / changement de scene) : l'etat logique doit etre commite.
+Func StudentMove_ApplyAllPending()
+    For $i = 0 To UBound($g_aStudentPendingMoves) - 1
+        Scene_MoveStudentToTable(Int($g_aStudentPendingMoves[$i][$SMOVE_STUDENT]), Int($g_aStudentPendingMoves[$i][$SMOVE_TABLE]))
+    Next
+    ReDim $g_aStudentPendingMoves[0][$SMOVE_MAX]
 EndFunc
 
 ; True quand l'eleve marche vers la droite : son sprite est alors flippe
@@ -417,10 +478,10 @@ Func StudentWalk_RemoveWalker($iWalker)
     ReDim $g_aStudentWalkers[$iLast][$SWALK_MAX]
 EndFunc
 
-; Avance tous les marcheurs ; appele chaque frame en classe. Meme clamp de
-; delta que Teacher_MoveTowardTarget.
+; Avance tous les marcheurs et decompte les deplacements differes ; appele
+; chaque frame en classe. Meme clamp de delta que Teacher_MoveTowardTarget.
 Func StudentWalk_Update()
-    If UBound($g_aStudentWalkers) = 0 Then
+    If UBound($g_aStudentWalkers) = 0 And UBound($g_aStudentPendingMoves) = 0 Then
         Return
     EndIf
 
@@ -430,8 +491,12 @@ Func StudentWalk_Update()
     ElseIf $fDeltaSeconds > 0.05 Then
         $fDeltaSeconds = 0.05
     EndIf
-    Local $fStep = $STUDENT_MOVE_SPEED * $fDeltaSeconds
 
+    ; Deplacements differes d'abord : un depart declenche ce frame est ensuite
+    ; avance comme les autres marcheurs.
+    StudentMove_UpdatePending($fDeltaSeconds * 1000)
+
+    Local $fStep = $STUDENT_MOVE_SPEED * $fDeltaSeconds
     Local $i = 0
     While $i < UBound($g_aStudentWalkers)
         If StudentWalk_AdvanceWalker($i, $fStep) Then
@@ -446,6 +511,9 @@ EndFunc
 ; logique). Appele avant sauvegarde et au changement de scene : l'etat
 ; visuel doit refleter l'etat logique (le save stocke STUDENT_SEATED).
 Func StudentWalk_FinishAll()
+    ; Commit d'abord les deplacements differes non encore declenches (issue
+    ; #632) : ils creent leurs marcheurs, tous assis juste apres.
+    StudentMove_ApplyAllPending()
     For $i = 0 To UBound($g_aStudentWalkers) - 1
         StudentWalk_SeatStudent(Int($g_aStudentWalkers[$i][$SWALK_STUDENT]))
     Next
