@@ -228,6 +228,27 @@ Func CourseAssistant_BeginTeacherAction()
     $g_bTeacherTwinoidDamageActionUsed = False
 EndFunc
 
+; Bonus de degats Twinoide de l'action courante (+2 sur la 1ere action servie,
+; +1 ensuite ; 0 si aucun twinoide arme). Capture a l'enfilage d'une attaque
+; multi-cibles sequencee pour le rejouer sur les cibles differees (#636).
+Func CourseAssistant_GetActiveTwinoidBonus()
+    If Not $g_bTeacherTwinoidDamageActionActive Then
+        Return 0
+    EndIf
+    Return ($g_iTeacherTwinoidUsedActions = 0 ? 2 : 1)
+EndFunc
+
+; Arme/desarme le bonus Twinoide capture le temps de resoudre une cible
+; sequencee, hors de la fenetre synchrone de l'action (#636). Consomme par
+; CourseAssistant_ModifyDirectDamageToStudent.
+Func CourseAssistant_BeginSequencedTwinoid($iBonus)
+    $g_iTeacherTwinoidSequencedBonus = Int($iBonus)
+EndFunc
+
+Func CourseAssistant_EndSequencedTwinoid()
+    $g_iTeacherTwinoidSequencedBonus = 0
+EndFunc
+
 ; $bActionApplied conserve pour les appelants (SkillsLogic) ; depuis le passage
 ; des effets Peggy/Nuke au comptage par tour (issue #615), seule la logique du
 ; twinoide vit encore ici ($g_bTeacherTwinoidDamageActionUsed n'est arme que si
@@ -344,6 +365,12 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
             $g_bTeacherTwinoidDamageActionUsed = True
             Teacher_ShowFloatingText("TWINOIDE +" & $iTwinoidBonus, $COLOR_FLOAT_YELLOW)
         EndIf
+    ElseIf $g_iTeacherTwinoidSequencedBonus > 0 Then
+        ; Cible d'une attaque multi-cibles resolue en differe (#636) : le bonus
+        ; Twinoide de l'action a ete capture a l'enfilage et est reapplique ici,
+        ; hors de la fenetre synchrone. Meme annonce faite une fois sur la 1ere
+        ; cible : on ne repete pas le texte flottant.
+        $iDamage += $g_iTeacherTwinoidSequencedBonus
     EndIf
 
     If Not CourseAssistant_HasActiveAssistant() Then

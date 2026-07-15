@@ -1029,11 +1029,14 @@ Global $g_aStudentGradeFloats[0][5]
 ; indexe comme $g_aStudents. 1 s plein puis fondu de 500 ms vers transparent.
 Global $g_aStudentGradeFlashMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
-; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, delaiMsRestant].
+; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, delaiMsRestant, bonusTwinoide].
 ; La cible est appliquee immediatement, les autres eleves sont enfiles avec un delai
 ; croissant et resolus un par un par Skills_UpdatePendingSequencedAttacks (l'etat -
 ; ennui/betise/XP - s'applique donc progressivement, sur plusieurs frames).
-Global $g_aPendingSequencedAttacks[0][3]
+; bonusTwinoide (#636) : le bonus de degats Twinoide de l'action est capture a
+; l'enfilage et reapplique a la resolution differee, pour qu'il touche toutes les
+; cibles de l'action et pas seulement la premiere (fenetre synchrone).
+Global $g_aPendingSequencedAttacks[0][4]
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][13]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
@@ -1227,6 +1230,10 @@ Global $g_bTeacherTwinoidDamageActionUsed = False
 ; twinoid_upgrade : nombre d'actions damageantes deja servies par le twinoide
 ; arme courant (0 = premiere -> +2 ; ensuite -> +1). Runtime, non persiste.
 Global $g_iTeacherTwinoidUsedActions = 0
+; Bonus Twinoide capture pour une attaque multi-cibles resolue en differe (#636) :
+; arme le temps de rejouer une cible sequencee, hors de la fenetre synchrone de
+; l'action ($g_bTeacherTwinoidDamageActionActive est alors deja retombe). 0 = aucun.
+Global $g_iTeacherTwinoidSequencedBonus = 0
 Global $g_bTeacherSickLeaveAction = False
 Global $g_aHudGrayAssets[$ASSET_MAX]
 ; Cache des icones de skills floutees pour l'animation de roulette (issue #325).
