@@ -16,6 +16,21 @@ Func Student_GetActiveCount()
     Return $iCount
 EndFunc
 
+; Texte flottant ancré au-dessus de la tête de l'élève $iStudent (même repère que
+; le popup d'attaque : centre horizontal du composite, sommet du composite - 4).
+; Délègue au sème générique Teacher_SpawnFloatingTextAt (coords écran).
+Func Student_ShowFloatingText($iStudent, $sText, $iRgb, $iOutlineRgb = -1)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
+    Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
+    Teacher_SpawnFloatingTextAt($iAnchorX, $iAnchorY, $sText, $iRgb, $iOutlineRgb)
+EndFunc
+
 Func Student_TryTriggerSkillEvent($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False

@@ -2718,7 +2718,7 @@ Func Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
     Local $iCritChance = $TEACHER_BASE_CRIT_CHANCE + SkillChoice_GetPassiveTotal("crit_chance_up")
     If $iModifiedDamage > 0 And $iCritChance > 0 And Random(1, 100, 1) <= $iCritChance Then
         $iModifiedDamage *= 2
-        Teacher_ShowFloatingText(L10n_Get("Critic"), $TEACHER_CRIT_TEXT_COLOR, $TEACHER_CRIT_OUTLINE_COLOR)
+        Student_ShowFloatingText($iStudent, L10n_Get("Critic"), $TEACHER_CRIT_TEXT_COLOR, $TEACHER_CRIT_OUTLINE_COLOR)
     EndIf
 
     Return $iModifiedDamage

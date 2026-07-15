@@ -1070,11 +1070,11 @@ Global Const $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR = 0xFFFFA44D
 ; absorption par l'assistant étranger).
 Global Const $TEACHER_RESIST_TEXT_COLOR = 0xFFE9E9E9
 Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
-; Texte flottant "Dégâts X2 !!" (clé [Critic]) affiché sur un coup critique de
-; James : style bordé comme "Résiste", aux couleurs Twinoide (remplissage clair,
-; contour = même teinte en plus foncé pour rester lisible).
-Global Const $TEACHER_CRIT_TEXT_COLOR = $COLOR_FLOAT_YELLOW
-Global Const $TEACHER_CRIT_OUTLINE_COLOR = 0xFF736C4B
+; Texte flottant "Dégâts X2 !!" (clé [Critic]) affiché au-dessus de l'élève qui
+; subit un coup critique de James : style bordé comme "Résiste", teinte cyan
+; (remplissage clair, contour = même teinte en plus foncé pour rester lisible).
+Global Const $TEACHER_CRIT_TEXT_COLOR = 0xFF49ACC2
+Global Const $TEACHER_CRIT_OUTLINE_COLOR = 0xFF399CB2
 ; Texte flottant "-X" affiché sur l'assistant étranger : HP qu'il a perdus en
 ; absorbant des dégâts à la place de James.
 Global Const $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR = 0xFFFDA169
