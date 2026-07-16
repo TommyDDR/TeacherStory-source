@@ -1,7 +1,7 @@
 #include-once
 
-Global Const $GO_TO_BED_FADE_MS = 800
-Global Const $GO_TO_BED_FADE_COLOR = 0x2B1E41
+Global Const $FADE_MS = 800
+Global Const $FADE_COLOR = 0x2B1E41
 
 Global $g_bRoomCutsceneCameraActive = False
 Global $g_iRoomCutsceneCameraTargetX = 0
@@ -528,7 +528,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $TEACHER_GO_TO_CLASS_FADE_OUT_MS, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
@@ -590,7 +590,7 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_WAIT, $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
             [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_DORT_2, 17, -9, 0, 0], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
@@ -637,7 +637,7 @@ EndFunc
 ; mission. Appelée directement en fin de cinématique, ou après la fermeture du
 ; choix de skill (level-up) le cas échéant.
 Func Home_FinalizeNewMission()
-    TeacherCutscene_ForceSceneFadeOverlay(0, $GO_TO_BED_FADE_COLOR)
+    TeacherCutscene_ForceSceneFadeOverlay(0, $FADE_COLOR)
     Mission_GenerateDefaultOffers()
     Save_SaveMissionOffers()
     Render_InvalidateAllCaches()
@@ -685,7 +685,7 @@ Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
             [$TCS_WAIT, $SICK_LEAVE_PIJ_1_MS, 0, 0, 0, 0], _
             [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_2, 0, 0, 0, 0], _
             [$TCS_WAIT, $SICK_LEAVE_PIJ_2_HOLD_MS, 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $GO_TO_BED_FADE_MS, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
@@ -1042,7 +1042,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_Y] = $iJamesCorridorStartY
     Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
     $g_tScene[$SCENE_PROF_FRAME] = 0
-    TeacherCutscene_ForceSceneFadeOverlay(1.0, $GO_TO_BED_FADE_COLOR)
+    TeacherCutscene_ForceSceneFadeOverlay(1.0, $FADE_COLOR)
 
     ; Arrivee de l'assistant de cours (issue #615) : peu apres James, la porte
     ; se rouvre (sfx), l'assistant apparait en fondu cote classe, la porte se
@@ -1053,7 +1053,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $aSteps[33][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $GO_TO_BED_FADE_COLOR, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $FADE_COLOR, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_TIE, 0, 0, 1, 0], _
@@ -1126,4 +1126,176 @@ Func School_OnArrivalCutsceneEnd()
     ; roulette dans la foulee (issue #325).
     Skills_EndArrivalRollDefer()
     Skills_RollTurnHand()
+EndFunc
+
+; ============================================================================
+; Cinematique de fin de cours (issue #638) : la cloche sonne, James libere la
+; classe, les eleves sortent en courant par la porte, James range son cours et
+; repart dans le couloir, puis le bilan s'affiche (callback de fin).
+; Deux variantes selon la cause de fin : sablier epuise (VICTORY_TIMEOUT,
+; teintes rouges, splash [TimeOut], repliques m_endGameLose) ou victoire
+; parfaite (VICTORY_PERFECT, teintes jaunes, splash [Win], repliques
+; m_endGameWin). Le craquage nerveux (GAMEOVER) garde sa propre cinematique
+; (CrisisCutscene) et ne passe pas par ici.
+; ============================================================================
+
+; Splash type [Fight] : texte / contour selon la variante.
+Global Const $COURSE_END_SPLASH_TIMEOUT_COLOR = 0xFFF1365B
+Global Const $COURSE_END_SPLASH_TIMEOUT_OUTLINE_COLOR = 0xFF4B0A15
+Global Const $COURSE_END_SPLASH_WIN_COLOR = 0xFFFFD515
+Global Const $COURSE_END_SPLASH_WIN_OUTLINE_COLOR = 0xFF665600
+
+; Voile colore sur toute la zone de jeu (HUD non affecte : calque UNDER_HUD) :
+; couleur selon la variante, opacite fixe (equivalent du canal alpha 0x20 de
+; l'US) et fondu de disparition des le depart.
+Global Const $COURSE_END_VEIL_TIMEOUT_COLOR = 0xFF0000
+Global Const $COURSE_END_VEIL_WIN_COLOR = 0xFFFF00
+Global Const $COURSE_END_VEIL_ALPHA_PCT = 30    ; ~ 0x20/255
+Global Const $COURSE_END_VEIL_FADE_MS = 2000
+
+; « Driiiing !!! » au-dessus de la porte (style [Resist] : texte + contour) :
+; couleurs fixes quelle que soit la variante, montee de 4 px en fondu sur 2 s.
+Global Const $COURSE_END_RING_TEXT_COLOR = 0xFFFFD515
+Global Const $COURSE_END_RING_OUTLINE_COLOR = 0xFF665600
+Global Const $COURSE_END_RING_RISE_PX = 4
+Global Const $COURSE_END_RING_LIFE_MS = 2000
+Global Const $COURSE_END_RING_OFFSET_Y = -10     ; au-dessus du haut de la porte
+
+; Sortie des eleves : tremblement vertical de l'ecran arme large puis coupe
+; explicitement des que la classe est vide (duree reelle inconnue a l'avance),
+; et garde-fou sur l'attente si un eleve n'atteignait jamais la porte.
+Global Const $COURSE_END_SHAKE_DELTA_Y = 2
+Global Const $COURSE_END_SHAKE_MAX_MS = 60000
+Global Const $COURSE_END_EXIT_TIMEOUT_MS = 30000
+
+Global $g_bCourseEndCutsceneRunning = False
+; Cause de fin memorisee pour le callback (0 = $MISSION_END_CAUSE_NONE).
+Global $g_iCourseEndCutsceneCause = 0
+
+; Lance la cinematique si la cause s'y prete (fins victorieuses uniquement).
+; Retourne False si le bilan doit etre declenche directement, comme avant
+; cette US : game over, hors classe, ou autre cinematique deja en cours.
+Func School_TryStartCourseEndCutscene($iCause)
+    If $iCause <> $MISSION_END_CAUSE_VICTORY_TIMEOUT And $iCause <> $MISSION_END_CAUSE_VICTORY_PERFECT Then
+        Return False
+    EndIf
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+    If TeacherCutscene_IsActive() Then
+        Return False
+    EndIf
+
+    $g_bCourseEndCutsceneRunning = True
+    $g_iCourseEndCutsceneCause = $iCause
+    ; Une animation native encore en cours (pilule, eponge...) bloquerait le
+    ; tick de la cinematique dans Teacher_UpdateSpecialAnimation.
+    Teacher_StopSpecialAnimation()
+    Local $aSteps = School_BuildCourseEndCutscene($iCause)
+    TeacherCutscene_Start($aSteps, "School_OnCourseEndCutsceneEnd")
+    Return True
+EndFunc
+
+Func School_IsCourseEndCutsceneRunning()
+    ; Filet : une cinematique stoppee sans passer par son callback (ex.
+    ; TeacherCutscene_Stop via l'editeur de cinematiques) ne doit pas retenir
+    ; indefiniment le bilan — la cause pendante reprend alors le circuit direct.
+    If $g_bCourseEndCutsceneRunning And Not TeacherCutscene_IsActive() Then
+        $g_bCourseEndCutsceneRunning = False
+    EndIf
+    Return $g_bCourseEndCutsceneRunning
+EndFunc
+
+Func School_BuildCourseEndCutscene($iCause)
+    Local $bTimeout = ($iCause = $MISSION_END_CAUSE_VICTORY_TIMEOUT)
+    Local $sSplashText = L10n_Get($bTimeout ? "TimeOut" : "Win")
+    Local $iSplashColor = ($bTimeout ? $COURSE_END_SPLASH_TIMEOUT_COLOR : $COURSE_END_SPLASH_WIN_COLOR)
+    Local $iSplashOutline = ($bTimeout ? $COURSE_END_SPLASH_TIMEOUT_OUTLINE_COLOR : $COURSE_END_SPLASH_WIN_OUTLINE_COLOR)
+    Local $iVeilColor = ($bTimeout ? $COURSE_END_VEIL_TIMEOUT_COLOR : $COURSE_END_VEIL_WIN_COLOR)
+
+    Local $iSplashMs = 2000
+    Local $iJamesFadeMs = 180
+
+    Local $sAllowExitSay = L10n_Get("T_AllowExit")
+    Local $iAllowExitSayMs = TeacherCutscene_SayDurationMs($sAllowExitSay)
+    ; Replique de sortie tiree au hasard selon la variante.
+    Local $sFinalSay = L10n_Random($bTimeout ? "m_endGameLose" : "m_endGameWin")
+    Local $iFinalSayMs = TeacherCutscene_SayDurationMs($sFinalSay)
+
+    Local $iJamesOutsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
+    Local $iJamesOutsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
+
+    ; Deroule (synchronicite de l'US #638) : sonnerie + voile poses
+    ; instantanement, fondu du voile en 2 s ASYNC (l'attente de 500 ms court en
+    ; parallele), Driiiing au-dessus de la porte (async), splash TimeOut/Win
+    ; (async), James devant son bureau annonce la sortie (async : la porte
+    ; s'ouvre pendant qu'il parle), les eleves courent dehors (sync : foule +
+    ; tremblement vertical jusqu'a la classe vide), derniere replique (async :
+    ; James part vers la porte en parlant), sortie par la porte (fondu +
+    ; teleportation couloir, porte refermee) puis descente du couloir le long
+    ; de la salle (ligne de CorridorProf).
+    Local $aSteps[28][$TCS_COLS] = [ _
+            [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/42__SFX_ring.wav", 0, 0, 0], _
+            [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $COURSE_END_VEIL_ALPHA_PCT, $iVeilColor, 0, 0], _
+            [$TCS_CALL, "School_CourseEndSpawnRingText", 0, 0, 0, 0], _
+            [$TCS_WAIT, 500, 0, 0, 0, 0], _
+            [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, 0, $iVeilColor, $COURSE_END_VEIL_FADE_MS, 1], _
+            [$TCS_WAIT, 500, 0, 0, 0, 0], _
+            [$TCS_SPLASH_SCREEN, $sSplashText, $iSplashMs, $iSplashColor, $iSplashOutline, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
+            [$TCS_WAIT, 1000, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
+            [$TCS_SAY, $sAllowExitSay, $iAllowExitSayMs, 1, 0, 0], _
+            [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
+            [$TCS_CALL, "StudentExit_BeginAll", 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/66__SFX_crowd.wav", 0, 0, 0], _
+            [$TCS_SCREEN_SHAKE, 0, $COURSE_END_SHAKE_DELTA_Y, $COURSE_END_SHAKE_MAX_MS, 0, 0], _
+            [$TCS_WAIT_CALL, "StudentExit_AllGone", $COURSE_END_EXIT_TIMEOUT_MS, 0, 0, 0], _
+            [$TCS_CALL, "School_CourseEndStopScreenShake", 0, 0, 0, 0], _
+            [$TCS_SAY, $sFinalSay, $iFinalSayMs, 1, 0, 0], _
+            [$TCS_WAIT, 500, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, 0, 0, 0], _
+            [$TCS_FADE, $TCS_FADE_OUT, $iJamesFadeMs, 0, 0, 0], _
+            [$TCS_TELEPORT, $iJamesOutsideX, $iJamesOutsideY, 0, 0, 0], _
+            [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
+            [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR, 0, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Wrapper TCS_CALL : « Driiiing !!! » au-dessus de la porte de la salle active,
+; style [Resist] (texte + contour), montee de $COURSE_END_RING_RISE_PX px en
+; fondu sur $COURSE_END_RING_LIFE_MS (asynchrone, sans derive horizontale).
+Func School_CourseEndSpawnRingText($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iDoorWorldX = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) + $CLASSROOM_DOOR_OFFSET_X + Render_GetAssetWidth($ASSET_DOOR_CLOSE_2)
+    Local $iDoorWorldY = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) + $CLASSROOM_DOOR_OFFSET_Y + $COURSE_END_RING_OFFSET_Y
+    Teacher_SpawnFloatingTextAt(Render_WorldToScreenX($iDoorWorldX), Render_WorldToScreenY($iDoorWorldY), _
+            L10n_Get("RingSound"), $COURSE_END_RING_TEXT_COLOR, $COURSE_END_RING_OUTLINE_COLOR, _
+            $COURSE_END_RING_RISE_PX, 0, $COURSE_END_RING_LIFE_MS, 0)
+EndFunc
+
+; Wrapper TCS_CALL : coupe le tremblement d'ecran arme pour la sortie des
+; eleves (sa duree reelle depend du dernier eleve arrive a la porte).
+Func School_CourseEndStopScreenShake($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_hTeacherCutsceneScreenShakeTimer = 0
+    $g_iTeacherCutsceneScreenShakeDurationMs = 0
+EndFunc
+
+; Fin de la cinematique : declenche le bilan de fin de cours avec la cause
+; memorisee (meme patron que CrisisCutscene_OnEnd). Passe aussi par le
+; fast-forward de fermeture du jeu (TeacherCutscene_SkipToEnd), qui execute
+; les steps porteurs d'etat puis ce callback avant la sauvegarde.
+Func School_OnCourseEndCutsceneEnd()
+    $g_bCourseEndCutsceneRunning = False
+    $g_bSchoolIntroDoorOpen = False
+    Render_InvalidateAllCaches()
+    Local $iCause = $g_iCourseEndCutsceneCause
+    $g_iCourseEndCutsceneCause = $MISSION_END_CAUSE_NONE
+    $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
+    If MissionEnd_IsActive() Then Return
+    MissionEnd_Trigger($iCause)
 EndFunc

@@ -4093,6 +4093,11 @@ Func Game_Update()
     Sound_UpdateSceneMusic(Game_IsMusicBlocked())
     Sound_Update()
 
+    ; Fade de scene laisse par une cutscene terminee que plus personne ne
+    ; reprend : resorption automatique generique. Avant le return « Chez soi »
+    ; pour tourner quel que soit l'ecran affiche.
+    TeacherCutscene_UpdateOrphanSceneFade()
+
     ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
     ; aucune simulation ne tourne tant qu'il est ouvert. Idem pour l'ecran
     ; « Grandes vacances » (issue #391), statique tant qu'il est affiche.
@@ -4133,9 +4138,17 @@ Func Game_Update()
         If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
             If MissionEnd_IsActive() Then
                 $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
+            ElseIf School_IsCourseEndCutsceneRunning() Then
+                ; Cinematique de fin de cours en cours (issue #638) : la cause
+                ; reste posee (HUD verrouille via Hud_AreInteractionsLocked) et
+                ; le bilan sera declenche par son callback de fin.
             ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 Then
-                MissionEnd_Trigger($g_iMissionPendingEndCause)
-                $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
+                ; Fin victorieuse : cinematique de sortie de classe d'abord
+                ; (issue #638) ; sinon (game over...) bilan direct comme avant.
+                If Not School_TryStartCourseEndCutscene($g_iMissionPendingEndCause) Then
+                    MissionEnd_Trigger($g_iMissionPendingEndCause)
+                    $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
+                EndIf
             EndIf
         EndIf
     EndIf

@@ -45,7 +45,8 @@ Global Enum _
         $TCS_TAP_TEXT, _
         $TCS_SOUND, _
         $TCS_ANIM_RANGE, _
-        $TCS_ANIM_LOOP
+        $TCS_ANIM_LOOP, _
+        $TCS_WAIT_CALL
 
 ; Modes de lecture du step $TCS_ANIM_RANGE (col 5) :
 ;   FORWARD = joue start_frame -> end_frame une fois puis fige sur end_frame
@@ -402,6 +403,21 @@ Func TeacherCutscene_GetOverlay($iPosition, ByRef $fAlpha, ByRef $iColor)
     Return ($fAlpha > 0.0 And $g_iTeacherCutsceneOverlayPosition = $iPosition)
 EndFunc
 
+; --- Resorption d'un fade de scene orphelin ---------------------------------
+; Le fade de scene persiste volontairement apres TeacherCutscene_Stop : les
+; enchainements legitimes le reprennent dans la MEME frame (callback de fin ->
+; changement de scene -> cutscene suivante qui le re-force), ou le laissent
+; pose derriere un ecran plein ecran qui ne dessine pas la game view (choix de
+; skill apres le coucher). Mais si plus personne ne le pilote alors que le jeu
+; tourne (bilan de fin de cours, cutscene stoppee par l'editeur...), il
+; resterait affiche pour toujours : apres une courte grace, il se resorbe seul
+; en fondu. Toute reprise (nouvelle cutscene, ForceSceneFadeOverlay) rearme la
+; grace.
+Global Const $TCS_SCENE_FADE_ORPHAN_GRACE_MS = 250
+Global Const $TCS_SCENE_FADE_ORPHAN_RESORB_MS = 800
+Global $g_hTeacherCutsceneSceneFadeOrphanTimer = 0
+Global $g_fTeacherCutsceneSceneFadeOrphanStartAlpha = 0.0
+
 ; Force explicitement l'overlay de fade de scene. Utilise pour demarrer une
 ; nouvelle cutscene de fade in sur une scene fraichement chargee sans flash.
 Func TeacherCutscene_ForceSceneFadeOverlay($fAlpha, $iColor)
@@ -412,6 +428,33 @@ Func TeacherCutscene_ForceSceneFadeOverlay($fAlpha, $iColor)
     EndIf
     $g_fTeacherCutsceneSceneFadeAlpha = $fAlpha
     $g_iTeacherCutsceneSceneFadeColor = Int($iColor)
+    ; Pose explicite : on repart d'une grace neuve avant toute resorption.
+    $g_hTeacherCutsceneSceneFadeOrphanTimer = 0
+EndFunc
+
+; Appele chaque frame par Game_Update, quelle que soit la scene / l'ecran.
+Func TeacherCutscene_UpdateOrphanSceneFade()
+    If TeacherCutscene_IsActive() Or $g_fTeacherCutsceneSceneFadeAlpha <= 0.0 Then
+        ; Une cutscene pilote le fade, ou il n'y a rien a resorber.
+        $g_hTeacherCutsceneSceneFadeOrphanTimer = 0
+        Return
+    EndIf
+
+    If $g_hTeacherCutsceneSceneFadeOrphanTimer = 0 Then
+        $g_hTeacherCutsceneSceneFadeOrphanTimer = TimerInit()
+        $g_fTeacherCutsceneSceneFadeOrphanStartAlpha = $g_fTeacherCutsceneSceneFadeAlpha
+        Return
+    EndIf
+
+    Local $fElapsed = TimerDiff($g_hTeacherCutsceneSceneFadeOrphanTimer) - $TCS_SCENE_FADE_ORPHAN_GRACE_MS
+    If $fElapsed <= 0 Then Return
+    Local $fRatio = $fElapsed / $TCS_SCENE_FADE_ORPHAN_RESORB_MS
+    If $fRatio >= 1 Then
+        $g_fTeacherCutsceneSceneFadeAlpha = 0.0
+        $g_hTeacherCutsceneSceneFadeOrphanTimer = 0
+    Else
+        $g_fTeacherCutsceneSceneFadeAlpha = $g_fTeacherCutsceneSceneFadeOrphanStartAlpha * (1.0 - $fRatio)
+    EndIf
 EndFunc
 
 ; Lit la col 4 d'un step MOVE_* et configure le multiplicateur de vitesse.
@@ -456,6 +499,23 @@ Func TeacherCutscene_UpdateAsyncOverlays()
         If TimerDiff($g_hTeacherCutsceneSplashTimer) >= $g_iTeacherCutsceneSplashDurationMs Then
             $g_sTeacherCutsceneSplashText = ""
             $g_hTeacherCutsceneSplashTimer = 0
+        EndIf
+    EndIf
+    ; Fondu du calque overlay ($TCS_OVERLAY) : interpole ici, chaque frame de
+    ; la cutscene, pour qu'un fondu async continue pendant les steps suivants.
+    ; Le step sync se contente d'attendre la fin (timer remis a 0 a l'arrivee).
+    If $g_hTeacherCutsceneOverlayTimer <> 0 Then
+        If $g_iTeacherCutsceneOverlayDurationMs <= 0 Then
+            $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaTarget
+            $g_hTeacherCutsceneOverlayTimer = 0
+        Else
+            Local $fOverlayRatio = TimerDiff($g_hTeacherCutsceneOverlayTimer) / $g_iTeacherCutsceneOverlayDurationMs
+            If $fOverlayRatio >= 1 Then
+                $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaTarget
+                $g_hTeacherCutsceneOverlayTimer = 0
+            Else
+                $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaStart + ($g_fTeacherCutsceneOverlayAlphaTarget - $g_fTeacherCutsceneOverlayAlphaStart) * $fOverlayRatio
+            EndIf
         EndIf
     EndIf
 EndFunc
@@ -913,7 +973,9 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; Calque de couleur semi-opaque par dessus la scene.
             ; col 1 = position (UNDER_HUD/OVER_HUD), col 2 = alpha cible en %
             ; (0..100), col 3 = couleur RGB, col 4 = duree du fondu en ms
-            ; (0 = instantane). Persistant jusqu'au prochain TCS_OVERLAY ou la
+            ; (0 = instantane), col 5 = async (1 = le step se termine tout de
+            ; suite, le fondu continue pendant les steps suivants).
+            ; Persistant jusqu'au prochain TCS_OVERLAY ou la
             ; fin de la cutscene. Poser alpha 0 pour rallumer / effacer.
             $g_iTeacherCutsceneOverlayPosition = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             $g_iTeacherCutsceneOverlayColor = Int($g_aTeacherCutsceneSteps[$iIdx][3])
@@ -1200,20 +1262,24 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             Return Not Room_IsCutsceneCameraTravelRunning()
 
         Case $TCS_OVERLAY
-            ; Interpolation lineaire de l'alpha du calque vers la cible. Le step
-            ; est synchrone : il ne se termine qu'une fois le fondu acheve.
-            If $g_iTeacherCutsceneOverlayDurationMs <= 0 Then
-                $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaTarget
-                Return True
-            EndIf
-            Local $iElapsed = TimerDiff($g_hTeacherCutsceneOverlayTimer)
-            Local $fRatio = $iElapsed / $g_iTeacherCutsceneOverlayDurationMs
-            If $fRatio >= 1 Then
-                $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaTarget
-                Return True
-            EndIf
-            $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaStart + ($g_fTeacherCutsceneOverlayAlphaTarget - $g_fTeacherCutsceneOverlayAlphaStart) * $fRatio
-            Return False
+            ; L'interpolation de l'alpha vit dans TeacherCutscene_UpdateAsyncOverlays
+            ; (elle continue pendant les steps suivants). En async (col 5) le step
+            ; se termine immediatement ; en sync il attend la fin du fondu
+            ; (timer remis a 0 a l'arrivee sur la cible).
+            If Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0 Then Return True
+            Return ($g_hTeacherCutsceneOverlayTimer = 0)
+
+        Case $TCS_WAIT_CALL
+            ; Attend qu'une fonction nommee (col 1, sans argument) retourne vrai.
+            ; col 2 = timeout de securite en ms (0 = illimite) : borne l'attente
+            ; si la condition ne se realise jamais (etat de jeu inattendu).
+            Local $sWaitFn = String($g_aTeacherCutsceneSteps[$iIdx][1])
+            If $sWaitFn = "" Then Return True
+            Local $iWaitTimeoutMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            If $iWaitTimeoutMs > 0 And TimerDiff($g_hTeacherCutsceneStepTimer) >= $iWaitTimeoutMs Then Return True
+            Local $vWaitResult = Call($sWaitFn)
+            If @error Then Return True
+            Return ($vWaitResult = True)
 
         Case Else
             ; FACE / ANIM / FLOAT_TEXT / BURST / HP_DELTA / SPRITE_OVERRIDE : instantanes.
