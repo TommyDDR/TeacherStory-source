@@ -184,6 +184,12 @@ Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
 Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
 Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
+; Animation "pop" a l'apparition d'un nouvel element des barres eleve (#648) :
+; un point de betise/ennui ou un badge d'etat (positif/negatif/critique) qui vient
+; d'apparaitre est affiche a l'echelle $STUDENT_POP_ICON_SCALE puis revient
+; lineairement a sa taille normale (facteur 1) en $STUDENT_POP_ICON_MS ms.
+Global Const $STUDENT_POP_ICON_MS = 500
+Global Const $STUDENT_POP_ICON_SCALE = 2
 ; Pas temporel entre deux eleves d'une attaque multi-cible sequencee (#609) :
 ; chaque eleve suivant demarre sa perte apres ce delai, pour un enchainement
 ; "un par un" (cible d'abord, puis colonne 1er->dernier rang / table gauche->droite).
@@ -1040,8 +1046,18 @@ Global $g_aStudentBarsValuesStartOffsetX[0]
 Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsStatePacked[0]
+; Dernier masque d'etat / shift d'ennui reellement dessine dans la bitmap de
+; barres (#648). Sert a detecter l'apparition d'un badge pour l'animation "pop" :
+; contrairement a $g_aStudentBarsStatePacked (remis a -1 par
+; Student_InvalidateStatusVisuals), ces valeurs ne sont jamais invalidees.
+Global $g_aStudentBarsPopStateMask[0]
+Global $g_aStudentBarsPopShift[0]
 Global $g_aStudentLossIcons[0][16]
 Global $g_aStudentBoredomShiftIcons[0][14]
+; Icones "pop" d'apparition (#648). Colonnes :
+; 0=eleve 1=asset 2=srcX 3=srcW 4=srcH 5=drawW 6=drawH
+; 7=anchorOffsetX (px ecran depuis l'ancre des barres) 8=anchorOffsetY 9=vie restante (s)
+Global $g_aStudentPopIcons[0][10]
 Global $g_aStudentGradeFloats[0][5]
 ; Surbrillance jaune de la ligne d'un eleve dans la liste de gauche au moment ou
 ; il gagne de la note (cours ou correction des copies) : ms restantes par eleve,
@@ -4157,6 +4173,7 @@ Func Game_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
         Student_UpdateLossIcons()
+        Student_UpdatePopIcons()
         Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
         Skills_UpdatePendingSequencedAttacks()
@@ -4609,6 +4626,7 @@ Func Render_DrawScene()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawStudentLossIcons()
+        Render_DrawStudentPopIcons()
         Render_DrawStudentGradeFloats()
         ; Overlays de l'assistant de cours (issue #615) : projectile crotte de
         ; nez + bulle de replique, dans la couche des textes flottants.

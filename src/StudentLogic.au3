@@ -75,6 +75,7 @@ Func Student_ResetForNewCourse()
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]
     ReDim $g_aStudentLossIcons[0][16]
+    ReDim $g_aStudentPopIcons[0][10]
     ReDim $g_aStudentGradeFloats[0][5]
     ReDim $g_aStudentGradeFlashMs[0]
     ; File d'attaque sequencee (#609) : les entrees residuelles visent l'ancienne
@@ -535,6 +536,58 @@ Func Student_UpdateLossIcons()
 
         ReDim $g_aStudentLossIcons[$iWrite][16]
     EndIf
+EndFunc
+
+; Enregistre une icone "pop" d'apparition (#648) pour l'element $iAsset/$iSrcX qui
+; vient d'apparaitre dans les barres de l'eleve. $iAnchorOffsetX/Y positionnent
+; l'element (coin haut-gauche a taille normale) par rapport a l'ancre des barres
+; ($iBaseX + Render_ScaledSize(6), $iBaseY - Render_ScaledSize(5)).
+Func Student_QueuePopIcon($iStudent, $iAsset, $iSrcX, $iSrcW, $iSrcH, $iDrawW, $iDrawH, $iAnchorOffsetX, $iAnchorOffsetY)
+    If $iDrawW <= 0 Or $iDrawH <= 0 Then
+        Return
+    EndIf
+
+    Local $iBase = UBound($g_aStudentPopIcons)
+    ReDim $g_aStudentPopIcons[$iBase + 1][10]
+    $g_aStudentPopIcons[$iBase][0] = $iStudent
+    $g_aStudentPopIcons[$iBase][1] = $iAsset
+    $g_aStudentPopIcons[$iBase][2] = $iSrcX
+    $g_aStudentPopIcons[$iBase][3] = $iSrcW
+    $g_aStudentPopIcons[$iBase][4] = $iSrcH
+    $g_aStudentPopIcons[$iBase][5] = $iDrawW
+    $g_aStudentPopIcons[$iBase][6] = $iDrawH
+    $g_aStudentPopIcons[$iBase][7] = $iAnchorOffsetX
+    $g_aStudentPopIcons[$iBase][8] = $iAnchorOffsetY
+    $g_aStudentPopIcons[$iBase][9] = $STUDENT_POP_ICON_MS / 1000
+EndFunc
+
+Func Student_UpdatePopIcons()
+    If UBound($g_aStudentPopIcons) = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return
+    EndIf
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($g_aStudentPopIcons) - 1
+        Local $fLife = $g_aStudentPopIcons[$i][9] - $fDeltaSeconds
+        If $fLife <= 0 Then
+            ContinueLoop
+        EndIf
+
+        $g_aStudentPopIcons[$i][9] = $fLife
+        If $iWrite <> $i Then
+            For $j = 0 To 9
+                $g_aStudentPopIcons[$iWrite][$j] = $g_aStudentPopIcons[$i][$j]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+
+    ReDim $g_aStudentPopIcons[$iWrite][10]
 EndFunc
 
 Func Student_IsBoredomShiftActive($iStudent)

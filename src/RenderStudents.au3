@@ -250,6 +250,61 @@ Func Render_DrawStudentLossIcons()
     Next
 EndFunc
 
+; Animation "pop" (#648) : redessine, par-dessus la bitmap de barres (cache
+; statique), chaque element qui vient d'apparaitre a une echelle qui decroit
+; lineairement de $STUDENT_POP_ICON_SCALE vers 1 sur $STUDENT_POP_ICON_MS ms,
+; centree sur la position finale de l'element (aucune acceleration).
+Func Render_DrawStudentPopIcons()
+    If UBound($g_aStudentPopIcons) = 0 Then
+        Return
+    EndIf
+
+    Local $fLifeMax = $STUDENT_POP_ICON_MS / 1000
+    If $fLifeMax <= 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aStudentPopIcons) - 1
+        Local $iStudent = $g_aStudentPopIcons[$i][0]
+        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+            ContinueLoop
+        EndIf
+        If Render_IsStudentDefeated($iStudent) Then
+            ContinueLoop
+        EndIf
+
+        Local $iAsset = $g_aStudentPopIcons[$i][1]
+        If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+            ContinueLoop
+        EndIf
+
+        Local $fRemainRatio = $g_aStudentPopIcons[$i][9] / $fLifeMax
+        If $fRemainRatio < 0 Then
+            $fRemainRatio = 0
+        ElseIf $fRemainRatio > 1 Then
+            $fRemainRatio = 1
+        EndIf
+        Local $fFactor = 1 + (($STUDENT_POP_ICON_SCALE - 1) * $fRemainRatio)
+
+        Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+        Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+        Local $iAnchorX = $iBaseX + Render_ScaledSize(6)
+        Local $iAnchorY = $iBaseY - Render_ScaledSize(5)
+
+        Local $iDrawW = $g_aStudentPopIcons[$i][5]
+        Local $iDrawH = $g_aStudentPopIcons[$i][6]
+        ; Centre de l'element a sa taille normale (superpose a la bitmap de barres).
+        Local $fCenterX = $iAnchorX + $g_aStudentPopIcons[$i][7] + ($iDrawW / 2)
+        Local $fCenterY = $iAnchorY + $g_aStudentPopIcons[$i][8] + ($iDrawH / 2)
+        Local $fScaledW = $iDrawW * $fFactor
+        Local $fScaledH = $iDrawH * $fFactor
+        Local $iDstX = Int($fCenterX - ($fScaledW / 2))
+        Local $iDstY = Int($fCenterY - ($fScaledH / 2))
+
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $g_aStudentPopIcons[$i][2], 0, $g_aStudentPopIcons[$i][3], $g_aStudentPopIcons[$i][4], $iDstX, $iDstY, Int($fScaledW), Int($fScaledH))
+    Next
+EndFunc
+
 Func Render_DrawStudentGradeFloats()
     If UBound($g_aStudentGradeFloats) = 0 Then
         Return

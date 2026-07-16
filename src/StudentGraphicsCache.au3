@@ -162,6 +162,8 @@ Func Student_DisposeBarsCache()
     ReDim $g_aStudentBarsHp[0]
     ReDim $g_aStudentBarsBoredom[0]
     ReDim $g_aStudentBarsStatePacked[0]
+    ReDim $g_aStudentBarsPopStateMask[0]
+    ReDim $g_aStudentBarsPopShift[0]
 EndFunc
 
 Func Student_InitBarsCache()
@@ -176,6 +178,8 @@ Func Student_InitBarsCache()
     ReDim $g_aStudentBarsHp[UBound($g_aStudents)]
     ReDim $g_aStudentBarsBoredom[UBound($g_aStudents)]
     ReDim $g_aStudentBarsStatePacked[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsPopStateMask[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsPopShift[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
         Local $iAsset = 0
@@ -544,6 +548,31 @@ Func Student_EnsureBarsBitmap($iIndex)
         Return
     EndIf
 
+    ; Detection des elements qui viennent d'apparaitre pour l'animation "pop"
+    ; (#648) : on compare l'etat precedent (valeurs deja stockees) a l'etat courant.
+    ; On ne declenche que si une bitmap existait deja (pas au premier build de
+    ; l'eleve, ou tous les pips seraient "nouveaux").
+    ; L'ancien masque/shift viennent d'arrays dedies (non remis a -1 par
+    ; Student_InvalidateStatusVisuals, contrairement a $g_aStudentBarsStatePacked)
+    ; sinon un etat fraichement applique ne serait jamais vu comme "nouveau".
+    Local $bSpawnPops = ($iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0)
+    Local $iOldHp = 0
+    Local $iOldDrawnBoredom = 0
+    Local $iOldStateMask = 0
+    Local $bAllowBoredomPops = False
+    If $bSpawnPops Then
+        $iOldHp = Int($g_aStudentBarsHp[$iIndex])
+        If $iIndex < UBound($g_aStudentBarsPopStateMask) Then
+            $iOldStateMask = Int($g_aStudentBarsPopStateMask[$iIndex])
+        EndIf
+        Local $bOldShift = ($iIndex < UBound($g_aStudentBarsPopShift) And Int($g_aStudentBarsPopShift[$iIndex]) <> 0)
+        ; Hors shift, l'ennui stocke ($g_aStudentBarsBoredom) egale l'ennui dessine.
+        $iOldDrawnBoredom = Int($g_aStudentBarsBoredom[$iIndex])
+        ; Ennui : on evite de "popper" une revelation de fin de shift (les pips
+        ; etaient deja acquis) et les phases ou l'ennui est masque par le shift.
+        $bAllowBoredomPops = Not $bOldShift And Not $bBoredomShiftActive
+    EndIf
+
     Local $iTotal = $iHp + $iDrawBoredom
     Local $iAsset = $ASSET_LIFE_ENNUI
     Local $bHasPositiveState = BitAND($iStateMask, 1) <> 0
@@ -588,16 +617,30 @@ Func Student_EnsureBarsBitmap($iIndex)
     _GDIPlus_GraphicsSetTextRenderingHint($hBitmapGraphics, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hBitmapGraphics, 0x00000000)
 
+    ; Offset ecran (identique a $g_aStudentBarsOffsetX, cf. plus bas) servant a
+    ; convertir la position d'un element dans la bitmap en offset depuis l'ancre
+    ; des barres, pour les icones "pop" (#648).
+    Local $iBarsOffsetX = $iStateWidth + $iPadLeft + $g_aStudentBarsValuesStartOffsetX[$iIndex]
+    Local $iStateSrcWidth = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
+    Local $iStateSrcHeight = Render_GetAssetHeight($ASSET_ETATS)
+    Local $iStateIconHeight = Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi)
+
     Local $iDrawX = 0
     Local $iStateIconWidth = Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi)
     If $bHasNegativeState Then
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$ASSET_ETATS], Int(Render_GetAssetWidth($ASSET_ETATS) / 2), 0, Int(Render_GetAssetWidth($ASSET_ETATS) / 2), Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi), Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi))
+        If $bSpawnPops And BitAND($iOldStateMask, 2) = 0 Then
+            Student_QueuePopIcon($iIndex, $ASSET_ETATS, $iStateSrcWidth, $iStateSrcWidth, $iStateSrcHeight, $iStateIconWidth, $iStateIconHeight, $iDrawX - $iBarsOffsetX, 0)
+        EndIf
     EndIf
     If $bLayoutHasNegativeState And $bLayoutHasPositiveState Then
         $iDrawX += $iStateIconWidth
     EndIf
     If $bHasPositiveState Then
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$ASSET_ETATS], 0, 0, Int(Render_GetAssetWidth($ASSET_ETATS) / 2), Render_GetAssetHeight($ASSET_ETATS), $iDrawX, 0, Int(Render_ScaledSize(Render_GetAssetWidth($ASSET_ETATS) / 2) * $multi), Int(Render_ScaledSize(Render_GetAssetHeight($ASSET_ETATS)) * $multi))
+        If $bSpawnPops And BitAND($iOldStateMask, 1) = 0 Then
+            Student_QueuePopIcon($iIndex, $ASSET_ETATS, 0, $iStateSrcWidth, $iStateSrcHeight, $iStateIconWidth, $iStateIconHeight, $iDrawX - $iBarsOffsetX, 0)
+        EndIf
     EndIf
     If $bLayoutHasNegativeState Or $bLayoutHasPositiveState Then
         $iDrawX = $iStateWidth
@@ -608,10 +651,16 @@ Func Student_EnsureBarsBitmap($iIndex)
 
     For $i = 0 To $iHp - 1
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$iAsset], 0, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX + ($i * $iStepWidth), 0, $iDrawSpriteWidth, $iDrawSpriteHeight)
+        If $bSpawnPops And $i >= $iOldHp Then
+            Student_QueuePopIcon($iIndex, $iAsset, 0, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, ($iDrawX + ($i * $iStepWidth)) - $iBarsOffsetX, 0)
+        EndIf
     Next
 
     For $i = 0 To $iDrawBoredom - 1
         _GDIPlus_GraphicsDrawImageRectRect($hBitmapGraphics, $g_aAssets[$iAsset], $iSpriteWidth, 0, $iSpriteWidth, $iSpriteHeight, $iDrawX + (($iHp + $i) * $iStepWidth), 0, $iDrawSpriteWidth, $iDrawSpriteHeight)
+        If $bAllowBoredomPops And $i >= $iOldDrawnBoredom Then
+            Student_QueuePopIcon($iIndex, $iAsset, $iSpriteWidth, $iSpriteWidth, $iSpriteHeight, $iDrawSpriteWidth, $iDrawSpriteHeight, ($iDrawX + (($iHp + $i) * $iStepWidth)) - $iBarsOffsetX, 0)
+        EndIf
     Next
 
     _GDIPlus_GraphicsDispose($hBitmapGraphics)
@@ -625,4 +674,10 @@ Func Student_EnsureBarsBitmap($iIndex)
     $g_aStudentBarsHp[$iIndex] = $iHp
     $g_aStudentBarsBoredom[$iIndex] = $iBoredom
     $g_aStudentBarsStatePacked[$iIndex] = $iStatePacked
+    If $iIndex < UBound($g_aStudentBarsPopStateMask) Then
+        $g_aStudentBarsPopStateMask[$iIndex] = $iStateMask
+    EndIf
+    If $iIndex < UBound($g_aStudentBarsPopShift) Then
+        $g_aStudentBarsPopShift[$iIndex] = $bBoredomShiftActive ? 1 : 0
+    EndIf
 EndFunc
