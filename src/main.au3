@@ -48,6 +48,8 @@ Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond d
 Global Const $COLOR_POPUP_BG = 0xFF1F2129          ; fond de popup
 Global Const $COLOR_POPUP_BORDER = 0xFF535463      ; bordure de popup
 Global Const $COLOR_POPUP_WARNING_BG = 0xFF5B2632  ; fond de popup d'alerte (fin de cours)
+Global Const $COLOR_ERROR_OVERLAY_BG = 0x40000000    ; fond assombri de l'overlay d'erreur (issue #644)
+Global Const $COLOR_ERROR_OVERLAY_PANEL = 0xB0000000 ; panneau de l'overlay d'erreur (issue #644)
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
@@ -1396,6 +1398,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeDecoration.au3"
 #include "HomeUnlocks.au3"
 #include "ValeurTableau.au3"
+#include "ErrorOverlay.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
@@ -3863,6 +3866,14 @@ Func Input_HandleMouse()
         ; autre action ne se declenche.
         If ValeurTableau_IsOpen() Then
             If $bLeftPressed Or $bRightPressed Then ValeurTableau_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Overlay de message d'erreur (issue #644) : modal. Un clic (gauche ou
+        ; droit) n'importe ou le ferme et est consomme ; aucune autre action.
+        If ErrorOverlay_IsOpen() Then
+            If $bLeftPressed Or $bRightPressed Then ErrorOverlay_Close()
             $bEnterDown = $bEnterNow
             Return
         EndIf

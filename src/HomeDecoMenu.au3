@@ -561,8 +561,12 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
             Local $iRow = $aRows[$iPos]
             Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
             ; Ligne grisee (ex. "> Couleur" dont la teinte n'est pas debloquee) :
-            ; clic consomme (sous le panneau du menu) mais inerte.
+            ; clic consomme (sous le panneau du menu). Sur une "> Couleur" grisee,
+            ; on affiche l'overlay d'erreur (issue #644).
             If Not HomeDecoMenu_IsRowEnabled($iRow) Then
+                If $iKind = $HOMEDECO_ROW_COLOR Then
+                    ErrorOverlay_Show("CannotColorizeThis")
+                EndIf
                 Return True
             EndIf
             If $iKind = $HOMEDECO_ROW_COLOR Then

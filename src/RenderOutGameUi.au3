@@ -642,6 +642,10 @@ Func RenderOutGameUi_DrawGameView()
     ; par-dessus toute la zone de jeu et le HUD, sans subir le shake.
     ValeurTableau_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
+    ; Overlay de message d'erreur (issue #644) : par-dessus toute la zone de jeu
+    ; et le HUD, sans subir le shake.
+    ErrorOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
     NodeEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
