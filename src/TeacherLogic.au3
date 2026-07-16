@@ -1364,6 +1364,34 @@ Func Teacher_UpdateAnimationFrame()
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
 EndFunc
 
+; True si l'anim est une des anims de marche de James (normale ou pyjama).
+Func Teacher_IsWalkAnimation($iAnim)
+    Switch $iAnim
+        Case $JAMES_ANIM_WALK_FACE, $JAMES_ANIM_WALK_BACK, _
+                $JAMES_ANIM_PIJAMA_WALK_FACE, $JAMES_ANIM_PIJAMA_WALK_BACK
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
+; Boucle de pas de James liee physiquement au deplacement (issue #640). Appelee
+; une fois par frame apres la mise a jour de James. On declenche les pas quand la
+; position monde a reellement change cette frame ET que l'anim courante est une
+; anim de marche. Comme tous les chemins de mouvement (clavier, chemin auto,
+; cutscene) ecrivent $SCENE_PROF_X/Y et une anim WALK_*, le son suit sans qu'on
+; ait a jumeler play/stop a chaque site. Le double critere ecarte deux faux pas :
+;   - teleportation : grand saut d'1 frame, mais hors anim de marche ;
+;   - idle pyjama chez soi : anim WALK figee frame 0, mais position immobile.
+Func Teacher_UpdateFootstepSound()
+    Static Local $fPrevX = -99999, $fPrevY = -99999
+    Local $fX = $g_tScene[$SCENE_PROF_X]
+    Local $fY = $g_tScene[$SCENE_PROF_Y]
+    Local $bMoved = (Abs($fX - $fPrevX) > 0.01 Or Abs($fY - $fPrevY) > 0.01)
+    $fPrevX = $fX
+    $fPrevY = $fY
+    Sound_SetFootstepsActive($bMoved And Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM]))
+EndFunc
+
 Func Teacher_GetAnimationFrameCount($iAnim)
     If $iAnim < 0 Or $iAnim >= UBound($g_aJamesFrameCounts) Then
         Return 1

@@ -409,6 +409,9 @@ Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
 ; prenom) + SFX d'ecriture joue en boucle tant que James corrige.
 Global Const $TEACHER_CORRECT_GRADE_SFX = "assets/sounds/sfx/92__SFX_levelUp.wav"
 Global Const $TEACHER_CORRECT_WRITE_SFX_LOOP = "assets/sounds/sfx/40__SFX_write.wav"
+; Pas de James : SFX joue en boucle tant que James se deplace (lie au mouvement
+; reel, voir Teacher_UpdateFootstepSound). Slot de boucle dedie cote SoundSystem.
+Global Const $TEACHER_FOOTSTEP_SFX_LOOP = "assets/sounds/sfx/31__SFX_footstep02.wav"
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
@@ -4106,6 +4109,7 @@ Func Game_Update()
     EndIf
 
     Teacher_Update()
+    Teacher_UpdateFootstepSound()
     Camera_Update()
     Hud_UpdateDisplayedResources()
     Teacher_UpdateHpChanges()

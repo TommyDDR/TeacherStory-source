@@ -57,6 +57,13 @@ Global $g_iSoundSfxCounter = 0
 Global $g_sSoundLoopSfxAlias = ""
 Global $g_hSoundLoopSfxTimer = 0
 
+; SFX de pas de James, en boucle, sur un slot DEDIE (distinct de celui ci-dessus).
+; James peut se deplacer pendant qu'une autre boucle tourne (roulette, ecriture) ;
+; un slot separe garantit que demarrer/arreter les pas ne coupe jamais cette autre
+; boucle. Meme principe MCI (pas de boucle native) : Sound_Update le relance.
+Global $g_sSoundFootstepAlias = ""
+Global $g_hSoundFootstepTimer = 0
+
 ; --- Volume ------------------------------------------------------------------
 ; Volume par type de son, en pourcentage par paliers (0 / 50 / 100). Applique
 ; via MCI "setaudio <alias> volume to <0-1000>", separement musique et SFX :
@@ -227,6 +234,7 @@ EndFunc
 ; nativement, donc on relance la piste des qu'elle s'arrete.
 Func Sound_Update()
     _Sound_UpdateLoopSfx()
+    _Sound_UpdateFootstepLoop()
     If $g_sSoundMusicAlias = "" Then Return
     If TimerDiff($g_hSoundMusicPlayTimer) < $SOUND_LOOP_GUARD_MS Then Return
 
@@ -323,6 +331,46 @@ EndFunc
 Func Sound_StopSfxLoop()
     If $g_sSoundLoopSfxAlias <> "" Then _Sound_Mci("stop " & $g_sSoundLoopSfxAlias)
     $g_sSoundLoopSfxAlias = ""
+EndFunc
+
+; --- Boucle de pas de James (issue #640) ------------------------------------
+; Active ou coupe la boucle de pas, de facon idempotente : on peut l'appeler
+; chaque frame avec l'etat "James se deplace ou non" sans se soucier de l'etat
+; courant (relance ou stop uniquement au changement). C'est ce qui permet de lier
+; le son au deplacement sans jumeler play/stop a chaque site de mouvement.
+Func Sound_SetFootstepsActive($bActive)
+    If Not $g_bSoundInitialized Then Return
+    If $bActive Then
+        If $g_sSoundFootstepAlias <> "" Then Return ; deja en cours
+        ; Pas de SFX hors ecran de jeu (issue #339), comme Sound_PlaySfxLoop.
+        If Game_IsMusicBlocked() Then Return
+        Local $sAlias = _Sound_GetSfxAlias($TEACHER_FOOTSTEP_SFX_LOOP)
+        If $sAlias = "" Then Return
+        $g_sSoundFootstepAlias = $sAlias
+        _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
+        _Sound_Mci("seek " & $sAlias & " to start")
+        _Sound_Mci("play " & $sAlias)
+        $g_hSoundFootstepTimer = TimerInit()
+    Else
+        If $g_sSoundFootstepAlias = "" Then Return
+        _Sound_Mci("stop " & $g_sSoundFootstepAlias)
+        $g_sSoundFootstepAlias = ""
+    EndIf
+EndFunc
+
+; Relance la boucle de pas des qu'elle s'arrete (meme principe que la musique et
+; que _Sound_UpdateLoopSfx, sur son slot dedie).
+Func _Sound_UpdateFootstepLoop()
+    If $g_sSoundFootstepAlias = "" Then Return
+    If TimerDiff($g_hSoundFootstepTimer) < $SOUND_LOOP_GUARD_MS Then Return
+
+    Local $sMode = _Sound_Mci("status " & $g_sSoundFootstepAlias & " mode", True)
+    If @error Then Return
+    If StringStripWS($sMode, 3) = "stopped" Then
+        _Sound_Mci("seek " & $g_sSoundFootstepAlias & " to start")
+        _Sound_Mci("play " & $g_sSoundFootstepAlias)
+        $g_hSoundFootstepTimer = TimerInit()
+    EndIf
 EndFunc
 
 ; Arrete un SFX one-shot en cours de lecture (identifie par son chemin relatif).
