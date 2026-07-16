@@ -63,6 +63,18 @@ Func Particles_Update()
                 $g_aParticles[$i][2] *= $fSmokeDamp
                 $g_aParticles[$i][3] *= $fSmokeDamp
 
+            Case $PARTICLE_TYPE_DWAYNE_SEAT
+                ; Particules de la place surveillee par Dwayne (issue #642) :
+                ; montee lente et rectiligne de startY [10] vers targetY [11]
+                ; (au plus 5 px monde vers le haut) sur toute la vie ; X fixe.
+                Local $fRiseRatio = 1 - ($fLife / $fLifeMax)
+                If $fRiseRatio < 0 Then
+                    $fRiseRatio = 0
+                ElseIf $fRiseRatio > 1 Then
+                    $fRiseRatio = 1
+                EndIf
+                $g_aParticles[$i][1] = $g_aParticles[$i][10] + (($g_aParticles[$i][11] - $g_aParticles[$i][10]) * $fRiseRatio)
+
             Case Else
                 Local $fGravity = $fBaseGravity * (0.65 + (1.35 * $fAgeRatio))
                 $g_aParticles[$i][0] += $g_aParticles[$i][2] * $fDeltaSeconds
@@ -322,6 +334,41 @@ Func Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
     Next
 EndFunc
 
+; Une particule de la place surveillee par Dwayne (issue #642), a partir du
+; centre MONDE ($iCenterWorldX, $iCenterWorldY) d'une table ciblee. Les positions
+; ([0],[1],[10],[11]) sont stockees en coordonnees MONDE (fixes a la scene, donc
+; suivent la camera) et converties a l'ecran au rendu. Tirage uniforme dans un
+; disque de rayon $DWAYNE_SEAT_PARTICLE_RADIUS px monde, montee de RISE px monde
+; vers le haut, vie 1-2 s. Rendu : un pixel monde plein ($WORLD_RENDER_SCALE).
+Func Particles_SpawnDwayneSeatGlow($iCenterWorldX, $iCenterWorldY)
+    Local $iBase = UBound($g_aParticles)
+    ReDim $g_aParticles[$iBase + 1][13]
+
+    ; Tirage uniforme dans le disque : rayon = R * sqrt(u), angle uniforme.
+    ; Offsets en px monde (arrondis pour caler sur la grille de pixels monde).
+    Local $fAngle = Random(0, 6.28318530718)
+    Local $fRadius = $DWAYNE_SEAT_PARTICLE_RADIUS * Sqrt(Random(0, 1))
+    Local $iX = $iCenterWorldX + Int(Cos($fAngle) * $fRadius)
+    Local $iY = $iCenterWorldY + Int(Sin($fAngle) * $fRadius) - 2
+
+    Local $fLife = Random($DWAYNE_SEAT_PARTICLE_LIFE_MIN_MS, $DWAYNE_SEAT_PARTICLE_LIFE_MAX_MS, 1) / 1000
+    Local $iRise = Random($DWAYNE_SEAT_PARTICLE_RISE_MIN, $DWAYNE_SEAT_PARTICLE_RISE_MAX, 1)
+
+    $g_aParticles[$iBase][0] = $iX
+    $g_aParticles[$iBase][1] = $iY
+    $g_aParticles[$iBase][2] = 0
+    $g_aParticles[$iBase][3] = 0
+    $g_aParticles[$iBase][4] = $fLife
+    $g_aParticles[$iBase][5] = $fLife
+    $g_aParticles[$iBase][6] = $WORLD_RENDER_SCALE
+    $g_aParticles[$iBase][7] = $DWAYNE_SEAT_PARTICLE_COLOR_RGB
+    $g_aParticles[$iBase][8] = 0
+    $g_aParticles[$iBase][9] = $PARTICLE_TYPE_DWAYNE_SEAT
+    $g_aParticles[$iBase][10] = $iY
+    $g_aParticles[$iBase][11] = $iY - $iRise
+    $g_aParticles[$iBase][12] = 0
+EndFunc
+
 Func Render_DrawParticles()
     If UBound($g_aParticles) = 0 Then
         Return
@@ -419,6 +466,35 @@ Func Render_DrawParticles()
                         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hSmokeBmp, $iDstX, $iDstY, $iDiam, $iDiam)
                     EndIf
                 EndIf
+
+            Case $PARTICLE_TYPE_DWAYNE_SEAT
+                ; Place surveillee par Dwayne (issue #642) : un pixel monde plein
+                ; ($iSize = $WORLD_RENDER_SCALE) de couleur $g_aParticles[$i][7].
+                ; Apparition en court fondu, plein, puis disparition en fade out
+                ; sur la fin de vie ([5] = vie totale, [4] = vie restante, s).
+                Local $fSeatVis = 1.0
+                Local $fSeatAgeS = $fLifeMax - $fLife
+                If $fSeatAgeS < $DWAYNE_SEAT_PARTICLE_FADE_IN_S Then
+                    $fSeatVis = $fSeatAgeS / $DWAYNE_SEAT_PARTICLE_FADE_IN_S
+                ElseIf $fLife < $DWAYNE_SEAT_PARTICLE_FADE_OUT_S Then
+                    $fSeatVis = $fLife / $DWAYNE_SEAT_PARTICLE_FADE_OUT_S
+                EndIf
+                If $fSeatVis <= 0 Then
+                    ContinueLoop
+                EndIf
+
+                Local $iSeatAlpha = Int(255 * $fSeatVis)
+                If $iSeatAlpha > 255 Then
+                    $iSeatAlpha = 255
+                EndIf
+                Local $iSeatColor = BitOR(BitShift($iSeatAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
+                Local $hSeatBrush = Render_CreateSolidBrush($iSeatColor)
+                ; Positions stockees en MONDE -> converties a l'ecran ici (fixes a
+                ; la scene : suivent la camera).
+                Local $iSeatScreenX = Render_WorldToScreenX($fX)
+                Local $iSeatScreenY = Render_WorldToScreenY($fY)
+                _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iSeatScreenX, $iSeatScreenY, $iSize, $iSize, $hSeatBrush)
+                _GDIPlus_BrushDispose($hSeatBrush)
 
             Case Else
                 Local $fBlinkProgress = (($fLifeMax - $fLife) * 24) + $g_aParticles[$i][8]

@@ -348,6 +348,60 @@ Func CourseAssistant_UpdateTurnSettlement()
     EndIf
 EndFunc
 
+; Particules decoratives de la place surveillee par Dwayne (issue #642) : tant
+; que Dwayne est actif et qu'un siege est surveille, chaque table du bloc cible
+; (etendue horizontale des tables contigues autour du siege ancre, cf.
+; CourseAssistant_IsStudentInWatchedTable) emet en continu de fines particules
+; montantes, emises au centre MONDE de chaque table (positions fixes a la scene,
+; converties a l'ecran au rendu -> suivent la camera). Appele chaque frame en
+; classe (Game_Update).
+Func CourseAssistant_UpdateDwayneSeatParticles()
+    ; Emission seulement une fois Dwayne arrive a son poste, derriere le(s)
+    ; eleve(s) surveille(s) (issue #642) : rien pendant son arrivee/attente.
+    If Not Scene_IsSchool() Or Not CourseAssistant_IsActive($COURSE_ASSISTANT_DWAYNE) _
+            Or Not AssistVisual_IsDwayneAtPost() Then
+        $g_hDwayneSeatParticleTimer = 0
+        Return
+    EndIf
+
+    Local $iRow = -1
+    Local $iCol = -1
+    If Not CourseAssistant_GetWatchedSeat($iRow, $iCol) Then
+        Return
+    EndIf
+
+    ; Cadence : une salve (une particule par table) par intervalle.
+    If $g_hDwayneSeatParticleTimer <> 0 And TimerDiff($g_hDwayneSeatParticleTimer) < $DWAYNE_SEAT_PARTICLE_SPAWN_INTERVAL_MS Then
+        Return
+    EndIf
+    $g_hDwayneSeatParticleTimer = TimerInit()
+
+    ; Etendue horizontale du bloc de tables contigues (une allee - absence de
+    ; table - coupe le bloc), meme regle que CourseAssistant_IsStudentInWatchedTable.
+    Local $iLo = $iCol
+    While Scene_FindTableIndex($iRow, $iLo - 1) >= 0
+        $iLo -= 1
+    WEnd
+    Local $iHi = $iCol
+    While Scene_FindTableIndex($iRow, $iHi + 1) >= 0
+        $iHi += 1
+    WEnd
+
+    Local $iTableAsset = Render_GetClassroomTableAsset()
+    Local $iHalfW = Int(Render_GetAssetWidth($iTableAsset) / 2)
+    Local $iHalfH = Int(Render_GetAssetHeight($iTableAsset) / 2)
+
+    For $iC = $iLo To $iHi
+        Local $iTable = Scene_FindTableIndex($iRow, $iC)
+        If $iTable < 0 Then
+            ContinueLoop
+        EndIf
+        Local $iCenterWorldX = Scene_GetTableWorldX($iTable) + $iHalfW
+        Local $iCenterWorldY = Scene_GetTableWorldY($iTable) + $iHalfH
+        Particles_SpawnDwayneSeatGlow($iCenterWorldX, $iCenterWorldY)
+    Next
+EndFunc
+
 Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
     $iDamage = Int($iDamage)
     If $iDamage <= 0 Then

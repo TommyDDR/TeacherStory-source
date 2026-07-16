@@ -242,7 +242,21 @@ Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Enum _
         $PARTICLE_TYPE_BURST = 0, _
         $PARTICLE_TYPE_DRINK, _
-        $PARTICLE_TYPE_SMOKE
+        $PARTICLE_TYPE_SMOKE, _
+        $PARTICLE_TYPE_DWAYNE_SEAT
+; Particules decoratives de la place surveillee par Dwayne (issue #642) :
+; emises en continu dans un disque de rayon $DWAYNE_SEAT_PARTICLE_RADIUS px monde
+; centre sur chaque table du bloc cible, montee lente de RISE px monde, taille
+; d'un pixel monde ($WORLD_RENDER_SCALE), disparition en fade out.
+Global Const $DWAYNE_SEAT_PARTICLE_COLOR_RGB = 0x99E2D1
+Global Const $DWAYNE_SEAT_PARTICLE_RADIUS = 8          ; px monde
+Global Const $DWAYNE_SEAT_PARTICLE_RISE_MIN = 3         ; px monde
+Global Const $DWAYNE_SEAT_PARTICLE_RISE_MAX = 5         ; px monde (5 max vers le haut)
+Global Const $DWAYNE_SEAT_PARTICLE_LIFE_MIN_MS = 1000
+Global Const $DWAYNE_SEAT_PARTICLE_LIFE_MAX_MS = 2000
+Global Const $DWAYNE_SEAT_PARTICLE_FADE_IN_S = 0.2
+Global Const $DWAYNE_SEAT_PARTICLE_FADE_OUT_S = 0.6
+Global Const $DWAYNE_SEAT_PARTICLE_SPAWN_INTERVAL_MS = 90
 Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_RENDER_X = 78
@@ -1228,6 +1242,8 @@ Global $g_bCourseAssistantNukeBonusPending = False
 ; Table surveillee par Dwayne : siege ancre stocke en [rang, colonne] (reutilise
 ; la colonne de save course_assistant_watched_students, issue #615).
 Global $g_aCourseAssistantWatchedStudents[0]
+; Cadence d'emission des particules de la place surveillee par Dwayne (#642).
+Global $g_hDwayneSeatParticleTimer = 0
 Global $g_bTeacherTwinoidDamageActionActive = False
 Global $g_bTeacherTwinoidDamageActionUsed = False
 ; twinoid_upgrade : nombre d'actions damageantes deja servies par le twinoide
@@ -4127,6 +4143,7 @@ Func Game_Update()
         Bus_Update()
         StudentWalk_Update()
         AssistVisual_Update()
+        CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
         Student_UpdateLossIcons()
         Student_UpdateGradeFloats()

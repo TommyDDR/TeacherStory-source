@@ -1074,6 +1074,16 @@ Func AssistVisual_IsVisible()
     Return (Scene_IsSchool() And CourseAssistant_HasActiveAssistant())
 EndFunc
 
+; Dwayne a-t-il fini de rejoindre son poste, campe derriere le siege surveille ?
+; (issue #642) True seulement une fois immobile a son poste (etat IDLE, plus en
+; attente a gauche de James) : les particules de la place ne s'emettent qu'alors.
+Func AssistVisual_IsDwayneAtPost()
+    If $g_iAssistVisualRoster <> $COURSE_ASSISTANT_DWAYNE Then
+        Return False
+    EndIf
+    Return ($g_iAssistVisualState = $ASSIST_VISUAL_STATE_IDLE And Not $g_bAssistVisualAtWait)
+EndFunc
+
 ; Cle de profondeur : meme convention que les eleves en deplacement (#583).
 Func AssistVisual_GetDepthY()
     Return $g_fAssistVisualY + $STUDENT_WALK_DEPTH_OFFSET
