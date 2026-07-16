@@ -74,6 +74,37 @@ Global $g_bHomeDecoMenuOpen = False
 Global $g_iHomeDecoMenuWidth = 0
 Global $g_iHomeDecoMenuRowH = 0
 
+; Fondu d'apparition / disparition de la partie depliee (issue #646). L'en-tete
+; reste toujours opaque (c'est le bouton de bascule) ; seules les lignes depliees
+; + le nuancier fondent. $g_fHomeDecoMenuFade est l'opacite courante (0..1), qui
+; converge chaque frame vers 1 (menu ouvert) ou 0 (ferme) en $HOMEDECO_MENU_FADE_MS.
+Global Const $HOMEDECO_MENU_FADE_MS = 100
+Global $g_fHomeDecoMenuFade = 0.0
+
+; Les lignes depliees restent rendues tant que le fondu n'est pas termine : sinon
+; elles disparaitraient d'un coup a la fermeture au lieu de fondre. "Deplie" =
+; ouvert OU fondu en cours.
+Func HomeDecoMenu_IsExpanded()
+    Return $g_bHomeDecoMenuOpen Or $g_fHomeDecoMenuFade > 0.001
+EndFunc
+
+; Fait converger le fondu vers sa cible (1 ouvert, 0 ferme) pour la frame courante.
+; Une bascule pendant l'anim inverse simplement la course (pas de saut).
+Func HomeDecoMenu_AdvanceFade()
+    Local $fTarget = $g_bHomeDecoMenuOpen ? 1.0 : 0.0
+    If $g_fHomeDecoMenuFade = $fTarget Then
+        Return
+    EndIf
+    Local $fStep = $g_tEngine[$ENGINE_DELTA_MS] / $HOMEDECO_MENU_FADE_MS
+    If $g_fHomeDecoMenuFade < $fTarget Then
+        $g_fHomeDecoMenuFade += $fStep
+        If $g_fHomeDecoMenuFade > 1.0 Then $g_fHomeDecoMenuFade = 1.0
+    Else
+        $g_fHomeDecoMenuFade -= $fStep
+        If $g_fHomeDecoMenuFade < 0.0 Then $g_fHomeDecoMenuFade = 0.0
+    EndIf
+EndFunc
+
 ; === Nuancier (color picker) ================================================
 ; Au clic sur une ligne "> Couleur", un nuancier s'affiche en haut de l'ecran :
 ; 36 colonnes (teinte 0->360) x 4 lignes (luminosite 50%->10%), saturation fixe.
@@ -171,12 +202,17 @@ Func HomeDecoMenu_IsRowVisible($iRow)
 EndFunc
 
 ; Indices absolus des lignes affichees, dans l'ordre d'affichage (compacte). La
-; premiere est toujours l'en-tete. Menu ferme : uniquement l'en-tete.
-Func HomeDecoMenu_GetVisibleRows()
+; premiere est toujours l'en-tete. Non deplie : uniquement l'en-tete.
+; $bExpanded = Default -> deplie si ouvert OU fondu en cours (rendu/survol). Le
+; clic passe False (etat ouvert seul) pour ne cibler que l'en-tete en fermeture.
+Func HomeDecoMenu_GetVisibleRows($bExpanded = Default)
+    If $bExpanded = Default Then
+        $bExpanded = HomeDecoMenu_IsExpanded()
+    EndIf
     Local $aRows[UBound($g_aHomeDecoMenuRowKey)]
     $aRows[0] = 0
     Local $iN = 1
-    If $g_bHomeDecoMenuOpen Then
+    If $bExpanded Then
         For $i = 1 To UBound($g_aHomeDecoMenuRowKey) - 1
             If HomeDecoMenu_IsRowVisible($i) Then
                 $aRows[$iN] = $i
@@ -198,7 +234,9 @@ Func HomeDecoMenu_Render($hGfx)
         $g_iHomeDecoPickerCategory = -1
     EndIf
 
-    ; Sans cache disponible, on dessine directement (chemin de secours).
+    HomeDecoMenu_AdvanceFade()
+
+    ; Sans cache disponible, on dessine directement (chemin de secours, sans fondu).
     If Not HomeDecoMenu_EnsureCache() Then
         HomeDecoMenu_EnsureMetrics($hGfx)
         HomeDecoMenu_RenderContent($hGfx)
@@ -207,21 +245,44 @@ Func HomeDecoMenu_Render($hGfx)
 
     HomeDecoMenu_EnsureMetrics($g_hHomeDecoCacheGfx)
 
-    ; Reconstruction du cache uniquement quand l'etat (cle) change.
+    ; Reconstruction du cache uniquement quand l'etat (cle) change. Le fondu
+    ; n'entre pas dans la cle (seul l'alpha du blit varie chaque frame) : le cache
+    ; contient toujours l'en-tete + la partie depliee tant qu'elle est visible.
     Local $sKey = HomeDecoMenu_BuildCacheKey()
     If $sKey <> $g_sHomeDecoCacheKey Then
         _GDIPlus_GraphicsClear($g_hHomeDecoCacheGfx, 0x00000000)
-        HomeDecoMenu_RenderContent($g_hHomeDecoCacheGfx)
+        HomeDecoMenu_RenderContent($g_hHomeDecoCacheGfx, True)
         $g_sHomeDecoCacheKey = $sKey
     EndIf
 
-    _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    ; Partie depliee : blit du cache a l'opacite du fondu. L'en-tete est ensuite
+    ; redessine opaque par-dessus (bouton toujours visible, jamais en fondu).
+    If $g_fHomeDecoMenuFade >= 0.997 Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    ElseIf $g_fHomeDecoMenuFade > 0.003 Then
+        Local $hAttr = Render_ApplyFadeImageAttributes($g_fHomeDecoMenuFade)
+        If $hAttr = 0 Then
+            _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+        Else
+            _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, _
+                    0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $hAttr)
+        EndIf
+    EndIf
+
+    ; En-tete opaque au-dessus du blit (couvre l'en-tete attenue du cache).
+    HomeDecoMenu_DrawRow($hGfx, 0, 0)
 EndFunc
 
 ; Dessine le contenu (lignes + nuancier) sur le graphique fourni (cache ou direct).
-Func HomeDecoMenu_RenderContent($hGfx)
+; $bSkipHeader = True dans le cache : l'en-tete y est omis car redessine opaque
+; par-dessus le blit attenue (sinon son fond semi-transparent serait cumule deux
+; fois). En chemin de secours (dessin direct), l'en-tete est inclus.
+Func HomeDecoMenu_RenderContent($hGfx, $bSkipHeader = False)
     Local $aRows = HomeDecoMenu_GetVisibleRows()
     For $iPos = 0 To UBound($aRows) - 1
+        If $bSkipHeader And $iPos = 0 Then
+            ContinueLoop
+        EndIf
         HomeDecoMenu_DrawRow($hGfx, $iPos, $aRows[$iPos])
     Next
     HomeDecoColorPicker_Render($hGfx)
@@ -555,7 +616,9 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    Local $aRows = HomeDecoMenu_GetVisibleRows()
+    ; Etat logique (ouvert) et non "deplie" : en fermeture (fondu en cours) seul
+    ; l'en-tete est cliquable ; un reclic dessus rouvre le menu.
+    Local $aRows = HomeDecoMenu_GetVisibleRows($g_bHomeDecoMenuOpen)
     For $iPos = 0 To UBound($aRows) - 1
         If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
             Local $iRow = $aRows[$iPos]
@@ -582,12 +645,18 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
             Else
                 ; Tout autre element de la liste ferme le nuancier.
                 $g_iHomeDecoPickerCategory = -1
+                Local $sSfx = "assets/sounds/sfx/56__SFX_actionSelect.wav"
                 If $iKind = $HOMEDECO_ROW_HEADER Then
                     $g_bHomeDecoMenuOpen = Not $g_bHomeDecoMenuOpen
+                    ; Son d'annulation a la fermeture uniquement (issue #646) ;
+                    ; l'ouverture garde le son de selection standard.
+                    If Not $g_bHomeDecoMenuOpen Then
+                        $sSfx = "assets/sounds/sfx/74__SFX_cancel.wav"
+                    EndIf
                 ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
                     HomeDeco_Cycle($g_aHomeDecoMenuRowCat[$iRow])
                 EndIf
-                Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+                Sound_PlaySfx($sSfx)
             EndIf
             Return True
         EndIf
