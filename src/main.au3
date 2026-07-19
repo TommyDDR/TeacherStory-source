@@ -1436,6 +1436,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ChezSoi.au3"
 #include "GrandesVacances.au3"
 #include "TeacherCutscene.au3"
+#include "CourseArrivalBanner.au3"
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"

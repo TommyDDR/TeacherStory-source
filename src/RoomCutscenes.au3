@@ -1050,10 +1050,11 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; TCS_CALL AssistVisual_ArrivalBegin arme une timeline geree par
     ; AssistVisual_Update, la cinematique de James n'est jamais mise en pause
     ; (no-op sans assistant).
-    Local $aSteps[33][$TCS_COLS] = [ _
+    Local $aSteps[34][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $FADE_COLOR, 0, 0], _
+            [$TCS_CALL, "CourseArrivalBanner_Trigger", 0, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_TIE, 0, 0, 1, 0], _
