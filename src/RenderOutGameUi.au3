@@ -627,6 +627,7 @@ Func RenderOutGameUi_DrawGameView()
     ReplayText_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
     TurnAnnounce_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
     CourseArrivalBanner_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+    GoodMorningSplash_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     Perf_Begin($PERF_SECTION_OVERLAYS)

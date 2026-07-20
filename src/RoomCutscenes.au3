@@ -999,6 +999,36 @@ Func School_ArrivalPlayFightJingle($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 
     Sound_ReleaseSceneMusicAfter($SCHOOL_ARRIVAL_MUSIC_DELAY_MS)
 EndFunc
 
+; Appelee par la cinematique d'arrivee juste apres que James dit T_GoodMorning
+; (issue #652) : affiche le sprite "bonjour" et fait trembler l'ecran, comme
+; a l'ouverture/fermeture de la porte (meme profil de shake, cf.
+; TeacherCutscene_SetFlag / $SCHOOL_DOOR_SHAKE_*).
+Func School_ArrivalShowGoodMorning($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    GoodMorningSplash_Trigger()
+    TeacherCutscene_StartScreenShake(0, $SCHOOL_DOOR_SHAKE_DELTA_Y, $SCHOOL_DOOR_SHAKE_DURATION_MS, $SCHOOL_DOOR_SHAKE_OSCILLATIONS)
+EndFunc
+
+; Decalage (espace ancre eleve) entre la place assise et la position debout a
+; cote de la chaise pendant l'attente de l'arrivee en classe (issue #652).
+Global Const $SCHOOL_ARRIVAL_STAND_OFFSET_X = 11
+Global Const $SCHOOL_ARRIVAL_STAND_OFFSET_Y = 3
+
+; Leve tous les eleves de la classe active, debout a cote de leur chaise
+; (issue #652). Appelee en synchrone au tout debut de la cinematique
+; d'arrivee, cachee par le fondu noir initial.
+Func School_ArrivalStandAllStudents()
+    For $i = 0 To UBound($g_aStudents) - 1
+        StudentWalk_StandBeside($i, $SCHOOL_ARRIVAL_STAND_OFFSET_X, $SCHOOL_ARRIVAL_STAND_OFFSET_Y)
+    Next
+EndFunc
+
+; Rassoit tous les eleves debout depuis School_ArrivalStandAllStudents : le
+; cours commence vraiment (issue #652). Depart echelonne (StudentSit_EnqueueAll,
+; fourchette $STUDENT_SIT_STAGGER_MAX_MS) pour un mouvement plus organique.
+Func School_ArrivalSeatAllStudents($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    StudentSit_EnqueueAll()
+EndFunc
+
 ; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
 ; ment locales a la fonction pour etre retouchees facilement.
 Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -1043,6 +1073,9 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
     $g_tScene[$SCENE_PROF_FRAME] = 0
     TeacherCutscene_ForceSceneFadeOverlay(1.0, $FADE_COLOR)
+    ; Les eleves attendent debout a cote de leur chaise jusqu'au "bonjour"
+    ; (issue #652) ; masque par le fondu noir initial ci-dessus.
+    School_ArrivalStandAllStudents()
 
     ; Arrivee de l'assistant de cours (issue #615) : peu apres James, la porte
     ; se rouvre (sfx), l'assistant apparait en fondu cote classe, la porte se
@@ -1050,7 +1083,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; TCS_CALL AssistVisual_ArrivalBegin arme une timeline geree par
     ; AssistVisual_Update, la cinematique de James n'est jamais mise en pause
     ; (no-op sans assistant).
-    Local $aSteps[34][$TCS_COLS] = [ _
+    Local $aSteps[37][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $FADE_COLOR, 0, 0], _
@@ -1072,6 +1105,9 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_GoodMorning"), $iSayMs, 1, 0, 0], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
+            [$TCS_CALL, "School_ArrivalShowGoodMorning", 0, 0, 0, 0], _
+            [$TCS_WAIT, 1000, 0, 0, 0, 0], _
+            [$TCS_CALL, "School_ArrivalSeatAllStudents", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
             [$TCS_SAY, $sStartNativeSay, $iStartNativeSayMs, 1, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_TAPE_PIED_BACK, 0, 0, 1, 0], _

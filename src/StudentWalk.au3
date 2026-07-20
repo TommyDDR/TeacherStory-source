@@ -71,14 +71,20 @@ Global Const $SWALK_FACING_RIGHT = 3
 ; porte, FADING = arrive a la porte, fondu de disparition en cours.
 Global Const $SWALK_EXIT_MODE = 4
 Global Const $SWALK_EXIT_FADE_MS = 5
-Global Const $SWALK_POINTS_BASE = 6
+; Ancre Y "assise" (avant le decalage visuel debout, issue #652) : seul le mode
+; STANDING la renseigne, pour trier l'eleve dans la profondeur comme s'il etait
+; encore a sa place (le decalage visuel casserait sinon la marge de 1px
+; derriere sa propre table, cf. $STUDENT_WALK_DEPTH_OFFSET).
+Global Const $SWALK_STAND_ANCHOR_Y = 6
+Global Const $SWALK_POINTS_BASE = 7
 Global Const $SWALK_MAX = $SWALK_POINTS_BASE + ($STUDENT_WALK_MAX_POINTS * 2)
 Global $g_aStudentWalkers[0][$SWALK_MAX]
 
 Global Enum _
     $STUDENT_EXIT_MODE_NONE = 0, _
     $STUDENT_EXIT_MODE_RUN, _
-    $STUDENT_EXIT_MODE_FADING
+    $STUDENT_EXIT_MODE_FADING, _
+    $STUDENT_EXIT_MODE_STANDING ; arrivee en classe (issue #652) : arrive au bout du trajet, reste debout (pas rassis, pas de fondu)
 
 ; --- Sortie de classe (cinematique de fin de cours, issue #638) --------------
 ; Tous les eleves courent a la porte et disparaissent en fondu en l'atteignant.
@@ -114,6 +120,18 @@ Global Enum _
     $SMOVE_DELAY, _
     $SMOVE_MAX
 Global $g_aStudentPendingMoves[0][$SMOVE_MAX]
+
+; Rassise echelonnee a l'arrivee en classe (issue #652) : chaque eleve debout
+; (StudentWalk_StandBeside) rejoint sa place avec un petit delai aleatoire,
+; pour un depart plus organique (pas tous synchrones).
+Global Const $STUDENT_SIT_STAGGER_MAX_MS = 250
+
+; File des rassises echelonnees : [eleve, delai restant en ms].
+Global Enum _
+    $SSIT_STUDENT = 0, _
+    $SSIT_DELAY, _
+    $SSIT_MAX
+Global $g_aStudentPendingSits[0][$SSIT_MAX]
 
 Func StudentWalk_FindWalkerIndex($iStudent)
     For $i = 0 To UBound($g_aStudentWalkers) - 1
@@ -174,6 +192,47 @@ Func StudentMove_ApplyAllPending()
         Scene_MoveStudentToTable(Int($g_aStudentPendingMoves[$i][$SMOVE_STUDENT]), Int($g_aStudentPendingMoves[$i][$SMOVE_TABLE]))
     Next
     ReDim $g_aStudentPendingMoves[0][$SMOVE_MAX]
+EndFunc
+
+; Enfile la rassise de TOUS les eleves actuellement debout (issue #652),
+; chacun avec un petit delai aleatoire (depart plus organique, pas synchrone).
+Func StudentSit_EnqueueAll()
+    ReDim $g_aStudentPendingSits[0][$SSIT_MAX]
+    For $i = 0 To UBound($g_aStudents) - 1
+        Local $iIdx = UBound($g_aStudentPendingSits)
+        ReDim $g_aStudentPendingSits[$iIdx + 1][$SSIT_MAX]
+        $g_aStudentPendingSits[$iIdx][$SSIT_STUDENT] = $i
+        $g_aStudentPendingSits[$iIdx][$SSIT_DELAY] = Random(0, $STUDENT_SIT_STAGGER_MAX_MS)
+    Next
+EndFunc
+
+Func StudentSit_RemovePending($iIdx)
+    Local $iLast = UBound($g_aStudentPendingSits) - 1
+    If $iIdx < 0 Or $iIdx > $iLast Then
+        Return
+    EndIf
+    If $iIdx < $iLast Then
+        For $i = 0 To $SSIT_MAX - 1
+            $g_aStudentPendingSits[$iIdx][$i] = $g_aStudentPendingSits[$iLast][$i]
+        Next
+    EndIf
+    ReDim $g_aStudentPendingSits[$iLast][$SSIT_MAX]
+EndFunc
+
+; Decompte les delais de rassise ; declenche StudentWalk_SitBackDown (marche
+; de retour animee) des qu'un delai est ecoule. Appele chaque frame en classe.
+Func StudentSit_UpdatePending($fDeltaMs)
+    Local $i = 0
+    While $i < UBound($g_aStudentPendingSits)
+        Local $fDelay = Number($g_aStudentPendingSits[$i][$SSIT_DELAY]) - $fDeltaMs
+        If $fDelay <= 0 Then
+            StudentWalk_SitBackDown(Int($g_aStudentPendingSits[$i][$SSIT_STUDENT]))
+            StudentSit_RemovePending($i)
+        Else
+            $g_aStudentPendingSits[$i][$SSIT_DELAY] = $fDelay
+            $i += 1
+        EndIf
+    WEnd
 EndFunc
 
 ; True quand l'eleve marche vers la droite : son sprite est alors flippe
@@ -440,6 +499,7 @@ Func StudentWalk_CommitWalkerPath($iStudent, ByRef $aPath, $iCount, $iExitMode)
     $g_aStudentWalkers[$iWalker][$SWALK_POINT_INDEX] = 0
     $g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE] = $iExitMode
     $g_aStudentWalkers[$iWalker][$SWALK_EXIT_FADE_MS] = 0
+    $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = 0
     For $i = 0 To $iCount - 1
         $g_aStudentWalkers[$iWalker][$SWALK_POINTS_BASE + ($i * 2)] = $aPath[$i][0]
         $g_aStudentWalkers[$iWalker][$SWALK_POINTS_BASE + ($i * 2) + 1] = $aPath[$i][1]
@@ -504,6 +564,11 @@ Func StudentWalk_AdvanceWalker($iWalker, $fStep)
             $g_aStudentWalkers[$iWalker][$SWALK_EXIT_FADE_MS] = 0
             Return False
         EndIf
+        ; Arrivee en classe (issue #652) : reste debout a cote de sa chaise,
+        ; pas de rassise automatique (cf. StudentWalk_SitBackDown).
+        If Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_STANDING Then
+            Return False
+        EndIf
         StudentWalk_SeatStudent($iStudent)
         Return True
     EndIf
@@ -516,6 +581,73 @@ Func StudentWalk_SeatStudent($iStudent)
     EndIf
     $g_aStudents[$iStudent][$STUDENT_SEATED] = True
     Scene_ApplyStudentSeatWorldPosition($iStudent)
+EndFunc
+
+; Leve un eleve assis et le plante debout a cote de sa chaise, decale de
+; ($iOffsetX, $iOffsetY) par rapport a sa place (issue #652, cinematique
+; d'arrivee en classe). Contrairement a StudentWalk_Start, aucun trajet n'est
+; anime : l'eleve sort directement du composite de sa table (mode STANDING,
+; jamais rassis automatiquement). No-op si l'eleve n'est pas assis (deja
+; debout/marcheur).
+Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+    If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then
+        Return
+    EndIf
+    Local $fSeatY = Number($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    $g_aStudents[$iStudent][$STUDENT_WORLD_X] = Number($g_aStudents[$iStudent][$STUDENT_WORLD_X]) + $iOffsetX
+    $g_aStudents[$iStudent][$STUDENT_WORLD_Y] = $fSeatY + $iOffsetY
+    Local $aEmptyPath[1][2]
+    StudentWalk_CommitWalkerPath($iStudent, $aEmptyPath, 0, $STUDENT_EXIT_MODE_STANDING)
+    ; Profondeur de tri = celle de la place assise (avant $iOffsetY), pas de la
+    ; position visuelle debout : garde l'eleve derriere sa propre table.
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    If $iWalker >= 0 Then
+        $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = $fSeatY
+    EndIf
+EndFunc
+
+; True si l'eleve est actuellement plante debout a cote de sa chaise
+; (StudentWalk_StandBeside, issue #652) : son rendu masque alors les pieds
+; (cf. Student_DrawCompositeLowerToGraphics), il n'anime aucune marche.
+Func StudentWalk_IsStanding($iStudent)
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    If $iWalker < 0 Then Return False
+    Return Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_STANDING
+EndFunc
+
+; Inverse de StudentWalk_StandBeside : ramene l'eleve marcher jusqu'a sa place
+; (mode NONE, rassise normale a l'arrivee) au lieu de le teleporter. No-op si
+; l'eleve n'est pas en mode STANDING (deja assis, ou marcheur normal/sortie en
+; cours).
+Func StudentWalk_SitBackDown($iStudent)
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    If $iWalker < 0 Then
+        Return
+    EndIf
+    If Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) <> $STUDENT_EXIT_MODE_STANDING Then
+        Return
+    EndIf
+
+    ; Cible = position de siege canonique (Scene_ApplyStudentSeatWorldPosition,
+    ; source de verite unique), lue puis restauree pour ne pas teleporter avant
+    ; que la marche de retour ne soit commise.
+    Local $fStandX = Number($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $fStandY = Number($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    If Not Scene_ApplyStudentSeatWorldPosition($iStudent) Then
+        StudentWalk_SeatStudent($iStudent)
+        StudentWalk_RemoveWalker($iWalker)
+        Return
+    EndIf
+    Local $aPath[1][2]
+    $aPath[0][0] = Number($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    $aPath[0][1] = Number($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    $g_aStudents[$iStudent][$STUDENT_WORLD_X] = $fStandX
+    $g_aStudents[$iStudent][$STUDENT_WORLD_Y] = $fStandY
+
+    StudentWalk_CommitWalkerPath($iStudent, $aPath, 1, $STUDENT_EXIT_MODE_NONE)
 EndFunc
 
 Func StudentWalk_RemoveWalker($iWalker)
@@ -535,7 +667,7 @@ EndFunc
 ; chaque frame en classe. Meme clamp de delta que Teacher_MoveTowardTarget.
 Func StudentWalk_Update()
     If UBound($g_aStudentWalkers) = 0 And UBound($g_aStudentPendingMoves) = 0 _
-            And UBound($g_aStudentPendingExits) = 0 Then
+            And UBound($g_aStudentPendingExits) = 0 And UBound($g_aStudentPendingSits) = 0 Then
         Return
     EndIf
 
@@ -550,6 +682,7 @@ Func StudentWalk_Update()
     ; avance comme les autres marcheurs.
     StudentMove_UpdatePending($fDeltaSeconds * 1000)
     StudentExit_UpdatePending($fDeltaSeconds * 1000)
+    StudentSit_UpdatePending($fDeltaSeconds * 1000)
 
     Local $fStep = $STUDENT_MOVE_SPEED * $fDeltaSeconds
     Local $i = 0
@@ -593,6 +726,10 @@ Func StudentWalk_FinishAll()
     ; ci-dessous comme les autres marcheurs : l'etat persiste (STUDENT_SEATED)
     ; reste ainsi coherent pour la sauvegarde / le prochain cours.
     ReDim $g_aStudentPendingExits[0][$SEXIT_MAX]
+    ; Rassises echelonnees non encore declenchees (issue #652) : abandonnees,
+    ; les eleves concernes sont de toute facon rassis ci-dessous (STANDING
+    ; inclus, comme tout autre marcheur restant).
+    ReDim $g_aStudentPendingSits[0][$SSIT_MAX]
     For $i = 0 To UBound($g_aStudentWalkers) - 1
         StudentWalk_SeatStudent(Int($g_aStudentWalkers[$i][$SWALK_STUDENT]))
     Next

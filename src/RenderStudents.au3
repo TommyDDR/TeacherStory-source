@@ -414,7 +414,15 @@ Func Render_DrawDepthSortedClassroom()
         If $iWalkStudent < 0 Or $iWalkStudent >= UBound($g_aStudents) Then
             ContinueLoop
         EndIf
-        $aActorDepthY[$iActorCount] = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_Y] + $STUDENT_WALK_DEPTH_OFFSET
+        ; Debout a cote de sa chaise (issue #652) : trie sur l'ancre "assise"
+        ; (avant le decalage visuel) plutot que la position debout reelle, sinon
+        ; le decalage casse la marge de 1px derriere sa propre table et l'eleve
+        ; se retrouve dessine devant.
+        Local $iDepthAnchorY = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_Y]
+        If Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_STANDING Then
+            $iDepthAnchorY = $g_aStudentWalkers[$i][$SWALK_STAND_ANCHOR_Y]
+        EndIf
+        $aActorDepthY[$iActorCount] = $iDepthAnchorY + $STUDENT_WALK_DEPTH_OFFSET
         $aActorWorldX[$iActorCount] = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_X]
         $aActorStudent[$iActorCount] = $iWalkStudent
         $iActorCount += 1

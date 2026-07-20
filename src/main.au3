@@ -542,6 +542,7 @@ Global Enum _
     $ASSET_DOOR_CLOSE_2_FLIP, _
     $ASSET_DOOR_OPEN_2, _
     $ASSET_DOOR_OPEN_2_FLIP, _
+    $ASSET_GOOD_MORNING, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
     $ASSET_DESK_FLIP, _
@@ -1437,6 +1438,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "GrandesVacances.au3"
 #include "TeacherCutscene.au3"
 #include "CourseArrivalBanner.au3"
+#include "GoodMorningSplash.au3"
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
@@ -1985,6 +1987,9 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_DOOR_OPEN_2] <> 0 Then
         $g_aAssets[$ASSET_DOOR_OPEN_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_OPEN_2], Render_GetAssetWidth($ASSET_DOOR_OPEN_2), Render_GetAssetHeight($ASSET_DOOR_OPEN_2))
     EndIf
+    ; Sprite "bonjour" affiche a l'arrivee en classe quand James dit T_GoodMorning
+    ; (issue #652) : seule image du jeu choisie selon la langue active.
+    $g_aAssets[$ASSET_GOOD_MORNING] = Render_LoadImage("assets/images/classroom/bonjour-" & StringUpper(L10n_Locale()) & ".png")
     $g_aAssets[$ASSET_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/salle-prof2.png")
     $g_aAssets[$ASSET_MUR_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/murs-prof2.png")
     $g_aAssets[$ASSET_EARTH] = Render_LoadImage("assets/images/teachers_room/earth.png")

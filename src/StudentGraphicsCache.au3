@@ -446,15 +446,20 @@ Func Student_CreateCompositeUpperBitmap($iIndex)
 EndFunc
 
 Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
-    Local $iFootFrame = 0
-    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
-        $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
-    EndIf
-
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(10))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $g_aStudentTintWidths[$iIndex][1], $g_aStudentTintHeights[$iIndex][1], $iDstX + Render_ScaledOffset(0), $iDstY + Render_ScaledOffset(9))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $g_aStudentTintWidths[$iIndex][0], $g_aStudentTintHeights[$iIndex][0], $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(15))
+
+    ; Debout a cote de sa chaise (issue #652) : aucune marche a animer, on
+    ; n'affiche pas du tout ASSET_STUDENT_FOOT (pas meme une frame figee).
+    If StudentWalk_IsStanding($iIndex) Then
+        Return
+    EndIf
+    Local $iFootFrame = 0
+    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
+        $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
+    EndIf
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
 EndFunc
 
