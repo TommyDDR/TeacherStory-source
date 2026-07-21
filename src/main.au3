@@ -898,6 +898,11 @@ Global Enum _
     $ASSET_BUS, _
     $ASSET_BUS_ROUES, _
     $ASSET_BUS_OMBRE, _
+    $ASSET_PASSANT, _
+    $ASSET_PASSANT_OMBRE, _
+    $ASSET_CANICHE, _
+    $ASSET_CANICHE_LAISSE, _
+    $ASSET_CANICHE_OMBRE, _
     $ASSET_HOME_TABLEAU_CADRE, _
     $ASSET_HOME_TABLEAU_1, _
     $ASSET_HOME_TABLEAU_2, _
@@ -1429,6 +1434,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StudentLogic.au3"
 #include "RenderWorld.au3"
 #include "Bus.au3"
+#include "PassantDog.au3"
 #include "RenderEffects.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
@@ -1947,6 +1953,11 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_BUS] = Render_LoadImage("assets/images/bus/bus.png")
     $g_aAssets[$ASSET_BUS_ROUES] = Render_LoadImage("assets/images/bus/bus_roues.png")
     $g_aAssets[$ASSET_BUS_OMBRE] = Render_LoadImage("assets/images/bus/bus_ombre.png")
+    $g_aAssets[$ASSET_PASSANT] = Render_LoadImage("assets/images/anim_events/passant_dog/passant.png")
+    $g_aAssets[$ASSET_PASSANT_OMBRE] = Render_LoadImage("assets/images/anim_events/passant_dog/passant_ombre.png")
+    $g_aAssets[$ASSET_CANICHE] = Render_LoadImage("assets/images/anim_events/passant_dog/caniche.png")
+    $g_aAssets[$ASSET_CANICHE_LAISSE] = Render_LoadImage("assets/images/anim_events/passant_dog/caniche_laisse.png")
+    $g_aAssets[$ASSET_CANICHE_OMBRE] = Render_LoadImage("assets/images/anim_events/passant_dog/caniche-ombre.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -3607,6 +3618,7 @@ Func Input_HandleKeyboard()
     Static $bF3Down = False
     Static $bF4Down = False
     Static $bBDown = False
+    Static $bPDown = False
     Static $bXDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
@@ -3627,6 +3639,7 @@ Func Input_HandleKeyboard()
     Local $bF3Now = Input_IsKeyDown(0x72)
     Local $bF4Now = Input_IsKeyDown(0x73)
     Local $bBNow = Input_IsKeyDown(0x42)
+    Local $bPNow = Input_IsKeyDown(0x50)
     Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
@@ -3717,6 +3730,10 @@ Func Input_HandleKeyboard()
     ; B = declenche manuellement un passage de bus dans la rue (issue #309).
     If $bBNow And Not $bBDown And Scene_IsSchool() Then
         Bus_TriggerManualPass()
+    EndIf
+    ; P = declenche manuellement un passage du passant et son chien (issue #662).
+    If $bPNow And Not $bPDown And Scene_IsSchool() Then
+        PassantDog_TriggerManualPass()
     EndIf
 
     ; Debug : 'X' ajoute 10 XP en cours, uniquement quand le mode debug F1
@@ -3850,6 +3867,7 @@ Func Input_HandleKeyboard()
     $bF3Down = $bF3Now
     $bF4Down = $bF4Now
     $bBDown = $bBNow
+    $bPDown = $bPNow
 EndFunc
 
 ; Saisie souris (issue #495) : hover global + clics par overlay/scene, dans
@@ -4175,6 +4193,7 @@ Func Game_Update()
     If Scene_IsSchool() Then
         ReplayText_Update()
         Bus_Update()
+        PassantDog_Update()
         StudentWalk_Update()
         AssistVisual_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
@@ -4607,6 +4626,9 @@ Func Render_DrawScene()
         ; Bus d'ambiance dans la rue (issue #309) : dessine par-dessus le decor
         ; exterieur fige (donc devant l'abri), avant les entites de la classe.
         Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Passant qui promene son chien dans la rue (issue #662) : meme couche
+        ; d'ambiance que le bus, devant le decor exterieur fige.
+        PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Prof d'ambiance dans le couloir (issue #626) : figurant d'arriere-plan,
         ; dessine apres le decor du couloir et avant les entites de la classe.
         CorridorProf_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
