@@ -90,36 +90,13 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
     Local $bTargetTeacher = False
     StudentAttacks_ResolveTargets($iAttacker, $sTarget, $aTargetStudents, $bTargetTeacher)
 
-    If $bTargetTeacher And $iDamages > 0 Then
-        ; Résistance (passif damage_resist_pct) : chance d'annuler entièrement
-        ; les dégâts subis par le prof sur cette attaque.
-        Local $iResistChance = $TEACHER_BASE_DAMAGE_RESIST_CHANCE + SkillChoice_GetPassiveTotal("damage_resist_pct")
-        If $iResistChance > 0 And Random(1, 100, 1) <= $iResistChance Then
-            Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
-            Skills_ClearTeacherDamageMemory()
-        Else
-            Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
-            ; La crise de nerfs a HP 0 est declenchee par Scene_AdjustProfHp
-            ; (check centralise, commun a toutes les sources de degats).
-            ; $bStudentAttack : seule source que le blocage d'Eddy intercepte.
-            Scene_AdjustProfHp(-$iDamages, False, True)
-            Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
-            If $iApplied > 0 Then
-                Skills_RegisterTeacherDamage($iAttacker, $iApplied)
-            Else
-                Skills_ClearTeacherDamageMemory()
-            EndIf
-        EndIf
-    EndIf
+    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
 
     For $j = 0 To UBound($aTargetStudents) - 1
         Local $iTarget = $aTargetStudents[$j]
         If $iTarget < 0 Or $iTarget >= UBound($g_aStudents) Then ContinueLoop
         If Int($g_aStudents[$iTarget][$STUDENT_HP]) <= 0 Then ContinueLoop
 
-        If $iDamages > 0 Then
-            Student_ApplyHpDelta($iTarget, -$iDamages)
-        EndIf
         If $iBoredom > 0 Then
             Student_ApplyBoredomDelta($iTarget, $iBoredom)
         EndIf
@@ -127,6 +104,34 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
             State_AddActiveState($iTarget, $iEtat, $iAttacker)
         EndIf
     Next
+EndFunc
+
+; Inflige les degats de l'attaque (damages_formula/damages_value) au self-control
+; de James : ces degats visent toujours le prof, jamais la betise d'un eleve,
+; quel que soit le point d'entree (cible simple ou gestionnaire scripte).
+Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    If $iDamages <= 0 Then Return
+
+    ; Résistance (passif damage_resist_pct) : chance d'annuler entièrement
+    ; les dégâts subis par le prof sur cette attaque.
+    Local $iResistChance = $TEACHER_BASE_DAMAGE_RESIST_CHANCE + SkillChoice_GetPassiveTotal("damage_resist_pct")
+    If $iResistChance > 0 And Random(1, 100, 1) <= $iResistChance Then
+        Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
+        Skills_ClearTeacherDamageMemory()
+        Return
+    EndIf
+
+    Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
+    ; La crise de nerfs a HP 0 est declenchee par Scene_AdjustProfHp
+    ; (check centralise, commun a toutes les sources de degats).
+    ; $bStudentAttack : seule source que le blocage d'Eddy intercepte.
+    Scene_AdjustProfHp(-$iDamages, False, True)
+    Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
+    If $iApplied > 0 Then
+        Skills_RegisterTeacherDamage($iAttacker, $iApplied)
+    Else
+        Skills_ClearTeacherDamageMemory()
+    EndIf
 EndFunc
 
 Func StudentAttacks_ResolveDamages($iAttackIndex)
@@ -289,9 +294,10 @@ Func StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
         StudentAttacks_AppendAllOthers($aTargets, $iAttacker)
     EndIf
 
+    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+
     For $j = 0 To UBound($aTargets) - 1
         Local $iTarget = $aTargets[$j]
-        If $iDamages > 0 Then Student_ApplyHpDelta($iTarget, -$iDamages)
         If $iBoredom > 0 Then Student_ApplyBoredomDelta($iTarget, $iBoredom)
         If $iEtat >= 0 Then State_AddActiveState($iTarget, $iEtat, $iAttacker)
     Next
@@ -300,13 +306,12 @@ EndFunc
 ; Malaise vagal : self gagne KO (etat 6) ; chaque autre élève gagne Mort de rire (1) ou Dissipé (2) au hasard.
 Func StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    If $iDamages > 0 Then Student_ApplyHpDelta($iAttacker, -$iDamages)
+    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
     State_AddActiveState($iAttacker, 6, $iAttacker)
 
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iAttacker Then ContinueLoop
         If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
-        If $iDamages > 0 Then Student_ApplyHpDelta($i, -$iDamages)
         Local $iRoll = Random(1, 2, 1)
         State_AddActiveState($i, $iRoll, $iAttacker)
     Next
@@ -324,7 +329,7 @@ Func StudentAttacks_HandleSaleChouchou($iAttacker, $iAttackIndex)
     Local $iChouchou = StudentAttacks_FindStudentWithEtat(19)
     If $iChouchou < 0 Then Return
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    If $iDamages > 0 Then Student_ApplyHpDelta($iChouchou, -$iDamages)
+    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
     Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
     If $iEtat >= 0 Then State_AddActiveState($iChouchou, $iEtat, $iAttacker)
 EndFunc
