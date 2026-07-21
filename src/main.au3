@@ -905,6 +905,8 @@ Global Enum _
     $ASSET_CANICHE_OMBRE, _
     $ASSET_SKATER, _
     $ASSET_SKATER_OMBRE, _
+    $ASSET_VOLEUR_OMBRE, _
+    $ASSET_VOLEUR_SAC, _
     $ASSET_HOME_TABLEAU_CADRE, _
     $ASSET_HOME_TABLEAU_1, _
     $ASSET_HOME_TABLEAU_2, _
@@ -1438,6 +1440,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Bus.au3"
 #include "PassantDog.au3"
 #include "Skater.au3"
+#include "Voleur.au3"
 #include "RenderEffects.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
@@ -1963,6 +1966,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_CANICHE_OMBRE] = Render_LoadImage("assets/images/anim_events/passant_dog/caniche-ombre.png")
     $g_aAssets[$ASSET_SKATER] = Render_LoadImage("assets/images/anim_events/skater/skater.png")
     $g_aAssets[$ASSET_SKATER_OMBRE] = Render_LoadImage("assets/images/anim_events/skater/skater_ombre.png")
+    $g_aAssets[$ASSET_VOLEUR_OMBRE] = Render_LoadImage("assets/images/anim_events/voleur/voleur_ombre.png")
+    $g_aAssets[$ASSET_VOLEUR_SAC] = Render_LoadImage("assets/images/anim_events/voleur/voleur_sac.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -3625,6 +3630,7 @@ Func Input_HandleKeyboard()
     Static $bBDown = False
     Static $bPDown = False
     Static $bKDown = False
+    Static $bVDown = False
     Static $bXDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
@@ -3647,6 +3653,7 @@ Func Input_HandleKeyboard()
     Local $bBNow = Input_IsKeyDown(0x42)
     Local $bPNow = Input_IsKeyDown(0x50)
     Local $bKNow = Input_IsKeyDown(0x4B)
+    Local $bVNow = Input_IsKeyDown(0x56)
     Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
@@ -3745,6 +3752,10 @@ Func Input_HandleKeyboard()
     ; K = declenche manuellement un passage du skateboarder (issue #664).
     If $bKNow And Not $bKDown And Scene_IsSchool() Then
         Skater_TriggerManualPass()
+    EndIf
+    ; V = declenche manuellement un passage du voleur (issue #666).
+    If $bVNow And Not $bVDown And Scene_IsSchool() Then
+        Voleur_TriggerManualPass()
     EndIf
 
     ; Debug : 'X' ajoute 10 XP en cours, uniquement quand le mode debug F1
@@ -3880,6 +3891,7 @@ Func Input_HandleKeyboard()
     $bBDown = $bBNow
     $bPDown = $bPNow
     $bKDown = $bKNow
+    $bVDown = $bVNow
 EndFunc
 
 ; Saisie souris (issue #495) : hover global + clics par overlay/scene, dans
@@ -4207,6 +4219,7 @@ Func Game_Update()
         Bus_Update()
         PassantDog_Update()
         Skater_Update()
+        Voleur_Update()
         StudentWalk_Update()
         AssistVisual_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
@@ -4636,6 +4649,9 @@ Func Render_DrawScene()
     Render_DrawShockwaves()
 
     If Scene_IsSchool() Then
+        ; Voleur d'ambiance dans la rue (issue #666) : meme couche que le
+        ; skateboarder, le passant et le bus, devant le decor exterieur fige.
+        Voleur_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Skateboarder d'ambiance dans la rue (issue #664) : meme couche que le
         ; passant et le bus, devant le decor exterieur fige.
         Skater_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
