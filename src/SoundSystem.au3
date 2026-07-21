@@ -63,6 +63,9 @@ Global $g_hSoundLoopSfxTimer = 0
 ; boucle. Meme principe MCI (pas de boucle native) : Sound_Update le relance.
 Global $g_sSoundFootstepAlias = ""
 Global $g_hSoundFootstepTimer = 0
+; Index (0/1) du prochain fichier de $TEACHER_FOOTSTEP_SFX_LOOP a jouer, pour
+; alterner les deux sons de pas (issue #656).
+Global $g_iSoundFootstepIndex = 0
 
 ; --- Volume ------------------------------------------------------------------
 ; Volume par type de son, en pourcentage par paliers (0 / 50 / 100). Applique
@@ -344,13 +347,7 @@ Func Sound_SetFootstepsActive($bActive)
         If $g_sSoundFootstepAlias <> "" Then Return ; deja en cours
         ; Pas de SFX hors ecran de jeu (issue #339), comme Sound_PlaySfxLoop.
         If Game_IsMusicBlocked() Then Return
-        Local $sAlias = _Sound_GetSfxAlias($TEACHER_FOOTSTEP_SFX_LOOP)
-        If $sAlias = "" Then Return
-        $g_sSoundFootstepAlias = $sAlias
-        _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
-        _Sound_Mci("seek " & $sAlias & " to start")
-        _Sound_Mci("play " & $sAlias)
-        $g_hSoundFootstepTimer = TimerInit()
+        _Sound_PlayFootstepAt($g_iSoundFootstepIndex)
     Else
         If $g_sSoundFootstepAlias = "" Then Return
         _Sound_Mci("stop " & $g_sSoundFootstepAlias)
@@ -358,8 +355,21 @@ Func Sound_SetFootstepsActive($bActive)
     EndIf
 EndFunc
 
+; Ouvre/joue le fichier de pas $iIndex (0 ou 1) et avance l'index pour la
+; prochaine relance, de facon a alterner les deux sons (issue #656).
+Func _Sound_PlayFootstepAt($iIndex)
+    Local $sAlias = _Sound_GetSfxAlias($TEACHER_FOOTSTEP_SFX_LOOP[$iIndex])
+    If $sAlias = "" Then Return
+    $g_sSoundFootstepAlias = $sAlias
+    _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
+    _Sound_Mci("seek " & $sAlias & " to start")
+    _Sound_Mci("play " & $sAlias)
+    $g_hSoundFootstepTimer = TimerInit()
+    $g_iSoundFootstepIndex = Mod($iIndex + 1, 2)
+EndFunc
+
 ; Relance la boucle de pas des qu'elle s'arrete (meme principe que la musique et
-; que _Sound_UpdateLoopSfx, sur son slot dedie).
+; que _Sound_UpdateLoopSfx, sur son slot dedie), avec l'autre fichier de pas.
 Func _Sound_UpdateFootstepLoop()
     If $g_sSoundFootstepAlias = "" Then Return
     If TimerDiff($g_hSoundFootstepTimer) < $SOUND_LOOP_GUARD_MS Then Return
@@ -367,9 +377,7 @@ Func _Sound_UpdateFootstepLoop()
     Local $sMode = _Sound_Mci("status " & $g_sSoundFootstepAlias & " mode", True)
     If @error Then Return
     If StringStripWS($sMode, 3) = "stopped" Then
-        _Sound_Mci("seek " & $g_sSoundFootstepAlias & " to start")
-        _Sound_Mci("play " & $g_sSoundFootstepAlias)
-        $g_hSoundFootstepTimer = TimerInit()
+        _Sound_PlayFootstepAt($g_iSoundFootstepIndex)
     EndIf
 EndFunc
 

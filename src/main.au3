@@ -433,7 +433,8 @@ Global Const $TEACHER_CORRECT_GRADE_SFX = "assets/sounds/sfx/92__SFX_levelUp.wav
 Global Const $TEACHER_CORRECT_WRITE_SFX_LOOP = "assets/sounds/sfx/40__SFX_write.wav"
 ; Pas de James : SFX joue en boucle tant que James se deplace (lie au mouvement
 ; reel, voir Teacher_UpdateFootstepSound). Slot de boucle dedie cote SoundSystem.
-Global Const $TEACHER_FOOTSTEP_SFX_LOOP = "assets/sounds/sfx/31__SFX_footstep02.wav"
+; Les deux fichiers alternent a chaque pas (issue #656).
+Global Const $TEACHER_FOOTSTEP_SFX_LOOP[2] = ["assets/sounds/sfx/88__SFX_footstep01.wav", "assets/sounds/sfx/31__SFX_footstep02.wav"]
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
