@@ -901,6 +901,7 @@ Func Teacher_StartGoToClassAction()
         If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
             Return False
         EndIf
+        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
         ; Hub post-mission (mission validee) : le bouton « Nouvelle mission »
         ; joue la meme cinematique « aller au lit » que « Aller en cours »,
         ; puis ouvre l'ecran de choix de mission a la fin du fondu.
@@ -917,6 +918,7 @@ Func Teacher_StartGoToClassAction()
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
         Return False
     EndIf
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
 
     ; Le choix de skill (level-up) s'intercale desormais APRES la cinematique
     ; (cf. StaffRoom_OnGoToClassEnd), pas au clic.

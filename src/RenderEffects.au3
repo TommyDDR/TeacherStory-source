@@ -176,6 +176,7 @@ EndFunc
 Func Particles_SpawnSmokePuff($iCenterX, $iCenterY)
     Local $iCount = $JAMES_PYJAMA_SMOKE_COUNT
     If $iCount < 1 Then Return
+    Sound_PlaySfx("assets/sounds/sfx/34__SFX_windTriple.wav")
     Smoke_EnsurePuffBitmaps()
     Local $iBase = UBound($g_aParticles)
     ReDim $g_aParticles[$iBase + $iCount][13]
