@@ -355,6 +355,10 @@ Func State_RemoveActiveState($iStudentId, $iEtatId)
     ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
     If $bChanged Then
         Student_InvalidateStatusVisuals($iStudentId)
+        ; Etat "Invisible" (id 9, issue #658) leve : fumee de reapparition.
+        If $iEtatId = 9 Then
+            Student_SpawnReappearSmoke($iStudentId)
+        EndIf
     EndIf
     Return $bChanged
 EndFunc
@@ -387,6 +391,7 @@ EndFunc
 Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
     Local $iWrite = 0
     Local $bChanged = False
+    Local $bInvisibilityEnded = False
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         Local $bKeep = True
@@ -399,6 +404,10 @@ Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
             EndIf
             If Not $bKeep Then
                 $bChanged = True
+                ; Etat "Invisible" (id 9, issue #658) leve : fumee de reapparition.
+                If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) = 9 Then
+                    $bInvisibilityEnded = True
+                EndIf
                 ContinueLoop
             EndIf
         EndIf
@@ -414,6 +423,9 @@ Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
     ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
     If $bChanged Then
         Student_InvalidateStatusVisuals($iStudentId)
+        If $bInvisibilityEnded Then
+            Student_SpawnReappearSmoke($iStudentId)
+        EndIf
     EndIf
     Return $bChanged
 EndFunc
@@ -945,6 +957,10 @@ Func State_DecrementStudentDurations($iStudentId)
                 If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) <= 0 Then
                     $bKeep = False
                     $bChanged = True
+                    ; Etat "Invisible" (id 9, issue #658) expire : fumee de reapparition.
+                    If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) = 9 Then
+                        Student_SpawnReappearSmoke($iStudentId)
+                    EndIf
                 EndIf
             EndIf
 

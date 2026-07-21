@@ -164,11 +164,48 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
     For $i = 1 To $iTurnCount
         State_ProcessAllStudentsTiming("turn_end", $tContext)
         State_ProcessTeacherTiming("turn_end", $tContext)
+        Scene_ProcessHiddenMoveChances()
         State_ProcessAllStudentsTiming("next_turn", $tContext)
         State_ProcessTeacherTiming("next_turn", $tContext)
         State_ProcessAllStudentsTiming("turn_start", $tContext)
         State_ProcessTeacherTiming("turn_start", $tContext)
         Student_ProcessTurnActions()
+    Next
+EndFunc
+
+; Deplacement furtif (issue #658) : tout eleve porteur du flag d'etat
+; "hidden_move" (ex. Invisible) a une chance par fin de tour de rejoindre une
+; place libre au hasard, comme s'il en profitait pour se deplacer sans etre vu.
+Global Const $SCENE_HIDDEN_MOVE_CHANCE_PCT = 25
+Global Const $SCENE_HIDDEN_MOVE_STAGGER_MS = 400
+
+Func Scene_ProcessHiddenMoveChances()
+    ; Occupation locale (comme Skills_HandleLeaderAction, issue #632) : le
+    ; deplacement reel est differe (StudentMove_EnqueueDelayed), donc $g_aTables
+    ; n'est pas encore a jour entre deux eleves traites dans la meme passe.
+    Local $aOccupied[UBound($g_aTables)]
+    For $i = 0 To UBound($g_aTables) - 1
+        $aOccupied[$i] = (Int($g_aTables[$i][$TABLE_OCCUPANT]) >= 0)
+    Next
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Not State_StudentHasFlag($i, "hidden_move") Then
+            ContinueLoop
+        EndIf
+        If Random(1, 100, 1) > $SCENE_HIDDEN_MOVE_CHANCE_PCT Then
+            ContinueLoop
+        EndIf
+
+        Local $iTargetTable = Scene_FindRandomFreeTableIndex($aOccupied)
+        If $iTargetTable < 0 Then
+            ContinueLoop
+        EndIf
+
+        $aOccupied[$iTargetTable] = True
+        StudentMove_EnqueueDelayed($i, $iTargetTable, Random(0, $SCENE_HIDDEN_MOVE_STAGGER_MS, 1))
     Next
 EndFunc
 
@@ -736,6 +773,25 @@ Func Scene_FindTableIndex($iRow, $iCol)
         Return -1
     EndIf
     Return $g_aTableIndexGrid[$iRow][$iCol]
+EndFunc
+
+; Place libre choisie au hasard parmi les tables marquees libres dans
+; $aOccupied (issue #658, deplacement furtif du flag "hidden_move"). Le tableau
+; d'occupation est fourni par l'appelant (et non relu depuis $g_aTables) pour
+; pouvoir reserver localement les places deja attribuees dans la meme passe,
+; cf. Skills_HandleLeaderAction. Retourne -1 s'il n'en reste aucune.
+Func Scene_FindRandomFreeTableIndex(ByRef $aOccupied)
+    Local $aFree[0]
+    For $i = 0 To UBound($aOccupied) - 1
+        If Not $aOccupied[$i] Then
+            ReDim $aFree[UBound($aFree) + 1]
+            $aFree[UBound($aFree) - 1] = $i
+        EndIf
+    Next
+    If UBound($aFree) = 0 Then
+        Return -1
+    EndIf
+    Return $aFree[Random(0, UBound($aFree) - 1, 1)]
 EndFunc
 
 Func Scene_ApplyStudentSeatWorldPosition($iStudentIndex)

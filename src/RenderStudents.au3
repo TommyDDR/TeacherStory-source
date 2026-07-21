@@ -535,6 +535,12 @@ Func Render_DrawWalkingStudent($iIndex)
     If $bExitRunner Then $bDefeated = False
     $g_fStudentWalkDrawAlpha = StudentWalk_GetExitDrawAlpha($iIndex)
 
+    ; Etat "Invisible" (id 9, issue #658) : deplacement furtif, le corps anime
+    ; en direct (pieds) doit rester translucide comme le reste du sprite.
+    If Render_IsStudentInvisible($iIndex) Then
+        $g_fStudentWalkDrawAlpha *= (0x80 / 255)
+    EndIf
+
     ; Marche vers la droite (issue #583) : sprite complet (bas anime + haut)
     ; mirore horizontalement autour du centre du composite, meme patron que
     ; Render_DrawStudentOverlaySpriteToGraphics. Les barres de vie/ennui sont
@@ -934,10 +940,43 @@ Func Render_IsStudentDefeated($iStudentIndex)
     Return Not State_IsStudentActive($iStudentIndex)
 EndFunc
 
+; Etat "Invisible" (id 9, issue #658).
+Func Render_IsStudentInvisible($iStudentIndex)
+    If $iStudentIndex < 0 Or $iStudentIndex >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Return (State_FindActiveStateIndex($iStudentIndex, 9) >= 0)
+EndFunc
+
+; Nuage de fumee (issue #658) quand un eleve redevient visible (fin de l'etat
+; Invisible), centre sur son sprite. Reutilise le systeme de particules deja
+; en place pour la teleportation en pyjama de James (cf. Home_SpawnPyjamaSmoke).
+Func Student_SpawnReappearSmoke($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Local $iScrX = Render_WorldToScreenX($g_aStudents[$iStudentId][$STUDENT_WORLD_X])
+    Local $iScrY = Render_WorldToScreenY($g_aStudents[$iStudentId][$STUDENT_WORLD_Y])
+    Local $iCenterX = $iScrX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT) + Int(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH) / 2)
+    Local $iCenterY = $iScrY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) + Int(Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT) / 2)
+    Particles_SpawnSmokePuff($iCenterX, $iCenterY)
+EndFunc
+
 Func Render_CreateDefeatedStudentImageAttributes()
     Static $hAttributes = 0
     If $hAttributes = 0 Then
         $hAttributes = Render_CreateBrightnessImageAttributes(0.5, 1)
+    EndIf
+    Return $hAttributes
+EndFunc
+
+; Etat "Invisible" (id 9, issue #658) : alpha fixe 0x80/255, sans assombrissement.
+Func Render_CreateInvisibleStudentImageAttributes()
+    Static $hAttributes = 0
+    If $hAttributes = 0 Then
+        $hAttributes = Render_CreateBrightnessImageAttributes(1, 0x80 / 255)
     EndIf
     Return $hAttributes
 EndFunc
@@ -1121,7 +1160,9 @@ Func Render_DrawStudentLower($iIndex, $iX, $iY, $bDefeated)
     Local $hAttributes = 0
 
     Render_DrawStudentGlow($iIndex, $iX, $iY)
-    If $bDefeated Then
+    If Render_IsStudentInvisible($iIndex) Then
+        $hAttributes = Render_CreateInvisibleStudentImageAttributes()
+    ElseIf $bDefeated Then
         $hAttributes = Render_CreateDefeatedStudentImageAttributes()
     EndIf
 
@@ -1153,6 +1194,8 @@ Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
     If $g_fStudentWalkDrawAlpha < 0.995 Then
         ; Fondu de sortie de classe (issue #638), combine au grisage "vaincu".
         $hAttributes = Render_ApplyStudentExitFadeAttributes($g_fStudentWalkDrawAlpha, $bDefeated)
+    ElseIf Render_IsStudentInvisible($iIndex) Then
+        $hAttributes = Render_CreateInvisibleStudentImageAttributes()
     ElseIf $bDefeated Then
         $hAttributes = Render_CreateDefeatedStudentImageAttributes()
     EndIf
