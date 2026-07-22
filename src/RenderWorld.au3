@@ -140,6 +140,17 @@ Func Render_RebuildStaticScene()
             _GDIPlus_GraphicsClear($g_hSchoolForegroundGraphics, 0x00000000)
             Render_DrawRoomsForegroundFixedToGraphics($g_hSchoolForegroundGraphics, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
         EndIf
+        ; Decor de rue (wall_street / bg_street) : couche a part, reconstruite en
+        ; meme temps que le statique/foreground (meme marge de pan) et blittee
+        ; apres eux dans Render_DrawScene, toujours apres TOUTES les salles quelle
+        ; que soit la classe active (issue #670). Avant, ce decor etait baque dans
+        ; la couche statique (qui ne contient que les salles <= classe active) :
+        ; les salles suivantes (couche foreground) le recouvraient donc au lieu de
+        ; s'afficher devant.
+        If $g_hSchoolOutsideBitmap <> 0 And $g_hSchoolOutsideGraphics <> 0 Then
+            _GDIPlus_GraphicsClear($g_hSchoolOutsideGraphics, 0x00000000)
+            Render_DrawRoomPlanOutsideFixedToGraphics($g_hSchoolOutsideGraphics, $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
+        EndIf
     EndIf
 
     $g_bRenderSkipActiveMaskedWall = False
@@ -469,20 +480,6 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Return $g_hActiveRoomMaskedWallBitmap
 EndFunc
 
-Func Render_DisposeRoomPlanOutsideCache()
-    If $g_hRoomPlanOutsideCacheGraphics <> 0 Then
-        _GDIPlus_GraphicsDispose($g_hRoomPlanOutsideCacheGraphics)
-        $g_hRoomPlanOutsideCacheGraphics = 0
-    EndIf
-    If $g_hRoomPlanOutsideCacheBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hRoomPlanOutsideCacheBitmap)
-        $g_hRoomPlanOutsideCacheBitmap = 0
-    EndIf
-
-    $g_iRoomPlanOutsideCacheCameraX = -100000
-    $g_iRoomPlanOutsideCacheCameraY = -100000
-EndFunc
-
 Func Render_DisposeRoomPlanRoom4Cache()
     If $g_hRoomPlanRoom4CacheGraphics <> 0 Then
         _GDIPlus_GraphicsDispose($g_hRoomPlanRoom4CacheGraphics)
@@ -579,39 +576,6 @@ Func Render_DisposeRoomPlanOtherBackCache()
 
     $g_iRoomPlanOtherBackCacheCameraX = -100000
     $g_iRoomPlanOtherBackCacheCameraY = -100000
-EndFunc
-
-Func Render_EnsureRoomPlanOutsideCache($iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
-    Local $iCameraX = Render_GetSnappedCameraX()
-    Local $iCameraY = Render_GetSnappedCameraY()
-    If $g_hRoomPlanOutsideCacheBitmap <> 0 And $g_hRoomPlanOutsideCacheGraphics <> 0 And _
-            $g_iRoomPlanOutsideCacheCameraX = $iCameraX And $g_iRoomPlanOutsideCacheCameraY = $iCameraY Then
-        Return $g_hRoomPlanOutsideCacheBitmap
-    EndIf
-
-    Render_DisposeRoomPlanOutsideCache()
-
-    $g_hRoomPlanOutsideCacheBitmap = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
-    If $g_hRoomPlanOutsideCacheBitmap = 0 Then
-        Return 0
-    EndIf
-
-    $g_hRoomPlanOutsideCacheGraphics = _GDIPlus_ImageGetGraphicsContext($g_hRoomPlanOutsideCacheBitmap)
-    If $g_hRoomPlanOutsideCacheGraphics = 0 Then
-        Render_DisposeRoomPlanOutsideCache()
-        Return 0
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($g_hRoomPlanOutsideCacheGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hRoomPlanOutsideCacheGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hRoomPlanOutsideCacheGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hRoomPlanOutsideCacheGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($g_hRoomPlanOutsideCacheGraphics, 0x00000000)
-    Render_DrawRoomPlanOutsideFixedToGraphics($g_hRoomPlanOutsideCacheGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
-    $g_iRoomPlanOutsideCacheCameraX = $iCameraX
-    $g_iRoomPlanOutsideCacheCameraY = $iCameraY
-
-    Return $g_hRoomPlanOutsideCacheBitmap
 EndFunc
 
 Func Render_EnsureRoomPlanOtherCorridor1Cache(ByRef $aCorridorWallAssets, ByRef $aCorridorWallAssets2)
@@ -919,9 +883,23 @@ Func Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_3, $iRoom1X + 135, $iRoom1Y + 30)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_4, $iRoom2X + 15, $iRoom2Y + 22)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_STREET_1, $iRoom3X + 81, $iRoom3Y + 41)
+EndFunc
+
+; Props de rue (agent, feu rouge) : hors de la refonte de l'ordre d'affichage
+; (issue #670), qui ne concerne que wall_street/bg_street. Restent dessines
+; tot (comme avant). L'abri en est extrait (Render_DrawAbriToGraphics) : il
+; doit desormais s'afficher apres le bg_street, comme le bus/voleur/skateur/
+; passant (issue #670).
+Func Render_DrawRoomPlanStreetPropsFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AGENT, $iRoom1X + 371, $iRoom1Y + 76)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_FEU_ROUGE, $iRoom3X + 310, $iRoom3Y + 105)
+EndFunc
+
+; Abri de bus : dessine par frame apres le bg_street/wall_street (issue #670),
+; comme le bus/voleur/skateur/passant qui s'appuient dessus pour leur
+; profondeur (issues #309/#662/#664/#666).
+Func Render_DrawAbriToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
 EndFunc
 
 Func Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
@@ -1125,6 +1103,10 @@ EndFunc
 
 Func Render_DrawRooms()
     Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
+    ; Repli sans cache (bitmaps de couches indisponibles) : toutes les salles
+    ; sont dessinees dans l'appel ci-dessus, donc le decor de rue reste
+    ; correctement apres elles ici (issue #670).
+    Render_DrawRoomPlanOutsideFixedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
 EndFunc
 
 Func Render_DrawRoomsForegroundToGraphics($hGraphics, $iMinRoom)
@@ -1315,12 +1297,12 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
         EndIf
     EndIf
 
-    Local $hOutsideCache = Render_EnsureRoomPlanOutsideCache($iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
-    If $hOutsideCache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hOutsideCache, 0, 0)
-    Else
-        Render_DrawRoomPlanOutsideFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom2X, $iRoom2Y, $iRoom3X, $iRoom3Y)
-    EndIf
+    ; Props de rue (agent, abri, feu rouge) : position inchangee (statique,
+    ; dessines tot). Le bus/voleur/skateur/passant se dessinent juste apres,
+    ; devant ces props mais avant les entites de classe (issues #309/#662/#664/
+    ; #666) ; contrairement au wall_street/bg_street (issue #670), ils ne sont
+    ; pas concernes par le recouvrement par les salles en couche foreground.
+    Render_DrawRoomPlanStreetPropsFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
 
     If $bIncludeDynamicTables Then
         Render_DrawChairs()

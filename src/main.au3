@@ -1187,6 +1187,11 @@ Global $g_iHudScalarInteractionsLocked = -999
 Global $g_iHudAnimHp100 = -999
 Global $g_iHudAnimTurn100 = -999
 Global $g_hSchoolForegroundBitmap = 0
+; Couche decor de rue (wall_street / bg_street), a part du statique/foreground
+; pour rester toujours devant toutes les salles quelle que soit la classe
+; active (issue #670). Voir Render_RebuildStaticScene.
+Global $g_hSchoolOutsideBitmap = 0
+Global $g_hSchoolOutsideGraphics = 0
 ; Calques mobilier home / salle des profs (issue #565), geres dans RenderWorld
 ; (Render_EnsureSceneFurnitureLayers / Render_DisposeSceneFurnitureLayers).
 Global $g_hSceneFurnitureLayerABitmap = 0
@@ -1318,10 +1323,6 @@ Global $g_bTeacherSpecialThrowSoundTriggered = False
 ; PIJAMA_WALK_BACK). Remis a False a chaque changement de scene (Scene_SetActiveScene),
 ; donc il faut une nouvelle action a chaque retour a la maison pour le re-armer.
 Global $g_bHomePyjama = False
-Global $g_hRoomPlanOutsideCacheBitmap = 0
-Global $g_hRoomPlanOutsideCacheGraphics = 0
-Global $g_iRoomPlanOutsideCacheCameraX = -100000
-Global $g_iRoomPlanOutsideCacheCameraY = -100000
 Global $g_hRoomPlanRoom4CacheBitmap = 0
 Global $g_hRoomPlanRoom4CacheGraphics = 0
 Global $g_iRoomPlanRoom4CacheCameraX = -100000
@@ -1709,6 +1710,10 @@ Func Render_CreateTargets()
     If $g_hSchoolForegroundBitmap <> 0 Then
         $g_hSchoolForegroundGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolForegroundBitmap)
     EndIf
+    $g_hSchoolOutsideBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
+    If $g_hSchoolOutsideBitmap <> 0 Then
+        $g_hSchoolOutsideGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolOutsideBitmap)
+    EndIf
 
     If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
@@ -1726,6 +1731,11 @@ Func Render_CreateTargets()
         _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolForegroundGraphics, 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolForegroundGraphics, 2)
         _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolForegroundGraphics, 0)
+    EndIf
+    If $g_hSchoolOutsideGraphics <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolOutsideGraphics, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolOutsideGraphics, 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolOutsideGraphics, 0)
     EndIf
 
     Render_CreateGameViewTarget()
@@ -1902,7 +1912,6 @@ Func Render_InvalidateAllCaches()
     Render_DisposeRoomPlanRoom2Cache()
     Render_DisposeRoomPlanRoom3Cache()
     Render_DisposeRoomPlanRoom4Cache()
-    Render_DisposeRoomPlanOutsideCache()
     Render_DisposeActiveRoomMaskedWallCache()
     Render_RebuildStaticScene()
 EndFunc
@@ -4649,18 +4658,6 @@ Func Render_DrawScene()
     Render_DrawShockwaves()
 
     If Scene_IsSchool() Then
-        ; Voleur d'ambiance dans la rue (issue #666) : meme couche que le
-        ; skateboarder, le passant et le bus, devant le decor exterieur fige.
-        Voleur_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
-        ; Skateboarder d'ambiance dans la rue (issue #664) : meme couche que le
-        ; passant et le bus, devant le decor exterieur fige.
-        Skater_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
-        ; Passant qui promene son chien dans la rue (issue #662) : meme couche
-        ; d'ambiance que le bus, devant le decor exterieur fige.
-        PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
-        ; Bus d'ambiance dans la rue (issue #309) : dessine par-dessus le decor
-        ; exterieur fige (donc devant l'abri), avant les entites de la classe.
-        Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Prof d'ambiance dans le couloir (issue #626) : figurant d'arriere-plan,
         ; dessine apres le decor du couloir et avant les entites de la classe.
         CorridorProf_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -4681,6 +4678,23 @@ Func Render_DrawScene()
         Else
             Render_DrawRoomsForegroundToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
         EndIf
+        ; Decor de rue (wall_street / bg_street) : toujours devant TOUTES les
+        ; salles, quelle que soit la classe active (issue #670).
+        If $g_hSchoolOutsideBitmap <> 0 Then
+            Local $iOutsideBlitOffsetX = 0
+            Local $iOutsideBlitOffsetY = 0
+            Render_GetStaticSceneBlitOffset($iOutsideBlitOffsetX, $iOutsideBlitOffsetY)
+            _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hSchoolOutsideBitmap, $iOutsideBlitOffsetX, $iOutsideBlitOffsetY)
+        Else
+            Render_DrawRoomPlanOutsideFixedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
+        EndIf
+        ; Abri, puis voleur/skateur/passant/bus d'ambiance (issue #670) : tous
+        ; apres le bg_street, ordre relatif inchange (issues #309/#662/#664/#666).
+        Render_DrawAbriToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
+        Voleur_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Skater_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
@@ -5009,7 +5023,6 @@ Func Render_RegisterEngineDisposers()
     Render_RegisterDisposer("Render_DisposeRoomPlanRoom2Cache")
     Render_RegisterDisposer("Render_DisposeRoomPlanRoom3Cache")
     Render_RegisterDisposer("Render_DisposeRoomPlanRoom4Cache")
-    Render_RegisterDisposer("Render_DisposeRoomPlanOutsideCache")
     Render_RegisterDisposer("Render_DisposeActiveRoomMaskedWallCache")
     Render_RegisterDisposer("Render_DisposeRoomChronoTextCache")
     Render_RegisterDisposer("Render_ReleaseAlphaProc")
@@ -5131,6 +5144,14 @@ Func Game_Shutdown()
         EndIf
         _GDIPlus_BitmapDispose($g_hSchoolForegroundBitmap)
         $g_hSchoolForegroundBitmap = 0
+    EndIf
+    If $g_hSchoolOutsideBitmap <> 0 Then
+        If $g_hSchoolOutsideGraphics <> 0 Then
+            _GDIPlus_GraphicsDispose($g_hSchoolOutsideGraphics)
+            $g_hSchoolOutsideGraphics = 0
+        EndIf
+        _GDIPlus_BitmapDispose($g_hSchoolOutsideBitmap)
+        $g_hSchoolOutsideBitmap = 0
     EndIf
     If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
         _WinAPI_DeleteDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
