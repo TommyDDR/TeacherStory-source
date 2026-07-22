@@ -124,6 +124,7 @@ Func Save_EnsureSchema()
             "courses_elapsed INTEGER NOT NULL DEFAULT 0, " & _
             "defeated_course_cells TEXT NOT NULL DEFAULT '', " & _
             "consumed_sick_leave_cells TEXT NOT NULL DEFAULT '', " & _
+            "sick_leave_trigger_cells TEXT NOT NULL DEFAULT '', " & _
             "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
             "completed_at TEXT NOT NULL DEFAULT '', " & _
             "FOREIGN KEY(course_type) REFERENCES course_types(id))")

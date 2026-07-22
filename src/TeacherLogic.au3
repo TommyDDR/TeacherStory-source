@@ -749,7 +749,6 @@ Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
     EndIf
 
     Hud_ClearSelection()
-    $g_bTeacherSickLeaveAction = False
     $g_tScene[$SCENE_PROF_RESTING] = False
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
@@ -758,7 +757,7 @@ Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
     $g_bTeacherSpecialThrowSoundTriggered = False
     Room_StartRestCutscene($iSceneType, $iCouchNode)
     ; Son de validation d'action d'inter-cours (issue #603) : couvre le clic sur le
-    ; canape et le skill off-class offclass_rest / arret maladie.
+    ; canape et le skill off-class offclass_rest.
     Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     Return True
 EndFunc
@@ -772,26 +771,29 @@ Func Teacher_StartRestAction()
     Return Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
 EndFunc
 
+; Skill "Se mettre en arret-maladie" (offclass_sick_leave, salle des profs et
+; home, disponible des que HP < 50% cf. condition "hp_below_half"). James part
+; directement se coucher a home, malade : meme rendu que l'arret maladie
+; forcee par un craquage nerveux (sprite ASSET_JAMES_MALADE). Le prochain
+; cours est saute immediatement et marque "defaite" sur la timeline, exactement
+; comme un cours perdu, pour atterrir directement a l'intercours suivant,
+; toujours alite (cf. SickLeave_StartVoluntaryCutscene).
 Func Teacher_StartSickLeaveAction()
-    If Not Teacher_StartRestAction() Then
+    If Teacher_HasSpecialAnimation() Then
+        Return False
+    EndIf
+    If Not Scene_IsRestRoom() Then
+        Return False
+    EndIf
+    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
         Return False
     EndIf
 
-    $g_bTeacherSickLeaveAction = True
-    Teacher_ShowFloatingText("ARRET", 0xFFFFD27A)
+    Hud_ClearSelection()
+    $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
+    SickLeave_StartVoluntaryCutscene()
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     Return True
-EndFunc
-
-Func Teacher_GetSickLeaveTargetHp()
-    Local $iHpMax = Int($g_tScene[$SCENE_PROF_HP_MAX])
-    Local $iTargetHp = Int((($iHpMax * 2) + 2) / 3)
-    If $iTargetHp < 1 Then
-        $iTargetHp = 1
-    EndIf
-    If $iTargetHp > $iHpMax Then
-        $iTargetHp = $iHpMax
-    EndIf
-    Return $iTargetHp
 EndFunc
 
 ; Resout (scene_type, chair_node, exit_node) pour CORRECT selon la scene active.

@@ -49,6 +49,12 @@ Global $g_aMissionDefeatedCourseCells[0]
 ; consommee, la cellule ne re-declenche plus l'etat malade meme si le home y
 ; revient (ex. hub post-mission rendu sur la meme cellule, cf. issue #403).
 Global $g_aMissionConsumedSickLeaveCells[0]
+; Cellules de pause d'ou le joueur a declenche "Se mettre en arret-maladie"
+; (action volontaire). Affichee avec le 4e sprite de sa tuile normale
+; (cell_midisoir.png), comme un cours defaite utilise le 4e sprite de
+; cell_cours.png : ce n'est PAS la meme chose que la pause "arret maladie"
+; active suivante (Mission_IsSickLeaveRestCell), qui reste alitee.
+Global $g_aMissionSickLeaveTriggerCells[0]
 Global Enum _
         $BASE_GRADE_RULE_NOTE_MIN = 0, _
         $BASE_GRADE_RULE_NOTE_MAX, _
@@ -80,6 +86,7 @@ Func Mission_Reset()
     ReDim $g_aMissionStudents[0][$MISSION_STUDENT_MAX]
     ReDim $g_aMissionDefeatedCourseCells[0]
     ReDim $g_aMissionConsumedSickLeaveCells[0]
+    ReDim $g_aMissionSickLeaveTriggerCells[0]
 EndFunc
 
 Func Mission_RecordDefeatedCourseCell($iCellIndex)
@@ -121,20 +128,47 @@ Func Mission_IsConsumedSickLeaveCell($iCellIndex)
     Return False
 EndFunc
 
-; Signature des cellules de cours defaites : utilisee dans les cles de cache de
-; la timeline (l'apparition d'une cellule "arret maladie" modifie la largeur et
-; donc la mise en page, il faut invalider le bitmap mis en cache).
+; Marque la cellule de pause d'ou "Se mettre en arret-maladie" a ete declenche.
+Func Mission_RecordSickLeaveTriggerCell($iCellIndex)
+    For $i = 0 To UBound($g_aMissionSickLeaveTriggerCells) - 1
+        If Int($g_aMissionSickLeaveTriggerCells[$i]) = Int($iCellIndex) Then
+            Return
+        EndIf
+    Next
+    ReDim $g_aMissionSickLeaveTriggerCells[UBound($g_aMissionSickLeaveTriggerCells) + 1]
+    $g_aMissionSickLeaveTriggerCells[UBound($g_aMissionSickLeaveTriggerCells) - 1] = Int($iCellIndex)
+EndFunc
+
+Func Mission_IsSickLeaveTriggerCell($iCellIndex)
+    For $i = 0 To UBound($g_aMissionSickLeaveTriggerCells) - 1
+        If Int($g_aMissionSickLeaveTriggerCells[$i]) = Int($iCellIndex) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Signature des cellules de cours defaites + des pauses declenchant un arret
+; maladie volontaire : utilisee dans les cles de cache de la timeline (chacune
+; change le sprite affiche par la cellule, il faut invalider le bitmap mis en
+; cache).
 Func Mission_GetDefeatedCourseCellsSignature()
     Local $sSig = ""
     For $i = 0 To UBound($g_aMissionDefeatedCourseCells) - 1
         $sSig &= Int($g_aMissionDefeatedCourseCells[$i]) & ","
     Next
+    $sSig &= "|"
+    For $i = 0 To UBound($g_aMissionSickLeaveTriggerCells) - 1
+        $sSig &= Int($g_aMissionSickLeaveTriggerCells[$i]) & ","
+    Next
     Return $sSig
 EndFunc
 
 ; Une cellule de pause (impaire) est une cellule "arret maladie" si elle suit
-; directement un cours perdu (game over). La cellule de cours defaite a ete
-; enregistree au game over ; la pause forcee a home prend sa suite.
+; directement un cours perdu ou saute (game over, ou arret-maladie volontaire
+; qui saute le cours suivant des le clic : cf. SickLeave_OnVoluntaryFadeOutEnd).
+; La cellule de cours defaite/sautee a ete enregistree via
+; Mission_RecordDefeatedCourseCell ; la pause qui suit prend sa suite.
 Func Mission_IsSickLeaveRestCell($iCellIndex)
     If Mod(Int($iCellIndex), 2) = 0 Then
         Return False
@@ -143,7 +177,8 @@ Func Mission_IsSickLeaveRestCell($iCellIndex)
 EndFunc
 
 ; Vrai quand la scene active est la pause forcee "arret maladie" (home) qui suit
-; un game over : aucune action n'est possible, seul le bouton "Se lever !" agit.
+; un game over ou un arret-maladie volontaire : aucune action n'est possible,
+; seul le bouton "Se lever !" agit.
 Func Mission_IsCurrentSceneSickLeave()
     If Not Scene_IsHome() Then
         Return False

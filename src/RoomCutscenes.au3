@@ -226,25 +226,9 @@ Func Room_OnRestEnd()
     If Scene_IsHome() Then Home_StartPyjamaTransition()
 EndFunc
 
-; Applique l'effet de REST : variante normale (heal fixe) ou arret maladie
-; (heal jusqu'a la HP cible + skip du temps restant). Le drapeau
-; $g_bTeacherSickLeaveAction est arme par Teacher_StartSickLeaveAction
-; avant de declencher la cinematique. L'effet est independant de la scene.
+; Applique l'effet de REST normal (heal fixe). L'effet est independant de la scene.
 Func Room_RestEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    If $g_bTeacherSickLeaveAction Then
-        Local $iTargetHp = Teacher_GetSickLeaveTargetHp()
-        Local $iHealAmount = $iTargetHp - Int($g_tScene[$SCENE_PROF_HP])
-        If $iHealAmount > 0 Then
-            Scene_AdjustProfHp($iHealAmount)
-        EndIf
-        Local $iRemainingTurns = Int($g_tScene[$SCENE_TURN_MAX]) - Int($g_tScene[$SCENE_TURN_ELAPSED])
-        If $iRemainingTurns > 0 Then
-            Scene_AdjustTurnElapsed($iRemainingTurns)
-        EndIf
-        $g_bTeacherSickLeaveAction = False
-    Else
-        Scene_AdjustProfHp(Teacher_GetRestHealAmount())
-    EndIf
+    Scene_AdjustProfHp(Teacher_GetRestHealAmount())
 EndFunc
 
 ;--- CORRECT COPIES (generique staff_room + home) --------------------------
@@ -643,12 +627,16 @@ Func Home_FinalizeNewMission()
     Render_InvalidateAllCaches()
 EndFunc
 
-; Cinematique "Se lever !" depuis l'arret maladie (game over) : James bondit
-; du lit vers le node 9 (ENTER_BED) en parabole (1er frame de SUPERJAMES fige,
-; sprite flippe), lance
-; sa replique, attend 2s, recupere toute sa vie, joue le reste de l'animation,
-; puis la cape super-pij apparait derriere lui (frame 1 puis frame 2 figee).
-; A la fin, on enchaine sur le prochain cours (school).
+; Cinematique "Se lever !" depuis l'arret maladie (game over ou volontaire,
+; toutes deux basees sur une cellule de cours "defaite" suivie de sa pause) :
+; James bondit du lit vers le node 9 (ENTER_BED) en parabole (1er frame de
+; SUPERJAMES fige, sprite flippe), lance sa replique, attend 2s, recupere
+; toute sa vie, joue le reste de l'animation, puis la cape super-pij apparait
+; derriere lui (frame 1 puis frame 2 figee). A la fin, on enchaine sur le
+; prochain cours (school) : dans le cas d'un arret maladie volontaire, le
+; cours saute a deja ete traite au clic sur "Se mettre en arret-maladie" (cf.
+; SickLeave_OnVoluntaryFadeOutEnd), donc ce "prochain cours" est bien le
+; premier cours reellement joue depuis le declenchement.
 Global Const $SICK_LEAVE_JUMP_MS = 700
 Global Const $SICK_LEAVE_JUMP_ARC = 20
 Global Const $SICK_LEAVE_ANIM_FRAME_MS = 130
@@ -699,6 +687,77 @@ EndFunc
 Func SickLeave_OnGetUpEnd()
     Teacher_StopSpecialAnimation()
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+EndFunc
+
+; "Se mettre en arret-maladie" (action volontaire, skill offclass_sick_leave,
+; HP < 50%, hors cours) : petit fondu (sans jingle, contrairement a "Aller en
+; cours") depuis la salle des profs ou home, puis le cours suivant est saute
+; immediatement (pas d'attente d'un "Se lever !" a ce stade) et marque
+; "defaite" sur la timeline (4e sprite de cell_cours.png, exactement comme un
+; cours perdu par craquage nerveux, cf. Mission_RecordDefeatedCourseCell). On
+; atterrit directement a l'intercours d'apres, a home, alite : cette pause
+; herite automatiquement de la tuile "Arret Maladie" (cf.
+; Mission_IsSickLeaveRestCell, qui la derive du cours defaite qui precede).
+; Un second fondu revele la scene. Le "Se lever !" qui suivra a cet intercours
+; est le flux normal, inchange (SickLeave_OnGetUpEnd), et enchaine sur le
+; premier cours reellement joue.
+Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $aSteps[2][$TCS_COLS] = [ _
+            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+Func SickLeave_StartVoluntaryCutscene()
+    Local $aSteps = SickLeave_BuildVoluntaryFadeOutCutscene()
+    TeacherCutscene_Start($aSteps, "SickLeave_OnVoluntaryFadeOutEnd")
+EndFunc
+
+Func SickLeave_OnVoluntaryFadeOutEnd()
+    ; Marque la pause d'ou l'arret a ete declenche (4e sprite de sa tuile
+    ; normale, cf. RenderOutGameUi_DrawTimelineCellSprite) : a calculer avant
+    ; tout changement de scene/COURSES_ELAPSED ci-dessous.
+    Mission_RecordSickLeaveTriggerCell(RenderOutGameUi_GetActiveTimelineCell())
+    ; Saute le prochain cours (marque "defaite", meme tuile qu'un cours perdu
+    ; par craquage nerveux) pour atterrir directement a l'intercours suivant,
+    ; alite.
+    Local $iSkippedCourseCell = Int($g_tMission[$MISSION_COURSES_ELAPSED]) * 2
+    Mission_RecordDefeatedCourseCell($iSkippedCourseCell)
+    $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
+    ; Force home (et non Mission_GetNextSceneAfterCourse, qui alternerait avec
+    ; la salle des profs) : le lit n'existe qu'a home, comme pour le craquage
+    ; nerveux (cf. MissionEnd_Continue).
+    Scene_SetActiveScene($SCENE_TYPE_HOME)
+    $g_tScene[$SCENE_PROF_X] = 185
+    $g_tScene[$SCENE_PROF_Y] = 100
+    SickLeave_StartVoluntaryFadeInCutscene()
+EndFunc
+
+Func SickLeave_BuildVoluntaryFadeInCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ; Le sprite "malade" est normalement applique automatiquement par
+    ; Render_DrawTeacherSprite (Mission_IsCurrentSceneSickLeave), mais cette
+    ; regle se desactive tant qu'une cutscene tourne (Teacher_HasSpecialAnimation).
+    ; Sans cet override explicite, James apparaitrait debout pendant tout le
+    ; fondu d'entree et ne passerait sous la couette qu'a la toute fin.
+    Local $aSteps[3][$TCS_COLS] = [ _
+            [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_MALADE, 0, 0, 0, 0], _
+            [$TCS_SCENE_FADE, $TCS_FADE_IN, $FADE_MS, $FADE_COLOR, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+Func SickLeave_StartVoluntaryFadeInCutscene()
+    ; Force le fondu a 1.0 avant de le faire disparaitre, comme School_BuildArrivalCutscene :
+    ; evite un flash si l'overlay orphelin s'etait deja mis a se resorber seul.
+    TeacherCutscene_ForceSceneFadeOverlay(1.0, $FADE_COLOR)
+    Local $aSteps = SickLeave_BuildVoluntaryFadeInCutscene()
+    TeacherCutscene_Start($aSteps, "SickLeave_OnVoluntaryFadeInEnd")
+EndFunc
+
+Func SickLeave_OnVoluntaryFadeInEnd()
+    Teacher_StopSpecialAnimation()
 EndFunc
 
 ; Clic sur la machine a cafe (salle des profs, issue #475 puis #593) : James

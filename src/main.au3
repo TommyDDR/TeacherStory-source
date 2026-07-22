@@ -1287,7 +1287,6 @@ Global $g_iTeacherTwinoidUsedActions = 0
 ; arme le temps de rejouer une cible sequencee, hors de la fenetre synchrone de
 ; l'action ($g_bTeacherTwinoidDamageActionActive est alors deja retombe). 0 = aucun.
 Global $g_iTeacherTwinoidSequencedBonus = 0
-Global $g_bTeacherSickLeaveAction = False
 Global $g_aHudGrayAssets[$ASSET_MAX]
 ; Cache des icones de skills floutees pour l'animation de roulette (issue #325).
 Global $g_aSkillRouletteBlur[$ASSET_MAX]

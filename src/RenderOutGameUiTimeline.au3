@@ -113,6 +113,10 @@ Func RenderOutGameUi_DrawTimelineCellSprite($hGraphics, $iCellIndex, $iActiveCel
         $iSpriteIndex = ($iCellIndex = $iActiveCell ? 0 : 1)
     ElseIf $bCourse And Mission_IsDefeatedCourseCell($iCellIndex) Then
         $iSpriteIndex = 3
+    ElseIf Not $bCourse And Mission_IsSickLeaveTriggerCell($iCellIndex) Then
+        ; Pause d'ou un arret-maladie volontaire a ete declenche : 4e sprite
+        ; de cell_midisoir.png, comme un cours defaite pour cell_cours.png.
+        $iSpriteIndex = 3
     ElseIf $iCellIndex = $iActiveCell Then
         $iSpriteIndex = 0
     ElseIf $iCellIndex < $iActiveCell Then
@@ -173,7 +177,7 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
                 Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
                 RenderOutGameUi_DrawText($hGraphics, $sSickLabel, $iTextX, $iTextY, 8, 0xFFFFFFFF, False, $iCellW, 16)
-            ElseIf Not ($bCourse And Mission_IsDefeatedCourseCell($i)) Then
+            ElseIf Not ($bCourse And Mission_IsDefeatedCourseCell($i)) And Not (Not $bCourse And Mission_IsSickLeaveTriggerCell($i)) Then
                 Local $iTextSize = ($bCourse ? 9 : 8)
                 Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
                 Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
