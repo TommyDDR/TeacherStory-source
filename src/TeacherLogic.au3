@@ -510,16 +510,16 @@ Func Teacher_Update()
         Return
     EndIf
 
-    Local $bMoveUpLeft = _IsPressed("51")
-    Local $bMoveDownRight = _IsPressed("44")
-    Local $bMoveUpRight = _IsPressed("5A")
-    Local $bMoveDownLeft = _IsPressed("53")
+    Local $bMoveUpLeft = Input_IsKeyDown(0x51)
+    Local $bMoveDownRight = Input_IsKeyDown(0x44)
+    Local $bMoveUpRight = Input_IsKeyDown(0x5A)
+    Local $bMoveDownLeft = Input_IsKeyDown(0x53)
     Local $fMoveX = 0
     Local $fMoveY = 0
     Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
     Local $fIsoStepX = $JAMES_MOVE_SPEED * $fDeltaSeconds
     Local $fIsoStepY = ($JAMES_MOVE_SPEED * 0.5) * $fDeltaSeconds
-    Local $bCtrlNow = (_IsPressed("11") Or _IsPressed("A2") Or _IsPressed("A3"))
+    Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
 
     ; Clamp abnormally large frame deltas to avoid teleporting after a stall.
     If $fDeltaSeconds > 0.05 Then
@@ -557,7 +557,7 @@ Func Teacher_Update()
     If Engine_IsGameWindowActive() Then
         ; Touche « c » : change le chapeau porte (cycle nu + debloques, issue #444).
         Static Local $bHatKeyDown = False
-        Local $bHatKeyNow = _IsPressed("43")
+        Local $bHatKeyNow = Input_IsKeyDown(0x43)
         If $bHatKeyNow And Not $bHatKeyDown Then
             Hats_CycleSelected()
         EndIf
@@ -593,7 +593,7 @@ Func Teacher_Update()
         If($fMoveX <> 0 Or $fMoveY <> 0) Then
             ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
         EndIf
-        if(_IsPressed("DE")) then
+        if(Input_IsKeyDown(0xDE)) then
             ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
         EndIf
 

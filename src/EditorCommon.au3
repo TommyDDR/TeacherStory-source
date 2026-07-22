@@ -155,14 +155,14 @@ Func EditorCommon_HandleTextInput($bEscEdge)
         Return $EDITOR_INPUT_CANCELLED
     EndIf
 
-    Local $bEnter = _IsPressed("0D")
+    Local $bEnter = Input_IsKeyDown(0x0D)
     If $bEnter And Not $g_bEditorKeyEnterDown Then
         $g_bEditorKeyEnterDown = $bEnter
         Return $EDITOR_INPUT_COMMITTED
     EndIf
     $g_bEditorKeyEnterDown = $bEnter
 
-    Local $bBs = _IsPressed("08")
+    Local $bBs = Input_IsKeyDown(0x08)
     If $bBs And Not $g_bEditorKeyBackspaceDown Then
         If StringLen($g_sEditorTextBuffer) > 0 Then
             $g_sEditorTextBuffer = StringLeft($g_sEditorTextBuffer, StringLen($g_sEditorTextBuffer) - 1)
@@ -199,7 +199,7 @@ Func EditorCommon_AppendPressedTextChar()
 EndFunc
 
 Func EditorCommon_TryAppendCharForVk($iVk, ByRef $aDown)
-    Local $bDown = _IsPressed(Hex($iVk, 2))
+    Local $bDown = Input_IsKeyDown($iVk)
     If $bDown And Not $aDown[$iVk] Then
         If StringLen($g_sEditorTextBuffer) < $EDITOR_MAX_TEXT_LEN Then
             Local $sCh = EditorCommon_GetUnicodeForVk($iVk)
@@ -278,14 +278,14 @@ Func EditorCommon_HandleNumberInput($bEscEdge)
         Return $EDITOR_INPUT_CANCELLED
     EndIf
 
-    Local $bEnter = _IsPressed("0D")
+    Local $bEnter = Input_IsKeyDown(0x0D)
     If $bEnter And Not $g_bEditorKeyEnterDown Then
         $g_bEditorKeyEnterDown = $bEnter
         Return $EDITOR_INPUT_COMMITTED
     EndIf
     $g_bEditorKeyEnterDown = $bEnter
 
-    Local $bBs = _IsPressed("08")
+    Local $bBs = Input_IsKeyDown(0x08)
     If $bBs And Not $g_bEditorKeyBackspaceDown Then
         If StringLen($g_sEditorNumberBuffer) > 0 Then
             $g_sEditorNumberBuffer = StringLeft($g_sEditorNumberBuffer, StringLen($g_sEditorNumberBuffer) - 1)
@@ -295,7 +295,7 @@ Func EditorCommon_HandleNumberInput($bEscEdge)
 
     ; Signe - en saisie decimale uniquement.
     If Not $g_bEditorNumberIsHex Then
-        Local $bMin = _IsPressed("BD") Or _IsPressed("6D")
+        Local $bMin = Input_IsKeyDown(0xBD) Or Input_IsKeyDown(0x6D)
         If $bMin And Not $g_bEditorKeyMinusDown Then
             $g_iEditorNumberSign = -$g_iEditorNumberSign
         EndIf
@@ -306,11 +306,11 @@ Func EditorCommon_HandleNumberInput($bEscEdge)
     If $g_bEditorNumberIsHex Then $iMaxLen = 10  ; "0x" + 8 chiffres hex
 
     Static $aDownNum[256]
-    Local $bShift = (_IsPressed("10") Or _IsPressed("A0") Or _IsPressed("A1"))
+    Local $bShift = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
 
     ; Chiffres top row 0-9.
     For $iVk = 0x30 To 0x39
-        Local $bDown = _IsPressed(Hex($iVk, 2))
+        Local $bDown = Input_IsKeyDown($iVk)
         If $bDown And Not $aDownNum[$iVk] Then
             If StringLen($g_sEditorNumberBuffer) < $iMaxLen Then
                 $g_sEditorNumberBuffer &= Chr($iVk)
@@ -321,7 +321,7 @@ Func EditorCommon_HandleNumberInput($bEscEdge)
 
     ; Pave numerique 0-9.
     For $iVk = 0x60 To 0x69
-        Local $bDown = _IsPressed(Hex($iVk, 2))
+        Local $bDown = Input_IsKeyDown($iVk)
         If $bDown And Not $aDownNum[$iVk] Then
             If StringLen($g_sEditorNumberBuffer) < $iMaxLen Then
                 $g_sEditorNumberBuffer &= Chr($iVk - 0x30)
@@ -333,7 +333,7 @@ Func EditorCommon_HandleNumberInput($bEscEdge)
     ; Hex digits (a-f, x) en mode hex.
     If $g_bEditorNumberIsHex Then
         For $iVk = 0x41 To 0x46
-            Local $bDown = _IsPressed(Hex($iVk, 2))
+            Local $bDown = Input_IsKeyDown($iVk)
             If $bDown And Not $aDownNum[$iVk] Then
                 If StringLen($g_sEditorNumberBuffer) < $iMaxLen Then
                     Local $sCh = Chr($iVk)
@@ -343,7 +343,7 @@ Func EditorCommon_HandleNumberInput($bEscEdge)
             EndIf
             $aDownNum[$iVk] = $bDown
         Next
-        Local $bX = _IsPressed("58")
+        Local $bX = Input_IsKeyDown(0x58)
         If $bX And Not $aDownNum[0x58] Then
             If StringLen($g_sEditorNumberBuffer) < $iMaxLen Then
                 If $bShift Then
@@ -366,7 +366,7 @@ EndFunc
 Global $g_bEditorKeyEscDown = False
 
 Func EditorCommon_DetectEscEdge()
-    Local $bEsc = _IsPressed("DF")
+    Local $bEsc = Input_IsKeyDown(0xDF)
     Local $bEdge = ($bEsc And Not $g_bEditorKeyEscDown)
     $g_bEditorKeyEscDown = $bEsc
     Return $bEdge

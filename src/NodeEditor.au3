@@ -419,7 +419,7 @@ EndFunc
 ;--- Input keyboard --------------------------------------------------------
 
 Func NodeEditor_HandleKeyboard()
-    Local $bF8 = _IsPressed("77")
+    Local $bF8 = Input_IsKeyDown(0x77)
     Local $bF8Edge = ($bF8 And Not $g_bNEKeyF8Down)
     $g_bNEKeyF8Down = $bF8
     If $bF8Edge Then
@@ -445,7 +445,7 @@ Func NodeEditor_HandleKeyboard()
         Return True
     EndIf
 
-    Local $bH = _IsPressed("48")
+    Local $bH = Input_IsKeyDown(0x48)
     If $bH And Not $g_bNEKeyHDown Then
         $g_bNodeEditorHelpVisible = Not $g_bNodeEditorHelpVisible
     EndIf
@@ -457,21 +457,21 @@ Func NodeEditor_HandleKeyboard()
         Return True
     EndIf
 
-    Local $bUp = _IsPressed("26")
+    Local $bUp = Input_IsKeyDown(0x26)
     If $bUp And Not $g_bNEKeyUpDown Then
         Local $iNext = NodeEditor_NextOccupiedNode($iSceneType, $g_iNodeEditorSelectedNode, -1)
         If $iNext > 0 Then $g_iNodeEditorSelectedNode = $iNext
     EndIf
     $g_bNEKeyUpDown = $bUp
 
-    Local $bDown = _IsPressed("28")
+    Local $bDown = Input_IsKeyDown(0x28)
     If $bDown And Not $g_bNEKeyDownDown Then
         Local $iNext = NodeEditor_NextOccupiedNode($iSceneType, $g_iNodeEditorSelectedNode, 1)
         If $iNext > 0 Then $g_iNodeEditorSelectedNode = $iNext
     EndIf
     $g_bNEKeyDownDown = $bDown
 
-    Local $bIns = _IsPressed("2D")
+    Local $bIns = Input_IsKeyDown(0x2D)
     If $bIns And Not $g_bNEKeyInsertDown Then
         ; Ajoute le node a la position du curseur. Si le curseur est hors du
         ; game view (panneau, hors fenetre), on tombe sur le centre du game view.
@@ -492,7 +492,7 @@ Func NodeEditor_HandleKeyboard()
     EndIf
     $g_bNEKeyInsertDown = $bIns
 
-    Local $bDel = _IsPressed("2E")
+    Local $bDel = Input_IsKeyDown(0x2E)
     If $bDel And Not $g_bNEKeyDeleteDown And $g_iNodeEditorSelectedNode >= 1 Then
         ; On garde la position visuelle dans la liste : apres suppression, le
         ; node qui prend la place du supprime est selectionne. Si le supprime
@@ -504,19 +504,19 @@ Func NodeEditor_HandleKeyboard()
     EndIf
     $g_bNEKeyDeleteDown = $bDel
 
-    Local $bTab = _IsPressed("09")
+    Local $bTab = Input_IsKeyDown(0x09)
     If $bTab And Not $g_bNEKeyTabDown And $g_iNodeEditorSelectedNode >= 1 Then
         NodeEditor_CycleNodeType($iSceneType, $g_iNodeEditorSelectedNode)
     EndIf
     $g_bNEKeyTabDown = $bTab
 
-    Local $bEnter = _IsPressed("0D")
+    Local $bEnter = Input_IsKeyDown(0x0D)
     If $bEnter And Not $g_bEditorKeyEnterDown And $g_iNodeEditorSelectedNode >= 1 Then
         NodeEditor_BeginPlacePoint()
     EndIf
     $g_bEditorKeyEnterDown = $bEnter
 
-    Local $bL = _IsPressed("4C")
+    Local $bL = Input_IsKeyDown(0x4C)
     If $bL And Not $g_bNEKeyLDown And $g_iNodeEditorSelectedNode >= 1 Then
         If $g_iNodeEditorMode = $NE_MODE_LINK Then
             $g_iNodeEditorMode = $NE_MODE_NAVIGATE
@@ -526,13 +526,13 @@ Func NodeEditor_HandleKeyboard()
     EndIf
     $g_bNEKeyLDown = $bL
 
-    Local $bN = _IsPressed("4E")
+    Local $bN = Input_IsKeyDown(0x4E)
     If $bN And Not $g_bNEKeyNDown And $g_iNodeEditorSelectedNode >= 1 Then
         NodeEditor_BeginEditLabel()
     EndIf
     $g_bNEKeyNDown = $bN
 
-    Local $bF9 = _IsPressed("78")
+    Local $bF9 = Input_IsKeyDown(0x78)
     If $bF9 And Not $g_bNEKeyExportDown Then
         NodeEditor_DoExport()
     EndIf
@@ -548,8 +548,8 @@ Func NodeEditor_HandleMouse()
 
     EditorCommon_UpdateMousePosition()
 
-    Local $bLeft = _IsPressed("01")
-    Local $bRight = _IsPressed("02")
+    Local $bLeft = Input_IsKeyDown(0x01)
+    Local $bRight = Input_IsKeyDown(0x02)
     Local $bLeftEdge = ($bLeft And Not $g_bNEKeyMouseLeftDown)
     Local $bRightEdge = ($bRight And Not $g_bNEKeyMouseRightDown)
     $g_bNEKeyMouseLeftDown = $bLeft

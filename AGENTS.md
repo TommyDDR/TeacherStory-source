@@ -18,6 +18,7 @@ Your name is Dobby.
 - Functions prefixed by domain (Render_, Game_, Input_)
 - No global chaos: structured state
 - Comment important logic
+- Never use `_IsPressed` (Misc.au3, 1 DllCall GetAsyncKeyState per key) for keyboard state checks. Use `Input_IsKeyDown($iVirtualKey)` (main.au3) instead : it reads a keyboard state snapshot refreshed once per frame by `Input_RefreshKeyboardState()` in `Input_Handle()`, avoiding one DllCall per key per frame (issue #565, #672).
 
 ## Priorities
 1. Engine (window + rendering)

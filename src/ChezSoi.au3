@@ -1043,7 +1043,7 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
             EndIf
             If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
                 ; Ctrl+clic : toggle de masse sur tout le type ; sinon toggle unitaire.
-                If _IsPressed("11") Then
+                If Input_IsKeyDown(0x11) Then
                     ChezSoi_DebugToggleSkillType($g_aChezSoiSkillRects[$i][4], Int($g_aChezSoiSkillRects[$i][5]))
                 Else
                     ChezSoi_DebugToggleSkill($g_aChezSoiSkillRects[$i][4], Int($g_aChezSoiSkillRects[$i][5]))

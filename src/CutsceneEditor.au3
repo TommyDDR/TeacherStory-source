@@ -1511,7 +1511,7 @@ EndFunc
 ;--- Input keyboard --------------------------------------------------------
 
 Func CutsceneEditor_HandleKeyboard()
-    Local $bF7 = _IsPressed("76")
+    Local $bF7 = Input_IsKeyDown(0x76)
     Local $bF7Edge = ($bF7 And Not $g_bCEKeyF7Down)
     $g_bCEKeyF7Down = $bF7
     If $bF7Edge Then
@@ -1521,7 +1521,7 @@ Func CutsceneEditor_HandleKeyboard()
 
     If Not $g_bCutsceneEditorEnabled Then Return False
 
-    Local $bH = _IsPressed("48")
+    Local $bH = Input_IsKeyDown(0x48)
     If $bH And Not $g_bCEKeyHDown Then
         $g_bCutsceneEditorHelpVisible = Not $g_bCutsceneEditorHelpVisible
     EndIf
@@ -1566,7 +1566,7 @@ Func CutsceneEditor_HandleKeyboard()
 
     Local $iCount = UBound($g_aCutsceneEditorSteps)
 
-    Local $bUp = _IsPressed("26")
+    Local $bUp = Input_IsKeyDown(0x26)
     If $bUp And Not $g_bCEKeyUpDown And $iCount > 0 Then
         $g_iCutsceneEditorSelected -= 1
         If $g_iCutsceneEditorSelected < 0 Then $g_iCutsceneEditorSelected = $iCount - 1
@@ -1574,7 +1574,7 @@ Func CutsceneEditor_HandleKeyboard()
     EndIf
     $g_bCEKeyUpDown = $bUp
 
-    Local $bDown = _IsPressed("28")
+    Local $bDown = Input_IsKeyDown(0x28)
     If $bDown And Not $g_bCEKeyDownDown And $iCount > 0 Then
         $g_iCutsceneEditorSelected += 1
         If $g_iCutsceneEditorSelected >= $iCount Then $g_iCutsceneEditorSelected = 0
@@ -1582,21 +1582,21 @@ Func CutsceneEditor_HandleKeyboard()
     EndIf
     $g_bCEKeyDownDown = $bDown
 
-    Local $bLeft = _IsPressed("25")
+    Local $bLeft = Input_IsKeyDown(0x25)
     If $bLeft And Not $g_bCEKeyLeftDown And $g_iCutsceneEditorSelected >= 0 Then
         $g_iCutsceneEditorParamSlot -= 1
         CutsceneEditor_ClampParamSlot()
     EndIf
     $g_bCEKeyLeftDown = $bLeft
 
-    Local $bRight = _IsPressed("27")
+    Local $bRight = Input_IsKeyDown(0x27)
     If $bRight And Not $g_bCEKeyRightDown And $g_iCutsceneEditorSelected >= 0 Then
         $g_iCutsceneEditorParamSlot += 1
         CutsceneEditor_ClampParamSlot()
     EndIf
     $g_bCEKeyRightDown = $bRight
 
-    Local $bIns = _IsPressed("2D")
+    Local $bIns = Input_IsKeyDown(0x2D)
     If $bIns And Not $g_bCEKeyInsertDown Then
         Local $iNew = CutsceneEditor_InsertStepAfter($g_iCutsceneEditorSelected, $TCS_WAIT)
         $g_iCutsceneEditorSelected = $iNew
@@ -1604,7 +1604,7 @@ Func CutsceneEditor_HandleKeyboard()
     EndIf
     $g_bCEKeyInsertDown = $bIns
 
-    Local $bDel = _IsPressed("2E")
+    Local $bDel = Input_IsKeyDown(0x2E)
     If $bDel And Not $g_bCEKeyDeleteDown And $g_iCutsceneEditorSelected >= 0 Then
         CutsceneEditor_RemoveStep($g_iCutsceneEditorSelected)
         Local $iNewCount = UBound($g_aCutsceneEditorSteps)
@@ -1615,38 +1615,38 @@ Func CutsceneEditor_HandleKeyboard()
     EndIf
     $g_bCEKeyDeleteDown = $bDel
 
-    Local $bTab = _IsPressed("09")
+    Local $bTab = Input_IsKeyDown(0x09)
     If $bTab And Not $g_bCEKeyTabDown And $g_iCutsceneEditorSelected >= 0 Then
         CutsceneEditor_CycleStepType($g_iCutsceneEditorSelected, 1)
         $g_iCutsceneEditorParamSlot = 0
     EndIf
     $g_bCEKeyTabDown = $bTab
 
-    Local $bEnter = _IsPressed("0D")
+    Local $bEnter = Input_IsKeyDown(0x0D)
     If $bEnter And Not $g_bEditorKeyEnterDown And $g_iCutsceneEditorSelected >= 0 Then
         CutsceneEditor_BeginEditCurrentParam()
     EndIf
     $g_bEditorKeyEnterDown = $bEnter
 
-    Local $bSpace = _IsPressed("20")
+    Local $bSpace = Input_IsKeyDown(0x20)
     If $bSpace And Not $g_bCEKeySpaceDown Then
         CutsceneEditor_StartPreview()
     EndIf
     $g_bCEKeySpaceDown = $bSpace
 
-    Local $bPlus = _IsPressed("6B") Or _IsPressed("BB")
+    Local $bPlus = Input_IsKeyDown(0x6B) Or Input_IsKeyDown(0xBB)
     If $bPlus And Not $g_bCEKeyPlusDown Then
         CutsceneEditor_CycleSceneLibrary(1)
     EndIf
     $g_bCEKeyPlusDown = $bPlus
 
-    Local $bMin = _IsPressed("6D") Or _IsPressed("BD")
+    Local $bMin = Input_IsKeyDown(0x6D) Or Input_IsKeyDown(0xBD)
     If $bMin And Not $g_bEditorKeyMinusDown Then
         CutsceneEditor_CycleSceneLibrary(-1)
     EndIf
     $g_bEditorKeyMinusDown = $bMin
 
-    Local $bF8 = _IsPressed("77")
+    Local $bF8 = Input_IsKeyDown(0x77)
     If $bF8 And Not $g_bCEKeyExportDown Then
         CutsceneEditor_DoExport()
     EndIf
@@ -1662,7 +1662,7 @@ Func CutsceneEditor_HandlePickAnimInput($bEscEdge)
         Return
     EndIf
 
-    Local $bEnter = _IsPressed("0D")
+    Local $bEnter = Input_IsKeyDown(0x0D)
     If $bEnter And Not $g_bEditorKeyEnterDown Then
         CutsceneEditor_CommitPickAnim()
         $g_bEditorKeyEnterDown = $bEnter
@@ -1670,13 +1670,13 @@ Func CutsceneEditor_HandlePickAnimInput($bEscEdge)
     EndIf
     $g_bEditorKeyEnterDown = $bEnter
 
-    Local $bPlus = _IsPressed("6B") Or _IsPressed("BB")
+    Local $bPlus = Input_IsKeyDown(0x6B) Or Input_IsKeyDown(0xBB)
     If $bPlus And Not $g_bCEKeyPlusDown Then
         CutsceneEditor_CycleAnimPreview(1)
     EndIf
     $g_bCEKeyPlusDown = $bPlus
 
-    Local $bMin = _IsPressed("6D") Or _IsPressed("BD")
+    Local $bMin = Input_IsKeyDown(0x6D) Or Input_IsKeyDown(0xBD)
     If $bMin And Not $g_bEditorKeyMinusDown Then
         CutsceneEditor_CycleAnimPreview(-1)
     EndIf
@@ -1691,7 +1691,7 @@ Func CutsceneEditor_HandleMouse()
     ; Met a jour la position souris (Input_Handle a court-circuite son propre update).
     EditorCommon_UpdateMousePosition()
 
-    Local $bLeft = _IsPressed("01")
+    Local $bLeft = Input_IsKeyDown(0x01)
     Local $bEdge = ($bLeft And Not $g_bCEKeyMouseLeftDown)
     $g_bCEKeyMouseLeftDown = $bLeft
 
