@@ -909,6 +909,7 @@ Global Enum _
     $ASSET_VOLEUR_SAC, _
     $ASSET_MOTO, _
     $ASSET_MOTO_ROUES, _
+    $ASSET_VIEUX_TETE, _
     $ASSET_HOME_TABLEAU_CADRE, _
     $ASSET_HOME_TABLEAU_1, _
     $ASSET_HOME_TABLEAU_2, _
@@ -1445,6 +1446,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Skater.au3"
 #include "Voleur.au3"
 #include "Moto.au3"
+#include "Vieux.au3"
 #include "RenderEffects.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
@@ -1982,6 +1984,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_VOLEUR_SAC] = Render_LoadImage("assets/images/anim_events/voleur/voleur_sac.png")
     $g_aAssets[$ASSET_MOTO] = Render_LoadImage("assets/images/anim_events/moto/moto.png")
     $g_aAssets[$ASSET_MOTO_ROUES] = Render_LoadImage("assets/images/anim_events/moto/moto_roues.png")
+    $g_aAssets[$ASSET_VIEUX_TETE] = Render_LoadImage("assets/images/anim_events/vieux/vieux-tete.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -3666,10 +3669,11 @@ Func Input_HandleKeyboard()
     Local $bF3Now = Input_IsKeyDown(0x72)
     Local $bF4Now = Input_IsKeyDown(0x73)
     Local $bBNow = Input_IsKeyDown(0x42)
-    Local $bPNow = Input_IsKeyDown(0x50)
     Local $bKNow = Input_IsKeyDown(0x4B)
-    Local $bVNow = Input_IsKeyDown(0x56)
     Local $bMNow = Input_IsKeyDown(0x4D)
+    Local $bPNow = Input_IsKeyDown(0x50)
+    Local $bVNow = Input_IsKeyDown(0x56)
+    Local $bXNow = Input_IsKeyDown(0x58)
     Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
@@ -3684,7 +3688,11 @@ Func Input_HandleKeyboard()
             ; Debug (issue #367) : ajoute 10 points de confiscation.
             AssistantUnlock_DebugAddPoints(10)
         ElseIf $bAltNow Then
-            Scene_AdjustProfPillCount(1)
+            ; Debug : ajoute 10 XP en cours, uniquement quand le mode debug F1
+            ; (random hand) est actif. Pratique pour tester le passage de niveau.
+            If Skills_IsDebugRandomHandEnabled() Then
+                Teacher_AddExperience(10, False)
+            EndIf
         ElseIf $bCtrlNow Then
             Scene_AdjustProfHp(1)
         Else
@@ -3695,8 +3703,6 @@ Func Input_HandleKeyboard()
         If $bShiftNow Then
             ; Debug (issue #367) : retire 10 points de confiscation.
             AssistantUnlock_DebugAddPoints(-10)
-        ElseIf $bAltNow Then
-            Scene_AdjustProfPillCount(-1)
         ElseIf $bCtrlNow Then
             Scene_AdjustProfHp(-5)
         Else
@@ -3777,14 +3783,10 @@ Func Input_HandleKeyboard()
     If $bMNow And Not $bMDown And Scene_IsSchool() Then
         Moto_TriggerManualPass()
     EndIf
-
-    ; Debug : 'X' ajoute 10 XP en cours, uniquement quand le mode debug F1
-    ; (random hand) est actif. Pratique pour tester le passage de niveau.
-    Local $bXNow = Input_IsKeyDown(0x58)
-    If $bXNow And Not $bXDown And Skills_IsDebugRandomHandEnabled() Then
-        Teacher_AddExperience(10, False)
+    ; X = declenche manuellement un passage du vieux (issue #680).
+    If $bXNow And Not $bXDown And Scene_IsSchool() Then
+        Vieux_TriggerManualPass()
     EndIf
-    $bXDown = $bXNow
 
     If $bCtrlNow Then
         Local $bCameraChanged = false
@@ -3913,6 +3915,7 @@ Func Input_HandleKeyboard()
     $bKDown = $bKNow
     $bVDown = $bVNow
     $bMDown = $bMNow
+    $bXDown = $bXNow
 EndFunc
 
 ; Saisie souris (issue #495) : hover global + clics par overlay/scene, dans
@@ -4242,6 +4245,7 @@ Func Game_Update()
         Skater_Update()
         Voleur_Update()
         Moto_Update()
+        Vieux_Update()
         StudentWalk_Update()
         AssistVisual_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
@@ -4701,15 +4705,16 @@ Func Render_DrawScene()
         Else
             Render_DrawRoomPlanOutsideFixedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
         EndIf
-        ; Abri, puis voleur/skateur/passant/bus/motard d'ambiance (issue #670) :
-        ; tous apres le bg_street, ordre relatif inchange (issues
-        ; #309/#662/#664/#666/#676).
+        ; Abri, puis voleur/skateur/passant/bus/motard/vieux d'ambiance (issue
+        ; #670) : tous apres le bg_street, ordre relatif inchange (issues
+        ; #309/#662/#664/#666/#676/#680).
         Render_DrawAbriToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
         Voleur_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Skater_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Moto_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Vieux_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
