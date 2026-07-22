@@ -1343,7 +1343,7 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     Else
         $g_iHudSelectedType = $iType
         $g_iHudSelectedIndex = $iIndex
-        If Hud_IsSwapActionSelected() Then
+        If Hud_IsSwapActionSelected() Or Hud_IsColumnActionSelected() Then
             $g_tScene[$SCENE_SELECTION_MODE] = 1
         Else
             $g_tScene[$SCENE_SELECTION_MODE] = 0
@@ -1395,6 +1395,26 @@ Func Hud_IsSwapActionSelected()
     EndIf
 
     Return (StringLower(String(Skills_GetSkillLogicKey($iSkillId))) = "swap_students")
+EndFunc
+
+Func Hud_IsColumnActionSelected()
+    If Scene_IsRestRoom() Then
+        Return False
+    EndIf
+
+    Local $iSkillId = -1
+    If $g_iHudSelectedType = $HUD_SLOT_SKILL Then
+        $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
+    ElseIf $g_iHudSelectedType = $HUD_SLOT_ACTION Then
+        $iSkillId = Skills_GetHudActionSlotSkillId($g_iHudSelectedIndex)
+    Else
+        Return False
+    EndIf
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return Skills_IsColumnTargetRequired($iSkillId)
 EndFunc
 
 Func Hud_ResetTurnItemUsage()
