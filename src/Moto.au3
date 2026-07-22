@@ -19,9 +19,9 @@
 ; ============================================================================
 
 ; --- Reference de la ligne de marche (point ou k = 0), relative a l'origine
-; de la classe active (cf. Moto_GetActiveRoomOrigin) : meme offset que les
-; autres evenements de rue, mais recalcule sur la salle reellement affichee au
-; lieu d'etre fige sur la salle 3.
+; de la classe active (cf. StreetActor_GetActiveRoomOrigin, StreetActorCommon.au3)
+; : meme offset que les autres evenements de rue, mais recalcule sur la salle
+; reellement affichee au lieu d'etre fige sur la salle 3.
 Global Const $MOTO_LINE_OFFSET_X = 21
 Global Const $MOTO_LINE_OFFSET_Y = 261
 
@@ -31,8 +31,9 @@ Global Const $MOTO_AXIS_DX = 2
 Global Const $MOTO_AXIS_DY = -1
 
 ; Point de sortie calcule par rapport au point d'entree (distance de trajet),
-; et non comme une constante independante.
-Global Const $MOTO_K_SPAWN = 220           ; k de depart, hors champ haut-droite
+; et non comme une constante independante. Distance de trajet propre a la
+; moto (plus courte que les autres, cf. $STREET_ACTOR_TRAVEL_K_DISTANCE).
+Global Const $MOTO_K_SPAWN = $STREET_ACTOR_K_SPAWN ; k de depart, hors champ haut-droite
 Global Const $MOTO_TRAVEL_K_DISTANCE = 150 ; distance parcourue avant sortie
 Global Const $MOTO_K_DESPAWN = $MOTO_K_SPAWN - $MOTO_TRAVEL_K_DISTANCE
 Global Const $MOTO_SPEED_K = 0.05          ; vitesse le long de l'axe (unites k / ms), motorisee donc rapide
@@ -134,39 +135,13 @@ Func Moto_TriggerManualPass()
     Moto_Spawn()
 EndFunc
 
-; Origine de la salle active (0 = salle 1, 1 = salle 2, 2 = salle 3), meme
-; correspondance que Scene_GetActiveClassroomGridOrigin (Scene.au3).
-Func Moto_GetActiveRoomOrigin(ByRef $iOriginX, ByRef $iOriginY)
-    Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
-        Case 1
-            $iOriginX = $g_tScene[$SCENE_ROOM_2_X]
-            $iOriginY = $g_tScene[$SCENE_ROOM_2_Y]
-        Case 2
-            $iOriginX = $g_tScene[$SCENE_ROOM_3_X]
-            $iOriginY = $g_tScene[$SCENE_ROOM_3_Y]
-        Case Else
-            $iOriginX = $g_tScene[$SCENE_ROOM_1_X]
-            $iOriginY = $g_tScene[$SCENE_ROOM_1_Y]
-    EndSwitch
-EndFunc
-
-; Point d'entree (k = 0) sur l'axe, calcule par rapport a l'origine de la
-; salle active.
-Func Moto_GetLineOrigin(ByRef $fLineX, ByRef $fLineY)
-    Local $iRoomX = 0
-    Local $iRoomY = 0
-    Moto_GetActiveRoomOrigin($iRoomX, $iRoomY)
-    $fLineX = Int($iRoomX) + $MOTO_LINE_OFFSET_X
-    $fLineY = Int($iRoomY) + $MOTO_LINE_OFFSET_Y
-EndFunc
-
 ; Position de reference strictement lineaire (aucun saut) sur l'axe, a la
 ; position courante $g_fMotoK : c'est elle qui porte les roues et sert de
 ; point de depart aux offsets du corps et de la fumee.
 Func Moto_GetBasePosition(ByRef $fBaseX, ByRef $fBaseY)
     Local $fLineX = 0
     Local $fLineY = 0
-    Moto_GetLineOrigin($fLineX, $fLineY)
+    StreetActor_GetLineOrigin($fLineX, $fLineY, $MOTO_LINE_OFFSET_X, $MOTO_LINE_OFFSET_Y)
     $fBaseX = $fLineX + ($g_fMotoK * $MOTO_AXIS_DX)
     $fBaseY = $fLineY + ($g_fMotoK * $MOTO_AXIS_DY)
 EndFunc

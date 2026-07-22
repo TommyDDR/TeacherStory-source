@@ -19,20 +19,23 @@
 ; pour etre recalibrees a l'oeil sans toucher a la logique.
 ; ============================================================================
 
-; --- Reference de la ligne de marche (point ou k = 0) -----------------------
-; Meme convention que le bus (offset monde par rapport a la salle 3), mais
-; decale un peu plus a gauche : le passant marche sur le trottoir, pas sur la
-; route.
-Global Const $PASSANT_DOG_LINE_OFFSET_X = 321
-Global Const $PASSANT_DOG_LINE_OFFSET_Y = 105
+; --- Reference de la ligne de marche (point ou k = 0), relative a l'origine
+; de la classe active (cf. StreetActor_GetActiveRoomOrigin, StreetActorCommon.au3)
+; : meme convention que le bus (offset par rapport a l'origine de la salle),
+; mais decale un peu plus a gauche : le passant marche sur le trottoir, pas
+; sur la route. Recalculee sur la salle reellement affichee au lieu d'etre
+; figee sur la salle 3.
+Global Const $PASSANT_DOG_LINE_OFFSET_X = 21
+Global Const $PASSANT_DOG_LINE_OFFSET_Y = 253
 
 ; Axe isometrique de la rue (identique au bus) : k > 0 = vers le haut-droite
 ; (apparition), k < 0 = vers le bas-gauche (sortie).
 Global Const $PASSANT_DOG_AXIS_DX = 2
 Global Const $PASSANT_DOG_AXIS_DY = -1
 
-Global Const $PASSANT_DOG_K_SPAWN = 220      ; k de depart, hors champ haut-droite
-Global Const $PASSANT_DOG_K_DESPAWN = -140   ; k de fin, hors champ bas-gauche
+Global Const $PASSANT_DOG_K_SPAWN = $STREET_ACTOR_K_SPAWN                      ; k de depart, hors champ haut-droite
+Global Const $PASSANT_DOG_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE   ; distance parcourue avant sortie
+Global Const $PASSANT_DOG_K_DESPAWN = $PASSANT_DOG_K_SPAWN - $PASSANT_DOG_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
 Global Const $PASSANT_DOG_SPEED_K = 0.01     ; vitesse le long de l'axe (unites k / ms), marche tranquille
 
 ; --- Cadence d'apparition (comme CorridorProf, issue #626) -------------------
@@ -255,8 +258,8 @@ Func PassantDog_DrawToGraphics($hGraphics)
         Return
     EndIf
 
-    Local $fLineX = Int($g_tScene[$SCENE_ROOM_3_X]) + $PASSANT_DOG_LINE_OFFSET_X
-    Local $fLineY = Int($g_tScene[$SCENE_ROOM_3_Y]) + $PASSANT_DOG_LINE_OFFSET_Y
+    Local $fLineX = 0, $fLineY = 0
+    StreetActor_GetLineOrigin($fLineX, $fLineY, $PASSANT_DOG_LINE_OFFSET_X, $PASSANT_DOG_LINE_OFFSET_Y)
 
     Local $fBaseX = $fLineX + ($g_fPassantDogK * $PASSANT_DOG_AXIS_DX)
     Local $fBaseY = $fLineY + ($g_fPassantDogK * $PASSANT_DOG_AXIS_DY)

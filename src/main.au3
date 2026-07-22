@@ -1440,6 +1440,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StudentLogic.au3"
 #include "RenderWorld.au3"
 #include "Bus.au3"
+#include "StreetActorCommon.au3"
 #include "PassantDog.au3"
 #include "Skater.au3"
 #include "Voleur.au3"

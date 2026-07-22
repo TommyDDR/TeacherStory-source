@@ -22,18 +22,21 @@
 ; pour etre recalibrees a l'oeil sans toucher a la logique.
 ; ============================================================================
 
-; --- Reference de la ligne de marche (point ou k = 0) -----------------------
-; Meme ligne que le passant et son chien (PassantDog.au3).
-Global Const $VOLEUR_LINE_OFFSET_X = 321
-Global Const $VOLEUR_LINE_OFFSET_Y = 115
+; --- Reference de la ligne de marche (point ou k = 0), relative a l'origine
+; de la classe active (cf. StreetActor_GetActiveRoomOrigin, StreetActorCommon.au3)
+; : meme offset que le passant et son chien (PassantDog.au3), mais recalcule
+; sur la salle reellement affichee au lieu d'etre fige sur la salle 3.
+Global Const $VOLEUR_LINE_OFFSET_X = 21
+Global Const $VOLEUR_LINE_OFFSET_Y = 265
 
 ; Axe isometrique de la rue (identique au passant, au skateboarder et au bus) :
 ; k > 0 = vers le haut-droite (apparition), k < 0 = vers le bas-gauche (sortie).
 Global Const $VOLEUR_AXIS_DX = 2
 Global Const $VOLEUR_AXIS_DY = -1
 
-Global Const $VOLEUR_K_SPAWN = 220      ; k de depart, hors champ haut-droite
-Global Const $VOLEUR_K_DESPAWN = -140   ; k de fin, hors champ bas-gauche
+Global Const $VOLEUR_K_SPAWN = $STREET_ACTOR_K_SPAWN                      ; k de depart, hors champ haut-droite
+Global Const $VOLEUR_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE  ; distance parcourue avant sortie
+Global Const $VOLEUR_K_DESPAWN = $VOLEUR_K_SPAWN - $VOLEUR_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
 Global Const $VOLEUR_SPEED_K = 0.03     ; vitesse le long de l'axe (unites k / ms), course rapide
 
 ; --- Cadence d'apparition (comme PassantDog / Skater) ------------------------
@@ -240,8 +243,8 @@ Func Voleur_DrawToGraphics($hGraphics)
         Return
     EndIf
 
-    Local $fLineX = Int($g_tScene[$SCENE_ROOM_3_X]) + $VOLEUR_LINE_OFFSET_X
-    Local $fLineY = Int($g_tScene[$SCENE_ROOM_3_Y]) + $VOLEUR_LINE_OFFSET_Y
+    Local $fLineX = 0, $fLineY = 0
+    StreetActor_GetLineOrigin($fLineX, $fLineY, $VOLEUR_LINE_OFFSET_X, $VOLEUR_LINE_OFFSET_Y)
 
     ; Position de reference strictement lineaire (aucun rebond) : c'est elle
     ; qui porte l'ombre au sol.

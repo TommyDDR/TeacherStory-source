@@ -16,19 +16,23 @@
 ; par-dessus, saute occasionnellement d'1 px (petit a-coup de planche).
 ; ============================================================================
 
-; --- Reference de la ligne de marche (point ou k = 0) -----------------------
-; Propre ligne, legerement decalee de celle du passant (meme trottoir, pas
+; --- Reference de la ligne de marche (point ou k = 0), relative a l'origine
+; de la classe active (cf. StreetActor_GetActiveRoomOrigin, StreetActorCommon.au3)
+; : propre ligne, legerement decalee de celle du passant (meme trottoir, pas
 ; beaucoup de marge) pour eviter que les deux se superposent systematiquement.
-Global Const $SKATER_LINE_OFFSET_X = 321
-Global Const $SKATER_LINE_OFFSET_Y = 107
+; Recalculee sur la salle reellement affichee au lieu d'etre figee sur la
+; salle 3.
+Global Const $SKATER_LINE_OFFSET_X = 21
+Global Const $SKATER_LINE_OFFSET_Y = 260
 
 ; Axe isometrique de la rue (identique au passant et au bus) : k > 0 = vers le
 ; haut-droite (apparition), k < 0 = vers le bas-gauche (sortie).
 Global Const $SKATER_AXIS_DX = 2
 Global Const $SKATER_AXIS_DY = -1
 
-Global Const $SKATER_K_SPAWN = 220      ; k de depart, hors champ haut-droite
-Global Const $SKATER_K_DESPAWN = -140   ; k de fin, hors champ bas-gauche
+Global Const $SKATER_K_SPAWN = $STREET_ACTOR_K_SPAWN                      ; k de depart, hors champ haut-droite
+Global Const $SKATER_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE  ; distance parcourue avant sortie
+Global Const $SKATER_K_DESPAWN = $SKATER_K_SPAWN - $SKATER_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
 Global Const $SKATER_SPEED_K = 0.025    ; vitesse le long de l'axe (unites k / ms), plus rapide que le passant a pied
 
 ; --- Cadence d'apparition (comme PassantDog / CorridorProf) -----------------
@@ -174,8 +178,8 @@ Func Skater_DrawToGraphics($hGraphics)
         Return
     EndIf
 
-    Local $fLineX = Int($g_tScene[$SCENE_ROOM_3_X]) + $SKATER_LINE_OFFSET_X
-    Local $fLineY = Int($g_tScene[$SCENE_ROOM_3_Y]) + $SKATER_LINE_OFFSET_Y
+    Local $fLineX = 0, $fLineY = 0
+    StreetActor_GetLineOrigin($fLineX, $fLineY, $SKATER_LINE_OFFSET_X, $SKATER_LINE_OFFSET_Y)
 
     ; Position de reference strictement lineaire (aucun saut) : c'est elle qui
     ; porte l'ombre au sol.
