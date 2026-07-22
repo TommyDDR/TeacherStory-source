@@ -208,7 +208,7 @@ Func Particles_SpawnSmokePuff($iCenterX, $iCenterY)
         $g_aParticles[$iBase + $i][4] = $fLife
         $g_aParticles[$iBase + $i][5] = $fLife
         $g_aParticles[$iBase + $i][6] = $iBaseSize + Render_ScaledOffset(Random(-1, 2, 1))
-        $g_aParticles[$iBase + $i][7] = Particles_VarySmokeTint($COLOR_SMOKE_TINT_RGB)
+        $g_aParticles[$iBase + $i][7] = Particles_VarySmokeTint($COLOR_SMOKE_TINT_RGB, $JAMES_PYJAMA_SMOKE_COLOR_VARIATION)
         $g_aParticles[$iBase + $i][8] = Random(0, 6.28318530718)
         $g_aParticles[$iBase + $i][9] = $PARTICLE_TYPE_SMOKE
         $g_aParticles[$iBase + $i][10] = 0
@@ -219,8 +219,7 @@ EndFunc
 
 ; Applique une legere variation aleatoire par canal a la teinte de base des
 ; nuages, pour que chaque bouffee soit legerement differente (aspect fumee).
-Func Particles_VarySmokeTint($iBaseRgb)
-    Local $iVar = $JAMES_PYJAMA_SMOKE_COLOR_VARIATION
+Func Particles_VarySmokeTint($iBaseRgb, $iVar)
     Local $iR = BitAND(BitShift($iBaseRgb, 16), 0xFF) + Random(-$iVar, $iVar, 1)
     Local $iG = BitAND(BitShift($iBaseRgb, 8), 0xFF) + Random(-$iVar, $iVar, 1)
     Local $iB = BitAND($iBaseRgb, 0xFF) + Random(-$iVar, $iVar, 1)
@@ -253,7 +252,7 @@ Func Smoke_EnsurePuffBitmaps()
         EndIf
         _GDIPlus_GraphicsSetSmoothingMode($hGfx, 2)   ; antialias haute qualite
         _GDIPlus_GraphicsClear($hGfx, 0x00000000)
-        Smoke_PaintPuffTexture($hGfx, $iSize, Particles_VarySmokeTint($COLOR_SMOKE_TINT_RGB))
+        Smoke_PaintPuffTexture($hGfx, $iSize, Particles_VarySmokeTint($COLOR_SMOKE_TINT_RGB, $JAMES_PYJAMA_SMOKE_COLOR_VARIATION))
         _GDIPlus_GraphicsDispose($hGfx)
         $ahBitmaps[$iBuilt] = $hBmp
         $iBuilt += 1
