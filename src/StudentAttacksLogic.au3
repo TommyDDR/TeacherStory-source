@@ -389,6 +389,11 @@ Func StudentAttacks_HasPendingAnimations()
     ; Attaque multi-cible sequencee de James encore en cours (#609) : les eleves
     ; ne ripostent qu'une fois toute la sequence resolue.
     If UBound($g_aPendingSequencedAttacks) > 0 Then Return True
+    ; Gain de note / XP d'un eleve vaincu encore en cours (issue #682) : James
+    ; n'a pas fini de "jouer" son action tant que ces animations tournent.
+    If UBound($g_aStudentGradeFloats) > 0 Then Return True
+    If UBound($g_aXpGainVfxEvents) > 0 Then Return True
+    If UBound($g_aXpGainVfxTraits) > 0 Then Return True
     Return False
 EndFunc
 

@@ -282,7 +282,10 @@ Func Teacher_AnimateXpGain($iXpDelta)
     Sound_PlaySfx($TEACHER_XP_GAIN_SFX)
 EndFunc
 
-Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True)
+; $bSuppressAnimation (issue #682) : quand True, n'affiche pas immediatement le
+; texte "+1 XP" - l'appelant (ex. Student_HandleDefeat/XpGainVfx_Trigger) gere
+; lui-meme le declenchement, une fois son animation dediee terminee.
+Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True, $bSuppressAnimation = False)
     If $iXpDelta <= 0 Then
         Return False
     EndIf
@@ -302,7 +305,9 @@ Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True)
     ; l'XP. L'XP continue de s'accumuler tant que le choix n'est pas fait.
     Teacher_RefreshPendingLevelUp()
 
-    Teacher_AnimateXpGain($iXpDelta)
+    If Not $bSuppressAnimation Then
+        Teacher_AnimateXpGain($iXpDelta)
+    EndIf
     Return True
 EndFunc
 

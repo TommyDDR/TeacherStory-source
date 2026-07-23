@@ -2058,11 +2058,15 @@ Func Skills_ApplyEffectRowForSkillByIndex($iEffectIndex, $iSkillId, $iTargetStud
     If UBound($aTargetStudents) > 1 And Skills_IsDamagingEffectRow($iEffectIndex) Then
         Skills_OrderSequencedTargets($iSkillId, $iTargetStudent, $aTargetStudents)
         Skills_ApplyEffectRowByIndex($iEffectIndex, $aTargetStudents[0])
+        ; La cible suivante n'est enfilee que pour attendre la fin des animations
+        ; de celle-ci (perte ennui/betise, puis note+XP si vaincue) avant de
+        ; passer a la suivante (Skills_UpdatePendingSequencedAttacks).
+        $g_iSequencedAttackWaitingStudent = $aTargetStudents[0]
         ; Bonus Twinoide de l'action, capture tant que la fenetre synchrone est
         ; ouverte, pour qu'il touche aussi les cibles resolues en differe (#636).
         Local $iSeqTwinoidBonus = CourseAssistant_GetActiveTwinoidBonus()
         For $i = 1 To UBound($aTargetStudents) - 1
-            Skills_EnqueueSequencedAttack($iEffectIndex, $aTargetStudents[$i], $i * $SKILL_SEQUENCED_ATTACK_STEP_MS, $iSeqTwinoidBonus)
+            Skills_EnqueueSequencedAttack($iEffectIndex, $aTargetStudents[$i], $iSeqTwinoidBonus)
         Next
         Return True
     EndIf
@@ -2308,63 +2312,57 @@ Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
     Next
 EndFunc
 
-; Enfile un eleve pour une resolution differee dans $iDelayMs (etat non applique
-; tout de suite : ennui/betise/XP tomberont quand le delai sera ecoule).
+; Enfile un eleve pour une resolution differee, une fois que l'eleve
+; actuellement en attente ($g_iSequencedAttackWaitingStudent) aura fini ses
+; animations de perte/defaite (Skills_UpdatePendingSequencedAttacks).
 ; $iTwinoidBonus (#636) : bonus Twinoide de l'action a reappliquer sur cette
 ; cible differee (0 = aucun).
-Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iDelayMs, $iTwinoidBonus = 0)
+Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iTwinoidBonus = 0)
     Local $iBase = UBound($g_aPendingSequencedAttacks)
-    ReDim $g_aPendingSequencedAttacks[$iBase + 1][4]
+    ReDim $g_aPendingSequencedAttacks[$iBase + 1][3]
     $g_aPendingSequencedAttacks[$iBase][0] = $iEffectIndex
     $g_aPendingSequencedAttacks[$iBase][1] = $iStudent
-    $g_aPendingSequencedAttacks[$iBase][2] = $iDelayMs
-    $g_aPendingSequencedAttacks[$iBase][3] = $iTwinoidBonus
+    $g_aPendingSequencedAttacks[$iBase][2] = $iTwinoidBonus
 EndFunc
 
-; Fait avancer la file chaque frame : applique l'effet aux eleves dont le delai
-; est ecoule (dans l'ordre d'enfilage = ordre geometrique), compacte le reste.
+; Fait avancer la file chaque frame : tant que l'eleve en attente a encore une
+; animation de perte/defaite en cours, ne fait rien. Une fois libre, applique
+; l'effet a l'eleve suivant (ordre d'enfilage = ordre geometrique) et le
+; devient a son tour l'eleve attendu.
 Func Skills_UpdatePendingSequencedAttacks()
     If UBound($g_aPendingSequencedAttacks) = 0 Then
         Return
     EndIf
-
-    Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
-    If $fDeltaMs <= 0 Then
+    If Student_IsLossAnimationBusy($g_iSequencedAttackWaitingStudent) Then
         Return
     EndIf
 
-    Local $iWrite = 0
-    For $i = 0 To UBound($g_aPendingSequencedAttacks) - 1
-        Local $fRemaining = Number($g_aPendingSequencedAttacks[$i][2]) - $fDeltaMs
-        If $fRemaining > 0 Then
-            $g_aPendingSequencedAttacks[$i][2] = $fRemaining
-            If $iWrite <> $i Then
-                For $j = 0 To 3
-                    $g_aPendingSequencedAttacks[$iWrite][$j] = $g_aPendingSequencedAttacks[$i][$j]
-                Next
-            EndIf
-            $iWrite += 1
-            ContinueLoop
-        EndIf
-        CourseAssistant_BeginSequencedTwinoid(Int($g_aPendingSequencedAttacks[$i][3]))
-        Skills_ApplyEffectRowByIndex(Int($g_aPendingSequencedAttacks[$i][0]), Int($g_aPendingSequencedAttacks[$i][1]))
-        CourseAssistant_EndSequencedTwinoid()
-    Next
+    CourseAssistant_BeginSequencedTwinoid(Int($g_aPendingSequencedAttacks[0][2]))
+    Skills_ApplyEffectRowByIndex(Int($g_aPendingSequencedAttacks[0][0]), Int($g_aPendingSequencedAttacks[0][1]))
+    CourseAssistant_EndSequencedTwinoid()
+    $g_iSequencedAttackWaitingStudent = Int($g_aPendingSequencedAttacks[0][1])
 
-    ReDim $g_aPendingSequencedAttacks[$iWrite][4]
+    Local $iCount = UBound($g_aPendingSequencedAttacks)
+    For $i = 1 To $iCount - 1
+        For $j = 0 To 2
+            $g_aPendingSequencedAttacks[$i - 1][$j] = $g_aPendingSequencedAttacks[$i][$j]
+        Next
+    Next
+    ReDim $g_aPendingSequencedAttacks[$iCount - 1][3]
 EndFunc
 
 ; Resout instantanement toute la file (fermeture / sauvegarde / transition) : les
-; degats restants sont appliques dans l'ordre, sans attendre les delais.
+; degats restants sont appliques dans l'ordre, sans attendre la fin des animations.
 Func Skills_FlushPendingSequencedAttacks()
     If UBound($g_aPendingSequencedAttacks) = 0 Then
         Return
     EndIf
 
     Local $aQueue = $g_aPendingSequencedAttacks
-    ReDim $g_aPendingSequencedAttacks[0][4]
+    ReDim $g_aPendingSequencedAttacks[0][3]
+    $g_iSequencedAttackWaitingStudent = -1
     For $i = 0 To UBound($aQueue) - 1
-        CourseAssistant_BeginSequencedTwinoid(Int($aQueue[$i][3]))
+        CourseAssistant_BeginSequencedTwinoid(Int($aQueue[$i][2]))
         Skills_ApplyEffectRowByIndex(Int($aQueue[$i][0]), Int($aQueue[$i][1]))
         CourseAssistant_EndSequencedTwinoid()
     Next
@@ -2373,7 +2371,8 @@ EndFunc
 ; Vide la file sans appliquer (nouveau cours : les index/eleves de la file
 ; visent l'ancienne classe, les appliquer apres reset serait errone).
 Func Skills_ClearPendingSequencedAttacks()
-    ReDim $g_aPendingSequencedAttacks[0][4]
+    ReDim $g_aPendingSequencedAttacks[0][3]
+    $g_iSequencedAttackWaitingStudent = -1
 EndFunc
 
 Func Skills_ApplyEffectRow(ByRef $aEffectRow, $iTargetStudent)

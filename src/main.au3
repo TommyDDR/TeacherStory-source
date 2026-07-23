@@ -190,10 +190,6 @@ Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
 ; lineairement a sa taille normale (facteur 1) en $STUDENT_POP_ICON_MS ms.
 Global Const $STUDENT_POP_ICON_MS = 500
 Global Const $STUDENT_POP_ICON_SCALE = 2
-; Pas temporel entre deux eleves d'une attaque multi-cible sequencee (#609) :
-; chaque eleve suivant demarre sa perte apres ce delai, pour un enchainement
-; "un par un" (cible d'abord, puis colonne 1er->dernier rang / table gauche->droite).
-Global Const $SKILL_SEQUENCED_ATTACK_STEP_MS = $STUDENT_LOSS_ICON_MOVE_MS
 Global Enum _
         $STUDENT_LOSS_ICON_TYPE_HP = 0, _
         $STUDENT_LOSS_ICON_TYPE_BOREDOM
@@ -440,6 +436,39 @@ Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
 ; Row 0 = 1er rang : +2, Row 1 = 2eme : +1, Row 2 = 3eme : +0.
 Global Const $g_aGradeBonusByRow[3] = [2, 1, 0]
+
+; Animation de gain d'XP a la defaite d'un eleve (issue #682) : des traits
+; convergent vers l'eleve, forment une masse organique, explosent, puis 40
+; etincelles rejoignent la tete de James ou elles forment un anneau qui
+; declenche le texte "+1 XP" (Teacher_AnimateXpGain). Toutes les tailles sont
+; en px MONDE (mises a l'echelle via $WORLD_RENDER_SCALE au rendu).
+Global Const $XP_GAIN_VFX_TRAIT_COUNT = 30
+Global Const $XP_GAIN_VFX_SPAWN_RADIUS_MIN = 20      ; rayon de spawn des traits, px monde
+Global Const $XP_GAIN_VFX_SPAWN_RADIUS_MAX = 100      ; px monde
+Global Const $XP_GAIN_VFX_CONVERGE_MS = 1000         ; duree de convergence vers le centre
+Global Const $XP_GAIN_VFX_MASS_HOLD_MS = 100         ; tenue de la masse organique avant l'explosion
+Global Const $XP_GAIN_VFX_EXPLODE_RADIUS_MIN = 50    ; px monde
+Global Const $XP_GAIN_VFX_EXPLODE_RADIUS_MAX = 150   ; px monde
+Global Const $XP_GAIN_VFX_EXPLODE_MS_MIN = 1000
+Global Const $XP_GAIN_VFX_EXPLODE_MS_MAX = 2000
+Global Const $XP_GAIN_VFX_TRAIT_LEN_MIN = 1          ; px monde
+Global Const $XP_GAIN_VFX_TRAIT_LEN_MAX = 3          ; px monde
+Global Const $XP_GAIN_VFX_TRAIT_WIDTH = 1            ; px monde
+Global Const $XP_GAIN_VFX_TRAIT_GLOW = 1             ; px monde, halo de part et d'autre du trait
+Global Const $XP_GAIN_VFX_SPARK_COUNT = 40
+Global Const $XP_GAIN_VFX_SPARK_JITTER_RADIUS = 5    ; px monde, autour tete eleve/James
+Global Const $XP_GAIN_VFX_SPARK_SPAWN_SPREAD_MS = 1000 ; apparition etalee sur cette fenetre
+Global Const $XP_GAIN_VFX_SPARK_TRAVEL_MS = 1000
+Global Const $XP_GAIN_VFX_SPARK_SFX = "assets/sounds/sfx/52__SFX_flux01.wav"
+Global Const $XP_GAIN_VFX_SPARK_SIZE = 1             ; px monde
+Global Const $XP_GAIN_VFX_SPARK_GLOW = 2             ; px monde
+Global Const $XP_GAIN_VFX_RING_MS = 100
+Global Const $XP_GAIN_VFX_RING_MIN_DIAMETER = 1      ; px monde
+Global Const $XP_GAIN_VFX_RING_MAX_DIAMETER = 10     ; px monde
+Global Const $XP_GAIN_VFX_MASS_LUMP_COUNT = 6
+Global Const $XP_GAIN_VFX_MASS_LUMP_OFFSET = 6       ; px monde, dispersion des lumps autour du centre
+Global Const $XP_GAIN_VFX_MASS_LUMP_RADIUS_MIN = 4   ; px monde
+Global Const $XP_GAIN_VFX_MASS_LUMP_RADIUS_MAX = 8   ; px monde
 Global $tempMoveX = 0
 Global $tempMoveY = 0
 
@@ -1078,14 +1107,18 @@ Global $g_aStudentGradeFloats[0][5]
 ; indexe comme $g_aStudents. 1 s plein puis fondu de 500 ms vers transparent.
 Global $g_aStudentGradeFlashMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
-; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, delaiMsRestant, bonusTwinoide].
-; La cible est appliquee immediatement, les autres eleves sont enfiles avec un delai
-; croissant et resolus un par un par Skills_UpdatePendingSequencedAttacks (l'etat -
-; ennui/betise/XP - s'applique donc progressivement, sur plusieurs frames).
+; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, bonusTwinoide].
+; La cible est appliquee immediatement, les autres eleves sont enfiles dans l'ordre
+; et resolus un par un par Skills_UpdatePendingSequencedAttacks : le suivant n'est
+; applique qu'une fois les animations du precedent terminees (perte ennui/betise,
+; puis gain de note + XP s'il est vaincu), pas sur un delai fixe.
 ; bonusTwinoide (#636) : le bonus de degats Twinoide de l'action est capture a
 ; l'enfilage et reapplique a la resolution differee, pour qu'il touche toutes les
 ; cibles de l'action et pas seulement la premiere (fenetre synchrone).
-Global $g_aPendingSequencedAttacks[0][4]
+Global $g_aPendingSequencedAttacks[0][3]
+; Eleve dont on attend la fin des animations de perte/defaite avant d'appliquer
+; la cible suivante de $g_aPendingSequencedAttacks (-1 = personne en attente).
+Global $g_iSequencedAttackWaitingStudent = -1
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][13]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
@@ -1106,6 +1139,20 @@ Global $g_iStaffRoomCupWorldY = 0
 Global $g_iStaffRoomCupFrame = 0
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
+; Animation de gain d'XP a la defaite d'un eleve (issue #682), cf. XpGainVfx.au3.
+; Evenements : [0]=id [1]=eleve [2]=ms ecoules [3]=delta XP [4]=etincelles lancees (bool)
+; [5]=nb etincelles arrivees.
+Global $g_aXpGainVfxEvents[0][6]
+; Traits convergents/explosifs : [0]=eleve [1]=ms ecoules [2]=angle (rad)
+; [3]=longueur px monde [4]=rayon d'explosion px monde [5]=duree d'explosion ms
+; [6]=rayon de spawn px monde.
+Global $g_aXpGainVfxTraits[0][7]
+; Etincelles eleve -> James : [0]=startX ecran [1]=startY ecran [2]=endX ecran
+; [3]=endY ecran [4]=delai d'apparition restant ms [5]=ms de vol ecoules [6]=id evenement.
+Global $g_aXpGainVfxSparks[0][7]
+; Anneaux d'arrivee (tete de James) : [0]=centreX ecran [1]=centreY ecran [2]=ms ecoules.
+Global $g_aXpGainVfxRings[0][3]
+Global $g_iXpGainVfxNextId = 1
 ; Textures de nuage de fumee (transition pyjama, issue #539) pre-cuites une fois
 ; (bords irreguliers) puis simplement blittees par particule -> faible cout/frame.
 Global $g_ahSmokePuffBitmaps[0]
@@ -1448,6 +1495,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Moto.au3"
 #include "Vieux.au3"
 #include "RenderEffects.au3"
+#include "XpGainVfx.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
@@ -4234,6 +4282,7 @@ Func Game_Update()
     Student_UpdateGradeFlashes()
     Particles_Update()
     Shockwaves_Update()
+    XpGainVfx_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
     SkillRoulette_Update()
     StaffRoom_UpdateCoffeeCup()
@@ -4269,7 +4318,7 @@ Func Game_Update()
                 ; Cinematique de fin de cours en cours (issue #638) : la cause
                 ; reste posee (HUD verrouille via Hud_AreInteractionsLocked) et
                 ; le bilan sera declenche par son callback de fin.
-            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 Then
+            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 And UBound($g_aStudentGradeFloats) = 0 And UBound($g_aXpGainVfxEvents) = 0 And UBound($g_aXpGainVfxTraits) = 0 Then
                 ; Fin victorieuse : cinematique de sortie de classe d'abord
                 ; (issue #638) ; sinon (game over...) bilan direct comme avant.
                 If Not School_TryStartCourseEndCutscene($g_iMissionPendingEndCause) Then
@@ -4718,6 +4767,7 @@ Func Render_DrawScene()
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
+        XpGainVfx_Draw()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawStudentLossIcons()
