@@ -881,7 +881,11 @@ EndFunc
 ; immediate de la cutscene. $iMs <= 0 => duree auto calculee sur le nombre de mots
 ; (TeacherCutscene_SayDurationMs). Ignoree si une cutscene tourne deja.
 Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
-    If TeacherCutscene_IsActive() Then
+    ; Une cutscene tourne deja : on ne peut pas en empiler une seconde. Seule
+    ; exception, la mise en scene d'un skill (issue #684) : la replique est
+    ; jouee dans le step CALL de cette cutscene, on affiche donc directement la
+    ; bulle sans passer par un nouveau script.
+    If TeacherCutscene_IsActive() And Not SkillCast_IsActive() Then
         Return False
     EndIf
 
@@ -891,6 +895,12 @@ Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
     EndIf
 
     If $iMs <= 0 Then $iMs = TeacherCutscene_SayDurationMs($sLine)
+
+    If TeacherCutscene_IsActive() Then
+        Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+        TeacherCutscene_ShowSayBubble($sLine, $iMs)
+        Return True
+    EndIf
 
     Local $aSteps[2][$TCS_COLS] = [ _
             [$TCS_SAY, $sLine, $iMs, 0, 0, 0], _

@@ -263,6 +263,17 @@ Func TeacherCutscene_IsSaying()
     Return ($g_sTeacherCutsceneSayText <> "")
 EndFunc
 
+; Affiche une bulle SAY sans passer par un script de cutscene : permet a une
+; replique d'etre jouee depuis un step CALL de la cinematique en cours (issue
+; #684), la ou TeacherCutscene_Start ecraserait la cutscene active.
+Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs)
+    If $sLine = "" Then Return
+    If $iDurationMs <= 0 Then $iDurationMs = TeacherCutscene_SayDurationMs($sLine)
+    $g_sTeacherCutsceneSayText = $sLine
+    $g_iTeacherCutsceneSayDurationMs = $iDurationMs
+    $g_hTeacherCutsceneSayTimer = TimerInit()
+EndFunc
+
 Func TeacherCutscene_Start(ByRef $aSteps, $sCallbackName = "")
     TeacherCutscene_Stop()
     Local $iCount = UBound($aSteps)

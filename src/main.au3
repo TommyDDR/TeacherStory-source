@@ -412,6 +412,14 @@ Global $HOME_PATH_NODE_INTERRUPTEUR = 0
 Global $HOME_PATH_NODE_SDB = 0
 Global $HOME_PATH_NODE_BAIGNOIRE = 0
 
+; Mise en scene d'un skill en classe (issue #684, cf. SkillCast.au3) : nature
+; de l'usage differe derriere la cinematique d'attaque, qui determine quelle
+; fonction d'application est rejouee a l'arrivee sur le node ATTACK.
+Global Enum _
+        $SKILL_CAST_KIND_SINGLE = 0, _
+        $SKILL_CAST_KIND_PAIR, _
+        $SKILL_CAST_KIND_PAIR_TABLE
+
 Global $SCHOOL_PATH_NODE_BACKBOARD = 0
 Global $SCHOOL_PATH_NODE_DESKTOP = 0
 Global $SCHOOL_PATH_NODE_DOOR = 0
@@ -1509,6 +1517,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
+#include "SkillCast.au3"
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"

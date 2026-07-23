@@ -623,6 +623,13 @@ Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
         Return False
     EndIf
 
+    ; En classe, l'effet est mis en scene (issue #684) : James marche jusqu'au
+    ; node ATTACK, joue son animation, et l'application reelle est rejouee par
+    ; SkillCast_ApplyPending a l'arrivee.
+    If SkillCast_TryStart($SKILL_CAST_KIND_SINGLE, $iSkillIndex, $iSkillId, $iTargetStudent) Then
+        Return True
+    EndIf
+
     If Not Skills_ApplySkillByIndex($iSkillIndex, $iTargetStudent) Then
         If $g_sSkillsLastError = "" Then
             $g_sSkillsLastError = "Effet de skill non applique."
@@ -2860,6 +2867,21 @@ Func Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iTargetStudent)
         Return False
     EndIf
 
+    If SkillCast_TryStart($SKILL_CAST_KIND_PAIR, $iSkillIndex, $iSkillId, $iSourceStudent, $iTargetStudent) Then
+        Return True
+    EndIf
+
+    Return Skills_ApplyPairSkillNow($iSkillIndex, $iSourceStudent, $iTargetStudent)
+EndFunc
+
+; Corps d'application de Skills_UseSkillOnStudentPair, isole pour pouvoir etre
+; rejoue a la fin de la cinematique d'attaque (issue #684).
+Func Skills_ApplyPairSkillNow($iSkillIndex, $iSourceStudent, $iTargetStudent)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        $g_sSkillsLastError = "Skill introuvable."
+        Return False
+    EndIf
+
     Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
     Switch $sLogicKey
         Case "swap_students"
@@ -2905,6 +2927,22 @@ Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
     If Not Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex) Then
         Return False
     EndIf
+
+    If SkillCast_TryStart($SKILL_CAST_KIND_PAIR_TABLE, $iSkillIndex, $iSkillId, $iSourceStudent, $iTableIndex) Then
+        Return True
+    EndIf
+
+    Return Skills_ApplyPairTableSkillNow($iSkillIndex, $iSourceStudent, $iTableIndex)
+EndFunc
+
+; Corps d'application de Skills_UsePairSkillOnEmptyTable, isole pour pouvoir
+; etre rejoue a la fin de la cinematique d'attaque (issue #684).
+Func Skills_ApplyPairTableSkillNow($iSkillIndex, $iSourceStudent, $iTableIndex)
+    If $iSkillIndex < 0 Or $iSkillIndex >= UBound($g_aSkillCache) Then
+        $g_sSkillsLastError = "Skill introuvable."
+        Return False
+    EndIf
+
     ; James annonce le changement de place avant que l'eleve ne se deplace (#605).
     Local $mSwapName[]
     $mSwapName["name"] = Render_GetStudentFirstName($iSourceStudent)
