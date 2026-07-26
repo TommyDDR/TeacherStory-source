@@ -673,6 +673,32 @@ Func Render_DrawRoomChrono()
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_CHRONO], $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
     Render_EnsureRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hRoomChronoTextBitmap, $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
+    ; Popup d'aide au survol du bouton orange : "Se lever !" (arret maladie) ou
+    ; "Aller en cours" affichent l'explication associee. Le cartouche suit la
+    ; souris (centre horizontalement, 10px sous le curseur) ; il est mis en cache
+    ; (Render_EnsureOffClassTipCache) pour ne pas remesurer/rerendre chaque frame.
+    If $bButtonHovered And $fHudAlpha > 0.01 Then
+        Local $sTipText = L10n_Get("SkipChrono")
+        If $bSickLeave Then
+            $sTipText = L10n_Get("HealChrono")
+        EndIf
+        Render_EnsureOffClassTipCache($sTipText)
+        If $g_hOffClassTipBitmap <> 0 Then
+            Local $iTipX = $g_tEngine[$ENGINE_MOUSE_X] - Int($g_iOffClassTipW / 2)
+            Local $iTipY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled(10)
+            Local $iTipMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iOffClassTipW
+            If $iTipX < 0 Then
+                $iTipX = 0
+            ElseIf $iTipX > $iTipMaxX Then
+                $iTipX = $iTipMaxX
+            EndIf
+            Local $iTipMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iOffClassTipH
+            If $iTipY > $iTipMaxY Then
+                $iTipY = $iTipMaxY
+            EndIf
+            Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hOffClassTipBitmap, $iTipX, $iTipY, $g_iOffClassTipW, $g_iOffClassTipH, $fHudAlpha)
+        EndIf
+    EndIf
 EndFunc
 
 Func Render_DrawStaffRoomToGraphics($hGraphics)

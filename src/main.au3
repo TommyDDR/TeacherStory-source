@@ -1297,6 +1297,10 @@ Global $g_hDetailOverlayGraphics = 0
 Global $g_sDetailOverlayCacheKey = ""
 Global $g_hRoomChronoTextBitmap = 0
 Global $g_sRoomChronoTextCacheKey = ""
+Global $g_hOffClassTipBitmap = 0
+Global $g_sOffClassTipCacheKey = ""
+Global $g_iOffClassTipW = 0
+Global $g_iOffClassTipH = 0
 Global $g_fHudDisplayedHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
 Global $g_hBitmapFontImage = 0
@@ -1839,6 +1843,7 @@ Func Render_CreateTargets()
     Render_CreateGameViewTarget()
     Render_CreateHudCache()
     Render_DisposeRoomChronoTextCache()
+    Render_DisposeOffClassTipCache()
 
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
     $g_hBigFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1894_big.ttf", $g_hBigFontCollection, $g_sBigFontInternalName, "big")
@@ -2648,6 +2653,75 @@ Func Render_EnsureRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iS
     _GDIPlus_GraphicsDispose($hGraphics)
     $g_hRoomChronoTextBitmap = $hBitmap
     $g_sRoomChronoTextCacheKey = $sTime
+EndFunc
+
+Func Render_DisposeOffClassTipCache()
+    If $g_hOffClassTipBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hOffClassTipBitmap)
+    EndIf
+    $g_hOffClassTipBitmap = 0
+    $g_sOffClassTipCacheKey = ""
+    $g_iOffClassTipW = 0
+    $g_iOffClassTipH = 0
+EndFunc
+
+; Cartouche du popup d'aide au survol du bouton orange (offclass). Le texte ne
+; prend que 2 valeurs (SkipChrono / HealChrono) : on rend le cartouche une seule
+; fois dans un bitmap cache (fond + texte), reblitee telle quelle chaque frame a
+; la position de la souris. Meme cartouche que Render_DrawHudTipPopupToGraphics.
+Func Render_EnsureOffClassTipCache($sText)
+    If $sText = $g_sOffClassTipCacheKey And $g_hOffClassTipBitmap <> 0 Then
+        Return
+    EndIf
+
+    Render_DisposeOffClassTipCache()
+
+    If $sText = "" Then
+        Return
+    EndIf
+
+    Local $hMeasureGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $iMaxPanelWidth = Render_HudScaled(122)
+    Local $iContentW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $sText, 1) + 2
+    Local $iPanelWidth = $iContentW + ($SMALL_TEXT_PADDING_X * 2)
+    If $iPanelWidth > $iMaxPanelWidth Then
+        $iPanelWidth = $iMaxPanelWidth
+    EndIf
+    Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
+    If $iTextWidth < Render_HudScaled(24) Then
+        $iTextWidth = Render_HudScaled(24)
+        $iPanelWidth = $iTextWidth + ($SMALL_TEXT_PADDING_X * 2)
+    EndIf
+    Local $iPanelHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hMeasureGfx, $sText, 1, $iTextWidth)
+    If $iPanelWidth < 1 Or $iPanelHeight < 1 Then
+        Return
+    EndIf
+
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iPanelWidth, $iPanelHeight, $GDIP_PXF32PARGB)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    If $hGraphics = 0 Then
+        _GDIPlus_BitmapDispose($hBitmap)
+        Return
+    EndIf
+
+    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+
+    Local $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
+    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $iPanelWidth, $iPanelHeight, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sText, 0, 0, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
+
+    _GDIPlus_GraphicsDispose($hGraphics)
+    $g_hOffClassTipBitmap = $hBitmap
+    $g_iOffClassTipW = $iPanelWidth
+    $g_iOffClassTipH = $iPanelHeight
+    $g_sOffClassTipCacheKey = $sText
 EndFunc
 
 Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
@@ -5231,6 +5305,7 @@ Func Render_RegisterEngineDisposers()
     Render_RegisterDisposer("Render_DisposeRoomPlanRoom4Cache")
     Render_RegisterDisposer("Render_DisposeActiveRoomMaskedWallCache")
     Render_RegisterDisposer("Render_DisposeRoomChronoTextCache")
+    Render_RegisterDisposer("Render_DisposeOffClassTipCache")
     Render_RegisterDisposer("Render_ReleaseAlphaProc")
     Render_RegisterDisposer("Render_ReleaseGlowApplyProc")
     Render_RegisterDisposer("Render_ReleaseMemsetProc")
