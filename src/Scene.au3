@@ -55,7 +55,7 @@ Func Scene_CreateState()
     $tState[$SCENE_ARMOIRE_DOUBLE_OPEN_1] = False
     $tState[$SCENE_ARMOIRE_DOUBLE_OPEN_2] = False
     $tState[$SCENE_ARMOIRE_DOUBLE_OPEN_3] = False
-    $tState[$SCENE_FOREIGN_ASSISTANT_ASSET] = -1
+    $tState[$SCENE_FOREIGN_ASSISTANT_VARIANT] = -1
     $tState[$SCENE_FOREIGN_ASSISTANT_HP] = 0
     $tState[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = 0
     $tState[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False
@@ -210,23 +210,25 @@ Func Scene_ProcessHiddenMoveChances()
 EndFunc
 
 Func Scene_HasForeignAssistant()
-    Return (Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET]) >= 0 And Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) > 0)
+    Return (Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT]) >= 0 And Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) > 0)
 EndFunc
 
 Func Scene_ResetForeignAssistant()
-    $g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET] = -1
+    $g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT] = -1
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] = 0
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = 0
+    ForeignAssistant_ResetIdle()
 EndFunc
 
+; Arme la mise en scene d'invocation (issue #686) : l'assistant tire au sort
+; n'apparait qu'a la fin de la sequence traits + fumee (ForeignAssistant_Reveal).
 Func Scene_SummonForeignAssistant()
     If Not Scene_IsSchool() Then
         Return False
     EndIf
 
-    Local $iAssistantIndex = Random(0, 7, 1)
-    Local $iAssistantAsset = Teacher_GetAssistantAssetByRosterIndex($iAssistantIndex)
-    If $iAssistantAsset < 0 Then
+    Local $iVariant = Random(0, $FOREIGN_ASSISTANT_VARIANT_COUNT - 1, 1)
+    If ForeignAssistant_GetAssetByVariant($iVariant) < 0 Then
         Return False
     EndIf
 
@@ -235,16 +237,7 @@ Func Scene_SummonForeignAssistant()
         $iHpMax = $FOREIGN_ASSISTANT_MIN_HP
     EndIf
 
-    Local $bReplacing = Scene_HasForeignAssistant()
-    $g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET] = $iAssistantAsset
-    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = $iHpMax
-    $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] = $iHpMax
-
-    If $bReplacing Then
-        Teacher_ShowFloatingText("RELEVE", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
-    Else
-        Teacher_ShowFloatingText("ASSISTANT", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
-    EndIf
+    ForeignAssistant_StartSummon($iVariant, $iHpMax, Scene_HasForeignAssistant())
     Return True
 EndFunc
 
@@ -269,6 +262,9 @@ Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
     Teacher_ShowForeignAssistantFloatingText("-" & $iAbsorbed, $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR, $FOREIGN_ASSISTANT_DAMAGE_OUTLINE_COLOR)
 
     If Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) <= 0 Then
+        ; Defaite (issue #686) : fumee + disparition immediate, puis etincelles
+        ; rouges a la tete. Joue AVANT le reset, qui efface le variant.
+        ForeignAssistant_PlayDefeat()
         Scene_ResetForeignAssistant()
         Teacher_ShowFloatingText("ASSIST KO", $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR)
     EndIf
@@ -325,6 +321,9 @@ Func Scene_SetActiveScene($iSceneType)
 
     Switch $iSceneType
         Case $SCENE_TYPE_STAFF_ROOM
+            ; Einstein reveille a chaque entree en salle des profs : il ne dort que
+            ; le temps de la scene courante, une fois que James lui a parle (#687).
+            StaffRoom_ResetEinsteinState()
             If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
                 $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
                 Save_PersistMissionEndCause()
@@ -1011,6 +1010,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     If Scene_HandleStaffRoomCoffeeClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomEinsteinClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 

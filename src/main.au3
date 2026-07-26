@@ -54,6 +54,11 @@ Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / mon
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
+; Bulle de replique (SAY) partagee : James, assistants et Einstein. Definie ici
+; (en-tete) car referencee par des fichiers inclus avant TeacherCutscene.au3.
+Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
+Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
+Global Const $TCS_SAY_TEXT_COLOR = 0xFF000000
 ; Textes flottants de feedback gameplay (Teacher_ShowFloatingText).
 Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu clair)
 Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)
@@ -358,6 +363,8 @@ Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS = 0
 Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT = 0
 Global $STAFF_ROOM_PATH_NODE_COFFEE = 0
 Global $STAFF_ROOM_PATH_NODE_RANKING = 0
+Global $STAFF_ROOM_PATH_NODE_EINSTEIN = 0
+Global $STAFF_ROOM_PATH_NODE_PEGGY = 0
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -9
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 4
 Global Const $SHARE_EXPERIENCE_CHAIR_PUSH2_X = 5
@@ -427,6 +434,7 @@ Global $SCHOOL_PATH_NODE_ATTACK = 0
 Global $SCHOOL_PATH_NODE_DOOR_EXT = 0
 Global $SCHOOL_PATH_NODE_JAMES_COULOIR = 0
 Global $SCHOOL_PATH_NODE_BONJOUR = 0
+Global $SCHOOL_PATH_NODE_FOREIN_ASSISTANT = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
@@ -647,6 +655,14 @@ Global Enum _
     $ASSET_LOCKER_YELLOW_FLIP, _
     $ASSET_LOCKER_YELLOW_GROUND_REFLECTION, _
     $ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION, _
+    $ASSET_EINSTEIN, _
+    $ASSET_EINSTEIN_MOUTH_1, _
+    $ASSET_EINSTEIN_MOUTH_2, _
+    $ASSET_EINSTEIN_MOUTH_3, _
+    $ASSET_EINSTEIN_BUBBLE, _
+    $ASSET_EINSTEIN_BUBBLE_FLIP, _
+    $ASSET_BUBBLE, _
+    $ASSET_BUBBLE_FLIP, _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
     $ASSET_HUD_TIME_TOP, _
@@ -888,6 +904,9 @@ Global Enum _
     $ASSET_ASSIST_SHERLOCK, _
     $ASSET_ASSIST_TIPPEX, _
     $ASSET_ASSIST_TIZOC, _
+    $ASSET_FOREIGN_ASSIST_EASTWOOD, _
+    $ASSET_FOREIGN_ASSIST_GENERAL, _
+    $ASSET_FOREIGN_ASSIST_SAMURAI, _
     $ASSET_WWW_BG, _
     $ASSET_WWW_BG_TOP_LEFT, _
     $ASSET_WWW_BG_TOP_RIGHT, _
@@ -1504,6 +1523,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Vieux.au3"
 #include "RenderEffects.au3"
 #include "XpGainVfx.au3"
+#include "ForeignAssistant.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
@@ -2189,6 +2209,11 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_ASSIST_SHERLOCK] = Render_LoadImage("assets/images/assistants/assist_sherlock.png")
     $g_aAssets[$ASSET_ASSIST_TIPPEX] = Render_LoadImage("assets/images/assistants/assist_tippex.png")
     $g_aAssets[$ASSET_ASSIST_TIZOC] = Render_LoadImage("assets/images/assistants/assist_tizoc.png")
+    ; Assistants etrangers (skill « Assistant étranger », issue #686) : chaque
+    ; image contient 2 frames cote a cote (idle, tete tournee a droite).
+    $g_aAssets[$ASSET_FOREIGN_ASSIST_EASTWOOD] = Render_LoadImage("assets/images/assistants_etrangers/eastwood.png")
+    $g_aAssets[$ASSET_FOREIGN_ASSIST_GENERAL] = Render_LoadImage("assets/images/assistants_etrangers/general.png")
+    $g_aAssets[$ASSET_FOREIGN_ASSIST_SAMURAI] = Render_LoadImage("assets/images/assistants_etrangers/samurai.png")
 
     Render_LoadWallFlipAsset($ASSET_WALLPART_0)
     Render_LoadWallFlipAsset($ASSET_WALLPART_1)
@@ -2319,6 +2344,23 @@ Func Render_LoadAssets()
         If $g_aAssets[$ASSET_LOCKER_YELLOW_FLIP] <> 0 Then
             $g_aAssets[$ASSET_LOCKER_YELLOW_FLIP_GROUND_REFLECTION] = Render_CreateFadedSpriteSheet($g_aAssets[$ASSET_LOCKER_YELLOW_FLIP], Render_GetAssetWidth($ASSET_LOCKER_YELLOW), Render_GetAssetHeight($ASSET_LOCKER_YELLOW))
         EndIf
+    EndIf
+    ; Einstein en salle des profs (issue #687) : sprite de base + 3 frames de
+    ; bouche animee pendant sa replique.
+    $g_aAssets[$ASSET_EINSTEIN] = Render_LoadImage("assets/images/teachers_room/einstein/einstein.png")
+    $g_aAssets[$ASSET_EINSTEIN_MOUTH_1] = Render_LoadImage("assets/images/teachers_room/einstein/einstein_mouth1.png")
+    $g_aAssets[$ASSET_EINSTEIN_MOUTH_2] = Render_LoadImage("assets/images/teachers_room/einstein/einstein_mouth2.png")
+    $g_aAssets[$ASSET_EINSTEIN_MOUTH_3] = Render_LoadImage("assets/images/teachers_room/einstein/einstein_mouth3.png")
+    ; Bulle de sommeil (3 frames de 12x8, bouche a droite / bulle grossit a gauche).
+    ; Einstein regarde a droite : on pre-mire la feuille pour ancrer la bouche a sa
+    ; droite et faire grossir la bulle vers l'exterieur (issue #687).
+    $g_aAssets[$ASSET_BUBBLE] = Render_LoadImage("assets/images/gfx/bulle.png")
+    If $g_aAssets[$ASSET_BUBBLE] <> 0 Then
+        $g_aAssets[$ASSET_BUBBLE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_BUBBLE], $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W, $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H)
+    EndIf
+    $g_aAssets[$ASSET_EINSTEIN_BUBBLE] = Render_LoadImage("assets/images/gfx/bulle_einstein.png")
+    If $g_aAssets[$ASSET_EINSTEIN_BUBBLE] <> 0 Then
+        $g_aAssets[$ASSET_EINSTEIN_BUBBLE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_EINSTEIN_BUBBLE], $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W, $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H)
     EndIf
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
@@ -4292,6 +4334,7 @@ Func Game_Update()
     Particles_Update()
     Shockwaves_Update()
     XpGainVfx_Update()
+    ForeignAssistant_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
     SkillRoulette_Update()
     StaffRoom_UpdateCoffeeCup()
@@ -4777,6 +4820,7 @@ Func Render_DrawScene()
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         XpGainVfx_Draw()
+        ForeignAssistant_DrawSummonVfx()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawStudentLossIcons()
@@ -4830,6 +4874,7 @@ Func Render_DrawScene()
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
     Render_DrawTeacherTapTexts()
+    Render_DrawStaffRoomEinsteinSayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawRoomChrono()
     Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

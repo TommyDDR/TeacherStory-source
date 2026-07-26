@@ -384,11 +384,12 @@ Func Render_DrawDepthSortedClassroom()
     ; deplacement (issue #583) + l'assistant de cours et les groupes de decor
     ; extraits des plans fixes (bureau, table du globe, issue #615), tries par
     ; profondeur. Indice -1 = James, -2 = assistant, -3 = bureau de la salle
-    ; active, -4 = table du globe (salle 1), sinon indice d'eleve marcheur.
+    ; active, -4 = table du globe (salle 1), -5 = assistant etranger invoque
+    ; (issue #686), sinon indice d'eleve marcheur.
     Local $iWalkerCount = UBound($g_aStudentWalkers)
-    Local $aActorDepthY[$iWalkerCount + 4]
-    Local $aActorWorldX[$iWalkerCount + 4]
-    Local $aActorStudent[$iWalkerCount + 4]
+    Local $aActorDepthY[$iWalkerCount + 5]
+    Local $aActorWorldX[$iWalkerCount + 5]
+    Local $aActorStudent[$iWalkerCount + 5]
     $aActorDepthY[0] = Render_GetTeacherDepthY()
     $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
     $aActorStudent[0] = -1
@@ -397,6 +398,12 @@ Func Render_DrawDepthSortedClassroom()
         $aActorDepthY[$iActorCount] = AssistVisual_GetDepthY()
         $aActorWorldX[$iActorCount] = AssistVisual_GetWorldX()
         $aActorStudent[$iActorCount] = -2
+        $iActorCount += 1
+    EndIf
+    If ForeignAssistant_IsVisible() Then
+        $aActorDepthY[$iActorCount] = ForeignAssistant_GetDepthY()
+        $aActorWorldX[$iActorCount] = ForeignAssistant_GetWorldX()
+        $aActorStudent[$iActorCount] = -5
         $iActorCount += 1
     EndIf
     $aActorDepthY[$iActorCount] = Render_GetActiveRoomDeskGroupDepthY()
@@ -469,6 +476,8 @@ EndFunc
 
 Func Render_DrawClassroomActor($iStudent)
     Switch $iStudent
+        Case -5
+            ForeignAssistant_Draw()
         Case -4
             Render_DrawRoom1GlobeGroup()
         Case -3

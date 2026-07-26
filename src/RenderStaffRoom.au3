@@ -44,6 +44,7 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61)
+    Render_DrawStaffRoomEinstein($hGraphics)
 EndFunc
 
 Func Render_GetStaffRoomShareExperienceChairWorldPosition(ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)
@@ -456,6 +457,9 @@ Func Render_DrawStaffRoomDecorHoverPopup($hGfx)
     If Not Scene_IsStaffRoom() Then Return
     ; Pas de popup pendant que James parle deja (bulle du clic).
     If TeacherCutscene_IsActive() Then Return
+    ; Einstein (assis sur la chaise du casier) prime : au survol de son sprite on
+    ; affiche son glow, pas le popup "nom" du casier dont la hitbox le recouvre.
+    If Scene_IsStaffRoomEinsteinHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
     Local $iIndex = Scene_GetStaffRoomDecorHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
     If $iIndex < 0 Then Return
 
@@ -568,6 +572,11 @@ EndFunc
 ;    sablier est encore en train de drainer son animation visuelle
 Func Render_DrawRoomChrono()
     If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
+        Return
+    EndIf
+    ; Tant qu'une bulle de dialogue est a l'ecran (replique de James / du decor, ou
+    ; d'Einstein en salle des profs), on masque le chrono et le bouton orange.
+    If TeacherCutscene_IsSaying() Or StaffRoom_IsEinsteinSaying() Then
         Return
     EndIf
     If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
@@ -943,4 +952,253 @@ Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
     Else
         Render_DrawStaffRoomFrontTrioToGraphics($hGraphics)
     EndIf
+EndFunc
+
+; --- Einstein en salle des profs (issue #687) ---------------------------------
+; PNJ decoratif assis sur la chaise a cote du casier jaune. Au survol : glow jaune
+; (le meme que James/twinoid : Render_GetSelectedWorldGlowAsset, construit une
+; seule fois puis mis en cache, affiche/masque selon le survol). Au clic : il
+; recite une replique aleatoire du groupe "m_einstein" dans une bulle au-dessus
+; de sa tete, sa bouche s'anime avec les 3 frames einstein_mouth pendant la
+; replique. Position editable via les offsets ci-dessous (repere sur le casier
+; Render_DrawAssetWorldToGraphics ... $ASSET_LOCKER_YELLOW ... +31, +61).
+Global Const $STAFF_ROOM_EINSTEIN_OFFSET_X = 27
+Global Const $STAFF_ROOM_EINSTEIN_OFFSET_Y = 69
+; Offset de la bouche animee dans le sprite (16x25), relatif au coin haut-gauche.
+Global Const $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_X = 8
+Global Const $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_Y = 11
+; Cadence des 3 frames de bouche pendant la replique.
+Global Const $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_MS = 130
+Global Const $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_COUNT = 3
+
+; Bulle de sommeil (3 frames de 12x8, feuille pre-miroir $ASSET_EINSTEIN_BUBBLE_FLIP
+; car Einstein regarde a droite). Ancre relative au coin haut-gauche du sprite :
+; bouche a droite du visage, la bulle grossit vers l'exterieur.
+Global Const $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W = 12
+Global Const $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H = 8
+Global Const $STAFF_ROOM_EINSTEIN_BUBBLE_OFFSET_X = 8
+Global Const $STAFF_ROOM_EINSTEIN_BUBBLE_OFFSET_Y = 7
+; Onomatopee de ronflement au re-clic sur Einstein endormi : 6 textes flottants
+; ("SleepingNoiseShort") espaces de 150 ms, comme "KeyboardTypeSound".
+Global Const $STAFF_ROOM_EINSTEIN_SLEEP_NOISE_COUNT = 6
+Global Const $STAFF_ROOM_EINSTEIN_SLEEP_NOISE_INTERVAL_MS = 150
+
+Global $g_sStaffRoomEinsteinSayText = ""
+Global $g_hStaffRoomEinsteinSayTimer = 0
+Global $g_iStaffRoomEinsteinSayMs = 0
+
+; Einstein s'endort une fois que James lui a parle, et le reste toute la scene
+; (jusqu'au depart). $g_hStaffRoomEinsteinBubbleFrameTimer pilote l'animation de
+; la bulle de sommeil.
+Global $g_bStaffRoomEinsteinAsleep = False
+Global $g_hStaffRoomEinsteinBubbleFrameTimer = 0
+
+; Replique active ? Expire paresseusement la bulle a l'echeance de sa duree.
+Func StaffRoom_IsEinsteinSaying()
+    If $g_sStaffRoomEinsteinSayText = "" Or $g_hStaffRoomEinsteinSayTimer = 0 Then
+        Return False
+    EndIf
+    If TimerDiff($g_hStaffRoomEinsteinSayTimer) >= $g_iStaffRoomEinsteinSayMs Then
+        $g_sStaffRoomEinsteinSayText = ""
+        $g_hStaffRoomEinsteinSayTimer = 0
+        Return False
+    EndIf
+    Return True
+EndFunc
+
+; Asset de la frame de bouche courante, cyclee par le temps (independant du reste).
+Func StaffRoom_GetEinsteinMouthAsset()
+    Local $iIdx = Mod(Int(TimerDiff($g_hStaffRoomEinsteinSayTimer) / $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_MS), $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_COUNT)
+    Return $ASSET_EINSTEIN_MOUTH_1 + $iIdx
+EndFunc
+
+; Endort Einstein (appele une fois James arrive et sa replique lancee). Il reste
+; endormi jusqu'a la fin de la scene. Demarre l'animation de la bulle de sommeil.
+Func StaffRoom_PutEinsteinToSleep()
+    $g_bStaffRoomEinsteinAsleep = True
+    $g_hStaffRoomEinsteinBubbleFrameTimer = TimerInit()
+EndFunc
+
+; Reset a l'entree en salle des profs : Einstein reveille, aucune replique en cours.
+Func StaffRoom_ResetEinsteinState()
+    $g_bStaffRoomEinsteinAsleep = False
+    $g_hStaffRoomEinsteinBubbleFrameTimer = 0
+    $g_sStaffRoomEinsteinSayText = ""
+    $g_hStaffRoomEinsteinSayTimer = 0
+    $g_iStaffRoomEinsteinSayMs = 0
+EndFunc
+
+Func StaffRoom_IsEinsteinAsleep()
+    Return $g_bStaffRoomEinsteinAsleep
+EndFunc
+
+; La bulle de sommeil est-elle visible ? Seulement endormi, et cachee pendant la
+; replique (il est encore en train de parler = reveille).
+Func StaffRoom_IsEinsteinBubbleVisible()
+    Return ($g_bStaffRoomEinsteinAsleep And Not StaffRoom_IsEinsteinSaying())
+EndFunc
+
+; Re-clic sur Einstein endormi : sem 6 onomatopees de ronflement au-dessus de sa
+; tete, espacees de 150 ms (meme mecanique de texte flottant que KeyboardTypeSound).
+Func StaffRoom_SpawnEinsteinSleepNoise()
+    Local $sText = L10n_Get("SleepingNoiseShort")
+    If $sText = "" Then
+        Return
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2)
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
+    Local $iBaseX = Render_WorldToScreenX($iWorldX)
+    Local $iBaseY = Render_WorldToScreenY($iWorldY) - Render_ScaledOffset(4)
+
+    For $i = 0 To $STAFF_ROOM_EINSTEIN_SLEEP_NOISE_COUNT - 1
+        Local $iX = $iBaseX + Render_ScaledOffset(Random(-3, 3, 1))
+        Local $iY = $iBaseY + Render_ScaledOffset(Random(-3, 3, 1))
+        Local $fDelay = ($i * $STAFF_ROOM_EINSTEIN_SLEEP_NOISE_INTERVAL_MS) / 1000
+        Teacher_SpawnTapText($iX, $iY, $sText, 0xFFFFFF, $fDelay)
+    Next
+EndFunc
+
+; Dessine la frame courante de la bulle de sommeil (feuille pre-miroir), ancree
+; a la bouche d'Einstein, a l'echelle monde. No-op si asset absent.
+Func Render_DrawStaffRoomEinsteinBubble($hGraphics, $iWorldX, $iWorldY)
+    If $g_aAssets[$ASSET_EINSTEIN_BUBBLE_FLIP] = 0 Then
+        Return
+    EndIf
+
+    ; Timeline de l'animation (index de frame 0-based ; duree de maintien en ms) :
+    ; 1|150, 2|150, 3|1500, 2|150, 1|500, puis boucle.
+    Local $aSeq[5][2] = [[0, 150], [1, 150], [2, 1500], [1, 150], [0, 500]]
+    Local $iFrame = 0
+    If $g_hStaffRoomEinsteinBubbleFrameTimer <> 0 Then
+        Local $iTotalMs = 0
+        For $i = 0 To UBound($aSeq) - 1
+            $iTotalMs += $aSeq[$i][1]
+        Next
+        Local $iElapsed = Mod(Int(TimerDiff($g_hStaffRoomEinsteinBubbleFrameTimer)), $iTotalMs)
+        Local $iAcc = 0
+        For $i = 0 To UBound($aSeq) - 1
+            $iAcc += $aSeq[$i][1]
+            If $iElapsed < $iAcc Then
+                $iFrame = $aSeq[$i][0]
+                ExitLoop
+            EndIf
+        Next
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($iWorldX + $STAFF_ROOM_EINSTEIN_BUBBLE_OFFSET_X)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY + $STAFF_ROOM_EINSTEIN_BUBBLE_OFFSET_Y)
+    Local $iDstW = $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W * $WORLD_RENDER_SCALE
+    Local $iDstH = $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H * $WORLD_RENDER_SCALE
+    Local $iSrcX = $iFrame * $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_EINSTEIN_BUBBLE_FLIP], _
+            $iSrcX, 0, $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W, $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H, _
+            $iScreenX, $iScreenY, $iDstW, $iDstH)
+EndFunc
+
+; Hitbox d'Einstein (rect du sprite a l'echelle monde), mutualisee entre le clic
+; et la suppression du popup "nom" du casier au survol.
+Func Scene_IsStaffRoomEinsteinHovered($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_EINSTEIN))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_EINSTEIN))
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleStaffRoomEinsteinClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoomEinsteinHovered($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+
+    ; Deja endormi (on lui a parle) : re-clic = onomatopees de ronflement, sans
+    ; redeplacer James ni relancer une replique.
+    If StaffRoom_IsEinsteinAsleep() Then
+        StaffRoom_SpawnEinsteinSleepNoise()
+        Return True
+    EndIf
+
+    Return StaffRoom_StartEinsteinSay()
+EndFunc
+
+; Dessin d'Einstein : glow de survol (le meme que James/twinoid, cache), sprite de
+; base, puis bouche animee par-dessus le visage pendant la replique. Le decor
+; statique etant en cache, le glow se dessine par frame dans le calque dynamique.
+Func Render_DrawStaffRoomEinstein($hGraphics)
+    If $hGraphics = 0 Or $g_aAssets[$ASSET_EINSTEIN] = 0 Then
+        Return
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
+
+    If Render_IsMouseOverWorldAsset($ASSET_EINSTEIN, $iWorldX, $iWorldY) Then
+        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_EINSTEIN), $ASSET_EINSTEIN, $iWorldX, $iWorldY, 1.0)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EINSTEIN, $iWorldX, $iWorldY)
+
+    If StaffRoom_IsEinsteinSaying() Then
+        Local $iMouthAsset = StaffRoom_GetEinsteinMouthAsset()
+        If $iMouthAsset >= 0 And $iMouthAsset < UBound($g_aAssets) And $g_aAssets[$iMouthAsset] <> 0 Then
+            Render_DrawAssetWorldToGraphics($hGraphics, $iMouthAsset, $iWorldX + $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_X, $iWorldY + $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_Y)
+        EndIf
+    ElseIf StaffRoom_IsEinsteinBubbleVisible() Then
+        Render_DrawStaffRoomEinsteinBubble($hGraphics, $iWorldX, $iWorldY)
+    EndIf
+EndFunc
+
+; Bulle de replique d'Einstein, ancree au-dessus de sa tete (meme cartouche que
+; les bulles SAY de James / des assistants). Overlay hors calque, dessine apres
+; James dans le pipeline de la salle des profs.
+Func Render_DrawStaffRoomEinsteinSayBubble($hGfx)
+    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+    If Not StaffRoom_IsEinsteinSaying() Then
+        Return
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
+    Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2))
+    Local $iAnchorY = Render_WorldToScreenY($iWorldY)
+    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEinsteinSayText, _
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+EndFunc
+
+; Popup "nom" au survol d'Einstein (cle L10n "AskEinstein"). Reprend a l'identique
+; le cartouche noir des objets de decor : on reutilise leur cache texte-keye (un
+; seul cartouche a la fois, et le popup decor est justement supprime au survol
+; d'Einstein). Pas de popup pendant une cutscene ou pendant qu'il parle.
+Func Render_DrawStaffRoomEinsteinHoverPopup($hGfx)
+    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then Return
+    If TeacherCutscene_IsActive() Or StaffRoom_IsEinsteinSaying() Then Return
+    If Not Scene_IsStaffRoomEinsteinHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
+
+    Local $sText = L10n_Get("AskEinstein")
+    If $sText = "" Then Return
+
+    Render_EnsureStaffRoomDecorPopupCache($hGfx, $sText)
+    If $g_hStaffRoomDecorPopupBmp = 0 Then Return
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iX = $iMouseX - Int($g_iStaffRoomDecorPopupW / 2)
+    Local $iY = $iMouseY + Render_HudScaled(15)
+
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomDecorPopupW
+    If $iX > $iMaxX Then $iX = $iMaxX
+    If $iX < 0 Then $iX = 0
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomDecorPopupH
+    If $iY > $iMaxY Then $iY = $iMaxY
+    If $iY < 0 Then $iY = 0
+
+    PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
 EndFunc

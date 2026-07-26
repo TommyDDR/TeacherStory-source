@@ -932,6 +932,51 @@ Func StaffRoom_StartRankingBoardWalk()
     Return True
 EndFunc
 
+; Clic sur Einstein (salle des profs, issue #687) : James se deplace d'abord
+; jusqu'a lui (MOVE_NODE vers le node EINSTEIN), puis Einstein prend la parole
+; (step CALL vers StaffRoom_EinsteinSpeak). Ignoree pendant une cutscene de James
+; ou s'il parle deja. La bulle/bouche d'Einstein vit dans ses propres globals
+; (RenderStaffRoom.au3) : elle survit a la fin de la mini-cutscene declencheuse.
+Func StaffRoom_StartEinsteinSay()
+    If TeacherCutscene_IsActive() Or StaffRoom_IsEinsteinSaying() Then
+        Return False
+    EndIf
+
+    Local $aSteps[3][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_EINSTEIN, 0, 0, 0], _
+            [$TCS_CALL, "StaffRoom_EinsteinSpeak", 0, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    ; Bip de retour au clic sur un item interactif (issue #603).
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    TeacherCutscene_Start($aSteps)
+    Return True
+EndFunc
+
+; Declenche la replique d'Einstein (step CALL, une fois James arrive). Duree auto
+; sur le nombre de mots, comme les repliques de decor. La mini-cutscene se termine
+; juste apres (step END) : la bulle et la bouche animee continuent seules.
+Func StaffRoom_EinsteinSpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $sLine = L10n_Random("m_einstein")
+    If $sLine = "" Then
+        Return
+    EndIf
+
+    ; James fait face a Einstein (assis au-dessus de lui a l'ecran) : on l'affiche
+    ; de dos (STAND_BACK) pour qu'il le regarde pendant qu'il parle.
+    $g_tScene[$SCENE_PROF_FACING_BACK] = True
+    $g_tScene[$SCENE_PROF_FLIP_X] = True
+
+    $g_sStaffRoomEinsteinSayText = $sLine
+    $g_hStaffRoomEinsteinSayTimer = TimerInit()
+    $g_iStaffRoomEinsteinSayMs = TeacherCutscene_SayDurationMs($sLine)
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+
+    ; James lui a parle : Einstein s'endort pour le reste de la scene (la bulle de
+    ; sommeil apparait des la fin de la replique, cf. StaffRoom_IsEinsteinBubbleVisible).
+    StaffRoom_PutEinsteinToSleep()
+EndFunc
+
 ; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
 ; James joue l'anim PHONE : compose (frames 0..2), fait sonner en bouclant la
 ; plage 3-4 six fois (un "Bip" a la tete a chaque entree dans la frame 3), puis

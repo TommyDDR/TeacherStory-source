@@ -22,6 +22,14 @@
 ; section d'en-tete de main.au3 : SkillsLogic.au3 (inclus avant ce module) y
 ; fait reference dans ses points d'accroche.
 
+; Skill « Assistant étranger » : mise en scene particuliere (James regarde a
+; gauche vers le node d'apparition, sans cible eleve). Issue #686.
+Global Const $SKILL_CAST_FOREIGN_ASSISTANT_ID = 30
+
+; Duree d'affichage de la replique lancee pendant la pose d'invocation : couvre
+; toute la sequence traits + fumee.
+Global Const $SKILL_CAST_SAY_MS = 2000
+
 ; Animation jouee par les skills absents de $g_aSkillCastAnims.
 Global Const $SKILL_CAST_DEFAULT_ANIM = $JAMES_ANIM_TALK
 Global Const $SKILL_CAST_DEFAULT_FRAME_MS = 90
@@ -33,13 +41,14 @@ Global Const $SKILL_CAST_WAIT_TIMEOUT_MS = 15000
 ; Table d'animation par skill : [skill_id, anim James, duree de frame en ms].
 ; Ajouter une ligne par skill a mettre en scene ; les autres retombent sur
 ; $SKILL_CAST_DEFAULT_ANIM.
-Global $g_aSkillCastAnims[6][3] = [ _
+Global $g_aSkillCastAnims[7][3] = [ _
         [5, $JAMES_ANIM_FURAX, 90], _    ; Hurler le cours
         [18, $JAMES_ANIM_FURAX, 90], _   ; Hurler le cours
         [19, $JAMES_ANIM_FURAX, 90], _   ; Hurler le cours
         [9, $JAMES_ANIM_FINGER, 90], _   ; Interroger
         [14, $JAMES_ANIM_FINGER, 90], _  ; Interroger
-        [15, $JAMES_ANIM_FINGER, 90] _   ; Interroger
+        [15, $JAMES_ANIM_FINGER, 90], _  ; Interroger
+        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_FINGER, 90] _ ; Assistant étranger
         ]
 
 ; Skills exclus de la mise en scene : ceux qui ouvrent une UI (le menu doit
@@ -130,7 +139,35 @@ EndFunc
 Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     Local $iFrameMs = $SKILL_CAST_DEFAULT_FRAME_MS
     Local $iAnim = SkillCast_GetAnimForSkill($iSkillId, $iFrameMs)
-    Local $bFlipX = SkillCast_ShouldFlipTowardStudent($iTargetStudent)
+    ; Assistant étranger : pas de cible eleve, James se tourne vers le node
+    ; d'apparition, a sa gauche.
+    Local $bFlipX = 0
+    If Int($iSkillId) = $SKILL_CAST_FOREIGN_ASSISTANT_ID Then
+        $bFlipX = 1
+    Else
+        $bFlipX = SkillCast_ShouldFlipTowardStudent($iTargetStudent)
+    EndIf
+
+    ; Assistant étranger : James lance son incantation (popup asynchrone) une
+    ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
+    Local $sSayLine = ""
+    If Int($iSkillId) = $SKILL_CAST_FOREIGN_ASSISTANT_ID Then
+        $sSayLine = L10n_Get("T_AssistantInvocation")
+    EndIf
+
+    If $sSayLine <> "" Then
+        Local $aSaySteps[8][$TCS_COLS] = [ _
+                [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0], _
+                [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
+                [$TCS_ANIM_ONCE, $iAnim, 0, $iFrameMs, 0, $bFlipX], _
+                [$TCS_SAY, $sSayLine, $SKILL_CAST_SAY_MS, 1, 0, 0], _
+                [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0], _
+                [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0], _
+                [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
+                [$TCS_END, 0, 0, 0, 0, 0] _
+                ]
+        Return $aSaySteps
+    EndIf
 
     Local $aSteps[7][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0], _
@@ -187,6 +224,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; fois l'XP entierement recue.
     If UBound($g_aXpGainVfxSparks) > 0 Then Return False
     If UBound($g_aXpGainVfxRings) > 0 Then Return False
+    ; Invocation d'assistant etranger : James tient sa pose (derniere frame de
+    ; FINGER) jusqu'a l'apparition de l'assistant derriere les nuages (#686).
+    If ForeignAssistant_IsSummonVfxActive() Then Return False
     Return True
 EndFunc
 

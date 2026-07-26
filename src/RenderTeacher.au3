@@ -288,7 +288,6 @@ Func Render_DrawTeacher()
     EndIf
     ; Combine avec le fade de cutscene (multiplie les alphas).
     $fAlpha = $fAlpha * TeacherCutscene_GetCharAlpha()
-    Render_DrawForeignAssistant($iScreenX, $iScreenY, $fAlpha)
     ; Sprite rendu DERRIERE James (cape super-pij, etc.) pose par une cinematique.
     Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha)
     Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
@@ -332,75 +331,8 @@ Func Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha = 1.0)
     EndIf
 EndFunc
 
-; Point d'ancrage ecran (haut-centre) de l'assistant etranger, calque sur la
-; position de rendu de Render_DrawForeignAssistant. Garde uniquement sur la
-; validite de l'asset (et non Scene_HasForeignAssistant) afin qu'un coup fatal,
-; qui amene les HP a 0 avant le reset, puisse encore semer son texte flottant.
-Func Teacher_GetForeignAssistantAnchorScreenPoint(ByRef $iX, ByRef $iY)
-    Local $iAsset = Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET])
-    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
-        Return False
-    EndIf
-
-    Local $iImageWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
-    Local $iImageHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
-    If $iImageWidth <= 0 Or $iImageHeight <= 0 Then
-        Return False
-    EndIf
-
-    Local $iTeacherScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
-    Local $iTeacherScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstWidth = Render_ScaledSize($iImageWidth)
-    Local $iDstHeight = Render_ScaledSize($iImageHeight)
-    Local $iDstX = $iTeacherScreenX - Render_ScaledOffset(28) - Int($iDstWidth / 2)
-    Local $iDstY = $iTeacherScreenY - $iDstHeight + Render_ScaledOffset(10)
-
-    $iX = $iDstX + Int($iDstWidth / 2) - Render_ScaledOffset(8)
-    $iY = $iDstY - Render_ScaledOffset(8)
-    Return True
-EndFunc
-
-Func Render_DrawForeignAssistant($iTeacherScreenX, $iTeacherScreenY, $fAlpha = 1.0)
-    If Not Scene_HasForeignAssistant() Then
-        Return
-    EndIf
-
-    Local $iAsset = Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_ASSET])
-    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Then
-        Return
-    EndIf
-    If $g_aAssets[$iAsset] = 0 Then
-        Return
-    EndIf
-
-    Local $iImageWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
-    Local $iImageHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
-    If $iImageWidth <= 0 Or $iImageHeight <= 0 Then
-        Return
-    EndIf
-
-    Local $iDstWidth = Render_ScaledSize($iImageWidth)
-    Local $iDstHeight = Render_ScaledSize($iImageHeight)
-    Local $iDstX = $iTeacherScreenX - Render_ScaledOffset(28) - Int($iDstWidth / 2)
-    Local $iDstY = $iTeacherScreenY - $iDstHeight + Render_ScaledOffset(10)
-
-    If $fAlpha >= 0.995 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iDstX, $iDstY, $iDstWidth, $iDstHeight)
-    Else
-        Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
-        If $hAttributes = 0 Then
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iDstX, $iDstY, $iDstWidth, $iDstHeight)
-        Else
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iImageWidth, $iImageHeight, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $hAttributes)
-            _GDIPlus_ImageAttributesDispose($hAttributes)
-        EndIf
-    EndIf
-
-    Local $sHpText = String(Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP])) & "/" & String(Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX]))
-    Local $iTextX = $iDstX + Int($iDstWidth / 2) - Render_ScaledOffset(8)
-    Local $iTextY = $iDstY - Render_ScaledOffset(8)
-    Render_DrawSmallOutlinedTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sHpText, $iTextX, $iTextY, 1, 0xFF9FDDFF, 0xFF000000, $fAlpha, 1)
-EndFunc
+; L'assistant etranger a son propre acteur (ForeignAssistant.au3, issue #686) :
+; il se tient sur le node FOREIN_ASSISTANT et n'est plus dessine avec James.
 
 Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = False, $fAlpha = 1.0)
     Local $iDstX = 0

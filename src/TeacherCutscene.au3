@@ -86,9 +86,8 @@ Global Enum _
         $TCS_SHOCKWAVE_AT_POINT, _
         $TCS_SHOCKWAVE_AT_NODE
 
-Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
-Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
-Global Const $TCS_SAY_TEXT_COLOR = 0xFF000000
+; $TCS_SAY_BG_COLOR / _BORDER_COLOR / _TEXT_COLOR : deplaces dans l'en-tete de
+; main.au3 (references par des fichiers inclus avant TeacherCutscene.au3).
 Global Const $TCS_SPLASH_DEFAULT_COLOR = 0xFFD64C42
 Global Const $TCS_SPLASH_OUTLINE_COLOR = 0xFF000000
 Global Const $TCS_SPLASH_FONT_SIZE = 3    ; niveau de font ($FONT_LARGE+1 ~= 48px)
