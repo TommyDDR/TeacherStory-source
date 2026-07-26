@@ -140,10 +140,11 @@ Global $g_aJamesFrameCounts = [ 4, 2, 1, 7, 2, 5, 6, 2, 1, 2, _
                                 3, 3, 3, 4, 6, 3, 8, 4, 5, 6, _
                                 6, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
                                 1, 3, 3, 1, 2, 2, 5, 6, 10, 4]
-Global Const $JAMES_GLOW_RING_COUNT = 5
+Global Const $JAMES_GLOW_RING_COUNT = 3
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
+Global Const $STUDENT_SELECTABLE_GLOW_RING_COUNT = 5
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
 Global Const $JAMES_PILL_FRAME_HOLD_MS = 1000
 Global Const $JAMES_PILL_ANIM_FRAME_MS = 120

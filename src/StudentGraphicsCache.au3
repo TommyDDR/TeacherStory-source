@@ -53,7 +53,7 @@ EndFunc
 
 Func Render_GetStudentSelectableGlowKernel()
     If UBound($g_aStudentSelectableGlowKernel, 1) = 0 Then
-        Local $iRadius = $JAMES_GLOW_RING_COUNT - Render_ScaledSize(1)
+        Local $iRadius = $STUDENT_SELECTABLE_GLOW_RING_COUNT - Render_ScaledSize(1)
         If $iRadius < 1 Then
             $iRadius = 1
         EndIf
