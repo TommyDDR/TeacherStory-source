@@ -573,7 +573,11 @@ Func Render_DrawWalkingStudent($iIndex)
     Render_DrawStudentUpperSprite($iIndex, $iScrX, $iScrY, $bDefeated)
 
     If $bFlip Then
-        _GDIPlus_GraphicsResetTransform($hGraphics)
+        ; Defait le miroir par son inverse exact (et non ResetTransform) pour ne pas
+        ; ecraser un transform exterieur comme le shake de scene (#703) : sans ca, les
+        ; entites dessinees apres cet eleve perdaient le shake, et le HUD en heritait.
+        _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+        _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorTranslateX, 0)
     EndIf
 
     $g_fStudentWalkDrawAlpha = 1.0
@@ -1416,7 +1420,10 @@ Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][0], $g_aStudentTintWidths[$iStudent][0], $g_aStudentTintHeights[$iStudent][0], $iX + Render_ScaledSize(1), $iY + Render_ScaledSize(15))
 
     Student_DrawCompositeUpperToGraphics($hGraphics, $iStudent, $iX, $iY, 4)
-    _GDIPlus_GraphicsResetTransform($hGraphics)
+    ; Inverse du miroir plutot que ResetTransform (#703, cf. Render_DrawStudentWalk) :
+    ; preserve un eventuel transform exterieur (shake de scene).
+    _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+    _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorTranslateX, 0)
 EndFunc
 
 Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)

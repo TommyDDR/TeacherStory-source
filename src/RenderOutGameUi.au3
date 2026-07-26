@@ -626,7 +626,11 @@ Func RenderOutGameUi_DrawGameView()
     Perf_Begin($PERF_SECTION_SCENE)
     Render_DrawScene()
     Perf_End($PERF_SECTION_SCENE)
-    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
+    ; Retour a l'identite par reset explicite (et non translate(-shake)) : garantit
+    ; que le HUD/splash repartent de l'identite meme si un miroir de sprite a
+    ; reinitialise le transform pendant Render_DrawScene, sinon le shake fuyait sur
+    ; le HUD (#703). Base du game view = identite, reset = pas d'allocation.
+    _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Calque overlay cinematique "sous le HUD" : assombrit la scene mais
     ; laisse le HUD lisible par dessus (ex. extinction de la lumiere). Aplat
@@ -655,7 +659,10 @@ Func RenderOutGameUi_DrawGameView()
     ; et shake que les popups vivantes) avant son blit vers le buffer logique (#581).
     PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_OVERLAYS)
-    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], -$iShakeX, -$iShakeY)
+    ; Reset explicite (cf. plus haut) : identite garantie pour les overlays plein
+    ; ecran suivants (ValeurTableau, BuyPopup, ErrorOverlay...) quoi qu'aient fait
+    ; les miroirs de sprite dans les overlays de scene (#703).
+    _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Overlay tableau "valeur" (clic sur un cadre de la chambre, issue #429) :
     ; par-dessus toute la zone de jeu et le HUD, sans subir le shake.

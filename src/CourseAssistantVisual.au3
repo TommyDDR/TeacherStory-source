@@ -1173,8 +1173,9 @@ Func AssistVisual_Draw()
     ; Feuilles orientees a DROITE : miroir horizontal pour regarder a gauche
     ; (autour du centre du sprite, patron des eleves #583).
     Local $bFlip = (Not $g_bAssistVisualFacingRight)
+    Local $iMirrorTranslateX = ($iDstX * 2) + $iDstW
     If $bFlip Then
-        _GDIPlus_GraphicsTranslateTransform($hGraphics, ($iDstX * 2) + $iDstW, 0)
+        _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorTranslateX, 0)
         _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
     EndIf
 
@@ -1192,7 +1193,10 @@ Func AssistVisual_Draw()
     EndIf
 
     If $bFlip Then
-        _GDIPlus_GraphicsResetTransform($hGraphics)
+        ; Inverse du miroir plutot que ResetTransform (#703) : preserve un transform
+        ; exterieur (shake de scene) au lieu de l'ecraser.
+        _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+        _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorTranslateX, 0)
     EndIf
 EndFunc
 
