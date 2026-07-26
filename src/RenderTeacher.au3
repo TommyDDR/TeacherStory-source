@@ -273,7 +273,7 @@ EndFunc
 ; Offsets de l'ombre generique de James par rapport a son point de pieds
 ; (SCENE_PROF_X/Y projete a l'ecran : centre horizontal, sol vertical).
 Global Const $JAMES_OMBRE_OFFSET_X = 0
-Global Const $JAMES_OMBRE_OFFSET_Y = 0
+Global Const $JAMES_OMBRE_OFFSET_Y = 3
 
 Func Render_DrawTeacher()
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])

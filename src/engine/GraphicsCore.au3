@@ -331,6 +331,7 @@ Func Render_DrawCharacterShadow($hGraphics, $iScreenFeetX, $iScreenFeetY, $fAlph
     If $iAsset <= 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
         Return
     EndIf
+    $fAlpha *= 0.3
     If $fAlpha <= 0.01 Then
         Return
     EndIf
