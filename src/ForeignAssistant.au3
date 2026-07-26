@@ -413,6 +413,11 @@ EndFunc
 ;--- Rendu ------------------------------------------------------------------
 
 ; Acteur trie en profondeur avec James / les eleves marcheurs (RenderStudents).
+; Offsets de l'ombre generique de l'assistant etranger (issue #690), par rapport
+; a son point de pieds (WorldX/Y = centre horizontal, sol vertical).
+Global Const $FOREIGN_ASSISTANT_OMBRE_OFFSET_X = 0
+Global Const $FOREIGN_ASSISTANT_OMBRE_OFFSET_Y = 0
+
 Func ForeignAssistant_Draw()
     If Not ForeignAssistant_IsVisible() Then
         Return
@@ -427,6 +432,11 @@ Func ForeignAssistant_Draw()
     If Not ForeignAssistant_ComputeSpriteOrigin($iAsset, $iDstX, $iDstY, $iDstWidth, $iDstHeight) Then
         Return
     EndIf
+
+    ; Ombre au sol (issue #690), sous les pieds de l'assistant.
+    Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
+            Render_WorldToScreenX(ForeignAssistant_GetWorldX()) + Render_ScaledOffset($FOREIGN_ASSISTANT_OMBRE_OFFSET_X), _
+            Render_WorldToScreenY(ForeignAssistant_GetWorldY()) + Render_ScaledOffset($FOREIGN_ASSISTANT_OMBRE_OFFSET_Y))
 
     Local $iFrame = $g_iForeignAssistantFrame
     If $iFrame < 0 Or $iFrame > 1 Then

@@ -966,6 +966,7 @@ Global Enum _
     $ASSET_CANICHE_OMBRE, _
     $ASSET_SKATER, _
     $ASSET_SKATER_OMBRE, _
+    $ASSET_GENERIC_OMBRE, _
     $ASSET_VOLEUR_OMBRE, _
     $ASSET_VOLEUR_SAC, _
     $ASSET_MOTO, _
@@ -1458,6 +1459,10 @@ Global Const $STUDENT_COMPOSITE_LEFT = -4
 Global Const $STUDENT_COMPOSITE_TOP = -6
 Global Const $STUDENT_COMPOSITE_WIDTH = 23
 Global Const $STUDENT_COMPOSITE_HEIGHT = 27
+; Offsets de l'ombre generique d'un eleve marcheur (issue #690), par rapport au
+; centre bas de son composite (centre = ancre + 7, sol = ancre + 21).
+Global Const $STUDENT_OMBRE_OFFSET_X = 0
+Global Const $STUDENT_OMBRE_OFFSET_Y = 0
 Global $g_aWallStreetWindowX[4] = [166, 186, 216, 236]
 Global $g_aWallStreetWindowY[4] = [137, 127, 112, 102]
 Global Const $BONAPARTE_ROOM_OFFSET_X = 136
@@ -2057,6 +2062,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_BUS_OMBRE] = Render_LoadImage("assets/images/bus/bus_ombre.png")
     $g_aAssets[$ASSET_PASSANT] = Render_LoadImage("assets/images/anim_events/passant_dog/passant.png")
     $g_aAssets[$ASSET_PASSANT_OMBRE] = Render_LoadImage("assets/images/anim_events/passant_dog/passant_ombre.png")
+    ; Ombre generique au sol pour les personnages sans ombre dediee (issue #690).
+    $g_aAssets[$ASSET_GENERIC_OMBRE] = Render_LoadImage("assets/images/gfx/shadow.png")
     $g_aAssets[$ASSET_CANICHE] = Render_LoadImage("assets/images/anim_events/passant_dog/caniche.png")
     $g_aAssets[$ASSET_CANICHE_LAISSE] = Render_LoadImage("assets/images/anim_events/passant_dog/caniche_laisse.png")
     $g_aAssets[$ASSET_CANICHE_OMBRE] = Render_LoadImage("assets/images/anim_events/passant_dog/caniche-ombre.png")

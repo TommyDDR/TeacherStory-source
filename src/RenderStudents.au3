@@ -550,6 +550,13 @@ Func Render_DrawWalkingStudent($iIndex)
         $g_fStudentWalkDrawAlpha *= (0x80 / 255)
     EndIf
 
+    ; Ombre au sol (issue #690) : dessinee hors du miroir de flip, centree sur le
+    ; bas du composite, avec le meme alpha que le sprite (fondu de sortie / furtif).
+    Render_DrawCharacterShadow($hGraphics, _
+            $iScrX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + $STUDENT_OMBRE_OFFSET_X) + Int(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH) / 2), _
+            $iScrY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP + $STUDENT_OMBRE_OFFSET_Y) + Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), _
+            $g_fStudentWalkDrawAlpha)
+
     ; Marche vers la droite (issue #583) : sprite complet (bas anime + haut)
     ; mirore horizontalement autour du centre du composite, meme patron que
     ; Render_DrawStudentOverlaySpriteToGraphics. Les barres de vie/ennui sont

@@ -966,6 +966,10 @@ EndFunc
 ; Render_DrawAssetWorldToGraphics ... $ASSET_LOCKER_YELLOW ... +31, +61).
 Global Const $STAFF_ROOM_EINSTEIN_OFFSET_X = 27
 Global Const $STAFF_ROOM_EINSTEIN_OFFSET_Y = 69
+; Offsets de l'ombre generique d'Einstein (issue #690), relatifs au bas-centre de
+; son sprite.
+Global Const $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_X = 0
+Global Const $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_Y = 0
 ; Offset de la bouche animee dans le sprite (16x25), relatif au coin haut-gauche.
 Global Const $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_X = 8
 Global Const $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_Y = 11
@@ -1182,6 +1186,11 @@ Func Render_DrawStaffRoomEinstein($hGraphics)
     Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X
     Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
 
+    ; Ombre au sol (issue #690), sous le sprite d'Einstein.
+    Render_DrawCharacterShadow($hGraphics, _
+            Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2) + $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_X), _
+            Render_WorldToScreenY($iWorldY + Render_GetAssetHeight($ASSET_EINSTEIN) + $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_Y))
+
     If Render_IsMouseOverWorldAsset($ASSET_EINSTEIN, $iWorldX, $iWorldY) Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_EINSTEIN), $ASSET_EINSTEIN, $iWorldX, $iWorldY, 1.0)
     EndIf
@@ -1275,6 +1284,10 @@ Global Const $STAFF_ROOM_PEGGY_FRAME_W = 26
 Global Const $STAFF_ROOM_PEGGY_FRAME_H = 37
 Global Const $STAFF_ROOM_PEGGY_OFFSET_X = 89
 Global Const $STAFF_ROOM_PEGGY_OFFSET_Y = 81
+; Offsets de l'ombre generique de Peggy (issue #690), relatifs au bas-centre de
+; son sprite.
+Global Const $STAFF_ROOM_PEGGY_OMBRE_OFFSET_X = 0
+Global Const $STAFF_ROOM_PEGGY_OMBRE_OFFSET_Y = 0
 ; Bouche animee (feuille de 4 frames de 3x2), offset relatif au coin haut-gauche.
 Global Const $STAFF_ROOM_PEGGY_MOUTH_FRAME_W = 3
 Global Const $STAFF_ROOM_PEGGY_MOUTH_FRAME_H = 2
@@ -1415,6 +1428,11 @@ Func Render_DrawStaffRoomPeggy($hGraphics)
     ; bouche ne s'anime que pendant la replique (donc toujours a l'endroit) et le
     ; clin, centre sur le visage, est symetrique : leurs offsets restent valables.
     Local $iBaseAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
+
+    ; Ombre au sol (issue #690), sous le sprite de Peggy.
+    Render_DrawCharacterShadow($hGraphics, _
+            Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($iBaseAsset) / 2) + $STAFF_ROOM_PEGGY_OMBRE_OFFSET_X), _
+            Render_WorldToScreenY($iWorldY + Render_GetAssetHeight($iBaseAsset) + $STAFF_ROOM_PEGGY_OMBRE_OFFSET_Y))
 
     If Render_IsMouseOverWorldAsset($iBaseAsset, $iWorldX, $iWorldY) Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iBaseAsset), $iBaseAsset, $iWorldX, $iWorldY, 1.0)

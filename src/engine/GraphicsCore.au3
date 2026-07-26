@@ -321,6 +321,40 @@ Func Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
     Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iScreenX, $iScreenY, $WORLD_RENDER_SCALE)
 EndFunc
 
+; Ombre generique au sol (assets/images/gfx/shadow.png, issue #690), centree
+; horizontalement sur les pieds du personnage. $iScreenFeetX/$iScreenFeetY : point
+; de contact au sol en coordonnees ecran (gfx logique). Echelle monde. Utilisee par
+; tous les personnages sans ombre dediee (James, eleves marcheurs, assistants,
+; Einstein, Peggy). $fAlpha suit la visibilite du personnage (fondus de scene).
+Func Render_DrawCharacterShadow($hGraphics, $iScreenFeetX, $iScreenFeetY, $fAlpha = 1.0)
+    Local $iAsset = $ASSET_GENERIC_OMBRE
+    If $iAsset <= 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+    If $fAlpha <= 0.01 Then
+        Return
+    EndIf
+
+    Local $iW = Render_GetAssetWidth($iAsset)
+    Local $iH = Render_GetAssetHeight($iAsset)
+    Local $iDstW = Render_ScaledSize($iW)
+    Local $iDstH = Render_ScaledSize($iH)
+    Local $iX = $iScreenFeetX - Int($iDstW / 2)
+    Local $iY = $iScreenFeetY - Int($iDstH / 2)
+
+    If $fAlpha >= 0.995 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
+    Else
+        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        If $hAttribs <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
+            _GDIPlus_ImageAttributesDispose($hAttribs)
+        Else
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
+        EndIf
+    EndIf
+EndFunc
+
 ; Variante teintee de Render_DrawAssetWorldToGraphics : applique l'ImageAttributes
 ; fourni (cf. Render_CreateTintImageAttributes). $hImageAttributes = 0 retombe sur
 ; le dessin normal.

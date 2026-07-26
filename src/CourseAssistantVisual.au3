@@ -30,6 +30,11 @@
 Global Const $ASSIST_VISUAL_FRAME_W = 26
 Global Const $ASSIST_VISUAL_FRAME_H = 37
 
+; Offsets de l'ombre generique de l'assistant de cours (issue #690), par rapport
+; a son point de pieds (centre = ancre + 7, sol = ancre + 21, comme les eleves).
+Global Const $ASSIST_VISUAL_OMBRE_OFFSET_X = 0
+Global Const $ASSIST_VISUAL_OMBRE_OFFSET_Y = 0
+
 ; Lignes de la feuille de sprite.
 Global Enum _
         $ASSIST_VISUAL_LINE_FACE = 0, _
@@ -1157,6 +1162,13 @@ Func AssistVisual_Draw()
     Local $iDstY = $iScreenY + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H)
     Local $iDstW = Render_ScaledSize($ASSIST_VISUAL_FRAME_W)
     Local $iDstH = Render_ScaledSize($ASSIST_VISUAL_FRAME_H)
+
+    ; Ombre au sol (issue #690) : dessinee hors du miroir de flip, sous les pieds,
+    ; avec l'alpha courant de l'assistant (fondu d'arrivee / depart).
+    Render_DrawCharacterShadow($hGraphics, _
+            $iScreenX + Render_ScaledOffset(7 + $ASSIST_VISUAL_OMBRE_OFFSET_X), _
+            $iScreenY + Render_ScaledOffset(21 + $ASSIST_VISUAL_OMBRE_OFFSET_Y), _
+            AssistVisual_GetAlpha())
 
     ; Feuilles orientees a DROITE : miroir horizontal pour regarder a gauche
     ; (autour du centre du sprite, patron des eleves #583).

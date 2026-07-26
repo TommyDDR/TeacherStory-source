@@ -270,6 +270,11 @@ Func Render_GetTeacherDepthY()
     Return $g_tScene[$SCENE_PROF_Y] + 4
 EndFunc
 
+; Offsets de l'ombre generique de James par rapport a son point de pieds
+; (SCENE_PROF_X/Y projete a l'ecran : centre horizontal, sol vertical).
+Global Const $JAMES_OMBRE_OFFSET_X = 0
+Global Const $JAMES_OMBRE_OFFSET_Y = 0
+
 Func Render_DrawTeacher()
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
@@ -288,6 +293,12 @@ Func Render_DrawTeacher()
     EndIf
     ; Combine avec le fade de cutscene (multiplie les alphas).
     $fAlpha = $fAlpha * TeacherCutscene_GetCharAlpha()
+    ; Ombre au sol (issue #690) : dessinee en premier pour rester sous James et
+    ; sous le sprite "derriere". Suit le fondu du personnage, statique au sol
+    ; (n'accompagne pas les sauts/tremblements du sprite).
+    Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
+            $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
+            $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)
     ; Sprite rendu DERRIERE James (cape super-pij, etc.) pose par une cinematique.
     Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha)
     Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
