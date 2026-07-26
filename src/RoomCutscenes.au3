@@ -1089,6 +1089,26 @@ Global Const $ASSIST_PHONE_DIAL_LOOPS = 6
 Global Const $ASSIST_PHONE_TALK_FRAME = 5
 Global Const $ASSIST_PHONE_BIP_SFX = "assets/sounds/sfx/95__SFX_bip02.wav"
 
+; Mise en scene de l'invocation, jouee APRES les dialogues (issue #705) : une
+; fois les repliques finies, la carte (composit) glisse depuis la gauche, on
+; joue un vent long a son arrivee, l'ecran tremble verticalement 4 fois (avec un
+; SFX d'explosion), puis le texte « Invocation : [nom] ! » apparait (SFX main).
+Global Const $ASSIST_SUMMON_WIND_SFX = "assets/sounds/sfx/93__SFX_windLong.wav"
+Global Const $ASSIST_SUMMON_SHAKE_SFX = "assets/sounds/sfx/101__SFX_explosion02.wav"
+Global Const $ASSIST_SUMMON_TEXT_SFX = "assets/sounds/sfx/47__SFX_handUp01.wav"
+Global Const $ASSIST_SUMMON_SHAKE_DELTA_Y = 6
+Global Const $ASSIST_SUMMON_SHAKE_DURATION_MS = 520
+Global Const $ASSIST_SUMMON_SHAKE_OSCILLATIONS = 4 ; haut/bas 4 fois (col4 = sync)
+
+; Wrappers 4-args pour TCS_CALL : lisent l'assistant selectionne courant.
+Func AssistantInvocation_ShowComposit($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
+EndFunc
+
+Func AssistantInvocation_ShowText($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    AssistantComposit_ShowInvocation($g_iStaffRoomSelectedAssistant)
+EndFunc
+
 ; Cle de replique "HelperCall_*" (bulle telephone) selon le roster invoque.
 ; Renvoie "" si le roster est inconnu.
 Func AssistantInvocation_GetHelperCallKey($iRoster)
@@ -1137,8 +1157,9 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
     Local $sBip = L10n_Get("PhoneDialNoise")
 
     ; 3 steps d'anim (compose / sonne / parle) + un SAY par segment + raccroche
-    ; + retour debout + END.
-    Local $iRows = 3 + $iSegCount + 3
+    ; + retour debout + 7 steps de mise en scene (carte/vent/tremblement/texte,
+    ; issue #705) + END.
+    Local $iRows = 3 + $iSegCount + 3 + 7
     Local $aSteps[$iRows][$TCS_COLS]
     Local $iR = 0
 
@@ -1188,6 +1209,46 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
     ; 6) Retour a la posture debout, face.
     $aSteps[$iR][0] = $TCS_ANIM
     $aSteps[$iR][1] = $JAMES_ANIM_STAND_FACE
+    $iR += 1
+
+    ; 7) Mise en scene de l'invocation, une fois les dialogues finis (issue #705).
+    ; 7a) La carte (composit) glisse depuis la gauche.
+    $aSteps[$iR][0] = $TCS_CALL
+    $aSteps[$iR][1] = "AssistantInvocation_ShowComposit"
+    $iR += 1
+
+    ; 7b) Attend la fin du slide pour jouer le vent a la position finale.
+    $aSteps[$iR][0] = $TCS_WAIT
+    $aSteps[$iR][1] = $ASSIST_SLIDE_DURATION_MS
+    $iR += 1
+
+    ; 7c) Vent long a l'arrivee de la carte.
+    $aSteps[$iR][0] = $TCS_SOUND
+    $aSteps[$iR][1] = $TCS_SOUND_SFX
+    $aSteps[$iR][2] = $ASSIST_SUMMON_WIND_SFX
+    $iR += 1
+
+    ; 7d) SFX d'explosion (une fois) puis tremblement vertical bloquant (4 osc).
+    $aSteps[$iR][0] = $TCS_SOUND
+    $aSteps[$iR][1] = $TCS_SOUND_SFX
+    $aSteps[$iR][2] = $ASSIST_SUMMON_SHAKE_SFX
+    $iR += 1
+
+    $aSteps[$iR][0] = $TCS_SCREEN_SHAKE
+    $aSteps[$iR][1] = 0
+    $aSteps[$iR][2] = $ASSIST_SUMMON_SHAKE_DELTA_Y
+    $aSteps[$iR][3] = $ASSIST_SUMMON_SHAKE_DURATION_MS
+    $aSteps[$iR][4] = $ASSIST_SUMMON_SHAKE_OSCILLATIONS
+    $iR += 1
+
+    ; 7e) Texte « Invocation : [nom] ! » + SFX main, une fois l'ecran tremble.
+    $aSteps[$iR][0] = $TCS_CALL
+    $aSteps[$iR][1] = "AssistantInvocation_ShowText"
+    $iR += 1
+
+    $aSteps[$iR][0] = $TCS_SOUND
+    $aSteps[$iR][1] = $TCS_SOUND_SFX
+    $aSteps[$iR][2] = $ASSIST_SUMMON_TEXT_SFX
     $iR += 1
 
     $aSteps[$iR][0] = $TCS_END

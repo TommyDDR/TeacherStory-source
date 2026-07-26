@@ -60,6 +60,11 @@ Global $g_aAssistantSpriteSheets[8]        ; feuilles de sprite (lazy)
 Global $g_hAssistantCompositSlideTimer = 0 ; TimerInit() du slide, 0 = pas d'anim
 Global $g_sAssistantInvocationText = ""    ; texte d'invocation courant
 Global $g_hAssistantInvocationTimer = 0    ; TimerInit() de l'anim, 0 = inactif
+; Supprime temporairement l'affichage du composit meme si un assistant est
+; selectionne (issue #705) : pendant l'appel telephonique d'invocation, la carte
+; ne doit pas apparaitre avant la mise en scene (fin des dialogues). Leve par
+; AssistantComposit_Show au moment du slide.
+Global $g_bAssistantCompositSuppressed = False
 
 Func AssistantComposit_GetSpriteName($iRoster)
     Local $aNames[8] = ["dwayne", "eddy", "muzot", "nuke", "peggy", "sherlock", "tippex", "tizoc"]
@@ -177,7 +182,15 @@ Func AssistantComposit_Show($iRoster)
     If $g_hAssistantCompositBmp = 0 Or $g_iAssistantCompositBmpRoster <> $iRoster Then
         AssistantComposit_Build($iRoster)
     EndIf
+    $g_bAssistantCompositSuppressed = False
     $g_hAssistantCompositSlideTimer = TimerInit()
+EndFunc
+
+; Cache le composit tant qu'il n'a pas ete (re)affiche par AssistantComposit_Show
+; (issue #705) : utilise pendant l'appel telephonique d'invocation pour que la
+; carte n'apparaisse qu'apres les dialogues.
+Func AssistantComposit_Hide()
+    $g_bAssistantCompositSuppressed = True
 EndFunc
 
 ; Lance le texte flottant "Invocation : [NOM] !" a la selection d'un assistant.
@@ -215,6 +228,7 @@ EndFunc
 ; apres le HUD et AVANT le fondu overlay de changement de scene.
 Func AssistantComposit_Draw($hGraphics)
     If $hGraphics = 0 Then Return
+    If $g_bAssistantCompositSuppressed Then Return
     If Not Scene_IsRestRoom() Then Return
 
     Local $iRoster = Int($g_iStaffRoomSelectedAssistant)

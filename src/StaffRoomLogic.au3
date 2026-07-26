@@ -119,9 +119,18 @@ Func StaffRoom_SelectAssistantSlot($iSlotIndex)
     EndIf
 
     $g_iStaffRoomSelectedAssistant = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
-    AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
-    AssistantComposit_ShowInvocation($g_iStaffRoomSelectedAssistant)
-    AssistantInvocation_StartPhoneCall($g_iStaffRoomSelectedAssistant)
+    ; La cinematique d'appel telephonique orchestre desormais toute la mise en
+    ; scene : dialogues d'abord, PUIS carte + vent + tremblement + texte (issue
+    ; #705). En cas d'echec du demarrage (cutscene deja active, hors rest room,
+    ; roster inconnu), on retombe sur l'affichage immediat carte + texte.
+    ; Cache la carte jusqu'a la mise en scene (fin des dialogues) : sinon le
+    ; rendu persistant du composit l'afficherait des que le roster est pose,
+    ; avant l'appel telephonique (issue #705).
+    AssistantComposit_Hide()
+    If Not AssistantInvocation_StartPhoneCall($g_iStaffRoomSelectedAssistant) Then
+        AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
+        AssistantComposit_ShowInvocation($g_iStaffRoomSelectedAssistant)
+    EndIf
     Render_InvalidateAllCaches()
     Return True
 EndFunc
