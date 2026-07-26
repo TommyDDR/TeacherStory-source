@@ -170,8 +170,8 @@ Func ScenePath_EnsureGraphsInitialized()
     $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT    = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 273, 103, "GO_TO_CLASS_EXIT", $SCENE_PATH_NODE_TYPE_EXIT)
     $STAFF_ROOM_PATH_NODE_COFFEE              = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 295, 121, "COFFEE")
     $STAFF_ROOM_PATH_NODE_RANKING             = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 184, 110, "RANKING")
-    $STAFF_ROOM_PATH_NODE_EINSTEIN            = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 123, 145, "EINSTEIN")
-    $STAFF_ROOM_PATH_NODE_PEGGY               = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 185, 173, "PEGGY")
+    $STAFF_ROOM_PATH_NODE_EINSTEIN            = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 124, 143, "EINSTEIN")
+    $STAFF_ROOM_PATH_NODE_PEGGY               = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 192, 174, "PEGGY")
     Local $iNode_15                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 241, 120, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
     Local $iNode_16                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 236, 153, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
     Local $iNode_17                           = ScenePath_AddNamedNode($SCENE_TYPE_STAFF_ROOM, 204, 170, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
@@ -214,6 +214,10 @@ Func ScenePath_EnsureGraphsInitialized()
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_19, $iNode_20)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_20, $STAFF_ROOM_PATH_NODE_EINSTEIN)
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_21, $iNode_22)
+    ; Peggy (issue #688) : le node PEGGY etait orphelin, on le relie aux waypoints
+    ; voisins pour que James puisse s'y rendre depuis le reste de la salle.
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_17, $STAFF_ROOM_PATH_NODE_PEGGY)
+    ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $iNode_18, $STAFF_ROOM_PATH_NODE_PEGGY)
     ; Tableau de liege (issue #618) : accessible depuis la sortie du canape et le
     ; waypoint central pour que James puisse s'y rendre depuis n'importe ou.
     ScenePath_AddLink($SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_RANKING, $STAFF_ROOM_PATH_NODE_REST_EXIT)

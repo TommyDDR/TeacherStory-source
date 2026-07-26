@@ -661,6 +661,11 @@ Global Enum _
     $ASSET_EINSTEIN_MOUTH_3, _
     $ASSET_EINSTEIN_BUBBLE, _
     $ASSET_EINSTEIN_BUBBLE_FLIP, _
+    $ASSET_EINSTEIN_BLINK, _
+    $ASSET_PEGGY, _
+    $ASSET_PEGGY_FLIP, _
+    $ASSET_PEGGY_MOUTH, _
+    $ASSET_PEGGY_BLINK, _
     $ASSET_BUBBLE, _
     $ASSET_BUBBLE_FLIP, _
     $ASSET_HUD, _
@@ -2362,6 +2367,26 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_EINSTEIN_BUBBLE] <> 0 Then
         $g_aAssets[$ASSET_EINSTEIN_BUBBLE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_EINSTEIN_BUBBLE], $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W, $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H)
     EndIf
+    ; Clignement d'Einstein (frame unique 6x2), meme mecanique que Peggy (#688).
+    $g_aAssets[$ASSET_EINSTEIN_BLINK] = Render_LoadImage("assets/images/teachers_room/einstein/einstein-cligne.png")
+    ; Peggy en salle des profs (issue #688) : PNJ assis pres de la chaise metal.
+    ; peggy.png est une feuille (260x148) : on n'extrait que le 1er sprite
+    ; (26x37, coin haut-gauche). La bouche animee (4 frames de 3x2) et le
+    ; clignement (6x2) sont des feuilles chargees telles quelles et dessinees
+    ; par-dessus le visage. Le bitmap extrait est stocke dans $g_aAssets et donc
+    ; libere avec les autres au Game_Shutdown.
+    Local $hPeggySheet = Render_LoadImage("assets/images/assistants/peggy/peggy.png")
+    If $hPeggySheet <> 0 Then
+        $g_aAssets[$ASSET_PEGGY] = _GDIPlus_BitmapCloneArea($hPeggySheet, 0, 0, $STAFF_ROOM_PEGGY_FRAME_W, $STAFF_ROOM_PEGGY_FRAME_H, $GDIP_PXF32ARGB)
+        _GDIPlus_ImageDispose($hPeggySheet)
+        ; Version miroir : Peggy est affichee flippee par defaut et n'est remise a
+        ; l'endroit que lorsque James vient lui parler (issue #688).
+        If $g_aAssets[$ASSET_PEGGY] <> 0 Then
+            $g_aAssets[$ASSET_PEGGY_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PEGGY], $STAFF_ROOM_PEGGY_FRAME_W, $STAFF_ROOM_PEGGY_FRAME_H)
+        EndIf
+    EndIf
+    $g_aAssets[$ASSET_PEGGY_MOUTH] = Render_LoadImage("assets/images/assistants/peggy/peggy_bouche.png")
+    $g_aAssets[$ASSET_PEGGY_BLINK] = Render_LoadImage("assets/images/assistants/peggy/peggy-cligne.png")
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
@@ -4862,11 +4887,20 @@ Func Render_DrawScene()
     Perf_Begin($PERF_SECTION_CLASSROOM)
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
     Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Peggy triee contre James (issue #688) : si James est devant elle, elle passe
+    ; en couche arriere (avant James) ; sinon elle est dessinee apres la couche
+    ; avant du bloc reunion pour rester devant la table.
+    If Render_IsTeacherInFrontOfPeggy() Then
+        Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
     Perf_End($PERF_SECTION_CLASSROOM)
     Perf_Begin($PERF_SECTION_FOREGROUND)
     Render_DrawTeacher()
     Render_DrawStaffRoomOpenDoorToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
+    If Not Render_IsTeacherInFrontOfPeggy() Then
+        Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomCoffeeCup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_FOREGROUND)
@@ -4875,6 +4909,7 @@ Func Render_DrawScene()
     Render_DrawTeacherHpChanges()
     Render_DrawTeacherTapTexts()
     Render_DrawStaffRoomEinsteinSayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawStaffRoomPeggySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawRoomChrono()
     Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

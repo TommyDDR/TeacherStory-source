@@ -460,6 +460,8 @@ Func Render_DrawStaffRoomDecorHoverPopup($hGfx)
     ; Einstein (assis sur la chaise du casier) prime : au survol de son sprite on
     ; affiche son glow, pas le popup "nom" du casier dont la hitbox le recouvre.
     If Scene_IsStaffRoomEinsteinHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
+    ; Idem pour Peggy (issue #688) : son popup "nom" prime sur celui du decor.
+    If Scene_IsStaffRoomPeggyHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
     Local $iIndex = Scene_GetStaffRoomDecorHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
     If $iIndex < 0 Then Return
 
@@ -576,7 +578,7 @@ Func Render_DrawRoomChrono()
     EndIf
     ; Tant qu'une bulle de dialogue est a l'ecran (replique de James / du decor, ou
     ; d'Einstein en salle des profs), on masque le chrono et le bouton orange.
-    If TeacherCutscene_IsSaying() Or StaffRoom_IsEinsteinSaying() Then
+    If TeacherCutscene_IsSaying() Or StaffRoom_IsEinsteinSaying() Or StaffRoom_IsPeggySaying() Then
         Return
     EndIf
     If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
@@ -970,6 +972,15 @@ Global Const $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_Y = 11
 ; Cadence des 3 frames de bouche pendant la replique.
 Global Const $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_MS = 130
 Global Const $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_COUNT = 3
+; Clignement (frame unique de 6x2), meme mecanique que Peggy (#688). Offset
+; relatif au coin haut-gauche du sprite (16x25). Seulement quand il est reveille.
+Global Const $STAFF_ROOM_EINSTEIN_BLINK_FRAME_W = 6
+Global Const $STAFF_ROOM_EINSTEIN_BLINK_FRAME_H = 2
+Global Const $STAFF_ROOM_EINSTEIN_BLINK_OFFSET_X = 8
+Global Const $STAFF_ROOM_EINSTEIN_BLINK_OFFSET_Y = 9
+Global Const $STAFF_ROOM_EINSTEIN_BLINK_DURATION_MS = 250
+Global Const $STAFF_ROOM_EINSTEIN_BLINK_MIN_INTERVAL_MS = 3000
+Global Const $STAFF_ROOM_EINSTEIN_BLINK_MAX_INTERVAL_MS = 5000
 
 ; Bulle de sommeil (3 frames de 12x8, feuille pre-miroir $ASSET_EINSTEIN_BUBBLE_FLIP
 ; car Einstein regarde a droite). Ancre relative au coin haut-gauche du sprite :
@@ -992,6 +1003,11 @@ Global $g_iStaffRoomEinsteinSayMs = 0
 ; la bulle de sommeil.
 Global $g_bStaffRoomEinsteinAsleep = False
 Global $g_hStaffRoomEinsteinBubbleFrameTimer = 0
+
+; Clignement (meme mecanique que Peggy) : phase courante chronometree.
+Global $g_hStaffRoomEinsteinBlinkTimer = 0
+Global $g_bStaffRoomEinsteinBlinking = False
+Global $g_iStaffRoomEinsteinBlinkNextMs = 0
 
 ; Replique active ? Expire paresseusement la bulle a l'echeance de sa duree.
 Func StaffRoom_IsEinsteinSaying()
@@ -1026,6 +1042,33 @@ Func StaffRoom_ResetEinsteinState()
     $g_sStaffRoomEinsteinSayText = ""
     $g_hStaffRoomEinsteinSayTimer = 0
     $g_iStaffRoomEinsteinSayMs = 0
+    $g_hStaffRoomEinsteinBlinkTimer = 0
+    $g_bStaffRoomEinsteinBlinking = False
+    $g_iStaffRoomEinsteinBlinkNextMs = 0
+EndFunc
+
+; Fait avancer le cycle de clignement d'Einstein (meme mecanique que Peggy) :
+; attente aleatoire (3-5 s) puis clin de 250 ms, en boucle.
+Func StaffRoom_UpdateEinsteinBlink()
+    If $g_hStaffRoomEinsteinBlinkTimer = 0 Then
+        $g_hStaffRoomEinsteinBlinkTimer = TimerInit()
+        $g_iStaffRoomEinsteinBlinkNextMs = Random($STAFF_ROOM_EINSTEIN_BLINK_MIN_INTERVAL_MS, $STAFF_ROOM_EINSTEIN_BLINK_MAX_INTERVAL_MS, 1)
+        $g_bStaffRoomEinsteinBlinking = False
+        Return
+    EndIf
+
+    If $g_bStaffRoomEinsteinBlinking Then
+        If TimerDiff($g_hStaffRoomEinsteinBlinkTimer) >= $STAFF_ROOM_EINSTEIN_BLINK_DURATION_MS Then
+            $g_bStaffRoomEinsteinBlinking = False
+            $g_hStaffRoomEinsteinBlinkTimer = TimerInit()
+            $g_iStaffRoomEinsteinBlinkNextMs = Random($STAFF_ROOM_EINSTEIN_BLINK_MIN_INTERVAL_MS, $STAFF_ROOM_EINSTEIN_BLINK_MAX_INTERVAL_MS, 1)
+        EndIf
+    Else
+        If TimerDiff($g_hStaffRoomEinsteinBlinkTimer) >= $g_iStaffRoomEinsteinBlinkNextMs Then
+            $g_bStaffRoomEinsteinBlinking = True
+            $g_hStaffRoomEinsteinBlinkTimer = TimerInit()
+        EndIf
+    EndIf
 EndFunc
 
 Func StaffRoom_IsEinsteinAsleep()
@@ -1144,6 +1187,18 @@ Func Render_DrawStaffRoomEinstein($hGraphics)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EINSTEIN, $iWorldX, $iWorldY)
 
+    ; Yeux fermes : en continu quand il dort (une fois sa bulle de replique
+    ; disparue, cf. StaffRoom_IsEinsteinBubbleVisible), sinon clignement periodique
+    ; quand il est reveille / en train de parler. Meme mecanique que Peggy (#688).
+    Local $bEinsteinEyesClosed = StaffRoom_IsEinsteinBubbleVisible()
+    If Not $bEinsteinEyesClosed Then
+        StaffRoom_UpdateEinsteinBlink()
+        $bEinsteinEyesClosed = $g_bStaffRoomEinsteinBlinking
+    EndIf
+    If $bEinsteinEyesClosed And $g_aAssets[$ASSET_EINSTEIN_BLINK] <> 0 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EINSTEIN_BLINK, $iWorldX + $STAFF_ROOM_EINSTEIN_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_EINSTEIN_BLINK_OFFSET_Y)
+    EndIf
+
     If StaffRoom_IsEinsteinSaying() Then
         Local $iMouthAsset = StaffRoom_GetEinsteinMouthAsset()
         If $iMouthAsset >= 0 And $iMouthAsset < UBound($g_aAssets) And $g_aAssets[$iMouthAsset] <> 0 Then
@@ -1183,6 +1238,254 @@ Func Render_DrawStaffRoomEinsteinHoverPopup($hGfx)
     If Not Scene_IsStaffRoomEinsteinHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
 
     Local $sText = L10n_Get("AskEinstein")
+    If $sText = "" Then Return
+
+    Render_EnsureStaffRoomDecorPopupCache($hGfx, $sText)
+    If $g_hStaffRoomDecorPopupBmp = 0 Then Return
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iX = $iMouseX - Int($g_iStaffRoomDecorPopupW / 2)
+    Local $iY = $iMouseY + Render_HudScaled(15)
+
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomDecorPopupW
+    If $iX > $iMaxX Then $iX = $iMaxX
+    If $iX < 0 Then $iX = 0
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomDecorPopupH
+    If $iY > $iMaxY Then $iY = $iMaxY
+    If $iY < 0 Then $iY = 0
+
+    PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
+EndFunc
+
+; --- Peggy en salle des profs (issue #688) ------------------------------------
+; PNJ decoratif ancre en bas a droite de la chaise metal (repere sur
+; Render_DrawAssetWorldToGraphics ... $ASSET_CHAISE_METAL ... +77, +103). On
+; n'affiche que le 1er sprite (26x37) de peggy.png (extrait au chargement).
+; Au survol : glow (le meme que James/twinoid : Render_GetSelectedWorldGlowAsset,
+; construit une seule fois puis mis en cache, affiche/masque selon le survol) +
+; popup "nom" (cle L10n "AskPeggy"). Au clic : James se rend au node PEGGY et
+; Peggy recite une replique. Les 3 premiers clics tirent une replique du groupe
+; "m_peggy", puis chaque clic suivant dit "m_peggyend". Le compteur repart a zero
+; a chaque entree en salle des profs. Sa bouche s'anime (peggy_bouche.png, 4
+; frames de 3x2) pendant la replique et elle cligne des yeux (peggy-cligne.png,
+; 6x2) 250 ms de temps en temps (intervalle aleatoire 3-5 s), en continu.
+; Positions/offsets editables ci-dessous pour l'ajustement visuel.
+Global Const $STAFF_ROOM_PEGGY_FRAME_W = 26
+Global Const $STAFF_ROOM_PEGGY_FRAME_H = 37
+Global Const $STAFF_ROOM_PEGGY_OFFSET_X = 89
+Global Const $STAFF_ROOM_PEGGY_OFFSET_Y = 81
+; Bouche animee (feuille de 4 frames de 3x2), offset relatif au coin haut-gauche.
+Global Const $STAFF_ROOM_PEGGY_MOUTH_FRAME_W = 3
+Global Const $STAFF_ROOM_PEGGY_MOUTH_FRAME_H = 2
+Global Const $STAFF_ROOM_PEGGY_MOUTH_FRAME_COUNT = 4
+Global Const $STAFF_ROOM_PEGGY_MOUTH_FRAME_MS = 120
+Global Const $STAFF_ROOM_PEGGY_MOUTH_OFFSET_X = 13
+Global Const $STAFF_ROOM_PEGGY_MOUTH_OFFSET_Y = 23
+; Clignement (frame unique de 6x2), offset relatif au coin haut-gauche.
+Global Const $STAFF_ROOM_PEGGY_BLINK_FRAME_W = 6
+Global Const $STAFF_ROOM_PEGGY_BLINK_FRAME_H = 2
+Global Const $STAFF_ROOM_PEGGY_BLINK_OFFSET_X = 9
+Global Const $STAFF_ROOM_PEGGY_BLINK_OFFSET_Y = 20
+Global Const $STAFF_ROOM_PEGGY_BLINK_DURATION_MS = 250
+Global Const $STAFF_ROOM_PEGGY_BLINK_MIN_INTERVAL_MS = 3000
+Global Const $STAFF_ROOM_PEGGY_BLINK_MAX_INTERVAL_MS = 5000
+; Nombre de repliques "m_peggy" avant de passer a "m_peggyend" (clics 1-3).
+Global Const $STAFF_ROOM_PEGGY_INTRO_LINES = 3
+; Distance (px monde) en deca de laquelle on considere que James est venu parler
+; a Peggy : elle se remet alors a l'endroit pour lui faire face (issue #688).
+Global Const $STAFF_ROOM_PEGGY_TALK_DISTANCE = 28
+
+Global $g_sStaffRoomPeggySayText = ""
+Global $g_hStaffRoomPeggySayTimer = 0
+Global $g_iStaffRoomPeggySayMs = 0
+; Nombre de fois que Peggy a parle depuis l'entree en salle des profs.
+Global $g_iStaffRoomPeggySayCount = 0
+; Clignement : phase courante (attente ou clin en cours) chronometree.
+Global $g_hStaffRoomPeggyBlinkTimer = 0
+Global $g_bStaffRoomPeggyBlinking = False
+Global $g_iStaffRoomPeggyBlinkNextMs = 0
+
+; Replique active ? Expire paresseusement la bulle a l'echeance de sa duree.
+Func StaffRoom_IsPeggySaying()
+    If $g_sStaffRoomPeggySayText = "" Or $g_hStaffRoomPeggySayTimer = 0 Then
+        Return False
+    EndIf
+    If TimerDiff($g_hStaffRoomPeggySayTimer) >= $g_iStaffRoomPeggySayMs Then
+        $g_sStaffRoomPeggySayText = ""
+        $g_hStaffRoomPeggySayTimer = 0
+        Return False
+    EndIf
+    Return True
+EndFunc
+
+; Reset a l'entree en salle des profs : compteur de repliques a zero, aucune
+; replique en cours, cycle de clignement relance.
+Func StaffRoom_ResetPeggyState()
+    $g_sStaffRoomPeggySayText = ""
+    $g_hStaffRoomPeggySayTimer = 0
+    $g_iStaffRoomPeggySayMs = 0
+    $g_iStaffRoomPeggySayCount = 0
+    $g_hStaffRoomPeggyBlinkTimer = 0
+    $g_bStaffRoomPeggyBlinking = False
+    $g_iStaffRoomPeggyBlinkNextMs = 0
+EndFunc
+
+; Fait avancer le cycle de clignement (appele chaque frame en salle des profs).
+; Alternance : attente aleatoire (3-5 s) puis clin de 250 ms, en boucle.
+Func StaffRoom_UpdatePeggyBlink()
+    If $g_hStaffRoomPeggyBlinkTimer = 0 Then
+        $g_hStaffRoomPeggyBlinkTimer = TimerInit()
+        $g_iStaffRoomPeggyBlinkNextMs = Random($STAFF_ROOM_PEGGY_BLINK_MIN_INTERVAL_MS, $STAFF_ROOM_PEGGY_BLINK_MAX_INTERVAL_MS, 1)
+        $g_bStaffRoomPeggyBlinking = False
+        Return
+    EndIf
+
+    If $g_bStaffRoomPeggyBlinking Then
+        If TimerDiff($g_hStaffRoomPeggyBlinkTimer) >= $STAFF_ROOM_PEGGY_BLINK_DURATION_MS Then
+            $g_bStaffRoomPeggyBlinking = False
+            $g_hStaffRoomPeggyBlinkTimer = TimerInit()
+            $g_iStaffRoomPeggyBlinkNextMs = Random($STAFF_ROOM_PEGGY_BLINK_MIN_INTERVAL_MS, $STAFF_ROOM_PEGGY_BLINK_MAX_INTERVAL_MS, 1)
+        EndIf
+    Else
+        If TimerDiff($g_hStaffRoomPeggyBlinkTimer) >= $g_iStaffRoomPeggyBlinkNextMs Then
+            $g_bStaffRoomPeggyBlinking = True
+            $g_hStaffRoomPeggyBlinkTimer = TimerInit()
+        EndIf
+    EndIf
+EndFunc
+
+; Peggy est toujours devant le bloc reunion (ses pieds sont plus bas / plus pres
+; que la table), mais le bloc bascule en couche avant quand James est derriere
+; lui : on trie donc Peggy comme un acteur, contre le segment au sol de James
+; (issue #688). True => James devant Peggy (Peggy dessinee AVANT James, en couche
+; arriere) ; False => Peggy devant James (dessinee APRES la couche avant du bloc).
+Func Render_IsTeacherInFrontOfPeggy()
+    Render_EnsureTeacherSortCache()
+    Local $iFeetX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X + Int($STAFF_ROOM_PEGGY_FRAME_W / 2)
+    Local $iFeetY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y + $STAFF_ROOM_PEGGY_FRAME_H
+    Return (Render_CompareGroundSegments( _
+            $g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], _
+            $iFeetX - 5, $iFeetY, $iFeetX + 7, $iFeetY) >= 0)
+EndFunc
+
+; James est-il venu parler a Peggy ? Vrai pendant sa replique, ou tant qu'il se
+; tient assez pres d'elle (il vient de la rejoindre). Sinon Peggy reste flippee.
+Func StaffRoom_IsTeacherTalkingToPeggy()
+    If StaffRoom_IsPeggySaying() Then
+        Return True
+    EndIf
+    Local $iFeetX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X + Int($STAFF_ROOM_PEGGY_FRAME_W / 2)
+    Local $iFeetY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y + $STAFF_ROOM_PEGGY_FRAME_H
+    Local $iDx = Int($g_tScene[$SCENE_PROF_X]) - $iFeetX
+    Local $iDy = Int($g_tScene[$SCENE_PROF_Y]) - $iFeetY
+    Return (($iDx * $iDx + $iDy * $iDy) <= $STAFF_ROOM_PEGGY_TALK_DISTANCE * $STAFF_ROOM_PEGGY_TALK_DISTANCE)
+EndFunc
+
+; Dessine une feuille de sprites (frame $iFrame) a l'echelle monde, ancree a la
+; position monde donnee. Mutualise le dessin de la bouche et du clin.
+Func Render_DrawStaffRoomPeggySheetFrame($hGraphics, $iAsset, $iFrame, $iFrameW, $iFrameH, $iWorldX, $iWorldY)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return
+    EndIf
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iDstW = $iFrameW * $WORLD_RENDER_SCALE
+    Local $iDstH = $iFrameH * $WORLD_RENDER_SCALE
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], _
+            $iFrame * $iFrameW, 0, $iFrameW, $iFrameH, _
+            $iScreenX, $iScreenY, $iDstW, $iDstH)
+EndFunc
+
+; Dessin de Peggy : glow de survol (cache, le meme que James/twinoid), sprite de
+; base, puis bouche animee pendant la replique et clin par-dessus le visage. Le
+; decor statique etant en cache, le glow se dessine par frame dans le calque
+; dynamique. Fait aussi avancer le cycle de clignement.
+Func Render_DrawStaffRoomPeggy($hGraphics)
+    If $hGraphics = 0 Or $g_aAssets[$ASSET_PEGGY] = 0 Then
+        Return
+    EndIf
+
+    StaffRoom_UpdatePeggyBlink()
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y
+
+    ; Peggy est flippee par defaut ; a l'endroit quand James vient lui parler. La
+    ; bouche ne s'anime que pendant la replique (donc toujours a l'endroit) et le
+    ; clin, centre sur le visage, est symetrique : leurs offsets restent valables.
+    Local $iBaseAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
+
+    If Render_IsMouseOverWorldAsset($iBaseAsset, $iWorldX, $iWorldY) Then
+        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iBaseAsset), $iBaseAsset, $iWorldX, $iWorldY, 1.0)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $iBaseAsset, $iWorldX, $iWorldY)
+
+    If StaffRoom_IsPeggySaying() Then
+        Local $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomPeggySayTimer) / $STAFF_ROOM_PEGGY_MOUTH_FRAME_MS), $STAFF_ROOM_PEGGY_MOUTH_FRAME_COUNT)
+        Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_PEGGY_MOUTH, $iMouthFrame, _
+                $STAFF_ROOM_PEGGY_MOUTH_FRAME_W, $STAFF_ROOM_PEGGY_MOUTH_FRAME_H, _
+                $iWorldX + $STAFF_ROOM_PEGGY_MOUTH_OFFSET_X, $iWorldY + $STAFF_ROOM_PEGGY_MOUTH_OFFSET_Y)
+    EndIf
+
+    If $g_bStaffRoomPeggyBlinking Then
+        Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_PEGGY_BLINK, 0, _
+                $STAFF_ROOM_PEGGY_BLINK_FRAME_W, $STAFF_ROOM_PEGGY_BLINK_FRAME_H, _
+                $iWorldX + $STAFF_ROOM_PEGGY_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_PEGGY_BLINK_OFFSET_Y)
+    EndIf
+EndFunc
+
+; Hitbox de Peggy (rect du sprite a l'echelle monde), mutualisee entre le clic,
+; le popup "nom" au survol et la suppression du popup decor.
+Func Scene_IsStaffRoomPeggyHovered($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_PEGGY))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_PEGGY))
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleStaffRoomPeggyClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoomPeggyHovered($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+    Return StaffRoom_StartPeggySay()
+EndFunc
+
+; Bulle de replique de Peggy, ancree au-dessus de sa tete (meme cartouche que les
+; bulles SAY de James / des assistants). Overlay hors calque, dessine apres James
+; dans le pipeline de la salle des profs.
+Func Render_DrawStaffRoomPeggySayBubble($hGfx)
+    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+    If Not StaffRoom_IsPeggySaying() Then
+        Return
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y
+    Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_PEGGY) / 2))
+    Local $iAnchorY = Render_WorldToScreenY($iWorldY)
+    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomPeggySayText, _
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+EndFunc
+
+; Popup "nom" au survol de Peggy (cle L10n "AskPeggy"). Reprend a l'identique le
+; cartouche noir des objets de decor (cache texte-keye mutualise). Pas de popup
+; pendant une cutscene ou pendant qu'elle parle.
+Func Render_DrawStaffRoomPeggyHoverPopup($hGfx)
+    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then Return
+    If TeacherCutscene_IsActive() Or StaffRoom_IsPeggySaying() Then Return
+    If Not Scene_IsStaffRoomPeggyHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
+
+    Local $sText = L10n_Get("AskPeggy")
     If $sText = "" Then Return
 
     Render_EnsureStaffRoomDecorPopupCache($hGfx, $sText)

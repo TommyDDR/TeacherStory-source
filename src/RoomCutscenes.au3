@@ -977,6 +977,54 @@ Func StaffRoom_EinsteinSpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     StaffRoom_PutEinsteinToSleep()
 EndFunc
 
+; --- Peggy en salle des profs (issue #688) ------------------------------------
+; Clic sur Peggy : James se rend au node PEGGY, puis (step CALL) Peggy prononce sa
+; replique. Meme mecanique que StaffRoom_StartEinsteinSay ; la mini-cutscene se
+; termine juste apres (step END), la bulle et la bouche animee continuent seules.
+Func StaffRoom_StartPeggySay()
+    If TeacherCutscene_IsActive() Or StaffRoom_IsPeggySaying() Then
+        Return False
+    EndIf
+
+    Local $aSteps[3][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_PEGGY, 0, 0, 0], _
+            [$TCS_CALL, "StaffRoom_PeggySpeak", 0, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    ; Bip de retour au clic sur un item interactif (issue #603).
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    TeacherCutscene_Start($aSteps)
+    Return True
+EndFunc
+
+; Declenche la replique de Peggy (step CALL, une fois James arrive). Les 3
+; premiers clics de la scene tirent une replique du groupe "m_peggy" ; a partir
+; du 4e, elle dit "m_peggyend" (repete). Le compteur est remis a zero a l'entree
+; en salle des profs (StaffRoom_ResetPeggyState). Duree auto sur le nombre de mots.
+Func StaffRoom_PeggySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iStaffRoomPeggySayCount += 1
+
+    Local $sLine
+    If $g_iStaffRoomPeggySayCount <= $STAFF_ROOM_PEGGY_INTRO_LINES Then
+        $sLine = L10n_Random("m_peggy")
+    Else
+        $sLine = L10n_Random("m_peggyend")
+    EndIf
+    If $sLine = "" Then
+        Return
+    EndIf
+
+    ; James fait face a Peggy (assise au-dessus de lui a l'ecran) : de dos pour la
+    ; regarder pendant qu'elle parle.
+    $g_tScene[$SCENE_PROF_FACING_BACK] = True
+    $g_tScene[$SCENE_PROF_FLIP_X] = True
+
+    $g_sStaffRoomPeggySayText = $sLine
+    $g_hStaffRoomPeggySayTimer = TimerInit()
+    $g_iStaffRoomPeggySayMs = TeacherCutscene_SayDurationMs($sLine)
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+EndFunc
+
 ; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
 ; James joue l'anim PHONE : compose (frames 0..2), fait sonner en bouclant la
 ; plage 3-4 six fois (un "Bip" a la tete a chaque entree dans la frame 3), puis
