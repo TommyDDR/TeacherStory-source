@@ -6,6 +6,20 @@
 ; reste appele par d'autres ecrans (ChezSoi, MissionEnd...) : resolution runtime.
 ; Globals/constantes/primitives restent dans RenderOutGameUi (inclus avant).
 
+; Dimensions du pointeur (triangle d'ancrage) partagees par le placement vertical
+; (au-dessus / en dessous de l'ancre) et lateral (a gauche / a droite).
+Global Const $POPUP_POINTER_H = 7
+Global Const $POPUP_POINTER_W = $POPUP_POINTER_H * 2
+Global Const $POPUP_MARGIN = 6
+
+; Cote du pointeur de la chrome de popup :
+;   VERTICAL = comportement historique (au-dessus / en dessous de l'ancre) ;
+;   LEFT     = pointeur sur le bord gauche, popup a droite de l'ancre ;
+;   RIGHT    = pointeur sur le bord droit, popup a gauche de l'ancre.
+Global Const $POPUP_POINTER_VERTICAL = 0
+Global Const $POPUP_POINTER_LEFT = 1
+Global Const $POPUP_POINTER_RIGHT = 2
+
 ; Popup minimaliste : un titre en accent (optionnel) + un corps de texte qui
 ; s'enroule, sans icone ni ligne d'en-tete. Reutilise la chrome partagee des
 ; autres popups. Un titre vide masque la ligne de titre (corps seul).
@@ -183,10 +197,20 @@ EndFunc
 
 ; Dessine la chrome partagée des popups (fond + pointer + bordure avec notch).
 ; Renvoie la position résolue (above ou below) et l'X du pointer pour le placement du contenu.
-Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0)
-    Local $iPointerH = 7
-    Local $iPointerW = $iPointerH * 2
-    Local $iPopupMargin = 6
+Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0, $iPointerSide = $POPUP_POINTER_VERTICAL)
+    ; Pointeur lateral (gauche / droite) : la popup se place a cote de l'ancre au
+    ; lieu de dessus / dessous. Chemin dedie, geometrie partagee avec le hit-test
+    ; via Render_ComputePopupLateralPlacement.
+    If $iPointerSide <> $POPUP_POINTER_VERTICAL Then
+        Render_DrawPopupChromeLateral($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, _
+                $iBgColor, $iBorderColor, $iPointerSide, $iOutPopupX, $iOutPopupY, $iOutPointerX)
+        $bOutDrawBelow = False
+        Return
+    EndIf
+
+    Local $iPointerH = $POPUP_POINTER_H
+    Local $iPointerW = $POPUP_POINTER_W
+    Local $iPopupMargin = $POPUP_MARGIN
     ; Decalage vertical de la popup quand elle part en dessous de l'ancrage.
     ; $iBelowExtraOffsetY (>0 pour les popups d'eleve) descend la popup pour
     ; que l'eleve reste visible au-dessus au lieu d'etre recouvert.
@@ -319,6 +343,102 @@ Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPo
     $g_iPopupBoundsY = $iPopupY - $iBoundsMargin
     $g_iPopupBoundsW = $iPopupWidth + 4
     $g_iPopupBoundsH = $iPopupHeight + (2 * $iBoundsMargin)
+EndFunc
+
+; Placement d'une popup a pointeur lateral. Geometrie pure (aucun rendu) : la
+; popup est centree verticalement sur l'ancre et posee a gauche ou a droite,
+; a $POPUP_POINTER_H de l'ancre, puis recadree dans la vue. $iPointerY est
+; l'ordonnee du pointeur, calee sur l'ancre et bornee dans le bord de la popup.
+; Partage entre la chrome (rendu) et les hit-tests appelants pour rester coherent.
+Func Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iPointerSide, ByRef $iPopupX, ByRef $iPopupY, ByRef $iPointerY)
+    Local $iViewW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iViewH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+
+    If $iPointerSide = $POPUP_POINTER_RIGHT Then
+        $iPopupX = $iAnchorX - $POPUP_POINTER_H - $iPopupWidth
+    Else
+        $iPopupX = $iAnchorX + $POPUP_POINTER_H
+    EndIf
+    $iPopupY = $iAnchorY - Int($iPopupHeight / 2)
+
+    ; Recadrage dans la vue.
+    If $iPopupX + $iPopupWidth > $iViewW - $POPUP_MARGIN Then $iPopupX = $iViewW - $iPopupWidth - $POPUP_MARGIN
+    If $iPopupX < $POPUP_MARGIN Then $iPopupX = $POPUP_MARGIN
+    If $iPopupY + $iPopupHeight > $iViewH - $POPUP_MARGIN Then $iPopupY = $iViewH - $iPopupHeight - $POPUP_MARGIN
+    If $iPopupY < $POPUP_MARGIN Then $iPopupY = $POPUP_MARGIN
+
+    ; Pointeur cale sur l'ancre, borne pour rester sur le bord (10px de retrait).
+    $iPointerY = $iAnchorY
+    If $iPointerY < $iPopupY + 10 Then $iPointerY = $iPopupY + 10
+    If $iPointerY > $iPopupY + $iPopupHeight - 10 Then $iPointerY = $iPopupY + $iPopupHeight - 10
+EndFunc
+
+; Dessin de la chrome (fond + bordure + pointeur lateral). Le pointeur est un
+; triangle sur le bord gauche (popup a droite de l'ancre) ou droit (popup a
+; gauche). La bordure est tracee sur le meme chemin que le fond.
+Func Render_DrawPopupChromeLateral($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iBorderColor, $iPointerSide, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $iOutPointerX)
+    Local $iPopupX = 0, $iPopupY = 0, $iPointerY = 0
+    Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iPointerSide, $iPopupX, $iPopupY, $iPointerY)
+
+    Local $iLeft = $iPopupX
+    Local $iRight = $iPopupX + $iPopupWidth
+    Local $iTop = $iPopupY
+    Local $iBottom = $iPopupY + $iPopupHeight
+    Local $iHalf = Int($POPUP_POINTER_W / 2)
+
+    Local $aPoints[8][2]
+    If $iPointerSide = $POPUP_POINTER_RIGHT Then
+        ; Rectangle + triangle sur le bord droit (pointe vers la droite).
+        Local $aTmp[8][2] = [ _
+                [7, 0], _
+                [$iLeft, $iTop], _
+                [$iRight, $iTop], _
+                [$iRight, $iPointerY - $iHalf], _
+                [$iRight + $POPUP_POINTER_H, $iPointerY], _
+                [$iRight, $iPointerY + $iHalf], _
+                [$iRight, $iBottom], _
+                [$iLeft, $iBottom] _
+        ]
+        $aPoints = $aTmp
+    Else
+        ; Rectangle + triangle sur le bord gauche (pointe vers la gauche).
+        Local $aTmp[8][2] = [ _
+                [7, 0], _
+                [$iLeft, $iTop], _
+                [$iRight, $iTop], _
+                [$iRight, $iBottom], _
+                [$iLeft, $iBottom], _
+                [$iLeft, $iPointerY + $iHalf], _
+                [$iLeft - $POPUP_POINTER_H, $iPointerY], _
+                [$iLeft, $iPointerY - $iHalf] _
+        ]
+        $aPoints = $aTmp
+    EndIf
+
+    Local $hBrushBg = Render_CreateSolidBrush($iBgColor)
+    Local $hPath = _GDIPlus_PathCreate()
+    If $hPath <> 0 Then
+        _GDIPlus_PathAddPolygon($hPath, $aPoints)
+        _GDIPlus_GraphicsFillPath($hGraphics, $hPath, $hBrushBg)
+        Local $hBorderPen = _GDIPlus_PenCreate($iBorderColor, 1)
+        If $hBorderPen <> 0 Then
+            _GDIPlus_PenSetAlignment($hBorderPen, 1)
+            _GDIPlus_GraphicsDrawPath($hGraphics, $hPath, $hBorderPen)
+            _GDIPlus_PenDispose($hBorderPen)
+        EndIf
+        _GDIPlus_PathDispose($hPath)
+    EndIf
+    _GDIPlus_BrushDispose($hBrushBg)
+
+    $iOutPopupX = $iPopupX
+    $iOutPopupY = $iPopupY
+    $iOutPointerX = ($iPointerSide = $POPUP_POINTER_RIGHT) ? $iRight + $POPUP_POINTER_H : $iLeft - $POPUP_POINTER_H
+
+    Local $iBoundsMargin = $POPUP_POINTER_H + 2
+    $g_iPopupBoundsX = $iPopupX - $iBoundsMargin
+    $g_iPopupBoundsY = $iPopupY - 2
+    $g_iPopupBoundsW = $iPopupWidth + (2 * $iBoundsMargin)
+    $g_iPopupBoundsH = $iPopupHeight + 4
 EndFunc
 
 Func Render_CalculatePopupOutline($aPoints, $bDrawBelow, $offset = 0)

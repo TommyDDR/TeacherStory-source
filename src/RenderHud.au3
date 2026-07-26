@@ -1300,8 +1300,7 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         Return True
     EndIf
     If Scene_IsSchool() And $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
-        Scene_SetProfItemCount($iIndex, 10)
-        Return True
+        Return BuyPopup_Open($iIndex)
     EndIf
     If Not Hud_IsSlotAvailable($iType, $iIndex) Then
         Return False

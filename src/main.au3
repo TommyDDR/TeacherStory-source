@@ -1513,6 +1513,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeUnlocks.au3"
 #include "ValeurTableau.au3"
 #include "ErrorOverlay.au3"
+#include "BuyPopup.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
@@ -4094,6 +4095,20 @@ Func Input_HandleMouse()
         ; droit) n'importe ou le ferme et est consomme ; aucune autre action.
         If ErrorOverlay_IsOpen() Then
             If $bLeftPressed Or $bRightPressed Then ErrorOverlay_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Popup d'achat d'objet (issue #693) : modale. Le survol met en avant la
+        ; ligne visee ; un clic gauche resout (achat / annulation), un clic droit
+        ; ou un clic hors popup l'annule. Le clic est consomme dans tous les cas.
+        If BuyPopup_IsOpen() Then
+            BuyPopup_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            If $bLeftPressed Then
+                BuyPopup_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            ElseIf $bRightPressed Then
+                BuyPopup_Close()
+            EndIf
             $bEnterDown = $bEnterNow
             Return
         EndIf

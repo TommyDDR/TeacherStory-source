@@ -54,6 +54,15 @@ Func ErrorOverlay_Render($hGfx)
     If $iInnerW < 8 Then Return
 
     Local $sMsg = L10n_Get($g_sErrorOverlayKey)
+
+    ; Marqueur _{budget} (icone cochon) : rendu sur une ligne, texte + icone
+    ; centres, gere par une passe dediee (le rendu enroule ne substitue pas les
+    ; icones inline). Cf. BuyTip / popup d'objet dans le HUD.
+    If StringInStr($sMsg, "_{budget}") > 0 Then
+        ErrorOverlay_RenderPanelWithBudget($hGfx, $sMsg, $iViewW, $iZoneBottom, $iPanelW)
+        Return
+    EndIf
+
     Local $iTextH = ErrorOverlay_MeasureCenteredWrappedTextHeight($hGfx, $sMsg, $iInnerW, $ERROR_OVERLAY_TEXT_SIZE)
     Local $iPanelH = $iTextH + (2 * $ERROR_OVERLAY_PANEL_PAD)
 
@@ -67,6 +76,87 @@ Func ErrorOverlay_Render($hGfx)
 
     ErrorOverlay_DrawCenteredWrappedText($hGfx, $sMsg, $iPanelX + $ERROR_OVERLAY_PANEL_PAD, _
             $iPanelY + $ERROR_OVERLAY_PANEL_PAD, $iInnerW, $ERROR_OVERLAY_TEXT_SIZE, 0xFFFFFFFF)
+EndFunc
+
+; Rend le message sur une seule ligne, texte + icone cochon (marqueur _{budget})
+; centres dans le panneau. Le panneau s'elargit au besoin (borne a la vue) pour
+; contenir la ligne. Les deux fragments de texte (avant / apres le marqueur) sont
+; dessines alignes a gauche, l'icone entre les deux, le tout centre verticalement.
+Func ErrorOverlay_RenderPanelWithBudget($hGfx, $sMsg, $iViewW, $iZoneBottom, $iPanelW)
+    Local $iMarkerPos = StringInStr($sMsg, "_{budget}")
+    Local $sBefore = StringLeft($sMsg, $iMarkerPos - 1)
+    Local $sAfter = StringMid($sMsg, $iMarkerPos + StringLen("_{budget}"))
+
+    Local $iBeforeW = 0, $iBeforeH = 0
+    Local $iAfterW = 0, $iAfterH = 0
+    ErrorOverlay_MeasureBigText($hGfx, $sBefore, $ERROR_OVERLAY_TEXT_SIZE, $iBeforeW, $iBeforeH)
+    ErrorOverlay_MeasureBigText($hGfx, $sAfter, $ERROR_OVERLAY_TEXT_SIZE, $iAfterW, $iAfterH)
+
+    Local $iPigW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
+    Local $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
+    If $iPigW < 0 Then $iPigW = 0
+    If $iPigH < 0 Then $iPigH = 0
+
+    Local $iTextH = ($iBeforeH > $iAfterH) ? $iBeforeH : $iAfterH
+    Local $iLineH = ($iTextH > $iPigH) ? $iTextH : $iPigH
+    Local $iTotalW = $iBeforeW + $iPigW + $iAfterW
+
+    ; Panneau : au moins la largeur par defaut, elargi si la ligne deborde.
+    Local $iPanelWFinal = $iPanelW
+    If $iTotalW + (2 * $ERROR_OVERLAY_PANEL_PAD) > $iPanelWFinal Then
+        $iPanelWFinal = $iTotalW + (2 * $ERROR_OVERLAY_PANEL_PAD)
+    EndIf
+    If $iPanelWFinal > $iViewW Then $iPanelWFinal = $iViewW
+
+    Local $iPanelH = $iLineH + (2 * $ERROR_OVERLAY_PANEL_PAD)
+    Local $iPanelX = Int(($iViewW - $iPanelWFinal) / 2)
+    Local $iPanelY = Int(($iZoneBottom - $iPanelH) / 2)
+    If $iPanelY < 0 Then $iPanelY = 0
+
+    Local $hPanel = Render_CreateSolidBrush($COLOR_ERROR_OVERLAY_PANEL)
+    _GDIPlus_GraphicsFillRect($hGfx, $iPanelX, $iPanelY, $iPanelWFinal, $iPanelH, $hPanel)
+    _GDIPlus_BrushDispose($hPanel)
+
+    Local $iStartX = $iPanelX + Int(($iPanelWFinal - $iTotalW) / 2)
+    Local $iCenterY = $iPanelY + $ERROR_OVERLAY_PANEL_PAD + Int($iLineH / 2)
+
+    ErrorOverlay_DrawLeftText($hGfx, $sBefore, $iStartX, $iCenterY - Int($iBeforeH / 2), $ERROR_OVERLAY_TEXT_SIZE, 0xFFFFFFFF)
+    If $iPigW > 0 And $iPigH > 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_aAssets[$ASSET_WWW_PIG_XS], _
+                $iStartX + $iBeforeW, $iCenterY - Int($iPigH / 2), $iPigW, $iPigH)
+    EndIf
+    ErrorOverlay_DrawLeftText($hGfx, $sAfter, $iStartX + $iBeforeW + $iPigW, $iCenterY - Int($iAfterH / 2), $ERROR_OVERLAY_TEXT_SIZE, 0xFFFFFFFF)
+EndFunc
+
+; Mesure d'un fragment de texte "big" sur une seule ligne (largeur/hauteur).
+Func ErrorOverlay_MeasureBigText($hGfx, $sText, $iSize, ByRef $iW, ByRef $iH)
+    $iW = 0
+    $iH = 0
+    If $g_hBigFontFamily = 0 Or $sText = "" Then Return
+    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    If $hFont = 0 Then Return
+    Local $hFmt = _GDIPlus_StringFormatCreate()
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 4000, 4000)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGfx, $sText, $hFont, $tLayout, $hFmt)
+    _GDIPlus_StringFormatDispose($hFmt)
+    _GDIPlus_FontDispose($hFont)
+    If Not IsArray($aInfo) Then Return
+    $iW = Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+    $iH = Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+EndFunc
+
+; Dessine un fragment de texte "big" aligne a gauche a partir de ($iX, $iY).
+Func ErrorOverlay_DrawLeftText($hGfx, $sText, $iX, $iY, $iSize, $iColor)
+    If $g_hBigFontFamily = 0 Or $sText = "" Then Return
+    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    If $hFont = 0 Then Return
+    Local $hFmt = _GDIPlus_StringFormatCreate()
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, 4000, 4000)
+    _GDIPlus_GraphicsDrawStringEx($hGfx, $sText, $hFont, $tLayout, $hFmt, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+    _GDIPlus_StringFormatDispose($hFmt)
+    _GDIPlus_FontDispose($hFont)
 EndFunc
 
 ; Hauteur du texte $sText enroule sur $iW, centre horizontalement.

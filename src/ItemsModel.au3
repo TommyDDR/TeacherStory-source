@@ -121,7 +121,14 @@ EndFunc
 ; Prix d'achat effectif d'un objet : cost_1 réduit par le passif
 ; buy_price_discount_pct (% cumulés), avec un minimum de 1.
 Func Items_GetBuyCostById($iItemId)
-    Local $iCost = Int(Items_GetValueById($iItemId, $ITEM_DEF_COST_1, 0))
+    Return Items_GetBuyCostByIdAndPack($iItemId, 1)
+EndFunc
+
+; Prix d'achat effectif du pack demandé ($iPackNum = 1 ou 2) : cost_1/cost_2
+; réduit par le passif buy_price_discount_pct (% cumulés), avec un minimum de 1.
+Func Items_GetBuyCostByIdAndPack($iItemId, $iPackNum)
+    Local $iField = ($iPackNum = 2) ? $ITEM_DEF_COST_2 : $ITEM_DEF_COST_1
+    Local $iCost = Int(Items_GetValueById($iItemId, $iField, 0))
     If $iCost <= 0 Then
         Return $iCost
     EndIf
@@ -134,4 +141,10 @@ Func Items_GetBuyCostById($iItemId)
         EndIf
     EndIf
     Return $iCost
+EndFunc
+
+; Quantité livrée par le pack demandé ($iPackNum = 1 ou 2).
+Func Items_GetBuyQtyByIdAndPack($iItemId, $iPackNum)
+    Local $iField = ($iPackNum = 2) ? $ITEM_DEF_PACK_2 : $ITEM_DEF_PACK_1
+    Return Int(Items_GetValueById($iItemId, $iField, 0))
 EndFunc
