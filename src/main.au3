@@ -4641,6 +4641,11 @@ Func Render_Frame()
         RenderOutGameUi_Draw(True)
     Else
         RenderOutGameUi_ClearGameViewRect()
+        ; UI figee : une popup stabilisee (VISIBLE) est deja dans le buffer, on la
+        ; maintient « vue cette frame » pour que PopupAnim_DrawExpiring ne la fasse
+        ; pas disparaitre. La zone de jeu (redessinee) ne recouvre pas ces popups
+        ; du panneau de gauche (issue #698).
+        PopupAnim_KeepAliveTarget($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
     Perf_End($PERF_SECTION_OUTUI)
     RenderOutGameUi_DrawGameView()

@@ -35,6 +35,11 @@ Global Const $PA_STATE_APPEARING = 0
 Global Const $PA_STATE_VISIBLE = 1
 Global Const $PA_STATE_DISAPPEARING = 2
 
+; Etats renvoyes par PopupAnim_TargetAnimState (issue #698).
+Global Const $PA_TARGET_NONE = 0
+Global Const $PA_TARGET_ANIMATING = 1
+Global Const $PA_TARGET_STEADY = 2
+
 Global $g_aPopupAnim[0][$PA_FIELDS]
 Global $g_iPopupAnimFrame = 1
 
@@ -349,6 +354,37 @@ Func PopupAnim_HasActiveForTarget($hGfx)
         EndIf
     Next
     Return False
+EndFunc
+
+; Etat d'animation des popups de la cible $hGfx (issue #698) :
+;   $PA_TARGET_NONE      : aucune popup ;
+;   $PA_TARGET_ANIMATING : au moins une en fade-in/fade-out (alpha/offset varie) ;
+;   $PA_TARGET_STEADY    : au moins une, toutes visibles et stables.
+; Seul l'etat ANIMATING impose un redraw complet de l'UI cachee chaque frame :
+; en etat STEADY, le buffer contient deja la popup a alpha plein et rien ne bouge,
+; donc on peut figer l'UII (cf. PopupAnim_KeepAliveTarget) au lieu de tout repeindre.
+Func PopupAnim_TargetAnimState($hGfx)
+    Local $bAny = False
+    For $i = 0 To UBound($g_aPopupAnim) - 1
+        If $g_aPopupAnim[$i][$PA_TARGET] <> $hGfx Then ContinueLoop
+        $bAny = True
+        If $g_aPopupAnim[$i][$PA_STATE] <> $PA_STATE_VISIBLE Then
+            Return $PA_TARGET_ANIMATING
+        EndIf
+    Next
+    Return $bAny ? $PA_TARGET_STEADY : $PA_TARGET_NONE
+EndFunc
+
+; Marque « vues cette frame » les popups VISIBLE stables de la cible $hGfx sans les
+; recompositer : appelee quand on saute le redraw de l'UI (etat STEADY) pour que
+; PopupAnim_DrawExpiring ne les fasse pas disparaitre. Le buffer conserve alors la
+; derniere composition (popup a alpha plein) telle quelle (issue #698).
+Func PopupAnim_KeepAliveTarget($hGfx)
+    For $i = 0 To UBound($g_aPopupAnim) - 1
+        If $g_aPopupAnim[$i][$PA_TARGET] = $hGfx And $g_aPopupAnim[$i][$PA_STATE] = $PA_STATE_VISIBLE Then
+            $g_aPopupAnim[$i][$PA_LAST_FRAME] = $g_iPopupAnimFrame
+        EndIf
+    Next
 EndFunc
 
 ; --- Cycle de vie -----------------------------------------------------------

@@ -181,6 +181,20 @@ Global $g_iOutUiHoveredSeasonBreak = 0
 ; [index][x, y, w, h] ; $g_iOutUiHoveredBonus = index du bloc survole (-1 = aucun).
 Global $g_aOutUiBonusHitRects[2][4]
 Global $g_iOutUiHoveredBonus = -1
+; Caches bitmap plein ecran des popups ancrees « Objectif bonus » et « pause de
+; saison » : rejouer le rendu texte+outline chaque frame au survol faisait chuter
+; les FPS (issue #698). On rejoue le rendu seulement quand la cle (ancrage) change,
+; sinon on re-blitte le bitmap via PopupAnim (pattern de ChezSoi_DrawSkillPopup).
+Global $g_hOutUiBonusPopupBmp = 0
+Global $g_hOutUiBonusPopupGfx = 0
+Global $g_sOutUiBonusPopupKey = ""
+Global $g_hOutUiSeasonBreakPopupBmp = 0
+Global $g_hOutUiSeasonBreakPopupGfx = 0
+Global $g_sOutUiSeasonBreakPopupKey = ""
+; Dimensions communes aux deux caches (plein ecran logique) : un changement de
+; resolution force la recreation des deux bitmaps.
+Global $g_iOutUiPopupCacheW = 0
+Global $g_iOutUiPopupCacheH = 0
 Global $g_aOutUiCaches[$OUT_UI_CACHE_MAX][$OUT_UI_CACHE_FIELD_MAX]
 Global $g_aOutUiMissionOfferHitRects[0][4]
 Global $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
@@ -266,10 +280,13 @@ Func RenderOutGameUi_ShouldRedraw()
     Local Static $iFramesSinceFull = $OUT_UI_KEY_FULL_INTERVAL
     $iFramesSinceFull += 1
 
-    ; Une popup d'UI s'anime (fade-in/out sur le buffer logique) : forcer le redraw
-    ; complet chaque frame pour repeindre le fond sous la popup et la recompositer a
-    ; son nouvel alpha/offset (sinon le buffer persistant fige la 1re frame) (#581).
-    If PopupAnim_HasActiveForTarget($g_tEngine[$ENGINE_LOGICAL_GFX]) Then
+    ; Une popup d'UI EN COURS D'ANIMATION (fade-in/out : alpha ou offset variable)
+    ; impose le redraw complet chaque frame pour repeindre le fond dessous et la
+    ; recompositer (sinon le buffer persistant fige la 1re frame) (#581). Une fois
+    ; la popup stabilisee (VISIBLE, alpha plein), le buffer contient deja l'image
+    ; finale : on ne force plus rien, le caller la maintient via KeepAliveTarget et
+    ; l'UII reste figee, ce qui restaure le plein framerate au survol (#698).
+    If PopupAnim_TargetAnimState($g_tEngine[$ENGINE_LOGICAL_GFX]) = $PA_TARGET_ANIMATING Then
         Return True
     EndIf
 
@@ -892,7 +909,7 @@ Func RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
             $iMouseY >= $g_iOutUiSeasonBreakY And $iMouseY <= ($g_iOutUiSeasonBreakY + $g_iOutUiSeasonBreakH))
 EndFunc
 
-; Popup au survol du bouton, dessinee hors cache (comme la popup d'XP).
+; Popup au survol du bouton, dessinee via cache bitmap (issue #698).
 Func RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
     If Not $g_iOutUiHoveredSeasonBreak Then
         Return
@@ -900,10 +917,10 @@ Func RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
 
     Local $iAnchorX = $g_iOutUiSeasonBreakX + Int($g_iOutUiSeasonBreakW / 2)
     Local $iAnchorY = $g_iOutUiSeasonBreakY
-    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "seasonbreak")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
-            L10n_Get("OutUi_MaxLevelPopup"))
-    PopupAnim_EndLayer($hGraphics, "seasonbreak", False)
+    Local $sKey = "sb|" & $iAnchorX & "|" & $iAnchorY
+    RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, "seasonbreak", $sKey, $iAnchorX, $iAnchorY, _
+            L10n_Get("OutUi_MaxLevelPopup"), $g_hOutUiSeasonBreakPopupBmp, _
+            $g_hOutUiSeasonBreakPopupGfx, $g_sOutUiSeasonBreakPopupKey)
 EndFunc
 
 ; Index du bloc « Objectif bonus » sous le curseur, -1 si aucun (issue #433).
@@ -921,7 +938,8 @@ Func RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
-; Popup au survol d'un bloc « Objectif bonus », dessinee hors cache (issue #433).
+; Popup au survol d'un bloc « Objectif bonus » (issue #433), dessinee via cache
+; bitmap pour ne pas rejouer le rendu texte chaque frame au survol (issue #698).
 Func RenderOutGameUi_DrawBonusPopup($hGraphics)
     If $g_iOutUiHoveredBonus < 0 Or $g_iOutUiHoveredBonus >= UBound($g_aOutUiBonusHitRects) Then
         Return
@@ -929,10 +947,86 @@ Func RenderOutGameUi_DrawBonusPopup($hGraphics)
 
     Local $iAnchorX = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][0] + Int($g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][2] / 2)
     Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1]
-    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "bonus")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
-            L10n_Get("OutUi_BonusObjectivePopupL1") & @LF & L10n_Get("OutUi_BonusObjectivePopupL2"))
-    PopupAnim_EndLayer($hGraphics, "bonus", False)
+    Local $sKey = $g_iOutUiHoveredBonus & "|" & $iAnchorX & "|" & $iAnchorY
+    RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, "bonus", $sKey, $iAnchorX, $iAnchorY, _
+            L10n_Get("OutUi_BonusObjectivePopupL1") & @LF & L10n_Get("OutUi_BonusObjectivePopupL2"), _
+            $g_hOutUiBonusPopupBmp, $g_hOutUiBonusPopupGfx, $g_sOutUiBonusPopupKey)
+EndFunc
+
+; Rendu cache d'une popup ancree (non-HUD). (Re)cree le bitmap plein ecran si
+; besoin, rejoue le rendu texte+outline seulement quand la cle change, puis
+; re-blitte via PopupAnim (fade-in + montee + fade-out). Meme pattern que
+; ChezSoi_DrawSkillPopup (issue #698). Les handles du cache sont passes ByRef :
+; chaque popup a ses propres globals (bitmaps distincts, un fade-out pouvant se
+; compositer apres qu'un autre a repris le survol).
+Func RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, $sPopupId, $sKey, $iAnchorX, $iAnchorY, _
+        $sContent, ByRef $hBmp, ByRef $hGfx, ByRef $sCacheKey)
+    Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+
+    ; (Re)creation du bitmap (absent ou resolution changee). Les deux caches
+    ; partagent les dimensions courantes : on les libere tous les deux au besoin.
+    If $hBmp = 0 Or $hGfx = 0 Or $g_iOutUiPopupCacheW <> $iLogicalW Or $g_iOutUiPopupCacheH <> $iLogicalH Then
+        RenderOutGameUi_DisposePopupCaches()
+        $g_iOutUiPopupCacheW = $iLogicalW
+        $g_iOutUiPopupCacheH = $iLogicalH
+        $hBmp = _GDIPlus_BitmapCreateFromScan0($iLogicalW, $iLogicalH, $GDIP_PXF32PARGB)
+        If $hBmp = 0 Then
+            ; Secours (allocation echouee) : dessin direct, sans cache ni animation.
+            Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent)
+            Return
+        EndIf
+        $hGfx = _GDIPlus_ImageGetGraphicsContext($hBmp)
+        If $hGfx = 0 Then
+            _GDIPlus_BitmapDispose($hBmp)
+            $hBmp = 0
+            Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent)
+            Return
+        EndIf
+        _GDIPlus_GraphicsSetInterpolationMode($hGfx, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
+        _GDIPlus_GraphicsSetSmoothingMode($hGfx, 0)
+        _GDIPlus_GraphicsSetTextRenderingHint($hGfx, $TEXT_RENDER_HINT)
+        $sCacheKey = ""
+        Render_RegisterDisposer("RenderOutGameUi_DisposePopupCaches")
+    EndIf
+
+    ; Tant que la cle (ancrage) est stable, on re-blitte sans rejouer le rendu texte.
+    If $sKey <> $sCacheKey Then
+        _GDIPlus_GraphicsClear($hGfx, 0x00000000)
+        Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sContent)
+        $sCacheKey = $sKey
+    EndIf
+    ; Cache plein ecran (emprunte) : PopupAnim en conserve la reference pour
+    ; compositer le fade-out apres le survol. Blit a (0,0) : les coords sont deja
+    ; absolues dans le bitmap.
+    PopupAnim_BlitBitmap($hGraphics, $sPopupId, $hBmp, 0, 0, False)
+EndFunc
+
+; Libere les bitmaps des caches de popup ancree (survol bonus / pause de saison).
+; Enregistree comme disposer (Game_Shutdown) ; les references empruntees par
+; PopupAnim sont videes a chaque changement de scene via PopupAnim_Reset.
+Func RenderOutGameUi_DisposePopupCaches()
+    If $g_hOutUiBonusPopupGfx <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hOutUiBonusPopupGfx)
+        $g_hOutUiBonusPopupGfx = 0
+    EndIf
+    If $g_hOutUiBonusPopupBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hOutUiBonusPopupBmp)
+        $g_hOutUiBonusPopupBmp = 0
+    EndIf
+    $g_sOutUiBonusPopupKey = ""
+    If $g_hOutUiSeasonBreakPopupGfx <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hOutUiSeasonBreakPopupGfx)
+        $g_hOutUiSeasonBreakPopupGfx = 0
+    EndIf
+    If $g_hOutUiSeasonBreakPopupBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hOutUiSeasonBreakPopupBmp)
+        $g_hOutUiSeasonBreakPopupBmp = 0
+    EndIf
+    $g_sOutUiSeasonBreakPopupKey = ""
+    $g_iOutUiPopupCacheW = 0
+    $g_iOutUiPopupCacheH = 0
 EndFunc
 
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
