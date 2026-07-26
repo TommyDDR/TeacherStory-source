@@ -976,6 +976,9 @@ Global Enum _
     $ASSET_VOLEUR_SAC, _
     $ASSET_MOTO, _
     $ASSET_MOTO_ROUES, _
+    $ASSET_JAMES_SCOOTER, _
+    $ASSET_JAMES_SCOOTER_ROUES, _
+    $ASSET_JAMES_SCOOTER_SHADOW, _
     $ASSET_VIEUX_TETE, _
     $ASSET_HOME_TABLEAU_CADRE, _
     $ASSET_HOME_TABLEAU_1, _
@@ -1540,6 +1543,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Skater.au3"
 #include "Voleur.au3"
 #include "Moto.au3"
+#include "JamesScooter.au3"
 #include "Vieux.au3"
 #include "RenderEffects.au3"
 #include "XpGainVfx.au3"
@@ -2084,6 +2088,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_VOLEUR_SAC] = Render_LoadImage("assets/images/anim_events/voleur/voleur_sac.png")
     $g_aAssets[$ASSET_MOTO] = Render_LoadImage("assets/images/anim_events/moto/moto.png")
     $g_aAssets[$ASSET_MOTO_ROUES] = Render_LoadImage("assets/images/anim_events/moto/moto_roues.png")
+    $g_aAssets[$ASSET_JAMES_SCOOTER] = Render_LoadImage("assets/images/james/james_scooter.png")
+    $g_aAssets[$ASSET_JAMES_SCOOTER_ROUES] = Render_LoadImage("assets/images/james/james_scooter_roues.png")
+    $g_aAssets[$ASSET_JAMES_SCOOTER_SHADOW] = Render_LoadImage("assets/images/james/james_scooter_shadow.png")
     $g_aAssets[$ASSET_VIEUX_TETE] = Render_LoadImage("assets/images/anim_events/vieux/vieux-tete.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
@@ -4483,6 +4490,7 @@ Func Game_Update()
         Skater_Update()
         Voleur_Update()
         Moto_Update()
+        JamesScooter_Update()
         Vieux_Update()
         StudentWalk_Update()
         AssistVisual_Update()
@@ -4957,6 +4965,7 @@ Func Render_DrawScene()
         PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Moto_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        JamesScooter_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Vieux_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])

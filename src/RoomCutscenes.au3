@@ -1270,6 +1270,20 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iCameraBoardX = $iBaseCameraX
     Local $iCameraBoardY = $iBaseCameraY
 
+    ; Arrivee en scooter (issue #701) : une fois sur deux (cible ; force a 100%
+    ; pour l'instant, cf. $JAMES_SCOOTER_ARRIVAL_CHANCE), James debarque en
+    ; scooter. Avant le traveling classique vers la porte, la camera fait un
+    ; petit traveling bas-droite (+40, +20), joue le passage du scooter, puis
+    ; repart vers la porte (position de l'intro classique).
+    Local $bScooterArrival = (Random(1, 100, 1) <= $JAMES_SCOOTER_ARRIVAL_CHANCE)
+    Local $iCameraScooterX = $iCameraIntroX + 40
+    Local $iCameraScooterY = $iCameraIntroY + 20
+    Local $iScooterCamTravelMs = 700
+    Local $iScooterPassMs = 2800
+    ; Masque James (sprite pieton) des le fondu d'entree en variante scooter :
+    ; il ne reapparait qu'a la porte, apres le passage (JamesScooter_End).
+    JamesScooter_SetTeacherHidden($bScooterArrival)
+
     Local $iJamesCorridorStartX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
     Local $iJamesCorridorStartY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
     Local $iJamesInsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
@@ -1331,7 +1345,53 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
+
+    If $bScooterArrival Then
+        ; Inseres juste apres le fondu d'entree (index 2), AVANT le CALL du banner
+        ; "cours de X / salle 42" : detour camera bas-droite, passage du scooter
+        ; (+ SFX + masquage de James via JamesScooter_ArrivalBegin), attente du
+        ; passage, puis JamesScooter_End (re-affiche James). Le banner et le
+        ; traveling vers la porte suivent : le banner se declenche donc au moment
+        ; ou James se met a marcher dans le couloir, comme en arrivee classique.
+        ; WAIT_CALL : on attend en plus la fin du SFX du scooter (timeout de
+        ; securite) avant de re-afficher James, pour que le son ne deborde pas sur
+        ; la marche dans le couloir.
+        Local $aScooterSteps[5][$TCS_COLS] = [ _
+                [$TCS_CAMERA_TRAVEL, $iCameraScooterX, $iCameraScooterY, $iScooterCamTravelMs, 1, 0], _
+                [$TCS_CALL, "JamesScooter_ArrivalBegin", 0, 0, 0, 0], _
+                [$TCS_WAIT, $iScooterPassMs, 0, 0, 0, 0], _
+                [$TCS_WAIT_CALL, "JamesScooter_IsSfxFinished", 8000, 0, 0, 0], _
+                [$TCS_CALL, "JamesScooter_End", 0, 0, 0, 0] _
+                ]
+        $aSteps = School_InsertCutsceneSteps($aSteps, 2, $aScooterSteps)
+    EndIf
+
     Return $aSteps
+EndFunc
+
+; Insere $aInsert dans $aSteps juste apres l'index $iAfter (les deux tableaux
+; ont $TCS_COLS colonnes). Utilise pour greffer la variante scooter (issue #701)
+; dans la timeline d'arrivee sans dupliquer le bloc de steps classique.
+Func School_InsertCutsceneSteps($aSteps, $iAfter, $aInsert)
+    Local $iOld = UBound($aSteps, 1)
+    Local $iAdd = UBound($aInsert, 1)
+    Local $aMerged[$iOld + $iAdd][$TCS_COLS]
+    Local $iWrite = 0
+    For $iRow = 0 To $iOld - 1
+        For $iCol = 0 To $TCS_COLS - 1
+            $aMerged[$iWrite][$iCol] = $aSteps[$iRow][$iCol]
+        Next
+        $iWrite += 1
+        If $iRow = $iAfter Then
+            For $iIns = 0 To $iAdd - 1
+                For $iCol = 0 To $TCS_COLS - 1
+                    $aMerged[$iWrite][$iCol] = $aInsert[$iIns][$iCol]
+                Next
+                $iWrite += 1
+            Next
+        EndIf
+    Next
+    Return $aMerged
 EndFunc
 
 ; Sequence d'entree en cours : arme le passage de bus, differe le tirage de la
@@ -1361,6 +1421,9 @@ EndFunc
 Func School_OnArrivalCutsceneEnd()
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
+    ; Filet de securite (issue #701) : si la variante scooter a ete ecourtee
+    ; avant JamesScooter_End, on re-affiche James et on nettoie le scooter.
+    JamesScooter_Reset()
     ; Filet de securite (issue #561) : normalement la reprise de la musique est
     ; programmee par le jingle « Enseignez ! » (+2 s) et s'applique meme apres la
     ; fin de la cinematique. Si la retenue est encore active sans reprise

@@ -393,6 +393,24 @@ Func Sound_StopSfx($sRelPath)
     Next
 EndFunc
 
+; Un SFX one-shot (identifie par son chemin relatif) est-il en cours de lecture ?
+; Lookup seul (pas d'ouverture d'alias) : renvoie False si l'effet n'a jamais ete
+; joue, ou si l'alias MCI est arrete/termine. Sert a attendre la fin d'un SFX
+; depuis une cinematique (cf. JamesScooter_IsSfxFinished, issue #701).
+Func Sound_IsSfxPlaying($sRelPath)
+    Local $sAlias = ""
+    For $i = 0 To UBound($g_aSoundSfxPaths) - 1
+        If $g_aSoundSfxPaths[$i] = $sRelPath Then
+            $sAlias = $g_aSoundSfxAliases[$i]
+            ExitLoop
+        EndIf
+    Next
+    If $sAlias = "" Then Return False
+    Local $sMode = _Sound_Mci("status " & $sAlias & " mode", True)
+    If @error Then Return False
+    Return (StringStripWS($sMode, 3) = "playing")
+EndFunc
+
 ; Relance le SFX en boucle des qu'il s'arrete (meme principe que la musique).
 Func _Sound_UpdateLoopSfx()
     If $g_sSoundLoopSfxAlias = "" Then Return

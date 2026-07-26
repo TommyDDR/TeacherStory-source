@@ -276,6 +276,9 @@ Global Const $JAMES_OMBRE_OFFSET_X = 0
 Global Const $JAMES_OMBRE_OFFSET_Y = 3
 
 Func Render_DrawTeacher()
+    ; Pendant l'arrivee en scooter (issue #701), James est "sur le scooter" :
+    ; son sprite pieton est masque jusqu'a ce qu'il reapparaisse a la porte.
+    If JamesScooter_IsTeacherHidden() Then Return
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
     Local $fAlpha = 1.0
