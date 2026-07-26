@@ -366,6 +366,7 @@ Global $STAFF_ROOM_PATH_NODE_COFFEE = 0
 Global $STAFF_ROOM_PATH_NODE_RANKING = 0
 Global $STAFF_ROOM_PATH_NODE_EINSTEIN = 0
 Global $STAFF_ROOM_PATH_NODE_PEGGY = 0
+Global $STAFF_ROOM_PATH_NODE_EDDY = 0
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -9
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 4
 Global Const $SHARE_EXPERIENCE_CHAIR_PUSH2_X = 5
@@ -667,6 +668,9 @@ Global Enum _
     $ASSET_PEGGY_FLIP, _
     $ASSET_PEGGY_MOUTH, _
     $ASSET_PEGGY_BLINK, _
+    $ASSET_EDDY, _
+    $ASSET_EDDY_MOUTH, _
+    $ASSET_EDDY_BLINK, _
     $ASSET_BUBBLE, _
     $ASSET_BUBBLE_FLIP, _
     $ASSET_HUD, _
@@ -2396,6 +2400,17 @@ Func Render_LoadAssets()
     EndIf
     $g_aAssets[$ASSET_PEGGY_MOUTH] = Render_LoadImage("assets/images/assistants/peggy/peggy_bouche.png")
     $g_aAssets[$ASSET_PEGGY_BLINK] = Render_LoadImage("assets/images/assistants/peggy/peggy-cligne.png")
+    ; Eddy en salle des profs (issue #696) : sprite unique (pas une feuille),
+    ; miroir au chargement car eddy_prof.png regarde a gauche, + sa feuille de
+    ; bouche animee (4 frames de 6x3). Le bitmap extrait est stocke dans
+    ; $g_aAssets et libere avec les autres au Game_Shutdown.
+    Local $hEddySheet = Render_LoadImage("assets/images/assistants/eddy/eddy_prof.png")
+    If $hEddySheet <> 0 Then
+        $g_aAssets[$ASSET_EDDY] = Render_CreateMirroredSpriteSheet($hEddySheet, $STAFF_ROOM_EDDY_FRAME_W, $STAFF_ROOM_EDDY_FRAME_H)
+        _GDIPlus_ImageDispose($hEddySheet)
+    EndIf
+    $g_aAssets[$ASSET_EDDY_MOUTH] = Render_LoadImage("assets/images/assistants/eddy/eddy_mouth.png")
+    $g_aAssets[$ASSET_EDDY_BLINK] = Render_LoadImage("assets/images/assistants/eddy/eddy_cligne.png")
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
@@ -4921,6 +4936,9 @@ Func Render_DrawScene()
     Render_DrawTeacher()
     Render_DrawStaffRoomOpenDoorToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
+    ; Eddy toujours par-dessus le bloc reunion (issue #696) : dessine apres la
+    ; couche avant du bloc, qui peut passer devant lui selon le tri de James.
+    Render_DrawStaffRoomEddy($g_tEngine[$ENGINE_LOGICAL_GFX])
     If Not Render_IsTeacherInFrontOfPeggy() Then
         Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
@@ -4933,6 +4951,7 @@ Func Render_DrawScene()
     Render_DrawTeacherTapTexts()
     Render_DrawStaffRoomEinsteinSayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomPeggySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawStaffRoomEddySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawRoomChrono()
     Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

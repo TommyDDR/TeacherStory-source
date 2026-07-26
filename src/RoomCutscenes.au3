@@ -1025,6 +1025,53 @@ Func StaffRoom_PeggySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
+; --- Eddy en salle des profs (issue #696) -------------------------------------
+; Clic sur Eddy : James se rend au node EDDY, puis (step CALL) Eddy prononce sa
+; replique. Meme mecanique que StaffRoom_StartPeggySay ; la mini-cutscene se
+; termine juste apres (step END), la bulle et la bouche animee continuent seules.
+Func StaffRoom_StartEddySay()
+    If TeacherCutscene_IsActive() Or StaffRoom_IsEddySaying() Then
+        Return False
+    EndIf
+
+    Local $aSteps[3][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_EDDY, 0, 0, 0], _
+            [$TCS_CALL, "StaffRoom_EddySpeak", 0, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    ; Bip de retour au clic sur un item interactif (issue #603).
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    TeacherCutscene_Start($aSteps)
+    Return True
+EndFunc
+
+; Declenche la replique d'Eddy (step CALL, une fois James arrive). Les 3 premiers
+; clics de la scene tirent une replique du groupe "m_eddy" ; a partir du 4e, il
+; dit "m_eddyend" (repete). Le compteur est remis a zero a l'entree en salle des
+; profs (StaffRoom_ResetEddyState). Duree auto sur le nombre de mots.
+Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iStaffRoomEddySayCount += 1
+
+    Local $sLine
+    If $g_iStaffRoomEddySayCount <= $STAFF_ROOM_EDDY_INTRO_LINES Then
+        $sLine = L10n_Random("m_eddy")
+    Else
+        $sLine = L10n_Random("m_eddyend")
+    EndIf
+    If $sLine = "" Then
+        Return
+    EndIf
+
+    ; James fait face a Eddy (a sa gauche a l'ecran) pendant qu'il parle.
+    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+    $g_tScene[$SCENE_PROF_FLIP_X] = True
+
+    $g_sStaffRoomEddySayText = $sLine
+    $g_hStaffRoomEddySayTimer = TimerInit()
+    $g_iStaffRoomEddySayMs = TeacherCutscene_SayDurationMs($sLine)
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+EndFunc
+
 ; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
 ; James joue l'anim PHONE : compose (frames 0..2), fait sonner en bouclant la
 ; plage 3-4 six fois (un "Bip" a la tete a chaque entree dans la frame 3), puis

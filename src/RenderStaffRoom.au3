@@ -462,6 +462,8 @@ Func Render_DrawStaffRoomDecorHoverPopup($hGfx)
     If Scene_IsStaffRoomEinsteinHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
     ; Idem pour Peggy (issue #688) : son popup "nom" prime sur celui du decor.
     If Scene_IsStaffRoomPeggyHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
+    ; Idem pour Eddy (issue #696) : son popup "nom" prime sur celui du decor.
+    If Scene_IsStaffRoomEddyHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
     Local $iIndex = Scene_GetStaffRoomDecorHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
     If $iIndex < 0 Then Return
 
@@ -578,7 +580,7 @@ Func Render_DrawRoomChrono()
     EndIf
     ; Tant qu'une bulle de dialogue est a l'ecran (replique de James / du decor, ou
     ; d'Einstein en salle des profs), on masque le chrono et le bouton orange.
-    If TeacherCutscene_IsSaying() Or StaffRoom_IsEinsteinSaying() Or StaffRoom_IsPeggySaying() Then
+    If TeacherCutscene_IsSaying() Or StaffRoom_IsEinsteinSaying() Or StaffRoom_IsPeggySaying() Or StaffRoom_IsEddySaying() Then
         Return
     EndIf
     If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
@@ -728,6 +730,7 @@ EndFunc
 ; reconstruction de la scene statique. L'ordre de dessin est celui d'origine.
 Func Render_DrawStaffRoomMeetingBlockToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $STAFF_ROOM_RENDER_X + 139, $STAFF_ROOM_RENDER_Y + 56)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
@@ -768,6 +771,7 @@ Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
             If $g_bCorrectCopiesOverTable Then Return
         EndIf
 
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $STAFF_ROOM_RENDER_X + 139, $STAFF_ROOM_RENDER_Y + 56)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
         If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
@@ -1504,6 +1508,212 @@ Func Render_DrawStaffRoomPeggyHoverPopup($hGfx)
     If Not Scene_IsStaffRoomPeggyHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
 
     Local $sText = L10n_Get("AskPeggy")
+    If $sText = "" Then Return
+
+    Render_EnsureStaffRoomDecorPopupCache($hGfx, $sText)
+    If $g_hStaffRoomDecorPopupBmp = 0 Then Return
+
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iX = $iMouseX - Int($g_iStaffRoomDecorPopupW / 2)
+    Local $iY = $iMouseY + Render_HudScaled(15)
+
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomDecorPopupW
+    If $iX > $iMaxX Then $iX = $iMaxX
+    If $iX < 0 Then $iX = 0
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomDecorPopupH
+    If $iY > $iMaxY Then $iY = $iMaxY
+    If $iY < 0 Then $iY = 0
+
+    PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
+EndFunc
+
+; --- Eddy en salle des profs (issue #696) -------------------------------------
+; PNJ decoratif ancre a droite de $ASSET_BN (repere sur
+; Render_DrawAssetWorldToGraphics ... $ASSET_BN ... +125, +56). On affiche
+; eddy_prof.png (sprite unique 28x26). Au survol : glow (le meme que James/twinoid :
+; Render_GetSelectedWorldGlowAsset, construit une seule fois puis mis en cache,
+; affiche/masque selon le survol) + popup "nom" (cle L10n "AskEddy"). Au clic :
+; James se rend au node EDDY et Eddy recite une replique. Les 3 premiers clics
+; tirent une replique du groupe "m_eddy", puis chaque clic suivant dit "m_eddyend".
+; Le compteur repart a zero a chaque entree en salle des profs. Sa bouche s'anime
+; (eddy_mouth.png, 4 frames de 6x3) pendant la replique. Positions/offsets
+; editables ci-dessous pour l'ajustement visuel.
+; Sprite unique 28x26 ; miroir au chargement car eddy_prof.png regarde a gauche.
+Global Const $STAFF_ROOM_EDDY_FRAME_W = 28
+Global Const $STAFF_ROOM_EDDY_FRAME_H = 26
+Global Const $STAFF_ROOM_EDDY_OFFSET_X = 125
+Global Const $STAFF_ROOM_EDDY_OFFSET_Y = 46
+; Offsets de l'ombre generique d'Eddy (issue #690), relatifs au bas-centre de son
+; sprite.
+Global Const $STAFF_ROOM_EDDY_OMBRE_OFFSET_X = 0
+Global Const $STAFF_ROOM_EDDY_OMBRE_OFFSET_Y = 0
+; Bouche animee (feuille de 4 frames de 6x3), offset relatif au coin haut-gauche.
+Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_W = 6
+Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_H = 3
+Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_COUNT = 4
+Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_MS = 120
+Global Const $STAFF_ROOM_EDDY_MOUTH_OFFSET_X = 14
+Global Const $STAFF_ROOM_EDDY_MOUTH_OFFSET_Y = 10
+; Clignement (frame unique de 6x1), meme mecanique que Peggy (#688). Offset
+; relatif au coin haut-gauche du sprite.
+Global Const $STAFF_ROOM_EDDY_BLINK_FRAME_W = 6
+Global Const $STAFF_ROOM_EDDY_BLINK_FRAME_H = 1
+Global Const $STAFF_ROOM_EDDY_BLINK_OFFSET_X = 15
+Global Const $STAFF_ROOM_EDDY_BLINK_OFFSET_Y = 8
+Global Const $STAFF_ROOM_EDDY_BLINK_DURATION_MS = 250
+Global Const $STAFF_ROOM_EDDY_BLINK_MIN_INTERVAL_MS = 3000
+Global Const $STAFF_ROOM_EDDY_BLINK_MAX_INTERVAL_MS = 5000
+; Nombre de repliques "m_eddy" avant de passer a "m_eddyend" (clics 1-3).
+Global Const $STAFF_ROOM_EDDY_INTRO_LINES = 3
+
+Global $g_sStaffRoomEddySayText = ""
+Global $g_hStaffRoomEddySayTimer = 0
+Global $g_iStaffRoomEddySayMs = 0
+; Nombre de fois qu'Eddy a parle depuis l'entree en salle des profs.
+Global $g_iStaffRoomEddySayCount = 0
+; Clignement : phase courante (attente ou clin en cours) chronometree.
+Global $g_hStaffRoomEddyBlinkTimer = 0
+Global $g_bStaffRoomEddyBlinking = False
+Global $g_iStaffRoomEddyBlinkNextMs = 0
+
+; Replique active ? Expire paresseusement la bulle a l'echeance de sa duree.
+Func StaffRoom_IsEddySaying()
+    If $g_sStaffRoomEddySayText = "" Or $g_hStaffRoomEddySayTimer = 0 Then
+        Return False
+    EndIf
+    If TimerDiff($g_hStaffRoomEddySayTimer) >= $g_iStaffRoomEddySayMs Then
+        $g_sStaffRoomEddySayText = ""
+        $g_hStaffRoomEddySayTimer = 0
+        Return False
+    EndIf
+    Return True
+EndFunc
+
+; Reset a l'entree en salle des profs : compteur de repliques a zero, aucune
+; replique en cours, cycle de clignement relance.
+Func StaffRoom_ResetEddyState()
+    $g_sStaffRoomEddySayText = ""
+    $g_hStaffRoomEddySayTimer = 0
+    $g_iStaffRoomEddySayMs = 0
+    $g_iStaffRoomEddySayCount = 0
+    $g_hStaffRoomEddyBlinkTimer = 0
+    $g_bStaffRoomEddyBlinking = False
+    $g_iStaffRoomEddyBlinkNextMs = 0
+EndFunc
+
+; Fait avancer le cycle de clignement d'Eddy (appele chaque frame en salle des
+; profs). Alternance : attente aleatoire (3-5 s) puis clin de 250 ms, en boucle.
+Func StaffRoom_UpdateEddyBlink()
+    If $g_hStaffRoomEddyBlinkTimer = 0 Then
+        $g_hStaffRoomEddyBlinkTimer = TimerInit()
+        $g_iStaffRoomEddyBlinkNextMs = Random($STAFF_ROOM_EDDY_BLINK_MIN_INTERVAL_MS, $STAFF_ROOM_EDDY_BLINK_MAX_INTERVAL_MS, 1)
+        $g_bStaffRoomEddyBlinking = False
+        Return
+    EndIf
+
+    If $g_bStaffRoomEddyBlinking Then
+        If TimerDiff($g_hStaffRoomEddyBlinkTimer) >= $STAFF_ROOM_EDDY_BLINK_DURATION_MS Then
+            $g_bStaffRoomEddyBlinking = False
+            $g_hStaffRoomEddyBlinkTimer = TimerInit()
+            $g_iStaffRoomEddyBlinkNextMs = Random($STAFF_ROOM_EDDY_BLINK_MIN_INTERVAL_MS, $STAFF_ROOM_EDDY_BLINK_MAX_INTERVAL_MS, 1)
+        EndIf
+    Else
+        If TimerDiff($g_hStaffRoomEddyBlinkTimer) >= $g_iStaffRoomEddyBlinkNextMs Then
+            $g_bStaffRoomEddyBlinking = True
+            $g_hStaffRoomEddyBlinkTimer = TimerInit()
+        EndIf
+    EndIf
+EndFunc
+
+; Dessin d'Eddy : glow de survol (cache, le meme que James/twinoid), sprite de
+; base, puis bouche animee pendant la replique. Le decor statique etant en cache,
+; le glow se dessine par frame dans le calque dynamique.
+Func Render_DrawStaffRoomEddy($hGraphics)
+    If $hGraphics = 0 Or $g_aAssets[$ASSET_EDDY] = 0 Then
+        Return
+    EndIf
+
+    StaffRoom_UpdateEddyBlink()
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y
+
+    ; Ombre au sol (issue #690), sous le sprite d'Eddy.
+    Render_DrawCharacterShadow($hGraphics, _
+            Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EDDY) / 2) + $STAFF_ROOM_EDDY_OMBRE_OFFSET_X), _
+            Render_WorldToScreenY($iWorldY + Render_GetAssetHeight($ASSET_EDDY) + $STAFF_ROOM_EDDY_OMBRE_OFFSET_Y))
+
+    If Render_IsMouseOverWorldAsset($ASSET_EDDY, $iWorldX, $iWorldY) Then
+        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_EDDY), $ASSET_EDDY, $iWorldX, $iWorldY, 1.0)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EDDY, $iWorldX, $iWorldY)
+
+    If StaffRoom_IsEddySaying() Then
+        Local $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomEddySayTimer) / $STAFF_ROOM_EDDY_MOUTH_FRAME_MS), $STAFF_ROOM_EDDY_MOUTH_FRAME_COUNT)
+        Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_EDDY_MOUTH, $iMouthFrame, _
+                $STAFF_ROOM_EDDY_MOUTH_FRAME_W, $STAFF_ROOM_EDDY_MOUTH_FRAME_H, _
+                $iWorldX + $STAFF_ROOM_EDDY_MOUTH_OFFSET_X, $iWorldY + $STAFF_ROOM_EDDY_MOUTH_OFFSET_Y)
+    EndIf
+
+    If $g_bStaffRoomEddyBlinking Then
+        Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_EDDY_BLINK, 0, _
+                $STAFF_ROOM_EDDY_BLINK_FRAME_W, $STAFF_ROOM_EDDY_BLINK_FRAME_H, _
+                $iWorldX + $STAFF_ROOM_EDDY_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_EDDY_BLINK_OFFSET_Y)
+    EndIf
+EndFunc
+
+; Hitbox d'Eddy (rect du sprite a l'echelle monde), mutualisee entre le clic, le
+; popup "nom" au survol et la suppression du popup decor.
+Func Scene_IsStaffRoomEddyHovered($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoom() Then
+        Return False
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_EDDY))
+    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_EDDY))
+    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+EndFunc
+
+Func Scene_HandleStaffRoomEddyClick($iMouseX, $iMouseY)
+    If Not Scene_IsStaffRoomEddyHovered($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+    Return StaffRoom_StartEddySay()
+EndFunc
+
+; Bulle de replique d'Eddy, ancree au-dessus de sa tete (meme cartouche que les
+; bulles SAY de James / des assistants). Overlay hors calque, dessine apres James
+; dans le pipeline de la salle des profs.
+Func Render_DrawStaffRoomEddySayBubble($hGfx)
+    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then
+        Return
+    EndIf
+    If Not StaffRoom_IsEddySaying() Then
+        Return
+    EndIf
+
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y
+    Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EDDY) / 2))
+    Local $iAnchorY = Render_WorldToScreenY($iWorldY)
+    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEddySayText, _
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+EndFunc
+
+; Popup "nom" au survol d'Eddy (cle L10n "AskEddy"). Reprend a l'identique le
+; cartouche noir des objets de decor (cache texte-keye mutualise). Pas de popup
+; pendant une cutscene ou pendant qu'il parle.
+Func Render_DrawStaffRoomEddyHoverPopup($hGfx)
+    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then Return
+    If TeacherCutscene_IsActive() Or StaffRoom_IsEddySaying() Then Return
+    If Not Scene_IsStaffRoomEddyHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then Return
+
+    Local $sText = L10n_Get("AskEddy")
     If $sText = "" Then Return
 
     Render_EnsureStaffRoomDecorPopupCache($hGfx, $sText)

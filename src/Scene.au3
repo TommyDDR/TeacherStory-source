@@ -326,6 +326,8 @@ Func Scene_SetActiveScene($iSceneType)
             StaffRoom_ResetEinsteinState()
             ; Peggy : compteur de repliques remis a zero a chaque entree (#688).
             StaffRoom_ResetPeggyState()
+            ; Eddy : compteur de repliques remis a zero a chaque entree (#696).
+            StaffRoom_ResetEddyState()
             If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
                 $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
                 Save_PersistMissionEndCause()
@@ -1020,6 +1022,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     If Scene_HandleStaffRoomPeggyClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleStaffRoomEddyClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
