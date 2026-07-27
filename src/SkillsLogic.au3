@@ -594,9 +594,9 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
 
     If Not Skills_IsTargetStudentValid($iSkillId, $iTargetStudent) Then
         If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iTargetStudent) Then
-            $g_sSkillsLastError = "Le chouchou ne peut pas se cibler directement."
+            $g_sSkillsLastError = L10n_Get("_Err_CantTargetPet")
         ElseIf Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iTargetStudent) Then
-            $g_sSkillsLastError = "Un eleve endormi ne peut pas etre cible par cette action de chouchou."
+            $g_sSkillsLastError = L10n_Get("_Err_StudentUnavailable")
         Else
             $g_sSkillsLastError = "Cible invalide."
         EndIf
@@ -2978,11 +2978,11 @@ EndFunc
 
 Func Skills_ValidateFavoriteGrantedDirectTarget($iSkillId, $iStudent)
     If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
-        $g_sSkillsLastError = "Le chouchou ne peut pas se cibler directement."
+        $g_sSkillsLastError = L10n_Get("_Err_CantTargetPet")
         Return False
     EndIf
     If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent) Then
-        $g_sSkillsLastError = "Un eleve endormi ne peut pas etre cible par cette action de chouchou."
+        $g_sSkillsLastError = L10n_Get("_Err_StudentUnavailable")
         Return False
     EndIf
     Return True
