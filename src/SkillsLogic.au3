@@ -819,7 +819,11 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
 
     If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Then
         Local $bOk = Skills_UseSkill($iSkillId, $iStudent)
-        If $bOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        If $bOk Then
+            Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        Else
+            Skills_ShowTargetError($iSkillId, $iStudent)
+        EndIf
         Return $bOk
     EndIf
 
@@ -916,8 +920,25 @@ Func Skills_UseSelectedHudSkillOnStudent($iStudent)
     EndIf
 
     Local $bOk = Skills_UseSkill($iSkillId, $iStudent)
-    If $bOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    If $bOk Then
+        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    Else
+        Skills_ShowTargetError($iSkillId, $iStudent)
+    EndIf
     Return $bOk
+EndFunc
+
+; Overlay d'erreur (ErrorOverlay_Show, meme UX que les autres erreurs fonctionnelles)
+; quand le cast d'un skill sur l'élève cliqué échoue : chouchou visé directement
+; -> _Err_CantTargetPet, tout autre échec de ciblage -> _Err_StudentUnavailable
+; (issue #717).
+Func Skills_ShowTargetError($iSkillId, $iStudent)
+    Local $sKey = "_Err_StudentUnavailable"
+    If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
+        $sKey = "_Err_CantTargetPet"
+    EndIf
+
+    ErrorOverlay_Show($sKey)
 EndFunc
 
 Func Skills_TryUseHudSlot($iSlotIndex)
