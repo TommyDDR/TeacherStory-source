@@ -1341,6 +1341,10 @@ Global $g_iRestRoomHoveredActionSkillId = -1
 Global Const $VALEUR_HOVER_NONE = -1
 Global Const $VALEUR_HOVER_EMPTY = 0
 Global $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
+; Vrai quand la souris survole une fenetre de classe (wall street) pendant un
+; cours : pilote la popup "Fenetre" ancree sur la souris. Fermee des que la
+; souris quitte la fenetre.
+Global $g_bClassWindowHovered = False
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
@@ -2735,6 +2739,33 @@ Func Render_EnsureOffClassTipCache($sText)
     $g_iOffClassTipW = $iPanelWidth
     $g_iOffClassTipH = $iPanelHeight
     $g_sOffClassTipCacheKey = $sText
+EndFunc
+
+; Popup de survol d'une fenetre de classe : cartouche "Fenetre" qui suit la
+; souris (centre horizontalement, 10px sous le curseur). Meme cartouche cache
+; que les tips hors-cours (Render_EnsureOffClassTipCache) ; independant du HUD,
+; il ferme des que la souris quitte la fenetre ($g_bClassWindowHovered).
+Func Render_DrawClassWindowTip()
+    If Not $g_bClassWindowHovered Then
+        Return
+    EndIf
+    Render_EnsureOffClassTipCache(L10n_Get("Window"))
+    If $g_hOffClassTipBitmap = 0 Then
+        Return
+    EndIf
+    Local $iTipX = $g_tEngine[$ENGINE_MOUSE_X] - Int($g_iOffClassTipW / 2)
+    Local $iTipY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled(10)
+    Local $iTipMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iOffClassTipW
+    If $iTipX < 0 Then
+        $iTipX = 0
+    ElseIf $iTipX > $iTipMaxX Then
+        $iTipX = $iTipMaxX
+    EndIf
+    Local $iTipMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iOffClassTipH
+    If $iTipY > $iTipMaxY Then
+        $iTipY = $iTipMaxY
+    EndIf
+    Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hOffClassTipBitmap, $iTipX, $iTipY, $g_iOffClassTipW, $g_iOffClassTipH, 1)
 EndFunc
 
 Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
@@ -4333,6 +4364,9 @@ Func Input_HandleMouse()
                 EndIf
                 If Scene_IsSchool() Then
                     $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                    $g_bClassWindowHovered = Scene_IsPointOnWallStreetWindow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                Else
+                    $g_bClassWindowHovered = False
                 EndIf
                 ; Souris dans la zone de jeu : plus aucune cible de survol hors-jeu.
                 ; Reset complet (pas seulement eleve/XP/note) sinon la popup
@@ -4343,6 +4377,7 @@ Func Input_HandleMouse()
                 $g_iHudHoverIndex = -1
                 $g_iRestRoomHoveredActionSkillId = -1
                 $g_iHomeHoveredValeurId = -1
+                $g_bClassWindowHovered = False
                 RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
                 $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
             EndIf
@@ -4420,6 +4455,7 @@ Func Input_HandleMouse()
         $g_iHudHoverIndex = -1
         $g_iRestRoomHoveredActionSkillId = -1
         $g_iHomeHoveredValeurId = -1
+        $g_bClassWindowHovered = False
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
@@ -4990,6 +5026,7 @@ Func Render_DrawScene()
         Render_DrawGridSelection()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawClassWindowTip()
         Return
     EndIf
 

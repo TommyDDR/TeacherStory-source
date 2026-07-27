@@ -290,6 +290,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iHudHoverIndex = -1
     $g_iRestRoomHoveredActionSkillId = -1
     $g_iHomeHoveredValeurId = -1
+    $g_bClassWindowHovered = False
     ; Changement de scene : masquer toutes les popups (issue #577). Survols de
     ; l'UI hors-jeu + popups d'evenement temporisees (leur minuteur ne tourne
     ; qu'en classe : sans reset elles ressurgissent au retour en cours).
@@ -1122,8 +1123,38 @@ Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
             Local $iBottomLeftY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$iWindow])
 
             If Scene_IsPointInsideIsoWallWindow($iMouseX, $iMouseY, $iBottomLeftX, $iBottomLeftY, $iWindowWidth, $iWindowHeight) Then
+                ; Clic sur la fenetre : onomatopee de rideau flottante ("Frout.")
+                ; + bruit de vent, en plus du toggle soleil existant.
+                Teacher_SpawnTapText($iMouseX, $iMouseY, L10n_Get("CurtainNoise"), 0xFFFFFF)
+                Sound_PlaySfx("assets/sounds/sfx/70__SFX_windDouble.wav")
                 $g_aWallStreetWindowSun[$iWall][$iWindow] = 1 - $g_aWallStreetWindowSun[$iWall][$iWindow]
                 Render_RebuildStaticScene()
+                Return True
+            EndIf
+        Next
+    Next
+
+    Return False
+EndFunc
+
+; Vrai si le point ecran survole une fenetre de classe (wall street), sans effet
+; de bord. Meme geometrie iso que Scene_HandleWallStreetWindowClick : pilote la
+; popup de survol "Fenetre".
+Func Scene_IsPointOnWallStreetWindow($iMouseX, $iMouseY)
+    Local $aWallWorldX[3] = [$g_tScene[$SCENE_ROOM_1_X] + 48, $g_tScene[$SCENE_ROOM_2_X] + 48, $g_tScene[$SCENE_ROOM_3_X] + 48]
+    Local $aWallWorldY[3] = [$g_tScene[$SCENE_ROOM_1_Y] + 32, $g_tScene[$SCENE_ROOM_2_Y] + 31, $g_tScene[$SCENE_ROOM_3_Y] + 32]
+    Local $iWindowWidth = 20
+    Local $iWindowHeight = 15
+
+    For $iWall = 0 To 2
+        Local $iBaseScreenX = Render_WorldToScreenX($aWallWorldX[$iWall])
+        Local $iBaseScreenY = Render_WorldToScreenY($aWallWorldY[$iWall])
+
+        For $iWindow = 0 To 3
+            Local $iBottomLeftX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$iWindow])
+            Local $iBottomLeftY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$iWindow])
+
+            If Scene_IsPointInsideIsoWallWindow($iMouseX, $iMouseY, $iBottomLeftX, $iBottomLeftY, $iWindowWidth, $iWindowHeight) Then
                 Return True
             EndIf
         Next
