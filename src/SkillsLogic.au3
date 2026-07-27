@@ -3811,7 +3811,12 @@ Func Skills_HandleExcludeStudent($iTargetStudent)
         Return False
     EndIf
 
-    Student_ApplyHpDelta($iTargetStudent, -Int($g_aStudents[$iTargetStudent][$STUDENT_HP]), True)
+    ; Exclusion (US #711) : l'eleve quitte le cours mais n'est PAS battu. Son
+    ; cartable reste en place (on conserve l'occupation de sa table) ; il n'est
+    ; plus dessine (SEATED = False) ni ciblable/attaquant (Student_IsExcluded ->
+    ; State_IsStudentActive = False) et le reste jusqu'au prochain cours.
+    $g_aStudents[$iTargetStudent][$STUDENT_EXCLUDED] = 1
+    $g_aStudents[$iTargetStudent][$STUDENT_SEATED] = False
     Return True
 EndFunc
 

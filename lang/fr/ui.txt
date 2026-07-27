@@ -220,6 +220,7 @@ EddyTriggered=Hé, cool les gars...
 ThanksTizoc=Merci Tizoc !
 RingSound=Driiiing !!!
 DoorKnockSound=toc
+LateNote=BILLET DE RETARD|NOM : ::name::|MOTIF :|::reason::
 KeyboardTypeSound=tap
 SleepingNoiseShort=Zz
 WhatElse=Hmm... What else.

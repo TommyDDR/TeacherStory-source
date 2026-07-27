@@ -26,8 +26,30 @@ Func State_SetActiveStateSourceId($iStudentId, $iEtatId, $iSourceId)
     Return True
 EndFunc
 
+; Un eleve est "en retard" tant que son compteur de tours de retard > 0 : il
+; n'est pas encore entre en cours (aucune place, non dessine, non ciblable).
+Func Student_IsLate($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    Return (Int($g_aStudents[$iStudentId][$STUDENT_LATE_TURNS]) > 0)
+EndFunc
+
+; Un eleve "exclu" (skill Exclusion) a quitte le cours : son cartable reste a sa
+; place mais il est indisponible jusqu'au prochain cours (non ciblable, ne joue
+; pas). Distinct d'un eleve battu (HP a 0).
+Func Student_IsExcluded($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    Return (Int($g_aStudents[$iStudentId][$STUDENT_EXCLUDED]) <> 0)
+EndFunc
+
 Func State_IsStudentActive($iStudentId)
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    If Student_IsLate($iStudentId) Or Student_IsExcluded($iStudentId) Then
         Return False
     EndIf
     Return (Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0)

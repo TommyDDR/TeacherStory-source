@@ -72,6 +72,10 @@ Func Student_ResetForNewCourse()
         Student_InvalidateStatusVisuals($i)
     Next
 
+    ; Retard/exclusion (US #711) : remis a zero pour le nouveau cours (un exclu
+    ; redevient disponible, un retardataire non arrive est oublie).
+    LateStudent_ResetForNewCourse()
+
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]
     ReDim $g_aStudentLossIcons[0][16]
@@ -291,6 +295,10 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
 
     Local $fTotalGain = Number($g_aStudents[$iStudent][$STUDENT_GRADE]) - $fGradeBefore
     Student_AnimateGradeFloat($iStudent, $fTotalGain)
+
+    ; Si c'etait le dernier eleve ciblable, un retardataire en attente entre
+    ; immediatement (US #711), sans attendre le prochain tour.
+    LateStudent_OnStudentDefeated()
 EndFunc
 
 ; A la defaite, la note de l'eleve augmente selon son rang dans la classe.

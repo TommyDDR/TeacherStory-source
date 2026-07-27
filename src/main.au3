@@ -48,6 +48,8 @@ Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond d
 Global Const $COLOR_POPUP_BG = 0xFF1F2129          ; fond de popup
 Global Const $COLOR_POPUP_BORDER = 0xFF535463      ; bordure de popup
 Global Const $COLOR_POPUP_WARNING_BG = 0xFF5B2632  ; fond de popup d'alerte (fin de cours)
+Global Const $COLOR_LATE_NOTE_SCRIM = 0x50000000     ; voile sombre derriere le billet de retard (issue #711)
+Global Const $COLOR_LATE_NOTE_TEXT = 0xFF2B2016       ; texte manuscrit du billet de retard (issue #711)
 Global Const $COLOR_ERROR_OVERLAY_BG = 0x40000000    ; fond assombri de l'overlay d'erreur (issue #644)
 Global Const $COLOR_ERROR_OVERLAY_PANEL = 0xB0000000 ; panneau de l'overlay d'erreur (issue #644)
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
@@ -437,6 +439,7 @@ Global $SCHOOL_PATH_NODE_DOOR_EXT = 0
 Global $SCHOOL_PATH_NODE_JAMES_COULOIR = 0
 Global $SCHOOL_PATH_NODE_BONJOUR = 0
 Global $SCHOOL_PATH_NODE_FOREIN_ASSISTANT = 0
+Global $SCHOOL_PATH_NODE_STUDENT_LATE = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
@@ -947,6 +950,7 @@ Global Enum _
     $ASSET_WWW_ICON_DIFF_3, _
     $ASSET_WWW_ICON_DIFF_4, _
     $ASSET_WWW_GAMEOVER, _
+    $ASSET_WWW_BILLET_RETARD, _
     $ASSET_WWW_VICTORY_1, _
     $ASSET_WWW_VICTORY_2, _
     $ASSET_WWW_COIN, _
@@ -1570,6 +1574,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TeacherLogic.au3"
 #include "CourseAssistant.au3"
 #include "CourseAssistantVisual.au3"
+#include "LateStudent.au3"
 #include "CorridorProf.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
@@ -2530,6 +2535,7 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_WWW_ICON_DIFF_1 + $i] = Render_LoadImage("assets/images/www/icons/diff" & ($i + 1) & ".png")
     Next
     $g_aAssets[$ASSET_WWW_GAMEOVER] = Render_LoadImage("assets/images/www/gameover.png")
+    $g_aAssets[$ASSET_WWW_BILLET_RETARD] = Render_LoadImage("assets/images/www/billet_retard.png")
     $g_aAssets[$ASSET_WWW_VICTORY_1] = Render_LoadImage("assets/images/www/victory1.png")
     $g_aAssets[$ASSET_WWW_VICTORY_2] = Render_LoadImage("assets/images/www/victory2.png")
     $g_aAssets[$ASSET_WWW_COIN] = Render_LoadImage("assets/images/www/coin.png")
@@ -4494,6 +4500,7 @@ Func Game_Update()
         Vieux_Update()
         StudentWalk_Update()
         AssistVisual_Update()
+        LateStudent_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
         Student_UpdateLossIcons()
@@ -5217,6 +5224,7 @@ Func Render_DrawOverlays()
 
     StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     TurnEndWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    LateStudent_DrawNoteOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
 Func Render_Present()

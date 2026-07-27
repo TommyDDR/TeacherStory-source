@@ -17,7 +17,7 @@ Func StudentAttacks_ProcessTurn()
 
     Local $aActive[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         If State_StudentHasFlag($i, "cannot_act") Then ContinueLoop
         ReDim $aActive[UBound($aActive) + 1]
         $aActive[UBound($aActive) - 1] = $i
@@ -173,7 +173,7 @@ Func StudentAttacks_ResolveTargets($iAttacker, $sTarget, ByRef $aTargetStudents,
             Next
         Case "all"
             For $i = 0 To UBound($g_aStudents) - 1
-                If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+                If Not State_IsStudentActive($i) Then ContinueLoop
                 StudentAttacks_AppendTarget($aTargetStudents, $i)
             Next
         Case "self+other"
@@ -216,7 +216,7 @@ Func StudentAttacks_PickRandomOther($iAttacker)
     Local $aPool[0]
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iAttacker Then ContinueLoop
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         ReDim $aPool[UBound($aPool) + 1]
         $aPool[UBound($aPool) - 1] = $i
     Next
@@ -227,7 +227,7 @@ EndFunc
 Func StudentAttacks_AppendAllOthers(ByRef $aArr, $iAttacker)
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iAttacker Then ContinueLoop
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         StudentAttacks_AppendTarget($aArr, $i)
     Next
 EndFunc
@@ -241,7 +241,7 @@ Func StudentAttacks_GetNeighbours($iAttacker, ByRef $aOut)
 
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iAttacker Then ContinueLoop
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         Local $dRow = Abs(Int($g_aStudents[$i][$STUDENT_ROW]) - $iRow)
         Local $dCol = Abs(Int($g_aStudents[$i][$STUDENT_COL]) - $iCol)
         If $dRow <= 1 And $dCol <= 1 And ($dRow + $dCol) > 0 Then
@@ -269,7 +269,7 @@ EndFunc
 Func StudentAttacks_FindStudentWithEtat($iEtatId)
     Local $aMatches[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         If StudentAttacks_StudentHasEtat($i, $iEtatId) Then
             ReDim $aMatches[UBound($aMatches) + 1]
             $aMatches[UBound($aMatches) - 1] = $i
@@ -311,7 +311,7 @@ Func StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
 
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iAttacker Then ContinueLoop
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         Local $iRoll = Random(1, 2, 1)
         State_AddActiveState($i, $iRoll, $iAttacker)
     Next
@@ -338,7 +338,7 @@ EndFunc
 Func StudentAttacks_HandleTornado($iAttacker, $iAttackIndex)
     Local $aActive[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         ReDim $aActive[UBound($aActive) + 1]
         $aActive[UBound($aActive) - 1] = $i
     Next

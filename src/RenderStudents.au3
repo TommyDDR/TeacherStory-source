@@ -387,9 +387,9 @@ Func Render_DrawDepthSortedClassroom()
     ; active, -4 = table du globe (salle 1), -5 = assistant etranger invoque
     ; (issue #686), sinon indice d'eleve marcheur.
     Local $iWalkerCount = UBound($g_aStudentWalkers)
-    Local $aActorDepthY[$iWalkerCount + 5]
-    Local $aActorWorldX[$iWalkerCount + 5]
-    Local $aActorStudent[$iWalkerCount + 5]
+    Local $aActorDepthY[$iWalkerCount + 6]
+    Local $aActorWorldX[$iWalkerCount + 6]
+    Local $aActorStudent[$iWalkerCount + 6]
     $aActorDepthY[0] = Render_GetTeacherDepthY()
     $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
     $aActorStudent[0] = -1
@@ -404,6 +404,14 @@ Func Render_DrawDepthSortedClassroom()
         $aActorDepthY[$iActorCount] = ForeignAssistant_GetDepthY()
         $aActorWorldX[$iActorCount] = ForeignAssistant_GetWorldX()
         $aActorStudent[$iActorCount] = -5
+        $iActorCount += 1
+    EndIf
+    ; Eleve en retard en cours d'entree (US #711) : marcheur dessine hors de la
+    ; passe des eleves assis (SEATED = False), intercale par profondeur.
+    If LateStudent_IsEntranceVisible() Then
+        $aActorDepthY[$iActorCount] = LateStudent_GetEntranceDepthY()
+        $aActorWorldX[$iActorCount] = LateStudent_GetEntranceWorldX()
+        $aActorStudent[$iActorCount] = LateStudent_GetEntranceStudent()
         $iActorCount += 1
     EndIf
     $aActorDepthY[$iActorCount] = Render_GetActiveRoomDeskGroupDepthY()
@@ -556,6 +564,12 @@ Func Render_DrawWalkingStudent($iIndex)
     Local $bExitRunner = StudentWalk_IsExitRunner($iIndex)
     If $bExitRunner Then $bDefeated = False
     $g_fStudentWalkDrawAlpha = StudentWalk_GetExitDrawAlpha($iIndex)
+    ; Eleve en retard en cours d'entree (US #711) : fondu d'apparition pilote par
+    ; l'automate d'entree, jamais grise (il n'est pas battu).
+    If LateStudent_IsEntranceActor($iIndex) Then
+        $g_fStudentWalkDrawAlpha = LateStudent_GetEntranceAlpha()
+        $bDefeated = False
+    EndIf
 
     ; Etat "Invisible" (id 9, issue #658) : deplacement furtif, le corps anime
     ; en direct (pieds) doit rester translucide comme le reste du sprite.
@@ -605,6 +619,7 @@ Func Render_DrawWalkingStudent($iIndex)
     ; Render_DrawStudentOverlaySpriteToGraphics. Les barres de vie/ennui sont
     ; des jauges d'UI : dessinees hors transform, elles ne sont jamais flippees.
     Local $bFlip = StudentWalk_IsFacingRight($iIndex)
+    If LateStudent_IsEntranceActor($iIndex) Then $bFlip = LateStudent_IsEntranceFacingRight()
     If $bFlip Then
         Local $iDrawX = $iScrX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
         Local $iMirrorTranslateX = ($iDrawX * 2) + Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)

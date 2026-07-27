@@ -46,7 +46,8 @@ Global Enum _
         $TCS_SOUND, _
         $TCS_ANIM_RANGE, _
         $TCS_ANIM_LOOP, _
-        $TCS_WAIT_CALL
+        $TCS_WAIT_CALL, _
+        $TCS_ANIM_FRAME
 
 ; Modes de lecture du step $TCS_ANIM_RANGE (col 5) :
 ;   FORWARD = joue start_frame -> end_frame une fois puis fige sur end_frame
@@ -724,6 +725,19 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; col1 = anim, col2 = start_frame, col3 = frame_ms, col5 = flip_x.
             Local $iAnimOnce = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Teacher_SetAnimation($iAnimOnce)
+            $g_tScene[$SCENE_PROF_FRAME] = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
+            $g_iTeacherCutsceneAnimFrameMs = 0
+            $g_bTeacherCutsceneAnimFrozen = True
+
+        Case $TCS_ANIM_FRAME
+            ; Affiche UNE frame statique d'une animation (aucune animation) : le
+            ; frame est fige (frozen = True), Teacher_UpdateAnimationFrame ne le
+            ; fait pas avancer. Instantane. Un step de mouvement/anim ulterieur
+            ; (MOVE_NODE, ANIM...) remet frozen a False et relance l'animation.
+            ; col1 = anim, col2 = frame, col5 = flip_x.
+            Local $iAnimFrame = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            Teacher_SetAnimation($iAnimFrame)
             $g_tScene[$SCENE_PROF_FRAME] = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
             $g_iTeacherCutsceneAnimFrameMs = 0

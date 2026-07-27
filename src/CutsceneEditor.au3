@@ -311,7 +311,7 @@ EndFunc
 ; Cycle parmi les types disponibles dans l'editeur (incl. END qui termine).
 Func CutsceneEditor_CycleStepType($iIndex, $iDelta = 1)
     If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    Local $aTypes[33] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_MOVE_TO, $TCS_MOVE_REL, _
+    Local $aTypes[34] = [$TCS_WAIT, $TCS_FACE, $TCS_ANIM, $TCS_ANIM_ONCE, $TCS_ANIM_FRAME, $TCS_MOVE_TO, $TCS_MOVE_REL, _
             $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE, $TCS_TELEPORT, _
             $TCS_FLOAT_TEXT, $TCS_TAP_TEXT, $TCS_SAY, $TCS_SPLASH_SCREEN, $TCS_CHARACTER_SHAKE, _
             $TCS_SCREEN_SHAKE, $TCS_FADE, $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, _
@@ -411,6 +411,8 @@ Func CutsceneEditor_GetTypeName($iType)
             Return "ANIM"
         Case $TCS_ANIM_ONCE
             Return "ANIM_ONCE"
+        Case $TCS_ANIM_FRAME
+            Return "ANIM_FRAME"
         Case $TCS_MOVE_TO
             Return "MOVE_TO"
         Case $TCS_MOVE_REL

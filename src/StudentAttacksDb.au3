@@ -151,7 +151,7 @@ EndFunc
 
 Func StudentAttacks_AccumulateChargeForAll()
     For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
         $g_aStudents[$i][$STUDENT_ATTACK_CHARGE] = Int($g_aStudents[$i][$STUDENT_ATTACK_CHARGE]) + $STUDENT_ATTACK_CHARGE_PER_TURN
     Next
 EndFunc

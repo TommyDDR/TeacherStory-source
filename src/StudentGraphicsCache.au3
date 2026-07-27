@@ -457,7 +457,9 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
         Return
     EndIf
     Local $iFootFrame = 0
-    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
+    ; Acteur d'entree en retard a l'arret (fondu porte / arret au node) : pieds
+    ; figes sur la 1ere frame plutot que d'animer une marche (US #711).
+    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] And Not LateStudent_IsEntranceFeetFrozen($iIndex) Then
         $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
     EndIf
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))

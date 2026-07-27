@@ -790,6 +790,12 @@ Func Mission_AreAllStudentsDefeated()
         Return False
     EndIf
     For $i = 0 To $iTotal - 1
+        ; Un exclu est hors-jeu (le cours peut se finir sans lui) : il compte
+        ; comme battu. Un eleve en retard reste "a venir" et empeche la victoire
+        ; parfaite tant qu'il n'est pas entre (son entree forcee est declenchee
+        ; par LateStudent_OnTurnAdvance quand plus personne n'est ciblable).
+        If Student_IsExcluded($i) Then ContinueLoop
+        If Student_IsLate($i) Then Return False
         If Int($g_aStudents[$i][$STUDENT_HP]) > 0 Then
             Return False
         EndIf

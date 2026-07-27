@@ -170,6 +170,7 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
         State_ProcessAllStudentsTiming("turn_start", $tContext)
         State_ProcessTeacherTiming("turn_start", $tContext)
         Student_ProcessTurnActions()
+        LateStudent_OnTurnAdvance(1)
     Next
 EndFunc
 
@@ -716,6 +717,9 @@ Func Scene_GenerateStudents()
     If Not $bUseMissionStudents Then
         Mission_SyncStudentsFromClass()
     EndIf
+
+    ; Tirage eventuel d'un eleve en retard (US #711), apres le placement.
+    LateStudent_RollAtBuild()
 EndFunc
 
 Func Scene_RepositionExistingStudents()
