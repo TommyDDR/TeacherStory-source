@@ -464,9 +464,22 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
 EndFunc
 
 Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = 8)
-    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
+    Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex)
+    Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+EndFunc
 
+; Bras seuls du haut du sprite (issue #707) : scindes du groupe tete pour que
+; l'eleve debout a l'arrivee puisse flipper la seule tete sans bouger les bras.
+Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = 8)
+    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
+EndFunc
+
+; Groupe tete (tete, yeux, bouche, cheveux) du haut du sprite (issue #707).
+; Dessine tel quel pour le cache ; l'arrivee en classe le redessine sous un
+; miroir horizontal pour faire tourner la tete (cf. Render_DrawStandingStudent).
+Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX - 1, $iDstY)
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID] * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))

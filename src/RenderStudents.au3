@@ -423,13 +423,15 @@ Func Render_DrawDepthSortedClassroom()
         EndIf
         ; Debout a cote de sa chaise (issue #652) : trie sur l'ancre "assise"
         ; (avant le decalage visuel) plutot que la position debout reelle, sinon
-        ; le decalage casse la marge de 1px derriere sa propre table et l'eleve
-        ; se retrouve dessine devant.
+        ; le decalage casse le tri par rapport a sa propre table.
         Local $iDepthAnchorY = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_Y]
+        Local $iDepthOffset = $STUDENT_WALK_DEPTH_OFFSET
         If Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_STANDING Then
             $iDepthAnchorY = $g_aStudentWalkers[$i][$SWALK_STAND_ANCHOR_Y]
+            ; Debout : passe DEVANT sa chaise (ordre chaise -> eleve, issue #707).
+            $iDepthOffset = $STUDENT_WALK_STANDING_DEPTH_OFFSET
         EndIf
-        $aActorDepthY[$iActorCount] = $iDepthAnchorY + $STUDENT_WALK_DEPTH_OFFSET
+        $aActorDepthY[$iActorCount] = $iDepthAnchorY + $iDepthOffset
         $aActorWorldX[$iActorCount] = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_X]
         $aActorStudent[$iActorCount] = $iWalkStudent
         $iActorCount += 1
@@ -496,6 +498,17 @@ EndFunc
 ; bas niveau (Render_DrawStudentLayerToGraphics & co) puis remis a 1.0.
 Global $g_fStudentWalkDrawAlpha = 1.0
 
+; Direction du regard des eleves debout a l'arrivee en classe (issue #707) :
+; True = tete flippee (regard a droite), False = orientation par defaut (gauche).
+; Tous les eleves debout suivent cette meme valeur, changee simultanement par la
+; cinematique (StudentArrival_SetHeadLookRight). Sans effet hors phase d'attente
+; debout (StudentWalk_IsStanding).
+Global $g_bStudentArrivalHeadLookRight = False
+
+Func StudentArrival_SetHeadLookRight($bRight)
+    $g_bStudentArrivalHeadLookRight = $bRight
+EndFunc
+
 ; Attributs de fondu du marcheur en sortie de classe (issue #638) : alpha
 ; global, combinable a l'assombrissement "vaincu" du composite haut. Handle
 ; statique partage, matrice re-ecrite a chaque appel.
@@ -556,6 +569,36 @@ Func Render_DrawWalkingStudent($iIndex)
             $iScrX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + $STUDENT_OMBRE_OFFSET_X) + Int(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH) / 2), _
             $iScrY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP + $STUDENT_OMBRE_OFFSET_Y) + Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), _
             $g_fStudentWalkDrawAlpha)
+
+    ; Attente debout a l'arrivee (issue #707) : le corps (bas + bras) ne bouge
+    ; pas, seule la tete (tete, yeux, bouche, cheveux) pivote, tous les eleves
+    ; ensemble ($g_bStudentArrivalHeadLookRight). Chemin dedie car le flip ne
+    ; porte que sur le groupe tete, mirore autour de son propre centre.
+    If StudentWalk_IsStanding($iIndex) Then
+        Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+
+        Local $iHeadMirrorX = 0
+        If $g_bStudentArrivalHeadLookRight Then
+            ; Miroir autour du centre de la tete (12 px de large, dessinee en $iScrX-1).
+            Local $iHeadCenterX = ($iScrX - 1) + Int(Render_ScaledSize(12) / 2)
+            $iHeadMirrorX = $iHeadCenterX * 2
+            _GDIPlus_GraphicsTranslateTransform($hGraphics, $iHeadMirrorX, 0)
+            _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+        EndIf
+        Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        If $g_bStudentArrivalHeadLookRight Then
+            ; Defait le miroir par son inverse exact (cf. flip de marche, #703).
+            _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+            _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iHeadMirrorX, 0)
+        EndIf
+
+        $g_fStudentWalkDrawAlpha = 1.0
+        If Not $bExitRunner Then
+            Render_DrawStudentBars($iIndex, $iScrX + Render_ScaledSize(6), $iScrY - Render_ScaledSize(5))
+        EndIf
+        Return
+    EndIf
 
     ; Marche vers la droite (issue #583) : sprite complet (bas anime + haut)
     ; mirore horizontalement autour du centre du composite, meme patron que

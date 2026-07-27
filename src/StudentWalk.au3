@@ -43,6 +43,10 @@ Global Const $STUDENT_WALK_ANCHOR_OFF_Y = -50
 ; l'eleve 1 px derriere sa propre table au niveau d'un siege et intercale
 ; les couloirs (rangee + 0.25) entre les deux rangees de tables adjacentes.
 Global Const $STUDENT_WALK_DEPTH_OFFSET = 28
+; Eleve debout a cote de sa chaise a l'arrivee (issue #707) : trie 1 px DEVANT sa
+; propre table (profondeur "ancre siege + 29") pour passer devant la chaise
+; (ordre chaise -> eleve), contrairement au marcheur normal (derriere sa table).
+Global Const $STUDENT_WALK_STANDING_DEPTH_OFFSET = 30
 
 ; Ligne de circulation derriere une rangee : rangee + 0.25.
 Global Const $STUDENT_WALK_CORRIDOR_ROW_OFFSET = 0.25

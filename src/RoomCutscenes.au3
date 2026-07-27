@@ -1287,6 +1287,9 @@ Global Const $SCHOOL_ARRIVAL_STAND_OFFSET_Y = 3
 ; (issue #652). Appelee en synchrone au tout debut de la cinematique
 ; d'arrivee, cachee par le fondu noir initial.
 Func School_ArrivalStandAllStudents()
+    ; Regard par defaut a gauche au debut de l'attente (issue #707) : reset avant
+    ; que la cinematique ne le passe a droite (scooter) ou le laisse (couloir).
+    StudentArrival_SetHeadLookRight(False)
     For $i = 0 To UBound($g_aStudents) - 1
         StudentWalk_StandBeside($i, $SCHOOL_ARRIVAL_STAND_OFFSET_X, $SCHOOL_ARRIVAL_STAND_OFFSET_Y)
     Next
@@ -1297,6 +1300,18 @@ EndFunc
 ; fourchette $STUDENT_SIT_STAGGER_MAX_MS) pour un mouvement plus organique.
 Func School_ArrivalSeatAllStudents($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     StudentSit_EnqueueAll()
+EndFunc
+
+; Regards des eleves debout pendant l'arrivee (issue #707) : au passage du
+; scooter ils regardent a droite (tete flippee), quand James marche dans le
+; couloir ils regardent a gauche (orientation par defaut). Seule la tete pivote
+; (corps fixe), tous en meme temps. Wrappers TCS_CALL (4 args, ignores).
+Func School_ArrivalStudentsLookLeft($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    StudentArrival_SetHeadLookRight(False)
+EndFunc
+
+Func School_ArrivalStudentsLookRight($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    StudentArrival_SetHeadLookRight(True)
 EndFunc
 
 ; Cinematique d'arrivee en classe. Les coords ci-dessous sont volontaires-
@@ -1367,11 +1382,12 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; TCS_CALL AssistVisual_ArrivalBegin arme une timeline geree par
     ; AssistVisual_Update, la cinematique de James n'est jamais mise en pause
     ; (no-op sans assistant).
-    Local $aSteps[37][$TCS_COLS] = [ _
+    Local $aSteps[38][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $FADE_COLOR, 0, 0], _
             [$TCS_CALL, "CourseArrivalBanner_Trigger", 0, 0, 0, 0], _
+            [$TCS_CALL, "School_ArrivalStudentsLookLeft", 0, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_TIE, 0, 0, 1, 0], _
@@ -1417,9 +1433,10 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
         ; WAIT_CALL : on attend en plus la fin du SFX du scooter (timeout de
         ; securite) avant de re-afficher James, pour que le son ne deborde pas sur
         ; la marche dans le couloir.
-        Local $aScooterSteps[5][$TCS_COLS] = [ _
+        Local $aScooterSteps[6][$TCS_COLS] = [ _
                 [$TCS_CAMERA_TRAVEL, $iCameraScooterX, $iCameraScooterY, $iScooterCamTravelMs, 1, 0], _
                 [$TCS_CALL, "JamesScooter_ArrivalBegin", 0, 0, 0, 0], _
+                [$TCS_CALL, "School_ArrivalStudentsLookRight", 0, 0, 0, 0], _
                 [$TCS_WAIT, $iScooterPassMs, 0, 0, 0, 0], _
                 [$TCS_WAIT_CALL, "JamesScooter_IsSfxFinished", 8000, 0, 0, 0], _
                 [$TCS_CALL, "JamesScooter_End", 0, 0, 0, 0] _

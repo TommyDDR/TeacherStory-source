@@ -22,6 +22,12 @@
 ; --- Probabilite d'arriver en scooter (0-100). Lue par School_BuildArrivalCutscene.
 Global Const $JAMES_SCOOTER_ARRIVAL_CHANCE = 50
 
+; SFX du scooter (moteur) + jingle d'arrivee joue par-dessus (issue #707). Le
+; jingle est coupe des que le SFX moteur se termine (JamesScooter_Reset, appele
+; par JamesScooter_End une fois JamesScooter_IsSfxFinished vrai).
+Global Const $JAMES_SCOOTER_SFX = "assets/sounds/sfx/62__SFX_scooter.wav"
+Global Const $JAMES_SCOOTER_ARRIVAL_MUSIC_SFX = "assets/sounds/sfx/48__SFX_music_arrival.wav"
+
 ; --- Reference de la ligne de trajet (point ou k = 0), relative a l'origine de
 ; la salle active (cf. StreetActor_GetLineOrigin) : meme calibrage que le
 ; motard d'ambiance, a retoucher a l'oeil pour que le scooter traverse la
@@ -107,6 +113,9 @@ Global $g_ahJamesScooterSmokeBitmaps[0]
 ; ============================================================================
 
 Func JamesScooter_Reset()
+    ; Coupe le jingle d'arrivee des la fin du passage (issue #707). Idempotent
+    ; (no-op s'il ne joue pas), donc sans effet hors variante scooter.
+    Sound_StopSfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX)
     $g_iJamesScooterState = $JAMES_SCOOTER_STATE_HIDDEN
     $g_fJamesScooterK = $JAMES_SCOOTER_K_SPAWN
     $g_bJamesScooterHideTeacher = False
@@ -144,13 +153,16 @@ Func JamesScooter_ArrivalBegin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $aEmpty[0][4]
     $g_aJamesScooterSmoke = $aEmpty
     JamesScooter_ArmNextSmokeEmit()
-    Sound_PlaySfx("assets/sounds/sfx/62__SFX_scooter.wav")
+    Sound_PlaySfx($JAMES_SCOOTER_SFX)
+    ; Jingle d'arrivee par-dessus le moteur (issue #707), coupe a la fin du SFX
+    ; moteur (JamesScooter_Reset).
+    Sound_PlaySfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX)
 EndFunc
 
 ; Le SFX du scooter est-il termine ? Condition d'un step TCS_WAIT_CALL : la
 ; cinematique attend la fin du son avant de re-afficher James dans le couloir.
 Func JamesScooter_IsSfxFinished()
-    Return Not Sound_IsSfxPlaying("assets/sounds/sfx/62__SFX_scooter.wav")
+    Return Not Sound_IsSfxPlaying($JAMES_SCOOTER_SFX)
 EndFunc
 
 ; Fin du passage : arrete le scooter et re-affiche James (il rejoint la porte
