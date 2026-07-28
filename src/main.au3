@@ -153,6 +153,26 @@ Global Const $STUDENT_MOUTH_EFFRAYE = 8
 ; l'eleve (comme les cheveux / les yeux) et persistees en base (mouth_idle_id).
 Global Const $STUDENT_MOUTH_IDLE_FIRST = 9
 Global Const $STUDENT_MOUTH_IDLE_LAST = 19
+; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
+; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
+; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
+; la pose au repos debout (colonne 0) et n'est jamais adressee.
+Global Const $STUDENT_ARMS_IDLE_STAND = 0
+Global Const $STUDENT_ARMS_WALK_FIRST = 1
+Global Const $STUDENT_ARMS_WALK_FRAME_COUNT = 3
+Global Const $STUDENT_ARMS_RUN_FIRST = 5
+Global Const $STUDENT_ARMS_RUN_FRAME_COUNT = 3
+Global Const $STUDENT_ARMS_CROSSED = 8
+Global Const $STUDENT_ARMS_HOLD_HEAD = 9
+Global Const $STUDENT_ARMS_IDLE_SEATED = 10
+Global Const $STUDENT_ARMS_RAISE_HAND = 11
+Global Const $STUDENT_ARMS_WRITE_FIRST = 12
+Global Const $STUDENT_ARMS_WRITE_FRAME_COUNT = 6
+; Seuils d'ennui qui changent la pose de l'eleve a sa table (US #733) : a partir
+; de 1 il croise les bras, a partir de 4 il se tient la tete -- et sa bouche
+; passe alors a $STUDENT_MOUTH_TRISTE (meme seuil).
+Global Const $STUDENT_BOREDOM_CROSSED_ARMS_MIN = 1
+Global Const $STUDENT_BOREDOM_HOLD_HEAD_MIN = 4
 ; Anim 3 (DRINK_GLASS) etendue de 4 a 7 frames (issue #593 : la 6e frame = gorgee).
 ; Anim 39 (BUY_COFFE) = 4 frames.
 Global $g_aJamesFrameCounts = [ 4, 2, 1, 7, 2, 5, 6, 2, 1, 2, _
@@ -1132,10 +1152,12 @@ Global $g_aStudentCompositeLowerWidth[0]
 Global $g_aStudentCompositeLowerHeight[0]
 Global $g_aStudentCompositeUpperWidth[0]
 Global $g_aStudentCompositeUpperHeight[0]
-; Bouche cuite dans le composite haut de chaque eleve (US #729) : l'expression
-; depend de l'etat de jeu (ennui a zero = sourire), donc le bitmap doit etre
-; refait quand elle change. Cf. Student_EnsureCompositeMouth.
+; Bouche et pose de bras cuites dans le composite haut de chaque eleve (US #729,
+; #733) : elles dependent de l'etat de jeu (ennui a zero = sourire ; assis ou
+; debout = pose de bras), donc le bitmap doit etre refait quand elles changent.
+; Cf. Student_EnsureCompositeUpper.
 Global $g_aStudentCompositeMouth[0]
+Global $g_aStudentCompositeArms[0]
 Global $g_aStudentGlowBitmap[0]
 Global $g_aStudentActiveGlowBitmap[0]
 Global $g_aStudentSelectableGlowBitmap[0]

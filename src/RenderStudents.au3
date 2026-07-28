@@ -967,9 +967,10 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Local $iBarsPacked = 0
     If $iStudentIndex >= 0 Then
         Student_EnsureBarsBitmap($iStudentIndex)
-        ; Bouche liee a l'etat de jeu (US #729) : refaite avant le test de
-        ; fraicheur ci-dessous, qui la voit via $g_iStudentVisualVersion.
-        Student_EnsureCompositeMouth($iStudentIndex)
+        ; Bouche et pose de bras liees a l'etat de jeu (US #729, #733) : refaites
+        ; avant le test de fraicheur ci-dessous, qui les voit via
+        ; $g_iStudentVisualVersion.
+        Student_EnsureCompositeUpper($iStudentIndex)
         $iGlowKind = Render_GetStudentGlowKind($iStudentIndex)
         If $iStudentIndex < UBound($g_aStudentBarsHp) Then
             $iBarsHp = Int($g_aStudentBarsHp[$iStudentIndex])
@@ -1313,9 +1314,10 @@ Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
     Local $hAttributes = 0
 
     ; Eleve dessine hors cache de groupe (marche, arrivee en retard, exclusion) :
-    ; sa bouche liee a l'etat de jeu est rafraichie ici (US #729). No-op quand
-    ; Render_DrawTableGroup l'a deja fait juste avant de recomposer le groupe.
-    Student_EnsureCompositeMouth($iIndex)
+    ; sa bouche et sa pose de bras liees a l'etat de jeu sont rafraichies ici
+    ; (US #729, #733). No-op quand Render_DrawTableGroup l'a deja fait juste
+    ; avant de recomposer le groupe.
+    Student_EnsureCompositeUpper($iIndex)
 
     If $g_fStudentWalkDrawAlpha < 0.995 Then
         ; Fondu de sortie de classe (issue #638), combine au grisage "vaincu".
@@ -1525,7 +1527,9 @@ Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][1], $g_aStudentTintWidths[$iStudent][1], $g_aStudentTintHeights[$iStudent][1], $iX + Render_ScaledOffset(0), $iY + Render_ScaledOffset(9))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][0], $g_aStudentTintWidths[$iStudent][0], $g_aStudentTintHeights[$iStudent][0], $iX + Render_ScaledSize(1), $iY + Render_ScaledSize(15))
 
-    Student_DrawCompositeUpperToGraphics($hGraphics, $iStudent, $iX, $iY, 4)
+    ; Vignette de carte : toujours la pose au repos debout, quel que soit l'etat
+    ; assis/debout de l'eleve en classe.
+    Student_DrawCompositeUpperToGraphics($hGraphics, $iStudent, $iX, $iY, $STUDENT_ARMS_IDLE_STAND)
     ; Inverse du miroir plutot que ResetTransform (#703, cf. Render_DrawStudentWalk) :
     ; preserve un eventuel transform exterieur (shake de scene).
     _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)

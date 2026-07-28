@@ -135,6 +135,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeUpperWidth[0]
     ReDim $g_aStudentCompositeUpperHeight[0]
     ReDim $g_aStudentCompositeMouth[0]
+    ReDim $g_aStudentCompositeArms[0]
     ReDim $g_aStudentGlowBitmap[0]
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
@@ -223,6 +224,7 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentCompositeUpperWidth[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeUpperHeight[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeMouth[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeArms[UBound($g_aStudents)]
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentSelectableGlowBitmap[UBound($g_aStudents)]
@@ -240,6 +242,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
         $g_aStudentCompositeMouth[$i] = Student_GetCurrentMouthId($i)
+        $g_aStudentCompositeArms[$i] = Student_GetCurrentArmsIndex($i)
     Next
 
     If UBound($g_aStudentGlowBitmap) > 0 And $g_aStudentGlowBitmap[0] <> 0 Then
@@ -468,16 +471,48 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
 EndFunc
 
-Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = 8)
+; $iArmsIndex = -1 : pose deduite de l'etat de l'eleve (Student_GetCurrentArmsIndex).
+Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = -1)
     Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex)
     Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
 EndFunc
 
 ; Bras seuls du haut du sprite (issue #707) : scindes du groupe tete pour que
 ; l'eleve debout a l'arrivee puisse flipper la seule tete sans bouger les bras.
-Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = 8)
+Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = -1)
+    If $iArmsIndex < 0 Then
+        $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
+    EndIf
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
+EndFunc
+
+; Colonne de bras a dessiner pour un eleve (US #733) : les poses liees a l'etat
+; de jeu (ennui) ne valent qu'a sa table ; debout / en marche il garde la pose
+; au repos. Point d'extension unique pour les futures poses (main levee,
+; ecriture...).
+Func Student_GetCurrentArmsIndex($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return $STUDENT_ARMS_IDLE_STAND
+    EndIf
+
+    ; Eleve exclu tant qu'il est detache (petit saut en arriere) : compte comme
+    ; assis a sa table -- il croise les bras pendant toute la cinematique.
+    If ExclusionCutscene_IsDeskInterleaveStudent($iIndex) Then
+        Return $STUDENT_ARMS_CROSSED
+    EndIf
+    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
+        Return $STUDENT_ARMS_IDLE_STAND
+    EndIf
+
+    Local $iBoredom = Int($g_aStudents[$iIndex][$STUDENT_BOREDOM])
+    If $iBoredom >= $STUDENT_BOREDOM_HOLD_HEAD_MIN Then
+        Return $STUDENT_ARMS_HOLD_HEAD
+    EndIf
+    If $iBoredom >= $STUDENT_BOREDOM_CROSSED_ARMS_MIN Then
+        Return $STUDENT_ARMS_CROSSED
+    EndIf
+    Return $STUDENT_ARMS_IDLE_SEATED
 EndFunc
 
 ; Groupe tete (tete, yeux, bouche, cheveux) du haut du sprite (issue #707).
@@ -499,25 +534,37 @@ Func Student_GetCurrentMouthId($iIndex)
         Return $STUDENT_MOUTH_IDLE_FIRST
     EndIf
     ; Plus aucun point d'ennui : l'eleve sourit.
-    If Int($g_aStudents[$iIndex][$STUDENT_BOREDOM]) = 0 Then
+    Local $iBoredom = Int($g_aStudents[$iIndex][$STUDENT_BOREDOM])
+    If $iBoredom = 0 Then
         Return $STUDENT_MOUTH_SOURIRE
+    EndIf
+    ; Ennui au plafond (US #733) : meme seuil que la pose "se tient la tete".
+    If $iBoredom >= $STUDENT_BOREDOM_HOLD_HEAD_MIN Then
+        Return $STUDENT_MOUTH_TRISTE
     EndIf
     Return Int($g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID])
 EndFunc
 
-; Refait le seul composite haut quand la bouche de l'eleve a change depuis sa
-; cuisson (meme principe que Student_EnsureBarsBitmap). Le bas du corps et les
-; bitmaps de glow ne dependent pas de la bouche (pixels interieurs, silhouette
-; inchangee) : ils sont laisses en place.
-Func Student_EnsureCompositeMouth($iIndex)
+; Refait le seul composite haut quand la bouche ou la pose de bras de l'eleve a
+; change depuis sa cuisson (meme principe que Student_EnsureBarsBitmap). Le bas
+; du corps est laisse en place : il ne depend d'aucun des deux.
+; Les bitmaps de glow sont derives de la silhouette : un changement de bouche ne
+; touche que des pixels interieurs et les laisse valides, un changement de pose
+; de bras les perime -> ils sont refaits dans ce seul cas (US #733). Rare (un
+; franchissement de seuil d'ennui, une assise / une levee), donc pas un cout par
+; frame malgre la convolution.
+Func Student_EnsureCompositeUpper($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentCompositeUpper) Then
         Return
     EndIf
 
     Local $iMouthId = Student_GetCurrentMouthId($iIndex)
-    If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId Then
+    Local $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
+    If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
+            And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex Then
         Return
     EndIf
+    Local $bArmsChanged = ($g_aStudentCompositeUpper[$iIndex] = 0 Or $g_aStudentCompositeArms[$iIndex] <> $iArmsIndex)
 
     Local $hBitmap = Student_CreateCompositeUpperBitmap($iIndex)
     If $hBitmap = 0 Then
@@ -531,9 +578,45 @@ Func Student_EnsureCompositeMouth($iIndex)
     $g_aStudentCompositeUpperWidth[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
     $g_aStudentCompositeUpperHeight[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
     $g_aStudentCompositeMouth[$iIndex] = $iMouthId
+    $g_aStudentCompositeArms[$iIndex] = $iArmsIndex
+
+    ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
+    ; perimes, on les recuit sur la nouvelle pose (cf. en-tete).
+    If $bArmsChanged Then
+        Student_RebuildGlowBitmaps($iIndex)
+    EndIf
+
     ; L'adresse du bitmap change : les composites de groupe de table qui le
     ; referencent doivent etre invalides (cf. Render_DrawTableGroup).
     Render_BumpStudentVisualVersion()
+EndFunc
+
+; Recuit les 3 contours de glow d'un eleve depuis ses composites courants. A
+; appeler apres tout changement de silhouette (pose de bras, US #733). Les
+; dimensions ne bougent pas (padding fixe) : les globales $g_iStudent*BitmapW/H
+; restent valides.
+Func Student_RebuildGlowBitmaps($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
+        Return
+    EndIf
+
+    Local $hHover = Student_CreateGlowBitmap($iIndex)
+    If $hHover <> 0 Then
+        If $g_aStudentGlowBitmap[$iIndex] <> 0 Then _GDIPlus_BitmapDispose($g_aStudentGlowBitmap[$iIndex])
+        $g_aStudentGlowBitmap[$iIndex] = $hHover
+    EndIf
+
+    Local $hActive = Student_CreateActiveGlowBitmap($iIndex)
+    If $hActive <> 0 Then
+        If $g_aStudentActiveGlowBitmap[$iIndex] <> 0 Then _GDIPlus_BitmapDispose($g_aStudentActiveGlowBitmap[$iIndex])
+        $g_aStudentActiveGlowBitmap[$iIndex] = $hActive
+    EndIf
+
+    Local $hSelectable = Student_CreateSelectableGlowBitmap($iIndex)
+    If $hSelectable <> 0 Then
+        If $g_aStudentSelectableGlowBitmap[$iIndex] <> 0 Then _GDIPlus_BitmapDispose($g_aStudentSelectableGlowBitmap[$iIndex])
+        $g_aStudentSelectableGlowBitmap[$iIndex] = $hSelectable
+    EndIf
 EndFunc
 
 Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSpriteWidth, ByRef $iSpriteHeight, ByRef $iDrawSpriteWidth, ByRef $iDrawSpriteHeight, ByRef $iStepWidth, ByRef $iPadLeft, ByRef $iPadRight, ByRef $iStateWidth, ByRef $iTotalWidth)
