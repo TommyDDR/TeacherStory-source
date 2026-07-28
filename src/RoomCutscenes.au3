@@ -197,28 +197,41 @@ EndFunc
 ; Demarre la cutscene REST sur la scene donnee, vers le node de canape donne.
 ; Comportement identique entre staff_room et home : marche jusqu'au canape,
 ; effet (heal HP, eventuellement arret maladie), face avant, anim RELAX
-; persistante grace au flag prof_resting.
+; pendant le repos, puis descente du canape vers le node REST_EXIT.
+; Deroule : James s'installe (RELAX) et se repose toute la duree du repos
+; ($TEACHER_REST_DURATION_MS) via un TCS_WAIT, prof_resting arme pendant ce
+; laps (pose RELAX + pas de drain de vie au HUD). A la fin du repos il DESCEND
+; du canape : on desarme prof_resting AVANT de repartir, sinon
+; Teacher_StopSpecialAnimation (appele par Room_OnRestEnd) reforcerait RELAX
+; puisque prof_resting serait encore arme, et James commenterait assis. Il
+; marche jusqu'a REST_EXIT ($iArg3 = exit_node), donc c'est seulement une fois
+; descendu et debout que Room_OnRestEnd enchaine la transition pyjama et son
+; TCS_SAY de fin de journee (prononce debout, hors du canape).
 Func Room_BuildRestCutscene($iSceneType = 0, $iCouchNode = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[6][$TCS_COLS] = [ _
+    Local $aSteps[9][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iCouchNode, 0, 0, 0], _
             [$TCS_CALL, "Room_RestEffect", 0, 0, 0, 0], _
             [$TCS_FACE, 0, 1, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_RELAX, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "prof_resting", 1, 0, 0, 0], _
+            [$TCS_WAIT, $TEACHER_REST_DURATION_MS, 0, 0, 0, 0], _
+            [$TCS_SET_FLAG, "prof_resting", 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iArg3, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
 EndFunc
 
-Func Room_StartRestCutscene($iSceneType, $iCouchNode)
-    Local $aSteps = Room_BuildRestCutscene($iSceneType, $iCouchNode)
+Func Room_StartRestCutscene($iSceneType, $iCouchNode, $iExitNode)
+    Local $aSteps = Room_BuildRestCutscene($iSceneType, $iCouchNode, $iExitNode)
     TeacherCutscene_Start($aSteps, "Room_OnRestEnd")
 EndFunc
 
 Func Room_OnRestEnd()
-    ; Termine le mode "special anim" : prof_resting = True via SET_FLAG ;
-    ; Teacher_StopSpecialAnimation reset l'anim a RELAX puisque prof_resting
-    ; est arme.
+    ; Termine le mode "special anim". James a deja quitte le canape (marche
+    ; jusqu'a REST_EXIT) et prof_resting a ete desarme en fin de cinematique de
+    ; repos, donc il reste debout (Teacher_StopSpecialAnimation ne reforce plus
+    ; RELAX).
     Teacher_StopSpecialAnimation()
     ; Chez soi : une fois l'action terminee, James "passe en pyjama" via une breve
     ; transition (anim RAMASSE + nuage de fumee) qui arme home_pyjama a la fin de
@@ -378,10 +391,18 @@ Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iAr
     Local $iSayMs = 0
     If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
 
+    ; James se met face camera pour la replique, mais CONSERVE son orientation
+    ; gauche/droite courante (flip_x) : il vient d'arriver a l'issue de l'action
+    ; (ex. descente du canape vers REST_EXIT, tourne a gauche) et un flip_x force
+    ; a 0 le ferait pivoter brusquement a droite. On propage ce flip au FACE (SAY)
+    ; ET au RAMASSE (transformation pyjama), sinon il repivoterait a droite lors du
+    ; passage en pyjama.
+    Local $iKeepFlipX = ($g_tScene[$SCENE_PROF_FLIP_X]) ? 1 : 0
+
     Local $aSteps[6][$TCS_COLS] = [ _
-            [$TCS_FACE, 0, 0, 0, 0, 0], _
+            [$TCS_FACE, 0, $iKeepFlipX, 0, 0, 0], _
             [$TCS_SAY, $sLine, $iSayMs, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, 0], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, $iKeepFlipX], _
             [$TCS_CALL, "Home_SpawnPyjamaSmoke", 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _

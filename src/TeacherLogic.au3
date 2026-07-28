@@ -745,7 +745,7 @@ EndFunc
 
 ; Demarre la cutscene REST pour la scene+node donnes apres les checks et le
 ; setup d'etat communs (special anim, turns restants, reset des flags REST).
-Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
+Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode, $iExitNode)
     If Teacher_HasSpecialAnimation() Then
         Return False
     EndIf
@@ -760,7 +760,7 @@ Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
     $g_hTeacherSpecialAnimTimer = TimerInit()
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
-    Room_StartRestCutscene($iSceneType, $iCouchNode)
+    Room_StartRestCutscene($iSceneType, $iCouchNode, $iExitNode)
     ; Son de validation d'action d'inter-cours (issue #603) : couvre le clic sur le
     ; canape et le skill off-class offclass_rest.
     Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
@@ -773,7 +773,7 @@ EndFunc
 Func Teacher_StartRestAction()
     Local $iSceneType, $iCouchNode, $iExitNode
     If Not Teacher_ResolveCurrentRestContext($iSceneType, $iCouchNode, $iExitNode) Then Return False
-    Return Teacher_StartRoomRestAction($iSceneType, $iCouchNode)
+    Return Teacher_StartRoomRestAction($iSceneType, $iCouchNode, $iExitNode)
 EndFunc
 
 ; Skill "Se mettre en arret-maladie" (offclass_sick_leave, salle des profs et
