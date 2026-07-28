@@ -1527,6 +1527,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
 #include "PopupAnim.au3"
+#include "HitTest.au3"
 #include "RenderOutGameUi.au3"
 #include "RenderOutGameUiTimeline.au3"
 #include "RenderOutGameUiPopups.au3"
@@ -3492,53 +3493,30 @@ Func Render_GetSelectedWorldGlowAsset($iAsset)
     Return $g_aSelectedWorldGlowAssets[$iAsset]
 EndFunc
 
-Func Render_IsMouseOverWorldAsset($iAsset, $iWorldX, $iWorldY)
-    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
-        Return False
-    EndIf
+; Render_IsMouseOverWorldAsset (test rectangle legacy) supprime (issue #721) :
+; plus aucun appelant apres l'unification du hit-test. Utiliser desormais
+; HitTest_PointInWorldAssetRect (rect) ou HitTest_PointOnWorldAsset (pixel-perfect).
 
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
-    Return ($g_tEngine[$ENGINE_MOUSE_X] >= $iScreenX And $g_tEngine[$ENGINE_MOUSE_X] <= $iScreenX + $iWidth And _
-            $g_tEngine[$ENGINE_MOUSE_Y] >= $iScreenY And $g_tEngine[$ENGINE_MOUSE_Y] <= $iScreenY + $iHeight)
-EndFunc
+; --- Adaptateur projet vers le coeur generique HitTest.au3 (issue #721) ---
+; Ces fonctions rassemblent les globals du jeu ($g_aAssets, echelle monde,
+; transformee monde->ecran) puis delèguent le test proprement dit a
+; HitTest.au3. Le coeur reste portable ; toute la connaissance du projet
+; vit ici. Les anciens noms Render_* sont conserves : aucun site appelant
+; ne change (comportement identique).
 
 Func Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $iPointX, $iPointY)
     If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
         Return False
     EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iWorldY)
     Local $iAssetWidth = Render_GetAssetWidth($iAsset)
     Local $iAssetHeight = Render_GetAssetHeight($iAsset)
     If $iAssetWidth < 1 Or $iAssetHeight < 1 Then
         Return False
     EndIf
-
-    Local $iDrawWidth = Render_ScaledSize($iAssetWidth)
-    Local $iDrawHeight = Render_ScaledSize($iAssetHeight)
-    If $iPointX < $iScreenX Or $iPointX >= $iScreenX + $iDrawWidth Or $iPointY < $iScreenY Or $iPointY >= $iScreenY + $iDrawHeight Then
-        Return False
-    EndIf
-
-    Local $iLocalX = Int(($iPointX - $iScreenX) / $WORLD_RENDER_SCALE)
-    Local $iLocalY = Int(($iPointY - $iScreenY) / $WORLD_RENDER_SCALE)
-    If $iLocalX < 0 Or $iLocalX >= $iAssetWidth Or $iLocalY < 0 Or $iLocalY >= $iAssetHeight Then
-        Return False
-    EndIf
-
-    Local $tPixelData = _GDIPlus_BitmapLockBits($g_aAssets[$iAsset], $iLocalX, $iLocalY, 1, 1, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
-    If @error Or Not IsDllStruct($tPixelData) Then
-        Return True
-    EndIf
-
-    Local $tPixel = DllStructCreate("byte[4]", DllStructGetData($tPixelData, "Scan0"))
-    Local $iAlpha = DllStructGetData($tPixel, 1, 4)
-    _GDIPlus_BitmapUnlockBits($g_aAssets[$iAsset], $tPixelData)
-    Return ($iAlpha > 0)
+    Return HitTest_PointOnBitmapOpaque($g_aAssets[$iAsset], _
+            Render_WorldToScreenX($iWorldX), Render_WorldToScreenY($iWorldY), _
+            Render_ScaledSize($iAssetWidth), Render_ScaledSize($iAssetHeight), _
+            0, 0, $iAssetWidth, $iAssetHeight, $WORLD_RENDER_SCALE, $iPointX, $iPointY)
 EndFunc
 
 Func Render_IsPointOverTeacherOpaque($iPointX, $iPointY)
@@ -3559,34 +3537,88 @@ Func Render_IsPointOverTeacherOpaque($iPointX, $iPointY)
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
     Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
     Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
-    Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
-    Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
-    If $iPointX < $iDstX Or $iPointX >= $iDstX + $iDstWidth Or $iPointY < $iDstY Or $iPointY >= $iDstY + $iDstHeight Then
-        Return False
-    EndIf
 
-    Local $iLocalX = Int(($iPointX - $iDstX) / $WORLD_RENDER_SCALE)
-    Local $iLocalY = Int(($iPointY - $iDstY) / $WORLD_RENDER_SCALE)
-    If $iLocalX < 0 Or $iLocalX >= $JAMES_FRAME_WIDTH Or $iLocalY < 0 Or $iLocalY >= $JAMES_FRAME_HEIGHT Then
-        Return False
-    EndIf
-
+    ; James se retourne via un bitmap pre-miroir ($g_hJamesFlip) : on teste
+    ; l'image reellement dessinee, sans miroir de colonne ($bFlip = False).
     Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
     If $g_tScene[$SCENE_PROF_FLIP_X] And $g_hJamesFlip <> 0 Then
         $hTeacherImage = $g_hJamesFlip
     EndIf
 
-    Local $iSrcX = ($iFrame * $JAMES_FRAME_WIDTH) + $iLocalX
-    Local $iSrcY = ($g_tScene[$SCENE_PROF_ANIM] * $JAMES_FRAME_HEIGHT) + $iLocalY
-    Local $tPixelData = _GDIPlus_BitmapLockBits($hTeacherImage, $iSrcX, $iSrcY, 1, 1, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
-    If @error Or Not IsDllStruct($tPixelData) Then
-        Return True
-    EndIf
+    Return HitTest_PointOnBitmapOpaque($hTeacherImage, $iDstX, $iDstY, _
+            Render_ScaledSize($JAMES_FRAME_WIDTH), Render_ScaledSize($JAMES_FRAME_HEIGHT), _
+            $iFrame * $JAMES_FRAME_WIDTH, $g_tScene[$SCENE_PROF_ANIM] * $JAMES_FRAME_HEIGHT, _
+            $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $WORLD_RENDER_SCALE, $iPointX, $iPointY)
+EndFunc
 
-    Local $tPixel = DllStructCreate("byte[4]", DllStructGetData($tPixelData, "Scan0"))
-    Local $iAlpha = DllStructGetData($tPixel, 1, 4)
-    _GDIPlus_BitmapUnlockBits($hTeacherImage, $tPixelData)
-    Return ($iAlpha > 0)
+; API publique projet du module (issue #721). Noms "World" = coordonnees
+; monde du jeu ; deleguent au coeur generique. Servent aux builders de
+; candidats et aux sites migres.
+
+; Alpha (pixel-perfect) sur un asset de decor dessine au monde.
+Func HitTest_PointOnWorldAsset($iAsset, $iWorldX, $iWorldY, $iPointX, $iPointY)
+    Return Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $iPointX, $iPointY)
+EndFunc
+
+; Idem, avec miroir horizontal optionnel pour un sprite retourne SANS
+; bitmap pre-miroir (la colonne locale est lue en w-1-localX). Si l'asset
+; est deja un vrai bitmap miroir, passer $bFlip = False et l'asset miroir.
+Func HitTest_PointOnWorldAssetFlip($iAsset, $iWorldX, $iWorldY, $iPointX, $iPointY, $bFlip = False)
+    If Not $bFlip Then
+        Return Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $iPointX, $iPointY)
+    EndIf
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+    Local $iAssetWidth = Render_GetAssetWidth($iAsset)
+    Local $iAssetHeight = Render_GetAssetHeight($iAsset)
+    If $iAssetWidth < 1 Or $iAssetHeight < 1 Then
+        Return False
+    EndIf
+    Return HitTest_PointOnBitmapOpaque($g_aAssets[$iAsset], _
+            Render_WorldToScreenX($iWorldX), Render_WorldToScreenY($iWorldY), _
+            Render_ScaledSize($iAssetWidth), Render_ScaledSize($iAssetHeight), _
+            0, 0, $iAssetWidth, $iAssetHeight, $WORLD_RENDER_SCALE, $iPointX, $iPointY, True)
+EndFunc
+
+; Rect (boite du sprite) sur un asset de decor dessine au monde.
+Func HitTest_PointInWorldAssetRect($iAsset, $iWorldX, $iWorldY, $iPointX, $iPointY)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
+        Return False
+    EndIf
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Return HitTest_PointInRect($iPointX, $iPointY, $iScreenX, $iScreenY, _
+            $iScreenX + Render_ScaledSize(Render_GetAssetWidth($iAsset)), _
+            $iScreenY + Render_ScaledSize(Render_GetAssetHeight($iAsset)))
+EndFunc
+
+; Rect exprime en coordonnees monde (coin haut-gauche -> bas-droit), pour
+; les elements sans asset propre (ex. interrupteur inclus dans le mur).
+Func HitTest_PointInWorldRect($iWorldX1, $iWorldY1, $iWorldX2, $iWorldY2, $iPointX, $iPointY)
+    Return HitTest_PointInRect($iPointX, $iPointY, _
+            Render_WorldToScreenX($iWorldX1), Render_WorldToScreenY($iWorldY1), _
+            Render_WorldToScreenX($iWorldX2), Render_WorldToScreenY($iWorldY2))
+EndFunc
+
+; Bounds ecran (alias explicites vers les helpers RenderWorld existants).
+Func HitTest_WorldAssetBounds($iAsset, $iWorldX, $iWorldY, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
+    Render_GetWorldAssetScreenBoundsAt($iAsset, $iWorldX, $iWorldY, $iLeft, $iTop, $iRight, $iBottom)
+EndFunc
+
+Func HitTest_WorldRectBounds($iWorldX1, $iWorldY1, $iWorldX2, $iWorldY2, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
+    Render_GetWorldRectScreenBounds($iWorldX1, $iWorldY1, $iWorldX2, $iWorldY2, $iLeft, $iTop, $iRight, $iBottom)
+EndFunc
+
+; Testeur reutilisable pour HitTest_ResolveTopmost : test alpha pixel-perfect
+; sur l'asset range dans les colonnes utilisateur du candidat (issue #721).
+;   [$HT_COL_USER0] asset, [$HT_COL_USER0+1] worldX, [$HT_COL_USER0+2] worldY.
+; Les candidats purement rectangulaires n'ont pas besoin de testeur : leur
+; boite englobante (pre-filtre du resolveur) suffit -> colonne testeur vide.
+Func HitTest_TesterWorldAssetOpaque($iMouseX, $iMouseY, $aCandidates, $iIndex)
+    Return Render_IsPointOverWorldAssetOpaque($aCandidates[$iIndex][$HT_COL_USER0], _
+            $aCandidates[$iIndex][$HT_COL_USER0 + 1], $aCandidates[$iIndex][$HT_COL_USER0 + 2], _
+            $iMouseX, $iMouseY)
 EndFunc
 
 Func Render_DisposeFadedGlowCache()
@@ -4368,12 +4400,13 @@ Func Input_HandleMouse()
         If $bHoverDirty Then
             If $bMouseInGameView Then
                 Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                ; Occlusion unifiee (issue #721) : on resout l'objet du dessus AVANT
+                ; toute lecture (survol d'action, nom de decor, popups) pour que
+                ; tous partagent le meme resultat. Le resolveur gere lui-meme la
+                ; priorite "objet devant" -> plus de garde ad-hoc.
+                If Scene_IsStaffRoom() Then Scene_UpdateStaffRoomHover()
+                If Scene_IsHome() Then Scene_UpdateHomeHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 $g_iRestRoomHoveredActionSkillId = Scene_GetHoveredRestRoomActionSkillId($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-                ; Un objet de decor devant (ex. casier jaune sur le canape) prime :
-                ; on n'affiche pas aussi la popup d'action repos (issue #719).
-                If $g_iRestRoomHoveredActionSkillId >= 0 And Scene_IsDecorNameObjectHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
-                    $g_iRestRoomHoveredActionSkillId = -1
-                EndIf
                 ; Survol d'un tableau "valeur" en home (issue #431). Supprime quand
                 ; l'overlay tableau (clic) est ouvert : il prend toute la zone de jeu.
                 If ValeurTableau_IsOpen() Then
@@ -4394,8 +4427,11 @@ Func Input_HandleMouse()
                 Else
                     $g_sClassDecorHoverName = ""
                 EndIf
+                ; Nom de decor de la chambre : depuis le resolveur unifie (cache
+                ; deja rafraichi en tete du bloc). Le cadre "valeur" garde sa
+                ; priorite (nom supprime si un cadre est survole).
                 If Scene_IsHome() And $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE Then
-                    $g_sHomeDecorHoverName = Scene_GetHomeDecorHoverName($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                    $g_sHomeDecorHoverName = Scene_GetHomeDecorHoverNameResolved()
                 Else
                     $g_sHomeDecorHoverName = ""
                 EndIf
@@ -5096,6 +5132,9 @@ Func Render_DrawScene()
     EndIf
 
     Perf_Begin($PERF_SECTION_CLASSROOM)
+    ; Resolution d'occlusion unique par frame (issue #721) : glows et popups en
+    ; aval lisent le cache $g_iStaffRoomHoverKind au lieu de recalculer chacun.
+    Scene_UpdateStaffRoomHover()
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
     Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Peggy triee contre James (issue #688) : si James est devant elle, elle passe

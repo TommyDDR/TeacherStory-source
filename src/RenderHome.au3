@@ -1,3 +1,28 @@
+; =====================================================================
+;  Resolveur d'occlusion UNIFIE de la chambre / rest room (issue #721)
+;  ------------------------------------------------------------------
+;  Meme principe qu'en salle des profs : une liste de candidats ordonnee
+;  arriere->avant (ordre de dessin reel : statique, glows, groupe mur SdB)
+;  et HitTest_ResolveTopmost pour l'objet du dessus. Ici survol du nom de
+;  decor et dispatch du clic partagent ce resultat -> hover et clic
+;  coherents, plus de garde ad-hoc "objet devant" sur le canape.
+;  Les cadres "valeur" (mur, priorite propre) et le survol d'action HUD
+;  (skill repos/copies/partage) restent sur leur chemin existant.
+;  Declarations en tete (visibles du hover block main.au3) ; fonctions en
+;  fin de fichier.
+; =====================================================================
+Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER
+Global Const $HOME_CAND_ASSET = $HT_COL_USER0
+Global Const $HOME_CAND_WX = $HT_COL_USER0 + 1
+Global Const $HOME_CAND_WY = $HT_COL_USER0 + 2
+Global Const $HOME_CAND_DECOR_IDX = $HT_COL_USER0 + 3
+Global Const $HOME_CAND_COLS = $HT_COL_USER0 + 4
+
+; Cache de survol : mis a jour une fois par frame (Scene_UpdateHomeHover),
+; dans le hover block. -1 = rien sous le curseur.
+Global $g_iHomeHoverKind = -1
+Global $g_iHomeHoverDecorIndex = -1
+
 Func Render_DrawHomeInteractiveGlows($hGraphics)
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
@@ -404,4 +429,123 @@ Func Scene_HandleHomeDecorClick($iMouseX, $iMouseY)
     EndIf
     Local $aItems = Scene_BuildHomeDecorItems()
     Return Room_StartDecorSay($aItems[$iIndex][$HOME_DECOR_DESC_KEY])
+EndFunc
+
+; =====================================================================
+;  Resolveur d'occlusion UNIFIE de la chambre (issue #721) - fonctions
+;  Ordre de dessin reel (arriere->avant) : cadres valeur (mur, exclus, gere
+;  a part) < table de chevet < lit < CANAPE < table basse < ORDINATEUR <
+;  copies (bureau) < WC < lavabo < baignoire. Le groupe mur SdB (bureau +
+;  sanitaires) est dessine apres les glows (canape/table/ordi), donc devant.
+; =====================================================================
+
+; Ajoute un candidat (calcule sa boite englobante ecran = pre-filtre).
+Func __HomeAddHitCand(ByRef $aCand, ByRef $iRow, $iKind, $iAsset, $iWorldX, $iWorldY, $bOpaque, $iDecorIndex = -1)
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    Render_GetWorldAssetScreenBoundsAt($iAsset, $iWorldX, $iWorldY, $iLeft, $iTop, $iRight, $iBottom)
+    $aCand[$iRow][$HT_COL_TESTER] = $bOpaque ? "HitTest_TesterWorldAssetOpaque" : ""
+    $aCand[$iRow][$HT_COL_L] = $iLeft
+    $aCand[$iRow][$HT_COL_T] = $iTop
+    $aCand[$iRow][$HT_COL_R] = $iRight
+    $aCand[$iRow][$HT_COL_B] = $iBottom
+    $aCand[$iRow][$HT_COL_ID] = $iKind
+    $aCand[$iRow][$HOME_CAND_ASSET] = $iAsset
+    $aCand[$iRow][$HOME_CAND_WX] = $iWorldX
+    $aCand[$iRow][$HOME_CAND_WY] = $iWorldY
+    $aCand[$iRow][$HOME_CAND_DECOR_IDX] = $iDecorIndex
+    $iRow += 1
+EndFunc
+
+Func __HomeAddDecorCand(ByRef $aCand, ByRef $iRow, $aItems, $iDecorIndex)
+    __HomeAddHitCand($aCand, $iRow, $HOME_HIT_DECOR, $aItems[$iDecorIndex][$HOME_DECOR_ASSET], _
+            $aItems[$iDecorIndex][$HOME_DECOR_WX], $aItems[$iDecorIndex][$HOME_DECOR_WY], True, $iDecorIndex)
+EndFunc
+
+; Construit la liste des candidats interactifs de la chambre, arriere->avant.
+Func Scene_BuildHomeHitCandidates()
+    Local $aItems = Scene_BuildHomeDecorItems()
+    Local $aCand[9][$HOME_CAND_COLS]
+    Local $iRow = 0
+
+    __HomeAddDecorCand($aCand, $iRow, $aItems, 2) ; table de chevet
+    __HomeAddDecorCand($aCand, $iRow, $aItems, 1) ; lit
+    __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COUCH, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, True) ; canape (repos)
+    __HomeAddDecorCand($aCand, $iRow, $aItems, 0) ; table basse (devant le canape)
+    __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COMPUTER, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, False) ; ordinateur (partage)
+    ; Copies : seulement pendant une mission active (indispo dans le hub
+    ; post-mission). Pixel-perfect sur le bureau reellement dessine (95,55) : la
+    ; boite englobante rectangulaire debordait a gauche du bureau visible et
+    ; declenchait la popup dans le vide (issue #721).
+    If Mission_HasActive() Then
+        __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COPIES, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55, True)
+    EndIf
+    __HomeAddDecorCand($aCand, $iRow, $aItems, 3) ; WC (groupe mur SdB, devant)
+    __HomeAddDecorCand($aCand, $iRow, $aItems, 4) ; lavabo
+    __HomeAddDecorCand($aCand, $iRow, $aItems, 5) ; baignoire
+
+    ; La liste peut avoir une ligne de moins (copies absentes) : renvoyer le
+    ; sous-tableau reellement rempli pour ne pas laisser une ligne vide (asset 0)
+    ; que le resolveur interpreterait comme un candidat sans boite.
+    If $iRow < UBound($aCand, 1) Then
+        ReDim $aCand[$iRow][$HOME_CAND_COLS]
+    EndIf
+    Return $aCand
+EndFunc
+
+; Resout l'objet interactif du dessus. Renvoie via ByRef le type ($HOME_HIT_*,
+; -1 si rien) et, pour un objet de decor, son index dans Scene_BuildHomeDecorItems.
+Func Scene_ResolveHomeHit($iMouseX, $iMouseY, ByRef $iKind, ByRef $iDecorIndex)
+    $iKind = -1
+    $iDecorIndex = -1
+    If Not Scene_IsHome() Then
+        Return
+    EndIf
+    Local $aCand = Scene_BuildHomeHitCandidates()
+    Local $iTop = HitTest_ResolveTopmost($aCand, $iMouseX, $iMouseY)
+    If $iTop < 0 Then
+        Return
+    EndIf
+    $iKind = $aCand[$iTop][$HT_COL_ID]
+    $iDecorIndex = $aCand[$iTop][$HOME_CAND_DECOR_IDX]
+EndFunc
+
+; Rafraichit le cache de survol de la chambre (une resolution par frame).
+Func Scene_UpdateHomeHover($iMouseX, $iMouseY)
+    Scene_ResolveHomeHit($iMouseX, $iMouseY, $g_iHomeHoverKind, $g_iHomeHoverDecorIndex)
+EndFunc
+
+; Nom (cle L10n) de l'objet de decor du dessus, ou "" si l'objet du dessus
+; n'est pas un decor (canape/ordi/copies) ou rien. Consomme le cache.
+Func Scene_GetHomeDecorHoverNameResolved()
+    If $g_iHomeHoverKind <> $HOME_HIT_DECOR Or $g_iHomeHoverDecorIndex < 0 Then
+        Return ""
+    EndIf
+    Local $aItems = Scene_BuildHomeDecorItems()
+    Return $aItems[$g_iHomeHoverDecorIndex][$HOME_DECOR_NAME_KEY]
+EndFunc
+
+; Dispatch du clic en chambre par l'objet du dessus (issue #721) : remplace la
+; cascade de handlers + le gate ad-hoc "decor devant" du canape.
+Func Scene_HandleHomeClick($iMouseX, $iMouseY)
+    If Not Scene_IsHome() Then
+        Return False
+    EndIf
+    Local $iKind = -1, $iDecorIndex = -1
+    Scene_ResolveHomeHit($iMouseX, $iMouseY, $iKind, $iDecorIndex)
+
+    Switch $iKind
+        Case $HOME_HIT_COUCH
+            Return Teacher_StartRestAction()
+        Case $HOME_HIT_COPIES
+            Return Teacher_StartCorrectCopiesAction()
+        Case $HOME_HIT_COMPUTER
+            Return Teacher_StartShareExperienceAction()
+        Case $HOME_HIT_DECOR
+            If $iDecorIndex < 0 Then
+                Return False
+            EndIf
+            Local $aItems = Scene_BuildHomeDecorItems()
+            Return Room_StartDecorSay($aItems[$iDecorIndex][$HOME_DECOR_DESC_KEY])
+    EndSwitch
+    Return False
 EndFunc

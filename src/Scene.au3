@@ -990,55 +990,17 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    If Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY) Then
+    If Scene_HandleStaffRoomClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
-    If Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
+    ; Cadres "valeur" du mur : priorite propre (verifies avant le decor/actions).
     If Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
-    If Scene_HandleHomeDecorClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleStaffRoomCoffeeClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleStaffRoomEinsteinClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleStaffRoomPeggyClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleStaffRoomEddyClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleStaffRoomDecorClick($iMouseX, $iMouseY) Then
+    ; Chambre : dispatch unifie par l'objet du dessus (issue #721).
+    If Scene_HandleHomeClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
@@ -1046,39 +1008,13 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    ; Fenetre de rue : priorite propre, avant le decor (comme au survol).
     If Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
-    If Scene_HandleSkullyClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleBonaparteClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleVideoprojecteurClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleAquariumClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleArmoireDoubleClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleHamsterClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleInterrupteurClick($iMouseX, $iMouseY) Then
-        Return True
-    EndIf
-
-    If Scene_HandleGlobeClick($iMouseX, $iMouseY) Then
+    ; Decor de classe : dispatch unifie par l'objet du dessus (issue #721).
+    If Scene_HandleClassDecorClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
@@ -1091,20 +1027,42 @@ EndFunc
 ; le mapping passe par la main off-class reelle, donc une action indisponible
 ; (ex. correction dans le hub post-mission) ne renvoie aucun skill.
 Func Scene_GetHoveredRestRoomActionSkillId($iMouseX, $iMouseY)
-    If Not Scene_IsRestRoom() Then
-        Return -1
+    ; Occlusion unifiee (issue #721) : l'objet d'action sous le curseur vient du
+    ; resolveur de la scene (cache rafraichi en tete du hover block), pas de
+    ; hitbox bbox independantes. Une action n'est retenue que si elle est l'objet
+    ; du DESSUS (un decor devant, ou une zone transparente de la boite du bureau,
+    ; ne declenche plus la popup). Le mapping passe par la main off-class reelle :
+    ; une action indisponible (correction en hub post-mission) est deja absente
+    ; des candidats (cf. Scene_BuildHomeHitCandidates), donc aucun skill renvoye.
+    Local $iKind = -1
+    If Scene_IsStaffRoom() Then
+        Switch $g_iStaffRoomHoverKind
+            Case $SR_HIT_COUCH
+                $iKind = 0
+            Case $SR_HIT_COPIES
+                $iKind = 1
+            Case $SR_HIT_COMPUTER
+                $iKind = 2
+        EndSwitch
+    ElseIf Scene_IsHome() Then
+        Switch $g_iHomeHoverKind
+            Case $HOME_HIT_COUCH
+                $iKind = 0
+            Case $HOME_HIT_COPIES
+                $iKind = 1
+            Case $HOME_HIT_COMPUTER
+                $iKind = 2
+        EndSwitch
     EndIf
 
-    If Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY) Or Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY) Then
-        Return Skills_GetOffClassSkillIdByLogicKey("offclass_rest")
-    EndIf
-    If Scene_IsStaffRoomCorrectCopiesHovered($iMouseX, $iMouseY) Or Scene_IsHomeCorrectCopiesHovered($iMouseX, $iMouseY) Then
-        Return Skills_GetOffClassSkillIdByLogicKey("offclass_correct_copies")
-    EndIf
-    If Scene_IsStaffRoomShareExperienceHovered($iMouseX, $iMouseY) Or Scene_IsHomeShareExperienceHovered($iMouseX, $iMouseY) Then
-        Return Skills_GetOffClassSkillIdByLogicKey("offclass_share_experience")
-    EndIf
-
+    Switch $iKind
+        Case 0
+            Return Skills_GetOffClassSkillIdByLogicKey("offclass_rest")
+        Case 1
+            Return Skills_GetOffClassSkillIdByLogicKey("offclass_correct_copies")
+        Case 2
+            Return Skills_GetOffClassSkillIdByLogicKey("offclass_share_experience")
+    EndSwitch
     Return -1
 EndFunc
 
@@ -1248,32 +1206,8 @@ Func Scene_IsPointInsideBonaparte($iMouseX, $iMouseY)
     Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
 EndFunc
 
-Func Scene_HandleVideoprojecteurClick($iMouseX, $iMouseY)
-    Local $iLeft = 0
-    Local $iTop = 0
-    Local $iRight = 0
-    Local $iBottom = 0
-
-    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_2_X] + 174, $g_tScene[$SCENE_ROOM_2_Y] + 132, $iLeft, $iTop, $iRight, $iBottom)
-    If $iRight > $iLeft And $iBottom > $iTop Then
-        If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
-            $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] = Not $g_tScene[$SCENE_VIDEOPROJECTEUR_ON]
-            Render_RebuildStaticScene()
-            Return True
-        EndIf
-    EndIf
-
-    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_3_X] + 76, $g_tScene[$SCENE_ROOM_3_Y] + 94, $iLeft, $iTop, $iRight, $iBottom)
-    If $iRight > $iLeft And $iBottom > $iTop Then
-        If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
-            $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] = Not $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2]
-            Render_RebuildStaticScene()
-            Return True
-        EndIf
-    EndIf
-
-    Return False
-EndFunc
+; Videoprojecteur : bascule desormais dispatchee par salle
+; (Scene_ToggleVideoprojecteurByRoom) depuis le resolveur d'occlusion (#721).
 
 Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
     Local $iLeft = 0
@@ -1294,52 +1228,10 @@ Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
     Return False
 EndFunc
 
-; Armoire double cliquable (#557) : chaque clic ouvre/ferme l'armoire (echange du
-; sprite via la cle de cache de pièce, comme la porte) et joue le SFX doorCreek.
-; Les 3 instances (pièces 1 miroir, 2 et 3) sont testees ; seule l'ecole les affiche.
-Func Scene_HandleArmoireDoubleClick($iMouseX, $iMouseY)
-    If Not Scene_IsSchool() Then
-        Return False
-    EndIf
-
-    If Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $SCENE_ARMOIRE_DOUBLE_OPEN_1, $g_tScene[$SCENE_ROOM_1_X] + 317, $g_tScene[$SCENE_ROOM_1_Y] + 78) Then
-        Return True
-    EndIf
-    If Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $SCENE_ARMOIRE_DOUBLE_OPEN_2, $g_tScene[$SCENE_ROOM_2_X] + 86, $g_tScene[$SCENE_ROOM_2_Y] + 43) Then
-        Return True
-    EndIf
-    If Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $SCENE_ARMOIRE_DOUBLE_OPEN_3, $g_tScene[$SCENE_ROOM_3_X] + 30, $g_tScene[$SCENE_ROOM_3_Y] + 71) Then
-        Return True
-    EndIf
-
-    Return False
-EndFunc
-
-Func Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $iStateField, $iWorldX, $iWorldY)
-    Local $iLeft = 0
-    Local $iTop = 0
-    Local $iRight = 0
-    Local $iBottom = 0
-
-    Render_GetArmoireDoubleScreenBoundsAt($iWorldX, $iWorldY, $iLeft, $iTop, $iRight, $iBottom)
-    If $iRight <= $iLeft Or $iBottom <= $iTop Then
-        Return False
-    EndIf
-
-    If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
-        $g_tScene[$iStateField] = Not $g_tScene[$iStateField]
-        ; Ouverture : grincement ; fermeture : claquement de porte (issue #719).
-        If $g_tScene[$iStateField] Then
-            Sound_PlaySfx("assets/sounds/sfx/58__SFX_doorCreek.wav")
-        Else
-            Sound_PlaySfx("assets/sounds/sfx/39__SFX_doorClose.wav")
-        EndIf
-        Render_RebuildStaticScene()
-        Return True
-    EndIf
-
-    Return False
-EndFunc
+; Armoire double cliquable (#557, #721) : ouverture/fermeture desormais
+; dispatchee par salle (Scene_ToggleArmoireDoubleByRoom) depuis le resolveur
+; d'occlusion, en pixel-perfect sur l'asset reellement dessine (miroir salle 1,
+; variante ouverte). L'echange de sprite passe par la cle de cache de piece.
 
 ; Helper commun : point ecran a l'interieur d'un rectangle de bounds valide.
 Func Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom)
@@ -1423,67 +1315,228 @@ Func Scene_HandleGlobeClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
-; Nom (cle L10n) de l'objet de decor de classe survole, ou "" (issue #719).
-; Mutualise les bounds des handlers de clic. Ordre = du plus specifique/avant au
-; plus general ; les hitboxes se chevauchent rarement.
-Func Scene_GetClassDecorHoverName($iMouseX, $iMouseY)
-    If Not Scene_IsSchool() Then
-        Return ""
-    EndIf
+; =====================================================================
+;  Resolveur d'occlusion UNIFIE de la classe / ecole (issue #721)
+;  ------------------------------------------------------------------
+;  Le decor de classe (13 types sur 3 salles) etait teste par une cascade
+;  survol "specifique->general" ET par des handlers de clic dans un ordre
+;  DIFFERENT. On construit une seule liste de candidats et survol-nom + clic
+;  la consomment -> ordre unique. Tout est rectangulaire (meme les composites
+;  Skully/Bonaparte via leurs bounds dedies) : testeur vide, la boite suffit.
+;  La liste est l'INVERSE EXACT de la priorite de l'ancienne cascade (Skully
+;  le plus prioritaire => dessine "devant" => resolu en premier), donc le
+;  survol reste identique. Fenetres de rue et eleves gardent leur chemin
+;  propre (priorite geree en amont dans main.au3 / le routeur de clic).
+; =====================================================================
+Global Enum $CLS_HIT_SKULLY, $CLS_HIT_BONAPARTE, $CLS_HIT_AQUARIUM, $CLS_HIT_HAMSTER, $CLS_HIT_GLOBE, $CLS_HIT_COUCOU, $CLS_HIT_COFFRE, $CLS_HIT_MATH, $CLS_HIT_VIDEOPROJ, $CLS_HIT_ARMOIRE, $CLS_HIT_DRAWINGS, $CLS_HIT_LIGHTSWITCH
+Global Const $CLS_CAND_ASSET = $HT_COL_USER0
+Global Const $CLS_CAND_WX = $HT_COL_USER0 + 1
+Global Const $CLS_CAND_WY = $HT_COL_USER0 + 2
+Global Const $CLS_CAND_ROOM = $HT_COL_USER0 + 3 ; salle 0..2 pour les objets multi-instances (armoire, videoprojecteur), -1 sinon
+Global Const $CLS_CAND_COLS = $HT_COL_USER0 + 4
+
+; Candidat purement rectangulaire (boite = test) : composites Skully/Bonaparte
+; (union corps+tete+chapeau) et interrupteur (rect mural sans asset propre).
+Func __ClassAddRectCand(ByRef $aCand, ByRef $iRow, $iKind, $iLeft, $iTop, $iRight, $iBottom, $iRoom = -1)
+    $aCand[$iRow][$HT_COL_TESTER] = ""
+    $aCand[$iRow][$HT_COL_L] = $iLeft
+    $aCand[$iRow][$HT_COL_T] = $iTop
+    $aCand[$iRow][$HT_COL_R] = $iRight
+    $aCand[$iRow][$HT_COL_B] = $iBottom
+    $aCand[$iRow][$HT_COL_ID] = $iKind
+    $aCand[$iRow][$CLS_CAND_ROOM] = $iRoom
+    $iRow += 1
+EndFunc
+
+; Candidat pixel-perfect (alpha) pour un objet de decor a asset unique dessine
+; a (wx,wy) : la popup ne se declenche plus sur la zone transparente de la
+; boite englobante (ex. mur au-dessus de l'armoire, issue #721). La boite reste
+; renseignee comme pre-filtre.
+Func __ClassAddAssetCand(ByRef $aCand, ByRef $iRow, $iKind, $iAsset, $iWorldX, $iWorldY, $iRoom = -1)
     Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    Render_GetWorldAssetScreenBoundsAt($iAsset, $iWorldX, $iWorldY, $iLeft, $iTop, $iRight, $iBottom)
+    $aCand[$iRow][$HT_COL_TESTER] = "HitTest_TesterWorldAssetOpaque"
+    $aCand[$iRow][$HT_COL_L] = $iLeft
+    $aCand[$iRow][$HT_COL_T] = $iTop
+    $aCand[$iRow][$HT_COL_R] = $iRight
+    $aCand[$iRow][$HT_COL_B] = $iBottom
+    $aCand[$iRow][$HT_COL_ID] = $iKind
+    $aCand[$iRow][$CLS_CAND_ASSET] = $iAsset
+    $aCand[$iRow][$CLS_CAND_WX] = $iWorldX
+    $aCand[$iRow][$CLS_CAND_WY] = $iWorldY
+    $aCand[$iRow][$CLS_CAND_ROOM] = $iRoom
+    $iRow += 1
+EndFunc
 
-    If Scene_IsPointInsideSkully($iMouseX, $iMouseY) Then Return "Skully"
-    If Scene_IsPointInsideBonaparte($iMouseX, $iMouseY) Then Return "Skully2"
+; Liste des candidats de decor de classe, ordonnee ARRIERE->AVANT (inverse de
+; la priorite de l'ancienne cascade). 20 instances au total.
+Func Scene_BuildClassHitCandidates()
+    Local $aCand[20][$CLS_CAND_COLS]
+    Local $iRow = 0
+    Local $iL = 0, $iT = 0, $iR = 0, $iB = 0
+    Local $aRoomX[3] = [$g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_3_X]]
+    Local $aRoomY[3] = [$g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_Y]]
 
-    Render_GetAquariumScreenBounds($iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "FishTank"
-
-    Render_GetWorldAssetScreenBoundsAt($ASSET_HAMSTER, $g_tScene[$SCENE_ROOM_2_X] + 189, $g_tScene[$SCENE_ROOM_2_Y] + 23, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Hamster"
-
-    Render_GetWorldAssetScreenBoundsAt($ASSET_DECO_GLOBE, $g_tScene[$SCENE_ROOM_1_X] + 182, $g_tScene[$SCENE_ROOM_1_Y] + 141, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Earth"
-
-    Render_GetWorldAssetScreenBoundsAt($ASSET_COUCOU, $g_tScene[$SCENE_ROOM_1_X] + 210, $g_tScene[$SCENE_ROOM_1_Y] + 24, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Cuckoo"
-
-    Render_GetWorldAssetScreenBoundsAt($ASSET_COFFRE_FORT, $g_tScene[$SCENE_ROOM_1_X] + 114, $g_tScene[$SCENE_ROOM_1_Y] + 29, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Safe"
-
-    Render_GetWorldAssetScreenBoundsAt($ASSET_MATH_CARDE_1_FLIP, $g_tScene[$SCENE_ROOM_2_X] + 28, $g_tScene[$SCENE_ROOM_2_Y] + 80, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "MathPortraits"
-    Render_GetWorldAssetScreenBoundsAt($ASSET_MATH_CARDE_2_FLIP, $g_tScene[$SCENE_ROOM_2_X] + 37, $g_tScene[$SCENE_ROOM_2_Y] + 72, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "MathPortraits"
-
-    ; Videoprojecteur (2 instances) et armoire (3 instances) : deja cliquables.
-    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_2_X] + 174, $g_tScene[$SCENE_ROOM_2_Y] + 132, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Projector"
-    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_3_X] + 76, $g_tScene[$SCENE_ROOM_3_Y] + 94, $iLeft, $iTop, $iRight, $iBottom)
-    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Projector"
-
-    Local $aArmoireX[3] = [$g_tScene[$SCENE_ROOM_1_X] + 317, $g_tScene[$SCENE_ROOM_2_X] + 86, $g_tScene[$SCENE_ROOM_3_X] + 30]
-    Local $aArmoireY[3] = [$g_tScene[$SCENE_ROOM_1_Y] + 78, $g_tScene[$SCENE_ROOM_2_Y] + 43, $g_tScene[$SCENE_ROOM_3_Y] + 71]
+    ; --- Arriere : interrupteurs (3 salles) : rect mural (pas d'asset propre) ---
     For $i = 0 To 2
-        Render_GetArmoireDoubleScreenBoundsAt($aArmoireX[$i], $aArmoireY[$i], $iLeft, $iTop, $iRight, $iBottom)
-        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Closet"
+        Render_GetWorldRectScreenBounds($aRoomX[$i] + 63, $aRoomY[$i] + 65, $aRoomX[$i] + 68, $aRoomY[$i] + 72, $iL, $iT, $iR, $iB)
+        __ClassAddRectCand($aCand, $iRow, $CLS_HIT_LIGHTSWITCH, $iL, $iT, $iR, $iB)
     Next
-
-    ; Dessins d'enfants (3 instances) et interrupteur (3 salles).
+    ; --- Dessins d'enfants (3) : pixel-perfect ---
     Local $aDrawX[3] = [$g_tScene[$SCENE_ROOM_1_X] + 295, $g_tScene[$SCENE_ROOM_2_X] + 239, $g_tScene[$SCENE_ROOM_3_X] + 211]
     Local $aDrawY[3] = [$g_tScene[$SCENE_ROOM_1_Y] + 67, $g_tScene[$SCENE_ROOM_2_Y] + 39, $g_tScene[$SCENE_ROOM_3_Y] + 25]
     For $i = 0 To 2
-        Render_GetWorldAssetScreenBoundsAt($ASSET_DECO_DRAWINGS, $aDrawX[$i], $aDrawY[$i], $iLeft, $iTop, $iRight, $iBottom)
-        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "KidsDrawing"
+        __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_DRAWINGS, $ASSET_DECO_DRAWINGS, $aDrawX[$i], $aDrawY[$i])
     Next
+    ; --- Armoires doubles (3) : pixel-perfect sur l'asset REELLEMENT dessine.
+    ; Salle 1 = sprite MIROIR (_FLIP), variante ouverte selon l'etat : ce sont de
+    ; vrais bitmaps pre-miroir/ouverts, donc lecture alpha directe (pas de miroir
+    ; par colonne). Fin du survol/clic sur le mur transparent au-dessus. La salle
+    ; est memorisee pour cibler la bonne armoire au clic (dimensions ouverte
+    ; possiblement differentes). ---
+    Local $iArmoire1 = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_1] ? $ASSET_ARMOIRE_DOUBLE_OPEN_FLIP : $ASSET_ARMOIRE_DOUBLE_FLIP
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_ARMOIRE, $iArmoire1, $g_tScene[$SCENE_ROOM_1_X] + 317, $g_tScene[$SCENE_ROOM_1_Y] + 78, 0)
+    Local $iArmoire2 = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_2] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_ARMOIRE, $iArmoire2, $g_tScene[$SCENE_ROOM_2_X] + 86, $g_tScene[$SCENE_ROOM_2_Y] + 43, 1)
+    Local $iArmoire3 = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_3] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_ARMOIRE, $iArmoire3, $g_tScene[$SCENE_ROOM_3_X] + 30, $g_tScene[$SCENE_ROOM_3_Y] + 71, 2)
+    ; --- Videoprojecteurs (salles 2 et 3) : pixel-perfect, salle memorisee ---
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_VIDEOPROJ, $ASSET_DECO_VIDEOPROJECTEUR, $g_tScene[$SCENE_ROOM_2_X] + 174, $g_tScene[$SCENE_ROOM_2_Y] + 132, 1)
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_VIDEOPROJ, $ASSET_DECO_VIDEOPROJECTEUR, $g_tScene[$SCENE_ROOM_3_X] + 76, $g_tScene[$SCENE_ROOM_3_Y] + 94, 2)
+    ; --- Portraits de maths (2) : pixel-perfect ---
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_MATH, $ASSET_MATH_CARDE_1_FLIP, $g_tScene[$SCENE_ROOM_2_X] + 28, $g_tScene[$SCENE_ROOM_2_Y] + 80)
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_MATH, $ASSET_MATH_CARDE_2_FLIP, $g_tScene[$SCENE_ROOM_2_X] + 37, $g_tScene[$SCENE_ROOM_2_Y] + 72)
+    ; --- Objets uniques (du plus general au plus prioritaire) : pixel-perfect ---
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_COFFRE, $ASSET_COFFRE_FORT, $g_tScene[$SCENE_ROOM_1_X] + 114, $g_tScene[$SCENE_ROOM_1_Y] + 29)
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_COUCOU, $ASSET_COUCOU, $g_tScene[$SCENE_ROOM_1_X] + 210, $g_tScene[$SCENE_ROOM_1_Y] + 24)
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_GLOBE, $ASSET_DECO_GLOBE, $g_tScene[$SCENE_ROOM_1_X] + 182, $g_tScene[$SCENE_ROOM_1_Y] + 141)
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_HAMSTER, $ASSET_HAMSTER, $g_tScene[$SCENE_ROOM_2_X] + 189, $g_tScene[$SCENE_ROOM_2_Y] + 23)
+    __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_AQUARIUM, $ASSET_AQUARIUM, $g_tScene[$SCENE_ROOM_2_X] + 261, $g_tScene[$SCENE_ROOM_2_Y] + 48)
+    ; --- Avant : Bonaparte puis Skully : composites (union corps+tete+chapeau),
+    ; restent rectangulaires ---
+    Render_GetBonaparteScreenBounds($iL, $iT, $iR, $iB)
+    __ClassAddRectCand($aCand, $iRow, $CLS_HIT_BONAPARTE, $iL, $iT, $iR, $iB)
+    Render_GetSkullyScreenBounds($iL, $iT, $iR, $iB)
+    __ClassAddRectCand($aCand, $iRow, $CLS_HIT_SKULLY, $iL, $iT, $iR, $iB)
 
-    Local $aRoomX[3] = [$g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_3_X]]
-    Local $aRoomY[3] = [$g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_Y]]
-    For $i = 0 To 2
-        Render_GetWorldRectScreenBounds($aRoomX[$i] + 63, $aRoomY[$i] + 65, $aRoomX[$i] + 68, $aRoomY[$i] + 72, $iLeft, $iTop, $iRight, $iBottom)
-        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "LightSwitch"
-    Next
+    Return $aCand
+EndFunc
 
+; Objet de decor de classe du dessus sous le curseur. Renvoie via ByRef le type
+; ($CLS_HIT_*, -1 si aucun) et, pour un objet multi-instances, la salle (0..2).
+Func Scene_ResolveClassHit($iMouseX, $iMouseY, ByRef $iKind, ByRef $iRoom)
+    $iKind = -1
+    $iRoom = -1
+    If Not Scene_IsSchool() Then
+        Return
+    EndIf
+    Local $aCand = Scene_BuildClassHitCandidates()
+    Local $iTop = HitTest_ResolveTopmost($aCand, $iMouseX, $iMouseY)
+    If $iTop < 0 Then
+        Return
+    EndIf
+    $iKind = $aCand[$iTop][$HT_COL_ID]
+    $iRoom = $aCand[$iTop][$CLS_CAND_ROOM]
+EndFunc
+
+; Nom (cle L10n) de l'objet de decor de classe survole, ou "" (issue #719/#721).
+Func Scene_GetClassDecorHoverName($iMouseX, $iMouseY)
+    Local $iKind = -1, $iRoom = -1
+    Scene_ResolveClassHit($iMouseX, $iMouseY, $iKind, $iRoom)
+    Switch $iKind
+        Case $CLS_HIT_SKULLY
+            Return "Skully"
+        Case $CLS_HIT_BONAPARTE
+            Return "Skully2"
+        Case $CLS_HIT_AQUARIUM
+            Return "FishTank"
+        Case $CLS_HIT_HAMSTER
+            Return "Hamster"
+        Case $CLS_HIT_GLOBE
+            Return "Earth"
+        Case $CLS_HIT_COUCOU
+            Return "Cuckoo"
+        Case $CLS_HIT_COFFRE
+            Return "Safe"
+        Case $CLS_HIT_MATH
+            Return "MathPortraits"
+        Case $CLS_HIT_VIDEOPROJ
+            Return "Projector"
+        Case $CLS_HIT_ARMOIRE
+            Return "Closet"
+        Case $CLS_HIT_DRAWINGS
+            Return "KidsDrawing"
+        Case $CLS_HIT_LIGHTSWITCH
+            Return "LightSwitch"
+    EndSwitch
     Return ""
+EndFunc
+
+; Bascule le videoprojecteur de la salle donnee (1 = salle 2, 2 = salle 3).
+Func Scene_ToggleVideoprojecteurByRoom($iRoom)
+    If $iRoom = 1 Then
+        $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] = Not $g_tScene[$SCENE_VIDEOPROJECTEUR_ON]
+    ElseIf $iRoom = 2 Then
+        $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] = Not $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2]
+    Else
+        Return False
+    EndIf
+    Render_RebuildStaticScene()
+    Return True
+EndFunc
+
+; Ouvre/ferme l'armoire double de la salle donnee (0..2) + SFX + rebuild.
+Func Scene_ToggleArmoireDoubleByRoom($iRoom)
+    Local $iField
+    Switch $iRoom
+        Case 0
+            $iField = $SCENE_ARMOIRE_DOUBLE_OPEN_1
+        Case 1
+            $iField = $SCENE_ARMOIRE_DOUBLE_OPEN_2
+        Case 2
+            $iField = $SCENE_ARMOIRE_DOUBLE_OPEN_3
+        Case Else
+            Return False
+    EndSwitch
+    $g_tScene[$iField] = Not $g_tScene[$iField]
+    If $g_tScene[$iField] Then
+        Sound_PlaySfx("assets/sounds/sfx/58__SFX_doorCreek.wav")
+    Else
+        Sound_PlaySfx("assets/sounds/sfx/39__SFX_doorClose.wav")
+    EndIf
+    Render_RebuildStaticScene()
+    Return True
+EndFunc
+
+; Dispatch du clic de decor de classe par l'objet du dessus (issue #721) :
+; remplace la cascade de handlers du routeur. Seul le type du DESSUS est active,
+; l'occlusion vient de la liste ordonnee. Skully/Bonaparte/aquarium/hamster/
+; globe/interrupteur reutilisent leur handler ; armoire et videoprojecteur sont
+; dispatches par salle (asset ouvert/miroir de dimensions possiblement
+; differentes, la boite du handler d'origine ne suffirait pas). Les objets non
+; cliquables (coucou, coffre, portraits, dessins) renvoient False.
+Func Scene_HandleClassDecorClick($iMouseX, $iMouseY)
+    Local $iKind = -1, $iRoom = -1
+    Scene_ResolveClassHit($iMouseX, $iMouseY, $iKind, $iRoom)
+    Switch $iKind
+        Case $CLS_HIT_SKULLY
+            Return Scene_HandleSkullyClick($iMouseX, $iMouseY)
+        Case $CLS_HIT_BONAPARTE
+            Return Scene_HandleBonaparteClick($iMouseX, $iMouseY)
+        Case $CLS_HIT_AQUARIUM
+            Return Scene_HandleAquariumClick($iMouseX, $iMouseY)
+        Case $CLS_HIT_HAMSTER
+            Return Scene_HandleHamsterClick($iMouseX, $iMouseY)
+        Case $CLS_HIT_GLOBE
+            Return Scene_HandleGlobeClick($iMouseX, $iMouseY)
+        Case $CLS_HIT_LIGHTSWITCH
+            Return Scene_HandleInterrupteurClick($iMouseX, $iMouseY)
+        Case $CLS_HIT_VIDEOPROJ
+            Return Scene_ToggleVideoprojecteurByRoom($iRoom)
+        Case $CLS_HIT_ARMOIRE
+            Return Scene_ToggleArmoireDoubleByRoom($iRoom)
+    EndSwitch
+    Return False
 EndFunc
 
 Func Scene_AdjustTurnElapsed($iDelta)
