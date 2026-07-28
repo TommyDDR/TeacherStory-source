@@ -1611,7 +1611,10 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False)
     $iDelta = Int($iDelta)
     If $iDelta < 0 And $bStudentAttack And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
-            Teacher_ShowFloatingText("EDDY", $COLOR_FLOAT_BLUE)
+            ; Eddy commente son blocage (issue #731) et James affiche le meme
+            ; texte flottant de resistance que le passif damage_resist_pct.
+            AssistVisual_Say(L10n_Get("EddyTriggered"))
+            Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
             Return
         EndIf
     EndIf
