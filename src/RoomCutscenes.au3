@@ -876,15 +876,18 @@ EndFunc
 
 ; Clic sur un objet de decor sans action de gameplay (range-dossiers/casier de la
 ; salle des profs issue #477, cadre vide de la chambre issue #601...) : James
-; commente la replique fournie sans se deplacer. Le step SAY (synchrone) maintient
-; la bulle ancree sur sa tete pendant $iMs puis l'efface : pas de WAIT separe, fin
-; immediate de la cutscene. $iMs <= 0 => duree auto calculee sur le nombre de mots
-; (TeacherCutscene_SayDurationMs). Ignoree si une cutscene tourne deja.
+; commente la replique fournie sans se deplacer. On affiche une bulle SAY AUTONOME
+; (TeacherCutscene_ShowSayBubble) sans demarrer de script de cutscene : James n'est
+; donc PAS pilote par une cinematique et reste sous son update d'idle normal
+; (Teacher_Update). Indispensable chez soi ou l'idle pyjama n'a pas d'anim dediee et
+; reutilise l'anim de MARCHE gelee frame 0 : une cutscene ferait avancer cette anim
+; chaque frame et James "marcherait sur place" (issue #723). La bulle expire seule
+; via TeacherCutscene_UpdateAsyncOverlays (tickee meme hors cutscene, cf.
+; Teacher_UpdateSpecialAnimation). $iMs <= 0 => duree auto (TeacherCutscene_SayDurationMs).
 Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
     ; Une cutscene tourne deja : on ne peut pas en empiler une seconde. Seule
-    ; exception, la mise en scene d'un skill (issue #684) : la replique est
-    ; jouee dans le step CALL de cette cutscene, on affiche donc directement la
-    ; bulle sans passer par un nouveau script.
+    ; exception, la mise en scene d'un skill (issue #684) : la replique est jouee
+    ; dans le step CALL de cette cutscene, on affiche donc directement la bulle.
     If TeacherCutscene_IsActive() And Not SkillCast_IsActive() Then
         Return False
     EndIf
@@ -896,19 +899,9 @@ Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
 
     If $iMs <= 0 Then $iMs = TeacherCutscene_SayDurationMs($sLine)
 
-    If TeacherCutscene_IsActive() Then
-        Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
-        TeacherCutscene_ShowSayBubble($sLine, $iMs)
-        Return True
-    EndIf
-
-    Local $aSteps[2][$TCS_COLS] = [ _
-            [$TCS_SAY, $sLine, $iMs, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
     ; Bip de retour au clic sur un item interactif ou James commente (issue #603).
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
-    TeacherCutscene_Start($aSteps)
+    TeacherCutscene_ShowSayBubble($sLine, $iMs)
     Return True
 EndFunc
 

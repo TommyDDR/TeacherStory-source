@@ -1132,6 +1132,10 @@ Func Teacher_UpdateSpecialAnimation()
         TeacherCutscene_Update()
         Return True
     EndIf
+    ; Hors cutscene, une bulle SAY autonome peut etre affichee (replique decor,
+    ; James reste en idle - issue #723). TeacherCutscene_Update ne tourne pas :
+    ; on tick ici l'expiration de la bulle, sinon elle ne disparaitrait jamais.
+    TeacherCutscene_UpdateAsyncOverlays()
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE Then
         Return False
     EndIf
