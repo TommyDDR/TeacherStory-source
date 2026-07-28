@@ -134,6 +134,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeLowerHeight[0]
     ReDim $g_aStudentCompositeUpperWidth[0]
     ReDim $g_aStudentCompositeUpperHeight[0]
+    ReDim $g_aStudentCompositeMouth[0]
     ReDim $g_aStudentGlowBitmap[0]
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
@@ -221,6 +222,7 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentCompositeLowerHeight[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeUpperWidth[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeUpperHeight[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeMouth[UBound($g_aStudents)]
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentSelectableGlowBitmap[UBound($g_aStudents)]
@@ -237,6 +239,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
         $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+        $g_aStudentCompositeMouth[$i] = Student_GetCurrentMouthId($i)
     Next
 
     If UBound($g_aStudentGlowBitmap) > 0 And $g_aStudentGlowBitmap[0] <> 0 Then
@@ -484,8 +487,53 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX - 1, $iDstY)
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1) - 1, $iDstY + Render_ScaledOffset(2))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID] * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2) - 1, $iDstY + Render_ScaledOffset(7))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, Student_GetCurrentMouthId($iIndex) * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2) - 1, $iDstY + Render_ScaledOffset(7))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset(-4) - 1, $iDstY + Render_ScaledOffset(-6))
+EndFunc
+
+; Colonne de bouche a dessiner pour un eleve (US #729) : une expression liee a
+; son etat de jeu si elle s'applique, sinon sa bouche au repos tiree au hasard
+; a sa creation. Point d'extension unique pour les futures expressions.
+Func Student_GetCurrentMouthId($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return $STUDENT_MOUTH_IDLE_FIRST
+    EndIf
+    ; Plus aucun point d'ennui : l'eleve sourit.
+    If Int($g_aStudents[$iIndex][$STUDENT_BOREDOM]) = 0 Then
+        Return $STUDENT_MOUTH_SOURIRE
+    EndIf
+    Return Int($g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID])
+EndFunc
+
+; Refait le seul composite haut quand la bouche de l'eleve a change depuis sa
+; cuisson (meme principe que Student_EnsureBarsBitmap). Le bas du corps et les
+; bitmaps de glow ne dependent pas de la bouche (pixels interieurs, silhouette
+; inchangee) : ils sont laisses en place.
+Func Student_EnsureCompositeMouth($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentCompositeUpper) Then
+        Return
+    EndIf
+
+    Local $iMouthId = Student_GetCurrentMouthId($iIndex)
+    If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId Then
+        Return
+    EndIf
+
+    Local $hBitmap = Student_CreateCompositeUpperBitmap($iIndex)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    If $g_aStudentCompositeUpper[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentCompositeUpper[$iIndex])
+    EndIf
+    $g_aStudentCompositeUpper[$iIndex] = $hBitmap
+    $g_aStudentCompositeUpperWidth[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+    $g_aStudentCompositeUpperHeight[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+    $g_aStudentCompositeMouth[$iIndex] = $iMouthId
+    ; L'adresse du bitmap change : les composites de groupe de table qui le
+    ; referencent doivent etre invalides (cf. Render_DrawTableGroup).
+    Render_BumpStudentVisualVersion()
 EndFunc
 
 Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSpriteWidth, ByRef $iSpriteHeight, ByRef $iDrawSpriteWidth, ByRef $iDrawSpriteHeight, ByRef $iStepWidth, ByRef $iPadLeft, ByRef $iPadRight, ByRef $iStateWidth, ByRef $iTotalWidth)

@@ -967,6 +967,9 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Local $iBarsPacked = 0
     If $iStudentIndex >= 0 Then
         Student_EnsureBarsBitmap($iStudentIndex)
+        ; Bouche liee a l'etat de jeu (US #729) : refaite avant le test de
+        ; fraicheur ci-dessous, qui la voit via $g_iStudentVisualVersion.
+        Student_EnsureCompositeMouth($iStudentIndex)
         $iGlowKind = Render_GetStudentGlowKind($iStudentIndex)
         If $iStudentIndex < UBound($g_aStudentBarsHp) Then
             $iBarsHp = Int($g_aStudentBarsHp[$iStudentIndex])
@@ -1308,6 +1311,11 @@ EndFunc
 ; seul sprite (issue #583) et dessiner les barres a part, non miroir.
 Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
     Local $hAttributes = 0
+
+    ; Eleve dessine hors cache de groupe (marche, arrivee en retard, exclusion) :
+    ; sa bouche liee a l'etat de jeu est rafraichie ici (US #729). No-op quand
+    ; Render_DrawTableGroup l'a deja fait juste avant de recomposer le groupe.
+    Student_EnsureCompositeMouth($iIndex)
 
     If $g_fStudentWalkDrawAlpha < 0.995 Then
         ; Fondu de sortie de classe (issue #638), combine au grisage "vaincu".

@@ -136,6 +136,23 @@ Global Enum _
 Global Enum _
         $STUDENT_SEX_MALE = 0, _
         $STUDENT_SEX_FEMALE
+; Bouches des eleves (assets/images/students/bouche.png, US #729) : feuille de
+; 20 colonnes de 7x5, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX).
+; Les 9 premieres colonnes sont les expressions jouables, posees sur un eleve
+; par Student_GetCurrentMouthId selon son etat de jeu.
+Global Const $STUDENT_MOUTH_OOH = 0
+Global Const $STUDENT_MOUTH_OUVERTE = 1
+Global Const $STUDENT_MOUTH_SOURIRE = 2
+Global Const $STUDENT_MOUTH_TRISTE = 3
+Global Const $STUDENT_MOUTH_DENTS = 4
+Global Const $STUDENT_MOUTH_OH = 5
+Global Const $STUDENT_MOUTH_O = 6
+Global Const $STUDENT_MOUTH_TIRE_LANGUE = 7
+Global Const $STUDENT_MOUTH_EFFRAYE = 8
+; Colonnes suivantes = bouches au repos, tirees au hasard a la creation de
+; l'eleve (comme les cheveux / les yeux) et persistees en base (mouth_idle_id).
+Global Const $STUDENT_MOUTH_IDLE_FIRST = 9
+Global Const $STUDENT_MOUTH_IDLE_LAST = 19
 ; Anim 3 (DRINK_GLASS) etendue de 4 a 7 frames (issue #593 : la 6e frame = gorgee).
 ; Anim 39 (BUY_COFFE) = 4 frames.
 Global $g_aJamesFrameCounts = [ 4, 2, 1, 7, 2, 5, 6, 2, 1, 2, _
@@ -1115,6 +1132,10 @@ Global $g_aStudentCompositeLowerWidth[0]
 Global $g_aStudentCompositeLowerHeight[0]
 Global $g_aStudentCompositeUpperWidth[0]
 Global $g_aStudentCompositeUpperHeight[0]
+; Bouche cuite dans le composite haut de chaque eleve (US #729) : l'expression
+; depend de l'etat de jeu (ennui a zero = sourire), donc le bitmap doit etre
+; refait quand elle change. Cf. Student_EnsureCompositeMouth.
+Global $g_aStudentCompositeMouth[0]
 Global $g_aStudentGlowBitmap[0]
 Global $g_aStudentActiveGlowBitmap[0]
 Global $g_aStudentSelectableGlowBitmap[0]
