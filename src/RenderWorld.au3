@@ -720,9 +720,14 @@ Func Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
     Local $iCameraY = Render_GetSnappedCameraY()
     Local $bDoorOpen = Render_IsClassroomDoorOpen(2)
     Local $bArmoireOpen = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_2]
+    ; Hamster exclu du cache pendant son animation de tremblement (dessine alors
+    ; en dynamique par-dessus, cf. DecorFx) : cle de cache dediee pour que le
+    ; sous-cache se reconstruise sans lui au declenchement, puis avec lui a la fin.
+    Local $bHamsterHidden = DecorFx_IsHamsterAnimating()
     If $g_hRoomPlanRoom2CacheBitmap <> 0 And $g_hRoomPlanRoom2CacheGraphics <> 0 And _
             $g_iRoomPlanRoom2CacheCameraX = $iCameraX And $g_iRoomPlanRoom2CacheCameraY = $iCameraY And _
-            $g_bRoomPlanRoom2CacheDoorOpen = $bDoorOpen And $g_bRoomPlanRoom2CacheArmoireOpen = $bArmoireOpen Then
+            $g_bRoomPlanRoom2CacheDoorOpen = $bDoorOpen And $g_bRoomPlanRoom2CacheArmoireOpen = $bArmoireOpen And _
+            $g_bRoomPlanRoom2CacheHamsterHidden = $bHamsterHidden Then
         Return $g_hRoomPlanRoom2CacheBitmap
     EndIf
 
@@ -749,6 +754,7 @@ Func Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
     $g_iRoomPlanRoom2CacheCameraY = $iCameraY
     $g_bRoomPlanRoom2CacheDoorOpen = $bDoorOpen
     $g_bRoomPlanRoom2CacheArmoireOpen = $bArmoireOpen
+    $g_bRoomPlanRoom2CacheHamsterHidden = $bHamsterHidden
 
     Return $g_hRoomPlanRoom2CacheBitmap
 EndFunc
@@ -1043,7 +1049,10 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
     Render_DrawClassroomDoorToGraphics($hGraphics, $iRoom2X, $iRoom2Y, 2)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WALL_BOTTOM_2, $iRoom2X, $iRoom2Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iRoom2X + 189, $iRoom2Y + 22)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iRoom2X + 189, $iRoom2Y + 23)
+    ; Hamster exclu pendant son animation (dessine en dynamique par DecorFx).
+    If Not DecorFx_IsHamsterAnimating() Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iRoom2X + 189, $iRoom2Y + 23)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom2X + 239, $iRoom2Y + 39)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM_FLASK, $iRoom2X + 254, $iRoom2Y + 62)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 258, $iRoom2Y + 48)
@@ -1151,7 +1160,9 @@ Func Render_DrawRoomsForegroundToGraphics($hGraphics, $iMinRoom)
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
         EndIf
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
-        Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        If Not DecorFx_IsSkullyAnimating() Then
+            Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        EndIf
         If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
         EndIf
@@ -1194,7 +1205,9 @@ Func Render_DrawRoomsForegroundFixedToGraphics($hGraphics, $iMinRoom)
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
         EndIf
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
-        Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        If Not DecorFx_IsSkullyAnimating() Then
+            Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        EndIf
         If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
         EndIf
@@ -1244,7 +1257,9 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
     Else
         Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
     EndIf
-    Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
+    If Not DecorFx_IsBonaparteAnimating() Then
+        Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
+    EndIf
 
     Render_DrawClassroomFrontWallToGraphics($hGraphics, 0, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
@@ -1280,7 +1295,9 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
         EndIf
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
-        Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        If Not DecorFx_IsSkullyAnimating() Then
+            Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+        EndIf
         If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
         EndIf
@@ -1316,12 +1333,12 @@ Func Render_CopyAssetArray(ByRef $aSrc, ByRef $aDst)
     Next
 EndFunc
 
-Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY)
+Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX = 0, $iScreenOffsetY = 0)
     Local $iBodyAsset = $ASSET_BONAPARTE_BODY
     Local $iHeadAsset = $ASSET_SKULLY_HEAD_1
     Local $iHatAsset = $ASSET_BONAPARTE_HAT
-    Local $iBodyX = Render_WorldToScreenX($iWorldX)
-    Local $iBodyY = Render_WorldToScreenY($iWorldY)
+    Local $iBodyX = Render_WorldToScreenX($iWorldX) + $iScreenOffsetX
+    Local $iBodyY = Render_WorldToScreenY($iWorldY) + $iScreenOffsetY
 
     If $g_tScene[$SCENE_BONAPARTE_ALT_HEAD] Then
         $iHeadAsset = $ASSET_SKULLY_HEAD_2
@@ -1337,11 +1354,11 @@ Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY)
     Render_DrawAssetScreenToGraphics($hGraphics, $iHatAsset, $iHatX, $iHatY, $WORLD_RENDER_SCALE)
 EndFunc
 
-Func Render_DrawSkullyToGraphics($hGraphics, $iWorldX, $iWorldY)
+Func Render_DrawSkullyToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX = 0, $iScreenOffsetY = 0)
     Local $iBodyAsset = $ASSET_SKULLY_BODY
     Local $iHeadAsset = $ASSET_SKULLY_HEAD_1
-    Local $iBodyX = Render_WorldToScreenX($iWorldX)
-    Local $iBodyY = Render_WorldToScreenY($iWorldY)
+    Local $iBodyX = Render_WorldToScreenX($iWorldX) + $iScreenOffsetX
+    Local $iBodyY = Render_WorldToScreenY($iWorldY) + $iScreenOffsetY
     Local $iHeadOffsetX = 4
     Local $iBodyOffsetX = 0
 
@@ -1583,4 +1600,26 @@ Func Render_GetArmoireDoubleScreenBoundsAt($iWorldX, $iWorldY, ByRef $iLeft, ByR
     $iTop = $iScreenY
     $iRight = $iScreenX + $iWidth
     $iBottom = $iScreenY + $iHeight
+EndFunc
+
+; Bounds ecran d'un asset de decor dessine au monde (roomX+dx, roomY+dy). Meme
+; convention que les bounds specifiques ci-dessus, factorisee pour les objets
+; de decor interactifs au survol (issue #719 : hamster, globe, coucou...).
+Func Render_GetWorldAssetScreenBoundsAt($iAsset, $iWorldX, $iWorldY, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    $iLeft = $iScreenX
+    $iTop = $iScreenY
+    $iRight = $iScreenX + Render_ScaledSize(Render_GetAssetWidth($iAsset))
+    $iBottom = $iScreenY + Render_ScaledSize(Render_GetAssetHeight($iAsset))
+EndFunc
+
+; Bounds ecran d'un rectangle exprime en coordonnees monde (coin haut-gauche
+; -> coin bas-droit). Sert a l'interrupteur, inclus dans la texture du mur et
+; donc sans asset propre (issue #719).
+Func Render_GetWorldRectScreenBounds($iWorldX1, $iWorldY1, $iWorldX2, $iWorldY2, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
+    $iLeft = Render_WorldToScreenX($iWorldX1)
+    $iTop = Render_WorldToScreenY($iWorldY1)
+    $iRight = Render_WorldToScreenX($iWorldX2)
+    $iBottom = Render_WorldToScreenY($iWorldY2)
 EndFunc

@@ -1010,6 +1010,10 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    If Scene_HandleHomeDecorClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
     If Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
@@ -1063,6 +1067,18 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     EndIf
 
     If Scene_HandleArmoireDoubleClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleHamsterClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleInterrupteurClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    If Scene_HandleGlobeClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
@@ -1187,7 +1203,9 @@ Func Scene_HandleSkullyClick($iMouseX, $iMouseY)
     EndIf
 
     $g_tScene[$SCENE_SKULLY_FLIP] = Not $g_tScene[$SCENE_SKULLY_FLIP]
-    Render_RebuildStaticScene()
+    ; Petit saut sur place + son ; DecorFx_TriggerSkullyHop force le rebuild
+    ; (skully exclu du bake pendant l'animation), issue #719.
+    DecorFx_TriggerSkullyHop()
     Return True
 EndFunc
 
@@ -1211,7 +1229,8 @@ Func Scene_HandleBonaparteClick($iMouseX, $iMouseY)
     EndIf
 
     $g_tScene[$SCENE_BONAPARTE_ALT_HEAD] = Not $g_tScene[$SCENE_BONAPARTE_ALT_HEAD]
-    Render_RebuildStaticScene()
+    ; Petit saut sur place + son (issue #719). Le rebuild est force par le trigger.
+    DecorFx_TriggerBonaparteHop()
     Return True
 EndFunc
 
@@ -1309,12 +1328,162 @@ Func Scene_TryToggleArmoireDouble($iMouseX, $iMouseY, $iStateField, $iWorldX, $i
 
     If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
         $g_tScene[$iStateField] = Not $g_tScene[$iStateField]
-        Sound_PlaySfx("assets/sounds/sfx/58__SFX_doorCreek.wav")
+        ; Ouverture : grincement ; fermeture : claquement de porte (issue #719).
+        If $g_tScene[$iStateField] Then
+            Sound_PlaySfx("assets/sounds/sfx/58__SFX_doorCreek.wav")
+        Else
+            Sound_PlaySfx("assets/sounds/sfx/39__SFX_doorClose.wav")
+        EndIf
         Render_RebuildStaticScene()
         Return True
     EndIf
 
     Return False
+EndFunc
+
+; Helper commun : point ecran a l'interieur d'un rectangle de bounds valide.
+Func Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom)
+    If $iRight <= $iLeft Or $iBottom <= $iTop Then
+        Return False
+    EndIf
+    Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
+EndFunc
+
+; Survol "pixel-perfect" d'un asset de decor dessine au monde : vrai seulement si
+; le curseur tombe sur un pixel OPAQUE du sprite (issue #719). Regle le cas de
+; sprites qui se chevauchent (ex. la table basse visible dans une zone
+; transparente du lit) sans alourdir le survol : on ne lit qu'un pixel, et
+; uniquement pour les candidats dont la boite englobante contient deja le
+; curseur. Retombe sur le test rectangulaire si l'asset est absent.
+Func Scene_PointHitsWorldAsset($iAsset, $iWorldX, $iWorldY, $iMouseX, $iMouseY)
+    Return Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $iMouseX, $iMouseY)
+EndFunc
+
+; Vrai si un objet de decor "nommé" (casier/papiers en salle des profs, mobilier
+; en chambre) est sous le curseur. Ces objets sont dessines DEVANT les zones
+; d'action (canape...) : ils ont donc priorite sur le survol/clic de l'action
+; repos quand les hitboxes se chevauchent (issue #719), evitant deux popups.
+Func Scene_IsDecorNameObjectHovered($iMouseX, $iMouseY)
+    If Scene_IsStaffRoom() Then
+        Return (Scene_GetStaffRoomDecorHovered($iMouseX, $iMouseY) >= 0)
+    EndIf
+    If Scene_IsHome() Then
+        Return (Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY) >= 0)
+    EndIf
+    Return False
+EndFunc
+
+; Hamster cliquable (issue #719) : tremblement gauche-droite + 2 sons enchaines.
+Func Scene_HandleHamsterClick($iMouseX, $iMouseY)
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    Render_GetWorldAssetScreenBoundsAt($ASSET_HAMSTER, $g_tScene[$SCENE_ROOM_2_X] + 189, $g_tScene[$SCENE_ROOM_2_Y] + 23, $iLeft, $iTop, $iRight, $iBottom)
+    If Not Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
+        Return False
+    EndIf
+    DecorFx_TriggerHamsterShake()
+    Return True
+EndFunc
+
+; Interrupteur cliquable (issue #719) : inclus dans la texture du mur (pas
+; d'asset propre), hitbox rectangulaire en coordonnees monde locales 62,70->63,73
+; (mur dessine a roomX+3, roomY-3) elargie d'une petite marge de confort. Present
+; dans les 3 salles. Clic : son + onomatopee flottante "Clic." (mode tap).
+Func Scene_HandleInterrupteurClick($iMouseX, $iMouseY)
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+    Local $aRoomX[3] = [$g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_3_X]]
+    Local $aRoomY[3] = [$g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_Y]]
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    For $i = 0 To 2
+        Render_GetWorldRectScreenBounds($aRoomX[$i] + 63, $aRoomY[$i] + 65, $aRoomX[$i] + 68, $aRoomY[$i] + 72, $iLeft, $iTop, $iRight, $iBottom)
+        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
+            Sound_PlaySfx("assets/sounds/sfx/54__SFX_click.wav")
+            Teacher_SpawnTapText($iMouseX, $iMouseY, L10n_Get("LightSwitchNoise"), 0xFFFFFF)
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Globe cliquable (issue #719) : wind.png passe brievement devant le globe.
+Func Scene_HandleGlobeClick($iMouseX, $iMouseY)
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    Render_GetWorldAssetScreenBoundsAt($ASSET_DECO_GLOBE, $g_tScene[$SCENE_ROOM_1_X] + 182, $g_tScene[$SCENE_ROOM_1_Y] + 141, $iLeft, $iTop, $iRight, $iBottom)
+    If Not Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
+        Return False
+    EndIf
+    DecorFx_TriggerGlobeWind()
+    Return True
+EndFunc
+
+; Nom (cle L10n) de l'objet de decor de classe survole, ou "" (issue #719).
+; Mutualise les bounds des handlers de clic. Ordre = du plus specifique/avant au
+; plus general ; les hitboxes se chevauchent rarement.
+Func Scene_GetClassDecorHoverName($iMouseX, $iMouseY)
+    If Not Scene_IsSchool() Then
+        Return ""
+    EndIf
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+
+    If Scene_IsPointInsideSkully($iMouseX, $iMouseY) Then Return "Skully"
+    If Scene_IsPointInsideBonaparte($iMouseX, $iMouseY) Then Return "Skully2"
+
+    Render_GetAquariumScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "FishTank"
+
+    Render_GetWorldAssetScreenBoundsAt($ASSET_HAMSTER, $g_tScene[$SCENE_ROOM_2_X] + 189, $g_tScene[$SCENE_ROOM_2_Y] + 23, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Hamster"
+
+    Render_GetWorldAssetScreenBoundsAt($ASSET_DECO_GLOBE, $g_tScene[$SCENE_ROOM_1_X] + 182, $g_tScene[$SCENE_ROOM_1_Y] + 141, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Earth"
+
+    Render_GetWorldAssetScreenBoundsAt($ASSET_COUCOU, $g_tScene[$SCENE_ROOM_1_X] + 210, $g_tScene[$SCENE_ROOM_1_Y] + 24, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Cuckoo"
+
+    Render_GetWorldAssetScreenBoundsAt($ASSET_COFFRE_FORT, $g_tScene[$SCENE_ROOM_1_X] + 114, $g_tScene[$SCENE_ROOM_1_Y] + 29, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Safe"
+
+    Render_GetWorldAssetScreenBoundsAt($ASSET_MATH_CARDE_1_FLIP, $g_tScene[$SCENE_ROOM_2_X] + 28, $g_tScene[$SCENE_ROOM_2_Y] + 80, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "MathPortraits"
+    Render_GetWorldAssetScreenBoundsAt($ASSET_MATH_CARDE_2_FLIP, $g_tScene[$SCENE_ROOM_2_X] + 37, $g_tScene[$SCENE_ROOM_2_Y] + 72, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "MathPortraits"
+
+    ; Videoprojecteur (2 instances) et armoire (3 instances) : deja cliquables.
+    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_2_X] + 174, $g_tScene[$SCENE_ROOM_2_Y] + 132, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Projector"
+    Render_GetVideoprojecteurScreenBoundsAt($g_tScene[$SCENE_ROOM_3_X] + 76, $g_tScene[$SCENE_ROOM_3_Y] + 94, $iLeft, $iTop, $iRight, $iBottom)
+    If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Projector"
+
+    Local $aArmoireX[3] = [$g_tScene[$SCENE_ROOM_1_X] + 317, $g_tScene[$SCENE_ROOM_2_X] + 86, $g_tScene[$SCENE_ROOM_3_X] + 30]
+    Local $aArmoireY[3] = [$g_tScene[$SCENE_ROOM_1_Y] + 78, $g_tScene[$SCENE_ROOM_2_Y] + 43, $g_tScene[$SCENE_ROOM_3_Y] + 71]
+    For $i = 0 To 2
+        Render_GetArmoireDoubleScreenBoundsAt($aArmoireX[$i], $aArmoireY[$i], $iLeft, $iTop, $iRight, $iBottom)
+        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "Closet"
+    Next
+
+    ; Dessins d'enfants (3 instances) et interrupteur (3 salles).
+    Local $aDrawX[3] = [$g_tScene[$SCENE_ROOM_1_X] + 295, $g_tScene[$SCENE_ROOM_2_X] + 239, $g_tScene[$SCENE_ROOM_3_X] + 211]
+    Local $aDrawY[3] = [$g_tScene[$SCENE_ROOM_1_Y] + 67, $g_tScene[$SCENE_ROOM_2_Y] + 39, $g_tScene[$SCENE_ROOM_3_Y] + 25]
+    For $i = 0 To 2
+        Render_GetWorldAssetScreenBoundsAt($ASSET_DECO_DRAWINGS, $aDrawX[$i], $aDrawY[$i], $iLeft, $iTop, $iRight, $iBottom)
+        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "KidsDrawing"
+    Next
+
+    Local $aRoomX[3] = [$g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_3_X]]
+    Local $aRoomY[3] = [$g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_Y]]
+    For $i = 0 To 2
+        Render_GetWorldRectScreenBounds($aRoomX[$i] + 63, $aRoomY[$i] + 65, $aRoomX[$i] + 68, $aRoomY[$i] + 72, $iLeft, $iTop, $iRight, $iBottom)
+        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then Return "LightSwitch"
+    Next
+
+    Return ""
 EndFunc
 
 Func Scene_AdjustTurnElapsed($iDelta)

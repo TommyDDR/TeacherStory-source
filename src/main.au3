@@ -993,6 +993,7 @@ Global Enum _
     $ASSET_HOME_TABLEAU_6, _
     $ASSET_HOME_TABLEAU_7, _
     $ASSET_HOME_TABLEAU_8, _
+    $ASSET_WIND, _
     $ASSET_MAX
 
 
@@ -1345,6 +1346,10 @@ Global $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
 ; cours : pilote la popup "Fenetre" ancree sur la souris. Fermee des que la
 ; souris quitte la fenetre.
 Global $g_bClassWindowHovered = False
+; Nom (cle L10n) de l'objet de decor interactif survole en classe / en chambre,
+; ou "" : pilote la popup "nom" ancree sur la souris (issue #719).
+Global $g_sClassDecorHoverName = ""
+Global $g_sHomeDecorHoverName = ""
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
@@ -1441,6 +1446,7 @@ Global $g_iRoomPlanRoom2CacheCameraX = -100000
 Global $g_iRoomPlanRoom2CacheCameraY = -100000
 Global $g_bRoomPlanRoom2CacheDoorOpen = False
 Global $g_bRoomPlanRoom2CacheArmoireOpen = False
+Global $g_bRoomPlanRoom2CacheHamsterHidden = False
 Global $g_hRoomPlanOtherCorridor2CacheBitmap = 0
 Global $g_hRoomPlanOtherCorridor2CacheGraphics = 0
 Global $g_iRoomPlanOtherCorridor2CacheCameraX = -100000
@@ -1554,6 +1560,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "JamesScooter.au3"
 #include "Vieux.au3"
 #include "RenderEffects.au3"
+#include "DecorFx.au3"
 #include "XpGainVfx.au3"
 #include "ForeignAssistant.au3"
 #include "SoundSystem.au3"
@@ -2375,6 +2382,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_DECO_GLOBE] = Render_LoadImage("assets/images/classroom/deco_globe.png")
     $g_aAssets[$ASSET_DECO_PAPER_SHEET] = Render_LoadImage("assets/images/classroom/deco_paper-sheet.png")
     $g_aAssets[$ASSET_DECO_DRAWINGS] = Render_LoadImage("assets/images/classroom/deco_drawings.png")
+    $g_aAssets[$ASSET_WIND] = Render_LoadImage("assets/images/gfx/wind.png")
     $g_aAssets[$ASSET_DECO_DISTRIBUTEUR] = Render_LoadImage("assets/images/classroom/deco_distributeur.png")
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
     If $g_aAssets[$ASSET_LOCKER_YELLOW] <> 0 Then
@@ -3719,7 +3727,13 @@ Func Render_GetWorldGlowPulseAlpha($iPhaseDivisorMs = 220)
 EndFunc
 
 Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY, $iPhaseDivisorMs = 220)
-    Local $bHovered = Render_IsMouseOverWorldAsset($iAsset, $iWorldX, $iWorldY)
+    ; Glow "survole" (jaune vif) uniquement sur les pixels opaques du sprite,
+    ; pas sur sa boite englobante transparente (issue #719) : coherent avec le
+    ; survol/clic pixel-perfect des objets (canape, etc.). Supprime aussi quand un
+    ; objet de decor devant (ex. casier sur le canape) est survole : il prime, donc
+    ; pas de glow hover sur l'objet d'action recouvert.
+    Local $bHovered = Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) _
+            And Not Scene_IsDecorNameObjectHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
     If $bHovered Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, 1.0)
         Return
@@ -4355,6 +4369,11 @@ Func Input_HandleMouse()
             If $bMouseInGameView Then
                 Hud_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 $g_iRestRoomHoveredActionSkillId = Scene_GetHoveredRestRoomActionSkillId($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                ; Un objet de decor devant (ex. casier jaune sur le canape) prime :
+                ; on n'affiche pas aussi la popup d'action repos (issue #719).
+                If $g_iRestRoomHoveredActionSkillId >= 0 And Scene_IsDecorNameObjectHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    $g_iRestRoomHoveredActionSkillId = -1
+                EndIf
                 ; Survol d'un tableau "valeur" en home (issue #431). Supprime quand
                 ; l'overlay tableau (clic) est ouvert : il prend toute la zone de jeu.
                 If ValeurTableau_IsOpen() Then
@@ -4368,6 +4387,18 @@ Func Input_HandleMouse()
                 Else
                     $g_bClassWindowHovered = False
                 EndIf
+                ; Nom de l'objet de decor survole (issue #719) : la popup fenetre
+                ; de classe est prioritaire, on ne calcule le decor que sinon.
+                If Scene_IsSchool() And Not $g_bClassWindowHovered Then
+                    $g_sClassDecorHoverName = Scene_GetClassDecorHoverName($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                Else
+                    $g_sClassDecorHoverName = ""
+                EndIf
+                If Scene_IsHome() And $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE Then
+                    $g_sHomeDecorHoverName = Scene_GetHomeDecorHoverName($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                Else
+                    $g_sHomeDecorHoverName = ""
+                EndIf
                 ; Souris dans la zone de jeu : plus aucune cible de survol hors-jeu.
                 ; Reset complet (pas seulement eleve/XP/note) sinon la popup
                 ; « Objectif bonus » reste figee quand on file vers la classe (#577).
@@ -4378,6 +4409,8 @@ Func Input_HandleMouse()
                 $g_iRestRoomHoveredActionSkillId = -1
                 $g_iHomeHoveredValeurId = -1
                 $g_bClassWindowHovered = False
+                $g_sClassDecorHoverName = ""
+                $g_sHomeDecorHoverName = ""
                 RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
                 $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
             EndIf
@@ -4456,6 +4489,8 @@ Func Input_HandleMouse()
         $g_iRestRoomHoveredActionSkillId = -1
         $g_iHomeHoveredValeurId = -1
         $g_bClassWindowHovered = False
+        $g_sClassDecorHoverName = ""
+        $g_sHomeDecorHoverName = ""
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = 0
@@ -4527,6 +4562,7 @@ Func Game_Update()
 
     If Scene_IsSchool() Then
         ReplayText_Update()
+        DecorFx_Update()
         Bus_Update()
         PassantDog_Update()
         Skater_Update()
@@ -5010,6 +5046,9 @@ Func Render_DrawScene()
         Moto_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         JamesScooter_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Vieux_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Objets de decor en cours d'animation (skully/bonaparte/hamster exclus du
+        ; bake statique, vent du globe) : dessines par-dessus la scene (issue #719).
+        DecorFx_DrawAnimatedClassDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
@@ -5027,6 +5066,7 @@ Func Render_DrawScene()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawClassWindowTip()
+        Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sClassDecorHoverName)
         Return
     EndIf
 
@@ -5048,6 +5088,7 @@ Func Render_DrawScene()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawRoomChrono()
+        Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
         HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

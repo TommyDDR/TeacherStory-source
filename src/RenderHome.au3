@@ -223,18 +223,17 @@ Func Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY)
         Return False
     EndIf
 
-    Local $iCouchWorldX = $HOME_RENDER_X + 137
-    Local $iCouchWorldY = $HOME_RENDER_Y + 21
-    Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
-    Local $iCanapeAsset = HomeDeco_GetCanapeAsset()
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iCanapeAsset))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iCanapeAsset))
-    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+    ; Survol pixel-perfect (issue #719) : seuls les pixels opaques du canape
+    ; declenchent l'action, pas les zones transparentes de sa boite englobante.
+    Return Scene_PointHitsWorldAsset(HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, $iMouseX, $iMouseY)
 EndFunc
 
 Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
     If Not Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+    ; Objet de decor devant (mobilier) : il prend le clic, pas l'action repos.
+    If Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY) >= 0 Then
         Return False
     EndIf
 
@@ -347,4 +346,62 @@ Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
         Return Room_StartDecorSay("UnknownAncestorDesc")
     EndIf
     Return False
+EndFunc
+
+; ============================================================================
+; Decor interactif de la chambre (issue #719) : survol -> nom, clic -> James
+; commente une courte description (meme mecanique que le decor de la salle des
+; profs, Room_StartDecorSay). Un objet = {worldX, worldY, asset, cleNom, cleDesc}.
+; Coordonnees monde absolues (le sprite est dessine a ces coords, cf.
+; Render_DrawHomeToGraphics / ...CoffeeTable / ...SdbWallGroup).
+; ============================================================================
+Global Enum $HOME_DECOR_WX, $HOME_DECOR_WY, $HOME_DECOR_ASSET, $HOME_DECOR_NAME_KEY, $HOME_DECOR_DESC_KEY, $HOME_DECOR_COLS
+
+Func Scene_BuildHomeDecorItems()
+    Local $aItems[6][$HOME_DECOR_COLS] = [ _
+            [$HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y, HomeDeco_GetAsset($HOMEDECO_TABLE_BASSE), "TableHome", "TableHomeDesc"], _
+            [$HOME_RENDER_X + 41, $HOME_RENDER_Y - 7, HomeDeco_GetAsset($HOMEDECO_LIT), "Bed", "BedDesc"], _
+            [$HOME_RENDER_X + 65, $HOME_RENDER_Y - 6, $ASSET_HOME_TABLE_CHEVET, "NightTable", "NightTableDesc"], _
+            [$HOME_RENDER_X + 157, $HOME_RENDER_Y + 60, HomeDeco_GetAsset($HOMEDECO_WC), "WC", "WCDesc"], _
+            [$HOME_RENDER_X + 36, $HOME_RENDER_Y + 46, HomeDeco_GetAsset($HOMEDECO_LAVABO), "Lavabo", "LavaboDesc"], _
+            [$HOME_RENDER_X - 13, $HOME_RENDER_Y + 48, HomeDeco_GetAsset($HOMEDECO_BAIGNOIRE), "Bath", "BathDesc"] _
+            ]
+    Return $aItems
+EndFunc
+
+; Index de l'objet de decor home survole, ou -1.
+Func Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY)
+    If Not Scene_IsHome() Then
+        Return -1
+    EndIf
+    Local $aItems = Scene_BuildHomeDecorItems()
+    For $i = 0 To UBound($aItems) - 1
+        ; Survol pixel-perfect : evite qu'une zone transparente d'un sprite (ex. le
+        ; lit au-dessus de la table basse) capture le survol a la place du sprite
+        ; reellement visible dessous (issue #719).
+        If Scene_PointHitsWorldAsset($aItems[$i][$HOME_DECOR_ASSET], $aItems[$i][$HOME_DECOR_WX], $aItems[$i][$HOME_DECOR_WY], $iMouseX, $iMouseY) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+; Nom (cle L10n) de l'objet de decor home survole, ou "".
+Func Scene_GetHomeDecorHoverName($iMouseX, $iMouseY)
+    Local $iIndex = Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY)
+    If $iIndex < 0 Then
+        Return ""
+    EndIf
+    Local $aItems = Scene_BuildHomeDecorItems()
+    Return $aItems[$iIndex][$HOME_DECOR_NAME_KEY]
+EndFunc
+
+; Clic sur un objet de decor home : James commente la description associee.
+Func Scene_HandleHomeDecorClick($iMouseX, $iMouseY)
+    Local $iIndex = Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY)
+    If $iIndex < 0 Then
+        Return False
+    EndIf
+    Local $aItems = Scene_BuildHomeDecorItems()
+    Return Room_StartDecorSay($aItems[$iIndex][$HOME_DECOR_DESC_KEY])
 EndFunc

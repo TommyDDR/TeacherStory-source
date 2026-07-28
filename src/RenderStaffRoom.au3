@@ -194,17 +194,17 @@ Func Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY)
         Return False
     EndIf
 
-    Local $iCouchWorldX = $STAFF_ROOM_RENDER_X + 39
-    Local $iCouchWorldY = $STAFF_ROOM_RENDER_Y + 54
-    Local $iScreenX = Render_WorldToScreenX($iCouchWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iCouchWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_CANAPE3_FLIP))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_CANAPE3_FLIP))
-    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
+    ; Survol pixel-perfect (issue #719) : seuls les pixels opaques du canape
+    ; declenchent l'action, pas les zones transparentes de sa boite englobante.
+    Return Scene_PointHitsWorldAsset($ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iMouseX, $iMouseY)
 EndFunc
 
 Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
     If Not Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+    ; Objet de decor devant (casier...) : il prend le clic, pas l'action repos.
+    If Scene_GetStaffRoomDecorHovered($iMouseX, $iMouseY) >= 0 Then
         Return False
     EndIf
 
