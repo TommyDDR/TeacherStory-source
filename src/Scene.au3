@@ -845,6 +845,26 @@ Func Scene_MoveStudentToTable($iStudent, $iTableIndex)
     Return True
 EndFunc
 
+; Une place est-elle occupee du point de vue des deplacements (Meneur,
+; Demenageur) ? Un eleve exclu (skill Exclusion) dont l'animation de sortie est
+; terminee a quitte la classe : sa place redevient une cible valide, meme si son
+; cartable reste affiche (occupation visuelle conservee via TABLE_OCCUPANT,
+; US #711/#727). Tant qu'il marche encore vers la porte (walker vivant), la
+; place reste consideree occupee -> elle n'est liberee qu'a la fin du fondu.
+Func Scene_IsTableOccupiedForMovement($iTableIndex)
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        Return False
+    EndIf
+    Local $iOccupant = Int($g_aTables[$iTableIndex][$TABLE_OCCUPANT])
+    If $iOccupant < 0 Then
+        Return False
+    EndIf
+    If Student_IsExcluded($iOccupant) And Not StudentWalk_IsWalking($iOccupant) Then
+        Return False
+    EndIf
+    Return True
+EndFunc
+
 Func Scene_SwapStudentsTables($iStudentA, $iStudentB)
     If $iStudentA < 0 Or $iStudentA >= UBound($g_aStudents) Then
         Return False
@@ -1075,7 +1095,7 @@ Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
     If $iTableIndex < 0 Then
         Return False
     EndIf
-    If $g_aTables[$iTableIndex][$TABLE_OCCUPANT] >= 0 Then
+    If Scene_IsTableOccupiedForMovement($iTableIndex) Then
         Return False
     EndIf
 
@@ -1766,7 +1786,7 @@ EndFunc
 
 Func Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
     For $i = 0 To UBound($g_aTables) - 1
-        If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
+        If Scene_IsTableOccupiedForMovement($i) Then
             ContinueLoop
         EndIf
         If Scene_IsPointInsideEmptySeatGhost($i, $iMouseX, $iMouseY) Then

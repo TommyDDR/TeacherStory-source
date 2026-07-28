@@ -623,6 +623,13 @@ Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
         Return False
     EndIf
 
+    ; Exclusion (US #727) : cinematique dediee (James pointe, traits, saut,
+    ; pleurs, sortie). Prioritaire sur la mise en scene generique ci-dessous ;
+    ; si elle ne demarre pas (ecole/anim occupee), on retombe sur SkillCast.
+    If ExclusionCutscene_TryStart($iSkillIndex, $iSkillId, $iTargetStudent) Then
+        Return True
+    EndIf
+
     ; En classe, l'effet est mis en scene (issue #684) : James marche jusqu'au
     ; node ATTACK, joue son animation, et l'application reelle est rejouee par
     ; SkillCast_ApplyPending a l'arrivee.
@@ -2938,7 +2945,7 @@ Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
         $g_sSkillsLastError = "Eleve source invalide."
         Return False
     EndIf
-    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Or $g_aTables[$iTableIndex][$TABLE_OCCUPANT] >= 0 Then
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Or Scene_IsTableOccupiedForMovement($iTableIndex) Then
         $g_sSkillsLastError = "Place cible invalide."
         Return False
     EndIf
@@ -3427,7 +3434,7 @@ Func Skills_HandleMoveStudentForward($iStudent)
         $g_sSkillsLastError = "Aucune place devant."
         Return False
     EndIf
-    If Int($g_aTables[$iTargetTable][$TABLE_OCCUPANT]) >= 0 Then
+    If Scene_IsTableOccupiedForMovement($iTargetTable) Then
         $g_sSkillsLastError = "La place devant est occupee."
         Return False
     EndIf
@@ -3462,7 +3469,7 @@ Func Skills_HandleLeaderAction($iSourceSkillId = -1)
     ; qu'aucun eleve plus avance ne le pourra (les rangs devant sont tous pleins).
     Local $aOccupied[UBound($g_aTables)]
     For $i = 0 To UBound($g_aTables) - 1
-        $aOccupied[$i] = (Int($g_aTables[$i][$TABLE_OCCUPANT]) >= 0)
+        $aOccupied[$i] = Scene_IsTableOccupiedForMovement($i)
     Next
 
     Local $iMoveCount = 0
@@ -3834,10 +3841,27 @@ Func Skills_HandleExcludeStudent($iTargetStudent)
 
     ; Exclusion (US #711) : l'eleve quitte le cours mais n'est PAS battu. Son
     ; cartable reste en place (on conserve l'occupation de sa table) ; il n'est
-    ; plus dessine (SEATED = False) ni ciblable/attaquant (Student_IsExcluded ->
-    ; State_IsStudentActive = False) et le reste jusqu'au prochain cours.
+    ; plus ciblable/attaquant (Student_IsExcluded -> State_IsStudentActive = False)
+    ; et le reste jusqu'au prochain cours. Le drapeau logique est pose tout de
+    ; suite ; l'eleve reste toutefois dessine tant que son runner de sortie vit.
     $g_aStudents[$iTargetStudent][$STUDENT_EXCLUDED] = 1
-    $g_aStudents[$iTargetStudent][$STUDENT_SEATED] = False
+
+    ; US #727 : la cinematique d'exclusion (James pointe, traits, saut, pleurs)
+    ; pilote la sortie. Pendant celle-ci, on se contente de detacher l'eleve de
+    ; sa table (StudentWalk_StandBeside) ; la sortie par la porte est declenchee
+    ; a la toute fin de la cinematique (ExclusionCutscene_CbBeginExit).
+    If ExclusionCutscene_IsActive() Then
+        ExclusionCutscene_DetachTarget()
+        Return True
+    EndIf
+
+    ; Repli (cinematique non demarree : hors ecole, autre animation en cours...) :
+    ; l'eleve sort directement par la porte (marche + porte + fondu). Le runner
+    ; passe $STUDENT_SEATED a False et dessine l'eleve jusqu'a la fin du fondu.
+    StudentExclude_StartRunner($iTargetStudent)
+    If Not StudentWalk_IsWalking($iTargetStudent) Then
+        $g_aStudents[$iTargetStudent][$STUDENT_SEATED] = False
+    EndIf
     Return True
 EndFunc
 

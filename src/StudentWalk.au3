@@ -80,7 +80,11 @@ Global Const $SWALK_EXIT_FADE_MS = 5
 ; encore a sa place (le decalage visuel casserait sinon la marge de 1px
 ; derriere sa propre table, cf. $STUDENT_WALK_DEPTH_OFFSET).
 Global Const $SWALK_STAND_ANCHOR_Y = 6
-Global Const $SWALK_POINTS_BASE = 7
+; 1 = runner d'exclusion (skill Exclusion, US #727) : a l'arrivee a la porte, la
+; porte s'ouvre, le fondu dure $STUDENT_EXCLUDE_FADE_MS (au lieu du fondu de fin
+; de cours) puis la porte se referme. Les autres runners (fin de cours) valent 0.
+Global Const $SWALK_EXCLUDE = 7
+Global Const $SWALK_POINTS_BASE = 8
 Global Const $SWALK_MAX = $SWALK_POINTS_BASE + ($STUDENT_WALK_MAX_POINTS * 2)
 Global $g_aStudentWalkers[0][$SWALK_MAX]
 
@@ -94,6 +98,7 @@ Global Enum _
 ; Tous les eleves courent a la porte et disparaissent en fondu en l'atteignant.
 Global Const $STUDENT_EXIT_RUN_SPEED_MULT = 2.5    ; course = 2.5x la marche
 Global Const $STUDENT_EXIT_FADE_MS = 100           ; fondu de disparition a la porte
+Global Const $STUDENT_EXCLUDE_FADE_MS = 150         ; fondu de l'eleve exclu (skill Exclusion, US #727)
 Global Const $STUDENT_EXIT_STAGGER_MAX_MS = 400    ; depart echelonne aleatoire
 ; Node porte (espace pieds, ligne du sol de James) -> ancre eleve, meme
 ; convention que les assistants (cf. [[project_espaces_coordonnees_classe]]).
@@ -504,6 +509,9 @@ Func StudentWalk_CommitWalkerPath($iStudent, ByRef $aPath, $iCount, $iExitMode)
     $g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE] = $iExitMode
     $g_aStudentWalkers[$iWalker][$SWALK_EXIT_FADE_MS] = 0
     $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = 0
+    ; Recyclage d'un walker : le drapeau d'exclusion est rearme explicitement par
+    ; StudentExclude_StartRunner apres coup ; ici on le remet a 0 par defaut.
+    $g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE] = 0
     For $i = 0 To $iCount - 1
         $g_aStudentWalkers[$iWalker][$SWALK_POINTS_BASE + ($i * 2)] = $aPath[$i][0]
         $g_aStudentWalkers[$iWalker][$SWALK_POINTS_BASE + ($i * 2) + 1] = $aPath[$i][1]
@@ -566,6 +574,12 @@ Func StudentWalk_AdvanceWalker($iWalker, $fStep)
         If Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_RUN Then
             $g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE] = $STUDENT_EXIT_MODE_FADING
             $g_aStudentWalkers[$iWalker][$SWALK_EXIT_FADE_MS] = 0
+            ; Exclusion (US #727) : arrive devant la porte, elle s'ouvre juste
+            ; avant le fondu (contrairement a la fin de cours ou elle est deja
+            ; ouverte). Elle se refermera a la fin du fondu (StudentWalk_Update).
+            If Int($g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE]) <> 0 Then
+                StudentExclude_OpenDoor()
+            EndIf
             Return False
         EndIf
         ; Arrivee en classe (issue #652) : reste debout a cote de sa chaise,
@@ -697,8 +711,16 @@ Func StudentWalk_Update()
                 ; retire SANS rasseoir l'eleve ($STUDENT_SEATED reste False,
                 ; il n'est plus dessine nulle part -> il a quitte la classe).
                 $g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS] = Number($g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS]) + ($fDeltaSeconds * 1000)
-                If Number($g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS]) >= $STUDENT_EXIT_FADE_MS Then
+                Local $bExcludeRunner = (Int($g_aStudentWalkers[$i][$SWALK_EXCLUDE]) <> 0)
+                Local $fFadeTarget = ($bExcludeRunner ? $STUDENT_EXCLUDE_FADE_MS : $STUDENT_EXIT_FADE_MS)
+                If Number($g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS]) >= $fFadeTarget Then
                     StudentWalk_RemoveWalker($i)
+                    ; Exclusion (US #727) : le fondu est termine, l'eleve a quitte
+                    ; la classe (EXCLUDED deja pose, SEATED False) ; on referme la
+                    ; porte des qu'aucun autre exclu n'est encore en sortie.
+                    If $bExcludeRunner And StudentExclude_CountRunners() = 0 Then
+                        StudentExclude_CloseDoor()
+                    EndIf
                 Else
                     $i += 1
                 EndIf
@@ -735,9 +757,16 @@ Func StudentWalk_FinishAll()
     ; inclus, comme tout autre marcheur restant).
     ReDim $g_aStudentPendingSits[0][$SSIT_MAX]
     For $i = 0 To UBound($g_aStudentWalkers) - 1
-        StudentWalk_SeatStudent(Int($g_aStudentWalkers[$i][$SWALK_STUDENT]))
+        Local $iSeatStudent = Int($g_aStudentWalkers[$i][$SWALK_STUDENT])
+        ; Eleve exclu en cours de sortie (US #727) : il a quitte la classe, ne
+        ; pas le rasseoir (il reapparaitrait a sa table) — il reste hors jeu
+        ; (SEATED False, EXCLUDED conserve pour la sauvegarde / le prochain cours).
+        If Student_IsExcluded($iSeatStudent) Then ContinueLoop
+        StudentWalk_SeatStudent($iSeatStudent)
     Next
     ReDim $g_aStudentWalkers[0][$SWALK_MAX]
+    ; Porte laissee ouverte par une sortie d'exclusion interrompue : refermee.
+    StudentExclude_CloseDoor()
 EndFunc
 
 ; ============================================================================
@@ -889,6 +918,52 @@ Func StudentExit_StartRunner($iStudent)
     StudentWalk_CommitWalkerPath($iStudent, $aPath, $iCount, $STUDENT_EXIT_MODE_RUN)
 EndFunc
 
+; ============================================================================
+; Exclusion (skill Exclusion, US #727) : l'eleve cible quitte la classe par la
+; porte comme en fin de cours, mais seul. Reutilise le runner mono-eleve de fin
+; de cours (StudentExit_StartRunner) en armant le drapeau $SWALK_EXCLUDE : la
+; porte s'ouvre a l'arrivee, l'eleve disparait en fondu ($STUDENT_EXCLUDE_FADE_MS)
+; puis la porte se referme (StudentWalk_AdvanceWalker / StudentWalk_Update).
+; ============================================================================
+
+; Lance la sortie d'un eleve exclu depuis sa position courante. L'appelant a
+; deja pose $STUDENT_EXCLUDED = 1 (logique #711). No-op hors ecole (aucun
+; walker cree) : l'appelant bascule alors sur le repli instantane.
+Func StudentExclude_StartRunner($iStudent)
+    StudentExit_StartRunner($iStudent)
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    If $iWalker < 0 Then Return
+    $g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE] = 1
+EndFunc
+
+; Nombre de runners d'exclusion encore en sortie (course ou fondu). Sert a ne
+; refermer la porte qu'apres le dernier exclu (casts multiples).
+Func StudentExclude_CountRunners()
+    Local $iCount = 0
+    For $i = 0 To UBound($g_aStudentWalkers) - 1
+        If Int($g_aStudentWalkers[$i][$SWALK_EXCLUDE]) <> 0 Then $iCount += 1
+    Next
+    Return $iCount
+EndFunc
+
+; Ouvre la porte de la salle active (flag partage avec la fin de cours) + SFX.
+; Idempotent : ne rejoue pas le son si la porte est deja ouverte.
+Func StudentExclude_OpenDoor()
+    If Not Scene_IsSchool() Then Return
+    If $g_bSchoolIntroDoorOpen Then Return
+    $g_bSchoolIntroDoorOpen = True
+    TeacherCutscene_PlayDoorSfx(True)
+    Render_InvalidateAllCaches()
+EndFunc
+
+; Referme la porte de la salle active + SFX. Idempotent.
+Func StudentExclude_CloseDoor()
+    If Not $g_bSchoolIntroDoorOpen Then Return
+    $g_bSchoolIntroDoorOpen = False
+    TeacherCutscene_PlayDoorSfx(False)
+    Render_InvalidateAllCaches()
+EndFunc
+
 ; True tant qu'au moins un eleve n'a pas fini de quitter la classe (depart en
 ; attente, course ou fondu en cours). Condition d'attente de la cinematique.
 Func StudentExit_AllGone()
@@ -912,7 +987,8 @@ Func StudentWalk_GetExitDrawAlpha($iStudent)
     Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
     If $iWalker < 0 Then Return 1.0
     If Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) <> $STUDENT_EXIT_MODE_FADING Then Return 1.0
-    Local $fAlpha = 1.0 - (Number($g_aStudentWalkers[$iWalker][$SWALK_EXIT_FADE_MS]) / $STUDENT_EXIT_FADE_MS)
+    Local $fFadeTarget = (Int($g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE]) <> 0 ? $STUDENT_EXCLUDE_FADE_MS : $STUDENT_EXIT_FADE_MS)
+    Local $fAlpha = 1.0 - (Number($g_aStudentWalkers[$iWalker][$SWALK_EXIT_FADE_MS]) / $fFadeTarget)
     If $fAlpha < 0 Then $fAlpha = 0
     If $fAlpha > 1 Then $fAlpha = 1
     Return $fAlpha

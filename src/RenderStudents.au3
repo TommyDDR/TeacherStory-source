@@ -590,6 +590,12 @@ Func Render_DrawWalkingStudent($iIndex)
     ; porte que sur le groupe tete, mirore autour de son propre centre.
     If StudentWalk_IsStanding($iIndex) Then
         Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        ; Exclusion (US #727) : l'eleve exclu detache garde le layering de l'assise
+        ; (bas derriere le bureau, haut devant) -- on reintercale le plateau de sa
+        ; table entre son bas et son haut, y compris pendant son saut en arriere.
+        If ExclusionCutscene_IsDeskInterleaveStudent($iIndex) Then
+            ExclusionCutscene_DrawSeatDeskOver($iIndex)
+        EndIf
         Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
 
         Local $iHeadMirrorX = 0
@@ -702,6 +708,7 @@ Global Enum _
         $TABLE_GROUP_STATE_BARS_BOREDOM, _
         $TABLE_GROUP_STATE_BARS_PACKED, _
         $TABLE_GROUP_STATE_VISUAL_VERSION, _
+        $TABLE_GROUP_STATE_BAG, _
         $TABLE_GROUP_STATE_MAX
 Global $g_aTableGroupState[0][$TABLE_GROUP_STATE_MAX]
 ; Incremente a chaque rebuild global des composites eleves : protege le cache
@@ -773,7 +780,7 @@ EndFunc
 
 ; Dessin direct du groupe (sequence historique), utilise pour remplir le
 ; composite et comme repli si la creation du bitmap echoue.
-Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1)
     Local $iX = Scene_GetTableWorldX($iTableIndex)
     Local $iY = Scene_GetTableWorldY($iTableIndex)
     Local $iScrX = 0, $iScrY = 0
@@ -787,14 +794,23 @@ Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bD
         Render_DrawStudentLower($iStudentIndex, $iScrX, $iScrY, $bDefeated)
     EndIf
 
-    Render_DrawTableTopForStudent($g_tEngine[$ENGINE_LOGICAL_GFX], $iTableAsset, $iX, $iY - 1, $iStudentIndex, $bDefeated)
+    ; Exclusion (US #727) : la table de l'eleve exclu detache ne dessine pas son
+    ; plateau ici -- il est redessine une seule fois dans la passe acteur (entre
+    ; le bas et le haut du corps) pour eviter le double plateau semi-transparent.
+    If Not ExclusionCutscene_IsSeatTable($iTableIndex) Then
+        Render_DrawTableTopForStudent($g_tEngine[$ENGINE_LOGICAL_GFX], $iTableAsset, $iX, $iY - 1, $iStudentIndex, $bDefeated)
+    EndIf
+    ; Sac : dessine pour l'occupant assis, MAIS aussi pour un eleve exclu parti
+    ; (US #711/#727 : le cartable reste a sa place). Decouple du corps ($iBagStudent).
+    If $iBagStudent >= 0 Then
+        Render_DrawStudentBagToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + 17, $iY + 9, $iBagStudent)
+    EndIf
     If $iStudentIndex >= 0 Then
-        Render_DrawStudentBagToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX + 17, $iY + 9, $iStudentIndex)
         Render_DrawStudentUpper($iStudentIndex, $iScrX, $iScrY, $bDefeated)
     EndIf
 EndFunc
 
-Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1)
     Local $iScale = $WORLD_RENDER_SCALE
     Local $iTableX = Scene_GetTableWorldX($iTableIndex)
     Local $iTableY = Scene_GetTableWorldY($iTableIndex)
@@ -809,12 +825,14 @@ Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentInde
     Render_ExpandTableGroupBounds($iMinX, $iMinY, $iMaxX, $iMaxY, 0, -1 * $iScale, _
             Render_GetAssetWidth($iTableAsset) * $iScale, (-1 + Render_GetAssetHeight($iTableAsset)) * $iScale)
 
-    If $iStudentIndex >= 0 Then
-        ; Sac a (+17, +9).
-        Local $iBagAsset = Render_GetStudentBagAsset($iStudentIndex)
+    ; Sac a (+17, +9) : present pour l'assis comme pour l'exclu parti ($iBagStudent).
+    If $iBagStudent >= 0 Then
+        Local $iBagAsset = Render_GetStudentBagAsset($iBagStudent)
         Render_ExpandTableGroupBounds($iMinX, $iMinY, $iMaxX, $iMaxY, 17 * $iScale, 9 * $iScale, _
                 (17 + Render_GetAssetWidth($iBagAsset)) * $iScale, (9 + Render_GetAssetHeight($iBagAsset)) * $iScale)
+    EndIf
 
+    If $iStudentIndex >= 0 Then
         ; Boite du composite eleve, elargie de la plus grande marge de glow.
         Local $iStudentRelX = (Int($g_aStudents[$iStudentIndex][$STUDENT_WORLD_X]) - $iTableX) * $iScale
         Local $iStudentRelY = (Int($g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y]) - $iTableY) * $iScale
@@ -897,7 +915,7 @@ Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentInde
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hGfx
     $g_bRenderSkipWorldCulling = True
     _GDIPlus_GraphicsTranslateTransform($hGfx, -$iOriginScreenX, -$iOriginScreenY)
-    Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+    Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
     _GDIPlus_GraphicsResetTransform($hGfx)
     $g_bRenderSkipWorldCulling = False
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hPrevGfx
@@ -908,7 +926,17 @@ Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentInde
 EndFunc
 
 Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
-    Local $iStudentIndex = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
+    ; Exclusion (US #727) : la table de l'eleve exclu detache est rendue en direct
+    ; (hors cache) et sans son plateau (chaise seule) ; le plateau est redessine
+    ; une fois dans la passe acteur. Bypass le cache pour ne pas y figer un
+    ; composite sans plateau qui resservirait apres la cinematique.
+    If ExclusionCutscene_IsSeatTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, -1, False)
+        Return
+    EndIf
+
+    Local $iOccupant = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
+    Local $iStudentIndex = $iOccupant
     ; Eleve en deplacement (issue #583) : il est dessine comme acteur mobile
     ; par Render_DrawDepthSortedClassroom, sa table est rendue vide. La cle
     ; d'etat du cache voit -1 -> rebuild aux deux transitions.
@@ -917,9 +945,19 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     EndIf
     Local $bDefeated = Render_IsStudentDefeated($iStudentIndex)
 
+    ; Sac : l'occupant assis, OU un eleve exclu parti (US #711/#727 : son cartable
+    ; reste a sa place meme s'il n'est plus dessine). Cle de cache dediee (un siege
+    ; vide et un siege d'exclu ont tous deux $iStudentIndex = -1, mais un sac different).
+    Local $iBagStudent = -1
+    If $iStudentIndex >= 0 Then
+        $iBagStudent = $iStudentIndex
+    ElseIf $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) And Student_IsExcluded($iOccupant) Then
+        $iBagStudent = $iOccupant
+    EndIf
+
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
         Return
     EndIf
 
@@ -946,15 +984,17 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_HP] <> $iBarsHp Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_BOREDOM] <> $iBarsBoredom Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_PACKED] <> $iBarsPacked Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BAG] <> $iBagStudent Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_VISUAL_VERSION] <> $g_iStudentVisualVersion)
     EndIf
 
     If $bDirty Then
-        If Not Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated) Then
-            Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated)
+        If Not Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent) Then
+            Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
             Return
         EndIf
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_ASSET] = $iTableAsset
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BAG] = $iBagStudent
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_OCCUPANT] = $iStudentIndex
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_DEFEATED] = Int($bDefeated)
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_GLOW] = $iGlowKind

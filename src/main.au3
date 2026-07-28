@@ -1578,6 +1578,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
 #include "SkillCast.au3"
+#include "ExclusionCutscene.au3"
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
@@ -4607,6 +4608,7 @@ Func Game_Update()
         JamesScooter_Update()
         Vieux_Update()
         StudentWalk_Update()
+        ExclusionCutscene_Update()
         AssistVisual_Update()
         LateStudent_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
@@ -5089,6 +5091,7 @@ Func Render_DrawScene()
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         XpGainVfx_Draw()
+        ExclusionCutscene_Draw()
         ForeignAssistant_DrawSummonVfx()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
@@ -5190,7 +5193,7 @@ Func Render_DrawGridSelection()
     If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
         If Hud_IsSwapActionSelected() Then
             For $i = 0 To UBound($g_aTables) - 1
-                If $g_aTables[$i][$TABLE_OCCUPANT] >= 0 Then
+                If Scene_IsTableOccupiedForMovement($i) Then
                     ContinueLoop
                 EndIf
                 Render_DrawEmptySeatGhost($i)
