@@ -204,6 +204,14 @@ Global $g_fAssistBogerGroundY = 0.0
 Global $g_iAssistBogerImpactFrame = 0
 Global $g_hAssistBogerImpactTimer = 0
 Global $g_hAssistBogerSheet = 0                    ; bitmap lazy (dispose enregistre)
+; Popup au survol de l'assistant (US #739) : survol pixel-perfect + cache du
+; cartouche, texte-keye (reconstruit seulement au changement d'assistant).
+Global Const $ASSIST_VISUAL_TIP_MAX_W = 122        ; largeur max, comme les popups d'objet
+Global $g_bAssistVisualHovered = False
+Global $g_hAssistVisualTipBmp = 0
+Global $g_sAssistVisualTipCacheText = ""
+Global $g_iAssistVisualTipW = 0
+Global $g_iAssistVisualTipH = 0
 
 ; ============================================================================
 ; Donnees de feuille
@@ -501,6 +509,7 @@ Func AssistVisual_Reset()
     $g_iAssistVisualPauseMs = 0
     $g_sAssistVisualSayText = ""
     $g_hAssistVisualSayTimer = 0
+    $g_bAssistVisualHovered = False
 EndFunc
 
 Func AssistVisual_ArmEddyBoogerTimer()
@@ -1234,4 +1243,151 @@ Func AssistVisual_DrawOverlays($hGraphics)
                     $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
         EndIf
     EndIf
+EndFunc
+
+; ============================================================================
+; Survol de l'assistant : popup nom + description (US #739)
+; ----------------------------------------------------------------------------
+; Le survol est pixel-perfect sur la frame REELLEMENT dessinee (feuille +
+; cellule + miroir), donc pas de popup sur le vide de la boite englobante. Il est
+; coupe pendant les transitions ou l'assistant n'est pas pleinement present :
+; fondu d'apparition a la porte et envol de Tizoc.
+; ============================================================================
+
+; Point ecran sur un pixel opaque du sprite de l'assistant. La geometrie doit
+; rester identique a AssistVisual_Draw, sinon le masque alpha est decale.
+Func AssistVisual_IsPointOnSprite($iPointX, $iPointY)
+    If Not AssistVisual_IsVisible() Then
+        Return False
+    EndIf
+    If $g_hAssistVisualFadeInTimer <> 0 Or $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY Then
+        Return False
+    EndIf
+
+    Local $iRoster = Int($g_iAssistVisualRoster)
+    Local $hSheet = AssistantComposit_GetSheet($iRoster)
+    If $hSheet = 0 Then
+        Return False
+    EndIf
+
+    ; Repli sur la ligne "face" comme au dessin, mais sans toucher aux globals
+    ; d'animation (le survol ne doit rien modifier).
+    Local $iLine = $g_iAssistVisualAnimLine
+    Local $iFrameCount = AssistVisual_GetLineFrameCount($iRoster, $iLine)
+    If $iFrameCount < 1 Then
+        $iLine = $ASSIST_VISUAL_LINE_FACE
+        $iFrameCount = 1
+    EndIf
+    Local $iFrame = $g_iAssistVisualAnimFrame
+    If $iFrame < 0 Or $iFrame >= $iFrameCount Then
+        $iFrame = 0
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($g_fAssistVisualX)
+    Local $iScreenY = Render_WorldToScreenY($g_fAssistVisualY)
+    Return HitTest_PointOnBitmapOpaque($hSheet, _
+            $iScreenX + Render_ScaledOffset(7 - Int($ASSIST_VISUAL_FRAME_W / 2)), _
+            $iScreenY + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H), _
+            Render_ScaledSize($ASSIST_VISUAL_FRAME_W), Render_ScaledSize($ASSIST_VISUAL_FRAME_H), _
+            $iFrame * $ASSIST_VISUAL_FRAME_W, $iLine * $ASSIST_VISUAL_FRAME_H, _
+            $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $WORLD_RENDER_SCALE, _
+            $iPointX, $iPointY, Not $g_bAssistVisualFacingRight)
+EndFunc
+
+Func AssistVisual_UpdateHover($iMouseX, $iMouseY)
+    $g_bAssistVisualHovered = AssistVisual_IsPointOnSprite($iMouseX, $iMouseY)
+EndFunc
+
+; Cartouche sous le curseur, meme mecanique que la popup de nom de decor
+; (Render_DrawDecorNameTip) : cache texte-keye + MouseTip_BlitAtCursor. Le texte
+; suit la convention "Titre|Texte" (nom en couleur accent, description en corps).
+Func AssistVisual_DrawHoverTip($hGfx)
+    If $hGfx = 0 Or Not $g_bAssistVisualHovered Then
+        Return
+    EndIf
+
+    Local $iRoster = Int($g_iAssistVisualRoster)
+    Local $mParams[]
+    $mParams["nom_assistant"] = Assistants_GetName($iRoster)
+    $mParams["description_assistant"] = Assistants_GetDescription($iRoster)
+    Local $sText = L10n_Get("AssistantTip", $mParams)
+    If $sText = "" Then
+        Return
+    EndIf
+
+    AssistVisual_EnsureTipCache($hGfx, $sText)
+    If $g_hAssistVisualTipBmp = 0 Then
+        Return
+    EndIf
+    MouseTip_BlitAtCursor($hGfx, "assistant_tip", $g_hAssistVisualTipBmp, $g_iAssistVisualTipW, $g_iAssistVisualTipH)
+EndFunc
+
+Func AssistVisual_EnsureTipCache($hMeasureGfx, $sText)
+    If $g_hAssistVisualTipBmp <> 0 And $g_sAssistVisualTipCacheText = $sText Then Return
+
+    AssistVisual_DisposeTipCache()
+
+    Local $sTitle = ""
+    Local $sBody = $sText
+    Local $iSep = StringInStr($sText, "|")
+    If $iSep > 0 Then
+        $sTitle = StringLeft($sText, $iSep - 1)
+        $sBody = StringMid($sText, $iSep + 1)
+    EndIf
+
+    ; Largeur au contenu (+2px anti-retour a la ligne), plafonnee pour que les
+    ; longues descriptions s'enroulent.
+    Local $iContentW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $sBody, $FONT_SMALL)
+    If $sTitle <> "" Then
+        Local $iTitleW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $sTitle, $FONT_SMALL)
+        If $iTitleW > $iContentW Then
+            $iContentW = $iTitleW
+        EndIf
+    EndIf
+    $iContentW += 2
+    Local $iMaxContentW = Render_HudScaled($ASSIST_VISUAL_TIP_MAX_W) - ($SMALL_TEXT_PADDING_X * 2)
+    If $iContentW > $iMaxContentW Then
+        $iContentW = $iMaxContentW
+    EndIf
+    If $iContentW < 1 Then
+        Return
+    EndIf
+
+    Local $iTitleH = 0
+    If $sTitle <> "" Then
+        $iTitleH = SkillsUi_MeasureWrappedSmallTextHeight($hMeasureGfx, $sTitle, $FONT_SMALL, $iContentW)
+    EndIf
+    Local $iBodyH = SkillsUi_MeasureTokenizedSmallTextHeight($hMeasureGfx, $sBody, $FONT_SMALL, $iContentW)
+
+    Local $iW = $iContentW + ($SMALL_TEXT_PADDING_X * 2)
+    Local $iH = $iTitleH + $iBodyH
+
+    Local $hBmp = 0, $hG = 0
+    If Not MouseTip_CreateBitmap($iW, $iH, $hBmp, $hG) Then Return
+
+    Local $iBodyY = 0
+    If $sTitle <> "" Then
+        Render_DrawSmallTextOnGraphics($hG, $sTitle, 0, 0, $FONT_SMALL, $SKILLS_UI_POPUP_NAME_COLOR, $iContentW, $iTitleH)
+        ; Meme rapprochement titre/corps que les popups d'objet.
+        $iBodyY = $iTitleH - Render_HudScaled(2)
+    EndIf
+    SkillsUi_DrawTokenizedSmallText($hG, $sBody, 0, $iBodyY, $FONT_SMALL, $SKILLS_UI_POPUP_TEXT_COLOR, $iContentW)
+
+    _GDIPlus_GraphicsDispose($hG)
+
+    Render_RegisterDisposer("AssistVisual_DisposeTipCache")
+    $g_hAssistVisualTipBmp = $hBmp
+    $g_sAssistVisualTipCacheText = $sText
+    $g_iAssistVisualTipW = $iW
+    $g_iAssistVisualTipH = $iH
+EndFunc
+
+Func AssistVisual_DisposeTipCache()
+    If $g_hAssistVisualTipBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hAssistVisualTipBmp)
+        $g_hAssistVisualTipBmp = 0
+    EndIf
+    $g_sAssistVisualTipCacheText = ""
+    $g_iAssistVisualTipW = 0
+    $g_iAssistVisualTipH = 0
 EndFunc

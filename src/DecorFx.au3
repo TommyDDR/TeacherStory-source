@@ -182,6 +182,65 @@ Func DecorFx_DrawGlobeWind($hGraphics)
 EndFunc
 
 ; ============================================================================
+; Cartouche generique "popup souris" : bitmap autonome au fond noir qui suit le
+; curseur (centre en X, $MOUSE_TIP_CURSOR_GAP px dessous en Y, borne a la zone
+; logique). Sert au nom de decor (issue #719) et a la popup de l'assistant de
+; cours (US #739). Chaque appelant garde son propre cache texte-keye : ici on ne
+; partage que la fabrication du cartouche et la regle de placement.
+; ============================================================================
+Global Const $MOUSE_TIP_CURSOR_GAP = 15
+
+; Bitmap PARGB de $iW x $iH, contexte GDI+ pret pour du texte "small" et fond
+; deja rempli. Renvoie False (bitmap 0) en cas d'echec ; sinon l'appelant dessine
+; son texte dans $hGfxOut, le libere, et devient proprietaire de $hBmp.
+Func MouseTip_CreateBitmap($iW, $iH, ByRef $hBmp, ByRef $hGfxOut)
+    $hBmp = 0
+    $hGfxOut = 0
+    If $iW < 1 Or $iH < 1 Then Return False
+
+    Local $hNewBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $hNewBmp = 0 Then Return False
+    Local $hG = _GDIPlus_ImageGetGraphicsContext($hNewBmp)
+    If $hG = 0 Then
+        _GDIPlus_BitmapDispose($hNewBmp)
+        Return False
+    EndIf
+    _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hG, 0x00000000)
+
+    Local $hBg = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
+    _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
+    _GDIPlus_BrushDispose($hBg)
+
+    $hBmp = $hNewBmp
+    $hGfxOut = $hG
+    Return True
+EndFunc
+
+; Blit d'un cartouche deja construit sous le curseur. $sLayerName = calque
+; PopupAnim ; isHud=True -> fade-in a l'apparition, disparition immediate quand
+; le survol cesse.
+Func MouseTip_BlitAtCursor($hGfx, $sLayerName, $hBmp, $iW, $iH)
+    If $hGfx = 0 Or $hBmp = 0 Then
+        Return
+    EndIf
+
+    Local $iX = $g_tEngine[$ENGINE_MOUSE_X] - Int($iW / 2)
+    Local $iY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled($MOUSE_TIP_CURSOR_GAP)
+
+    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iW
+    If $iX > $iMaxX Then $iX = $iMaxX
+    If $iX < 0 Then $iX = 0
+    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $iH
+    If $iY > $iMaxY Then $iY = $iMaxY
+    If $iY < 0 Then $iY = 0
+
+    PopupAnim_BlitBitmapHud($hGfx, $sLayerName, $hBmp, $iX, $iY)
+EndFunc
+
+; ============================================================================
 ; Popup "nom de l'objet" au survol d'un objet de decor interactif (classe ou
 ; home, issue #719). Cartouche fond noir / texte blanc qui suit la souris,
 ; cache texte-keye (reconstruit seulement quand le libelle resolu change).
@@ -209,19 +268,7 @@ Func Render_DrawDecorNameTip($hGfx, $sKey)
         Return
     EndIf
 
-    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
-    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
-    Local $iX = $iMouseX - Int($g_iDecorNameTipW / 2)
-    Local $iY = $iMouseY + Render_HudScaled(15)
-
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iDecorNameTipW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iDecorNameTipH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
-
-    PopupAnim_BlitBitmapHud($hGfx, "decor_name", $g_hDecorNameTipBmp, $iX, $iY)
+    MouseTip_BlitAtCursor($hGfx, "decor_name", $g_hDecorNameTipBmp, $g_iDecorNameTipW, $g_iDecorNameTipH)
 EndFunc
 
 Func Render_EnsureDecorNameTipCache($hMeasureGfx, $sText)
@@ -235,23 +282,10 @@ Func Render_EnsureDecorNameTipCache($hMeasureGfx, $sText)
     Local $iH = Int($aMeasure[1])
     If $iW < 1 Or $iH < 1 Then Return
 
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
-    If $hBmp = 0 Then Return
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hBmp)
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hG, 0x00000000)
+    Local $hBmp = 0, $hG = 0
+    If Not MouseTip_CreateBitmap($iW, $iH, $hBmp, $hG) Then Return
 
-    Local $hBg = Render_CreateSolidBrush(0xFF000000)
-    _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
-    _GDIPlus_BrushDispose($hBg)
-
-    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, 0xFFFFFFFF, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $SKILLS_UI_POPUP_TEXT_COLOR, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hDecorNameTipBmp = $hBmp

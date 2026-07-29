@@ -4410,6 +4410,16 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Survol de l'assistant de cours (US #739) : hors du gate de survol, car
+        ; l'assistant se deplace en permanence — sous un curseur immobile le gate
+        ; ne rafraichirait le survol qu'une frame sur 12. Calcule AVANT le gate :
+        ; la suppression du nom de decor, elle, le lit dans le gate.
+        If $bMouseInGameView And Scene_IsSchool() Then
+            AssistVisual_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+        Else
+            AssistVisual_UpdateHover(-1, -1)
+        EndIf
+
         ; Gate des hit-tests de survol (issue #565) : souris immobile, camera
         ; stable et aucun clic => les cibles de survol n'ont pas change, on
         ; garde l'etat du frame precedent. Un filet periodique (12 frames,
@@ -4533,13 +4543,16 @@ Func Input_HandleMouse()
                 EndIf
                 If Scene_IsSchool() Then
                     $g_tEngine[$ENGINE_HOVER_STUDENT] = Scene_GetHoveredStudent($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-                    $g_bClassWindowHovered = Scene_IsPointOnWallStreetWindow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                    ; L'assistant (deja resolu au-dessus) est dessine DEVANT le
+                    ; mur : il masque la popup de fenetre de rue et le decor.
+                    $g_bClassWindowHovered = (Not $g_bAssistVisualHovered And Scene_IsPointOnWallStreetWindow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]))
                 Else
                     $g_bClassWindowHovered = False
                 EndIf
-                ; Nom de l'objet de decor survole (issue #719) : la popup fenetre
-                ; de classe est prioritaire, on ne calcule le decor que sinon.
-                If Scene_IsSchool() And Not $g_bClassWindowHovered Then
+                ; Nom de l'objet de decor survole (issue #719) : les popups
+                ; assistant et fenetre de classe sont prioritaires, on ne calcule
+                ; le decor que sinon.
+                If Scene_IsSchool() And Not $g_bClassWindowHovered And Not $g_bAssistVisualHovered Then
                     $g_sClassDecorHoverName = Scene_GetClassDecorHoverName($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 Else
                     $g_sClassDecorHoverName = ""
@@ -4655,6 +4668,7 @@ Func Input_HandleMouse()
         $g_iRestRoomHoveredActionSkillId = -1
         $g_iHomeHoveredValeurId = -1
         $g_bClassWindowHovered = False
+        $g_bAssistVisualHovered = False
         $g_sClassDecorHoverName = ""
         $g_sHomeDecorHoverName = ""
         $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
@@ -5237,6 +5251,8 @@ Func Render_DrawScene()
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawClassWindowTip()
         Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sClassDecorHoverName)
+        ; Popup nom + description de l'assistant de cours (US #739).
+        AssistVisual_DrawHoverTip($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return
     EndIf
 
