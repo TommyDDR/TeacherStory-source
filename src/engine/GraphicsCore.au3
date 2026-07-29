@@ -346,10 +346,10 @@ Func Render_DrawCharacterShadow($hGraphics, $iScreenFeetX, $iScreenFeetY, $fAlph
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
     Else
-        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttribs <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
-            _GDIPlus_ImageAttributesDispose($hAttribs)
         Else
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
         EndIf
@@ -445,6 +445,49 @@ Func Render_CreateSolidBrush($iColor)
     Return _GDIPlus_BrushCreateSolid($iColor)
 EndFunc
 
+; Brosse PARTAGEE indexee par couleur ARGB (issue #737) : a NE PAS disposer par
+; l'appelant, contrairement a Render_CreateSolidBrush. Les chemins par frame
+; (particules, fonds de scene, textes) creaient et detruisaient une brosse GDI+
+; par element et par frame — jusqu'a 3 par particule.
+; Le jeu n'utilise qu'une poignee de couleurs par scene, mais les particules en
+; font varier l'alpha en continu : la table est bornee et videe au-dela, pour ne
+; pas accumuler des milliers de handles GDI+.
+Global $g_mSolidBrushCache[]
+Global Const $SOLID_BRUSH_CACHE_MAX = 256
+
+Func Render_GetSolidBrush($iColor)
+    ; Cle en CHAINE : une couleur ARGB opaque depasse 2^31 (0xFF808080 =
+    ; 4 286 611 584) et AutoIt rejette un tel entier comme indice de Map
+    ; ("Variable subscript badly formatted").
+    Local $sKey = String($iColor)
+    If MapExists($g_mSolidBrushCache, $sKey) Then
+        Return $g_mSolidBrushCache[$sKey]
+    EndIf
+
+    Local $hBrush = _GDIPlus_BrushCreateSolid($iColor)
+    If $hBrush = 0 Then
+        Return 0
+    EndIf
+
+    If UBound($g_mSolidBrushCache) >= $SOLID_BRUSH_CACHE_MAX Then
+        Render_DisposeSolidBrushCache()
+    EndIf
+    $g_mSolidBrushCache[$sKey] = $hBrush
+    Render_RegisterDisposer("Render_DisposeSolidBrushCache")
+    Return $hBrush
+EndFunc
+
+Func Render_DisposeSolidBrushCache()
+    Local $aKeys = MapKeys($g_mSolidBrushCache)
+    For $i = 0 To UBound($aKeys) - 1
+        If $g_mSolidBrushCache[$aKeys[$i]] <> 0 Then
+            _GDIPlus_BrushDispose($g_mSolidBrushCache[$aKeys[$i]])
+        EndIf
+    Next
+    Local $mEmpty[]
+    $g_mSolidBrushCache = $mEmpty
+EndFunc
+
 Func Render_DarkenRgb($iRgb, $fFactor)
     If $fFactor < 0 Then
         $fFactor = 0
@@ -478,12 +521,12 @@ Func Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iX, $iY, $iWidth,
         Return
     EndIf
 
-    Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+    ; Handle partage (issue #737), ne pas disposer.
+    Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
     If $hAttributes = 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight)
         Return
     EndIf
 
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, 0, 0, $iSrcWidth, $iSrcHeight, $iX, $iY, $iWidth, $iHeight, $hAttributes)
-    _GDIPlus_ImageAttributesDispose($hAttributes)
 EndFunc

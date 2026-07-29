@@ -937,13 +937,13 @@ Func SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $iSize, $fAlpha)
         Return
     EndIf
 
-    Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+    ; Handle partage (issue #737), ne pas disposer.
+    Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
     If $hAttributes = 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iSize, $iSize)
         Return
     EndIf
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iSrcW, $iSrcH, $iX, $iY, $iSize, $iSize, $hAttributes)
-    _GDIPlus_ImageAttributesDispose($hAttributes)
 EndFunc
 
 ; Etat d'affichage d'un skill dans la grille : jamais vu = What.png semi

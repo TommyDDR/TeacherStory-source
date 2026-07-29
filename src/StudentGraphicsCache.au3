@@ -136,6 +136,10 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeUpperHeight[0]
     ReDim $g_aStudentCompositeMouth[0]
     ReDim $g_aStudentCompositeArms[0]
+    ; Versions par eleve remises a zero avec les composites (issue #737) : le
+    ; bump global ci-dessus suffit a salir les composites de table, les compteurs
+    ; individuels repartent donc de zero pour la nouvelle cohorte.
+    ReDim $g_aStudentVisualVersion[0]
     ReDim $g_aStudentGlowBitmap[0]
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
@@ -586,9 +590,11 @@ Func Student_EnsureCompositeUpper($iIndex)
         Student_RebuildGlowBitmaps($iIndex)
     EndIf
 
-    ; L'adresse du bitmap change : les composites de groupe de table qui le
-    ; referencent doivent etre invalides (cf. Render_DrawTableGroup).
-    Render_BumpStudentVisualVersion()
+    ; L'adresse du bitmap change : le composite de groupe de table qui le
+    ; reference doit etre invalide (cf. Render_DrawTableGroup). Version PAR
+    ; ELEVE (issue #737) : un bump global salissait les ~24 tables pour un seul
+    ; changement de bouche, et re-salissait celles deja dessinees cette frame.
+    Render_BumpStudentVisualVersionFor($iIndex)
 EndFunc
 
 ; Recuit les 3 contours de glow d'un eleve depuis ses composites courants. A

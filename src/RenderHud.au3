@@ -1725,23 +1725,56 @@ EndFunc
 ; toutes les 12 frames pour rattraper tout etat non capture (meme tolerance
 ; que le cache de l'UI hors-jeu). Le memo ne sert qu'au VISUEL (grisaille,
 ; glow) : les clics revalident toujours via Skills_ValidateUse.
-Func Hud_IsSlotUsableCached($iType, $iIndex)
-    Local $sKey = Int($g_tScene[$SCENE_ACTIVE_TYPE]) & "|" & Int($g_tScene[$SCENE_TURN_ELAPSED]) & _
-            "|" & $g_iProfSkillHandTurnMarker & "|" & $g_iProfSkillTempBonus & _
-            "|" & Int($g_tScene[$SCENE_PROF_HP]) & "|" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
-            "|" & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|" & Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & _
-            "|" & $g_iHudSelectedType & ":" & $g_iHudSelectedIndex & _
-            "|" & (Hud_AreInteractionsLocked() ? 1 : 0)
+; Perime explicitement le memo d'usabilite des slots (issue #565/#737) : casse la
+; cle scalaire, le prochain lecteur reconstruira tout. A appeler apres TOUTE
+; mutation de la main / des bonus qui n'est pas deja couverte par un champ de la
+; cle ci-dessous.
+Func Hud_InvalidateSlotUsableCache()
+    $g_iHudUsableKeySceneType = -999
+EndFunc
 
-    $g_iHudUsableCacheFrames += 1
-    If $sKey <> $g_sHudUsableCacheKey Or $g_iHudUsableCacheFrames >= 12 Then
+Func Hud_IsSlotUsableCached($iType, $iIndex)
+    ; Cle scalaire comparee champ par champ (issue #737) : l'ancienne cle chaine
+    ; etait reconstruite a CHAQUE appel (10 Int() + 9 concatenations) avant meme
+    ; de consulter le memo, alors que le memo existe justement pour eviter du
+    ; travail. Le filet periodique compte desormais des FRAMES et non des appels.
+    Local $iSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    Local $iTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
+    Local $iHp = Int($g_tScene[$SCENE_PROF_HP])
+    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
+    Local $iPillCount = Int($g_tScene[$SCENE_PROF_PILL_COUNT])
+    Local $iSwapCooldown = Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN])
+    Local $iLocked = (Hud_AreInteractionsLocked() ? 1 : 0)
+
+    If $iSceneType <> $g_iHudUsableKeySceneType Or _
+            $iTurnElapsed <> $g_iHudUsableKeyTurnElapsed Or _
+            $g_iProfSkillHandTurnMarker <> $g_iHudUsableKeyHandMarker Or _
+            $g_iProfSkillTempBonus <> $g_iHudUsableKeyTempBonus Or _
+            $iHp <> $g_iHudUsableKeyHp Or _
+            $iBudget <> $g_iHudUsableKeyBudget Or _
+            $iPillCount <> $g_iHudUsableKeyPillCount Or _
+            $iSwapCooldown <> $g_iHudUsableKeySwapCooldown Or _
+            $g_iHudSelectedType <> $g_iHudUsableKeySelectedType Or _
+            $g_iHudSelectedIndex <> $g_iHudUsableKeySelectedIndex Or _
+            $iLocked <> $g_iHudUsableKeyLocked Or _
+            ($g_iEngineFrameId - $g_iHudUsableCacheFrame) >= 12 Then
         For $t = 0 To 3
             For $i = 0 To 11
                 $g_aHudUsableCache[$t][$i] = -1
             Next
         Next
-        $g_sHudUsableCacheKey = $sKey
-        $g_iHudUsableCacheFrames = 0
+        $g_iHudUsableKeySceneType = $iSceneType
+        $g_iHudUsableKeyTurnElapsed = $iTurnElapsed
+        $g_iHudUsableKeyHandMarker = $g_iProfSkillHandTurnMarker
+        $g_iHudUsableKeyTempBonus = $g_iProfSkillTempBonus
+        $g_iHudUsableKeyHp = $iHp
+        $g_iHudUsableKeyBudget = $iBudget
+        $g_iHudUsableKeyPillCount = $iPillCount
+        $g_iHudUsableKeySwapCooldown = $iSwapCooldown
+        $g_iHudUsableKeySelectedType = $g_iHudSelectedType
+        $g_iHudUsableKeySelectedIndex = $g_iHudSelectedIndex
+        $g_iHudUsableKeyLocked = $iLocked
+        $g_iHudUsableCacheFrame = $g_iEngineFrameId
     EndIf
 
     If $iType < 0 Or $iType > 3 Or $iIndex < 0 Or $iIndex > 11 Then

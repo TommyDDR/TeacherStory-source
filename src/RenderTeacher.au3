@@ -335,10 +335,10 @@ Func Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha = 1.0)
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
     Else
-        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttribs <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
-            _GDIPlus_ImageAttributesDispose($hAttribs)
         Else
             _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
         EndIf
@@ -395,10 +395,10 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         If $fAlpha >= 0.995 Then
             _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iOverrideAsset], $iOverrideDstX, $iOverrideDstY, $iOverrideDstW, $iOverrideDstH)
         Else
-            Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+            ; Handle partage (issue #737), ne pas disposer.
+            Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
             If $hAttribs <> 0 Then
                 _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iOverrideAsset], 0, 0, $iOverrideW, $iOverrideH, $iOverrideDstX, $iOverrideDstY, $iOverrideDstW, $iOverrideDstH, $hAttribs)
-                _GDIPlus_ImageAttributesDispose($hAttribs)
             Else
                 _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iOverrideAsset], $iOverrideDstX, $iOverrideDstY, $iOverrideDstW, $iOverrideDstH)
             EndIf
@@ -442,10 +442,10 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
     Else
-        Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttributes <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $hAttributes)
-            _GDIPlus_ImageAttributesDispose($hAttributes)
         Else
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
         EndIf
@@ -498,10 +498,10 @@ Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
     Else
-        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttribs <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, 0, 0, $iHatW, $iHatH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
-            _GDIPlus_ImageAttributesDispose($hAttribs)
         Else
             _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
         EndIf
@@ -570,10 +570,10 @@ Func Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha =
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
     Else
-        Local $hAttribs = Render_CreateFadeImageAttributes($fAlpha)
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttribs <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
-            _GDIPlus_ImageAttributesDispose($hAttribs)
         Else
             _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
         EndIf

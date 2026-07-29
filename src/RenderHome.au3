@@ -36,7 +36,9 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
     ; statique) pour que le glow pulse chaque frame juste derriere le canape.
     Local $iCanapeAsset = HomeDeco_GetCanapeAsset()
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0) Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80)
+        ; Survol lu dans le cache d'occlusion de la scene (issue #721/#737).
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, 80, _
+                ($g_iHomeHoverKind = $HOME_HIT_COUCH))
     EndIf
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, $iCanapeAsset, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     If HomeDeco_CanapeHasSuper() Then
@@ -46,7 +48,8 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     EndIf
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) And Not $bSharingExperience Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, 80)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, 80, _
+                ($g_iHomeHoverKind = $HOME_HIT_COMPUTER))
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8)
     If Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) And _
@@ -150,7 +153,8 @@ Func Render_DrawHomeSdbWallToGraphics($hGraphics)
     ; frame : il reste hors calque, et paper_2 est redessine par-dessus pour
     ; conserver l'ordre glow-derriere-objet.
     If Mission_HasActive() And Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80, _
+                ($g_iHomeHoverKind = $HOME_HIT_COPIES))
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
     EndIf
 EndFunc
@@ -241,82 +245,6 @@ Func Render_IsTeacherInFrontOfHomeObstacle($iLeftX, $iLeftY, $iRightX, $iRightY)
             $iLeftX, $iLeftY, $iRightX, $iRightY) >= 0)
 EndFunc
 
-; Hitbox du canape (repos) chez soi. Mutualisee entre le clic et le survol
-; (popup d'action, issue #427).
-Func Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY)
-    If Not Scene_IsHome() Then
-        Return False
-    EndIf
-
-    ; Survol pixel-perfect (issue #719) : seuls les pixels opaques du canape
-    ; declenchent l'action, pas les zones transparentes de sa boite englobante.
-    Return Scene_PointHitsWorldAsset(HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, $iMouseX, $iMouseY)
-EndFunc
-
-Func Scene_HandleHomeRestCouchClick($iMouseX, $iMouseY)
-    If Not Scene_IsHomeRestCouchHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-    ; Objet de decor devant (mobilier) : il prend le clic, pas l'action repos.
-    If Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY) >= 0 Then
-        Return False
-    EndIf
-
-    Return Teacher_StartRestAction()
-EndFunc
-
-Func Scene_IsHomeCorrectCopiesHovered($iMouseX, $iMouseY)
-    If Not Scene_IsHome() Then
-        Return False
-    EndIf
-
-    ; Hub post-mission : corriger les copies est indisponible (plus de mission /
-    ; d'eleves a noter). Seuls canape (repos) et ordinateur (partage) subsistent.
-    If Not Mission_HasActive() Then
-        Return False
-    EndIf
-
-    ; Hitbox sur le bureau (chair + desk + paper) en home : bornes alignees
-    ; sur les assets dessines dans Render_DrawHomeToGraphics.
-    Local $iDeskWorldX = $HOME_RENDER_X + 93
-    Local $iDeskWorldY = $HOME_RENDER_Y + 51
-    Local $iScreenX = Render_WorldToScreenX($iDeskWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iDeskWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_DESK_FLIP))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_DESK_FLIP))
-    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
-EndFunc
-
-Func Scene_HandleHomeCorrectCopiesClick($iMouseX, $iMouseY)
-    If Not Scene_IsHomeCorrectCopiesHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-
-    Return Teacher_StartCorrectCopiesAction()
-EndFunc
-
-Func Scene_IsHomeShareExperienceHovered($iMouseX, $iMouseY)
-    If Not Scene_IsHome() Then
-        Return False
-    EndIf
-
-    Local $iOrdiWorldX = $HOME_RENDER_X + 124
-    Local $iOrdiWorldY = $HOME_RENDER_Y + 8
-    Local $iScreenX = Render_WorldToScreenX($iOrdiWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iOrdiWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_ORDI))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_ORDI))
-    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
-EndFunc
-
-Func Scene_HandleHomeShareExperienceClick($iMouseX, $iMouseY)
-    If Not Scene_IsHomeShareExperienceHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-
-    Return Teacher_StartShareExperienceAction()
-EndFunc
-
 ; Cadre "valeur" sous le curseur en home. Renvoie l'id du tableau (1..8) pour un
 ; cadre debloque, $VALEUR_HOVER_EMPTY (0) pour un cadre vide ("Marque sur le mur",
 ; issue #541), ou $VALEUR_HOVER_NONE (-1) si aucun. La geometrie et la regle de
@@ -394,43 +322,6 @@ Func Scene_BuildHomeDecorItems()
     Return $aItems
 EndFunc
 
-; Index de l'objet de decor home survole, ou -1.
-Func Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY)
-    If Not Scene_IsHome() Then
-        Return -1
-    EndIf
-    Local $aItems = Scene_BuildHomeDecorItems()
-    For $i = 0 To UBound($aItems) - 1
-        ; Survol pixel-perfect : evite qu'une zone transparente d'un sprite (ex. le
-        ; lit au-dessus de la table basse) capture le survol a la place du sprite
-        ; reellement visible dessous (issue #719).
-        If Scene_PointHitsWorldAsset($aItems[$i][$HOME_DECOR_ASSET], $aItems[$i][$HOME_DECOR_WX], $aItems[$i][$HOME_DECOR_WY], $iMouseX, $iMouseY) Then
-            Return $i
-        EndIf
-    Next
-    Return -1
-EndFunc
-
-; Nom (cle L10n) de l'objet de decor home survole, ou "".
-Func Scene_GetHomeDecorHoverName($iMouseX, $iMouseY)
-    Local $iIndex = Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY)
-    If $iIndex < 0 Then
-        Return ""
-    EndIf
-    Local $aItems = Scene_BuildHomeDecorItems()
-    Return $aItems[$iIndex][$HOME_DECOR_NAME_KEY]
-EndFunc
-
-; Clic sur un objet de decor home : James commente la description associee.
-Func Scene_HandleHomeDecorClick($iMouseX, $iMouseY)
-    Local $iIndex = Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY)
-    If $iIndex < 0 Then
-        Return False
-    EndIf
-    Local $aItems = Scene_BuildHomeDecorItems()
-    Return Room_StartDecorSay($aItems[$iIndex][$HOME_DECOR_DESC_KEY])
-EndFunc
-
 ; =====================================================================
 ;  Resolveur d'occlusion UNIFIE de la chambre (issue #721) - fonctions
 ;  Ordre de dessin reel (arriere->avant) : cadres valeur (mur, exclus, gere
@@ -473,11 +364,13 @@ Func Scene_BuildHomeHitCandidates()
     __HomeAddDecorCand($aCand, $iRow, $aItems, 0) ; table basse (devant le canape)
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COMPUTER, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, False) ; ordinateur (partage)
     ; Copies : seulement pendant une mission active (indispo dans le hub
-    ; post-mission). Pixel-perfect sur le bureau reellement dessine (95,55) : la
-    ; boite englobante rectangulaire debordait a gauche du bureau visible et
-    ; declenchait la popup dans le vide (issue #721).
+    ; post-mission). Candidat sur les COPIES elles-memes (paper_2, 111,48) et non
+    ; sur le bureau entier : c'est le sprite qui porte le glow d'action, et le
+    ; bureau descend nettement plus bas que lui — la zone active paraissait donc
+    ; decalee vers le bas. Meme couple asset/position que le glow ci-dessus, et
+    ; meme choix qu'en salle des profs (paper_1, cf. Scene_BuildStaffRoomHitCandidates).
     If Mission_HasActive() Then
-        __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COPIES, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55, True)
+        __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COPIES, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, False)
     EndIf
     __HomeAddDecorCand($aCand, $iRow, $aItems, 3) ; WC (groupe mur SdB, devant)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 4) ; lavabo

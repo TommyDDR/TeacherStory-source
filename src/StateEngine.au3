@@ -66,6 +66,23 @@ Global $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
 Global $g_aTeacherActiveStates[0][$STATE_ACTIVE_MAX]
 Global $g_aStudentRuntimeFlags[0]
 
+; Memo du masque d'etats par eleve (issue #737). State_GetStudentStateMask
+; balaie TOUT $g_aStudentActiveStates (etats de tous les eleves confondus) et
+; resout le type de chaque entree ; il etait appele par eleve et PAR FRAME
+; depuis Student_EnsureBarsBitmap, sur les ~24 tables de la classe.
+; Invalidation GLOBALE (le memo entier est vide) des qu'une mutation d'etat est
+; signalee : toutes les mutations de $g_aStudentActiveStates passent par
+; Student_InvalidateStatusVisuals, plus les deux remises a zero ci-dessous.
+; Regle : tout NOUVEAU point de mutation doit appeler
+; State_BumpStudentStateVersion(), sinon le masque reste perime.
+Global $g_mStudentStateMaskCache[]
+Global $g_iStudentStateVersion = 0
+Global $g_iStudentStateMaskCacheVersion = -1
+
+Func State_BumpStudentStateVersion()
+    $g_iStudentStateVersion += 1
+EndFunc
+
 #include "StateRuntime.au3"
 #include "StateScripted.au3"
 
@@ -75,9 +92,11 @@ Func State_Init()
     ReDim $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
     ReDim $g_aTeacherActiveStates[0][$STATE_ACTIVE_MAX]
     ReDim $g_aStudentRuntimeFlags[0]
+    State_BumpStudentStateVersion()
 EndFunc
 
 Func State_ResetActiveStates()
+    State_BumpStudentStateVersion()
     ReDim $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
     ReDim $g_aTeacherActiveStates[0][$STATE_ACTIVE_MAX]
     ReDim $g_aStudentRuntimeFlags[UBound($g_aStudents)]
@@ -155,13 +174,37 @@ Func State_LoadEffects($hDb)
     Return True
 EndFunc
 
-Func State_FindDefinitionIndex($iEtatId)
+; Index id -> indice des definitions d'etats (issue #737). Le balayage lineaire
+; d'origine etait appele par etat actif, par eleve et PAR FRAME depuis
+; State_GetStudentStateMask (via Student_EnsureBarsBitmap sur les ~24 tables) :
+; ~20 comparaisons de tableau a chaque resolution de type d'etat.
+; L'index est reconstruit paresseusement des que le nombre de definitions change
+; (elles ne sont qu'ajoutees au chargement ou remises a zero par State_Init).
+Global $g_mStateDefinitionIndex[]
+Global $g_iStateDefinitionIndexCount = -1
+
+; Cles de Map en CHAINE, jamais en entier : AutoIt rejette un indice de Map
+; negatif ou superieur a 2^31 ("Variable subscript badly formatted"), et ces
+; fonctions sont appelees avec des identifiants non validees (-1 possible).
+Func State_RebuildDefinitionIndex()
+    Local $mIndex[]
     For $i = 0 To UBound($g_aStateDefinitions) - 1
-        If $g_aStateDefinitions[$i][$STATE_DEF_ID] = $iEtatId Then
-            Return $i
-        EndIf
+        $mIndex[String(Int($g_aStateDefinitions[$i][$STATE_DEF_ID]))] = $i
     Next
-    Return -1
+    $g_mStateDefinitionIndex = $mIndex
+    $g_iStateDefinitionIndexCount = UBound($g_aStateDefinitions)
+EndFunc
+
+Func State_FindDefinitionIndex($iEtatId)
+    If $g_iStateDefinitionIndexCount <> UBound($g_aStateDefinitions) Then
+        State_RebuildDefinitionIndex()
+    EndIf
+
+    Local $sKey = String(Int($iEtatId))
+    If Not MapExists($g_mStateDefinitionIndex, $sKey) Then
+        Return -1
+    EndIf
+    Return $g_mStateDefinitionIndex[$sKey]
 EndFunc
 
 Func State_GetDefinitionType($iEtatId)
@@ -461,6 +504,20 @@ Func State_RemoveCriticalStates($iStudentId)
 EndFunc
 
 Func State_GetStudentStateMask($iStudentId)
+    ; Memo par eleve, vide en bloc au moindre changement d'etat (cf. en-tete).
+    If $g_iStudentStateMaskCacheVersion <> $g_iStudentStateVersion Then
+        Local $mEmpty[]
+        $g_mStudentStateMaskCache = $mEmpty
+        $g_iStudentStateMaskCacheVersion = $g_iStudentStateVersion
+    EndIf
+
+    ; Cle en CHAINE (cf. State_FindDefinitionIndex) : $iStudentId peut valoir -1
+    ; et AutoIt rejette un indice de Map negatif.
+    Local $sKey = String(Int($iStudentId))
+    If MapExists($g_mStudentStateMaskCache, $sKey) Then
+        Return $g_mStudentStateMaskCache[$sKey]
+    EndIf
+
     Local $iMask = 0
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
@@ -473,6 +530,8 @@ Func State_GetStudentStateMask($iStudentId)
             $iMask = BitOR($iMask, 2)
         EndIf
     Next
+
+    $g_mStudentStateMaskCache[$sKey] = $iMask
     Return $iMask
 EndFunc
 

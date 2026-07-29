@@ -993,7 +993,7 @@ Func Skills_InvalidateVisibilityCache()
     ; Force un vrai refresh meme si on a deja rafraichi dans la frame courante.
     $g_iSkillsVisibilityCacheFrame = -1
     ; La main a change : le memo d'usabilite des slots HUD est perime (issue #565).
-    $g_sHudUsableCacheKey = ""
+    Hud_InvalidateSlotUsableCache()
 EndFunc
 
 Func Skills_HasActiveEventTrigger()

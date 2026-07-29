@@ -708,15 +708,46 @@ Global Enum _
         $TABLE_GROUP_STATE_BARS_BOREDOM, _
         $TABLE_GROUP_STATE_BARS_PACKED, _
         $TABLE_GROUP_STATE_VISUAL_VERSION, _
+        $TABLE_GROUP_STATE_STUDENT_VERSION, _
         $TABLE_GROUP_STATE_BAG, _
         $TABLE_GROUP_STATE_MAX
 Global $g_aTableGroupState[0][$TABLE_GROUP_STATE_MAX]
-; Incremente a chaque rebuild global des composites eleves : protege le cache
-; contre la reutilisation d'une adresse de bitmap par GDI+ apres dispose.
+; Incremente a chaque rebuild GLOBAL des composites eleves (destruction/
+; reconstruction de tout le cache) : protege les composites de table contre la
+; reutilisation d'une adresse de bitmap par GDI+ apres dispose.
 Global $g_iStudentVisualVersion = 0
+; Version PAR ELEVE (issue #737) : un changement de bouche ou de pose de bras
+; d'UN eleve (US #729/#733) incrementait le compteur global, ce qui salissait
+; les ~24 composites de table. Pire, le bump se produit DANS la boucle de dessin
+; des tables : celles deja dessinees cette frame etaient re-salies et
+; reconstruites a la frame suivante — jusqu'a deux vagues de 24 reconstructions
+; pour une seule bouche, et un a-coup net en fin de tour quand plusieurs eleves
+; franchissent un seuil d'ennui ensemble.
+; La cle de cache d'une table combine desormais la version globale et celle de
+; son seul occupant.
+Global $g_aStudentVisualVersion[0]
 
 Func Render_BumpStudentVisualVersion()
     $g_iStudentVisualVersion += 1
+EndFunc
+
+; Perime le seul eleve $iIndex. Le tableau est dimensionne paresseusement : il
+; suit $g_aStudents, dont la taille ne change qu'entre deux cours.
+Func Render_BumpStudentVisualVersionFor($iIndex)
+    If $iIndex < 0 Then
+        Return
+    EndIf
+    If $iIndex >= UBound($g_aStudentVisualVersion) Then
+        ReDim $g_aStudentVisualVersion[$iIndex + 1]
+    EndIf
+    $g_aStudentVisualVersion[$iIndex] += 1
+EndFunc
+
+Func Render_GetStudentVisualVersion($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentVisualVersion) Then
+        Return 0
+    EndIf
+    Return $g_aStudentVisualVersion[$iIndex]
 EndFunc
 
 Func Render_DisposeTableGroupCaches()
@@ -758,17 +789,37 @@ Func Render_EnsureTableGroupCacheArrays()
 EndFunc
 
 ; Reproduit la priorite de Render_DrawStudentGlow : actif > survol > selectionnable.
+; Predicats deplies (issue #737) : Student_ShouldGlow et
+; Student_ShouldShowSelectableGlow appelaient CHACUN State_IsStudentActive, qui
+; enchaine lui-meme Student_IsLate + Student_IsExcluded + Student_IsAtToilet.
+; Appelee une fois par table et par frame, cette fonction coutait donc ~8 appels
+; redondants x 24 tables. Resultat identique, un seul test d'activite.
 Func Render_GetStudentGlowKind($iIndex)
-    If $iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex] Then
+    If $iIndex < 0 Then
+        Return 0
+    EndIf
+
+    Local $bInGlowArray = ($iIndex < UBound($g_aStudentGlowActive))
+    If $bInGlowArray And $g_aStudentGlowActive[$iIndex] Then
         Return 1
     EndIf
-    If Student_ShouldGlow($iIndex) Then
-        Return 2
+    If Not State_IsStudentActive($iIndex) Then
+        Return 0
     EndIf
-    If Student_ShouldShowSelectableGlow($iIndex) Then
-        Return 3
+    If Not Scene_IsStudentSelectionMode() Then
+        Return 0
     EndIf
-    Return 0
+    ; Eleve survole en mode selection : glow de survol (et non selectionnable).
+    If $iIndex = $g_tEngine[$ENGINE_HOVER_STUDENT] Then
+        Return ($bInGlowArray ? 2 : 0)
+    EndIf
+    If $iIndex >= UBound($g_aStudents) Then
+        Return 0
+    EndIf
+    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE Then
+        Return 0
+    EndIf
+    Return 3
 EndFunc
 
 Func Render_ExpandTableGroupBounds(ByRef $iMinX, ByRef $iMinY, ByRef $iMaxX, ByRef $iMaxY, $iX1, $iY1, $iX2, $iY2)
@@ -965,12 +1016,14 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Local $iBarsHp = 0
     Local $iBarsBoredom = 0
     Local $iBarsPacked = 0
+    Local $iStudentVersion = 0
     If $iStudentIndex >= 0 Then
         Student_EnsureBarsBitmap($iStudentIndex)
         ; Bouche et pose de bras liees a l'etat de jeu (US #729, #733) : refaites
-        ; avant le test de fraicheur ci-dessous, qui les voit via
-        ; $g_iStudentVisualVersion.
+        ; avant le test de fraicheur ci-dessous, qui les voit via la version de
+        ; CET eleve (issue #737 : un bump global salissait toutes les tables).
         Student_EnsureCompositeUpper($iStudentIndex)
+        $iStudentVersion = Render_GetStudentVisualVersion($iStudentIndex)
         $iGlowKind = Render_GetStudentGlowKind($iStudentIndex)
         If $iStudentIndex < UBound($g_aStudentBarsHp) Then
             $iBarsHp = Int($g_aStudentBarsHp[$iStudentIndex])
@@ -989,6 +1042,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_BOREDOM] <> $iBarsBoredom Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_PACKED] <> $iBarsPacked Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BAG] <> $iBagStudent Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_STUDENT_VERSION] <> $iStudentVersion Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_VISUAL_VERSION] <> $g_iStudentVisualVersion)
     EndIf
 
@@ -1005,6 +1059,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_HP] = $iBarsHp
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_BOREDOM] = $iBarsBoredom
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_PACKED] = $iBarsPacked
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_STUDENT_VERSION] = $iStudentVersion
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_VISUAL_VERSION] = $g_iStudentVisualVersion
     EndIf
 

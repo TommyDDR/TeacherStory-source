@@ -50,6 +50,18 @@ Func Render_LoadBitmapFont()
         $g_aBitmapFontGlyphs[$iWrite][6] = Number($aGlyphMatches[$i + 7])
         $iWrite += 1
     Next
+
+    Render_RebuildBitmapFontGlyphIndex()
+EndFunc
+
+; Index caractere -> indice de glyphe (issue #737) : Render_FindBitmapFontGlyphIndex
+; balayait la table entiere POUR CHAQUE caractere dessine ou mesure.
+Func Render_RebuildBitmapFontGlyphIndex()
+    Local $mIndex[]
+    For $i = 0 To UBound($g_aBitmapFontChars) - 1
+        $mIndex[$g_aBitmapFontChars[$i]] = $i
+    Next
+    $g_mBitmapFontGlyphIndex = $mIndex
 EndFunc
 
 Func Render_DisposeBitmapFont()
@@ -63,6 +75,8 @@ Func Render_DisposeBitmapFont()
     Next
     $g_hBitmapFontImage = 0
     ReDim $g_aBitmapFontChars[0]
+    Local $mEmptyGlyphIndex[]
+    $g_mBitmapFontGlyphIndex = $mEmptyGlyphIndex
     ReDim $g_aBitmapFontGlyphs[0][7]
     ReDim $g_aBitmapFontTintColors[0]
     ReDim $g_aBitmapFontTintImages[0]
@@ -78,12 +92,10 @@ Func Render_DecodeJsonString($sValue)
 EndFunc
 
 Func Render_FindBitmapFontGlyphIndex($sChar)
-    For $i = 0 To UBound($g_aBitmapFontChars) - 1
-        If $g_aBitmapFontChars[$i] == $sChar Then
-            Return $i
-        EndIf
-    Next
-    Return -1
+    If Not MapExists($g_mBitmapFontGlyphIndex, $sChar) Then
+        Return -1
+    EndIf
+    Return $g_mBitmapFontGlyphIndex[$sChar]
 EndFunc
 
 Func Render_CreateTintedBitmapFontImage($iColor)

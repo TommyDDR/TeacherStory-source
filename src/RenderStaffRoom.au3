@@ -41,11 +41,17 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
 
     Render_GetStaffRoomShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
 
+    ; Survol lu dans $g_iStaffRoomHoverKind, deja resolu une fois pour cette
+    ; frame par Scene_UpdateStaffRoomHover (issue #721/#737) : chaque glow
+    ; refaisait sinon son propre LockBits pixel-perfect PLUS un balayage complet
+    ; des 9 objets de decor.
     If $bCanGlowShare And Not $bSharingExperience Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iStaffRoomGlowPulseMs)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iStaffRoomGlowPulseMs, _
+                ($g_iStaffRoomHoverKind = $SR_HIT_COMPUTER))
     EndIf
     If $bCanGlowRest Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs)
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs, _
+                ($g_iStaffRoomHoverKind = $SR_HIT_COUCH))
     EndIf
 
     ; Glow de survol sur la machine a cafe : feedback visuel pur (pas une action
@@ -217,100 +223,6 @@ Func Render_DrawStaffRoomOpenDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_OPEN_2_FLIP, $STAFF_ROOM_RENDER_X + 198, $STAFF_ROOM_RENDER_Y + 28)
 EndFunc
 
-; Hitbox du canape (repos) en salle des profs. Mutualisee entre le clic et le
-; survol (popup d'action, issue #427).
-Func Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return False
-    EndIf
-
-    ; Survol pixel-perfect (issue #719) : seuls les pixels opaques du canape
-    ; declenchent l'action, pas les zones transparentes de sa boite englobante.
-    Return Scene_PointHitsWorldAsset($ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iMouseX, $iMouseY)
-EndFunc
-
-Func Scene_HandleStaffRoomRestCouchClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoomRestCouchHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-    ; Objet de decor devant (casier...) : il prend le clic, pas l'action repos.
-    If Scene_GetStaffRoomDecorHovered($iMouseX, $iMouseY) >= 0 Then
-        Return False
-    EndIf
-
-    Return Teacher_StartRestAction()
-EndFunc
-
-Func Scene_IsStaffRoomCorrectCopiesHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return False
-    EndIf
-
-    Local $iPaperWorldX = $STAFF_ROOM_RENDER_X + 109
-    Local $iPaperWorldY = $STAFF_ROOM_RENDER_Y + 59
-    Local $iScreenX = Render_WorldToScreenX($iPaperWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iPaperWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_PAPER_1))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_PAPER_1))
-    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
-EndFunc
-
-Func Scene_HandleStaffRoomCorrectCopiesClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoomCorrectCopiesHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-
-    Return Teacher_StartCorrectCopiesAction()
-EndFunc
-
-Func Scene_IsStaffRoomShareExperienceHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return False
-    EndIf
-
-    Local $iComputerWorldX = $STAFF_ROOM_RENDER_X + 166
-    Local $iComputerWorldY = $STAFF_ROOM_RENDER_Y + 18
-    Local $iScreenX = Render_WorldToScreenX($iComputerWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iComputerWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_ORDI))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ORDI))
-    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
-EndFunc
-
-Func Scene_HandleStaffRoomShareExperienceClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoomShareExperienceHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-
-    Return Teacher_StartShareExperienceAction()
-EndFunc
-
-; Hitbox de la machine a cafe en salle des profs. Mutualisee entre le glow de
-; survol, la popup "DrinkCoffee" et le clic (replique de James, issue #475).
-Func Scene_IsStaffRoomCoffeeHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return False
-    EndIf
-
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + 226
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + 45
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_MACHINE_CAFE))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_MACHINE_CAFE))
-    Return Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight)
-EndFunc
-
-; Clic sur la machine a cafe : James commente avec une replique tiree au hasard
-; du groupe random "m_cafejames", via une mini-cutscene SAY (issue #475).
-Func Scene_HandleStaffRoomCoffeeClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoomCoffeeHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-
-    Return StaffRoom_StartCoffeeSay()
-EndFunc
-
 ; --- Popup "DrinkCoffee" au survol de la machine a cafe (issue #475) ----------
 ; Reprend le style de la popup "nom" des valeurs (cf. ValeurTableau) : petit
 ; cartouche fond noir / texte blanc (police small) ancre sur la souris. Texte
@@ -414,9 +326,10 @@ EndFunc
 ;   Render_DrawAssetWorldToGraphics du decor (cf. Render_DrawStaffRoomToGraphics).
 ; - dureeSayMs : 0 => duree auto (nb de mots) ; sinon duree fixe.
 ; - injecteNom : True => resout ::name:: avec un prenom d'eleve aleatoire.
-; Ordre des lignes = ordre de dessin des assets : le parcours inverse de
-; Scene_GetStaffRoomDecorHovered fait gagner l'element dessine en dernier (donc
-; affiche au-dessus) quand deux hitboxes se chevauchent.
+; Ordre des lignes = ordre de dessin des assets : le resolveur d'occlusion
+; (HitTest_ResolveTopmost, alimente par Scene_BuildStaffRoomHitCandidates)
+; parcourt les candidats de l'avant vers l'arriere, donc l'element dessine en
+; dernier (affiche au-dessus) gagne quand deux hitboxes se chevauchent.
 Global Const $STAFF_ROOM_FILE_SAY_MS = 1500 ; duree fixe historique des range-dossiers (#477)
 Global Enum $STAFF_ITEM_ACTION_SAY, $STAFF_ITEM_ACTION_WALK
 Global Enum $STAFF_ITEM_OFFX, $STAFF_ITEM_OFFY, $STAFF_ITEM_ASSET, $STAFF_ITEM_HOVER_KEY, $STAFF_ITEM_ACTION, $STAFF_ITEM_SAY_KEY, $STAFF_ITEM_SAY_MS, $STAFF_ITEM_NAME_PARAM, $STAFF_ITEM_COLS
@@ -431,35 +344,6 @@ Global $g_aStaffRoomDecorItems[9][$STAFF_ITEM_COLS] = [ _
         [31, 61, $ASSET_LOCKER_YELLOW, "FileYellow", $STAFF_ITEM_ACTION_SAY, "FileYellowDesc", $STAFF_ROOM_FILE_SAY_MS, False], _
         [189, 64, $ASSET_PAPER_1, "Papers", $STAFF_ITEM_ACTION_SAY, "PapersDesc1", 0, True] _
         ]
-
-; Renvoie l'index (dans $g_aStaffRoomDecorItems) de l'objet survole, ou -1. Parcours
-; en sens inverse de l'ordre de dessin (cf. Render_DrawStaffRoomToGraphics) : quand
-; deux hitboxes se chevauchent, c'est l'element dessine en dernier, donc affiche
-; au-dessus, qui doit etre considere sous la souris. Hitbox identique au cafe.
-Func Scene_GetStaffRoomDecorHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return -1
-    EndIf
-
-    For $i = UBound($g_aStaffRoomDecorItems) - 1 To 0 Step -1
-        Local $iAsset = $g_aStaffRoomDecorItems[$i][$STAFF_ITEM_ASSET]
-        Local $iScreenX = Render_WorldToScreenX($STAFF_ROOM_RENDER_X + $g_aStaffRoomDecorItems[$i][$STAFF_ITEM_OFFX])
-        Local $iScreenY = Render_WorldToScreenY($STAFF_ROOM_RENDER_Y + $g_aStaffRoomDecorItems[$i][$STAFF_ITEM_OFFY])
-        Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
-        Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
-        If Not ($iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight) Then
-            Return $i
-        EndIf
-    Next
-    Return -1
-EndFunc
-
-; Clic sur un objet de decor : action WALK (tableau de liege, James se deplace
-; devant) ou SAY (James commente la replique associee sur place, duree fixe ou auto,
-; avec injection d'un prenom d'eleve pour ::name:: si demande). Issue #618.
-Func Scene_HandleStaffRoomDecorClick($iMouseX, $iMouseY)
-    Return Scene_HandleStaffRoomDecorClickByIndex(Scene_GetStaffRoomDecorHovered($iMouseX, $iMouseY))
-EndFunc
 
 ; Action au clic d'un objet de decor identifie par son index (issue #618/#721) :
 ; WALK (James se deplace, tableau de liege) ou SAY (replique sur place, avec
@@ -806,7 +690,8 @@ Func Render_DrawStaffRoomMeetingPaperGlowToGraphics($hGraphics)
     If Not Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
         Return
     EndIf
-    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, 80)
+    Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, 80, _
+            ($g_iStaffRoomHoverKind = $SR_HIT_COPIES))
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
 EndFunc
 
@@ -836,7 +721,8 @@ Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
         If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
-            Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, $iStaffRoomGlowPulseMs)
+            Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, $iStaffRoomGlowPulseMs, _
+                    ($g_iStaffRoomHoverKind = $SR_HIT_COPIES))
         EndIf
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
@@ -1209,35 +1095,6 @@ Func Render_DrawStaffRoomEinsteinBubble($hGraphics, $iWorldX, $iWorldY)
             $iScreenX, $iScreenY, $iDstW, $iDstH)
 EndFunc
 
-; Hitbox d'Einstein (rect du sprite a l'echelle monde), mutualisee entre le clic
-; et la suppression du popup "nom" du casier au survol.
-Func Scene_IsStaffRoomEinsteinHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return False
-    EndIf
-
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
-    ; Pixel-perfect sur la silhouette (issue #721) : plus de survol/clic/glow
-    ; sur les coins transparents du sprite. Overlay bouche/clin ignore.
-    Return HitTest_PointOnWorldAsset($ASSET_EINSTEIN, $iWorldX, $iWorldY, $iMouseX, $iMouseY)
-EndFunc
-
-Func Scene_HandleStaffRoomEinsteinClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoomEinsteinHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-
-    ; Deja endormi (on lui a parle) : re-clic = onomatopees de ronflement, sans
-    ; redeplacer James ni relancer une replique.
-    If StaffRoom_IsEinsteinAsleep() Then
-        StaffRoom_SpawnEinsteinSleepNoise()
-        Return True
-    EndIf
-
-    Return StaffRoom_StartEinsteinSay()
-EndFunc
-
 ; Dessin d'Einstein : glow de survol (le meme que James/twinoid, cache), sprite de
 ; base, puis bouche animee par-dessus le visage pendant la replique. Le decor
 ; statique etant en cache, le glow se dessine par frame dans le calque dynamique.
@@ -1514,29 +1371,6 @@ Func Render_DrawStaffRoomPeggy($hGraphics)
                 $STAFF_ROOM_PEGGY_BLINK_FRAME_W, $STAFF_ROOM_PEGGY_BLINK_FRAME_H, _
                 $iWorldX + $STAFF_ROOM_PEGGY_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_PEGGY_BLINK_OFFSET_Y)
     EndIf
-EndFunc
-
-; Hitbox de Peggy (rect du sprite a l'echelle monde), mutualisee entre le clic,
-; le popup "nom" au survol et la suppression du popup decor.
-Func Scene_IsStaffRoomPeggyHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return False
-    EndIf
-
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y
-    ; Pixel-perfect (issue #721) sur l'asset REELLEMENT dessine : Peggy est
-    ; flippee par defaut (vrai bitmap miroir -> lecture directe), a l'endroit
-    ; quand James lui parle. Meme selection de base que Render_DrawStaffRoomPeggy.
-    Local $iBaseAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
-    Return HitTest_PointOnWorldAsset($iBaseAsset, $iWorldX, $iWorldY, $iMouseX, $iMouseY)
-EndFunc
-
-Func Scene_HandleStaffRoomPeggyClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoomPeggyHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-    Return StaffRoom_StartPeggySay()
 EndFunc
 
 ; Bulle de replique de Peggy, ancree au-dessus de sa tete (meme cartouche que les
@@ -1846,26 +1680,6 @@ Func Render_DrawStaffRoomEddy($hGraphics)
                 $STAFF_ROOM_EDDY_BLINK_FRAME_W, $STAFF_ROOM_EDDY_BLINK_FRAME_H, _
                 $iWorldX + $STAFF_ROOM_EDDY_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_EDDY_BLINK_OFFSET_Y)
     EndIf
-EndFunc
-
-; Hitbox d'Eddy (rect du sprite a l'echelle monde), mutualisee entre le clic, le
-; popup "nom" au survol et la suppression du popup decor.
-Func Scene_IsStaffRoomEddyHovered($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoom() Then
-        Return False
-    EndIf
-
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y
-    ; Pixel-perfect sur la silhouette (issue #721). Overlay bouche/clin ignore.
-    Return HitTest_PointOnWorldAsset($ASSET_EDDY, $iWorldX, $iWorldY, $iMouseX, $iMouseY)
-EndFunc
-
-Func Scene_HandleStaffRoomEddyClick($iMouseX, $iMouseY)
-    If Not Scene_IsStaffRoomEddyHovered($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-    Return StaffRoom_StartEddySay()
 EndFunc
 
 ; Bulle de replique d'Eddy, ancree au-dessus de sa tete (meme cartouche que les

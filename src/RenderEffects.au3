@@ -414,17 +414,15 @@ Func Render_DrawParticles()
                 Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), 0x00FF8080)
                 Local $iCenterColor = BitOR(BitShift($iCenterAlpha, -24), 0x00FFFFFF)
 
-                Local $hGlowOuterBrush = Render_CreateSolidBrush($iGlowOuterColor)
-                Local $hGlowInnerBrush = Render_CreateSolidBrush($iGlowInnerColor)
-                Local $hCenterBrush = Render_CreateSolidBrush($iCenterColor)
+                ; Brosses partagees (issue #737) : 3 create + 3 dispose GDI+ par
+                ; particule et par frame auparavant. Ne pas disposer.
+                Local $hGlowOuterBrush = Render_GetSolidBrush($iGlowOuterColor)
+                Local $hGlowInnerBrush = Render_GetSolidBrush($iGlowInnerColor)
+                Local $hCenterBrush = Render_GetSolidBrush($iCenterColor)
 
                 _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iOuterPad), Int($fY - $iOuterPad), $iSize + ($iOuterPad * 2), $iSize + ($iOuterPad * 2), $hGlowOuterBrush)
                 _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iInnerPad), Int($fY - $iInnerPad), $iSize + ($iInnerPad * 2), $iSize + ($iInnerPad * 2), $hGlowInnerBrush)
                 _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX), Int($fY), $iSize, $iSize, $hCenterBrush)
-
-                _GDIPlus_BrushDispose($hGlowOuterBrush)
-                _GDIPlus_BrushDispose($hGlowInnerBrush)
-                _GDIPlus_BrushDispose($hCenterBrush)
 
             Case $PARTICLE_TYPE_SMOKE
                 ; Rendu = simple blit d'une texture de fumee pre-cuite a bords
@@ -458,10 +456,12 @@ Func Render_DrawParticles()
                 If $fSmokeVis >= 0.995 Then
                     _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hSmokeBmp, $iDstX, $iDstY, $iDiam, $iDiam)
                 Else
-                    Local $hSmokeAttr = Render_CreateFadeImageAttributes($fSmokeVis)
+                    ; Handle partage (issue #737) : creer/detruire un
+                    ; ImageAttributes par bouffee et par frame etait le chemin
+                    ; lent de GDI+. Ne pas disposer.
+                    Local $hSmokeAttr = Render_ApplyFadeImageAttributes($fSmokeVis)
                     If $hSmokeAttr <> 0 Then
                         _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hSmokeBmp, 0, 0, $JAMES_PYJAMA_SMOKE_TEXTURE_SIZE, $JAMES_PYJAMA_SMOKE_TEXTURE_SIZE, $iDstX, $iDstY, $iDiam, $iDiam, $hSmokeAttr)
-                        _GDIPlus_ImageAttributesDispose($hSmokeAttr)
                     Else
                         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hSmokeBmp, $iDstX, $iDstY, $iDiam, $iDiam)
                     EndIf
@@ -488,13 +488,12 @@ Func Render_DrawParticles()
                     $iSeatAlpha = 255
                 EndIf
                 Local $iSeatColor = BitOR(BitShift($iSeatAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
-                Local $hSeatBrush = Render_CreateSolidBrush($iSeatColor)
+                Local $hSeatBrush = Render_GetSolidBrush($iSeatColor)
                 ; Positions stockees en MONDE -> converties a l'ecran ici (fixes a
                 ; la scene : suivent la camera).
                 Local $iSeatScreenX = Render_WorldToScreenX($fX)
                 Local $iSeatScreenY = Render_WorldToScreenY($fY)
                 _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iSeatScreenX, $iSeatScreenY, $iSize, $iSize, $hSeatBrush)
-                _GDIPlus_BrushDispose($hSeatBrush)
 
             Case Else
                 Local $fBlinkProgress = (($fLifeMax - $fLife) * 24) + $g_aParticles[$i][8]
@@ -518,17 +517,14 @@ Func Render_DrawParticles()
                 Local $iGlowInnerColor = BitOR(BitShift($iGlowInnerAlpha, -24), BitAND($g_aParticles[$i][7], 0x00FFFFFF))
                 Local $iCenterColor = BitOR(BitShift($iCenterAlpha, -24), 0x00FFFFFF)
 
-                Local $hGlowOuterBrush = Render_CreateSolidBrush($iGlowOuterColor)
-                Local $hGlowInnerBrush = Render_CreateSolidBrush($iGlowInnerColor)
-                Local $hCenterBrush = Render_CreateSolidBrush($iCenterColor)
+                ; Brosses partagees (issue #737), ne pas disposer.
+                Local $hGlowOuterBrush = Render_GetSolidBrush($iGlowOuterColor)
+                Local $hGlowInnerBrush = Render_GetSolidBrush($iGlowInnerColor)
+                Local $hCenterBrush = Render_GetSolidBrush($iCenterColor)
 
                 _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iOuterPad), Int($fY - $iOuterPad), $iSize + ($iOuterPad * 2), $iSize + ($iOuterPad * 2), $hGlowOuterBrush)
                 _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX - $iInnerPad), Int($fY - $iInnerPad), $iSize + ($iInnerPad * 2), $iSize + ($iInnerPad * 2), $hGlowInnerBrush)
                 _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], Int($fX), Int($fY), $iSize, $iSize, $hCenterBrush)
-
-                _GDIPlus_BrushDispose($hGlowOuterBrush)
-                _GDIPlus_BrushDispose($hGlowInnerBrush)
-                _GDIPlus_BrushDispose($hCenterBrush)
         EndSwitch
     Next
 EndFunc

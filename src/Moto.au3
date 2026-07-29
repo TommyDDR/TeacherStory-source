@@ -383,10 +383,10 @@ Func Moto_DrawSmokeToGraphics($hGraphics)
         If $fVis >= 0.995 Then
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBmp, $iDstX, $iDstY, $iBaseSize, $iBaseSize)
         Else
-            Local $hAttr = Render_CreateFadeImageAttributes($fVis)
+            ; Handle partage (issue #737), ne pas disposer.
+            Local $hAttr = Render_ApplyFadeImageAttributes($fVis)
             If $hAttr <> 0 Then
                 _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBmp, 0, 0, $MOTO_SMOKE_TEXTURE_SIZE, $MOTO_SMOKE_TEXTURE_SIZE, $iDstX, $iDstY, $iBaseSize, $iBaseSize, $hAttr)
-                _GDIPlus_ImageAttributesDispose($hAttr)
             Else
                 _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBmp, $iDstX, $iDstY, $iBaseSize, $iBaseSize)
             EndIf

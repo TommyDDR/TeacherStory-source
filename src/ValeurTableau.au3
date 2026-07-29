@@ -128,10 +128,10 @@ Func ValeurTableau_Render($hGfx)
                 If $fT >= 0.999 Then
                     _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hValeurPopupBmp, $iPopupX, $iCadreY, $iPopupW, $g_iValeurPopupCacheH)
                 Else
-                    Local $hAttr = Render_CreateFadeImageAttributes($fT)
+                    ; Handle partage (issue #737), ne pas disposer.
+                    Local $hAttr = Render_ApplyFadeImageAttributes($fT)
                     If $hAttr <> 0 Then
                         _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hValeurPopupBmp, 0, 0, $iPopupW, $g_iValeurPopupCacheH, $iPopupX, $iCadreY, $iPopupW, $g_iValeurPopupCacheH, $hAttr)
-                        _GDIPlus_ImageAttributesDispose($hAttr)
                     Else
                         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hValeurPopupBmp, $iPopupX, $iCadreY, $iPopupW, $g_iValeurPopupCacheH)
                     EndIf

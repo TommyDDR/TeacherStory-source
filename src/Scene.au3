@@ -1265,30 +1265,6 @@ Func Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBot
     Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
 EndFunc
 
-; Survol "pixel-perfect" d'un asset de decor dessine au monde : vrai seulement si
-; le curseur tombe sur un pixel OPAQUE du sprite (issue #719). Regle le cas de
-; sprites qui se chevauchent (ex. la table basse visible dans une zone
-; transparente du lit) sans alourdir le survol : on ne lit qu'un pixel, et
-; uniquement pour les candidats dont la boite englobante contient deja le
-; curseur. Retombe sur le test rectangulaire si l'asset est absent.
-Func Scene_PointHitsWorldAsset($iAsset, $iWorldX, $iWorldY, $iMouseX, $iMouseY)
-    Return Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $iMouseX, $iMouseY)
-EndFunc
-
-; Vrai si un objet de decor "nommé" (casier/papiers en salle des profs, mobilier
-; en chambre) est sous le curseur. Ces objets sont dessines DEVANT les zones
-; d'action (canape...) : ils ont donc priorite sur le survol/clic de l'action
-; repos quand les hitboxes se chevauchent (issue #719), evitant deux popups.
-Func Scene_IsDecorNameObjectHovered($iMouseX, $iMouseY)
-    If Scene_IsStaffRoom() Then
-        Return (Scene_GetStaffRoomDecorHovered($iMouseX, $iMouseY) >= 0)
-    EndIf
-    If Scene_IsHome() Then
-        Return (Scene_GetHomeDecorHoveredIndex($iMouseX, $iMouseY) >= 0)
-    EndIf
-    Return False
-EndFunc
-
 ; Hamster cliquable (issue #719) : tremblement gauche-droite + 2 sons enchaines.
 Func Scene_HandleHamsterClick($iMouseX, $iMouseY)
     If Not Scene_IsSchool() Then

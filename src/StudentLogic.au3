@@ -411,6 +411,10 @@ Func Student_UpdatePendingDefeatBoredomClears()
 EndFunc
 
 Func Student_InvalidateStatusVisuals($iStudent)
+    ; Point de passage unique de toutes les mutations d'etats : c'est ici qu'on
+    ; perime le memo du masque d'etats (issue #737). Avant le garde d'indice :
+    ; un appel avec un indice hors bornes signale quand meme un changement.
+    State_BumpStudentStateVersion()
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
     EndIf

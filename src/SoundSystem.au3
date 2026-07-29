@@ -81,6 +81,31 @@ Global Const $SOUND_SETTING_SFX_VOLUME = "sfx_volume"
 ; un play, le temps que MCI bascule reellement le mode sur "playing".
 Global Const $SOUND_LOOP_GUARD_MS = 300
 
+; Cadence de sondage des boucles MCI (issue #737). Les timers ci-dessus ne sont
+; rearmes qu'au REDEMARRAGE d'une piste : une fois la garde anti-rebond passee,
+; le "status <alias> mode" repartait a CHAQUE frame (soit ~500 mciSendStringW
+; bloquants par seconde et par boucle, dans toutes les scenes). On sonde
+; desormais a intervalle fixe via des timers dedies, rearmes a chaque sondage.
+; 50 ms = 20 sondages/s au lieu de ~500 (-96 % d'appels MCI) pour un retard de
+; relance borne a 50 ms, du meme ordre que la latence de "seek + play" MCI
+; elle-meme : le raccord de boucle (musique, pas de James, SFX) ne s'entend pas
+; davantage qu'avant. A baisser si un blanc devenait audible.
+Global Const $SOUND_LOOP_POLL_MS = 50
+Global $g_hSoundMusicPollTimer = 0
+Global $g_hSoundLoopSfxPollTimer = 0
+Global $g_hSoundFootstepPollTimer = 0
+
+; True quand la boucle $sAlias doit etre sondee cette frame : garde anti-rebond
+; depuis le dernier play ($hPlayTimer) ET cadence de sondage ($hPollTimer, rearme
+; ici meme). Facteur commun aux trois boucles MCI.
+Func _Sound_ShouldPollLoop($sAlias, $hPlayTimer, ByRef $hPollTimer)
+    If $sAlias = "" Then Return False
+    If TimerDiff($hPlayTimer) < $SOUND_LOOP_GUARD_MS Then Return False
+    If $hPollTimer <> 0 And TimerDiff($hPollTimer) < $SOUND_LOOP_POLL_MS Then Return False
+    $hPollTimer = TimerInit()
+    Return True
+EndFunc
+
 ; ----------------------------------------------------------------------------
 ;  Bas niveau MCI
 ; ----------------------------------------------------------------------------
@@ -238,8 +263,7 @@ EndFunc
 Func Sound_Update()
     _Sound_UpdateLoopSfx()
     _Sound_UpdateFootstepLoop()
-    If $g_sSoundMusicAlias = "" Then Return
-    If TimerDiff($g_hSoundMusicPlayTimer) < $SOUND_LOOP_GUARD_MS Then Return
+    If Not _Sound_ShouldPollLoop($g_sSoundMusicAlias, $g_hSoundMusicPlayTimer, $g_hSoundMusicPollTimer) Then Return
 
     Local $sMode = _Sound_Mci("status " & $g_sSoundMusicAlias & " mode", True)
     If @error Then Return
@@ -371,8 +395,7 @@ EndFunc
 ; Relance la boucle de pas des qu'elle s'arrete (meme principe que la musique et
 ; que _Sound_UpdateLoopSfx, sur son slot dedie), avec l'autre fichier de pas.
 Func _Sound_UpdateFootstepLoop()
-    If $g_sSoundFootstepAlias = "" Then Return
-    If TimerDiff($g_hSoundFootstepTimer) < $SOUND_LOOP_GUARD_MS Then Return
+    If Not _Sound_ShouldPollLoop($g_sSoundFootstepAlias, $g_hSoundFootstepTimer, $g_hSoundFootstepPollTimer) Then Return
 
     Local $sMode = _Sound_Mci("status " & $g_sSoundFootstepAlias & " mode", True)
     If @error Then Return
@@ -413,8 +436,7 @@ EndFunc
 
 ; Relance le SFX en boucle des qu'il s'arrete (meme principe que la musique).
 Func _Sound_UpdateLoopSfx()
-    If $g_sSoundLoopSfxAlias = "" Then Return
-    If TimerDiff($g_hSoundLoopSfxTimer) < $SOUND_LOOP_GUARD_MS Then Return
+    If Not _Sound_ShouldPollLoop($g_sSoundLoopSfxAlias, $g_hSoundLoopSfxTimer, $g_hSoundLoopSfxPollTimer) Then Return
 
     Local $sMode = _Sound_Mci("status " & $g_sSoundLoopSfxAlias & " mode", True)
     If @error Then Return

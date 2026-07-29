@@ -1298,9 +1298,33 @@ Global $g_bHudRenderingToCache = False
 ; (Hud_CanDrawSlotGlow) et l'overlay de survol (grisaille + glow). Cle scalaire
 ; bon marche + filet periodique, meme patron que RenderOutGameUi_ShouldRedraw.
 ; -1 = inconnu, 0 = inutilisable, 1 = utilisable. Indexe [type][index].
+; La cle n'est plus une chaine (issue #737) : elle etait reconstruite a CHAQUE
+; appel (10 Int() + 9 concatenations, ~6x/frame) avant meme de consulter le
+; memo. Les champs sont desormais compares un a un a leur copie scalaire.
 Global $g_aHudUsableCache[4][12]
-Global $g_sHudUsableCacheKey = ""
-Global $g_iHudUsableCacheFrames = 999
+; Frame du dernier rafraichissement du memo (et non plus un compteur d'APPELS,
+; issue #737) : avec ~6 lecteurs par frame, l'ancien compteur atteignait le
+; filet de 12 toutes les 2 frames et relancait Skills_ValidateUse bien plus
+; souvent que le « filet 12 frames » annonce.
+Global $g_iHudUsableCacheFrame = -999
+; Snapshot scalaire de la cle du memo ci-dessus. Valeurs impossibles au demarrage
+; pour forcer une premiere invalidation.
+Global $g_iHudUsableKeySceneType = -999
+Global $g_iHudUsableKeyTurnElapsed = -999
+Global $g_iHudUsableKeyHandMarker = -999
+Global $g_iHudUsableKeyTempBonus = -999
+Global $g_iHudUsableKeyHp = -999
+Global $g_iHudUsableKeyBudget = -999
+Global $g_iHudUsableKeyPillCount = -999
+Global $g_iHudUsableKeySwapCooldown = -999
+Global $g_iHudUsableKeySelectedType = -999
+Global $g_iHudUsableKeySelectedIndex = -999
+Global $g_iHudUsableKeyLocked = -999
+; Identifiant de frame MONOTONE (issue #737), incremente une fois par
+; Game_Update. Sert aux memos a filet periodique qui doivent compter des FRAMES
+; et non des APPELS. $g_tEngine[$ENGINE_FRAME_COUNTER] ne convient pas : il est
+; remis a zero chaque seconde pour le calcul des FPS.
+Global $g_iEngineFrameId = 0
 ; Etat clavier batche (issue #565) : 1 DllCall GetKeyboardState par frame au
 ; lieu de ~27 GetAsyncKeyState (~11 µs piece) dans Input_HandleKeyboard.
 ; Struct byte[256] creee au premier frame (Input_RefreshKeyboardState).
@@ -1357,6 +1381,9 @@ Global $g_fHudDisplayedHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
 Global $g_hBitmapFontImage = 0
 Global $g_aBitmapFontChars[0]
+; Index caractere -> indice de glyphe, construit au chargement de la police
+; (issue #737) : la recherche etait un balayage lineaire par caractere dessine.
+Global $g_mBitmapFontGlyphIndex[]
 Global $g_aBitmapFontGlyphs[0][7]
 Global $g_aBitmapFontTintColors[0]
 Global $g_aBitmapFontTintImages[0]
@@ -1510,12 +1537,33 @@ Global $g_hRoomPlanOtherBackCacheGraphics = 0
 Global $g_iRoomPlanOtherBackCacheCameraX = -100000
 Global $g_iRoomPlanOtherBackCacheCameraY = -100000
 Global $g_hRoomMaskImage = 0
+; Dimensions du sprite de trou, resolues une seule fois (issue #737) : les deux
+; _GDIPlus_ImageGetWidth/Height etaient deux DllCall par frame en classe.
+Global $g_iRoomMaskImageWidth = 0
+Global $g_iRoomMaskImageHeight = 0
 Global $g_aRoomMaskAlphaProc = 0
 Global $g_aMemsetProc = 0
 Global $g_aGlowApplyProc = 0
 Global $g_aBitmapTintProc = 0
 Global $g_aBitmapGrayscaleProc = 0
 Global $g_hActiveRoomMaskedWallBitmap = 0
+; Buffers PERSISTANTS du composite du mur masque (issue #737). Le composite
+; etait entierement realloue a chaque reconstruction : 2 BitmapCreateFromScan0,
+; 2 contextes graphiques, un DrawImage plein mur de l'asset, un BitmapCloneArea
+; pour la copie de travail et un second vers PARGB — le tout a chaque frame ou
+; James bougeait. On garde desormais : le mur source intact, un buffer de
+; travail ARGB (le proc alpha ecrit dedans, il est donc destructif) et le
+; composite PARGB blitte par frame. Recrees seulement si le mur change de
+; taille / d'asset.
+Global $g_hMaskedWallSourceBitmap = 0
+Global $g_hMaskedWallWorkBitmap = 0
+Global $g_hMaskedWallWorkGraphics = 0
+Global $g_hMaskedWallMaskBitmap = 0
+Global $g_hMaskedWallMaskGraphics = 0
+Global $g_hMaskedWallCompositeGraphics = 0
+Global $g_iMaskedWallBuffersAsset = -1
+Global $g_iMaskedWallBuffersWidth = 0
+Global $g_iMaskedWallBuffersHeight = 0
 Global $g_iActiveRoomMaskedWallClassroom = -1
 ; Type de scene du composite en cache : le mur masque sert aussi en salle des
 ; profs (mur ASSET_MUR_SALLE_PROF, issue #595), on distingue cours / profs.
@@ -1720,6 +1768,10 @@ Func Game_Init()
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
     Valeurs_LoadDefinitions()
+    ; Table de progression prechargee comme les autres modeles (issue #737) :
+    ; elle etait le dernier a interroger SQLite a la lecture, jusqu'a deux
+    ; requetes par frame au survol de la barre d'XP.
+    Progression_LoadDefinitions()
     Assistants_LoadDefinitions()
     Skills_LoadCache()
     State_LoadDefinitions($g_hSaveDb)
@@ -3781,14 +3833,14 @@ Func Render_DrawWorldGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iAsset, $iW
         Return
     EndIf
 
-    Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+    ; Handle partage (issue #737), ne pas disposer.
+    Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
     If $hAttributes = 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight)
         Return
     EndIf
 
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hGlowBitmap, 0, 0, $iGlowWidth, $iGlowHeight, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight, $hAttributes)
-    _GDIPlus_ImageAttributesDispose($hAttributes)
 EndFunc
 
 Func Render_GetWorldGlowPulseAlpha($iPhaseDivisorMs = 220)
@@ -3805,14 +3857,19 @@ Func Render_GetWorldGlowPulseAlpha($iPhaseDivisorMs = 220)
     Return 0.45 + (0.35 * ((Sin($fPhase) + 1) / 2))
 EndFunc
 
-Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY, $iPhaseDivisorMs = 220)
-    ; Glow "survole" (jaune vif) uniquement sur les pixels opaques du sprite,
-    ; pas sur sa boite englobante transparente (issue #719) : coherent avec le
-    ; survol/clic pixel-perfect des objets (canape, etc.). Supprime aussi quand un
-    ; objet de decor devant (ex. casier sur le canape) est survole : il prime, donc
-    ; pas de glow hover sur l'objet d'action recouvert.
-    Local $bHovered = Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) _
-            And Not Scene_IsDecorNameObjectHovered($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+; $bHovered : OBLIGATOIRE. Resultat de survol deja resolu pour cette frame par le
+; resolveur d'occlusion unifie de la scene ($g_iHomeHoverKind /
+; $g_iStaffRoomHoverKind, issue #721), a comparer au type d'action de l'objet.
+; Cette fonction ne resout PLUS le survol elle-meme : c'etait une garde
+; d'occlusion ad-hoc (interdite par la regle 3 de HitTest.au3) qui coutait par
+; frame et par appel un LockBits pixel-perfect plus un balayage complet des
+; objets de decor, alors que la scene avait deja resolu l'objet du dessus
+; (issue #737).
+; Le glow "survole" (jaune vif) ne couvre que les pixels opaques du sprite et
+; non sa boite englobante transparente (issue #719) ; il disparait quand un
+; objet de decor devant (ex. casier sur le canape) gagne le survol. Ces deux
+; regles sont desormais portees par l'ordre de la liste de candidats.
+Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY, $iPhaseDivisorMs, $bHovered)
     If $bHovered Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, 1.0)
         Return
@@ -4626,6 +4683,7 @@ Func Game_Update()
     ; Harnais de mesure perf (issue #565) : inactif sans perf_autopilot.flag.
     PerfAutopilot_Update()
 
+    $g_iEngineFrameId += 1
     $g_tEngine[$ENGINE_FRAME_COUNTER] += 1
     If TimerDiff($g_tEngine[$ENGINE_FPS_TIMER]) >= 1000 Then
         $g_tEngine[$ENGINE_LAST_FPS] = $g_tEngine[$ENGINE_FRAME_COUNTER]
@@ -5456,10 +5514,15 @@ EndFunc
 
 Func Game_SyncFrame($hFrameTimer)
     Local $iElapsed = TimerDiff($hFrameTimer)
-    Local $iSleep = Floor($GAME_FRAME_MS - $iElapsed)
+    ; Attente calculee en MICROSECONDES (issue #737). L'ancien Floor() en ms
+    ; jetait tout reliquat < 1 ms : avec $GAME_FRAME_MS = 2, un travail de frame
+    ; compris entre 1 et 2 ms ne dormait pas du tout (CPU a fond, cadence
+    ; oscillant entre ~500 et ~1000 fps selon la charge). _HighPrecisionSleep
+    ; prend deja des microsecondes, la troncature n'avait aucune raison d'etre.
+    Local $iSleepUs = Int(($GAME_FRAME_MS - $iElapsed) * 1000)
 
-    If $iSleep > 0 Then
-        _HighPrecisionSleep($iSleep*1000, $hDllNtdll)
+    If $iSleepUs > 0 Then
+        _HighPrecisionSleep($iSleepUs, $hDllNtdll)
     EndIf
 EndFunc
 

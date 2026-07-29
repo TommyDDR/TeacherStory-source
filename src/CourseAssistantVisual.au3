@@ -1183,10 +1183,10 @@ Func AssistVisual_Draw()
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH)
     Else
-        Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttributes <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH, $hAttributes)
-            _GDIPlus_ImageAttributesDispose($hAttributes)
         Else
             _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH)
         EndIf

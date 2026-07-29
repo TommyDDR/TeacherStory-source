@@ -4,92 +4,128 @@
 
 Global Const $PROGRESSION_XP_MAX = -1
 
-Func Progression_GetXpRequiredForLevel($iLevel)
-    Local $hQuery = 0
-    Local $aRow
-    Local $sSql = "SELECT xp_required FROM teacher_progression WHERE level = " & Int($iLevel)
+; Table teacher_progression prechargee en memoire (issue #737). C'etait le
+; DERNIER modele a interroger SQLite a la LECTURE : tous les autres
+; (ItemsModel, SkillsModel, ValeursModel, HatsModel, StudentAttacksDb...)
+; chargent leurs definitions une fois au demarrage.
+; Or Progression_GetXpRequiredForLevel et Progression_IsTeacherAtGradeCap sont
+; appelees depuis RenderOutGameUi_DrawXpPopup et MissionEnd_DrawXpPopup, qui
+; sont dessinees HORS cache : survoler la barre d'XP declenchait deux requetes
+; SQLite (query + fetch + finalize) a chaque frame.
+; Indexe par niveau : xp requis, type de recompense, plafond de grade.
+Global Enum _
+    $PROGRESSION_DEF_LEVEL = 0, _
+    $PROGRESSION_DEF_XP_REQUIRED, _
+    $PROGRESSION_DEF_REWARD_TYPE, _
+    $PROGRESSION_DEF_GRADE_CAP, _
+    $PROGRESSION_DEF_MAX
+
+Global $g_aProgressionDefs[0][$PROGRESSION_DEF_MAX]
+Global $g_bProgressionDefsLoaded = False
+
+; Chargement paresseux : appele au demarrage (Game_Init) mais aussi par chaque
+; accesseur, pour rester correct si la base est ouverte plus tard ou recreee.
+Func Progression_EnsureDefinitions()
+    If $g_bProgressionDefsLoaded Then
+        Return (UBound($g_aProgressionDefs) > 0)
+    EndIf
+    Return Progression_LoadDefinitions()
+EndFunc
+
+Func Progression_LoadDefinitions()
+    ReDim $g_aProgressionDefs[0][$PROGRESSION_DEF_MAX]
+    $g_bProgressionDefsLoaded = False
 
     If $g_hSaveDb = 0 Then
-        Return $PROGRESSION_XP_MAX
+        Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
-        Return $PROGRESSION_XP_MAX
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT level, xp_required, reward_type, grade_cap FROM teacher_progression ORDER BY level", $hQuery) <> $SQLITE_OK Then
+        Return False
     EndIf
 
-    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
+    Local $iCount = 0
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aProgressionDefs[$iCount + 1][$PROGRESSION_DEF_MAX]
+        $g_aProgressionDefs[$iCount][$PROGRESSION_DEF_LEVEL] = Int(Number($aRow[0]))
+        $g_aProgressionDefs[$iCount][$PROGRESSION_DEF_XP_REQUIRED] = Int(Number($aRow[1]))
+        $g_aProgressionDefs[$iCount][$PROGRESSION_DEF_REWARD_TYPE] = String($aRow[2])
+        $g_aProgressionDefs[$iCount][$PROGRESSION_DEF_GRADE_CAP] = Int(Number($aRow[3]))
+        $iCount += 1
+    WEnd
+
     _SQLite_QueryFinalize($hQuery)
-    If $iFetch <> $SQLITE_OK Then
+    $g_bProgressionDefsLoaded = True
+    Return ($iCount > 0)
+EndFunc
+
+; A appeler si la base de sauvegarde est recreee (workflow de reset explicite,
+; cf. AGENTS.md) : le prochain accesseur rechargera la table.
+Func Progression_InvalidateDefinitions()
+    $g_bProgressionDefsLoaded = False
+    ReDim $g_aProgressionDefs[0][$PROGRESSION_DEF_MAX]
+EndFunc
+
+Func Progression_FindIndexByLevel($iLevel)
+    If Not Progression_EnsureDefinitions() Then
+        Return -1
+    EndIf
+    $iLevel = Int($iLevel)
+    For $i = 0 To UBound($g_aProgressionDefs) - 1
+        If $g_aProgressionDefs[$i][$PROGRESSION_DEF_LEVEL] = $iLevel Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
+Func Progression_GetXpRequiredForLevel($iLevel)
+    Local $iIndex = Progression_FindIndexByLevel($iLevel)
+    If $iIndex < 0 Then
         Return $PROGRESSION_XP_MAX
     EndIf
-
-    Return Int(Number($aRow[0]))
+    Return Int($g_aProgressionDefs[$iIndex][$PROGRESSION_DEF_XP_REQUIRED])
 EndFunc
 
 Func Progression_GetRewardTypeForLevel($iLevel)
-    Local $hQuery = 0
-    Local $aRow
-    Local $sSql = "SELECT reward_type FROM teacher_progression WHERE level = " & Int($iLevel)
-
-    If $g_hSaveDb = 0 Then
+    Local $iIndex = Progression_FindIndexByLevel($iLevel)
+    If $iIndex < 0 Then
         Return ""
     EndIf
-
-    If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
-        Return ""
-    EndIf
-
-    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
-    _SQLite_QueryFinalize($hQuery)
-    If $iFetch <> $SQLITE_OK Then
-        Return ""
-    EndIf
-
-    Return String($aRow[0])
+    Return String($g_aProgressionDefs[$iIndex][$PROGRESSION_DEF_REWARD_TYPE])
 EndFunc
 
+; Plus petit niveau dont grade_cap vaut $iGrade (les lignes sont triees par
+; niveau au chargement, le premier trouve est donc le bon).
 Func Progression_GetMaxLevelForGrade($iGrade)
-    Local $hQuery = 0
-    Local $aRow
-    Local $sSql = "SELECT level FROM teacher_progression WHERE grade_cap = " & Int($iGrade) & " ORDER BY level LIMIT 1"
-
-    If $g_hSaveDb = 0 Then
+    If Not Progression_EnsureDefinitions() Then
         Return 1
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
-        Return 1
-    EndIf
-
-    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
-    _SQLite_QueryFinalize($hQuery)
-    If $iFetch = $SQLITE_OK Then
-        Return Int(Number($aRow[0]))
-    EndIf
+    $iGrade = Int($iGrade)
+    For $i = 0 To UBound($g_aProgressionDefs) - 1
+        If $g_aProgressionDefs[$i][$PROGRESSION_DEF_GRADE_CAP] = $iGrade Then
+            Return Int($g_aProgressionDefs[$i][$PROGRESSION_DEF_LEVEL])
+        EndIf
+    Next
 
     Return Progression_GetHighestLevel()
 EndFunc
 
 Func Progression_GetHighestLevel()
-    Local $hQuery = 0
-    Local $aRow
-
-    If $g_hSaveDb = 0 Then
+    If Not Progression_EnsureDefinitions() Then
         Return 1
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT MAX(level) FROM teacher_progression", $hQuery) <> $SQLITE_OK Then
-        Return 1
-    EndIf
-
-    Local $iFetch = _SQLite_FetchData($hQuery, $aRow)
-    _SQLite_QueryFinalize($hQuery)
-    If $iFetch <> $SQLITE_OK Then
-        Return 1
-    EndIf
-
-    Local $iLevel = Int(Number($aRow[0]))
-    If $iLevel < 1 Then Return 1
+    Local $iLevel = 1
+    For $i = 0 To UBound($g_aProgressionDefs) - 1
+        Local $iCandidate = Int($g_aProgressionDefs[$i][$PROGRESSION_DEF_LEVEL])
+        If $iCandidate > $iLevel Then
+            $iLevel = $iCandidate
+        EndIf
+    Next
     Return $iLevel
 EndFunc
 

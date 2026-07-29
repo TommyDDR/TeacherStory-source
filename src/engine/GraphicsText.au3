@@ -130,12 +130,12 @@ Func Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColo
     If $hFont = 0 Then
         Return
     EndIf
-    Local $hBrush = Render_CreateSolidBrush($iColor)
+    ; Brosse partagee (issue #737) : le texte borde appelle cette fonction 5 fois
+    ; de suite, soit 5 create + 5 dispose GDI+ par texte dessine.
+    Local $hBrush = Render_GetSolidBrush($iColor)
     Local $tLayout = _GDIPlus_RectFCreate($iX + $SMALL_TEXT_PADDING_X, $iY + $SMALL_TEXT_PADDING_Y, $iLayoutWidth, $iLayoutHeight)
 
     _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
-
-    _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
 ; Construit un bitmap autonome (PARGB) contenant le texte "small" avec sa bordure,
@@ -198,6 +198,58 @@ Func Render_CreateSmallOutlinedTextBitmap($hMeasureGraphics, $sText, $iSize, $iC
     Return $hBitmap
 EndFunc
 
+; Cache des bitmaps de texte borde (issue #737). Le rendu d'un texte borde coute
+; un BitmapCreateFromScan0, un contexte graphique, CINQ DrawString et autant de
+; disposes — et il etait refait a CHAQUE frame par les notes flottantes des
+; eleves, les variations de PV / onomatopees de James et la banniere d'arrivee
+; en cours (deux textes par frame pendant toute la banniere).
+; Generalise le cache deja ecrit pour le titre de ciblage (US #437).
+; L'alpha ne fait PAS partie de la cle : il est applique au blit, pas cuit dans
+; le bitmap. Table bornee, videe en bloc au-dela (le vocabulaire des textes
+; flottants est petit mais pas fini : notes, prenoms, onomatopees).
+Global $g_mOutlinedTextBitmaps[]
+Global $g_mOutlinedTextWidths[]
+Global $g_mOutlinedTextHeights[]
+Global Const $OUTLINED_TEXT_CACHE_MAX = 64
+
+Func Render_DisposeOutlinedTextCache()
+    Local $aKeys = MapKeys($g_mOutlinedTextBitmaps)
+    For $i = 0 To UBound($aKeys) - 1
+        If $g_mOutlinedTextBitmaps[$aKeys[$i]] <> 0 Then
+            _GDIPlus_BitmapDispose($g_mOutlinedTextBitmaps[$aKeys[$i]])
+        EndIf
+    Next
+    Local $mEmptyBmp[], $mEmptyW[], $mEmptyH[]
+    $g_mOutlinedTextBitmaps = $mEmptyBmp
+    $g_mOutlinedTextWidths = $mEmptyW
+    $g_mOutlinedTextHeights = $mEmptyH
+EndFunc
+
+; Renvoie le bitmap en cache pour ce texte, ou le construit. 0 si echec.
+; Le bitmap appartient au cache : NE PAS le disposer.
+Func Render_GetOutlinedTextBitmap($hMeasureGraphics, $sText, $iSize, $iColor, $iOutlineColor, $iOutlineOffset, ByRef $iBitmapWidth, ByRef $iBitmapHeight)
+    Local $sKey = $sText & "|" & Int($iSize) & "|" & Int($iColor) & "|" & Int($iOutlineColor) & "|" & Int($iOutlineOffset)
+    If MapExists($g_mOutlinedTextBitmaps, $sKey) Then
+        $iBitmapWidth = $g_mOutlinedTextWidths[$sKey]
+        $iBitmapHeight = $g_mOutlinedTextHeights[$sKey]
+        Return $g_mOutlinedTextBitmaps[$sKey]
+    EndIf
+
+    Local $hBitmap = Render_CreateSmallOutlinedTextBitmap($hMeasureGraphics, $sText, $iSize, $iColor, $iOutlineColor, $iOutlineOffset, $iBitmapWidth, $iBitmapHeight)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    If UBound($g_mOutlinedTextBitmaps) >= $OUTLINED_TEXT_CACHE_MAX Then
+        Render_DisposeOutlinedTextCache()
+    EndIf
+    $g_mOutlinedTextBitmaps[$sKey] = $hBitmap
+    $g_mOutlinedTextWidths[$sKey] = $iBitmapWidth
+    $g_mOutlinedTextHeights[$sKey] = $iBitmapHeight
+    Render_RegisterDisposer("Render_DisposeOutlinedTextCache")
+    Return $hBitmap
+EndFunc
+
 Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iOutlineColor, $fAlpha = 1.0, $iOutlineOffset = 1)
     If $hGraphics = 0 Or $sText = "" Then
         Return
@@ -208,7 +260,7 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
 
     Local $iBitmapWidth = 0
     Local $iBitmapHeight = 0
-    Local $hBitmap = Render_CreateSmallOutlinedTextBitmap($hGraphics, $sText, $iSize, $iColor, $iOutlineColor, $iOutlineOffset, $iBitmapWidth, $iBitmapHeight)
+    Local $hBitmap = Render_GetOutlinedTextBitmap($hGraphics, $sText, $iSize, $iColor, $iOutlineColor, $iOutlineOffset, $iBitmapWidth, $iBitmapHeight)
     If $hBitmap = 0 Then
         Return
     EndIf
@@ -218,16 +270,14 @@ Func Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize
     If $fAlpha >= 0.999 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iBitmapWidth, $iBitmapHeight, $iDrawX, $iDrawY, $iBitmapWidth, $iBitmapHeight)
     Else
-        Local $hAttributes = Render_CreateFadeImageAttributes($fAlpha)
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttributes <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iBitmapWidth, $iBitmapHeight, $iDrawX, $iDrawY, $iBitmapWidth, $iBitmapHeight, $hAttributes)
-            _GDIPlus_ImageAttributesDispose($hAttributes)
         Else
             _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iBitmapWidth, $iBitmapHeight, $iDrawX, $iDrawY, $iBitmapWidth, $iBitmapHeight)
         EndIf
     EndIf
-
-    _GDIPlus_BitmapDispose($hBitmap)
 EndFunc
 
 Func Render_DrawDigitalTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
@@ -238,12 +288,10 @@ Func Render_DrawDigitalTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iCo
     If $hFont = 0 Then
         Return
     EndIf
-    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $hBrush = Render_GetSolidBrush($iColor)
     Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iLayoutWidth, $iLayoutHeight)
 
     _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
-
-    _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
 Func Render_DrawDigitalTextRightAlignedOnGraphics($hGraphics, $sText, $iRightX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)
