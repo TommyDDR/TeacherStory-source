@@ -951,7 +951,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     Local $iBagStudent = -1
     If $iStudentIndex >= 0 Then
         $iBagStudent = $iStudentIndex
-    ElseIf $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) And Student_IsExcluded($iOccupant) Then
+    ElseIf $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) And (Student_IsExcluded($iOccupant) Or Student_IsAtToilet($iOccupant)) Then
         $iBagStudent = $iOccupant
     EndIf
 

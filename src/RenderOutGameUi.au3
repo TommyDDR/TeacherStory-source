@@ -672,6 +672,10 @@ Func RenderOutGameUi_DrawGameView()
     ; la zone de jeu et le HUD ; sous l'ErrorOverlay (budget insuffisant).
     BuyPopup_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
+    ; Popup de reponse a un eleve qui leve la main (US #735) : meme ancrage et
+    ; meme z-order que la popup d'achat.
+    RaiseHand_DrawChoicePopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     ; Overlay de message d'erreur (issue #644) : par-dessus toute la zone de jeu
     ; et le HUD, sans subir le shake.
     ErrorOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])

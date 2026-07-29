@@ -1,0 +1,1115 @@
+#include-once
+
+; ============================================================================
+; « Leve la main » (US #735)
+; ----------------------------------------------------------------------------
+; Attaque d'eleve 45 (logic_key "attack_raise_hand") : l'eleve dit une replique
+; du groupe "m_mister" et une petite popup (fond gris, bordure sombre, SANS
+; ancre) contenant l'animation de souris apparait A GAUCHE de lui. Elle oscille
+; de bas en haut tant que le prof n'a pas clique dessus, et s'entoure d'un glow
+; jaune au survol (meme teinte que le glow de James).
+;
+; Au clic, la popup part en fondu et une cinematique unique deroule tout
+; l'echange (les repliques variables passent par des steps TCS_CALL qui posent
+; la bulle SAY autonome, cf. TeacherCutscene_ShowSayBubble) :
+;   James -> node ATTACK -> "T_What" -> l'eleve formule sa demande (tiree au
+;   hasard) -> popup de choix eventuelle (meme UI que la popup d'achat) ->
+;   application de l'effet + repliques -> retour au tableau.
+;
+; Demandes possibles :
+;   m_out       : sortir (popup Yes/No). Yes -> l'eleve s'absente 2 a 4 tours,
+;                 sa place reste INDISPONIBLE (contrairement au retardataire) et
+;                 il revient avec l'etat « Attentif ». No -> il boude ou s'enrage.
+;   HW_Note     : etat « Note +1 ».
+;   HW_Heal     : +3 a 6 points de self-control.
+;   m_hat       : +3 a 6 points de self-control.
+;   S_Question  : popup de 2 a 5 reponses ; chaque reponse (sauf « aucun effet »
+;                 et le soin) coute du self-control, affiche a droite de la ligne.
+;
+; L'absence « toilettes » s'appuie sur la colonne $STUDENT_TOILET_TURNS : comme
+; le retard, elle sort l'eleve de State_IsStudentActive (ni ciblable, ni
+; attaquant) mais, elle, ne libere PAS sa table. Le retour reutilise l'acteur
+; d'entree du retardataire (LateStudent_BeginFadeIn / _BeginWalkToSeat).
+; ============================================================================
+
+;--- Popup « leve la main » (bulle souris) ----------------------------------
+
+Global Const $RAISE_HAND_POPUP_BG_COLOR = 0xFFCCCCCC     ; fond de la bulle
+Global Const $RAISE_HAND_POPUP_BORDER_COLOR = 0xFF302020 ; bordure de la bulle
+Global Const $RAISE_HAND_POPUP_PADDING = 3               ; marge interne (px de design)
+Global Const $RAISE_HAND_POPUP_GAP = 4                   ; ecart avec le bord gauche de l'eleve
+; Oscillation verticale continue tant que le prof n'a pas clique.
+Global Const $RAISE_HAND_BOB_PERIOD_MS = 900
+Global Const $RAISE_HAND_BOB_AMPLITUDE = 3               ; amplitude (px de design)
+Global Const $RAISE_HAND_FADE_OUT_MS = 200
+; Glow de survol : meme jaune que le glow de James, dessine en anneaux
+; concentriques derriere la bulle (elle n'est pas un sprite -> pas de kernel).
+Global Const $RAISE_HAND_GLOW_COLOR_RGB = $JAMES_GLOW_COLOR_RGB
+Global Const $RAISE_HAND_GLOW_RING_COUNT = 3
+Global Const $RAISE_HAND_GLOW_RING_ALPHA = 0x44
+
+;--- Popup de choix (meme chrome que la popup d'achat) ----------------------
+
+Global Const $RAISE_HAND_CHOICE_BG_COLOR = $BUY_POPUP_BG_COLOR
+Global Const $RAISE_HAND_CHOICE_HOVER_COLOR = $BUY_POPUP_HOVER_COLOR
+Global Const $RAISE_HAND_CHOICE_TEXT_COLOR = $BUY_POPUP_TEXT_COLOR
+Global Const $RAISE_HAND_CHOICE_BORDER_COLOR = $BUY_POPUP_BORDER_COLOR
+Global Const $RAISE_HAND_COST_TEXT_COLOR = 0xFFFFE423   ; libelle de cout, a droite
+Global Const $RAISE_HAND_CHOICE_MAX_ROWS = 5
+
+;--- Rythme de la mise en scene ---------------------------------------------
+
+Global Const $RAISE_HAND_STUDENT_SAY_MIN_MS = 900
+Global Const $RAISE_HAND_SIMPLE_PAUSE_MS = 700
+; Filet des steps WAIT_CALL (hors attente du choix du joueur, sans timeout).
+Global Const $RAISE_HAND_WAIT_TIMEOUT_MS = 12000
+; Traits « tap » au-dessus de James quand une reponse a un effet.
+Global Const $RAISE_HAND_TAP_TEXT_COUNT = 6
+Global Const $RAISE_HAND_TAP_TEXT_OFFSET_Y = -34
+Global Const $RAISE_HAND_TAP_TEXT_SCATTER = 5
+Global Const $RAISE_HAND_TAP_TEXT_RGB = 0xFFFFFF
+
+;--- Absence « toilettes » ---------------------------------------------------
+
+Global Const $RAISE_HAND_TOILET_MIN_TURNS = 2
+Global Const $RAISE_HAND_TOILET_MAX_TURNS = 4
+
+;--- Etats (ids de la table etats) ------------------------------------------
+
+Global Const $RAISE_HAND_STATE_NOTE_PLUS_1 = 15
+Global Const $RAISE_HAND_STATE_INOFFENSIF = 17
+Global Const $RAISE_HAND_STATE_ILLUMINATION = 20
+Global Const $RAISE_HAND_STATE_ATTENTIF = 22
+Global Const $RAISE_HAND_STATE_TRES_ATTENTIF = 23
+Global Const $RAISE_HAND_STATE_BOUDE = 8
+Global Const $RAISE_HAND_STATE_ENRAGE = 34
+Global Const $RAISE_HAND_STATE_MAL_AU_CRANE = 35
+Global Const $RAISE_HAND_STATE_RAMOLLO = 36
+
+; Demande formulee par l'eleve.
+Global Enum _
+        $RH_REQ_OUT = 0, _
+        $RH_REQ_NOTE, _
+        $RH_REQ_HEAL, _
+        $RH_REQ_HAT, _
+        $RH_REQ_QUESTION
+
+; Nature d'une ligne de la popup de choix.
+Global Enum _
+        $RH_ANS_YES = 0, _
+        $RH_ANS_NO, _
+        $RH_ANS_NO_EFFECT, _
+        $RH_ANS_HEAL, _
+        $RH_ANS_CLEAN, _
+        $RH_ANS_HIT, _
+        $RH_ANS_STATE
+
+; Colonnes d'une ligne de la popup de choix.
+Global Enum _
+        $RH_ROW_KIND = 0, _
+        $RH_ROW_VALUE, _      ; soin / degats / id d'etat selon la nature
+        $RH_ROW_COST, _       ; cout en self-control (0 = pas de libelle)
+        $RH_ROW_TEXT, _
+        $RH_ROW_MAX
+
+; Phases de la resolution (enchainement replique -> effet -> replique).
+Global Enum _
+        $RH_PHASE_IDLE = 0, _
+        $RH_PHASE_ACCEPT_SAY, _     ; James a dit « d'accord » : l'eleve sort ensuite
+        $RH_PHASE_REFUSE_SAY, _     ; James a dit « non » : l'eleve repond « ... »
+        $RH_PHASE_REFUSE_SILENCE, _ ; « ... » affiche : l'etat tombe ensuite
+        $RH_PHASE_SIMPLE_WAIT, _    ; effet deja applique, petite pause
+        $RH_PHASE_LEAVING           ; l'eleve marche vers la porte
+
+;--- Etat --------------------------------------------------------------------
+
+; Bulle « leve la main » en attente de clic (-1 = aucune).
+Global $g_iRaiseHandStudent = -1
+Global $g_bRaiseHandHovered = False
+Global $g_fRaiseHandBobMs = 0
+Global $g_fRaiseHandFadeMs = 0       ; > 0 = fondu de disparition en cours
+
+; Echange en cours (cinematique).
+Global $g_bRaiseHandActive = False
+Global $g_iRaiseHandTalker = -1
+Global $g_iRaiseHandRequest = $RH_REQ_OUT
+
+; Bulle de replique de l'eleve. La premiere ("m_mister") est retardee pour ne
+; pas se superposer a la popup du nom de l'attaque, ancree au meme endroit.
+Global $g_sRaiseHandSayText = ""
+Global $g_fRaiseHandSayMs = 0
+Global $g_sRaiseHandSayPending = ""
+Global $g_fRaiseHandSayDelayMs = 0
+
+; Popup de choix.
+Global $g_aRaiseHandChoices[0][$RH_ROW_MAX]
+Global $g_iRaiseHandChoiceHover = -1
+Global $g_bRaiseHandChoiceOpen = False
+Global $g_iRaiseHandChosenRow = -1
+
+; Resolution differee (repliques enchainees).
+Global $g_iRaiseHandPhase = $RH_PHASE_IDLE
+Global $g_fRaiseHandPhaseMs = 0
+
+; Eleves absents prets a rentrer (leur compteur est tombe a 0). Un seul retour
+; est mis en scene a la fois : les autres attendent leur tour dans cette file.
+Global $g_aRaiseHandReturnQueue[0]
+Global $g_iRaiseHandReturningStudent = -1
+
+;--- API : declenchement -----------------------------------------------------
+
+; Vrai tant qu'une bulle attend le clic ou qu'un echange est en cours : sert de
+; garde d'unicite (une seule main levee a la fois).
+Func RaiseHand_IsBusy()
+    Return ($g_iRaiseHandStudent >= 0 Or $g_bRaiseHandActive)
+EndFunc
+
+; Point d'entree de l'attaque « Leve la main ». Retourne False si la demande ne
+; peut pas etre mise en scene (hors ecole, eleve inactif, main deja levee) :
+; l'attaque est alors sans effet, comme avant l'US.
+Func RaiseHand_TryStart($iStudent)
+    If Not Scene_IsSchool() Then Return False
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    If Not State_IsStudentActive($iStudent) Then Return False
+    If RaiseHand_IsBusy() Then Return False
+
+    $g_iRaiseHandStudent = $iStudent
+    $g_bRaiseHandHovered = False
+    $g_fRaiseHandBobMs = 0
+    $g_fRaiseHandFadeMs = 0
+    ; La popup du nom de l'attaque occupe le meme ancrage : on lui laisse sa
+    ; duree avant d'afficher la replique de l'eleve.
+    RaiseHand_ShowStudentSay(L10n_Random("m_mister"), $STUDENT_ATTACK_POPUP_DURATION_MS)
+    Return True
+EndFunc
+
+; Remise a zero de l'etat de SCENE (bulle, echange, retour en cours). La file
+; des retours et les compteurs d'absence appartiennent au COURS : ils survivent
+; a un aller-retour salle des profs / classe et ne sont vides que par
+; RaiseHand_ResetForNewCourse.
+Func RaiseHand_Reset()
+    ; Retour interrompu : on solde l'assise tout de suite, sinon l'eleve resterait
+    ; debout a la porte (son acteur d'entree n'est pas un marcheur).
+    If $g_iRaiseHandReturningStudent >= 0 Then RaiseHand_CbReturnSeated()
+    $g_iRaiseHandReturningStudent = -1
+
+    $g_iRaiseHandStudent = -1
+    $g_bRaiseHandHovered = False
+    $g_fRaiseHandBobMs = 0
+    $g_fRaiseHandFadeMs = 0
+    $g_bRaiseHandActive = False
+    $g_iRaiseHandTalker = -1
+    $g_sRaiseHandSayText = ""
+    $g_fRaiseHandSayMs = 0
+    $g_sRaiseHandSayPending = ""
+    $g_fRaiseHandSayDelayMs = 0
+    ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
+    $g_iRaiseHandChoiceHover = -1
+    $g_bRaiseHandChoiceOpen = False
+    $g_iRaiseHandChosenRow = -1
+    $g_iRaiseHandPhase = $RH_PHASE_IDLE
+    $g_fRaiseHandPhaseMs = 0
+EndFunc
+
+; Nouveau cours : plus personne aux toilettes (comme le retard / l'exclusion).
+Func RaiseHand_ResetForNewCourse()
+    For $i = 0 To UBound($g_aStudents) - 1
+        $g_aStudents[$i][$STUDENT_TOILET_TURNS] = 0
+    Next
+    ReDim $g_aRaiseHandReturnQueue[0]
+    RaiseHand_Reset()
+EndFunc
+
+;--- Bulle de replique de l'eleve -------------------------------------------
+
+; $iDelayMs > 0 : la bulle n'apparait qu'apres ce delai (le temps que la popup
+; du nom de l'attaque, ancree au meme endroit, ait disparu).
+Func RaiseHand_ShowStudentSay($sText, $iDelayMs = 0)
+    If $sText = "" Then Return
+    $g_sRaiseHandSayPending = $sText
+    $g_fRaiseHandSayDelayMs = $iDelayMs
+    $g_sRaiseHandSayText = ""
+    $g_fRaiseHandSayMs = 0
+    If $iDelayMs <= 0 Then RaiseHand_CommitStudentSay()
+EndFunc
+
+Func RaiseHand_CommitStudentSay()
+    $g_sRaiseHandSayText = $g_sRaiseHandSayPending
+    $g_sRaiseHandSayPending = ""
+    $g_fRaiseHandSayDelayMs = 0
+    $g_fRaiseHandSayMs = TeacherCutscene_SayDurationMs($g_sRaiseHandSayText)
+    If $g_fRaiseHandSayMs < $RAISE_HAND_STUDENT_SAY_MIN_MS Then
+        $g_fRaiseHandSayMs = $RAISE_HAND_STUDENT_SAY_MIN_MS
+    EndIf
+EndFunc
+
+Func RaiseHand_IsStudentSayDone()
+    Return ($g_fRaiseHandSayDelayMs <= 0 And $g_fRaiseHandSayMs <= 0)
+EndFunc
+
+; Duree totale (delai compris) de la bulle qui vient d'etre posee.
+Func RaiseHand_GetStudentSayRemainingMs()
+    Return $g_fRaiseHandSayDelayMs + $g_fRaiseHandSayMs
+EndFunc
+
+;--- Mise a jour par frame ---------------------------------------------------
+
+Func RaiseHand_Update()
+    Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
+
+    ; La bulle de replique de l'eleve vit meme hors echange (elle apparait des
+    ; que la main se leve, avant tout clic).
+    If $g_fRaiseHandSayDelayMs > 0 Then
+        $g_fRaiseHandSayDelayMs -= $fDeltaMs
+        If $g_fRaiseHandSayDelayMs <= 0 Then RaiseHand_CommitStudentSay()
+    ElseIf $g_fRaiseHandSayMs > 0 Then
+        $g_fRaiseHandSayMs -= $fDeltaMs
+        If $g_fRaiseHandSayMs <= 0 Then
+            $g_fRaiseHandSayMs = 0
+            $g_sRaiseHandSayText = ""
+        EndIf
+    EndIf
+
+    RaiseHand_UpdatePendingBubble($fDeltaMs)
+    RaiseHand_UpdatePhase($fDeltaMs)
+    RaiseHand_UpdateReturns()
+EndFunc
+
+; Oscillation + fondu de disparition de la bulle en attente de clic.
+Func RaiseHand_UpdatePendingBubble($fDeltaMs)
+    If $g_fRaiseHandFadeMs > 0 Then
+        $g_fRaiseHandFadeMs -= $fDeltaMs
+        If $g_fRaiseHandFadeMs <= 0 Then
+            $g_fRaiseHandFadeMs = 0
+            $g_iRaiseHandStudent = -1
+        EndIf
+        Return
+    EndIf
+
+    If $g_iRaiseHandStudent < 0 Then Return
+
+    ; L'eleve n'est plus la (battu, exclu, sorti) : la demande tombe.
+    If Not State_IsStudentActive($g_iRaiseHandStudent) Then
+        $g_iRaiseHandStudent = -1
+        $g_bRaiseHandHovered = False
+        Return
+    EndIf
+
+    $g_fRaiseHandBobMs += $fDeltaMs
+    If $g_fRaiseHandBobMs >= $RAISE_HAND_BOB_PERIOD_MS Then
+        $g_fRaiseHandBobMs -= $RAISE_HAND_BOB_PERIOD_MS
+    EndIf
+EndFunc
+
+; Enchainement des repliques / effets apres le choix du joueur.
+Func RaiseHand_UpdatePhase($fDeltaMs)
+    If $g_iRaiseHandPhase = $RH_PHASE_IDLE Then Return
+
+    If $g_iRaiseHandPhase = $RH_PHASE_LEAVING Then
+        ; L'eleve marche vers la porte : la phase se solde a sa disparition.
+        If $g_iRaiseHandTalker < 0 Or Not StudentWalk_IsWalking($g_iRaiseHandTalker) Then
+            $g_iRaiseHandPhase = $RH_PHASE_IDLE
+        EndIf
+        Return
+    EndIf
+
+    $g_fRaiseHandPhaseMs -= $fDeltaMs
+    If $g_fRaiseHandPhaseMs > 0 Then Return
+
+    Switch $g_iRaiseHandPhase
+        Case $RH_PHASE_ACCEPT_SAY
+            RaiseHand_BeginToiletExit($g_iRaiseHandTalker)
+            $g_iRaiseHandPhase = $RH_PHASE_LEAVING
+
+        Case $RH_PHASE_REFUSE_SAY
+            RaiseHand_ShowStudentSay(L10n_Get("S_Silence"))
+            $g_fRaiseHandPhaseMs = RaiseHand_GetStudentSayRemainingMs()
+            $g_iRaiseHandPhase = $RH_PHASE_REFUSE_SILENCE
+
+        Case $RH_PHASE_REFUSE_SILENCE
+            ; 50 % « Boude », 50 % « Enrage ».
+            Local $iEtat = (Random(0, 1, 1) = 0) ? $RAISE_HAND_STATE_BOUDE : $RAISE_HAND_STATE_ENRAGE
+            State_AddActiveState($g_iRaiseHandTalker, $iEtat, $g_iRaiseHandTalker)
+            $g_iRaiseHandPhase = $RH_PHASE_IDLE
+
+        Case Else ; $RH_PHASE_SIMPLE_WAIT
+            $g_iRaiseHandPhase = $RH_PHASE_IDLE
+    EndSwitch
+EndFunc
+
+;--- Geometrie / rendu de la bulle en attente -------------------------------
+
+; Rectangle ecran de la bulle (False si rien a dessiner). Geometrie partagee par
+; le rendu, le survol et le clic.
+Func RaiseHand_GetBubbleRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    If $g_iRaiseHandStudent < 0 Or $g_iRaiseHandStudent >= UBound($g_aStudents) Then Return False
+    If $g_aAssets[$ASSET_MOUSE] = 0 Then Return False
+
+    Local $iFrameW = Int(Render_GetAssetWidth($ASSET_MOUSE) / 5)
+    Local $iFrameH = Render_GetAssetHeight($ASSET_MOUSE)
+    If $iFrameW <= 0 Or $iFrameH <= 0 Then Return False
+
+    Local $iPad = Render_ScaledOffset($RAISE_HAND_POPUP_PADDING)
+    $iW = $iFrameW + ($iPad * 2)
+    $iH = $iFrameH + ($iPad * 2)
+
+    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$g_iRaiseHandStudent][$STUDENT_WORLD_X])
+    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$g_iRaiseHandStudent][$STUDENT_WORLD_Y])
+    $iX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT) - Render_ScaledOffset($RAISE_HAND_POPUP_GAP) - $iW
+    $iY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) + RaiseHand_GetBobOffset()
+    Return True
+EndFunc
+
+; Decalage vertical courant de l'oscillation (fige pendant le fondu de sortie).
+Func RaiseHand_GetBobOffset()
+    Local $fPhase = ($g_fRaiseHandBobMs / $RAISE_HAND_BOB_PERIOD_MS) * 2 * 3.14159265358979
+    Return Int(Sin($fPhase) * Render_ScaledOffset($RAISE_HAND_BOB_AMPLITUDE))
+EndFunc
+
+Func RaiseHand_UpdateHover($iMouseX, $iMouseY)
+    $g_bRaiseHandHovered = False
+    If $g_iRaiseHandStudent < 0 Or $g_fRaiseHandFadeMs > 0 Then Return
+    If Hud_AreInteractionsLocked() Then Return
+
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return
+    $g_bRaiseHandHovered = ($iMouseX >= $iX And $iMouseX < $iX + $iW And $iMouseY >= $iY And $iMouseY < $iY + $iH)
+EndFunc
+
+; Clic gauche sur la bulle : True si consomme (l'echange demarre).
+Func RaiseHand_HandleClick($iMouseX, $iMouseY)
+    If $g_iRaiseHandStudent < 0 Or $g_fRaiseHandFadeMs > 0 Then Return False
+    If Hud_AreInteractionsLocked() Then Return False
+
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return False
+    If $iMouseX < $iX Or $iMouseX >= $iX + $iW Or $iMouseY < $iY Or $iMouseY >= $iY + $iH Then Return False
+
+    Local $iStudent = $g_iRaiseHandStudent
+    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+    ; La bulle part en fondu pendant que James se met en marche.
+    $g_bRaiseHandHovered = False
+    $g_fRaiseHandFadeMs = $RAISE_HAND_FADE_OUT_MS
+    RaiseHand_StartExchange($iStudent)
+    Return True
+EndFunc
+
+Func RaiseHand_DrawBubbleOverlay($hGraphics)
+    If $hGraphics = 0 Then Return
+    RaiseHand_DrawStudentSay($hGraphics)
+
+    If $g_iRaiseHandStudent < 0 Then Return
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return
+
+    Local $fAlpha = 1.0
+    If $g_fRaiseHandFadeMs > 0 Then
+        $fAlpha = $g_fRaiseHandFadeMs / $RAISE_HAND_FADE_OUT_MS
+        If $fAlpha < 0 Then $fAlpha = 0
+    EndIf
+
+    ; Glow de survol : anneaux jaunes concentriques derriere la bulle.
+    If $g_bRaiseHandHovered And $fAlpha >= 1.0 Then
+        For $iRing = $RAISE_HAND_GLOW_RING_COUNT To 1 Step -1
+            Local $iGrow = Render_ScaledOffset($iRing)
+            Local $hGlow = Render_CreateSolidBrush(BitOR(BitShift($RAISE_HAND_GLOW_RING_ALPHA, -24), $RAISE_HAND_GLOW_COLOR_RGB))
+            _GDIPlus_GraphicsFillRect($hGraphics, $iX - $iGrow, $iY - $iGrow, $iW + ($iGrow * 2), $iH + ($iGrow * 2), $hGlow)
+            _GDIPlus_BrushDispose($hGlow)
+        Next
+    EndIf
+
+    Local $iBgColor = RaiseHand_ApplyAlpha($RAISE_HAND_POPUP_BG_COLOR, $fAlpha)
+    Local $hBg = Render_CreateSolidBrush($iBgColor)
+    _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iW, $iH, $hBg)
+    _GDIPlus_BrushDispose($hBg)
+
+    Local $hPen = _GDIPlus_PenCreate(RaiseHand_ApplyAlpha($RAISE_HAND_POPUP_BORDER_COLOR, $fAlpha), 1)
+    _GDIPlus_GraphicsDrawRect($hGraphics, $iX, $iY, $iW - 1, $iH - 1, $hPen)
+    _GDIPlus_PenDispose($hPen)
+
+    ; Animation de souris (clic gauche), deja implementee par le moteur.
+    Local $iPad = Render_ScaledOffset($RAISE_HAND_POPUP_PADDING)
+    Render_DrawMouseHintToGraphics($hGraphics, $iX + $iPad, $iY + $iPad, False)
+EndFunc
+
+; Applique un facteur d'opacite au canal alpha d'une couleur 0xAARRGGBB.
+Func RaiseHand_ApplyAlpha($iColor, $fAlpha)
+    If $fAlpha >= 1.0 Then Return $iColor
+    If $fAlpha < 0 Then $fAlpha = 0
+    Local $iA = Int(BitAND(BitShift($iColor, 24), 0xFF) * $fAlpha)
+    Return BitOR(BitShift($iA, -24), BitAND($iColor, 0x00FFFFFF))
+EndFunc
+
+; Bulle de replique de l'eleve, ancree au-dessus de lui (meme chrome que la
+; bulle SAY de James / des assistants).
+Func RaiseHand_DrawStudentSay($hGraphics)
+    If $g_sRaiseHandSayText = "" Then Return
+    Local $iStudent = ($g_iRaiseHandStudent >= 0) ? $g_iRaiseHandStudent : $g_iRaiseHandTalker
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+
+    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
+    Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
+
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "raise_hand_say")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sRaiseHandSayText, _
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, _
+            $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
+    PopupAnim_EndLayer($hGraphics, "raise_hand_say", False)
+EndFunc
+
+;--- Cinematique de l'echange ------------------------------------------------
+
+Func RaiseHand_StartExchange($iStudent)
+    $g_bRaiseHandActive = True
+    $g_iRaiseHandTalker = $iStudent
+    $g_iRaiseHandChosenRow = -1
+    $g_bRaiseHandChoiceOpen = False
+    $g_iRaiseHandPhase = $RH_PHASE_IDLE
+    ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
+
+    ; La selection HUD est soldee des le clic (comme SkillCast) : elle resterait
+    ; sinon surlignee pendant tout l'aller-retour de James.
+    Hud_ClearSelection()
+
+    Local $bFlip = SkillCast_ShouldFlipTowardStudent($iStudent)
+    Local $aSteps[12][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
+            [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbTeacherWhat", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsTeacherSayDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbStudentRequest", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsStudentSayDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbOpenChoice", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsChoiceDone", 0, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbApplyOutcome", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsOutcomeDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            ]
+    TeacherCutscene_Start($aSteps, "RaiseHand_OnCutsceneEnd")
+EndFunc
+
+Func RaiseHand_OnCutsceneEnd()
+    $g_bRaiseHandActive = False
+    $g_bRaiseHandChoiceOpen = False
+    $g_iRaiseHandPhase = $RH_PHASE_IDLE
+    ; De retour au tableau : Teacher_StopSpecialAnimation retombe sur WRITE.
+    Teacher_StopSpecialAnimation()
+EndFunc
+
+; Step CALL : « Oui <nom> ? »
+Func RaiseHand_CbTeacherWhat($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $sName = ""
+    If $g_iRaiseHandTalker >= 0 And $g_iRaiseHandTalker < UBound($g_aStudents) Then
+        $sName = String($g_aStudents[$g_iRaiseHandTalker][$STUDENT_NAME])
+    EndIf
+    TeacherCutscene_ShowSayBubble(L10n_Get("T_What", __L10n_P("name", $sName)), 0)
+EndFunc
+
+Func RaiseHand_IsTeacherSayDone()
+    Return (Not TeacherCutscene_IsSaying())
+EndFunc
+
+; Step CALL : l'eleve formule sa demande (tiree au hasard).
+Func RaiseHand_CbStudentRequest($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iRaiseHandRequest = Random($RH_REQ_OUT, $RH_REQ_QUESTION, 1)
+    Switch $g_iRaiseHandRequest
+        Case $RH_REQ_OUT
+            RaiseHand_ShowStudentSay(L10n_Random("m_out"))
+        Case $RH_REQ_NOTE
+            RaiseHand_ShowStudentSay(L10n_Get("HW_Note"))
+        Case $RH_REQ_HEAL
+            RaiseHand_ShowStudentSay(L10n_Get("HW_Heal"))
+        Case $RH_REQ_HAT
+            RaiseHand_ShowStudentSay(L10n_Random("m_hat"))
+        Case Else ; $RH_REQ_QUESTION
+            RaiseHand_ShowStudentSay(L10n_Get("S_Question"))
+    EndSwitch
+EndFunc
+
+; Step CALL : ouvre la popup de choix quand la demande en appelle une.
+Func RaiseHand_CbOpenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iRaiseHandChosenRow = -1
+    $g_iRaiseHandChoiceHover = -1
+
+    Switch $g_iRaiseHandRequest
+        Case $RH_REQ_OUT
+            RaiseHand_BuildYesNoChoices()
+        Case $RH_REQ_QUESTION
+            RaiseHand_BuildQuestionChoices()
+        Case Else
+            Return ; demandes sans choix : effet applique directement
+    EndSwitch
+
+    If UBound($g_aRaiseHandChoices) = 0 Then Return
+    $g_bRaiseHandChoiceOpen = True
+    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+EndFunc
+
+Func RaiseHand_IsChoiceDone()
+    Return (Not $g_bRaiseHandChoiceOpen)
+EndFunc
+
+Func RaiseHand_IsOutcomeDone()
+    Return ($g_iRaiseHandPhase = $RH_PHASE_IDLE)
+EndFunc
+
+;--- Construction des choix --------------------------------------------------
+
+Func RaiseHand_AppendChoice($iKind, $iValue, $iCost, $sText)
+    Local $iRow = UBound($g_aRaiseHandChoices)
+    ReDim $g_aRaiseHandChoices[$iRow + 1][$RH_ROW_MAX]
+    $g_aRaiseHandChoices[$iRow][$RH_ROW_KIND] = $iKind
+    $g_aRaiseHandChoices[$iRow][$RH_ROW_VALUE] = $iValue
+    $g_aRaiseHandChoices[$iRow][$RH_ROW_COST] = $iCost
+    $g_aRaiseHandChoices[$iRow][$RH_ROW_TEXT] = $sText
+EndFunc
+
+Func RaiseHand_BuildYesNoChoices()
+    ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
+    RaiseHand_AppendChoice($RH_ANS_YES, 0, 0, L10n_Get("Yes"))
+    RaiseHand_AppendChoice($RH_ANS_NO, 0, 0, L10n_Get("No"))
+EndFunc
+
+; Popup de reponse a une question : « aucun effet » (toujours) + 1 a 4 reponses
+; tirees au hasard, soit 2 a 5 lignes.
+Func RaiseHand_BuildQuestionChoices()
+    ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
+    RaiseHand_AppendChoice($RH_ANS_NO_EFFECT, 0, 0, L10n_Get("QR_NoEffect"))
+
+    Local $iStudent = $g_iRaiseHandTalker
+    Local $aPool[0][$RH_ROW_MAX]
+
+    ; 0-1 soin du prof (aucun cout : la reponse RAPPORTE du self-control).
+    If Random(0, 1, 1) = 1 Then
+        Local $iHeal = Random(2, 4, 1)
+        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, $iHeal, 0, L10n_Get("QR_Heal", __L10n_P("n", $iHeal)))
+    EndIf
+
+    ; 0-1 retrait d'un etat negatif / critique (seulement s'il y en a un).
+    If Skills_StudentHasNegativeState($iStudent) And Random(0, 1, 1) = 1 Then
+        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_CLEAN, 0, RaiseHand_ResolveCost(Random(1, 5, 1)), L10n_Get("QR_Clean"))
+    EndIf
+
+    ; 0-2 degats, capes par l'ennui + la betise restants de l'eleve.
+    Local $iMaxDamage = RaiseHand_GetMaxDamage($iStudent)
+    If $iMaxDamage > 0 Then
+        For $i = 1 To Random(0, 2, 1)
+            Local $iDamage = Random(1, 6, 1)
+            If $iDamage > $iMaxDamage Then $iDamage = $iMaxDamage
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, $iDamage, RaiseHand_ResolveCost($iDamage - 1), _
+                    L10n_Get("QR_Hit", __L10n_P("n", $iDamage)))
+        Next
+    EndIf
+
+    ; 0-2 etats positifs (distincts, et absents de l'eleve).
+    For $i = 1 To Random(0, 2, 1)
+        Local $iEtat = 0, $iCost = 0
+        If RaiseHand_PickPositiveState($iStudent, $aPool, $iEtat, $iCost) Then
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_STATE, $iEtat, $iCost, _
+                    L10n_Get("QR_State", __L10n_P("state", State_GetDefinitionName($iEtat))))
+        EndIf
+    Next
+
+    ; Au moins une vraie reponse (la popup ne doit jamais se resumer a « aucun
+    ; effet ») : repli sur un coup a 1 point quand tous les tirages sont vides.
+    If UBound($aPool) = 0 Then
+        If $iMaxDamage > 0 Then
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, 1, RaiseHand_ResolveCost(0), L10n_Get("QR_Hit", __L10n_P("n", 1)))
+        Else
+            Local $iFallbackHeal = Random(2, 4, 1)
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, $iFallbackHeal, 0, L10n_Get("QR_Heal", __L10n_P("n", $iFallbackHeal)))
+        EndIf
+    EndIf
+
+    RaiseHand_ShufflePool($aPool)
+    Local $iKeep = UBound($aPool)
+    If $iKeep > $RAISE_HAND_CHOICE_MAX_ROWS - 1 Then $iKeep = $RAISE_HAND_CHOICE_MAX_ROWS - 1
+    For $i = 0 To $iKeep - 1
+        RaiseHand_AppendChoice($aPool[$i][$RH_ROW_KIND], $aPool[$i][$RH_ROW_VALUE], $aPool[$i][$RH_ROW_COST], $aPool[$i][$RH_ROW_TEXT])
+    Next
+EndFunc
+
+Func RaiseHand_AppendPoolEntry(ByRef $aPool, $iKind, $iValue, $iCost, $sText)
+    Local $iRow = UBound($aPool)
+    ReDim $aPool[$iRow + 1][$RH_ROW_MAX]
+    $aPool[$iRow][$RH_ROW_KIND] = $iKind
+    $aPool[$iRow][$RH_ROW_VALUE] = $iValue
+    $aPool[$iRow][$RH_ROW_COST] = $iCost
+    $aPool[$iRow][$RH_ROW_TEXT] = $sText
+EndFunc
+
+Func RaiseHand_ShufflePool(ByRef $aPool)
+    For $i = UBound($aPool) - 1 To 1 Step -1
+        Local $iSwap = Random(0, $i, 1)
+        If $iSwap = $i Then ContinueLoop
+        For $c = 0 To $RH_ROW_MAX - 1
+            Local $vTmp = $aPool[$i][$c]
+            $aPool[$i][$c] = $aPool[$iSwap][$c]
+            $aPool[$iSwap][$c] = $vTmp
+        Next
+    Next
+EndFunc
+
+; Degats maximum utiles : au-dela, l'eleve serait deja battu (les degats
+; consomment l'ennui puis la betise, cf. Student_ApplyLifeDelta).
+Func RaiseHand_GetMaxDamage($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return 0
+    Return Int($g_aStudents[$iStudent][$STUDENT_HP]) + Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+EndFunc
+
+; Cout final d'une reponse : le passif « answer_cost_reduction » l'allege, sans
+; jamais descendre sous 1 point (un cout nul reste nul).
+Func RaiseHand_ResolveCost($iCost)
+    $iCost = Int($iCost)
+    If $iCost <= 0 Then Return 0
+    $iCost -= SkillChoice_GetPassiveTotal("answer_cost_reduction")
+    If $iCost < 1 Then $iCost = 1
+    Return $iCost
+EndFunc
+
+; Tire un etat positif absent de l'eleve et pas deja propose, avec son cout.
+Func RaiseHand_PickPositiveState($iStudent, ByRef $aPool, ByRef $iEtat, ByRef $iCost)
+    Local $aStates[6][3] = [ _
+            [$RAISE_HAND_STATE_ATTENTIF, 2, 5], _
+            [$RAISE_HAND_STATE_ILLUMINATION, 1, 4], _
+            [$RAISE_HAND_STATE_INOFFENSIF, 3, 5], _
+            [$RAISE_HAND_STATE_MAL_AU_CRANE, 2, 4], _
+            [$RAISE_HAND_STATE_RAMOLLO, 1, 4], _
+            [$RAISE_HAND_STATE_TRES_ATTENTIF, 4, 4] _
+            ]
+
+    Local $aCandidates[0]
+    For $i = 0 To UBound($aStates) - 1
+        Local $iId = Int($aStates[$i][0])
+        If State_FindActiveStateIndex($iStudent, $iId) >= 0 Then ContinueLoop
+        If RaiseHand_PoolHasState($aPool, $iId) Then ContinueLoop
+        ReDim $aCandidates[UBound($aCandidates) + 1]
+        $aCandidates[UBound($aCandidates) - 1] = $i
+    Next
+    If UBound($aCandidates) = 0 Then Return False
+
+    Local $iPick = $aCandidates[Random(0, UBound($aCandidates) - 1, 1)]
+    $iEtat = Int($aStates[$iPick][0])
+    $iCost = RaiseHand_ResolveCost(Random(Int($aStates[$iPick][1]), Int($aStates[$iPick][2]), 1))
+    Return True
+EndFunc
+
+Func RaiseHand_PoolHasState(ByRef $aPool, $iEtat)
+    For $i = 0 To UBound($aPool) - 1
+        If Int($aPool[$i][$RH_ROW_KIND]) = $RH_ANS_STATE And Int($aPool[$i][$RH_ROW_VALUE]) = $iEtat Then Return True
+    Next
+    Return False
+EndFunc
+
+;--- Popup de choix : geometrie, survol, clic -------------------------------
+
+; Largeur visuelle du libelle d'une ligne (tokens icone {life}... compris).
+Func RaiseHand_MeasureRowTextWidth($hGfx, $sText)
+    Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
+    If Not IsArray($aParts) Then
+        Return SkillsUi_MeasureSmallTextWidth($hGfx, $sText, $FONT_SMALL)
+    EndIf
+
+    Local $iWidth = 0
+    For $i = 0 To UBound($aParts) - 1
+        Local $iTokenW = Render_GetInlineTokenIconWidth($aParts[$i])
+        If $iTokenW > 0 Then
+            $iWidth += $iTokenW
+        Else
+            $iWidth += SkillsUi_MeasureSmallTextWidth($hGfx, $aParts[$i], $FONT_SMALL)
+        EndIf
+    Next
+    Return $iWidth
+EndFunc
+
+Func RaiseHand_GetRowCostText($iRow)
+    If $iRow < 0 Or $iRow >= UBound($g_aRaiseHandChoices) Then Return ""
+    Local $iCost = Int($g_aRaiseHandChoices[$iRow][$RH_ROW_COST])
+    If $iCost <= 0 Then Return ""
+    Return L10n_Get("Cost", __L10n_P("n", $iCost))
+EndFunc
+
+; Geometrie de la popup de choix, partagee par le rendu et les hit-tests.
+; Placement identique a la popup d'achat : a droite de la tete de James, pointe
+; a gauche (Render_ComputePopupLateralPlacement).
+Func RaiseHand_ComputeChoiceLayout($hGfx, ByRef $iPanelX, ByRef $iPanelY, ByRef $iPanelW, ByRef $iPanelH, _
+        ByRef $aRowY, ByRef $iRowH)
+    Local $iCount = UBound($g_aRaiseHandChoices)
+    If Not $g_bRaiseHandChoiceOpen Or $iCount = 0 Then Return False
+
+    Local $iPad = Render_ScaledOffset(4)
+    Local $iGap = Render_ScaledOffset(6)
+    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGfx, $FONT_SMALL)
+    $iRowH = $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2)
+
+    Local $iHeartW = Render_GetAssetWidth($ASSET_COEUR)
+    Local $iHeartH = Render_GetAssetHeight($ASSET_COEUR)
+    If $iHeartW < 0 Then $iHeartW = 0
+    If $iHeartH < 0 Then $iHeartH = 0
+    If $iHeartH > $iRowH Then $iRowH = $iHeartH
+
+    Local $iContentW = 0
+    For $i = 0 To $iCount - 1
+        ; Le rendu du texte decale le curseur de $SMALL_TEXT_PADDING_X : la
+        ; largeur de contenu doit le prevoir des deux cotes.
+        Local $iRowW = RaiseHand_MeasureRowTextWidth($hGfx, String($g_aRaiseHandChoices[$i][$RH_ROW_TEXT])) + ($SMALL_TEXT_PADDING_X * 2)
+        Local $sCost = RaiseHand_GetRowCostText($i)
+        If $sCost <> "" Then
+            $iRowW += $iGap + SkillsUi_MeasureSmallTextWidth($hGfx, $sCost, $FONT_SMALL) + Render_ScaledOffset(2) + $iHeartW
+        EndIf
+        If $iRowW > $iContentW Then $iContentW = $iRowW
+    Next
+
+    $iPanelW = $iContentW + ($iPad * 2)
+    $iPanelH = ($iRowH * $iCount) + ($iPad * 2)
+
+    Local $iHeadX = 0, $iHeadY = 0
+    Teacher_GetHeadAnchorScreenPoint($iHeadX, $iHeadY)
+    Local $iAnchorX = $iHeadX + Render_ScaledOffset(13)   ; bord droit du sprite de James
+    Local $iPointerY = 0
+    Render_ComputePopupLateralPlacement($iAnchorX, $iHeadY, $iPanelW, $iPanelH, $POPUP_POINTER_LEFT, _
+            $iPanelX, $iPanelY, $iPointerY)
+
+    ReDim $aRowY[$iCount]
+    For $i = 0 To $iCount - 1
+        $aRowY[$i] = $iPanelY + $iPad + ($i * $iRowH)
+    Next
+    Return True
+EndFunc
+
+Func RaiseHand_GetChoiceRowAt($iMouseX, $iMouseY)
+    Local $iCount = UBound($g_aRaiseHandChoices)
+    If Not $g_bRaiseHandChoiceOpen Or $iCount = 0 Then Return -1
+
+    Local $iPanelX = 0, $iPanelY = 0, $iPanelW = 0, $iPanelH = 0
+    Local $aRowY[1], $iRowH = 0
+    If Not RaiseHand_ComputeChoiceLayout($g_tEngine[$ENGINE_LOGICAL_GFX], $iPanelX, $iPanelY, $iPanelW, $iPanelH, _
+            $aRowY, $iRowH) Then
+        Return -1
+    EndIf
+    If $iMouseX < $iPanelX Or $iMouseX > $iPanelX + $iPanelW Then Return -1
+    For $i = 0 To $iCount - 1
+        If $iMouseY >= $aRowY[$i] And $iMouseY < $aRowY[$i] + $iRowH Then Return $i
+    Next
+    Return -1
+EndFunc
+
+Func RaiseHand_IsChoiceOpen()
+    Return $g_bRaiseHandChoiceOpen
+EndFunc
+
+Func RaiseHand_UpdateChoiceHover($iMouseX, $iMouseY)
+    If Not $g_bRaiseHandChoiceOpen Then Return
+    $g_iRaiseHandChoiceHover = RaiseHand_GetChoiceRowAt($iMouseX, $iMouseY)
+EndFunc
+
+; Clic modal : seul un clic sur une ligne resout. La popup n'a pas d'annulation
+; (le prof DOIT repondre) : un clic ailleurs est consomme sans effet.
+Func RaiseHand_HandleChoiceClick($iMouseX, $iMouseY)
+    If Not $g_bRaiseHandChoiceOpen Then Return False
+
+    Local $iRow = RaiseHand_GetChoiceRowAt($iMouseX, $iMouseY)
+    If $iRow < 0 Then Return True
+
+    ; Le cout ne doit jamais achever James : une reponse inabordable est refusee
+    ; (la popup reste ouverte) au lieu de declencher la crise de nerfs.
+    Local $iCost = Int($g_aRaiseHandChoices[$iRow][$RH_ROW_COST])
+    If $iCost > 0 And $iCost >= Int($g_tScene[$SCENE_PROF_HP]) Then
+        ErrorOverlay_Show("_Err_NotEnoughSelfControl")
+        Return True
+    EndIf
+
+    $g_iRaiseHandChosenRow = $iRow
+    $g_bRaiseHandChoiceOpen = False
+    $g_iRaiseHandChoiceHover = -1
+    Sound_PlaySfx("assets/sounds/sfx/85__SFX_grabItem.wav")
+    Return True
+EndFunc
+
+Func RaiseHand_DrawChoicePopup($hGfx)
+    If Not $g_bRaiseHandChoiceOpen Or $hGfx = 0 Then Return
+
+    Local $iCount = UBound($g_aRaiseHandChoices)
+    Local $iPanelX = 0, $iPanelY = 0, $iPanelW = 0, $iPanelH = 0
+    Local $aRowY[1], $iRowH = 0
+    If Not RaiseHand_ComputeChoiceLayout($hGfx, $iPanelX, $iPanelY, $iPanelW, $iPanelH, $aRowY, $iRowH) Then Return
+
+    Local $iPad = Render_ScaledOffset(4)
+
+    ; Fond + pointe laterale via la chrome de popup partagee : la chrome
+    ; recalcule le meme placement que RaiseHand_ComputeChoiceLayout.
+    Local $iHeadX = 0, $iHeadY = 0
+    Teacher_GetHeadAnchorScreenPoint($iHeadX, $iHeadY)
+    Local $iAnchorX = $iHeadX + Render_ScaledOffset(13)
+    Local $iOutX = 0, $iOutY = 0, $bBelow = False, $iPointerX = 0
+    Render_DrawPopupChrome($hGfx, $iAnchorX, $iHeadY, $iPanelW, $iPanelH, $RAISE_HAND_CHOICE_BG_COLOR, _
+            $iOutX, $iOutY, $bBelow, $iPointerX, $RAISE_HAND_CHOICE_BORDER_COLOR, False, 0, $POPUP_POINTER_LEFT)
+
+    Local $iHeartW = Render_GetAssetWidth($ASSET_COEUR)
+    Local $iHeartH = Render_GetAssetHeight($ASSET_COEUR)
+    If $iHeartW < 0 Then $iHeartW = 0
+    If $iHeartH < 0 Then $iHeartH = 0
+
+    ; Le liseré (pen 1px aligne a l'interieur) occupe le pixel de bord du panneau :
+    ; on inset le fond hover de cette epaisseur pour ne pas le recouvrir.
+    Local $iBorder = 1
+
+    For $i = 0 To $iCount - 1
+        Local $iRowY = $aRowY[$i]
+        If $i = $g_iRaiseHandChoiceHover Then
+            Local $iHoverTop = $iRowY
+            If $iHoverTop < $iPanelY + $iBorder Then $iHoverTop = $iPanelY + $iBorder
+            Local $iHoverBottom = $iRowY + $iRowH
+            If $iHoverBottom > $iPanelY + $iPanelH - $iBorder Then $iHoverBottom = $iPanelY + $iPanelH - $iBorder
+            Local $hHover = Render_CreateSolidBrush($RAISE_HAND_CHOICE_HOVER_COLOR)
+            _GDIPlus_GraphicsFillRect($hGfx, $iPanelX + $iBorder, $iHoverTop, $iPanelW - (2 * $iBorder), $iHoverBottom - $iHoverTop, $hHover)
+            _GDIPlus_BrushDispose($hHover)
+        EndIf
+
+        Local $sText = String($g_aRaiseHandChoices[$i][$RH_ROW_TEXT])
+        Local $iTextW = RaiseHand_MeasureRowTextWidth($hGfx, $sText)
+        SkillsUi_DrawTokenizedSmallText($hGfx, $sText, $iPanelX + $iPad, $iRowY, $FONT_SMALL, _
+                $RAISE_HAND_CHOICE_TEXT_COLOR, $iTextW + ($SMALL_TEXT_PADDING_X * 2))
+
+        Local $sCost = RaiseHand_GetRowCostText($i)
+        If $sCost = "" Then ContinueLoop
+
+        Local $iCostW = SkillsUi_MeasureSmallTextWidth($hGfx, $sCost, $FONT_SMALL)
+        Local $iHeartX = $iPanelX + $iPanelW - $iPad - $iHeartW
+        Local $iCostX = $iHeartX - Render_ScaledOffset(2) - $iCostW
+        Render_DrawSmallTextOnGraphics($hGfx, $sCost, $iCostX, $iRowY, $FONT_SMALL, $RAISE_HAND_COST_TEXT_COLOR, _
+                $iCostW + ($SMALL_TEXT_PADDING_X * 2), $iRowH)
+        If $iHeartW > 0 And $iHeartH > 0 Then
+            _GDIPlus_GraphicsDrawImageRect($hGfx, $g_aAssets[$ASSET_COEUR], $iHeartX, _
+                    $iRowY + Int(($iRowH - $iHeartH) / 2), $iHeartW, $iHeartH)
+        EndIf
+    Next
+EndFunc
+
+;--- Application de la reponse ----------------------------------------------
+
+; Step CALL : applique l'effet retenu et enchaine les repliques.
+Func RaiseHand_CbApplyOutcome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iStudent = $g_iRaiseHandTalker
+
+    Switch $g_iRaiseHandRequest
+        Case $RH_REQ_NOTE
+            State_AddActiveState($iStudent, $RAISE_HAND_STATE_NOTE_PLUS_1, $iStudent)
+            RaiseHand_BeginSimplePause()
+            Return
+
+        Case $RH_REQ_HEAL, $RH_REQ_HAT
+            Scene_AdjustProfHp(Random(3, 6, 1))
+            RaiseHand_BeginSimplePause()
+            Return
+    EndSwitch
+
+    If $g_iRaiseHandChosenRow < 0 Or $g_iRaiseHandChosenRow >= UBound($g_aRaiseHandChoices) Then
+        RaiseHand_BeginSimplePause()
+        Return
+    EndIf
+
+    Local $iKind = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_KIND])
+    Local $iValue = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_VALUE])
+    Local $iCost = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_COST])
+
+    Switch $iKind
+        Case $RH_ANS_YES
+            TeacherCutscene_ShowSayBubble(L10n_Get("T_Accept"), 0)
+            $g_fRaiseHandPhaseMs = TeacherCutscene_SayDurationMs(L10n_Get("T_Accept"))
+            $g_iRaiseHandPhase = $RH_PHASE_ACCEPT_SAY
+
+        Case $RH_ANS_NO
+            TeacherCutscene_ShowSayBubble(L10n_Get("T_Refuse"), 0)
+            $g_fRaiseHandPhaseMs = TeacherCutscene_SayDurationMs(L10n_Get("T_Refuse"))
+            $g_iRaiseHandPhase = $RH_PHASE_REFUSE_SAY
+
+        Case $RH_ANS_NO_EFFECT
+            TeacherCutscene_ShowSayBubble(L10n_Get("T_DontKnow"), 0)
+            $g_fRaiseHandPhaseMs = TeacherCutscene_SayDurationMs(L10n_Get("T_DontKnow"))
+            $g_iRaiseHandPhase = $RH_PHASE_SIMPLE_WAIT
+
+        Case Else
+            RaiseHand_ApplyAnswerEffect($iKind, $iValue, $iCost, $iStudent)
+            ; Toute reponse qui a un effet fait « parler » James au-dessus de sa
+            ; tete (traits « tap » eparpilles, comme les toc a la porte).
+            Teacher_SpawnTapTextBurst($SCHOOL_PATH_NODE_ATTACK, 0, $RAISE_HAND_TAP_TEXT_OFFSET_Y, _
+                    L10n_Get("T_Speach"), $RAISE_HAND_TAP_TEXT_RGB, $RAISE_HAND_TAP_TEXT_COUNT, $RAISE_HAND_TAP_TEXT_SCATTER)
+            $g_fRaiseHandPhaseMs = ($RAISE_HAND_TAP_TEXT_COUNT * $TCS_TAP_TEXT_STAGGER_MS) + $TCS_TAP_TEXT_LIFE_MS
+            $g_iRaiseHandPhase = $RH_PHASE_SIMPLE_WAIT
+    EndSwitch
+EndFunc
+
+Func RaiseHand_BeginSimplePause()
+    $g_fRaiseHandPhaseMs = $RAISE_HAND_SIMPLE_PAUSE_MS
+    $g_iRaiseHandPhase = $RH_PHASE_SIMPLE_WAIT
+EndFunc
+
+Func RaiseHand_ApplyAnswerEffect($iKind, $iValue, $iCost, $iStudent)
+    If $iCost > 0 Then
+        Scene_AdjustProfHp(-$iCost)
+    EndIf
+
+    Switch $iKind
+        Case $RH_ANS_HEAL
+            Scene_AdjustProfHp($iValue)
+        Case $RH_ANS_CLEAN
+            RaiseHand_RemoveOneNegativeState($iStudent)
+        Case $RH_ANS_HIT
+            Student_ApplyLifeDelta($iStudent, -$iValue)
+        Case $RH_ANS_STATE
+            State_AddActiveState($iStudent, $iValue, $iStudent)
+    EndSwitch
+EndFunc
+
+; Retire UN etat negatif / critique de l'eleve, tire au hasard parmi les siens.
+Func RaiseHand_RemoveOneNegativeState($iStudent)
+    Local $aCandidates[0]
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> $iStudent Then ContinueLoop
+        Local $iEtat = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+        If State_GetDefinitionType($iEtat) > 0 Then ContinueLoop
+        ReDim $aCandidates[UBound($aCandidates) + 1]
+        $aCandidates[UBound($aCandidates) - 1] = $iEtat
+    Next
+    If UBound($aCandidates) = 0 Then Return
+    State_RemoveActiveState($iStudent, $aCandidates[Random(0, UBound($aCandidates) - 1, 1)])
+EndFunc
+
+;--- Absence « toilettes » : sortie, decompte, retour -----------------------
+
+; Un eleve aux toilettes n'est ni ciblable ni attaquant (State_IsStudentActive)
+; et, contrairement au retardataire, GARDE sa place (elle reste indisponible).
+Func Student_IsAtToilet($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then Return False
+    Return (Int($g_aStudents[$iStudentId][$STUDENT_TOILET_TURNS]) > 0)
+EndFunc
+
+Func RaiseHand_BeginToiletExit($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    $g_aStudents[$iStudent][$STUDENT_TOILET_TURNS] = Random($RAISE_HAND_TOILET_MIN_TURNS, $RAISE_HAND_TOILET_MAX_TURNS, 1)
+    ; Meme sortie que l'exclusion (porte + fondu) ; sa table reste occupee.
+    StudentExclude_StartRunner($iStudent)
+    If Not StudentWalk_IsWalking($iStudent) Then
+        $g_aStudents[$iStudent][$STUDENT_SEATED] = False
+    EndIf
+EndFunc
+
+; Appele une fois par tour ecoule (Scene_ProcessTurnAdvance).
+Func RaiseHand_OnTurnAdvance($iTurnCount)
+    If $iTurnCount <= 0 Then Return
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not Student_IsAtToilet($i) Then ContinueLoop
+        If RaiseHand_IsReturnQueued($i) Then ContinueLoop
+
+        ; Forcage : plus aucun eleve ciblable en classe -> il rentre tout de suite.
+        If RaiseHand_ShouldForceReturn($i) Then
+            RaiseHand_QueueReturn($i)
+            ContinueLoop
+        EndIf
+
+        Local $iRemaining = Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) - $iTurnCount
+        If $iRemaining <= 0 Then
+            ; Le compteur reste a 1 jusqu'a l'assise : l'eleve ne redevient pas
+            ; ciblable tant qu'il n'est pas revenu.
+            $g_aStudents[$i][$STUDENT_TOILET_TURNS] = 1
+            RaiseHand_QueueReturn($i)
+        Else
+            $g_aStudents[$i][$STUDENT_TOILET_TURNS] = $iRemaining
+        EndIf
+    Next
+EndFunc
+
+; Appele apres la mise a 0 des PV d'un eleve (Student_HandleDefeat) : si un
+; absent attend et que plus aucun eleve n'est ciblable, il rentre tout de suite.
+Func RaiseHand_OnStudentDefeated()
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not Student_IsAtToilet($i) Then ContinueLoop
+        If RaiseHand_IsReturnQueued($i) Then ContinueLoop
+        If RaiseHand_ShouldForceReturn($i) Then RaiseHand_QueueReturn($i)
+    Next
+EndFunc
+
+; True s'il ne reste plus aucun eleve ciblable hors l'absent lui-meme.
+Func RaiseHand_ShouldForceReturn($iAbsent)
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iAbsent Then ContinueLoop
+        If State_IsStudentActive($i) Then Return False
+    Next
+    Return True
+EndFunc
+
+Func RaiseHand_IsReturnQueued($iStudent)
+    If $iStudent = $g_iRaiseHandReturningStudent Then Return True
+    For $i = 0 To UBound($g_aRaiseHandReturnQueue) - 1
+        If $g_aRaiseHandReturnQueue[$i] = $iStudent Then Return True
+    Next
+    Return False
+EndFunc
+
+Func RaiseHand_QueueReturn($iStudent)
+    ReDim $g_aRaiseHandReturnQueue[UBound($g_aRaiseHandReturnQueue) + 1]
+    $g_aRaiseHandReturnQueue[UBound($g_aRaiseHandReturnQueue) - 1] = $iStudent
+EndFunc
+
+; Demarrage differe du retour : une seule rentree mise en scene a la fois, et
+; jamais par-dessus une autre cinematique (meme garde que LateStudent_Update).
+Func RaiseHand_UpdateReturns()
+    If UBound($g_aRaiseHandReturnQueue) = 0 Then Return
+    If Not Scene_IsSchool() Then Return
+    If TeacherCutscene_IsActive() Then Return
+
+    Local $iStudent = $g_aRaiseHandReturnQueue[0]
+    For $i = 0 To UBound($g_aRaiseHandReturnQueue) - 2
+        $g_aRaiseHandReturnQueue[$i] = $g_aRaiseHandReturnQueue[$i + 1]
+    Next
+    ReDim $g_aRaiseHandReturnQueue[UBound($g_aRaiseHandReturnQueue) - 1]
+
+    RaiseHand_StartReturnCutscene($iStudent)
+EndFunc
+
+; Rentree de l'absent : la porte s'ouvre, il apparait en fondu puis rejoint sa
+; place (reservee depuis son depart) via l'acteur d'entree du retardataire.
+Func RaiseHand_StartReturnCutscene($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+
+    $g_iRaiseHandReturningStudent = $iStudent
+    $g_iLateStudentPendingSeatStudent = $iStudent
+    $g_iLateStudentPendingSeatTable = Scene_FindTableIndex(Int($g_aStudents[$iStudent][$STUDENT_ROW]), Int($g_aStudents[$iStudent][$STUDENT_COL]))
+    ; Il redevient un eleve normal des l'apparition a la porte (comme le
+    ; retardataire, dont le compteur tombe au declenchement de son arrivee).
+    $g_aStudents[$iStudent][$STUDENT_TOILET_TURNS] = 0
+
+    Local $aSteps[8][$TCS_COLS] = [ _
+            [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "LateStudent_BeginFadeIn", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000, 0, 0, 0, 0, 0], _
+            [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "LateStudent_BeginWalkToSeat", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "LateStudent_IsSeatWalkDone", 8000, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbReturnSeated", 0, 0, 0, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            ]
+    TeacherCutscene_Start($aSteps, "RaiseHand_OnReturnCutsceneEnd")
+EndFunc
+
+; Step CALL : assoit l'eleve revenu et lui donne l'etat « Attentif ».
+Func RaiseHand_CbReturnSeated($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iStudent = $g_iRaiseHandReturningStudent
+    LateStudent_SeatArrivedCall()
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    State_AddActiveState($iStudent, $RAISE_HAND_STATE_ATTENTIF, $iStudent)
+EndFunc
+
+Func RaiseHand_OnReturnCutsceneEnd()
+    ; Filet : si la cinematique a ete ecrasee avant le step d'assise.
+    If $g_iRaiseHandReturningStudent >= 0 And $g_iLateStudentPendingSeatStudent = $g_iRaiseHandReturningStudent Then
+        RaiseHand_CbReturnSeated()
+    EndIf
+    LateStudent_ClearEntranceActor()
+    $g_iRaiseHandReturningStudent = -1
+    Teacher_StopSpecialAnimation()
+EndFunc

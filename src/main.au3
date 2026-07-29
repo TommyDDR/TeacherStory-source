@@ -753,6 +753,7 @@ Global Enum _
     $ASSET_LIFE_ENNUI_SMALL1, _
     $ASSET_LIFE_ENNUI_BIG, _
     $ASSET_MOUSE, _
+    $ASSET_COEUR, _
     $ASSET_ARROW, _
     $ASSET_ETATS, _
     $ASSET_SELECTION, _
@@ -1631,6 +1632,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CourseAssistant.au3"
 #include "CourseAssistantVisual.au3"
 #include "LateStudent.au3"
+#include "RaiseHand.au3"
 #include "CorridorProf.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
@@ -2533,6 +2535,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_LIFE_ENNUI_SMALL1] = Render_LoadImage("assets/images/gfx/lifeEnnui_small1.png")
     $g_aAssets[$ASSET_LIFE_ENNUI_BIG] = Render_LoadImage("assets/images/gfx/lifeEnnui_big.png")
     $g_aAssets[$ASSET_MOUSE] = Render_LoadImage("assets/images/gfx/mouse.png")
+    $g_aAssets[$ASSET_COEUR] = Render_LoadImage("assets/images/gfx/coeur.png")
     $g_aAssets[$ASSET_ARROW] = Render_LoadImage("assets/images/gfx/arrow.png")
     $g_aAssets[$ASSET_ETATS] = Render_LoadImage("assets/images/gfx/etats.png")
     $g_aAssets[$ASSET_SELECTION] = Render_LoadImage("assets/images/gfx/selection.png")
@@ -4337,6 +4340,19 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Popup de reponse a un eleve qui leve la main (US #735) : modale, et
+        ; SANS annulation (le prof doit repondre). Le survol met en avant la
+        ; ligne visee, un clic gauche sur une ligne resout ; tout autre clic est
+        ; consomme sans effet.
+        If RaiseHand_IsChoiceOpen() Then
+            RaiseHand_UpdateChoiceHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            If $bLeftPressed Then
+                RaiseHand_HandleChoiceClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         ; Gate des hit-tests de survol (issue #565) : souris immobile, camera
         ; stable et aucun clic => les cibles de survol n'ont pas change, on
         ; garde l'etat du frame precedent. Un filet periodique (12 frames,
@@ -4496,6 +4512,15 @@ Func Input_HandleMouse()
             EndIf
         EndIf
 
+        ; Survol de la bulle « leve la main » (US #735) : hors du gate de survol,
+        ; car elle oscille en permanence — sous un curseur immobile le gate ne
+        ; rafraichirait le survol qu'une frame sur 12.
+        If $bMouseInGameView And Scene_IsSchool() Then
+            RaiseHand_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+        Else
+            RaiseHand_UpdateHover(-1, -1)
+        EndIf
+
         If $g_bSceneZoneDebugEnabled Then
             If $bLeftPressed And $bMouseInGameView Then
                 SceneZoneDebug_SelectHoveredAsset()
@@ -4527,6 +4552,10 @@ Func Input_HandleMouse()
             If $bLeftPressed Then
                 If Debug_HandleDetailOverlayClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     ; Keep the detail overlay open while tweaking values in debug mode.
+                ElseIf RaiseHand_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    ; Bulle « leve la main » (US #735) : elle flotte au-dessus de
+                    ; la classe, elle prime donc sur les cibles de la scene.
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
@@ -4654,6 +4683,7 @@ Func Game_Update()
         ExclusionCutscene_Update()
         AssistVisual_Update()
         LateStudent_Update()
+        RaiseHand_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
         Student_UpdateLossIcons()
@@ -5386,6 +5416,7 @@ Func Render_DrawOverlays()
     EndIf
 
     StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    RaiseHand_DrawBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     TurnEndWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     LateStudent_DrawNoteOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc

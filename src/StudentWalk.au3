@@ -761,7 +761,9 @@ Func StudentWalk_FinishAll()
         ; Eleve exclu en cours de sortie (US #727) : il a quitte la classe, ne
         ; pas le rasseoir (il reapparaitrait a sa table) — il reste hors jeu
         ; (SEATED False, EXCLUDED conserve pour la sauvegarde / le prochain cours).
-        If Student_IsExcluded($iSeatStudent) Then ContinueLoop
+        ; Meme raisonnement pour l'absent aux toilettes (US #735) : il est sorti,
+        ; sa place l'attend mais il ne doit pas y reapparaitre avant son retour.
+        If Student_IsExcluded($iSeatStudent) Or Student_IsAtToilet($iSeatStudent) Then ContinueLoop
         StudentWalk_SeatStudent($iSeatStudent)
     Next
     ReDim $g_aStudentWalkers[0][$SWALK_MAX]

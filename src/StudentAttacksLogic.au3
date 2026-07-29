@@ -69,7 +69,13 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
         Case "attack_supersonic"
             StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
             Return
-        Case "attack_raise_hand", "attack_pass_object", "attack_hell_question"
+        Case "attack_raise_hand"
+            ; Lève la main (US #735) : l'élève réclame l'attention du prof, la
+            ; demande est mise en scène par le module RaiseHand. Sans effet si
+            ; une main est déjà levée (une seule à la fois).
+            RaiseHand_TryStart($iAttacker)
+            Return
+        Case "attack_pass_object", "attack_hell_question"
             ; Reportées dans une US ultérieure : NOOP côté effets.
             ; Quand le choix de réponse coûtera du self-control, appliquer le
             ; passif answer_cost_reduction : coût réduit de

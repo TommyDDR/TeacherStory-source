@@ -796,6 +796,8 @@ Func Mission_AreAllStudentsDefeated()
         ; par LateStudent_OnTurnAdvance quand plus personne n'est ciblable).
         If Student_IsExcluded($i) Then ContinueLoop
         If Student_IsLate($i) Then Return False
+        ; Absent aux toilettes (US #735) : il revient, le cours n'est pas fini.
+        If Student_IsAtToilet($i) Then Return False
         If Int($g_aStudents[$i][$STUDENT_HP]) > 0 Then
             Return False
         EndIf

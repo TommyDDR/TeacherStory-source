@@ -171,6 +171,7 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
         State_ProcessTeacherTiming("turn_start", $tContext)
         Student_ProcessTurnActions()
         LateStudent_OnTurnAdvance(1)
+        RaiseHand_OnTurnAdvance(1)
     Next
 EndFunc
 
@@ -296,6 +297,9 @@ Func Scene_SetActiveScene($iSceneType)
     ; qu'en classe : sans reset elles ressurgissent au retour en cours).
     RenderOutGameUi_ResetHover()
     StudentAttacks_ResetPopup()
+    ; Main levee en attente / echange en cours (US #735) : soldes au changement
+    ; de scene, comme la popup d'attaque (leurs minuteurs ne tournent qu'en classe).
+    RaiseHand_Reset()
     TurnEndWarning_Reset()
     ; Vide les animations de popup en cours (fade-in/out) : sinon une popup en train
     ; de disparaitre pourrait etre compositee par-dessus la nouvelle scene (#581).

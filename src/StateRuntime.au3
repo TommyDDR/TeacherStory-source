@@ -49,7 +49,9 @@ Func State_IsStudentActive($iStudentId)
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
         Return False
     EndIf
-    If Student_IsLate($iStudentId) Or Student_IsExcluded($iStudentId) Then
+    ; Retard, exclusion, ou absence « toilettes » (US #735) : l'eleve n'est ni
+    ; ciblable ni attaquant tant qu'il n'est pas (re)venu en cours.
+    If Student_IsLate($iStudentId) Or Student_IsExcluded($iStudentId) Or Student_IsAtToilet($iStudentId) Then
         Return False
     EndIf
     Return (Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0)

@@ -495,3 +495,7 @@ GradeName_Default=Général
 
 # --- Alerte de fin de cours (issue #533 ; markup couleur inclus) ---
 TurnEndWarning_Body=[0xFFFFFF]Attention, il ne reste que [0xF9BB44]::n:: tours de jeu.
+
+# --- Leve la main (issue #735) ---
+S_Silence=...
+_Err_NotEnoughSelfControl=Vous n'avez pas assez de self-control pour cette réponse.

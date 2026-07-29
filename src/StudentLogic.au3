@@ -75,6 +75,9 @@ Func Student_ResetForNewCourse()
     ; Retard/exclusion (US #711) : remis a zero pour le nouveau cours (un exclu
     ; redevient disponible, un retardataire non arrive est oublie).
     LateStudent_ResetForNewCourse()
+    ; Absence « toilettes » (US #735) : idem, personne ne reste dehors au
+    ; changement de cours.
+    RaiseHand_ResetForNewCourse()
 
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]
@@ -299,6 +302,8 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
     ; Si c'etait le dernier eleve ciblable, un retardataire en attente entre
     ; immediatement (US #711), sans attendre le prochain tour.
     LateStudent_OnStudentDefeated()
+    ; Idem pour un absent aux toilettes (US #735).
+    RaiseHand_OnStudentDefeated()
 EndFunc
 
 ; A la defaite, la note de l'eleve augmente selon son rang dans la classe.
