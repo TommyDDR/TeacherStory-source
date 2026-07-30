@@ -1,6 +1,7 @@
 #include-once
 #include "..\src\SaveSchema.au3"
 #include "..\src\ProgressionModel.au3"
+#include "..\src\CollectionItemsDb.au3"
 #include "_assert.au3"
 
 ; Tests d'integration sur les donnees de seed : on cree une base temporaire
@@ -25,6 +26,15 @@ EndFunc
 Func _Test_Count($sTable)
     Local $aRes, $iRows, $iCols
     If _SQLite_GetTable2d($g_hSaveDb, "SELECT COUNT(*) FROM " & $sTable, $aRes, $iRows, $iCols) <> $SQLITE_OK Then
+        Return -1
+    EndIf
+    Return Int($aRes[1][0])
+EndFunc
+
+; Premiere colonne de la premiere ligne d'une requete scalaire (-1 si erreur).
+Func _Test_Scalar($sSql)
+    Local $aRes, $iRows, $iCols
+    If _SQLite_GetTable2d($g_hSaveDb, $sSql, $aRes, $iRows, $iCols) <> $SQLITE_OK Then
         Return -1
     EndIf
     Return Int($aRes[1][0])
@@ -59,6 +69,26 @@ Func Test_SeedDb()
     _ok(_Test_Count("character_attacks") > 0, "character_attacks peuples")
     _ok(_Test_Count("assistants") > 0, "assistants peuples")
     _ok(_Test_Count("course_types") > 0, "course_types peuples")
+
+    ; Objets de collection (issue #743) : catalogue complet, codes uniques,
+    ; raretes bornees et etiquettes d'evenement connues.
+    _eq(_Test_Count("collection_items"), 211, "collection_items = 211 objets")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT code) FROM collection_items"), 211, "collection_items : codes uniques")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE rarity < 0 OR rarity > 5"), 0, "collection_items : raretes dans 0..5")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE event NOT IN ('', 'xmas')"), 0, "collection_items : etiquettes event valides")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE name = '' OR desc = ''"), 0, "collection_items : nom et description non vides")
+
+    ; Modele charge en memoire : meme volume que la table + lookups id/code.
+    _ok(CollectionItems_LoadDefinitions(), "CollectionItems_LoadDefinitions() OK")
+    _eq(CollectionItems_GetCount(), 211, "modele collection = 211 objets")
+    _eq(CollectionItems_GetIdByCode("phone"), 1, "lookup par code : phone -> id 1")
+    _eq(CollectionItems_GetIdByCode("code_inexistant"), -1, "lookup par code inconnu -> -1")
+    _eq(CollectionItems_GetRarityById(CollectionItems_GetIdByCode("gortT")), 5, "rarete de gortT = 5")
+    _eq(CollectionItems_GetEventById(CollectionItems_GetIdByCode("snowBall")), "xmas", "snowBall marque xmas")
+    ; Lignes source a tabulation cassee, recollees a la main : le nom ne doit pas
+    ; deborder sur la description (cf. issue #743).
+    _eq(StringLeft(CollectionItems_GetNameById(CollectionItems_GetIdByCode("mars")), 14), "Barre chocolat", "nom de mars sans debordement")
+    _eq(StringLeft(CollectionItems_GetDescById(CollectionItems_GetIdByCode("dollPVT")), 20), "Quand on ouvre cette", "description de dollPVT recollee")
 
     ; Progression : valeur connue + monotonie de la courbe d'XP.
     _eq(Progression_GetXpRequiredForLevel(1), 10, "xp requis niveau 1 = 10")

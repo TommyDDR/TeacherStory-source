@@ -198,6 +198,7 @@ EndFunc
 Func Save_EnsureBasicDatas()
     Save_EnsureCourseTypes()
     Save_EnsureItems()
+    Save_EnsureCollectionItems()
     Save_EnsureValeurs()
     Save_EnsureAssistants()
     Save_EnsureAssistantUnlocks()
@@ -246,6 +247,238 @@ Func Save_EnsureItems()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion items")
+EndFunc
+
+; Objets de collection (issue #743) : catalogue de reference des objets
+; confiscables en cours. `code` est le nom court unique utilise par le reste
+; du jeu, `rarity` va de 0 (commun) a 5 (legendaire), et `event` vaut '' ou
+; 'xmas' pour les objets lies a un evenement saisonnier.
+Func Save_EnsureCollectionItems()
+    If Save_TableExists("collection_items") Then Return
+
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS collection_items (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "code TEXT NOT NULL UNIQUE, " & _
+            "name TEXT NOT NULL, " & _
+            "desc TEXT NOT NULL, " & _
+            "rarity INTEGER NOT NULL DEFAULT 0, " & _
+            "event TEXT NOT NULL DEFAULT '')")
+
+    Local $aSql[211] = [ _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (1, 'phone', 'Téléphone portable', 'C''est un téléphone portable rose avec un petit troll accroché dessus.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (2, 'talky', 'Talkie-walkie des Forces Spéciales', 'Un vrai talkie-walkie militaire. Il est lourd !', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (3, 'telec', 'Télécran', 'C''est un écran rempli de sable. On peut dessiner des trucs en tournant les molettes !', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (4, 'ball1', 'Balle de ping-pong blanche', 'Une balle de ping-pong blanche trois étoiles.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (5, 'ball2', 'Balle de ping-pong orange', 'Une balle de ping-pong orange trois étoiles.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (6, 'totoJ', 'Totoche jaune', 'Une totoche jaune. C''est la mode en ce moment, les totoches.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (7, 'totoV', 'Totoche verte', 'Une totoche verte. C''est joli le vert. Ca rappelle Frutiparc.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (8, 'totoR', 'Totoche rose', 'Tiens, une totoche rose. Vous ne l''aviez pas celle-là...', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (9, 'totoB', 'Totoche bleue', 'Une totoche bleue.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (10, 'totoN', 'Totoche noire des Enfers', 'Une totoche noire des Enfers super rare ! Quelle chance !', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (11, 'capN', 'Capuchon noir', 'C''est un capuchon de stylo noir.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (12, 'capB', 'Capuchon bleu', 'Beurk, un capuchon tout mordillé... Celui-ci est bleu.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (13, 'capR', 'Capuchon rouge', 'Un capuchon tout mordillé... Celui-ci est rouge, et... Ho ! Il reste même un peu de salive dedans !', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (14, 'capV', 'Capuchon vert', 'C''est un capuchon de stylo vert.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (15, 'compa', 'Compas', 'Un compas doré. Certains n''ont pas de problème de budget on dirait...', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (16, 'equer', 'Equerre', 'Une équerre en or. Il me semble qu''il y a un compas qui va avec.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (17, 'elast', 'Elastique', 'Un élastique. Il a fait mal celui-là... Ça pique encore.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (18, 'bReb', 'Balle rebondissante', 'Une balle rebondissante. Elle n''était pas facile à attraper !', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (19, 'bReb2', 'Balle rebondissante géante', 'Une grosse balle rebondissante. C''est très tentant de la balancer très fort contre le mur.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (20, 'tennis', 'Balle de tennis', 'Une balle de tennis. Ça vous rappelle que vous avez un match ce week-end à Roland Garros.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (21, 'puceV', 'Puce verte', 'Une de ces satanées puces... Au moins, celle-ci ne vous embêtera plus.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (22, 'puceR', 'Puce rose', 'Une puce rose... Heureusement, celle-ci est hors d''état de nuire.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (23, 'puceN', 'Puce noire démoniaque', 'La puce noire démoniaque ! Ce n''est pas trop tôt. Depuis le temps que vous rêviez de mettre la main dessus...', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (24, 'dents', 'Dents de vampire', 'Un dentier de vampire. Un grain de riz y est coincé, sûrement de la cantine.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (25, 'pomme', 'Pomme', 'Une pomme. Mordez une fois dedans pour la « norriser », elle aura bien plus de valeur !', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (26, 'gort', 'Plan de Gort', 'On dirait le plan d''un robot humanoide... Il est signé « chariottte ». Pas de doute, c''est bien à elle.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (27, 'bball', 'Balle de baseball', 'Une balle de Baseball. Ça... ça peut faire mal. Vraiment mal.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (28, 'toupB', 'Toupie de combat bleue', 'Une toupie de combat bleue. Ça ne plaisante plus à la récré !', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (29, 'toupV', 'Toupie de combat verte', 'Une toupie de combat. Celle-ci est verte.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (30, 'toupR', 'Toupie de combat Titan', 'Une grosse toupie de combat. Elle doit faire mal celle-là.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (31, 'toup1', 'Toupie lumineuse', 'Une toupie de combat. Elle est petite, mais elle génère de la lumière quand elle tourne.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (32, 'toup2', 'Toupie Nébuleuse', 'La légendaire toupie Nébuleuse. La puissance de l''Univers entre vos mains !', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (33, 'ring', 'Anneau de la table du milieu', 'Un anneau en plastique doré. Il vient probablement de la table du milieu...', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (34, 'mars', 'Barre chocolatée Janvier', 'Un Janvier et ça repart !', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (35, 'dgun', 'Double pistolets à eau', 'Deux pistolets à eau pour le prix d''un ! Ca sera utile dans quelques années, quand Hordes sera sorti.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (36, 'wgun', 'Pistolet à eau', 'Un pistolet à eau. Comme tous les pistolets à eau, il fuit... Evidemment...', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (37, 'kalas', 'Mitraillette en papier', 'Une mitraillette à l''échelle 1/1, faite entièrement en papier... Il y a presque de quoi être fier.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (38, 'lancP', 'Lance-pierres', 'Un lance-pierres qui lance des pierres.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (39, 'trolV', 'Troll aux cheveux verts', 'Un petit troll en plastique avec des cheveux verts.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (40, 'trolB', 'Troll aux cheveux bleus', 'Un petit troll en plastique avec des cheveux bleus.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (41, 'trolR', 'Troll aux cheveux roses', 'Un petit troll en plastique avec des cheveux roses. Il a une sale tête celui-là...', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (42, 'trolJ', 'Troll aux cheveux jaunes', 'Un petit troll en plastique avec des cheveux jaunes.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (43, 'trolO', 'Troll aux cheveux orange', 'Un petit troll en plastique avec des cheveux orange.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (44, 'trolM', 'Troll aux cheveux mauves', 'Un petit troll en plastique avec des cheveux mauves.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (45, 'piou', 'Peluche Pioupiou', 'Une peluche Pioupiou, fabriquée en France. C''est bon pour l''économie ça !', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (46, 'lapin', 'Peluche lapin bleu', 'Un lapin bleu. Vous aviez le même autrefois.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (47, 'arbal', 'Arbalète en papier', 'Une arbalète en papier... Le pire, c''est qu''elle fonctionne très bien.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (48, 'laseR', 'Laser pointeur rouge', 'Un laser pointeur rouge. On peut changer l''embout. Celui-ci projette « SOS ».', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (49, 'laseV', 'Laser pointeur vert', 'Un laser pointeur vert. Avec un peu de poussière de craie, on voit très bien le faisceau.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (50, 'laseB', 'Laser pointeur bleu', 'Un laser pointeur bleu. On dirait presque un sabre laser, la classe.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (51, 'laseO', 'Laser pointeur orange', 'Un laser pointeur orange. C''est une longueur d''onde plutôt rare pour un laser.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (52, 'fourc', 'Fourchette', 'Une fourchette en inox... N''importe quoi.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (53, 'knife', 'Bowie', 'Un couteau australien... Il y a de quoi tuer un crocodile marin.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (54, 'pogs', 'Pozg', 'Des Pozg authentiques à l''effigie de Frutiparc. Kaluga, Swapou... Il y a même les logos de Burning Kiwi !', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (55, 'epee2', 'Garde d''épée', 'Une garde d''épée. Il y a un oeil de saumon collé qui a été peint en rouge... Pouah, ça pue !', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (56, 'epee3', 'Morceau de lame', 'On dirait une lame en plastique. Il est écrit « La lame s''allume en ». La suite doit être sur un autre morceau. C''est étrange, on dirait qu''elle sent le poisson...', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (57, 'epee4', 'Morceau de lame', 'Un morceau de lame en plastique. Il est écrit « vert quand un ». Le reste doit être sur d''autres morceaux.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (58, 'epee5', 'Morceau de lame', 'Un morceau de lame en plastique. Il est écrit « prof est proche. ». Le début doit être sur un autre morceau.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (59, 'epee1', 'Poignée d''épée', 'Un morceau d''épée. C''est la poignée, il faut récupérer les autres bouts.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (60, 'epee6', 'Pointe de lame', 'Une pointe de lame en plastique. Heureusement, elle est complètement inoffensive. Il doit y avoir le reste quelque part.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (61, 'gren1', 'Grenouille en papier', 'Une petite grenouille en papier. Elle saute pour de vrai quand on appuie à l''arrière et qu''on relâche.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (62, 'gren2', 'Grenouille en papier quadrillé', 'Une petite grenouille en papier. Celle-ci est faite avec du papier quadrillé, probablement d''un bloc-notes.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (63, 'gren3', 'Grenouille en papier millimétré', 'Une petite grenouille en papier. Celle-ci est faite avec du papier millimétré... Bah, c''est de la géométrie en 3D, après tout.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (64, 'gren4', 'Grenouille turbo', 'Une petite grenouille faite avec du transparent de rétro-projecteur. Cette matière plastifiée très rigide lui permet de faire des bonds de plusieurs mètres. Impressionnant !', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (65, 'marto', 'Marteau', 'Un marteau. N''importe quoi... Au moins, celui-ci ne me cassera plus la tête.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (66, 'scoub', 'Scoubidou', 'Un scoubidou rouge et jaune. Un classique de forme carrée avec deux fils.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (67, 'nba', 'Cartes de basket', 'La collection complète des logos des clubs de basket américains ! Quelle chance !', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (68, 'macht', 'Machette anti-zombies', 'Un anti-zombies sous forme de machette pour application locale.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (69, 'tamag', 'Tamagochi', 'C''est un vrai Tamagochi. Il sonne !... Il faut aller le promener. C''est le truc qu''il ne fallait surtout pas confisquer...', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (70, 'rototo', 'Peluche Rototo', 'Une peluche représentant une étrange créature...', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (71, 'gameb', 'Gameboite', 'C''est une Gameboite, la toute nouvelle console portable. Elle n''a plus de pile...', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (72, 'assas', 'Insigne Assassin''s Craie', 'C''est un arrache-agrafes... On dirait l''insigne d''une célèbre société secrète.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (73, 'licorn', 'Licorne gonflable', 'C''est un ballon de plage gonflable en forme de licorne.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (74, 'pony1', 'Petit poney licorne', 'Un petit poney bleu. Celui-ci possède une corne frontale, probablement pour éventrer ses ennemis. Quelle violence...', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (75, 'pony2', 'Maman poney', 'Un poney rose avec une crinière mauve.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (76, 'pony3', 'Poney pégase', 'Un petit poney jaune. Il possède des ailes, ça doit lui permettre de voler... Voyons ça.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (77, 'pony4', 'Petit poney', 'C''est un petit poney rose pâle avec une crinière verte bleutée.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (78, 'smolV', 'Schmoll vert', 'Un petit truc vert qui tire la langue.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (79, 'smolJ', 'Schmoll jaune', 'Quel beau sourire...', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (80, 'smolB', 'Schmoll bleu', 'C''est un Schmoll bleu malpoli qui tire la langue.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (81, 'smolO', 'Schmoll orange', 'Un Schmoll orange. Il a l''air complètement débile.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (82, 'smolR', 'Schmoll rose', 'C''est un truc rose sans cheveux avec un ruban dans les cheveux.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (83, 'chuP', 'Chupi Chupa à la pomme', 'Une sucette à la pomme. C''est bon la pomme. Mais pourquoi est-elle gelée ?', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (84, 'chuC', 'Chupi Chupa au chocolat', 'Une sucette au chocolat. Plutôt étrange comme parfum pour une sucette.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (85, 'chuF', 'Chupi Chupa à la fraise', 'Une sucette à la fraise.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (86, 'chuCo', 'Chupi Chupa au coca', 'Une sucette au coca, c''est toujours celle-là qu''on veut. Celle-ci est glacée. Etrange...', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (87, 'chuO', 'Chupi Chupa à l''orange', 'Une sucette à l''orange. Un classique.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (88, 'barby', 'Tête de Barbibi', 'C''est une tête de poupée. Elle sourit encore.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (89, 'ken', 'Tête de Kon', 'La tête d''une poupée appelée Kon, le copain de la célèbre Barbibi.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (90, 'gamji', 'Gamjir', 'C''est une console portable, la célèbre Gamjir ! Elle est noire, mais la couleur est à l''intérieur.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (91, 'diamJ', 'Pierre précieuse jaune', 'Une topaze impériale ! Sa double réfraction et ses index réfringents confirment son authenticité.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (92, 'diamV', 'Pierre précieuse verte', 'C''est une grossière imitation d''émeraude en plastique... C''est gravé « Made in Taiwan ».', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (93, 'diamM', 'Pierre précieuse violette', 'Une fausse améthyste en acrylique... Ca n''a aucune valeur.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (94, 'diamR', 'Pierre précieuse rouge', 'C''est un faux rubis en plastique. Son reflet à la lumière du soleil ne correspond pas, ça crève les yeux.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (95, 'diamB', 'Pierre précieuse', 'C''est un faux diamant en plastique. Vu son indice de réfraction de 1.491, c''est de l''acrylique sans aucun doute.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (96, 'packP', 'pac a poltron', 'Des bouteilles de lait, un tuyau d''arrosage, et un vinyle scotchés ensemble. Il est écrit dessus « pac a poltron ». Ca doit sûrement être un « pack à protons ».', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (97, 'psyco', 'gigot mette', 'Si mes souvenirs sont exacts, ceci est sensé représenter un gigomètre, un appareil d''analyse spectrale. Celui-ci a été construit avec une moitié de valise de secours, des boites d''allumettes, et des puces.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (98, 'ectog', 'pécto lunnettes', '« Ecto lunettes » sans doute... Des rouleaux de papier WC scotchés sur des lunettes noires en plastique.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (99, 'pke', 'pécaheu', 'Deux crayons plantés dans une boite d''allumettes scotchée sur une truelle. Sans doute une réplique d''un PKE.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (100, 'trap', 'piaige a feNthome', 'Une poignée de casserole fixée sur une boite de chaussures. Mmm... Vu l''orthographe et l''ingéniosité, je crois savoir qui a fabriqué ça.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (101, 'jamb', 'Jambe de Bonaparte', 'C''est la jambe du squelette de la salle d''histoire-géo.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (102, 'dent2', 'Dentier du Doyen', 'Mais comment ont-ils réussi à avoir ça ?... Il y a encore un grain de riz collé dessus.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (103, 'enjo', 'Enjoliveur', 'Un enjoliveur de voiture. Probablement trouvé sur le bord du trottoir.', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (104, 'gomo', 'Peluche Gomola', 'Une grosse mouche bleue en peluche. Pardon, pas une mouche, une tzongre.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (105, 'mouta', 'Peluche Chevalier Moutarde', 'C''est le Chevalier Moutarde de Swapou 2 en peluche.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (106, 'igor', 'Peluche Igor', 'La peluche d''Igor, le héros des Cavernes de Hammerfest. Drôle de nom pour un bonhomme de neige.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (107, 'kissmB', 'Blague Kissmar', 'Petite devinette : Tu connais l''histoire de la feuille de papier ? - Non. - Elle déchire !', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (108, 'kissmJ', 'Blague Kissmar', 'Attention, blague jaune : Où les super héros vont-ils faire leurs courses ? Au super-marché !', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (109, 'kissmN', 'Blague Kissmar', 'Julien a une bonne idée pour sécher l''école : - Allô, c''est la maîtresse? Je vous téléphone pour vous dire que Julien est malade. - Et qui est à l''appareil ? - C''est mon papa !... On me l''a fait 7 fois cette semaine, celle-là... Et c''était pas censé être des blagues.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (110, 'kissmR', 'Blague Kissmar', 'Houla, blague rouge... Attention, c''est du lourd : Comment s''appelle la femelle du hamster ? Amsterdam (hamster-dame)', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (111, 'lukeL', 'Luke Logan', 'C''est une figurine articulée de Luke Logan, une superstar du catch.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (112, 'pablo', 'Mysterious Pablo', 'Un jouet représentant Mysterious Pablo, une superstar du catch. Il a été champion en 1986. Mystérieusement, bien sûr.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (113, 'dollar', 'One Dollar Man', 'Une figurine articulée d''une superstar du catch. Lui, c''est One Dollar Man. Un sacré frimeur celui-là.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (114, 'superW', 'Super Warrior', 'La figurine de Super Warrior, une star du catch extrêmement célèbre.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (115, 'griffon', 'The Griffon', 'The Griffon, mon catcheur préféré ! Il était formidable dans son match contre Super Warrior pour le titre mondial en 1988.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (116, 'schC', 'Schmoll cyan', 'Un nouveau Schmoll, il doit faire partie d''une nouvelle collection. Il est vraiment très cyan celui là.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (117, 'schP', 'Schmoll pourpre', 'Ce Schmoll me fait penser à quelque chose, mais je n''arrive pas à mettre le doigt dessus...', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (118, 'schR', 'Schmoll rouge', 'Un schmoll rouge. On dirait une espèce de bernard l''hermite débile. Un Schmollusque quoi.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (119, 'schV', 'Schmoll vert', 'Encore un Schmoll. Il a l''air d''avoir un sérieux problème mental celui-là.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (120, 'schF1', 'Schmoll phosphorescent', 'C''est le Schmoll vert version fluorescent.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (121, 'schF2', 'Schmoll phosphorescent', 'Le Schmoll jaune version qui brille dans le noir.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (122, 'schF3', 'Schmoll phosphorescent', 'Un Schmoll phosphorescent, il brille dans le noir. Ils m''en ont fait voir de toutes les couleurs ces trucs là...', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (123, 'schF4', 'Schmoll phosphorescent', 'C''est le Schmoll orange débile, on le reconnait bien.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (124, 'schF5', 'Schmoll phosphorescent', 'C''est le Schmoll rose. Sauf qu''il n''est pas rose et qu''il brille dans le noir.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (125, 'schF6', 'Schmoll phosphorescent', 'Un Schmoll lumineux. Beurk, on dirait qu''il a truc sur la tête...', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (126, 'schF7', 'Schmoll phosphorescent', 'C''est la version fluo du Schmoll pourpre mystérieux qui ressemble à une tentacule. Mais où est-ce que je l''ai déjà vu ce truc ?', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (127, 'schF8', 'Schmoll phosphorescent', '... Il a un vraie tête d''illuminé celui-là.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (128, 'schF9', 'Schmoll phosphorescent', 'Ce Schmoll est beaucoup moins cyan que son homologue coloré.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (129, 'uhu', 'Baton de colle OUHOU', 'De la colle. Tout le monde en a de la comme ça.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (130, 'uhuM', 'colle OUHOU Magik', 'La version « Magik » du célèbre baton de colle. Il y a un colorant pour voir où on applique la colle. On dirait du rouge à lèvres... Ca pourrait être un bon piège pour les bavardes. Il suffirait juste de changer l''étiquette.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (131, 'pdc', 'Pot de colle', 'Le fameux pot de colle qu''il faut étaler avec la palette. Ils sont tous dingues de l''odeur... snif... C''est vrai que ça sent bon... snnnnnnnif !!!', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (132, 'tdc', 'Tube de colle', 'La colle liquide des travaux de bricolage. Ils s''en mettent volontairement sur les doigts pour ensuite la décoller comme de la peau... N''importe quoi.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (133, 'sheep', 'Peluche de mouton', 'Une peluche de mouton. On dirait qu''elle vient de Majority. Il y a un nom écrit au feutre sur l''étiquette : « Silvertiger ».', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (134, 'euler', 'Disque D''Euler', 'La composition de ce disque lui permet de tourner comme une pièce pendant trois minutes. Il s''arrête à cause du frottement sur le socle. Il produit un son bizarre à la fin, c''est flippant.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (135, 'gyro', 'Gyroscope', 'Si on le lance, il tournera pendant des heures sans tenir compte de la gravité ou de la rotation de la planète.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (136, 'mkbaL', 'Merkaba Pierre de Lune', 'C''est une Merkaba en Pierre de Lune. Une roche spirituelle taillée en forme de deux tétraèdres imbriqués l''un dans l''autre. Mais où ont-ils trouvé ça ?', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (137, 'crist', 'Boule de Cristal', 'Une boule de cristal... en plastique. Probablement pour essayer de deviner la note de leur prochain devoir.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (138, 'pend', 'Pendule', 'Un pendule artisanal fabriqué avec un bout de verre, une ficelle, et un boulon. Ca leur serait utile pour retrouver leurs objets perdus. Dommage qu''ils l''aient perdu aussi.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (139, 'billAb', 'Bille araignée bleue', 'C''est une bille araignée bleue.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (140, 'billAv', 'Bille araignée verte', 'C''est une bille araignée verte', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (141, 'billAo', 'Bille araignée orange', 'C''est une bille araignée orange.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (142, 'billO1', 'Oeil de chat bleu', 'C''est une bille oeil de chat bleu.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (143, 'billO2', 'Oeil de chat jaune', 'C''est une bille oeil de chat jaune, Il y a de l''orange aussi.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (144, 'billO3', 'Oeil de chat blanc', 'C''est une bille oeil de chat blanc.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (145, 'BillT', 'Bille tortue', 'C''est une bille tortue.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (146, 'billOr', 'Bille orque', 'C''est une bille orque.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (147, 'billAl', 'Bille abeille', 'C''est une bille abeille.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (148, 'billM', 'Bille météorite', 'C''est une bille météorite du plus bel effet !', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (149, 'billP', 'Bille pétrole', 'C''est une bille pétrole.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (150, 'yoyoB', 'Yoyo bleu', 'Un yoyo bleu. Il fonctionne bien, et ne s''emmêle pas.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (151, 'yoyoR', 'Yoyo sonore', 'Un yoyo rouge et jaune. Il fait un son bizarre quand il remonte.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (152, 'Flash', 'Flash', 'C''est un flash pour appareil photo P-Skool.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (153, 'boitier', 'Appareil photo', 'C''est un appareil photo P-Skool pour enfant.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (154, 'objec', 'Objectif', 'Un objectif renforcé de caoutchouc pour pouvoir être manipulé en toute sécurité.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (155, 'jetabl', 'Appareil photo jetable', 'C''est un appareil photo jetable pour enfant.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (156, 'dollP1', 'Dolly Pocket Salon de Coiffure', 'C''est comme une boîte avec un petit monde à l''intérieur. Il y a aussi de minuscules figurines. Ca a l''air fragile.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (157, 'dollPM', 'Dolly Pocket Pop Star', 'Un jouet pour fille. On dirait la scène d''une émission télévisée de nouvelles stars, en tout petit.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (158, 'dollPVT', 'Dolly Pocket Forêt Enchantée', 'Quand on ouvre cette boîte, les arbres se déplient. Attention de ne pas faire tomber les minuscules personnages à l''intérieur.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (159, 'fifi', 'Fifi Brin de Titane', 'Une figurine Labrute en latex. Elle en a pris des gnons, celle-là.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (160, 'brutor', 'Brutor le Cruel', 'C''est une figurine Labrute en latex. Celle-ci représente Brutor Le Cruel.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (161, 'tanka', 'Tanka le barbare', 'Encore une figurine Labrute en latex. C''est Tanka le barbare, la mascotte du jeu.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (162, 'catG', 'Catgirl', 'Une autre figurine Labrute officielle. Elle ne tient pas debout... En fait c''est pire : elle tient debout, mais seulement quelques secondes. C''est énervant !', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (163, 'dundee', 'Alligator Dundee', 'Alligator Dundee, une figurine en latex du jeu de récré Labrute.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (164, 'kazou', 'Kazou Boy', 'Une figurine Labrute en latex. Le personnage est sensé taper avec un kazou géant.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (165, 'prehista', 'Prehista', 'Une figurine Labrute en latex. On dirait une fille préhistorique avec des cheveux roses, des tongues en bois, et un os... Ils font vraiment n''importe quoi les designers...', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (166, 'maxi', 'Maximan', 'Un petit gladiateur en latex du jeu Labrute.', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (167, 'grobra', 'Grobra', 'Venu du nulle part c''est Grooobra ! Plus vif que le serpent c''est Grooobra ! Personne ne l''aperçoit c''est Grooobra ! Mais il est toujours là, c''est Grobra...', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (168, 'mister', 'Mister V', 'La figurine de Mister V, un combattant de Labrute très puissant en fin de partie. C''est vraiment... la dernière chance, au dernier moment !', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (169, 'chuck', 'Chuck Maurice', 'C''est la figurine de Chuck Maurice du jeu Labrute. Presque aussi puissant que le vrai.', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (170, 'arbi', 'L''Arbitre', 'L''Arbitre du jeu Labrute en figurine de latex. Il ne s''est jamais battu, mais c''est lui qui a dû se prendre le plus de coups.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (171, 'cerbere', 'Peluche de Cerbère le poney', 'La peluche de Cerbère le Poney. C''était risqué de confisquer ça à une gamine...', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (172, 'blueP', 'Blueprint de Gort – Mark I', 'On dirait le plan industriel d''un robot humanoïde nommé Gort. Il est signé « Kevin Norray », et « ideée de chariotte » a été rajouté au crayon.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (173, 'gortBD', 'Bras droit de Gort', 'Le bras droit d''un robot. On dirait qu''il peut s''enclencher dans une autre partie.', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (174, 'gortBG', 'Bras gauche de Gort', 'C''est le bras gauche d''un robot.', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (175, 'gortC', 'Corps de Gort', 'On dirait le tronc d''un robot. Il manque les bras, les jambes, et la tête.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (176, 'gortJD', 'Jambe droite de Gort', 'C''est une jambe de robot. La droite.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (177, 'gortJG', 'Jambe gauche de Gort', 'C''est la jambe gauche d''un robot.', 4, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (178, 'gortT', 'Tête de Gort', 'C''est la tête d''un robot. Il faudrait trouver le reste.', 5, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (179, 'snowBall', 'Boule de neige', 'Une boule de neige. Ça va pas être facile de la restituer à la fin de l''année scolaire...', 0, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (180, 'xmasBall', 'Boule de Noël', 'Une boule de Noël. Elle a l''air fragile, c''est étonnant qu''elle en soit arrivée là en vie.', 1, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (181, 'treemas', 'Branche de sapin', 'Une arme redoutable ! Une fois plantées, les épines se détachent de la branche, comme le dard d''une abeille.', 2, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (182, 'starmas', 'Etoile de Noël', 'Une étoile de sapin de Noël qu''on place en haut du sapin. C''est une réprsentation de l''étoile Sirius que les rois mages ont suivi. Eux, ils représentent les trois étoiles de la ceinture d''Orion.', 2, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (183, 'gift', 'Cadeau', 'Un cadeau. Pas de bruit, pas de tic-tac suspect... Mais alors, pourquoi est-il arrivé jusque ici sans avoir été ouvert ? Il faut noter qu''il est très laid avec son ruban adhésif marron pour cartons...', 0, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (184, 'choco', 'Boite de chocolats', 'Une boite de Boules Praliné.', 2, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (185, 'jesus', 'Peluche de Jésus', 'Une peluche du petit Jésus. Quand on appuie dessus, il crie. Pour une fois, la position raide des bras d''une peluche est justifiée.', 1, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (186, 'moise', 'Peluche de Moïse', 'La peluche de Moïse, un des premiers X-Man de l''humanité.', 2, 'xmas');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (187, 'gortBG2', 'Bras gauche Mark II', 'Le bouclier de Capitaine Etats-Unis a été fixé sur l''avant bras. Ce n''est qu''une boucle de ceinture, mais l''effet est réussi.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (188, 'gortTete2', 'Tête Mark II', 'Quelqu''un a ajouté un bandeau en tissu avec un coeur dessiné... Ca ne va pas du tout avec le reste !', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (189, 'gortCorps2', 'Corps Mark II', 'L''écusson des Transformateurs a été fixé sur le plastron du robot. Il représente l''alliance entre les entités robotiques autonomes et les humains dans leur combat pour la Justice et la Liberté.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (190, 'tum', 'The Unbelievable Machine', 'C''est la disquette d''un jeu vidéo, une sorte de puzzle. On doit déclencher un mécanisme en plaçant différents objets aux effets divers pour qu''une réaction en chaine se produise jusqu''à l''objectif.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (191, 'moonp', 'Moon Patrouille', 'La disquette 5 pouces 1/4 d''un super jeu vidéo ! On controle un véhicule sur un terrain accidenté en tirant des projectiles devant pour detruire les obstacles, et en haut pour tuer les ennemis.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (192, 'turbo', 'Motus Turbo Challenge 2', 'Un jeu de course qui ressemble beaucoup à Outfun. La musique est composée par le célèbre Barry Leitch. Do not copy this game !', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (193, 'stunts', 'Stunts 5D', 'La disquette HD (haute densité) d''un jeu de course en 5 dimensions ! C''est incroyable ! En plus, on peut créer ses propres circuits avec des tremplins, des loopings, des virages levés... Par contre, la musique saoule rapidement... Surtout en PC Speaker.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (194, 'raider', 'Catacomb Raider 2', 'La suite des aventures de la célèbre Lara Drift. Cette fois, l''histoire commence à Venise et se termine en Chine, en passant par les fonds marins. Le jeu tient sur une belle paire de CD.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (195, 'mototr', 'Moto Tracer', 'Un des meilleurs jeu de moto avec Hang Off et Motocross Sadness.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (196, 'pad', 'P.A.D.', 'Planet After Death, un jeu de course futuriste sur une planète du futur détruite par un virus du futur.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (197, 'totalin', 'Total Inhalation', 'C''est un formidable jeu de stratégie, à couper le souffle.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (198, 'badgeso', 'Badge Smiley Original', 'C''est la mode, les smileys. Ce sont des badges, mais un jour ils changeront de support et révolutionneront le monde de la communication.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (199, 'badgewa', 'Badge Watcher', 'Un badge smiley avec une petite éclaboussure de sang. Fausse, bien sûr !', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (200, 'badgeev', 'Badge Evolution', 'Un badge smiley avec trois yeux.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (201, 'badgeno', 'Badge de la Nuit', 'Un badge sombre on dirait que les yeux et la bouche brillent dans le noir.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (202, 'badgeha', 'Badge Happy', 'Un badge smiley particulièrement heureux.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (203, 'badgero', 'Badge rose', 'Un badge rose.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (204, 'badgepi', 'Badge pirate', 'Un badge smiley pirate borgne.', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (205, 'kurli', 'Paquet de Kurli', 'Un paquet de Kurli coupable de beaucoup de bruit. Il est vide... dommage...', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (206, 'scoubi2', 'Scoubidou bleu', 'Un scoubidou bleu et blanc.', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (207, 'taille', 'Taille crayon chat', 'C''est un taille crayon en forme de chat.', 3, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (208, 'gluve', 'Main collante verte', 'Une main collante verte qu''on claque contre le mur. Ou contre ses voisins...', 1, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (209, 'gluro', 'Main collante rose', 'Une main collante rose. Enfin, rose-gris-jaune-poussière plutôt.', 2, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (210, 'glubl', 'Main collante bleue', 'Une main gluante bleue. Il y a des miettes collées dessus, c''est vaiment dégueu...', 0, '');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event) VALUES (211, 'gluja', 'Main collante jaune', 'Une main collante jaune toute crasseuse... mais qui a envie de confisquer ça ?', 1, '');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion collection_items")
 EndFunc
 
 ; Valeurs du passe (tableaux affiches au clic sur un cadre de la chambre, issue

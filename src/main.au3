@@ -1610,6 +1610,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ScenePath.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
+#include "CollectionItemsModel.au3"
+#include "CollectionItemsDb.au3"
 #include "ValeursModel.au3"
 #include "ValeursDb.au3"
 #include "HatsModel.au3"
@@ -1777,6 +1779,9 @@ Func Game_Init()
     EndIf
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
+    EndIf
+    If Not CollectionItems_LoadDefinitions() Then
+        Game_FatalStartupError("Aucun objet de collection n'a ete charge depuis la base.")
     EndIf
     Valeurs_LoadDefinitions()
     ; Table de progression prechargee comme les autres modeles (issue #737) :

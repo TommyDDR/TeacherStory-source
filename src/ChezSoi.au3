@@ -11,7 +11,6 @@
 Global Enum _
         $CHEZ_SOI_TAB_COMPETENCES = 0, _
         $CHEZ_SOI_TAB_COLLECTION
-Global Const $CHEZ_SOI_COLLECTION_TOTAL = 211
 ; Défilement supplémentaire autorisé sous le bas du contenu.
 Global Const $CHEZ_SOI_EXTRA_BOTTOM_SCROLL = 100
 
@@ -895,7 +894,7 @@ Func ChezSoi_DrawTabs($hGfx, $iX, $iY, $iW)
 
     Local $aLabels[2]
     $aLabels[$CHEZ_SOI_TAB_COMPETENCES] = "Compétences " & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
-    $aLabels[$CHEZ_SOI_TAB_COLLECTION] = "Objets de collection " & ChezSoi_GetCollectionOwned() & "/" & $CHEZ_SOI_COLLECTION_TOTAL
+    $aLabels[$CHEZ_SOI_TAB_COLLECTION] = "Objets de collection " & ChezSoi_GetCollectionOwned() & "/" & CollectionItems_GetCount()
 
     For $i = 0 To 1
         Local $iTabX = $iX + ($i * ($iTabW + $iGap))
