@@ -598,19 +598,10 @@ Func Render_DrawWalkingStudent($iIndex)
         EndIf
         Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
 
-        Local $iHeadMirrorX = 0
         If $g_bStudentArrivalHeadLookRight Then
-            ; Miroir autour du centre de la tete (12 px de large, dessinee en $iScrX-1).
-            Local $iHeadCenterX = ($iScrX - 1) + Int(Render_ScaledSize(12) / 2)
-            $iHeadMirrorX = $iHeadCenterX * 2
-            _GDIPlus_GraphicsTranslateTransform($hGraphics, $iHeadMirrorX, 0)
-            _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
-        EndIf
-        Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
-        If $g_bStudentArrivalHeadLookRight Then
-            ; Defait le miroir par son inverse exact (cf. flip de marche, #703).
-            _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
-            _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iHeadMirrorX, 0)
+            Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        Else
+            Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
         EndIf
 
         $g_fStudentWalkDrawAlpha = 1.0

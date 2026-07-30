@@ -136,6 +136,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeUpperHeight[0]
     ReDim $g_aStudentCompositeMouth[0]
     ReDim $g_aStudentCompositeArms[0]
+    ReDim $g_aStudentCompositeHeadTurned[0]
     ; Versions par eleve remises a zero avec les composites (issue #737) : le
     ; bump global ci-dessus suffit a salir les composites de table, les compteurs
     ; individuels repartent donc de zero pour la nouvelle cohorte.
@@ -229,6 +230,7 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentCompositeUpperHeight[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeMouth[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeArms[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeHeadTurned[UBound($g_aStudents)]
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentSelectableGlowBitmap[UBound($g_aStudents)]
@@ -247,6 +249,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
         $g_aStudentCompositeMouth[$i] = Student_GetCurrentMouthId($i)
         $g_aStudentCompositeArms[$i] = Student_GetCurrentArmsIndex($i)
+        $g_aStudentCompositeHeadTurned[$i] = Student_IsHeadTurned($i)
     Next
 
     If UBound($g_aStudentGlowBitmap) > 0 And $g_aStudentGlowBitmap[0] <> 0 Then
@@ -478,7 +481,12 @@ EndFunc
 ; $iArmsIndex = -1 : pose deduite de l'etat de l'eleve (Student_GetCurrentArmsIndex).
 Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = -1)
     Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex)
-    Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    ; Tour de tete (US #741) : cuit dans le composite, bras et corps inchanges.
+    If Student_IsHeadTurned($iIndex) Then
+        Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    Else
+        Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    EndIf
 EndFunc
 
 ; Bras seuls du haut du sprite (issue #707) : scindes du groupe tete pour que
@@ -520,14 +528,30 @@ Func Student_GetCurrentArmsIndex($iIndex)
 EndFunc
 
 ; Groupe tete (tete, yeux, bouche, cheveux) du haut du sprite (issue #707).
-; Dessine tel quel pour le cache ; l'arrivee en classe le redessine sous un
-; miroir horizontal pour faire tourner la tete (cf. Render_DrawStandingStudent).
+; Dessine tel quel dans l'orientation par defaut ; tete tournee, il passe par
+; Student_DrawUpperHeadGroupMirroredToGraphics ci-dessous.
 Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX - 1, $iDstY)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1) - 1, $iDstY + Render_ScaledOffset(2))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, Student_GetCurrentMouthId($iIndex) * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2) - 1, $iDstY + Render_ScaledOffset(7))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset(-4) - 1, $iDstY + Render_ScaledOffset(-6))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX, $iDstY)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, Student_GetCurrentMouthId($iIndex) * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
+EndFunc
+
+; Meme groupe tete, dessine sous un miroir horizontal autour de son propre centre
+; (12 px de large, dessine en $iDstX) : la tete tourne, le corps ne bouge pas.
+; Deux appelants : l'attente debout a l'arrivee, tous regards en meme temps
+; (issue #707), et le tour de tete individuel d'un eleve assis (US #741).
+; Le miroir est defait par son inverse exact (et non ResetTransform) pour ne pas
+; ecraser un transform exterieur comme le shake de scene (#703).
+Func Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    Local $iHeadCenterX = $iDstX + Int(Render_ScaledSize(12) / 2)
+    Local $iMirrorX = $iHeadCenterX * 2
+    _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorX, 0)
+    _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+    Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+    _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorX, 0)
 EndFunc
 
 ; Colonne de bouche a dessiner pour un eleve (US #729) : une expression liee a
@@ -557,6 +581,10 @@ EndFunc
 ; de bras les perime -> ils sont refaits dans ce seul cas (US #733). Rare (un
 ; franchissement de seuil d'ennui, une assise / une levee), donc pas un cout par
 ; frame malgre la convolution.
+; Un tour de tete (US #741) n'est PAS traite comme un changement de silhouette :
+; le miroir de 12 px ne deplace que quelques pixels de cheveux dans un contour
+; deja floute, et les tours de tete sont bien plus frequents qu'un changement de
+; pose -- refaire les 3 convolutions a chaque fois couterait plus que le gain.
 Func Student_EnsureCompositeUpper($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentCompositeUpper) Then
         Return
@@ -564,8 +592,10 @@ Func Student_EnsureCompositeUpper($iIndex)
 
     Local $iMouthId = Student_GetCurrentMouthId($iIndex)
     Local $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
+    Local $bHeadTurned = Student_IsHeadTurned($iIndex)
     If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
-            And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex Then
+            And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex _
+            And $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned Then
         Return
     EndIf
     Local $bArmsChanged = ($g_aStudentCompositeUpper[$iIndex] = 0 Or $g_aStudentCompositeArms[$iIndex] <> $iArmsIndex)
@@ -583,6 +613,7 @@ Func Student_EnsureCompositeUpper($iIndex)
     $g_aStudentCompositeUpperHeight[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
     $g_aStudentCompositeMouth[$iIndex] = $iMouthId
     $g_aStudentCompositeArms[$iIndex] = $iArmsIndex
+    $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned
 
     ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
     ; perimes, on les recuit sur la nouvelle pose (cf. en-tete).

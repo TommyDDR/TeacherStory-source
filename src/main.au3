@@ -1159,6 +1159,10 @@ Global $g_aStudentCompositeUpperHeight[0]
 ; Cf. Student_EnsureCompositeUpper.
 Global $g_aStudentCompositeMouth[0]
 Global $g_aStudentCompositeArms[0]
+; Tour de tete cuit dans le composite haut (US #741) : meme principe que la
+; bouche et les bras ci-dessus, le miroir du groupe tete est baked dans le
+; bitmap plutot que rejoue par frame. Cf. Student_EnsureCompositeUpper.
+Global $g_aStudentCompositeHeadTurned[0]
 Global $g_aStudentGlowBitmap[0]
 Global $g_aStudentActiveGlowBitmap[0]
 Global $g_aStudentSelectableGlowBitmap[0]
@@ -1196,6 +1200,13 @@ Global $g_aStudentGradeFloats[0][5]
 ; il gagne de la note (cours ou correction des copies) : ms restantes par eleve,
 ; indexe comme $g_aStudents. 1 s plein puis fondu de 500 ms vers transparent.
 Global $g_aStudentGradeFlashMs[0]
+; Tours de tete des eleves assis (US #741) : etat purement visuel et transitoire
+; (jamais sauvegarde), indexe comme $g_aStudents. Par eleve : tete tournee ou non,
+; ms restantes avant le prochain tirage, ms restantes de la tete tournee.
+; Cf. Student_UpdateHeadTurns.
+Global $g_aStudentHeadTurned[0]
+Global $g_aStudentHeadTurnNextRollMs[0]
+Global $g_aStudentHeadTurnEndMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 ; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, bonusTwinoide].
 ; La cible est appliquee immediatement, les autres eleves sont enfiles dans l'ordre
@@ -4758,6 +4769,7 @@ Func Game_Update()
         RaiseHand_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
+        Student_UpdateHeadTurns()
         Student_UpdateLossIcons()
         Student_UpdatePopIcons()
         Student_UpdateGradeFloats()

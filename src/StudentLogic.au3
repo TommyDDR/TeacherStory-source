@@ -85,6 +85,9 @@ Func Student_ResetForNewCourse()
     ReDim $g_aStudentPopIcons[0][10]
     ReDim $g_aStudentGradeFloats[0][5]
     ReDim $g_aStudentGradeFlashMs[0]
+    ; Tours de tete (US #741) : etat visuel de la classe qui s'en va, personne ne
+    ; doit demarrer le cours suivant avec la tete tournee.
+    Student_ResetHeadTurns()
     ; File d'attaque sequencee (#609) : les entrees residuelles visent l'ancienne
     ; classe -> on les jette (sans appliquer) au demarrage d'un nouveau cours.
     Skills_ClearPendingSequencedAttacks()
@@ -154,6 +157,109 @@ Func Student_GetGradeFlashAlpha($iStudent)
         Return 255
     EndIf
     Return Int(255 * ($fRemaining / $STUDENT_GRADE_FLASH_FADE_MS))
+EndFunc
+
+; Tours de tete des eleves assis (US #741) : toutes les 10 s chaque eleve a 5 %
+; de chance de tourner la tete, qu'il soit en forme ou vaincu, et la remet droite
+; entre 1 et 3 s plus tard. Micro-mouvement de vie : aucun impact gameplay, rien
+; n'est sauvegarde. Le rendu ne fait pivoter que le groupe tete (tete, yeux,
+; bouche, cheveux), comme le regard des eleves debout au passage du scooter
+; (issue #707) ; cf. Student_DrawUpperHeadGroupMirroredToGraphics.
+Global Const $STUDENT_HEAD_TURN_ROLL_PERIOD_MS = 10000
+Global Const $STUDENT_HEAD_TURN_CHANCE_PERCENT = 5
+Global Const $STUDENT_HEAD_TURN_MIN_MS = 1000
+Global Const $STUDENT_HEAD_TURN_MAX_MS = 3000
+
+Func Student_ResetHeadTurns()
+    ReDim $g_aStudentHeadTurned[0]
+    ReDim $g_aStudentHeadTurnNextRollMs[0]
+    ReDim $g_aStudentHeadTurnEndMs[0]
+EndFunc
+
+Func Student_IsHeadTurned($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudentHeadTurned) Then
+        Return False
+    EndIf
+    Return $g_aStudentHeadTurned[$iStudent]
+EndFunc
+
+; Le composite haut de l'eleve porte le tour de tete : le changement de valeur
+; est vu par Student_EnsureCompositeUpper, qui recuit le bitmap et perime le
+; composite de sa table (deux reconstructions par tour de tete, aucun cout par
+; frame). Rien a bumper ici.
+Func Student_SetHeadTurned($iStudent, $bTurned)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudentHeadTurned) Then
+        Return
+    EndIf
+    $g_aStudentHeadTurned[$iStudent] = $bTurned
+EndFunc
+
+; Tirages et horloges par eleve : chaque eleve tourne la tete de son cote, aucun
+; mouvement de groupe. Le premier tirage est reparti au hasard dans la periode
+; pour que les 24 eleves ne testent pas leur chance a la meme frame.
+Func Student_EnsureHeadTurnArrays()
+    Local $iCount = UBound($g_aStudents)
+    If UBound($g_aStudentHeadTurned) = $iCount Then
+        Return
+    EndIf
+
+    Student_ResetHeadTurns()
+    If $iCount = 0 Then
+        Return
+    EndIf
+    ReDim $g_aStudentHeadTurned[$iCount]
+    ReDim $g_aStudentHeadTurnNextRollMs[$iCount]
+    ReDim $g_aStudentHeadTurnEndMs[$iCount]
+    For $i = 0 To $iCount - 1
+        $g_aStudentHeadTurned[$i] = False
+        $g_aStudentHeadTurnNextRollMs[$i] = Random(0, $STUDENT_HEAD_TURN_ROLL_PERIOD_MS, 1)
+        $g_aStudentHeadTurnEndMs[$i] = 0
+    Next
+EndFunc
+
+Func Student_UpdateHeadTurns()
+    Student_EnsureHeadTurnArrays()
+    Local $iCount = UBound($g_aStudentHeadTurned)
+    If $iCount = 0 Then
+        Return
+    EndIf
+
+    Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
+    If $fDeltaMs <= 0 Then
+        Return
+    EndIf
+
+    For $i = 0 To $iCount - 1
+        ; Debout, en marche, exclu ou aux toilettes : le tour de tete ne vaut qu'a
+        ; sa table. L'attente debout a son propre regard, pilote en groupe par la
+        ; cinematique d'arrivee (issue #707).
+        If Not $g_aStudents[$i][$STUDENT_SEATED] Then
+            Student_SetHeadTurned($i, False)
+            ContinueLoop
+        EndIf
+
+        If $g_aStudentHeadTurned[$i] Then
+            $g_aStudentHeadTurnEndMs[$i] -= $fDeltaMs
+            If $g_aStudentHeadTurnEndMs[$i] <= 0 Then
+                Student_SetHeadTurned($i, False)
+                ; Tete remise droite : la periode complete repart avant le
+                ; prochain tirage (pas deux tours de tete qui s'enchainent).
+                $g_aStudentHeadTurnNextRollMs[$i] = $STUDENT_HEAD_TURN_ROLL_PERIOD_MS
+            EndIf
+            ContinueLoop
+        EndIf
+
+        $g_aStudentHeadTurnNextRollMs[$i] -= $fDeltaMs
+        If $g_aStudentHeadTurnNextRollMs[$i] > 0 Then
+            ContinueLoop
+        EndIf
+        $g_aStudentHeadTurnNextRollMs[$i] = $STUDENT_HEAD_TURN_ROLL_PERIOD_MS
+        If Random(1, 100, 1) > $STUDENT_HEAD_TURN_CHANCE_PERCENT Then
+            ContinueLoop
+        EndIf
+        $g_aStudentHeadTurnEndMs[$i] = Random($STUDENT_HEAD_TURN_MIN_MS, $STUDENT_HEAD_TURN_MAX_MS, 1)
+        Student_SetHeadTurned($i, True)
+    Next
 EndFunc
 
 ; Texte flottant "Note : +X" au-dessus de la tete de l'eleve : monte puis se stabilise et s'estompe.
