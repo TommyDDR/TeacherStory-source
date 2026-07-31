@@ -461,6 +461,6 @@ Func StudentAttacks_DrawPopupOverlay($hGraphics)
     Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
     Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "student_attack")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sAttackPopupName, 0xFF871A00, True, 0xFFFFFFFF, False, 0xFFFFFFFF, 8, $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sAttackPopupName, 0xFF871A00, True, 0xFFFFFFFF, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
     PopupAnim_EndLayer($hGraphics, "student_attack", False)
 EndFunc

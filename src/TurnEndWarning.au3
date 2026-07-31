@@ -64,6 +64,6 @@ Func TurnEndWarning_DrawOverlay($hGraphics)
     Local $iAnchorX = Render_HudScaled(302.5)
     Local $iAnchorY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(30)
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "turn_end_warning")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, false, 0xFFFFFFFF, 8, 0, 150)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, false, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 150)
     PopupAnim_EndLayer($hGraphics, "turn_end_warning", False)
 EndFunc

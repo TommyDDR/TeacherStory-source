@@ -11,6 +11,11 @@
 Global Const $POPUP_POINTER_H = 7
 Global Const $POPUP_POINTER_W = $POPUP_POINTER_H * 2
 Global Const $POPUP_MARGIN = 6
+; $POPUP_CONTENT_PADDING (marge interne partagee) est declare dans l'en-tete de
+; main.au3 : il est consomme par des modules inclus avant celui-ci.
+; Largeur minimale d'une popup : en dessous, le triangle d'ancrage (largeur
+; $POPUP_POINTER_W, borne a 10 px des bords par la chrome) ne tient plus.
+Global Const $POPUP_MIN_WIDTH = $POPUP_POINTER_H * 3
 
 ; Cote du pointeur de la chrome de popup :
 ;   VERTICAL = comportement historique (au-dessus / en dessous de l'ancre) ;
@@ -24,7 +29,7 @@ Global Const $POPUP_POINTER_RIGHT = 2
 ; s'enroule, sans icone ni ligne d'en-tete. Reutilise la chrome partagee des
 ; autres popups. Un titre vide masque la ligne de titre (corps seul).
 Func Render_DrawTitleBodyPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sTitle, $sBody)
-    Local $iPadding = 8
+    Local $iPadding = $POPUP_CONTENT_PADDING
     Local $iTitleH = 16
     Local $iTitleBodyGap = 4
     Local $iBodyTextSize = $FONT_SMALL
@@ -45,6 +50,10 @@ Func Render_DrawTitleBodyPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sTit
     EndIf
     If $iTextWidth < 24 Then $iTextWidth = 24
     Local $iPopupWidth = $iTextWidth + ($iPadding * 2)
+    If $iPopupWidth < $POPUP_MIN_WIDTH Then
+        $iPopupWidth = $POPUP_MIN_WIDTH
+        $iTextWidth = $iPopupWidth - ($iPadding * 2)
+    EndIf
     Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBody, $iBodyTextSize, $iTextWidth)
     If $iBodyHeight < 16 Then $iBodyHeight = 16
 
@@ -140,7 +149,7 @@ EndFunc
 
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)
     Local $iPopupWidth = 278
-    Local $iPadding = 7
+    Local $iPadding = $POPUP_CONTENT_PADDING
     Local $iIconBoxSize = 38
     Local $iHeaderH = 18
     Local $iAccentH = 18
@@ -639,7 +648,7 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
     Return $aOut
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = 8, $iBelowExtraOffsetY = 0, $iMaxWidth = 220)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees,
@@ -689,6 +698,9 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
     Next
 
     Local $iPopupWidth = $iMaxVisualW + ($iPadding * 2)
+    ; Plancher de largeur : sous $POPUP_MIN_WIDTH le triangle d'ancrage deborde.
+    ; Le texte reste centre dans la largeur elargie via $iContentWidth plus bas.
+    If $iPopupWidth < $POPUP_MIN_WIDTH Then $iPopupWidth = $POPUP_MIN_WIDTH
     Local $iPopupHeight = ($iNumLines * $iLineH) + ($iPadding * 2)
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0

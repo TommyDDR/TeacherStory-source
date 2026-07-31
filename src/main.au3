@@ -48,6 +48,10 @@ Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond d
 Global Const $COLOR_POPUP_BG = 0xFF1F2129          ; fond de popup
 Global Const $COLOR_POPUP_BORDER = 0xFF535463      ; bordure de popup
 Global Const $COLOR_POPUP_WARNING_BG = 0xFF5B2632  ; fond de popup d'alerte (fin de cours)
+; Marge interne partagee par toutes les popups (haut / bas / gauche / droite) :
+; largeur, hauteur et choix de l'ancre (au-dessus / en dessous) en decoulent, donc
+; changer cette seule valeur resserre ou aere toutes les popups d'un coup.
+Global Const $POPUP_CONTENT_PADDING = 4
 Global Const $COLOR_LATE_NOTE_SCRIM = 0x50000000     ; voile sombre derriere le billet de retard (issue #711)
 Global Const $COLOR_LATE_NOTE_TEXT = 0xFF2B2016       ; texte manuscrit du billet de retard (issue #711)
 Global Const $COLOR_ERROR_OVERLAY_BG = 0x40000000    ; fond assombri de l'overlay d'erreur (issue #644)

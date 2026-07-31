@@ -653,7 +653,7 @@ EndFunc
 Func ChezSoi_RenderSkillPopupContent($hGfx, $iAnchorX, $iAnchorY, $sName, $sDesc)
     Local $sContent = "[0xFFC400]" & $sName & @LF & "[0xFFFFFF]" & $sDesc
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sContent, _
-            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, 8, 0, 200)
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 200)
 EndFunc
 
 ; (Re)cree le bitmap overlay du cache popup si besoin (taille changee ou absent).
