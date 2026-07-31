@@ -400,7 +400,7 @@ Func RaiseHand_HandleClick($iMouseX, $iMouseY)
     If $iMouseX < $iX Or $iMouseX >= $iX + $iW Or $iMouseY < $iY Or $iMouseY >= $iY + $iH Then Return False
 
     Local $iStudent = $g_iRaiseHandStudent
-    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; La bulle part en fondu pendant que James se met en marche.
     $g_bRaiseHandHovered = False
     $g_fRaiseHandFadeMs = $RAISE_HAND_FADE_OUT_MS
@@ -563,7 +563,7 @@ Func RaiseHand_CbOpenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     If UBound($g_aRaiseHandChoices) = 0 Then Return
     $g_bRaiseHandChoiceOpen = True
-    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
 Func RaiseHand_IsChoiceDone()
@@ -843,7 +843,7 @@ Func RaiseHand_HandleChoiceClick($iMouseX, $iMouseY)
     $g_iRaiseHandChosenRow = $iRow
     $g_bRaiseHandChoiceOpen = False
     $g_iRaiseHandChoiceHover = -1
-    Sound_PlaySfx("assets/sounds/sfx/85__SFX_grabItem.wav")
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     Return True
 EndFunc
 
