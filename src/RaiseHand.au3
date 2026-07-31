@@ -183,6 +183,20 @@ Func RaiseHand_TryStart($iStudent)
     Return True
 EndFunc
 
+; James a agi ailleurs (skill joue) au lieu de repondre : la demande de prise de
+; parole tombe. On reutilise le fondu de sortie du clic (la bulle s'efface, le
+; survol / clic sont deja neutralises pendant le fondu et $g_iRaiseHandStudent
+; repasse a -1 a la fin dans RaiseHand_UpdatePendingBubble), ce qui libere aussi
+; la garde d'unicite pour une prochaine main levee.
+Func RaiseHand_CancelPendingRequest()
+    ; Echange en cours : c'est la reponse a la demande, rien a annuler.
+    If $g_iRaiseHandStudent < 0 Or $g_bRaiseHandActive Then Return
+    If $g_fRaiseHandFadeMs > 0 Then Return
+
+    $g_bRaiseHandHovered = False
+    $g_fRaiseHandFadeMs = $RAISE_HAND_FADE_OUT_MS
+EndFunc
+
 ; Remise a zero de l'etat de SCENE (bulle, echange, retour en cours). La file
 ; des retours et les compteurs d'absence appartiennent au COURS : ils survivent
 ; a un aller-retour salle des profs / classe et ne sont vides que par
@@ -474,9 +488,13 @@ Func RaiseHand_StartExchange($iStudent)
     Hud_ClearSelection()
 
     Local $bFlip = SkillCast_ShouldFlipTowardStudent($iStudent)
-    Local $aSteps[12][$TCS_COLS] = [ _
+    ; Le step TCS_ANIM est indispensable : sans lui James garderait l'animation
+    ; dans laquelle il etait avant le clic. Il tient la pose STAND_BACK pendant
+    ; tout l'echange. Sa col 5 reecrit le flip : on y repasse celui du TCS_FACE.
+    Local $aSteps[13][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, $bFlip, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbTeacherWhat", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsTeacherSayDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbStudentRequest", 0, 0, 0, 0, 0, 0], _

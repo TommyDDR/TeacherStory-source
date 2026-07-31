@@ -3081,6 +3081,11 @@ Func Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
         Return False
     EndIf
 
+    ; Entonnoir commun de tous les skills joues (simple, paire, paire-table,
+    ; SkillCast, exclusion) : un eleve qui levait la main perd sa demande, le
+    ; prof ayant fait autre chose (US #751).
+    RaiseHand_CancelPendingRequest()
+
     If Skills_DebugCanUseRandomHandSkill($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID]) Then
         Hud_ClearSelection()
         Return True
