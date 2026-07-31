@@ -2300,8 +2300,11 @@ Func Skills_GetSequencedSortKey($iStudent, $bByRow)
 EndFunc
 
 ; Reordonne les cibles : l'eleve cible d'abord, puis les autres dans l'ordre
-; geometrique du type de cible (colonne = 1er->dernier rang ; table/rangee =
-; gauche->droite). La cible n'est pas rejouee dans le balayage geometrique.
+; geometrique du type de cible (table/rangee = gauche->droite). La cible n'est pas
+; rejouee dans le balayage geometrique.
+; Cible colonne (US #750) : la selection porte sur la colonne, pas sur un eleve —
+; l'ordre est donc purement geometrique (1er rang -> dernier), sans ancre
+; prioritaire.
 Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
     Local $iCount = UBound($aTargets)
     If $iCount <= 1 Then
@@ -2309,6 +2312,9 @@ Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
     EndIf
 
     Local $bByRow = Skills_IsColumnTargetRequired($iSkillId)
+    If $bByRow Then
+        $iAnchorStudent = -1
+    EndIf
 
     ; On extrait tout sauf la cible (si elle est encore presente apres filtrage).
     Local $bAnchorPresent = False

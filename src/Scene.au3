@@ -1723,6 +1723,13 @@ Func Scene_HandleStudentItemClick($iStudent)
         Return False
     EndIf
 
+    ; Skill a cible colonne (US #750) : la cible est la COLONNE, jamais un eleve.
+    ; Le clic est traite en amont par Scene_HandleColumnSelectionClick ; on coupe
+    ; ici pour qu'aucun chemin ne puisse selectionner un eleve dans ce mode.
+    If Hud_IsColumnActionSelected() Then
+        Return False
+    EndIf
+
     If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
         Return Skills_UseSelectedHudSkillOnStudent($iStudent)
     EndIf
@@ -1748,6 +1755,12 @@ Func Scene_HandleStudentItemClick($iStudent)
 EndFunc
 
 Func Scene_IsStudentSelectionMode()
+    ; Cible colonne (US #750) : seule la grille de colonnes est affichee, l'eleve
+    ; n'est plus une cible cliquable -> ni glow "selectionnable" ni glow de survol.
+    If Hud_IsColumnActionSelected() Then
+        Return False
+    EndIf
+
     If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
         Return True
     EndIf
@@ -1815,14 +1828,75 @@ Func Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
+; Vrai si la colonne contient au moins un eleve CIBLABLE (US #750). Meme predicat
+; que Skills_GetColumnStudents : un eleve battu, exclu, en retard ou aux toilettes
+; garde sa colonne mais ne peut plus etre touche -> la colonne n'est ni affichee
+; ni survolable. Rendu (Render_DrawGridSelection) et hit-test
+; (Scene_GetHoveredSelectionColumn) partagent cette fonction, donc restent alignes.
 Func Scene_ColumnHasStudent($iCol)
     For $i = 0 To UBound($g_aStudents) - 1
-        If $g_aStudents[$i][$STUDENT_COL] = $iCol Then
+        If Int($g_aStudents[$i][$STUDENT_COL]) <> Int($iCol) Then
+            ContinueLoop
+        EndIf
+        If State_IsStudentActive($i) Then
             Return True
         EndIf
     Next
 
     Return False
+EndFunc
+
+; Ancre d'un skill colonne (US #750) : premier eleve ciblable de la colonne, du
+; 1er rang vers le dernier. La colonne est resolue geometriquement, jamais depuis
+; l'eleve clique -> l'attaque part toujours du 1er rang.
+Func Scene_GetColumnAnchorStudent($iCol)
+    Local $iBestStudent = -1
+    Local $iBestRow = 0
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_COL]) <> Int($iCol) Then
+            ContinueLoop
+        EndIf
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+
+        Local $iRow = Int($g_aStudents[$i][$STUDENT_ROW])
+        If $iBestStudent < 0 Or $iRow < $iBestRow Then
+            $iBestStudent = $i
+            $iBestRow = $iRow
+            ; Premier rang atteint : aucun eleve ne peut etre plus en avant.
+            If $iBestRow <= 0 Then
+                ExitLoop
+            EndIf
+        EndIf
+    Next
+
+    Return $iBestStudent
+EndFunc
+
+; Clic en mode "cible colonne" (US #750) : la colonne survolee est resolue depuis
+; la grille (case vide comprise), puis le skill part sur l'ancre = 1er rang.
+Func Scene_HandleColumnSelectionClick()
+    If Not Hud_IsColumnActionSelected() Then
+        Return False
+    EndIf
+
+    Local $iCol = Scene_GetHoveredSelectionColumn(True)
+    If $iCol < 0 Then
+        Return False
+    EndIf
+
+    Local $iAnchorStudent = Scene_GetColumnAnchorStudent($iCol)
+    If $iAnchorStudent < 0 Then
+        Return False
+    EndIf
+
+    If $g_iHudSelectedType = $HUD_SLOT_ACTION Then
+        Return Skills_UseSelectedHudActionSkillOnStudent($iAnchorStudent)
+    EndIf
+
+    Return Skills_UseSelectedHudSkillOnStudent($iAnchorStudent)
 EndFunc
 
 Func Scene_GetHoveredSelectionColumn($bAllowEmptyGridCell)

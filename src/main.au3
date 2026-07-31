@@ -4774,6 +4774,11 @@ Func Input_HandleMouse()
                     ; Ramassage de l'objet lance (US #745) : consomme l'action du
                     ; tour, comme un skill.
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                ElseIf Scene_HandleColumnSelectionClick() Then
+                    ; Skill a cible colonne (US #750) : traite AVANT le clic eleve,
+                    ; pour qu'un clic sur une case vide comme sur un eleve de la
+                    ; colonne selectionne la colonne entiere.
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
