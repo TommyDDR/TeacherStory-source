@@ -78,6 +78,9 @@ Func Student_ResetForNewCourse()
     ; Absence « toilettes » (US #735) : idem, personne ne reste dehors au
     ; changement de cours.
     RaiseHand_ResetForNewCourse()
+    ; Objet lance (US #745) : rien ne traine au sol au debut d'un cours, et le
+    ; lancer unique du cours redevient disponible.
+    ClassroomObject_ResetForNewCourse()
 
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]

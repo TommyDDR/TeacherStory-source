@@ -32,3 +32,38 @@ Func CollectionItemsDb_LoadDefinitions(ByRef $aRows)
     _SQLite_QueryFinalize($hQuery)
     Return ($iCount > 0)
 EndFunc
+
+; Objets deja debloques par le joueur (US #745) : lecture de la table de
+; progression `collection_items_unlocked`. Remplit $aIds (ids d'objets).
+Func CollectionItemsDb_LoadUnlocked(ByRef $aIds)
+    ReDim $aIds[0]
+
+    If $g_hSaveDb = 0 Then
+        Return False
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT item_id FROM collection_items_unlocked ORDER BY item_id", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $aIds[$iCount + 1]
+        $aIds[$iCount] = Int(Number($aRow[0]))
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+    Return True
+EndFunc
+
+; Marque un objet comme debloque (idempotent : INSERT OR IGNORE sur la cle).
+Func CollectionItemsDb_InsertUnlocked($iItemId)
+    If $g_hSaveDb = 0 Then
+        Return False
+    EndIf
+    Return (_SQLite_Exec($g_hSaveDb, "INSERT OR IGNORE INTO collection_items_unlocked (item_id) VALUES (" & Int($iItemId) & ")") = $SQLITE_OK)
+EndFunc

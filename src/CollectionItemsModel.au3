@@ -23,11 +23,20 @@ Global Const $COLLECTION_ITEM_RARITY_MAX = 5
 Global Const $COLLECTION_ITEM_EVENT_NONE = ""
 Global Const $COLLECTION_ITEM_EVENT_XMAS = "xmas"
 
+; Poids de tirage d'une rarete au ramassage d'un objet en classe (US #745),
+; indices 0..$COLLECTION_ITEM_RARITY_MAX, exprimes en pourcents (total 100).
+Global Const $COLLECTION_ITEM_RARITY_WEIGHT_TOTAL = 100
+Global $g_aCollectionItemRarityWeights[$COLLECTION_ITEM_RARITY_MAX + 1] = [50, 25, 13, 7, 4, 1]
+
 Global $g_aCollectionItemDefs[0][$COLLECTION_ITEM_DEF_MAX]
 ; Index id -> ligne de $g_aCollectionItemDefs (-1 si id inconnu).
 Global $g_aCollectionItemIdToIndex[0]
 ; Index code -> ligne de $g_aCollectionItemDefs. Map : les cles sont des chaines.
 Global $g_mCollectionItemCodeToIndex[]
+; Objets debloques par le joueur (US #745), miroir memoire de la table
+; `collection_items_unlocked`. Cle = id d'objet en chaine (cf. regle des cles de
+; Map AutoIt), valeur = True.
+Global $g_mCollectionItemUnlocked[]
 
 Func CollectionItems_LoadDefinitions()
     ReDim $g_aCollectionItemDefs[0][$COLLECTION_ITEM_DEF_MAX]
@@ -126,4 +135,99 @@ EndFunc
 
 Func CollectionItems_GetEventById($iItemId)
     Return String(CollectionItems_GetValueById($iItemId, $COLLECTION_ITEM_DEF_EVENT, $COLLECTION_ITEM_EVENT_NONE))
+EndFunc
+
+; --- Collection du joueur (US #745) -----------------------------------------
+
+; Charge la liste des objets deja debloques. Une collection vide est un etat
+; normal (nouvelle partie) : pas d'echec.
+Func CollectionItems_LoadUnlocked()
+    Local $mEmpty[]
+    $g_mCollectionItemUnlocked = $mEmpty
+
+    Local $aIds[0]
+    If Not CollectionItemsDb_LoadUnlocked($aIds) Then
+        Return False
+    EndIf
+
+    For $i = 0 To UBound($aIds) - 1
+        $g_mCollectionItemUnlocked[String(Int($aIds[$i]))] = True
+    Next
+    Return True
+EndFunc
+
+Func CollectionItems_IsUnlocked($iItemId)
+    Return MapExists($g_mCollectionItemUnlocked, String(Int($iItemId)))
+EndFunc
+
+; Debloque l'objet et le persiste immediatement (le deblocage ne doit pas
+; dependre d'une sauvegarde ulterieure).
+Func CollectionItems_Unlock($iItemId)
+    $iItemId = Int($iItemId)
+    If CollectionItems_GetIndexById($iItemId) < 0 Then
+        Return False
+    EndIf
+    If CollectionItems_IsUnlocked($iItemId) Then
+        Return False
+    EndIf
+
+    $g_mCollectionItemUnlocked[String($iItemId)] = True
+    CollectionItemsDb_InsertUnlocked($iItemId)
+    Return True
+EndFunc
+
+; Tire une rarete selon les poids du catalogue (50/25/13/7/4/1 %).
+Func CollectionItems_RollRarity()
+    Local $iRoll = Random(1, $COLLECTION_ITEM_RARITY_WEIGHT_TOTAL, 1)
+    Local $iCumul = 0
+    For $iRarity = 0 To UBound($g_aCollectionItemRarityWeights) - 1
+        $iCumul += Int($g_aCollectionItemRarityWeights[$iRarity])
+        If $iRoll <= $iCumul Then
+            Return $iRarity
+        EndIf
+    Next
+    Return 0
+EndFunc
+
+; Id d'un objet au hasard dans la rarete demandee, -1 si aucun ne convient.
+; $bLockedOnly : ne retenir que les objets pas encore debloques.
+; Les objets saisonniers (event <> '') sont exclus du tirage en cours : ils sont
+; reserves a leur evenement.
+Func CollectionItems_PickRandomInRarity($iRarity, $bLockedOnly)
+    Local $aPool[0]
+    For $i = 0 To UBound($g_aCollectionItemDefs) - 1
+        If Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY]) <> Int($iRarity) Then ContinueLoop
+        If String($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_EVENT]) <> $COLLECTION_ITEM_EVENT_NONE Then ContinueLoop
+        Local $iItemId = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_ID])
+        If $bLockedOnly And CollectionItems_IsUnlocked($iItemId) Then ContinueLoop
+        ReDim $aPool[UBound($aPool) + 1]
+        $aPool[UBound($aPool) - 1] = $iItemId
+    Next
+    If UBound($aPool) = 0 Then
+        Return -1
+    EndIf
+    Return $aPool[Random(0, UBound($aPool) - 1, 1)]
+EndFunc
+
+; Objet obtenu en ramassant un objet lance en classe (US #745) : rarete tiree
+; aux poids, puis un objet non debloque de cette rarete. Si elle est epuisee, on
+; redescend de rarete en rarete ; en dernier recours (tout debloque), on renvoie
+; un objet quelconque de la rarete d'origine (doublon). -1 si le catalogue ne
+; fournit rien.
+Func CollectionItems_RollRewardItemId()
+    Local $iRarity = CollectionItems_RollRarity()
+
+    Local $iItemId = CollectionItems_PickRandomInRarity($iRarity, True)
+    If $iItemId >= 0 Then
+        Return $iItemId
+    EndIf
+
+    For $iLower = $iRarity - 1 To 0 Step -1
+        $iItemId = CollectionItems_PickRandomInRarity($iLower, True)
+        If $iItemId >= 0 Then
+            Return $iItemId
+        EndIf
+    Next
+
+    Return CollectionItems_PickRandomInRarity($iRarity, False)
 EndFunc

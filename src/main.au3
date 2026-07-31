@@ -61,6 +61,12 @@ Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadre
 Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
 Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
 Global Const $TCS_SAY_TEXT_COLOR = 0xFF000000
+; Colonne 6 d'un step SAY : bulle MUETTE, indication destinee au joueur et non
+; replique de James (sa bouche ne s'anime pas).
+Global Const $TCS_SAY_SILENT = 1
+; Bulle de James annoncant l'objet de collection ramasse (US #745) : fond sombre
+; impose par l'US, donc texte clair.
+Global Const $COLOR_CLASS_OBJECT_SAY_BG = 0xFF3B305F
 ; Textes flottants de feedback gameplay (Teacher_ShowFloatingText).
 Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu clair)
 Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)
@@ -77,6 +83,9 @@ Global Const $HUD_SOURCE_HEIGHT = 79
 Global Const $HUD_LOGICAL_SCALE = Int($GAME_VIEW_WIDTH / $HUD_SOURCE_WIDTH)
 Global Const $CLASSROOM_LAYOUT_ROWS = 3
 Global Const $CLASSROOM_LAYOUT_COLS = 8
+; Ancre de l'eleve assis, relative au coin haut-gauche de sa table.
+Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_X = 11
+Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_Y = -12
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
@@ -153,6 +162,10 @@ Global Const $STUDENT_MOUTH_EFFRAYE = 8
 ; l'eleve (comme les cheveux / les yeux) et persistees en base (mouth_idle_id).
 Global Const $STUDENT_MOUTH_IDLE_FIRST = 9
 Global Const $STUDENT_MOUTH_IDLE_LAST = 19
+; Yeux des eleves (assets\images\students\yeux.png) : une seule ligne de 8x5,
+; l'index est tire a la creation de l'eleve. Les colonnes nommees ci-dessous
+; sont celles posees par le jeu sur un evenement (cf. Student_SetExpression).
+Global Const $STUDENT_EYES_ETONNE = 10
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -292,13 +305,14 @@ Global Enum _
         $PARTICLE_TYPE_BURST = 0, _
         $PARTICLE_TYPE_DRINK, _
         $PARTICLE_TYPE_SMOKE, _
-        $PARTICLE_TYPE_DWAYNE_SEAT
+        $PARTICLE_TYPE_DWAYNE_SEAT, _
+        $PARTICLE_TYPE_CLASS_OBJECT
 ; Particules decoratives de la place surveillee par Dwayne (issue #642) :
 ; emises en continu dans un disque de rayon $DWAYNE_SEAT_PARTICLE_RADIUS px monde
 ; centre sur chaque table du bloc cible, montee lente de RISE px monde, taille
 ; d'un pixel monde ($WORLD_RENDER_SCALE), disparition en fade out.
 Global Const $DWAYNE_SEAT_PARTICLE_COLOR_RGB = 0x99E2D1
-Global Const $DWAYNE_SEAT_PARTICLE_RADIUS = 8          ; px monde
+Global Const $DWAYNE_SEAT_PARTICLE_RADIUS = 8           ; px monde
 Global Const $DWAYNE_SEAT_PARTICLE_RISE_MIN = 3         ; px monde
 Global Const $DWAYNE_SEAT_PARTICLE_RISE_MAX = 5         ; px monde (5 max vers le haut)
 Global Const $DWAYNE_SEAT_PARTICLE_LIFE_MIN_MS = 1000
@@ -306,6 +320,90 @@ Global Const $DWAYNE_SEAT_PARTICLE_LIFE_MAX_MS = 2000
 Global Const $DWAYNE_SEAT_PARTICLE_FADE_IN_S = 0.2
 Global Const $DWAYNE_SEAT_PARTICLE_FADE_OUT_S = 0.6
 Global Const $DWAYNE_SEAT_PARTICLE_SPAWN_INTERVAL_MS = 90
+; --- Objet lance par un eleve (US #745) -------------------------------------
+; Feuille assets/images/anim_objects/objet.png : 9 sprites de 8x7 px. L'objet
+; vole en parabole depuis les bras du lanceur, puis reste au sol fige sur la
+; derniere frame en emettant des particules montantes.
+Global Const $CLASS_OBJECT_FRAME_WIDTH = 8
+Global Const $CLASS_OBJECT_FRAME_HEIGHT = 7
+Global Const $CLASS_OBJECT_FRAME_COUNT = 9
+Global Const $CLASS_OBJECT_FLIGHT_MS = 1250
+Global Const $CLASS_OBJECT_FLIGHT_ARC = 26          ; hauteur de la parabole, px monde
+Global Const $CLASS_OBJECT_FLIGHT_FRAME_MS = 120    ; cadence d'animation en vol
+; Point de depart : bras du lanceur, relatif a l'ancre de l'eleve (le composite
+; de l'eleve occupe ancre + $STUDENT_COMPOSITE_LEFT/_TOP, 23x27 px : les bras
+; tombent vers le milieu haut de cette boite).
+Global Const $CLASS_OBJECT_THROW_OFFSET_X = 7       ; px monde
+Global Const $CLASS_OBJECT_THROW_OFFSET_Y = 3       ; px monde
+; Point d'arrivee : centre de l'objet relatif au centre du composite de l'eleve
+; vise. Un jeu d'offsets par cote : indice 0 = couloir a GAUCHE de l'eleve
+; (cote -1), indice 1 = couloir a DROITE (cote +1).
+Global $g_aClassObjectLandOffsetX[2] = [-16, 12]
+Global $g_aClassObjectLandOffsetY[2] = [10, 24]
+; Profondeur de l'objet au sol, relative a l'ancre de la place visee (la table
+; de cette place est triee a ancre + 29). Meme indexation par cote que les
+; offsets ci-dessus : a GAUCHE l'objet passe DERRIERE la table de l'eleve, a
+; DROITE il passe devant.
+Global $g_aClassObjectDepthOffset[2] = [28, 30]
+; Teinte du sprite : la feuille est peinte en $CLASS_OBJECT_TINT_SOURCE_RGB
+; (bordure noire + fond transparent), remplace au tirage de l'objet par une
+; couleur de cette palette (une feuille teintee par couleur, mise en cache).
+Global Const $CLASS_OBJECT_TINT_SOURCE_RGB = 0x00FF00
+Global $g_aClassObjectTintColors[6] = [0xFFB374, 0xFFFF73, 0x95AEFF, 0xFF7D89, 0xD58DE4, 0x86FFB5]
+; Delai entre le clic et le depart de James.
+Global Const $CLASS_OBJECT_PICKUP_DELAY_MS = 500
+; Retour visuel du ramassage : JAMES clignote $CLASS_OBJECT_PICKUP_BLINK_COUNT
+; fois (halo $CLASS_OBJECT_PICKUP_GLOW_COLOR_RGB) une fois l'objet empoche.
+; L'objet au sol, lui, n'a qu'un glow de survol.
+Global Const $CLASS_OBJECT_PICKUP_BLINK_MS = 500
+Global Const $CLASS_OBJECT_PICKUP_BLINK_COUNT = 3
+Global Const $CLASS_OBJECT_PICKUP_GLOW_COLOR_RGB = 0xD4B823 ; halo de James au ramassage
+Global Const $CLASS_OBJECT_HOVER_GLOW_COLOR_RGB = 0x5AA8FF ; glow bleu de survol de l'objet
+Global Const $CLASS_OBJECT_GLOW_RADIUS = 1          ; epaisseur du glow, px monde
+; Cadence des animations RAMASSE / POCKET du ramassage (meme rythme que le
+; RAMASSE de la cinematique pyjama).
+Global Const $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS = 150
+; POCKET n'est jouee que sur ses 5 premieres frames (0..4) : la suite de la
+; feuille ne sert pas au ramassage d'un objet.
+Global Const $CLASS_OBJECT_POCKET_LAST_FRAME = 4
+; Conversion "ancre eleve" -> pieds de James pour reutiliser le squelette de
+; trajet des eleves. X : meme decalage que le node porte
+; ($STUDENT_EXIT_FEET_TO_ANCHOR_X, de signe oppose). Y : cale la PROFONDEUR de
+; James sur celle d'un marcheur au meme point de grille (marcheur = ancre + 28,
+; James = pieds + 4), sinon il clignoterait devant/derriere la table qu'il longe.
+Global Const $CLASS_OBJECT_JAMES_FEET_OFF_X = 7
+Global Const $CLASS_OBJECT_JAMES_FEET_OFF_Y = 24
+; Etapes de trajet de James pour le ramassage (argument du resolveur de chemin).
+Global Enum _
+        $CLASS_OBJECT_WALK_TO_OBJECT = 0, _
+        $CLASS_OBJECT_WALK_TO_FRONT
+; Annonce de l'objet obtenu (bulle bloquante) puis commentaire lance en
+; asynchrone pendant le retour de James au tableau.
+Global Const $CLASS_OBJECT_SAY_MS = 1000
+Global Const $CLASS_OBJECT_SAY_COMMENT_MS = 1000
+; Particules emises par l'objet au sol.
+Global Const $CLASS_OBJECT_PARTICLE_COLOR_RGB = 0xFFFFFF
+; Le coeur de la particule part opaque et s'eteint sur toute sa duree de vie.
+Global Const $CLASS_OBJECT_PARTICLE_ALPHA_START = 0xFF
+; Glow : couleur propre, etale sur $CLASS_OBJECT_PARTICLE_GLOW_RADIUS px monde
+; autour de la particule, en disques pleins concentriques dessines AVANT elle.
+; Chacun vaut une fraction de l'alpha COURANT de la particule (indice 0 = disque
+; de rayon 1, etc.) ; leurs recouvrements s'additionnent, le halo est donc plus
+; dense pres du coeur.
+Global Const $CLASS_OBJECT_PARTICLE_GLOW_COLOR_RGB = 0xFFFFB2
+Global Const $CLASS_OBJECT_PARTICLE_GLOW_RADIUS = 2
+Global $g_aClassObjectParticleGlowAlphaRatios[2] = [0.4, 0.2]
+; Pas de quantification des alphas au rendu : borne le nombre de couleurs
+; distinctes demandees au cache de brosses partagees (invisible a l'oeil).
+Global Const $CLASS_OBJECT_PARTICLE_ALPHA_STEP = 8
+Global Const $CLASS_OBJECT_PARTICLE_SPAWN_INTERVAL_MS = 50
+; Montee deux fois plus lente : meme distance parcourue, duree de vie doublee.
+Global Const $CLASS_OBJECT_PARTICLE_LIFE_MIN_MS = 1000
+Global Const $CLASS_OBJECT_PARTICLE_LIFE_MAX_MS = 1500
+Global Const $CLASS_OBJECT_PARTICLE_RISE_MIN = 10   ; px monde
+Global Const $CLASS_OBJECT_PARTICLE_RISE_MAX = 15   ; px monde
+Global Const $CLASS_OBJECT_PARTICLE_SPAWN_MARGIN_X = 0 ; debord horizontal du spawn
+Global Const $CLASS_OBJECT_PARTICLE_SPAWN_ABOVE_Y = 6 ; hauteur de la bande de spawn
 Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_RENDER_X = 78
@@ -477,6 +575,7 @@ Global $SCHOOL_PATH_NODE_JAMES_COULOIR = 0
 Global $SCHOOL_PATH_NODE_BONJOUR = 0
 Global $SCHOOL_PATH_NODE_FOREIN_ASSISTANT = 0
 Global $SCHOOL_PATH_NODE_STUDENT_LATE = 0
+Global $SCHOOL_PATH_NODE_FRONT_TABLES = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
@@ -767,6 +866,7 @@ Global Enum _
     $ASSET_HUD_ITEM_ACHAT, _
     $ASSET_ANIM_PILL, _
     $ASSET_ANIM_SPONGE, _
+    $ASSET_ANIM_CLASS_OBJECT, _
     $ASSET_HUD_ACTION_SWAP, _
     $ASSET_HUD_ACTION_CHOOSE_PET, _
     $ASSET_ICON_ITEM_0, _
@@ -1159,6 +1259,15 @@ Global $g_aStudentCompositeUpperHeight[0]
 ; Cf. Student_EnsureCompositeUpper.
 Global $g_aStudentCompositeMouth[0]
 Global $g_aStudentCompositeArms[0]
+; Yeux cuits dans le composite haut : fixes a la creation de l'eleve, sauf
+; surcharge d'expression ci-dessous.
+Global $g_aStudentCompositeEyes[0]
+; Expression imposee a un eleve par un evenement (US #745 : lancer / reception
+; d'un objet) : bouche, yeux et pose de bras, chacun a -1 quand l'eleve garde
+; celui deduit de son etat de jeu. Cf. Student_SetExpression.
+Global $g_aStudentExprMouth[0]
+Global $g_aStudentExprEyes[0]
+Global $g_aStudentExprArms[0]
 ; Tour de tete cuit dans le composite haut (US #741) : meme principe que la
 ; bouche et les bras ci-dessus, le miroir du groupe tete est baked dans le
 ; bitmap plutot que rejoue par frame. Cf. Student_EnsureCompositeUpper.
@@ -1683,6 +1792,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
 #include "SkillCast.au3"
+#include "StudentHeadTraits.au3"
 #include "ExclusionCutscene.au3"
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
@@ -1694,6 +1804,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CourseAssistantVisual.au3"
 #include "LateStudent.au3"
 #include "RaiseHand.au3"
+#include "ClassroomObject.au3"
 #include "CorridorProf.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
@@ -1783,6 +1894,9 @@ Func Game_Init()
     If Not CollectionItems_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet de collection n'a ete charge depuis la base.")
     EndIf
+    ; Collection du joueur (US #745) : une collection vide est normale en debut
+    ; de partie, l'echec de lecture n'est donc pas fatal.
+    CollectionItems_LoadUnlocked()
     Valeurs_LoadDefinitions()
     ; Table de progression prechargee comme les autres modeles (issue #737) :
     ; elle etait le dernier a interroger SQLite a la lecture, jusqu'a deux
@@ -1886,6 +2000,9 @@ Func Game_FinalizeLoadedState()
         Bus_ResetForCourse()
     EndIf
     Skills_EnsureTeacherState()
+    ; Salle active definitive : l'objet au sol est repositionne dessus, ou
+    ; abandonne si sa place n'existe pas dans cette salle.
+    ClassroomObject_FinalizeLoadedState()
 EndFunc
 
 Func Game_CreateWindow()
@@ -2617,6 +2734,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_ITEM_ACHAT] = Render_LoadImage("assets/images/usables/achat.png")
     $g_aAssets[$ASSET_ANIM_PILL] = Render_LoadImage("assets/images/anim_objects/pill.png")
     $g_aAssets[$ASSET_ANIM_SPONGE] = Render_LoadImage("assets/images/anim_objects/sponge.png")
+    $g_aAssets[$ASSET_ANIM_CLASS_OBJECT] = Render_LoadImage("assets/images/anim_objects/objet.png")
     $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/skills/special_actions/swap.png")
     $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/skills/special_actions/ChoosePet.png")
     $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
@@ -4603,8 +4721,12 @@ Func Input_HandleMouse()
         ; rafraichirait le survol qu'une frame sur 12.
         If $bMouseInGameView And Scene_IsSchool() Then
             RaiseHand_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            ; Objet au sol (US #745) : meme traitement hors gate, le glow de
+            ; survol doit suivre la camera meme curseur immobile.
+            ClassroomObject_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
         Else
             RaiseHand_UpdateHover(-1, -1)
+            ClassroomObject_UpdateHover(-1, -1)
         EndIf
 
         If $g_bSceneZoneDebugEnabled Then
@@ -4643,6 +4765,10 @@ Func Input_HandleMouse()
                     ; la classe, elle prime donc sur les cibles de la scene.
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                ElseIf ClassroomObject_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                    ; Ramassage de l'objet lance (US #745) : consomme l'action du
+                    ; tour, comme un skill.
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -4769,9 +4895,11 @@ Func Game_Update()
         Vieux_Update()
         StudentWalk_Update()
         ExclusionCutscene_Update()
+        HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()
         RaiseHand_Update()
+        ClassroomObject_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
         Student_UpdateHeadTurns()
@@ -5251,12 +5379,18 @@ Func Render_DrawScene()
         DecorFx_DrawAnimatedClassDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Objet en vol (US #745) : par-dessus la scene, sans tri de profondeur
+        ; (au sol il repasse par le tri, en acteur -6).
+        ClassroomObject_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         XpGainVfx_Draw()
         ExclusionCutscene_Draw()
+        HeadTraits_Draw()
         ForeignAssistant_DrawSummonVfx()
         Render_DrawTeacherHpChanges()
-        Render_DrawTeacherTapTexts()
+        ; Les textes "tap" de la classe sont dessines plus tard, dans
+        ; Render_DrawOverlays : ils doivent passer DEVANT la popup d'attaque
+        ; (« Oops! » du lanceur pendant « Passe un truc », US #745).
         Render_DrawStudentLossIcons()
         Render_DrawStudentPopIcons()
         Render_DrawStudentGradeFloats()
@@ -5507,6 +5641,9 @@ Func Render_DrawOverlays()
     EndIf
 
     StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Apres la popup d'attaque : l'onomatopee du lanceur doit rester lisible
+    ; par-dessus (US #745).
+    Render_DrawTeacherTapTexts()
     RaiseHand_DrawBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     TurnEndWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     LateStudent_DrawNoteOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -5524,6 +5661,10 @@ Func Render_Present()
 
     _WinAPI_StretchBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], _
             $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $SRCCOPY)
+
+    ; Brosses partagees evincees du cache pendant la frame : detruites seulement
+    ; maintenant, tous les draws ayant ete emis (cf. Render_GetSolidBrush).
+    Render_FlushRetiredSolidBrushes()
 EndFunc
 
 Func Game_WMEraseBkgnd($hWnd, $iMsg, $wParam, $lParam)

@@ -27,17 +27,7 @@ Global Const $EXCL_PI = 3.14159265358979
 Global Const $EXCL_FINGER_FRAME_MS = 90
 
 ; --- Traits autour de la tete (eventail sur le haut du cercle) --------------
-; 6 traits a 36deg, symetriques autour de la verticale haute : offsets depuis le
-; haut = -90, -54, -18, +18, +54, +90 degres (offset(k) = -90 + k*36).
-Global Const $EXCL_TRAIT_COUNT = 6
-Global Const $EXCL_TRAIT_STEP_DEG = 36
-Global Const $EXCL_TRAIT_LEN = 3            ; longueur monde du trait
-Global Const $EXCL_TRAIT_WIDTH = 1          ; largeur monde du trait
-Global Const $EXCL_TRAIT_START_DIST = 8     ; distance de depart au centre (monde)
-Global Const $EXCL_TRAIT_TRAVEL = 3         ; deplacement vers l'exterieur (monde)
-Global Const $EXCL_TRAIT_MOVE_MS = 400
-Global Const $EXCL_TRAIT_FADE_MS = 100
-Global Const $EXCL_TRAIT_RGB = 0x00FFFFFF   ; 0xFFFFFF (canal alpha ajoute au rendu)
+; Effet partage avec l'objet recu en classe (US #745) : cf. StudentHeadTraits.au3.
 
 ; --- Saut en arriere (petite parabole) -------------------------------------
 Global Const $EXCL_HOPBACK_MS = 250
@@ -82,9 +72,6 @@ Global $g_fExclBackSign = -1
 
 Global $g_iExclMotion = $EXCL_MOTION_NONE
 Global $g_fExclMotionMs = 0
-
-; Traits : [offset_rad, elapsed_ms]. Actifs tant que UBound > 0.
-Global $g_aExclTraits[0][2]
 
 ; Pleurs (espace ECRAN, camera de classe fixe -> fixes au monde apres spawn) :
 ; [x, y, vx, vy, elapsed_ms] (vitesses en px ecran / s).
@@ -159,7 +146,6 @@ Func ExclusionCutscene_TryStart($iSkillIndex, $iSkillId, $iTargetStudent)
     $g_fExclMotionMs = 0
     $g_bExclCrying = False
     $g_fExclTearEmitAcc = 0
-    ReDim $g_aExclTraits[0][2]
     $g_bExclCutsceneActive = True
 
     ; La selection HUD est soldee des le clic (comme SkillCast) : elle resterait
@@ -179,7 +165,7 @@ Func ExclusionCutscene_BuildSteps($bFlip)
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, 0, 1, $EXCL_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlip], _
             [$TCS_CALL, "ExclusionCutscene_CbApply", 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "ExclusionCutscene_CbBeginTraits", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $EXCL_TRAIT_MOVE_MS + $EXCL_TRAIT_FADE_MS, 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT, $HEAD_TRAITS_LIFE_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "ExclusionCutscene_CbBeginHopBack", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $EXCL_HOPBACK_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $EXCL_PAUSE_AFTER_HOP_MS, 0, 0, 0, 0, 0, 0], _
@@ -232,12 +218,7 @@ Func ExclusionCutscene_DetachTarget()
 EndFunc
 
 Func ExclusionCutscene_CbBeginTraits($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ReDim $g_aExclTraits[$EXCL_TRAIT_COUNT][2]
-    For $k = 0 To $EXCL_TRAIT_COUNT - 1
-        Local $fOffsetDeg = -90 + ($k * $EXCL_TRAIT_STEP_DEG)
-        $g_aExclTraits[$k][0] = $fOffsetDeg * $EXCL_PI / 180
-        $g_aExclTraits[$k][1] = 0
-    Next
+    HeadTraits_Spawn($g_iExclStudent)
 EndFunc
 
 Func ExclusionCutscene_CbBeginHopBack($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -293,7 +274,6 @@ Func ExclusionCutscene_Update()
     If $fDeltaMs <= 0 Then Return
 
     ExclusionCutscene_UpdateStudentMotion($fDeltaMs)
-    ExclusionCutscene_UpdateTraits($fDeltaMs)
     ExclusionCutscene_UpdateTears($fDeltaMs)
 
     ; Sortie terminee (l'eleve a atteint la porte et a disparu en fondu : son
@@ -337,25 +317,6 @@ Func ExclusionCutscene_UpdateStudentMotion($fDeltaMs)
         EndIf
         $g_iExclMotion = $EXCL_MOTION_NONE
     EndIf
-EndFunc
-
-Func ExclusionCutscene_UpdateTraits($fDeltaMs)
-    Local $iCount = UBound($g_aExclTraits)
-    If $iCount = 0 Then Return
-
-    Local $iLifeMs = $EXCL_TRAIT_MOVE_MS + $EXCL_TRAIT_FADE_MS
-    Local $iWrite = 0
-    For $i = 0 To $iCount - 1
-        Local $fElapsed = $g_aExclTraits[$i][1] + $fDeltaMs
-        If $fElapsed >= $iLifeMs Then ContinueLoop
-        $g_aExclTraits[$i][1] = $fElapsed
-        If $iWrite <> $i Then
-            $g_aExclTraits[$iWrite][0] = $g_aExclTraits[$i][0]
-            $g_aExclTraits[$iWrite][1] = $g_aExclTraits[$i][1]
-        EndIf
-        $iWrite += 1
-    Next
-    ReDim $g_aExclTraits[$iWrite][2]
 EndFunc
 
 Func ExclusionCutscene_UpdateTears($fDeltaMs)
@@ -420,54 +381,7 @@ EndFunc
 ;--- Rendu ------------------------------------------------------------------
 
 Func ExclusionCutscene_Draw()
-    ExclusionCutscene_DrawTraits()
     ExclusionCutscene_DrawTears()
-EndFunc
-
-Func ExclusionCutscene_DrawTraits()
-    Local $iCount = UBound($g_aExclTraits)
-    If $iCount = 0 Then Return
-    If $g_iExclStudent < 0 Then Return
-
-    Local $iCenterX = 0
-    Local $iCenterY = 0
-    If Not Student_GetHeadScreenPoint($g_iExclStudent, $iCenterX, $iCenterY) Then Return
-
-    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
-    Local $iWidth = Render_ScaledSize($EXCL_TRAIT_WIDTH)
-    If $iWidth < 1 Then $iWidth = 1
-    Local $fHalfLen = ($EXCL_TRAIT_LEN * $WORLD_RENDER_SCALE) / 2
-
-    For $i = 0 To $iCount - 1
-        Local $fElapsed = $g_aExclTraits[$i][1]
-        Local $fProgress = $fElapsed / $EXCL_TRAIT_MOVE_MS
-        If $fProgress > 1 Then $fProgress = 1
-        Local $fAlpha = 1
-        If $fElapsed > $EXCL_TRAIT_MOVE_MS Then
-            $fAlpha = 1 - (($fElapsed - $EXCL_TRAIT_MOVE_MS) / $EXCL_TRAIT_FADE_MS)
-        EndIf
-        If $fAlpha <= 0 Then ContinueLoop
-
-        ; Direction radiale : verticale haute (0,-1) tournee de l'offset memorise.
-        Local $fOffset = $g_aExclTraits[$i][0]
-        Local $fDirX = Sin($fOffset)
-        Local $fDirY = -Cos($fOffset)
-
-        Local $fDistWorld = $EXCL_TRAIT_START_DIST + ($EXCL_TRAIT_TRAVEL * $fProgress)
-        Local $fDistScreen = $fDistWorld * $WORLD_RENDER_SCALE
-        Local $fPosX = $iCenterX + ($fDirX * $fDistScreen)
-        Local $fPosY = $iCenterY + ($fDirY * $fDistScreen)
-
-        Local $iX1 = Int($fPosX - ($fDirX * $fHalfLen))
-        Local $iY1 = Int($fPosY - ($fDirY * $fHalfLen))
-        Local $iX2 = Int($fPosX + ($fDirX * $fHalfLen))
-        Local $iY2 = Int($fPosY + ($fDirY * $fHalfLen))
-
-        Local $iA = Int(255 * $fAlpha)
-        Local $hPen = _GDIPlus_PenCreate(BitOR(BitShift($iA, -24), $EXCL_TRAIT_RGB), $iWidth)
-        _GDIPlus_GraphicsDrawLine($hGfx, $iX1, $iY1, $iX2, $iY2, $hPen)
-        _GDIPlus_PenDispose($hPen)
-    Next
 EndFunc
 
 Func ExclusionCutscene_DrawTears()

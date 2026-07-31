@@ -115,6 +115,15 @@ Func StudentAttacks_GetEligibleAttackIndexes($iStudent, ByRef $aOut)
         Local $iUltima = Int($g_aStudentAttacks[$i][$STUDENT_ATTACK_DEF_ULTIMA])
         If $iUltima > 0 And $iCharge < $iUltima Then ContinueLoop
 
+        ; « Passe un truc » (US #745) : une seule fois par cours, quel qu'ait ete
+        ; son resultat. Une fois jouee, elle sort du pool. Elle en sort aussi
+        ; tant qu'aucun eleve restant ne borde un couloir : personne ne peut
+        ; recevoir l'objet.
+        If StringLower(String($g_aStudentAttacks[$i][$STUDENT_ATTACK_DEF_LOGIC_KEY])) = "attack_pass_object" Then
+            If ClassroomObject_IsAttackUsedThisCourse() Then ContinueLoop
+            If Not ClassroomObject_HasEligibleTarget($iStudent) Then ContinueLoop
+        EndIf
+
         Local $bMatchCharacter = StudentAttacks_CharacterHasAttack($iCharacterId, $iAttackId)
         Local $bMatchCondition = False
         Local $iCondEtat = Int($g_aStudentAttacks[$i][$STUDENT_ATTACK_DEF_CONDITION_ETAT])

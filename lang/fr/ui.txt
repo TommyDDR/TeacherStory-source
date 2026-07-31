@@ -350,6 +350,9 @@ PhoneDialNoise=Bip
 # --- Assistant en classe : replique de Peggy quand 2+ eleves sont battus dans le meme tour (issue #615) ---
 PeggyTriggered=Joli enchaînement ! Ça mérite un bonus d'expérience !
 
+# --- Passe un truc (US #745) : onomatopee du lanceur ---
+S_Oops=Oops !
+
 # --- Overlay de detail d'un eleve (clic droit) : libelles simples ---
 DetailOverlay_CharacterLabel=Caractère :
 DetailOverlay_LifeLabel=Bêtise :

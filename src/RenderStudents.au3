@@ -385,11 +385,12 @@ Func Render_DrawDepthSortedClassroom()
     ; extraits des plans fixes (bureau, table du globe, issue #615), tries par
     ; profondeur. Indice -1 = James, -2 = assistant, -3 = bureau de la salle
     ; active, -4 = table du globe (salle 1), -5 = assistant etranger invoque
-    ; (issue #686), sinon indice d'eleve marcheur.
+    ; (issue #686), -6 = objet lance reste au sol (US #745), sinon indice
+    ; d'eleve marcheur.
     Local $iWalkerCount = UBound($g_aStudentWalkers)
-    Local $aActorDepthY[$iWalkerCount + 6]
-    Local $aActorWorldX[$iWalkerCount + 6]
-    Local $aActorStudent[$iWalkerCount + 6]
+    Local $aActorDepthY[$iWalkerCount + 7]
+    Local $aActorWorldX[$iWalkerCount + 7]
+    Local $aActorStudent[$iWalkerCount + 7]
     $aActorDepthY[0] = Render_GetTeacherDepthY()
     $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
     $aActorStudent[0] = -1
@@ -412,6 +413,14 @@ Func Render_DrawDepthSortedClassroom()
         $aActorDepthY[$iActorCount] = LateStudent_GetEntranceDepthY()
         $aActorWorldX[$iActorCount] = LateStudent_GetEntranceWorldX()
         $aActorStudent[$iActorCount] = LateStudent_GetEntranceStudent()
+        $iActorCount += 1
+    EndIf
+    ; Objet lance reste au sol (US #745) : trie sur son bord bas, donc juste
+    ; devant la table a laquelle il est colle.
+    If ClassroomObject_IsOnGround() Then
+        $aActorDepthY[$iActorCount] = ClassroomObject_GetDepthY()
+        $aActorWorldX[$iActorCount] = ClassroomObject_GetWorldX()
+        $aActorStudent[$iActorCount] = -6
         $iActorCount += 1
     EndIf
     $aActorDepthY[$iActorCount] = Render_GetActiveRoomDeskGroupDepthY()
@@ -486,6 +495,8 @@ EndFunc
 
 Func Render_DrawClassroomActor($iStudent)
     Switch $iStudent
+        Case -6
+            ClassroomObject_Draw()
         Case -5
             ForeignAssistant_Draw()
         Case -4

@@ -454,6 +454,13 @@ EndFunc
 ; pas accumuler des milliers de handles GDI+.
 Global $g_mSolidBrushCache[]
 Global Const $SOLID_BRUSH_CACHE_MAX = 256
+; Handles evinces du cache, en attente de destruction : ils ne sont PAS detruits
+; sur-le-champ. Un appelant garde couramment sa brosse dans une variable locale
+; le temps de plusieurs draws ; vider le cache en plein frame lui laissait un
+; handle mort (crash GDI+ 0xC0000409 des qu'une autre couche redessinait, ex.
+; les chiffres de gain de self-control). La purge est repoussee a la fin de la
+; frame, une fois tous les draws emis (Render_FlushRetiredSolidBrushes).
+Global $g_ahRetiredSolidBrushes[0]
 
 Func Render_GetSolidBrush($iColor)
     ; Cle en CHAINE : une couleur ARGB opaque depasse 2^31 (0xFF808080 =
@@ -470,22 +477,43 @@ Func Render_GetSolidBrush($iColor)
     EndIf
 
     If UBound($g_mSolidBrushCache) >= $SOLID_BRUSH_CACHE_MAX Then
-        Render_DisposeSolidBrushCache()
+        Render_RetireSolidBrushCache()
     EndIf
     $g_mSolidBrushCache[$sKey] = $hBrush
     Render_RegisterDisposer("Render_DisposeSolidBrushCache")
     Return $hBrush
 EndFunc
 
-Func Render_DisposeSolidBrushCache()
+; Vide la table sans detruire les handles : ils rejoignent la file de purge.
+Func Render_RetireSolidBrushCache()
     Local $aKeys = MapKeys($g_mSolidBrushCache)
+    Local $iBase = UBound($g_ahRetiredSolidBrushes)
+    ReDim $g_ahRetiredSolidBrushes[$iBase + UBound($aKeys)]
     For $i = 0 To UBound($aKeys) - 1
-        If $g_mSolidBrushCache[$aKeys[$i]] <> 0 Then
-            _GDIPlus_BrushDispose($g_mSolidBrushCache[$aKeys[$i]])
-        EndIf
+        $g_ahRetiredSolidBrushes[$iBase + $i] = $g_mSolidBrushCache[$aKeys[$i]]
     Next
     Local $mEmpty[]
     $g_mSolidBrushCache = $mEmpty
+EndFunc
+
+; Fin de frame : les draws de la frame sont emis, les handles evinces peuvent
+; etre detruits sans risque.
+Func Render_FlushRetiredSolidBrushes()
+    If UBound($g_ahRetiredSolidBrushes) = 0 Then
+        Return
+    EndIf
+    For $i = 0 To UBound($g_ahRetiredSolidBrushes) - 1
+        If $g_ahRetiredSolidBrushes[$i] <> 0 Then
+            _GDIPlus_BrushDispose($g_ahRetiredSolidBrushes[$i])
+        EndIf
+    Next
+    Local $aEmpty[0]
+    $g_ahRetiredSolidBrushes = $aEmpty
+EndFunc
+
+Func Render_DisposeSolidBrushCache()
+    Render_RetireSolidBrushCache()
+    Render_FlushRetiredSolidBrushes()
 EndFunc
 
 Func Render_DarkenRgb($iRgb, $fFactor)

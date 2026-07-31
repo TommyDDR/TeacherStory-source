@@ -172,6 +172,9 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
         Student_ProcessTurnActions()
         LateStudent_OnTurnAdvance(1)
         RaiseHand_OnTurnAdvance(1)
+        ; Objet au sol (US #745) : l'eleve vise le ramasse si James a joue autre
+        ; chose et qu'il est toujours disponible a sa place.
+        ClassroomObject_OnTurnAdvance(1)
     Next
 EndFunc
 
@@ -300,6 +303,9 @@ Func Scene_SetActiveScene($iSceneType)
     ; Main levee en attente / echange en cours (US #735) : soldes au changement
     ; de scene, comme la popup d'attaque (leurs minuteurs ne tournent qu'en classe).
     RaiseHand_Reset()
+    ; Objet lance (US #745) : il ne survit pas au changement de scene (son vol
+    ; et ses particules ne sont mis a jour qu'en classe).
+    ClassroomObject_Reset()
     TurnEndWarning_Reset()
     ; Vide les animations de popup en cours (fade-in/out) : sinon une popup en train
     ; de disparaitre pourrait etre compositee par-dessus la nouvelle scene (#581).
@@ -806,16 +812,28 @@ Func Scene_FindRandomFreeTableIndex(ByRef $aOccupied)
     Return $aFree[Random(0, UBound($aFree) - 1, 1)]
 EndFunc
 
+; Ancre monde de la place (rangee, colonne), independamment de l'eleve qui
+; l'occupe : permet de replacer un decor sur une place vide ou dont l'occupant
+; s'est deplace. Retourne False si aucune table n'occupe cette case.
+Func Scene_GetSeatAnchor($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
+    Local $iTableIndex = Scene_FindTableIndex($iRow, $iCol)
+    If $iTableIndex < 0 Then Return False
+    $iWorldX = Scene_GetTableWorldX($iTableIndex) + $CLASSROOM_SEAT_ANCHOR_OFFSET_X
+    $iWorldY = Scene_GetTableWorldY($iTableIndex) + $CLASSROOM_SEAT_ANCHOR_OFFSET_Y
+    Return True
+EndFunc
+
 Func Scene_ApplyStudentSeatWorldPosition($iStudentIndex)
-    Local $iTableIndex = Scene_FindTableIndex($g_aStudents[$iStudentIndex][$STUDENT_ROW], $g_aStudents[$iStudentIndex][$STUDENT_COL])
-    If $iTableIndex < 0 Then
+    Local $iSeatX = 0
+    Local $iSeatY = 0
+    If Not Scene_GetSeatAnchor($g_aStudents[$iStudentIndex][$STUDENT_ROW], $g_aStudents[$iStudentIndex][$STUDENT_COL], $iSeatX, $iSeatY) Then
         $g_aStudents[$iStudentIndex][$STUDENT_WORLD_X] = 0
         $g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y] = 0
         Return False
     EndIf
 
-    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_X] = Scene_GetTableWorldX($iTableIndex) + 11
-    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y] = Scene_GetTableWorldY($iTableIndex) - 12
+    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_X] = $iSeatX
+    $g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y] = $iSeatY
     Return True
 EndFunc
 
@@ -823,6 +841,9 @@ Func Scene_RefreshStudentSeatWorldPositions()
     For $i = 0 To UBound($g_aStudents) - 1
         Scene_ApplyStudentSeatWorldPosition($i)
     Next
+    ; L'objet au sol est ancre a une place, lui aussi : il suit la disposition
+    ; de la salle qui vient d'etre (re)calculee.
+    ClassroomObject_RefreshWorldPosition()
 EndFunc
 
 Func Scene_MoveStudentToTable($iStudent, $iTableIndex)

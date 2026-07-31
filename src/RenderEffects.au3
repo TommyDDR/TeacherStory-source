@@ -75,6 +75,24 @@ Func Particles_Update()
                 EndIf
                 $g_aParticles[$i][1] = $g_aParticles[$i][10] + (($g_aParticles[$i][11] - $g_aParticles[$i][10]) * $fRiseRatio)
 
+            Case $PARTICLE_TYPE_CLASS_OBJECT
+                ; Objet lance reste au sol (US #745) : montee de startY [10] vers
+                ; targetY [11] en ease-in-out sur toute la vie ; X fixe.
+                Local $fObjRatio = 1 - ($fLife / $fLifeMax)
+                If $fObjRatio < 0 Then
+                    $fObjRatio = 0
+                ElseIf $fObjRatio > 1 Then
+                    $fObjRatio = 1
+                EndIf
+                Local $fObjEased
+                If $fObjRatio < 0.5 Then
+                    $fObjEased = 2 * $fObjRatio * $fObjRatio
+                Else
+                    Local $fObjInv = (-2 * $fObjRatio) + 2
+                    $fObjEased = 1 - (($fObjInv * $fObjInv) / 2)
+                EndIf
+                $g_aParticles[$i][1] = $g_aParticles[$i][10] + (($g_aParticles[$i][11] - $g_aParticles[$i][10]) * $fObjEased)
+
             Case Else
                 Local $fGravity = $fBaseGravity * (0.65 + (1.35 * $fAgeRatio))
                 $g_aParticles[$i][0] += $g_aParticles[$i][2] * $fDeltaSeconds
@@ -369,6 +387,33 @@ Func Particles_SpawnDwayneSeatGlow($iCenterWorldX, $iCenterWorldY)
     $g_aParticles[$iBase][12] = 0
 EndFunc
 
+; Une particule de l'objet lance reste au sol (US #745), a partir d'un point
+; MONDE tire par l'appelant dans la bande au-dessus de l'objet. Position stockee
+; en coordonnees MONDE (converties a l'ecran au rendu -> suit la camera), montee
+; de RISE px monde en ease-in-out sur toute sa vie. Le coeur part opaque ([8])
+; et s'eteint jusqu'a 0 ; le glow suit cet alpha, anneau par anneau.
+Func Particles_SpawnClassObjectGlow($iWorldX, $iWorldY)
+    Local $iBase = UBound($g_aParticles)
+    ReDim $g_aParticles[$iBase + 1][13]
+
+    Local $fLife = Random($CLASS_OBJECT_PARTICLE_LIFE_MIN_MS, $CLASS_OBJECT_PARTICLE_LIFE_MAX_MS, 1) / 1000
+    Local $iRise = Random($CLASS_OBJECT_PARTICLE_RISE_MIN, $CLASS_OBJECT_PARTICLE_RISE_MAX, 1)
+
+    $g_aParticles[$iBase][0] = $iWorldX
+    $g_aParticles[$iBase][1] = $iWorldY
+    $g_aParticles[$iBase][2] = 0
+    $g_aParticles[$iBase][3] = 0
+    $g_aParticles[$iBase][4] = $fLife
+    $g_aParticles[$iBase][5] = $fLife
+    $g_aParticles[$iBase][6] = $WORLD_RENDER_SCALE
+    $g_aParticles[$iBase][7] = $CLASS_OBJECT_PARTICLE_COLOR_RGB
+    $g_aParticles[$iBase][8] = $CLASS_OBJECT_PARTICLE_ALPHA_START
+    $g_aParticles[$iBase][9] = $PARTICLE_TYPE_CLASS_OBJECT
+    $g_aParticles[$iBase][10] = $iWorldY
+    $g_aParticles[$iBase][11] = $iWorldY - $iRise
+    $g_aParticles[$iBase][12] = 0
+EndFunc
+
 Func Render_DrawParticles()
     If UBound($g_aParticles) = 0 Then
         Return
@@ -494,6 +539,46 @@ Func Render_DrawParticles()
                 Local $iSeatScreenX = Render_WorldToScreenX($fX)
                 Local $iSeatScreenY = Render_WorldToScreenY($fY)
                 _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iSeatScreenX, $iSeatScreenY, $iSize, $iSize, $hSeatBrush)
+
+            Case $PARTICLE_TYPE_CLASS_OBJECT
+                ; Objet lance reste au sol (US #745) : un pixel monde plein qui
+                ; s'eteint de $CLASS_OBJECT_PARTICLE_ALPHA_START a 0 sur sa vie,
+                ; entoure d'un glow de sa propre couleur sur
+                ; $CLASS_OBJECT_PARTICLE_GLOW_RADIUS px monde, dessine du plus
+                ; lointain au plus proche. Chaque anneau prend une fraction de
+                ; l'alpha courant du coeur : 3/4, 2/4 puis 1/4 sur 3 px.
+                ; Alphas QUANTIFIES : ces particules vivent tout le cours, un
+                ; alpha continu ferait varier la couleur a chaque frame et
+                ; saturerait le cache de brosses partagees (256 entrees), qui
+                ; serait alors vide en plein frame (cf. Render_GetSolidBrush).
+                Local $iObjBaseAlpha = Int($g_aParticles[$i][8])
+                Local $iObjAlpha = $CLASS_OBJECT_PARTICLE_ALPHA_STEP * Int(($iObjBaseAlpha * $fAlphaRatio) / $CLASS_OBJECT_PARTICLE_ALPHA_STEP)
+                If $iObjAlpha <= 0 Then
+                    ContinueLoop
+                EndIf
+                Local $iObjRgb = BitAND($g_aParticles[$i][7], 0x00FFFFFF)
+                Local $iObjGlowRgb = BitAND($CLASS_OBJECT_PARTICLE_GLOW_COLOR_RGB, 0x00FFFFFF)
+
+                Local $iObjScreenX = Render_WorldToScreenX($fX)
+                Local $iObjScreenY = Render_WorldToScreenY($fY)
+
+                ; Disques pleins empiles du plus large au plus petit, chacun a
+                ; sa fraction de l'alpha du coeur : les recouvrements cumulent
+                ; d'eux-memes, le halo s'intensifie donc vers le centre.
+                For $iObjRing = $CLASS_OBJECT_PARTICLE_GLOW_RADIUS To 1 Step -1
+                    Local $iObjRingAlpha = $CLASS_OBJECT_PARTICLE_ALPHA_STEP * Int(($iObjAlpha * $g_aClassObjectParticleGlowAlphaRatios[$iObjRing - 1]) / $CLASS_OBJECT_PARTICLE_ALPHA_STEP)
+                    If $iObjRingAlpha <= 0 Then
+                        ContinueLoop
+                    EndIf
+                    ; Brosse partagee (issue #737), ne pas disposer.
+                    Local $hObjRingBrush = Render_GetSolidBrush(BitOR(BitShift($iObjRingAlpha, -24), $iObjGlowRgb))
+                    Local $iObjRingPad = $iObjRing * $WORLD_RENDER_SCALE
+                    _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], $iObjScreenX - $iObjRingPad, $iObjScreenY - $iObjRingPad, _
+                            $iSize + ($iObjRingPad * 2), $iSize + ($iObjRingPad * 2), $hObjRingBrush)
+                Next
+
+                Local $hObjBrush = Render_GetSolidBrush(BitOR(BitShift($iObjAlpha, -24), $iObjRgb))
+                _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iObjScreenX, $iObjScreenY, $iSize, $iSize, $hObjBrush)
 
             Case Else
                 Local $fBlinkProgress = (($fLifeMax - $fLife) * 24) + $g_aParticles[$i][8]

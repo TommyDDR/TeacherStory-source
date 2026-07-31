@@ -142,6 +142,14 @@ Global $g_bTeacherCutsceneSkipToEnd = False
 Global $g_sTeacherCutsceneSayText = ""
 Global $g_hTeacherCutsceneSayTimer = 0
 Global $g_iTeacherCutsceneSayDurationMs = 0
+; Habillage de la bulle SAY courante : 0 = couleurs par defaut ($TCS_SAY_*).
+; Un step SAY peut imposer un fond (col 4) et une couleur de texte (col 5),
+; cf. l'annonce d'objet de collection (US #745).
+Global $g_iTeacherCutsceneSayBgColor = 0
+Global $g_iTeacherCutsceneSayTextColor = 0
+; Bulle muette (col 6 = $TCS_SAY_SILENT) : indication pour le joueur, James ne
+; prononce rien, sa bouche reste donc immobile.
+Global $g_bTeacherCutsceneSaySilent = False
 Global $g_sTeacherCutsceneSplashText = ""
 Global $g_iTeacherCutsceneSplashColor = $TCS_SPLASH_DEFAULT_COLOR
 Global $g_iTeacherCutsceneSplashOutlineColor = $TCS_SPLASH_OUTLINE_COLOR
@@ -256,11 +264,17 @@ Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
 EndFunc
 
-; Vrai quand une replique (bulle SAY) de James est affichee : sert a declencher
-; l'animation de bouche (issue #549). Couvre les SAY synchrones comme async, la
-; bulle etant portee par $g_sTeacherCutsceneSayText jusqu'a son expiration.
+; Vrai quand une bulle SAY est affichee. Couvre les SAY synchrones comme async,
+; la bulle etant portee par $g_sTeacherCutsceneSayText jusqu'a son expiration.
 Func TeacherCutscene_IsSaying()
     Return ($g_sTeacherCutsceneSayText <> "")
+EndFunc
+
+; Vrai quand James PRONONCE la replique affichee : declenche l'animation de
+; bouche (issue #549). Une bulle muette ($TCS_SAY_SILENT) affiche une indication
+; au joueur sans que James parle.
+Func TeacherCutscene_IsSayingAloud()
+    Return (TeacherCutscene_IsSaying() And Not $g_bTeacherCutsceneSaySilent)
 EndFunc
 
 ; Affiche une bulle SAY sans passer par un script de cutscene : permet a une
@@ -269,6 +283,11 @@ EndFunc
 Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs)
     If $sLine = "" Then Return
     If $iDurationMs <= 0 Then $iDurationMs = TeacherCutscene_SayDurationMs($sLine)
+    ; Habillage par defaut : une bulle posee hors script ne doit pas heriter des
+    ; couleurs d'un step SAY precedent.
+    $g_iTeacherCutsceneSayBgColor = 0
+    $g_iTeacherCutsceneSayTextColor = 0
+    $g_bTeacherCutsceneSaySilent = False
     $g_sTeacherCutsceneSayText = $sLine
     $g_iTeacherCutsceneSayDurationMs = $iDurationMs
     $g_hTeacherCutsceneSayTimer = TimerInit()
@@ -302,6 +321,9 @@ Func TeacherCutscene_Stop()
     $g_sTeacherCutsceneSayText = ""
     $g_hTeacherCutsceneSayTimer = 0
     $g_iTeacherCutsceneSayDurationMs = 0
+    $g_iTeacherCutsceneSayBgColor = 0
+    $g_iTeacherCutsceneSayTextColor = 0
+    $g_bTeacherCutsceneSaySilent = False
     $g_sTeacherCutsceneSplashText = ""
     $g_hTeacherCutsceneSplashTimer = 0
     $g_iTeacherCutsceneSplashDurationMs = 0
@@ -880,8 +902,13 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Scene_AdjustProfHp(Int($g_aTeacherCutsceneSteps[$iIdx][1]))
 
         Case $TCS_SAY
+            ; col 4 = couleur de fond, col 5 = couleur de texte (0 = defaut),
+            ; col 6 = bulle muette ($TCS_SAY_SILENT).
             $g_sTeacherCutsceneSayText = String($g_aTeacherCutsceneSteps[$iIdx][1])
             $g_iTeacherCutsceneSayDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+            $g_iTeacherCutsceneSayBgColor = Int($g_aTeacherCutsceneSteps[$iIdx][4])
+            $g_iTeacherCutsceneSayTextColor = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+            $g_bTeacherCutsceneSaySilent = (Int($g_aTeacherCutsceneSteps[$iIdx][6]) <> 0)
             $g_hTeacherCutsceneSayTimer = TimerInit()
 
         Case $TCS_SPLASH_SCREEN
@@ -1415,8 +1442,10 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
         Local $iAnchorX = 0
         Local $iAnchorY = 0
         If Teacher_GetHeadAnchorScreenPoint($iAnchorX, $iAnchorY) Then
+            Local $iSayBg = ($g_iTeacherCutsceneSayBgColor <> 0 ? $g_iTeacherCutsceneSayBgColor : $TCS_SAY_BG_COLOR)
+            Local $iSayText = ($g_iTeacherCutsceneSayTextColor <> 0 ? $g_iTeacherCutsceneSayTextColor : $TCS_SAY_TEXT_COLOR)
             Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
-            Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2)
             PopupAnim_EndLayer($hGraphics, "teacher_say", False)
         EndIf
     EndIf

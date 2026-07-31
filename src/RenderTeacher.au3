@@ -75,6 +75,72 @@ Func Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX = False)
     Return $g_aJamesGlowBitmap[$iAnim][$iFrame]
 EndFunc
 
+; --- Glow de couleur ponctuelle (US #745) -----------------------------------
+; Halo temporaire d'une AUTRE couleur que le glow permanent
+; ($SCENE_PROF_GLOW_ACTIVE / $JAMES_GLOW_COLOR_RGB), pour souligner un evenement
+; (James vient d'empocher un objet de collection). Il prime sur le glow
+; permanent tant qu'il est arme. Les bitmaps sont construits a la demande pour
+; les seules frames affichees (le cache pre-cuit ne couvre qu'une couleur), et
+; jetes des que la couleur change.
+Global $g_iTeacherGlowOverrideRGB = 0
+Global $g_iTeacherGlowOverrideCacheRGB = 0
+Global $g_mTeacherGlowOverrideCache[]
+
+; $iGlowColorRGB = 0 : plus d'override, retour au glow permanent.
+Func Teacher_SetGlowOverrideColor($iGlowColorRGB)
+    $g_iTeacherGlowOverrideRGB = $iGlowColorRGB
+EndFunc
+
+Func Teacher_GetGlowOverrideColor()
+    Return $g_iTeacherGlowOverrideRGB
+EndFunc
+
+Func Render_GetTeacherGlowOverrideBitmap($iAnim, $iFrame, $bFlipX = False)
+    If $g_iTeacherGlowOverrideRGB = 0 Or $g_aAssets[$ASSET_PROF_BODY] = 0 Then
+        Return 0
+    EndIf
+
+    If $g_iTeacherGlowOverrideCacheRGB <> $g_iTeacherGlowOverrideRGB Then
+        Render_DisposeTeacherGlowOverrideCache()
+        $g_iTeacherGlowOverrideCacheRGB = $g_iTeacherGlowOverrideRGB
+    EndIf
+
+    Local $sKey = $iAnim & "|" & $iFrame & "|" & ($bFlipX ? 1 : 0)
+    If MapExists($g_mTeacherGlowOverrideCache, $sKey) Then
+        Return $g_mTeacherGlowOverrideCache[$sKey]
+    EndIf
+
+    Local $hFrame = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], _
+            $iFrame * $JAMES_FRAME_WIDTH, $iAnim * $JAMES_FRAME_HEIGHT, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
+    If $hFrame = 0 Then
+        Return 0
+    EndIf
+
+    Local $hGlow = Render_CreateJamesGlowBitmap($hFrame, $g_iTeacherGlowOverrideRGB)
+    _GDIPlus_BitmapDispose($hFrame)
+    If $hGlow <> 0 And $bFlipX Then
+        Local $hFlipped = Render_CreateMirroredBitmap($hGlow)
+        _GDIPlus_BitmapDispose($hGlow)
+        $hGlow = $hFlipped
+    EndIf
+
+    $g_mTeacherGlowOverrideCache[$sKey] = $hGlow
+    Render_RegisterDisposer("Render_DisposeTeacherGlowOverrideCache")
+    Return $hGlow
+EndFunc
+
+Func Render_DisposeTeacherGlowOverrideCache()
+    Local $aKeys = MapKeys($g_mTeacherGlowOverrideCache)
+    For $i = 0 To UBound($aKeys) - 1
+        If $g_mTeacherGlowOverrideCache[$aKeys[$i]] <> 0 Then
+            _GDIPlus_BitmapDispose($g_mTeacherGlowOverrideCache[$aKeys[$i]])
+        EndIf
+    Next
+    Local $mEmpty[]
+    $g_mTeacherGlowOverrideCache = $mEmpty
+    $g_iTeacherGlowOverrideCacheRGB = 0
+EndFunc
+
 ; Calcule le coin haut-gauche du sprite de James (zone de dessin) a partir
 ; de coords screen aux pieds. Centralise le placement vertical et le
 ; centrage horizontal du frame sur ses pieds.
@@ -426,17 +492,21 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $hTeacherImage = $g_hJamesFlip
     EndIf
 
-    If $g_tScene[$SCENE_PROF_GLOW_ACTIVE] Then
-        Local $hGlowBitmap = Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX)
-        If $hGlowBitmap <> 0 Then
-            Local $iGlowWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
-            Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
-            Local $iGlowDstX = $iDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
-            Local $iGlowDstY = $iDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
-            Local $iGlowDstWidth = Render_ScaledSize($iGlowWidth)
-            Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
-        EndIf
+    ; Halo evenementiel (US #745) prioritaire sur le glow permanent.
+    Local $hGlowBitmap = 0
+    If $g_iTeacherGlowOverrideRGB <> 0 Then
+        $hGlowBitmap = Render_GetTeacherGlowOverrideBitmap($iAnim, $iFrame, $bFlipX)
+    ElseIf $g_tScene[$SCENE_PROF_GLOW_ACTIVE] Then
+        $hGlowBitmap = Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX)
+    EndIf
+    If $hGlowBitmap <> 0 Then
+        Local $iGlowWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
+        Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
+        Local $iGlowDstX = $iDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
+        Local $iGlowDstY = $iDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
+        Local $iGlowDstWidth = Render_ScaledSize($iGlowWidth)
+        Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
     EndIf
 
     If $fAlpha >= 0.995 Then
@@ -510,27 +580,44 @@ EndFunc
 
 ; --- Bouche animee de James (issue #549) --------------------------------------
 ; Ancre de la bouche (px frame, avant miroir) pour une animation / frame donnee.
-; $bShow = False par defaut : seules les animations ou James "parle" portent une
-; ancre (PHONE au telephone, STAND_FACE debout de face). $iCx = centre horizontal
-; de la bouche ; $iTopY = ligne de la levre superieure (fixe), les frames plus
-; ouvertes s'etirant vers le bas (machoire qui s'abaisse). Valeurs de calibrage
-; faciles a retoucher, comme Hats_GetAnimPlacement.
+; REGLE UNIVERSELLE : des que James parle (bulle SAY), sa bouche s'anime, quelle
+; que soit l'animation en cours. $bShow = True par defaut, on ne masque donc que
+; les poses ou son visage n'est pas a l'ancre standard : de dos, couche, ou
+; bouche occupee. $iCx = centre horizontal de la bouche ; $iTopY = ligne de la
+; levre superieure (fixe), les frames plus ouvertes s'etirant vers le bas
+; (machoire qui s'abaisse). Valeurs de calibrage faciles a retoucher, comme
+; Hats_GetAnimPlacement.
 Func Teacher_GetMouthPlacement($iAnim, $iFrame, ByRef $bShow, ByRef $iCx, ByRef $iTopY)
-    $bShow = False
+    $bShow = True
     $iCx = 14
     $iTopY = 20
 
+    ; Poses de dos : meme reference que le chapeau, pour ne pas maintenir deux
+    ; listes divergentes.
+    Local $bHatShow = True
+    Local $iHeadCx = 0
+    Local $iHeadBotY = 0
+    Local $bBack = False
+    Hats_GetAnimPlacement($iAnim, $iFrame, $bHatShow, $iHeadCx, $iHeadBotY, $bBack)
+    If $bBack Then
+        $bShow = False
+        Return
+    EndIf
+
     Switch $iAnim
-        Case $JAMES_ANIM_PHONE, $JAMES_ANIM_STAND_FACE
-            $bShow = True
+        Case $JAMES_ANIM_PIJAMA_WALK_BACK, $JAMES_ANIM_BUY_COFFE
+            ; De dos elles aussi, mais hors de la liste des poses "chapeau de dos".
+            $bShow = False
+        Case $JAMES_ANIM_SIT_BED, $JAMES_ANIM_WAKEUP, $JAMES_ANIM_RELAX
+            ; Couche / avachi : la tete n'est pas a la hauteur standard.
+            $bShow = False
+        Case $JAMES_ANIM_DRINK_GLASS, $JAMES_ANIM_DRINK_BOTTLE, $JAMES_ANIM_DRINK_JERRICAN
+            ; Bouche masquee par le recipient.
+            $bShow = False
         Case $JAMES_ANIM_SUPERJAMES
             ; Uniquement la frame 0 (pose de depart) : James parle avant de se
             ; transformer (ex. retour d'arret maladie, SickLeave_BuildGetUpCutscene).
-            ; Bouche plus haute que le defaut : le visage barbu est plus haut dans
-            ; le sprite que sur PHONE / STAND_FACE.
-            If $iFrame = 0 Then
-                $bShow = True
-            EndIf
+            $bShow = ($iFrame = 0)
     EndSwitch
 EndFunc
 
@@ -547,7 +634,7 @@ EndFunc
 ; gauche ($bFlipX), comme le chapeau ; sprites symetriques => meme bitmap dans
 ; les deux sens.
 Func Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1.0)
-    If Not TeacherCutscene_IsSaying() Then Return
+    If Not TeacherCutscene_IsSayingAloud() Then Return
 
     Local $bShow = False, $iCx, $iTopY
     Teacher_GetMouthPlacement($iAnim, $iFrame, $bShow, $iCx, $iTopY)

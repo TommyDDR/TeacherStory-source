@@ -75,11 +75,11 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
             ; une main est déjà levée (une seule à la fois).
             RaiseHand_TryStart($iAttacker)
             Return
-        Case "attack_pass_object", "attack_hell_question"
-            ; Reportées dans une US ultérieure : NOOP côté effets.
-            ; Quand le choix de réponse coûtera du self-control, appliquer le
-            ; passif answer_cost_reduction : coût réduit de
-            ; SkillChoice_GetPassiveTotal("answer_cost_reduction"), minimum 1.
+        Case "attack_pass_object"
+            ; Passe un truc (US #745) : l'élève envoie un objet en parabole vers
+            ; un camarade bordant un couloir. Sans effet si un objet a déjà été
+            ; lancé pendant ce cours ou si aucune cible ne borde un couloir.
+            ClassroomObject_TryThrow($iAttacker)
             Return
     EndSwitch
 

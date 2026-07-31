@@ -50,7 +50,8 @@ Func Save_EnsureSchema()
             "points INTEGER NOT NULL DEFAULT 0, " & _
             "selected_hat TEXT NOT NULL DEFAULT '', " & _
             "unlocked_assistants TEXT NOT NULL DEFAULT '', " & _
-            "students_beaten_last_course TEXT NOT NULL DEFAULT '')")
+            "students_beaten_last_course TEXT NOT NULL DEFAULT '', " & _
+            "class_object TEXT NOT NULL DEFAULT '')")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -185,6 +186,11 @@ Func Save_EnsureSchema()
     ; l'icone "new" sur les caracteres inconnus jamais croises au choix de mission.
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS encountered_characters (" & _
             "character_id INTEGER PRIMARY KEY)")
+
+    ; Objets de collection debloques par le joueur (US #745) : une ligne par
+    ; objet ramasse en classe. Le catalogue de reference reste `collection_items`.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS collection_items_unlocked (" & _
+            "item_id INTEGER PRIMARY KEY)")
 
     ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
     ; sauvegarde : volume musique / SFX, etc. (issue #323).
@@ -1060,7 +1066,7 @@ Func Save_EnsureStudentAttacks()
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (63, 'Prendre exemple', 0, 0, 'self', 'simple', '', 0, 0, -1, 12, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (64, 'Prête son goûter', 0, 0, 'other', 'simple', '', 0, 0, -1, 10, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (65, 'Punaises', 1, 0, 'other', 'simple', 'x', 0, 0, -1, 3, NULL);", _
-        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (66, 'Question de l''enfer', 1, 30, 'self', 'scripted', '', 0, 0, -1, -1, 'attack_hell_question');", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (66, 'Question de l''enfer', 1, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (67, 'Raclement de chaise', 2, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (68, 'Rage', 3, 0, 'teacher', 'simple', 'x', 0, 0, 34, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (69, 'Redoublants tourmenteurs', 4, 50, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _

@@ -377,6 +377,27 @@ Func StudentWalk_Start($iStudent)
         Return False
     EndIf
 
+    Local $aPath[$STUDENT_WALK_MAX_POINTS][2]
+    Local $iCount = 0
+    ClassroomWalk_BuildAnchorPath($fStartRow, $fStartCol, $iTargetRow, $iTargetCol, _
+            (Int($g_aStudents[$iStudent][$STUDENT_SEATED]) <> 0), $aPath, $iCount)
+
+    StudentWalk_CommitWalkerPath($iStudent, $aPath, $iCount, $STUDENT_EXIT_MODE_NONE)
+    Return True
+EndFunc
+
+; Squelette de trajet en couloirs, partage par les eleves et par James (US #745).
+; Part de ($fStartRow, $fStartCol) fractionnaires, rejoint le couloir de sa
+; bande, emprunte une allee libre si le trajet change de rangee, puis approche
+; la cellule cible. Les waypoints sont emis en "espace ancre eleve"
+; (cf. StudentWalk_GridToAnchor) ; un acteur exprime en espace pieds convertit
+; avec $STUDENT_EXIT_FEET_TO_ANCHOR_X/_Y.
+; $bDiagonalExit : sortie de chaise en diagonale (eleve assis). False pour un
+; acteur deja debout dans un couloir.
+Func ClassroomWalk_BuildAnchorPath($fStartRow, $fStartCol, $fTargetRow, $fTargetCol, $bDiagonalExit, ByRef $aPath, ByRef $iCount)
+    Local $iTargetRow = $fTargetRow
+    Local $iTargetCol = $fTargetCol
+
     ; --- Squelette du trajet en coordonnees grille (rangee, colonne), la
     ; position de depart incluse en tete (elle sert a orienter la coupe du
     ; premier coin mais n'est pas emise comme waypoint). ---
@@ -411,7 +432,7 @@ Func StudentWalk_Start($iStudent)
         ; marcheur recible rejoint son couloir a la verticale) : 0.25 rangee
         ; en arriere + 0.25 colonne vers la premiere destination laterale.
         Local $fExitCol = $fStartCol
-        If Int($g_aStudents[$iStudent][$STUDENT_SEATED]) <> 0 Then
+        If $bDiagonalExit Then
             If $fFirstLateralCol > $fStartCol Then
                 $fExitCol = $fStartCol + $STUDENT_WALK_DIAGONAL_COL_OFFSET
             ElseIf $fFirstLateralCol < $fStartCol Then
@@ -443,12 +464,9 @@ Func StudentWalk_Start($iStudent)
     ; (meme repli que ClassroomNav_PathToStudentSide pour James).
     StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $iTargetRow, $iTargetCol)
 
-    Local $aPath[$STUDENT_WALK_MAX_POINTS][2]
-    Local $iCount = 0
+    $iCount = 0
     StudentWalk_EmitWaypointsFromGrid($aGridPath, $iGridCount, $aPath, $iCount)
-
-    StudentWalk_CommitWalkerPath($iStudent, $aPath, $iCount, $STUDENT_EXIT_MODE_NONE)
-    Return True
+    Return ($iCount > 0)
 EndFunc
 
 ; Emission des waypoints monde depuis un squelette grille (le point 0, position

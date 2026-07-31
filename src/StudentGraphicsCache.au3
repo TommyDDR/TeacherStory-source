@@ -136,7 +136,11 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeUpperHeight[0]
     ReDim $g_aStudentCompositeMouth[0]
     ReDim $g_aStudentCompositeArms[0]
+    ReDim $g_aStudentCompositeEyes[0]
     ReDim $g_aStudentCompositeHeadTurned[0]
+    ReDim $g_aStudentExprMouth[0]
+    ReDim $g_aStudentExprEyes[0]
+    ReDim $g_aStudentExprArms[0]
     ; Versions par eleve remises a zero avec les composites (issue #737) : le
     ; bump global ci-dessus suffit a salir les composites de table, les compteurs
     ; individuels repartent donc de zero pour la nouvelle cohorte.
@@ -230,7 +234,16 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentCompositeUpperHeight[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeMouth[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeArms[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeEyes[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeHeadTurned[UBound($g_aStudents)]
+    ReDim $g_aStudentExprMouth[UBound($g_aStudents)]
+    ReDim $g_aStudentExprEyes[UBound($g_aStudents)]
+    ReDim $g_aStudentExprArms[UBound($g_aStudents)]
+    For $i = 0 To UBound($g_aStudents) - 1
+        $g_aStudentExprMouth[$i] = -1
+        $g_aStudentExprEyes[$i] = -1
+        $g_aStudentExprArms[$i] = -1
+    Next
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentSelectableGlowBitmap[UBound($g_aStudents)]
@@ -249,6 +262,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
         $g_aStudentCompositeMouth[$i] = Student_GetCurrentMouthId($i)
         $g_aStudentCompositeArms[$i] = Student_GetCurrentArmsIndex($i)
+        $g_aStudentCompositeEyes[$i] = Student_GetCurrentEyesId($i)
         $g_aStudentCompositeHeadTurned[$i] = Student_IsHeadTurned($i)
     Next
 
@@ -507,6 +521,9 @@ Func Student_GetCurrentArmsIndex($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_ARMS_IDLE_STAND
     EndIf
+    If $iIndex < UBound($g_aStudentExprArms) And Int($g_aStudentExprArms[$iIndex]) >= 0 Then
+        Return Int($g_aStudentExprArms[$iIndex])
+    EndIf
 
     ; Eleve exclu tant qu'il est detache (petit saut en arriere) : compte comme
     ; assis a sa table -- il croise les bras pendant toute la cinematique.
@@ -533,7 +550,7 @@ EndFunc
 Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX, $iDstY)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $g_aStudents[$iIndex][$STUDENT_EYES_ID] * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, Student_GetCurrentMouthId($iIndex) * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
 EndFunc
@@ -554,12 +571,42 @@ Func Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iDstX, $
     _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorX, 0)
 EndFunc
 
-; Colonne de bouche a dessiner pour un eleve (US #729) : une expression liee a
-; son etat de jeu si elle s'applique, sinon sa bouche au repos tiree au hasard
-; a sa creation. Point d'extension unique pour les futures expressions.
+; --- Expression imposee par un evenement (US #745) ---------------------------
+; Bouche, yeux et pose de bras forces sur un eleve le temps d'un effet (lancer
+; d'objet, reception). Passer -1 sur un champ le laisse deduit de l'etat de jeu.
+; Le composite haut est recuit par Student_EnsureCompositeUpper, qui suit ces
+; trois valeurs comme les autres.
+Func Student_SetExpression($iIndex, $iMouthId, $iEyesId, $iArmsIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentExprMouth) Then Return
+    $g_aStudentExprMouth[$iIndex] = $iMouthId
+    $g_aStudentExprEyes[$iIndex] = $iEyesId
+    $g_aStudentExprArms[$iIndex] = $iArmsIndex
+EndFunc
+
+Func Student_ClearExpression($iIndex)
+    Student_SetExpression($iIndex, -1, -1, -1)
+EndFunc
+
+; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
+Func Student_GetCurrentEyesId($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return 0
+    EndIf
+    If $iIndex < UBound($g_aStudentExprEyes) And Int($g_aStudentExprEyes[$iIndex]) >= 0 Then
+        Return Int($g_aStudentExprEyes[$iIndex])
+    EndIf
+    Return Int($g_aStudents[$iIndex][$STUDENT_EYES_ID])
+EndFunc
+
+; Colonne de bouche a dessiner pour un eleve (US #729) : la surcharge
+; d'expression si elle est posee, sinon une expression liee a son etat de jeu,
+; sinon sa bouche au repos tiree au hasard a sa creation.
 Func Student_GetCurrentMouthId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_MOUTH_IDLE_FIRST
+    EndIf
+    If $iIndex < UBound($g_aStudentExprMouth) And Int($g_aStudentExprMouth[$iIndex]) >= 0 Then
+        Return Int($g_aStudentExprMouth[$iIndex])
     EndIf
     ; Plus aucun point d'ennui : l'eleve sourit.
     Local $iBoredom = Int($g_aStudents[$iIndex][$STUDENT_BOREDOM])
@@ -592,9 +639,11 @@ Func Student_EnsureCompositeUpper($iIndex)
 
     Local $iMouthId = Student_GetCurrentMouthId($iIndex)
     Local $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
+    Local $iEyesId = Student_GetCurrentEyesId($iIndex)
     Local $bHeadTurned = Student_IsHeadTurned($iIndex)
     If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
             And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex _
+            And $g_aStudentCompositeEyes[$iIndex] = $iEyesId _
             And $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned Then
         Return
     EndIf
@@ -613,6 +662,7 @@ Func Student_EnsureCompositeUpper($iIndex)
     $g_aStudentCompositeUpperHeight[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
     $g_aStudentCompositeMouth[$iIndex] = $iMouthId
     $g_aStudentCompositeArms[$iIndex] = $iArmsIndex
+    $g_aStudentCompositeEyes[$iIndex] = $iEyesId
     $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned
 
     ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
