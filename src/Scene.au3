@@ -303,6 +303,9 @@ Func Scene_SetActiveScene($iSceneType)
     ; Main levee en attente / echange en cours (US #735) : soldes au changement
     ; de scene, comme la popup d'attaque (leurs minuteurs ne tournent qu'en classe).
     RaiseHand_Reset()
+    ; Crise de nerfs en attente (issue #749) : elle ne se joue qu'en classe, une
+    ; attente laissee en place ressortirait au retour en cours.
+    CrisisCutscene_Reset()
     ; Objet lance (US #745) : il ne survit pas au changement de scene (son vol
     ; et ses particules ne sont mis a jour qu'en classe).
     ClassroomObject_Reset()
@@ -1564,6 +1567,18 @@ Func Scene_AdjustTurnElapsed($iDelta)
     If $iDelta > 0 And Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() Then
         Local $iCause = Mission_ResolveEndOfCourse($iDelta)
         If $iCause <> $MISSION_END_CAUSE_NONE Then
+            ; Fin par sablier epuise : le tour qui declenche la sonnerie est bien
+            ; consomme (issue #749). Sans ca, le compteur reste un cran en
+            ; dessous du maximum et le HUD affiche encore « 1 tour » pendant
+            ; toute la cinematique de fin, puis sur le bilan. On ne touche QUE le
+            ; compteur : les effets de tour (Scene_ProcessTurnAdvance, skills,
+            ; assistants) ne doivent pas jouer une fois le cours fini, et le
+            ; marqueur de main suit pour ne pas retirer une main au passage
+            ; (Skills_EnsureTurnHand compare marqueur et tour ecoule).
+            If $iCause = $MISSION_END_CAUSE_VICTORY_TIMEOUT Then
+                $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
+                $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+            EndIf
             $g_iMissionPendingEndCause = $iCause
             Return
         EndIf

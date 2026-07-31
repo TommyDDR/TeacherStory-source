@@ -1246,7 +1246,12 @@ Func Hud_UpdateDisplayedResources()
     ; du timer rest, dans Teacher_Update). Le lerp reprend une fois les
     ; deux etats relaches, ce qui synchronise visuellement le drain du
     ; sablier avec l'apparition du chrono via Render_DrawRoomChrono.
-    If Teacher_HasSpecialAnimation() Or $g_tScene[$SCENE_PROF_RESTING] Then
+    ; Exception : fin de cours en attente (issue #749). La cinematique de
+    ; sonnerie vaut justement Teacher_HasSpecialAnimation ; sans cette
+    ; derogation, le compteur affiche bien 0 tour mais le sable reste fige au
+    ; niveau du tour precedent pendant toute la mise en scene.
+    If $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE And _
+            (Teacher_HasSpecialAnimation() Or $g_tScene[$SCENE_PROF_RESTING]) Then
         Return
     EndIf
 

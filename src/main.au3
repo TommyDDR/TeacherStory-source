@@ -4918,6 +4918,10 @@ Func Game_Update()
         ; Cloture de tour des assistants (issue #615) : avant le check de fin
         ; de mission pour que l'XP bonus de Peggy compte dans le cours.
         CourseAssistant_UpdateTurnSettlement()
+        ; Crise de nerfs mise en attente derriere une autre cinematique (issue
+        ; #749) : elle demarre ici, avant que la cause de fin GAMEOVER ne soit
+        ; consommee plus bas et avant le tirage de la main du tour suivant.
+        CrisisCutscene_UpdatePending()
         Skills_EnsureTurnHand()
         If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
             If MissionEnd_IsActive() Then
@@ -4926,6 +4930,15 @@ Func Game_Update()
                 ; Cinematique de fin de cours en cours (issue #638) : la cause
                 ; reste posee (HUD verrouille via Hud_AreInteractionsLocked) et
                 ; le bilan sera declenche par son callback de fin.
+            ElseIf TeacherCutscene_IsActive() Or CrisisCutscene_IsPending() Then
+                ; Une cinematique tient encore James (lancer de skill, crise de
+                ; nerfs, echange avec un eleve...) : la cause reste posee
+                ; (issue #749). Sans cette attente, le bilan s'ouvrait par-dessus
+                ; et coupait la cinematique — le craquage nerveux et la sonnerie
+                ; de fin de cours n'etaient plus joues. La crise se termine par
+                ; son propre MissionEnd_Trigger(GAMEOVER), les fins victorieuses
+                ; repassent par la cinematique de sortie de classe une fois James
+                ; libre.
             ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 And UBound($g_aStudentGradeFloats) = 0 And UBound($g_aXpGainVfxEvents) = 0 And UBound($g_aXpGainVfxTraits) = 0 Then
                 ; Fin victorieuse : cinematique de sortie de classe d'abord
                 ; (issue #638) ; sinon (game over...) bilan direct comme avant.

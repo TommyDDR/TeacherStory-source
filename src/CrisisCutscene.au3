@@ -8,9 +8,54 @@
 
 Global Const $CRISIS_FLOAT_TEXT_COLOR = 0xFFFFD27A
 
+; Crise declenchee alors qu'une autre cinematique tient James : elle est mise en
+; attente ici et demarre des qu'il est libre (cf. CrisisCutscene_UpdatePending).
+Global $g_bCrisisCutscenePending = False
+
 Func CrisisCutscene_Trigger()
     If MissionEnd_IsActive() Then Return
+    ; Lancer de skill, echange avec un eleve qui leve la main... : la crise ne
+    ; peut pas demarrer par-dessus, mais elle ne doit pas etre perdue pour
+    ; autant (issue #749). Sans cette mise en attente, la cause de fin GAMEOVER
+    ; posee dans la foulee ouvrait le bilan directement, sans craquage nerveux.
+    If TeacherCutscene_IsActive() Then
+        $g_bCrisisCutscenePending = True
+        Return
+    EndIf
+
+    $g_bCrisisCutscenePending = False
+    CrisisCutscene_Start()
+EndFunc
+
+; Demarre la crise mise en attente des que plus aucune cinematique ne tient
+; James. Appelee chaque frame en classe (Game_Update), AVANT la consommation de
+; la cause de fin de cours et le tirage de la main du tour suivant.
+Func CrisisCutscene_UpdatePending()
+    If Not $g_bCrisisCutscenePending Then Return
+    If MissionEnd_IsActive() Or Not Scene_IsSchool() Or Not Mission_HasActive() Then
+        $g_bCrisisCutscenePending = False
+        Return
+    EndIf
     If TeacherCutscene_IsActive() Then Return
+    ; Self-control remonte entre-temps (soin, sauvegarde Tizoc) : plus de crise.
+    If Int($g_tScene[$SCENE_PROF_HP]) > 0 Then
+        $g_bCrisisCutscenePending = False
+        Return
+    EndIf
+
+    $g_bCrisisCutscenePending = False
+    CrisisCutscene_Start()
+EndFunc
+
+Func CrisisCutscene_IsPending()
+    Return $g_bCrisisCutscenePending
+EndFunc
+
+Func CrisisCutscene_Reset()
+    $g_bCrisisCutscenePending = False
+EndFunc
+
+Func CrisisCutscene_Start()
 
 Local $aSteps[29][$TCS_COLS] = [ _
     [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
