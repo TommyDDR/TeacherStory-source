@@ -758,17 +758,20 @@ Func Save_EnsureEtatsEffets()
             "FOREIGN KEY(etat_id) REFERENCES etats(id)" & _
             ")")
 
-    Local $aSql[48] = [ _
+    Local $aSql[53] = [ _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'insensible', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (1, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (2, 'on_knowledge_gain', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (3, 'passive', 'stat_flat', 'self', 'damage_taken', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (4, 'passive', 'flag', 'self', 'fast_turn_rate', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (5, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (5, 'passive', 'flag', 'self', 'insensible', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (5, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (6, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (6, 'passive', 'flag', 'self', 'insensible', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (6, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (7, 'passive', 'stat_flat', 'self', 'damage_dealt', 'add', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (7, 'passive', 'flag', 'self', 'fast_turn_rate', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (8, 'turn_start', 'periodic_stat', 'self', 'boredom', 'add', 1, -1, NULL, NULL);", _
@@ -788,6 +791,7 @@ Func Save_EnsureEtatsEffets()
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (24, 'turn_start', 'periodic_stat', 'self', 'boredom', 'add', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'turn_start', 'periodic_stat', 'self', 'life', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (26, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (27, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (28, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 2, -1, NULL, NULL);", _
@@ -806,6 +810,7 @@ Func Save_EnsureEtatsEffets()
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (37, 'passive', 'flag', 'self', 'untargetable', 'set', 1, 3, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (38, 'turn_start', 'periodic_stat', 'self', 'life', 'sub', 1, 2, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (38, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, 2, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (39, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, 3, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (40, 'turn_start', 'periodic_stat', 'self', 'self_control', 'add', 1, 3, NULL, NULL);" _
   ]
 

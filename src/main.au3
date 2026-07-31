@@ -1545,6 +1545,11 @@ Global $g_bClassWindowHovered = False
 ; ou "" : pilote la popup "nom" ancree sur la souris (issue #719).
 Global $g_sClassDecorHoverName = ""
 Global $g_sHomeDecorHoverName = ""
+; Force le recalcul des cibles de survol a la prochaine frame, sans attendre le
+; gate (souris immobile + camera stable, cf. Input_HandleMouse). Pose par
+; Input_ResetSceneHover pour qu'une popup de survol reapparaisse des la fermeture
+; d'une modale, et non jusqu'a 12 frames plus tard (US #752).
+Global $g_bHoverForceDirty = False
 Global $g_iHudSelectedType = $HUD_SLOT_NONE
 Global $g_iHudSelectedIndex = -1
 Global $g_aStaffRoomAssistantSlots[2] = [-1, -1]
@@ -4472,6 +4477,34 @@ Func Input_HandleKeyboard()
     $bXDown = $bXNow
 EndFunc
 
+; Solde tous les survols de scene en cours (US #752). Les branches modales de
+; Input_HandleMouse rendent la main AVANT le gate de survol : sans ce reset, les
+; popups de survol (nom de decor, fenetre de classe, action rest room, bulle
+; « leve la main »...) resteraient figees a l'ecran pendant toute la duree de la
+; modale. Le drapeau force-dirty fait recalculer le survol des la frame qui suit
+; la fermeture, sans attendre le filet periodique du gate.
+; Le kind de survol salle des profs / chambre vaut -1 quand rien n'est survole
+; (les enums $SR_HIT_* / $HOME_HIT_* demarrent a 0).
+Func Input_ResetSceneHover()
+    $g_iHudHoverType = $HUD_SLOT_NONE
+    $g_iHudHoverIndex = -1
+    $g_iRestRoomHoveredActionSkillId = -1
+    $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
+    $g_bClassWindowHovered = False
+    $g_sClassDecorHoverName = ""
+    $g_sHomeDecorHoverName = ""
+    $g_iStaffRoomHoverKind = -1
+    $g_iStaffRoomHoverDecorIndex = -1
+    $g_iHomeHoverKind = -1
+    $g_iHomeHoverDecorIndex = -1
+    $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
+    AssistVisual_UpdateHover(-1, -1)
+    RaiseHand_UpdateHover(-1, -1)
+    ClassroomObject_UpdateHover(-1, -1)
+    RenderOutGameUi_ResetHover()
+    $g_bHoverForceDirty = True
+EndFunc
+
 ; Saisie souris (issue #495) : hover global + clics par overlay/scene, dans
 ; l'ordre d'origine (chaque overlay actif consomme le clic et sort). Extraite de
 ; Input_Handle sans reordonner. $bEnterNow/$bEnterDown et $bMouseRightDown, qui ne
@@ -4508,6 +4541,7 @@ Func Input_HandleMouse()
         ; clic (gauche ou droit) n'importe ou le ferme et est consomme ; aucune
         ; autre action ne se declenche.
         If ValeurTableau_IsOpen() Then
+            Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then ValeurTableau_Close()
             $bEnterDown = $bEnterNow
             Return
@@ -4516,6 +4550,7 @@ Func Input_HandleMouse()
         ; Overlay de message d'erreur (issue #644) : modal. Un clic (gauche ou
         ; droit) n'importe ou le ferme et est consomme ; aucune autre action.
         If ErrorOverlay_IsOpen() Then
+            Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then ErrorOverlay_Close()
             $bEnterDown = $bEnterNow
             Return
@@ -4525,6 +4560,7 @@ Func Input_HandleMouse()
         ; ligne visee ; un clic gauche resout (achat / annulation), un clic droit
         ; ou un clic hors popup l'annule. Le clic est consomme dans tous les cas.
         If BuyPopup_IsOpen() Then
+            Input_ResetSceneHover()
             BuyPopup_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             If $bLeftPressed Then
                 BuyPopup_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
@@ -4540,6 +4576,7 @@ Func Input_HandleMouse()
         ; ligne visee, un clic gauche sur une ligne resout ; tout autre clic est
         ; consomme sans effet.
         If RaiseHand_IsChoiceOpen() Then
+            Input_ResetSceneHover()
             RaiseHand_UpdateChoiceHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             If $bLeftPressed Then
                 RaiseHand_HandleChoiceClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
@@ -4569,11 +4606,12 @@ Func Input_HandleMouse()
         Static $iHoverLastCameraY = -99999
         Static $iHoverFramesSinceRefresh = 999
         $iHoverFramesSinceRefresh += 1
-        Local $bHoverDirty = ($bLeftPressed Or $bRightPressed Or _
+        Local $bHoverDirty = ($bLeftPressed Or $bRightPressed Or $g_bHoverForceDirty Or _
                 $iUiMouseX <> $iHoverLastMouseX Or $iUiMouseY <> $iHoverLastMouseY Or _
                 Render_GetSnappedCameraX() <> $iHoverLastCameraX Or _
                 Render_GetSnappedCameraY() <> $iHoverLastCameraY Or _
                 $iHoverFramesSinceRefresh >= 12)
+        $g_bHoverForceDirty = False
         If $bHoverDirty Then
             $iHoverLastMouseX = $iUiMouseX
             $iHoverLastMouseY = $iUiMouseY
@@ -4813,19 +4851,9 @@ Func Input_HandleMouse()
         EndIf
         $bEnterDown = $bEnterNow
     Else
+        ; Curseur hors de la fenetre : meme solde de survol que sous une modale.
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = False
-        $g_iHudHoverType = $HUD_SLOT_NONE
-        $g_iHudHoverIndex = -1
-        $g_iRestRoomHoveredActionSkillId = -1
-        $g_iHomeHoveredValeurId = -1
-        $g_bClassWindowHovered = False
-        $g_bAssistVisualHovered = False
-        $g_sClassDecorHoverName = ""
-        $g_sHomeDecorHoverName = ""
-        $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
-        $g_iOutUiHoveredStudent = -1
-        $g_iOutUiHoveredXp = 0
-        $g_iOutUiHoveredGrade = 0
+        Input_ResetSceneHover()
         $bEnterDown = $bEnterNow
     EndIf
 EndFunc

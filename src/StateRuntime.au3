@@ -240,6 +240,13 @@ Func State_ScriptedStateHasFlag($iStudentId, $iEtatId, $sLogicKey, $sFlag)
                 Case "cannot_act", "untargetable"
                     Return True
             EndSwitch
+        Case "reflection"
+            ; Un etat scripted ne lit pas ses lignes etat_effets (voir
+            ; State_StudentHasFlag) : le flag "cannot_act" de la Reflexion
+            ; (US #752) doit donc etre repris ici, comme pour "corner".
+            If StringLower($sFlag) = "cannot_act" Then
+                Return True
+            EndIf
     EndSwitch
 
     Return False
