@@ -314,9 +314,12 @@ Func Save_LoadStudentActiveStates()
         Return False
     EndIf
 
+    ; Repose en masse : pas de son ni de texte "tap" d'application (US #759).
+    $g_bStateFeedbackSuppressed = True
     While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
         State_AddActiveState(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), $aRow[3], Int(Number($aRow[4])), String($aRow[5]))
     WEnd
+    $g_bStateFeedbackSuppressed = False
 
     _SQLite_QueryFinalize($hQuery)
     Return True

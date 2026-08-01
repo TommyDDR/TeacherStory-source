@@ -78,22 +78,29 @@ Func Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb
 EndFunc
 
 ; Sème un seul texte "tap" flottant a une position ecran donnee. $fDelaySeconds
-; permet de differer son apparition (effet de frappe sequentielle).
-Func Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds = 0, $iOutlineRgb = -1, $iFontSize = $TCS_TAP_TEXT_FONT_SIZE)
+; permet de differer son apparition (effet de frappe sequentielle). $iRisePx
+; surcharge la hauteur de montee (-1 = $TCS_TAP_TEXT_RISE_PX) et $iLifeMs la
+; duree de l'animation (-1 = $TCS_TAP_TEXT_LIFE_MS) ; la montee et le fondu
+; restant exprimes en ratio de la duree de vie, ils suivent la surcharge.
+Func Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds = 0, $iOutlineRgb = -1, $iFontSize = $TCS_TAP_TEXT_FONT_SIZE, $iRisePx = -1, $iLifeMs = -1)
     If $sText = "" Then
         Return
     EndIf
+    If $iLifeMs < 0 Then
+        $iLifeMs = $TCS_TAP_TEXT_LIFE_MS
+    EndIf
     Local $iBase = UBound($g_aTeacherTapTexts)
-    ReDim $g_aTeacherTapTexts[$iBase + 1][9]
+    ReDim $g_aTeacherTapTexts[$iBase + 1][10]
     $g_aTeacherTapTexts[$iBase][0] = $iScreenX
     $g_aTeacherTapTexts[$iBase][1] = $iScreenY
     $g_aTeacherTapTexts[$iBase][2] = $sText
     $g_aTeacherTapTexts[$iBase][3] = $iRgb
-    $g_aTeacherTapTexts[$iBase][4] = $TCS_TAP_TEXT_LIFE_MS / 1000
-    $g_aTeacherTapTexts[$iBase][5] = $TCS_TAP_TEXT_LIFE_MS / 1000
+    $g_aTeacherTapTexts[$iBase][4] = $iLifeMs / 1000
+    $g_aTeacherTapTexts[$iBase][5] = $iLifeMs / 1000
     $g_aTeacherTapTexts[$iBase][6] = $fDelaySeconds
     $g_aTeacherTapTexts[$iBase][7] = $iOutlineRgb
     $g_aTeacherTapTexts[$iBase][8] = $iFontSize
+    $g_aTeacherTapTexts[$iBase][9] = $iRisePx
 EndFunc
 
 ; Sème une rafale de textes "tap" autour d'un node de la scene active.
@@ -146,7 +153,7 @@ Func Teacher_UpdateTapTexts()
         EndIf
         If $g_aTeacherTapTexts[$i][4] > 0 Then
             If $iWrite <> $i Then
-                For $j = 0 To 8
+                For $j = 0 To 9
                     $g_aTeacherTapTexts[$iWrite][$j] = $g_aTeacherTapTexts[$i][$j]
                 Next
             EndIf
@@ -155,7 +162,7 @@ Func Teacher_UpdateTapTexts()
     Next
 
     If $iWrite <> $iCount Then
-        ReDim $g_aTeacherTapTexts[$iWrite][9]
+        ReDim $g_aTeacherTapTexts[$iWrite][10]
     EndIf
 EndFunc
 

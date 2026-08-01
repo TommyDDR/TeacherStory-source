@@ -60,6 +60,24 @@ Global Const $STATE_LOGIC_SIMPLE = "simple"
 Global Const $STATE_LOGIC_SCRIPTED = "scripted"
 Global Const $STATE_DURATION_INFINITE = -1
 
+; Feedback d'application d'un etat sur un eleve (US #759) : son + nom de l'etat
+; en texte "tap" blanc, a CHAQUE application (y compris quand l'etat etait deja
+; actif et que seule sa duree / sa pile est rafraichie). Le texte demarre sur la
+; tete de l'eleve (haut de son composite, cf. $STUDENT_COMPOSITE_TOP) et monte
+; en ease-out, selon les reglages partages $STUDENT_TAP_TEXT_RISE_PX /
+; $STUDENT_TAP_TEXT_LIFE_MS ; la montee est portee par
+; Render_DrawTeacherTapTexts. Le son depend du type de l'etat : bonus
+; (type > 0) ou malus / critique.
+Global Const $STATE_APPLY_SFX_BONUS = "assets/sounds/sfx/94__SFX_buff.wav"
+Global Const $STATE_APPLY_SFX_MALUS = "assets/sounds/sfx/46__SFX_debuff02.wav"
+Global Const $STATE_APPLY_TAP_RGB = 0xFFFFFF ; blanc, cf. $COLOR_WHITE (les taps prennent du RGB, pas de l'ARGB)
+Global Const $STATE_APPLY_TAP_OFFSET_X = 6
+
+; Leve pendant le rechargement d'une sauvegarde : les etats y sont reposes en
+; masse (Save_LoadStudentActiveStates) sans que le joueur ait rien a voir ni
+; entendre.
+Global $g_bStateFeedbackSuppressed = False
+
 Global $g_aStateDefinitions[0][$STATE_DEF_MAX]
 Global $g_aStateEffects[0][$STATE_EFFECT_MAX]
 Global $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
@@ -247,6 +265,37 @@ Func State_GetDefinitionDesc($iEtatId)
     Return String($g_aStateDefinitions[$iIndex][$STATE_DEF_DESC])
 EndFunc
 
+; Joue le feedback d'application d'un etat sur un eleve (cf. en-tete).
+; Silencieux hors scene ecole, sur un eleve absent (retard, exclusion, toilettes)
+; ou battu : son sprite n'est alors pas a l'ecran.
+Func State_NotifyStateApplied($iStudentId, $iEtatId)
+    If $g_bStateFeedbackSuppressed Then
+        Return
+    EndIf
+    If Int($g_tScene[$SCENE_ACTIVE_TYPE]) <> $SCENE_TYPE_SCHOOL Then
+        Return
+    EndIf
+    If Not State_IsStudentActive($iStudentId) Then
+        Return
+    EndIf
+
+    Local $sStateName = State_GetDefinitionName($iEtatId)
+    If $sStateName = "" Then
+        Return
+    EndIf
+
+    If State_GetDefinitionType($iEtatId) > 0 Then
+        Sound_PlaySfx($STATE_APPLY_SFX_BONUS)
+    Else
+        Sound_PlaySfx($STATE_APPLY_SFX_MALUS)
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudentId][$STUDENT_WORLD_X]) + Render_ScaledSize($STATE_APPLY_TAP_OFFSET_X)
+    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudentId][$STUDENT_WORLD_Y]) + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
+    Teacher_SpawnTapText($iScreenX, $iScreenY, $sStateName, $STATE_APPLY_TAP_RGB, 0, -1, _
+            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
+EndFunc
+
 Func State_GetEffectsForTiming($iEtatId, $sTiming)
     Local $aResult[0][$STATE_EFFECT_MAX]
     Local $iCount = 0
@@ -298,6 +347,7 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
                 $g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING] = $iNewDuration
             EndIf
             Student_InvalidateStatusVisuals($iStudentId)
+            State_NotifyStateApplied($iStudentId, $iEtatId)
             Return
         EndIf
     Next
@@ -315,6 +365,7 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_STACKS] = $iStacks
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_FLAGS] = String($sFlags)
     Student_InvalidateStatusVisuals($iStudentId)
+    State_NotifyStateApplied($iStudentId, $iEtatId)
 EndFunc
 
 Func State_FindTeacherActiveStateIndex($iEtatId)

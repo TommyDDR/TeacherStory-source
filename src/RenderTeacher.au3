@@ -267,7 +267,7 @@ Func Render_DrawTeacherTapTexts()
         Return
     EndIf
 
-    Local $iRise = Render_ScaledOffset($TCS_TAP_TEXT_RISE_PX)
+    Local $iDefaultRise = Render_ScaledOffset($TCS_TAP_TEXT_RISE_PX)
     For $i = 0 To UBound($g_aTeacherTapTexts) - 1
         ; Pas encore apparu (delai de frappe en cours).
         If $g_aTeacherTapTexts[$i][6] > 0 Then
@@ -290,6 +290,10 @@ Func Render_DrawTeacherTapTexts()
         ; ralentit jusqu'a l'arret en fin de course.
         Local $fInv = 1 - $fT
         Local $fRise = 1 - ($fInv * $fInv * $fInv)
+        Local $iRise = $iDefaultRise
+        If Int($g_aTeacherTapTexts[$i][9]) >= 0 Then
+            $iRise = Render_ScaledOffset(Int($g_aTeacherTapTexts[$i][9]))
+        EndIf
         Local $iY = $g_aTeacherTapTexts[$i][1] - Int($iRise * $fRise)
 
         ; Opaque pendant la montee, puis fondu sur la fin de vie.

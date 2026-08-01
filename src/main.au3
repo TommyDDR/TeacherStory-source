@@ -277,6 +277,11 @@ Global Const $TCS_TAP_TEXT_STAGGER_MS = 250
 ; disparaitre : avant, il monte (decelere jusqu'a l'arret) en restant opaque ;
 ; apres, il s'efface en fondu.
 Global Const $TCS_TAP_TEXT_FADE_START = 0.6
+; Variante "tap" posee sur la tete d'un ELEVE : nom d'etat applique (US #759) et
+; "Oops!" du lanceur d'objet. Montee plus courte et animation plus longue que le
+; tap de base, les deux feedbacks partageant ces valeurs pour rester identiques.
+Global Const $STUDENT_TAP_TEXT_RISE_PX = 10
+Global Const $STUDENT_TAP_TEXT_LIFE_MS = 1250
 ; Cinematique "correction des copies" : prenoms "Prenom +0.5" flottants au-
 ; dessus de James, apparition sequentielle (reutilise le systeme de tap texts).
 ; Police plus grosse que le tap text, et couleurs (texte + contour) selon le
@@ -1337,8 +1342,9 @@ Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][13]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
 ; vie restante (s), vie max (s), delai d'apparition restant (s),
-; rgb contour (-1 = aucun), taille de police].
-Global $g_aTeacherTapTexts[0][9]
+; rgb contour (-1 = aucun), taille de police,
+; hauteur de montee en px (-1 = $TCS_TAP_TEXT_RISE_PX)].
+Global $g_aTeacherTapTexts[0][10]
 ; Etat du gobelet en vol (salle des profs, issue #593). Actif entre le lancer
 ; (StaffRoom_LaunchCoffeeCup) et l'arrivee dans la corbeille. Depart/cible en
 ; coordonnees monde, timer pour la parabole + le defilement des 4 sprites.
