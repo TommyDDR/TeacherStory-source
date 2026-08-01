@@ -873,8 +873,34 @@ Func Scene_MoveStudentToTable($iStudent, $iTableIndex)
     Return True
 EndFunc
 
-; Une place est-elle occupee du point de vue des deplacements (Meneur,
-; Demenageur) ? Un eleve exclu (skill Exclusion) dont l'animation de sortie est
+; Avance une table d'un rang vers le tableau (skill chouchou « Déménageur »,
+; US #775). La case visee doit etre libre de TOUTE table : c'est a l'appelant de
+; le verifier (MoveTableAnim_FindMovableTable). La rangee de l'occupant suit
+; celle de sa table, mais sa position visuelle n'est PAS recalculee ici : il est
+; debout a cote et rejoint sa place a pied a la fin de la glisse.
+Func Scene_MoveTableForward($iTableIndex)
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        Return False
+    EndIf
+
+    Local $iRow = Int($g_aTables[$iTableIndex][$TABLE_ROW])
+    If $iRow <= 0 Then
+        Return False
+    EndIf
+
+    $g_aTables[$iTableIndex][$TABLE_ROW] = $iRow - 1
+    Local $iOccupant = Int($g_aTables[$iTableIndex][$TABLE_OCCUPANT])
+    If $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) Then
+        $g_aStudents[$iOccupant][$STUDENT_ROW] = $iRow - 1
+    EndIf
+
+    ; Grille d'index, positions monde et ordre de tri refaits au prochain acces.
+    $g_bTableCacheDirty = True
+    Return True
+EndFunc
+
+; Une place est-elle occupee du point de vue des deplacements d'eleves
+; (Meneur) ? Un eleve exclu (skill Exclusion) dont l'animation de sortie est
 ; terminee a quitte la classe : sa place redevient une cible valide, meme si son
 ; cartable reste affiche (occupation visuelle conservee via TABLE_OCCUPANT,
 ; US #711/#727). Tant qu'il marche encore vers la porte (walker vivant), la
@@ -983,9 +1009,18 @@ Func Scene_EnsureTableLayoutCache()
     Local $iTableHeight = Render_GetAssetHeight($iTableAsset)
     Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
 
+    ; Table en cours de deplacement (skill « Déménageur », US #775) : son
+    ; decalage visuel entre dans la position ET dans la profondeur, pour que le
+    ; tri suive la table pendant sa glisse. Tableaux vides hors animation.
+    Local $bAnimOffsets = (UBound($g_aTableAnimOffsetX) = $iTableCount)
+
     For $i = 0 To $iTableCount - 1
         Local $iWorldX = $iGridOriginX + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_X]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_X]) - 16
         Local $iWorldY = $iGridOriginY + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_Y]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 38
+        If $bAnimOffsets Then
+            $iWorldX += $g_aTableAnimOffsetX[$i]
+            $iWorldY += $g_aTableAnimOffsetY[$i]
+        EndIf
 
         $g_aTableWorldX[$i] = $iWorldX
         $g_aTableWorldY[$i] = $iWorldY

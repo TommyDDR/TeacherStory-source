@@ -762,6 +762,11 @@ EndFunc
 ; logique). Appele avant sauvegarde et au changement de scene : l'etat
 ; visuel doit refleter l'etat logique (le save stocke STUDENT_SEATED).
 Func StudentWalk_FinishAll()
+    ; Deplacement de table en cours (« Déménageur », US #775) : la table est
+    ; posee a sa place logique definitive avant que l'eleve ne soit rassis
+    ; ci-dessous (sinon il se rassoirait a une place que la table n'a pas
+    ; encore rejointe).
+    MoveTableAnim_FinishNow()
     ; Commit d'abord les deplacements differes non encore declenches (issue
     ; #632) : ils creent leurs marcheurs, tous assis juste apres.
     StudentMove_ApplyAllPending()

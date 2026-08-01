@@ -227,6 +227,10 @@ Func SkillCast_ArePostAnimationsDone()
     ; Invocation d'assistant etranger : James tient sa pose (derniere frame de
     ; FINGER) jusqu'a l'apparition de l'assistant derriere les nuages (#686).
     If ForeignAssistant_IsSummonVfxActive() Then Return False
+    ; Deplacement de table (« Déménageur », US #775) : James attend la fin de la
+    ; glisse et de la rassise de l'eleve avant de repartir au tableau (le HUD
+    ; reste verrouille pendant toute la sequence).
+    If MoveTableAnim_IsActive() Then Return False
     Return True
 EndFunc
 

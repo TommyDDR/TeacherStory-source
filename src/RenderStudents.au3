@@ -842,7 +842,11 @@ Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bD
         $iScrY = Render_WorldToScreenY($g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y])
     EndIf
 
-    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR_FLIP, $iX + 11, $iY - 7)
+    ; Deplacement de table (« Déménageur », US #775) : la chaise disparait le
+    ; temps de la glisse et reapparait a la nouvelle place a l'arrivee.
+    If Not MoveTableAnim_IsMovingTable($iTableIndex) Then
+        Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR_FLIP, $iX + 11, $iY - 7)
+    EndIf
     If $iStudentIndex >= 0 Then
         Render_DrawStudentLower($iStudentIndex, $iScrX, $iScrY, $bDefeated)
     EndIf
@@ -1006,6 +1010,14 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         $iBagStudent = $iStudentIndex
     ElseIf $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) And (Student_IsExcluded($iOccupant) Or Student_IsAtToilet($iOccupant)) Then
         $iBagStudent = $iOccupant
+    EndIf
+
+    ; Deplacement de table (« Déménageur », US #775) : rendue en direct (hors
+    ; cache) et sans sa chaise pendant la glisse. Bypass du cache pour ne pas y
+    ; figer un composite sans chaise qui resservirait apres l'animation.
+    If MoveTableAnim_IsMovingTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
+        Return
     EndIf
 
     Render_EnsureTableGroupCacheArrays()

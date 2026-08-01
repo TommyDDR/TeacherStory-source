@@ -579,6 +579,11 @@ Global Enum _
         $SKILL_CAST_KIND_PAIR, _
         $SKILL_CAST_KIND_PAIR_TABLE
 
+; Skill chouchou « Déménageur » (US #775, cf. MoveTableAnim.au3) : declare ici
+; et non dans son module, qui est inclus APRES SkillsLogic.au3 (lequel y fait
+; reference pour valider la cible et choisir le message d'erreur).
+Global Const $MOVE_TABLE_SKILL_ID = 63
+
 Global $SCHOOL_PATH_NODE_BACKBOARD = 0
 Global $SCHOOL_PATH_NODE_DESKTOP = 0
 Global $SCHOOL_PATH_NODE_DOOR = 0
@@ -1407,6 +1412,11 @@ Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
 Global $g_aTableOrder[0]
+; Decalage visuel par table pendant le deplacement d'une table (skill
+; « Déménageur », US #775) : integre au cache de layout ci-dessus (position,
+; profondeur et ordre de tri). Tableaux vides hors animation.
+Global $g_aTableAnimOffsetX[0]
+Global $g_aTableAnimOffsetY[0]
 Global $g_aTableIndexGrid[$CLASSROOM_LAYOUT_ROWS][$CLASSROOM_LAYOUT_COLS]
 Global $g_iTableCacheClassroom = -1
 Global $g_iTableCacheCount = -1
@@ -1815,6 +1825,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillCast.au3"
 #include "StudentHeadTraits.au3"
 #include "ExclusionCutscene.au3"
+#include "MoveTableAnim.au3"
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
@@ -4965,6 +4976,7 @@ Func Game_Update()
         Vieux_Update()
         StudentWalk_Update()
         ExclusionCutscene_Update()
+        MoveTableAnim_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

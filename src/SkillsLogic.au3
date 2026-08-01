@@ -937,12 +937,16 @@ EndFunc
 
 ; Overlay d'erreur (ErrorOverlay_Show, meme UX que les autres erreurs fonctionnelles)
 ; quand le cast d'un skill sur l'élève cliqué échoue : chouchou visé directement
-; -> _Err_CantTargetPet, tout autre échec de ciblage -> _Err_StudentUnavailable
-; (issue #717).
+; -> _Err_CantTargetPet, « Déménageur » sur une table qui ne peut pas avancer
+; -> _Err_CantMoveTable (US #775), tout autre échec de ciblage
+; -> _Err_StudentUnavailable (issue #717).
 Func Skills_ShowTargetError($iSkillId, $iStudent)
     Local $sKey = "_Err_StudentUnavailable"
     If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
         $sKey = "_Err_CantTargetPet"
+    ElseIf Int($iSkillId) = $MOVE_TABLE_SKILL_ID And State_IsStudentActive($iStudent) _
+            And Not MoveTableAnim_CanMoveStudentTable($iStudent) Then
+        $sKey = "_Err_CantMoveTable"
     EndIf
 
     ErrorOverlay_Show($sKey)
@@ -2599,7 +2603,7 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
             Return Skills_HandleLeaderAction($iSourceSkillId)
 
         Case "move_forward"
-            Return Skills_HandleMoveStudentForward($iTargetStudent)
+            Return Skills_HandleMoveTableForward($iTargetStudent)
 
         Case "exclude"
             Return Skills_HandleExcludeStudent($iTargetStudent)
@@ -3408,29 +3412,17 @@ Func Skills_GetCurrentHandSize()
     Return $iCount
 EndFunc
 
-Func Skills_HandleMoveStudentForward($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        $g_sSkillsLastError = "Eleve invalide."
-        Return False
-    EndIf
-    If Not State_IsStudentActive($iStudent) Then
-        $g_sSkillsLastError = "Eleve indisponible."
-        Return False
-    EndIf
-
-    Local $iTargetRow = Int($g_aStudents[$iStudent][$STUDENT_ROW]) - 1
-    Local $iTargetCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
-    Local $iTargetTable = Scene_FindTableIndex($iTargetRow, $iTargetCol)
-    If $iTargetTable < 0 Then
-        $g_sSkillsLastError = "Aucune place devant."
-        Return False
-    EndIf
-    If Scene_IsTableOccupiedForMovement($iTargetTable) Then
-        $g_sSkillsLastError = "La place devant est occupee."
+; Skill chouchou « Déménageur » (US #775) : c'est la TABLE de l'eleve cible qui
+; avance d'un rang, avec sa chaise et son occupant, vers une case sans table.
+; Le deplacement logique et sa mise en scene (recul de l'eleve, glisse de la
+; table en ease-out, rassise a pied) sont portes par MoveTableAnim.
+Func Skills_HandleMoveTableForward($iStudent)
+    If Not MoveTableAnim_TryStart($iStudent) Then
+        $g_sSkillsLastError = "Table non deplacable."
         Return False
     EndIf
 
-    Return Scene_MoveStudentToTable($iStudent, $iTargetTable)
+    Return True
 EndFunc
 
 Func Skills_HandleLeaderAction($iSourceSkillId = -1)
@@ -3947,6 +3939,12 @@ Func Skills_IsTargetCompatibleWithSkillLogic($iSkillId, $iStudent)
     Local $iSkillIndex = Skills_GetIndexById($iSkillId)
     If $iSkillIndex < 0 Then
         Return False
+    EndIf
+
+    ; « Déménageur » (US #775) : seule une table qui a une case SANS table
+    ; devant elle peut avancer (l'eleve du 1er rang n'a rien devant lui).
+    If Int($iSkillId) = $MOVE_TABLE_SKILL_ID Then
+        Return MoveTableAnim_CanMoveStudentTable($iStudent)
     EndIf
 
     Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
