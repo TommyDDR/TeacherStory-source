@@ -128,7 +128,7 @@ ChooseHelperTitle=Engager ::sname:: pour le cours suivant
 ChooseHelperCost=Engager pour ::cost::_{budget}
 HelperAlreadyChosen=Vous avez déjà engagé <font color='0x439ECB'>::sname::</font> pour le prochain cours. Il viendra avec vous en classe pour vous aider.
 Cancel=Annuler
-PetActionUnlocked=Vous avez débloqué l'action de chouchou liée au caractère **::mood::** !|{petAction} <font size='32' color='0x439ECB'>::name::</font>|<font color='0xE1F0F7'>::desc::</font>
+PetActionUnlocked=Vous avez débloqué l'action de chouchou liée au caractère ::mood:: !|{petAction} [0x439ECB]::name::|[0xE1F0F7]::desc::
 NewStudentAnnounceMale=Nouvel élève !
 NewStudentAnnounceFemale=Nouvelle élève !
 NewStudent=Un nouvel élève a rejoint votre classe ! Il vous a été envoyé par un autre professeur, **::name::**.

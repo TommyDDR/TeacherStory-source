@@ -680,6 +680,10 @@ Func RenderOutGameUi_DrawGameView()
     ; et le HUD, sans subir le shake.
     ErrorOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
+    ; Overlay de deblocage d'action de chouchou (issue #764) : meme z-order que
+    ; l'overlay d'erreur, dont il partage la chrome.
+    PetUnlockOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
     NodeEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 

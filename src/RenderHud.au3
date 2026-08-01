@@ -797,12 +797,9 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
 
     Local $sItemName = Items_GetPopupNameByHudIndex($iItemIndex)
     Local $sBodyText = Items_GetPopupDescByHudIndex($iItemIndex)
-    Local $sBuyLine = Render_GetHudItemPopupBuyLine($iItemIndex)
-    ; La valeur BuyTip contient le marqueur _{budget} qui represente l'icone
-    ; cochon (dessinee en dur) : on le retire du texte affiche et le cochon
-    ; n'est dessine qu'a son emplacement (ici, la fin de la ligne).
-    Local $bBuyPig = (StringInStr($sBuyLine, "_{budget}") > 0)
-    If $bBuyPig Then $sBuyLine = StringReplace($sBuyLine, "_{budget}", "")
+    ; La valeur BuyTip contient le marqueur _{budget} : normalise en token inline
+    ; {budget}, l'icone cochon est posee par le rendu tokenise.
+    Local $sBuyLine = Render_ExpandBudgetMarker(Render_GetHudItemPopupBuyLine($iItemIndex))
     Local $iSlotX = 0
     Local $iSlotY = 0
     Local $iSlotW = 0
@@ -822,10 +819,6 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
     Local $iDescY = 0
     Local $iBuyY = 0
     Local $iBuyTextW = 0
-    Local $iPigW = 0
-    Local $iPigH = 0
-    Local $iPigX = 0
-    Local $iPigY = 0
     Local $hBrush = 0
 
     If $sItemName = "" Or $sBodyText = "" Then
@@ -840,23 +833,16 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
     Hud_GetSlotRect($HUD_SLOT_ITEM, $iItemIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
     $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
     $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, 1)
-    $iPigW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
-    $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
-    If $iPigW < 0 Then $iPigW = 0
-    If $iPigH < 0 Then $iPigH = 0
-    ; Pas de marqueur _{budget} dans la phrase -> aucune reservation ni dessin du cochon.
-    If Not $bBuyPig Then
-        $iPigW = 0
-        $iPigH = 0
-    EndIf
     If $sBuyLine <> "" Then
-        $iBuyTextW = SkillsUi_MeasureSmallTextWidth($hGraphics, $sBuyLine, 1)
-        If ($iBuyTextW + $iPigW + Render_HudScaled(4) + ($SMALL_TEXT_PADDING_X * 2)) > $iPanelWidth Then
-            $iPanelWidth = $iBuyTextW + $iPigW + Render_HudScaled(4) + ($SMALL_TEXT_PADDING_X * 2)
+        ; Largeur icones inline comprises ; le cochon depasse la hauteur de ligne.
+        $iBuyTextW = SkillsUi_MeasureTokenizedSmallTextWidth($hGraphics, $sBuyLine, 1)
+        If ($iBuyTextW + Render_HudScaled(4) + ($SMALL_TEXT_PADDING_X * 2)) > $iPanelWidth Then
+            $iPanelWidth = $iBuyTextW + Render_HudScaled(4) + ($SMALL_TEXT_PADDING_X * 2)
         EndIf
         $iBuyHeight = $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2)
-        If $iPigH > $iBuyHeight Then
-            $iBuyHeight = $iPigH
+        Local $iBuyPigH = Render_GetInlineTokenIconHeight("{budget}")
+        If $iBuyPigH > $iBuyHeight Then
+            $iBuyHeight = $iBuyPigH
         EndIf
     EndIf
     If $iPanelWidth < $iMinPanelWidth Then
@@ -895,12 +881,8 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
 
     If $sBuyLine <> "" Then
         $iBuyY = $iDescY + $iDescHeight - Render_HudScaled(1)
-        Render_DrawSmallTextOnGraphics($hGraphics, $sBuyLine, $iTextX, $iBuyY, 1, 0xFFBB7122, $iBuyTextW + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
-        If $iPigW > 0 And $iPigH > 0 Then
-            $iPigX = $iTextX + $iBuyTextW + ($SMALL_TEXT_PADDING_X * 2) + Render_HudScaled(2)
-            $iPigY = $iBuyY + Int(($iBuyHeight - $iPigH) / 2)
-            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_PIG_XS], $iPigX, $iPigY, $iPigW, $iPigH)
-        EndIf
+        SkillsUi_DrawTokenizedSmallText($hGraphics, $sBuyLine, $iTextX, $iBuyY, 1, 0xFFBB7122, _
+                $iBuyTextW + ($SMALL_TEXT_PADDING_X * 2))
     EndIf
 
     $g_iPopupBoundsX = $iPanelX - 1

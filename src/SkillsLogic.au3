@@ -3914,6 +3914,9 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
     ; Designer un chouchou est le seul moyen de debloquer son caractere (#761) :
     ; son action bonus cesse alors d'etre masquee dans toute l'UI.
     Character_MarkEncountered(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))
+    ; Overlay de deblocage (#764) : affiche a chaque designation, que le
+    ; caractere ait deja ete rencontre ou non.
+    PetUnlockOverlay_Show(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))
     ; Choisir un chouchou est une action gratuite (cout 0) : on ne reroll pas la
     ; main de sorts du tour. L'invalidation du cache de visibilite suffit a faire
     ; apparaitre l'action speciale du chouchou (groupe d'actions HUD). (#461)

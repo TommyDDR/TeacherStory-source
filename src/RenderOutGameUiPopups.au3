@@ -745,3 +745,161 @@ EndFunc
 Func Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
     Return SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
 EndFunc
+
+; --- Texte "big" enroule ---------------------------------------------------
+; Enroule $sText sur $iW en police big.ttf, aligne a gauche par defaut, et
+; substitue les icones inline {life}/{life2}/{boredom}. Partage par les overlays
+; modaux plein ecran (ErrorOverlay #644, PetUnlockOverlay #764).
+;
+; L'enroulement n'est pas delegue a GDI+ : il faut mesurer et positionner mot a
+; mot pour intercaler les icones et pour connaitre la largeur de chaque ligne
+; (necessaire au centrage). Les tailles sont des tailles GDI+ brutes, pas
+; l'echelle indexee de small.ttf (cf. Render_NormalizeFontSize).
+
+Func Render_MeasureWrappedTextHeight($hGraphics, $sText, $iW, $iSize)
+    Return Render_LayoutWrappedText($hGraphics, $sText, 0, 0, $iW, $iSize, 0, $TEXT_ALIGN_LEFT, False)
+EndFunc
+
+Func Render_DrawWrappedText($hGraphics, $sText, $iX, $iY, $iW, $iSize, $iColor, $iAlign = $TEXT_ALIGN_LEFT)
+    Return Render_LayoutWrappedText($hGraphics, $sText, $iX, $iY, $iW, $iSize, $iColor, $iAlign, True)
+EndFunc
+
+Func Render_LayoutWrappedText($hGraphics, $sText, $iX, $iY, $iW, $iSize, $iColor, $iAlign, $bDraw)
+    If $g_hBigFontFamily = 0 Or $sText = "" Or $iW < 1 Then Return 0
+    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    If $hFont = 0 Then Return 0
+    Local $hFmt = _GDIPlus_StringFormatCreate()
+
+    Local $iLineHeight = 0, $iIgnoredW = 0
+    Render_MeasureBigTextWithFont($hGraphics, $hFont, $hFmt, "Ag", $iIgnoredW, $iLineHeight)
+    If $iLineHeight < 1 Then $iLineHeight = $iSize
+
+    ; Items : [ligne, est_icone, texte, decalage X dans la ligne]
+    Local $aItems[1][4]
+    Local $iItemCount = 0
+    Local $aLineWidths[1]
+    $aLineWidths[0] = 0
+    Local $iLineIndex = 0
+    Local $iLineW = 0
+
+    Local $sNormalized = StringReplace(StringReplace(String($sText), @CRLF, @LF), @CR, @LF)
+    Local $aSourceLines = StringSplit($sNormalized, @LF, 1)
+    For $iSource = 1 To $aSourceLines[0]
+        Local $aParts = StringRegExp($aSourceLines[$iSource], "(\{life2\}|\{life\}|\{boredom\}|\{budget\}|[^{}]+)", 3)
+        If IsArray($aParts) Then
+            For $i = 0 To UBound($aParts) - 1
+                Local $sPart = $aParts[$i]
+                Local $bIsIcon = (Render_GetInlineTokenIconWidth($sPart) > 0)
+
+                Local $aChunks[1]
+                $aChunks[0] = $sPart
+                If Not $bIsIcon Then
+                    Local $aWords = StringRegExp($sPart, "\S+\h*|\h+", 3)
+                    If IsArray($aWords) Then $aChunks = $aWords
+                EndIf
+
+                For $j = 0 To UBound($aChunks) - 1
+                    Local $sChunk = $aChunks[$j]
+                    Local $iChunkW = 0
+                    If $bIsIcon Then
+                        $iChunkW = Render_GetInlineTokenIconWidth($sChunk)
+                    Else
+                        Local $iChunkH = 0
+                        Render_MeasureBigTextWithFont($hGraphics, $hFont, $hFmt, $sChunk, $iChunkW, $iChunkH)
+                    EndIf
+
+                    ; Espace en debut de ligne : ignore (il decalerait l'alignement).
+                    If Not $bIsIcon And StringStripWS($sChunk, 8) = "" And $iLineW = 0 Then ContinueLoop
+
+                    If $iLineW > 0 And $iLineW + $iChunkW > $iW Then
+                        $aLineWidths[$iLineIndex] = $iLineW
+                        $iLineIndex += 1
+                        ReDim $aLineWidths[$iLineIndex + 1]
+                        $iLineW = 0
+                        If Not $bIsIcon And StringStripWS($sChunk, 8) = "" Then ContinueLoop
+                    EndIf
+
+                    ReDim $aItems[$iItemCount + 1][4]
+                    $aItems[$iItemCount][0] = $iLineIndex
+                    $aItems[$iItemCount][1] = $bIsIcon
+                    $aItems[$iItemCount][2] = $sChunk
+                    $aItems[$iItemCount][3] = $iLineW
+                    $iItemCount += 1
+                    $iLineW += $iChunkW
+                Next
+            Next
+        EndIf
+
+        If $iSource < $aSourceLines[0] Then
+            $aLineWidths[$iLineIndex] = $iLineW
+            $iLineIndex += 1
+            ReDim $aLineWidths[$iLineIndex + 1]
+            $iLineW = 0
+        EndIf
+    Next
+    $aLineWidths[$iLineIndex] = $iLineW
+
+    If $bDraw And $iItemCount > 0 Then
+        Local $hBrush = Render_CreateSolidBrush($iColor)
+        For $i = 0 To $iItemCount - 1
+            Local $iItemLine = Int($aItems[$i][0])
+            Local $iLineStartX = $iX
+            If $iAlign = $TEXT_ALIGN_CENTER Then
+                $iLineStartX += Int(($iW - Int($aLineWidths[$iItemLine])) / 2)
+            EndIf
+            Local $iItemX = $iLineStartX + Int($aItems[$i][3])
+            Local $iItemY = $iY + ($iItemLine * $iLineHeight)
+            If $aItems[$i][1] Then
+                ; Icone centree verticalement sur la ligne.
+                Local $iIconH = Render_GetInlineTokenIconHeight($aItems[$i][2])
+                Render_DrawInlineTokenIcon($hGraphics, $aItems[$i][2], $iItemX, $iItemY + Int(($iLineHeight - $iIconH) / 2))
+            Else
+                Local $tLayout = _GDIPlus_RectFCreate($iItemX, $iItemY, 4000, $iLineHeight + 8)
+                _GDIPlus_GraphicsDrawStringEx($hGraphics, $aItems[$i][2], $hFont, $tLayout, $hFmt, $hBrush)
+            EndIf
+        Next
+        _GDIPlus_BrushDispose($hBrush)
+    EndIf
+
+    _GDIPlus_StringFormatDispose($hFmt)
+    _GDIPlus_FontDispose($hFont)
+
+    If $iItemCount = 0 Then Return 0
+    Return ($iLineIndex + 1) * $iLineHeight
+EndFunc
+
+; --- Texte "big" sur une seule ligne ---------------------------------------
+Func Render_MeasureBigText($hGraphics, $sText, $iSize, ByRef $iW, ByRef $iH)
+    $iW = 0
+    $iH = 0
+    If $g_hBigFontFamily = 0 Or $sText = "" Then Return
+    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    If $hFont = 0 Then Return
+    Local $hFmt = _GDIPlus_StringFormatCreate()
+    Render_MeasureBigTextWithFont($hGraphics, $hFont, $hFmt, $sText, $iW, $iH)
+    _GDIPlus_StringFormatDispose($hFmt)
+    _GDIPlus_FontDispose($hFont)
+EndFunc
+
+Func Render_MeasureBigTextWithFont($hGraphics, $hFont, $hFmt, $sText, ByRef $iW, ByRef $iH)
+    $iW = 0
+    $iH = 0
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 4000, 4000)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $hFmt)
+    If Not IsArray($aInfo) Then Return
+    $iW = Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+    $iH = Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+EndFunc
+
+Func Render_DrawBigText($hGraphics, $sText, $iX, $iY, $iSize, $iColor)
+    If $g_hBigFontFamily = 0 Or $sText = "" Then Return
+    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    If $hFont = 0 Then Return
+    Local $hFmt = _GDIPlus_StringFormatCreate()
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, 4000, 4000)
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $hFmt, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+    _GDIPlus_StringFormatDispose($hFmt)
+    _GDIPlus_FontDispose($hFont)
+EndFunc

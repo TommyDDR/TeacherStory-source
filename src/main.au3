@@ -82,6 +82,10 @@ Global Const $FONT_MEDIUM = 2
 Global Const $FONT_LARGE = 3
 Global Const $SMALL_TEXT_PADDING_X = 2
 Global Const $SMALL_TEXT_PADDING_Y = 2
+; Alignement horizontal du texte enroule (Render_DrawWrappedText). Memes valeurs
+; que _GDIPlus_StringFormatSetAlign.
+Global Const $TEXT_ALIGN_LEFT = 0
+Global Const $TEXT_ALIGN_CENTER = 1
 Global Const $HUD_SOURCE_WIDTH = 340
 Global Const $HUD_SOURCE_HEIGHT = 79
 Global Const $HUD_LOGICAL_SCALE = Int($GAME_VIEW_WIDTH / $HUD_SOURCE_WIDTH)
@@ -1769,6 +1773,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeUnlocks.au3"
 #include "ValeurTableau.au3"
 #include "ErrorOverlay.au3"
+#include "PetUnlockOverlay.au3"
 #include "BuyPopup.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
@@ -4558,6 +4563,15 @@ Func Input_HandleMouse()
         If ErrorOverlay_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then ErrorOverlay_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Overlay de deblocage d'action de chouchou (issue #764) : meme modalite
+        ; que l'overlay d'erreur, un clic n'importe ou le ferme.
+        If PetUnlockOverlay_IsOpen() Then
+            Input_ResetSceneHover()
+            If $bLeftPressed Or $bRightPressed Then PetUnlockOverlay_Close()
             $bEnterDown = $bEnterNow
             Return
         EndIf

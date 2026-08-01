@@ -1776,18 +1776,55 @@ Func Render_GetDetailStateNameColor($iEtatType)
     EndSwitch
 EndFunc
 
+; Tokens icone inline. {life}/{life2}/{boredom} sont trois zones d'une meme
+; planche haute de 11 px ; {budget} (le cochon) est un asset a part, d'ou la
+; hauteur variable et le helper dedie.
 Func Render_GetInlineTokenIconWidth($sToken)
     Switch $sToken
         Case "{life}", "{life2}"
             Return 14
         Case "{boredom}"
             Return 12
+        Case "{budget}"
+            Local $iPigW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
+            Return ($iPigW > 0) ? $iPigW : 0
+    EndSwitch
+    Return 0
+EndFunc
+
+; Les donnees de langue portent l'icone budget sous la forme historique
+; "_{budget}" (le "_" fait partie du marqueur, pas du texte). Tout site qui rend
+; une phrase avec icones inline la normalise en token "{budget}".
+Func Render_ExpandBudgetMarker($sText)
+    Return StringReplace($sText, "_{budget}", "{budget}")
+EndFunc
+
+Func Render_GetInlineTokenIconHeight($sToken)
+    Switch $sToken
+        Case "{life}", "{life2}", "{boredom}"
+            Return 11
+        Case "{budget}"
+            Local $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
+            Return ($iPigH > 0) ? $iPigH : 0
     EndSwitch
     Return 0
 EndFunc
 
 Func Render_DrawInlineTokenIcon($hGraphics, $sToken, $iX, $iY)
-    If $hGraphics = 0 Or $g_aAssets[$ASSET_LIFE_ENNUI_BIG] = 0 Then
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    If $sToken = "{budget}" Then
+        If $g_aAssets[$ASSET_WWW_PIG_XS] = 0 Then
+            Return
+        EndIf
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_PIG_XS], $iX, $iY, _
+                Render_GetAssetWidth($ASSET_WWW_PIG_XS), Render_GetAssetHeight($ASSET_WWW_PIG_XS))
+        Return
+    EndIf
+
+    If $g_aAssets[$ASSET_LIFE_ENNUI_BIG] = 0 Then
         Return
     EndIf
 

@@ -49,12 +49,11 @@ Func BuyPopup_GetItemId()
 EndFunc
 
 ; Texte i18n et donnees d'une ligne. Retourne le texte a dessiner (marqueur
-; _{budget} deja retire), et remplit par reference le pack, sa quantite, son cout
-; et le flag cochon (icone budget affichee en fin de ligne).
-Func BuyPopup_GetRowText($iRow, ByRef $iQty, ByRef $iCost, ByRef $bPig)
+; _{budget} normalise en token inline {budget}, pose par le rendu tokenise), et
+; remplit par reference la quantite du pack et son cout.
+Func BuyPopup_GetRowText($iRow, ByRef $iQty, ByRef $iCost)
     $iQty = 0
     $iCost = 0
-    $bPig = False
 
     If $iRow = $BUY_POPUP_ROW_CANCEL Then
         Return L10n_Get("Cancel")
@@ -72,12 +71,7 @@ Func BuyPopup_GetRowText($iRow, ByRef $iQty, ByRef $iCost, ByRef $bPig)
     Local $mParams[]
     $mParams["n"] = $iQty
     $mParams["cost"] = $iCost
-    Local $sText = L10n_Get("BuyMore", $mParams)
-    If StringInStr($sText, "_{budget}") > 0 Then
-        $bPig = True
-        $sText = StringReplace($sText, "_{budget}", "")
-    EndIf
-    Return $sText
+    Return Render_ExpandBudgetMarker(L10n_Get("BuyMore", $mParams))
 EndFunc
 
 ; Geometrie de la popup, partagee par le rendu et les hit-tests. Renvoie False si
@@ -95,23 +89,18 @@ Func BuyPopup_ComputeLayout($hGfx, ByRef $iPanelX, ByRef $iPanelY, ByRef $iPanel
     Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGfx, $FONT_SMALL)
     $iRowH = $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2)
 
-    Local $iPigW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
-    Local $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
-    If $iPigW < 0 Then $iPigW = 0
-    If $iPigH < 0 Then $iPigH = 0
+    ; Le cochon du token {budget} depasse la hauteur d'une ligne de texte.
+    Local $iPigH = Render_GetInlineTokenIconHeight("{budget}")
     If $iPigH > $iRowH Then
         $iRowH = $iPigH
     EndIf
 
-    ; Largeur de contenu = plus longue ligne (texte + icone budget eventuelle).
+    ; Largeur de contenu = plus longue ligne, icones inline comprises.
     Local $iContentW = 0
     For $iRow = 0 To $BUY_POPUP_ROW_COUNT - 1
-        Local $iQty = 0, $iCost = 0, $bPig = False
-        Local $sText = BuyPopup_GetRowText($iRow, $iQty, $iCost, $bPig)
-        Local $iRowW = SkillsUi_MeasureSmallTextWidth($hGfx, $sText, $FONT_SMALL)
-        If $bPig And $iPigW > 0 Then
-            $iRowW += Render_ScaledOffset(2) + $iPigW
-        EndIf
+        Local $iQty = 0, $iCost = 0
+        Local $sText = BuyPopup_GetRowText($iRow, $iQty, $iCost)
+        Local $iRowW = SkillsUi_MeasureTokenizedSmallTextWidth($hGfx, $sText, $FONT_SMALL)
         If $iRowW > $iContentW Then
             $iContentW = $iRowW
         EndIf
@@ -179,8 +168,8 @@ Func BuyPopup_HandleClick($iMouseX, $iMouseY)
     EndIf
 
     Local $iItemIndex = $g_iBuyPopupItemIndex
-    Local $iQty = 0, $iCost = 0, $bPig = False
-    BuyPopup_GetRowText($iRow, $iQty, $iCost, $bPig)
+    Local $iQty = 0, $iCost = 0
+    BuyPopup_GetRowText($iRow, $iQty, $iCost)
     If $iQty <= 0 Then
         BuyPopup_Close()
         Return True
@@ -221,11 +210,6 @@ Func BuyPopup_Render($hGfx)
     Render_DrawPopupChrome($hGfx, $iAnchorX, $iHeadY, $iPanelW, $iPanelH, $BUY_POPUP_BG_COLOR, _
             $iOutX, $iOutY, $bBelow, $iPointerX, $BUY_POPUP_BORDER_COLOR, False, 0, $POPUP_POINTER_LEFT)
 
-    Local $iPigW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
-    Local $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
-    If $iPigW < 0 Then $iPigW = 0
-    If $iPigH < 0 Then $iPigH = 0
-
     ; Le liseré (pen 1px aligne a l'interieur) occupe le pixel de bord du panneau :
     ; on inset le fond hover de cette epaisseur pour ne pas le recouvrir.
     Local $iBorder = 1
@@ -244,17 +228,12 @@ Func BuyPopup_Render($hGfx)
             _GDIPlus_BrushDispose($hHover)
         EndIf
 
-        Local $iQty = 0, $iCost = 0, $bPig = False
-        Local $sText = BuyPopup_GetRowText($iRow, $iQty, $iCost, $bPig)
-        Local $iTextW = SkillsUi_MeasureSmallTextWidth($hGfx, $sText, $FONT_SMALL)
+        Local $iQty = 0, $iCost = 0
+        Local $sText = BuyPopup_GetRowText($iRow, $iQty, $iCost)
+        Local $iTextW = SkillsUi_MeasureTokenizedSmallTextWidth($hGfx, $sText, $FONT_SMALL)
         Local $iTextX = $iPanelX + $iPad
-        Render_DrawSmallTextOnGraphics($hGfx, $sText, $iTextX, $iRowY, $FONT_SMALL, $BUY_POPUP_TEXT_COLOR, _
-                $iTextW + ($SMALL_TEXT_PADDING_X * 2), $iRowH)
-
-        If $bPig And $iPigW > 0 And $iPigH > 0 Then
-            Local $iPigX = $iTextX + $SMALL_TEXT_PADDING_X + $iTextW + Render_ScaledOffset(2)
-            Local $iPigY = $iRowY + Int(($iRowH - $iPigH) / 2)
-            _GDIPlus_GraphicsDrawImageRect($hGfx, $g_aAssets[$ASSET_WWW_PIG_XS], $iPigX, $iPigY, $iPigW, $iPigH)
-        EndIf
+        ; Rendu tokenise : l'icone budget est posee dans le fil du texte.
+        SkillsUi_DrawTokenizedSmallText($hGfx, $sText, $iTextX, $iRowY, $FONT_SMALL, _
+                $BUY_POPUP_TEXT_COLOR, $iTextW + ($SMALL_TEXT_PADDING_X * 2))
     Next
 EndFunc
