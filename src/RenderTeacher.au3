@@ -584,44 +584,21 @@ EndFunc
 
 ; --- Bouche animee de James (issue #549) --------------------------------------
 ; Ancre de la bouche (px frame, avant miroir) pour une animation / frame donnee.
-; REGLE UNIVERSELLE : des que James parle (bulle SAY), sa bouche s'anime, quelle
-; que soit l'animation en cours. $bShow = True par defaut, on ne masque donc que
-; les poses ou son visage n'est pas a l'ancre standard : de dos, couche, ou
-; bouche occupee. $iCx = centre horizontal de la bouche ; $iTopY = ligne de la
-; levre superieure (fixe), les frames plus ouvertes s'etirant vers le bas
-; (machoire qui s'abaisse). Valeurs de calibrage faciles a retoucher, comme
-; Hats_GetAnimPlacement.
+; REGLE (issue #766) : liste blanche. La bouche ne s'anime que sur les animations
+; ou le visage de James est de face et a l'ancre standard ; partout ailleurs elle
+; reste masquee, meme quand il parle. $iCx = centre horizontal de la bouche ;
+; $iTopY = ligne de la levre superieure (fixe), les frames plus ouvertes
+; s'etirant vers le bas (machoire qui s'abaisse). Valeurs de calibrage faciles a
+; retoucher, comme Hats_GetAnimPlacement.
 Func Teacher_GetMouthPlacement($iAnim, $iFrame, ByRef $bShow, ByRef $iCx, ByRef $iTopY)
-    $bShow = True
+    $bShow = False
     $iCx = 14
     $iTopY = 20
 
-    ; Poses de dos : meme reference que le chapeau, pour ne pas maintenir deux
-    ; listes divergentes.
-    Local $bHatShow = True
-    Local $iHeadCx = 0
-    Local $iHeadBotY = 0
-    Local $bBack = False
-    Hats_GetAnimPlacement($iAnim, $iFrame, $bHatShow, $iHeadCx, $iHeadBotY, $bBack)
-    If $bBack Then
-        $bShow = False
-        Return
-    EndIf
-
     Switch $iAnim
-        Case $JAMES_ANIM_PIJAMA_WALK_BACK, $JAMES_ANIM_BUY_COFFE
-            ; De dos elles aussi, mais hors de la liste des poses "chapeau de dos".
-            $bShow = False
-        Case $JAMES_ANIM_SIT_BED, $JAMES_ANIM_WAKEUP, $JAMES_ANIM_RELAX
-            ; Couche / avachi : la tete n'est pas a la hauteur standard.
-            $bShow = False
-        Case $JAMES_ANIM_DRINK_GLASS, $JAMES_ANIM_DRINK_BOTTLE, $JAMES_ANIM_DRINK_JERRICAN
-            ; Bouche masquee par le recipient.
-            $bShow = False
-        Case $JAMES_ANIM_SUPERJAMES
-            ; Uniquement la frame 0 (pose de depart) : James parle avant de se
-            ; transformer (ex. retour d'arret maladie, SickLeave_BuildGetUpCutscene).
-            $bShow = ($iFrame = 0)
+        Case $JAMES_ANIM_PHONE, $JAMES_ANIM_STAND_FACE, $JAMES_ANIM_PIJAMA_WALK_FACE, _
+                $JAMES_ANIM_WALK_FACE, $JAMES_ANIM_SUPERJAMES
+            $bShow = True
     EndSwitch
 EndFunc
 
