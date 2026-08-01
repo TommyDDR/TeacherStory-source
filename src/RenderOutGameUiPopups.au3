@@ -105,7 +105,11 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     Local $iAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
     Local $iAnchorY = $g_iOutUiXpRectY
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "xp")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue)
+    ; Seule popup a garder ses lignes centrees (libelle court + valeur) : partout
+    ; ailleurs le contenu est cale a gauche.
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
+            "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 220, True)
     PopupAnim_EndLayer($hGraphics, "xp", False)
 EndFunc
 
@@ -493,7 +497,10 @@ EndFunc
 Func Render_ParseColorMarkup($sContent, $iDefaultColor)
     Local $sNorm = StringReplace(StringReplace(String($sContent), @CRLF, @LF), @CR, @LF)
     Local $aLines = StringSplit($sNorm, @LF, 1)
-    Local $aSegs[1][3]
+    ; Colonnes : ligne | couleur | texte | bloc source. Le bloc source (index de
+    ; la ligne d'origine) survit a l'enroulement : il sert a espacer les blocs
+    ; du contenu sans separer les lignes d'un meme paragraphe (US #781).
+    Local $aSegs[1][4]
     Local $iCount = 0
     Local $iCurColor = $iDefaultColor
     For $iLine = 1 To $aLines[0]
@@ -506,20 +513,22 @@ Func Render_ParseColorMarkup($sContent, $iDefaultColor)
                     $iCurColor = Int("0xFF" & StringMid($sPart, 4, 6))
                     ContinueLoop
                 EndIf
-                ReDim $aSegs[$iCount + 1][3]
+                ReDim $aSegs[$iCount + 1][4]
                 $aSegs[$iCount][0] = $iLine - 1
                 $aSegs[$iCount][1] = $iCurColor
                 $aSegs[$iCount][2] = $sPart
+                $aSegs[$iCount][3] = $iLine - 1
                 $iCount += 1
                 $bAdded = True
             Next
         EndIf
         ; Ligne vide : on garde un segment vide pour qu'elle occupe sa hauteur.
         If Not $bAdded Then
-            ReDim $aSegs[$iCount + 1][3]
+            ReDim $aSegs[$iCount + 1][4]
             $aSegs[$iCount][0] = $iLine - 1
             $aSegs[$iCount][1] = $iCurColor
             $aSegs[$iCount][2] = ""
+            $aSegs[$iCount][3] = $iLine - 1
             $iCount += 1
         EndIf
     Next
@@ -548,12 +557,13 @@ Func Render_SplitSegmentsOnInlineTokens($aSegs)
         Return $aSegs
     EndIf
 
-    Local $aOut[1][3]
+    Local $aOut[1][4]
     Local $iOut = 0
     For $i = 0 To $iCount - 1
         Local $iLine = $aSegs[$i][0]
         Local $iColor = $aSegs[$i][1]
         Local $sText = $aSegs[$i][2]
+        Local $iBlock = $aSegs[$i][3]
 
         Local $aParts = 0
         If $sText <> "" Then
@@ -561,18 +571,20 @@ Func Render_SplitSegmentsOnInlineTokens($aSegs)
         EndIf
         ; Segment vide ou non decoupable : on le conserve tel quel.
         If Not IsArray($aParts) Then
-            ReDim $aOut[$iOut + 1][3]
+            ReDim $aOut[$iOut + 1][4]
             $aOut[$iOut][0] = $iLine
             $aOut[$iOut][1] = $iColor
             $aOut[$iOut][2] = $sText
+            $aOut[$iOut][3] = $iBlock
             $iOut += 1
             ContinueLoop
         EndIf
         For $p = 0 To UBound($aParts) - 1
-            ReDim $aOut[$iOut + 1][3]
+            ReDim $aOut[$iOut + 1][4]
             $aOut[$iOut][0] = $iLine
             $aOut[$iOut][1] = $iColor
             $aOut[$iOut][2] = $aParts[$p]
+            $aOut[$iOut][3] = $iBlock
             $iOut += 1
         Next
     Next
@@ -590,7 +602,7 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
         Return $aSegs
     EndIf
 
-    Local $aOut[1][3]
+    Local $aOut[1][4]
     Local $iOut = 0
     Local $iNewLine = 0
     Local $iPrevSrcLine = -1
@@ -600,6 +612,7 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
         Local $iSrcLine = Int($aSegs[$i][0])
         Local $iColor = $aSegs[$i][1]
         Local $sText = $aSegs[$i][2]
+        Local $iBlock = $aSegs[$i][3]
 
         ; Saut de ligne explicite (nouvelle ligne source) : on passe a une nouvelle
         ; ligne de sortie et on remet le curseur au bord gauche.
@@ -613,10 +626,11 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
 
         ; Segment vide : on le conserve pour preserver la hauteur d'une ligne vide.
         If $sText = "" Then
-            ReDim $aOut[$iOut + 1][3]
+            ReDim $aOut[$iOut + 1][4]
             $aOut[$iOut][0] = $iNewLine
             $aOut[$iOut][1] = $iColor
             $aOut[$iOut][2] = ""
+            $aOut[$iOut][3] = $iBlock
             $iOut += 1
             ContinueLoop
         EndIf
@@ -642,10 +656,11 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
                 ContinueLoop
             EndIf
 
-            ReDim $aOut[$iOut + 1][3]
+            ReDim $aOut[$iOut + 1][4]
             $aOut[$iOut][0] = $iNewLine
             $aOut[$iOut][1] = $iColor
             $aOut[$iOut][2] = $sTok
+            $aOut[$iOut][3] = $iBlock
             $iOut += 1
             $iCursorX += $iTokW
         Next
@@ -654,11 +669,15 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
     Return $aOut
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
-    ; lignes partagent une meme hauteur (police identique) pour rester alignees,
-    ; et chaque ligne est centree horizontalement comme l'ancienne popup.
+    ; lignes partagent une meme hauteur (police identique) pour rester alignees.
+    ; Les lignes sont calees a gauche ; $bCenterLines = True les centre dans la
+    ; largeur du contenu (reserve a la popup « Votre experience », US #781).
+    ; $iBlockGap ajoute des px entre les blocs du contenu (lignes separees par un
+    ; saut de ligne dans $sContent), sans espacer les lignes d'un meme bloc nees
+    ; de l'enroulement.
     Local $aSegs = Render_ParseColorMarkup($sContent, $iTextColor)
     ; Isole les tokens icone ({life}, {life2}, {boredom}) en segments atomiques :
     ; ils sont ensuite mesures / dessines comme des icones inline. Sans effet sur
@@ -690,12 +709,18 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
     If $iNumLines < 1 Then $iNumLines = 1
 
     Local $aLineW[$iNumLines]
+    ; Bloc source de chaque ligne : les lignes nees d'un enroulement heritent du
+    ; bloc de leur ligne d'origine, donc $iBlockGap ne s'insere qu'entre les
+    ; blocs voulus par l'appelant, jamais au milieu d'un paragraphe.
+    Local $aLineBlock[$iNumLines]
     For $iLine = 0 To $iNumLines - 1
         $aLineW[$iLine] = 0
+        $aLineBlock[$iLine] = 0
     Next
     For $i = 0 To $iSegCount - 1
         Local $iLineIdx = Int($aSegs[$i][0])
         $aLineW[$iLineIdx] += Render_MeasureSimplePopupSegmentWidth($hGraphics, $aSegs[$i][2], $bUseSmallFont)
+        $aLineBlock[$iLineIdx] = Int($aSegs[$i][3])
     Next
 
     Local $iMaxVisualW = 0
@@ -705,9 +730,21 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
 
     Local $iPopupWidth = $iMaxVisualW + ($iPadding * 2)
     ; Plancher de largeur : sous $POPUP_MIN_WIDTH le triangle d'ancrage deborde.
-    ; Le texte reste centre dans la largeur elargie via $iContentWidth plus bas.
+    ; Le contenu est place dans la largeur elargie via $iContentWidth plus bas.
     If $iPopupWidth < $POPUP_MIN_WIDTH Then $iPopupWidth = $POPUP_MIN_WIDTH
-    Local $iPopupHeight = ($iNumLines * $iLineH) + ($iPadding * 2)
+
+    ; Decalage vertical cumule de chaque ligne : $iBlockGap px ajoutes a chaque
+    ; changement de bloc source (0 = blocs colles, comportement historique).
+    Local $aLineOffsetY[$iNumLines]
+    Local $iOffsetY = 0
+    For $iLine = 0 To $iNumLines - 1
+        If $iLine > 0 And $aLineBlock[$iLine] <> $aLineBlock[$iLine - 1] Then
+            $iOffsetY += $iBlockGap
+        EndIf
+        $aLineOffsetY[$iLine] = $iOffsetY
+    Next
+
+    Local $iPopupHeight = ($iNumLines * $iLineH) + $iOffsetY + ($iPadding * 2)
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
 
@@ -715,9 +752,12 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
 
     Local $iContentWidth = $iPopupWidth - ($iPadding * 2)
     For $iLine = 0 To $iNumLines - 1
-        Local $iLineTop = $iPopupY + $iPadding + ($iLine * $iLineH)
-        Local $iCursorX = $iPopupX + $iPadding + Int(($iContentWidth - $aLineW[$iLine]) / 2)
-        If $iCursorX < ($iPopupX + $iPadding) Then $iCursorX = $iPopupX + $iPadding
+        Local $iLineTop = $iPopupY + $iPadding + ($iLine * $iLineH) + $aLineOffsetY[$iLine]
+        Local $iCursorX = $iPopupX + $iPadding
+        If $bCenterLines Then
+            $iCursorX += Int(($iContentWidth - $aLineW[$iLine]) / 2)
+            If $iCursorX < ($iPopupX + $iPadding) Then $iCursorX = $iPopupX + $iPadding
+        EndIf
         ; Segments de la ligne, dessines de gauche a droite avec leur couleur.
         For $i = 0 To $iSegCount - 1
             If Int($aSegs[$i][0]) <> $iLine Then ContinueLoop

@@ -50,6 +50,24 @@ Func _Test_Orphans($sChild, $sFk, $sParent)
     Return Int($aRes[1][0])
 EndFunc
 
+; Nombre d'objets de collection dont le PNG (colonne `asset`) manque sur le
+; disque : une faute de frappe laisserait sinon un bilan de cours sans image.
+Func _Test_CountMissingItemAssets()
+    Local $aRes, $iRows, $iCols
+    If _SQLite_GetTable2d($g_hSaveDb, "SELECT asset FROM collection_items ORDER BY id", $aRes, $iRows, $iCols) <> $SQLITE_OK Then
+        Return -1
+    EndIf
+
+    Local $iMissing = 0
+    For $i = 1 To $iRows
+        Local $sPath = @ScriptDir & "\..\" & StringReplace($COLLECTION_ITEM_ASSET_DIR & $aRes[$i][0], "/", "\")
+        If Not FileExists($sPath) Then
+            $iMissing += 1
+        EndIf
+    Next
+    Return $iMissing
+EndFunc
+
 Func Test_SeedDb()
     _Test_Section("Seed DB")
     Local $sDb = _Test_OpenSeededDb()
@@ -77,11 +95,16 @@ Func Test_SeedDb()
     _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE rarity < 0 OR rarity > 5"), 0, "collection_items : raretes dans 0..5")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE event NOT IN ('', 'xmas')"), 0, "collection_items : etiquettes event valides")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE name = '' OR desc = ''"), 0, "collection_items : nom et description non vides")
+    ; Images (US #781) : chaque objet en a une, aucune n'est partagee, et le
+    ; fichier existe reellement sous assets/images/items.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE asset = ''"), 0, "collection_items : asset renseigne partout")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT asset) FROM collection_items"), 211, "collection_items : assets uniques")
+    _eq(_Test_CountMissingItemAssets(), 0, "collection_items : images presentes sur le disque")
 
     ; Modele charge en memoire : meme volume que la table + lookups id/code.
     _ok(CollectionItems_LoadDefinitions(), "CollectionItems_LoadDefinitions() OK")
     _eq(CollectionItems_GetCount(), 211, "modele collection = 211 objets")
-    _eq(CollectionItems_GetIdByCode("phone"), 1, "lookup par code : phone -> id 1")
+    _eq(CollectionItems_GetIdByCode("dundee"), 1, "lookup par code : dundee -> id 1")
     _eq(CollectionItems_GetIdByCode("code_inexistant"), -1, "lookup par code inconnu -> -1")
     _eq(CollectionItems_GetRarityById(CollectionItems_GetIdByCode("gortT")), 5, "rarete de gortT = 5")
     _eq(CollectionItems_GetEventById(CollectionItems_GetIdByCode("snowBall")), "xmas", "snowBall marque xmas")

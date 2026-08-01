@@ -707,6 +707,20 @@ Func Save_PersistMissionStatusUpdate()
             " WHERE id = " & Int($iMissionId))
 EndFunc
 
+; Ecriture ciblee du ramassage d'un objet en cours (US #781) : objet confisque
+; (dans le blob du cours) et gain de points d'assistant, deblocages compris. Le
+; ramassage ne doit pas dependre de la prochaine sauvegarde complete, qui
+; n'intervient qu'au cours suivant ou a la fermeture du jeu — sinon le bilan
+; reafficherait un objet dont les points n'auraient pas ete credites.
+Func Save_PersistItemPickup()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+    Save_Exec("UPDATE teacher SET class_object = " & Save_Quote(ClassroomObject_Serialize()) & _
+            ", points = " & Int(AssistantUnlock_GetPoints()) & _
+            ", unlocked_assistants = " & Save_Quote(AssistantUnlock_SerializeUnlocked()) & " WHERE slot = 1")
+EndFunc
+
 Func Save_PersistMissionEndCause()
     If $g_hSaveDb = 0 Then
         Return

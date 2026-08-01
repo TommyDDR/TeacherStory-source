@@ -14,6 +14,16 @@ Global Const $MISSION_END_LEFT_COL_W = 400
 ; pour mieux s'aligner avec leurs libelles et icones (issue #589).
 Global Const $MISSION_END_VALUE_RAISE = 3
 
+; Badge « +N pt » du bloc « Objets confisques » (US #781) : place sous l'image
+; de l'objet, dont la taille varie d'un objet a l'autre.
+Global Const $MISSION_END_CONFISCATED_GAP = 4
+Global Const $MISSION_END_CONFISCATED_BADGE_W = 40
+Global Const $MISSION_END_CONFISCATED_BADGE_H = 20
+Global Const $MISSION_END_CONFISCATED_BADGE_RADIUS = 3
+; Ecart entre les trois blocs de la popup de l'objet (nom / description /
+; prochain assistant) ; les lignes d'un meme bloc restent collees.
+Global Const $MISSION_END_CONFISCATED_TIP_BLOCK_GAP = 10
+
 ; Phases de la sequence de fin de mission :
 ;  - BILAN : ecran « Bilan du cours » (recompenses detaillees, bouton « Valider votre mission ! »)
 ;  - RECAP : ecran « Mission accomplie ! » affiche apres validation, avant le retour au hub maison
@@ -30,6 +40,26 @@ Global $g_iMissionEndRemainingTurns = 0
 Global $g_iMissionEndPerfectXpBonus = 0
 Global $g_iMissionEndPerfectCoinBonus = 0
 Global $g_iMissionEndBudgetGain = 0
+; Objet confisque pendant le cours (US #781) : renseigne au ramassage, lu par le
+; bloc « Objets confisques » du bilan. En memoire seulement, comme l'etat de
+; l'objet lance en classe : un rechargement en plein bilan retombe sur « aucun ».
+Global $g_iMissionEndConfiscatedItemId = -1
+Global $g_iMissionEndConfiscatedPoints = 0
+
+; Zone de survol de l'image de l'objet confisque et cache de sa popup (US #781).
+; La popup est rendue une fois dans son propre bitmap puis blittee chaque frame
+; (PopupAnim_BlitBitmap) : le parsing du markup, l'enroulement et les mesures de
+; la description ne sont pas refaits tant que le texte et l'ancre ne bougent pas.
+Global $g_iMissionEndConfiscatedRectX = 0
+Global $g_iMissionEndConfiscatedRectY = 0
+Global $g_iMissionEndConfiscatedRectW = 0
+Global $g_iMissionEndConfiscatedRectH = 0
+Global $g_iMissionEndHoveredConfiscated = 0
+Global $g_hMissionEndConfiscatedTipBmp = 0
+Global $g_sMissionEndConfiscatedTipKey = ""
+Global $g_iMissionEndConfiscatedTipX = 0
+Global $g_iMissionEndConfiscatedTipY = 0
+
 Global $g_iMissionEndContinueX = 0
 Global $g_iMissionEndContinueY = 0
 Global $g_iMissionEndContinueW = 0
@@ -60,6 +90,20 @@ Func MissionEnd_IsActive()
     Return $g_bMissionEndSequence
 EndFunc
 
+; Objet ramasse en cours : le bilan l'affiche avec les points qu'il a rapportes.
+Func MissionEnd_SetConfiscatedItem($iItemId, $iPoints)
+    $g_iMissionEndConfiscatedItemId = Int($iItemId)
+    $g_iMissionEndConfiscatedPoints = Int($iPoints)
+EndFunc
+
+Func MissionEnd_ResetConfiscatedItem()
+    $g_iMissionEndConfiscatedItemId = -1
+    $g_iMissionEndConfiscatedPoints = 0
+    $g_iMissionEndConfiscatedRectW = 0
+    $g_iMissionEndConfiscatedRectH = 0
+    $g_iMissionEndHoveredConfiscated = 0
+EndFunc
+
 Func MissionEnd_GetCause()
     Return $g_iMissionEndCause
 EndFunc
@@ -73,6 +117,7 @@ Func MissionEnd_Reset()
     $g_iMissionEndPerfectXpBonus = 0
     $g_iMissionEndPerfectCoinBonus = 0
     $g_iMissionEndBudgetGain = 0
+    MissionEnd_ResetConfiscatedItem()
 EndFunc
 
 Func MissionEnd_Trigger($iCause)
@@ -322,12 +367,16 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         ; Bouton « Valider votre mission ! » : popup d'aide uniquement quand l'objectif
         ; est atteint (sinon le label est « Continuer », issue #425).
         $g_iMissionEndHoveredValidate = (Mission_IsObjectiveReached() And MissionEnd_IsContinueRectHovered($iMouseX, $iMouseY))
+        ; Image de l'objet confisque : popup nom / description / progression vers
+        ; le prochain assistant (US #781).
+        $g_iMissionEndHoveredConfiscated = MissionEnd_IsConfiscatedRectHovered($iMouseX, $iMouseY)
     Else
         $g_iOutUiHoveredXp = 0
         $g_iOutUiHoveredGrade = 0
         $g_iOutUiHoveredAssistant = 0
         $g_iMissionEndHoveredAssistantBlock = 0
         $g_iMissionEndHoveredValidate = 0
+        $g_iMissionEndHoveredConfiscated = 0
     EndIf
 
     ; Phase RECAP : survol du bouton « Continuer » (popup d'aide, issue #423). Le
@@ -361,6 +410,17 @@ Func MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
     Return 0
 EndFunc
 
+Func MissionEnd_IsConfiscatedRectHovered($iMouseX, $iMouseY)
+    If $g_iMissionEndConfiscatedRectW <= 0 Or $g_iMissionEndConfiscatedRectH <= 0 Then
+        Return 0
+    EndIf
+    If $iMouseX >= $g_iMissionEndConfiscatedRectX And $iMouseX <= ($g_iMissionEndConfiscatedRectX + $g_iMissionEndConfiscatedRectW) And _
+            $iMouseY >= $g_iMissionEndConfiscatedRectY And $iMouseY <= ($g_iMissionEndConfiscatedRectY + $g_iMissionEndConfiscatedRectH) Then
+        Return 1
+    EndIf
+    Return 0
+EndFunc
+
 Func MissionEnd_IsAssistantBlockRectHovered($iMouseX, $iMouseY)
     If $g_iMissionEndAssistantBlockW <= 0 Or $g_iMissionEndAssistantBlockH <= 0 Then
         Return 0
@@ -381,6 +441,7 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         RenderOutGameUi_DrawGradePopup($hGraphics)
         MissionEnd_DrawNextAssistantPopup($hGraphics)
         MissionEnd_DrawAssistantBlockPopup($hGraphics)
+        MissionEnd_DrawConfiscatedPopup($hGraphics)
         MissionEnd_DrawBilanValidatePopup($hGraphics)
     ElseIf $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         MissionEnd_DrawRecapContinuePopup($hGraphics)
@@ -453,6 +514,127 @@ Func MissionEnd_DrawAssistantBlockPopup($hGraphics)
     PopupAnim_EndLayer($hGraphics, "missionend_assistantblock", False)
 EndFunc
 
+; Popup au survol de l'image de l'objet confisque (US #781) : nom, description,
+; et progression vers le prochain assistant. Meme chrome ancree que la popup
+; d'XP, le pointeur vise le haut de l'image.
+Func MissionEnd_DrawConfiscatedPopup($hGraphics)
+    If Not $g_iMissionEndHoveredConfiscated Or $g_iMissionEndConfiscatedItemId < 0 Then
+        Return
+    EndIf
+
+    Local $iAnchorX = $g_iMissionEndConfiscatedRectX + Int($g_iMissionEndConfiscatedRectW / 2)
+    Local $iAnchorY = $g_iMissionEndConfiscatedRectY
+    MissionEnd_EnsureConfiscatedTipCache($hGraphics, MissionEnd_BuildConfiscatedTipText(), $iAnchorX, $iAnchorY)
+    If $g_hMissionEndConfiscatedTipBmp = 0 Then
+        Return
+    EndIf
+
+    PopupAnim_BlitBitmap($hGraphics, "missionend_confiscated", $g_hMissionEndConfiscatedTipBmp, _
+            $g_iMissionEndConfiscatedTipX, $g_iMissionEndConfiscatedTipY, False)
+EndFunc
+
+; Contenu de la popup : les trois lignes de la cle sont separees par « | »
+; (convention des popups « Titre|Texte »), les couleurs viennent du markup.
+Func MissionEnd_BuildConfiscatedTipText()
+    Local $iItemId = Int($g_iMissionEndConfiscatedItemId)
+
+    ; Points rapportes par CET objet (rarete + 1), pas le reste a parcourir avant
+    ; le prochain palier : la popup dit ce que la confiscation a fait gagner.
+    Local $mEarned[]
+    $mEarned["n"] = Int($g_iMissionEndConfiscatedPoints)
+    Local $sPoints = L10n_Get("MissionEnd_AssistantPoints", $mEarned)
+
+    Local $mParams[]
+    $mParams["name"] = CollectionItems_GetNameById($iItemId)
+    $mParams["desc"] = CollectionItems_GetDescById($iItemId)
+    $mParams["assistant"] = L10n_Get("MissionEnd_NextAssistant")
+    $mParams["points"] = $sPoints
+    Return StringReplace(L10n_Get("MissionEnd_ConfiscatedTip", $mParams), "|", @LF)
+EndFunc
+
+; Rend la popup une seule fois dans son propre bitmap : tant que le texte et
+; l'ancre ne changent pas, le survol ne coute plus qu'un blit (le parsing du
+; markup, l'enroulement et les mesures de la description sont bien plus chers).
+Func MissionEnd_EnsureConfiscatedTipCache($hGraphics, $sText, $iAnchorX, $iAnchorY)
+    Local $sKey = $sText & "|" & Int($iAnchorX) & "|" & Int($iAnchorY)
+    If $g_hMissionEndConfiscatedTipBmp <> 0 And $g_sMissionEndConfiscatedTipKey = $sKey Then
+        Return
+    EndIf
+
+    If $sText = "" Or $hGraphics = 0 Then
+        Return
+    EndIf
+
+    ; La chrome choisit elle-meme le placement (au-dessus / en dessous de l'ancre,
+    ; borne aux bords de l'ecran) et le rapporte dans $g_iPopupBounds*. On la
+    ; laisse donc dessiner dans un calque aux dimensions de la cible, puis on ne
+    ; garde que ce rectangle : le cache reste a la taille de la popup.
+    Local $iLayerW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iLayerH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    Local $hLayerBmp = _GDIPlus_BitmapCreateFromScan0($iLayerW, $iLayerH, $GDIP_PXF32PARGB)
+    If $hLayerBmp = 0 Then
+        Return
+    EndIf
+    Local $hLayerGfx = _GDIPlus_ImageGetGraphicsContext($hLayerBmp)
+    If $hLayerGfx = 0 Then
+        _GDIPlus_BitmapDispose($hLayerBmp)
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetInterpolationMode($hLayerGfx, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hLayerGfx, 2)
+    _GDIPlus_GraphicsSetSmoothingMode($hLayerGfx, 0)
+    _GDIPlus_GraphicsSetTextRenderingHint($hLayerGfx, $TEXT_RENDER_HINT)
+    _GDIPlus_GraphicsClear($hLayerGfx, 0x00000000)
+
+    Render_DrawSimpleHelperPopupToGraphics($hLayerGfx, $iAnchorX, $iAnchorY, $sText, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 220, _
+            False, $MISSION_END_CONFISCATED_TIP_BLOCK_GAP)
+
+    Local $iX = Int($g_iPopupBoundsX)
+    Local $iY = Int($g_iPopupBoundsY)
+    Local $iW = Int($g_iPopupBoundsW)
+    Local $iH = Int($g_iPopupBoundsH)
+    If $iX < 0 Then
+        $iW += $iX
+        $iX = 0
+    EndIf
+    If $iY < 0 Then
+        $iH += $iY
+        $iY = 0
+    EndIf
+    If $iX + $iW > $iLayerW Then $iW = $iLayerW - $iX
+    If $iY + $iH > $iLayerH Then $iH = $iLayerH - $iY
+
+    Local $hNewBmp = 0
+    If $iW > 0 And $iH > 0 Then
+        $hNewBmp = _GDIPlus_BitmapCloneArea($hLayerBmp, $iX, $iY, $iW, $iH, $GDIP_PXF32PARGB)
+    EndIf
+
+    _GDIPlus_GraphicsDispose($hLayerGfx)
+    _GDIPlus_BitmapDispose($hLayerBmp)
+
+    ; L'ancien bitmap n'est libere qu'une fois le nouveau pret : PopupAnim garde
+    ; le handle emprunte le temps du fade-out, le liberer sans remplacant laisserait
+    ; un handle mort a compositer.
+    If $hNewBmp = 0 Then
+        Return
+    EndIf
+    MissionEnd_DisposeConfiscatedTipCache()
+    $g_hMissionEndConfiscatedTipBmp = $hNewBmp
+    $g_sMissionEndConfiscatedTipKey = $sKey
+    $g_iMissionEndConfiscatedTipX = $iX
+    $g_iMissionEndConfiscatedTipY = $iY
+    Render_RegisterDisposer("MissionEnd_DisposeConfiscatedTipCache")
+EndFunc
+
+Func MissionEnd_DisposeConfiscatedTipCache()
+    If $g_hMissionEndConfiscatedTipBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hMissionEndConfiscatedTipBmp)
+        $g_hMissionEndConfiscatedTipBmp = 0
+    EndIf
+    $g_sMissionEndConfiscatedTipKey = ""
+EndFunc
+
 Func MissionEnd_GetCharacterAsset()
     Switch Int($g_iMissionEndCause)
         Case $MISSION_END_CAUSE_GAMEOVER
@@ -478,7 +660,8 @@ Func MissionEnd_BuildCacheKey()
             Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & _
             Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|" & _
             "mc" & Save_GetCompletedMissionCount() & "|" & _
-            "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|"
+            "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|" & _
+            "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
                 ((Int($g_aStudents[$i][$STUDENT_HP]) <= 0) ? 1 : 0) & "|"
@@ -813,8 +996,59 @@ EndFunc
 
 Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ConfiscatedItems"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NoConfiscatedItems"), $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
-    Return 42
+
+    Local $iContentY = $iY + 22
+    Local $hImage = ($g_iMissionEndConfiscatedItemId >= 0) ? CollectionItems_GetImageById($g_iMissionEndConfiscatedItemId) : 0
+    If $hImage = 0 Then
+        $g_iMissionEndConfiscatedRectW = 0
+        $g_iMissionEndConfiscatedRectH = 0
+        RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NoConfiscatedItems"), $iX, $iContentY, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
+        Return 42
+    EndIf
+
+    ; Les images d'objets n'ont pas toutes la meme taille : le badge de points se
+    ; place sous celle-ci et la hauteur rendue au panneau suit (US #781).
+    Local $iImageW = _GDIPlus_ImageGetWidth($hImage)
+    Local $iImageH = _GDIPlus_ImageGetHeight($hImage)
+    Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iX, $iContentY, $iImageW, $iImageH)
+
+    ; Zone de survol de l'image : popup nom / description / prochain assistant.
+    $g_iMissionEndConfiscatedRectX = $iX
+    $g_iMissionEndConfiscatedRectY = $iContentY
+    $g_iMissionEndConfiscatedRectW = $iImageW
+    $g_iMissionEndConfiscatedRectH = $iImageH
+
+    Local $iBadgeY = $iContentY + $iImageH + $MISSION_END_CONFISCATED_GAP
+    MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iBadgeY, $g_iMissionEndConfiscatedPoints)
+
+    Return $iBadgeY + $MISSION_END_CONFISCATED_BADGE_H - $iY
+EndFunc
+
+; Badge « +N pt » sous l'image de l'objet : rectangle plein arrondi, libelle
+; blanc centre.
+Func MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iY, $iPoints)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
+    Local $hBrush = Render_CreateSolidBrush($COLOR_CONFISCATED_BADGE_BG)
+    If $hBrush <> 0 Then
+        Render_FillRoundedRect($hGraphics, $iX, $iY, $MISSION_END_CONFISCATED_BADGE_W, $MISSION_END_CONFISCATED_BADGE_H, _
+                $MISSION_END_CONFISCATED_BADGE_RADIUS, $hBrush)
+        _GDIPlus_BrushDispose($hBrush)
+    EndIf
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+
+    Local $ifontSize = 8
+    Local $mPoints[]
+    $mPoints["point"] = $iPoints
+    $mPoints["s"] = L10n_PluralMark($iPoints)
+    Local $sLabel = L10n_Get("MissionEnd_ConfiscatedPoints", $mPoints)
+    ; Libelle centre dans les deux axes : la hauteur du texte est mesuree, pas
+    ; supposee, pour rester centre si la police du badge change.
+    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $ifontSize, True)
+    Local $iTextH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sLabel, $ifontSize, True)
+    Local $iTextX = $iX + Int(($MISSION_END_CONFISCATED_BADGE_W - $iTextW) / 2)
+    Local $iTextY = $iY + Int(($MISSION_END_CONFISCATED_BADGE_H - $iTextH) / 2)
+    RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, _
+            $ifontSize, $COLOR_WHITE, True, $MISSION_END_CONFISCATED_BADGE_W, $MISSION_END_CONFISCATED_BADGE_H)
 EndFunc
 
 Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)

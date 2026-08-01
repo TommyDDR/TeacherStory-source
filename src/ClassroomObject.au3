@@ -116,6 +116,8 @@ EndFunc
 Func ClassroomObject_ResetForNewCourse()
     ClassroomObject_Reset()
     $g_bClassObjectAttackUsedThisCourse = False
+    ; Le bilan de fin de cours ne doit pas reafficher l'objet du cours precedent.
+    MissionEnd_ResetConfiscatedItem()
 EndFunc
 
 Func ClassroomObject_IsActive()
@@ -404,11 +406,14 @@ EndFunc
 
 ;--- Persistance -------------------------------------------------------------
 ; Champs : action deja jouee ce cours | objet au sol (0/1) | rangee | colonne |
-; cote du couloir (-1 gauche, +1 droite) | eleve vise | index de couleur.
+; cote du couloir (-1 gauche, +1 droite) | eleve vise | index de couleur |
+; objet confisque ce cours (-1 = aucun) | points rapportes.
 ; La POSITION MONDE n'est pas stockee : seule la place visee l'est, et la
 ; position est recalculee au chargement (la disposition de la salle donne
 ; l'ancre de la place). Un objet EN VOL est sauvegarde comme deja pose sur sa
 ; place d'arrivee : la parabole n'a pas de sens a la reprise.
+; L'objet confisque voyage ici (et non dans une colonne dediee) : c'est un etat
+; du cours en cours, au meme titre que l'action deja jouee (US #781).
 
 Func ClassroomObject_Serialize()
     ; Cote du couloir = signe de l'ecart entre la colonne de l'objet et celle de
@@ -426,7 +431,8 @@ Func ClassroomObject_Serialize()
     Return Int($g_bClassObjectAttackUsedThisCourse <> 0) & "|" & $bOnGround & "|" & _
             Int($g_iClassObjectTargetRow) & "|" & Int($g_iClassObjectTargetCol) & "|" & _
             Int($iSide) & "|" & Int($g_iClassObjectTargetStudent) & "|" & _
-            Int($g_iClassObjectColorIndex)
+            Int($g_iClassObjectColorIndex) & "|" & _
+            Int($g_iMissionEndConfiscatedItemId) & "|" & Int($g_iMissionEndConfiscatedPoints)
 EndFunc
 
 Func ClassroomObject_Deserialize($sData)
@@ -434,9 +440,12 @@ Func ClassroomObject_Deserialize($sData)
     $g_bClassObjectAttackUsedThisCourse = False
 
     Local $aFields = StringSplit(String($sData), "|", $STR_NOCOUNT)
-    If UBound($aFields) < 7 Then Return False
+    If UBound($aFields) < 9 Then Return False
 
     $g_bClassObjectAttackUsedThisCourse = (Int($aFields[0]) <> 0)
+    ; Objet confisque ce cours : le bilan doit le reafficher apres un
+    ; relancement, y compris quand plus rien ne traine au sol (US #781).
+    MissionEnd_SetConfiscatedItem(Int($aFields[7]), Int($aFields[8]))
     If Int($aFields[1]) = 0 Then Return True
 
     Local $iRow = Int($aFields[2])
@@ -680,15 +689,25 @@ EndFunc
 
 ; Step CALL : l'objet quitte le sol (les particules cessent avec lui), le
 ; deblocage est persiste et James se met a clignoter : c'est le retour visuel du
-; ramassage.
+; ramassage. Le ramassage rapporte aussi des points d'assistant (US #781).
 Func ClassroomObject_CbGrab($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $g_iClassObjectPickupItemId >= 0 Then
         CollectionItems_Unlock($g_iClassObjectPickupItemId)
+        ; Points de confiscation : rarete + 1 (commun = 1 pt, legendaire = 6).
+        ; Credites tout de suite : un palier d'assistant peut donc tomber en
+        ; plein cours, le bilan l'annonce alors dans « Prochain assistant ».
+        Local $iPoints = CollectionItems_GetRarityById($g_iClassObjectPickupItemId) + 1
+        AssistantUnlock_AddPoints($iPoints)
+        MissionEnd_SetConfiscatedItem($g_iClassObjectPickupItemId, $iPoints)
     EndIf
     $g_iClassObjectState = $CLASS_OBJECT_STATE_NONE
     $g_iClassObjectTargetStudent = -1
     $g_hClassObjectParticleTimer = 0
     $g_hClassObjectPickupBlinkTimer = TimerInit()
+    ; Persiste tout de suite (objet confisque + points gagnes) : le bilan doit
+    ; les retrouver meme si le joueur relance le jeu avant la prochaine
+    ; sauvegarde complete.
+    Save_PersistItemPickup()
 EndFunc
 
 ; Clignotement de James apres le ramassage : $CLASS_OBJECT_PICKUP_BLINK_COUNT

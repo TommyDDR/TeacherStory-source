@@ -67,4 +67,25 @@ Func Test_Localization()
     Local $sBuy = L10n_Get("BuyTip", $mBuy)
     _ok(StringInStr($sBuy, "_{budget}") > 0, "BuyTip garde le marqueur _{budget}")
     _ok(StringInStr($sBuy, "::") = 0, "BuyTip : tous les ::param:: substitues (" & $sBuy & ")")
+
+    ; Marque de pluriel ::s:: : "s" au-dela de un seulement.
+    _eq(L10n_PluralMark(0), "", "PluralMark(0) -> ''")
+    _eq(L10n_PluralMark(1), "", "PluralMark(1) -> ''")
+    _eq(L10n_PluralMark(2), "s", "PluralMark(2) -> 's'")
+    Local $mPts[]
+    $mPts["point"] = 3
+    $mPts["s"] = L10n_PluralMark(3)
+    _eq(L10n_Get("MissionEnd_ConfiscatedPoints", $mPts), "+3 pts", "MissionEnd_ConfiscatedPoints au pluriel")
+    $mPts["point"] = 1
+    $mPts["s"] = L10n_PluralMark(1)
+    _eq(L10n_Get("MissionEnd_ConfiscatedPoints", $mPts), "+1 pt", "MissionEnd_ConfiscatedPoints au singulier")
+
+    ; Meme regle pour l'objectif « redoublants » : zero et un au singulier.
+    Local $mRep[]
+    $mRep["n"] = 0
+    $mRep["s"] = L10n_PluralMark(0)
+    _eq(L10n_Get("Objective_MaxRepeaters", $mRep), "0 redoublant maximum", "Objective_MaxRepeaters a zero")
+    $mRep["n"] = 2
+    $mRep["s"] = L10n_PluralMark(2)
+    _eq(L10n_Get("Objective_MaxRepeaters", $mRep), "2 redoublants maximum", "Objective_MaxRepeaters au pluriel")
 EndFunc

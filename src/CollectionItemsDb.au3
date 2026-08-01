@@ -14,7 +14,7 @@ Func CollectionItemsDb_LoadDefinitions(ByRef $aRows)
     Local $aRow
     Local $iCount = 0
 
-    If _SQLite_Query($g_hSaveDb, "SELECT id, code, name, desc, rarity, event FROM collection_items ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, code, name, desc, rarity, event, asset FROM collection_items ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -26,6 +26,7 @@ Func CollectionItemsDb_LoadDefinitions(ByRef $aRows)
         $aRows[$iCount][$COLLECTION_ITEM_DEF_DESC] = String($aRow[3])
         $aRows[$iCount][$COLLECTION_ITEM_DEF_RARITY] = Int(Number($aRow[4]))
         $aRows[$iCount][$COLLECTION_ITEM_DEF_EVENT] = String($aRow[5])
+        $aRows[$iCount][$COLLECTION_ITEM_DEF_ASSET] = String($aRow[6])
         $iCount += 1
     WEnd
 

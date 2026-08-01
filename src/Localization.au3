@@ -88,6 +88,13 @@ Func __L10n_P($sKey, $vValue)
     Return $m
 EndFunc
 
+; Marque de pluriel a passer dans le placeholder ::s:: d'un libelle compte :
+;   MissionEnd_ConfiscatedPoints=+::point:: pt::s::
+; Renvoie "s" au-dela de un, "" sinon (le francais laisse zero au singulier).
+Func L10n_PluralMark($iCount)
+    Return (Int($iCount) > 1 ? "s" : "")
+EndFunc
+
 ; --- Interne : formatage et grammaire ---------------------------------------
 
 ; Substitue les jetons ::cle:: par les valeurs de $mParams (Map). Sans params,

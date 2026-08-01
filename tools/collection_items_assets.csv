@@ -1,0 +1,212 @@
+﻿id;code;name;desc;rarity;event;fichier
+1;dundee;Alligator Dundee;Alligator Dundee, une figurine en latex du jeu de récré Labrute.;2;;Dundee.png
+2;ring;Anneau de la table du milieu;Un anneau en plastique doré. Il vient probablement de la table du milieu...;3;;Ring.png
+3;boitier;Appareil photo;C'est un appareil photo P-Skool pour enfant.;3;;Boitier.png
+4;jetabl;Appareil photo jetable;C'est un appareil photo jetable pour enfant.;2;;Jetable.png
+5;arbal;Arbalète en papier;Une arbalète en papier... Le pire, c'est qu'elle fonctionne très bien.;1;;Arbalete.png
+6;badgeno;Badge de la Nuit;Un badge sombre on dirait que les yeux et la bouche brillent dans le noir.;3;;Badgeno.png
+7;badgeev;Badge Evolution;Un badge smiley avec trois yeux.;2;;Badgeev.png
+8;badgeha;Badge Happy;Un badge smiley particulièrement heureux.;2;;Badgeha.png
+9;badgepi;Badge pirate;Un badge smiley pirate borgne.;1;;Badgepi.png
+10;badgero;Badge rose;Un badge rose.;2;;Badgero.png
+11;badgeso;Badge Smiley Original;C'est la mode, les smileys. Ce sont des badges, mais un jour ils changeront de support et révolutionneront le monde de la communication.;0;;Badgeso.png
+12;badgewa;Badge Watcher;Un badge smiley avec une petite éclaboussure de sang. Fausse, bien sûr !;3;;Badgewa.png
+13;bball;Balle de baseball;Une balle de Baseball. Ça... ça peut faire mal. Vraiment mal.;1;;BaseBall.png
+14;ball1;Balle de ping-pong blanche;Une balle de ping-pong blanche trois étoiles.;0;;WhitePong.png
+15;ball2;Balle de ping-pong orange;Une balle de ping-pong orange trois étoiles.;0;;OrangePong.png
+16;tennis;Balle de tennis;Une balle de tennis. Ça vous rappelle que vous avez un match ce week-end à Roland Garros.;0;;TennisBall.png
+17;bReb;Balle rebondissante;Une balle rebondissante. Elle n'était pas facile à attraper !;1;;ReBall.png
+18;bReb2;Balle rebondissante géante;Une grosse balle rebondissante. C'est très tentant de la balancer très fort contre le mur.;1;;BigReBall.png
+19;mars;Barre chocolatée Janvier;Un Janvier et ça repart !;0;;Mars.png
+20;uhu;Baton de colle OUHOU;De la colle. Tout le monde en a de la comme ça.;2;;Uhu.png
+21;billAl;Bille abeille;C'est une bille abeille.;2;;BillAl.png
+22;billAb;Bille araignée bleue;C'est une bille araignée bleue.;2;;BillAb.png
+23;billAo;Bille araignée orange;C'est une bille araignée orange.;2;;BillAo.png
+24;billAv;Bille araignée verte;C'est une bille araignée verte;2;;BillAv.png
+25;billM;Bille météorite;C'est une bille météorite du plus bel effet !;2;;BillM.png
+26;billOr;Bille orque;C'est une bille orque.;2;;BillOr.png
+27;billP;Bille pétrole;C'est une bille pétrole.;2;;BillP.png
+28;BillT;Bille tortue;C'est une bille tortue.;2;;BillT.png
+29;kissmB;Blague Kissmar;Petite devinette : Tu connais l'histoire de la feuille de papier ? - Non. - Elle déchire !;2;;KissmB.png
+30;kissmJ;Blague Kissmar;Attention, blague jaune : Où les super héros vont-ils faire leurs courses ? Au super-marché !;2;;KissmJ.png
+31;kissmN;Blague Kissmar;Julien a une bonne idée pour sécher l'école : - Allô, c'est la maîtresse? Je vous téléphone pour vous dire que Julien est malade. - Et qui est à l'appareil ? - C'est mon papa !... On me l'a fait 7 fois cette semaine, celle-là... Et c'était pas censé être des blagues.;2;;KissmN.png
+32;kissmR;Blague Kissmar;Houla, blague rouge... Attention, c'est du lourd : Comment s'appelle la femelle du hamster ? Amsterdam (hamster-dame);2;;KissmR.png
+33;blueP;Blueprint de Gort – Mark I;On dirait le plan industriel d'un robot humanoïde nommé Gort. Il est signé « Kevin Norray », et « ideée de chariotte » a été rajouté au crayon.;2;;BluePrint.png
+34;crist;Boule de Cristal;Une boule de cristal... en plastique. Probablement pour essayer de deviner la note de leur prochain devoir.;4;;Cristal.png
+35;knife;Bowie;Un couteau australien... Il y a de quoi tuer un crocodile marin.;3;;Knife.png
+36;gortBD;Bras droit de Gort;Le bras droit d'un robot. On dirait qu'il peut s'enclencher dans une autre partie.;5;;GortBD.png
+37;gortBG;Bras gauche de Gort;C'est le bras gauche d'un robot.;5;;GortBG.png
+38;gortBG2;Bras gauche Mark II;Le bouclier de Capitaine Etats-Unis a été fixé sur l'avant bras. Ce n'est qu'une boucle de ceinture, mais l'effet est réussi.;2;;GortBG2.png
+39;brutor;Brutor le Cruel;C'est une figurine Labrute en latex. Celle-ci représente Brutor Le Cruel.;2;;Brutor.png
+40;capB;Capuchon bleu;Beurk, un capuchon tout mordillé... Celui-ci est bleu.;0;;CapuchonB.png
+41;capN;Capuchon noir;C'est un capuchon de stylo noir.;0;;CapuchonN.png
+42;capR;Capuchon rouge;Un capuchon tout mordillé... Celui-ci est rouge, et... Ho ! Il reste même un peu de salive dedans !;0;;CapuchonR.png
+43;capV;Capuchon vert;C'est un capuchon de stylo vert.;0;;CapuchonV.png
+44;nba;Cartes de basket;La collection complète des logos des clubs de basket américains ! Quelle chance !;0;;Nba.png
+45;raider;Catacomb Raider 2;La suite des aventures de la célèbre Lara Drift. Cette fois, l'histoire commence à Venise et se termine en Chine, en passant par les fonds marins. Le jeu tient sur une belle paire de CD.;2;;Raider.png
+46;catG;Catgirl;Une autre figurine Labrute officielle. Elle ne tient pas debout... En fait c'est pire : elle tient debout, mais seulement quelques secondes. C'est énervant !;2;;CatGirl.png
+47;chuck;Chuck Maurice;C'est la figurine de Chuck Maurice du jeu Labrute. Presque aussi puissant que le vrai.;5;;Maurice.png
+48;chuF;Chupi Chupa à la fraise;Une sucette à la fraise.;1;;ChupF.png
+49;chuP;Chupi Chupa à la pomme;Une sucette à la pomme. C'est bon la pomme. Mais pourquoi est-elle gelée ?;1;;ChupP.png
+50;chuO;Chupi Chupa à l'orange;Une sucette à l'orange. Un classique.;0;;ChupO.png
+51;chuC;Chupi Chupa au chocolat;Une sucette au chocolat. Plutôt étrange comme parfum pour une sucette.;2;;ChupC.png
+52;chuCo;Chupi Chupa au coca;Une sucette au coca, c'est toujours celle-là qu'on veut. Celle-ci est glacée. Etrange...;3;;ChupCo.png
+53;uhuM;colle OUHOU Magik;La version « Magik » du célèbre baton de colle. Il y a un colorant pour voir où on applique la colle. On dirait du rouge à lèvres... Ca pourrait être un bon piège pour les bavardes. Il suffirait juste de changer l'étiquette.;2;;UhuM.png
+54;compa;Compas;Un compas doré. Certains n'ont pas de problème de budget on dirait...;3;;Compas.png
+55;gortC;Corps de Gort;On dirait le tronc d'un robot. Il manque les bras, les jambes, et la tête.;4;;GortCorps.png
+56;gortCorps2;Corps Mark II;L'écusson des Transformateurs a été fixé sur le plastron du robot. Il représente l'alliance entre les entités robotiques autonomes et les humains dans leur combat pour la Justice et la Liberté.;2;;GortCorps2.png
+57;dent2;Dentier du Doyen;Mais comment ont-ils réussi à avoir ça ?... Il y a encore un grain de riz collé dessus.;2;;Dent2.png
+58;dents;Dents de vampire;Un dentier de vampire. Un grain de riz y est coincé, sûrement de la cantine.;1;;Dentier.png
+59;euler;Disque D'Euler;La composition de ce disque lui permet de tourner comme une pièce pendant trois minutes. Il s'arrête à cause du frottement sur le socle. Il produit un son bizarre à la fin, c'est flippant.;4;;Euler.png
+60;dollPVT;Dolly Pocket Forêt Enchantée;Quand on ouvre cette boîte, les arbres se déplient. Attention de ne pas faire tomber les minuscules personnages à l'intérieur.;2;;DollyPVT.png
+61;dollPM;Dolly Pocket Pop Star;Un jouet pour fille. On dirait la scène d'une émission télévisée de nouvelles stars, en tout petit.;2;;DollyPM.png
+62;dollP1;Dolly Pocket Salon de Coiffure;C'est comme une boîte avec un petit monde à l'intérieur. Il y a aussi de minuscules figurines. Ca a l'air fragile.;2;;DollyP1.png
+63;dgun;Double pistolets à eau;Deux pistolets à eau pour le prix d'un ! Ca sera utile dans quelques années, quand Hordes sera sorti.;1;;DoubleWgun.png
+64;elast;Elastique;Un élastique. Il a fait mal celui-là... Ça pique encore.;0;;Elastique.png
+65;enjo;Enjoliveur;Un enjoliveur de voiture. Probablement trouvé sur le bord du trottoir.;5;;Enjo.png
+66;equer;Equerre;Une équerre en or. Il me semble qu'il y a un compas qui va avec.;3;;Equerre.png
+67;fifi;Fifi Brin de Titane;Une figurine Labrute en latex. Elle en a pris des gnons, celle-là.;2;;FifiT.png
+68;Flash;Flash;C'est un flash pour appareil photo P-Skool.;4;;Flash.png
+69;fourc;Fourchette;Une fourchette en inox... N'importe quoi.;1;;Fourchette.png
+70;gameb;Gameboite;C'est une Gameboite, la toute nouvelle console portable. Elle n'a plus de pile...;0;;Gameboite.png
+71;gamji;Gamjir;C'est une console portable, la célèbre Gamjir ! Elle est noire, mais la couleur est à l'intérieur.;3;;Gamjir.png
+72;epee2;Garde d'épée;Une garde d'épée. Il y a un oeil de saumon collé qui a été peint en rouge... Pouah, ça pue !;3;;EpeeGarde.png
+73;psyco;gigot mette;Si mes souvenirs sont exacts, ceci est sensé représenter un gigomètre, un appareil d'analyse spectrale. Celui-ci a été construit avec une moitié de valise de secours, des boites d'allumettes, et des puces.;2;;Psyco.png
+74;gren1;Grenouille en papier;Une petite grenouille en papier. Elle saute pour de vrai quand on appuie à l'arrière et qu'on relâche.;0;;Grenouille1.png
+75;gren3;Grenouille en papier millimétré;Une petite grenouille en papier. Celle-ci est faite avec du papier millimétré... Bah, c'est de la géométrie en 3D, après tout.;2;;Grenouille3.png
+76;gren2;Grenouille en papier quadrillé;Une petite grenouille en papier. Celle-ci est faite avec du papier quadrillé, probablement d'un bloc-notes.;1;;Grenouille2.png
+77;gren4;Grenouille turbo;Une petite grenouille faite avec du transparent de rétro-projecteur. Cette matière plastifiée très rigide lui permet de faire des bonds de plusieurs mètres. Impressionnant !;3;;Grenouille4.png
+78;grobra;Grobra;Venu du nulle part c'est Grooobra ! Plus vif que le serpent c'est Grooobra ! Personne ne l'aperçoit c'est Grooobra ! Mais il est toujours là, c'est Grobra...;5;;Grobra.png
+79;gyro;Gyroscope;Si on le lance, il tournera pendant des heures sans tenir compte de la gravité ou de la rotation de la planète.;4;;Gyro.png
+80;assas;Insigne Assassin's Craie;C'est un arrache-agrafes... On dirait l'insigne d'une célèbre société secrète.;3;;Assassin.png
+81;jamb;Jambe de Bonaparte;C'est la jambe du squelette de la salle d'histoire-géo.;3;;Jamb.png
+82;gortJD;Jambe droite de Gort;C'est une jambe de robot. La droite.;4;;GortJD.png
+83;gortJG;Jambe gauche de Gort;C'est la jambe gauche d'un robot.;4;;GortJG.png
+84;kazou;Kazou Boy;Une figurine Labrute en latex. Le personnage est sensé taper avec un kazou géant.;2;;Kazou.png
+85;lancP;Lance-pierres;Un lance-pierres qui lance des pierres.;0;;LancePierre.png
+86;arbi;L'Arbitre;L'Arbitre du jeu Labrute en figurine de latex. Il ne s'est jamais battu, mais c'est lui qui a dû se prendre le plus de coups.;2;;Arbitre.png
+87;laseB;Laser pointeur bleu;Un laser pointeur bleu. On dirait presque un sabre laser, la classe.;2;;LaserB.png
+88;laseO;Laser pointeur orange;Un laser pointeur orange. C'est une longueur d'onde plutôt rare pour un laser.;3;;LaserO.png
+89;laseR;Laser pointeur rouge;Un laser pointeur rouge. On peut changer l'embout. Celui-ci projette « SOS ».;1;;LaserR.png
+90;laseV;Laser pointeur vert;Un laser pointeur vert. Avec un peu de poussière de craie, on voit très bien le faisceau.;2;;LaserV.png
+91;licorn;Licorne gonflable;C'est un ballon de plage gonflable en forme de licorne.;1;;Licorne.png
+92;lukeL;Luke Logan;C'est une figurine articulée de Luke Logan, une superstar du catch.;4;;LukeL.png
+93;macht;Machette anti-zombies;Un anti-zombies sous forme de machette pour application locale.;2;;Machette.png
+94;glubl;Main collante bleue;Une main gluante bleue. Il y a des miettes collées dessus, c'est vaiment dégueu...;0;;Glubl.png
+95;gluja;Main collante jaune;Une main collante jaune toute crasseuse... mais qui a envie de confisquer ça ?;1;;Gluja.png
+96;gluro;Main collante rose;Une main collante rose. Enfin, rose-gris-jaune-poussière plutôt.;2;;Gluro.png
+97;gluve;Main collante verte;Une main collante verte qu'on claque contre le mur. Ou contre ses voisins...;1;;Gluve.png
+98;pony2;Maman poney;Un poney rose avec une crinière mauve.;0;;Poney2.png
+99;marto;Marteau;Un marteau. N'importe quoi... Au moins, celui-ci ne me cassera plus la tête.;1;;Marteau.png
+100;maxi;Maximan;Un petit gladiateur en latex du jeu Labrute.;5;;Maxi.png
+101;mkbaL;Merkaba Pierre de Lune;C'est une Merkaba en Pierre de Lune. Une roche spirituelle taillée en forme de deux tétraèdres imbriqués l'un dans l'autre. Mais où ont-ils trouvé ça ?;4;;MkbaL.png
+102;mister;Mister V;La figurine de Mister V, un combattant de Labrute très puissant en fin de partie. C'est vraiment... la dernière chance, au dernier moment !;5;;Mister.png
+103;kalas;Mitraillette en papier;Une mitraillette à l'échelle 1/1, faite entièrement en papier... Il y a presque de quoi être fier.;3;;Kalash.png
+104;moonp;Moon Patrouille;La disquette 5 pouces 1/4 d'un super jeu vidéo ! On controle un véhicule sur un terrain accidenté en tirant des projectiles devant pour detruire les obstacles, et en haut pour tuer les ennemis.;2;;Moonp.png
+105;epee3;Morceau de lame;On dirait une lame en plastique. Il est écrit « La lame s'allume en ». La suite doit être sur un autre morceau. C'est étrange, on dirait qu'elle sent le poisson...;2;;EpeeLame1.png
+106;epee4;Morceau de lame;Un morceau de lame en plastique. Il est écrit « vert quand un ». Le reste doit être sur d'autres morceaux.;2;;EpeeLame2.png
+107;epee5;Morceau de lame;Un morceau de lame en plastique. Il est écrit « prof est proche. ». Le début doit être sur un autre morceau.;2;;EpeeLame3.png
+108;mototr;Moto Tracer;Un des meilleurs jeu de moto avec Hang Off et Motocross Sadness.;1;;Mototr.png
+109;turbo;Motus Turbo Challenge 2;Un jeu de course qui ressemble beaucoup à Outfun. La musique est composée par le célèbre Barry Leitch. Do not copy this game !;1;;Turbo.png
+110;pablo;Mysterious Pablo;Un jouet représentant Mysterious Pablo, une superstar du catch. Il a été champion en 1986. Mystérieusement, bien sûr.;4;;Pablo.png
+111;objec;Objectif;Un objectif renforcé de caoutchouc pour pouvoir être manipulé en toute sécurité.;3;;Objectif.png
+112;billO3;Oeil de chat blanc;C'est une bille oeil de chat blanc.;2;;BillO3.png
+113;billO1;Oeil de chat bleu;C'est une bille oeil de chat bleu.;2;;BillO1.png
+114;billO2;Oeil de chat jaune;C'est une bille oeil de chat jaune, Il y a de l'orange aussi.;2;;BillO2.png
+115;dollar;One Dollar Man;Une figurine articulée d'une superstar du catch. Lui, c'est One Dollar Man. Un sacré frimeur celui-là.;4;;Dollar.png
+116;pad;P.A.D.;Planet After Death, un jeu de course futuriste sur une planète du futur détruite par un virus du futur.;0;;Pad.png
+117;packP;pac a poltron;Des bouteilles de lait, un tuyau d'arrosage, et un vinyle scotchés ensemble. Il est écrit dessus « pac a poltron ». Ca doit sûrement être un « pack à protons ».;2;;PackP.png
+118;kurli;Paquet de Kurli;Un paquet de Kurli coupable de beaucoup de bruit. Il est vide... dommage...;1;;Kurli.png
+119;pke;pécaheu;Deux crayons plantés dans une boite d'allumettes scotchée sur une truelle. Sans doute une réplique d'un PKE.;2;;Pke.png
+120;ectog;pécto lunnettes;« Ecto lunettes » sans doute... Des rouleaux de papier WC scotchés sur des lunettes noires en plastique.;2;;Ectog.png
+121;mouta;Peluche Chevalier Moutarde;C'est le Chevalier Moutarde de Swapou 2 en peluche.;4;;Mouta.png
+122;cerbere;Peluche de Cerbère le poney;La peluche de Cerbère le Poney. C'était risqué de confisquer ça à une gamine...;5;;Cerbere.png
+123;sheep;Peluche de mouton;Une peluche de mouton. On dirait qu'elle vient de Majority. Il y a un nom écrit au feutre sur l'étiquette : « Silvertiger ».;4;;Sheep.png
+124;gomo;Peluche Gomola;Une grosse mouche bleue en peluche. Pardon, pas une mouche, une tzongre.;4;;Gomo.png
+125;igor;Peluche Igor;La peluche d'Igor, le héros des Cavernes de Hammerfest. Drôle de nom pour un bonhomme de neige.;4;;Igor.png
+126;lapin;Peluche lapin bleu;Un lapin bleu. Vous aviez le même autrefois.;2;;Rabbit.png
+127;piou;Peluche Pioupiou;Une peluche Pioupiou, fabriquée en France. C'est bon pour l'économie ça !;1;;Piou.png
+128;rototo;Peluche Rototo;Une peluche représentant une étrange créature...;1;;Rototo.png
+129;pend;Pendule;Un pendule artisanal fabriqué avec un bout de verre, une ficelle, et un boulon. Ca leur serait utile pour retrouver leurs objets perdus. Dommage qu'ils l'aient perdu aussi.;4;;pend.png
+130;pony4;Petit poney;C'est un petit poney rose pâle avec une crinière verte bleutée.;0;;Poney4.png
+131;pony1;Petit poney licorne;Un petit poney bleu. Celui-ci possède une corne frontale, probablement pour éventrer ses ennemis. Quelle violence...;2;;Poney1.png
+132;trap;piaige a feNthome;Une poignée de casserole fixée sur une boite de chaussures. Mmm... Vu l'orthographe et l'ingéniosité, je crois savoir qui a fabriqué ça.;1;;Trap.png
+133;diamB;Pierre précieuse;C'est un faux diamant en plastique. Vu son indice de réfraction de 1.491, c'est de l'acrylique sans aucun doute.;0;;DiamB.png
+134;diamJ;Pierre précieuse jaune;Une topaze impériale ! Sa double réfraction et ses index réfringents confirment son authenticité.;3;;DiamJ.png
+135;diamR;Pierre précieuse rouge;C'est un faux rubis en plastique. Son reflet à la lumière du soleil ne correspond pas, ça crève les yeux.;1;;DiamR.png
+136;diamV;Pierre précieuse verte;C'est une grossière imitation d'émeraude en plastique... C'est gravé « Made in Taiwan ».;1;;DiamV.png
+137;diamM;Pierre précieuse violette;Une fausse améthyste en acrylique... Ca n'a aucune valeur.;0;;DiamM.png
+138;wgun;Pistolet à eau;Un pistolet à eau. Comme tous les pistolets à eau, il fuit... Evidemment...;0;;WaterGun.png
+139;gort;Plan de Gort;On dirait le plan d'un robot humanoide... Il est signé « chariottte ». Pas de doute, c'est bien à elle.;1;;Gort.png
+140;epee1;Poignée d'épée;Un morceau d'épée. C'est la poignée, il faut récupérer les autres bouts.;3;;EpeeManche.png
+141;epee6;Pointe de lame;Une pointe de lame en plastique. Heureusement, elle est complètement inoffensive. Il doit y avoir le reste quelque part.;2;;EpeePointe.png
+142;pomme;Pomme;Une pomme. Mordez une fois dedans pour la « norriser », elle aura bien plus de valeur !;0;;Apple.png
+143;pony3;Poney pégase;Un petit poney jaune. Il possède des ailes, ça doit lui permettre de voler... Voyons ça.;3;;Poney3.png
+144;pdc;Pot de colle;Le fameux pot de colle qu'il faut étaler avec la palette. Ils sont tous dingues de l'odeur... snif... C'est vrai que ça sent bon... snnnnnnnif !!!;2;;Pdc.png
+145;pogs;Pozg;Des Pozg authentiques à l'effigie de Frutiparc. Kaluga, Swapou... Il y a même les logos de Burning Kiwi !;0;;Pogs.png
+146;prehista;Prehista;Une figurine Labrute en latex. On dirait une fille préhistorique avec des cheveux roses, des tongues en bois, et un os... Ils font vraiment n'importe quoi les designers...;2;;Prehista.png
+147;puceN;Puce noire démoniaque;La puce noire démoniaque ! Ce n'est pas trop tôt. Depuis le temps que vous rêviez de mettre la main dessus...;3;;PuceN.png
+148;puceR;Puce rose;Une puce rose... Heureusement, celle-ci est hors d'état de nuire.;0;;PuceR.png
+149;puceV;Puce verte;Une de ces satanées puces... Au moins, celle-ci ne vous embêtera plus.;0;;PuceV.png
+150;smolB;Schmoll bleu;C'est un Schmoll bleu malpoli qui tire la langue.;0;;SchmollB.png
+151;schC;Schmoll cyan;Un nouveau Schmoll, il doit faire partie d'une nouvelle collection. Il est vraiment très cyan celui là.;2;;SchmollC.png
+152;smolJ;Schmoll jaune;Quel beau sourire...;2;;SchmollJ.png
+153;smolO;Schmoll orange;Un Schmoll orange. Il a l'air complètement débile.;2;;SchmollO.png
+154;schF1;Schmoll phosphorescent;C'est le Schmoll vert version fluorescent.;4;;SchmollF1.png
+155;schF2;Schmoll phosphorescent;Le Schmoll jaune version qui brille dans le noir.;4;;SchmollF2.png
+156;schF3;Schmoll phosphorescent;Un Schmoll phosphorescent, il brille dans le noir. Ils m'en ont fait voir de toutes les couleurs ces trucs là...;4;;SchmollF3.png
+157;schF4;Schmoll phosphorescent;C'est le Schmoll orange débile, on le reconnait bien.;4;;SchmollF4.png
+158;schF5;Schmoll phosphorescent;C'est le Schmoll rose. Sauf qu'il n'est pas rose et qu'il brille dans le noir.;4;;SchmollF5.png
+159;schF6;Schmoll phosphorescent;Un Schmoll lumineux. Beurk, on dirait qu'il a truc sur la tête...;4;;SchmollF6.png
+160;schF7;Schmoll phosphorescent;C'est la version fluo du Schmoll pourpre mystérieux qui ressemble à une tentacule. Mais où est-ce que je l'ai déjà vu ce truc ?;4;;SchmollF7.png
+161;schF8;Schmoll phosphorescent;... Il a un vraie tête d'illuminé celui-là.;4;;SchmollF8.png
+162;schF9;Schmoll phosphorescent;Ce Schmoll est beaucoup moins cyan que son homologue coloré.;4;;SchmollF9.png
+163;schP;Schmoll pourpre;Ce Schmoll me fait penser à quelque chose, mais je n'arrive pas à mettre le doigt dessus...;2;;SchmollP.png
+164;smolR;Schmoll rose;C'est un truc rose sans cheveux avec un ruban dans les cheveux.;0;;SchmollR.png
+165;schR;Schmoll rouge;Un schmoll rouge. On dirait une espèce de bernard l'hermite débile. Un Schmollusque quoi.;2;;SchmollRg.png
+166;smolV;Schmoll vert;Un petit truc vert qui tire la langue.;0;;SchmollV.png
+167;schV;Schmoll vert;Encore un Schmoll. Il a l'air d'avoir un sérieux problème mental celui-là.;2;;SchmollVr.png
+168;scoub;Scoubidou;Un scoubidou rouge et jaune. Un classique de forme carrée avec deux fils.;0;;Scoubidou.png
+169;scoubi2;Scoubidou bleu;Un scoubidou bleu et blanc.;0;;Scoubi2.png
+170;stunts;Stunts 5D;La disquette HD (haute densité) d'un jeu de course en 5 dimensions ! C'est incroyable ! En plus, on peut créer ses propres circuits avec des tremplins, des loopings, des virages levés... Par contre, la musique saoule rapidement... Surtout en PC Speaker.;0;;Stunts.png
+171;superW;Super Warrior;La figurine de Super Warrior, une star du catch extrêmement célèbre.;4;;SuperW.png
+172;taille;Taille crayon chat;C'est un taille crayon en forme de chat.;3;;Taille.png
+173;talky;Talkie-walkie des Forces Spéciales;Un vrai talkie-walkie militaire. Il est lourd !;2;;Talkie.png
+174;tamag;Tamagochi;C'est un vrai Tamagochi. Il sonne !... Il faut aller le promener. C'est le truc qu'il ne fallait surtout pas confisquer...;0;;Tamagochi.png
+175;tanka;Tanka le barbare;Encore une figurine Labrute en latex. C'est Tanka le barbare, la mascotte du jeu.;2;;Tanka.png
+176;telec;Télécran;C'est un écran rempli de sable. On peut dessiner des trucs en tournant les molettes !;0;;Telecran.png
+177;phone;Téléphone portable;C'est un téléphone portable rose avec un petit troll accroché dessus.;0;;PinkPhone.png
+178;barby;Tête de Barbibi;C'est une tête de poupée. Elle sourit encore.;1;;Barby.png
+179;gortT;Tête de Gort;C'est la tête d'un robot. Il faudrait trouver le reste.;5;;GortTete.png
+180;ken;Tête de Kon;La tête d'une poupée appelée Kon, le copain de la célèbre Barbibi.;1;;Ken.png
+181;gortTete2;Tête Mark II;Quelqu'un a ajouté un bandeau en tissu avec un coeur dessiné... Ca ne va pas du tout avec le reste !;2;;GortTete2.png
+182;griffon;The Griffon;The Griffon, mon catcheur préféré ! Il était formidable dans son match contre Super Warrior pour le titre mondial en 1988.;4;;Griffon.png
+183;tum;The Unbelievable Machine;C'est la disquette d'un jeu vidéo, une sorte de puzzle. On doit déclencher un mécanisme en plaçant différents objets aux effets divers pour qu'une réaction en chaine se produise jusqu'à l'objectif.;1;;Tum.png
+184;totalin;Total Inhalation;C'est un formidable jeu de stratégie, à couper le souffle.;2;;Totalin.png
+185;totoB;Totoche bleue;Une totoche bleue.;1;;TotocheB.png
+186;totoJ;Totoche jaune;Une totoche jaune. C'est la mode en ce moment, les totoches.;1;;TotocheJ.png
+187;totoN;Totoche noire des Enfers;Une totoche noire des Enfers super rare ! Quelle chance !;3;;TotocheN.png
+188;totoR;Totoche rose;Tiens, une totoche rose. Vous ne l'aviez pas celle-là...;1;;TotocheR.png
+189;totoV;Totoche verte;Une totoche verte. C'est joli le vert. Ca rappelle Frutiparc.;1;;TotocheV.png
+190;toupB;Toupie de combat bleue;Une toupie de combat bleue. Ça ne plaisante plus à la récré !;0;;ToupieB.png
+191;toupR;Toupie de combat Titan;Une grosse toupie de combat. Elle doit faire mal celle-là.;2;;ToupieR.png
+192;toupV;Toupie de combat verte;Une toupie de combat. Celle-ci est verte.;0;;ToupieV.png
+193;toup1;Toupie lumineuse;Une toupie de combat. Elle est petite, mais elle génère de la lumière quand elle tourne.;2;;ToupieL1.png
+194;toup2;Toupie Nébuleuse;La légendaire toupie Nébuleuse. La puissance de l'Univers entre vos mains !;3;;ToupieL2.png
+195;trolB;Troll aux cheveux bleus;Un petit troll en plastique avec des cheveux bleus.;1;;TrollB.png
+196;trolJ;Troll aux cheveux jaunes;Un petit troll en plastique avec des cheveux jaunes.;1;;TrollJ.png
+197;trolM;Troll aux cheveux mauves;Un petit troll en plastique avec des cheveux mauves.;2;;TrollM.png
+198;trolO;Troll aux cheveux orange;Un petit troll en plastique avec des cheveux orange.;1;;TrollO.png
+199;trolR;Troll aux cheveux roses;Un petit troll en plastique avec des cheveux roses. Il a une sale tête celui-là...;1;;TrollR.png
+200;trolV;Troll aux cheveux verts;Un petit troll en plastique avec des cheveux verts.;1;;TrollV.png
+201;tdc;Tube de colle;La colle liquide des travaux de bricolage. Ils s'en mettent volontairement sur les doigts pour ensuite la décoller comme de la peau... N'importe quoi.;2;;Tdc.png
+202;yoyoB;Yoyo bleu;Un yoyo bleu. Il fonctionne bien, et ne s'emmêle pas.;1;;YoyoB.png
+203;yoyoR;Yoyo sonore;Un yoyo rouge et jaune. Il fait un son bizarre quand il remonte.;2;;YoyoR.png
+204;choco;Boite de chocolats;Une boite de Boules Praliné.;2;xmas;Choco.png
+205;snowBall;Boule de neige;Une boule de neige. Ça va pas être facile de la restituer à la fin de l'année scolaire...;0;xmas;SnowBall.png
+206;xmasBall;Boule de Noël;Une boule de Noël. Elle a l'air fragile, c'est étonnant qu'elle en soit arrivée là en vie.;1;xmas;XmasBall.png
+207;treemas;Branche de sapin;Une arme redoutable ! Une fois plantées, les épines se détachent de la branche, comme le dard d'une abeille.;2;xmas;Treemas.png
+208;gift;Cadeau;Un cadeau. Pas de bruit, pas de tic-tac suspect... Mais alors, pourquoi est-il arrivé jusque ici sans avoir été ouvert ? Il faut noter qu'il est très laid avec son ruban adhésif marron pour cartons...;0;xmas;Gift.png
+209;starmas;Etoile de Noël;Une étoile de sapin de Noël qu'on place en haut du sapin. C'est une réprsentation de l'étoile Sirius que les rois mages ont suivi. Eux, ils représentent les trois étoiles de la ceinture d'Orion.;2;xmas;Starmas.png
+210;jesus;Peluche de Jésus;Une peluche du petit Jésus. Quand on appuie dessus, il crie. Pour une fois, la position raide des bras d'une peluche est justifiée.;1;xmas;Jesus.png
+211;moise;Peluche de Moïse;La peluche de Moïse, un des premiers X-Man de l'humanité.;2;xmas;Moise.png

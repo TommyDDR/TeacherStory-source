@@ -5,7 +5,10 @@
 ; requete SQL en cours de partie).
 ; `code` est le nom court unique de l'objet (phone, totoJ, gortT...), utilise
 ; comme cle stable par le reste du jeu ; `rarity` va de 0 (commun) a 5
-; (legendaire) ; `event` vaut "" ou "xmas" pour les objets saisonniers.
+; (legendaire) ; `event` vaut "" ou "xmas" pour les objets saisonniers ;
+; `asset` est le nom du PNG sous assets/images/items/ (sous-dossier compris) :
+; les fichiers historiques ne portent pas le nom du `code`, la base fait donc
+; foi (US #781).
 
 Global Enum _
     $COLLECTION_ITEM_DEF_ID = 0, _
@@ -14,7 +17,11 @@ Global Enum _
     $COLLECTION_ITEM_DEF_DESC, _
     $COLLECTION_ITEM_DEF_RARITY, _
     $COLLECTION_ITEM_DEF_EVENT, _
+    $COLLECTION_ITEM_DEF_ASSET, _
     $COLLECTION_ITEM_DEF_MAX
+
+; Dossier des images d'objets ; `asset` en donne le nom de fichier.
+Global Const $COLLECTION_ITEM_ASSET_DIR = "assets/images/items/"
 
 ; Rarete maximale presente dans le catalogue (bornes 0..5).
 Global Const $COLLECTION_ITEM_RARITY_MAX = 5
@@ -135,6 +142,49 @@ EndFunc
 
 Func CollectionItems_GetEventById($iItemId)
     Return String(CollectionItems_GetValueById($iItemId, $COLLECTION_ITEM_DEF_EVENT, $COLLECTION_ITEM_EVENT_NONE))
+EndFunc
+
+Func CollectionItems_GetAssetById($iItemId)
+    Return String(CollectionItems_GetValueById($iItemId, $COLLECTION_ITEM_DEF_ASSET, ""))
+EndFunc
+
+; --- Images d'objets (US #781) ----------------------------------------------
+
+; Bitmaps charges a la demande (un seul objet est affiche par bilan de cours :
+; tout precharger couterait 211 images pour une seule utile). Cle = id d'objet
+; en chaine (cf. regle des cles de Map AutoIt), valeur = handle GDI+ ou 0 quand
+; l'image manque (l'echec est memorise pour ne pas retenter chaque frame).
+Global $g_mCollectionItemImages[]
+
+Func CollectionItems_GetImageById($iItemId)
+    Local $sKey = String(Int($iItemId))
+    If MapExists($g_mCollectionItemImages, $sKey) Then
+        Return $g_mCollectionItemImages[$sKey]
+    EndIf
+
+    Local $hImage = 0
+    Local $sAsset = CollectionItems_GetAssetById($iItemId)
+    If $sAsset <> "" Then
+        $hImage = Render_LoadImage($COLLECTION_ITEM_ASSET_DIR & $sAsset)
+    EndIf
+
+    $g_mCollectionItemImages[$sKey] = $hImage
+    ; Enregistrement a la premiere image chargee (le registre deduplique) : le
+    ; module est inclus avant le moteur de rendu, un appel au niveau racine ne
+    ; pourrait pas s'appuyer sur ses globals.
+    Render_RegisterDisposer("CollectionItems_DisposeImages")
+    Return $hImage
+EndFunc
+
+Func CollectionItems_DisposeImages()
+    Local $aKeys = MapKeys($g_mCollectionItemImages)
+    For $i = 0 To UBound($aKeys) - 1
+        If $g_mCollectionItemImages[$aKeys[$i]] <> 0 Then
+            _GDIPlus_ImageDispose($g_mCollectionItemImages[$aKeys[$i]])
+        EndIf
+    Next
+    Local $mEmpty[]
+    $g_mCollectionItemImages = $mEmpty
 EndFunc
 
 ; --- Collection du joueur (US #745) -----------------------------------------

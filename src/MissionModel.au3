@@ -651,7 +651,7 @@ Func Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
             Local $iMaxFailing = $iStudentCount - $iRequired
             If $iMaxFailing < 0 Then $iMaxFailing = 0
             $mP["n"] = $iMaxFailing
-            $mP["s"] = ($iMaxFailing = 1) ? "" : "s"
+            $mP["s"] = L10n_PluralMark($iMaxFailing)
             Return L10n_Get("Objective_MaxRepeaters", $mP)
         Case 12
             $mP["n"] = $iRequired
