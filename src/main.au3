@@ -2023,6 +2023,8 @@ Func Game_FinalizeLoadedState()
     ; Salle active definitive : l'objet au sol est repositionne dessus, ou
     ; abandonne si sa place n'existe pas dans cette salle.
     ClassroomObject_FinalizeLoadedState()
+    ; Main levee / echange relus : abandonnes si la sauvegarde n'est pas en classe.
+    RaiseHand_FinalizeLoadedState()
 EndFunc
 
 Func Game_CreateWindow()
@@ -5833,6 +5835,11 @@ Func Render_RegisterEngineDisposers()
 EndFunc
 
 Func Game_Shutdown()
+    ; Quitter alors qu'un eleve attend une reponse (popup de choix de la main
+    ; levee, US #770) : l'echange est mis de cote pour etre rejoue au prochain
+    ; lancement. AVANT le fast-forward ci-dessous, qui appliquerait sinon une
+    ; reponse vide a la place du joueur.
+    RaiseHand_FreezeForShutdown()
     ; Quitter pendant une cinematique : on l'avance jusqu'a son etat final
     ; (effets gameplay + callback de fin) AVANT la sauvegarde, pour ne pas
     ; persister un etat intermediaire (issue #571 : crise de nerfs sans game

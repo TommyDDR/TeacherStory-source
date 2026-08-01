@@ -30,6 +30,17 @@
 ; le retard, elle sort l'eleve de State_IsStudentActive (ni ciblable, ni
 ; attaquant) mais, elle, ne libere PAS sa table. Le retour reutilise l'acteur
 ; d'entree du retardataire (LateStudent_BeginFadeIn / _BeginWalkToSeat).
+;
+; PERSISTANCE (US #770) : une demande en attente survit a la fermeture du jeu,
+; sous deux formes exclusives (colonne teacher.raise_hand, cf. _Serialize) :
+;   - bulle pas encore cliquee : seul l'index de l'eleve est stocke, la bulle
+;     est reposee telle quelle au chargement ;
+;   - popup de choix ouverte : le joueur DOIT repondre, l'echange est donc mis
+;     de cote a la fermeture (RaiseHand_FreezeForShutdown, avant le fast-forward
+;     des cinematiques) puis REJOUE au chargement a partir de la demande de
+;     l'eleve (RaiseHand_StartRestoredExchange) avec les memes lignes de choix.
+; Les phases posterieures au choix (repliques, sortie aux toilettes) restent
+; soldees par TeacherCutscene_SkipToEnd : leur effet est deja acquis.
 ; ============================================================================
 
 ;--- Popup « leve la main » (bulle souris) ----------------------------------
@@ -156,12 +167,19 @@ Global $g_fRaiseHandPhaseMs = 0
 Global $g_aRaiseHandReturnQueue[0]
 Global $g_iRaiseHandReturningStudent = -1
 
+; Echange sauvegarde en attente de rejeu (US #770) : arme par la relecture de la
+; sauvegarde et par le gel de fermeture, consomme par RaiseHand_UpdateRestore.
+Global $g_bRaiseHandRestorePending = False
+Global $g_iRaiseHandRestoreTalker = -1
+Global $g_iRaiseHandRestoreRequest = $RH_REQ_OUT
+Global $g_aRaiseHandRestoreChoices[0][$RH_ROW_MAX]
+
 ;--- API : declenchement -----------------------------------------------------
 
 ; Vrai tant qu'une bulle attend le clic ou qu'un echange est en cours : sert de
 ; garde d'unicite (une seule main levee a la fois).
 Func RaiseHand_IsBusy()
-    Return ($g_iRaiseHandStudent >= 0 Or $g_bRaiseHandActive)
+    Return ($g_iRaiseHandStudent >= 0 Or $g_bRaiseHandActive Or $g_bRaiseHandRestorePending)
 EndFunc
 
 ; Point d'entree de l'attaque « Leve la main ». Retourne False si la demande ne
@@ -223,6 +241,16 @@ Func RaiseHand_Reset()
     $g_iRaiseHandChosenRow = -1
     $g_iRaiseHandPhase = $RH_PHASE_IDLE
     $g_fRaiseHandPhaseMs = 0
+    RaiseHand_ClearRestore()
+EndFunc
+
+; Echange sauvegarde abandonne : il ne survit pas plus qu'une main levee a un
+; changement de scene ni a un nouveau cours.
+Func RaiseHand_ClearRestore()
+    $g_bRaiseHandRestorePending = False
+    $g_iRaiseHandRestoreTalker = -1
+    $g_iRaiseHandRestoreRequest = $RH_REQ_OUT
+    ReDim $g_aRaiseHandRestoreChoices[0][$RH_ROW_MAX]
 EndFunc
 
 ; Nouveau cours : plus personne aux toilettes (comme le retard / l'exclusion).
@@ -287,6 +315,25 @@ Func RaiseHand_Update()
     RaiseHand_UpdatePendingBubble($fDeltaMs)
     RaiseHand_UpdatePhase($fDeltaMs)
     RaiseHand_UpdateReturns()
+    RaiseHand_UpdateRestore()
+EndFunc
+
+; Rejeu differe de l'echange sauvegarde (US #770) : meme garde que les retours de
+; toilettes (en classe, jamais par-dessus une autre cinematique). Le rejeu n'est
+; tente qu'une fois : si l'eleve n'est plus la, la demande tombe.
+Func RaiseHand_UpdateRestore()
+    If Not $g_bRaiseHandRestorePending Then Return
+    If Not Scene_IsSchool() Then Return
+    If TeacherCutscene_IsActive() Then Return
+
+    Local $iStudent = $g_iRaiseHandRestoreTalker
+    Local $iRequest = $g_iRaiseHandRestoreRequest
+    Local $aChoices = $g_aRaiseHandRestoreChoices
+    RaiseHand_ClearRestore()
+
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If Not State_IsStudentActive($iStudent) Then Return
+    RaiseHand_StartRestoredExchange($iStudent, $iRequest, $aChoices)
 EndFunc
 
 ; Oscillation + fondu de disparition de la bulle en attente de clic.
@@ -509,6 +556,39 @@ Func RaiseHand_StartExchange($iStudent)
     TeacherCutscene_Start($aSteps, "RaiseHand_OnCutsceneEnd")
 EndFunc
 
+; Rejeu d'un echange sauvegarde alors que la popup de choix etait ouverte
+; (US #770). Le debut de l'echange (« Oui <nom> ? ») n'est pas rejoue : James
+; repart au node ATTACK et l'eleve REFORMULE sa demande, pour que le joueur
+; retrouve le contexte avant que la popup ne se repose a l'identique.
+Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
+    $g_bRaiseHandActive = True
+    $g_iRaiseHandTalker = $iStudent
+    $g_iRaiseHandRequest = $iRequest
+    $g_iRaiseHandChosenRow = -1
+    $g_bRaiseHandChoiceOpen = False
+    $g_iRaiseHandChoiceHover = -1
+    $g_iRaiseHandPhase = $RH_PHASE_IDLE
+    $g_aRaiseHandChoices = $aChoices
+
+    Hud_ClearSelection()
+
+    Local $bFlip = SkillCast_ShouldFlipTowardStudent($iStudent)
+    Local $aSteps[11][$TCS_COLS] = [ _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
+            [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, $bFlip, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbRestoreStudentRequest", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsStudentSayDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbReopenChoice", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsChoiceDone", 0, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbApplyOutcome", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsOutcomeDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            ]
+    TeacherCutscene_Start($aSteps, "RaiseHand_OnCutsceneEnd")
+EndFunc
+
 Func RaiseHand_OnCutsceneEnd()
     $g_bRaiseHandActive = False
     $g_bRaiseHandChoiceOpen = False
@@ -533,6 +613,19 @@ EndFunc
 ; Step CALL : l'eleve formule sa demande (tiree au hasard).
 Func RaiseHand_CbStudentRequest($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iRaiseHandRequest = Random($RH_REQ_OUT, $RH_REQ_QUESTION, 1)
+    RaiseHand_SayRequestLine()
+EndFunc
+
+; Step CALL du rejeu (US #770) : la NATURE de la demande vient de la sauvegarde
+; et n'est pas re-tiree. Seule sa formulation l'est, pour les demandes portees
+; par un groupe de repliques aleatoires ("m_out", "m_hat") : le sens de la
+; demande et les lignes de choix, eux, ne bougent pas.
+Func RaiseHand_CbRestoreStudentRequest($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    RaiseHand_SayRequestLine()
+EndFunc
+
+; Bulle de l'eleve correspondant a la demande courante.
+Func RaiseHand_SayRequestLine()
     Switch $g_iRaiseHandRequest
         Case $RH_REQ_OUT
             RaiseHand_ShowStudentSay(L10n_Random("m_out"))
@@ -566,6 +659,18 @@ Func RaiseHand_CbOpenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
+; Step CALL du rejeu : les lignes viennent de la sauvegarde (deja recopiees dans
+; $g_aRaiseHandChoices par RaiseHand_StartRestoredExchange), aucun nouveau
+; tirage. Sans ligne relue, la popup est sautee et l'echange se solde comme une
+; demande sans choix.
+Func RaiseHand_CbReopenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_iRaiseHandChosenRow = -1
+    $g_iRaiseHandChoiceHover = -1
+    If UBound($g_aRaiseHandChoices) = 0 Then Return
+    $g_bRaiseHandChoiceOpen = True
+    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+EndFunc
+
 Func RaiseHand_IsChoiceDone()
     Return (Not $g_bRaiseHandChoiceOpen)
 EndFunc
@@ -576,39 +681,60 @@ EndFunc
 
 ;--- Construction des choix --------------------------------------------------
 
-Func RaiseHand_AppendChoice($iKind, $iValue, $iCost, $sText)
+; Libelle d'une ligne, DERIVE de sa nature et de sa valeur : une ligne ne
+; contient donc rien d'irreproductible, ce qui permet a la sauvegarde (US #770)
+; de ne stocker que (nature, valeur, cout) et de reconstruire le texte.
+Func RaiseHand_BuildRowText($iKind, $iValue)
+    Switch $iKind
+        Case $RH_ANS_YES
+            Return L10n_Get("Yes")
+        Case $RH_ANS_NO
+            Return L10n_Get("No")
+        Case $RH_ANS_HEAL
+            Return L10n_Get("QR_Heal", __L10n_P("n", $iValue))
+        Case $RH_ANS_CLEAN
+            Return L10n_Get("QR_Clean")
+        Case $RH_ANS_HIT
+            Return L10n_Get("QR_Hit", __L10n_P("n", $iValue))
+        Case $RH_ANS_STATE
+            Return L10n_Get("QR_State", __L10n_P("state", State_GetDefinitionName($iValue)))
+        Case Else ; $RH_ANS_NO_EFFECT
+            Return L10n_Get("QR_NoEffect")
+    EndSwitch
+EndFunc
+
+Func RaiseHand_AppendChoice($iKind, $iValue, $iCost)
     Local $iRow = UBound($g_aRaiseHandChoices)
     ReDim $g_aRaiseHandChoices[$iRow + 1][$RH_ROW_MAX]
     $g_aRaiseHandChoices[$iRow][$RH_ROW_KIND] = $iKind
     $g_aRaiseHandChoices[$iRow][$RH_ROW_VALUE] = $iValue
     $g_aRaiseHandChoices[$iRow][$RH_ROW_COST] = $iCost
-    $g_aRaiseHandChoices[$iRow][$RH_ROW_TEXT] = $sText
+    $g_aRaiseHandChoices[$iRow][$RH_ROW_TEXT] = RaiseHand_BuildRowText($iKind, $iValue)
 EndFunc
 
 Func RaiseHand_BuildYesNoChoices()
     ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
-    RaiseHand_AppendChoice($RH_ANS_YES, 0, 0, L10n_Get("Yes"))
-    RaiseHand_AppendChoice($RH_ANS_NO, 0, 0, L10n_Get("No"))
+    RaiseHand_AppendChoice($RH_ANS_YES, 0, 0)
+    RaiseHand_AppendChoice($RH_ANS_NO, 0, 0)
 EndFunc
 
 ; Popup de reponse a une question : « aucun effet » (toujours) + 1 a 4 reponses
 ; tirees au hasard, soit 2 a 5 lignes.
 Func RaiseHand_BuildQuestionChoices()
     ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
-    RaiseHand_AppendChoice($RH_ANS_NO_EFFECT, 0, 0, L10n_Get("QR_NoEffect"))
+    RaiseHand_AppendChoice($RH_ANS_NO_EFFECT, 0, 0)
 
     Local $iStudent = $g_iRaiseHandTalker
     Local $aPool[0][$RH_ROW_MAX]
 
     ; 0-1 soin du prof (aucun cout : la reponse RAPPORTE du self-control).
     If Random(0, 1, 1) = 1 Then
-        Local $iHeal = Random(2, 4, 1)
-        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, $iHeal, 0, L10n_Get("QR_Heal", __L10n_P("n", $iHeal)))
+        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, Random(2, 4, 1), 0)
     EndIf
 
     ; 0-1 retrait d'un etat negatif / critique (seulement s'il y en a un).
     If Skills_StudentHasNegativeState($iStudent) And Random(0, 1, 1) = 1 Then
-        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_CLEAN, 0, RaiseHand_ResolveCost(Random(1, 5, 1)), L10n_Get("QR_Clean"))
+        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_CLEAN, 0, RaiseHand_ResolveCost(Random(1, 5, 1)))
     EndIf
 
     ; 0-2 degats, capes par l'ennui + la betise restants de l'eleve.
@@ -617,8 +743,7 @@ Func RaiseHand_BuildQuestionChoices()
         For $i = 1 To Random(0, 2, 1)
             Local $iDamage = Random(1, 6, 1)
             If $iDamage > $iMaxDamage Then $iDamage = $iMaxDamage
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, $iDamage, RaiseHand_ResolveCost($iDamage - 1), _
-                    L10n_Get("QR_Hit", __L10n_P("n", $iDamage)))
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, $iDamage, RaiseHand_ResolveCost($iDamage - 1))
         Next
     EndIf
 
@@ -626,8 +751,7 @@ Func RaiseHand_BuildQuestionChoices()
     For $i = 1 To Random(0, 2, 1)
         Local $iEtat = 0, $iCost = 0
         If RaiseHand_PickPositiveState($iStudent, $aPool, $iEtat, $iCost) Then
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_STATE, $iEtat, $iCost, _
-                    L10n_Get("QR_State", __L10n_P("state", State_GetDefinitionName($iEtat))))
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_STATE, $iEtat, $iCost)
         EndIf
     Next
 
@@ -635,10 +759,9 @@ Func RaiseHand_BuildQuestionChoices()
     ; effet ») : repli sur un coup a 1 point quand tous les tirages sont vides.
     If UBound($aPool) = 0 Then
         If $iMaxDamage > 0 Then
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, 1, RaiseHand_ResolveCost(0), L10n_Get("QR_Hit", __L10n_P("n", 1)))
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, 1, RaiseHand_ResolveCost(0))
         Else
-            Local $iFallbackHeal = Random(2, 4, 1)
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, $iFallbackHeal, 0, L10n_Get("QR_Heal", __L10n_P("n", $iFallbackHeal)))
+            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, Random(2, 4, 1), 0)
         EndIf
     EndIf
 
@@ -646,17 +769,17 @@ Func RaiseHand_BuildQuestionChoices()
     Local $iKeep = UBound($aPool)
     If $iKeep > $RAISE_HAND_CHOICE_MAX_ROWS - 1 Then $iKeep = $RAISE_HAND_CHOICE_MAX_ROWS - 1
     For $i = 0 To $iKeep - 1
-        RaiseHand_AppendChoice($aPool[$i][$RH_ROW_KIND], $aPool[$i][$RH_ROW_VALUE], $aPool[$i][$RH_ROW_COST], $aPool[$i][$RH_ROW_TEXT])
+        RaiseHand_AppendChoice($aPool[$i][$RH_ROW_KIND], $aPool[$i][$RH_ROW_VALUE], $aPool[$i][$RH_ROW_COST])
     Next
 EndFunc
 
-Func RaiseHand_AppendPoolEntry(ByRef $aPool, $iKind, $iValue, $iCost, $sText)
+Func RaiseHand_AppendPoolEntry(ByRef $aPool, $iKind, $iValue, $iCost)
     Local $iRow = UBound($aPool)
     ReDim $aPool[$iRow + 1][$RH_ROW_MAX]
     $aPool[$iRow][$RH_ROW_KIND] = $iKind
     $aPool[$iRow][$RH_ROW_VALUE] = $iValue
     $aPool[$iRow][$RH_ROW_COST] = $iCost
-    $aPool[$iRow][$RH_ROW_TEXT] = $sText
+    $aPool[$iRow][$RH_ROW_TEXT] = RaiseHand_BuildRowText($iKind, $iValue)
 EndFunc
 
 Func RaiseHand_ShufflePool(ByRef $aPool)
@@ -1130,4 +1253,138 @@ Func RaiseHand_OnReturnCutsceneEnd()
     LateStudent_ClearEntranceActor()
     $g_iRaiseHandReturningStudent = -1
     Teacher_StopSpecialAnimation()
+EndFunc
+
+;--- Persistance (US #770) ---------------------------------------------------
+; Champs : eleve dont la bulle attend le clic | eleve d'un echange a rejouer |
+; sa demande | lignes de choix « nature,valeur,cout » separees par des « ; ».
+; Les deux cas sont exclusifs (une seule main levee a la fois). Le LIBELLE des
+; lignes n'est pas stocke : il se rederive de la nature et de la valeur
+; (RaiseHand_BuildRowText), ce qui evite tout probleme de separateur.
+; La file des retours de toilettes n'est pas stockee : elle se reconstruit au
+; tour suivant depuis $STUDENT_TOILET_TURNS, lui persiste.
+
+Func RaiseHand_Serialize()
+    ; Bulle en attente : abandonnee des que le fondu de sortie est lance (le clic
+    ; a deja ete pris en compte) ou qu'un echange est en cours.
+    Local $iPending = -1
+    If $g_iRaiseHandStudent >= 0 And $g_fRaiseHandFadeMs <= 0 And Not $g_bRaiseHandActive Then
+        $iPending = $g_iRaiseHandStudent
+    EndIf
+
+    ; Echange : seul celui mis de cote par RaiseHand_FreezeForShutdown (popup de
+    ; choix ouverte) est stocke ; les autres sont soldes avant la sauvegarde.
+    Local $iTalker = -1
+    Local $iRequest = $RH_REQ_OUT
+    Local $sRows = ""
+    If $g_bRaiseHandRestorePending Then
+        $iTalker = $g_iRaiseHandRestoreTalker
+        $iRequest = $g_iRaiseHandRestoreRequest
+        $sRows = RaiseHand_SerializeChoices($g_aRaiseHandRestoreChoices)
+    EndIf
+
+    Return Int($iPending) & "|" & Int($iTalker) & "|" & Int($iRequest) & "|" & $sRows
+EndFunc
+
+Func RaiseHand_SerializeChoices(ByRef $aChoices)
+    Local $sRows = ""
+    For $i = 0 To UBound($aChoices) - 1
+        If $i > 0 Then $sRows &= ";"
+        $sRows &= Int($aChoices[$i][$RH_ROW_KIND]) & "," & Int($aChoices[$i][$RH_ROW_VALUE]) & "," & _
+                Int($aChoices[$i][$RH_ROW_COST])
+    Next
+    Return $sRows
+EndFunc
+
+; La validite des eleves n'est PAS verifiee ici : l'etat du prof est relu avant
+; la classe et avant les etats actifs. La bulle est lachee au premier update si
+; l'eleve n'est plus actif (RaiseHand_UpdatePendingBubble), et le rejeu verifie
+; son eleve au declenchement (RaiseHand_UpdateRestore).
+Func RaiseHand_Deserialize($sData)
+    RaiseHand_ClearRestore()
+    $g_iRaiseHandStudent = -1
+    $g_bRaiseHandHovered = False
+    $g_fRaiseHandBobMs = 0
+    $g_fRaiseHandFadeMs = 0
+
+    Local $aFields = StringSplit(String($sData), "|", $STR_NOCOUNT)
+    If UBound($aFields) < 4 Then Return False
+
+    Local $iPending = Int($aFields[0])
+    If $iPending >= 0 Then $g_iRaiseHandStudent = $iPending
+
+    Local $iTalker = Int($aFields[1])
+    If $iTalker < 0 Then Return True
+
+    ; Un echange rejoue sans ligne de choix appliquerait son effet tout seul :
+    ; une donnee tronquee est donc traitee comme « pas d'echange ».
+    Local $aChoices[0][$RH_ROW_MAX]
+    If RaiseHand_DeserializeChoices($aFields[3], $aChoices) = 0 Then Return False
+
+    Local $iRequest = Int($aFields[2])
+    If $iRequest < $RH_REQ_OUT Or $iRequest > $RH_REQ_QUESTION Then $iRequest = $RH_REQ_OUT
+
+    $g_iRaiseHandRestoreTalker = $iTalker
+    $g_iRaiseHandRestoreRequest = $iRequest
+    $g_aRaiseHandRestoreChoices = $aChoices
+    $g_bRaiseHandRestorePending = True
+    Return True
+EndFunc
+
+; Retourne le nombre de lignes relues.
+Func RaiseHand_DeserializeChoices($sRows, ByRef $aChoices)
+    ReDim $aChoices[0][$RH_ROW_MAX]
+    If $sRows = "" Then Return 0
+
+    Local $aParts = StringSplit($sRows, ";", $STR_NOCOUNT)
+    For $i = 0 To UBound($aParts) - 1
+        Local $aCells = StringSplit($aParts[$i], ",", $STR_NOCOUNT)
+        If UBound($aCells) < 3 Then ContinueLoop
+
+        Local $iKind = Int($aCells[0])
+        Local $iValue = Int($aCells[1])
+        Local $iRow = UBound($aChoices)
+        ReDim $aChoices[$iRow + 1][$RH_ROW_MAX]
+        $aChoices[$iRow][$RH_ROW_KIND] = $iKind
+        $aChoices[$iRow][$RH_ROW_VALUE] = $iValue
+        $aChoices[$iRow][$RH_ROW_COST] = Int($aCells[2])
+        $aChoices[$iRow][$RH_ROW_TEXT] = RaiseHand_BuildRowText($iKind, $iValue)
+    Next
+    Return UBound($aChoices)
+EndFunc
+
+; Fermeture du jeu, popup de choix ouverte : le prof DOIT repondre, la reponse
+; ne peut donc pas etre prise a sa place. L'echange est mis de cote pour etre
+; rejoue au prochain lancement, et sa cinematique coupee SANS callback de fin —
+; sinon le fast-forward de fermeture (TeacherCutscene_SkipToEnd) enchainerait le
+; step d'application avec « aucun choix » et la demande serait perdue.
+; A appeler AVANT TeacherCutscene_SkipToEnd.
+Func RaiseHand_FreezeForShutdown()
+    If Not $g_bRaiseHandChoiceOpen Then Return
+
+    $g_iRaiseHandRestoreTalker = $g_iRaiseHandTalker
+    $g_iRaiseHandRestoreRequest = $g_iRaiseHandRequest
+    $g_aRaiseHandRestoreChoices = $g_aRaiseHandChoices
+    $g_bRaiseHandRestorePending = True
+
+    TeacherCutscene_Stop()
+    $g_bRaiseHandActive = False
+    $g_bRaiseHandChoiceOpen = False
+    $g_iRaiseHandChoiceHover = -1
+    $g_iRaiseHandChosenRow = -1
+    $g_iRaiseHandPhase = $RH_PHASE_IDLE
+    $g_fRaiseHandPhaseMs = 0
+    $g_sRaiseHandSayText = ""
+    $g_fRaiseHandSayMs = 0
+    $g_sRaiseHandSayPending = ""
+    $g_fRaiseHandSayDelayMs = 0
+EndFunc
+
+; Scene active definitive apres le chargement : hors classe, une main levee ou un
+; echange relus sont abandonnes, comme a un changement de scene (RaiseHand_Reset).
+Func RaiseHand_FinalizeLoadedState()
+    If Scene_IsSchool() Then Return
+    $g_iRaiseHandStudent = -1
+    $g_bRaiseHandHovered = False
+    RaiseHand_ClearRestore()
 EndFunc

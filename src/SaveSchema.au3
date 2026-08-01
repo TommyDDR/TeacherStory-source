@@ -51,7 +51,8 @@ Func Save_EnsureSchema()
             "selected_hat TEXT NOT NULL DEFAULT '', " & _
             "unlocked_assistants TEXT NOT NULL DEFAULT '', " & _
             "students_beaten_last_course TEXT NOT NULL DEFAULT '', " & _
-            "class_object TEXT NOT NULL DEFAULT '')")
+            "class_object TEXT NOT NULL DEFAULT '', " & _
+            "raise_hand TEXT NOT NULL DEFAULT '')")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
