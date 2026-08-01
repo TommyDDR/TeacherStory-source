@@ -220,15 +220,22 @@ Func ClassroomObject_PickTargetStudent($iAttacker)
 EndFunc
 
 ; Cote libre autour de la table d'un eleve : -1 (couloir a gauche), +1 (couloir
-; a droite), 0 (tables collees des deux cotes -> eleve ineligible). Quand les
-; deux cotes sont libres, c'est celui de droite qui est retenu.
+; a droite), 0 (aucun couloir -> eleve ineligible). Quand les deux cotes sont
+; libres, c'est celui de droite qui est retenu.
+;
+; La colonne voisine doit etre DANS la grille : Scene_FindTableIndex renvoie -1
+; aussi bien pour « pas de table » que pour « hors bornes ». Sans ce test, un
+; eleve colle a un mur (colonne 0 ou $CLASSROOM_LAYOUT_COLS - 1) avec une table
+; de l'autre cote se voyait attribuer un couloir hors salle : l'objet atterrit
+; sur une colonne inexistante, James ne peut pas y aller et la sauvegarde perd
+; l'objet (issue #768).
 Func ClassroomObject_GetFreeAisleSide($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return 0
 
     Local $iRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
     Local $iCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
-    If Scene_FindTableIndex($iRow, $iCol + 1) < 0 Then Return 1
-    If Scene_FindTableIndex($iRow, $iCol - 1) < 0 Then Return -1
+    If $iCol + 1 < $CLASSROOM_LAYOUT_COLS And Scene_FindTableIndex($iRow, $iCol + 1) < 0 Then Return 1
+    If $iCol - 1 >= 0 And Scene_FindTableIndex($iRow, $iCol - 1) < 0 Then Return -1
     Return 0
 EndFunc
 
@@ -404,11 +411,17 @@ EndFunc
 ; place d'arrivee : la parabole n'a pas de sens a la reprise.
 
 Func ClassroomObject_Serialize()
-    Local $bOnGround = (ClassroomObject_IsActive() ? 1 : 0)
+    ; Cote du couloir = signe de l'ecart entre la colonne de l'objet et celle de
+    ; la place visee. Un ecart nul n'est pas relisable (le chargement rejette
+    ; side = 0) : l'objet est alors ecrit comme ABSENT plutot que pose sur un
+    ; cote invalide, qui disparaissait en silence au rechargement (issue #768).
     Local $iSide = 0
-    If $g_iClassObjectObjectCol >= 0 And $g_iClassObjectTargetCol >= 0 Then
-        $iSide = ($g_iClassObjectObjectCol > $g_iClassObjectTargetCol ? 1 : -1)
+    If $g_iClassObjectObjectCol > $g_iClassObjectTargetCol Then
+        $iSide = 1
+    ElseIf $g_iClassObjectObjectCol < $g_iClassObjectTargetCol Then
+        $iSide = -1
     EndIf
+    Local $bOnGround = ((ClassroomObject_IsActive() And $iSide <> 0) ? 1 : 0)
 
     Return Int($g_bClassObjectAttackUsedThisCourse <> 0) & "|" & $bOnGround & "|" & _
             Int($g_iClassObjectTargetRow) & "|" & Int($g_iClassObjectTargetCol) & "|" & _
