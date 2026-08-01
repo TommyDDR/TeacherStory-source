@@ -150,12 +150,17 @@ EndFunc
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)
     Local $iPopupWidth = 278
     Local $iPadding = $POPUP_CONTENT_PADDING
-    Local $iIconBoxSize = 38
+    ; Taille reelle des icones de skill dessinees ici (echelle 1) + espace avant
+    ; le titre et la description : sans ca le texte chevauchait l'icone (#763).
+    Local $iIconBoxSize = 40
+    Local $iIconTextGap = 10
     Local $iHeaderH = 18
     Local $iAccentH = 18
     Local $iIconDrawTop = 5
     Local $iBodyDrawTop = 19
-    Local $iBodyTextWidth = $iPopupWidth - ($iPadding * 3) - $iIconBoxSize
+    ; Decalage du bloc de texte par rapport au bord gauche de la popup.
+    Local $iTextOffsetX = $iPadding + $iIconDrawTop + $iIconBoxSize + $iIconTextGap
+    Local $iBodyTextWidth = $iPopupWidth - $iTextOffsetX - $iPadding
     If $iBodyTextWidth < 24 Then $iBodyTextWidth = 24
     Local $iBodyTextSize = $FONT_SMALL
     Local $iBodyHeight = Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sBodyText, $iBodyTextSize, $iBodyTextWidth)
@@ -180,8 +185,9 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
         Render_DrawAssetScreenToGraphics($hGraphics, $iIconAsset, $iContentX + $iIconDrawTop, $iContentY + $iIconDrawTop, 1)
     EndIf
 
-    RenderOutGameUi_DrawText($hGraphics, $sAccentTitle, $iContentX + $iIconBoxSize + $iPadding, $iContentY + 2, 10, 0xFFF0B326, True, $iBodyTextWidth, $iAccentH)
-    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iContentX + $iIconBoxSize + $iPadding, $iContentY + $iBodyDrawTop, $iBodyTextSize, 0xFFF1F1F1, $iBodyTextWidth)
+    Local $iTextX = $iPopupX + $iTextOffsetX
+    RenderOutGameUi_DrawText($hGraphics, $sAccentTitle, $iTextX, $iContentY + 2, 10, 0xFFF0B326, True, $iBodyTextWidth, $iAccentH)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iTextX, $iContentY + $iBodyDrawTop, $iBodyTextSize, 0xFFF1F1F1, $iBodyTextWidth)
 EndFunc
 
 Func getPoints($aPoints, $offset)

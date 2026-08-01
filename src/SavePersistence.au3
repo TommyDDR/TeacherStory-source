@@ -683,11 +683,9 @@ Func Save_AcceptMissionOffer($iOfferIndex)
     If Not Mission_AcceptOffer($iOfferIndex) Then
         Return False
     EndIf
-    ; Les eleves de la mission validee deviennent la classe : leurs caracteres
-    ; sont desormais "rencontres en cours".
-    For $i = 0 To UBound($g_aMissionStudents) - 1
-        Character_MarkEncountered(Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID]))
-    Next
+    ; Accepter une mission ne debloque plus les caracteres de la classe (#761) :
+    ; un caractere n'est "rencontre" que lorsqu'un eleve qui le porte est designe
+    ; Chouchou, cf. Skills_HandleSelectFavorite.
     Save_SaveMissionState()
     Save_ClearMissionOffers()
     Return True

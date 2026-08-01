@@ -503,3 +503,67 @@ Func Data_GetStudentSpecialActionDesc($iStudent)
     EndIf
     Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_DESC, ""))
 EndFunc
+
+; --- Action de chouchou revelee ou non (issue #761) -------------------------
+; Un caractere se debloque en designant un eleve qui le porte comme Chouchou
+; (cf. Skills_HandleSelectFavorite). Tant qu'il ne l'est pas, toute l'UI montre
+; What.png + DetailsUnknownPetTitle/Desc a la place de l'icone, du nom et de la
+; description du skill. Ces helpers sont la source de verite unique des trois
+; ecrans concernes : popup de caractere du choix de mission, carte d'eleve
+; survole et overlay de detail d'un eleve.
+Func Data_IsCharacterPetKnown($iCharacterId)
+    Return Character_HasBeenEncountered(Int($iCharacterId))
+EndFunc
+
+Func Data_GetCharacterPetAsset($iCharacterId)
+    If Not Data_IsCharacterPetKnown($iCharacterId) Then
+        Return $ASSET_WWW_ICON_WHAT
+    EndIf
+    Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
+    If $iSkillId < 0 Then
+        Return -1
+    EndIf
+    Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
+EndFunc
+
+Func Data_GetCharacterPetName($iCharacterId)
+    If Not Data_IsCharacterPetKnown($iCharacterId) Then
+        Return L10n_Get("DetailsUnknownPetTitle")
+    EndIf
+    Return Data_GetCharacterSpecialActionNameById($iCharacterId)
+EndFunc
+
+Func Data_GetCharacterPetDesc($iCharacterId)
+    If Not Data_IsCharacterPetKnown($iCharacterId) Then
+        Return L10n_Get("DetailsUnknownPetDesc")
+    EndIf
+    Return Data_GetCharacterSpecialActionDescById($iCharacterId)
+EndFunc
+
+Func Data_IsStudentPetKnown($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    Return Data_IsCharacterPetKnown($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
+EndFunc
+
+Func Data_GetStudentPetAsset($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return -1
+    EndIf
+    Return Data_GetCharacterPetAsset($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
+EndFunc
+
+Func Data_GetStudentPetName($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return ""
+    EndIf
+    Return Data_GetCharacterPetName($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
+EndFunc
+
+Func Data_GetStudentPetDesc($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return ""
+    EndIf
+    Return Data_GetCharacterPetDesc($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
+EndFunc

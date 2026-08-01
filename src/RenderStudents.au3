@@ -1478,7 +1478,9 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
     Local $sAverage = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20"
-    Local $sSpecialAction = Data_GetStudentSpecialActionName($iStudent)
+    ; Caractere pas encore debloque (#761) : meme style d'affichage, texte
+    ; remplace par DetailsUnknownPetTitle.
+    Local $sSpecialAction = Data_GetStudentPetName($iStudent)
     Local $iCardX = 14
     Local $iCardY = 6
     Local $iCardWidth = 258
@@ -1653,6 +1655,9 @@ Func Render_BuildDetailOverlayCacheKey($iStudent)
     $sKey &= $g_aStudents[$iStudent][$STUDENT_NAME] & "|"
     $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID]) & "|"
+    ; Deblocage du caractere (#761) : un autre eleve peut porter le meme caractere
+    ; que le chouchou qui vient d'etre designe, sans que son etat change.
+    $sKey &= (Data_IsStudentPetKnown($iStudent) ? "1" : "0") & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
     $sKey &= State_BuildStudentStateKey($iStudent) & "|"
@@ -1670,6 +1675,9 @@ Func Render_BuildHoverCardCacheKey($iStudent)
     $sKey &= Int($iStudent) & "|"
     $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
     $sKey &= Int(Data_GetStudentSpecialActionId($iStudent)) & "|"
+    ; Cf. Render_BuildDetailOverlayCacheKey : le deblocage du caractere (#761) ne
+    ; passe pas forcement par un changement d'etat de cet eleve.
+    $sKey &= (Data_IsStudentPetKnown($iStudent) ? "1" : "0") & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
     $sKey &= State_BuildStudentStateKey($iStudent) & "|"
@@ -1939,8 +1947,9 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $sBoredomValue = "--"
     Local $sLifeValue = "--"
     ; Resolve the student special skill through the skills DB so the detail overlay
-    ; uses the dedicated chouchou icon declared in asset_path.
-    Local $iSkillAsset = Skills_GetStudentSpecialSkillAsset($iStudent)
+    ; uses the dedicated chouchou icon declared in asset_path. Caractere pas encore
+    ; debloque (#761) : What.png a la place de l'icone du skill.
+    Local $iSkillAsset = Data_GetStudentPetAsset($iStudent)
     $g_iDetailDebugHitStudent = $iStudent
     Render_ResetDetailDebugStateHitRects()
 
@@ -2003,9 +2012,9 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
         _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iSkillAsset], $iTextLeft, $iY)
     EndIf
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iTextLeft, $iY, 48, 42)
-    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentSpecialActionName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, 0xFFF19B2C)
+    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentPetName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, 0xFFF19B2C)
     $iY += 45
-    Render_DrawInlineTokenizedText($hGraphics, Data_GetStudentSpecialActionDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15)
+    Render_DrawInlineTokenizedText($hGraphics, Data_GetStudentPetDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15)
 
     _GDIPlus_BrushDispose($hBrushLine)
     _GDIPlus_BrushDispose($hBrushPanel)

@@ -3119,26 +3119,6 @@ Func Skills_GetFavoriteStudentIndex()
     Return -1
 EndFunc
 
-Func Skills_GetStudentSpecialSkillAsset($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return -1
-    EndIf
-
-    Local $iSkillId = Data_GetStudentSpecialActionId($iStudent)
-    If $iSkillId < 0 Then
-        Return -1
-    EndIf
-
-    Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
-EndFunc
-
-Func Skills_GetSkillAssetById($iSkillId)
-    If $iSkillId < 0 Then
-        Return -1
-    EndIf
-    Return Int(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_ASSET_ID, -1))
-EndFunc
-
 Func Skills_GetFavoriteGrantedSkillId()
     Local $iFavoriteStudent = Skills_GetFavoriteStudentIndex()
     If $iFavoriteStudent < 0 Then
@@ -3931,6 +3911,9 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
     Next
 
     State_AddActiveState($iTargetStudent, 19, $iTargetStudent)
+    ; Designer un chouchou est le seul moyen de debloquer son caractere (#761) :
+    ; son action bonus cesse alors d'etre masquee dans toute l'UI.
+    Character_MarkEncountered(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))
     ; Choisir un chouchou est une action gratuite (cout 0) : on ne reroll pas la
     ; main de sorts du tour. L'invalidation du cache de visibilite suffit a faire
     ; apparaitre l'action speciale du chouchou (groupe d'actions HUD). (#461)

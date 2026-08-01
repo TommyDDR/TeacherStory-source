@@ -693,11 +693,12 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
             PopupAnim_EndLayer($hGraphics, "mc_char", False)
             Return
         EndIf
-        Local $iSkillId = Data_GetCharacterSpecialActionId($iCharacterId)
-        Local $iSkillAsset = Skills_GetSkillAssetById($iSkillId)
+        ; Caractere jamais debloque (#761) : meme chrome et memes couleurs, seul
+        ; le contenu du bloc skill change (What.png + textes DetailsUnknownPet*).
+        Local $iSkillAsset = Data_GetCharacterPetAsset($iCharacterId)
         Local $sCharacterName = Data_GetCharacterNameById($iCharacterId)
-        Local $sSkillName = Data_GetCharacterSpecialActionNameById($iCharacterId)
-        Local $sSkillDesc = Data_GetCharacterSpecialActionDescById($iCharacterId)
+        Local $sSkillName = Data_GetCharacterPetName($iCharacterId)
+        Local $sSkillDesc = Data_GetCharacterPetDesc($iCharacterId)
         Local $iCharAnchorX = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
         Local $iCharAnchorY = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
 
