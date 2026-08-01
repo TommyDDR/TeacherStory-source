@@ -50,9 +50,11 @@ Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iTextX, $iTextY, $iTextW, 10, $OUT_UI_TEXT_BLUE_COLOR, $iLineH, True)
 EndFunc
 
-; Dessine un texte multi-lignes avec gras inline (portions entre marqueurs **...**),
-; en gerant le retour a la ligne au mot pres dans la largeur $iMaxW. Retourne la
-; hauteur totale occupee. $bDraw a False ne fait que mesurer (pas de rendu).
+; Dessine un texte multi-lignes avec gras inline (portions entre marqueurs **...**)
+; et couleur inline (balises « [0xRRGGBB] », meme convention que les popups, cf.
+; Render_ParseColorMarkup), en gerant le retour a la ligne au mot pres dans la
+; largeur $iMaxW. Retourne la hauteur totale occupee. $bDraw a False ne fait que
+; mesurer (pas de rendu). Sans balise couleur, tout le texte prend $iColor.
 Func RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iX, $iY, $iMaxW, $iSize, $iColor, $iLineH, $bDraw = True)
     ; Largeur d'une espace (MeasureString rogne les espaces de fin : on la deduit
     ; de la difference entre deux mots colles et separes par une espace).
@@ -64,13 +66,25 @@ Func RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iX, $iY, $iMaxW, $
     Local $aSegments = StringSplit($sText, "**", 1)
     Local $iCurX = $iX
     Local $iCurY = $iY
+    ; Couleur courante : posee par la derniere balise rencontree, elle traverse les
+    ; mots et les segments gras (comme dans le markup des popups).
+    Local $iCurColor = $iColor
     For $iSeg = 1 To $aSegments[0]
         Local $bBold = (Mod($iSeg, 2) = 0)
         Local $aWords = StringSplit($aSegments[$iSeg], " ", 2)
         For $iWord = 0 To UBound($aWords) - 1
             Local $sWord = $aWords[$iWord]
             If $sWord = "" Then ContinueLoop
-            Local $iWordW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sWord, $iSize, $bBold)
+            ; Un mot peut porter des balises couleur (ex. « [0xEF6F32]Invitez ») :
+            ; on l'eclate en fragments, la largeur du mot etant la somme des seuls
+            ; fragments de texte (les balises ne se dessinent pas).
+            Local $aParts = StringRegExp($sWord, "(\[0x[0-9A-Fa-f]{6}\]|[^\[]+|\[)", 3)
+            If Not IsArray($aParts) Then ContinueLoop
+            Local $iWordW = 0
+            For $iPart = 0 To UBound($aParts) - 1
+                If StringRegExp($aParts[$iPart], "^\[0x[0-9A-Fa-f]{6}\]$") Then ContinueLoop
+                $iWordW += RenderOutGameUi_MeasureTextWidth($hGraphics, $aParts[$iPart], $iSize, $bBold)
+            Next
             Local $bNeedSpace = ($iCurX > $iX)
             ; Retour a la ligne si le mot (precede de son espace) deborde.
             If $bNeedSpace And ($iCurX + $iSpaceW + $iWordW > $iX + $iMaxW) Then
@@ -79,8 +93,16 @@ Func RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iX, $iY, $iMaxW, $
                 $bNeedSpace = False
             EndIf
             If $bNeedSpace Then $iCurX += $iSpaceW
-            If $bDraw Then RenderOutGameUi_DrawText($hGraphics, $sWord, $iCurX, $iCurY, $iSize, $iColor, $bBold, $iWordW + 8, $iLineH)
-            $iCurX += $iWordW
+            For $iPart = 0 To UBound($aParts) - 1
+                Local $sPart = $aParts[$iPart]
+                If StringRegExp($sPart, "^\[0x[0-9A-Fa-f]{6}\]$") Then
+                    $iCurColor = Int("0xFF" & StringMid($sPart, 4, 6))
+                    ContinueLoop
+                EndIf
+                Local $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPart, $iSize, $bBold)
+                If $bDraw Then RenderOutGameUi_DrawText($hGraphics, $sPart, $iCurX, $iCurY, $iSize, $iCurColor, $bBold, $iPartW + 8, $iLineH)
+                $iCurX += $iPartW
+            Next
         Next
     Next
     Return ($iCurY - $iY) + $iLineH

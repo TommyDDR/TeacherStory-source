@@ -91,6 +91,18 @@ Func CollectionItems_GetCount()
     Return UBound($g_aCollectionItemDefs)
 EndFunc
 
+; Nombre d'objets du catalogue dont la rarete atteint au moins $iMinRarity
+; (denominateur du bloc « Objets rares » de l'ecran Chez soi, US #783).
+Func CollectionItems_GetCountFromRarity($iMinRarity)
+    Local $iCount = 0
+    For $i = 0 To UBound($g_aCollectionItemDefs) - 1
+        If Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY]) >= Int($iMinRarity) Then
+            $iCount += 1
+        EndIf
+    Next
+    Return $iCount
+EndFunc
+
 Func CollectionItems_GetIndexById($iItemId)
     $iItemId = Int($iItemId)
     If $iItemId < 0 Or $iItemId >= UBound($g_aCollectionItemIdToIndex) Then
@@ -138,6 +150,13 @@ EndFunc
 
 Func CollectionItems_GetRarityById($iItemId)
     Return Int(CollectionItems_GetValueById($iItemId, $COLLECTION_ITEM_DEF_RARITY, 0))
+EndFunc
+
+; Points d'assistant rapportes par la confiscation de cet objet : rarete + 1
+; (commun = 1 pt, legendaire = 6). Meme valeur au ramassage (US #781) et dans la
+; popup de l'onglet « Objets de collection » (US #783).
+Func CollectionItems_GetConfiscationPoints($iItemId)
+    Return CollectionItems_GetRarityById($iItemId) + 1
 EndFunc
 
 Func CollectionItems_GetEventById($iItemId)

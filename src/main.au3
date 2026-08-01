@@ -4713,6 +4713,7 @@ Func Input_HandleMouse()
         If ChezSoi_IsActive() Then
             ChezSoi_UpdateXpHover($iUiMouseX, $iUiMouseY)
             ChezSoi_UpdateSkillHover($iUiMouseX, $iUiMouseY)
+            ChezSoi_UpdateCollectionHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
                 ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
@@ -5179,6 +5180,8 @@ Func Render_Frame()
         ; Popup nom + description au survol d'une competence debloquee (issue #387),
         ; egalement hors cache plein ecran.
         ChezSoi_DrawSkillPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Popup d'objet de collection au survol, meme principe (US #783).
+        ChezSoi_DrawCollectionPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()

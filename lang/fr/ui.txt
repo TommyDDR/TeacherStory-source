@@ -488,6 +488,9 @@ OutUi_VolumeSfx=Sons
 OutUi_VolumeMusic=Musique
 OutUi_RemainingCourses=(reste ::count:: cours)
 ChezSoi_AssistantsTitle=Assistants
+# Intro de l'onglet « Objets de collection » (US #783) : markup couleur + gras (**).
+ChezSoi_RareItemsTitle=Objets rares (::owned::/::total::)
+ChezSoi_CollectionIntro=[0x085663]Confisquez les objets de vos élèves pour compléter votre collection et débloquer vos assistants. **[0xEF6F32]Invitez vos amis [0x085663]pour gagner des objets rares !**
 
 # --- Grades du professeur ---
 GradeName_1=Stagiaire

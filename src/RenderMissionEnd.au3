@@ -533,15 +533,22 @@ Func MissionEnd_DrawConfiscatedPopup($hGraphics)
             $g_iMissionEndConfiscatedTipX, $g_iMissionEndConfiscatedTipY, False)
 EndFunc
 
-; Contenu de la popup : les trois lignes de la cle sont separees par « | »
-; (convention des popups « Titre|Texte »), les couleurs viennent du markup.
+; Contenu de la popup pour l'objet confisque du cours.
 Func MissionEnd_BuildConfiscatedTipText()
-    Local $iItemId = Int($g_iMissionEndConfiscatedItemId)
+    Return MissionEnd_BuildItemTipText($g_iMissionEndConfiscatedItemId, $g_iMissionEndConfiscatedPoints)
+EndFunc
+
+; Contenu de la popup d'un objet de collection : les trois lignes de la cle sont
+; separees par « | » (convention des popups « Titre|Texte »), les couleurs
+; viennent du markup. Partage avec l'onglet « Objets de collection » de l'ecran
+; Chez soi (US #783), qui affiche la meme popup au survol d'un objet.
+Func MissionEnd_BuildItemTipText($iItemId, $iPoints)
+    $iItemId = Int($iItemId)
 
     ; Points rapportes par CET objet (rarete + 1), pas le reste a parcourir avant
     ; le prochain palier : la popup dit ce que la confiscation a fait gagner.
     Local $mEarned[]
-    $mEarned["n"] = Int($g_iMissionEndConfiscatedPoints)
+    $mEarned["n"] = Int($iPoints)
     Local $sPoints = L10n_Get("MissionEnd_AssistantPoints", $mEarned)
 
     Local $mParams[]

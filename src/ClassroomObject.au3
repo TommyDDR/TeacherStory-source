@@ -696,7 +696,7 @@ Func ClassroomObject_CbGrab($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
         ; Points de confiscation : rarete + 1 (commun = 1 pt, legendaire = 6).
         ; Credites tout de suite : un palier d'assistant peut donc tomber en
         ; plein cours, le bilan l'annonce alors dans « Prochain assistant ».
-        Local $iPoints = CollectionItems_GetRarityById($g_iClassObjectPickupItemId) + 1
+        Local $iPoints = CollectionItems_GetConfiscationPoints($g_iClassObjectPickupItemId)
         AssistantUnlock_AddPoints($iPoints)
         MissionEnd_SetConfiscatedItem($g_iClassObjectPickupItemId, $iPoints)
     EndIf

@@ -3,8 +3,10 @@
 ; Écran « Chez soi » (issue #249).
 ; Vue read-only de la home (décor seul : ni James, ni glow, ni HUD) accompagnée
 ; de la liste des déblocages du joueur sous forme d'onglets :
+;   - « Objets de collection » : texte d'accroche, cadre jaune des objets rares
+;                                débloqués (rareté 3+) puis le reste des objets
+;                                débloqués (US #783)
 ;   - « Compétences »          : grille des skills actifs + passifs (état possédé)
-;   - « Objets de collection »  : onglet présent mais sans contenu pour l'instant
 ; Accessible via le bandeau supérieur (#247, entrée « Chez soi ») ; retour au jeu
 ; via l'entrée « Jouer ». Aucun input de jeu n'est pris pendant l'écran.
 
@@ -14,8 +16,43 @@ Global Enum _
 ; Défilement supplémentaire autorisé sous le bas du contenu.
 Global Const $CHEZ_SOI_EXTRA_BOTTOM_SCROLL = 100
 
+; --- Onglets (US #783) -------------------------------------------------------
+; Hauteur de la rangée d'onglets et marge intérieure du bloc bordé qui contient
+; le contenu de l'onglet actif (et se prolonge derrière son titre).
+Global Const $CHEZ_SOI_TAB_H = 30
+Global Const $CHEZ_SOI_TAB_GAP = 8
+Global Const $CHEZ_SOI_TAB_BOX_PAD = 10
+
+; --- Onglet « Objets de collection » (US #783) -------------------------------
+; Rareté minimale des objets présentés dans le cadre jaune ; le reste (0..2) est
+; affiché sous le cadre.
+Global Const $CHEZ_SOI_COLLECTION_RARE_MIN = 3
+; Marge du cadre jaune sur les bords de la page de l'onglet.
+Global Const $CHEZ_SOI_COLLECTION_FRAME_MARGIN = 5
+; Marge des objets par rapport aux bords de l'onglet (donc 10 px du cadre jaune).
+Global Const $CHEZ_SOI_COLLECTION_ITEM_MARGIN = 15
+; Marge haute / basse des objets à l'intérieur du cadre jaune.
+Global Const $CHEZ_SOI_COLLECTION_FRAME_PAD_V = 10
+; Écart entre deux objets d'une ligne, et entre deux lignes.
+Global Const $CHEZ_SOI_COLLECTION_ITEM_GAP = 10
+; Écart sous le texte d'accroche, puis sous le cadre jaune.
+Global Const $CHEZ_SOI_COLLECTION_INTRO_GAP = 10
+Global Const $CHEZ_SOI_COLLECTION_FRAME_GAP = 5
+; Rendu du texte d'accroche (taille de police et interligne).
+Global Const $CHEZ_SOI_COLLECTION_INTRO_FONT = 10
+Global Const $CHEZ_SOI_COLLECTION_INTRO_LINE_H = 18
+; Titre « Objets rares » en haut du cadre jaune, et écart sous lui avant la
+; première ligne d'objets.
+Global Const $CHEZ_SOI_COLLECTION_TITLE_FONT = 11
+Global Const $CHEZ_SOI_COLLECTION_TITLE_H = 16
+Global Const $CHEZ_SOI_COLLECTION_TITLE_GAP = 15
+
+; Cle du dernier onglet ouvert dans app_settings (US #783) : l'ecran rouvre sur
+; l'onglet quitte, et sur « Objets de collection » a la premiere visite.
+Global Const $CHEZ_SOI_SETTING_TAB = "chezsoi_tab"
+
 Global $g_bChezSoiActive = False
-Global $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES
+Global $g_iChezSoiTab = $CHEZ_SOI_TAB_COLLECTION
 Global $g_hChezSoiHomeBitmap = 0
 ; Mode debug (F1) : toutes les competences s'affichent en « deja vu » et un clic
 ; sur une icone bascule son etat obtenu <-> vu (cf. ChezSoi_DebugToggleSkill).
@@ -29,6 +66,17 @@ Global $g_aChezSoiTabRects[2][4]
 Global $g_aChezSoiSkillRects[0][7]
 ; Index dans $g_aChezSoiSkillRects de la competence debloquee survolee, ou -1.
 Global $g_iChezSoiHoveredSkill = -1
+; Hit-rects des objets de collection affiches (US #783), reconstruits a chaque
+; rendu comme ceux de la grille. Colonnes : x, y, w, h, id d'objet.
+Global $g_aChezSoiCollectionRects[0][5]
+; Index dans $g_aChezSoiCollectionRects de l'objet survole, ou -1.
+Global $g_iChezSoiHoveredItem = -1
+; Hauteur memoisee de l'onglet collection : ChezSoi_GetContentBottom est appelee a
+; chaque frame (avant le test de cache de page) et la mise en page mesure le texte
+; enroule puis la taille de chaque image. Le resultat ne change qu'avec la largeur
+; ou le nombre d'objets debloques : on le signe avec ces deux valeurs.
+Global $g_iChezSoiCollectionHeightCache = -1
+Global $g_sChezSoiCollectionHeightSig = ""
 ; Cache de la popup de survol (issue #387). Re-rendre la popup chaque frame
 ; (parse markup + enroulement + un dessin GDI+ par mot/icone) faisait chuter les
 ; FPS tant qu'une popup etait affichee. On la rend une seule fois dans un bitmap
@@ -65,12 +113,31 @@ Func ChezSoi_IsActive()
     Return $g_bChezSoiActive
 EndFunc
 
+; Dernier onglet ouvert, lu dans app_settings. On compare la valeur brute plutot
+; que de l'Int() : une cle absente ou vide vaudrait 0, soit l'onglet Competences,
+; alors que le defaut attendu est « Objets de collection » (US #783).
+Func ChezSoi_LoadTab()
+    If Save_GetSetting($CHEZ_SOI_SETTING_TAB, "") == String($CHEZ_SOI_TAB_COMPETENCES) Then
+        Return $CHEZ_SOI_TAB_COMPETENCES
+    EndIf
+    Return $CHEZ_SOI_TAB_COLLECTION
+EndFunc
+
+; Bascule d'onglet + persistance immediate du choix.
+Func ChezSoi_SetTab($iTab)
+    If $g_iChezSoiTab = $iTab Then
+        Return
+    EndIf
+    $g_iChezSoiTab = $iTab
+    Save_SetSetting($CHEZ_SOI_SETTING_TAB, $iTab)
+EndFunc
+
 Func ChezSoi_Enter()
     If $g_bChezSoiActive Then
         Return
     EndIf
     ChezSoi_BuildHomeBitmap()
-    $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES
+    $g_iChezSoiTab = ChezSoi_LoadTab()
     $g_iChezSoiScrollY = 0
     $g_bChezSoiDebugMode = False
     $g_sChezSoiCacheKey = ""
@@ -78,7 +145,11 @@ Func ChezSoi_Enter()
     ; deux sauvegardes (meme nombre de choix + meme niveau, skills differents).
     $g_iChezSoiOwnedCache = -1
     $g_sChezSoiOwnedCacheSig = ""
+    ; Idem pour la hauteur memoisee de l'onglet collection (US #783).
+    $g_iChezSoiCollectionHeightCache = -1
+    $g_sChezSoiCollectionHeightSig = ""
     $g_iChezSoiHoveredSkill = -1
+    $g_iChezSoiHoveredItem = -1
     $g_bChezSoiActive = True
 EndFunc
 
@@ -89,6 +160,7 @@ Func ChezSoi_Exit()
     $g_bChezSoiActive = False
     $g_bChezSoiDebugMode = False
     $g_iChezSoiHoveredSkill = -1
+    $g_iChezSoiHoveredItem = -1
     If $g_hChezSoiHomeBitmap <> 0 Then
         _GDIPlus_BitmapDispose($g_hChezSoiHomeBitmap)
         $g_hChezSoiHomeBitmap = 0
@@ -376,14 +448,11 @@ Func ChezSoi_GetCompetenceOwned()
     Return $iOwned
 EndFunc
 
+; Nombre d'objets de collection debloques : la vraie collection du joueur
+; ($g_mCollectionItemUnlocked, US #745), pas les 8 emplacements historiques de
+; $g_aProfCollectibles que ce compteur lisait jusqu'ici (US #783).
 Func ChezSoi_GetCollectionOwned()
-    Local $iOwned = 0
-    For $i = 0 To UBound($g_aProfCollectibles) - 1
-        If Int($g_aProfCollectibles[$i]) > 0 Then
-            $iOwned += 1
-        EndIf
-    Next
-    Return $iOwned
+    Return UBound(MapKeys($g_mCollectionItemUnlocked))
 EndFunc
 
 ; === Rendu de l'écran =======================================================
@@ -403,19 +472,33 @@ Func ChezSoi_GetLayout(ByRef $iInnerX, ByRef $iInnerW, ByRef $iSidebarW, ByRef $
     $iHomeX = $iInnerX + $iSidebarW + 18
 EndFunc
 
+; Haut du contenu, sous la rangee d'onglets : le bloc borde commence au bas des
+; onglets, le contenu est en retrait de la marge interieure du bloc (US #783).
+Func ChezSoi_GetTabContentY($iTabsY)
+    Return $iTabsY + $CHEZ_SOI_TAB_H + $CHEZ_SOI_TAB_BOX_PAD
+EndFunc
+
+; Hauteur du contenu de l'onglet actif (hors bloc borde). Mesure partagee par le
+; calcul du defilement et par le rendu, pour que le cadre colle au contenu.
+Func ChezSoi_GetTabContentHeight($hGfx, $iX, $iContentY, $iW)
+    If $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
+        Return ChezSoi_GetCompetenceGridHeight($iW - (2 * $CHEZ_SOI_TAB_BOX_PAD))
+    EndIf
+    ; Onglet collection : hauteur mesuree par la meme mise en page que le rendu
+    ; (passe sans dessin), sinon le defilement ne suivrait pas la liste (#783).
+    Return ChezSoi_GetCollectionTabHeight($hGfx, $iX, $iContentY, $iW)
+EndFunc
+
 ; Bas absolu (en coordonnées page) du contenu de l'onglet actif.
 Func ChezSoi_GetContentBottom()
     Local $iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY
     ChezSoi_GetLayout($iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY)
     Local $iHomeH = 24 + $GAME_VIEW_HEIGHT
     Local $iTabsY = $iBaseY + $iHomeH + 16
-    Local $iContentY = $iTabsY + 38
-    Local $iGridH = 0
-    If $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
-        ; La colonne onglets/grille fait la largeur de la zone de jeu.
-        $iGridH = ChezSoi_GetCompetenceGridHeight($GAME_VIEW_WIDTH)
-    EndIf
-    Return $iContentY + $iGridH + 16
+    Local $iContentY = ChezSoi_GetTabContentY($iTabsY)
+    ; La colonne onglets/contenu fait la largeur de la zone de jeu.
+    Local $iContentH = ChezSoi_GetTabContentHeight($g_tEngine[$ENGINE_LOGICAL_GFX], $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
+    Return $iContentY + $iContentH + $CHEZ_SOI_TAB_BOX_PAD + 16
 EndFunc
 
 ; Rendu identique à l'écran de choix de mission : le contenu est dessiné dans un
@@ -483,13 +566,19 @@ Func ChezSoi_Render()
     ChezSoi_DrawSidebar($hPageGfx, $iInnerX, $iBaseY, $iSidebarW)
     Local $iHomeH = ChezSoi_DrawHomePanel($hPageGfx, $iHomeX, $iBaseY)
 
-    ; Onglets + grille : alignés sous le home, à la largeur de la zone de jeu.
+    ; Onglets + contenu : alignés sous le home, à la largeur de la zone de jeu. Le
+    ; bloc bordé est peint par ChezSoi_DrawTabs, donc avant le contenu.
     Local $iTabsY = $iBaseY + $iHomeH + 16
-    ChezSoi_DrawTabs($hPageGfx, $iHomeX, $iTabsY, $GAME_VIEW_WIDTH)
+    Local $iContentY = ChezSoi_GetTabContentY($iTabsY)
+    Local $iContentH = ChezSoi_GetTabContentHeight($hPageGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
+    ChezSoi_DrawTabs($hPageGfx, $iHomeX, $iTabsY, $GAME_VIEW_WIDTH, $iContentH)
 
-    Local $iContentY = $iTabsY + 38
     If $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
-        ChezSoi_DrawCompetenceGrid($hPageGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
+        ; La grille respecte la marge interieure du bloc ; les objets de collection
+        ; ont leurs propres marges, comptees depuis la bordure (US #783).
+        ChezSoi_DrawCompetenceGrid($hPageGfx, $iHomeX + $CHEZ_SOI_TAB_BOX_PAD, $iContentY, $GAME_VIEW_WIDTH - (2 * $CHEZ_SOI_TAB_BOX_PAD))
+    Else
+        ChezSoi_LayoutCollectionTab($hPageGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH, True)
     EndIf
 
     ; Blit de la tranche visible (comme RenderOutGameUi_DrawMissionChoicePage).
@@ -513,6 +602,10 @@ Func ChezSoi_Render()
     ; Idem pour les icones de la grille (survol + debug) : page -> ecran.
     For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
         $g_aChezSoiSkillRects[$i][1] = Int($g_aChezSoiSkillRects[$i][1]) - $g_iChezSoiScrollY
+    Next
+    ; Idem pour les objets de collection (survol -> popup, US #783).
+    For $i = 0 To UBound($g_aChezSoiCollectionRects) - 1
+        $g_aChezSoiCollectionRects[$i][1] = Int($g_aChezSoiCollectionRects[$i][1]) - $g_iChezSoiScrollY
     Next
 
     ChezSoi_DrawScrollBar($hDst)
@@ -654,6 +747,80 @@ Func ChezSoi_RenderSkillPopupContent($hGfx, $iAnchorX, $iAnchorY, $sName, $sDesc
     Local $sContent = "[0xFFC400]" & $sName & @LF & "[0xFFFFFF]" & $sDesc
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sContent, _
             $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 200)
+EndFunc
+
+; Met a jour l'objet de collection survole (US #783). Meme principe que le survol
+; des competences : hit-rects en coords ecran apres ChezSoi_Render, et on ne
+; reagit que dans l'onglet collection. A appeler depuis le handler souris.
+Func ChezSoi_UpdateCollectionHover($iMouseX, $iMouseY)
+    $g_iChezSoiHoveredItem = -1
+    If Not ChezSoi_IsActive() Or $g_iChezSoiTab <> $CHEZ_SOI_TAB_COLLECTION Then
+        Return
+    EndIf
+    For $i = 0 To UBound($g_aChezSoiCollectionRects) - 1
+        Local $iSx = Int($g_aChezSoiCollectionRects[$i][0])
+        Local $iSy = Int($g_aChezSoiCollectionRects[$i][1])
+        Local $iSw = Int($g_aChezSoiCollectionRects[$i][2])
+        Local $iSh = Int($g_aChezSoiCollectionRects[$i][3])
+        If $iSw <= 0 Or $iSh <= 0 Then
+            ContinueLoop
+        EndIf
+        If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+            $g_iChezSoiHoveredItem = $i
+            Return
+        EndIf
+    Next
+EndFunc
+
+; Popup au survol d'un objet de collection : exactement celle du bilan de cours
+; (nom, description, points d'assistant, cf. US #781), les points valant la
+; rarete + 1 comme a la confiscation. Le cache overlay est partage avec la popup
+; de competence (les deux onglets s'excluent, une seule popup a la fois) : la cle
+; distingue les deux contenus.
+Func ChezSoi_DrawCollectionPopup($hGraphics)
+    If Not ChezSoi_IsActive() Then
+        Return
+    EndIf
+    If $g_iChezSoiHoveredItem < 0 Or $g_iChezSoiHoveredItem >= UBound($g_aChezSoiCollectionRects) Then
+        Return
+    EndIf
+
+    Local $iItemId = Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][4])
+    Local $sText = MissionEnd_BuildItemTipText($iItemId, CollectionItems_GetConfiscationPoints($iItemId))
+    If $sText = "" Then
+        Return
+    EndIf
+
+    Local $iSx = Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][0])
+    Local $iSy = Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][1])
+    Local $iSw = Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][2])
+    Local $iAnchorX = $iSx + Int($iSw / 2)
+    Local $iAnchorY = $iSy
+
+    Local $iLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    ChezSoi_EnsurePopupCache($iLogicalW, $iLogicalH)
+    ; Secours (allocation echouee) : dessin direct, sans cache.
+    If $g_hChezSoiPopupCache = 0 Or $g_hChezSoiPopupCacheGfx = 0 Then
+        ChezSoi_RenderItemPopupContent($hGraphics, $iAnchorX, $iAnchorY, $sText)
+        Return
+    EndIf
+
+    Local $sKey = "item#" & $iItemId & "|" & $iAnchorX & "|" & $iAnchorY
+    If $sKey <> $g_sChezSoiPopupCacheKey Then
+        _GDIPlus_GraphicsClear($g_hChezSoiPopupCacheGfx, 0x00000000)
+        ChezSoi_RenderItemPopupContent($g_hChezSoiPopupCacheGfx, $iAnchorX, $iAnchorY, $sText)
+        $g_sChezSoiPopupCacheKey = $sKey
+    EndIf
+    PopupAnim_BlitBitmap($hGraphics, "chezsoi_item", $g_hChezSoiPopupCache, 0, 0, False)
+EndFunc
+
+; Rendu effectif de la popup d'objet : memes reglages de chrome que le bilan de
+; cours (largeur de contenu et espacement des blocs), pour une popup identique.
+Func ChezSoi_RenderItemPopupContent($hGfx, $iAnchorX, $iAnchorY, $sText)
+    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sText, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 220, _
+            False, $MISSION_END_CONFISCATED_TIP_BLOCK_GAP)
 EndFunc
 
 ; (Re)cree le bitmap overlay du cache popup si besoin (taille changee ou absent).
@@ -887,28 +1054,59 @@ Func ChezSoi_DrawHomePanel($hGfx, $iX, $iY)
     Return 24 + $iPanelH
 EndFunc
 
-Func ChezSoi_DrawTabs($hGfx, $iX, $iY, $iW)
-    Local $iTabH = 30
-    Local $iGap = 8
-    Local $iTabW = Int(($iW - $iGap) / 2)
+; Onglets facon « tab » classique (US #783) : un bloc blanc dont la fine bordure
+; grise fait le tour du contenu ET du titre de l'onglet actif, d'un seul trait
+; continu (aucun trait entre ce titre et le contenu). L'onglet inactif n'a ni
+; fond ni bordure : le papier reste visible derriere son titre.
+; Le contour est trace en segments de 1 px plutot qu'avec deux rectangles dont on
+; effacerait la ligne commune : la jonction reste nette quel que soit l'arrondi
+; du stylo GDI+.
+Func ChezSoi_DrawTabs($hGfx, $iX, $iY, $iW, $iContentH)
+    Local $iTabW = Int(($iW - $CHEZ_SOI_TAB_GAP) / 2)
+    Local $iBoxY = $iY + $CHEZ_SOI_TAB_H
+    Local $iBoxH = $iContentH + (2 * $CHEZ_SOI_TAB_BOX_PAD)
+
+    ; Ordre d'affichage (US #783) : collection a gauche, competences a droite.
+    Local $iActiveSlot = ($g_iChezSoiTab = $CHEZ_SOI_TAB_COLLECTION) ? 0 : 1
+    Local $iActiveX = $iX + ($iActiveSlot * ($iTabW + $CHEZ_SOI_TAB_GAP))
+
+    ; Fonds blancs : le bloc et l'onglet actif n'en font qu'un.
+    RenderOutGameUi_FillRect($hGfx, $iX, $iBoxY, $iW, $iBoxH, $COLOR_WHITE)
+    RenderOutGameUi_FillRect($hGfx, $iActiveX, $iY, $iTabW, $CHEZ_SOI_TAB_H, $COLOR_WHITE)
+
+    ; Contour de l'onglet actif (haut, gauche, droite : pas de trait en bas).
+    RenderOutGameUi_FillRect($hGfx, $iActiveX, $iY, $iTabW, 1, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_FillRect($hGfx, $iActiveX, $iY, 1, $CHEZ_SOI_TAB_H, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_FillRect($hGfx, $iActiveX + $iTabW - 1, $iY, 1, $CHEZ_SOI_TAB_H, $COLOR_LIGHT_GREY)
+
+    ; Contour du bloc : le haut est coupe sous l'onglet actif, les deux tronçons
+    ; rejoignent ses montants.
+    RenderOutGameUi_FillRect($hGfx, $iX, $iBoxY, ($iActiveX - $iX) + 1, 1, $COLOR_LIGHT_GREY)
+    Local $iRightSegX = $iActiveX + $iTabW - 1
+    RenderOutGameUi_FillRect($hGfx, $iRightSegX, $iBoxY, ($iX + $iW) - $iRightSegX, 1, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_FillRect($hGfx, $iX, $iBoxY, 1, $iBoxH, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_FillRect($hGfx, $iX + $iW - 1, $iBoxY, 1, $iBoxH, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_FillRect($hGfx, $iX, $iBoxY + $iBoxH - 1, $iW, 1, $COLOR_LIGHT_GREY)
 
     Local $aLabels[2]
-    $aLabels[$CHEZ_SOI_TAB_COMPETENCES] = "Compétences " & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
-    $aLabels[$CHEZ_SOI_TAB_COLLECTION] = "Objets de collection " & ChezSoi_GetCollectionOwned() & "/" & CollectionItems_GetCount()
+    $aLabels[$CHEZ_SOI_TAB_COMPETENCES] = "Compétences (" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal() & ")"
+    $aLabels[$CHEZ_SOI_TAB_COLLECTION] = "Objets de collection (" & ChezSoi_GetCollectionOwned() & "/" & CollectionItems_GetCount() & ")"
 
-    For $i = 0 To 1
-        Local $iTabX = $iX + ($i * ($iTabW + $iGap))
+    ; Les hit-rects restent indexes par onglet, seul le slot visuel change.
+    Local $aOrder[2] = [$CHEZ_SOI_TAB_COLLECTION, $CHEZ_SOI_TAB_COMPETENCES]
+
+    For $iSlot = 0 To 1
+        Local $i = $aOrder[$iSlot]
+        Local $iTabX = $iX + ($iSlot * ($iTabW + $CHEZ_SOI_TAB_GAP))
         Local $bActive = ($g_iChezSoiTab = $i)
-        Local $iBg = ($bActive ? $COLOR_BRAND_TEAL_DARK : 0xFFB9C7C9)
-        Local $iFg = ($bActive ? 0xFFFFFFFF : $COLOR_BRAND_TEAL_MUTED)
-        RenderOutGameUi_FillRect($hGfx, $iTabX, $iY, $iTabW, $iTabH, $iBg)
+        Local $iFg = ($bActive ? $COLOR_BRAND_ORANGE : $COLOR_BRAND_TEAL_DARK)
         Local $iTw = RenderOutGameUi_MeasureTextWidth($hGfx, $aLabels[$i], 10, True)
         RenderOutGameUi_DrawText($hGfx, $aLabels[$i], $iTabX + Int(($iTabW - $iTw) / 2), $iY + 8, 10, $iFg, True, $iTw + 8, 16)
 
         $g_aChezSoiTabRects[$i][0] = $iTabX
         $g_aChezSoiTabRects[$i][1] = $iY
         $g_aChezSoiTabRects[$i][2] = $iTabW
-        $g_aChezSoiTabRects[$i][3] = $iTabH
+        $g_aChezSoiTabRects[$i][3] = $CHEZ_SOI_TAB_H
     Next
 EndFunc
 
@@ -996,6 +1194,179 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
     Return ($iRows * $iStep) - $SKILL_CHOICE_GRID_ICON_GAP
 EndFunc
 
+; === Onglet « Objets de collection » (US #783) ==============================
+
+Func ChezSoi_GetCollectionTabHeight($hGfx, $iX, $iY, $iW)
+    Local $sSig = $iW & "|" & ChezSoi_GetCollectionOwned()
+    If $g_iChezSoiCollectionHeightCache >= 0 And $sSig == $g_sChezSoiCollectionHeightSig Then
+        Return $g_iChezSoiCollectionHeightCache
+    EndIf
+
+    Local $iH = ChezSoi_LayoutCollectionTab($hGfx, $iX, $iY, $iW, False)
+    $g_iChezSoiCollectionHeightCache = $iH
+    $g_sChezSoiCollectionHeightSig = $sSig
+    Return $iH
+EndFunc
+
+; Listes des objets debloques, separees par rarete : les rares (3+) vont dans le
+; cadre jaune, les autres (0..2) sous le cadre. Ordre du catalogue.
+Func ChezSoi_BuildCollectionIds(ByRef $aRare, ByRef $aCommon)
+    ReDim $aRare[0]
+    ReDim $aCommon[0]
+    For $i = 0 To UBound($g_aCollectionItemDefs) - 1
+        Local $iItemId = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_ID])
+        If Not CollectionItems_IsUnlocked($iItemId) Then
+            ContinueLoop
+        EndIf
+        If Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY]) >= $CHEZ_SOI_COLLECTION_RARE_MIN Then
+            ReDim $aRare[UBound($aRare) + 1]
+            $aRare[UBound($aRare) - 1] = $iItemId
+        Else
+            ReDim $aCommon[UBound($aCommon) + 1]
+            $aCommon[UBound($aCommon) - 1] = $iItemId
+        EndIf
+    Next
+EndFunc
+
+; Mise en page complete de l'onglet (mesure et dessin partagent le meme code, cf.
+; RenderOutGameUi_DrawWrappedRichText) : texte d'accroche, cadre jaune des objets
+; rares debloques, puis le reste des objets debloques. Retourne la hauteur totale.
+; $bDraw a False ne fait que mesurer (et ne pose aucun hit-rect).
+Func ChezSoi_LayoutCollectionTab($hGfx, $iX, $iY, $iW, $bDraw)
+    If $bDraw Then
+        ReDim $g_aChezSoiCollectionRects[0][5]
+    EndIf
+
+    ; Les objets sont a 15 px des bords de l'onglet, soit 10 px des bords du cadre ;
+    ; l'accroche et le titre du cadre s'alignent dessus.
+    Local $iItemsX = $iX + $CHEZ_SOI_COLLECTION_ITEM_MARGIN
+    Local $iItemsW = $iW - (2 * $CHEZ_SOI_COLLECTION_ITEM_MARGIN)
+
+    Local $iIntroH = RenderOutGameUi_DrawWrappedRichText($hGfx, L10n_Get("ChezSoi_CollectionIntro"), _
+            $iItemsX, $iY, $iItemsW, $CHEZ_SOI_COLLECTION_INTRO_FONT, $COLOR_BRAND_TEAL_DARK, _
+            $CHEZ_SOI_COLLECTION_INTRO_LINE_H, $bDraw)
+    Local $iCurY = $iY + $iIntroH + $CHEZ_SOI_COLLECTION_INTRO_GAP
+
+    Local $aRare[0], $aCommon[0]
+    ChezSoi_BuildCollectionIds($aRare, $aCommon)
+
+    ; Cadre jaune de hauteur dynamique, masque tant qu'aucun objet rare n'est
+    ; debloque : titre en haut, objets 15 px dessous. On mesure d'abord ses lignes
+    ; pour peindre le fond dessous.
+    Local $iTitleY = $iCurY + $CHEZ_SOI_COLLECTION_FRAME_PAD_V
+    Local $iRareY = $iTitleY + $CHEZ_SOI_COLLECTION_TITLE_H + $CHEZ_SOI_COLLECTION_TITLE_GAP
+    Local $iRareH = ChezSoi_LayoutCollectionRows($hGfx, $aRare, $iItemsX, $iRareY, $iItemsW, False)
+    If $iRareH > 0 Then
+        Local $iFrameH = ($iRareY - $iCurY) + $iRareH + $CHEZ_SOI_COLLECTION_FRAME_PAD_V
+        If $bDraw Then
+            RenderOutGameUi_FillRect($hGfx, $iX + $CHEZ_SOI_COLLECTION_FRAME_MARGIN, $iCurY, _
+                    $iW - (2 * $CHEZ_SOI_COLLECTION_FRAME_MARGIN), $iFrameH, $COLOR_BRAND_YELLOW)
+            Local $mRare[]
+            $mRare["owned"] = UBound($aRare)
+            $mRare["total"] = CollectionItems_GetCountFromRarity($CHEZ_SOI_COLLECTION_RARE_MIN)
+            RenderOutGameUi_DrawText($hGfx, L10n_Get("ChezSoi_RareItemsTitle", $mRare), $iItemsX, $iTitleY, _
+                    $CHEZ_SOI_COLLECTION_TITLE_FONT, $COLOR_BRAND_TEAL_DARK, True, $iItemsW, $CHEZ_SOI_COLLECTION_TITLE_H)
+            ChezSoi_LayoutCollectionRows($hGfx, $aRare, $iItemsX, $iRareY, $iItemsW, True)
+        EndIf
+        $iCurY += $iFrameH + $CHEZ_SOI_COLLECTION_FRAME_GAP
+    EndIf
+
+    $iCurY += ChezSoi_LayoutCollectionRows($hGfx, $aCommon, $iItemsX, $iCurY, $iItemsW, $bDraw)
+    Return $iCurY - $iY
+EndFunc
+
+; Range une liste d'objets en lignes de largeur $iW : les images gardent leur
+; taille native, chaque ligne prend la hauteur de son plus grand objet et tous
+; les objets d'une ligne sont centres verticalement entre eux. Retourne la
+; hauteur totale (0 si rien a afficher). En mode dessin, empile les hit-rects de
+; survol dans $g_aChezSoiCollectionRects (coordonnees page).
+Func ChezSoi_LayoutCollectionRows($hGfx, ByRef $aIds, $iX, $iY, $iW, $bDraw)
+    Local $iCount = UBound($aIds)
+    If $iCount < 1 Then
+        Return 0
+    EndIf
+
+    Local $aImages[$iCount], $aW[$iCount], $aH[$iCount], $aRow[$iCount]
+    For $i = 0 To $iCount - 1
+        $aImages[$i] = CollectionItems_GetImageById($aIds[$i])
+        $aW[$i] = ($aImages[$i] <> 0) ? _GDIPlus_ImageGetWidth($aImages[$i]) : 0
+        $aH[$i] = ($aImages[$i] <> 0) ? _GDIPlus_ImageGetHeight($aImages[$i]) : 0
+        $aRow[$i] = -1
+    Next
+
+    ; Repartition en lignes : on passe a la ligne des que l'objet (precede de son
+    ; ecart) deborde de la largeur disponible.
+    Local $iRowCount = 0
+    Local $iCurX = 0
+    For $i = 0 To $iCount - 1
+        If $aW[$i] < 1 Or $aH[$i] < 1 Then
+            ContinueLoop
+        EndIf
+        If $iCurX > 0 And ($iCurX + $CHEZ_SOI_COLLECTION_ITEM_GAP + $aW[$i]) > $iW Then
+            $iRowCount += 1
+            $iCurX = 0
+        EndIf
+        If $iCurX > 0 Then
+            $iCurX += $CHEZ_SOI_COLLECTION_ITEM_GAP
+        EndIf
+        $aRow[$i] = $iRowCount
+        $iCurX += $aW[$i]
+    Next
+    ; Aucun objet place (images manquantes) : la section n'occupe aucune place.
+    If $iCurX = 0 And $iRowCount = 0 Then
+        Return 0
+    EndIf
+    $iRowCount += 1
+
+    ; Hauteur de chaque ligne (plus grand objet) puis son ordonnee.
+    Local $aRowH[$iRowCount], $aRowY[$iRowCount]
+    For $iRow = 0 To $iRowCount - 1
+        $aRowH[$iRow] = 0
+    Next
+    For $i = 0 To $iCount - 1
+        If $aRow[$i] < 0 Then ContinueLoop
+        If $aH[$i] > $aRowH[$aRow[$i]] Then $aRowH[$aRow[$i]] = $aH[$i]
+    Next
+    Local $iTotalH = 0
+    For $iRow = 0 To $iRowCount - 1
+        $aRowY[$iRow] = $iY + $iTotalH
+        $iTotalH += $aRowH[$iRow] + $CHEZ_SOI_COLLECTION_ITEM_GAP
+    Next
+    $iTotalH -= $CHEZ_SOI_COLLECTION_ITEM_GAP
+
+    If Not $bDraw Then
+        Return $iTotalH
+    EndIf
+
+    Local $iRectIndex = UBound($g_aChezSoiCollectionRects)
+    $iCurX = $iX
+    Local $iPrevRow = -1
+    For $i = 0 To $iCount - 1
+        If $aRow[$i] < 0 Then ContinueLoop
+        If $aRow[$i] <> $iPrevRow Then
+            $iCurX = $iX
+            $iPrevRow = $aRow[$i]
+        ElseIf $iCurX > $iX Then
+            $iCurX += $CHEZ_SOI_COLLECTION_ITEM_GAP
+        EndIf
+
+        ; Centrage vertical de l'objet dans sa ligne.
+        Local $iItemY = $aRowY[$aRow[$i]] + Int(($aRowH[$aRow[$i]] - $aH[$i]) / 2)
+        Render_DrawImageWithAlphaToGraphics($hGfx, $aImages[$i], $iCurX, $iItemY, $aW[$i], $aH[$i])
+
+        ReDim $g_aChezSoiCollectionRects[$iRectIndex + 1][5]
+        $g_aChezSoiCollectionRects[$iRectIndex][0] = $iCurX
+        $g_aChezSoiCollectionRects[$iRectIndex][1] = $iItemY
+        $g_aChezSoiCollectionRects[$iRectIndex][2] = $aW[$i]
+        $g_aChezSoiCollectionRects[$iRectIndex][3] = $aH[$i]
+        $g_aChezSoiCollectionRects[$iRectIndex][4] = Int($aIds[$i])
+        $iRectIndex += 1
+
+        $iCurX += $aW[$i]
+    Next
+    Return $iTotalH
+EndFunc
+
 ; Dessine un asset mis à l'échelle pour tenir dans une boîte en préservant son
 ; ratio (les sprites d'assistants ne sont pas carrés).
 Func ChezSoi_DrawAssetFit($hGfx, $iAsset, $iBoxX, $iBoxY, $iBoxW, $iBoxH)
@@ -1061,7 +1432,7 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
             ContinueLoop
         EndIf
         If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
-            $g_iChezSoiTab = $i
+            ChezSoi_SetTab($i)
             Return True
         EndIf
     Next
