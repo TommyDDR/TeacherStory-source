@@ -40,7 +40,7 @@ Global Const $MOVE_TABLE_HOP_RISE = 3
 Global Const $MOVE_TABLE_HOP_MS = 200
 
 ; Glisse de la table, en ease-out cubique.
-Global Const $MOVE_TABLE_SLIDE_MS = 1250
+Global Const $MOVE_TABLE_SLIDE_MS = 1750
 
 Global Const $MOVE_TABLE_DRAG_SFX = "assets/sounds/sfx/35__SFX_chairDrag.wav"
 

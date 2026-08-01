@@ -84,13 +84,13 @@ Global Const $CORRIDOR_PROF_AXIS_DY = -1
 
 ; k de depart : hors champ cote porte, le prof entre dans le cadre en marchant
 ; (25 unites k ~ 56 px monde le long de la ligne).
-Global Const $CORRIDOR_PROF_K_SPAWN = 25
+Global Const $CORRIDOR_PROF_K_SPAWN = 50
 
 ; Distance parcourue avant la sortie. Elle doit couvrir la marge d'entree
 ; (25 k), les 49 k qui separent DOOR_EXT de JAMES_COULOIR, puis une marge de
 ; sortie au-dela de JAMES_COULOIR pour que le prof quitte le cadre au lieu de
 ; s'evaporer sur place (26 k ~ 58 px, comparable a la marge d'entree).
-Global Const $CORRIDOR_PROF_TRAVEL_K_DISTANCE = 100
+Global Const $CORRIDOR_PROF_TRAVEL_K_DISTANCE = 80
 Global Const $CORRIDOR_PROF_K_DESPAWN = $CORRIDOR_PROF_K_SPAWN - $CORRIDOR_PROF_TRAVEL_K_DISTANCE
 
 ; Vitesse le long de l'axe (unites k / ms) : marche tranquille, equivalente aux
