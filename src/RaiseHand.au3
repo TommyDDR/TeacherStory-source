@@ -48,6 +48,7 @@
 Global Const $RAISE_HAND_POPUP_BG_COLOR = 0xFFCCCCCC     ; fond de la bulle
 Global Const $RAISE_HAND_POPUP_BORDER_COLOR = 0xFF302020 ; bordure de la bulle
 Global Const $RAISE_HAND_POPUP_PADDING = 3               ; marge interne (px de design)
+Global Const $RAISE_HAND_POPUP_RADIUS = 3                ; rayon des coins (px de design)
 Global Const $RAISE_HAND_POPUP_GAP = 4                   ; ecart avec le bord gauche de l'eleve
 ; Oscillation verticale continue tant que le prof n'a pas clique.
 Global Const $RAISE_HAND_BOB_PERIOD_MS = 900
@@ -469,24 +470,40 @@ Func RaiseHand_DrawBubbleOverlay($hGraphics)
         If $fAlpha < 0 Then $fAlpha = 0
     EndIf
 
-    ; Glow de survol : anneaux jaunes concentriques derriere la bulle.
+    ; Les arcs des coins ont besoin de l'antialiasing : le moteur travaille en
+    ; mode 0 (pixel art) partout ailleurs, on le retablit en sortie.
+    Local $iRadius = Render_ScaledOffset($RAISE_HAND_POPUP_RADIUS)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
+
+    ; Glow de survol : anneaux jaunes concentriques derriere la bulle. Le rayon
+    ; croit avec l'anneau pour que chaque contour reste parallele a la bulle.
     If $g_bRaiseHandHovered And $fAlpha >= 1.0 Then
         For $iRing = $RAISE_HAND_GLOW_RING_COUNT To 1 Step -1
             Local $iGrow = Render_ScaledOffset($iRing)
             Local $hGlow = Render_CreateSolidBrush(BitOR(BitShift($RAISE_HAND_GLOW_RING_ALPHA, -24), $RAISE_HAND_GLOW_COLOR_RGB))
-            _GDIPlus_GraphicsFillRect($hGraphics, $iX - $iGrow, $iY - $iGrow, $iW + ($iGrow * 2), $iH + ($iGrow * 2), $hGlow)
+            Render_FillRoundedRect($hGraphics, $iX - $iGrow, $iY - $iGrow, $iW + ($iGrow * 2), $iH + ($iGrow * 2), _
+                    $iRadius + $iGrow, $hGlow)
             _GDIPlus_BrushDispose($hGlow)
         Next
     EndIf
 
     Local $iBgColor = RaiseHand_ApplyAlpha($RAISE_HAND_POPUP_BG_COLOR, $fAlpha)
     Local $hBg = Render_CreateSolidBrush($iBgColor)
-    _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY, $iW, $iH, $hBg)
+    Render_FillRoundedRect($hGraphics, $iX, $iY, $iW, $iH, $iRadius, $hBg)
     _GDIPlus_BrushDispose($hBg)
 
-    Local $hPen = _GDIPlus_PenCreate(RaiseHand_ApplyAlpha($RAISE_HAND_POPUP_BORDER_COLOR, $fAlpha), 1)
-    _GDIPlus_GraphicsDrawRect($hGraphics, $iX, $iY, $iW - 1, $iH - 1, $hPen)
-    _GDIPlus_PenDispose($hPen)
+    ; Contour trace sur des demi-pixels (+0.5, rect reduit d'1px) avec un pen 1px
+    ; centre : sur des coordonnees entieres, l'antialiasing etalerait le trait sur
+    ; 2px a ~50% d'opacite (bordure epaisse et delavee).
+    Local $hBorderPath = Render_CreateRoundedRectPath($iX + 0.5, $iY + 0.5, $iW - 1, $iH - 1, $iRadius)
+    If $hBorderPath <> 0 Then
+        Local $hPen = _GDIPlus_PenCreate(RaiseHand_ApplyAlpha($RAISE_HAND_POPUP_BORDER_COLOR, $fAlpha), 1)
+        _GDIPlus_GraphicsDrawPath($hGraphics, $hBorderPath, $hPen)
+        _GDIPlus_PenDispose($hPen)
+        _GDIPlus_PathDispose($hBorderPath)
+    EndIf
+
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
 
     ; Animation de souris (clic gauche), deja implementee par le moteur.
     Local $iPad = Render_ScaledOffset($RAISE_HAND_POPUP_PADDING)
