@@ -1135,6 +1135,7 @@ Global Enum _
     $ASSET_JAMES_SCOOTER_ROUES, _
     $ASSET_JAMES_SCOOTER_SHADOW, _
     $ASSET_VIEUX_TETE, _
+    $ASSET_CORRIDOR_PROF, _
     $ASSET_HOME_TABLEAU_CADRE, _
     $ASSET_HOME_TABLEAU_1, _
     $ASSET_HOME_TABLEAU_2, _
@@ -2362,6 +2363,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_JAMES_SCOOTER_ROUES] = Render_LoadImage("assets/images/james/james_scooter_roues.png")
     $g_aAssets[$ASSET_JAMES_SCOOTER_SHADOW] = Render_LoadImage("assets/images/james/james_scooter_shadow.png")
     $g_aAssets[$ASSET_VIEUX_TETE] = Render_LoadImage("assets/images/anim_events/vieux/vieux-tete.png")
+    ; Feuille du prof de couloir (grille 26x37, cf. CorridorProf.au3) : chargee
+    ; ici comme les autres anim_events (issue #772).
+    $g_aAssets[$ASSET_CORRIDOR_PROF] = Render_LoadImage("assets/images/anim_events/prof/prof.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -4222,6 +4226,7 @@ Func Input_HandleKeyboard()
     Static $bVDown = False
     Static $bMDown = False
     Static $bXDown = False
+    Static $bTDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
 
@@ -4246,7 +4251,8 @@ Func Input_HandleKeyboard()
     Local $bPNow = Input_IsKeyDown(0x50)
     Local $bVNow = Input_IsKeyDown(0x56)
     Local $bXNow = Input_IsKeyDown(0x58)
-    Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
+    Local $bTNow = Input_IsKeyDown(0x54)
+    Local $bCtrlNow =(Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
     Local $bArrowLeftNow = Input_IsKeyDown(0x25)
@@ -4358,6 +4364,10 @@ Func Input_HandleKeyboard()
     ; X = declenche manuellement un passage du vieux (issue #680).
     If $bXNow And Not $bXDown And Scene_IsSchool() Then
         Vieux_TriggerManualPass()
+    EndIf
+    ; T = declenche manuellement une traversee du prof de couloir (issue #772).
+    If $bTNow And Not $bTDown And Scene_IsSchool() Then
+        CorridorProf_TriggerManualPass()
     EndIf
 
     If $bCtrlNow Then
@@ -4488,6 +4498,7 @@ Func Input_HandleKeyboard()
     $bVDown = $bVNow
     $bMDown = $bMNow
     $bXDown = $bXNow
+    $bTDown = $bTNow
 EndFunc
 
 ; Solde tous les survols de scene en cours (US #752). Les branches modales de
@@ -5435,17 +5446,18 @@ Func Render_DrawScene()
         Else
             Render_DrawRoomPlanOutsideFixedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
         EndIf
-        ; Abri, puis voleur/skateur/passant/bus/motard/vieux d'ambiance (issue
-        ; #670) : tous apres le bg_street, ordre relatif inchange (issues
-        ; #309/#662/#664/#666/#676/#680).
+        ; Abri, puis voleur/skateur/passant/vieux/bus/motard d'ambiance (issue
+        ; #670) : tous apres le bg_street (issues #309/#662/#664/#666/#676/#680).
+        ; Le vieux passe DERRIERE le bus (issue #772) : il marche sur le trottoir
+        ; du fond, le bus roule sur la chaussee au premier plan.
         Render_DrawAbriToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
         Voleur_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Skater_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Vieux_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Bus_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Moto_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         JamesScooter_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Vieux_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Objets de decor en cours d'animation (skully/bonaparte/hamster exclus du
         ; bake statique, vent du globe) : dessines par-dessus la scene (issue #719).
         DecorFx_DrawAnimatedClassDecor($g_tEngine[$ENGINE_LOGICAL_GFX])

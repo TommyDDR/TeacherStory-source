@@ -23,12 +23,16 @@
 ; Etat purement runtime (rien de persiste). Le marcheur est dessine en couche
 ; d'arriere-plan (apres le decor du couloir, avant les entites de la classe),
 ; comme un figurant de couloir.
+;
+; Trajet (issue #774) : meme modele que les acteurs d'ambiance de la rue
+; (passant, skateboarder, voleur, motard, vieux) -- un seul scalaire k le long
+; d'un axe isometrique fixe, de $CORRIDOR_PROF_K_SPAWN (hors champ) a
+; $CORRIDOR_PROF_K_DESPAWN (hors champ). Cf. le bloc de constantes plus bas.
 ; ============================================================================
 
 ; --- Geometrie de la feuille -------------------------------------------------
 Global Const $CORRIDOR_PROF_FRAME_W = 26
 Global Const $CORRIDOR_PROF_FRAME_H = 37
-Global Const $CORRIDOR_PROF_SHEET_PATH = "assets/images/anim_events/prof/prof.png"
 
 ; Lignes de la feuille.
 Global Const $CORRIDOR_PROF_ROW_BODY = 0    ; corps qui marche
@@ -44,7 +48,6 @@ Global Const $CORRIDOR_PROF_HEAD_RIGHT = 2
 Global Const $CORRIDOR_PROF_SPAWN_MIN_MS = 30000
 Global Const $CORRIDOR_PROF_SPAWN_MAX_MS = 90000
 
-Global Const $CORRIDOR_PROF_MOVE_SPEED = 20         ; px monde/s (marche tranquille)
 Global Const $CORRIDOR_PROF_WALK_FRAME_MS = 150     ; cadence des frames de marche
 
 ; Tete : temps passe au milieu avant de tourner (aleatoire), et duree d'un
@@ -63,17 +66,36 @@ Global $g_aCorridorProfWalkCycle[4] = [0, 1, 0, 2]
 Global Const $CORRIDOR_PROF_FEET_TO_ANCHOR_X = -7
 Global Const $CORRIDOR_PROF_FEET_TO_ANCHOR_Y = -17
 
-; Trajet du prof : EXACTEMENT la ligne que James parcourt en marchant dans la
-; cinematique d'entree (School_BuildArrivalCutscene), juste avant de remettre sa
-; cravate au node DOOR_EXT. James monte JAMES_COULOIR -> DOOR_EXT ; le prof fait
-; l'inverse (de haut en bas) : il part de DOOR_EXT (haut, cote porte) et descend
-; jusqu'a JAMES_COULOIR (bas). Les deux points sont resolus depuis les nodes
-; ScenePath a chaque apparition (aucune coord en dur, suit la ligne de James).
+; --- Trajet : scalaire k sur un axe iso, comme les acteurs de rue -------------
+; Le prof suit EXACTEMENT la ligne que James parcourt dans la cinematique
+; d'entree (School_BuildArrivalCutscene), mais dans le SENS INVERSE : James
+; monte JAMES_COULOIR -> DOOR_EXT, le prof descend. Cette ligne est parallele a
+; l'axe isometrique de la rue -- les nodes ScenePath DOOR_EXT (38, 64) et
+; JAMES_COULOIR (-60, 113) sont a exactement 49 unites k l'un de l'autre sur
+; l'axe (2, -1). Le prof reprend donc le modele des acteurs de rue (passant,
+; skateboarder, voleur, motard, vieux, cf. StreetActorCommon.au3) : une seule
+; position scalaire k, decroissante, sur un axe fixe.
 ;
-; Apparition : PAS a la porte, mais dans la PROLONGATION de la ligne au-dela de
-; DOOR_EXT (hors ecran, cote porte), de facon a ce que le prof entre dans le
-; champ en marchant. Distance de recul le long de la ligne, en px monde.
-Global Const $CORRIDOR_PROF_ENTRY_EXTEND = 55
+; Origine k = 0 : le node DOOR_EXT, resolu depuis ScenePath a chaque frame
+; (aucune coord en dur, la ligne suit celle de James). k > 0 = au-dela de la
+; porte (cote apparition), k < 0 = descente vers la classe et au-dela.
+Global Const $CORRIDOR_PROF_AXIS_DX = 2
+Global Const $CORRIDOR_PROF_AXIS_DY = -1
+
+; k de depart : hors champ cote porte, le prof entre dans le cadre en marchant
+; (25 unites k ~ 56 px monde le long de la ligne).
+Global Const $CORRIDOR_PROF_K_SPAWN = 25
+
+; Distance parcourue avant la sortie. Elle doit couvrir la marge d'entree
+; (25 k), les 49 k qui separent DOOR_EXT de JAMES_COULOIR, puis une marge de
+; sortie au-dela de JAMES_COULOIR pour que le prof quitte le cadre au lieu de
+; s'evaporer sur place (26 k ~ 58 px, comparable a la marge d'entree).
+Global Const $CORRIDOR_PROF_TRAVEL_K_DISTANCE = 100
+Global Const $CORRIDOR_PROF_K_DESPAWN = $CORRIDOR_PROF_K_SPAWN - $CORRIDOR_PROF_TRAVEL_K_DISTANCE
+
+; Vitesse le long de l'axe (unites k / ms) : marche tranquille, equivalente aux
+; 20 px monde/s d'origine (1 unite k = sqrt(5) ~ 2,24 px).
+Global Const $CORRIDOR_PROF_SPEED_K = 0.009
 
 ; --- Automate ----------------------------------------------------------------
 Global Enum _
@@ -82,10 +104,7 @@ Global Enum _
 
 ; --- Etat runtime (rien de persiste) -----------------------------------------
 Global $g_iCorridorProfState = $CORRIDOR_PROF_STATE_HIDDEN
-Global $g_fCorridorProfX = 0.0                 ; position courante, espace ancre monde
-Global $g_fCorridorProfY = 0.0
-Global $g_fCorridorProfTargetX = 0.0           ; point bas, espace ancre monde
-Global $g_fCorridorProfTargetY = 0.0
+Global $g_fCorridorProfK = $CORRIDOR_PROF_K_SPAWN ; position courante sur l'axe
 Global $g_hCorridorProfSpawnTimer = 0          ; TimerInit() du delai avant apparition
 Global $g_iCorridorProfSpawnDelayMs = 0
 Global $g_iCorridorProfBodyStep = 0            ; index dans le cycle de marche
@@ -93,28 +112,15 @@ Global $g_hCorridorProfWalkTimer = 0
 Global $g_iCorridorProfHead = $CORRIDOR_PROF_HEAD_MIDDLE
 Global $g_hCorridorProfHeadTimer = 0           ; TimerInit() de la phase de tete courante
 Global $g_iCorridorProfHeadPhaseMs = 0         ; duree de la phase de tete courante
-Global $g_hCorridorProfSheet = 0               ; feuille de sprite (lazy, dispose enregistre)
 
 ; ============================================================================
-; Feuille de sprite (chargement lazy + liberation enregistree)
+; Feuille de sprite : chargee avec les autres anim_events dans
+; Render_LoadAssets (main.au3, issue #772), liberee avec le reste de
+; $g_aAssets -- plus de chargement lazy ni de disposer dedie ici.
 ; ============================================================================
 
 Func CorridorProf_GetSheet()
-    If $g_hCorridorProfSheet <> 0 Then
-        Return $g_hCorridorProfSheet
-    EndIf
-    $g_hCorridorProfSheet = Render_LoadImage($CORRIDOR_PROF_SHEET_PATH)
-    If $g_hCorridorProfSheet <> 0 Then
-        Render_RegisterDisposer("CorridorProf_Dispose")
-    EndIf
-    Return $g_hCorridorProfSheet
-EndFunc
-
-Func CorridorProf_Dispose()
-    If $g_hCorridorProfSheet <> 0 Then
-        _GDIPlus_ImageDispose($g_hCorridorProfSheet)
-        $g_hCorridorProfSheet = 0
-    EndIf
+    Return $g_aAssets[$ASSET_CORRIDOR_PROF]
 EndFunc
 
 ; ============================================================================
@@ -141,27 +147,19 @@ Func CorridorProf_ArmSpawnTimer()
     $g_iCorridorProfSpawnDelayMs = Random($CORRIDOR_PROF_SPAWN_MIN_MS, $CORRIDOR_PROF_SPAWN_MAX_MS, 1)
 EndFunc
 
-; Fait apparaitre le prof dans le prolongement de la ligne au-dela de DOOR_EXT
-; (hors ecran) et lance sa descente le long de la ligne de marche de James
-; jusqu'a JAMES_COULOIR (bas) : il entre dans le champ en marchant.
-Func CorridorProf_Spawn()
-    Local $fTopX = 0, $fTopY = 0
-    CorridorProf_NodeToAnchor($SCHOOL_PATH_NODE_DOOR_EXT, $fTopX, $fTopY)
-    CorridorProf_NodeToAnchor($SCHOOL_PATH_NODE_JAMES_COULOIR, $g_fCorridorProfTargetX, $g_fCorridorProfTargetY)
-
-    ; Vecteur unitaire de marche (haut -> bas) pour reculer le point de depart
-    ; dans la prolongation de la ligne, au-dela de DOOR_EXT.
-    Local $fDx = $g_fCorridorProfTargetX - $fTopX
-    Local $fDy = $g_fCorridorProfTargetY - $fTopY
-    Local $fLen = Sqrt(($fDx * $fDx) + ($fDy * $fDy))
-    Local $fUx = 0, $fUy = 0
-    If $fLen > 0.001 Then
-        $fUx = $fDx / $fLen
-        $fUy = $fDy / $fLen
+; Force une traversee immediate (touche T, issue #772), si aucun prof n'est
+; deja dans le couloir.
+Func CorridorProf_TriggerManualPass()
+    If $g_iCorridorProfState = $CORRIDOR_PROF_STATE_WALKING Then
+        Return
     EndIf
-    $g_fCorridorProfX = $fTopX - $fUx * $CORRIDOR_PROF_ENTRY_EXTEND
-    $g_fCorridorProfY = $fTopY - $fUy * $CORRIDOR_PROF_ENTRY_EXTEND
+    CorridorProf_Spawn()
+EndFunc
 
+; Fait apparaitre le prof hors champ au-dela de DOOR_EXT et lance sa descente
+; le long de la ligne de marche de James : il entre dans le champ en marchant.
+Func CorridorProf_Spawn()
+    $g_fCorridorProfK = $CORRIDOR_PROF_K_SPAWN
     $g_iCorridorProfState = $CORRIDOR_PROF_STATE_WALKING
     $g_iCorridorProfBodyStep = 0
     $g_hCorridorProfWalkTimer = TimerInit()
@@ -200,34 +198,14 @@ Func CorridorProf_Update()
     EndSwitch
 EndFunc
 
-; Delta de la frame en secondes (meme clamp que StudentWalk / AssistVisual).
-Func CorridorProf_GetDeltaSeconds()
-    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
-    If $fDeltaSeconds <= 0 Then
-        $fDeltaSeconds = 0.016
-    ElseIf $fDeltaSeconds > 0.05 Then
-        $fDeltaSeconds = 0.05
-    EndIf
-    Return $fDeltaSeconds
-EndFunc
-
-; Avance vers le point bas ; a l'arrivee, le prof disparait et le timer se rearme.
+; Descend le long de l'axe ; une fois hors champ, le prof disparait et le timer
+; se rearme (meme forme que Vieux_AdvanceWalk / Skater_AdvanceWalk).
 Func CorridorProf_AdvanceWalk()
-    Local $fStep = $CORRIDOR_PROF_MOVE_SPEED * CorridorProf_GetDeltaSeconds()
-    Local $fDeltaX = $g_fCorridorProfTargetX - $g_fCorridorProfX
-    Local $fDeltaY = $g_fCorridorProfTargetY - $g_fCorridorProfY
-    Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
-
-    If $fDistance <= $fStep Or $fDistance <= 0.001 Then
-        ; Arrive en bas : fin de la traversee.
+    $g_fCorridorProfK -= $CORRIDOR_PROF_SPEED_K * $g_tEngine[$ENGINE_DELTA_MS]
+    If $g_fCorridorProfK <= $CORRIDOR_PROF_K_DESPAWN Then
         $g_iCorridorProfState = $CORRIDOR_PROF_STATE_HIDDEN
         CorridorProf_ArmSpawnTimer()
-        Return
     EndIf
-
-    Local $fRatio = $fStep / $fDistance
-    $g_fCorridorProfX += $fDeltaX * $fRatio
-    $g_fCorridorProfY += $fDeltaY * $fRatio
 EndFunc
 
 Func CorridorProf_UpdateWalkFrame()
@@ -280,8 +258,15 @@ Func CorridorProf_Draw($hGraphics)
         Return
     EndIf
 
-    Local $iScreenX = Render_WorldToScreenX($g_fCorridorProfX)
-    Local $iScreenY = Render_WorldToScreenY($g_fCorridorProfY)
+    ; Origine de la ligne (k = 0) = node DOOR_EXT, resolu a chaque frame, puis
+    ; deplacement de k unites le long de l'axe iso.
+    Local $fLineX = 0, $fLineY = 0
+    CorridorProf_NodeToAnchor($SCHOOL_PATH_NODE_DOOR_EXT, $fLineX, $fLineY)
+    Local $fWorldX = $fLineX + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DX)
+    Local $fWorldY = $fLineY + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DY)
+
+    Local $iScreenX = Render_WorldToScreenX($fWorldX)
+    Local $iScreenY = Render_WorldToScreenY($fWorldY)
     Local $iDstX = $iScreenX + Render_ScaledOffset(7 - Int($CORRIDOR_PROF_FRAME_W / 2))
     Local $iDstY = $iScreenY + Render_ScaledOffset(21 - $CORRIDOR_PROF_FRAME_H)
     Local $iDstW = Render_ScaledSize($CORRIDOR_PROF_FRAME_W)
