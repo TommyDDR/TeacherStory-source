@@ -151,10 +151,10 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     ; Mise en scene dediee au skill (epic « animations des attaques de James ») :
     ; un skill qui a la sienne construit ses propres steps ; ajouter un Case ici
     ; par attaque mise en scene.
-    Switch Int($iSkillId)
-        Case $TEACH_SKILL_ID
-            Return TeachAttack_BuildCutscene($bFlipX)
-    EndSwitch
+    ; « Enseigner » et « Pointe de sagesse » partagent la meme (US #785, #798).
+    If TeachAttack_IsSkill($iSkillId) Then
+        Return TeachAttack_BuildCutscene($bFlipX)
+    EndIf
     ; « Concentration » couvre quatre ids : le test passe par son module (US #796).
     If Concentration_IsSkill($iSkillId) Then
         Return Concentration_BuildCutscene($bFlipX)

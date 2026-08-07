@@ -1,7 +1,13 @@
 #include-once
 
-; Mise en scene de l'attaque « Enseigner » (skill id $TEACH_SKILL_ID, US #785).
-; Premiere US de l'epic « animations des attaques de James ».
+; Mise en scene des attaques « Enseigner » (US #785) et « Pointe de sagesse »
+; (US #798), qui la partagent a l'identique. Premiere US de l'epic « animations
+; des attaques de James ».
+;
+; Les deux skills sont listes dans $g_aTeachAttackSkillIds. Ils ne different que
+; par leur portee -- « Enseigner » vise une table, « Pointe de sagesse » un seul
+; eleve -- et la file de reaction s'y adapte seule, en lisant le target_type du
+; skill joue (cf. TeachAttack_StartReaction).
 ;
 ; Deux moities independantes :
 ;
@@ -11,7 +17,7 @@
 ;      bla-bla (frames 2-3 de $JAMES_ANIM_TALK, deux fois), doigt pointe
 ;      ($JAMES_ANIM_FINGER) puis eclair de lumiere au bout de la main.
 ;
-;   2. La reaction des eleves de la table visee, armee
+;   2. La reaction des eleves vises, armee
 ;      $TEACH_ATTACK_PALM_TO_SLICES_MS ms plus tard (le temps de vol de la
 ;      lumiere) et jouee un eleve apres l'autre par la machine a etats ci-dessous
 ;      (avancee par frame, comme MoveTableAnim) : yeux etonnes + bouche OH, petit
@@ -22,7 +28,7 @@
 ;      sans quoi rien ne les remettrait jamais.
 ;
 ; Les degats, eux, restent appliques par SkillCast_ApplyPending, mais PAS en meme
-; temps que les Fx : la cinematique attend que TOUS les eleves aient recu leur
+; temps que les Fx : la cinematique attend que TOUS les eleves vises aient recu leur
 ; eventail (TeachAttack_AreFxDone) puis laisse passer $ATTACK_FX_TO_LOSS_MS avant
 ; de lancer le flux de perte habituel. Trois eleves touches = les trois
 ; eventails, puis les trois pertes de vie. James ne repart au tableau qu'une fois
@@ -35,9 +41,9 @@
 
 ;--- Constantes -------------------------------------------------------------
 
-; $TEACH_SKILL_ID est declare dans la section d'en-tete de main.au3 :
-; SkillCast.au3, inclus avant ce module, y fait reference pour aiguiller vers
-; TeachAttack_BuildCutscene.
+; $TEACH_SKILL_ID, $WISDOM_SKILL_ID et $g_aTeachAttackSkillIds sont declares
+; dans la section d'en-tete de main.au3 : SkillCast.au3, inclus avant ce module,
+; y fait reference pour aiguiller vers TeachAttack_BuildCutscene.
 
 ; Duree d'une frame des deux animations de James, alignee sur le reste de la
 ; table $g_aSkillCastAnims.
@@ -91,12 +97,21 @@ Global Enum _
 
 Global $g_iTeachReactPhase = $TEACH_REACT_PHASE_IDLE
 Global $g_fTeachReactPhaseMs = 0
-; File des eleves de la table visee, dans l'ordre geometrique, et index de celui
-; qui joue sa reaction.
+; File des eleves vises, dans l'ordre geometrique, et index de celui qui joue sa
+; reaction.
 Global $g_aTeachReactStudents[0]
 Global $g_iTeachReactCursor = -1
 
 ;--- Cinematique de James ---------------------------------------------------
+
+; Vrai pour les skills qui jouent cette mise en scene (« Enseigner », « Pointe
+; de sagesse »).
+Func TeachAttack_IsSkill($iSkillId)
+    For $i = 0 To UBound($g_aTeachAttackSkillIds) - 1
+        If Int($g_aTeachAttackSkillIds[$i]) = Int($iSkillId) Then Return True
+    Next
+    Return False
+EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
 ; encadrants (application de l'effet, attente des animations, retour au
@@ -132,12 +147,12 @@ Func TeachAttack_OnPalmLight($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     TeachAttack_PlayPalmLight()
 EndFunc
 
-; Un $TCS_WAIT plus tard : la table visee reagit, un eleve apres l'autre. James,
+; Un $TCS_WAIT plus tard : les eleves vises reagissent, un apres l'autre. James,
 ; lui, tient sa pose (derniere frame de FINGER, figee) jusqu'au bout. Les degats
 ; ne partent qu'une fois TOUS les eventails joues, $ATTACK_FX_TO_LOSS_MS plus
 ; tard (steps suivants).
 Func TeachAttack_OnStudentsReact($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    TeachAttack_StartReaction($g_iSkillCastArg1)
+    TeachAttack_StartReaction($g_iSkillCastSkillId, $g_iSkillCastArg1)
 EndFunc
 
 ; L'emetteur decale la tete de +$CFG_PALMLIGHT_OFFSET_X vers la droite pour
@@ -162,7 +177,7 @@ Func TeachAttack_IsReactionActive()
     Return ($g_iTeachReactPhase <> $TEACH_REACT_PHASE_IDLE)
 EndFunc
 
-; Step WAIT_CALL : vrai quand TOUS les eleves de la table ont recu leur eventail
+; Step WAIT_CALL : vrai quand TOUS les eleves vises ont recu leur eventail
 ; de traits. C'est ce qui separe les deux moities de la sequence -- les Fx
 ; d'abord, tous, puis $ATTACK_FX_TO_LOSS_MS plus tard le flux de perte habituel.
 ; La phase HOLD (les yeux etonnes qui tiennent) court en parallele de la perte
@@ -172,20 +187,28 @@ Func TeachAttack_AreFxDone()
 EndFunc
 
 ; Arme la file. Elle rejoue EXACTEMENT la resolution de cibles du pipeline de
-; degats -- meme groupe de tables contigu (Skills_GetContiguousTableStudents),
-; puis meme ordonnancement (Skills_OrderSequencedTargets : l'eleve vise d'abord,
-; le reste de la table ensuite dans l'ordre geometrique). Les entailles tombent
-; donc dans l'ordre ou les points seront perdus, et non dans un ordre a part.
-; Sans cible valide la sequence ne demarre pas -- les degats, eux, restent
-; appliques.
-Func TeachAttack_StartReaction($iTargetStudent)
+; degats : la portee vient du target_type du skill -- tout le groupe de tables
+; contigu (Skills_GetContiguousTableStudents) pour « Enseigner », le seul eleve
+; clique pour « Pointe de sagesse » --, puis meme ordonnancement
+; (Skills_OrderSequencedTargets : l'eleve vise d'abord, le reste de la table
+; ensuite dans l'ordre geometrique ; sans effet sur une cible unique). Les
+; entailles tombent donc dans l'ordre ou les points seront perdus, et non dans un
+; ordre a part. Sans cible valide la sequence ne demarre pas -- les degats, eux,
+; restent appliques.
+Func TeachAttack_StartReaction($iSkillId, $iTargetStudent)
     TeachAttack_ResetReaction()
     If Not Scene_IsSchool() Then Return
 
     Local $aStudents[0]
-    If Not Skills_GetContiguousTableStudents($iTargetStudent, $aStudents) Then Return
+    If Skills_IsTableTargetRequired($iSkillId) Then
+        If Not Skills_GetContiguousTableStudents($iTargetStudent, $aStudents) Then Return
+    Else
+        If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then Return
+        ReDim $aStudents[1]
+        $aStudents[0] = Int($iTargetStudent)
+    EndIf
     If UBound($aStudents) = 0 Then Return
-    Skills_OrderSequencedTargets($TEACH_SKILL_ID, $iTargetStudent, $aStudents)
+    Skills_OrderSequencedTargets($iSkillId, $iTargetStudent, $aStudents)
 
     $g_aTeachReactStudents = $aStudents
     $g_iTeachReactCursor = -1

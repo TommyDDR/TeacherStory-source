@@ -596,10 +596,15 @@ Global Enum _
 ; reference pour valider la cible et choisir le message d'erreur).
 Global Const $MOVE_TABLE_SKILL_ID = 63
 
-; Skill « Enseigner » (US #785, cf. TeachAttackAnim.au3) : declare ici et non
-; dans son module, qui est inclus APRES SkillCast.au3 (lequel y fait reference
-; pour aiguiller vers la cinematique d'attaque dediee).
+; Skills « Enseigner » et « Pointe de sagesse » (US #785 et #798, cf.
+; TeachAttackAnim.au3) : declares ici et non dans leur module, qui est inclus
+; APRES SkillCast.au3 (lequel y fait reference pour aiguiller vers la
+; cinematique d'attaque dediee). Meme mise en scene pour les deux ; seule la
+; resolution des cibles differe (table contigue contre eleve unique), elle est
+; deduite du target_type du skill.
 Global Const $TEACH_SKILL_ID = 0
+Global Const $WISDOM_SKILL_ID = 4
+Global $g_aTeachAttackSkillIds[2] = [$TEACH_SKILL_ID, $WISDOM_SKILL_ID]
 
 ; Skills « Concentration ! » et « Hyper concentration » (US #796, cf.
 ; ConcentrationAnim.au3) : declares ici pour la meme raison que ci-dessus, leur
