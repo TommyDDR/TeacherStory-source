@@ -327,40 +327,6 @@ Func Student_UpdateGradeFloats()
     ReDim $g_aStudentGradeFloats[$iWrite][5]
 EndFunc
 
-; True tant que l'eleve a une animation de perte/defaite en cours : icone de
-; perte HP/ennui, texte "Note +X", ou animation de gain d'XP (traits/masse/
-; etincelles). Utilise pour enchainer les attaques multi-cibles sequencees
-; un eleve a la fois (Skills_UpdatePendingSequencedAttacks) au lieu d'un delai
-; fixe qui ne colle plus a la duree variable de l'animation de defaite.
-Func Student_IsLossAnimationBusy($iStudent)
-    If $iStudent < 0 Then
-        Return False
-    EndIf
-
-    Local $i
-    For $i = 0 To UBound($g_aStudentLossIcons) - 1
-        If Int($g_aStudentLossIcons[$i][0]) = $iStudent Then
-            Return True
-        EndIf
-    Next
-    For $i = 0 To UBound($g_aStudentGradeFloats) - 1
-        If Int($g_aStudentGradeFloats[$i][0]) = $iStudent Then
-            Return True
-        EndIf
-    Next
-    For $i = 0 To UBound($g_aXpGainVfxEvents) - 1
-        If Int($g_aXpGainVfxEvents[$i][1]) = $iStudent Then
-            Return True
-        EndIf
-    Next
-    For $i = 0 To UBound($g_aXpGainVfxTraits) - 1
-        If Int($g_aXpGainVfxTraits[$i][0]) = $iStudent Then
-            Return True
-        EndIf
-    Next
-    Return False
-EndFunc
-
 Func Student_CaptureBeatenLastCourse()
     ReDim $g_aStudentsBeatenLastCourse[0]
 

@@ -38,6 +38,15 @@ Func XpGainVfx_Trigger($iStudent, $iXpDelta)
     Next
 EndFunc
 
+; True tant qu'un gain d'XP est en vol : l'evenement n'est retire qu'a l'arrivee
+; de sa derniere etincelle chez James (XpGainVfx_ResolveCompletedEvents), il
+; couvre donc toute la chaine traits -> masse -> etincelles. Sert a retenir la
+; cadence des attaques multi-cibles (#792) : une perte qui met un eleve KO fait
+; attendre la suivante jusqu'a la fin de son animation d'XP.
+Func XpGainVfx_IsBusy()
+    Return (UBound($g_aXpGainVfxEvents) > 0)
+EndFunc
+
 Func XpGainVfx_Update()
     Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
     If $fDeltaMs <= 0 Then

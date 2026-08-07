@@ -600,6 +600,12 @@ Global Const $TEACH_SKILL_ID = 0
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
 ; doit poser ce meme temps entre ses Fx et son application de degats.
 Global Const $ATTACK_FX_TO_LOSS_MS = 500
+; Cadence des pertes elles-memes quand une attaque touche plusieurs eleves (#792) :
+; les cibles sont resolues a intervalle FIXE, sans attendre la fin des animations
+; de la precedente. Les icones de perte vivent bien plus longtemps que ce delai
+; (520 ms de montee + 1000 ms de fondu), les eleves se chevauchent donc a l'ecran :
+; c'est voulu, la cadence prime sur l'attente.
+Global Const $ATTACK_LOSS_TO_LOSS_MS = 750
 
 Global $SCHOOL_PATH_NODE_BACKBOARD = 0
 Global $SCHOOL_PATH_NODE_DESKTOP = 0
@@ -1355,16 +1361,14 @@ Global $g_aStudentHeadTurnEndMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 ; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, bonusTwinoide].
 ; La cible est appliquee immediatement, les autres eleves sont enfiles dans l'ordre
-; et resolus un par un par Skills_UpdatePendingSequencedAttacks : le suivant n'est
-; applique qu'une fois les animations du precedent terminees (perte ennui/betise,
-; puis gain de note + XP s'il est vaincu), pas sur un delai fixe.
+; et resolus un par un par Skills_UpdatePendingSequencedAttacks, a la cadence fixe
+; de $ATTACK_LOSS_TO_LOSS_MS (#792).
 ; bonusTwinoide (#636) : le bonus de degats Twinoide de l'action est capture a
 ; l'enfilage et reapplique a la resolution differee, pour qu'il touche toutes les
 ; cibles de l'action et pas seulement la premiere (fenetre synchrone).
 Global $g_aPendingSequencedAttacks[0][3]
-; Eleve dont on attend la fin des animations de perte/defaite avant d'appliquer
-; la cible suivante de $g_aPendingSequencedAttacks (-1 = personne en attente).
-Global $g_iSequencedAttackWaitingStudent = -1
+; Temps ecoule depuis la derniere cible resolue, en ms.
+Global $g_fSequencedAttackDelayMs = 0
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][13]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
