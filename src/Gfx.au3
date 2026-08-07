@@ -464,7 +464,13 @@ EndFunc
 ; Retourne l'indice du projectile émis pour les lancers qui en rendent un
 ; (projObject, projLaunch), -1 sinon : c'est ce qui permet à l'appelant de
 ; câbler un impact sur son arrivée (Projectile_SetEnd).
-Func Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor = -1)
+;
+; Les quatre derniers paramètres ne sont lus que par projObject, le seul émetteur
+; dont la vitesse, la courbure et les dimensions de la boîte sont des ARGUMENTS
+; du source (les autres les tirent au hasard ou les câblent). À 0, chacun garde
+; le défaut de Fx_ProjObject.
+Func Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor = -1, _
+        $fSpeed = 0, $fCurve = 0, $iBoxW = 0, $iBoxH = 0)
     If Not $g_bGfxReady Then
         Return -1
     EndIf
@@ -483,7 +489,11 @@ Func Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor = -1)
         Case $TCS_GFX_PROJ_LAUNCH
             Return Fx_ProjLaunch($iFromX, $iFromY, $iToX, $iToY, $iColor)
         Case $TCS_GFX_PROJ_OBJECT
-            Return Fx_ProjObject($iFromX, $iFromY, $iToX, $iToY, $iColor)
+            If $fSpeed <= 0 Then $fSpeed = $CFG_PROJOBJECT_DEMO_SPEED
+            If $fCurve <= 0 Then $fCurve = $CFG_PROJOBJECT_DEMO_CURVE
+            If $iBoxW <= 0 Then $iBoxW = $CFG_PROJOBJECT_DEMO_W
+            If $iBoxH <= 0 Then $iBoxH = $CFG_PROJOBJECT_DEMO_H
+            Return Fx_ProjObject($iFromX, $iFromY, $iToX, $iToY, $iColor, $fSpeed, $fCurve, $iBoxW, $iBoxH)
         Case Else
             Return -1
     EndSwitch

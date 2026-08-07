@@ -98,6 +98,18 @@ Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_Y = -12
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
+; Bande de la veste au vent (US #802) : 4 frames de 6x6 posees par-dessus la
+; veste de James pendant la charge de « Rappel a l'ordre ». La geometrie vit ici
+; et non dans OrderRecallAnim.au3 : le chargement de l'asset (et son pre-miroir)
+; la lit bien avant l'include du module.
+Global Const $JAMES_VESTE_VENT_FRAME_WIDTH = 6
+Global Const $JAMES_VESTE_VENT_FRAME_HEIGHT = 6
+Global Const $JAMES_VESTE_VENT_FRAME_COUNT = 4
+; Position de la bande dans le repere du sprite de James -- en pixels FRAME,
+; avant miroir, comme l'ancre du chapeau et celle de la bouche. Ici pour la meme
+; raison : RenderTeacher.au3 est inclus AVANT OrderRecallAnim.au3.
+Global Const $JAMES_VESTE_VENT_OFFSET_X = 6
+Global Const $JAMES_VESTE_VENT_OFFSET_Y = 20
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
 Global Const $STUDENT_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_SPARK = 0
@@ -617,6 +629,12 @@ Global $g_aConcentrationSkillIds[4] = [3, 16, 17, 47]
 ; trois ids sont les trois niveaux du skill, meme mise en scene pour tous.
 Global $g_aShoutAttackSkillIds[3] = [5, 18, 19]
 
+; Skill « Rappel a l'ordre » (US #802, cf. OrderRecallAnim.au3) : declare ici pour
+; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Les
+; trois ids sont les trois niveaux du skill ; le dernier (21) vise une TABLE, et
+; la mise en scene lance alors une craie par eleve, toutes en meme temps.
+Global $g_aOrderRecallSkillIds[3] = [8, 20, 21]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -884,6 +902,8 @@ Global Enum _
     $ASSET_JAMES_MOUTH_2, _
     $ASSET_JAMES_MOUTH_3, _
     $ASSET_JAMES_MOUTH_4, _
+    $ASSET_JAMES_VESTE_VENT, _
+    $ASSET_JAMES_VESTE_VENT_FLIP, _
     $ASSET_STUDENT_SHEET, _
     $ASSET_STUDENT_LEGS, _
     $ASSET_STUDENT_TORSO, _
@@ -1891,6 +1911,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TeachAttackAnim.au3"
 #include "ConcentrationAnim.au3"
 #include "ShoutAttackAnim.au3"
+#include "OrderRecallAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -2790,6 +2811,11 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_JAMES_MOUTH_2] = Render_LoadImage("assets/images/james/james-bouche-2.png")
     $g_aAssets[$ASSET_JAMES_MOUTH_3] = Render_LoadImage("assets/images/james/james-bouche-3.png")
     $g_aAssets[$ASSET_JAMES_MOUTH_4] = Render_LoadImage("assets/images/james/james-bouche-4.png")
+    ; Veste au vent (US #802) : bande de 4 frames, pre-miroir pour James retourne
+    ; (le sprite n'est PAS symetrique, contrairement aux frames de bouche).
+    $g_aAssets[$ASSET_JAMES_VESTE_VENT] = Render_LoadImage("assets/images/james/veste_vent.png")
+    $g_aAssets[$ASSET_JAMES_VESTE_VENT_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_JAMES_VESTE_VENT], _
+            $JAMES_VESTE_VENT_FRAME_WIDTH, $JAMES_VESTE_VENT_FRAME_HEIGHT)
     $g_aAssets[$ASSET_STUDENT_SHEET] = Render_LoadImage("assets/images/students/characters.png")
     $g_aAssets[$ASSET_STUDENT_LEGS] = Render_LoadImage("assets/images/students/legs.png")
     $g_aAssets[$ASSET_STUDENT_TORSO] = Render_LoadImage("assets/images/students/torse.png")
@@ -5058,6 +5084,7 @@ Func Game_Update()
         MoveTableAnim_Update()
         TeachAttack_Update()
         Concentration_Update()
+        OrderRecall_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

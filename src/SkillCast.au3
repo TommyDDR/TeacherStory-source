@@ -163,6 +163,10 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If ShoutAttack_IsSkill($iSkillId) Then
         Return ShoutAttack_BuildCutscene($bFlipX)
     EndIf
+    ; « Rappel a l'ordre », ses trois niveaux (US #802).
+    If OrderRecall_IsSkill($iSkillId) Then
+        Return OrderRecall_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -252,6 +256,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Concentration » (US #796) : meme regle, James tient sa pose tant que les
     ; eleves cibles n'ont pas fini leur sequence.
     If Concentration_IsActive() Then Return False
+    ; « Rappel a l'ordre » (US #802) : les craies en vol et le hop des eleves
+    ; touches.
+    If OrderRecall_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -269,6 +276,10 @@ Func SkillCast_Reset()
     ; « Hurler le cours » (US #800) : James ne doit pas rester decolle du sol ou
     ; decale de son recul de tir.
     ShoutAttack_Reset()
+    ; « Rappel a l'ordre » (US #802) : meme regle pour le recul du tir et la veste
+    ; au vent, et les eleves ne doivent pas rester en l'air.
+    OrderRecall_ResetTeacher()
+    OrderRecall_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

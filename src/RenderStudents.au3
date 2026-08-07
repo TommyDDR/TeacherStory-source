@@ -845,12 +845,13 @@ EndFunc
 ; l'eleve, chaise/plateau/sac restant en place -- c'est le hop de la reaction a
 ; « Enseigner » (US #785). Laisse a 0 par le remplissage du composite : le
 ; decalage ne doit jamais y etre cuit.
-Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1, $iStudentOffsetY = 0)
+Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1, _
+        $iStudentOffsetY = 0, $iStudentOffsetX = 0)
     Local $iX = Scene_GetTableWorldX($iTableIndex)
     Local $iY = Scene_GetTableWorldY($iTableIndex)
     Local $iScrX = 0, $iScrY = 0
     If $iStudentIndex >= 0 Then
-        $iScrX = Render_WorldToScreenX($g_aStudents[$iStudentIndex][$STUDENT_WORLD_X])
+        $iScrX = Render_WorldToScreenX($g_aStudents[$iStudentIndex][$STUDENT_WORLD_X]) + $iStudentOffsetX
         $iScrY = Render_WorldToScreenY($g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y]) + $iStudentOffsetY
     EndIf
 
@@ -1038,6 +1039,17 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     If TeachAttack_IsHoppingTable($iTableIndex) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
                 TeachAttack_GetTableHopOffsetY($iTableIndex))
+        Return
+    EndIf
+
+    ; Reaction a « Rappel a l'ordre » (US #802) : meme echappatoire, mais le hop a
+    ; ici une composante horizontale (l'eleve recule) et plusieurs tables peuvent
+    ; sauter en meme temps (cible = table entiere).
+    Local $iRecallHopDx = 0
+    Local $iRecallHopDy = 0
+    If OrderRecall_GetTableHopOffset($iTableIndex, $iRecallHopDx, $iRecallHopDy) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                $iRecallHopDy, $iRecallHopDx)
         Return
     EndIf
 

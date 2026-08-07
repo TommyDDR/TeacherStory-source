@@ -451,6 +451,14 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iDstX += Render_ScaledOffset($iShoutDx)
         $iDstY += Render_ScaledOffset($iShoutDy)
     EndIf
+    ; Attaque « Rappel a l'ordre » (US #802) : meme recul de tir, meme nature --
+    ; un decalage de rendu, pas un deplacement monde.
+    Local $iRecallDx = 0
+    Local $iRecallDy = 0
+    If OrderRecall_GetRenderOffset($iRecallDx, $iRecallDy) Then
+        $iDstX += Render_ScaledOffset($iRecallDx)
+        $iDstY += Render_ScaledOffset($iRecallDy)
+    EndIf
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $iAnim = $JAMES_ANIM_COMPUTER Then
         $iDstX += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X)
         $iDstY += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y)
@@ -543,6 +551,7 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
         EndIf
     EndIf
+    Render_DrawTeacherJacketWind($iDstX, $iDstY, $bFlipX, $fAlpha)
     Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
@@ -598,6 +607,42 @@ Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1
         Else
             _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
         EndIf
+    EndIf
+EndFunc
+
+; --- Veste au vent de James (US #802) -----------------------------------------
+; Bande de $JAMES_VESTE_VENT_FRAME_COUNT frames posee par-dessus la veste pendant
+; la charge de « Rappel a l'ordre » ; rien le reste du temps (le module rend -1).
+; Le sprite n'est pas symetrique : la bande a son propre pre-miroir, et l'ancre
+; est retournee sur l'axe X de la frame comme celle du chapeau et de la bouche.
+Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $bFlipX, $fAlpha = 1.0)
+    Local $iWindFrame = OrderRecall_GetWindFrame()
+    If $iWindFrame < 0 Then Return
+
+    Local $iAsset = ($bFlipX ? $ASSET_JAMES_VESTE_VENT_FLIP : $ASSET_JAMES_VESTE_VENT)
+    If $g_aAssets[$iAsset] = 0 Then Return
+
+    Local $iCx = $JAMES_VESTE_VENT_OFFSET_X
+    If $bFlipX Then $iCx = $JAMES_FRAME_WIDTH - $iCx - $JAMES_VESTE_VENT_FRAME_WIDTH
+    Local $iX = $iDstX + Render_ScaledOffset($iCx)
+    Local $iY = $iDstY + Render_ScaledOffset($JAMES_VESTE_VENT_OFFSET_Y)
+    Local $iDstW = Render_ScaledSize($JAMES_VESTE_VENT_FRAME_WIDTH)
+    Local $iDstH = Render_ScaledSize($JAMES_VESTE_VENT_FRAME_HEIGHT)
+    Local $iSrcX = $iWindFrame * $JAMES_VESTE_VENT_FRAME_WIDTH
+
+    Local $hAttribs = 0
+    If $fAlpha < 0.995 Then
+        ; Handle partage (issue #737), ne pas disposer.
+        $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
+    EndIf
+    If $hAttribs <> 0 Then
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], _
+                $iSrcX, 0, $JAMES_VESTE_VENT_FRAME_WIDTH, $JAMES_VESTE_VENT_FRAME_HEIGHT, _
+                $iX, $iY, $iDstW, $iDstH, $hAttribs)
+    Else
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], _
+                $iSrcX, 0, $JAMES_VESTE_VENT_FRAME_WIDTH, $JAMES_VESTE_VENT_FRAME_HEIGHT, _
+                $iX, $iY, $iDstW, $iDstH)
     EndIf
 EndFunc
 
