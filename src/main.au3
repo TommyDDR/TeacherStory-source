@@ -108,8 +108,8 @@ Global Const $JAMES_VESTE_VENT_FRAME_COUNT = 4
 ; Position de la bande dans le repere du sprite de James -- en pixels FRAME,
 ; avant miroir, comme l'ancre du chapeau et celle de la bouche. Ici pour la meme
 ; raison : RenderTeacher.au3 est inclus AVANT OrderRecallAnim.au3.
-Global Const $JAMES_VESTE_VENT_OFFSET_X = 6
-Global Const $JAMES_VESTE_VENT_OFFSET_Y = 20
+Global Const $JAMES_VESTE_VENT_OFFSET_X = 9
+Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
 Global Const $STUDENT_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_SPARK = 0
