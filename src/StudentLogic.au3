@@ -6,6 +6,19 @@ Global Const $STUDENT_SFX_BOREDOM_LOSS = "assets/sounds/sfx/53__SFX_studentHit02
 Global Const $STUDENT_SFX_HP_LOSS = "assets/sounds/sfx/106__SFX_studentHit01.wav"
 Global Const $STUDENT_SFX_KO = "assets/sounds/sfx/20__SFX_studentHit03.wav"
 
+; Etincelles ($TCS_GFX_SHINE_MC) semees sur les points de betise/ennui d'un eleve
+; qui vient d'encaisser une perte de BETISE sans y rester (#790) : un eleve mis KO
+; par le coup ne les joue pas, il a deja sa mise en scene de defaite. La perte
+; d'ennui seule ne les joue pas non plus.
+;
+; L'ancre reprend celle des barres de l'eleve (cf. Render_DrawStudentBars et ses
+; sites d'appel : $iScrX + Render_ScaledSize(6), $iScrY - Render_ScaledSize(5)),
+; mais en unites MONDE -- le calque gfx est a la resolution du monde, la mise a
+; l'echelle ecran ne le concerne pas. C'est le milieu de la rangee de points :
+; l'offset X des barres les centre sur cette ancre.
+Global Const $STUDENT_HP_LOSS_SHINE_OFFSET_X = 6
+Global Const $STUDENT_HP_LOSS_SHINE_OFFSET_Y = -5
+
 Func Student_GetActiveCount()
     Local $iCount = 0
     For $i = 0 To UBound($g_aStudents) - 1
@@ -84,7 +97,7 @@ Func Student_ResetForNewCourse()
 
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]
-    ReDim $g_aStudentLossIcons[0][16]
+    ReDim $g_aStudentLossIcons[0][17]
     ReDim $g_aStudentPopIcons[0][10]
     ReDim $g_aStudentGradeFloats[0][5]
     ReDim $g_aStudentGradeFlashMs[0]
@@ -688,21 +701,42 @@ Func Student_UpdateLossIcons()
             ; SFX joue au moment ou l'icone commence a bouger visuellement : tant
             ; que la vie restante depasse fLifeMax ([4]), l'icone est en phase de
             ; delai et reste immobile. Des qu'elle passe sous ce seuil, le son en
-            ; attente ([15]) part une seule fois puis est efface.
-            If $g_aStudentLossIcons[$i][15] <> "" And $fLife <= $g_aStudentLossIcons[$i][4] Then
-                Sound_PlaySfx($g_aStudentLossIcons[$i][15])
-                $g_aStudentLossIcons[$i][15] = ""
+            ; attente ([15]) part une seule fois puis est efface. Les etincelles en
+            ; attente ([16], #790) partent au meme instant, et pour la meme raison :
+            ; sur une attaque mise en scene, l'appel a lieu $ATTACK_FX_TO_LOSS_MS
+            ; avant que la perte ne se voie.
+            If $fLife <= $g_aStudentLossIcons[$i][4] Then
+                If $g_aStudentLossIcons[$i][15] <> "" Then
+                    Sound_PlaySfx($g_aStudentLossIcons[$i][15])
+                    $g_aStudentLossIcons[$i][15] = ""
+                EndIf
+                If $g_aStudentLossIcons[$i][16] Then
+                    Student_PlayHpLossShine(Int($g_aStudentLossIcons[$i][0]))
+                    $g_aStudentLossIcons[$i][16] = 0
+                EndIf
             EndIf
             If $iWrite <> $i Then
-                For $j = 0 To 15
+                For $j = 0 To 16
                     $g_aStudentLossIcons[$iWrite][$j] = $g_aStudentLossIcons[$i][$j]
                 Next
             EndIf
             $iWrite += 1
         Next
 
-        ReDim $g_aStudentLossIcons[$iWrite][16]
+        ReDim $g_aStudentLossIcons[$iWrite][17]
     EndIf
+EndFunc
+
+; Etincelles sur la rangee de points de betise/ennui de l'eleve (#790). Armee par
+; Student_AnimateHpLoss, jouee ici quand les icones perdues commencent a monter.
+Func Student_PlayHpLossShine($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    Gfx_PlayAtWorld($TCS_GFX_SHINE_MC, _
+            Int($g_aStudents[$iStudent][$STUDENT_WORLD_X]) + $STUDENT_HP_LOSS_SHINE_OFFSET_X, _
+            Int($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) + $STUDENT_HP_LOSS_SHINE_OFFSET_Y)
 EndFunc
 
 ; Enregistre une icone "pop" d'apparition (#648) pour l'element $iAsset/$iSrcX qui
@@ -853,7 +887,7 @@ Func Student_AnimateBoredomShift($iStudent, $iAmount, $iOldHp, $iNewHp, $iOldBor
     $g_aStudentBoredomShiftIcons[$iBase][13] = $iNewHp
 EndFunc
 
-Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0, $iHorizontalShiftSteps = 0, $sLossSfx = "")
+Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0, $iHorizontalShiftSteps = 0, $sLossSfx = "", $bShine = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
         Return
     EndIf
@@ -901,7 +935,7 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     EndIf
 
     Local $iBase = UBound($g_aStudentLossIcons)
-    ReDim $g_aStudentLossIcons[$iBase + 1][16]
+    ReDim $g_aStudentLossIcons[$iBase + 1][17]
     Local $fAnimationLife = ($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 1000
     $g_aStudentLossIcons[$iBase][0] = $iStudent
     $g_aStudentLossIcons[$iBase][1] = $iType
@@ -919,6 +953,7 @@ Func Student_AnimateLossIcons($iStudent, $iType, $iAmount, $iTotalBeforeLoss, $i
     $g_aStudentLossIcons[$iBase][13] = $iStartX
     $g_aStudentLossIcons[$iBase][14] = $iHorizontalShiftSteps
     $g_aStudentLossIcons[$iBase][15] = $sLossSfx
+    $g_aStudentLossIcons[$iBase][16] = $bShine ? 1 : 0
 EndFunc
 
 Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs = 0)
@@ -926,8 +961,12 @@ Func Student_AnimateHpLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOl
     ; a bouger. Les PV sont deja decrementes par l'appelant et cette fonction n'est
     ; appelee que sur une perte effective : PV <= 0 signifie donc que cette perte
     ; met l'eleve KO -> son dedie a la place du son standard.
-    Local $sSfx = (Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0) ? $STUDENT_SFX_KO : $STUDENT_SFX_HP_LOSS
-    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs, 0, $sSfx)
+    Local $bKo = (Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0)
+    Local $sSfx = $bKo ? $STUDENT_SFX_KO : $STUDENT_SFX_HP_LOSS
+    ; Meme distinction pour les etincelles (#790) : l'eleve qui survit au coup les
+    ; joue sur ses points restants, celui qui tombe garde sa seule mise en scene de
+    ; defaite.
+    Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_HP, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iDelayMs, 0, $sSfx, Not $bKo)
 EndFunc
 
 Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, $iHorizontalShiftSteps = 0)

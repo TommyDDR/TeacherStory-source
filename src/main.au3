@@ -1334,7 +1334,7 @@ Global $g_aStudentBarsStatePacked[0]
 ; Student_InvalidateStatusVisuals), ces valeurs ne sont jamais invalidees.
 Global $g_aStudentBarsPopStateMask[0]
 Global $g_aStudentBarsPopShift[0]
-Global $g_aStudentLossIcons[0][16]
+Global $g_aStudentLossIcons[0][17]
 Global $g_aStudentBoredomShiftIcons[0][14]
 ; Icones "pop" d'apparition (#648). Colonnes :
 ; 0=eleve 1=asset 2=srcX 3=srcW 4=srcH 5=drawW 6=drawH
@@ -1781,6 +1781,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StudentAttacksDb.au3"
 #include "StudentAttacksLogic.au3"
 #include "DataLoad.au3"
+; Couche de particules, remontee ici (#790) : elle ne depend que d'elle-meme et de
+; l'en-tete de main.au3, et tout module qui joue un effet doit voir ses noms
+; ($TCS_GFX_*) declares avant lui -- StudentLogic en fait desormais partie.
+#include "Gfx.au3"
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
@@ -1858,7 +1862,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
-#include "Gfx.au3"
 ; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
 #include "TeachAttackAnim.au3"
 
