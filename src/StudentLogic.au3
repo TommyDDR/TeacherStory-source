@@ -109,6 +109,8 @@ Func Student_ResetForNewCourse()
     Skills_ClearPendingSequencedAttacks()
     ; Idem pour la reaction a « Enseigner » (US #785), purement visuelle.
     TeachAttack_ResetForNewCourse()
+    ; Idem pour celle de « Concentration » (US #796).
+    Concentration_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

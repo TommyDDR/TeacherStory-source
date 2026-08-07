@@ -51,6 +51,9 @@ Global $g_iSoundSceneMusicReleaseDelayMs = 0
 Global $g_aSoundSfxPaths[0]
 Global $g_aSoundSfxAliases[0]
 Global $g_iSoundSfxCounter = 0
+; Tourniquet des voix de Sound_PlaySfxPoly : un seul compteur pour tous les
+; effets polyphoniques, chaque lecture prenant la voix suivante.
+Global $g_iSoundPolyVoiceCursor = 0
 
 ; SFX joue en boucle (ex. brassage de la roulette). Comme la musique, MCI ne
 ; boucle pas le fichier nativement : Sound_Update le relance des qu'il s'arrete.
@@ -340,6 +343,31 @@ Func Sound_PlaySfx($sRelPath)
     _Sound_Mci("play " & $sAlias)
 EndFunc
 
+; Joue un effet en POLYPHONIE : $iVoices alias MCI distincts sur le meme
+; fichier, servis en tourniquet. Sound_PlaySfx ci-dessus n'a qu'un alias par
+; fichier et fait donc un « seek to start » -- rejouer un effet coupe net celui
+; en cours, ce qui s'entend quand deux eleves recoivent le meme son a 500 ms
+; d'intervalle (« Concentration », US #796). Les voix sont ouvertes une par une,
+; a la demande, et memorisees comme les autres.
+; Les voix partagent le cache chemin -> alias sous une CLE derivee ("<chemin>
+; #<voix>") : Sound_StopSfx / Sound_IsSfxPlaying, qui cherchent le chemin nu, ne
+; les voient pas -- c'est voulu, un effet polyphonique n'a pas UNE lecture en
+; cours mais N.
+Func Sound_PlaySfxPoly($sRelPath, $iVoices = 2)
+    If Not $g_bSoundInitialized Then Return
+    If Game_IsMusicBlocked() Then Return
+    If $iVoices < 1 Then $iVoices = 1
+
+    Local $iVoice = Mod($g_iSoundPolyVoiceCursor, $iVoices)
+    $g_iSoundPolyVoiceCursor = $iVoice + 1
+
+    Local $sAlias = _Sound_GetSfxAlias($sRelPath, $sRelPath & "#" & $iVoice)
+    If $sAlias = "" Then Return
+    _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
+    _Sound_Mci("seek " & $sAlias & " to start")
+    _Sound_Mci("play " & $sAlias)
+EndFunc
+
 ; Joue un SFX en boucle (un seul a la fois). Relance par Sound_Update a la fin.
 Func Sound_PlaySfxLoop($sRelPath)
     If Not $g_bSoundInitialized Then Return
@@ -447,9 +475,13 @@ Func _Sound_UpdateLoopSfx()
     EndIf
 EndFunc
 
-Func _Sound_GetSfxAlias($sRelPath)
+; $sKey : entree du cache. Elle vaut le chemin lui-meme sauf pour les voix
+; polyphoniques (cf. Sound_PlaySfxPoly), qui ouvrent plusieurs alias sur le meme
+; fichier et ont donc besoin d'une cle par voix.
+Func _Sound_GetSfxAlias($sRelPath, $sKey = "")
+    If $sKey = "" Then $sKey = $sRelPath
     For $i = 0 To UBound($g_aSoundSfxPaths) - 1
-        If $g_aSoundSfxPaths[$i] = $sRelPath Then Return $g_aSoundSfxAliases[$i]
+        If $g_aSoundSfxPaths[$i] = $sKey Then Return $g_aSoundSfxAliases[$i]
     Next
 
     Local $sAlias = "ts_sfx_" & $g_iSoundSfxCounter
@@ -462,7 +494,7 @@ Func _Sound_GetSfxAlias($sRelPath)
     Local $iN = UBound($g_aSoundSfxPaths)
     ReDim $g_aSoundSfxPaths[$iN + 1]
     ReDim $g_aSoundSfxAliases[$iN + 1]
-    $g_aSoundSfxPaths[$iN] = $sRelPath
+    $g_aSoundSfxPaths[$iN] = $sKey
     $g_aSoundSfxAliases[$iN] = $sAlias
     Return $sAlias
 EndFunc

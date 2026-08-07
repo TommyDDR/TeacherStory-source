@@ -155,6 +155,10 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
         Case $TEACH_SKILL_ID
             Return TeachAttack_BuildCutscene($bFlipX)
     EndSwitch
+    ; « Concentration » couvre quatre ids : le test passe par son module (US #796).
+    If Concentration_IsSkill($iSkillId) Then
+        Return Concentration_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -241,6 +245,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; Attaque « Enseigner » (US #785) : James tient sa pose doigt pointe tant que
     ; les eleves de la table n'ont pas tous joue leur reaction.
     If TeachAttack_IsReactionActive() Then Return False
+    ; « Concentration » (US #796) : meme regle, James tient sa pose tant que les
+    ; eleves cibles n'ont pas fini leur sequence.
+    If Concentration_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -254,6 +261,7 @@ Func SkillCast_Reset()
     ; Cinematique soldee en cours de route : la reaction des eleves ne doit pas
     ; leur laisser d'expression figee (US #785).
     TeachAttack_ResetReaction()
+    Concentration_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

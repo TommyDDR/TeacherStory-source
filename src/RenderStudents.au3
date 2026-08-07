@@ -801,6 +801,14 @@ Func Render_GetStudentGlowKind($iIndex)
         Return 0
     EndIf
 
+    ; Glow magenta de « Concentration » (US #796) : il prime sur les trois
+    ; autres, le temps de la sequence. Il clignote, donc la valeur rendue ici
+    ; alterne entre 4 et le glow habituel -- c'est ce qui salit le composite de
+    ; la table a chaque changement d'etat, et rien d'autre.
+    If Concentration_IsStudentGlowing($iIndex) Then
+        Return 4
+    EndIf
+
     Local $bInGlowArray = ($iIndex < UBound($g_aStudentGlowActive))
     If $bInGlowArray And $g_aStudentGlowActive[$iIndex] Then
         Return 1
@@ -1305,10 +1313,13 @@ Func Render_DrawStudent($iIndex)
 EndFunc
 
 Func Render_DrawStudentGlow($iIndex, $iX, $iY)
+    ; Priorite : concentration > actif > survol > selectionnable. Meme ordre que
+    ; Render_GetStudentGlowKind, qui sert de cle de cache au composite de table.
+    Local $bConcentrationGlow = Concentration_IsStudentGlowing($iIndex)
     Local $bActiveGlow = ($iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex])
     Local $bStrongGlow = Student_ShouldGlow($iIndex)
     Local $bSelectableGlow = Student_ShouldShowSelectableGlow($iIndex)
-    If Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
+    If Not $bConcentrationGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
         Return
     EndIf
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
@@ -1316,7 +1327,12 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     EndIf
 
     Local $hGlowBitmap = 0
-    If $bActiveGlow Then
+    If $bConcentrationGlow Then
+        If $iIndex >= UBound($g_aStudentConcentrationGlowBitmap) Then
+            Return
+        EndIf
+        $hGlowBitmap = $g_aStudentConcentrationGlowBitmap[$iIndex]
+    ElseIf $bActiveGlow Then
         If $iIndex >= UBound($g_aStudentActiveGlowBitmap) Then
             Return
         EndIf
@@ -1335,7 +1351,10 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     EndIf
 
     Local $iGlowWidth = 0, $iGlowHeight = 0
-    If $bActiveGlow Then
+    If $bConcentrationGlow Then
+        $iGlowWidth = $g_iStudentConcentrationGlowBitmapW
+        $iGlowHeight = $g_iStudentConcentrationGlowBitmapH
+    ElseIf $bActiveGlow Then
         $iGlowWidth = $g_iStudentActiveGlowBitmapW
         $iGlowHeight = $g_iStudentActiveGlowBitmapH
     ElseIf $bStrongGlow Then

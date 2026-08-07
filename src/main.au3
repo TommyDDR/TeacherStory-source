@@ -175,6 +175,8 @@ Global Const $STUDENT_MOUTH_IDLE_LAST = 19
 ; l'index est tire a la creation de l'eleve. Les colonnes nommees ci-dessous
 ; sont celles posees par le jeu sur un evenement (cf. Student_SetExpression).
 Global Const $STUDENT_EYES_ETONNE = 10
+; Regard neutre (3e colonne) : pose par « Concentration » le temps de l'effet.
+Global Const $STUDENT_EYES_NEUTRE = 2
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -207,6 +209,10 @@ Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
 Global Const $STUDENT_SELECTABLE_GLOW_RING_COUNT = 5
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
+; Glow magenta clignotant des eleves cibles par « Concentration » (US #796).
+; Meme magenta que la couleur source de Fx_SacredHalo (0xE70C9A), joue dans la
+; meme sequence : les deux effets se repondent.
+Global Const $STUDENT_CONCENTRATION_GLOW_COLOR_RGB = 0xE70C9A
 ; Point d'ancrage de la tete de James DANS sa frame (26x37), consomme par
 ; Teacher_GetHeadAnchorScreenPoint / _WorldPoint : popups, +/-HP flottants et
 ; effets de particules qui parlent de « tete ».
@@ -595,6 +601,12 @@ Global Const $MOVE_TABLE_SKILL_ID = 63
 ; pour aiguiller vers la cinematique d'attaque dediee).
 Global Const $TEACH_SKILL_ID = 0
 
+; Skills « Concentration ! » et « Hyper concentration » (US #796, cf.
+; ConcentrationAnim.au3) : declares ici pour la meme raison que ci-dessus, leur
+; module etant inclus APRES SkillCast.au3. Les quatre partagent la meme mise en
+; scene (tous ciblent une table).
+Global $g_aConcentrationSkillIds[4] = [3, 16, 17, 47]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -644,7 +656,10 @@ Global Const $g_aGradeBonusByRow[3] = [2, 1, 0]
 ; (convergence 1000 ms + tenue de la masse 100 ms) de l'effet remplace, gardee
 ; telle quelle pour ne rien changer au rythme de la chaine.
 Global Const $XP_GAIN_VFX_SPARK_START_MS = 1100
-Global Const $XP_GAIN_VFX_EXPLOSION_OFFSET_Y = 6     ; px monde sous l'ancre tete de l'eleve
+; px monde sous l'ancre tete de l'eleve, laquelle porte deja la correction
+; commune $GFX_STUDENT_ANCHOR_OFFSET_Y (US #796) : ce qui reste ici est le seul
+; reglage propre a l'explosion d'XP, a hauteur totale inchangee.
+Global Const $XP_GAIN_VFX_EXPLOSION_OFFSET_Y = 1
 Global Const $XP_GAIN_VFX_SPARK_COUNT = 40
 Global Const $XP_GAIN_VFX_SPARK_JITTER_RADIUS = 5    ; px monde, autour tete eleve/James
 Global Const $XP_GAIN_VFX_SPARK_SPAWN_SPREAD_MS = 1000 ; apparition etalee sur cette fenetre
@@ -1312,6 +1327,18 @@ Global $g_iStudentActiveGlowBitmapW = 0
 Global $g_iStudentActiveGlowBitmapH = 0
 Global $g_iStudentSelectableGlowBitmapW = 0
 Global $g_iStudentSelectableGlowBitmapH = 0
+; Glow magenta de « Concentration » (US #796) : 4e contour, cuit A LA DEMANDE
+; pour les seuls eleves cibles (les trois autres le sont pour toute la classe au
+; rebuild du cache). Dimensions communes, lues sur le premier bitmap cuit.
+Global $g_aStudentConcentrationGlowBitmap[0]
+Global $g_iStudentConcentrationGlowBitmapW = 0
+Global $g_iStudentConcentrationGlowBitmapH = 0
+; Suspend le recuit des contours de glow sur un changement de pose de bras (cf.
+; Student_EnsureCompositeUpper). Arme le temps d'une animation de bras jouee
+; frame par frame -- « Concentration » fait ecrire les eleves (6 frames en
+; boucle) : recuire 3 convolutions par frame et par eleve couterait bien plus
+; que le decalage de quelques pixels entre le contour cuit et la pose affichee.
+Global $g_bStudentGlowRebuildSuspended = False
 Global $g_aStudentBarsBitmap[0]
 Global $g_aStudentBarsWidth[0]
 Global $g_aStudentBarsHeight[0]
@@ -1852,6 +1879,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "PerfAutopilot.au3"
 ; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
 #include "TeachAttackAnim.au3"
+#include "ConcentrationAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5018,6 +5046,7 @@ Func Game_Update()
         ExclusionCutscene_Update()
         MoveTableAnim_Update()
         TeachAttack_Update()
+        Concentration_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

@@ -127,6 +127,9 @@ Func Student_DisposeCompositeCache()
         If $i < UBound($g_aStudentSelectableGlowBitmap) And $g_aStudentSelectableGlowBitmap[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aStudentSelectableGlowBitmap[$i])
         EndIf
+        If $i < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentConcentrationGlowBitmap[$i])
+        EndIf
     Next
     ReDim $g_aStudentCompositeLower[0]
     ReDim $g_aStudentCompositeUpper[0]
@@ -148,6 +151,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentGlowBitmap[0]
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
+    ReDim $g_aStudentConcentrationGlowBitmap[0]
     ReDim $g_aStudentGlowActive[0]
     $g_iStudentGlowBitmapW = 0
     $g_iStudentGlowBitmapH = 0
@@ -155,6 +159,8 @@ Func Student_DisposeCompositeCache()
     $g_iStudentActiveGlowBitmapH = 0
     $g_iStudentSelectableGlowBitmapW = 0
     $g_iStudentSelectableGlowBitmapH = 0
+    $g_iStudentConcentrationGlowBitmapW = 0
+    $g_iStudentConcentrationGlowBitmapH = 0
 EndFunc
 
 Func Student_DisposeBarsCache()
@@ -247,6 +253,9 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentSelectableGlowBitmap[UBound($g_aStudents)]
+    ; Le glow magenta n'est PAS cuit ici : il ne sert qu'aux cibles d'un lancer
+    ; de « Concentration », le tableau reste vide jusqu'au premier (US #796).
+    ReDim $g_aStudentConcentrationGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentGlowActive[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
@@ -255,6 +264,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentGlowBitmap[$i] = Student_CreateGlowBitmap($i)
         $g_aStudentActiveGlowBitmap[$i] = Student_CreateActiveGlowBitmap($i)
         $g_aStudentSelectableGlowBitmap[$i] = Student_CreateSelectableGlowBitmap($i)
+        $g_aStudentConcentrationGlowBitmap[$i] = 0
         $g_aStudentGlowActive[$i] = False
         $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
@@ -360,6 +370,48 @@ Func Student_CreateSelectableGlowBitmap($iIndex)
     Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
+EndFunc
+
+; Contour magenta de « Concentration » (US #796). Meme noyau que le glow actif
+; (celui de James), une autre couleur : c'est le contour le plus epais des
+; quatre, celui qui se voit a travers le clignotement.
+Func Student_CreateConcentrationGlowBitmap($iIndex)
+    Local $hSourceBitmap = Student_CreateGlowSourceBitmap($iIndex)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $aKernelOffsets = Render_GetJamesGlowKernel($STUDENT_CONCENTRATION_GLOW_COLOR_RGB)
+    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $JAMES_GLOW_PADDING, 24)
+    _GDIPlus_BitmapDispose($hSourceBitmap)
+    Return $hGlowBitmap
+EndFunc
+
+; Cuit le contour magenta de l'eleve s'il ne l'est pas deja. Appele a l'armement
+; de la sequence, jamais par frame : la convolution ne doit pas tomber dans la
+; boucle de rendu.
+; Le noyau de James est partage et memoise PAR COULEUR
+; (Render_GetJamesGlowKernel) : cuire une couleur differente le fait rebasculer.
+; On cuit donc les cibles d'affilee, en une passe, et non une par une au fil de
+; la sequence -- sinon chaque bascule reconstruirait le noyau de l'autre couleur.
+Func Student_EnsureConcentrationGlowBitmap($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentConcentrationGlowBitmap) Then
+        Return
+    EndIf
+    If $g_aStudentConcentrationGlowBitmap[$iIndex] <> 0 Then
+        Return
+    EndIf
+
+    Local $hGlow = Student_CreateConcentrationGlowBitmap($iIndex)
+    If $hGlow = 0 Then
+        Return
+    EndIf
+
+    $g_aStudentConcentrationGlowBitmap[$iIndex] = $hGlow
+    If $g_iStudentConcentrationGlowBitmapW < 1 Then
+        $g_iStudentConcentrationGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
+        $g_iStudentConcentrationGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
+    EndIf
 EndFunc
 
 Func Student_ShouldGlow($iIndex)
@@ -666,8 +718,11 @@ Func Student_EnsureCompositeUpper($iIndex)
     $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned
 
     ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
-    ; perimes, on les recuit sur la nouvelle pose (cf. en-tete).
-    If $bArmsChanged Then
+    ; perimes, on les recuit sur la nouvelle pose (cf. en-tete). Sauf pendant une
+    ; animation de bras jouee frame par frame ($g_bStudentGlowRebuildSuspended,
+    ; US #796) : la pose change alors toutes les ~100 ms et par eleve, ce qui
+    ; ferait tomber 3 convolutions par frame dans la boucle de jeu.
+    If $bArmsChanged And Not $g_bStudentGlowRebuildSuspended Then
         Student_RebuildGlowBitmaps($iIndex)
     EndIf
 
@@ -703,6 +758,15 @@ Func Student_RebuildGlowBitmaps($iIndex)
     If $hSelectable <> 0 Then
         If $g_aStudentSelectableGlowBitmap[$iIndex] <> 0 Then _GDIPlus_BitmapDispose($g_aStudentSelectableGlowBitmap[$iIndex])
         $g_aStudentSelectableGlowBitmap[$iIndex] = $hSelectable
+    EndIf
+
+    ; Le contour magenta (US #796) est JETE plutot que recuit : il ne sert que
+    ; pendant un lancer de « Concentration », qui suspend justement ce recuit le
+    ; temps de son animation de bras. Hors sequence, le prochain lancer le
+    ; recuira sur la nouvelle silhouette.
+    If $iIndex < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentConcentrationGlowBitmap[$iIndex])
+        $g_aStudentConcentrationGlowBitmap[$iIndex] = 0
     EndIf
 EndFunc
 

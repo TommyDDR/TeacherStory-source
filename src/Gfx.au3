@@ -416,20 +416,46 @@ Func Gfx_PlayAtWorld($sName, $iWorldX, $iWorldY, $iParam = 0, $iColor = -1)
             $iParam, $iColor)
 EndFunc
 
-; Un effet posé sur un élève. L'ancre est le HAUT de son composite (sa tête),
-; horizontalement centrée — c'est celle des bulles et des popups de scène, et
-; celle qu'attendent les émetteurs qui parlent de « tête » (cry, sparks, notes,
-; multiHits, rainLines...). Attention aux deux espaces de coordonnées de la
-; classe : les PIEDS d'un acteur sont ~33 unités plus bas. Les offsets sont eux
-; aussi en unités monde.
-Func Gfx_PlayAtStudent($sName, $iStudent, $iOffsetX = 0, $iOffsetY = 0, $iParam = 0, $iColor = -1)
+; Correction de hauteur commune à TOUS les effets posés sur un élève (US #796).
+; Le composite d'un élève du jeu est plus haut que l'iso du SWF d'origine : le
+; haut du composite tombe donc au-dessus de la tête, et un émetteur qui parle de
+; « tête » éclate un peu trop haut. L'écart avait été absorbé une première fois
+; DANS l'émetteur slices (+5 sur $CFG_SLICES_OFFSET_Y, US #785), au prix d'un
+; écart au source ; il vit désormais ici, une fois pour toutes les cibles élève —
+; les émetteurs restent des transcriptions littérales, et un nouvel effet posé
+; sur un élève est bien calé sans rien avoir à régler.
+Global Const $GFX_STUDENT_ANCHOR_OFFSET_X = -2
+Global Const $GFX_STUDENT_ANCHOR_OFFSET_Y = 8
+
+; Point où atterrit un effet posé sur cet élève, en coordonnées de COUCHE :
+; l'ancre horizontalement centrée sur son composite, à hauteur de tête une fois
+; la correction ci-dessus appliquée. Exposé pour les appelants qui ont besoin du
+; point lui-même (câbler l'arrivée d'un projectile, mesurer une distance) plutôt
+; que d'y jouer un effet. False quand l'index ne désigne aucun élève.
+Func Gfx_GetStudentAnchorPoint($iStudent, ByRef $iLayerX, ByRef $iLayerY)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False
     EndIf
 
-    Local $iAnchorX = Gfx_WorldToLayerX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) _
-            + $STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2)
-    Local $iAnchorY = Gfx_WorldToLayerY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) + $STUDENT_COMPOSITE_TOP
+    $iLayerX = Gfx_WorldToLayerX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) _
+            + $STUDENT_COMPOSITE_LEFT + $GFX_STUDENT_ANCHOR_OFFSET_X + Int($STUDENT_COMPOSITE_WIDTH / 2)
+    $iLayerY = Gfx_WorldToLayerY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) _
+            + $STUDENT_COMPOSITE_TOP + $GFX_STUDENT_ANCHOR_OFFSET_Y
+    Return True
+EndFunc
+
+; Un effet posé sur un élève. L'ancre est celle de Gfx_GetStudentAnchorPoint :
+; sa TÊTE, horizontalement centrée — c'est celle des bulles et des popups de
+; scène, et celle qu'attendent les émetteurs qui en parlent (cry, sparks, notes,
+; multiHits, rainLines...). Attention aux deux espaces de coordonnées de la
+; classe : les PIEDS d'un acteur sont ~33 unités plus bas. Les offsets sont eux
+; aussi en unités monde, et s'ajoutent à la correction par défaut.
+Func Gfx_PlayAtStudent($sName, $iStudent, $iOffsetX = 0, $iOffsetY = 0, $iParam = 0, $iColor = -1)
+    Local $iAnchorX = 0
+    Local $iAnchorY = 0
+    If Not Gfx_GetStudentAnchorPoint($iStudent, $iAnchorX, $iAnchorY) Then
+        Return False
+    EndIf
 
     Return Gfx_Play($sName, $iAnchorX + $iOffsetX, $iAnchorY + $iOffsetY, $iParam, $iColor)
 EndFunc

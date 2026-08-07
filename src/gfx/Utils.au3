@@ -4550,9 +4550,11 @@ Global Const $CFG_CHARGEBALL_DEMO_SCALE  = 1     ; ?scale=1.0
 Global Const $CFG_SLICES_COUNT       = 6     ; n : aucun defaut cote Haxe, valeur de demo
 Global Const $CFG_SLICES_SPREAD_X    = 2     ; rnd(0,2,true)
 Global Const $CFG_SLICES_SPREAD_Y    = 4     ; rnd(0,4,true)
-; ECART ASSUME au source (+3) : descend les entailles sur la tete de l'eleve du
-; jeu, dont le composite est plus haut que l'iso d'origine (US #785).
-Global Const $CFG_SLICES_OFFSET_Y    = 8     ; ... + 3
+; Valeur du source, retrouvee. L'ecart assume qui descendait les entailles sur la
+; tete de l'eleve du jeu (+5, US #785) est remonte dans l'ancre commune des
+; effets poses sur un eleve ($GFX_STUDENT_ANCHOR_OFFSET_Y, US #796) : il valait
+; pour tous les emetteurs, pas pour celui-ci seul.
+Global Const $CFG_SLICES_OFFSET_Y    = 3     ; pt.y + rnd(0,4,true) + 3
 Global Const $CFG_SLICES_ALPHA_MIN   = 0.7   ; p.alpha = rnd(0.7,1)
 Global Const $CFG_SLICES_ALPHA_MAX   = 1
 Global Const $CFG_SLICES_DS          = -0.04 ; ISOTROPE
@@ -5990,13 +5992,17 @@ Global Const $CFG_GLOW_INTERP     = 6
 ; L'elargissement compense cette perte, mais c'est le mauvais levier s'il est
 ; pousse : il agit sur la GEOMETRIE alors que le "strength" de Flash agit sur
 ; l'ALPHA. A 3 px par cote, un trait de 4x1 devient un pave de 10x7 avant meme le
-; flou, d'ou des halos gras et cubiques. On reste donc au minimum utile (1 px, qui
-; garantit surtout qu'un trait de 1 px de haut survive au sous-echantillonnage) et
-; l'energie manquante est rendue par $CFG_GLOW_PASSES, sur l'alpha.
+; flou, d'ou des halos gras et cubiques. L'energie, elle, est rendue par
+; $CFG_GLOW_PASSES, sur l'alpha.
+;
+; Il est donc ramene a une valeur symbolique (US #796) : les halos suivent la
+; geometrie exacte des particules, au risque qu'un trait de 1 px de haut se dilue
+; au sous-echantillonnage - c'est ce que garantissait la valeur precedente (1 px
+; par cote). A remonter si un effet a trait fin perd son aura.
 ;
 ; La couche nette n'est pas touchee : le coeur des particules garde la taille
 ; exacte issue de drawBox().
-Global Const $CFG_GLOW_BLEED      = 1
+Global Const $CFG_GLOW_BLEED      = 0.01
 
 ; -------------------------------------------------------------------------------------
 ;  GAIN D'ALPHA DU GLOW - saturation douce
