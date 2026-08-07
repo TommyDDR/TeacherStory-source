@@ -43,11 +43,9 @@ Global Const $SKILL_CAST_WAIT_TIMEOUT_MS = 15000
 ; $SKILL_CAST_DEFAULT_ANIM.
 ; « Hurler le cours » (ids 5 / 18 / 19) n'y figure plus : il a sa propre mise en
 ; scene depuis l'US #800 (ShoutAttackAnim.au3), qui construit ses steps et donc
-; ses animations elle-meme.
-Global $g_aSkillCastAnims[4][3] = [ _
-        [9, $JAMES_ANIM_FINGER, 90], _   ; Interroger
-        [14, $JAMES_ANIM_FINGER, 90], _  ; Interroger
-        [15, $JAMES_ANIM_FINGER, 90], _  ; Interroger
+; ses animations elle-meme. Idem pour « Interroger » (ids 9 / 14 / 15) depuis
+; l'US #804 (QuestionAttackAnim.au3).
+Global $g_aSkillCastAnims[1][3] = [ _
         [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_FINGER, 90] _ ; Assistant étranger
         ]
 
@@ -167,6 +165,10 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If OrderRecall_IsSkill($iSkillId) Then
         Return OrderRecall_BuildCutscene($bFlipX)
     EndIf
+    ; « Interroger », ses trois niveaux (US #804).
+    If QuestionAttack_IsSkill($iSkillId) Then
+        Return QuestionAttack_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -259,6 +261,8 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Rappel a l'ordre » (US #802) : les craies en vol et le hop des eleves
     ; touches.
     If OrderRecall_IsActive() Then Return False
+    ; « Interroger » (US #804) : le hop et la reponse de l'eleve interpelle.
+    If QuestionAttack_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -280,6 +284,9 @@ Func SkillCast_Reset()
     ; au vent, et les eleves ne doivent pas rester en l'air.
     OrderRecall_ResetTeacher()
     OrderRecall_Reset()
+    ; « Interroger » (US #804) : l'eleve ne doit pas rester en l'air ni garder la
+    ; bouche figee en pleine parole.
+    QuestionAttack_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1
