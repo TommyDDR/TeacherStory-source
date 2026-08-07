@@ -82,10 +82,10 @@ Global Const $SHOUT_ATTACK_GROUND_ANCHOR_OFFSET_Y = -$CFG_CHARGEGROUND_OFFSET_Y
 ; Les deux boules de charge, comptees depuis les pieds de James UNE FOIS EN
 ; L'AIR (elles suivent ses mains, contrairement a l'anneau reste au sol).
 ; Valeurs de depart a regler a l'oeil.
-Global Const $SHOUT_ATTACK_BALL_LEFT_OFFSET_X = -8
-Global Const $SHOUT_ATTACK_BALL_LEFT_OFFSET_Y = -18
-Global Const $SHOUT_ATTACK_BALL_RIGHT_OFFSET_X = 8
-Global Const $SHOUT_ATTACK_BALL_RIGHT_OFFSET_Y = -18
+Global Const $SHOUT_ATTACK_BALL_LEFT_OFFSET_X = -5
+Global Const $SHOUT_ATTACK_BALL_LEFT_OFFSET_Y = -8
+Global Const $SHOUT_ATTACK_BALL_RIGHT_OFFSET_X = 9
+Global Const $SHOUT_ATTACK_BALL_RIGHT_OFFSET_Y = -7
 
 ; Son de la charge, joue avec elle.
 Global Const $SHOUT_ATTACK_CHARGE_SFX = "assets/sounds/sfx/90__SFX_powerUp01.wav"
