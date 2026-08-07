@@ -442,6 +442,15 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     If $iHopY <> 0 Then
         $iDstY += Render_ScaledOffset($iHopY)
     EndIf
+    ; Attaque « Hurler le cours » (US #800) : decollage pendant la charge puis
+    ; recul du tir. Purement visuel -- la position monde de James, et donc son
+    ; tri en profondeur, ne bougent pas.
+    Local $iShoutDx = 0
+    Local $iShoutDy = 0
+    If ShoutAttack_GetRenderOffset($iShoutDx, $iShoutDy) Then
+        $iDstX += Render_ScaledOffset($iShoutDx)
+        $iDstY += Render_ScaledOffset($iShoutDy)
+    EndIf
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $iAnim = $JAMES_ANIM_COMPUTER Then
         $iDstX += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X)
         $iDstY += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y)

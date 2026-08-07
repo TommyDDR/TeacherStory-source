@@ -41,10 +41,10 @@ Global Const $SKILL_CAST_WAIT_TIMEOUT_MS = 15000
 ; Table d'animation par skill : [skill_id, anim James, duree de frame en ms].
 ; Ajouter une ligne par skill a mettre en scene ; les autres retombent sur
 ; $SKILL_CAST_DEFAULT_ANIM.
-Global $g_aSkillCastAnims[7][3] = [ _
-        [5, $JAMES_ANIM_FURAX, 90], _    ; Hurler le cours
-        [18, $JAMES_ANIM_FURAX, 90], _   ; Hurler le cours
-        [19, $JAMES_ANIM_FURAX, 90], _   ; Hurler le cours
+; « Hurler le cours » (ids 5 / 18 / 19) n'y figure plus : il a sa propre mise en
+; scene depuis l'US #800 (ShoutAttackAnim.au3), qui construit ses steps et donc
+; ses animations elle-meme.
+Global $g_aSkillCastAnims[4][3] = [ _
         [9, $JAMES_ANIM_FINGER, 90], _   ; Interroger
         [14, $JAMES_ANIM_FINGER, 90], _  ; Interroger
         [15, $JAMES_ANIM_FINGER, 90], _  ; Interroger
@@ -159,6 +159,10 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Concentration_IsSkill($iSkillId) Then
         Return Concentration_BuildCutscene($bFlipX)
     EndIf
+    ; « Hurler le cours », ses trois niveaux (US #800).
+    If ShoutAttack_IsSkill($iSkillId) Then
+        Return ShoutAttack_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -262,6 +266,9 @@ Func SkillCast_Reset()
     ; leur laisser d'expression figee (US #785).
     TeachAttack_ResetReaction()
     Concentration_Reset()
+    ; « Hurler le cours » (US #800) : James ne doit pas rester decolle du sol ou
+    ; decale de son recul de tir.
+    ShoutAttack_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

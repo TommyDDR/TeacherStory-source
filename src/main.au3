@@ -612,6 +612,11 @@ Global $g_aTeachAttackSkillIds[2] = [$TEACH_SKILL_ID, $WISDOM_SKILL_ID]
 ; scene (tous ciblent une table).
 Global $g_aConcentrationSkillIds[4] = [3, 16, 17, 47]
 
+; Skill « Hurler le cours » (US #800, cf. ShoutAttackAnim.au3) : declare ici pour
+; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Les
+; trois ids sont les trois niveaux du skill, meme mise en scene pour tous.
+Global $g_aShoutAttackSkillIds[3] = [5, 18, 19]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -1885,6 +1890,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
 #include "TeachAttackAnim.au3"
 #include "ConcentrationAnim.au3"
+#include "ShoutAttackAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du

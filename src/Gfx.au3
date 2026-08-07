@@ -555,7 +555,10 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_SHINE_MC
             Fx_ShineMC($iX, $iY, $iColor)
         Case $TCS_GFX_COLUMN
-            Fx_Column($iX, $iY, $iColor)
+            ; Le nombre de cases parcourues par la vague vient de l'appelant (il
+            ; depend de la longueur visee), d'ou le parametre ; a defaut, la
+            ; valeur de demo du portage.
+            Fx_Column($iX, $iY, $iColor, ($iParam > 0 ? $iParam : $CFG_COLUMN_CELLS))
         Case $TCS_GFX_BUFF
             Fx_Buff($iX, $iY, $iColor)
         Case $TCS_GFX_SURPRISE
@@ -643,7 +646,12 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_PALM_LIGHT
             Fx_PalmLight($iX, $iY, $iColor)
         Case $TCS_GFX_CHARGE_BALL
-            Fx_ChargeBall($iX, $iY, $iColor)
+            ; chargeBall est une charge qu'on TIENT : sa duree (en frames de
+            ; simulation) vient de l'appelant, d'ou le parametre. Elle passait
+            ; avant par le 3e argument, qui est justement celui des frames : la
+            ; couleur y atterrissait et l'effet durait autant de frames que la
+            ; valeur de sa teinte (US #800).
+            Fx_ChargeBall($iX, $iY, ($iParam > 0 ? $iParam : $CFG_CHARGEBALL_DEMO_FRAMES), $iColor)
         Case $TCS_GFX_SLICES
             Fx_Slices($iX, $iY, $CFG_SLICES_COUNT, $iColor)
         Case $TCS_GFX_BOMB
