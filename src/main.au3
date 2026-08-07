@@ -1842,6 +1842,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
+#include "Gfx.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -1948,6 +1949,10 @@ Func Game_Init()
     Render_LoadBitmapFont()
     Render_CreateTargets()
     Game_ShowLoadingScreen()
+    ; Moteur de particules (US #787) : sa planche de sprites et ses polices
+    ; privees sont chargees ici, derriere l'ecran de chargement, plutot qu'a la
+    ; volee sur le premier effet.
+    Gfx_Startup()
     Render_LoadAssets()
     Render_PrewarmHudEffectCaches()
     Render_PrewarmTeacherGlowCache()
@@ -2420,8 +2425,11 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_DOOR_OPEN_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_OPEN_2], Render_GetAssetWidth($ASSET_DOOR_OPEN_2), Render_GetAssetHeight($ASSET_DOOR_OPEN_2))
     EndIf
     ; Sprite "bonjour" affiche a l'arrivee en classe quand James dit T_GoodMorning
-    ; (issue #652) : seule image du jeu choisie selon la langue active.
-    $g_aAssets[$ASSET_GOOD_MORNING] = Render_LoadImage("assets/images/classroom/bonjour-" & StringUpper(L10n_Locale()) & ".png")
+    ; (issue #652) : seule image du jeu choisie selon la langue active. Depuis la
+    ; vendorisation du moteur de particules (US #787) elle vit dans le dossier de
+    ; sprites partage avec lui ($CFG_SPRITE_DIR), qui sert la meme banniere a son
+    ; effet « hello ».
+    $g_aAssets[$ASSET_GOOD_MORNING] = Render_LoadImage("assets/images/gfx/bonjour-" & StringUpper(L10n_Locale()) & ".png")
     $g_aAssets[$ASSET_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/salle-prof2.png")
     $g_aAssets[$ASSET_MUR_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/murs-prof2.png")
     $g_aAssets[$ASSET_EARTH] = Render_LoadImage("assets/images/teachers_room/earth.png")
@@ -4239,6 +4247,7 @@ Func Input_HandleKeyboard()
     Static $bMDown = False
     Static $bXDown = False
     Static $bTDown = False
+    Static $bGDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
 
@@ -4264,6 +4273,7 @@ Func Input_HandleKeyboard()
     Local $bVNow = Input_IsKeyDown(0x56)
     Local $bXNow = Input_IsKeyDown(0x58)
     Local $bTNow = Input_IsKeyDown(0x54)
+    Local $bGNow = Input_IsKeyDown(0x47)
     Local $bCtrlNow =(Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
@@ -4380,6 +4390,18 @@ Func Input_HandleKeyboard()
     ; T = declenche manuellement une traversee du prof de couloir (issue #772).
     If $bTNow And Not $bTDown And Scene_IsSchool() Then
         CorridorProf_TriggerManualPass()
+    EndIf
+    ; G = debug du moteur de particules (US #787) : joue une explosion sous la
+    ; souris. $ENGINE_MOUSE_* est en pixels de la game view quand le curseur est
+    ; dans la zone de jeu (Input_HandleMouse le convertit via
+    ; RenderOutGameUi_ScreenToGamePoint) ; la couche, elle, est a la resolution du
+    ; monde -- d'ou le passage par Render_ScreenToWorld* puis Gfx_WorldToLayer*.
+    ; Hors zone de jeu la souris vaut les coordonnees de l'UI, qui n'y
+    ; correspondent pas : l'effet n'est joue que curseur dans la scene.
+    If $bGNow And Not $bGDown And $g_bMouseInGameView Then
+        Gfx_PlayAtWorld($TCS_GFX_EXPLOSION, _
+                Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X]), _
+                Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y]))
     EndIf
 
     If $bCtrlNow Then
@@ -4511,6 +4533,7 @@ Func Input_HandleKeyboard()
     $bMDown = $bMNow
     $bXDown = $bXNow
     $bTDown = $bTNow
+    $bGDown = $bGNow
 EndFunc
 
 ; Solde tous les survols de scene en cours (US #752). Les branches modales de
@@ -4943,6 +4966,12 @@ Func Game_Update()
     ; pour tourner quel que soit l'ecran affiche.
     TeacherCutscene_UpdateOrphanSceneFade()
 
+    ; Moteur de particules (US #787) : avance avant le return « Chez soi » pour
+    ; que les effets en vol finissent leur vie meme derriere un ecran plein
+    ; ecran, au lieu de se figer et de reapparaitre au retour. Au repos, il ne
+    ; coute qu'un test de compteur.
+    Gfx_Frame()
+
     ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
     ; aucune simulation ne tourne tant qu'il est ouvert. Idem pour l'ecran
     ; « Grandes vacances » (issue #391), statique tant qu'il est affiche.
@@ -5237,6 +5266,10 @@ Func Render_Frame()
     EndIf
     Perf_End($PERF_SECTION_OUTUI)
     RenderOutGameUi_DrawGameView()
+    ; Couche du moteur de particules (US #787) : composee dans le buffer logique
+    ; a la position de la game view, donc par-dessus la scene ET le HUD (plan
+    ; DP_INTERF du SWF d'origine). Au repos, elle ne blitte rien.
+    Gfx_Composite()
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
     RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])

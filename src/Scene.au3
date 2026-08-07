@@ -63,7 +63,12 @@ Func Scene_CreateState()
     Return $tState
 EndFunc
 
+; Les trois Scene_Apply*Layout vident les pools du moteur de particules (US
+; #787) : un effet en vol ne doit pas reapparaitre par-dessus la scene suivante.
+; C'est le point de passage commun de tous les changements de scene ; l'appel du
+; boot (Scene_CreateState, avant Gfx_Startup) est un no-op.
 Func Scene_ApplySchoolLayout(ByRef $tState, $iClassroomIndex)
+    Gfx_Clear()
     $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_SCHOOL
     $tState[$SCENE_TURN_MAX] = Mission_GetSchoolTurnMax()
     $tState[$SCENE_WORLD_WIDTH] = 1024
@@ -80,6 +85,7 @@ Func Scene_ApplySchoolLayout(ByRef $tState, $iClassroomIndex)
 EndFunc
 
 Func Scene_ApplyStaffRoomLayout(ByRef $tState)
+    Gfx_Clear()
     $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM
     $tState[$SCENE_WORLD_WIDTH] = $STAFF_ROOM_WORLD_WIDTH
     $tState[$SCENE_WORLD_HEIGHT] = $STAFF_ROOM_WORLD_HEIGHT
@@ -103,6 +109,7 @@ Func Scene_ApplyStaffRoomLayout(ByRef $tState)
 EndFunc
 
 Func Scene_ApplyHomeLayout(ByRef $tState)
+    Gfx_Clear()
     $tState[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME
     $tState[$SCENE_WORLD_WIDTH] = $HOME_WORLD_WIDTH
     $tState[$SCENE_WORLD_HEIGHT] = $HOME_WORLD_HEIGHT

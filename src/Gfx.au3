@@ -1,0 +1,658 @@
+#include-once
+#include "gfx/ParticleEngine.au3"
+
+; =============================================================================
+;  Gfx.au3 (US #787)
+;  Façade de jeu du moteur de particules `src/gfx/` (portage AutoIt/GDI+ des
+;  effets du SWF d'origine, 86 émetteurs `Fx_*`).
+;
+;  Le moteur n'a pas de fenêtre à lui : il s'arrête à son backbuffer, une couche
+;  aux dimensions EXACTES de la game view. C'est ce module qui l'anime et qui
+;  compose cette couche dans la zone de jeu.
+;
+;  CYCLE PAR FRAME
+;      Gfx_Frame()      avance la simulation (au repos : ne fait rien du tout)
+;      Gfx_Composite()  compose la couche dans le buffer logique
+;
+;  Le moteur simule à $CFG_SIM_RATE (30 Hz, la cadence du SWF) alors que le jeu
+;  tourne à $GAME_TARGET_FPS : hors pas de simulation `Engine_Frame` ne
+;  reconstruit rien et la couche déjà calculée est recomposée telle quelle. La
+;  chaîne de flou ne tourne donc jamais plus de 30 fois par seconde.
+;
+;  ESPACE DE COORDONNÉES
+;  La couche est à la résolution du MONDE (game view / $WORLD_RENDER_SCALE) et
+;  n'est agrandie qu'à la composition : un effet est donc du pixel art au même
+;  pas que le décor. Les coordonnées passées aux `Gfx_Play*` sont en UNITÉS
+;  MONDE relatives à la caméra, pas en pixels écran — `Gfx_WorldToLayerX/Y` fait
+;  la conversion depuis une position monde, et c'est la forme à préférer.
+;
+;  Z-ORDER
+;  La composition a lieu APRÈS le blit de la game view, dans le buffer logique :
+;  les effets passent par-dessus la scène ET le HUD. C'est le plan DP_INTERF du
+;  SWF, celui de la majorité de ses effets. Un effet qui devrait passer SOUS le
+;  HUD demanderait de composer dans la game view elle-même, qui est un bitmap
+;  GDI+ sans HDC — ce n'est pas ce que fait ce module.
+; =============================================================================
+
+; --- Noms des effets ---------------------------------------------------------
+; Le nom est la clé publique du moteur : `Gfx_Play($TCS_GFX_EXPLOSION, x, y)`.
+; Il vaut la chaîne elle-même et non un entier, pour qu'un appel reste lisible
+; dans une trace et qu'un effet inconnu échoue franchement (cf. Gfx_Dispatch).
+;
+; Trois familles, qui n'ont pas la même signature d'appel :
+;   - la grande majorité : un point, via Gfx_Play / Gfx_PlayAtWorld ;
+;   - les effets à DEUX points (éclair, projectiles) : Gfx_PlayFromTo ;
+;   - les effets ancrés sur l'ÉCRAN (voiles, bannière, ambiance) : Gfx_PlayScreen.
+Global Const $TCS_GFX_EXPLOSION      = "explosion"
+Global Const $TCS_GFX_AIRWAVE        = "airWave"
+Global Const $TCS_GFX_EARTHWAVE      = "earthAirWave"
+Global Const $TCS_GFX_CRY            = "cry"
+Global Const $TCS_GFX_SPARKS         = "sparks"
+Global Const $TCS_GFX_GODLIGHT       = "godLight"
+Global Const $TCS_GFX_ILLUMINATE     = "illuminate"
+Global Const $TCS_GFX_OBJECT_SHINE   = "objectShine"
+Global Const $TCS_GFX_SHINE          = "shine"
+Global Const $TCS_GFX_SHINE_MC       = "shineMC"
+Global Const $TCS_GFX_COLUMN         = "column"
+Global Const $TCS_GFX_BUFF           = "buff"
+Global Const $TCS_GFX_SURPRISE       = "surprise"
+Global Const $TCS_GFX_RISING_DOTS    = "risingDots"
+Global Const $TCS_GFX_RAIN_LINES     = "rainLines"
+Global Const $TCS_GFX_SCOOTER_SMOKE  = "scooterSmoke"
+Global Const $TCS_GFX_DUST_GROUND    = "dustGround"
+Global Const $TCS_GFX_CHARGE         = "charge"
+Global Const $TCS_GFX_CHARGE_GROUND  = "chargeGround"
+Global Const $TCS_GFX_CLOUD          = "cloud"
+Global Const $TCS_GFX_BOMB_PARTS     = "bombParts"
+Global Const $TCS_GFX_FURN_COLOR     = "changeFurnColor"
+Global Const $TCS_GFX_HIGHLIGHT_SEAT = "highlightSeat"
+Global Const $TCS_GFX_STREET_SNOW    = "streetSnow"
+Global Const $TCS_GFX_GRADE          = "grade"
+Global Const $TCS_GFX_XP             = "xp"
+Global Const $TCS_GFX_WORD_EVENT     = "wordEvent"
+Global Const $TCS_GFX_WORD           = "word"
+Global Const $TCS_GFX_SYMBOLS        = "symbols"
+Global Const $TCS_GFX_WORDS          = "words"
+Global Const $TCS_GFX_ATTENTION      = "attention"
+Global Const $TCS_GFX_WATER_SHINE    = "waterShine"
+Global Const $TCS_GFX_DIVINE_DOOR    = "divineDoor"
+Global Const $TCS_GFX_SACRED_HALO    = "sacredHalo"
+Global Const $TCS_GFX_NOTES          = "notes"
+Global Const $TCS_GFX_DONE           = "done"
+Global Const $TCS_GFX_ORB            = "orb"
+Global Const $TCS_GFX_SAND           = "sand"
+Global Const $TCS_GFX_BUBBLES        = "bubbles"
+Global Const $TCS_GFX_ROW            = "row"
+Global Const $TCS_GFX_MULTI_HITS     = "multiHits"
+Global Const $TCS_GFX_BLINK_MC       = "blinkMC"
+Global Const $TCS_GFX_TEINT          = "teint"
+Global Const $TCS_GFX_BLINK          = "blink"
+Global Const $TCS_GFX_RAIN_DOTS      = "rainDots"
+Global Const $TCS_GFX_MOVE_FEEDBACK  = "moveFeedBack"
+Global Const $TCS_GFX_SMOKE_NOVA     = "smokeNova"
+Global Const $TCS_GFX_DOTS_EXPLOSION = "dotsExplosion"
+Global Const $TCS_GFX_SMALL_EXPLOSION = "smallExplosion"
+Global Const $TCS_GFX_PSY_ATTACK     = "psyAttack"
+Global Const $TCS_GFX_PSY_TEACHER    = "psyAttackTeacher"
+Global Const $TCS_GFX_PAPERS         = "papers"
+Global Const $TCS_GFX_ITEM_RAIN      = "itemRain"
+Global Const $TCS_GFX_PALM_LIGHT     = "palmLight"
+Global Const $TCS_GFX_CHARGE_BALL    = "chargeBall"
+Global Const $TCS_GFX_SLICES         = "slices"
+Global Const $TCS_GFX_BOMB           = "bomb"
+Global Const $TCS_GFX_AIRWAVE_VERT   = "airWaveVertical"
+Global Const $TCS_GFX_SMOKE_BOMB     = "smokeBomb"
+Global Const $TCS_GFX_SMOKE          = "smoke"
+Global Const $TCS_GFX_GROUND_SMOKE   = "groundSmoke"
+Global Const $TCS_GFX_NOVA           = "nova"
+Global Const $TCS_GFX_HIT            = "hit"
+Global Const $TCS_GFX_DUST_CEIL      = "dustCeil"
+Global Const $TCS_GFX_HELLO          = "hello"
+Global Const $TCS_GFX_PLASMA         = "plasmaLightning"
+
+; Effets à DEUX points : lanceur -> cible (Gfx_PlayFromTo).
+Global Const $TCS_GFX_LIGHTNING      = "lightning"
+Global Const $TCS_GFX_PAPER          = "paper"
+Global Const $TCS_GFX_PROJ_HOMING    = "projHoming"
+Global Const $TCS_GFX_PROJ_LINES     = "projLines"
+Global Const $TCS_GFX_PROJ_DOTS      = "projDots"
+Global Const $TCS_GFX_PROJ_LAUNCH    = "projLaunch"
+Global Const $TCS_GFX_PROJ_OBJECT    = "projObject"
+
+; Effets ancrés sur l'ÉCRAN, sans position (Gfx_PlayScreen).
+Global Const $TCS_GFX_LEAVES         = "leaves"
+Global Const $TCS_GFX_BACK_SNOW      = "backSnow"
+Global Const $TCS_GFX_BIG_TEXT       = "bigText"
+Global Const $TCS_GFX_FLASH_BANG     = "flashBang"
+Global Const $TCS_GFX_FADE_IN        = "fadeIn"
+Global Const $TCS_GFX_FADE_OUT       = "fadeOut"
+Global Const $TCS_GFX_CROSS_FADE     = "crossFade"
+Global Const $TCS_GFX_FLOATING_OBJ   = "floatingObject"
+
+; --- État --------------------------------------------------------------------
+Global $g_bGfxReady = False
+; Horloge propre au module : le moteur veut un delta en millisecondes, et
+; $ENGINE_DELTA_MS est celui de la boucle de jeu, pas celui de deux appels
+; consécutifs à Gfx_Frame (les écrans plein écran sortent tôt de Render_Frame).
+Global $g_hGfxFrameTimer = 0
+; Proc machine d'addition saturante (cf. Gfx_Composite / Gfx_EnsureAddProc).
+Global $g_pGfxAddProc = 0
+; Bits de la DIB du jeu, lus une fois : Render_CreateTargets ne la recrée pas.
+Global $g_pGfxTargetBits = 0
+Global $g_iGfxTargetStride = 0
+Global $g_iGfxTargetWidth = 0
+Global $g_iGfxTargetHeight = 0
+Global $g_bGfxTargetTopDown = False
+
+; =============================================================================
+;  CYCLE DE VIE
+; =============================================================================
+
+; À appeler une fois, après _GDIPlus_Startup et la création des cibles de rendu.
+; Charge la planche de sprites et les polices privées du SWF : c'est la partie
+; coûteuse, elle est donc faite pendant l'écran de chargement et non à la volée
+; sur le premier effet (un hoquet en plein cours serait pire qu'un boot long).
+Func Gfx_Startup()
+    If $g_bGfxReady Then
+        Return
+    EndIf
+
+    Utils_Startup()
+    Engine_Startup()
+    $g_hGfxFrameTimer = TimerInit()
+    $g_bGfxReady = True
+
+    ; Registre de disposers du jeu (issue #489) : aucune ligne à ajouter dans
+    ; Game_Shutdown. Gfx_Shutdown est idempotent, comme tous les disposers.
+    Render_RegisterDisposer("Gfx_Shutdown")
+EndFunc
+
+Func Gfx_Shutdown()
+    If Not $g_bGfxReady Then
+        Return
+    EndIf
+
+    $g_bGfxReady = False
+    If $g_pGfxAddProc <> 0 Then
+        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_pGfxAddProc, "ulong_ptr", 0, "dword", 0x4000)
+        $g_pGfxAddProc = 0
+    EndIf
+    $g_pGfxTargetBits = 0
+    Engine_Shutdown()      ; déroule le registre de disposers PROPRE au moteur
+    Utils_Shutdown()
+EndFunc
+
+; Vide les trois pools. À appeler sur tout changement de scène : un effet en vol
+; ne doit pas réapparaître par-dessus la scène suivante.
+Func Gfx_Clear()
+    If Not $g_bGfxReady Then
+        Return
+    EndIf
+
+    Engine_Reset()
+EndFunc
+
+; True quand plus rien ne vit : ni particule, ni projectile, ni voile.
+Func Gfx_IsIdle()
+    Return (Not $g_bGfxReady) Or Engine_IsIdle()
+EndFunc
+
+; =============================================================================
+;  FRAME
+; =============================================================================
+
+; Avance la simulation. Au repos elle ne coûte qu'un test de compteur : ni
+; effacement, ni chaîne de flou, ni batch. À appeler à chaque frame de jeu, y
+; compris derrière un écran plein écran — sinon les effets en vol se figeraient
+; au lieu de finir leur vie pendant que le joueur est ailleurs.
+Func Gfx_Frame()
+    If Not $g_bGfxReady Then
+        Return
+    EndIf
+
+    Local $fDeltaMs = TimerDiff($g_hGfxFrameTimer)
+    $g_hGfxFrameTimer = TimerInit()
+
+    If Engine_IsIdle() Then
+        Return
+    EndIf
+
+    ; True = la couche vient d'être reconstruite. Il faut alors vider la file
+    ; GDI+ avant de la relire en GDI pur, puis l'agrandir dans le calque de
+    ; sortie. Hors pas de simulation la couche n'a pas bougé : le calque porte
+    ; encore son image, ni l'un ni l'autre n'a lieu d'être refait.
+    Local $bRebuilt = Engine_Frame($fDeltaMs)
+    If $bRebuilt Then
+        Renderer_FlushBack()
+        Renderer_ScaleBackToView()
+        Layer_FlushGraphicsGdi()
+    EndIf
+EndFunc
+
+; Compose la couche d'effets dans le buffer logique, à la position de la game
+; view. À appeler après RenderOutGameUi_DrawGameView().
+;
+; OPÉRATEUR DE COMPOSITION : addition saturante, sans code machine
+; L'effet doit s'AJOUTER au décor (le BlendMode.ADD du SWF) — un effet ne peut
+; qu'éclaircir ce qu'il recouvre. Deux essais ont échoué avant celui-ci :
+;
+;   - `BitBlt SRCPAINT` est un OU BIT À BIT, pas une addition : dès que le décor
+;     et l'effet portent un bit en commun la somme est perdue (0x3F OU 0x3F =
+;     0x3F là où l'addition donne 0x7E), et le résultat dérive en teinte.
+;   - un SourceOver avec `alpha = luminance` est une INTERPOLATION vers la source :
+;     là où le halo est plus sombre que le décor, il l'assombrit. D'où l'ombre
+;     visible autour des particules sur un fond clair.
+;
+;   - un SourceOver PRÉMULTIPLIÉ d'alpha nul vaut `dst = src + dst`, l'addition
+;     recherchée — mais le rastériseur de GDI+ court-circuite les pixels d'alpha
+;     nul : plus rien ne s'affichait.
+;
+; GDI n'a pas d'addition saturante et son AlphaBlend ne fait que du SourceOver :
+; l'opération n'existe dans aucune des deux API. Elle est donc faite à la main,
+; par un petit proc machine qui parcourt les deux DIB et applique `PADDUSB`
+; (addition non signée saturante, octet par octet, 16 octets par tour de boucle).
+; C'est exactement `min(255, dst + src)` sur chaque composante, donc le
+; BlendMode.ADD du SWF, et un effet ne peut plus qu'éclaircir.
+;
+; Le proc travaille en 1:1 : l'agrandissement de $WORLD_RENDER_SCALE est fait
+; avant lui, une fois par pas de simulation, par Renderer_ScaleBackToView.
+Func Gfx_Composite()
+    If Not $g_bGfxReady Or Engine_IsIdle() Then
+        Return
+    EndIf
+    If Not Gfx_EnsureAddProc() Or Not Gfx_EnsureTargetBits() Then
+        Return
+    EndIf
+
+    Local $pSrc = Renderer_GetScaledBits()
+    If $pSrc = 0 Then
+        Return
+    EndIf
+
+    ; La cible vient d'être peinte en GDI+ : sa file doit partir avant qu'on ne
+    ; touche ses bits à la main.
+    If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
+        Layer_FlushGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
+
+    Local $iW = Renderer_GetScaledWidth()
+    Local $iH = Renderer_GetScaledHeight()
+    Local $iX = $g_tEngine[$ENGINE_GAME_VIEW_X]
+    Local $iY = $g_tEngine[$ENGINE_GAME_VIEW_Y]
+    ; Hors du buffer : rien à composer. On ne rogne pas, la zone de jeu y tient
+    ; toujours entièrement — mais mieux vaut ne rien faire qu'écrire à côté.
+    If $iX < 0 Or $iY < 0 Or ($iX + $iW) > $g_iGfxTargetWidth Or ($iY + $iH) > $g_iGfxTargetHeight Then
+        Return
+    EndIf
+    ; Le proc avance de 16 octets par tour : une ligne qui n'est pas un multiple
+    ; de 16 déborderait sur la suivante, et la dernière hors du buffer.
+    If Mod($iW * 4, 16) <> 0 Then
+        Return
+    EndIf
+
+    ; La DIB du jeu est BOTTOM-UP (_WinAPI_CreateDIB pose un biHeight positif) :
+    ; sa première ligne d'image est la dernière en mémoire, et on la descend avec
+    ; un pas NÉGATIF. Le calque du moteur, lui, est top-down.
+    Local $iDstStride = $g_iGfxTargetStride
+    Local $pDst = $g_pGfxTargetBits + ($g_iGfxTargetHeight - 1 - $iY) * $iDstStride + $iX * 4
+    If $g_bGfxTargetTopDown Then
+        $pDst = $g_pGfxTargetBits + $iY * $iDstStride + $iX * 4
+    Else
+        $iDstStride = -$iDstStride
+    EndIf
+
+    DllCallAddress("none", $g_pGfxAddProc, _
+            "ptr", $pDst, "ptr", $pSrc, _
+            "int", $iH, "int", $iW * 4, _
+            "int", $iDstStride, "int", $iW * 4)
+EndFunc
+
+; Proc machine d'addition saturante, monté une fois (patron VirtualAlloc +
+; DllCallAddress de Render_GetGlowApplyProc).
+;
+;   GfxAdd(ptr pDst, ptr pSrc, int rows, int rowBytes, int dstStride, int srcStride)
+;
+; Une boucle de lignes ; dans chaque ligne, `PADDUSB` traite 16 octets par tour.
+; Les deux pas sont SIGNÉS : un pas négatif descend une DIB bottom-up. $rowBytes
+; doit être un multiple de 16 — c'est le cas ($GAME_VIEW_WIDTH * 4 = 2720).
+;
+; Le code est vérifié hors du jeu (deux tailles de mot, pas positif et négatif,
+; saturation 200+100 = 255) avant d'être branché : une erreur d'encodage ici ne
+; se manifesterait pas par un pixel faux mais par un plantage.
+Func Gfx_EnsureAddProc()
+    If $g_pGfxAddProc <> 0 Then
+        Return True
+    EndIf
+
+    Local $bProc
+    If @AutoItX64 Then
+        $bProc = Binary("0x554889e556574889cf4889d64c6355304c635d384585c0742a31c04439c87318f30f6f0406f30f6f0c07660fdcc1f30f7f040783c010ebe34c01d74c01de41ffc8ebd15f5e5dc3")
+    Else
+        $bProc = Binary("0x5589e55356578b7d088b750c8b5d108b4d1485db742731c039c87318f30f6f0406f30f6f0c07660fdcc1f30f7f040783c010ebe4037d1803751c4bebd55f5e5b5dc21800")
+    EndIf
+
+    Local $iLength = BinaryLen($bProc)
+    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, _
+            "dword", 0x1000, "dword", 0x0040)
+    If @error Or Not IsArray($aProc) Or $aProc[0] = 0 Then
+        Return False
+    EndIf
+
+    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
+    DllStructSetData($tProc, 1, $bProc)
+    $g_pGfxAddProc = $aProc[0]
+    Return True
+EndFunc
+
+; Adresse, pas de ligne et orientation de la DIB du buffer logique. GetObject sur
+; une section DIB renseigne bmBits (l'adresse des pixels) et bmWidthBytes (le pas),
+; et le biHeight de son en-tête donne l'orientation : négatif = top-down.
+Func Gfx_EnsureTargetBits()
+    If $g_pGfxTargetBits <> 0 Then
+        Return True
+    EndIf
+
+    Local $hBitmap = $g_tEngine[$ENGINE_LOGICAL_BITMAP]
+    If $hBitmap = 0 Then
+        Return False
+    EndIf
+
+    Local $tDib = DllStructCreate( _
+            "long bmType;long bmWidth;long bmHeight;long bmWidthBytes;ushort bmPlanes;ushort bmBitsPixel;ptr bmBits;" & _
+            "dword biSize;long biWidth;long biHeight;ushort biPlanes;ushort biBitCount;dword biCompression;" & _
+            "dword biSizeImage;long biXPelsPerMeter;long biYPelsPerMeter;dword biClrUsed;dword biClrImportant;" & _
+            "dword dsBitfields[3];ptr dshSection;dword dsOffset")
+    Local $aRet = DllCall("gdi32.dll", "int", "GetObjectW", "handle", $hBitmap, _
+            "int", DllStructGetSize($tDib), "struct*", $tDib)
+    If @error Or Not IsArray($aRet) Or $aRet[0] = 0 Then
+        Return False
+    EndIf
+    If DllStructGetData($tDib, "bmBitsPixel") <> 32 Or DllStructGetData($tDib, "bmBits") = 0 Then
+        Return False
+    EndIf
+
+    $g_pGfxTargetBits = DllStructGetData($tDib, "bmBits")
+    $g_iGfxTargetStride = DllStructGetData($tDib, "bmWidthBytes")
+    $g_iGfxTargetWidth = DllStructGetData($tDib, "bmWidth")
+    $g_iGfxTargetHeight = DllStructGetData($tDib, "bmHeight")
+    $g_bGfxTargetTopDown = (DllStructGetData($tDib, "biHeight") < 0)
+    Return True
+EndFunc
+
+; =============================================================================
+;  DÉCLENCHEMENT
+; =============================================================================
+
+; Position monde -> coordonnées de couche : la couche est à la résolution du
+; monde, il n'y a donc que la caméra à retirer. Même arrondi signé que
+; `Render_WorldToScreenX/Y`, dont ces deux fonctions sont exactement le résultat
+; divisé par $WORLD_RENDER_SCALE.
+Func Gfx_WorldToLayerX($iWorldX)
+    Return $iWorldX - Render_GetSnappedCameraX()
+EndFunc
+
+Func Gfx_WorldToLayerY($iWorldY)
+    Return $iWorldY - Render_GetSnappedCameraY()
+EndFunc
+
+; Un effet à UN point, en coordonnées de COUCHE (unités monde relatives à la
+; caméra, cf. Gfx_WorldToLayerX/Y — et non en pixels écran).
+; $iParam ne sert qu'aux deux émetteurs qui en prennent un : la diagonale
+; isométrique de `airWave` ($FX_DIR_*) et le sens de la flèche d'`attention`
+; (1 = montante). $iColor = -1 laisse l'effet jouer SA couleur source, la seule
+; fidèle au SWF ; un index de palette explicite la force.
+Func Gfx_Play($sName, $iX, $iY, $iParam = 0, $iColor = -1)
+    If Not $g_bGfxReady Then
+        Return False
+    EndIf
+
+    Return Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
+EndFunc
+
+; Le même, en coordonnées MONDE : c'est la forme à préférer pour tout ce qui est
+; ancré à la scène, elle suit la caméra.
+Func Gfx_PlayAtWorld($sName, $iWorldX, $iWorldY, $iParam = 0, $iColor = -1)
+    Return Gfx_Play($sName, Gfx_WorldToLayerX($iWorldX), Gfx_WorldToLayerY($iWorldY), _
+            $iParam, $iColor)
+EndFunc
+
+; Un effet posé sur un élève. L'ancre est le HAUT de son composite (sa tête),
+; horizontalement centrée — c'est celle des bulles et des popups de scène, et
+; celle qu'attendent les émetteurs qui parlent de « tête » (cry, sparks, notes,
+; multiHits, rainLines...). Attention aux deux espaces de coordonnées de la
+; classe : les PIEDS d'un acteur sont ~33 unités plus bas. Les offsets sont eux
+; aussi en unités monde.
+Func Gfx_PlayAtStudent($sName, $iStudent, $iOffsetX = 0, $iOffsetY = 0, $iParam = 0, $iColor = -1)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    Local $iAnchorX = Gfx_WorldToLayerX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) _
+            + $STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2)
+    Local $iAnchorY = Gfx_WorldToLayerY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) + $STUDENT_COMPOSITE_TOP
+
+    Return Gfx_Play($sName, $iAnchorX + $iOffsetX, $iAnchorY + $iOffsetY, $iParam, $iColor)
+EndFunc
+
+; Les effets à DEUX points : le lanceur et sa cible, en coordonnées de couche.
+; Retourne l'indice du projectile émis pour les lancers qui en rendent un
+; (projObject, projLaunch), -1 sinon : c'est ce qui permet à l'appelant de
+; câbler un impact sur son arrivée (Projectile_SetEnd).
+Func Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor = -1)
+    If Not $g_bGfxReady Then
+        Return -1
+    EndIf
+
+    Switch $sName
+        Case $TCS_GFX_LIGHTNING
+            Fx_Lightning($iFromX, $iFromY, $iToX, $iToY, $iColor)
+        Case $TCS_GFX_PAPER
+            Fx_Paper($iFromX, $iFromY, $iToX, $iToY, $iColor)
+        Case $TCS_GFX_PROJ_HOMING
+            Fx_ProjHoming($iFromX, $iFromY, $iToX, $iToY, $iColor)
+        Case $TCS_GFX_PROJ_LINES
+            Fx_ProjLines($iFromX, $iFromY, $iToX, $iToY, $iColor)
+        Case $TCS_GFX_PROJ_DOTS
+            Fx_ProjDots($iFromX, $iFromY, $iToX, $iToY, $iColor)
+        Case $TCS_GFX_PROJ_LAUNCH
+            Return Fx_ProjLaunch($iFromX, $iFromY, $iToX, $iToY, $iColor)
+        Case $TCS_GFX_PROJ_OBJECT
+            Return Fx_ProjObject($iFromX, $iFromY, $iToX, $iToY, $iColor)
+        Case Else
+            Return -1
+    EndSwitch
+
+    Return -1
+EndFunc
+
+; Les effets ancrés sur l'ÉCRAN : leur source ne prend aucune position, ils
+; sèment sur toute la surface de la couche (ambiance) ou la recouvrent (voiles).
+Func Gfx_PlayScreen($sName, $iColor = -1)
+    If Not $g_bGfxReady Then
+        Return False
+    EndIf
+
+    Switch $sName
+        Case $TCS_GFX_LEAVES
+            Fx_Leaves($iColor)
+        Case $TCS_GFX_BACK_SNOW
+            Fx_BackSnow($iColor)
+        Case $TCS_GFX_BIG_TEXT
+            Fx_BigText()
+        Case $TCS_GFX_FLASH_BANG
+            Fx_FlashBang()
+        Case $TCS_GFX_FADE_IN
+            Fx_FadeIn()
+        Case $TCS_GFX_FADE_OUT
+            Fx_FadeOut()
+        Case $TCS_GFX_CROSS_FADE
+            Fx_CrossFade()
+        Case $TCS_GFX_FLOATING_OBJ
+            Fx_FloatingObject()
+        Case Else
+            Return False
+    EndSwitch
+
+    Return True
+EndFunc
+
+; Table nom -> émetteur. Les décalages d'ancrage propres à chaque effet (la tête
+; pour cry ou notes, les pieds pour objectShine et papers, l'arête du meuble pour
+; changeFurnColor...) sont DANS les émetteurs : le point passé ici est celui que
+; le site d'appel du SWF leur donnait, rien de plus.
+Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
+    Switch $sName
+        Case $TCS_GFX_EXPLOSION
+            Engine_Explode($iX, $iY, $iColor)
+        Case $TCS_GFX_AIRWAVE
+            Fx_AirWave($iX, $iY, $iParam, $iColor)
+        Case $TCS_GFX_EARTHWAVE
+            Fx_EarthAirWave($iX, $iY, $iColor)
+        Case $TCS_GFX_CRY
+            Fx_Cry($iX, $iY, $iColor)
+        Case $TCS_GFX_SPARKS
+            Fx_Sparks($iX, $iY, $iColor)
+        Case $TCS_GFX_GODLIGHT
+            Fx_GodLight($iX, $iY, $iColor)
+        Case $TCS_GFX_ILLUMINATE
+            Fx_Illuminate($iX, $iY, $iColor)
+        Case $TCS_GFX_OBJECT_SHINE
+            Fx_ObjectShine($iX, $iY, $iColor)
+        Case $TCS_GFX_SHINE
+            Fx_Shine($iX, $iY, $iColor)
+        Case $TCS_GFX_SHINE_MC
+            Fx_ShineMC($iX, $iY, $iColor)
+        Case $TCS_GFX_COLUMN
+            Fx_Column($iX, $iY, $iColor)
+        Case $TCS_GFX_BUFF
+            Fx_Buff($iX, $iY, $iColor)
+        Case $TCS_GFX_SURPRISE
+            Fx_Surprise($iX, $iY, $iColor)
+        Case $TCS_GFX_RISING_DOTS
+            Fx_RisingDots($iX, $iY, $iColor)
+        Case $TCS_GFX_RAIN_LINES
+            Fx_RainLines($iX, $iY, $iColor)
+        Case $TCS_GFX_SCOOTER_SMOKE
+            Fx_ScooterSmoke($iX, $iY, $iColor)
+        Case $TCS_GFX_DUST_GROUND
+            Fx_DustGround($iX, $iY, $iColor)
+        Case $TCS_GFX_CHARGE
+            Fx_Charge($iX, $iY, $iColor)
+        Case $TCS_GFX_CHARGE_GROUND
+            Fx_ChargeGround($iX, $iY, $iColor)
+        Case $TCS_GFX_CLOUD
+            Fx_Cloud($iX, $iY, $iColor)
+        Case $TCS_GFX_BOMB_PARTS
+            Fx_BombParts($iX, $iY, $iColor)
+        Case $TCS_GFX_FURN_COLOR
+            Fx_ChangeFurnColor($iX, $iY, $iColor)
+        Case $TCS_GFX_HIGHLIGHT_SEAT
+            Fx_HighlightSeat($iX, $iY, $iColor)
+        Case $TCS_GFX_STREET_SNOW
+            Fx_StreetSnow($iX, $iY, $iColor)
+        Case $TCS_GFX_GRADE
+            Fx_Grade($iX, $iY)
+        Case $TCS_GFX_XP
+            Fx_Xp($iX, $iY)
+        Case $TCS_GFX_WORD_EVENT
+            Fx_WordEvent($iX, $iY, $iColor)
+        Case $TCS_GFX_WORD
+            Fx_Word($iX, $iY, $iColor)
+        Case $TCS_GFX_SYMBOLS
+            Fx_Symbols($iX, $iY, $iColor)
+        Case $TCS_GFX_WORDS
+            Fx_Words($iX, $iY, $iColor)
+        Case $TCS_GFX_ATTENTION
+            Fx_Attention($iX, $iY, ($iParam <> 0), $iColor)
+        Case $TCS_GFX_WATER_SHINE
+            Fx_WaterShine($iX, $iY, $iColor)
+        Case $TCS_GFX_DIVINE_DOOR
+            Fx_DivineDoor($iX, $iY, $iColor)
+        Case $TCS_GFX_SACRED_HALO
+            Fx_SacredHalo($iX, $iY, $iColor)
+        Case $TCS_GFX_NOTES
+            Fx_Notes($iX, $iY, $iColor)
+        Case $TCS_GFX_DONE
+            Fx_Done($iX, $iY, $iColor)
+        Case $TCS_GFX_ORB
+            Fx_Orb($iX, $iY)
+        Case $TCS_GFX_SAND
+            Fx_Sand($iX, $iY, $iColor)
+        Case $TCS_GFX_BUBBLES
+            Fx_Bubbles($iX, $iY, $iColor)
+        Case $TCS_GFX_ROW
+            Fx_Row($iX, $iY, $iColor)
+        Case $TCS_GFX_MULTI_HITS
+            Fx_MultiHits($iX, $iY, $iColor)
+        Case $TCS_GFX_BLINK_MC
+            Fx_BlinkMC($iX, $iY, $iColor)
+        Case $TCS_GFX_TEINT
+            Fx_Teint($iX, $iY, $iColor)
+        Case $TCS_GFX_BLINK
+            Fx_Blink($iX, $iY, $iColor)
+        Case $TCS_GFX_RAIN_DOTS
+            Fx_RainDots($iX, $iY, $iColor)
+        Case $TCS_GFX_MOVE_FEEDBACK
+            Fx_MoveFeedBack($iX, $iY, $iColor)
+        Case $TCS_GFX_SMOKE_NOVA
+            Fx_SmokeNova($iX, $iY, $iColor)
+        Case $TCS_GFX_DOTS_EXPLOSION
+            Fx_DotsExplosion($iX, $iY, $iColor)
+        Case $TCS_GFX_SMALL_EXPLOSION
+            Fx_SmallExplosion($iX, $iY, $iColor)
+        Case $TCS_GFX_PSY_ATTACK
+            Fx_PsyAttack($iX, $iY, $iColor)
+        Case $TCS_GFX_PSY_TEACHER
+            Fx_PsyAttackTeacher($iX, $iY, $iColor)
+        Case $TCS_GFX_PAPERS
+            Fx_Papers($iX, $iY, $iColor)
+        Case $TCS_GFX_ITEM_RAIN
+            Fx_ItemRain($iX, $iY, $iColor)
+        Case $TCS_GFX_PALM_LIGHT
+            Fx_PalmLight($iX, $iY, $iColor)
+        Case $TCS_GFX_CHARGE_BALL
+            Fx_ChargeBall($iX, $iY, $iColor)
+        Case $TCS_GFX_SLICES
+            Fx_Slices($iX, $iY, $iColor)
+        Case $TCS_GFX_BOMB
+            Fx_Bomb($iX, $iY)
+        Case $TCS_GFX_AIRWAVE_VERT
+            Fx_AirWaveVertical($iX, $iY, $iColor)
+        Case $TCS_GFX_SMOKE_BOMB
+            Fx_SmokeBomb($iX, $iY, $iColor)
+        Case $TCS_GFX_SMOKE
+            Fx_Smoke($iX, $iY, $iColor)
+        Case $TCS_GFX_GROUND_SMOKE
+            Fx_GroundSmoke($iX, $iY, $iColor)
+        Case $TCS_GFX_NOVA
+            Fx_Nova($iX, $iY, $iColor)
+        Case $TCS_GFX_HIT
+            Fx_Hit($iX, $iY, $iColor)
+        Case $TCS_GFX_DUST_CEIL
+            Fx_DustCeil($iX, $iY, $iColor)
+        Case $TCS_GFX_HELLO
+            Fx_Hello($iX, $iY, Gfx_HelloLang(), $iColor)
+        Case $TCS_GFX_PLASMA
+            Fx_PlasmaLightning($iX, $iY, $iColor)
+        Case Else
+            Return False
+    EndSwitch
+
+    Return True
+EndFunc
+
+; « Bonjour » est un effet de TEXTE : il porte sa propre langue, pas une clé i18n
+; (le mot est dessiné par le moteur, pas par le rendu de texte du jeu). On la
+; dérive donc de la locale courante, avec le défaut du moteur en repli.
+Func Gfx_HelloLang()
+    Switch StringLower(L10n_Locale())
+        Case "fr"
+            Return $CFG_HELLO_LANG_FR
+        Case "es"
+            Return $CFG_HELLO_LANG_ES
+        Case "en"
+            Return $CFG_HELLO_LANG_EN
+    EndSwitch
+
+    Return $CFG_HELLO_LANG_DEFAULT
+EndFunc
