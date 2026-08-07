@@ -500,6 +500,12 @@ EndFunc
 ; pour cry ou notes, les pieds pour objectShine et papers, l'arête du meuble pour
 ; changeFurnColor...) sont DANS les émetteurs : le point passé ici est celui que
 ; le site d'appel du SWF leur donnait, rien de plus.
+;
+; La couleur est le 3e paramètre de la GRANDE MAJORITÉ des émetteurs, mais pas
+; de tous : six d'entre eux (notes, multiHits, blinkMC, blink, papers, slices)
+; portent d'abord un COMPTE, hérité de leur signature Haxe. Ceux-là reçoivent
+; leur compte par défaut explicitement, sans quoi ils prenaient le -1 de la
+; couleur pour un nombre de particules et ne semaient rien du tout.
 Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
     Switch $sName
         Case $TCS_GFX_EXPLOSION
@@ -571,7 +577,7 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_SACRED_HALO
             Fx_SacredHalo($iX, $iY, $iColor)
         Case $TCS_GFX_NOTES
-            Fx_Notes($iX, $iY, $iColor)
+            Fx_Notes($iX, $iY, $CFG_NOTES_COUNT, $CFG_NOTES_SPEED, $iColor)
         Case $TCS_GFX_DONE
             Fx_Done($iX, $iY, $iColor)
         Case $TCS_GFX_ORB
@@ -583,13 +589,13 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_ROW
             Fx_Row($iX, $iY, $iColor)
         Case $TCS_GFX_MULTI_HITS
-            Fx_MultiHits($iX, $iY, $iColor)
+            Fx_MultiHits($iX, $iY, $CFG_MULTIHITS_COUNT, $iColor)
         Case $TCS_GFX_BLINK_MC
-            Fx_BlinkMC($iX, $iY, $iColor)
+            Fx_BlinkMC($iX, $iY, $CFG_BLINKMC_COUNT, $iColor)
         Case $TCS_GFX_TEINT
             Fx_Teint($iX, $iY, $iColor)
         Case $TCS_GFX_BLINK
-            Fx_Blink($iX, $iY, $iColor)
+            Fx_Blink($iX, $iY, $CFG_BLINK_COUNT, $iColor)
         Case $TCS_GFX_RAIN_DOTS
             Fx_RainDots($iX, $iY, $iColor)
         Case $TCS_GFX_MOVE_FEEDBACK
@@ -605,7 +611,7 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_PSY_TEACHER
             Fx_PsyAttackTeacher($iX, $iY, $iColor)
         Case $TCS_GFX_PAPERS
-            Fx_Papers($iX, $iY, $iColor)
+            Fx_Papers($iX, $iY) ; pas de parametre de couleur : il n'en lit pas
         Case $TCS_GFX_ITEM_RAIN
             Fx_ItemRain($iX, $iY, $iColor)
         Case $TCS_GFX_PALM_LIGHT
@@ -613,7 +619,7 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_CHARGE_BALL
             Fx_ChargeBall($iX, $iY, $iColor)
         Case $TCS_GFX_SLICES
-            Fx_Slices($iX, $iY, $iColor)
+            Fx_Slices($iX, $iY, $CFG_SLICES_COUNT, $iColor)
         Case $TCS_GFX_BOMB
             Fx_Bomb($iX, $iY)
         Case $TCS_GFX_AIRWAVE_VERT

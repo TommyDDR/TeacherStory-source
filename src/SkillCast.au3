@@ -148,6 +148,14 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
         $bFlipX = SkillCast_ShouldFlipTowardStudent($iTargetStudent)
     EndIf
 
+    ; Mise en scene dediee au skill (epic « animations des attaques de James ») :
+    ; un skill qui a la sienne construit ses propres steps ; ajouter un Case ici
+    ; par attaque mise en scene.
+    Switch Int($iSkillId)
+        Case $TEACH_SKILL_ID
+            Return TeachAttack_BuildCutscene($bFlipX)
+    EndSwitch
+
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
     Local $sSayLine = ""
@@ -231,6 +239,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; glisse et de la rassise de l'eleve avant de repartir au tableau (le HUD
     ; reste verrouille pendant toute la sequence).
     If MoveTableAnim_IsActive() Then Return False
+    ; Attaque « Enseigner » (US #785) : James tient sa pose doigt pointe tant que
+    ; les eleves de la table n'ont pas tous joue leur reaction.
+    If TeachAttack_IsReactionActive() Then Return False
     Return True
 EndFunc
 
@@ -241,6 +252,9 @@ Func SkillCast_OnEnd()
 EndFunc
 
 Func SkillCast_Reset()
+    ; Cinematique soldee en cours de route : la reaction des eleves ne doit pas
+    ; leur laisser d'expression figee (US #785).
+    TeachAttack_ResetReaction()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

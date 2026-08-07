@@ -4422,8 +4422,10 @@ Global Const $CFG_CROSSFADE_DEMO_GAP = 400      ; gapDuration
 ;  boites portent c et leur GlowFilter porte c : variante $PAL_VAR_SURPRISE. Le flash, lui,
 ;  ne lit que son halo (la frame d'atlas porte ses pixels) : variante $PAL_VAR_STANDARD.
 ; -------------------------------------------------------------------------------------
-Global Const $CFG_PALMLIGHT_OFFSET_X    = 16   ; pt.x += 16
-Global Const $CFG_PALMLIGHT_OFFSET_Y    = -5   ; pt.y += -8+3
+; ECART ASSUME au source (16 / -8+3) : recale sur la main tendue du sprite de
+; James, dont la frame n'a pas les proportions du professeur d'origine (US #785).
+Global Const $CFG_PALMLIGHT_OFFSET_X    = 15   ; pt.x += 16
+Global Const $CFG_PALMLIGHT_OFFSET_Y    = 6    ; pt.y += -8+3
 Global Const $CFG_PALMLIGHT_FLASH_SCALE_MIN = 1.6 ; scaleX = scaleY = rnd(1.6,2)
 Global Const $CFG_PALMLIGHT_FLASH_SCALE_MAX = 2
 Global Const $CFG_PALMLIGHT_FLASH_DS    = -0.15 ; ISOTROPE
@@ -4548,7 +4550,9 @@ Global Const $CFG_CHARGEBALL_DEMO_SCALE  = 1     ; ?scale=1.0
 Global Const $CFG_SLICES_COUNT       = 6     ; n : aucun defaut cote Haxe, valeur de demo
 Global Const $CFG_SLICES_SPREAD_X    = 2     ; rnd(0,2,true)
 Global Const $CFG_SLICES_SPREAD_Y    = 4     ; rnd(0,4,true)
-Global Const $CFG_SLICES_OFFSET_Y    = 3     ; ... + 3
+; ECART ASSUME au source (+3) : descend les entailles sur la tete de l'eleve du
+; jeu, dont le composite est plus haut que l'iso d'origine (US #785).
+Global Const $CFG_SLICES_OFFSET_Y    = 8     ; ... + 3
 Global Const $CFG_SLICES_ALPHA_MIN   = 0.7   ; p.alpha = rnd(0.7,1)
 Global Const $CFG_SLICES_ALPHA_MAX   = 1
 Global Const $CFG_SLICES_DS          = -0.04 ; ISOTROPE

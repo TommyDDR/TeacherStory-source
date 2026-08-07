@@ -94,6 +94,8 @@ Func Student_ResetForNewCourse()
     ; File d'attaque sequencee (#609) : les entrees residuelles visent l'ancienne
     ; classe -> on les jette (sans appliquer) au demarrage d'un nouveau cours.
     Skills_ClearPendingSequencedAttacks()
+    ; Idem pour la reaction a « Enseigner » (US #785), purement visuelle.
+    TeachAttack_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

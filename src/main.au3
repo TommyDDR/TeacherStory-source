@@ -207,6 +207,11 @@ Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
 Global Const $STUDENT_SELECTABLE_GLOW_RING_COUNT = 5
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
+; Point d'ancrage de la tete de James DANS sa frame (26x37), consomme par
+; Teacher_GetHeadAnchorScreenPoint / _WorldPoint : popups, +/-HP flottants et
+; effets de particules qui parlent de « tete ».
+Global Const $JAMES_HEAD_ANCHOR_OFFSET_X = 13
+Global Const $JAMES_HEAD_ANCHOR_OFFSET_Y = 12
 Global Const $JAMES_PILL_FRAME_HOLD_MS = 1000
 Global Const $JAMES_PILL_ANIM_FRAME_MS = 120
 Global Const $JAMES_PILL_START_OFFSET_X = 16
@@ -584,6 +589,17 @@ Global Enum _
 ; et non dans son module, qui est inclus APRES SkillsLogic.au3 (lequel y fait
 ; reference pour valider la cible et choisir le message d'erreur).
 Global Const $MOVE_TABLE_SKILL_ID = 63
+
+; Skill « Enseigner » (US #785, cf. TeachAttackAnim.au3) : declare ici et non
+; dans son module, qui est inclus APRES SkillCast.au3 (lequel y fait reference
+; pour aiguiller vers la cinematique d'attaque dediee).
+Global Const $TEACH_SKILL_ID = 0
+
+; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
+; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
+; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
+; doit poser ce meme temps entre ses Fx et son application de degats.
+Global Const $ATTACK_FX_TO_LOSS_MS = 500
 
 Global $SCHOOL_PATH_NODE_BACKBOARD = 0
 Global $SCHOOL_PATH_NODE_DESKTOP = 0
@@ -1843,6 +1859,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
 #include "Gfx.au3"
+; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
+#include "TeachAttackAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5008,6 +5026,7 @@ Func Game_Update()
         StudentWalk_Update()
         ExclusionCutscene_Update()
         MoveTableAnim_Update()
+        TeachAttack_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

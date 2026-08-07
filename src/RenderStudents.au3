@@ -833,13 +833,17 @@ EndFunc
 
 ; Dessin direct du groupe (sequence historique), utilise pour remplir le
 ; composite et comme repli si la creation du bitmap echoue.
-Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1)
+; $iStudentOffsetY : decalage vertical (px ecran) applique au SEUL corps de
+; l'eleve, chaise/plateau/sac restant en place -- c'est le hop de la reaction a
+; « Enseigner » (US #785). Laisse a 0 par le remplissage du composite : le
+; decalage ne doit jamais y etre cuit.
+Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1, $iStudentOffsetY = 0)
     Local $iX = Scene_GetTableWorldX($iTableIndex)
     Local $iY = Scene_GetTableWorldY($iTableIndex)
     Local $iScrX = 0, $iScrY = 0
     If $iStudentIndex >= 0 Then
         $iScrX = Render_WorldToScreenX($g_aStudents[$iStudentIndex][$STUDENT_WORLD_X])
-        $iScrY = Render_WorldToScreenY($g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y])
+        $iScrY = Render_WorldToScreenY($g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y]) + $iStudentOffsetY
     EndIf
 
     ; Deplacement de table (« Déménageur », US #775) : la chaise disparait le
@@ -1017,6 +1021,15 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
     ; figer un composite sans chaise qui resservirait apres l'animation.
     If MoveTableAnim_IsMovingTable($iTableIndex) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
+        Return
+    EndIf
+
+    ; Reaction a « Enseigner » (US #785) : l'eleve assis est cuit dans le
+    ; composite de sa table, on la sort donc du cache le temps de son hop (une
+    ; seule table a la fois, la sequence etant jouee eleve par eleve).
+    If TeachAttack_IsHoppingTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                TeachAttack_GetTableHopOffsetY($iTableIndex))
         Return
     EndIf
 

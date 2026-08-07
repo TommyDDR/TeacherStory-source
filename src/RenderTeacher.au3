@@ -158,8 +158,18 @@ Func Teacher_GetHeadAnchorScreenPoint(ByRef $iX, ByRef $iY)
     Local $iDstY = 0
     Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
 
-    $iX = $iDstX + Render_ScaledOffset(13)
-    $iY = $iDstY + Render_ScaledOffset(12)
+    $iX = $iDstX + Render_ScaledOffset($JAMES_HEAD_ANCHOR_OFFSET_X)
+    $iY = $iDstY + Render_ScaledOffset($JAMES_HEAD_ANCHOR_OFFSET_Y)
+    Return True
+EndFunc
+
+; Le meme ancrage, en coordonnees MONDE : c'est ce qu'attendent les emetteurs de
+; la couche de particules (Gfx_PlayAtWorld), qui travaillent a la resolution du
+; monde. Transposition directe de Teacher_ComputeSpriteOrigin, dont le placement
+; vertical est un -$JAMES_FRAME_HEIGHT + 4 exact avant mise a l'echelle.
+Func Teacher_GetHeadAnchorWorldPoint(ByRef $iX, ByRef $iY)
+    $iX = Int($g_tScene[$SCENE_PROF_X]) - Int($JAMES_FRAME_WIDTH / 2) + $JAMES_HEAD_ANCHOR_OFFSET_X
+    $iY = Int($g_tScene[$SCENE_PROF_Y]) - $JAMES_FRAME_HEIGHT + 4 + $JAMES_HEAD_ANCHOR_OFFSET_Y
     Return True
 EndFunc
 
