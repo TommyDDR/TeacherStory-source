@@ -399,7 +399,6 @@ Func StudentAttacks_HasPendingAnimations()
     ; n'a pas fini de "jouer" son action tant que ces animations tournent.
     If UBound($g_aStudentGradeFloats) > 0 Then Return True
     If UBound($g_aXpGainVfxEvents) > 0 Then Return True
-    If UBound($g_aXpGainVfxTraits) > 0 Then Return True
     Return False
 EndFunc
 

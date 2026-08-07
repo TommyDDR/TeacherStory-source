@@ -227,7 +227,6 @@ Func SkillCast_ArePostAnimationsDone()
     If UBound($g_aPendingSequencedAttacks) > 0 Then Return False
     If UBound($g_aStudentGradeFloats) > 0 Then Return False
     If UBound($g_aXpGainVfxEvents) > 0 Then Return False
-    If UBound($g_aXpGainVfxTraits) > 0 Then Return False
     ; Particules en vol vers James + anneau d'arrivee : James ne repart qu'une
     ; fois l'XP entierement recue.
     If UBound($g_aXpGainVfxSparks) > 0 Then Return False

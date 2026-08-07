@@ -635,24 +635,16 @@ Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Row 0 = 1er rang : +2, Row 1 = 2eme : +1, Row 2 = 3eme : +0.
 Global Const $g_aGradeBonusByRow[3] = [2, 1, 0]
 
-; Animation de gain d'XP a la defaite d'un eleve (issue #682) : des traits
-; convergent vers l'eleve, forment une masse organique, explosent, puis 40
-; etincelles rejoignent la tete de James ou elles forment un anneau qui
-; declenche le texte "+1 XP" (Teacher_AnimateXpGain). Toutes les tailles sont
-; en px MONDE (mises a l'echelle via $WORLD_RENDER_SCALE au rendu).
-Global Const $XP_GAIN_VFX_TRAIT_COUNT = 30
-Global Const $XP_GAIN_VFX_SPAWN_RADIUS_MIN = 20      ; rayon de spawn des traits, px monde
-Global Const $XP_GAIN_VFX_SPAWN_RADIUS_MAX = 100      ; px monde
-Global Const $XP_GAIN_VFX_CONVERGE_MS = 1000         ; duree de convergence vers le centre
-Global Const $XP_GAIN_VFX_MASS_HOLD_MS = 100         ; tenue de la masse organique avant l'explosion
-Global Const $XP_GAIN_VFX_EXPLODE_RADIUS_MIN = 50    ; px monde
-Global Const $XP_GAIN_VFX_EXPLODE_RADIUS_MAX = 150   ; px monde
-Global Const $XP_GAIN_VFX_EXPLODE_MS_MIN = 1000
-Global Const $XP_GAIN_VFX_EXPLODE_MS_MAX = 2000
-Global Const $XP_GAIN_VFX_TRAIT_LEN_MIN = 1          ; px monde
-Global Const $XP_GAIN_VFX_TRAIT_LEN_MAX = 3          ; px monde
-Global Const $XP_GAIN_VFX_TRAIT_WIDTH = 1            ; px monde
-Global Const $XP_GAIN_VFX_TRAIT_GLOW = 1             ; px monde, halo de part et d'autre du trait
+; Animation de gain d'XP a la defaite d'un eleve (issue #682) : une explosion du
+; moteur de particules libgfx eclate sur l'eleve (US #794), puis 40 etincelles
+; rejoignent la tete de James ou elles forment un anneau qui declenche le texte
+; "+1 XP" (Teacher_AnimateXpGain). Toutes les tailles sont en px MONDE (mises a
+; l'echelle via $WORLD_RENDER_SCALE au rendu).
+; Delai entre l'explosion et le depart des etincelles : c'est l'ancienne cadence
+; (convergence 1000 ms + tenue de la masse 100 ms) de l'effet remplace, gardee
+; telle quelle pour ne rien changer au rythme de la chaine.
+Global Const $XP_GAIN_VFX_SPARK_START_MS = 1100
+Global Const $XP_GAIN_VFX_EXPLOSION_OFFSET_Y = 6     ; px monde sous l'ancre tete de l'eleve
 Global Const $XP_GAIN_VFX_SPARK_COUNT = 40
 Global Const $XP_GAIN_VFX_SPARK_JITTER_RADIUS = 5    ; px monde, autour tete eleve/James
 Global Const $XP_GAIN_VFX_SPARK_SPAWN_SPREAD_MS = 1000 ; apparition etalee sur cette fenetre
@@ -663,10 +655,6 @@ Global Const $XP_GAIN_VFX_SPARK_GLOW = 2             ; px monde
 Global Const $XP_GAIN_VFX_RING_MS = 100
 Global Const $XP_GAIN_VFX_RING_MIN_DIAMETER = 1      ; px monde
 Global Const $XP_GAIN_VFX_RING_MAX_DIAMETER = 10     ; px monde
-Global Const $XP_GAIN_VFX_MASS_LUMP_COUNT = 6
-Global Const $XP_GAIN_VFX_MASS_LUMP_OFFSET = 6       ; px monde, dispersion des lumps autour du centre
-Global Const $XP_GAIN_VFX_MASS_LUMP_RADIUS_MIN = 4   ; px monde
-Global Const $XP_GAIN_VFX_MASS_LUMP_RADIUS_MAX = 8   ; px monde
 Global $tempMoveX = 0
 Global $tempMoveY = 0
 
@@ -1394,10 +1382,6 @@ Global $g_aShockwaves[0][4]
 ; Evenements : [0]=id [1]=eleve [2]=ms ecoules [3]=delta XP [4]=etincelles lancees (bool)
 ; [5]=nb etincelles arrivees.
 Global $g_aXpGainVfxEvents[0][6]
-; Traits convergents/explosifs : [0]=eleve [1]=ms ecoules [2]=angle (rad)
-; [3]=longueur px monde [4]=rayon d'explosion px monde [5]=duree d'explosion ms
-; [6]=rayon de spawn px monde.
-Global $g_aXpGainVfxTraits[0][7]
 ; Etincelles eleve -> James : [0]=startX ecran [1]=startY ecran [2]=endX ecran
 ; [3]=endY ecran [4]=delai d'apparition restant ms [5]=ms de vol ecoules [6]=id evenement.
 Global $g_aXpGainVfxSparks[0][7]
@@ -5074,7 +5058,7 @@ Func Game_Update()
                 ; son propre MissionEnd_Trigger(GAMEOVER), les fins victorieuses
                 ; repassent par la cinematique de sortie de classe une fois James
                 ; libre.
-            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 And UBound($g_aStudentGradeFloats) = 0 And UBound($g_aXpGainVfxEvents) = 0 And UBound($g_aXpGainVfxTraits) = 0 Then
+            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 And UBound($g_aStudentGradeFloats) = 0 And UBound($g_aXpGainVfxEvents) = 0 Then
                 ; Fin victorieuse : cinematique de sortie de classe d'abord
                 ; (issue #638) ; sinon (game over...) bilan direct comme avant.
                 If Not School_TryStartCourseEndCutscene($g_iMissionPendingEndCause) Then
