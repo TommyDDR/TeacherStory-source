@@ -640,9 +640,14 @@ Func Student_ClearExpression($iIndex)
 EndFunc
 
 ; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
+; L'etat KO passe avant tout le reste (« insensible a tout ») : meme une
+; expression posee par une animation ne rouvre pas les yeux d'un eleve KO.
 Func Student_GetCurrentEyesId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return 0
+    EndIf
+    If StudentAttacks_StudentHasEtat($iIndex, $STUDENT_ETAT_ID_KO) Then
+        Return $STUDENT_EYES_KO
     EndIf
     If $iIndex < UBound($g_aStudentExprEyes) And Int($g_aStudentExprEyes[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprEyes[$iIndex])

@@ -189,6 +189,12 @@ Global Const $STUDENT_MOUTH_IDLE_LAST = 19
 Global Const $STUDENT_EYES_ETONNE = 10
 ; Regard neutre (3e colonne) : pose par « Concentration » le temps de l'effet.
 Global Const $STUDENT_EYES_NEUTRE = 2
+; Yeux de l'eleve KO (12e colonne) : poses tant qu'il porte l'etat KO, et
+; prioritaires sur toute surcharge d'expression (cf. Student_GetCurrentEyesId).
+Global Const $STUDENT_EYES_KO = 11
+; Etat « KO » de la table `etats` : declare ici (et non dans un module) parce
+; qu'il est lu par le rendu comme par la logique d'attaques.
+Global Const $STUDENT_ETAT_ID_KO = 6
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de

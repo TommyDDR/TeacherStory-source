@@ -30,8 +30,8 @@
 ;--- Etats -------------------------------------------------------------------
 
 ; Etats (table `etats`) qui empechent l'eleve vise de ramasser l'objet.
+; Le KO est declare dans main.au3 ($STUDENT_ETAT_ID_KO) : il sert aussi au rendu.
 Global Const $CLASS_OBJECT_STATE_ID_ASLEEP = 0   ; Endormi
-Global Const $CLASS_OBJECT_STATE_ID_KO = 6       ; KO
 
 Global Enum _
         $CLASS_OBJECT_STATE_NONE = 0, _
@@ -393,7 +393,7 @@ Func ClassroomObject_OnTurnAdvance($iTurnCount)
     If Not State_IsStudentActive($iStudent) Then Return
     If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return
     ; Assomme ou endormi : il ne se baisse pas pour ramasser.
-    If StudentAttacks_StudentHasEtat($iStudent, $CLASS_OBJECT_STATE_ID_KO) Then Return
+    If StudentAttacks_StudentHasEtat($iStudent, $STUDENT_ETAT_ID_KO) Then Return
     If StudentAttacks_StudentHasEtat($iStudent, $CLASS_OBJECT_STATE_ID_ASLEEP) Then Return
 
     ; L'eleve doit toujours occuper la place visee : un deplacement (echange,
