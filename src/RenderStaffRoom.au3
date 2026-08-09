@@ -1437,10 +1437,7 @@ Global Const $STAFF_ROOM_EDDY_FRAME_W = 28
 Global Const $STAFF_ROOM_EDDY_FRAME_H = 26
 Global Const $STAFF_ROOM_EDDY_OFFSET_X = 125
 Global Const $STAFF_ROOM_EDDY_OFFSET_Y = 46
-; Offsets de l'ombre generique d'Eddy (issue #690), relatifs au bas-centre de son
-; sprite.
-Global Const $STAFF_ROOM_EDDY_OMBRE_OFFSET_X = 0
-Global Const $STAFF_ROOM_EDDY_OMBRE_OFFSET_Y = 0
+; Eddy n'a pas d'ombre au sol (issue #814) : il est assis derriere son bureau.
 ; Bouche animee (feuille de 4 frames de 6x3), offset relatif au coin haut-gauche.
 Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_W = 6
 Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_H = 3
@@ -1657,11 +1654,6 @@ Func Render_DrawStaffRoomEddy($hGraphics)
 
     Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X
     Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y
-
-    ; Ombre au sol (issue #690), sous le sprite d'Eddy.
-    Render_DrawCharacterShadow($hGraphics, _
-            Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EDDY) / 2) + $STAFF_ROOM_EDDY_OMBRE_OFFSET_X), _
-            Render_WorldToScreenY($iWorldY + Render_GetAssetHeight($ASSET_EDDY) + $STAFF_ROOM_EDDY_OMBRE_OFFSET_Y))
 
     If $g_iStaffRoomHoverKind = $SR_HIT_EDDY Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_EDDY), $ASSET_EDDY, $iWorldX, $iWorldY, 1.0)

@@ -378,10 +378,16 @@ Func Render_DrawTeacher()
     $fAlpha = $fAlpha * TeacherCutscene_GetCharAlpha()
     ; Ombre au sol (issue #690) : dessinee en premier pour rester sous James et
     ; sous le sprite "derriere". Suit le fondu du personnage, statique au sol
-    ; (n'accompagne pas les sauts/tremblements du sprite).
-    Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
-            $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
-            $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)
+    ; (n'accompagne pas les sauts/tremblements du sprite). Pas d'ombre pendant la
+    ; correction des copies (issue #814) : James est assis a une table, l'ombre au
+    ; sol sous ses pieds n'a pas de sens. Le test sur l'anim courante couvre les
+    ; 3 phases de la cinematique (intro / boucle / outro) et l'ombre revient des
+    ; qu'il repart vers la sortie.
+    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_CORRECT Then
+        Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
+                $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
+                $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)
+    EndIf
     ; Sprite rendu DERRIERE James (cape super-pij, etc.) pose par une cinematique.
     Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha)
     Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
