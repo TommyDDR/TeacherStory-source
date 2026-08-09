@@ -617,6 +617,10 @@ EndFunc
 ; est retournee sur l'axe X de la frame comme celle du chapeau et de la bouche.
 Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $bFlipX, $fAlpha = 1.0)
     Local $iWindFrame = OrderRecall_GetWindFrame()
+    ; « Punition generale » (US #806) pose la meme bande sur sa pose de tir : les
+    ; deux mises en scene ne peuvent pas tourner en meme temps, la seconde ne
+    ; repond donc que si la premiere est eteinte.
+    If $iWindFrame < 0 Then $iWindFrame = GeneralPunishment_GetWindFrame()
     If $iWindFrame < 0 Then Return
 
     Local $iAsset = ($bFlipX ? $ASSET_JAMES_VESTE_VENT_FLIP : $ASSET_JAMES_VESTE_VENT)

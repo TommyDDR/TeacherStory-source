@@ -115,6 +115,8 @@ Func Student_ResetForNewCourse()
     OrderRecall_ResetForNewCourse()
     ; Idem pour la reaction d'« Interroger » (US #804).
     QuestionAttack_ResetForNewCourse()
+    ; Idem pour celle de « Punition generale » (US #806).
+    GeneralPunishment_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

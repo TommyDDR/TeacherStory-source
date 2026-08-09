@@ -1061,6 +1061,15 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
+    ; Reaction a « Punition generale » (US #806) : meme echappatoire, hop vertical,
+    ; mais toute la classe y passe -- les eleves partent en decale et plusieurs
+    ; tables sont donc hors cache en meme temps.
+    If GeneralPunishment_IsHoppingTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                GeneralPunishment_GetTableHopOffsetY($iTableIndex))
+        Return
+    EndIf
+
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)

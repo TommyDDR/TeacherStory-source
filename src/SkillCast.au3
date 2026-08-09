@@ -169,6 +169,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If QuestionAttack_IsSkill($iSkillId) Then
         Return QuestionAttack_BuildCutscene($bFlipX)
     EndIf
+    ; « Punition generale », son id unique (US #806). Il vise toute la classe : sans
+    ; eleve cible, $bFlipX vaut 0 et James reste face aux tables.
+    If GeneralPunishment_IsSkill($iSkillId) Then
+        Return GeneralPunishment_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -263,6 +268,8 @@ Func SkillCast_ArePostAnimationsDone()
     If OrderRecall_IsActive() Then Return False
     ; « Interroger » (US #804) : le hop et la reponse de l'eleve interpelle.
     If QuestionAttack_IsActive() Then Return False
+    ; « Punition generale » (US #806) : la vague de hops, puis la classe qui ecrit.
+    If GeneralPunishment_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -287,6 +294,10 @@ Func SkillCast_Reset()
     ; « Interroger » (US #804) : l'eleve ne doit pas rester en l'air ni garder la
     ; bouche figee en pleine parole.
     QuestionAttack_Reset()
+    ; « Punition generale » (US #806) : meme regle pour la veste au vent, et la
+    ; classe ne doit pas rester figee en pose d'ecriture.
+    GeneralPunishment_ResetTeacher()
+    GeneralPunishment_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

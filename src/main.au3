@@ -640,6 +640,11 @@ Global $g_aOrderRecallSkillIds[3] = [8, 20, 21]
 ; trois ids sont les trois niveaux du skill, tous a cible unique.
 Global $g_aQuestionAttackSkillIds[3] = [9, 14, 15]
 
+; Skill « Punition generale » (US #806, cf. GeneralPunishmentAnim.au3) : declare
+; ici pour la meme raison que ci-dessus, son module etant inclus APRES
+; SkillCast.au3. Un seul id, qui vise TOUTE la classe (target_type 'all_students').
+Global $g_aGeneralPunishmentSkillIds[1] = [25]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -1918,6 +1923,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ShoutAttackAnim.au3"
 #include "OrderRecallAnim.au3"
 #include "QuestionAttackAnim.au3"
+#include "GeneralPunishmentAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5092,6 +5098,7 @@ Func Game_Update()
         Concentration_Update()
         OrderRecall_Update()
         QuestionAttack_Update()
+        GeneralPunishment_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()
