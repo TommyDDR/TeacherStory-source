@@ -1360,7 +1360,8 @@ EndFunc
 Func Hud_AreInteractionsLocked()
     Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
             ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsActive() Or _
-            $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Or Skills_IsAwaitingNextTurnHand())
+            $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Or Skills_IsAwaitingNextTurnHand() Or _
+            $g_iScenePendingTurnDelta > 0)
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)

@@ -113,6 +113,8 @@ Func Student_ResetForNewCourse()
     ; File d'attaque sequencee (#609) : les entrees residuelles visent l'ancienne
     ; classe -> on les jette (sans appliquer) au demarrage d'un nouveau cours.
     Skills_ClearPendingSequencedAttacks()
+    ; Idem pour un changement de tour reste en attente derriere elle (issue #810).
+    Scene_ClearPendingTurnAdvance()
     ; Idem pour la reaction a « Enseigner » (US #785), purement visuelle.
     TeachAttack_ResetForNewCourse()
     ; Idem pour celle de « Concentration » (US #796).
@@ -408,6 +410,13 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
     LateStudent_OnStudentDefeated()
     ; Idem pour un absent aux toilettes (US #735).
     RaiseHand_OnStudentDefeated()
+
+    ; Dernier eleve battu (issue #810) : le cours se termine des la defaite, sans
+    ; attendre un changement de tour qui n'arrivera peut-etre pas (action gratuite
+    ; du chouchou) ou qui arriverait trop tard (cible differee d'une attaque
+    ; sequencee). Place apres les deux entrees ci-dessus : un retardataire ou un
+    ; absent qui revient repousse la victoire.
+    Scene_CheckEndOfCourseAfterDefeat()
 EndFunc
 
 ; A la defaite, la note de l'eleve augmente selon son rang dans la classe.

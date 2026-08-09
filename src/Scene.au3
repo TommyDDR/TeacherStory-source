@@ -1605,7 +1605,25 @@ Func Scene_HandleClassDecorClick($iMouseX, $iMouseY)
     Return False
 EndFunc
 
-Func Scene_AdjustTurnElapsed($iDelta)
+; Changement de tour differe (issue #810) : tant que l'action de James n'est pas
+; entierement resolue (file d'attaques sequencees, icones de perte, notes
+; flottantes, gain d'XP), on ne change pas de tour et on ne verifie pas la fin de
+; cours. Le dernier eleve peut tomber plusieurs centaines de ms apres le clic :
+; verifier tout de suite le voyait encore debout, le tour avancait, ses effets
+; (etats, DoT, eleve en retard) et la riposte des eleves etaient joues, et la
+; victoire n'etait detectee qu'au changement de tour suivant.
+; Le tour en attente est solde par Scene_UpdatePendingTurnAdvance, appele par
+; Game_Update AVANT le dispatch de la riposte des eleves : l'ordre est donc
+; « skill resolu -> verification de fin de cours -> riposte -> changement de tour ».
+; $bForceNow : le report est saute (fermeture du jeu / sauvegarde, ou tour deja
+; en attente qu'on solde), sinon le delta serait re-empile en boucle.
+Func Scene_AdjustTurnElapsed($iDelta, $bForceNow = False)
+    If Not $bForceNow And $iDelta > 0 And Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() _
+            And StudentAttacks_HasPendingAnimations() Then
+        $g_iScenePendingTurnDelta += $iDelta
+        Return
+    EndIf
+
     If $iDelta > 0 And Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() Then
         Local $iCause = Mission_ResolveEndOfCourse($iDelta)
         If $iCause <> $MISSION_END_CAUSE_NONE Then
@@ -1659,6 +1677,61 @@ Func Scene_AdjustTurnElapsed($iDelta)
         EndIf
         Hud_ResetTurnItemUsage()
         Hud_ClearSelection()
+    EndIf
+EndFunc
+
+; Solde le changement de tour mis en attente par Scene_AdjustTurnElapsed (issue
+; #810), une fois toutes les animations de degats retombees : la verification de
+; fin de cours se fait alors sur l'etat final de la classe.
+; $bForce : fermeture du jeu / sauvegarde, le tour en attente est applique tout
+; de suite sans attendre les animations (le flush des degats l'a precede).
+Func Scene_UpdatePendingTurnAdvance($bForce = False)
+    If $g_iScenePendingTurnDelta <= 0 Then
+        Return
+    EndIf
+
+    ; Cours deja fini (bilan ouvert, cause posee par un autre chemin) ou classe
+    ; quittee : le tour en attente n'a plus lieu d'etre.
+    If Not Scene_IsSchool() Or MissionEnd_IsActive() Or $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
+        $g_iScenePendingTurnDelta = 0
+        Return
+    EndIf
+
+    If Not $bForce And StudentAttacks_HasPendingAnimations() Then
+        Return
+    EndIf
+
+    Local $iDelta = $g_iScenePendingTurnDelta
+    $g_iScenePendingTurnDelta = 0
+    Scene_AdjustTurnElapsed($iDelta, True)
+EndFunc
+
+; Purge sans appliquer : le tour en attente vise le cours qui vient de s'achever.
+Func Scene_ClearPendingTurnAdvance()
+    $g_iScenePendingTurnDelta = 0
+EndFunc
+
+; Verification de fin de cours declenchee par une defaite (issue #810) et non
+; plus par le seul changement de tour : le dernier eleve peut tomber en dehors de
+; toute avancee de tour (cible differee d'une attaque sequencee, action gratuite
+; du chouchou qui ne consomme pas le tour, DoT d'un etat...). Appelee en fin de
+; Student_HandleDefeat, donc APRES l'entree d'un eventuel retardataire ou le
+; retour d'un absent aux toilettes, qui empechent justement la victoire.
+; Ne fait que poser la cause : le bilan n'est declenche qu'a l'accalmie des
+; animations et des cinematiques (Game_Update), et le changement de tour reste en
+; attente est annule par Scene_UpdatePendingTurnAdvance.
+Func Scene_CheckEndOfCourseAfterDefeat()
+    If Not Scene_IsSchool() Or Not Mission_HasActive() Then
+        Return
+    EndIf
+    If MissionEnd_IsActive() Or $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then
+        Return
+    EndIf
+
+    ; Willadd = 0 : aucun tour n'est consomme ici, seul l'etat courant compte.
+    Local $iCause = Mission_ResolveEndOfCourse(0)
+    If $iCause <> $MISSION_END_CAUSE_NONE Then
+        $g_iMissionPendingEndCause = $iCause
     EndIf
 EndFunc
 

@@ -1424,6 +1424,14 @@ Global $g_aStudentPendingDefeatBoredomClears[0][4]
 Global $g_aPendingSequencedAttacks[0][3]
 ; Temps ecoule depuis la derniere cible resolue, en ms.
 Global $g_fSequencedAttackDelayMs = 0
+; Changement de tour mis en attente (issue #810) : nombre de tours a faire
+; avancer une fois toutes les animations de degats de l'action de James
+; retombees. Pose par Scene_AdjustTurnElapsed, solde par
+; Scene_UpdatePendingTurnAdvance. Sans ce report, la verification de fin de cours
+; voyait encore des eleves debout alors que la file d'attaques sequencees allait
+; battre le dernier une fraction de seconde plus tard : le tour suivant etait
+; joue avant le bilan.
+Global $g_iScenePendingTurnDelta = 0
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][13]
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
@@ -5112,6 +5120,11 @@ Func Game_Update()
         Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
         Skills_UpdatePendingSequencedAttacks()
+        ; Changement de tour mis en attente (issue #810) : solde ici, une fois
+        ; l'action de James entierement resolue et AVANT la riposte des eleves,
+        ; pour que la verification de fin de cours (faite dans
+        ; Scene_AdjustTurnElapsed) voie l'etat final de la classe.
+        Scene_UpdatePendingTurnAdvance()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
         TurnEndWarning_Update()

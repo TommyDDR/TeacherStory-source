@@ -386,6 +386,11 @@ Func Skills_FlushTurnEndForShutdown()
     ; sinon exploit quitter/recharger en pleine sequence).
     Skills_FlushPendingSequencedAttacks()
 
+    ; Changement de tour mis en attente derriere ces animations (issue #810) :
+    ; applique maintenant que les degats sont tous poses, sinon la sauvegarde
+    ; capturerait le tour precedent - exploit quitter/recharger.
+    Scene_UpdatePendingTurnAdvance(True)
+
     StudentAttacks_FlushPendingTurnsForShutdown()
 
     ; Pas besoin de resoudre la file d'ennui des eleves battus (remise a zero
