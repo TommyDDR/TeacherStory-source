@@ -1839,6 +1839,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillsModel.au3"
 #include "SkillsDb.au3"
 #include "TurnEndWarning.au3"
+; Inclus AVANT SkillsLogic.au3 et TeacherLogic.au3, qui referencent ses noms
+; ($OFFCLASS_ACTION_*, $g_bOffClassTurnHandled).
+#include "OffClassAction.au3"
 #include "SkillsLogic.au3"
 #include "SkillsUi.au3"
 #include "StudentAttacksDb.au3"

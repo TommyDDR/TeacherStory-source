@@ -546,24 +546,15 @@ Func Teacher_Update()
         Return
     EndIf
 
+    ; James se leve du canape des qu'on le deplace au clavier. L'ancienne
+    ; sortie de repos "au timer" ($SCENE_PROF_REST_TIMER), qui teleportait au
+    ; node REST_EXIT et consommait le tour, a ete supprimee (issue #812) : le
+    ; repos est une cinematique depuis longtemps, elle laisse ce timer a 0 et
+    ; la consommation du tour appartient desormais au seul
+    ; OffClass_FinishAction.
     If $g_tScene[$SCENE_PROF_RESTING] And ($bMoveUpLeft Or $bMoveDownRight Or $bMoveUpRight Or $bMoveDownLeft) Then
         $g_tScene[$SCENE_PROF_RESTING] = False
         $g_tScene[$SCENE_PROF_REST_TIMER] = 0
-    ElseIf $g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0 Then
-        If TimerDiff($g_tScene[$SCENE_PROF_REST_TIMER]) >= $TEACHER_REST_DURATION_MS Then
-            $g_tScene[$SCENE_PROF_RESTING] = False
-            $g_tScene[$SCENE_PROF_REST_TIMER] = 0
-            ; Teleporte au point de sortie REST de la scene courante (resolu
-            ; dynamiquement pour supporter staff_room ET home).
-            Local $iSceneType, $iCouchNode, $iExitNode
-            If Teacher_ResolveCurrentRestContext($iSceneType, $iCouchNode, $iExitNode) Then
-                $g_tScene[$SCENE_PROF_X] = ScenePath_GetNodeWorldX($iSceneType, $iExitNode)
-                $g_tScene[$SCENE_PROF_Y] = ScenePath_GetNodeWorldY($iSceneType, $iExitNode)
-            EndIf
-            $g_tScene[$SCENE_PROF_FACING_BACK] = False
-            $g_tScene[$SCENE_PROF_FLIP_X] = False
-            Scene_AdjustTurnElapsed(1)
-        EndIf
     EndIf
 
     If Engine_IsGameWindowActive() Then
@@ -750,37 +741,12 @@ Func Teacher_ResolveCurrentRestContext(ByRef $iSceneType, ByRef $iCouchNode, ByR
     Return False
 EndFunc
 
-; Demarre la cutscene REST pour la scene+node donnes apres les checks et le
-; setup d'etat communs (special anim, turns restants, reset des flags REST).
-Func Teacher_StartRoomRestAction($iSceneType, $iCouchNode, $iExitNode)
-    If Teacher_HasSpecialAnimation() Then
-        Return False
-    EndIf
-    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
-        Return False
-    EndIf
-
-    Hud_ClearSelection()
-    $g_tScene[$SCENE_PROF_RESTING] = False
-    $g_tScene[$SCENE_PROF_REST_TIMER] = 0
-    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_REST
-    $g_hTeacherSpecialAnimTimer = TimerInit()
-    $g_bTeacherSpecialImpactTriggered = False
-    $g_bTeacherSpecialThrowSoundTriggered = False
-    Room_StartRestCutscene($iSceneType, $iCouchNode, $iExitNode)
-    ; Son de validation d'action d'inter-cours (issue #603) : couvre le clic sur le
-    ; canape et le skill off-class offclass_rest.
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
-    Return True
-EndFunc
-
-; Wrapper "scene-aware" : resout le contexte selon la scene active puis lance
-; le REST. Utilise par le click sur canape (staff_room ou home) et par la
-; skill action offclass_rest.
+; Action REPOS : clic sur le canape (staff_room ou home) et skill off-class
+; offclass_rest. Le corps commun aux trois actions d'intercours (gardes, etat
+; special anim, cinematique, SFX de validation, consommation du tour en fin
+; d'animation) vit dans OffClassAction.au3 (issue #812).
 Func Teacher_StartRestAction()
-    Local $iSceneType, $iCouchNode, $iExitNode
-    If Not Teacher_ResolveCurrentRestContext($iSceneType, $iCouchNode, $iExitNode) Then Return False
-    Return Teacher_StartRoomRestAction($iSceneType, $iCouchNode, $iExitNode)
+    Return OffClass_TryStartAction($OFFCLASS_ACTION_REST)
 EndFunc
 
 ; Skill "Se mettre en arret-maladie" (offclass_sick_leave, salle des profs et
@@ -841,56 +807,16 @@ Func Teacher_ResolveCurrentShareContext(ByRef $iSceneType, ByRef $iComputerExitN
     Return False
 EndFunc
 
+; Action CORRECTION DES COPIES : clic sur les copies ou skill off-class
+; offclass_correct_copies (corps commun dans OffClassAction.au3, issue #812).
 Func Teacher_StartCorrectCopiesAction()
-    If Teacher_HasSpecialAnimation() Then
-        Return False
-    EndIf
-    Local $iSceneType, $iChairNode, $iExitNode
-    If Not Teacher_ResolveCurrentCorrectContext($iSceneType, $iChairNode, $iExitNode) Then
-        Return False
-    EndIf
-    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
-        Return False
-    EndIf
-
-    Hud_ClearSelection()
-    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT
-    $g_hTeacherSpecialAnimTimer = TimerInit()
-    $g_bTeacherSpecialImpactTriggered = False
-    $g_bTeacherSpecialThrowSoundTriggered = False
-    Room_StartCorrectCutscene($iSceneType, $iChairNode, $iExitNode)
-    ; Son de validation d'action d'inter-cours (issue #603) : clic sur les copies
-    ; ou skill off-class offclass_correct_copies.
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
-    Return True
+    Return OffClass_TryStartAction($OFFCLASS_ACTION_CORRECT)
 EndFunc
 
+; Action PARTAGE D'EXPERIENCE : clic sur l'ordinateur ou skill off-class
+; offclass_share_experience (corps commun dans OffClassAction.au3, issue #812).
 Func Teacher_StartShareExperienceAction()
-    If Teacher_HasSpecialAnimation() Then
-        Return False
-    EndIf
-    Local $iSceneType, $iComputerExitNode, $iComputerNode
-    If Not Teacher_ResolveCurrentShareContext($iSceneType, $iComputerExitNode, $iComputerNode) Then
-        Return False
-    EndIf
-    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
-        Return False
-    EndIf
-
-    Hud_ClearSelection()
-    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
-    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE
-    $g_hTeacherSpecialAnimTimer = TimerInit()
-    $g_bTeacherSpecialImpactTriggered = False
-    $g_bTeacherSpecialThrowSoundTriggered = False
-    Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)
-    ; Son de validation d'action d'inter-cours (issue #603) : clic sur l'ordinateur
-    ; ou skill off-class offclass_share_experience.
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
-    Return True
+    Return OffClass_TryStartAction($OFFCLASS_ACTION_SHARE)
 EndFunc
 
 ; Valeur reelle du soin de l'action REPOS off-class : base + passif offclass_gain_up

@@ -228,11 +228,12 @@ Func Room_StartRestCutscene($iSceneType, $iCouchNode, $iExitNode)
 EndFunc
 
 Func Room_OnRestEnd()
-    ; Termine le mode "special anim". James a deja quitte le canape (marche
+    ; Fin commune des actions d'intercours (issue #812) : termine le mode
+    ; "special anim" et consomme le tour. James a deja quitte le canape (marche
     ; jusqu'a REST_EXIT) et prof_resting a ete desarme en fin de cinematique de
     ; repos, donc il reste debout (Teacher_StopSpecialAnimation ne reforce plus
     ; RELAX).
-    Teacher_StopSpecialAnimation()
+    OffClass_FinishAction()
     ; Chez soi : une fois l'action terminee, James "passe en pyjama" via une breve
     ; transition (anim RAMASSE + nuage de fumee) qui arme home_pyjama a la fin de
     ; l'animation, et non plus a son debut (issue #539).
@@ -294,14 +295,9 @@ Func Room_CorrectEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 Func Room_OnCorrectEnd()
-    Scene_AdjustTurnElapsed(1)
-    Teacher_StopSpecialAnimation()
-    ; On reste dans la piece apres l'action : il faut liberer la phase d'action
-    ; (laissee a MOVE_TO_EXIT par la cinematique), sinon Hud_AreInteractionsLocked
-    ; garde tout le HUD verrouille et le choix d'assistant devient impossible
-    ; jusqu'au depart en cours (issue #373).
-    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
-    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
+    ; Fin commune des actions d'intercours (issue #812) : termine le mode
+    ; "special anim", libere la phase d'action et consomme le tour.
+    OffClass_FinishAction()
     ; Fin de la correction : on coupe le SFX d'ecriture en boucle (no-op si non
     ; demarre). Les dernieres notes sont deja appliquees avant la fin de l'attente.
     Sound_StopSfxLoop()
@@ -360,17 +356,13 @@ Func Room_ShareExperienceEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 Func Room_OnShareExperienceEnd()
-    Scene_AdjustTurnElapsed(1)
     Room_ResetShareChairAnimation()
     Room_ResetShareChairDrawOrder()
-    Teacher_StopSpecialAnimation()
+    ; Fin commune des actions d'intercours (issue #812) : termine le mode
+    ; "special anim", libere la phase d'action et consomme le tour.
+    OffClass_FinishAction()
     ; Chez soi : transition en pyjama apres l'action (RAMASSE + fumee, issue #539).
     If Scene_IsHome() Then Home_StartPyjamaTransition()
-    ; On reste dans la piece apres l'action : on libere la phase d'action
-    ; (laissee a MOVE_TO_EXIT par la cinematique) pour ne pas garder le HUD
-    ; verrouille et bloquer le choix d'assistant (issue #373).
-    $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
-    $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
 EndFunc
 
 ;--- TRANSITION PYJAMA (home only) ----------------------------------------

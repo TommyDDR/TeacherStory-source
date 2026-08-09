@@ -2016,6 +2016,10 @@ Func Skills_ApplySkillByIndex($iSkillIndex, $iTargetStudent)
     EndIf
 
     CourseAssistant_BeginTeacherAction()
+    ; Portee du drapeau "tour deja pris en charge par l'action" (issue #812) :
+    ; une utilisation de skill. Une action d'intercours lancee par un clic sur
+    ; l'asset l'a peut-etre laisse arme, il ne doit pas fausser ce skill-ci.
+    $g_bOffClassTurnHandled = False
     Local $sEffectMode = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_EFFECT_MODE]))
     Local $bResult = False
     Switch $sEffectMode
@@ -3113,6 +3117,15 @@ Func Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
     EndIf
 
     Hud_ClearSelection()
+    ; Action d'intercours (offclass_*) : le tour est consomme par
+    ; OffClass_FinishAction a la fin de la cinematique, pas ici, sinon il serait
+    ; compte deux fois pour le chemin HUD (issue #812).
+    Local $bOffClassTurnHandled = $g_bOffClassTurnHandled
+    $g_bOffClassTurnHandled = False
+    If $bOffClassTurnHandled Then
+        Return True
+    EndIf
+
     If SkillsModel_ShouldEndTurn($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
         Scene_AdjustTurnElapsed($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST])
     ElseIf Skills_IsFavoriteGrantedActionSkill($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID]) Then
