@@ -6,6 +6,12 @@ Global Const $STUDENT_SFX_BOREDOM_LOSS = "assets/sounds/sfx/53__SFX_studentHit02
 Global Const $STUDENT_SFX_HP_LOSS = "assets/sounds/sfx/106__SFX_studentHit01.wav"
 Global Const $STUDENT_SFX_KO = "assets/sounds/sfx/20__SFX_studentHit03.wav"
 
+; REGLE GENERALE (#808) : tout GAIN de point d'ennui sonne, d'ou qu'il vienne
+; (skill, attaque d'eleve, moteur d'etats, debug). Le seul site de mutation de
+; l'ennui etant Student_ApplyBoredomDelta, le son y est joue une fois par
+; application -- pas une fois par point.
+Global Const $STUDENT_SFX_BOREDOM_GAIN = "assets/sounds/sfx/73__SFX_debuff03.wav"
+
 ; Etincelles ($TCS_GFX_SHINE_MC) semees sur les points de betise/ennui d'un eleve
 ; qui vient d'encaisser une perte de BETISE sans y rester (#790) : un eleve mis KO
 ; par le coup ne les joue pas, il a deja sa mise en scene de defaite. La perte
@@ -1009,6 +1015,13 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = Fals
         Local $iDamageTaken = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
         Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iFollowupHpLoss)
         Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
+    ElseIf $g_aStudents[$iStudent][$STUDENT_BOREDOM] > $iOldBoredom Then
+        ; Regle generale (#808) : un point d'ennui gagne sonne. Teste sur la valeur
+        ; REELLEMENT posee, et non sur le delta demande : un modificateur d'etat a
+        ; pu le ramener a rien. Plusieurs eleves servis dans la meme frame (effets
+        ; 'all_students') n'ont qu'un alias MCI pour eux tous : les appels se
+        ; rejouent l'un sur l'autre et s'entendent comme un seul son, c'est voulu.
+        Sound_PlaySfx($STUDENT_SFX_BOREDOM_GAIN)
     EndIf
 EndFunc
 
