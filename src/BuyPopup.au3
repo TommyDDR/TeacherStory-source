@@ -180,9 +180,14 @@ Func BuyPopup_HandleClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    ; Le budget part tout de suite ; la quantite, elle, est livree par le livreur
+    ; (US #830) et creditee au moment ou James range l'objet. Repli si la mise en
+    ; scene ne peut pas jouer : credit immediat, comme avant cette US.
     $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) - $iCost
-    Scene_SetProfItemCount($iItemIndex, Scene_GetProfItemCount($iItemIndex) + $iQty)
-    Sound_PlaySfx("assets/sounds/sfx/85__SFX_grabItem.wav")
+    If Not Livreur_TryStart($iItemIndex, $iQty, BuyPopup_GetItemId()) Then
+        Scene_SetProfItemCount($iItemIndex, Scene_GetProfItemCount($iItemIndex) + $iQty)
+        Sound_PlaySfx("assets/sounds/sfx/85__SFX_grabItem.wav")
+    EndIf
     BuyPopup_Close()
     Return True
 EndFunc

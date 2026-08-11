@@ -385,16 +385,22 @@ Func Render_DrawDepthSortedClassroom()
     ; extraits des plans fixes (bureau, table du globe, issue #615), tries par
     ; profondeur. Indice -1 = James, -2 = assistant, -3 = bureau de la salle
     ; active, -4 = table du globe (salle 1), -5 = assistant etranger invoque
-    ; (issue #686), -6 = objet lance reste au sol (US #745), sinon indice
-    ; d'eleve marcheur.
+    ; (issue #686), -6 = objet lance reste au sol (US #745), -7 = livreur de
+    ; packs d'objets (US #830), sinon indice d'eleve marcheur.
     Local $iWalkerCount = UBound($g_aStudentWalkers)
-    Local $aActorDepthY[$iWalkerCount + 7]
-    Local $aActorWorldX[$iWalkerCount + 7]
-    Local $aActorStudent[$iWalkerCount + 7]
-    $aActorDepthY[0] = Render_GetTeacherDepthY()
-    $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
-    $aActorStudent[0] = -1
-    Local $iActorCount = 1
+    Local $aActorDepthY[$iWalkerCount + 8]
+    Local $aActorWorldX[$iWalkerCount + 8]
+    Local $aActorStudent[$iWalkerCount + 8]
+    Local $iActorCount = 0
+    ; James dans le couloir (US #830) : il sort du tri de profondeur, il est
+    ; dessine plus tard avec le livreur, apres le calque foreground (cf.
+    ; Render_DrawSchoolCorridorActors).
+    If Not Teacher_IsInCorridor() Then
+        $aActorDepthY[0] = Render_GetTeacherDepthY()
+        $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
+        $aActorStudent[0] = -1
+        $iActorCount = 1
+    EndIf
     If AssistVisual_IsVisible() Then
         $aActorDepthY[$iActorCount] = AssistVisual_GetDepthY()
         $aActorWorldX[$iActorCount] = AssistVisual_GetWorldX()
@@ -421,6 +427,14 @@ Func Render_DrawDepthSortedClassroom()
         $aActorDepthY[$iActorCount] = ClassroomObject_GetDepthY()
         $aActorWorldX[$iActorCount] = ClassroomObject_GetWorldX()
         $aActorStudent[$iActorCount] = -6
+        $iActorCount += 1
+    EndIf
+    ; Livreur une fois entre dans la salle (US #830) : dans le couloir il est
+    ; dessine bien plus tot, derriere le mur (cf. Livreur_DrawCorridor).
+    If Livreur_IsInRoom() Then
+        $aActorDepthY[$iActorCount] = Livreur_GetDepthY()
+        $aActorWorldX[$iActorCount] = Livreur_GetWorldX()
+        $aActorStudent[$iActorCount] = -7
         $iActorCount += 1
     EndIf
     $aActorDepthY[$iActorCount] = Render_GetActiveRoomDeskGroupDepthY()
@@ -493,8 +507,43 @@ Func Render_DrawDepthSortedClassroom()
     WEnd
 EndFunc
 
+; Acteurs qui se trouvent dans le couloir (US #830). Tant qu'ils sont du cote
+; couloir de la porte, James et le livreur sortent de leur couche habituelle
+; (tri de profondeur de la classe pour James, couche du couloir pour le livreur)
+; et sont dessines ici, a un seul et meme endroit du pipeline : c'est la
+; POSITION DE CET APPEL qui regle leur z-order vis-a-vis du decor, aucun element
+; de decor n'est redessine. Les deux ne se croisent pas dans le couloir en
+; pratique, mais ils restent tries entre eux par profondeur.
+Func Render_DrawSchoolCorridorActors()
+    Local $bTeacher = Teacher_IsInCorridor()
+    Local $bLivreur = Livreur_IsInCorridor()
+    If Not $bTeacher And Not $bLivreur Then
+        Return
+    EndIf
+
+    If $bTeacher And $bLivreur Then
+        If Render_CompareDepth(Render_GetTeacherDepthY(), $g_tScene[$SCENE_PROF_X], _
+                Livreur_GetDepthY(), Livreur_GetWorldX()) <= 0 Then
+            Render_DrawTeacher()
+            Livreur_DrawCorridor($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Else
+            Livreur_DrawCorridor($g_tEngine[$ENGINE_LOGICAL_GFX])
+            Render_DrawTeacher()
+        EndIf
+        Return
+    EndIf
+
+    If $bTeacher Then
+        Render_DrawTeacher()
+    Else
+        Livreur_DrawCorridor($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
+EndFunc
+
 Func Render_DrawClassroomActor($iStudent)
     Switch $iStudent
+        Case -7
+            Livreur_Draw()
         Case -6
             ClassroomObject_Draw()
         Case -5

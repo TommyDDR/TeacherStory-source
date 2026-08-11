@@ -668,6 +668,37 @@ Func Teacher_HasSpecialAnimation()
     Return ($g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE)
 EndFunc
 
+; ============================================================================
+; Cote de la porte (US #830)
+; ----------------------------------------------------------------------------
+; Le mur de la classe qui porte la porte court le long de l'axe isometrique
+; (2, -1) : les points d'un meme cote du mur partagent le signe de
+; s = x + 2*y (en coordonnees RELATIVES a la salle active, comme les nodes
+; ScenePath). Sur la ligne du couloir, DOOR_EXT (38, 64) et JAMES_COULOIR
+; (-60, 113) donnent tous deux s = 166 ; cote salle, le node DOOR (63, 91)
+; donne 245 et tous les postes de travail de James sont plus loin encore
+; (BONJOUR 294, BACKBOARD 376). Le seuil est pose entre les deux.
+;
+; Sert au z-order : dans le couloir, James et le livreur doivent passer
+; DEVANT le calque foreground (plans des salles voisines, dont leur
+; mur-salle-X) au lieu d'etre recouverts par lui.
+Global Const $SCHOOL_CORRIDOR_SIDE_THRESHOLD = 205
+
+Func Teacher_IsPointInCorridor($fWorldX, $fWorldY)
+    If Not Scene_IsSchool() Then
+        Return False
+    EndIf
+    Local $fRelX = $fWorldX - $g_tScene[$SCENE_ACTIVE_ROOM_X]
+    Local $fRelY = $fWorldY - $g_tScene[$SCENE_ACTIVE_ROOM_Y]
+    Return (($fRelX + (2 * $fRelY)) < $SCHOOL_CORRIDOR_SIDE_THRESHOLD)
+EndFunc
+
+; James est-il dans le couloir (au-dela de la porte) ? Vrai pendant l'arrivee
+; en cours et la sortie de fin de cours.
+Func Teacher_IsInCorridor()
+    Return Teacher_IsPointInCorridor($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
+EndFunc
+
 Func Teacher_StartPillAnimation()
     If Teacher_HasSpecialAnimation() Then
         Return False

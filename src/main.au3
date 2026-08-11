@@ -1253,6 +1253,11 @@ Global Enum _
     $ASSET_JAMES_SCOOTER_SHADOW, _
     $ASSET_VIEUX_TETE, _
     $ASSET_CORRIDOR_PROF, _
+    $ASSET_LIVREUR, _
+    $ASSET_LIVREUR_TETE, _
+    $ASSET_LIVREUR_TETE_BACK, _
+    $ASSET_LIVREUR_YEUX, _
+    $ASSET_LIVREUR_COLI, _
     $ASSET_HOME_TABLEAU_CADRE, _
     $ASSET_HOME_TABLEAU_1, _
     $ASSET_HOME_TABLEAU_2, _
@@ -1638,6 +1643,14 @@ Global $g_hSchoolForegroundBitmap = 0
 ; active (issue #670). Voir Render_RebuildStaticScene.
 Global $g_hSchoolOutsideBitmap = 0
 Global $g_hSchoolOutsideGraphics = 0
+; Calque « bloc de la salle active » (US #830) : le plan de la salle active et
+; tout ce qui le suit dans le decor sont sortis du bitmap statique pour ouvrir
+; un point d'insertion entre le couloir et la salle. James et le livreur y sont
+; dessines quand ils marchent dans le couloir, et passent ainsi derriere le mur
+; de la salle sans qu'aucun element de decor ne change d'ordre ni ne soit
+; redessine. Voir Render_RebuildStaticScene / Render_DrawScene.
+Global $g_hSchoolActiveRoomBitmap = 0
+Global $g_hSchoolActiveRoomGraphics = 0
 ; Calques mobilier home / salle des profs (issue #565), geres dans RenderWorld
 ; (Render_EnsureSceneFurnitureLayers / Render_DisposeSceneFurnitureLayers).
 Global $g_hSceneFurnitureLayerABitmap = 0
@@ -1985,6 +1998,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RaiseHand.au3"
 #include "ClassroomObject.au3"
 #include "CorridorProf.au3"
+#include "Livreur.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
@@ -2260,6 +2274,10 @@ Func Render_CreateTargets()
     If $g_hSchoolOutsideBitmap <> 0 Then
         $g_hSchoolOutsideGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolOutsideBitmap)
     EndIf
+    $g_hSchoolActiveRoomBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
+    If $g_hSchoolActiveRoomBitmap <> 0 Then
+        $g_hSchoolActiveRoomGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolActiveRoomBitmap)
+    EndIf
 
     If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
@@ -2282,6 +2300,11 @@ Func Render_CreateTargets()
         _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolOutsideGraphics, 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolOutsideGraphics, 2)
         _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolOutsideGraphics, 0)
+    EndIf
+    If $g_hSchoolActiveRoomGraphics <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolActiveRoomGraphics, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolActiveRoomGraphics, 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolActiveRoomGraphics, 0)
     EndIf
 
     Render_CreateGameViewTarget()
@@ -2535,6 +2558,13 @@ Func Render_LoadAssets()
     ; Feuille du prof de couloir (grille 26x37, cf. CorridorProf.au3) : chargee
     ; ici comme les autres anim_events (issue #772).
     $g_aAssets[$ASSET_CORRIDOR_PROF] = Render_LoadImage("assets/images/anim_events/prof/prof.png")
+    ; Livreur de packs d'objets (US #830) : feuille de corps 26x37, tete/yeux/colis
+    ; en fichiers separes poses par-dessus (cf. Livreur.au3).
+    $g_aAssets[$ASSET_LIVREUR] = Render_LoadImage("assets/images/anim_events/livreur/livreur.png")
+    $g_aAssets[$ASSET_LIVREUR_TETE] = Render_LoadImage("assets/images/anim_events/livreur/livreur-tete.png")
+    $g_aAssets[$ASSET_LIVREUR_TETE_BACK] = Render_LoadImage("assets/images/anim_events/livreur/livreur-teteback.png")
+    $g_aAssets[$ASSET_LIVREUR_YEUX] = Render_LoadImage("assets/images/anim_events/livreur/livreur-yeux.png")
+    $g_aAssets[$ASSET_LIVREUR_COLI] = Render_LoadImage("assets/images/anim_events/livreur/coli.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -5154,6 +5184,10 @@ Func Game_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
     SkillRoulette_Update()
     StaffRoom_UpdateCoffeeCup()
+    ; Livreur de packs (US #830) : hors du bloc "ecole" pour que le filet de
+    ; secours (credit de l'objet paye + remise a zero) joue aussi si la scene
+    ; change en pleine livraison. No-op tant qu'aucune livraison n'est en cours.
+    Livreur_Update()
 
     If Scene_IsSchool() Then
         ReplayText_Update()
@@ -5627,6 +5661,14 @@ EndFunc
 Func Render_DrawScene()
     Perf_Begin($PERF_SECTION_STATIC)
     Render_DrawStaticScene()
+    ; US #830 : le decor de l'ecole est coupe en deux au bord du bloc de la salle
+    ; active. Entre les deux blits se glissent James et le livreur quand ils
+    ; marchent dans le couloir : ils passent donc derriere le mur de la salle
+    ; sans qu'aucun element de decor ne change d'ordre ni ne soit redessine.
+    If Scene_IsSchool() Then
+        Render_DrawSchoolCorridorActors()
+        Render_DrawSchoolActiveRoomLayer($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
     ; Mur masque de la classe 0 : il terminait la couche statique, il se
     ; dessine desormais par frame juste apres son blit (issue #565).
     If Scene_IsSchool() And Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = 0 And $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
@@ -5709,6 +5751,8 @@ Func Render_DrawScene()
         ; Overlays de l'assistant de cours (issue #615) : projectile crotte de
         ; nez + bulle de replique, dans la couche des textes flottants.
         AssistVisual_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Bulle du livreur (US #830), meme couche que celle de l'assistant.
+        Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()
         Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6205,6 +6249,14 @@ Func Game_Shutdown()
         EndIf
         _GDIPlus_BitmapDispose($g_hSchoolOutsideBitmap)
         $g_hSchoolOutsideBitmap = 0
+    EndIf
+    If $g_hSchoolActiveRoomBitmap <> 0 Then
+        If $g_hSchoolActiveRoomGraphics <> 0 Then
+            _GDIPlus_GraphicsDispose($g_hSchoolActiveRoomGraphics)
+            $g_hSchoolActiveRoomGraphics = 0
+        EndIf
+        _GDIPlus_BitmapDispose($g_hSchoolActiveRoomBitmap)
+        $g_hSchoolActiveRoomBitmap = 0
     EndIf
     If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
         _WinAPI_DeleteDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])

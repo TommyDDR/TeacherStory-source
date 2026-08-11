@@ -7,6 +7,26 @@
 ; la game view) : la marge tient dans l'espace deja alloue.
 Global Const $STATIC_SCENE_PAD_WORLD_X = 128
 Global Const $STATIC_SCENE_PAD_WORLD_Y = 64
+; ============================================================================
+; Coupe du decor des salles en deux passes (US #830)
+; ----------------------------------------------------------------------------
+; La salle active forme un BLOC : son plan (sol, estrade, mur-salle-X, porte,
+; murs, mobilier) garde son ordre interne et n'est jamais redessine. Pour que
+; James et le livreur puissent marcher DERRIERE ce bloc quand ils sont dans le
+; couloir, le decor est simplement coupe en deux au bord du bloc :
+;   BEFORE_ACTIVE = tout ce qui precede le plan de la salle active, couloir de
+;                   cette salle compris ;
+;   FROM_ACTIVE   = le plan de la salle active et tout ce qui suit.
+; Les acteurs du couloir sont dessines entre les deux (cf. Render_DrawScene).
+;
+; Chaque element du decor est classe par (rang de salle, "pre") : "pre" = il est
+; dessine AVANT le plan de sa salle (couloir, mur avant de la salle precedente),
+; il part donc dans la passe BEFORE quand c'est la salle active.
+; Cf. Render_ShouldDrawRoomBlock / Render_DrawRoomsToGraphics.
+Global Enum _
+        $ROOMS_SPLIT_ALL = 0, _
+        $ROOMS_SPLIT_BEFORE_ACTIVE, _
+        $ROOMS_SPLIT_FROM_ACTIVE
 ; Pendant la reconstruction des couches cachees (statique / foreground), le
 ; mur avant de la classe ACTIVE (celui au trou suiveur autour de James) n'y
 ; est pas peint : il est dessine par frame via
@@ -135,7 +155,19 @@ Func Render_RebuildStaticScene()
             Render_DrawHomeSdbWallGroupToGraphics($g_hSceneFurnitureLayerAGraphics)
         EndIf
     Else
-        Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 1)
+        ; Le decor des salles est coupe en deux (US #830) : le statique s'arrete
+        ; au couloir de la salle active, le bloc de la salle active part dans son
+        ; propre calque. Les acteurs du couloir se glissent entre les deux blits.
+        ; Sans le calque (allocation echouee) le statique reprend tout le decor,
+        ; comme avant : on perd seulement le passage derriere le mur.
+        Local $bActiveRoomLayer = ($g_hSchoolActiveRoomBitmap <> 0 And $g_hSchoolActiveRoomGraphics <> 0)
+        Render_DrawRoomsToGraphics($g_tEngine[$ENGINE_STATIC_GFX], False, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 1, _
+                ($bActiveRoomLayer ? $ROOMS_SPLIT_BEFORE_ACTIVE : $ROOMS_SPLIT_ALL))
+        If $bActiveRoomLayer Then
+            _GDIPlus_GraphicsClear($g_hSchoolActiveRoomGraphics, 0x00000000)
+            Render_DrawRoomsToGraphics($g_hSchoolActiveRoomGraphics, False, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 1, _
+                    $ROOMS_SPLIT_FROM_ACTIVE)
+        EndIf
         If $g_hSchoolForegroundBitmap <> 0 And $g_hSchoolForegroundGraphics <> 0 Then
             _GDIPlus_GraphicsClear($g_hSchoolForegroundGraphics, 0x00000000)
             Render_DrawRoomsForegroundFixedToGraphics($g_hSchoolForegroundGraphics, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
@@ -922,6 +954,21 @@ EndFunc
 ; juste apres le blit statique (fin de couche statique), classes 1 et 2 juste
 ; avant le blit du foreground (tete de couche). Salle des profs (issue #595) :
 ; juste apres le blit du calque mobilier B (mur ASSET_MUR_SALLE_PROF).
+; Blit du bloc de la salle active (US #830) : le plan de la salle et tout ce qui
+; le suit dans le decor, sortis du bitmap statique pour laisser passer les
+; acteurs du couloir entre les deux. A appeler juste apres Render_DrawStaticScene
+; et les acteurs de couloir, avant le mur avant masque. No-op si le calque n'a
+; pas pu etre alloue : le statique contient alors tout le decor, comme avant.
+Func Render_DrawSchoolActiveRoomLayer($hGraphics)
+    If $hGraphics = 0 Or $g_hSchoolActiveRoomBitmap = 0 Then
+        Return
+    EndIf
+    Local $iBlitOffsetX = 0
+    Local $iBlitOffsetY = 0
+    Render_GetStaticSceneBlitOffset($iBlitOffsetX, $iBlitOffsetY)
+    _GDIPlus_GraphicsDrawImage($hGraphics, $g_hSchoolActiveRoomBitmap, $iBlitOffsetX, $iBlitOffsetY)
+EndFunc
+
 Func Render_DrawActiveRoomMaskedWallOverlay($hGraphics)
     Local $iRoom1X = $g_tScene[$SCENE_ROOM_1_X]
     Local $iRoom1Y = $g_tScene[$SCENE_ROOM_1_Y]
@@ -1274,7 +1321,28 @@ Func Render_DrawRoomsForegroundFixedToGraphics($hGraphics, $iMinRoom)
     Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
 EndFunc
 
-Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMaxRoom = 4)
+Func Render_ShouldDrawRoomBlock($iSplitPass, $iRoomRank, $bPre)
+    If $iSplitPass = $ROOMS_SPLIT_ALL Then
+        Return True
+    EndIf
+    Local $iActiveRank = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 1
+    Local $bBefore = ($iRoomRank < $iActiveRank) Or ($iRoomRank = $iActiveRank And $bPre)
+    If $iSplitPass = $ROOMS_SPLIT_BEFORE_ACTIVE Then
+        Return $bBefore
+    EndIf
+    Return (Not $bBefore)
+EndFunc
+
+Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMaxRoom = 4, $iSplitPass = $ROOMS_SPLIT_ALL)
+    Local $bDrawPre1 = Render_ShouldDrawRoomBlock($iSplitPass, 1, True)
+    Local $bDrawRoom1 = Render_ShouldDrawRoomBlock($iSplitPass, 1, False)
+    Local $bDrawPre2 = Render_ShouldDrawRoomBlock($iSplitPass, 2, True)
+    Local $bDrawRoom2 = Render_ShouldDrawRoomBlock($iSplitPass, 2, False)
+    Local $bDrawPre3 = Render_ShouldDrawRoomBlock($iSplitPass, 3, True)
+    Local $bDrawRoom3 = Render_ShouldDrawRoomBlock($iSplitPass, 3, False)
+    Local $bDrawPre4 = Render_ShouldDrawRoomBlock($iSplitPass, 4, True)
+    Local $bDrawRoom4 = Render_ShouldDrawRoomBlock($iSplitPass, 4, False)
+
     Local $iRoom1X = $g_tScene[$SCENE_ROOM_1_X]
     Local $iRoom1Y = $g_tScene[$SCENE_ROOM_1_Y]
     Local $iRoom2X = $g_tScene[$SCENE_ROOM_2_X]
@@ -1293,80 +1361,96 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
                                 $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_6]
     Local $aCorridorWallAssets2 = [$ASSET_WALLPART_7, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0, $ASSET_WALLPART_0]
 
-    Local $hOtherBackCache = Render_EnsureRoomPlanOtherBackCache()
-    If $hOtherBackCache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherBackCache, 0, 0)
-    Else
-        Render_DrawRoomPlanOtherBackFixedToGraphics($hGraphics)
+    If $bDrawPre1 Then
+        Local $hOtherBackCache = Render_EnsureRoomPlanOtherBackCache()
+        If $hOtherBackCache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherBackCache, 0, 0)
+        Else
+            Render_DrawRoomPlanOtherBackFixedToGraphics($hGraphics)
+        EndIf
+
+        Local $hOtherCorridor1Cache = Render_EnsureRoomPlanOtherCorridor1Cache($aCorridorWallAssets, $aCorridorWallAssets2)
+        If $hOtherCorridor1Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor1Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanOtherCorridor1FixedToGraphics($hGraphics, $aCorridorWallAssets, $aCorridorWallAssets2)
+        EndIf
     EndIf
 
-    Local $hOtherCorridor1Cache = Render_EnsureRoomPlanOtherCorridor1Cache($aCorridorWallAssets, $aCorridorWallAssets2)
-    If $hOtherCorridor1Cache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor1Cache, 0, 0)
-    Else
-        Render_DrawRoomPlanOtherCorridor1FixedToGraphics($hGraphics, $aCorridorWallAssets, $aCorridorWallAssets2)
-    EndIf
+    If $bDrawRoom1 Then
+        Local $hRoom1Cache = Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y)
+        If $hRoom1Cache <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom1Cache, 0, 0)
+        Else
+            Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+        EndIf
+        If Not DecorFx_IsBonaparteAnimating() Then
+            Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
+        EndIf
 
-    Local $hRoom1Cache = Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y)
-    If $hRoom1Cache <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom1Cache, 0, 0)
-    Else
-        Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+        Render_DrawClassroomFrontWallToGraphics($hGraphics, 0, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+        Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
     EndIf
-    If Not DecorFx_IsBonaparteAnimating() Then
-        Render_DrawBonaparteToGraphics($hGraphics, $iRoom1X + $BONAPARTE_ROOM_OFFSET_X, $iRoom1Y + $BONAPARTE_ROOM_OFFSET_Y)
-    EndIf
-
-    Render_DrawClassroomFrontWallToGraphics($hGraphics, 0, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-    Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
 
     If $iMaxRoom >= 2 Then
-        Local $hOtherCorridor2Cache = Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
-        If $hOtherCorridor2Cache <> 0 Then
-            _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor2Cache, 0, 0)
-        Else
-            Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+        If $bDrawPre2 Then
+            Local $hOtherCorridor2Cache = Render_EnsureRoomPlanOtherCorridor2Cache($iRoom1X, $iRoom1Y)
+            If $hOtherCorridor2Cache <> 0 Then
+                _GDIPlus_GraphicsDrawImage($hGraphics, $hOtherCorridor2Cache, 0, 0)
+            Else
+                Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
+            EndIf
         EndIf
-        Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
-        If $hRoom2Cache <> 0 Then
-            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom2Cache, 0, 0)
-        Else
-            Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
+        If $bDrawRoom2 Then
+            Local $hRoom2Cache = Render_EnsureRoomPlanRoom2Cache($iRoom2X, $iRoom2Y)
+            If $hRoom2Cache <> 0 Then
+                _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom2Cache, 0, 0)
+            Else
+                Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
+            EndIf
+            If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
+                Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
+            EndIf
+            Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
         EndIf
-        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
-            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
-        EndIf
-        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
     EndIf
 
     If $iMaxRoom >= 3 Then
-        Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-        Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y)
-        If $hRoom3Cache <> 0 Then
-            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
-        Else
-            Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+        If $bDrawPre3 Then
+            Render_DrawClassroomFrontWallToGraphics($hGraphics, 1, $ASSET_WALL_BOTTOM_3, $iRoom3X, $iRoom3Y, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
         EndIf
-        If $g_tScene[$SCENE_ACTIVE_CLASSROOM] = 2 Then
-            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
+        If $bDrawRoom3 Then
+            Local $hRoom3Cache = Render_EnsureRoomPlanRoom3Cache($iRoom3X, $iRoom3Y)
+            If $hRoom3Cache <> 0 Then
+                _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom3Cache, 0, 0)
+            Else
+                Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
+            EndIf
+            If $g_tScene[$SCENE_ACTIVE_CLASSROOM] = 2 Then
+                Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 241, $iRoom3Y + 44)
+            EndIf
+            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
+            If Not DecorFx_IsSkullyAnimating() Then
+                Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
+            EndIf
+            If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
+                Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
+            EndIf
+            Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
         EndIf
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKULLY_SHADOW, $iRoom3X + 72, $iRoom3Y + 58)
-        If Not DecorFx_IsSkullyAnimating() Then
-            Render_DrawSkullyToGraphics($hGraphics, $iRoom3X + 72, $iRoom3Y + 58)
-        EndIf
-        If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
-            Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
-        EndIf
-        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
     EndIf
 
     If $iMaxRoom >= 4 Then
-        Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-        Local $hRoom4Cache = Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
-        If $hRoom4Cache <> 0 Then
-            _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom4Cache, 0, 0)
-        Else
-            Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+        If $bDrawPre4 Then
+            Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+        EndIf
+        If $bDrawRoom4 Then
+            Local $hRoom4Cache = Render_EnsureRoomPlanRoom4Cache($iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+            If $hRoom4Cache <> 0 Then
+                _GDIPlus_GraphicsDrawImage($hGraphics, $hRoom4Cache, 0, 0)
+            Else
+                Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
+            EndIf
         EndIf
     EndIf
 
@@ -1375,9 +1459,12 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
     ; devant ces props mais avant les entites de classe (issues #309/#662/#664/
     ; #666) ; contrairement au wall_street/bg_street (issue #670), ils ne sont
     ; pas concernes par le recouvrement par les salles en couche foreground.
-    Render_DrawRoomPlanStreetPropsFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    ; Ils suivent la salle active, donc la passe FROM_ACTIVE.
+    If $bDrawRoom4 Then
+        Render_DrawRoomPlanStreetPropsFixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
+    EndIf
 
-    If $bIncludeDynamicTables Then
+    If $bIncludeDynamicTables And $bDrawRoom4 Then
         Render_DrawChairs()
         Render_DrawTablesTop()
     EndIf
