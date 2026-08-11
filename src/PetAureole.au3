@@ -31,7 +31,7 @@
 ; des points de vie/ennui (ancre - 10 px, cf. les sites d'appel de
 ; Render_DrawStudentBars).
 Global Const $PET_AUREOLE_OFFSET_X = -1
-Global Const $PET_AUREOLE_OFFSET_Y = -23
+Global Const $PET_AUREOLE_OFFSET_Y = -10
 
 ; --- Flottement vertical ----------------------------------------------------
 ; Sinusoide arrondie au pixel ecran : l'aureole passe donc par -2, -1, 0, 1, 2,
