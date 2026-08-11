@@ -183,6 +183,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If WakeUp_IsSkill($iSkillId) Then
         Return WakeUp_BuildCutscene($bFlipX)
     EndIf
+    ; « Grand nettoyage », son id unique (US #850). Il vise une COLONNE : $bFlipX
+    ; est calcule sur l'ancre de la colonne, le 1er rang.
+    If BigCleanup_IsSkill($iSkillId) Then
+        Return BigCleanup_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -281,6 +286,9 @@ Func SkillCast_ArePostAnimationsDone()
     If GeneralPunishment_IsActive() Then Return False
     ; « Coup de pouce » (US #840) : le hop et la tete surprise de l'eleve pousse.
     If HelpingHand_IsActive() Then Return False
+    ; « Grand nettoyage » (US #850) : l'averse qui balaye la colonne, eleve par
+    ; eleve.
+    If BigCleanup_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -312,6 +320,9 @@ Func SkillCast_Reset()
     ; charge, et l'eleve ne doit pas rester en l'air ni garder sa tete surprise.
     HelpingHand_ResetTeacher()
     HelpingHand_Reset()
+    ; « Grand nettoyage » (US #850) : la file d'averses vise la colonne de cette
+    ; mise en scene, elle ne doit pas continuer a tomber sans elle.
+    BigCleanup_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

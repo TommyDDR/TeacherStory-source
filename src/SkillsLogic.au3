@@ -2048,13 +2048,14 @@ Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
         Return False
     EndIf
 
-    ; Cible rangee (#844) : les effets non offensifs ne tombent pas d'un bloc, ils
-    ; sont poses eleve par eleve, de gauche a droite. On les met de cote ici ; le
-    ; reste des lignes (pertes, qui gardent la cadence de l'epic #792, et cibles
-    ; autres que 'selected') suit le chemin normal juste en dessous.
-    Local $aRowStaggered[0]
-    If Skills_IsRowTargetRequired($iSkillId) Then
-        Skills_CollectRowStaggeredEffectRows($iStart, $iCount, $iTargetStudent, $aRowStaggered)
+    ; Cible BANDE -- rangee (#844) ou colonne (#850) : les effets non offensifs ne
+    ; tombent pas d'un bloc, ils sont poses eleve par eleve dans l'ordre
+    ; geometrique de la bande. On les met de cote ici ; le reste des lignes
+    ; (pertes, qui gardent la cadence de l'epic #792, et cibles autres que
+    ; 'selected') suit le chemin normal juste en dessous.
+    Local $aBandStaggered[0]
+    If Skills_IsRowTargetRequired($iSkillId) Or Skills_IsColumnTargetRequired($iSkillId) Then
+        Skills_CollectBandStaggeredEffectRows($iStart, $iCount, $iTargetStudent, $aBandStaggered)
     EndIf
 
     For $i = $iStart To $iStart + $iCount - 1
@@ -2064,7 +2065,7 @@ Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
         If Not Skills_IsEffectConditionMet($g_aSkillEffects[$i][$SKILL_EFFECT_CONDITION_KEY], $iTargetStudent) Then
             ContinueLoop
         EndIf
-        If Skills_IsEffectRowInList($i, $aRowStaggered) Then
+        If Skills_IsEffectRowInList($i, $aBandStaggered) Then
             ContinueLoop
         EndIf
         If Not Skills_ApplyEffectRowForSkillByIndex($i, $iSkillId, $iTargetStudent) Then
@@ -2073,8 +2074,8 @@ Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
         $bApplied = True
     Next
 
-    If UBound($aRowStaggered) > 0 Then
-        If Skills_ApplyRowStaggeredEffectRows($iSkillId, $iTargetStudent, $aRowStaggered) Then
+    If UBound($aBandStaggered) > 0 Then
+        If Skills_ApplyBandStaggeredEffectRows($iSkillId, $iTargetStudent, $aBandStaggered) Then
             $bApplied = True
         EndIf
     EndIf
@@ -2096,13 +2097,14 @@ Func Skills_ApplyDirectPostProcessing($iSkillId, $iTargetStudent, $iPostStateStu
     Return True
 EndFunc
 
-; Lignes d'effet d'un skill a cible rangee qui doivent tomber eleve par eleve
-; (#844) : celles qui visent la selection et n'infligent pas de perte. Les pertes
-; ont deja leur propre etalement, a la cadence de l'epic ($ATTACK_LOSS_TO_LOSS_MS,
-; #792), et les lignes qui visent autre chose que la selection (classe entiere,
-; James) n'ont pas de rangee a balayer.
+; Lignes d'effet d'un skill a cible bande -- rangee (#844) ou colonne (#850) --
+; qui doivent tomber eleve par eleve : celles qui visent la selection et
+; n'infligent pas de perte. Les pertes ont deja leur propre etalement, a la
+; cadence de l'epic ($ATTACK_LOSS_TO_LOSS_MS, #792), et les lignes qui visent
+; autre chose que la selection (classe entiere, James) n'ont pas de bande a
+; balayer.
 ; La condition de ligne est evaluee sur l'ancre, comme dans le chemin generique.
-Func Skills_CollectRowStaggeredEffectRows($iStart, $iCount, $iAnchorStudent, ByRef $aEffectRows)
+Func Skills_CollectBandStaggeredEffectRows($iStart, $iCount, $iAnchorStudent, ByRef $aEffectRows)
     ReDim $aEffectRows[0]
     For $i = $iStart To $iStart + $iCount - 1
         If $g_aSkillEffects[$i][$SKILL_EFFECT_TIMING] <> "on_use" Then
@@ -2131,12 +2133,12 @@ Func Skills_IsEffectRowInList($iEffectIndex, ByRef $aEffectRows)
     Return False
 EndFunc
 
-; Pose les effets d'une rangee eleve par eleve (#844) : le premier eleve tout de
-; suite -- la fenetre synchrone de l'action est encore ouverte -- puis les autres
-; enfiles dans la file sequencee, $ROW_EFFECT_TO_EFFECT_MS d'ecart. Les lignes
-; d'effet d'un MEME eleve tombent ensemble : seule la premiere porte le delai, les
-; suivantes sont enfilees a 0.
-Func Skills_ApplyRowStaggeredEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectRows)
+; Pose les effets d'une bande eleve par eleve (#844, #850) : le premier eleve tout
+; de suite -- la fenetre synchrone de l'action est encore ouverte -- puis les
+; autres enfiles dans la file sequencee, $BAND_EFFECT_TO_EFFECT_MS d'ecart. Les
+; lignes d'effet d'un MEME eleve tombent ensemble : seule la premiere porte le
+; delai, les suivantes sont enfilees a 0.
+Func Skills_ApplyBandStaggeredEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectRows)
     Local $aTargetStudents[0]
     If Not Skills_ResolveSelectedTargets($iSkillId, $iAnchorStudent, $aTargetStudents) Then
         Return False
@@ -2163,7 +2165,7 @@ Func Skills_ApplyRowStaggeredEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffe
         For $i = 1 To UBound($aTargetStudents) - 1
             For $r = 0 To UBound($aEffectRows) - 1
                 Skills_EnqueueSequencedAttack(Int($aEffectRows[$r]), $aTargetStudents[$i], $iTwinoidBonus, _
-                        ($r = 0) ? $ROW_EFFECT_TO_EFFECT_MS : 0)
+                        ($r = 0) ? $BAND_EFFECT_TO_EFFECT_MS : 0)
             Next
         Next
         $bApplied = True

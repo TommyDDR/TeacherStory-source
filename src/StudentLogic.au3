@@ -127,6 +127,8 @@ Func Student_ResetForNewCourse()
     GeneralPunishment_ResetForNewCourse()
     ; Idem pour celle de « Coup de pouce » (US #840).
     HelpingHand_ResetForNewCourse()
+    ; Idem pour l'averse de « Grand nettoyage » (US #850).
+    BigCleanup_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

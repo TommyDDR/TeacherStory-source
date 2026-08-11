@@ -718,6 +718,11 @@ Global $g_aHelpingHandSkillIds[1] = [36]
 ; id, qui vise une RANGEE (target_type 'row') depuis l'eleve clique.
 Global $g_aWakeUpSkillIds[1] = [35]
 
+; Skill « Grand nettoyage » (US #850, cf. BigCleanupAnim.au3) : declare ici pour
+; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
+; seul id, qui vise une COLONNE (target_type 'column') depuis la case cliquee.
+Global $g_aBigCleanupSkillIds[1] = [33]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -729,12 +734,13 @@ Global Const $ATTACK_FX_TO_LOSS_MS = 500
 ; (520 ms de montee + 1000 ms de fondu), les eleves se chevauchent donc a l'ecran :
 ; c'est voulu, la cadence prime sur l'attente.
 Global Const $ATTACK_LOSS_TO_LOSS_MS = 750
-; Cadence des effets NON offensifs d'un skill a cible rangee (#844) : etat pose,
-; ennui retire, etat negatif nettoye... tombent eleve par eleve, de gauche a
-; droite, a cet intervalle. Bien plus serre que la cadence des pertes ci-dessus :
-; ces effets n'ont pas d'icone de perte a laisser respirer, on veut juste voir la
-; rangee s'allumer de proche en proche.
-Global Const $ROW_EFFECT_TO_EFFECT_MS = 150
+; Cadence des effets NON offensifs d'un skill a cible BANDE -- rangee (#844) ou
+; colonne (#850) : etat pose, ennui retire, etat negatif nettoye... tombent eleve
+; par eleve, dans l'ordre geometrique de la bande, a cet intervalle. Bien plus
+; serre que la cadence des pertes ci-dessus : ces effets n'ont pas d'icone de
+; perte a laisser respirer, on veut juste voir la bande s'allumer de proche en
+; proche.
+Global Const $BAND_EFFECT_TO_EFFECT_MS = 250
 
 Global $SCHOOL_PATH_NODE_BACKBOARD = 0
 Global $SCHOOL_PATH_NODE_DESKTOP = 0
@@ -1519,7 +1525,7 @@ Global $g_aStudentPendingDefeatBoredomClears[0][4]
 ; cibles de l'action et pas seulement la premiere (fenetre synchrone).
 ; cadenceMs (#844) : delai a attendre AVANT cette entree. Les pertes gardent la
 ; cadence fixe de $ATTACK_LOSS_TO_LOSS_MS (#792) ; les effets non offensifs d'une
-; rangee vont plus vite ($ROW_EFFECT_TO_EFFECT_MS), et les lignes d'effet suivantes
+; bande vont plus vite ($BAND_EFFECT_TO_EFFECT_MS), et les lignes d'effet suivantes
 ; d'un MEME eleve sont enfilees a 0 pour tomber avec la premiere.
 Global $g_aPendingSequencedAttacks[0][4]
 ; Temps ecoule depuis la derniere cible resolue, en ms.
@@ -2054,6 +2060,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "GeneralPunishmentAnim.au3"
 #include "HelpingHandAnim.au3"
 #include "WakeUpAnim.au3"
+#include "BigCleanupAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5273,6 +5280,7 @@ Func Game_Update()
         QuestionAttack_Update()
         GeneralPunishment_Update()
         HelpingHand_Update()
+        BigCleanup_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()
