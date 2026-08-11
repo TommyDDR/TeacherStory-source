@@ -1880,6 +1880,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillsModel.au3"
 #include "SkillsDb.au3"
 #include "TurnEndWarning.au3"
+#include "LowSelfControlWarning.au3"
 ; Inclus AVANT SkillsLogic.au3 et TeacherLogic.au3, qui referencent ses noms
 ; ($OFFCLASS_ACTION_*, $g_bOffClassTurnHandled).
 #include "OffClassAction.au3"
@@ -5173,6 +5174,7 @@ Func Game_Update()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
         TurnEndWarning_Update()
+        LowSelfControlWarning_Update()
         ; Cloture de tour des assistants (issue #615) : avant le check de fin
         ; de mission pour que l'XP bonus de Peggy compte dans le cours.
         CourseAssistant_UpdateTurnSettlement()
@@ -5932,6 +5934,7 @@ Func Render_DrawOverlays()
     Render_DrawTeacherTapTexts()
     RaiseHand_DrawBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     TurnEndWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    LowSelfControlWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     LateStudent_DrawNoteOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 

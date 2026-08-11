@@ -317,6 +317,7 @@ Func Scene_SetActiveScene($iSceneType)
     ; et ses particules ne sont mis a jour qu'en classe).
     ClassroomObject_Reset()
     TurnEndWarning_Reset()
+    LowSelfControlWarning_Reset()
     ; Vide les animations de popup en cours (fade-in/out) : sinon une popup en train
     ; de disparaitre pourrait etre compositee par-dessus la nouvelle scene (#581).
     PopupAnim_Reset()
@@ -1785,6 +1786,15 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False)
     ; normal ; on coupe alors le SFX de soin par defaut.
     If $iAppliedDelta > 0 And Not $bSilentHeal Then
         Sound_PlaySfx("assets/sounds/sfx/69__SFX_heal01.wav")
+    EndIf
+
+    ; Self-control bas (issue #820) : a chaque franchissement du seuil vers le
+    ; bas, on invite le joueur a boire une Batoit. Place ici pour la meme raison
+    ; que le check de crise : toutes les sources de degats passent par cette
+    ; fonction. PV a zero exclu, la crise de nerfs prend alors le relais.
+    If $iOldHp > $LOW_SELF_CONTROL_WARNING_THRESHOLD And Int($g_tScene[$SCENE_PROF_HP]) <= $LOW_SELF_CONTROL_WARNING_THRESHOLD _
+            And Int($g_tScene[$SCENE_PROF_HP]) > 0 And Scene_IsSchool() And Mission_HasActive() Then
+        LowSelfControlWarning_Trigger()
     EndIf
 
     ; Crise de nerfs : le self-control vient de tomber a zero en classe. Check

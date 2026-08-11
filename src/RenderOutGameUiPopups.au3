@@ -488,6 +488,34 @@ Func Render_CalculatePopupOutline($aPoints, $bDrawBelow, $offset = 0)
     EndIf
 EndFunc
 
+; Traduit le gras inline (portions entre marqueurs "**") en markup couleur, seule
+; emphase que Render_ParseColorMarkup sache lire (issue #820). Les cles i18n
+; issues de l'export d'origine (docs/textes/*.bin, section generee de ui.txt)
+; notent leur emphase avec "**" : on la convertit au rendu plutot que de diverger
+; de l'export. Le texte hors marqueurs est remis a $sNormalMarkup, le parseur
+; n'ayant pas de balise « retour a la couleur par defaut ».
+Func Render_BoldMarkupToColorMarkup($sContent, $sBoldMarkup = "[0xF9BB44]", $sNormalMarkup = "[0xFFFFFF]")
+    Local $aSegments = StringSplit(String($sContent), "**", 1)
+    If $aSegments[0] < 2 Then
+        Return String($sContent)
+    EndIf
+
+    Local $sOut = ""
+    For $iSeg = 1 To $aSegments[0]
+        If $aSegments[$iSeg] = "" Then
+            ContinueLoop
+        EndIf
+        ; Segments d'index pair = portions qui etaient entre marqueurs.
+        If Mod($iSeg, 2) = 0 Then
+            $sOut &= $sBoldMarkup & $aSegments[$iSeg] & $sNormalMarkup
+        Else
+            $sOut &= $aSegments[$iSeg]
+        EndIf
+    Next
+
+    Return $sOut
+EndFunc
+
 ; Parse un contenu au format markup couleur en segments [ligne, couleur, texte].
 ; - "[0xRRGGBB]" fixe la couleur (RGB 6 chiffres) du texte qui suit, jusqu'a la
 ;   balise suivante (la couleur reste active d'une ligne a l'autre).
