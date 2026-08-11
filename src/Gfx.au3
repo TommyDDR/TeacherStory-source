@@ -624,7 +624,10 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_SAND
             Fx_Sand($iX, $iY, $iColor)
         Case $TCS_GFX_BUBBLES
-            Fx_Bubbles($iX, $iY, $iColor)
+            ; 3e parametre = decalage horizontal, PAS la couleur : celle-ci est
+            ; le 5e (US #818). Passee en 3e, elle decalait la gerbe de bulles de
+            ; la valeur de l'index de palette (-1 par defaut) et n'etait jamais lue.
+            Fx_Bubbles($iX, $iY, 0, 1, $iColor)
         Case $TCS_GFX_ROW
             Fx_Row($iX, $iY, $iColor)
         Case $TCS_GFX_MULTI_HITS

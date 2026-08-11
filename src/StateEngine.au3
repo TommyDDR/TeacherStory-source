@@ -268,7 +268,10 @@ EndFunc
 ; Joue le feedback d'application d'un etat sur un eleve (cf. en-tete).
 ; Silencieux hors scene ecole, sur un eleve absent (retard, exclusion, toilettes)
 ; ou battu : son sprite n'est alors pas a l'ecran.
-Func State_NotifyStateApplied($iStudentId, $iEtatId)
+; $bNewState : l'etat vient d'etre POSE (et non simplement rafraichi sur un eleve
+; qui le portait deja). Seul l'endormissement s'en sert (US #818) : ses « z » et
+; ses bulles marquent la transition, pas chaque reapplication.
+Func State_NotifyStateApplied($iStudentId, $iEtatId, $bNewState = False)
     If $g_bStateFeedbackSuppressed Then
         Return
     EndIf
@@ -294,6 +297,12 @@ Func State_NotifyStateApplied($iStudentId, $iEtatId)
     Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudentId][$STUDENT_WORLD_Y]) + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
     Teacher_SpawnTapText($iScreenX, $iScreenY, $sStateName, $STATE_APPLY_TAP_RGB, 0, -1, _
             $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
+
+    ; Endormissement (US #818) : « z » en texte tap + bulles a hauteur des bras,
+    ; a la seule pose de l'etat.
+    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ASLEEP Then
+        SleepBubble_SpawnFallAsleepVfx($iStudentId)
+    EndIf
 EndFunc
 
 Func State_GetEffectsForTiming($iEtatId, $sTiming)
@@ -365,7 +374,7 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_STACKS] = $iStacks
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_FLAGS] = String($sFlags)
     Student_InvalidateStatusVisuals($iStudentId)
-    State_NotifyStateApplied($iStudentId, $iEtatId)
+    State_NotifyStateApplied($iStudentId, $iEtatId, True)
 EndFunc
 
 Func State_FindTeacherActiveStateIndex($iEtatId)

@@ -1654,10 +1654,10 @@ Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
 
     _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorTranslateX, 0)
     _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iX + Render_ScaledSize(2), $iY + Render_ScaledSize(15))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iX + Render_ScaledSize(1), $iY + Render_ScaledSize(10))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][1], $g_aStudentTintWidths[$iStudent][1], $g_aStudentTintHeights[$iStudent][1], $iX + Render_ScaledOffset(0), $iY + Render_ScaledOffset(9))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][0], $g_aStudentTintWidths[$iStudent][0], $g_aStudentTintHeights[$iStudent][0], $iX + Render_ScaledSize(1), $iY + Render_ScaledSize(15))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][1], $g_aStudentTintWidths[$iStudent][1], $g_aStudentTintHeights[$iStudent][1], $iX + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_X), $iY + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_Y))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][0], $g_aStudentTintWidths[$iStudent][0], $g_aStudentTintHeights[$iStudent][0], $iX + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_Y))
 
     ; Vignette de carte : toujours la pose au repos debout, quel que soit l'etat
     ; assis/debout de l'eleve en classe.

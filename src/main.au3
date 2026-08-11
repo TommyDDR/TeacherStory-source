@@ -192,9 +192,15 @@ Global Const $STUDENT_EYES_NEUTRE = 2
 ; Yeux de l'eleve KO (12e colonne) : poses tant qu'il porte l'etat KO, et
 ; prioritaires sur toute surcharge d'expression (cf. Student_GetCurrentEyesId).
 Global Const $STUDENT_EYES_KO = 11
+; Yeux fermes de l'eleve endormi (2e colonne, US #818) : memes regles que le KO,
+; qui reste prioritaire sur eux.
+Global Const $STUDENT_EYES_ASLEEP = 1
 ; Etat « KO » de la table `etats` : declare ici (et non dans un module) parce
 ; qu'il est lu par le rendu comme par la logique d'attaques.
 Global Const $STUDENT_ETAT_ID_KO = 6
+; Etat « Endormi » de la table `etats` (US #818) : declare ici pour la meme
+; raison -- yeux fermes + bulle de sommeil au rendu, effets en logique.
+Global Const $STUDENT_ETAT_ID_ASLEEP = 0
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -210,6 +216,35 @@ Global Const $STUDENT_ARMS_IDLE_SEATED = 10
 Global Const $STUDENT_ARMS_RAISE_HAND = 11
 Global Const $STUDENT_ARMS_WRITE_FIRST = 12
 Global Const $STUDENT_ARMS_WRITE_FRAME_COUNT = 6
+; --- Offsets de dessin des couches du sprite eleve --------------------------
+; Position de chaque couche en unites monde, relative a l'ancre de l'eleve
+; (celle de son composite, cf. Student_DrawCompositeLowerToGraphics et
+; Student_DrawUpperHeadGroupToGraphics). Point de reglage unique : recaler les
+; yeux ou la bouche de TOUS les eleves se fait ici, et la vignette de carte
+; (Render_DrawStudentOverlaySpriteToGraphics) suit les memes valeurs.
+Global Const $STUDENT_LAYER_LEGS_OFFSET_X = 2
+Global Const $STUDENT_LAYER_LEGS_OFFSET_Y = 15
+Global Const $STUDENT_LAYER_TORSO_OFFSET_X = 1
+Global Const $STUDENT_LAYER_TORSO_OFFSET_Y = 10
+Global Const $STUDENT_LAYER_TOP_OFFSET_X = 0
+Global Const $STUDENT_LAYER_TOP_OFFSET_Y = 9
+Global Const $STUDENT_LAYER_BOTTOM_OFFSET_X = 1
+Global Const $STUDENT_LAYER_BOTTOM_OFFSET_Y = 15
+Global Const $STUDENT_LAYER_FOOT_OFFSET_X = 2
+Global Const $STUDENT_LAYER_FOOT_OFFSET_Y = 15
+Global Const $STUDENT_LAYER_ARMS_OFFSET_X = -3
+Global Const $STUDENT_LAYER_ARMS_OFFSET_Y = 0
+Global Const $STUDENT_LAYER_HEAD_OFFSET_X = 0
+Global Const $STUDENT_LAYER_HEAD_OFFSET_Y = 0
+Global Const $STUDENT_LAYER_EYES_OFFSET_X = 1
+Global Const $STUDENT_LAYER_EYES_OFFSET_Y = 3
+Global Const $STUDENT_LAYER_MOUTH_OFFSET_X = 2
+Global Const $STUDENT_LAYER_MOUTH_OFFSET_Y = 7
+Global Const $STUDENT_LAYER_HAIR_OFFSET_X = -4
+Global Const $STUDENT_LAYER_HAIR_OFFSET_Y = -6
+; Largeur monde de la tete : axe du miroir du tour de tete (US #741) et de
+; l'ancre miroir de la bulle de sommeil (US #818).
+Global Const $STUDENT_HEAD_WIDTH = 12
 ; Seuils d'ennui qui changent la pose de l'eleve a sa table (US #733) : a partir
 ; de 1 il croise les bras, a partir de 4 il se tient la tete -- et sa bouche
 ; passe alors a $STUDENT_MOUTH_TRISTE (meme seuil).
@@ -1917,6 +1952,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RoomCutscenes.au3"
 #include "SkillCast.au3"
 #include "StudentHeadTraits.au3"
+#include "StudentSleepBubble.au3"
 #include "ExclusionCutscene.au3"
 #include "MoveTableAnim.au3"
 #include "SkillRoulette.au3"
@@ -5583,6 +5619,10 @@ Func Render_DrawScene()
         CorridorProf_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_Begin($PERF_SECTION_CLASSROOM)
         Render_DrawDepthSortedClassroom()
+        ; Bulles de sommeil (US #818) : apres le tri de profondeur, donc devant
+        ; toutes les tables -- l'effet gagne sur tout, comme le KO. Reste sous le
+        ; foreground : un eleve masque par le mur de sa salle l'est aussi.
+        SleepBubble_Draw()
         Perf_End($PERF_SECTION_CLASSROOM)
         Perf_Begin($PERF_SECTION_FOREGROUND)
         If $g_hSchoolForegroundBitmap <> 0 Then

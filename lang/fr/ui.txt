@@ -223,6 +223,7 @@ DoorKnockSound=toc
 LateNote=BILLET DE RETARD|NOM : ::name::|MOTIF :|::reason::
 KeyboardTypeSound=tap
 SleepingNoiseShort=Zz
+StudentSleepZ=z
 WhatElse=Hmm... What else.
 LightSwitch=Interrupteur
 LightSwitchNoise=Clic.

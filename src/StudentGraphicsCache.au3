@@ -525,10 +525,10 @@ Func Student_CreateCompositeUpperBitmap($iIndex)
 EndFunc
 
 Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(10))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $g_aStudentTintWidths[$iIndex][1], $g_aStudentTintHeights[$iIndex][1], $iDstX + Render_ScaledOffset(0), $iDstY + Render_ScaledOffset(9))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $g_aStudentTintWidths[$iIndex][0], $g_aStudentTintHeights[$iIndex][0], $iDstX + Render_ScaledSize(1), $iDstY + Render_ScaledSize(15))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $g_aStudentTintWidths[$iIndex][1], $g_aStudentTintHeights[$iIndex][1], $iDstX + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_Y))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $g_aStudentTintWidths[$iIndex][0], $g_aStudentTintHeights[$iIndex][0], $iDstX + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_Y))
 
     ; Debout a cote de sa chaise (issue #652) : aucune marche a animer, on
     ; n'affiche pas du tout ASSET_STUDENT_FOOT (pas meme une frame figee).
@@ -541,7 +541,7 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     If Not $g_aStudents[$iIndex][$STUDENT_SEATED] And Not LateStudent_IsEntranceFeetFrozen($iIndex) Then
         $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
     EndIf
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize(2), $iDstY + Render_ScaledSize(15))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_Y))
 EndFunc
 
 ; $iArmsIndex = -1 : pose deduite de l'etat de l'eleve (Student_GetCurrentArmsIndex).
@@ -562,7 +562,7 @@ Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArms
         $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
     EndIf
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset(-3), $iDstY + Render_ScaledOffset(0))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_Y))
 EndFunc
 
 ; Colonne de bras a dessiner pour un eleve (US #733) : les poses liees a l'etat
@@ -601,10 +601,10 @@ EndFunc
 ; Student_DrawUpperHeadGroupMirroredToGraphics ci-dessous.
 Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * 12, 0, 12, 10, $iDstX, $iDstY)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset(1), $iDstY + Render_ScaledOffset(2))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, Student_GetCurrentMouthId($iIndex) * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset(2), $iDstY + Render_ScaledOffset(7))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset(-4), $iDstY + Render_ScaledOffset(-6))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * $STUDENT_HEAD_WIDTH, 0, $STUDENT_HEAD_WIDTH, 10, $iDstX + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, Student_GetCurrentMouthId($iIndex) * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
 EndFunc
 
 ; Meme groupe tete, dessine sous un miroir horizontal autour de son propre centre
@@ -614,7 +614,7 @@ EndFunc
 ; Le miroir est defait par son inverse exact (et non ResetTransform) pour ne pas
 ; ecraser un transform exterieur comme le shake de scene (#703).
 Func Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
-    Local $iHeadCenterX = $iDstX + Int(Render_ScaledSize(12) / 2)
+    Local $iHeadCenterX = $iDstX + Int(Render_ScaledSize($STUDENT_HEAD_WIDTH) / 2)
     Local $iMirrorX = $iHeadCenterX * 2
     _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorX, 0)
     _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
@@ -642,12 +642,31 @@ EndFunc
 ; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
 ; L'etat KO passe avant tout le reste (« insensible a tout ») : meme une
 ; expression posee par une animation ne rouvre pas les yeux d'un eleve KO.
+; L'etat Endormi (US #818) suit la meme regle, juste derriere le KO : un eleve
+; ne peut pas etre KO et endormi, mais dans le doute le KO l'emporte.
 Func Student_GetCurrentEyesId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return 0
     EndIf
-    If StudentAttacks_StudentHasEtat($iIndex, $STUDENT_ETAT_ID_KO) Then
-        Return $STUDENT_EYES_KO
+    ; Les deux etats sont resolus en UN balayage des etats actifs : cette
+    ; fonction est appelee par eleve et par frame (Student_EnsureCompositeUpper
+    ; depuis Render_DrawTableGroup), deux StudentAttacks_StudentHasEtat
+    ; enchaines y coutaient deux parcours complets du tableau.
+    Local $bAsleep = False
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> Int($iIndex) Then
+            ContinueLoop
+        EndIf
+        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+        If $iEtatId = $STUDENT_ETAT_ID_KO Then
+            Return $STUDENT_EYES_KO
+        EndIf
+        If $iEtatId = $STUDENT_ETAT_ID_ASLEEP Then
+            $bAsleep = True
+        EndIf
+    Next
+    If $bAsleep Then
+        Return $STUDENT_EYES_ASLEEP
     EndIf
     If $iIndex < UBound($g_aStudentExprEyes) And Int($g_aStudentExprEyes[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprEyes[$iIndex])
