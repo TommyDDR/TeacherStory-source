@@ -41,4 +41,42 @@ Func Test_SaveSerialize()
     Local $aWs[0]
     Save_ParseFlexibleIntList("   ", $aWs, -1)
     _ok(UBound($aWs) = 0, "ParseFlexibleIntList espaces -> vide")
+
+    ; Valeurs negatives : les listes persistees en portent (-1 = aucun / vide).
+    Local $aNeg[3] = [-1, 0, -42]
+    _eq(Save_JoinIntList($aNeg), "-1,0,-42", "JoinIntList valeurs negatives")
+    Local $aNegBack[0]
+    Save_ParseIntList("-1,0,-42", $aNegBack, 3, 0)
+    _ok($aNegBack[0] = -1 And $aNegBack[1] = 0 And $aNegBack[2] = -42, "ParseIntList valeurs negatives")
+
+    ; Jeton non numerique (colonne corrompue) : Number() le ramene a 0 plutot que
+    ; de planter le chargement de la sauvegarde.
+    Local $aJunk[0]
+    Save_ParseIntList("1,abc,3", $aJunk, 3, -1)
+    _ok(UBound($aJunk) = 3 And $aJunk[0] = 1 And $aJunk[1] = 0 And $aJunk[2] = 3, "ParseIntList jeton non numerique -> 0")
+
+    ; Separateur en trop : le jeton vide compte comme une valeur nulle.
+    Local $aTrail[0]
+    Save_ParseFlexibleIntList("4,5,", $aTrail, -1)
+    _ok(UBound($aTrail) = 3 And $aTrail[0] = 4 And $aTrail[1] = 5 And $aTrail[2] = 0, "ParseFlexibleIntList separateur final")
+
+    ; Une seule valeur sans separateur (cas d'un tableau a un element).
+    Local $aOne[0]
+    Save_ParseFlexibleIntList("7", $aOne, -1)
+    _ok(UBound($aOne) = 1 And $aOne[0] = 7, "ParseFlexibleIntList une seule valeur")
+
+    ; Round-trip sur une liste longue (les listes d'etats/objets grossissent).
+    Local $aLong[64]
+    For $i = 0 To 63
+        $aLong[$i] = $i * 3 - 5
+    Next
+    Local $aLongBack[0]
+    Save_ParseIntList(Save_JoinIntList($aLong), $aLongBack, 64, 0)
+    Local $bLongOk = (UBound($aLongBack) = 64)
+    If $bLongOk Then
+        For $i = 0 To 63
+            If $aLongBack[$i] <> $aLong[$i] Then $bLongOk = False
+        Next
+    EndIf
+    _ok($bLongOk, "round-trip join/parse sur 64 valeurs")
 EndFunc

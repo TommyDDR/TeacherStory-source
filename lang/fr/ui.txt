@@ -115,7 +115,6 @@ BuyLabel=Achat
 AnnounceTurn=Tour ::n::
 AnnounceOneAction=Choisissez 1 action
 AnnouncePlayAgain=Rejouez !
-LateNote=[BILLET DE RETARD]|[NOM :] ::name::|[MOTIF :]|::reason::
 Cost=coûte ::n::
 CostFree=gratuit
 PickUp=Ramasser et confisquer
@@ -212,7 +211,6 @@ HelperTip=<font color="#FFFFFF">::name::</font><br/>::desc::
 Duke=Come get some!
 DukeTriggered1=It's time to kick ass.
 DukeTriggered2=+1 aux prochains dégâts
-PeggyTriggered=Hi hi ! Bravo monsieur James !
 DirectorTriggered=On se redresse !
 Dog=Woof.
 TizocTriggered=RRRROUUUUU Achtung !

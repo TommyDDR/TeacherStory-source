@@ -1,76 +1,52 @@
 #include-once
-#include "..\src\SaveSchema.au3"
 #include "..\src\ProgressionModel.au3"
 #include "..\src\CollectionItemsDb.au3"
 #include "_assert.au3"
+#include "_db.au3"
 
-; Tests d'integration sur les donnees de seed : on cree une base temporaire
-; fraiche (Save_EnsureSchema), puis on verifie l'integrite des tables seedees et
-; la logique de progression. Couvre ce qui n'etait valide qu'en jouant (1139
-; INSERT). Necessite sqlite3.dll (cf. _Test_SqliteDllPath, demarre par run_all).
-
-; Chemin de la DLL SQLite (x86/x64) cote src.
-Func _Test_SqliteDllPath()
-    Return @ScriptDir & "\..\src\" & (@AutoItX64 ? "sqlite3_x64.dll" : "sqlite3.dll")
-EndFunc
-
-; Ouvre une base temporaire fraiche et la seed. Retourne son chemin.
-Func _Test_OpenSeededDb()
-    Local $sDb = @ScriptDir & "\_test_seed.db"
-    FileDelete($sDb)
-    $g_hSaveDb = _SQLite_Open($sDb)
-    Save_EnsureSchema()
-    Return $sDb
-EndFunc
-
-Func _Test_Count($sTable)
-    Local $aRes, $iRows, $iCols
-    If _SQLite_GetTable2d($g_hSaveDb, "SELECT COUNT(*) FROM " & $sTable, $aRes, $iRows, $iCols) <> $SQLITE_OK Then
-        Return -1
-    EndIf
-    Return Int($aRes[1][0])
-EndFunc
-
-; Premiere colonne de la premiere ligne d'une requete scalaire (-1 si erreur).
-Func _Test_Scalar($sSql)
-    Local $aRes, $iRows, $iCols
-    If _SQLite_GetTable2d($g_hSaveDb, $sSql, $aRes, $iRows, $iCols) <> $SQLITE_OK Then
-        Return -1
-    EndIf
-    Return Int($aRes[1][0])
-EndFunc
-
-; Nombre de lignes orphelines : $sChild.$sFk ne correspond a aucun $sParent.id.
-Func _Test_Orphans($sChild, $sFk, $sParent)
-    Local $aRes, $iRows, $iCols
-    Local $sSql = "SELECT COUNT(*) FROM " & $sChild & " WHERE " & $sFk & " NOT IN (SELECT id FROM " & $sParent & ")"
-    If _SQLite_GetTable2d($g_hSaveDb, $sSql, $aRes, $iRows, $iCols) <> $SQLITE_OK Then
-        Return -1
-    EndIf
-    Return Int($aRes[1][0])
-EndFunc
+; Tests d'integration sur les donnees de seed : la base temporaire fraiche est
+; ouverte et seedee par _db.au3 (partagee avec les autres suites DB), puis on
+; verifie l'integrite des tables seedees et la logique de progression.
+; Couvre ce qui n'etait valide qu'en jouant (1139 INSERT).
 
 ; Nombre d'objets de collection dont le PNG (colonne `asset`) manque sur le
 ; disque : une faute de frappe laisserait sinon un bilan de cours sans image.
 Func _Test_CountMissingItemAssets()
-    Local $aRes, $iRows, $iCols
-    If _SQLite_GetTable2d($g_hSaveDb, "SELECT asset FROM collection_items ORDER BY id", $aRes, $iRows, $iCols) <> $SQLITE_OK Then
+    Local $aAssets[0]
+    If _Test_ColumnValues("SELECT asset FROM collection_items ORDER BY id", $aAssets) < 0 Then
         Return -1
     EndIf
+    Return _Test_CountMissingFiles($aAssets, $COLLECTION_ITEM_ASSET_DIR)
+EndFunc
 
-    Local $iMissing = 0
-    For $i = 1 To $iRows
-        Local $sPath = @ScriptDir & "\..\" & StringReplace($COLLECTION_ITEM_ASSET_DIR & $aRes[$i][0], "/", "\")
-        If Not FileExists($sPath) Then
-            $iMissing += 1
-        EndIf
-    Next
-    Return $iMissing
+; Nombre d'icones manquantes sur le disque pour la colonne $sColumn de $sTable.
+; Les chemins stockes sont relatifs a assets\ ("images/skills/passive/0.png").
+Func _Test_CountMissingIcons($sTable, $sColumn)
+    Local $aAssets[0]
+    If _Test_ColumnValues("SELECT " & $sColumn & " FROM " & $sTable & " ORDER BY id", $aAssets) < 0 Then
+        Return -1
+    EndIf
+    Return _Test_CountMissingFiles($aAssets, "assets/")
+EndFunc
+
+; Nombre de plages [$sMin,$sMax] de $sTable qui se chevauchent. Les resolveurs
+; (Mission_GetClassSizeRuleIndex, tirage pondere des notes) prennent la PREMIERE
+; plage qui matche : un chevauchement rend la seconde inatteignable.
+Func _Test_CountOverlappingRanges($sTable, $sMin, $sMax)
+    Return _Test_Scalar("SELECT COUNT(*) FROM " & $sTable & " a JOIN " & $sTable & " b" & _
+            " ON a." & $sMin & " < b." & $sMin & " AND a." & $sMax & " >= b." & $sMin)
+EndFunc
+
+; Nombre de trous entre deux plages consecutives (chaque plage doit commencer
+; juste apres la fin de la precedente).
+Func _Test_CountRangeGaps($sTable, $sMin, $sMax)
+    Return _Test_Scalar("SELECT COUNT(*) FROM " & $sTable & " a WHERE a." & $sMin & " > (SELECT MIN(" & $sMin & ") FROM " & $sTable & ")" & _
+            " AND NOT EXISTS (SELECT 1 FROM " & $sTable & " b WHERE b." & $sMax & " = a." & $sMin & " - 1)")
 EndFunc
 
 Func Test_SeedDb()
     _Test_Section("Seed DB")
-    Local $sDb = _Test_OpenSeededDb()
+    _Test_OpenSharedSeededDb()
 
     ; Integrite du seed : les tables de donnees sont peuplees.
     _ok(_Test_Count("teacher_progression") >= 40, "teacher_progression >= 40 niveaux")
@@ -146,8 +122,118 @@ Func Test_SeedDb()
     _ok(_Test_Orphans("character_pet_skills", "skill_id", "skills") = 0, "character_pet_skills.skill_id -> skills (0 orphelin)")
     _ok(_Test_Orphans("etat_effets", "etat_id", "etats") = 0, "etat_effets.etat_id -> etats (0 orphelin)")
 
-    ; Nettoyage
-    _SQLite_Close($g_hSaveDb)
-    $g_hSaveDb = 0
-    FileDelete($sDb)
+    ; --- Skills : ensembles de valeurs lus par SkillsLogic ------------------
+    ; Une valeur hors ensemble (faute de frappe dans un INSERT) laisse un skill
+    ; inutilisable ou invisible sans aucune erreur au demarrage.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE cost < 0 OR cd < 0"), 0, "skills : cost et cd positifs")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE quick NOT IN (0, 1)"), 0, "skills : quick booleen")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE name = '' OR desc = ''"), 0, "skills : nom et description non vides")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE target_type NOT IN ('none', 'self', 'student', 'student_pair', 'table', 'column', 'row', 'all_students')"), 0, "skills : target_type dans l'ensemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE effect_mode NOT IN ('direct', 'scripted')"), 0, "skills : effect_mode dans l'ensemble connu")
+    ; Un skill scripte doit avoir sa logic_key, sinon SkillsLogic n'a rien a appeler.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE effect_mode = 'scripted' AND (logic_key IS NULL OR logic_key = '')"), 0, "skills : tout skill scripte a une logic_key")
+    ; Un skill direct doit avoir au moins un effet a appliquer.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE effect_mode = 'direct' AND id NOT IN (SELECT skill_id FROM skill_effects)"), 0, "skills : tout skill direct a au moins un effet")
+    ; `skills.asset_path` n'est pas un chemin charge tel quel : c'est la CLE lue
+    ; par SkillsModel_GetAssetIdFromPath, qui la traduit en id d'asset (avec des
+    ; alias : unlock.png -> icone add, images/special_actions/ = ancien chemin de
+    ; images/skills/special_actions/). Une valeur hors de cet ensemble donne -1,
+    ; donc un skill sans icone. On valide donc l'ensemble reconnu, pas le disque.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE asset_path IS NOT NULL AND asset_path <> ''" & _
+            " AND asset_path NOT GLOB 'images/skills/active/[0-9]*.png'" & _
+            " AND asset_path NOT GLOB 'images/skills/chouchou/[0-9]*.png'" & _
+            " AND asset_path NOT IN ('images/skills/active/add.png', 'images/skills/active/unlock.png', 'images/skills/active/lock.png'," & _
+            " 'images/skills/off_class/repos.png', 'images/skills/off_class/correct.png'," & _
+            " 'images/skills/off_class/redigerCours2.png', 'images/skills/off_class/maladie.png'," & _
+            " 'images/skills/special_actions/swap.png', 'images/special_actions/swap.png'," & _
+            " 'images/skills/special_actions/ChoosePet.png', 'images/special_actions/ChoosePet.png')"), 0, _
+            "skills : asset_path reconnu par SkillsModel_GetAssetIdFromPath")
+    ; Un skill de la main de cours ou du chouchou est dessine par son icone : sans
+    ; asset_path, la case du HUD reste vide. (Les actions offclass de la salle des
+    ; profs sont au contraire des boutons texte : pas d'icone attendue.)
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE (asset_path IS NULL OR asset_path = '')" & _
+            " AND id IN (SELECT skill_id FROM skill_availability WHERE enabled = 1 AND slot_group IN ('course_skills', 'favorite_actions'))"), 0, _
+            "skills : tout skill de la main de cours ou du chouchou a une icone")
+
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_availability WHERE context NOT IN ('in_class', 'event', 'teacher_lounge', 'home')"), 0, "skill_availability : context dans l'ensemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_availability WHERE availability_mode NOT IN ('random_hand', 'fixed_every_turn', 'event_triggered', 'favorite_granted')"), 0, "skill_availability : availability_mode dans l'ensemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_availability WHERE slot_group NOT IN ('course_skills', 'course_actions', 'event_actions', 'favorite_actions', 'offclass_skills')"), 0, "skill_availability : slot_group dans l'ensemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_availability WHERE enabled NOT IN (0, 1)"), 0, "skill_availability : enabled booleen")
+    ; Un declenchement par evenement sans trigger_key ne partirait jamais.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_availability WHERE availability_mode = 'event_triggered' AND (trigger_key IS NULL OR trigger_key = '')"), 0, "skill_availability : event_triggered a une trigger_key")
+
+    ; 'default', 'level' et 'choice' sont les trois regles evaluees par
+    ; Skills_IsUnlocked ; 'variant' n'a volontairement aucun Case (les variantes
+    ; ameliorees d'un skill sont accordees autrement, jamais debloquees seules).
+    ; Toute autre valeur laisserait le skill verrouille sans que rien ne le dise.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_unlocks WHERE unlock_type NOT IN ('default', 'level', 'choice', 'variant')"), 0, "skill_unlocks : unlock_type dans l'ensemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_unlocks WHERE unlock_value < 1"), 0, "skill_unlocks : unlock_value >= 1")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE timing = '' OR target = '' OR effect_type = ''"), 0, "skill_effects : timing, target et effect_type renseignes")
+
+    ; Passifs : le HUD de choix affiche l'icone et le libelle, une icone absente
+    ; laisse une carte vide (cf. SkillChoice).
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM passive_skills WHERE name = '' OR desc = '' OR logic_key = '' OR asset_path = ''"), 0, "passive_skills : colonnes renseignees")
+    ; -1 est la seule valeur negative admise (sentinelle "tout", cf. le passif
+    ; reveal_students niveau 4 qui revele toute la classe).
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM passive_skills WHERE value < -1"), 0, "passive_skills : value >= -1")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT asset_path) FROM passive_skills"), _Test_Count("passive_skills"), "passive_skills : icones non partagees")
+    _eq(_Test_CountMissingIcons("passive_skills", "asset_path"), 0, "passive_skills : icones presentes sur le disque")
+
+    ; --- Caracteres et attaques d'eleves -----------------------------------
+    ; Bornes lues par Data_BuildAvailableCharacterIndexPool (rarete/unicite) et
+    ; par le calcul de difficulte d'offre (hostilite moyenne).
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE hostility < 1 OR hostility > 5"), 0, "characters : hostilite dans 1..5")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE rare < -1 OR rare > 5"), 0, "characters : rarete dans -1..5")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE uniqu < 1"), 0, "characters : unicite >= 1")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE level < 0"), 0, "characters : niveau d'apparition positif")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE name = '' OR desc = ''"), 0, "characters : nom et description non vides")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE id NOT IN (SELECT character_id FROM character_attacks)"), 0, "characters : tout caractere a au moins une attaque")
+
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE name = ''"), 0, "student_attacks : nom non vide")
+    ; Cibles resolues par StudentAttacks_ResolveTargets : une valeur hors de cet
+    ; ensemble ne matche aucun Case, donc l'attaque ne touche personne. La regle
+    ; ne vaut que pour les attaques SANS logic_key : StudentAttacks_ApplyAttack
+    ; dispatche d'abord sur logic_key et sort avant de lire `target`.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE (logic_key IS NULL OR logic_key = '')" & _
+            " AND target NOT IN ('', 'teacher', 'self', 'other', 'others', 'neighbour', 'neighbours', 'table', 'all'," & _
+            " 'self+other', 'self+others', 'self+neighbour', 'self/other', 'loved', 'chouchou')"), 0, _
+            "student_attacks : target resolue par StudentAttacks_ResolveTargets")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE level < 0 OR ultima < 0 OR boredom < 0"), 0, "student_attacks : niveau, ultima et ennui positifs")
+    ; Etats infliges / conditions : -1 = aucun, sinon la ligne doit exister.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE etat <> -1 AND etat NOT IN (SELECT id FROM etats)"), 0, "student_attacks : etat inflige connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE condition_etat <> -1 AND condition_etat NOT IN (SELECT id FROM etats)"), 0, "student_attacks : etat de condition connu")
+    ; Une attaque scriptee sans logic_key ne fait rien.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE type = 'scripted' AND (logic_key IS NULL OR logic_key = '')"), 0, "student_attacks : attaque scriptee avec logic_key")
+
+    ; Etats : le type pilote l'affichage (critique = -1), le mode la resolution.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM etats WHERE name = '' OR desc = ''"), 0, "etats : nom et description non vides")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM etats WHERE logic_mode NOT IN ('simple', 'scripted')"), 0, "etats : logic_mode dans l'ensemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM etat_effets WHERE timing = '' OR effect_type = '' OR target = ''"), 0, "etat_effets : timing, effect_type et target renseignes")
+
+    ; --- Regles de mission -------------------------------------------------
+    ; Plages de taille de classe : bornes ordonnees, disjointes et couvrant
+    ; 1..40 sans trou (Mission_GetClassSizeRuleIndex prend la premiere qui matche).
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM mission_class_size_rules WHERE level_min > level_max OR student_min > student_max"), 0, "mission_class_size_rules : bornes ordonnees")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM mission_class_size_rules WHERE level_min < 1 OR student_min < 1"), 0, "mission_class_size_rules : niveaux et effectifs >= 1")
+    _eq(_Test_Scalar("SELECT MIN(level_min) FROM mission_class_size_rules"), 1, "mission_class_size_rules : couverture des le niveau 1")
+    _eq(_Test_Scalar("SELECT MAX(level_max) FROM mission_class_size_rules"), 40, "mission_class_size_rules : couverture jusqu'au niveau 40")
+    _eq(_Test_CountOverlappingRanges("mission_class_size_rules", "level_min", "level_max"), 0, "mission_class_size_rules : plages disjointes")
+    _eq(_Test_CountRangeGaps("mission_class_size_rules", "level_min", "level_max"), 0, "mission_class_size_rules : aucun trou entre les plages")
+
+    ; Poids des notes de depart : plages disjointes et sans trou, poids > 0, et
+    ; somme a 100 (le tirage pondere suppose un total de 100).
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM mission_base_grade_weights WHERE note_min > note_max OR weight < 1"), 0, "mission_base_grade_weights : bornes ordonnees et poids > 0")
+    _eq(_Test_CountOverlappingRanges("mission_base_grade_weights", "note_min", "note_max"), 0, "mission_base_grade_weights : plages disjointes")
+    _eq(_Test_CountRangeGaps("mission_base_grade_weights", "note_min", "note_max"), 0, "mission_base_grade_weights : aucun trou entre les plages")
+    _eq(_Test_Scalar("SELECT SUM(weight) FROM mission_base_grade_weights"), 100, "mission_base_grade_weights : somme des poids = 100")
+
+    ; Types de cours : les 3 ids attendus par $COURSE_TYPE_* (MissionModel).
+    _eq(_Test_Count("course_types"), 3, "course_types = 3 lignes")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM course_types WHERE id NOT IN (0, 1, 2) OR name = ''"), 0, "course_types : ids 0..2 et noms non vides")
+
+    ; Assistants : le roster de la salle des profs est indexe par roster_index.
+    _eq(_Test_Count("assistants"), 8, "assistants = 8 lignes")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM assistants WHERE name = '' OR description = ''"), 0, "assistants : nom et description non vides")
+    _eq(_Test_Scalar("SELECT MIN(roster_index) FROM assistants"), 0, "assistants : roster_index demarre a 0")
+    _eq(_Test_Scalar("SELECT MAX(roster_index) FROM assistants"), 7, "assistants : roster_index contigu jusqu'a 7")
 EndFunc

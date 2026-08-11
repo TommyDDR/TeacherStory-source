@@ -653,12 +653,16 @@ Func Save_EnsureMissionClassSizeRules()
             "student_max INTEGER NOT NULL, " & _
             "PRIMARY KEY(level_min, level_max))")
 
+    ; Les plages de niveaux doivent rester DISJOINTES et couvrir 1..40 sans trou :
+    ; Mission_GetClassSizeRuleIndex renvoie la PREMIERE plage qui contient le
+    ; niveau, donc deux plages qui se chevauchent rendent la seconde inatteignable
+    ; sur la partie commune (cf. tests\test_seed_db.au3).
     Local $aSql[5] = [ _
         "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (1, 1, 5, 5);", _
         "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (2, 8, 5, 6);", _
         "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (9, 10, 5, 7);", _
         "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (11, 29, 6, 7);", _
-        "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (14, 40, 6, 8);" _
+        "INSERT INTO mission_class_size_rules (level_min, level_max, student_min, student_max) VALUES (30, 40, 6, 8);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion mission_class_size_rules")

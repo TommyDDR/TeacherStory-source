@@ -75,6 +75,12 @@ Func L10n_Random($sKey, $mParams = Default)
     Return __L10n_Format($sText, $mParams)
 EndFunc
 
+; True si le groupe de tirage $sKey existe (locale active ou repli). Pendant de
+; L10n_Has pour random.txt.
+Func L10n_HasRandom($sKey)
+    Return MapExists($g_mL10nRandom, $sKey) Or MapExists($g_mL10nRandomFallback, $sKey)
+EndFunc
+
 ; Code de la locale active ("fr", "en", ...).
 Func L10n_Locale()
     Return $g_sL10nLocale

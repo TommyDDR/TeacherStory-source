@@ -1,0 +1,103 @@
+#include-once
+#include "..\src\ValeursDb.au3"
+#include "..\src\Localization.au3"
+#include "_assert.au3"
+#include "_db.au3"
+
+; Tests des "valeurs du passe" (popup des cadres de la chambre, issue #429) et
+; des chapeaux debloques par grade (issue #444).
+; Les deux lignes d'en-tete de la popup sont construites a la main (numerotation
+; a rebours + article contracte) : c'est de la mise en forme de texte, invisible
+; en test manuel jusqu'a ce qu'on tombe sur le bon cadre. Les chapeaux sont
+; charges par reconstruction du nom de fichier depuis la colonne `chapeau` : une
+; coquille laisse James tete nue sans aucune erreur.
+
+; Nombre de PNG de chapeau manquants (face + dos pour chaque cle non vide).
+Func _Test_CountMissingHatAssets()
+    Local $aKeys[0]
+    If _Test_ColumnValues("SELECT chapeau FROM valeurs WHERE chapeau <> '' ORDER BY id", $aKeys) < 0 Then
+        Return -1
+    EndIf
+
+    Local $iMissing = 0
+    For $i = 0 To UBound($aKeys) - 1
+        Local $sBase = "assets/images/chapeaux/chapeau_" & $aKeys[$i]
+        If Not FileExists(_Test_RepoPath($sBase & ".png")) Then $iMissing += 1
+        If Not FileExists(_Test_RepoPath($sBase & "-2.png")) Then $iMissing += 1
+    Next
+    Return $iMissing
+EndFunc
+
+Func Test_ValeursHats()
+    _Test_Section("Valeurs / chapeaux")
+    _Test_OpenSharedSeededDb()
+    L10n_Init("fr")
+
+    _ok(Valeurs_LoadDefinitions(), "Valeurs_LoadDefinitions() sur la base seedee")
+    _eq(UBound($g_aValeurDefs), 8, "8 valeurs chargees")
+
+    ; --- Index par id : bornes ----------------------------------------------
+    _ok(Valeurs_GetIndexById(1) >= 0, "GetIndexById(1) trouve la premiere valeur")
+    _ok(Valeurs_GetIndexById($VALEUR_PRESENT_ID) >= 0, "GetIndexById(valeur du present) trouve")
+    _eq(Valeurs_GetIndexById(0), -1, "GetIndexById(0) -> -1 (les ids demarrent a 1)")
+    _eq(Valeurs_GetIndexById(99), -1, "GetIndexById(hors table) -> -1")
+    _eq(Valeurs_GetFieldById(99, $VALEUR_DEF_NOM), "", "GetFieldById(id inconnu) -> ''")
+
+    ; --- Article contracte du metier ----------------------------------------
+    _eq(Valeurs_MetierWithArticle("capitaine"), "le capitaine", "consonne -> 'le '")
+    _eq(Valeurs_MetierWithArticle("architecte"), "l'architecte", "voyelle -> l'apostrophe")
+    _eq(Valeurs_MetierWithArticle("instituteur"), "l'instituteur", "voyelle i -> l'apostrophe")
+    ; Voyelle accentuee : la liste de voyelles couvre les accents (ChrW pour ne
+    ; pas dependre de l'encodage de ce fichier de test).
+    Local $sAccent = ChrW(0xE9) & "picier"
+    _eq(Valeurs_MetierWithArticle($sAccent), "l'" & $sAccent, "voyelle accentuee (e aigu) -> l'apostrophe")
+    ; Initiale en majuscule : la comparaison est faite en minuscules.
+    _eq(Valeurs_MetierWithArticle("Architecte"), "l'Architecte", "majuscule voyelle -> l'apostrophe")
+    _eq(Valeurs_MetierWithArticle("Capitaine"), "le Capitaine", "majuscule consonne -> 'le '")
+    ; Le 'y' est traite comme une voyelle par la liste.
+    _eq(Valeurs_MetierWithArticle("yogi"), "l'yogi", "y traite comme une voyelle")
+    ; Metier vide (valeur du present) : pas d'article fantome.
+    _eq(Valeurs_MetierWithArticle(""), "", "metier vide -> ''")
+
+    ; --- Ligne d'en-tete : numerotation a rebours ----------------------------
+    ; Le tableau 1 est le plus ancien debloque, donc la "Septieme" valeur.
+    _eq(Valeurs_BuildHeaderLine(1), L10n_Get("Valeur_HeaderPast", __L10n_P("ordinal", L10n_Get("Ordinal_Septieme"))), "en-tete du tableau 1 = Septieme valeur")
+    _eq(Valeurs_BuildHeaderLine(4), L10n_Get("Valeur_HeaderPast", __L10n_P("ordinal", L10n_Get("Ordinal_Quatrieme"))), "en-tete du tableau 4 = Quatrieme valeur")
+    _eq(Valeurs_BuildHeaderLine(7), L10n_Get("Valeur_HeaderPast", __L10n_P("ordinal", L10n_Get("Ordinal_Premiere"))), "en-tete du tableau 7 = Premiere valeur")
+    _eq(Valeurs_BuildHeaderLine($VALEUR_PRESENT_ID), L10n_Get("Valeur_HeaderPresent"), "en-tete du tableau 8 = valeur du present")
+    _eq(Valeurs_BuildHeaderLine(0), "", "en-tete hors bornes (0) -> ''")
+    _eq(Valeurs_BuildHeaderLine(9), "", "en-tete hors bornes (9) -> ''")
+    ; Aucun placeholder residuel dans les 8 en-tetes.
+    Local $iHeaderLeftover = 0
+    For $iId = 1 To 8
+        If StringInStr(Valeurs_BuildHeaderLine($iId), "::") > 0 Then $iHeaderLeftover += 1
+    Next
+    _eq($iHeaderLeftover, 0, "en-tetes : aucun ::param:: residuel")
+
+    ; --- Ligne "Representee par ..." ----------------------------------------
+    Local $sLine1 = Valeurs_BuildRepresenteeLine(1)
+    _ok(StringInStr($sLine1, "::") = 0, "ligne representee : ::param:: substitue (" & $sLine1 & ")")
+    _ok(StringInStr($sLine1, Valeurs_GetFieldById(1, $VALEUR_DEF_NOM)) > 0, "ligne representee : contient le nom du personnage")
+    _ok(StringInStr($sLine1, Valeurs_GetFieldById(1, $VALEUR_DEF_METIER)) > 0, "ligne representee : contient le metier")
+    _eq(Valeurs_BuildRepresenteeLine($VALEUR_PRESENT_ID), L10n_Get("Valeur_RepresenteePresent"), "ligne representee du present = texte dedie")
+    ; Les 7 valeurs du passe donnent toutes une ligne complete.
+    Local $iLineIssues = 0
+    For $iId = 1 To 7
+        Local $sLine = Valeurs_BuildRepresenteeLine($iId)
+        If $sLine = "" Or StringInStr($sLine, "::") > 0 Or StringInStr($sLine, "[") = 1 Then $iLineIssues += 1
+    Next
+    _eq($iLineIssues, 0, "les 7 valeurs du passe ont une ligne representee complete")
+
+    ; --- Donnees de la table ------------------------------------------------
+    _eq(_Test_Scalar("SELECT MIN(id) FROM valeurs"), 1, "valeurs : ids demarrent a 1")
+    _eq(_Test_Scalar("SELECT MAX(id) FROM valeurs"), 8, "valeurs : ids vont jusqu'a 8")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE nom = '' OR titre = ''"), 0, "valeurs : nom et titre non vides")
+    ; Seule la valeur du present (id 8) n'a ni metier ni description.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE (metier = '' OR description = '') AND id <> " & $VALEUR_PRESENT_ID), 0, "valeurs : metier et description remplis pour le passe")
+
+    ; --- Chapeaux -----------------------------------------------------------
+    ; Un chapeau par valeur, tous distincts : la cle sert de nom de fichier.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE chapeau = ''"), 0, "chapeaux : cle renseignee pour les 8 valeurs")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT chapeau) FROM valeurs"), 8, "chapeaux : cles uniques")
+    _eq(_Test_CountMissingHatAssets(), 0, "chapeaux : PNG face et dos presents sur le disque")
+EndFunc

@@ -5,19 +5,36 @@
 ; Resultats : console + tests\last_results.txt. Code de sortie : 0 si tout passe,
 ; sinon le nombre d'echecs. Pour ajouter une suite : creer tests\test_xxx.au3
 ; avec une Func Test_Xxx(), l'#include ici, et l'appeler ci-dessous.
+; Les suites adossees a la base de sauvegarde partagent une base temporaire
+; seedee une seule fois (cf. tests\_db.au3).
 
 #include "_assert.au3"
+#include "_db.au3"
 #include "test_localization.au3"
+#include "test_l10n_usage.au3"
 #include "test_save_serialize.au3"
+#include "test_hittest.au3"
 #include "test_seed_db.au3"
+#include "test_items_packs.au3"
+#include "test_progression_state.au3"
+#include "test_valeurs_hats.au3"
 
-; SQLite demarre une fois (les tests DB ouvrent des bases temporaires).
+; SQLite demarre une fois (les tests DB ouvrent une base temporaire partagee).
 _SQLite_Startup(_Test_SqliteDllPath(), False, 1)
 
+; Suites sans base de donnees.
 Test_Localization()
+Test_L10nUsage()
 Test_SaveSerialize()
-Test_SeedDb()
+Test_HitTest()
 
+; Suites adossees a la base seedee.
+Test_SeedDb()
+Test_ItemsPacks()
+Test_ProgressionState()
+Test_ValeursHats()
+
+_Test_CloseSharedSeededDb()
 _SQLite_Shutdown()
 
 Local $sOut = _Test_Report()
