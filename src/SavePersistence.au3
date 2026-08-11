@@ -77,50 +77,84 @@ Func Save_LoadGame()
     Save_LoadActiveMission()
     Save_LoadStudentActiveStates()
     Save_LoadTeacherActiveStates()
-    Save_LoadEncounteredCharacters()
+    Save_LoadCharacterPetDraws()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc
 
-; Caracteres deja rencontres en cours (cumulatif sur la partie).
-Func Save_LoadEncounteredCharacters()
-    ReDim $g_aEncounteredCharacterIds[0]
+; Skills de chouchou tires au sort sur le grade courant (US #822). Le tableau est
+; creux et indexe par id de caractere : -1 = aucun tirage.
+Func Save_LoadCharacterPetDraws()
+    ReDim $g_aCharacterPetDrawnSkillIds[0]
     If $g_hSaveDb = 0 Then
         Return
     EndIf
 
     Local $hQuery = 0
     Local $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT character_id FROM encountered_characters", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT character_id, skill_id FROM character_pet_draws", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
     While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
-        Local $iCount = UBound($g_aEncounteredCharacterIds)
-        ReDim $g_aEncounteredCharacterIds[$iCount + 1]
-        $g_aEncounteredCharacterIds[$iCount] = Int(Number($aRow[0]))
+        CharacterPet_StoreDrawnSkillId(Int(Number($aRow[0])), Int(Number($aRow[1])))
     WEnd
     _SQLite_QueryFinalize($hQuery)
 EndFunc
 
-Func Character_HasBeenEncountered($iCharacterId)
-    For $i = 0 To UBound($g_aEncounteredCharacterIds) - 1
-        If Int($g_aEncounteredCharacterIds[$i]) = Int($iCharacterId) Then
-            Return True
-        EndIf
-    Next
-    Return False
+Func CharacterPet_GetDrawnSkillId($iCharacterId)
+    Local $iIndex = Int($iCharacterId)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aCharacterPetDrawnSkillIds) Then
+        Return -1
+    EndIf
+    Return Int($g_aCharacterPetDrawnSkillIds[$iIndex])
 EndFunc
 
-; Marque un caractere comme rencontre en cours (memoire + base, idempotent).
-Func Character_MarkEncountered($iCharacterId)
-    If Character_HasBeenEncountered($iCharacterId) Then
+; Ecrit le tirage en memoire uniquement (agrandit le tableau creux au besoin).
+Func CharacterPet_StoreDrawnSkillId($iCharacterId, $iSkillId)
+    Local $iIndex = Int($iCharacterId)
+    If $iIndex < 0 Then
         Return
     EndIf
-    Local $iCount = UBound($g_aEncounteredCharacterIds)
-    ReDim $g_aEncounteredCharacterIds[$iCount + 1]
-    $g_aEncounteredCharacterIds[$iCount] = Int($iCharacterId)
+    Local $iOldSize = UBound($g_aCharacterPetDrawnSkillIds)
+    If $iIndex >= $iOldSize Then
+        ReDim $g_aCharacterPetDrawnSkillIds[$iIndex + 1]
+        For $i = $iOldSize To $iIndex - 1
+            $g_aCharacterPetDrawnSkillIds[$i] = -1
+        Next
+    EndIf
+    $g_aCharacterPetDrawnSkillIds[$iIndex] = Int($iSkillId)
+EndFunc
+
+; Tire au sort le skill de chouchou du caractere s'il n'en a pas encore un pour ce
+; grade, et retourne le skill effectif (-1 si le caractere n'a aucun pool, cas
+; deja bloque au demarrage par Data_ValidateCharacterPetSkills). Tirage
+; independant par caractere : deux caracteres peuvent porter le meme skill.
+Func CharacterPet_EnsureDrawnSkillId($iCharacterId)
+    Local $iSkillId = CharacterPet_GetDrawnSkillId($iCharacterId)
+    If $iSkillId >= 0 Then
+        Return $iSkillId
+    EndIf
+
+    Local $aSkillIds[0]
+    Local $iPoolCount = Data_BuildCharacterPetSkillPool($iCharacterId, $aSkillIds)
+    If $iPoolCount = 0 Then
+        Return -1
+    EndIf
+
+    $iSkillId = Int($aSkillIds[Random(0, $iPoolCount - 1, 1)])
+    CharacterPet_StoreDrawnSkillId($iCharacterId, $iSkillId)
     If $g_hSaveDb <> 0 Then
-        Save_Exec("INSERT OR IGNORE INTO encountered_characters (character_id) VALUES (" & Int($iCharacterId) & ")")
+        Save_Exec("INSERT OR REPLACE INTO character_pet_draws (character_id, skill_id) VALUES (" & Int($iCharacterId) & ", " & $iSkillId & ")")
+    EndIf
+    Return $iSkillId
+EndFunc
+
+; Vacances scolaires : tous les caracteres redeviennent inconnus, le prochain
+; chouchou de chaque caractere provoquera un nouveau tirage.
+Func CharacterPet_ResetDraws()
+    ReDim $g_aCharacterPetDrawnSkillIds[0]
+    If $g_hSaveDb <> 0 Then
+        Save_Exec("DELETE FROM character_pet_draws")
     EndIf
 EndFunc
 

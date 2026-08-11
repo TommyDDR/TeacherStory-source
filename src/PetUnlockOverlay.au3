@@ -81,9 +81,11 @@ Func PetUnlockOverlay_Render($hGfx)
 EndFunc
 
 ; Construit (ou reutilise) le bitmap du panneau. Cle de cache = caractere affiche
-; + largeur demandee : tout le reste du contenu en decoule.
+; + son skill de chouchou tire au sort (US #822 : le meme caractere peut porter un
+; skill different d'un grade a l'autre) + largeur demandee : tout le reste du
+; contenu en decoule.
 Func PetUnlockOverlay_EnsurePanelCache($hMeasureGfx, $iPanelW, $iViewW)
-    Local $sKey = $g_iPetUnlockOverlayCharacterId & "|" & $iPanelW & "|" & $iViewW
+    Local $sKey = $g_iPetUnlockOverlayCharacterId & "|" & Int(Data_GetCharacterSpecialActionId($g_iPetUnlockOverlayCharacterId)) & "|" & $iPanelW & "|" & $iViewW
     If $g_hPetUnlockOverlayPanelBmp <> 0 And $g_sPetUnlockOverlayPanelKey = $sKey Then Return
 
     PetUnlockOverlay_DisposePanelCache()

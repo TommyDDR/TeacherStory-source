@@ -1352,10 +1352,12 @@ Global $g_iTeacherSortCacheSegment[4] = [0, 0, 0, 0]
 Global $g_iTeacherSortCacheIso[4] = [0, 0, 0, 0]
 Global $g_bStaffRoomDoorOpen = False
 Global $g_bSchoolIntroDoorOpen = False
+; Depuis l'US #822 un caractere n'a plus de skill de chouchou fige : le pool des
+; skills possibles vit dans $g_aCharacterPetSkillPool et le skill effectif est
+; tire au sort par grade (cf. Data_GetCharacterSpecialActionId).
 Global Enum _
     $CHARACTER_DEF_ID = 0, _
     $CHARACTER_DEF_NAME, _
-    $CHARACTER_DEF_SPECIAL_ACTION, _
     $CHARACTER_DEF_LEVEL, _
     $CHARACTER_DEF_HOSTILITY, _
     $CHARACTER_DEF_RARE, _
@@ -1366,6 +1368,15 @@ Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 ; O(n) du tableau personnages. Tableau creux indexe par id, reconstruit a chaque
 ; chargement par Data_BuildCharacterIdIndex, sur le modele de $g_aSkillIdToIndex.
 Global $g_aCharacterIdToIndex[0]
+; Liste des skills de chouchou possibles par caractere (US #822) : un caractere
+; n'a plus une action figee mais un pool ou l'on tire au sort a la designation du
+; premier chouchou du grade. Table de reference character_pet_skills, chargee par
+; Data_LoadCharacterPetSkills. Une ligne = un couple (caractere, skill).
+Global Enum _
+    $CHARACTER_PET_POOL_CHARACTER_ID = 0, _
+    $CHARACTER_PET_POOL_SKILL_ID, _
+    $CHARACTER_PET_POOL_MAX
+Global $g_aCharacterPetSkillPool[0][$CHARACTER_PET_POOL_MAX]
 Global $g_aStudentFirstNames[0]
 Global $g_aStudentFirstNameSexes[0] ; sexe associe a chaque prenom (meme ordre que $g_aStudentFirstNames)
 Global $g_aStudentLastNames[0]

@@ -1729,7 +1729,10 @@ Func Render_BuildDetailOverlayCacheKey($iStudent)
     $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID]) & "|"
     ; Deblocage du caractere (#761) : un autre eleve peut porter le meme caractere
-    ; que le chouchou qui vient d'etre designe, sans que son etat change.
+    ; que le chouchou qui vient d'etre designe, sans que son etat change. Le skill
+    ; lui-meme entre dans la cle (US #822) : il est tire au sort, donc deux grades
+    ; peuvent donner deux skills differents pour le meme caractere debloque.
+    $sKey &= Int(Data_GetStudentSpecialActionId($iStudent)) & "|"
     $sKey &= (Data_IsStudentPetKnown($iStudent) ? "1" : "0") & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"

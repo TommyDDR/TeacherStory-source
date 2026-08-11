@@ -10,11 +10,12 @@ Global $g_sStaffRoomDeadline = ""
 Global $g_aStudents[0][$STUDENT_MAX]
 Global $g_aTables[0][$TABLE_MAX]
 
-; Liste cumulative (sur la partie) des ids de caractere deja rencontres en cours.
-; Alimentee a la validation d'un choix de mission ; persiste dans la table
-; encountered_characters. Sert a afficher l'icone "new" sur les caracteres
-; inconnus jamais croises lors du choix de mission.
-Global $g_aEncounteredCharacterIds[0]
+; Skill de chouchou tire au sort pour chaque caractere sur le grade courant
+; (US #822). Tableau creux indexe par id de caractere ; -1 = aucun tirage, donc
+; caractere encore inconnu (icone "new" au choix de mission, action masquee dans
+; toute l'UI). Alimente a la designation d'un chouchou (Skills_HandleSelectFavorite),
+; persiste dans la table character_pet_draws, vide au passage de grade.
+Global $g_aCharacterPetDrawnSkillIds[0]
 
 ; Bonus de note apporte par le skill qui declenche une defaite. Renseigne juste
 ; avant d'infliger les degats letaux pour etre compte dans le total affiche par le

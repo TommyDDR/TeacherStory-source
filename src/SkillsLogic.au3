@@ -3930,8 +3930,11 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
 
     State_AddActiveState($iTargetStudent, 19, $iTargetStudent)
     ; Designer un chouchou est le seul moyen de debloquer son caractere (#761) :
-    ; son action bonus cesse alors d'etre masquee dans toute l'UI.
-    Character_MarkEncountered(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))
+    ; son action bonus cesse alors d'etre masquee dans toute l'UI. C'est aussi le
+    ; moment du tirage au sort du skill dans le pool du caractere (US #822) ; le
+    ; tirage vaut pour tout le grade, donc un caractere deja tire garde le sien.
+    ; A faire avant l'overlay de deblocage, qui affiche ce skill.
+    CharacterPet_EnsureDrawnSkillId(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))
     ; Overlay de deblocage (#764) : affiche a chaque designation, que le
     ; caractere ait deja ete rencontre ou non.
     PetUnlockOverlay_Show(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))

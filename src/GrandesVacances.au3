@@ -574,7 +574,12 @@ Func GrandesVacances_ConfirmGradeUp()
     $g_tScene[$SCENE_PROF_HP_MAX] = $TEACHER_BASE_SELF_CONTROL_MAX + SkillChoice_GetPassiveTotal("self_control_max_add")
     $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
 
-    ; 5. Mission en cours non terminée : supprimée (pas marquée « completed ») pour
+    ; 5. Skills de chouchou tirés au sort : remis à zéro (US #822). Chaque caractère
+    ;    redevient inconnu (icône « new » de retour) et retirera un skill dans son
+    ;    pool à la prochaine désignation d'un chouchou.
+    CharacterPet_ResetDraws()
+
+    ; 6. Mission en cours non terminée : supprimée (pas marquée « completed ») pour
     ;    ne pas compter comme validée, puis nouveau pool d'offres -> écran de choix
     ;    de mission direct.
     If Mission_HasActive() Then

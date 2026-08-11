@@ -128,12 +128,22 @@ Func Test_SeedDb()
     _ok($bMono, "courbe d'XP croissante (niv 1..20)" & ($bMono ? "" : " cassee au niv " & $iBadLvl))
     _ok(Progression_GetHighestLevel() >= 40, "highest level >= 40")
 
+    ; Pool des skills de chouchou par caractere (US #822) : transcription de
+    ; docs/caracteres.csv. Chaque caractere doit avoir au moins un skill possible
+    ; (sinon la designation d'un chouchou n'a rien a tirer), et tous les skills du
+    ; pool doivent etre des skills de chouchou.
+    _eq(_Test_Count("character_pet_skills"), 73, "character_pet_skills = 73 couples")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE id NOT IN (SELECT character_id FROM character_pet_skills)"), 0, "character_pet_skills : tout caractere a un pool")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM character_pet_skills WHERE skill_id NOT IN (SELECT id FROM skills WHERE asset_path LIKE 'images/skills/chouchou/%')"), 0, "character_pet_skills : uniquement des skills de chouchou")
+
     ; Integrite referentielle du seed : aucun orphelin (FK pointant vers un parent absent).
     _ok(_Test_Orphans("skill_effects", "skill_id", "skills") = 0, "skill_effects.skill_id -> skills (0 orphelin)")
     _ok(_Test_Orphans("skill_unlocks", "skill_id", "skills") = 0, "skill_unlocks.skill_id -> skills (0 orphelin)")
     _ok(_Test_Orphans("skill_availability", "skill_id", "skills") = 0, "skill_availability.skill_id -> skills (0 orphelin)")
     _ok(_Test_Orphans("character_attacks", "character_id", "characters") = 0, "character_attacks.character_id -> characters (0 orphelin)")
     _ok(_Test_Orphans("character_attacks", "attack_id", "student_attacks") = 0, "character_attacks.attack_id -> student_attacks (0 orphelin)")
+    _ok(_Test_Orphans("character_pet_skills", "character_id", "characters") = 0, "character_pet_skills.character_id -> characters (0 orphelin)")
+    _ok(_Test_Orphans("character_pet_skills", "skill_id", "skills") = 0, "character_pet_skills.skill_id -> skills (0 orphelin)")
     _ok(_Test_Orphans("etat_effets", "etat_id", "etats") = 0, "etat_effets.etat_id -> etats (0 orphelin)")
 
     ; Nettoyage

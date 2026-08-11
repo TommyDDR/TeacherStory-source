@@ -335,8 +335,10 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, $COLOR_BRAND_TEAL)
         RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, 0xFFFFFFFF, True, $iHelpBoxSize, $iHelpBoxSize + 2)
         ; Icone "new" a droite de la pastille "?" : caractere inconnu (ligne non
-        ; devoilee) dont le caractere n'a jamais ete rencontre en cours.
-        If Not $bRevealed And Not Character_HasBeenEncountered($iCharacterId) Then
+        ; devoilee) dont le skill de chouchou n'a pas encore ete tire sur ce grade
+        ; (US #822 : les tirages sont remis a zero aux vacances scolaires, l'icone
+        ; revient donc au grade suivant).
+        If Not $bRevealed And Not Data_IsCharacterPetKnown($iCharacterId) Then
             Local $iNewIconX = $iHelpBoxX + $iHelpBoxSize + 3
             Local $iNewIconH = Render_GetAssetHeight($ASSET_WWW_ICON_NEW)
             Local $iNewIconY = $iHelpBoxY + Int(($iHelpBoxSize - $iNewIconH) / 2)

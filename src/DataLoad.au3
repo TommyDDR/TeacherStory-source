@@ -11,6 +11,7 @@ Func Data_LoadReferenceData()
     If $g_bReferenceDataLoaded Then Return
 
     Data_LoadCharacters()
+    Data_LoadCharacterPetSkills()
     Data_LoadStudentAttacks()
     Data_LoadCharacterAttacks()
     Data_LoadStudentNames()
@@ -54,6 +55,27 @@ Func Data_ValidateReferenceData()
     If UBound($aCharacterIndexPool) = 0 Then
         Game_FatalStartupError("Aucun caractere de niveau 1 n'a ete charge depuis la base.")
     EndIf
+
+    Data_ValidateCharacterPetSkills()
+EndFunc
+
+; Le tirage du skill de chouchou (US #822) suppose que chaque caractere a au moins
+; un skill possible, et que ce skill existe. Sans ce controle, une derive entre
+; characters et character_pet_skills ne se verrait qu'a la designation d'un
+; chouchou, en pleine partie.
+Func Data_ValidateCharacterPetSkills()
+    Local $aSkillIds[0]
+    For $i = 0 To UBound($g_aCharacters) - 1
+        Local $iCharacterId = Int($g_aCharacters[$i][$CHARACTER_DEF_ID])
+        If Data_BuildCharacterPetSkillPool($iCharacterId, $aSkillIds) = 0 Then
+            Game_FatalStartupError("Le caractere " & $iCharacterId & " n'a aucun skill de chouchou possible dans la base.")
+        EndIf
+        For $j = 0 To UBound($aSkillIds) - 1
+            If Skills_GetIndexById(Int($aSkillIds[$j])) < 0 Then
+                Game_FatalStartupError("Le skill de chouchou " & Int($aSkillIds[$j]) & " du caractere " & $iCharacterId & " est inconnu.")
+            EndIf
+        Next
+    Next
 EndFunc
 
 Func Data_LoadMissionClassSizeRules()
@@ -252,7 +274,7 @@ Func Data_LoadCharacters()
     EndIf
 
     Local $hQuery = 0
-    If _SQLite_Query($g_hSaveDb, "SELECT id, name, special_action, level, hostility, rare, uniqu FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, name, level, hostility, rare, uniqu FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
@@ -262,11 +284,10 @@ Func Data_LoadCharacters()
         ReDim $g_aCharacters[$iCount + 1][$CHARACTER_DEF_MAX]
         $g_aCharacters[$iCount][$CHARACTER_DEF_ID] = Int(Number($aRow[0]))
         $g_aCharacters[$iCount][$CHARACTER_DEF_NAME] = String($aRow[1])
-        $g_aCharacters[$iCount][$CHARACTER_DEF_SPECIAL_ACTION] = Int(Number($aRow[2]))
-        $g_aCharacters[$iCount][$CHARACTER_DEF_LEVEL] = Int(Number($aRow[3]))
-        $g_aCharacters[$iCount][$CHARACTER_DEF_HOSTILITY] = Int(Number($aRow[4]))
-        $g_aCharacters[$iCount][$CHARACTER_DEF_RARE] = Int(Number($aRow[5]))
-        $g_aCharacters[$iCount][$CHARACTER_DEF_UNIQUE] = Int(Number($aRow[6]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_LEVEL] = Int(Number($aRow[2]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_HOSTILITY] = Int(Number($aRow[3]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_RARE] = Int(Number($aRow[4]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_UNIQUE] = Int(Number($aRow[5]))
         $iCount += 1
     WEnd
 
@@ -299,6 +320,46 @@ Func Data_BuildCharacterIdIndex()
     For $i = 0 To UBound($g_aCharacters) - 1
         $g_aCharacterIdToIndex[Int($g_aCharacters[$i][$CHARACTER_DEF_ID])] = $i
     Next
+EndFunc
+
+; Pool des skills de chouchou possibles par caractere (US #822). Charge tel quel :
+; le tirage au sort (CharacterPet_EnsureDrawnSkillId) parcourt le pool a la
+; designation d'un chouchou, operation rare, donc pas d'index par caractere.
+Func Data_LoadCharacterPetSkills()
+    ReDim $g_aCharacterPetSkillPool[0][$CHARACTER_PET_POOL_MAX]
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $hQuery = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT character_id, skill_id FROM character_pet_skills ORDER BY character_id, skill_id", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+
+    Local $aRow
+    Local $iCount = 0
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aCharacterPetSkillPool[$iCount + 1][$CHARACTER_PET_POOL_MAX]
+        $g_aCharacterPetSkillPool[$iCount][$CHARACTER_PET_POOL_CHARACTER_ID] = Int(Number($aRow[0]))
+        $g_aCharacterPetSkillPool[$iCount][$CHARACTER_PET_POOL_SKILL_ID] = Int(Number($aRow[1]))
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+; Remplit $aSkillIds avec les skills de chouchou possibles du caractere et
+; retourne leur nombre.
+Func Data_BuildCharacterPetSkillPool($iCharacterId, ByRef $aSkillIds)
+    ReDim $aSkillIds[0]
+    For $i = 0 To UBound($g_aCharacterPetSkillPool) - 1
+        If Int($g_aCharacterPetSkillPool[$i][$CHARACTER_PET_POOL_CHARACTER_ID]) = Int($iCharacterId) Then
+            Local $iCount = UBound($aSkillIds)
+            ReDim $aSkillIds[$iCount + 1]
+            $aSkillIds[$iCount] = Int($g_aCharacterPetSkillPool[$i][$CHARACTER_PET_POOL_SKILL_ID])
+        EndIf
+    Next
+    Return UBound($aSkillIds)
 EndFunc
 
 Func Data_BuildAvailableCharacterIndexPool($iTeacherLevel, ByRef $aCharacterIndexes)
@@ -442,12 +503,16 @@ Func Data_GetCharacterNameById($iCharacterId)
     Return String($g_aCharacters[$iIndex][$CHARACTER_DEF_NAME])
 EndFunc
 
+; Skill de chouchou effectif du caractere : ce n'est plus la colonne
+; characters.special_action (US #822) mais le skill tire au sort dans son pool a la
+; designation du premier chouchou de ce caractere sur le grade. -1 = pas encore
+; tire, donc caractere inconnu.
 Func Data_GetCharacterSpecialActionId($iCharacterId)
     Local $iIndex = Data_GetCharacterIndexById($iCharacterId)
     If $iIndex < 0 Then
         Return -1
     EndIf
-    Return Int($g_aCharacters[$iIndex][$CHARACTER_DEF_SPECIAL_ACTION])
+    Return CharacterPet_GetDrawnSkillId($iCharacterId)
 EndFunc
 
 Func Data_GetCharacterSpecialActionNameById($iCharacterId)
@@ -511,8 +576,11 @@ EndFunc
 ; description du skill. Ces helpers sont la source de verite unique des trois
 ; ecrans concernes : popup de caractere du choix de mission, carte d'eleve
 ; survole et overlay de detail d'un eleve.
+; Depuis l'US #822 le deblocage n'est plus cumulatif sur la partie mais vaut pour
+; le grade courant : le tirage du skill est remis a zero aux vacances scolaires,
+; le caractere redevient donc inconnu (et "new") jusqu'au prochain tirage.
 Func Data_IsCharacterPetKnown($iCharacterId)
-    Return Character_HasBeenEncountered(Int($iCharacterId))
+    Return (CharacterPet_GetDrawnSkillId(Int($iCharacterId)) >= 0)
 EndFunc
 
 Func Data_GetCharacterPetAsset($iCharacterId)
