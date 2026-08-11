@@ -589,7 +589,7 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
         EndIf
     EndIf
-    Render_DrawTeacherJacketWind($iDstX, $iDstY, $bFlipX, $fAlpha)
+    Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha)
     Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
@@ -648,18 +648,24 @@ Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1
     EndIf
 EndFunc
 
-; --- Veste au vent de James (US #802) -----------------------------------------
-; Bande de $JAMES_VESTE_VENT_FRAME_COUNT frames posee par-dessus la veste pendant
-; la charge de « Rappel a l'ordre » ; rien le reste du temps (le module rend -1).
+; --- Veste au vent de James (US #802, generalisee #848) ------------------------
+; Bande de $JAMES_VESTE_VENT_FRAME_COUNT frames posee par-dessus la veste des que
+; James affiche $JAMES_ANIM_CHARGE -- REGLE GENERALE : la mise en scene qui a arme
+; la charge n'a rien a declarer, et aucune ne peut plus allumer la bande seule.
+; $JAMES_ANIM_CHARGE_BACK en est exclue : l'ancre ci-dessous est calee de face.
 ; Le sprite n'est pas symetrique : la bande a son propre pre-miroir, et l'ancre
 ; est retournee sur l'axe X de la frame comme celle du chapeau et de la bouche.
-Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $bFlipX, $fAlpha = 1.0)
-    Local $iWindFrame = OrderRecall_GetWindFrame()
-    ; « Punition generale » (US #806) pose la meme bande sur sa pose de tir : les
-    ; deux mises en scene ne peuvent pas tourner en meme temps, la seconde ne
-    ; repond donc que si la premiere est eteinte.
-    If $iWindFrame < 0 Then $iWindFrame = GeneralPunishment_GetWindFrame()
-    If $iWindFrame < 0 Then Return
+Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha = 1.0)
+    ; L'horloge repart a l'ENTREE dans la charge : deux charges qui s'enchainent
+    ; repartent chacune sur la premiere frame de la bande.
+    If $iAnim <> $g_iJamesVesteVentLastAnim Then
+        $g_iJamesVesteVentLastAnim = $iAnim
+        $g_hJamesVesteVentTimer = ($iAnim = $JAMES_ANIM_CHARGE) ? TimerInit() : 0
+    EndIf
+    If $g_hJamesVesteVentTimer = 0 Then Return
+
+    Local $iWindFrame = Mod(Int(TimerDiff($g_hJamesVesteVentTimer) / $JAMES_VESTE_VENT_FRAME_MS), _
+            $JAMES_VESTE_VENT_FRAME_COUNT)
 
     Local $iAsset = ($bFlipX ? $ASSET_JAMES_VESTE_VENT_FLIP : $ASSET_JAMES_VESTE_VENT)
     If $g_aAssets[$iAsset] = 0 Then Return

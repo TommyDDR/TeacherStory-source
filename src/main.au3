@@ -99,17 +99,25 @@ Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
 ; Bande de la veste au vent (US #802) : 4 frames de 6x6 posees par-dessus la
-; veste de James pendant la charge de « Rappel a l'ordre ». La geometrie vit ici
-; et non dans OrderRecallAnim.au3 : le chargement de l'asset (et son pre-miroir)
-; la lit bien avant l'include du module.
+; veste de James. REGLE GENERALE (US #848) : elle souffle des que James affiche
+; $JAMES_ANIM_CHARGE, quelle que soit la mise en scene qui a arme l'animation --
+; aucun module d'attaque ne l'allume plus lui-meme. La geometrie vit ici et non
+; dans un module d'attaque : le chargement de l'asset (et son pre-miroir) la lit
+; bien avant leur include.
 Global Const $JAMES_VESTE_VENT_FRAME_WIDTH = 6
 Global Const $JAMES_VESTE_VENT_FRAME_HEIGHT = 6
 Global Const $JAMES_VESTE_VENT_FRAME_COUNT = 4
+Global Const $JAMES_VESTE_VENT_FRAME_MS = 100
 ; Position de la bande dans le repere du sprite de James -- en pixels FRAME,
-; avant miroir, comme l'ancre du chapeau et celle de la bouche. Ici pour la meme
-; raison : RenderTeacher.au3 est inclus AVANT OrderRecallAnim.au3.
+; avant miroir, comme l'ancre du chapeau et celle de la bouche. Calee sur la
+; silhouette de FACE : $JAMES_ANIM_CHARGE_BACK ne joue donc pas la bande.
 Global Const $JAMES_VESTE_VENT_OFFSET_X = 9
 Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
+; Horloge de la bande (0 = eteinte) et derniere animation vue par le rendu :
+; l'horloge repart a chaque ENTREE dans la charge, pour que deux charges
+; successives ne reprennent pas la bande en cours de cycle.
+Global $g_hJamesVesteVentTimer = 0
+Global $g_iJamesVesteVentLastAnim = -1
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
 Global Const $STUDENT_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_SPARK = 0

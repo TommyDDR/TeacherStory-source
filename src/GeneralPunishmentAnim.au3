@@ -11,8 +11,10 @@
 ;
 ;   1. Il marche jusqu'au node ATTACK, puis joue $JAMES_ANIM_CHARGE en entier
 ;      (5 frames, figee sur la derniere) en lancant [T_Punishment1] en asynchrone.
-;      La pose est tenue jusqu'a $GENERAL_PUNISHMENT_CHARGE_HOLD_MS depuis le
-;      DEBUT de la charge.
+;      La bande de veste au vent (veste_vent.png) souffle pendant toute la pose
+;      sans que ce module ne l'arme : le rendu la joue sur toute
+;      $JAMES_ANIM_CHARGE (US #848). La pose est tenue jusqu'a
+;      $GENERAL_PUNISHMENT_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
 ;   2. Une explosion ROUGE part sur lui, et c'est le seul temps SYNCHRONE de la
 ;      sequence : la cinematique attend $GENERAL_PUNISHMENT_EXPLOSION_HOLD_MS avant
@@ -20,9 +22,9 @@
 ;      ($GENERAL_PUNISHMENT_EXPLOSION_COLOR) et non laissee a la source de l'effet.
 ;
 ;   3. Tout le reste part ENSEMBLE : la 2eme frame de $JAMES_ANIM_SHOOT (figee),
-;      la bande de veste au vent (veste_vent.png, celle de « Rappel a l'ordre »),
 ;      [T_Punishment2] en asynchrone, un tremblement d'ecran vertical (haut/bas
-;      trois fois) et la reaction de la classe.
+;      trois fois) et la reaction de la classe. La veste retombe a ce moment-la,
+;      la pose de tir n'etant plus une charge.
 ;
 ;   4. La reaction : TOUS les eleves actifs, un par un, dans un ordre TIRE AU
 ;      HASARD et a $GENERAL_PUNISHMENT_STAGGER_MIN_MS..$MAX_MS d'intervalle -- hop
@@ -91,13 +93,6 @@ Global Const $GENERAL_PUNISHMENT_EXPLOSION_HOLD_MS = 400
 ; Tir : 2eme frame de $JAMES_ANIM_SHOOT, et elle seule (figee).
 Global Const $GENERAL_PUNISHMENT_SHOOT_FRAME = 1
 
-; Veste au vent : cadence de la bande et temps qu'elle tient. Sa geometrie et son
-; calage sur le sprite de James ($JAMES_VESTE_VENT_*) vivent dans la section
-; d'en-tete de main.au3 -- le chargement de l'asset et RenderTeacher.au3 les lisent
-; avant cet include.
-Global Const $GENERAL_PUNISHMENT_WIND_FRAME_MS = 100
-Global Const $GENERAL_PUNISHMENT_WIND_MS = 600
-
 ; Tremblement d'ecran : vertical seul, haut/bas trois fois. Arme depuis un step
 ; CALL et non par un step $TCS_SCREEN_SHAKE : la colonne 4 de ce step est LUE DEUX
 ; FOIS, comme nombre d'oscillations a l'entree et comme drapeau de synchronisation
@@ -135,9 +130,6 @@ Global Enum _
         $GENERAL_PUNISHMENT_PHASE_WRITE
 
 ;--- Etat -------------------------------------------------------------------
-
-; Veste au vent : timer de la bande (0 = bande eteinte).
-Global $g_hGeneralPunishmentWindTimer = 0
 
 ; La file des eleves (ordre tire au hasard), l'instant ou chacun saute (compte
 ; depuis le debut de la phase des hops) et le nombre de ceux qui ont deja saute.
@@ -214,10 +206,9 @@ Func GeneralPunishment_OnExplode($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     GeneralPunishment_PlayExplosion()
 EndFunc
 
-; Le tir : la veste au vent, le tremblement d'ecran et la reaction de la classe
-; partent ensemble, sans attente entre eux.
+; Le tir : le tremblement d'ecran et la reaction de la classe partent ensemble,
+; sans attente entre eux.
 Func GeneralPunishment_OnShoot($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_hGeneralPunishmentWindTimer = TimerInit()
     TeacherCutscene_StartScreenShake(0, $GENERAL_PUNISHMENT_SHAKE_DELTA_Y, _
             $GENERAL_PUNISHMENT_SHAKE_MS, $GENERAL_PUNISHMENT_SHAKE_OSCILLATIONS)
     GeneralPunishment_StartReaction()
@@ -432,14 +423,8 @@ Func GeneralPunishment_Reset()
     $g_fGeneralPunishmentPhaseMs = 0
 EndFunc
 
-; Cinematique finie ou soldee en cours de route : la veste retombe.
-Func GeneralPunishment_ResetTeacher()
-    $g_hGeneralPunishmentWindTimer = 0
-EndFunc
-
 ; Nouveau cours : la file vise l'ancienne classe, on la jette sans jouer.
 Func GeneralPunishment_ResetForNewCourse()
-    GeneralPunishment_ResetTeacher()
     GeneralPunishment_Reset()
 EndFunc
 
@@ -480,18 +465,4 @@ Func GeneralPunishment_GetHopProgress($iTableIndex)
     Local $fElapsed = $g_fGeneralPunishmentPhaseMs - Int($g_aGeneralPunishmentStartMs[$iSlot])
     If $fElapsed < 0 Or $fElapsed >= $GENERAL_PUNISHMENT_HOP_MS Then Return -1
     Return ($fElapsed / $GENERAL_PUNISHMENT_HOP_MS)
-EndFunc
-
-;--- Veste au vent ----------------------------------------------------------
-
-; Frame courante de la bande, -1 quand elle est eteinte. Meme filet que
-; « Rappel a l'ordre » : une cinematique coupee net ne doit pas laisser la veste au
-; vent, et la bande s'eteint d'elle-meme au bout de $GENERAL_PUNISHMENT_WIND_MS.
-Func GeneralPunishment_GetWindFrame()
-    If $g_hGeneralPunishmentWindTimer = 0 Then Return -1
-    If Not TeacherCutscene_IsActive() Then Return -1
-
-    Local $iElapsed = TimerDiff($g_hGeneralPunishmentWindTimer)
-    If $iElapsed >= $GENERAL_PUNISHMENT_WIND_MS Then Return -1
-    Return Mod(Int($iElapsed / $GENERAL_PUNISHMENT_WIND_FRAME_MS), $JAMES_VESTE_VENT_FRAME_COUNT)
 EndFunc

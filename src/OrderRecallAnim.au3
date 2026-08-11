@@ -12,10 +12,10 @@
 ;   1. Il marche jusqu'au node ATTACK, puis joue $JAMES_ANIM_CHARGE en entier
 ;      (5 frames, figee sur la derniere). PENDANT cette charge, tout part
 ;      ensemble : un Fx_ChargeGround sous ses pieds, UNE Fx_ChargeBall au niveau
-;      de sa main, un son de charge, et une bande de veste au vent
-;      (veste_vent.png, 4 frames a $ORDER_RECALL_WIND_FRAME_MS) posee par-dessus
-;      sa veste. La pose est tenue jusqu'a $ORDER_RECALL_CHARGE_HOLD_MS depuis le
-;      DEBUT de la charge.
+;      de sa main et un son de charge. La bande de veste au vent (veste_vent.png)
+;      vient par-dessus sans que ce module ne l'arme : le rendu la joue sur toute
+;      $JAMES_ANIM_CHARGE (US #848). La pose est tenue jusqu'a
+;      $ORDER_RECALL_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
 ;   2. Il lance sa replique [T_Exclamation] (le ::word:: est le PRENOM de l'eleve
 ;      vise) en asynchrone, prend la 2eme frame de $JAMES_ANIM_SHOOT (figee) en
@@ -88,11 +88,6 @@ Global Const $ORDER_RECALL_CHARGE_SFX = "assets/sounds/sfx/63__SFX_powerUp03.wav
 Global Const $ORDER_RECALL_BALL_FRAMES = _
         Int($ORDER_RECALL_CHARGE_HOLD_MS * $CFG_SIM_FPS / 1000)
 
-; Veste au vent : cadence de la bande. Sa geometrie et son calage sur le sprite
-; de James ($JAMES_VESTE_VENT_*) vivent dans la section d'en-tete de main.au3 --
-; le chargement de l'asset et RenderTeacher.au3 les lisent avant cet include.
-Global Const $ORDER_RECALL_WIND_FRAME_MS = 100
-
 ; Replique lancee en asynchrone au moment du tir : elle reste affichee pendant le
 ; vol de la craie.
 Global Const $ORDER_RECALL_SAY_MS = 2000
@@ -162,9 +157,6 @@ Global $g_iOrderRecallOffsetToY = 0
 Global $g_iOrderRecallOffsetMs = 0
 Global $g_hOrderRecallOffsetTimer = 0
 
-; Veste au vent : timer de la bande (0 = bande eteinte).
-Global $g_hOrderRecallWindTimer = 0
-
 ; Craies en vol puis eleves qui sautent : la file des cibles (toutes traitees en
 ; meme temps), la phase et son horloge. Le temps de vol est celui de la craie la
 ; plus longue -- toutes partent ensemble, elles touchent donc ensemble.
@@ -231,17 +223,15 @@ EndFunc
 ; Les points d'entree des steps CALL. Un step CALL passe TOUJOURS quatre
 ; arguments : ces fonctions les portent meme si elles n'en lisent aucun.
 
-; Debut de la charge : les effets, le son et la veste au vent partent ensemble.
+; Debut de la charge : les effets et le son partent ensemble. La veste au vent,
+; elle, n'est plus armee ici : le rendu la joue sur $JAMES_ANIM_CHARGE (US #848).
 Func OrderRecall_OnCharge($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_hOrderRecallWindTimer = TimerInit()
     OrderRecall_PlayChargeFx()
 EndFunc
 
 ; Tir : recul instantane dans le sens ou James regarde, coup de vent, et la craie
-; part. La veste retombe.
+; part. La veste retombe d'elle-meme, la pose de tir n'etant plus une charge.
 Func OrderRecall_OnShoot($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_hOrderRecallWindTimer = 0
-
     Local $iOffsetX = $ORDER_RECALL_SHOOT_OFFSET_X
     If $g_tScene[$SCENE_PROF_FLIP_X] Then $iOffsetX = -$iOffsetX
     OrderRecall_StartOffset($iOffsetX, $ORDER_RECALL_SHOOT_OFFSET_Y, 0)
@@ -493,8 +483,7 @@ Func OrderRecall_GetRenderOffset(ByRef $iDx, ByRef $iDy)
     Return ($iDx <> 0 Or $iDy <> 0)
 EndFunc
 
-; Cinematique finie ou soldee en cours de route : James est repose a sa place et
-; la veste retombe.
+; Cinematique finie ou soldee en cours de route : James est repose a sa place.
 Func OrderRecall_ResetTeacher()
     $g_iOrderRecallOffsetFromX = 0
     $g_iOrderRecallOffsetFromY = 0
@@ -502,15 +491,4 @@ Func OrderRecall_ResetTeacher()
     $g_iOrderRecallOffsetToY = 0
     $g_iOrderRecallOffsetMs = 0
     $g_hOrderRecallOffsetTimer = 0
-    $g_hOrderRecallWindTimer = 0
-EndFunc
-
-;--- Veste au vent ----------------------------------------------------------
-
-; Frame courante de la bande, -1 quand elle est eteinte. Meme filet que l'offset
-; de rendu : une cinematique coupee net ne doit pas laisser la veste au vent.
-Func OrderRecall_GetWindFrame()
-    If $g_hOrderRecallWindTimer = 0 Then Return -1
-    If Not TeacherCutscene_IsActive() Then Return -1
-    Return Mod(Int(TimerDiff($g_hOrderRecallWindTimer) / $ORDER_RECALL_WIND_FRAME_MS), $JAMES_VESTE_VENT_FRAME_COUNT)
 EndFunc

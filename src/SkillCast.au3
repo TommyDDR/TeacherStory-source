@@ -298,16 +298,15 @@ Func SkillCast_Reset()
     ; « Hurler le cours » (US #800) : James ne doit pas rester decolle du sol ou
     ; decale de son recul de tir.
     ShoutAttack_Reset()
-    ; « Rappel a l'ordre » (US #802) : meme regle pour le recul du tir et la veste
-    ; au vent, et les eleves ne doivent pas rester en l'air.
+    ; « Rappel a l'ordre » (US #802) : meme regle pour le recul du tir, et les
+    ; eleves ne doivent pas rester en l'air.
     OrderRecall_ResetTeacher()
     OrderRecall_Reset()
     ; « Interroger » (US #804) : l'eleve ne doit pas rester en l'air ni garder la
     ; bouche figee en pleine parole.
     QuestionAttack_Reset()
-    ; « Punition generale » (US #806) : meme regle pour la veste au vent, et la
-    ; classe ne doit pas rester figee en pose d'ecriture.
-    GeneralPunishment_ResetTeacher()
+    ; « Punition generale » (US #806) : la classe ne doit pas rester figee en pose
+    ; d'ecriture.
     GeneralPunishment_Reset()
     ; « Coup de pouce » (US #840) : James ne doit pas rester avec le glow de la
     ; charge, et l'eleve ne doit pas rester en l'air ni garder sa tete surprise.
