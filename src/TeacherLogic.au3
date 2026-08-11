@@ -509,6 +509,33 @@ Func Teacher_UpdateHpChanges()
     EndIf
 EndFunc
 
+; Aura du Twinoide (issue #832) : tant que le buff est actif, James porte, en plus
+; de son glow permanent ($SCENE_PROF_GLOW_ACTIVE), une salve de particules Fx_Buff
+; emise a cadence fixe. L'ancrage est celui attendu par l'emetteur (la tete) et il
+; est pris en coordonnees MONDE : l'aura suit donc la camera comme les deplacements
+; de James. Appele chaque frame ; hors buff, ne coute qu'un test de booleen.
+Func Teacher_UpdateTwinoidAura()
+    If Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE] Or Not Scene_IsSchool() Then
+        ; Remise a zero du timer : la premiere etincelle du prochain twinoide sort
+        ; des la prise de pilule, sans attendre la fin d'un intervalle herite.
+        $g_hTeacherTwinoidAuraFxTimer = 0
+        Return
+    EndIf
+
+    If $g_hTeacherTwinoidAuraFxTimer <> 0 _
+            And TimerDiff($g_hTeacherTwinoidAuraFxTimer) < $TWINOID_AURA_FX_INTERVAL_MS Then
+        Return
+    EndIf
+    $g_hTeacherTwinoidAuraFxTimer = TimerInit()
+
+    Local $iWorldX = 0
+    Local $iWorldY = 0
+    If Not Teacher_GetHeadAnchorWorldPoint($iWorldX, $iWorldY) Then
+        Return
+    EndIf
+    Gfx_PlayAtWorld($TCS_GFX_BUFF, $iWorldX, $iWorldY)
+EndFunc
+
 Func Teacher_Update()
     If Teacher_UpdateSpecialAnimation() Then
         Return

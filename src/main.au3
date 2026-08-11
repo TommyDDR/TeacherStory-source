@@ -338,6 +338,10 @@ Global Const $TWINOID_FLOAT_OUTLINE = 0x8A7700
 Global Const $TWINOID_FLOAT_RISE_PX = 5
 Global Const $TWINOID_FLOAT_DASH_MS = 500
 Global Const $TWINOID_FLOAT_FADE_MS = 1000
+; Aura du Twinoide (issue #832) : tant que le buff est actif, une salve de
+; particules Fx_Buff est emise autour de la tete de James a cette cadence, en
+; plus du glow permanent.
+Global Const $TWINOID_AURA_FX_INTERVAL_MS = 250
 ; Texte "tap" flottant ($TCS_TAP_TEXT) : duree de vie, hauteur de montee,
 ; taille de police (small text) et etalement temporel entre repetitions
 ; (effet "frappe"). Declares ici (avant les #include) pour etre visibles du
@@ -1766,6 +1770,8 @@ Global $g_iTeacherTwinoidUsedActions = 0
 ; arme le temps de rejouer une cible sequencee, hors de la fenetre synchrone de
 ; l'action ($g_bTeacherTwinoidDamageActionActive est alors deja retombe). 0 = aucun.
 Global $g_iTeacherTwinoidSequencedBonus = 0
+; Cadence d'emission de l'aura de particules du twinoide actif (#832).
+Global $g_hTeacherTwinoidAuraFxTimer = 0
 Global $g_aHudGrayAssets[$ASSET_MAX]
 ; Cache des icones de skills floutees pour l'animation de roulette (issue #325).
 Global $g_aSkillRouletteBlur[$ASSET_MAX]
@@ -5174,6 +5180,7 @@ Func Game_Update()
     Camera_Update()
     Hud_UpdateDisplayedResources()
     Teacher_UpdateHpChanges()
+    Teacher_UpdateTwinoidAura()
     Teacher_UpdateTapTexts()
     Teacher_UpdateCorrectCopiesGrades()
     Student_UpdateGradeFlashes()
