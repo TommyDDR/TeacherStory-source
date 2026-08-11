@@ -2048,6 +2048,15 @@ Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
         Return False
     EndIf
 
+    ; Cible rangee (#844) : les effets non offensifs ne tombent pas d'un bloc, ils
+    ; sont poses eleve par eleve, de gauche a droite. On les met de cote ici ; le
+    ; reste des lignes (pertes, qui gardent la cadence de l'epic #792, et cibles
+    ; autres que 'selected') suit le chemin normal juste en dessous.
+    Local $aRowStaggered[0]
+    If Skills_IsRowTargetRequired($iSkillId) Then
+        Skills_CollectRowStaggeredEffectRows($iStart, $iCount, $iTargetStudent, $aRowStaggered)
+    EndIf
+
     For $i = $iStart To $iStart + $iCount - 1
         If $g_aSkillEffects[$i][$SKILL_EFFECT_TIMING] <> "on_use" Then
             ContinueLoop
@@ -2055,11 +2064,20 @@ Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
         If Not Skills_IsEffectConditionMet($g_aSkillEffects[$i][$SKILL_EFFECT_CONDITION_KEY], $iTargetStudent) Then
             ContinueLoop
         EndIf
+        If Skills_IsEffectRowInList($i, $aRowStaggered) Then
+            ContinueLoop
+        EndIf
         If Not Skills_ApplyEffectRowForSkillByIndex($i, $iSkillId, $iTargetStudent) Then
             Return False
         EndIf
         $bApplied = True
     Next
+
+    If UBound($aRowStaggered) > 0 Then
+        If Skills_ApplyRowStaggeredEffectRows($iSkillId, $iTargetStudent, $aRowStaggered) Then
+            $bApplied = True
+        EndIf
+    EndIf
 
     If $bApplied Then
         Return Skills_ApplyDirectPostProcessing($iSkillId, $iTargetStudent, $iPostStateStudent)
@@ -2076,6 +2094,82 @@ Func Skills_ApplyDirectPostProcessing($iSkillId, $iTargetStudent, $iPostStateStu
     EndSwitch
 
     Return True
+EndFunc
+
+; Lignes d'effet d'un skill a cible rangee qui doivent tomber eleve par eleve
+; (#844) : celles qui visent la selection et n'infligent pas de perte. Les pertes
+; ont deja leur propre etalement, a la cadence de l'epic ($ATTACK_LOSS_TO_LOSS_MS,
+; #792), et les lignes qui visent autre chose que la selection (classe entiere,
+; James) n'ont pas de rangee a balayer.
+; La condition de ligne est evaluee sur l'ancre, comme dans le chemin generique.
+Func Skills_CollectRowStaggeredEffectRows($iStart, $iCount, $iAnchorStudent, ByRef $aEffectRows)
+    ReDim $aEffectRows[0]
+    For $i = $iStart To $iStart + $iCount - 1
+        If $g_aSkillEffects[$i][$SKILL_EFFECT_TIMING] <> "on_use" Then
+            ContinueLoop
+        EndIf
+        If StringLower(String($g_aSkillEffects[$i][$SKILL_EFFECT_TARGET])) <> "selected" Then
+            ContinueLoop
+        EndIf
+        If Skills_IsDamagingEffectRow($i) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsEffectConditionMet($g_aSkillEffects[$i][$SKILL_EFFECT_CONDITION_KEY], $iAnchorStudent) Then
+            ContinueLoop
+        EndIf
+        ReDim $aEffectRows[UBound($aEffectRows) + 1]
+        $aEffectRows[UBound($aEffectRows) - 1] = $i
+    Next
+EndFunc
+
+Func Skills_IsEffectRowInList($iEffectIndex, ByRef $aEffectRows)
+    For $i = 0 To UBound($aEffectRows) - 1
+        If Int($aEffectRows[$i]) = Int($iEffectIndex) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Pose les effets d'une rangee eleve par eleve (#844) : le premier eleve tout de
+; suite -- la fenetre synchrone de l'action est encore ouverte -- puis les autres
+; enfiles dans la file sequencee, $ROW_EFFECT_TO_EFFECT_MS d'ecart. Les lignes
+; d'effet d'un MEME eleve tombent ensemble : seule la premiere porte le delai, les
+; suivantes sont enfilees a 0.
+Func Skills_ApplyRowStaggeredEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectRows)
+    Local $aTargetStudents[0]
+    If Not Skills_ResolveSelectedTargets($iSkillId, $iAnchorStudent, $aTargetStudents) Then
+        Return False
+    EndIf
+    If Not Skills_FilterFavoriteSleepingTargets($iSkillId, $aTargetStudents) Then
+        $g_sSkillsLastError = "Aucune cible valide."
+        Return False
+    EndIf
+    Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, $aTargetStudents)
+
+    Local $bApplied = False
+    For $r = 0 To UBound($aEffectRows) - 1
+        If Skills_ApplyEffectRowByIndex(Int($aEffectRows[$r]), $aTargetStudents[0]) Then
+            $bApplied = True
+        EndIf
+    Next
+
+    If UBound($aTargetStudents) > 1 Then
+        ; La cadence part de ce premier eleve.
+        $g_fSequencedAttackDelayMs = 0
+        ; Bonus Twinoide de l'action, capture tant que la fenetre synchrone est
+        ; ouverte, comme pour les pertes sequencees (#636).
+        Local $iTwinoidBonus = CourseAssistant_GetActiveTwinoidBonus()
+        For $i = 1 To UBound($aTargetStudents) - 1
+            For $r = 0 To UBound($aEffectRows) - 1
+                Skills_EnqueueSequencedAttack(Int($aEffectRows[$r]), $aTargetStudents[$i], $iTwinoidBonus, _
+                        ($r = 0) ? $ROW_EFFECT_TO_EFFECT_MS : 0)
+            Next
+        Next
+        $bApplied = True
+    EndIf
+
+    Return $bApplied
 EndFunc
 
 Func Skills_ApplyEffectRowForSkillByIndex($iEffectIndex, $iSkillId, $iTargetStudent)
@@ -2314,9 +2408,9 @@ EndFunc
 ; Reordonne les cibles : l'eleve cible d'abord, puis les autres dans l'ordre
 ; geometrique du type de cible (table/rangee = gauche->droite). La cible n'est pas
 ; rejouee dans le balayage geometrique.
-; Cible colonne (US #750) : la selection porte sur la colonne, pas sur un eleve —
-; l'ordre est donc purement geometrique (1er rang -> dernier), sans ancre
-; prioritaire.
+; Cible colonne (US #750) et cible rangee (US #844) : la selection porte sur la
+; bande entiere, pas sur un eleve — l'ordre est donc purement geometrique (colonne :
+; 1er rang -> dernier ; rangee : gauche -> droite), sans ancre prioritaire.
 Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
     Local $iCount = UBound($aTargets)
     If $iCount <= 1 Then
@@ -2324,7 +2418,7 @@ Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
     EndIf
 
     Local $bByRow = Skills_IsColumnTargetRequired($iSkillId)
-    If $bByRow Then
+    If $bByRow Or Skills_IsRowTargetRequired($iSkillId) Then
         $iAnchorStudent = -1
     EndIf
 
@@ -2365,52 +2459,62 @@ Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
     Next
 EndFunc
 
-; Enfile un eleve pour une resolution differee, $ATTACK_LOSS_TO_LOSS_MS apres la
-; cible precedente (Skills_UpdatePendingSequencedAttacks).
+; Enfile un eleve pour une resolution differee, $iCadenceMs apres la cible
+; precedente (Skills_UpdatePendingSequencedAttacks).
 ; $iTwinoidBonus (#636) : bonus Twinoide de l'action a reappliquer sur cette
 ; cible differee (0 = aucun).
-Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iTwinoidBonus = 0)
+; $iCadenceMs (#844) : delai a attendre avant CETTE entree. Defaut = la cadence
+; des pertes (#792) ; 0 pour tomber en meme temps que l'entree precedente.
+Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iTwinoidBonus = 0, $iCadenceMs = $ATTACK_LOSS_TO_LOSS_MS)
     Local $iBase = UBound($g_aPendingSequencedAttacks)
-    ReDim $g_aPendingSequencedAttacks[$iBase + 1][3]
+    ReDim $g_aPendingSequencedAttacks[$iBase + 1][4]
     $g_aPendingSequencedAttacks[$iBase][0] = $iEffectIndex
     $g_aPendingSequencedAttacks[$iBase][1] = $iStudent
     $g_aPendingSequencedAttacks[$iBase][2] = $iTwinoidBonus
+    $g_aPendingSequencedAttacks[$iBase][3] = $iCadenceMs
 EndFunc
 
 ; Fait avancer la file chaque frame, a cadence FIXE (#792) : l'eleve suivant
-; (ordre d'enfilage = ordre geometrique) est resolu $ATTACK_LOSS_TO_LOSS_MS apres
-; le precedent, que les animations de celui-ci soient finies ou non. Elles durent
-; bien plus longtemps que ce delai et se chevauchent donc : c'est la cadence
-; reguliere qui prime.
+; (ordre d'enfilage = ordre geometrique) est resolu apres le delai porte par son
+; entree, que les animations du precedent soient finies ou non. Elles durent bien
+; plus longtemps que ce delai et se chevauchent donc : c'est la cadence reguliere
+; qui prime.
 Func Skills_UpdatePendingSequencedAttacks()
     If UBound($g_aPendingSequencedAttacks) = 0 Then
         Return
     EndIf
 
     $g_fSequencedAttackDelayMs += $g_tEngine[$ENGINE_DELTA_MS]
-    If $g_fSequencedAttackDelayMs < $ATTACK_LOSS_TO_LOSS_MS Then
-        Return
-    EndIf
-    ; Seule exception a la cadence fixe : une perte qui met un eleve KO lance son
-    ; animation de gain d'XP (traits -> masse -> etincelles jusqu'a James, ~2,6 s).
-    ; La cible suivante attend qu'elle soit finie, puis part aussitot -- le delai
-    ; etant deja ecoule, il n'y a pas de 500 ms de plus a purger.
-    If XpGainVfx_IsBusy() Then
-        Return
-    EndIf
 
-    CourseAssistant_BeginSequencedTwinoid(Int($g_aPendingSequencedAttacks[0][2]))
-    Skills_ApplyEffectRowByIndex(Int($g_aPendingSequencedAttacks[0][0]), Int($g_aPendingSequencedAttacks[0][1]))
-    CourseAssistant_EndSequencedTwinoid()
-    $g_fSequencedAttackDelayMs = 0
+    ; Chaque entree porte sa propre cadence : la file peut donc melanger des pertes
+    ; espacees de $ATTACK_LOSS_TO_LOSS_MS et des effets de rangee bien plus serres.
+    ; Une entree a 0 tombe avec celle qui la precede -- d'ou la boucle : les lignes
+    ; d'effet d'un MEME eleve sont resolues dans la meme frame, pas une par frame.
+    While UBound($g_aPendingSequencedAttacks) > 0
+        If $g_fSequencedAttackDelayMs < Int($g_aPendingSequencedAttacks[0][3]) Then
+            Return
+        EndIf
+        ; Seule exception a la cadence fixe : une perte qui met un eleve KO lance son
+        ; animation de gain d'XP (traits -> masse -> etincelles jusqu'a James, ~2,6 s).
+        ; La cible suivante attend qu'elle soit finie, puis part aussitot -- le delai
+        ; etant deja ecoule, il n'y a pas de 500 ms de plus a purger.
+        If XpGainVfx_IsBusy() Then
+            Return
+        EndIf
 
-    Local $iCount = UBound($g_aPendingSequencedAttacks)
-    For $i = 1 To $iCount - 1
-        For $j = 0 To 2
-            $g_aPendingSequencedAttacks[$i - 1][$j] = $g_aPendingSequencedAttacks[$i][$j]
+        CourseAssistant_BeginSequencedTwinoid(Int($g_aPendingSequencedAttacks[0][2]))
+        Skills_ApplyEffectRowByIndex(Int($g_aPendingSequencedAttacks[0][0]), Int($g_aPendingSequencedAttacks[0][1]))
+        CourseAssistant_EndSequencedTwinoid()
+        $g_fSequencedAttackDelayMs = 0
+
+        Local $iCount = UBound($g_aPendingSequencedAttacks)
+        For $i = 1 To $iCount - 1
+            For $j = 0 To 3
+                $g_aPendingSequencedAttacks[$i - 1][$j] = $g_aPendingSequencedAttacks[$i][$j]
+            Next
         Next
-    Next
-    ReDim $g_aPendingSequencedAttacks[$iCount - 1][3]
+        ReDim $g_aPendingSequencedAttacks[$iCount - 1][4]
+    WEnd
 EndFunc
 
 ; Resout instantanement toute la file (fermeture / sauvegarde / transition) : les
@@ -2421,7 +2525,7 @@ Func Skills_FlushPendingSequencedAttacks()
     EndIf
 
     Local $aQueue = $g_aPendingSequencedAttacks
-    ReDim $g_aPendingSequencedAttacks[0][3]
+    ReDim $g_aPendingSequencedAttacks[0][4]
     $g_fSequencedAttackDelayMs = 0
     For $i = 0 To UBound($aQueue) - 1
         CourseAssistant_BeginSequencedTwinoid(Int($aQueue[$i][2]))
@@ -2433,7 +2537,7 @@ EndFunc
 ; Vide la file sans appliquer (nouveau cours : les index/eleves de la file
 ; visent l'ancienne classe, les appliquer apres reset serait errone).
 Func Skills_ClearPendingSequencedAttacks()
-    ReDim $g_aPendingSequencedAttacks[0][3]
+    ReDim $g_aPendingSequencedAttacks[0][4]
     $g_fSequencedAttackDelayMs = 0
 EndFunc
 

@@ -1336,7 +1336,7 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     Else
         $g_iHudSelectedType = $iType
         $g_iHudSelectedIndex = $iIndex
-        If Hud_IsSwapActionSelected() Or Hud_IsColumnActionSelected() Then
+        If Hud_IsSwapActionSelected() Or Hud_IsColumnActionSelected() Or Hud_IsRowActionSelected() Then
             $g_tScene[$SCENE_SELECTION_MODE] = 1
         Else
             $g_tScene[$SCENE_SELECTION_MODE] = 0
@@ -1391,24 +1391,40 @@ Func Hud_IsSwapActionSelected()
     Return (StringLower(String(Skills_GetSkillLogicKey($iSkillId))) = "swap_students")
 EndFunc
 
-Func Hud_IsColumnActionSelected()
+; Skill du slot HUD selectionne, quel que soit le type de slot (-1 si aucun, ou
+; hors classe). Les modes de ciblage "bande" (colonne #750, rangee #844) partent
+; tous les deux de la.
+Func Hud_GetSelectedSlotSkillId()
     If Scene_IsRestRoom() Then
-        Return False
+        Return -1
     EndIf
 
-    Local $iSkillId = -1
     If $g_iHudSelectedType = $HUD_SLOT_SKILL Then
-        $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
-    ElseIf $g_iHudSelectedType = $HUD_SLOT_ACTION Then
-        $iSkillId = Skills_GetHudActionSlotSkillId($g_iHudSelectedIndex)
-    Else
-        Return False
+        Return Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
     EndIf
+    If $g_iHudSelectedType = $HUD_SLOT_ACTION Then
+        Return Skills_GetHudActionSlotSkillId($g_iHudSelectedIndex)
+    EndIf
+
+    Return -1
+EndFunc
+
+Func Hud_IsColumnActionSelected()
+    Local $iSkillId = Hud_GetSelectedSlotSkillId()
     If $iSkillId < 0 Then
         Return False
     EndIf
 
     Return Skills_IsColumnTargetRequired($iSkillId)
+EndFunc
+
+Func Hud_IsRowActionSelected()
+    Local $iSkillId = Hud_GetSelectedSlotSkillId()
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return Skills_IsRowTargetRequired($iSkillId)
 EndFunc
 
 Func Hud_ResetTurnItemUsage()

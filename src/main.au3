@@ -721,6 +721,12 @@ Global Const $ATTACK_FX_TO_LOSS_MS = 500
 ; (520 ms de montee + 1000 ms de fondu), les eleves se chevauchent donc a l'ecran :
 ; c'est voulu, la cadence prime sur l'attente.
 Global Const $ATTACK_LOSS_TO_LOSS_MS = 750
+; Cadence des effets NON offensifs d'un skill a cible rangee (#844) : etat pose,
+; ennui retire, etat negatif nettoye... tombent eleve par eleve, de gauche a
+; droite, a cet intervalle. Bien plus serre que la cadence des pertes ci-dessus :
+; ces effets n'ont pas d'icone de perte a laisser respirer, on veut juste voir la
+; rangee s'allumer de proche en proche.
+Global Const $ROW_EFFECT_TO_EFFECT_MS = 150
 
 Global $SCHOOL_PATH_NODE_BACKBOARD = 0
 Global $SCHOOL_PATH_NODE_DESKTOP = 0
@@ -1496,14 +1502,18 @@ Global $g_aStudentHeadTurned[0]
 Global $g_aStudentHeadTurnNextRollMs[0]
 Global $g_aStudentHeadTurnEndMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
-; File des attaques multi-cibles sequencees (#609) : [indexEffet, eleve, bonusTwinoide].
+; File des attaques multi-cibles sequencees (#609) :
+; [indexEffet, eleve, bonusTwinoide, cadenceMs].
 ; La cible est appliquee immediatement, les autres eleves sont enfiles dans l'ordre
-; et resolus un par un par Skills_UpdatePendingSequencedAttacks, a la cadence fixe
-; de $ATTACK_LOSS_TO_LOSS_MS (#792).
+; et resolus un par un par Skills_UpdatePendingSequencedAttacks.
 ; bonusTwinoide (#636) : le bonus de degats Twinoide de l'action est capture a
 ; l'enfilage et reapplique a la resolution differee, pour qu'il touche toutes les
 ; cibles de l'action et pas seulement la premiere (fenetre synchrone).
-Global $g_aPendingSequencedAttacks[0][3]
+; cadenceMs (#844) : delai a attendre AVANT cette entree. Les pertes gardent la
+; cadence fixe de $ATTACK_LOSS_TO_LOSS_MS (#792) ; les effets non offensifs d'une
+; rangee vont plus vite ($ROW_EFFECT_TO_EFFECT_MS), et les lignes d'effet suivantes
+; d'un MEME eleve sont enfilees a 0 pour tomber avec la premiere.
+Global $g_aPendingSequencedAttacks[0][4]
 ; Temps ecoule depuis la derniere cible resolue, en ms.
 Global $g_fSequencedAttackDelayMs = 0
 ; Changement de tour mis en attente (issue #810) : nombre de tours a faire
@@ -5118,6 +5128,10 @@ Func Input_HandleMouse()
                     ; pour qu'un clic sur une case vide comme sur un eleve de la
                     ; colonne selectionne la colonne entiere.
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                ElseIf Scene_HandleRowSelectionClick() Then
+                    ; Skill a cible rangee (US #844) : meme regle, la rangee entiere
+                    ; est selectionnee, case vide comprise.
+                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Scene_HandleStudentItemClick($g_tEngine[$ENGINE_HOVER_STUDENT]) Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 ElseIf Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
@@ -5895,6 +5909,20 @@ Func Render_DrawGridSelection()
                     ContinueLoop
                 EndIf
                 Render_DrawEmptySeatGhost($i)
+            Next
+            Return
+        EndIf
+
+        ; Cible rangee (US #844) : jumeau du mode colonne, en balayant l'autre axe.
+        If Hud_IsRowActionSelected() Then
+            Local $iActiveRow = Scene_GetHoveredSelectionRow(True)
+            For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+                If Not Scene_RowHasStudent($iRow) Then
+                    ContinueLoop
+                EndIf
+                For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+                    Render_DrawGridCellAtPosition($iRow, $iCol, 0xFFF9F1D5, True, ($iRow = $iActiveRow))
+                Next
             Next
             Return
         EndIf

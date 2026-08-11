@@ -1848,10 +1848,11 @@ Func Scene_HandleStudentItemClick($iStudent)
         Return False
     EndIf
 
-    ; Skill a cible colonne (US #750) : la cible est la COLONNE, jamais un eleve.
-    ; Le clic est traite en amont par Scene_HandleColumnSelectionClick ; on coupe
+    ; Skill a cible colonne (US #750) ou rangee (US #844) : la cible est la BANDE
+    ; entiere, jamais un eleve. Le clic est traite en amont par
+    ; Scene_HandleColumnSelectionClick / Scene_HandleRowSelectionClick ; on coupe
     ; ici pour qu'aucun chemin ne puisse selectionner un eleve dans ce mode.
-    If Hud_IsColumnActionSelected() Then
+    If Hud_IsColumnActionSelected() Or Hud_IsRowActionSelected() Then
         Return False
     EndIf
 
@@ -1880,9 +1881,10 @@ Func Scene_HandleStudentItemClick($iStudent)
 EndFunc
 
 Func Scene_IsStudentSelectionMode()
-    ; Cible colonne (US #750) : seule la grille de colonnes est affichee, l'eleve
-    ; n'est plus une cible cliquable -> ni glow "selectionnable" ni glow de survol.
-    If Hud_IsColumnActionSelected() Then
+    ; Cible colonne (US #750) ou rangee (US #844) : seule la grille de la bande est
+    ; affichee, l'eleve n'est plus une cible cliquable -> ni glow "selectionnable"
+    ; ni glow de survol.
+    If Hud_IsColumnActionSelected() Or Hud_IsRowActionSelected() Then
         Return False
     EndIf
 
@@ -2000,6 +2002,77 @@ Func Scene_GetColumnAnchorStudent($iCol)
     Return $iBestStudent
 EndFunc
 
+; Vrai si la rangee contient au moins un eleve CIBLABLE (US #844). Meme predicat
+; que Skills_GetRowStudents, meme role que Scene_ColumnHasStudent pour la colonne :
+; rendu et hit-test le partagent, donc restent alignes.
+Func Scene_RowHasStudent($iRow)
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_ROW]) <> Int($iRow) Then
+            ContinueLoop
+        EndIf
+        If State_IsStudentActive($i) Then
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
+; Ancre d'un skill rangee (US #844) : eleve ciblable le plus a gauche de la
+; rangee. La rangee est resolue geometriquement, jamais depuis un eleve clique --
+; l'ancre ne sert plus qu'a resoudre la rangee (Skills_GetRowStudents) et a
+; orienter James pendant sa mise en scene.
+Func Scene_GetRowAnchorStudent($iRow)
+    Local $iBestStudent = -1
+    Local $iBestCol = 0
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_ROW]) <> Int($iRow) Then
+            ContinueLoop
+        EndIf
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+
+        Local $iCol = Int($g_aStudents[$i][$STUDENT_COL])
+        If $iBestStudent < 0 Or $iCol < $iBestCol Then
+            $iBestStudent = $i
+            $iBestCol = $iCol
+            ; Colonne 0 atteinte : aucun eleve ne peut etre plus a gauche.
+            If $iBestCol <= 0 Then
+                ExitLoop
+            EndIf
+        EndIf
+    Next
+
+    Return $iBestStudent
+EndFunc
+
+; Clic en mode "cible rangee" (US #844) : jumeau du clic colonne ci-dessous. La
+; rangee survolee est resolue depuis la grille (case vide comprise), puis le skill
+; part sur l'ancre = eleve le plus a gauche.
+Func Scene_HandleRowSelectionClick()
+    If Not Hud_IsRowActionSelected() Then
+        Return False
+    EndIf
+
+    Local $iRow = Scene_GetHoveredSelectionRow(True)
+    If $iRow < 0 Then
+        Return False
+    EndIf
+
+    Local $iAnchorStudent = Scene_GetRowAnchorStudent($iRow)
+    If $iAnchorStudent < 0 Then
+        Return False
+    EndIf
+
+    If $g_iHudSelectedType = $HUD_SLOT_ACTION Then
+        Return Skills_UseSelectedHudActionSkillOnStudent($iAnchorStudent)
+    EndIf
+
+    Return Skills_UseSelectedHudSkillOnStudent($iAnchorStudent)
+EndFunc
+
 ; Clic en mode "cible colonne" (US #750) : la colonne survolee est resolue depuis
 ; la grille (case vide comprise), puis le skill part sur l'ancre = 1er rang.
 Func Scene_HandleColumnSelectionClick()
@@ -2025,15 +2098,44 @@ Func Scene_HandleColumnSelectionClick()
 EndFunc
 
 Func Scene_GetHoveredSelectionColumn($bAllowEmptyGridCell)
+    Local $iHitRow = -1
+    Local $iHitCol = -1
+    If Not Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, False, $iHitRow, $iHitCol) Then
+        Return -1
+    EndIf
+    Return $iHitCol
+EndFunc
+
+Func Scene_GetHoveredSelectionRow($bAllowEmptyGridCell)
+    Local $iHitRow = -1
+    Local $iHitCol = -1
+    If Not Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, True, $iHitRow, $iHitCol) Then
+        Return -1
+    EndIf
+    Return $iHitRow
+EndFunc
+
+; Case de grille survolee : la geometrie du losange est la meme pour le mode
+; colonne (US #750) et le mode rangee (US #844), seul le predicat "cette bande
+; porte un eleve ciblable" change. Les deux modes partagent donc ce hit-test, et
+; restent alignes sur ce que Render_DrawGridSelection dessine.
+Func Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, $bByRow, ByRef $iHitRow, ByRef $iHitCol)
+    $iHitRow = -1
+    $iHitCol = -1
+
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_SELECTION))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_SELECTION))
 
-    For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
-        If Not Scene_ColumnHasStudent($iCol) Then
+    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        If $bByRow And Not Scene_RowHasStudent($iRow) Then
             ContinueLoop
         EndIf
 
-        For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
+            If (Not $bByRow) And Not Scene_ColumnHasStudent($iCol) Then
+                ContinueLoop
+            EndIf
+
             Local $iWorldX = 0
             Local $iWorldY = 0
             If $bAllowEmptyGridCell Then
@@ -2045,12 +2147,14 @@ Func Scene_GetHoveredSelectionColumn($bAllowEmptyGridCell)
             Local $iScreenX = Render_WorldToScreenX($iWorldX) + Render_ScaledSize(2)
             Local $iScreenY = Render_WorldToScreenY($iWorldY) + Render_ScaledSize(6)
             If Scene_IsPointInIsoDiamond($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iScreenX, $iScreenY, $iWidth, $iHeight) Then
-                Return $iCol
+                $iHitRow = $iRow
+                $iHitCol = $iCol
+                Return True
             EndIf
         Next
     Next
 
-    Return -1
+    Return False
 EndFunc
 
 Func Scene_IsPointInIsoDiamond($iPointX, $iPointY, $iDiamondX, $iDiamondY, $iDiamondWidth, $iDiamondHeight)
