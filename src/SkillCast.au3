@@ -157,7 +157,8 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Concentration_IsSkill($iSkillId) Then
         Return Concentration_BuildCutscene($bFlipX)
     EndIf
-    ; « Hurler le cours », ses trois niveaux (US #800).
+    ; « Hurler le cours », ses trois niveaux (US #800), et « Inculquer » (US #852),
+    ; qui vise la meme chose -- une colonne -- et joue donc la meme mise en scene.
     If ShoutAttack_IsSkill($iSkillId) Then
         Return ShoutAttack_BuildCutscene($bFlipX)
     EndIf

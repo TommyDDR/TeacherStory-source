@@ -689,8 +689,11 @@ Global $g_aConcentrationSkillIds[4] = [3, 16, 17, 47]
 
 ; Skill « Hurler le cours » (US #800, cf. ShoutAttackAnim.au3) : declare ici pour
 ; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Les
-; trois ids sont les trois niveaux du skill, meme mise en scene pour tous.
-Global $g_aShoutAttackSkillIds[3] = [5, 18, 19]
+; trois premiers ids sont les trois niveaux du skill, le quatrieme est
+; « Inculquer » (US #852), qui rejoue la meme mise en scene a l'identique : il
+; vise lui aussi une COLONNE, le calage de James et de la vague se fait donc tout
+; seul depuis l'eleve cible.
+Global $g_aShoutAttackSkillIds[4] = [5, 18, 19, 38]
 
 ; Skill « Rappel a l'ordre » (US #802, cf. OrderRecallAnim.au3) : declare ici pour
 ; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Les

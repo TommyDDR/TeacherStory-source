@@ -4,6 +4,10 @@
 ; US #800). Quatrieme US de l'epic « animations des attaques de James », apres
 ; « Enseigner » (#785), « Concentration » (#796) et « Pointe de sagesse » (#798).
 ;
+; « Inculquer » (US #852) la partage a l'identique : meme portee (une COLONNE),
+; donc meme calage de James et de la vague depuis l'eleve cible. Rien a
+; distinguer ici, l'id est simplement dans la meme liste.
+;
 ; James charge, puis tire :
 ;
 ;   0. Il marche jusqu'au node ATTACK, puis, toujours a pied, GLISSE sur la lane
