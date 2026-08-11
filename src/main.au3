@@ -700,6 +700,11 @@ Global $g_aQuestionAttackSkillIds[3] = [9, 14, 15]
 ; SkillCast.au3. Un seul id, qui vise TOUTE la classe (target_type 'all_students').
 Global $g_aGeneralPunishmentSkillIds[1] = [25]
 
+; Skill « Coup de pouce » (US #840, cf. HelpingHandAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, a cible unique (target_type 'student').
+Global $g_aHelpingHandSkillIds[1] = [36]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -1796,6 +1801,7 @@ Global $g_aGlowKernel[0][6]
 Global $g_iGlowKernelColorRGB = -1
 Global $g_aJamesGlowKernel[0][6]
 Global $g_iJamesGlowKernelColorRGB = -1
+Global $g_iJamesGlowKernelRingCount = -1
 Global $g_aStudentHoverGlowKernel[0][6]
 Global $g_aStudentSelectableGlowKernel[0][6]
 
@@ -2023,6 +2029,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "OrderRecallAnim.au3"
 #include "QuestionAttackAnim.au3"
 #include "GeneralPunishmentAnim.au3"
+#include "HelpingHandAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5237,6 +5244,7 @@ Func Game_Update()
         OrderRecall_Update()
         QuestionAttack_Update()
         GeneralPunishment_Update()
+        HelpingHand_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

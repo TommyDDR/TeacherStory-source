@@ -10,27 +10,32 @@ Func Render_GetGlowKernel($iGlowColorRGB)
     Return $g_aGlowKernel
 EndFunc
 
-; Noyau propre au corps de James (issue #836) : 2 anneaux de la couleur du glow,
-; sans le lisere blanc du noyau generique. Memoise par couleur lui aussi, le
-; halo de ramassage d'un objet de collection (#745) en changeant a la volee.
-Func Render_GetJamesGlowKernel($iGlowColorRGB)
-    If UBound($g_aJamesGlowKernel, 1) = 0 Or $g_iJamesGlowKernelColorRGB <> $iGlowColorRGB Then
-        $g_aJamesGlowKernel = Render_BuildGlowKernelOffsets($JAMES_GLOW_RING_COUNT, $iGlowColorRGB, True, False)
+; Noyau propre au corps de James (issue #836) : $JAMES_GLOW_RING_COUNT anneaux de
+; la couleur du glow, sans le lisere blanc du noyau generique. Memoise par couleur
+; ET par nombre d'anneaux : le halo de ramassage d'un objet de collection (#745)
+; change la couleur a la volee, et le glow de « Coup de pouce » (#840) n'en
+; demande qu'UN seul anneau.
+Func Render_GetJamesGlowKernel($iGlowColorRGB, $iRingCount = $JAMES_GLOW_RING_COUNT)
+    If UBound($g_aJamesGlowKernel, 1) = 0 Or $g_iJamesGlowKernelColorRGB <> $iGlowColorRGB _
+            Or $g_iJamesGlowKernelRingCount <> $iRingCount Then
+        $g_aJamesGlowKernel = Render_BuildGlowKernelOffsets($iRingCount, $iGlowColorRGB, True, False)
         $g_iJamesGlowKernelColorRGB = $iGlowColorRGB
+        $g_iJamesGlowKernelRingCount = $iRingCount
     EndIf
     Return $g_aJamesGlowKernel
 EndFunc
 
-; Le padding reste celui du noyau generique ($JAMES_GLOW_PADDING) bien que le
-; noyau de James soit plus court d'un anneau : le bitmap garde ainsi sa taille,
-; et les offsets de dessin du glow (Render_DrawTeacher) restent inchanges.
-Func Render_CreateJamesGlowBitmap($hSourceBitmap, $iGlowColorRGB = $JAMES_GLOW_COLOR_RGB)
+; Le padding reste celui du noyau generique ($JAMES_GLOW_PADDING) quel que soit le
+; nombre d'anneaux du noyau de James : le bitmap garde ainsi sa taille, et les
+; offsets de dessin du glow (Render_DrawTeacher) restent inchanges.
+Func Render_CreateJamesGlowBitmap($hSourceBitmap, $iGlowColorRGB = $JAMES_GLOW_COLOR_RGB, _
+        $iRingCount = $JAMES_GLOW_RING_COUNT)
     If $hSourceBitmap = 0 Then
         Return 0
     EndIf
 
     Local $iPadding = $JAMES_GLOW_PADDING
-    Local $aKernelOffsets = Render_GetJamesGlowKernel($iGlowColorRGB)
+    Local $aKernelOffsets = Render_GetJamesGlowKernel($iGlowColorRGB, $iRingCount)
     Return Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
 EndFunc
 
@@ -99,14 +104,19 @@ EndFunc
 ; (James vient d'empocher un objet de collection). Il prime sur le glow
 ; permanent tant qu'il est arme. Les bitmaps sont construits a la demande pour
 ; les seules frames affichees (le cache pre-cuit ne couvre qu'une couleur), et
-; jetes des que la couleur change.
+; jetes des que la couleur -- ou le nombre d'anneaux -- change.
 Global $g_iTeacherGlowOverrideRGB = 0
+Global $g_iTeacherGlowOverrideRingCount = $JAMES_GLOW_RING_COUNT
 Global $g_iTeacherGlowOverrideCacheRGB = 0
+Global $g_iTeacherGlowOverrideCacheRingCount = $JAMES_GLOW_RING_COUNT
 Global $g_mTeacherGlowOverrideCache[]
 
-; $iGlowColorRGB = 0 : plus d'override, retour au glow permanent.
-Func Teacher_SetGlowOverrideColor($iGlowColorRGB)
+; $iGlowColorRGB = 0 : plus d'override, retour au glow permanent. Le nombre
+; d'anneaux est celui du glow permanent sauf demande contraire : « Coup de pouce »
+; (#840) est le seul a en vouloir un autre, un anneau unique.
+Func Teacher_SetGlowOverrideColor($iGlowColorRGB, $iRingCount = $JAMES_GLOW_RING_COUNT)
     $g_iTeacherGlowOverrideRGB = $iGlowColorRGB
+    $g_iTeacherGlowOverrideRingCount = $iRingCount
 EndFunc
 
 Func Teacher_GetGlowOverrideColor()
@@ -118,9 +128,11 @@ Func Render_GetTeacherGlowOverrideBitmap($iAnim, $iFrame, $bFlipX = False)
         Return 0
     EndIf
 
-    If $g_iTeacherGlowOverrideCacheRGB <> $g_iTeacherGlowOverrideRGB Then
+    If $g_iTeacherGlowOverrideCacheRGB <> $g_iTeacherGlowOverrideRGB _
+            Or $g_iTeacherGlowOverrideCacheRingCount <> $g_iTeacherGlowOverrideRingCount Then
         Render_DisposeTeacherGlowOverrideCache()
         $g_iTeacherGlowOverrideCacheRGB = $g_iTeacherGlowOverrideRGB
+        $g_iTeacherGlowOverrideCacheRingCount = $g_iTeacherGlowOverrideRingCount
     EndIf
 
     Local $sKey = $iAnim & "|" & $iFrame & "|" & ($bFlipX ? 1 : 0)
@@ -134,7 +146,8 @@ Func Render_GetTeacherGlowOverrideBitmap($iAnim, $iFrame, $bFlipX = False)
         Return 0
     EndIf
 
-    Local $hGlow = Render_CreateJamesGlowBitmap($hFrame, $g_iTeacherGlowOverrideRGB)
+    Local $hGlow = Render_CreateJamesGlowBitmap($hFrame, $g_iTeacherGlowOverrideRGB, _
+            $g_iTeacherGlowOverrideRingCount)
     _GDIPlus_BitmapDispose($hFrame)
     If $hGlow <> 0 And $bFlipX Then
         Local $hFlipped = Render_CreateMirroredBitmap($hGlow)
@@ -157,6 +170,7 @@ Func Render_DisposeTeacherGlowOverrideCache()
     Local $mEmpty[]
     $g_mTeacherGlowOverrideCache = $mEmpty
     $g_iTeacherGlowOverrideCacheRGB = 0
+    $g_iTeacherGlowOverrideCacheRingCount = $JAMES_GLOW_RING_COUNT
 EndFunc
 
 ; Calcule le coin haut-gauche du sprite de James (zone de dessin) a partir

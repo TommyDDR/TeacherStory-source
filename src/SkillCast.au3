@@ -174,6 +174,10 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If GeneralPunishment_IsSkill($iSkillId) Then
         Return GeneralPunishment_BuildCutscene($bFlipX)
     EndIf
+    ; « Coup de pouce », son id unique (US #840).
+    If HelpingHand_IsSkill($iSkillId) Then
+        Return HelpingHand_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -270,6 +274,8 @@ Func SkillCast_ArePostAnimationsDone()
     If QuestionAttack_IsActive() Then Return False
     ; « Punition generale » (US #806) : la vague de hops, puis la classe qui ecrit.
     If GeneralPunishment_IsActive() Then Return False
+    ; « Coup de pouce » (US #840) : le hop et la tete surprise de l'eleve pousse.
+    If HelpingHand_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -298,6 +304,10 @@ Func SkillCast_Reset()
     ; classe ne doit pas rester figee en pose d'ecriture.
     GeneralPunishment_ResetTeacher()
     GeneralPunishment_Reset()
+    ; « Coup de pouce » (US #840) : James ne doit pas rester avec le glow de la
+    ; charge, et l'eleve ne doit pas rester en l'air ni garder sa tete surprise.
+    HelpingHand_ResetTeacher()
+    HelpingHand_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1
