@@ -204,6 +204,13 @@ Func Test_SeedDb()
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE condition_etat <> -1 AND condition_etat NOT IN (SELECT id FROM etats)"), 0, "student_attacks : etat de condition connu")
     ; Une attaque scriptee sans logic_key ne fait rien.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE type = 'scripted' AND (logic_key IS NULL OR logic_key = '')"), 0, "student_attacks : attaque scriptee avec logic_key")
+    ; Formules de degats resolues par StudentAttacks_ResolveDamages : hors de cet
+    ; ensemble, aucun Case ne matche et l'attaque n'inflige rien au prof.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE damages_formula NOT IN ('', 'x', 'fixed', 'half_hp')"), 0, "student_attacks : damages_formula dans l'ensemble connu")
+    ; 'fixed' lit damages_value : a 0 l'attaque ne ferait aucun degat.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE damages_formula = 'fixed' AND damages_value <= 0"), 0, "student_attacks : formule fixed avec une valeur > 0")
+    ; Redoublants tourmenteurs (US #838) : moitie des HP courants de James.
+    _eq(_Test_ScalarText("SELECT damages_formula FROM student_attacks WHERE id = 69"), "half_hp", "student_attacks : Redoublants tourmenteurs en half_hp")
 
     ; Etats : le type pilote l'affichage (critique = -1), le mode la resolution.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM etats WHERE name = '' OR desc = ''"), 0, "etats : nom et description non vides")

@@ -147,6 +147,13 @@ Func StudentAttacks_ResolveDamages($iAttackIndex)
             Return Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LEVEL]) + 1
         Case "fixed"
             Return Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_DAMAGES_VALUE])
+        Case "half_hp"
+            ; Moitie des HP courants de James (pas des HP max), arrondie au
+            ; superieur : a 1 HP l'attaque inflige 1 degat et peut donc
+            ; declencher la crise de nerfs.
+            Local $iProfHp = Int($g_tScene[$SCENE_PROF_HP])
+            If $iProfHp <= 0 Then Return 0
+            Return Int(Ceiling($iProfHp / 2))
     EndSwitch
     Return 0
 EndFunc
