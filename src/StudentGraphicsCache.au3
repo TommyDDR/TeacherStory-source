@@ -349,7 +349,7 @@ Func Student_CreateActiveGlowBitmap($iIndex)
         Return 0
     EndIf
 
-    Local $aKernelOffsets = Render_GetJamesGlowKernel($JAMES_GLOW_COLOR_RGB)
+    Local $aKernelOffsets = Render_GetGlowKernel($JAMES_GLOW_COLOR_RGB)
     Local $iPadding = $JAMES_GLOW_PADDING
     Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
     _GDIPlus_BitmapDispose($hSourceBitmap)
@@ -373,7 +373,7 @@ Func Student_CreateSelectableGlowBitmap($iIndex)
 EndFunc
 
 ; Contour magenta de « Concentration » (US #796). Meme noyau que le glow actif
-; (celui de James), une autre couleur : c'est le contour le plus epais des
+; (le noyau generique), une autre couleur : c'est le contour le plus epais des
 ; quatre, celui qui se voit a travers le clignotement.
 Func Student_CreateConcentrationGlowBitmap($iIndex)
     Local $hSourceBitmap = Student_CreateGlowSourceBitmap($iIndex)
@@ -381,7 +381,7 @@ Func Student_CreateConcentrationGlowBitmap($iIndex)
         Return 0
     EndIf
 
-    Local $aKernelOffsets = Render_GetJamesGlowKernel($STUDENT_CONCENTRATION_GLOW_COLOR_RGB)
+    Local $aKernelOffsets = Render_GetGlowKernel($STUDENT_CONCENTRATION_GLOW_COLOR_RGB)
     Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $JAMES_GLOW_PADDING, 24)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
@@ -390,8 +390,8 @@ EndFunc
 ; Cuit le contour magenta de l'eleve s'il ne l'est pas deja. Appele a l'armement
 ; de la sequence, jamais par frame : la convolution ne doit pas tomber dans la
 ; boucle de rendu.
-; Le noyau de James est partage et memoise PAR COULEUR
-; (Render_GetJamesGlowKernel) : cuire une couleur differente le fait rebasculer.
+; Le noyau generique est partage et memoise PAR COULEUR
+; (Render_GetGlowKernel) : cuire une couleur differente le fait rebasculer.
 ; On cuit donc les cibles d'affilee, en une passe, et non une par une au fil de
 ; la sequence -- sinon chaque bascule reconstruirait le noyau de l'autre couleur.
 Func Student_EnsureConcentrationGlowBitmap($iIndex)

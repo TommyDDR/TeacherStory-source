@@ -260,7 +260,13 @@ Global $g_aJamesFrameCounts = [ 4, 2, 1, 7, 2, 5, 6, 2, 1, 2, _
                                 3, 3, 3, 4, 6, 3, 8, 4, 5, 6, _
                                 6, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
                                 1, 3, 3, 1, 2, 2, 5, 6, 10, 4]
-Global Const $JAMES_GLOW_RING_COUNT = 3
+; Noyau de glow generique (Render_GetGlowKernel) : glow de survol des objets et
+; PNJ du monde, glow actif des eleves, contour magenta de « Concentration ».
+; 3 anneaux, dont un lisere blanc en anneau 1.
+Global Const $GLOW_RING_COUNT = 3
+; Glow du corps de James (twinoide actif, halo de ramassage d'un objet de
+; collection) : 2 anneaux de la couleur du glow, SANS lisere blanc (issue #836).
+Global Const $JAMES_GLOW_RING_COUNT = 2
 Global Const $JAMES_GLOW_PADDING = 5
 Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
@@ -1786,6 +1792,8 @@ Global $g_aHudGlowKernelSoft[0][6]
 Global $g_aHudGlowKernelStrong[0][6]
 Global $g_aJamesGlowBitmap[UBound($g_aJamesFrameCounts)][$JAMES_GLOW_MAX_FRAMES]
 Global $g_aJamesGlowFlipBitmap[UBound($g_aJamesFrameCounts)][$JAMES_GLOW_MAX_FRAMES]
+Global $g_aGlowKernel[0][6]
+Global $g_iGlowKernelColorRGB = -1
 Global $g_aJamesGlowKernel[0][6]
 Global $g_iJamesGlowKernelColorRGB = -1
 Global $g_aStudentHoverGlowKernel[0][6]
@@ -3377,13 +3385,28 @@ Func Render_CreateHudFittedAssetBitmap($iAsset, $iWidth, $iHeight)
     Return $hBitmap
 EndFunc
 
-Func Render_SetGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $iRingColorRGB, $bSelected)
+; $bWhiteCoreRing (issue #836) : a False, le degrade « selectionne » est prive de
+; son lisere blanc et chaque anneau reprend l'alpha de celui qui le precedait
+; (anneau 1 = ancien anneau 2, etc.). Un noyau de rayon N rend alors les N
+; anneaux colores d'un noyau blanc de rayon N+1, a l'identique.
+Func Render_SetGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $iRingColorRGB, $bSelected, $bWhiteCoreRing = True)
     Local $iRed = BitAND(BitShift($iRingColorRGB, 16), 0xFF)
     Local $iGreen = BitAND(BitShift($iRingColorRGB, 8), 0xFF)
     Local $iBlue = BitAND($iRingColorRGB, 0xFF)
     Local $iAlpha = 0x10
 
-    If $bSelected Then
+    If $bSelected And Not $bWhiteCoreRing Then
+        Switch $iRing
+            Case 1
+                $iAlpha = 0xF0
+            Case 2
+                $iAlpha = 0xA0
+            Case 3
+                $iAlpha = 0x50
+            Case Else
+                $iAlpha = 0x10
+        EndSwitch
+    ElseIf $bSelected Then
         Switch $iRing
             Case 1
                 $iRed = 0xFF
@@ -3416,7 +3439,7 @@ Func Render_SetGlowRingColor(ByRef $aKernelOffsets, $iKernelIndex, $iRing, $iRin
     $aKernelOffsets[$iKernelIndex][5] = $iAlpha
 EndFunc
 
-Func Render_BuildGlowKernelOffsets($iRadius, $iGlowColorRGB, $bSelected)
+Func Render_BuildGlowKernelOffsets($iRadius, $iGlowColorRGB, $bSelected, $bWhiteCoreRing = True)
     Local $aKernelOffsets[0][6]
 
     For $iOffsetY = -$iRadius To $iRadius
@@ -3441,7 +3464,7 @@ Func Render_BuildGlowKernelOffsets($iRadius, $iGlowColorRGB, $bSelected)
 
             $aKernelOffsets[$iKernelIndex][0] = $iOffsetX
             $aKernelOffsets[$iKernelIndex][1] = $iOffsetY
-            Render_SetGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, $iGlowColorRGB, $bSelected)
+            Render_SetGlowRingColor($aKernelOffsets, $iKernelIndex, $iRing, $iGlowColorRGB, $bSelected, $bWhiteCoreRing)
         Next
     Next
 
@@ -3944,7 +3967,7 @@ Func Render_CreateSelectableWorldGlowBitmapForAsset($iAsset)
 EndFunc
 
 Func Render_CreateSelectedWorldGlowBitmapForAsset($iAsset)
-    Local $aKernelOffsets = Render_GetJamesGlowKernel($JAMES_GLOW_COLOR_RGB)
+    Local $aKernelOffsets = Render_GetGlowKernel($JAMES_GLOW_COLOR_RGB)
     Return Render_CreateWorldGlowBitmapForAsset($iAsset, $aKernelOffsets)
 EndFunc
 

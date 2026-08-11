@@ -909,8 +909,8 @@ EndFunc
 
 ; --- Einstein en salle des profs (issue #687) ---------------------------------
 ; PNJ decoratif assis sur la chaise a cote du casier jaune. Au survol : glow jaune
-; (le meme que James/twinoid : Render_GetSelectedWorldGlowAsset, construit une
-; seule fois puis mis en cache, affiche/masque selon le survol). Au clic : il
+; (le glow de selection generique : Render_GetSelectedWorldGlowAsset, construit
+; une seule fois puis mis en cache, affiche/masque selon le survol). Au clic : il
 ; recite une replique aleatoire du groupe "m_einstein" dans une bulle au-dessus
 ; de sa tete, sa bouche s'anime avec les 3 frames einstein_mouth pendant la
 ; replique. Position editable via les offsets ci-dessous (repere sur le casier
@@ -1095,7 +1095,7 @@ Func Render_DrawStaffRoomEinsteinBubble($hGraphics, $iWorldX, $iWorldY)
             $iScreenX, $iScreenY, $iDstW, $iDstH)
 EndFunc
 
-; Dessin d'Einstein : glow de survol (le meme que James/twinoid, cache), sprite de
+; Dessin d'Einstein : glow de survol (glow de selection generique, cache), sprite de
 ; base, puis bouche animee par-dessus le visage pendant la replique. Le decor
 ; statique etant en cache, le glow se dessine par frame dans le calque dynamique.
 Func Render_DrawStaffRoomEinstein($hGraphics)
@@ -1191,7 +1191,7 @@ EndFunc
 ; PNJ decoratif ancre en bas a droite de la chaise metal (repere sur
 ; Render_DrawAssetWorldToGraphics ... $ASSET_CHAISE_METAL ... +77, +103). On
 ; n'affiche que le 1er sprite (26x37) de peggy.png (extrait au chargement).
-; Au survol : glow (le meme que James/twinoid : Render_GetSelectedWorldGlowAsset,
+; Au survol : glow de selection generique (Render_GetSelectedWorldGlowAsset,
 ; construit une seule fois puis mis en cache, affiche/masque selon le survol) +
 ; popup "nom" (cle L10n "AskPeggy"). Au clic : James se rend au node PEGGY et
 ; Peggy recite une replique. Les 3 premiers clics tirent une replique du groupe
@@ -1330,7 +1330,7 @@ Func Render_DrawStaffRoomPeggySheetFrame($hGraphics, $iAsset, $iFrame, $iFrameW,
             $iScreenX, $iScreenY, $iDstW, $iDstH)
 EndFunc
 
-; Dessin de Peggy : glow de survol (cache, le meme que James/twinoid), sprite de
+; Dessin de Peggy : glow de survol (cache, glow de selection generique), sprite de
 ; base, puis bouche animee pendant la replique et clin par-dessus le visage. Le
 ; decor statique etant en cache, le glow se dessine par frame dans le calque
 ; dynamique. Fait aussi avancer le cycle de clignement.
@@ -1424,8 +1424,8 @@ EndFunc
 ; --- Eddy en salle des profs (issue #696) -------------------------------------
 ; PNJ decoratif ancre a droite de $ASSET_BN (repere sur
 ; Render_DrawAssetWorldToGraphics ... $ASSET_BN ... +125, +56). On affiche
-; eddy_prof.png (sprite unique 28x26). Au survol : glow (le meme que James/twinoid :
-; Render_GetSelectedWorldGlowAsset, construit une seule fois puis mis en cache,
+; eddy_prof.png (sprite unique 28x26). Au survol : glow de selection generique
+; (Render_GetSelectedWorldGlowAsset, construit une seule fois puis mis en cache,
 ; affiche/masque selon le survol) + popup "nom" (cle L10n "AskEddy"). Au clic :
 ; James se rend au node EDDY et Eddy recite une replique. Les 3 premiers clics
 ; tirent une replique du groupe "m_eddy", puis chaque clic suivant dit "m_eddyend".
@@ -1642,7 +1642,7 @@ Func StaffRoom_UpdateEddyBlink()
     EndIf
 EndFunc
 
-; Dessin d'Eddy : glow de survol (cache, le meme que James/twinoid), sprite de
+; Dessin d'Eddy : glow de survol (cache, glow de selection generique), sprite de
 ; base, puis bouche animee pendant la replique. Le decor statique etant en cache,
 ; le glow se dessine par frame dans le calque dynamique.
 Func Render_DrawStaffRoomEddy($hGraphics)

@@ -1,11 +1,29 @@
+; Noyau de glow generique, memoise PAR COULEUR : glow de survol des objets et
+; PNJ du monde, glow actif des eleves, contour magenta de « Concentration ».
+; 3 anneaux dont un lisere blanc en anneau 1. Cuire une couleur differente le
+; fait rebasculer : cuire les cibles d'une meme couleur d'affilee.
+Func Render_GetGlowKernel($iGlowColorRGB)
+    If UBound($g_aGlowKernel, 1) = 0 Or $g_iGlowKernelColorRGB <> $iGlowColorRGB Then
+        $g_aGlowKernel = Render_BuildGlowKernelOffsets($GLOW_RING_COUNT, $iGlowColorRGB, True)
+        $g_iGlowKernelColorRGB = $iGlowColorRGB
+    EndIf
+    Return $g_aGlowKernel
+EndFunc
+
+; Noyau propre au corps de James (issue #836) : 2 anneaux de la couleur du glow,
+; sans le lisere blanc du noyau generique. Memoise par couleur lui aussi, le
+; halo de ramassage d'un objet de collection (#745) en changeant a la volee.
 Func Render_GetJamesGlowKernel($iGlowColorRGB)
     If UBound($g_aJamesGlowKernel, 1) = 0 Or $g_iJamesGlowKernelColorRGB <> $iGlowColorRGB Then
-        $g_aJamesGlowKernel = Render_BuildGlowKernelOffsets($JAMES_GLOW_RING_COUNT, $iGlowColorRGB, True)
+        $g_aJamesGlowKernel = Render_BuildGlowKernelOffsets($JAMES_GLOW_RING_COUNT, $iGlowColorRGB, True, False)
         $g_iJamesGlowKernelColorRGB = $iGlowColorRGB
     EndIf
     Return $g_aJamesGlowKernel
 EndFunc
 
+; Le padding reste celui du noyau generique ($JAMES_GLOW_PADDING) bien que le
+; noyau de James soit plus court d'un anneau : le bitmap garde ainsi sa taille,
+; et les offsets de dessin du glow (Render_DrawTeacher) restent inchanges.
 Func Render_CreateJamesGlowBitmap($hSourceBitmap, $iGlowColorRGB = $JAMES_GLOW_COLOR_RGB)
     If $hSourceBitmap = 0 Then
         Return 0
