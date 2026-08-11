@@ -204,7 +204,7 @@ Func StudentAttacks_ResolveTargets($iAttacker, $sTarget, ByRef $aTargetStudents,
             Local $iLoved = StudentAttacks_FindStudentWithEtat(13)
             If $iLoved >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iLoved)
         Case "chouchou"
-            Local $iChouchou = StudentAttacks_FindStudentWithEtat(19)
+            Local $iChouchou = StudentAttacks_FindStudentWithEtat($STUDENT_ETAT_ID_FAVORITE)
             If $iChouchou >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iChouchou)
     EndSwitch
 EndFunc
@@ -332,7 +332,7 @@ EndFunc
 
 ; Sale Chouchou : applique état 6 (KO) au chouchou (état 19) + dégâts.
 Func StudentAttacks_HandleSaleChouchou($iAttacker, $iAttackIndex)
-    Local $iChouchou = StudentAttacks_FindStudentWithEtat(19)
+    Local $iChouchou = StudentAttacks_FindStudentWithEtat($STUDENT_ETAT_ID_FAVORITE)
     If $iChouchou < 0 Then Return
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
     StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)

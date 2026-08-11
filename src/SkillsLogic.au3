@@ -3142,7 +3142,7 @@ EndFunc
 
 Func Skills_GetFavoriteStudentIndex()
     For $i = 0 To UBound($g_aStudents) - 1
-        If State_FindActiveStateIndex($i, 19) >= 0 And State_IsStudentActive($i) Then
+        If State_FindActiveStateIndex($i, $STUDENT_ETAT_ID_FAVORITE) >= 0 And State_IsStudentActive($i) Then
             Return $i
         EndIf
     Next
@@ -3925,10 +3925,10 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
     EndIf
 
     For $i = 0 To UBound($g_aStudents) - 1
-        State_RemoveActiveState($i, 19)
+        State_RemoveActiveState($i, $STUDENT_ETAT_ID_FAVORITE)
     Next
 
-    State_AddActiveState($iTargetStudent, 19, $iTargetStudent)
+    State_AddActiveState($iTargetStudent, $STUDENT_ETAT_ID_FAVORITE, $iTargetStudent)
     ; Designer un chouchou est le seul moyen de debloquer son caractere (#761) :
     ; son action bonus cesse alors d'etre masquee dans toute l'UI. C'est aussi le
     ; moment du tirage au sort du skill dans le pool du caractere (US #822) ; le

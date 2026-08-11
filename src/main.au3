@@ -201,6 +201,10 @@ Global Const $STUDENT_ETAT_ID_KO = 6
 ; Etat « Endormi » de la table `etats` (US #818) : declare ici pour la meme
 ; raison -- yeux fermes + bulle de sommeil au rendu, effets en logique.
 Global Const $STUDENT_ETAT_ID_ASLEEP = 0
+; Etat « Chouchou » de la table `etats` : pose par Skills_HandleSelectFavorite,
+; au plus un eleve a la fois. Lu par la logique (action speciale accordee, ciblage
+; des attaques d'eleves) comme par le rendu (aureole, US #828).
+Global Const $STUDENT_ETAT_ID_FAVORITE = 19
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -935,6 +939,7 @@ Global Enum _
     $ASSET_EDDY_BLINK, _
     $ASSET_BUBBLE, _
     $ASSET_BUBBLE_FLIP, _
+    $ASSET_AUREOLE, _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
     $ASSET_HUD_TIME_TOP, _
@@ -1965,6 +1970,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillCast.au3"
 #include "StudentHeadTraits.au3"
 #include "StudentSleepBubble.au3"
+#include "PetAureole.au3"
 #include "ExclusionCutscene.au3"
 #include "MoveTableAnim.au3"
 #include "SkillRoulette.au3"
@@ -2829,6 +2835,9 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_BUBBLE] <> 0 Then
         $g_aAssets[$ASSET_BUBBLE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_BUBBLE], $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W, $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H)
     EndIf
+    ; Aureole du chouchou (US #828) : sprite unique de 26x16 flotte au-dessus de
+    ; sa tete tant qu'il porte l'etat « Chouchou ».
+    $g_aAssets[$ASSET_AUREOLE] = Render_LoadImage("assets/images/gfx/aureole.png")
     $g_aAssets[$ASSET_EINSTEIN_BUBBLE] = Render_LoadImage("assets/images/gfx/bulle_einstein.png")
     If $g_aAssets[$ASSET_EINSTEIN_BUBBLE] <> 0 Then
         $g_aAssets[$ASSET_EINSTEIN_BUBBLE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_EINSTEIN_BUBBLE], $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W, $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_H)
@@ -5632,6 +5641,10 @@ Func Render_DrawScene()
         CorridorProf_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_Begin($PERF_SECTION_CLASSROOM)
         Render_DrawDepthSortedClassroom()
+        ; Aureole du chouchou (US #828) : apres le tri de profondeur, donc devant
+        ; l'eleve et devant les tables. Elle redessine elle-meme les points de
+        ; vie/ennui par-dessus, qui doivent rester au premier plan.
+        PetAureole_Draw()
         ; Bulles de sommeil (US #818) : apres le tri de profondeur, donc devant
         ; toutes les tables -- l'effet gagne sur tout, comme le KO. Reste sous le
         ; foreground : un eleve masque par le mur de sa salle l'est aussi.
