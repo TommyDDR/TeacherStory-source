@@ -5933,6 +5933,10 @@ Func Render_DrawOverlays()
         Return
     EndIf
 
+    ; Bulle souris « leve la main » (issue #826) : dessinee AVANT l'overlay de
+    ; detail, elle appartient a la classe et doit passer dessous.
+    RaiseHand_DrawPendingBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
         Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
     ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
@@ -5943,6 +5947,8 @@ Func Render_DrawOverlays()
     ; Apres la popup d'attaque : l'onomatopee du lanceur doit rester lisible
     ; par-dessus (US #745).
     Render_DrawTeacherTapTexts()
+    ; Bulle de replique de l'eleve seule : la bulle souris, elle, est passee sous
+    ; l'overlay de detail (issue #826).
     RaiseHand_DrawBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     TurnEndWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     LowSelfControlWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])

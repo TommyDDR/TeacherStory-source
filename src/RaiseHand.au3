@@ -456,10 +456,18 @@ Func RaiseHand_HandleClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
+; Bulle de replique de l'eleve. Dessinee au meme rang que les autres popups de
+; classe (par-dessus l'overlay de detail), contrairement a la bulle souris.
 Func RaiseHand_DrawBubbleOverlay($hGraphics)
     If $hGraphics = 0 Then Return
     RaiseHand_DrawStudentSay($hGraphics)
+EndFunc
 
+; Bulle souris en attente de clic. Dessinee AVANT l'overlay de detail (issue
+; #826) : elle appartient a la classe, elle doit donc passer sous le voile et le
+; panneau de detail, pas par-dessus.
+Func RaiseHand_DrawPendingBubbleOverlay($hGraphics)
+    If $hGraphics = 0 Then Return
     If $g_iRaiseHandStudent < 0 Then Return
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return
@@ -1159,6 +1167,12 @@ EndFunc
 ; Appele une fois par tour ecoule (Scene_ProcessTurnAdvance).
 Func RaiseHand_OnTurnAdvance($iTurnCount)
     If $iTurnCount <= 0 Then Return
+
+    ; Demande restee sans reponse (issue #826) : elle ne survit pas au tour. Sans
+    ; risque pour la main levee du tour qui commence : Game_Update solde l'avance
+    ; de tour AVANT de dispatcher la riposte des eleves qui la fera lever.
+    RaiseHand_CancelPendingRequest()
+
     For $i = 0 To UBound($g_aStudents) - 1
         If Not Student_IsAtToilet($i) Then ContinueLoop
         If RaiseHand_IsReturnQueued($i) Then ContinueLoop
