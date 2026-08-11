@@ -504,9 +504,6 @@ GradeName_7=Lieutenant
 GradeName_8=Colonel
 GradeName_Default=Général
 
-# --- Alerte de fin de cours (issue #533 ; markup couleur inclus) ---
-TurnEndWarning_Body=[0xFFFFFF]Attention, il ne reste que [0xF9BB44]::n:: tours de jeu.
-
 # --- Assistant de cours : popup au survol (US #739) ---
 AssistantTip=::nom_assistant::|::description_assistant::
 

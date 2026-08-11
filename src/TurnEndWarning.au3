@@ -55,7 +55,12 @@ Func TurnEndWarning_DrawOverlay($hGraphics)
         Return
     EndIf
 
-    Local $sContent = L10n_Get("TurnEndWarning_Body", __L10n_P("n", $g_iTurnEndWarningTurns))
+    ; La cle vient de l'export d'origine (docs/textes/*.bin) : son emphase est
+    ; notee « **...** », que le markup couleur des popups ne connait pas, et ses
+    ; « _ » sont les espaces insecables de l'export. On convertit les deux au
+    ; rendu plutot que de diverger de l'export (cf. LowSelfControlWarning).
+    Local $sContent = StringReplace(L10n_Get("Tip_TimeWarning", __L10n_P("n", $g_iTurnEndWarningTurns)), "_", " ")
+    $sContent = Render_BoldMarkupToColorMarkup($sContent)
 
     ; Ancre = centre horizontal du compteur de tours du HUD, juste au-dessus.
     ; La popup n'est PAS centree sur l'ancre : comme le compteur est au bord droit,
