@@ -31,8 +31,8 @@
 ;     $CONCENTRATION_WRITE_FRAME_MS : elle suspend le recuit des contours de glow
 ;     ($g_bStudentGlowRebuildSuspended), sinon chaque frame paierait trois
 ;     convolutions par eleve ;
-;   - le son est joue en POLYPHONIE (Sound_PlaySfxPoly) : deux eleves consecutifs
-;     sonnent a 500 ms d'intervalle, et un alias MCI unique couperait le premier.
+;   - le son part une fois par eleve, a 500 ms d'intervalle : c'est la polyphonie
+;     de Sound_PlaySfx (US #846) qui evite que le suivant coupe le precedent.
 
 ;--- Constantes -------------------------------------------------------------
 
@@ -72,11 +72,8 @@ Global Const $CONCENTRATION_HIT_INTERVAL_MS = 150
 ; tour » : le son, le regard et la pose d'ecriture.
 Global Const $CONCENTRATION_STAGGER_MS = 500
 
-; Son de concentration, joue une fois par eleve. Deux voix suffisent : deux
-; eleves consecutifs sont a 500 ms l'un de l'autre, le premier son n'est donc
-; jamais encore en cours quand le troisieme part.
+; Son de concentration, joue une fois par eleve.
 Global Const $CONCENTRATION_SFX = "assets/sounds/sfx/30__SFX_powerUp04.wav"
-Global Const $CONCENTRATION_SFX_VOICES = 2
 
 ; Glow magenta autour des cibles : allume/eteint toutes les
 ; $CONCENTRATION_GLOW_BLINK_MS, trois fois (donc six changements d'etat).
@@ -379,7 +376,7 @@ Func Concentration_BeginNextStudent()
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
     If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return
 
-    Sound_PlaySfxPoly($CONCENTRATION_SFX, $CONCENTRATION_SFX_VOICES)
+    Sound_PlaySfx($CONCENTRATION_SFX)
     ; L'ancre d'un eleve EST sa tete, celle qu'attend l'emetteur ; l'offset ne
     ; fait que rendre le -4 que le halo prend au source. Couleur laissee a la
     ; source : celle du halo sacre EST ce magenta.

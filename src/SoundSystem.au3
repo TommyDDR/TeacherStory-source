@@ -19,6 +19,9 @@
 ;    - les pistes de musique sont pre-ouvertes une fois a l'init : un changement
 ;      de scene ne fait que stop + seek + play, sans I/O bloquante en jeu.
 ;    - les SFX sont ouverts a la premiere lecture puis memorises (cache alias).
+;      Un meme SFX rejoue avant la fin de la lecture precedente prend une voix
+;      supplementaire, elle aussi ouverte a la demande puis memorisee : un effet
+;      jamais joue en rafale ne coute donc toujours qu'un alias.
 ;    - Sound_Update() ne fait qu'une requete "status mode" (un DllCall trivial)
 ;      et seulement tant qu'une musique est censee tourner.
 ; ============================================================================
@@ -47,13 +50,28 @@ Global $g_hSoundSceneMusicReleaseTimer = 0   ; 0 = aucune reprise programmee
 Global $g_iSoundSceneMusicReleaseDelayMs = 0
 
 ; --- SFX ---------------------------------------------------------------------
-; Cache chemin -> alias, pour ne payer l'ouverture qu'une fois par effet.
+; Cache cle -> alias, pour ne payer l'ouverture qu'une fois par effet. Deux
+; formes de cle cohabitent :
+;   - "<chemin>"        : slot DEDIE, un seul alias pour ce fichier. Reserve aux
+;                         lectures qui doivent pouvoir etre pilotees ensuite
+;                         (boucle SFX, boucle de pas de James) ;
+;   - "<chemin>#<voix>" : voix d'un SFX one-shot (cf. Sound_PlaySfx). Un meme
+;                         fichier rejoue avant la fin de la lecture precedente
+;                         prend une voix libre au lieu de la couper.
 Global $g_aSoundSfxPaths[0]
 Global $g_aSoundSfxAliases[0]
+; Duree du fichier en ms, lue une fois a l'ouverture (0 = inconnue), et instant
+; du dernier "play" sur cette voix (0 = jamais jouee). Le couple des deux dit si
+; une voix est libre sans interroger MCI (cf. _Sound_IsSfxVoiceFree).
+Global $g_aSoundSfxLengths[0]
+Global $g_aSoundSfxPlayTimers[0]
 Global $g_iSoundSfxCounter = 0
-; Tourniquet des voix de Sound_PlaySfxPoly : un seul compteur pour tous les
-; effets polyphoniques, chaque lecture prenant la voix suivante.
-Global $g_iSoundPolyVoiceCursor = 0
+
+; Plafond de voix par fichier one-shot. Au-dela, la lecture la plus ancienne est
+; recyclee (donc coupee, comportement d'avant la polyphonie) : cela borne les
+; degats d'un SFX declenche par erreur a chaque frame, qui ne se coupe plus
+; lui-meme et s'empilerait sinon sans fin.
+Global Const $SOUND_SFX_MAX_VOICES = 4
 
 ; SFX joue en boucle (ex. brassage de la roulette). Comme la musique, MCI ne
 ; boucle pas le fichier nativement : Sound_Update le relance des qu'il s'arrete.
@@ -325,9 +343,15 @@ EndFunc
 ; ----------------------------------------------------------------------------
 ;  SFX
 ; ----------------------------------------------------------------------------
-; Joue un effet (chemin relatif au projet). Plusieurs SFX differents peuvent
-; sonner en meme temps (alias distincts). Rejouer le meme SFX le relance
-; depuis le debut. L'alias est ouvert a la premiere demande puis memorise.
+; Joue un effet (chemin relatif au projet). Plusieurs SFX differents sonnent en
+; meme temps (alias distincts), et un MEME effet rejoue avant la fin de la
+; lecture precedente ne la coupe pas : il prend une VOIX libre (US #846).
+;
+; Un alias MCI unique par fichier ferait un « seek to start » sur la lecture en
+; cours et la tuerait -- ce qui s'entendait des que plusieurs eleves recevaient
+; le meme son coup sur coup (statuts poses par rangee, #844 ; « Concentration »,
+; #796). Les voix sont ouvertes une par une, a la demande : un effet joue une
+; seule fois n'en ouvre toujours qu'une.
 Func Sound_PlaySfx($sRelPath)
     If Not $g_bSoundInitialized Then Return
     ; Hors ecran de jeu (overlay choix/fin de mission, choix de competence), on ne
@@ -336,36 +360,57 @@ Func Sound_PlaySfx($sRelPath)
     ; (ex. gain d'XP applique des MissionEnd_Trigger) part au moment meme de la
     ; transition, avant que le flag de la frame ne soit a jour -> il fuirait.
     If Game_IsMusicBlocked() Then Return
-    Local $sAlias = _Sound_GetSfxAlias($sRelPath)
-    If $sAlias = "" Then Return
+
+    Local $iSlot = _Sound_AcquireSfxVoice($sRelPath)
+    If $iSlot < 0 Then Return
+    Local $sAlias = $g_aSoundSfxAliases[$iSlot]
     _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
     _Sound_Mci("seek " & $sAlias & " to start")
     _Sound_Mci("play " & $sAlias)
+    $g_aSoundSfxPlayTimers[$iSlot] = TimerInit()
 EndFunc
 
-; Joue un effet en POLYPHONIE : $iVoices alias MCI distincts sur le meme
-; fichier, servis en tourniquet. Sound_PlaySfx ci-dessus n'a qu'un alias par
-; fichier et fait donc un « seek to start » -- rejouer un effet coupe net celui
-; en cours, ce qui s'entend quand deux eleves recoivent le meme son a 500 ms
-; d'intervalle (« Concentration », US #796). Les voix sont ouvertes une par une,
-; a la demande, et memorisees comme les autres.
-; Les voix partagent le cache chemin -> alias sous une CLE derivee ("<chemin>
-; #<voix>") : Sound_StopSfx / Sound_IsSfxPlaying, qui cherchent le chemin nu, ne
-; les voient pas -- c'est voulu, un effet polyphonique n'a pas UNE lecture en
-; cours mais N.
-Func Sound_PlaySfxPoly($sRelPath, $iVoices = 2)
-    If Not $g_bSoundInitialized Then Return
-    If Game_IsMusicBlocked() Then Return
-    If $iVoices < 1 Then $iVoices = 1
+; Choisit la voix a utiliser pour une lecture de $sRelPath et renvoie son index
+; de slot (-1 si le fichier est introuvable). Dans l'ordre : la premiere voix
+; deja ouverte qui soit libre, sinon une voix neuve tant que le plafond le
+; permet, sinon la lecture la plus ancienne (seule branche qui coupe un son).
+; Un seul balayage du cache, comme le lookup qu'il remplace.
+Func _Sound_AcquireSfxVoice($sRelPath)
+    Local $sPrefix = $sRelPath & "#"
+    Local $iPrefixLen = StringLen($sPrefix)
+    Local $iVoices = 0, $iOldest = -1, $fOldestElapsed = -1
 
-    Local $iVoice = Mod($g_iSoundPolyVoiceCursor, $iVoices)
-    $g_iSoundPolyVoiceCursor = $iVoice + 1
+    For $i = 0 To UBound($g_aSoundSfxPaths) - 1
+        If StringLeft($g_aSoundSfxPaths[$i], $iPrefixLen) <> $sPrefix Then ContinueLoop
+        If _Sound_IsSfxVoiceFree($i) Then Return $i
+        $iVoices += 1
+        Local $fElapsed = TimerDiff($g_aSoundSfxPlayTimers[$i])
+        If $fElapsed > $fOldestElapsed Then
+            $fOldestElapsed = $fElapsed
+            $iOldest = $i
+        EndIf
+    Next
 
-    Local $sAlias = _Sound_GetSfxAlias($sRelPath, $sRelPath & "#" & $iVoice)
-    If $sAlias = "" Then Return
-    _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
-    _Sound_Mci("seek " & $sAlias & " to start")
-    _Sound_Mci("play " & $sAlias)
+    ; Toutes les voix ouvertes sonnent encore. Les voix etant numerotees dans
+    ; leur ordre d'ouverture et jamais liberees, $iVoices est le numero de la
+    ; suivante.
+    If $iVoices < $SOUND_SFX_MAX_VOICES Then
+        Local $iSlot = _Sound_OpenSfxSlot($sRelPath, $sPrefix & $iVoices)
+        If $iSlot >= 0 Then Return $iSlot
+    EndIf
+    Return $iOldest
+EndFunc
+
+; Une voix est libre quand sa derniere lecture est terminee, deduit de la duree
+; du fichier plutot que d'un « status <alias> mode » : ce dernier coute un appel
+; MCI bloquant par voix a chaque SFX joue, pour une reponse qu'on peut calculer.
+; Duree inconnue (MCI muet a l'ouverture) => voix consideree libre, ce qui
+; ramene au comportement d'avant la polyphonie plutot que d'ouvrir des voix pour
+; rien.
+Func _Sound_IsSfxVoiceFree($iSlot)
+    If $g_aSoundSfxPlayTimers[$iSlot] = 0 Then Return True
+    If $g_aSoundSfxLengths[$iSlot] <= 0 Then Return True
+    Return (TimerDiff($g_aSoundSfxPlayTimers[$iSlot]) >= $g_aSoundSfxLengths[$iSlot])
 EndFunc
 
 ; Joue un SFX en boucle (un seul a la fois). Relance par Sound_Update a la fin.
@@ -432,34 +477,40 @@ Func _Sound_UpdateFootstepLoop()
     EndIf
 EndFunc
 
-; Arrete un SFX one-shot en cours de lecture (identifie par son chemin relatif).
-; Lookup seul (pas d'ouverture d'alias) : no-op si l'effet n'a jamais ete joue,
-; ou s'il est deja termine ("stop" MCI sur un alias arrete est sans effet).
+; Arrete un SFX en cours de lecture (identifie par son chemin relatif) : TOUTES
+; ses voix, plus son slot dedie s'il en a un. Lookup seul (pas d'ouverture
+; d'alias) : no-op si l'effet n'a jamais ete joue, ou s'il est deja termine
+; ("stop" MCI sur un alias arrete est sans effet).
 Func Sound_StopSfx($sRelPath)
     For $i = 0 To UBound($g_aSoundSfxPaths) - 1
-        If $g_aSoundSfxPaths[$i] = $sRelPath Then
-            If $g_aSoundSfxAliases[$i] <> "" Then _Sound_Mci("stop " & $g_aSoundSfxAliases[$i])
-            Return
-        EndIf
+        If Not _Sound_IsSfxSlotOf($i, $sRelPath) Then ContinueLoop
+        If $g_aSoundSfxAliases[$i] <> "" Then _Sound_Mci("stop " & $g_aSoundSfxAliases[$i])
+        $g_aSoundSfxPlayTimers[$i] = 0 ; voix rendue immediatement
     Next
 EndFunc
 
-; Un SFX one-shot (identifie par son chemin relatif) est-il en cours de lecture ?
-; Lookup seul (pas d'ouverture d'alias) : renvoie False si l'effet n'a jamais ete
-; joue, ou si l'alias MCI est arrete/termine. Sert a attendre la fin d'un SFX
-; depuis une cinematique (cf. JamesScooter_IsSfxFinished, issue #701).
+; Un SFX (identifie par son chemin relatif) est-il en cours de lecture ? Vrai des
+; qu'une de ses voix sonne. Lookup seul (pas d'ouverture d'alias) : renvoie False
+; si l'effet n'a jamais ete joue, ou si tous ses alias MCI sont arretes/termines.
+; Sert a attendre la fin d'un SFX depuis une cinematique (cf.
+; JamesScooter_IsSfxFinished, issue #701).
 Func Sound_IsSfxPlaying($sRelPath)
-    Local $sAlias = ""
     For $i = 0 To UBound($g_aSoundSfxPaths) - 1
-        If $g_aSoundSfxPaths[$i] = $sRelPath Then
-            $sAlias = $g_aSoundSfxAliases[$i]
-            ExitLoop
-        EndIf
+        If Not _Sound_IsSfxSlotOf($i, $sRelPath) Then ContinueLoop
+        If $g_aSoundSfxAliases[$i] = "" Then ContinueLoop
+        Local $sMode = _Sound_Mci("status " & $g_aSoundSfxAliases[$i] & " mode", True)
+        If @error Then ContinueLoop
+        If StringStripWS($sMode, 3) = "playing" Then Return True
     Next
-    If $sAlias = "" Then Return False
-    Local $sMode = _Sound_Mci("status " & $sAlias & " mode", True)
-    If @error Then Return False
-    Return (StringStripWS($sMode, 3) = "playing")
+    Return False
+EndFunc
+
+; Le slot $iSlot porte-t-il $sRelPath, sous l'une ou l'autre forme de cle
+; (slot dedie "<chemin>" ou voix "<chemin>#<voix>") ?
+Func _Sound_IsSfxSlotOf($iSlot, $sRelPath)
+    Local $sKey = $g_aSoundSfxPaths[$iSlot]
+    If $sKey = $sRelPath Then Return True
+    Return (StringLeft($sKey, StringLen($sRelPath) + 1) = $sRelPath & "#")
 EndFunc
 
 ; Relance le SFX en boucle des qu'il s'arrete (meme principe que la musique).
@@ -475,28 +526,57 @@ Func _Sound_UpdateLoopSfx()
     EndIf
 EndFunc
 
-; $sKey : entree du cache. Elle vaut le chemin lui-meme sauf pour les voix
-; polyphoniques (cf. Sound_PlaySfxPoly), qui ouvrent plusieurs alias sur le meme
-; fichier et ont donc besoin d'une cle par voix.
-Func _Sound_GetSfxAlias($sRelPath, $sKey = "")
-    If $sKey = "" Then $sKey = $sRelPath
-    For $i = 0 To UBound($g_aSoundSfxPaths) - 1
-        If $g_aSoundSfxPaths[$i] = $sKey Then Return $g_aSoundSfxAliases[$i]
-    Next
+; Alias du slot DEDIE de $sRelPath (cle nue), ouvert a la demande. Reserve aux
+; lectures pilotees ensuite par leur alias (boucles), les one-shot passant par
+; les voix de _Sound_AcquireSfxVoice.
+Func _Sound_GetSfxAlias($sRelPath)
+    Local $iSlot = _Sound_FindSfxSlot($sRelPath)
+    If $iSlot < 0 Then $iSlot = _Sound_OpenSfxSlot($sRelPath, $sRelPath)
+    If $iSlot < 0 Then Return ""
+    Return $g_aSoundSfxAliases[$iSlot]
+EndFunc
 
+; Index du slot de cache portant $sKey, -1 s'il n'est pas encore ouvert.
+Func _Sound_FindSfxSlot($sKey)
+    For $i = 0 To UBound($g_aSoundSfxPaths) - 1
+        If $g_aSoundSfxPaths[$i] = $sKey Then Return $i
+    Next
+    Return -1
+EndFunc
+
+; Ouvre un alias MCI sur $sRelPath et l'enregistre dans le cache sous $sKey.
+; Retourne l'index du slot cree, -1 si le fichier est introuvable.
+Func _Sound_OpenSfxSlot($sRelPath, $sKey)
     Local $sAlias = "ts_sfx_" & $g_iSoundSfxCounter
     $g_iSoundSfxCounter += 1
     ; type mpegvideo (DirectShow) impose : le device waveaudio par defaut des .wav
     ; ne supporte pas "setaudio volume", le reglage du volume SFX serait ignore
     ; (issue #323). DirectShow joue les .wav et accepte le controle de volume.
-    If Not _Sound_OpenAlias(Game_ProjectPath($sRelPath), $sAlias, "mpegvideo") Then Return ""
+    If Not _Sound_OpenAlias(Game_ProjectPath($sRelPath), $sAlias, "mpegvideo") Then Return -1
 
     Local $iN = UBound($g_aSoundSfxPaths)
     ReDim $g_aSoundSfxPaths[$iN + 1]
     ReDim $g_aSoundSfxAliases[$iN + 1]
+    ReDim $g_aSoundSfxLengths[$iN + 1]
+    ReDim $g_aSoundSfxPlayTimers[$iN + 1]
     $g_aSoundSfxPaths[$iN] = $sKey
     $g_aSoundSfxAliases[$iN] = $sAlias
-    Return $sAlias
+    $g_aSoundSfxLengths[$iN] = _Sound_QueryLengthMs($sAlias)
+    $g_aSoundSfxPlayTimers[$iN] = 0
+    Return $iN
+EndFunc
+
+; Duree du media ouvert sous $sAlias, en ms (0 si MCI ne la donne pas). Lue une
+; seule fois, a l'ouverture : c'est ce qui permet ensuite de savoir si une voix
+; est libre sans repayer d'appel MCI.
+Func _Sound_QueryLengthMs($sAlias)
+    ; Sans ce reglage la duree pourrait revenir dans une autre unite (frames) et
+    ; donner une voix « libre » a contretemps : format refuse => duree inconnue.
+    _Sound_Mci("set " & $sAlias & " time format milliseconds")
+    If @error Then Return 0
+    Local $sLength = _Sound_Mci("status " & $sAlias & " length", True)
+    If @error Then Return 0
+    Return Int(Number(StringStripWS($sLength, 3)))
 EndFunc
 
 ; ----------------------------------------------------------------------------
