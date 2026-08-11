@@ -705,6 +705,11 @@ Global $g_aGeneralPunishmentSkillIds[1] = [25]
 ; id, a cible unique (target_type 'student').
 Global $g_aHelpingHandSkillIds[1] = [36]
 
+; Skill « Debout là-dedans ! » (US #842, cf. WakeUpAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, qui vise une RANGEE (target_type 'row') depuis l'eleve clique.
+Global $g_aWakeUpSkillIds[1] = [35]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2030,6 +2035,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "QuestionAttackAnim.au3"
 #include "GeneralPunishmentAnim.au3"
 #include "HelpingHandAnim.au3"
+#include "WakeUpAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du

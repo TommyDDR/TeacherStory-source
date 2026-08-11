@@ -178,6 +178,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If HelpingHand_IsSkill($iSkillId) Then
         Return HelpingHand_BuildCutscene($bFlipX)
     EndIf
+    ; « Debout là-dedans ! », son id unique (US #842). La plus courte de l'epic :
+    ; James avance au node ATTACK et ne joue aucun geste d'attaque.
+    If WakeUp_IsSkill($iSkillId) Then
+        Return WakeUp_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
