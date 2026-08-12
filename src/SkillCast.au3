@@ -189,6 +189,10 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If BigCleanup_IsSkill($iSkillId) Then
         Return BigCleanup_BuildCutscene($bFlipX)
     EndIf
+    ; « La bosse des maths », son id unique (US #854).
+    If MathWhiz_IsSkill($iSkillId) Then
+        Return MathWhiz_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.

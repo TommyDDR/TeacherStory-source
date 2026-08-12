@@ -30,6 +30,11 @@ Global $g_iSkillsLastTeacherDamageAmount = 0
 ; eleves partent ~en meme temps ; chaque eleve tire un delai aleatoire dans
 ; [0, cette valeur] avant de quitter sa place, pour un aspect moins robotise.
 Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
+; Natures d'entree de la file sequencee ($g_aPendingSequencedAttacks, colonne 4).
+; Une ligne d'effet est rejouee telle quelle sur l'eleve differe ; un etat, lui,
+; est deja resolu a l'enfilage et n'est plus que pose (#854).
+Global Const $SEQUENCED_KIND_EFFECT_ROW = 0
+Global Const $SEQUENCED_KIND_ADD_STATE = 1
 Global $g_sSkillsVisibilityCacheKey = ""
 ; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
 ; debloques)) a chaque appel. Le hit-test du HUD et le rendu appellent
@@ -58,6 +63,10 @@ Global Const $SKILLS_DEBUG_RANDOM_HAND_PAGE_SIZE = 10
 Global $g_bSkillsDebugRandomHandEnabled = False
 Global $g_iSkillsDebugRandomHandPage = 0
 Global Const $SKILLS_STATE_SLEEPING = 0
+; Etats « Attentif » / « Tres attentif » de la table `etats` : les deux formes du
+; meme bonus, l'une excluant l'autre pour qui distribue de l'attention (#854).
+Global Const $SKILLS_STATE_ATTENTIVE = 22
+Global Const $SKILLS_STATE_VERY_ATTENTIVE = 23
 Global Const $SKILLS_FAVORITE_BELL_ID = 56
 
 Func Skills_LoadCache()
@@ -2468,12 +2477,43 @@ EndFunc
 ; $iCadenceMs (#844) : delai a attendre avant CETTE entree. Defaut = la cadence
 ; des pertes (#792) ; 0 pour tomber en meme temps que l'entree precedente.
 Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iTwinoidBonus = 0, $iCadenceMs = $ATTACK_LOSS_TO_LOSS_MS)
+    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_EFFECT_ROW, $iEffectIndex, $iStudent, $iTwinoidBonus, $iCadenceMs)
+EndFunc
+
+; Enfile la POSE D'UN ETAT sur un eleve, meme file et meme cadence (#854). Un
+; effet peut avoir a etaler des etats qui ne correspondent a aucune ligne d'effet
+; rejouable -- « La bosse des maths » tire ses cibles au sort une seule fois, a
+; l'application : rejouer sa ligne referait le tirage ET le KO. On enfile donc le
+; couple (eleve, etat) deja resolu.
+Func Skills_EnqueueSequencedState($iStateId, $iStudent, $iCadenceMs = $BAND_EFFECT_TO_EFFECT_MS)
+    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_ADD_STATE, $iStateId, $iStudent, 0, $iCadenceMs)
+EndFunc
+
+Func Skills_EnqueueSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, $iCadenceMs)
     Local $iBase = UBound($g_aPendingSequencedAttacks)
-    ReDim $g_aPendingSequencedAttacks[$iBase + 1][4]
-    $g_aPendingSequencedAttacks[$iBase][0] = $iEffectIndex
+    ReDim $g_aPendingSequencedAttacks[$iBase + 1][5]
+    $g_aPendingSequencedAttacks[$iBase][0] = $iPayload
     $g_aPendingSequencedAttacks[$iBase][1] = $iStudent
     $g_aPendingSequencedAttacks[$iBase][2] = $iTwinoidBonus
     $g_aPendingSequencedAttacks[$iBase][3] = $iCadenceMs
+    $g_aPendingSequencedAttacks[$iBase][4] = $iKind
+EndFunc
+
+; Resout une entree de la file, quelle que soit sa nature. Le bonus Twinoide
+; n'encadre que les lignes d'effet : un etat pose ne fait aucun degat.
+Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus)
+    If $iKind = $SEQUENCED_KIND_ADD_STATE Then
+        ; Un eleve peut avoir ete battu entre l'enfilage et son tour : l'etat ne
+        ; tombe alors pas, l'entree est simplement perdue.
+        If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
+            State_AddActiveState($iStudent, $iPayload)
+        EndIf
+        Return
+    EndIf
+
+    CourseAssistant_BeginSequencedTwinoid($iTwinoidBonus)
+    Skills_ApplyEffectRowByIndex($iPayload, $iStudent)
+    CourseAssistant_EndSequencedTwinoid()
 EndFunc
 
 ; Fait avancer la file chaque frame, a cadence FIXE (#792) : l'eleve suivant
@@ -2504,18 +2544,17 @@ Func Skills_UpdatePendingSequencedAttacks()
             Return
         EndIf
 
-        CourseAssistant_BeginSequencedTwinoid(Int($g_aPendingSequencedAttacks[0][2]))
-        Skills_ApplyEffectRowByIndex(Int($g_aPendingSequencedAttacks[0][0]), Int($g_aPendingSequencedAttacks[0][1]))
-        CourseAssistant_EndSequencedTwinoid()
+        Skills_ResolveSequencedEntry(Int($g_aPendingSequencedAttacks[0][4]), Int($g_aPendingSequencedAttacks[0][0]), _
+                Int($g_aPendingSequencedAttacks[0][1]), Int($g_aPendingSequencedAttacks[0][2]))
         $g_fSequencedAttackDelayMs = 0
 
         Local $iCount = UBound($g_aPendingSequencedAttacks)
         For $i = 1 To $iCount - 1
-            For $j = 0 To 3
+            For $j = 0 To 4
                 $g_aPendingSequencedAttacks[$i - 1][$j] = $g_aPendingSequencedAttacks[$i][$j]
             Next
         Next
-        ReDim $g_aPendingSequencedAttacks[$iCount - 1][4]
+        ReDim $g_aPendingSequencedAttacks[$iCount - 1][5]
     WEnd
 EndFunc
 
@@ -2527,19 +2566,17 @@ Func Skills_FlushPendingSequencedAttacks()
     EndIf
 
     Local $aQueue = $g_aPendingSequencedAttacks
-    ReDim $g_aPendingSequencedAttacks[0][4]
+    ReDim $g_aPendingSequencedAttacks[0][5]
     $g_fSequencedAttackDelayMs = 0
     For $i = 0 To UBound($aQueue) - 1
-        CourseAssistant_BeginSequencedTwinoid(Int($aQueue[$i][2]))
-        Skills_ApplyEffectRowByIndex(Int($aQueue[$i][0]), Int($aQueue[$i][1]))
-        CourseAssistant_EndSequencedTwinoid()
+        Skills_ResolveSequencedEntry(Int($aQueue[$i][4]), Int($aQueue[$i][0]), Int($aQueue[$i][1]), Int($aQueue[$i][2]))
     Next
 EndFunc
 
 ; Vide la file sans appliquer (nouveau cours : les index/eleves de la file
 ; visent l'ancienne classe, les appliquer apres reset serait errone).
 Func Skills_ClearPendingSequencedAttacks()
-    ReDim $g_aPendingSequencedAttacks[0][4]
+    ReDim $g_aPendingSequencedAttacks[0][5]
     $g_fSequencedAttackDelayMs = 0
 EndFunc
 
@@ -3914,13 +3951,18 @@ Func Skills_HandleMathWhizAction($iTargetStudent)
         Return False
     EndIf
 
+    ; « Devient KO » est un ETAT ($STUDENT_ETAT_ID_KO), pas une mise a zero des
+    ; points de vie : l'eleve garde ses {life}, n'est pas battu (ni note, ni XP) et
+    ; reste a sa table. L'etat porte lui-meme les drapeaux qui le sortent du jeu --
+    ; untargetable, insensible, cannot_act -- et dure jusqu'a la fin du cours.
     Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    Local $iHpBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-    Student_ApplyHpDelta($iTargetStudent, -$iHpBefore, True)
-    If $iHpBefore <= 0 Or Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) > 0 Then
+    State_AddActiveState($iTargetStudent, $STUDENT_ETAT_ID_KO)
+    If $iBoredomBefore <= 0 Then
         Return True
     EndIf
 
+    ; Un « attentif » par point d'ennui, mais au plus UN par eleve : ceux qui sont
+    ; deja attentifs ou tres attentifs n'ont rien a y gagner et ne sont pas tires.
     Local $aEligibleStudents[0]
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iTargetStudent Then
@@ -3929,17 +3971,39 @@ Func Skills_HandleMathWhizAction($iTargetStudent)
         If Not State_IsStudentActive($i) Then
             ContinueLoop
         EndIf
+        If State_FindActiveStateIndex($i, $SKILLS_STATE_ATTENTIVE) >= 0 Then
+            ContinueLoop
+        EndIf
+        If State_FindActiveStateIndex($i, $SKILLS_STATE_VERY_ATTENTIVE) >= 0 Then
+            ContinueLoop
+        EndIf
         ReDim $aEligibleStudents[UBound($aEligibleStudents) + 1]
         $aEligibleStudents[UBound($aEligibleStudents) - 1] = $i
     Next
 
-    If UBound($aEligibleStudents) = 0 Then
+    ; Moins d'eleves eligibles que de points d'ennui : les points en trop sont
+    ; perdus, 4 {boredom} sur 2 eleves eligibles ne posent que 2 « attentif ».
+    Local $iToApply = UBound($aEligibleStudents)
+    If $iToApply = 0 Then
         Return True
     EndIf
+    If $iToApply > $iBoredomBefore Then
+        $iToApply = $iBoredomBefore
+    EndIf
 
-    For $i = 1 To $iBoredomBefore
-        Local $iPick = Random(0, UBound($aEligibleStudents) - 1, 1)
-        State_AddActiveState($aEligibleStudents[$iPick], 22)
+    ; Les etats tombent un par un, $BAND_EFFECT_TO_EFFECT_MS d'ecart, le premier a
+    ; cette meme distance du KO (#854) : la classe s'allume de proche en proche au
+    ; lieu de basculer d'un bloc. Le tirage, lui, est fait ICI, dans la fenetre
+    ; synchrone de l'action -- il porte sur les eleves eligibles a l'instant du KO.
+    ; Tirage SANS remise : l'eleve tire est remplace par le dernier du sac, qui
+    ; retrecit d'autant -- pas deux fois le meme eleve, et pas de re-tirage a vide.
+    $g_fSequencedAttackDelayMs = 0
+    Local $iBagSize = UBound($aEligibleStudents)
+    For $i = 1 To $iToApply
+        Local $iPick = Random(0, $iBagSize - 1, 1)
+        Skills_EnqueueSequencedState($SKILLS_STATE_ATTENTIVE, $aEligibleStudents[$iPick])
+        $iBagSize -= 1
+        $aEligibleStudents[$iPick] = $aEligibleStudents[$iBagSize]
     Next
     Return True
 EndFunc

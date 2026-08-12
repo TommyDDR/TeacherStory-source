@@ -726,6 +726,11 @@ Global $g_aWakeUpSkillIds[1] = [35]
 ; seul id, qui vise une COLONNE (target_type 'column') depuis la case cliquee.
 Global $g_aBigCleanupSkillIds[1] = [33]
 
+; Skill « La bosse des maths » (US #854, cf. MathWhizAnim.au3) : declare ici pour
+; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
+; seul id, a cible unique (target_type 'student').
+Global $g_aMathWhizSkillIds[1] = [32]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -1520,17 +1525,21 @@ Global $g_aStudentHeadTurnNextRollMs[0]
 Global $g_aStudentHeadTurnEndMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 ; File des attaques multi-cibles sequencees (#609) :
-; [indexEffet, eleve, bonusTwinoide, cadenceMs].
+; [charge, eleve, bonusTwinoide, cadenceMs, nature].
 ; La cible est appliquee immediatement, les autres eleves sont enfiles dans l'ordre
 ; et resolus un par un par Skills_UpdatePendingSequencedAttacks.
+; nature (#854) : $SEQUENCED_KIND_EFFECT_ROW (la charge est un index de ligne
+; d'effet, rejouee telle quelle sur l'eleve) ou $SEQUENCED_KIND_ADD_STATE (la
+; charge est un id d'etat, deja resolu a l'enfilage, qui n'est plus qu'a poser).
 ; bonusTwinoide (#636) : le bonus de degats Twinoide de l'action est capture a
 ; l'enfilage et reapplique a la resolution differee, pour qu'il touche toutes les
-; cibles de l'action et pas seulement la premiere (fenetre synchrone).
+; cibles de l'action et pas seulement la premiere (fenetre synchrone). Il
+; n'encadre que les lignes d'effet : un etat pose ne fait aucun degat.
 ; cadenceMs (#844) : delai a attendre AVANT cette entree. Les pertes gardent la
 ; cadence fixe de $ATTACK_LOSS_TO_LOSS_MS (#792) ; les effets non offensifs d'une
 ; bande vont plus vite ($BAND_EFFECT_TO_EFFECT_MS), et les lignes d'effet suivantes
 ; d'un MEME eleve sont enfilees a 0 pour tomber avec la premiere.
-Global $g_aPendingSequencedAttacks[0][4]
+Global $g_aPendingSequencedAttacks[0][5]
 ; Temps ecoule depuis la derniere cible resolue, en ms.
 Global $g_fSequencedAttackDelayMs = 0
 ; Changement de tour mis en attente (issue #810) : nombre de tours a faire
@@ -2064,6 +2073,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HelpingHandAnim.au3"
 #include "WakeUpAnim.au3"
 #include "BigCleanupAnim.au3"
+#include "MathWhizAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
