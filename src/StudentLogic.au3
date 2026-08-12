@@ -276,6 +276,13 @@ Func Student_UpdateHeadTurns()
             ContinueLoop
         EndIf
 
+        ; Eleve KO (US #856) : plus eligible au tour de tete, et une tete deja
+        ; tournee au moment du KO est remise droite.
+        If Student_IsKo($i) Then
+            Student_SetHeadTurned($i, False)
+            ContinueLoop
+        EndIf
+
         If $g_aStudentHeadTurned[$i] Then
             $g_aStudentHeadTurnEndMs[$i] -= $fDeltaMs
             If $g_aStudentHeadTurnEndMs[$i] <= 0 Then

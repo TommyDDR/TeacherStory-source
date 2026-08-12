@@ -191,6 +191,9 @@ Global Const $STUDENT_MOUTH_EFFRAYE = 8
 ; l'eleve (comme les cheveux / les yeux) et persistees en base (mouth_idle_id).
 Global Const $STUDENT_MOUTH_IDLE_FIRST = 9
 Global Const $STUDENT_MOUTH_IDLE_LAST = 19
+; Aucune bouche a dessiner (US #856) : rendu par Student_GetCurrentMouthId pour
+; l'eleve KO, la couche bouche est alors simplement sautee.
+Global Const $STUDENT_MOUTH_NONE = -1
 ; Yeux des eleves (assets\images\students\yeux.png) : une seule ligne de 8x5,
 ; l'index est tire a la creation de l'eleve. Les colonnes nommees ci-dessous
 ; sont celles posees par le jeu sur un evenement (cf. Student_SetExpression).
@@ -254,6 +257,11 @@ Global Const $STUDENT_LAYER_MOUTH_OFFSET_X = 2
 Global Const $STUDENT_LAYER_MOUTH_OFFSET_Y = 7
 Global Const $STUDENT_LAYER_HAIR_OFFSET_X = -4
 Global Const $STUDENT_LAYER_HAIR_OFFSET_Y = -6
+; Tete de l'eleve KO (US #856) : tout le groupe tete (tete, yeux, cheveux -- la
+; bouche n'est plus dessinee) glisse d'1 px vers la gauche et vers le bas, le
+; corps ne bouge pas. Applique dans Student_DrawUpperHeadGroupToGraphics.
+Global Const $STUDENT_KO_HEAD_OFFSET_X = -1
+Global Const $STUDENT_KO_HEAD_OFFSET_Y = 1
 ; Largeur monde de la tete : axe du miroir du tour de tete (US #741) et de
 ; l'ancre miroir de la bulle de sommeil (US #818).
 Global Const $STUDENT_HEAD_WIDTH = 12

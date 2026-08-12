@@ -601,9 +601,20 @@ EndFunc
 ; Student_DrawUpperHeadGroupMirroredToGraphics ci-dessous.
 Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
+    ; Tete de l'eleve KO (US #856) : le groupe entier glisse d'1 px vers la
+    ; gauche et vers le bas. Applique ici, sur l'ancre du groupe, pour que les
+    ; couches restent calees les unes sur les autres.
+    If Student_IsKo($iIndex) Then
+        $iDstX += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_X)
+        $iDstY += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_Y)
+    EndIf
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * $STUDENT_HEAD_WIDTH, 0, $STUDENT_HEAD_WIDTH, 10, $iDstX + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_Y))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, Student_GetCurrentMouthId($iIndex) * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y))
+    ; Bouche absente (eleve KO) : la couche est sautee, pas dessinee en colonne 0.
+    Local $iMouthId = Student_GetCurrentMouthId($iIndex)
+    If $iMouthId <> $STUDENT_MOUTH_NONE Then
+        Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y))
+    EndIf
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
 EndFunc
 
@@ -674,12 +685,27 @@ Func Student_GetCurrentEyesId($iIndex)
     Return Int($g_aStudents[$iIndex][$STUDENT_EYES_ID])
 EndFunc
 
+; Eleve KO (US #856) : etat lu par le rendu du groupe tete (bouche masquee, tete
+; decalee) et par les tours de tete. Un seul point de verite, meme source que les
+; yeux KO de Student_GetCurrentEyesId.
+Func Student_IsKo($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+    Return StudentAttacks_StudentHasEtat($iIndex, $STUDENT_ETAT_ID_KO)
+EndFunc
+
 ; Colonne de bouche a dessiner pour un eleve (US #729) : la surcharge
 ; d'expression si elle est posee, sinon une expression liee a son etat de jeu,
 ; sinon sa bouche au repos tiree au hasard a sa creation.
+; L'eleve KO n'a pas de bouche du tout (US #856) : comme pour ses yeux, l'etat
+; passe avant toute surcharge d'expression posee par une animation.
 Func Student_GetCurrentMouthId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_MOUTH_IDLE_FIRST
+    EndIf
+    If Student_IsKo($iIndex) Then
+        Return $STUDENT_MOUTH_NONE
     EndIf
     If $iIndex < UBound($g_aStudentExprMouth) And Int($g_aStudentExprMouth[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprMouth[$iIndex])
