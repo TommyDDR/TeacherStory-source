@@ -60,6 +60,15 @@ Global Const $RAISE_HAND_GLOW_COLOR_RGB = $JAMES_GLOW_COLOR_RGB
 Global Const $RAISE_HAND_GLOW_RING_COUNT = 3
 Global Const $RAISE_HAND_GLOW_RING_ALPHA = 0x44
 
+;--- Souffle du lever de main (US #860) --------------------------------------
+
+; Le souffle part de l'ancre de TETE de l'eleve (celle de Gfx_PlayAtStudent).
+; airWaveVertical descend lui-meme son lot de $CFG_AIRWAVEV_OFFSET_Y : ses traits
+; naitraient donc DANS l'eleve alors qu'ils doivent monter au-dessus de lui. On
+; annule cette descente, puis on redescend de 14 unites monde : les traits partent
+; alors a hauteur de la main levee, et non au-dessus du vide.
+Global Const $RAISE_HAND_FX_OFFSET_Y = -$CFG_AIRWAVEV_OFFSET_Y + 14
+
 ;--- Popup de choix (meme chrome que la popup d'achat) ----------------------
 
 Global Const $RAISE_HAND_CHOICE_BG_COLOR = $BUY_POPUP_BG_COLOR
@@ -196,10 +205,22 @@ Func RaiseHand_TryStart($iStudent)
     $g_bRaiseHandHovered = False
     $g_fRaiseHandBobMs = 0
     $g_fRaiseHandFadeMs = 0
+    ; Souffle du geste, joue UNE fois : c'est le lever de bras qu'il ponctue, pas
+    ; l'attente du clic (la bulle, elle, oscille jusqu'a la reponse du prof).
+    Gfx_PlayAtStudent($TCS_GFX_AIRWAVE_VERT, $iStudent, 0, $RAISE_HAND_FX_OFFSET_Y)
     ; La popup du nom de l'attaque occupe le meme ancrage : on lui laisse sa
     ; duree avant d'afficher la replique de l'eleve.
     RaiseHand_ShowStudentSay(L10n_Random("m_mister"), $STUDENT_ATTACK_POPUP_DURATION_MS)
     Return True
+EndFunc
+
+; Vrai tant que l'eleve tient la main levee : la pose de bras en est deduite
+; (Student_GetCurrentArmsIndex). Le bras retombe des le debut du fondu de la
+; bulle, c'est-a-dire des que le prof repond ou que la demande tombe -- attendre
+; la fin du fondu laisserait le bras leve alors que James est deja en marche.
+Func RaiseHand_IsStudentRaising($iStudent)
+    If $iStudent < 0 Or $g_fRaiseHandFadeMs > 0 Then Return False
+    Return ($iStudent = $g_iRaiseHandStudent)
 EndFunc
 
 ; James a agi ailleurs (skill joue) au lieu de repondre : la demande de prise de

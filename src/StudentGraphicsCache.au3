@@ -560,15 +560,24 @@ EndFunc
 ; Eleve KO (US #858) : les bras deduits partent dans le BAS du sprite pour passer
 ; derriere le plateau de sa table, le haut ne les dessine donc plus. Une pose
 ; imposee par l'appelant (vignette de carte, hors table) reste dessinee ici.
+; Main levee (US #860) : le bras monte le long de la tete, il doit donc passer
+; DEVANT elle -- ses bras sont alors dessines apres le groupe tete, et non avant.
 Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = -1)
-    If $iArmsIndex >= 0 Or Not Student_IsKo($iIndex) Then
-        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex)
+    Local $iResolvedArms = ($iArmsIndex >= 0) ? $iArmsIndex : Student_GetCurrentArmsIndex($iIndex)
+    Local $bArmsOverHead = ($iResolvedArms = $STUDENT_ARMS_RAISE_HAND)
+    Local $bDrawArms = ($iArmsIndex >= 0 Or Not Student_IsKo($iIndex))
+
+    If $bDrawArms And Not $bArmsOverHead Then
+        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iResolvedArms)
     EndIf
     ; Tour de tete (US #741) : cuit dans le composite, bras et corps inchanges.
     If Student_IsHeadTurned($iIndex) Then
         Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Else
         Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    EndIf
+    If $bDrawArms And $bArmsOverHead Then
+        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iResolvedArms)
     EndIf
 EndFunc
 
@@ -584,8 +593,7 @@ EndFunc
 
 ; Colonne de bras a dessiner pour un eleve (US #733) : les poses liees a l'etat
 ; de jeu (ennui) ne valent qu'a sa table ; debout / en marche il garde la pose
-; au repos. Point d'extension unique pour les futures poses (main levee,
-; ecriture...).
+; au repos. Point d'extension unique pour les futures poses (ecriture...).
 Func Student_GetCurrentArmsIndex($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_ARMS_IDLE_STAND
@@ -597,6 +605,13 @@ Func Student_GetCurrentArmsIndex($iIndex)
     EndIf
     If $iIndex < UBound($g_aStudentExprArms) And Int($g_aStudentExprArms[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprArms[$iIndex])
+    EndIf
+
+    ; Main levee (US #860) : tant que la demande attend la reponse du prof. Passe
+    ; apres la surcharge d'expression, comme les poses deduites de l'ennui : une
+    ; animation qui impose une pose a l'eleve reste maitresse de ses bras.
+    If RaiseHand_IsStudentRaising($iIndex) Then
+        Return $STUDENT_ARMS_RAISE_HAND
     EndIf
 
     ; Eleve exclu tant qu'il est detache (petit saut en arriere) : compte comme
