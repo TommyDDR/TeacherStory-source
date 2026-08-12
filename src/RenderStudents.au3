@@ -656,7 +656,11 @@ Func Render_DrawWalkingStudent($iIndex)
         If ExclusionCutscene_IsDeskInterleaveStudent($iIndex) Then
             ExclusionCutscene_DrawSeatDeskOver($iIndex)
         EndIf
-        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        ; Eleve KO (US #858) : ses bras ont deja ete dessines avec le bas du
+        ; sprite, ne pas les repasser ici.
+        If Not Student_IsKo($iIndex) Then
+            Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        EndIf
 
         If $g_bStudentArrivalHeadLookRight Then
             Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
@@ -1143,6 +1147,8 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         ; Bouche et pose de bras liees a l'etat de jeu (US #729, #733) : refaites
         ; avant le test de fraicheur ci-dessous, qui les voit via la version de
         ; CET eleve (issue #737 : un bump global salissait toutes les tables).
+        ; Le bas passe en premier (US #858, cf. Student_EnsureCompositeLower).
+        Student_EnsureCompositeLower($iStudentIndex)
         Student_EnsureCompositeUpper($iStudentIndex)
         $iStudentVersion = Render_GetStudentVisualVersion($iStudentIndex)
         $iGlowKind = Render_GetStudentGlowKind($iStudentIndex)
@@ -1468,6 +1474,11 @@ EndFunc
 Func Render_DrawStudentLower($iIndex, $iX, $iY, $bDefeated)
     Local $hAttributes = 0
 
+    ; Bras de l'eleve KO cuits dans le bas du sprite (US #858) : meme role que
+    ; Student_EnsureCompositeUpper juste en dessous, no-op quand
+    ; Render_DrawTableGroup l'a deja fait avant de recomposer le groupe.
+    Student_EnsureCompositeLower($iIndex)
+
     Render_DrawStudentGlow($iIndex, $iX, $iY)
     If Render_IsStudentInvisible($iIndex) Then
         $hAttributes = Render_CreateInvisibleStudentImageAttributes()
@@ -1503,7 +1514,9 @@ Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
     ; Eleve dessine hors cache de groupe (marche, arrivee en retard, exclusion) :
     ; sa bouche et sa pose de bras liees a l'etat de jeu sont rafraichies ici
     ; (US #729, #733). No-op quand Render_DrawTableGroup l'a deja fait juste
-    ; avant de recomposer le groupe.
+    ; avant de recomposer le groupe. Le bas d'abord (US #858) : le glow recuit
+    ; par le haut est derive des deux composites.
+    Student_EnsureCompositeLower($iIndex)
     Student_EnsureCompositeUpper($iIndex)
 
     If $g_fStudentWalkDrawAlpha < 0.995 Then

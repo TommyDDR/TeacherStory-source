@@ -141,6 +141,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeArms[0]
     ReDim $g_aStudentCompositeEyes[0]
     ReDim $g_aStudentCompositeHeadTurned[0]
+    ReDim $g_aStudentCompositeLowerKo[0]
     ReDim $g_aStudentExprMouth[0]
     ReDim $g_aStudentExprEyes[0]
     ReDim $g_aStudentExprArms[0]
@@ -242,6 +243,7 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentCompositeArms[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeEyes[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeHeadTurned[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeLowerKo[UBound($g_aStudents)]
     ReDim $g_aStudentExprMouth[UBound($g_aStudents)]
     ReDim $g_aStudentExprEyes[UBound($g_aStudents)]
     ReDim $g_aStudentExprArms[UBound($g_aStudents)]
@@ -274,6 +276,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeArms[$i] = Student_GetCurrentArmsIndex($i)
         $g_aStudentCompositeEyes[$i] = Student_GetCurrentEyesId($i)
         $g_aStudentCompositeHeadTurned[$i] = Student_IsHeadTurned($i)
+        $g_aStudentCompositeLowerKo[$i] = Student_IsKo($i)
     Next
 
     If UBound($g_aStudentGlowBitmap) > 0 And $g_aStudentGlowBitmap[0] <> 0 Then
@@ -530,6 +533,15 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $g_aStudentTintWidths[$iIndex][1], $g_aStudentTintHeights[$iIndex][1], $iDstX + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_Y))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $g_aStudentTintWidths[$iIndex][0], $g_aStudentTintHeights[$iIndex][0], $iDstX + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_Y))
 
+    ; Eleve KO (US #858) : ses bras sont dessines avec le BAS du sprite, donc
+    ; derriere le plateau de sa table (intercale entre le bas et le haut par
+    ; Render_DrawTableGroupDirect). Ils restent au-dessus du torse et des
+    ; vetements, comme dans le haut du sprite. Le haut ne les dessine plus
+    ; (cf. Student_DrawCompositeUpperToGraphics).
+    If Student_IsKo($iIndex) Then
+        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    EndIf
+
     ; Debout a cote de sa chaise (issue #652) : aucune marche a animer, on
     ; n'affiche pas du tout ASSET_STUDENT_FOOT (pas meme une frame figee).
     If StudentWalk_IsStanding($iIndex) Then
@@ -545,8 +557,13 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
 EndFunc
 
 ; $iArmsIndex = -1 : pose deduite de l'etat de l'eleve (Student_GetCurrentArmsIndex).
+; Eleve KO (US #858) : les bras deduits partent dans le BAS du sprite pour passer
+; derriere le plateau de sa table, le haut ne les dessine donc plus. Une pose
+; imposee par l'appelant (vignette de carte, hors table) reste dessinee ici.
 Func Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex = -1)
-    Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex)
+    If $iArmsIndex >= 0 Or Not Student_IsKo($iIndex) Then
+        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArmsIndex)
+    EndIf
     ; Tour de tete (US #741) : cuit dans le composite, bras et corps inchanges.
     If Student_IsHeadTurned($iIndex) Then
         Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
@@ -571,6 +588,11 @@ EndFunc
 ; ecriture...).
 Func Student_GetCurrentArmsIndex($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
+        Return $STUDENT_ARMS_IDLE_STAND
+    EndIf
+    ; Eleve KO (US #858) : pose au repos (1ere colonne de la feuille), et comme
+    ; pour ses yeux et sa bouche l'etat passe avant toute surcharge d'expression.
+    If Student_IsKo($iIndex) Then
         Return $STUDENT_ARMS_IDLE_STAND
     EndIf
     If $iIndex < UBound($g_aStudentExprArms) And Int($g_aStudentExprArms[$iIndex]) >= 0 Then
@@ -730,10 +752,48 @@ EndFunc
 ; de bras les perime -> ils sont refaits dans ce seul cas (US #733). Rare (un
 ; franchissement de seuil d'ennui, une assise / une levee), donc pas un cout par
 ; frame malgre la convolution.
+; L'entree / la sortie de KO (US #858) fait entrer et sortir les bras de ce
+; bitmap sans champ de cle dedie : la bouche passe a $STUDENT_MOUTH_NONE et les
+; yeux a $STUDENT_EYES_KO au meme instant, la cle voit donc deja le changement.
 ; Un tour de tete (US #741) n'est PAS traite comme un changement de silhouette :
 ; le miroir de 12 px ne deplace que quelques pixels de cheveux dans un contour
 ; deja floute, et les tours de tete sont bien plus frequents qu'un changement de
 ; pose -- refaire les 3 convolutions a chaque fois couterait plus que le gain.
+; Refait le composite BAS quand l'eleve entre ou sort de l'etat KO (US #858) :
+; c'est la seule chose qui change ce bitmap, ses bras y etant dessines pour
+; passer derriere le plateau de sa table. Les bitmaps de glow sont derives de
+; l'union bas + haut : les bras passant de l'un a l'autre, la silhouette totale
+; ne bouge pas et il n'y a rien a recuire ici.
+; A appeler AVANT Student_EnsureCompositeUpper : la sortie de KO change aussi la
+; pose de bras, et le glow recuit par le haut doit lire un bas deja a jour.
+Func Student_EnsureCompositeLower($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentCompositeLower) Then
+        Return
+    EndIf
+
+    Local $bKo = Student_IsKo($iIndex)
+    If $g_aStudentCompositeLower[$iIndex] <> 0 And $g_aStudentCompositeLowerKo[$iIndex] = $bKo Then
+        Return
+    EndIf
+
+    Local $hBitmap = Student_CreateCompositeLowerBitmap($iIndex)
+    If $hBitmap = 0 Then
+        Return
+    EndIf
+
+    If $g_aStudentCompositeLower[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentCompositeLower[$iIndex])
+    EndIf
+    $g_aStudentCompositeLower[$iIndex] = $hBitmap
+    $g_aStudentCompositeLowerWidth[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
+    $g_aStudentCompositeLowerHeight[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+    $g_aStudentCompositeLowerKo[$iIndex] = $bKo
+
+    ; L'adresse du bitmap change : le composite de groupe de table qui le
+    ; reference doit etre invalide (cf. Student_EnsureCompositeUpper).
+    Render_BumpStudentVisualVersionFor($iIndex)
+EndFunc
+
 Func Student_EnsureCompositeUpper($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentCompositeUpper) Then
         Return

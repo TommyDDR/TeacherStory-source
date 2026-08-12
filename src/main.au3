@@ -1475,6 +1475,11 @@ Global $g_aStudentExprArms[0]
 ; bouche et les bras ci-dessus, le miroir du groupe tete est baked dans le
 ; bitmap plutot que rejoue par frame. Cf. Student_EnsureCompositeUpper.
 Global $g_aStudentCompositeHeadTurned[0]
+; Etat KO cuit dans le composite BAS (US #858) : les bras de l'eleve KO passent
+; du haut vers le bas du sprite pour se retrouver DERRIERE le plateau de sa table
+; (dessine entre les deux). Le bas depend donc lui aussi de l'etat de jeu :
+; cf. Student_EnsureCompositeLower.
+Global $g_aStudentCompositeLowerKo[0]
 Global $g_aStudentGlowBitmap[0]
 Global $g_aStudentActiveGlowBitmap[0]
 Global $g_aStudentSelectableGlowBitmap[0]
