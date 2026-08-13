@@ -739,6 +739,11 @@ Global $g_aBigCleanupSkillIds[1] = [33]
 ; seul id, a cible unique (target_type 'student').
 Global $g_aMathWhizSkillIds[1] = [32]
 
+; Skill « Reflechis un peu ! » (US #862, cf. ThinkAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, a cible unique (target_type 'student').
+Global $g_aThinkSkillIds[1] = [24]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2087,6 +2092,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "WakeUpAnim.au3"
 #include "BigCleanupAnim.au3"
 #include "MathWhizAnim.au3"
+#include "ThinkAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5307,6 +5313,7 @@ Func Game_Update()
         GeneralPunishment_Update()
         HelpingHand_Update()
         BigCleanup_Update()
+        Think_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

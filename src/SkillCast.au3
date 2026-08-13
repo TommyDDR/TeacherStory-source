@@ -193,6 +193,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If MathWhiz_IsSkill($iSkillId) Then
         Return MathWhiz_BuildCutscene($bFlipX)
     EndIf
+    ; « Reflechis un peu ! », son id unique (US #862). James ne joue aucun geste
+    ; d'attaque : il avance, se tourne, et tout se passe du cote de l'eleve.
+    If Think_IsSkill($iSkillId) Then
+        Return Think_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -294,6 +299,8 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Grand nettoyage » (US #850) : l'averse qui balaye la colonne, eleve par
     ; eleve.
     If BigCleanup_IsActive() Then Return False
+    ; « Reflechis un peu ! » (US #862) : le hop, puis l'eleve qui ecrit.
+    If Think_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -328,6 +335,9 @@ Func SkillCast_Reset()
     ; « Grand nettoyage » (US #850) : la file d'averses vise la colonne de cette
     ; mise en scene, elle ne doit pas continuer a tomber sans elle.
     BigCleanup_Reset()
+    ; « Reflechis un peu ! » (US #862) : l'eleve ne doit rester ni en l'air, ni
+    ; avec sa tete surprise, ni fige en pose d'ecriture.
+    Think_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

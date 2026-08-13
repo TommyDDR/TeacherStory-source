@@ -1131,6 +1131,14 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
+    ; Reaction a « Reflechis un peu ! » (US #862) : meme echappatoire, hop vertical
+    ; d'un seul eleve (l'id vise une cible unique).
+    If Think_IsHoppingTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                Think_GetTableHopOffsetY($iTableIndex))
+        Return
+    EndIf
+
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)

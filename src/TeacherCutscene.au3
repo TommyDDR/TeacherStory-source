@@ -616,10 +616,62 @@ Func TeacherCutscene_Update()
             Return True
         EndIf
 
+        ; Regle generale : arrive au bout d'un deplacement, James S'ARRETE.
+        TeacherCutscene_StopWalkOnArrival($iIdx, $iType)
+
         $g_iTeacherCutsceneIndex += 1
         $g_bTeacherCutsceneStepEntered = False
     WEnd
     Return True
+EndFunc
+
+; REGLE GENERALE des cinematiques : au bout d'un step de deplacement, James
+; s'arrete. Le suivi de chemin laisse l'anim de marche en place
+; ($JAMES_ANIM_WALK_*) et celle-ci continue de defiler tant que rien ne la
+; remplace : sans ce passage en STAND, James pietine sur place pendant tous les
+; steps qui suivent (WAIT, CALL, WAIT_CALL...). Les mises en scene qui enchainent
+; sur un geste ($TCS_ANIM_*) l'ecrasent des la frame suivante -- pour elles rien
+; ne change ; celles qui n'en jouent aucun (« Debout là-dedans ! »,
+; « Reflechis un peu ! ») cessent de patiner.
+;
+; Deux cas laisses tels quels :
+;   - le step de deplacement a demande a GARDER l'animation courante (col 5,
+;     $g_bTeacherCutsceneMoveUsesWalkAnim a False) : l'animation en cours n'est
+;     alors pas de nous, on n'y touche pas ;
+;   - James en pyjama chez lui : il n'existe pas d'anim STAND pyjama, le basculer
+;     sur $JAMES_ANIM_STAND_* le rhabillerait.
+; Le saut ($TCS_JUMP_NODE) n'est pas concerne : il pilote son propre frame, fige.
+;
+; Deplacements ENCHAINES (un trajet decoupe en plusieurs steps) : on ne s'arrete
+; pas entre deux, sans quoi Teacher_SetAnimation remettrait la boucle de pas a
+; zero a chaque jonction -- James marcherait en saccades.
+Func TeacherCutscene_StopWalkOnArrival($iIdx, $iType)
+    Switch $iType
+        Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE
+            If Not $g_bTeacherCutsceneMoveUsesWalkAnim Then Return
+            If TeacherCutscene_IsMoveStep($iIdx + 1) Then Return
+            If Not Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM]) Then Return
+            If $g_bHomePyjama And Scene_IsHome() Then Return
+
+            If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+                Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
+            Else
+                Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
+            EndIf
+    EndSwitch
+EndFunc
+
+; True si le step d'indice donne est un deplacement au sol (le saut n'en est pas
+; un : il pose sa propre animation). Un indice hors bornes -- la fin de la
+; cinematique -- repond False.
+Func TeacherCutscene_IsMoveStep($iIdx)
+    If $iIdx < 0 Or $iIdx >= $g_iTeacherCutsceneStepCount Then Return False
+
+    Switch Int($g_aTeacherCutsceneSteps[$iIdx][0])
+        Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE
+            Return True
+    EndSwitch
+    Return False
 EndFunc
 
 Func TeacherCutscene_FinishAndCallback()
