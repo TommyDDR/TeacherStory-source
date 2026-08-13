@@ -136,6 +136,8 @@ Func Student_ResetForNewCourse()
     Exercise_ResetForNewCourse()
     ; Idem pour la reaction d'« Explication apaisante » (US #883).
     Soothing_ResetForNewCourse()
+    ; Idem pour l'averse de « Grand menage » (US #885).
+    SpringCleaning_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

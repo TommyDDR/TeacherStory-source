@@ -234,6 +234,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Soothing_IsSkill($iSkillId) Then
         Return Soothing_BuildCutscene($bFlipX)
     EndIf
+    ; « Grand menage », son id unique (US #885). Meme souffle que « Grand
+    ; nettoyage » mais sur une RANGEE, et l'averse y est jaune et flashee.
+    If SpringCleaning_IsSkill($iSkillId) Then
+        Return SpringCleaning_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -343,6 +348,8 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Explication apaisante » (US #883) : le hop de l'eleve, puis sa tete
     ; surprise -- tenue le temps des etincelles.
     If Soothing_IsActive() Then Return False
+    ; « Grand menage » (US #885) : l'averse qui balaye la rangee, eleve par eleve.
+    If SpringCleaning_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -387,6 +394,9 @@ Func SkillCast_Reset()
     ; « Explication apaisante » (US #883) : l'eleve ne doit rester ni en l'air, ni
     ; avec sa tete surprise.
     Soothing_Reset()
+    ; « Grand menage » (US #885) : la file d'averses vise la rangee de cette mise
+    ; en scene, elle ne doit pas continuer a tomber sans elle.
+    SpringCleaning_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

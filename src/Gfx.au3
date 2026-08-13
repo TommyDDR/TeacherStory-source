@@ -503,7 +503,11 @@ EndFunc
 
 ; Les effets ancrés sur l'ÉCRAN : leur source ne prend aucune position, ils
 ; sèment sur toute la surface de la couche (ambiance) ou la recouvrent (voiles).
-Func Gfx_PlayScreen($sName, $iColor = -1)
+;
+; Les deux derniers paramètres ne sont lus que par les voiles dont l'opacité et
+; la durée sont des ARGUMENTS du source (flashBang) ; à 0, chacun garde le défaut
+; de l'émetteur — même convention que les paramètres de queue de Gfx_PlayFromTo.
+Func Gfx_PlayScreen($sName, $iColor = -1, $fAlpha = 0, $fDurationMs = 0)
     If Not $g_bGfxReady Then
         Return False
     EndIf
@@ -516,7 +520,9 @@ Func Gfx_PlayScreen($sName, $iColor = -1)
         Case $TCS_GFX_BIG_TEXT
             Fx_BigText()
         Case $TCS_GFX_FLASH_BANG
-            Fx_FlashBang()
+            If $fAlpha <= 0 Then $fAlpha = $CFG_FLASHBANG_DEMO_ALPHA
+            If $fDurationMs <= 0 Then $fDurationMs = $CFG_FLASHBANG_DEMO_MS
+            Fx_FlashBang($fAlpha, $fDurationMs)
         Case $TCS_GFX_FADE_IN
             Fx_FadeIn()
         Case $TCS_GFX_FADE_OUT

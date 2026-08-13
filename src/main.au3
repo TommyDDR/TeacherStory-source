@@ -783,6 +783,13 @@ Global $g_aExerciseSkillIds[1] = [23]
 ; Un seul id, a cible unique (target_type 'student').
 Global $g_aSoothingSkillIds[1] = [41]
 
+; Skill « Grand menage » (US #885, cf. SpringCleaningAnim.au3) : declare ici pour
+; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
+; seul id, qui vise une RANGEE (target_type 'row') depuis la case cliquee. Meme
+; effet de jeu que « Grand nettoyage » (33, en colonne), mais mise en scene
+; differente : les deux modules restent separes.
+Global $g_aSpringCleaningSkillIds[1] = [42]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2145,6 +2152,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "DocumentaryAnim.au3"
 #include "ExerciseAnim.au3"
 #include "SoothingAnim.au3"
+#include "SpringCleaningAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5379,6 +5387,7 @@ Func Game_Update()
         BigCleanup_Update()
         Think_Update()
         Soothing_Update()
+        SpringCleaning_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()
