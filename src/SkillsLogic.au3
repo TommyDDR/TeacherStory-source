@@ -3889,9 +3889,12 @@ Func Skills_HandleCounterAttackAction($iTargetStudent)
         $g_sSkillsLastError = "Eleve invalide."
         Return False
     EndIf
+    ; La riposte ne porte que sur l'eleve qui vient de frapper James (#870) : sur
+    ; tout autre eleve, le skill est bel et bien lance -- il coute son
+    ; self-control, part en cooldown et joue sa mise en scene -- mais n'inflige
+    ; rien. D'ou le True : un False annulerait le lancer.
     If $g_iSkillsLastTeacherDamageAmount <= 0 Or $g_iSkillsLastTeacherDamageStudent <> $iTargetStudent Then
-        $g_sSkillsLastError = "Aucun degat recent a contrer."
-        Return False
+        Return True
     EndIf
 
     Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($g_iSkillsLastTeacherDamageAmount) * 2)
@@ -4165,15 +4168,10 @@ Func Skills_IsTargetCompatibleWithSkillLogic($iSkillId, $iStudent)
         Return MoveTableAnim_CanMoveStudentTable($iStudent)
     EndIf
 
-    Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
-    Switch $sLogicKey
-        Case "counter_attack"
-            If $g_iSkillsLastTeacherDamageAmount <= 0 Then
-                Return False
-            EndIf
-            Return ($iStudent = $g_iSkillsLastTeacherDamageStudent)
-    EndSwitch
-
+    ; « Contre attaque » n'a PLUS de restriction de cible ici (#870) : tout eleve
+    ; est ciblable, la mise en scene se joue et le skill se consomme. C'est son
+    ; effet, et lui seul, qui ne porte que sur l'eleve ayant frappe James juste
+    ; avant (Skills_HandleCounterAttackAction).
     Return True
 EndFunc
 

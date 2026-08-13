@@ -9,8 +9,8 @@
 ; « La bosse des maths » (#854), « Reflechis un peu ! » (#862),
 ; « Transfert vital » (#864) et « Apprentissage avancé » (#866).
 ;
-; C'est, avec « Debout là-dedans ! » (WakeUpAnim.au3), la plus depouillee de
-; l'epic : James avance jusqu'au node ATTACK, se tourne vers l'eleve vise, et
+; C'est, avec « Debout là-dedans ! » (WakeUpAnim.au3) et « Contre attaque »
+; (#870, CounterAttackAnim.au3), la plus depouillee de l'epic : James avance jusqu'au node ATTACK, se tourne vers l'eleve vise, et
 ; c'est tout -- aucun geste d'attaque n'est joue a l'arrivee (la mise en scene
 ; generique, elle, jouerait $JAMES_ANIM_TALK), aucun Fx, aucun son. Le skill
 ; n'inflige rien sur le coup : il pose l'etat « Bombe 3 ».

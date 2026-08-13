@@ -209,6 +209,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If AcademicBomb_IsSkill($iSkillId) Then
         Return AcademicBomb_BuildCutscene($bFlipX)
     EndIf
+    ; « Contre attaque », son id unique (US #870). Memes steps que « Debout
+    ; là-dedans ! » : aucun geste d'attaque, la riposte ne se lit que dans les
+    ; icones de perte de points de vie de l'eleve.
+    If CounterAttack_IsSkill($iSkillId) Then
+        Return CounterAttack_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.

@@ -14,6 +14,7 @@
 ;
 ; « Bombe académique » (US #868, AcademicBombAnim.au3) reprend ces steps a une
 ; attente pres, pour laisser lire l'etat « Bombe 3 » avant le retour au tableau.
+; « Contre attaque » (US #870, CounterAttackAnim.au3) les reprend a l'identique.
 ;
 ; Ce module n'a donc ni etat, ni horloge, ni reaction d'eleve : pas de
 ; WakeUp_Reset a appeler dans SkillCast_Reset, ni de condition a ajouter dans
