@@ -8,8 +8,9 @@
 ;
 ;   1. James (Concentration_BuildCutscene) : marche jusqu'au node ATTACK, lance
 ;      sa replique [T_Concentrate] en asynchrone, marque un temps, pointe le
-;      doigt (frames 1 et 2 de $JAMES_ANIM_FINGER, figee sur la 2), puis fait
-;      jaillir la lumiere magenta au bout de sa main.
+;      doigt (frames 1 et 2 de $JAMES_ANIM_FINGER, figee sur la 2) sur un souffle
+;      de vent, et fait jaillir la lumiere magenta au bout de sa main des cette
+;      derniere frame.
 ;
 ;   2. La reaction, en deux temps :
 ;      - l'eleve CLIQUE encaisse trois salves d'impacts sur la tete, a
@@ -53,10 +54,12 @@ Global Const $CONCENTRATION_SAY_TO_FINGER_MS = 250
 Global Const $CONCENTRATION_FINGER_FRAME_FIRST = 1
 Global Const $CONCENTRATION_FINGER_FRAME_LAST = 2
 
-; Delai entre le DEBUT du geste et la lumiere a la main. Le step d'animation
-; consomme deja les frames de la plage : on n'attend ensuite que le reste, pour
-; que la lumiere parte bien a ce delai-la et pas plus tard.
-Global Const $CONCENTRATION_FINGER_TO_PALM_MS = 500
+; Souffle lance en meme temps que le geste du doigt.
+Global Const $CONCENTRATION_FINGER_SFX = "assets/sounds/sfx/45__SFX_windShort.wav"
+
+; La lumiere part avec la DERNIERE frame du geste : un step ANIM_RANGE FORWARD
+; rend la main des qu'il pose cette frame, il n'y a donc aucune attente a ajouter
+; entre lui et l'appel qui joue la lumiere.
 
 ; Le moteur de particules ne prend pas d'ARGB libre mais un index de sa palette :
 ; $FX_COL_SACREDHALO est son magenta (0xE70C9A), celui du halo joue plus bas dans
@@ -128,21 +131,14 @@ EndFunc
 ; encadrants (application de l'effet, attente des animations, retour au tableau)
 ; sont les memes que la cinematique generique.
 Func Concentration_BuildCutscene($bFlipX)
-    ; Le step d'animation tient la plage de frames : on ne fait patienter James
-    ; que du reste, pour que la lumiere parte bien $CONCENTRATION_FINGER_TO_PALM_MS
-    ; apres le DEBUT du geste.
-    Local $iFingerMs = ($CONCENTRATION_FINGER_FRAME_LAST - $CONCENTRATION_FINGER_FRAME_FIRST) * $CONCENTRATION_FRAME_MS
-    Local $iPalmWaitMs = $CONCENTRATION_FINGER_TO_PALM_MS - $iFingerMs
-    If $iPalmWaitMs < 0 Then $iPalmWaitMs = 0
-
     Local $aSteps[16][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_Concentrate"), $CONCENTRATION_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_WAIT, $CONCENTRATION_SAY_TO_FINGER_MS, 0, 0, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $CONCENTRATION_FINGER_SFX, 0, 0, 0, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, $CONCENTRATION_FINGER_FRAME_FIRST, $CONCENTRATION_FINGER_FRAME_LAST, _
                     $CONCENTRATION_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
-            [$TCS_WAIT, $iPalmWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Concentration_OnPalmLight", 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Concentration_OnHits", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "Concentration_AreHitsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
