@@ -6360,10 +6360,18 @@ Global Const $FX_COL_TEINT        = 60             ; Manager.hx:4997 teint(teach
 Global Const $FX_COL_BLINK        = 61             ; Manager.hx:5773 blink(t, 0xFFD900, 4, 1000)
 Global Const $FX_COL_BLINKMC      = 62             ; blinkMC n'a aucun site d'appel : celle de blink
 
+; Les deux teintes de « Transfert vital » (US #864), qui ne viennent PAS du source : ce
+; sont deux couleurs du JEU, choisies pour ses deux volees de projLines croisees - le
+; don (cyan) et la reprise (rouge). Elles sont ici pour la raison qui vaut pour toutes
+; les autres : la palette est le seul chemin par lequel un emetteur prend une couleur,
+; il n'y a pas d'ARGB libre a passer.
+Global Const $FX_COL_VITAL_GIVE   = 63             ; VitalTransferAnim.au3, prof -> eleve
+Global Const $FX_COL_VITAL_TAKE   = 64             ; VitalTransferAnim.au3, eleve -> prof
+
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 63
+Global Const $CFG_PALETTE_BASES = 65
 
 ; Les quatre couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
@@ -6383,7 +6391,8 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		$CFG_TS_AP_COLOR, 0xFFBF00, 0xFFDF00, 0xFFAC00, 0xFFFF00, 0xAD9D92, 0xFF0000, _
 		0xFFFF00, 0xFFFF00, 0x00C6FF, 0xD9CEB9, 0xFFAE40, 0xFFAC00, 0xFFAC00, 0xFFFFFF, _
 		0xB3C0CE, 0xCED6E3, 0x5F7B28, 0xFFD900, 0xFF9F35, 0xFFFFFF, 0xFFFFFF, 0xDB2456, _
-		$CFG_TS_LEARN_COLOR, 0xFFFFFF, 0xB3B9CE, 0x93B54A, 0xFFD900, 0xFFD900]
+		$CFG_TS_LEARN_COLOR, 0xFFFFFF, 0xB3B9CE, 0x93B54A, 0xFFD900, 0xFFD900, _
+		0x00FCFC, 0xF9283A]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 

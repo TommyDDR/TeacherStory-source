@@ -198,6 +198,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Think_IsSkill($iSkillId) Then
         Return Think_BuildCutscene($bFlipX)
     EndIf
+    ; « Transfert vital », son id unique (US #864). Deux volees croisees entre
+    ; James et l'eleve, dans les deux sens.
+    If VitalTransfer_IsSkill($iSkillId) Then
+        Return VitalTransfer_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
