@@ -653,14 +653,19 @@ EndFunc
 ; James affiche $JAMES_ANIM_CHARGE -- REGLE GENERALE : la mise en scene qui a arme
 ; la charge n'a rien a declarer, et aucune ne peut plus allumer la bande seule.
 ; $JAMES_ANIM_CHARGE_BACK en est exclue : l'ancre ci-dessous est calee de face.
+; L'UNIQUE exception (US #891) est $g_bJamesVesteVentForced, qu'une mise en scene
+; arme quand elle tient sa pose sur une AUTRE animation -- cf. sa declaration.
 ; Le sprite n'est pas symetrique : la bande a son propre pre-miroir, et l'ancre
 ; est retournee sur l'axe X de la frame comme celle du chapeau et de la bouche.
 Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha = 1.0)
-    ; L'horloge repart a l'ENTREE dans la charge : deux charges qui s'enchainent
-    ; repartent chacune sur la premiere frame de la bande.
-    If $iAnim <> $g_iJamesVesteVentLastAnim Then
-        $g_iJamesVesteVentLastAnim = $iAnim
-        $g_hJamesVesteVentTimer = ($iAnim = $JAMES_ANIM_CHARGE) ? TimerInit() : 0
+    ; L'horloge repart a l'ENTREE dans le souffle : deux poses qui s'enchainent
+    ; repartent chacune sur la premiere frame de la bande. C'est bien l'etat
+    ; d'ALLUMAGE qui est suivi, et non l'animation seule : sur le chemin force,
+    ; l'animation ne change pas et la bande ne demarrerait jamais.
+    Local $bWind = (($iAnim = $JAMES_ANIM_CHARGE) Or $g_bJamesVesteVentForced)
+    If $bWind <> $g_bJamesVesteVentOn Then
+        $g_bJamesVesteVentOn = $bWind
+        $g_hJamesVesteVentTimer = ($bWind ? TimerInit() : 0)
     EndIf
     If $g_hJamesVesteVentTimer = 0 Then Return
 

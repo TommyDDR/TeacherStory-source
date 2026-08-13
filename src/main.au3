@@ -104,6 +104,7 @@ Global Const $JAMES_MOVE_SPEED = 40
 ; aucun module d'attaque ne l'allume plus lui-meme. La geometrie vit ici et non
 ; dans un module d'attaque : le chargement de l'asset (et son pre-miroir) la lit
 ; bien avant leur include.
+; L'UNIQUE exception (US #891) est plus bas, $g_bJamesVesteVentForced.
 Global Const $JAMES_VESTE_VENT_FRAME_WIDTH = 6
 Global Const $JAMES_VESTE_VENT_FRAME_HEIGHT = 6
 Global Const $JAMES_VESTE_VENT_FRAME_COUNT = 4
@@ -113,11 +114,18 @@ Global Const $JAMES_VESTE_VENT_FRAME_MS = 100
 ; silhouette de FACE : $JAMES_ANIM_CHARGE_BACK ne joue donc pas la bande.
 Global Const $JAMES_VESTE_VENT_OFFSET_X = 9
 Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
-; Horloge de la bande (0 = eteinte) et derniere animation vue par le rendu :
-; l'horloge repart a chaque ENTREE dans la charge, pour que deux charges
+; Horloge de la bande (0 = eteinte) et dernier etat d'allumage vu par le rendu :
+; l'horloge repart a chaque ENTREE dans le souffle, pour que deux poses
 ; successives ne reprennent pas la bande en cours de cycle.
 Global $g_hJamesVesteVentTimer = 0
-Global $g_iJamesVesteVentLastAnim = -1
+Global $g_bJamesVesteVentOn = False
+; L'exception a la regle generale ci-dessus, et la SEULE (US #891) : une mise en
+; scene qui tient sa pose sur une autre animation que $JAMES_ANIM_CHARGE arme ce
+; drapeau, et le desarme a son Reset. « Hypnotisme » (HypnosisAnim.au3) le fait
+; pour sa pose de tir figee. Ce n'est volontairement PAS un elargissement de la
+; regle a $JAMES_ANIM_SHOOT : les cinq autres mises en scene qui jouent cette
+; animation ne doivent pas gagner la veste au vent au passage.
+Global $g_bJamesVesteVentForced = False
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
 Global Const $STUDENT_MOVE_SPEED = 40
 Global Const $JAMES_ANIM_SPARK = 0
@@ -789,6 +797,11 @@ Global $g_aSoothingSkillIds[1] = [41]
 ; effet de jeu que « Grand nettoyage » (33, en colonne), mais mise en scene
 ; differente : les deux modules restent separes.
 Global $g_aSpringCleaningSkillIds[1] = [42]
+
+; Skill « Hypnotisme » (US #891, cf. HypnosisAnim.au3) : declare ici pour la meme
+; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
+; a cible unique (target_type 'student').
+Global $g_aHypnosisSkillIds[1] = [40]
 
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
@@ -2153,6 +2166,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ExerciseAnim.au3"
 #include "SoothingAnim.au3"
 #include "SpringCleaningAnim.au3"
+#include "HypnosisAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5388,6 +5402,7 @@ Func Game_Update()
         Think_Update()
         Soothing_Update()
         SpringCleaning_Update()
+        Hypnosis_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

@@ -138,6 +138,8 @@ Func Student_ResetForNewCourse()
     Soothing_ResetForNewCourse()
     ; Idem pour l'averse de « Grand menage » (US #885).
     SpringCleaning_ResetForNewCourse()
+    ; Idem pour la reaction d'« Hypnotisme » (US #891).
+    Hypnosis_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

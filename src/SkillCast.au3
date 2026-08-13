@@ -239,6 +239,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If SpringCleaning_IsSkill($iSkillId) Then
         Return SpringCleaning_BuildCutscene($bFlipX)
     EndIf
+    ; « Hypnotisme », son id unique (US #891). James tient une pose de tir figee et
+    ; la SEULE veste au vent hors charge de tout le jeu ; l'eleve decroche deux
+    ; battements plus tard, sans que la cinematique l'attende.
+    If Hypnosis_IsSkill($iSkillId) Then
+        Return Hypnosis_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -350,6 +356,9 @@ Func SkillCast_ArePostAnimationsDone()
     If Soothing_IsActive() Then Return False
     ; « Grand menage » (US #885) : l'averse qui balaye la rangee, eleve par eleve.
     If SpringCleaning_IsActive() Then Return False
+    ; « Hypnotisme » (US #891) : le hop de l'eleve, puis sa tete etonnee -- tenue le
+    ; temps des bulles.
+    If Hypnosis_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -397,6 +406,9 @@ Func SkillCast_Reset()
     ; « Grand menage » (US #885) : la file d'averses vise la rangee de cette mise
     ; en scene, elle ne doit pas continuer a tomber sans elle.
     SpringCleaning_Reset()
+    ; « Hypnotisme » (US #891) : l'eleve ne doit rester ni en l'air ni avec sa tete
+    ; etonnee, et James ne doit pas repartir au tableau la veste au vent.
+    Hypnosis_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1
