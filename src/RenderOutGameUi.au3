@@ -136,7 +136,6 @@ Global Enum _
     $OUT_UI_CACHE_MISSION_CHOICE, _
     $OUT_UI_CACHE_MISSION_END, _
     $OUT_UI_CACHE_SKILL_CHOICE, _
-    $OUT_UI_CACHE_TOPBAR, _
     $OUT_UI_CACHE_MAX
 
 Global Enum _
@@ -369,8 +368,10 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     RenderOutGameUi_DrawSeasonBreakButton($hGraphics)
     RenderOutGameUi_DrawBottomButtons($hGraphics)
     ; Le bandeau du haut est dessine avant les popups pour que celles-ci
-    ; s'affichent par dessus lui (issue #419).
-    RenderOutGameUi_DrawTopBarCached()
+    ; s'affichent par dessus lui (issue #419). Pas de defilement sur le hub :
+    ; offset 0. Le survol du bandeau et le budget font partie de la cle de
+    ; redraw (BuildCacheKey / BuildCheapKey), il reste donc a jour.
+    RenderOutGameUi_DrawTopBar($hGraphics)
     RenderOutGameUi_DrawXpPopup($hGraphics)
     RenderOutGameUi_DrawGradePopup($hGraphics)
     RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
@@ -575,8 +576,6 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
             MissionEnd_Draw($hCacheGraphics)
         Case $OUT_UI_CACHE_SKILL_CHOICE
             SkillChoice_Draw($hCacheGraphics)
-        Case $OUT_UI_CACHE_TOPBAR
-            RenderOutGameUi_DrawTopBar($hCacheGraphics)
     EndSwitch
 
     $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY] = $sKey

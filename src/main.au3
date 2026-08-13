@@ -5577,8 +5577,9 @@ Func Render_Frame()
     If GrandesVacances_IsActive() Then
         ; Ecran statique : deux panneaux papier en cache plein ecran (issue #391).
         ; Le bandeau superieur est dessine a part comme pour Chez soi / le bilan.
+        ; Ecran non defilant : offset 0 (US #887).
         GrandesVacances_Render()
-        RenderOutGameUi_DrawTopBarCached()
+        RenderOutGameUi_DrawTopBar($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
@@ -5608,9 +5609,10 @@ Func Render_Frame()
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SKILL_CHOICE, SkillChoice_BuildCacheKey(), True)
         ; Surbrillance de la ligne survolee hors cache, par-dessus le calque :
         ; le survol ne reconstruit plus la page entiere (issue #563). Avant le
-        ; bandeau du haut, qui reste au-dessus comme pour la page.
+        ; bandeau du haut, qui reste dessine par-dessus.
         SkillChoice_DrawHoverOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-        RenderOutGameUi_DrawTopBarCached()
+        ; Bandeau decale du defilement : la page defile en un bloc (US #887).
+        SkillChoice_DrawTopBarOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawFpsWatchdog()
         $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
@@ -5625,8 +5627,8 @@ Func Render_Frame()
         ; change sa couleur sans reconstruire la page (issue #599).
         MissionEnd_DrawContinueButtonOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Le bandeau du haut est dessine avant les popups pour qu'elles s'affichent
-        ; par dessus lui (issue #419).
-        RenderOutGameUi_DrawTopBarCached()
+        ; par dessus lui (issue #419). Ecran non defilant : offset 0 (US #887).
+        RenderOutGameUi_DrawTopBar($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Popup d'experience au survol, dessinee hors cache par-dessus le bilan
         ; (le calque est blit a chaque frame, le survol se rafraichit donc seul) (issue #349).
         MissionEnd_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])

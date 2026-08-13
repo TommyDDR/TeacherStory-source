@@ -876,6 +876,18 @@ Func SkillChoice_DrawHoverOverlay($hGraphics)
     SkillChoice_DrawRow($hGraphics, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY, $iContentW)
 EndFunc
 
+; Bandeau du haut, dessine hors cache par-dessus le calque blitte et decale du
+; defilement : la page defile en un bloc, bandeau inclus (US #887, patron de
+; ChezSoi_Render). La page etant construite DANS le calque en cache, le bandeau
+; ne peut pas y etre dessine : il est compose apres le blit, comme le survol.
+Func SkillChoice_DrawTopBarOverlay($hGraphics)
+    If Not $g_bSkillChoiceActive Or $hGraphics = 0 Then
+        Return
+    EndIf
+
+    RenderOutGameUi_DrawTopBar($hGraphics, -$g_iSkillChoiceScrollY)
+EndFunc
+
 ; === Panneau "Vos compétences actuelles" ====================================
 
 Func SkillChoice_EnsureGridActives()

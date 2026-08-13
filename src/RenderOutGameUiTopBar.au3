@@ -59,47 +59,16 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
-; Clé de cache du bandeau : invalidée par l'icone survolee et le montant du
-; budget (les seuls etats qui changent son rendu).
-Func RenderOutGameUi_BuildTopBarCacheKey()
-    Return "topbar|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
-            Int($g_iOutUiTopBarHoverIcon) & "|" & Int($g_tScene[$SCENE_PROF_BUDGET])
-EndFunc
-
-; Compose le bandeau depuis son layer en cache. Le layer fait la taille de
-; l'ecran (infra de cache partagee) mais le bandeau ne remplit que la bande
-; reservee en haut : on ne blit donc que ces $OUT_UI_PAPER_MARGIN_TOP lignes,
-; au lieu d'alpha-composer ~77% de pixels transparents chaque frame sur les
-; ecrans qui se redessinent en continu (selection de mission, modaux).
-Func RenderOutGameUi_DrawTopBarCached()
-    If Not RenderOutGameUi_EnsureCache($OUT_UI_CACHE_TOPBAR) Then
-        Return
-    EndIf
-
-    Local $sKey = RenderOutGameUi_BuildTopBarCacheKey()
-    If $sKey <> String($g_aOutUiCaches[$OUT_UI_CACHE_TOPBAR][$OUT_UI_CACHE_KEY]) Then
-        RenderOutGameUi_RebuildCache($OUT_UI_CACHE_TOPBAR, $sKey)
-    EndIf
-
-    If $g_aOutUiCaches[$OUT_UI_CACHE_TOPBAR][$OUT_UI_CACHE_BITMAP] = 0 Then
-        Return
-    EndIf
-
-    Local $iBandH = $OUT_UI_PAPER_MARGIN_TOP
-    If $iBandH > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iBandH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aOutUiCaches[$OUT_UI_CACHE_TOPBAR][$OUT_UI_CACHE_BITMAP], _
-            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $iBandH, _
-            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $iBandH)
-EndFunc
-
 ; Bandeau de menu superieur (issue #247) : logo « Teacher Story », 4 icones
 ; rondes de navigation et indicateur de budget (cochon + montant + piece).
 ; Tous les elements sont a leur taille native, espaces de $OUT_UI_TOPBAR_GAP,
 ; et le groupe entier est centre horizontalement. Fond transparent.
-; $iOffsetY decale tout le bandeau verticalement (et ses hit-rects) : il vaut 0
-; pour la couche en cache fixe, et -scrollY sur les ecrans defilants (selection
-; de mission, Chez soi) ou le bandeau est dessine en overlay hors du cache de
-; page pour que le survol ne reconstruise plus la page entiere (issue #421).
+; C'est l'unique facon de dessiner le bandeau (US #887) : il est toujours
+; compose en overlay, hors du cache de page, pour que son survol ne reconstruise
+; pas la page (issue #421). $iOffsetY decale tout le bandeau verticalement (et
+; ses hit-rects) : -scrollY sur les ecrans defilants (choix de mission, Chez
+; soi, choix de skill) pour que la page defile en un bloc, bandeau inclus ; 0
+; sur les ecrans sans defilement (hub, bilan, grandes vacances).
 Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
     If $hGraphics = 0 Then
         Return
