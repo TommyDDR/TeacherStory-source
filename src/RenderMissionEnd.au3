@@ -219,6 +219,64 @@ Func MissionEnd_RestoreFromState()
     EndIf
 EndFunc
 
+; Fermeture du jeu alors qu'une cause de fin de cours est POSEE MAIS PAS ENCORE
+; CONSOMMEE (US #881). $g_iMissionPendingEndCause est purement runtime : seul
+; MissionEnd_Trigger persiste la cause, et il n'est appele par la boucle de jeu
+; qu'a l'accalmie des animations. Fermer entre les deux (typiquement pendant
+; l'etalement des pertes de vie d'un etat, US #880 : le dernier eleve tombe, la
+; cause est posee, les icones de perte tournent encore) sauvegardait donc une
+; classe entierement battue avec mission_end_cause = NONE -- au rechargement, le
+; joueur reprenait la main en classe sans plus personne a cibler, au lieu du
+; bilan.
+; Appelee par Game_Shutdown APRES Skills_FlushTurnEndForShutdown (qui vide les
+; files de degats et peut justement poser la cause) et AVANT Save_SaveGame.
+; La cinematique de sortie de classe (School_TryStartCourseEndCutscene) est
+; volontairement sautee : on ferme le jeu, comme TeacherCutscene_SkipToEnd saute
+; deja les cinematiques en cours.
+Func MissionEnd_FlushPendingForShutdown()
+    If $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE Then
+        Return
+    EndIf
+
+    Local $iCause = $g_iMissionPendingEndCause
+    $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
+
+    ; Bilan deja ouvert, ou classe deja quittee : la cause n'a plus d'objet
+    ; (meme purge que Scene_UpdatePendingTurnAdvance).
+    If MissionEnd_IsActive() Or Not Scene_IsSchool() Or Not Mission_HasActive() Then
+        Return
+    EndIf
+
+    MissionEnd_Trigger($iCause)
+EndFunc
+
+; Filet du meme garde-fou, cote chargement (US #881) : la sauvegarde decrit une
+; classe dont le cours est objectivement fini (tous les eleves battus, PV de
+; James a zero ou sablier epuise) alors qu'aucune cause n'est persistee. Couvre
+; ce que MissionEnd_FlushPendingForShutdown ne peut pas couvrir -- fermeture
+; brutale ou Game_Shutdown ne tourne pas (crash, kill du processus), et
+; sauvegardes deja corrompues par ce bug.
+; Appelee juste apres MissionEnd_RestoreFromState : celle-ci a la priorite, un
+; bilan deja persiste doit etre restaure tel quel (phase, cause) sans repasser
+; par MissionEnd_Trigger, qui recrediterait les recompenses.
+Func MissionEnd_EnsureCourseEndedOnLoad()
+    If MissionEnd_IsActive() Or Not Scene_IsSchool() Or Not Mission_HasActive() Then
+        Return
+    EndIf
+    If Mission_DeriveEndOfCourseCauseFromState() <> $MISSION_END_CAUSE_NONE Then
+        Return
+    EndIf
+
+    ; Willadd = 0 : aucun tour n'est consomme au chargement, seul l'etat
+    ; sauvegarde compte.
+    Local $iCause = Mission_ResolveEndOfCourse(0)
+    If $iCause = $MISSION_END_CAUSE_NONE Then
+        Return
+    EndIf
+
+    MissionEnd_Trigger($iCause)
+EndFunc
+
 Func MissionEnd_ApplyRewards($iCause)
     Local $iDefeated = Mission_GetDefeatedStudentCount()
     Local $iRemaining = Mission_GetRemainingRounds()

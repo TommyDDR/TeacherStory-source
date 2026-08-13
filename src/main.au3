@@ -2267,6 +2267,12 @@ Func Game_Init()
         EndIf
     EndIf
     MissionEnd_RestoreFromState()
+    ; Filet du garde-fou de fin de cours (US #881), pour les sauvegardes ou
+    ; Game_Shutdown n'a pas pu solder la cause en attente (crash, kill du
+    ; processus) ou qui ont ete ecrites avant ce correctif : classe finie mais
+    ; aucune cause persistee. Apres MissionEnd_RestoreFromState, qui a la
+    ; priorite sur un bilan deja persiste.
+    MissionEnd_EnsureCourseEndedOnLoad()
     Hud_SyncDisplayedResources()
 
     $g_tCamera[$CAMERA_X] = 270
@@ -6314,6 +6320,12 @@ Func Game_Shutdown()
     ; la sauvegarde, comme les cinematiques ci-dessus. Avant Sound_Shutdown :
     ; la resolution peut jouer des SFX.
     Skills_FlushTurnEndForShutdown()
+    ; Fin de cours posee mais pas encore jouee (US #881) : le flush ci-dessus a
+    ; pu achever les derniers eleves. La cause en attente est purement runtime,
+    ; on la solde ici pour que la sauvegarde porte le bilan et non une classe
+    ; entierement battue sans fin de cours. Avant Sound_Shutdown : le bilan
+    ; applique les recompenses et peut jouer des SFX.
+    MissionEnd_FlushPendingForShutdown()
     Sound_Shutdown()
     Save_SaveGame()
     Save_Shutdown()
