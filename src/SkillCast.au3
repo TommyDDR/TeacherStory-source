@@ -215,6 +215,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If CounterAttack_IsSkill($iSkillId) Then
         Return CounterAttack_BuildCutscene($bFlipX)
     EndIf
+    ; « Documentaire », son id unique (US #876). Il vise 'all_students' : sans eleve
+    ; cible $bFlipX vaut 0, et James pilote ses regards lui-meme, pose par pose. Le
+    ; fondu au noir couvre la projection des diapositives, qui n'est pas montree.
+    If Documentary_IsSkill($iSkillId) Then
+        Return Documentary_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.

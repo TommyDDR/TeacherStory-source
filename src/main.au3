@@ -762,6 +762,11 @@ Global $g_aAcademicBombSkillIds[1] = [44]
 ; Un seul id, a cible unique (target_type 'student').
 Global $g_aCounterAttackSkillIds[1] = [27]
 
+; Skill « Documentaire » (US #876, cf. DocumentaryAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, qui vise toute la classe (target_type 'all_students').
+Global $g_aDocumentarySkillIds[1] = [34]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2114,6 +2119,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "VitalTransferAnim.au3"
 #include "AcademicBombAnim.au3"
 #include "CounterAttackAnim.au3"
+#include "DocumentaryAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
