@@ -245,6 +245,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Hypnosis_IsSkill($iSkillId) Then
         Return Hypnosis_BuildCutscene($bFlipX)
     EndIf
+    ; « Question vicieuse », son id unique (US #893). La seule mise en scene de
+    ; l'epic ou l'ELEVE a la parole : ses deux repliques sont des bulles
+    ; StudentSay, attendues par un $TCS_WAIT_CALL comme celles de James.
+    If TrickQuestion_IsSkill($iSkillId) Then
+        Return TrickQuestion_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -359,6 +365,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Hypnotisme » (US #891) : le hop de l'eleve, puis sa tete etonnee -- tenue le
     ; temps des bulles.
     If Hypnosis_IsActive() Then Return False
+    ; « Question vicieuse » (US #893) : le hop, le tremblement, puis la tete de
+    ; l'illumination -- tenue le temps des points et de la fumee.
+    If TrickQuestion_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -409,6 +418,9 @@ Func SkillCast_Reset()
     ; « Hypnotisme » (US #891) : l'eleve ne doit rester ni en l'air ni avec sa tete
     ; etonnee, et James ne doit pas repartir au tableau la veste au vent.
     Hypnosis_Reset()
+    ; « Question vicieuse » (US #893) : l'eleve ne doit rester ni decale, ni avec
+    ; sa tete de l'illumination.
+    TrickQuestion_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

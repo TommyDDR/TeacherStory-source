@@ -80,7 +80,8 @@ Global Const $RAISE_HAND_CHOICE_MAX_ROWS = 5
 
 ;--- Rythme de la mise en scene ---------------------------------------------
 
-Global Const $RAISE_HAND_STUDENT_SAY_MIN_MS = 900
+; Le plancher de duree d'une replique d'eleve est parti avec la bulle, dans
+; StudentSay.au3 ($STUDENT_SAY_MIN_MS) : il vaut pour tous ses locuteurs.
 Global Const $RAISE_HAND_SIMPLE_PAUSE_MS = 700
 ; Filet des steps WAIT_CALL (hors attente du choix du joueur, sans timeout).
 Global Const $RAISE_HAND_WAIT_TIMEOUT_MS = 12000
@@ -155,12 +156,9 @@ Global $g_bRaiseHandActive = False
 Global $g_iRaiseHandTalker = -1
 Global $g_iRaiseHandRequest = $RH_REQ_OUT
 
-; Bulle de replique de l'eleve. La premiere ("m_mister") est retardee pour ne
-; pas se superposer a la popup du nom de l'attaque, ancree au meme endroit.
-Global $g_sRaiseHandSayText = ""
-Global $g_fRaiseHandSayMs = 0
-Global $g_sRaiseHandSayPending = ""
-Global $g_fRaiseHandSayDelayMs = 0
+; La bulle de replique de l'eleve vit desormais dans StudentSay.au3 (US #893) :
+; elle sert aussi aux mises en scene d'attaque, et son fond suit le sexe du
+; locuteur. Les fonctions ci-dessous n'en sont plus que des facades.
 
 ; Popup de choix.
 Global $g_aRaiseHandChoices[0][$RH_ROW_MAX]
@@ -253,10 +251,7 @@ Func RaiseHand_Reset()
     $g_fRaiseHandFadeMs = 0
     $g_bRaiseHandActive = False
     $g_iRaiseHandTalker = -1
-    $g_sRaiseHandSayText = ""
-    $g_fRaiseHandSayMs = 0
-    $g_sRaiseHandSayPending = ""
-    $g_fRaiseHandSayDelayMs = 0
+    StudentSay_Reset()
     ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
     $g_iRaiseHandChoiceHover = -1
     $g_bRaiseHandChoiceOpen = False
@@ -284,36 +279,30 @@ Func RaiseHand_ResetForNewCourse()
     RaiseHand_Reset()
 EndFunc
 
-;--- Bulle de replique de l'eleve -------------------------------------------
+;--- Bulle de replique de l'eleve (facades StudentSay) ----------------------
+
+; L'eleve qui parle pendant une main levee : celui dont la bulle attend le clic
+; tant qu'elle est la, celui de l'echange en cours ensuite. StudentSay veut un
+; locuteur EXPLICITE, cette resolution etait auparavant faite au moment du rendu.
+Func RaiseHand_GetSayStudent()
+    Return ($g_iRaiseHandStudent >= 0) ? $g_iRaiseHandStudent : $g_iRaiseHandTalker
+EndFunc
 
 ; $iDelayMs > 0 : la bulle n'apparait qu'apres ce delai (le temps que la popup
 ; du nom de l'attaque, ancree au meme endroit, ait disparu).
 Func RaiseHand_ShowStudentSay($sText, $iDelayMs = 0)
-    If $sText = "" Then Return
-    $g_sRaiseHandSayPending = $sText
-    $g_fRaiseHandSayDelayMs = $iDelayMs
-    $g_sRaiseHandSayText = ""
-    $g_fRaiseHandSayMs = 0
-    If $iDelayMs <= 0 Then RaiseHand_CommitStudentSay()
+    StudentSay_Show(RaiseHand_GetSayStudent(), $sText, $iDelayMs)
 EndFunc
 
-Func RaiseHand_CommitStudentSay()
-    $g_sRaiseHandSayText = $g_sRaiseHandSayPending
-    $g_sRaiseHandSayPending = ""
-    $g_fRaiseHandSayDelayMs = 0
-    $g_fRaiseHandSayMs = TeacherCutscene_SayDurationMs($g_sRaiseHandSayText)
-    If $g_fRaiseHandSayMs < $RAISE_HAND_STUDENT_SAY_MIN_MS Then
-        $g_fRaiseHandSayMs = $RAISE_HAND_STUDENT_SAY_MIN_MS
-    EndIf
-EndFunc
-
+; Gardee sous ce nom : elle est referencee par CHAINE dans le $TCS_WAIT_CALL de
+; l'echange, que le rejeu d'une sauvegarde reconstruit a l'identique.
 Func RaiseHand_IsStudentSayDone()
-    Return ($g_fRaiseHandSayDelayMs <= 0 And $g_fRaiseHandSayMs <= 0)
+    Return StudentSay_IsDone()
 EndFunc
 
 ; Duree totale (delai compris) de la bulle qui vient d'etre posee.
 Func RaiseHand_GetStudentSayRemainingMs()
-    Return $g_fRaiseHandSayDelayMs + $g_fRaiseHandSayMs
+    Return StudentSay_GetRemainingMs()
 EndFunc
 
 ;--- Mise a jour par frame ---------------------------------------------------
@@ -322,17 +311,10 @@ Func RaiseHand_Update()
     Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
 
     ; La bulle de replique de l'eleve vit meme hors echange (elle apparait des
-    ; que la main se leve, avant tout clic).
-    If $g_fRaiseHandSayDelayMs > 0 Then
-        $g_fRaiseHandSayDelayMs -= $fDeltaMs
-        If $g_fRaiseHandSayDelayMs <= 0 Then RaiseHand_CommitStudentSay()
-    ElseIf $g_fRaiseHandSayMs > 0 Then
-        $g_fRaiseHandSayMs -= $fDeltaMs
-        If $g_fRaiseHandSayMs <= 0 Then
-            $g_fRaiseHandSayMs = 0
-            $g_sRaiseHandSayText = ""
-        EndIf
-    EndIf
+    ; que la main se leve, avant tout clic) et meme hors « leve la main » depuis
+    ; l'US #893 : son horloge est avancee ici, la scene d'ecole etant le seul
+    ; endroit ou un eleve parle.
+    StudentSay_Update($fDeltaMs)
 
     RaiseHand_UpdatePendingBubble($fDeltaMs)
     RaiseHand_UpdatePhase($fDeltaMs)
@@ -481,7 +463,7 @@ EndFunc
 ; classe (par-dessus l'overlay de detail), contrairement a la bulle souris.
 Func RaiseHand_DrawBubbleOverlay($hGraphics)
     If $hGraphics = 0 Then Return
-    RaiseHand_DrawStudentSay($hGraphics)
+    StudentSay_Draw($hGraphics)
 EndFunc
 
 ; Bulle souris en attente de clic. Dessinee AVANT l'overlay de detail (issue
@@ -545,25 +527,6 @@ Func RaiseHand_ApplyAlpha($iColor, $fAlpha)
     If $fAlpha < 0 Then $fAlpha = 0
     Local $iA = Int(BitAND(BitShift($iColor, 24), 0xFF) * $fAlpha)
     Return BitOR(BitShift($iA, -24), BitAND($iColor, 0x00FFFFFF))
-EndFunc
-
-; Bulle de replique de l'eleve, ancree au-dessus de lui (meme chrome que la
-; bulle SAY de James / des assistants).
-Func RaiseHand_DrawStudentSay($hGraphics)
-    If $g_sRaiseHandSayText = "" Then Return
-    Local $iStudent = ($g_iRaiseHandStudent >= 0) ? $g_iRaiseHandStudent : $g_iRaiseHandTalker
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
-
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
-    Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
-    Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
-
-    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "raise_hand_say")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sRaiseHandSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, _
-            $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
-    PopupAnim_EndLayer($hGraphics, "raise_hand_say", False)
 EndFunc
 
 ;--- Cinematique de l'echange ------------------------------------------------
@@ -1426,10 +1389,7 @@ Func RaiseHand_FreezeForShutdown()
     $g_iRaiseHandChosenRow = -1
     $g_iRaiseHandPhase = $RH_PHASE_IDLE
     $g_fRaiseHandPhaseMs = 0
-    $g_sRaiseHandSayText = ""
-    $g_fRaiseHandSayMs = 0
-    $g_sRaiseHandSayPending = ""
-    $g_fRaiseHandSayDelayMs = 0
+    StudentSay_Reset()
 EndFunc
 
 ; Scene active definitive apres le chargement : hors classe, une main levee ou un

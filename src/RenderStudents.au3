@@ -1165,6 +1165,17 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
+    ; Reaction a « Question vicieuse » (US #893) : meme echappatoire, mais deux
+    ; mouvements successifs d'un seul eleve (l'id vise une cible unique) -- le hop
+    ; vertical de la question, puis le tremblement horizontal de la reflexion.
+    Local $iTrickDx = 0
+    Local $iTrickDy = 0
+    If TrickQuestion_GetTableMoveOffset($iTableIndex, $iTrickDx, $iTrickDy) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                $iTrickDy, $iTrickDx)
+        Return
+    EndIf
+
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)

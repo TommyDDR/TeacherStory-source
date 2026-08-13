@@ -140,6 +140,8 @@ Func Student_ResetForNewCourse()
     SpringCleaning_ResetForNewCourse()
     ; Idem pour la reaction d'« Hypnotisme » (US #891).
     Hypnosis_ResetForNewCourse()
+    ; Idem pour la reaction de « Question vicieuse » (US #893).
+    TrickQuestion_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

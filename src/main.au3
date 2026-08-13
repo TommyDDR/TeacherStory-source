@@ -66,6 +66,17 @@ Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadre
 Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
 Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
 Global Const $TCS_SAY_TEXT_COLOR = 0xFF000000
+; REGLE GENERALE (US #893) : la bulle d'un ELEVE ne prend pas le gris ci-dessus,
+; son fond suit le SEXE de celui qui parle. Ce sont les deux teintes des noms a la
+; correction des copies ($TEACHER_CORRECT_NAME_BOY_COLOR / _GIRL_COLOR, plus bas
+; dans ce fichier), reprises ici en ARGB : les textes "tap" prennent du RGB, les
+; brosses GDI+ d'une bulle prennent de l'ARGB. Elles sont recopiees plutot que
+; derivees car les constantes de correction sont declarees APRES cette section
+; d'en-tete, seule place possible pour ces deux-ci (StudentSay.au3 est inclus bien
+; avant TeacherCutscene.au3). Bordure et couleur de texte, elles, ne changent pas :
+; les deux pastels gardent leur contraste sur du noir.
+Global Const $TCS_SAY_BG_BOY_COLOR = 0xFFDFF4FF
+Global Const $TCS_SAY_BG_GIRL_COLOR = 0xFFEFDEEF
 ; Colonne 6 d'un step SAY : bulle MUETTE, indication destinee au joueur et non
 ; replique de James (sa bouche ne s'anime pas).
 Global Const $TCS_SAY_SILENT = 1
@@ -406,6 +417,9 @@ Global Const $TEACHER_CORRECT_NAME_STAGGER_MS = 1000  ; 1 prenom par seconde
 Global Const $TEACHER_CORRECT_ANIM_FRAME_MS = 120
 Global Const $TEACHER_CORRECT_ANIM_INTRO_LAST = 3   ; 4 premieres frames (0..3)
 Global Const $TEACHER_CORRECT_ANIM_LOOP_FIRST = 4
+; Les deux teintes de nom sont aussi celles des bulles de replique d'eleve
+; ($TCS_SAY_BG_BOY_COLOR / _GIRL_COLOR, en tete de fichier, US #893) : le bleu et
+; le rose du jeu se lisent au meme endroit des deux cotes.
 Global Const $TEACHER_CORRECT_NAME_BOY_COLOR = 0xDFF4FF
 Global Const $TEACHER_CORRECT_NAME_BOY_OUTLINE = 0x697985
 Global Const $TEACHER_CORRECT_NAME_GIRL_COLOR = 0xEFDEEF
@@ -802,6 +816,11 @@ Global $g_aSpringCleaningSkillIds[1] = [42]
 ; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
 ; a cible unique (target_type 'student').
 Global $g_aHypnosisSkillIds[1] = [40]
+
+; Skill « Question vicieuse » (US #893, cf. TrickQuestionAnim.au3) : declare ici
+; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
+; Un seul id, a cible unique (target_type 'student').
+Global $g_aTrickQuestionSkillIds[1] = [46]
 
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
@@ -2140,6 +2159,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CourseAssistant.au3"
 #include "CourseAssistantVisual.au3"
 #include "LateStudent.au3"
+; Avant RaiseHand.au3, qui n'est plus que l'un de ses appelants (US #893).
+#include "StudentSay.au3"
 #include "RaiseHand.au3"
 #include "ClassroomObject.au3"
 #include "CorridorProf.au3"
@@ -2167,6 +2188,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SoothingAnim.au3"
 #include "SpringCleaningAnim.au3"
 #include "HypnosisAnim.au3"
+#include "TrickQuestionAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5403,6 +5425,7 @@ Func Game_Update()
         Soothing_Update()
         SpringCleaning_Update()
         Hypnosis_Update()
+        TrickQuestion_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()
