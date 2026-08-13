@@ -881,6 +881,18 @@ Func State_ApplyEffect(ByRef $tSource, ByRef $tTarget, ByRef $tEffect, ByRef $tC
             If $tTarget[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT And StringLower($tEffect[$STATE_EFFECT_STAT]) = "life" Then
                 Local $sLifeOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
                 Local $iLifeValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sLifeOperator, $tEffect[$STATE_EFFECT_VALUE])
+                ; REGLE GENERALE (#880) : un tick de tour qui RETIRE des points de vie
+                ; ne tombe pas sur toute la classe dans la meme frame -- il part dans
+                ; la file sequencee, un eleve toutes les $ATTACK_LOSS_TO_LOSS_MS. La
+                ; valeur est deja passee par les modificateurs ci-dessus : la file ne
+                ; fait plus que l'appliquer. Un soin ('add') n'est pas concerne, et un
+                ; effet PASSIF ('stat_flat', 'stat_mult', 'redirect') encore moins : il
+                ; est lu a la volee et n'a rien a differer.
+                If StringLower($tEffect[$STATE_EFFECT_TYPE]) = "periodic_stat" And StringLower($sLifeOperator) = "sub" Then
+                    Skills_EnqueueSequencedLifeLoss(Int($tTarget[$STATE_ENTITY_ID]), $iLifeValue, _
+                            Int($tEffect[$STATE_EFFECT_ETAT_ID]))
+                    Return ""
+                EndIf
                 State_ApplyLifeOperatorToStudentEntity($tTarget, $sLifeOperator, $iLifeValue)
                 Return ""
             EndIf
@@ -1069,10 +1081,6 @@ Func State_ProcessEntityTiming(ByRef $tEntity, $sTiming, ByRef $tContext)
     Next
 
     State_CommitStudentEntity($tEntity)
-
-    If StringLower($sTiming) = "turn_end" Then
-        State_DecrementStudentDurations($tEntity[$STATE_ENTITY_ID])
-    EndIf
 EndFunc
 
 Func State_ProcessTeacherEntityTiming(ByRef $tEntity, $sTiming, ByRef $tContext)
@@ -1095,10 +1103,6 @@ Func State_ProcessTeacherEntityTiming(ByRef $tEntity, $sTiming, ByRef $tContext)
     Next
 
     State_WriteTeacherEntity($tEntity)
-
-    If StringLower($sTiming) = "turn_end" Then
-        State_DecrementTeacherDurations()
-    EndIf
 EndFunc
 
 Func State_DecrementStudentDurations($iStudentId)

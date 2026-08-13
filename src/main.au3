@@ -216,6 +216,10 @@ Global Const $STUDENT_ETAT_ID_ASLEEP = 0
 ; au plus un eleve a la fois. Lu par la logique (action speciale accordee, ciblage
 ; des attaques d'eleves) comme par le rendu (aureole, US #828).
 Global Const $STUDENT_ETAT_ID_FAVORITE = 19
+; Etat « Exercice » de la table `etats` (US #878) : declare ici pour la meme
+; raison -- c'est le RENDU qui en tire la pose d'ecriture de l'eleve, tant que
+; l'etat est porte (cf. Exercise_IsStudentWriting et Student_GetCurrentArmsIndex).
+Global Const $STUDENT_ETAT_ID_EXERCISE = 38
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -767,17 +771,25 @@ Global $g_aCounterAttackSkillIds[1] = [27]
 ; id, qui vise toute la classe (target_type 'all_students').
 Global $g_aDocumentarySkillIds[1] = [34]
 
+; Skill « Exercice » (US #878, cf. ExerciseAnim.au3) : declare ici pour la meme
+; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
+; qui vise toute la classe (target_type 'all_students') et pose l'etat
+; $STUDENT_ETAT_ID_EXERCISE sur chaque eleve.
+Global $g_aExerciseSkillIds[1] = [23]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
 ; doit poser ce meme temps entre ses Fx et son application de degats.
 Global Const $ATTACK_FX_TO_LOSS_MS = 500
-; Cadence des pertes elles-memes quand une attaque touche plusieurs eleves (#792) :
-; les cibles sont resolues a intervalle FIXE, sans attendre la fin des animations
-; de la precedente. Les icones de perte vivent bien plus longtemps que ce delai
-; (520 ms de montee + 1000 ms de fondu), les eleves se chevauchent donc a l'ecran :
-; c'est voulu, la cadence prime sur l'attente.
-Global Const $ATTACK_LOSS_TO_LOSS_MS = 750
+; REGLE GENERALE (#880) : quand PLUSIEURS eleves perdent des points de vie, les
+; pertes tombent une par une, a cette cadence -- jamais dans la meme frame. Vaut
+; pour les cibles d'une attaque (#792, resolues a intervalle FIXE sans attendre la
+; fin des animations de la precedente) comme pour les ticks de tour d'un etat
+; (Skills_EnqueueSequencedLifeLoss). Les icones de perte vivent bien plus longtemps
+; que ce delai (520 ms de montee + 1000 ms de fondu), les eleves se chevauchent donc
+; a l'ecran : c'est voulu, la cadence prime sur l'attente.
+Global Const $ATTACK_LOSS_TO_LOSS_MS = 250
 ; Cadence des effets NON offensifs d'un skill a cible BANDE -- rangee (#844) ou
 ; colonne (#850) : etat pose, ennui retire, etat negatif nettoye... tombent eleve
 ; par eleve, dans l'ordre geometrique de la bande, a cet intervalle. Bien plus
@@ -1580,7 +1592,12 @@ Global $g_aStudentPendingDefeatBoredomClears[0][4]
 ; cadence fixe de $ATTACK_LOSS_TO_LOSS_MS (#792) ; les effets non offensifs d'une
 ; bande vont plus vite ($BAND_EFFECT_TO_EFFECT_MS), et les lignes d'effet suivantes
 ; d'un MEME eleve sont enfilees a 0 pour tomber avec la premiere.
-Global $g_aPendingSequencedAttacks[0][5]
+; dureeEtat (#878) : duree a poser par une entree $SEQUENCED_KIND_ADD_STATE, -2
+; pour la duree par defaut de l'etat. Les autres natures ne la lisent pas.
+; etatSource (#880) : etat d'ou vient une perte $SEQUENCED_KIND_LIFE_LOSS, -1 quand
+; elle ne vient pas d'un etat. Sert au rendu, qui doit savoir si l'eleve attend
+; encore le tick de SON etat (la pose d'ecriture d'« Exercice » ne tombe qu'avec).
+Global $g_aPendingSequencedAttacks[0][7]
 ; Temps ecoule depuis la derniere cible resolue, en ms.
 Global $g_fSequencedAttackDelayMs = 0
 ; Changement de tour mis en attente (issue #810) : nombre de tours a faire
@@ -2120,6 +2137,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "AcademicBombAnim.au3"
 #include "CounterAttackAnim.au3"
 #include "DocumentaryAnim.au3"
+#include "ExerciseAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5319,6 +5337,12 @@ Func Game_Update()
     ; secours (credit de l'objet paye + remise a zero) joue aussi si la scene
     ; change en pleine livraison. No-op tant qu'aucune livraison n'est en cours.
     Livreur_Update()
+    ; « Exercice » (US #878) : la vague de hops, et surtout le drapeau d'ecriture de
+    ; chaque eleve, cuit une fois par frame pour le rendu. Hors du bloc "ecole" pour
+    ; que le drapeau soit RABAISSE en quittant la classe : sans ca, un eleve reste
+    ; dessine en train d'ecrire sur les ecrans qui rejouent son sprite (bilan de
+    ; cours, cartes). No-op complet hors classe.
+    Exercise_Update()
 
     If Scene_IsSchool() Then
         ReplayText_Update()

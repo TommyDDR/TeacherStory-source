@@ -221,6 +221,13 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Documentary_IsSkill($iSkillId) Then
         Return Documentary_BuildCutscene($bFlipX)
     EndIf
+    ; « Exercice », son id unique (US #878). Il vise 'all_students' : sans eleve
+    ; cible $bFlipX vaut 0 et James reste face aux tables. La classe sursaute
+    ; pendant sa replique, puis se met a ecrire -- pour deux tours, l'ecriture etant
+    ; portee par l'etat et non par la mise en scene.
+    If Exercise_IsSkill($iSkillId) Then
+        Return Exercise_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -324,6 +331,9 @@ Func SkillCast_ArePostAnimationsDone()
     If BigCleanup_IsActive() Then Return False
     ; « Reflechis un peu ! » (US #862) : le hop, puis l'eleve qui ecrit.
     If Think_IsActive() Then Return False
+    ; « Exercice » (US #878) : la vague de hops seulement. L'ecriture qui suit dure
+    ; deux tours, elle n'est pas attendue -- James la laisse tourner et repart.
+    If Exercise_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -361,6 +371,10 @@ Func SkillCast_Reset()
     ; « Reflechis un peu ! » (US #862) : l'eleve ne doit rester ni en l'air, ni
     ; avec sa tete surprise, ni fige en pose d'ecriture.
     Think_Reset()
+    ; « Exercice » (US #878) : les eleves ne doivent pas rester en l'air. Seule la
+    ; vague de hops est soldee -- la pose d'ecriture suit l'etat, pas la mise en
+    ; scene, et doit survivre a la fin de la cinematique.
+    Exercise_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

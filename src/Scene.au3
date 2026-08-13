@@ -176,6 +176,15 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
         State_ProcessTeacherTiming("next_turn", $tContext)
         State_ProcessAllStudentsTiming("turn_start", $tContext)
         State_ProcessTeacherTiming("turn_start", $tContext)
+        ; La duree d'un etat est consommee ICI (US #878), une fois TOUS ses effets
+        ; du tour appliques -- et non dans la passe "turn_end", qui tombe avant
+        ; celle de "turn_start" et mangeait donc le dernier tick de tout etat a
+        ; effet de debut de tour : « Exercice » (2 tours annonces) ne retirait
+        ; qu'un point de vie, « Reflexion » et « Reconfort » (3 tours) qu'un tick
+        ; sur deux annonces. C'est le piege que la bombe contournait en se posant
+        ; SANS duree (cf. State_ResolveBombAdvance) ; elle reste soldee par son
+        ; chapelet, ce changement ne la touche pas.
+        Scene_DecrementStateDurations()
         Student_ProcessTurnActions()
         LateStudent_OnTurnAdvance(1)
         RaiseHand_OnTurnAdvance(1)
@@ -183,6 +192,16 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
         ; chose et qu'il est toujours disponible a sa place.
         ClassroomObject_OnTurnAdvance(1)
     Next
+EndFunc
+
+; Fin d'une avancee de tour (US #878) : les durees des etats de la classe puis
+; celles du prof. Un seul point d'appel, apres toutes les passes d'effets du tour
+; -- un etat vit donc bien le nombre de tours annonce par sa description.
+Func Scene_DecrementStateDurations()
+    For $i = 0 To UBound($g_aStudents) - 1
+        State_DecrementStudentDurations($i)
+    Next
+    State_DecrementTeacherDurations()
 EndFunc
 
 ; Deplacement furtif (issue #658) : tout eleve porteur du flag d'etat

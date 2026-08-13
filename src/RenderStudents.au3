@@ -1139,6 +1139,16 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
+    ; Reaction a « Exercice » (US #878) : meme echappatoire, hop vertical, toute la
+    ; classe -- les departs etant tires dans une meme fenetre, plusieurs tables sont
+    ; hors cache en meme temps. Ne concerne QUE le sursaut : l'ecriture qui suit est
+    ; une pose de composite comme une autre, elle reste dans le cache.
+    If Exercise_IsHoppingTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                Exercise_GetTableHopOffsetY($iTableIndex))
+        Return
+    EndIf
+
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)

@@ -623,6 +623,16 @@ Func Student_GetCurrentArmsIndex($iIndex)
         Return $STUDENT_ARMS_IDLE_STAND
     EndIf
 
+    ; Etat « Exercice » (US #878) : tant qu'il le porte, l'eleve ECRIT -- c'est sa
+    ; pose normale, pas une animation de mise en scene, et elle passe donc avant les
+    ; poses d'ennui. Les cas ou il n'ecrit pas (KO, endormi, debout, ou pose imposee
+    ; par une autre animation) sont deja sortis au-dessus ou traites par le drapeau
+    ; lui-meme, cuit une fois par frame (cf. Exercise_UpdateWriting).
+    Local $iExerciseArms = Exercise_GetStudentWriteArmsIndex($iIndex)
+    If $iExerciseArms >= 0 Then
+        Return $iExerciseArms
+    EndIf
+
     Local $iBoredom = Int($g_aStudents[$iIndex][$STUDENT_BOREDOM])
     If $iBoredom >= $STUDENT_BOREDOM_HOLD_HEAD_MIN Then
         Return $STUDENT_ARMS_HOLD_HEAD
@@ -847,7 +857,12 @@ Func Student_EnsureCompositeUpper($iIndex)
     ; animation de bras jouee frame par frame ($g_bStudentGlowRebuildSuspended,
     ; US #796) : la pose change alors toutes les ~100 ms et par eleve, ce qui
     ; ferait tomber 3 convolutions par frame dans la boucle de jeu.
-    If $bArmsChanged And Not $g_bStudentGlowRebuildSuspended Then
+    ; Pose d'ecriture de l'etat « Exercice » (US #878) : meme raison, mais la
+    ; suspension est PAR ELEVE et non globale -- elle tient deux tours entiers, le
+    ; temps que l'etat s'epuise, et les contours des autres eleves doivent continuer
+    ; a suivre leurs propres changements de pose. Le recuit revient de lui-meme a la
+    ; frame ou l'eleve quitte l'ecriture : la pose change alors une derniere fois.
+    If $bArmsChanged And Not $g_bStudentGlowRebuildSuspended And Not Exercise_IsStudentWriting($iIndex) Then
         Student_RebuildGlowBitmaps($iIndex)
     EndIf
 
