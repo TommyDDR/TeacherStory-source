@@ -682,12 +682,15 @@ Global Const $MOVE_TABLE_SKILL_ID = 63
 ; Skills « Enseigner » et « Pointe de sagesse » (US #785 et #798, cf.
 ; TeachAttackAnim.au3) : declares ici et non dans leur module, qui est inclus
 ; APRES SkillCast.au3 (lequel y fait reference pour aiguiller vers la
-; cinematique d'attaque dediee). Meme mise en scene pour les deux ; seule la
+; cinematique d'attaque dediee). Meme mise en scene pour les trois ; seule la
 ; resolution des cibles differe (table contigue contre eleve unique), elle est
-; deduite du target_type du skill.
+; deduite du target_type du skill. « Apprentissage avancé » (US #866) vise une
+; table comme « Enseigner » et rejoue la sequence a l'identique, a sa seule
+; teinte pres (cf. TeachAttack_GetFxColor).
 Global Const $TEACH_SKILL_ID = 0
 Global Const $WISDOM_SKILL_ID = 4
-Global $g_aTeachAttackSkillIds[2] = [$TEACH_SKILL_ID, $WISDOM_SKILL_ID]
+Global Const $ADVANCED_LEARNING_SKILL_ID = 37
+Global $g_aTeachAttackSkillIds[3] = [$TEACH_SKILL_ID, $WISDOM_SKILL_ID, $ADVANCED_LEARNING_SKILL_ID]
 
 ; Skills « Concentration ! » et « Hyper concentration » (US #796, cf.
 ; ConcentrationAnim.au3) : declares ici pour la meme raison que ci-dessus, leur

@@ -1,13 +1,17 @@
 #include-once
 
-; Mise en scene des attaques « Enseigner » (US #785) et « Pointe de sagesse »
-; (US #798), qui la partagent a l'identique. Premiere US de l'epic « animations
-; des attaques de James ».
+; Mise en scene des attaques « Enseigner » (US #785), « Pointe de sagesse »
+; (US #798) et « Apprentissage avancé » (US #866), qui la partagent a
+; l'identique. Premiere US de l'epic « animations des attaques de James ».
 ;
-; Les deux skills sont listes dans $g_aTeachAttackSkillIds. Ils ne different que
-; par leur portee -- « Enseigner » vise une table, « Pointe de sagesse » un seul
-; eleve -- et la file de reaction s'y adapte seule, en lisant le target_type du
-; skill joue (cf. TeachAttack_StartReaction).
+; Les trois skills sont listes dans $g_aTeachAttackSkillIds. Ils ne different que
+; par deux choses, toutes deux deduites du skill joue :
+;
+;   - leur portee -- « Enseigner » et « Apprentissage avancé » visent une table,
+;     « Pointe de sagesse » un seul eleve -- et la file de reaction s'y adapte
+;     seule, en lisant le target_type du skill (cf. TeachAttack_StartReaction) ;
+;   - leur teinte -- les deux premiers jouent les couleurs source des effets,
+;     « Apprentissage avancé » les passe au rouge (cf. TeachAttack_GetFxColor).
 ;
 ; Deux moities independantes :
 ;
@@ -72,6 +76,14 @@ Global Const $TEACH_ATTACK_TAP_TEXT_OFFSET_Y = -34
 ; premier eventail de traits sur un eleve. James tient sa pose pendant.
 Global Const $TEACH_ATTACK_PALM_TO_SLICES_MS = 250
 
+; Teinte des deux effets de la sequence, par skill. Le moteur de particules ne
+; prend pas d'ARGB libre mais un index de sa palette : $FX_COL_DOTSEXPL est son
+; entree ROUGE (0xFF0000 pile, la couleur source de dotsExplosion), la plus
+; proche du rouge demande pour « Apprentissage avancé ». $PAL_SOURCE laisse
+; « Enseigner » et « Pointe de sagesse » sur les couleurs source des emetteurs
+; (l'orange 0xFFAC00 de palmLight et de slices), les seules fideles au SWF.
+Global Const $ADVANCED_LEARNING_FX_COLOR = $FX_COL_DOTSEXPL
+
 ; Le coup part (lumiere a la main) et le coup porte (entailles sur un eleve) :
 ; un son par effet, joue avec lui.
 Global Const $TEACH_ATTACK_PALM_SFX = "assets/sounds/sfx/81__SFX_teacherAttack04.wav"
@@ -101,6 +113,10 @@ Global $g_fTeachReactPhaseMs = 0
 ; reaction.
 Global $g_aTeachReactStudents[0]
 Global $g_iTeachReactCursor = -1
+; Teinte des eventails de traits, resolue une fois a l'armement de la file : la
+; reaction court sur plusieurs secondes et ne doit pas dependre de l'etat du
+; pipeline de cast au moment ou chaque eleve joue son tour.
+Global $g_iTeachReactFxColor = $PAL_SOURCE
 
 ;--- Cinematique de James ---------------------------------------------------
 
@@ -111,6 +127,14 @@ Func TeachAttack_IsSkill($iSkillId)
         If Int($g_aTeachAttackSkillIds[$i]) = Int($iSkillId) Then Return True
     Next
     Return False
+EndFunc
+
+; Teinte a imposer aux effets de la sequence pour ce skill : le rouge de la
+; palette pour « Apprentissage avancé », $PAL_SOURCE (chaque effet garde SA
+; couleur) pour les deux autres.
+Func TeachAttack_GetFxColor($iSkillId)
+    If Int($iSkillId) = $ADVANCED_LEARNING_SKILL_ID Then Return $ADVANCED_LEARNING_FX_COLOR
+    Return $PAL_SOURCE
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -167,7 +191,7 @@ Func TeachAttack_PlayPalmLight()
         $iHeadX -= (2 * $CFG_PALMLIGHT_OFFSET_X)
     EndIf
 
-    Gfx_PlayAtWorld($TCS_GFX_PALM_LIGHT, $iHeadX, $iHeadY)
+    Gfx_PlayAtWorld($TCS_GFX_PALM_LIGHT, $iHeadX, $iHeadY, 0, TeachAttack_GetFxColor($g_iSkillCastSkillId))
     Sound_PlaySfx($TEACH_ATTACK_PALM_SFX)
 EndFunc
 
@@ -212,6 +236,7 @@ Func TeachAttack_StartReaction($iSkillId, $iTargetStudent)
 
     $g_aTeachReactStudents = $aStudents
     $g_iTeachReactCursor = -1
+    $g_iTeachReactFxColor = TeachAttack_GetFxColor($iSkillId)
     TeachAttack_BeginNextStudent()
 EndFunc
 
@@ -275,7 +300,7 @@ Func TeachAttack_BeginNextStudent()
     $g_iTeachReactCursor = $iNext
     Local $iStudent = Int($g_aTeachReactStudents[$iNext])
     Student_SetExpression($iStudent, $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, -1)
-    Gfx_PlayAtStudent($TCS_GFX_SLICES, $iStudent)
+    Gfx_PlayAtStudent($TCS_GFX_SLICES, $iStudent, 0, 0, 0, $g_iTeachReactFxColor)
     Sound_PlaySfx($TEACH_ATTACK_SLICES_SFX)
     $g_iTeachReactPhase = $TEACH_REACT_PHASE_HOP
     $g_fTeachReactPhaseMs = 0
@@ -303,6 +328,7 @@ Func TeachAttack_ResetReaction()
 
     ReDim $g_aTeachReactStudents[0]
     $g_iTeachReactCursor = -1
+    $g_iTeachReactFxColor = $PAL_SOURCE
     $g_iTeachReactPhase = $TEACH_REACT_PHASE_IDLE
     $g_fTeachReactPhaseMs = 0
 EndFunc
