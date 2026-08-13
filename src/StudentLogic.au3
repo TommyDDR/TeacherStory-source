@@ -134,6 +134,8 @@ Func Student_ResetForNewCourse()
     ; Idem pour la vague de hops d'« Exercice » (US #878) -- et pour ses poses
     ; d'ecriture, qui tombent avec les etats de l'ancienne classe.
     Exercise_ResetForNewCourse()
+    ; Idem pour la reaction d'« Explication apaisante » (US #883).
+    Soothing_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

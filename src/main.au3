@@ -276,8 +276,9 @@ Global Const $STUDENT_BOREDOM_CROSSED_ARMS_MIN = 1
 Global Const $STUDENT_BOREDOM_HOLD_HEAD_MIN = 4
 ; Anim 3 (DRINK_GLASS) etendue de 4 a 7 frames (issue #593 : la 6e frame = gorgee).
 ; Anim 39 (BUY_COFFE) = 4 frames.
+; Anim 17 (TALK) etendue de 4 a 5 frames (US #883).
 Global $g_aJamesFrameCounts = [ 4, 2, 1, 7, 2, 5, 6, 2, 1, 2, _
-                                3, 3, 3, 4, 6, 3, 8, 4, 5, 6, _
+                                3, 3, 3, 4, 6, 3, 8, 5, 5, 6, _
                                 6, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
                                 1, 3, 3, 1, 2, 2, 5, 6, 10, 4]
 ; Noyau de glow generique (Render_GetGlowKernel) : glow de survol des objets et
@@ -776,6 +777,11 @@ Global $g_aDocumentarySkillIds[1] = [34]
 ; qui vise toute la classe (target_type 'all_students') et pose l'etat
 ; $STUDENT_ETAT_ID_EXERCISE sur chaque eleve.
 Global $g_aExerciseSkillIds[1] = [23]
+
+; Skill « Explication apaisante » (US #883, cf. SoothingAnim.au3) : declare ici
+; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
+; Un seul id, a cible unique (target_type 'student').
+Global $g_aSoothingSkillIds[1] = [41]
 
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
@@ -2138,6 +2144,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CounterAttackAnim.au3"
 #include "DocumentaryAnim.au3"
 #include "ExerciseAnim.au3"
+#include "SoothingAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5371,6 +5378,7 @@ Func Game_Update()
         HelpingHand_Update()
         BigCleanup_Update()
         Think_Update()
+        Soothing_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

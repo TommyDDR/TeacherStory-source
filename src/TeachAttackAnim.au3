@@ -53,7 +53,8 @@
 ; table $g_aSkillCastAnims.
 Global Const $TEACH_ATTACK_FRAME_MS = 90
 
-; Bla-bla : sous-plage bouclee de $JAMES_ANIM_TALK (4 frames au total) et
+; Bla-bla : sous-plage bouclee de $JAMES_ANIM_TALK (5 frames au total depuis
+; l'US #883, la plage 2-3 reste inchangee) et
 ; nombre de passages.
 Global Const $TEACH_ATTACK_TALK_FRAME_FIRST = 2
 Global Const $TEACH_ATTACK_TALK_FRAME_LAST = 3

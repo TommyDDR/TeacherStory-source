@@ -228,6 +228,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Exercise_IsSkill($iSkillId) Then
         Return Exercise_BuildCutscene($bFlipX)
     EndIf
+    ; « Explication apaisante », son id unique (US #883). Tout part sur la meme
+    ; frame et en asynchrone -- rafale de repliques, bla-bla laisse en boucle et
+    ; anneau psy --, puis l'eleve reagit un battement plus tard.
+    If Soothing_IsSkill($iSkillId) Then
+        Return Soothing_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -334,6 +340,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Exercice » (US #878) : la vague de hops seulement. L'ecriture qui suit dure
     ; deux tours, elle n'est pas attendue -- James la laisse tourner et repart.
     If Exercise_IsActive() Then Return False
+    ; « Explication apaisante » (US #883) : le hop de l'eleve, puis sa tete
+    ; surprise -- tenue le temps des etincelles.
+    If Soothing_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -375,6 +384,9 @@ Func SkillCast_Reset()
     ; vague de hops est soldee -- la pose d'ecriture suit l'etat, pas la mise en
     ; scene, et doit survivre a la fin de la cinematique.
     Exercise_Reset()
+    ; « Explication apaisante » (US #883) : l'eleve ne doit rester ni en l'air, ni
+    ; avec sa tete surprise.
+    Soothing_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1
