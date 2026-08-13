@@ -12,6 +12,9 @@
 ; skill n'inflige rien : la rangee devient « attentive » des l'application de
 ; l'effet, sans Fx a attendre.
 ;
+; « Bombe académique » (US #868, AcademicBombAnim.au3) reprend ces steps a une
+; attente pres, pour laisser lire l'etat « Bombe 3 » avant le retour au tableau.
+;
 ; Ce module n'a donc ni etat, ni horloge, ni reaction d'eleve : pas de
 ; WakeUp_Reset a appeler dans SkillCast_Reset, ni de condition a ajouter dans
 ; SkillCast_ArePostAnimationsDone. Il ne porte que ses steps, pour que le

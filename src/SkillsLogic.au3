@@ -32,9 +32,12 @@ Global $g_iSkillsLastTeacherDamageAmount = 0
 Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
 ; Natures d'entree de la file sequencee ($g_aPendingSequencedAttacks, colonne 4).
 ; Une ligne d'effet est rejouee telle quelle sur l'eleve differe ; un etat, lui,
-; est deja resolu a l'enfilage et n'est plus que pose (#854).
+; est deja resolu a l'enfilage et n'est plus que pose (#854) ; un cran de bombe
+; n'a pas de charge utile du tout et relit l'etat de l'eleve a la resolution
+; (#868).
 Global Const $SEQUENCED_KIND_EFFECT_ROW = 0
 Global Const $SEQUENCED_KIND_ADD_STATE = 1
+Global Const $SEQUENCED_KIND_BOMB_ADVANCE = 2
 Global $g_sSkillsVisibilityCacheKey = ""
 ; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
 ; debloques)) a chaque appel. Le hit-test du HUD et le rendu appellent
@@ -2489,6 +2492,15 @@ Func Skills_EnqueueSequencedState($iStateId, $iStudent, $iCadenceMs = $BAND_EFFE
     Skills_EnqueueSequencedEntry($SEQUENCED_KIND_ADD_STATE, $iStateId, $iStudent, 0, $iCadenceMs)
 EndFunc
 
+; Enfile un CRAN DE BOMBE (#868) : a la resolution, l'eleve perdra l'etat de bombe
+; qu'il porte alors au profit du suivant. Meme file, pour que le changement d'etat
+; tombe APRES la perte de point de vie qui l'a declenche, et non dans la meme
+; frame. L'entree ne porte donc pas de charge utile : tout est dans
+; State_ResolveBombAdvance, qui relit l'etat courant de l'eleve.
+Func Skills_EnqueueSequencedBombAdvance($iStudent, $iCadenceMs)
+    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_BOMB_ADVANCE, 0, $iStudent, 0, $iCadenceMs)
+EndFunc
+
 Func Skills_EnqueueSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, $iCadenceMs)
     Local $iBase = UBound($g_aPendingSequencedAttacks)
     ReDim $g_aPendingSequencedAttacks[$iBase + 1][5]
@@ -2502,6 +2514,13 @@ EndFunc
 ; Resout une entree de la file, quelle que soit sa nature. Le bonus Twinoide
 ; n'encadre que les lignes d'effet : un etat pose ne fait aucun degat.
 Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus)
+    ; Cran de bombe : sans charge utile, l'etat a descendre est celui que porte
+    ; l'eleve au moment ou l'entree tombe.
+    If $iKind = $SEQUENCED_KIND_BOMB_ADVANCE Then
+        State_ResolveBombAdvance($iStudent)
+        Return
+    EndIf
+
     If $iKind = $SEQUENCED_KIND_ADD_STATE Then
         ; Un eleve peut avoir ete battu entre l'enfilage et son tour : l'etat ne
         ; tombe alors pas, l'entree est simplement perdue.

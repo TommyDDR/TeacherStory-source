@@ -344,6 +344,21 @@ Func State_GetDefaultDuration($iEtatId)
 EndFunc
 
 Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOverride = -2, $iStacks = 1, $sFlags = "")
+    ; Les trois etats de la bombe (US #868) ne cohabitent jamais : poser l'un
+    ; retire les deux autres, que ce soit le chapelet qui descende d'un cran
+    ; (State_AdvanceBombChain) ou une bombe relancee sur un eleve deja mine, qui
+    ; repart alors de « Bombe 3 » au lieu de lui couter 2 points de vie par tour.
+    ;
+    ; Et ils sont poses SANS DUREE : le compte a rebours de la bombe est le
+    ; chapelet lui-meme (trois ticks, un par etat), pas le decompte de fin de
+    ; tour, qui tombe avant le tick du meme tour et couperait le dernier
+    ; (cf. State_AdvanceBombChain). Vaut aussi pour la pose initiale, qui vient
+    ; du pipeline de skills et prendrait sinon la duree par defaut de l'etat.
+    If State_IsBombEtat($iEtatId) Then
+        State_ClearOtherBombStates($iStudentId, $iEtatId)
+        $iDurationOverride = $STATE_DURATION_INFINITE
+    EndIf
+
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID] = $iEtatId Then
             $g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS] += $iStacks
@@ -1008,12 +1023,39 @@ Func State_ProcessEntityTiming(ByRef $tEntity, $sTiming, ByRef $tContext)
         Return
     EndIf
 
+    Local $iStudentId = $tEntity[$STATE_ENTITY_ID]
+
+    ; Instantane des etats a jouer, pris AVANT la passe (US #868). Un effet peut
+    ; retirer des etats en cours de route : la bombe qui descend d'un cran
+    ; (State_AdvanceBombChain), et surtout un eleve que le tick abat, dont TOUS
+    ; les etats tombent d'un coup (State_RemoveAllStudentStates, appele par
+    ; Student_HandleDefeat). Le tableau se raccourcit alors sous l'indice courant
+    ; et un balayage par indice en sort. On note donc les etats une fois, puis on
+    ; saute ceux qui ont disparu depuis.
+    ;
+    ; Un etat POSE pendant la passe n'est pas dans l'instantane : il ne joue pas
+    ; le meme tour, ce qu'attendent le chapelet de la bombe comme les etats poses
+    ; en fin de duree (« Coin » et « Reflechis un peu ! »).
+    ;
+    ; L'instantane est construit a l'envers puis relu a l'endroit : les etats
+    ; gardent l'ordre de passage d'avant.
+    Local $aEtatIds[0]
     For $i = UBound($g_aStudentActiveStates) - 1 To 0 Step -1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $tEntity[$STATE_ENTITY_ID] Then
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
             ContinueLoop
         EndIf
 
-        Local $iEtatId = $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]
+        ReDim $aEtatIds[UBound($aEtatIds) + 1]
+        $aEtatIds[UBound($aEtatIds) - 1] = $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]
+    Next
+
+    For $i = 0 To UBound($aEtatIds) - 1
+        Local $iEtatId = $aEtatIds[$i]
+        ; Retire entre-temps par l'effet d'un autre etat de la meme passe.
+        If State_FindActiveStateIndex($iStudentId, $iEtatId) < 0 Then
+            ContinueLoop
+        EndIf
+
         Local $sLogicMode = State_GetDefinitionLogicMode($iEtatId)
         If $sLogicMode = $STATE_LOGIC_SCRIPTED Then
             State_ApplyScriptedState($tEntity, $iEtatId, State_GetDefinitionLogicKey($iEtatId), $sTiming, $tContext)

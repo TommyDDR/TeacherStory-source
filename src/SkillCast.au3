@@ -203,6 +203,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If VitalTransfer_IsSkill($iSkillId) Then
         Return VitalTransfer_BuildCutscene($bFlipX)
     EndIf
+    ; « Bombe académique », son id unique (US #868). Comme « Debout là-dedans ! »,
+    ; aucun geste d'attaque : James amorce la bombe et tient sa place le temps que
+    ; l'etat « Bombe 3 » se lise.
+    If AcademicBomb_IsSkill($iSkillId) Then
+        Return AcademicBomb_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
