@@ -3266,8 +3266,15 @@ Func Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
 
     ; Entonnoir commun de tous les skills joues (simple, paire, paire-table,
     ; SkillCast, exclusion) : un eleve qui levait la main perd sa demande, le
-    ; prof ayant fait autre chose (US #751).
-    RaiseHand_CancelPendingRequest()
+    ; prof ayant fait autre chose (US #751). Uniquement pour un skill qui
+    ; CONSOMME un tour (issue #872) : un skill gratuit (« Plus de choix »,
+    ; changement de place, chouchou...) ne repond pas a la demande mais ne lui
+    ; coupe pas la parole non plus, le prof pouvant encore agir dans le meme
+    ; tour. Meme condition que la consommation de tour plus bas, pour que les
+    ; deux ne divergent pas.
+    If SkillsModel_ShouldEndTurn($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
+        RaiseHand_CancelPendingRequest()
+    EndIf
 
     If Skills_DebugCanUseRandomHandSkill($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID]) Then
         Hud_ClearSelection()
