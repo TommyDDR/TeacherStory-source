@@ -1619,7 +1619,8 @@ Func School_BuildCourseEndCutscene($iCause)
     Local $iJamesOutsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
 
     ; Deroule (synchronicite de l'US #638) : sonnerie + voile poses
-    ; instantanement, fondu du voile en 2 s ASYNC (l'attente de 500 ms court en
+    ; instantanement, malus de la classe dissipes par la cloche (issue #889),
+    ; fondu du voile en 2 s ASYNC (l'attente de 500 ms court en
     ; parallele), Driiiing au-dessus de la porte (async), splash TimeOut/Win
     ; (async), James devant son bureau annonce la sortie (async : la porte
     ; s'ouvre pendant qu'il parle), les eleves courent dehors (sync : foule +
@@ -1627,11 +1628,12 @@ Func School_BuildCourseEndCutscene($iCause)
     ; James part vers la porte en parlant), sortie par la porte (fondu +
     ; teleportation couloir, porte refermee) puis descente du couloir le long
     ; de la salle (ligne de CorridorProf).
-    Local $aSteps[28][$TCS_COLS] = [ _
+    Local $aSteps[29][$TCS_COLS] = [ _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/42__SFX_ring.wav", 0, 0, 0], _
             [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $COURSE_END_VEIL_ALPHA_PCT, $iVeilColor, 0, 0], _
             [$TCS_CALL, "School_CourseEndSpawnRingText", 0, 0, 0, 0], _
+            [$TCS_CALL, "School_CourseEndClearStudentStates", 0, 0, 0, 0], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
             [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, 0, $iVeilColor, $COURSE_END_VEIL_FADE_MS, 1], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
@@ -1669,6 +1671,18 @@ Func School_CourseEndSpawnRingText($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 
     Teacher_SpawnFloatingTextAt(Render_WorldToScreenX($iDoorWorldX), Render_WorldToScreenY($iDoorWorldY), _
             L10n_Get("RingSound"), $COURSE_END_RING_TEXT_COLOR, $COURSE_END_RING_OUTLINE_COLOR, _
             $COURSE_END_RING_RISE_PX, 0, $COURSE_END_RING_LIFE_MS, 0)
+EndFunc
+
+; Wrapper TCS_CALL : la cloche dissipe les malus de toute la classe (KO,
+; Endormi et tout autre etat de type <= 0, issue #889) — les eleves retrouvent
+; leur visage normal avant le splash de fin. Aucune invalidation explicite :
+; Student_InvalidateStatusVisuals (appele par le retrait d'etat) perime les
+; icones d'etat, et Student_EnsureCompositeLower/Upper voient le changement
+; d'yeux / bouche / pose de bras des la frame suivante.
+Func School_CourseEndClearStudentStates($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    For $i = 0 To UBound($g_aStudents) - 1
+        Student_ClearNegativeAndCriticalEffects($i)
+    Next
 EndFunc
 
 ; Wrapper TCS_CALL : coupe le tremblement d'ecran arme pour la sortie des
