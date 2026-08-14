@@ -1626,9 +1626,9 @@ Func Scene_HandleClassDecorClick($iMouseX, $iMouseY)
 EndFunc
 
 ; Changement de tour differe (issue #810) : tant que l'action de James n'est pas
-; entierement resolue (file d'attaques sequencees, icones de perte, notes
-; flottantes, gain d'XP), on ne change pas de tour et on ne verifie pas la fin de
-; cours. Le dernier eleve peut tomber plusieurs centaines de ms apres le clic :
+; entierement resolue (mise en scene encore en cours depuis #920, file d'attaques
+; sequencees, icones de perte, notes flottantes, gain d'XP), on ne change pas de
+; tour et on ne verifie pas la fin de cours. Le dernier eleve peut tomber plusieurs centaines de ms apres le clic :
 ; verifier tout de suite le voyait encore debout, le tour avancait, ses effets
 ; (etats, DoT, eleve en retard) et la riposte des eleves etaient joues, et la
 ; victoire n'etait detectee qu'au changement de tour suivant.

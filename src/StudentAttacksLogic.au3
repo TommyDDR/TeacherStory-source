@@ -393,9 +393,24 @@ Func StudentAttacks_IsTurnPending()
     Return StudentAttacks_HasPendingAnimations()
 EndFunc
 
-; Une attaque ne peut se déclencher que lorsque les animations de perte de HP/ennui
-; des élèves attaqués (déclenchées par l'action du prof) sont terminées.
+; Une attaque ne peut se déclencher que lorsque l'action du prof est ENTIEREMENT
+; jouée : sa mise en scène finie (James revenu à sa place) et les animations de
+; perte de HP/ennui des élèves attaqués retombées. Ce verrou retient aussi le
+; changement de tour différé (Scene_UpdatePendingTurnAdvance) et le tirage de la
+; main du tour suivant.
 Func StudentAttacks_HasPendingAnimations()
+    ; REGLE GENERALE (issue #920) : les eleves ne ripostent qu'une fois JAMES
+    ; REVENU A SA PLACE. Sa mise en scene de lancer de skill ne se solde
+    ; (SkillCast_OnEnd) qu'au retour au tableau : tant qu'elle tourne, la phase
+    ; attend, quel que soit le skill. Sans cette garde la riposte partait pendant
+    ; le trajet retour -- flagrant sur les mises en scene ou James descend dans la
+    ; classe (« Un peu de sérieux ! » #916, « Pichenette éducative » #918), ou ce
+    ; retour dure plusieurs secondes.
+    ; La cinematique est testee EN PLUS du drapeau : celui-ci peut survivre a une
+    ; cinematique ecrasee par une autre, dont le callback de fin n'a jamais tourne
+    ; (cas solde paresseusement par SkillCast_TryStart). Sans ce garde-fou, un
+    ; drapeau reste leve figerait tout le tour, pas seulement le prochain lancer.
+    If SkillCast_IsActive() And TeacherCutscene_IsActive() Then Return True
     If UBound($g_aStudentLossIcons) > 0 Then Return True
     If UBound($g_aStudentBoredomShiftIcons) > 0 Then Return True
     If UBound($g_aStudentPendingDefeatBoredomClears) > 0 Then Return True
@@ -406,10 +421,10 @@ Func StudentAttacks_HasPendingAnimations()
     ; n'a pas fini de "jouer" son action tant que ces animations tournent.
     If UBound($g_aStudentGradeFloats) > 0 Then Return True
     If UBound($g_aXpGainVfxEvents) > 0 Then Return True
-    ; « Au tableau ! » (US #912) : l'eleve appele regagne sa chaise a pied. Les
-    ; eleves ne ripostent qu'une fois qu'il est rassis -- sinon la riposte part
-    ; pendant qu'il traverse encore la classe. Seul cas ou une mise en scene
-    ; retient la phase : ailleurs, l'eleve vise n'a jamais quitte sa place.
+    ; « Au tableau ! » (US #912) : l'eleve appele regagne sa chaise a pied, et ce
+    ; retour-la survit a la cinematique de James (garde ci-dessus). Les eleves ne
+    ; ripostent qu'une fois qu'il est rassis -- sinon la riposte part pendant
+    ; qu'il traverse encore la classe.
     If ToTheBoard_IsReturnPending() Then Return True
     Return False
 EndFunc
