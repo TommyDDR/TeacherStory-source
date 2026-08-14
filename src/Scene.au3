@@ -1755,10 +1755,19 @@ Func Scene_CheckEndOfCourseAfterDefeat()
     EndIf
 EndFunc
 
+; SFX joue quand un eleve fait perdre du self-control a James (issue #896) :
+; l'un des deux au hasard, pour eviter la repetition sur des degats frequents.
+Global Const $TEACHER_HIT_SFX_1 = "assets/sounds/sfx/64__SFX_teacherHit01.wav"
+Global Const $TEACHER_HIT_SFX_2 = "assets/sounds/sfx/22__SFX_teacherHit02.wav"
+
 ; $bStudentAttack : degats infliges par une attaque d'eleve (seule source que
 ; Eddy peut bloquer, cf. sa description « resister aux degats des eleves » ;
 ; les couts de skills / degats indirects ne sont plus interceptes, issue #615).
-Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False)
+; $bStudentSource : degats dont un eleve est a l'origine, attaque directe comme
+; tick d'un etat negatif porte par James (issue #896). Plus large que
+; $bStudentAttack, qui ne couvre que ce qu'Eddy peut bloquer : seul le SFX de
+; coup en depend, pas les regles de degats.
+Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, $bStudentSource = False)
     $iDelta = Int($iDelta)
     If $iDelta < 0 And $bStudentAttack And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
@@ -1805,6 +1814,11 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False)
     ; normal ; on coupe alors le SFX de soin par defaut.
     If $iAppliedDelta > 0 And Not $bSilentHeal Then
         Sound_PlaySfx("assets/sounds/sfx/69__SFX_heal01.wav")
+    ElseIf $iAppliedDelta < 0 And $bStudentSource Then
+        ; Base sur le delta reellement applique : pas de son quand les degats
+        ; sont annules en amont (Eddy, assistant etranger) ni quand le
+        ; self-control est deja a zero.
+        Sound_PlaySfx(Random(0, 1, 1) = 0 ? $TEACHER_HIT_SFX_1 : $TEACHER_HIT_SFX_2)
     EndIf
 
     ; Self-control bas (issue #820) : a chaque franchissement du seuil vers le
