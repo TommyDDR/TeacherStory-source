@@ -60,11 +60,12 @@ Global $g_bChezSoiDebugMode = False
 ; Hit-rects des onglets (x, y, w, h), recalcules a chaque rendu.
 Global $g_aChezSoiTabRects[2][4]
 ; Hit-rects des icones de la grille de competences, reconstruits a chaque rendu.
-; Servent au survol (popup nom + description des competences debloquees, issue
-; #387) et, en mode debug, au clic de toggle obtenu/vu.
-; Colonnes : x, y, w, h, type ($SKILL_CHOICE_TYPE_*), id, owned (debloquee ?).
+; Servent au survol (popup nom + description, issue #387) et, en mode debug, au
+; clic de toggle obtenu/vu.
+; Colonnes : x, y, w, h, type ($SKILL_CHOICE_TYPE_*), id, survolable
+; (debloquee ou deja vue, US #910).
 Global $g_aChezSoiSkillRects[0][7]
-; Index dans $g_aChezSoiSkillRects de la competence debloquee survolee, ou -1.
+; Index dans $g_aChezSoiSkillRects de la competence survolee, ou -1.
 Global $g_iChezSoiHoveredSkill = -1
 ; Hit-rects des objets de collection affiches (US #783), reconstruits a chaque
 ; rendu comme ceux de la grille. Colonnes : x, y, w, h, id d'objet.
@@ -645,10 +646,10 @@ Func ChezSoi_DrawXpPopup($hGraphics)
     RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
 EndFunc
 
-; Met a jour la competence debloquee survolee (popup nom + description, issue
-; #387). On ne reagit qu'a l'onglet Competences et qu'aux icones marquees owned
-; (les hit-rects sont en coords ecran apres ChezSoi_Render). A appeler depuis le
-; handler souris, comme ChezSoi_UpdateXpHover.
+; Met a jour la competence survolee (popup nom + description, issue #387). On ne
+; reagit qu'a l'onglet Competences et qu'aux icones marquees survolables, soit
+; debloquees ou deja vues (US #910). Les hit-rects sont en coords ecran apres
+; ChezSoi_Render. A appeler depuis le handler souris, comme ChezSoi_UpdateXpHover.
 Func ChezSoi_UpdateSkillHover($iMouseX, $iMouseY)
     $g_iChezSoiHoveredSkill = -1
     If Not ChezSoi_IsActive() Or $g_iChezSoiTab <> $CHEZ_SOI_TAB_COMPETENCES Then
@@ -692,9 +693,10 @@ Func ChezSoi_GetSkillNameDesc($sType, $iSkillId, ByRef $sName, ByRef $sDesc)
     EndIf
 EndFunc
 
-; Popup au survol d'une competence debloquee : nom en dore + description en blanc,
-; au format markup couleur (meme rendu que la popup XP). Dessinee hors cache plein
-; ecran (re-blittee chaque frame) : le survol se rafraichit sans invalider la cle.
+; Popup au survol d'une competence debloquee ou deja vue (US #910) : nom en dore +
+; description en blanc, au format markup couleur (meme rendu que la popup XP).
+; Contenu identique dans les deux cas. Dessinee hors cache plein ecran (re-blittee
+; chaque frame) : le survol se rafraichit sans invalider la cle.
 Func ChezSoi_DrawSkillPopup($hGraphics)
     If Not ChezSoi_IsActive() Then
         Return
@@ -1154,15 +1156,15 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
     EndIf
 
     ; On (re)constitue les hit-rects des icones a chaque rendu : ils pilotent le
-    ; survol (popup nom + description des competences debloquees, issue #387) et,
-    ; en mode debug, le clic de toggle obtenu/vu.
+    ; survol (popup nom + description des competences debloquees ou deja vues,
+    ; issue #387 et US #910) et, en mode debug, le clic de toggle obtenu/vu.
     Local $bDebug = $g_bChezSoiDebugMode
     ReDim $g_aChezSoiSkillRects[$iTotal][7]
 
     For $i = 0 To $iTotal - 1
         Local $iIconX = $iX + (Mod($i, $iCols) * $iStep)
         Local $iIconY = $iY + (Int($i / $iCols) * $iStep)
-        Local $sSkillType, $iSkillIdRect, $bOwned
+        Local $sSkillType, $iSkillIdRect, $bOwned, $bSeen
         If $i < $iActiveCount Then
             Local $iSkillId = Int($g_aSkillChoiceGridActives[$i])
             Local $iAsset = -1
@@ -1171,13 +1173,18 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
                 $iAsset = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID])
             EndIf
             $bOwned = Skills_IsUnlocked($iSkillId)
-            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_ACTIVE, $iSkillId, $iAsset, $bOwned, $iIconX, $iIconY, $bDebug)
+            ; Etat « deja vue » calcule ici (une seule fois) : il sert au rendu de
+            ; l'icone et a l'eligibilite au survol. Le passer en $bForceSeen donne
+            ; le meme rendu qu'avant sans second appel au predicat.
+            $bSeen = $bDebug Or SkillChoice_HasSkillBeenSeen($SKILL_CHOICE_TYPE_ACTIVE, $iSkillId)
+            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_ACTIVE, $iSkillId, $iAsset, $bOwned, $iIconX, $iIconY, $bSeen)
             $sSkillType = $SKILL_CHOICE_TYPE_ACTIVE
             $iSkillIdRect = $iSkillId
         Else
             Local $iPassiveId = Int($g_aPassiveSkillDefs[$i - $iActiveCount][$PASSIVE_DEF_ID])
             $bOwned = SkillChoice_IsPassiveSkillOwned($iPassiveId)
-            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, $bOwned, $iIconX, $iIconY, $bDebug)
+            $bSeen = $bDebug Or SkillChoice_HasSkillBeenSeen($SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId)
+            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, $bOwned, $iIconX, $iIconY, $bSeen)
             $sSkillType = $SKILL_CHOICE_TYPE_PASSIVE
             $iSkillIdRect = $iPassiveId
         EndIf
@@ -1187,7 +1194,7 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
         $g_aChezSoiSkillRects[$i][3] = $SKILL_CHOICE_GRID_ICON_SIZE
         $g_aChezSoiSkillRects[$i][4] = $sSkillType
         $g_aChezSoiSkillRects[$i][5] = $iSkillIdRect
-        $g_aChezSoiSkillRects[$i][6] = ($bOwned ? 1 : 0)
+        $g_aChezSoiSkillRects[$i][6] = (($bOwned Or $bSeen) ? 1 : 0)
     Next
 
     Local $iRows = Int(($iTotal + $iCols - 1) / $iCols)
