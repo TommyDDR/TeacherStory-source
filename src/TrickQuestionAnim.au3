@@ -106,9 +106,11 @@ Global Const $TRICK_QUESTION_HOP_MS = 220
 ; Le tremblement : amplitude en px monde, nombre d'allers-retours gauche-droite et
 ; duree totale. Sinus COMPLET par cycle -- l'eleve part a droite, passe a gauche
 ; et revient exactement a sa place a chaque tour, et a la fin de la phase.
-Global Const $TRICK_QUESTION_SHAKE_PX = 2
+; C'est un frisson, pas une secousse : amplitude d'un seul pixel monde et cycles
+; courts (90 ms l'aller-retour). Le nombre de cycles, lui, est celui de l'US.
+Global Const $TRICK_QUESTION_SHAKE_PX = 1
 Global Const $TRICK_QUESTION_SHAKE_CYCLES = 4
-Global Const $TRICK_QUESTION_SHAKE_MS = 640
+Global Const $TRICK_QUESTION_SHAKE_MS = 360
 
 ; Gerbe de points de l'illumination : le jaune pur demande par l'US, qui est
 ; justement l'entree $FX_COL_RAINDOTS de la palette. Le moteur de particules ne
