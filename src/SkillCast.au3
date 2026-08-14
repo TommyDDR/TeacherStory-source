@@ -263,6 +263,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If PetSelect_IsSkill($iSkillId) Then
         Return PetSelect_BuildCutscene($bFlipX)
     EndIf
+    ; « Sacrifice » (US #908). Deux charges enchainees, la seconde James decolle du
+    ; sol, puis il se vide sur l'eleve : aucune reaction du cote de la cible, rien
+    ; qu'un offset de rendu sur James.
+    If Sacrifice_IsSkill($iSkillId) Then
+        Return Sacrifice_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -453,6 +459,8 @@ Func SkillCast_Reset()
     ; avec son sourire fige. Soldee ainsi, la sequence n'ouvre PAS l'overlay de
     ; deblocage -- il n'a de sens qu'au bout de la mise en scene complete.
     PetSelect_Reset()
+    ; « Sacrifice » (US #908) : James ne doit pas rester decolle du sol.
+    Sacrifice_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

@@ -827,6 +827,11 @@ Global $g_aHypnosisSkillIds[1] = [40]
 ; Un seul id, a cible unique (target_type 'student').
 Global $g_aTrickQuestionSkillIds[1] = [46]
 
+; Skill « Sacrifice » (US #908, cf. SacrificeAnim.au3) : declare ici pour la meme
+; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
+; a cible unique (target_type 'student').
+Global $g_aSacrificeSkillIds[1] = [28]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -858,6 +863,7 @@ Global $SCHOOL_PATH_NODE_BONJOUR = 0
 Global $SCHOOL_PATH_NODE_FOREIN_ASSISTANT = 0
 Global $SCHOOL_PATH_NODE_STUDENT_LATE = 0
 Global $SCHOOL_PATH_NODE_FRONT_TABLES = 0
+Global $SCHOOL_PATH_NODE_WAIT_STUDENT = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
@@ -2212,6 +2218,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HypnosisAnim.au3"
 #include "TrickQuestionAnim.au3"
 #include "PetSelectAnim.au3"
+#include "SacrificeAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du

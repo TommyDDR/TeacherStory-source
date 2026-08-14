@@ -497,6 +497,15 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iDstX += Render_ScaledOffset($iRecallDx)
         $iDstY += Render_ScaledOffset($iRecallDy)
     EndIf
+    ; Attaque « Sacrifice » (US #908) : decollage pendant la seconde charge, meme
+    ; nature que le decollage ci-dessus -- un decalage de rendu, la position monde
+    ; de James ne bouge pas.
+    Local $iSacrificeDx = 0
+    Local $iSacrificeDy = 0
+    If Sacrifice_GetRenderOffset($iSacrificeDx, $iSacrificeDy) Then
+        $iDstX += Render_ScaledOffset($iSacrificeDx)
+        $iDstY += Render_ScaledOffset($iSacrificeDy)
+    EndIf
     ; Sursaut sous les degats d'un eleve (issue #898) : meme nature que les deux
     ; reculs ci-dessus, un decalage de rendu et rien d'autre.
     Local $iHitDx = 0
