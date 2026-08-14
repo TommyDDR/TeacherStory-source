@@ -16,6 +16,12 @@
 ;
 ;  Son : la boucle de brassage tourne tant qu'au moins une roue tourne, un son
 ;  d'arret est joue a chaque roue qui s'immobilise.
+;
+;  Le module gere AUSSI une roue unique sur un slot d'action de la rangee basse
+;  (US #906) : la designation d'un chouchou remplace l'icone "choisir un
+;  chouchou" par l'action speciale de l'eleve, et cette bascule se joue avec la
+;  meme mise en scene. Meme sequence, memes timings, memes sons ; animation
+;  independante de celle de la main (elles peuvent se chevaucher).
 ; ============================================================================
 
 ; Phase commune ou toutes les roues tournent, avant le premier arret.
@@ -39,12 +45,45 @@ Global $g_iSkillRouletteReelCount = 0      ; nombre de roues animees
 Global $g_iSkillRouletteStoppedReels = 0   ; nb de roues ayant deja joue leur SFX d'arret
 Global $g_bSkillRouletteLoopPlaying = False
 
+; Roue unique sur un slot d'action de la rangee basse (US #906), independante de
+; l'animation de la main ci-dessus.
+Global $g_bActionRouletteActive = False
+Global $g_hActionRouletteTimer = 0
+Global $g_iActionRouletteSlot = -1
+Global $g_bActionRouletteStopPlayed = False
+
 ; Sequence fixe d'assets de skills a faire defiler (icones reellement chargees).
 Global $g_aSkillRouletteSeq[0]
 Global $g_bSkillRouletteSeqBuilt = False
 
 Func SkillRoulette_IsActive()
     Return $g_bSkillRouletteActive
+EndFunc
+
+; Vrai tant qu'au moins une roue de la main n'a pas fini de tourner.
+Func SkillRoulette_HasSpinningReel()
+    If Not $g_bSkillRouletteActive Then
+        Return False
+    EndIf
+    Return ($g_iSkillRouletteStoppedReels < $g_iSkillRouletteReelCount)
+EndFunc
+
+; Boucle de brassage partagee par les deux animations : l'alias MCI de
+; Sound_PlaySfxLoop est unique, une animation ne doit donc jamais couper la
+; boucle de l'autre. On resynchronise sur "au moins une roue tourne encore",
+; toutes animations confondues.
+Func __SkillRoulette_SyncLoopSfx()
+    Local $bWanted = (SkillRoulette_HasSpinningReel() Or SkillRoulette_IsActionSlotSpinning())
+    If $bWanted = $g_bSkillRouletteLoopPlaying Then
+        Return
+    EndIf
+
+    If $bWanted Then
+        Sound_PlaySfxLoop($SKILL_ROULETTE_SFX_LOOP)
+    Else
+        Sound_StopSfxLoop()
+    EndIf
+    $g_bSkillRouletteLoopPlaying = $bWanted
 EndFunc
 
 ; Instant (ms depuis le debut) auquel la roue $iReel (index absolu / draw order)
@@ -103,8 +142,7 @@ Func SkillRoulette_StartRange($iFirstReel, $iCount)
     SkillRoulette_EnsureSequence()
 
     ; Boucle de brassage tant qu'au moins une roue tourne.
-    Sound_PlaySfxLoop($SKILL_ROULETTE_SFX_LOOP)
-    $g_bSkillRouletteLoopPlaying = True
+    __SkillRoulette_SyncLoopSfx()
 
     ; Les icones des roues animees ne doivent plus apparaitre dans le cache HUD :
     ; on le force a se reconstruire (l'overlay dessine ces roues).
@@ -113,6 +151,8 @@ EndFunc
 
 ; A appeler chaque frame : gere les SFX d'arret, la coupure de la boucle et la fin.
 Func SkillRoulette_Update()
+    SkillRoulette_UpdateActionSlot()
+
     If Not $g_bSkillRouletteActive Then
         Return
     EndIf
@@ -131,11 +171,9 @@ Func SkillRoulette_Update()
         $g_iSkillRouletteStoppedReels += 1
     WEnd
 
-    ; Coupe la boucle de brassage des que la derniere roue s'arrete.
-    If $g_bSkillRouletteLoopPlaying And $iStoppedNow >= $g_iSkillRouletteReelCount Then
-        Sound_StopSfxLoop()
-        $g_bSkillRouletteLoopPlaying = False
-    EndIf
+    ; Coupe la boucle de brassage des que la derniere roue s'arrete (sauf si la
+    ; roue d'un slot d'action tourne encore : la boucle lui appartient aussi).
+    __SkillRoulette_SyncLoopSfx()
 
     ; Fin : derniere roue arretee + rebond d'inertie termine.
     Local $iLastReel = $g_iSkillRouletteFirstReel + $g_iSkillRouletteReelCount - 1
@@ -157,12 +195,132 @@ EndFunc
 
 Func SkillRoulette_Finish()
     $g_bSkillRouletteActive = False
-    If $g_bSkillRouletteLoopPlaying Then
-        Sound_StopSfxLoop()
-        $g_bSkillRouletteLoopPlaying = False
-    EndIf
+    __SkillRoulette_SyncLoopSfx()
     ; Les icones reelles peuvent revenir dans le cache HUD.
     Render_InvalidateHudCache()
+EndFunc
+
+; ============================================================================
+;  Roue unique sur un slot d'action de la rangee basse (US #906)
+;  L'icone du slot change (chouchou designe -> son action speciale) : la roue
+;  tourne $SKILL_ROULETTE_SPIN_PHASE_MS puis s'arrete sur la nouvelle icone,
+;  avec le meme rebond d'inertie et les memes sons que la main.
+; ============================================================================
+
+Func SkillRoulette_IsActionSlotActive()
+    Return $g_bActionRouletteActive
+EndFunc
+
+; Vrai tant que la roue du slot d'action n'est pas encore immobilisee.
+Func SkillRoulette_IsActionSlotSpinning()
+    Return ($g_bActionRouletteActive And Not $g_bActionRouletteStopPlayed)
+EndFunc
+
+Func SkillRoulette_IsActionSlotAnimated($iSlotIndex)
+    If Not $g_bActionRouletteActive Then
+        Return False
+    EndIf
+    Return ($iSlotIndex = $g_iActionRouletteSlot)
+EndFunc
+
+; Demarre la roue sur le slot d'action $iSlotIndex. No-op sur un index invalide
+; (-1 = rien a reveler) ou hors de la classe.
+Func SkillRoulette_StartActionSlot($iSlotIndex)
+    If Not Scene_IsSchool() Then
+        Return
+    EndIf
+    If $iSlotIndex < 0 Or $iSlotIndex >= Hud_GetActionSlotCount() Then
+        Return
+    EndIf
+
+    $g_bActionRouletteActive = True
+    $g_hActionRouletteTimer = TimerInit()
+    $g_iActionRouletteSlot = $iSlotIndex
+    $g_bActionRouletteStopPlayed = False
+
+    SkillRoulette_EnsureSequence()
+    __SkillRoulette_SyncLoopSfx()
+
+    ; L'icone du slot est desormais dessinee par l'overlay, plus par le cache.
+    Render_InvalidateHudCache()
+EndFunc
+
+; A appeler chaque frame (depuis SkillRoulette_Update).
+Func SkillRoulette_UpdateActionSlot()
+    If Not $g_bActionRouletteActive Then
+        Return
+    EndIf
+    ; Sortie de classe en cours d'animation : la rangee basse ne montre plus les
+    ; actions du cours, on solde la roue plutot que de vider un slot etranger.
+    If Not Scene_IsSchool() Then
+        SkillRoulette_FinishActionSlot()
+        Return
+    EndIf
+
+    Local $iElapsed = TimerDiff($g_hActionRouletteTimer)
+
+    ; Immobilisation de la roue : clac d'arret, puis coupure de la boucle si
+    ; plus aucune autre roue ne tourne.
+    If Not $g_bActionRouletteStopPlayed And $iElapsed >= $SKILL_ROULETTE_SPIN_PHASE_MS Then
+        $g_bActionRouletteStopPlayed = True
+        Sound_PlaySfx($SKILL_ROULETTE_SFX_STOP)
+        __SkillRoulette_SyncLoopSfx()
+    EndIf
+
+    ; Fin : arret + rebond d'inertie termine.
+    If $iElapsed >= ($SKILL_ROULETTE_SPIN_PHASE_MS + (2 * $SKILL_ROULETTE_INERTIA_STEP_MS)) Then
+        SkillRoulette_FinishActionSlot()
+    EndIf
+EndFunc
+
+Func SkillRoulette_FinishActionSlot()
+    If Not $g_bActionRouletteActive Then
+        Return
+    EndIf
+
+    $g_bActionRouletteActive = False
+    $g_iActionRouletteSlot = -1
+    $g_bActionRouletteStopPlayed = False
+    __SkillRoulette_SyncLoopSfx()
+    ; L'icone reelle peut revenir dans le cache HUD.
+    Render_InvalidateHudCache()
+EndFunc
+
+; Overlay dessine par-dessus le HUD cache : icone floutee en rotation, puis
+; icone reelle du slot avec rebond d'inertie a l'arret.
+Func Render_DrawSkillRouletteActionOverlay($iHudY)
+    If Not $g_bActionRouletteActive Then
+        Return
+    EndIf
+
+    Local $iRealAsset = Hud_GetSlotAsset($HUD_SLOT_ACTION, $g_iActionRouletteSlot)
+    If $iRealAsset < 0 Then
+        Return
+    EndIf
+
+    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $iElapsed = TimerDiff($g_hActionRouletteTimer)
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    Hud_GetSlotRect($HUD_SLOT_ACTION, $g_iActionRouletteSlot, $iX, $iY, $iW, $iH)
+
+    If $iElapsed < $SKILL_ROULETTE_SPIN_PHASE_MS Then
+        Local $hBlur = SkillRoulette_GetBlurredAsset(SkillRoulette_GetCurrentSequenceAsset($iElapsed))
+        If $hBlur <> 0 Then
+            _GDIPlus_GraphicsDrawImageRect($hGfx, $hBlur, $iX, $iY, $iW, $iH)
+        EndIf
+        Return
+    EndIf
+
+    Local $iSinceStop = $iElapsed - $SKILL_ROULETTE_SPIN_PHASE_MS
+    Local $iOffsetY = 0
+    If $iSinceStop < $SKILL_ROULETTE_INERTIA_STEP_MS Then
+        $iOffsetY = Render_HudScaledOffset($SKILL_ROULETTE_INERTIA_DROP_PX)
+    ElseIf $iSinceStop < (2 * $SKILL_ROULETTE_INERTIA_STEP_MS) Then
+        $iOffsetY = -Render_HudScaledOffset($SKILL_ROULETTE_INERTIA_RISE_PX)
+    EndIf
+    If $g_aAssets[$iRealAsset] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGfx, $g_aAssets[$iRealAsset], $iX, $iY + $iOffsetY, $iW, $iH)
+    EndIf
 EndFunc
 
 ; Construit une fois la sequence fixe : tous les assets de skills charges.

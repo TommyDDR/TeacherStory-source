@@ -3420,6 +3420,24 @@ Func Skills_GetFavoriteGrantedSkillId()
     Return Data_GetStudentSpecialActionId($iFavoriteStudent)
 EndFunc
 
+; Index du slot d'action de la rangee basse qui porte l'action accordee par le
+; chouchou (celui qui remplace « choisir un chouchou », cf.
+; Skills_CollectHudActionSkillIds), ou -1 : pas de chouchou, ou un chouchou sans
+; action speciale — dans ce cas l'icone du slot ne change pas.
+Func Skills_GetFavoriteActionSlotIndex()
+    Local $iFavoriteSkillId = Skills_GetFavoriteGrantedSkillId()
+    If $iFavoriteSkillId < 0 Then
+        Return -1
+    EndIf
+
+    For $i = 0 To Hud_GetActionSlotCount() - 1
+        If Skills_GetHudActionSlotSkillId($i) = $iFavoriteSkillId Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
 Func Skills_AreAllTurnHandSlotsEmpty()
     For $i = 0 To UBound($g_aProfTurnSkills) - 1
         If Int($g_aProfTurnSkills[$i]) >= 0 Then
@@ -4256,6 +4274,13 @@ Func Skills_ApplyFavoriteState($iTargetStudent)
     ; main de sorts du tour. L'invalidation du cache de visibilite suffit a faire
     ; apparaitre l'action speciale du chouchou (groupe d'actions HUD). (#461)
     Skills_InvalidateVisibilityCache()
+
+    ; Mise en scene de cette apparition (US #906) : le slot d'action se vide et
+    ; sa roue tourne comme au tirage de la main, pour s'arreter sur l'icone de
+    ; l'action du chouchou. No-op si l'eleve n'a pas d'action speciale (index -1,
+    ; l'icone du slot ne change alors pas). L'index est lu APRES l'invalidation :
+    ; il porte deja la nouvelle action.
+    SkillRoulette_StartActionSlot(Skills_GetFavoriteActionSlotIndex())
 EndFunc
 
 Func Skills_IsTargetCompatibleWithActiveEvent($iSkillId, $iStudent)

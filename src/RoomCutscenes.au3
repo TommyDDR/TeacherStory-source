@@ -1505,6 +1505,7 @@ Func School_BeginCourseArrival()
     ; une roulette residuelle finirait son animation/ses sons pendant la
     ; cinematique. La seule roulette doit etre celle du tirage de fin (#417).
     SkillRoulette_Finish()
+    SkillRoulette_FinishActionSlot()
     Skills_BeginArrivalRollDefer()
     ; Masque le bandeau vie/ennui des eleves (US #900) : il ne revient qu'au
     ; splash « Enseignez ! ». Invalidation pour purger les composites de table

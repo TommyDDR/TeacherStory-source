@@ -47,6 +47,7 @@ Func Render_DrawHud()
     Render_DrawStaffRoomEddyHoverPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawHudStatTooltips($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawSkillRouletteOverlay($iHudY)
+    Render_DrawSkillRouletteActionOverlay($iHudY)
     Render_DrawTargetingSkillTitleToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
@@ -569,6 +570,13 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
         EndIf
     EndIf
+    ; Roue de revelation en cours (US #906) : l'icone (et son cooldown) sont
+    ; dessines par l'overlay Render_DrawSkillRouletteActionOverlay, on laisse le
+    ; slot encadre mais vide, comme les slots de skills pendant la roulette.
+    If SkillRoulette_IsActionSlotAnimated($iActionIndex) Then
+        Return
+    EndIf
+
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ACTION, $iActionIndex, $iHudY, $iLiftPx)
     If $iIconAsset < 0 Then
         Return
@@ -1364,6 +1372,7 @@ EndFunc
 Func Hud_AreInteractionsLocked()
     Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
             ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsActive() Or _
+            SkillRoulette_IsActionSlotActive() Or _
             $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Or Skills_IsAwaitingNextTurnHand() Or _
             $g_iScenePendingTurnDelta > 0)
 EndFunc
