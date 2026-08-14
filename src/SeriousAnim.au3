@@ -1,8 +1,13 @@
 #include-once
 
-; Mise en scene du skill « Un peu de sérieux ! » (ids $g_aSeriousSkillIds, US #916).
-; Derniere US en date de l'epic « animations des attaques de James », apres
-; « Travail personnel » (#914).
+; Mise en scene des skills « Un peu de sérieux ! » (US #916) et « Pichenette
+; éducative » (US #918) -- ids $g_aSeriousSkillIds. Deux dernieres US en date de
+; l'epic « animations des attaques de James », apres « Travail personnel » (#914).
+;
+; Les deux jouent la MEME sequence, a une chose pres : la teinte de l'entaille
+; (rouge pour « Un peu de sérieux ! », l'orange source de l'effet pour
+; « Pichenette éducative », cf. Serious_GetFxColor). Le reste -- descente dans la
+; classe, file d'eleves, cadence, retour -- est commun.
 ;
 ; C'est la premiere mise en scene ou JAMES quitte la ligne de circulation et
 ; descend DANS la classe : il ne se plante pas au node ATTACK, il vient au
@@ -24,10 +29,10 @@
 ;   3. Il se tourne vers l'eleve. L'orientation vient du point ou il FINIT par se
 ;      planter, pas du node qu'il a traverse -- meme regle que « Hurler le cours ».
 ;
-;   4. La table reagit, un eleve apres l'autre, a $SERIOUS_REACT_GAP_MS
-;      d'intervalle : UNE entaille rouge (Fx_Slices, $SERIOUS_SLICE_COUNT = 1),
-;      yeux etonnes, bouche O et un gros hit. Pas de hop, contrairement a
-;      « Enseigner » : l'US n'en demande pas.
+;   4. Les eleves vises reagissent, un apres l'autre, a $SERIOUS_REACT_GAP_MS
+;      d'intervalle : UNE entaille (Fx_Slices, $SERIOUS_SLICE_COUNT = 1), yeux
+;      etonnes, bouche O et un gros hit. Pas de hop, contrairement a
+;      « Enseigner » : les US n'en demandent pas.
 ;
 ;   5. Les degats suivent la regle generale de l'epic -- $ATTACK_FX_TO_LOSS_MS
 ;      apres la DERNIERE entaille, pas en meme temps qu'elles.
@@ -38,10 +43,12 @@
 ;      allee ce node peut etre a l'autre bout de la scene (piege deja rencontre au
 ;      ramassage d'objet, cf. ClassroomObject_BuildPickupCutscene).
 ;
-; Skill a cible TABLE (target_type 'table') : la file d'eleves rejoue exactement
-; la resolution de cibles du pipeline de degats, comme « Enseigner ». Les effets
-; eux-memes (3 points de vie, ou de savoir a travers l'ennui sur un eleve dans un
-; etat negatif) restent entierement data-driven, appliques par
+; La file d'eleves rejoue exactement la resolution de cibles du pipeline de
+; degats, comme « Enseigner » : toute la table contigue pour « Un peu de
+; sérieux ! » (target_type 'table'), le seul eleve clique pour « Pichenette
+; éducative » (target_type 'student'). Les effets eux-memes (3 points de vie ou
+; de savoir a travers l'ennui pour le premier, 1 point de vie et un bonus de note
+; a la defaite pour le second) restent entierement data-driven, appliques par
 ; SkillCast_ApplyPending.
 
 ;--- Constantes -------------------------------------------------------------
@@ -57,6 +64,10 @@ Global Const $SERIOUS_SLICE_SFX = "assets/sounds/sfx/61__SFX_bigHit03.wav"
 ; dotsExplosion). Meme choix que « Apprentissage avancé » pour le meme besoin,
 ; cf. $ADVANCED_LEARNING_FX_COLOR.
 Global Const $SERIOUS_FX_COLOR = $FX_COL_DOTSEXPL
+; « Pichenette éducative » veut la meme entaille en ORANGE : $PAL_SOURCE laisse
+; l'effet sur SA couleur source, l'orange 0xFFAC00 de slices ($FX_COL_SLICES), le
+; seul fidele au SWF. Meme choix que « Enseigner » et « Pointe de sagesse ».
+Global Const $PICHENETTE_FX_COLOR = $PAL_SOURCE
 ; UNE seule entaille, la ou l'eventail du source en compte six : l'US veut un
 ; coup sec, pas une rafale. Le nombre passe par le $iParam de Gfx_PlayAtStudent.
 Global Const $SERIOUS_SLICE_COUNT = 1
@@ -88,6 +99,10 @@ Global $g_fSeriousPhaseMs = 0
 ; prendre son entaille.
 Global $g_aSeriousStudents[0]
 Global $g_iSeriousCursor = -1
+; Teinte des entailles, resolue une fois a l'armement de la file : la reaction
+; court sur plusieurs secondes et ne doit pas dependre de l'etat du pipeline de
+; cast au moment ou chaque eleve joue son tour.
+Global $g_iSeriousFxColor = $PAL_SOURCE
 
 ;--- Cinematique de James ---------------------------------------------------
 
@@ -96,6 +111,14 @@ Func Serious_IsSkill($iSkillId)
         If Int($g_aSeriousSkillIds[$i]) = Int($iSkillId) Then Return True
     Next
     Return False
+EndFunc
+
+; Teinte a imposer aux entailles pour ce skill : le rouge de la palette pour
+; « Un peu de sérieux ! », $PAL_SOURCE (l'effet garde SA couleur, l'orange
+; source) pour « Pichenette éducative ».
+Func Serious_GetFxColor($iSkillId)
+    If Int($iSkillId) = $PICHENETTE_SKILL_ID Then Return $PICHENETTE_FX_COLOR
+    Return $SERIOUS_FX_COLOR
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -283,6 +306,8 @@ Func Serious_StartReaction($iSkillId, $iTargetStudent)
 
     $g_aSeriousStudents = $aStudents
     $g_iSeriousCursor = -1
+    ; Apres Serious_Reset(), qui remet la teinte a $PAL_SOURCE.
+    $g_iSeriousFxColor = Serious_GetFxColor($iSkillId)
     Serious_BeginNextStudent()
 EndFunc
 
@@ -338,7 +363,7 @@ Func Serious_BeginNextStudent()
     $g_iSeriousCursor = $iNext
     Local $iStudent = Int($g_aSeriousStudents[$iNext])
     Student_SetExpression($iStudent, $STUDENT_MOUTH_O, $STUDENT_EYES_ETONNE, -1)
-    Gfx_PlayAtStudent($TCS_GFX_SLICES, $iStudent, 0, 0, $SERIOUS_SLICE_COUNT, $SERIOUS_FX_COLOR)
+    Gfx_PlayAtStudent($TCS_GFX_SLICES, $iStudent, 0, 0, $SERIOUS_SLICE_COUNT, $g_iSeriousFxColor)
     Sound_PlaySfx($SERIOUS_SLICE_SFX)
     $g_iSeriousPhase = $SERIOUS_PHASE_SLICE
     $g_fSeriousPhaseMs = 0
@@ -356,6 +381,7 @@ Func Serious_Reset()
 
     ReDim $g_aSeriousStudents[0]
     $g_iSeriousCursor = -1
+    $g_iSeriousFxColor = $PAL_SOURCE
     $g_iSeriousPhase = $SERIOUS_PHASE_IDLE
     $g_fSeriousPhaseMs = 0
 EndFunc

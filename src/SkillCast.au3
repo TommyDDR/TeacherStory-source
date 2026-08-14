@@ -281,9 +281,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If PersonalWork_IsSkill($iSkillId) Then
         Return PersonalWork_BuildCutscene($bFlipX)
     EndIf
-    ; « Un peu de sérieux ! », son id unique (US #916). La seule mise en scene ou
-    ; JAMES descend dans la classe : il quitte la ligne de circulation, prend
-    ; l'allee libre la plus proche de l'eleve et vient au niveau de sa rangee.
+    ; « Un peu de sérieux ! » (US #916) et « Pichenette éducative » (US #918).
+    ; La seule mise en scene ou JAMES descend dans la classe : il quitte la ligne
+    ; de circulation, prend l'allee libre la plus proche de l'eleve et vient au
+    ; niveau de sa rangee. Meme sequence pour les deux skills, seule la teinte de
+    ; l'entaille change (rouge / orange, cf. Serious_GetFxColor).
     If Serious_IsSkill($iSkillId) Then
         Return Serious_BuildCutscene($bFlipX)
     EndIf

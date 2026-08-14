@@ -846,10 +846,15 @@ Global $g_aToTheBoardSkillIds[1] = [22]
 ; Un seul id, a cible unique (target_type 'student').
 Global $g_aPersonalWorkSkillIds[1] = [29]
 
-; Skill « Un peu de sérieux ! » (US #916, cf. SeriousAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
-; seul id, a cible TABLE (target_type 'table').
-Global $g_aSeriousSkillIds[1] = [26]
+; Skills joues par SeriousAnim.au3 : « Un peu de sérieux ! » (US #916) et
+; « Pichenette éducative » (US #918). Declares ici pour la meme raison que
+; ci-dessus, leur module etant inclus APRES SkillCast.au3. Meme mise en scene
+; pour les deux -- James descend dans la classe et l'eleve prend une entaille --,
+; a la teinte pres (cf. Serious_GetFxColor). 26 est a cible TABLE (target_type
+; 'table'), 43 a cible unique (target_type 'student') : la file se reduit alors a
+; un seul eleve.
+Global Const $PICHENETTE_SKILL_ID = 43
+Global $g_aSeriousSkillIds[2] = [26, $PICHENETTE_SKILL_ID]
 
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
