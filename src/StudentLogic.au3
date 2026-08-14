@@ -142,6 +142,9 @@ Func Student_ResetForNewCourse()
     Hypnosis_ResetForNewCourse()
     ; Idem pour la reaction de « Question vicieuse » (US #893).
     TrickQuestion_ResetForNewCourse()
+    ; Idem pour la mise en scene du choix d'un chouchou (US #904) : jetee sans
+    ; jouer, l'overlay de deblocage compris.
+    PetSelect_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

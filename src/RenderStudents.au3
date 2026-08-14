@@ -862,6 +862,13 @@ Func Render_GetStudentGlowKind($iIndex)
         Return 4
     EndIf
 
+    ; Glow jaune du nouveau chouchou (US #904) : meme mecanique, et les deux
+    ; sequences ne peuvent pas se chevaucher (« Concentration » est une attaque,
+    ; designer un chouchou est une action gratuite jouee seule).
+    If PetSelect_IsStudentGlowing($iIndex) Then
+        Return 5
+    EndIf
+
     Local $bInGlowArray = ($iIndex < UBound($g_aStudentGlowActive))
     If $bInGlowArray And $g_aStudentGlowActive[$iIndex] Then
         Return 1
@@ -1165,6 +1172,14 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
+    ; Reaction au choix d'un chouchou (US #904) : meme echappatoire, hop vertical
+    ; d'un seul eleve (il n'y a qu'un chouchou a la fois).
+    If PetSelect_IsHoppingTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                PetSelect_GetTableHopOffsetY($iTableIndex))
+        Return
+    EndIf
+
     ; Reaction a « Question vicieuse » (US #893) : meme echappatoire, mais deux
     ; mouvements successifs d'un seul eleve (l'id vise une cible unique) -- le hop
     ; vertical de la question, puis le tremblement horizontal de la reflexion.
@@ -1450,13 +1465,15 @@ Func Render_DrawStudent($iIndex)
 EndFunc
 
 Func Render_DrawStudentGlow($iIndex, $iX, $iY)
-    ; Priorite : concentration > actif > survol > selectionnable. Meme ordre que
-    ; Render_GetStudentGlowKind, qui sert de cle de cache au composite de table.
+    ; Priorite : concentration > chouchou > actif > survol > selectionnable. Meme
+    ; ordre que Render_GetStudentGlowKind, qui sert de cle de cache au composite
+    ; de table.
     Local $bConcentrationGlow = Concentration_IsStudentGlowing($iIndex)
+    Local $bPetGlow = PetSelect_IsStudentGlowing($iIndex)
     Local $bActiveGlow = ($iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex])
     Local $bStrongGlow = Student_ShouldGlow($iIndex)
     Local $bSelectableGlow = Student_ShouldShowSelectableGlow($iIndex)
-    If Not $bConcentrationGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
+    If Not $bConcentrationGlow And Not $bPetGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
         Return
     EndIf
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
@@ -1469,6 +1486,11 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
             Return
         EndIf
         $hGlowBitmap = $g_aStudentConcentrationGlowBitmap[$iIndex]
+    ElseIf $bPetGlow Then
+        If $iIndex >= UBound($g_aStudentPetGlowBitmap) Then
+            Return
+        EndIf
+        $hGlowBitmap = $g_aStudentPetGlowBitmap[$iIndex]
     ElseIf $bActiveGlow Then
         If $iIndex >= UBound($g_aStudentActiveGlowBitmap) Then
             Return
@@ -1491,6 +1513,9 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     If $bConcentrationGlow Then
         $iGlowWidth = $g_iStudentConcentrationGlowBitmapW
         $iGlowHeight = $g_iStudentConcentrationGlowBitmapH
+    ElseIf $bPetGlow Then
+        $iGlowWidth = $g_iStudentPetGlowBitmapW
+        $iGlowHeight = $g_iStudentPetGlowBitmapH
     ElseIf $bActiveGlow Then
         $iGlowWidth = $g_iStudentActiveGlowBitmapW
         $iGlowHeight = $g_iStudentActiveGlowBitmapH

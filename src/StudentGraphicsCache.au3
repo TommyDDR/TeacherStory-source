@@ -130,6 +130,9 @@ Func Student_DisposeCompositeCache()
         If $i < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aStudentConcentrationGlowBitmap[$i])
         EndIf
+        If $i < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentPetGlowBitmap[$i])
+        EndIf
     Next
     ReDim $g_aStudentCompositeLower[0]
     ReDim $g_aStudentCompositeUpper[0]
@@ -153,6 +156,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
     ReDim $g_aStudentConcentrationGlowBitmap[0]
+    ReDim $g_aStudentPetGlowBitmap[0]
     ReDim $g_aStudentGlowActive[0]
     $g_iStudentGlowBitmapW = 0
     $g_iStudentGlowBitmapH = 0
@@ -162,6 +166,8 @@ Func Student_DisposeCompositeCache()
     $g_iStudentSelectableGlowBitmapH = 0
     $g_iStudentConcentrationGlowBitmapW = 0
     $g_iStudentConcentrationGlowBitmapH = 0
+    $g_iStudentPetGlowBitmapW = 0
+    $g_iStudentPetGlowBitmapH = 0
 EndFunc
 
 Func Student_DisposeBarsCache()
@@ -258,6 +264,8 @@ Func Student_RebuildCompositeCache()
     ; Le glow magenta n'est PAS cuit ici : il ne sert qu'aux cibles d'un lancer
     ; de « Concentration », le tableau reste vide jusqu'au premier (US #796).
     ReDim $g_aStudentConcentrationGlowBitmap[UBound($g_aStudents)]
+    ; Idem pour le glow jaune : il ne sert qu'a l'eleve designe chouchou (US #904).
+    ReDim $g_aStudentPetGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentGlowActive[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
@@ -267,6 +275,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentActiveGlowBitmap[$i] = Student_CreateActiveGlowBitmap($i)
         $g_aStudentSelectableGlowBitmap[$i] = Student_CreateSelectableGlowBitmap($i)
         $g_aStudentConcentrationGlowBitmap[$i] = 0
+        $g_aStudentPetGlowBitmap[$i] = 0
         $g_aStudentGlowActive[$i] = False
         $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
@@ -414,6 +423,48 @@ Func Student_EnsureConcentrationGlowBitmap($iIndex)
     If $g_iStudentConcentrationGlowBitmapW < 1 Then
         $g_iStudentConcentrationGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
         $g_iStudentConcentrationGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
+    EndIf
+EndFunc
+
+; Contour jaune du nouveau chouchou (US #904). Le seul des cinq a n'avoir qu'UN
+; anneau : l'US demande un trait d'un pixel de large. Il emprunte donc le noyau
+; de James ($STUDENT_PET_GLOW_RING_COUNT anneaux, sans lisere blanc) plutot que
+; le noyau generique, qui en pose trois dont un blanc. Padding inchange
+; ($JAMES_GLOW_PADDING) : le bitmap garde la taille des quatre autres, et la
+; geometrie de dessin de Render_DrawStudentGlow reste commune.
+Func Student_CreatePetGlowBitmap($iIndex)
+    Local $hSourceBitmap = Student_CreateGlowSourceBitmap($iIndex)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $aKernelOffsets = Render_GetJamesGlowKernel($STUDENT_PET_GLOW_COLOR_RGB, $STUDENT_PET_GLOW_RING_COUNT)
+    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $JAMES_GLOW_PADDING, 24)
+    _GDIPlus_BitmapDispose($hSourceBitmap)
+    Return $hGlowBitmap
+EndFunc
+
+; Cuit le contour jaune de l'eleve s'il ne l'est pas deja. Appele a l'armement de
+; la sequence, jamais par frame : la convolution ne doit pas tomber dans la
+; boucle de rendu. Un seul eleve a la fois (un seul chouchou), il n'y a donc pas
+; de passe groupee a faire comme pour « Concentration ».
+Func Student_EnsurePetGlowBitmap($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentPetGlowBitmap) Then
+        Return
+    EndIf
+    If $g_aStudentPetGlowBitmap[$iIndex] <> 0 Then
+        Return
+    EndIf
+
+    Local $hGlow = Student_CreatePetGlowBitmap($iIndex)
+    If $hGlow = 0 Then
+        Return
+    EndIf
+
+    $g_aStudentPetGlowBitmap[$iIndex] = $hGlow
+    If $g_iStudentPetGlowBitmapW < 1 Then
+        $g_iStudentPetGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
+        $g_iStudentPetGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
     EndIf
 EndFunc
 
@@ -907,6 +958,15 @@ Func Student_RebuildGlowBitmaps($iIndex)
     If $iIndex < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$iIndex] <> 0 Then
         _GDIPlus_BitmapDispose($g_aStudentConcentrationGlowBitmap[$iIndex])
         $g_aStudentConcentrationGlowBitmap[$iIndex] = 0
+    EndIf
+
+    ; Meme traitement pour le contour jaune du chouchou (US #904) : jete, il sera
+    ; recuit a la prochaine designation. La mise en scene ne detourne que la
+    ; BOUCHE, qui ne passe pas par ce recuit -- elle ne perd donc pas son contour
+    ; en cours de route.
+    If $iIndex < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentPetGlowBitmap[$iIndex])
+        $g_aStudentPetGlowBitmap[$iIndex] = 0
     EndIf
 EndFunc
 

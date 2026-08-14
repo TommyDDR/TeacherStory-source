@@ -316,6 +316,11 @@ Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
 ; Meme magenta que la couleur source de Fx_SacredHalo (0xE70C9A), joue dans la
 ; meme sequence : les deux effets se repondent.
 Global Const $STUDENT_CONCENTRATION_GLOW_COLOR_RGB = 0xE70C9A
+; Glow jaune clignotant du nouveau chouchou (US #904). Meme jaune dore que la
+; base de $FX_COL_NOVA (0xFFD900), la couleur de la charge jouee en meme temps.
+; UN seul anneau : l'US demande un contour d'un pixel de large.
+Global Const $STUDENT_PET_GLOW_COLOR_RGB = 0xFFD900
+Global Const $STUDENT_PET_GLOW_RING_COUNT = 1
 ; Point d'ancrage de la tete de James DANS sa frame (26x37), consomme par
 ; Teacher_GetHeadAnchorScreenPoint / _WorldPoint : popups, +/-HP flottants et
 ; effets de particules qui parlent de « tete ».
@@ -1581,6 +1586,11 @@ Global $g_iStudentSelectableGlowBitmapH = 0
 Global $g_aStudentConcentrationGlowBitmap[0]
 Global $g_iStudentConcentrationGlowBitmapW = 0
 Global $g_iStudentConcentrationGlowBitmapH = 0
+; Glow jaune du nouveau chouchou (US #904) : 5e contour, cuit A LA DEMANDE pour
+; le seul eleve designe, comme celui de « Concentration ».
+Global $g_aStudentPetGlowBitmap[0]
+Global $g_iStudentPetGlowBitmapW = 0
+Global $g_iStudentPetGlowBitmapH = 0
 ; Suspend le recuit des contours de glow sur un changement de pose de bras (cf.
 ; Student_EnsureCompositeUpper). Arme le temps d'une animation de bras jouee
 ; frame par frame -- « Concentration » fait ecrire les eleves (6 frames en
@@ -2201,6 +2211,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SpringCleaningAnim.au3"
 #include "HypnosisAnim.au3"
 #include "TrickQuestionAnim.au3"
+#include "PetSelectAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5438,6 +5449,7 @@ Func Game_Update()
         SpringCleaning_Update()
         Hypnosis_Update()
         TrickQuestion_Update()
+        PetSelect_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

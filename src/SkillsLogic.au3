@@ -4217,26 +4217,45 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
         Return False
     EndIf
 
-    For $i = 0 To UBound($g_aStudents) - 1
-        State_RemoveActiveState($i, $STUDENT_ETAT_ID_FAVORITE)
-    Next
-
-    State_AddActiveState($iTargetStudent, $STUDENT_ETAT_ID_FAVORITE, $iTargetStudent)
     ; Designer un chouchou est le seul moyen de debloquer son caractere (#761) :
     ; son action bonus cesse alors d'etre masquee dans toute l'UI. C'est aussi le
     ; moment du tirage au sort du skill dans le pool du caractere (US #822) ; le
     ; tirage vaut pour tout le grade, donc un caractere deja tire garde le sien.
     ; A faire avant l'overlay de deblocage, qui affiche ce skill.
-    CharacterPet_EnsureDrawnSkillId(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))
-    ; Overlay de deblocage (#764) : affiche a chaque designation, que le
-    ; caractere ait deja ete rencontre ou non.
-    PetUnlockOverlay_Show(Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID]))
+    Local $iCharacterId = Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID])
+    CharacterPet_EnsureDrawnSkillId($iCharacterId)
+    ; Mise en scene de la designation (US #904) : hop et bouche ouverte de
+    ; l'eleve, puis charge jaune et contour clignotant. La POSE DE L'ETAT et
+    ; l'overlay de deblocage (#764) tombent ensemble a la fin de la sequence --
+    ; l'etat y apporte son buff sonore et son texte flottant, et
+    ; l'assombrissement de l'overlay masquerait tout le reste s'il ouvrait plus
+    ; tot. Quand la mise en scene ne peut pas jouer, les deux tombent tout de
+    ; suite, comme avant l'US.
+    If Not PetSelect_Start($iTargetStudent, $iCharacterId) Then
+        Skills_ApplyFavoriteState($iTargetStudent)
+        PetUnlockOverlay_Show($iCharacterId)
+    EndIf
+    ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
+    Return True
+EndFunc
+
+; Pose reelle de l'etat Chouchou : un seul a la fois, donc l'ancien tombe
+; d'abord. Appelee par la fin de la mise en scene (PetSelect_Finish), ou
+; directement quand il n'y en a pas.
+Func Skills_ApplyFavoriteState($iTargetStudent)
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
+        Return
+    EndIf
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        State_RemoveActiveState($i, $STUDENT_ETAT_ID_FAVORITE)
+    Next
+
+    State_AddActiveState($iTargetStudent, $STUDENT_ETAT_ID_FAVORITE, $iTargetStudent)
     ; Choisir un chouchou est une action gratuite (cout 0) : on ne reroll pas la
     ; main de sorts du tour. L'invalidation du cache de visibilite suffit a faire
     ; apparaitre l'action speciale du chouchou (groupe d'actions HUD). (#461)
     Skills_InvalidateVisibilityCache()
-    ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
-    Return True
 EndFunc
 
 Func Skills_IsTargetCompatibleWithActiveEvent($iSkillId, $iStudent)

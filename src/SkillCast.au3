@@ -57,13 +57,15 @@ Global $g_aSkillCastAnims[2][3] = [ _
 ; s'ouvrir au clic, sans deplacement prealable) et les actions hors classe.
 ; Point d'entree unique pour ajouter des exceptions unitaires (cf.
 ; SkillCast_ShouldWalkForSkill).
-Global $g_aSkillCastExcludedLogicKeys[6] = [ _
+; « Choisir un chouchou » (select_favorite) en est SORTI a l'US #904 : il ouvre
+; bien une UI (l'overlay de deblocage), mais celle-ci est desormais affichee a la
+; fin de la mise en scene et non plus au clic.
+Global $g_aSkillCastExcludedLogicKeys[5] = [ _
         "use_item_menu", _
         "buy", _
         "pick_up", _
         "more_choices", _
-        "add_actions", _
-        "select_favorite" _
+        "add_actions" _
         ]
 
 ;--- Etat -------------------------------------------------------------------
@@ -255,6 +257,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If TrickQuestion_IsSkill($iSkillId) Then
         Return TrickQuestion_BuildCutscene($bFlipX)
     EndIf
+    ; « Choisir un chouchou » (US #904). Comme « Debout là-dedans ! », James
+    ; avance et ne joue aucun geste : toute la mise en scene est du cote de
+    ; l'eleve designe.
+    If PetSelect_IsSkill($iSkillId) Then
+        Return PetSelect_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -385,6 +393,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Question vicieuse » (US #893) : le hop, le tremblement, puis la tete de
     ; l'illumination -- tenue le temps des points et de la fumee.
     If TrickQuestion_IsActive() Then Return False
+    ; « Choisir un chouchou » (US #904) : le hop, la charge, puis le temps de
+    ; lecture avant l'overlay de deblocage.
+    If PetSelect_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -438,6 +449,10 @@ Func SkillCast_Reset()
     ; « Question vicieuse » (US #893) : l'eleve ne doit rester ni decale, ni avec
     ; sa tete de l'illumination.
     TrickQuestion_Reset()
+    ; « Choisir un chouchou » (US #904) : l'eleve ne doit rester ni en l'air ni
+    ; avec son sourire fige. Soldee ainsi, la sequence n'ouvre PAS l'overlay de
+    ; deblocage -- il n'a de sens qu'au bout de la mise en scene complete.
+    PetSelect_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1
