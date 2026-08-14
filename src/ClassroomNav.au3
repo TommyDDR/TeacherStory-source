@@ -70,6 +70,20 @@ Func ClassroomNav_FindAisleColumn($iAnchorCol, $iPreferredSide)
     Return $iCol
 EndFunc
 
+; Allee libre la plus proche d'une colonne, SANS notion de cote -- c'est ce que
+; demande un eleve au MILIEU d'une table de 3, dont aucun des deux cotes n'est
+; libre : on ne cherche pas a le contourner par sa gauche ou par sa droite, on
+; prend le couloir de passage le plus court. A egale distance la gauche gagne
+; (arbitraire, mais deterministe : deux appels rendent la meme allee).
+; Retourne -1 si la salle n'a aucune colonne libre.
+Func ClassroomNav_FindNearestAisleColumn($iAnchorCol)
+    For $iDist = 0 To $CLASSROOM_LAYOUT_COLS - 1
+        If ClassroomNav_IsColumnFree($iAnchorCol - $iDist) Then Return $iAnchorCol - $iDist
+        If ClassroomNav_IsColumnFree($iAnchorCol + $iDist) Then Return $iAnchorCol + $iDist
+    Next
+    Return -1
+EndFunc
+
 ; Determine de quel cote l'eleve se trouve sur sa table de 2.
 ; Retourne -1 (left one : voisin a droite) ou +1 (right one : voisin a gauche)
 ; ou 0 (table seule).

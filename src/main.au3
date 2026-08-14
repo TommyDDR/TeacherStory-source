@@ -109,6 +109,17 @@ Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_Y = -12
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = 40
+; Conversion "ancre eleve" -> pieds de James, a poser sur toute position de
+; grille que James doit rejoindre : c'est ce qui permet de faire marcher James
+; sur le squelette de trajet des eleves (StudentWalk_EmitWaypointsFromGrid), ecrit
+; lui en espace ancre. X : meme decalage que le node porte
+; ($STUDENT_EXIT_FEET_TO_ANCHOR_X, de signe oppose). Y : cale la PROFONDEUR de
+; James sur celle d'un marcheur au meme point de grille (marcheur = ancre + 28,
+; James = pieds + 4), sinon il clignoterait devant/derriere la table qu'il longe.
+; Deux usages a ce jour : le ramassage d'objet (ClassroomObject.au3) et la
+; descente dans une allee d'« Un peu de sérieux ! » (SeriousAnim.au3).
+Global Const $JAMES_FEET_TO_ANCHOR_X = 7
+Global Const $JAMES_FEET_TO_ANCHOR_Y = 24
 ; Bande de la veste au vent (US #802) : 4 frames de 6x6 posees par-dessus la
 ; veste de James. REGLE GENERALE (US #848) : elle souffle des que James affiche
 ; $JAMES_ANIM_CHARGE, quelle que soit la mise en scene qui a arme l'animation --
@@ -506,13 +517,6 @@ Global Const $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS = 150
 ; POCKET n'est jouee que sur ses 5 premieres frames (0..4) : la suite de la
 ; feuille ne sert pas au ramassage d'un objet.
 Global Const $CLASS_OBJECT_POCKET_LAST_FRAME = 4
-; Conversion "ancre eleve" -> pieds de James pour reutiliser le squelette de
-; trajet des eleves. X : meme decalage que le node porte
-; ($STUDENT_EXIT_FEET_TO_ANCHOR_X, de signe oppose). Y : cale la PROFONDEUR de
-; James sur celle d'un marcheur au meme point de grille (marcheur = ancre + 28,
-; James = pieds + 4), sinon il clignoterait devant/derriere la table qu'il longe.
-Global Const $CLASS_OBJECT_JAMES_FEET_OFF_X = 7
-Global Const $CLASS_OBJECT_JAMES_FEET_OFF_Y = 24
 ; Etapes de trajet de James pour le ramassage (argument du resolveur de chemin).
 Global Enum _
         $CLASS_OBJECT_WALK_TO_OBJECT = 0, _
@@ -841,6 +845,11 @@ Global $g_aToTheBoardSkillIds[1] = [22]
 ; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
 ; Un seul id, a cible unique (target_type 'student').
 Global $g_aPersonalWorkSkillIds[1] = [29]
+
+; Skill « Un peu de sérieux ! » (US #916, cf. SeriousAnim.au3) : declare ici pour
+; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
+; seul id, a cible TABLE (target_type 'table').
+Global $g_aSeriousSkillIds[1] = [26]
 
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
@@ -2231,6 +2240,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SacrificeAnim.au3"
 #include "ToTheBoardAnim.au3"
 #include "PersonalWorkAnim.au3"
+#include "SeriousAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5470,6 +5480,7 @@ Func Game_Update()
         TrickQuestion_Update()
         PetSelect_Update()
         ToTheBoard_Update()
+        Serious_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

@@ -696,7 +696,10 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
             ; valeur de sa teinte (US #800).
             Fx_ChargeBall($iX, $iY, ($iParam > 0 ? $iParam : $CFG_CHARGEBALL_DEMO_FRAMES), $iColor)
         Case $TCS_GFX_SLICES
-            Fx_Slices($iX, $iY, $CFG_SLICES_COUNT, $iColor)
+            ; Le nombre d'entailles vient de l'appelant quand il en impose un
+            ; (« Un peu de sérieux ! » n'en veut qu'UNE, US #916) ; a 0, l'eventail
+            ; complet du source. Meme regime que chargeBall ci-dessus.
+            Fx_Slices($iX, $iY, ($iParam > 0 ? $iParam : $CFG_SLICES_COUNT), $iColor)
         Case $TCS_GFX_BOMB
             Fx_Bomb($iX, $iY)
         Case $TCS_GFX_AIRWAVE_VERT

@@ -1,4 +1,4 @@
-#include-once
+﻿#include-once
 
 ; ============================================================================
 ; « Passe un truc » : objet lance en classe (US #745)
@@ -601,7 +601,7 @@ Func ClassroomObject_BuildPickupCutscene()
 EndFunc
 
 ; Resolveur de trajet du moteur de cinematique, en coordonnees PIEDS (le
-; squelette est produit en espace ancre eleve, cf. $CLASS_OBJECT_JAMES_FEET_OFF_X/_Y).
+; squelette est produit en espace ancre eleve, cf. $JAMES_FEET_TO_ANCHOR_X/_Y).
 ;   $iArg1 = $CLASS_OBJECT_WALK_TO_OBJECT : aller
 ;   $iArg1 = $CLASS_OBJECT_WALK_TO_FRONT  : retour (le MOVE_NODE qui suit
 ;       ramene James sur le node FRONT_TABLES)
@@ -621,8 +621,8 @@ Func ClassroomObject_ResolveWalkPath($iArg1, $iArg2)
 
     Local $fStartRow = 0
     Local $fStartCol = 0
-    If Not StudentWalk_AnchorToGrid(Number($g_tScene[$SCENE_PROF_X]) - $CLASS_OBJECT_JAMES_FEET_OFF_X, _
-            Number($g_tScene[$SCENE_PROF_Y]) - $CLASS_OBJECT_JAMES_FEET_OFF_Y, $fStartRow, $fStartCol) Then
+    If Not StudentWalk_AnchorToGrid(Number($g_tScene[$SCENE_PROF_X]) - $JAMES_FEET_TO_ANCHOR_X, _
+            Number($g_tScene[$SCENE_PROF_Y]) - $JAMES_FEET_TO_ANCHOR_Y, $fStartRow, $fStartCol) Then
         Return $aEmpty
     EndIf
 
@@ -630,8 +630,8 @@ Func ClassroomObject_ResolveWalkPath($iArg1, $iArg2)
     ; James se tient au depart et ou il revient a la fin.
     Local $fFrontRow = 0
     Local $fFrontCol = 0
-    If Not StudentWalk_AnchorToGrid(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $CLASS_OBJECT_JAMES_FEET_OFF_X, _
-            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $CLASS_OBJECT_JAMES_FEET_OFF_Y, $fFrontRow, $fFrontCol) Then
+    If Not StudentWalk_AnchorToGrid(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_X, _
+            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_Y, $fFrontRow, $fFrontCol) Then
         Return $aEmpty
     EndIf
 
@@ -671,8 +671,8 @@ Func ClassroomObject_ResolveWalkPath($iArg1, $iArg2)
 
     Local $aPath[$iCount][2]
     For $i = 0 To $iCount - 1
-        $aPath[$i][0] = Int($aAnchorPath[$i][0] + $CLASS_OBJECT_JAMES_FEET_OFF_X)
-        $aPath[$i][1] = Int($aAnchorPath[$i][1] + $CLASS_OBJECT_JAMES_FEET_OFF_Y)
+        $aPath[$i][0] = Int($aAnchorPath[$i][0] + $JAMES_FEET_TO_ANCHOR_X)
+        $aPath[$i][1] = Int($aAnchorPath[$i][1] + $JAMES_FEET_TO_ANCHOR_Y)
     Next
     Return $aPath
 EndFunc
@@ -683,8 +683,8 @@ Func ClassroomObject_GetPickupStandPoint(ByRef $iStandX, ByRef $iStandY)
     Local $fAnchorX = 0
     Local $fAnchorY = 0
     StudentWalk_GridToAnchor($g_iClassObjectTargetRow, $g_iClassObjectObjectCol, $fAnchorX, $fAnchorY)
-    $iStandX = Int($fAnchorX + $CLASS_OBJECT_JAMES_FEET_OFF_X)
-    $iStandY = Int($fAnchorY + $CLASS_OBJECT_JAMES_FEET_OFF_Y)
+    $iStandX = Int($fAnchorX + $JAMES_FEET_TO_ANCHOR_X)
+    $iStandY = Int($fAnchorY + $JAMES_FEET_TO_ANCHOR_Y)
 EndFunc
 
 ; Step CALL : l'objet quitte le sol (les particules cessent avec lui), le

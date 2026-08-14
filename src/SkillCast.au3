@@ -281,6 +281,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If PersonalWork_IsSkill($iSkillId) Then
         Return PersonalWork_BuildCutscene($bFlipX)
     EndIf
+    ; « Un peu de sérieux ! », son id unique (US #916). La seule mise en scene ou
+    ; JAMES descend dans la classe : il quitte la ligne de circulation, prend
+    ; l'allee libre la plus proche de l'eleve et vient au niveau de sa rangee.
+    If Serious_IsSkill($iSkillId) Then
+        Return Serious_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -414,6 +420,9 @@ Func SkillCast_ArePostAnimationsDone()
     ; « Choisir un chouchou » (US #904) : le hop, la charge, puis le temps de
     ; lecture avant l'overlay de deblocage.
     If PetSelect_IsActive() Then Return False
+    ; « Un peu de sérieux ! » (US #916) : les entailles de la table, une par
+    ; eleve, puis les tetes etonnees -- tenues le temps de la phase HOLD.
+    If Serious_IsActive() Then Return False
     Return True
 EndFunc
 
@@ -477,6 +486,9 @@ Func SkillCast_Reset()
     ; bredouillement. Son marcheur, lui, poursuit sa route (StudentWalk_FinishAll
     ; le rassoit au changement de scene / a la sauvegarde).
     ToTheBoard_Reset()
+    ; « Un peu de sérieux ! » (US #916) : la table ne doit pas rester avec sa
+    ; bouche O et ses yeux etonnes.
+    Serious_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

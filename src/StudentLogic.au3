@@ -147,6 +147,8 @@ Func Student_ResetForNewCourse()
     PetSelect_ResetForNewCourse()
     ; Idem pour la reaction d'« Au tableau ! » (US #912).
     ToTheBoard_ResetForNewCourse()
+    ; Idem pour la file d'entailles d'« Un peu de sérieux ! » (US #916).
+    Serious_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau
