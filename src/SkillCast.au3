@@ -289,6 +289,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Serious_IsSkill($iSkillId) Then
         Return Serious_BuildCutscene($bFlipX)
     EndIf
+    ; « Coup de coude », son id unique (US #922), la premiere action de CHOUCHOU
+    ; mise en scene. Comme « Debout là-dedans ! », James avance et ne joue aucun
+    ; geste : tout tient dans l'entaille jaune posee sur l'eleve a son arrivee.
+    If ElbowNudge_IsSkill($iSkillId) Then
+        Return ElbowNudge_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
