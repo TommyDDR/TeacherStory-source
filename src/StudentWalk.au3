@@ -92,7 +92,8 @@ Global Enum _
     $STUDENT_EXIT_MODE_NONE = 0, _
     $STUDENT_EXIT_MODE_RUN, _
     $STUDENT_EXIT_MODE_FADING, _
-    $STUDENT_EXIT_MODE_STANDING ; arrivee en classe (issue #652) : arrive au bout du trajet, reste debout (pas rassis, pas de fondu)
+    $STUDENT_EXIT_MODE_STANDING, _ ; arrivee en classe (issue #652) : arrive au bout du trajet, reste debout (pas rassis, pas de fondu)
+    $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL ; appel au tableau (US #912) : marche normale (pieds animes) puis bascule en STANDING a l'arrivee
 
 ; --- Sortie de classe (cinematique de fin de cours, issue #638) --------------
 ; Tous les eleves courent a la porte et disparaissent en fondu en l'atteignant.
@@ -600,6 +601,15 @@ Func StudentWalk_AdvanceWalker($iWalker, $fStep)
             EndIf
             Return False
         EndIf
+        ; Marche vers un point de la salle (US #912, appel au tableau) : les
+        ; pieds ont ete animes pendant tout le trajet (mode marcheur normal),
+        ; l'eleve bascule debout SUR PLACE a l'arrivee. La profondeur de tri est
+        ; celle de sa position d'arrivee -- il n'est plus a cote de sa table.
+        If Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL Then
+            $g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE] = $STUDENT_EXIT_MODE_STANDING
+            $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = $fY
+            Return False
+        EndIf
         ; Arrivee en classe (issue #652) : reste debout a cote de sa chaise,
         ; pas de rassise automatique (cf. StudentWalk_SitBackDown).
         If Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_STANDING Then
@@ -643,6 +653,23 @@ Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY)
     If $iWalker >= 0 Then
         $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = $fSeatY
     EndIf
+EndFunc
+
+; True si au moins un eleve est en train de MARCHER : trajet non termine, hors
+; fondu de disparition a la porte et hors attente debout. Sert a tenir la boucle
+; de pas partagee avec James (US #912) : un eleve qui traverse la salle fait du
+; bruit, meme quand James est immobile.
+Func StudentWalk_IsAnyWalking()
+    For $i = 0 To UBound($g_aStudentWalkers) - 1
+        Local $iMode = Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE])
+        If $iMode = $STUDENT_EXIT_MODE_FADING Or $iMode = $STUDENT_EXIT_MODE_STANDING Then
+            ContinueLoop
+        EndIf
+        If Int($g_aStudentWalkers[$i][$SWALK_POINT_INDEX]) < Int($g_aStudentWalkers[$i][$SWALK_POINT_COUNT]) Then
+            Return True
+        EndIf
+    Next
+    Return False
 EndFunc
 
 ; True si l'eleve est actuellement plante debout a cote de sa chaise
@@ -846,8 +873,8 @@ Func StudentExit_UpdatePending($fDeltaMs)
 EndFunc
 
 ; Allee de sortie : premiere colonne libre rencontree en partant de la colonne
-; de l'eleve vers celle de la porte ("le 1er couloir sur son chemin"). A defaut
-; (aucune allee entre les deux), la colonne de la porte elle-meme, hors grille,
+; de l'eleve vers celle de la cible ("le 1er couloir sur son chemin"). A defaut
+; (aucune allee entre les deux), la colonne de la cible elle-meme, hors grille,
 ; dans la bande libre le long du mur.
 Func StudentExit_FindAisleColumnTowardDoor($fFromCol, $fDoorCol)
     If $fDoorCol < $fFromCol Then
@@ -875,6 +902,18 @@ EndFunc
 ; Demarre la course de l'eleve vers la porte depuis sa position courante
 ; (assis ou deja en marche : son marcheur est alors recible).
 Func StudentExit_StartRunner($iStudent)
+    StudentWalk_StartWalkToNode($iStudent, $SCHOOL_PATH_NODE_DOOR, $STUDENT_EXIT_MODE_RUN)
+EndFunc
+
+; Envoie l'eleve marcher jusqu'a un NODE de la scene depuis sa position courante
+; (assis ou deja en marche : son marcheur est alors recible). Generalisation de
+; la sortie de classe (issue #638) : meme squelette de trajet, node et mode de
+; fin parametres -- $STUDENT_EXIT_MODE_RUN pour la porte (course puis fondu),
+; $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL pour un appel au tableau (US #912).
+; $bTargetInGrid distingue les deux familles de cibles : la porte est hors de la
+; grille de tables (l'eleve descend le long du mur), le tableau est dans son
+; prolongement (l'eleve doit obligatoirement emprunter une allee libre).
+Func StudentWalk_StartWalkToNode($iStudent, $iNode, $iExitMode, $bTargetInGrid = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
     EndIf
@@ -882,21 +921,21 @@ Func StudentExit_StartRunner($iStudent)
         Return
     EndIf
 
-    ; Point porte en espace ancre eleve (node cote interieur de la classe).
-    Local $fDoorX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR) + $STUDENT_EXIT_FEET_TO_ANCHOR_X
-    Local $fDoorY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR) + $STUDENT_EXIT_FEET_TO_ANCHOR_Y
+    ; Node cible en espace ancre eleve (les nodes vivent en espace "pieds").
+    Local $fTargetX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $iNode) + $STUDENT_EXIT_FEET_TO_ANCHOR_X
+    Local $fTargetY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $iNode) + $STUDENT_EXIT_FEET_TO_ANCHOR_Y
 
     Local $fStartX = Number($g_aStudents[$iStudent][$STUDENT_WORLD_X])
     Local $fStartY = Number($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
     Local $fStartRow = 0
     Local $fStartCol = 0
-    Local $fDoorRow = 0
-    Local $fDoorCol = 0
+    Local $fTargetRow = 0
+    Local $fTargetCol = 0
 
     Local $aPath[$STUDENT_WALK_MAX_POINTS][2]
     Local $iCount = 0
     If StudentWalk_AnchorToGrid($fStartX, $fStartY, $fStartRow, $fStartCol) _
-            And StudentWalk_AnchorToGrid($fDoorX, $fDoorY, $fDoorRow, $fDoorCol) Then
+            And StudentWalk_AnchorToGrid($fTargetX, $fTargetY, $fTargetRow, $fTargetCol) Then
         ; Couloir de depart : ligne "rangee + 0.25" de la bande courante (meme
         ; clamp que StudentWalk_Start).
         Local $fCorridor = Floor($fStartRow) + $STUDENT_WALK_CORRIDOR_ROW_OFFSET
@@ -907,8 +946,18 @@ Func StudentExit_StartRunner($iStudent)
             $fCorridor = $STUDENT_WALK_CORRIDOR_ROW_OFFSET
         EndIf
 
-        ; L'eleve emprunte la premiere allee sur son chemin vers la porte.
-        Local $fAisleCol = StudentExit_FindAisleColumnTowardDoor($fStartCol, $fDoorCol)
+        ; L'eleve emprunte la premiere allee sur son chemin vers la cible.
+        Local $fAisleCol = StudentExit_FindAisleColumnTowardDoor($fStartCol, $fTargetCol)
+        If $bTargetInGrid Then
+            ; Cible DANS la grille (le tableau, US #912) : quand aucune allee ne
+            ; s'intercale, le repli ci-dessus rend la colonne de la cible -- qui
+            ; peut porter des tables, l'eleve descendrait alors entre deux
+            ; d'entre elles. On prend l'allee LIBRE la plus proche de l'arrivee
+            ; (celles entre depart et arrivee d'abord), meme regle que la marche
+            ; vers une place.
+            Local $iFreeAisle = StudentWalk_FindAisleColumn($fStartCol, $fTargetCol)
+            If $iFreeAisle >= 0 Then $fAisleCol = $iFreeAisle
+        EndIf
 
         ; Descente de chaise en diagonale vers l'allee retenue (eleve assis
         ; uniquement, meme geste que StudentWalk_Start).
@@ -922,25 +971,25 @@ Func StudentExit_StartRunner($iStudent)
         EndIf
 
         ; Squelette grille : sortie de chaise -> couloir de sa rangee jusqu'a
-        ; la 1re allee vers la porte -> l'allee jusqu'a la ligne juste devant
-        ; le 1er rang (sans descendre a la ligne de la porte : elle traverse
-        ; le bureau du prof) -> la porte. Coins arrondis comme la marche
-        ; normale, segments degeneres dedupliques (allee = colonne de la porte
-        ; quand aucune allee ne s'intercale).
+        ; la 1re allee vers la cible -> l'allee jusqu'a la ligne juste devant
+        ; le 1er rang (sans descendre a la ligne du node : elle traverse le
+        ; bureau du prof) -> le node. Coins arrondis comme la marche normale,
+        ; segments degeneres dedupliques (allee = colonne de la cible quand
+        ; aucune allee ne s'intercale).
         Local $aGridPath[5][2]
         Local $iGridCount = 0
         StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fStartRow, $fStartCol)
         StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fCorridor, $fExitCol)
         StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fCorridor, $fAisleCol)
         StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $STUDENT_EXIT_FRONT_ROW, $fAisleCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fDoorRow, $fDoorCol)
+        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetRow, $fTargetCol)
         StudentWalk_EmitWaypointsFromGrid($aGridPath, $iGridCount, $aPath, $iCount)
     EndIf
-    ; Point porte exact en dernier (confondu avec la fin du squelette a la
+    ; Point du node exact en dernier (confondu avec la fin du squelette a la
     ; precision pres : deduplique) ; sert aussi de repli grille invalide.
-    StudentWalk_AppendPoint($aPath, $iCount, $fDoorX, $fDoorY)
+    StudentWalk_AppendPoint($aPath, $iCount, $fTargetX, $fTargetY)
 
-    StudentWalk_CommitWalkerPath($iStudent, $aPath, $iCount, $STUDENT_EXIT_MODE_RUN)
+    StudentWalk_CommitWalkerPath($iStudent, $aPath, $iCount, $iExitMode)
 EndFunc
 
 ; ============================================================================

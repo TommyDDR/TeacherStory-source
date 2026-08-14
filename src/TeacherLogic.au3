@@ -1417,7 +1417,12 @@ Func Teacher_UpdateFootstepSound()
     Local $bMoved = (Abs($fX - $fPrevX) > 0.01 Or Abs($fY - $fPrevY) > 0.01)
     $fPrevX = $fX
     $fPrevY = $fY
-    Sound_SetFootstepsActive($bMoved And Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM]))
+    ; Boucle PARTAGEE avec les eleves (US #912) : un eleve qui traverse la salle
+    ; (appel au tableau, changement de place, sortie de cours) fait des pas lui
+    ; aussi, y compris quand James est immobile. Un seul alias sonore pour tout
+    ; le monde : les pas tournent tant qu'au moins un marcheur avance.
+    Sound_SetFootstepsActive(($bMoved And Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM])) _
+            Or StudentWalk_IsAnyWalking())
 EndFunc
 
 Func Teacher_GetAnimationFrameCount($iAnim)

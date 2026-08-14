@@ -145,6 +145,8 @@ Func Student_ResetForNewCourse()
     ; Idem pour la mise en scene du choix d'un chouchou (US #904) : jetee sans
     ; jouer, l'overlay de deblocage compris.
     PetSelect_ResetForNewCourse()
+    ; Idem pour la reaction d'« Au tableau ! » (US #912).
+    ToTheBoard_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

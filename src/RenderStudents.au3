@@ -566,6 +566,14 @@ EndFunc
 ; bas niveau (Render_DrawStudentLayerToGraphics & co) puis remis a 1.0.
 Global $g_fStudentWalkDrawAlpha = 1.0
 
+; Grisage « vaincu » du marcheur en cours de rendu (US #912). Le HAUT du sprite
+; recoit son assombrissement par ses attributs de dessin
+; (Render_DrawStudentUpperSprite), mais le BAS est dessine couche par couche,
+; hors composite : sans ce drapeau, un eleve battu qui marche garde des jambes
+; et des pieds a pleine luminosite. Pose autour du seul dessin direct, jamais
+; pendant la cuisson d'un composite (il y serait cuit).
+Global $g_bStudentWalkDrawDefeated = False
+
 ; Direction du regard des eleves debout a l'arrivee en classe (issue #707) :
 ; True = tete flippee (regard a droite), False = orientation par defaut (gauche).
 ; Tous les eleves debout suivent cette meme valeur, changee simultanement par la
@@ -649,6 +657,9 @@ Func Render_DrawWalkingStudent($iIndex)
     ; ensemble ($g_bStudentArrivalHeadLookRight). Chemin dedie car le flip ne
     ; porte que sur le groupe tete, mirore autour de son propre centre.
     If StudentWalk_IsStanding($iIndex) Then
+        ; Battu (US #912) : tout le sprite est dessine couche par couche ici, le
+        ; grisage passe donc par le drapeau et non par des attributs d'appelant.
+        $g_bStudentWalkDrawDefeated = $bDefeated
         Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
         ; Exclusion (US #727) : l'eleve exclu detache garde le layering de l'assise
         ; (bas derriere le bureau, haut devant) -- on reintercale le plateau de sa
@@ -669,6 +680,7 @@ Func Render_DrawWalkingStudent($iIndex)
         EndIf
 
         $g_fStudentWalkDrawAlpha = 1.0
+        $g_bStudentWalkDrawDefeated = False
         If Not $bExitRunner Then
             Render_DrawStudentBars($iIndex, $iScrX + Render_ScaledSize(6), $iScrY - Render_ScaledSize(5))
         EndIf
@@ -688,7 +700,12 @@ Func Render_DrawWalkingStudent($iIndex)
         _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
     EndIf
 
+    ; Le bas est dessine couche par couche : son grisage « vaincu » passe par le
+    ; drapeau (US #912). Il est rendu AVANT le haut, qui recuit les composites --
+    ; l'assombrissement ne doit jamais etre cuit dans un cache.
+    $g_bStudentWalkDrawDefeated = $bDefeated
     Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+    $g_bStudentWalkDrawDefeated = False
     Render_DrawStudentUpperSprite($iIndex, $iScrX, $iScrY, $bDefeated)
 
     If $bFlip Then
@@ -1618,13 +1635,17 @@ Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSr
     EndIf
 
     ; Fondu de sortie de classe (issue #638) : alpha global du marcheur en
-    ; cours de rendu (1.0 en dehors, chemin habituel sans attributs).
+    ; cours de rendu (1.0 en dehors, chemin habituel sans attributs), combine
+    ; au grisage « vaincu » du marcheur (US #912).
+    Local $hAttributes = 0
     If $g_fStudentWalkDrawAlpha < 0.995 Then
-        Local $hAttributes = Render_ApplyStudentExitFadeAttributes($g_fStudentWalkDrawAlpha)
-        If $hAttributes <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH), $hAttributes)
-            Return
-        EndIf
+        $hAttributes = Render_ApplyStudentExitFadeAttributes($g_fStudentWalkDrawAlpha, $g_bStudentWalkDrawDefeated)
+    ElseIf $g_bStudentWalkDrawDefeated Then
+        $hAttributes = Render_CreateDefeatedStudentImageAttributes()
+    EndIf
+    If $hAttributes <> 0 Then
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH), $hAttributes)
+        Return
     EndIf
 
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
@@ -1647,13 +1668,17 @@ Func Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, $iWidth,
         Return
     EndIf
 
-    ; Fondu de sortie de classe (issue #638), cf. Render_DrawStudentLayerToGraphics.
+    ; Fondu de sortie de classe (issue #638) et grisage « vaincu » du marcheur
+    ; (US #912), cf. Render_DrawStudentLayerToGraphics.
+    Local $hAttributes = 0
     If $g_fStudentWalkDrawAlpha < 0.995 Then
-        Local $hAttributes = Render_ApplyStudentExitFadeAttributes($g_fStudentWalkDrawAlpha)
-        If $hAttributes <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iWidth, $iHeight, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight), $hAttributes)
-            Return
-        EndIf
+        $hAttributes = Render_ApplyStudentExitFadeAttributes($g_fStudentWalkDrawAlpha, $g_bStudentWalkDrawDefeated)
+    ElseIf $g_bStudentWalkDrawDefeated Then
+        $hAttributes = Render_CreateDefeatedStudentImageAttributes()
+    EndIf
+    If $hAttributes <> 0 Then
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iWidth, $iHeight, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight), $hAttributes)
+        Return
     EndIf
 
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBitmap, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))

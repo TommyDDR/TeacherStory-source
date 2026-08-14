@@ -269,6 +269,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Sacrifice_IsSkill($iSkillId) Then
         Return Sacrifice_BuildCutscene($bFlipX)
     EndIf
+    ; « Au tableau ! » (US #912). L'eleve quitte sa place et vient au tableau
+    ; pendant que James rejoint le node d'attente : la seule mise en scene ou la
+    ; cible se deplace a l'aller comme au retour.
+    If ToTheBoard_IsSkill($iSkillId) Then
+        Return ToTheBoard_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -461,6 +467,10 @@ Func SkillCast_Reset()
     PetSelect_Reset()
     ; « Sacrifice » (US #908) : James ne doit pas rester decolle du sol.
     Sacrifice_Reset()
+    ; « Au tableau ! » (US #912) : l'eleve ne doit pas rester avec sa bouche de
+    ; bredouillement. Son marcheur, lui, poursuit sa route (StudentWalk_FinishAll
+    ; le rassoit au changement de scene / a la sauvegarde).
+    ToTheBoard_Reset()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

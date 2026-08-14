@@ -832,6 +832,11 @@ Global $g_aTrickQuestionSkillIds[1] = [46]
 ; a cible unique (target_type 'student').
 Global $g_aSacrificeSkillIds[1] = [28]
 
+; Skill « Au tableau ! » (US #912, cf. ToTheBoardAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, a cible unique (target_type 'student').
+Global $g_aToTheBoardSkillIds[1] = [22]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2219,6 +2224,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TrickQuestionAnim.au3"
 #include "PetSelectAnim.au3"
 #include "SacrificeAnim.au3"
+#include "ToTheBoardAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5457,6 +5463,7 @@ Func Game_Update()
         Hypnosis_Update()
         TrickQuestion_Update()
         PetSelect_Update()
+        ToTheBoard_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

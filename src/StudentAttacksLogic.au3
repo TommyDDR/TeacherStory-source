@@ -406,6 +406,11 @@ Func StudentAttacks_HasPendingAnimations()
     ; n'a pas fini de "jouer" son action tant que ces animations tournent.
     If UBound($g_aStudentGradeFloats) > 0 Then Return True
     If UBound($g_aXpGainVfxEvents) > 0 Then Return True
+    ; « Au tableau ! » (US #912) : l'eleve appele regagne sa chaise a pied. Les
+    ; eleves ne ripostent qu'une fois qu'il est rassis -- sinon la riposte part
+    ; pendant qu'il traverse encore la classe. Seul cas ou une mise en scene
+    ; retient la phase : ailleurs, l'eleve vise n'a jamais quitte sa place.
+    If ToTheBoard_IsReturnPending() Then Return True
     Return False
 EndFunc
 
