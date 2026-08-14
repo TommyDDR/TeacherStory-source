@@ -497,6 +497,14 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iDstX += Render_ScaledOffset($iRecallDx)
         $iDstY += Render_ScaledOffset($iRecallDy)
     EndIf
+    ; Sursaut sous les degats d'un eleve (issue #898) : meme nature que les deux
+    ; reculs ci-dessus, un decalage de rendu et rien d'autre.
+    Local $iHitDx = 0
+    Local $iHitDy = 0
+    If Teacher_GetHitNudgeOffset($iHitDx, $iHitDy) Then
+        $iDstX += Render_ScaledOffset($iHitDx)
+        $iDstY += Render_ScaledOffset($iHitDy)
+    EndIf
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $iAnim = $JAMES_ANIM_COMPUTER Then
         $iDstX += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X)
         $iDstY += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y)

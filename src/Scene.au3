@@ -1819,6 +1819,8 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
         ; sont annules en amont (Eddy, assistant etranger) ni quand le
         ; self-control est deja a zero.
         Sound_PlaySfx(Random(0, 1, 1) = 0 ? $TEACHER_HIT_SFX_1 : $TEACHER_HIT_SFX_2)
+        ; Sursaut du sprite sur le coup (issue #898), meme declencheur que le SFX.
+        Teacher_TriggerHitNudge()
     EndIf
 
     ; Self-control bas (issue #820) : a chaque franchissement du seuil vers le

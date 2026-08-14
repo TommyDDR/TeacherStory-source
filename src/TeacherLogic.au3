@@ -483,6 +483,30 @@ Func Teacher_AnimateHpChange($iDelta)
     $g_aTeacherHpChanges[$iBase][12] = $TEACHER_HP_CHANGE_FADE_MS
 EndFunc
 
+; Sursaut de James (issue #898). Un nouveau coup pendant le sursaut relance le
+; compte a rebours plutot que d'en empiler un second.
+Func Teacher_TriggerHitNudge()
+    $g_hTeacherHitNudgeTimer = TimerInit()
+EndFunc
+
+Func Teacher_GetHitNudgeOffset(ByRef $iDx, ByRef $iDy)
+    $iDx = 0
+    $iDy = 0
+    If $g_hTeacherHitNudgeTimer = 0 Then
+        Return False
+    EndIf
+
+    If TimerDiff($g_hTeacherHitNudgeTimer) >= $TEACHER_HIT_NUDGE_DURATION_MS Then
+        ; Retour instantane a la position d'origine, sans interpolation.
+        $g_hTeacherHitNudgeTimer = 0
+        Return False
+    EndIf
+
+    $iDx = $TEACHER_HIT_NUDGE_OFFSET_X
+    $iDy = $TEACHER_HIT_NUDGE_OFFSET_Y
+    Return True
+EndFunc
+
 Func Teacher_UpdateHpChanges()
     If UBound($g_aTeacherHpChanges) = 0 Then
         Return

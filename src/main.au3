@@ -1655,6 +1655,14 @@ Global $g_fSequencedAttackDelayMs = 0
 Global $g_iScenePendingTurnDelta = 0
 Global $g_iMissionPendingEndCause = 0
 Global $g_aTeacherHpChanges[0][13]
+; Sursaut de James quand un eleve lui fait perdre du self-control (issue #898) :
+; le sprite se decale d'un cran, tient la position, puis revient d'un coup. Pur
+; decalage de rendu, la position monde ne bouge pas. Timer a 0 = pas de sursaut ;
+; l'etat se deduit entierement du temps ecoule, sans update par frame.
+Global Const $TEACHER_HIT_NUDGE_OFFSET_X = -1
+Global Const $TEACHER_HIT_NUDGE_OFFSET_Y = 1
+Global Const $TEACHER_HIT_NUDGE_DURATION_MS = 500
+Global $g_hTeacherHitNudgeTimer = 0
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
 ; vie restante (s), vie max (s), delai d'apparition restant (s),
 ; rgb contour (-1 = aucun), taille de police,
