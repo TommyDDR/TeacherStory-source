@@ -1639,6 +1639,13 @@ Func Render_DrawStudentBitmapLayer($hBitmap, $iDstX, $iDstY)
 EndFunc
 
 Func Render_DrawStudentBars($iIndex, $iX, $iY)
+    ; Entree en cours (US #900) : rien a dessiner ni a cuire avant le splash
+    ; « Enseignez ! ». Point de passage unique de tous les sites d'affichage du
+    ; bandeau (eleve assis, marche, aureole de chouchou, composite de table).
+    If $g_bStudentBarsHiddenUntilFight Then
+        Return
+    EndIf
+
     Student_EnsureBarsBitmap($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentBarsBitmap) Then
         Return

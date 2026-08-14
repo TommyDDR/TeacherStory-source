@@ -1603,6 +1603,10 @@ Global $g_aStudentBarsStatePacked[0]
 ; Student_InvalidateStatusVisuals), ces valeurs ne sont jamais invalidees.
 Global $g_aStudentBarsPopStateMask[0]
 Global $g_aStudentBarsPopShift[0]
+; Entree en cours (US #900) : le bandeau vie/ennui reste masque tant que le
+; splash « Enseignez ! » n'est pas declenche -- le cours n'a pas commence, ces
+; jauges appartiennent au jeu et non a la mise en scene d'arrivee.
+Global $g_bStudentBarsHiddenUntilFight = False
 Global $g_aStudentLossIcons[0][17]
 Global $g_aStudentBoredomShiftIcons[0][14]
 ; Icones "pop" d'apparition (#648). Colonnes :

@@ -1308,6 +1308,17 @@ Func School_ArrivalSeatAllStudents($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 
     StudentSit_EnqueueAll()
 EndFunc
 
+; Fin de la mise en scene d'entree (US #900) : le cours commence, le bandeau
+; vie/ennui reapparait en meme temps que le splash « Enseignez ! ». Le drapeau
+; n'entre pas dans la cle de fraicheur du cache de groupe, la bascule impose
+; donc une invalidation (deux bascules par cours, hors boucle de rendu).
+; Idempotent : sert aussi de filet de securite en fin de cinematique.
+Func School_ArrivalRevealStudentBars($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not $g_bStudentBarsHiddenUntilFight Then Return
+    $g_bStudentBarsHiddenUntilFight = False
+    Render_InvalidateAllCaches()
+EndFunc
+
 ; Regards des eleves debout pendant l'arrivee (issue #707) : au passage du
 ; scooter ils regardent a droite (tete flippee), quand James marche dans le
 ; couloir ils regardent a gauche (orientation par defaut). Seule la tete pivote
@@ -1421,6 +1432,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _
             [$TCS_SCREEN_SHAKE, 0, 2, 500, 0, 0], _
             [$TCS_CALL, "School_ArrivalPlayFightJingle", 0, 0, 0, 0], _
+            [$TCS_CALL, "School_ArrivalRevealStudentBars", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_CALL, "AssistVisual_ArrivalGoPost", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
@@ -1494,6 +1506,11 @@ Func School_BeginCourseArrival()
     ; cinematique. La seule roulette doit etre celle du tirage de fin (#417).
     SkillRoulette_Finish()
     Skills_BeginArrivalRollDefer()
+    ; Masque le bandeau vie/ennui des eleves (US #900) : il ne revient qu'au
+    ; splash « Enseignez ! ». Invalidation pour purger les composites de table
+    ; ou il etait cuit.
+    $g_bStudentBarsHiddenUntilFight = True
+    Render_InvalidateAllCaches()
     School_StartArrivalCutscene()
 EndFunc
 
@@ -1513,6 +1530,10 @@ Func School_OnArrivalCutsceneEnd()
     ; fin de la cinematique. Si la retenue est encore active sans reprise
     ; programmee (cinematique ecourtee avant le splash), on la leve ici.
     Sound_ReleaseSceneMusicIfUnscheduled()
+    ; Meme logique pour le bandeau vie/ennui (US #900) : normalement revele par
+    ; le step qui precede le splash, on le remet ici si la cinematique a ete
+    ; ecourtee avant.
+    School_ArrivalRevealStudentBars()
     Render_InvalidateAllCaches()
     Teacher_StopSpecialAnimation()
     ; Maintenant seulement, on tire la main : Skills_RollTurnHand lance la
