@@ -837,6 +837,11 @@ Global $g_aSacrificeSkillIds[1] = [28]
 ; id, a cible unique (target_type 'student').
 Global $g_aToTheBoardSkillIds[1] = [22]
 
+; Skill « Travail personnel » (US #914, cf. PersonalWorkAnim.au3) : declare ici
+; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
+; Un seul id, a cible unique (target_type 'student').
+Global $g_aPersonalWorkSkillIds[1] = [29]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2225,6 +2230,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "PetSelectAnim.au3"
 #include "SacrificeAnim.au3"
 #include "ToTheBoardAnim.au3"
+#include "PersonalWorkAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du

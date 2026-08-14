@@ -275,6 +275,12 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If ToTheBoard_IsSkill($iSkillId) Then
         Return ToTheBoard_BuildCutscene($bFlipX)
     EndIf
+    ; « Travail personnel », son id unique (US #914). Memes steps que « Debout
+    ; là-dedans ! » et « Contre attaque » : James avance, se tourne, et aucun geste
+    ; n'est joue -- le skill ne se lit que dans l'etat pose sur l'eleve.
+    If PersonalWork_IsSkill($iSkillId) Then
+        Return PersonalWork_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
