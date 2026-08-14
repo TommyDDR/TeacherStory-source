@@ -26,6 +26,9 @@
 ; gauche vers le node d'apparition, sans cible eleve). Issue #686.
 Global Const $SKILL_CAST_FOREIGN_ASSISTANT_ID = 30
 
+; Skill « Changement de place » : James designe les deux places du doigt (US #902).
+Global Const $SKILL_CAST_SWAP_STUDENTS_ID = 7
+
 ; Duree d'affichage de la replique lancee pendant la pose d'invocation : couvre
 ; toute la sequence traits + fumee.
 Global Const $SKILL_CAST_SAY_MS = 2000
@@ -45,8 +48,9 @@ Global Const $SKILL_CAST_WAIT_TIMEOUT_MS = 15000
 ; scene depuis l'US #800 (ShoutAttackAnim.au3), qui construit ses steps et donc
 ; ses animations elle-meme. Idem pour « Interroger » (ids 9 / 14 / 15) depuis
 ; l'US #804 (QuestionAttackAnim.au3).
-Global $g_aSkillCastAnims[1][3] = [ _
-        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_FINGER, 90] _ ; Assistant étranger
+Global $g_aSkillCastAnims[2][3] = [ _
+        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_FINGER, 90], _ ; Assistant étranger
+        [$SKILL_CAST_SWAP_STUDENTS_ID, $JAMES_ANIM_FINGER, 90] _      ; Changement de place
         ]
 
 ; Skills exclus de la mise en scene : ceux qui ouvrent une UI (le menu doit
@@ -310,6 +314,19 @@ Func SkillCast_ApplyPending($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
                 Skills_FinalizeAppliedSkillByIndex($g_iSkillCastSkillIndex)
             EndIf
     EndSwitch
+EndFunc
+
+; « Changement de place » (US #902) : les deux emplacements s'allument ensemble,
+; au moment ou James les designe du doigt -- anneau au sol qui s'ouvre + points
+; montants sur chacun, dans la meme frame. Couleur laissee a la SOURCE des
+; effets, comme partout ailleurs. Les places sont relevees par l'appelant AVANT
+; la mutation, qui ecrase les ROW/COL des eleves deplaces. Ce module heberge
+; l'emetteur (et non SkillsLogic.au3, inclus avant Gfx.au3).
+Func SkillCast_PlaySwapSeatFx($iRowA, $iColA, $iRowB, $iColB)
+    Gfx_PlayAtSeat($TCS_GFX_MOVE_FEEDBACK, $iRowA, $iColA)
+    Gfx_PlayAtSeat($TCS_GFX_RISING_DOTS, $iRowA, $iColA)
+    Gfx_PlayAtSeat($TCS_GFX_MOVE_FEEDBACK, $iRowB, $iColB)
+    Gfx_PlayAtSeat($TCS_GFX_RISING_DOTS, $iRowB, $iColB)
 EndFunc
 
 ; Step WAIT_CALL : vrai quand plus aucune animation declenchee par le skill

@@ -460,6 +460,30 @@ Func Gfx_PlayAtStudent($sName, $iStudent, $iOffsetX = 0, $iOffsetY = 0, $iParam 
     Return Gfx_Play($sName, $iAnchorX + $iOffsetX, $iAnchorY + $iOffsetY, $iParam, $iColor)
 EndFunc
 
+; Ancre SOL d'une place, comptée depuis son ancre SPRITE (celle que rend
+; `Scene_GetSeatAnchor`, dans le même repère que $STUDENT_WORLD_X/Y) : le centre
+; horizontal du composite, et le bas de ses pieds. Ce sont les mêmes offsets que
+; $LATE_STUDENT_FEET_TO_ANCHOR_* (LateStudent.au3), au signe près — attention aux
+; deux espaces de coordonnées de la classe, les pieds tombent ~21 unités sous
+; l'ancre.
+Global Const $GFX_SEAT_FLOOR_OFFSET_X = $STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2)
+Global Const $GFX_SEAT_FLOOR_OFFSET_Y = $STUDENT_COMPOSITE_TOP + $STUDENT_COMPOSITE_HEIGHT
+
+; Un effet posé au SOL d'une PLACE, occupée ou non — c'est ce qui le distingue de
+; `Gfx_PlayAtStudent`, ancré sur la TÊTE d'un élève et donc inutilisable sur une
+; place vide ou que son occupant vient de quitter. False si aucune table n'occupe
+; cette case.
+Func Gfx_PlayAtSeat($sName, $iRow, $iCol, $iParam = 0, $iColor = -1)
+    Local $iSeatX = 0
+    Local $iSeatY = 0
+    If Not Scene_GetSeatAnchor($iRow, $iCol, $iSeatX, $iSeatY) Then
+        Return False
+    EndIf
+
+    Return Gfx_PlayAtWorld($sName, $iSeatX + $GFX_SEAT_FLOOR_OFFSET_X, _
+            $iSeatY + $GFX_SEAT_FLOOR_OFFSET_Y, $iParam, $iColor)
+EndFunc
+
 ; Les effets à DEUX points : le lanceur et sa cible, en coordonnées de couche.
 ; Retourne l'indice du projectile émis pour les lancers qui en rendent un
 ; (projObject, projLaunch), -1 sinon : c'est ce qui permet à l'appelant de

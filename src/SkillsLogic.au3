@@ -3187,10 +3187,17 @@ Func Skills_ApplyPairSkillNow($iSkillIndex, $iSourceStudent, $iTargetStudent)
             $mSwapNames["name1"] = Render_GetStudentFirstName($iSourceStudent)
             $mSwapNames["name2"] = Render_GetStudentFirstName($iTargetStudent)
             Room_StartDecorSay("T_SwapTwoStudents", 0, $mSwapNames)
+            ; Places relevees AVANT l'echange : Scene_SwapStudentsTables ecrase
+            ; les ROW/COL des deux eleves (US #902).
+            Local $iRowA = $g_aStudents[$iSourceStudent][$STUDENT_ROW]
+            Local $iColA = $g_aStudents[$iSourceStudent][$STUDENT_COL]
+            Local $iRowB = $g_aStudents[$iTargetStudent][$STUDENT_ROW]
+            Local $iColB = $g_aStudents[$iTargetStudent][$STUDENT_COL]
             If Not Scene_SwapStudentsTables($iSourceStudent, $iTargetStudent) Then
                 $g_sSkillsLastError = "Echange impossible."
                 Return False
             EndIf
+            SkillCast_PlaySwapSeatFx($iRowA, $iColA, $iRowB, $iColB)
             ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
         Case Else
             $g_sSkillsLastError = "Action de paire non implemente."
@@ -3244,10 +3251,17 @@ Func Skills_ApplyPairTableSkillNow($iSkillIndex, $iSourceStudent, $iTableIndex)
     Local $mSwapName[]
     $mSwapName["name"] = Render_GetStudentFirstName($iSourceStudent)
     Room_StartDecorSay("T_SwapOneStudent", 0, $mSwapName)
+    ; Place de depart relevee AVANT le deplacement, celle d'arrivee lue sur la
+    ; table visee : Scene_MoveStudentToTable ecrase les ROW/COL (US #902).
+    Local $iFromRow = $g_aStudents[$iSourceStudent][$STUDENT_ROW]
+    Local $iFromCol = $g_aStudents[$iSourceStudent][$STUDENT_COL]
+    Local $iToRow = $g_aTables[$iTableIndex][$TABLE_ROW]
+    Local $iToCol = $g_aTables[$iTableIndex][$TABLE_COL]
     If Not Scene_MoveStudentToTable($iSourceStudent, $iTableIndex) Then
         $g_sSkillsLastError = "Deplacement impossible."
         Return False
     EndIf
+    SkillCast_PlaySwapSeatFx($iFromRow, $iFromCol, $iToRow, $iToCol)
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
 
     Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
