@@ -295,6 +295,14 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If ElbowNudge_IsSkill($iSkillId) Then
         Return ElbowNudge_BuildCutscene($bFlipX)
     EndIf
+    ; « Volonté de fer », son id unique (US #924), deuxieme action de CHOUCHOU mise
+    ; en scene et premier skill de l'epic a viser JAMES (target_type 'self') : sans
+    ; cible eleve $bFlipX vaut 0 et il reste face aux tables. Aucun geste, aucun Fx
+    ; -- le soin ne se lit que dans le « +1 » et le son que l'effet joue lui-meme --,
+    ; puis il tient sa place le temps que ce « +1 » soit lu.
+    If IronWill_IsSkill($iSkillId) Then
+        Return IronWill_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.

@@ -863,6 +863,13 @@ Global $g_aSeriousSkillIds[2] = [26, $PICHENETTE_SKILL_ID]
 ; « Choisir un chouchou ».
 Global $g_aElbowNudgeSkillIds[1] = [49]
 
+; Skill « Volonté de fer » (US #924, cf. IronWillAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, SANS cible eleve (target_type 'self') : c'est le premier skill de l'epic qui
+; vise James lui-meme. Comme « Coup de coude », c'est une action de CHOUCHOU, elle
+; n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
+Global $g_aIronWillSkillIds[1] = [48]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2254,6 +2261,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "PersonalWorkAnim.au3"
 #include "SeriousAnim.au3"
 #include "ElbowNudgeAnim.au3"
+#include "IronWillAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
