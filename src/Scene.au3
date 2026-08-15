@@ -746,7 +746,7 @@ Func Scene_GenerateStudents()
         $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, 14, 1)
         $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
         $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = Random($STUDENT_MOUTH_IDLE_FIRST, $STUDENT_MOUTH_IDLE_LAST, 1)
-        $g_aStudents[$i][$STUDENT_EYES_ID] = Random(0, 14, 1)
+        $g_aStudents[$i][$STUDENT_EYES_ID] = $STUDENT_EYES_IDLE_POOL[Random(0, UBound($STUDENT_EYES_IDLE_POOL) - 1, 1)]
         $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = Student_RandomClothTint()
         $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
         $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()

@@ -242,6 +242,18 @@ Global Const $STUDENT_EYES_MAL_CRANE = 9
 ; Yeux de l'eleve ramolli (4e colonne, US #934) : memes regles, avec la bouche
 ; $STUDENT_MOUTH_OH et les bulles semees sur sa tete.
 Global Const $STUDENT_EYES_RAMOLLO = 3
+; Yeux vitreux de l'eleve sous « Valium » (15e colonne, US #938) : portes tant
+; qu'il a l'etat Inoffensif, avec la bouche $STUDENT_MOUTH_OUVERTE. Contrairement
+; aux precedents, ce visuel ne s'IMPOSE pas -- il remplace seulement le visage au
+; repos de l'eleve (cf. $STATE_VFX_TIER_DEFAULT dans $STATE_VFX_TABLE).
+Global Const $STUDENT_EYES_VALIUM = 14
+; Colonnes tirables a la creation d'un eleve (US #938). C'est une LISTE et non une
+; plage : les regards trop marques restent la signature de ce qui les pose, un
+; eleve lambda ne doit pas naitre avec les yeux de l'endormi (1), du ramolli (3),
+; de l'etonne (10), du KO (11) ni du drogue (14). Les colonnes 12 et 13 sont
+; ecartees pour la meme raison. Les colonnes 2 et 9 y sont en revanche gardees :
+; elles se lisent comme des regards ordinaires.
+Global Const $STUDENT_EYES_IDLE_POOL[8] = [0, 2, 4, 5, 6, 7, 8, 9]
 ; Etat « KO » de la table `etats` : declare ici (et non dans un module) parce
 ; qu'il est lu par le rendu comme par la logique d'attaques.
 Global Const $STUDENT_ETAT_ID_KO = 6
@@ -261,6 +273,11 @@ Global Const $STUDENT_ETAT_ID_EXERCISE = 38
 ; l'eleve qui les subit, decrit dans $STATE_VFX_TABLE (StudentStateVfx.au3).
 Global Const $STUDENT_ETAT_ID_HEADACHE = 35
 Global Const $STUDENT_ETAT_ID_SOFTENED = 36
+; Etat « Inoffensif » de la table `etats` (US #938), pose entre autres par le
+; skill « Valium » : declare ici pour la meme raison -- il porte lui aussi un
+; visuel decrit dans $STATE_VFX_TABLE. Doublon assume de
+; $RAISE_HAND_STATE_INOFFENSIF (RaiseHand.au3), comme 35 et 36 avant lui.
+Global Const $STUDENT_ETAT_ID_HARMLESS = 17
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -896,6 +913,13 @@ Global $g_aMeditationSkillIds[1] = [50]
 ; en scene, elle n'est jouable qu'une fois recuperee par « Choisir un chouchou »
 ; -- et c'est la seule ou le chouchou AGIT, en prenant la parole.
 Global $g_aExplanationsSkillIds[1] = [51]
+
+; Skill « Valium » (US #938, cf. ValiumAnim.au3) : declare ici pour la meme raison
+; que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id, a cible
+; unique (target_type 'student') : $bFlipX est donc calcule et James se tourne
+; vers l'eleve, comme « Méditation ». Cinquieme action de CHOUCHOU mise en scene,
+; elle n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
+Global $g_aValiumSkillIds[1] = [52]
 
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
@@ -2294,6 +2318,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "IronWillAnim.au3"
 #include "MeditationAnim.au3"
 #include "ExplanationsAnim.au3"
+#include "ValiumAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du

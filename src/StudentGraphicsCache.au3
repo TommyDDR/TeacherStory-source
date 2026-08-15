@@ -749,20 +749,30 @@ Func Student_ClearExpression($iIndex)
 EndFunc
 
 ; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
-; Un etat porte passe avant tout le reste (le KO est « insensible a tout ») :
-; meme une expression posee par une animation ne rouvre pas les yeux d'un eleve
-; KO, endormi (US #818) ou mal au crane (US #934). Lequel gagne quand l'eleve en
-; porte plusieurs, et quels yeux chacun impose, est dans $STATE_VFX_TABLE.
+; Un etat porte se lit de part et d'autre de l'expression posee par une animation,
+; selon sa force ($STATE_VFX_TABLE) :
+;  - il l'IMPOSE (le KO est « insensible a tout ») : meme une expression ne rouvre
+;    pas les yeux d'un eleve KO, endormi (US #818) ou mal au crane (US #934) ;
+;  - il ne fait que remplacer le visage au REPOS (yeux vitreux de l'inoffensif,
+;    US #938) : une expression reprend alors la main, et les yeux d'etat
+;    reviennent des qu'elle est levee.
+; Lequel gagne quand l'eleve porte plusieurs de ces etats est dans la table, dont
+; l'ordre vaut priorite -- avant toute question de force.
 Func Student_GetCurrentEyesId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return 0
     EndIf
-    Local $iStateEyes = StateVfx_GetEyesId($iIndex)
-    If $iStateEyes <> $STATE_VFX_KEEP Then
-        Return $iStateEyes
+    Local $iStateRow = StateVfx_GetActiveRow($iIndex)
+    Local $iForcedEyes = StateVfx_RowTrait($iStateRow, $STATE_VFX_EYES, $STATE_VFX_TIER_FORCE)
+    If $iForcedEyes <> $STATE_VFX_KEEP Then
+        Return $iForcedEyes
     EndIf
     If $iIndex < UBound($g_aStudentExprEyes) And Int($g_aStudentExprEyes[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprEyes[$iIndex])
+    EndIf
+    Local $iDefaultEyes = StateVfx_RowTrait($iStateRow, $STATE_VFX_EYES, $STATE_VFX_TIER_DEFAULT)
+    If $iDefaultEyes <> $STATE_VFX_KEEP Then
+        Return $iDefaultEyes
     EndIf
     Return Int($g_aStudents[$iIndex][$STUDENT_EYES_ID])
 EndFunc
@@ -781,19 +791,28 @@ EndFunc
 ; d'expression si elle est posee, sinon une expression liee a son etat de jeu,
 ; sinon sa bouche au repos tiree au hasard a sa creation.
 ; L'eleve KO n'a pas de bouche du tout (US #856), celui qui a mal au crane garde
-; la bouche « ooh » (US #934) : comme pour les yeux, l'etat passe avant toute
-; surcharge d'expression posee par une animation, et $STATE_VFX_TABLE dit lequel
-; l'emporte quand l'eleve en porte plusieurs.
+; la bouche « ooh » (US #934) : comme pour les yeux, ces etats-la passent avant
+; toute surcharge d'expression posee par une animation, et $STATE_VFX_TABLE dit
+; lequel l'emporte quand l'eleve en porte plusieurs.
+; La bouche ouverte de l'inoffensif (US #938), elle, ne s'impose pas : elle se lit
+; APRES l'expression -- mais avant les deductions d'ennui ci-dessous, sinon un
+; eleve drogue a l'ennui au plancher sourirait et le visuel serait invisible la
+; moitie du temps.
 Func Student_GetCurrentMouthId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_MOUTH_IDLE_FIRST
     EndIf
-    Local $iStateMouth = StateVfx_GetMouthId($iIndex)
-    If $iStateMouth <> $STATE_VFX_KEEP Then
-        Return $iStateMouth
+    Local $iStateRow = StateVfx_GetActiveRow($iIndex)
+    Local $iForcedMouth = StateVfx_RowTrait($iStateRow, $STATE_VFX_MOUTH, $STATE_VFX_TIER_FORCE)
+    If $iForcedMouth <> $STATE_VFX_KEEP Then
+        Return $iForcedMouth
     EndIf
     If $iIndex < UBound($g_aStudentExprMouth) And Int($g_aStudentExprMouth[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprMouth[$iIndex])
+    EndIf
+    Local $iDefaultMouth = StateVfx_RowTrait($iStateRow, $STATE_VFX_MOUTH, $STATE_VFX_TIER_DEFAULT)
+    If $iDefaultMouth <> $STATE_VFX_KEEP Then
+        Return $iDefaultMouth
     EndIf
     ; Plus aucun point d'ennui : l'eleve sourit.
     Local $iBoredom = Int($g_aStudents[$iIndex][$STUDENT_BOREDOM])

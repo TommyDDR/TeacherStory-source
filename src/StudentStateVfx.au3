@@ -31,11 +31,22 @@
 ; = pas de bouche du tout, pour le KO).
 Global Const $STATE_VFX_KEEP = -2
 
+; Force du visuel (US #938). Deux etats peuvent porter un visage sans le porter de
+; la meme maniere :
+;   FORCE   : le visage s'IMPOSE. Meme une expression posee par une animation ne
+;             rouvre pas les yeux d'un KO ou d'un endormi.
+;   DEFAUT  : le visage remplace seulement le visage AU REPOS de l'eleve. Une
+;             expression posee par une animation (Student_SetExpression) reprend
+;             la main dessus, et le visage d'etat revient quand elle est levee.
+Global Const $STATE_VFX_TIER_FORCE = 0
+Global Const $STATE_VFX_TIER_DEFAULT = 1
+
 Global Enum _
         $STATE_VFX_ETAT_ID, _
         $STATE_VFX_EYES, _
         $STATE_VFX_MOUTH, _
-        $STATE_VFX_FX_NAME
+        $STATE_VFX_FX_NAME, _
+        $STATE_VFX_TIER
 
 ; Indices de ligne, pour les modules qui ont besoin de NOMMER un visuel plutot
 ; que de le lire (cf. SleepBubble_IsVisibleFor). A tenir en phase avec la table.
@@ -43,17 +54,22 @@ Global Const $STATE_VFX_ROW_KO = 0
 Global Const $STATE_VFX_ROW_ASLEEP = 1
 Global Const $STATE_VFX_ROW_SOFTENED = 2
 Global Const $STATE_VFX_ROW_HEADACHE = 3
+Global Const $STATE_VFX_ROW_HARMLESS = 4
 
-; La table. Ordre = priorite : KO > Endormi > Ramollo > Mal au crane.
+; La table. Ordre = priorite : KO > Endormi > Ramollo > Mal au crane > Inoffensif.
+; La priorite se joue AVANT la force : un eleve KO et inoffensif retombe sur la
+; ligne KO, donc sur un visage impose -- l'inoffensif ne repasse pas derriere.
 ;   ETAT_ID : etat de la table `etats` qui declenche le visuel
-;   EYES    : colonne d'yeux imposee, ou $STATE_VFX_KEEP
-;   MOUTH   : colonne de bouche imposee, ou $STATE_VFX_KEEP
+;   EYES    : colonne d'yeux portee, ou $STATE_VFX_KEEP
+;   MOUTH   : colonne de bouche portee, ou $STATE_VFX_KEEP
 ;   FX_NAME : effet de particules reseme en boucle sur la tete, ou "" (aucun)
-Global Const $STATE_VFX_TABLE[4][4] = [ _
-        [$STUDENT_ETAT_ID_KO, $STUDENT_EYES_KO, $STUDENT_MOUTH_NONE, ""], _
-        [$STUDENT_ETAT_ID_ASLEEP, $STUDENT_EYES_ASLEEP, $STATE_VFX_KEEP, ""], _
-        [$STUDENT_ETAT_ID_SOFTENED, $STUDENT_EYES_RAMOLLO, $STUDENT_MOUTH_OH, $TCS_GFX_BUBBLES], _
-        [$STUDENT_ETAT_ID_HEADACHE, $STUDENT_EYES_MAL_CRANE, $STUDENT_MOUTH_OOH, ""]]
+;   TIER    : $STATE_VFX_TIER_FORCE ou $STATE_VFX_TIER_DEFAULT (cf. ci-dessus)
+Global Const $STATE_VFX_TABLE[5][5] = [ _
+        [$STUDENT_ETAT_ID_KO, $STUDENT_EYES_KO, $STUDENT_MOUTH_NONE, "", $STATE_VFX_TIER_FORCE], _
+        [$STUDENT_ETAT_ID_ASLEEP, $STUDENT_EYES_ASLEEP, $STATE_VFX_KEEP, "", $STATE_VFX_TIER_FORCE], _
+        [$STUDENT_ETAT_ID_SOFTENED, $STUDENT_EYES_RAMOLLO, $STUDENT_MOUTH_OH, $TCS_GFX_BUBBLES, $STATE_VFX_TIER_FORCE], _
+        [$STUDENT_ETAT_ID_HEADACHE, $STUDENT_EYES_MAL_CRANE, $STUDENT_MOUTH_OOH, "", $STATE_VFX_TIER_FORCE], _
+        [$STUDENT_ETAT_ID_HARMLESS, $STUDENT_EYES_VALIUM, $STUDENT_MOUTH_OUVERTE, "", $STATE_VFX_TIER_DEFAULT]]
 
 ; --- Boucle de particules ---------------------------------------------------
 ; $TCS_GFX_BUBBLES est un BURST : il seme sa gerbe et s'eteint. Un visuel qui
@@ -118,25 +134,24 @@ Func StateVfx_FindRowForEtat($iEtatId)
     Return -1
 EndFunc
 
-; Colonne d'yeux / de bouche imposee par le visuel d'etat de cet eleve, ou
-; $STATE_VFX_KEEP quand il n'y en a pas -- l'appelant retombe alors sur ses
-; propres regles. Les deux passent AVANT une expression posee par une animation :
-; le KO est « insensible a tout », et les trois autres etats suivent la meme
-; regle.
-Func StateVfx_GetEyesId($iStudent)
-    Local $iRow = StateVfx_GetActiveRow($iStudent)
+; Colonne d'yeux / de bouche portee par une ligne de la table, ou $STATE_VFX_KEEP
+; quand elle ne dit rien de ce trait A CETTE FORCE-LA (ligne absente, trait laisse
+; deduit, ou visuel de l'autre force) -- l'appelant retombe alors sur ses propres
+; regles.
+;
+; La ligne est resolue par l'APPELANT et passee ici (US #938) : le rendu du visage
+; interroge le meme visuel deux fois, une fois pour ce qu'il impose et une fois
+; pour ce qu'il ne fait que suggerer, de part et d'autre de l'expression posee par
+; une animation. Un seul StateVfx_GetActiveRow couvre donc les deux lectures --
+; c'est lui qui balaye les etats actifs, et il est appele par eleve et par frame.
+Func StateVfx_RowTrait($iRow, $iColumn, $iTier)
     If $iRow < 0 Then
         Return $STATE_VFX_KEEP
     EndIf
-    Return Int($STATE_VFX_TABLE[$iRow][$STATE_VFX_EYES])
-EndFunc
-
-Func StateVfx_GetMouthId($iStudent)
-    Local $iRow = StateVfx_GetActiveRow($iStudent)
-    If $iRow < 0 Then
+    If Int($STATE_VFX_TABLE[$iRow][$STATE_VFX_TIER]) <> Int($iTier) Then
         Return $STATE_VFX_KEEP
     EndIf
-    Return Int($STATE_VFX_TABLE[$iRow][$STATE_VFX_MOUTH])
+    Return Int($STATE_VFX_TABLE[$iRow][$iColumn])
 EndFunc
 
 ; L'eleve peut-il montrer un visuel d'etat ? Un eleve absent de la salle (retard,

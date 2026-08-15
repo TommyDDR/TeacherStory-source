@@ -320,6 +320,14 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Explanations_IsSkill($iSkillId) Then
         Return Explanations_BuildCutscene($bFlipX)
     EndIf
+    ; « Valium », son id unique (US #938), cinquieme action de CHOUCHOU mise en
+    ; scene. Memes steps que « Méditation », cible unique comprise : $bFlipX est
+    ; calcule et James se tourne vers l'eleve. Aucun geste, aucun Fx -- le valium
+    ; ne se lit que dans le visage de l'eleve, qui bascule d'un coup en yeux
+    ; vitreux et bouche ouverte --, puis il tient sa place le temps qu'il soit lu.
+    If Valium_IsSkill($iSkillId) Then
+        Return Valium_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
