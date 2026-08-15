@@ -508,3 +508,6 @@ AssistantTip=::nom_assistant::|::description_assistant::
 # --- Leve la main (issue #735) ---
 S_Silence=...
 _Err_NotEnoughSelfControl=Vous n'avez pas assez de self-control pour cette réponse.
+
+# --- Exclusion : sursaut de l eleve (US #952) ---
+S_Shock=!!

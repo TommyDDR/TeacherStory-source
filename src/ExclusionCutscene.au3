@@ -1,17 +1,21 @@
 #include-once
 
-; Cutscene d'exclusion (US #727) : mise en scene du skill chouchou « Exclusion »
-; (id 65). James marche au node ATTACK, pointe l'eleve (2 premieres frames de
-; FINGER, fige la 2eme), 6 traits jaillissent en eventail au-dessus de la tete,
-; l'eleve fait un petit saut en arriere, marque une pause, est reajuste a sa
-; place, se met a pleurer (particules paraboliques asynchrones), refait un petit
-; saut sur place, puis sort par la porte (StudentExclude_StartRunner, cf. la
-; sortie deja en place). Les pleurs continuent jusqu'au depart.
+; Cutscene d'exclusion (US #727, remaniee US #952) : mise en scene du skill
+; chouchou « Exclusion » (id 65). James marche au node ATTACK, pointe l'eleve
+; (2 premieres frames de FINGER, fige la 2eme) en lancant « ::name::, tu sors ! »
+; sur une rafale de vent, et une gerbe de surprise part de la tete de l'eleve.
+; L'eleve sursaute (petit saut en arriere, visage effraye, « !! »), marque une
+; pause d'une seconde, est reajuste a sa place, puis s'effondre : yeux fermes,
+; son de debuff, visage qui tremble et pleurs. Il refait un petit saut sur place
+; puis sort par la porte (StudentExclude_StartRunner, cf. la sortie deja en
+; place). Les pleurs continuent jusqu'au depart.
 ;
 ; La timeline est portee par une cinematique TeacherCutscene dediee (steps
-; WAIT / CALL). Les VFX (traits, pleurs) et le deplacement fin de l'eleve
-; (sauts, reajustement) sont anismes frame par frame par ce module
-; (ExclusionCutscene_Update / _Draw), declenches par les wrappers TCS_CALL.
+; SAY / SOUND / WAIT / CALL). Les VFX passent par le moteur de particules
+; (Fx_Surprise, Fx_Cry via Gfx_PlayAtStudent) ; le deplacement fin de l'eleve
+; (sauts, reajustement) et le tremblement de son visage sont animes frame par
+; frame par ce module (ExclusionCutscene_Update), declenches par les wrappers
+; TCS_CALL.
 ; L'eleve est « detache » du composite de sa table (StudentWalk_StandBeside, mode
 ; STANDING, table rendue vide) pour pouvoir bouger sa position monde.
 ; Toutes les tailles sont en px MONDE, mises a l'echelle via $WORLD_RENDER_SCALE.
@@ -21,13 +25,14 @@
 ; Skill chouchou « Exclusion » (SaveSchema : INSERT skills id 65).
 Global Const $EXCLUSION_SKILL_ID = 65
 
-Global Const $EXCL_PI = 3.14159265358979
-
 ; James : 2 premieres frames de FINGER (0 -> 1), fige la 2eme.
 Global Const $EXCL_FINGER_FRAME_MS = 90
 
-; --- Traits autour de la tete (eventail sur le haut du cercle) --------------
-; Effet partage avec l'objet recu en classe (US #745) : cf. StudentHeadTraits.au3.
+; --- Pointage : replique, vent et gerbe de surprise (US #952) ---------------
+Global Const $EXCL_SAY_SFX = "assets/sounds/sfx/93__SFX_windLong.wav"
+Global Const $EXCL_SAY_MS = 1500
+; Temps laisse a la gerbe de surprise avant que l'eleve sursaute.
+Global Const $EXCL_SURPRISE_HOLD_MS = 500
 
 ; --- Saut en arriere (petite parabole) -------------------------------------
 Global Const $EXCL_HOPBACK_MS = 250
@@ -36,7 +41,8 @@ Global Const $EXCL_HOPBACK_BACK = 2         ; recul horizontal total (monde)
 Global Const $EXCL_HOPBACK_END_UP = 1       ; hauteur finale vs depart (monde)
 
 ; --- Pauses ----------------------------------------------------------------
-Global Const $EXCL_PAUSE_AFTER_HOP_MS = 500
+; Temps de sideration entre le sursaut et l'effondrement (US #952).
+Global Const $EXCL_PAUSE_AFTER_HOP_MS = 1000
 Global Const $EXCL_PAUSE_BEFORE_HOP2_MS = 500
 Global Const $EXCL_PAUSE_AFTER_HOP2_MS = 500
 
@@ -44,16 +50,14 @@ Global Const $EXCL_PAUSE_AFTER_HOP2_MS = 500
 Global Const $EXCL_HOP_MS = 100
 Global Const $EXCL_HOP_RISE = 1             ; hauteur (monde)
 
-; --- Pleurs (particules paraboliques) --------------------------------------
-Global Const $EXCL_TEAR_RGB = 0x00D0D0D0    ; 0xD0D0D0
-Global Const $EXCL_TEAR_SIZE = 1            ; taille monde de la particule
-Global Const $EXCL_TEAR_LIFE_MS = 750       ; duree de vie d'une particule
-Global Const $EXCL_TEAR_EMIT_MS = 40        ; intervalle d'emission
-Global Const $EXCL_TEAR_ANGLE_MIN_DEG = 30  ; direction (depuis l'horizontale)
-Global Const $EXCL_TEAR_ANGLE_MAX_DEG = 80
-Global Const $EXCL_TEAR_POWER_MIN = 30      ; vitesse initiale (px monde / s)
-Global Const $EXCL_TEAR_POWER_MAX = 70
-Global Const $EXCL_TEAR_GRAVITY = 150       ; acceleration (px monde / s^2)
+; --- Effondrement : pleurs et tremblement du visage (US #952) --------------
+Global Const $EXCL_CRY_SFX = "assets/sounds/sfx/73__SFX_debuff03.wav"
+; Fx_Cry est une gerbe d'environ 1,3 s : on la rejoue tant que l'eleve pleure,
+; a la cadence des effets d'etat ($STATE_VFX_FX_INTERVAL_MS).
+Global Const $EXCL_CRY_INTERVAL_MS = 1200
+Global Const $EXCL_SHAKE_OFFSET_X = -1      ; 1 px vers la gauche (monde)
+Global Const $EXCL_SHAKE_STEP_MS = 50       ; duree d'un mouvement
+Global Const $EXCL_SHAKE_CYCLES = 8         ; 8 aller-retours = 16 pas = 800 ms
 
 ; Type de mouvement fin de l'eleve pilote par ce module.
 Global Enum _
@@ -73,11 +77,14 @@ Global $g_fExclBackSign = -1
 Global $g_iExclMotion = $EXCL_MOTION_NONE
 Global $g_fExclMotionMs = 0
 
-; Pleurs (espace ECRAN, camera de classe fixe -> fixes au monde apres spawn) :
-; [x, y, vx, vy, elapsed_ms] (vitesses en px ecran / s).
-Global $g_aExclTears[0][5]
+; Pleurs : relance periodique de Fx_Cry sur la tete de l'eleve.
 Global $g_bExclCrying = False
-Global $g_fExclTearEmitAcc = 0
+Global $g_fExclCryAccMs = 0
+
+; Tremblement du visage : horloge et pas courant (cf. _UpdateFaceShake).
+Global $g_bExclShaking = False
+Global $g_fExclShakeMs = 0
+
 ; Vrai apres le declenchement de la sortie : les pleurs continuent tant que
 ; l'eleve marche vers la porte (independamment de la fin de la cinematique).
 Global $g_bExclExiting = False
@@ -145,7 +152,9 @@ Func ExclusionCutscene_TryStart($iSkillIndex, $iSkillId, $iTargetStudent)
     $g_iExclMotion = $EXCL_MOTION_NONE
     $g_fExclMotionMs = 0
     $g_bExclCrying = False
-    $g_fExclTearEmitAcc = 0
+    $g_fExclCryAccMs = 0
+    $g_bExclShaking = False
+    $g_fExclShakeMs = 0
     $g_bExclCutsceneActive = True
 
     ; La selection HUD est soldee des le clic (comme SkillCast) : elle resterait
@@ -159,13 +168,19 @@ Func ExclusionCutscene_TryStart($iSkillIndex, $iSkillId, $iTargetStudent)
 EndFunc
 
 Func ExclusionCutscene_BuildSteps($bFlip)
-    Local $aSteps[18][$TCS_COLS] = [ _
+    ; La replique part en meme temps que le doigt et n'attend pas : la bulle vit
+    ; sur les steps suivants (col 3 = 1, asynchrone), le temps que l'eleve
+    ; sursaute.
+    Local $sSayLine = L10n_Get("T_ExcludeStudent", __L10n_P("name", Render_GetStudentFirstName($g_iExclStudent)))
+    Local $aSteps[21][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, 0, 1, $EXCL_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlip], _
             [$TCS_CALL, "ExclusionCutscene_CbApply", 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "ExclusionCutscene_CbBeginTraits", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $HEAD_TRAITS_LIFE_MS, 0, 0, 0, 0, 0, 0], _
+            [$TCS_SAY, $sSayLine, $EXCL_SAY_MS, 1, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $EXCL_SAY_SFX, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "ExclusionCutscene_CbBeginSurprise", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT, $EXCL_SURPRISE_HOLD_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "ExclusionCutscene_CbBeginHopBack", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $EXCL_HOPBACK_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $EXCL_PAUSE_AFTER_HOP_MS, 0, 0, 0, 0, 0, 0], _
@@ -217,11 +232,17 @@ Func ExclusionCutscene_DetachTarget()
     StudentWalk_StandBeside($iStudent, 0, 0)
 EndFunc
 
-Func ExclusionCutscene_CbBeginTraits($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    HeadTraits_Spawn($g_iExclStudent)
+; Gerbe de surprise sur la tete de l'eleve, au moment ou James le pointe. Elle a
+; remplace l'eventail de traits de la premiere version (US #952) ; le module
+; StudentHeadTraits reste en place, l'objet recu en classe l'utilise toujours.
+Func ExclusionCutscene_CbBeginSurprise($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Gfx_PlayAtStudent($TCS_GFX_SURPRISE, $g_iExclStudent)
 EndFunc
 
 Func ExclusionCutscene_CbBeginHopBack($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ; Sursaut : visage effraye et cri, poses avec le saut (US #952).
+    Student_SetExpression($g_iExclStudent, $STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ETONNE, -1)
+    StudentSay_Show($g_iExclStudent, L10n_Get("S_Shock"))
     ; Recule a l'oppose de la porte (l'eleve « recule » loin de la sortie).
     Local $fDoorX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
     $g_fExclBackSign = ($g_fExclSeatX < $fDoorX) ? -1 : 1
@@ -234,10 +255,18 @@ Func ExclusionCutscene_CbReadjust($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
     $g_iExclMotion = $EXCL_MOTION_NONE
 EndFunc
 
+; Effondrement (US #952) : l'eleve ferme les yeux, garde sa bouche effrayee, et
+; son visage se met a trembler pendant qu'il pleure.
+; $STUDENT_EYES_ASLEEP est la colonne des yeux fermes : elle sert ici aussi, il
+; n'y a pas deux colonnes de yeux fermes dans la feuille.
 Func ExclusionCutscene_CbBeginCry($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Student_SetExpression($g_iExclStudent, $STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ASLEEP, -1)
+    Sound_PlaySfx($EXCL_CRY_SFX)
+    $g_bExclShaking = True
+    $g_fExclShakeMs = 0
     $g_bExclCrying = True
-    ; Emet une premiere particule des le prochain Update.
-    $g_fExclTearEmitAcc = $EXCL_TEAR_EMIT_MS
+    ; Premiere gerbe de larmes des le prochain Update.
+    $g_fExclCryAccMs = $EXCL_CRY_INTERVAL_MS
 EndFunc
 
 Func ExclusionCutscene_CbBeginHop($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -267,18 +296,24 @@ Func ExclusionCutscene_SnapToSeat()
     $g_aStudents[$g_iExclStudent][$STUDENT_WORLD_Y] = $g_fExclSeatY
 EndFunc
 
-; Appele chaque frame en classe (meme quand la cinematique n'est plus active, le
-; temps que les pleurs deja emis finissent leur vie).
+; Appele chaque frame en classe (meme quand la cinematique n'est plus active : les
+; pleurs et le tremblement debordent volontairement sur la marche vers la porte).
 Func ExclusionCutscene_Update()
     Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
     If $fDeltaMs <= 0 Then Return
 
     ExclusionCutscene_UpdateStudentMotion($fDeltaMs)
-    ExclusionCutscene_UpdateTears($fDeltaMs)
+    ExclusionCutscene_UpdateFaceShake($fDeltaMs)
+    ExclusionCutscene_UpdateCry($fDeltaMs)
 
     ; Sortie terminee (l'eleve a atteint la porte et a disparu en fondu : son
-    ; marcheur a ete retire) : on coupe les pleurs et on cesse de le suivre.
+    ; marcheur a ete retire) : on coupe les pleurs et on cesse de le suivre. Son
+    ; visage est rendu a son etat de jeu : sa place sera reprise par un autre
+    ; eleve au cours suivant, elle ne doit rien garder de l'exclusion.
     If $g_bExclExiting And $g_iExclStudent >= 0 And Not StudentWalk_IsWalking($g_iExclStudent) Then
+        Student_ClearExpression($g_iExclStudent)
+        Student_SetFaceShakeX($g_iExclStudent, 0)
+        $g_bExclShaking = False
         $g_bExclCrying = False
         $g_bExclExiting = False
         $g_iExclStudent = -1
@@ -319,85 +354,35 @@ Func ExclusionCutscene_UpdateStudentMotion($fDeltaMs)
     EndIf
 EndFunc
 
-Func ExclusionCutscene_UpdateTears($fDeltaMs)
-    ; Emission tant que l'eleve pleure et qu'il est encore pilote.
-    If $g_bExclCrying And $g_iExclStudent >= 0 Then
-        $g_fExclTearEmitAcc += $fDeltaMs
-        While $g_fExclTearEmitAcc >= $EXCL_TEAR_EMIT_MS
-            $g_fExclTearEmitAcc -= $EXCL_TEAR_EMIT_MS
-            ExclusionCutscene_SpawnTear()
-        WEnd
+; Pleurs (US #952) : Fx_Cry est une gerbe d'environ 1,3 s, on la rejoue tant que
+; l'eleve pleure. Elle est reancree sur sa tete a chaque relance, les larmes le
+; suivent donc pendant sa marche vers la porte (les particules maison de la
+; premiere version restaient sur place).
+Func ExclusionCutscene_UpdateCry($fDeltaMs)
+    If Not $g_bExclCrying Or $g_iExclStudent < 0 Then Return
+    $g_fExclCryAccMs += $fDeltaMs
+    If $g_fExclCryAccMs < $EXCL_CRY_INTERVAL_MS Then Return
+    $g_fExclCryAccMs = 0
+    Gfx_PlayAtStudent($TCS_GFX_CRY, $g_iExclStudent)
+EndFunc
+
+; Tremblement du visage (US #952) : les yeux et la bouche glissent d'1 px vers la
+; gauche puis reviennent a leur place, $EXCL_SHAKE_CYCLES fois. Un pas dure
+; $EXCL_SHAKE_STEP_MS : les pas pairs sont decales, les impairs a la place. La
+; tete, elle, ne bouge pas (cf. Student_SetFaceShakeX).
+Func ExclusionCutscene_UpdateFaceShake($fDeltaMs)
+    If Not $g_bExclShaking Then Return
+    If $g_iExclStudent < 0 Then
+        $g_bExclShaking = False
+        Return
     EndIf
 
-    Local $iCount = UBound($g_aExclTears)
-    If $iCount = 0 Then Return
-
-    Local $fDt = $fDeltaMs / 1000
-    Local $fGravity = $EXCL_TEAR_GRAVITY * $WORLD_RENDER_SCALE
-    Local $iWrite = 0
-    For $i = 0 To $iCount - 1
-        Local $fElapsed = $g_aExclTears[$i][4] + $fDeltaMs
-        If $fElapsed >= $EXCL_TEAR_LIFE_MS Then ContinueLoop
-
-        ; Integration d'Euler : la particule vit sa vie a l'endroit ou elle est
-        ; apparue (position ecran memorisee, independante de l'eleve).
-        Local $fVx = $g_aExclTears[$i][2]
-        Local $fVy = $g_aExclTears[$i][3]
-        Local $fX = $g_aExclTears[$i][0] + ($fVx * $fDt)
-        Local $fY = $g_aExclTears[$i][1] + ($fVy * $fDt)
-        $fVy += $fGravity * $fDt
-
-        $g_aExclTears[$iWrite][0] = $fX
-        $g_aExclTears[$iWrite][1] = $fY
-        $g_aExclTears[$iWrite][2] = $fVx
-        $g_aExclTears[$iWrite][3] = $fVy
-        $g_aExclTears[$iWrite][4] = $fElapsed
-        $iWrite += 1
-    Next
-    ReDim $g_aExclTears[$iWrite][5]
-EndFunc
-
-Func ExclusionCutscene_SpawnTear()
-    Local $iHeadX = 0
-    Local $iHeadY = 0
-    If Not Student_GetHeadScreenPoint($g_iExclStudent, $iHeadX, $iHeadY) Then Return
-
-    Local $fAngle = Random($EXCL_TEAR_ANGLE_MIN_DEG, $EXCL_TEAR_ANGLE_MAX_DEG) * $EXCL_PI / 180
-    Local $fPower = Random($EXCL_TEAR_POWER_MIN, $EXCL_TEAR_POWER_MAX)
-    Local $fSide = (Random(0, 1, 1) = 0) ? -1 : 1
-    ; Vitesses en px ecran / s (jet vers le haut, ecran Y vers le bas).
-    Local $fVx = $fSide * $fPower * Cos($fAngle) * $WORLD_RENDER_SCALE
-    Local $fVy = -$fPower * Sin($fAngle) * $WORLD_RENDER_SCALE
-
-    Local $iBase = UBound($g_aExclTears)
-    ReDim $g_aExclTears[$iBase + 1][5]
-    $g_aExclTears[$iBase][0] = $iHeadX
-    $g_aExclTears[$iBase][1] = $iHeadY
-    $g_aExclTears[$iBase][2] = $fVx
-    $g_aExclTears[$iBase][3] = $fVy
-    $g_aExclTears[$iBase][4] = 0
-EndFunc
-
-;--- Rendu ------------------------------------------------------------------
-
-Func ExclusionCutscene_Draw()
-    ExclusionCutscene_DrawTears()
-EndFunc
-
-Func ExclusionCutscene_DrawTears()
-    Local $iCount = UBound($g_aExclTears)
-    If $iCount = 0 Then Return
-
-    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
-    Local $iSize = Render_ScaledSize($EXCL_TEAR_SIZE)
-    If $iSize < 1 Then $iSize = 1
-    Local $iColor = BitOR(0xFF000000, $EXCL_TEAR_RGB)
-
-    For $i = 0 To $iCount - 1
-        Local $iX = Int($g_aExclTears[$i][0])
-        Local $iY = Int($g_aExclTears[$i][1])
-        Local $hBrush = Render_CreateSolidBrush($iColor)
-        _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iSize, $iSize, $hBrush)
-        _GDIPlus_BrushDispose($hBrush)
-    Next
+    $g_fExclShakeMs += $fDeltaMs
+    Local $iStep = Int($g_fExclShakeMs / $EXCL_SHAKE_STEP_MS)
+    If $iStep >= $EXCL_SHAKE_CYCLES * 2 Then
+        $g_bExclShaking = False
+        Student_SetFaceShakeX($g_iExclStudent, 0)
+        Return
+    EndIf
+    Student_SetFaceShakeX($g_iExclStudent, (Mod($iStep, 2) = 0) ? $EXCL_SHAKE_OFFSET_X : 0)
 EndFunc

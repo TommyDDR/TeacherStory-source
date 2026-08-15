@@ -148,6 +148,8 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentExprMouth[0]
     ReDim $g_aStudentExprEyes[0]
     ReDim $g_aStudentExprArms[0]
+    ReDim $g_aStudentFaceShakeX[0]
+    ReDim $g_aStudentCompositeFaceShakeX[0]
     ; Versions par eleve remises a zero avec les composites (issue #737) : le
     ; bump global ci-dessus suffit a salir les composites de table, les compteurs
     ; individuels repartent donc de zero pour la nouvelle cohorte.
@@ -253,10 +255,13 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentExprMouth[UBound($g_aStudents)]
     ReDim $g_aStudentExprEyes[UBound($g_aStudents)]
     ReDim $g_aStudentExprArms[UBound($g_aStudents)]
+    ReDim $g_aStudentFaceShakeX[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeFaceShakeX[UBound($g_aStudents)]
     For $i = 0 To UBound($g_aStudents) - 1
         $g_aStudentExprMouth[$i] = -1
         $g_aStudentExprEyes[$i] = -1
         $g_aStudentExprArms[$i] = -1
+        $g_aStudentFaceShakeX[$i] = 0
     Next
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
@@ -285,6 +290,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeArms[$i] = Student_GetCurrentArmsIndex($i)
         $g_aStudentCompositeEyes[$i] = Student_GetCurrentEyesId($i)
         $g_aStudentCompositeHeadTurned[$i] = Student_IsHeadTurned($i)
+        $g_aStudentCompositeFaceShakeX[$i] = 0
         $g_aStudentCompositeLowerKo[$i] = Student_IsKo($i)
     Next
 
@@ -706,12 +712,17 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
         $iDstX += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_X)
         $iDstY += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_Y)
     EndIf
+    ; Visage qui tremble (US #952) : les seules couches yeux et bouche glissent
+    ; horizontalement, la tete et les cheveux restent ou ils sont. Sous le miroir
+    ; d'un tour de tete le decalage part de l'autre cote (la transformation vaut
+    ; pour tout le groupe) : aucune animation ne combine les deux aujourd'hui.
+    Local $iFaceShakeX = Render_ScaledOffset(Student_GetFaceShakeX($iIndex))
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * $STUDENT_HEAD_WIDTH, 0, $STUDENT_HEAD_WIDTH, 10, $iDstX + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_Y))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y))
     ; Bouche absente (eleve KO) : la couche est sautee, pas dessinee en colonne 0.
     Local $iMouthId = Student_GetCurrentMouthId($iIndex)
     If $iMouthId <> $STUDENT_MOUTH_NONE Then
-        Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y))
+        Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y))
     EndIf
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
 EndFunc
@@ -746,6 +757,24 @@ EndFunc
 
 Func Student_ClearExpression($iIndex)
     Student_SetExpression($iIndex, -1, -1, -1)
+EndFunc
+
+; --- Tremblement du visage (US #952) -----------------------------------------
+; Decalage horizontal en px MONDE des seules couches yeux et bouche : le visage
+; tremble dans une tete qui, elle, ne bouge pas. 0 = a sa place.
+; Comme la bouche et les yeux, la valeur est cuite dans le composite haut : la
+; poser le perime (cf. Student_EnsureCompositeUpper), au meme titre qu'un
+; changement d'expression. Un basculement toutes les 50 ms sur UN eleve recuit
+; donc son seul bitmap, sans toucher aux contours de glow (la silhouette ne
+; change pas).
+Func Student_SetFaceShakeX($iIndex, $iDx)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentFaceShakeX) Then Return
+    $g_aStudentFaceShakeX[$iIndex] = Int($iDx)
+EndFunc
+
+Func Student_GetFaceShakeX($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentFaceShakeX) Then Return 0
+    Return Int($g_aStudentFaceShakeX[$iIndex])
 EndFunc
 
 ; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
@@ -841,6 +870,9 @@ EndFunc
 ; le miroir de 12 px ne deplace que quelques pixels de cheveux dans un contour
 ; deja floute, et les tours de tete sont bien plus frequents qu'un changement de
 ; pose -- refaire les 3 convolutions a chaque fois couterait plus que le gain.
+; Le tremblement du visage (US #952) a en revanche SA colonne de cle : rien
+; d'autre ne change quand les yeux et la bouche glissent d'1 px. Il ne touche que
+; des pixels interieurs, les contours de glow restent donc valides eux aussi.
 ; Refait le composite BAS quand l'eleve entre ou sort de l'etat KO (US #858) :
 ; c'est la seule chose qui change ce bitmap, ses bras y etant dessines pour
 ; passer derriere le plateau de sa table. Les bitmaps de glow sont derives de
@@ -885,10 +917,12 @@ Func Student_EnsureCompositeUpper($iIndex)
     Local $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
     Local $iEyesId = Student_GetCurrentEyesId($iIndex)
     Local $bHeadTurned = Student_IsHeadTurned($iIndex)
+    Local $iFaceShakeX = Student_GetFaceShakeX($iIndex)
     If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
             And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex _
             And $g_aStudentCompositeEyes[$iIndex] = $iEyesId _
-            And $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned Then
+            And $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned _
+            And $g_aStudentCompositeFaceShakeX[$iIndex] = $iFaceShakeX Then
         Return
     EndIf
     Local $bArmsChanged = ($g_aStudentCompositeUpper[$iIndex] = 0 Or $g_aStudentCompositeArms[$iIndex] <> $iArmsIndex)
@@ -908,6 +942,7 @@ Func Student_EnsureCompositeUpper($iIndex)
     $g_aStudentCompositeArms[$iIndex] = $iArmsIndex
     $g_aStudentCompositeEyes[$iIndex] = $iEyesId
     $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned
+    $g_aStudentCompositeFaceShakeX[$iIndex] = $iFaceShakeX
 
     ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
     ; perimes, on les recuit sur la nouvelle pose (cf. en-tete). Sauf pendant une

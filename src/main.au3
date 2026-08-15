@@ -1672,6 +1672,12 @@ Global $g_aStudentCompositeEyes[0]
 Global $g_aStudentExprMouth[0]
 Global $g_aStudentExprEyes[0]
 Global $g_aStudentExprArms[0]
+; Tremblement du visage (US #952) : decalage horizontal en px MONDE applique aux
+; seules couches yeux et bouche, pose par une animation le temps d'un effet (0 au
+; repos). Cuit dans le composite haut comme la bouche et les yeux ci-dessus, il a
+; donc sa propre colonne de cle. Cf. Student_SetFaceShakeX.
+Global $g_aStudentFaceShakeX[0]
+Global $g_aStudentCompositeFaceShakeX[0]
 ; Tour de tete cuit dans le composite haut (US #741) : meme principe que la
 ; bouche et les bras ci-dessus, le miroir du groupe tete est baked dans le
 ; bitmap plutot que rejoue par frame. Cf. Student_EnsureCompositeUpper.
@@ -6150,7 +6156,6 @@ Func Render_DrawScene()
         ClassroomObject_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         XpGainVfx_Draw()
-        ExclusionCutscene_Draw()
         HeadTraits_Draw()
         ForeignAssistant_DrawSummonVfx()
         Render_DrawTeacherHpChanges()
