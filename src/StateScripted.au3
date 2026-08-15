@@ -113,48 +113,11 @@ Func State_ResolveBombAdvance($iStudentId)
     State_AddActiveState($iStudentId, $iNextEtatId, $iSourceId)
 EndFunc
 
-; Les eleves des 8 cases autour de celle d'un eleve, diagonales comprises : c'est
-; « les eleves autour » de la bombe (US #868). Un ecart d'AU PLUS une case sur
-; chacun des deux axes, la ou State_GetNeighborStudentIndices demande une somme
-; d'ecarts de 1 exactement (les quatre voisins orthogonaux, voisinage « de
-; table » d'Amoureux, Clone et Transfert vital, qui ne bouge pas).
-;
-; Balayer les ELEVES et non les cases regle d'un coup les deux cas ou il n'y a
-; personne : une case sans table est un couloir, une table peut etre vide, et ni
-; l'un ni l'autre ne rend d'eleve. ON NE VA PAS PLUS LOIN -- l'explosion ne saute
-; pas par-dessus pour aller chercher la case d'apres.
-;
-; L'activite des eleves rendus n'est PAS filtree ici (retard, exclusion,
-; toilettes, deja battu) : c'est l'appelant qui la verifie, comme pour l'autre
-; voisinage. Un retardataire pas encore assis n'a pas de place a lui, mais il
-; n'est pas actif non plus.
-Func State_GetSurroundingStudentIndices($iStudentId)
-    Local $aNeighbors[0]
-    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
-        Return $aNeighbors
-    EndIf
-
-    Local $iRow = Int($g_aStudents[$iStudentId][$STUDENT_ROW])
-    Local $iCol = Int($g_aStudents[$iStudentId][$STUDENT_COL])
-
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iStudentId Then
-            ContinueLoop
-        EndIf
-
-        If Abs(Int($g_aStudents[$i][$STUDENT_ROW]) - $iRow) > 1 Then
-            ContinueLoop
-        EndIf
-        If Abs(Int($g_aStudents[$i][$STUDENT_COL]) - $iCol) > 1 Then
-            ContinueLoop
-        EndIf
-
-        ReDim $aNeighbors[UBound($aNeighbors) + 1]
-        $aNeighbors[UBound($aNeighbors) - 1] = $i
-    Next
-
-    Return $aNeighbors
-EndFunc
+; Les 8 cases autour vivaient ici sous le nom State_GetSurroundingStudentIndices
+; (US #868, « les eleves autour » de la bombe), a cote d'un second voisinage a 4
+; cases pour les skills. L'US #962 n'en a plus laisse qu'un :
+; State_GetNeighborStudentIndices rend desormais ces memes 8 cases, la bombe
+; l'appelle comme tout le monde.
 
 Func State_ScriptClone(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
     Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
@@ -189,7 +152,9 @@ Func State_ScriptAmoureux(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
         Return
     EndIf
 
-    Local $bAdjacent = State_AreStudentsNeighbors($iStudentId, $iSourceId)
+    ; « A cote de son amoureux » = MEME TABLE, tables collees (US #962) : le
+    ; voisinage des 8 tables autour ne concerne pas cet etat.
+    Local $bAdjacent = State_AreStudentsAtSameTable($iStudentId, $iSourceId)
     Switch $sTiming
         Case "turn_start"
             If Not $bAdjacent Then
@@ -226,9 +191,9 @@ Func State_ScriptBombe(ByRef $tEntity, $sTiming, ByRef $tContext)
                 Return
             EndIf
 
-            ; Les 8 cases autour, diagonales comprises : couloir ou table vide,
+            ; Les 8 cases autour, diagonales comprises : allee ou table vide,
             ; il n'y a personne et on ne va pas plus loin.
-            Local $aNeighbors = State_GetSurroundingStudentIndices($iStudentId)
+            Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
             For $i = 0 To UBound($aNeighbors) - 1
                 If Not State_IsStudentActive($aNeighbors[$i]) Then
                     ContinueLoop
@@ -243,7 +208,18 @@ Func State_ScriptTransfertVital(ByRef $tEntity, $sTiming)
         Return
     EndIf
 
-    Local $iGain = State_CountActiveNeighbors(Int($tEntity[$STATE_ENTITY_ID]))
+    ; « Transfert vital » compte LES ELEVES DE SA TABLE, LUI COMPRIS -- et non
+    ; ses voisins, qui designent depuis l'US #962 les 8 cases autour. La table
+    ; est la suite contiguë de sieges de sa rangee, arretee par les allees :
+    ; c'est ce que ciblent les skills « les eleves de la table », d'ou le meme
+    ; resolveur qu'eux. Il ne rend que des eleves actifs, et rien du tout si
+    ; l'eleve lui-meme ne l'est pas.
+    Local $aTableStudents[0]
+    If Not Skills_GetContiguousTableStudents(Int($tEntity[$STATE_ENTITY_ID]), $aTableStudents) Then
+        Return
+    EndIf
+
+    Local $iGain = UBound($aTableStudents)
     If $iGain > 0 Then
         Scene_AdjustProfHp($iGain)
     EndIf

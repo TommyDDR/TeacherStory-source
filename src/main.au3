@@ -2225,6 +2225,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 
 #include "GameStateGlobals.au3"
 #include "Localization.au3"
+; Geometrie du voisinage (#962), inclus AVANT StateEngine.au3 qui l'utilise.
+#include "ClassNeighborhood.au3"
 #include "StateEngine.au3"
 #include "ScenePath.au3"
 #include "ItemsModel.au3"

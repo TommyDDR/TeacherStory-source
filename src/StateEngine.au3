@@ -799,21 +799,42 @@ Func State_ApplyStatOperator(ByRef $tEntity, $iStatIndex, $sOperator, $vValue)
     EndSwitch
 EndFunc
 
+; Sonde de presence d'une table, passee par son nom aux balayages de
+; ClassNeighborhood.au3 : c'est elle qui distingue une allee (aucune table, on
+; l'enjambe) d'une table, occupee ou non.
+Func State_CellHasTable($iRow, $iCol)
+    Return (Scene_FindTableIndex($iRow, $iCol) >= 0)
+EndFunc
+
+; Les eleves des 8 tables autour, diagonales comprises et ALLEES ENJAMBEES (US
+; #962, cf. ClassNeighborhood.au3 pour la carte).
+;
+; Les cellules voisines sont calculees d'abord, puis confrontees aux eleves :
+; une table voisine peut tres bien etre vide, elle ne rend alors personne. ON NE
+; VA PAS PLUS LOIN -- au-dela de la premiere table de chaque cote, rien.
+;
+; L'activite des eleves rendus n'est PAS filtree ici (retard, exclusion,
+; toilettes, deja battu) : c'est l'appelant qui la verifie. Un retardataire pas
+; encore assis n'a pas de place a lui, mais il n'est pas actif non plus.
 Func State_GetNeighborStudentIndices($iStudentId)
     Local $aNeighbors[0]
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
         Return $aNeighbors
     EndIf
 
-    Local $iRow = $g_aStudents[$iStudentId][$STUDENT_ROW]
-    Local $iCol = $g_aStudents[$iStudentId][$STUDENT_COL]
+    Local $aCells[0][$NEIGHBORHOOD_CELL_MAX]
+    Neighborhood_BuildNeighborCells(Int($g_aStudents[$iStudentId][$STUDENT_ROW]), Int($g_aStudents[$iStudentId][$STUDENT_COL]), _
+            $CLASSROOM_LAYOUT_ROWS, $CLASSROOM_LAYOUT_COLS, "State_CellHasTable", $aCells)
+    If UBound($aCells) = 0 Then
+        Return $aNeighbors
+    EndIf
 
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iStudentId Then
             ContinueLoop
         EndIf
 
-        If Abs($g_aStudents[$i][$STUDENT_ROW] - $iRow) + Abs($g_aStudents[$i][$STUDENT_COL] - $iCol) <> 1 Then
+        If Not Neighborhood_CellsContain($aCells, Int($g_aStudents[$i][$STUDENT_ROW]), Int($g_aStudents[$i][$STUDENT_COL])) Then
             ContinueLoop
         EndIf
 

@@ -57,7 +57,13 @@ Func State_IsStudentActive($iStudentId)
     Return (Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0)
 EndFunc
 
-Func State_AreStudentsNeighbors($iStudentA, $iStudentB)
+; Deux eleves partagent-ils la MEME TABLE ? « Amoureux » (etat 13) parle d'un
+; eleve « a cote de son amoureux » : ce sont des tables collees, pas le
+; voisinage des 8 tables autour (US #962). La table est la suite contiguë de
+; sieges d'une meme rangee, arretee par les allees -- exactement ce que ciblent
+; les skills « les eleves de la table ». Deux eleves separes par une allee, ou
+; sur deux rangees, ne sont donc PAS a la meme table.
+Func State_AreStudentsAtSameTable($iStudentA, $iStudentB)
     If $iStudentA < 0 Or $iStudentA >= UBound($g_aStudents) Or $iStudentB < 0 Or $iStudentB >= UBound($g_aStudents) Then
         Return False
     EndIf
@@ -65,29 +71,29 @@ Func State_AreStudentsNeighbors($iStudentA, $iStudentB)
         Return False
     EndIf
 
-    Return (Abs($g_aStudents[$iStudentA][$STUDENT_ROW] - $g_aStudents[$iStudentB][$STUDENT_ROW]) + _
-            Abs($g_aStudents[$iStudentA][$STUDENT_COL] - $g_aStudents[$iStudentB][$STUDENT_COL]) = 1)
-EndFunc
+    Local $aTableStudents[0]
+    If Not Skills_GetContiguousTableStudents($iStudentA, $aTableStudents) Then
+        Return False
+    EndIf
 
-Func State_CountActiveNeighbors($iStudentId)
-    Local $iCount = 0
-    Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
-    For $i = 0 To UBound($aNeighbors) - 1
-        If State_IsStudentActive($aNeighbors[$i]) Then
-            $iCount += 1
+    For $i = 0 To UBound($aTableStudents) - 1
+        If $aTableStudents[$i] = $iStudentB Then
+            Return True
         EndIf
     Next
-    Return $iCount
+    Return False
 EndFunc
 
-Func State_FindLinkedStudentCandidate($iStudentId, $bPreferNeighbor = False)
-    If $bPreferNeighbor Then
-        Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
-        For $i = 0 To UBound($aNeighbors) - 1
-            If State_IsStudentActive($aNeighbors[$i]) Then
-                Return $aNeighbors[$i]
-            EndIf
-        Next
+Func State_FindLinkedStudentCandidate($iStudentId, $bPreferSameTable = False)
+    If $bPreferSameTable Then
+        Local $aTableStudents[0]
+        If Skills_GetContiguousTableStudents($iStudentId, $aTableStudents) Then
+            For $i = 0 To UBound($aTableStudents) - 1
+                If $aTableStudents[$i] <> $iStudentId And State_IsStudentActive($aTableStudents[$i]) Then
+                    Return $aTableStudents[$i]
+                EndIf
+            Next
+        EndIf
     EndIf
 
     For $i = 0 To UBound($g_aStudents) - 1
@@ -102,13 +108,13 @@ Func State_FindLinkedStudentCandidate($iStudentId, $bPreferNeighbor = False)
     Return -1
 EndFunc
 
-Func State_EnsureLinkedSource($iStudentId, $iEtatId, $bPreferNeighbor = False)
+Func State_EnsureLinkedSource($iStudentId, $iEtatId, $bPreferSameTable = False)
     Local $iSourceId = State_GetActiveStateSourceId($iStudentId, $iEtatId)
     If $iSourceId >= 0 And $iSourceId <> $iStudentId And $iSourceId < UBound($g_aStudents) And State_IsStudentActive($iSourceId) Then
         Return $iSourceId
     EndIf
 
-    $iSourceId = State_FindLinkedStudentCandidate($iStudentId, $bPreferNeighbor)
+    $iSourceId = State_FindLinkedStudentCandidate($iStudentId, $bPreferSameTable)
     If $iSourceId >= 0 Then
         State_SetActiveStateSourceId($iStudentId, $iEtatId, $iSourceId)
     EndIf
@@ -233,7 +239,7 @@ Func State_ScriptedStateHasFlag($iStudentId, $iEtatId, $sLogicKey, $sFlag)
         Case "amoureux"
             If StringLower($sFlag) = "insensible" Then
                 Local $iSourceId = State_EnsureLinkedSource($iStudentId, $iEtatId, True)
-                Return ($iSourceId >= 0 And State_AreStudentsNeighbors($iStudentId, $iSourceId))
+                Return ($iSourceId >= 0 And State_AreStudentsAtSameTable($iStudentId, $iSourceId))
             EndIf
         Case "corner"
             Switch StringLower($sFlag)

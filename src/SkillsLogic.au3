@@ -37,11 +37,13 @@ Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
 ; (#868).
 ; Une perte de points de vie, enfin, porte le nombre de points DEJA calcule par
 ; l'effet qui l'a produite -- c'est le tick de tour d'un etat, etale eleve par
-; eleve (#880).
+; eleve (#880). Un gain d'ennui porte de meme son nombre de points, l'US #962
+; ayant etendu la regle des 250 ms aux points d'ennui donnes a plusieurs eleves.
 Global Const $SEQUENCED_KIND_EFFECT_ROW = 0
 Global Const $SEQUENCED_KIND_ADD_STATE = 1
 Global Const $SEQUENCED_KIND_BOMB_ADVANCE = 2
 Global Const $SEQUENCED_KIND_LIFE_LOSS = 3
+Global Const $SEQUENCED_KIND_BOREDOM_GAIN = 4
 Global $g_sSkillsVisibilityCacheKey = ""
 ; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
 ; debloques)) a chaque appel. Le hit-test du HUD et le rendu appellent
@@ -2629,6 +2631,18 @@ Func Skills_FlagPendingLifeLossStudents($iEtatId, ByRef $aFlags)
     Next
 EndFunc
 
+; Enfile un GAIN DE POINTS D'ENNUI (#962). La regle des 250 ms couvre desormais
+; l'ennui donne : quand plusieurs eleves en gagnent dans la meme action, les
+; gains tombent l'un apres l'autre. $iAmount est un nombre de points POSITIF ;
+; contrairement aux pertes de vie sequencees, il n'est PAS pre-module -- les
+; modificateurs d'etat de l'eleve jouent a la resolution, sur son etat d'alors.
+Func Skills_EnqueueSequencedBoredomGain($iStudent, $iAmount, $iCadenceMs = $BAND_EFFECT_TO_EFFECT_MS)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
+        Return
+    EndIf
+    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_BOREDOM_GAIN, $iAmount, $iStudent, 0, $iCadenceMs)
+EndFunc
+
 Func Skills_EnqueueSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, $iCadenceMs, $iDurationOverride = -2, $iSourceEtatId = -1)
     Local $iBase = UBound($g_aPendingSequencedAttacks)
     ReDim $g_aPendingSequencedAttacks[$iBase + 1][7]
@@ -2660,6 +2674,15 @@ Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, 
         ; alors perdue avec lui.
         If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
             Student_ApplyLifeDelta($iStudent, -$iPayload, True)
+        EndIf
+        Return
+    EndIf
+
+    ; Gain d'ennui differe (#962) : un eleve peut avoir ete battu entre l'enfilage
+    ; et son tour, l'ennui est alors perdu avec lui.
+    If $iKind = $SEQUENCED_KIND_BOREDOM_GAIN Then
+        If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
+            Student_ApplyBoredomDelta($iStudent, $iPayload)
         EndIf
         Return
     EndIf
@@ -3089,7 +3112,10 @@ Func Skills_HandleBellWakeSleepers($iStateId)
 EndFunc
 
 Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSourceSkillId = -1)
-    Local $bApplied = False
+    ; Les cibles sont figees AVANT d'appliquer quoi que ce soit : un gain d'ennui
+    ; est etale dans le temps (voir plus bas) et la classe peut changer entre
+    ; deux entrees.
+    Local $aTargets[0]
     For $i = 0 To UBound($g_aStudents) - 1
         If Not State_IsStudentActive($i) Then
             ContinueLoop
@@ -3097,10 +3123,41 @@ Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSo
         If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
             ContinueLoop
         EndIf
-        If Skills_ApplyStatEffectToStudent($i, $sStat, $sOperator, $iValue) Then
+        ReDim $aTargets[UBound($aTargets) + 1]
+        $aTargets[UBound($aTargets) - 1] = $i
+    Next
+    If UBound($aTargets) = 0 Then
+        Return False
+    EndIf
+
+    ; Regle generale des effets multi-eleves, etendue aux GAINS D'ENNUI par l'US
+    ; #962 : les points tombent eleve par eleve, $BAND_EFFECT_TO_EFFECT_MS
+    ; d'ecart. Le premier tout de suite (la fenetre synchrone de l'action est
+    ; encore ouverte), les autres dans la file sequencee. Seul 'add' est un gain
+    ; sur, 'set' pouvant monter chez l'un et descendre chez l'autre ; les pertes
+    ; d'ennui, elles, ne sont pas concernees par la regle.
+    Local $bStaggeredBoredomGain = ($sStat = "boredom" And $sOperator = "add" And $iValue > 0 And UBound($aTargets) > 1)
+
+    Local $bApplied = False
+    If Skills_ApplyStatEffectToStudent($aTargets[0], $sStat, $sOperator, $iValue) Then
+        $bApplied = True
+    EndIf
+
+    For $i = 1 To UBound($aTargets) - 1
+        If $bStaggeredBoredomGain Then
+            If $i = 1 Then
+                ; La cadence part de ce premier eleve.
+                $g_fSequencedAttackDelayMs = 0
+            EndIf
+            Skills_EnqueueSequencedBoredomGain($aTargets[$i], $iValue)
+            $bApplied = True
+            ContinueLoop
+        EndIf
+        If Skills_ApplyStatEffectToStudent($aTargets[$i], $sStat, $sOperator, $iValue) Then
             $bApplied = True
         EndIf
     Next
+
     Return $bApplied
 EndFunc
 
@@ -4197,13 +4254,30 @@ Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $i
     Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
     Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($iDamage))
     If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
+        ; Les voisins, ce sont les 8 cases autour depuis l'US #962 : l'etat peut
+        ; donc tomber sur huit eleves d'un coup. Il part eleve par eleve,
+        ; $BAND_EFFECT_TO_EFFECT_MS d'ecart, comme tout etat pose sur plusieurs
+        ; eleves (#878) -- le premier tout de suite, les autres en file.
         Local $aNeighbors = State_GetNeighborStudentIndices($iTargetStudent)
+        Local $aActiveNeighbors[0]
         For $i = 0 To UBound($aNeighbors) - 1
             If Not State_IsStudentActive($aNeighbors[$i]) Then
                 ContinueLoop
             EndIf
-            State_AddActiveState($aNeighbors[$i], $iStateId)
+            ReDim $aActiveNeighbors[UBound($aActiveNeighbors) + 1]
+            $aActiveNeighbors[UBound($aActiveNeighbors) - 1] = $aNeighbors[$i]
         Next
+
+        If UBound($aActiveNeighbors) > 0 Then
+            State_AddActiveState($aActiveNeighbors[0], $iStateId)
+            If UBound($aActiveNeighbors) > 1 Then
+                ; La cadence part de ce premier voisin.
+                $g_fSequencedAttackDelayMs = 0
+                For $i = 1 To UBound($aActiveNeighbors) - 1
+                    Skills_EnqueueSequencedState($iStateId, $aActiveNeighbors[$i])
+                Next
+            EndIf
+        EndIf
     EndIf
     Return True
 EndFunc
@@ -4382,16 +4456,27 @@ Func Skills_HandleTransferBoredom($iTargetStudent)
     ; l'inferieur en cascade plus un plancher de 1 point par voisin faisaient
     ; transferer tantot moins, tantot plus que la moitie annoncee. La regle vit
     ; dans BoredomShare.au3, ou la suite de tests peut l'atteindre.
+    ;
+    ; Les voisins sont servis L'UN APRES L'AUTRE, $BAND_EFFECT_TO_EFFECT_MS
+    ; d'ecart (regle generale des effets multi-eleves, etendue aux gains d'ennui
+    ; par l'US #962) : le premier tout de suite, la fenetre synchrone de l'action
+    ; etant encore ouverte, les autres enfiles dans la file sequencee. Avec les 8
+    ; cases autour, une seule cible peut en arroser huit -- tout dans la meme
+    ; frame ne se lirait pas.
     Local $iNeighborCount = UBound($aActiveNeighbors)
     Local $iPot = BoredomShare_GetPot($iBoredom)
-    Local $iShare = 0
+    Local $iShare = BoredomShare_GetShare($iPot, $iNeighborCount, 0)
+    If $iShare > 0 Then
+        Student_ApplyBoredomDelta($aActiveNeighbors[0], $iShare)
+    EndIf
 
-    For $i = 0 To $iNeighborCount - 1
-        $iShare = BoredomShare_GetShare($iPot, $iNeighborCount, $i)
-        If $iShare > 0 Then
-            Student_ApplyBoredomDelta($aActiveNeighbors[$i], $iShare)
-        EndIf
-    Next
+    If $iNeighborCount > 1 Then
+        ; La cadence part de ce premier voisin.
+        $g_fSequencedAttackDelayMs = 0
+        For $i = 1 To $iNeighborCount - 1
+            Skills_EnqueueSequencedBoredomGain($aActiveNeighbors[$i], BoredomShare_GetShare($iPot, $iNeighborCount, $i))
+        Next
+    EndIf
 
     Return True
 EndFunc
