@@ -237,6 +237,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureSkillAvailability()
     Save_EnsureSkillUnlocks()
     Save_EnsureSkillEffects()
+    Save_RepairBellSkillEffects()
     Save_EnsurePassiveSkills()
     Save_EnsureTeacherProgression()
     Save_EnsureMissionClassSizeRules()
@@ -1924,7 +1925,7 @@ Func Save_EnsureSkillEffects()
             "extra TEXT NULL" & _
             ")")
 
-    Local $aSql[75] = [ _
+    Local $aSql[74] = [ _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (0, 'on_use', 'selected', 'stat', 'life', 'sub', 2, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (3, 'on_use', 'selected', 'stat', 'boredom', 'sub', 5, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (4, 'on_use', 'selected', 'stat', 'life2', 'sub', 2, -1, NULL, NULL);", _
@@ -1982,8 +1983,7 @@ Func Save_EnsureSkillEffects()
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (53, 'on_use', 'selected', 'add_state', 'state_id', 'set', 36, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (54, 'on_use', 'self', 'reroll_hand', NULL, NULL, 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (55, 'on_use', 'selected', 'add_state', 'state_id', 'set', 35, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (56, 'on_use', 'all_students', 'remove_state', 'state_id', 'set', 0, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (56, 'on_use', 'all_students', 'add_state', 'state_id', 'set', 22, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (56, 'on_use', 'all_students', 'wake_sleeping_students', NULL, NULL, 22, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (57, 'on_use', 'selected', 'add_state', 'state_id', 'set', 23, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (58, 'on_use', 'selected', 'remove_states_by_type', 'critical', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (59, 'on_use', 'all_students', 'advance_to_front', NULL, NULL, 0, -1, NULL, NULL);", _
@@ -2003,6 +2003,35 @@ Func Save_EnsureSkillEffects()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion skill_effects")
+EndFunc
+
+; Rattrapage des lignes d'effet de « Sonnerie » sur une base DEJA CREEE (US #942).
+;
+; Les tables de reference ne sont seedees qu'a la creation (Save_Ensure* sort en
+; amont des que la table existe) et le projet n'a pas de mecanisme de migration :
+; une correction de seed ne touche donc que les bases neuves. C'est le premier
+; rattrapage du genre, et il est ecrit pour ne PAS en devenir un mecanisme --
+; deux instructions, ciblees sur un seul skill.
+;
+; Le skill portait deux lignes 'all_students' -- retrait d'« Endormi » puis pose
+; d'« Attentif » --, qui rendaient toute la classe attentive au lieu des seuls
+; dormeurs. Elles sont remplacees par l'effet scripte 'wake_sleeping_students'.
+;
+; Idempotent, et sans effet sur une base neuve : le DELETE n'y trouve rien (le
+; seed n'insere plus que la ligne scriptee) et l'INSERT est garde par son
+; NOT EXISTS. Il tourne donc a chaque ouverture sans rien couter de plus qu'un
+; balayage de 74 lignes.
+Func Save_RepairBellSkillEffects()
+    If Not Save_TableExists("skill_effects") Then Return
+
+    Local $aSql[2] = [ _
+        "DELETE FROM skill_effects WHERE skill_id = 56 AND effect_type IN ('remove_state', 'add_state');", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra)" & _
+                " SELECT 56, 'on_use', 'all_students', 'wake_sleeping_students', NULL, NULL, 22, -1, NULL, NULL" & _
+                " WHERE NOT EXISTS (SELECT 1 FROM skill_effects WHERE skill_id = 56 AND effect_type = 'wake_sleeping_students');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "rattrapage skill_effects « Sonnerie »")
 EndFunc
 
 Func Save_EnsurePassiveSkills()

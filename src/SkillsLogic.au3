@@ -2787,7 +2787,8 @@ Func Skills_ApplyEffectRow(ByRef $aEffectRow, $iTargetStudent)
 
         Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
                 "defeat_neighbors_state", "defeat_grade_bonus", "defeat_xp_bonus", "anchor_life", "clear_negative_then_random_boredom", _
-                "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had"
+                "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had", _
+                "wake_sleeping_students"
             Return Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra)
     EndSwitch
 
@@ -2846,11 +2847,21 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
             If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
                 State_RemoveActiveState($iTargetStudent, $iValue)
                 Return True
+            ElseIf $sTarget = "all_students" And ($sStat = "state_id" Or $sStat = "") Then
+                ; Branche manquante jusqu'a l'US #942, alors que la fonction
+                ; existait et que la jumelle Skills_ApplyEffectRow l'aiguillait
+                ; deja : une ligne seedee 'all_students' + 'remove_state' tombait
+                ; sur « Ligne d'effet non supportee », erreur jamais affichee
+                ; ($g_sSkillsLastError est write-only). Aucune ligne du seed ne
+                ; l'emprunte aujourd'hui, mais le couple est desormais valide --
+                ; et le test de contrat de test_seed_db le tient a jour.
+                Return Skills_RemoveStateFromAllActiveStudents($iValue, $iSkillId)
             EndIf
 
         Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
                 "defeat_neighbors_state", "defeat_grade_bonus", "defeat_xp_bonus", "anchor_life", "clear_negative_then_random_boredom", _
-                "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had"
+                "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had", _
+                "wake_sleeping_students"
             Return Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra, $iSkillId)
     EndSwitch
 
@@ -2978,6 +2989,9 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
         Case "math_whiz"
             Return Skills_HandleMathWhizAction($iTargetStudent)
 
+        Case "wake_sleeping_students"
+            Return Skills_HandleBellWakeSleepers($iValue)
+
         Case "boredom_state_if_had"
             If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
                 Return False
@@ -2994,6 +3008,71 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
     EndSwitch
 
     Return False
+EndFunc
+
+; « Sonnerie » (US #942) : la sonnerie retentit sur toute la classe, mais SEULS
+; LES ELEVES ENDORMIS y changent quelque chose -- ils se reveillent et deviennent
+; attentifs. Un eleve deja eveille n'est pas touche : il ne gagne pas
+; « Attentif ».
+;
+; Les deux moities sont indissociables et tiennent donc dans UN effet scripte
+; plutot que dans deux lignes 'remove_state' + 'add_state' : retirer « Endormi »
+; efface justement ce qui distingue les cibles, la seconde ligne ne saurait plus
+; qui reveiller. Elles sont pourtant JOUEES A DEUX MOMENTS DIFFERENTS (US #942) :
+;
+;   - le reveil tombe des le hop, avec le flash et l'alarme, joue par la mise en
+;     scene (Sonnerie_WakeSleepers) qui retient au passage QUI dormait ;
+;   - « Attentif » ne tombe qu'ici, $ATTACK_FX_TO_LOSS_MS plus tard, sur cette
+;     liste-la.
+;
+; Sans mise en scene (resolution directe du skill), la liste est relevee et
+; reveillee ici : le decoupage appartient a la cinematique, pas a l'effet.
+;
+; « Attentif » suit la REGLE GENERALE des etats poses sur plusieurs eleves
+; (US #878) : le premier tout de suite, les autres enfiles a
+; $BAND_EFFECT_TO_EFFECT_MS d'ecart.
+;
+; Renvoie TOUJOURS True, y compris quand personne ne dort. Une ligne d'effet qui
+; renvoie False solde tout le skill (cf. Skills_ApplyDirectEffectsByIndex) : la
+; mise en scene aurait deja ete jouee, mais ni le cooldown ni l'action n'auraient
+; ete consommes. La cloche a sonne -- elle n'a simplement reveille personne.
+Func Skills_HandleBellWakeSleepers($iStateId)
+    Local $aSleepers[0]
+    If Not Sonnerie_TakeWokenStudents($aSleepers) Then
+        For $i = 0 To UBound($g_aStudents) - 1
+            If Not State_IsStudentActive($i) Then
+                ContinueLoop
+            EndIf
+            If Not Skills_IsSleepingStudent($i) Then
+                ContinueLoop
+            EndIf
+            ReDim $aSleepers[UBound($aSleepers) + 1]
+            $aSleepers[UBound($aSleepers) - 1] = $i
+        Next
+
+        For $i = 0 To UBound($aSleepers) - 1
+            State_RemoveActiveState($aSleepers[$i], $SKILLS_STATE_SLEEPING)
+        Next
+    EndIf
+
+    If UBound($aSleepers) = 0 Then
+        Return True
+    EndIf
+
+    If $iStateId <= 0 Then
+        Return True
+    EndIf
+
+    State_AddActiveState($aSleepers[0], $iStateId)
+    If UBound($aSleepers) > 1 Then
+        ; La cadence part de ce premier eleve.
+        $g_fSequencedAttackDelayMs = 0
+        For $i = 1 To UBound($aSleepers) - 1
+            Skills_EnqueueSequencedState($iStateId, $aSleepers[$i], $BAND_EFFECT_TO_EFFECT_MS)
+        Next
+    EndIf
+
+    Return True
 EndFunc
 
 Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSourceSkillId = -1)

@@ -175,6 +175,54 @@ Func Test_SeedDb()
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_unlocks WHERE unlock_type NOT IN ('default', 'level', 'choice', 'variant')"), 0, "skill_unlocks : unlock_type dans l'ensemble connu")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_unlocks WHERE unlock_value < 1"), 0, "skill_unlocks : unlock_value >= 1")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE timing = '' OR target = '' OR effect_type = ''"), 0, "skill_effects : timing, target et effect_type renseignes")
+    ; Contrat donnees/code (US #942) : chaque couple (effect_type, target) doit
+    ; avoir une branche dans le Switch de Skills_ApplyEffectRowByIndex, seul
+    ; aiguillage emprunte a l'execution. Une ligne seedee sans branche tombe en
+    ; silence sur « Ligne d'effet non supportee » ($g_sSkillsLastError n'etant
+    ; jamais affiche) : le skill s'utilise et l'effet ne se produit pas. C'est ce
+    ; qui est arrive a « Sonnerie », dont la ligne 'all_students' +
+    ; 'remove_state' etait la seule de la base : elle posait « Attentif » mais ne
+    ; retirait jamais « Endormi », et les dormeurs restaient endormis.
+    ;
+    ; Les effets scriptes (derniere liste) resolvent leur cible eux-memes dans
+    ; Skills_ApplyCustomEffect : seul leur type est verifie ici.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE NOT (" & _
+            " (effect_type = 'stat' AND target IN ('selected', 'self', 'all_students'))" & _
+            " OR (effect_type = 'add_state' AND target IN ('selected', 'self', 'all_students'))" & _
+            " OR (effect_type = 'remove_state' AND target IN ('selected', 'all_students'))" & _
+            " OR (effect_type = 'remove_states_by_type' AND target IN ('selected', 'all_students'))" & _
+            " OR effect_type IN ('reroll_hand', 'life2_to_self_control', 'advance_to_front', 'move_forward'," & _
+            " 'exclude', 'transfer_boredom', 'defeat_neighbors_state', 'defeat_grade_bonus', 'defeat_xp_bonus'," & _
+            " 'anchor_life', 'clear_negative_then_random_boredom', 'negative_life2_else_life'," & _
+            " 'life2_to_self_control_from_boredom', 'math_whiz', 'boredom_state_if_had'," & _
+            " 'wake_sleeping_students')" & _
+            ")"), 0, "skill_effects : tout couple (effect_type, target) est aiguille par Skills_ApplyEffectRowByIndex")
+
+    ; « Sonnerie » (US #942) : une seule ligne, l'effet scripte qui ne reveille
+    ; que les dormeurs. Les deux lignes 'remove_state' + 'add_state' qu'elle
+    ; portait rendaient TOUTE la classe attentive.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 1, "skill_effects : « Sonnerie » n'a qu'une ligne d'effet")
+    _eq(_Test_ScalarText("SELECT effect_type FROM skill_effects WHERE skill_id = 56"), "wake_sleeping_students", "skill_effects : « Sonnerie » passe par l'effet scripte")
+
+    ; Rattrapage des bases DEJA CREEES (Save_RepairBellSkillEffects) : les tables
+    ; de reference ne sont seedees qu'a la creation, une sauvegarde existante
+    ; garde donc les deux anciennes lignes. On rejoue ici le cas en les
+    ; reinserant, et le rattrapage doit ramener la base a la ligne unique
+    ; ci-dessus -- ce qui rend du meme coup la base partagee aux suites suivantes.
+    _SQLite_Exec($g_hSaveDb, "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra)" & _
+            " VALUES (56, 'on_use', 'all_students', 'remove_state', 'state_id', 'set', 0, -1, NULL, NULL);")
+    _SQLite_Exec($g_hSaveDb, "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra)" & _
+            " VALUES (56, 'on_use', 'all_students', 'add_state', 'state_id', 'set', 22, -1, NULL, NULL);")
+    _SQLite_Exec($g_hSaveDb, "DELETE FROM skill_effects WHERE skill_id = 56 AND effect_type = 'wake_sleeping_students';")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 2, "rattrapage « Sonnerie » : base d'avant l'US reconstituee")
+
+    Save_RepairBellSkillEffects()
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 1, "rattrapage « Sonnerie » : les deux anciennes lignes sont remplacees")
+    _eq(_Test_ScalarText("SELECT effect_type FROM skill_effects WHERE skill_id = 56"), "wake_sleeping_students", "rattrapage « Sonnerie » : par l'effet scripte")
+
+    ; Idempotence : rejoue sur une base deja a jour, il ne doit rien changer.
+    Save_RepairBellSkillEffects()
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 1, "rattrapage « Sonnerie » : idempotent")
 
     ; Passifs : le HUD de choix affiche l'icone et le libelle, une icone absente
     ; laisse une carte vide (cf. SkillChoice).

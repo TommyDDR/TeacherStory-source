@@ -128,6 +128,9 @@ Func Student_ResetForNewCourse()
     ; Idem pour la vague de sursauts de « Fusil hypodermique » (US #940) -- et pour
     ; les visages etonnes, qui visent l'ancienne classe.
     HypoGun_ResetForNewCourse()
+    ; Idem pour la vague de sursauts de « Sonnerie » (US #942) -- et pour ses coups
+    ; d'alarme, qui ne doivent pas continuer a sonner sur la nouvelle classe.
+    Sonnerie_ResetForNewCourse()
     ; Idem pour celle de « Punition generale » (US #806).
     GeneralPunishment_ResetForNewCourse()
     ; Idem pour celle de « Coup de pouce » (US #840).

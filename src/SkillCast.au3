@@ -337,6 +337,15 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If HypoGun_IsSkill($iSkillId) Then
         Return HypoGun_BuildCutscene($bFlipX)
     EndIf
+    ; « Sonnerie », son id unique (US #942), septieme action de CHOUCHOU mise en
+    ; scene et la premiere de l'epic ou les eleves BATTUS reagissent. James leve le
+    ; doigt ($JAMES_ANIM_FINGER, fige sur sa derniere frame) en lancant [T_WakeUp]
+    ; et un souffle, puis la sonnerie retentit : voile de flash, trois coups
+    ; d'alarme enchaines bout a bout, et toute la classe qui sursaute en desordre.
+    ; Cible multiple ('all_students') : $bFlipX vaut 0, il reste face aux tables.
+    If Sonnerie_IsSkill($iSkillId) Then
+        Return Sonnerie_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -505,6 +514,9 @@ Func SkillCast_Reset()
     ; retombee du hop. La cible retrouve au passage sa place, si le recul n'a pas
     ; eu le temps d'etre resorbe.
     HypoGun_Reset()
+    ; « Sonnerie » (US #942) : la classe ne doit pas rester en l'air, et surtout la
+    ; sonnerie ne doit pas continuer a retentir sans la mise en scene qui l'a armee.
+    Sonnerie_Reset()
     ; « Punition generale » (US #806) : la classe ne doit pas rester figee en pose
     ; d'ecriture.
     GeneralPunishment_Reset()

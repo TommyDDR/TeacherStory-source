@@ -1221,6 +1221,16 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
+    ; Reaction a « Sonnerie » (US #942) : meme echappatoire, hop vertical, toute la
+    ; classe -- les departs etant tires dans une meme fenetre, plusieurs tables sont
+    ; hors cache en meme temps. Seule vague de l'epic a emporter les eleves BATTUS :
+    ; le dessin direct sait deja les rendre, il recoit leur etat de defaite.
+    If Sonnerie_IsHoppingTable($iTableIndex) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                Sonnerie_GetTableHopOffsetY($iTableIndex))
+        Return
+    EndIf
+
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
