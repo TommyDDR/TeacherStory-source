@@ -125,6 +125,9 @@ Func Student_ResetForNewCourse()
     QuestionAttack_ResetForNewCourse()
     ; Idem pour la tirade du chouchou d'« Explications » (US #930).
     Explanations_ResetForNewCourse()
+    ; Idem pour la vague de sursauts de « Fusil hypodermique » (US #940) -- et pour
+    ; les visages etonnes, qui visent l'ancienne classe.
+    HypoGun_ResetForNewCourse()
     ; Idem pour celle de « Punition generale » (US #806).
     GeneralPunishment_ResetForNewCourse()
     ; Idem pour celle de « Coup de pouce » (US #840).

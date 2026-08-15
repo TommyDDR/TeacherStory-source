@@ -1208,6 +1208,19 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
+    ; Reaction a « Fusil hypodermique » (US #940) : meme echappatoire, deux
+    ; mouvements successifs -- le hop vertical de TOUTE la classe quand James
+    ; braque le fusil (plusieurs tables hors cache en meme temps, les departs
+    ; etant tires dans une meme fenetre), puis le recul de la SEULE cible sous les
+    ; deux tirs, qui a lui une composante horizontale.
+    Local $iHypoGunDx = 0
+    Local $iHypoGunDy = 0
+    If HypoGun_GetTableMoveOffset($iTableIndex, $iHypoGunDx, $iHypoGunDy) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
+                $iHypoGunDy, $iHypoGunDx)
+        Return
+    EndIf
+
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)

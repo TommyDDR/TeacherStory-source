@@ -328,6 +328,15 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Valium_IsSkill($iSkillId) Then
         Return Valium_BuildCutscene($bFlipX)
     EndIf
+    ; « Fusil hypodermique », son id unique (US #940), sixieme action de CHOUCHOU
+    ; mise en scene, et la premiere ou James SORT UN OBJET : il fouille sa poche
+    ; ($JAMES_ANIM_POCKET), se redresse, puis braque le fusil ($JAMES_ANIM_FUSIL,
+    ; une pose figee). La classe entiere sursaute en desordre, tete etonnee, et il
+    ; tire DEUX fois sur sa cible -- glow au canon, coup de feu, flash, impact, et
+    ; un recul cumulatif de l'eleve, resorbe avant qu'il ne reparte.
+    If HypoGun_IsSkill($iSkillId) Then
+        Return HypoGun_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -491,6 +500,11 @@ Func SkillCast_Reset()
     ; « Explications » (US #930) : meme regle pour la tirade du chouchou, qui lui
     ; laisserait en plus la main en l'air.
     Explanations_Reset()
+    ; « Fusil hypodermique » (US #940) : c'est ICI que la classe recupere ses
+    ; visages -- l'US les veut tenus jusqu'a la fin de la sequence, pas jusqu'a la
+    ; retombee du hop. La cible retrouve au passage sa place, si le recul n'a pas
+    ; eu le temps d'etre resorbe.
+    HypoGun_Reset()
     ; « Punition generale » (US #806) : la classe ne doit pas rester figee en pose
     ; d'ecriture.
     GeneralPunishment_Reset()

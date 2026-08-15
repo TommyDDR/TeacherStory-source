@@ -921,6 +921,13 @@ Global $g_aExplanationsSkillIds[1] = [51]
 ; elle n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
 Global $g_aValiumSkillIds[1] = [52]
 
+; Skill « Fusil hypodermique » (US #940, cf. HypoGunAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, a cible unique (target_type 'student') : $bFlipX est donc calcule et James se
+; tourne vers l'eleve, comme « Méditation ». Sixieme action de CHOUCHOU mise en
+; scene, elle n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
+Global $g_aHypoGunSkillIds[1] = [53]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2319,6 +2326,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "MeditationAnim.au3"
 #include "ExplanationsAnim.au3"
 #include "ValiumAnim.au3"
+#include "HypoGunAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5530,6 +5538,12 @@ Func Game_Update()
     ; dessine en train d'ecrire sur les ecrans qui rejouent son sprite (bilan de
     ; cours, cartes). No-op complet hors classe.
     Exercise_Update()
+    ; « Fusil hypodermique » (US #940) : la vague de sursauts, qui pose au passage
+    ; le visage etonne de chaque eleve. Hors du bloc "ecole" pour la meme raison
+    ; qu'au-dessus : c'est ce qui permet a la vague de se solder toute seule si la
+    ; scene change en plein vol, au lieu de rester armee et de faire patienter la
+    ; cinematique jusqu'a son timeout. No-op complet hors sequence.
+    HypoGun_Update()
 
     If Scene_IsSchool() Then
         ReplayText_Update()
