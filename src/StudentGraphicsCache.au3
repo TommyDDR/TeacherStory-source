@@ -749,33 +749,17 @@ Func Student_ClearExpression($iIndex)
 EndFunc
 
 ; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
-; L'etat KO passe avant tout le reste (« insensible a tout ») : meme une
-; expression posee par une animation ne rouvre pas les yeux d'un eleve KO.
-; L'etat Endormi (US #818) suit la meme regle, juste derriere le KO : un eleve
-; ne peut pas etre KO et endormi, mais dans le doute le KO l'emporte.
+; Un etat porte passe avant tout le reste (le KO est « insensible a tout ») :
+; meme une expression posee par une animation ne rouvre pas les yeux d'un eleve
+; KO, endormi (US #818) ou mal au crane (US #934). Lequel gagne quand l'eleve en
+; porte plusieurs, et quels yeux chacun impose, est dans $STATE_VFX_TABLE.
 Func Student_GetCurrentEyesId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return 0
     EndIf
-    ; Les deux etats sont resolus en UN balayage des etats actifs : cette
-    ; fonction est appelee par eleve et par frame (Student_EnsureCompositeUpper
-    ; depuis Render_DrawTableGroup), deux StudentAttacks_StudentHasEtat
-    ; enchaines y coutaient deux parcours complets du tableau.
-    Local $bAsleep = False
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> Int($iIndex) Then
-            ContinueLoop
-        EndIf
-        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
-        If $iEtatId = $STUDENT_ETAT_ID_KO Then
-            Return $STUDENT_EYES_KO
-        EndIf
-        If $iEtatId = $STUDENT_ETAT_ID_ASLEEP Then
-            $bAsleep = True
-        EndIf
-    Next
-    If $bAsleep Then
-        Return $STUDENT_EYES_ASLEEP
+    Local $iStateEyes = StateVfx_GetEyesId($iIndex)
+    If $iStateEyes <> $STATE_VFX_KEEP Then
+        Return $iStateEyes
     EndIf
     If $iIndex < UBound($g_aStudentExprEyes) And Int($g_aStudentExprEyes[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprEyes[$iIndex])
@@ -796,14 +780,17 @@ EndFunc
 ; Colonne de bouche a dessiner pour un eleve (US #729) : la surcharge
 ; d'expression si elle est posee, sinon une expression liee a son etat de jeu,
 ; sinon sa bouche au repos tiree au hasard a sa creation.
-; L'eleve KO n'a pas de bouche du tout (US #856) : comme pour ses yeux, l'etat
-; passe avant toute surcharge d'expression posee par une animation.
+; L'eleve KO n'a pas de bouche du tout (US #856), celui qui a mal au crane garde
+; la bouche « ooh » (US #934) : comme pour les yeux, l'etat passe avant toute
+; surcharge d'expression posee par une animation, et $STATE_VFX_TABLE dit lequel
+; l'emporte quand l'eleve en porte plusieurs.
 Func Student_GetCurrentMouthId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_MOUTH_IDLE_FIRST
     EndIf
-    If Student_IsKo($iIndex) Then
-        Return $STUDENT_MOUTH_NONE
+    Local $iStateMouth = StateVfx_GetMouthId($iIndex)
+    If $iStateMouth <> $STATE_VFX_KEEP Then
+        Return $iStateMouth
     EndIf
     If $iIndex < UBound($g_aStudentExprMouth) And Int($g_aStudentExprMouth[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprMouth[$iIndex])

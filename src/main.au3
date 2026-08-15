@@ -236,6 +236,12 @@ Global Const $STUDENT_EYES_KO = 11
 ; Yeux fermes de l'eleve endormi (2e colonne, US #818) : memes regles que le KO,
 ; qui reste prioritaire sur eux.
 Global Const $STUDENT_EYES_ASLEEP = 1
+; Yeux de l'eleve qui a mal au crane (10e colonne, US #934) : poses tant qu'il
+; porte l'etat, avec la bouche $STUDENT_MOUTH_OOH (cf. $STATE_VFX_TABLE).
+Global Const $STUDENT_EYES_MAL_CRANE = 9
+; Yeux de l'eleve ramolli (4e colonne, US #934) : memes regles, avec la bouche
+; $STUDENT_MOUTH_OH et les bulles semees sur sa tete.
+Global Const $STUDENT_EYES_RAMOLLO = 3
 ; Etat « KO » de la table `etats` : declare ici (et non dans un module) parce
 ; qu'il est lu par le rendu comme par la logique d'attaques.
 Global Const $STUDENT_ETAT_ID_KO = 6
@@ -250,6 +256,11 @@ Global Const $STUDENT_ETAT_ID_FAVORITE = 19
 ; raison -- c'est le RENDU qui en tire la pose d'ecriture de l'eleve, tant que
 ; l'etat est porte (cf. Exercise_IsStudentWriting et Student_GetCurrentArmsIndex).
 Global Const $STUDENT_ETAT_ID_EXERCISE = 38
+; Etats « Mal au crane » et « Ramollo » de la table `etats` (US #934) : declares
+; ici pour la meme raison que les precedents -- ils portent chacun un visuel sur
+; l'eleve qui les subit, decrit dans $STATE_VFX_TABLE (StudentStateVfx.au3).
+Global Const $STUDENT_ETAT_ID_HEADACHE = 35
+Global Const $STUDENT_ETAT_ID_SOFTENED = 36
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -2168,6 +2179,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; l'en-tete de main.au3, et tout module qui joue un effet doit voir ses noms
 ; ($TCS_GFX_*) declares avant lui -- StudentLogic en fait desormais partie.
 #include "Gfx.au3"
+; Table des visuels d'etat (US #934) : apres Gfx.au3, dont elle nomme un effet
+; ($TCS_GFX_*), et avant StudentGraphicsCache.au3 / StudentSleepBubble.au3, qui
+; lisent ses constantes.
+#include "StudentStateVfx.au3"
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
@@ -6007,6 +6022,9 @@ Func Render_DrawScene()
         ; toutes les tables -- l'effet gagne sur tout, comme le KO. Reste sous le
         ; foreground : un eleve masque par le mur de sa salle l'est aussi.
         SleepBubble_Draw()
+        ; Particules des visuels d'etat (US #934) : les bulles du ramollo, semees
+        ; en boucle sur sa tete. Meme rang que les deux passes ci-dessus.
+        StateVfx_DrawParticles()
         Perf_End($PERF_SECTION_CLASSROOM)
         Perf_Begin($PERF_SECTION_FOREGROUND)
         If $g_hSchoolForegroundBitmap <> 0 Then

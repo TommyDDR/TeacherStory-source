@@ -80,20 +80,16 @@ Func SleepBubble_GetFrameIndex($fElapsedMs)
     Return 0
 EndFunc
 
-; Bulle visible pour cet eleve ? KO > endormi (« insensible a tout », cf.
-; Student_GetCurrentEyesId), et un eleve qui n'est pas dans la salle (retard,
-; exclusion, toilettes) n'est de toute facon pas dessine.
+; Bulle visible pour cet eleve ? Elle ne se montre que si « Endormi » est bien le
+; visuel d'etat GAGNANT (US #934) : un etat plus prioritaire -- le KO, qui est
+; « insensible a tout » -- l'eteint. La priorite est dans $STATE_VFX_TABLE, et
+; StateVfx_IsVisibleFor ecarte l'eleve qui n'est pas dans la salle (retard,
+; exclusion, toilettes, sortie en cours) et qui n'est de toute facon pas dessine.
 Func SleepBubble_IsVisibleFor($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+    If StateVfx_GetActiveRow($iStudent) <> $STATE_VFX_ROW_ASLEEP Then
         Return False
     EndIf
-    If StudentAttacks_StudentHasEtat($iStudent, $STUDENT_ETAT_ID_KO) Then
-        Return False
-    EndIf
-    If Student_IsLate($iStudent) Or Student_IsExcluded($iStudent) Or Student_IsAtToilet($iStudent) Then
-        Return False
-    EndIf
-    Return True
+    Return StateVfx_IsVisibleFor($iStudent)
 EndFunc
 
 ; Passe de dessin des bulles, appelee une fois par frame apres le tri de
