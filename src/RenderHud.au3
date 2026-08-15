@@ -1340,7 +1340,17 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     EndIf
 
     If $g_iHudSelectedType = $iType And $g_iHudSelectedIndex = $iIndex Then
+        ; SFX : le skill en attente de cible est annule par un re-clic sur son
+        ; slot. Les Hud_ClearSelection() automatiques (fin de tour, skill
+        ; consomme, slot devenu indisponible) restent muets.
+        Local $bWasAwaitingTarget = (Skills_IsSelectedHudSkillAwaitingStudentTarget() _
+                Or Skills_IsSelectedHudActionSkillAwaitingStudentTarget() _
+                Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() _
+                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot())
         Hud_ClearSelection()
+        If $bWasAwaitingTarget Then
+            Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
+        EndIf
     Else
         $g_iHudSelectedType = $iType
         $g_iHudSelectedIndex = $iIndex
