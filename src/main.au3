@@ -743,6 +743,12 @@ Global Enum _
 ; reference pour valider la cible et choisir le message d'erreur).
 Global Const $MOVE_TABLE_SKILL_ID = 63
 
+; Skill chouchou « Electrochoc » (US #958) : il ne retire que les etats
+; CRITIQUES, or ce sont eux qui posent le flag "untargetable" (Tetanise, KO,
+; Invisible). Sans exception de ciblage, le seul skill qui les soigne ne peut
+; jamais les atteindre -- SkillsLogic.au3 y fait donc reference.
+Global Const $ELECTROSHOCK_SKILL_ID = 58
+
 ; Skills « Enseigner » et « Pointe de sagesse » (US #785 et #798, cf.
 ; TeachAttackAnim.au3) : declares ici et non dans leur module, qui est inclus
 ; APRES SkillCast.au3 (lequel y fait reference pour aiguiller vers la

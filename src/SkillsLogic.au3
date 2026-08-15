@@ -603,6 +603,19 @@ Func Skills_FilterFavoriteSleepingTargets($iSkillId, ByRef $aTargetStudents)
     Return ($iWrite > 0)
 EndFunc
 
+; « Electrochoc » (US #958) : les etats critiques qu'il soigne -- Tetanise, KO,
+; Invisible -- posent eux-memes le flag "untargetable". Le blocage generique de
+; ciblage rendait donc le skill inapplicable sur ses seules cibles utiles. On le
+; leve pour lui, et seulement quand l'eleve a bien un etat critique a perdre :
+; endormi, au coin ou en travail personnel, il reste hors de portee (le skill
+; n'y ferait rien).
+Func Skills_CanBypassUntargetable($iSkillId, $iStudent)
+    If Int($iSkillId) <> $ELECTROSHOCK_SKILL_ID Then
+        Return False
+    EndIf
+    Return State_HasCriticalState($iStudent)
+EndFunc
+
 Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
     If Not Skills_IsStudentClickTargetRequired($iSkillId) Then
         Return ($iStudent < 0)
@@ -617,7 +630,7 @@ Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
     If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent) Then
         Return False
     EndIf
-    If State_StudentHasFlag($iStudent, "untargetable") Then
+    If State_StudentHasFlag($iStudent, "untargetable") And Not Skills_CanBypassUntargetable($iSkillId, $iStudent) Then
         Return False
     EndIf
     If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then

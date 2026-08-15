@@ -282,6 +282,26 @@ Func State_StudentHasFlag($iStudentId, $sFlag)
     Return False
 EndFunc
 
+; Vrai si l'eleve porte au moins un etat critique (type < 0). Meme test que
+; State_RemoveCriticalStates (StateEngine.au3) : « l'eleve est-il ciblable par
+; Electrochoc » et « qu'est-ce que le skill retire » ne peuvent pas diverger.
+Func State_HasCriticalState($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
+            ContinueLoop
+        EndIf
+        If State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) < 0 Then
+            Return True
+        EndIf
+    Next
+
+    Return False
+EndFunc
+
 Func State_ApplyPassiveScalarEffects($iStudentId, $sStat, ByRef $vValue)
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
         Return $vValue
