@@ -304,7 +304,19 @@ EndFunc
 ; hauteur figee d'avant degats, et n'existe visuellement que tant qu'il est
 ; strictement au-dessus du liquide. Les deux jauges partagent exactement la meme
 ; geometrie (assets 46x46 identiques), d'ou le helper commun.
+;
+; Trainee de gain (issue #950) : meme principe, encore plus en arriere, mais SANS
+; etat dedie. Le fantome de gain vaut exactement la cible -- les PV reels -- et le
+; liquide monte vers elle : il suffit donc de le tracer tant que la cible est
+; au-dessus de la valeur animee. Pas de $g_fHudAddHp, pas de machine a etats
+; comme HudLifeLossFx, parce qu'ici le fantome ne survit pas a la fin de la
+; montee de hudLife : les deux hauteurs coincident et il disparait de lui-meme.
+; Corollaire : les remises a plat (chargement de partie, grandes vacances) sont
+; gratuites, Hud_SyncDisplayedResources collant deja la valeur animee sur le reel.
 Func Render_DrawHudLifeToGraphics($hGraphics, $iHudY)
+    If $g_tScene[$SCENE_PROF_HP] > $g_fHudDisplayedHp Then
+        Render_DrawHudLifePartToGraphics($hGraphics, $iHudY, $ASSET_HUD_LIFE_ADD, $g_tScene[$SCENE_PROF_HP])
+    EndIf
     If $g_fHudRemoveHp > $g_fHudDisplayedHp Then
         Render_DrawHudLifePartToGraphics($hGraphics, $iHudY, $ASSET_HUD_LIFE_REMOVE, $g_fHudRemoveHp)
     EndIf

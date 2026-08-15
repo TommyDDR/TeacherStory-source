@@ -1198,6 +1198,7 @@ Global Enum _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
     $ASSET_HUD_LIFE_REMOVE, _
+    $ASSET_HUD_LIFE_ADD, _
     $ASSET_HUD_TIME_TOP, _
     $ASSET_HUD_TIME_BOTTOM, _
     $ASSET_HUD_CHRONO, _
@@ -3249,6 +3250,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_LIFE_REMOVE] = Render_LoadImage("assets/images/hud/hudLifeRemove.png")
+    $g_aAssets[$ASSET_HUD_LIFE_ADD] = Render_LoadImage("assets/images/hud/hudLifeAdd.png")
     $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
     $g_aAssets[$ASSET_HUD_TIME_BOTTOM] = Render_LoadImage("assets/images/hud/hudTime2.png")
     $g_aAssets[$ASSET_HUD_CHRONO] = Render_LoadImage("assets/images/hud/chrono.png")
