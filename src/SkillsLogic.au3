@@ -2364,6 +2364,22 @@ Func Skills_GetContiguousTableStudents($iAnchorStudent, ByRef $aTargetStudents)
         Return False
     EndIf
 
+    Return Skills_BuildContiguousTableStudents($iAnchorStudent, True, $aTargetStudents)
+EndFunc
+
+; Le balayage nu de la table contigue de $iAnchorStudent : les eleves ACTIFS
+; assis a la meme table, de gauche a droite, l'ancre incluse ou non selon
+; $bIncludeAnchor -- et SANS exiger que celle-ci soit encore active. C'est la
+; seule difference avec Skills_GetContiguousTableStudents ci-dessus, et elle
+; compte : le flux de defaite s'en sert sur l'eleve qui vient d'etre battu, donc
+; deja inactif (#966).
+Func Skills_BuildContiguousTableStudents($iAnchorStudent, $bIncludeAnchor, ByRef $aTargetStudents)
+    ReDim $aTargetStudents[0]
+    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+
     Local $iRow = Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW])
     Local $iCol = Int($g_aStudents[$iAnchorStudent][$STUDENT_COL])
     Local $aLeftStudents[0]
@@ -2392,14 +2408,16 @@ Func Skills_GetContiguousTableStudents($iAnchorStudent, ByRef $aTargetStudents)
         $iScanCol += 1
     WEnd
 
-    ReDim $aTargetStudents[UBound($aLeftStudents) + 1 + UBound($aRightStudents)]
+    ReDim $aTargetStudents[UBound($aLeftStudents) + ($bIncludeAnchor ? 1 : 0) + UBound($aRightStudents)]
     Local $iWrite = 0
     For $i = UBound($aLeftStudents) - 1 To 0 Step -1
         $aTargetStudents[$iWrite] = $aLeftStudents[$i]
         $iWrite += 1
     Next
-    $aTargetStudents[$iWrite] = $iAnchorStudent
-    $iWrite += 1
+    If $bIncludeAnchor Then
+        $aTargetStudents[$iWrite] = $iAnchorStudent
+        $iWrite += 1
+    EndIf
     For $i = 0 To UBound($aRightStudents) - 1
         $aTargetStudents[$iWrite] = $aRightStudents[$i]
         $iWrite += 1
@@ -4289,29 +4307,26 @@ Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $i
     Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
     Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, Int($iDamage))
     If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
-        ; Les voisins, ce sont les 8 cases autour depuis l'US #962 : l'etat peut
-        ; donc tomber sur huit eleves d'un coup. Il part eleve par eleve,
-        ; $BAND_EFFECT_TO_EFFECT_MS d'ecart, comme tout etat pose sur plusieurs
-        ; eleves (#878) -- le premier tout de suite, les autres en file.
-        Local $aNeighbors = State_GetNeighborStudentIndices($iTargetStudent)
-        Local $aActiveNeighbors[0]
-        For $i = 0 To UBound($aNeighbors) - 1
-            If Not State_IsStudentActive($aNeighbors[$i]) Then
-                ContinueLoop
-            EndIf
-            ReDim $aActiveNeighbors[UBound($aActiveNeighbors) + 1]
-            $aActiveNeighbors[UBound($aActiveNeighbors) - 1] = $aNeighbors[$i]
-        Next
+        ; Les voisins, ce sont les eleves de SA TABLE (#966) : la suite contigue
+        ; de sieges de sa rangee, arretee par les allees et les bords de salle --
+        ; et non les 8 tables autour, que l'US #962 avait mises la. C'est ce que
+        ; disent les descriptions des skills qui portent cet effet.
+        Local $aNeighbors[0]
+        Skills_BuildContiguousTableStudents($iTargetStudent, False, $aNeighbors)
 
-        If UBound($aActiveNeighbors) > 0 Then
-            State_AddActiveState($aActiveNeighbors[0], $iStateId)
-            If UBound($aActiveNeighbors) > 1 Then
-                ; La cadence part de ce premier voisin.
-                $g_fSequencedAttackDelayMs = 0
-                For $i = 1 To UBound($aActiveNeighbors) - 1
-                    Skills_EnqueueSequencedState($iStateId, $aActiveNeighbors[$i])
-                Next
-            EndIf
+        ; L'etat ne tombe sur PERSONNE avant la fin de l'animation de gain d'XP de
+        ; l'eleve battu (#966) : tous les voisins passent donc par la file
+        ; sequencee, qui retient deja sur XpGainVfx_IsBusy -- aucun n'est pose
+        ; dans la frame de la defaite. Le premier est enfile a cadence 0, il part
+        ; des la fin de l'animation sans 250 ms de plus ; les suivants gardent le
+        ; $BAND_EFFECT_TO_EFFECT_MS d'ecart de tout etat pose sur plusieurs
+        ; eleves (#878). L'horloge de la file n'est pas remise a zero : la premiere
+        ; entree tombant a 0, elle passe quel qu'en soit l'etat -- et une file deja
+        ; en vol n'est pas retardee.
+        If UBound($aNeighbors) > 0 Then
+            For $i = 0 To UBound($aNeighbors) - 1
+                Skills_EnqueueSequencedState($iStateId, $aNeighbors[$i], ($i = 0) ? 0 : $BAND_EFFECT_TO_EFFECT_MS)
+            Next
         EndIf
     EndIf
     Return True
