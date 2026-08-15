@@ -804,13 +804,25 @@ Func Skills_IsHudAddSlotUsable()
     Return (Skills_ValidateUse($iSkillId, -1, True) = $SKILL_VALIDATE_OK)
 EndFunc
 
+; Les actions sans cible (Volonte de fer, Exercice, Punition generale...) partent
+; directement au clic sur le slot HUD : elles ne passent jamais par l'etat
+; « selectionne, en attente de cible » et n'avaient donc aucun son (issue #926).
+; On rejoue ici le SFX d'envoi des actions ciblees, uniquement si le cast reussit.
+Func Skills_UseNoTargetSkill($iSkillId)
+    Local $bOk = Skills_UseSkill($iSkillId, -1)
+    If $bOk Then
+        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    EndIf
+    Return $bOk
+EndFunc
+
 Func Skills_TryUseHudAddSlot()
     Local $iSkillId = Skills_GetHudAddSlotSkillId()
     If $iSkillId < 0 Then
         Return False
     EndIf
 
-    Return Skills_UseSkill($iSkillId, -1)
+    Return Skills_UseNoTargetSkill($iSkillId)
 EndFunc
 
 Func Skills_GetSelectedHudActionSkillId()
@@ -894,7 +906,7 @@ Func Skills_TryUseHudActionSlot($iSlotIndex)
         Return False
     EndIf
 
-    Return Skills_UseSkill($iSkillId, -1)
+    Return Skills_UseNoTargetSkill($iSkillId)
 EndFunc
 
 Func Skills_IsAssistantSlotClickTargetRequired($iSkillId)
@@ -987,7 +999,7 @@ Func Skills_TryUseHudSlot($iSlotIndex)
         Return False
     EndIf
 
-    Return Skills_UseSkill($iSkillId, -1)
+    Return Skills_UseNoTargetSkill($iSkillId)
 EndFunc
 
 Func Skills_SetEventTrigger($sTriggerKey, $iTurnsRemaining = 1)
