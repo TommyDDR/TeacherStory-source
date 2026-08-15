@@ -954,6 +954,13 @@ Global $g_aSonnerieSkillIds[1] = [56]
 ; laissent a 0, face aux tables.
 Global $g_aPlainCastSkillIds[11] = [54, 55, 57, 58, 60, 61, 62, 64, 66, 67, 68]
 
+; Skill « Anecdote captivante » (US #968, cf. OldStoryAnim.au3) : declare ici pour
+; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
+; seul id, a cible TABLE (target_type 'table') : $bFlipX est donc calcule sur
+; l'eleve clique et James se tourne vers la table a l'aller. Au retour du fondu au
+; noir il est au videoprojecteur, et son orientation y est fixe.
+Global $g_aOldStorySkillIds[1] = [31]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2379,6 +2386,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HypoGunAnim.au3"
 #include "SonnerieAnim.au3"
 #include "PlainCastAnim.au3"
+#include "OldStoryAnim.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
 

@@ -346,6 +346,14 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Sonnerie_IsSkill($iSkillId) Then
         Return Sonnerie_BuildCutscene($bFlipX)
     EndIf
+    ; « Anecdote captivante », son id unique (US #968). La seule mise en scene ou
+    ; James CHANGE DE PLACE sous le noir : il lance son anecdote au node ATTACK, la
+    ; salle s'eteint, et le fondu retour le revele au videoprojecteur, a l'autre
+    ; bout de la classe, en train de la conclure. Le noir ne cache rien -- il
+    ; raconte le temps qui a passe.
+    If OldStory_IsSkill($iSkillId) Then
+        Return OldStory_BuildCutscene($bFlipX)
+    EndIf
     ; Onze actions de CHOUCHOU d'un coup (US #954) : Alzheimer (54), Gourdin (55),
     ; Gros cerveau (57), Electrochoc (58), Antiseche (60), Synergie (61),
     ; Chatouilles (62), Réconfort (64), Transfert (66), Même pas drôle (67) et
