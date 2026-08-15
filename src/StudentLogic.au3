@@ -123,6 +123,8 @@ Func Student_ResetForNewCourse()
     OrderRecall_ResetForNewCourse()
     ; Idem pour la reaction d'« Interroger » (US #804).
     QuestionAttack_ResetForNewCourse()
+    ; Idem pour la tirade du chouchou d'« Explications » (US #930).
+    Explanations_ResetForNewCourse()
     ; Idem pour celle de « Punition generale » (US #806).
     GeneralPunishment_ResetForNewCourse()
     ; Idem pour celle de « Coup de pouce » (US #840).

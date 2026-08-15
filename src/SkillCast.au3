@@ -311,6 +311,15 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Meditation_IsSkill($iSkillId) Then
         Return Meditation_BuildCutscene($bFlipX)
     EndIf
+    ; « Explications », son id unique (US #930), quatrieme action de CHOUCHOU mise
+    ; en scene et la seule ou le chouchou AGIT : James se contente de designer
+    ; l'eleve vise (Fx_Surprise), c'est le chouchou qui leve la main et explique,
+    ; et c'est son explication qui porte l'entaille blanche sur la cible. Le coup
+    ; part $EXPLANATIONS_TALK_MS apres le debut de la tirade, sans en attendre la
+    ; fin : les derniers « bla » montent par-dessus.
+    If Explanations_IsSkill($iSkillId) Then
+        Return Explanations_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
@@ -471,6 +480,9 @@ Func SkillCast_Reset()
     ; « Interroger » (US #804) : l'eleve ne doit pas rester en l'air ni garder la
     ; bouche figee en pleine parole.
     QuestionAttack_Reset()
+    ; « Explications » (US #930) : meme regle pour la tirade du chouchou, qui lui
+    ; laisserait en plus la main en l'air.
+    Explanations_Reset()
     ; « Punition generale » (US #806) : la classe ne doit pas rester figee en pose
     ; d'ecriture.
     GeneralPunishment_Reset()
