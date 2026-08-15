@@ -828,7 +828,7 @@ EndFunc
 ; au changement de scene, StudentWalk_FinishAll rassoit tout le monde.
 ; ============================================================================
 
-; Wrapper TCS_CALL : enfile le depart de TOUS les eleves de la classe (vaincus
+; Wrapper TCS_CALL : enfile le depart des eleves PRESENTS en classe (vaincus
 ; compris), chacun avec un petit delai aleatoire pour une sortie naturelle.
 Func StudentExit_BeginAll($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; Le cours est fini : les deplacements differes restants (Meneur) sont
@@ -836,6 +836,12 @@ Func StudentExit_BeginAll($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ReDim $g_aStudentPendingMoves[0][$SMOVE_MAX]
     ReDim $g_aStudentPendingExits[0][$SEXIT_MAX]
     For $i = 0 To UBound($g_aStudents) - 1
+        ; Deja hors de la classe (issue #956) : l'exclu (US #711/#727), l'absent
+        ; aux toilettes (US #735) et le retardataire pas encore arrive ne sont
+        ; plus dessines ; les enfiler les ferait reapparaitre a leur table pour
+        ; courir a la porte. Meme filtre que StudentWalk_FinishAll. Les vaincus,
+        ; eux, sont bien en classe et sortent avec les autres.
+        If Student_IsExcluded($i) Or Student_IsAtToilet($i) Or Student_IsLate($i) Then ContinueLoop
         Local $iIdx = UBound($g_aStudentPendingExits)
         ReDim $g_aStudentPendingExits[$iIdx + 1][$SEXIT_MAX]
         $g_aStudentPendingExits[$iIdx][$SEXIT_STUDENT] = $i
