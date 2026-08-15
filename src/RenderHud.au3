@@ -785,15 +785,23 @@ Func Render_DrawHudCounters($iHudY)
 EndFunc
 
 Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)
-    Local $sLeft = String($g_tScene[$SCENE_PROF_HP])
     Local $iTurnsRemaining = $g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]
     If $iTurnsRemaining < 0 Then
         $iTurnsRemaining = 0
     EndIf
     Local $sRight = String($iTurnsRemaining)
 
-    Render_DrawHudCounterDigitsToGraphics($hGraphics, $sLeft, Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
+    Render_DrawHudLifeCounterToGraphics($hGraphics, 0, $iHudY)
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
+EndFunc
+
+; Compteur de PV de la jauge de self-control. Extrait du bloc des deux compteurs
+; parce qu'il tombe DANS le rect de l'orbe : HudOrbFx le redessine apres avoir
+; re-blitte hudOver par-dessus les particules (US #944). $iOriginX decale le
+; tout quand le dessin ne vise pas le bitmap de la game view mais le buffer
+; logique, ou l'origine du HUD est celle de la game view.
+Func Render_DrawHudLifeCounterToGraphics($hGraphics, $iOriginX, $iHudY)
+    Render_DrawHudCounterDigitsToGraphics($hGraphics, String($g_tScene[$SCENE_PROF_HP]), $iOriginX + Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
 EndFunc
 
 Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)

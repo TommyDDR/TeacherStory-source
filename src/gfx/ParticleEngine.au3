@@ -3757,6 +3757,14 @@ EndFunc   ;==>Fx_Done
 ;     ($PAL_VAR_ORB_SURFACE), celle des bulles et de la fumee est du blanc ($PAL_VAR_SNOW).
 ;     Le parametre est la par convention d'emetteur - la touche num + ne repeint donc rien
 ;     de cet effet.
+;
+;  DEUX ECARTS VOLONTAIRES AU PORTAGE, tous les deux parce que le SWF tournait a 1:1
+;  alors que l'orbe du HUD est agrandie par $WORLD_RENDER_SCALE (cf. le pave ORB
+;  d'Utils.au3) :
+;   - $CFG_ORB_SPEED_SCALE dilate le temps de l'effet (vitesses, fondus et delais
+;     multiplies, vies divisees d'autant), qui paraissait deux fois trop nerveux ;
+;   - $CFG_ORB_ALPHA_SCALE multiplie l'alphaMax des trois couches, soit l'opacite
+;     finale des particules.
 ; =====================================================================================
 Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 	Local $iSlotWhite = Engine_ResolveSlot($iColor, $PAL_VAR_SNOW)        ; bulles, fumee
@@ -3781,14 +3789,15 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 		$fD = Random($CFG_ORB_BUBBLE_DIST_MIN, $CFG_ORB_BUBBLE_DIST_MAX)
 		$fBx = $fCx + Cos($fA) * $fD
 		$fBy = $fCy + Sin($fA) * $fD               ; sin > 0 sur tout l'arc : moitie BASSE
-		$fPenAlpha = Random($CFG_ORB_BUBBLE_PEN_ALPHA_MIN, $CFG_ORB_BUBBLE_PEN_ALPHA_MAX)
+		$fPenAlpha = Random($CFG_ORB_BUBBLE_PEN_ALPHA_MIN, $CFG_ORB_BUBBLE_PEN_ALPHA_MAX) * $CFG_ORB_ALPHA_SCALE
 		$fR = Random($CFG_ORB_BUBBLE_R_MIN, $CFG_ORB_BUBBLE_R_MAX)
 		If $fFill <= $CFG_ORB_BUBBLE_FAST_FILL Then
 			$fDy = -Random($CFG_ORB_BUBBLE_FAST_MIN, $CFG_ORB_BUBBLE_FAST_MAX)
 		Else
 			$fDy = -Random($CFG_ORB_BUBBLE_SLOW_MIN, $CFG_ORB_BUBBLE_SLOW_MAX)
 		EndIf
-		$fLife = Random($CFG_ORB_BUBBLE_LIFE_MIN, $CFG_ORB_BUBBLE_LIFE_MAX, 1)
+		$fDy *= $CFG_ORB_SPEED_SCALE                   ; dilatation, cf. le pave ORB
+		$fLife = Random($CFG_ORB_BUBBLE_LIFE_MIN, $CFG_ORB_BUBBLE_LIFE_MAX, 1) / $CFG_ORB_SPEED_SCALE
 
 		; LE p.destroy() DU PLAFOND, PORTE PAR LA VIE. Le mouvement est exactement
 		; lineaire (reset() met gy a 0 et frictY a 1, rien ne les change ensuite) : le
@@ -3805,9 +3814,9 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 				0, $fDy, _                             ; dx : reset() met 0
 				0, 0, _                                ; boxW / boxH ignores : c'est un anneau
 				$fLife, $iSlotWhite, _
-				0, $CFG_ORB_BUBBLE_DA, $fPenAlpha, _   ; alpha = 0, da = 0.1
+				0, $CFG_ORB_BUBBLE_DA * $CFG_ORB_SPEED_SCALE, $fPenAlpha, _  ; alpha = 0, da = 0.1
 				1, 1, 0, 0, _
-				$i * $CFG_ORB_BUBBLE_DELAY_STEP, 0, 0)
+				$i * $CFG_ORB_BUBBLE_DELAY_STEP / $CFG_ORB_SPEED_SCALE, 0, 0)
 		If $iP < 0 Then ExitLoop                       ; pool plein : rien a decorer
 		Particle_SetCircle($iP, $fR, $PCIRCLE_STROKE, $CFG_ORB_BUBBLE_PEN_WIDTH)
 	Next
@@ -3834,10 +3843,10 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 		Else
 			$fR = Random($CFG_ORB_SURF_R_MIN, $CFG_ORB_SURF_R_MAX)
 		EndIf
-		$fFillAlpha = Random($CFG_ORB_SURF_ALPHA_MIN, $CFG_ORB_SURF_ALPHA_MAX)
-		$fDa = Random($CFG_ORB_SURF_DA_MIN, $CFG_ORB_SURF_DA_MAX)
-		$fGy = -Random(0, $CFG_ORB_SURF_GY_MAX)        ; monte imperceptiblement
-		$fLife = Random($CFG_ORB_SURF_LIFE_MIN, $CFG_ORB_SURF_LIFE_MAX, 1)
+		$fFillAlpha = Random($CFG_ORB_SURF_ALPHA_MIN, $CFG_ORB_SURF_ALPHA_MAX) * $CFG_ORB_ALPHA_SCALE
+		$fDa = Random($CFG_ORB_SURF_DA_MIN, $CFG_ORB_SURF_DA_MAX) * $CFG_ORB_SPEED_SCALE
+		$fGy = -Random(0, $CFG_ORB_SURF_GY_MAX) * $CFG_ORB_SPEED_SCALE ; monte imperceptiblement
+		$fLife = Random($CFG_ORB_SURF_LIFE_MIN, $CFG_ORB_SURF_LIFE_MAX, 1) / $CFG_ORB_SPEED_SCALE
 
 		$iP = Particle_Spawn($fSx, $fSurfY, _
 				0, 0, 0, 0, _
@@ -3868,11 +3877,11 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 		$fSx = $fCx + Utils_Rnd(0, $CFG_ORB_SMOKE_JITTER_X, True)
 		If Utils_Distance($fSx, $fSmokeY, $fCx, $fCy) >= $CFG_ORB_RADIUS Then ContinueLoop
 
-		$fFillAlpha = $fBoost + Random($CFG_ORB_SMOKE_ALPHA_MIN, $CFG_ORB_SMOKE_ALPHA_MAX)
+		$fFillAlpha = ($fBoost + Random($CFG_ORB_SMOKE_ALPHA_MIN, $CFG_ORB_SMOKE_ALPHA_MAX)) * $CFG_ORB_ALPHA_SCALE
 		$fR = Random($CFG_ORB_SMOKE_R_MIN, $CFG_ORB_SMOKE_R_MAX)
-		$fDa = Random($CFG_ORB_SMOKE_DA_MIN, $CFG_ORB_SMOKE_DA_MAX)
-		$fGy = -Random($CFG_ORB_SMOKE_GY_MIN, $CFG_ORB_SMOKE_GY_MAX)
-		$fLife = Random($CFG_ORB_SMOKE_LIFE_MIN, $CFG_ORB_SMOKE_LIFE_MAX, 1)
+		$fDa = Random($CFG_ORB_SMOKE_DA_MIN, $CFG_ORB_SMOKE_DA_MAX) * $CFG_ORB_SPEED_SCALE
+		$fGy = -Random($CFG_ORB_SMOKE_GY_MIN, $CFG_ORB_SMOKE_GY_MAX) * $CFG_ORB_SPEED_SCALE
+		$fLife = Random($CFG_ORB_SMOKE_LIFE_MIN, $CFG_ORB_SMOKE_LIFE_MAX, 1) / $CFG_ORB_SPEED_SCALE
 
 		$iP = Particle_Spawn($fSx, $fSmokeY, _
 				0, 0, 0, 0, _

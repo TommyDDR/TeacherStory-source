@@ -3123,6 +3123,19 @@ Global Const $CFG_ORB_MASK_HEIGHT      = 42   ; hauteur du masque a plein = le D
 Global Const $CFG_ORB_SURFACE_Y        = 21   ; y = cy + 21 - height (+2 ou +1 ensuite)
 Global Const $CFG_ORB_TRIES            = 20   ; var tries = 20, pour les deux boucles
 Global Const $CFG_ORB_DEMO_FILL        = 0.5  ; r par defaut : la jauge qui bouillonne
+; DILATATION DU TEMPS DE L'EFFET (US #944). Seul ecart volontaire au portage : le SWF
+; tournait a 1:1, l'orbe du HUD est agrandie deux fois par $WORLD_RENDER_SCALE et son
+; bouillonnement paraissait donc deux fois trop nerveux. Le facteur multiplie les
+; VITESSES (dy, gy), les FONDUS (da) et le decalage d'eclosion des bulles, et divise les
+; VIES d'autant : chaque particule parcourt exactement le meme chemin, en deux fois plus
+; de temps. 1 = les valeurs du SWF, telles quelles. Ne jamais mettre 0 (division).
+Global Const $CFG_ORB_SPEED_SCALE      = 0.5
+; ALPHA GLOBAL DE L'EFFET (US #944), second ecart volontaire. Multiplie l'alphaMax des
+; trois couches, donc l'alpha FINAL de chaque particule ($fAlpha * $fAlphaMax au trace) :
+; c'est un simple facteur d'opacite, sans effet sur les durees (da anime $fAlpha, pas
+; alphaMax). La composition etant ADDITIVE, la moitie d'alpha vaut la moitie de ce que
+; l'effet ajoute au HUD. 1 = les valeurs du SWF.
+Global Const $CFG_ORB_ALPHA_SCALE      = 0x40 / 0xFF
 ; Les bulles.
 Global Const $CFG_ORB_BUBBLE_MIN       = 1    ; for(i in 0...irnd(1,2))
 Global Const $CFG_ORB_BUBBLE_MAX       = 2

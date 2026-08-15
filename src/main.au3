@@ -2335,6 +2335,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ValiumAnim.au3"
 #include "HypoGunAnim.au3"
 #include "SonnerieAnim.au3"
+#include "HudOrbFx.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5524,6 +5525,9 @@ Func Game_Update()
     Teacher_UpdateFootstepSound()
     Camera_Update()
     Hud_UpdateDisplayedResources()
+    ; Bouillonnement de la jauge de self-control (US #944) : apres la mise a jour
+    ; de la valeur animee des PV, qu'il lit pour son remplissage.
+    HudOrbFx_Update()
     Teacher_UpdateHpChanges()
     Teacher_UpdateTwinoidAura()
     Teacher_UpdateTapTexts()
@@ -5856,6 +5860,10 @@ Func Render_Frame()
     ; a la position de la game view, donc par-dessus la scene ET le HUD (plan
     ; DP_INTERF du SWF d'origine). Au repos, elle ne blitte rien.
     Gfx_Composite()
+    ; Reflet de verre de la jauge de self-control (US #944) : re-pose par-dessus
+    ; les particules de l'orbe, que le composite ci-dessus a fait passer devant
+    ; tout le HUD. C'est ce qui les remet ENTRE hudLife et hudOver.
+    HudOrbFx_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
     RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
