@@ -7,6 +7,9 @@
 ; Lecture du resume : "in0.12 up0.08 ui0.05 sc2.31 st0.84 cl1.22 fg0.18 ...".
 ; Les sections st/cl/fg sont des sous-parties de sc, et tot est le temps de
 ; travail total de la frame (hors sleep de Game_SyncFrame).
+; gc = composition de la couche du moteur de particules (Gfx_Composite), ob =
+; reflet de verre + compteur de l'orbe de self-control (HudOrbFx_DrawOverlay).
+; Les deux ne coutent quelque chose que moteur non idle (issue #946).
 
 Global Enum _
         $PERF_SECTION_INPUT = 0, _
@@ -19,12 +22,14 @@ Global Enum _
         $PERF_SECTION_HUD, _
         $PERF_SECTION_OVERLAYS, _
         $PERF_SECTION_VIEW_BLIT, _
+        $PERF_SECTION_GFX_COMPOSITE, _
+        $PERF_SECTION_ORB_OVERLAY, _
         $PERF_SECTION_PRESENT, _
         $PERF_SECTION_TOTAL, _
         $PERF_SECTION_MAX
 
 ; Libelles courts pour tenir dans le titre de la fenetre.
-Global $g_aPerfSectionLabels[$PERF_SECTION_MAX] = ["in", "up", "ui", "sc", "st", "cl", "fg", "hd", "ov", "bl", "pr", "tot"]
+Global $g_aPerfSectionLabels[$PERF_SECTION_MAX] = ["in", "up", "ui", "sc", "st", "cl", "fg", "hd", "ov", "bl", "gc", "ob", "pr", "tot"]
 
 Global $g_bPerfEnabled = False
 Global $g_aPerfSectionTimer[$PERF_SECTION_MAX]

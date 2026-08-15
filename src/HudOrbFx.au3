@@ -25,8 +25,9 @@
 ; l'US demande les particules ENTRE hudLife et hudOver. Le moteur n'ayant qu'une
 ; couche et qu'un composite, l'ordre est retabli localement : apres le composite,
 ; HudOrbFx_DrawOverlay re-blitte le sous-rect de hudOver qui couvre l'orbe. Le
-; compteur de PV, dessine DANS ce rect (design (30, 53.5)), est redessine juste
-; apres, sinon le re-blit l'effacerait.
+; compteur de PV tombe DANS ce rect (design (30, 53.5)) : il fait partie du meme
+; patch, sinon le re-blit l'effacerait. Les deux sont pre-composes une fois pour
+; toutes dans un bitmap en cache, cf. le pave PATCH plus bas.
 ;
 ; CADENCE : une emission par pas de simulation (30 Hz), la cadence a laquelle le
 ; SWF appelait l'effet -- reglable par $HUD_ORB_FX_PERIOD_MS. Consequence de ce
@@ -42,13 +43,32 @@ Global Const $HUD_ORB_DESIGN_SIZE = 46   ; hudLife.png est carree : 46x46
 ; SWF appelait l'effet : c'est le bouillonnement le plus dense. La monter espace
 ; les bulles et les gouttes (200 ms = un bouillonnement discret) -- ne pas
 ; toucher $CFG_SIM_STEP_MS pour ca, il pilote tout le moteur de particules.
-Global Const $HUD_ORB_FX_PERIOD_MS = 250
+Global Const $HUD_ORB_FX_PERIOD_MS = 500
 
 ; Horloge propre au module (patron de Gfx.au3) : le pas d'emission se compte en
 ; temps reel et non en frames, la boucle de jeu tournant bien plus vite que la
 ; simulation. Montee paresseusement -- pas d'appel de fonction a la racine d'un
 ; module.
 Global $g_hHudOrbFxTimer = 0
+
+; PATCH DE RECOUVREMENT EN CACHE (issue #946). Le reflet de verre et le compteur
+; de PV sont pre-composes dans un bitmap a la taille ecran de l'orbe, et
+; HudOrbFx_DrawOverlay n'a plus qu'a le blitter tel quel. Sans ce cache, le
+; compteur etait redessine pixel par pixel a CHAQUE frame : neuf passes par
+; chiffre (huit de bordure, une de coeur), chacune reconstruisant la table de
+; glyphes et emettant un _GDIPlus_GraphicsFillRect par pixel allume -- environ
+; 600 appels GDI+ par frame, la cause du 220 -> 100 fps.
+;
+; La composition est la MEME qu'avant : un SourceOver sur bitmap premultiplie est
+; associatif, pre-composer hudOver et le compteur puis poser le tout donne
+; exactement le pixel que donnaient les deux traces successifs.
+Global $g_hHudOrbOverlayBitmap = 0
+Global $g_hHudOrbOverlayGraphics = 0
+; Cle du cache : la CHAINE que dessine le compteur, seule chose qui varie dans ce
+; rect (hudOver est fixe). La chaine et non Int() : c'est exactement ce que lit
+; Render_DrawHudLifeCounterToGraphics, donc aucune valeur de PV ne peut partager
+; une cle avec un rendu different. "" = pas encore construit.
+Global $g_sHudOrbOverlayKey = ""
 
 ; Vrai quand la jauge est effectivement a l'ecran. Les ecrans plein ecran
 ; « Chez soi » et « Grandes vacances » sortent de Game_Update avant l'appel a
@@ -105,25 +125,85 @@ EndFunc
 ; reflet de verre par-dessus les particules, puis le compteur de PV qu'il vient
 ; de recouvrir. No-op quand le moteur est au repos -- il n'y a alors rien a
 ; recouvrir, et le HUD en cache est deja correct.
+;
+; Chemin PAR FRAME : un seul blit 1:1 du patch en cache, rien d'autre. Tout le
+; dessin est dans HudOrbFx_EnsureOverlayCache, qui ne tourne qu'au changement de
+; PV (issue #946).
 Func HudOrbFx_DrawOverlay($hGraphics)
     If Gfx_IsIdle() Or Not HudOrbFx_IsActive() Then
         Return
     EndIf
-    If $g_aAssets[$ASSET_HUD_OVER] = 0 Then
+    If Not HudOrbFx_EnsureOverlayCache() Then
         Return
     EndIf
 
-    Local $iOriginX = $g_tEngine[$ENGINE_GAME_VIEW_X]
-    Local $iHudY = $g_tEngine[$ENGINE_GAME_VIEW_Y] + $g_tEngine[$ENGINE_HUD_TOP]
-    Local $iDestX = $iOriginX + Render_HudScaled($HUD_ORB_DESIGN_X)
-    Local $iDestY = $iHudY + Render_HudScaledOffset($HUD_ORB_DESIGN_Y)
-    Local $iDestSize = Render_HudScaled($HUD_ORB_DESIGN_SIZE)
+    Local $iDestX = $g_tEngine[$ENGINE_GAME_VIEW_X] + Render_HudScaled($HUD_ORB_DESIGN_X)
+    Local $iDestY = $g_tEngine[$ENGINE_GAME_VIEW_Y] + $g_tEngine[$ENGINE_HUD_TOP] _
+            + Render_HudScaledOffset($HUD_ORB_DESIGN_Y)
+    _GDIPlus_GraphicsDrawImage($hGraphics, $g_hHudOrbOverlayBitmap, $iDestX, $iDestY)
+EndFunc
+
+; Construit (ou reutilise) le patch. False quand il n'y a rien a poser : asset
+; absent, ou creation GDI+ en echec.
+Func HudOrbFx_EnsureOverlayCache()
+    If $g_aAssets[$ASSET_HUD_OVER] = 0 Then
+        Return False
+    EndIf
+
+    Local $sKey = String($g_tScene[$SCENE_PROF_HP])
+    If $g_hHudOrbOverlayBitmap <> 0 And $sKey = $g_sHudOrbOverlayKey Then
+        Return True
+    EndIf
+
+    Local $iSize = Render_HudScaled($HUD_ORB_DESIGN_SIZE)
+    If $g_hHudOrbOverlayBitmap = 0 Then
+        $g_hHudOrbOverlayBitmap = _GDIPlus_BitmapCreateFromScan0($iSize, $iSize, $GDIP_PXF32PARGB)
+        If $g_hHudOrbOverlayBitmap = 0 Then
+            Return False
+        EndIf
+        $g_hHudOrbOverlayGraphics = _GDIPlus_ImageGetGraphicsContext($g_hHudOrbOverlayBitmap)
+        If $g_hHudOrbOverlayGraphics = 0 Then
+            _GDIPlus_BitmapDispose($g_hHudOrbOverlayBitmap)
+            $g_hHudOrbOverlayBitmap = 0
+            Return False
+        EndIf
+        ; Memes modes que le cache du HUD (cf. Render_CreateHudCache) : plus
+        ; proche voisin et pas d'antialiasing, c'est du pixel art agrandi.
+        _GDIPlus_GraphicsSetInterpolationMode($g_hHudOrbOverlayGraphics, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_hHudOrbOverlayGraphics, 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_hHudOrbOverlayGraphics, 0)
+        _GDIPlus_GraphicsSetTextRenderingHint($g_hHudOrbOverlayGraphics, $TEXT_RENDER_HINT)
+        ; Registre de disposers du jeu (issue #489) : aucune ligne a ajouter dans
+        ; Game_Shutdown.
+        Render_RegisterDisposer("HudOrbFx_DisposeOverlayCache")
+    EndIf
+
+    _GDIPlus_GraphicsClear($g_hHudOrbOverlayGraphics, 0x00000000)
 
     ; hudOver.png est a la taille design du HUD : le rect source est celui de
-    ; l'orbe, tel quel.
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_HUD_OVER], _
+    ; l'orbe, tel quel. La destination est le patch entier.
+    _GDIPlus_GraphicsDrawImageRectRect($g_hHudOrbOverlayGraphics, $g_aAssets[$ASSET_HUD_OVER], _
             $HUD_ORB_DESIGN_X, $HUD_ORB_DESIGN_Y, $HUD_ORB_DESIGN_SIZE, $HUD_ORB_DESIGN_SIZE, _
-            $iDestX, $iDestY, $iDestSize, $iDestSize)
+            0, 0, $iSize, $iSize)
 
-    Render_DrawHudLifeCounterToGraphics($hGraphics, $iOriginX, $iHudY)
+    ; Le compteur est place en coordonnees du HUD : les origines NEGATIVES le
+    ; ramenent dans le repere du patch, dont le coin haut-gauche est l'ancre de
+    ; l'orbe.
+    Render_DrawHudLifeCounterToGraphics($g_hHudOrbOverlayGraphics, _
+            -Render_HudScaled($HUD_ORB_DESIGN_X), -Render_HudScaledOffset($HUD_ORB_DESIGN_Y))
+
+    $g_sHudOrbOverlayKey = $sKey
+    Return True
+EndFunc
+
+Func HudOrbFx_DisposeOverlayCache()
+    If $g_hHudOrbOverlayGraphics <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hHudOrbOverlayGraphics)
+        $g_hHudOrbOverlayGraphics = 0
+    EndIf
+    If $g_hHudOrbOverlayBitmap <> 0 Then
+        _GDIPlus_BitmapDispose($g_hHudOrbOverlayBitmap)
+        $g_hHudOrbOverlayBitmap = 0
+    EndIf
+    $g_sHudOrbOverlayKey = ""
 EndFunc

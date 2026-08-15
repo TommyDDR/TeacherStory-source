@@ -5859,11 +5859,15 @@ Func Render_Frame()
     ; Couche du moteur de particules (US #787) : composee dans le buffer logique
     ; a la position de la game view, donc par-dessus la scene ET le HUD (plan
     ; DP_INTERF du SWF d'origine). Au repos, elle ne blitte rien.
+    Perf_Begin($PERF_SECTION_GFX_COMPOSITE)
     Gfx_Composite()
+    Perf_End($PERF_SECTION_GFX_COMPOSITE)
     ; Reflet de verre de la jauge de self-control (US #944) : re-pose par-dessus
     ; les particules de l'orbe, que le composite ci-dessus a fait passer devant
     ; tout le HUD. C'est ce qui les remet ENTRE hudLife et hudOver.
+    Perf_Begin($PERF_SECTION_ORB_OVERLAY)
     HudOrbFx_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Perf_End($PERF_SECTION_ORB_OVERLAY)
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
     RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6359,8 +6363,12 @@ Func Render_DrawPixelDigit($sDigit, $iX, $iY, $iScale, $iColor)
     Render_DrawPixelDigitToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sDigit, $iX, $iY, $iScale, $iColor)
 EndFunc
 
+; La table de glyphes est STATIC : declaree en Local, AutoIt reconstruisait ses 80
+; chaines a CHAQUE appel, et le compteur borde en demande neuf par chiffre. La
+; brosse vient du cache partage (issue #737) plutot que d'un create/dispose par
+; appel -- elle ne doit donc surtout pas etre disposee ici (issue #946).
 Func Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iX, $iY, $iScale, $iColor)
-    Local $aGlyphs[10][8] = [ _
+    Local Static $aGlyphs[10][8] = [ _
         ["01110", "10001", "10001", "10001", "10001", "10001", "10001", "01110"], _
         ["00001", "00011", "00101", "00001", "00001", "00001", "00001", "00001"], _
         ["01110", "10001", "00001", "00010", "00100", "01000", "10000", "11111"], _
@@ -6378,7 +6386,10 @@ Func Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iX, $iY, $iScale, $iC
     EndIf
 
     Local $iDigit = Number($sDigit)
-    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $hBrush = Render_GetSolidBrush($iColor)
+    If $hBrush = 0 Then
+        Return
+    EndIf
 
     For $iRow = 0 To 7
         For $iCol = 1 To 5
@@ -6387,8 +6398,6 @@ Func Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iX, $iY, $iScale, $iC
             EndIf
         Next
     Next
-
-    _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
 Func Render_DrawOverlays()
