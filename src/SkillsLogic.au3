@@ -4375,18 +4375,22 @@ Func Skills_HandleTransferBoredom($iTargetStudent)
         Return True
     EndIf
 
-    Local $iShared = Int($iBoredom / 2)
-    If $iShared <= 0 Then
-        Return True
-    EndIf
+    ; US #960 : le pot transfere vaut 50 % de l'ennui de la cible ARRONDI AU
+    ; SUPERIEUR, et il est reparti INTEGRALEMENT entre les voisins actifs -- le
+    ; reste de la division part a raison de +1 point aux premiers voisins.
+    ; Ennui 5 pour 2 voisins -> pot 3, donc 2 et 1. Avant l'US, deux arrondis a
+    ; l'inferieur en cascade plus un plancher de 1 point par voisin faisaient
+    ; transferer tantot moins, tantot plus que la moitie annoncee. La regle vit
+    ; dans BoredomShare.au3, ou la suite de tests peut l'atteindre.
+    Local $iNeighborCount = UBound($aActiveNeighbors)
+    Local $iPot = BoredomShare_GetPot($iBoredom)
+    Local $iShare = 0
 
-    Local $iPerNeighbor = Int($iShared / UBound($aActiveNeighbors))
-    If $iPerNeighbor <= 0 Then
-        $iPerNeighbor = 1
-    EndIf
-
-    For $i = 0 To UBound($aActiveNeighbors) - 1
-        Student_ApplyBoredomDelta($aActiveNeighbors[$i], $iPerNeighbor)
+    For $i = 0 To $iNeighborCount - 1
+        $iShare = BoredomShare_GetShare($iPot, $iNeighborCount, $i)
+        If $iShare > 0 Then
+            Student_ApplyBoredomDelta($aActiveNeighbors[$i], $iShare)
+        EndIf
     Next
 
     Return True

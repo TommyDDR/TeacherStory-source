@@ -986,6 +986,7 @@ Global $SCHOOL_PATH_NODE_FOREIN_ASSISTANT = 0
 Global $SCHOOL_PATH_NODE_STUDENT_LATE = 0
 Global $SCHOOL_PATH_NODE_FRONT_TABLES = 0
 Global $SCHOOL_PATH_NODE_WAIT_STUDENT = 0
+Global $SCHOOL_PATH_NODE_VIDEOPROJ = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
@@ -2242,6 +2243,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Inclus AVANT SkillsLogic.au3 et TeacherLogic.au3, qui referencent ses noms
 ; ($OFFCLASS_ACTION_*, $g_bOffClassTurnHandled).
 #include "OffClassAction.au3"
+; Regle de partage du skill « Transfert » (#960), isolee pour rester testable.
+#include "BoredomShare.au3"
 #include "SkillsLogic.au3"
 #include "SkillsUi.au3"
 #include "StudentAttacksDb.au3"
