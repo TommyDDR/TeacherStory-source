@@ -1780,6 +1780,9 @@ Global $g_aStudentPendingDefeatBoredomClears[0][4]
 ; nature (#854) : $SEQUENCED_KIND_EFFECT_ROW (la charge est un index de ligne
 ; d'effet, rejouee telle quelle sur l'eleve) ou $SEQUENCED_KIND_ADD_STATE (la
 ; charge est un id d'etat, deja resolu a l'enfilage, qui n'est plus qu'a poser).
+; Un souffle d'explosion ($SEQUENCED_KIND_BOMB_BLAST, #964) porte le nombre de
+; points a retirer au voisin, mais NON pre-module : ses modificateurs et le flag
+; « defeated_by_bomb » jouent a la resolution, le flag enchainant les explosions.
 ; bonusTwinoide (#636) : le bonus de degats Twinoide de l'action est capture a
 ; l'enfilage et reapplique a la resolution differee, pour qu'il touche toutes les
 ; cibles de l'action et pas seulement la premiere (fenetre synchrone). Il

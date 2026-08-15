@@ -62,6 +62,10 @@ EndFunc
 ; montee de l'icone de perte (520 ms).
 Global Const $STATE_BOMB_LOSS_TO_STATE_MS = 500
 
+; Points retires a chaque voisin par le souffle de l'explosion (US #868). Partage
+; entre le voisin servi tout de suite et ceux qui partent en file (#964).
+Global Const $STATE_BOMB_BLAST_DAMAGE = 2
+
 ; Le cran suivant du chapelet, arme par le tick puis resolu par la file
 ; sequencee : l'etat porte tombe et le suivant prend sa place. Apres « Bombe 1 »
 ; il ne reste plus rien. C'est le chapelet, et non le decompte de fin de tour, qui
@@ -170,6 +174,33 @@ Func State_ScriptAmoureux(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
     EndSwitch
 EndFunc
 
+; Cle de propagation du souffle : rangee (premier rang vers le fond), puis
+; colonne (gauche vers la droite). Les places sont TIREES AU SORT a la
+; construction de la classe (Scene_BuildStudents) : sans ce tri, la file suivrait
+; l'ordre des indices d'eleve, qui ne dit rien de la geometrie, et la couronne
+; s'allumerait dans le desordre au lieu de balayer.
+Func State_GetBlastSortKey($iStudentId)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return 0
+    EndIf
+    Return Int($g_aStudents[$iStudentId][$STUDENT_ROW]) * $CLASSROOM_LAYOUT_COLS _
+            + Int($g_aStudents[$iStudentId][$STUDENT_COL])
+EndFunc
+
+; Tri par insertion : au plus 8 voisins, la simplicite prime.
+Func State_SortBlastTargets(ByRef $aTargets)
+    For $i = 1 To UBound($aTargets) - 1
+        Local $iCur = $aTargets[$i]
+        Local $iKey = State_GetBlastSortKey($iCur)
+        Local $j = $i - 1
+        While $j >= 0 And State_GetBlastSortKey($aTargets[$j]) > $iKey
+            $aTargets[$j + 1] = $aTargets[$j]
+            $j -= 1
+        WEnd
+        $aTargets[$j + 1] = $iCur
+    Next
+EndFunc
+
 Func State_ScriptBombe(ByRef $tEntity, $sTiming, ByRef $tContext)
     Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
 
@@ -194,11 +225,34 @@ Func State_ScriptBombe(ByRef $tEntity, $sTiming, ByRef $tContext)
             ; Les 8 cases autour, diagonales comprises : allee ou table vide,
             ; il n'y a personne et on ne va pas plus loin.
             Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
+            Local $aActiveNeighbors[0]
             For $i = 0 To UBound($aNeighbors) - 1
                 If Not State_IsStudentActive($aNeighbors[$i]) Then
                     ContinueLoop
                 EndIf
-                Student_ApplyLifeDelta($aNeighbors[$i], -2, False, "|defeated_by_bomb|")
+                ReDim $aActiveNeighbors[UBound($aActiveNeighbors) + 1]
+                $aActiveNeighbors[UBound($aActiveNeighbors) - 1] = $aNeighbors[$i]
+            Next
+            If UBound($aActiveNeighbors) = 0 Then
+                Return
+            EndIf
+            State_SortBlastTargets($aActiveNeighbors)
+
+            ; Le souffle atteint les voisins L'UN APRES L'AUTRE,
+            ; $ATTACK_LOSS_TO_LOSS_MS d'ecart (#964) : la perte mange l'ennui
+            ; avant les points de vie, huit eleves qui se redressent dans la
+            ; meme frame ne se lisent pas a l'ecran.
+            ;
+            ; AUCUN voisin n'est servi dans la fenetre synchrone, contrairement
+            ; au patron de Skills_HandleDefeatTriggersAttentiveNeighbors : on est
+            ; dans la defaite du porteur, et le premier voisin tomberait donc
+            ; dans la meme frame que lui. Le porteur part seul, avec son
+            ; animation d'XP ; la couronne suit derriere, un eleve a la fois.
+            ; D'ou la remise a zero du compteur : le premier voisin attend un
+            ; delai plein a partir de cette defaite.
+            $g_fSequencedAttackDelayMs = 0
+            For $i = 0 To UBound($aActiveNeighbors) - 1
+                Skills_EnqueueSequencedBombBlast($aActiveNeighbors[$i], $STATE_BOMB_BLAST_DAMAGE)
             Next
     EndSwitch
 EndFunc

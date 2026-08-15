@@ -39,11 +39,16 @@ Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
 ; l'effet qui l'a produite -- c'est le tick de tour d'un etat, etale eleve par
 ; eleve (#880). Un gain d'ennui porte de meme son nombre de points, l'US #962
 ; ayant etendu la regle des 250 ms aux points d'ennui donnes a plusieurs eleves.
+; Le souffle d'une bombe, enfin, porte lui aussi son nombre de points, mais il
+; n'est PAS pre-module (#964) : il rejoue Student_ApplyLifeDelta avec les
+; modificateurs du voisin ET le flag « defeated_by_bomb », sans lequel un voisin
+; mine abattu par le souffle n'exploserait pas a son tour.
 Global Const $SEQUENCED_KIND_EFFECT_ROW = 0
 Global Const $SEQUENCED_KIND_ADD_STATE = 1
 Global Const $SEQUENCED_KIND_BOMB_ADVANCE = 2
 Global Const $SEQUENCED_KIND_LIFE_LOSS = 3
 Global Const $SEQUENCED_KIND_BOREDOM_GAIN = 4
+Global Const $SEQUENCED_KIND_BOMB_BLAST = 5
 Global $g_sSkillsVisibilityCacheKey = ""
 ; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
 ; debloques)) a chaque appel. Le hit-test du HUD et le rendu appellent
@@ -2631,6 +2636,19 @@ Func Skills_FlagPendingLifeLossStudents($iEtatId, ByRef $aFlags)
     Next
 EndFunc
 
+; Enfile le SOUFFLE D'UNE EXPLOSION sur un voisin (#964) : les 8 tables autour de
+; l'eleve que la bombe vient d'abattre encaissaient dans la meme frame, elles sont
+; desormais servies une par une. $iAmount est un nombre de points POSITIF, NON
+; pre-module : la resolution repasse par Student_ApplyLifeDelta sans bypass, avec
+; le flag « defeated_by_bomb » -- c'est lui qui fait exploser a son tour un voisin
+; mine que le souffle abat.
+Func Skills_EnqueueSequencedBombBlast($iStudent, $iAmount, $iCadenceMs = $ATTACK_LOSS_TO_LOSS_MS)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
+        Return
+    EndIf
+    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_BOMB_BLAST, $iAmount, $iStudent, 0, $iCadenceMs)
+EndFunc
+
 ; Enfile un GAIN DE POINTS D'ENNUI (#962). La regle des 250 ms couvre desormais
 ; l'ennui donne : quand plusieurs eleves en gagnent dans la meme action, les
 ; gains tombent l'un apres l'autre. $iAmount est un nombre de points POSITIF ;
@@ -2674,6 +2692,17 @@ Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, 
         ; alors perdue avec lui.
         If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
             Student_ApplyLifeDelta($iStudent, -$iPayload, True)
+        EndIf
+        Return
+    EndIf
+
+    ; Souffle d'explosion differe (#964) : contrairement a la perte ci-dessus, la
+    ; valeur n'a pas ete pre-modulee -- les resistances du voisin jouent au moment
+    ; ou le souffle l'atteint, comme quand tout tombait dans la meme frame. Le flag
+    ; est celui de la boucle d'origine : il enchaine les explosions.
+    If $iKind = $SEQUENCED_KIND_BOMB_BLAST Then
+        If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
+            Student_ApplyLifeDelta($iStudent, -$iPayload, False, "|defeated_by_bomb|")
         EndIf
         Return
     EndIf
@@ -2725,6 +2754,9 @@ Func Skills_UpdatePendingSequencedAttacks()
         ; animation de gain d'XP (traits -> masse -> etincelles jusqu'a James, ~2,6 s).
         ; La cible suivante attend qu'elle soit finie, puis part aussitot -- le delai
         ; etant deja ecoule, il n'y a pas de 500 ms de plus a purger.
+        ; Le souffle d'une explosion ne fait pas exception (#964) : l'animation
+        ; d'XP de l'eleve que la bombe vient d'abattre passe devant, les voisins
+        ; encaissent apres elle.
         If XpGainVfx_IsBusy() Then
             Return
         EndIf
@@ -2746,18 +2778,21 @@ EndFunc
 
 ; Resout instantanement toute la file (fermeture / sauvegarde / transition) : les
 ; degats restants sont appliques dans l'ordre, sans attendre la fin des animations.
+;
+; La boucle exterieure reprend ce qu'une resolution a pu enfiler derriere elle
+; (#964) : un souffle d'explosion qui abat un voisin mine enfile le souffle de CE
+; voisin, et l'instantane pris plus haut ne le contient pas. Sans elle, la reaction
+; en chaine s'arreterait au premier maillon sur une sauvegarde.
 Func Skills_FlushPendingSequencedAttacks()
-    If UBound($g_aPendingSequencedAttacks) = 0 Then
-        Return
-    EndIf
-
-    Local $aQueue = $g_aPendingSequencedAttacks
-    ReDim $g_aPendingSequencedAttacks[0][7]
-    $g_fSequencedAttackDelayMs = 0
-    For $i = 0 To UBound($aQueue) - 1
-        Skills_ResolveSequencedEntry(Int($aQueue[$i][4]), Int($aQueue[$i][0]), Int($aQueue[$i][1]), Int($aQueue[$i][2]), _
-                Int($aQueue[$i][5]))
-    Next
+    While UBound($g_aPendingSequencedAttacks) > 0
+        Local $aQueue = $g_aPendingSequencedAttacks
+        ReDim $g_aPendingSequencedAttacks[0][7]
+        $g_fSequencedAttackDelayMs = 0
+        For $i = 0 To UBound($aQueue) - 1
+            Skills_ResolveSequencedEntry(Int($aQueue[$i][4]), Int($aQueue[$i][0]), Int($aQueue[$i][1]), Int($aQueue[$i][2]), _
+                    Int($aQueue[$i][5]))
+        Next
+    WEnd
 EndFunc
 
 ; Vide la file sans appliquer (nouveau cours : les index/eleves de la file
