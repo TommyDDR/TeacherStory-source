@@ -1855,7 +1855,6 @@ Global $g_iHudUsableKeyTempBonus = -999
 Global $g_iHudUsableKeyHp = -999
 Global $g_iHudUsableKeyBudget = -999
 Global $g_iHudUsableKeyPillCount = -999
-Global $g_iHudUsableKeySwapCooldown = -999
 Global $g_iHudUsableKeySelectedType = -999
 Global $g_iHudUsableKeySelectedIndex = -999
 Global $g_iHudUsableKeyLocked = -999

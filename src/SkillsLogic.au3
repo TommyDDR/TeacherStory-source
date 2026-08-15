@@ -195,7 +195,16 @@ Func Skills_GetSkillLogicKey($iSkillId)
     Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_LOGIC_KEY, ""))
 EndFunc
 
+; Cooldown restant vu par le JEU (issue #936). Le mode debug (F1 en cours) ignore
+; tous les cooldowns : passage unique, donc les trois gardes de validation et le
+; chiffre affiche sur l'icone du HUD sont couverts d'un coup. La valeur reelle
+; reste dans $g_aSkillRuntime -- c'est elle que lit la persistance, et sortir du
+; mode debug la restaure telle quelle.
 Func Skills_GetCooldownRemaining($iSkillId)
+    If Skills_IsDebugRandomHandEnabled() Then
+        Return 0
+    EndIf
+
     Local $iIndex = Skills_GetIndexById($iSkillId)
     If $iIndex < 0 Or $iIndex >= UBound($g_aSkillRuntime) Then
         Return 0
@@ -219,6 +228,52 @@ Func Skills_ResetAllCooldowns()
     For $i = 0 To UBound($g_aSkillRuntime) - 1
         $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] = 0
     Next
+    If $g_hSaveDb <> 0 Then
+        Save_Exec("DELETE FROM skill_cooldowns")
+    EndIf
+EndFunc
+
+; Cooldowns en cours restaures depuis la base (issue #936). Appelee par
+; Save_LoadGame, donc apres Skills_LoadCache : les index de skills existent et
+; $g_aSkillRuntime est deja dimensionne. Un skill disparu de la base de
+; definitions est simplement ignore.
+Func Skills_LoadCooldownsFromDb()
+    For $i = 0 To UBound($g_aSkillRuntime) - 1
+        $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] = 0
+    Next
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT skill_id, remaining FROM skill_cooldowns", $hQuery) <> $SQLITE_OK Then
+        Return
+    EndIf
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        Skills_SetCooldownRemaining(Int(Number($aRow[0])), Int(Number($aRow[1])))
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+; Ecriture groupee (DELETE + N INSERT) des seuls cooldowns encore en cours :
+; l'absence de ligne vaut zero. Imbriquee dans la transaction de Save_SaveGame.
+Func Skills_SaveCooldownsToDb()
+    If $g_hSaveDb = 0 Then
+        Return
+    EndIf
+
+    Save_BeginTx()
+    Save_Exec("DELETE FROM skill_cooldowns")
+    For $i = 0 To UBound($g_aSkillRuntime) - 1
+        Local $iCooldown = Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN])
+        If $iCooldown <= 0 Then
+            ContinueLoop
+        EndIf
+        Save_Exec("INSERT INTO skill_cooldowns (skill_id, remaining) VALUES (" & _
+                Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_ID]) & ", " & $iCooldown & ")")
+    Next
+    Save_CommitTx()
 EndFunc
 
 Func Skills_IsTeacherSkillIdAllowed($iSkillId)
@@ -1403,6 +1458,10 @@ Func Skills_DebugSetRandomHandEnabled($bEnabled)
     $g_iSkillsDebugRandomHandPage = 0
     Hud_ClearSelection()
     Skills_InvalidateVisibilityCache()
+    ; Le bypass des cooldowns (issue #936) change l'usabilite des slots sans
+    ; toucher a la cle scalaire du memo : on la casse explicitement, sinon un
+    ; skill en cooldown resterait grise jusqu'au filet des 12 frames.
+    Hud_InvalidateSlotUsableCache()
 EndFunc
 
 Func Skills_DebugToggleRandomHand()

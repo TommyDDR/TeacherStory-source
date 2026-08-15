@@ -190,7 +190,7 @@ Func Render_EnsureHudCache()
     EndIf
 
     ; Garde 1 — scalaires non-animés O(1) : évite la construction de la clé (JoinIntList × 3+)
-    Local $iItemPack = Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) * 1000 + Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) * 100 + Int($g_tScene[$SCENE_PROF_PILL_COUNT]) * 10 + Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN])
+    Local $iItemPack = Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) * 1000 + Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) * 100 + Int($g_tScene[$SCENE_PROF_PILL_COUNT]) * 10
     ; NB : le survol (hover) ne fait PAS partie de la garde ni de la cle — son glow
     ; est dessine en overlay (Render_DrawHudHoverGlowOverlay), donc bouger la souris
     ; sur le HUD ne reconstruit plus le bitmap cache.
@@ -260,7 +260,6 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|"
-    $sKey &= Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN]) & "|"
     $sKey &= Save_JoinIntList($g_aProfItemUsedThisTurn) & "|"
     ; Le survol n'entre pas dans la cle : son glow est un overlay (cf. Render_DrawHud).
     $sKey &= $g_iHudSelectedType & ":" & $g_iHudSelectedIndex & "|"
@@ -1770,7 +1769,6 @@ Func Hud_IsSlotUsableCached($iType, $iIndex)
     Local $iHp = Int($g_tScene[$SCENE_PROF_HP])
     Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
     Local $iPillCount = Int($g_tScene[$SCENE_PROF_PILL_COUNT])
-    Local $iSwapCooldown = Int($g_tScene[$SCENE_PROF_SWAP_COOLDOWN])
     Local $iLocked = (Hud_AreInteractionsLocked() ? 1 : 0)
 
     If $iSceneType <> $g_iHudUsableKeySceneType Or _
@@ -1780,7 +1778,6 @@ Func Hud_IsSlotUsableCached($iType, $iIndex)
             $iHp <> $g_iHudUsableKeyHp Or _
             $iBudget <> $g_iHudUsableKeyBudget Or _
             $iPillCount <> $g_iHudUsableKeyPillCount Or _
-            $iSwapCooldown <> $g_iHudUsableKeySwapCooldown Or _
             $g_iHudSelectedType <> $g_iHudUsableKeySelectedType Or _
             $g_iHudSelectedIndex <> $g_iHudUsableKeySelectedIndex Or _
             $iLocked <> $g_iHudUsableKeyLocked Or _
@@ -1797,7 +1794,6 @@ Func Hud_IsSlotUsableCached($iType, $iIndex)
         $g_iHudUsableKeyHp = $iHp
         $g_iHudUsableKeyBudget = $iBudget
         $g_iHudUsableKeyPillCount = $iPillCount
-        $g_iHudUsableKeySwapCooldown = $iSwapCooldown
         $g_iHudUsableKeySelectedType = $g_iHudSelectedType
         $g_iHudUsableKeySelectedIndex = $g_iHudSelectedIndex
         $g_iHudUsableKeyLocked = $iLocked

@@ -44,7 +44,6 @@ Func Scene_CreateState()
     $tState[$SCENE_PROF_REST_TIMER] = 0
     $tState[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
     $tState[$SCENE_PROF_ACTION_TIMER] = 0
-    $tState[$SCENE_PROF_SWAP_COOLDOWN] = 0
     $tState[$SCENE_PROF_GLOW_ACTIVE] = False
     $tState[$SCENE_TURN_ELAPSED] = 0
     $tState[$SCENE_CLASS_DIFFICULTY] = 1
@@ -984,10 +983,6 @@ Func Scene_SwapStudentsTables($iStudentA, $iStudentB)
     Return True
 EndFunc
 
-Func Scene_ApplySwapActionCooldown()
-    $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = 2
-EndFunc
-
 Func Scene_InvalidateTableLayoutCache()
     $g_bTableCacheDirty = True
     $g_iTableCacheClassroom = -1
@@ -1689,12 +1684,6 @@ Func Scene_AdjustTurnElapsed($iDelta, $bForceNow = False)
                     If $iPostCause <> $MISSION_END_CAUSE_NONE Then $g_iMissionPendingEndCause = $iPostCause
                 EndIf
             EndIf
-        If $iTurnDelta > 0 And $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] > 0 Then
-            $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] -= $iTurnDelta
-            If $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] < 0 Then
-                $g_tScene[$SCENE_PROF_SWAP_COOLDOWN] = 0
-            EndIf
-        EndIf
         Hud_ResetTurnItemUsage()
         Hud_ClearSelection()
     EndIf

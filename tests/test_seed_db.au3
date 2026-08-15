@@ -112,6 +112,12 @@ Func Test_SeedDb()
     _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE id NOT IN (SELECT character_id FROM character_pet_skills)"), 0, "character_pet_skills : tout caractere a un pool")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM character_pet_skills WHERE skill_id NOT IN (SELECT id FROM skills WHERE asset_path LIKE 'images/skills/chouchou/%')"), 0, "character_pet_skills : uniquement des skills de chouchou")
 
+    ; Cooldowns de skills persistes (issue #936) : sans cette table, les INSERT de
+    ; Skills_SaveCooldownsToDb echouent en silence et tous les cooldowns (dont
+    ; l'action de chouchou) repartent a zero au relancement du jeu.
+    _ok(Save_TableExists("skill_cooldowns"), "table skill_cooldowns creee")
+    _eq(_Test_Count("skill_cooldowns"), 0, "skill_cooldowns vide a la creation")
+
     ; Integrite referentielle du seed : aucun orphelin (FK pointant vers un parent absent).
     _ok(_Test_Orphans("skill_effects", "skill_id", "skills") = 0, "skill_effects.skill_id -> skills (0 orphelin)")
     _ok(_Test_Orphans("skill_unlocks", "skill_id", "skills") = 0, "skill_unlocks.skill_id -> skills (0 orphelin)")

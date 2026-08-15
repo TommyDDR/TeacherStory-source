@@ -6,6 +6,11 @@ Func Save_EnsureSchema()
         Return
     EndIf
 
+    ; `teacher.swap_action_cooldown` est une colonne morte (issue #936) : le
+    ; changement de place est le skill id 7, son cooldown passe par
+    ; `skill_cooldowns` comme celui de tous les autres skills. Plus jamais lue ni
+    ; ecrite (DEFAULT 0), conservee faute de mecanisme de migration ; a retirer au
+    ; prochain reset de schema.
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher (" & _
             "slot INTEGER PRIMARY KEY, " & _
             "xp INTEGER NOT NULL DEFAULT 0, " & _
@@ -190,6 +195,14 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS character_pet_draws (" & _
             "character_id INTEGER PRIMARY KEY, " & _
             "skill_id INTEGER NOT NULL)")
+
+    ; Cooldowns de skills en cours (issue #936) : une ligne par skill dont le
+    ; cooldown court encore, l'absence de ligne valant zero. Sans cette table, un
+    ; skill joue juste avant l'arret du jeu redevenait disponible au relancement
+    ; (l'action de chouchou notamment). Videe a chaque debut de cours.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS skill_cooldowns (" & _
+            "skill_id INTEGER PRIMARY KEY, " & _
+            "remaining INTEGER NOT NULL DEFAULT 0)")
 
     ; Objets de collection debloques par le joueur (US #745) : une ligne par
     ; objet ramasse en classe. Le catalogue de reference reste `collection_items`.
