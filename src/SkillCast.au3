@@ -303,6 +303,14 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If IronWill_IsSkill($iSkillId) Then
         Return IronWill_BuildCutscene($bFlipX)
     EndIf
+    ; « Méditation », son id unique (US #928), troisieme action de CHOUCHOU mise en
+    ; scene. Memes steps que « Volonté de fer », mais a cible unique : $bFlipX est
+    ; calcule et James se tourne vers l'eleve. Aucun geste, aucun Fx -- la meditation
+    ; ne se lit que dans l'ennui pose sur l'eleve et dans le « +2 » que le soin joue
+    ; lui-meme --, puis il tient sa place le temps que ce « +2 » soit lu.
+    If Meditation_IsSkill($iSkillId) Then
+        Return Meditation_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.

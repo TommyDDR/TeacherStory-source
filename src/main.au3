@@ -870,6 +870,14 @@ Global $g_aElbowNudgeSkillIds[1] = [49]
 ; n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
 Global $g_aIronWillSkillIds[1] = [48]
 
+; Skill « Méditation » (US #928, cf. MeditationAnim.au3) : declare ici pour la
+; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
+; id, a cible unique (target_type 'student') : contrairement a « Volonté de fer »,
+; $bFlipX est donc reellement calcule et James se tourne vers l'eleve. Troisieme
+; action de CHOUCHOU mise en scene, elle n'est jouable qu'une fois recuperee par
+; « Choisir un chouchou ».
+Global $g_aMeditationSkillIds[1] = [50]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2262,6 +2270,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SeriousAnim.au3"
 #include "ElbowNudgeAnim.au3"
 #include "IronWillAnim.au3"
+#include "MeditationAnim.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
