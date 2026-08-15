@@ -67,6 +67,9 @@ Global Const $ASSIST_VISUAL_MOVE_SPEED = 40        ; px monde/s, comme James et 
 Global Const $ASSIST_VISUAL_FLY_SPEED = 45         ; envol de Tizoc vers la porte
 Global Const $ASSIST_VISUAL_WALK_FRAME_MS = 120    ; cadence des frames de marche (cf. James)
 Global Const $ASSIST_VISUAL_IDLE_FRAME_MS = 170
+; Tippex n'a pas de ligne idle dediee : sa pose d'arret EST la ligne de face,
+; qui porte 2 frames d'idle a jouer plus vite que la cadence de marche (#970).
+Global Const $ASSIST_VISUAL_TIPPEX_IDLE_FRAME_MS = 100
 Global Const $ASSIST_VISUAL_FADE_IN_MS = 300       ; apparition en fondu a la porte
 ; Envol de Tizoc : fondu sortant sur les derniers px avant la porte.
 Global Const $ASSIST_VISUAL_FLY_FADE_DIST = 26.0
@@ -107,6 +110,17 @@ Global Const $ASSIST_VISUAL_EDDY_BOOGER_MIN_MS = 30000
 Global Const $ASSIST_VISUAL_EDDY_BOOGER_MAX_MS = 45000
 ; Frame de la ligne crotte de nez (0-based) qui fait apparaitre le projectile.
 Global Const $ASSIST_VISUAL_BOGER_SPAWN_FRAME = 8
+
+; Aboiement de Tippex (issue #970) : a intervalle regulier, un Fx_Surprise sur
+; lui-meme et un texte "tap" au-dessus de sa tete. Rien d'autre ne change (il
+; continue sa ronde de rang), l'echeance est simplement rearmee a chaque fois.
+Global Const $ASSIST_VISUAL_TIPPEX_BARK_MIN_MS = 20000
+Global Const $ASSIST_VISUAL_TIPPEX_BARK_MAX_MS = 30000
+; Ancrage de l'aboiement, en unites monde depuis l'ancre : le centre du sprite
+; en X, la tete du chien en Y (il n'occupe que le bas de sa cellule 26x37).
+Global Const $ASSIST_VISUAL_TIPPEX_BARK_OFFSET_X = 7
+Global Const $ASSIST_VISUAL_TIPPEX_BARK_OFFSET_Y = -2
+Global Const $ASSIST_VISUAL_TIPPEX_BARK_RGB = 0xFFFFFF
 
 ; Projectile crotte de nez : eddy_boger.png, 3 cellules de 10x5 (vol / impact 1
 ; / impact 2). Parabole : montee de 10 px puis ecrasement au sol
@@ -187,6 +201,8 @@ Global $g_iAssistVisualEddyNode = $ASSIST_VISUAL_EDDY_START_NODE
 Global $g_iAssistVisualEddyPrevNode = -1
 Global $g_hAssistVisualEddyBoogerTimer = 0
 Global $g_iAssistVisualEddyBoogerDelayMs = 0
+Global $g_hAssistVisualTippexBarkTimer = 0
+Global $g_iAssistVisualTippexBarkDelayMs = 0
 Global $g_hAssistVisualPauseTimer = 0
 Global $g_iAssistVisualPauseMs = 0
 ; Bulle de replique (ex. Peggy) : texte + duree, dessinee au-dessus de la tete.
@@ -221,7 +237,9 @@ Global $g_iAssistVisualTipH = 0
 Func AssistVisual_GetLineFrameCount($iRoster, $iLine)
     Switch $iLine
         Case $ASSIST_VISUAL_LINE_FACE
-            Return 1
+            ; Tippex : sa ligne de face porte une idle de 2 frames (issue #970),
+            ; les autres n'ont qu'une pose fixe.
+            Return ($iRoster = $COURSE_ASSISTANT_TIPPEX ? 2 : 1)
         Case $ASSIST_VISUAL_LINE_BACK
             ; Tippex (le chien) n'a pas de lignes de dos : profil seul + miroir.
             Return ($iRoster = $COURSE_ASSISTANT_TIPPEX ? 0 : 1)
@@ -505,6 +523,8 @@ Func AssistVisual_Reset()
     $g_iAssistVisualEddyPrevNode = -1
     $g_hAssistVisualEddyBoogerTimer = 0
     $g_iAssistVisualEddyBoogerDelayMs = 0
+    $g_hAssistVisualTippexBarkTimer = 0
+    $g_iAssistVisualTippexBarkDelayMs = 0
     $g_hAssistVisualPauseTimer = 0
     $g_iAssistVisualPauseMs = 0
     $g_sAssistVisualSayText = ""
@@ -515,6 +535,11 @@ EndFunc
 Func AssistVisual_ArmEddyBoogerTimer()
     $g_hAssistVisualEddyBoogerTimer = TimerInit()
     $g_iAssistVisualEddyBoogerDelayMs = Random($ASSIST_VISUAL_EDDY_BOOGER_MIN_MS, $ASSIST_VISUAL_EDDY_BOOGER_MAX_MS, 1)
+EndFunc
+
+Func AssistVisual_ArmTippexBarkTimer()
+    $g_hAssistVisualTippexBarkTimer = TimerInit()
+    $g_iAssistVisualTippexBarkDelayMs = Random($ASSIST_VISUAL_TIPPEX_BARK_MIN_MS, $ASSIST_VISUAL_TIPPEX_BARK_MAX_MS, 1)
 EndFunc
 
 ; Debut du cours (appele apres CourseAssistant_ActivateSelectedAssistant) :
@@ -552,6 +577,8 @@ Func AssistVisual_SpawnAtPost()
     If $g_iAssistVisualRoster = $COURSE_ASSISTANT_EDDY Then
         AssistVisual_BuildEddyGraph()
         AssistVisual_ArmEddyBoogerTimer()
+    ElseIf $g_iAssistVisualRoster = $COURSE_ASSISTANT_TIPPEX Then
+        AssistVisual_ArmTippexBarkTimer()
     EndIf
     AssistVisual_ResolvePost($g_fAssistVisualX, $g_fAssistVisualY)
     AssistVisual_EnterIdle()
@@ -641,6 +668,8 @@ Func AssistVisual_ArrivalGoPost($iA = 0, $iB = 0, $iC = 0, $iD = 0)
     AssistVisual_BuildPathToPost()
     If $g_iAssistVisualRoster = $COURSE_ASSISTANT_EDDY Then
         AssistVisual_ArmEddyBoogerTimer()
+    ElseIf $g_iAssistVisualRoster = $COURSE_ASSISTANT_TIPPEX Then
+        AssistVisual_ArmTippexBarkTimer()
     EndIf
     AssistVisual_StartWalk()
 EndFunc
@@ -722,7 +751,32 @@ Func AssistVisual_Update()
             AssistVisual_UpdateIdle()
     EndSwitch
 
+    AssistVisual_UpdateTippexBark()
     AssistVisual_UpdateAnimFrame()
+EndFunc
+
+; Aboiement de Tippex (issue #970) : a echeance, un Fx_Surprise sur lui-meme et
+; un « Woof. » en texte "tap" au-dessus de sa tete, puis rearmement d'une
+; nouvelle echeance. Il aboie aussi bien a son poste qu'en chemin vers le rang
+; suivant ; rien d'autre de son etat ne change.
+Func AssistVisual_UpdateTippexBark()
+    If Int($g_iAssistVisualRoster) <> $COURSE_ASSISTANT_TIPPEX Or $g_hAssistVisualTippexBarkTimer = 0 Then
+        Return
+    EndIf
+    If Not AssistVisual_IsVisible() Then
+        Return
+    EndIf
+    If TimerDiff($g_hAssistVisualTippexBarkTimer) < $g_iAssistVisualTippexBarkDelayMs Then
+        Return
+    EndIf
+    AssistVisual_ArmTippexBarkTimer()
+
+    Gfx_PlayAtWorld($TCS_GFX_SURPRISE, $g_fAssistVisualX + $ASSIST_VISUAL_TIPPEX_BARK_OFFSET_X, _
+            $g_fAssistVisualY + $ASSIST_VISUAL_TIPPEX_BARK_OFFSET_Y)
+    Teacher_SpawnTapText(Render_WorldToScreenX($g_fAssistVisualX) + Render_ScaledOffset($ASSIST_VISUAL_TIPPEX_BARK_OFFSET_X), _
+            Render_WorldToScreenY($g_fAssistVisualY) + Render_ScaledOffset($ASSIST_VISUAL_TIPPEX_BARK_OFFSET_Y), _
+            L10n_Get("Dog"), $ASSIST_VISUAL_TIPPEX_BARK_RGB, 0, -1, _
+            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
 EndFunc
 
 ; Delta de la frame en secondes (meme clamp que StudentWalk_Update).
@@ -933,6 +987,10 @@ EndFunc
 Func AssistVisual_GetAnimFrameMs()
     If $g_iAssistVisualAnimLine = $ASSIST_VISUAL_LINE_IDLE Then
         Return $ASSIST_VISUAL_IDLE_FRAME_MS
+    EndIf
+    ; Ligne de face de Tippex : c'est son idle, pas une pose fixe (issue #970).
+    If $g_iAssistVisualAnimLine = $ASSIST_VISUAL_LINE_FACE And Int($g_iAssistVisualRoster) = $COURSE_ASSISTANT_TIPPEX Then
+        Return $ASSIST_VISUAL_TIPPEX_IDLE_FRAME_MS
     EndIf
     Return $ASSIST_VISUAL_WALK_FRAME_MS
 EndFunc
