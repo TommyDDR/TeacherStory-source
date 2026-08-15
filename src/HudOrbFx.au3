@@ -97,6 +97,16 @@ Func HudOrbFx_GetLayerCenterY()
     Return ($iTopScreen / $WORLD_RENDER_SCALE) + ($HUD_ORB_DESIGN_SIZE / 2)
 EndFunc
 
+; Ligne de liquide, en coordonnees de couche, pour un remplissage donne (0..1).
+; C'est la formule que Fx_Orb applique en interne a son 3e parametre
+; (`cy + 21 - 42 * fill`, cf. $CFG_ORB_SURFACE_Y / $CFG_ORB_MASK_HEIGHT) : tout
+; effet qui vise la surface la partage, pour rester colle aux bulles quelle que
+; soit la hauteur du liquide. L'offset de +2 des gouttes n'en fait pas partie,
+; il est propre a leur lot.
+Func HudOrbFx_GetLayerSurfaceY($fFill)
+    Return HudOrbFx_GetLayerCenterY() + $CFG_ORB_SURFACE_Y - ($CFG_ORB_MASK_HEIGHT * $fFill)
+EndFunc
+
 Func HudOrbFx_Update()
     If Not $g_bGfxReady Or Not HudOrbFx_IsActive() Then
         Return

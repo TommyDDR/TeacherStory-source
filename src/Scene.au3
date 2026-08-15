@@ -1798,6 +1798,12 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     If $iAppliedDelta <> 0 Then
         Teacher_AnimateHpChange($iAppliedDelta)
     EndIf
+    ; Trainee de perte sur la jauge (issue #948). Base sur le delta REELLEMENT
+    ; applique, comme le SFX de coup juste dessous : pas de trainee quand les
+    ; degats sont annules en amont ou que le self-control est deja a zero.
+    If $iAppliedDelta < 0 Then
+        HudLifeLossFx_TriggerLoss()
+    EndIf
     ; $bSilentHeal : le regain de vie de l'arret maladie ("Se lever !") joue son
     ; propre SFX (30__SFX_powerUp04.wav via SickLeave_FullHeal) au lieu du heal
     ; normal ; on coupe alors le SFX de soin par defaut.

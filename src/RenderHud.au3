@@ -183,6 +183,7 @@ Func Render_EnsureHudCache()
     If $g_hHudGraphics = 0 Or $g_hHudBitmap = 0 Then
         Render_CreateHudCache()
         $g_iHudAnimHp100 = -999
+        $g_iHudAnimRemoveHp100 = -999
         $g_iHudAnimTurn100 = -999
     EndIf
     If $g_hHudGraphics = 0 Or $g_hHudBitmap = 0 Then
@@ -214,11 +215,13 @@ Func Render_EnsureHudCache()
             $g_iHudScalarInteractionsLocked = $iInteractionsLocked Then
         ; Garde 2 — valeurs interpolées animées : rebuild léger sans reconstruire la clé
         Local $iHp100 = Int($g_fHudDisplayedHp * 100)
+        Local $iRemoveHp100 = Int($g_fHudRemoveHp * 100)
         Local $iTurn100 = Int($g_fHudDisplayedTurnElapsed * 100)
-        If $g_iHudAnimHp100 = $iHp100 And $g_iHudAnimTurn100 = $iTurn100 Then
+        If $g_iHudAnimHp100 = $iHp100 And $g_iHudAnimRemoveHp100 = $iRemoveHp100 And $g_iHudAnimTurn100 = $iTurn100 Then
             Return
         EndIf
         $g_iHudAnimHp100 = $iHp100
+        $g_iHudAnimRemoveHp100 = $iRemoveHp100
         $g_iHudAnimTurn100 = $iTurn100
         Render_RebuildHudCache($g_sHudCacheKey)
         Return
@@ -236,6 +239,7 @@ Func Render_EnsureHudCache()
     $g_iHudScalarItemPack = $iItemPack
     $g_iHudScalarInteractionsLocked = $iInteractionsLocked
     $g_iHudAnimHp100 = Int($g_fHudDisplayedHp * 100)
+    $g_iHudAnimRemoveHp100 = Int($g_fHudRemoveHp * 100)
     $g_iHudAnimTurn100 = Int($g_fHudDisplayedTurnElapsed * 100)
     If $sHudKey = $g_sHudCacheKey Then
         Return
@@ -296,8 +300,19 @@ Func Render_DrawHudLife($iHudY)
     Render_DrawHudLifeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
 EndFunc
 
+; Trainee de perte (issue #948) : hudLifeRemove est pose DERRIERE hudLife, a la
+; hauteur figee d'avant degats, et n'existe visuellement que tant qu'il est
+; strictement au-dessus du liquide. Les deux jauges partagent exactement la meme
+; geometrie (assets 46x46 identiques), d'ou le helper commun.
 Func Render_DrawHudLifeToGraphics($hGraphics, $iHudY)
-    If $g_aAssets[$ASSET_HUD_LIFE] = 0 Then
+    If $g_fHudRemoveHp > $g_fHudDisplayedHp Then
+        Render_DrawHudLifePartToGraphics($hGraphics, $iHudY, $ASSET_HUD_LIFE_REMOVE, $g_fHudRemoveHp)
+    EndIf
+    Render_DrawHudLifePartToGraphics($hGraphics, $iHudY, $ASSET_HUD_LIFE, $g_fHudDisplayedHp)
+EndFunc
+
+Func Render_DrawHudLifePartToGraphics($hGraphics, $iHudY, $iAsset, $fHp)
+    If $g_aAssets[$iAsset] = 0 Then
         Return
     EndIf
 
@@ -306,7 +321,7 @@ Func Render_DrawHudLifeToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
-    Local $fDisplayedHp = $g_fHudDisplayedHp
+    Local $fDisplayedHp = $fHp
     If $fDisplayedHp < 0 Then
         $fDisplayedHp = 0
     ElseIf $fDisplayedHp > $iHpMax Then
@@ -320,13 +335,13 @@ Func Render_DrawHudLifeToGraphics($hGraphics, $iHudY)
 
     $fRatio = 0.043 + (($fRatio) * (0.98 - 0.043))
 
-    Local $iSrcWidth = $g_aAssetWidths[$ASSET_HUD_LIFE]
-    Local $iSrcHeight = $g_aAssetHeights[$ASSET_HUD_LIFE]
+    Local $iSrcWidth = $g_aAssetWidths[$iAsset]
+    Local $iSrcHeight = $g_aAssetHeights[$iAsset]
     If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
-        $iSrcWidth = _GDIPlus_ImageGetWidth($g_aAssets[$ASSET_HUD_LIFE])
-        $iSrcHeight = _GDIPlus_ImageGetHeight($g_aAssets[$ASSET_HUD_LIFE])
-        $g_aAssetWidths[$ASSET_HUD_LIFE] = $iSrcWidth
-        $g_aAssetHeights[$ASSET_HUD_LIFE] = $iSrcHeight
+        $iSrcWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
+        $iSrcHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
+        $g_aAssetWidths[$iAsset] = $iSrcWidth
+        $g_aAssetHeights[$iAsset] = $iSrcHeight
     EndIf
     If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
         Return
@@ -342,7 +357,7 @@ Func Render_DrawHudLifeToGraphics($hGraphics, $iHudY)
     Local $iDestY = $iHudY + Render_HudScaledOffset($iSrcY + 30)
     Local $iDestHeight = Render_HudScaled($iVisibleHeight)
 
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_HUD_LIFE], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
 EndFunc
 
 Func Render_DrawHudTime($iHudY)
@@ -1220,6 +1235,11 @@ EndFunc
 Func Hud_SyncDisplayedResources()
     $g_fHudDisplayedHp = $g_tScene[$SCENE_PROF_HP]
     $g_fHudDisplayedTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
+    ; Trainee de perte (issue #948) : ce point de synchro couvre les ecritures de
+    ; PV qui ne passent pas par Scene_AdjustProfHp (chargement de partie,
+    ; restauration des grandes vacances, fin de mission). Sans ce rappel, un
+    ; fantome en cours survivrait au changement de contexte.
+    HudLifeLossFx_Reset()
 EndFunc
 
 Func Hud_UpdateDisplayedResources()

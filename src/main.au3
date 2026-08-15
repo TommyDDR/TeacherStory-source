@@ -1197,6 +1197,7 @@ Global Enum _
     $ASSET_AUREOLE, _
     $ASSET_HUD, _
     $ASSET_HUD_LIFE, _
+    $ASSET_HUD_LIFE_REMOVE, _
     $ASSET_HUD_TIME_TOP, _
     $ASSET_HUD_TIME_BOTTOM, _
     $ASSET_HUD_CHRONO, _
@@ -1925,6 +1926,10 @@ Global $g_iHudScalarItemPack = -999
 Global $g_iHudScalarInteractionsLocked = -999
 ; Garde animée séparée (valeurs interpolées — rebuild cache sans reconstruire la clé)
 Global $g_iHudAnimHp100 = -999
+; Trainee de perte (issue #948) : pendant sa descente, les PV réels ET la valeur
+; animée de hudLife sont figés — sans cette entrée dans la garde animée, le
+; bitmap HUD ne serait jamais reconstruit et le fantôme resterait collé.
+Global $g_iHudAnimRemoveHp100 = -999
 Global $g_iHudAnimTurn100 = -999
 Global $g_hSchoolForegroundBitmap = 0
 ; Couche decor de rue (wall_street / bg_street), a part du statique/foreground
@@ -1962,6 +1967,10 @@ Global $g_sOffClassTipCacheKey = ""
 Global $g_iOffClassTipW = 0
 Global $g_iOffClassTipH = 0
 Global $g_fHudDisplayedHp = 0.0
+; Jauge fantome de la trainee de perte (issue #948), en PV comme sa jumelle
+; ci-dessus. Declaree ici et non dans HudLifeLossFx.au3 : RenderHud.au3 la lit,
+; et il est inclus avant le module.
+Global $g_fHudRemoveHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
 Global $g_hBitmapFontImage = 0
 Global $g_aBitmapFontChars[0]
@@ -2336,6 +2345,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HypoGunAnim.au3"
 #include "SonnerieAnim.au3"
 #include "HudOrbFx.au3"
+#include "HudLifeLossFx.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -3238,6 +3248,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_EDDY_BLINK] = Render_LoadImage("assets/images/assistants/eddy/eddy_cligne.png")
     $g_aAssets[$ASSET_HUD] = Render_LoadImage("assets/images/hud/hud.png")
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
+    $g_aAssets[$ASSET_HUD_LIFE_REMOVE] = Render_LoadImage("assets/images/hud/hudLifeRemove.png")
     $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
     $g_aAssets[$ASSET_HUD_TIME_BOTTOM] = Render_LoadImage("assets/images/hud/hudTime2.png")
     $g_aAssets[$ASSET_HUD_CHRONO] = Render_LoadImage("assets/images/hud/chrono.png")
@@ -5528,6 +5539,9 @@ Func Game_Update()
     ; Bouillonnement de la jauge de self-control (US #944) : apres la mise a jour
     ; de la valeur animee des PV, qu'il lit pour son remplissage.
     HudOrbFx_Update()
+    ; Trainee de perte (US #948) : meme raison d'etre ici, la machine a etats lit
+    ; la valeur animee des PV pour detecter la fin de descente de hudLife.
+    HudLifeLossFx_Update()
     Teacher_UpdateHpChanges()
     Teacher_UpdateTwinoidAura()
     Teacher_UpdateTapTexts()
