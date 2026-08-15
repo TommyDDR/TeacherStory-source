@@ -935,6 +935,19 @@ Global $g_aHypoGunSkillIds[1] = [53]
 ; scene, elle n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
 Global $g_aSonnerieSkillIds[1] = [56]
 
+; Skills a mise en scene SOBRE (US #954, cf. PlainCastAnim.au3) : declares ici pour
+; la meme raison que ci-dessus, leur module etant inclus APRES SkillCast.au3. Onze
+; actions de CHOUCHOU qui partagent les memes steps -- James avance au node ATTACK,
+; se tourne vers sa cible, l'effet tombe, il repart, sans le moindre geste --, d'ou
+; un seul tableau et un seul module pour toutes : Alzheimer (54), Gourdin (55),
+; Gros cerveau (57), Electrochoc (58), Antiseche (60), Synergie (61), Chatouilles
+; (62), Réconfort (64), Transfert (66), Même pas drôle (67) et Chut ! (68).
+; Trois natures de cible cohabitent sans traitement particulier : cible unique
+; (target_type 'student') et cible 'table' font calculer $bFlipX et James se tourne
+; vers l'eleve, tandis qu'« Alzheimer » ('none') et « Réconfort » ('self') le
+; laissent a 0, face aux tables.
+Global $g_aPlainCastSkillIds[11] = [54, 55, 57, 58, 60, 61, 62, 64, 66, 67, 68]
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2351,6 +2364,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ValiumAnim.au3"
 #include "HypoGunAnim.au3"
 #include "SonnerieAnim.au3"
+#include "PlainCastAnim.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
 

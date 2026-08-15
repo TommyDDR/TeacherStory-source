@@ -346,6 +346,17 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     If Sonnerie_IsSkill($iSkillId) Then
         Return Sonnerie_BuildCutscene($bFlipX)
     EndIf
+    ; Onze actions de CHOUCHOU d'un coup (US #954) : Alzheimer (54), Gourdin (55),
+    ; Gros cerveau (57), Electrochoc (58), Antiseche (60), Synergie (61),
+    ; Chatouilles (62), Réconfort (64), Transfert (66), Même pas drôle (67) et
+    ; Chut ! (68). Rien ne les distingue a la mise en scene -- James avance, se
+    ; tourne, l'effet tombe, il repart, sans le moindre geste --, elles partagent
+    ; donc un seul module au lieu de onze fichiers identiques. Ce test vient en
+    ; DERNIER : un skill qui gagnerait plus tard sa propre mise en scene sort de
+    ; $g_aPlainCastSkillIds et prend son If plus haut, sans toucher aux autres.
+    If PlainCast_IsSkill($iSkillId) Then
+        Return PlainCast_BuildCutscene($bFlipX)
+    EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
     ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
