@@ -942,16 +942,25 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
     EndIf
 
     If Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        Local $iSelectedTable = Scene_GetSwapSelectedEmptyTable()
+        Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
+        ; Garde unique des trois chemins (US #998) : 1ere selection, 2eme
+        ; selection d'un echange, ou eleve envoye sur la place vide retenue.
+        ; Seul le re-clic qui ANNULE la selection en cours y echappe, sinon un
+        ; eleve mis KO apres avoir ete selectionne bloquerait sa propre
+        ; deselection.
+        If $iSourceStudent <> $iStudent And Not Skills_ValidateSwapStudentAvailable($iStudent) Then
+            Return True
+        EndIf
+
         ; 1ere selection posee sur une place VIDE (US #994) : l'eleve clique est
         ; la 2eme selection, il vient donc occuper cette place.
-        Local $iSelectedTable = Scene_GetSwapSelectedEmptyTable()
         If $iSelectedTable >= 0 Then
             Local $bMoveOk = Skills_UsePairSkillOnEmptyTable($iSkillId, $iStudent, $iSelectedTable)
             If $bMoveOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
             Return $bMoveOk
         EndIf
 
-        Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
         If $iSourceStudent < 0 Or $iSourceStudent = $iStudent Then
             ; Etat lu AVANT le toggle : re-clic sur la 1ere selection = annulation,
             ; sinon c'est la 1ere selection qui se pose (US #994).
@@ -1103,6 +1112,21 @@ Func Skills_ShowTargetError($iSkillId, $iStudent)
     EndIf
 
     ErrorOverlay_Show($sKey)
+EndFunc
+
+; Changement de place (US #998) : un eleve battu, en retard, exclu ou aux
+; toilettes n'est pas deplacable. Le refus etait muet a tous les etages
+; (Student_ToggleActiveGlowSelection et Skills_ValidatePairTargets se
+; contentaient de rendre False) ; il passe desormais par l'overlay d'erreur
+; commun, avec sa propre cle, distincte du _Err_StudentUnavailable des skills
+; a cible simple.
+Func Skills_ValidateSwapStudentAvailable($iStudent)
+    If State_IsStudentActive($iStudent) Then
+        Return True
+    EndIf
+
+    ErrorOverlay_Show("_Err_CantSwapUnavailableStudent")
+    Return False
 EndFunc
 
 Func Skills_TryUseHudSlot($iSlotIndex)
@@ -3469,6 +3493,13 @@ Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
     EndIf
     If $iSourceStudent < 0 Or $iSourceStudent >= UBound($g_aStudents) Then
         $g_sSkillsLastError = "Eleve source invalide."
+        Return False
+    EndIf
+    ; Pendant de Skills_ValidatePairTargets pour le deplacement vers une place
+    ; vide (US #998) : sans ce test, un eleve battu partait quand meme s'asseoir
+    ; sur la place retenue en 1ere selection.
+    If Not State_IsStudentActive($iSourceStudent) Then
+        $g_sSkillsLastError = "Eleve indisponible."
         Return False
     EndIf
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Or Scene_IsTableOccupiedForMovement($iTableIndex) Then
