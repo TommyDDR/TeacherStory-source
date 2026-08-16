@@ -1172,6 +1172,34 @@ Func Scene_GetHoveredRestRoomActionSkillId($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
+; 1ere selection du changement de place posee sur un siege VIDE (US #994).
+; -1 tant qu'aucune place n'est retenue ; le filet sur
+; Scene_IsTableOccupiedForMovement evite de garder une place devenue occupee.
+Func Scene_GetSwapSelectedEmptyTable()
+    If $g_iSwapSelectedEmptyTable < 0 Or $g_iSwapSelectedEmptyTable >= UBound($g_aTables) Then
+        Return -1
+    EndIf
+    If Scene_IsTableOccupiedForMovement($g_iSwapSelectedEmptyTable) Then
+        Return -1
+    EndIf
+
+    Return $g_iSwapSelectedEmptyTable
+EndFunc
+
+Func Scene_SelectSwapEmptyTable($iTableIndex)
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        Return False
+    EndIf
+
+    Student_ClearActiveGlowSelection()
+    $g_iSwapSelectedEmptyTable = Int($iTableIndex)
+    Return True
+EndFunc
+
+Func Scene_ClearSwapEmptyTableSelection()
+    $g_iSwapSelectedEmptyTable = -1
+EndFunc
+
 Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
     If Not Hud_IsSwapActionSelected() Then
         Return False

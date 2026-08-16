@@ -474,10 +474,15 @@ Func Student_ShouldGlow($iIndex)
     Return ($g_aStudentGlowActive[$iIndex] Or (Scene_IsStudentSelectionMode() And $iIndex = $g_tEngine[$ENGINE_HOVER_STUDENT]))
 EndFunc
 
+; Point de passage unique de la remise a zero de la 1ere selection du changement
+; de place : la place VIDE eventuellement retenue (US #994) est effacee ici, donc
+; Hud_ClearSelection, le changement de scene et le changement de classe la
+; nettoient sans code supplementaire.
 Func Student_ClearActiveGlowSelection()
     For $i = 0 To UBound($g_aStudentGlowActive) - 1
         $g_aStudentGlowActive[$i] = False
     Next
+    Scene_ClearSwapEmptyTableSelection()
 EndFunc
 
 Func Student_GetActiveGlowSelectedIndex()

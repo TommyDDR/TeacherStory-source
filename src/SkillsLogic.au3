@@ -942,9 +942,29 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
     EndIf
 
     If Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
+        ; 1ere selection posee sur une place VIDE (US #994) : l'eleve clique est
+        ; la 2eme selection, il vient donc occuper cette place.
+        Local $iSelectedTable = Scene_GetSwapSelectedEmptyTable()
+        If $iSelectedTable >= 0 Then
+            Local $bMoveOk = Skills_UsePairSkillOnEmptyTable($iSkillId, $iStudent, $iSelectedTable)
+            If $bMoveOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+            Return $bMoveOk
+        EndIf
+
         Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
         If $iSourceStudent < 0 Or $iSourceStudent = $iStudent Then
-            Return Student_ToggleActiveGlowSelection($iStudent)
+            ; Etat lu AVANT le toggle : re-clic sur la 1ere selection = annulation,
+            ; sinon c'est la 1ere selection qui se pose (US #994).
+            Local $bWasSelected = ($iSourceStudent = $iStudent)
+            Local $bToggleOk = Student_ToggleActiveGlowSelection($iStudent)
+            If $bToggleOk Then
+                If $bWasSelected Then
+                    Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
+                Else
+                    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+                EndIf
+            EndIf
+            Return $bToggleOk
         EndIf
 
         Local $bPairOk = Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iStudent)
@@ -955,18 +975,44 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
     Return False
 EndFunc
 
+; Clic sur un siege vide pendant le changement de place (US #994). Une place vide
+; est desormais une 1ere selection valide : selon l'etat courant, le clic pose la
+; selection, l'annule, part en erreur (deux sieges vides) ou lance le
+; deplacement. Tous les chemins consomment le clic pour qu'il ne retombe pas sur
+; le decor derriere le fantome.
 Func Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
     If Not Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
         Return False
     EndIf
 
     Local $iSkillId = Skills_GetSelectedHudActionSkillId()
-    Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
-    If $iSkillId < 0 Or $iSourceStudent < 0 Then
+    If $iSkillId < 0 Then
         Return False
     EndIf
 
-    Return Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
+    Local $iSelectedTable = Scene_GetSwapSelectedEmptyTable()
+    If $iSelectedTable = $iTableIndex Then
+        Scene_ClearSwapEmptyTableSelection()
+        Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
+        Return True
+    EndIf
+    If $iSelectedTable >= 0 Then
+        ; Deux sieges vides : la 1ere selection est conservee, le joueur n'a plus
+        ; qu'a choisir une autre 2eme place.
+        ErrorOverlay_Show("_Err_CantSwapEmptySeats")
+        Return True
+    EndIf
+
+    Local $iSourceStudent = Student_GetActiveGlowSelectedIndex()
+    If $iSourceStudent < 0 Then
+        Scene_SelectSwapEmptyTable($iTableIndex)
+        Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+        Return True
+    EndIf
+
+    Local $bOk = Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
+    If $bOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    Return $bOk
 EndFunc
 
 Func Skills_TryUseHudActionSlot($iSlotIndex)

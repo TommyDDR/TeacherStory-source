@@ -1839,6 +1839,10 @@ Global $g_aStudentGlowBitmap[0]
 Global $g_aStudentActiveGlowBitmap[0]
 Global $g_aStudentSelectableGlowBitmap[0]
 Global $g_aStudentGlowActive[0]
+; Place VIDE retenue comme 1ere selection du changement de place (US #994) :
+; pendant du glow eleve ci-dessus, mais pour un siege sans occupant. Les deux
+; etats sont exclusifs et remis a zero par Student_ClearActiveGlowSelection.
+Global $g_iSwapSelectedEmptyTable = -1
 Global $g_iStudentGlowBitmapW = 0
 Global $g_iStudentGlowBitmapH = 0
 Global $g_iStudentActiveGlowBitmapW = 0
@@ -6381,8 +6385,10 @@ Func Render_DrawEmptySeatGhost($iTableIndex)
         Return
     EndIf
 
+    ; Frame de survol reutilisee pour la place retenue en 1ere selection (US
+    ; #994) : elle reste ainsi en surbrillance quand le curseur part ailleurs.
     Local $iSrcX = 0
-    If Scene_IsEmptySeatHovered($iTableIndex) Then
+    If Scene_IsEmptySeatHovered($iTableIndex) Or Scene_GetSwapSelectedEmptyTable() = $iTableIndex Then
         $iSrcX = $iFrameWidth
     EndIf
 
