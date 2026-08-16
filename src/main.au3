@@ -396,6 +396,10 @@ Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
 Global Const $STUDENT_SELECTABLE_GLOW_RING_COUNT = 5
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
+; Contour de la place vide retenue par le changement de place (US #996). Jaune
+; de selection ($JAMES_GLOW_COLOR_RGB, deja partage par le glow du slot HUD
+; selectionne et par Render_CreateSelectedWorldGlowBitmapForAsset).
+Global Const $SWAP_EMPTY_SEAT_GLOW_RADIUS = 3
 ; Glow magenta clignotant des eleves cibles par « Concentration » (US #796).
 ; Meme magenta que la couleur source de Fx_SacredHalo (0xE70C9A), joue dans la
 ; meme sequence : les deux effets se repondent.
@@ -2215,6 +2219,9 @@ Global $g_aHudGrayAssets[$ASSET_MAX]
 Global $g_aSkillRouletteBlur[$ASSET_MAX]
 Global $g_aSelectableWorldGlowAssets[$ASSET_MAX]
 Global $g_aSelectedWorldGlowAssets[$ASSET_MAX]
+; Contour de la place vide retenue par le changement de place (US #996) :
+; construit a la demande sur la frame de survol du fantome, puis mis en cache.
+Global $g_hSwapEmptySeatGlow = 0
 Global $g_hHudGlowSoftBitmap = 0
 Global $g_hHudGlowStrongBitmap = 0
 Global $g_hHudSkillAddGlowSoftBitmap = 0
@@ -4121,7 +4128,13 @@ Func Render_ZeroMemory($pMemory, $iByteCount)
     Next
 EndFunc
 
-Func Render_CreateGlowBitmapFromSource($hSourceBitmap, ByRef $aKernelOffsets, $iPadding, $iAlphaThreshold = 24)
+; $bOutsideOnly (US #996) : le noyau dilate dans toutes les directions, le halo
+; deborde donc des DEUX cotes du trait de la source. Sans effet sous un sprite
+; plein dessine par-dessus, mais le fantome de siege vide est un simple contour
+; creux : le halo interieur se voit au milieu du sprite. A True, une passe
+; finale ne garde que les pixels relies au bord de l'image, ce qui efface d'un
+; coup le halo sous le trait et celui pris dans la forme.
+Func Render_CreateGlowBitmapFromSource($hSourceBitmap, ByRef $aKernelOffsets, $iPadding, $iAlphaThreshold = 24, $bOutsideOnly = False)
     If $hSourceBitmap = 0 Then
         Return 0
     EndIf
@@ -4201,9 +4214,101 @@ Func Render_CreateGlowBitmapFromSource($hSourceBitmap, ByRef $aKernelOffsets, $i
         Next
     EndIf
 
+    If $bOutsideOnly Then
+        Render_KeepOuterGlowOnly($pSourceScan0, $iSourceStride, $iSourceWidth, $iSourceHeight, _
+                $pGlowScan0, $iGlowStride, $iGlowWidth, $iGlowHeight, $iPadding, $iAlphaThreshold)
+    EndIf
+
     _GDIPlus_BitmapUnlockBits($hGlowBitmap, $tGlowData)
     _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
     Return $hGlowBitmap
+EndFunc
+
+; Passe de decoupe du halo (US #996), appelee buffers deja verrouilles par
+; Render_CreateGlowBitmapFromSource. Ne garde que les pixels de halo relies au
+; bord de l'image par un chemin qui ne traverse pas la source : le halo pris
+; SOUS le trait et celui enferme DANS la forme tombent tous les deux, ce qui
+; laisse le seul contour exterieur. Boucles AutoIt assumees : elles ne tournent
+; qu'a la construction du cache, sur des sprites de quelques centaines de pixels.
+Func Render_KeepOuterGlowOnly($pSourceScan0, $iSourceStride, $iSourceWidth, $iSourceHeight, $pGlowScan0, $iGlowStride, $iGlowWidth, $iGlowHeight, $iPadding, $iAlphaThreshold)
+    Local $iPixelCount = $iGlowWidth * $iGlowHeight
+    If $iPixelCount < 1 Then
+        Return
+    EndIf
+
+    ; Masque des pixels de la source : ils bloquent la propagation.
+    Local $tSourceBuffer = DllStructCreate("byte[" & ($iSourceStride * $iSourceHeight) & "]", $pSourceScan0)
+    Local $aBlocked[$iPixelCount]
+    For $y = 0 To $iSourceHeight - 1
+        Local $iSourceRow = ($y * $iSourceStride) + 1
+        Local $iMaskRow = (($y + $iPadding) * $iGlowWidth) + $iPadding
+        For $x = 0 To $iSourceWidth - 1
+            If DllStructGetData($tSourceBuffer, 1, $iSourceRow + ($x * 4) + 3) >= $iAlphaThreshold Then
+                $aBlocked[$iMaskRow + $x] = True
+            EndIf
+        Next
+    Next
+
+    ; Propagation 4-connexe depuis tout le bord de l'image. La 4-connexite est
+    ; ce qui rend la decoupe sure sur un trait en escalier : elle ne peut pas
+    ; se faufiler entre deux pixels seulement voisins en diagonale.
+    Local $aExterior[$iPixelCount]
+    Local $aStack[$iPixelCount]
+    Local $iStackTop = 0
+    For $y = 0 To $iGlowHeight - 1
+        Local $iRow = $y * $iGlowWidth
+        For $x = 0 To $iGlowWidth - 1
+            If $x <> 0 And $x <> $iGlowWidth - 1 And $y <> 0 And $y <> $iGlowHeight - 1 Then
+                ContinueLoop
+            EndIf
+            Render_PushOuterGlowPixel($aExterior, $aBlocked, $aStack, $iStackTop, $iRow + $x)
+        Next
+    Next
+
+    While $iStackTop > 0
+        $iStackTop -= 1
+        Local $iCurrent = $aStack[$iStackTop]
+        Local $iCurrentX = Mod($iCurrent, $iGlowWidth)
+        If $iCurrentX > 0 Then
+            Render_PushOuterGlowPixel($aExterior, $aBlocked, $aStack, $iStackTop, $iCurrent - 1)
+        EndIf
+        If $iCurrentX < $iGlowWidth - 1 Then
+            Render_PushOuterGlowPixel($aExterior, $aBlocked, $aStack, $iStackTop, $iCurrent + 1)
+        EndIf
+        If $iCurrent >= $iGlowWidth Then
+            Render_PushOuterGlowPixel($aExterior, $aBlocked, $aStack, $iStackTop, $iCurrent - $iGlowWidth)
+        EndIf
+        If $iCurrent < $iPixelCount - $iGlowWidth Then
+            Render_PushOuterGlowPixel($aExterior, $aBlocked, $aStack, $iStackTop, $iCurrent + $iGlowWidth)
+        EndIf
+    WEnd
+
+    Local $tGlowBuffer = DllStructCreate("byte[" & ($iGlowStride * $iGlowHeight) & "]", $pGlowScan0)
+    For $y = 0 To $iGlowHeight - 1
+        Local $iGlowRow = ($y * $iGlowStride) + 1
+        Local $iMaskRow = $y * $iGlowWidth
+        For $x = 0 To $iGlowWidth - 1
+            If $aExterior[$iMaskRow + $x] Then
+                ContinueLoop
+            EndIf
+
+            Local $iGlowPixelIndex = $iGlowRow + ($x * 4)
+            DllStructSetData($tGlowBuffer, 1, 0, $iGlowPixelIndex)
+            DllStructSetData($tGlowBuffer, 1, 0, $iGlowPixelIndex + 1)
+            DllStructSetData($tGlowBuffer, 1, 0, $iGlowPixelIndex + 2)
+            DllStructSetData($tGlowBuffer, 1, 0, $iGlowPixelIndex + 3)
+        Next
+    Next
+EndFunc
+
+Func Render_PushOuterGlowPixel(ByRef $aExterior, ByRef $aBlocked, ByRef $aStack, ByRef $iStackTop, $iIndex)
+    If $aExterior[$iIndex] Or $aBlocked[$iIndex] Then
+        Return
+    EndIf
+
+    $aExterior[$iIndex] = True
+    $aStack[$iStackTop] = $iIndex
+    $iStackTop += 1
 EndFunc
 
 Func Render_CreateHudGrayscaleBitmap($iAsset)
@@ -6387,8 +6492,9 @@ Func Render_DrawEmptySeatGhost($iTableIndex)
 
     ; Frame de survol reutilisee pour la place retenue en 1ere selection (US
     ; #994) : elle reste ainsi en surbrillance quand le curseur part ailleurs.
+    Local $bSelected = (Scene_GetSwapSelectedEmptyTable() = $iTableIndex)
     Local $iSrcX = 0
-    If Scene_IsEmptySeatHovered($iTableIndex) Or Scene_GetSwapSelectedEmptyTable() = $iTableIndex Then
+    If Scene_IsEmptySeatHovered($iTableIndex) Or $bSelected Then
         $iSrcX = $iFrameWidth
     EndIf
 
@@ -6396,8 +6502,60 @@ Func Render_DrawEmptySeatGhost($iTableIndex)
     Local $iHeight = Render_ScaledSize($iSheetHeight)
     Local $iDrawX = $iScreenX + Int((Render_ScaledOffset(12) - $iWidth) / 2)
     Local $iDrawY = $iScreenY + Render_ScaledOffset(-2)
+    ; Contour de la place retenue (US #996), dessine SOUS le fantome.
+    If $bSelected Then
+        Local $hGlow = Render_GetSwapEmptySeatGlow()
+        If $hGlow <> 0 Then
+            Local $iGlowPad = Render_ScaledSize($SWAP_EMPTY_SEAT_GLOW_RADIUS)
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlow, _
+                    $iDrawX - $iGlowPad, $iDrawY - $iGlowPad, _
+                    Render_ScaledSize($iFrameWidth + ($SWAP_EMPTY_SEAT_GLOW_RADIUS * 2)), _
+                    Render_ScaledSize($iSheetHeight + ($SWAP_EMPTY_SEAT_GLOW_RADIUS * 2)))
+        EndIf
+    EndIf
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_STUDENT_GHOST], _
             $iSrcX, 0, $iFrameWidth, $iSheetHeight, $iDrawX, $iDrawY, $iWidth, $iHeight)
+EndFunc
+
+; Contour du fantome de la place retenue (US #996) : bitmap pre-calcule une fois
+; par le noyau de glow generique, donc un seul DrawImage par frame. Halo
+; EXTERIEUR seul ($bOutsideOnly) : le fantome est un contour creux, un
+; debordement vers l'interieur se verrait au milieu du sprite.
+Func Render_GetSwapEmptySeatGlow()
+    If $g_hSwapEmptySeatGlow <> 0 Then
+        Return $g_hSwapEmptySeatGlow
+    EndIf
+    If $g_aAssets[$ASSET_STUDENT_GHOST] = 0 Then
+        Return 0
+    EndIf
+
+    Local $iFrameWidth = Int(Render_GetAssetWidth($ASSET_STUDENT_GHOST) / 2)
+    Local $iFrameHeight = Render_GetAssetHeight($ASSET_STUDENT_GHOST)
+    If $iFrameWidth < 1 Or $iFrameHeight < 1 Then
+        Return 0
+    EndIf
+
+    ; Glow bati sur la frame de survol : c'est la seule dessinee quand la place
+    ; est retenue, le contour epouse donc exactement le sprite affiche.
+    Local $hFrame = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_STUDENT_GHOST], _
+            $iFrameWidth, 0, $iFrameWidth, $iFrameHeight)
+    If $hFrame = 0 Then
+        Return 0
+    EndIf
+
+    Local $aKernel = Render_BuildGlowKernelOffsets($SWAP_EMPTY_SEAT_GLOW_RADIUS, $JAMES_GLOW_COLOR_RGB, True)
+    $g_hSwapEmptySeatGlow = Render_CreateGlowBitmapFromSource($hFrame, $aKernel, $SWAP_EMPTY_SEAT_GLOW_RADIUS, 24, True)
+    _GDIPlus_BitmapDispose($hFrame)
+
+    Render_RegisterDisposer("Render_DisposeSwapEmptySeatGlowCache")
+    Return $g_hSwapEmptySeatGlow
+EndFunc
+
+Func Render_DisposeSwapEmptySeatGlowCache()
+    If $g_hSwapEmptySeatGlow <> 0 Then
+        _GDIPlus_BitmapDispose($g_hSwapEmptySeatGlow)
+        $g_hSwapEmptySeatGlow = 0
+    EndIf
 EndFunc
 
 Func Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, $bAllowEmptyGridCell, $bActive = False)
