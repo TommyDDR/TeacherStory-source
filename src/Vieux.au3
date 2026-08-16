@@ -58,6 +58,9 @@ Global Const $VIEUX_TETE_OFFSET_Y = -10
 Global Const $VIEUX_BODY_FRAME_W = 14
 Global Const $VIEUX_BODY_FRAME_H = 15
 Global Const $VIEUX_BODY_FRAME_COUNT = 3
+; Cadence propre au personnage : volontairement hors des cadences partagees
+; ($WALK_FRAME_DEFAULT_MS / $WALK_FRAME_FAST_MS), sa lenteur est un trait du
+; vieux monsieur (issue #990).
 Global Const $VIEUX_BODY_FRAME_MS = 220
 Global Const $VIEUX_BODY_SHEET_PATH = "assets/images/anim_events/vieux/vieux-walk.png"
 

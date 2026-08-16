@@ -80,7 +80,7 @@ Global Const $PASSANT_DOG_WOBBLE_MOVE_MS = 120  ; duree du deplacement vers la c
 Global Const $PASSANT_DOG_FEET_FRAME_W = 10
 Global Const $PASSANT_DOG_FEET_FRAME_H = 5
 Global Const $PASSANT_DOG_FEET_FRAME_COUNT = 4
-Global Const $PASSANT_DOG_FEET_FRAME_MS = 150
+Global Const $PASSANT_DOG_FEET_FRAME_MS = $WALK_FRAME_DEFAULT_MS
 Global Const $PASSANT_DOG_FEET_SHEET_PATH = "assets/images/anim_events/passant_dog/passant_pieds.png"
 
 ; --- Etat runtime (rien de persiste) -----------------------------------------

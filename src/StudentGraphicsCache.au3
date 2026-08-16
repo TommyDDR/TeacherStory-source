@@ -578,7 +578,11 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     ; Acteur d'entree en retard a l'arret (fondu porte / arret au node) : pieds
     ; figes sur la 1ere frame plutot que d'animer une marche (US #711).
     If Not $g_aStudents[$iIndex][$STUDENT_SEATED] And Not LateStudent_IsEntranceFeetFrozen($iIndex) Then
-        $iFootFrame = Int(Mod(@MSEC + ($iIndex * 70), 720) / 120)
+        ; L'eleve en retard presse le pas sur TOUT son trajet (issue #990) :
+        ; l'entree bespoke ET la marche StudentWalk jusqu'a sa place, sinon sa
+        ; cadence changerait au milieu du parcours.
+        Local $iFrameMs = (LateStudent_IsWalkingToSeat($iIndex) ? $WALK_FRAME_FAST_MS : $WALK_FRAME_DEFAULT_MS)
+        $iFootFrame = Int(Mod(@MSEC + ($iIndex * $STUDENT_FOOT_PHASE_MS), $iFrameMs * $STUDENT_FOOT_FRAME_COUNT) / $iFrameMs)
     EndIf
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_Y))
 EndFunc

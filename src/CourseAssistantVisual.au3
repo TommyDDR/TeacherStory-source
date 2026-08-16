@@ -65,7 +65,7 @@ Global Const $ASSIST_VISUAL_ARRIVE_CLOSE_MS = 700
 ; --- Reglages ----------------------------------------------------------------
 Global Const $ASSIST_VISUAL_MOVE_SPEED = 40        ; px monde/s, comme James et les eleves
 Global Const $ASSIST_VISUAL_FLY_SPEED = 45         ; envol de Tizoc vers la porte
-Global Const $ASSIST_VISUAL_WALK_FRAME_MS = 120    ; cadence des frames de marche (cf. James)
+Global Const $ASSIST_VISUAL_WALK_FRAME_MS = $WALK_FRAME_DEFAULT_MS    ; cadence des frames de marche (cf. James)
 Global Const $ASSIST_VISUAL_IDLE_FRAME_MS = 170
 ; Tippex n'a pas de ligne idle dediee : sa pose d'arret EST la ligne de face,
 ; qui porte 2 frames d'idle a jouer plus vite que la cadence de marche (#970).

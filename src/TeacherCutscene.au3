@@ -1167,7 +1167,7 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             Local $iAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iStartFrame = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             Local $iFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
-            If $iFrameMs <= 0 Then $iFrameMs = 120  ; default Teacher_UpdateAnimationFrame
+            If $iFrameMs <= 0 Then $iFrameMs = $WALK_FRAME_DEFAULT_MS  ; default Teacher_UpdateAnimationFrame
             Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
             If $iFrameCount < 1 Then $iFrameCount = 1
             Local $iRemainingFrames = $iFrameCount - $iStartFrame

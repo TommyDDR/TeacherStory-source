@@ -56,7 +56,7 @@ Global Const $LIVREUR_ROW_WALK_FACE_PARCEL = 5
 
 ; Nombre de frames d'une ligne de marche, et cadence.
 Global Const $LIVREUR_WALK_FRAME_COUNT = 2
-Global Const $LIVREUR_WALK_FRAME_MS = 150
+Global Const $LIVREUR_WALK_FRAME_MS = $WALK_FRAME_FAST_MS
 
 ; --- Composite tete / yeux / colis -------------------------------------------
 ; Offsets en px de cellule (coin haut-gauche de la cellule 26x37) : la tete est

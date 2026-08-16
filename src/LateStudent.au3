@@ -495,6 +495,16 @@ Func LateStudent_IsEntranceActor($iStudent)
     Return ($g_iLateEntranceStudent >= 0 And $iStudent = $g_iLateEntranceStudent)
 EndFunc
 
+; True tant que l'eleve en retard n'est pas rassis : il couvre l'entree bespoke
+; ET la marche StudentWalk vers sa place, contrairement a
+; LateStudent_IsEntranceActor qui s'eteint au passage de relais
+; (LateStudent_BeginWalkToSeat). Consomme par le rendu des pieds
+; (Student_DrawCompositeLowerToGraphics) pour lui donner la cadence pressee sur
+; tout son trajet (issue #990).
+Func LateStudent_IsWalkingToSeat($iStudent)
+    Return ($g_iLateStudentPendingSeatStudent >= 0 And $iStudent = $g_iLateStudentPendingSeatStudent)
+EndFunc
+
 ; True si les pieds de l'acteur d'entree doivent etre figes (frame 0) : il ne
 ; marche pas (fondu a la porte ou arret au node STUDENT_LATE). Consomme par
 ; Student_DrawCompositeLowerToGraphics.

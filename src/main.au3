@@ -32,6 +32,16 @@ Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
 Global Const $GAME_BASE_WIDTH = 1350
 Global Const $GAME_BASE_HEIGHT = 630
+; Cadences d'animation de marche partagees (issue #990). Avant, chaque acteur
+; portait sa propre valeur et James / les eleves n'avaient meme aucune constante
+; nommee (120 en dur a trois endroits). Source unique ici ; les constantes de
+; module referencent desormais ces valeurs.
+;   DEFAULT : allure normale (James, eleves, assistant, prof de couloir, passant)
+;   FAST    : allure pressee (voleur, livreur, eleve en retard)
+; Le vieux garde sa propre cadence ($VIEUX_BODY_FRAME_MS) : sa lenteur est un
+; trait du personnage, pas une allure partagee.
+Global Const $WALK_FRAME_DEFAULT_MS = 150
+Global Const $WALK_FRAME_FAST_MS = 100
 ; Hauteur reservee en haut de l'ecran pour le bandeau de menu (issue #247).
 ; Tout le contenu du jeu (chrome, game view, ecrans modaux) est decale vers le
 ; bas de cette valeur via $OUT_UI_PAPER_MARGIN_TOP, et la hauteur logique de la
@@ -318,6 +328,12 @@ Global Const $STUDENT_LAYER_BOTTOM_OFFSET_X = 1
 Global Const $STUDENT_LAYER_BOTTOM_OFFSET_Y = 15
 Global Const $STUDENT_LAYER_FOOT_OFFSET_X = 2
 Global Const $STUDENT_LAYER_FOOT_OFFSET_Y = 15
+; Animation des pieds (assets\images\students\foot.png) : la feuille porte 6
+; frames de 11x5 jouees en boucle pendant la marche. Le cycle complet vaut donc
+; cadence * nombre de frames ; chaque eleve est dephase de son index * ce pas
+; pour que la classe entiere ne marche pas au meme rythme.
+Global Const $STUDENT_FOOT_FRAME_COUNT = 6
+Global Const $STUDENT_FOOT_PHASE_MS = 70
 Global Const $STUDENT_LAYER_ARMS_OFFSET_X = -3
 Global Const $STUDENT_LAYER_ARMS_OFFSET_Y = 0
 Global Const $STUDENT_LAYER_HEAD_OFFSET_X = 0

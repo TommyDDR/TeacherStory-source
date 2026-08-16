@@ -48,7 +48,7 @@ Global Const $CORRIDOR_PROF_HEAD_RIGHT = 2
 Global Const $CORRIDOR_PROF_SPAWN_MIN_MS = 30000
 Global Const $CORRIDOR_PROF_SPAWN_MAX_MS = 90000
 
-Global Const $CORRIDOR_PROF_WALK_FRAME_MS = 150     ; cadence des frames de marche
+Global Const $CORRIDOR_PROF_WALK_FRAME_MS = $WALK_FRAME_DEFAULT_MS     ; cadence des frames de marche
 
 ; Tete : temps passe au milieu avant de tourner (aleatoire), et duree d'un
 ; regard tourne (fixe a 2 s par l'US).

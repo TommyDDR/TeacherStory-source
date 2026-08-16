@@ -1366,7 +1366,7 @@ Func Teacher_UpdateAnimationFrame()
         Return
     EndIf
 
-    Local $iFrameMs = 120
+    Local $iFrameMs = $WALK_FRAME_DEFAULT_MS
     If $g_iTeacherCutsceneAnimFrameMs > 0 Then
         $iFrameMs = $g_iTeacherCutsceneAnimFrameMs
     EndIf

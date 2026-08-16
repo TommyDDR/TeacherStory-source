@@ -67,7 +67,7 @@ Global Const $VOLEUR_BOUNCE_STEP_PX = 1
 Global Const $VOLEUR_BODY_FRAME_W = 18
 Global Const $VOLEUR_BODY_FRAME_H = 16
 Global Const $VOLEUR_BODY_FRAME_COUNT = 3
-Global Const $VOLEUR_BODY_FRAME_MS = 100
+Global Const $VOLEUR_BODY_FRAME_MS = $WALK_FRAME_FAST_MS
 Global Const $VOLEUR_BODY_SHEET_PATH = "assets/images/anim_events/voleur/voleur_corps.png"
 
 ; --- Tete : bande de 3 sprites 14x17, jouee en boucle, plus lentement --------
