@@ -37,7 +37,7 @@ Global Const $MOTO_AXIS_DY = -1
 Global Const $MOTO_K_SPAWN = $STREET_ACTOR_K_SPAWN ; k de depart, hors champ haut-droite
 Global Const $MOTO_TRAVEL_K_DISTANCE = 150 ; distance parcourue avant sortie
 Global Const $MOTO_K_DESPAWN = $MOTO_K_SPAWN - $MOTO_TRAVEL_K_DISTANCE
-Global Const $MOTO_SPEED_K = 0.05          ; vitesse le long de l'axe (unites k / ms), motorisee donc rapide
+Global Const $MOTO_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_FAST)  ; motorisee donc rapide
 
 ; --- Cadence d'apparition (comme Skater / Voleur) ----------------------------
 Global Const $MOTO_SPAWN_MIN_MS = 30000

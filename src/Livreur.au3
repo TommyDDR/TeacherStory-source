@@ -90,7 +90,8 @@ Global Const $LIVREUR_K_SPAWN = 50
 Global Const $LIVREUR_K_DOOR = 0
 
 ; Vitesse le long de l'axe (unites k / ms). 1 unite k = sqrt(5) ~ 2,24 px monde.
-Global Const $LIVREUR_SPEED_K = 0.04
+; Allure pressee : il est en tournee.
+Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($SPEED_WALK_HURRIED)
 
 ; Conversion espace pieds (nodes ScenePath, ligne du sol de James) -> espace
 ; ancre, comme les assistants. Cf. [[project_espaces_coordonnees_classe]].
@@ -102,7 +103,7 @@ Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -12
 ; jusqu'a ce que le livreur la refranchisse au depart.
 Global Const $LIVREUR_DOOR_OPEN_MS = 350
 Global Const $LIVREUR_FADE_MS = 180
-Global Const $LIVREUR_MOVE_SPEED = 40      ; px monde/s, comme James et les eleves
+Global Const $LIVREUR_MOVE_SPEED = $SPEED_WALK   ; comme James et les eleves
 
 ; Poste de remise, en espace pieds relatif au node ATTACK (ou James se tient).
 Global Const $LIVREUR_JAMES_OFFSET_X = -20
@@ -458,17 +459,6 @@ Func Livreur_Update()
     Livreur_UpdateBlink()
 EndFunc
 
-; Delta de la frame en secondes (meme clamp que StudentWalk_Update).
-Func Livreur_GetDeltaSeconds()
-    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
-    If $fDeltaSeconds <= 0 Then
-        $fDeltaSeconds = 0.016
-    ElseIf $fDeltaSeconds > 0.05 Then
-        $fDeltaSeconds = 0.05
-    EndIf
-    Return $fDeltaSeconds
-EndFunc
-
 ; Descente ($iDirection = -1) ou remontee ($iDirection = 1) du couloir. A
 ; l'aller, l'arrivee devant la porte l'ouvre ; au retour, la sortie du champ
 ; solde la livraison.
@@ -529,7 +519,7 @@ EndFunc
 ; Deplacement en salle vers la cible courante (poste de remise a l'aller, porte
 ; au retour).
 Func Livreur_UpdateRoomWalk()
-    Local $fStep = $LIVREUR_MOVE_SPEED * Livreur_GetDeltaSeconds()
+    Local $fStep = $LIVREUR_MOVE_SPEED * Engine_GetMoveDeltaSeconds()
     Local $fDeltaX = $g_fLivreurTargetX - $g_fLivreurX
     Local $fDeltaY = $g_fLivreurTargetY - $g_fLivreurY
     Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))

@@ -566,17 +566,13 @@ Func Teacher_Update()
     Local $bMoveDownLeft = Input_IsKeyDown(0x53)
     Local $fMoveX = 0
     Local $fMoveY = 0
-    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    ; Pas pose AXE PAR AXE (et non sur la distance euclidienne comme les autres
+    ; marcheurs) : au clavier, une diagonale iso doit avancer d'un pas plein en
+    ; X et d'un demi-pas en Y, sinon les touches Q/D/Z/S ne se valent plus.
+    Local $fDeltaSeconds = Engine_GetMoveDeltaSeconds()
     Local $fIsoStepX = $JAMES_MOVE_SPEED * $fDeltaSeconds
     Local $fIsoStepY = ($JAMES_MOVE_SPEED * 0.5) * $fDeltaSeconds
     Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
-
-    ; Clamp abnormally large frame deltas to avoid teleporting after a stall.
-    If $fDeltaSeconds > 0.05 Then
-        $fDeltaSeconds = 0.05
-        $fIsoStepX = $JAMES_MOVE_SPEED * $fDeltaSeconds
-        $fIsoStepY = ($JAMES_MOVE_SPEED * 0.5) * $fDeltaSeconds
-    EndIf
 
     If $bCtrlNow Then
         Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
@@ -1056,14 +1052,7 @@ Func Teacher_StopSpecialAnimation()
 EndFunc
 
 Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
-    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
-    If $fDeltaSeconds <= 0 Then
-        $fDeltaSeconds = 0.016
-    ElseIf $fDeltaSeconds > 0.05 Then
-        $fDeltaSeconds = 0.05
-    EndIf
-
-    Local $fSpeed = $JAMES_MOVE_SPEED * $fDeltaSeconds
+    Local $fSpeed = $JAMES_MOVE_SPEED * Engine_GetMoveDeltaSeconds()
     If TeacherCutscene_IsActive() Then
         $fSpeed *= TeacherCutscene_GetMoveSpeedMult()
     EndIf

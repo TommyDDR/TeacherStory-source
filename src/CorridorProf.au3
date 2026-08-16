@@ -93,9 +93,8 @@ Global Const $CORRIDOR_PROF_K_SPAWN = 50
 Global Const $CORRIDOR_PROF_TRAVEL_K_DISTANCE = 80
 Global Const $CORRIDOR_PROF_K_DESPAWN = $CORRIDOR_PROF_K_SPAWN - $CORRIDOR_PROF_TRAVEL_K_DISTANCE
 
-; Vitesse le long de l'axe (unites k / ms) : marche tranquille, equivalente aux
-; 20 px monde/s d'origine (1 unite k = sqrt(5) ~ 2,24 px).
-Global Const $CORRIDOR_PROF_SPEED_K = 0.009
+; Vitesse le long de l'axe (unites k / ms) : marche tranquille, comme le passant.
+Global Const $CORRIDOR_PROF_SPEED_K = Speed_ToAxisK($SPEED_WALK_STREET)
 
 ; --- Automate ----------------------------------------------------------------
 Global Enum _

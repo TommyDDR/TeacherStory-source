@@ -63,8 +63,8 @@ Global Const $ASSIST_VISUAL_ARRIVE_APPEAR_MS = 350
 Global Const $ASSIST_VISUAL_ARRIVE_CLOSE_MS = 700
 
 ; --- Reglages ----------------------------------------------------------------
-Global Const $ASSIST_VISUAL_MOVE_SPEED = 40        ; px monde/s, comme James et les eleves
-Global Const $ASSIST_VISUAL_FLY_SPEED = 45         ; envol de Tizoc vers la porte
+Global Const $ASSIST_VISUAL_MOVE_SPEED = $SPEED_WALK   ; marche, comme James et les eleves
+Global Const $ASSIST_VISUAL_FLY_SPEED = $SPEED_RUN     ; envol de Tizoc vers la porte
 Global Const $ASSIST_VISUAL_WALK_FRAME_MS = $WALK_FRAME_DEFAULT_MS    ; cadence des frames de marche (cf. James)
 Global Const $ASSIST_VISUAL_IDLE_FRAME_MS = 170
 ; Tippex n'a pas de ligne idle dediee : sa pose d'arret EST la ligne de face,
@@ -779,20 +779,9 @@ Func AssistVisual_UpdateTippexBark()
             $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
 EndFunc
 
-; Delta de la frame en secondes (meme clamp que StudentWalk_Update).
-Func AssistVisual_GetDeltaSeconds()
-    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
-    If $fDeltaSeconds <= 0 Then
-        $fDeltaSeconds = 0.016
-    ElseIf $fDeltaSeconds > 0.05 Then
-        $fDeltaSeconds = 0.05
-    EndIf
-    Return $fDeltaSeconds
-EndFunc
-
 Func AssistVisual_AdvanceWalk()
     Local $fSpeed = ($g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY ? $ASSIST_VISUAL_FLY_SPEED : $ASSIST_VISUAL_MOVE_SPEED)
-    Local $fStep = $fSpeed * AssistVisual_GetDeltaSeconds()
+    Local $fStep = $fSpeed * Engine_GetMoveDeltaSeconds()
     Local $fStartX = $g_fAssistVisualX
     Local $fStartY = $g_fAssistVisualY
     Local $fX = $fStartX
@@ -1089,7 +1078,7 @@ Func AssistVisual_UpdateBoger()
     EndIf
 
     If $g_iAssistBogerPhase = 0 Then
-        Local $fDelta = AssistVisual_GetDeltaSeconds()
+        Local $fDelta = Engine_GetMoveDeltaSeconds()
         $g_fAssistBogerVy += $ASSIST_VISUAL_BOGER_GRAVITY * $fDelta
         $g_fAssistBogerX += $g_fAssistBogerVx * $fDelta
         $g_fAssistBogerY += $g_fAssistBogerVy * $fDelta

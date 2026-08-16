@@ -37,7 +37,7 @@ Global Const $VOLEUR_AXIS_DY = -1
 Global Const $VOLEUR_K_SPAWN = $STREET_ACTOR_K_SPAWN                      ; k de depart, hors champ haut-droite
 Global Const $VOLEUR_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE  ; distance parcourue avant sortie
 Global Const $VOLEUR_K_DESPAWN = $VOLEUR_K_SPAWN - $VOLEUR_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
-Global Const $VOLEUR_SPEED_K = 0.03     ; vitesse le long de l'axe (unites k / ms), course rapide
+Global Const $VOLEUR_SPEED_K = Speed_ToAxisK($SPEED_WALK_HURRIED)  ; il fuit
 
 ; --- Cadence d'apparition (comme PassantDog / Skater) ------------------------
 Global Const $VOLEUR_SPAWN_MIN_MS = 30000

@@ -46,7 +46,7 @@ Global Const $JAMES_SCOOTER_AXIS_DY = -1
 Global Const $JAMES_SCOOTER_K_SPAWN = $STREET_ACTOR_K_SPAWN
 Global Const $JAMES_SCOOTER_TRAVEL_K_DISTANCE = 220
 Global Const $JAMES_SCOOTER_K_DESPAWN = $JAMES_SCOOTER_K_SPAWN - $JAMES_SCOOTER_TRAVEL_K_DISTANCE
-Global Const $JAMES_SCOOTER_SPEED_K = 0.06
+Global Const $JAMES_SCOOTER_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_FAST)
 
 ; --- Secousses du corps (comme le skater / le motard, cf. Moto.au3) : le corps
 ; est affiche $JAMES_SCOOTER_HOP_HEIGHT_PX plus haut pendant HOP_DURATION_MS,

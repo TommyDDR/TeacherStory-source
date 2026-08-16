@@ -36,7 +36,7 @@ Global Const $PASSANT_DOG_AXIS_DY = -1
 Global Const $PASSANT_DOG_K_SPAWN = $STREET_ACTOR_K_SPAWN                      ; k de depart, hors champ haut-droite
 Global Const $PASSANT_DOG_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE   ; distance parcourue avant sortie
 Global Const $PASSANT_DOG_K_DESPAWN = $PASSANT_DOG_K_SPAWN - $PASSANT_DOG_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
-Global Const $PASSANT_DOG_SPEED_K = 0.01     ; vitesse le long de l'axe (unites k / ms), marche tranquille
+Global Const $PASSANT_DOG_SPEED_K = Speed_ToAxisK($SPEED_WALK_STREET)  ; marche tranquille
 
 ; --- Cadence d'apparition (comme CorridorProf, issue #626) -------------------
 Global Const $PASSANT_DOG_SPAWN_MIN_MS = 30000

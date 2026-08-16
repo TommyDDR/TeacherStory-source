@@ -97,7 +97,9 @@ Global Enum _
 
 ; --- Sortie de classe (cinematique de fin de cours, issue #638) --------------
 ; Tous les eleves courent a la porte et disparaissent en fondu en l'atteignant.
-Global Const $STUDENT_EXIT_RUN_SPEED_MULT = 2.5    ; course = 2.5x la marche
+; La course reprend la vitesse rapide partagee (issue #992) au lieu d'un
+; multiplicateur maison applique a la marche.
+Global Const $STUDENT_EXIT_RUN_SPEED = $SPEED_RUN
 Global Const $STUDENT_EXIT_FADE_MS = 100           ; fondu de disparition a la porte
 Global Const $STUDENT_EXCLUDE_FADE_MS = 150         ; fondu de l'eleve exclu (skill Exclusion, US #727)
 Global Const $STUDENT_EXIT_STAGGER_MAX_MS = 400    ; depart echelonne aleatoire
@@ -727,19 +729,14 @@ Func StudentWalk_RemoveWalker($iWalker)
 EndFunc
 
 ; Avance tous les marcheurs et decompte les deplacements differes ; appele
-; chaque frame en classe. Meme clamp de delta que Teacher_MoveTowardTarget.
+; chaque frame en classe.
 Func StudentWalk_Update()
     If UBound($g_aStudentWalkers) = 0 And UBound($g_aStudentPendingMoves) = 0 _
             And UBound($g_aStudentPendingExits) = 0 And UBound($g_aStudentPendingSits) = 0 Then
         Return
     EndIf
 
-    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
-    If $fDeltaSeconds <= 0 Then
-        $fDeltaSeconds = 0.016
-    ElseIf $fDeltaSeconds > 0.05 Then
-        $fDeltaSeconds = 0.05
-    EndIf
+    Local $fDeltaSeconds = Engine_GetMoveDeltaSeconds()
 
     ; Deplacements differes d'abord : un depart declenche ce frame est ensuite
     ; avance comme les autres marcheurs.
@@ -748,6 +745,7 @@ Func StudentWalk_Update()
     StudentSit_UpdatePending($fDeltaSeconds * 1000)
 
     Local $fStep = $STUDENT_MOVE_SPEED * $fDeltaSeconds
+    Local $fRunStep = $STUDENT_EXIT_RUN_SPEED * $fDeltaSeconds
     Local $i = 0
     While $i < UBound($g_aStudentWalkers)
         Switch Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE])
@@ -770,7 +768,7 @@ Func StudentWalk_Update()
                     $i += 1
                 EndIf
             Case $STUDENT_EXIT_MODE_RUN
-                If StudentWalk_AdvanceWalker($i, $fStep * $STUDENT_EXIT_RUN_SPEED_MULT) Then
+                If StudentWalk_AdvanceWalker($i, $fRunStep) Then
                     StudentWalk_RemoveWalker($i)
                 Else
                     $i += 1

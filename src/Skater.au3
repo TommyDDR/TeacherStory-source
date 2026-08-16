@@ -36,7 +36,7 @@ Global Const $SKATER_AXIS_DY = -1
 Global Const $SKATER_K_SPAWN = $STREET_ACTOR_K_SPAWN                      ; k de depart, hors champ haut-droite
 Global Const $SKATER_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE  ; distance parcourue avant sortie
 Global Const $SKATER_K_DESPAWN = $SKATER_K_SPAWN - $SKATER_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
-Global Const $SKATER_SPEED_K = 0.025    ; vitesse le long de l'axe (unites k / ms), plus rapide que le passant a pied
+Global Const $SKATER_SPEED_K = Speed_ToAxisK($SPEED_SKATE)  ; plus rapide que le passant a pied
 
 ; --- Cadence d'apparition (comme PassantDog / CorridorProf) -----------------
 Global Const $SKATER_SPAWN_MIN_MS = 30000

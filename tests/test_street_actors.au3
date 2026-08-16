@@ -153,3 +153,47 @@ Func Test_StreetActors()
     _eq(UBound($aEnsureCalls), 10, "les 5 configurations d'acteurs sont definies et appelees")
     _eq(_Test_StreetMissingFuncs($aEnsureCalls, $mFuncs), "", "toutes les configurations appelees existent")
 EndFunc
+
+; Echelle unique des vitesses (issue #992) : les acteurs qui glissent le long de
+; l'axe isometrique avancent en unites k/ms, mais cette unite est INTERNE. Leur
+; constante doit etre derivee de l'echelle en px monde/s par Speed_ToAxisK ; un
+; k pose a la main rouvrirait la double configuration que l'US a supprimee, et
+; personne ne le verrait passer (0.02 ressemble a une valeur legitime).
+Func Test_SpeedScale()
+    _Test_Section("Echelle unique des vitesses (#992)")
+
+    Local $sSource = _Test_StreetReadAllSources()
+    _ok($sSource <> "", "sources src\*.au3 lues")
+    If $sSource = "" Then Return
+
+    Local $aDecls = StringRegExp($sSource, 'Global Const \$\w*SPEED_K\s*=\s*([^\r\n;]+)', 3)
+    If @error Then
+        Local $aNone[0]
+        $aDecls = $aNone
+    EndIf
+
+    ; Neuf acteurs d'axe a ce jour : passant + chien, skateboarder, voleur,
+    ; vieux, moto, bus, scooter de James, livreur, prof de couloir.
+    _eq(UBound($aDecls), 9, "les 9 vitesses d'axe sont declarees")
+
+    Local $sHardcoded = ""
+    For $i = 0 To UBound($aDecls) - 1
+        If StringInStr($aDecls[$i], "Speed_ToAxisK(") = 0 Then
+            $sHardcoded &= (($sHardcoded = "") ? "" : ", ") & StringStripWS($aDecls[$i], 3)
+        EndIf
+    Next
+    _eq($sHardcoded, "", "aucune vitesse d'axe n'est posee a la main")
+
+    ; Le facteur de conversion est une propriete de l'axe (2,-1), pas un reglage :
+    ; une unite k vaut sqrt(5) px monde. Si l'axe changeait, tout le decor de rue
+    ; bougerait avec, donc cette constante ne doit pas deriver en douce.
+    Local $aPxPerK = StringRegExp($sSource, 'Global Const \$AXIS_PX_PER_K\s*=\s*([\d.]+)', 3)
+    If @error Then
+        Local $aNoneK[0]
+        $aPxPerK = $aNoneK
+    EndIf
+    _eq(UBound($aPxPerK), 1, "$AXIS_PX_PER_K est declaree une fois")
+    If UBound($aPxPerK) = 1 Then
+        _ok(Abs(Number($aPxPerK[0]) - Sqrt(5)) < 0.000001, "$AXIS_PX_PER_K vaut sqrt(5) (obtenu " & $aPxPerK[0] & ")")
+    EndIf
+EndFunc

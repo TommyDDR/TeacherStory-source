@@ -42,6 +42,26 @@ Global Const $GAME_BASE_HEIGHT = 630
 ; trait du personnage, pas une allure partagee.
 Global Const $WALK_FRAME_DEFAULT_MS = 150
 Global Const $WALK_FRAME_FAST_MS = 100
+; Vitesses de deplacement partagees (issue #992), pendant des cadences ci-dessus.
+; UNE SEULE unite se regle ici : le px monde par seconde. Les acteurs qui
+; glissent le long de l'axe isometrique (rue, couloir) avancent en interne en
+; unites k par milliseconde, mais leur constante est DERIVEE de cette echelle
+; par Speed_ToAxisK() -- ne jamais reintroduire un k reglable a la main.
+; Les vitesses de rue sont plus basses que celles de la salle : la rue est loin
+; en arriere-plan, un passant y marche a 55 % de l'allure d'un eleve de la
+; classe. C'est un effet de perspective, pas une autre echelle.
+Global Const $SPEED_WALK_SLOW = 16       ; le vieux
+Global Const $SPEED_WALK_STREET = 22     ; prof de couloir, passant + chien, tout nouveau pieton de rue
+Global Const $SPEED_WALK = 40            ; James (trajet auto), eleves, assistant, livreur en salle
+Global Const $SPEED_WALK_HURRIED = 45    ; voleur, livreur dans le couloir
+Global Const $SPEED_SKATE = 56           ; le skateboarder
+Global Const $SPEED_VEHICLE_SLOW = 90    ; le bus
+Global Const $SPEED_RUN = 100            ; eleve en retard, sortie de fin de cours, envol de Tizoc
+Global Const $SPEED_VEHICLE_FAST = 112   ; la moto, le scooter de James
+; Longueur d'une unite k, en px monde. Tous les acteurs d'axe partagent l'axe
+; (dx = 2, dy = -1), donc une unite k vaut sqrt(2^2 + 1^2) = sqrt(5) px, partout
+; et pour toujours : c'est une propriete de l'axe, pas un reglage.
+Global Const $AXIS_PX_PER_K = 2.236068
 ; Hauteur reservee en haut de l'ecran pour le bandeau de menu (issue #247).
 ; Tout le contenu du jeu (chrome, game view, ecrans modaux) est decale vers le
 ; bas de cette valeur via $OUT_UI_PAPER_MARGIN_TOP, et la hauteur logique de la
@@ -127,7 +147,7 @@ Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_X = 11
 Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_Y = -12
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
-Global Const $JAMES_MOVE_SPEED = 40
+Global Const $JAMES_MOVE_SPEED = $SPEED_WALK
 ; Conversion "ancre eleve" -> pieds de James, a poser sur toute position de
 ; grille que James doit rejoindre : c'est ce qui permet de faire marcher James
 ; sur le squelette de trajet des eleves (StudentWalk_EmitWaypointsFromGrid), ecrit
@@ -168,7 +188,7 @@ Global $g_bJamesVesteVentOn = False
 ; animation ne doivent pas gagner la veste au vent au passage.
 Global $g_bJamesVesteVentForced = False
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
-Global Const $STUDENT_MOVE_SPEED = 40
+Global Const $STUDENT_MOVE_SPEED = $SPEED_WALK
 Global Const $JAMES_ANIM_SPARK = 0
 Global Const $JAMES_ANIM_BAD = 1
 Global Const $JAMES_ANIM_SIT_BED = 2
@@ -5728,6 +5748,33 @@ Func Engine_UpdateFpsWatchdog()
     EndIf
 
     $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = ($g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] >= $FPS_WATCHDOG_TRIGGER_MS)
+EndFunc
+
+; Convertit une vitesse de l'echelle unique (px monde / seconde) vers l'unite
+; interne des acteurs d'axe (unites k / milliseconde), issue #992. Appelee a la
+; declaration des constantes $X_SPEED_K, donc une fois au demarrage : les
+; modules ne reglent que des px/s, jamais un k.
+Func Speed_ToAxisK($fPxPerSec)
+    Return $fPxPerSec / ($AXIS_PX_PER_K * 1000)
+EndFunc
+
+; Delta de la frame en secondes, borne pour les DEPLACEMENTS (issue #992).
+; Chaque marcheur portait sa copie de ce clamp ; il vit ici desormais.
+; Borne basse : une frame mesuree a 0 ms (timer trop fin) ferait un pas nul et
+; figerait l'acteur. Borne haute : apres un gel (chargement, fenetre bougee),
+; un delta de plusieurs centaines de ms teleporterait l'acteur au bout de son
+; trajet, en traversant les murs et les tables au passage.
+; Reserve au deplacement : les files d'effets qui vieillissent une duree de vie
+; (particules, icones de perte, lissage du HUD) veulent le delta REEL et gardent
+; leur propre lecture -- les borner ferait deriver leurs durees en cas de gel.
+Func Engine_GetMoveDeltaSeconds()
+    Local $fDeltaSeconds = $g_tEngine[$ENGINE_DELTA_MS] / 1000
+    If $fDeltaSeconds <= 0 Then
+        Return 0.016
+    ElseIf $fDeltaSeconds > 0.05 Then
+        Return 0.05
+    EndIf
+    Return $fDeltaSeconds
 EndFunc
 
 Func Engine_IsGameWindowActive()

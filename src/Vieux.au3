@@ -35,7 +35,7 @@ Global Const $VIEUX_AXIS_DY = -1
 Global Const $VIEUX_K_SPAWN = $STREET_ACTOR_K_SPAWN                      ; k de depart, hors champ haut-droite
 Global Const $VIEUX_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE   ; distance parcourue avant sortie
 Global Const $VIEUX_K_DESPAWN = $VIEUX_K_SPAWN - $VIEUX_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
-Global Const $VIEUX_SPEED_K = 0.007     ; vitesse le long de l'axe (unites k / ms), pas de vieux monsieur
+Global Const $VIEUX_SPEED_K = Speed_ToAxisK($SPEED_WALK_SLOW)  ; pas de vieux monsieur
 
 ; --- Cadence d'apparition (comme les autres acteurs de rue) ------------------
 Global Const $VIEUX_SPAWN_MIN_MS = 30000

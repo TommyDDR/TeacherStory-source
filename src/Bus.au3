@@ -37,7 +37,7 @@ Global Const $BUS_AXIS_DY = -1
 
 Global Const $BUS_K_SPAWN = 220     ; k de depart (hors champ, haut-droite)
 Global Const $BUS_K_DESPAWN = -140  ; k de fin (hors champ, bas-gauche)
-Global Const $BUS_SPEED_K = 0.04    ; vitesse le long de l'axe (unites k / ms)
+Global Const $BUS_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_SLOW)  ; vehicule lourd
 Global Const $BUS_WAIT_MS = 3000    ; attente a l'arret
 
 Global Const $BUS_TRIGGER_MIN_MS = 30000

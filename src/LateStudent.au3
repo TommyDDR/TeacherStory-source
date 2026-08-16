@@ -26,10 +26,10 @@ Global Const $LATE_STUDENT_ROLL_PERCENT = 25
 Global Const $LATE_STUDENT_MIN_TURNS = 1
 Global Const $LATE_STUDENT_MAX_TURNS = 5
 
-; Duree du fondu d'apparition de l'eleve a la porte, et vitesse de marche (en
-; unites de monde "ancre eleve" par milliseconde).
+; Duree du fondu d'apparition de l'eleve a la porte, et vitesse de marche : il
+; est en retard, il rejoint sa place a l'allure pressee partagee (issue #992).
 Global Const $LATE_STUDENT_FADEIN_MS = 150
-Global Const $LATE_STUDENT_WALK_SPEED = 0.06
+Global Const $LATE_STUDENT_WALK_SPEED = $SPEED_RUN
 ; Distance (monde) en deca de laquelle on considere la cible atteinte.
 Global Const $LATE_STUDENT_ARRIVE_EPS = 1.0
 
@@ -461,7 +461,7 @@ Func LateStudent_Update()
             Local $fDx = $g_fLateEntranceTargetX - $g_aStudents[$iStudent][$STUDENT_WORLD_X]
             Local $fDy = $g_fLateEntranceTargetY - $g_aStudents[$iStudent][$STUDENT_WORLD_Y]
             Local $fDist = Sqrt($fDx * $fDx + $fDy * $fDy)
-            Local $fStep = $LATE_STUDENT_WALK_SPEED * $g_tEngine[$ENGINE_DELTA_MS]
+            Local $fStep = $LATE_STUDENT_WALK_SPEED * Engine_GetMoveDeltaSeconds()
             If $fDist <= $LATE_STUDENT_ARRIVE_EPS Or $fDist <= $fStep Then
                 $g_aStudents[$iStudent][$STUDENT_WORLD_X] = $g_fLateEntranceTargetX
                 $g_aStudents[$iStudent][$STUDENT_WORLD_Y] = $g_fLateEntranceTargetY
