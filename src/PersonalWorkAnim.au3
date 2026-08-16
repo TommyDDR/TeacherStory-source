@@ -27,24 +27,12 @@
 ;--- Cinematique de James ---------------------------------------------------
 
 Func PersonalWork_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aPersonalWorkSkillIds) - 1
-        If Int($g_aPersonalWorkSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aPersonalWorkSkillIds, $iSkillId)
 EndFunc
 
-; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
-; encadrants (application de l'effet, attente des animations, retour au tableau)
-; sont les memes que la cinematique generique. Le MOVE_NODE de l'aller est
-; bloquant, comme tout step de deplacement : rien ne se joue en parallele.
+; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Ce skill n'a
+; aucun geste a montrer : sa mise en scene est le gabarit nu, decrit dans
+; SkillAnimKit.au3.
 Func PersonalWork_BuildCutscene($bFlipX)
-    Local $aSteps[6][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
-            [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
+    Return SkillAnim_BuildPlainCutscene($bFlipX)
 EndFunc

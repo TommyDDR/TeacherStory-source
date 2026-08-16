@@ -153,217 +153,20 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     EndIf
 
     ; Mise en scene dediee au skill (epic « animations des attaques de James ») :
-    ; un skill qui a la sienne construit ses propres steps ; ajouter un Case ici
-    ; par attaque mise en scene.
-    ; « Enseigner » et « Pointe de sagesse » partagent la meme (US #785, #798).
-    If TeachAttack_IsSkill($iSkillId) Then
-        Return TeachAttack_BuildCutscene($bFlipX)
+    ; le module proprietaire de cet id construit ses propres steps. La table id ->
+    ; proprietaire est alimentee par SkillAnim_RegisterAll() depuis les tableaux
+    ; $g_aXSkillIds ; ajouter une mise en scene, c'est y ajouter une ligne.
+    Local $sOwner = SkillAnim_FindOwner($iSkillId)
+    If $sOwner <> "" Then
+        Return Call($sOwner & "_BuildCutscene", $bFlipX)
     EndIf
-    ; « Concentration » couvre quatre ids : le test passe par son module (US #796).
-    If Concentration_IsSkill($iSkillId) Then
-        Return Concentration_BuildCutscene($bFlipX)
-    EndIf
-    ; « Hurler le cours », ses trois niveaux (US #800), et « Inculquer » (US #852),
-    ; qui vise la meme chose -- une colonne -- et joue donc la meme mise en scene.
-    If ShoutAttack_IsSkill($iSkillId) Then
-        Return ShoutAttack_BuildCutscene($bFlipX)
-    EndIf
-    ; « Rappel a l'ordre », ses trois niveaux (US #802).
-    If OrderRecall_IsSkill($iSkillId) Then
-        Return OrderRecall_BuildCutscene($bFlipX)
-    EndIf
-    ; « Interroger », ses trois niveaux (US #804).
-    If QuestionAttack_IsSkill($iSkillId) Then
-        Return QuestionAttack_BuildCutscene($bFlipX)
-    EndIf
-    ; « Punition generale », son id unique (US #806). Il vise toute la classe : sans
-    ; eleve cible, $bFlipX vaut 0 et James reste face aux tables.
-    If GeneralPunishment_IsSkill($iSkillId) Then
-        Return GeneralPunishment_BuildCutscene($bFlipX)
-    EndIf
-    ; « Coup de pouce », son id unique (US #840).
-    If HelpingHand_IsSkill($iSkillId) Then
-        Return HelpingHand_BuildCutscene($bFlipX)
-    EndIf
-    ; « Debout là-dedans ! », son id unique (US #842). La plus courte de l'epic :
-    ; James avance au node ATTACK et ne joue aucun geste d'attaque.
-    If WakeUp_IsSkill($iSkillId) Then
-        Return WakeUp_BuildCutscene($bFlipX)
-    EndIf
-    ; « Grand nettoyage », son id unique (US #850). Il vise une COLONNE : $bFlipX
-    ; est calcule sur l'ancre de la colonne, le 1er rang.
-    If BigCleanup_IsSkill($iSkillId) Then
-        Return BigCleanup_BuildCutscene($bFlipX)
-    EndIf
-    ; « La bosse des maths », son id unique (US #854).
-    If MathWhiz_IsSkill($iSkillId) Then
-        Return MathWhiz_BuildCutscene($bFlipX)
-    EndIf
-    ; « Reflechis un peu ! », son id unique (US #862). James ne joue aucun geste
-    ; d'attaque : il avance, se tourne, et tout se passe du cote de l'eleve.
-    If Think_IsSkill($iSkillId) Then
-        Return Think_BuildCutscene($bFlipX)
-    EndIf
-    ; « Transfert vital », son id unique (US #864). Deux volees croisees entre
-    ; James et l'eleve, dans les deux sens.
-    If VitalTransfer_IsSkill($iSkillId) Then
-        Return VitalTransfer_BuildCutscene($bFlipX)
-    EndIf
-    ; « Bombe académique », son id unique (US #868). Comme « Debout là-dedans ! »,
-    ; aucun geste d'attaque : James amorce la bombe et tient sa place le temps que
-    ; l'etat « Bombe 3 » se lise.
-    If AcademicBomb_IsSkill($iSkillId) Then
-        Return AcademicBomb_BuildCutscene($bFlipX)
-    EndIf
-    ; « Contre attaque », son id unique (US #870). Memes steps que « Debout
-    ; là-dedans ! » : aucun geste d'attaque, la riposte ne se lit que dans les
-    ; icones de perte de points de vie de l'eleve.
-    If CounterAttack_IsSkill($iSkillId) Then
-        Return CounterAttack_BuildCutscene($bFlipX)
-    EndIf
-    ; « Documentaire », son id unique (US #876). Il vise 'all_students' : sans eleve
-    ; cible $bFlipX vaut 0, et James pilote ses regards lui-meme, pose par pose. Le
-    ; fondu au noir couvre la projection des diapositives, qui n'est pas montree.
-    If Documentary_IsSkill($iSkillId) Then
-        Return Documentary_BuildCutscene($bFlipX)
-    EndIf
-    ; « Exercice », son id unique (US #878). Il vise 'all_students' : sans eleve
-    ; cible $bFlipX vaut 0 et James reste face aux tables. La classe sursaute
-    ; pendant sa replique, puis se met a ecrire -- pour deux tours, l'ecriture etant
-    ; portee par l'etat et non par la mise en scene.
-    If Exercise_IsSkill($iSkillId) Then
-        Return Exercise_BuildCutscene($bFlipX)
-    EndIf
-    ; « Explication apaisante », son id unique (US #883). Tout part sur la meme
-    ; frame et en asynchrone -- rafale de repliques, bla-bla laisse en boucle et
-    ; anneau psy --, puis l'eleve reagit un battement plus tard.
-    If Soothing_IsSkill($iSkillId) Then
-        Return Soothing_BuildCutscene($bFlipX)
-    EndIf
-    ; « Grand menage », son id unique (US #885). Meme souffle que « Grand
-    ; nettoyage » mais sur une RANGEE, et l'averse y est jaune et flashee.
-    If SpringCleaning_IsSkill($iSkillId) Then
-        Return SpringCleaning_BuildCutscene($bFlipX)
-    EndIf
-    ; « Hypnotisme », son id unique (US #891). James tient une pose de tir figee et
-    ; la SEULE veste au vent hors charge de tout le jeu ; l'eleve decroche deux
-    ; battements plus tard, sans que la cinematique l'attende.
-    If Hypnosis_IsSkill($iSkillId) Then
-        Return Hypnosis_BuildCutscene($bFlipX)
-    EndIf
-    ; « Question vicieuse », son id unique (US #893). La seule mise en scene de
-    ; l'epic ou l'ELEVE a la parole : ses deux repliques sont des bulles
-    ; StudentSay, attendues par un $TCS_WAIT_CALL comme celles de James.
-    If TrickQuestion_IsSkill($iSkillId) Then
-        Return TrickQuestion_BuildCutscene($bFlipX)
-    EndIf
-    ; « Choisir un chouchou » (US #904). Comme « Debout là-dedans ! », James
-    ; avance et ne joue aucun geste : toute la mise en scene est du cote de
-    ; l'eleve designe.
+
+    ; « Choisir un chouchou » (US #904) : le seul module qui ne reconnait pas
+    ; son skill a un id mais a sa cle logique ('select_favorite'), d'ou ce test
+    ; hors table. James avance et ne joue aucun geste : toute la mise en scene
+    ; est du cote de l'eleve designe.
     If PetSelect_IsSkill($iSkillId) Then
         Return PetSelect_BuildCutscene($bFlipX)
-    EndIf
-    ; « Sacrifice » (US #908). Deux charges enchainees, la seconde James decolle du
-    ; sol, puis il se vide sur l'eleve : aucune reaction du cote de la cible, rien
-    ; qu'un offset de rendu sur James.
-    If Sacrifice_IsSkill($iSkillId) Then
-        Return Sacrifice_BuildCutscene($bFlipX)
-    EndIf
-    ; « Au tableau ! » (US #912). L'eleve quitte sa place et vient au tableau
-    ; pendant que James rejoint le node d'attente : la seule mise en scene ou la
-    ; cible se deplace a l'aller comme au retour.
-    If ToTheBoard_IsSkill($iSkillId) Then
-        Return ToTheBoard_BuildCutscene($bFlipX)
-    EndIf
-    ; « Travail personnel », son id unique (US #914). Memes steps que « Debout
-    ; là-dedans ! » et « Contre attaque » : James avance, se tourne, et aucun geste
-    ; n'est joue -- le skill ne se lit que dans l'etat pose sur l'eleve.
-    If PersonalWork_IsSkill($iSkillId) Then
-        Return PersonalWork_BuildCutscene($bFlipX)
-    EndIf
-    ; « Un peu de sérieux ! » (US #916) et « Pichenette éducative » (US #918).
-    ; La seule mise en scene ou JAMES descend dans la classe : il quitte la ligne
-    ; de circulation, prend l'allee libre la plus proche de l'eleve et vient au
-    ; niveau de sa rangee. Meme sequence pour les deux skills, seule la teinte de
-    ; l'entaille change (rouge / orange, cf. Serious_GetFxColor).
-    If Serious_IsSkill($iSkillId) Then
-        Return Serious_BuildCutscene($bFlipX)
-    EndIf
-    ; « Coup de coude », son id unique (US #922), la premiere action de CHOUCHOU
-    ; mise en scene. Comme « Debout là-dedans ! », James avance et ne joue aucun
-    ; geste : tout tient dans l'entaille jaune posee sur l'eleve a son arrivee.
-    If ElbowNudge_IsSkill($iSkillId) Then
-        Return ElbowNudge_BuildCutscene($bFlipX)
-    EndIf
-    ; « Volonté de fer », son id unique (US #924), deuxieme action de CHOUCHOU mise
-    ; en scene et premier skill de l'epic a viser JAMES (target_type 'self') : sans
-    ; cible eleve $bFlipX vaut 0 et il reste face aux tables. Aucun geste, aucun Fx
-    ; -- le soin ne se lit que dans le « +1 » et le son que l'effet joue lui-meme --,
-    ; puis il tient sa place le temps que ce « +1 » soit lu.
-    If IronWill_IsSkill($iSkillId) Then
-        Return IronWill_BuildCutscene($bFlipX)
-    EndIf
-    ; « Méditation », son id unique (US #928), troisieme action de CHOUCHOU mise en
-    ; scene. Memes steps que « Volonté de fer », mais a cible unique : $bFlipX est
-    ; calcule et James se tourne vers l'eleve. Aucun geste, aucun Fx -- la meditation
-    ; ne se lit que dans l'ennui pose sur l'eleve et dans le « +2 » que le soin joue
-    ; lui-meme --, puis il tient sa place le temps que ce « +2 » soit lu.
-    If Meditation_IsSkill($iSkillId) Then
-        Return Meditation_BuildCutscene($bFlipX)
-    EndIf
-    ; « Explications », son id unique (US #930), quatrieme action de CHOUCHOU mise
-    ; en scene et la seule ou le chouchou AGIT : James se contente de designer
-    ; l'eleve vise (Fx_Surprise), c'est le chouchou qui leve la main et explique,
-    ; et c'est son explication qui porte l'entaille blanche sur la cible. Le coup
-    ; part $EXPLANATIONS_TALK_MS apres le debut de la tirade, sans en attendre la
-    ; fin : les derniers « bla » montent par-dessus.
-    If Explanations_IsSkill($iSkillId) Then
-        Return Explanations_BuildCutscene($bFlipX)
-    EndIf
-    ; « Valium », son id unique (US #938), cinquieme action de CHOUCHOU mise en
-    ; scene. Memes steps que « Méditation », cible unique comprise : $bFlipX est
-    ; calcule et James se tourne vers l'eleve. Aucun geste, aucun Fx -- le valium
-    ; ne se lit que dans le visage de l'eleve, qui bascule d'un coup en yeux
-    ; vitreux et bouche ouverte --, puis il tient sa place le temps qu'il soit lu.
-    If Valium_IsSkill($iSkillId) Then
-        Return Valium_BuildCutscene($bFlipX)
-    EndIf
-    ; « Fusil hypodermique », son id unique (US #940), sixieme action de CHOUCHOU
-    ; mise en scene, et la premiere ou James SORT UN OBJET : il fouille sa poche
-    ; ($JAMES_ANIM_POCKET), se redresse, puis braque le fusil ($JAMES_ANIM_FUSIL,
-    ; une pose figee). La classe entiere sursaute en desordre, tete etonnee, et il
-    ; tire DEUX fois sur sa cible -- glow au canon, coup de feu, flash, impact, et
-    ; un recul cumulatif de l'eleve, resorbe avant qu'il ne reparte.
-    If HypoGun_IsSkill($iSkillId) Then
-        Return HypoGun_BuildCutscene($bFlipX)
-    EndIf
-    ; « Sonnerie », son id unique (US #942), septieme action de CHOUCHOU mise en
-    ; scene et la premiere de l'epic ou les eleves BATTUS reagissent. James leve le
-    ; doigt ($JAMES_ANIM_FINGER, fige sur sa derniere frame) en lancant [T_WakeUp]
-    ; et un souffle, puis la sonnerie retentit : voile de flash, trois coups
-    ; d'alarme enchaines bout a bout, et toute la classe qui sursaute en desordre.
-    ; Cible multiple ('all_students') : $bFlipX vaut 0, il reste face aux tables.
-    If Sonnerie_IsSkill($iSkillId) Then
-        Return Sonnerie_BuildCutscene($bFlipX)
-    EndIf
-    ; « Anecdote captivante », son id unique (US #968). La seule mise en scene ou
-    ; James CHANGE DE PLACE sous le noir : il lance son anecdote au node ATTACK, la
-    ; salle s'eteint, et le fondu retour le revele au videoprojecteur, a l'autre
-    ; bout de la classe, en train de la conclure. Le noir ne cache rien -- il
-    ; raconte le temps qui a passe.
-    If OldStory_IsSkill($iSkillId) Then
-        Return OldStory_BuildCutscene($bFlipX)
-    EndIf
-    ; Onze actions de CHOUCHOU d'un coup (US #954) : Alzheimer (54), Gourdin (55),
-    ; Gros cerveau (57), Electrochoc (58), Antiseche (60), Synergie (61),
-    ; Chatouilles (62), Réconfort (64), Transfert (66), Même pas drôle (67) et
-    ; Chut ! (68). Rien ne les distingue a la mise en scene -- James avance, se
-    ; tourne, l'effet tombe, il repart, sans le moindre geste --, elles partagent
-    ; donc un seul module au lieu de onze fichiers identiques. Ce test vient en
-    ; DERNIER : un skill qui gagnerait plus tard sa propre mise en scene sort de
-    ; $g_aPlainCastSkillIds et prend son If plus haut, sans toucher aux autres.
-    If PlainCast_IsSkill($iSkillId) Then
-        Return PlainCast_BuildCutscene($bFlipX)
     EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
@@ -461,46 +264,10 @@ Func SkillCast_ArePostAnimationsDone()
     ; glisse et de la rassise de l'eleve avant de repartir au tableau (le HUD
     ; reste verrouille pendant toute la sequence).
     If MoveTableAnim_IsActive() Then Return False
-    ; Attaque « Enseigner » (US #785) : James tient sa pose doigt pointe tant que
-    ; les eleves de la table n'ont pas tous joue leur reaction.
-    If TeachAttack_IsReactionActive() Then Return False
-    ; « Concentration » (US #796) : meme regle, James tient sa pose tant que les
-    ; eleves cibles n'ont pas fini leur sequence.
-    If Concentration_IsActive() Then Return False
-    ; « Rappel a l'ordre » (US #802) : les craies en vol et le hop des eleves
-    ; touches.
-    If OrderRecall_IsActive() Then Return False
-    ; « Interroger » (US #804) : le hop et la reponse de l'eleve interpelle.
-    If QuestionAttack_IsActive() Then Return False
-    ; « Punition generale » (US #806) : la vague de hops, puis la classe qui ecrit.
-    If GeneralPunishment_IsActive() Then Return False
-    ; « Coup de pouce » (US #840) : le hop et la tete surprise de l'eleve pousse.
-    If HelpingHand_IsActive() Then Return False
-    ; « Grand nettoyage » (US #850) : l'averse qui balaye la colonne, eleve par
-    ; eleve.
-    If BigCleanup_IsActive() Then Return False
-    ; « Reflechis un peu ! » (US #862) : le hop, puis l'eleve qui ecrit.
-    If Think_IsActive() Then Return False
-    ; « Exercice » (US #878) : la vague de hops seulement. L'ecriture qui suit dure
-    ; deux tours, elle n'est pas attendue -- James la laisse tourner et repart.
-    If Exercise_IsActive() Then Return False
-    ; « Explication apaisante » (US #883) : le hop de l'eleve, puis sa tete
-    ; surprise -- tenue le temps des etincelles.
-    If Soothing_IsActive() Then Return False
-    ; « Grand menage » (US #885) : l'averse qui balaye la rangee, eleve par eleve.
-    If SpringCleaning_IsActive() Then Return False
-    ; « Hypnotisme » (US #891) : le hop de l'eleve, puis sa tete etonnee -- tenue le
-    ; temps des bulles.
-    If Hypnosis_IsActive() Then Return False
-    ; « Question vicieuse » (US #893) : le hop, le tremblement, puis la tete de
-    ; l'illumination -- tenue le temps des points et de la fumee.
-    If TrickQuestion_IsActive() Then Return False
-    ; « Choisir un chouchou » (US #904) : le hop, la charge, puis le temps de
-    ; lecture avant l'overlay de deblocage.
-    If PetSelect_IsActive() Then Return False
-    ; « Un peu de sérieux ! » (US #916) : les entailles de la table, une par
-    ; eleve, puis les tetes etonnees -- tenues le temps de la phase HOLD.
-    If Serious_IsActive() Then Return False
+    ; Mises en scene de skill (epic ouvert par l'US #785) : James tient sa pose
+    ; tant qu'un module a un eleve en l'air, une tete figee ou une file en cours.
+    ; Le registre les tient tous ($SKILLMOD_BUSY, cf. SkillAnimKit.au3).
+    If Not SkillAnim_AreAllIdle() Then Return False
     Return True
 EndFunc
 
@@ -511,73 +278,12 @@ Func SkillCast_OnEnd()
 EndFunc
 
 Func SkillCast_Reset()
-    ; Cinematique soldee en cours de route : la reaction des eleves ne doit pas
-    ; leur laisser d'expression figee (US #785).
-    TeachAttack_ResetReaction()
-    Concentration_Reset()
-    ; « Hurler le cours » (US #800) : James ne doit pas rester decolle du sol ou
-    ; decale de son recul de tir.
-    ShoutAttack_Reset()
-    ; « Rappel a l'ordre » (US #802) : meme regle pour le recul du tir, et les
-    ; eleves ne doivent pas rester en l'air.
-    OrderRecall_ResetTeacher()
-    OrderRecall_Reset()
-    ; « Interroger » (US #804) : l'eleve ne doit pas rester en l'air ni garder la
-    ; bouche figee en pleine parole.
-    QuestionAttack_Reset()
-    ; « Explications » (US #930) : meme regle pour la tirade du chouchou, qui lui
-    ; laisserait en plus la main en l'air.
-    Explanations_Reset()
-    ; « Fusil hypodermique » (US #940) : c'est ICI que la classe recupere ses
-    ; visages -- l'US les veut tenus jusqu'a la fin de la sequence, pas jusqu'a la
-    ; retombee du hop. La cible retrouve au passage sa place, si le recul n'a pas
-    ; eu le temps d'etre resorbe.
-    HypoGun_Reset()
-    ; « Sonnerie » (US #942) : la classe ne doit pas rester en l'air, et surtout la
-    ; sonnerie ne doit pas continuer a retentir sans la mise en scene qui l'a armee.
-    Sonnerie_Reset()
-    ; « Punition generale » (US #806) : la classe ne doit pas rester figee en pose
-    ; d'ecriture.
-    GeneralPunishment_Reset()
-    ; « Coup de pouce » (US #840) : James ne doit pas rester avec le glow de la
-    ; charge, et l'eleve ne doit pas rester en l'air ni garder sa tete surprise.
-    HelpingHand_ResetTeacher()
-    HelpingHand_Reset()
-    ; « Grand nettoyage » (US #850) : la file d'averses vise la colonne de cette
-    ; mise en scene, elle ne doit pas continuer a tomber sans elle.
-    BigCleanup_Reset()
-    ; « Reflechis un peu ! » (US #862) : l'eleve ne doit rester ni en l'air, ni
-    ; avec sa tete surprise, ni fige en pose d'ecriture.
-    Think_Reset()
-    ; « Exercice » (US #878) : les eleves ne doivent pas rester en l'air. Seule la
-    ; vague de hops est soldee -- la pose d'ecriture suit l'etat, pas la mise en
-    ; scene, et doit survivre a la fin de la cinematique.
-    Exercise_Reset()
-    ; « Explication apaisante » (US #883) : l'eleve ne doit rester ni en l'air, ni
-    ; avec sa tete surprise.
-    Soothing_Reset()
-    ; « Grand menage » (US #885) : la file d'averses vise la rangee de cette mise
-    ; en scene, elle ne doit pas continuer a tomber sans elle.
-    SpringCleaning_Reset()
-    ; « Hypnotisme » (US #891) : l'eleve ne doit rester ni en l'air ni avec sa tete
-    ; etonnee, et James ne doit pas repartir au tableau la veste au vent.
-    Hypnosis_Reset()
-    ; « Question vicieuse » (US #893) : l'eleve ne doit rester ni decale, ni avec
-    ; sa tete de l'illumination.
-    TrickQuestion_Reset()
-    ; « Choisir un chouchou » (US #904) : l'eleve ne doit rester ni en l'air ni
-    ; avec son sourire fige. Soldee ainsi, la sequence n'ouvre PAS l'overlay de
-    ; deblocage -- il n'a de sens qu'au bout de la mise en scene complete.
-    PetSelect_Reset()
-    ; « Sacrifice » (US #908) : James ne doit pas rester decolle du sol.
-    Sacrifice_Reset()
-    ; « Au tableau ! » (US #912) : l'eleve ne doit pas rester avec sa bouche de
-    ; bredouillement. Son marcheur, lui, poursuit sa route (StudentWalk_FinishAll
-    ; le rassoit au changement de scene / a la sauvegarde).
-    ToTheBoard_Reset()
-    ; « Un peu de sérieux ! » (US #916) : la table ne doit pas rester avec sa
-    ; bouche O et ses yeux etonnes.
-    Serious_Reset()
+    ; Cinematique soldee en cours de route : aucune mise en scene ne doit laisser
+    ; d'eleve en l'air, de tete figee, de file d'effets en train de tomber ni de
+    ; son en train de sonner, et James doit se retrouver d'aplomb au sol. Le
+    ; registre porte les resets de tous les modules ($SKILLMOD_RESET, et
+    ; $SKILLMOD_RESET_TEACHER pour ceux qui deplacent aussi James).
+    SkillAnim_ResetAll()
     $g_bSkillCastActive = False
     $g_iSkillCastSkillIndex = -1
     $g_iSkillCastSkillId = -1

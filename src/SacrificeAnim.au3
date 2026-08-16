@@ -151,10 +151,7 @@ Global $g_hSacrificeOffsetTimer = 0
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Sacrifice_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aSacrificeSkillIds) - 1
-        If Int($g_aSacrificeSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aSacrificeSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps

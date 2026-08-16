@@ -138,18 +138,13 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-; L'eleve interroge, la phase de sa reaction et son horloge.
-Global $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_IDLE
-Global $g_fTrickQuestionPhaseMs = 0
-Global $g_iTrickQuestionStudent = -1
+; L'eleve interroge, la phase de sa reaction et son horloge vivent dans le slot
+; $SKILLHOP_SLOT_TRICK_QUESTION de la table partagee (US #978, cf. SkillAnimKit.au3).
 
 ;--- Cinematique de James ---------------------------------------------------
 
 Func TrickQuestion_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aTrickQuestionSkillIds) - 1
-        If Int($g_aTrickQuestionSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aTrickQuestionSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -168,7 +163,7 @@ Func TrickQuestion_BuildCutscene($bFlipX)
     ; [T_Exclamation] porte le PRENOM de l'eleve vise. Sans cible resolvable (ce
     ; que SkillCast n'interdit pas), la replique tombe sur un nom vide plutot que
     ; de faire echouer la mise en scene.
-    Local $sNameLine = L10n_Get("T_Exclamation", __L10n_P("word", TrickQuestion_GetTargetName($g_iSkillCastArg1)))
+    Local $sNameLine = L10n_Get("T_Exclamation", __L10n_P("word", SkillAnim_GetTargetName($g_iSkillCastArg1)))
 
     Local $aSteps[19][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
@@ -188,20 +183,10 @@ Func TrickQuestion_BuildCutscene($bFlipX)
             [$TCS_WAIT_CALL, "StudentSay_IsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "TrickQuestion_OnShake", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "TrickQuestion_IsShakeDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "TrickQuestion_OnIllumination", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_CALL, "TrickQuestion_OnIllumination", 0, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
-EndFunc
-
-; Prenom de l'eleve vise, tel que l'attend le ::word:: de [T_Exclamation].
-Func TrickQuestion_GetTargetName($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return ""
-    Return Render_GetStudentFirstName($iStudent)
 EndFunc
 
 ; Les points d'entree des steps CALL. Un step CALL passe TOUJOURS quatre
@@ -215,41 +200,38 @@ EndFunc
 
 ; Il seche : etincelles de surprise, hop sur place, bouche ouverte et « ... ».
 Func TrickQuestion_OnReact($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    If $g_iTrickQuestionStudent < 0 Then Return
+    If SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION) < 0 Then Return
 
-    Gfx_PlayAtStudent($TCS_GFX_SURPRISE, $g_iTrickQuestionStudent)
-    Student_SetExpression($g_iTrickQuestionStudent, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1)
-    StudentSay_Show($g_iTrickQuestionStudent, L10n_Get("S_Silence"))
+    Gfx_PlayAtStudent($TCS_GFX_SURPRISE, SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION))
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION), $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1)
+    StudentSay_Show(SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION), L10n_Get("S_Silence"))
 
-    $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_HOP
-    $g_fTrickQuestionPhaseMs = 0
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_TRICK_QUESTION, $TRICK_QUESTION_PHASE_HOP)
 EndFunc
 
 ; Il cherche : le tremblement part une fois le « ... » retombe.
 Func TrickQuestion_OnShake($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    If $g_iTrickQuestionStudent < 0 Then Return
+    If SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION) < 0 Then Return
 
-    $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_SHAKE
-    $g_fTrickQuestionPhaseMs = 0
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_TRICK_QUESTION, $TRICK_QUESTION_PHASE_SHAKE)
 EndFunc
 
 ; Il trouve : replique, son, points et fumee ensemble, et le sourire avec.
 Func TrickQuestion_OnIllumination($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    If $g_iTrickQuestionStudent < 0 Then Return
+    If SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION) < 0 Then Return
 
-    Student_SetExpression($g_iTrickQuestionStudent, $STUDENT_MOUTH_SOURIRE, $STUDENT_EYES_ETONNE, -1)
-    StudentSay_Show($g_iTrickQuestionStudent, L10n_Get("S_Illumination"))
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION), $STUDENT_MOUTH_SOURIRE, $STUDENT_EYES_ETONNE, -1)
+    StudentSay_Show(SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION), L10n_Get("S_Illumination"))
     TrickQuestion_PlayIllumination()
 
-    $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_HOLD
-    $g_fTrickQuestionPhaseMs = 0
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_TRICK_QUESTION, $TRICK_QUESTION_PHASE_HOLD)
 EndFunc
 
 ; Vrai quand le tremblement est fini : predicat du $TCS_WAIT_CALL qui le rend
 ; synchrone. Vrai aussi quand il n'a jamais demarre (cible non resolvable), pour
 ; ne pas bloquer la cinematique sur une reaction qui ne viendra pas.
 Func TrickQuestion_IsShakeDone()
-    Return ($g_iTrickQuestionPhase <> $TRICK_QUESTION_PHASE_SHAKE)
+    Return (SkillAnim_HopGetPhase($SKILLHOP_SLOT_TRICK_QUESTION) <> $TRICK_QUESTION_PHASE_SHAKE)
 EndFunc
 
 ;--- Effets -----------------------------------------------------------------
@@ -258,10 +240,11 @@ EndFunc
 ; deux emetteurs attendent : aucun offset a regler.
 Func TrickQuestion_PlayIllumination()
     If Not Scene_IsSchool() Then Return
-    If $g_iTrickQuestionStudent < 0 Or $g_iTrickQuestionStudent >= UBound($g_aStudents) Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    Gfx_PlayAtStudent($TCS_GFX_DOTS_EXPLOSION, $g_iTrickQuestionStudent, 0, 0, 0, $TRICK_QUESTION_DOTS_COLOR)
-    Gfx_PlayAtStudent($TCS_GFX_SMOKE_BOMB, $g_iTrickQuestionStudent, 0, 0, 0, $TRICK_QUESTION_SMOKE_COLOR)
+    Gfx_PlayAtStudent($TCS_GFX_DOTS_EXPLOSION, SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION), 0, 0, 0, $TRICK_QUESTION_DOTS_COLOR)
+    Gfx_PlayAtStudent($TCS_GFX_SMOKE_BOMB, SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION), 0, 0, 0, $TRICK_QUESTION_SMOKE_COLOR)
     Sound_PlaySfx($TRICK_QUESTION_ILLUMINATION_SFX)
 EndFunc
 
@@ -271,7 +254,7 @@ EndFunc
 ; SkillCast_ArePostAnimationsDone, James ne repart donc pas au tableau avant que
 ; l'eleve n'ait retrouve sa tete.
 Func TrickQuestion_IsActive()
-    Return ($g_iTrickQuestionPhase <> $TRICK_QUESTION_PHASE_IDLE)
+    Return SkillAnim_HopIsActive($SKILLHOP_SLOT_TRICK_QUESTION)
 EndFunc
 
 ; Arme la reaction. Cible unique : « Question vicieuse » est un target_type
@@ -281,47 +264,45 @@ Func TrickQuestion_StartReaction($iStudent)
     If Not Scene_IsSchool() Then Return
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    $g_iTrickQuestionStudent = Int($iStudent)
-    Student_SetExpression($g_iTrickQuestionStudent, $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, -1)
+    SkillAnim_HopSetStudent($SKILLHOP_SLOT_TRICK_QUESTION, $iStudent)
+    SkillAnim_HopSetCurve($SKILLHOP_SLOT_TRICK_QUESTION, $TRICK_QUESTION_PHASE_HOP, $TRICK_QUESTION_HOP_MS, $TRICK_QUESTION_HOP_PX)
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_TRICK_QUESTION), $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, -1)
 
     ; La tete est posee tout de suite, le mouvement ne vient qu'au step suivant :
     ; l'attente n'a pas d'horloge propre, elle tient jusqu'a ce que la cinematique
     ; l'avance -- avec le filet ci-dessous si elle ne le fait jamais.
-    $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_WAIT
-    $g_fTrickQuestionPhaseMs = 0
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_TRICK_QUESTION, $TRICK_QUESTION_PHASE_WAIT)
 EndFunc
 
 Func TrickQuestion_Update()
-    If $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_TRICK_QUESTION) Then Return
     If Not Scene_IsSchool() Then
         TrickQuestion_Reset()
         Return
     EndIf
 
-    $g_fTrickQuestionPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_TRICK_QUESTION, $g_tEngine[$ENGINE_DELTA_MS])
 
-    Switch $g_iTrickQuestionPhase
+    Switch SkillAnim_HopGetPhase($SKILLHOP_SLOT_TRICK_QUESTION)
         Case $TRICK_QUESTION_PHASE_HOP
-            If $g_fTrickQuestionPhaseMs < $TRICK_QUESTION_HOP_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_TRICK_QUESTION) < $TRICK_QUESTION_HOP_MS Then Return
             ; Retombe sur sa chaise : il garde sa tete le temps que la cinematique
             ; lance le tremblement.
-            $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_WAIT
-            $g_fTrickQuestionPhaseMs = 0
+            SkillAnim_HopSetPhase($SKILLHOP_SLOT_TRICK_QUESTION, $TRICK_QUESTION_PHASE_WAIT)
 
         Case $TRICK_QUESTION_PHASE_WAIT
             ; Filet d'une cinematique qui n'avancerait plus (elle a ete ecrasee
             ; entre deux steps) : l'eleve ne garde pas sa tete figee indefiniment.
-            If $g_fTrickQuestionPhaseMs < $SKILL_CAST_WAIT_TIMEOUT_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_TRICK_QUESTION) < $SKILL_CAST_WAIT_TIMEOUT_MS Then Return
             TrickQuestion_ResetStudent()
 
         Case $TRICK_QUESTION_PHASE_SHAKE
-            If $g_fTrickQuestionPhaseMs < $TRICK_QUESTION_SHAKE_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_TRICK_QUESTION) < $TRICK_QUESTION_SHAKE_MS Then Return
             ; Le tremblement retombe pile a sa place : le sinus est boucle.
-            $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_WAIT
-            $g_fTrickQuestionPhaseMs = 0
+            SkillAnim_HopSetPhase($SKILLHOP_SLOT_TRICK_QUESTION, $TRICK_QUESTION_PHASE_WAIT)
 
         Case $TRICK_QUESTION_PHASE_HOLD
-            If $g_fTrickQuestionPhaseMs < $TRICK_QUESTION_HOLD_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_TRICK_QUESTION) < $TRICK_QUESTION_HOLD_MS Then Return
             TrickQuestion_ResetStudent()
     EndSwitch
 EndFunc
@@ -332,13 +313,8 @@ Func TrickQuestion_Reset()
 EndFunc
 
 Func TrickQuestion_ResetStudent()
-    If $g_iTrickQuestionStudent >= 0 And $g_iTrickQuestionStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iTrickQuestionStudent)
-    EndIf
 
-    $g_iTrickQuestionStudent = -1
-    $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_IDLE
-    $g_fTrickQuestionPhaseMs = 0
+    SkillAnim_HopClear($SKILLHOP_SLOT_TRICK_QUESTION)
 EndFunc
 
 ; Nouveau cours : la reaction vise l'ancienne classe, on la jette sans jouer.
@@ -352,14 +328,10 @@ EndFunc
 ; alors dessinee en direct (hors cache de composite), le temps du mouvement
 ; seulement.
 Func TrickQuestion_IsMovingTable($iTableIndex)
-    If $g_iTrickQuestionPhase <> $TRICK_QUESTION_PHASE_HOP And _
-            $g_iTrickQuestionPhase <> $TRICK_QUESTION_PHASE_SHAKE Then Return False
-    If $iTableIndex < 0 Then Return False
-    If $g_iTrickQuestionStudent < 0 Or $g_iTrickQuestionStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$g_iTrickQuestionStudent][$STUDENT_SEATED] Then Return False
+    Local $iPhase = SkillAnim_HopGetPhase($SKILLHOP_SLOT_TRICK_QUESTION)
+    If $iPhase <> $TRICK_QUESTION_PHASE_HOP And $iPhase <> $TRICK_QUESTION_PHASE_SHAKE Then Return False
 
-    Return (Scene_FindTableIndex(Int($g_aStudents[$g_iTrickQuestionStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$g_iTrickQuestionStudent][$STUDENT_COL])) = $iTableIndex)
+    Return SkillAnim_HopIsStudentTable($SKILLHOP_SLOT_TRICK_QUESTION, $iTableIndex)
 EndFunc
 
 ; Decalage, en pixels ECRAN, a appliquer aux couches de l'eleve de cette table
@@ -370,19 +342,21 @@ EndFunc
 ; Retourne True des que la phase est active, meme quand le decalage vaut zero : le
 ; sinus du tremblement passe par zero a chaque demi-cycle, et rendre la table au
 ; cache a ces instants-la la ferait clignoter.
-Func TrickQuestion_GetTableMoveOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
-    $iDx = 0
-    $iDy = 0
+; Sorties par $g_iSkillAnimMoveDx/Dy et non par ByRef : ce hook est appele par
+; Call() depuis le registre, qui ne sait pas passer de reference (US #978).
+Func TrickQuestion_GetTableMoveOffset($iTableIndex)
+    $g_iSkillAnimMoveDx = 0
+    $g_iSkillAnimMoveDy = 0
     If Not TrickQuestion_IsMovingTable($iTableIndex) Then Return False
 
-    If $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_HOP Then
-        $iDy = SkillHop_OffsetY($g_fTrickQuestionPhaseMs / $TRICK_QUESTION_HOP_MS, _
+    If SkillAnim_HopGetPhase($SKILLHOP_SLOT_TRICK_QUESTION) = $TRICK_QUESTION_PHASE_HOP Then
+        $g_iSkillAnimMoveDy = SkillHop_OffsetY(SkillAnim_HopGetMs($SKILLHOP_SLOT_TRICK_QUESTION) / $TRICK_QUESTION_HOP_MS, _
                 $TRICK_QUESTION_HOP_PX, $WORLD_RENDER_SCALE)
         Return True
     EndIf
 
-    Local $fShakeProgress = SkillHop_Clamp01($g_fTrickQuestionPhaseMs / $TRICK_QUESTION_SHAKE_MS)
-    $iDx = Utils_Round($TRICK_QUESTION_SHAKE_PX * _
+    Local $fShakeProgress = SkillHop_Clamp01(SkillAnim_HopGetMs($SKILLHOP_SLOT_TRICK_QUESTION) / $TRICK_QUESTION_SHAKE_MS)
+    $g_iSkillAnimMoveDx = Utils_Round($TRICK_QUESTION_SHAKE_PX * _
             Sin(2 * $ANIM_PI * $TRICK_QUESTION_SHAKE_CYCLES * $fShakeProgress) * $WORLD_RENDER_SCALE)
     Return True
 EndFunc

@@ -927,6 +927,110 @@ Global $g_aPlainCastSkillIds[11] = [54, 55, 57, 58, 60, 61, 62, 64, 66, 67, 68]
 ; noir il est au videoprojecteur, et son orientation y est fixe.
 Global $g_aOldStorySkillIds[1] = [31]
 
+;--- Registre des modules d'animation de skill (US #978) ---------------------
+;
+; Les 34 modules *Anim.au3 etaient jusqu'ici cites nommement dans SIX listes
+; dispersees (construction de la cinematique, reset, occupation, changement de
+; cours, update par frame, decalage de table au rendu). Ajouter une animation
+; voulait dire six editions, et une seule oubliee passait inapercue.
+;
+; Le registre les tient toutes. Chaque module s'y declare une fois, avec les
+; hooks qu'il implemente, dans SkillAnim_RegisterAll() ; les six listes sont
+; devenues des boucles.
+;
+; LES HOOKS SONT DES NOMS DE FONCTION, appeles par Call(). Deux consequences :
+;   - Call() ne signale PAS un nom inexistant (retour "", @error = 0xDEAD) et
+;     Au3Check ne voit rien -- d'ou tests\test_skill_anim_registry.au3, qui
+;     verifie que chaque nom enregistre existe bien dans src\ ;
+;   - Call() ne passe PAS de ByRef, d'ou les globals de sortie
+;     $g_iSkillAnimMoveDx/Dy pour le hook de decalage de table.
+;
+; Une colonne vide signifie « ce module n'implemente pas ce hook ».
+Global Enum _
+        $SKILLMOD_PREFIX = 0, _
+        $SKILLMOD_RESET_TEACHER, _
+        $SKILLMOD_RESET, _
+        $SKILLMOD_BUSY, _
+        $SKILLMOD_NEWCOURSE, _
+        $SKILLMOD_UPDATE, _
+        $SKILLMOD_UPDATE_ALWAYS, _
+        $SKILLMOD_HOP_TEST, _
+        $SKILLMOD_HOP_OFFSET_Y, _
+        $SKILLMOD_MOVE_XY, _
+        $SKILLMOD_COLS
+Global $g_aSkillAnimModules[0][$SKILLMOD_COLS]
+
+; Sous-ensemble des modules qui deplacent une table, dans l'ordre du registre.
+; Il existe pour la PERF et pour elle seule : le dispatch de decalage est le seul
+; des six a etre parcouru pour CHAQUE table a CHAQUE frame, et parcourir les 34
+; lignes du registre pour en retenir 13 s'y paye. Rempli par
+; SkillAnim_RegisterModule, jamais edite a la main.
+Global Enum _
+        $SKILLMOVE_HOP_TEST = 0, _
+        $SKILLMOVE_HOP_OFFSET_Y, _
+        $SKILLMOVE_XY, _
+        $SKILLMOVE_COLS
+Global $g_aSkillAnimMovers[0][$SKILLMOVE_COLS]
+
+; Table plate « id de skill -> prefixe du module », remplie depuis les tableaux
+; $g_aXSkillIds ci-dessus. PAS une Map : une cle entiere et une cle chaine sont
+; distinctes en AutoIt, et un id circule tantot en Int() tantot en chaine dans ce
+; codebase. Moins de 70 entrees, parcourues une fois par lancement de skill.
+Global Enum _
+        $SKILLANIMID_ID = 0, _
+        $SKILLANIMID_PREFIX, _
+        $SKILLANIMID_COLS
+Global $g_aSkillAnimIds[0][$SKILLANIMID_COLS]
+
+; Liste d'ids vide, pour le seul module qui reconnait son skill autrement que par
+; un id (PetSelect, sur la cle logique 'select_favorite') : SkillAnim_RegisterModule
+; prend sa liste ByRef, il lui faut donc une variable a passer.
+Global $g_aSkillAnimNoIds[0]
+
+;--- Etat de reaction des eleves, mutualise (US #978) ------------------------
+;
+; Sept modules tenaient le MEME triplet d'etat -- phase courante, horloge de la
+; phase, eleve vise -- avec leurs propres globals, et recopiaient a l'identique
+; le test de table qui saute et le calcul de son decalage vertical.
+;
+; La table les tient tous. Les SLOTS SONT STATIQUES, en Global Enum, et non
+; distribues a l'execution : Au3Check attrape ainsi une faute de frappe sur un
+; slot, la ou un enregistrement par chaine resterait muet.
+;
+; Ce qui reste chez chaque module : ses PHASES (leurs noms et leur nombre lui
+; sont propres -- HOLD, TALK, WRITE, SHAKE...), ses constantes de reglage
+; ($X_HOP_PX/_HOP_MS/_HOLD_MS, qui portent du sens editorial) et son Update, qui
+; enchaine ses phases a lui. Seule convention imposee : la phase IDLE vaut 0.
+Global Enum _
+        $SKILLHOP_SLOT_SOOTHING = 0, _
+        $SKILLHOP_SLOT_HYPNOSIS, _
+        $SKILLHOP_SLOT_HELPING_HAND, _
+        $SKILLHOP_SLOT_THINK, _
+        $SKILLHOP_SLOT_QUESTION_ATTACK, _
+        $SKILLHOP_SLOT_PET_SELECT, _
+        $SKILLHOP_SLOT_TRICK_QUESTION, _
+        $SKILLHOP_SLOT_EXPLANATIONS, _
+        $SKILLHOP_SLOT_COUNT
+
+; Colonnes : l'etat courant, puis le reglage du saut pose au demarrage (quelle
+; valeur de phase est LE saut, sa duree, sa hauteur en pixels MONDE).
+Global Enum _
+        $SKILLHOP_PHASE = 0, _
+        $SKILLHOP_MS, _
+        $SKILLHOP_STUDENT, _
+        $SKILLHOP_HOP_PHASE, _
+        $SKILLHOP_HOP_MS, _
+        $SKILLHOP_HOP_PX, _
+        $SKILLHOP_COLS
+Global $g_aSkillHop[$SKILLHOP_SLOT_COUNT][$SKILLHOP_COLS]
+Global $g_bSkillHopInit = False
+
+; Sorties du hook de decalage de table : Call() ne sachant pas passer de ByRef,
+; les modules qui bougent une table sur DEUX axes ecrivent ici. Lues juste apres
+; un retour vrai de SkillAnim_GetTableMoveOffset, jamais conservees.
+Global $g_iSkillAnimMoveDx = 0
+Global $g_iSkillAnimMoveDy = 0
+
 ; REGLE GENERALE des mises en scene d'attaque (epic ouvert par l'US #785) : la
 ; perte de points de betise/ennui ne tombe jamais en meme temps que les effets
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
@@ -2310,6 +2414,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
+; Boite a outils commune des animations de skill (US #978) : juste avant le bloc
+; des *Anim.au3, qui sont ses seuls appelants.
+#include "SkillAnimKit.au3"
 ; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
 #include "TeachAttackAnim.au3"
 #include "ConcentrationAnim.au3"
@@ -5486,22 +5593,14 @@ Func Game_Update()
     ; secours (credit de l'objet paye + remise a zero) joue aussi si la scene
     ; change en pleine livraison. No-op tant qu'aucune livraison n'est en cours.
     Livreur_Update()
-    ; « Exercice » (US #878) : la vague de hops, et surtout le drapeau d'ecriture de
-    ; chaque eleve, cuit une fois par frame pour le rendu. Hors du bloc "ecole" pour
-    ; que le drapeau soit RABAISSE en quittant la classe : sans ca, un eleve reste
-    ; dessine en train d'ecrire sur les ecrans qui rejouent son sprite (bilan de
-    ; cours, cartes). No-op complet hors classe.
-    Exercise_Update()
-    ; « Fusil hypodermique » (US #940) : la vague de sursauts, qui pose au passage
-    ; le visage etonne de chaque eleve. Hors du bloc "ecole" pour la meme raison
-    ; qu'au-dessus : c'est ce qui permet a la vague de se solder toute seule si la
-    ; scene change en plein vol, au lieu de rester armee et de faire patienter la
-    ; cinematique jusqu'a son timeout. No-op complet hors sequence.
-    HypoGun_Update()
-    ; « Sonnerie » (US #942) : la vague de sursauts et la chaine des trois coups
-    ; d'alarme. Hors du bloc "ecole" pour la meme raison qu'au-dessus, et d'autant
-    ; plus ici que le son, lui, continuerait de sonner. No-op complet hors sequence.
-    Sonnerie_Update()
+    ; Mises en scene de skill mises a jour dans TOUTES les scenes (colonne
+    ; $SKILLMOD_UPDATE_ALWAYS du registre) : « Exercice », « Fusil hypodermique »
+    ; et « Sonnerie ». Hors du bloc « ecole » a dessein -- c'est ce qui rabaisse le
+    ; drapeau d'ecriture des eleves en quittant la classe, et ce qui permet a une
+    ; vague de se solder toute seule si la scene change en plein vol au lieu de
+    ; faire patienter la cinematique jusqu'a son timeout (le son de la sonnerie,
+    ; lui, continuerait de retentir).
+    SkillAnim_UpdateAlways()
 
     If Scene_IsSchool() Then
         ReplayText_Update()
@@ -5520,22 +5619,9 @@ Func Game_Update()
         StudentWalk_Update()
         ExclusionCutscene_Update()
         MoveTableAnim_Update()
-        TeachAttack_Update()
-        Concentration_Update()
-        OrderRecall_Update()
-        QuestionAttack_Update()
-        GeneralPunishment_Update()
-        HelpingHand_Update()
-        BigCleanup_Update()
-        Think_Update()
-        Soothing_Update()
-        SpringCleaning_Update()
-        Hypnosis_Update()
-        TrickQuestion_Update()
-        PetSelect_Update()
-        ToTheBoard_Update()
-        Serious_Update()
-        Explanations_Update()
+        ; Mises en scene de skill qui n'ont de sens qu'en classe (colonne
+        ; $SKILLMOD_UPDATE du registre).
+        SkillAnim_UpdateSchool()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         AssistVisual_Update()
         LateStudent_Update()

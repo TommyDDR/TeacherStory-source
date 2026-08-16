@@ -121,10 +121,7 @@ Global $g_fConcentrationWriteMs = 0
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Concentration_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aConcentrationSkillIds) - 1
-        If Int($g_aConcentrationSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aConcentrationSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -143,13 +140,9 @@ Func Concentration_BuildCutscene($bFlipX)
             [$TCS_CALL, "Concentration_OnHits", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "Concentration_AreHitsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Concentration_OnStudentsReact", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "Concentration_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_WAIT_CALL, "Concentration_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 

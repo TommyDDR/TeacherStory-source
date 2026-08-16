@@ -166,10 +166,7 @@ Global $g_aOrderRecallStudents[0]
 ;--- Cinematique de James ---------------------------------------------------
 
 Func OrderRecall_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aOrderRecallSkillIds) - 1
-        If Int($g_aOrderRecallSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aOrderRecallSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -186,7 +183,7 @@ Func OrderRecall_BuildCutscene($bFlipX)
     ; [T_Exclamation] porte le PRENOM de l'eleve vise. Sans cible resolvable
     ; (ce que SkillCast n'interdit pas), la replique tombe sur un nom vide plutot
     ; que de faire echouer la mise en scene.
-    Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", OrderRecall_GetTargetName($g_iSkillCastArg1)))
+    Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", SkillAnim_GetTargetName($g_iSkillCastArg1)))
 
     Local $aSteps[17][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
@@ -202,20 +199,10 @@ Func OrderRecall_BuildCutscene($bFlipX)
             [$TCS_WAIT, $ORDER_RECALL_SHOOT_HOLD_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "OrderRecall_OnRecenter", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $ORDER_RECALL_RETURN_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "OrderRecall_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_WAIT_CALL, "OrderRecall_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
-EndFunc
-
-; Prenom de l'eleve vise, tel que l'attend le ::word:: de [T_Exclamation].
-Func OrderRecall_GetTargetName($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return ""
-    Return Render_GetStudentFirstName($iStudent)
 EndFunc
 
 ; Les points d'entree des steps CALL. Un step CALL passe TOUJOURS quatre
@@ -414,15 +401,17 @@ EndFunc
 ; Decalage, en pixels ECRAN, a appliquer aux couches de l'eleve de cette table
 ; (0 quand elle ne saute pas). Demi-sinus sur les trois axes : l'eleve recule,
 ; monte, et revient EXACTEMENT a sa place a la fin de la courbe.
-Func OrderRecall_GetTableHopOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
-    $iDx = 0
-    $iDy = 0
+; Sorties par $g_iSkillAnimMoveDx/Dy et non par ByRef : ce hook est appele par
+; Call() depuis le registre, qui ne sait pas passer de reference (US #978).
+Func OrderRecall_GetTableHopOffset($iTableIndex)
+    $g_iSkillAnimMoveDx = 0
+    $g_iSkillAnimMoveDy = 0
     If Not OrderRecall_IsHoppingTable($iTableIndex) Then Return False
 
     Local $fProgress = $g_fOrderRecallPhaseMs / $ORDER_RECALL_HOP_MS
-    $iDx = SkillHop_OffsetAxis($fProgress, $ORDER_RECALL_HOP_BACK_X, $WORLD_RENDER_SCALE)
-    $iDy = SkillHop_OffsetAxis($fProgress, $ORDER_RECALL_HOP_BACK_Y - $ORDER_RECALL_HOP_RISE, $WORLD_RENDER_SCALE)
-    Return ($iDx <> 0 Or $iDy <> 0)
+    $g_iSkillAnimMoveDx = SkillHop_OffsetAxis($fProgress, $ORDER_RECALL_HOP_BACK_X, $WORLD_RENDER_SCALE)
+    $g_iSkillAnimMoveDy = SkillHop_OffsetAxis($fProgress, $ORDER_RECALL_HOP_BACK_Y - $ORDER_RECALL_HOP_RISE, $WORLD_RENDER_SCALE)
+    Return ($g_iSkillAnimMoveDx <> 0 Or $g_iSkillAnimMoveDy <> 0)
 EndFunc
 
 ;--- Offset de rendu de James -----------------------------------------------

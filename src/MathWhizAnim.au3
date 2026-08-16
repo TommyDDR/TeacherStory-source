@@ -78,10 +78,7 @@ Global Const $MATH_WHIZ_HIT_SFX = "assets/sounds/sfx/107__SFX_bigHit01.wav"
 ;--- Cinematique de James ---------------------------------------------------
 
 Func MathWhiz_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aMathWhizSkillIds) - 1
-        If Int($g_aMathWhizSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aMathWhizSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -103,13 +100,9 @@ Func MathWhiz_BuildCutscene($bFlipX)
                     $MATH_WHIZ_CHARGE_FRAME_LAST, $MATH_WHIZ_FRAME_MS, _
                     $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeWaitMs, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "MathWhiz_OnHit", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_CALL, "MathWhiz_OnHit", 0, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 

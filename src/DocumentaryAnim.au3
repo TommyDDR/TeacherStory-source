@@ -52,10 +52,7 @@ Global Const $DOCUMENTARY_LOOK_LEFT = 1
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Documentary_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aDocumentarySkillIds) - 1
-        If Int($g_aDocumentarySkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aDocumentarySkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps

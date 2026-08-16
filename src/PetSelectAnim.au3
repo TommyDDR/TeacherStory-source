@@ -72,9 +72,9 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-Global $g_iPetSelectPhase = $PET_SELECT_PHASE_IDLE
-Global $g_fPetSelectPhaseMs = 0
-Global $g_iPetSelectStudent = -1
+; La phase de la reaction, son horloge et l'eleve designe vivent dans le slot
+; $SKILLHOP_SLOT_PET_SELECT de la table partagee (US #978, cf. SkillAnimKit.au3).
+
 ; Caractere debloque, mis de cote pour l'overlay ouvert en fin de sequence.
 Global $g_iPetSelectCharacterId = -1
 ; Le rire ne part qu'une fois, au milieu de la phase de charge.
@@ -110,13 +110,13 @@ EndFunc
 
 ; Step WAIT_CALL : la reaction de l'eleve est finie et l'overlay est ouvert.
 Func PetSelect_IsSequenceDone()
-    Return ($g_iPetSelectPhase = $PET_SELECT_PHASE_IDLE)
+    Return Not SkillAnim_HopIsActive($SKILLHOP_SLOT_PET_SELECT)
 EndFunc
 
 ;--- Reaction de l'eleve ----------------------------------------------------
 
 Func PetSelect_IsActive()
-    Return ($g_iPetSelectPhase <> $PET_SELECT_PHASE_IDLE)
+    Return SkillAnim_HopIsActive($SKILLHOP_SLOT_PET_SELECT)
 EndFunc
 
 ; Arme la mise en scene. Retourne False quand elle ne peut pas jouer (hors
@@ -128,45 +128,44 @@ Func PetSelect_Start($iStudent, $iCharacterId)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
     If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return False
 
-    $g_iPetSelectStudent = Int($iStudent)
+    SkillAnim_HopSetStudent($SKILLHOP_SLOT_PET_SELECT, $iStudent)
+    SkillAnim_HopSetCurve($SKILLHOP_SLOT_PET_SELECT, $PET_SELECT_PHASE_HOP, $PET_SELECT_HOP_MS, $PET_SELECT_HOP_PX)
     $g_iPetSelectCharacterId = Int($iCharacterId)
 
     ; La bouche AVANT le contour : le glow est cuit a partir du composite, il
     ; doit epouser la silhouette qui sera affichee. Les yeux et les bras sont
     ; laisses au jeu (-1).
-    Student_SetExpression($g_iPetSelectStudent, $STUDENT_MOUTH_OUVERTE, -1, -1)
-    Student_EnsurePetGlowBitmap($g_iPetSelectStudent)
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_PET_SELECT), $STUDENT_MOUTH_OUVERTE, -1, -1)
+    Student_EnsurePetGlowBitmap(SkillAnim_HopGetStudent($SKILLHOP_SLOT_PET_SELECT))
 
     Sound_PlaySfx($PET_SELECT_HOP_SFX)
     $g_bPetSelectStatePending = True
-    $g_iPetSelectPhase = $PET_SELECT_PHASE_HOP
-    $g_fPetSelectPhaseMs = 0
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_PET_SELECT, $PET_SELECT_PHASE_HOP)
     Return True
 EndFunc
 
 Func PetSelect_Update()
-    If $g_iPetSelectPhase = $PET_SELECT_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_PET_SELECT) Then Return
     If Not Scene_IsSchool() Then
         PetSelect_Reset()
         Return
     EndIf
 
-    $g_fPetSelectPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_PET_SELECT, $g_tEngine[$ENGINE_DELTA_MS])
 
-    Switch $g_iPetSelectPhase
+    Switch SkillAnim_HopGetPhase($SKILLHOP_SLOT_PET_SELECT)
         Case $PET_SELECT_PHASE_HOP
-            If $g_fPetSelectPhaseMs < $PET_SELECT_HOP_TO_FX_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_PET_SELECT) < $PET_SELECT_HOP_TO_FX_MS Then Return
             PetSelect_PlayCharge()
-            $g_iPetSelectPhase = $PET_SELECT_PHASE_FX
-            $g_fPetSelectPhaseMs = 0
+            SkillAnim_HopSetPhase($SKILLHOP_SLOT_PET_SELECT, $PET_SELECT_PHASE_FX)
 
         Case $PET_SELECT_PHASE_FX
             ; Le rire, un demi-battement apres le debut de la charge.
-            If Not $g_bPetSelectLaughPlayed And $g_fPetSelectPhaseMs >= $PET_SELECT_CHARGE_TO_LAUGH_MS Then
+            If Not $g_bPetSelectLaughPlayed And SkillAnim_HopGetMs($SKILLHOP_SLOT_PET_SELECT) >= $PET_SELECT_CHARGE_TO_LAUGH_MS Then
                 $g_bPetSelectLaughPlayed = True
                 Sound_PlaySfx($PET_SELECT_LAUGH_SFX)
             EndIf
-            If $g_fPetSelectPhaseMs < $PET_SELECT_FX_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_PET_SELECT) < $PET_SELECT_FX_MS Then Return
             PetSelect_Finish()
     EndSwitch
 EndFunc
@@ -174,16 +173,17 @@ EndFunc
 ; La charge aspiree vers l'eleve. Aucun offset : l'ancre d'un eleve est deja sa
 ; tete ($GFX_STUDENT_ANCHOR_OFFSET_X/_Y).
 Func PetSelect_PlayCharge()
-    If $g_iPetSelectStudent < 0 Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_PET_SELECT)
+    If $iStudent < 0 Then Return
     Sound_PlaySfx($PET_SELECT_CHARGE_SFX)
-    Gfx_PlayAtStudent($TCS_GFX_CHARGE, $g_iPetSelectStudent, 0, 0, 0, $PET_SELECT_FX_COLOR)
+    Gfx_PlayAtStudent($TCS_GFX_CHARGE, $iStudent, 0, 0, 0, $PET_SELECT_FX_COLOR)
 EndFunc
 
 ; Fin normale de la sequence : l'etat Chouchou est pose (son buff et son texte
 ; flottant partent donc ici, pas au clic) et l'overlay de deblocage prend la
 ; main, dans la meme frame.
 Func PetSelect_Finish()
-    Local $iStudent = $g_iPetSelectStudent
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_PET_SELECT)
     Local $iCharacterId = $g_iPetSelectCharacterId
     $g_bPetSelectStatePending = False
     PetSelect_Reset()
@@ -200,19 +200,20 @@ EndFunc
 ; rattrapee ici, sans son overlay. Le skill est consomme des le clic, perdre la
 ; designation en meme temps que la mise en scene serait un vol.
 Func PetSelect_Reset()
-    If $g_iPetSelectStudent >= 0 And $g_iPetSelectStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iPetSelectStudent)
-        If $g_bPetSelectStatePending Then
-            Skills_ApplyFavoriteState($g_iPetSelectStudent)
-        EndIf
+    ; L'eleve est releve AVANT SkillAnim_HopClear, qui l'oublie -- et l'etat en
+    ; attente est pose APRES, dans l'ordre d'origine : le retour a l'expression de
+    ; jeu d'abord, la pose de l'etat Chouchou ensuite.
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_PET_SELECT)
+    Local $bStatePending = $g_bPetSelectStatePending
+    SkillAnim_HopClear($SKILLHOP_SLOT_PET_SELECT)
+
+    If $bStatePending And $iStudent >= 0 And $iStudent < UBound($g_aStudents) Then
+        Skills_ApplyFavoriteState($iStudent)
     EndIf
 
-    $g_iPetSelectStudent = -1
     $g_iPetSelectCharacterId = -1
     $g_bPetSelectStatePending = False
     $g_bPetSelectLaughPlayed = False
-    $g_iPetSelectPhase = $PET_SELECT_PHASE_IDLE
-    $g_fPetSelectPhaseMs = 0
 EndFunc
 
 ; Nouveau cours : la mise en scene vise l'ancienne classe, on la jette sans
@@ -225,26 +226,15 @@ EndFunc
 
 ;--- Rendu ------------------------------------------------------------------
 
-; True tant que la table porte l'eleve en train de sauter : elle est alors
-; dessinee en direct (hors cache de composite), le temps du hop seulement.
+; Hooks de rendu du registre. La mecanique est celle du slot partage : la table
+; sort du cache de composite le temps du hop, et le decalage est le demi-sinus de
+; SkillHopCurve.au3.
 Func PetSelect_IsHoppingTable($iTableIndex)
-    If $g_iPetSelectPhase <> $PET_SELECT_PHASE_HOP Then Return False
-    If $iTableIndex < 0 Then Return False
-    If $g_iPetSelectStudent < 0 Or $g_iPetSelectStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$g_iPetSelectStudent][$STUDENT_SEATED] Then Return False
-
-    Return (Scene_FindTableIndex(Int($g_aStudents[$g_iPetSelectStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$g_iPetSelectStudent][$STUDENT_COL])) = $iTableIndex)
+    Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_PET_SELECT, $iTableIndex)
 EndFunc
 
-; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
-; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est cueilli sur place. Courbe et arrondi signe : SkillHopCurve.au3
-; (cf. issue #591).
 Func PetSelect_GetTableHopOffsetY($iTableIndex)
-    If Not PetSelect_IsHoppingTable($iTableIndex) Then Return 0
-
-    Return SkillHop_OffsetY($g_fPetSelectPhaseMs / $PET_SELECT_HOP_MS, $PET_SELECT_HOP_PX, $WORLD_RENDER_SCALE)
+    Return SkillAnim_HopGetTableOffsetY($SKILLHOP_SLOT_PET_SELECT, $iTableIndex)
 EndFunc
 
 ; Vrai quand le contour jaune doit etre dessine autour de cet eleve : il clignote
@@ -252,10 +242,10 @@ EndFunc
 ; et par eleve (Render_GetStudentGlowKind) : le test de phase sort tout de suite
 ; hors sequence, et un seul eleve est concerne.
 Func PetSelect_IsStudentGlowing($iIndex)
-    If $g_iPetSelectPhase <> $PET_SELECT_PHASE_FX Then Return False
-    If $iIndex < 0 Or $iIndex <> $g_iPetSelectStudent Then Return False
+    If SkillAnim_HopGetPhase($SKILLHOP_SLOT_PET_SELECT) <> $PET_SELECT_PHASE_FX Then Return False
+    If $iIndex < 0 Or $iIndex <> SkillAnim_HopGetStudent($SKILLHOP_SLOT_PET_SELECT) Then Return False
 
-    Local $iState = Int($g_fPetSelectPhaseMs / $PET_SELECT_GLOW_BLINK_MS)
+    Local $iState = Int(SkillAnim_HopGetMs($SKILLHOP_SLOT_PET_SELECT) / $PET_SELECT_GLOW_BLINK_MS)
     If $iState >= ($PET_SELECT_GLOW_BLINK_COUNT * 2) Then Return False
     Return (Mod($iState, 2) = 0)
 EndFunc

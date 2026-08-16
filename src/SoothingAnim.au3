@@ -105,18 +105,13 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-; L'eleve vise, la phase de sa reaction et son horloge.
-Global $g_iSoothingPhase = $SOOTHING_PHASE_IDLE
-Global $g_fSoothingPhaseMs = 0
-Global $g_iSoothingStudent = -1
+; L'eleve vise, la phase de sa reaction et son horloge vivent dans le slot
+; $SKILLHOP_SLOT_SOOTHING de la table partagee (US #978, cf. SkillAnimKit.au3).
 
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Soothing_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aSoothingSkillIds) - 1
-        If Int($g_aSoothingSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aSoothingSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -137,13 +132,9 @@ Func Soothing_BuildCutscene($bFlipX)
             [$TCS_CALL, "Soothing_OnPsy", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $SOOTHING_PSY_TO_REACT_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Soothing_OnReact", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "Soothing_IsHopDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_WAIT_CALL, "Soothing_IsHopDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 
@@ -152,7 +143,7 @@ EndFunc
 
 ; L'anneau psy sur la tete de James, et son son.
 Func Soothing_OnPsy($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Soothing_PlayPsy()
+    SkillAnim_PlayPsyOnTeacherHead($SOOTHING_PSY_COLOR, $SOOTHING_PSY_SFX)
 EndFunc
 
 ; La reaction de l'eleve : hop, tete surprise et etincelles, ensemble.
@@ -162,29 +153,13 @@ EndFunc
 
 ;--- Effets -----------------------------------------------------------------
 
-; L'emetteur attend la TETE de James et pose lui-meme le decalage vers la droite
-; ($CFG_PSYTEACH_OFFSET_X/_Y, cf. Fx_PsyAttackTeacher). James retourne regarde de
-; l'AUTRE cote : on recule alors l'ancre de deux fois cet offset pour que le
-; decalage interne la ramene a la meme distance, a gauche de sa tete (meme
-; traitement que la lumiere de paume de « Enseigner »).
-Func Soothing_PlayPsy()
-    If Not Scene_IsSchool() Then Return
-
-    Local $iHeadX = 0
-    Local $iHeadY = 0
-    If Not Teacher_GetHeadAnchorWorldPoint($iHeadX, $iHeadY) Then Return
-    If $g_tScene[$SCENE_PROF_FLIP_X] Then $iHeadX -= (2 * $CFG_PSYTEACH_OFFSET_X)
-
-    Gfx_PlayAtWorld($TCS_GFX_PSY_TEACHER, $iHeadX, $iHeadY, 0, $SOOTHING_PSY_COLOR)
-    Sound_PlaySfx($SOOTHING_PSY_SFX)
-EndFunc
-
 ; Les etincelles sur l'eleve. L'ancre d'un eleve est deja sa tete : le seul
 ; reglage est la hauteur, $SOOTHING_SHINE_OFFSET_Y au-dessus d'elle.
 Func Soothing_PlayShine()
-    If $g_iSoothingStudent < 0 Or $g_iSoothingStudent >= UBound($g_aStudents) Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_SOOTHING)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    Gfx_PlayAtStudent($TCS_GFX_SHINE, $g_iSoothingStudent, 0, $SOOTHING_SHINE_OFFSET_Y, 0, _
+    Gfx_PlayAtStudent($TCS_GFX_SHINE, $iStudent, 0, $SOOTHING_SHINE_OFFSET_Y, 0, _
             $SOOTHING_SHINE_COLOR)
 EndFunc
 
@@ -194,14 +169,14 @@ EndFunc
 ; SkillCast_ArePostAnimationsDone, James ne repart donc pas au tableau avant que
 ; l'eleve n'ait retrouve sa tete.
 Func Soothing_IsActive()
-    Return ($g_iSoothingPhase <> $SOOTHING_PHASE_IDLE)
+    Return SkillAnim_HopIsActive($SKILLHOP_SLOT_SOOTHING)
 EndFunc
 
 ; Step WAIT_CALL : vrai quand l'eleve est retombe sur sa chaise. Sans cible
 ; valide la reaction n'est jamais armee et la phase reste IDLE : la cinematique
 ; enchaine alors sans attendre.
 Func Soothing_IsHopDone()
-    Return ($g_iSoothingPhase <> $SOOTHING_PHASE_HOP)
+    Return (SkillAnim_HopGetPhase($SKILLHOP_SLOT_SOOTHING) <> $SOOTHING_PHASE_HOP)
 EndFunc
 
 ; Arme la reaction. Cible unique : « Explication apaisante » est un target_type
@@ -211,35 +186,33 @@ Func Soothing_StartReaction($iStudent)
     If Not Scene_IsSchool() Then Return
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    $g_iSoothingStudent = Int($iStudent)
-    Student_SetExpression($g_iSoothingStudent, $STUDENT_MOUTH_OUVERTE, $STUDENT_EYES_ETONNE, -1)
-
-    $g_iSoothingPhase = $SOOTHING_PHASE_HOP
-    $g_fSoothingPhaseMs = 0
+    SkillAnim_HopBegin($SKILLHOP_SLOT_SOOTHING, $iStudent, $SOOTHING_PHASE_HOP, $SOOTHING_PHASE_HOP, _
+            $SOOTHING_HOP_MS, $SOOTHING_HOP_PX)
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_SOOTHING), _
+            $STUDENT_MOUTH_OUVERTE, $STUDENT_EYES_ETONNE, -1)
 
     ; Les etincelles partent AVEC le hop : c'est le meme temps de la mise en scene.
     Soothing_PlayShine()
 EndFunc
 
 Func Soothing_Update()
-    If $g_iSoothingPhase = $SOOTHING_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_SOOTHING) Then Return
     If Not Scene_IsSchool() Then
         Soothing_Reset()
         Return
     EndIf
 
-    $g_fSoothingPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_SOOTHING, $g_tEngine[$ENGINE_DELTA_MS])
 
-    Switch $g_iSoothingPhase
+    Switch SkillAnim_HopGetPhase($SKILLHOP_SLOT_SOOTHING)
         Case $SOOTHING_PHASE_HOP
-            If $g_fSoothingPhaseMs < $SOOTHING_HOP_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_SOOTHING) < $SOOTHING_HOP_MS Then Return
             ; Retombe sur sa chaise : il garde sa tete surprise le temps que les
             ; etincelles finissent.
-            $g_iSoothingPhase = $SOOTHING_PHASE_HOLD
-            $g_fSoothingPhaseMs = 0
+            SkillAnim_HopSetPhase($SKILLHOP_SLOT_SOOTHING, $SOOTHING_PHASE_HOLD)
 
         Case $SOOTHING_PHASE_HOLD
-            If $g_fSoothingPhaseMs < $SOOTHING_HOLD_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_SOOTHING) < $SOOTHING_HOLD_MS Then Return
             Soothing_Reset()
     EndSwitch
 EndFunc
@@ -247,13 +220,7 @@ EndFunc
 ; Sequence finie ou soldee en cours de route : l'eleve ne garde pas sa tete
 ; surprise figee.
 Func Soothing_Reset()
-    If $g_iSoothingStudent >= 0 And $g_iSoothingStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iSoothingStudent)
-    EndIf
-
-    $g_iSoothingStudent = -1
-    $g_iSoothingPhase = $SOOTHING_PHASE_IDLE
-    $g_fSoothingPhaseMs = 0
+    SkillAnim_HopClear($SKILLHOP_SLOT_SOOTHING)
 EndFunc
 
 ; Nouveau cours : la reaction vise l'ancienne classe, on la jette sans jouer.
@@ -263,24 +230,13 @@ EndFunc
 
 ;--- Rendu du hop de l'eleve ------------------------------------------------
 
-; True tant que la table porte l'eleve en train de sauter : elle est alors
-; dessinee en direct (hors cache de composite), le temps du hop seulement.
+; Hooks de rendu du registre. La mecanique est celle du slot partage : la table
+; sort du cache de composite le temps du hop, et le decalage est le demi-sinus de
+; SkillHopCurve.au3.
 Func Soothing_IsHoppingTable($iTableIndex)
-    If $g_iSoothingPhase <> $SOOTHING_PHASE_HOP Then Return False
-    If $iTableIndex < 0 Then Return False
-    If $g_iSoothingStudent < 0 Or $g_iSoothingStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$g_iSoothingStudent][$STUDENT_SEATED] Then Return False
-
-    Return (Scene_FindTableIndex(Int($g_aStudents[$g_iSoothingStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$g_iSoothingStudent][$STUDENT_COL])) = $iTableIndex)
+    Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_SOOTHING, $iTableIndex)
 EndFunc
 
-; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
-; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est souleve sur place. Courbe et arrondi signe : SkillHopCurve.au3
-; (cf. issue #591).
 Func Soothing_GetTableHopOffsetY($iTableIndex)
-    If Not Soothing_IsHoppingTable($iTableIndex) Then Return 0
-
-    Return SkillHop_OffsetY($g_fSoothingPhaseMs / $SOOTHING_HOP_MS, $SOOTHING_HOP_PX, $WORLD_RENDER_SCALE)
+    Return SkillAnim_HopGetTableOffsetY($SKILLHOP_SLOT_SOOTHING, $iTableIndex)
 EndFunc

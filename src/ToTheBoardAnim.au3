@@ -98,10 +98,7 @@ Global $g_iToTheBoardReturningStudent = -1
 ;--- Cinematique de James ---------------------------------------------------
 
 Func ToTheBoard_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aToTheBoardSkillIds) - 1
-        If Int($g_aToTheBoardSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aToTheBoardSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -112,7 +109,7 @@ Func ToTheBoard_BuildCutscene($bFlipX)
     ; [T_ToTheBoard] porte le PRENOM de l'eleve vise. Sans cible resolvable (ce
     ; que SkillCast n'interdit pas), la replique tombe sur un nom vide plutot que
     ; de faire echouer la mise en scene.
-    Local $sCallLine = L10n_Get("T_ToTheBoard", __L10n_P("name", ToTheBoard_GetTargetName($g_iSkillCastArg1)))
+    Local $sCallLine = L10n_Get("T_ToTheBoard", __L10n_P("name", SkillAnim_GetTargetName($g_iSkillCastArg1)))
 
     Local $aSteps[19][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
@@ -138,12 +135,6 @@ Func ToTheBoard_BuildCutscene($bFlipX)
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
-EndFunc
-
-; Prenom de l'eleve vise, tel que l'attend le ::name:: de [T_ToTheBoard].
-Func ToTheBoard_GetTargetName($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return ""
-    Return Render_GetStudentFirstName($iStudent)
 EndFunc
 
 ; Les points d'entree des steps CALL. Un step CALL passe TOUJOURS quatre

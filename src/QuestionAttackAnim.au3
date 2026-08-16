@@ -118,18 +118,13 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-; L'eleve interpelle, la phase de sa reaction et son horloge.
-Global $g_iQuestionAttackPhase = $QUESTION_ATTACK_PHASE_IDLE
-Global $g_fQuestionAttackPhaseMs = 0
-Global $g_iQuestionAttackStudent = -1
+; L'eleve interpelle, la phase de sa reaction et son horloge vivent dans le slot
+; $SKILLHOP_SLOT_QUESTION_ATTACK de la table partagee (US #978, cf. SkillAnimKit.au3).
 
 ;--- Cinematique de James ---------------------------------------------------
 
 Func QuestionAttack_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aQuestionAttackSkillIds) - 1
-        If Int($g_aQuestionAttackSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aQuestionAttackSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -139,7 +134,7 @@ Func QuestionAttack_BuildCutscene($bFlipX)
     ; [T_BeginTeach] porte le PRENOM de l'eleve vise. Sans cible resolvable (ce
     ; que SkillCast n'interdit pas), la replique tombe sur un nom vide plutot que
     ; de faire echouer la mise en scene.
-    Local $sQuestionLine = L10n_Get("T_BeginTeach", __L10n_P("name", QuestionAttack_GetTargetName($g_iSkillCastArg1)))
+    Local $sQuestionLine = L10n_Get("T_BeginTeach", __L10n_P("name", SkillAnim_GetTargetName($g_iSkillCastArg1)))
 
     Local $aSteps[18][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
@@ -158,20 +153,10 @@ Func QuestionAttack_BuildCutscene($bFlipX)
             [$TCS_WAIT, $QUESTION_ATTACK_SHOOT_TO_PALM_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "QuestionAttack_OnPalmLight", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $QUESTION_ATTACK_PALM_TO_HIT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "QuestionAttack_OnImpact", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_CALL, "QuestionAttack_OnImpact", 0, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
-EndFunc
-
-; Prenom de l'eleve vise, tel que l'attend le ::name:: de [T_BeginTeach].
-Func QuestionAttack_GetTargetName($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return ""
-    Return Render_GetStudentFirstName($iStudent)
 EndFunc
 
 ; Les points d'entree des steps CALL. Un step CALL passe TOUJOURS quatre
@@ -213,7 +198,7 @@ EndFunc
 ;--- Reaction de l'eleve ----------------------------------------------------
 
 Func QuestionAttack_IsActive()
-    Return ($g_iQuestionAttackPhase <> $QUESTION_ATTACK_PHASE_IDLE)
+    Return SkillAnim_HopIsActive($SKILLHOP_SLOT_QUESTION_ATTACK)
 EndFunc
 
 ; Arme la reaction. Cible unique : les trois ids d'« Interroger » sont des
@@ -224,32 +209,31 @@ Func QuestionAttack_StartReaction($iStudent)
     If Not Scene_IsSchool() Then Return
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    $g_iQuestionAttackStudent = Int($iStudent)
-    Gfx_PlayAtStudent($TCS_GFX_SURPRISE, $g_iQuestionAttackStudent)
-    $g_iQuestionAttackPhase = $QUESTION_ATTACK_PHASE_HOP
-    $g_fQuestionAttackPhaseMs = 0
+    SkillAnim_HopSetStudent($SKILLHOP_SLOT_QUESTION_ATTACK, $iStudent)
+    SkillAnim_HopSetCurve($SKILLHOP_SLOT_QUESTION_ATTACK, $QUESTION_ATTACK_PHASE_HOP, $QUESTION_ATTACK_HOP_MS, $QUESTION_ATTACK_HOP_PX)
+    Gfx_PlayAtStudent($TCS_GFX_SURPRISE, SkillAnim_HopGetStudent($SKILLHOP_SLOT_QUESTION_ATTACK))
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_QUESTION_ATTACK, $QUESTION_ATTACK_PHASE_HOP)
 EndFunc
 
 Func QuestionAttack_Update()
-    If $g_iQuestionAttackPhase = $QUESTION_ATTACK_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_QUESTION_ATTACK) Then Return
     If Not Scene_IsSchool() Then
         QuestionAttack_Reset()
         Return
     EndIf
 
-    $g_fQuestionAttackPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_QUESTION_ATTACK, $g_tEngine[$ENGINE_DELTA_MS])
 
-    Switch $g_iQuestionAttackPhase
+    Switch SkillAnim_HopGetPhase($SKILLHOP_SLOT_QUESTION_ATTACK)
         Case $QUESTION_ATTACK_PHASE_HOP
-            If $g_fQuestionAttackPhaseMs < $QUESTION_ATTACK_HOP_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_QUESTION_ATTACK) < $QUESTION_ATTACK_HOP_MS Then Return
             ; Retombe sur sa chaise : il repond.
-            QuestionAttack_SpawnTalkTexts($g_iQuestionAttackStudent)
-            $g_iQuestionAttackPhase = $QUESTION_ATTACK_PHASE_TALK
-            $g_fQuestionAttackPhaseMs = 0
+            QuestionAttack_SpawnTalkTexts(SkillAnim_HopGetStudent($SKILLHOP_SLOT_QUESTION_ATTACK))
+            SkillAnim_HopSetPhase($SKILLHOP_SLOT_QUESTION_ATTACK, $QUESTION_ATTACK_PHASE_TALK)
             QuestionAttack_UpdateMouth()
 
         Case $QUESTION_ATTACK_PHASE_TALK
-            If $g_fQuestionAttackPhaseMs >= $QUESTION_ATTACK_TALK_MS Then
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_QUESTION_ATTACK) >= $QUESTION_ATTACK_TALK_MS Then
                 QuestionAttack_Reset()
                 Return
             EndIf
@@ -261,13 +245,13 @@ EndFunc
 ; $QUESTION_ATTACK_MOUTH_MS. Les yeux et les bras sont laisses au jeu (-1) : le
 ; seul detournement est celui de la bouche.
 Func QuestionAttack_UpdateMouth()
-    If $g_iQuestionAttackStudent < 0 Then Return
+    If SkillAnim_HopGetStudent($SKILLHOP_SLOT_QUESTION_ATTACK) < 0 Then Return
 
     Local $iMouth = $STUDENT_MOUTH_OOH
-    If Mod(Int($g_fQuestionAttackPhaseMs / $QUESTION_ATTACK_MOUTH_MS), 2) = 1 Then
+    If Mod(Int(SkillAnim_HopGetMs($SKILLHOP_SLOT_QUESTION_ATTACK) / $QUESTION_ATTACK_MOUTH_MS), 2) = 1 Then
         $iMouth = $STUDENT_MOUTH_SOURIRE
     EndIf
-    Student_SetExpression($g_iQuestionAttackStudent, $iMouth, -1, -1)
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_QUESTION_ATTACK), $iMouth, -1, -1)
 EndFunc
 
 ; La rafale de « bla ». Teacher_SpawnTapTextBurst part d'un NODE de la scene :
@@ -301,13 +285,8 @@ EndFunc
 ; Sequence finie ou soldee en cours de route : l'eleve ne garde pas une bouche
 ; figee en pleine parole.
 Func QuestionAttack_Reset()
-    If $g_iQuestionAttackStudent >= 0 And $g_iQuestionAttackStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iQuestionAttackStudent)
-    EndIf
 
-    $g_iQuestionAttackStudent = -1
-    $g_iQuestionAttackPhase = $QUESTION_ATTACK_PHASE_IDLE
-    $g_fQuestionAttackPhaseMs = 0
+    SkillAnim_HopClear($SKILLHOP_SLOT_QUESTION_ATTACK)
 EndFunc
 
 ; Nouveau cours : la reaction vise l'ancienne classe, on la jette sans jouer.
@@ -320,13 +299,7 @@ EndFunc
 ; True tant que la table porte l'eleve en train de sauter : elle est alors
 ; dessinee en direct (hors cache de composite), le temps du hop seulement.
 Func QuestionAttack_IsHoppingTable($iTableIndex)
-    If $g_iQuestionAttackPhase <> $QUESTION_ATTACK_PHASE_HOP Then Return False
-    If $iTableIndex < 0 Then Return False
-    If $g_iQuestionAttackStudent < 0 Or $g_iQuestionAttackStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$g_iQuestionAttackStudent][$STUDENT_SEATED] Then Return False
-
-    Return (Scene_FindTableIndex(Int($g_aStudents[$g_iQuestionAttackStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$g_iQuestionAttackStudent][$STUDENT_COL])) = $iTableIndex)
+    Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_QUESTION_ATTACK, $iTableIndex)
 EndFunc
 
 ; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
@@ -334,7 +307,5 @@ EndFunc
 ; l'eleve est cueilli sur place. Courbe et arrondi signe : SkillHopCurve.au3
 ; (cf. issue #591).
 Func QuestionAttack_GetTableHopOffsetY($iTableIndex)
-    If Not QuestionAttack_IsHoppingTable($iTableIndex) Then Return 0
-
-    Return SkillHop_OffsetY($g_fQuestionAttackPhaseMs / $QUESTION_ATTACK_HOP_MS, $QUESTION_ATTACK_HOP_PX, $WORLD_RENDER_SCALE)
+    Return SkillAnim_HopGetTableOffsetY($SKILLHOP_SLOT_QUESTION_ATTACK, $iTableIndex)
 EndFunc

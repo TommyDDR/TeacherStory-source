@@ -15,6 +15,7 @@
 #include "test_save_serialize.au3"
 #include "test_hittest.au3"
 #include "test_skill_hop_curve.au3"
+#include "test_skill_anim_registry.au3"
 #include "test_street_actors.au3"
 #include "test_boredom_share.au3"
 #include "test_neighborhood.au3"
@@ -34,6 +35,7 @@ Test_L10nUsage()
 Test_SaveSerialize()
 Test_HitTest()
 Test_SkillHopCurve()
+Test_SkillAnimRegistry()
 Test_StreetActors()
 Test_BoredomShare()
 Test_Neighborhood()

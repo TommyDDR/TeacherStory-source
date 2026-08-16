@@ -155,10 +155,7 @@ Global $g_hHypoGunRecoilTimer = 0
 ;--- Cinematique de James ---------------------------------------------------
 
 Func HypoGun_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aHypoGunSkillIds) - 1
-        If Int($g_aHypoGunSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aHypoGunSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -454,17 +451,19 @@ EndFunc
 ; Le recul retourne True des qu'il est arme, MEME quand le decalage vaut zero :
 ; sa resorption finit sur zero, et rendre la table au cache a cet instant-la la
 ; ferait clignoter.
-Func HypoGun_GetTableMoveOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
-    $iDx = 0
-    $iDy = 0
+; Sorties par $g_iSkillAnimMoveDx/Dy et non par ByRef : ce hook est appele par
+; Call() depuis le registre, qui ne sait pas passer de reference (US #978).
+Func HypoGun_GetTableMoveOffset($iTableIndex)
+    $g_iSkillAnimMoveDx = 0
+    $g_iSkillAnimMoveDy = 0
     If $iTableIndex < 0 Then Return False
 
     If HypoGun_IsRecoilTable($iTableIndex) Then
         Local $fWorldDx = 0
         Local $fWorldDy = 0
         If HypoGun_GetRecoilWorldOffset($fWorldDx, $fWorldDy) Then
-            $iDx = Utils_Round($fWorldDx * $WORLD_RENDER_SCALE)
-            $iDy = Utils_Round($fWorldDy * $WORLD_RENDER_SCALE)
+            $g_iSkillAnimMoveDx = Utils_Round($fWorldDx * $WORLD_RENDER_SCALE)
+            $g_iSkillAnimMoveDy = Utils_Round($fWorldDy * $WORLD_RENDER_SCALE)
             Return True
         EndIf
     EndIf
@@ -473,7 +472,7 @@ Func HypoGun_GetTableMoveOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
     ; place et revient EXACTEMENT a sa place a la fin de la courbe.
     Local $fProgress = HypoGun_GetHopProgress($iTableIndex)
     If $fProgress < 0 Then Return False
-    $iDy = SkillHop_OffsetY($fProgress, $HYPO_GUN_HOP_PX, $WORLD_RENDER_SCALE)
+    $g_iSkillAnimMoveDy = SkillHop_OffsetY($fProgress, $HYPO_GUN_HOP_PX, $WORLD_RENDER_SCALE)
     Return True
 EndFunc
 

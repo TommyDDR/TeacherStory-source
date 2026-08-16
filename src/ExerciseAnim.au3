@@ -110,10 +110,7 @@ Global $g_fExerciseWriteMs = 0
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Exercise_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aExerciseSkillIds) - 1
-        If Int($g_aExerciseSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aExerciseSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -134,13 +131,9 @@ Func Exercise_BuildCutscene($bFlipX)
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_Exercice"), $EXERCISE_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_CALL, "Exercise_OnAnnounce", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "Exercise_AreHopsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_WAIT_CALL, "Exercise_AreHopsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 
@@ -204,22 +197,7 @@ EndFunc
 ; Un eleve debout (couloir, tableau) n'a pas de table : il est simplement absent de
 ; la correspondance et ne saute pas.
 Func Exercise_BuildHopSlots(ByRef $aStudents)
-    Local $iTables = UBound($g_aTables)
-    ReDim $g_aExerciseHopSlot[$iTables]
-    For $i = 0 To $iTables - 1
-        $g_aExerciseHopSlot[$i] = -1
-    Next
-
-    For $i = 0 To UBound($aStudents) - 1
-        Local $iStudent = Int($aStudents[$i])
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then ContinueLoop
-        If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then ContinueLoop
-
-        Local $iTable = Scene_FindTableIndex(Int($g_aStudents[$iStudent][$STUDENT_ROW]), _
-                Int($g_aStudents[$iStudent][$STUDENT_COL]))
-        If $iTable < 0 Or $iTable >= $iTables Then ContinueLoop
-        $g_aExerciseHopSlot[$iTable] = $i
-    Next
+    SkillAnim_WaveBuildSlots($g_aExerciseHopSlot, $aStudents)
 EndFunc
 
 Func Exercise_Reset()
@@ -370,12 +348,7 @@ EndFunc
 ; l'armement).
 Func Exercise_GetHopProgress($iTableIndex)
     If Not $g_bExerciseHopsActive Then Return -1
-    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aExerciseHopSlot) Then Return -1
 
-    Local $iSlot = Int($g_aExerciseHopSlot[$iTableIndex])
-    If $iSlot < 0 Then Return -1
-
-    Local $fElapsed = $g_fExerciseHopsMs - Int($g_aExerciseHopStartMs[$iSlot])
-    If $fElapsed < 0 Or $fElapsed >= $EXERCISE_HOP_MS Then Return -1
-    Return ($fElapsed / $EXERCISE_HOP_MS)
+    Return SkillAnim_WaveGetProgress($g_aExerciseHopSlot, $g_aExerciseHopStartMs, _
+            $g_fExerciseHopsMs, $EXERCISE_HOP_MS, $iTableIndex)
 EndFunc

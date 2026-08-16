@@ -114,10 +114,8 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-; L'eleve pousse, la phase de sa reaction et son horloge.
-Global $g_iHelpingHandPhase = $HELPING_HAND_PHASE_IDLE
-Global $g_fHelpingHandPhaseMs = 0
-Global $g_iHelpingHandStudent = -1
+; L'eleve pousse, la phase de sa reaction et son horloge vivent dans le slot
+; $SKILLHOP_SLOT_HELPING_HAND de la table partagee (US #978, cf. SkillAnimKit.au3).
 
 ; Clignotement du glow : durees successives en ms, allume aux index PAIRS et
 ; eteint aux impairs. Trois battements de plus en plus rapproches, chacun tenu
@@ -130,10 +128,7 @@ Global $g_hHelpingHandGlowTimer = 0
 ;--- Cinematique de James ---------------------------------------------------
 
 Func HelpingHand_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aHelpingHandSkillIds) - 1
-        If Int($g_aHelpingHandSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aHelpingHandSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -158,7 +153,7 @@ Func HelpingHand_BuildCutscene($bFlipX)
     ; [T_ComeOn] porte le PRENOM de l'eleve vise. Sans cible resolvable (ce que
     ; SkillCast n'interdit pas), la replique tombe sur un nom vide plutot que de
     ; faire echouer la mise en scene.
-    Local $sSayLine = L10n_Get("T_ComeOn", __L10n_P("name", HelpingHand_GetTargetName($g_iSkillCastArg1)))
+    Local $sSayLine = L10n_Get("T_ComeOn", __L10n_P("name", SkillAnim_GetTargetName($g_iSkillCastArg1)))
 
     Local $aSteps[17][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
@@ -175,20 +170,10 @@ Func HelpingHand_BuildCutscene($bFlipX)
             [$TCS_ANIM_RANGE, $JAMES_ANIM_SHOOT, $HELPING_HAND_SHOOT_FRAME_FIRST, $HELPING_HAND_SHOOT_FRAME_LAST, _
                     $HELPING_HAND_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iShootWaitMs, 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "HelpingHand_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_WAIT_CALL, "HelpingHand_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
-EndFunc
-
-; Prenom de l'eleve vise, tel que l'attend le ::name:: de [T_ComeOn].
-Func HelpingHand_GetTargetName($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return ""
-    Return Render_GetStudentFirstName($iStudent)
 EndFunc
 
 ; Les points d'entree des steps CALL. Un step CALL passe TOUJOURS quatre
@@ -278,7 +263,7 @@ EndFunc
 ;--- Reaction de l'eleve ----------------------------------------------------
 
 Func HelpingHand_IsActive()
-    Return ($g_iHelpingHandPhase <> $HELPING_HAND_PHASE_IDLE)
+    Return SkillAnim_HopIsActive($SKILLHOP_SLOT_HELPING_HAND)
 EndFunc
 
 ; Step WAIT_CALL : vrai quand l'eleve est retombe et a rendu sa tete surprise.
@@ -296,16 +281,16 @@ Func HelpingHand_StartReaction($iStudent)
     If Not Scene_IsSchool() Then Return
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    $g_iHelpingHandStudent = Int($iStudent)
+    SkillAnim_HopSetStudent($SKILLHOP_SLOT_HELPING_HAND, $iStudent)
+    SkillAnim_HopSetCurve($SKILLHOP_SLOT_HELPING_HAND, $HELPING_HAND_PHASE_HOP, $HELPING_HAND_HOP_MS, $HELPING_HAND_HOP_PX)
     ; multiHits disperse deja ses impacts autour du point vise
     ; ($CFG_MULTIHITS_SPREAD_X/_Y) et les etale dans le temps : rien a regler ici.
     ; Aucun offset non plus, l'ancre d'un eleve est deja sa tete. Couleur laissee a
     ; la SOURCE de l'effet.
-    Gfx_PlayAtStudent($TCS_GFX_MULTI_HITS, $g_iHelpingHandStudent)
+    Gfx_PlayAtStudent($TCS_GFX_MULTI_HITS, SkillAnim_HopGetStudent($SKILLHOP_SLOT_HELPING_HAND))
     HelpingHand_ApplyStudentFace()
 
-    $g_iHelpingHandPhase = $HELPING_HAND_PHASE_HOP
-    $g_fHelpingHandPhaseMs = 0
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_HELPING_HAND, $HELPING_HAND_PHASE_HOP)
 EndFunc
 
 Func HelpingHand_Update()
@@ -313,43 +298,39 @@ Func HelpingHand_Update()
     ; est avance hors de la machine a etats.
     HelpingHand_UpdateGlow()
 
-    If $g_iHelpingHandPhase = $HELPING_HAND_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_HELPING_HAND) Then Return
     If Not Scene_IsSchool() Then
         HelpingHand_Reset()
         Return
     EndIf
 
-    $g_fHelpingHandPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_HELPING_HAND, $g_tEngine[$ENGINE_DELTA_MS])
 
-    Switch $g_iHelpingHandPhase
+    Switch SkillAnim_HopGetPhase($SKILLHOP_SLOT_HELPING_HAND)
         Case $HELPING_HAND_PHASE_HOP
-            If $g_fHelpingHandPhaseMs < $HELPING_HAND_HOP_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_HELPING_HAND) < $HELPING_HAND_HOP_MS Then Return
             ; Retombe sur sa chaise : il garde sa tete surprise le temps que James
             ; tienne sa pose.
-            $g_iHelpingHandPhase = $HELPING_HAND_PHASE_HOLD
+            SkillAnim_HopSetPhaseKeepClock($SKILLHOP_SLOT_HELPING_HAND, $HELPING_HAND_PHASE_HOLD)
 
         Case $HELPING_HAND_PHASE_HOLD
-            If $g_fHelpingHandPhaseMs < $HELPING_HAND_REACTION_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_HELPING_HAND) < $HELPING_HAND_REACTION_MS Then Return
             HelpingHand_Reset()
     EndSwitch
 EndFunc
 
 ; Bouche surprise et yeux etonnes. Les bras sont laisses au jeu (-1).
 Func HelpingHand_ApplyStudentFace()
-    If $g_iHelpingHandStudent < 0 Or $g_iHelpingHandStudent >= UBound($g_aStudents) Then Return
-    Student_SetExpression($g_iHelpingHandStudent, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1)
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_HELPING_HAND)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_HELPING_HAND), $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1)
 EndFunc
 
 ; Sequence finie ou soldee en cours de route : l'eleve ne garde pas une tete
 ; surprise figee.
 Func HelpingHand_Reset()
-    If $g_iHelpingHandStudent >= 0 And $g_iHelpingHandStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iHelpingHandStudent)
-    EndIf
 
-    $g_iHelpingHandStudent = -1
-    $g_iHelpingHandPhase = $HELPING_HAND_PHASE_IDLE
-    $g_fHelpingHandPhaseMs = 0
+    SkillAnim_HopClear($SKILLHOP_SLOT_HELPING_HAND)
 EndFunc
 
 ; Cinematique finie ou soldee en cours de route : James ne doit pas rester avec
@@ -368,13 +349,7 @@ EndFunc
 ; True tant que la table porte l'eleve en train de sauter : elle est alors
 ; dessinee en direct (hors cache de composite), le temps du hop seulement.
 Func HelpingHand_IsHoppingTable($iTableIndex)
-    If $g_iHelpingHandPhase <> $HELPING_HAND_PHASE_HOP Then Return False
-    If $iTableIndex < 0 Then Return False
-    If $g_iHelpingHandStudent < 0 Or $g_iHelpingHandStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$g_iHelpingHandStudent][$STUDENT_SEATED] Then Return False
-
-    Return (Scene_FindTableIndex(Int($g_aStudents[$g_iHelpingHandStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$g_iHelpingHandStudent][$STUDENT_COL])) = $iTableIndex)
+    Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_HELPING_HAND, $iTableIndex)
 EndFunc
 
 ; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
@@ -382,7 +357,5 @@ EndFunc
 ; l'eleve est souleve sur place. Courbe et arrondi signe : SkillHopCurve.au3
 ; (cf. issue #591).
 Func HelpingHand_GetTableHopOffsetY($iTableIndex)
-    If Not HelpingHand_IsHoppingTable($iTableIndex) Then Return 0
-
-    Return SkillHop_OffsetY($g_fHelpingHandPhaseMs / $HELPING_HAND_HOP_MS, $HELPING_HAND_HOP_PX, $WORLD_RENDER_SCALE)
+    Return SkillAnim_HopGetTableOffsetY($SKILLHOP_SLOT_HELPING_HAND, $iTableIndex)
 EndFunc

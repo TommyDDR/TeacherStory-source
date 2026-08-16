@@ -107,10 +107,7 @@ Global $g_iSeriousFxColor = $PAL_SOURCE
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Serious_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aSeriousSkillIds) - 1
-        If Int($g_aSeriousSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aSeriousSkillIds, $iSkillId)
 EndFunc
 
 ; Teinte a imposer aux entailles pour ce skill : le rouge de la palette pour

@@ -98,18 +98,13 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-; L'eleve vise, la phase de sa reaction et son horloge.
-Global $g_iHypnosisPhase = $HYPNOSIS_PHASE_IDLE
-Global $g_fHypnosisPhaseMs = 0
-Global $g_iHypnosisStudent = -1
+; L'eleve vise, la phase de sa reaction et son horloge vivent dans le slot
+; $SKILLHOP_SLOT_HYPNOSIS de la table partagee (US #978, cf. SkillAnimKit.au3).
 
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Hypnosis_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aHypnosisSkillIds) - 1
-        If Int($g_aHypnosisSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aHypnosisSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -151,7 +146,7 @@ EndFunc
 ; accompagnent la pose de tir, qui vient d'etre posee par le step precedent.
 Func Hypnosis_OnPsy($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_bJamesVesteVentForced = True
-    Hypnosis_PlayPsy()
+    SkillAnim_PlayPsyOnTeacherHead($HYPNOSIS_PSY_COLOR, $HYPNOSIS_PSY_SFX)
 EndFunc
 
 ; La reaction de l'eleve : hop et tete etonnee, ensemble.
@@ -173,31 +168,15 @@ EndFunc
 
 ;--- Effets -----------------------------------------------------------------
 
-; L'emetteur attend la TETE de James et pose lui-meme le decalage vers la droite
-; ($CFG_PSYTEACH_OFFSET_X/_Y, cf. Fx_PsyAttackTeacher). James retourne regarde de
-; l'AUTRE cote : on recule alors l'ancre de deux fois cet offset pour que le
-; decalage interne la ramene a la meme distance, a gauche de sa tete (meme
-; traitement que « Explication apaisante », qui joue le meme anneau).
-Func Hypnosis_PlayPsy()
-    If Not Scene_IsSchool() Then Return
-
-    Local $iHeadX = 0
-    Local $iHeadY = 0
-    If Not Teacher_GetHeadAnchorWorldPoint($iHeadX, $iHeadY) Then Return
-    If $g_tScene[$SCENE_PROF_FLIP_X] Then $iHeadX -= (2 * $CFG_PSYTEACH_OFFSET_X)
-
-    Gfx_PlayAtWorld($TCS_GFX_PSY_TEACHER, $iHeadX, $iHeadY, 0, $HYPNOSIS_PSY_COLOR)
-    Sound_PlaySfx($HYPNOSIS_PSY_SFX)
-EndFunc
-
 ; Les bulles sur l'eleve. L'ancre d'un eleve est deja sa tete, celle que bubbles
 ; attend : aucun offset a regler. Le contour des anneaux est blanc CABLE dans
 ; l'emetteur, il n'y a donc pas non plus de couleur a passer.
 Func Hypnosis_PlayBubbles()
     If Not Scene_IsSchool() Then Return
-    If $g_iHypnosisStudent < 0 Or $g_iHypnosisStudent >= UBound($g_aStudents) Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_HYPNOSIS)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    Gfx_PlayAtStudent($TCS_GFX_BUBBLES, $g_iHypnosisStudent)
+    Gfx_PlayAtStudent($TCS_GFX_BUBBLES, $iStudent)
 EndFunc
 
 ;--- Reaction de l'eleve ----------------------------------------------------
@@ -206,7 +185,7 @@ EndFunc
 ; SkillCast_ArePostAnimationsDone, James ne repart donc pas au tableau avant que
 ; l'eleve n'ait retrouve sa tete.
 Func Hypnosis_IsActive()
-    Return ($g_iHypnosisPhase <> $HYPNOSIS_PHASE_IDLE)
+    Return SkillAnim_HopIsActive($SKILLHOP_SLOT_HYPNOSIS)
 EndFunc
 
 ; Arme la reaction. Cible unique : « Hypnotisme » est un target_type 'student'.
@@ -216,32 +195,30 @@ Func Hypnosis_StartReaction($iStudent)
     If Not Scene_IsSchool() Then Return
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    $g_iHypnosisStudent = Int($iStudent)
-    Student_SetExpression($g_iHypnosisStudent, $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, -1)
-
-    $g_iHypnosisPhase = $HYPNOSIS_PHASE_HOP
-    $g_fHypnosisPhaseMs = 0
+    SkillAnim_HopBegin($SKILLHOP_SLOT_HYPNOSIS, $iStudent, $HYPNOSIS_PHASE_HOP, $HYPNOSIS_PHASE_HOP, _
+            $HYPNOSIS_HOP_MS, $HYPNOSIS_HOP_PX)
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_HYPNOSIS), _
+            $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, -1)
 EndFunc
 
 Func Hypnosis_Update()
-    If $g_iHypnosisPhase = $HYPNOSIS_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_HYPNOSIS) Then Return
     If Not Scene_IsSchool() Then
         Hypnosis_Reset()
         Return
     EndIf
 
-    $g_fHypnosisPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_HYPNOSIS, $g_tEngine[$ENGINE_DELTA_MS])
 
-    Switch $g_iHypnosisPhase
+    Switch SkillAnim_HopGetPhase($SKILLHOP_SLOT_HYPNOSIS)
         Case $HYPNOSIS_PHASE_HOP
-            If $g_fHypnosisPhaseMs < $HYPNOSIS_HOP_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_HYPNOSIS) < $HYPNOSIS_HOP_MS Then Return
             ; Retombe sur sa chaise : il garde sa tete etonnee le temps que les
             ; bulles partent et finissent.
-            $g_iHypnosisPhase = $HYPNOSIS_PHASE_HOLD
-            $g_fHypnosisPhaseMs = 0
+            SkillAnim_HopSetPhase($SKILLHOP_SLOT_HYPNOSIS, $HYPNOSIS_PHASE_HOLD)
 
         Case $HYPNOSIS_PHASE_HOLD
-            If $g_fHypnosisPhaseMs < $HYPNOSIS_HOLD_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_HYPNOSIS) < $HYPNOSIS_HOLD_MS Then Return
             Hypnosis_ResetStudent()
     EndSwitch
 EndFunc
@@ -259,13 +236,7 @@ EndFunc
 ; vent, elle, tient jusqu'au retour au tableau : la pose de tir est gardee bien
 ; apres que l'eleve a fini de reagir.
 Func Hypnosis_ResetStudent()
-    If $g_iHypnosisStudent >= 0 And $g_iHypnosisStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iHypnosisStudent)
-    EndIf
-
-    $g_iHypnosisStudent = -1
-    $g_iHypnosisPhase = $HYPNOSIS_PHASE_IDLE
-    $g_fHypnosisPhaseMs = 0
+    SkillAnim_HopClear($SKILLHOP_SLOT_HYPNOSIS)
 EndFunc
 
 ; Nouveau cours : la reaction vise l'ancienne classe, on la jette sans jouer.
@@ -275,24 +246,13 @@ EndFunc
 
 ;--- Rendu du hop de l'eleve ------------------------------------------------
 
-; True tant que la table porte l'eleve en train de sauter : elle est alors
-; dessinee en direct (hors cache de composite), le temps du hop seulement.
+; Hooks de rendu du registre. La mecanique est celle du slot partage : la table
+; sort du cache de composite le temps du hop, et le decalage est le demi-sinus de
+; SkillHopCurve.au3.
 Func Hypnosis_IsHoppingTable($iTableIndex)
-    If $g_iHypnosisPhase <> $HYPNOSIS_PHASE_HOP Then Return False
-    If $iTableIndex < 0 Then Return False
-    If $g_iHypnosisStudent < 0 Or $g_iHypnosisStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$g_iHypnosisStudent][$STUDENT_SEATED] Then Return False
-
-    Return (Scene_FindTableIndex(Int($g_aStudents[$g_iHypnosisStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$g_iHypnosisStudent][$STUDENT_COL])) = $iTableIndex)
+    Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_HYPNOSIS, $iTableIndex)
 EndFunc
 
-; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
-; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est souleve sur place. Courbe et arrondi signe : SkillHopCurve.au3
-; (cf. issue #591).
 Func Hypnosis_GetTableHopOffsetY($iTableIndex)
-    If Not Hypnosis_IsHoppingTable($iTableIndex) Then Return 0
-
-    Return SkillHop_OffsetY($g_fHypnosisPhaseMs / $HYPNOSIS_HOP_MS, $HYPNOSIS_HOP_PX, $WORLD_RENDER_SCALE)
+    Return SkillAnim_HopGetTableOffsetY($SKILLHOP_SLOT_HYPNOSIS, $iTableIndex)
 EndFunc

@@ -153,10 +153,7 @@ Global $g_fGeneralPunishmentWriteMs = 0
 ;--- Cinematique de James ---------------------------------------------------
 
 Func GeneralPunishment_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aGeneralPunishmentSkillIds) - 1
-        If Int($g_aGeneralPunishmentSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aGeneralPunishmentSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -186,13 +183,9 @@ Func GeneralPunishment_BuildCutscene($bFlipX)
                     $GENERAL_PUNISHMENT_SHOOT_FRAME, $GENERAL_PUNISHMENT_FRAME_MS, _
                     $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_CALL, "GeneralPunishment_OnShoot", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "GeneralPunishment_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_WAIT_CALL, "GeneralPunishment_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 
@@ -293,22 +286,7 @@ EndFunc
 ; Un eleve debout (couloir, tableau) n'a pas de table : il est simplement absent de
 ; la correspondance, sa bouche et ses yeux changent quand meme.
 Func GeneralPunishment_BuildHopSlots()
-    Local $iTables = UBound($g_aTables)
-    ReDim $g_aGeneralPunishmentHopSlot[$iTables]
-    For $i = 0 To $iTables - 1
-        $g_aGeneralPunishmentHopSlot[$i] = -1
-    Next
-
-    For $i = 0 To UBound($g_aGeneralPunishmentStudents) - 1
-        Local $iStudent = Int($g_aGeneralPunishmentStudents[$i])
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then ContinueLoop
-        If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then ContinueLoop
-
-        Local $iTable = Scene_FindTableIndex(Int($g_aStudents[$iStudent][$STUDENT_ROW]), _
-                Int($g_aStudents[$iStudent][$STUDENT_COL]))
-        If $iTable < 0 Or $iTable >= $iTables Then ContinueLoop
-        $g_aGeneralPunishmentHopSlot[$iTable] = $i
-    Next
+    SkillAnim_WaveBuildSlots($g_aGeneralPunishmentHopSlot, $g_aGeneralPunishmentStudents)
 EndFunc
 
 Func GeneralPunishment_Update()
@@ -453,12 +431,7 @@ EndFunc
 ; l'armement).
 Func GeneralPunishment_GetHopProgress($iTableIndex)
     If $g_iGeneralPunishmentPhase <> $GENERAL_PUNISHMENT_PHASE_HOPS Then Return -1
-    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aGeneralPunishmentHopSlot) Then Return -1
 
-    Local $iSlot = Int($g_aGeneralPunishmentHopSlot[$iTableIndex])
-    If $iSlot < 0 Then Return -1
-
-    Local $fElapsed = $g_fGeneralPunishmentPhaseMs - Int($g_aGeneralPunishmentStartMs[$iSlot])
-    If $fElapsed < 0 Or $fElapsed >= $GENERAL_PUNISHMENT_HOP_MS Then Return -1
-    Return ($fElapsed / $GENERAL_PUNISHMENT_HOP_MS)
+    Return SkillAnim_WaveGetProgress($g_aGeneralPunishmentHopSlot, $g_aGeneralPunishmentStartMs, _
+            $g_fGeneralPunishmentPhaseMs, $GENERAL_PUNISHMENT_HOP_MS, $iTableIndex)
 EndFunc

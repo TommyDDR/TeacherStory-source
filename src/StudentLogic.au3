@@ -72,48 +72,11 @@ Func Student_ResetForNewCourse()
     Skills_ClearPendingSequencedAttacks()
     ; Idem pour un changement de tour reste en attente derriere elle (issue #810).
     Scene_ClearPendingTurnAdvance()
-    ; Idem pour la reaction a « Enseigner » (US #785), purement visuelle.
-    TeachAttack_ResetForNewCourse()
-    ; Idem pour celle de « Concentration » (US #796).
-    Concentration_ResetForNewCourse()
-    ; Idem pour les craies de « Rappel a l'ordre » (US #802).
-    OrderRecall_ResetForNewCourse()
-    ; Idem pour la reaction d'« Interroger » (US #804).
-    QuestionAttack_ResetForNewCourse()
-    ; Idem pour la tirade du chouchou d'« Explications » (US #930).
-    Explanations_ResetForNewCourse()
-    ; Idem pour la vague de sursauts de « Fusil hypodermique » (US #940) -- et pour
-    ; les visages etonnes, qui visent l'ancienne classe.
-    HypoGun_ResetForNewCourse()
-    ; Idem pour la vague de sursauts de « Sonnerie » (US #942) -- et pour ses coups
-    ; d'alarme, qui ne doivent pas continuer a sonner sur la nouvelle classe.
-    Sonnerie_ResetForNewCourse()
-    ; Idem pour celle de « Punition generale » (US #806).
-    GeneralPunishment_ResetForNewCourse()
-    ; Idem pour celle de « Coup de pouce » (US #840).
-    HelpingHand_ResetForNewCourse()
-    ; Idem pour l'averse de « Grand nettoyage » (US #850).
-    BigCleanup_ResetForNewCourse()
-    ; Idem pour la reaction de « Reflechis un peu ! » (US #862).
-    Think_ResetForNewCourse()
-    ; Idem pour la vague de hops d'« Exercice » (US #878) -- et pour ses poses
-    ; d'ecriture, qui tombent avec les etats de l'ancienne classe.
-    Exercise_ResetForNewCourse()
-    ; Idem pour la reaction d'« Explication apaisante » (US #883).
-    Soothing_ResetForNewCourse()
-    ; Idem pour l'averse de « Grand menage » (US #885).
-    SpringCleaning_ResetForNewCourse()
-    ; Idem pour la reaction d'« Hypnotisme » (US #891).
-    Hypnosis_ResetForNewCourse()
-    ; Idem pour la reaction de « Question vicieuse » (US #893).
-    TrickQuestion_ResetForNewCourse()
-    ; Idem pour la mise en scene du choix d'un chouchou (US #904) : jetee sans
-    ; jouer, l'overlay de deblocage compris.
-    PetSelect_ResetForNewCourse()
-    ; Idem pour la reaction d'« Au tableau ! » (US #912).
-    ToTheBoard_ResetForNewCourse()
-    ; Idem pour la file d'entailles d'« Un peu de sérieux ! » (US #916).
-    Serious_ResetForNewCourse()
+    ; Idem pour l'etat visuel laisse par les mises en scene de skill (epic ouvert
+    ; par l'US #785) : reactions d'eleves, files d'averses, vagues de sursauts,
+    ; poses d'ecriture et coups d'alarme visent tous la classe qui s'en va. Le
+    ; registre porte le hook de chaque module ($SKILLMOD_NEWCOURSE).
+    SkillAnim_ResetAllForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau

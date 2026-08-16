@@ -71,10 +71,7 @@ Global Const $VITAL_TRANSFER_FLIGHT_MS = 700
 ;--- Cinematique de James ---------------------------------------------------
 
 Func VitalTransfer_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aVitalTransferSkillIds) - 1
-        If Int($g_aVitalTransferSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aVitalTransferSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -86,13 +83,9 @@ Func VitalTransfer_BuildCutscene($bFlipX)
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_ANIM_ONCE, $JAMES_ANIM_FINGER, 0, $VITAL_TRANSFER_FRAME_MS, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "VitalTransfer_OnLines", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $VITAL_TRANSFER_FLIGHT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_WAIT, $VITAL_TRANSFER_FLIGHT_MS, 0, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 

@@ -56,10 +56,7 @@ Global Const $OLD_STORY_LOOK_LEFT = 1
 ;--- Cinematique de James ---------------------------------------------------
 
 Func OldStory_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aOldStorySkillIds) - 1
-        If Int($g_aOldStorySkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aOldStorySkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps

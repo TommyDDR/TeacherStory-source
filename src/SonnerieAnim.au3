@@ -141,10 +141,7 @@ Global $g_bSonnerieWokenArmed = False
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Sonnerie_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aSonnerieSkillIds) - 1
-        If Int($g_aSonnerieSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aSonnerieSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -344,21 +341,9 @@ EndFunc
 ; Table de correspondance table -> place dans la file, cuite une fois pour toutes :
 ; le rendu teste chaque table a chaque frame, il ne doit pas parcourir la file.
 Func Sonnerie_BuildHopSlots(ByRef $aStudents)
-    Local $iTables = UBound($g_aTables)
-    ReDim $g_aSonnerieHopSlot[$iTables]
-    For $i = 0 To $iTables - 1
-        $g_aSonnerieHopSlot[$i] = -1
-    Next
-
-    For $i = 0 To UBound($aStudents) - 1
-        Local $iStudent = Int($aStudents[$i])
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then ContinueLoop
-
-        Local $iTable = Scene_FindTableIndex(Int($g_aStudents[$iStudent][$STUDENT_ROW]), _
-                Int($g_aStudents[$iStudent][$STUDENT_COL]))
-        If $iTable < 0 Or $iTable >= $iTables Then ContinueLoop
-        $g_aSonnerieHopSlot[$iTable] = $i
-    Next
+    ; Seule vague de l'epic a NE PAS filtrer sur les eleves assis : les battus,
+    ; avachis sur leur table, sursautent avec les autres.
+    SkillAnim_WaveBuildSlots($g_aSonnerieHopSlot, $aStudents, False)
 EndFunc
 
 ;--- Avancee par frame ------------------------------------------------------
@@ -408,14 +393,9 @@ EndFunc
 ; l'armement).
 Func Sonnerie_GetHopProgress($iTableIndex)
     If Not $g_bSonnerieHopsActive Then Return -1
-    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aSonnerieHopSlot) Then Return -1
 
-    Local $iSlot = Int($g_aSonnerieHopSlot[$iTableIndex])
-    If $iSlot < 0 Then Return -1
-
-    Local $fElapsed = $g_fSonnerieHopsMs - Int($g_aSonnerieHopStartMs[$iSlot])
-    If $fElapsed < 0 Or $fElapsed >= $SONNERIE_HOP_MS Then Return -1
-    Return ($fElapsed / $SONNERIE_HOP_MS)
+    Return SkillAnim_WaveGetProgress($g_aSonnerieHopSlot, $g_aSonnerieHopStartMs, _
+            $g_fSonnerieHopsMs, $SONNERIE_HOP_MS, $iTableIndex)
 EndFunc
 
 ;--- Reset ------------------------------------------------------------------

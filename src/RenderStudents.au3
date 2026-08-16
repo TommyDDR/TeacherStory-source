@@ -1085,124 +1085,16 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Return
     EndIf
 
-    ; Reaction a « Enseigner » (US #785) : l'eleve assis est cuit dans le
-    ; composite de sa table, on la sort donc du cache le temps de son hop (une
-    ; seule table a la fois, la sequence etant jouee eleve par eleve).
-    If TeachAttack_IsHoppingTable($iTableIndex) Then
+    ; Mises en scene de skill (epic ouvert par l'US #785) : un eleve assis est cuit
+    ; dans le composite de sa table. Des qu'un module le fait bouger -- hop,
+    ; tremblement, recul --, la table sort du cache le temps du mouvement et n'y
+    ; revient qu'une fois l'eleve repose EXACTEMENT a sa place.
+    ;
+    ; Le registre porte les hooks de tous les modules concernes ; un decalage nul
+    ; peut valoir revendication (cf. SkillAnim_GetTableMoveOffset).
+    If SkillAnim_GetTableMoveOffset($iTableIndex) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                TeachAttack_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Rappel a l'ordre » (US #802) : meme echappatoire, mais le hop a
-    ; ici une composante horizontale (l'eleve recule) et plusieurs tables peuvent
-    ; sauter en meme temps (cible = table entiere).
-    Local $iRecallHopDx = 0
-    Local $iRecallHopDy = 0
-    If OrderRecall_GetTableHopOffset($iTableIndex, $iRecallHopDx, $iRecallHopDy) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                $iRecallHopDy, $iRecallHopDx)
-        Return
-    EndIf
-
-    ; Reaction a « Interroger » (US #804) : meme echappatoire, hop strictement
-    ; vertical d'un seul eleve (les trois ids visent une cible unique).
-    If QuestionAttack_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                QuestionAttack_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Punition generale » (US #806) : meme echappatoire, hop vertical,
-    ; mais toute la classe y passe -- les eleves partent en decale et plusieurs
-    ; tables sont donc hors cache en meme temps.
-    If GeneralPunishment_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                GeneralPunishment_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Coup de pouce » (US #840) : meme echappatoire, hop vertical d'un
-    ; seul eleve (l'id vise une cible unique).
-    If HelpingHand_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                HelpingHand_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Reflechis un peu ! » (US #862) : meme echappatoire, hop vertical
-    ; d'un seul eleve (l'id vise une cible unique).
-    If Think_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                Think_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Exercice » (US #878) : meme echappatoire, hop vertical, toute la
-    ; classe -- les departs etant tires dans une meme fenetre, plusieurs tables sont
-    ; hors cache en meme temps. Ne concerne QUE le sursaut : l'ecriture qui suit est
-    ; une pose de composite comme une autre, elle reste dans le cache.
-    If Exercise_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                Exercise_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Explication apaisante » (US #883) : meme echappatoire, hop
-    ; vertical d'un seul eleve (l'id vise une cible unique).
-    If Soothing_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                Soothing_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Hypnotisme » (US #891) : meme echappatoire, hop vertical d'un
-    ; seul eleve (l'id vise une cible unique).
-    If Hypnosis_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                Hypnosis_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction au choix d'un chouchou (US #904) : meme echappatoire, hop vertical
-    ; d'un seul eleve (il n'y a qu'un chouchou a la fois).
-    If PetSelect_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                PetSelect_GetTableHopOffsetY($iTableIndex))
-        Return
-    EndIf
-
-    ; Reaction a « Question vicieuse » (US #893) : meme echappatoire, mais deux
-    ; mouvements successifs d'un seul eleve (l'id vise une cible unique) -- le hop
-    ; vertical de la question, puis le tremblement horizontal de la reflexion.
-    Local $iTrickDx = 0
-    Local $iTrickDy = 0
-    If TrickQuestion_GetTableMoveOffset($iTableIndex, $iTrickDx, $iTrickDy) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                $iTrickDy, $iTrickDx)
-        Return
-    EndIf
-
-    ; Reaction a « Fusil hypodermique » (US #940) : meme echappatoire, deux
-    ; mouvements successifs -- le hop vertical de TOUTE la classe quand James
-    ; braque le fusil (plusieurs tables hors cache en meme temps, les departs
-    ; etant tires dans une meme fenetre), puis le recul de la SEULE cible sous les
-    ; deux tirs, qui a lui une composante horizontale.
-    Local $iHypoGunDx = 0
-    Local $iHypoGunDy = 0
-    If HypoGun_GetTableMoveOffset($iTableIndex, $iHypoGunDx, $iHypoGunDy) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                $iHypoGunDy, $iHypoGunDx)
-        Return
-    EndIf
-
-    ; Reaction a « Sonnerie » (US #942) : meme echappatoire, hop vertical, toute la
-    ; classe -- les departs etant tires dans une meme fenetre, plusieurs tables sont
-    ; hors cache en meme temps. Seule vague de l'epic a emporter les eleves BATTUS :
-    ; le dessin direct sait deja les rendre, il recoit leur etat de defaite.
-    If Sonnerie_IsHoppingTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
-                Sonnerie_GetTableHopOffsetY($iTableIndex))
+                $g_iSkillAnimMoveDy, $g_iSkillAnimMoveDx)
         Return
     EndIf
 

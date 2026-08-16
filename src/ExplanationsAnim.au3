@@ -111,18 +111,15 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-; Le chouchou qui parle, la phase de sa tirade et son horloge.
-Global $g_iExplanationsPhase = $EXPLANATIONS_PHASE_IDLE
-Global $g_fExplanationsPhaseMs = 0
-Global $g_iExplanationsStudent = -1
+; La phase de la tirade, son horloge et le chouchou qui parle vivent dans le slot
+; $SKILLHOP_SLOT_EXPLANATIONS de la table partagee (US #978, cf.
+; SkillAnimKit.au3). Ce module est le seul du lot a n'avoir AUCUN saut : il ne
+; renseigne donc pas de courbe et ne sort jamais de table du cache de composite.
 
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Explanations_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aExplanationsSkillIds) - 1
-        If Int($g_aExplanationsSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aExplanationsSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -140,13 +137,9 @@ Func Explanations_BuildCutscene($bFlipX)
             [$TCS_WAIT, $EXPLANATIONS_TALK_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Explanations_OnSlice", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $EXPLANATIONS_SLICE_TO_HIT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, $EXPLANATIONS_HIT_SFX, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $EXPLANATIONS_HIT_SFX, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 
@@ -195,23 +188,22 @@ Func Explanations_StartTalk($iStudent)
     If Not Scene_IsSchool() Then Return
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    $g_iExplanationsStudent = Int($iStudent)
+    SkillAnim_HopSetStudent($SKILLHOP_SLOT_EXPLANATIONS, $iStudent)
     Sound_PlaySfx($EXPLANATIONS_HAND_UP_SFX)
-    Explanations_SpawnTalkTexts($g_iExplanationsStudent)
-    $g_iExplanationsPhase = $EXPLANATIONS_PHASE_TALK
-    $g_fExplanationsPhaseMs = 0
+    Explanations_SpawnTalkTexts(SkillAnim_HopGetStudent($SKILLHOP_SLOT_EXPLANATIONS))
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_EXPLANATIONS, $EXPLANATIONS_PHASE_TALK)
     Explanations_UpdateMouth()
 EndFunc
 
 Func Explanations_Update()
-    If $g_iExplanationsPhase = $EXPLANATIONS_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_EXPLANATIONS) Then Return
     If Not Scene_IsSchool() Then
         Explanations_Reset()
         Return
     EndIf
 
-    $g_fExplanationsPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
-    If $g_fExplanationsPhaseMs >= $EXPLANATIONS_TALK_MS Then
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_EXPLANATIONS, $g_tEngine[$ENGINE_DELTA_MS])
+    If SkillAnim_HopGetMs($SKILLHOP_SLOT_EXPLANATIONS) >= $EXPLANATIONS_TALK_MS Then
         Explanations_Reset()
         Return
     EndIf
@@ -225,13 +217,14 @@ EndFunc
 ; (Student_GetCurrentArmsIndex), c'est donc elle qui doit reposer
 ; $STUDENT_ARMS_RAISE_HAND a chaque bascule. Les yeux sont laisses au jeu (-1).
 Func Explanations_UpdateMouth()
-    If $g_iExplanationsStudent < 0 Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_EXPLANATIONS)
+    If $iStudent < 0 Then Return
 
     Local $iMouth = $STUDENT_MOUTH_OH
-    If Mod(Int($g_fExplanationsPhaseMs / $EXPLANATIONS_MOUTH_MS), 2) = 1 Then
+    If Mod(Int(SkillAnim_HopGetMs($SKILLHOP_SLOT_EXPLANATIONS) / $EXPLANATIONS_MOUTH_MS), 2) = 1 Then
         $iMouth = $STUDENT_MOUTH_SOURIRE
     EndIf
-    Student_SetExpression($g_iExplanationsStudent, $iMouth, -1, $STUDENT_ARMS_RAISE_HAND)
+    Student_SetExpression($iStudent, $iMouth, -1, $STUDENT_ARMS_RAISE_HAND)
 EndFunc
 
 ; La rafale de « bla ». Teacher_SpawnTapTextBurst part d'un NODE de la scene :
@@ -265,13 +258,7 @@ EndFunc
 ; Tirade finie ou soldee en cours de route : le chouchou ne garde ni la bouche
 ; figee en pleine parole, ni la main en l'air.
 Func Explanations_Reset()
-    If $g_iExplanationsStudent >= 0 And $g_iExplanationsStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iExplanationsStudent)
-    EndIf
-
-    $g_iExplanationsStudent = -1
-    $g_iExplanationsPhase = $EXPLANATIONS_PHASE_IDLE
-    $g_fExplanationsPhaseMs = 0
+    SkillAnim_HopClear($SKILLHOP_SLOT_EXPLANATIONS)
 EndFunc
 
 ; Nouveau cours : la tirade vise l'ancienne classe, on la jette sans jouer.

@@ -98,22 +98,17 @@ Global Enum _
 
 ;--- Etat -------------------------------------------------------------------
 
-; L'eleve vise, la phase de sa reaction et son horloge.
-Global $g_iThinkPhase = $THINK_PHASE_IDLE
-Global $g_fThinkPhaseMs = 0
-Global $g_iThinkStudent = -1
+; L'eleve vise, la phase de sa reaction et son horloge vivent dans le slot
+; $SKILLHOP_SLOT_THINK de la table partagee (US #978, cf. SkillAnimKit.au3).
 
-; Frame d'ecriture courante et son horloge.
+; Frame d'ecriture courante et son horloge, propres a ce module.
 Global $g_iThinkWriteFrame = 0
 Global $g_fThinkWriteMs = 0
 
 ;--- Cinematique de James ---------------------------------------------------
 
 Func Think_IsSkill($iSkillId)
-    For $i = 0 To UBound($g_aThinkSkillIds) - 1
-        If Int($g_aThinkSkillIds[$i]) = Int($iSkillId) Then Return True
-    Next
-    Return False
+    Return SkillAnim_IsSkillInList($g_aThinkSkillIds, $iSkillId)
 EndFunc
 
 ; Steps de la mise en scene, consommes par SkillCast_BuildCutscene. Les steps
@@ -129,13 +124,9 @@ Func Think_BuildCutscene($bFlipX)
             [$TCS_WAIT, $THINK_DOTS_FLIGHT_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Think_OnWrite", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $THINK_WRITE_TO_SHINE_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "Think_OnShine", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            [$TCS_CALL, "Think_OnShine", 0, 0, 0, 0, 0, 0] _
             ]
+    SkillAnim_FillTailSteps($aSteps)
     Return $aSteps
 EndFunc
 
@@ -178,11 +169,12 @@ EndFunc
 ; l'impact prenne le meme glow qu'elle ; rien ne change pour les points.
 Func Think_PlayDots()
     If Not Scene_IsSchool() Then Return
-    If $g_iThinkStudent < 0 Or $g_iThinkStudent >= UBound($g_aStudents) Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_THINK)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
     Local $iToX = 0
     Local $iToY = 0
-    If Not Gfx_GetStudentAnchorPoint($g_iThinkStudent, $iToX, $iToY) Then Return
+    If Not Gfx_GetStudentAnchorPoint($iStudent, $iToX, $iToY) Then Return
 
     Local $iHeadX = 0
     Local $iHeadY = 0
@@ -201,22 +193,23 @@ EndFunc
 ; laissee a la SOURCE.
 Func Think_PlayShine()
     If Not Scene_IsSchool() Then Return
-    If $g_iThinkStudent < 0 Or $g_iThinkStudent >= UBound($g_aStudents) Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_THINK)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    Gfx_PlayAtStudent($TCS_GFX_SHINE, $g_iThinkStudent, 0, $THINK_SHINE_OFFSET_Y)
+    Gfx_PlayAtStudent($TCS_GFX_SHINE, $iStudent, 0, $THINK_SHINE_OFFSET_Y)
 EndFunc
 
 ;--- Reaction de l'eleve ----------------------------------------------------
 
 Func Think_IsActive()
-    Return ($g_iThinkPhase <> $THINK_PHASE_IDLE)
+    Return SkillAnim_HopIsActive($SKILLHOP_SLOT_THINK)
 EndFunc
 
 ; Step WAIT_CALL : vrai quand l'eleve est retombe sur sa chaise. Sans cible
 ; valide la reaction n'est jamais armee et la phase reste IDLE : la cinematique
 ; enchaine alors sans attendre.
 Func Think_IsHopDone()
-    Return ($g_iThinkPhase <> $THINK_PHASE_HOP)
+    Return (SkillAnim_HopGetPhase($SKILLHOP_SLOT_THINK) <> $THINK_PHASE_HOP)
 EndFunc
 
 ; Arme la reaction. Cible unique : « Reflechis un peu ! » est un target_type
@@ -226,45 +219,42 @@ Func Think_StartReaction($iStudent)
     If Not Scene_IsSchool() Then Return
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
-    $g_iThinkStudent = Int($iStudent)
-    Student_SetExpression($g_iThinkStudent, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1)
-
-    $g_iThinkPhase = $THINK_PHASE_HOP
-    $g_fThinkPhaseMs = 0
+    SkillAnim_HopBegin($SKILLHOP_SLOT_THINK, $iStudent, $THINK_PHASE_HOP, $THINK_PHASE_HOP, _
+            $THINK_HOP_MS, $THINK_HOP_PX)
+    Student_SetExpression(SkillAnim_HopGetStudent($SKILLHOP_SLOT_THINK), $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1)
 EndFunc
 
 ; Passe l'eleve a l'ecriture : bouche et yeux rendus au jeu (-1), premiere frame
 ; de pose posee tout de suite. Le recuit des contours de glow est suspendu tant
 ; que la pose change (cf. Student_EnsureCompositeUpper).
 Func Think_StartWrite()
-    If $g_iThinkPhase = $THINK_PHASE_IDLE Then Return
-    If $g_iThinkStudent < 0 Or $g_iThinkStudent >= UBound($g_aStudents) Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_THINK) Then Return
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_THINK)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
     $g_iThinkWriteFrame = 0
     $g_fThinkWriteMs = 0
-    $g_iThinkPhase = $THINK_PHASE_WRITE
-    $g_fThinkPhaseMs = 0
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_THINK, $THINK_PHASE_WRITE)
 
     $g_bStudentGlowRebuildSuspended = True
     Think_ApplyWritePose()
 EndFunc
 
 Func Think_Update()
-    If $g_iThinkPhase = $THINK_PHASE_IDLE Then Return
+    If Not SkillAnim_HopIsActive($SKILLHOP_SLOT_THINK) Then Return
     If Not Scene_IsSchool() Then
         Think_Reset()
         Return
     EndIf
 
-    $g_fThinkPhaseMs += $g_tEngine[$ENGINE_DELTA_MS]
+    SkillAnim_HopAdvance($SKILLHOP_SLOT_THINK, $g_tEngine[$ENGINE_DELTA_MS])
 
-    Switch $g_iThinkPhase
+    Switch SkillAnim_HopGetPhase($SKILLHOP_SLOT_THINK)
         Case $THINK_PHASE_HOP
-            If $g_fThinkPhaseMs < $THINK_HOP_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_THINK) < $THINK_HOP_MS Then Return
             ; Retombe sur sa chaise : il garde sa tete surprise jusqu'a ce que les
             ; points l'atteignent.
-            $g_iThinkPhase = $THINK_PHASE_SURPRISED
-            $g_fThinkPhaseMs = 0
+            SkillAnim_HopSetPhase($SKILLHOP_SLOT_THINK, $THINK_PHASE_SURPRISED)
 
         Case $THINK_PHASE_SURPRISED
             ; Rien a avancer : c'est la cinematique qui decide quand l'ecriture
@@ -272,7 +262,7 @@ Func Think_Update()
 
         Case $THINK_PHASE_WRITE
             Think_UpdateWriteFrame()
-            If $g_fThinkPhaseMs < $THINK_WRITE_MS Then Return
+            If SkillAnim_HopGetMs($SKILLHOP_SLOT_THINK) < $THINK_WRITE_MS Then Return
             Think_Reset()
     EndSwitch
 EndFunc
@@ -292,8 +282,9 @@ EndFunc
 ; Frame d'ecriture courante. Bouche et yeux sont rendus a l'etat de jeu (-1) :
 ; c'est ce meme appel qui solde la tete surprise.
 Func Think_ApplyWritePose()
-    If $g_iThinkStudent < 0 Or $g_iThinkStudent >= UBound($g_aStudents) Then Return
-    Student_SetExpression($g_iThinkStudent, -1, -1, $STUDENT_ARMS_WRITE_FIRST + $g_iThinkWriteFrame)
+    Local $iStudent = SkillAnim_HopGetStudent($SKILLHOP_SLOT_THINK)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    Student_SetExpression($iStudent, -1, -1, $STUDENT_ARMS_WRITE_FIRST + $g_iThinkWriteFrame)
 EndFunc
 
 ; Sequence finie ou soldee en cours de route : l'eleve ne garde ni tete surprise
@@ -302,15 +293,9 @@ EndFunc
 ; doit recuire.
 Func Think_Reset()
     $g_bStudentGlowRebuildSuspended = False
-    If $g_iThinkStudent >= 0 And $g_iThinkStudent < UBound($g_aStudents) Then
-        Student_ClearExpression($g_iThinkStudent)
-    EndIf
-
-    $g_iThinkStudent = -1
     $g_iThinkWriteFrame = 0
     $g_fThinkWriteMs = 0
-    $g_iThinkPhase = $THINK_PHASE_IDLE
-    $g_fThinkPhaseMs = 0
+    SkillAnim_HopClear($SKILLHOP_SLOT_THINK)
 EndFunc
 
 ; Nouveau cours : la reaction vise l'ancienne classe, on la jette sans jouer.
@@ -320,24 +305,13 @@ EndFunc
 
 ;--- Rendu du hop de l'eleve ------------------------------------------------
 
-; True tant que la table porte l'eleve en train de sauter : elle est alors
-; dessinee en direct (hors cache de composite), le temps du hop seulement.
+; Hooks de rendu du registre. La mecanique est celle du slot partage : la table
+; sort du cache de composite le temps du hop, et le decalage est le demi-sinus de
+; SkillHopCurve.au3.
 Func Think_IsHoppingTable($iTableIndex)
-    If $g_iThinkPhase <> $THINK_PHASE_HOP Then Return False
-    If $iTableIndex < 0 Then Return False
-    If $g_iThinkStudent < 0 Or $g_iThinkStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$g_iThinkStudent][$STUDENT_SEATED] Then Return False
-
-    Return (Scene_FindTableIndex(Int($g_aStudents[$g_iThinkStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$g_iThinkStudent][$STUDENT_COL])) = $iTableIndex)
+    Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_THINK, $iTableIndex)
 EndFunc
 
-; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
-; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est souleve sur place. Courbe et arrondi signe : SkillHopCurve.au3
-; (cf. issue #591).
 Func Think_GetTableHopOffsetY($iTableIndex)
-    If Not Think_IsHoppingTable($iTableIndex) Then Return 0
-
-    Return SkillHop_OffsetY($g_fThinkPhaseMs / $THINK_HOP_MS, $THINK_HOP_PX, $WORLD_RENDER_SCALE)
+    Return SkillAnim_HopGetTableOffsetY($SKILLHOP_SLOT_THINK, $iTableIndex)
 EndFunc
