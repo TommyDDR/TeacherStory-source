@@ -1271,7 +1271,7 @@ Global Const $SCHOOL_ARRIVAL_MUSIC_DELAY_MS = 2000
 ; joue le jingle et programme la reprise de la musique de scene 2 s plus tard
 ; (la musique ayant ete coupee au debut de l'arrivee via Sound_HoldSceneMusic).
 Func School_ArrivalPlayFightJingle($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Sound_PlaySfx("assets/sounds/sfx/27__SFX_jingle.wav")
+    Sound_PlaySfx($COURSE_ARRIVAL_JINGLE_SFX)
     Sound_ReleaseSceneMusicAfter($SCHOOL_ARRIVAL_MUSIC_DELAY_MS)
 EndFunc
 

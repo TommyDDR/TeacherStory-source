@@ -1076,6 +1076,13 @@ Global Const $TEACHER_CORRECT_WRITE_SFX_LOOP = "assets/sounds/sfx/40__SFX_write.
 ; reel, voir Teacher_UpdateFootstepSound). Slot de boucle dedie cote SoundSystem.
 ; Les deux fichiers alternent a chaque pas (issue #656).
 Global Const $TEACHER_FOOTSTEP_SFX_LOOP[2] = ["assets/sounds/sfx/88__SFX_footstep01.wav", "assets/sounds/sfx/31__SFX_footstep02.wav"]
+; SFX de porte (TeacherCutscene_PlayDoorSfx) et jingle « Enseignez ! » de
+; l'arrivee en cours (School_ArrivalPlayFightJingle). Nommes ici pour etre
+; pre-ouverts au demarrage avec le reste des SFX de la cinematique d'arrivee
+; (_Sound_PreloadCourseArrivalSfx, issue #986).
+Global Const $SCHOOL_DOOR_OPEN_SFX = "assets/sounds/sfx/65__SFX_doorOpen.wav"
+Global Const $SCHOOL_DOOR_CLOSE_SFX = "assets/sounds/sfx/39__SFX_doorClose.wav"
+Global Const $COURSE_ARRIVAL_JINGLE_SFX = "assets/sounds/sfx/27__SFX_jingle.wav"
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
 Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).

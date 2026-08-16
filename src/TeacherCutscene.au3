@@ -1769,5 +1769,5 @@ EndFunc
 ; flag) pour garantir le son a CHAQUE ouverture/fermeture de porte, sans avoir a
 ; ajouter un step SFX explicite dans chaque cinematique.
 Func TeacherCutscene_PlayDoorSfx($bOpen)
-    Sound_PlaySfx($bOpen ? "assets/sounds/sfx/65__SFX_doorOpen.wav" : "assets/sounds/sfx/39__SFX_doorClose.wav")
+    Sound_PlaySfx($bOpen ? $SCHOOL_DOOR_OPEN_SFX : $SCHOOL_DOOR_CLOSE_SFX)
 EndFunc

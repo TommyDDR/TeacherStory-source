@@ -15,13 +15,22 @@
 ;  calculer une duree dont on n'a pas besoin (la boucle se fait en sondant le
 ;  statut, pas la position) -> travail gaspille a chaque ouverture.
 ;
-;  Performance :
+;  Performance : TOUT appel MCI est synchrone et bloque la boucle de jeu (elle
+;  est mono-thread, cf. Game_Run). Le nombre d'appels par lecture est donc un
+;  budget de frame, pas un detail :
 ;    - les pistes de musique sont pre-ouvertes une fois a l'init : un changement
-;      de scene ne fait que stop + seek + play, sans I/O bloquante en jeu.
+;      de scene ne fait que stop + play, sans I/O bloquante en jeu.
 ;    - les SFX sont ouverts a la premiere lecture puis memorises (cache alias).
 ;      Un meme SFX rejoue avant la fin de la lecture precedente prend une voix
 ;      supplementaire, elle aussi ouverte a la demande puis memorisee : un effet
-;      jamais joue en rafale ne coute donc toujours qu'un alias.
+;      jamais joue en rafale ne coute donc toujours qu'un alias. Ceux de la
+;      cinematique d'arrivee sont pre-ouverts a l'init (issue #986) : sur cle USB
+;      ce premier "open" est une vraie lecture disque de plusieurs centaines de ms.
+;    - une (re)lecture depuis le debut passe par la commande UNIQUE
+;      "play <alias> from 0" et non par "seek to start" puis "play" : une seule
+;      transition du graphe DirectShow au lieu de deux (issue #986).
+;    - le volume n'est pousse ("setaudio") que lorsqu'il change reellement, cf.
+;      _Sound_ApplyMciVolume.
 ;    - Sound_Update() ne fait qu'une requete "status mode" (un DllCall trivial)
 ;      et seulement tant qu'une musique est censee tourner.
 ; ============================================================================
@@ -98,6 +107,13 @@ Global $g_iSoundSfxVolume = 100
 Global Const $SOUND_SETTING_MUSIC_VOLUME = "music_volume"
 Global Const $SOUND_SETTING_SFX_VOLUME = "sfx_volume"
 
+; Dernier palier de volume REELLEMENT applique a chaque alias MCI (issue #986).
+; Le volume etait re-emis a chaque lecture, alors qu'il ne change qu'au reglage
+; depuis les options : c'etait un mciSendStringW bloquant de plus par SFX joue,
+; et un par pas de James (la boucle de pas se relance toutes les ~300 ms). Cle =
+; alias MCI (toujours une chaine), valeur = palier normalise deja pousse.
+Global $g_mSoundAliasVolumes[]
+
 ; Garde anti-rebond : on ignore un "stopped" dans les premieres ms qui suivent
 ; un play, le temps que MCI bascule reellement le mode sur "playing".
 Global Const $SOUND_LOOP_GUARD_MS = 300
@@ -158,12 +174,44 @@ Func Sound_Init()
     If $g_bSoundInitialized Then Return
     $g_bSoundInitialized = True
 
+    Local $mEmptyVolumes[]
+    $g_mSoundAliasVolumes = $mEmptyVolumes
+
     ; Pre-ouverture des musiques d'ambiance (indexees par type de scene).
     _Sound_PreloadMusic($SCENE_TYPE_STAFF_ROOM, "assets/sounds/music/StaffroomV0.4.mp3", "ts_music_staff")
     _Sound_PreloadMusic($SCENE_TYPE_HOME, "assets/sounds/music/apartmentV0.4.mp3", "ts_music_home")
     _Sound_PreloadMusic($SCENE_TYPE_SCHOOL, "assets/sounds/music/ClassroomV0.4.mp3", "ts_music_school")
 
+    _Sound_PreloadCourseArrivalSfx()
+
     _Sound_LoadVolumeSettings()
+EndFunc
+
+; Pre-ouverture des SFX de la cinematique d'arrivee en cours (issue #986). Les
+; SFX sont normalement ouverts a leur PREMIERE lecture : sur cle USB, ce premier
+; "open" MCI (construction du graphe DirectShow + lecture du fichier) tombe donc
+; en plein milieu de la cinematique. On le paie ici, au demarrage.
+; Les pas prennent leur slot DEDIE (ils sont pilotes par leur alias), les autres
+; leur premiere VOIX -- c'est celle que Sound_PlaySfx ira chercher.
+Func _Sound_PreloadCourseArrivalSfx()
+    For $i = 0 To UBound($TEACHER_FOOTSTEP_SFX_LOOP) - 1
+        _Sound_GetSfxAlias($TEACHER_FOOTSTEP_SFX_LOOP[$i])
+    Next
+
+    Local $aVoiceSfx[5] = [$SCHOOL_DOOR_OPEN_SFX, $SCHOOL_DOOR_CLOSE_SFX, _
+            $COURSE_ARRIVAL_JINGLE_SFX, $JAMES_SCOOTER_SFX, $JAMES_SCOOTER_ARRIVAL_MUSIC_SFX]
+    For $i = 0 To UBound($aVoiceSfx) - 1
+        _Sound_PreloadSfxVoice($aVoiceSfx[$i])
+    Next
+EndFunc
+
+; Ouvre la premiere voix d'un SFX one-shot sans le jouer (cle "<chemin>#0", la
+; meme que celle qu'ouvrirait _Sound_AcquireSfxVoice). No-op si deja ouverte.
+Func _Sound_PreloadSfxVoice($sRelPath)
+    If $sRelPath = "" Then Return
+    Local $sKey = $sRelPath & "#0"
+    If _Sound_FindSfxSlot($sKey) >= 0 Then Return
+    _Sound_OpenSfxSlot($sRelPath, $sKey)
 EndFunc
 
 ; Recharge les volumes persistes (defaut 100 % si base indisponible / absent).
@@ -189,6 +237,10 @@ Func Sound_Shutdown()
     For $i = 0 To UBound($g_aSoundSfxAliases) - 1
         If $g_aSoundSfxAliases[$i] <> "" Then _Sound_Mci("close " & $g_aSoundSfxAliases[$i])
     Next
+    ; Les alias fermes ne portent plus aucun volume : le cache doit repartir vide
+    ; si le systeme est reinitialise (issue #986).
+    Local $mEmptyVolumes[]
+    $g_mSoundAliasVolumes = $mEmptyVolumes
     $g_bSoundInitialized = False
 EndFunc
 
@@ -208,9 +260,8 @@ Func Sound_PlayMusic($iSceneType)
     Sound_StopMusic()
     $g_sSoundMusicAlias = $sAlias
     $g_iSoundMusicSceneType = $iSceneType
-    _Sound_Mci("seek " & $sAlias & " to start")
     _Sound_ApplyMciVolume($sAlias, $g_iSoundMusicVolume)
-    _Sound_Mci("play " & $sAlias)
+    _Sound_Mci("play " & $sAlias & " from 0")
     $g_hSoundMusicPlayTimer = TimerInit()
 EndFunc
 
@@ -289,8 +340,7 @@ Func Sound_Update()
     Local $sMode = _Sound_Mci("status " & $g_sSoundMusicAlias & " mode", True)
     If @error Then Return
     If StringStripWS($sMode, 3) = "stopped" Then
-        _Sound_Mci("seek " & $g_sSoundMusicAlias & " to start")
-        _Sound_Mci("play " & $g_sSoundMusicAlias)
+        _Sound_Mci("play " & $g_sSoundMusicAlias & " from 0")
         $g_hSoundMusicPlayTimer = TimerInit()
     EndIf
 EndFunc
@@ -347,7 +397,7 @@ EndFunc
 ; meme temps (alias distincts), et un MEME effet rejoue avant la fin de la
 ; lecture precedente ne la coupe pas : il prend une VOIX libre (US #846).
 ;
-; Un alias MCI unique par fichier ferait un « seek to start » sur la lecture en
+; Un alias MCI unique par fichier ferait un « play from 0 » sur la lecture en
 ; cours et la tuerait -- ce qui s'entendait des que plusieurs eleves recevaient
 ; le meme son coup sur coup (statuts poses par rangee, #844 ; « Concentration »,
 ; #796). Les voix sont ouvertes une par une, a la demande : un effet joue une
@@ -365,8 +415,7 @@ Func Sound_PlaySfx($sRelPath)
     If $iSlot < 0 Then Return
     Local $sAlias = $g_aSoundSfxAliases[$iSlot]
     _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
-    _Sound_Mci("seek " & $sAlias & " to start")
-    _Sound_Mci("play " & $sAlias)
+    _Sound_Mci("play " & $sAlias & " from 0")
     $g_aSoundSfxPlayTimers[$iSlot] = TimerInit()
 EndFunc
 
@@ -422,8 +471,7 @@ Func Sound_PlaySfxLoop($sRelPath)
     If $sAlias = "" Then Return
     $g_sSoundLoopSfxAlias = $sAlias
     _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
-    _Sound_Mci("seek " & $sAlias & " to start")
-    _Sound_Mci("play " & $sAlias)
+    _Sound_Mci("play " & $sAlias & " from 0")
     $g_hSoundLoopSfxTimer = TimerInit()
 EndFunc
 
@@ -457,10 +505,15 @@ EndFunc
 Func _Sound_PlayFootstepAt($iIndex)
     Local $sAlias = _Sound_GetSfxAlias($TEACHER_FOOTSTEP_SFX_LOOP[$iIndex])
     If $sAlias = "" Then Return
+    ; Les deux fichiers alternent : sans cet arret, l'alias precedent sort du
+    ; suivi ($g_sSoundFootstepAlias est ecrase) et Sound_SetFootstepsActive(False)
+    ; ne coupe plus que le dernier des deux (issue #986).
+    If $g_sSoundFootstepAlias <> "" And $g_sSoundFootstepAlias <> $sAlias Then
+        _Sound_Mci("stop " & $g_sSoundFootstepAlias)
+    EndIf
     $g_sSoundFootstepAlias = $sAlias
     _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
-    _Sound_Mci("seek " & $sAlias & " to start")
-    _Sound_Mci("play " & $sAlias)
+    _Sound_Mci("play " & $sAlias & " from 0")
     $g_hSoundFootstepTimer = TimerInit()
     $g_iSoundFootstepIndex = Mod($iIndex + 1, 2)
 EndFunc
@@ -520,8 +573,7 @@ Func _Sound_UpdateLoopSfx()
     Local $sMode = _Sound_Mci("status " & $g_sSoundLoopSfxAlias & " mode", True)
     If @error Then Return
     If StringStripWS($sMode, 3) = "stopped" Then
-        _Sound_Mci("seek " & $g_sSoundLoopSfxAlias & " to start")
-        _Sound_Mci("play " & $g_sSoundLoopSfxAlias)
+        _Sound_Mci("play " & $g_sSoundLoopSfxAlias & " from 0")
         $g_hSoundLoopSfxTimer = TimerInit()
     EndIf
 EndFunc
@@ -585,9 +637,17 @@ EndFunc
 ; Applique un volume (pourcentage 0-100) a un alias MCI ouvert. MCI attend une
 ; echelle 0-1000. Le reglage est persistant sur le device tant qu'il reste
 ; ouvert : inutile de le reappliquer a chaque relecture d'une meme piste.
+; Pousse le volume sur un alias MCI, en sautant l'appel quand le palier est deja
+; celui applique (issue #986). Le cache n'est renseigne qu'en cas de succes : un
+; "setaudio" refuse sera donc retente a la lecture suivante.
 Func _Sound_ApplyMciVolume($sAlias, $iPercent)
     If $sAlias = "" Then Return
-    _Sound_Mci("setaudio " & $sAlias & " volume to " & (_Sound_NormalizeVolume($iPercent) * 10))
+    Local $iVolume = _Sound_NormalizeVolume($iPercent)
+    If MapExists($g_mSoundAliasVolumes, $sAlias) And $g_mSoundAliasVolumes[$sAlias] = $iVolume Then Return
+
+    _Sound_Mci("setaudio " & $sAlias & " volume to " & ($iVolume * 10))
+    If @error Then Return
+    $g_mSoundAliasVolumes[$sAlias] = $iVolume
 EndFunc
 
 ; Ramene une valeur quelconque au palier valide le plus proche (0 / 50 / 100).
