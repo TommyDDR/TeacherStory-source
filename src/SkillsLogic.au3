@@ -2235,6 +2235,52 @@ Func Skills_CollectSequencedEffectRows($iStart, $iCount, $iAnchorStudent, ByRef 
     Next
 EndFunc
 
+; True si le lot enfile inflige des degats DIRECTS a l'eleve, c'est-a-dire les
+; lignes qui passent par Skills_ApplyTeacherDirectLife(2)Damage donc par
+; CourseAssistant_ModifyDirectDamageToStudent. C'est la seule famille d'effets
+; qui consomme une charge de twinoide : une competence sans degat ne doit pas
+; l'entamer, ce que l'ancien chemin synchrone garantissait de fait.
+Func Skills_SequencedRowsDealDirectDamage(ByRef $aEffectRows)
+    For $i = 0 To UBound($aEffectRows) - 1
+        Local $iIndex = Int($aEffectRows[$i])
+        If StringLower(String($g_aSkillEffects[$iIndex][$SKILL_EFFECT_TYPE])) <> "stat" Then
+            ContinueLoop
+        EndIf
+        If StringLower(String($g_aSkillEffects[$iIndex][$SKILL_EFFECT_OPERATOR])) <> "sub" Then
+            ContinueLoop
+        EndIf
+        Local $sStat = StringLower(String($g_aSkillEffects[$iIndex][$SKILL_EFFECT_STAT]))
+        If $sStat = "life" Or $sStat = "life2" Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Certains effets scriptes savent REFUSER (table deja au premier rang, eleve
+; deja sorti...). Tant qu'ils etaient appliques dans la foulee, leur False
+; refusait la competence et le joueur voyait l'erreur ; enfiles, leur echec
+; tombe trois frames plus tard, sang-froid et cooldown deja payes. On rejoue
+; donc leur garde ICI, avant tout enfilage. True par defaut : un effet qui ne
+; sait pas refuser n'a rien a valider.
+Func Skills_CanApplySequencedRow($iEffectIndex, $iStudent)
+    Switch StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TYPE]))
+        Case "move_forward"
+            If Not MoveTableAnim_CanStart($iStudent) Then
+                $g_sSkillsLastError = "Table non deplacable."
+                Return False
+            EndIf
+
+        Case "exclude"
+            If Not State_IsStudentActive($iStudent) Then
+                $g_sSkillsLastError = "Eleve indisponible."
+                Return False
+            EndIf
+    EndSwitch
+
+    Return True
+EndFunc
+
 Func Skills_IsEffectRowInList($iEffectIndex, ByRef $aEffectRows)
     For $i = 0 To UBound($aEffectRows) - 1
         If Int($aEffectRows[$i]) = Int($iEffectIndex) Then
@@ -2274,10 +2320,26 @@ Func Skills_ApplySequencedEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectR
     EndIf
     Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, $aTargetStudents)
 
+    ; Passe de validation, tout ou rien : au premier couple (ligne, eleve) qui
+    ; refuse, on sort sans avoir rien enfile, l'action n'est pas consommee et
+    ; l'erreur remonte au joueur.
+    For $i = 0 To UBound($aTargetStudents) - 1
+        For $r = 0 To UBound($aEffectRows) - 1
+            If Not Skills_CanApplySequencedRow(Int($aEffectRows[$r]), $aTargetStudents[$i]) Then
+                Return False
+            EndIf
+        Next
+    Next
+
     ; Bonus Twinoide de l'action, capture tant que la fenetre synchrone est
     ; ouverte, pour qu'il touche toutes les cibles et pas seulement la premiere
-    ; (#636) -- il ne serait plus actif au moment ou la file les resout.
+    ; (#636) -- il ne serait plus actif au moment ou la file les resout. Sa
+    ; consommation est marquee ici pour la meme raison (#974) : la fenetre sera
+    ; refermee quand la file resoudra la premiere cible.
     Local $iTwinoidBonus = CourseAssistant_GetActiveTwinoidBonus()
+    If $iTwinoidBonus > 0 And Skills_SequencedRowsDealDirectDamage($aEffectRows) Then
+        CourseAssistant_MarkTwinoidActionUsed($iTwinoidBonus)
+    EndIf
 
     Skills_BeginSequencedBatch()
     For $i = 0 To UBound($aTargetStudents) - 1

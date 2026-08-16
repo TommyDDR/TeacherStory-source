@@ -238,6 +238,24 @@ Func CourseAssistant_GetActiveTwinoidBonus()
     Return ($g_iTeacherTwinoidUsedActions = 0 ? 2 : 1)
 EndFunc
 
+; Marque l'action courante comme ayant porte des degats avec le twinoide, pour
+; que CourseAssistant_EndTeacherAction la decompte. A appeler A L'ENFILAGE d'une
+; attaque sequencee (#974) : depuis l'US #972 plus aucun degat ne tombe dans la
+; fenetre synchrone, donc l'armement fait par CourseAssistant_ModifyDirectDamageToStudent
+; n'arrivait jamais a temps -- le glow ne s'eteignait plus et le bonus restait a
+; +2 sur toutes les attaques suivantes. Le texte flottant reste annonce une seule
+; fois par action, comme dans la branche synchrone.
+Func CourseAssistant_MarkTwinoidActionUsed($iBonus)
+    If Not $g_bTeacherTwinoidDamageActionActive Then
+        Return
+    EndIf
+    If $g_bTeacherTwinoidDamageActionUsed Then
+        Return
+    EndIf
+    $g_bTeacherTwinoidDamageActionUsed = True
+    Teacher_ShowFloatingText("TWINOIDE +" & Int($iBonus), $COLOR_FLOAT_YELLOW)
+EndFunc
+
 ; Arme/desarme le bonus Twinoide capture le temps de resoudre une cible
 ; sequencee, hors de la fenetre synchrone de l'action (#636). Consomme par
 ; CourseAssistant_ModifyDirectDamageToStudent.
@@ -422,8 +440,9 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
     ElseIf $g_iTeacherTwinoidSequencedBonus > 0 Then
         ; Cible d'une attaque multi-cibles resolue en differe (#636) : le bonus
         ; Twinoide de l'action a ete capture a l'enfilage et est reapplique ici,
-        ; hors de la fenetre synchrone. Meme annonce faite une fois sur la 1ere
-        ; cible : on ne repete pas le texte flottant.
+        ; hors de la fenetre synchrone. L'annonce et la consommation de la charge
+        ; ont eu lieu a l'enfilage (CourseAssistant_MarkTwinoidActionUsed) : ici
+        ; on ne fait qu'ajouter les points de degat.
         $iDamage += $g_iTeacherTwinoidSequencedBonus
     EndIf
 

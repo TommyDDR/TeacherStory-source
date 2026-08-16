@@ -17,6 +17,7 @@
 #include "test_boredom_share.au3"
 #include "test_neighborhood.au3"
 #include "test_sequenced_queue.au3"
+#include "test_sequenced_effect_rows.au3"
 #include "test_seed_db.au3"
 #include "test_items_packs.au3"
 #include "test_progression_state.au3"
@@ -33,6 +34,7 @@ Test_HitTest()
 Test_BoredomShare()
 Test_Neighborhood()
 Test_SequencedQueue()
+Test_SequencedEffectRows()
 
 ; Suites adossees a la base seedee.
 Test_SeedDb()

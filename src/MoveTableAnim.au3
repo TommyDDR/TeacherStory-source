@@ -96,21 +96,28 @@ Func MoveTableAnim_CanMoveStudentTable($iStudent)
     Return (MoveTableAnim_FindMovableTable($iStudent) >= 0)
 EndFunc
 
-; Demarre la sequence. Retourne False si le deplacement est impossible (l'effet
-; du skill echoue alors sans rien consommer) ou si une sequence tourne deja.
-Func MoveTableAnim_TryStart($iStudent)
+; Predicat pur : le deplacement est-il possible tout de suite ? Extrait de
+; MoveTableAnim_TryStart pour que la file sequencee puisse valider la ligne
+; d'effet AVANT de l'enfiler (#974) -- une fois enfilee, un echec ne remonte
+; plus au joueur et la competence serait payee pour rien.
+Func MoveTableAnim_CanStart($iStudent)
     If Not Scene_IsSchool() Then
         Return False
     EndIf
     If MoveTableAnim_IsActive() Then
         Return False
     EndIf
+    Return (MoveTableAnim_FindMovableTable($iStudent) >= 0)
+EndFunc
 
-    Local $iTable = MoveTableAnim_FindMovableTable($iStudent)
-    If $iTable < 0 Then
+; Demarre la sequence. Retourne False si le deplacement est impossible (l'effet
+; du skill echoue alors sans rien consommer) ou si une sequence tourne deja.
+Func MoveTableAnim_TryStart($iStudent)
+    If Not MoveTableAnim_CanStart($iStudent) Then
         Return False
     EndIf
 
+    Local $iTable = MoveTableAnim_FindMovableTable($iStudent)
     $g_iMoveTableIndex = $iTable
     $g_iMoveTableStudent = $iStudent
     $g_iMoveTablePhase = $MOVE_TABLE_PHASE_HOP
