@@ -346,7 +346,7 @@ Global Const $STUDENT_BOREDOM_HOLD_HEAD_MIN = 4
 ; Anim 17 (TALK) etendue de 4 a 5 frames (US #883).
 Global $g_aJamesFrameCounts = [ 4, 2, 1, 7, 2, 5, 6, 2, 1, 2, _
                                 3, 3, 3, 4, 6, 3, 8, 5, 5, 6, _
-                                6, 3, 3, 3, 3, 3, 1, 5, 1, 1, _
+                                6, 3, 2, 3, 3, 3, 1, 5, 1, 1, _
                                 1, 3, 3, 1, 2, 2, 5, 6, 10, 4]
 ; Noyau de glow generique (Render_GetGlowKernel) : glow de survol des objets et
 ; PNJ du monde, glow actif des eleves, contour magenta de « Concentration ».
