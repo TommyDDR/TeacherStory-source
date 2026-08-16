@@ -427,7 +427,7 @@ EndFunc
 
 ; Decalage vertical courant de l'oscillation (fige pendant le fondu de sortie).
 Func RaiseHand_GetBobOffset()
-    Local $fPhase = ($g_fRaiseHandBobMs / $RAISE_HAND_BOB_PERIOD_MS) * 2 * 3.14159265358979
+    Local $fPhase = ($g_fRaiseHandBobMs / $RAISE_HAND_BOB_PERIOD_MS) * 2 * $ANIM_PI
     Return Int(Sin($fPhase) * Render_ScaledOffset($RAISE_HAND_BOB_AMPLITUDE))
 EndFunc
 

@@ -128,8 +128,6 @@ Global Const $HYPO_GUN_RECOIL_X = 2
 Global Const $HYPO_GUN_RECOIL_Y = -1
 Global Const $HYPO_GUN_RECOIL_RETURN_MS = 150
 
-Global Const $HYPO_GUN_PI = 3.14159265358979
-
 ;--- Etat -------------------------------------------------------------------
 
 ; Vague de hops : file des eleves, instant de depart de chacun, correspondance
@@ -465,8 +463,8 @@ Func HypoGun_GetTableMoveOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
         Local $fWorldDx = 0
         Local $fWorldDy = 0
         If HypoGun_GetRecoilWorldOffset($fWorldDx, $fWorldDy) Then
-            $iDx = HypoGun_RoundSigned($fWorldDx * $WORLD_RENDER_SCALE)
-            $iDy = HypoGun_RoundSigned($fWorldDy * $WORLD_RENDER_SCALE)
+            $iDx = Utils_Round($fWorldDx * $WORLD_RENDER_SCALE)
+            $iDy = Utils_Round($fWorldDy * $WORLD_RENDER_SCALE)
             Return True
         EndIf
     EndIf
@@ -475,7 +473,7 @@ Func HypoGun_GetTableMoveOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
     ; place et revient EXACTEMENT a sa place a la fin de la courbe.
     Local $fProgress = HypoGun_GetHopProgress($iTableIndex)
     If $fProgress < 0 Then Return False
-    $iDy = HypoGun_RoundSigned(-$HYPO_GUN_HOP_PX * Sin($HYPO_GUN_PI * $fProgress) * $WORLD_RENDER_SCALE)
+    $iDy = SkillHop_OffsetY($fProgress, $HYPO_GUN_HOP_PX, $WORLD_RENDER_SCALE)
     Return True
 EndFunc
 
@@ -505,13 +503,6 @@ Func HypoGun_GetHopProgress($iTableIndex)
     Local $fElapsed = $g_fHypoGunHopsMs - Int($g_aHypoGunStartMs[$iSlot])
     If $fElapsed < 0 Or $fElapsed >= $HYPO_GUN_HOP_MS Then Return -1
     Return ($fElapsed / $HYPO_GUN_HOP_MS)
-EndFunc
-
-; Arrondi SIGNE : Int() tronque vers zero et ecraserait la moitie basse des
-; courbes comme les valeurs negatives du recul (cf. issue #591).
-Func HypoGun_RoundSigned($fValue)
-    If $fValue >= 0 Then Return Int($fValue + 0.5)
-    Return -Int(-$fValue + 0.5)
 EndFunc
 
 ;--- Reset ------------------------------------------------------------------

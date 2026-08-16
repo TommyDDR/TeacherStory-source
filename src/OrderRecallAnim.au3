@@ -139,8 +139,6 @@ Global Const $ORDER_RECALL_HOP_BACK_Y = -2
 Global Const $ORDER_RECALL_HOP_RISE = 3
 Global Const $ORDER_RECALL_HOP_MS = 320
 
-Global Const $ORDER_RECALL_PI = 3.14159265358979
-
 Global Enum _
         $ORDER_RECALL_PHASE_IDLE = 0, _
         $ORDER_RECALL_PHASE_FLIGHT, _
@@ -422,23 +420,9 @@ Func OrderRecall_GetTableHopOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
     If Not OrderRecall_IsHoppingTable($iTableIndex) Then Return False
 
     Local $fProgress = $g_fOrderRecallPhaseMs / $ORDER_RECALL_HOP_MS
-    If $fProgress < 0 Then
-        $fProgress = 0
-    ElseIf $fProgress > 1 Then
-        $fProgress = 1
-    EndIf
-
-    Local $fArc = Sin($ORDER_RECALL_PI * $fProgress)
-    $iDx = OrderRecall_RoundSigned($ORDER_RECALL_HOP_BACK_X * $fArc * $WORLD_RENDER_SCALE)
-    $iDy = OrderRecall_RoundSigned(($ORDER_RECALL_HOP_BACK_Y - $ORDER_RECALL_HOP_RISE) * $fArc * $WORLD_RENDER_SCALE)
+    $iDx = SkillHop_OffsetAxis($fProgress, $ORDER_RECALL_HOP_BACK_X, $WORLD_RENDER_SCALE)
+    $iDy = SkillHop_OffsetAxis($fProgress, $ORDER_RECALL_HOP_BACK_Y - $ORDER_RECALL_HOP_RISE, $WORLD_RENDER_SCALE)
     Return ($iDx <> 0 Or $iDy <> 0)
-EndFunc
-
-; Arrondi signe : Int() tronque vers zero et ecraserait la moitie negative des
-; courbes (cf. issue #591).
-Func OrderRecall_RoundSigned($fValue)
-    If $fValue >= 0 Then Return Int($fValue + 0.5)
-    Return -Int(-$fValue + 0.5)
 EndFunc
 
 ;--- Offset de rendu de James -----------------------------------------------

@@ -111,8 +111,6 @@ Global Const $QUESTION_ATTACK_PALM_TO_HIT_MS = 250
 ; Le coup porte.
 Global Const $QUESTION_ATTACK_HIT_SFX = "assets/sounds/sfx/77__SFX_bigHit02.wav"
 
-Global Const $QUESTION_ATTACK_PI = 3.14159265358979
-
 Global Enum _
         $QUESTION_ATTACK_PHASE_IDLE = 0, _
         $QUESTION_ATTACK_PHASE_HOP, _
@@ -333,19 +331,10 @@ EndFunc
 
 ; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
 ; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est cueilli sur place. Arrondi signe : Int() tronque vers zero et
-; ecraserait la moitie basse de la courbe (cf. issue #591).
+; l'eleve est cueilli sur place. Courbe et arrondi signe : SkillHopCurve.au3
+; (cf. issue #591).
 Func QuestionAttack_GetTableHopOffsetY($iTableIndex)
     If Not QuestionAttack_IsHoppingTable($iTableIndex) Then Return 0
 
-    Local $fProgress = $g_fQuestionAttackPhaseMs / $QUESTION_ATTACK_HOP_MS
-    If $fProgress < 0 Then
-        $fProgress = 0
-    ElseIf $fProgress > 1 Then
-        $fProgress = 1
-    EndIf
-
-    Local $fScaled = -$QUESTION_ATTACK_HOP_PX * Sin($QUESTION_ATTACK_PI * $fProgress) * $WORLD_RENDER_SCALE
-    If $fScaled >= 0 Then Return Int($fScaled + 0.5)
-    Return -Int(-$fScaled + 0.5)
+    Return SkillHop_OffsetY($g_fQuestionAttackPhaseMs / $QUESTION_ATTACK_HOP_MS, $QUESTION_ATTACK_HOP_PX, $WORLD_RENDER_SCALE)
 EndFunc

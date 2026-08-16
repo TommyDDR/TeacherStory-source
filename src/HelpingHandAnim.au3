@@ -107,8 +107,6 @@ Global Const $HELPING_HAND_HOP_MS = 220
 ; de la pose de tir de James.
 Global Const $HELPING_HAND_REACTION_MS = $HELPING_HAND_SHOOT_HOLD_MS
 
-Global Const $HELPING_HAND_PI = 3.14159265358979
-
 Global Enum _
         $HELPING_HAND_PHASE_IDLE = 0, _
         $HELPING_HAND_PHASE_HOP, _
@@ -381,19 +379,10 @@ EndFunc
 
 ; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
 ; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est souleve sur place. Arrondi signe : Int() tronque vers zero et
-; ecraserait la moitie basse de la courbe (cf. issue #591).
+; l'eleve est souleve sur place. Courbe et arrondi signe : SkillHopCurve.au3
+; (cf. issue #591).
 Func HelpingHand_GetTableHopOffsetY($iTableIndex)
     If Not HelpingHand_IsHoppingTable($iTableIndex) Then Return 0
 
-    Local $fProgress = $g_fHelpingHandPhaseMs / $HELPING_HAND_HOP_MS
-    If $fProgress < 0 Then
-        $fProgress = 0
-    ElseIf $fProgress > 1 Then
-        $fProgress = 1
-    EndIf
-
-    Local $fScaled = -$HELPING_HAND_HOP_PX * Sin($HELPING_HAND_PI * $fProgress) * $WORLD_RENDER_SCALE
-    If $fScaled >= 0 Then Return Int($fScaled + 0.5)
-    Return -Int(-$fScaled + 0.5)
+    Return SkillHop_OffsetY($g_fHelpingHandPhaseMs / $HELPING_HAND_HOP_MS, $HELPING_HAND_HOP_PX, $WORLD_RENDER_SCALE)
 EndFunc

@@ -129,8 +129,6 @@ Global Const $TRICK_QUESTION_SMOKE_COLOR = $FX_COL_PROJLINES
 ; points et la fumee respirer avant que la tete ne soit rendue au jeu.
 Global Const $TRICK_QUESTION_HOLD_MS = 700
 
-Global Const $TRICK_QUESTION_PI = 3.14159265358979
-
 Global Enum _
         $TRICK_QUESTION_PHASE_IDLE = 0, _
         $TRICK_QUESTION_PHASE_HOP, _
@@ -378,28 +376,13 @@ Func TrickQuestion_GetTableMoveOffset($iTableIndex, ByRef $iDx, ByRef $iDy)
     If Not TrickQuestion_IsMovingTable($iTableIndex) Then Return False
 
     If $g_iTrickQuestionPhase = $TRICK_QUESTION_PHASE_HOP Then
-        Local $fHopProgress = TrickQuestion_Progress($g_fTrickQuestionPhaseMs / $TRICK_QUESTION_HOP_MS)
-        $iDy = TrickQuestion_RoundSigned(-$TRICK_QUESTION_HOP_PX * Sin($TRICK_QUESTION_PI * $fHopProgress) * $WORLD_RENDER_SCALE)
+        $iDy = SkillHop_OffsetY($g_fTrickQuestionPhaseMs / $TRICK_QUESTION_HOP_MS, _
+                $TRICK_QUESTION_HOP_PX, $WORLD_RENDER_SCALE)
         Return True
     EndIf
 
-    Local $fShakeProgress = TrickQuestion_Progress($g_fTrickQuestionPhaseMs / $TRICK_QUESTION_SHAKE_MS)
-    $iDx = TrickQuestion_RoundSigned($TRICK_QUESTION_SHAKE_PX * _
-            Sin(2 * $TRICK_QUESTION_PI * $TRICK_QUESTION_SHAKE_CYCLES * $fShakeProgress) * $WORLD_RENDER_SCALE)
+    Local $fShakeProgress = SkillHop_Clamp01($g_fTrickQuestionPhaseMs / $TRICK_QUESTION_SHAKE_MS)
+    $iDx = Utils_Round($TRICK_QUESTION_SHAKE_PX * _
+            Sin(2 * $ANIM_PI * $TRICK_QUESTION_SHAKE_CYCLES * $fShakeProgress) * $WORLD_RENDER_SCALE)
     Return True
-EndFunc
-
-; Avancement borne a [0, 1] : une frame longue peut depasser la fin de la phase
-; avant que Update ne la solde.
-Func TrickQuestion_Progress($fProgress)
-    If $fProgress < 0 Then Return 0
-    If $fProgress > 1 Then Return 1
-    Return $fProgress
-EndFunc
-
-; Arrondi signe : Int() tronque vers zero et ecraserait la moitie negative des
-; courbes (cf. issue #591).
-Func TrickQuestion_RoundSigned($fValue)
-    If $fValue >= 0 Then Return Int($fValue + 0.5)
-    Return -Int(-$fValue + 0.5)
 EndFunc

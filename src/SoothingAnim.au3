@@ -98,8 +98,6 @@ Global Const $SOOTHING_SHINE_OFFSET_Y = -8
 ; rose de soin ($FX_COL_SHINE) : il faut donc bien la passer explicitement.
 Global Const $SOOTHING_SHINE_COLOR = $FX_COL_SHINEMC
 
-Global Const $SOOTHING_PI = 3.14159265358979
-
 Global Enum _
         $SOOTHING_PHASE_IDLE = 0, _
         $SOOTHING_PHASE_HOP, _
@@ -279,19 +277,10 @@ EndFunc
 
 ; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
 ; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est souleve sur place. Arrondi signe : Int() tronque vers zero et
-; ecraserait la moitie basse de la courbe (cf. issue #591).
+; l'eleve est souleve sur place. Courbe et arrondi signe : SkillHopCurve.au3
+; (cf. issue #591).
 Func Soothing_GetTableHopOffsetY($iTableIndex)
     If Not Soothing_IsHoppingTable($iTableIndex) Then Return 0
 
-    Local $fProgress = $g_fSoothingPhaseMs / $SOOTHING_HOP_MS
-    If $fProgress < 0 Then
-        $fProgress = 0
-    ElseIf $fProgress > 1 Then
-        $fProgress = 1
-    EndIf
-
-    Local $fScaled = -$SOOTHING_HOP_PX * Sin($SOOTHING_PI * $fProgress) * $WORLD_RENDER_SCALE
-    If $fScaled >= 0 Then Return Int($fScaled + 0.5)
-    Return -Int(-$fScaled + 0.5)
+    Return SkillHop_OffsetY($g_fSoothingPhaseMs / $SOOTHING_HOP_MS, $SOOTHING_HOP_PX, $WORLD_RENDER_SCALE)
 EndFunc

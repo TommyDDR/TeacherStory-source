@@ -121,8 +121,6 @@ Global Const $GENERAL_PUNISHMENT_PAUSE_MS = 1000
 Global Const $GENERAL_PUNISHMENT_WRITE_FRAME_MS = 50
 Global Const $GENERAL_PUNISHMENT_WRITE_MS = 1000
 
-Global Const $GENERAL_PUNISHMENT_PI = 3.14159265358979
-
 Global Enum _
         $GENERAL_PUNISHMENT_PHASE_IDLE = 0, _
         $GENERAL_PUNISHMENT_PHASE_HOPS, _
@@ -439,15 +437,13 @@ EndFunc
 
 ; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
 ; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est cueilli sur place. Arrondi signe : Int() tronque vers zero et
-; ecraserait la moitie basse de la courbe (cf. issue #591).
+; l'eleve est cueilli sur place. Courbe et arrondi signe : SkillHopCurve.au3
+; (cf. issue #591).
 Func GeneralPunishment_GetTableHopOffsetY($iTableIndex)
     Local $fProgress = GeneralPunishment_GetHopProgress($iTableIndex)
     If $fProgress < 0 Then Return 0
 
-    Local $fScaled = -$GENERAL_PUNISHMENT_HOP_PX * Sin($GENERAL_PUNISHMENT_PI * $fProgress) * $WORLD_RENDER_SCALE
-    If $fScaled >= 0 Then Return Int($fScaled + 0.5)
-    Return -Int(-$fScaled + 0.5)
+    Return SkillHop_OffsetY($fProgress, $GENERAL_PUNISHMENT_HOP_PX, $WORLD_RENDER_SCALE)
 EndFunc
 
 ; Avancement du hop de l'eleve de cette table, dans [0, 1] -- ou -1 quand elle ne

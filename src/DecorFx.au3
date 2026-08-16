@@ -14,8 +14,6 @@
 ; du globe est un simple overlay : le globe reste baque, aucun rebuild.
 ; ============================================================================
 
-Global Const $DECORFX_PI = 3.14159265358979
-
 Global Const $DECORFX_HOP_HEIGHT_WORLD_PX = 2
 Global Const $DECORFX_HOP_DURATION_MS = 220
 
@@ -108,13 +106,6 @@ EndFunc
 
 ; --- Calcul des offsets courants ----------------------------------------------
 
-Func DecorFx_RoundSigned($fValue)
-    If $fValue >= 0 Then
-        Return Int($fValue + 0.5)
-    EndIf
-    Return -Int(-$fValue + 0.5)
-EndFunc
-
 ; Saut : arc sinusoidal (0 -> haut -> 0), en pixels ecran (negatif = vers le haut).
 Func DecorFx_HopOffsetY($hTimer)
     If $hTimer = 0 Then
@@ -124,7 +115,7 @@ Func DecorFx_HopOffsetY($hTimer)
     If $fProgress >= 1 Then
         Return 0
     EndIf
-    Return -DecorFx_RoundSigned($DECORFX_HOP_HEIGHT_WORLD_PX * Sin($DECORFX_PI * $fProgress) * $WORLD_RENDER_SCALE)
+    Return SkillHop_OffsetY($fProgress, $DECORFX_HOP_HEIGHT_WORLD_PX, $WORLD_RENDER_SCALE)
 EndFunc
 
 ; Tremblement : oscillation horizontale amortie a 0 aux extremites (10 cycles).
@@ -136,8 +127,8 @@ Func DecorFx_HamsterShakeOffsetX()
     If $fProgress >= 1 Then
         Return 0
     EndIf
-    Local $fWave = Sin(2 * $DECORFX_PI * $DECORFX_SHAKE_CYCLES * $fProgress)
-    Return DecorFx_RoundSigned($DECORFX_SHAKE_AMPLITUDE_WORLD_PX * $fWave * $WORLD_RENDER_SCALE)
+    Local $fWave = Sin(2 * $ANIM_PI * $DECORFX_SHAKE_CYCLES * $fProgress)
+    Return Utils_Round($DECORFX_SHAKE_AMPLITUDE_WORLD_PX * $fWave * $WORLD_RENDER_SCALE)
 EndFunc
 
 ; --- Rendu dynamique (par-dessus la scene statique, bloc ecole de Render_DrawScene)
@@ -175,7 +166,7 @@ Func DecorFx_DrawGlobeWind($hGraphics)
 
     Local $iGlobeLeftWorldX = $g_tScene[$SCENE_ROOM_1_X] + 182
     Local $iGlobeTopWorldY = $g_tScene[$SCENE_ROOM_1_Y] + 141
-    Local $iWorldX = $iGlobeLeftWorldX + $DECORFX_WIND_START_OFFSET_WORLD_PX + DecorFx_RoundSigned($DECORFX_WIND_TRAVEL_WORLD_PX * $fProgress)
+    Local $iWorldX = $iGlobeLeftWorldX + $DECORFX_WIND_START_OFFSET_WORLD_PX + Utils_Round($DECORFX_WIND_TRAVEL_WORLD_PX * $fProgress)
     ; Centrage vertical du vent sur le globe.
     Local $iWorldY = $iGlobeTopWorldY + Int((Render_GetAssetHeight($ASSET_DECO_GLOBE) - Render_GetAssetHeight($ASSET_WIND)) / 2)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WIND, $iWorldX, $iWorldY)

@@ -14,6 +14,7 @@
 #include "test_l10n_usage.au3"
 #include "test_save_serialize.au3"
 #include "test_hittest.au3"
+#include "test_skill_hop_curve.au3"
 #include "test_boredom_share.au3"
 #include "test_neighborhood.au3"
 #include "test_sequenced_queue.au3"
@@ -31,6 +32,7 @@ Test_Localization()
 Test_L10nUsage()
 Test_SaveSerialize()
 Test_HitTest()
+Test_SkillHopCurve()
 Test_BoredomShare()
 Test_Neighborhood()
 Test_SequencedQueue()

@@ -15,6 +15,10 @@
 ; de globals : la file du jeu ($g_aPendingSequencedAttacks) y est declaree avec
 ; $SEQQ_COLS, qui doit donc etre connu a ce moment-la.
 #include "SequencedQueue.au3"
+; Mecanique pure du saut des eleves (#977). Inclus ICI, avec les autres modules
+; sans dependance au jeu : $ANIM_PI y est declare, et les modules d'animation
+; l'utilisent.
+#include "SkillHopCurve.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)

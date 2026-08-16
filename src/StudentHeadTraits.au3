@@ -12,7 +12,6 @@
 ; s'ecartent de la tete pendant _MOVE_MS puis disparaissent en fondu.
 ; ============================================================================
 
-Global Const $HEAD_TRAITS_PI = 3.14159265358979
 Global Const $HEAD_TRAITS_COUNT = 6
 Global Const $HEAD_TRAITS_STEP_DEG = 36
 Global Const $HEAD_TRAITS_LEN = 3            ; longueur monde du trait
@@ -41,7 +40,7 @@ Func HeadTraits_Spawn($iStudent)
     For $k = 0 To $HEAD_TRAITS_COUNT - 1
         Local $fOffsetDeg = -90 + ($k * $HEAD_TRAITS_STEP_DEG)
         $g_aHeadTraits[$iBase + $k][$HEAD_TRAIT_STUDENT] = $iStudent
-        $g_aHeadTraits[$iBase + $k][$HEAD_TRAIT_OFFSET_RAD] = $fOffsetDeg * $HEAD_TRAITS_PI / 180
+        $g_aHeadTraits[$iBase + $k][$HEAD_TRAIT_OFFSET_RAD] = $fOffsetDeg * $ANIM_PI / 180
         $g_aHeadTraits[$iBase + $k][$HEAD_TRAIT_ELAPSED_MS] = 0
     Next
 EndFunc

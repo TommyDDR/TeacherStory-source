@@ -38,7 +38,6 @@ Global Const $PET_AUREOLE_OFFSET_Y = -10
 ; sans sous-pixel.
 Global Const $PET_AUREOLE_FLOAT_AMPLITUDE = 2
 Global Const $PET_AUREOLE_FLOAT_PERIOD_MS = 1800
-Global Const $PET_AUREOLE_PI = 3.14159265358979
 
 ; Horloge du flottement, demarree paresseusement au premier dessin : l'aureole
 ; boucle sans fin tant qu'il y a un chouchou, aucun etat par eleve n'est necessaire.
@@ -50,7 +49,7 @@ Func PetAureole_GetFloatOffsetY($fElapsedMs)
         Return 0
     EndIf
     Local $fPhase = Mod($fElapsedMs, $PET_AUREOLE_FLOAT_PERIOD_MS) / $PET_AUREOLE_FLOAT_PERIOD_MS
-    Return Round(Sin($fPhase * 2 * $PET_AUREOLE_PI) * $PET_AUREOLE_FLOAT_AMPLITUDE)
+    Return Round(Sin($fPhase * 2 * $ANIM_PI) * $PET_AUREOLE_FLOAT_AMPLITUDE)
 EndFunc
 
 ; Passe de dessin, appelee une fois par frame juste apres le tri de profondeur de

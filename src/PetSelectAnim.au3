@@ -65,8 +65,6 @@ Global Const $PET_SELECT_BLINK_TO_OVERLAY_MS = 1000
 Global Const $PET_SELECT_FX_MS = _
         ($PET_SELECT_GLOW_BLINK_COUNT * 2 * $PET_SELECT_GLOW_BLINK_MS) + $PET_SELECT_BLINK_TO_OVERLAY_MS
 
-Global Const $PET_SELECT_PI = 3.14159265358979
-
 Global Enum _
         $PET_SELECT_PHASE_IDLE = 0, _
         $PET_SELECT_PHASE_HOP, _
@@ -241,21 +239,12 @@ EndFunc
 
 ; Decalage vertical, en pixels ECRAN, a appliquer aux couches de l'eleve de cette
 ; table (0 quand elle ne saute pas). Demi-sinus, sans composante horizontale :
-; l'eleve est cueilli sur place. Arrondi signe : Int() tronque vers zero et
-; ecraserait la moitie basse de la courbe (cf. issue #591).
+; l'eleve est cueilli sur place. Courbe et arrondi signe : SkillHopCurve.au3
+; (cf. issue #591).
 Func PetSelect_GetTableHopOffsetY($iTableIndex)
     If Not PetSelect_IsHoppingTable($iTableIndex) Then Return 0
 
-    Local $fProgress = $g_fPetSelectPhaseMs / $PET_SELECT_HOP_MS
-    If $fProgress < 0 Then
-        $fProgress = 0
-    ElseIf $fProgress > 1 Then
-        $fProgress = 1
-    EndIf
-
-    Local $fScaled = -$PET_SELECT_HOP_PX * Sin($PET_SELECT_PI * $fProgress) * $WORLD_RENDER_SCALE
-    If $fScaled >= 0 Then Return Int($fScaled + 0.5)
-    Return -Int(-$fScaled + 0.5)
+    Return SkillHop_OffsetY($g_fPetSelectPhaseMs / $PET_SELECT_HOP_MS, $PET_SELECT_HOP_PX, $WORLD_RENDER_SCALE)
 EndFunc
 
 ; Vrai quand le contour jaune doit etre dessine autour de cet eleve : il clignote
