@@ -11,9 +11,12 @@
 ; repete toute la duree du cours, tant qu'on est en scene ecole.
 ;
 ; Contrairement au passant, c'est un sprite unique et fixe (pas de feuille de
-; pieds a animer) : l'automate se limite donc a HIDDEN / WALKING. L'ombre suit
-; une trajectoire strictement lineaire (aucun a-coup) ; seul le corps, dessine
-; par-dessus, saute occasionnellement d'1 px (petit a-coup de planche).
+; pieds a animer). L'ombre suit une trajectoire strictement lineaire (aucun
+; a-coup) ; seul le corps, dessine par-dessus, saute occasionnellement d'1 px
+; (petit a-coup de planche).
+;
+; Le cycle de vie (cadence d'apparition, traversee, sortie de champ) est porte
+; par la table partagee des acteurs de rue (StreetActorCommon.au3, issue #980).
 ; ============================================================================
 
 ; --- Reference de la ligne de marche (point ou k = 0), relative a l'origine
@@ -55,48 +58,32 @@ Global Const $SKATER_HOP_DURATION_MS = 100
 Global Const $SKATER_HOP_MIN_MS = 250
 Global Const $SKATER_HOP_MAX_MS = 750
 
-; --- Automate ----------------------------------------------------------------
-Global Enum _
-        $SKATER_STATE_HIDDEN = 0, _
-        $SKATER_STATE_WALKING
-
 ; --- Etat runtime (rien de persiste) -----------------------------------------
-Global $g_iSkaterState = $SKATER_STATE_HIDDEN
-Global $g_fSkaterK = $SKATER_K_SPAWN
-Global $g_hSkaterSpawnTimer = 0
-Global $g_iSkaterSpawnDelayMs = 0
-
+; Etat de traversee et cadence d'apparition : table partagee des acteurs de rue
+; (cf. StreetActorCommon.au3). Seul le saut du corps reste propre au module.
 Global $g_hSkaterHopTimer = 0
 Global $g_iSkaterHopDelayMs = 0
 Global $g_hSkaterHopActiveTimer = 0
 
 ; ============================================================================
-; Cycle de vie
+; Cycle de vie (delegue a la table des acteurs de rue)
 ; ============================================================================
 
-Func Skater_Reset()
-    $g_iSkaterState = $SKATER_STATE_HIDDEN
-    Skater_ArmSpawnTimer()
+Func Skater_ConfigureStreetActor()
+    StreetActor_Configure($STREET_ACTOR_SKATER, $SKATER_LINE_OFFSET_X, $SKATER_LINE_OFFSET_Y, _
+            $SKATER_AXIS_DX, $SKATER_AXIS_DY, $SKATER_K_SPAWN, $SKATER_K_DESPAWN, _
+            $SKATER_SPEED_K, $SKATER_SPAWN_MIN_MS, $SKATER_SPAWN_MAX_MS)
 EndFunc
 
-Func Skater_ArmSpawnTimer()
-    $g_hSkaterSpawnTimer = TimerInit()
-    $g_iSkaterSpawnDelayMs = Random($SKATER_SPAWN_MIN_MS, $SKATER_SPAWN_MAX_MS, 1)
+; Au depart : aucun saut en cours, on tire le delai du premier.
+Func Skater_OnSpawn()
+    $g_hSkaterHopActiveTimer = 0
+    Skater_ArmNextHop()
 EndFunc
 
 ; Force un passage immediat (touche K), si aucun skateboarder n'est deja en cours.
 Func Skater_TriggerManualPass()
-    If $g_iSkaterState = $SKATER_STATE_WALKING Then
-        Return
-    EndIf
-    Skater_Spawn()
-EndFunc
-
-Func Skater_Spawn()
-    $g_iSkaterState = $SKATER_STATE_WALKING
-    $g_fSkaterK = $SKATER_K_SPAWN
-    $g_hSkaterHopActiveTimer = 0
-    Skater_ArmNextHop()
+    StreetActor_TriggerManualPass($STREET_ACTOR_SKATER, "Skater_OnSpawn")
 EndFunc
 
 ; ============================================================================
@@ -104,68 +91,22 @@ EndFunc
 ; ============================================================================
 
 Func Skater_Update()
-    If Not Scene_IsSchool() Then
-        ; Hors ecole : on remet l'evenement au repos (rien de persiste) et on
-        ; rearme la cadence pour le prochain passage en classe.
-        If $g_iSkaterState <> $SKATER_STATE_HIDDEN Or $g_hSkaterSpawnTimer = 0 Then
-            Skater_Reset()
-        EndIf
-        Return
-    EndIf
-
-    Switch $g_iSkaterState
-        Case $SKATER_STATE_HIDDEN
-            If $g_hSkaterSpawnTimer = 0 Then
-                Skater_ArmSpawnTimer()
-            ElseIf TimerDiff($g_hSkaterSpawnTimer) >= $g_iSkaterSpawnDelayMs Then
-                Skater_Spawn()
-            EndIf
-
-        Case $SKATER_STATE_WALKING
-            Skater_AdvanceWalk()
-            Skater_UpdateHop()
-    EndSwitch
-EndFunc
-
-Func Skater_AdvanceWalk()
-    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    $g_fSkaterK -= $SKATER_SPEED_K * $fDt
-    If $g_fSkaterK <= $SKATER_K_DESPAWN Then
-        $g_iSkaterState = $SKATER_STATE_HIDDEN
-        Skater_ArmSpawnTimer()
-    EndIf
+    StreetActor_UpdateLifecycle($STREET_ACTOR_SKATER, "Skater_OnSpawn", "Skater_UpdateHop")
 EndFunc
 
 ; Tire le delai avant le prochain saut du corps.
 Func Skater_ArmNextHop()
-    $g_hSkaterHopTimer = TimerInit()
-    $g_iSkaterHopDelayMs = Random($SKATER_HOP_MIN_MS, $SKATER_HOP_MAX_MS, 1)
+    StreetActor_ArmTimer($g_hSkaterHopTimer, $g_iSkaterHopDelayMs, $SKATER_HOP_MIN_MS, $SKATER_HOP_MAX_MS)
 EndFunc
 
 Func Skater_UpdateHop()
-    If $g_hSkaterHopActiveTimer <> 0 Then
-        If TimerDiff($g_hSkaterHopActiveTimer) >= $SKATER_HOP_DURATION_MS Then
-            $g_hSkaterHopActiveTimer = 0
-            Skater_ArmNextHop()
-        EndIf
-        Return
-    EndIf
-
-    If $g_hSkaterHopTimer = 0 Then
-        Skater_ArmNextHop()
-        Return
-    EndIf
-    If TimerDiff($g_hSkaterHopTimer) >= $g_iSkaterHopDelayMs Then
-        $g_hSkaterHopActiveTimer = TimerInit()
-    EndIf
+    StreetActor_UpdateHop($g_hSkaterHopTimer, $g_iSkaterHopDelayMs, $g_hSkaterHopActiveTimer, _
+            $SKATER_HOP_DURATION_MS, $SKATER_HOP_MIN_MS, $SKATER_HOP_MAX_MS)
 EndFunc
 
 ; Decalage vertical courant du corps du fait du saut (0 si pas en cours de saut).
 Func Skater_GetHopOffsetY()
-    If $g_hSkaterHopActiveTimer = 0 Then
-        Return 0
-    EndIf
-    Return -$SKATER_HOP_HEIGHT_PX
+    Return StreetActor_GetHopOffsetY($g_hSkaterHopActiveTimer, $SKATER_HOP_HEIGHT_PX)
 EndFunc
 
 ; ============================================================================
@@ -174,17 +115,14 @@ EndFunc
 ; ============================================================================
 
 Func Skater_DrawToGraphics($hGraphics)
-    If $g_iSkaterState <> $SKATER_STATE_WALKING Then
+    If Not StreetActor_IsActive($STREET_ACTOR_SKATER) Then
         Return
     EndIf
 
-    Local $fLineX = 0, $fLineY = 0
-    StreetActor_GetLineOrigin($fLineX, $fLineY, $SKATER_LINE_OFFSET_X, $SKATER_LINE_OFFSET_Y)
-
     ; Position de reference strictement lineaire (aucun saut) : c'est elle qui
     ; porte l'ombre au sol.
-    Local $fBaseX = $fLineX + ($g_fSkaterK * $SKATER_AXIS_DX)
-    Local $fBaseY = $fLineY + ($g_fSkaterK * $SKATER_AXIS_DY)
+    Local $fBaseX = 0, $fBaseY = 0
+    StreetActor_GetPosition($STREET_ACTOR_SKATER, $fBaseX, $fBaseY)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKATER_OMBRE, $fBaseX + $SKATER_OMBRE_OFFSET_X, $fBaseY + $SKATER_OMBRE_OFFSET_Y)
 

@@ -83,17 +83,9 @@ Global Const $PASSANT_DOG_FEET_FRAME_COUNT = 4
 Global Const $PASSANT_DOG_FEET_FRAME_MS = 150
 Global Const $PASSANT_DOG_FEET_SHEET_PATH = "assets/images/anim_events/passant_dog/passant_pieds.png"
 
-; --- Automate ----------------------------------------------------------------
-Global Enum _
-        $PASSANT_DOG_STATE_HIDDEN = 0, _
-        $PASSANT_DOG_STATE_WALKING
-
 ; --- Etat runtime (rien de persiste) -----------------------------------------
-Global $g_iPassantDogState = $PASSANT_DOG_STATE_HIDDEN
-Global $g_fPassantDogK = $PASSANT_DOG_K_SPAWN
-Global $g_hPassantDogSpawnTimer = 0
-Global $g_iPassantDogSpawnDelayMs = 0
-
+; Etat de traversee et cadence d'apparition : table partagee des acteurs de rue
+; (cf. StreetActorCommon.au3). Cycle de pieds et flottement du chien restent ici.
 Global $g_iPassantDogFeetFrame = 0
 Global $g_hPassantDogFeetTimer = 0
 Global $g_hPassantDogFeetSheet = 0
@@ -109,14 +101,7 @@ Global $g_fPassantDogWobbleToY = 0.0
 ; ============================================================================
 
 Func PassantDog_GetFeetSheet()
-    If $g_hPassantDogFeetSheet <> 0 Then
-        Return $g_hPassantDogFeetSheet
-    EndIf
-    $g_hPassantDogFeetSheet = Render_LoadImage($PASSANT_DOG_FEET_SHEET_PATH)
-    If $g_hPassantDogFeetSheet <> 0 Then
-        Render_RegisterDisposer("PassantDog_Dispose")
-    EndIf
-    Return $g_hPassantDogFeetSheet
+    Return StreetActor_GetLazySheet($g_hPassantDogFeetSheet, $PASSANT_DOG_FEET_SHEET_PATH, "PassantDog_Dispose")
 EndFunc
 
 Func PassantDog_Dispose()
@@ -130,28 +115,15 @@ EndFunc
 ; Cycle de vie
 ; ============================================================================
 
-Func PassantDog_Reset()
-    $g_iPassantDogState = $PASSANT_DOG_STATE_HIDDEN
-    PassantDog_ArmSpawnTimer()
+Func PassantDog_ConfigureStreetActor()
+    StreetActor_Configure($STREET_ACTOR_PASSANT_DOG, $PASSANT_DOG_LINE_OFFSET_X, $PASSANT_DOG_LINE_OFFSET_Y, _
+            $PASSANT_DOG_AXIS_DX, $PASSANT_DOG_AXIS_DY, $PASSANT_DOG_K_SPAWN, $PASSANT_DOG_K_DESPAWN, _
+            $PASSANT_DOG_SPEED_K, $PASSANT_DOG_SPAWN_MIN_MS, $PASSANT_DOG_SPAWN_MAX_MS)
 EndFunc
 
-Func PassantDog_ArmSpawnTimer()
-    $g_hPassantDogSpawnTimer = TimerInit()
-    $g_iPassantDogSpawnDelayMs = Random($PASSANT_DOG_SPAWN_MIN_MS, $PASSANT_DOG_SPAWN_MAX_MS, 1)
-EndFunc
-
-; Force un passage immediat (touche P), si aucun passant n'est deja en cours.
-Func PassantDog_TriggerManualPass()
-    If $g_iPassantDogState = $PASSANT_DOG_STATE_WALKING Then
-        Return
-    EndIf
-    PassantDog_Spawn()
-EndFunc
-
-Func PassantDog_Spawn()
-    $g_iPassantDogState = $PASSANT_DOG_STATE_WALKING
-    $g_fPassantDogK = $PASSANT_DOG_K_SPAWN
-
+; Au depart : cycle de pieds repris a la premiere frame, chien recale sur la
+; ligne de marche avant sa premiere cible de flottement.
+Func PassantDog_OnSpawn()
     $g_iPassantDogFeetFrame = 0
     $g_hPassantDogFeetTimer = TimerInit()
 
@@ -161,54 +133,26 @@ Func PassantDog_Spawn()
     $g_hPassantDogWobbleTimer = TimerInit()
 EndFunc
 
+; Force un passage immediat (touche P), si aucun passant n'est deja en cours.
+Func PassantDog_TriggerManualPass()
+    StreetActor_TriggerManualPass($STREET_ACTOR_PASSANT_DOG, "PassantDog_OnSpawn")
+EndFunc
+
 ; ============================================================================
 ; Update (appele chaque frame en scene ecole, cf. Game_Update)
 ; ============================================================================
 
 Func PassantDog_Update()
-    If Not Scene_IsSchool() Then
-        ; Hors ecole : on remet l'evenement au repos (rien de persiste) et on
-        ; rearme la cadence pour le prochain passage en classe.
-        If $g_iPassantDogState <> $PASSANT_DOG_STATE_HIDDEN Or $g_hPassantDogSpawnTimer = 0 Then
-            PassantDog_Reset()
-        EndIf
-        Return
-    EndIf
-
-    Switch $g_iPassantDogState
-        Case $PASSANT_DOG_STATE_HIDDEN
-            If $g_hPassantDogSpawnTimer = 0 Then
-                PassantDog_ArmSpawnTimer()
-            ElseIf TimerDiff($g_hPassantDogSpawnTimer) >= $g_iPassantDogSpawnDelayMs Then
-                PassantDog_Spawn()
-            EndIf
-
-        Case $PASSANT_DOG_STATE_WALKING
-            PassantDog_AdvanceWalk()
-            PassantDog_UpdateFeetFrame()
-            PassantDog_UpdateWobble()
-    EndSwitch
+    StreetActor_UpdateLifecycle($STREET_ACTOR_PASSANT_DOG, "PassantDog_OnSpawn", "PassantDog_OnActive")
 EndFunc
 
-Func PassantDog_AdvanceWalk()
-    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    $g_fPassantDogK -= $PASSANT_DOG_SPEED_K * $fDt
-    If $g_fPassantDogK <= $PASSANT_DOG_K_DESPAWN Then
-        $g_iPassantDogState = $PASSANT_DOG_STATE_HIDDEN
-        PassantDog_ArmSpawnTimer()
-    EndIf
+Func PassantDog_OnActive()
+    PassantDog_UpdateFeetFrame()
+    PassantDog_UpdateWobble()
 EndFunc
 
 Func PassantDog_UpdateFeetFrame()
-    If $g_hPassantDogFeetTimer = 0 Then
-        $g_hPassantDogFeetTimer = TimerInit()
-        Return
-    EndIf
-    If TimerDiff($g_hPassantDogFeetTimer) < $PASSANT_DOG_FEET_FRAME_MS Then
-        Return
-    EndIf
-    $g_hPassantDogFeetTimer = TimerInit()
-    $g_iPassantDogFeetFrame = Mod($g_iPassantDogFeetFrame + 1, $PASSANT_DOG_FEET_FRAME_COUNT)
+    StreetActor_TickFrame($g_hPassantDogFeetTimer, $g_iPassantDogFeetFrame, $PASSANT_DOG_FEET_FRAME_MS, $PASSANT_DOG_FEET_FRAME_COUNT)
 EndFunc
 
 ; Tire une nouvelle cible de flottement pour le chien (dans les bornes
@@ -254,15 +198,12 @@ EndFunc
 ; ============================================================================
 
 Func PassantDog_DrawToGraphics($hGraphics)
-    If $g_iPassantDogState <> $PASSANT_DOG_STATE_WALKING Then
+    If Not StreetActor_IsActive($STREET_ACTOR_PASSANT_DOG) Then
         Return
     EndIf
 
-    Local $fLineX = 0, $fLineY = 0
-    StreetActor_GetLineOrigin($fLineX, $fLineY, $PASSANT_DOG_LINE_OFFSET_X, $PASSANT_DOG_LINE_OFFSET_Y)
-
-    Local $fBaseX = $fLineX + ($g_fPassantDogK * $PASSANT_DOG_AXIS_DX)
-    Local $fBaseY = $fLineY + ($g_fPassantDogK * $PASSANT_DOG_AXIS_DY)
+    Local $fBaseX = 0, $fBaseY = 0
+    StreetActor_GetPosition($STREET_ACTOR_PASSANT_DOG, $fBaseX, $fBaseY)
 
     ; Ancre reelle du passant (position du corps, apres son propre offset) :
     ; la laisse part de sa main, donc elle doit suivre CETTE ancre, pas la
@@ -287,18 +228,6 @@ Func PassantDog_DrawToGraphics($hGraphics)
 EndFunc
 
 Func PassantDog_DrawFeet($hGraphics, $fWorldX, $fWorldY)
-    Local $hSheet = PassantDog_GetFeetSheet()
-    If $hSheet = 0 Then
-        Return
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($fWorldX)
-    Local $iScreenY = Render_WorldToScreenY($fWorldY)
-    Local $iDstW = Render_ScaledSize($PASSANT_DOG_FEET_FRAME_W)
-    Local $iDstH = Render_ScaledSize($PASSANT_DOG_FEET_FRAME_H)
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
-            $g_iPassantDogFeetFrame * $PASSANT_DOG_FEET_FRAME_W, 0, _
-            $PASSANT_DOG_FEET_FRAME_W, $PASSANT_DOG_FEET_FRAME_H, _
-            $iScreenX, $iScreenY, $iDstW, $iDstH)
+    StreetActor_DrawSheetCell($hGraphics, PassantDog_GetFeetSheet(), $g_iPassantDogFeetFrame, _
+            $PASSANT_DOG_FEET_FRAME_W, $PASSANT_DOG_FEET_FRAME_H, $fWorldX, $fWorldY)
 EndFunc

@@ -199,7 +199,7 @@ Func CorridorProf_Update()
 EndFunc
 
 ; Descend le long de l'axe ; une fois hors champ, le prof disparait et le timer
-; se rearme (meme forme que Vieux_AdvanceWalk / Skater_AdvanceWalk).
+; se rearme (meme forme que StreetActor_Advance, StreetActorCommon.au3).
 Func CorridorProf_AdvanceWalk()
     $g_fCorridorProfK -= $CORRIDOR_PROF_SPEED_K * $g_tEngine[$ENGINE_DELTA_MS]
     If $g_fCorridorProfK <= $CORRIDOR_PROF_K_DESPAWN Then

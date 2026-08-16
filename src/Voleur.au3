@@ -77,17 +77,9 @@ Global Const $VOLEUR_HEAD_FRAME_COUNT = 3
 Global Const $VOLEUR_HEAD_FRAME_MS = 180
 Global Const $VOLEUR_HEAD_SHEET_PATH = "assets/images/anim_events/voleur/voleur_tete.png"
 
-; --- Automate ----------------------------------------------------------------
-Global Enum _
-        $VOLEUR_STATE_HIDDEN = 0, _
-        $VOLEUR_STATE_RUNNING
-
 ; --- Etat runtime (rien de persiste) -----------------------------------------
-Global $g_iVoleurState = $VOLEUR_STATE_HIDDEN
-Global $g_fVoleurK = $VOLEUR_K_SPAWN
-Global $g_hVoleurSpawnTimer = 0
-Global $g_iVoleurSpawnDelayMs = 0
-
+; Etat de traversee et cadence d'apparition : table partagee des acteurs de rue
+; (cf. StreetActorCommon.au3). Seuls les cycles corps/tete restent ici.
 Global $g_iVoleurBodyFrame = 0
 Global $g_hVoleurBodyTimer = 0
 Global $g_hVoleurBodySheet = 0
@@ -101,25 +93,11 @@ Global $g_hVoleurHeadSheet = 0
 ; ============================================================================
 
 Func Voleur_GetBodySheet()
-    If $g_hVoleurBodySheet <> 0 Then
-        Return $g_hVoleurBodySheet
-    EndIf
-    $g_hVoleurBodySheet = Render_LoadImage($VOLEUR_BODY_SHEET_PATH)
-    If $g_hVoleurBodySheet <> 0 Then
-        Render_RegisterDisposer("Voleur_Dispose")
-    EndIf
-    Return $g_hVoleurBodySheet
+    Return StreetActor_GetLazySheet($g_hVoleurBodySheet, $VOLEUR_BODY_SHEET_PATH, "Voleur_Dispose")
 EndFunc
 
 Func Voleur_GetHeadSheet()
-    If $g_hVoleurHeadSheet <> 0 Then
-        Return $g_hVoleurHeadSheet
-    EndIf
-    $g_hVoleurHeadSheet = Render_LoadImage($VOLEUR_HEAD_SHEET_PATH)
-    If $g_hVoleurHeadSheet <> 0 Then
-        Render_RegisterDisposer("Voleur_Dispose")
-    EndIf
-    Return $g_hVoleurHeadSheet
+    Return StreetActor_GetLazySheet($g_hVoleurHeadSheet, $VOLEUR_HEAD_SHEET_PATH, "Voleur_Dispose")
 EndFunc
 
 Func Voleur_Dispose()
@@ -137,28 +115,14 @@ EndFunc
 ; Cycle de vie
 ; ============================================================================
 
-Func Voleur_Reset()
-    $g_iVoleurState = $VOLEUR_STATE_HIDDEN
-    Voleur_ArmSpawnTimer()
+Func Voleur_ConfigureStreetActor()
+    StreetActor_Configure($STREET_ACTOR_VOLEUR, $VOLEUR_LINE_OFFSET_X, $VOLEUR_LINE_OFFSET_Y, _
+            $VOLEUR_AXIS_DX, $VOLEUR_AXIS_DY, $VOLEUR_K_SPAWN, $VOLEUR_K_DESPAWN, _
+            $VOLEUR_SPEED_K, $VOLEUR_SPAWN_MIN_MS, $VOLEUR_SPAWN_MAX_MS)
 EndFunc
 
-Func Voleur_ArmSpawnTimer()
-    $g_hVoleurSpawnTimer = TimerInit()
-    $g_iVoleurSpawnDelayMs = Random($VOLEUR_SPAWN_MIN_MS, $VOLEUR_SPAWN_MAX_MS, 1)
-EndFunc
-
-; Force un passage immediat (touche V), si aucun voleur n'est deja en cours.
-Func Voleur_TriggerManualPass()
-    If $g_iVoleurState = $VOLEUR_STATE_RUNNING Then
-        Return
-    EndIf
-    Voleur_Spawn()
-EndFunc
-
-Func Voleur_Spawn()
-    $g_iVoleurState = $VOLEUR_STATE_RUNNING
-    $g_fVoleurK = $VOLEUR_K_SPAWN
-
+; Au depart : les deux cycles (corps et tete) repris a leur premiere frame.
+Func Voleur_OnSpawn()
     $g_iVoleurBodyFrame = 0
     $g_hVoleurBodyTimer = TimerInit()
 
@@ -166,66 +130,30 @@ Func Voleur_Spawn()
     $g_hVoleurHeadTimer = TimerInit()
 EndFunc
 
+; Force un passage immediat (touche V), si aucun voleur n'est deja en cours.
+Func Voleur_TriggerManualPass()
+    StreetActor_TriggerManualPass($STREET_ACTOR_VOLEUR, "Voleur_OnSpawn")
+EndFunc
+
 ; ============================================================================
 ; Update (appele chaque frame en scene ecole, cf. Game_Update)
 ; ============================================================================
 
 Func Voleur_Update()
-    If Not Scene_IsSchool() Then
-        ; Hors ecole : on remet l'evenement au repos (rien de persiste) et on
-        ; rearme la cadence pour le prochain passage en classe.
-        If $g_iVoleurState <> $VOLEUR_STATE_HIDDEN Or $g_hVoleurSpawnTimer = 0 Then
-            Voleur_Reset()
-        EndIf
-        Return
-    EndIf
-
-    Switch $g_iVoleurState
-        Case $VOLEUR_STATE_HIDDEN
-            If $g_hVoleurSpawnTimer = 0 Then
-                Voleur_ArmSpawnTimer()
-            ElseIf TimerDiff($g_hVoleurSpawnTimer) >= $g_iVoleurSpawnDelayMs Then
-                Voleur_Spawn()
-            EndIf
-
-        Case $VOLEUR_STATE_RUNNING
-            Voleur_AdvanceRun()
-            Voleur_UpdateBodyFrame()
-            Voleur_UpdateHeadFrame()
-    EndSwitch
+    StreetActor_UpdateLifecycle($STREET_ACTOR_VOLEUR, "Voleur_OnSpawn", "Voleur_OnActive")
 EndFunc
 
-Func Voleur_AdvanceRun()
-    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    $g_fVoleurK -= $VOLEUR_SPEED_K * $fDt
-    If $g_fVoleurK <= $VOLEUR_K_DESPAWN Then
-        $g_iVoleurState = $VOLEUR_STATE_HIDDEN
-        Voleur_ArmSpawnTimer()
-    EndIf
+Func Voleur_OnActive()
+    Voleur_UpdateBodyFrame()
+    Voleur_UpdateHeadFrame()
 EndFunc
 
 Func Voleur_UpdateBodyFrame()
-    If $g_hVoleurBodyTimer = 0 Then
-        $g_hVoleurBodyTimer = TimerInit()
-        Return
-    EndIf
-    If TimerDiff($g_hVoleurBodyTimer) < $VOLEUR_BODY_FRAME_MS Then
-        Return
-    EndIf
-    $g_hVoleurBodyTimer = TimerInit()
-    $g_iVoleurBodyFrame = Mod($g_iVoleurBodyFrame + 1, $VOLEUR_BODY_FRAME_COUNT)
+    StreetActor_TickFrame($g_hVoleurBodyTimer, $g_iVoleurBodyFrame, $VOLEUR_BODY_FRAME_MS, $VOLEUR_BODY_FRAME_COUNT)
 EndFunc
 
 Func Voleur_UpdateHeadFrame()
-    If $g_hVoleurHeadTimer = 0 Then
-        $g_hVoleurHeadTimer = TimerInit()
-        Return
-    EndIf
-    If TimerDiff($g_hVoleurHeadTimer) < $VOLEUR_HEAD_FRAME_MS Then
-        Return
-    EndIf
-    $g_hVoleurHeadTimer = TimerInit()
-    $g_iVoleurHeadFrame = Mod($g_iVoleurHeadFrame + 1, $VOLEUR_HEAD_FRAME_COUNT)
+    StreetActor_TickFrame($g_hVoleurHeadTimer, $g_iVoleurHeadFrame, $VOLEUR_HEAD_FRAME_MS, $VOLEUR_HEAD_FRAME_COUNT)
 EndFunc
 
 ; Rebond de course pour une frame de corps donnee (0px / 1px / 2px...).
@@ -239,17 +167,14 @@ EndFunc
 ; ============================================================================
 
 Func Voleur_DrawToGraphics($hGraphics)
-    If $g_iVoleurState <> $VOLEUR_STATE_RUNNING Then
+    If Not StreetActor_IsActive($STREET_ACTOR_VOLEUR) Then
         Return
     EndIf
 
-    Local $fLineX = 0, $fLineY = 0
-    StreetActor_GetLineOrigin($fLineX, $fLineY, $VOLEUR_LINE_OFFSET_X, $VOLEUR_LINE_OFFSET_Y)
-
     ; Position de reference strictement lineaire (aucun rebond) : c'est elle
     ; qui porte l'ombre au sol.
-    Local $fBaseX = $fLineX + ($g_fVoleurK * $VOLEUR_AXIS_DX)
-    Local $fBaseY = $fLineY + ($g_fVoleurK * $VOLEUR_AXIS_DY)
+    Local $fBaseX = 0, $fBaseY = 0
+    StreetActor_GetPosition($STREET_ACTOR_VOLEUR, $fBaseX, $fBaseY)
 
     Local $fBounceOffsetY = Voleur_GetBounceOffsetYForFrame($g_iVoleurBodyFrame)
     Local $iSacFrame = Mod($g_iVoleurBodyFrame - 1 + $VOLEUR_BODY_FRAME_COUNT, $VOLEUR_BODY_FRAME_COUNT)
@@ -271,35 +196,11 @@ Func Voleur_DrawSac($hGraphics, $fWorldX, $fWorldY)
 EndFunc
 
 Func Voleur_DrawBody($hGraphics, $fWorldX, $fWorldY)
-    Local $hSheet = Voleur_GetBodySheet()
-    If $hSheet = 0 Then
-        Return
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($fWorldX)
-    Local $iScreenY = Render_WorldToScreenY($fWorldY)
-    Local $iDstW = Render_ScaledSize($VOLEUR_BODY_FRAME_W)
-    Local $iDstH = Render_ScaledSize($VOLEUR_BODY_FRAME_H)
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
-            $g_iVoleurBodyFrame * $VOLEUR_BODY_FRAME_W, 0, _
-            $VOLEUR_BODY_FRAME_W, $VOLEUR_BODY_FRAME_H, _
-            $iScreenX, $iScreenY, $iDstW, $iDstH)
+    StreetActor_DrawSheetCell($hGraphics, Voleur_GetBodySheet(), $g_iVoleurBodyFrame, _
+            $VOLEUR_BODY_FRAME_W, $VOLEUR_BODY_FRAME_H, $fWorldX, $fWorldY)
 EndFunc
 
 Func Voleur_DrawHead($hGraphics, $fWorldX, $fWorldY)
-    Local $hSheet = Voleur_GetHeadSheet()
-    If $hSheet = 0 Then
-        Return
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($fWorldX)
-    Local $iScreenY = Render_WorldToScreenY($fWorldY)
-    Local $iDstW = Render_ScaledSize($VOLEUR_HEAD_FRAME_W)
-    Local $iDstH = Render_ScaledSize($VOLEUR_HEAD_FRAME_H)
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
-            $g_iVoleurHeadFrame * $VOLEUR_HEAD_FRAME_W, 0, _
-            $VOLEUR_HEAD_FRAME_W, $VOLEUR_HEAD_FRAME_H, _
-            $iScreenX, $iScreenY, $iDstW, $iDstH)
+    StreetActor_DrawSheetCell($hGraphics, Voleur_GetHeadSheet(), $g_iVoleurHeadFrame, _
+            $VOLEUR_HEAD_FRAME_W, $VOLEUR_HEAD_FRAME_H, $fWorldX, $fWorldY)
 EndFunc

@@ -2261,6 +2261,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderWorld.au3"
 #include "Bus.au3"
 #include "StreetActorCommon.au3"
+; Avant Moto.au3 et JamesScooter.au3, les deux emetteurs de fumee (issue #980).
+#include "StreetSmoke.au3"
 #include "PassantDog.au3"
 #include "Skater.au3"
 #include "Voleur.au3"
@@ -5511,6 +5513,10 @@ Func Game_Update()
         Moto_Update()
         JamesScooter_Update()
         Vieux_Update()
+        ; Vieillissement des nuages de fumee des deux vehicules, en un seul
+        ; passage et HORS de leurs automates : un nuage deja cree continue de
+        ; s'estomper meme apres le depart du vehicule (issue #980).
+        StreetSmoke_UpdateAll()
         StudentWalk_Update()
         ExclusionCutscene_Update()
         MoveTableAnim_Update()

@@ -61,17 +61,9 @@ Global Const $VIEUX_BODY_FRAME_COUNT = 3
 Global Const $VIEUX_BODY_FRAME_MS = 220
 Global Const $VIEUX_BODY_SHEET_PATH = "assets/images/anim_events/vieux/vieux-walk.png"
 
-; --- Automate ----------------------------------------------------------------
-Global Enum _
-        $VIEUX_STATE_HIDDEN = 0, _
-        $VIEUX_STATE_WALKING
-
 ; --- Etat runtime (rien de persiste) -----------------------------------------
-Global $g_iVieuxState = $VIEUX_STATE_HIDDEN
-Global $g_fVieuxK = $VIEUX_K_SPAWN
-Global $g_hVieuxSpawnTimer = 0
-Global $g_iVieuxSpawnDelayMs = 0
-
+; Etat de traversee et cadence d'apparition : table partagee des acteurs de rue
+; (cf. StreetActorCommon.au3). Seul le cycle de marche reste propre au module.
 Global $g_iVieuxBodyFrame = 0
 Global $g_hVieuxBodyTimer = 0
 Global $g_hVieuxBodySheet = 0
@@ -81,14 +73,7 @@ Global $g_hVieuxBodySheet = 0
 ; ============================================================================
 
 Func Vieux_GetBodySheet()
-    If $g_hVieuxBodySheet <> 0 Then
-        Return $g_hVieuxBodySheet
-    EndIf
-    $g_hVieuxBodySheet = Render_LoadImage($VIEUX_BODY_SHEET_PATH)
-    If $g_hVieuxBodySheet <> 0 Then
-        Render_RegisterDisposer("Vieux_Dispose")
-    EndIf
-    Return $g_hVieuxBodySheet
+    Return StreetActor_GetLazySheet($g_hVieuxBodySheet, $VIEUX_BODY_SHEET_PATH, "Vieux_Dispose")
 EndFunc
 
 Func Vieux_Dispose()
@@ -102,30 +87,21 @@ EndFunc
 ; Cycle de vie
 ; ============================================================================
 
-Func Vieux_Reset()
-    $g_iVieuxState = $VIEUX_STATE_HIDDEN
-    Vieux_ArmSpawnTimer()
+Func Vieux_ConfigureStreetActor()
+    StreetActor_Configure($STREET_ACTOR_VIEUX, $VIEUX_LINE_OFFSET_X, $VIEUX_LINE_OFFSET_Y, _
+            $VIEUX_AXIS_DX, $VIEUX_AXIS_DY, $VIEUX_K_SPAWN, $VIEUX_K_DESPAWN, _
+            $VIEUX_SPEED_K, $VIEUX_SPAWN_MIN_MS, $VIEUX_SPAWN_MAX_MS)
 EndFunc
 
-Func Vieux_ArmSpawnTimer()
-    $g_hVieuxSpawnTimer = TimerInit()
-    $g_iVieuxSpawnDelayMs = Random($VIEUX_SPAWN_MIN_MS, $VIEUX_SPAWN_MAX_MS, 1)
+; Au depart : cycle de marche repris a la premiere frame.
+Func Vieux_OnSpawn()
+    $g_iVieuxBodyFrame = 0
+    $g_hVieuxBodyTimer = TimerInit()
 EndFunc
 
 ; Force un passage immediat (touche X), si aucun vieux n'est deja en cours.
 Func Vieux_TriggerManualPass()
-    If $g_iVieuxState = $VIEUX_STATE_WALKING Then
-        Return
-    EndIf
-    Vieux_Spawn()
-EndFunc
-
-Func Vieux_Spawn()
-    $g_iVieuxState = $VIEUX_STATE_WALKING
-    $g_fVieuxK = $VIEUX_K_SPAWN
-
-    $g_iVieuxBodyFrame = 0
-    $g_hVieuxBodyTimer = TimerInit()
+    StreetActor_TriggerManualPass($STREET_ACTOR_VIEUX, "Vieux_OnSpawn")
 EndFunc
 
 ; ============================================================================
@@ -133,48 +109,11 @@ EndFunc
 ; ============================================================================
 
 Func Vieux_Update()
-    If Not Scene_IsSchool() Then
-        ; Hors ecole : on remet l'evenement au repos (rien de persiste) et on
-        ; rearme la cadence pour le prochain passage en classe.
-        If $g_iVieuxState <> $VIEUX_STATE_HIDDEN Or $g_hVieuxSpawnTimer = 0 Then
-            Vieux_Reset()
-        EndIf
-        Return
-    EndIf
-
-    Switch $g_iVieuxState
-        Case $VIEUX_STATE_HIDDEN
-            If $g_hVieuxSpawnTimer = 0 Then
-                Vieux_ArmSpawnTimer()
-            ElseIf TimerDiff($g_hVieuxSpawnTimer) >= $g_iVieuxSpawnDelayMs Then
-                Vieux_Spawn()
-            EndIf
-
-        Case $VIEUX_STATE_WALKING
-            Vieux_AdvanceWalk()
-            Vieux_UpdateBodyFrame()
-    EndSwitch
-EndFunc
-
-Func Vieux_AdvanceWalk()
-    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    $g_fVieuxK -= $VIEUX_SPEED_K * $fDt
-    If $g_fVieuxK <= $VIEUX_K_DESPAWN Then
-        $g_iVieuxState = $VIEUX_STATE_HIDDEN
-        Vieux_ArmSpawnTimer()
-    EndIf
+    StreetActor_UpdateLifecycle($STREET_ACTOR_VIEUX, "Vieux_OnSpawn", "Vieux_UpdateBodyFrame")
 EndFunc
 
 Func Vieux_UpdateBodyFrame()
-    If $g_hVieuxBodyTimer = 0 Then
-        $g_hVieuxBodyTimer = TimerInit()
-        Return
-    EndIf
-    If TimerDiff($g_hVieuxBodyTimer) < $VIEUX_BODY_FRAME_MS Then
-        Return
-    EndIf
-    $g_hVieuxBodyTimer = TimerInit()
-    $g_iVieuxBodyFrame = Mod($g_iVieuxBodyFrame + 1, $VIEUX_BODY_FRAME_COUNT)
+    StreetActor_TickFrame($g_hVieuxBodyTimer, $g_iVieuxBodyFrame, $VIEUX_BODY_FRAME_MS, $VIEUX_BODY_FRAME_COUNT)
 EndFunc
 
 ; ============================================================================
@@ -183,15 +122,12 @@ EndFunc
 ; ============================================================================
 
 Func Vieux_DrawToGraphics($hGraphics)
-    If $g_iVieuxState <> $VIEUX_STATE_WALKING Then
+    If Not StreetActor_IsActive($STREET_ACTOR_VIEUX) Then
         Return
     EndIf
 
-    Local $fLineX = 0, $fLineY = 0
-    StreetActor_GetLineOrigin($fLineX, $fLineY, $VIEUX_LINE_OFFSET_X, $VIEUX_LINE_OFFSET_Y)
-
-    Local $fBaseX = $fLineX + ($g_fVieuxK * $VIEUX_AXIS_DX)
-    Local $fBaseY = $fLineY + ($g_fVieuxK * $VIEUX_AXIS_DY)
+    Local $fBaseX = 0, $fBaseY = 0
+    StreetActor_GetPosition($STREET_ACTOR_VIEUX, $fBaseX, $fBaseY)
 
     ; Ombre au sol (reutilise l'ombre generique du passant : aucun sprite
     ; dedie fourni pour le vieux).
@@ -203,18 +139,6 @@ Func Vieux_DrawToGraphics($hGraphics)
 EndFunc
 
 Func Vieux_DrawBody($hGraphics, $fWorldX, $fWorldY)
-    Local $hSheet = Vieux_GetBodySheet()
-    If $hSheet = 0 Then
-        Return
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($fWorldX)
-    Local $iScreenY = Render_WorldToScreenY($fWorldY)
-    Local $iDstW = Render_ScaledSize($VIEUX_BODY_FRAME_W)
-    Local $iDstH = Render_ScaledSize($VIEUX_BODY_FRAME_H)
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
-            $g_iVieuxBodyFrame * $VIEUX_BODY_FRAME_W, 0, _
-            $VIEUX_BODY_FRAME_W, $VIEUX_BODY_FRAME_H, _
-            $iScreenX, $iScreenY, $iDstW, $iDstH)
+    StreetActor_DrawSheetCell($hGraphics, Vieux_GetBodySheet(), $g_iVieuxBodyFrame, _
+            $VIEUX_BODY_FRAME_W, $VIEUX_BODY_FRAME_H, $fWorldX, $fWorldY)
 EndFunc

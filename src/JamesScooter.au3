@@ -9,10 +9,10 @@
 ;
 ; Reprend la trajectoire lineaire iso-axe et le systeme de fumee du motard
 ; d'ambiance (Moto.au3, issue #676), avec deux differences : la teinte de la
-; fumee ($JAMES_SCOOTER_SMOKE_COLOR_RGB = 0xA0A0A0) et les sprites propres a
-; James (ombre separee + roues + corps 1 frame). Passage UNIQUE, declenche par
-; la cinematique (JamesScooter_ArrivalBegin, step TCS_CALL) et non par une
-; cadence aleatoire comme le motard.
+; fumee (emetteur $STREET_SMOKE_JAMES_SCOOTER, cf. StreetSmoke.au3) et les
+; sprites propres a James (ombre separee + roues + corps 1 frame). Passage
+; UNIQUE, declenche par la cinematique (JamesScooter_ArrivalBegin, step
+; TCS_CALL) et non par une cadence aleatoire comme le motard.
 ;
 ; Pendant le passage, le sprite pieton de James est masque (JamesScooter_IsTeacherHidden
 ; -> Render_DrawTeacher retourne tot) ; il reapparait a la porte comme dans
@@ -65,20 +65,11 @@ Global Const $JAMES_SCOOTER_ROUES_OFFSET_Y = 21
 Global Const $JAMES_SCOOTER_BODY_OFFSET_X = 0
 Global Const $JAMES_SCOOTER_BODY_OFFSET_Y = 0
 
-; --- Fumee d'echappement (meme systeme que le motard, cf. Moto.au3, mais teinte
-; grise claire distincte). Positions stockees en MONDE, montee courte + fondu.
-Global Const $JAMES_SCOOTER_SMOKE_COLOR_RGB = 0xD0D0D0
-Global Const $JAMES_SCOOTER_SMOKE_TEXTURE_SIZE = 48
-Global Const $JAMES_SCOOTER_SMOKE_TEXTURE_COUNT = 3
-Global Const $JAMES_SCOOTER_SMOKE_PUFF_SIZE = 15
-Global Const $JAMES_SCOOTER_SMOKE_LIFE_MS = 1250
-Global Const $JAMES_SCOOTER_SMOKE_RISE_PX = 3
-Global Const $JAMES_SCOOTER_SMOKE_EMIT_INTERVAL_MIN_MS = 100
-Global Const $JAMES_SCOOTER_SMOKE_EMIT_INTERVAL_MAX_MS = 150
-Global Const $JAMES_SCOOTER_SMOKE_COLOR_VARIATION = 3
+; --- Fumee d'echappement (emetteur partage avec le motard, cf. StreetSmoke.au3 :
+; teinte grise claire et cadence plus lache y sont reglees). Seul le point
+; d'emission, relatif a la position courante sur l'axe, reste ici.
 Global Const $JAMES_SCOOTER_SMOKE_EMIT_OFFSET_X = 28
 Global Const $JAMES_SCOOTER_SMOKE_EMIT_OFFSET_Y = 20
-Global Const $JAMES_SCOOTER_SMOKE_EMIT_JITTER_PX = 3
 
 ; --- Automate ----------------------------------------------------------------
 Global Enum _
@@ -94,19 +85,13 @@ Global $g_fJamesScooterK = $JAMES_SCOOTER_K_SPAWN
 ; si le scooter sort du champ avant la fin du WAIT).
 Global $g_bJamesScooterHideTeacher = False
 
-Global $g_hJamesScooterSmokeEmitTimer = 0
-Global $g_iJamesScooterSmokeEmitDelayMs = 0
-
 ; Secousses du corps : timer d'attente avant le prochain saut + timer du saut
-; en cours (0 = pas de saut actif).
+; en cours (0 = pas de saut actif). Le delai est porte par une variable comme
+; chez les autres acteurs (automate partage, cf. StreetActor_UpdateHop), meme
+; s'il vaut ici toujours $JAMES_SCOOTER_HOP_INTERVAL_MS : cadence fixe.
 Global $g_hJamesScooterHopTimer = 0
+Global $g_iJamesScooterHopDelayMs = 0
 Global $g_hJamesScooterHopActiveTimer = 0
-
-; Nuages actifs : chaque ligne = [worldX, worldY (depart), age (ms), variante].
-Global $g_aJamesScooterSmoke[0][4]
-
-; Textures de fumee pre-cuites (teinte grise, propre au scooter).
-Global $g_ahJamesScooterSmokeBitmaps[0]
 
 ; ============================================================================
 ; Cycle de vie
@@ -119,9 +104,7 @@ Func JamesScooter_Reset()
     $g_iJamesScooterState = $JAMES_SCOOTER_STATE_HIDDEN
     $g_fJamesScooterK = $JAMES_SCOOTER_K_SPAWN
     $g_bJamesScooterHideTeacher = False
-    Local $aEmpty[0][4]
-    $g_aJamesScooterSmoke = $aEmpty
-    $g_hJamesScooterSmokeEmitTimer = 0
+    StreetSmoke_Clear($STREET_SMOKE_JAMES_SCOOTER)
     $g_hJamesScooterHopTimer = 0
     $g_hJamesScooterHopActiveTimer = 0
 EndFunc
@@ -145,9 +128,8 @@ Func JamesScooter_ArrivalBegin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_bJamesScooterHideTeacher = True
     $g_hJamesScooterHopActiveTimer = 0
     JamesScooter_ArmNextHop()
-    Local $aEmpty[0][4]
-    $g_aJamesScooterSmoke = $aEmpty
-    JamesScooter_ArmNextSmokeEmit()
+    StreetSmoke_Clear($STREET_SMOKE_JAMES_SCOOTER)
+    StreetSmoke_ArmNextEmit($STREET_SMOKE_JAMES_SCOOTER)
     Sound_PlaySfx($JAMES_SCOOTER_SFX)
     ; Jingle d'arrivee par-dessus le moteur (issue #707), coupe a la fin du SFX
     ; moteur (JamesScooter_Reset).
@@ -181,15 +163,16 @@ Func JamesScooter_Update()
     If $g_iJamesScooterState = $JAMES_SCOOTER_STATE_RIDING Then
         JamesScooter_AdvanceRide()
     EndIf
-
-    JamesScooter_SmokeUpdate()
 EndFunc
 
 Func JamesScooter_AdvanceRide()
     Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
     $g_fJamesScooterK -= $JAMES_SCOOTER_SPEED_K * $fDt
 
-    JamesScooter_EmitSmokeIfDue()
+    Local $fBaseX = 0
+    Local $fBaseY = 0
+    JamesScooter_GetBasePosition($fBaseX, $fBaseY)
+    StreetSmoke_EmitIfDue($STREET_SMOKE_JAMES_SCOOTER, $fBaseX, $fBaseY, $JAMES_SCOOTER_SMOKE_EMIT_OFFSET_X, $JAMES_SCOOTER_SMOKE_EMIT_OFFSET_Y)
     JamesScooter_UpdateHop()
 
     If $g_fJamesScooterK <= $JAMES_SCOOTER_K_DESPAWN Then
@@ -200,189 +183,24 @@ EndFunc
 ; --- Secousses du corps (meme automate que le hop du motard, cf. Moto.au3) ----
 
 Func JamesScooter_ArmNextHop()
-    $g_hJamesScooterHopTimer = TimerInit()
+    StreetActor_ArmTimer($g_hJamesScooterHopTimer, $g_iJamesScooterHopDelayMs, _
+            $JAMES_SCOOTER_HOP_INTERVAL_MS, $JAMES_SCOOTER_HOP_INTERVAL_MS)
 EndFunc
 
 Func JamesScooter_UpdateHop()
-    If $g_hJamesScooterHopActiveTimer <> 0 Then
-        If TimerDiff($g_hJamesScooterHopActiveTimer) >= $JAMES_SCOOTER_HOP_DURATION_MS Then
-            $g_hJamesScooterHopActiveTimer = 0
-            JamesScooter_ArmNextHop()
-        EndIf
-        Return
-    EndIf
-
-    If $g_hJamesScooterHopTimer = 0 Then
-        JamesScooter_ArmNextHop()
-        Return
-    EndIf
-    If TimerDiff($g_hJamesScooterHopTimer) >= $JAMES_SCOOTER_HOP_INTERVAL_MS Then
-        $g_hJamesScooterHopActiveTimer = TimerInit()
-    EndIf
+    StreetActor_UpdateHop($g_hJamesScooterHopTimer, $g_iJamesScooterHopDelayMs, $g_hJamesScooterHopActiveTimer, _
+            $JAMES_SCOOTER_HOP_DURATION_MS, $JAMES_SCOOTER_HOP_INTERVAL_MS, $JAMES_SCOOTER_HOP_INTERVAL_MS)
 EndFunc
 
 ; Decalage vertical courant du corps du fait du saut (0 = au sol).
 Func JamesScooter_GetHopOffsetY()
-    If $g_hJamesScooterHopActiveTimer = 0 Then
-        Return 0
-    EndIf
-    Return -$JAMES_SCOOTER_HOP_HEIGHT_PX
+    Return StreetActor_GetHopOffsetY($g_hJamesScooterHopActiveTimer, $JAMES_SCOOTER_HOP_HEIGHT_PX)
 EndFunc
 
 ; Position de reference lineaire sur l'axe, a la position courante $g_fJamesScooterK :
 ; porte l'ombre, les roues, le corps et le point d'emission de fumee.
 Func JamesScooter_GetBasePosition(ByRef $fBaseX, ByRef $fBaseY)
-    Local $fLineX = 0
-    Local $fLineY = 0
-    StreetActor_GetLineOrigin($fLineX, $fLineY, $JAMES_SCOOTER_LINE_OFFSET_X, $JAMES_SCOOTER_LINE_OFFSET_Y)
-    $fBaseX = $fLineX + ($g_fJamesScooterK * $JAMES_SCOOTER_AXIS_DX)
-    $fBaseY = $fLineY + ($g_fJamesScooterK * $JAMES_SCOOTER_AXIS_DY)
-EndFunc
-
-; ============================================================================
-; Fumee d'echappement
-; ============================================================================
-
-Func JamesScooter_ArmNextSmokeEmit()
-    $g_hJamesScooterSmokeEmitTimer = TimerInit()
-    $g_iJamesScooterSmokeEmitDelayMs = Random($JAMES_SCOOTER_SMOKE_EMIT_INTERVAL_MIN_MS, $JAMES_SCOOTER_SMOKE_EMIT_INTERVAL_MAX_MS, 1)
-EndFunc
-
-Func JamesScooter_EmitSmokeIfDue()
-    If $g_hJamesScooterSmokeEmitTimer = 0 Then
-        JamesScooter_ArmNextSmokeEmit()
-        Return
-    EndIf
-    If TimerDiff($g_hJamesScooterSmokeEmitTimer) < $g_iJamesScooterSmokeEmitDelayMs Then
-        Return
-    EndIf
-    JamesScooter_ArmNextSmokeEmit()
-
-    Local $fBaseX = 0
-    Local $fBaseY = 0
-    JamesScooter_GetBasePosition($fBaseX, $fBaseY)
-
-    Local $iJitterX = Random(-$JAMES_SCOOTER_SMOKE_EMIT_JITTER_PX, $JAMES_SCOOTER_SMOKE_EMIT_JITTER_PX, 1)
-    Local $iJitterY = Random(-$JAMES_SCOOTER_SMOKE_EMIT_JITTER_PX, $JAMES_SCOOTER_SMOKE_EMIT_JITTER_PX, 1)
-    JamesScooter_SpawnSmokePuff($fBaseX + $JAMES_SCOOTER_SMOKE_EMIT_OFFSET_X + $iJitterX, $fBaseY + $JAMES_SCOOTER_SMOKE_EMIT_OFFSET_Y + $iJitterY)
-EndFunc
-
-Func JamesScooter_SpawnSmokePuff($fWorldX, $fWorldY)
-    JamesScooter_EnsureSmokeBitmaps()
-    Local $iBase = UBound($g_aJamesScooterSmoke)
-    ReDim $g_aJamesScooterSmoke[$iBase + 1][4]
-    $g_aJamesScooterSmoke[$iBase][0] = $fWorldX
-    $g_aJamesScooterSmoke[$iBase][1] = $fWorldY
-    $g_aJamesScooterSmoke[$iBase][2] = 0
-    $g_aJamesScooterSmoke[$iBase][3] = Random(0, $JAMES_SCOOTER_SMOKE_TEXTURE_COUNT - 1, 1)
-EndFunc
-
-; Vieillit les nuages et retire ceux en fin de vie. Independant de l'etat du
-; scooter : un nuage deja cree continue de vivre meme apres son depart.
-Func JamesScooter_SmokeUpdate()
-    Local $iCount = UBound($g_aJamesScooterSmoke)
-    If $iCount = 0 Then
-        Return
-    EndIf
-
-    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    Local $iWrite = 0
-    For $i = 0 To $iCount - 1
-        Local $fAge = $g_aJamesScooterSmoke[$i][2] + $fDt
-        If $fAge >= $JAMES_SCOOTER_SMOKE_LIFE_MS Then
-            ContinueLoop
-        EndIf
-        $g_aJamesScooterSmoke[$i][2] = $fAge
-        If $iWrite <> $i Then
-            For $j = 0 To 3
-                $g_aJamesScooterSmoke[$iWrite][$j] = $g_aJamesScooterSmoke[$i][$j]
-            Next
-        EndIf
-        $iWrite += 1
-    Next
-    ReDim $g_aJamesScooterSmoke[$iWrite][4]
-EndFunc
-
-; Construit une fois pour toutes les textures de fumee (teinte grise, reutilise
-; le peintre generique Smoke_PaintPuffTexture, cf. RenderEffects.au3).
-Func JamesScooter_EnsureSmokeBitmaps()
-    If UBound($g_ahJamesScooterSmokeBitmaps) > 0 Then Return
-    Local $iCount = $JAMES_SCOOTER_SMOKE_TEXTURE_COUNT
-    Local $iSize = $JAMES_SCOOTER_SMOKE_TEXTURE_SIZE
-    Local $ahBitmaps[$iCount]
-    Local $iBuilt = 0
-    For $iVar = 0 To $iCount - 1
-        Local $hGfx = 0
-        Local $hBmp = Render_CreateOffscreenBitmap($iSize, $iSize, $hGfx)
-        If $hBmp = 0 Then ContinueLoop
-        Render_ConfigureSmoothGraphics($hGfx)
-        Smoke_PaintPuffTexture($hGfx, $iSize, Particles_VarySmokeTint($JAMES_SCOOTER_SMOKE_COLOR_RGB, $JAMES_SCOOTER_SMOKE_COLOR_VARIATION))
-        _GDIPlus_GraphicsDispose($hGfx)
-        $ahBitmaps[$iBuilt] = $hBmp
-        $iBuilt += 1
-    Next
-    If $iBuilt = 0 Then Return
-    If $iBuilt < $iCount Then ReDim $ahBitmaps[$iBuilt]
-    $g_ahJamesScooterSmokeBitmaps = $ahBitmaps
-    Render_RegisterDisposer("JamesScooter_DisposeSmokeBitmaps")
-EndFunc
-
-Func JamesScooter_DisposeSmokeBitmaps()
-    For $i = 0 To UBound($g_ahJamesScooterSmokeBitmaps) - 1
-        If $g_ahJamesScooterSmokeBitmaps[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_ahJamesScooterSmokeBitmaps[$i])
-            $g_ahJamesScooterSmokeBitmaps[$i] = 0
-        EndIf
-    Next
-    Local $aEmpty[0]
-    $g_ahJamesScooterSmokeBitmaps = $aEmpty
-EndFunc
-
-; Dessine les nuages actifs (positions MONDE -> ecran ici pour suivre la camera).
-Func JamesScooter_DrawSmokeToGraphics($hGraphics)
-    Local $iTexCount = UBound($g_ahJamesScooterSmokeBitmaps)
-    If $iTexCount = 0 Then
-        Return
-    EndIf
-
-    Local $iBaseSize = Render_ScaledOffset($JAMES_SCOOTER_SMOKE_PUFF_SIZE)
-    If $iBaseSize < 2 Then $iBaseSize = 2
-
-    For $i = 0 To UBound($g_aJamesScooterSmoke) - 1
-        Local $fT = $g_aJamesScooterSmoke[$i][2] / $JAMES_SCOOTER_SMOKE_LIFE_MS
-        If $fT < 0 Then
-            $fT = 0
-        ElseIf $fT > 1 Then
-            $fT = 1
-        EndIf
-        Local $fEaseIn = $fT * $fT
-
-        Local $fWorldY = $g_aJamesScooterSmoke[$i][1] - ($JAMES_SCOOTER_SMOKE_RISE_PX * $fEaseIn)
-        Local $iScreenX = Render_WorldToScreenX($g_aJamesScooterSmoke[$i][0])
-        Local $iScreenY = Render_WorldToScreenY($fWorldY)
-
-        Local $fVis = 1 - $fEaseIn
-        If $fVis <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iVariant = Mod($g_aJamesScooterSmoke[$i][3], $iTexCount)
-        Local $hBmp = $g_ahJamesScooterSmokeBitmaps[$iVariant]
-        Local $iDstX = $iScreenX - Int($iBaseSize / 2)
-        Local $iDstY = $iScreenY - Int($iBaseSize / 2)
-
-        If $fVis >= 0.995 Then
-            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBmp, $iDstX, $iDstY, $iBaseSize, $iBaseSize)
-        Else
-            ; Handle partage (issue #737), ne pas disposer.
-            Local $hAttr = Render_ApplyFadeImageAttributes($fVis)
-            If $hAttr <> 0 Then
-                _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBmp, 0, 0, $JAMES_SCOOTER_SMOKE_TEXTURE_SIZE, $JAMES_SCOOTER_SMOKE_TEXTURE_SIZE, $iDstX, $iDstY, $iBaseSize, $iBaseSize, $hAttr)
-            Else
-                _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBmp, $iDstX, $iDstY, $iBaseSize, $iBaseSize)
-            EndIf
-        EndIf
-    Next
+    StreetActor_GetBasePosition($fBaseX, $fBaseY, $g_fJamesScooterK, $JAMES_SCOOTER_LINE_OFFSET_X, $JAMES_SCOOTER_LINE_OFFSET_Y, $JAMES_SCOOTER_AXIS_DX, $JAMES_SCOOTER_AXIS_DY)
 EndFunc
 
 ; ============================================================================
@@ -392,7 +210,7 @@ EndFunc
 
 Func JamesScooter_DrawToGraphics($hGraphics)
     If $g_iJamesScooterState <> $JAMES_SCOOTER_STATE_RIDING Then
-        JamesScooter_DrawSmokeToGraphics($hGraphics)
+        StreetSmoke_DrawToGraphics($hGraphics, $STREET_SMOKE_JAMES_SCOOTER)
         Return
     EndIf
 
@@ -406,5 +224,5 @@ Func JamesScooter_DrawToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_JAMES_SCOOTER_ROUES, $fBaseX + $JAMES_SCOOTER_ROUES_OFFSET_X, $fBaseY + $JAMES_SCOOTER_ROUES_OFFSET_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_JAMES_SCOOTER, $fBaseX + $JAMES_SCOOTER_BODY_OFFSET_X, $fBaseY + $JAMES_SCOOTER_BODY_OFFSET_Y + JamesScooter_GetHopOffsetY())
 
-    JamesScooter_DrawSmokeToGraphics($hGraphics)
+    StreetSmoke_DrawToGraphics($hGraphics, $STREET_SMOKE_JAMES_SCOOTER)
 EndFunc

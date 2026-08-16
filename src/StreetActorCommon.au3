@@ -1,20 +1,64 @@
 #include-once
+#include <GDIPlus.au3>
 
 ; ============================================================================
 ; StreetActorCommon.au3 -- Utilitaires communs aux animations d'ambiance de la
 ; rue qui traversent en ligne droite le long de l'axe isometrique (passant,
-; skateboarder, voleur, moto) : resolution de l'origine de la salle active et
-; cadence de spawn/despawn partagees, factorisees depuis Moto.au3 (issue #678).
+; skateboarder, voleur, vieux, moto, scooter de James) : resolution de
+; l'origine de la salle active, cadence de spawn/despawn, chargement paresseux
+; des feuilles de sprites, cycle d'animation et dessin d'une cellule.
+; Factorise depuis Moto.au3 (issue #678) puis etoffe par l'issue #980.
 ; ============================================================================
 
 ; --- Cadence de spawn/despawn -------------------------------------------------
-; k de depart, hors champ haut-droite : identique pour les 4 animations.
+; k de depart, hors champ haut-droite : identique pour toutes les animations.
 Global Const $STREET_ACTOR_K_SPAWN = 220
 
 ; Distance de trajet (k parcourus avant sortie hors champ bas-gauche) commune
 ; au passant, au skateboarder et au voleur. La moto a sa propre distance, plus
 ; courte (cf. $MOTO_TRAVEL_K_DISTANCE, Moto.au3).
 Global Const $STREET_ACTOR_TRAVEL_K_DISTANCE = 150
+
+; --- Table d'etat des acteurs a cycle de vie partage (issue #980) -------------
+; Cinq acteurs seulement. Le scooter de James est HORS de cette table : son
+; passage est unique, declenche par la cinematique d'intro de cours, sans timer
+; de spawn ni rearmement. Le livreur aussi : automate a sept etats, pathing par
+; noeuds, aucun rapport avec l'axe iso de la rue.
+Global Enum _
+        $STREET_ACTOR_PASSANT_DOG = 0, _
+        $STREET_ACTOR_SKATER, _
+        $STREET_ACTOR_VOLEUR, _
+        $STREET_ACTOR_VIEUX, _
+        $STREET_ACTOR_MOTO, _
+        $STREET_ACTOR_COUNT
+
+Global Enum _
+        $STREET_ACTOR_STATE_HIDDEN = 0, _
+        $STREET_ACTOR_STATE_ACTIVE
+
+; Colonnes : configuration figee (posee une fois par StreetActor_Configure),
+; puis etat runtime (rien de persiste).
+Global Enum _
+        $SA_LINE_OFFSET_X = 0, _
+        $SA_LINE_OFFSET_Y, _
+        $SA_AXIS_DX, _
+        $SA_AXIS_DY, _
+        $SA_K_SPAWN, _
+        $SA_K_DESPAWN, _
+        $SA_SPEED_K, _
+        $SA_SPAWN_MIN_MS, _
+        $SA_SPAWN_MAX_MS, _
+        $SA_SMOKE_EMITTER, _
+        $SA_SMOKE_OFFSET_X, _
+        $SA_SMOKE_OFFSET_Y, _
+        $SA_STATE, _
+        $SA_K, _
+        $SA_SPAWN_TIMER, _
+        $SA_SPAWN_DELAY_MS, _
+        $SA_COLS
+
+Global $g_aStreetActors[$STREET_ACTOR_COUNT][$SA_COLS]
+Global $g_bStreetActorsConfigured = False
 
 ; Origine de la salle active (0 = salle 1, 1 = salle 2, 2 = salle 3), meme
 ; correspondance que Scene_GetActiveClassroomGridOrigin (Scene.au3).
@@ -40,4 +84,240 @@ Func StreetActor_GetLineOrigin(ByRef $fLineX, ByRef $fLineY, $iOffsetX, $iOffset
     StreetActor_GetActiveRoomOrigin($iRoomX, $iRoomY)
     $fLineX = Int($iRoomX) + $iOffsetX
     $fLineY = Int($iRoomY) + $iOffsetY
+EndFunc
+
+; Position de reference strictement lineaire (aucun saut ni rebond) a la
+; position courante $fK sur l'axe : c'est elle qui porte l'ombre au sol et qui
+; sert de point de depart a tous les offsets de sprite de l'acteur.
+Func StreetActor_GetBasePosition(ByRef $fBaseX, ByRef $fBaseY, $fK, $iOffsetX, $iOffsetY, $iAxisDx, $iAxisDy)
+    Local $fLineX = 0
+    Local $fLineY = 0
+    StreetActor_GetLineOrigin($fLineX, $fLineY, $iOffsetX, $iOffsetY)
+    $fBaseX = $fLineX + ($fK * $iAxisDx)
+    $fBaseY = $fLineY + ($fK * $iAxisDy)
+EndFunc
+
+; Arme un timer a delai aleatoire (cadence de spawn, prochain saut, prochaine
+; bouffee de fumee...). Bornes egales = cadence fixe.
+Func StreetActor_ArmTimer(ByRef $hTimer, ByRef $iDelayMs, $iMinMs, $iMaxMs)
+    $hTimer = TimerInit()
+    $iDelayMs = Random($iMinMs, $iMaxMs, 1)
+EndFunc
+
+; Fait avancer d'une frame un cycle d'animation en boucle. Le premier appel
+; (timer non arme) se contente d'armer le timer, sans consommer de frame.
+Func StreetActor_TickFrame(ByRef $hTimer, ByRef $iFrame, $iFrameMs, $iFrameCount)
+    If $hTimer = 0 Then
+        $hTimer = TimerInit()
+        Return
+    EndIf
+    If TimerDiff($hTimer) < $iFrameMs Then
+        Return
+    EndIf
+    $hTimer = TimerInit()
+    $iFrame = Mod($iFrame + 1, $iFrameCount)
+EndFunc
+
+; Chargement paresseux d'une feuille de sprites : le disposer n'est enregistre
+; que si le chargement a reussi (Render_RegisterDisposer dedoublonne, deux
+; feuilles d'un meme acteur peuvent donc partager le meme nom de disposer).
+Func StreetActor_GetLazySheet(ByRef $hSheet, $sSheetPath, $sDisposerName)
+    If $hSheet <> 0 Then
+        Return $hSheet
+    EndIf
+    $hSheet = Render_LoadImage($sSheetPath)
+    If $hSheet <> 0 Then
+        Render_RegisterDisposer($sDisposerName)
+    EndIf
+    Return $hSheet
+EndFunc
+
+; --- Saut occasionnel du corps ------------------------------------------------
+; Automate a deux temps partage par le skateboarder (planche qui accroche un
+; pave), le motard et le scooter de James : on attend $iDelayMs, on leve le
+; corps pendant $iDurationMs, puis on retire un nouveau delai. Bornes de delai
+; egales = cadence fixe. L'ombre et les roues, elles, ne bougent jamais.
+Func StreetActor_UpdateHop(ByRef $hHopTimer, ByRef $iHopDelayMs, ByRef $hHopActiveTimer, $iDurationMs, $iMinMs, $iMaxMs)
+    If $hHopActiveTimer <> 0 Then
+        If TimerDiff($hHopActiveTimer) >= $iDurationMs Then
+            $hHopActiveTimer = 0
+            StreetActor_ArmTimer($hHopTimer, $iHopDelayMs, $iMinMs, $iMaxMs)
+        EndIf
+        Return
+    EndIf
+
+    If $hHopTimer = 0 Then
+        StreetActor_ArmTimer($hHopTimer, $iHopDelayMs, $iMinMs, $iMaxMs)
+        Return
+    EndIf
+    If TimerDiff($hHopTimer) >= $iHopDelayMs Then
+        $hHopActiveTimer = TimerInit()
+    EndIf
+EndFunc
+
+; Decalage vertical courant du corps du fait du saut (0 si pas de saut en cours).
+Func StreetActor_GetHopOffsetY($hHopActiveTimer, $iHeightPx)
+    If $hHopActiveTimer = 0 Then
+        Return 0
+    EndIf
+    Return -$iHeightPx
+EndFunc
+
+; Dessine la cellule $iFrame d'une bande horizontale de sprites de taille fixe,
+; a une position MONDE (convertie a l'ecran ici pour suivre la camera).
+Func StreetActor_DrawSheetCell($hGraphics, $hSheet, $iFrame, $iFrameW, $iFrameH, $fWorldX, $fWorldY)
+    If $hSheet = 0 Then
+        Return
+    EndIf
+
+    Local $iScreenX = Render_WorldToScreenX($fWorldX)
+    Local $iScreenY = Render_WorldToScreenY($fWorldY)
+    Local $iDstW = Render_ScaledSize($iFrameW)
+    Local $iDstH = Render_ScaledSize($iFrameH)
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
+            $iFrame * $iFrameW, 0, _
+            $iFrameW, $iFrameH, _
+            $iScreenX, $iScreenY, $iDstW, $iDstH)
+EndFunc
+
+; ============================================================================
+; Cycle de vie partage (issue #980)
+;
+; Un acteur apparait hors champ haut-droite, avance le long de l'axe iso a
+; vitesse constante, et disparait hors champ bas-gauche en rearmant sa cadence
+; pour le passage suivant. Les modules gardent leurs fonctions publiques et
+; branchent leurs specificites par des noms de fonctions (AutoIt n'a pas de
+; closure) : $sOnSpawn au depart, $sOnActive a chaque frame de traversee.
+; Chaine vide = aucun hook.
+; ============================================================================
+
+; Pose la configuration figee d'un acteur. Appelee depuis son propre module
+; (X_ConfigureStreetActor), qui seul connait ses constantes : Au3Check est
+; lineaire sur les variables, un module inclus avant l'acteur ne peut pas les
+; citer. $iSmokeEmitter = -1 pour un acteur sans fumee.
+Func StreetActor_Configure($iActor, $iLineOffsetX, $iLineOffsetY, $iAxisDx, $iAxisDy, _
+        $iKSpawn, $iKDespawn, $fSpeedK, $iSpawnMinMs, $iSpawnMaxMs, _
+        $iSmokeEmitter = -1, $iSmokeOffsetX = 0, $iSmokeOffsetY = 0)
+    $g_aStreetActors[$iActor][$SA_LINE_OFFSET_X] = $iLineOffsetX
+    $g_aStreetActors[$iActor][$SA_LINE_OFFSET_Y] = $iLineOffsetY
+    $g_aStreetActors[$iActor][$SA_AXIS_DX] = $iAxisDx
+    $g_aStreetActors[$iActor][$SA_AXIS_DY] = $iAxisDy
+    $g_aStreetActors[$iActor][$SA_K_SPAWN] = $iKSpawn
+    $g_aStreetActors[$iActor][$SA_K_DESPAWN] = $iKDespawn
+    $g_aStreetActors[$iActor][$SA_SPEED_K] = $fSpeedK
+    $g_aStreetActors[$iActor][$SA_SPAWN_MIN_MS] = $iSpawnMinMs
+    $g_aStreetActors[$iActor][$SA_SPAWN_MAX_MS] = $iSpawnMaxMs
+    $g_aStreetActors[$iActor][$SA_SMOKE_EMITTER] = $iSmokeEmitter
+    $g_aStreetActors[$iActor][$SA_SMOKE_OFFSET_X] = $iSmokeOffsetX
+    $g_aStreetActors[$iActor][$SA_SMOKE_OFFSET_Y] = $iSmokeOffsetY
+    $g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_HIDDEN
+    $g_aStreetActors[$iActor][$SA_K] = $iKSpawn
+    $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = 0
+    $g_aStreetActors[$iActor][$SA_SPAWN_DELAY_MS] = 0
+EndFunc
+
+; Configuration paresseuse, au premier usage : evite un point d'init a ne pas
+; oublier au demarrage. Les appels de fonctions, eux, ignorent l'ordre de parse.
+Func StreetActor_EnsureConfigured()
+    If $g_bStreetActorsConfigured Then Return
+    $g_bStreetActorsConfigured = True
+    PassantDog_ConfigureStreetActor()
+    Skater_ConfigureStreetActor()
+    Voleur_ConfigureStreetActor()
+    Vieux_ConfigureStreetActor()
+    Moto_ConfigureStreetActor()
+EndFunc
+
+Func StreetActor_IsActive($iActor)
+    Return ($g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_ACTIVE)
+EndFunc
+
+; Position de reference de l'acteur a sa position courante sur l'axe.
+Func StreetActor_GetPosition($iActor, ByRef $fBaseX, ByRef $fBaseY)
+    StreetActor_GetBasePosition($fBaseX, $fBaseY, $g_aStreetActors[$iActor][$SA_K], _
+            $g_aStreetActors[$iActor][$SA_LINE_OFFSET_X], $g_aStreetActors[$iActor][$SA_LINE_OFFSET_Y], _
+            $g_aStreetActors[$iActor][$SA_AXIS_DX], $g_aStreetActors[$iActor][$SA_AXIS_DY])
+EndFunc
+
+Func StreetActor_ArmSpawnTimer($iActor)
+    $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = TimerInit()
+    $g_aStreetActors[$iActor][$SA_SPAWN_DELAY_MS] = Random($g_aStreetActors[$iActor][$SA_SPAWN_MIN_MS], _
+            $g_aStreetActors[$iActor][$SA_SPAWN_MAX_MS], 1)
+EndFunc
+
+; Remise au repos : l'acteur disparait, ses nuages de fumee eventuels sont
+; retires, et la cadence est rearmee pour le prochain passage en classe.
+Func StreetActor_Reset($iActor)
+    $g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_HIDDEN
+    If $g_aStreetActors[$iActor][$SA_SMOKE_EMITTER] >= 0 Then
+        StreetSmoke_Clear($g_aStreetActors[$iActor][$SA_SMOKE_EMITTER])
+    EndIf
+    StreetActor_ArmSpawnTimer($iActor)
+EndFunc
+
+Func StreetActor_Spawn($iActor, $sOnSpawn = "")
+    $g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_ACTIVE
+    $g_aStreetActors[$iActor][$SA_K] = $g_aStreetActors[$iActor][$SA_K_SPAWN]
+    If $sOnSpawn <> "" Then Call($sOnSpawn)
+    If $g_aStreetActors[$iActor][$SA_SMOKE_EMITTER] >= 0 Then
+        StreetSmoke_ArmNextEmit($g_aStreetActors[$iActor][$SA_SMOKE_EMITTER])
+    EndIf
+EndFunc
+
+; Force un passage immediat (touches de debug), si l'acteur n'est pas deja en
+; cours de traversee.
+Func StreetActor_TriggerManualPass($iActor, $sOnSpawn = "")
+    StreetActor_EnsureConfigured()
+    If StreetActor_IsActive($iActor) Then
+        Return
+    EndIf
+    StreetActor_Spawn($iActor, $sOnSpawn)
+EndFunc
+
+; Avance sur l'axe, emet la fumee a la nouvelle position, puis sort du champ.
+Func StreetActor_Advance($iActor)
+    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
+    $g_aStreetActors[$iActor][$SA_K] -= $g_aStreetActors[$iActor][$SA_SPEED_K] * $fDt
+
+    Local $iEmitter = $g_aStreetActors[$iActor][$SA_SMOKE_EMITTER]
+    If $iEmitter >= 0 Then
+        Local $fBaseX = 0
+        Local $fBaseY = 0
+        StreetActor_GetPosition($iActor, $fBaseX, $fBaseY)
+        StreetSmoke_EmitIfDue($iEmitter, $fBaseX, $fBaseY, _
+                $g_aStreetActors[$iActor][$SA_SMOKE_OFFSET_X], $g_aStreetActors[$iActor][$SA_SMOKE_OFFSET_Y])
+    EndIf
+
+    If $g_aStreetActors[$iActor][$SA_K] <= $g_aStreetActors[$iActor][$SA_K_DESPAWN] Then
+        $g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_HIDDEN
+        StreetActor_ArmSpawnTimer($iActor)
+    EndIf
+EndFunc
+
+; Appelee chaque frame par le X_Update de chaque module (cf. Game_Update).
+Func StreetActor_UpdateLifecycle($iActor, $sOnSpawn = "", $sOnActive = "")
+    StreetActor_EnsureConfigured()
+
+    If Not Scene_IsSchool() Then
+        ; Hors ecole : on remet l'evenement au repos (rien de persiste) et on
+        ; rearme la cadence pour le prochain passage en classe.
+        If $g_aStreetActors[$iActor][$SA_STATE] <> $STREET_ACTOR_STATE_HIDDEN Or $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = 0 Then
+            StreetActor_Reset($iActor)
+        EndIf
+        Return
+    EndIf
+
+    Switch $g_aStreetActors[$iActor][$SA_STATE]
+        Case $STREET_ACTOR_STATE_HIDDEN
+            If $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = 0 Then
+                StreetActor_ArmSpawnTimer($iActor)
+            ElseIf TimerDiff($g_aStreetActors[$iActor][$SA_SPAWN_TIMER]) >= $g_aStreetActors[$iActor][$SA_SPAWN_DELAY_MS] Then
+                StreetActor_Spawn($iActor, $sOnSpawn)
+            EndIf
+
+        Case $STREET_ACTOR_STATE_ACTIVE
+            StreetActor_Advance($iActor)
+            If $sOnActive <> "" Then Call($sOnActive)
+    EndSwitch
 EndFunc

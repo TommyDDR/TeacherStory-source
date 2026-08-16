@@ -15,7 +15,8 @@
 ; roues (moto_roues.png, ombre incluse), qui suivent la meme trajectoire
 ; lineaire mais sans le saut. Pendant le trajet, la moto laisse une trainee de
 ; petits nuages de fumee sombres a l'arriere, qui restent sur place une fois
-; crees (montee courte + fondu, cf. Moto_SmokeUpdate/DrawSmokeToGraphics).
+; crees (montee courte + fondu, cf. StreetSmoke.au3, emetteur partage avec le
+; scooter de James).
 ; ============================================================================
 
 ; --- Reference de la ligne de marche (point ou k = 0), relative a l'origine
@@ -61,97 +62,47 @@ Global Const $MOTO_HOP_DURATION_MS = 100
 Global Const $MOTO_HOP_MIN_MS = 250
 Global Const $MOTO_HOP_MAX_MS = 750
 
-; --- Fumee d'echappement (reutilise le systeme de nuages du passage en pyjama,
-; cf. RenderEffects.au3, mais avec sa propre teinte sombre et son propre
-; mouvement : montee de MOTO_SMOKE_RISE_PX sur MOTO_SMOKE_LIFE_MS en ease-in,
-; en s'estompant. Independant de $g_aParticles : nuages geres localement pour
-; ne pas toucher le moteur de particules partage.) -----------------------------
-Global Const $MOTO_SMOKE_COLOR_RGB = 0x252525
-Global Const $MOTO_SMOKE_TEXTURE_SIZE = 48
-Global Const $MOTO_SMOKE_TEXTURE_COUNT = 3
-Global Const $MOTO_SMOKE_PUFF_SIZE = 15      ; rayon de base (px monde)
-Global Const $MOTO_SMOKE_LIFE_MS = 1250
-Global Const $MOTO_SMOKE_RISE_PX = 3
-Global Const $MOTO_SMOKE_EMIT_INTERVAL_MIN_MS = 25
-Global Const $MOTO_SMOKE_EMIT_INTERVAL_MAX_MS = 100
-Global Const $MOTO_SMOKE_COLOR_VARIATION = 3
-
-; Point d'emission (arriere de la moto), relatif a la position courante sur
-; l'axe -- a recalibrer a l'oeil.
+; --- Fumee d'echappement (emetteur partage avec le scooter de James, cf.
+; StreetSmoke.au3 : teinte, cadence et duree de vie y sont reglees). Seul le
+; point d'emission (arriere de la moto), relatif a la position courante sur
+; l'axe, reste ici -- a recalibrer a l'oeil.
 Global Const $MOTO_SMOKE_EMIT_OFFSET_X = 34
 Global Const $MOTO_SMOKE_EMIT_OFFSET_Y = 20
 
-; Bruit aleatoire applique independamment a chaque axe a chaque bouffee, pour
-; que la trainee ne soit pas parfaitement rectiligne.
-Global Const $MOTO_SMOKE_EMIT_JITTER_PX = 3
-
-; --- Automate ----------------------------------------------------------------
-Global Enum _
-        $MOTO_STATE_HIDDEN = 0, _
-        $MOTO_STATE_RIDING
-
 ; --- Etat runtime (rien de persiste) -----------------------------------------
-Global $g_iMotoState = $MOTO_STATE_HIDDEN
-Global $g_fMotoK = $MOTO_K_SPAWN
-Global $g_hMotoSpawnTimer = 0
-Global $g_iMotoSpawnDelayMs = 0
-
+; Etat de traversee, cadence d'apparition et emission de fumee : table partagee
+; des acteurs de rue (cf. StreetActorCommon.au3). Seul le saut reste ici.
 Global $g_hMotoHopTimer = 0
 Global $g_iMotoHopDelayMs = 0
 Global $g_hMotoHopActiveTimer = 0
 
-Global $g_hMotoSmokeEmitTimer = 0
-Global $g_iMotoSmokeEmitDelayMs = 0
-
-; Nuages de fumee actifs : chaque ligne = [worldX, worldY (depart), age (ms),
-; variante de texture].
-Global $g_aMotoSmoke[0][4]
-
-; Textures de fumee pre-cuites, propres a la moto (teinte sombre distincte du
-; nuage de pyjama).
-Global $g_ahMotoSmokeBitmaps[0]
-
 ; ============================================================================
-; Cycle de vie
+; Cycle de vie (delegue a la table des acteurs de rue)
 ; ============================================================================
 
-Func Moto_Reset()
-    $g_iMotoState = $MOTO_STATE_HIDDEN
-    Local $aEmpty[0][4]
-    $g_aMotoSmoke = $aEmpty
-    Moto_ArmSpawnTimer()
-EndFunc
-
-Func Moto_ArmSpawnTimer()
-    $g_hMotoSpawnTimer = TimerInit()
-    $g_iMotoSpawnDelayMs = Random($MOTO_SPAWN_MIN_MS, $MOTO_SPAWN_MAX_MS, 1)
+Func Moto_ConfigureStreetActor()
+    StreetActor_Configure($STREET_ACTOR_MOTO, $MOTO_LINE_OFFSET_X, $MOTO_LINE_OFFSET_Y, _
+            $MOTO_AXIS_DX, $MOTO_AXIS_DY, $MOTO_K_SPAWN, $MOTO_K_DESPAWN, _
+            $MOTO_SPEED_K, $MOTO_SPAWN_MIN_MS, $MOTO_SPAWN_MAX_MS, _
+            $STREET_SMOKE_MOTO, $MOTO_SMOKE_EMIT_OFFSET_X, $MOTO_SMOKE_EMIT_OFFSET_Y)
 EndFunc
 
 ; Force un passage immediat (touche M), si aucune moto n'est deja en cours.
 Func Moto_TriggerManualPass()
-    If $g_iMotoState = $MOTO_STATE_RIDING Then
-        Return
-    EndIf
-    Moto_Spawn()
+    StreetActor_TriggerManualPass($STREET_ACTOR_MOTO, "Moto_OnSpawn")
 EndFunc
 
 ; Position de reference strictement lineaire (aucun saut) sur l'axe, a la
-; position courante $g_fMotoK : c'est elle qui porte les roues et sert de
+; position courante de la moto : c'est elle qui porte les roues et sert de
 ; point de depart aux offsets du corps et de la fumee.
 Func Moto_GetBasePosition(ByRef $fBaseX, ByRef $fBaseY)
-    Local $fLineX = 0
-    Local $fLineY = 0
-    StreetActor_GetLineOrigin($fLineX, $fLineY, $MOTO_LINE_OFFSET_X, $MOTO_LINE_OFFSET_Y)
-    $fBaseX = $fLineX + ($g_fMotoK * $MOTO_AXIS_DX)
-    $fBaseY = $fLineY + ($g_fMotoK * $MOTO_AXIS_DY)
+    StreetActor_GetPosition($STREET_ACTOR_MOTO, $fBaseX, $fBaseY)
 EndFunc
 
-Func Moto_Spawn()
-    $g_iMotoState = $MOTO_STATE_RIDING
-    $g_fMotoK = $MOTO_K_SPAWN
+; Au depart : aucun saut en cours, delai du premier tire, et bruit de moteur.
+Func Moto_OnSpawn()
     $g_hMotoHopActiveTimer = 0
     Moto_ArmNextHop()
-    Moto_ArmNextSmokeEmit()
     Sound_PlaySfx("assets/sounds/sfx/83__SFX_moto.wav")
 EndFunc
 
@@ -160,66 +111,18 @@ EndFunc
 ; ============================================================================
 
 Func Moto_Update()
-    If Not Scene_IsSchool() Then
-        ; Hors ecole : on remet l'evenement au repos (rien de persiste) et on
-        ; rearme la cadence pour le prochain passage en classe.
-        If $g_iMotoState <> $MOTO_STATE_HIDDEN Or $g_hMotoSpawnTimer = 0 Then
-            Moto_Reset()
-        EndIf
-        Return
-    EndIf
-
-    Switch $g_iMotoState
-        Case $MOTO_STATE_HIDDEN
-            If $g_hMotoSpawnTimer = 0 Then
-                Moto_ArmSpawnTimer()
-            ElseIf TimerDiff($g_hMotoSpawnTimer) >= $g_iMotoSpawnDelayMs Then
-                Moto_Spawn()
-            EndIf
-
-        Case $MOTO_STATE_RIDING
-            Moto_AdvanceRide()
-            Moto_UpdateHop()
-    EndSwitch
-
-    Moto_SmokeUpdate()
-EndFunc
-
-Func Moto_AdvanceRide()
-    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    $g_fMotoK -= $MOTO_SPEED_K * $fDt
-
-    Moto_EmitSmokeIfDue()
-
-    If $g_fMotoK <= $MOTO_K_DESPAWN Then
-        $g_iMotoState = $MOTO_STATE_HIDDEN
-        Moto_ArmSpawnTimer()
-    EndIf
+    StreetActor_UpdateLifecycle($STREET_ACTOR_MOTO, "Moto_OnSpawn", "Moto_UpdateHop")
 EndFunc
 
 ; Tire le delai avant le prochain saut du corps (meme cadence que le hop du
 ; skateboarder).
 Func Moto_ArmNextHop()
-    $g_hMotoHopTimer = TimerInit()
-    $g_iMotoHopDelayMs = Random($MOTO_HOP_MIN_MS, $MOTO_HOP_MAX_MS, 1)
+    StreetActor_ArmTimer($g_hMotoHopTimer, $g_iMotoHopDelayMs, $MOTO_HOP_MIN_MS, $MOTO_HOP_MAX_MS)
 EndFunc
 
 Func Moto_UpdateHop()
-    If $g_hMotoHopActiveTimer <> 0 Then
-        If TimerDiff($g_hMotoHopActiveTimer) >= $MOTO_HOP_DURATION_MS Then
-            $g_hMotoHopActiveTimer = 0
-            Moto_ArmNextHop()
-        EndIf
-        Return
-    EndIf
-
-    If $g_hMotoHopTimer = 0 Then
-        Moto_ArmNextHop()
-        Return
-    EndIf
-    If TimerDiff($g_hMotoHopTimer) >= $g_iMotoHopDelayMs Then
-        $g_hMotoHopActiveTimer = TimerInit()
-    EndIf
+    StreetActor_UpdateHop($g_hMotoHopTimer, $g_iMotoHopDelayMs, $g_hMotoHopActiveTimer, _
+            $MOTO_HOP_DURATION_MS, $MOTO_HOP_MIN_MS, $MOTO_HOP_MAX_MS)
 EndFunc
 
 ; Frame de corps courante (0 ou 1) : frame 1 pendant le saut, sinon frame 0.
@@ -232,161 +135,7 @@ EndFunc
 
 ; Decalage vertical courant du corps du fait du saut (frame 2 = 1px plus haut).
 Func Moto_GetHopOffsetY()
-    If $g_hMotoHopActiveTimer = 0 Then
-        Return 0
-    EndIf
-    Return -$MOTO_HOP_HEIGHT_PX
-EndFunc
-
-; ============================================================================
-; Fumee d'echappement
-; ============================================================================
-
-; Tire le delai avant la prochaine bouffee de fumee.
-Func Moto_ArmNextSmokeEmit()
-    $g_hMotoSmokeEmitTimer = TimerInit()
-    $g_iMotoSmokeEmitDelayMs = Random($MOTO_SMOKE_EMIT_INTERVAL_MIN_MS, $MOTO_SMOKE_EMIT_INTERVAL_MAX_MS, 1)
-EndFunc
-
-Func Moto_EmitSmokeIfDue()
-    If $g_hMotoSmokeEmitTimer = 0 Then
-        Moto_ArmNextSmokeEmit()
-        Return
-    EndIf
-    If TimerDiff($g_hMotoSmokeEmitTimer) < $g_iMotoSmokeEmitDelayMs Then
-        Return
-    EndIf
-    Moto_ArmNextSmokeEmit()
-
-    Local $fBaseX = 0
-    Local $fBaseY = 0
-    Moto_GetBasePosition($fBaseX, $fBaseY)
-
-    Local $iJitterX = Random(-$MOTO_SMOKE_EMIT_JITTER_PX, $MOTO_SMOKE_EMIT_JITTER_PX, 1)
-    Local $iJitterY = Random(-$MOTO_SMOKE_EMIT_JITTER_PX, $MOTO_SMOKE_EMIT_JITTER_PX, 1)
-    Moto_SpawnSmokePuff($fBaseX + $MOTO_SMOKE_EMIT_OFFSET_X + $iJitterX, $fBaseY + $MOTO_SMOKE_EMIT_OFFSET_Y + $iJitterY)
-EndFunc
-
-Func Moto_SpawnSmokePuff($fWorldX, $fWorldY)
-    Moto_EnsureSmokeBitmaps()
-    Local $iBase = UBound($g_aMotoSmoke)
-    ReDim $g_aMotoSmoke[$iBase + 1][4]
-    $g_aMotoSmoke[$iBase][0] = $fWorldX
-    $g_aMotoSmoke[$iBase][1] = $fWorldY
-    $g_aMotoSmoke[$iBase][2] = 0
-    $g_aMotoSmoke[$iBase][3] = Random(0, $MOTO_SMOKE_TEXTURE_COUNT - 1, 1)
-EndFunc
-
-; Vieillit les nuages actifs et retire ceux arrives en fin de vie. Independant
-; de l'etat de la moto : un nuage deja cree continue de vivre meme si la moto
-; est repartie ou masquee.
-Func Moto_SmokeUpdate()
-    Local $iCount = UBound($g_aMotoSmoke)
-    If $iCount = 0 Then
-        Return
-    EndIf
-
-    Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    Local $iWrite = 0
-    For $i = 0 To $iCount - 1
-        Local $fAge = $g_aMotoSmoke[$i][2] + $fDt
-        If $fAge >= $MOTO_SMOKE_LIFE_MS Then
-            ContinueLoop
-        EndIf
-        $g_aMotoSmoke[$i][2] = $fAge
-        If $iWrite <> $i Then
-            For $j = 0 To 3
-                $g_aMotoSmoke[$iWrite][$j] = $g_aMotoSmoke[$i][$j]
-            Next
-        EndIf
-        $iWrite += 1
-    Next
-    ReDim $g_aMotoSmoke[$iWrite][4]
-EndFunc
-
-; Construit une fois pour toutes les textures de fumee (teinte sombre,
-; distincte du nuage de pyjama), en reutilisant le peintre de bouffees
-; generique (cf. Smoke_PaintPuffTexture, RenderEffects.au3).
-Func Moto_EnsureSmokeBitmaps()
-    If UBound($g_ahMotoSmokeBitmaps) > 0 Then Return
-    Local $iCount = $MOTO_SMOKE_TEXTURE_COUNT
-    Local $iSize = $MOTO_SMOKE_TEXTURE_SIZE
-    Local $ahBitmaps[$iCount]
-    Local $iBuilt = 0
-    For $iVar = 0 To $iCount - 1
-        Local $hGfx = 0
-        Local $hBmp = Render_CreateOffscreenBitmap($iSize, $iSize, $hGfx)
-        If $hBmp = 0 Then ContinueLoop
-        Render_ConfigureSmoothGraphics($hGfx)
-        Smoke_PaintPuffTexture($hGfx, $iSize, Particles_VarySmokeTint($MOTO_SMOKE_COLOR_RGB, $MOTO_SMOKE_COLOR_VARIATION))
-        _GDIPlus_GraphicsDispose($hGfx)
-        $ahBitmaps[$iBuilt] = $hBmp
-        $iBuilt += 1
-    Next
-    If $iBuilt = 0 Then Return
-    If $iBuilt < $iCount Then ReDim $ahBitmaps[$iBuilt]
-    $g_ahMotoSmokeBitmaps = $ahBitmaps
-    Render_RegisterDisposer("Moto_DisposeSmokeBitmaps")
-EndFunc
-
-Func Moto_DisposeSmokeBitmaps()
-    For $i = 0 To UBound($g_ahMotoSmokeBitmaps) - 1
-        If $g_ahMotoSmokeBitmaps[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_ahMotoSmokeBitmaps[$i])
-            $g_ahMotoSmokeBitmaps[$i] = 0
-        EndIf
-    Next
-    Local $aEmpty[0]
-    $g_ahMotoSmokeBitmaps = $aEmpty
-EndFunc
-
-; Dessine les nuages actifs (couche d'ambiance de la rue, apres le corps/roues
-; de la moto). Positions stockees en MONDE -> converties a l'ecran ici pour
-; suivre la camera.
-Func Moto_DrawSmokeToGraphics($hGraphics)
-    Local $iTexCount = UBound($g_ahMotoSmokeBitmaps)
-    If $iTexCount = 0 Then
-        Return
-    EndIf
-
-    Local $iBaseSize = Render_ScaledOffset($MOTO_SMOKE_PUFF_SIZE)
-    If $iBaseSize < 2 Then $iBaseSize = 2
-
-    For $i = 0 To UBound($g_aMotoSmoke) - 1
-        Local $fT = $g_aMotoSmoke[$i][2] / $MOTO_SMOKE_LIFE_MS
-        If $fT < 0 Then
-            $fT = 0
-        ElseIf $fT > 1 Then
-            $fT = 1
-        EndIf
-        Local $fEaseIn = $fT * $fT
-
-        Local $fWorldY = $g_aMotoSmoke[$i][1] - ($MOTO_SMOKE_RISE_PX * $fEaseIn)
-        Local $iScreenX = Render_WorldToScreenX($g_aMotoSmoke[$i][0])
-        Local $iScreenY = Render_WorldToScreenY($fWorldY)
-
-        Local $fVis = 1 - $fEaseIn
-        If $fVis <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iVariant = Mod($g_aMotoSmoke[$i][3], $iTexCount)
-        Local $hBmp = $g_ahMotoSmokeBitmaps[$iVariant]
-        Local $iDstX = $iScreenX - Int($iBaseSize / 2)
-        Local $iDstY = $iScreenY - Int($iBaseSize / 2)
-
-        If $fVis >= 0.995 Then
-            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBmp, $iDstX, $iDstY, $iBaseSize, $iBaseSize)
-        Else
-            ; Handle partage (issue #737), ne pas disposer.
-            Local $hAttr = Render_ApplyFadeImageAttributes($fVis)
-            If $hAttr <> 0 Then
-                _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBmp, 0, 0, $MOTO_SMOKE_TEXTURE_SIZE, $MOTO_SMOKE_TEXTURE_SIZE, $iDstX, $iDstY, $iBaseSize, $iBaseSize, $hAttr)
-            Else
-                _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBmp, $iDstX, $iDstY, $iBaseSize, $iBaseSize)
-            EndIf
-        EndIf
-    Next
+    Return StreetActor_GetHopOffsetY($g_hMotoHopActiveTimer, $MOTO_HOP_HEIGHT_PX)
 EndFunc
 
 ; ============================================================================
@@ -395,8 +144,8 @@ EndFunc
 ; ============================================================================
 
 Func Moto_DrawToGraphics($hGraphics)
-    If $g_iMotoState <> $MOTO_STATE_RIDING Then
-        Moto_DrawSmokeToGraphics($hGraphics)
+    If Not StreetActor_IsActive($STREET_ACTOR_MOTO) Then
+        StreetSmoke_DrawToGraphics($hGraphics, $STREET_SMOKE_MOTO)
         Return
     EndIf
 
@@ -412,25 +161,11 @@ Func Moto_DrawToGraphics($hGraphics)
     ; par-dessus les roues.
     Moto_DrawBody($hGraphics, $fBaseX + $MOTO_BODY_OFFSET_X, $fBaseY + $MOTO_BODY_OFFSET_Y)
 
-    Moto_DrawSmokeToGraphics($hGraphics)
+    StreetSmoke_DrawToGraphics($hGraphics, $STREET_SMOKE_MOTO)
 EndFunc
 
 Func Moto_DrawBody($hGraphics, $fWorldX, $fWorldY)
-    Local $hSheet = $g_aAssets[$ASSET_MOTO]
-    If $hSheet = 0 Then
-        Return
-    EndIf
-
-    Local $iFrame = Moto_GetBodyFrame()
-    Local $fHopOffsetY = Moto_GetHopOffsetY()
-
-    Local $iScreenX = Render_WorldToScreenX($fWorldX)
-    Local $iScreenY = Render_WorldToScreenY($fWorldY + $fHopOffsetY)
-    Local $iDstW = Render_ScaledSize($MOTO_BODY_FRAME_W)
-    Local $iDstH = Render_ScaledSize($MOTO_BODY_FRAME_H)
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
-            $iFrame * $MOTO_BODY_FRAME_W, 0, _
-            $MOTO_BODY_FRAME_W, $MOTO_BODY_FRAME_H, _
-            $iScreenX, $iScreenY, $iDstW, $iDstH)
+    ; Source = planche d'assets deja chargee (pas une feuille paresseuse).
+    StreetActor_DrawSheetCell($hGraphics, $g_aAssets[$ASSET_MOTO], Moto_GetBodyFrame(), _
+            $MOTO_BODY_FRAME_W, $MOTO_BODY_FRAME_H, $fWorldX, $fWorldY + Moto_GetHopOffsetY())
 EndFunc
