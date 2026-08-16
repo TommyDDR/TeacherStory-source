@@ -907,7 +907,7 @@ Func State_ApplyEffect(ByRef $tSource, ByRef $tTarget, ByRef $tEffect, ByRef $tC
                 Local $iLifeValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sLifeOperator, $tEffect[$STATE_EFFECT_VALUE])
                 ; REGLE GENERALE (#880) : un tick de tour qui RETIRE des points de vie
                 ; ne tombe pas sur toute la classe dans la meme frame -- il part dans
-                ; la file sequencee, un eleve toutes les $ATTACK_LOSS_TO_LOSS_MS. La
+                ; la file sequencee, un eleve toutes les $SEQUENCED_STEP_MS. La
                 ; valeur est deja passee par les modificateurs ci-dessus : la file ne
                 ; fait plus que l'appliquer. Un soin ('add') n'est pas concerne, et un
                 ; effet PASSIF ('stat_flat', 'stat_mult', 'redirect') encore moins : il

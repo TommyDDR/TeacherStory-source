@@ -239,7 +239,7 @@ Func State_ScriptBombe(ByRef $tEntity, $sTiming, ByRef $tContext)
             State_SortBlastTargets($aActiveNeighbors)
 
             ; Le souffle atteint les voisins L'UN APRES L'AUTRE,
-            ; $ATTACK_LOSS_TO_LOSS_MS d'ecart (#964) : la perte mange l'ennui
+            ; $SEQUENCED_STEP_MS d'ecart (#964) : la perte mange l'ennui
             ; avant les points de vie, huit eleves qui se redressent dans la
             ; meme frame ne se lisent pas a l'ecran.
             ;
@@ -248,9 +248,10 @@ Func State_ScriptBombe(ByRef $tEntity, $sTiming, ByRef $tContext)
             ; dans la defaite du porteur, et le premier voisin tomberait donc
             ; dans la meme frame que lui. Le porteur part seul, avec son
             ; animation d'XP ; la couronne suit derriere, un eleve a la fois.
-            ; D'ou la remise a zero du compteur : le premier voisin attend un
-            ; delai plein a partir de cette defaite.
-            $g_fSequencedAttackDelayMs = 0
+            ; D'ou l'ouverture d'un lot ET la cadence pleine donnee a TOUTES les
+            ; entrees, la premiere comprise : le premier voisin attend un delai
+            ; plein a partir de cette defaite.
+            Skills_BeginSequencedBatch()
             For $i = 0 To UBound($aActiveNeighbors) - 1
                 Skills_EnqueueSequencedBombBlast($aActiveNeighbors[$i], $STATE_BOMB_BLAST_DAMAGE)
             Next

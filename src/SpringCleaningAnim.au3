@@ -30,7 +30,7 @@
 ;      $SPRING_CLEANING_POST_CHARGE_MS.
 ;
 ;   3. L'averse tombe eleve par eleve, de gauche a droite,
-;      $BAND_EFFECT_TO_EFFECT_MS d'ecart : un Fx_RainLines JAUNE sur la tete de
+;      $SEQUENCED_STEP_MS d'ecart : un Fx_RainLines JAUNE sur la tete de
 ;      chacun, un flash court et 80__SFX_bigHit04.wav. Le son est rejoue avant la
 ;      fin du precedent : les voix se superposent depuis l'US #846, il n'y a rien
 ;      a etaler ici.
@@ -77,7 +77,7 @@ Global Const $SPRING_CLEANING_WIND_OFFSET_Y = 0
 ; L'averse : un lot par eleve, a la cadence des effets de bande (#844) pour
 ; tomber en phase avec la vague d'effets qui la suit.
 Global Const $SPRING_CLEANING_RAIN_SFX = "assets/sounds/sfx/80__SFX_bigHit04.wav"
-Global Const $SPRING_CLEANING_RAIN_TO_RAIN_MS = $BAND_EFFECT_TO_EFFECT_MS
+Global Const $SPRING_CLEANING_RAIN_TO_RAIN_MS = $SEQUENCED_STEP_MS
 ; Le jaune de l'averse. Un emetteur ne prend pas un ARGB libre mais un INDEX de
 ; palette : $FX_COL_RAINDOTS est l'entree 0xFFFF00, le jaune pur demande. La
 ; couleur source de rainLines ($FX_COL_RAINLINES, orange) ne conviendrait pas.

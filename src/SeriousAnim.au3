@@ -75,7 +75,7 @@ Global Const $SERIOUS_SLICE_COUNT = 1
 ; Cadence de la file : la meme que celle des pertes de points (regle generale
 ; #880) -- les eleves d'une table sont touches l'un apres l'autre, jamais dans la
 ; meme frame.
-Global Const $SERIOUS_REACT_GAP_MS = $ATTACK_LOSS_TO_LOSS_MS
+Global Const $SERIOUS_REACT_GAP_MS = $SEQUENCED_STEP_MS
 ; Duree pendant laquelle les tetes tiennent une fois le dernier eleve touche,
 ; avant remise a zero de toutes les expressions. Sans hop pour la rendre en cours
 ; de route, la bouche O tient elle aussi jusqu'ici.

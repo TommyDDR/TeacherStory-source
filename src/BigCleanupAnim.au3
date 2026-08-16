@@ -21,7 +21,7 @@
 ;      $BIG_CLEANUP_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
 ;   3. L'averse tombe eleve par eleve, du 1er rang au dernier,
-;      $BAND_EFFECT_TO_EFFECT_MS d'ecart : un Fx_RainLines sur la tete de chacun
+;      $SEQUENCED_STEP_MS d'ecart : un Fx_RainLines sur la tete de chacun
 ;      et 80__SFX_bigHit04.wav. Le son est rejoue avant la fin du precedent : les
 ;      voix se superposent depuis l'US #846, il n'y a rien a etaler ici.
 ;
@@ -69,7 +69,7 @@ Global Const $BIG_CLEANUP_WIND_OFFSET_Y = 0
 ; L'averse : un lot par eleve, a la cadence des effets de bande (#844) pour
 ; tomber en phase avec la vague d'effets qui la suit.
 Global Const $BIG_CLEANUP_RAIN_SFX = "assets/sounds/sfx/80__SFX_bigHit04.wav"
-Global Const $BIG_CLEANUP_RAIN_TO_RAIN_MS = $BAND_EFFECT_TO_EFFECT_MS
+Global Const $BIG_CLEANUP_RAIN_TO_RAIN_MS = $SEQUENCED_STEP_MS
 
 ;--- Etat -------------------------------------------------------------------
 

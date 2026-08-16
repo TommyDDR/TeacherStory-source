@@ -19,13 +19,13 @@
 ;      peuvent sauter ensemble et un autre tout seul, c'est ce que veut l'US.
 ;
 ;   2. $ATTACK_FX_TO_LOSS_MS de silence, puis l'effet est applique : l'etat
-;      « Exercice » tombe eleve par eleve, $BAND_EFFECT_TO_EFFECT_MS d'ecart
+;      « Exercice » tombe eleve par eleve, $SEQUENCED_STEP_MS d'ecart
 ;      (regle generale, cf. Skills_AddStateToAllActiveStudents), et chaque eleve
 ;      se met a ecrire quand SON etat atterrit. James attend que la file soit
 ;      videe -- donc que toute la classe ecrive -- avant de repartir au tableau.
 ;
 ;   3. A chacun des deux tours suivants, les points de vie partent eux aussi eleve
-;      par eleve ($ATTACK_LOSS_TO_LOSS_MS, US #880) : la classe encaisse en vague,
+;      par eleve ($SEQUENCED_STEP_MS, US #880) : la classe encaisse en vague,
 ;      et chaque eleve arrete d'ecrire quand SA perte tombe.
 ;
 ; L'ECRITURE N'EST PAS JOUEE PAR CE MODULE en tant qu'animation de mise en scene :
@@ -43,7 +43,7 @@
 ;     regles s'y combinent : la duree de l'etat n'est consommee qu'apres
 ;     l'application de ses effets du tour (US #878, cf.
 ;     Scene_DecrementStateDurations), et les pertes de vie de plusieurs eleves
-;     s'etalent a $ATTACK_LOSS_TO_LOSS_MS (US #880). L'etat expire donc AVANT que
+;     s'etalent a $SEQUENCED_STEP_MS (US #880). L'etat expire donc AVANT que
 ;     le point de vie ne tombe : la pose est tenue tant que le tick est en file
 ;     (cf. Skills_FlagPendingLifeLossStudents), et c'est bien la perte qui l'arrete.
 ;

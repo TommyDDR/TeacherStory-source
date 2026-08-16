@@ -35,7 +35,7 @@
 ;
 ; L'etalement des etats, lui, n'est PAS ici : le KO de l'eleve vise puis les
 ; « attentif » un par un sont poses par le pipeline de skills
-; (Skills_HandleMathWhizAction, file sequencee), $BAND_EFFECT_TO_EFFECT_MS
+; (Skills_HandleMathWhizAction, file sequencee), $SEQUENCED_STEP_MS
 ; d'ecart.
 ;
 ; La direction du souffle est FIXE ($FX_DIR_UP_RIGHT, le dir 0) : seul son point

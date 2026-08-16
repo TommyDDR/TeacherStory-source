@@ -30,24 +30,32 @@ Global $g_iSkillsLastTeacherDamageAmount = 0
 ; eleves partent ~en meme temps ; chaque eleve tire un delai aleatoire dans
 ; [0, cette valeur] avant de quitter sa place, pour un aspect moins robotise.
 Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
-; Natures d'entree de la file sequencee ($g_aPendingSequencedAttacks, colonne 4).
-; Une ligne d'effet est rejouee telle quelle sur l'eleve differe ; un etat, lui,
-; est deja resolu a l'enfilage et n'est plus que pose (#854) ; un cran de bombe
-; n'a pas de charge utile du tout et relit l'etat de l'eleve a la resolution
-; (#868).
-; Une perte de points de vie, enfin, porte le nombre de points DEJA calcule par
-; l'effet qui l'a produite -- c'est le tick de tour d'un etat, etale eleve par
-; eleve (#880). Un gain d'ennui porte de meme son nombre de points, l'US #962
-; ayant etendu la regle des 250 ms aux points d'ennui donnes a plusieurs eleves.
-; Le souffle d'une bombe, enfin, porte lui aussi son nombre de points, mais il
-; n'est PAS pre-module (#964) : il rejoue Student_ApplyLifeDelta avec les
-; modificateurs du voisin ET le flag « defeated_by_bomb », sans lequel un voisin
-; mine abattu par le souffle n'exploserait pas a son tour.
+; Natures d'entree de la file sequencee ($g_aPendingSequencedAttacks, colonne
+; $SEQQ_KIND). La mecanique de la file vit dans SequencedQueue.au3, qui ne les
+; interprete jamais : elle les transporte jusqu'a Skills_ResolveSequencedEntry.
+;
+; EFFECT_ROW   la charge est un index de ligne d'effet, rejouee telle quelle sur
+;              l'eleve. C'est la nature « generique » du pipeline data-driven.
+; ADD_STATE    la charge est un id d'etat DEJA resolu a l'enfilage (#854) : il
+;              n'y a plus qu'a le poser, avec sa duree imposee eventuelle (#878).
+; BOMB_ADVANCE aucune charge utile (#868) : l'etat a descendre est celui que
+;              l'eleve porte au moment ou l'entree tombe.
+; LIFE_LOSS    nombre de points DEJA module par les resistances de l'eleve
+;              (#880, tick de tour d'un etat) : la resolution applique en bypass.
+; STAT_EFFECT  effet chiffre generique (stat, operateur, valeur) rejoue par
+;              Skills_ApplyStatEffectToStudent (#972). NON pre-module : les
+;              modificateurs de l'eleve jouent a la resolution, sur son etat
+;              d'alors. C'est par lui que passent les retraits et les gains
+;              d'ennui, et les degats d'un handler ecrit a la main.
+; BOMB_BLAST   nombre de points du souffle, NON pre-module non plus (#964) :
+;              rejoue Student_ApplyLifeDelta avec les modificateurs du voisin ET
+;              le flag « defeated_by_bomb », sans lequel un voisin mine abattu
+;              par le souffle n'exploserait pas a son tour.
 Global Const $SEQUENCED_KIND_EFFECT_ROW = 0
 Global Const $SEQUENCED_KIND_ADD_STATE = 1
 Global Const $SEQUENCED_KIND_BOMB_ADVANCE = 2
 Global Const $SEQUENCED_KIND_LIFE_LOSS = 3
-Global Const $SEQUENCED_KIND_BOREDOM_GAIN = 4
+Global Const $SEQUENCED_KIND_STAT_EFFECT = 4
 Global Const $SEQUENCED_KIND_BOMB_BLAST = 5
 Global $g_sSkillsVisibilityCacheKey = ""
 ; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
@@ -2155,15 +2163,14 @@ Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
         Return False
     EndIf
 
-    ; Cible BANDE -- rangee (#844) ou colonne (#850) : les effets non offensifs ne
-    ; tombent pas d'un bloc, ils sont poses eleve par eleve dans l'ordre
-    ; geometrique de la bande. On les met de cote ici ; le reste des lignes
-    ; (pertes, qui gardent la cadence de l'epic #792, et cibles autres que
-    ; 'selected') suit le chemin normal juste en dessous.
-    Local $aBandStaggered[0]
-    If Skills_IsRowTargetRequired($iSkillId) Or Skills_IsColumnTargetRequired($iSkillId) Then
-        Skills_CollectBandStaggeredEffectRows($iStart, $iCount, $iTargetStudent, $aBandStaggered)
-    EndIf
+    ; REGLE GENERALE DES EFFETS MULTI-ELEVES (#972) : toute ligne qui vise la
+    ; SELECTION passe par la file sequencee, quelle que soit sa nature -- perte
+    ; de betise, retrait ou gain d'ennui, etat pose, effet scripte. Les eleves
+    ; sont servis un par un, $SEQUENCED_STEP_MS d'ecart, dans l'ordre
+    ; geometrique. On met ces lignes de cote ici ; celles qui visent autre chose
+    ; (la classe entiere, James) suivent le chemin immediat juste en dessous.
+    Local $aSequenced[0]
+    Skills_CollectSequencedEffectRows($iStart, $iCount, $iTargetStudent, $aSequenced)
 
     For $i = $iStart To $iStart + $iCount - 1
         If $g_aSkillEffects[$i][$SKILL_EFFECT_TIMING] <> "on_use" Then
@@ -2172,17 +2179,17 @@ Func Skills_ApplyDirectEffectsByIndex($iSkillIndex, $iTargetStudent)
         If Not Skills_IsEffectConditionMet($g_aSkillEffects[$i][$SKILL_EFFECT_CONDITION_KEY], $iTargetStudent) Then
             ContinueLoop
         EndIf
-        If Skills_IsEffectRowInList($i, $aBandStaggered) Then
+        If Skills_IsEffectRowInList($i, $aSequenced) Then
             ContinueLoop
         EndIf
-        If Not Skills_ApplyEffectRowForSkillByIndex($i, $iSkillId, $iTargetStudent) Then
+        If Not Skills_ApplyEffectRowByIndex($i, $iTargetStudent) Then
             Return False
         EndIf
         $bApplied = True
     Next
 
-    If UBound($aBandStaggered) > 0 Then
-        If Skills_ApplyBandStaggeredEffectRows($iSkillId, $iTargetStudent, $aBandStaggered) Then
+    If UBound($aSequenced) > 0 Then
+        If Skills_ApplySequencedEffectRows($iSkillId, $iTargetStudent, $aSequenced) Then
             $bApplied = True
         EndIf
     EndIf
@@ -2204,23 +2211,20 @@ Func Skills_ApplyDirectPostProcessing($iSkillId, $iTargetStudent, $iPostStateStu
     Return True
 EndFunc
 
-; Lignes d'effet d'un skill a cible bande -- rangee (#844) ou colonne (#850) --
-; qui doivent tomber eleve par eleve : celles qui visent la selection et
-; n'infligent pas de perte. Les pertes ont deja leur propre etalement, a la
-; cadence de l'epic ($ATTACK_LOSS_TO_LOSS_MS, #792), et les lignes qui visent
-; autre chose que la selection (classe entiere, James) n'ont pas de bande a
-; balayer.
+; Lignes d'effet a poser eleve par eleve : TOUTES celles qui visent la selection
+; (#972). Une cible unique en fait partie -- elle n'a qu'une entree, mais elle
+; passe par la meme file, ce qui evite d'avoir deux chemins d'application selon
+; le nombre de cibles.
+; Les lignes qui visent autre chose que la selection (classe entiere, James)
+; n'ont aucun eleve a balayer et gardent le chemin immediat.
 ; La condition de ligne est evaluee sur l'ancre, comme dans le chemin generique.
-Func Skills_CollectBandStaggeredEffectRows($iStart, $iCount, $iAnchorStudent, ByRef $aEffectRows)
+Func Skills_CollectSequencedEffectRows($iStart, $iCount, $iAnchorStudent, ByRef $aEffectRows)
     ReDim $aEffectRows[0]
     For $i = $iStart To $iStart + $iCount - 1
         If $g_aSkillEffects[$i][$SKILL_EFFECT_TIMING] <> "on_use" Then
             ContinueLoop
         EndIf
         If StringLower(String($g_aSkillEffects[$i][$SKILL_EFFECT_TARGET])) <> "selected" Then
-            ContinueLoop
-        EndIf
-        If Skills_IsDamagingEffectRow($i) Then
             ContinueLoop
         EndIf
         If Not Skills_IsEffectConditionMet($g_aSkillEffects[$i][$SKILL_EFFECT_CONDITION_KEY], $iAnchorStudent) Then
@@ -2240,12 +2244,22 @@ Func Skills_IsEffectRowInList($iEffectIndex, ByRef $aEffectRows)
     Return False
 EndFunc
 
-; Pose les effets d'une bande eleve par eleve (#844, #850) : le premier eleve tout
-; de suite -- la fenetre synchrone de l'action est encore ouverte -- puis les
-; autres enfiles dans la file sequencee, $BAND_EFFECT_TO_EFFECT_MS d'ecart. Les
-; lignes d'effet d'un MEME eleve tombent ensemble : seule la premiere porte le
-; delai, les suivantes sont enfilees a 0.
-Func Skills_ApplyBandStaggeredEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectRows)
+; Enfile les effets d'une action eleve par eleve (#609, #844, #850, generalise
+; par l'US #972). L'ordre est ELEVE-MAJEUR : toutes les lignes d'effet d'un
+; meme eleve tombent ensemble -- seule la premiere porte le delai, les suivantes
+; sont enfilees a 0 -- puis on passe a l'eleve suivant, $SEQUENCED_STEP_MS plus
+; tard.
+;
+; Le premier eleve n'est PAS applique a part : il est enfile comme les autres, a
+; cadence 0, et tombe donc a la frame suivante. C'est ce qui donne un chemin
+; unique, et ce qui laisse l'animation de gain d'XP d'un eleve battu passer
+; devant les suivants (garde de Skills_UpdatePendingSequencedAttacks).
+;
+; La VALIDATION, elle, reste synchrone : cibles introuvables ou toutes filtrees
+; renvoient False ici, tant que l'action n'est pas consommee, pour que l'erreur
+; remonte au joueur (ErrorOverlay_Show) plutot que d'echouer en silence dans la
+; file trois frames plus tard.
+Func Skills_ApplySequencedEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectRows)
     Local $aTargetStudents[0]
     If Not Skills_ResolveSelectedTargets($iSkillId, $iAnchorStudent, $aTargetStudents) Then
         Return False
@@ -2254,81 +2268,26 @@ Func Skills_ApplyBandStaggeredEffectRows($iSkillId, $iAnchorStudent, ByRef $aEff
         $g_sSkillsLastError = "Aucune cible valide."
         Return False
     EndIf
-    Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, $aTargetStudents)
-
-    Local $bApplied = False
-    For $r = 0 To UBound($aEffectRows) - 1
-        If Skills_ApplyEffectRowByIndex(Int($aEffectRows[$r]), $aTargetStudents[0]) Then
-            $bApplied = True
-        EndIf
-    Next
-
-    If UBound($aTargetStudents) > 1 Then
-        ; La cadence part de ce premier eleve.
-        $g_fSequencedAttackDelayMs = 0
-        ; Bonus Twinoide de l'action, capture tant que la fenetre synchrone est
-        ; ouverte, comme pour les pertes sequencees (#636).
-        Local $iTwinoidBonus = CourseAssistant_GetActiveTwinoidBonus()
-        For $i = 1 To UBound($aTargetStudents) - 1
-            For $r = 0 To UBound($aEffectRows) - 1
-                Skills_EnqueueSequencedAttack(Int($aEffectRows[$r]), $aTargetStudents[$i], $iTwinoidBonus, _
-                        ($r = 0) ? $BAND_EFFECT_TO_EFFECT_MS : 0)
-            Next
-        Next
-        $bApplied = True
-    EndIf
-
-    Return $bApplied
-EndFunc
-
-Func Skills_ApplyEffectRowForSkillByIndex($iEffectIndex, $iSkillId, $iTargetStudent)
-    If $iEffectIndex < 0 Or $iEffectIndex >= UBound($g_aSkillEffects) Then
-        $g_sSkillsLastError = "Ligne d'effet introuvable."
-        Return False
-    EndIf
-
-    Local $sEffectTarget = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TARGET]))
-    If $sEffectTarget <> "selected" Then
-        Return Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
-    EndIf
-
-    Local $aTargetStudents[0]
-    If Not Skills_ResolveSelectedTargets($iSkillId, $iTargetStudent, $aTargetStudents) Then
-        Return False
-    EndIf
-    If Not Skills_FilterFavoriteSleepingTargets($iSkillId, $aTargetStudents) Then
+    If UBound($aTargetStudents) = 0 Then
         $g_sSkillsLastError = "Aucune cible valide."
         Return False
     EndIf
+    Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, $aTargetStudents)
 
-    ; Attaque multi-cible sequencee (#609) : la cible d'abord (appliquee tout de
-    ; suite pour la reactivite), puis les autres eleves enfiles un par un dans
-    ; l'ordre geometrique (colonne 1er->dernier rang / table gauche->droite).
-    ; Seuls les effets de degats sont sequences ; le reste garde la boucle
-    ; immediate (etats sur une zone, etc.).
-    If UBound($aTargetStudents) > 1 And Skills_IsDamagingEffectRow($iEffectIndex) Then
-        Skills_OrderSequencedTargets($iSkillId, $iTargetStudent, $aTargetStudents)
-        Skills_ApplyEffectRowByIndex($iEffectIndex, $aTargetStudents[0])
-        ; La cadence part de cette premiere cible : les suivantes tombent toutes
-        ; les $ATTACK_LOSS_TO_LOSS_MS (Skills_UpdatePendingSequencedAttacks).
-        $g_fSequencedAttackDelayMs = 0
-        ; Bonus Twinoide de l'action, capture tant que la fenetre synchrone est
-        ; ouverte, pour qu'il touche aussi les cibles resolues en differe (#636).
-        Local $iSeqTwinoidBonus = CourseAssistant_GetActiveTwinoidBonus()
-        For $i = 1 To UBound($aTargetStudents) - 1
-            Skills_EnqueueSequencedAttack($iEffectIndex, $aTargetStudents[$i], $iSeqTwinoidBonus)
-        Next
-        Return True
-    EndIf
+    ; Bonus Twinoide de l'action, capture tant que la fenetre synchrone est
+    ; ouverte, pour qu'il touche toutes les cibles et pas seulement la premiere
+    ; (#636) -- il ne serait plus actif au moment ou la file les resout.
+    Local $iTwinoidBonus = CourseAssistant_GetActiveTwinoidBonus()
 
-    Local $bApplied = False
+    Skills_BeginSequencedBatch()
     For $i = 0 To UBound($aTargetStudents) - 1
-        If Skills_ApplyEffectRowByIndex($iEffectIndex, $aTargetStudents[$i]) Then
-            $bApplied = True
-        EndIf
+        For $r = 0 To UBound($aEffectRows) - 1
+            Skills_EnqueueSequencedAttack(Int($aEffectRows[$r]), $aTargetStudents[$i], $iTwinoidBonus, _
+                    ($r = 0) ? Skills_GetSequencedBatchCadence($i) : 0)
+        Next
     Next
 
-    Return $bApplied
+    Return True
 EndFunc
 
 Func Skills_ResolveSelectedTargets($iSkillId, $iTargetStudent, ByRef $aTargetStudents)
@@ -2494,31 +2453,9 @@ Func Skills_GetActiveStudentAtSeat($iRow, $iCol)
     Return $iStudent
 EndFunc
 
-; --- Attaques multi-cibles sequencees (#609) ---------------------------------
-; Vrai si la ligne d'effet est une ATTAQUE (retrait de vie/savoir : l'ennui puis
-; la betise partent, puis l'XP). Seules ces lignes sont sequencees ; le soutien
-; (retrait d'ennui seul, retrait d'etats sur une zone) reste instantane.
-Func Skills_IsDamagingEffectRow($iEffectIndex)
-    If $iEffectIndex < 0 Or $iEffectIndex >= UBound($g_aSkillEffects) Then
-        Return False
-    EndIf
-
-    Local $sEffectType = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TYPE]))
-    ; Effet custom qui inflige toujours des degats de savoir a une zone (skill 26 :
-    ; life2 si l'eleve a un etat negatif, sinon life).
-    If $sEffectType = "negative_life2_else_life" Then
-        Return True
-    EndIf
-    ; Attaque directe : retrait de vie (life) ou de savoir traversant l'ennui (life2).
-    If $sEffectType <> "stat" Then
-        Return False
-    EndIf
-    If StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_OPERATOR])) <> "sub" Then
-        Return False
-    EndIf
-    Local $sStat = StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_STAT]))
-    Return ($sStat = "life" Or $sStat = "life2")
-EndFunc
+; --- Effets multi-eleves sequences (#609, generalises par l'US #972) ---------
+; Il n'y a plus de tri « attaque ou soutien » : toute ligne visant la selection
+; passe par la file, cf. Skills_CollectSequencedEffectRows.
 
 ; Cle de tri geometrique : colonne -> rang (1er->dernier) ; table/rangee -> colonne
 ; (gauche->droite).
@@ -2586,13 +2523,33 @@ Func Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, ByRef $aTargets)
     Next
 EndFunc
 
+; Ouvre un LOT d'entrees -- les eleves d'une meme action. A appeler AVANT le
+; premier enfilage : l'horloge repart de zero, si bien que la premiere entree
+; (enfilee a cadence 0) tombe des la frame suivante et que les autres se
+; succedent a $SEQUENCED_STEP_MS a partir d'elle.
+;
+; Rien n'est remis a zero quand la file tourne encore : on retarderait d'autant
+; l'entree deja en tete, qui appartient a un lot precedent (une defaite peut
+; ouvrir un lot depuis la resolution d'un autre).
+Func Skills_BeginSequencedBatch()
+    If SeqQueue_Count($g_aPendingSequencedAttacks) = 0 Then
+        $g_fSequencedAttackDelayMs = 0
+    EndIf
+EndFunc
+
+; Cadence a donner a la $iIndex-ieme entree d'un lot : 0 pour la premiere (elle
+; part tout de suite), $SEQUENCED_STEP_MS pour les suivantes.
+Func Skills_GetSequencedBatchCadence($iIndex)
+    Return ($iIndex <= 0) ? 0 : $SEQUENCED_STEP_MS
+EndFunc
+
 ; Enfile un eleve pour une resolution differee, $iCadenceMs apres la cible
 ; precedente (Skills_UpdatePendingSequencedAttacks).
 ; $iTwinoidBonus (#636) : bonus Twinoide de l'action a reappliquer sur cette
 ; cible differee (0 = aucun).
 ; $iCadenceMs (#844) : delai a attendre avant CETTE entree. Defaut = la cadence
-; des pertes (#792) ; 0 pour tomber en meme temps que l'entree precedente.
-Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iTwinoidBonus = 0, $iCadenceMs = $ATTACK_LOSS_TO_LOSS_MS)
+; generale (#792) ; 0 pour tomber en meme temps que l'entree precedente.
+Func Skills_EnqueueSequencedAttack($iEffectIndex, $iStudent, $iTwinoidBonus = 0, $iCadenceMs = $SEQUENCED_STEP_MS)
     Skills_EnqueueSequencedEntry($SEQUENCED_KIND_EFFECT_ROW, $iEffectIndex, $iStudent, $iTwinoidBonus, $iCadenceMs)
 EndFunc
 
@@ -2603,7 +2560,7 @@ EndFunc
 ; couple (eleve, etat) deja resolu.
 ; $iDurationOverride (#878) : -2 pour la duree par defaut de l'etat, sinon la duree
 ; imposee par la ligne d'effet -- l'entree doit la porter, la pose etant differee.
-Func Skills_EnqueueSequencedState($iStateId, $iStudent, $iCadenceMs = $BAND_EFFECT_TO_EFFECT_MS, $iDurationOverride = -2)
+Func Skills_EnqueueSequencedState($iStateId, $iStudent, $iCadenceMs = $SEQUENCED_STEP_MS, $iDurationOverride = -2)
     Skills_EnqueueSequencedEntry($SEQUENCED_KIND_ADD_STATE, $iStateId, $iStudent, 0, $iCadenceMs, $iDurationOverride)
 EndFunc
 
@@ -2621,20 +2578,18 @@ EndFunc
 ; frame. $iAmount est un nombre de points POSITIF, module par les resistances de
 ; l'eleve a l'enfilage -- la resolution ne fait plus que l'appliquer.
 ;
-; Le premier tick de la passe est enfile a 0 : la file est vide quand un tour
-; avance (Scene_AdjustTurnElapsed le reporte tant que des animations de degats
-; tournent), il tombe donc a la frame suivante, et les autres se succedent a
-; $ATTACK_LOSS_TO_LOSS_MS.
+; Le premier tick de la passe ouvre le lot et part a 0 : la file est vide quand
+; un tour avance (Scene_AdjustTurnElapsed le reporte tant que des animations de
+; degats tournent), il tombe donc a la frame suivante, et les autres se
+; succedent a $SEQUENCED_STEP_MS. La passe appelant cette fonction une fois par
+; eleve, c'est elle qui detecte le debut du lot.
 Func Skills_EnqueueSequencedLifeLoss($iStudent, $iAmount, $iSourceEtatId = -1)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
         Return
     EndIf
 
-    Local $iCadenceMs = $ATTACK_LOSS_TO_LOSS_MS
-    If UBound($g_aPendingSequencedAttacks) = 0 Then
-        $iCadenceMs = 0
-        $g_fSequencedAttackDelayMs = 0
-    EndIf
+    Local $iCadenceMs = Skills_GetSequencedBatchCadence(SeqQueue_Count($g_aPendingSequencedAttacks))
+    Skills_BeginSequencedBatch()
     Skills_EnqueueSequencedEntry($SEQUENCED_KIND_LIFE_LOSS, $iAmount, $iStudent, 0, $iCadenceMs, -2, $iSourceEtatId)
 EndFunc
 
@@ -2644,11 +2599,11 @@ EndFunc
 ; est encore en file. Un seul balayage de la file, le tableau etant deja indexe par
 ; eleve chez l'appelant.
 Func Skills_FlagPendingLifeLossStudents($iEtatId, ByRef $aFlags)
-    For $i = 0 To UBound($g_aPendingSequencedAttacks) - 1
-        If Int($g_aPendingSequencedAttacks[$i][4]) <> $SEQUENCED_KIND_LIFE_LOSS Then ContinueLoop
-        If Int($g_aPendingSequencedAttacks[$i][6]) <> Int($iEtatId) Then ContinueLoop
+    For $i = 0 To SeqQueue_Count($g_aPendingSequencedAttacks) - 1
+        If Int(SeqQueue_GetEntry($g_aPendingSequencedAttacks, $i, $SEQQ_KIND)) <> $SEQUENCED_KIND_LIFE_LOSS Then ContinueLoop
+        If Int(SeqQueue_GetEntry($g_aPendingSequencedAttacks, $i, $SEQQ_SOURCE_STATE)) <> Int($iEtatId) Then ContinueLoop
 
-        Local $iStudent = Int($g_aPendingSequencedAttacks[$i][1])
+        Local $iStudent = Int(SeqQueue_GetEntry($g_aPendingSequencedAttacks, $i, $SEQQ_STUDENT))
         If $iStudent < 0 Or $iStudent >= UBound($aFlags) Then ContinueLoop
         $aFlags[$iStudent] = True
     Next
@@ -2660,40 +2615,55 @@ EndFunc
 ; pre-module : la resolution repasse par Student_ApplyLifeDelta sans bypass, avec
 ; le flag « defeated_by_bomb » -- c'est lui qui fait exploser a son tour un voisin
 ; mine que le souffle abat.
-Func Skills_EnqueueSequencedBombBlast($iStudent, $iAmount, $iCadenceMs = $ATTACK_LOSS_TO_LOSS_MS)
+Func Skills_EnqueueSequencedBombBlast($iStudent, $iAmount, $iCadenceMs = $SEQUENCED_STEP_MS)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
         Return
     EndIf
     Skills_EnqueueSequencedEntry($SEQUENCED_KIND_BOMB_BLAST, $iAmount, $iStudent, 0, $iCadenceMs)
 EndFunc
 
-; Enfile un GAIN DE POINTS D'ENNUI (#962). La regle des 250 ms couvre desormais
-; l'ennui donne : quand plusieurs eleves en gagnent dans la meme action, les
-; gains tombent l'un apres l'autre. $iAmount est un nombre de points POSITIF ;
-; contrairement aux pertes de vie sequencees, il n'est PAS pre-module -- les
-; modificateurs d'etat de l'eleve jouent a la resolution, sur son etat d'alors.
-Func Skills_EnqueueSequencedBoredomGain($iStudent, $iAmount, $iCadenceMs = $BAND_EFFECT_TO_EFFECT_MS)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iAmount <= 0 Then
+; Enfile un EFFET CHIFFRE sur un eleve : ("life"|"life2"|"boredom") x
+; ("sub"|"add"|"set") x valeur, rejoue par Skills_ApplyStatEffectToStudent a la
+; resolution (#972). C'est la nature generique par laquelle passent les retraits
+; et les gains de points d'ennui/betise de toute action multi-eleves, qu'elle
+; vienne du pipeline data-driven ou d'un handler ecrit a la main.
+;
+; La valeur n'est PAS pre-modulee : les modificateurs d'etat de l'eleve, les
+; resistances et le tirage de coup critique jouent a la resolution, sur son etat
+; d'alors -- exactement comme quand tout tombait dans la meme frame.
+Func Skills_EnqueueSequencedStatEffect($iStudent, $sStat, $sOperator, $iValue, $iCadenceMs = $SEQUENCED_STEP_MS)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
     EndIf
-    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_BOREDOM_GAIN, $iAmount, $iStudent, 0, $iCadenceMs)
+    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_STAT_EFFECT, $iValue, $iStudent, 0, $iCadenceMs, -2, -1, _
+            $sStat, $sOperator)
 EndFunc
 
-Func Skills_EnqueueSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, $iCadenceMs, $iDurationOverride = -2, $iSourceEtatId = -1)
-    Local $iBase = UBound($g_aPendingSequencedAttacks)
-    ReDim $g_aPendingSequencedAttacks[$iBase + 1][7]
-    $g_aPendingSequencedAttacks[$iBase][0] = $iPayload
-    $g_aPendingSequencedAttacks[$iBase][1] = $iStudent
-    $g_aPendingSequencedAttacks[$iBase][2] = $iTwinoidBonus
-    $g_aPendingSequencedAttacks[$iBase][3] = $iCadenceMs
-    $g_aPendingSequencedAttacks[$iBase][4] = $iKind
-    $g_aPendingSequencedAttacks[$iBase][5] = $iDurationOverride
-    $g_aPendingSequencedAttacks[$iBase][6] = $iSourceEtatId
+; Enfile un GAIN DE POINTS D'ENNUI (#962) : cas particulier de l'effet chiffre
+; ci-dessus, garde pour ses appelants et pour son garde-fou (un gain nul ou
+; negatif n'a rien a enfiler).
+Func Skills_EnqueueSequencedBoredomGain($iStudent, $iAmount, $iCadenceMs = $SEQUENCED_STEP_MS)
+    If $iAmount <= 0 Then
+        Return
+    EndIf
+    Skills_EnqueueSequencedStatEffect($iStudent, "boredom", "add", $iAmount, $iCadenceMs)
 EndFunc
 
-; Resout une entree de la file, quelle que soit sa nature. Le bonus Twinoide
-; n'encadre que les lignes d'effet : un etat pose ne fait aucun degat.
-Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, $iDurationOverride = -2)
+Func Skills_EnqueueSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, $iCadenceMs, $iDurationOverride = -2, _
+        $iSourceEtatId = -1, $sStat = "", $sOperator = "")
+    SeqQueue_Enqueue($g_aPendingSequencedAttacks, $iKind, $iStudent, $iCadenceMs, $iPayload, $iTwinoidBonus, _
+            $iDurationOverride, $iSourceEtatId, $sStat, $sOperator)
+EndFunc
+
+; Resout une entree de la file, quelle que soit sa nature. Appelee par nom
+; depuis SequencedQueue.au3 : la signature doit suivre l'ordre des colonnes
+; $SEQQ_* et ne pas changer sans mettre a jour __SeqQueue_Dispatch. D'ou
+; $iSourceEtatId, recu mais inutilise ici : c'est le rendu qui le lit, en
+; balayant la file (Skills_FlagPendingLifeLossStudents).
+; Le bonus Twinoide n'encadre que les lignes d'effet : un etat pose ne fait
+; aucun degat.
+Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, $iDurationOverride = -2, _
+        $iSourceEtatId = -1, $sStat = "", $sOperator = "")
     ; Cran de bombe : sans charge utile, l'etat a descendre est celui que porte
     ; l'eleve au moment ou l'entree tombe.
     If $iKind = $SEQUENCED_KIND_BOMB_ADVANCE Then
@@ -2725,11 +2695,12 @@ Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, 
         Return
     EndIf
 
-    ; Gain d'ennui differe (#962) : un eleve peut avoir ete battu entre l'enfilage
-    ; et son tour, l'ennui est alors perdu avec lui.
-    If $iKind = $SEQUENCED_KIND_BOREDOM_GAIN Then
+    ; Effet chiffre differe (#972) : retrait ou gain de points d'ennui/betise. Un
+    ; eleve peut avoir ete battu entre l'enfilage et son tour, l'effet est alors
+    ; perdu avec lui.
+    If $iKind = $SEQUENCED_KIND_STAT_EFFECT Then
         If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
-            Student_ApplyBoredomDelta($iStudent, $iPayload)
+            Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iPayload)
         EndIf
         Return
     EndIf
@@ -2753,71 +2724,28 @@ EndFunc
 ; entree, que les animations du precedent soient finies ou non. Elles durent bien
 ; plus longtemps que ce delai et se chevauchent donc : c'est la cadence reguliere
 ; qui prime.
+;
+; Seule exception, portee par le predicat XpGainVfx_IsBusy : une perte qui met un
+; eleve KO lance son animation de gain d'XP (traits -> masse -> etincelles jusqu'a
+; James, ~2,6 s). L'entree suivante attend qu'elle soit finie, puis part aussitot
+; -- son delai etant deja ecoule, il n'y a rien de plus a purger. Le souffle d'une
+; explosion ne fait pas exception (#964) : l'animation d'XP de l'eleve que la
+; bombe vient d'abattre passe devant, les voisins encaissent apres elle.
 Func Skills_UpdatePendingSequencedAttacks()
-    If UBound($g_aPendingSequencedAttacks) = 0 Then
-        Return
-    EndIf
-
-    $g_fSequencedAttackDelayMs += $g_tEngine[$ENGINE_DELTA_MS]
-
-    ; Chaque entree porte sa propre cadence : la file peut donc melanger des pertes
-    ; espacees de $ATTACK_LOSS_TO_LOSS_MS et des effets de rangee bien plus serres.
-    ; Une entree a 0 tombe avec celle qui la precede -- d'ou la boucle : les lignes
-    ; d'effet d'un MEME eleve sont resolues dans la meme frame, pas une par frame.
-    While UBound($g_aPendingSequencedAttacks) > 0
-        If $g_fSequencedAttackDelayMs < Int($g_aPendingSequencedAttacks[0][3]) Then
-            Return
-        EndIf
-        ; Seule exception a la cadence fixe : une perte qui met un eleve KO lance son
-        ; animation de gain d'XP (traits -> masse -> etincelles jusqu'a James, ~2,6 s).
-        ; La cible suivante attend qu'elle soit finie, puis part aussitot -- le delai
-        ; etant deja ecoule, il n'y a pas de 500 ms de plus a purger.
-        ; Le souffle d'une explosion ne fait pas exception (#964) : l'animation
-        ; d'XP de l'eleve que la bombe vient d'abattre passe devant, les voisins
-        ; encaissent apres elle.
-        If XpGainVfx_IsBusy() Then
-            Return
-        EndIf
-
-        Skills_ResolveSequencedEntry(Int($g_aPendingSequencedAttacks[0][4]), Int($g_aPendingSequencedAttacks[0][0]), _
-                Int($g_aPendingSequencedAttacks[0][1]), Int($g_aPendingSequencedAttacks[0][2]), _
-                Int($g_aPendingSequencedAttacks[0][5]))
-        $g_fSequencedAttackDelayMs = 0
-
-        Local $iCount = UBound($g_aPendingSequencedAttacks)
-        For $i = 1 To $iCount - 1
-            For $j = 0 To 6
-                $g_aPendingSequencedAttacks[$i - 1][$j] = $g_aPendingSequencedAttacks[$i][$j]
-            Next
-        Next
-        ReDim $g_aPendingSequencedAttacks[$iCount - 1][7]
-    WEnd
+    SeqQueue_Update($g_aPendingSequencedAttacks, $g_fSequencedAttackDelayMs, $g_tEngine[$ENGINE_DELTA_MS], _
+            "Skills_ResolveSequencedEntry", "XpGainVfx_IsBusy")
 EndFunc
 
 ; Resout instantanement toute la file (fermeture / sauvegarde / transition) : les
 ; degats restants sont appliques dans l'ordre, sans attendre la fin des animations.
-;
-; La boucle exterieure reprend ce qu'une resolution a pu enfiler derriere elle
-; (#964) : un souffle d'explosion qui abat un voisin mine enfile le souffle de CE
-; voisin, et l'instantane pris plus haut ne le contient pas. Sans elle, la reaction
-; en chaine s'arreterait au premier maillon sur une sauvegarde.
 Func Skills_FlushPendingSequencedAttacks()
-    While UBound($g_aPendingSequencedAttacks) > 0
-        Local $aQueue = $g_aPendingSequencedAttacks
-        ReDim $g_aPendingSequencedAttacks[0][7]
-        $g_fSequencedAttackDelayMs = 0
-        For $i = 0 To UBound($aQueue) - 1
-            Skills_ResolveSequencedEntry(Int($aQueue[$i][4]), Int($aQueue[$i][0]), Int($aQueue[$i][1]), Int($aQueue[$i][2]), _
-                    Int($aQueue[$i][5]))
-        Next
-    WEnd
+    SeqQueue_Flush($g_aPendingSequencedAttacks, $g_fSequencedAttackDelayMs, "Skills_ResolveSequencedEntry")
 EndFunc
 
 ; Vide la file sans appliquer (nouveau cours : les index/eleves de la file
 ; visent l'ancienne classe, les appliquer apres reset serait errone).
 Func Skills_ClearPendingSequencedAttacks()
-    ReDim $g_aPendingSequencedAttacks[0][7]
-    $g_fSequencedAttackDelayMs = 0
+    SeqQueue_Clear($g_aPendingSequencedAttacks, $g_fSequencedAttackDelayMs)
 EndFunc
 
 Func Skills_ApplyEffectRow(ByRef $aEffectRow, $iTargetStudent)
@@ -2959,11 +2887,10 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
 EndFunc
 
 ; REGLE GENERALE (US #878) : un etat pose sur PLUSIEURS eleves tombe eleve par
-; eleve, $BAND_EFFECT_TO_EFFECT_MS d'ecart -- jamais sur toute la classe dans la
-; meme frame, ce qui ne se lit pas a l'ecran. Meme etalement que le ciblage par
-; bande (cf. Skills_ApplyBandStaggeredEffectRows) : le premier eleve tout de suite,
-; la fenetre synchrone de l'action etant encore ouverte, les autres enfiles dans la
-; file sequencee. La duree voyage avec l'entree, la pose etant differee.
+; eleve, $SEQUENCED_STEP_MS d'ecart -- jamais sur toute la classe dans la meme
+; frame, ce qui ne se lit pas a l'ecran. Meme lot que tout effet multi-eleves
+; (cf. Skills_ApplySequencedEffectRows), premier eleve compris. La duree voyage
+; avec l'entree, la pose etant differee.
 Func Skills_AddStateToAllActiveStudents($iStateId, $iDurationOverride = -2, $iSourceSkillId = -1)
     Local $aTargets[0]
     For $i = 0 To UBound($g_aStudents) - 1
@@ -2980,14 +2907,10 @@ Func Skills_AddStateToAllActiveStudents($iStateId, $iDurationOverride = -2, $iSo
         Return False
     EndIf
 
-    State_AddActiveState($aTargets[0], $iStateId, -1, $iDurationOverride)
-    If UBound($aTargets) > 1 Then
-        ; La cadence part de ce premier eleve.
-        $g_fSequencedAttackDelayMs = 0
-        For $i = 1 To UBound($aTargets) - 1
-            Skills_EnqueueSequencedState($iStateId, $aTargets[$i], $BAND_EFFECT_TO_EFFECT_MS, $iDurationOverride)
-        Next
-    EndIf
+    Skills_BeginSequencedBatch()
+    For $i = 0 To UBound($aTargets) - 1
+        Skills_EnqueueSequencedState($iStateId, $aTargets[$i], Skills_GetSequencedBatchCadence($i), $iDurationOverride)
+    Next
 
     Return True
 EndFunc
@@ -3119,7 +3042,7 @@ EndFunc
 ;
 ; « Attentif » suit la REGLE GENERALE des etats poses sur plusieurs eleves
 ; (US #878) : le premier tout de suite, les autres enfiles a
-; $BAND_EFFECT_TO_EFFECT_MS d'ecart.
+; $SEQUENCED_STEP_MS d'ecart.
 ;
 ; Renvoie TOUJOURS True, y compris quand personne ne dort. Une ligne d'effet qui
 ; renvoie False solde tout le skill (cf. Skills_ApplyDirectEffectsByIndex) : la
@@ -3152,22 +3075,23 @@ Func Skills_HandleBellWakeSleepers($iStateId)
         Return True
     EndIf
 
-    State_AddActiveState($aSleepers[0], $iStateId)
-    If UBound($aSleepers) > 1 Then
-        ; La cadence part de ce premier eleve.
-        $g_fSequencedAttackDelayMs = 0
-        For $i = 1 To UBound($aSleepers) - 1
-            Skills_EnqueueSequencedState($iStateId, $aSleepers[$i], $BAND_EFFECT_TO_EFFECT_MS)
-        Next
-    EndIf
+    Skills_BeginSequencedBatch()
+    For $i = 0 To UBound($aSleepers) - 1
+        Skills_EnqueueSequencedState($iStateId, $aSleepers[$i], Skills_GetSequencedBatchCadence($i))
+    Next
 
     Return True
 EndFunc
 
 Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSourceSkillId = -1)
-    ; Les cibles sont figees AVANT d'appliquer quoi que ce soit : un gain d'ennui
-    ; est etale dans le temps (voir plus bas) et la classe peut changer entre
-    ; deux entrees.
+    ; Le couple stat/operateur est valide ICI, avant d'enfiler : la resolution
+    ; est differee, son echec ne remonterait plus au joueur.
+    If Not Skills_IsSupportedStatEffect($sStat, $sOperator) Then
+        Return False
+    EndIf
+
+    ; Les cibles sont figees AVANT d'enfiler quoi que ce soit : les entrees sont
+    ; etalees dans le temps et la classe peut changer entre deux d'entre elles.
     Local $aTargets[0]
     For $i = 0 To UBound($g_aStudents) - 1
         If Not State_IsStudentActive($i) Then
@@ -3183,35 +3107,19 @@ Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSo
         Return False
     EndIf
 
-    ; Regle generale des effets multi-eleves, etendue aux GAINS D'ENNUI par l'US
-    ; #962 : les points tombent eleve par eleve, $BAND_EFFECT_TO_EFFECT_MS
-    ; d'ecart. Le premier tout de suite (la fenetre synchrone de l'action est
-    ; encore ouverte), les autres dans la file sequencee. Seul 'add' est un gain
-    ; sur, 'set' pouvant monter chez l'un et descendre chez l'autre ; les pertes
-    ; d'ennui, elles, ne sont pas concernees par la regle.
-    Local $bStaggeredBoredomGain = ($sStat = "boredom" And $sOperator = "add" And $iValue > 0 And UBound($aTargets) > 1)
-
-    Local $bApplied = False
-    If Skills_ApplyStatEffectToStudent($aTargets[0], $sStat, $sOperator, $iValue) Then
-        $bApplied = True
-    EndIf
-
-    For $i = 1 To UBound($aTargets) - 1
-        If $bStaggeredBoredomGain Then
-            If $i = 1 Then
-                ; La cadence part de ce premier eleve.
-                $g_fSequencedAttackDelayMs = 0
-            EndIf
-            Skills_EnqueueSequencedBoredomGain($aTargets[$i], $iValue)
-            $bApplied = True
-            ContinueLoop
-        EndIf
-        If Skills_ApplyStatEffectToStudent($aTargets[$i], $sStat, $sOperator, $iValue) Then
-            $bApplied = True
-        EndIf
+    ; REGLE GENERALE DES EFFETS MULTI-ELEVES (#962, generalisee par l'US #972) :
+    ; les points tombent eleve par eleve, $SEQUENCED_STEP_MS d'ecart, GAINS COMME
+    ; PERTES. La classe entiere qui perd son ennui d'un bloc (« Documentaire »)
+    ; ne se lisait pas mieux qu'une classe qui en gagnait d'un bloc.
+    ; Le premier eleve est enfile comme les autres, a cadence 0 : un seul chemin,
+    ; et l'animation de gain d'XP d'un eleve battu peut passer devant le suivant.
+    Skills_BeginSequencedBatch()
+    For $i = 0 To UBound($aTargets) - 1
+        Skills_EnqueueSequencedStatEffect($aTargets[$i], $sStat, $sOperator, $iValue, _
+                Skills_GetSequencedBatchCadence($i))
     Next
 
-    Return $bApplied
+    Return True
 EndFunc
 
 Func Skills_RemoveStateTypeFromStudent($iStudent, $sStateType)
@@ -3259,6 +3167,19 @@ Func Skills_RemoveStateTypeFromAllActiveStudents($sStateType, $iSourceSkillId = 
         Skills_RemoveStateTypeFromStudent($i, $sStateType)
     Next
     Return $bHadTarget
+EndFunc
+
+; Le couple stat/operateur est-il implemente par Skills_ApplyStatEffectToStudent ?
+; A tester AVANT d'enfiler une entree $SEQUENCED_KIND_STAT_EFFECT : l'echec de la
+; resolution differee ne remonterait plus a l'appelant.
+Func Skills_IsSupportedStatEffect($sStat, $sOperator)
+    Switch $sStat
+        Case "life", "life2"
+            Return ($sOperator = "sub" Or $sOperator = "add")
+        Case "boredom"
+            Return ($sOperator = "sub" Or $sOperator = "add" Or $sOperator = "set")
+    EndSwitch
+    Return False
 EndFunc
 
 Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
@@ -4104,30 +4025,22 @@ Func Skills_FindFrontmostFreeSeat($iCurrentRow, $iCurrentCol, $iMaxCol, ByRef $a
     Return -1
 EndFunc
 
-Func Skills_HandleLoudLectureFocusAction($iTargetStudent)
-    Local $aTargetStudents[0]
-    If Not Skills_ResolveSelectedTargets(19, $iTargetStudent, $aTargetStudents) Then
-        Return False
-    EndIf
-
-    Local $bApplied = False
-    For $i = 0 To UBound($aTargetStudents) - 1
-        If $aTargetStudents[$i] = $iTargetStudent Then
-            Skills_ApplyTeacherDirectLifeDamage($aTargetStudents[$i], 3)
-        Else
-            Skills_ApplyTeacherDirectLifeDamage($aTargetStudents[$i], 2)
-        EndIf
-        $bApplied = True
-    Next
-    Return $bApplied
-EndFunc
-
-Func Skills_HandleGeneralPunishmentAction()
-    Return Skills_HandleGeneralPunishmentWithChance(25, 1)
-EndFunc
-
+; « Punition generale » (skill 25) : la classe entiere est nettoyee de ses etats
+; negatifs, et chaque eleve a $iChancePercent % de gagner $iBoredomDelta point
+; d'ennui.
+;
+; Le nettoyage d'etats est immediat pour tout le monde -- il ne retire ni ne
+; donne de POINT, la regle des $SEQUENCED_STEP_MS ne le concerne pas, et la
+; classe doit se calmer d'un bloc au moment de la punition. Les points d'ennui,
+; eux, tombent eleve par eleve (#972) : la classe entiere qui vire au rouge dans
+; la meme frame ne se lisait pas.
+;
+; Le TIRAGE est fait ICI, dans la fenetre synchrone de l'action : seuls les
+; eleves tires produisent une entree, et le sort d'un eleve ne depend pas de
+; l'etat de la classe au moment ou son entree tombe.
 Func Skills_HandleGeneralPunishmentWithChance($iChancePercent, $iBoredomDelta)
     Local $bApplied = False
+    Local $aPunished[0]
     For $i = 0 To UBound($g_aStudents) - 1
         If Not State_IsStudentActive($i) Then
             ContinueLoop
@@ -4135,29 +4048,20 @@ Func Skills_HandleGeneralPunishmentWithChance($iChancePercent, $iBoredomDelta)
 
         Student_ClearNegativeAndCriticalEffects($i)
         If Random(1, 100, 1) <= Int($iChancePercent) And Int($iBoredomDelta) <> 0 Then
-            Student_ApplyBoredomDelta($i, Int($iBoredomDelta))
+            ReDim $aPunished[UBound($aPunished) + 1]
+            $aPunished[UBound($aPunished) - 1] = $i
         EndIf
         $bApplied = True
     Next
-    Return $bApplied
-EndFunc
 
-Func Skills_HandleHyperConcentrationAction($iTargetStudent)
-    Local $aTargetStudents[0]
-    If Not Skills_ResolveSelectedTargets(47, $iTargetStudent, $aTargetStudents) Then
-        Return False
-    EndIf
-
-    Local $bApplied = False
-    For $i = 0 To UBound($aTargetStudents) - 1
-        Local $iStudent = $aTargetStudents[$i]
-        Local $iBoredomBefore = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
-        Student_ApplyBoredomDelta($iStudent, -5)
-        If $iBoredomBefore > 0 Then
-            State_AddActiveState($iStudent, 22)
-        EndIf
-        $bApplied = True
+    Local $sOperator = (Int($iBoredomDelta) > 0) ? "add" : "sub"
+    Local $iAmount = Abs(Int($iBoredomDelta))
+    Skills_BeginSequencedBatch()
+    For $i = 0 To UBound($aPunished) - 1
+        Skills_EnqueueSequencedStatEffect($aPunished[$i], "boredom", $sOperator, $iAmount, _
+                Skills_GetSequencedBatchCadence($i))
     Next
+
     Return $bApplied
 EndFunc
 
@@ -4187,23 +4091,14 @@ Func Skills_GetSingleFocusedConcentrationStudent($iSkillId, $iTargetStudent)
     Return -1
 EndFunc
 
+; « Concentration ! » / « Chut ! » (skills 3 et 16) : l'etat n'existe pas comme
+; ligne d'effet, il est pose apres coup sur l'unique eleve qui avait de l'ennui.
+; Il est ENFILE a cadence 0 (#972), donc derriere les retraits d'ennui de
+; l'action : sans cela il tomberait dans la fenetre synchrone et l'eleve
+; deviendrait attentif AVANT d'avoir perdu son ennui.
 Func Skills_HandleSingleFocusedConcentration($iStudent)
     If $iStudent >= 0 And $iStudent < UBound($g_aStudents) Then
-        State_AddActiveState($iStudent, 22)
-    EndIf
-    Return True
-EndFunc
-
-Func Skills_HandleSynergyAction($iTargetStudent)
-    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
-        $g_sSkillsLastError = "Eleve invalide."
-        Return False
-    EndIf
-
-    Local $iOldHp = Int($g_aStudents[$iTargetStudent][$STUDENT_HP])
-    Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, 2)
-    If $iOldHp > 0 And Int($g_aStudents[$iTargetStudent][$STUDENT_HP]) <= 0 Then
-        Teacher_AddExperience(1)
+        Skills_EnqueueSequencedState(22, $iStudent, 0)
     EndIf
     Return True
 EndFunc
@@ -4223,33 +4118,6 @@ Func Skills_StudentHasNegativeState($iStudent)
     Next
 
     Return False
-EndFunc
-
-Func Skills_HandleSeriousBusinessAction($iTargetStudent)
-    Local $aTargetStudents[0]
-    If Not Skills_ResolveSelectedTargets(26, $iTargetStudent, $aTargetStudents) Then
-        Return False
-    EndIf
-
-    Local $bApplied = False
-    For $i = 0 To UBound($aTargetStudents) - 1
-        Local $iStudent = $aTargetStudents[$i]
-        If Not State_IsStudentActive($iStudent) Then
-            ContinueLoop
-        EndIf
-
-        If Skills_StudentHasNegativeState($iStudent) Then
-            Skills_ApplyTeacherDirectLife2Damage($iStudent, 3)
-        Else
-            Skills_ApplyTeacherDirectLifeDamage($iStudent, 3)
-        EndIf
-        $bApplied = True
-    Next
-
-    If Not $bApplied Then
-        $g_sSkillsLastError = "Aucun eleve cible."
-    EndIf
-    Return $bApplied
 EndFunc
 
 Func Skills_HandleSacrificeAction($iTargetStudent)
@@ -4319,15 +4187,13 @@ Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $i
         ; sequencee, qui retient deja sur XpGainVfx_IsBusy -- aucun n'est pose
         ; dans la frame de la defaite. Le premier est enfile a cadence 0, il part
         ; des la fin de l'animation sans 250 ms de plus ; les suivants gardent le
-        ; $BAND_EFFECT_TO_EFFECT_MS d'ecart de tout etat pose sur plusieurs
+        ; $SEQUENCED_STEP_MS d'ecart de tout etat pose sur plusieurs
         ; eleves (#878). L'horloge de la file n'est pas remise a zero : la premiere
         ; entree tombant a 0, elle passe quel qu'en soit l'etat -- et une file deja
         ; en vol n'est pas retardee.
-        If UBound($aNeighbors) > 0 Then
-            For $i = 0 To UBound($aNeighbors) - 1
-                Skills_EnqueueSequencedState($iStateId, $aNeighbors[$i], ($i = 0) ? 0 : $BAND_EFFECT_TO_EFFECT_MS)
-            Next
-        EndIf
+        For $i = 0 To UBound($aNeighbors) - 1
+            Skills_EnqueueSequencedState($iStateId, $aNeighbors[$i], Skills_GetSequencedBatchCadence($i))
+        Next
     EndIf
     Return True
 EndFunc
@@ -4419,13 +4285,13 @@ Func Skills_HandleMathWhizAction($iTargetStudent)
         $iToApply = $iBoredomBefore
     EndIf
 
-    ; Les etats tombent un par un, $BAND_EFFECT_TO_EFFECT_MS d'ecart, le premier a
+    ; Les etats tombent un par un, $SEQUENCED_STEP_MS d'ecart, le premier a
     ; cette meme distance du KO (#854) : la classe s'allume de proche en proche au
     ; lieu de basculer d'un bloc. Le tirage, lui, est fait ICI, dans la fenetre
     ; synchrone de l'action -- il porte sur les eleves eligibles a l'instant du KO.
     ; Tirage SANS remise : l'eleve tire est remplace par le dernier du sac, qui
     ; retrecit d'autant -- pas deux fois le meme eleve, et pas de re-tirage a vide.
-    $g_fSequencedAttackDelayMs = 0
+    Skills_BeginSequencedBatch()
     Local $iBagSize = UBound($aEligibleStudents)
     For $i = 1 To $iToApply
         Local $iPick = Random(0, $iBagSize - 1, 1)
@@ -4507,26 +4373,20 @@ Func Skills_HandleTransferBoredom($iTargetStudent)
     ; transferer tantot moins, tantot plus que la moitie annoncee. La regle vit
     ; dans BoredomShare.au3, ou la suite de tests peut l'atteindre.
     ;
-    ; Les voisins sont servis L'UN APRES L'AUTRE, $BAND_EFFECT_TO_EFFECT_MS
-    ; d'ecart (regle generale des effets multi-eleves, etendue aux gains d'ennui
-    ; par l'US #962) : le premier tout de suite, la fenetre synchrone de l'action
-    ; etant encore ouverte, les autres enfiles dans la file sequencee. Avec les 8
-    ; cases autour, une seule cible peut en arroser huit -- tout dans la meme
-    ; frame ne se lirait pas.
+    ; Les voisins sont servis L'UN APRES L'AUTRE, $SEQUENCED_STEP_MS d'ecart
+    ; (regle generale des effets multi-eleves, #962). Avec les 8 cases autour,
+    ; une seule cible peut en arroser huit -- tout dans la meme frame ne se
+    ; lirait pas. Le premier voisin est enfile comme les autres, a cadence 0 : il
+    ; gagne son ennui juste apres que la cible a perdu le sien, et non dans la
+    ; meme frame.
     Local $iNeighborCount = UBound($aActiveNeighbors)
     Local $iPot = BoredomShare_GetPot($iBoredom)
-    Local $iShare = BoredomShare_GetShare($iPot, $iNeighborCount, 0)
-    If $iShare > 0 Then
-        Student_ApplyBoredomDelta($aActiveNeighbors[0], $iShare)
-    EndIf
 
-    If $iNeighborCount > 1 Then
-        ; La cadence part de ce premier voisin.
-        $g_fSequencedAttackDelayMs = 0
-        For $i = 1 To $iNeighborCount - 1
-            Skills_EnqueueSequencedBoredomGain($aActiveNeighbors[$i], BoredomShare_GetShare($iPot, $iNeighborCount, $i))
-        Next
-    EndIf
+    Skills_BeginSequencedBatch()
+    For $i = 0 To $iNeighborCount - 1
+        Skills_EnqueueSequencedBoredomGain($aActiveNeighbors[$i], BoredomShare_GetShare($iPot, $iNeighborCount, $i), _
+                Skills_GetSequencedBatchCadence($i))
+    Next
 
     Return True
 EndFunc

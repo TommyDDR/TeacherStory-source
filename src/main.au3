@@ -11,6 +11,10 @@
 
 #include "SceneTypes.au3"
 #include "PerfProfiler.au3"
+; Mecanique de la file d'effets multi-eleves (#972). Inclus ICI, avant l'en-tete
+; de globals : la file du jeu ($g_aPendingSequencedAttacks) y est declaree avec
+; $SEQQ_COLS, qui doit donc etre connu a ce moment-la.
+#include "SequencedQueue.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -966,21 +970,21 @@ Global $g_aOldStorySkillIds[1] = [31]
 ; qui la provoquent, elle suit ce delai. Toute nouvelle attaque mise en scene
 ; doit poser ce meme temps entre ses Fx et son application de degats.
 Global Const $ATTACK_FX_TO_LOSS_MS = 500
-; REGLE GENERALE (#880) : quand PLUSIEURS eleves perdent des points de vie, les
-; pertes tombent une par une, a cette cadence -- jamais dans la meme frame. Vaut
-; pour les cibles d'une attaque (#792, resolues a intervalle FIXE sans attendre la
-; fin des animations de la precedente) comme pour les ticks de tour d'un etat
-; (Skills_EnqueueSequencedLifeLoss). Les icones de perte vivent bien plus longtemps
-; que ce delai (520 ms de montee + 1000 ms de fondu), les eleves se chevauchent donc
-; a l'ecran : c'est voulu, la cadence prime sur l'attente.
-Global Const $ATTACK_LOSS_TO_LOSS_MS = 250
-; Cadence des effets NON offensifs d'un skill a cible BANDE -- rangee (#844) ou
-; colonne (#850) : etat pose, ennui retire, etat negatif nettoye... tombent eleve
-; par eleve, dans l'ordre geometrique de la bande, a cet intervalle. Bien plus
-; serre que la cadence des pertes ci-dessus : ces effets n'ont pas d'icone de
-; perte a laisser respirer, on veut juste voir la bande s'allumer de proche en
-; proche.
-Global Const $BAND_EFFECT_TO_EFFECT_MS = 250
+; REGLE GENERALE DES EFFETS MULTI-ELEVES (#792, #844, #850, #880, #962, #964,
+; unifiee par l'US #972) : quand une action touche PLUSIEURS eleves, les points
+; d'ennui/betise retires ou donnes, les etats poses et les souffles d'explosion
+; tombent UN ELEVE A LA FOIS, a cette cadence, dans l'ordre geometrique --
+; jamais toute la table ou toute la classe dans la meme frame. La file qui la
+; tient est SequencedQueue.au3.
+;
+; La cadence est FIXE : on n'attend pas la fin des animations du precedent. Les
+; icones de perte vivent bien plus longtemps (520 ms de montee + 1000 ms de
+; fondu), les eleves se chevauchent donc a l'ecran -- c'est voulu.
+;
+; Une seule exception, tenue par le predicat de pause de la file : l'animation
+; de gain d'XP d'un eleve battu passe devant, le suivant part des qu'elle est
+; finie.
+Global Const $SEQUENCED_STEP_MS = 250
 
 Global $SCHOOL_PATH_NODE_BACKBOARD = 0
 Global $SCHOOL_PATH_NODE_DESKTOP = 0
@@ -1780,31 +1784,13 @@ Global $g_aStudentHeadTurned[0]
 Global $g_aStudentHeadTurnNextRollMs[0]
 Global $g_aStudentHeadTurnEndMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
-; File des attaques multi-cibles sequencees (#609) :
-; [charge, eleve, bonusTwinoide, cadenceMs, nature].
-; La cible est appliquee immediatement, les autres eleves sont enfiles dans l'ordre
-; et resolus un par un par Skills_UpdatePendingSequencedAttacks.
-; nature (#854) : $SEQUENCED_KIND_EFFECT_ROW (la charge est un index de ligne
-; d'effet, rejouee telle quelle sur l'eleve) ou $SEQUENCED_KIND_ADD_STATE (la
-; charge est un id d'etat, deja resolu a l'enfilage, qui n'est plus qu'a poser).
-; Un souffle d'explosion ($SEQUENCED_KIND_BOMB_BLAST, #964) porte le nombre de
-; points a retirer au voisin, mais NON pre-module : ses modificateurs et le flag
-; « defeated_by_bomb » jouent a la resolution, le flag enchainant les explosions.
-; bonusTwinoide (#636) : le bonus de degats Twinoide de l'action est capture a
-; l'enfilage et reapplique a la resolution differee, pour qu'il touche toutes les
-; cibles de l'action et pas seulement la premiere (fenetre synchrone). Il
-; n'encadre que les lignes d'effet : un etat pose ne fait aucun degat.
-; cadenceMs (#844) : delai a attendre AVANT cette entree. Les pertes gardent la
-; cadence fixe de $ATTACK_LOSS_TO_LOSS_MS (#792) ; les effets non offensifs d'une
-; bande vont plus vite ($BAND_EFFECT_TO_EFFECT_MS), et les lignes d'effet suivantes
-; d'un MEME eleve sont enfilees a 0 pour tomber avec la premiere.
-; dureeEtat (#878) : duree a poser par une entree $SEQUENCED_KIND_ADD_STATE, -2
-; pour la duree par defaut de l'etat. Les autres natures ne la lisent pas.
-; etatSource (#880) : etat d'ou vient une perte $SEQUENCED_KIND_LIFE_LOSS, -1 quand
-; elle ne vient pas d'un etat. Sert au rendu, qui doit savoir si l'eleve attend
-; encore le tick de SON etat (la pose d'ecriture d'« Exercice » ne tombe qu'avec).
-Global $g_aPendingSequencedAttacks[0][7]
-; Temps ecoule depuis la derniere cible resolue, en ms.
+; LA file d'effets multi-eleves du jeu (#609, unifiee par l'US #972). TOUS les
+; eleves d'une action y passent, le premier compris : il n'y a plus de cible
+; « appliquee tout de suite » a part, seulement une premiere entree a cadence 0.
+; Mecanique, colonnes ($SEQQ_*) et depilage : SequencedQueue.au3.
+; Facades d'enfilage et natures ($SEQUENCED_KIND_*) : SkillsLogic.au3.
+Global $g_aPendingSequencedAttacks[0][$SEQQ_COLS]
+; Temps ecoule depuis la derniere entree resolue, en ms.
 Global $g_fSequencedAttackDelayMs = 0
 ; Changement de tour mis en attente (issue #810) : nombre de tours a faire
 ; avancer une fois toutes les animations de degats de l'action de James
