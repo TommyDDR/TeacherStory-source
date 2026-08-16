@@ -10,7 +10,6 @@
 ;--- Couleurs UI -----------------------------------------------------------
 
 Global Const $EDITOR_BG_COLOR        = 0xC0101010
-Global Const $EDITOR_BORDER_COLOR    = 0xFF555555
 Global Const $EDITOR_TEXT_COLOR      = 0xFFFFFFFF
 Global Const $EDITOR_TEXT_DIM_COLOR  = 0xFFAAAAAA
 Global Const $EDITOR_HIGHLIGHT_COLOR = 0x80FFD700
@@ -143,10 +142,6 @@ Func EditorCommon_GetTextBuffer()
     Return $g_sEditorTextBuffer
 EndFunc
 
-Func EditorCommon_SetTextBuffer($sValue)
-    $g_sEditorTextBuffer = String($sValue)
-EndFunc
-
 ; Boucle principale : retourne IN_PROGRESS / COMMITTED / CANCELLED.
 ; $bEscEdge : edge ² (annulation) calcule par l'editeur appelant.
 Func EditorCommon_HandleTextInput($bEscEdge)
@@ -245,14 +240,6 @@ Func EditorCommon_BeginNumberEdit($iInitialValue, $bHex = False)
     Else
         $g_sEditorNumberBuffer = ""
     EndIf
-EndFunc
-
-Func EditorCommon_GetNumberBuffer()
-    Return $g_sEditorNumberBuffer
-EndFunc
-
-Func EditorCommon_GetNumberSign()
-    Return $g_iEditorNumberSign
 EndFunc
 
 Func EditorCommon_GetNumberIsHex()

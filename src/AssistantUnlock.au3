@@ -22,13 +22,6 @@ Global $g_aAssistantUnlocked[0]
 ; de cours) : permet au bilan de fin de cours d'annoncer les nouveaux assistants.
 Global $g_aAssistantNewlyUnlocked[0]
 
-; Reinitialise l'etat runtime (nouvelle partie / avant chargement).
-Func AssistantUnlock_ResetRuntime()
-    $g_iAssistantPoints = 0
-    ReDim $g_aAssistantUnlocked[0]
-    ReDim $g_aAssistantNewlyUnlocked[0]
-EndFunc
-
 ; Ouvre une nouvelle "fenetre" de suivi des deblocages : vide la liste des
 ; nouveaux assistants. Appele au debut de chaque cours pour que le bilan
 ; n'annonce que les paliers franchis pendant ce cours.

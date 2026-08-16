@@ -345,17 +345,6 @@ Func PopupAnim_EndFrame()
     $g_iPopupAnimFrame += 1
 EndFunc
 
-; True s'il existe une popup active (apparition/visible/fade-out) sur la cible
-; $hGfx. Sert a forcer le redraw de l'UI cachee tant qu'une popup s'anime.
-Func PopupAnim_HasActiveForTarget($hGfx)
-    For $i = 0 To UBound($g_aPopupAnim) - 1
-        If $g_aPopupAnim[$i][$PA_TARGET] = $hGfx Then
-            Return True
-        EndIf
-    Next
-    Return False
-EndFunc
-
 ; Etat d'animation des popups de la cible $hGfx (issue #698) :
 ;   $PA_TARGET_NONE      : aucune popup ;
 ;   $PA_TARGET_ANIMATING : au moins une en fade-in/fade-out (alpha/offset varie) ;

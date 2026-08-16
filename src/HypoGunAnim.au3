@@ -291,13 +291,6 @@ EndFunc
 
 ;--- Vague de hops ----------------------------------------------------------
 
-; Vrai tant que la vague de hops joue. Non lu par SkillCast_ArePostAnimationsDone
-; (la vague a son propre step d'attente), mais garde la porte ouverte et sert de
-; garde-fou au module.
-Func HypoGun_IsActive()
-    Return $g_bHypoGunHopsActive
-EndFunc
-
 ; Arme la vague. Toute la classe reagit, pas seulement la cible : la file rejoue
 ; la resolution du pipeline de degats (State_IsStudentActive). Sans eleve actif
 ; rien n'est joue -- l'effet, lui, reste applique.

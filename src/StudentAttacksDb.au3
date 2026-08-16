@@ -83,21 +83,6 @@ Func StudentAttacks_NormalizeNullableText($vValue, $sDefault = "")
     Return $sValue
 EndFunc
 
-Func StudentAttacks_GetIndexById($iAttackId)
-    For $i = 0 To UBound($g_aStudentAttacks) - 1
-        If Int($g_aStudentAttacks[$i][$STUDENT_ATTACK_DEF_ID]) = Int($iAttackId) Then
-            Return $i
-        EndIf
-    Next
-    Return -1
-EndFunc
-
-Func StudentAttacks_GetNameById($iAttackId)
-    Local $iIdx = StudentAttacks_GetIndexById($iAttackId)
-    If $iIdx < 0 Then Return ""
-    Return String($g_aStudentAttacks[$iIdx][$STUDENT_ATTACK_DEF_NAME])
-EndFunc
-
 ; Pool éligible pour un élève donné :
 ; - attaques dont le caractère du student est dans character_attacks
 ; - OU attaques dont le condition_etat correspond à un état actif du student

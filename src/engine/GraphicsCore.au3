@@ -269,10 +269,6 @@ Func Render_CreateTintImageAttributes($iRgb)
     Return $hAttributes
 EndFunc
 
-Func Render_DrawAssetWorld($iAsset, $iWorldX, $iWorldY)
-    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iWorldX, $iWorldY)
-EndFunc
-
 ; Mis a True pendant la construction d'un composite hors ecran (groupe de
 ; table) : les coordonnees ecran y sont remappees par un TranslateTransform,
 ; le culling contre les bornes logiques n'a donc aucun sens dans ce contexte.
@@ -386,10 +382,6 @@ Func Render_DrawAssetWorldToGraphicsTinted($hGraphics, $iAsset, $iWorldX, $iWorl
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iWidth, $iHeight, _
             $iScreenX, $iScreenY, $iDrawWidth, $iDrawHeight, $hImageAttributes)
-EndFunc
-
-Func Render_DrawAssetScreen($iAsset, $iX, $iY, $nZoom = 1)
-    Render_DrawAssetScreenToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iX, $iY, $nZoom)
 EndFunc
 
 Func Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX, $iY, $nZoom = 1)

@@ -207,10 +207,6 @@ Func Render_GetBitmapFontImageForColor($iColor = 0xFFFFFFFF)
     Return $hTintedBitmap
 EndFunc
 
-Func Render_DrawBitmapFontText($sText, $iX, $iY, $iScale = 1, $iLetterSpacing = -1, $iColor = 0xFFFFFFFF)
-    Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iX, $iY, $iScale, $iLetterSpacing, $iColor)
-EndFunc
-
 Func Render_DrawBitmapFontTextToGraphics($hGraphics, $sText, $iX, $iY, $iScale = 1, $iLetterSpacing = -1, $iColor = 0xFFFFFFFF)
     If $hGraphics = 0 Or $g_hBitmapFontImage = 0 Or StringLen($sText) = 0 Then
         Return

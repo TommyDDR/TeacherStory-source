@@ -188,10 +188,6 @@ EndFunc
 
 ;--- Tirade du chouchou -----------------------------------------------------
 
-Func Explanations_IsActive()
-    Return ($g_iExplanationsPhase <> $EXPLANATIONS_PHASE_IDLE)
-EndFunc
-
 ; Arme la tirade sur le chouchou. Skills_GetFavoriteStudentIndex rend -1 quand
 ; aucun eleve actif ne porte $STUDENT_ETAT_ID_FAVORITE : rien n'est alors joue.
 Func Explanations_StartTalk($iStudent)

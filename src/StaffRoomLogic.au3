@@ -31,17 +31,6 @@ Func StaffRoom_EnsureChronoStarted()
     EndIf
 EndFunc
 
-Func StaffRoom_GetSkillAsset($iIndex)
-    Local $aSkillAssets[4] = [$ASSET_SKILL_OFFCLASS_REPOS, $ASSET_SKILL_OFFCLASS_CORRECT, $ASSET_SKILL_OFFCLASS_REDIGER_COURS_2, $ASSET_SKILL_OFFCLASS_MALADIE]
-    If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) <= 0 Then
-        Return -1
-    EndIf
-    If $iIndex < 0 Or $iIndex >= UBound($aSkillAssets) Then
-        Return -1
-    EndIf
-    Return $aSkillAssets[$iIndex]
-EndFunc
-
 Func StaffRoom_GetAssistantAsset($iSlotIndex)
     If $iSlotIndex < 0 Or $iSlotIndex >= UBound($g_aStaffRoomAssistantSlots) Then
         Return -1
@@ -49,10 +38,6 @@ Func StaffRoom_GetAssistantAsset($iSlotIndex)
 
     Local $iAssistantIndex = $g_aStaffRoomAssistantSlots[$iSlotIndex]
     Return Teacher_GetAssistantAssetByRosterIndex($iAssistantIndex)
-EndFunc
-
-Func StaffRoom_GetSelectedAssistantIndex()
-    Return Int($g_iStaffRoomSelectedAssistant)
 EndFunc
 
 Func StaffRoom_GetAssistantNameByRosterIndex($iAssistantIndex)
@@ -133,12 +118,4 @@ Func StaffRoom_SelectAssistantSlot($iSlotIndex)
     EndIf
     Render_InvalidateAllCaches()
     Return True
-EndFunc
-
-Func StaffRoom_IsAssistantSlotChosen($iSlotIndex)
-    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
-        Return False
-    EndIf
-
-    Return (Int($g_aStaffRoomAssistantSlots[$iSlotIndex]) = Int($g_iStaffRoomSelectedAssistant))
 EndFunc

@@ -6,12 +6,6 @@
 ; helpers partages (GetGradeColor...) restent dans RenderOutGameUi (inclus avant)
 ; et sont vus au runtime.
 
-Func RenderOutGameUi_DrawLeftPanel($hGraphics)
-    RenderOutGameUi_DrawObjectivesPanel($hGraphics)
-    RenderOutGameUi_DrawClassList($hGraphics)
-    RenderOutGameUi_DrawSendStudentButton($hGraphics)
-EndFunc
-
 Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()

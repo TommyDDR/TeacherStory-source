@@ -126,11 +126,6 @@ Func JamesScooter_Reset()
     $g_hJamesScooterHopActiveTimer = 0
 EndFunc
 
-; Le scooter est-il en train de rouler (pour le rendu / l'update) ?
-Func JamesScooter_IsRiding()
-    Return ($g_iJamesScooterState = $JAMES_SCOOTER_STATE_RIDING)
-EndFunc
-
 ; James (sprite pieton) doit-il etre masque cette frame ? (cf. Render_DrawTeacher)
 Func JamesScooter_IsTeacherHidden()
     Return $g_bJamesScooterHideTeacher

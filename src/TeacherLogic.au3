@@ -272,14 +272,6 @@ Func Teacher_FlushCorrectCopiesGrades()
     ReDim $g_aCorrectCopiesGradeQueue[0][2]
 EndFunc
 
-Func Teacher_AnimateGradeGain($fGradeDelta)
-    If $fGradeDelta <= 0 Then
-        Return
-    EndIf
-
-    Teacher_ShowFloatingText("+" & Student_FormatGrade($fGradeDelta), $GRADE_CHANGE_COLOR)
-EndFunc
-
 Func Teacher_AnimateXpGain($iXpDelta)
     If $iXpDelta <= 0 Then
         Return
@@ -397,11 +389,6 @@ Func Teacher_GetDrinkType()
         Return $PROF_DRINK_TYPE_JERRICAN
     EndIf
     Return $iDrinkType
-EndFunc
-
-Func Teacher_SetDrinkType($iDrinkType)
-    $g_tScene[$SCENE_PROF_DRINK_TYPE] = $iDrinkType
-    $g_tScene[$SCENE_PROF_DRINK_TYPE] = Teacher_GetDrinkTypeBase()
 EndFunc
 
 Func Teacher_GetDrinkHudAsset($iDrinkType = -1)

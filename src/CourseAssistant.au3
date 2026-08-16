@@ -36,17 +36,6 @@ Func CourseAssistant_IsActive($iAssistantIndex)
     Return (Int($g_iCourseAssistantActive) = Int($iAssistantIndex))
 EndFunc
 
-Func CourseAssistant_GetMaxRow()
-    Local $iMaxRow = -1
-    For $i = 0 To UBound($g_aTables) - 1
-        Local $iRow = Int($g_aTables[$i][$TABLE_ROW])
-        If $iRow > $iMaxRow Then
-            $iMaxRow = $iRow
-        EndIf
-    Next
-    Return $iMaxRow
-EndFunc
-
 Func CourseAssistant_RowHasTable($iRow)
     For $i = 0 To UBound($g_aTables) - 1
         If Int($g_aTables[$i][$TABLE_ROW]) = Int($iRow) Then

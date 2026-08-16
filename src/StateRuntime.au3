@@ -186,23 +186,6 @@ Func State_AddStudentRuntimeFlag($iStudentId, $sFlag)
     Return True
 EndFunc
 
-Func State_ClearStudentRuntimeFlag($iStudentId, $sFlag)
-    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-
-    State_EnsureRuntimeFlagsSized()
-    Local $sOldFlags = String($g_aStudentRuntimeFlags[$iStudentId])
-    Local $sNewFlags = StringReplace($sOldFlags, "|" & $sFlag & "|", "")
-    If $sNewFlags = $sOldFlags Then
-        Return False
-    EndIf
-
-    $g_aStudentRuntimeFlags[$iStudentId] = $sNewFlags
-    Student_InvalidateStatusVisuals($iStudentId)
-    Return True
-EndFunc
-
 Func State_StudentHasRuntimeFlag($iStudentId, $sFlag)
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
         Return False

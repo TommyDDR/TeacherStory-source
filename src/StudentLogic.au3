@@ -1,6 +1,3 @@
-Global Const $STUDENT_EVENT_HAND_RAISE_CHANCE = 10
-Global Const $STUDENT_EVENT_OBJECT_THROW_CHANCE = 5
-
 ; SFX joues quand un eleve subit des degats (perte d'ennui / de vie / mise KO).
 Global Const $STUDENT_SFX_BOREDOM_LOSS = "assets/sounds/sfx/53__SFX_studentHit02.wav"
 Global Const $STUDENT_SFX_HP_LOSS = "assets/sounds/sfx/106__SFX_studentHit01.wav"
@@ -25,16 +22,6 @@ Global Const $STUDENT_SFX_BOREDOM_GAIN = "assets/sounds/sfx/73__SFX_debuff03.wav
 Global Const $STUDENT_HP_LOSS_SHINE_OFFSET_X = 6
 Global Const $STUDENT_HP_LOSS_SHINE_OFFSET_Y = -5
 
-Func Student_GetActiveCount()
-    Local $iCount = 0
-    For $i = 0 To UBound($g_aStudents) - 1
-        If State_IsStudentActive($i) Then
-            $iCount += 1
-        EndIf
-    Next
-    Return $iCount
-EndFunc
-
 ; Texte flottant ancré au-dessus de la tête de l'élève $iStudent (même repère que
 ; le popup d'attaque : centre horizontal du composite, sommet du composite - 4).
 ; Délègue au sème générique Teacher_SpawnFloatingTextAt (coords écran).
@@ -48,36 +35,6 @@ Func Student_ShowFloatingText($iStudent, $sText, $iRgb, $iOutlineRgb = -1)
     Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
     Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
     Teacher_SpawnFloatingTextAt($iAnchorX, $iAnchorY, $sText, $iRgb, $iOutlineRgb)
-EndFunc
-
-Func Student_TryTriggerSkillEvent($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-    If Skills_HasActiveEventTrigger() Then
-        Return False
-    EndIf
-
-    Local $iRoll = Random(1, 100, 1)
-    If $iRoll <= $STUDENT_EVENT_HAND_RAISE_CHANCE Then
-        If Skills_QueueTeacherTurnEventForStudent("student_hand_raised", $iStudent, 1) Then
-            Teacher_ShowFloatingText("Question", 0xFFCCE6FF)
-            Return True
-        EndIf
-        Return False
-    EndIf
-
-    ; Chance d'apport d'objet augmentée par le passif item_bring_chance_pct
-    ; (points de % cumulés par niveau).
-    Local $iObjectChance = $STUDENT_EVENT_OBJECT_THROW_CHANCE + SkillChoice_GetPassiveTotal("item_bring_chance_pct")
-    If Student_GetActiveCount() > 1 And $iRoll <= ($STUDENT_EVENT_HAND_RAISE_CHANCE + $iObjectChance) Then
-        If Skills_QueueTeacherTurnEventForStudent("object_on_ground", $iStudent, 2) Then
-            Teacher_ShowFloatingText("Objet au sol", $COLOR_FLOAT_PEACH)
-            Return True
-        EndIf
-    EndIf
-
-    Return False
 EndFunc
 
 Func Student_ResetForNewCourse()
@@ -587,46 +544,6 @@ Func Student_ClearNegativeAndCriticalEffects($iStudent)
         Return False
     EndIf
     Return State_RemoveNegativeAndCriticalStates($iStudent)
-EndFunc
-
-Func Student_CanAct($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-    If Not State_IsStudentActive($iStudent) Then
-        Return False
-    EndIf
-    If State_StudentHasFlag($iStudent, "cannot_act") Then
-        Return False
-    EndIf
-    Return True
-EndFunc
-
-Func Student_GetTurnActionCount($iStudent)
-    If Not Student_CanAct($iStudent) Then
-        Return 0
-    EndIf
-
-    Local $iCount = 1
-    If State_StudentHasFlag($iStudent, "fast_turn_rate") Then
-        $iCount += 1
-    EndIf
-    Return $iCount
-EndFunc
-
-Func Student_ResolveActionDamage($iStudent)
-    Local $iDamage = 1
-    State_ApplyPassiveScalarEffects($iStudent, "damage_dealt", $iDamage)
-    If $iDamage < 0 Then
-        $iDamage = 0
-    EndIf
-
-    If State_StudentHasRuntimeFlag($iStudent, "violent_attack") Then
-        $iDamage += 1
-        State_ClearStudentRuntimeFlag($iStudent, "violent_attack")
-    EndIf
-
-    Return Int($iDamage)
 EndFunc
 
 Func Student_ProcessTurnActions()

@@ -89,10 +89,6 @@ Func Bus_StartPass()
     $g_fBusBumpPhase = 0.0
 EndFunc
 
-Func Bus_IsMoving()
-    Return ($g_iBusPhase = $BUS_PHASE_ARRIVING Or $g_iBusPhase = $BUS_PHASE_LEAVING)
-EndFunc
-
 ; Avance l'automate du bus. Appele chaque frame depuis Game_Update (ecole).
 Func Bus_Update()
     Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]

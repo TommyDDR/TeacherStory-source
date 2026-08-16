@@ -46,10 +46,6 @@ Func HeadTraits_Spawn($iStudent)
     Next
 EndFunc
 
-Func HeadTraits_Reset()
-    ReDim $g_aHeadTraits[0][$HEAD_TRAIT_MAX]
-EndFunc
-
 ; Vrai tant qu'il reste un trait vivant autour de cet eleve : permet d'enchainer
 ; sur la fin de l'effet (retour des expressions, cf. ClassroomObject).
 Func HeadTraits_IsActiveFor($iStudent)

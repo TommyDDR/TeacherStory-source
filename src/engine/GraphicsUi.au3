@@ -178,10 +178,6 @@ Func Render_DrawBigTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor,
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
-Func Render_DrawMouseHint($iX, $iY, $bRightClick)
-    Render_DrawMouseHintToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, $bRightClick)
-EndFunc
-
 Func Render_DrawMouseHintToGraphics($hGraphics, $iX, $iY, $bRightClick)
     If $g_aAssets[$ASSET_MOUSE] = 0 Then
         Return

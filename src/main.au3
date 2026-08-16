@@ -473,15 +473,11 @@ Global Const $TEACHER_CORRECT_NAME_BOY_OUTLINE = 0x697985
 Global Const $TEACHER_CORRECT_NAME_GIRL_COLOR = 0xEFDEEF
 Global Const $TEACHER_CORRECT_NAME_GIRL_OUTLINE = 0x7A6A7F
 Global Const $TEACHER_REST_DURATION_MS = 1000
-Global Const $TEACHER_CORRECT_HOLD_MS = 1000
 Global Const $TEACHER_SHARE_EXPERIENCE_HOLD_MS = 3000
 Global Const $TEACHER_SHARE_EXPERIENCE_GAIN = 4
 Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_MS = 350
 Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_Y = 40
-Global Const $TEACHER_GO_TO_CLASS_EXIT_X = 263
-Global Const $TEACHER_GO_TO_CLASS_EXIT_Y = 110
 Global Const $TEACHER_GO_TO_CLASS_FADE_OUT_MS = 420
-Global Const $TEACHER_GO_TO_CLASS_DOOR_CLOSE_WAIT_MS = 500
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
 Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Enum _
@@ -533,8 +529,6 @@ Global $g_aClassObjectDepthOffset[2] = [28, 30]
 ; couleur de cette palette (une feuille teintee par couleur, mise en cache).
 Global Const $CLASS_OBJECT_TINT_SOURCE_RGB = 0x00FF00
 Global $g_aClassObjectTintColors[6] = [0xFFB374, 0xFFFF73, 0x95AEFF, 0xFF7D89, 0xD58DE4, 0x86FFB5]
-; Delai entre le clic et le depart de James.
-Global Const $CLASS_OBJECT_PICKUP_DELAY_MS = 500
 ; Retour visuel du ramassage : JAMES clignote $CLASS_OBJECT_PICKUP_BLINK_COUNT
 ; fois (halo $CLASS_OBJECT_PICKUP_GLOW_COLOR_RGB) une fois l'objet empoche.
 ; L'objet au sol, lui, n'a qu'un glow de survol.
@@ -579,7 +573,6 @@ Global Const $CLASS_OBJECT_PARTICLE_LIFE_MAX_MS = 1500
 Global Const $CLASS_OBJECT_PARTICLE_RISE_MIN = 10   ; px monde
 Global Const $CLASS_OBJECT_PARTICLE_RISE_MAX = 15   ; px monde
 Global Const $CLASS_OBJECT_PARTICLE_SPAWN_MARGIN_X = 0 ; debord horizontal du spawn
-Global Const $CLASS_OBJECT_PARTICLE_SPAWN_ABOVE_Y = 6 ; hauteur de la bande de spawn
 Global Const $STAFF_ROOM_WORLD_WIDTH = 420
 Global Const $STAFF_ROOM_WORLD_HEIGHT = 260
 Global Const $STAFF_ROOM_RENDER_X = 78
@@ -589,28 +582,10 @@ Global Const $STAFF_ROOM_CENTER_Y = 124
 Global Const $STAFF_ROOM_CHRONO_DURATION_HOURS = 5
 Global Const $STAFF_ROOM_PROF_X = $STAFF_ROOM_RENDER_X + 187
 Global Const $STAFF_ROOM_PROF_Y = $STAFF_ROOM_RENDER_Y + 53
-Global Const $STAFF_ROOM_REST_COUCH_X = $STAFF_ROOM_RENDER_X + 59
-Global Const $STAFF_ROOM_REST_COUCH_Y = $STAFF_ROOM_RENDER_Y + 81
-Global Const $STAFF_ROOM_REST_EXIT_X = $STAFF_ROOM_RENDER_X + 64
-Global Const $STAFF_ROOM_REST_EXIT_Y = $STAFF_ROOM_RENDER_Y + 83
-Global Const $STAFF_ROOM_CORRECT_CHAIR_X = $STAFF_ROOM_RENDER_X + 100
-Global Const $STAFF_ROOM_CORRECT_CHAIR_Y = $STAFF_ROOM_RENDER_Y + 81
-Global Const $STAFF_ROOM_CORRECT_EXIT_X = $STAFF_ROOM_CORRECT_CHAIR_X + 4
-Global Const $STAFF_ROOM_CORRECT_EXIT_Y = $STAFF_ROOM_CORRECT_CHAIR_Y - 15
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_X = $STAFF_ROOM_RENDER_X + 162
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_Y = $STAFF_ROOM_RENDER_Y + 47
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X = $STAFF_ROOM_RENDER_X + 159
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y = $STAFF_ROOM_RENDER_Y + 28
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 1
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y = 5
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_X = $STAFF_ROOM_RENDER_X + 187
-Global Const $STAFF_ROOM_SHARE_EXPERIENCE_EXIT_Y = $STAFF_ROOM_RENDER_Y + 51
-Global Const $STAFF_ROOM_GO_TO_CLASS_X = $STAFF_ROOM_RENDER_X + 174
-Global Const $STAFF_ROOM_GO_TO_CLASS_Y = $STAFF_ROOM_RENDER_Y + 61
-Global Const $STAFF_ROOM_GO_TO_CLASS_EXIT_X = $STAFF_ROOM_RENDER_X + 195
-Global Const $STAFF_ROOM_GO_TO_CLASS_EXIT_Y = $STAFF_ROOM_RENDER_Y + 53
-Global Const $STAFF_ROOM_COFFEE_X = $STAFF_ROOM_RENDER_X + 217
-Global Const $STAFF_ROOM_COFFEE_Y = $STAFF_ROOM_RENDER_Y + 71
 ; Jet du gobelet apres le cafe (issue #593) : le gobelet (assets/images/
 ; teachers_room/gobelet.png, 4 sprites de 4x3) part de la main de James (offset
 ; monde depuis ses pieds) et decrit une parabole jusqu'a l'ouverture de la
@@ -627,24 +602,6 @@ Global Const $STAFF_ROOM_CUP_TARGET_Y = $STAFF_ROOM_RENDER_Y + 24
 Global Const $STAFF_ROOM_CUP_FLIGHT_MS = 1000
 Global Const $STAFF_ROOM_CUP_ARC_PX = 40
 Global Const $STAFF_ROOM_CUP_SPIN_FRAME_MS = 80
-Global Const $STAFF_ROOM_PATH_11_X = $STAFF_ROOM_RENDER_X + 163
-Global Const $STAFF_ROOM_PATH_11_Y = $STAFF_ROOM_RENDER_Y + 70
-Global Const $STAFF_ROOM_PATH_12_X = $STAFF_ROOM_RENDER_X + 158
-Global Const $STAFF_ROOM_PATH_12_Y = $STAFF_ROOM_RENDER_Y + 103
-Global Const $STAFF_ROOM_PATH_13_X = $STAFF_ROOM_RENDER_X + 126
-Global Const $STAFF_ROOM_PATH_13_Y = $STAFF_ROOM_RENDER_Y + 120
-Global Const $STAFF_ROOM_PATH_14_X = $STAFF_ROOM_RENDER_X + 101
-Global Const $STAFF_ROOM_PATH_14_Y = $STAFF_ROOM_RENDER_Y + 135
-Global Const $STAFF_ROOM_PATH_15_X = $STAFF_ROOM_RENDER_X + 59
-Global Const $STAFF_ROOM_PATH_15_Y = $STAFF_ROOM_RENDER_Y + 115
-Global Const $STAFF_ROOM_PATH_16_X = $STAFF_ROOM_RENDER_X + 59
-Global Const $STAFF_ROOM_PATH_16_Y = $STAFF_ROOM_RENDER_Y + 97
-Global Const $STAFF_ROOM_PATH_17_X = $STAFF_ROOM_RENDER_X + 45
-Global Const $STAFF_ROOM_PATH_17_Y = $STAFF_ROOM_RENDER_Y + 90
-Global Const $STAFF_ROOM_PATH_18_X = $STAFF_ROOM_RENDER_X + 118
-Global Const $STAFF_ROOM_PATH_18_Y = $STAFF_ROOM_RENDER_Y + 53
-Global Const $STAFF_ROOM_PATH_19_X = $STAFF_ROOM_RENDER_X + 149
-Global Const $STAFF_ROOM_PATH_19_Y = $STAFF_ROOM_RENDER_Y + 59
 Global Const $SCENE_PATH_NODE_CHUNK = 100   ; pas de croissance des arrays nodes/links
 Global Const $SCENE_PATH_MAX_POINTS = 20
 Global Enum _
@@ -1041,8 +998,6 @@ Global Const $XP_GAIN_VFX_RING_MIN_DIAMETER = 1      ; px monde
 Global Const $XP_GAIN_VFX_RING_MAX_DIAMETER = 10     ; px monde
 Global $tempMoveX = 0
 Global $tempMoveY = 0
-
-Global $timerDebug
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -4459,15 +4414,6 @@ Func HitTest_PointInWorldRect($iWorldX1, $iWorldY1, $iWorldX2, $iWorldY2, $iPoin
             Render_WorldToScreenX($iWorldX2), Render_WorldToScreenY($iWorldY2))
 EndFunc
 
-; Bounds ecran (alias explicites vers les helpers RenderWorld existants).
-Func HitTest_WorldAssetBounds($iAsset, $iWorldX, $iWorldY, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
-    Render_GetWorldAssetScreenBoundsAt($iAsset, $iWorldX, $iWorldY, $iLeft, $iTop, $iRight, $iBottom)
-EndFunc
-
-Func HitTest_WorldRectBounds($iWorldX1, $iWorldY1, $iWorldX2, $iWorldY2, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
-    Render_GetWorldRectScreenBounds($iWorldX1, $iWorldY1, $iWorldX2, $iWorldY2, $iLeft, $iTop, $iRight, $iBottom)
-EndFunc
-
 ; Testeur reutilisable pour HitTest_ResolveTopmost : test alpha pixel-perfect
 ; sur l'asset range dans les colonnes utilisateur du candidat (issue #721).
 ;   [$HT_COL_USER0] asset, [$HT_COL_USER0+1] worldX, [$HT_COL_USER0+2] worldY.
@@ -6265,23 +6211,6 @@ Func Render_DrawScene()
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
-Func Render_DrawStateArrow($iX, $iY, $bPositive)
-    If $g_aAssets[$ASSET_ETATS] = 0 Then
-        Return
-    EndIf
-
-    Local $iSheetWidth = Render_GetAssetWidth($ASSET_ETATS)
-    Local $iSheetHeight = Render_GetAssetHeight($ASSET_ETATS)
-    Local $iSpriteWidth = Int($iSheetWidth / 2)
-    Local $iSrcX = 0
-
-    If $bPositive Then
-        $iSrcX = $iSpriteWidth
-    EndIf
-
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_ETATS], $iSrcX, 0, $iSpriteWidth, $iSheetHeight, $iX, $iY, $iSpriteWidth, $iSheetHeight)
-EndFunc
-
 Func Render_DrawGridSelection()
     If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
         If Hud_IsSwapActionSelected() Then
@@ -6353,10 +6282,6 @@ Func Render_DrawEmptySeatGhost($iTableIndex)
             $iSrcX, 0, $iFrameWidth, $iSheetHeight, $iDrawX, $iDrawY, $iWidth, $iHeight)
 EndFunc
 
-Func Render_DrawGridCell($iRow, $iCol, $iColor, $bActive = False)
-    Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, False, $bActive)
-EndFunc
-
 Func Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, $bAllowEmptyGridCell, $bActive = False)
     Local $iWorldX = 0
     Local $iWorldY = 0
@@ -6400,10 +6325,6 @@ Func Render_DrawScreenGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iX, $iY, $
     Local $iGlowX = $iX - Int(($iGlowWidth - $iWidth) / 2)
     Local $iGlowY = $iY - Int(($iGlowHeight - $iHeight) / 2)
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
-EndFunc
-
-Func Render_DrawPixelDigit($sDigit, $iX, $iY, $iScale, $iColor)
-    Render_DrawPixelDigitToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sDigit, $iX, $iY, $iScale, $iColor)
 EndFunc
 
 ; La table de glyphes est STATIC : declaree en Local, AutoIt reconstruisait ses 80

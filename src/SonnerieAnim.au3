@@ -209,13 +209,6 @@ Func Sonnerie_IsAlarmDone()
     Return Not $g_bSonnerieAlarmActive
 EndFunc
 
-; Vrai tant qu'une des deux phases du module joue. Non lu par
-; SkillCast_ArePostAnimationsDone (chacune a son propre step d'attente), mais
-; garde la porte ouverte et sert de garde-fou au module.
-Func Sonnerie_IsActive()
-    Return ($g_bSonnerieHopsActive Or $g_bSonnerieAlarmActive)
-EndFunc
-
 ; Le souffle part devant James, a hauteur de son ancre de tete. Son offset X est
 ; compte dans le sens ou il regarde ; sa DIRECTION, elle, ne bouge pas. Couleur
 ; laissee a la SOURCE de l'effet, comme partout ailleurs.

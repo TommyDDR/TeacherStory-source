@@ -495,17 +495,6 @@ EndFunc
 
 ;--- Survol / clic -----------------------------------------------------------
 
-; Bornes ecran du sprite au sol. Retourne False si l'objet n'est pas au sol.
-Func ClassroomObject_GetScreenRect(ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
-    If Not ClassroomObject_IsOnGround() Then Return False
-
-    $iLeft = Render_WorldToScreenX($g_iClassObjectWorldX)
-    $iTop = Render_WorldToScreenY($g_iClassObjectWorldY)
-    $iRight = $iLeft + Render_ScaledSize($CLASS_OBJECT_FRAME_WIDTH)
-    $iBottom = $iTop + Render_ScaledSize($CLASS_OBJECT_FRAME_HEIGHT)
-    Return True
-EndFunc
-
 ; Survol pixel-perfect sur la frame affichee (module HitTest, issue #721).
 Func ClassroomObject_IsPointOnObject($iMouseX, $iMouseY)
     If Not ClassroomObject_IsOnGround() Then Return False
@@ -524,10 +513,6 @@ Func ClassroomObject_UpdateHover($iMouseX, $iMouseY)
         Return
     EndIf
     $g_bClassObjectHovered = ClassroomObject_IsPointOnObject($iMouseX, $iMouseY)
-EndFunc
-
-Func ClassroomObject_IsHovered()
-    Return $g_bClassObjectHovered
 EndFunc
 
 ; L'objet n'est cliquable qu'au tour de James, hors mise en scene en cours.

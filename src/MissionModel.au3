@@ -218,23 +218,6 @@ Func Mission_ShouldChooseOffer()
     Return (Not Mission_HasActive() And Mission_HasOffers())
 EndFunc
 
-Func Mission_CreateDefaultFromClass()
-    Mission_Reset()
-    $g_tMission[$MISSION_CLASS_LEVEL] = Mission_GetClassLevelNameByTeacherGrade(Int($g_tScene[$SCENE_PROF_GRADE]))
-    $g_tMission[$MISSION_CLASS_LETTER] = Chr(Asc("A") + Random(0, 25, 1))
-    $g_tMission[$MISSION_COURSE_TYPE] = Random($COURSE_TYPE_HISTORY_GEO, $COURSE_TYPE_SCIENCES, 1)
-    $g_tMission[$MISSION_OBJECTIVE_MIN_GRADE] = 10
-    $g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT] = -1
-    $g_tMission[$MISSION_XP_REWARD] = 70
-    $g_tMission[$MISSION_MAX_ROUNDS] = 4
-    $g_tMission[$MISSION_DIFFICULTY] = Scene_GetClassDifficulty()
-    $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_ACTIVE
-    $g_tMission[$MISSION_CURRENT_ROUND] = Int($g_tScene[$SCENE_TURN_ELAPSED])
-    $g_tMission[$MISSION_STUDENT_COUNT] = UBound($g_aStudents)
-    Mission_Normalize()
-    Mission_SyncStudentsFromClass()
-EndFunc
-
 Func Mission_GenerateDefaultOffers($iOfferCount = 2)
     ; +1 classe proposée par niveau du passif extra_class_choice (max +2).
     $iOfferCount += SkillChoice_GetPassiveTotal("extra_class_choice")
@@ -489,20 +472,6 @@ Func Mission_NormalizeOffer($iOfferIndex)
         $g_aMissionOffers[$iOfferIndex][$i] = $g_tMission[$i]
         $g_tMission[$i] = $tPreviousMission[$i]
     Next
-EndFunc
-
-Func Mission_SyncOfferStudentsFromClass($iOfferIndex)
-    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then Return
-    If UBound($g_aMissionOfferStudents, 2) <> UBound($g_aStudents) Then
-        ReDim $g_aMissionOfferStudents[UBound($g_aMissionOffers)][UBound($g_aStudents)][$MISSION_STUDENT_MAX]
-    EndIf
-
-    For $i = 0 To UBound($g_aStudents) - 1
-        $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_FIRST_NAME] = String($g_aStudents[$i][$STUDENT_NAME])
-        $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_CHARACTER_ID] = Int($g_aStudents[$i][$STUDENT_CHARACTER_ID])
-        $g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_BASE_GRADE] = Number($g_aStudents[$i][$STUDENT_GRADE])
-    Next
-    $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT] = UBound($g_aStudents)
 EndFunc
 
 Func Mission_AcceptOffer($iOfferIndex)
@@ -768,10 +737,6 @@ Func Mission_GetClassLevelNameByTeacherGrade($iTeacherGrade)
         Case Else
             Return L10n_Get("ClassLevel_Troisieme")
     EndSwitch
-EndFunc
-
-Func Mission_GetTotalStudentCount()
-    Return UBound($g_aStudents)
 EndFunc
 
 Func Mission_GetDefeatedStudentCount()

@@ -194,26 +194,6 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iTextX, $iContentY + $iBodyDrawTop, $iBodyTextSize, 0xFFF1F1F1, $iBodyTextWidth)
 EndFunc
 
-Func getPoints($aPoints, $offset)
-	Local $points[UBound($aPoints, 1)][UBound($aPoints, 2)]
-	$points[0][0] = $aPoints[0][0]
-	$points[1][0] = $aPoints[1][0] - $offset
-	$points[1][1] = $aPoints[1][1] - $offset
-	$points[2][0] = $aPoints[2][0] + $offset
-	$points[2][1] = $aPoints[2][1] - $offset
-	$points[3][0] = $aPoints[3][0] + $offset
-	$points[3][1] = $aPoints[3][1] + $offset
-	$points[4][0] = $aPoints[4][0]
-	$points[4][1] = $aPoints[4][1] + $offset
-	$points[5][0] = $aPoints[5][0]
-	$points[5][1] = $aPoints[5][1] + $offset
-	$points[6][0] = $aPoints[6][0]
-	$points[6][1] = $aPoints[6][1] + $offset
-	$points[7][0] = $aPoints[7][0] - $offset
-	$points[7][1] = $aPoints[7][1] + $offset
-	Return $points
-EndFunc
-
 ; Dessine la chrome partagée des popups (fond + pointer + bordure avec notch).
 ; Renvoie la position résolue (above ou below) et l'X du pointer pour le placement du contenu.
 Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0, $iPointerSide = $POPUP_POINTER_VERTICAL)

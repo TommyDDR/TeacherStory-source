@@ -296,10 +296,6 @@ Func Render_DrawHudDebugSkillsToGraphics($hGraphics, $iHudY)
     Render_DrawSmallTextOnGraphics($hGraphics, $sLabel, Render_HudScaled(108), $iHudY + Render_HudScaled(20), 1, 0xFFFFD55A, Render_HudScaled(130), Render_HudScaled(12))
 EndFunc
 
-Func Render_DrawHudLife($iHudY)
-    Render_DrawHudLifeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
-EndFunc
-
 ; Trainee de perte (issue #948) : hudLifeRemove est pose DERRIERE hudLife, a la
 ; hauteur figee d'avant degats, et n'existe visuellement que tant qu'il est
 ; strictement au-dessus du liquide. Les deux jauges partagent exactement la meme
@@ -372,10 +368,6 @@ Func Render_DrawHudLifePartToGraphics($hGraphics, $iHudY, $iAsset, $fHp)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
 EndFunc
 
-Func Render_DrawHudTime($iHudY)
-    Render_DrawHudTimeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
-EndFunc
-
 Func Render_DrawHudTimeToGraphics($hGraphics, $iHudY)
     Local $iTurnMax = $g_tScene[$SCENE_TURN_MAX]
     If $iTurnMax <= 0 Then
@@ -398,10 +390,6 @@ Func Render_DrawHudTimeToGraphics($hGraphics, $iHudY)
 
     Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_TOP, $iTimeX, $iTopY, $fTopRatio, True, True)
     Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_BOTTOM, $iTimeX, $iBottomY, $fBottomRatio, False, True)
-EndFunc
-
-Func Render_DrawHudTimePart($iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom = False)
-    Render_DrawHudTimePartToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom)
 EndFunc
 
 Func Render_DrawHudTimePartToGraphics($hGraphics, $iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom = False)
@@ -442,10 +430,6 @@ Func Render_DrawHudTimePartToGraphics($hGraphics, $iAsset, $iDestX, $iDestY, $fV
     EndIf
 
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDrawY, Render_HudScaled($iSrcWidth), Render_HudScaled($iVisibleHeight))
-EndFunc
-
-Func Render_DrawHudIcons($iHudY)
-    Render_DrawHudIconsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
 EndFunc
 
 Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
@@ -502,10 +486,6 @@ Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
     Render_DrawHudSelectedSlotToGraphics($hGraphics, $iHudY)
 EndFunc
 
-Func Render_DrawHudBottomIcons($iHudY)
-    Render_DrawHudBottomIconsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
-EndFunc
-
 Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
     Local $iBottomRowX = Hud_GetBottomRowX()
     Local $iBottomRowY = 54.5
@@ -523,10 +503,6 @@ Func Render_DrawHudBottomIconsToGraphics($hGraphics, $iHudY)
             Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iBottomRowX + (($i + 3) * ($iSlotSize + $iSlotGap)), $iBottomRowY, Hud_GetSlotAsset($HUD_SLOT_ACTION, $i))
         EndIf
     Next
-EndFunc
-
-Func Render_DrawHudBottomItem($iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
-    Render_DrawHudBottomItemToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount)
 EndFunc
 
 Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $iIconAsset, $iCount, $iLiftPx = 0)
@@ -574,10 +550,6 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
         Render_DrawHudCounterDigitsToGraphics($hGraphics, String($iCount), $iBulletX + Render_HudScaled(3.5), $iBulletY + Render_HudScaled(4), False, 1)
     EndIf
-EndFunc
-
-Func Render_DrawHudBottomAction($iHudY, $iSlotX, $iSlotY, $iIconAsset)
-    Render_DrawHudBottomActionToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY, $iSlotX, $iSlotY, $iIconAsset)
 EndFunc
 
 Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $iIconAsset, $iLiftPx = 0)
@@ -805,10 +777,6 @@ Func Render_DrawHudSlotGlowToGraphics($hGraphics, $iType, $iIndex, $iHudY, $iLif
     Local $iGlowX = $iX - Int(($iGlowWidth - $iWidth) / 2)
     Local $iGlowY = $iY - Int(($iGlowHeight - $iHeight) / 2)
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
-EndFunc
-
-Func Render_DrawHudCounters($iHudY)
-    Render_DrawHudCountersToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
 EndFunc
 
 Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)
@@ -1178,10 +1146,6 @@ Func Render_GetHudItemPopupBuyLine($iItemIndex)
     $mParams["n"] = $iPack
     $mParams["cost"] = $iCost
     Return L10n_Get("BuyTip", $mParams)
-EndFunc
-
-Func Render_DrawHudCounterDigits($sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)
-    Render_DrawHudCounterDigitsToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iX, $iY, $bDrawOutline, $iScale)
 EndFunc
 
 Func Render_DrawHudCounterDigitsToGraphics($hGraphics, $sText, $iX, $iY, $bDrawOutline = True, $iScale = 1)

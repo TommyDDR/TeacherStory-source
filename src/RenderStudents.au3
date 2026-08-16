@@ -35,30 +35,6 @@ Func Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iWidth, $iHeight)
     $g_aDetailDebugStateHitRects[$iCount][4] = $iHeight
 EndFunc
 
-Func Render_CreateWhiteIconImageAttributes($fAlpha)
-    If $fAlpha < 0 Then
-        $fAlpha = 0
-    ElseIf $fAlpha > 1 Then
-        $fAlpha = 1
-    EndIf
-
-    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
-    If $hAttributes = 0 Then
-        Return 0
-    EndIf
-
-    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
-    DllStructSetData($tMatrix, "m", 0, 1)
-    DllStructSetData($tMatrix, "m", 0, 7)
-    DllStructSetData($tMatrix, "m", 0, 13)
-    DllStructSetData($tMatrix, "m", $fAlpha, 19)
-    DllStructSetData($tMatrix, "m", 1, 21)
-    DllStructSetData($tMatrix, "m", 1, 22)
-    DllStructSetData($tMatrix, "m", 1, 23)
-    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
-    Return $hAttributes
-EndFunc
-
 Func Render_ApplyWhiteIconImageAttributes($fAlpha)
     If $g_hWhiteIconImageAttributes = 0 Then Return 0
     If $fAlpha < 0 Then
@@ -1426,18 +1402,6 @@ Func Render_DrawTableTopForStudent($hGraphics, $iTableAsset, $iWorldX, $iWorldY,
     Render_DrawAssetWorldToGraphicsWithAttributes($hGraphics, $iTableAsset, $iWorldX, $iWorldY, $hAttributes)
 EndFunc
 
-Func Render_DrawBagMarker($iWorldX, $iWorldY)
-    Render_DrawBagMarkerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iWorldX, $iWorldY)
-EndFunc
-
-Func Render_DrawBagMarkerToGraphics($hGraphics, $iWorldX, $iWorldY)
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iWorldY)
-    Local $hBrush = Render_CreateSolidBrush(0xFF8248D2)
-    _GDIPlus_GraphicsFillEllipse($hGraphics, $iScreenX, $iScreenY, Render_ScaledSize(6), Render_ScaledSize(4), $hBrush)
-    _GDIPlus_BrushDispose($hBrush)
-EndFunc
-
 Func Render_GetStudentBagAsset($iStudentIndex)
     Switch Mod($iStudentIndex, 4)
         Case 1
@@ -1494,14 +1458,6 @@ Func Render_DrawOutUiHoveredStudentArrowToGraphics($hGraphics)
     Local $iArrowY = $iHeadY - $iArrowH - Render_ScaledSize(10) + $iBounceY
 
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_ARROW, $iArrowX, $iArrowY, $WORLD_RENDER_SCALE)
-EndFunc
-
-Func Render_DrawStudent($iIndex)
-    Local $iScrX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
-    Local $iScrY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
-    Local $bDefeated = Render_IsStudentDefeated($iIndex)
-    Render_DrawStudentLower($iIndex, $iScrX, $iScrY, $bDefeated)
-    Render_DrawStudentUpper($iIndex, $iScrX, $iScrY, $bDefeated)
 EndFunc
 
 Func Render_DrawStudentGlow($iIndex, $iX, $iY)
@@ -1674,18 +1630,6 @@ Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSr
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
 EndFunc
 
-Func Render_DrawStudentLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
-    Render_DrawStudentLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
-EndFunc
-
-Func Render_DrawStudentBitmapLayerToGraphics($hGraphics, $hBitmap, $iDstX, $iDstY)
-    If $hBitmap = 0 Then
-        Return
-    EndIf
-
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, _GDIPlus_ImageGetWidth($hBitmap), _GDIPlus_ImageGetHeight($hBitmap), $iDstX, $iDstY)
-EndFunc
-
 Func Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, $iWidth, $iHeight, $iDstX, $iDstY)
     If $hBitmap = 0 Then
         Return
@@ -1705,10 +1649,6 @@ Func Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, $iWidth,
     EndIf
 
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBitmap, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))
-EndFunc
-
-Func Render_DrawStudentBitmapLayer($hBitmap, $iDstX, $iDstY)
-    Render_DrawStudentBitmapLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $hBitmap, $iDstX, $iDstY)
 EndFunc
 
 Func Render_DrawStudentBars($iIndex, $iX, $iY)
@@ -1837,10 +1777,6 @@ Func Render_GetStudentFirstName($iStudent)
     Return $g_aStudents[$iStudent][$STUDENT_NAME]
 EndFunc
 
-Func Render_DrawStudentOverlaySprite($iStudent, $iX, $iY)
-    Render_DrawStudentOverlaySpriteToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, $iX, $iY)
-EndFunc
-
 Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
     Local $iDrawX = $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
     Local $iDrawY = $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
@@ -1861,10 +1797,6 @@ Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
     ; preserve un eventuel transform exterieur (shake de scene).
     _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
     _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorTranslateX, 0)
-EndFunc
-
-Func Render_DrawHoverGauge($iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
-    Return Render_DrawHoverGaugeToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
 EndFunc
 
 Func Render_DrawHoverGaugeToGraphics($hGraphics, $iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
@@ -1894,23 +1826,6 @@ Func Render_DrawHoverGaugeToGraphics($hGraphics, $iX, $iY, $iValue, $iMax, $iIco
     Next
 
     Return $iX + ($iValue * $iIconWidth)
-EndFunc
-
-Func Render_DrawStudentFallbackPresent($iIndex, $iDstX, $iDstY)
-    Local $aAccent[8] = [0xFF5E9CF5, 0xFFF28C42, 0xFFE95C89, 0xFF7DDB7A, 0xFFC968F4, 0xFFF0D14A, 0xFF55D0D6, 0xFFE06A5F]
-    Local $hBrushBody = Render_CreateSolidBrush(0xFF8D5A3A)
-    Local $hBrushHead = Render_CreateSolidBrush(0xFFD9A57D)
-    Local $hBrushAccent = Render_CreateSolidBrush($aAccent[Mod($g_aStudents[$iIndex][$STUDENT_SPRITE_ID], 8)])
-
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 3, $iDstY + 8, 6, 10, $hBrushBody)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 4, $iDstY + 18, 1, 4, $hBrushBody)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 7, $iDstY + 18, 1, 4, $hBrushBody)
-    _GDIPlus_GraphicsFillEllipse($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 2, $iDstY + 1, 8, 8, $hBrushHead)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX + 2, $iDstY + 10, 8, 2, $hBrushAccent)
-
-    _GDIPlus_BrushDispose($hBrushAccent)
-    _GDIPlus_BrushDispose($hBrushHead)
-    _GDIPlus_BrushDispose($hBrushBody)
 EndFunc
 
 Func Render_BuildDetailOverlayCacheKey($iStudent)

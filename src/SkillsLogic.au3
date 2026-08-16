@@ -295,15 +295,6 @@ Func Skills_IsTeacherSkillIdAllowed($iSkillId)
     Return Skills_IsUnlocked($iSkillId)
 EndFunc
 
-Func Skills_ListAvailableForCharacter($iCharacterType, ByRef $aSkillIds, $bUsableOnly = False)
-    ReDim $aSkillIds[0]
-    If $iCharacterType <> $SKILL_CHARACTER_TEACHER Then
-        Return False
-    EndIf
-
-    Return Skills_CollectSkillIdsByAvailability(Skills_GetCurrentContext(), $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aSkillIds, $bUsableOnly)
-EndFunc
-
 Func Skills_CanUseSkillNow($iSkillId)
     Local $iValidation = Skills_ValidateUse($iSkillId, -1, False)
     Return ($iValidation = $SKILL_VALIDATE_OK Or $iValidation = $SKILL_VALIDATE_TARGET)
@@ -1116,10 +1107,6 @@ Func Skills_InvalidateVisibilityCache()
     Hud_InvalidateSlotUsableCache()
 EndFunc
 
-Func Skills_HasActiveEventTrigger()
-    Return Skills_EnsureActiveEventIsValid()
-EndFunc
-
 Func Skills_GetActiveEventTrigger()
     If Not Skills_EnsureActiveEventIsValid() Then
         Return ""
@@ -1132,27 +1119,6 @@ Func Skills_GetActiveEventStudent()
         Return -1
     EndIf
     Return Int($g_iSkillsActiveEventStudent)
-EndFunc
-
-Func Skills_QueueTeacherTurnEventForStudent($sTriggerKey, $iStudent, $iTeacherTurnsAvailable = 1)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-    If Not State_IsStudentActive($iStudent) Then
-        Return False
-    EndIf
-    If Skills_HasActiveEventTrigger() Then
-        Return False
-    EndIf
-
-    Local $iStoredTurns = Int($iTeacherTurnsAvailable)
-    If $iStoredTurns < 1 Then
-        $iStoredTurns = 1
-    EndIf
-
-    ; Events are emitted during turn advance before Skills_OnTurnAdvance consumes one turn.
-    Skills_SetEventTriggerForStudent($sTriggerKey, $iStudent, $iStoredTurns + 1)
-    Return True
 EndFunc
 
 Func Skills_DoesEventRequireActiveStudent($sTriggerKey)
@@ -1247,24 +1213,6 @@ Func Skills_GetSchoolVisibleSkillId($iSlotIndex)
         Return -1
     EndIf
     Return Int($g_aSkillsCachedSchoolVisible[$iSlotIndex])
-EndFunc
-
-Func Skills_GetSchoolVisibleSkillIds(ByRef $aSkillIds)
-    Skills_RefreshVisibilityCache()
-    Local $iOffset = 0
-    Local $iCount = UBound($g_aSkillsCachedSchoolVisible)
-    If Not Skills_IsDebugRandomHandEnabled() And Skills_HasLockedPurchaseSlot() Then
-        $iCount += 1
-        $iOffset = 1
-    EndIf
-    ReDim $aSkillIds[$iCount]
-    If $iOffset > 0 Then
-        $aSkillIds[0] = 74
-    EndIf
-    For $i = 0 To UBound($g_aSkillsCachedSchoolVisible) - 1
-        $aSkillIds[$i + $iOffset] = $g_aSkillsCachedSchoolVisible[$i]
-    Next
-    Return (UBound($aSkillIds) > 0)
 EndFunc
 
 Func Skills_CollectHudActionSkillIds(ByRef $aSkillIds)

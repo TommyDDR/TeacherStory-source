@@ -1057,16 +1057,6 @@ Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSp
     Return True
 EndFunc
 
-Func Student_GetSpriteRect($iSpriteId, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
-    Local $aX[8] = [287, 300, 313, 326, 339, 352, 365, 378]
-
-    $iSpriteId = Mod($iSpriteId, 8)
-    $iX = $aX[$iSpriteId]
-    $iY = 371
-    $iW = 12
-    $iH = 20
-EndFunc
-
 Func Student_EnsureBarsBitmap($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return

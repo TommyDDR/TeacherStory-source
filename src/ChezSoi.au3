@@ -196,10 +196,6 @@ Func ChezSoi_ToggleDebugMode()
     $g_bChezSoiDebugMode = Not $g_bChezSoiDebugMode
 EndFunc
 
-Func ChezSoi_IsDebugMode()
-    Return $g_bChezSoiActive And $g_bChezSoiDebugMode
-EndFunc
-
 ; Bascule l'état obtenu <-> vu d'une compétence (débug). On manipule directement
 ; la table des choix $g_aSkillChoices : ajout d'une ligne « chosen » synthétique
 ; pour débloquer, retrait de la (des) ligne(s) chosen pour reverrouiller.

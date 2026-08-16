@@ -626,19 +626,6 @@ Func State_BuildStudentStateKey($iStudentId)
     Return $sKey
 EndFunc
 
-Func State_BuildTeacherStateKey()
-    Local $sKey = ""
-    For $i = 0 To UBound($g_aTeacherActiveStates) - 1
-        If $sKey <> "" Then
-            $sKey &= "|"
-        EndIf
-        $sKey &= Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ":" & _
-                Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_REMAINING]) & ":" & _
-                Int($g_aTeacherActiveStates[$i][$STATE_ACTIVE_STACKS])
-    Next
-    Return $sKey
-EndFunc
-
 Func State_BuildStudentEntity($iStudentId)
     Local $tEntity[$STATE_ENTITY_MAX]
     $tEntity[$STATE_ENTITY_ID] = $iStudentId
@@ -653,28 +640,6 @@ Func State_BuildStudentEntity($iStudentId)
     $tEntity[$STATE_ENTITY_GRADE] = $g_aStudents[$iStudentId][$STUDENT_GRADE]
     $tEntity[$STATE_ENTITY_FLAGS] = ""
     Return $tEntity
-EndFunc
-
-Func State_WriteStudentEntity(ByRef $tEntity)
-    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
-    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
-        Return
-    EndIf
-
-    $g_aStudents[$iStudentId][$STUDENT_HP] = Int($tEntity[$STATE_ENTITY_LIFE])
-    If $g_aStudents[$iStudentId][$STUDENT_HP] < 0 Then
-        $g_aStudents[$iStudentId][$STUDENT_HP] = 0
-    ElseIf $g_aStudents[$iStudentId][$STUDENT_HP] > $g_aStudents[$iStudentId][$STUDENT_HP_MAX] Then
-        $g_aStudents[$iStudentId][$STUDENT_HP] = $g_aStudents[$iStudentId][$STUDENT_HP_MAX]
-    EndIf
-
-    $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = Int($tEntity[$STATE_ENTITY_BOREDOM])
-    If $g_aStudents[$iStudentId][$STUDENT_BOREDOM] < 0 Then
-        $g_aStudents[$iStudentId][$STUDENT_BOREDOM] = 0
-    EndIf
-
-    $g_aStudents[$iStudentId][$STUDENT_GRADE] = Number($tEntity[$STATE_ENTITY_GRADE])
-    Student_InvalidateStatusVisuals($iStudentId)
 EndFunc
 
 Func State_CommitStudentEntity(ByRef $tEntity)

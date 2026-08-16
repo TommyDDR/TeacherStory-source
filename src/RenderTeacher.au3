@@ -782,12 +782,6 @@ Func Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha =
     EndIf
 EndFunc
 
-Func Render_GetShareExperienceComputerAnimOffset(ByRef $iOffsetX, ByRef $iOffsetY)
-    $iOffsetX = $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X
-    $iOffsetY = $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y
-    Return ($iOffsetX <> 0 Or $iOffsetY <> 0)
-EndFunc
-
 Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
     Switch $g_iTeacherSpecialAnim
         Case $TEACHER_SPECIAL_ANIM_PILL

@@ -1470,12 +1470,6 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
     EndIf
 EndFunc
 
-Func Render_CopyAssetArray(ByRef $aSrc, ByRef $aDst)
-    For $i = 0 To UBound($aSrc) - 1
-        $aDst[$i] = $aSrc[$i]
-    Next
-EndFunc
-
 Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX = 0, $iScreenOffsetY = 0)
     Local $iBodyAsset = $ASSET_BONAPARTE_BODY
     Local $iHeadAsset = $ASSET_SKULLY_HEAD_1
@@ -1707,37 +1701,11 @@ Func Render_GetSkullyScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRe
     EndIf
 EndFunc
 
-Func Render_GetVideoprojecteurScreenBoundsAt($iWorldX, $iWorldY, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_DECO_VIDEOPROJECTEUR))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_DECO_VIDEOPROJECTEUR))
-
-    $iLeft = $iScreenX
-    $iTop = $iScreenY
-    $iRight = $iScreenX + $iWidth
-    $iBottom = $iScreenY + $iHeight
-EndFunc
-
 Func Render_GetAquariumScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_ROOM_2_X] + 261)
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_ROOM_2_Y] + 48)
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_AQUARIUM))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_AQUARIUM))
-
-    $iLeft = $iScreenX
-    $iTop = $iScreenY
-    $iRight = $iScreenX + $iWidth
-    $iBottom = $iScreenY + $iHeight
-EndFunc
-
-; Bounds ecran d'une armoire double dessinee au monde (roomX+dx, roomY+dy). La
-; version miroir a les memes dimensions, on mesure donc l'asset de base (#557).
-Func Render_GetArmoireDoubleScreenBoundsAt($iWorldX, $iWorldY, ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iWorldY)
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_ARMOIRE_DOUBLE))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_ARMOIRE_DOUBLE))
 
     $iLeft = $iScreenX
     $iTop = $iScreenY

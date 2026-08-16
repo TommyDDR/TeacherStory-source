@@ -17,7 +17,6 @@
 
 ; Couleurs (alignées sur SkillChoice / onglets Chez soi).
 Global Const $GV_TITLE_COLOR = $COLOR_BRAND_ORANGE
-Global Const $GV_HEADING_COLOR = $COLOR_BRAND_ORANGE
 Global Const $GV_TEXT_COLOR = $COLOR_BRAND_TEAL
 Global Const $GV_PANEL_BORDER_COLOR = $COLOR_BRAND_TEAL_MUTED
 ; Boutons actifs : style « fin » commun (RenderOutGameUi_DrawButtonRect, issue #599).
@@ -155,11 +154,6 @@ Func GrandesVacances_BuildConservedList()
         $iN += 1
     Next
     Return $aList
-EndFunc
-
-; Une compétence (type,id) fait-elle déjà partie des conservées ?
-Func GrandesVacances_IsConserved($sType, $iId)
-    Return SkillChoice_IsConserved($sType, $iId)
 EndFunc
 
 ; Une compétence (type,id) est-elle sélectionnable pour conservation ? Vrai si

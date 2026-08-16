@@ -24,7 +24,6 @@
 Global Const $CFG_LOGICAL_WIDTH  = Int($GAME_VIEW_WIDTH / $WORLD_RENDER_SCALE)
 Global Const $CFG_LOGICAL_HEIGHT = Int($GAME_VIEW_HEIGHT / $WORLD_RENDER_SCALE)
 Global Const $CFG_FPS            = $GAME_TARGET_FPS ; cadence de l'hote
-Global Const $CFG_FRAME_MS       = 1000 / $CFG_FPS  ; budget par frame en ms
 
 ; -------------------------------------------------------------------------------------
 ;  SIMULATION
@@ -192,7 +191,6 @@ Global Const $CFG_EXPLOSION_ALPHA_MAX   = 1.0
 Global Const $CFG_EXPLOSION_DA_MIN      = 0.005    ; rnd(0.005, 0.100) - fondu entrant
 Global Const $CFG_EXPLOSION_DA_MAX      = 0.100
 Global Const $CFG_FRICTION              = 0.92     ; frictX = frictY = 0.92
-Global Const $CFG_ROTATION_SPEED_MAX    = 0.25     ; dr (rad/frame) - inutilise par explosion
 
 ; Vitesse de disparition une fois life epuisee (mt.deepnight.Particle : quand
 ; life <= 0 l'alpha decroit jusqu'a 0 puis la particule est detruite).
@@ -2041,16 +2039,6 @@ Global Const $CFG_LIGHTNING_LIFE_MIN   = 2    ; life = rnd(2,4) - tirage FLOTTAN
 Global Const $CFG_LIGHTNING_LIFE_MAX   = 4
 Global Const $CFG_LIGHTNING_DELAY_STEP = 2    ; delay = sub*2
 
-; Le lanceur de la DEMO. C'est le premier effet porte a demander DEUX ancres : le
-; curseur donne la cible, ce point donne le depart. Il n'a aucun equivalent dans le
-; source (ou c'est un Iso qui le fournit) et n'existe que pour rendre l'effet jouable
-; a la souris - le poser dans le tiers gauche, a mi-hauteur, laisse la plus grande
-; plage de longueurs et d'angles a balayer avec le curseur. Cliquer DESSUS donne la
-; degenerescence attendue : d = 0, les sept sommets se confondent, il ne reste que le
-; nuage des deviations.
-Global Const $CFG_LIGHTNING_DEMO_FROM_X = Int($CFG_LOGICAL_WIDTH / 4)
-Global Const $CFG_LIGHTNING_DEMO_FROM_Y = Int($CFG_LOGICAL_HEIGHT / 2)
-
 ; -------------------------------------------------------------------------------------
 ;  BRIQUE "TEXT" - LES DEUX POLICES DE Manager.createField()
 ;  (BRIQUES-BLOQUANTES.md §8 ; implementation dans Text.au3)
@@ -2509,7 +2497,6 @@ Global Const $CFG_SYMBOLS_DEMO_COUNT = 6
 ;  par defaut de TextField - c'est bien celle du jeu. Aucun filtre ici non plus.
 ; -------------------------------------------------------------------------------------
 Global Const $CFG_WORDS_BIRTH_OFFSET_Y = 20        ; new Particle(pt.x, pt.y-20)
-Global Const $CFG_WORDS_COLOR          = 0xFFFFFF  ; le TextFormat de createField
 
 ; La liste, le compte et la cadence de la DEMO : Manager.hx:5151,
 ; fx.words(teacher, ["Bip"], 6, 2) - le seul site d'appel dont la liste soit litterale.
@@ -3601,7 +3588,6 @@ Global Const $CFG_MULTIHITS_DS         = -0.04 ; ISOTROPE : ds, ni dsx ni dsy
 Global Const $CFG_MULTIHITS_DR_MAX     = 2     ; dr = rnd(0,2), en DEGRES par frame
 Global Const $CFG_MULTIHITS_DELAY_STEP = 3     ; delay = i*3 + rnd(0,2)
 Global Const $CFG_MULTIHITS_DELAY_RND  = 2
-Global Const $CFG_MULTIHITS_GLOW_BLUR  = 4     ; GlowFilter(color, 0.7, 4,4, 2)
 Global Const $CFG_MULTIHITS_GLOW_GAIN  = 0.7   ; l'ALPHA du filtre, pas son strength
 ; onStart : flashBang(rnd(0.05,0.10), rnd(100,200))
 Global Const $CFG_MULTIHITS_FLASH_MIN  = 0.05
@@ -5316,10 +5302,6 @@ Global Const $CFG_PAPER_SPIN_MAX   = 15
 Global Const $CFG_PAPER_ALPHA      = 1     ; beginFill(0xDFDAD0, 1)
 ; La feuille est la premiere nuance de PAPERS : 0xDFDAD0 non assombri.
 Global Const $CFG_PAPER_SHADE      = 0
-; Le lanceur de la demo, faute de personnage a designer : le meme parti que lightning,
-; la cible vient du curseur et le point de depart est fixe dans la scene.
-Global Const $CFG_PAPER_DEMO_FROM_X = 120
-Global Const $CFG_PAPER_DEMO_FROM_Y = 320
 
 ; -------------------------------------------------------------------------------------
 ;  PROJHOMING (Fx.hx:1642) - les projectiles guides qui poursuivent le curseur
@@ -5382,10 +5364,6 @@ Global Const $CFG_PROJHOMING_SPEED_CTOR = 3
 Global Const $CFG_PROJHOMING_SPEED_MIN = 2    ; speed = rnd(2,3)
 Global Const $CFG_PROJHOMING_SPEED_MAX = 3
 Global Const $CFG_PROJHOMING_HIT_ALPHA = 0.5  ; onEnd : hit(p.x, p.y, col, 0.5)
-; Le lanceur de la demo, meme parti que paper et lightning : la cible initiale vient du
-; curseur, mais l'onUpdate la recalcule de toute facon a chaque frame.
-Global Const $CFG_PROJHOMING_DEMO_FROM_X = 120
-Global Const $CFG_PROJHOMING_DEMO_FROM_Y = 320
 
 ; -------------------------------------------------------------------------------------
 ;  PROJLINES (Fx.hx:1661) - la gerbe de traits qui file vers une cible
@@ -5445,9 +5423,6 @@ Global Const $CFG_PROJLINES_SPEED_SCALE = 1   ; ?spd=1.0
 ; new Projectile(..., 3) : ecrasee par le rnd(5,8) six lignes plus bas, comme chez
 ; projHoming. Elle n'est jamais lue et n'est pas un tirage.
 Global Const $CFG_PROJLINES_SPEED_CTOR = 3
-; Le lanceur de la demo, meme parti que paper, projHoming et lightning.
-Global Const $CFG_PROJLINES_DEMO_FROM_X = 120
-Global Const $CFG_PROJLINES_DEMO_FROM_Y = 320
 
 ; -------------------------------------------------------------------------------------
 ;  PROJDOTS (Fx.hx:1679) - la meme gerbe, en points de 1x1
@@ -5501,8 +5476,6 @@ Global Const $CFG_PROJDOTS_SPEED_MIN = 4.5    ; speed = rnd(4.5,7)*spd
 Global Const $CFG_PROJDOTS_SPEED_MAX = 7
 Global Const $CFG_PROJDOTS_SPEED_SCALE = 1    ; ?spd=1.0
 Global Const $CFG_PROJDOTS_SPEED_CTOR = 3     ; ecrasee, comme chez projLines
-Global Const $CFG_PROJDOTS_DEMO_FROM_X = 120
-Global Const $CFG_PROJDOTS_DEMO_FROM_Y = 320
 
 ; -------------------------------------------------------------------------------------
 ;  PROJLAUNCH (Fx.hx:1700) - l'objet lance EN CLOCHE vers une cible
@@ -5580,8 +5553,6 @@ Global Const $CFG_PROJ_OBJ_GLOW_COLOR = 0x000000
 Global Const $CFG_PROJLAUNCH_DEMO_W   = 10
 Global Const $CFG_PROJLAUNCH_DEMO_H   = 8
 Global Const $CFG_PROJLAUNCH_DEMO_CURV = 1
-Global Const $CFG_PROJLAUNCH_DEMO_FROM_X = 120
-Global Const $CFG_PROJLAUNCH_DEMO_FROM_Y = 320
 
 ; -------------------------------------------------------------------------------------
 ;  PROJOBJECT (Fx.hx:1725) - la meme cloche, vitesse et boite parametrees
@@ -5630,8 +5601,6 @@ Global Const $CFG_PROJOBJECT_DEMO_SPEED = 3
 Global Const $CFG_PROJOBJECT_DEMO_CURVE = 1
 Global Const $CFG_PROJOBJECT_DEMO_W     = 12
 Global Const $CFG_PROJOBJECT_DEMO_H     = 12
-Global Const $CFG_PROJOBJECT_DEMO_FROM_X = 120
-Global Const $CFG_PROJOBJECT_DEMO_FROM_Y = 320
 
 ; Le 3.14 de `Math.sin( p.progress()*3.14 )`, partage par les deux cloches. Ce n'est ni PI
 ; ni le 3.1416 de Lib.rad() : c'est un troisieme litteral, et il est conserve tel quel comme

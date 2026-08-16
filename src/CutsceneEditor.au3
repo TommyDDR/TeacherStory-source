@@ -149,10 +149,6 @@ EndFunc
 
 ;--- Manipulation de la liste des steps -------------------------------------
 
-Func CutsceneEditor_StepCount()
-    Return UBound($g_aCutsceneEditorSteps)
-EndFunc
-
 Func CutsceneEditor_ApplySteps(ByRef $aSteps)
     Local $iCount = UBound($aSteps)
     If $iCount <= 0 Then
@@ -252,16 +248,6 @@ Func CutsceneEditor_CycleSceneLibrary($iDelta)
         Return
     EndIf
     CutsceneEditor_LoadSceneLibraryEntry($g_iCutsceneEditorSceneLibraryIndex + $iDelta)
-EndFunc
-
-Func CutsceneEditor_AppendStep($iType)
-    Local $iOld = UBound($g_aCutsceneEditorSteps)
-    ReDim $g_aCutsceneEditorSteps[$iOld + 1][$TCS_COLS]
-    For $j = 0 To $TCS_COLS - 1
-        $g_aCutsceneEditorSteps[$iOld][$j] = 0
-    Next
-    $g_aCutsceneEditorSteps[$iOld][0] = $iType
-    Return $iOld
 EndFunc
 
 Func CutsceneEditor_InsertStepAfter($iIndex, $iType)
@@ -1459,12 +1445,6 @@ Func CutsceneEditor_CycleFace($iIndex)
     If BitAND($iCombo, 1) <> 0 Then $iFlipX = 1
     $g_aCutsceneEditorSteps[$iIndex][1] = $iFaceBack
     $g_aCutsceneEditorSteps[$iIndex][2] = $iFlipX
-EndFunc
-
-Func CutsceneEditor_CycleBurstAnchor($iIndex)
-    If $iIndex < 0 Or $iIndex >= UBound($g_aCutsceneEditorSteps) Then Return
-    If Int($g_aCutsceneEditorSteps[$iIndex][0]) <> $TCS_BURST Then Return
-    $g_aCutsceneEditorSteps[$iIndex][1] = Mod(Int($g_aCutsceneEditorSteps[$iIndex][1]) + 1, 2)
 EndFunc
 
 ; Lance l'edition du parametre courant selon son mode.

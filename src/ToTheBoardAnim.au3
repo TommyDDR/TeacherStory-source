@@ -244,10 +244,6 @@ EndFunc
 
 ;--- Reaction de l'eleve ----------------------------------------------------
 
-Func ToTheBoard_IsActive()
-    Return ($g_iToTheBoardPhase <> $TO_THE_BOARD_PHASE_IDLE)
-EndFunc
-
 Func ToTheBoard_Update()
     If $g_iToTheBoardPhase = $TO_THE_BOARD_PHASE_IDLE Then Return
     If Not Scene_IsSchool() Then

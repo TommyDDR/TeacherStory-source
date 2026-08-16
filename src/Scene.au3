@@ -1837,14 +1837,6 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     EndIf
 EndFunc
 
-Func Scene_AdjustProfPillCount($iDelta)
-    $g_tScene[$SCENE_PROF_PILL_COUNT] += $iDelta
-
-    If $g_tScene[$SCENE_PROF_PILL_COUNT] < 0 Then
-        $g_tScene[$SCENE_PROF_PILL_COUNT] = 0
-    EndIf
-EndFunc
-
 Func Scene_GetProfItemCount($iIndex)
     Switch $iIndex
         Case 0

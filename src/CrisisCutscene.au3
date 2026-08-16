@@ -6,8 +6,6 @@
 ; vaudou, cout d'un skill). Elle prend la main jusqu'a la fin, puis declenche
 ; la resolution GAMEOVER de la mission via son callback de fin.
 
-Global Const $CRISIS_FLOAT_TEXT_COLOR = 0xFFFFD27A
-
 ; Crise declenchee alors qu'une autre cinematique tient James : elle est mise en
 ; attente ici et demarre des qu'il est libre (cf. CrisisCutscene_UpdatePending).
 Global $g_bCrisisCutscenePending = False

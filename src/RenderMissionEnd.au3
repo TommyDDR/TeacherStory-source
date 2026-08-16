@@ -104,10 +104,6 @@ Func MissionEnd_ResetConfiscatedItem()
     $g_iMissionEndHoveredConfiscated = 0
 EndFunc
 
-Func MissionEnd_GetCause()
-    Return $g_iMissionEndCause
-EndFunc
-
 Func MissionEnd_Reset()
     $g_bMissionEndSequence = False
     $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN

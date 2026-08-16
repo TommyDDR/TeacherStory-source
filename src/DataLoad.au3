@@ -228,24 +228,8 @@ Func Data_LoadStudentNameTable($sTableName, ByRef $aNames)
     _SQLite_QueryFinalize($hQuery)
 EndFunc
 
-Func Data_AddStudentFirstName($sName)
-    Local $iCount = UBound($g_aStudentFirstNames)
-    ReDim $g_aStudentFirstNames[$iCount + 1]
-    $g_aStudentFirstNames[$iCount] = $sName
-EndFunc
-
-Func Data_AddStudentLastName($sName)
-    Local $iCount = UBound($g_aStudentLastNames)
-    ReDim $g_aStudentLastNames[$iCount + 1]
-    $g_aStudentLastNames[$iCount] = $sName
-EndFunc
-
 Func Data_GetRandomStudentFirstName()
     Return $g_aStudentFirstNames[Random(0, UBound($g_aStudentFirstNames) - 1, 1)]
-EndFunc
-
-Func Data_GetRandomStudentLastName()
-    Return $g_aStudentLastNames[Random(0, UBound($g_aStudentLastNames) - 1, 1)]
 EndFunc
 
 Func Data_BuildShuffledNamePool(ByRef $aSourceNames, ByRef $aShuffledNames)
@@ -551,22 +535,6 @@ Func Data_GetStudentSpecialActionId($iStudent)
         Return -1
     EndIf
     Return Data_GetCharacterSpecialActionId($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])
-EndFunc
-
-Func Data_GetStudentSpecialActionName($iStudent)
-    Local $iSkillId = Data_GetStudentSpecialActionId($iStudent)
-    If $iSkillId < 0 Then
-        Return ""
-    EndIf
-    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_NAME, ""))
-EndFunc
-
-Func Data_GetStudentSpecialActionDesc($iStudent)
-    Local $iSkillId = Data_GetStudentSpecialActionId($iStudent)
-    If $iSkillId < 0 Then
-        Return ""
-    EndIf
-    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_DESC, ""))
 EndFunc
 
 ; --- Action de chouchou revelee ou non (issue #761) -------------------------
