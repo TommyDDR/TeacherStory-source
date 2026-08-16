@@ -109,7 +109,8 @@ Func Render_CreateTintedBitmapFontImage($iColor)
         Return 0
     EndIf
 
-    Local $hTintedBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    ; ARGB explicite (issue #979) : buffer de LockBits, pas cible de contexte.
+    Local $hTintedBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32ARGB)
     If $hTintedBitmap = 0 Then
         Return 0
     EndIf
@@ -183,8 +184,8 @@ Func Render_CreateTintedBitmapFontImage($iColor)
     Return $hTintedBitmap
 EndFunc
 
-Func Render_GetBitmapFontImageForColor($iColor = 0xFFFFFFFF)
-    If $iColor = 0xFFFFFFFF Then
+Func Render_GetBitmapFontImageForColor($iColor = $COLOR_WHITE)
+    If $iColor = $COLOR_WHITE Then
         Return $g_hBitmapFontImage
     EndIf
 
@@ -207,7 +208,7 @@ Func Render_GetBitmapFontImageForColor($iColor = 0xFFFFFFFF)
     Return $hTintedBitmap
 EndFunc
 
-Func Render_DrawBitmapFontTextToGraphics($hGraphics, $sText, $iX, $iY, $iScale = 1, $iLetterSpacing = -1, $iColor = 0xFFFFFFFF)
+Func Render_DrawBitmapFontTextToGraphics($hGraphics, $sText, $iX, $iY, $iScale = 1, $iLetterSpacing = -1, $iColor = $COLOR_WHITE)
     If $hGraphics = 0 Or $g_hBitmapFontImage = 0 Or StringLen($sText) = 0 Then
         Return
     EndIf

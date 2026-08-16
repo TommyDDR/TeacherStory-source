@@ -68,12 +68,13 @@ Global Const $COLOR_CONFISCATED_BADGE_BG = 0xFF263D89 ; badge « +N pt » de l'o
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
+Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
 ; Bulle de replique (SAY) partagee : James, assistants et Einstein. Definie ici
 ; (en-tete) car referencee par des fichiers inclus avant TeacherCutscene.au3.
 Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
 Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
-Global Const $TCS_SAY_TEXT_COLOR = 0xFF000000
+Global Const $TCS_SAY_TEXT_COLOR = $COLOR_BLACK
 ; REGLE GENERALE (US #893) : la bulle d'un ELEVE ne prend pas le gris ci-dessus,
 ; son fond suit le SEXE de celui qui parle. Ce sont les deux teintes des noms a la
 ; correction des copies ($TEACHER_CORRECT_NAME_BOY_COLOR / _GIRL_COLOR, plus bas
@@ -618,7 +619,7 @@ Global Const $SCENE_PATH_DEBUG_EXIT_COLOR = 0xFFFF7F27
 Global Const $SCENE_PATH_DEBUG_LINK_COLOR = 0xCCFFFFFF
 Global Const $SCENE_PATH_DEBUG_NODE_SIZE = 2
 Global Const $SCENE_PATH_DEBUG_HOVER_RADIUS = 8
-Global Const $SCENE_ZONE_DEBUG_CURSOR_COLOR = 0xFFFFFFFF
+Global Const $SCENE_ZONE_DEBUG_CURSOR_COLOR = $COLOR_WHITE
 Global Const $SCENE_ZONE_DEBUG_DIAMOND_COLOR = 0xFFFF7F27
 Global Const $SCENE_ZONE_DEBUG_POINT_COLOR = 0xFFFFFF00
 Global Const $SCENE_ZONE_DEBUG_CURSOR_SIZE = 10
@@ -1574,6 +1575,16 @@ Global $g_aFonts[65]
 Global $g_aBigFonts[65]
 Global $g_aSmallFonts[65]
 Global $g_aDigitalFonts[65]
+; Caches de polices NON normalisantes (issue #979) : ici la taille est la taille
+; GDI+ BRUTE, sans le 6 * 2^(n-1) de Render_NormalizeFontSize applique par
+; Render_GetBigFont / Render_GetSmallFont. Les mesureurs et dessineurs de texte
+; qui faisaient un _GDIPlus_FontCreate + FontDispose (ou un StringFormatCreate)
+; a CHAQUE appel les partagent desormais. Tableaux agrandis a la demande par
+; ReDim (indice = taille) ; le style vaut 0 (normal) ou 1 (gras).
+; Liberation par le registre de disposers (Render_DisposeRawFontCaches).
+Global $g_aBigFontsRaw[1]
+Global $g_aStyledFonts[1][2]
+Global $g_hSharedBigStringFormat = 0
 Global $g_sBigFontInternalName = ""
 Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""
@@ -2575,7 +2586,7 @@ Func Game_ShowLoadingScreen()
         $iTextWidth = Render_MeasureBitmapFontTextWidth($sLoading, $iScale)
         $iTextX = Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTextWidth) / 2)
         $iTextY = Int(($g_tEngine[$ENGINE_LOGICAL_HEIGHT] - ($g_iBitmapFontLineHeight * $iScale)) / 2)
-        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLoading, $iTextX, $iTextY, $iScale, -1, 0xFFFFFFFF)
+        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLoading, $iTextX, $iTextY, $iScale, -1, $COLOR_WHITE)
     EndIf
     Render_Present()
 EndFunc
@@ -2597,18 +2608,11 @@ Func Render_CreateTargets()
     EndIf
     $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
-    $g_hSchoolForegroundBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
-    If $g_hSchoolForegroundBitmap <> 0 Then
-        $g_hSchoolForegroundGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolForegroundBitmap)
-    EndIf
-    $g_hSchoolOutsideBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
-    If $g_hSchoolOutsideBitmap <> 0 Then
-        $g_hSchoolOutsideGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolOutsideBitmap)
-    EndIf
-    $g_hSchoolActiveRoomBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
-    If $g_hSchoolActiveRoomBitmap <> 0 Then
-        $g_hSchoolActiveRoomGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSchoolActiveRoomBitmap)
-    EndIf
+    ; Ces trois calques ne posent que 3 modes (ni hint de texte ni Clear) : seule
+    ; l'allocation passe par le helper, les modes restent explicites plus bas.
+    $g_hSchoolForegroundBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolForegroundGraphics)
+    $g_hSchoolOutsideBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolOutsideGraphics)
+    $g_hSchoolActiveRoomBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolActiveRoomGraphics)
 
     If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
@@ -2664,22 +2668,15 @@ EndFunc
 Func Render_CreateGameViewTarget()
     Render_DisposeGameViewTarget()
 
-    $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = _GDIPlus_BitmapCreateFromScan0($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = Render_CreateOffscreenBitmap($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $hGraphics)
+    $g_tEngine[$ENGINE_GAME_VIEW_GFX] = $hGraphics
     If $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = 0 Then
         Return
     EndIf
 
-    $g_tEngine[$ENGINE_GAME_VIEW_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_GAME_VIEW_BITMAP])
-    If $g_tEngine[$ENGINE_GAME_VIEW_GFX] = 0 Then
-        _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_GAME_VIEW_BITMAP])
-        $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] = 0
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_GAME_VIEW_GFX], 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_GAME_VIEW_GFX], 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_GAME_VIEW_GFX], 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_GAME_VIEW_GFX], $TEXT_RENDER_HINT)
+    ; Pas de Clear ici : la vue de jeu est repeinte en entier a chaque frame.
+    Render_ConfigurePixelArtGraphics($hGraphics, False)
 EndFunc
 
 Func Render_DisposeGameViewTarget()
@@ -2701,66 +2698,37 @@ Func Render_CreateHudCache()
         Return
     EndIf
 
-    $g_hHudBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iHudHeight, $GDIP_PXF32PARGB)
+    $g_hHudBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iHudHeight, $g_hHudGraphics)
     If $g_hHudBitmap = 0 Then
         Return
     EndIf
 
-    $g_hHudGraphics = _GDIPlus_ImageGetGraphicsContext($g_hHudBitmap)
-    If $g_hHudGraphics = 0 Then
-        _GDIPlus_BitmapDispose($g_hHudBitmap)
-        $g_hHudBitmap = 0
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($g_hHudGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hHudGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hHudGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hHudGraphics, $TEXT_RENDER_HINT)
+    ; Pas de Clear : le cache est efface a chaque reconstruction de cle.
+    Render_ConfigurePixelArtGraphics($g_hHudGraphics, False)
     $g_sHudCacheKey = ""
 EndFunc
 
 Func Render_CreateDetailOverlayCache()
     Render_DisposeDetailOverlayCache()
 
-    $g_hDetailOverlayBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
+    $g_hDetailOverlayBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hDetailOverlayGraphics)
     If $g_hDetailOverlayBitmap = 0 Then
         Return
     EndIf
 
-    $g_hDetailOverlayGraphics = _GDIPlus_ImageGetGraphicsContext($g_hDetailOverlayBitmap)
-    If $g_hDetailOverlayGraphics = 0 Then
-        _GDIPlus_BitmapDispose($g_hDetailOverlayBitmap)
-        $g_hDetailOverlayBitmap = 0
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($g_hDetailOverlayGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hDetailOverlayGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hDetailOverlayGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hDetailOverlayGraphics, $TEXT_RENDER_HINT)
+    Render_ConfigurePixelArtGraphics($g_hDetailOverlayGraphics, False)
     $g_sDetailOverlayCacheKey = ""
 EndFunc
 
 Func Render_CreateHoverCardCache()
     Render_DisposeHoverCardCache()
 
-    $g_hHoverCardBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $GDIP_PXF32PARGB)
+    $g_hHoverCardBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hHoverCardGraphics)
     If $g_hHoverCardBitmap = 0 Then
         Return
     EndIf
 
-    $g_hHoverCardGraphics = _GDIPlus_ImageGetGraphicsContext($g_hHoverCardBitmap)
-    If $g_hHoverCardGraphics = 0 Then
-        _GDIPlus_BitmapDispose($g_hHoverCardBitmap)
-        $g_hHoverCardBitmap = 0
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($g_hHoverCardGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hHoverCardGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hHoverCardGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hHoverCardGraphics, $TEXT_RENDER_HINT)
+    Render_ConfigurePixelArtGraphics($g_hHoverCardGraphics, False)
     $g_sHoverCardCacheKey = ""
 EndFunc
 
@@ -3426,22 +3394,12 @@ Func Render_EnsureRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iS
         Return
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGraphics)
     If $hBitmap = 0 Then
         Return
     EndIf
-
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hGraphics)
 
     Local $sBaseMain = "00:00"
     Local $sBaseSeconds = "00"
@@ -3525,17 +3483,13 @@ Func Render_EnsureOffClassTipCache($sText)
         Return
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iPanelWidth, $iPanelHeight, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iPanelWidth, $iPanelHeight, $hGraphics)
     If $hBitmap = 0 Then
         Return
     EndIf
 
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return
-    EndIf
-
+    ; Sous-ensemble de modes (hint de texte seul) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
 
@@ -3584,7 +3538,8 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcW, $iSrcH)
+    ; ARGB explicite (issue #979) : buffer de LockBits, pas cible de contexte.
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcW, $iSrcH, $GDIP_PXF32ARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -3654,17 +3609,13 @@ Func Render_CreateHudScaledAssetBitmap($iAsset)
     EndIf
 
     Local $iScaledSize = Render_GetAssetHeight($iAsset)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iScaledSize, $iScaledSize, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iScaledSize, $iScaledSize, $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
 
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
+    ; Pas de hint de texte ici (aucun texte dessine) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
@@ -3683,17 +3634,13 @@ Func Render_CreateHudFittedAssetBitmap($iAsset, $iWidth, $iHeight)
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
 
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
+    ; Pas de hint de texte ici (aucun texte dessine) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
@@ -4031,7 +3978,8 @@ Func Render_CreateGlowBitmapFromSource($hSourceBitmap, ByRef $aKernelOffsets, $i
 
     Local $iGlowWidth = $iSourceWidth + ($iPadding * 2)
     Local $iGlowHeight = $iSourceHeight + ($iPadding * 2)
-    Local $hGlowBitmap = _GDIPlus_BitmapCreateFromScan0($iGlowWidth, $iGlowHeight)
+    ; ARGB explicite (issue #979) : buffer de LockBits, pas cible de contexte.
+    Local $hGlowBitmap = _GDIPlus_BitmapCreateFromScan0($iGlowWidth, $iGlowHeight, $GDIP_PXF32ARGB)
     If $hGlowBitmap = 0 Then
         Return 0
     EndIf
@@ -4110,7 +4058,8 @@ Func Render_CreateHudGrayscaleBitmap($iAsset)
 
     Local $iWidth = _GDIPlus_ImageGetWidth($hSourceBitmap)
     Local $iHeight = _GDIPlus_ImageGetHeight($hSourceBitmap)
-    Local $hGrayBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    ; ARGB explicite (issue #979) : buffer de LockBits, pas cible de contexte.
+    Local $hGrayBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32ARGB)
     If $hGrayBitmap = 0 Then
         _GDIPlus_BitmapDispose($hSourceBitmap)
         Return 0
@@ -4471,15 +4420,12 @@ Func Render_GetFadedGlowBitmap($hGlowBitmap, $iLevel)
     If $iWidth < 1 Or $iHeight < 1 Then
         Return 0
     EndIf
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    Local $hGfx = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGfx)
     If $hBitmap = 0 Then
         Return 0
     EndIf
-    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGfx = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
+    ; Aucun mode pose ici (simple recopie fondue) : allocation seule mutualisee.
     _GDIPlus_GraphicsClear($hGfx, 0x00000000)
     Local $hAttributes = Render_CreateFadeImageAttributes($iLevel / $GLOW_FADE_LEVELS)
     If $hAttributes <> 0 Then
@@ -4616,7 +4562,7 @@ Func Debug_IsPointInDetailHitRect($iType, $iMouseX, $iMouseY)
         Return False
     EndIf
 
-    Return ($iMouseX >= $iX And $iMouseX < ($iX + $iWidth) And $iMouseY >= $iY And $iMouseY < ($iY + $iHeight))
+    Return HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iWidth, $iHeight)
 EndFunc
 
 Func Debug_GetDetailStateHitAt($iMouseX, $iMouseY)
@@ -4628,7 +4574,7 @@ Func Debug_GetDetailStateHitAt($iMouseX, $iMouseY)
         If $iWidth <= 0 Or $iHeight <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iX And $iMouseX < ($iX + $iWidth) And $iMouseY >= $iY And $iMouseY < ($iY + $iHeight) Then
+        If HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iWidth, $iHeight) Then
             Return Int($g_aDetailDebugStateHitRects[$i][0])
         EndIf
     Next
@@ -5973,7 +5919,7 @@ Func Render_DrawScenePathDebug($hGraphics)
         If IsArray($aLabelMeasure) Then
             Local $iLabelX = $iScreenX - Int($aLabelMeasure[0] / 2)
             Local $iLabelY = $iScreenY - $iDrawRadius - $aLabelMeasure[1] - Render_ScaledOffset(2)
-            Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sNodeId, $iLabelX, $iLabelY, 1, 0xFFFFFFFF, 0xFF000000)
+            Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sNodeId, $iLabelX, $iLabelY, 1, $COLOR_WHITE, $COLOR_BLACK)
         EndIf
     Next
 EndFunc
@@ -6042,7 +5988,7 @@ Func Render_DrawSceneZoneDebug($hGraphics)
     If $g_sSceneZoneDebugSelectedAssetName <> "" Then
         $sDebugLabel = $g_sSceneZoneDebugSelectedAssetName
     EndIf
-    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sDebugLabel, $iCursorScreenX + Render_ScaledOffset(0), $iCursorScreenY + Render_ScaledOffset(10), 1, 0xFFFFFFFF, 0xFF000000)
+    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sDebugLabel, $iCursorScreenX + Render_ScaledOffset(0), $iCursorScreenY + Render_ScaledOffset(10), 1, $COLOR_WHITE, $COLOR_BLACK)
 EndFunc
 
 Func Render_DrawScene()

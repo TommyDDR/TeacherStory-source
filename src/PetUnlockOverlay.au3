@@ -104,7 +104,7 @@ Func PetUnlockOverlay_EnsurePanelCache($hMeasureGfx, $iPanelW, $iViewW)
     If $aBlocks[0] >= 2 Then $sMiddle = $aBlocks[2]
     If $aBlocks[0] >= 3 Then $sBottom = $aBlocks[3]
 
-    Local $iTopColor = 0xFFFFFFFF, $iNameColor = 0xFFFFFFFF, $iDescColor = 0xFFFFFFFF
+    Local $iTopColor = $COLOR_WHITE, $iNameColor = $COLOR_WHITE, $iDescColor = $COLOR_WHITE
     $sTop = PetUnlockOverlay_ExtractColor($sTop, $iTopColor)
     $sMiddle = PetUnlockOverlay_ExtractColor($sMiddle, $iNameColor)
     $sBottom = PetUnlockOverlay_ExtractColor($sBottom, $iDescColor)
@@ -150,13 +150,10 @@ Func PetUnlockOverlay_EnsurePanelCache($hMeasureGfx, $iPanelW, $iViewW)
     Local $iPanelH = (2 * $PET_UNLOCK_PANEL_PAD) + $iTopH + $iMiddleH + $iBottomH + _
             (($iBlockCount - 1) * $PET_UNLOCK_BLOCK_GAP)
 
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iPanelW, $iPanelH, $GDIP_PXF32PARGB)
+    Local $hG = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iPanelW, $iPanelH, $hG)
     If $hBmp = 0 Then Return
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hBmp)
-        Return
-    EndIf
+    ; Sous-ensemble de modes (pas d'InterpolationMode) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)

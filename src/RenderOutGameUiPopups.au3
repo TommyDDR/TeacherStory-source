@@ -109,7 +109,7 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     ; ailleurs le contenu est cale a gauche.
     Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
             "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue, _
-            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 220, True)
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, True)
     PopupAnim_EndLayer($hGraphics, "xp", False)
 EndFunc
 
@@ -181,8 +181,8 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
 
     Local $iContentX = $iPopupX + $iPadding
     Local $iContentY = $iPopupY + $iPadding
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderLabel & " : ", $iContentX, $iContentY, 10, 0xFFFFFFFF, True, 110, $iHeaderH)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderValue, $iContentX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderLabel & " : ", 10, True), $iContentY, 10, 0xFFFFFFFF, False, $iPopupWidth - ($iPadding * 2) - 110, $iHeaderH)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderLabel & " : ", $iContentX, $iContentY, 10, $COLOR_WHITE, True, 110, $iHeaderH)
+    RenderOutGameUi_DrawText($hGraphics, $sHeaderValue, $iContentX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderLabel & " : ", 10, True), $iContentY, 10, $COLOR_WHITE, False, $iPopupWidth - ($iPadding * 2) - 110, $iHeaderH)
 
     $iContentY += $iHeaderH
     If $iIconAsset >= 0 Then
@@ -677,7 +677,7 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
     Return $aOut
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = 0xFFFFFFFF, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = $COLOR_WHITE, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees.
@@ -814,9 +814,12 @@ EndFunc
 
 Func Render_LayoutWrappedText($hGraphics, $sText, $iX, $iY, $iW, $iSize, $iColor, $iAlign, $bDraw)
     If $g_hBigFontFamily = 0 Or $sText = "" Or $iW < 1 Then Return 0
-    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    ; Police et StringFormat en cache (issue #979) : ils etaient crees puis
+    ; detruits a chaque appel, alors que la mesure mot a mot ci-dessous en fait
+    ; des dizaines par texte. Taille BRUTE, pas Render_GetBigFont.
+    Local $hFont = Render_GetBigFontRaw($iSize)
     If $hFont = 0 Then Return 0
-    Local $hFmt = _GDIPlus_StringFormatCreate()
+    Local $hFmt = Render_GetSharedBigStringFormat()
 
     Local $iLineHeight = 0, $iIgnoredW = 0
     Render_MeasureBigTextWithFont($hGraphics, $hFont, $hFmt, "Ag", $iIgnoredW, $iLineHeight)
@@ -909,9 +912,7 @@ Func Render_LayoutWrappedText($hGraphics, $sText, $iX, $iY, $iW, $iSize, $iColor
         _GDIPlus_BrushDispose($hBrush)
     EndIf
 
-    _GDIPlus_StringFormatDispose($hFmt)
-    _GDIPlus_FontDispose($hFont)
-
+    ; Police et StringFormat appartiennent au cache : rien a disposer ici.
     If $iItemCount = 0 Then Return 0
     Return ($iLineIndex + 1) * $iLineHeight
 EndFunc
@@ -921,33 +922,25 @@ Func Render_MeasureBigText($hGraphics, $sText, $iSize, ByRef $iW, ByRef $iH)
     $iW = 0
     $iH = 0
     If $g_hBigFontFamily = 0 Or $sText = "" Then Return
-    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    ; Taille BRUTE : Render_GetBigFont normaliserait en 6 * 2^(n-1) (issue #979).
+    Local $hFont = Render_GetBigFontRaw($iSize)
     If $hFont = 0 Then Return
-    Local $hFmt = _GDIPlus_StringFormatCreate()
-    Render_MeasureBigTextWithFont($hGraphics, $hFont, $hFmt, $sText, $iW, $iH)
-    _GDIPlus_StringFormatDispose($hFmt)
-    _GDIPlus_FontDispose($hFont)
+    Render_MeasureBigTextWithFont($hGraphics, $hFont, Render_GetSharedBigStringFormat(), $sText, $iW, $iH)
 EndFunc
 
 Func Render_MeasureBigTextWithFont($hGraphics, $hFont, $hFmt, $sText, ByRef $iW, ByRef $iH)
-    $iW = 0
-    $iH = 0
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 4000, 4000)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $hFmt)
-    If Not IsArray($aInfo) Then Return
-    $iW = Int(DllStructGetData($aInfo[0], "Width") + 0.5)
-    $iH = Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+    Local $fW = 0, $fH = 0
+    Render_MeasureStringWH($hGraphics, $sText, $hFont, $hFmt, 4000, 4000, $fW, $fH)
+    $iW = Int($fW + 0.5)
+    $iH = Int($fH + 0.5)
 EndFunc
 
 Func Render_DrawBigText($hGraphics, $sText, $iX, $iY, $iSize, $iColor)
     If $g_hBigFontFamily = 0 Or $sText = "" Then Return
-    Local $hFont = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+    Local $hFont = Render_GetBigFontRaw($iSize)
     If $hFont = 0 Then Return
-    Local $hFmt = _GDIPlus_StringFormatCreate()
     Local $hBrush = Render_CreateSolidBrush($iColor)
     Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, 4000, 4000)
-    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $hFmt, $hBrush)
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, Render_GetSharedBigStringFormat(), $hBrush)
     _GDIPlus_BrushDispose($hBrush)
-    _GDIPlus_StringFormatDispose($hFmt)
-    _GDIPlus_FontDispose($hFont)
 EndFunc

@@ -124,17 +124,13 @@ Func AssistantComposit_Build($iRoster)
     EndIf
     $g_iAssistantCompositBmpRoster = -1
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($ASSIST_COMPOSIT_W, $ASSIST_COMPOSIT_H, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($ASSIST_COMPOSIT_W, $ASSIST_COMPOSIT_H, $hGraphics)
     If $hBitmap = 0 Then
         Return
     EndIf
 
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return
-    EndIf
-
+    ; Pas de hint de texte ici (aucun texte) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5) ; NearestNeighbor (pixel art)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
@@ -144,7 +140,7 @@ Func AssistantComposit_Build($iRoster)
     AssistantComposit_GetColors($iRoster, $iColor1, $iColor2)
 
     ; Fond blanc plein, puis les deux bandes de couleur (opaques).
-    Local $hBrushWhite = _GDIPlus_BrushCreateSolid(0xFFFFFFFF)
+    Local $hBrushWhite = _GDIPlus_BrushCreateSolid($COLOR_WHITE)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $ASSIST_COMPOSIT_W, $ASSIST_COMPOSIT_H, $hBrushWhite)
     _GDIPlus_BrushDispose($hBrushWhite)
 

@@ -60,6 +60,30 @@ Func Test_HitTest()
     ; Coordonnees negatives (ecran vers la gauche apres transformee camera).
     _ok(HitTest_PointInRect(-5, -5, -10, -10, 10, 10), "PointInRect : coordonnees negatives")
 
+    ; --- Geometrie : point dans un rectangle (x, y, w, h) -------------------
+    ; Convention OPPOSEE a PointInRect : gauche/haut inclusifs, droite/bas
+    ; EXCLUSIFS. Deux rectangles jointifs ne se recouvrent donc jamais d'un pixel
+    ; (c'est ce qui evite un survol capte par deux lignes de liste a la fois).
+    _ok(HitTest_PointInRectWH(50, 50, 10, 10, 90, 90), "PointInRectWH : point interieur")
+    _ok(HitTest_PointInRectWH(10, 10, 10, 10, 90, 90), "PointInRectWH : coin haut-gauche inclus")
+    _ok(HitTest_PointInRectWH(99, 99, 10, 10, 90, 90), "PointInRectWH : dernier pixel interieur inclus")
+    _ok(Not HitTest_PointInRectWH(100, 50, 10, 10, 90, 90), "PointInRectWH : bord droit exclu")
+    _ok(Not HitTest_PointInRectWH(50, 100, 10, 10, 90, 90), "PointInRectWH : bord bas exclu")
+    _ok(Not HitTest_PointInRectWH(9, 50, 10, 10, 90, 90), "PointInRectWH : 1 px a gauche exclu")
+    _ok(Not HitTest_PointInRectWH(50, 9, 10, 10, 90, 90), "PointInRectWH : 1 px au-dessus exclu")
+    ; Rectangle replie (liste vide, panneau ferme) : ne contient rien, meme son coin.
+    _ok(Not HitTest_PointInRectWH(10, 10, 10, 10, 0, 90), "PointInRectWH : largeur nulle ne contient rien")
+    _ok(Not HitTest_PointInRectWH(10, 10, 10, 10, 90, 0), "PointInRectWH : hauteur nulle ne contient rien")
+    _ok(Not HitTest_PointInRectWH(10, 10, 10, 10, -5, -5), "PointInRectWH : dimensions negatives ne contiennent rien")
+    ; Rectangle de 1 px : seul son coin est dedans.
+    _ok(HitTest_PointInRectWH(10, 10, 10, 10, 1, 1), "PointInRectWH : rect 1x1 contient son coin")
+    _ok(Not HitTest_PointInRectWH(11, 10, 10, 10, 1, 1), "PointInRectWH : rect 1x1 s'arrete au pixel suivant")
+    ; Coordonnees negatives (ecran vers la gauche apres transformee camera).
+    _ok(HitTest_PointInRectWH(-5, -5, -10, -10, 20, 20), "PointInRectWH : coordonnees negatives")
+    ; Deux rectangles jointifs : le pixel de jonction n'appartient qu'au second.
+    _ok(Not HitTest_PointInRectWH(20, 5, 0, 0, 20, 10), "PointInRectWH : rects jointifs, la jonction sort du premier")
+    _ok(HitTest_PointInRectWH(20, 5, 20, 0, 20, 10), "PointInRectWH : rects jointifs, la jonction entre dans le second")
+
     ; --- Geometrie : chevauchement de rectangles ----------------------------
     _ok(HitTest_RectsOverlap(0, 0, 10, 10, 5, 5, 15, 15), "RectsOverlap : coins qui se recouvrent")
     _ok(HitTest_RectsOverlap(0, 0, 10, 10, 2, 2, 8, 8), "RectsOverlap : rect inclus")

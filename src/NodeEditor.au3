@@ -600,7 +600,7 @@ Func NodeEditor_HandleListClick($iSceneType)
     Local $iListY = $EDITOR_PANEL_PAD
     Local $iListW = $EDITOR_PANEL_LEFT_W
     Local $iListBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $EDITOR_PANEL_BOTTOM_H - $EDITOR_PANEL_PAD
-    If $iMx < $iListX Or $iMx >= $iListX + $iListW Or $iMy < $iListY Or $iMy >= $iListBottom Then Return
+    If Not HitTest_PointInRectWH($iMx, $iMy, $iListX, $iListY, $iListW, $iListBottom - $iListY) Then Return
 
     Local $iLine = Int(($iMy - $iListY - 12) / $EDITOR_LIST_LINE_H)
     If $iLine < 0 Then Return

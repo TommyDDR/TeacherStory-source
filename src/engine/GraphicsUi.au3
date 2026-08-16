@@ -118,13 +118,12 @@ Func Render_MeasureTextWidth($hGraphics, $sText, $iSize)
         Return 0
     EndIf
 
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return 0
     EndIf
 
-    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+    Return Int($fW + 0.5)
 EndFunc
 
 Func Render_MeasureBigTextWidth($hGraphics, $sText, $iSize)
@@ -137,13 +136,12 @@ Func Render_MeasureBigTextWidth($hGraphics, $sText, $iSize)
         Return 0
     EndIf
 
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return 0
     EndIf
 
-    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+    Return Int($fW + 0.5)
 EndFunc
 
 Func Render_DrawTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth = 320, $iLayoutHeight = 40)

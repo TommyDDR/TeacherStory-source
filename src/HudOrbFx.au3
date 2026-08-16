@@ -167,22 +167,13 @@ Func HudOrbFx_EnsureOverlayCache()
 
     Local $iSize = Render_HudScaled($HUD_ORB_DESIGN_SIZE)
     If $g_hHudOrbOverlayBitmap = 0 Then
-        $g_hHudOrbOverlayBitmap = _GDIPlus_BitmapCreateFromScan0($iSize, $iSize, $GDIP_PXF32PARGB)
+        $g_hHudOrbOverlayBitmap = Render_CreateOffscreenBitmap($iSize, $iSize, $g_hHudOrbOverlayGraphics)
         If $g_hHudOrbOverlayBitmap = 0 Then
-            Return False
-        EndIf
-        $g_hHudOrbOverlayGraphics = _GDIPlus_ImageGetGraphicsContext($g_hHudOrbOverlayBitmap)
-        If $g_hHudOrbOverlayGraphics = 0 Then
-            _GDIPlus_BitmapDispose($g_hHudOrbOverlayBitmap)
-            $g_hHudOrbOverlayBitmap = 0
             Return False
         EndIf
         ; Memes modes que le cache du HUD (cf. Render_CreateHudCache) : plus
         ; proche voisin et pas d'antialiasing, c'est du pixel art agrandi.
-        _GDIPlus_GraphicsSetInterpolationMode($g_hHudOrbOverlayGraphics, 5)
-        _GDIPlus_GraphicsSetPixelOffsetMode($g_hHudOrbOverlayGraphics, 2)
-        _GDIPlus_GraphicsSetSmoothingMode($g_hHudOrbOverlayGraphics, 0)
-        _GDIPlus_GraphicsSetTextRenderingHint($g_hHudOrbOverlayGraphics, $TEXT_RENDER_HINT)
+        Render_ConfigurePixelArtGraphics($g_hHudOrbOverlayGraphics, False)
         ; Registre de disposers du jeu (issue #489) : aucune ligne a ajouter dans
         ; Game_Shutdown.
         Render_RegisterDisposer("HudOrbFx_DisposeOverlayCache")

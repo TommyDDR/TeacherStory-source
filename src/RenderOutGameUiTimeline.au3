@@ -151,7 +151,7 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
 
     _GDIPlus_GraphicsSetClipRect($hGraphics, $iInnerX, $iY - 8, $iInnerW, $OUT_UI_TIMELINE_H + 16)
 
-    RenderOutGameUi_FillRect($hGraphics, $iInnerX, $iY, $iInnerW, $OUT_UI_TIMELINE_H, 0xFFFFFFFF)
+    RenderOutGameUi_FillRect($hGraphics, $iInnerX, $iY, $iInnerW, $OUT_UI_TIMELINE_H, $COLOR_WHITE)
 
     Local $iAbsX = 0
     For $i = 0 To $iTotalCells - 1
@@ -176,7 +176,7 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
                 Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSickLabel, 8, False)
                 Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
-                RenderOutGameUi_DrawText($hGraphics, $sSickLabel, $iTextX, $iTextY, 8, 0xFFFFFFFF, False, $iCellW, 16)
+                RenderOutGameUi_DrawText($hGraphics, $sSickLabel, $iTextX, $iTextY, 8, $COLOR_WHITE, False, $iCellW, 16)
             ElseIf Not ($bCourse And Mission_IsDefeatedCourseCell($i)) And Not (Not $bCourse And Mission_IsSickLeaveTriggerCell($i)) Then
                 Local $iTextSize = ($bCourse ? 9 : 8)
                 Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)

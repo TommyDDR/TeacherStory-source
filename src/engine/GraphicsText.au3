@@ -66,6 +66,100 @@ Func Render_GetDigitalFont($iSize)
     Return $g_aDigitalFonts[$iSize]
 EndFunc
 
+; --- Polices a taille BRUTE (issue #979) ------------------------------------
+; ATTENTION : ces trois getters n'appliquent PAS Render_NormalizeFontSize. Ils
+; existent pour les appelants qui creaient leur police a la taille brute a
+; chaque appel (texte "big" enroule, bandeau de l'UI hors-jeu...) : passer par
+; Render_GetBigFont a leur place multiplierait la taille rendue par 6 au moins.
+; Les handles appartiennent au cache : NE PAS les disposer chez l'appelant.
+
+; Police big.ttf a la taille GDI+ brute (style normal).
+Func Render_GetBigFontRaw($iSize)
+    $iSize = Int($iSize)
+    If $g_hBigFontFamily = 0 Or $iSize < 1 Then
+        Return 0
+    EndIf
+    If $iSize >= UBound($g_aBigFontsRaw) Then
+        ReDim $g_aBigFontsRaw[$iSize + 1]
+    EndIf
+    If $g_aBigFontsRaw[$iSize] = 0 Then
+        $g_aBigFontsRaw[$iSize] = _GDIPlus_FontCreate($g_hBigFontFamily, $iSize, 0)
+        Render_RegisterDisposer("Render_DisposeRawFontCaches")
+    EndIf
+    Return $g_aBigFontsRaw[$iSize]
+EndFunc
+
+; Police de l'UI a la taille GDI+ brute, en normal ($iStyle = 0) ou gras (1).
+Func Render_GetStyledFont($iSize, $iStyle)
+    $iSize = Int($iSize)
+    $iStyle = ($iStyle ? 1 : 0)
+    If $g_hFontFamily = 0 Or $iSize < 1 Then
+        Return 0
+    EndIf
+    If $iSize >= UBound($g_aStyledFonts, 1) Then
+        ReDim $g_aStyledFonts[$iSize + 1][2]
+    EndIf
+    If $g_aStyledFonts[$iSize][$iStyle] = 0 Then
+        $g_aStyledFonts[$iSize][$iStyle] = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
+        Render_RegisterDisposer("Render_DisposeRawFontCaches")
+    EndIf
+    Return $g_aStyledFonts[$iSize][$iStyle]
+EndFunc
+
+; StringFormat par defaut partage par les textes "big" (ils en creaient un par
+; appel). Distinct de $g_hStringFormat, qui porte les reglages du texte de jeu.
+Func Render_GetSharedBigStringFormat()
+    If $g_hSharedBigStringFormat = 0 Then
+        $g_hSharedBigStringFormat = _GDIPlus_StringFormatCreate()
+        Render_RegisterDisposer("Render_DisposeRawFontCaches")
+    EndIf
+    Return $g_hSharedBigStringFormat
+EndFunc
+
+Func Render_DisposeRawFontCaches()
+    For $i = 0 To UBound($g_aBigFontsRaw) - 1
+        If $g_aBigFontsRaw[$i] <> 0 Then
+            _GDIPlus_FontDispose($g_aBigFontsRaw[$i])
+            $g_aBigFontsRaw[$i] = 0
+        EndIf
+    Next
+    For $i = 0 To UBound($g_aStyledFonts, 1) - 1
+        For $j = 0 To 1
+            If $g_aStyledFonts[$i][$j] <> 0 Then
+                _GDIPlus_FontDispose($g_aStyledFonts[$i][$j])
+                $g_aStyledFonts[$i][$j] = 0
+            EndIf
+        Next
+    Next
+    If $g_hSharedBigStringFormat <> 0 Then
+        _GDIPlus_StringFormatDispose($g_hSharedBigStringFormat)
+        $g_hSharedBigStringFormat = 0
+    EndIf
+EndFunc
+
+; --- Mesure de chaine : primitive unique (issue #979) -----------------------
+; Renvoie True et remonte la largeur / hauteur BRUTES (flottants GDI+) via ByRef.
+; Ni police ni StringFormat ne sont crees ici : les six mesureurs du jeu
+; different par la famille, la normalisation de taille, le rectangle de layout
+; et le StringFormat, donc chacun reste maitre des siens et applique SON propre
+; arrondi (Render_MeasureDigitalTextWidth tronque, tous les autres arrondissent
+; a l'entier le plus proche) — d'ou des flottants en sortie et pas des entiers.
+Func Render_MeasureStringWH($hGraphics, $sText, $hFont, $hFmt, $iLayoutW, $iLayoutH, ByRef $fW, ByRef $fH)
+    $fW = 0
+    $fH = 0
+    If $hGraphics = 0 Or $hFont = 0 Or $hFmt = 0 Then
+        Return False
+    EndIf
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iLayoutW, $iLayoutH)
+    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $hFmt)
+    If @error Or Not IsArray($aInfo) Then
+        Return False
+    EndIf
+    $fW = DllStructGetData($aInfo[0], "Width")
+    $fH = DllStructGetData($aInfo[0], "Height")
+    Return True
+EndFunc
+
 Func Render_CreatePrivateFontFamily($sRelativeFontPath, ByRef $hFontCollection, ByRef $sFontInternalName, $sFallbackFamilyName = "")
     If $hFontCollection <> 0 Then
         _GDIPlus_FontPrivateCollectionDispose($hFontCollection)
@@ -110,15 +204,14 @@ Func Render_MeasureSmallText($hGraphics, $sText, $iSize)
         Return SetError(2, 0, 0)
     EndIf
 
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return SetError(3, 0, 0)
     EndIf
 
     Local $aMeasure[2]
-    $aMeasure[0] = Int(DllStructGetData($aInfo[0], "Width") + 0.5) + ($SMALL_TEXT_PADDING_X * 2)
-    $aMeasure[1] = Int(DllStructGetData($aInfo[0], "Height") + 0.5) + ($SMALL_TEXT_PADDING_Y * 2)
+    $aMeasure[0] = Int($fW + 0.5) + ($SMALL_TEXT_PADDING_X * 2)
+    $aMeasure[1] = Int($fH + 0.5) + ($SMALL_TEXT_PADDING_Y * 2)
     Return $aMeasure
 EndFunc
 
@@ -169,22 +262,12 @@ Func Render_CreateSmallOutlinedTextBitmap($hMeasureGraphics, $sText, $iSize, $iC
 
     Local $iW = $iTextWidth + ($iOutlineOffset * 2)
     Local $iH = $iTextHeight + ($iOutlineOffset * 2)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    Local $hBitmapGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iW, $iH, $hBitmapGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
-
-    Local $hBitmapGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hBitmapGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hBitmapGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hBitmapGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hBitmapGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hBitmapGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hBitmapGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hBitmapGraphics)
 
     Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, 0, $iOutlineOffset, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
     Render_DrawSmallTextOnGraphics($hBitmapGraphics, $sText, $iOutlineOffset * 2, $iOutlineOffset, $iSize, $iOutlineColor, $iTextWidth, $iTextHeight)
@@ -312,11 +395,11 @@ Func Render_MeasureDigitalTextWidth($hGraphics, $sText, $iSize)
         Return 0
     EndIf
 
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return 0
     EndIf
 
-    Return Int(DllStructGetData($aInfo[0], "Width"))
+    ; Troncature (et non arrondi) : specifique a la police digitale, conservee telle quelle.
+    Return Int($fW)
 EndFunc

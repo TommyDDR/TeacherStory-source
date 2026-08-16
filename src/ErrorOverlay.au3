@@ -71,7 +71,7 @@ Func ErrorOverlay_Render($hGfx)
     _GDIPlus_BrushDispose($hPanel)
 
     Render_DrawWrappedText($hGfx, $sMsg, $iPanelX + $ERROR_OVERLAY_PANEL_PAD, _
-            $iPanelY + $ERROR_OVERLAY_PANEL_PAD, $iInnerW, $ERROR_OVERLAY_TEXT_SIZE, 0xFFFFFFFF, _
+            $iPanelY + $ERROR_OVERLAY_PANEL_PAD, $iInnerW, $ERROR_OVERLAY_TEXT_SIZE, $COLOR_WHITE, _
             $TEXT_ALIGN_LEFT)
 EndFunc
 

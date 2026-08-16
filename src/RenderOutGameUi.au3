@@ -418,22 +418,16 @@ Func RenderOutGameUi_EnsureCache($iCacheIndex)
 
     RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
 
-    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    ; Variable intermediaire : Render_CreateOffscreenBitmap prend le contexte en
+    ; ByRef, ce qu'une case de tableau 2D ne peut pas fournir directement.
+    Local $hCacheGfx = 0
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hCacheGfx)
+    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] = $hCacheGfx
     If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = 0 Then
         Return False
     EndIf
 
-    $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] = _GDIPlus_ImageGetGraphicsContext($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP])
-    If $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS] = 0 Then
-        _GDIPlus_BitmapDispose($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP])
-        $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP] = 0
-        Return False
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_GRAPHICS], $TEXT_RENDER_HINT)
+    Render_ConfigurePixelArtGraphics($hCacheGfx, False)
     $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_KEY] = ""
     $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_WIDTH] = $iWidth
     $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_HEIGHT] = $iHeight
@@ -918,8 +912,7 @@ Func RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
         Return 0
     EndIf
 
-    Return ($iMouseX >= $g_iOutUiSeasonBreakX And $iMouseX <= ($g_iOutUiSeasonBreakX + $g_iOutUiSeasonBreakW) And _
-            $iMouseY >= $g_iOutUiSeasonBreakY And $iMouseY <= ($g_iOutUiSeasonBreakY + $g_iOutUiSeasonBreakH))
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $g_iOutUiSeasonBreakX, $g_iOutUiSeasonBreakY, $g_iOutUiSeasonBreakX + $g_iOutUiSeasonBreakW, $g_iOutUiSeasonBreakY + $g_iOutUiSeasonBreakH)
 EndFunc
 
 ; Popup au survol du bouton, dessinee via cache bitmap (issue #698).
@@ -944,7 +937,7 @@ Func RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY)
         If $iW <= 0 Or $iH <= 0 Then ContinueLoop
         Local $iX = $g_aOutUiBonusHitRects[$i][0]
         Local $iY = $g_aOutUiBonusHitRects[$i][1]
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             Return $i
         EndIf
     Next
@@ -983,23 +976,13 @@ Func RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, $sPopupId, $sKey, $iAnch
         RenderOutGameUi_DisposePopupCaches()
         $g_iOutUiPopupCacheW = $iLogicalW
         $g_iOutUiPopupCacheH = $iLogicalH
-        $hBmp = _GDIPlus_BitmapCreateFromScan0($iLogicalW, $iLogicalH, $GDIP_PXF32PARGB)
+        $hBmp = Render_CreateOffscreenBitmap($iLogicalW, $iLogicalH, $hGfx)
         If $hBmp = 0 Then
             ; Secours (allocation echouee) : dessin direct, sans cache ni animation.
             Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent)
             Return
         EndIf
-        $hGfx = _GDIPlus_ImageGetGraphicsContext($hBmp)
-        If $hGfx = 0 Then
-            _GDIPlus_BitmapDispose($hBmp)
-            $hBmp = 0
-            Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent)
-            Return
-        EndIf
-        _GDIPlus_GraphicsSetInterpolationMode($hGfx, 5)
-        _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
-        _GDIPlus_GraphicsSetSmoothingMode($hGfx, 0)
-        _GDIPlus_GraphicsSetTextRenderingHint($hGfx, $TEXT_RENDER_HINT)
+        Render_ConfigurePixelArtGraphics($hGfx, False)
         $sCacheKey = ""
         Render_RegisterDisposer("RenderOutGameUi_DisposePopupCaches")
     EndIf
@@ -1313,7 +1296,7 @@ Func RenderOutGameUi_DrawFrame($hGraphics)
     If $g_aAssets[$ASSET_WWW_FRAME_2] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_FRAME_2, $OUT_UI_FRAME_X, $iFrameY, 1)
     Else
-        RenderOutGameUi_FillRect($hGraphics, $OUT_UI_FRAME_X, $iFrameY, $OUT_UI_FRAME_W, $OUT_UI_FRAME_H, 0xFFFFD35B)
+        RenderOutGameUi_FillRect($hGraphics, $OUT_UI_FRAME_X, $iFrameY, $OUT_UI_FRAME_W, $OUT_UI_FRAME_H, $COLOR_BRAND_YELLOW)
     EndIf
 EndFunc
 
@@ -1389,7 +1372,7 @@ Func RenderOutGameUi_DrawVolumeButton($hGraphics, $sLabel, $iVolume, $iRightX, $
     ; Dessine chaque frame en overlay : le survol se lit directement a la souris.
     RenderOutGameUi_DrawButtonBg($hGraphics, $iX, $iY, $iBtnW, $iH, RenderOutGameUi_IsRectHoveredNow($iX, $iY, $iBtnW, $iH))
     RenderOutGameUi_DrawText($hGraphics, $sLabel, $iX + $iPadX, $iY + Int(($iH - 14) / 2), _
-            $iTextSize, 0xFFFFFFFF, False, $iTextW + 6, 14)
+            $iTextSize, $COLOR_WHITE, False, $iTextW + 6, 14)
 
     Local $iIconAsset = $ASSET_WWW_VOL_0 + Sound_GetVolumeIconIndex($iVolume)
     If $g_aAssets[$iIconAsset] <> 0 Then
@@ -1462,8 +1445,7 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    If $iMouseX >= $g_iOutUiSendStudentX And $iMouseX <= ($g_iOutUiSendStudentX + $g_iOutUiSendStudentW) And _
-            $iMouseY >= $g_iOutUiSendStudentY And $iMouseY <= ($g_iOutUiSendStudentY + $g_iOutUiSendStudentH) Then
+    If HitTest_PointInRect($iMouseX, $iMouseY, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentX + $g_iOutUiSendStudentW, $g_iOutUiSendStudentY + $g_iOutUiSendStudentH) Then
         Return True
     EndIf
 
@@ -1579,8 +1561,7 @@ Func RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY)
     If $g_iOutUiSendStudentW <= 0 Or $g_iOutUiSendStudentH <= 0 Then
         Return 0
     EndIf
-    Return ($iMouseX >= $g_iOutUiSendStudentX And $iMouseX <= ($g_iOutUiSendStudentX + $g_iOutUiSendStudentW) And _
-            $iMouseY >= $g_iOutUiSendStudentY And $iMouseY <= ($g_iOutUiSendStudentY + $g_iOutUiSendStudentH))
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentX + $g_iOutUiSendStudentW, $g_iOutUiSendStudentY + $g_iOutUiSendStudentH)
 EndFunc
 
 Func RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
@@ -1588,8 +1569,7 @@ Func RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
         Return 0
     EndIf
 
-    Return ($iMouseX >= $g_iOutUiXpRectX And $iMouseX <= ($g_iOutUiXpRectX + $g_iOutUiXpRectW) And _
-            $iMouseY >= $g_iOutUiXpRectY And $iMouseY <= ($g_iOutUiXpRectY + $g_iOutUiXpRectH))
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $g_iOutUiXpRectX, $g_iOutUiXpRectY, $g_iOutUiXpRectX + $g_iOutUiXpRectW, $g_iOutUiXpRectY + $g_iOutUiXpRectH)
 EndFunc
 
 Func RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
@@ -1597,8 +1577,7 @@ Func RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
         Return 0
     EndIf
 
-    Return ($iMouseX >= $g_iOutUiGradeRectX And $iMouseX <= ($g_iOutUiGradeRectX + $g_iOutUiGradeRectW) And _
-            $iMouseY >= $g_iOutUiGradeRectY And $iMouseY <= ($g_iOutUiGradeRectY + $g_iOutUiGradeRectH))
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $g_iOutUiGradeRectX, $g_iOutUiGradeRectY, $g_iOutUiGradeRectX + $g_iOutUiGradeRectW, $g_iOutUiGradeRectY + $g_iOutUiGradeRectH)
 EndFunc
 
 Func RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
@@ -1614,8 +1593,7 @@ Func RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
     Local $iRowPitch = 21
 
     For $iStudent = 0 To $iRows - 1
-        If $iMouseX >= $iRowX And $iMouseX <= $iRowRightX And _
-                $iMouseY >= $iRowY And $iMouseY <= ($iRowY + $iRowHeight) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iRowX, $iRowY, $iRowRightX, $iRowY + $iRowHeight) Then
             Return $iStudent
         EndIf
         $iRowY += $iRowPitch
@@ -1671,8 +1649,9 @@ Func RenderOutGameUi_DrawText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $bB
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return
     EndIf
-    Local $iStyle = ($bBold ? 1 : 0)
-    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
+    ; Police en cache (issue #979) : elle etait creee puis detruite a chaque appel.
+    ; Elle appartient au cache, donc pas de FontDispose ici.
+    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
     If $hFont = 0 Then
         Return
     EndIf
@@ -1680,7 +1659,6 @@ Func RenderOutGameUi_DrawText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $bB
     Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iLayoutW, $iLayoutH)
     _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat, $hBrush)
     _GDIPlus_BrushDispose($hBrush)
-    _GDIPlus_FontDispose($hFont)
 EndFunc
 
 Func RenderOutGameUi_DrawTextRight($hGraphics, $sText, $iRightX, $iY, $iSize, $iColor, $bBold = False, $iLayoutW = 80, $iLayoutH = 24)
@@ -1692,34 +1670,28 @@ Func RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold = False
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
-    Local $iStyle = ($bBold ? 1 : 0)
-    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
+    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
     If $hFont = 0 Then
         Return 0
     EndIf
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    _GDIPlus_FontDispose($hFont)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return 0
     EndIf
-    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+    Return Int($fW + 0.5)
 EndFunc
 
 Func RenderOutGameUi_MeasureTextHeight($hGraphics, $sText, $iSize, $bBold = False)
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
-    Local $iStyle = ($bBold ? 1 : 0)
-    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
+    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
     If $hFont = 0 Then
         Return 0
     EndIf
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    _GDIPlus_FontDispose($hFont)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return 0
     EndIf
-    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+    Return Int($fH + 0.5)
 EndFunc

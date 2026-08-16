@@ -313,22 +313,12 @@ EndFunc
 Func Student_CreateGlowSourceBitmap($iIndex)
     Local $iWidth = $STUDENT_COMPOSITE_WIDTH
     Local $iHeight = $STUDENT_COMPOSITE_HEIGHT
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
-
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hGraphics)
 
     If $g_aStudentCompositeLower[$iIndex] <> 0 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aStudentCompositeLower[$iIndex], 0, 0, _GDIPlus_ImageGetWidth($g_aStudentCompositeLower[$iIndex]), _
@@ -537,22 +527,12 @@ Func Student_ShouldShowSelectableGlow($iIndex)
 EndFunc
 
 Func Student_CreateCompositeLowerBitmap($iIndex)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
-
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hGraphics)
 
     Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
 
@@ -561,22 +541,12 @@ Func Student_CreateCompositeLowerBitmap($iIndex)
 EndFunc
 
 Func Student_CreateCompositeUpperBitmap($iIndex)
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
-
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hGraphics)
 
     Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
 
@@ -1133,22 +1103,12 @@ Func Student_EnsureBarsBitmap($iIndex)
     EndIf
     $iValuesWidth = $iTotal * $iStepWidth
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iTotalWidth, $iDrawSpriteHeight, $GDIP_PXF32PARGB)
+    Local $hBitmapGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iTotalWidth, $iDrawSpriteHeight, $hBitmapGraphics)
     If $hBitmap = 0 Then
         Return
     EndIf
-
-    Local $hBitmapGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hBitmapGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hBitmapGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hBitmapGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hBitmapGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hBitmapGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hBitmapGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hBitmapGraphics)
 
     ; Offset ecran (identique a $g_aStudentBarsOffsetX, cf. plus bas) servant a
     ; convertir la position d'un element dans la bitmap en offset depuis l'ancre

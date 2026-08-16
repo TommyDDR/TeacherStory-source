@@ -303,23 +303,15 @@ Func ChezSoi_BuildHomeBitmap()
     Scene_ApplyHomeLayout($g_tScene)
     Scene_SyncCameraWorldBounds()
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $GDIP_PXF32PARGB)
+    Local $hGfx = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $hGfx)
     If $hBitmap = 0 Then
         $g_tScene = $tSceneSave
         $g_tCamera = $tCameraSave
         Return
     EndIf
-    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGfx = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        $g_tScene = $tSceneSave
-        $g_tCamera = $tCameraSave
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetInterpolationMode($hGfx, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hGfx, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGfx, $TEXT_RENDER_HINT)
+    ; Pas de Clear : le rendu monde qui suit repeint toute la surface.
+    Render_ConfigurePixelArtGraphics($hGfx, False)
 
     ; Rediriger le rendu monde vers le bitmap (mêmes dimensions que la game-view).
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hGfx
@@ -539,20 +531,12 @@ Func ChezSoi_Render()
     ; Fond bois + décorations : fixes derrière la page défilante.
     RenderOutGameUi_DrawBackground($hDst)
 
-    Local $hPage = _GDIPlus_BitmapCreateFromScan0($iLogicalW, $iPageH, $GDIP_PXF32PARGB)
+    Local $hPageGfx = 0
+    Local $hPage = Render_CreateOffscreenBitmap($iLogicalW, $iPageH, $hPageGfx)
     If $hPage = 0 Then
         Return
     EndIf
-    Local $hPageGfx = _GDIPlus_ImageGetGraphicsContext($hPage)
-    If $hPageGfx = 0 Then
-        _GDIPlus_BitmapDispose($hPage)
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetInterpolationMode($hPageGfx, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hPageGfx, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hPageGfx, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hPageGfx, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hPageGfx, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hPageGfx)
 
     ; Papier étendu à la hauteur du contenu.
     RenderOutGameUi_TileAsset($hPageGfx, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $iContentBottom - $OUT_UI_PAPER_Y)
@@ -662,7 +646,7 @@ Func ChezSoi_UpdateSkillHover($iMouseX, $iMouseY)
         If $iSw <= 0 Or $iSh <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iSx, $iSy, $iSx + $iSw, $iSy + $iSh) Then
             $g_iChezSoiHoveredSkill = $i
             Return
         EndIf
@@ -744,7 +728,7 @@ EndFunc
 Func ChezSoi_RenderSkillPopupContent($hGfx, $iAnchorX, $iAnchorY, $sName, $sDesc)
     Local $sContent = "[0xFFC400]" & $sName & @LF & "[0xFFFFFF]" & $sDesc
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sContent, _
-            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 200)
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 200)
 EndFunc
 
 ; Met a jour l'objet de collection survole (US #783). Meme principe que le survol
@@ -763,7 +747,7 @@ Func ChezSoi_UpdateCollectionHover($iMouseX, $iMouseY)
         If $iSw <= 0 Or $iSh <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iSx, $iSy, $iSx + $iSw, $iSy + $iSh) Then
             $g_iChezSoiHoveredItem = $i
             Return
         EndIf
@@ -817,7 +801,7 @@ EndFunc
 ; cours (largeur de contenu et espacement des blocs), pour une popup identique.
 Func ChezSoi_RenderItemPopupContent($hGfx, $iAnchorX, $iAnchorY, $sText)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY, $sText, _
-            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 220, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, _
             False, $MISSION_END_CONFISCATED_TIP_BLOCK_GAP)
 EndFunc
 
@@ -829,20 +813,11 @@ Func ChezSoi_EnsurePopupCache($iW, $iH)
     EndIf
     ChezSoi_DisposePopupCache()
 
-    $g_hChezSoiPopupCache = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    $g_hChezSoiPopupCache = Render_CreateOffscreenBitmap($iW, $iH, $g_hChezSoiPopupCacheGfx)
     If $g_hChezSoiPopupCache = 0 Then
         Return
     EndIf
-    $g_hChezSoiPopupCacheGfx = _GDIPlus_ImageGetGraphicsContext($g_hChezSoiPopupCache)
-    If $g_hChezSoiPopupCacheGfx = 0 Then
-        _GDIPlus_BitmapDispose($g_hChezSoiPopupCache)
-        $g_hChezSoiPopupCache = 0
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetInterpolationMode($g_hChezSoiPopupCacheGfx, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hChezSoiPopupCacheGfx, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hChezSoiPopupCacheGfx, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hChezSoiPopupCacheGfx, $TEXT_RENDER_HINT)
+    Render_ConfigurePixelArtGraphics($g_hChezSoiPopupCacheGfx, False)
     $g_iChezSoiPopupCacheW = $iW
     $g_iChezSoiPopupCacheH = $iH
     $g_sChezSoiPopupCacheKey = ""
@@ -878,20 +853,11 @@ Func ChezSoi_EnsurePageCache($iW, $iH)
     EndIf
     ChezSoi_DisposePageCache()
 
-    $g_hChezSoiPageCache = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    $g_hChezSoiPageCache = Render_CreateOffscreenBitmap($iW, $iH, $g_hChezSoiPageCacheGfx)
     If $g_hChezSoiPageCache = 0 Then
         Return
     EndIf
-    $g_hChezSoiPageCacheGfx = _GDIPlus_ImageGetGraphicsContext($g_hChezSoiPageCache)
-    If $g_hChezSoiPageCacheGfx = 0 Then
-        _GDIPlus_BitmapDispose($g_hChezSoiPageCache)
-        $g_hChezSoiPageCache = 0
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetInterpolationMode($g_hChezSoiPageCacheGfx, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hChezSoiPageCacheGfx, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hChezSoiPageCacheGfx, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hChezSoiPageCacheGfx, $TEXT_RENDER_HINT)
+    Render_ConfigurePixelArtGraphics($g_hChezSoiPageCacheGfx, False)
     $g_iChezSoiCacheW = $iW
     $g_iChezSoiCacheH = $iH
     $g_sChezSoiCacheKey = ""
@@ -1414,7 +1380,7 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
             If $iSw <= 0 Or $iSh <= 0 Then
                 ContinueLoop
             EndIf
-            If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+            If HitTest_PointInRect($iMouseX, $iMouseY, $iSx, $iSy, $iSx + $iSw, $iSy + $iSh) Then
                 ; Ctrl+clic : toggle de masse sur tout le type ; sinon toggle unitaire.
                 If Input_IsKeyDown(0x11) Then
                     ChezSoi_DebugToggleSkillType($g_aChezSoiSkillRects[$i][4], Int($g_aChezSoiSkillRects[$i][5]))
@@ -1434,7 +1400,7 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
         If $iW <= 0 Or $iH <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             ChezSoi_SetTab($i)
             Return True
         EndIf

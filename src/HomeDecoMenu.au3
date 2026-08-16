@@ -179,7 +179,7 @@ Func HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos)
     ; se chevauchent jamais sur la ligne de separation. Sinon, au passage d'une
     ; ligne a l'autre, le survol peut etre capture sur les deux lignes a la fois
     ; et rester fige dans le cache (la cle de survol ne changeant plus ensuite).
-    Return ($iMouseX >= $iX And $iMouseX < $iX + $iW And $iMouseY >= $iY And $iMouseY < $iY + $iH)
+    Return HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iW, $iH)
 EndFunc
 
 ; Une ligne est-elle AFFICHEE dans le menu (cf. issue #303) ? L'en-tete l'est
@@ -320,17 +320,12 @@ Func HomeDecoMenu_EnsureCache()
     EndIf
     HomeDecoMenu_DisposeCache()
 
-    $g_hHomeDecoCacheBmp = _GDIPlus_BitmapCreateFromScan0($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $GDIP_PXF32PARGB)
+    $g_hHomeDecoCacheBmp = Render_CreateOffscreenBitmap($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $g_hHomeDecoCacheGfx)
     If $g_hHomeDecoCacheBmp = 0 Then
         Return False
     EndIf
-    $g_hHomeDecoCacheGfx = _GDIPlus_ImageGetGraphicsContext($g_hHomeDecoCacheBmp)
-    If $g_hHomeDecoCacheGfx = 0 Then
-        _GDIPlus_BitmapDispose($g_hHomeDecoCacheBmp)
-        $g_hHomeDecoCacheBmp = 0
-        Return False
-    EndIf
 
+    ; Sous-ensemble de modes (pas d'InterpolationMode) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetSmoothingMode($g_hHomeDecoCacheGfx, 0)
     _GDIPlus_GraphicsSetPixelOffsetMode($g_hHomeDecoCacheGfx, 2)
     _GDIPlus_GraphicsSetTextRenderingHint($g_hHomeDecoCacheGfx, $TEXT_RENDER_HINT)
@@ -408,14 +403,13 @@ Func HomeDecoColorPicker_GetHoveredCell(ByRef $iCol, ByRef $iRow, ByRef $bWhite)
     Local $iMx = $g_tEngine[$ENGINE_MOUSE_X]
     Local $iMy = $g_tEngine[$ENGINE_MOUSE_Y]
 
-    If $iMx >= $iX And $iMx < $iX + $iBlockW And $iMy >= $iY And $iMy < $iY + $iBlockH Then
+    If HitTest_PointInRectWH($iMx, $iMy, $iX, $iY, $iBlockW, $iBlockH) Then
         $iCol = Int(($iMx - $iX) / $HOMEDECO_PICKER_CELL)
         $iRow = Int(($iMy - $iY) / $HOMEDECO_PICKER_CELL)
         Return
     EndIf
 
-    If $iMx >= $iX And $iMx < $iX + $HOMEDECO_PICKER_CELL And _
-            $iMy >= $iY + $iBlockH And $iMy < $iY + $iBlockH + $HOMEDECO_PICKER_CELL Then
+    If HitTest_PointInRectWH($iMx, $iMy, $iX, $iY + $iBlockH, $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL) Then
         $bWhite = True
     EndIf
 EndFunc
@@ -442,7 +436,7 @@ Func HomeDecoColorPicker_Render($hGfx)
     Local $iBlockH = $HOMEDECO_PICKER_ROWS * $HOMEDECO_PICKER_CELL
 
     ; Contour noir 1px : un rectangle noir deborde d'1px, les cases le recouvrent.
-    Local $hBorder = Render_CreateSolidBrush(0xFF000000)
+    Local $hBorder = Render_CreateSolidBrush($COLOR_BLACK)
     _GDIPlus_GraphicsFillRect($hGfx, $iX - 1, $iY - 1, $iBlockW + 2, $iBlockH + 2, $hBorder)
 
     For $iRow = 0 To $HOMEDECO_PICKER_ROWS - 1
@@ -458,7 +452,7 @@ Func HomeDecoColorPicker_Render($hGfx)
     Local $iWhiteX = $iX
     Local $iWhiteY = $iY + $iBlockH
     _GDIPlus_GraphicsFillRect($hGfx, $iWhiteX - 1, $iWhiteY - 1, $HOMEDECO_PICKER_CELL + 2, $HOMEDECO_PICKER_CELL + 2, $hBorder)
-    Local $hWhite = Render_CreateSolidBrush(0xFFFFFFFF)
+    Local $hWhite = Render_CreateSolidBrush($COLOR_WHITE)
     _GDIPlus_GraphicsFillRect($hGfx, $iWhiteX, $iWhiteY, $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL, $hWhite)
     _GDIPlus_BrushDispose($hWhite)
     _GDIPlus_BrushDispose($hBorder)
@@ -469,9 +463,9 @@ Func HomeDecoColorPicker_Render($hGfx)
     Local $iHovCol = -1, $iHovRow = -1, $bHovWhite = False
     HomeDecoColorPicker_GetHoveredCell($iHovCol, $iHovRow, $bHovWhite)
     If $bHovWhite Then
-        HomeDecoColorPicker_DrawCellOutline($hGfx, $iWhiteX, $iWhiteY, 0xFFFFFFFF)
+        HomeDecoColorPicker_DrawCellOutline($hGfx, $iWhiteX, $iWhiteY, $COLOR_WHITE)
     ElseIf $iHovCol >= 0 Then
-        HomeDecoColorPicker_DrawCellOutline($hGfx, $iX + $iHovCol * $HOMEDECO_PICKER_CELL, $iY + $iHovRow * $HOMEDECO_PICKER_CELL, 0xFFFFFFFF)
+        HomeDecoColorPicker_DrawCellOutline($hGfx, $iX + $iHovCol * $HOMEDECO_PICKER_CELL, $iY + $iHovRow * $HOMEDECO_PICKER_CELL, $COLOR_WHITE)
     EndIf
 EndFunc
 
@@ -514,15 +508,14 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
     ; Case blanche "aucune modif".
     Local $iWhiteX = $iX
     Local $iWhiteY = $iY + $iBlockH
-    If $iMouseX >= $iWhiteX And $iMouseX < $iWhiteX + $HOMEDECO_PICKER_CELL And _
-            $iMouseY >= $iWhiteY And $iMouseY < $iWhiteY + $HOMEDECO_PICKER_CELL Then
+    If HitTest_PointInRectWH($iMouseX, $iMouseY, $iWhiteX, $iWhiteY, $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL) Then
         HomeDeco_ClearColor($g_iHomeDecoPickerCategory)
         Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
         Return True
     EndIf
 
     ; Cases de couleur.
-    If $iMouseX >= $iX And $iMouseX < $iX + $iBlockW And $iMouseY >= $iY And $iMouseY < $iY + $iBlockH Then
+    If HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iBlockW, $iBlockH) Then
         Local $iCol = Int(($iMouseX - $iX) / $HOMEDECO_PICKER_CELL)
         Local $iRow = Int(($iMouseY - $iY) / $HOMEDECO_PICKER_CELL)
         If $iCol >= $HOMEDECO_PICKER_COLS Then
@@ -575,7 +568,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
     EndIf
 
     ; Texte.
-    Local $iTextColor = 0xFFFFFFFF
+    Local $iTextColor = $COLOR_WHITE
     Local $iTextX = $iX + Render_ScaledOffset(4)
     If $iKind = $HOMEDECO_ROW_COLOR Then
         $iTextColor = 0xFFBBBBBB

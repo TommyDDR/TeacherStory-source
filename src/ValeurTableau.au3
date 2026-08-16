@@ -155,13 +155,10 @@ Func ValeurTableau_EnsurePaintingCache($iId, $iInnerSize)
     Local $iAsset = Valeurs_GetAssetById($iId)
     If $iAsset = 0 Or $g_aAssets[$iAsset] = 0 Or $iInnerSize < 1 Then Return
 
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iInnerSize, $iInnerSize, $GDIP_PXF32PARGB)
+    Local $hG = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iInnerSize, $iInnerSize, $hG)
     If $hBmp = 0 Then Return
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hBmp)
-        Return
-    EndIf
+    ; Interpolation bicubique (et non pixel art) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetInterpolationMode($hG, 7) ; HighQualityBicubic
     _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
     _GDIPlus_GraphicsClear($hG, 0x00000000)
@@ -211,18 +208,15 @@ Func ValeurTableau_EnsurePopupCache($hMeasureGfx, $iId, $iWidth)
     If $iBlocks = 0 Then Return
     Local $iTotalH = (2 * $VALEUR_POPUP_PAD) + $iContentH + (($iBlocks - 1) * $VALEUR_POPUP_GAP)
 
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iWidth, $iTotalH, $GDIP_PXF32PARGB)
+    Local $hG = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iWidth, $iTotalH, $hG)
     If $hBmp = 0 Then Return
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hBmp)
-        Return
-    EndIf
+    ; Sous-ensemble de modes (hint de texte seul) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hG, 0x00000000)
 
     ; Fond noir opaque.
-    Local $hBg = Render_CreateSolidBrush(0xFF000000)
+    Local $hBg = Render_CreateSolidBrush($COLOR_BLACK)
     _GDIPlus_GraphicsFillRect($hG, 0, 0, $iWidth, $iTotalH, $hBg)
     _GDIPlus_BrushDispose($hBg)
 
@@ -230,7 +224,7 @@ Func ValeurTableau_EnsurePopupCache($hMeasureGfx, $iId, $iWidth)
     Local $iCursorY = $VALEUR_POPUP_PAD
     For $i = 0 To 3
         If $aTexts[$i] = "" Then ContinueLoop
-        SkillsUi_DrawTokenizedSmallText($hG, $aTexts[$i], $VALEUR_POPUP_PAD, $iCursorY, $FONT_SMALL, 0xFFFFFFFF, $iInnerW)
+        SkillsUi_DrawTokenizedSmallText($hG, $aTexts[$i], $VALEUR_POPUP_PAD, $iCursorY, $FONT_SMALL, $COLOR_WHITE, $iInnerW)
         $iCursorY += $aHeights[$i] + $VALEUR_POPUP_GAP
     Next
 
@@ -296,25 +290,22 @@ Func ValeurTableau_EnsureNamePopupCache($hMeasureGfx, $iId)
     Local $iH = Int($aMeasure[1])
     If $iW < 1 Or $iH < 1 Then Return
 
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    Local $hG = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iW, $iH, $hG)
     If $hBmp = 0 Then Return
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hBmp)
-        Return
-    EndIf
+    ; Sous-ensemble de modes (pas d'InterpolationMode) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hG, 0x00000000)
 
     ; Fond noir opaque.
-    Local $hBg = Render_CreateSolidBrush(0xFF000000)
+    Local $hBg = Render_CreateSolidBrush($COLOR_BLACK)
     _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
     _GDIPlus_BrushDispose($hBg)
 
     ; Texte blanc opaque.
-    Render_DrawSmallTextOnGraphics($hG, $sNom, 0, 0, $FONT_SMALL, 0xFFFFFFFF, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sNom, 0, 0, $FONT_SMALL, $COLOR_WHITE, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hValeurNamePopupBmp = $hBmp

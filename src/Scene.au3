@@ -806,7 +806,8 @@ Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
         Local $iScreenX = Render_WorldToScreenX($g_aStudents[$i][$STUDENT_WORLD_X])
         Local $iScreenY = Render_WorldToScreenY($g_aStudents[$i][$STUDENT_WORLD_Y])
 
-        If $iMouseX >= $iScreenX And $iMouseX <= $iScreenX + Render_ScaledSize(12) And $iMouseY >= $iScreenY And $iMouseY <= $iScreenY + Render_ScaledSize(22) Then
+        ; Bornes inclusives d'origine -> HitTest_PointInRect (et non _PointInRectWH).
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iScreenX, $iScreenY, $iScreenX + Render_ScaledSize(12), $iScreenY + Render_ScaledSize(22)) Then
             Return $i
         EndIf
     Next
@@ -1279,11 +1280,7 @@ Func Scene_IsPointInsideSkully($iMouseX, $iMouseY)
     Local $iBottom = 0
 
     Render_GetSkullyScreenBounds($iLeft, $iTop, $iRight, $iBottom)
-    If $iRight <= $iLeft Or $iBottom <= $iTop Then
-        Return False
-    EndIf
-
-    Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom)
 EndFunc
 
 Func Scene_HandleBonaparteClick($iMouseX, $iMouseY)
@@ -1304,11 +1301,7 @@ Func Scene_IsPointInsideBonaparte($iMouseX, $iMouseY)
     Local $iBottom = 0
 
     Render_GetBonaparteScreenBounds($iLeft, $iTop, $iRight, $iBottom)
-    If $iRight <= $iLeft Or $iBottom <= $iTop Then
-        Return False
-    EndIf
-
-    Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom)
 EndFunc
 
 ; Videoprojecteur : bascule desormais dispatchee par salle
@@ -1321,11 +1314,7 @@ Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
     Local $iBottom = 0
 
     Render_GetAquariumScreenBounds($iLeft, $iTop, $iRight, $iBottom)
-    If $iRight <= $iLeft Or $iBottom <= $iTop Then
-        Return False
-    EndIf
-
-    If $iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom Then
+    If HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
         Sound_PlaySfx("assets/sounds/sfx/38__SFX_fishTank.wav")
         Return True
     EndIf
@@ -1338,14 +1327,6 @@ EndFunc
 ; d'occlusion, en pixel-perfect sur l'asset reellement dessine (miroir salle 1,
 ; variante ouverte). L'echange de sprite passe par la cle de cache de piece.
 
-; Helper commun : point ecran a l'interieur d'un rectangle de bounds valide.
-Func Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom)
-    If $iRight <= $iLeft Or $iBottom <= $iTop Then
-        Return False
-    EndIf
-    Return ($iMouseX >= $iLeft And $iMouseX <= $iRight And $iMouseY >= $iTop And $iMouseY <= $iBottom)
-EndFunc
-
 ; Hamster cliquable (issue #719) : tremblement gauche-droite + 2 sons enchaines.
 Func Scene_HandleHamsterClick($iMouseX, $iMouseY)
     If Not Scene_IsSchool() Then
@@ -1353,7 +1334,7 @@ Func Scene_HandleHamsterClick($iMouseX, $iMouseY)
     EndIf
     Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
     Render_GetWorldAssetScreenBoundsAt($ASSET_HAMSTER, $g_tScene[$SCENE_ROOM_2_X] + 189, $g_tScene[$SCENE_ROOM_2_Y] + 23, $iLeft, $iTop, $iRight, $iBottom)
-    If Not Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
+    If Not HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
         Return False
     EndIf
     DecorFx_TriggerHamsterShake()
@@ -1373,7 +1354,7 @@ Func Scene_HandleInterrupteurClick($iMouseX, $iMouseY)
     Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
     For $i = 0 To 2
         Render_GetWorldRectScreenBounds($aRoomX[$i] + 63, $aRoomY[$i] + 65, $aRoomX[$i] + 68, $aRoomY[$i] + 72, $iLeft, $iTop, $iRight, $iBottom)
-        If Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
             Sound_PlaySfx("assets/sounds/sfx/54__SFX_click.wav")
             Teacher_SpawnTapText($iMouseX, $iMouseY, L10n_Get("LightSwitchNoise"), 0xFFFFFF)
             Return True
@@ -1389,7 +1370,7 @@ Func Scene_HandleGlobeClick($iMouseX, $iMouseY)
     EndIf
     Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
     Render_GetWorldAssetScreenBoundsAt($ASSET_DECO_GLOBE, $g_tScene[$SCENE_ROOM_1_X] + 182, $g_tScene[$SCENE_ROOM_1_Y] + 141, $iLeft, $iTop, $iRight, $iBottom)
-    If Not Scene_PointInScreenBounds($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
+    If Not HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
         Return False
     EndIf
     DecorFx_TriggerGlobeWind()
@@ -1959,10 +1940,7 @@ Func Scene_IsPointInsideEmptySeatGhost($iTableIndex, $iMouseX, $iMouseY)
     Local $iDrawX = $iScreenX + Int((Render_ScaledOffset(12) - $iWidth) / 2)
     Local $iDrawY = $iScreenY + Render_ScaledOffset(-2)
 
-    Return ($iMouseX >= $iDrawX And _
-            $iMouseX < ($iDrawX + $iWidth) And _
-            $iMouseY >= $iDrawY And _
-            $iMouseY < ($iDrawY + $iHeight))
+    Return HitTest_PointInRectWH($iMouseX, $iMouseY, $iDrawX, $iDrawY, $iWidth, $iHeight)
 EndFunc
 
 Func Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)

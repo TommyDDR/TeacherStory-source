@@ -54,14 +54,8 @@ Func Render_EnsureSceneFurnitureLayers()
 
     Render_DisposeSceneFurnitureLayers()
 
-    $g_hSceneFurnitureLayerABitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
-    If $g_hSceneFurnitureLayerABitmap <> 0 Then
-        $g_hSceneFurnitureLayerAGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSceneFurnitureLayerABitmap)
-    EndIf
-    $g_hSceneFurnitureLayerBBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
-    If $g_hSceneFurnitureLayerBBitmap <> 0 Then
-        $g_hSceneFurnitureLayerBGraphics = _GDIPlus_ImageGetGraphicsContext($g_hSceneFurnitureLayerBBitmap)
-    EndIf
+    $g_hSceneFurnitureLayerABitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hSceneFurnitureLayerAGraphics)
+    $g_hSceneFurnitureLayerBBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hSceneFurnitureLayerBGraphics)
     If $g_hSceneFurnitureLayerAGraphics = 0 Or $g_hSceneFurnitureLayerBGraphics = 0 Then
         Render_DisposeSceneFurnitureLayers()
         Return False
@@ -311,15 +305,12 @@ Func Render_EnsureMaskedWallBuffers($iAsset, $iWidth, $iHeight)
 
     ; Mur source : ARGB non premultiplie, comme le buffer de travail (le proc
     ; alpha multiplie le canal alpha, ce qui n'a de sens que non premultiplie).
-    $g_hMaskedWallSourceBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32ARGB)
+    Local $hSourceGraphics = 0
+    $g_hMaskedWallSourceBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hSourceGraphics, $GDIP_PXF32ARGB)
     If $g_hMaskedWallSourceBitmap = 0 Then
         Return False
     EndIf
-    Local $hSourceGraphics = _GDIPlus_ImageGetGraphicsContext($g_hMaskedWallSourceBitmap)
-    If $hSourceGraphics = 0 Then
-        Render_DisposeActiveRoomMaskedWallCache()
-        Return False
-    EndIf
+    ; Sous-ensemble de modes (pas de hint de texte) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetInterpolationMode($hSourceGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hSourceGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hSourceGraphics, 0)
@@ -327,18 +318,11 @@ Func Render_EnsureMaskedWallBuffers($iAsset, $iWidth, $iHeight)
     Render_DrawAssetScreenToGraphics($hSourceGraphics, $iAsset, 0, 0, $WORLD_RENDER_SCALE)
     _GDIPlus_GraphicsDispose($hSourceGraphics)
 
-    $g_hMaskedWallWorkBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32ARGB)
-    If $g_hMaskedWallWorkBitmap <> 0 Then
-        $g_hMaskedWallWorkGraphics = _GDIPlus_ImageGetGraphicsContext($g_hMaskedWallWorkBitmap)
-    EndIf
-    $g_hMaskedWallMaskBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32ARGB)
-    If $g_hMaskedWallMaskBitmap <> 0 Then
-        $g_hMaskedWallMaskGraphics = _GDIPlus_ImageGetGraphicsContext($g_hMaskedWallMaskBitmap)
-    EndIf
-    $g_hActiveRoomMaskedWallBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
-    If $g_hActiveRoomMaskedWallBitmap <> 0 Then
-        $g_hMaskedWallCompositeGraphics = _GDIPlus_ImageGetGraphicsContext($g_hActiveRoomMaskedWallBitmap)
-    EndIf
+    ; Travail et masque en ARGB (cibles de LockBits pour le calcul d'alpha),
+    ; composite en PARGB (simple cible de dessin).
+    $g_hMaskedWallWorkBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hMaskedWallWorkGraphics, $GDIP_PXF32ARGB)
+    $g_hMaskedWallMaskBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hMaskedWallMaskGraphics, $GDIP_PXF32ARGB)
+    $g_hActiveRoomMaskedWallBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hMaskedWallCompositeGraphics)
 
     If $g_hMaskedWallWorkGraphics = 0 Or $g_hMaskedWallMaskGraphics = 0 Or $g_hMaskedWallCompositeGraphics = 0 Then
         Render_DisposeActiveRoomMaskedWallCache()

@@ -270,15 +270,12 @@ Func HomeDeco_GetTintedAssetBitmap($iAsset, $hAttr)
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    Local $hGfx = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGfx)
     If $hBitmap = 0 Then
         Return 0
     EndIf
-    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGfx = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
+    ; Aucun mode pose ici (simple recopie teintee) : allocation seule mutualisee.
     _GDIPlus_GraphicsClear($hGfx, 0x00000000)
     ; Teinte appliquee une seule fois, a l'echelle source (la mise a l'echelle
     ; du blit par frame est en NearestNeighbor : resultat identique).

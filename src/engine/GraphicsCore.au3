@@ -9,22 +9,12 @@ Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iSheetWidth, $iSheetHeight, $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
-
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hGraphics)
 
     Local $iRows = Int($iSheetHeight / $iFrameHeight)
     Local $iCols = Int($iSheetWidth / $iFrameWidth)
@@ -57,7 +47,10 @@ Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight)
+    ; ARGB explicite (issue #979) : ce bitmap n'est pas la cible d'un contexte
+    ; graphique mais d'un _GDIPlus_BitmapLockBits, et le calcul d'alpha plus bas
+    ; n'a de sens que sur des composantes non premultipliees.
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSheetWidth, $iSheetHeight, $GDIP_PXF32ARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -123,27 +116,82 @@ Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $
     Return $hBitmap
 EndFunc
 
-Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight)
-    If $hImage = 0 Or $iSrcWidth < 1 Or $iSrcHeight < 1 Then
+; --- Bitmap hors ecran + son contexte graphique (issue #979) ----------------
+; Alloue un bitmap et son contexte graphique en un appel, avec le nettoyage du
+; bitmap si le contexte echoue. Renvoie le bitmap (0 en cas d'echec) et remonte
+; le contexte par $hGraphics.
+;
+; REGLE DU FORMAT DE PIXEL, respectee partout dans le projet :
+;   - cible d'un contexte graphique       -> $GDIP_PXF32PARGB (defaut ici) ;
+;   - buffer destine a _GDIPlus_BitmapLockBits -> $GDIP_PXF32ARGB, parce qu'un
+;     calcul d'alpha direct n'a de sens que sur des composantes NON
+;     premultipliees (cf. commentaire de RenderWorld.au3).
+; Les buffers du second type ne creent pas de contexte : ils n'utilisent pas ce
+; helper et appellent _GDIPlus_BitmapCreateFromScan0 avec leur format explicite.
+;
+; L'appelant reste proprietaire des deux handles (GraphicsDispose puis
+; BitmapDispose, ou enregistrement d'un disposer pour un cache).
+Func Render_CreateOffscreenBitmap($iWidth, $iHeight, ByRef $hGraphics, $iPixelFormat = $GDIP_PXF32PARGB)
+    $hGraphics = 0
+    If $iWidth < 1 Or $iHeight < 1 Then
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iSrcWidth, $iSrcHeight, $GDIP_PXF32PARGB)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $iPixelFormat)
     If $hBitmap = 0 Then
         Return 0
     EndIf
 
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
     If $hGraphics = 0 Then
         _GDIPlus_BitmapDispose($hBitmap)
         Return 0
     EndIf
 
+    Return $hBitmap
+EndFunc
+
+; Reglages « pixel art » : voisin le plus proche, demi-pixel corrige, pas
+; d'antialiasing de forme, hint de texte du projet. Un InterpolationMode perdu
+; rend le rendu flou (issue #573), un GraphicsClear perdu laisse un bord noir.
+; A n'utiliser que sur les contextes qui posaient EXACTEMENT ces quatre modes.
+Func Render_ConfigurePixelArtGraphics($hGraphics, $bClear = True)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
     _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    If $bClear Then
+        _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    EndIf
+EndFunc
+
+; Reglages « formes lissees » : antialiasing haute qualite, pour les textures
+; peintes a la main (bouffees de fumee, halos) et non pour du sprite.
+Func Render_ConfigureSmoothGraphics($hGraphics, $bClear = True)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
+    If $bClear Then
+        _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    EndIf
+EndFunc
+
+Func Render_CreateBitmapFromImageFrame($hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight)
+    If $hImage = 0 Or $iSrcWidth < 1 Or $iSrcHeight < 1 Then
+        Return 0
+    EndIf
+
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iSrcWidth, $iSrcHeight, $hGraphics)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Render_ConfigurePixelArtGraphics($hGraphics)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, $iSrcX, $iSrcY, $iSrcWidth, $iSrcHeight, 0, 0, $iSrcWidth, $iSrcHeight)
     _GDIPlus_GraphicsDispose($hGraphics)
 
@@ -161,22 +209,13 @@ Func Render_CreateMirroredBitmap($hSourceBitmap)
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
 
-    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return 0
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hGraphics)
     _GDIPlus_GraphicsTranslateTransform($hGraphics, $iWidth, 0)
     _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $hSourceBitmap, 0, 0, $iWidth, $iHeight)

@@ -67,6 +67,6 @@ Func LowSelfControlWarning_DrawOverlay($hGraphics)
 
     Local $iAnchorX = $iSlotX + Int($iSlotW / 2)
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "low_self_control_warning")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iSlotY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 150)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iSlotY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 150)
     PopupAnim_EndLayer($hGraphics, "low_self_control_warning", False)
 EndFunc

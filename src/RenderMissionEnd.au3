@@ -398,8 +398,8 @@ Func MissionEnd_HandleClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    If $iMouseX >= $g_iMissionEndContinueX And $iMouseX < ($g_iMissionEndContinueX + $g_iMissionEndContinueW) And _
-            $iMouseY >= $g_iMissionEndContinueY And $iMouseY < ($g_iMissionEndContinueY + $g_iMissionEndContinueH) Then
+    ; Bornes mi-ouvertes ici (le survol, lui, teste des bornes inclusives).
+    If HitTest_PointInRectWH($iMouseX, $iMouseY, $g_iMissionEndContinueX, $g_iMissionEndContinueY, $g_iMissionEndContinueW, $g_iMissionEndContinueH) Then
         MissionEnd_Continue()
     EndIf
     Return True
@@ -446,8 +446,7 @@ Func MissionEnd_IsContinueRectHovered($iMouseX, $iMouseY)
     If $g_iMissionEndContinueW <= 0 Or $g_iMissionEndContinueH <= 0 Then
         Return 0
     EndIf
-    If $iMouseX >= $g_iMissionEndContinueX And $iMouseX <= ($g_iMissionEndContinueX + $g_iMissionEndContinueW) And _
-            $iMouseY >= $g_iMissionEndContinueY And $iMouseY <= ($g_iMissionEndContinueY + $g_iMissionEndContinueH) Then
+    If HitTest_PointInRect($iMouseX, $iMouseY, $g_iMissionEndContinueX, $g_iMissionEndContinueY, $g_iMissionEndContinueX + $g_iMissionEndContinueW, $g_iMissionEndContinueY + $g_iMissionEndContinueH) Then
         Return 1
     EndIf
     Return 0
@@ -457,8 +456,7 @@ Func MissionEnd_IsAssistantRectHovered($iMouseX, $iMouseY)
     If $g_iMissionEndAssistantRectW <= 0 Or $g_iMissionEndAssistantRectH <= 0 Then
         Return 0
     EndIf
-    If $iMouseX >= $g_iMissionEndAssistantRectX And $iMouseX <= ($g_iMissionEndAssistantRectX + $g_iMissionEndAssistantRectW) And _
-            $iMouseY >= $g_iMissionEndAssistantRectY And $iMouseY <= ($g_iMissionEndAssistantRectY + $g_iMissionEndAssistantRectH) Then
+    If HitTest_PointInRect($iMouseX, $iMouseY, $g_iMissionEndAssistantRectX, $g_iMissionEndAssistantRectY, $g_iMissionEndAssistantRectX + $g_iMissionEndAssistantRectW, $g_iMissionEndAssistantRectY + $g_iMissionEndAssistantRectH) Then
         Return 1
     EndIf
     Return 0
@@ -468,8 +466,7 @@ Func MissionEnd_IsConfiscatedRectHovered($iMouseX, $iMouseY)
     If $g_iMissionEndConfiscatedRectW <= 0 Or $g_iMissionEndConfiscatedRectH <= 0 Then
         Return 0
     EndIf
-    If $iMouseX >= $g_iMissionEndConfiscatedRectX And $iMouseX <= ($g_iMissionEndConfiscatedRectX + $g_iMissionEndConfiscatedRectW) And _
-            $iMouseY >= $g_iMissionEndConfiscatedRectY And $iMouseY <= ($g_iMissionEndConfiscatedRectY + $g_iMissionEndConfiscatedRectH) Then
+    If HitTest_PointInRect($iMouseX, $iMouseY, $g_iMissionEndConfiscatedRectX, $g_iMissionEndConfiscatedRectY, $g_iMissionEndConfiscatedRectX + $g_iMissionEndConfiscatedRectW, $g_iMissionEndConfiscatedRectY + $g_iMissionEndConfiscatedRectH) Then
         Return 1
     EndIf
     Return 0
@@ -479,8 +476,7 @@ Func MissionEnd_IsAssistantBlockRectHovered($iMouseX, $iMouseY)
     If $g_iMissionEndAssistantBlockW <= 0 Or $g_iMissionEndAssistantBlockH <= 0 Then
         Return 0
     EndIf
-    If $iMouseX >= $g_iMissionEndAssistantBlockX And $iMouseX <= ($g_iMissionEndAssistantBlockX + $g_iMissionEndAssistantBlockW) And _
-            $iMouseY >= $g_iMissionEndAssistantBlockY And $iMouseY <= ($g_iMissionEndAssistantBlockY + $g_iMissionEndAssistantBlockH) Then
+    If HitTest_PointInRect($iMouseX, $iMouseY, $g_iMissionEndAssistantBlockX, $g_iMissionEndAssistantBlockY, $g_iMissionEndAssistantBlockX + $g_iMissionEndAssistantBlockW, $g_iMissionEndAssistantBlockY + $g_iMissionEndAssistantBlockH) Then
         Return 1
     EndIf
     Return 0
@@ -632,23 +628,15 @@ Func MissionEnd_EnsureConfiscatedTipCache($hGraphics, $sText, $iAnchorX, $iAncho
     ; garde que ce rectangle : le cache reste a la taille de la popup.
     Local $iLayerW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
     Local $iLayerH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-    Local $hLayerBmp = _GDIPlus_BitmapCreateFromScan0($iLayerW, $iLayerH, $GDIP_PXF32PARGB)
+    Local $hLayerGfx = 0
+    Local $hLayerBmp = Render_CreateOffscreenBitmap($iLayerW, $iLayerH, $hLayerGfx)
     If $hLayerBmp = 0 Then
         Return
     EndIf
-    Local $hLayerGfx = _GDIPlus_ImageGetGraphicsContext($hLayerBmp)
-    If $hLayerGfx = 0 Then
-        _GDIPlus_BitmapDispose($hLayerBmp)
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetInterpolationMode($hLayerGfx, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hLayerGfx, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hLayerGfx, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hLayerGfx, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hLayerGfx, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hLayerGfx)
 
     Render_DrawSimpleHelperPopupToGraphics($hLayerGfx, $iAnchorX, $iAnchorY, $sText, _
-            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, 0xFFFFFFFF, $POPUP_CONTENT_PADDING, 0, 220, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, _
             False, $MISSION_END_CONFISCATED_TIP_BLOCK_GAP)
 
     Local $iX = Int($g_iPopupBoundsX)
@@ -839,23 +827,21 @@ Func MissionEnd_DrawCenteredWrappedText($hGraphics, $sText, $iX, $iY, $iW, $iSiz
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
-    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, ($bBold ? 1 : 0))
+    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
     If $hFont = 0 Then
         Return 0
     EndIf
+    ; StringFormat centre : propre a ce bloc, donc pas celui partage.
     Local $hFmt = _GDIPlus_StringFormatCreate()
     _GDIPlus_StringFormatSetAlign($hFmt, 1) ; centre horizontal
-    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iW, 1000)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $hFmt)
-    Local $iHeight = 0
-    If IsArray($aInfo) Then
-        $iHeight = Int(DllStructGetData($aInfo[0], "Height") + 0.5)
-    EndIf
+    Local $fW = 0, $fH = 0
+    Render_MeasureStringWH($hGraphics, $sText, $hFont, $hFmt, $iW, 1000, $fW, $fH)
+    Local $iHeight = Int($fH + 0.5)
     Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iW, 1000)
     _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, $hFmt, $hBrush)
     _GDIPlus_BrushDispose($hBrush)
     _GDIPlus_StringFormatDispose($hFmt)
-    _GDIPlus_FontDispose($hFont)
     Return $iHeight
 EndFunc
 
@@ -863,20 +849,19 @@ Func MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sText, $iW, $iSize
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
-    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, ($bBold ? 1 : 0))
+    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
     If $hFont = 0 Then
         Return 0
     EndIf
     Local $hFmt = _GDIPlus_StringFormatCreate()
     _GDIPlus_StringFormatSetAlign($hFmt, 1)
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iW, 1000)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $hFmt)
+    Local $fW = 0, $fH = 0
+    Local $bOk = Render_MeasureStringWH($hGraphics, $sText, $hFont, $hFmt, $iW, 1000, $fW, $fH)
     _GDIPlus_StringFormatDispose($hFmt)
-    _GDIPlus_FontDispose($hFont)
-    If Not IsArray($aInfo) Then
+    If Not $bOk Then
         Return 0
     EndIf
-    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+    Return Int($fH + 0.5)
 EndFunc
 
 Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)

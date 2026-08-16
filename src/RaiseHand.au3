@@ -438,7 +438,7 @@ Func RaiseHand_UpdateHover($iMouseX, $iMouseY)
 
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return
-    $g_bRaiseHandHovered = ($iMouseX >= $iX And $iMouseX < $iX + $iW And $iMouseY >= $iY And $iMouseY < $iY + $iH)
+    $g_bRaiseHandHovered = HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iW, $iH)
 EndFunc
 
 ; Clic gauche sur la bulle : True si consomme (l'echange demarre).
@@ -448,7 +448,7 @@ Func RaiseHand_HandleClick($iMouseX, $iMouseY)
 
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return False
-    If $iMouseX < $iX Or $iMouseX >= $iX + $iW Or $iMouseY < $iY Or $iMouseY >= $iY + $iH Then Return False
+    If Not HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iW, $iH) Then Return False
 
     Local $iStudent = $g_iRaiseHandStudent
     Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")

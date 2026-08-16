@@ -90,7 +90,7 @@ Global Enum _
 ; $TCS_SAY_BG_COLOR / _BORDER_COLOR / _TEXT_COLOR : deplaces dans l'en-tete de
 ; main.au3 (references par des fichiers inclus avant TeacherCutscene.au3).
 Global Const $TCS_SPLASH_DEFAULT_COLOR = 0xFFD64C42
-Global Const $TCS_SPLASH_OUTLINE_COLOR = 0xFF000000
+Global Const $TCS_SPLASH_OUTLINE_COLOR = $COLOR_BLACK
 Global Const $TCS_SPLASH_FONT_SIZE = 3    ; niveau de font ($FONT_LARGE+1 ~= 48px)
 Global Const $TCS_SPLASH_OUTLINE_THICKNESS = 4
 

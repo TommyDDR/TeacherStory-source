@@ -16,7 +16,7 @@ Func RenderOutGameUi_GetTopBarIconAt($iMouseX, $iMouseY)
         If $iW <= 0 Or $iH <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             Return $i
         EndIf
     Next

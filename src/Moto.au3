@@ -314,15 +314,10 @@ Func Moto_EnsureSmokeBitmaps()
     Local $ahBitmaps[$iCount]
     Local $iBuilt = 0
     For $iVar = 0 To $iCount - 1
-        Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iSize, $iSize, $GDIP_PXF32PARGB)
+        Local $hGfx = 0
+        Local $hBmp = Render_CreateOffscreenBitmap($iSize, $iSize, $hGfx)
         If $hBmp = 0 Then ContinueLoop
-        Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBmp)
-        If $hGfx = 0 Then
-            _GDIPlus_BitmapDispose($hBmp)
-            ContinueLoop
-        EndIf
-        _GDIPlus_GraphicsSetSmoothingMode($hGfx, 2)
-        _GDIPlus_GraphicsClear($hGfx, 0x00000000)
+        Render_ConfigureSmoothGraphics($hGfx)
         Smoke_PaintPuffTexture($hGfx, $iSize, Particles_VarySmokeTint($MOTO_SMOKE_COLOR_RGB, $MOTO_SMOKE_COLOR_VARIATION))
         _GDIPlus_GraphicsDispose($hGfx)
         $ahBitmaps[$iBuilt] = $hBmp

@@ -65,22 +65,13 @@ EndFunc
 Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     Local $iPageH = RenderOutGameUi_GetMissionChoiceRenderHeight()
 
-    Local $hPageBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $GDIP_PXF32PARGB)
+    Local $hPageGraphics = 0
+    Local $hPageBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $hPageGraphics)
     If $hPageBitmap = 0 Then
         Return
     EndIf
 
-    Local $hPageGraphics = _GDIPlus_ImageGetGraphicsContext($hPageBitmap)
-    If $hPageGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hPageBitmap)
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetInterpolationMode($hPageGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hPageGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hPageGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hPageGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hPageGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hPageGraphics)
 
     RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)
     RenderOutGameUi_DrawPaperAt($hPageGraphics, $OUT_UI_PAPER_Y)
@@ -333,7 +324,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, 112, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, $COLOR_BRAND_TEAL)
-        RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, 0xFFFFFFFF, True, $iHelpBoxSize, $iHelpBoxSize + 2)
+        RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, $COLOR_WHITE, True, $iHelpBoxSize, $iHelpBoxSize + 2)
         ; Icone "new" a droite de la pastille "?" : caractere inconnu (ligne non
         ; devoilee) dont le skill de chouchou n'a pas encore ete tire sur ce grade
         ; (US #822 : les tirages sont remis a zero aux vacances scolaires, l'icone
@@ -367,7 +358,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         ; (issue #599), allumé quand la barre elle-même est survolée.
         Local $bPsyHovered = ($bPsyAffordable And $g_iOutUiHoveredMissionPsy = $iOfferIndex)
         Local $iPsyBarColor = ($bPsyAffordable ? 0 : 0xFF8A9499)
-        Local $iPsyLabelColor = ($bPsyAffordable ? 0xFFFFFFFF : 0xFFD8DDDE)
+        Local $iPsyLabelColor = ($bPsyAffordable ? $COLOR_WHITE : 0xFFD8DDDE)
         Local $iPsyCountColor = ($bPsyAffordable ? $COLOR_BRAND_ORANGE : 0xFFD8DDDE)
         RenderOutGameUi_DrawButtonBg($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, $bPsyHovered, $iPsyBarColor)
         Local $sPsyLabel = L10n_Get("OutUi_PsyFiles")
@@ -441,7 +432,7 @@ Func RenderOutGameUi_GetHoveredMissionOffer($iMouseX, $iMouseY)
         If $iW <= 0 Or $iH <= 0 Then ContinueLoop
         Local $iX = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_X]
         Local $iY = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y]
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             Return $iOffer
         EndIf
     Next
@@ -496,7 +487,7 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         Local $iPsyX = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_X]
         Local $iPsyY = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_Y]
         Local $iPsyW = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_W]
-        If $iMouseX >= $iPsyX And $iMouseX <= ($iPsyX + $iPsyW) And $iMouseY >= $iPsyY And $iMouseY <= ($iPsyY + $iPsyH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iPsyX, $iPsyY, $iPsyX + $iPsyW, $iPsyY + $iPsyH) Then
             If Int($g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_ENABLED]) <> 0 Then
                 RenderOutGameUi_BuyMissionOfferPsy($iOffer)
             EndIf
@@ -510,7 +501,7 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         Local $iW = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_W]
         Local $iH = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H]
         If $iH <= 0 Then ContinueLoop
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             ; Transaction externe : toutes les écritures de la chaîne d'acceptation
             ; (mission, offres, classe) sont condensées en un seul commit/fsync.
             Save_BeginTx()
@@ -626,7 +617,7 @@ Func RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         If $iW <= 0 Or $iH <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             Return $i
         EndIf
     Next
@@ -658,7 +649,7 @@ Func RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
         If $iW <= 0 Or $iH <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             Return $i
         EndIf
     Next
@@ -675,7 +666,7 @@ Func RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
         If $iW <= 0 Or $iH <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
             Return $i
         EndIf
     Next

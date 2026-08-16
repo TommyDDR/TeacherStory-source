@@ -10,7 +10,7 @@
 ;--- Couleurs UI -----------------------------------------------------------
 
 Global Const $EDITOR_BG_COLOR        = 0xC0101010
-Global Const $EDITOR_TEXT_COLOR      = 0xFFFFFFFF
+Global Const $EDITOR_TEXT_COLOR      = $COLOR_WHITE
 Global Const $EDITOR_TEXT_DIM_COLOR  = 0xFFAAAAAA
 Global Const $EDITOR_HIGHLIGHT_COLOR = 0x80FFD700
 Global Const $EDITOR_BADGE_COLOR     = 0xFFFFD700
@@ -57,7 +57,7 @@ Func EditorCommon_FillRect($hGraphics, $iX, $iY, $iW, $iH, $iColor)
 EndFunc
 
 Func EditorCommon_DrawText($hGraphics, $sText, $iX, $iY, $iColor = $EDITOR_TEXT_COLOR)
-    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, 1, $iColor, 0xFF000000)
+    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sText, $iX, $iY, 1, $iColor, $COLOR_BLACK)
 EndFunc
 
 ; Badge "[F7 EDITOR <mode>]" centre haut, fond + texte.

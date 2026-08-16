@@ -21,8 +21,8 @@ Global Const $BUY_POPUP_ROW_CANCEL = 2
 
 Global Const $BUY_POPUP_BG_COLOR = 0xFF223849       ; fond de la popup
 Global Const $BUY_POPUP_HOVER_COLOR = 0xFFAF5146    ; fond d'une ligne survolee
-Global Const $BUY_POPUP_TEXT_COLOR = 0xFFFFFFFF
-Global Const $BUY_POPUP_BORDER_COLOR = 0xFFFFFFFF   ; liseré blanc
+Global Const $BUY_POPUP_TEXT_COLOR = $COLOR_WHITE
+Global Const $BUY_POPUP_BORDER_COLOR = $COLOR_WHITE   ; liseré blanc
 
 Func BuyPopup_IsOpen()
     Return ($g_iBuyPopupItemIndex >= 0)

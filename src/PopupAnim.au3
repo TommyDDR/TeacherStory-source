@@ -209,21 +209,13 @@ Func PopupAnim_BeginLayer($hRealGfx, $sId)
     If $g_aPopupAnim[$i][$PA_GFX] = 0 Then
         Local $iW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
         Local $iH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-        Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+        Local $hGfx = 0
+        Local $hBmp = Render_CreateOffscreenBitmap($iW, $iH, $hGfx)
         If $hBmp = 0 Then
             PopupAnim__Remove($i)
             Return $hRealGfx
         EndIf
-        Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBmp)
-        If $hGfx = 0 Then
-            _GDIPlus_BitmapDispose($hBmp)
-            PopupAnim__Remove($i)
-            Return $hRealGfx
-        EndIf
-        _GDIPlus_GraphicsSetInterpolationMode($hGfx, 5)
-        _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
-        _GDIPlus_GraphicsSetSmoothingMode($hGfx, 0)
-        _GDIPlus_GraphicsSetTextRenderingHint($hGfx, $TEXT_RENDER_HINT)
+        Render_ConfigurePixelArtGraphics($hGfx, False)
         $g_aPopupAnim[$i][$PA_OWNS] = True
         $g_aPopupAnim[$i][$PA_BMP] = $hBmp
         $g_aPopupAnim[$i][$PA_GFX] = $hGfx

@@ -2,8 +2,8 @@
 
 Global Const $SKILLS_UI_POPUP_WIDTH = 105
 Global Const $SKILLS_UI_POPUP_NAME_COLOR = 0xFF94A6B7
-Global Const $SKILLS_UI_POPUP_TEXT_COLOR = 0xFFFFFFFF
-Global Const $SKILLS_UI_POPUP_BG_COLOR = 0xFF000000
+Global Const $SKILLS_UI_POPUP_TEXT_COLOR = $COLOR_WHITE
+Global Const $SKILLS_UI_POPUP_BG_COLOR = $COLOR_BLACK
 
 ; Cache des popups de detail au survol des skills. Le contenu (fond + nom +
 ; description tokenisee) ne depend que du skill et de la largeur, mais son rendu
@@ -221,15 +221,12 @@ Func SkillsUi_BuildPopupEntry($hGraphics, $iEntry, $iSkillIndex, $iSkillId, $iPa
         $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP] = 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iPanelWidth, $iPanelHeight, $GDIP_PXF32PARGB)
+    Local $hGfx = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iPanelWidth, $iPanelHeight, $hGfx)
     If $hBitmap = 0 Then
         Return
     EndIf
-    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
-    If $hGfx = 0 Then
-        _GDIPlus_BitmapDispose($hBitmap)
-        Return
-    EndIf
+    ; Sous-ensemble de modes (pas d'InterpolationMode) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hGfx, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($hGfx, $TEXT_RENDER_HINT)
@@ -273,13 +270,12 @@ Func SkillsUi_MeasureWrappedSmallTextHeight($hGraphics, $sText, $iSize, $iLayout
         Return Render_NormalizeFontSize($iSize) + ($SMALL_TEXT_PADDING_Y * 2)
     EndIf
 
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iLayoutWidth, 1000)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, $iLayoutWidth, 1000, $fW, $fH) Then
         Return Render_NormalizeFontSize($iSize) + ($SMALL_TEXT_PADDING_Y * 2)
     EndIf
 
-    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5) + ($SMALL_TEXT_PADDING_Y * 2)
+    Return Int($fH + 0.5) + ($SMALL_TEXT_PADDING_Y * 2)
 EndFunc
 
 Func SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
@@ -415,11 +411,10 @@ Func SkillsUi_MeasureSmallTextWidth($hGraphics, $sText, $iSize)
         Return StringLen($sText) * Render_NormalizeFontSize($iSize)
     EndIf
 
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, 1000, 100)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, $sText, $hFont, $tLayout, $g_hStringFormat)
-    If @error Or Not IsArray($aInfo) Then
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return StringLen($sText) * Render_NormalizeFontSize($iSize)
     EndIf
 
-    Return Int(DllStructGetData($aInfo[0], "Width") + 0.5)
+    Return Int($fW + 0.5)
 EndFunc

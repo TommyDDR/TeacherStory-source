@@ -209,20 +209,11 @@ Func GrandesVacances_EnsurePageCache($iW, $iH)
     EndIf
     GrandesVacances_DisposePageCache()
 
-    $g_hGvPageCache = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    $g_hGvPageCache = Render_CreateOffscreenBitmap($iW, $iH, $g_hGvPageCacheGfx)
     If $g_hGvPageCache = 0 Then
         Return
     EndIf
-    $g_hGvPageCacheGfx = _GDIPlus_ImageGetGraphicsContext($g_hGvPageCache)
-    If $g_hGvPageCacheGfx = 0 Then
-        _GDIPlus_BitmapDispose($g_hGvPageCache)
-        $g_hGvPageCache = 0
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetInterpolationMode($g_hGvPageCacheGfx, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($g_hGvPageCacheGfx, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($g_hGvPageCacheGfx, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($g_hGvPageCacheGfx, $TEXT_RENDER_HINT)
+    Render_ConfigurePixelArtGraphics($g_hGvPageCacheGfx, False)
     $g_iGvCacheW = $iW
     $g_iGvCacheH = $iH
     $g_sGvCacheKey = ""
@@ -523,18 +514,16 @@ Func GrandesVacances_MeasureWrappedHeight($hGfx, $sText, $iSize, $bBold, $iWidth
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
-    Local $iStyle = ($bBold ? 1 : 0)
-    Local $hFont = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
+    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
     If $hFont = 0 Then
         Return 0
     EndIf
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iWidth, 1000)
-    Local $aInfo = _GDIPlus_GraphicsMeasureString($hGfx, $sText, $hFont, $tLayout, $g_hStringFormat)
-    _GDIPlus_FontDispose($hFont)
-    If @error Or Not IsArray($aInfo) Then
+    ; Layout etroit (et non 1000 px) : c'est lui qui provoque l'enroulement.
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGfx, $sText, $hFont, $g_hStringFormat, $iWidth, 1000, $fW, $fH) Then
         Return 0
     EndIf
-    Return Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+    Return Int($fH + 0.5)
 EndFunc
 
 ; === Passage de grade =======================================================
@@ -627,7 +616,7 @@ Func GrandesVacances_HandleClick($iMouseX, $iMouseY)
         If $iSw <= 0 Or $iSh <= 0 Then
             ContinueLoop
         EndIf
-        If $iMouseX >= $iSx And $iMouseX <= ($iSx + $iSw) And $iMouseY >= $iSy And $iMouseY <= ($iSy + $iSh) Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iSx, $iSy, $iSx + $iSw, $iSy + $iSh) Then
             $g_sGvSelType = $g_aGvSkillRects[$i][4]
             $g_iGvSelId = Int($g_aGvSkillRects[$i][5])
             Return True
@@ -644,5 +633,6 @@ Func GrandesVacances_PointInRect($iMouseX, $iMouseY, ByRef $aRect)
     EndIf
     Local $iX = Int($aRect[0])
     Local $iY = Int($aRect[1])
-    Return ($iMouseX >= $iX And $iMouseX <= ($iX + $iW) And $iMouseY >= $iY And $iMouseY <= ($iY + $iH))
+    ; Bornes inclusives d'origine -> HitTest_PointInRect (et non _PointInRectWH).
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH)
 EndFunc

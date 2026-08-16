@@ -36,6 +36,22 @@ Func HitTest_PointInRect($iPointX, $iPointY, $iLeft, $iTop, $iRight, $iBottom)
     Return ($iPointX >= $iLeft And $iPointX <= $iRight And $iPointY >= $iTop And $iPointY <= $iBottom)
 EndFunc
 
+; Point ecran a l'interieur d'un rectangle donne en (x, y, largeur, hauteur).
+; ATTENTION : la convention n'est PAS celle de HitTest_PointInRect ci-dessus.
+; Ici gauche/haut sont INCLUSIFS et droite/bas EXCLUSIFS ($iX + $iW n'appartient
+; pas au rectangle), qui est la convention naturelle d'un rectangle de largeur w :
+; deux rectangles jointifs ne se recouvrent pas d'un pixel. HitTest_PointInRect,
+; lui, a ses 4 bornes inclusives.
+; Choisir l'un ou l'autre selon l'operateur du site d'origine, jamais par
+; uniformisation :  mx <= X+W -> PointInRect  /  mx < X+W -> PointInRectWH.
+; Un rectangle degenere ($iW <= 0 ou $iH <= 0) ne contient rien.
+Func HitTest_PointInRectWH($iPointX, $iPointY, $iX, $iY, $iW, $iH)
+    If $iW <= 0 Or $iH <= 0 Then
+        Return False
+    EndIf
+    Return ($iPointX >= $iX And $iPointX < $iX + $iW And $iPointY >= $iY And $iPointY < $iY + $iH)
+EndFunc
+
 ; Chevauchement de deux rectangles (utile pour trier/valider des candidats).
 Func HitTest_RectsOverlap($iL1, $iT1, $iR1, $iB1, $iL2, $iT2, $iR2, $iB2)
     Return Not ($iR1 < $iL2 Or $iR2 < $iL1 Or $iB1 < $iT2 Or $iB2 < $iT1)

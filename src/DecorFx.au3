@@ -189,13 +189,10 @@ Func MouseTip_CreateBitmap($iW, $iH, ByRef $hBmp, ByRef $hGfxOut)
     $hGfxOut = 0
     If $iW < 1 Or $iH < 1 Then Return False
 
-    Local $hNewBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    Local $hG = 0
+    Local $hNewBmp = Render_CreateOffscreenBitmap($iW, $iH, $hG)
     If $hNewBmp = 0 Then Return False
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hNewBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hNewBmp)
-        Return False
-    EndIf
+    ; Sous-ensemble de modes (pas d'InterpolationMode) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)

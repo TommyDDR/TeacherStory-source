@@ -625,9 +625,10 @@ Func LateStudent_DrawNoteLines($hGraphics, ByRef $aLines, $iX, $iY, $iW)
         ; Hauteur du segment une fois enroule dans la largeur du billet (le meme
         ; StringFormat partage que Render_DrawBigTextOnGraphics -> meme rendu).
         Local $iSegH = $iFallbackH
-        Local $tMeasure = _GDIPlus_RectFCreate($iX, $iCursorY, $iW, 4000)
-        Local $aInfo = _GDIPlus_GraphicsMeasureString($hGraphics, ($sLine = "" ? " " : $sLine), $hFont, $tMeasure, $g_hStringFormat)
-        If IsArray($aInfo) Then $iSegH = Int(DllStructGetData($aInfo[0], "Height") + 0.5)
+        Local $fW = 0, $fH = 0
+        If Render_MeasureStringWH($hGraphics, ($sLine = "" ? " " : $sLine), $hFont, $g_hStringFormat, $iW, 4000, $fW, $fH) Then
+            $iSegH = Int($fH + 0.5)
+        EndIf
 
         Render_DrawBigTextOnGraphics($hGraphics, $sLine, $iX, $iCursorY, $iLevel, $COLOR_LATE_NOTE_TEXT, $iW, $iSegH + $iGap)
         $iCursorY += $iSegH + $iGap

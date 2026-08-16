@@ -110,7 +110,7 @@ Func Render_EnsureTargetingTitleCache($hGraphics, $iSkillId)
     EndIf
 
     $g_hTargetingTitleCacheBitmap = Render_CreateSmallOutlinedTextBitmap($hGraphics, $sTitle, _
-            $FONT_SMALL, 0xFFFFE764, 0xFF000000, $TARGETING_TITLE_OUTLINE, _
+            $FONT_SMALL, 0xFFFFE764, $COLOR_BLACK, $TARGETING_TITLE_OUTLINE, _
             $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH)
     If $g_hTargetingTitleCacheBitmap = 0 Then
         Return False
@@ -1167,17 +1167,17 @@ Func Render_DrawHudCounterDigitsToGraphics($hGraphics, $sText, $iX, $iY, $bDrawO
         Local $iDigitX = $iBaseX + (($i - 1) * $iAdvance)
 
         If $bDrawOutline Then
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY, $iScale, 0xFF000000)
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
-            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, 0xFF000000)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY, $iScale, $COLOR_BLACK)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY, $iScale, $COLOR_BLACK)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY - $iOutlinePadding, $iScale, $COLOR_BLACK)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY + $iOutlinePadding, $iScale, $COLOR_BLACK)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, $COLOR_BLACK)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY - $iOutlinePadding, $iScale, $COLOR_BLACK)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX - $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, $COLOR_BLACK)
+            Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX + $iOutlinePadding, $iBaseY + $iOutlinePadding, $iScale, $COLOR_BLACK)
         EndIf
 
-        Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY, $iScale, 0xFFFFFFFF)
+        Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iDigitX, $iBaseY, $iScale, $COLOR_WHITE)
     Next
 EndFunc
 
@@ -1552,7 +1552,7 @@ Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
 
     For $i = 0 To 2
         Hud_GetSlotRect($HUD_SLOT_ITEM, $i, $iX, $iY, $iWidth, $iHeight)
-        If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iWidth, $iY + $iHeight) Then
             $iType = $HUD_SLOT_ITEM
             $iIndex = $i
             Return True
@@ -1564,7 +1564,7 @@ Func Hud_FindSlotAt($iMouseX, $iMouseY, ByRef $iType, ByRef $iIndex)
             ContinueLoop
         EndIf
         Hud_GetSlotRect($HUD_SLOT_ACTION, $i, $iX, $iY, $iWidth, $iHeight)
-        If $iMouseX >= $iX And $iMouseX <= $iX + $iWidth And $iMouseY >= $iY And $iMouseY <= $iY + $iHeight Then
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iWidth, $iY + $iHeight) Then
             $iType = $HUD_SLOT_ACTION
             $iIndex = $i
             Return True

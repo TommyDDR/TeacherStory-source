@@ -1693,7 +1693,7 @@ Func CutsceneEditor_HandleMouse()
     Local $iListY = $EDITOR_PANEL_PAD
     Local $iListW = $EDITOR_PANEL_LEFT_W
     Local $iListBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $EDITOR_PANEL_BOTTOM_H - $EDITOR_PANEL_PAD
-    If $iMx >= $iListX And $iMx < $iListX + $iListW And $iMy >= $iListY And $iMy < $iListBottom Then
+    If HitTest_PointInRectWH($iMx, $iMy, $iListX, $iListY, $iListW, $iListBottom - $iListY) Then
         Local $iLine = Int(($iMy - $iListY - 12) / $EDITOR_LIST_LINE_H)
         If $iLine >= 0 And $iLine < UBound($g_aCutsceneEditorSteps) Then
             $g_iCutsceneEditorSelected = $iLine

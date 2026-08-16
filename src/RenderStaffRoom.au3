@@ -276,25 +276,22 @@ Func Render_EnsureStaffRoomCoffeePopupCache($hMeasureGfx, $sText)
     Local $iH = Int($aMeasure[1])
     If $iW < 1 Or $iH < 1 Then Return
 
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    Local $hG = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iW, $iH, $hG)
     If $hBmp = 0 Then Return
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hBmp)
-        Return
-    EndIf
+    ; Sous-ensemble de modes (pas d'InterpolationMode) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hG, 0x00000000)
 
     ; Fond noir opaque.
-    Local $hBg = Render_CreateSolidBrush(0xFF000000)
+    Local $hBg = Render_CreateSolidBrush($COLOR_BLACK)
     _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
     _GDIPlus_BrushDispose($hBg)
 
     ; Texte blanc opaque.
-    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, 0xFFFFFFFF, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $COLOR_WHITE, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hStaffRoomCoffeePopupBmp = $hBmp
@@ -420,25 +417,22 @@ Func Render_EnsureStaffRoomDecorPopupCache($hMeasureGfx, $sText)
     Local $iH = Int($aMeasure[1])
     If $iW < 1 Or $iH < 1 Then Return
 
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    Local $hG = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iW, $iH, $hG)
     If $hBmp = 0 Then Return
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hBmp)
-    If $hG = 0 Then
-        _GDIPlus_BitmapDispose($hBmp)
-        Return
-    EndIf
+    ; Sous-ensemble de modes (pas d'InterpolationMode) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetPixelOffsetMode($hG, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hG, 0)
     _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hG, 0x00000000)
 
     ; Fond noir opaque.
-    Local $hBg = Render_CreateSolidBrush(0xFF000000)
+    Local $hBg = Render_CreateSolidBrush($COLOR_BLACK)
     _GDIPlus_GraphicsFillRect($hG, 0, 0, $iW, $iH, $hBg)
     _GDIPlus_BrushDispose($hBg)
 
     ; Texte blanc opaque.
-    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, 0xFFFFFFFF, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $COLOR_WHITE, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hStaffRoomDecorPopupBmp = $hBmp
@@ -469,7 +463,8 @@ Func Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY)
     Local $iButtonHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_ORANGE_BUTTON))
     Local $iButtonX = Render_ScaledOffset(2)
     Local $iButtonY = Render_ScaledOffset(2)
-    If $iMouseX < $iButtonX Or $iMouseX > $iButtonX + $iButtonWidth Or $iMouseY < $iButtonY Or $iMouseY > $iButtonY + $iButtonHeight Then
+    ; Bornes inclusives d'origine -> HitTest_PointInRect (et non _PointInRectWH).
+    If Not HitTest_PointInRect($iMouseX, $iMouseY, $iButtonX, $iButtonY, $iButtonX + $iButtonWidth, $iButtonY + $iButtonHeight) Then
         Return False
     EndIf
 
@@ -833,7 +828,7 @@ Func Render_DrawIsoGroundSegmentDebug($hGraphics, $iLeftX, $iLeftY, $iRightX, $i
     Local $iBottomX = Int($iMidX + $iDeltaY)
     Local $iBottomY = Int($iMidY + $iDeltaX / 4)
     Local $hPen = _GDIPlus_PenCreate($iColor, 1)
-    Local $hBrushPoint = Render_CreateSolidBrush(0xFFFFFFFF)
+    Local $hBrushPoint = Render_CreateSolidBrush($COLOR_WHITE)
     If $hPen <> 0 Then
         _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iLeftX), Render_WorldToScreenY($iLeftY), Render_WorldToScreenX($iTopX), Render_WorldToScreenY($iTopY), $hPen)
         _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iTopX), Render_WorldToScreenY($iTopY), Render_WorldToScreenX($iRightX), Render_WorldToScreenY($iRightY), $hPen)

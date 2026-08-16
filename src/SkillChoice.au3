@@ -579,8 +579,7 @@ EndFunc
 Func SkillChoice_UpdateHover($iMouseX, $iMouseY)
     $g_iSkillChoiceHoveredCard = -1
     For $i = 0 To UBound($g_aSkillChoiceCardRects) - 1
-        If $iMouseX >= $g_aSkillChoiceCardRects[$i][0] And $iMouseX < ($g_aSkillChoiceCardRects[$i][0] + $g_aSkillChoiceCardRects[$i][2]) And _
-                $iMouseY >= $g_aSkillChoiceCardRects[$i][1] And $iMouseY < ($g_aSkillChoiceCardRects[$i][1] + $g_aSkillChoiceCardRects[$i][3]) Then
+        If HitTest_PointInRectWH($iMouseX, $iMouseY, $g_aSkillChoiceCardRects[$i][0], $g_aSkillChoiceCardRects[$i][1], $g_aSkillChoiceCardRects[$i][2], $g_aSkillChoiceCardRects[$i][3]) Then
             $g_iSkillChoiceHoveredCard = $i
             Return
         EndIf
@@ -597,8 +596,7 @@ Func SkillChoice_HandleClick($iMouseX, $iMouseY)
     EndIf
 
     For $i = 0 To UBound($g_aSkillChoiceCardRects) - 1
-        If $iMouseX >= $g_aSkillChoiceCardRects[$i][0] And $iMouseX < ($g_aSkillChoiceCardRects[$i][0] + $g_aSkillChoiceCardRects[$i][2]) And _
-                $iMouseY >= $g_aSkillChoiceCardRects[$i][1] And $iMouseY < ($g_aSkillChoiceCardRects[$i][1] + $g_aSkillChoiceCardRects[$i][3]) Then
+        If HitTest_PointInRectWH($iMouseX, $iMouseY, $g_aSkillChoiceCardRects[$i][0], $g_aSkillChoiceCardRects[$i][1], $g_aSkillChoiceCardRects[$i][2], $g_aSkillChoiceCardRects[$i][3]) Then
             Local $aProposals = StringSplit($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS], ",", 2)
             If $i >= UBound($aProposals) Then
                 ExitLoop
@@ -756,20 +754,12 @@ Func SkillChoice_Draw($hGraphics)
         $iPageH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     EndIf
 
-    Local $hPageBitmap = _GDIPlus_BitmapCreateFromScan0($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $GDIP_PXF32PARGB)
+    Local $hPageGraphics = 0
+    Local $hPageBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $hPageGraphics)
     If $hPageBitmap = 0 Then
         Return
     EndIf
-    Local $hPageGraphics = _GDIPlus_ImageGetGraphicsContext($hPageBitmap)
-    If $hPageGraphics = 0 Then
-        _GDIPlus_BitmapDispose($hPageBitmap)
-        Return
-    EndIf
-    _GDIPlus_GraphicsSetInterpolationMode($hPageGraphics, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hPageGraphics, 2)
-    _GDIPlus_GraphicsSetSmoothingMode($hPageGraphics, 0)
-    _GDIPlus_GraphicsSetTextRenderingHint($hPageGraphics, $TEXT_RENDER_HINT)
-    _GDIPlus_GraphicsClear($hPageGraphics, 0x00000000)
+    Render_ConfigurePixelArtGraphics($hPageGraphics)
 
     RenderOutGameUi_TileAsset($hPageGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH)
     RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)

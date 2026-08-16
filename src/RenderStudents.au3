@@ -1009,16 +1009,15 @@ Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentInde
     EndIf
 
     If $g_aTableGroupBitmap[$iTableIndex] = 0 Then
-        $g_aTableGroupBitmap[$iTableIndex] = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+        ; Variable intermediaire : le contexte est un parametre ByRef, une case de
+        ; tableau global ne peut pas etre passee telle quelle.
+        Local $hGroupGfx = 0
+        $g_aTableGroupBitmap[$iTableIndex] = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGroupGfx)
+        $g_aTableGroupGraphics[$iTableIndex] = $hGroupGfx
         If $g_aTableGroupBitmap[$iTableIndex] = 0 Then
             Return False
         EndIf
-        $g_aTableGroupGraphics[$iTableIndex] = _GDIPlus_ImageGetGraphicsContext($g_aTableGroupBitmap[$iTableIndex])
-        If $g_aTableGroupGraphics[$iTableIndex] = 0 Then
-            _GDIPlus_BitmapDispose($g_aTableGroupBitmap[$iTableIndex])
-            $g_aTableGroupBitmap[$iTableIndex] = 0
-            Return False
-        EndIf
+        ; Sous-ensemble de modes (pas de hint de texte) : allocation seule mutualisee.
         _GDIPlus_GraphicsSetInterpolationMode($g_aTableGroupGraphics[$iTableIndex], 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($g_aTableGroupGraphics[$iTableIndex], 2)
         _GDIPlus_GraphicsSetSmoothingMode($g_aTableGroupGraphics[$iTableIndex], 0)
@@ -1756,7 +1755,7 @@ Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxW
             EndIf
 
             If $bDraw Then
-                Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sStateName, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iStateColor, 0xFF000000)
+                Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sStateName, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iStateColor, $COLOR_BLACK)
             EndIf
             $iCursorX += $iStateWidth - $paddingRectification
             $bHasState = True

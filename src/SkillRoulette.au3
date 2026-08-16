@@ -381,23 +381,26 @@ Func SkillRoulette_GetBlurredAsset($iAsset)
     EndIf
 
     ; Largeur pleine, hauteur ecrasee -> seule la verticale perd en resolution.
-    Local $hSmall = _GDIPlus_BitmapCreateFromScan0($iSize, $iSmallH, $GDIP_PXF32PARGB)
-    Local $hBlur = _GDIPlus_BitmapCreateFromScan0($iSize, $iSize, $GDIP_PXF32PARGB)
+    Local $hgSmall = 0, $hgBlur = 0
+    Local $hSmall = Render_CreateOffscreenBitmap($iSize, $iSmallH, $hgSmall)
+    Local $hBlur = Render_CreateOffscreenBitmap($iSize, $iSize, $hgBlur)
     If $hSmall = 0 Or $hBlur = 0 Then
+        If $hgSmall <> 0 Then _GDIPlus_GraphicsDispose($hgSmall)
+        If $hgBlur <> 0 Then _GDIPlus_GraphicsDispose($hgBlur)
         If $hSmall <> 0 Then _GDIPlus_BitmapDispose($hSmall)
         If $hBlur <> 0 Then _GDIPlus_BitmapDispose($hBlur)
         _GDIPlus_BitmapDispose($hScaled)
         Return 0
     EndIf
 
-    Local $hgSmall = _GDIPlus_ImageGetGraphicsContext($hSmall)
+    ; Interpolation bicubique (le flou vient du sous-echantillonnage vertical) :
+    ; ce n'est pas le jeu de modes pixel art, seule l'allocation est mutualisee.
     _GDIPlus_GraphicsSetInterpolationMode($hgSmall, 7)
     _GDIPlus_GraphicsSetPixelOffsetMode($hgSmall, 2)
     _GDIPlus_GraphicsClear($hgSmall, 0x00000000)
     _GDIPlus_GraphicsDrawImageRect($hgSmall, $hScaled, 0, 0, $iSize, $iSmallH)
     _GDIPlus_GraphicsDispose($hgSmall)
 
-    Local $hgBlur = _GDIPlus_ImageGetGraphicsContext($hBlur)
     _GDIPlus_GraphicsSetInterpolationMode($hgBlur, 7)
     _GDIPlus_GraphicsSetPixelOffsetMode($hgBlur, 2)
     _GDIPlus_GraphicsClear($hgBlur, 0x00000000)
