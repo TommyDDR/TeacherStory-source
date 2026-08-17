@@ -303,6 +303,13 @@ Func State_NotifyStateApplied($iStudentId, $iEtatId, $bNewState = False)
     If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ASLEEP Then
         SleepBubble_SpawnFallAsleepVfx($iStudentId)
     EndIf
+
+    ; Enervement (US #1000) : teinte rouge de la tete, nuage et papiers, a la
+    ; seule pose de l'etat -- le visage triste, lui, tient tant que l'etat tient
+    ; et vient de $STATE_VFX_TABLE.
+    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ANGRY Then
+        StateFx_BeginAngerFlash($iStudentId)
+    EndIf
 EndFunc
 
 Func State_GetEffectsForTiming($iEtatId, $sTiming)

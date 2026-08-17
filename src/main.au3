@@ -19,6 +19,10 @@
 ; sans dependance au jeu : $ANIM_PI y est declare, et les modules d'animation
 ; l'utilisent.
 #include "SkillHopCurve.au3"
+; Courbes des effets d'etat temporises (#1000). Meme raison d'etre incluse ICI :
+; le module ne depend de rien, et ses constantes ($STATE_FX_ANGER_TINT_STEPS...)
+; sont lues par le rendu comme par le pilote.
+#include "StateFxTiming.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -127,6 +131,11 @@ Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu c
 Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)
 Global Const $COLOR_FLOAT_YELLOW = 0xFFFFF0A6       ; feedback (jaune)
 Global Const $COLOR_SMOKE_TINT_RGB = 0xCBD5E3       ; teinte de base des nuages de fumee (pyjama)
+; Rouge vers lequel la tete d'un eleve enerve est teintee (US #1000). Teinte
+; MULTIPLICATIVE : le vert et le bleu de chaque pixel sont ecrases, le rouge est
+; laisse intact -- un blanc devient ce rouge, un noir reste noir (les contours du
+; pixel art ne bougent pas). Cf. Render_ApplyStudentHeadTintAttributes.
+Global Const $COLOR_STUDENT_HEAD_ANGER_RGB = 0xFF4040
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
 Global Const $FONT_MEDIUM = 2
@@ -317,6 +326,14 @@ Global Const $STUDENT_ETAT_ID_SOFTENED = 36
 ; visuel decrit dans $STATE_VFX_TABLE. Doublon assume de
 ; $RAISE_HAND_STATE_INOFFENSIF (RaiseHand.au3), comme 35 et 36 avant lui.
 Global Const $STUDENT_ETAT_ID_HARMLESS = 17
+; Etats « Mort de rire », « Enerve » et « Criterium » de la table `etats`
+; (US #1000) : declares ici pour la meme raison. Les deux premiers portent un
+; visuel decrit dans $STATE_VFX_TABLE ; les trois portent en plus un effet
+; TEMPORISE (teinte de la tete, bond de la tete, bruit de criterium) pilote par
+; StudentStateFx.au3.
+Global Const $STUDENT_ETAT_ID_LAUGHING = 1
+Global Const $STUDENT_ETAT_ID_ANGRY = 7
+Global Const $STUDENT_ETAT_ID_CRITERIUM = 26
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -1830,6 +1847,19 @@ Global $g_aStudentExprArms[0]
 ; donc sa propre colonne de cle. Cf. Student_SetFaceShakeX.
 Global $g_aStudentFaceShakeX[0]
 Global $g_aStudentCompositeFaceShakeX[0]
+; Teinte rouge de la tete de l'eleve enerve (US #1000) : palier de teinte, de 0
+; (pas de teinte) a $STATE_FX_ANGER_TINT_STEPS (teinte pleine). La tete n'a pas de
+; bitmap a elle -- elle est cuite avec les bras dans le composite haut -- donc la
+; teinte y est cuite aussi, et a sa propre colonne de cle comme le tremblement
+; ci-dessus. Elle est QUANTIFIEE justement pour que la seconde d'animation ne
+; recuise le bitmap qu'une quinzaine de fois au lieu d'une fois par frame.
+Global $g_aStudentHeadTintStep[0]
+Global $g_aStudentCompositeHeadTintStep[0]
+; Bond de tete de l'eleve mort de rire (US #1000) : decalage vertical en px MONDE
+; applique a tout le groupe tete (0 = a sa place). Meme cuisson, meme raison
+; d'avoir sa propre colonne de cle.
+Global $g_aStudentHeadBobY[0]
+Global $g_aStudentCompositeHeadBobY[0]
 ; Tour de tete cuit dans le composite haut (US #741) : meme principe que la
 ; bouche et les bras ci-dessus, le miroir du groupe tete est baked dans le
 ; bitmap plutot que rejoue par frame. Cf. Student_EnsureCompositeUpper.
@@ -2446,6 +2476,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RoomCutscenes.au3"
 #include "SkillCast.au3"
 #include "StudentHeadTraits.au3"
+; Effets d'etat temporises (US #1000) : apres StudentStateVfx.au3 (dont il reprend
+; les offsets de gerbe et la garde de visibilite), Gfx.au3, SoundSystem.au3 et
+; TeacherLogic.au3, qu'il fait tous jouer.
+#include "StudentStateFx.au3"
 #include "StudentSleepBubble.au3"
 #include "PetAureole.au3"
 #include "ExclusionCutscene.au3"
@@ -5775,6 +5809,7 @@ Func Game_Update()
         ; $SKILLMOD_UPDATE du registre).
         SkillAnim_UpdateSchool()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
+        StateFx_Update()
         AssistVisual_Update()
         LateStudent_Update()
         RaiseHand_Update()

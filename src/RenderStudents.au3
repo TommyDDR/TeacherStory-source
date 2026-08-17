@@ -550,6 +550,15 @@ Global $g_fStudentWalkDrawAlpha = 1.0
 ; pendant la cuisson d'un composite (il y serait cuit).
 Global $g_bStudentWalkDrawDefeated = False
 
+; Palier de teinte rouge des SEULES couches de la tete pendant la passe de dessin
+; en cours (US #1000), de 0 (aucune) a $STATE_FX_ANGER_TINT_STEPS. Pose puis remis
+; a 0 par Student_DrawUpperHeadGroupToGraphics, pour les memes raisons que les deux
+; drapeaux ci-dessus : les primitives de couche sont partagees par tout le sprite
+; et ne peuvent pas recevoir la valeur en parametre sans traverser tout le rendu.
+; La valeur est cuite dans le composite haut, pas rejouee par frame : elle n'est
+; donc lue que pendant la cuisson (cf. Student_EnsureCompositeUpper).
+Global $g_iStudentHeadTintDrawStep = 0
+
 ; Direction du regard des eleves debout a l'arrivee en classe (issue #707) :
 ; True = tete flippee (regard a droite), False = orientation par defaut (gauche).
 ; Tous les eleves debout suivent cette meme valeur, changee simultanement par la
@@ -582,6 +591,35 @@ Func Render_ApplyStudentExitFadeAttributes($fAlpha, $bDefeated = False)
     DllStructSetData($tMatrix, "m", $fBrightness, 7)
     DllStructSetData($tMatrix, "m", $fBrightness, 13)
     DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
+; Attributs de teinte de la tete d'un eleve enerve (US #1000). Handle statique
+; partage, matrice re-ecrite a chaque appel, comme le fondu ci-dessus.
+;
+; Teinte MULTIPLICATIVE : chaque canal est mis a l'echelle du canal correspondant
+; de $iRgb, interpole depuis 1.0 selon $fRatio. Un pixel blanc vire donc vers
+; $iRgb, un pixel noir reste noir -- les contours du pixel art tiennent, ce qu'un
+; melange additif vers le rouge aurait delave. Le canal rouge de la couleur cible
+; valant 255, la teinte ne fait qu'ECRASER le vert et le bleu : la tete rougit
+; sans jamais s'eclaircir.
+Func Render_ApplyStudentHeadTintAttributes($iRgb, $fRatio)
+    Static $hAttributes = 0
+    If $hAttributes = 0 Then
+        $hAttributes = _GDIPlus_ImageAttributesCreate()
+        If $hAttributes = 0 Then Return 0
+    EndIf
+    If $fRatio < 0 Then
+        $fRatio = 0
+    ElseIf $fRatio > 1 Then
+        $fRatio = 1
+    EndIf
+
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 1 - $fRatio * (1 - BitAND(BitShift($iRgb, 16), 0xFF) / 255), 1)
+    DllStructSetData($tMatrix, "m", 1 - $fRatio * (1 - BitAND(BitShift($iRgb, 8), 0xFF) / 255), 7)
+    DllStructSetData($tMatrix, "m", 1 - $fRatio * (1 - BitAND($iRgb, 0xFF) / 255), 13)
     _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
     Return $hAttributes
 EndFunc
@@ -1512,6 +1550,11 @@ Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSr
         $hAttributes = Render_ApplyStudentExitFadeAttributes($g_fStudentWalkDrawAlpha, $g_bStudentWalkDrawDefeated)
     ElseIf $g_bStudentWalkDrawDefeated Then
         $hAttributes = Render_CreateDefeatedStudentImageAttributes()
+    ElseIf $g_iStudentHeadTintDrawStep > 0 Then
+        ; Teinte de l'eleve enerve (US #1000), en DERNIER : un eleve qui quitte la
+        ; classe ou qui est battu n'a plus a rougir, son fondu et son grisage
+        ; passent devant.
+        $hAttributes = Render_ApplyStudentHeadTintAttributes($COLOR_STUDENT_HEAD_ANGER_RGB, StateFx_AngerTintRatio($g_iStudentHeadTintDrawStep))
     EndIf
     If $hAttributes <> 0 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH), $hAttributes)
@@ -1526,13 +1569,16 @@ Func Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, $iWidth,
         Return
     EndIf
 
-    ; Fondu de sortie de classe (issue #638) et grisage « vaincu » du marcheur
-    ; (US #912), cf. Render_DrawStudentLayerToGraphics.
+    ; Fondu de sortie de classe (issue #638), grisage « vaincu » du marcheur
+    ; (US #912) et teinte de l'enerve (US #1000), cf. Render_DrawStudentLayerToGraphics.
+    ; Les cheveux passent par ici : ils rougissent donc comme le reste de la tete.
     Local $hAttributes = 0
     If $g_fStudentWalkDrawAlpha < 0.995 Then
         $hAttributes = Render_ApplyStudentExitFadeAttributes($g_fStudentWalkDrawAlpha, $g_bStudentWalkDrawDefeated)
     ElseIf $g_bStudentWalkDrawDefeated Then
         $hAttributes = Render_CreateDefeatedStudentImageAttributes()
+    ElseIf $g_iStudentHeadTintDrawStep > 0 Then
+        $hAttributes = Render_ApplyStudentHeadTintAttributes($COLOR_STUDENT_HEAD_ANGER_RGB, StateFx_AngerTintRatio($g_iStudentHeadTintDrawStep))
     EndIf
     If $hAttributes <> 0 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iWidth, $iHeight, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight), $hAttributes)

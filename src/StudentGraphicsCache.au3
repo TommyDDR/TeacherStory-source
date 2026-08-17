@@ -150,6 +150,10 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentExprArms[0]
     ReDim $g_aStudentFaceShakeX[0]
     ReDim $g_aStudentCompositeFaceShakeX[0]
+    ReDim $g_aStudentHeadTintStep[0]
+    ReDim $g_aStudentCompositeHeadTintStep[0]
+    ReDim $g_aStudentHeadBobY[0]
+    ReDim $g_aStudentCompositeHeadBobY[0]
     ; Versions par eleve remises a zero avec les composites (issue #737) : le
     ; bump global ci-dessus suffit a salir les composites de table, les compteurs
     ; individuels repartent donc de zero pour la nouvelle cohorte.
@@ -240,6 +244,11 @@ Func Student_InitBarsCache()
 EndFunc
 
 Func Student_RebuildCompositeCache()
+    ; Nouvelle cohorte : les horloges d'effets d'etat de l'ancienne n'ont plus de
+    ; sens et teindraient la tete d'un remplacant (US #1000). Avant le dispose,
+    ; tant que les tableaux de teinte et de bond sont encore a la taille lue par
+    ; les setters du module.
+    StateFx_Reset()
     Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeLower[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeUpper[UBound($g_aStudents)]
@@ -257,11 +266,17 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentExprArms[UBound($g_aStudents)]
     ReDim $g_aStudentFaceShakeX[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeFaceShakeX[UBound($g_aStudents)]
+    ReDim $g_aStudentHeadTintStep[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeHeadTintStep[UBound($g_aStudents)]
+    ReDim $g_aStudentHeadBobY[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeHeadBobY[UBound($g_aStudents)]
     For $i = 0 To UBound($g_aStudents) - 1
         $g_aStudentExprMouth[$i] = -1
         $g_aStudentExprEyes[$i] = -1
         $g_aStudentExprArms[$i] = -1
         $g_aStudentFaceShakeX[$i] = 0
+        $g_aStudentHeadTintStep[$i] = 0
+        $g_aStudentHeadBobY[$i] = 0
     Next
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
@@ -291,6 +306,8 @@ Func Student_RebuildCompositeCache()
         $g_aStudentCompositeEyes[$i] = Student_GetCurrentEyesId($i)
         $g_aStudentCompositeHeadTurned[$i] = Student_IsHeadTurned($i)
         $g_aStudentCompositeFaceShakeX[$i] = 0
+        $g_aStudentCompositeHeadTintStep[$i] = 0
+        $g_aStudentCompositeHeadBobY[$i] = 0
         $g_aStudentCompositeLowerKo[$i] = Student_IsKo($i)
     Next
 
@@ -691,6 +708,16 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
         $iDstX += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_X)
         $iDstY += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_Y)
     EndIf
+    ; Bond de la tete du mort de rire (US #1000) : meme principe que le decalage
+    ; KO ci-dessus, applique sur l'ancre du GROUPE pour que les quatre couches
+    ; descendent ensemble -- un visage qui glisserait seul dans sa tete est ce que
+    ; fait le tremblement, pas ce que demande le rire.
+    $iDstY += Render_ScaledOffset(Student_GetHeadBobY($iIndex))
+    ; Teinte rouge de l'enerve (US #1000) : posee autour des SEULES couches de la
+    ; tete, donc ici et pas plus haut dans le rendu -- les bras du meme composite
+    ; ne rougissent pas. Remise a 0 en sortie : la valeur voyage par global (cf.
+    ; $g_iStudentHeadTintDrawStep), la laisser trainer teinterait le sprite suivant.
+    $g_iStudentHeadTintDrawStep = Student_GetHeadTintStep($iIndex)
     ; Visage qui tremble (US #952) : les seules couches yeux et bouche glissent
     ; horizontalement, la tete et les cheveux restent ou ils sont. Sous le miroir
     ; d'un tour de tete le decalage part de l'autre cote (la transformation vaut
@@ -704,6 +731,7 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
         Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y))
     EndIf
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
+    $g_iStudentHeadTintDrawStep = 0
 EndFunc
 
 ; Meme groupe tete, dessine sous un miroir horizontal autour de son propre centre
@@ -754,6 +782,34 @@ EndFunc
 Func Student_GetFaceShakeX($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentFaceShakeX) Then Return 0
     Return Int($g_aStudentFaceShakeX[$iIndex])
+EndFunc
+
+; --- Teinte et bond de la tete (US #1000) ------------------------------------
+; Palier de teinte rouge (0 = aucune) et decalage vertical du groupe tete en px
+; MONDE (0 = a sa place), poses par StudentStateFx.au3 tant que l'eleve porte
+; l'etat « Enerve » / « Mort de rire ». Comme le tremblement ci-dessus, les deux
+; valeurs sont cuites dans le composite haut et ont chacune leur colonne de cle
+; (cf. Student_EnsureCompositeUpper) : la teinte change ~16 fois sur la seconde
+; du flash, le bond toutes les 100 ms, soit moins souvent que le tremblement
+; (50 ms) deja accepte -- et ni l'un ni l'autre ne touche la silhouette.
+Func Student_SetHeadTintStep($iIndex, $iStep)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadTintStep) Then Return
+    $g_aStudentHeadTintStep[$iIndex] = Int($iStep)
+EndFunc
+
+Func Student_GetHeadTintStep($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadTintStep) Then Return 0
+    Return Int($g_aStudentHeadTintStep[$iIndex])
+EndFunc
+
+Func Student_SetHeadBobY($iIndex, $iDy)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadBobY) Then Return
+    $g_aStudentHeadBobY[$iIndex] = Int($iDy)
+EndFunc
+
+Func Student_GetHeadBobY($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadBobY) Then Return 0
+    Return Int($g_aStudentHeadBobY[$iIndex])
 EndFunc
 
 ; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
@@ -852,6 +908,10 @@ EndFunc
 ; Le tremblement du visage (US #952) a en revanche SA colonne de cle : rien
 ; d'autre ne change quand les yeux et la bouche glissent d'1 px. Il ne touche que
 ; des pixels interieurs, les contours de glow restent donc valides eux aussi.
+; Meme raisonnement pour la teinte et le bond de tete (US #1000), une colonne
+; chacun : la teinte ne repeint que l'interieur, et le bond deplace la tete de la
+; largeur d'un cheveu dans un contour deja floute -- comme le tour de tete, il ne
+; vaut pas trois convolutions toutes les 100 ms.
 ; Refait le composite BAS quand l'eleve entre ou sort de l'etat KO (US #858) :
 ; c'est la seule chose qui change ce bitmap, ses bras y etant dessines pour
 ; passer derriere le plateau de sa table. Les bitmaps de glow sont derives de
@@ -897,11 +957,15 @@ Func Student_EnsureCompositeUpper($iIndex)
     Local $iEyesId = Student_GetCurrentEyesId($iIndex)
     Local $bHeadTurned = Student_IsHeadTurned($iIndex)
     Local $iFaceShakeX = Student_GetFaceShakeX($iIndex)
+    Local $iHeadTintStep = Student_GetHeadTintStep($iIndex)
+    Local $iHeadBobY = Student_GetHeadBobY($iIndex)
     If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
             And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex _
             And $g_aStudentCompositeEyes[$iIndex] = $iEyesId _
             And $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned _
-            And $g_aStudentCompositeFaceShakeX[$iIndex] = $iFaceShakeX Then
+            And $g_aStudentCompositeFaceShakeX[$iIndex] = $iFaceShakeX _
+            And $g_aStudentCompositeHeadTintStep[$iIndex] = $iHeadTintStep _
+            And $g_aStudentCompositeHeadBobY[$iIndex] = $iHeadBobY Then
         Return
     EndIf
     Local $bArmsChanged = ($g_aStudentCompositeUpper[$iIndex] = 0 Or $g_aStudentCompositeArms[$iIndex] <> $iArmsIndex)
@@ -922,6 +986,8 @@ Func Student_EnsureCompositeUpper($iIndex)
     $g_aStudentCompositeEyes[$iIndex] = $iEyesId
     $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned
     $g_aStudentCompositeFaceShakeX[$iIndex] = $iFaceShakeX
+    $g_aStudentCompositeHeadTintStep[$iIndex] = $iHeadTintStep
+    $g_aStudentCompositeHeadBobY[$iIndex] = $iHeadBobY
 
     ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
     ; perimes, on les recuit sur la nouvelle pose (cf. en-tete). Sauf pendant une

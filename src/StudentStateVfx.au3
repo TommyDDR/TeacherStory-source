@@ -23,6 +23,11 @@
 ;    juste a la table si l'endormi est bien le visuel gagnant.
 ;  - l'aureole du chouchou n'entre pas dans l'ordre de priorite : c'est un
 ;    marqueur de statut, pas un etat de sante, et il se cumule avec le reste.
+;  - les effets TEMPORISES d'un etat (US #1000 : teinte rouge de l'enerve, bond
+;    de tete du mort de rire, bruit du criterium) vivent dans StudentStateFx.au3.
+;    Ce qui reste ici est le VISAGE que ces etats portent, seule chose que la
+;    table sait decrire : elle dit quel trait s'affiche, pas comment il evolue
+;    dans le temps.
 ; ============================================================================
 
 ; Valeur de colonne « laisse deduire » : la ligne n'impose rien sur ce trait, il
@@ -55,8 +60,11 @@ Global Const $STATE_VFX_ROW_ASLEEP = 1
 Global Const $STATE_VFX_ROW_SOFTENED = 2
 Global Const $STATE_VFX_ROW_HEADACHE = 3
 Global Const $STATE_VFX_ROW_HARMLESS = 4
+Global Const $STATE_VFX_ROW_LAUGHING = 5
+Global Const $STATE_VFX_ROW_ANGRY = 6
 
-; La table. Ordre = priorite : KO > Endormi > Ramollo > Mal au crane > Inoffensif.
+; La table. Ordre = priorite : KO > Endormi > Ramollo > Mal au crane > Inoffensif
+; > Mort de rire > Enerve.
 ; La priorite se joue AVANT la force : un eleve KO et inoffensif retombe sur la
 ; ligne KO, donc sur un visage impose -- l'inoffensif ne repasse pas derriere.
 ;   ETAT_ID : etat de la table `etats` qui declenche le visuel
@@ -64,12 +72,19 @@ Global Const $STATE_VFX_ROW_HARMLESS = 4
 ;   MOUTH   : colonne de bouche portee, ou $STATE_VFX_KEEP
 ;   FX_NAME : effet de particules reseme en boucle sur la tete, ou "" (aucun)
 ;   TIER    : $STATE_VFX_TIER_FORCE ou $STATE_VFX_TIER_DEFAULT (cf. ci-dessus)
-Global Const $STATE_VFX_TABLE[5][5] = [ _
+; Mort de rire et Enerve (US #1000) sont en tier DEFAUT : ce sont des HUMEURS, pas
+; des mises hors d'etat comme le KO ou l'endormi -- une animation de skill garde
+; la main sur le visage de l'eleve, et l'humeur revient quand elle est levee.
+; Leur FX_NAME est vide : la gerbe de l'enerve part UNE fois, a la pose de l'etat
+; (StateFx_BeginAngerFlash), la ou la colonne ne sait que rejouer en boucle.
+Global Const $STATE_VFX_TABLE[7][5] = [ _
         [$STUDENT_ETAT_ID_KO, $STUDENT_EYES_KO, $STUDENT_MOUTH_NONE, "", $STATE_VFX_TIER_FORCE], _
         [$STUDENT_ETAT_ID_ASLEEP, $STUDENT_EYES_ASLEEP, $STATE_VFX_KEEP, "", $STATE_VFX_TIER_FORCE], _
         [$STUDENT_ETAT_ID_SOFTENED, $STUDENT_EYES_RAMOLLO, $STUDENT_MOUTH_OH, $TCS_GFX_BUBBLES, $STATE_VFX_TIER_FORCE], _
         [$STUDENT_ETAT_ID_HEADACHE, $STUDENT_EYES_MAL_CRANE, $STUDENT_MOUTH_OOH, "", $STATE_VFX_TIER_FORCE], _
-        [$STUDENT_ETAT_ID_HARMLESS, $STUDENT_EYES_VALIUM, $STUDENT_MOUTH_OUVERTE, "", $STATE_VFX_TIER_DEFAULT]]
+        [$STUDENT_ETAT_ID_HARMLESS, $STUDENT_EYES_VALIUM, $STUDENT_MOUTH_OUVERTE, "", $STATE_VFX_TIER_DEFAULT], _
+        [$STUDENT_ETAT_ID_LAUGHING, $STATE_VFX_KEEP, $STUDENT_MOUTH_OUVERTE, "", $STATE_VFX_TIER_DEFAULT], _
+        [$STUDENT_ETAT_ID_ANGRY, $STUDENT_EYES_MAL_CRANE, $STUDENT_MOUTH_TRISTE, "", $STATE_VFX_TIER_DEFAULT]]
 
 ; --- Boucle de particules ---------------------------------------------------
 ; $TCS_GFX_BUBBLES est un BURST : il seme sa gerbe et s'eteint. Un visuel qui
