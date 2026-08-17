@@ -38,14 +38,35 @@
 ;      granularite tres fine, prete pour un reglage continu.
 ;
 ;  Ce module ne connait que des chemins absolus et un handle de fenetre : il ne
-;  touche a aucun etat du jeu. Le parseur d'entete et la conversion de volume
-;  sont des fonctions pures, testees dans tests\test_wav_header.au3.
+;  touche a aucun etat du jeu. Le parseur d'entete, la conversion de volume et
+;  la SELECTION DE VOIX sont des fonctions pures, testees dans
+;  tests\test_wav_header.au3 et tests\test_sfx_voices.au3.
+;
+;  Pool de voix (issue #1002)
+;  -------------------------
+;  Un buffer DirectSound PORTE son echantillon : jouer le son B sur la voix du
+;  son A ferait entendre A. Une voix est donc REBRANCHABLE mais pas
+;  interchangeable -- la relier a un autre son veut dire relacher son duplicata
+;  et en refaire un depuis le maitre voulu (_DSfx_RebindVoice), ce qui ne recopie
+;  aucune donnee puisque DuplicateSoundBuffer partage l'echantillon.
+;
+;  Sans ce rebranchement, une voix restait liee a vie a un fichier et le pool ne
+;  faisait que croitre : passe le plafond, le son suivant JAMAIS JOUE ENCORE
+;  n'obtenait plus aucune voix et restait muet pour toute la partie (issue #1002,
+;  sonnerie et clavier inaudibles). Le plafond, lui, reste : le pool est balaye
+;  avec un GetStatus par voix a CHAQUE lecture, une voix par son distinct ferait
+;  donc payer 93 allers-retours COM dans une frame mono-thread -- le gel que ce
+;  module devait supprimer. Il borne les voix SIMULTANEES et la longueur de ce
+;  balayage, pas le nombre de sons du jeu.
 ;
 ;  Repli
 ;  -----
 ;  Si DirectSound n'est pas disponible, DSfx_IsReady() reste False et
 ;  SoundSystem.au3 garde son chemin MCI historique : le jeu se comporte alors
-;  exactement comme avant.
+;  exactement comme avant. Le repli joue aussi PAR FICHIER : DSfx_Play rend -1
+;  quand un fichier precis est refuse (illisible, format refuse par le
+;  peripherique), et l'appelant enchaine sur son chemin MCI -- rien n'ayant ete
+;  joue, il n'y a pas de double lecture.
 ; ============================================================================
 
 ; --- Interfaces COM ---------------------------------------------------------
@@ -100,12 +121,20 @@ Global Const $DSFX_VOLUME_MAX = 0            ; DSBVOLUME_MAX (niveau du fichier)
 Global Const $DSFX_WAVEFORMAT_STRUCT = "ushort wFormatTag;ushort nChannels;dword nSamplesPerSec;" & _
         "dword nAvgBytesPerSec;ushort nBlockAlign;ushort wBitsPerSample;ushort cbSize"
 
-; Plafond de buffers (voix) crees simultanement, toutes lectures confondues.
-; Une voix = un buffer DirectSound ; les duplicatas PARTAGENT l'echantillon,
-; le cout d'une voix de plus est donc marginal. Au-dela du plafond, la lecture
-; la plus ancienne est recyclee (elle est coupee), meme regle de degradation
-; que le pool de voix MCI qu'il remplace.
+; Plafond de voix (buffers) existant SIMULTANEMENT, toutes lectures confondues.
+; Il borne deux choses : combien de sons peuvent sonner en meme temps, et la
+; longueur du balayage paye a chaque lecture (un GetStatus par voix). Il ne borne
+; PAS le nombre de sons differents que la partie peut entendre : au-dela du
+; plafond, une voix est rebranchee au son demande, en preferant une voix qui ne
+; joue plus (rien n'est coupe). Cf. la cascade de DSfx_SelectVoice.
 Global Const $DSFX_MAX_TOTAL_VOICES = 16
+
+; Decisions rendues par DSfx_SelectVoice. Separer la DECISION de son execution
+; est ce qui rend le pool testable : la selection ne touche a aucun COM.
+Global Const $DSFX_SEL_NONE = 0     ; aucun slot possible (plafond <= 0 uniquement)
+Global Const $DSFX_SEL_PLAY = 1     ; jouer sur $iVoice, deja liee a ce son
+Global Const $DSFX_SEL_REBIND = 2   ; relier $iVoice au son demande avant de jouer
+Global Const $DSFX_SEL_CREATE = 3   ; ouvrir une voix de plus
 
 ; --- Etat -------------------------------------------------------------------
 Global $g_oDSfxDevice = 0          ; IDirectSound8
@@ -114,12 +143,14 @@ Global $g_bDSfxReady = False
 Global $g_aDSfxPaths[0]            ; chemin absolu du fichier
 Global $g_aDSfxMasterObjs[0]       ; buffer maitre (celui qui porte l'echantillon)
 Global $g_aDSfxMasterPtrs[0]       ; son pointeur brut, requis par DuplicateSoundBuffer
+Global $g_aDSfxFailedPaths[0]      ; fichiers refuses, pour ne plus les relire du disque
 
 Global $g_aDSfxVoiceObjs[0]        ; buffer de la voix (maitre ou duplicata)
-Global $g_aDSfxVoiceSoundIdx[0]    ; index du son porte par la voix
+Global $g_aDSfxVoiceSoundIdx[0]    ; index du son porte par la voix (-1 = slot mort)
 Global $g_aDSfxVoicePaths[0]       ; chemin du son porte (suivi cote appelant)
 Global $g_aDSfxVoiceStartTimers[0] ; TimerInit du dernier Play (recyclage)
 Global $g_aDSfxVoiceVolumes[0]     ; dernier volume REELLEMENT pousse (1 = aucun)
+Global $g_aDSfxVoiceLooping[0]     ; voix en boucle NATIVE (elle ne finira jamais seule)
 
 ; ----------------------------------------------------------------------------
 ;  Cycle de vie
@@ -171,6 +202,7 @@ Func DSfx_Shutdown()
     ReDim $g_aDSfxVoicePaths[0]
     ReDim $g_aDSfxVoiceStartTimers[0]
     ReDim $g_aDSfxVoiceVolumes[0]
+    ReDim $g_aDSfxVoiceLooping[0]
 
     For $i = 0 To UBound($g_aDSfxMasterObjs) - 1
         If IsObj($g_aDSfxMasterObjs[$i]) Then $g_aDSfxMasterObjs[$i] = 0
@@ -178,6 +210,7 @@ Func DSfx_Shutdown()
     ReDim $g_aDSfxMasterObjs[0]
     ReDim $g_aDSfxMasterPtrs[0]
     ReDim $g_aDSfxPaths[0]
+    ReDim $g_aDSfxFailedPaths[0]
 
     $g_oDSfxDevice = 0
     $g_bDSfxReady = False
@@ -288,15 +321,22 @@ EndFunc
 ; Index du son de $sFullPath, en le chargeant a la premiere demande. -1 si le
 ; fichier est absent, illisible, ou si DirectSound refuse le buffer.
 ; Le chargement reste PARESSEUX : la RAM est bornee par ce qui est joue.
+;
+; Un echec est MEMORISE : sans cela, un fichier refuse etait relu du disque a
+; chaque lecture (FileRead complet + recopie en structure), soit exactement le
+; gel par lecture que #986 avait supprime. L'appelant, lui, retombe sur MCI.
 Func _DSfx_GetSoundIndex($sFullPath)
     For $i = 0 To UBound($g_aDSfxPaths) - 1
         If $g_aDSfxPaths[$i] = $sFullPath Then Return $i
+    Next
+    For $i = 0 To UBound($g_aDSfxFailedPaths) - 1
+        If $g_aDSfxFailedPaths[$i] = $sFullPath Then Return -1
     Next
 
     Local $tFile, $iDataOffset, $iDataSize, $iChannels, $iSampleRate, $iBits, $iFormatTag
     If Not DSfx_LoadWavFile($sFullPath, $tFile, $iDataOffset, $iDataSize, _
             $iChannels, $iSampleRate, $iBits, $iFormatTag) Then
-        Return -1
+        Return _DSfx_MarkSoundFailed($sFullPath)
     EndIf
 
     Local $tFormat = DllStructCreate($DSFX_WAVEFORMAT_STRUCT)
@@ -318,12 +358,15 @@ Func _DSfx_GetSoundIndex($sFullPath)
 
     Local $pBuffer = 0
     If $g_oDSfxDevice.CreateSoundBuffer(DllStructGetPtr($tDesc), $pBuffer, 0) <> 0 Or $pBuffer = 0 Then
-        Return -1
+        Return _DSfx_MarkSoundFailed($sFullPath)
     EndIf
 
     Local $oBuffer = ObjCreateInterface($pBuffer, $DSFX_IID_SOUNDBUFFER8, $DSFX_METHODS_SOUNDBUFFER)
-    If Not IsObj($oBuffer) Then Return -1
-    If Not _DSfx_FillBuffer($oBuffer, $tFile, $iDataOffset, $iDataSize) Then Return -1
+    If Not IsObj($oBuffer) Then Return _DSfx_MarkSoundFailed($sFullPath)
+    If Not _DSfx_FillBuffer($oBuffer, $tFile, $iDataOffset, $iDataSize) Then
+        $oBuffer = 0 ; Release : le buffer ne sera jamais enregistre
+        Return _DSfx_MarkSoundFailed($sFullPath)
+    EndIf
 
     Local $iN = UBound($g_aDSfxPaths)
     ReDim $g_aDSfxPaths[$iN + 1]
@@ -333,6 +376,14 @@ Func _DSfx_GetSoundIndex($sFullPath)
     $g_aDSfxMasterObjs[$iN] = $oBuffer
     $g_aDSfxMasterPtrs[$iN] = $pBuffer
     Return $iN
+EndFunc
+
+; Retient un fichier comme refuse et rend -1, la valeur attendue par l'appelant.
+Func _DSfx_MarkSoundFailed($sFullPath)
+    Local $iN = UBound($g_aDSfxFailedPaths)
+    ReDim $g_aDSfxFailedPaths[$iN + 1]
+    $g_aDSfxFailedPaths[$iN] = $sFullPath
+    Return -1
 EndFunc
 
 ; Recopie l'echantillon dans le buffer DirectSound. Lock peut rendre la zone en
@@ -375,16 +426,6 @@ Func _DSfx_IsVoiceFree($iVoice)
     Return (BitAND($iStatus, $DSFX_STATUS_PLAYING) = 0)
 EndFunc
 
-; Nombre de voix qui jouent actuellement ce son.
-Func _DSfx_CountPlaying($iSoundIndex)
-    Local $iCount = 0
-    For $i = 0 To UBound($g_aDSfxVoiceObjs) - 1
-        If $g_aDSfxVoiceSoundIdx[$i] <> $iSoundIndex Then ContinueLoop
-        If Not _DSfx_IsVoiceFree($i) Then $iCount += 1
-    Next
-    Return $iCount
-EndFunc
-
 ; Cree une voix pour un son : duplicata du buffer maitre, qui PARTAGE
 ; l'echantillon (position de lecture et volume, eux, sont propres au duplicata).
 Func _DSfx_OpenVoice($iSoundIndex, $sFullPath)
@@ -403,55 +444,205 @@ Func _DSfx_OpenVoice($iSoundIndex, $sFullPath)
     ReDim $g_aDSfxVoicePaths[$iN + 1]
     ReDim $g_aDSfxVoiceStartTimers[$iN + 1]
     ReDim $g_aDSfxVoiceVolumes[$iN + 1]
+    ReDim $g_aDSfxVoiceLooping[$iN + 1]
 
     $g_aDSfxVoiceObjs[$iN] = $oDuplicate
     $g_aDSfxVoiceSoundIdx[$iN] = $iSoundIndex
     $g_aDSfxVoicePaths[$iN] = $sFullPath
     $g_aDSfxVoiceStartTimers[$iN] = 0
     $g_aDSfxVoiceVolumes[$iN] = 1 ; hors plage -10000..0 : force le premier reglage
+    $g_aDSfxVoiceLooping[$iN] = False
     Return $iN
 EndFunc
 
-; Choisit la voix qui va jouer ce son. Dans l'ordre : une voix libre de ce son,
-; sinon une voix neuve tant que les deux plafonds le permettent, sinon la
-; lecture la plus ancienne (seule branche qui coupe un son).
-Func _DSfx_AcquireVoice($iSoundIndex, $sFullPath, $iMaxVoicesForSound)
-    Local $iFree = -1, $iOldest = -1, $iOldestSame = -1
-    Local $fOldest = -1, $fOldestSame = -1
-    Local $iPlayingSame = 0
+; Relie une voix EXISTANTE a un AUTRE son. Un buffer DirectSound porte son
+; echantillon : jouer B sur la voix de A ferait entendre A. On relache donc le
+; duplicata et on en refait un depuis le maitre voulu -- sans recopie
+; d'echantillon, DuplicateSoundBuffer partageant la memoire du son.
+Func _DSfx_RebindVoice($iVoice, $iSoundIndex, $sFullPath)
+    If IsObj($g_aDSfxVoiceObjs[$iVoice]) Then
+        $g_aDSfxVoiceObjs[$iVoice].Stop() ; ne jamais relacher un buffer en lecture
+        $g_aDSfxVoiceObjs[$iVoice] = 0    ; Release
+    EndIf
 
-    For $i = 0 To UBound($g_aDSfxVoiceObjs) - 1
-        Local $bSameSound = ($g_aDSfxVoiceSoundIdx[$i] = $iSoundIndex)
-        If _DSfx_IsVoiceFree($i) Then
-            If $bSameSound And $iFree < 0 Then $iFree = $i
+    Local $pDuplicate = 0
+    If $g_oDSfxDevice.DuplicateSoundBuffer($g_aDSfxMasterPtrs[$iSoundIndex], $pDuplicate) <> 0 _
+            Or $pDuplicate = 0 Then
+        _DSfx_MarkVoiceDead($iVoice)
+        Return False
+    EndIf
+
+    Local $oDuplicate = ObjCreateInterface($pDuplicate, $DSFX_IID_SOUNDBUFFER8, $DSFX_METHODS_SOUNDBUFFER)
+    If Not IsObj($oDuplicate) Then
+        _DSfx_MarkVoiceDead($iVoice)
+        Return False
+    EndIf
+
+    $g_aDSfxVoiceObjs[$iVoice] = $oDuplicate
+    $g_aDSfxVoiceSoundIdx[$iVoice] = $iSoundIndex
+    $g_aDSfxVoicePaths[$iVoice] = $sFullPath
+    $g_aDSfxVoiceStartTimers[$iVoice] = 0
+    $g_aDSfxVoiceLooping[$iVoice] = False
+    ; Le duplicata NAIT au volume du maitre (0 dB), pas a celui de l'ancienne
+    ; voix : le volume memorise ne vaut plus rien, on force le prochain reglage.
+    $g_aDSfxVoiceVolumes[$iVoice] = 1
+    Return True
+EndFunc
+
+; Vide un slot dont le buffer a ete perdu. Il se relit alors comme LIBRE et comme
+; portant un « autre son » : la selection le rebranchera en priorite, le pool se
+; repare donc de lui-meme au lieu de garder un trou definitif.
+Func _DSfx_MarkVoiceDead($iVoice)
+    $g_aDSfxVoiceObjs[$iVoice] = 0
+    $g_aDSfxVoiceSoundIdx[$iVoice] = -1
+    $g_aDSfxVoicePaths[$iVoice] = ""
+    $g_aDSfxVoiceStartTimers[$iVoice] = 0
+    $g_aDSfxVoiceVolumes[$iVoice] = 1
+    $g_aDSfxVoiceLooping[$iVoice] = False
+EndFunc
+
+; Choisit la voix qui jouera $iSoundIndex. Fonction PURE : tout l'etat du pool
+; arrive par les quatre tableaux paralleles, rien n'est interroge ni modifie.
+;   $aSoundIdx[i] : son porte par la voix i (-1 = slot mort). Fait AUTORITE sur
+;                   le nombre de voix : les trois autres tableaux sont lus aux
+;                   memes indices.
+;   $aFree[i]     : la voix i ne joue plus (jamais jouee, finie, ou arretee)
+;   $aElapsed[i]  : ms depuis son dernier Play (plus grand = moins recente)
+;   $aLoop[i]     : la voix i joue en boucle NATIVE, elle ne finira jamais seule
+; Renvoie un $DSFX_SEL_* et pose $iVoice (-1 pour CREATE et NONE).
+;
+; GARANTIE : des que le plafond autorise un slot, le resultat n'est JAMAIS
+; $DSFX_SEL_NONE -- un son demande part toujours, quitte a en couper un autre.
+; C'est l'absence de cette garantie qui rendait muet le 17e son distinct d'une
+; partie (issue #1002).
+; $DSFX_SEL_PLAY n'est rendu que sur un slot qui porte DEJA le son demande :
+; jouer sur la voix d'un autre son ferait entendre cet autre son.
+Func DSfx_SelectVoice(ByRef $aSoundIdx, ByRef $aFree, ByRef $aElapsed, ByRef $aLoop, _
+        $iSoundIndex, $iMaxVoicesForSound, $iMaxTotalVoices, ByRef $iVoice)
+    $iVoice = -1
+    Local $iCount = UBound($aSoundIdx)
+
+    Local $iFreeSame = -1
+    Local $iFreeOther = -1, $fFreeOther = -1
+    Local $iPlayingSame = 0, $iOldestSame = -1, $fOldestSame = -1
+    Local $iVictim = -1, $fVictim = -1, $bVictimLoop = False
+
+    For $i = 0 To $iCount - 1
+        Local $bSame = ($aSoundIdx[$i] = $iSoundIndex)
+        Local $fElapsed = $aElapsed[$i]
+
+        If $aFree[$i] Then
+            If $bSame Then
+                If $iFreeSame < 0 Then $iFreeSame = $i
+            ElseIf $fElapsed > $fFreeOther Then ; la moins recemment utilisee
+                $fFreeOther = $fElapsed
+                $iFreeOther = $i
+            EndIf
             ContinueLoop
         EndIf
 
-        Local $fElapsed = TimerDiff($g_aDSfxVoiceStartTimers[$i])
-        If $fElapsed > $fOldest Then
-            $fOldest = $fElapsed
-            $iOldest = $i
-        EndIf
-        If $bSameSound Then
+        If $bSame Then
             $iPlayingSame += 1
             If $fElapsed > $fOldestSame Then
                 $fOldestSame = $fElapsed
                 $iOldestSame = $i
             EndIf
         EndIf
+
+        ; Meilleure victime : un ONE-SHOT avant une BOUCLE (une boucle coupee ne
+        ; repart jamais, rien ne la relance en DirectSound), puis la plus ancienne.
+        Local $bBetter = False
+        If $iVictim < 0 Then
+            $bBetter = True
+        ElseIf $bVictimLoop <> $aLoop[$i] Then
+            $bBetter = Not $aLoop[$i]
+        Else
+            $bBetter = ($fElapsed > $fVictim)
+        EndIf
+        If $bBetter Then
+            $iVictim = $i
+            $fVictim = $fElapsed
+            $bVictimLoop = $aLoop[$i]
+        EndIf
     Next
 
-    ; Polyphonie de CE son saturee : on recycle sa propre lecture la plus
-    ; ancienne plutot que d'occuper tout le pool.
+    ; 1. Polyphonie de CE son saturee : recycler sa propre lecture la plus
+    ;    ancienne plutot que d'occuper tout le pool (regle d'origine, inchangee).
+    ;    Passe AVANT la voix libre ci-dessous a dessein : reprendre une voix libre
+    ;    ferait sonner une copie de plus, donc depasser le plafond.
     If $iMaxVoicesForSound > 0 And $iOldestSame >= 0 And $iPlayingSame >= $iMaxVoicesForSound Then
-        Return $iOldestSame
+        $iVoice = $iOldestSame
+        Return $DSFX_SEL_PLAY
     EndIf
-    If $iFree >= 0 Then Return $iFree
-    If UBound($g_aDSfxVoiceObjs) < $DSFX_MAX_TOTAL_VOICES Then
+    ; 2. Voix libre deja liee a ce son : rien a reconstruire, c'est le moins cher.
+    If $iFreeSame >= 0 Then
+        $iVoice = $iFreeSame
+        Return $DSFX_SEL_PLAY
+    EndIf
+    ; 3. Une voix de plus tant que le plafond le permet : croitre coute moins
+    ;    qu'un rebranchement et preserve la reutilisation ci-dessus.
+    If $iCount < $iMaxTotalVoices Then Return $DSFX_SEL_CREATE
+    ; 4. Plafond atteint : relier une voix LIBRE d'un autre son. Rien n'est coupe.
+    ;    Branche absente jusqu'a #1002, d'ou le silence definitif.
+    If $iFreeOther >= 0 Then
+        $iVoice = $iFreeOther
+        Return $DSFX_SEL_REBIND
+    EndIf
+    ; 5. Tout joue : couper une AUTRE copie de ce son s'entend moins que couper un
+    ;    son different.
+    If $iOldestSame >= 0 Then
+        $iVoice = $iOldestSame
+        Return $DSFX_SEL_PLAY
+    EndIf
+    ; 6. Dernier recours : la meilleure victime, reliee au son demande.
+    If $iVictim >= 0 Then
+        $iVoice = $iVictim
+        Return $DSFX_SEL_REBIND
+    EndIf
+    Return $DSFX_SEL_NONE
+EndFunc
+
+; Applique la decision de DSfx_SelectVoice au pool reel et rend l'index de la
+; voix a jouer (-1 si le peripherique a tout refuse).
+Func _DSfx_AcquireVoice($iSoundIndex, $sFullPath, $iMaxVoicesForSound)
+    Local $iCount = UBound($g_aDSfxVoiceObjs)
+    Local $iMaxTotal = $DSFX_MAX_TOTAL_VOICES
+    Local $iVoice = -1
+
+    ; Un seul GetStatus par voix, comme avant : le plafond borne ce balayage.
+    ; TimerDiff(0) rend les ms depuis le demarrage de la machine, donc une voix
+    ; jamais jouee sort naturellement comme la moins recente -- c'est l'ordre
+    ; voulu pour un rebranchement, rien a traiter a part.
+    Local $aFree[1], $aElapsed[1]
+    If $iCount > 0 Then
+        ReDim $aFree[$iCount]
+        ReDim $aElapsed[$iCount]
+        For $i = 0 To $iCount - 1
+            $aFree[$i] = _DSfx_IsVoiceFree($i)
+            $aElapsed[$i] = TimerDiff($g_aDSfxVoiceStartTimers[$i])
+        Next
+    EndIf
+
+    ; Deuxieme passe si le peripherique refuse une voix neuve : on rejoue la
+    ; decision comme si le plafond etait deja atteint, ce qui mene au
+    ; rebranchement au lieu de rendre -1.
+    For $iTry = 1 To 2
+        Local $iAction = DSfx_SelectVoice($g_aDSfxVoiceSoundIdx, $aFree, $aElapsed, _
+                $g_aDSfxVoiceLooping, $iSoundIndex, $iMaxVoicesForSound, $iMaxTotal, $iVoice)
+        If $iAction <> $DSFX_SEL_CREATE Then ExitLoop
         Local $iNew = _DSfx_OpenVoice($iSoundIndex, $sFullPath)
         If $iNew >= 0 Then Return $iNew
+        $iMaxTotal = $iCount
+    Next
+
+    If $iVoice < 0 Then Return -1
+    ; Le slot doit porter LE son demande. Le verifier ici plutot que de faire
+    ; confiance a la decision : c'est l'invariant qui interdit d'entendre un autre
+    ; son que celui demande.
+    If $g_aDSfxVoiceSoundIdx[$iVoice] <> $iSoundIndex Or Not IsObj($g_aDSfxVoiceObjs[$iVoice]) Then
+        If Not _DSfx_RebindVoice($iVoice, $iSoundIndex, $sFullPath) Then Return -1
     EndIf
-    Return $iOldest
+    Return $iVoice
 EndFunc
 
 ; ----------------------------------------------------------------------------
@@ -471,16 +662,23 @@ Func DSfx_Play($sFullPath, $iVolumePercent, $bLoop = False, $iMaxVoicesForSound 
     If $iVoice < 0 Then Return -1
 
     Local $oBuffer = $g_aDSfxVoiceObjs[$iVoice]
+    If Not IsObj($oBuffer) Then Return -1
     ; Couper avant de repositionner : SetCurrentPosition sur un buffer en lecture
     ; n'est pas fiable, et c'est aussi ce qui coupe proprement une voix recyclee.
     $oBuffer.Stop()
     $oBuffer.SetCurrentPosition(0)
     If Not DSfx_SetVoiceVolume($iVoice, $iVolumePercent) Then Return -1
 
-    If $oBuffer.Play(0, 0, ($bLoop ? $DSFX_PLAY_LOOPING : 0)) <> 0 Then Return -1
+    If $oBuffer.Play(0, 0, ($bLoop ? $DSFX_PLAY_LOOPING : 0)) <> 0 Then
+        ; Echec : remettre le slot en tete des candidats plutot que de le laisser
+        ; passer pour la lecture la plus recente.
+        $g_aDSfxVoiceStartTimers[$iVoice] = 0
+        Return -1
+    EndIf
 
     $g_aDSfxVoicePaths[$iVoice] = $sFullPath
     $g_aDSfxVoiceStartTimers[$iVoice] = TimerInit()
+    $g_aDSfxVoiceLooping[$iVoice] = $bLoop
     Return $iVoice
 EndFunc
 
@@ -527,9 +725,7 @@ Func DSfx_Stop($sFullPath)
     If Not $g_bDSfxReady Then Return
     For $i = 0 To UBound($g_aDSfxVoiceObjs) - 1
         If $g_aDSfxVoicePaths[$i] <> $sFullPath Then ContinueLoop
-        $g_aDSfxVoiceObjs[$i].Stop()
-        $g_aDSfxVoiceObjs[$i].SetCurrentPosition(0)
-        $g_aDSfxVoicePaths[$i] = ""
+        _DSfx_SilenceVoice($i)
     Next
 EndFunc
 
@@ -537,9 +733,27 @@ EndFunc
 Func DSfx_StopVoice($iVoice)
     If Not $g_bDSfxReady Then Return
     If $iVoice < 0 Or $iVoice >= UBound($g_aDSfxVoiceObjs) Then Return
-    $g_aDSfxVoiceObjs[$iVoice].Stop()
-    $g_aDSfxVoiceObjs[$iVoice].SetCurrentPosition(0)
+    _DSfx_SilenceVoice($iVoice)
+EndFunc
+
+; Arrete une voix SEULEMENT si elle porte encore le fichier attendu. Une voix
+; suivie par l'appelant a pu etre rebranchee a un autre son entre-temps :
+; l'arreter aveuglement couperait ce son-la.
+Func DSfx_StopVoiceIfPath($iVoice, $sFullPath)
+    If DSfx_GetVoicePath($iVoice) <> $sFullPath Then Return
+    DSfx_StopVoice($iVoice)
+EndFunc
+
+; Coupe une voix et la rend reutilisable : libre ET la moins recente, pour que la
+; selection la reprenne avant d'en couper une qui joue encore.
+Func _DSfx_SilenceVoice($iVoice)
+    If IsObj($g_aDSfxVoiceObjs[$iVoice]) Then
+        $g_aDSfxVoiceObjs[$iVoice].Stop()
+        $g_aDSfxVoiceObjs[$iVoice].SetCurrentPosition(0)
+    EndIf
     $g_aDSfxVoicePaths[$iVoice] = ""
+    $g_aDSfxVoiceStartTimers[$iVoice] = 0
+    $g_aDSfxVoiceLooping[$iVoice] = False
 EndFunc
 
 ; True si la voix a fini de jouer (ou n'a jamais joue).

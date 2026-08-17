@@ -234,23 +234,20 @@ Func _Sound_PreloadCourseArrivalSfx()
             $SCHOOL_DOOR_OPEN_SFX, $SCHOOL_DOOR_CLOSE_SFX, $COURSE_ARRIVAL_JINGLE_SFX, _
             $JAMES_SCOOTER_SFX, $JAMES_SCOOTER_ARRIVAL_MUSIC_SFX]
 
-    If _Sound_UseDirectSound() Then
-        ; En DirectSound, precharger = remplir le buffer une fois. Le rejeu ne
-        ; retouchera plus jamais au media.
-        For $i = 0 To UBound($aArrivalSfx) - 1
-            DSfx_Preload(Game_ProjectPath($aArrivalSfx[$i]))
-        Next
-        Return
-    EndIf
-
-    ; Repli MCI : les pas prennent leur slot DEDIE (ils sont pilotes par leur
-    ; alias), les autres leur premiere VOIX -- c'est celle que Sound_PlaySfx ira
-    ; chercher.
-    For $i = 0 To UBound($TEACHER_FOOTSTEP_SFX_LOOP) - 1
-        _Sound_GetSfxAlias($TEACHER_FOOTSTEP_SFX_LOOP[$i])
-    Next
-    For $i = 2 To UBound($aArrivalSfx) - 1
-        _Sound_PreloadSfxVoice($aArrivalSfx[$i])
+    ; En DirectSound, precharger = remplir le buffer une fois. Le rejeu ne
+    ; retouchera plus jamais au media. Un fichier refuse est prechauffe cote MCI a
+    ; la place, puisque c'est ce chemin-la qui le jouera pendant la cinematique.
+    ; Les pas y prennent leur slot DEDIE (ils sont pilotes par leur alias), les
+    ; autres leur premiere VOIX -- c'est celle que Sound_PlaySfx ira chercher.
+    For $i = 0 To UBound($aArrivalSfx) - 1
+        If _Sound_UseDirectSound() Then
+            If DSfx_Preload(Game_ProjectPath($aArrivalSfx[$i])) Then ContinueLoop
+        EndIf
+        If $i < UBound($TEACHER_FOOTSTEP_SFX_LOOP) Then
+            _Sound_GetSfxAlias($aArrivalSfx[$i])
+        Else
+            _Sound_PreloadSfxVoice($aArrivalSfx[$i])
+        EndIf
     Next
 EndFunc
 
@@ -465,9 +462,11 @@ Func Sound_PlaySfx($sRelPath)
     ; transition, avant que le flag de la frame ne soit a jour -> il fuirait.
     If Game_IsMusicBlocked() Then Return
 
+    ; DirectSound d'abord ; s'il refuse CE fichier (illisible, format refuse par
+    ; le peripherique), on enchaine sur le chemin MCI juste en dessous. Rien
+    ; n'ayant ete joue, il n'y a pas de double lecture.
     If _Sound_UseDirectSound() Then
-        DSfx_Play(Game_ProjectPath($sRelPath), $g_iSoundSfxVolume, False, $SOUND_SFX_MAX_VOICES)
-        Return
+        If DSfx_Play(Game_ProjectPath($sRelPath), $g_iSoundSfxVolume, False, $SOUND_SFX_MAX_VOICES) >= 0 Then Return
     EndIf
 
     Local $iSlot = _Sound_AcquireSfxVoice($sRelPath)
@@ -530,14 +529,17 @@ Func Sound_PlaySfxLoop($sRelPath)
     ; Idem Sound_PlaySfx : pas de SFX en boucle non plus hors ecran de jeu (issue #339).
     If Game_IsMusicBlocked() Then Return
 
+    Sound_StopSfxLoop() ; un seul SFX en boucle a la fois, sur l'un ou l'autre chemin
+
     If _Sound_UseDirectSound() Then
-        Sound_StopSfxLoop() ; un seul SFX en boucle a la fois
         Local $sFullPath = Game_ProjectPath($sRelPath)
         Local $iVoice = DSfx_Play($sFullPath, $g_iSoundSfxVolume, True, 1)
-        If $iVoice < 0 Then Return
-        $g_iDSfxLoopVoice = $iVoice
-        $g_sDSfxLoopPath = $sFullPath
-        Return
+        If $iVoice >= 0 Then
+            $g_iDSfxLoopVoice = $iVoice
+            $g_sDSfxLoopPath = $sFullPath
+            Return
+        EndIf
+        ; Fichier refuse par DirectSound : repli MCI ci-dessous.
     EndIf
 
     Local $sAlias = _Sound_GetSfxAlias($sRelPath)
@@ -551,7 +553,10 @@ EndFunc
 ; Arrete le SFX en boucle en cours (no-op si aucun).
 Func Sound_StopSfxLoop()
     If $g_iDSfxLoopVoice >= 0 Then
-        DSfx_StopVoice($g_iDSfxLoopVoice)
+        ; La voix a pu etre rebranchee a un autre son si le pool a sature :
+        ; l'arreter sans verifier couperait ce son-la (meme garde que
+        ; _Sound_UpdateFootstepLoop).
+        DSfx_StopVoiceIfPath($g_iDSfxLoopVoice, $g_sDSfxLoopPath)
         $g_iDSfxLoopVoice = -1
         $g_sDSfxLoopPath = ""
     EndIf
@@ -567,27 +572,24 @@ EndFunc
 Func Sound_SetFootstepsActive($bActive)
     If Not $g_bSoundInitialized Then Return
 
-    If _Sound_UseDirectSound() Then
-        If $bActive Then
-            If $g_iDSfxFootstepVoice >= 0 Then Return ; deja en cours
-            ; Pas de SFX hors ecran de jeu (issue #339), comme Sound_PlaySfxLoop.
-            If Game_IsMusicBlocked() Then Return
-            _Sound_PlayFootstepAt($g_iSoundFootstepIndex)
-        Else
-            If $g_iDSfxFootstepVoice < 0 Then Return
-            DSfx_StopVoice($g_iDSfxFootstepVoice)
-            $g_iDSfxFootstepVoice = -1
-            $g_sDSfxFootstepPath = ""
-        EndIf
+    ; Les pas tiennent l'un OU l'autre slot : DirectSound normalement, MCI si ce
+    ; fichier-la a ete refuse. On interroge donc les deux, sans presumer du chemin.
+    If $bActive Then
+        If $g_iDSfxFootstepVoice >= 0 Or $g_sSoundFootstepAlias <> "" Then Return ; deja en cours
+        ; Pas de SFX hors ecran de jeu (issue #339), comme Sound_PlaySfxLoop.
+        If Game_IsMusicBlocked() Then Return
+        _Sound_PlayFootstepAt($g_iSoundFootstepIndex)
         Return
     EndIf
 
-    If $bActive Then
-        If $g_sSoundFootstepAlias <> "" Then Return ; deja en cours
-        If Game_IsMusicBlocked() Then Return
-        _Sound_PlayFootstepAt($g_iSoundFootstepIndex)
-    Else
-        If $g_sSoundFootstepAlias = "" Then Return
+    If $g_iDSfxFootstepVoice >= 0 Then
+        ; Voix peut-etre rebranchee a un autre son entre-temps : meme garde que
+        ; Sound_StopSfxLoop.
+        DSfx_StopVoiceIfPath($g_iDSfxFootstepVoice, $g_sDSfxFootstepPath)
+        $g_iDSfxFootstepVoice = -1
+        $g_sDSfxFootstepPath = ""
+    EndIf
+    If $g_sSoundFootstepAlias <> "" Then
         _Sound_Mci("stop " & $g_sSoundFootstepAlias)
         $g_sSoundFootstepAlias = ""
     EndIf
@@ -604,11 +606,13 @@ Func _Sound_PlayFootstepAt($iIndex)
         ; un buffer deja en RAM, sans anti-rebond puisque GetStatus est exact.
         Local $sFullPath = Game_ProjectPath($TEACHER_FOOTSTEP_SFX_LOOP[$iIndex])
         Local $iVoice = DSfx_Play($sFullPath, $g_iSoundSfxVolume, False, 1)
-        If $iVoice < 0 Then Return
-        $g_iDSfxFootstepVoice = $iVoice
-        $g_sDSfxFootstepPath = $sFullPath
-        $g_iSoundFootstepIndex = Mod($iIndex + 1, 2)
-        Return
+        If $iVoice >= 0 Then
+            $g_iDSfxFootstepVoice = $iVoice
+            $g_sDSfxFootstepPath = $sFullPath
+            $g_iSoundFootstepIndex = Mod($iIndex + 1, 2)
+            Return
+        EndIf
+        ; Fichier refuse par DirectSound : repli MCI ci-dessous.
     EndIf
 
     Local $sAlias = _Sound_GetSfxAlias($TEACHER_FOOTSTEP_SFX_LOOP[$iIndex])
@@ -629,10 +633,11 @@ EndFunc
 ; Relance la boucle de pas des qu'elle s'arrete (meme principe que la musique et
 ; que _Sound_UpdateLoopSfx, sur son slot dedie), avec l'autre fichier de pas.
 Func _Sound_UpdateFootstepLoop()
-    If _Sound_UseDirectSound() Then
-        If $g_iDSfxFootstepVoice < 0 Then Return
-        ; La voix a pu etre recyclee par une autre lecture si le pool a sature :
-        ; on ne relance que si elle porte toujours un pas.
+    ; Slot DirectSound s'il est arme ; sinon le sondage MCI ci-dessous, qui ne fait
+    ; rien sur un alias vide.
+    If $g_iDSfxFootstepVoice >= 0 Then
+        ; La voix a pu etre rebranchee a un autre son si le pool a sature : on ne
+        ; relance que si elle porte toujours un pas.
         If DSfx_GetVoicePath($g_iDSfxFootstepVoice) <> $g_sDSfxFootstepPath Then
             $g_iDSfxFootstepVoice = -1
             $g_sDSfxFootstepPath = ""
@@ -657,10 +662,10 @@ EndFunc
 ; d'alias) : no-op si l'effet n'a jamais ete joue, ou s'il est deja termine
 ; ("stop" MCI sur un alias arrete est sans effet).
 Func Sound_StopSfx($sRelPath)
-    If _Sound_UseDirectSound() Then
-        DSfx_Stop(Game_ProjectPath($sRelPath))
-        Return
-    EndIf
+    ; Les deux chemins peuvent porter des lectures de ce fichier (repli MCI par
+    ; fichier) : arreter les deux. Le balayage MCI ne fait rien si aucun alias n'a
+    ; jamais ete ouvert.
+    If _Sound_UseDirectSound() Then DSfx_Stop(Game_ProjectPath($sRelPath))
 
     For $i = 0 To UBound($g_aSoundSfxPaths) - 1
         If Not _Sound_IsSfxSlotOf($i, $sRelPath) Then ContinueLoop
@@ -675,9 +680,9 @@ EndFunc
 ; Sert a attendre la fin d'un SFX depuis une cinematique (cf.
 ; JamesScooter_IsSfxFinished, issue #701).
 Func Sound_IsSfxPlaying($sRelPath)
-    If _Sound_UseDirectSound() Then
-        Return DSfx_IsPlaying(Game_ProjectPath($sRelPath))
-    EndIf
+    ; Idem Sound_StopSfx : interroger les deux chemins, une lecture pouvant venir
+    ; du repli MCI de ce fichier.
+    If _Sound_UseDirectSound() And DSfx_IsPlaying(Game_ProjectPath($sRelPath)) Then Return True
 
     For $i = 0 To UBound($g_aSoundSfxPaths) - 1
         If Not _Sound_IsSfxSlotOf($i, $sRelPath) Then ContinueLoop
@@ -698,10 +703,11 @@ Func _Sound_IsSfxSlotOf($iSlot, $sRelPath)
 EndFunc
 
 ; Relance le SFX en boucle des qu'il s'arrete (meme principe que la musique).
+; En DirectSound la boucle est native (DSBPLAY_LOOPING) : rien a relancer, et
+; l'alias MCI est alors vide, sur quoi _Sound_ShouldPollLoop ne fait rien -- un
+; seul chemin sert donc les deux, y compris le cas mixte ou seul ce fichier-la a
+; du retomber sur MCI.
 Func _Sound_UpdateLoopSfx()
-    ; En DirectSound la boucle est native (DSBPLAY_LOOPING) : rien a relancer.
-    If _Sound_UseDirectSound() Then Return
-
     If Not _Sound_ShouldPollLoop($g_sSoundLoopSfxAlias, $g_hSoundLoopSfxTimer, $g_hSoundLoopSfxPollTimer) Then Return
 
     Local $sMode = _Sound_Mci("status " & $g_sSoundLoopSfxAlias & " mode", True)
@@ -835,13 +841,12 @@ EndFunc
 ; le prennent au prochain play) et persiste.
 Func Sound_SetSfxVolume($iPercent)
     $g_iSoundSfxVolume = _Sound_NormalizeVolume($iPercent)
-    If _Sound_UseDirectSound() Then
-        DSfx_SetAllVoicesVolume($g_iSoundSfxVolume)
-    Else
-        For $i = 0 To UBound($g_aSoundSfxAliases) - 1
-            _Sound_ApplyMciVolume($g_aSoundSfxAliases[$i], $g_iSoundSfxVolume)
-        Next
-    EndIf
+    ; Les deux chemins peuvent porter des voix (repli MCI par fichier) : regler les
+    ; deux. Le balayage MCI ne fait rien si aucun alias n'a jamais ete ouvert.
+    If _Sound_UseDirectSound() Then DSfx_SetAllVoicesVolume($g_iSoundSfxVolume)
+    For $i = 0 To UBound($g_aSoundSfxAliases) - 1
+        _Sound_ApplyMciVolume($g_aSoundSfxAliases[$i], $g_iSoundSfxVolume)
+    Next
     Save_SetSetting($SOUND_SETTING_SFX_VOLUME, $g_iSoundSfxVolume)
 EndFunc
 

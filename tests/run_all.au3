@@ -23,6 +23,7 @@
 #include "test_sequenced_queue.au3"
 #include "test_sequenced_effect_rows.au3"
 #include "test_wav_header.au3"
+#include "test_sfx_voices.au3"
 #include "test_seed_db.au3"
 #include "test_items_packs.au3"
 #include "test_progression_state.au3"
@@ -46,6 +47,7 @@ Test_Neighborhood()
 Test_SequencedQueue()
 Test_SequencedEffectRows()
 Test_WavHeader()
+Test_SfxVoices()
 
 ; Suites adossees a la base seedee.
 Test_SeedDb()
