@@ -16,6 +16,7 @@
 #include "test_hittest.au3"
 #include "test_skill_hop_curve.au3"
 #include "test_skill_anim_registry.au3"
+#include "test_orb_confine.au3"
 #include "test_state_fx_timing.au3"
 #include "test_street_actors.au3"
 #include "test_boredom_share.au3"
@@ -39,6 +40,7 @@ Test_SaveSerialize()
 Test_HitTest()
 Test_SkillHopCurve()
 Test_SkillAnimRegistry()
+Test_OrbConfine()
 Test_StateFxTiming()
 Test_StreetActors()
 Test_SpeedScale()

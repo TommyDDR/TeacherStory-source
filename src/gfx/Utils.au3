@@ -3086,7 +3086,7 @@ Global Const $CFG_DONE_DISC_LIFE       = 140
 ;     (seuls les blits de texte et de sprite le font, et pour une autre raison) : ce
 ;     champ est donc deja satisfait, il n'y a rien a porter.
 ;
-;  ECARTS ASSUMES, tous les trois sur les bulles :
+;  ECARTS ASSUMES, les trois premiers sur les bulles :
 ;
 ;   1. L'OSCILLATION HORIZONTALE DE onUpdate N'EST PAS PORTEE. Elle vaut
 ;      x = x0 + cos(t*3.14)*os avec os = rnd(0.5,1) sous r = 0.7 et ZERO au-dessus,
@@ -3104,6 +3104,19 @@ Global Const $CFG_DONE_DISC_LIFE       = 140
 ;      calcul a l'emission plutot que par un champ derive.
 ;   3. LE BLEND OVERLAY DES BULLES n'est pas porte, comme le disque de done : sur fond
 ;      noir il n'ecrirait rien.
+;   4. LE DISQUE CONFINE AUSSI LA SUITE DU VOL, pas seulement la naissance (issue
+;      #1004). Le source ne testait la distance qu'au placement, et sur le seul CENTRE
+;      de la particule : une bulle nee pres du bord en sortait par le cote des les
+;      premieres frames de montee, la fumee (gy = -0.03 a -0.04, vie jusqu'a 20) par le
+;      haut, et les disques de 3 px de rayon debordaient de leur propre bord. Rien de
+;      cela ne se voyait tant qu'un patch de hudOver etait re-blitte par-dessus l'orbe :
+;      son pourtour opaque faisait masque. Le patch supprime, le debordement est apparu
+;      a l'ecran. La contrainte est donc devenue une contrainte de VIE, dans l'esprit de
+;      l'ecart 2 : le rayon du cercle dessine est retire du rayon utile, et chaque
+;      particule connait a l'emission le nombre de frames qui la separent du bord
+;      (Fx_OrbFramesToRise / Fx_OrbTopY, dans OrbGeom.au3, avec leur suite de tests).
+;      Consequence a ne pas prendre pour un bug : les bulles nees pres du bord vivent
+;      moins longtemps que celles du centre.
 ; -------------------------------------------------------------------------------------
 Global Const $CFG_ORB_RADIUS           = 21   ; Lib.distance(...) >= 21 : rayon de l'orbe
 Global Const $CFG_ORB_MASK_HEIGHT      = 42   ; hauteur du masque a plein = le DIAMETRE

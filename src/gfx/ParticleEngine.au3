@@ -1,5 +1,6 @@
 #include-once
 #include "Utils.au3"
+#include "OrbGeom.au3"
 #include "Renderer.au3"
 #include "Blur.au3"
 #include "Particle.au3"
@@ -3729,7 +3730,7 @@ EndFunc   ;==>Fx_Done
 ;  EMETTEUR : Fx.orb(mc, cx, cy)
 ;
 ;  Transcription litterale du source TeacherStory - le Haxe complet, la reconstitution de
-;  la geometrie du HUD et les trois ecarts assumes sont dans le pave ORB d'Utils.au3.
+;  la geometrie du HUD et les quatre ecarts assumes sont dans le pave ORB d'Utils.au3.
 ;
 ;  LE TAUX DE REMPLISSAGE EST UN PARAMETRE, et c'est la seule liberte prise sur la
 ;  structure : le source le lit dans man.hud._maskFeu.scaleY, un objet du .fla absent des
@@ -3742,7 +3743,8 @@ EndFunc   ;==>Fx_Done
 ;   1. une ou deux BULLES en contour, nees sur un arc de la moitie basse, qui montent
 ;      jusqu'a la surface du liquide ;
 ;   2. les GOUTTES de surface, en disques pleins couleur de soin, posees exactement sur la
-;      ligne du liquide et rejetees si elles sortent du disque de 21 px ;
+;      ligne du liquide et rejetees si elles sortent du disque de 21 px, bord de la forme
+;      compris (cf. CONFINEMENT plus bas) ;
 ;   3. la FUMEE, en disques blancs, un pixel plus haut et seulement sous 70 % de
 ;      remplissage.
 ;
@@ -3765,7 +3767,21 @@ EndFunc   ;==>Fx_Done
 ;     multiplies, vies divisees d'autant), qui paraissait deux fois trop nerveux ;
 ;   - $CFG_ORB_ALPHA_SCALE multiplie l'alphaMax des trois couches, soit l'opacite
 ;     finale des particules.
+;
+;  CONFINEMENT AU DISQUE (issue #1004). Le source ne tenait dans l'orbe que par ses
+;  tests de NAISSANCE : rien n'y empechait une particule d'en sortir en montant, et
+;  le rayon du cercle dessine n'y entrait pas. Ce debordement etait invisible tant
+;  qu'un patch de hudOver etait re-blitte par-dessus l'orbe apres le composite : le
+;  pourtour opaque du verre le recouvrait. Ce patch ayant disparu (il posait le verre
+;  deux fois et passait devant les overlays plein ecran), les bulles et la fumee
+;  sortaient a l'ecran. Le disque est donc devenu une contrainte de VIE, dans le
+;  meme esprit que le plafond des bulles : chaque particule connait a l'emission le
+;  nombre de frames qui la separent du bord, et sa vie y est plafonnee. Le rayon du
+;  cercle dessine est retire du rayon utile, sinon c'est le bord de la forme qui
+;  depasse. La geometrie est dans OrbGeom.au3, seul morceau du confinement qui puisse
+;  s'eprouver hors du jeu (Fx_OrbFramesToRise / Fx_OrbTopY).
 ; =====================================================================================
+
 Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 	Local $iSlotWhite = Engine_ResolveSlot($iColor, $PAL_VAR_SNOW)        ; bulles, fumee
 	Local $iSlotSurf = Engine_ResolveSlot($iColor, $PAL_VAR_ORB_SURFACE)  ; gouttes
@@ -3777,17 +3793,27 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 
 	; Les trois couches tirent les memes grandeurs : les variables de travail sont
 	; declarees une fois ici, comme dans les emetteurs a plusieurs lots deja portes.
-	Local $fR, $fDy, $fLife, $fFillAlpha, $fDa, $fGy, $fSx, $iN, $iTries, $iP
+	Local $fR, $fDy, $fLife, $fFillAlpha, $fDa, $fGy, $fSx, $iN, $iTries, $iP, $fToBorder
 
 	; --- 1. Bulles --------------------------------------------------------------------
 	; Le plafond de l'onUpdate du source : la bulle est detruite des qu'elle l'atteint.
 	Local $fCeilY = $fCy + $CFG_ORB_BUBBLE_CEIL_Y - $fMaskH
+	; Rayon utile du confinement : le rayon de l'orbe moins la bulle la plus grosse,
+	; contour compris. Constant et non tire au sort, pour ne pas deplacer le tirage de
+	; $fR -- l'ordre des tirages du source est le meme depuis le portage.
+	Local $fBubbleRc = $CFG_ORB_RADIUS - ($CFG_ORB_BUBBLE_R_MAX + $CFG_ORB_BUBBLE_PEN_WIDTH / 2)
+	; d = rnd(15,22) du source montait AU-DELA du rayon de l'orbe : la bulle naissait
+	; deja dehors. La borne haute est ramenee au rayon utile plutot qu'ecretee apres
+	; tirage, sinon toutes les bulles au-dela s'empileraient sur un meme cercle.
+	Local $fBubbleMaxD = $CFG_ORB_BUBBLE_DIST_MAX
+	If $fBubbleMaxD > $fBubbleRc Then $fBubbleMaxD = $fBubbleRc
 	Local $iBubbles = Random($CFG_ORB_BUBBLE_MIN, $CFG_ORB_BUBBLE_MAX, 1)
-	Local $fA, $fD, $fBx, $fBy, $fPenAlpha, $fToCeil
+	Local $fA, $fD, $fDx, $fBx, $fBy, $fPenAlpha, $fToCeil, $fLimitY
 	For $i = 0 To $iBubbles - 1
 		$fA = Random($CFG_ORB_BUBBLE_ANGLE_MIN, $CFG_ORB_BUBBLE_ANGLE_MAX)
-		$fD = Random($CFG_ORB_BUBBLE_DIST_MIN, $CFG_ORB_BUBBLE_DIST_MAX)
-		$fBx = $fCx + Cos($fA) * $fD
+		$fD = Random($CFG_ORB_BUBBLE_DIST_MIN, $fBubbleMaxD)
+		$fDx = Cos($fA) * $fD
+		$fBx = $fCx + $fDx
 		$fBy = $fCy + Sin($fA) * $fD               ; sin > 0 sur tout l'arc : moitie BASSE
 		$fPenAlpha = Random($CFG_ORB_BUBBLE_PEN_ALPHA_MIN, $CFG_ORB_BUBBLE_PEN_ALPHA_MAX) * $CFG_ORB_ALPHA_SCALE
 		$fR = Random($CFG_ORB_BUBBLE_R_MIN, $CFG_ORB_BUBBLE_R_MAX)
@@ -3806,9 +3832,15 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 		; Les deux tirages de t et de os ne sont PAS consommes : l'oscillation
 		; horizontale, sous le pixel et nulle au-dela de 70 % de remplissage, n'est pas
 		; portee (cf. le pave ORB).
-		$fToCeil = 0
-		If $fBy > $fCeilY Then $fToCeil = ($fBy - $fCeilY) / -$fDy
-		If $fToCeil < $fLife Then $fLife = $fToCeil
+		;
+		; Le plafond n'est plus la seule limite : le bord du disque descend a mesure
+		; qu'on s'ecarte du centre, et une bulle nee pres du bord sortait par le cote
+		; bien avant d'atteindre la surface. La limite retenue est la plus BASSE des
+		; deux, c'est-a-dire la premiere rencontree en montant.
+		$fLimitY = Fx_OrbTopY($fDx, $fCy, $fBubbleRc)
+		If $fCeilY > $fLimitY Then $fLimitY = $fCeilY
+		$fToCeil = Fx_OrbFramesToRise($fBy - $fLimitY, $fDy, 0)
+		If $fToCeil >= 0 And $fToCeil < $fLife Then $fLife = $fToCeil
 
 		$iP = Particle_Spawn($fBx, $fBy, _
 				0, $fDy, _                             ; dx : reset() met 0
@@ -3832,11 +3864,16 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 	; y est le MEME pour toutes les gouttes : elles sont posees sur la ligne du liquide, et
 	; c'est le tirage en x seul que le test de distance filtre.
 	Local $fSurfY = $fCy + $CFG_ORB_SURFACE_Y - $fMaskH + $CFG_ORB_SURF_OFFSET_Y
+	; Rayon utile : le test du source ne portait que sur le CENTRE de la goutte, dont le
+	; disque debordait donc du bord. La goutte la plus grosse du lot en cours suffit a le
+	; borner -- son tirage vient plus bas, mais sa borne est connue des ici.
+	Local $fSurfRc = $CFG_ORB_RADIUS - $CFG_ORB_SURF_R_MAX
+	If $fFill <= $CFG_ORB_SURF_DENSE_FILL Then $fSurfRc = $CFG_ORB_RADIUS - $CFG_ORB_SURF_R_DENSE_MAX
 	While $iN > 0 And $iTries > 0
 		; tries-- > 0 : le budget est consomme a CHAQUE tour, succes compris.
 		$iTries -= 1
 		$fSx = $fCx + Utils_Rnd(0, $CFG_ORB_SURF_JITTER_X, True)
-		If Utils_Distance($fSx, $fSurfY, $fCx, $fCy) >= $CFG_ORB_RADIUS Then ContinueLoop
+		If Utils_Distance($fSx, $fSurfY, $fCx, $fCy) >= $fSurfRc Then ContinueLoop
 
 		If $fFill <= $CFG_ORB_SURF_DENSE_FILL Then
 			$fR = Random($CFG_ORB_SURF_R_DENSE_MIN, $CFG_ORB_SURF_R_DENSE_MAX)
@@ -3847,6 +3884,8 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 		$fDa = Random($CFG_ORB_SURF_DA_MIN, $CFG_ORB_SURF_DA_MAX) * $CFG_ORB_SPEED_SCALE
 		$fGy = -Random(0, $CFG_ORB_SURF_GY_MAX) * $CFG_ORB_SPEED_SCALE ; monte imperceptiblement
 		$fLife = Random($CFG_ORB_SURF_LIFE_MIN, $CFG_ORB_SURF_LIFE_MAX, 1) / $CFG_ORB_SPEED_SCALE
+		$fToBorder = Fx_OrbFramesToRise($fSurfY - Fx_OrbTopY($fSx - $fCx, $fCy, $fSurfRc), 0, $fGy)
+		If $fToBorder >= 0 And $fToBorder < $fLife Then $fLife = $fToBorder
 
 		$iP = Particle_Spawn($fSx, $fSurfY, _
 				0, 0, 0, 0, _
@@ -3869,19 +3908,25 @@ Func Fx_Orb($fCx, $fCy, $fFill = $CFG_ORB_DEMO_FILL, $iColor = -1)
 	If $fFill > $CFG_ORB_SMOKE_FILL_HI Or $fFill < $CFG_ORB_SMOKE_FILL_LO Then $iN = 0
 	$iTries = $CFG_ORB_TRIES
 	Local $fSmokeY = $fCy + $CFG_ORB_SURFACE_Y - $fMaskH + $CFG_ORB_SMOKE_OFFSET_Y
+	; Meme rayon utile que pour les gouttes, sur la plus grosse bouffee. C'est la couche
+	; qui debordait le plus : elle monte vraiment (gy = -0.03 a -0.04) et ses disques
+	; vont jusqu'a 3 px de rayon.
+	Local $fSmokeRc = $CFG_ORB_RADIUS - $CFG_ORB_SMOKE_R_MAX
 	; (r<=0.5 ? 0.2 : 0) : un fond d'opacite qui n'existe qu'a moitie vide.
 	Local $fBoost = 0
 	If $fFill <= $CFG_ORB_SMOKE_BOOST_FILL Then $fBoost = $CFG_ORB_SMOKE_BOOST
 	While $iN > 0 And $iTries > 0
 		$iTries -= 1
 		$fSx = $fCx + Utils_Rnd(0, $CFG_ORB_SMOKE_JITTER_X, True)
-		If Utils_Distance($fSx, $fSmokeY, $fCx, $fCy) >= $CFG_ORB_RADIUS Then ContinueLoop
+		If Utils_Distance($fSx, $fSmokeY, $fCx, $fCy) >= $fSmokeRc Then ContinueLoop
 
 		$fFillAlpha = ($fBoost + Random($CFG_ORB_SMOKE_ALPHA_MIN, $CFG_ORB_SMOKE_ALPHA_MAX)) * $CFG_ORB_ALPHA_SCALE
 		$fR = Random($CFG_ORB_SMOKE_R_MIN, $CFG_ORB_SMOKE_R_MAX)
 		$fDa = Random($CFG_ORB_SMOKE_DA_MIN, $CFG_ORB_SMOKE_DA_MAX) * $CFG_ORB_SPEED_SCALE
 		$fGy = -Random($CFG_ORB_SMOKE_GY_MIN, $CFG_ORB_SMOKE_GY_MAX) * $CFG_ORB_SPEED_SCALE
 		$fLife = Random($CFG_ORB_SMOKE_LIFE_MIN, $CFG_ORB_SMOKE_LIFE_MAX, 1) / $CFG_ORB_SPEED_SCALE
+		$fToBorder = Fx_OrbFramesToRise($fSmokeY - Fx_OrbTopY($fSx - $fCx, $fCy, $fSmokeRc), 0, $fGy)
+		If $fToBorder >= 0 And $fToBorder < $fLife Then $fLife = $fToBorder
 
 		$iP = Particle_Spawn($fSx, $fSmokeY, _
 				0, 0, 0, 0, _

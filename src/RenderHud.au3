@@ -786,17 +786,17 @@ Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)
     EndIf
     Local $sRight = String($iTurnsRemaining)
 
-    Render_DrawHudLifeCounterToGraphics($hGraphics, 0, $iHudY)
+    Render_DrawHudLifeCounterToGraphics($hGraphics, $iHudY)
     Render_DrawHudCounterDigitsToGraphics($hGraphics, $sRight, Render_HudScaled(302.5), $iHudY + Render_HudScaled(53), True)
 EndFunc
 
-; Compteur de PV de la jauge de self-control. Extrait du bloc des deux compteurs
-; parce qu'il tombe DANS le rect de l'orbe : HudOrbFx le redessine apres avoir
-; re-blitte hudOver par-dessus les particules (US #944). $iOriginX decale le
-; tout quand le dessin ne vise pas le bitmap de la game view mais le buffer
-; logique, ou l'origine du HUD est celle de la game view.
-Func Render_DrawHudLifeCounterToGraphics($hGraphics, $iOriginX, $iHudY)
-    Render_DrawHudCounterDigitsToGraphics($hGraphics, String($g_tScene[$SCENE_PROF_HP]), $iOriginX + Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
+; Compteur de PV de la jauge de self-control. Reste extrait du bloc des deux
+; compteurs pour ce qu'il est : le seul a tomber DANS le rect de l'orbe (design
+; (30, 53.5)). Le patch de recouvrement qui le redessinait apres coup a disparu
+; avec HudOrbFx_DrawOverlay (issue #1004), d'ou l'absence d'origine en X : ce
+; trace vise toujours le bitmap du HUD en cache.
+Func Render_DrawHudLifeCounterToGraphics($hGraphics, $iHudY)
+    Render_DrawHudCounterDigitsToGraphics($hGraphics, String($g_tScene[$SCENE_PROF_HP]), Render_HudScaled(30), $iHudY + Render_HudScaled(53.5), True)
 EndFunc
 
 Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)

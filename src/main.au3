@@ -6108,12 +6108,6 @@ Func Render_Frame()
     Perf_Begin($PERF_SECTION_GFX_COMPOSITE)
     Gfx_Composite()
     Perf_End($PERF_SECTION_GFX_COMPOSITE)
-    ; Reflet de verre de la jauge de self-control (US #944) : re-pose par-dessus
-    ; les particules de l'orbe, que le composite ci-dessus a fait passer devant
-    ; tout le HUD. C'est ce qui les remet ENTRE hudLife et hudOver.
-    Perf_Begin($PERF_SECTION_ORB_OVERLAY)
-    HudOrbFx_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Perf_End($PERF_SECTION_ORB_OVERLAY)
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
     RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
