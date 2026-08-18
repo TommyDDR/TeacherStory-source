@@ -42,24 +42,30 @@ Global Const $STATE_FX_LAUGH_BOB_PX = 1
 Global Const $STATE_FX_CRITERIUM_MIN_MS = 100
 Global Const $STATE_FX_CRITERIUM_MAX_MS = 500
 
-; Duree totale du flash de l'enerve.
-Func StateFx_AngerFlashDurationMs()
-    Return $STATE_FX_ANGER_FLASH_IN_MS + $STATE_FX_ANGER_FLASH_OUT_MS
+; --- Courbe de teinte, montee puis descente ----------------------------------
+; Parametree en ms depuis l'US #1007 : le flash de l'enerve n'est plus que le
+; premier de ses clients, une mise en scene d'attaque en demande d'autres (autre
+; couleur, autres durees). Les facades « anger » plus bas figent ses 500/500 ms.
+
+Func StateFx_TintDurationMs($iInMs, $iOutMs)
+    Return $iInMs + $iOutMs
 EndFunc
 
-; Palier de teinte a un instant du flash, dans [0, $STATE_FX_ANGER_TINT_STEPS].
-; 0 avant le debut et une fois le flash fini -- c'est ce dernier 0 qui rend la
+; Palier de teinte a un instant de la courbe, dans [0, $STATE_FX_ANGER_TINT_STEPS].
+; 0 avant le debut et une fois la courbe finie -- c'est ce dernier 0 qui rend la
 ; tete a sa couleur, le pilote n'a rien a remettre a plat lui-meme.
-Func StateFx_AngerTintStep($fElapsedMs)
+; Une duree nulle des deux cotes ne teinte donc jamais rien, plutot que de diviser
+; par zero.
+Func StateFx_TintStep($fElapsedMs, $iInMs, $iOutMs)
     If $fElapsedMs <= 0 Then
         Return 0
     EndIf
 
     Local $fRatio
-    If $fElapsedMs < $STATE_FX_ANGER_FLASH_IN_MS Then
-        $fRatio = $fElapsedMs / $STATE_FX_ANGER_FLASH_IN_MS
-    ElseIf $fElapsedMs < StateFx_AngerFlashDurationMs() Then
-        $fRatio = (StateFx_AngerFlashDurationMs() - $fElapsedMs) / $STATE_FX_ANGER_FLASH_OUT_MS
+    If $iInMs > 0 And $fElapsedMs < $iInMs Then
+        $fRatio = $fElapsedMs / $iInMs
+    ElseIf $iOutMs > 0 And $fElapsedMs < StateFx_TintDurationMs($iInMs, $iOutMs) Then
+        $fRatio = (StateFx_TintDurationMs($iInMs, $iOutMs) - $fElapsedMs) / $iOutMs
     Else
         Return 0
     EndIf
@@ -67,16 +73,16 @@ Func StateFx_AngerTintStep($fElapsedMs)
     Return Int($fRatio * $STATE_FX_ANGER_TINT_STEPS + 0.5)
 EndFunc
 
-; Le flash est-il termine ? Le pilote desarme alors son chrono.
-Func StateFx_IsAngerFlashOver($fElapsedMs)
-    Return $fElapsedMs >= StateFx_AngerFlashDurationMs()
+; La courbe est-elle terminee ? Le pilote desarme alors son chrono.
+Func StateFx_IsTintOver($fElapsedMs, $iInMs, $iOutMs)
+    Return $fElapsedMs >= StateFx_TintDurationMs($iInMs, $iOutMs)
 EndFunc
 
 ; Force de teinte dans [0, 1] pour un palier donne : ce que consomme le rendu
 ; (Render_ApplyStudentHeadTintAttributes), la ou le reste du jeu ne manipule que
 ; des paliers entiers -- une cle de cache doit etre exactement comparable, un
 ; flottant ne l'est pas.
-Func StateFx_AngerTintRatio($iStep)
+Func StateFx_TintRatio($iStep)
     If $iStep <= 0 Then
         Return 0
     EndIf
@@ -86,16 +92,53 @@ Func StateFx_AngerTintRatio($iStep)
     Return $iStep / $STATE_FX_ANGER_TINT_STEPS
 EndFunc
 
-; Decalage vertical de la tete d'un eleve mort de rire, en px MONDE.
+; --- Facades du flash de l'enerve --------------------------------------------
+; La courbe ci-dessus, figee sur les 500 ms de montee et 500 ms de descente que
+; demande l'US #1000.
+Func StateFx_AngerFlashDurationMs()
+    Return StateFx_TintDurationMs($STATE_FX_ANGER_FLASH_IN_MS, $STATE_FX_ANGER_FLASH_OUT_MS)
+EndFunc
+
+Func StateFx_AngerTintStep($fElapsedMs)
+    Return StateFx_TintStep($fElapsedMs, $STATE_FX_ANGER_FLASH_IN_MS, $STATE_FX_ANGER_FLASH_OUT_MS)
+EndFunc
+
+Func StateFx_IsAngerFlashOver($fElapsedMs)
+    Return StateFx_IsTintOver($fElapsedMs, $STATE_FX_ANGER_FLASH_IN_MS, $STATE_FX_ANGER_FLASH_OUT_MS)
+EndFunc
+
+; --- Bond de tete en boucle ---------------------------------------------------
+; Tete BASSE la premiere moitie du cycle, a sa place la seconde. Parametre en
+; cycle et en amplitude depuis l'US #1007 : le rire n'en est plus le seul client,
+; une mise en scene d'attaque peut faire pomper une tete a son propre rythme.
 ; $iPhaseMs dephase l'eleve dans le cycle : deux voisins qui rient ne pompent pas
 ; en synchro (meme idee que $STATE_VFX_FX_PHASE_STEP_MS).
-Func StateFx_LaughBobY($fNowMs, $iPhaseMs = 0)
-    Local $fCycle = Mod($fNowMs + $iPhaseMs, $STATE_FX_LAUGH_CYCLE_MS)
-    If $fCycle < 0 Then
-        $fCycle += $STATE_FX_LAUGH_CYCLE_MS
+; Un cycle nul ne fait rien bouger, plutot que de diviser par zero.
+Func StateFx_LoopBobY($fElapsedMs, $iCycleMs, $iBobPx, $iPhaseMs = 0)
+    If $iCycleMs <= 0 Then
+        Return 0
     EndIf
-    If $fCycle < $STATE_FX_LAUGH_CYCLE_MS / 2 Then
-        Return $STATE_FX_LAUGH_BOB_PX
+    Local $fCycle = Mod($fElapsedMs + $iPhaseMs, $iCycleMs)
+    If $fCycle < 0 Then
+        $fCycle += $iCycleMs
+    EndIf
+    If $fCycle < $iCycleMs / 2 Then
+        Return $iBobPx
     EndIf
     Return 0
+EndFunc
+
+; Duree de N cycles complets : ce que doit attendre une animation qui demande un
+; nombre de bonds. Elle tombe donc PILE sur un debut de cycle, la ou la courbe
+; vaut $iBobPx -- c'est au pilote de remettre la tete a sa place en sortant.
+Func StateFx_BobCyclesDurationMs($iCycles, $iCycleMs)
+    If $iCycles < 0 Then
+        Return 0
+    EndIf
+    Return $iCycles * $iCycleMs
+EndFunc
+
+; Bond du mort de rire : la courbe ci-dessus, figee sur les reglages de l'US #1000.
+Func StateFx_LaughBobY($fNowMs, $iPhaseMs = 0)
+    Return StateFx_LoopBobY($fNowMs, $STATE_FX_LAUGH_CYCLE_MS, $STATE_FX_LAUGH_BOB_PX, $iPhaseMs)
 EndFunc

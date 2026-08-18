@@ -136,6 +136,10 @@ Global Const $COLOR_SMOKE_TINT_RGB = 0xCBD5E3       ; teinte de base des nuages 
 ; laisse intact -- un blanc devient ce rouge, un noir reste noir (les contours du
 ; pixel art ne bougent pas). Cf. Render_ApplyStudentHeadTintAttributes.
 Global Const $COLOR_STUDENT_HEAD_ANGER_RGB = 0xFF4040
+; Vert vers lequel la tete d'un eleve peut etre teintee par une mise en scene
+; d'attaque (US #1007). Meme teinte MULTIPLICATIVE que le rouge ci-dessus, meme
+; courbe et memes paliers : seule la couleur change, elle voyage en parametre.
+Global Const $COLOR_STUDENT_HEAD_TINT_GREEN_RGB = 0x40FF60
 ; Palette du contour clignotant du lanceur d'une attaque d'eleve (US #1006).
 ; Le rouge est celui de la mise en scene generique, les deux autres sont ceux que
 ; reclament des attaques precises (bleu pour « Regard obsedant », sombre pour
@@ -288,6 +292,15 @@ Global Const $STUDENT_MOUTH_IDLE_LAST = 19
 ; Aucune bouche a dessiner (US #856) : rendu par Student_GetCurrentMouthId pour
 ; l'eleve KO, la couche bouche est alors simplement sautee.
 Global Const $STUDENT_MOUTH_NONE = -1
+; Bouche cachee IMPOSEE par une animation (US #1007). Trois sens cohabitent sur
+; ce trait, d'ou une troisieme valeur :
+;   -1 en valeur PORTEE ($STUDENT_MOUTH_NONE)   pas de bouche du tout (KO) ;
+;   -1 dans $g_aStudentExprMouth                « ne force rien », l'etat decide ;
+;   -2 ($STUDENT_MOUTH_HIDE)                    la bouche est cachee PAR L'ANIMATION.
+; Sans elle, une animation ne peut pas demander « pas de bouche » : son -1 se lit
+; comme « ne force rien ». Meme famille que $STATE_VFX_KEEP. Resolue par
+; Student_GetCurrentMouthId.
+Global Const $STUDENT_MOUTH_HIDE = -2
 ; Yeux des eleves (assets\images\students\yeux.png) : une seule ligne de 8x5,
 ; l'index est tire a la creation de l'eleve. Les colonnes nommees ci-dessous
 ; sont celles posees par le jeu sur un evenement (cf. Student_SetExpression).
@@ -1887,11 +1900,26 @@ Global $g_aStudentCompositeFaceShakeX[0]
 ; recuise le bitmap qu'une quinzaine de fois au lieu d'une fois par frame.
 Global $g_aStudentHeadTintStep[0]
 Global $g_aStudentCompositeHeadTintStep[0]
+; Couleur de cette teinte (US #1007) : le mecanisme ne depend pas de la couleur,
+; seule celle-ci change d'un effet a l'autre (rouge de l'enerve, vert d'une
+; attaque...). Elle a sa propre colonne de cle comme le palier : une couleur qui
+; change a palier constant doit recuire le composite, sinon la tete garde
+; l'ancienne teinte.
+Global $g_aStudentHeadTintRgb[0]
+Global $g_aStudentCompositeHeadTintRgb[0]
 ; Bond de tete de l'eleve mort de rire (US #1000) : decalage vertical en px MONDE
 ; applique a tout le groupe tete (0 = a sa place). Meme cuisson, meme raison
 ; d'avoir sa propre colonne de cle.
 Global $g_aStudentHeadBobY[0]
 Global $g_aStudentCompositeHeadBobY[0]
+; Decalage libre de la tete (US #1007) : dx et dy en px MONDE appliques a tout le
+; groupe tete, poses par une animation (0 au repos) et CUMULES avec le decalage
+; de l'eleve KO. Meme cuisson que le bond ci-dessus, memes colonnes de cle a
+; part. Cf. Student_SetHeadOffset.
+Global $g_aStudentHeadOffsetX[0]
+Global $g_aStudentHeadOffsetY[0]
+Global $g_aStudentCompositeHeadOffsetX[0]
+Global $g_aStudentCompositeHeadOffsetY[0]
 ; Tour de tete cuit dans le composite haut (US #741) : meme principe que la
 ; bouche et les bras ci-dessus, le miroir du groupe tete est baked dans le
 ; bitmap plutot que rejoue par frame. Cf. Student_EnsureCompositeUpper.

@@ -24,6 +24,12 @@
 ;      hasard de l'ordre de parcours) ;
 ;   3. la partition generique -- le filet de TOUTES les attaques sans mise en
 ;      scene dediee -- existe et applique bien les effets.
+;
+; Depuis l'US #1007 il surveille aussi les VERBES de tete. Ils posent chacun
+; quelque chose qui survit au pas (un decalage, un bond, une teinte) : un verbe
+; sans Case ne ferait rien du tout, et un verbe sans rangement dans
+; StudentAttackAnim_Stop laisserait la tete de l'eleve de travers, enfoncee ou
+; coloree pour le reste du cours. Deux oublis muets, invisibles a Au3Check.
 
 Func _Test_SatkReadFile($sName)
     Return FileRead(@ScriptDir & "\..\src\" & $sName)
@@ -123,4 +129,53 @@ Func Test_StudentAttackRegistry()
     ; la solde a sa place : deux ripostes tombent en une.
     _ok(StringInStr($sLogic, "StudentAttackAnim_IsActive()") > 0, _
             "StudentAttacks_HasPendingAnimations attend la fin de la mise en scene")
+
+    ; --- 5. Les verbes de tete sont interpretes (US #1007) --------------------
+    Local $sEnter = _Test_SatkGetFuncBody("StudentAttackAnim_EnterStep")
+    _ok($sEnter <> "", "StudentAttackAnim_EnterStep() est lisible")
+    Local $aVerbs[3] = ["$SATK_HEAD_OFFSET", "$SATK_HEAD_BOB", "$SATK_HEAD_TINT"]
+    For $i = 0 To UBound($aVerbs) - 1
+        _ok(StringInStr($sEnter, "Case " & $aVerbs[$i]) > 0, _
+                "le verbe " & $aVerbs[$i] & " a bien un Case a l'entree du pas")
+    Next
+
+    ; Les deux verbes qui peuvent retenir la partition doivent savoir dire quand
+    ; ils ont fini, sinon un pas synchrone se termine d'emblee sans rien attendre.
+    Local $sTick = _Test_SatkGetFuncBody("StudentAttackAnim_TickStep")
+    _ok($sTick <> "", "StudentAttackAnim_TickStep() est lisible")
+    _ok(StringInStr($sTick, "Case $SATK_HEAD_BOB") > 0, _
+            "un $SATK_HEAD_BOB synchrone attend la fin des bonds")
+    _ok(StringInStr($sTick, "Case $SATK_HEAD_TINT") > 0, _
+            "un $SATK_HEAD_TINT synchrone attend la fin de la teinte")
+
+    ; --- 6. Rien de ce que pose la tete ne survit a la partition --------------
+    ; LE test anti-residu : ces trois rangements sont ce qui separe une mise en
+    ; scene d'une tete definitivement de travers.
+    Local $sStop = _Test_SatkGetFuncBody("StudentAttackAnim_Stop")
+    _ok($sStop <> "", "StudentAttackAnim_Stop() est lisible")
+    _ok(StringInStr($sStop, "Student_ClearExpression") > 0, _
+            "Stop rend son visage a l'eleve (bouche cachee comprise)")
+    _ok(StringInStr($sStop, "Student_SetHeadOffset") > 0, _
+            "Stop remet la tete de l'eleve a sa place")
+    _ok(StringInStr($sStop, "StudentAttackAnim_ClearBob") > 0, _
+            "Stop arrete le bond de tete et rend la main a la passe des etats")
+
+    ; Le bond doit rendre la main APRES avoir remis la tete a 0 : dans l'autre
+    ; ordre, la passe des etats peut reecrire le bond avant qu'il ne soit efface.
+    Local $sClearBob = _Test_SatkGetFuncBody("StudentAttackAnim_ClearBob")
+    _ok($sClearBob <> "", "StudentAttackAnim_ClearBob() est lisible")
+    Local $iSetZero = StringInStr($sClearBob, "Student_SetHeadBobY")
+    Local $iRelease = StringInStr($sClearBob, "StateFx_SetBobOwnedByAnim")
+    _ok($iSetZero > 0 And $iRelease > $iSetZero, _
+            "ClearBob remet la tete a sa place avant de rendre la main")
+
+    ; La garde elle-meme : sans elle, la passe des etats remet le bond a 0 chaque
+    ; frame et la mise en scene ne se voit jamais.
+    Local $sStateFx = _Test_SatkReadFile("StudentStateFx.au3")
+    Local $iBobFunc = StringInStr($sStateFx, "Func StateFx_UpdateLaughBob(", 1)
+    Local $iBobEnd = StringInStr($sStateFx, @LF & "EndFunc", 1, 1, $iBobFunc)
+    Local $sBobFunc = ($iBobFunc > 0 And $iBobEnd > 0) ? StringMid($sStateFx, $iBobFunc, $iBobEnd - $iBobFunc) : ""
+    _ok($sBobFunc <> "", "StateFx_UpdateLaughBob() est lisible")
+    _ok(StringInStr($sBobFunc, "$g_aStateFxBobAnimOwned") > 0, _
+            "la passe du rire laisse le bond tenu par une animation tranquille")
 EndFunc

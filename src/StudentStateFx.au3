@@ -13,6 +13,12 @@
 ; Ce module tient ces trois horloges. Les courbes elles-memes sont dans
 ; StateFxTiming.au3, sans dependance au jeu, pour etre couvertes depuis tests\.
 ;
+; Depuis l'US #1007, deux de ces mecaniques ne sont plus reservees aux etats :
+; la teinte de tete (StateFx_BeginHeadTint, couleur et durees libres) et le bond
+; (StateFx_SetBobOwnedByAnim, qui cede la main a une animation) servent aussi aux
+; mises en scene d'attaque. Le flash de l'enerve n'est qu'un appelant parmi
+; d'autres, et il n'y a toujours qu'UNE horloge de teinte par eleve.
+;
 ; Le visage de l'enerve et du mort de rire, lui, reste dans la table : ce sont
 ; deux lignes de plus, rien a piloter. Seul ce qui bouge dans le temps vit ici.
 ;
@@ -29,9 +35,15 @@ Global Const $STATE_FX_CRITERIUM_SFX = "assets/sounds/sfx/100__SFX_criterium.wav
 ; Horloge du module, demarree paresseusement au premier passage (meme convention
 ; que $g_hStateVfxTimer).
 Global $g_hStateFxTimer = 0
-; Debut du flash rouge de l'enerve, par indice d'eleve, en ms depuis
-; $g_hStateFxTimer. -1 = pas de flash en cours.
-Global $g_aStateFxAngerStartMs[0]
+; Debut de la teinte de tete en cours, par indice d'eleve, en ms depuis
+; $g_hStateFxTimer. -1 = aucune teinte en cours. UNE SEULE horloge de teinte par
+; eleve (US #1007) : le flash de l'enerve et la teinte d'une mise en scene
+; ecrivent dans le meme palier, deux chronos concurrents s'y battraient.
+Global $g_aStateFxTintStartMs[0]
+; Couleur et durees de cette teinte, figees a l'armement.
+Global $g_aStateFxTintRgb[0]
+Global $g_aStateFxTintInMs[0]
+Global $g_aStateFxTintOutMs[0]
 ; Date du prochain bruit de criterium, meme unite. -1 = aucun bruit programme.
 Global $g_aStateFxCriteriumNextMs[0]
 ; Drapeaux de la frame en cours, remplis par le balayage des etats actifs. Gardes
@@ -39,6 +51,12 @@ Global $g_aStateFxCriteriumNextMs[0]
 ; la classe alloues 60 fois par seconde ne se justifient pas ici.
 Global $g_aStateFxIsLaughing[0]
 Global $g_aStateFxHasCriterium[0]
+; Bond de tete tenu par une ANIMATION (US #1007). Tant qu'il l'est, la passe du
+; rire ci-dessous ne touche plus au bond de cet eleve -- ni pour le poser, ni
+; pour le remettre a 0, ce qu'elle fait par frame et qui ecraserait en silence
+; le bond de l'animation. C'est l'animation qui rend la tete a sa place en
+; sortant (cf. StudentAttackAnim_ClearBob).
+Global $g_aStateFxBobAnimOwned[0]
 
 ; Horloge du module en ms, demarree au premier appel.
 Func StateFx_NowMs()
@@ -52,21 +70,29 @@ EndFunc
 ; partent au repos ; celles deja tenues gardent leur echeance -- l'effectif ne
 ; bouge qu'entre deux cours.
 Func StateFx_EnsureSchedule()
-    Local $iOld = UBound($g_aStateFxAngerStartMs)
+    Local $iOld = UBound($g_aStateFxTintStartMs)
     Local $iNew = UBound($g_aStudents)
     If $iNew <= $iOld Then
         Return
     EndIf
 
-    ReDim $g_aStateFxAngerStartMs[$iNew]
+    ReDim $g_aStateFxTintStartMs[$iNew]
+    ReDim $g_aStateFxTintRgb[$iNew]
+    ReDim $g_aStateFxTintInMs[$iNew]
+    ReDim $g_aStateFxTintOutMs[$iNew]
     ReDim $g_aStateFxCriteriumNextMs[$iNew]
     ReDim $g_aStateFxIsLaughing[$iNew]
     ReDim $g_aStateFxHasCriterium[$iNew]
+    ReDim $g_aStateFxBobAnimOwned[$iNew]
     For $i = $iOld To $iNew - 1
-        $g_aStateFxAngerStartMs[$i] = -1
+        $g_aStateFxTintStartMs[$i] = -1
+        $g_aStateFxTintRgb[$i] = $COLOR_STUDENT_HEAD_ANGER_RGB
+        $g_aStateFxTintInMs[$i] = $STATE_FX_ANGER_FLASH_IN_MS
+        $g_aStateFxTintOutMs[$i] = $STATE_FX_ANGER_FLASH_OUT_MS
         $g_aStateFxCriteriumNextMs[$i] = -1
         $g_aStateFxIsLaughing[$i] = False
         $g_aStateFxHasCriterium[$i] = False
+        $g_aStateFxBobAnimOwned[$i] = False
     Next
 EndFunc
 
@@ -74,14 +100,22 @@ EndFunc
 ; graphique des eleves (nouvelle cohorte), sinon le chrono d'un enerve du cours
 ; precedent teindrait la tete de son remplacant.
 Func StateFx_Reset()
-    For $i = 0 To UBound($g_aStateFxAngerStartMs) - 1
+    For $i = 0 To UBound($g_aStateFxTintStartMs) - 1
         Student_SetHeadTintStep($i, 0)
         Student_SetHeadBobY($i, 0)
+        ; Decalage de tete pose par une animation (US #1007) : range ici aussi,
+        ; sinon une mise en scene interrompue par un changement de cohorte
+        ; laisserait la tete du remplacant de travers.
+        Student_SetHeadOffset($i, 0, 0)
     Next
-    ReDim $g_aStateFxAngerStartMs[0]
+    ReDim $g_aStateFxTintStartMs[0]
+    ReDim $g_aStateFxTintRgb[0]
+    ReDim $g_aStateFxTintInMs[0]
+    ReDim $g_aStateFxTintOutMs[0]
     ReDim $g_aStateFxCriteriumNextMs[0]
     ReDim $g_aStateFxIsLaughing[0]
     ReDim $g_aStateFxHasCriterium[0]
+    ReDim $g_aStateFxBobAnimOwned[0]
 EndFunc
 
 ; Coup d'envoi du flash de l'enerve : la teinte de sa tete, son nuage et ses
@@ -90,14 +124,47 @@ EndFunc
 ; Les gardes de l'appelant (scene ecole, eleve present, feedback non supprime par
 ; un rechargement de sauvegarde) couvrent deja le cas ou rien n'est a l'ecran.
 Func StateFx_BeginAngerFlash($iStudent)
+    StateFx_BeginHeadTint($iStudent, $COLOR_STUDENT_HEAD_ANGER_RGB, _
+            $STATE_FX_ANGER_FLASH_IN_MS, $STATE_FX_ANGER_FLASH_OUT_MS)
+    Gfx_PlayAtStudent($TCS_GFX_CLOUD, $iStudent, $STATE_VFX_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
+    Gfx_PlayAtStudent($TCS_GFX_PAPERS, $iStudent, $STATE_VFX_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
+EndFunc
+
+; Coup d'envoi d'une teinte de tete quelconque (US #1007) : couleur et durees de
+; montee / descente libres. Le flash de l'enerve ci-dessus en est le premier
+; client, une mise en scene d'attaque le deuxieme ($SATK_HEAD_TINT).
+; Une teinte deja en cours sur cet eleve est REMPLACEE : la derniere demande
+; gagne, plutot que de melanger deux couleurs dans un seul palier.
+Func StateFx_BeginHeadTint($iStudent, $iRgb, $iInMs, $iOutMs)
     StateFx_EnsureSchedule()
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxAngerStartMs) Then
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxTintStartMs) Then
         Return
     EndIf
 
-    $g_aStateFxAngerStartMs[$iStudent] = StateFx_NowMs()
-    Gfx_PlayAtStudent($TCS_GFX_CLOUD, $iStudent, $STATE_VFX_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
-    Gfx_PlayAtStudent($TCS_GFX_PAPERS, $iStudent, $STATE_VFX_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
+    $g_aStateFxTintStartMs[$iStudent] = StateFx_NowMs()
+    $g_aStateFxTintRgb[$iStudent] = Int($iRgb)
+    $g_aStateFxTintInMs[$iStudent] = Int($iInMs)
+    $g_aStateFxTintOutMs[$iStudent] = Int($iOutMs)
+    ; La couleur est posee des maintenant, le palier suivra a la premiere passe :
+    ; c'est lui qui ouvre l'effet, la couleur seule ne teinte rien.
+    Student_SetHeadTintRgb($iStudent, Int($iRgb))
+EndFunc
+
+; La teinte de cet eleve est-elle encore en cours ? Ce que lit une animation qui
+; attend la fin de sa propre teinte.
+Func StateFx_IsHeadTintActive($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxTintStartMs) Then Return False
+    Return ($g_aStateFxTintStartMs[$iStudent] >= 0)
+EndFunc
+
+; Prise et rendu de la main sur le bond de tete d'un eleve (US #1007) : tant
+; qu'une animation la tient, la passe du rire laisse ce bond tranquille.
+Func StateFx_SetBobOwnedByAnim($iStudent, $bOwned)
+    StateFx_EnsureSchedule()
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxBobAnimOwned) Then
+        Return
+    EndIf
+    $g_aStateFxBobAnimOwned[$iStudent] = $bOwned
 EndFunc
 
 ; Passe par frame de la scene ecole.
@@ -129,27 +196,36 @@ Func StateFx_Update()
     Local $fNowMs = StateFx_NowMs()
     For $i = 0 To $iStudentCount - 1
         Local $bVisible = StateVfx_IsVisibleFor($i)
-        StateFx_UpdateAngerFlash($i, $fNowMs)
+        StateFx_UpdateHeadTint($i, $fNowMs)
         StateFx_UpdateLaughBob($i, $fNowMs, $g_aStateFxIsLaughing[$i] And $bVisible)
         StateFx_UpdateCriteriumNoise($i, $fNowMs, $g_aStateFxHasCriterium[$i] And $bVisible)
     Next
 EndFunc
 
-; Teinte de la tete au fil du flash. La courbe repasse d'elle-meme par 0 a la fin
-; (cf. StateFx_AngerTintStep) : le chrono est desarme APRES avoir pose ce 0, la
+; Teinte de la tete au fil de sa courbe. Celle-ci repasse d'elle-meme par 0 a la
+; fin (cf. StateFx_TintStep) : le chrono est desarme APRES avoir pose ce 0, la
 ; tete retrouve donc sa couleur sans traitement particulier.
-; Le flash n'est pas coupe si l'etat est retire entre-temps : c'est la reaction a
-; la POSE de l'etat, une seconde de teinte, pas un marqueur de sa duree.
-Func StateFx_UpdateAngerFlash($iStudent, $fNowMs)
-    Local $fStartMs = $g_aStateFxAngerStartMs[$iStudent]
+; La teinte n'est pas coupee si l'etat est retire entre-temps : le flash de
+; l'enerve est la reaction a la POSE de l'etat, une seconde de teinte, pas un
+; marqueur de sa duree -- et une teinte de mise en scene ne depend d'aucun etat.
+Func StateFx_UpdateHeadTint($iStudent, $fNowMs)
+    Local $fStartMs = $g_aStateFxTintStartMs[$iStudent]
     If $fStartMs < 0 Then
         Return
     EndIf
 
+    Local $iInMs = Int($g_aStateFxTintInMs[$iStudent])
+    Local $iOutMs = Int($g_aStateFxTintOutMs[$iStudent])
     Local $fElapsedMs = $fNowMs - $fStartMs
-    Student_SetHeadTintStep($iStudent, StateFx_AngerTintStep($fElapsedMs))
-    If StateFx_IsAngerFlashOver($fElapsedMs) Then
-        $g_aStateFxAngerStartMs[$iStudent] = -1
+    ; Couleur reposee a chaque passe, et pas seulement a l'armement : elle est
+    ; cuite dans le composite de l'eleve, donc remise a sa valeur de repli des que
+    ; ce cache est reconstruit. La reecrire ne coute rien -- valeur identique, la
+    ; cle de cache ne bouge pas -- et evite qu'une teinte en cours change de
+    ; couleur en cours de route.
+    Student_SetHeadTintRgb($iStudent, Int($g_aStateFxTintRgb[$iStudent]))
+    Student_SetHeadTintStep($iStudent, StateFx_TintStep($fElapsedMs, $iInMs, $iOutMs))
+    If StateFx_IsTintOver($fElapsedMs, $iInMs, $iOutMs) Then
+        $g_aStateFxTintStartMs[$iStudent] = -1
     EndIf
 EndFunc
 
@@ -157,6 +233,12 @@ EndFunc
 ; voisins pompent a l'unisson (meme intention que $STATE_VFX_FX_PHASE_STEP_MS
 ; pour les gerbes de particules).
 Func StateFx_UpdateLaughBob($iStudent, $fNowMs, $bLaughing)
+    ; Bond tenu par une animation (US #1007) : on ne touche a rien, PAS MEME au 0
+    ; du cas « ne rit pas » -- ce 0 par frame est exactement ce qui ecrasait le
+    ; bond d'une mise en scene.
+    If $iStudent >= 0 And $iStudent < UBound($g_aStateFxBobAnimOwned) And $g_aStateFxBobAnimOwned[$iStudent] Then
+        Return
+    EndIf
     If Not $bLaughing Then
         Student_SetHeadBobY($iStudent, 0)
         Return

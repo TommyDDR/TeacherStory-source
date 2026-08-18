@@ -155,8 +155,14 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentCompositeFaceShakeX[0]
     ReDim $g_aStudentHeadTintStep[0]
     ReDim $g_aStudentCompositeHeadTintStep[0]
+    ReDim $g_aStudentHeadTintRgb[0]
+    ReDim $g_aStudentCompositeHeadTintRgb[0]
     ReDim $g_aStudentHeadBobY[0]
     ReDim $g_aStudentCompositeHeadBobY[0]
+    ReDim $g_aStudentHeadOffsetX[0]
+    ReDim $g_aStudentHeadOffsetY[0]
+    ReDim $g_aStudentCompositeHeadOffsetX[0]
+    ReDim $g_aStudentCompositeHeadOffsetY[0]
     ; Versions par eleve remises a zero avec les composites (issue #737) : le
     ; bump global ci-dessus suffit a salir les composites de table, les compteurs
     ; individuels repartent donc de zero pour la nouvelle cohorte.
@@ -275,15 +281,27 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentCompositeFaceShakeX[UBound($g_aStudents)]
     ReDim $g_aStudentHeadTintStep[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeHeadTintStep[UBound($g_aStudents)]
+    ReDim $g_aStudentHeadTintRgb[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeHeadTintRgb[UBound($g_aStudents)]
     ReDim $g_aStudentHeadBobY[UBound($g_aStudents)]
     ReDim $g_aStudentCompositeHeadBobY[UBound($g_aStudents)]
+    ReDim $g_aStudentHeadOffsetX[UBound($g_aStudents)]
+    ReDim $g_aStudentHeadOffsetY[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeHeadOffsetX[UBound($g_aStudents)]
+    ReDim $g_aStudentCompositeHeadOffsetY[UBound($g_aStudents)]
     For $i = 0 To UBound($g_aStudents) - 1
         $g_aStudentExprMouth[$i] = -1
         $g_aStudentExprEyes[$i] = -1
         $g_aStudentExprArms[$i] = -1
         $g_aStudentFaceShakeX[$i] = 0
         $g_aStudentHeadTintStep[$i] = 0
+        ; Couleur de repli plutot que 0 : la teinte est MULTIPLICATIVE, un 0 y
+        ; serait un noir. Le palier 0 ci-dessus suffit a ne rien teinter, cette
+        ; couleur n'est donc jamais lue avant qu'un effet ne pose la sienne.
+        $g_aStudentHeadTintRgb[$i] = $COLOR_STUDENT_HEAD_ANGER_RGB
         $g_aStudentHeadBobY[$i] = 0
+        $g_aStudentHeadOffsetX[$i] = 0
+        $g_aStudentHeadOffsetY[$i] = 0
     Next
     ReDim $g_aStudentGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentActiveGlowBitmap[UBound($g_aStudents)]
@@ -790,11 +808,18 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     ; descendent ensemble -- un visage qui glisserait seul dans sa tete est ce que
     ; fait le tremblement, pas ce que demande le rire.
     $iDstY += Render_ScaledOffset(Student_GetHeadBobY($iIndex))
-    ; Teinte rouge de l'enerve (US #1000) : posee autour des SEULES couches de la
-    ; tete, donc ici et pas plus haut dans le rendu -- les bras du meme composite
-    ; ne rougissent pas. Remise a 0 en sortie : la valeur voyage par global (cf.
-    ; $g_iStudentHeadTintDrawStep), la laisser trainer teinterait le sprite suivant.
+    ; Decalage libre pose par une animation (US #1007) : meme ancre que les deux
+    ; ci-dessus, il s'y AJOUTE au lieu de les remplacer -- une mise en scene n'a
+    ; pas a savoir si sa cible est KO ou morte de rire.
+    $iDstX += Render_ScaledOffset(Student_GetHeadOffsetX($iIndex))
+    $iDstY += Render_ScaledOffset(Student_GetHeadOffsetY($iIndex))
+    ; Teinte de la tete (US #1000, couleur libre depuis #1007) : posee autour des
+    ; SEULES couches de la tete, donc ici et pas plus haut dans le rendu -- les
+    ; bras du meme composite ne se teintent pas. Remise a 0 en sortie : les deux
+    ; valeurs voyagent par global (cf. $g_iStudentHeadTintDrawStep), les laisser
+    ; trainer teinterait le sprite suivant.
     $g_iStudentHeadTintDrawStep = Student_GetHeadTintStep($iIndex)
+    $g_iStudentHeadTintDrawRgb = Student_GetHeadTintRgb($iIndex)
     ; Visage qui tremble (US #952) : les seules couches yeux et bouche glissent
     ; horizontalement, la tete et les cheveux restent ou ils sont. Sous le miroir
     ; d'un tour de tete le decalage part de l'autre cote (la transformation vaut
@@ -809,6 +834,7 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     EndIf
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
     $g_iStudentHeadTintDrawStep = 0
+    $g_iStudentHeadTintDrawRgb = 0
 EndFunc
 
 ; Meme groupe tete, dessine sous un miroir horizontal autour de son propre centre
@@ -874,6 +900,18 @@ Func Student_SetHeadTintStep($iIndex, $iStep)
     $g_aStudentHeadTintStep[$iIndex] = Int($iStep)
 EndFunc
 
+; Couleur de la teinte (US #1007). Elle ne teinte rien a elle seule : c'est le
+; palier ci-dessus qui ouvre l'effet, la couleur ne dit que vers OU la tete part.
+Func Student_SetHeadTintRgb($iIndex, $iRgb)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadTintRgb) Then Return
+    $g_aStudentHeadTintRgb[$iIndex] = Int($iRgb)
+EndFunc
+
+Func Student_GetHeadTintRgb($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadTintRgb) Then Return $COLOR_STUDENT_HEAD_ANGER_RGB
+    Return Int($g_aStudentHeadTintRgb[$iIndex])
+EndFunc
+
 Func Student_GetHeadTintStep($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadTintStep) Then Return 0
     Return Int($g_aStudentHeadTintStep[$iIndex])
@@ -887,6 +925,28 @@ EndFunc
 Func Student_GetHeadBobY($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadBobY) Then Return 0
     Return Int($g_aStudentHeadBobY[$iIndex])
+EndFunc
+
+; --- Decalage libre de la tete (US #1007) ------------------------------------
+; dx / dy en px MONDE poses par une animation sur TOUT le groupe tete (0 au
+; repos), la ou le bond ci-dessus ne sait que descendre et le tremblement ne
+; bouge que le visage dans sa tete. Il se CUMULE avec le decalage de l'eleve KO
+; ($STUDENT_KO_HEAD_OFFSET_X/Y) : une mise en scene n'a pas a savoir dans quel
+; etat elle trouve sa cible. Meme cuisson et memes colonnes de cle que le bond.
+Func Student_SetHeadOffset($iIndex, $iDx, $iDy)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadOffsetX) Then Return
+    $g_aStudentHeadOffsetX[$iIndex] = Int($iDx)
+    $g_aStudentHeadOffsetY[$iIndex] = Int($iDy)
+EndFunc
+
+Func Student_GetHeadOffsetX($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadOffsetX) Then Return 0
+    Return Int($g_aStudentHeadOffsetX[$iIndex])
+EndFunc
+
+Func Student_GetHeadOffsetY($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentHeadOffsetY) Then Return 0
+    Return Int($g_aStudentHeadOffsetY[$iIndex])
 EndFunc
 
 ; Yeux a dessiner : ceux tires a la creation de l'eleve, sauf surcharge.
@@ -947,6 +1007,13 @@ Func Student_GetCurrentMouthId($iIndex)
     Local $iForcedMouth = StateVfx_RowTrait($iStateRow, $STATE_VFX_MOUTH, $STATE_VFX_TIER_FORCE)
     If $iForcedMouth <> $STATE_VFX_KEEP Then
         Return $iForcedMouth
+    EndIf
+    ; Bouche cachee imposee par une animation (US #1007). Lue AVANT le test
+    ; « >= 0 » ci-dessous, qui ne sait pas distinguer les deux valeurs negatives.
+    ; Apres le FORCE de la table : le KO n'a de bouche dans aucun cas, cachee ou
+    ; non, et une mise en scene n'a pas a le contredire.
+    If $iIndex < UBound($g_aStudentExprMouth) And Int($g_aStudentExprMouth[$iIndex]) = $STUDENT_MOUTH_HIDE Then
+        Return $STUDENT_MOUTH_NONE
     EndIf
     If $iIndex < UBound($g_aStudentExprMouth) And Int($g_aStudentExprMouth[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprMouth[$iIndex])
@@ -1035,14 +1102,20 @@ Func Student_EnsureCompositeUpper($iIndex)
     Local $bHeadTurned = Student_IsHeadTurned($iIndex)
     Local $iFaceShakeX = Student_GetFaceShakeX($iIndex)
     Local $iHeadTintStep = Student_GetHeadTintStep($iIndex)
+    Local $iHeadTintRgb = Student_GetHeadTintRgb($iIndex)
     Local $iHeadBobY = Student_GetHeadBobY($iIndex)
+    Local $iHeadOffsetX = Student_GetHeadOffsetX($iIndex)
+    Local $iHeadOffsetY = Student_GetHeadOffsetY($iIndex)
     If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
             And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex _
             And $g_aStudentCompositeEyes[$iIndex] = $iEyesId _
             And $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned _
             And $g_aStudentCompositeFaceShakeX[$iIndex] = $iFaceShakeX _
             And $g_aStudentCompositeHeadTintStep[$iIndex] = $iHeadTintStep _
-            And $g_aStudentCompositeHeadBobY[$iIndex] = $iHeadBobY Then
+            And $g_aStudentCompositeHeadTintRgb[$iIndex] = $iHeadTintRgb _
+            And $g_aStudentCompositeHeadBobY[$iIndex] = $iHeadBobY _
+            And $g_aStudentCompositeHeadOffsetX[$iIndex] = $iHeadOffsetX _
+            And $g_aStudentCompositeHeadOffsetY[$iIndex] = $iHeadOffsetY Then
         Return
     EndIf
     Local $bArmsChanged = ($g_aStudentCompositeUpper[$iIndex] = 0 Or $g_aStudentCompositeArms[$iIndex] <> $iArmsIndex)
@@ -1064,7 +1137,10 @@ Func Student_EnsureCompositeUpper($iIndex)
     $g_aStudentCompositeHeadTurned[$iIndex] = $bHeadTurned
     $g_aStudentCompositeFaceShakeX[$iIndex] = $iFaceShakeX
     $g_aStudentCompositeHeadTintStep[$iIndex] = $iHeadTintStep
+    $g_aStudentCompositeHeadTintRgb[$iIndex] = $iHeadTintRgb
     $g_aStudentCompositeHeadBobY[$iIndex] = $iHeadBobY
+    $g_aStudentCompositeHeadOffsetX[$iIndex] = $iHeadOffsetX
+    $g_aStudentCompositeHeadOffsetY[$iIndex] = $iHeadOffsetY
 
     ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
     ; perimes, on les recuit sur la nouvelle pose (cf. en-tete). Sauf pendant une

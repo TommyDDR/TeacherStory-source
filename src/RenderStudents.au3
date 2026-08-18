@@ -550,14 +550,18 @@ Global $g_fStudentWalkDrawAlpha = 1.0
 ; pendant la cuisson d'un composite (il y serait cuit).
 Global $g_bStudentWalkDrawDefeated = False
 
-; Palier de teinte rouge des SEULES couches de la tete pendant la passe de dessin
-; en cours (US #1000), de 0 (aucune) a $STATE_FX_ANGER_TINT_STEPS. Pose puis remis
+; Palier de teinte des SEULES couches de la tete pendant la passe de dessin en
+; cours (US #1000), de 0 (aucune) a $STATE_FX_ANGER_TINT_STEPS. Pose puis remis
 ; a 0 par Student_DrawUpperHeadGroupToGraphics, pour les memes raisons que les deux
 ; drapeaux ci-dessus : les primitives de couche sont partagees par tout le sprite
 ; et ne peuvent pas recevoir la valeur en parametre sans traverser tout le rendu.
 ; La valeur est cuite dans le composite haut, pas rejouee par frame : elle n'est
 ; donc lue que pendant la cuisson (cf. Student_EnsureCompositeUpper).
 Global $g_iStudentHeadTintDrawStep = 0
+; Couleur de cette teinte (US #1007), meme trajet et meme remise a 0 que le
+; palier ci-dessus. 0 = personne n'a rien pose : les couches retombent alors sur
+; le rouge de l'enerve, qui etait la seule teinte possible jusqu'a cette US.
+Global $g_iStudentHeadTintDrawRgb = 0
 
 ; Direction du regard des eleves debout a l'arrivee en classe (issue #707) :
 ; True = tete flippee (regard a droite), False = orientation par defaut (gauche).
@@ -1553,6 +1557,16 @@ Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
     EndIf
 EndFunc
 
+; Couleur de la teinte de tete de la passe en cours. Le repli sur le rouge de
+; l'enerve couvre le cas d'un palier pose sans couleur : la teinte est
+; MULTIPLICATIVE, un 0 y noircirait la tete au lieu de ne rien faire.
+Func Render_GetStudentHeadTintRgb()
+    If $g_iStudentHeadTintDrawRgb = 0 Then
+        Return $COLOR_STUDENT_HEAD_ANGER_RGB
+    EndIf
+    Return $g_iStudentHeadTintDrawRgb
+EndFunc
+
 Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
     If $g_aAssets[$iAsset] = 0 Then
         Return
@@ -1567,10 +1581,10 @@ Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSr
     ElseIf $g_bStudentWalkDrawDefeated Then
         $hAttributes = Render_CreateDefeatedStudentImageAttributes()
     ElseIf $g_iStudentHeadTintDrawStep > 0 Then
-        ; Teinte de l'eleve enerve (US #1000), en DERNIER : un eleve qui quitte la
-        ; classe ou qui est battu n'a plus a rougir, son fondu et son grisage
-        ; passent devant.
-        $hAttributes = Render_ApplyStudentHeadTintAttributes($COLOR_STUDENT_HEAD_ANGER_RGB, StateFx_AngerTintRatio($g_iStudentHeadTintDrawStep))
+        ; Teinte de la tete (US #1000, couleur libre depuis #1007), en DERNIER : un
+        ; eleve qui quitte la classe ou qui est battu n'a plus a se teinter, son
+        ; fondu et son grisage passent devant.
+        $hAttributes = Render_ApplyStudentHeadTintAttributes(Render_GetStudentHeadTintRgb(), StateFx_TintRatio($g_iStudentHeadTintDrawStep))
     EndIf
     If $hAttributes <> 0 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH), $hAttributes)
@@ -1594,7 +1608,7 @@ Func Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, $iWidth,
     ElseIf $g_bStudentWalkDrawDefeated Then
         $hAttributes = Render_CreateDefeatedStudentImageAttributes()
     ElseIf $g_iStudentHeadTintDrawStep > 0 Then
-        $hAttributes = Render_ApplyStudentHeadTintAttributes($COLOR_STUDENT_HEAD_ANGER_RGB, StateFx_AngerTintRatio($g_iStudentHeadTintDrawStep))
+        $hAttributes = Render_ApplyStudentHeadTintAttributes(Render_GetStudentHeadTintRgb(), StateFx_TintRatio($g_iStudentHeadTintDrawStep))
     EndIf
     If $hAttributes <> 0 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBitmap, 0, 0, $iWidth, $iHeight, $iDstX, $iDstY, Render_ScaledSize($iWidth), Render_ScaledSize($iHeight), $hAttributes)

@@ -47,6 +47,11 @@ Global Const $SATK_ATTACK_SFX = "assets/sounds/sfx/25__SFX_studentAttack.wav"
 ; porte l'enchainement, pas la machine a phases.
 Global Const $SATK_HOP_PHASE = 1
 
+; Cible par defaut d'un verbe qui sait viser : le lanceur de l'attaque. Les
+; partitions d'aujourd'hui ne mettent en scene que lui ; les suivantes pourront
+; teinter la tete d'un voisin sans nouveau verbe (US #1007).
+Global Const $SATK_TARGET_SELF = -1
+
 ; Styles de replique du verbe $SATK_SAY.
 ;   BUBBLE : bulle de dialogue ancree sur l'eleve (StudentSay.au3)
 ;   TAP    : onomatopee flottante qui monte et s'efface (Teacher_SpawnTapText)
@@ -57,7 +62,8 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                  Sert de terminateur aux partitions construites dans un tableau
 ;                  de taille fixe et rempli partiellement.
 ;   $SATK_WAIT     A1 = ms a attendre
-;   $SATK_POSE     A1 = bouche, A2 = yeux, A3 = bras (-1 = ne rien forcer)
+;   $SATK_POSE     A1 = bouche, A2 = yeux, A3 = bras (-1 = ne rien forcer ;
+;                  $STUDENT_MOUTH_HIDE en A1 = pas de bouche du tout)
 ;   $SATK_SFX      A1 = chemin du wav
 ;   $SATK_GLOW     A1 = couleur RGB, A2 = pulsations, A3 = ms par demi-pulsation
 ;   $SATK_FX       A1 = nom d'effet $TCS_GFX_*, A2/A3 = decalage, A4 = param,
@@ -66,8 +72,19 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;   $SATK_HOP      A1 = hauteur en pixels MONDE, A2 = duree en ms
 ;   $SATK_SHAKE    A1/A2 = amplitude, A3 = duree, A4 = oscillations
 ;   $SATK_RESOLVE  applique degats, ennui et etats de l'attaque
+;
+; Primitives de tete (US #1007). Les trois posent quelque chose qui SURVIT au pas
+; -- c'est tout leur interet -- et sont donc rangees par StudentAttackAnim_Stop.
+;   $SATK_HEAD_OFFSET A1 = dx, A2 = dy, en px MONDE sur tout le groupe tete.
+;                     Tient jusqu'a la fin de la partition (jamais synchrone).
+;   $SATK_HEAD_BOB    A1 = nombre de bonds, A2 = ms par bond. Synchrone = attendre
+;                     la fin des bonds.
+;   $SATK_HEAD_TINT   A1 = couleur RGB, A2 = ms de montee, A3 = ms de descente,
+;                     A4 = eleve a teinter ($SATK_TARGET_SELF = le lanceur).
+;                     Synchrone = attendre montee + descente.
 Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
-        $SATK_FX, $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE
+        $SATK_FX, $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE, _
+        $SATK_HEAD_OFFSET, $SATK_HEAD_BOB, $SATK_HEAD_TINT
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -90,6 +107,14 @@ Global $g_iStudentAttackGlowStudent = -1
 Global $g_iStudentAttackGlowBlinks = 0
 Global $g_iStudentAttackGlowBlinkMs = 0
 Global $g_fStudentAttackGlowMs = 0
+
+; Bond de tete en cours (US #1007), meme montage que le contour ci-dessus :
+; horloge independante de la partition, pour que la tete continue de pomper
+; pendant les pas suivants.
+Global $g_iStudentAttackBobStudent = -1
+Global $g_iStudentAttackBobCycles = 0
+Global $g_iStudentAttackBobCycleMs = 0
+Global $g_fStudentAttackBobMs = 0
 
 ; Registre : id d'attaque -> nom de la fonction qui construit sa partition.
 Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_COLS
@@ -220,8 +245,13 @@ Func StudentAttackAnim_Stop()
     SkillAnim_HopClear($SKILLHOP_SLOT_STUDENT_ATTACK)
     If $g_iStudentAttackAnimStudent >= 0 And $g_iStudentAttackAnimStudent < UBound($g_aStudents) Then
         Student_ClearExpression($g_iStudentAttackAnimStudent)
+        ; Decalage de tete pose par $SATK_HEAD_OFFSET (US #1007) : il tient tout le
+        ; reste de la partition, c'est donc ici et nulle part ailleurs qu'il se
+        ; range -- sinon la tete de l'eleve reste de travers pour le cours.
+        Student_SetHeadOffset($g_iStudentAttackAnimStudent, 0, 0)
     EndIf
     StudentAttackAnim_ClearGlow()
+    StudentAttackAnim_ClearBob()
 
     $g_iStudentAttackAnimStudent = -1
     $g_iStudentAttackAnimIndex = -1
@@ -257,6 +287,7 @@ Func StudentAttackAnim_Update()
 
     Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
     StudentAttackAnim_UpdateGlow($fDeltaMs)
+    StudentAttackAnim_UpdateBob($fDeltaMs)
 
     If Not SatTimeline_IsActive($g_aStudentAttackAnimTimeline) Then Return
 
@@ -322,7 +353,31 @@ Func StudentAttackAnim_EnterStep($iIndex)
 
         Case $SATK_RESOLVE
             StudentAttackAnim_Resolve()
+
+        Case $SATK_HEAD_OFFSET
+            Student_SetHeadOffset($iStudent, _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]))
+
+        Case $SATK_HEAD_BOB
+            StudentAttackAnim_LaughBob($iStudent, _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]))
+
+        Case $SATK_HEAD_TINT
+            StateFx_BeginHeadTint(StudentAttackAnim_ResolveTarget(Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4])), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
     EndSwitch
+EndFunc
+
+; Eleve vise par un pas : celui que la partition nomme, ou le lanceur.
+Func StudentAttackAnim_ResolveTarget($iTarget)
+    If $iTarget < 0 Then
+        Return $g_iStudentAttackAnimStudent
+    EndIf
+    Return $iTarget
 EndFunc
 
 ; Vrai quand le pas est termine. Un pas ASYNCHRONE ($SAT_SYNC a 0) l'est
@@ -366,6 +421,16 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
 
         Case $SATK_SHAKE
             Return ($fStepMs >= Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
+
+        Case $SATK_HEAD_BOB
+            Return StudentAttackAnim_IsBobDone()
+
+        Case $SATK_HEAD_TINT
+            ; La courbe de teinte est la meme pour tout le monde : on l'attend a la
+            ; duree annoncee plutot qu'en interrogeant le pilote, qui ne suit qu'une
+            ; teinte par eleve et pourrait deja en jouer une autre.
+            Return ($fStepMs >= StateFx_TintDurationMs(Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3])))
     EndSwitch
 
     Return True
@@ -450,6 +515,54 @@ Func StudentAttackAnim_IsStudentGlowing($iIndex)
     Local $iState = Int($g_fStudentAttackGlowMs / $g_iStudentAttackGlowBlinkMs)
     If $iState >= ($g_iStudentAttackGlowBlinks * 2) Then Return False
     Return (Mod($iState, 2) = 0)
+EndFunc
+
+;--- Bond de tete -----------------------------------------------------------
+
+; Fait pomper la tete de l'eleve $iCycles fois, $iCycleMs par bond, sur la courbe
+; du mort de rire (StateFx_LoopBobY). La main est PRISE sur le bond de cet eleve :
+; sans ca, la passe des etats remettrait le bond a 0 des la frame suivante s'il ne
+; porte pas « Mort de rire », et la mise en scene ne se verrait jamais.
+Func StudentAttackAnim_LaughBob($iStudent, $iCycles, $iCycleMs = $STATE_FX_LAUGH_CYCLE_MS)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If $iCycles < 1 Or $iCycleMs < 1 Then Return
+
+    StudentAttackAnim_ClearBob()
+    $g_iStudentAttackBobStudent = Int($iStudent)
+    $g_iStudentAttackBobCycles = Int($iCycles)
+    $g_iStudentAttackBobCycleMs = Int($iCycleMs)
+    $g_fStudentAttackBobMs = 0
+    StateFx_SetBobOwnedByAnim($iStudent, True)
+EndFunc
+
+; Rend la tete a sa place PUIS la main a la passe des etats : dans l'autre ordre,
+; le 0 serait pose alors que le rire peut deja reecrire le bond.
+Func StudentAttackAnim_ClearBob()
+    If $g_iStudentAttackBobStudent >= 0 Then
+        Student_SetHeadBobY($g_iStudentAttackBobStudent, 0)
+        StateFx_SetBobOwnedByAnim($g_iStudentAttackBobStudent, False)
+    EndIf
+    $g_iStudentAttackBobStudent = -1
+    $g_iStudentAttackBobCycles = 0
+    $g_iStudentAttackBobCycleMs = 0
+    $g_fStudentAttackBobMs = 0
+EndFunc
+
+Func StudentAttackAnim_UpdateBob($fDeltaMs)
+    If $g_iStudentAttackBobStudent < 0 Then Return
+
+    $g_fStudentAttackBobMs += $fDeltaMs
+    If StudentAttackAnim_IsBobDone() Then
+        StudentAttackAnim_ClearBob()
+        Return
+    EndIf
+    Student_SetHeadBobY($g_iStudentAttackBobStudent, _
+            StateFx_LoopBobY($g_fStudentAttackBobMs, $g_iStudentAttackBobCycleMs, $STATE_FX_LAUGH_BOB_PX))
+EndFunc
+
+Func StudentAttackAnim_IsBobDone()
+    If $g_iStudentAttackBobStudent < 0 Then Return True
+    Return ($g_fStudentAttackBobMs >= StateFx_BobCyclesDurationMs($g_iStudentAttackBobCycles, $g_iStudentAttackBobCycleMs))
 EndFunc
 
 ;--- Saut : sortie vers le rendu --------------------------------------------

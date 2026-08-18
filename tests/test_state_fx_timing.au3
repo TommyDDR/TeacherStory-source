@@ -19,6 +19,14 @@
 ;      montee brusque suivie d'un fondu long.
 ;
 ; Le module est sans dependance au jeu, ce qui permet de l'inclure seul ici.
+;
+; La courbe de teinte et le bond sont PARAMETRES depuis l'US #1007 (couleur libre,
+; durees libres, cycle libre) : une mise en scene d'attaque les rejoue avec ses
+; propres reglages. Les blocs ajoutes verifient donc les memes bornes que ci-dessus
+; sur des durees ASYMETRIQUES -- une montee de 200 ms et une descente de 800 ms ne
+; doivent pas plus laisser de teinte residuelle que les 500/500 de l'enerve -- et
+; que les facades « enerve » / « mort de rire » n'ont rien change pour leurs
+; appelants d'origine.
 
 Func Test_StateFxTiming()
     _Test_Section("StateFxTiming")
@@ -70,12 +78,12 @@ Func Test_StateFxTiming()
 
     ; --- Ratio consomme par le rendu -----------------------------------------
     ; Il doit tenir dans [0, 1] : c'est un coefficient de matrice de couleur.
-    _eq(StateFx_AngerTintRatio(0), 0, "palier 0 : aucune teinte")
-    _eq(StateFx_AngerTintRatio(-3), 0, "palier negatif borne a 0")
-    _eq(StateFx_AngerTintRatio($iSteps), 1, "palier plein : teinte entiere")
-    _eq(StateFx_AngerTintRatio($iSteps + 5), 1, "palier au-dela borne a 1")
-    _ok(StateFx_AngerTintRatio(1) > 0 And StateFx_AngerTintRatio(1) < 1, "palier intermediaire dans ]0, 1[")
-    _ok(StateFx_AngerTintRatio(1) < StateFx_AngerTintRatio(2), "le ratio croit avec le palier")
+    _eq(StateFx_TintRatio(0), 0, "palier 0 : aucune teinte")
+    _eq(StateFx_TintRatio(-3), 0, "palier negatif borne a 0")
+    _eq(StateFx_TintRatio($iSteps), 1, "palier plein : teinte entiere")
+    _eq(StateFx_TintRatio($iSteps + 5), 1, "palier au-dela borne a 1")
+    _ok(StateFx_TintRatio(1) > 0 And StateFx_TintRatio(1) < 1, "palier intermediaire dans ]0, 1[")
+    _ok(StateFx_TintRatio(1) < StateFx_TintRatio(2), "le ratio croit avec le palier")
 
     ; --- Bond de tete du mort de rire ---------------------------------------
     Local $iHalf = $STATE_FX_LAUGH_CYCLE_MS / 2
@@ -108,4 +116,84 @@ Func Test_StateFxTiming()
     ; --- Intervalle du criterium ---------------------------------------------
     _ok($STATE_FX_CRITERIUM_MIN_MS > 0, "l'intervalle du criterium est non nul")
     _ok($STATE_FX_CRITERIUM_MIN_MS < $STATE_FX_CRITERIUM_MAX_MS, "intervalle du criterium bien ordonne")
+
+    ; --- Courbe de teinte parametree (US #1007) ------------------------------
+    ; Durees volontairement asymetriques : c'est le cas que les 500/500 de
+    ; l'enerve ne testaient pas.
+    Local $iIn = 200
+    Local $iOut = 800
+    _eq(StateFx_TintDurationMs($iIn, $iOut), 1000, "duree de teinte = montee + descente")
+    _eq(StateFx_TintStep(-1, $iIn, $iOut), 0, "avant la teinte : aucun palier")
+    _eq(StateFx_TintStep(0, $iIn, $iOut), 0, "au depart : aucun palier")
+    _eq(StateFx_TintStep($iIn, $iIn, $iOut), $iSteps, "teinte pleine pile a la fin de la montee")
+    ; Les deux assertions qui comptent : la tete est rendue a sa couleur.
+    _eq(StateFx_TintStep($iIn + $iOut, $iIn, $iOut), 0, "teinte revenue a zero pile a la fin")
+    _eq(StateFx_TintStep(99999, $iIn, $iOut), 0, "bien apres la teinte : toujours zero")
+    ; La descente est PLUS ETALEE que la montee : a 100 ms du bout elle a donc
+    ; deja plus baisse que la montee n'avait monte 100 ms apres son depart.
+    ; La verifier interdit d'inverser $iIn et $iOut dans la courbe.
+    _ok(StateFx_TintStep($iIn + $iOut - 100, $iIn, $iOut) < StateFx_TintStep(100, $iIn, $iOut), _
+            "descente etalee : teinte plus basse a 100 ms du bout qu'a 100 ms du depart")
+
+    Local $bTintInRange = True
+    For $iMs = -50 To $iIn + $iOut + 50 Step 10
+        Local $iTintStep = StateFx_TintStep($iMs, $iIn, $iOut)
+        If $iTintStep < 0 Or $iTintStep > $iSteps Then
+            $bTintInRange = False
+            ExitLoop
+        EndIf
+    Next
+    _ok($bTintInRange, "palier toujours dans [0, " & $iSteps & "] sur des durees asymetriques")
+
+    ; Durees nulles : jamais de division par zero, et un cote absent se lit comme
+    ; « instantane » -- une montee nulle donne un coup de teinte plein qui redescend,
+    ; une descente nulle coupe net a la fin de la montee.
+    _eq(StateFx_TintStep(10, 0, 0), 0, "durees nulles des deux cotes : aucune teinte")
+    _ok(StateFx_IsTintOver(0, 0, 0), "durees nulles : teinte finie d'emblee")
+    _eq(StateFx_TintStep($iSteps, 0, 500), $iSteps, "montee nulle : teinte pleine des la 1re ms")
+    _eq(StateFx_TintStep(500, 0, 500), 0, "montee nulle : teinte revenue a zero a l'echeance")
+    _eq(StateFx_TintStep(100, 500, 0), StateFx_TintStep(100, 500, 500), _
+            "descente nulle : la montee est inchangee")
+    _eq(StateFx_TintStep(500, 500, 0), 0, "descente nulle : plus rien apres la montee")
+
+    _ok(Not StateFx_IsTintOver($iIn + $iOut - 1, $iIn, $iOut), "teinte non finie 1 ms avant")
+    _ok(StateFx_IsTintOver($iIn + $iOut, $iIn, $iOut), "teinte finie a l'echeance")
+
+    ; --- Les facades « enerve » n'ont rien change ----------------------------
+    Local $aiFacade[5] = [0, 120, 500, 900, 1000]
+    For $i = 0 To UBound($aiFacade) - 1
+        _eq(StateFx_AngerTintStep($aiFacade[$i]), _
+                StateFx_TintStep($aiFacade[$i], $STATE_FX_ANGER_FLASH_IN_MS, $STATE_FX_ANGER_FLASH_OUT_MS), _
+                "le flash de l'enerve suit la courbe generique a " & $aiFacade[$i] & " ms")
+    Next
+
+    ; --- Bond parametre (US #1007) -------------------------------------------
+    ; Un autre cycle et une autre amplitude que ceux du rire : c'est ce qu'une
+    ; mise en scene d'attaque demande.
+    _eq(StateFx_LoopBobY(0, 400, 3), 3, "debut de cycle : tete basse de l'amplitude demandee")
+    _eq(StateFx_LoopBobY(199, 400, 3), 3, "1re moitie du cycle : tete encore basse")
+    ; L'assertion qui compte : la tete repasse par 0 a l'interieur du cycle.
+    _eq(StateFx_LoopBobY(200, 400, 3), 0, "2nde moitie du cycle : tete a sa place")
+    _eq(StateFx_LoopBobY(399, 400, 3), 0, "fin de cycle : tete a sa place")
+    _eq(StateFx_LoopBobY(400, 400, 3), 3, "cycle suivant : la tete repart en bas")
+    _eq(StateFx_LoopBobY(10, 0, 3), 0, "cycle nul : la tete ne bouge pas")
+    _eq(StateFx_LoopBobY(0, 400, 3, 200), 0, "dephasage d'une demi-periode au temps 0")
+
+    ; Duree de N bonds : ce qu'attend une animation qui en demande un nombre.
+    _eq(StateFx_BobCyclesDurationMs(3, 200), 600, "3 bonds de 200 ms durent 600 ms")
+    _eq(StateFx_BobCyclesDurationMs(0, 200), 0, "aucun bond demande : rien a attendre")
+    _eq(StateFx_BobCyclesDurationMs(-2, 200), 0, "nombre de bonds negatif borne a 0")
+    ; La duree tombe PILE sur un debut de cycle, ou la courbe est en bas : c'est
+    ; pourquoi le pilote doit remettre la tete a sa place en sortant, et pourquoi
+    ; StudentAttackAnim_ClearBob existe.
+    _eq(StateFx_LoopBobY(StateFx_BobCyclesDurationMs(3, 200), 200, $STATE_FX_LAUGH_BOB_PX), _
+            $STATE_FX_LAUGH_BOB_PX, "la fin des bonds tombe sur un debut de cycle, tete basse")
+
+    ; --- La facade « mort de rire » n'a rien change --------------------------
+    Local $afLaugh[4] = [0, 50, 100, 150]
+    For $i = 0 To UBound($afLaugh) - 1
+        _eq(StateFx_LaughBobY($afLaugh[$i]), _
+                StateFx_LoopBobY($afLaugh[$i], $STATE_FX_LAUGH_CYCLE_MS, $STATE_FX_LAUGH_BOB_PX), _
+                "le bond du rire suit la courbe generique a " & $afLaugh[$i] & " ms")
+    Next
 EndFunc
