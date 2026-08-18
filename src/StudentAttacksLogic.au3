@@ -40,6 +40,14 @@ Func StudentAttacks_ProcessTurn()
     EndIf
 EndFunc
 
+; Déclenche une attaque : la popup du nom, puis sa MISE EN SCÈNE.
+;
+; Les effets ne tombent plus ici (US #1006). Ils sont appliqués par
+; StudentAttacks_ResolveEffects, appelée depuis la partition jouée par
+; StudentAttackAnim -- au moment que celle-ci choisit, à sa fin pour la mise en
+; scène générique, à l'impact du projectile pour les attaques qui en lancent un.
+; C'est la seule façon que le prof perde sa vie QUAND l'avion en papier le
+; touche, et non quand l'élève le lance.
 Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
     If $iAttackIndex < 0 Or $iAttackIndex >= UBound($g_aStudentAttacks) Then Return
 
@@ -47,6 +55,38 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
     StudentAttacks_ShowPopup($iAttacker, $sName)
 
     Local $sLogicKey = StringLower(String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LOGIC_KEY]))
+    Switch $sLogicKey
+        Case "attack_raise_hand"
+            ; Lève la main (US #735) : l'élève réclame l'attention du prof, la
+            ; demande est mise en scène par le module RaiseHand. Sans effet si
+            ; une main est déjà levée (une seule à la fois).
+            ;
+            ; Elle garde SA mise en scène : elle n'a pas d'effet à différer, tout
+            ; se joue dans l'échange qui suit le clic du joueur.
+            RaiseHand_TryStart($iAttacker)
+            Return
+        Case "attack_pass_object"
+            ; Passe un truc (US #745) : l'élève envoie un objet en parabole vers
+            ; un camarade bordant un couloir. Sans effet si un objet a déjà été
+            ; lancé pendant ce cours ou si aucune cible ne borde un couloir.
+            ;
+            ; Même raison : sa mise en scène est déjà complète, projectile compris.
+            ClassroomObject_TryThrow($iAttacker)
+            Return
+    EndSwitch
+
+    StudentAttackAnim_Start($iAttacker, $iAttackIndex, $sLogicKey)
+EndFunc
+
+; Applique les conséquences de l'attaque : dégâts, ennui, états. Appelée par le
+; verbe $SATK_RESOLVE de la partition, jamais directement par le tour des élèves.
+;
+; La clé logique est rejouée ici et non à l'armement : les gestionnaires scriptés
+; ci-dessous posent eux aussi des effets, ils doivent donc tomber au même moment
+; que les effets simples -- après la mise en scène, pas avant.
+Func StudentAttacks_ResolveEffects($iAttacker, $iAttackIndex, $sLogicKey)
+    If $iAttackIndex < 0 Or $iAttackIndex >= UBound($g_aStudentAttacks) Then Return
+
     Switch $sLogicKey
         Case "self_or_others_random"
             StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
@@ -68,18 +108,6 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
             Return
         Case "attack_supersonic"
             StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
-            Return
-        Case "attack_raise_hand"
-            ; Lève la main (US #735) : l'élève réclame l'attention du prof, la
-            ; demande est mise en scène par le module RaiseHand. Sans effet si
-            ; une main est déjà levée (une seule à la fois).
-            RaiseHand_TryStart($iAttacker)
-            Return
-        Case "attack_pass_object"
-            ; Passe un truc (US #745) : l'élève envoie un objet en parabole vers
-            ; un camarade bordant un couloir. Sans effet si un objet a déjà été
-            ; lancé pendant ce cours ou si aucune cible ne borde un couloir.
-            ClassroomObject_TryThrow($iAttacker)
             Return
     EndSwitch
 
@@ -411,6 +439,10 @@ Func StudentAttacks_HasPendingAnimations()
     ; (cas solde paresseusement par SkillCast_TryStart). Sans ce garde-fou, un
     ; drapeau reste leve figerait tout le tour, pas seulement le prochain lancer.
     If SkillCast_IsActive() And TeacherCutscene_IsActive() Then Return True
+    ; Mise en scene de l'attaque precedente encore en cours (US #1006) : c'est
+    ; elle qui porte l'application des degats, un second tour lance par-dessus
+    ; la solderait a sa place et enchainerait deux ripostes en une.
+    If StudentAttackAnim_IsActive() Then Return True
     If UBound($g_aStudentLossIcons) > 0 Then Return True
     If UBound($g_aStudentBoredomShiftIcons) > 0 Then Return True
     If UBound($g_aStudentPendingDefeatBoredomClears) > 0 Then Return True
@@ -454,6 +486,10 @@ Func StudentAttacks_FlushPendingTurnsForShutdown()
         EndIf
         $g_iPendingStudentTurns -= 1
         StudentAttacks_ProcessTurn()
+        ; La mise en scene de l'attaque (US #1006) est fast-forwardee comme la
+        ; cinematique : ses degats sont appliques sur-le-champ, sinon l'attaque
+        ; partirait a la fermeture sans jamais avoir d'effet.
+        StudentAttackAnim_SkipToEnd()
         TeacherCutscene_SkipToEnd()
     WEnd
 EndFunc

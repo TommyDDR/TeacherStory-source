@@ -517,6 +517,20 @@ Func SkillAnim_RegisterAll()
     ; d'ordre, la contrainte « PlainCast teste apres tous les autres » a disparu
     ; avec la chaine de If qu'elle protegeait.
     SkillAnim_RegisterModule("PlainCast", $g_aPlainCastSkillIds)
+
+    ; Mises en scene des attaques d'ELEVES (US #1006). Le seul module du registre
+    ; qui ne met pas en scene un skill de James : il n'y figure QUE pour le
+    ; dispatch de decalage de table, le seul des six a devoir connaitre toutes
+    ; les tables qui sautent, d'ou qu'elles viennent.
+    ;
+    ; Aucun autre hook n'est declare, et c'est delibere : SkillAnim_ResetAll est
+    ; appelee a la fin d'un lancer de James et solderait la riposte d'un eleve au
+    ; mauvais moment, tandis que le hook de disponibilite ferait attendre une
+    ; cinematique de James apres une attaque d'eleve. Le cycle de vie du module
+    ; est donc branche explicitement (main.au3, Scene.au3, StudentLogic.au3).
+    SkillAnim_RegisterModule("StudentAttackAnim", $g_aSkillAnimNoIds, _
+            "", "", "", "", "", _
+            "StudentAttackAnim_IsHoppingTable", "StudentAttackAnim_GetTableHopOffsetY")
 EndFunc
 
 ;--- Dispatchers ------------------------------------------------------------

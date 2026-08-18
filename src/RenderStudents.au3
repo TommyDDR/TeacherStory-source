@@ -900,6 +900,13 @@ Func Render_GetStudentGlowKind($iIndex)
         Return 5
     EndIf
 
+    ; Glow du lanceur d'une attaque d'eleve (US #1006) : meme mecanique encore,
+    ; et pas de chevauchement possible avec les deux precedents -- les eleves ne
+    ; ripostent qu'une fois l'action de James entierement resolue.
+    If StudentAttackAnim_IsStudentGlowing($iIndex) Then
+        Return 6
+    EndIf
+
     Local $bInGlowArray = ($iIndex < UBound($g_aStudentGlowActive))
     If $bInGlowArray And $g_aStudentGlowActive[$iIndex] Then
         Return 1
@@ -1390,15 +1397,16 @@ Func Render_DrawOutUiHoveredStudentArrowToGraphics($hGraphics)
 EndFunc
 
 Func Render_DrawStudentGlow($iIndex, $iX, $iY)
-    ; Priorite : concentration > chouchou > actif > survol > selectionnable. Meme
-    ; ordre que Render_GetStudentGlowKind, qui sert de cle de cache au composite
-    ; de table.
+    ; Priorite : concentration > chouchou > attaque > actif > survol >
+    ; selectionnable. Meme ordre que Render_GetStudentGlowKind, qui sert de cle
+    ; de cache au composite de table.
     Local $bConcentrationGlow = Concentration_IsStudentGlowing($iIndex)
     Local $bPetGlow = PetSelect_IsStudentGlowing($iIndex)
+    Local $bAttackGlow = StudentAttackAnim_IsStudentGlowing($iIndex)
     Local $bActiveGlow = ($iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex])
     Local $bStrongGlow = Student_ShouldGlow($iIndex)
     Local $bSelectableGlow = Student_ShouldShowSelectableGlow($iIndex)
-    If Not $bConcentrationGlow And Not $bPetGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
+    If Not $bConcentrationGlow And Not $bPetGlow And Not $bAttackGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
         Return
     EndIf
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
@@ -1416,6 +1424,11 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
             Return
         EndIf
         $hGlowBitmap = $g_aStudentPetGlowBitmap[$iIndex]
+    ElseIf $bAttackGlow Then
+        If $iIndex >= UBound($g_aStudentAttackGlowBitmap) Then
+            Return
+        EndIf
+        $hGlowBitmap = $g_aStudentAttackGlowBitmap[$iIndex]
     ElseIf $bActiveGlow Then
         If $iIndex >= UBound($g_aStudentActiveGlowBitmap) Then
             Return
@@ -1441,6 +1454,9 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     ElseIf $bPetGlow Then
         $iGlowWidth = $g_iStudentPetGlowBitmapW
         $iGlowHeight = $g_iStudentPetGlowBitmapH
+    ElseIf $bAttackGlow Then
+        $iGlowWidth = $g_iStudentAttackGlowBitmapW
+        $iGlowHeight = $g_iStudentAttackGlowBitmapH
     ElseIf $bActiveGlow Then
         $iGlowWidth = $g_iStudentActiveGlowBitmapW
         $iGlowHeight = $g_iStudentActiveGlowBitmapH

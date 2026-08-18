@@ -325,6 +325,10 @@ Func Scene_SetActiveScene($iSceneType)
     ; qu'en classe : sans reset elles ressurgissent au retour en cours).
     RenderOutGameUi_ResetHover()
     StudentAttacks_ResetPopup()
+    ; Mise en scene d'attaque en cours (US #1006) : sa partition n'avance qu'en
+    ; classe. Soldee ici, effets appliques -- sinon elle gelerait et reprendrait
+    ; au retour en cours, devant une classe qui a change.
+    StudentAttackAnim_Reset()
     ; Main levee en attente / echange en cours (US #735) : soldes au changement
     ; de scene, comme la popup d'attaque (leurs minuteurs ne tournent qu'en classe).
     RaiseHand_Reset()

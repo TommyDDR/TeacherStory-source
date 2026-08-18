@@ -133,6 +133,9 @@ Func Student_DisposeCompositeCache()
         If $i < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aStudentPetGlowBitmap[$i])
         EndIf
+        If $i < UBound($g_aStudentAttackGlowBitmap) And $g_aStudentAttackGlowBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentAttackGlowBitmap[$i])
+        EndIf
     Next
     ReDim $g_aStudentCompositeLower[0]
     ReDim $g_aStudentCompositeUpper[0]
@@ -163,6 +166,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentSelectableGlowBitmap[0]
     ReDim $g_aStudentConcentrationGlowBitmap[0]
     ReDim $g_aStudentPetGlowBitmap[0]
+    ReDim $g_aStudentAttackGlowBitmap[0]
     ReDim $g_aStudentGlowActive[0]
     $g_iStudentGlowBitmapW = 0
     $g_iStudentGlowBitmapH = 0
@@ -174,6 +178,9 @@ Func Student_DisposeCompositeCache()
     $g_iStudentConcentrationGlowBitmapH = 0
     $g_iStudentPetGlowBitmapW = 0
     $g_iStudentPetGlowBitmapH = 0
+    $g_iStudentAttackGlowBitmapW = 0
+    $g_iStudentAttackGlowBitmapH = 0
+    $g_iStudentAttackGlowBakedRgb = -1
 EndFunc
 
 Func Student_DisposeBarsCache()
@@ -286,6 +293,10 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentConcentrationGlowBitmap[UBound($g_aStudents)]
     ; Idem pour le glow jaune : il ne sert qu'a l'eleve designe chouchou (US #904).
     ReDim $g_aStudentPetGlowBitmap[UBound($g_aStudents)]
+    ; Idem pour le contour d'attaque : il ne sert qu'au lanceur de l'attaque en
+    ; cours de mise en scene (US #1006), et sa couleur n'est connue qu'a ce
+    ; moment-la.
+    ReDim $g_aStudentAttackGlowBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentGlowActive[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
@@ -296,6 +307,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentSelectableGlowBitmap[$i] = Student_CreateSelectableGlowBitmap($i)
         $g_aStudentConcentrationGlowBitmap[$i] = 0
         $g_aStudentPetGlowBitmap[$i] = 0
+        $g_aStudentAttackGlowBitmap[$i] = 0
         $g_aStudentGlowActive[$i] = False
         $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
@@ -479,6 +491,71 @@ Func Student_EnsurePetGlowBitmap($iIndex)
         $g_iStudentPetGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
         $g_iStudentPetGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
     EndIf
+EndFunc
+
+; Contour du lanceur d'une attaque d'eleve (US #1006). Meme geometrie que celui
+; du chouchou -- un seul anneau, noyau de James, padding commun -- mais sa
+; COULEUR est un parametre : elle change d'une attaque a l'autre.
+Func Student_CreateAttackGlowBitmap($iIndex, $iRgb)
+    Local $hSourceBitmap = Student_CreateGlowSourceBitmap($iIndex)
+    If $hSourceBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $aKernelOffsets = Render_GetJamesGlowKernel($iRgb, $STUDENT_ATTACK_GLOW_RING_COUNT)
+    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $JAMES_GLOW_PADDING, 24)
+    _GDIPlus_BitmapDispose($hSourceBitmap)
+    Return $hGlowBitmap
+EndFunc
+
+; Cuit le contour d'attaque de l'eleve s'il ne l'est pas deja. Appelee a
+; l'armement de la mise en scene, jamais par frame : la convolution ne doit pas
+; tomber dans la boucle de rendu.
+;
+; CHANGEMENT DE COULEUR : les bitmaps cuits portent une teinte, ils ne valent
+; donc plus rien des qu'une attaque en reclame une autre -- tout le tableau est
+; jete d'un coup. Une seule attaque etant mise en scene a la fois, cela revient
+; en pratique a jeter un unique bitmap. Le noyau de convolution, lui, est
+; memoise par couleur ET par nombre d'anneaux dans Render_GetJamesGlowKernel :
+; alterner rouge et bleu au fil des attaques ne le recalcule pas.
+Func Student_EnsureAttackGlowBitmap($iIndex, $iRgb)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentAttackGlowBitmap) Then
+        Return
+    EndIf
+
+    If Int($iRgb) <> Int($g_iStudentAttackGlowBakedRgb) Then
+        Student_DisposeAttackGlowBitmaps()
+        $g_iStudentAttackGlowBakedRgb = Int($iRgb)
+    EndIf
+
+    If $g_aStudentAttackGlowBitmap[$iIndex] <> 0 Then
+        Return
+    EndIf
+
+    Local $hGlow = Student_CreateAttackGlowBitmap($iIndex, $iRgb)
+    If $hGlow = 0 Then
+        Return
+    EndIf
+
+    $g_aStudentAttackGlowBitmap[$iIndex] = $hGlow
+    If $g_iStudentAttackGlowBitmapW < 1 Then
+        $g_iStudentAttackGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
+        $g_iStudentAttackGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
+    EndIf
+EndFunc
+
+; Jette les contours d'attaque cuits, en gardant le tableau a sa taille. Les
+; dimensions communes repartent a zero avec eux : elles sont relues sur le
+; premier bitmap de la teinte suivante.
+Func Student_DisposeAttackGlowBitmaps()
+    For $i = 0 To UBound($g_aStudentAttackGlowBitmap) - 1
+        If $g_aStudentAttackGlowBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentAttackGlowBitmap[$i])
+            $g_aStudentAttackGlowBitmap[$i] = 0
+        EndIf
+    Next
+    $g_iStudentAttackGlowBitmapW = 0
+    $g_iStudentAttackGlowBitmapH = 0
 EndFunc
 
 Func Student_ShouldGlow($iIndex)
@@ -1053,6 +1130,14 @@ Func Student_RebuildGlowBitmaps($iIndex)
     If $iIndex < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$iIndex] <> 0 Then
         _GDIPlus_BitmapDispose($g_aStudentPetGlowBitmap[$iIndex])
         $g_aStudentPetGlowBitmap[$iIndex] = 0
+    EndIf
+
+    ; Meme traitement pour le contour d'attaque (US #1006), et pour la meme
+    ; raison : il ne vit que le temps d'une mise en scene, la prochaine le
+    ; recuira sur la silhouette du moment.
+    If $iIndex < UBound($g_aStudentAttackGlowBitmap) And $g_aStudentAttackGlowBitmap[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentAttackGlowBitmap[$iIndex])
+        $g_aStudentAttackGlowBitmap[$iIndex] = 0
     EndIf
 EndFunc
 

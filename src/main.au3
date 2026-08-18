@@ -136,6 +136,18 @@ Global Const $COLOR_SMOKE_TINT_RGB = 0xCBD5E3       ; teinte de base des nuages 
 ; laisse intact -- un blanc devient ce rouge, un noir reste noir (les contours du
 ; pixel art ne bougent pas). Cf. Render_ApplyStudentHeadTintAttributes.
 Global Const $COLOR_STUDENT_HEAD_ANGER_RGB = 0xFF4040
+; Palette du contour clignotant du lanceur d'une attaque d'eleve (US #1006).
+; Le rouge est celui de la mise en scene generique, les deux autres sont ceux que
+; reclament des attaques precises (bleu pour « Regard obsedant », sombre pour
+; « Demotivation »).
+;
+; POURQUOI PAS DE NOIR : ces trois couleurs servent AUSSI de teinte aux effets de
+; particules joues en meme temps, et le moteur les compose en ADDITIF -- un noir
+; pur n'y ecrit rien du tout. Le « glow noir » demande se lit donc comme un gris
+; tres sombre, la seule facon de le voir a l'ecran.
+Global Const $COLOR_STUDENT_ATTACK_GLOW_RED_RGB = 0xFF2020
+Global Const $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB = 0x2080FF
+Global Const $COLOR_STUDENT_ATTACK_GLOW_DARK_RGB = 0x303030
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
 Global Const $FONT_MEDIUM = 2
@@ -265,6 +277,10 @@ Global Const $STUDENT_MOUTH_OH = 5
 Global Const $STUDENT_MOUTH_O = 6
 Global Const $STUDENT_MOUTH_TIRE_LANGUE = 7
 Global Const $STUDENT_MOUTH_EFFRAYE = 8
+; Bouche boudeuse (19e colonne, US #1006) : posee par l'attaque « Ennui ». Elle
+; est prise dans la plage des bouches au repos ci-dessous, ou elle se lit deja
+; comme une moue -- d'ou l'index hors des huit expressions jouables.
+Global Const $STUDENT_MOUTH_BORED = 18
 ; Colonnes suivantes = bouches au repos, tirees au hasard a la creation de
 ; l'eleve (comme les cheveux / les yeux) et persistees en base (mouth_idle_id).
 Global Const $STUDENT_MOUTH_IDLE_FIRST = 9
@@ -295,6 +311,15 @@ Global Const $STUDENT_EYES_RAMOLLO = 3
 ; aux precedents, ce visuel ne s'IMPOSE pas -- il remplace seulement le visage au
 ; repos de l'eleve (cf. $STATE_VFX_TIER_DEFAULT dans $STATE_VFX_TABLE).
 Global Const $STUDENT_EYES_VALIUM = 14
+; Regard las (8e colonne, US #1006) : pose par l'attaque « Ennui », avec la
+; bouche $STUDENT_MOUTH_BORED. Il fait partie des regards tirables a la creation
+; ci-dessous : il se lit comme un regard ordinaire, l'attaque ne fait que le
+; choisir expres.
+Global Const $STUDENT_EYES_BORED = 7
+; Regard fixe et insistant (13e colonne, US #1006) : pose par les attaques
+; « Regard obsedant » et « Eclair ». Ecarte du tirage de creation ci-dessous,
+; comme les autres regards trop marques.
+Global Const $STUDENT_EYES_REGARD_OBSEDENT = 12
 ; Colonnes tirables a la creation d'un eleve (US #938). C'est une LISTE et non une
 ; plage : les regards trop marques restent la signature de ce qui les pose, un
 ; eleve lambda ne doit pas naitre avec les yeux de l'endormi (1), du ramolli (3),
@@ -426,6 +451,12 @@ Global Const $STUDENT_CONCENTRATION_GLOW_COLOR_RGB = 0xE70C9A
 ; UN seul anneau : l'US demande un contour d'un pixel de large.
 Global Const $STUDENT_PET_GLOW_COLOR_RGB = 0xFFD900
 Global Const $STUDENT_PET_GLOW_RING_COUNT = 1
+; Glow clignotant du lanceur d'une attaque d'eleve (US #1006). UN anneau, comme
+; celui du chouchou : les mises en scene demandent un contour d'un pixel de
+; large. Sa COULEUR change d'une attaque a l'autre ($COLOR_STUDENT_ATTACK_GLOW_*),
+; c'est le seul des six glows d'eleve dans ce cas -- d'ou le recuit a la demande
+; de Student_EnsureAttackGlowBitmap.
+Global Const $STUDENT_ATTACK_GLOW_RING_COUNT = 1
 ; Point d'ancrage de la tete de James DANS sa frame (26x37), consomme par
 ; Teacher_GetHeadAnchorScreenPoint / _WorldPoint : popups, +/-HP flottants et
 ; effets de particules qui parlent de « tete ».
@@ -1067,6 +1098,7 @@ Global Enum _
         $SKILLHOP_SLOT_PET_SELECT, _
         $SKILLHOP_SLOT_TRICK_QUESTION, _
         $SKILLHOP_SLOT_EXPLANATIONS, _
+        $SKILLHOP_SLOT_STUDENT_ATTACK, _
         $SKILLHOP_SLOT_COUNT
 
 ; Colonnes : l'etat courant, puis le reglage du saut pose au demarrage (quelle
@@ -1894,6 +1926,15 @@ Global $g_iStudentConcentrationGlowBitmapH = 0
 Global $g_aStudentPetGlowBitmap[0]
 Global $g_iStudentPetGlowBitmapW = 0
 Global $g_iStudentPetGlowBitmapH = 0
+; Glow du lanceur d'une attaque d'eleve (US #1006) : 6e contour, cuit A LA
+; DEMANDE comme les deux precedents. SEUL des six a changer de COULEUR d'une
+; mise en scene a l'autre : la couleur actuellement cuite est retenue ici, et
+; tout le tableau est jete des qu'une attaque en reclame une autre. C'est
+; suffisant -- une seule attaque est mise en scene a la fois.
+Global $g_aStudentAttackGlowBitmap[0]
+Global $g_iStudentAttackGlowBitmapW = 0
+Global $g_iStudentAttackGlowBitmapH = 0
+Global $g_iStudentAttackGlowBakedRgb = -1
 ; Suspend le recuit des contours de glow sur un changement de pose de bras (cf.
 ; Student_EnsureCompositeUpper). Arme le temps d'une animation de bras jouee
 ; frame par frame -- « Concentration » fait ecrire les eleves (6 frames en
@@ -2505,6 +2546,11 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Boite a outils commune des animations de skill (US #978) : juste avant le bloc
 ; des *Anim.au3, qui sont ses seuls appelants.
 #include "SkillAnimKit.au3"
+; Mises en scene des attaques d'ELEVES (US #1006). Apres SkillAnimKit.au3, dont
+; il emprunte le slot de saut mutualise ($SKILLHOP_PHASE_IDLE), et apres
+; StudentSay.au3, TeacherLogic.au3, Gfx.au3 et SoundSystem.au3, dont il fait
+; jouer les repliques, les taps, les effets et les sons.
+#include "StudentAttackAnim.au3"
 ; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
 #include "TeachAttackAnim.au3"
 #include "ConcentrationAnim.au3"
@@ -5814,6 +5860,10 @@ Func Game_Update()
         LateStudent_Update()
         RaiseHand_Update()
         ClassroomObject_Update()
+        ; Mise en scene de l'attaque d'eleve en cours (US #1006) : AVANT
+        ; StudentAttacks_DispatchPendingTurn plus bas, qui ne lance le tour
+        ; suivant qu'une fois celle-ci soldee.
+        StudentAttackAnim_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
         Student_UpdateHeadTurns()

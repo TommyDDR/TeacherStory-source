@@ -77,6 +77,11 @@ Func Student_ResetForNewCourse()
     ; poses d'ecriture et coups d'alarme visent tous la classe qui s'en va. Le
     ; registre porte le hook de chaque module ($SKILLMOD_NEWCOURSE).
     SkillAnim_ResetAllForNewCourse()
+    ; Mise en scene d'attaque d'eleve (US #1006) : elle n'est pas dans le
+    ; registre ci-dessus (elle n'y figure que pour le decalage de table), son
+    ; reset est donc pose ici. Ses effets sont appliques au passage : l'attaque
+    ; a bien eu lieu dans le cours qui s'acheve.
+    StudentAttackAnim_ResetForNewCourse()
 
     ; La liste des eleves battus au cours precedent (correction des copies) ne
     ; concerne que le cours qui vient de s'achever : on la vide des qu'un nouveau
