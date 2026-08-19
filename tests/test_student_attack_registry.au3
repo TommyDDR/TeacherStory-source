@@ -41,6 +41,18 @@
 ; transmissible, sinon les tirs tendus repassent en cloche en silence) et le
 ; rangement du penche de tete du lanceur.
 ;
+; Depuis l'US #1010 il verrouille les cinq plus grosses mises en scene, et avec
+; elles les trois pieges que ces cinq-la sont seules a poser :
+;   - la reaction de James doit etre ATTENDUE (sans quoi le tour suivant lance une
+;     cinematique par-dessus la sienne) et il doit RECUPERER son animation, sinon
+;     l'etincelle tourne en boucle pour le reste du cours ;
+;   - le grand saut rend la main AU SOMMET : son atterrissage vit desormais dans une
+;     passe a part, faute de quoi la table de l'eleve reste hors du cache de
+;     composite -- un cout de rendu par frame, et l'eleve fige en l'air ;
+;   - les teintes des voisins passent par la file sequencee (regle depuis #972), et
+;     le noir des effets est un gris de la palette, la composition du moteur etant
+;     additive.
+;
 ; Depuis l'US #1007 il surveille aussi les VERBES de tete. Ils posent chacun
 ; quelque chose qui survit au pas (un decalage, un bond, une teinte) : un verbe
 ; sans Case ne ferait rien du tout, et un verbe sans rangement dans
@@ -456,4 +468,158 @@ Func Test_StudentAttackRegistry()
     Local $sRecall = _Test_SatkReadFile("OrderRecallAnim.au3")
     _ok(StringInStr($sRecall, "Projectile_EstimateFlightMs") > 0, _
             "le rappel a l'ordre delegue son temps de vol au moteur")
+
+    ; --- 11. Les 5 grosses mises en scene (US #1010) ---------------------------
+    ; Memes quatre oublis muets que les deux lots precedents.
+    Local $aBigStaged[5][2] = [ _
+            [25, "StudentAttackAnim_BuildDemotivation"], _
+            [28, "StudentAttackAnim_BuildLightning"], _
+            [37, "StudentAttackAnim_BuildLaughingGas"], _
+            [47, "StudentAttackAnim_BuildFaint"], _
+            [52, "StudentAttackAnim_BuildBadSmell"] _
+            ]
+
+    For $i = 0 To UBound($aBigStaged) - 1
+        _Test_SatkCheckStagedPartition($sBody, $sSchema, $aBigStaged[$i][0], $aBigStaged[$i][1])
+    Next
+
+    ; Les cinq verbes de l'US doivent etre interpretes : sans Case, un pas ne fait
+    ; rien du tout et la partition se joue amputee, sans un mot.
+    Local $aBigVerbs[5] = ["$SATK_FX_SEAT", "$SATK_HEAD_SHAKE", "$SATK_TINT_TARGETS", _
+            "$SATK_FX_BEAM", "$SATK_TEACHER_REACT"]
+    For $i = 0 To UBound($aBigVerbs) - 1
+        _ok(StringInStr($sEnter, "Case " & $aBigVerbs[$i]) > 0, _
+                "le verbe " & $aBigVerbs[$i] & " a bien un Case a l'entree du pas")
+    Next
+
+    ; Les trois verbes qui peuvent RETENIR la partition doivent savoir dire quand
+    ; ils ont fini : un pas synchrone sans Case dans TickStep se termine d'emblee.
+    Local $aBigSyncVerbs[3] = ["$SATK_HEAD_SHAKE", "$SATK_TINT_TARGETS", "$SATK_TEACHER_REACT"]
+    For $i = 0 To UBound($aBigSyncVerbs) - 1
+        _ok(StringInStr($sTick, "Case " & $aBigSyncVerbs[$i]) > 0, _
+                "un " & $aBigSyncVerbs[$i] & " synchrone attend la fin de ce qu'il a lance")
+    Next
+
+    ; LE VERROU DE L'ECLAIR. La reaction de James dure ~1,6 s : si son pas n'etait
+    ; pas synchrone, la partition rendrait la main tout de suite, la phase des
+    ; eleves se libererait, et le tour suivant demarrerait une cinematique
+    ; PAR-DESSUS celle-ci -- James resterait fige en pleine etincelle.
+    Local $sLightning = _Test_SatkGetFuncBody("StudentAttackAnim_BuildLightning")
+    _ok(StringRegExp($sLightning, '\[\$SATK_TEACHER_REACT,[^\]]*,\s*1\]') = 1, _
+            "« Eclair » attend la fin de la reaction de James")
+
+    ; La charge et l'eclair doivent partager leur couleur, sinon la charge bleue
+    ; annonce un eclair d'une autre teinte et les deux ne se lisent plus comme un
+    ; seul geste. Le defaut de Fx_Lightning est $FX_COL_LIGHTNING : le passer aux
+    ; DEUX est ce qui les accorde.
+    Local $aLightningColors = StringRegExp($sLightning, '\$FX_COL_LIGHTNING', 3)
+    _eq((IsArray($aLightningColors) ? UBound($aLightningColors) : 0), 2, _
+            "« Eclair » teinte sa charge ET son eclair de la meme couleur")
+
+    ; L'ATTENTE ENTRE LA CHARGE ET LA DECHARGE. Sans elle les deux tombent dans la
+    ; meme frame -- la timeline enchaine tous les pas instantanes d'un bloc -- et la
+    ; charge ne se voit jamais.
+    Local $iCharge = StringInStr($sLightning, "$TCS_GFX_CHARGE")
+    Local $iWaitAfterCharge = StringInStr($sLightning, "[$SATK_WAIT", 0, 1, $iCharge)
+    Local $iBeam = StringInStr($sLightning, "$SATK_FX_BEAM")
+    _ok($iCharge > 0 And $iWaitAfterCharge > $iCharge And $iBeam > $iWaitAfterCharge, _
+            "« Eclair » laisse voir sa charge avant de foudroyer")
+
+    ; James doit RECUPERER son animation. Sans ca il reste sur la derniere frame de
+    ; l'etincelle, que Teacher_UpdateAnimationFrame se met alors a faire tourner en
+    ; boucle pour tout le reste du cours -- et la partition suivante n'y peut rien.
+    Local $sEndReact = _Test_SatkGetFuncBody("StudentAttackAnim_EndTeacherReact")
+    _ok(StringInStr($sEndReact, "Teacher_SetAnimation") > 0, _
+            "la fin d'une reaction rend a James son animation")
+    _ok(StringInStr($sTick, "StudentAttackAnim_EndTeacherReact") > 0, _
+            "le pas de reaction rhabille James en rendant la main")
+    _ok(StringInStr($sStop, "StudentAttackAnim_EndTeacherReact") > 0, _
+            "Stop rhabille James sur un chemin d'abandon")
+
+    ; Le tremblement de tete a son horloge propre et REECRIT le decalage par frame :
+    ; sans rangement il ecraserait la remise a zero de Stop, et la tete de l'eleve
+    ; resterait d'un pixel de travers pour le reste du cours.
+    _ok(StringInStr($sStop, "StudentAttackAnim_ClearHeadShake") > 0, _
+            "Stop arrete le tremblement de tete")
+    Local $sClearShake = _Test_SatkGetFuncBody("StudentAttackAnim_ClearHeadShake")
+    _ok(StringInStr($sClearShake, "Student_SetHeadOffset") > 0, _
+            "l'arret du tremblement remet la tete a sa place")
+    Local $sShakeTick = _Test_SatkGetFuncBody("StudentAttackAnim_UpdateHeadShake")
+    _ok($sShakeTick <> "", "StudentAttackAnim_UpdateHeadShake() est lisible")
+    Local $iShakeTick = StringInStr($sUpdate, "StudentAttackAnim_UpdateHeadShake")
+    _ok($iShakeTick > 0 And $iActiveGate > $iShakeTick, _
+            "le tremblement avance sur son horloge propre, hors partition")
+
+    ; L'ETALEMENT DES TEINTES PASSE PAR LA FILE. Une boucle qui teindrait tous les
+    ; voisins dans la meme frame est proscrite depuis #972 : la regression serait
+    ; muette, l'effet se jouerait, simplement tout en une fois.
+    Local $sTints = _Test_SatkGetFuncBody("StudentAttackAnim_BeginTargetTints")
+    _ok($sTints <> "", "StudentAttackAnim_BeginTargetTints() est lisible")
+    _ok(StringInStr($sTints, "SeqQueue_Enqueue") > 0, _
+            "les teintes des eleves touches passent par la file sequencee")
+    _ok(StringInStr($sTints, "StateFx_BeginHeadTint") = 0, _
+            "aucune teinte n'est posee a l'enfilage, toutes le sont par la file")
+    _ok(StringInStr($sStop, "StudentAttackAnim_ClearTargetTints") > 0, _
+            "Stop vide la file des teintes restantes")
+    Local $iTintTick = StringInStr($sUpdate, "StudentAttackAnim_UpdateTargetTints")
+    _ok($iTintTick > 0 And $iActiveGate > $iTintTick, _
+            "la file des teintes avance hors partition, comme les autres horloges")
+
+    ; --- 12. Le grand saut de « Demotivation » (US #1010) ----------------------
+    ; SON ATTERRISSAGE NE VIT PLUS DANS LE PAS. Le saut rend la main AU SOMMET pour
+    ; que la nova parte quand l'eleve est en haut : sans une passe qui solde
+    ; l'atterrissage sur l'horloge du slot, la table de l'eleve resterait hors du
+    ; cache de composite jusqu'a la fin de la partition -- un cout de rendu par
+    ; frame, et l'eleve fige en l'air.
+    Local $sLanding = _Test_SatkGetFuncBody("StudentAttackAnim_UpdateHopLanding")
+    _ok($sLanding <> "", "StudentAttackAnim_UpdateHopLanding() est lisible")
+    _ok(StringInStr($sLanding, "$SKILLHOP_PHASE_IDLE") > 0, _
+            "l'atterrissage repasse le slot de saut au repos")
+    Local $iHopAdvance = StringInStr($sUpdate, "SkillAnim_HopAdvance")
+    Local $iHopLanding = StringInStr($sUpdate, "StudentAttackAnim_UpdateHopLanding")
+    _ok($iHopAdvance > 0 And $iHopLanding > $iHopAdvance, _
+            "l'atterrissage est solde apres l'avancee de l'horloge du saut")
+
+    Local $sKit = _Test_SatkReadFile("SkillAnimKit.au3")
+    _ok(StringRegExp($sKit, "(?m)^Func SkillAnim_HopGetCurveMs\("), _
+            "la duree du saut portee par un slot est lisible depuis le kit")
+
+    Local $sDemot = _Test_SatkGetFuncBody("StudentAttackAnim_BuildDemotivation")
+    ; La nova part APRES le saut : c'est tout l'objet du sommet. Avant, elle
+    ; eclaterait aux pieds d'un eleve encore assis.
+    Local $iBigHop = StringInStr($sDemot, "[$SATK_HOP")
+    Local $iNova = StringInStr($sDemot, "$TCS_GFX_NOVA")
+    _ok($iBigHop > 0 And $iNova > $iBigHop, _
+            "« Demotivation » lance sa nova apres le depart du saut")
+    ; Et elle part des PIEDS : Fx_Nova est appele sur getFeet() dans le source, et
+    ; depuis l'ancre tete il eclaterait a hauteur de visage.
+    _ok(StringRegExp($sDemot, '\[\$SATK_FX_SEAT,\s*\$TCS_GFX_NOVA') = 1, _
+            "« Demotivation » pose sa nova au sol de la place, pas sur la tete")
+
+    ; --- 13. Le noir des effets et le shrink de smokeNova (US #1010) -----------
+    ; UNE PARTICULE NOIRE N'ECRIT RIEN : la composition du moteur est additive. Le
+    ; noir demande se lit donc comme un gris tres fonce, et il lui faut une couleur
+    ; de base -- la palette est le seul chemin par lequel un emetteur prend sa teinte.
+    Local $sUtils = FileRead(@ScriptDir & "\..\src\gfx\Utils.au3")
+    Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
+    _ok(IsArray($aBases), "le nombre de couleurs de base de la palette est lisible")
+    Local $aDarkIndex = StringRegExp($sUtils, '(?m)^Global Const \$FX_COL_ATTACK_DARK\s*=\s*([0-9]+)', 3)
+    _ok(IsArray($aDarkIndex), "la couleur sombre des attaques est nommee dans la palette")
+    If IsArray($aBases) And IsArray($aDarkIndex) Then
+        ; Une couleur de base ajoutee SANS relever le compte est un acces hors
+        ; bornes de $g_aPaletteBase au premier effet qui la demande.
+        _ok(Int($aDarkIndex[0]) < Int($aBases[0]), _
+                "la couleur sombre tient dans la palette ($CFG_PALETTE_BASES releve)")
+    EndIf
+
+    ; Le SHRINK de smokeNova : le booleen qui inverse tout le mouvement. Sans lui,
+    ; l'onde qui doit CONVERGER sur l'eleve s'ouvre a la place -- meme effet, sens
+    ; oppose, et rien ne le signale.
+    Local $iSmokeNova = StringInStr($sGfx, "Case $TCS_GFX_SMOKE_NOVA")
+    Local $iSmokeCall = StringInStr($sGfx, "Fx_SmokeNova(", 0, 1, $iSmokeNova)
+    Local $sSmokeCall = ($iSmokeCall > 0) ? StringMid($sGfx, $iSmokeCall, 120) : ""
+    _ok(StringInStr($sSmokeCall, "$iParam") > 0, _
+            "Gfx_Dispatch transmet le shrink de smokeNova")
+    _ok(StringRegExp($sDemot, '\[\$SATK_FX,\s*\$TCS_GFX_SMOKE_NOVA,\s*0,\s*0,\s*1,') = 1, _
+            "« Demotivation » fait CONVERGER sa premiere onde")
 EndFunc

@@ -156,11 +156,76 @@ Global $g_aStudentAttackProjPresets[$SATK_PROJ_PRESET_COUNT][$SATKPRJ_COLS] = [ 
         [$SATK_PROJ_KIND_DOTS, $PAL_WHITE, 0, 0, 0, 0, $SATK_PROJ_SPIT_COUNT] _
         ]
 
-; Le jaune d'« Insulte ». La couleur d'un effet est un INDEX de palette, pas un
+; Le jaune du module : le cri d'« Insulte » (US #1008), la fumee et les points de
+; « Gaz hilarant » (US #1010). La couleur d'un effet est un INDEX de palette, pas un
 ; ARGB : 0xFFFF00 est deja dans $g_aPaletteBase, on le nomme ici plutot que d'en
-; ajouter une 66e entree. Meme geste que $TRICK_QUESTION_DOTS_COLOR,
+; ajouter une entree. Meme geste que $TRICK_QUESTION_DOTS_COLOR,
 ; $SPRING_CLEANING_RAIN_COLOR et $ELBOW_NUDGE_FX_COLOR.
 Global Const $SATK_YELL_FX_COLOR = $FX_COL_RAINDOTS
+
+;--- Reglages des grosses mises en scene (US #1010) --------------------------
+
+; L'explosion de « Gaz hilarant ». Le seul son de ce lot.
+Global Const $SATK_SFX_EXPLOSION = "assets/sounds/sfx/18__SFX_explosionLong.wav"
+
+; Le grand saut de « Demotivation » : DEUX FOIS la hauteur canonique du repo. Ecrit
+; comme un multiple et non comme un 6 en dur -- si $SATK_HOP_PX se regle, le grand
+; saut doit rester deux fois plus haut que les autres.
+Global Const $SATK_BIG_HOP_PX = $SATK_HOP_PX * 2
+
+; Duree de la DESCENTE d'un saut, la moitie de sa courbe : le demi-sinus atteint son
+; sommet a la moitie exactement (cf. SkillHop_Arc). C'est ce que « Demotivation »
+; attend entre sa nova du sommet et son onde de l'atterrissage.
+Global Const $SATK_HOP_FALL_MS = Int($SATK_HOP_MS / 2)
+
+; Le tremblement de tete d'« Odeur deplaisante » : un pixel MONDE a gauche puis
+; retour, cinq fois. La cadence est celle du contour clignotant, qui joue exactement
+; la meme figure sur un autre canal.
+Global Const $SATK_HEAD_SHAKE_DX = -1
+Global Const $SATK_HEAD_SHAKE_CYCLES = 5
+Global Const $SATK_HEAD_SHAKE_MS = $SATK_GLOW_BLINK_MS
+
+; Teinte de tete de « Malaise vagal » et d'« Odeur deplaisante » : 500 ms de montee
+; puis 500 ms de descente, et 500 ms d'ecart d'un eleve au suivant.
+;
+; L'ECART N'EST PAS $SEQUENCED_STEP_MS (250 ms). La regle des 250 ms couvre les
+; ETATS POSES et les POINTS PERDUS ; ici rien de tel ne tombe -- la teinte est
+; cosmetique, les etats de l'attaque partent tous au pas $SATK_RESOLVE. La
+; specification demande 500 ms, et l'onde se lit mieux ainsi.
+Global Const $SATK_TINT_IN_MS = $SATK_BEAT_MS
+Global Const $SATK_TINT_OUT_MS = $SATK_BEAT_MS
+Global Const $SATK_TINT_STAGGER_MS = $SATK_BEAT_MS
+
+; Trois oscillations pour l'explosion du gaz, la ou l'eternuement n'en demande que
+; deux ($SATK_SHAKE_OSCILLATIONS) -- memes amplitude et duree.
+Global Const $SATK_GAS_SHAKE_OSCILLATIONS = 3
+
+; REACTIONS DE JAMES. Une reaction est jouee par une MINI-CINEMATIQUE : le frame de
+; James est pilote par TeacherCutscene, et lui seul sait tenir une sous-plage de
+; frames (Teacher_UpdateAnimationFrame, elle, boucle toute l'animation). Precedent
+; exact en production : les deux steps de « Enseigner » (TeachAttackAnim.au3).
+;
+; Comme les prereglages de projectile, le verbe nomme une LIGNE de cette table
+; plutot que d'enumerer ses reglages : une reaction en demande six et une ligne de
+; partition n'offre que cinq colonnes d'arguments.
+;
+; Les deux plages ne sont pas interchangeables. La PREMIERE boucle un nombre fixe de
+; fois (l'etincelle qui crepite), la SECONDE se joue une fois et fige sur sa
+; derniere frame (la retombee) -- puis le verbe rend a James l'animation qu'il
+; portait avant.
+Global Enum $SATKRCT_ANIM = 0, $SATKRCT_LOOP_FIRST, $SATKRCT_LOOP_LAST, $SATKRCT_LOOPS, _
+        $SATKRCT_END_FIRST, $SATKRCT_END_LAST, $SATKRCT_COLS
+
+Global Enum $SATK_REACT_SPARK = 0, $SATK_REACT_COUNT
+
+; $JAMES_ANIM_SPARK compte QUATRE frames ($g_aJamesFrameCounts) et n'avait aucun
+; appelant en jeu avant cette US : 0-1 crepitent, 2-3 retombent.
+Global $g_aStudentAttackReactPresets[$SATK_REACT_COUNT][$SATKRCT_COLS] = [ _
+        [$JAMES_ANIM_SPARK, 0, 1, 8, 2, 3] _
+        ]
+
+; Cadence de frame des reactions de James, en ms. Valeur canonique de l'epic.
+Global Const $SATK_REACT_FRAME_MS = 90
 
 ; Phase du slot de saut mutualise. Le slot n'en a besoin que d'une : la partition
 ; porte l'enchainement, pas la machine a phases.
@@ -190,7 +255,12 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                  ATTENTION : 0 en A5 vaut $PAL_WHITE, PAS « couleur source ».
 ;                  Les partitions passent donc $PAL_SOURCE explicitement.
 ;   $SATK_SAY      A1 = cle i18n, A2 = style, A3 = repetitions (style TAP)
-;   $SATK_HOP      A1 = hauteur en pixels MONDE, A2 = duree en ms
+;   $SATK_HOP      A1 = hauteur en pixels MONDE, A2 = duree en ms, A3 = 1 pour rendre
+;                  la main AU SOMMET du saut plutot qu'a l'atterrissage. L'atterrissage
+;                  se solde de toute facon, sur l'horloge du slot (cf.
+;                  StudentAttackAnim_UpdateHopLanding) : un pas suivant peut donc se
+;                  jouer PENDANT que l'eleve redescend, ce que « Demotivation »
+;                  demande (sa nova part quand il est en haut).
 ;   $SATK_SHAKE    A1/A2 = amplitude, A3 = duree, A4 = oscillations
 ;   $SATK_RESOLVE  applique degats, ennui et etats de l'attaque
 ;
@@ -229,11 +299,40 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;   $SATK_FX_TEACHER  Memes arguments que $SATK_FX, mais pose sur la tete de JAMES
 ;                     (la fumee du pave). A5 suit la meme regle piegeuse : 0 vaut
 ;                     $PAL_WHITE, il faut $PAL_SOURCE explicitement.
+;
+; Grosses mises en scene (US #1010). Cinq verbes, dont deux qui sortent de l'eleve.
+;   $SATK_FX_SEAT     A1 = nom d'effet, A4 = param, A5 = couleur -- comme $SATK_FX,
+;                     MAIS SANS COLONNES DE DECALAGE : l'effet tombe au SOL DE LA PLACE
+;                     du lanceur, un point que Gfx_PlayAtSeat sait deja calculer. C'est
+;                     ce que veut Fx_Nova, dont le source lit getFeet() : depuis l'ancre
+;                     tete il eclaterait a hauteur de visage. L'ecart entre les deux
+;                     ancres reste donc dans Gfx.au3, avec les deux espaces de
+;                     coordonnees de la classe, et n'est pas recopie ici.
+;   $SATK_HEAD_SHAKE  A1 = dx en px MONDE, A2 = allers-retours, A3 = ms par demi-cycle.
+;                     Horloge INDEPENDANTE de la partition, comme le contour et le
+;                     bond. Synchrone = attendre la fin des allers-retours.
+;   $SATK_TINT_TARGETS A1 = couleur RGB, A2 = ms de montee, A3 = ms de descente,
+;                     A4 = ms d'ecart d'un eleve au suivant. Teinte la tete de TOUS
+;                     les eleves que l'attaque touche, etales dans le temps, jamais
+;                     dans la meme frame (regle du repo depuis #972 : l'etalement
+;                     passe par SeqQueue_Enqueue). Synchrone = attendre la derniere.
+;   $SATK_FX_BEAM     A1 = nom d'effet a DEUX points, A2 = couleur. Tire de la tete du
+;                     lanceur vers celle de James (Gfx_PlayFromTo). C'est la famille
+;                     de l'eclair ; $SATK_PROJ, lui, ne connait que projObject,
+;                     projDots et le sprite de l'avion.
+;   $SATK_TEACHER_REACT A1 = prereglage ($SATK_REACT_*, cf. la table plus haut). Joue
+;                     une reaction de JAMES en mini-cinematique et lui rend ensuite
+;                     l'animation qu'il portait. Synchrone = attendre la fin de la
+;                     reaction, et il DOIT l'etre : la partition est ce qui retient la
+;                     phase des eleves, sans quoi le tour suivant partirait pendant
+;                     que James etincelle encore.
 Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
         $SATK_FX, $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE, _
         $SATK_HEAD_OFFSET, $SATK_HEAD_BOB, $SATK_HEAD_TINT, _
         $SATK_MOUTH_LOOP, $SATK_SFX_STOP, _
-        $SATK_PROJ, $SATK_FX_SCREEN, $SATK_FX_TEACHER
+        $SATK_PROJ, $SATK_FX_SCREEN, $SATK_FX_TEACHER, _
+        $SATK_FX_SEAT, $SATK_HEAD_SHAKE, $SATK_TINT_TARGETS, $SATK_FX_BEAM, _
+        $SATK_TEACHER_REACT
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -284,6 +383,28 @@ Global $g_iStudentAttackMouthShown = -1
 ; termine tout de suite plutot que de bloquer la partition.
 Global $g_iStudentAttackProjFlightMs = 0
 
+; Tremblement de tete en cours (US #1010), meme montage que le contour et le bond :
+; horloge propre, pour que la tete continue de trembler pendant les pas suivants.
+Global $g_iStudentAttackShakeStudent = -1
+Global $g_iStudentAttackShakeDx = 0
+Global $g_iStudentAttackShakeHalfCycles = 0
+Global $g_iStudentAttackShakeHalfMs = 0
+Global $g_fStudentAttackShakeMs = 0
+
+; File des teintes de tete etalees (US #1010). La mecanique est celle de
+; SequencedQueue.au3, dont l'appelant fournit la file ET son horloge : le module en
+; tient donc UNE A LUI, sans toucher a celle des effets de skill. La regle du repo
+; depuis #972 est que l'etalement passe par ce module, pas qu'il n'existe qu'une
+; seule file -- et une teinte n'est ni un etat pose ni un point perdu.
+Global $g_aStudentAttackTintQueue[0][$SEQQ_COLS]
+Global $g_fStudentAttackTintClockMs = 0
+; Duree totale que le pas synchrone doit attendre, figee a l'enfilage.
+Global $g_iStudentAttackTintTotalMs = 0
+
+; Reaction de James en cours (US #1010) : l'animation qu'il portait AVANT, a lui
+; rendre a la fin. -1 = aucune reaction en cours, rien a rendre.
+Global $g_iStudentAttackReactPrevAnim = -1
+
 ; Registre : id d'attaque -> nom de la fonction qui construit sa partition.
 Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_COLS
 Global $g_aStudentAttackAnimRegistry[0][$SATKREG_COLS]
@@ -311,7 +432,7 @@ EndFunc
 ;
 ; L'US #1006 n'a pose que le socle et la partition generique ; les mises en scene
 ; de voix et de mimique sont arrivees avec l'US #1008, celles a projectile avec
-; l'US #1009. Les grosses (#1010) suivront.
+; l'US #1009, les cinq plus lourdes avec l'US #1010.
 Func StudentAttackAnim_RegisterAll()
     ; --- Voix et mimiques (US #1008) ---------------------------------------
     StudentAttackAnim_Register(5, "StudentAttackAnim_BuildYawn")            ; Baillement
@@ -340,6 +461,13 @@ Func StudentAttackAnim_RegisterAll()
     StudentAttackAnim_Register(57, "StudentAttackAnim_BuildCobblestone")    ; Pave de la Sorbonne
     StudentAttackAnim_Register(62, "StudentAttackAnim_BuildSpit")           ; Postillons
     StudentAttackAnim_Register(65, "StudentAttackAnim_BuildThumbtacks")     ; Punaises
+
+    ; --- Grosses mises en scene (US #1010) ---------------------------------
+    StudentAttackAnim_Register(25, "StudentAttackAnim_BuildDemotivation")   ; Demotivation
+    StudentAttackAnim_Register(28, "StudentAttackAnim_BuildLightning")      ; Eclair
+    StudentAttackAnim_Register(37, "StudentAttackAnim_BuildLaughingGas")    ; Gaz hilarant
+    StudentAttackAnim_Register(47, "StudentAttackAnim_BuildFaint")          ; Malaise vagal
+    StudentAttackAnim_Register(52, "StudentAttackAnim_BuildBadSmell")       ; Odeur deplaisante
 EndFunc
 
 ; Nom de la fonction qui construit la partition de cette attaque, "" si aucune.
@@ -722,6 +850,153 @@ Func StudentAttackAnim_BuildThumbtacks($iStudent = -1, $iAttackIndex = -1)
     Return $aSteps
 EndFunc
 
+;--- Grosses mises en scene (US #1010) ---------------------------------------
+
+; Les cinq partitions les plus lourdes du jeu. TROIS REGLES LEUR SONT COMMUNES, et
+; les trois viennent de ce que le moteur ne sait pas faire :
+;
+;   - UN Fx MARQUE « (sync) » S'ECRIT $SATK_FX PUIS $SATK_WAIT. Le moteur de
+;     particules ne notifie pas la mort d'une volee, et les cinq colonnes
+;     d'arguments de $SATK_FX sont toutes prises : il n'y a pas de place pour une
+;     duree. L'attente qui suit EST la duree, et c'est aussi elle qui separe
+;     l'effet vu de la perte annoncee ($ATTACK_FX_TO_LOSS_MS = $SATK_BEAT_MS).
+;     Meme geste que « Punaises » juste au-dessus.
+;
+;   - LE NOIR DES Fx N'EST PAS NOIR. La composition du moteur est ADDITIVE : une
+;     particule noire n'ecrit rien du tout. Les effets sombres de « Demotivation »
+;     prennent donc $FX_COL_ATTACK_DARK (0x303030). Le contour, lui, est un bitmap
+;     cuit HORS du moteur de particules et peut rester vraiment sombre -- d'ou deux
+;     constantes de la meme valeur, dans deux mondes differents.
+;
+;   - UN EFFET QUI PARLE DE « PIEDS » NE PREND PAS L'ANCRE TETE. Fx_Nova est le seul
+;     de ce lot dans ce cas (son source lit getFeet()) : il passe par $SATK_FX_SEAT.
+
+; Demotivation (25). Le contour sombre pulse, une onde sombre CONVERGE sur l'eleve,
+; il bondit deux fois plus haut que quiconque, une nova part de ses pieds quand il
+; est au sommet, sa tete pompe, et une seconde onde s'ouvre a l'atterrissage.
+;
+; LE SAUT REND LA MAIN AU SOMMET (A3 = 1) et non a l'atterrissage : c'est la seule
+; facon que la nova parte quand l'eleve est EN HAUT. Il retombe ensuite sur l'horloge
+; du slot (StudentAttackAnim_UpdateHopLanding), pendant que les pas suivants jouent.
+;
+; LE BOND DE TETE EST DONC ASYNCHRONE, ce qui est rare dans le module : il a son
+; horloge propre et doit pomper PENDANT la descente, la ou un pas synchrone tiendrait
+; 600 ms et repousserait l'onde de l'atterrissage bien apres l'atterrissage. La
+; descente, elle, est attendue explicitement -- c'est ce qui fait tomber la seconde
+; onde AU MOMENT ou l'eleve touche sa chaise.
+Func StudentAttackAnim_BuildDemotivation($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[10][$SAT_COLS] = [ _
+            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_DARK_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
+            [$SATK_FX, $TCS_GFX_SMOKE_NOVA, 0, 0, 1, $FX_COL_ATTACK_DARK, 0], _
+            [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_HOP, $SATK_BIG_HOP_PX, $SATK_HOP_MS, 1, 0, 0, 1], _
+            [$SATK_FX_SEAT, $TCS_GFX_NOVA, 0, 0, 0, $FX_COL_ATTACK_DARK, 0], _
+            [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_HOP_FALL_MS, 0, 0, 0, 0, 1], _
+            [$SATK_FX, $TCS_GFX_SMOKE_NOVA, 0, 0, 0, $FX_COL_ATTACK_DARK, 0], _
+            [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Eclair (28). La seule attaque du jeu qui fasse REAGIR JAMES : l'eleve se charge,
+; foudroie le prof, et le prof encaisse en etincelant.
+;
+; LA CHARGE ET L'ECLAIR PARTAGENT LEUR COULEUR ($FX_COL_LIGHTNING, 0x00BFFF, le
+; defaut de Fx_Lightning) : c'est ce qui fait lire les deux comme un seul geste.
+;
+; L'ATTENTE ENTRE LES DEUX EST OBLIGATOIRE, et elle n'est pas dans la specification.
+; Sans elle, la charge et la decharge tombent dans la MEME frame -- la timeline
+; enchaine tous les pas instantanes d'un bloc -- et la charge ne se voit jamais.
+Func StudentAttackAnim_BuildLightning($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[7][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_DENTS, $STUDENT_EYES_REGARD_OBSEDENT, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
+            [$SATK_FX, $TCS_GFX_CHARGE, 0, 0, 0, $FX_COL_LIGHTNING, 0], _
+            [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_FX_BEAM, $TCS_GFX_LIGHTNING, $FX_COL_LIGHTNING, 0, 0, 0, 0], _
+            [$SATK_TEACHER_REACT, $SATK_REACT_SPARK, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Gaz hilarant (37). La plus longue chaine du jeu : l'eleve annonce sa grenade, un
+; temps, il sursaute, et tout part d'un coup -- l'explosion, le flash, l'ecran qui
+; tremble, la fumee jaune et les points jaunes.
+;
+; LE SURSAUT EST SYNCHRONE ET IL PRECEDE L'EXPLOSION : c'est lui qui date le boum.
+; Tout ce qui suit est ASYNCHRONE et tombe donc dans une seule frame, ce qui est
+; exactement l'effet voulu. L'attente finale, elle, separe l'explosion vue de la
+; perte de points ($ATTACK_FX_TO_LOSS_MS) : sans elle, le prof encaisse dans la
+; frame du flash.
+;
+; Le $fPower de Fx_DotsExplosion est INERTE (documente dans ParticleEngine.au3) :
+; aucun reglage a esperer de ce cote, la couleur et le nombre sont les seuls leviers.
+Func StudentAttackAnim_BuildLaughingGas($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[10][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_SAY, "S_Grenade", $SATK_SAY_BUBBLE, 1, 0, 0, 0], _
+            [$SATK_WAIT, 1000, 0, 0, 0, 0, 1], _
+            [$SATK_HOP, $SATK_HOP_PX, $SATK_HOP_MS, 0, 0, 0, 1], _
+            [$SATK_SFX, $SATK_SFX_EXPLOSION, 0, 0, 0, 0, 0], _
+            [$SATK_FX_SCREEN, $TCS_GFX_FLASH_BANG, $PAL_SOURCE, 0, 0, 0, 0], _
+            [$SATK_SHAKE, 0, $SATK_SHAKE_DELTA_Y, $SATK_SHAKE_MS, $SATK_GAS_SHAKE_OSCILLATIONS, 0, 0], _
+            [$SATK_FX, $TCS_GFX_SMOKE_NOVA, 0, 0, 0, $SATK_YELL_FX_COLOR, 0], _
+            [$SATK_FX, $TCS_GFX_DOTS_EXPLOSION, 0, 0, 0, $SATK_YELL_FX_COLOR, 0], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Malaise vagal (47). L'eleve tourne de l'oeil : bouche triste, un sursaut, un « !! »,
+; sa tete verdit puis se decolore, et il annonce son malaise avant de tomber (etat 6,
+; pose par le gestionnaire scripte 'malaise_vagal' au pas $SATK_RESOLVE).
+;
+; LA DERNIERE REPLIQUE EST SYNCHRONE, et c'est ce qui donne son sens a la partition :
+; l'eleve dit qu'il ne se sent pas bien, PUIS il s'effondre. Asynchrone, le KO
+; tomberait dans la frame de la bulle -- il perdrait connaissance en parlant.
+;
+; Le -1 en colonne des bras est sur : la pose est unique.
+Func StudentAttackAnim_BuildFaint($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[6][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_TRISTE, -1, -1, 0, 0, 0], _
+            [$SATK_HOP, $SATK_HOP_PX, $SATK_HOP_MS, 0, 0, 0, 1], _
+            [$SATK_SAY, "S_Malaise", $SATK_SAY_BUBBLE, 1, 0, 0, 1], _
+            [$SATK_HEAD_TINT, $COLOR_STUDENT_HEAD_TINT_GREEN_RGB, $SATK_TINT_IN_MS, $SATK_TINT_OUT_MS, _
+                    $SATK_TARGET_SELF, 0, 1], _
+            [$SATK_SAY, "S_Faint", $SATK_SAY_BUBBLE, 1, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Odeur deplaisante (52). L'eleve retient sa grimace -- sa tete tremble d'un pixel
+; cinq fois --, sursaute, la fumee monte du sol, et LES VOISINS verdissent l'un
+; apres l'autre avant qu'il ne s'excuse.
+;
+; C'EST LA SEULE PARTITION DU JEU QUI TOUCHE D'AUTRES ELEVES QUE LE LANCEUR. Les
+; teintes sont etalees de 500 ms, jamais posees dans la meme frame : $SATK_TINT_TARGETS
+; enfile, la file de SequencedQueue.au3 sert. Une boucle qui teindrait toute la
+; classe d'un coup est proscrite depuis #972.
+;
+; Fx_GroundSmoke prend l'ancre SPRITE et descend lui-meme de 24 unites
+; ($CFG_GROUNDSMOKE_OFFSET_Y) : c'est bien $SATK_FX qu'il veut, pas $SATK_FX_SEAT.
+Func StudentAttackAnim_BuildBadSmell($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[7][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_NONE, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_HEAD_SHAKE, $SATK_HEAD_SHAKE_DX, $SATK_HEAD_SHAKE_CYCLES, $SATK_HEAD_SHAKE_MS, 0, 0, 1], _
+            [$SATK_HOP, $SATK_HOP_PX, $SATK_HOP_MS, 0, 0, 0, 1], _
+            [$SATK_FX, $TCS_GFX_GROUND_SMOKE, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_TINT_TARGETS, $COLOR_STUDENT_HEAD_TINT_GREEN_RGB, $SATK_TINT_IN_MS, $SATK_TINT_OUT_MS, _
+                    $SATK_TINT_STAGGER_MS, 0, 1], _
+            [$SATK_SAY, "S_Oops", $SATK_SAY_BUBBLE, 1, 0, 0, 0], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
 ;--- Cycle de vie -----------------------------------------------------------
 
 Func StudentAttackAnim_EnsureInit()
@@ -805,6 +1080,18 @@ Func StudentAttackAnim_Stop()
     ; rien a ranger : ils vivent dans le pool et meurent a l'arrivee.
     StudentPaperPlane_Reset()
     $g_iStudentAttackProjFlightMs = 0
+    ; Tremblement de tete (US #1010) : horloge propre lui aussi, et il reecrit le
+    ; decalage de tete par frame -- sans ce rangement il ecraserait la remise a zero
+    ; faite juste au-dessus, et la tete resterait de travers pour le cours.
+    StudentAttackAnim_ClearHeadShake()
+    ; Teintes encore en file : la partition est finie, les eleves restants ne
+    ; verdiront jamais. Elles sont COSMETIQUES et ne sont donc pas soldees comme les
+    ; effets -- rien a rattraper, contrairement aux degats.
+    StudentAttackAnim_ClearTargetTints()
+    ; Reaction de James coupee en pleine etincelle : on lui rend son animation, sinon
+    ; Teacher_UpdateAnimationFrame fait tourner l'etincelle pour le reste du cours.
+    If TeacherCutscene_IsActive() And $g_iStudentAttackReactPrevAnim >= 0 Then TeacherCutscene_Stop()
+    StudentAttackAnim_EndTeacherReact()
 
     $g_iStudentAttackAnimStudent = -1
     $g_iStudentAttackAnimIndex = -1
@@ -842,12 +1129,18 @@ Func StudentAttackAnim_Update()
     StudentAttackAnim_UpdateGlow($fDeltaMs)
     StudentAttackAnim_UpdateBob($fDeltaMs)
     StudentAttackAnim_UpdateMouthLoop($fDeltaMs)
+    StudentAttackAnim_UpdateHeadShake($fDeltaMs)
+    StudentAttackAnim_UpdateTargetTints($fDeltaMs)
 
     If Not SatTimeline_IsActive($g_aStudentAttackAnimTimeline) Then Return
 
     ; Une seule fois par frame, avant la partition : le decalage vertical lu par
     ; le rendu doit valoir la meme chose du debut a la fin de la frame.
     SkillAnim_HopAdvance($SKILLHOP_SLOT_STUDENT_ATTACK, $fDeltaMs)
+    ; ... et juste apres, l'atterrissage. Il est solde ICI et non dans le pas du
+    ; saut : un saut peut rendre la main AU SOMMET (US #1010) et retomber pendant
+    ; les pas suivants -- une horloge propre, comme le contour et le bond.
+    StudentAttackAnim_UpdateHopLanding()
 
     SatTimeline_Update($g_aStudentAttackAnimTimeline, $g_aStudentAttackAnimSteps, $fDeltaMs, _
             "StudentAttackAnim_EnterStep", "StudentAttackAnim_TickStep")
@@ -856,6 +1149,17 @@ Func StudentAttackAnim_Update()
     ; range dans la foulee, sans laisser une frame de plus a l'eleve fige dans
     ; sa derniere pose.
     If Not SatTimeline_IsActive($g_aStudentAttackAnimTimeline) Then StudentAttackAnim_Stop()
+EndFunc
+
+; Fin du saut de l'eleve, sur l'horloge du SLOT et non sur celle du pas : il
+; retrouve son pixel de depart et sa table repasse par le cache de composite.
+;
+; On repasse en phase IDLE plutot que d'appeler SkillAnim_HopClear, qui effacerait
+; au passage la pose posee par la partition.
+Func StudentAttackAnim_UpdateHopLanding()
+    If SkillAnim_HopGetPhase($SKILLHOP_SLOT_STUDENT_ATTACK) <> $SATK_HOP_PHASE Then Return
+    If SkillAnim_HopGetMs($SKILLHOP_SLOT_STUDENT_ATTACK) < SkillAnim_HopGetCurveMs($SKILLHOP_SLOT_STUDENT_ATTACK) Then Return
+    SkillAnim_HopSetPhase($SKILLHOP_SLOT_STUDENT_ATTACK, $SKILLHOP_PHASE_IDLE)
 EndFunc
 
 ; Effet instantane d'un pas, joue une fois a l'entree.
@@ -957,6 +1261,31 @@ Func StudentAttackAnim_EnterStep($iIndex)
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A5]))
+
+        Case $SATK_FX_SEAT
+            StudentAttackAnim_PlayFxOnSeat($iStudent, String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A5]))
+
+        Case $SATK_HEAD_SHAKE
+            StudentAttackAnim_BeginHeadShake($iStudent, _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
+
+        Case $SATK_TINT_TARGETS
+            StudentAttackAnim_BeginTargetTints(Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4]))
+
+        Case $SATK_FX_BEAM
+            StudentAttackAnim_PlayBeamAtTeacher($iStudent, _
+                    String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]))
+
+        Case $SATK_TEACHER_REACT
+            StudentAttackAnim_BeginTeacherReact(Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
     EndSwitch
 EndFunc
 
@@ -998,14 +1327,16 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
             Return StudentSay_IsDone()
 
         Case $SATK_HOP
+            ; Le pas ne fait qu'ATTENDRE : l'atterrissage lui-meme est solde sur
+            ; l'horloge du slot (StudentAttackAnim_UpdateHopLanding), pour que le
+            ; saut puisse retomber pendant les pas suivants.
             Local $iHopMs = Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2])
-            If $fStepMs < $iHopMs Then Return False
-            ; Fin du saut : l'eleve retrouve son pixel de depart et sa table
-            ; repasse par le cache de composite. On repasse en phase IDLE plutot
-            ; que d'appeler SkillAnim_HopClear, qui effacerait au passage la pose
-            ; posee par la partition.
-            SkillAnim_HopSetPhase($SKILLHOP_SLOT_STUDENT_ATTACK, $SKILLHOP_PHASE_IDLE)
-            Return True
+            ; A3 = 1 : rendre la main AU SOMMET. La courbe est un demi-sinus, son
+            ; sommet tombe donc a la moitie exactement (cf. SkillHop_Arc).
+            If Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]) <> 0 Then
+                Return ($fStepMs >= ($iHopMs / 2))
+            EndIf
+            Return ($fStepMs >= $iHopMs)
 
         Case $SATK_SHAKE
             Return ($fStepMs >= Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
@@ -1026,6 +1357,25 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
             ; est lineaire et a vitesse constante. Une estimation de 0 (rien n'est
             ; parti) termine le pas tout de suite plutot que de figer la partition.
             Return ($fStepMs >= $g_iStudentAttackProjFlightMs)
+
+        Case $SATK_HEAD_SHAKE
+            Return StudentAttackAnim_IsHeadShakeDone()
+
+        Case $SATK_TINT_TARGETS
+            ; Duree figee a l'enfilage : l'ecart entre eleves multiplie par leur
+            ; nombre, plus la courbe du dernier. On l'attend a la duree annoncee
+            ; plutot qu'en interrogeant le pilote de teinte, pour la meme raison
+            ; que $SATK_HEAD_TINT -- il ne suit qu'une teinte par eleve.
+            Return ($fStepMs >= $g_iStudentAttackTintTotalMs)
+
+        Case $SATK_TEACHER_REACT
+            ; On attend la fin de la MINI-CINEMATIQUE, pas une duree calculee : les
+            ; frames de James sont pilotees par TeacherCutscene, c'est lui qui sait
+            ; quand il a fini. Une reaction qui n'a pas demarre (aucune cinematique
+            ; active) termine le pas tout de suite plutot que de figer la partition.
+            If TeacherCutscene_IsActive() Then Return False
+            StudentAttackAnim_EndTeacherReact()
+            Return True
     EndSwitch
 
     Return True
@@ -1139,6 +1489,192 @@ Func StudentAttackAnim_PlayFxOnTeacher($sName, $iOffsetX, $iOffsetY, $iParam, $i
     Local $iHeadY = 0
     Teacher_GetHeadAnchorWorldPoint($iHeadX, $iHeadY)
     Gfx_PlayAtWorld($sName, $iHeadX + $iOffsetX, $iHeadY + $iOffsetY, $iParam, $iColor)
+EndFunc
+
+;--- Effets des grosses mises en scene (US #1010) ----------------------------
+
+; Un effet pose au SOL DE LA PLACE du lanceur, la ou $SATK_FX le pose sur sa TETE.
+; Fx_Nova est le seul effet de ce lot a le demander : son source l'appelle sur
+; getFeet(), et depuis l'ancre tete il eclaterait a hauteur de visage.
+;
+; PAS D'OFFSET A CHOISIR : Gfx_PlayAtSeat connait l'ecart entre l'ancre d'une place
+; et son sol ($GFX_SEAT_FLOOR_OFFSET_Y). Le chiffre reste donc dans Gfx.au3, avec les
+; deux espaces de coordonnees de la classe, et pas recopie ici.
+Func StudentAttackAnim_PlayFxOnSeat($iStudent, $sName, $iParam, $iColor)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    Gfx_PlayAtSeat($sName, Int($g_aStudents[$iStudent][$STUDENT_ROW]), _
+            Int($g_aStudents[$iStudent][$STUDENT_COL]), $iParam, $iColor)
+EndFunc
+
+; Un effet a DEUX points, de la tete du lanceur vers celle de James : l'eclair.
+; Rien a attendre -- Fx_Lightning vit et meurt dans le pool, il ne transporte pas de
+; charge utile comme un projectile.
+Func StudentAttackAnim_PlayBeamAtTeacher($iStudent, $sName, $iColor)
+    Local $iFromX = 0
+    Local $iFromY = 0
+    If Not Gfx_GetStudentAnchorPoint($iStudent, $iFromX, $iFromY) Then Return
+
+    Local $iToX = 0
+    Local $iToY = 0
+    Gfx_GetTeacherAnchorPoint($iToX, $iToY)
+
+    Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor)
+EndFunc
+
+;--- Tremblement de tete ----------------------------------------------------
+
+; Meme montage que le contour et le bond : horloge propre, pour que la tete continue
+; de trembler pendant les pas suivants. $iCycles compte les ALLERS-RETOURS, un
+; demi-cycle etant un des deux etats -- exactement la lecture des pulsations du glow.
+Func StudentAttackAnim_BeginHeadShake($iStudent, $iDx, $iCycles, $iHalfMs)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If $iCycles < 1 Or $iHalfMs < 1 Then Return
+
+    $g_iStudentAttackShakeStudent = Int($iStudent)
+    $g_iStudentAttackShakeDx = Int($iDx)
+    $g_iStudentAttackShakeHalfCycles = Int($iCycles) * 2
+    $g_iStudentAttackShakeHalfMs = Int($iHalfMs)
+    $g_fStudentAttackShakeMs = 0
+    Student_SetHeadOffset($g_iStudentAttackShakeStudent, $g_iStudentAttackShakeDx, 0)
+EndFunc
+
+; La tete revient a sa place AVANT que le pilote ne lache l'eleve : dans l'autre
+; ordre, elle resterait decalee d'un pixel pour le reste du cours.
+Func StudentAttackAnim_ClearHeadShake()
+    If $g_iStudentAttackShakeStudent >= 0 And $g_iStudentAttackShakeStudent < UBound($g_aStudents) Then
+        Student_SetHeadOffset($g_iStudentAttackShakeStudent, 0, 0)
+    EndIf
+    $g_iStudentAttackShakeStudent = -1
+    $g_iStudentAttackShakeDx = 0
+    $g_iStudentAttackShakeHalfCycles = 0
+    $g_iStudentAttackShakeHalfMs = 0
+    $g_fStudentAttackShakeMs = 0
+EndFunc
+
+Func StudentAttackAnim_UpdateHeadShake($fDeltaMs)
+    If $g_iStudentAttackShakeStudent < 0 Then Return
+    $g_fStudentAttackShakeMs += $fDeltaMs
+
+    If StudentAttackAnim_IsHeadShakeDone() Then
+        StudentAttackAnim_ClearHeadShake()
+        Return
+    EndIf
+
+    ; Demi-cycle pair = decale, impair = a sa place.
+    Local $iState = Int($g_fStudentAttackShakeMs / $g_iStudentAttackShakeHalfMs)
+    Local $iDx = (Mod($iState, 2) = 0) ? $g_iStudentAttackShakeDx : 0
+    Student_SetHeadOffset($g_iStudentAttackShakeStudent, $iDx, 0)
+EndFunc
+
+Func StudentAttackAnim_IsHeadShakeDone()
+    If $g_iStudentAttackShakeStudent < 0 Then Return True
+    Return (Int($g_fStudentAttackShakeMs / $g_iStudentAttackShakeHalfMs) >= $g_iStudentAttackShakeHalfCycles)
+EndFunc
+
+;--- Teintes etalees sur les eleves touches ---------------------------------
+
+; Teinte la tete de TOUS les eleves que l'attaque en cours touche, un par un,
+; $iStaggerMs d'ecart. La file est celle de SequencedQueue.au3 : la regle du repo
+; depuis #972 est qu'un effet multi-eleves passe par elle, jamais par une boucle qui
+; sert toute la classe dans la meme frame.
+;
+; LES CIBLES SONT RESOLUES ICI, PUIS DE NOUVEAU AU PAS $SATK_RESOLVE. Les deux
+; listes coincident pour la seule attaque concernee (« Odeur deplaisante », cible
+; 'neighbours' : le voisinage est geometrique et ne bouge pas pendant la partition).
+; Une cible tiree au hasard ('other', 'self/other') donnerait deux listes
+; differentes -- la teinte irait a un eleve, l'etat a un autre.
+Func StudentAttackAnim_BeginTargetTints($iRgb, $iInMs, $iOutMs, $iStaggerMs)
+    SeqQueue_Clear($g_aStudentAttackTintQueue, $g_fStudentAttackTintClockMs)
+    $g_iStudentAttackTintTotalMs = 0
+    If $g_iStudentAttackAnimIndex < 0 Or $g_iStudentAttackAnimIndex >= UBound($g_aStudentAttacks) Then Return
+
+    Local $sTarget = String($g_aStudentAttacks[$g_iStudentAttackAnimIndex][$STUDENT_ATTACK_DEF_TARGET])
+    Local $aTargets[0]
+    Local $bTargetTeacher = False
+    StudentAttacks_ResolveTargets($g_iStudentAttackAnimStudent, $sTarget, $aTargets, $bTargetTeacher)
+    If UBound($aTargets) = 0 Then Return
+
+    ; La couleur et les deux durees voyagent dans la charge utile : la file ne
+    ; transporte qu'une valeur par entree, on y met la ligne entiere.
+    ;
+    ; La cadence est RELATIVE a l'entree precedente : le premier eleve part sans
+    ; attendre (0), les suivants a $iStaggerMs les uns des autres. Meme lecture que
+    ; Skills_GetSequencedBatchCadence, avec l'ecart de cette mise en scene et non
+    ; les 250 ms des etats poses.
+    For $i = 0 To UBound($aTargets) - 1
+        SeqQueue_Enqueue($g_aStudentAttackTintQueue, 0, $aTargets[$i], _
+                (($i = 0) ? 0 : $iStaggerMs), _
+                $iRgb & "|" & $iInMs & "|" & $iOutMs)
+    Next
+
+    ; Ce que le pas synchrone attendra : le dernier eleve part apres (n-1) ecarts, et
+    ; sa courbe dure encore montee + descente.
+    $g_iStudentAttackTintTotalMs = ((UBound($aTargets) - 1) * $iStaggerMs) _
+            + StateFx_TintDurationMs($iInMs, $iOutMs)
+EndFunc
+
+Func StudentAttackAnim_ClearTargetTints()
+    SeqQueue_Clear($g_aStudentAttackTintQueue, $g_fStudentAttackTintClockMs)
+    $g_iStudentAttackTintTotalMs = 0
+EndFunc
+
+Func StudentAttackAnim_UpdateTargetTints($fDeltaMs)
+    If SeqQueue_Count($g_aStudentAttackTintQueue) = 0 Then Return
+    SeqQueue_Update($g_aStudentAttackTintQueue, $g_fStudentAttackTintClockMs, $fDeltaMs, _
+            "StudentAttackAnim_ResolveTargetTint")
+EndFunc
+
+; Resolution d'une entree de la file. La signature est celle qu'impose
+; SeqQueue_Update : les huit colonnes, meme celles qu'on ne lit pas.
+Func StudentAttackAnim_ResolveTargetTint($iKind, $vPayload, $iStudent, $iTwinoid = 0, $iDuration = -2, _
+        $iSourceEtat = -1, $sStat = "", $sOperator = "")
+    Local $aFields = StringSplit(String($vPayload), "|", $STR_NOCOUNT)
+    If UBound($aFields) < 3 Then Return
+    StateFx_BeginHeadTint($iStudent, Int($aFields[0]), Int($aFields[1]), Int($aFields[2]))
+EndFunc
+
+;--- Reaction de James ------------------------------------------------------
+
+; Fait etinceler James en MINI-CINEMATIQUE. Deux steps, ceux du precedent de
+; production (TeachAttackAnim.au3) : la premiere plage crepite un nombre fixe de
+; fois, la seconde retombe une fois et fige.
+;
+; POURQUOI UNE CINEMATIQUE ET PAS Teacher_SetAnimation : Teacher_UpdateAnimationFrame
+; fait defiler TOUTE l'animation en boucle, elle ne sait pas tenir une sous-plage.
+; TeacherCutscene, lui, pilote le frame a la main (frozen) et c'est le seul du jeu
+; a le faire.
+;
+; L'animation portee AVANT est retenue et rendue a la fin : sans ca James resterait
+; sur la derniere frame de l'etincelle, que Teacher_UpdateAnimationFrame se mettrait
+; alors a faire tourner en boucle pour le reste du cours.
+Func StudentAttackAnim_BeginTeacherReact($iPreset)
+    $g_iStudentAttackReactPrevAnim = -1
+    If $iPreset < 0 Or $iPreset >= UBound($g_aStudentAttackReactPresets) Then Return
+
+    Local $iAnim = Int($g_aStudentAttackReactPresets[$iPreset][$SATKRCT_ANIM])
+    Local $bFlipX = ($g_tScene[$SCENE_PROF_FLIP_X] = True)
+
+    Local $aSteps[3][$TCS_COLS] = [ _
+            [$TCS_ANIM_LOOP, $iAnim, Int($g_aStudentAttackReactPresets[$iPreset][$SATKRCT_LOOP_FIRST]), _
+                    Int($g_aStudentAttackReactPresets[$iPreset][$SATKRCT_LOOP_LAST]), $SATK_REACT_FRAME_MS, _
+                    Int($g_aStudentAttackReactPresets[$iPreset][$SATKRCT_LOOPS]), "", ""], _
+            [$TCS_ANIM_RANGE, $iAnim, Int($g_aStudentAttackReactPresets[$iPreset][$SATKRCT_END_FIRST]), _
+                    Int($g_aStudentAttackReactPresets[$iPreset][$SATKRCT_END_LAST]), $SATK_REACT_FRAME_MS, _
+                    $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
+            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
+            ]
+
+    $g_iStudentAttackReactPrevAnim = Int($g_tScene[$SCENE_PROF_ANIM])
+    TeacherCutscene_Start($aSteps)
+EndFunc
+
+; Rend a James l'animation qu'il portait. Appelee a la fin du pas synchrone ET par
+; StudentAttackAnim_Stop : sur un chemin d'abandon la cinematique est coupee en
+; pleine etincelle, et il faut le rhabiller la aussi.
+Func StudentAttackAnim_EndTeacherReact()
+    If $g_iStudentAttackReactPrevAnim < 0 Then Return
+    Teacher_SetAnimation($g_iStudentAttackReactPrevAnim)
+    $g_iStudentAttackReactPrevAnim = -1
 EndFunc
 
 ;--- Contour clignotant -----------------------------------------------------

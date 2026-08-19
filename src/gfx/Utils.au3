@@ -6363,10 +6363,20 @@ Global Const $FX_COL_BLINKMC      = 62             ; blinkMC n'a aucun site d'ap
 Global Const $FX_COL_VITAL_GIVE   = 63             ; VitalTransferAnim.au3, prof -> eleve
 Global Const $FX_COL_VITAL_TAKE   = 64             ; VitalTransferAnim.au3, eleve -> prof
 
+; Le « noir » des effets de « Demotivation » (US #1010), et il n'est PAS noir : la
+; composition du moteur est ADDITIVE, une particule noire n'ecrit rien du tout. La seule
+; facon de voir une onde sombre est un gris tres fonce. Meme valeur que le contour
+; clignotant de la meme attaque ($COLOR_STUDENT_ATTACK_GLOW_DARK_RGB, main.au3), recopiee
+; et non referencee : ce fichier est inclus AVANT main.au3.
+;
+; Aucune des couleurs source ci-dessus ne peut jouer ce role. La plus sombre,
+; $FX_COL_CLOUD (0x111317), est presque noire : en additif elle ne se voit pas.
+Global Const $FX_COL_ATTACK_DARK  = 65             ; StudentAttackAnim.au3, « Demotivation »
+
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 65
+Global Const $CFG_PALETTE_BASES = 66
 
 ; Les quatre couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
@@ -6387,7 +6397,7 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		0xFFFF00, 0xFFFF00, 0x00C6FF, 0xD9CEB9, 0xFFAE40, 0xFFAC00, 0xFFAC00, 0xFFFFFF, _
 		0xB3C0CE, 0xCED6E3, 0x5F7B28, 0xFFD900, 0xFF9F35, 0xFFFFFF, 0xFFFFFF, 0xDB2456, _
 		$CFG_TS_LEARN_COLOR, 0xFFFFFF, 0xB3B9CE, 0x93B54A, 0xFFD900, 0xFFD900, _
-		0x00FCFC, 0xF9283A]
+		0x00FCFC, 0xF9283A, 0x303030]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 

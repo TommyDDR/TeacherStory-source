@@ -714,7 +714,13 @@ Func Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
         Case $TCS_GFX_MOVE_FEEDBACK
             Fx_MoveFeedBack($iX, $iY, $iColor)
         Case $TCS_GFX_SMOKE_NOVA
-            Fx_SmokeNova($iX, $iY, $iColor)
+            ; smokeNova est le seul emetteur porte dont un BOOLEEN inverse tout le
+            ; mouvement : shrink a False ouvre une onde depuis le point, a True les
+            ; memes disques naissent sur un cercle de 100 px et CONVERGENT. Les deux
+            ; sens servent en jeu (« Demotivation », US #1010) et $iParam etait libre
+            ; ici, comme il l'est pour slices et chargeBall. Le defaut du source
+            ; ($CFG_SMOKENOVA_DEMO_SHRINK) est False : un 0 le rend tel quel.
+            Fx_SmokeNova($iX, $iY, $iColor, 1, ($iParam > 0))
         Case $TCS_GFX_DOTS_EXPLOSION
             Fx_DotsExplosion($iX, $iY, $iColor)
         Case $TCS_GFX_SMALL_EXPLOSION

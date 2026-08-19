@@ -200,6 +200,15 @@ Func SkillAnim_HopGetStudent($iSlot)
     Return $g_aSkillHop[$iSlot][$SKILLHOP_STUDENT]
 EndFunc
 
+; Duree du SAUT porte par ce slot, telle que SkillAnim_HopSetCurve l'a posee. Lue
+; par les modules qui soldent l'atterrissage sur l'horloge du slot plutot que dans
+; le step qui a lance le saut : une mise en scene d'attaque peut rendre la main AU
+; SOMMET et laisser l'eleve retomber pendant les pas suivants (US #1010).
+Func SkillAnim_HopGetCurveMs($iSlot)
+    SkillAnim_HopEnsureInit()
+    Return $g_aSkillHop[$iSlot][$SKILLHOP_HOP_MS]
+EndFunc
+
 ; Vrai tant que la reaction joue, saut ET phases qui le suivent : lu par
 ; SkillCast_ArePostAnimationsDone, James ne repart donc pas au tableau avant que
 ; l'eleve n'ait retrouve sa tete.

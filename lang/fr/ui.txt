@@ -50,6 +50,7 @@ S_Boredom=Pfff...
 S_CriteriumNoise=Clic
 S_SingNoise=Laaa,LaLalaaa,Lala,Tudu,Tsouin,Wub Wub!
 S_Faint=Oh laaa... Je me sens pas bien...
+S_Malaise=!!
 S_Grenade=Grenade !!
 S_PickUpCollectionItem=Hop !
 S_Illumination=J'ai... J'AI COMPRIS !
