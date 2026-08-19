@@ -136,6 +136,31 @@ Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRe
     Next
 EndFunc
 
+; --- Onomatopee au-dessus de la tete d'un eleve (US #1008) -------------------
+; ANCRAGE ET REGLAGES UNIQUES des textes "tap" semes sur un eleve : le nom d'un
+; etat qui vient d'etre pose (State_NotifyStateApplied), le "Clic" du criterium,
+; le "Oops" du lanceur d'objet et les onomatopees des mises en scene d'attaque.
+; Les quatre sites recopiaient les memes cinq derniers arguments, deux d'entre eux
+; sans aucune garde de borne sur l'eleve, et l'un avec un decalage horizontal
+; divergent (le centre exact du composite, +7, contre le +6 de tous les autres).
+;
+; Unifie sur $STATE_APPLY_TAP_OFFSET_X : le feedback d'etat est visible plusieurs
+; fois par cours, le deplacer de 2 px ecran n'a pas sa place dans une US de
+; contenu. Aligner TOUS les habillages ancres sur un eleve sur le centre du
+; composite -- y compris le Render_ScaledOffset(7) de Student_GetHeadScreenPoint
+; -- merite son propre titre.
+Func Teacher_SpawnStudentTapText($iStudent, $sText, $iRgb = $STATE_APPLY_TAP_RGB, $fDelaySeconds = 0)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If $sText = "" Then Return
+
+    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) _
+            + Render_ScaledOffset($STATE_APPLY_TAP_OFFSET_X)
+    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) _
+            + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
+    Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds, -1, _
+            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
+EndFunc
+
 Func Teacher_UpdateTapTexts()
     If UBound($g_aTeacherTapTexts) = 0 Then
         Return

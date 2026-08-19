@@ -43,6 +43,54 @@ Global Const $SATK_GENERIC_GLOW_BLINKS = 3
 ; Cri d'attaque commun a toutes les attaques d'eleve.
 Global Const $SATK_ATTACK_SFX = "assets/sounds/sfx/25__SFX_studentAttack.wav"
 
+;--- Reglages des mises en scene de voix et de mimique (US #1008) ------------
+
+; Cadence de l'alternance de bouche des attaques "parlees".
+Global Const $SATK_MOUTH_SWAP_MS = 150
+
+; Sons propres a quatre attaques ; les autres restent muettes ou gardent
+; $SATK_ATTACK_SFX. Meme convention que $MOVE_TABLE_DRAG_SFX : une Global Const
+; locale au module, portant le chemin littéral.
+Global Const $SATK_SFX_LAUGH = "assets/sounds/sfx/49__SFX_laugh01.wav"
+; 10,1 s pour une mise en scene de 4,5 s, et 1,7 Mo de PCM charges en RAM au
+; premier jeu, jamais liberes. D'ou le pas $SATK_SFX_STOP de la partition : sans
+; lui le telephone sonne par-dessus l'attaque suivante et le tour de James. Le
+; poids est assume -- la polyphonie PARTAGE l'echantillon (DuplicateSoundBuffer),
+; les quatre voix coutent 1,7 Mo au total, et 42__SFX_ring.wav (1,4 Mo) est deja
+; en place.
+Global Const $SATK_SFX_RINGTONE = "assets/sounds/sfx/17__SFX_ringTone.wav"
+Global Const $SATK_SFX_BIP = "assets/sounds/sfx/95__SFX_bip02.wav"
+Global Const $SATK_SFX_CHAIR_DRAG = "assets/sounds/sfx/35__SFX_chairDrag.wav"
+
+; Saut sur place d'« Insulte » : memes reglages que les sursauts de skill
+; ($HYPNOSIS_HOP_PX / _MS, $SOOTHING_HOP_PX / _MS).
+Global Const $SATK_HOP_PX = 3
+Global Const $SATK_HOP_MS = 220
+
+; Tete penchee d'« Regard obsedant » et de « Sonnerie de la mort » : un pixel
+; MONDE en bas a gauche, la plus petite inclinaison lisible.
+Global Const $SATK_HEAD_LEAN_DX = -1
+Global Const $SATK_HEAD_LEAN_DY = 1
+
+; Bulles a hauteur des bras : valeur de $SLEEP_BUBBLE_FX_ARMS_OFFSET_Y, recopiee
+; et non referencee -- une Global Const qui pointe un autre module se lie a
+; l'ordre des #include, pour rien ici.
+Global Const $SATK_BUBBLES_OFFSET_Y = 8
+
+; Bonds de tete, en cycles de $STATE_FX_LAUGH_CYCLE_MS (200 ms).
+Global Const $SATK_BOB_SHORT = 3
+Global Const $SATK_BOB_LONG = 5
+
+; Les deux temps courts que les mises en scene demandent nommement.
+Global Const $SATK_SHORT_HOLD_MS = 750
+Global Const $SATK_BEAT_MS = 500
+
+; Le jaune d'« Insulte ». La couleur d'un effet est un INDEX de palette, pas un
+; ARGB : 0xFFFF00 est deja dans $g_aPaletteBase, on le nomme ici plutot que d'en
+; ajouter une 66e entree. Meme geste que $TRICK_QUESTION_DOTS_COLOR,
+; $SPRING_CLEANING_RAIN_COLOR et $ELBOW_NUDGE_FX_COLOR.
+Global Const $SATK_YELL_FX_COLOR = $FX_COL_RAINDOTS
+
 ; Phase du slot de saut mutualise. Le slot n'en a besoin que d'une : la partition
 ; porte l'enchainement, pas la machine a phases.
 Global Const $SATK_HOP_PHASE = 1
@@ -67,7 +115,9 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;   $SATK_SFX      A1 = chemin du wav
 ;   $SATK_GLOW     A1 = couleur RGB, A2 = pulsations, A3 = ms par demi-pulsation
 ;   $SATK_FX       A1 = nom d'effet $TCS_GFX_*, A2/A3 = decalage, A4 = param,
-;                  A5 = couleur (index de palette, -1 = couleur source de l'effet)
+;                  A5 = couleur (index de palette, -1 = couleur source de l'effet).
+;                  ATTENTION : 0 en A5 vaut $PAL_WHITE, PAS « couleur source ».
+;                  Les partitions passent donc $PAL_SOURCE explicitement.
 ;   $SATK_SAY      A1 = cle i18n, A2 = style, A3 = repetitions (style TAP)
 ;   $SATK_HOP      A1 = hauteur en pixels MONDE, A2 = duree en ms
 ;   $SATK_SHAKE    A1/A2 = amplitude, A3 = duree, A4 = oscillations
@@ -82,9 +132,20 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;   $SATK_HEAD_TINT   A1 = couleur RGB, A2 = ms de montee, A3 = ms de descente,
 ;                     A4 = eleve a teinter ($SATK_TARGET_SELF = le lanceur).
 ;                     Synchrone = attendre montee + descente.
+;
+; Voix et mimiques (US #1008). Les deux sont TOUJOURS INSTANTANES : ils n'ont pas
+; de Case dans TickStep, un 1 en colonne $SAT_SYNC n'y changerait rien.
+;   $SATK_MOUTH_LOOP A1 = bouche A, A2 = bouche B, A3 = ms par dessin. Horloge
+;                    INDEPENDANTE de la partition, comme le contour et le bond :
+;                    la bouche remue pendant que les pas suivants se jouent.
+;                    Une pose qui NOMME une bouche la coupe (cf. Case $SATK_POSE).
+;   $SATK_SFX_STOP   A1 = chemin du wav a couper. Pour le seul son du jeu plus
+;                    long que sa mise en scene (la sonnerie de « Sonnerie de la
+;                    mort », 10,1 s).
 Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
         $SATK_FX, $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE, _
-        $SATK_HEAD_OFFSET, $SATK_HEAD_BOB, $SATK_HEAD_TINT
+        $SATK_HEAD_OFFSET, $SATK_HEAD_BOB, $SATK_HEAD_TINT, _
+        $SATK_MOUTH_LOOP, $SATK_SFX_STOP
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -116,6 +177,18 @@ Global $g_iStudentAttackBobCycles = 0
 Global $g_iStudentAttackBobCycleMs = 0
 Global $g_fStudentAttackBobMs = 0
 
+; Alternance de bouche en cours (US #1008), meme montage encore : horloge propre,
+; pour que la bouche remue PENDANT les pas suivants. C'est la raison d'etre du
+; verbe -- « Insulte » attend 1000 ms puis fait pomper la tete tandis que la
+; bouche continue, ce qu'une echelle de $SATK_POSE / $SATK_WAIT ne sait pas faire :
+; elle EST la partition, rien ne se joue a cote d'elle.
+Global $g_iStudentAttackMouthStudent = -1
+Global $g_iStudentAttackMouthA = -1
+Global $g_iStudentAttackMouthB = -1
+Global $g_iStudentAttackMouthSwapMs = 0
+Global $g_fStudentAttackMouthMs = 0
+Global $g_iStudentAttackMouthShown = -1
+
 ; Registre : id d'attaque -> nom de la fonction qui construit sa partition.
 Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_COLS
 Global $g_aStudentAttackAnimRegistry[0][$SATKREG_COLS]
@@ -141,10 +214,28 @@ EndFunc
 ; LES MISES EN SCENE DEDIEES SE DECLARENT ICI, une ligne chacune. Les ids sont
 ; ceux de la table `student_attacks` (cf. Save_EnsureStudentAttacks).
 ;
-; Vide a ce stade : l'US #1006 ne pose que le socle et la partition generique.
-; Les mises en scene dediees arrivent avec les US #1008 (projectiles), #1009
-; (voix et mimiques) et #1010 (grosses mises en scene).
+; L'US #1006 n'a pose que le socle et la partition generique. Les mises en scene
+; de voix et de mimique arrivent ici (US #1008) ; celles a projectile (#1009) et
+; les grosses (#1010) suivront.
 Func StudentAttackAnim_RegisterAll()
+    ; --- Voix et mimiques (US #1008) ---------------------------------------
+    StudentAttackAnim_Register(5, "StudentAttackAnim_BuildYawn")            ; Baillement
+    StudentAttackAnim_Register(13, "StudentAttackAnim_BuildInvisibility")   ; Cape d'invisibilite
+    StudentAttackAnim_Register(14, "StudentAttackAnim_BuildWhisper")        ; Chuchotement
+    StudentAttackAnim_Register(31, "StudentAttackAnim_BuildAsleep")         ; Endormi
+    ; « Ennui » porte DEUX lignes dans student_attacks (33 : +1 point d'ennui,
+    ; 34 : +2). Deux ids, une seule mise en scene : le registre n'interdit que le
+    ; meme ID deux fois, pas le meme constructeur.
+    StudentAttackAnim_Register(33, "StudentAttackAnim_BuildBoredom")
+    StudentAttackAnim_Register(34, "StudentAttackAnim_BuildBoredom")
+    StudentAttackAnim_Register(36, "StudentAttackAnim_BuildHum")            ; Fredonne
+    StudentAttackAnim_Register(38, "StudentAttackAnim_BuildGrimace")        ; Grimace
+    StudentAttackAnim_Register(40, "StudentAttackAnim_BuildInsult")         ; Insulte
+    StudentAttackAnim_Register(44, "StudentAttackAnim_BuildLost")           ; Largue
+    StudentAttackAnim_Register(67, "StudentAttackAnim_BuildChairScrape")    ; Raclement de chaise
+    StudentAttackAnim_Register(70, "StudentAttackAnim_BuildStare")          ; Regard obsedant
+    StudentAttackAnim_Register(71, "StudentAttackAnim_BuildSnigger")        ; Rire sardonique
+    StudentAttackAnim_Register(75, "StudentAttackAnim_BuildPhoneRing")      ; Sonnerie de la mort
 EndFunc
 
 ; Nom de la fonction qui construit la partition de cette attaque, "" si aucune.
@@ -170,6 +261,228 @@ EndFunc
 Func StudentAttackAnim_BuildGeneric($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_SFX, $SATK_ATTACK_SFX, 0, 0, 0, 0, 0], _
+            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
+            [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+;--- Partitions de voix et de mimique (US #1008) -----------------------------
+
+; Treize attaques mises en scene par la pose, la voix et des Fx legers. Chacune
+; ne contient QUE ce que sa specification enumere : neuf d'entre elles sont donc
+; muettes et sans contour, la popup du nom de l'attaque restant le seul repere
+; commun (elle est posee en amont, dans StudentAttacks_ApplyAttack).
+;
+; TROIS PIEGES VALENT POUR TOUTES :
+;   - UN PAS SYNCHRONE AU MOINS. Onze de ces partitions n'en ont qu'un. Le perdre
+;     ferait tomber $SATK_RESOLVE dans la frame d'armement -- la regression exacte
+;     que l'US #1006 a supprimee. Verrouille par tests\test_student_attack_registry.
+;   - LA COLONNE DES BRAS NE VAUT -1 QUE SUR UNE POSE UNIQUE. Une pose repetee qui
+;     laisse -1 fait retomber les bras sur la pose deduite de l'ennui, ce qui perime
+;     les contours de glow et declenche trois convolutions (cf. $bArmsChanged dans
+;     Student_EnsureCompositeUpper).
+;   - $STATE_FX_LAUGH_CYCLE_MS SE PASSE EXPLICITEMENT en A2 d'un $SATK_HEAD_BOB :
+;     le defaut de StudentAttackAnim_LaughBob ne s'applique pas depuis une
+;     partition, et un 0 y est un no-op silencieux.
+;
+; Durees utiles : $SATK_SAY en style TAP synchrone tient (repetitions - 1) * 250
+; + 1250 ms ; $SATK_HEAD_BOB synchrone tient cycles * 200 ms ; un contour de trois
+; pulsations dure 600 ms EN PARALLELE des pas suivants.
+
+; Baillement (5). Bras croises, bouche en O, yeux fermes, bulles, et un "Awwww..."
+; qui monte au-dessus de la tete.
+Func StudentAttackAnim_BuildYawn($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[5][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ASLEEP, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_FX, $TCS_GFX_BUBBLES, 0, $SATK_BUBBLES_OFFSET_Y, 0, $PAL_SOURCE, 0], _
+            [$SATK_SAY, "S_Yawn", $SATK_SAY_TAP, 1, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Chuchotement (14). La pose laisse $STUDENT_MOUTH_NONE en A1 pour NE PAS couper
+; l'alternance qui la suit : elle ne fixe que les yeux et les bras.
+;
+; La volee de six taps reste ASYNCHRONE, c'est l'attente qui porte la duree --
+; sinon un reglage de $TCS_TAP_TEXT_STAGGER_MS changerait la duree de l'attaque.
+Func StudentAttackAnim_BuildWhisper($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[5][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_NONE, $STUDENT_EYES_NEUTRE, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_MOUTH_LOOP, $STUDENT_MOUTH_OOH, $STUDENT_MOUTH_SOURIRE, $SATK_MOUTH_SWAP_MS, 0, 0, 0], _
+            [$SATK_SAY, "S_Whisper", $SATK_SAY_TAP, 6, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Fredonne (36). Le -1 en colonne des bras est sur : la pose est unique.
+Func StudentAttackAnim_BuildHum($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[5][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_NONE, $STUDENT_EYES_NEUTRE, -1, 0, 0, 0], _
+            [$SATK_MOUTH_LOOP, $STUDENT_MOUTH_OOH, $STUDENT_MOUTH_SOURIRE, $SATK_MOUTH_SWAP_MS, 0, 0, 0], _
+            [$SATK_FX, $TCS_GFX_NOTES, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Endormi (31). La pose n'est qu'un raccord : $SATK_RESOLVE pose l'etat 0, dont
+; le visuel d'etat ($STATE_VFX_TABLE) reprend ensuite le visage.
+Func StudentAttackAnim_BuildAsleep($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[4][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ASLEEP, $STUDENT_ARMS_HOLD_HEAD, 0, 0, 0], _
+            [$SATK_FX, $TCS_GFX_BUBBLES, 0, $SATK_BUBBLES_OFFSET_Y, 0, $PAL_SOURCE, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Ennui (33 et 34). La plus depouillee du lot : une pose, un temps, les effets.
+; Son unique pas synchrone est ce qui separe l'ennui pose de l'ennui annonce.
+Func StudentAttackAnim_BuildBoredom($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[3][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_BORED, $STUDENT_EYES_BORED, $STUDENT_ARMS_HOLD_HEAD, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Grimace (38). Langue tiree, surprise, un temps, cinq bonds de tete, puis les
+; dents. La seconde pose RE-AFFIRME $STUDENT_ARMS_CROSSED : avec -1 les bras
+; retomberaient sur la pose d'ennui et recuiraient les contours.
+; Total 750 + 1000 + 750 = $SATK_GENERIC_HOLD_MS, a dessein.
+Func StudentAttackAnim_BuildGrimace($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[7][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_TIRE_LANGUE, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_FX, $TCS_GFX_SURPRISE, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_WAIT, $SATK_SHORT_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_HEAD_BOB, $SATK_BOB_LONG, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
+            [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_SHORT_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Insulte (40). Surprise JAUNE, sursaut sur place, puis la bouche remue PENDANT
+; l'attente d'une seconde -- c'est cette partition qui justifie le verbe
+; d'alternance. La bouche grande ouverte a 1220 ms coupe l'alternance (une pose
+; qui nomme une bouche reprend la main), et la tete pompe cinq fois par-dessus.
+Func StudentAttackAnim_BuildInsult($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[8][$SAT_COLS] = [ _
+            [$SATK_FX, $TCS_GFX_SURPRISE, 0, 0, 0, $SATK_YELL_FX_COLOR, 0], _
+            [$SATK_HOP, $SATK_HOP_PX, $SATK_HOP_MS, 0, 0, 0, 1], _
+            [$SATK_POSE, $STUDENT_MOUTH_NONE, $STUDENT_EYES_NEUTRE, -1, 0, 0, 0], _
+            [$SATK_MOUTH_LOOP, $STUDENT_MOUTH_OOH, $STUDENT_MOUTH_SOURIRE, $SATK_MOUTH_SWAP_MS, 0, 0, 0], _
+            [$SATK_WAIT, 1000, 0, 0, 0, 0, 1], _
+            [$SATK_POSE, $STUDENT_MOUTH_OUVERTE, -1, -1, 0, 0, 0], _
+            [$SATK_HEAD_BOB, $SATK_BOB_LONG, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Rire sardonique (71). Le seul son est le rire, AU LIEU du cri d'attaque.
+; Trois bonds puis six "Hin", tous deux synchrones : la partition tient 3100 ms.
+Func StudentAttackAnim_BuildSnigger($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[5][$SAT_COLS] = [ _
+            [$SATK_SFX, $SATK_SFX_LAUGH, 0, 0, 0, 0, 0], _
+            [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
+            [$SATK_SAY, "S_Snigger", $SATK_SAY_TAP, 6, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Sonnerie de la mort (75). La plus longue du lot, et la seule a couper son propre
+; son : dix "Bip !" (3500 ms), la tete se penche sur le telephone, un temps, le
+; "..." du silence, la sonnerie s'arrete, le bip du mode silencieux, un temps, et
+; la tete se redresse.
+;
+; Le $SATK_HEAD_OFFSET(0, 0) final N'EST PAS un doublon du rangement de
+; StudentAttackAnim_Stop : c'est un temps de la mise en scene, il doit se voir
+; AVANT les degats, la ou Stop tombe apres $SATK_RESOLVE. Le rangement de Stop
+; reste le filet des chemins d'abandon (SkipToEnd, sortie de classe, fermeture).
+Func StudentAttackAnim_BuildPhoneRing($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[12][$SAT_COLS] = [ _
+            [$SATK_SFX, $SATK_SFX_RINGTONE, 0, 0, 0, 0, 0], _
+            [$SATK_POSE, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_SAY, "S_PhoneRing", $SATK_SAY_TAP, 10, 0, 0, 1], _
+            [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_SAY, "S_Silence", $SATK_SAY_BUBBLE, 1, 0, 0, 0], _
+            [$SATK_SFX_STOP, $SATK_SFX_RINGTONE, 0, 0, 0, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_BIP, 0, 0, 0, 0, 0], _
+            [$SATK_SAY, "S_PhoneOff", $SATK_SAY_TAP, 1, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_HEAD_OFFSET, 0, 0, 0, 0, 0, 0], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Cape d'invisibilite (13). Rien a ecrire pour la semi-transparence : elle est
+; portee par l'etat 9, que $SATK_RESOLVE pose et que Render_IsStudentInvisible
+; lit. TOUTE la valeur de cette partition est l'ordonnancement -- la fumee
+; d'abord, la disparition ensuite.
+Func StudentAttackAnim_BuildInvisibility($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[4][$SAT_COLS] = [ _
+            [$SATK_FX, $TCS_GFX_SMOKE, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_POSE, $STUDENT_MOUTH_NONE, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_SHORT_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Regard obsedant (70). La seule du lot a porter un contour, et il est BLEU.
+; $STUDENT_MOUTH_HIDE (US #1007) est la seule facon d'imposer "pas de bouche" :
+; il est lu avant le test >= 0 et apres le FORCE du visuel d'etat, si bien qu'un
+; eleve KO reste sans bouche quoi qu'il arrive.
+Func StudentAttackAnim_BuildStare($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[6][$SAT_COLS] = [ _
+            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
+            [$SATK_POSE, $STUDENT_MOUTH_HIDE, $STUDENT_EYES_REGARD_OBSEDENT, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
+            [$SATK_FX, $TCS_GFX_PSY_ATTACK, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Largue (44). Le cri seul : ni pose, ni contour. L'attaque se retourne contre
+; l'eleve (etat 18) et sa specification la veut nue.
+;
+; L'ATTENTE EST OBLIGATOIRE. Sans elle le cri et $SATK_RESOLVE tombent dans la
+; MEME frame -- la timeline enchaine tous les pas instantanes d'un bloc -- et
+; l'etat retombe a l'instant du declenchement.
+Func StudentAttackAnim_BuildLost($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[3][$SAT_COLS] = [ _
+            [$SATK_SFX, $SATK_ATTACK_SFX, 0, 0, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; Raclement de chaise (67). Le gabarit generique PLUS le raclement : les deux sons
+; partent dans la meme frame. Si le melange s'avere brouillon en jeu, la correction
+; tient en une ligne -- retirer le pas $SATK_ATTACK_SFX et passer le tableau a [5].
+Func StudentAttackAnim_BuildChairScrape($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[6][$SAT_COLS] = [ _
+            [$SATK_SFX, $SATK_ATTACK_SFX, 0, 0, 0, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_CHAIR_DRAG, 0, 0, 0, 0, 0], _
             [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
@@ -252,6 +565,9 @@ Func StudentAttackAnim_Stop()
     EndIf
     StudentAttackAnim_ClearGlow()
     StudentAttackAnim_ClearBob()
+    ; L'alternance de bouche a son horloge propre : sans ce rangement elle
+    ; reecrirait la bouche de l'eleve pour tout le reste du cours.
+    StudentAttackAnim_ClearMouthLoop()
 
     $g_iStudentAttackAnimStudent = -1
     $g_iStudentAttackAnimIndex = -1
@@ -288,6 +604,7 @@ Func StudentAttackAnim_Update()
     Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
     StudentAttackAnim_UpdateGlow($fDeltaMs)
     StudentAttackAnim_UpdateBob($fDeltaMs)
+    StudentAttackAnim_UpdateMouthLoop($fDeltaMs)
 
     If Not SatTimeline_IsActive($g_aStudentAttackAnimTimeline) Then Return
 
@@ -314,6 +631,14 @@ Func StudentAttackAnim_EnterStep($iIndex)
             SatTimeline_Stop($g_aStudentAttackAnimTimeline)
 
         Case $SATK_POSE
+            ; Une pose qui NOMME une bouche coupe l'alternance en cours : sans ca
+            ; la boucle, qui a son horloge propre, reecrirait la bouche a la frame
+            ; suivante et la pose ne se verrait jamais. Une pose qui laisse
+            ; $STUDENT_MOUTH_NONE (-1, « ne force rien ») la laisse tourner --
+            ; c'est ainsi que Chuchotement fixe ses yeux et ses bras AVANT de la
+            ; lancer.
+            If Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]) <> $STUDENT_MOUTH_NONE Then _
+                    StudentAttackAnim_ClearMouthLoop()
             Student_SetExpression($iStudent, _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
@@ -369,6 +694,15 @@ Func StudentAttackAnim_EnterStep($iIndex)
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
+
+        Case $SATK_MOUTH_LOOP
+            StudentAttackAnim_BeginMouthLoop($iStudent, _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
+
+        Case $SATK_SFX_STOP
+            Sound_StopSfx(String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
     EndSwitch
 EndFunc
 
@@ -458,19 +792,9 @@ Func StudentAttackAnim_Say($iStudent, $sKey, $iStyle, $iRepeat)
 
     If $iRepeat < 1 Then $iRepeat = 1
     For $i = 0 To $iRepeat - 1
-        StudentAttackAnim_SpawnTap($iStudent, $sText, $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000))
+        Teacher_SpawnStudentTapText($iStudent, $sText, $STATE_APPLY_TAP_RGB, _
+                $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000))
     Next
-EndFunc
-
-; Onomatopee au-dessus de la tete d'un eleve. Meme ancrage et memes reglages que
-; le nom d'un etat qui vient d'etre pose (State_NotifyStateApplied).
-Func StudentAttackAnim_SpawnTap($iStudent, $sText, $fDelaySeconds)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
-
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) + Render_ScaledSize($STATE_APPLY_TAP_OFFSET_X)
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
-    Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $STATE_APPLY_TAP_RGB, $fDelaySeconds, -1, _
-            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
 EndFunc
 
 ;--- Contour clignotant -----------------------------------------------------
@@ -563,6 +887,58 @@ EndFunc
 Func StudentAttackAnim_IsBobDone()
     If $g_iStudentAttackBobStudent < 0 Then Return True
     Return ($g_fStudentAttackBobMs >= StateFx_BobCyclesDurationMs($g_iStudentAttackBobCycles, $g_iStudentAttackBobCycleMs))
+EndFunc
+
+;--- Alternance de bouche ---------------------------------------------------
+
+; Fait remuer la bouche de l'eleve entre deux dessins, $iSwapMs par dessin.
+; L'alternance n'a PAS de fin propre : c'est la partition qui la borne, en la
+; coupant par une pose qui nomme une bouche ou en s'arretant (Stop).
+Func StudentAttackAnim_BeginMouthLoop($iStudent, $iMouthA, $iMouthB, $iSwapMs)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    ; Comme $SATK_GLOW et $SATK_HEAD_BOB : une cadence nulle n'est pas une
+    ; alternance infiniment rapide, c'est une partition mal ecrite. On ne pose rien.
+    If $iSwapMs < 1 Then Return
+
+    $g_iStudentAttackMouthStudent = Int($iStudent)
+    $g_iStudentAttackMouthA = Int($iMouthA)
+    $g_iStudentAttackMouthB = Int($iMouthB)
+    $g_iStudentAttackMouthSwapMs = Int($iSwapMs)
+    $g_fStudentAttackMouthMs = 0
+    ; Premier dessin pose TOUT DE SUITE : la mise a jour du pilote tourne AVANT la
+    ; partition dans StudentAttackAnim_Update, son premier passage n'aurait donc
+    ; lieu qu'a la frame suivante et l'eleve montrerait sa bouche d'ennui d'ici la.
+    $g_iStudentAttackMouthShown = Int($iMouthA)
+    Student_SetExpressionMouth($g_iStudentAttackMouthStudent, Int($iMouthA))
+EndFunc
+
+; Coupe l'alternance SANS toucher a la bouche : celui qui coupe sait ce qu'il veut
+; mettre a la place -- une pose nommee pour $SATK_POSE, le visage d'origine pour
+; StudentAttackAnim_Stop (Student_ClearExpression).
+Func StudentAttackAnim_ClearMouthLoop()
+    $g_iStudentAttackMouthStudent = -1
+    $g_iStudentAttackMouthA = -1
+    $g_iStudentAttackMouthB = -1
+    $g_iStudentAttackMouthSwapMs = 0
+    $g_fStudentAttackMouthMs = 0
+    $g_iStudentAttackMouthShown = -1
+EndFunc
+
+; N'ecrit QUE la bouche, jamais Student_SetExpression : un changement de bras
+; perime les contours de glow et declencherait trois convolutions a chaque
+; bascule (cf. $bArmsChanged dans Student_EnsureCompositeUpper).
+Func StudentAttackAnim_UpdateMouthLoop($fDeltaMs)
+    If $g_iStudentAttackMouthStudent < 0 Then Return
+
+    $g_fStudentAttackMouthMs += $fDeltaMs
+    Local $iWanted = $g_iStudentAttackMouthA
+    If Mod(Int($g_fStudentAttackMouthMs / $g_iStudentAttackMouthSwapMs), 2) = 1 Then
+        $iWanted = $g_iStudentAttackMouthB
+    EndIf
+    If $iWanted = $g_iStudentAttackMouthShown Then Return
+
+    $g_iStudentAttackMouthShown = $iWanted
+    Student_SetExpressionMouth($g_iStudentAttackMouthStudent, $iWanted)
 EndFunc
 
 ;--- Saut : sortie vers le rendu --------------------------------------------

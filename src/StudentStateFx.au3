@@ -265,10 +265,5 @@ Func StateFx_UpdateCriteriumNoise($iStudent, $fNowMs, $bHasCriterium)
 
     $g_aStateFxCriteriumNextMs[$iStudent] = $fNowMs + Random($STATE_FX_CRITERIUM_MIN_MS, $STATE_FX_CRITERIUM_MAX_MS, 1)
     Sound_PlaySfx($STATE_FX_CRITERIUM_SFX)
-    ; Onomatopee au-dessus de la tete, meme ancrage et memes reglages que le nom
-    ; d'un etat qui vient d'etre pose (State_NotifyStateApplied).
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) + Render_ScaledSize($STATE_APPLY_TAP_OFFSET_X)
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
-    Teacher_SpawnTapText($iScreenX, $iScreenY, L10n_Get("S_CriteriumNoise"), $STATE_APPLY_TAP_RGB, 0, -1, _
-            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
+    Teacher_SpawnStudentTapText($iStudent, L10n_Get("S_CriteriumNoise"))
 EndFunc

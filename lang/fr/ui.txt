@@ -511,3 +511,6 @@ _Err_NotEnoughSelfControl=Vous n'avez pas assez de self-control pour cette répo
 
 # --- Exclusion : sursaut de l eleve (US #952) ---
 S_Shock=!!
+
+# --- Attaques d eleve : voix et mimiques (US #1008) ---
+S_Yawn=Awwww...

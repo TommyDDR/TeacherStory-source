@@ -139,6 +139,18 @@ Func Test_L10nUsage()
     Local $sMissingUnlock = _Test_MissingKeys($aUnlockKeys)
     _ok($sMissingUnlock = "", "toutes les cles CustUnlock_* existent dans lang\fr" & ($sMissingUnlock = "" ? "" : " (absentes : " & $sMissingUnlock & ")"))
 
+    ; --- Cles citees dans une partition d'attaque d'eleve (US #1008) --------
+    ; Le verbe $SATK_SAY porte sa cle en 2e colonne d'une ligne de partition, et
+    ; StudentAttackAnim_Say la resout a l'execution : elle n'est JAMAIS passee
+    ; litteralement a L10n_Get, le motif du haut ne la voit donc pas. Une coquille
+    ; afficherait "[MaCle]" au-dessus de la tete de l'eleve, sans que rien ne
+    ; remonte -- StudentAttackAnim_Say rend la main en silence sur texte vide.
+    Local $aSayKeys[0]
+    Local $iSayKeys = _Test_CollectKeys($sSource, '\$SATK_SAY\s*,\s*"([A-Za-z0-9_]+)"', $aSayKeys)
+    _ok($iSayKeys >= 5, "cles $SATK_SAY litterales extraites (" & $iSayKeys & ")")
+    Local $sMissingSay = _Test_MissingKeys($aSayKeys)
+    _ok($sMissingSay = "", "toutes les cles $SATK_SAY existent dans lang\fr" & ($sMissingSay = "" ? "" : " (absentes : " & $sMissingSay & ")"))
+
     ; --- Doublons de definition dans ui.txt ---------------------------------
     Local $sDup = _Test_DuplicateUiKeys()
     _ok($sDup = "", "aucune cle definie deux fois dans ui.txt" & ($sDup = "" ? "" : " (doublons : " & $sDup & ")"))

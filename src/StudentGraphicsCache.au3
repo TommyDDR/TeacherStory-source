@@ -869,6 +869,16 @@ Func Student_ClearExpression($iIndex)
     Student_SetExpression($iIndex, -1, -1, -1)
 EndFunc
 
+; Surcharge de la SEULE bouche, yeux et bras laisses tels quels. Sert l'alternance
+; de bouche des mises en scene d'attaque (US #1008), qui doit faire remuer la
+; bouche sans JAMAIS toucher a la pose de bras : un changement de bras perime les
+; contours de glow et declenche trois convolutions (cf. $bArmsChanged dans
+; Student_EnsureCompositeUpper), ce qui n'a pas sa place a 150 ms d'intervalle.
+Func Student_SetExpressionMouth($iIndex, $iMouthId)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentExprMouth) Then Return
+    $g_aStudentExprMouth[$iIndex] = $iMouthId
+EndFunc
+
 ; --- Tremblement du visage (US #952) -----------------------------------------
 ; Decalage horizontal en px MONDE des seules couches yeux et bouche : le visage
 ; tremble dans une tete qui, elle, ne bouge pas. 0 = a sa place.

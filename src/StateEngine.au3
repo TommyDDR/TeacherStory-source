@@ -293,10 +293,7 @@ Func State_NotifyStateApplied($iStudentId, $iEtatId, $bNewState = False)
         Sound_PlaySfx($STATE_APPLY_SFX_MALUS)
     EndIf
 
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudentId][$STUDENT_WORLD_X]) + Render_ScaledSize($STATE_APPLY_TAP_OFFSET_X)
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudentId][$STUDENT_WORLD_Y]) + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
-    Teacher_SpawnTapText($iScreenX, $iScreenY, $sStateName, $STATE_APPLY_TAP_RGB, 0, -1, _
-            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
+    Teacher_SpawnStudentTapText($iStudentId, $sStateName)
 
     ; Endormissement (US #818) : « z » en texte tap + bulles a hauteur des bras,
     ; a la seule pose de l'etat.

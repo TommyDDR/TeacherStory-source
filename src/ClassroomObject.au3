@@ -264,12 +264,7 @@ Func ClassroomObject_ResolveLandingSpot($iRow, $iCol, $iSide, ByRef $iWorldX, By
 EndFunc
 
 Func ClassroomObject_ShowThrowerText($iStudent)
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) _
-            + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) _
-            + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
-    Teacher_SpawnTapText($iScreenX, $iScreenY, L10n_Get("S_Oops"), $CLASS_OBJECT_PARTICLE_COLOR_RGB, 0, -1, _
-            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
+    Teacher_SpawnStudentTapText($iStudent, L10n_Get("S_Oops"), $CLASS_OBJECT_PARTICLE_COLOR_RGB)
 EndFunc
 
 ;--- Mise a jour -------------------------------------------------------------
