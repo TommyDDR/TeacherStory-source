@@ -427,20 +427,37 @@ EndFunc
 Global Const $GFX_STUDENT_ANCHOR_OFFSET_X = -2
 Global Const $GFX_STUDENT_ANCHOR_OFFSET_Y = 8
 
-; Point où atterrit un effet posé sur cet élève, en coordonnées de COUCHE :
-; l'ancre horizontalement centrée sur son composite, à hauteur de tête une fois
-; la correction ci-dessus appliquée. Exposé pour les appelants qui ont besoin du
-; point lui-même (câbler l'arrivée d'un projectile, mesurer une distance) plutôt
-; que d'y jouer un effet. False quand l'index ne désigne aucun élève.
-Func Gfx_GetStudentAnchorPoint($iStudent, ByRef $iLayerX, ByRef $iLayerY)
+; Point où atterrit un effet posé sur cet élève, en coordonnées MONDE : l'ancre
+; horizontalement centrée sur son composite, à hauteur de tête une fois la
+; correction ci-dessus appliquée. False quand l'index ne désigne aucun élève.
+;
+; C'est la forme à prendre pour tout ce qui doit SURVIVRE À LA FRAME : un sprite
+; en vol garde son départ et son arrivée plusieurs centaines de ms (US #1009), et
+; un point de couche se périme au premier mouvement de caméra.
+Func Gfx_GetStudentAnchorWorldPoint($iStudent, ByRef $iWorldX, ByRef $iWorldY)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False
     EndIf
 
-    $iLayerX = Gfx_WorldToLayerX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) _
+    $iWorldX = $g_aStudents[$iStudent][$STUDENT_WORLD_X] _
             + $STUDENT_COMPOSITE_LEFT + $GFX_STUDENT_ANCHOR_OFFSET_X + Int($STUDENT_COMPOSITE_WIDTH / 2)
-    $iLayerY = Gfx_WorldToLayerY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) _
+    $iWorldY = $g_aStudents[$iStudent][$STUDENT_WORLD_Y] _
             + $STUDENT_COMPOSITE_TOP + $GFX_STUDENT_ANCHOR_OFFSET_Y
+    Return True
+EndFunc
+
+; Le même en coordonnées de COUCHE, la forme qu'attendent les émetteurs. Exposé
+; pour les appelants qui ont besoin du point lui-même (câbler l'arrivée d'un
+; projectile, mesurer une distance) plutôt que d'y jouer un effet.
+Func Gfx_GetStudentAnchorPoint($iStudent, ByRef $iLayerX, ByRef $iLayerY)
+    Local $iWorldX = 0
+    Local $iWorldY = 0
+    If Not Gfx_GetStudentAnchorWorldPoint($iStudent, $iWorldX, $iWorldY) Then
+        Return False
+    EndIf
+
+    $iLayerX = Gfx_WorldToLayerX($iWorldX)
+    $iLayerY = Gfx_WorldToLayerY($iWorldY)
     Return True
 EndFunc
 
@@ -458,6 +475,20 @@ Func Gfx_PlayAtStudent($sName, $iStudent, $iOffsetX = 0, $iOffsetY = 0, $iParam 
     EndIf
 
     Return Gfx_Play($sName, $iAnchorX + $iOffsetX, $iAnchorY + $iOffsetY, $iParam, $iColor)
+EndFunc
+
+; Point où atterrit un effet visant James, en coordonnées de COUCHE : sa TÊTE,
+; l'ancre que prennent tous les émetteurs posés sur lui. Jumelle de
+; Gfx_GetStudentAnchorPoint, et pour la même raison : les attaques à projectile
+; (US #1009) ont besoin du POINT pour viser et pour mesurer une distance, pas
+; d'y jouer un effet. Toujours True -- James est toujours quelque part.
+Func Gfx_GetTeacherAnchorPoint(ByRef $iLayerX, ByRef $iLayerY)
+    Local $iHeadX = 0
+    Local $iHeadY = 0
+    Teacher_GetHeadAnchorWorldPoint($iHeadX, $iHeadY)
+    $iLayerX = Gfx_WorldToLayerX($iHeadX)
+    $iLayerY = Gfx_WorldToLayerY($iHeadY)
+    Return True
 EndFunc
 
 ; Ancre SOL d'une place, comptée depuis son ancre SPRITE (celle que rend
@@ -489,12 +520,21 @@ EndFunc
 ; (projObject, projLaunch), -1 sinon : c'est ce qui permet à l'appelant de
 ; câbler un impact sur son arrivée (Projectile_SetEnd).
 ;
-; Les quatre derniers paramètres ne sont lus que par projObject, le seul émetteur
-; dont la vitesse, la courbure et les dimensions de la boîte sont des ARGUMENTS
-; du source (les autres les tirent au hasard ou les câblent). À 0, chacun garde
-; le défaut de Fx_ProjObject.
+; Les quatre paramètres qui suivent la couleur ne sont lus que par projObject, le
+; seul émetteur dont la vitesse, la courbure et les dimensions de la boîte sont
+; des ARGUMENTS du source (les autres les tirent au hasard ou les câblent). À -1,
+; chacun garde le défaut de Fx_ProjObject.
+;
+; LE SENTINELLE EST -1, PAS 0 (US #1009) : une courbure de 0 est une trajectoire
+; TENDUE, une valeur qu'une mise en scène demande nommément (le lance-pierre et
+; l'élastique). Tant que le défaut valait 0 et que le test était `<= 0`, elle
+; était impossible à passer -- la cloche de démo revenait à la place.
+;
+; $iParam est le paramètre libre des émetteurs qui prennent un compte plutôt
+; qu'une boîte : projDots y lit son nombre de points (0 = l'éventail complet du
+; source). Même régime que $iParam de Gfx_Play pour slices et chargeBall.
 Func Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor = -1, _
-        $fSpeed = 0, $fCurve = 0, $iBoxW = 0, $iBoxH = 0)
+        $fSpeed = -1, $fCurve = -1, $iBoxW = -1, $iBoxH = -1, $iParam = 0)
     If Not $g_bGfxReady Then
         Return -1
     EndIf
@@ -509,14 +549,15 @@ Func Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor = -1, _
         Case $TCS_GFX_PROJ_LINES
             Fx_ProjLines($iFromX, $iFromY, $iToX, $iToY, $iColor)
         Case $TCS_GFX_PROJ_DOTS
-            Fx_ProjDots($iFromX, $iFromY, $iToX, $iToY, $iColor)
+            Fx_ProjDots($iFromX, $iFromY, $iToX, $iToY, $iColor, _
+                    ($iParam > 0 ? $iParam : $CFG_PROJDOTS_COUNT))
         Case $TCS_GFX_PROJ_LAUNCH
             Return Fx_ProjLaunch($iFromX, $iFromY, $iToX, $iToY, $iColor)
         Case $TCS_GFX_PROJ_OBJECT
-            If $fSpeed <= 0 Then $fSpeed = $CFG_PROJOBJECT_DEMO_SPEED
-            If $fCurve <= 0 Then $fCurve = $CFG_PROJOBJECT_DEMO_CURVE
-            If $iBoxW <= 0 Then $iBoxW = $CFG_PROJOBJECT_DEMO_W
-            If $iBoxH <= 0 Then $iBoxH = $CFG_PROJOBJECT_DEMO_H
+            If $fSpeed < 0 Then $fSpeed = $CFG_PROJOBJECT_DEMO_SPEED
+            If $fCurve < 0 Then $fCurve = $CFG_PROJOBJECT_DEMO_CURVE
+            If $iBoxW < 0 Then $iBoxW = $CFG_PROJOBJECT_DEMO_W
+            If $iBoxH < 0 Then $iBoxH = $CFG_PROJOBJECT_DEMO_H
             Return Fx_ProjObject($iFromX, $iFromY, $iToX, $iToY, $iColor, $fSpeed, $fCurve, $iBoxW, $iBoxH)
         Case Else
             Return -1

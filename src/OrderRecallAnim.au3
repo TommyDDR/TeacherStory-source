@@ -324,15 +324,12 @@ Func OrderRecall_StartThrow($iSkillId, $iTargetStudent)
     $g_fOrderRecallPhaseMs = 0
 EndFunc
 
-; Temps de vol d'une craie, en ms. La trajectoire de projObject est LINEAIRE et a
-; vitesse constante ($ORDER_RECALL_CHALK_SPEED unites de couche par frame de
-; simulation) : la cloche ne deplace que le RENDU, pas le point courant. Le
-; projectile meurt une frame apres son arrivee (cf. Projectile_UpdateAndEmit),
-; d'ou le +1.
+; Temps de vol d'une craie, en ms : celui que le moteur sait estimer pour la
+; vitesse de la craie ($ORDER_RECALL_CHALK_SPEED unites de couche par frame de
+; simulation), plus la marge propre a cette mise en scene.
 Func OrderRecall_EstimateFlightMs($iFromX, $iFromY, $iToX, $iToY)
-    Local $fDist = Sqrt(($iToX - $iFromX) * ($iToX - $iFromX) + ($iToY - $iFromY) * ($iToY - $iFromY))
-    Local $iFrames = Ceiling($fDist / $ORDER_RECALL_CHALK_SPEED) + 1
-    Return Int($iFrames * 1000 / $CFG_SIM_FPS) + $ORDER_RECALL_FLIGHT_EXTRA_MS
+    Return Projectile_EstimateFlightMs($iFromX, $iFromY, $iToX, $iToY, $ORDER_RECALL_CHALK_SPEED) _
+            + $ORDER_RECALL_FLIGHT_EXTRA_MS
 EndFunc
 
 Func OrderRecall_Update()

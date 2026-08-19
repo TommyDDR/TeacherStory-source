@@ -1458,6 +1458,7 @@ Global Enum _
     $ASSET_ANIM_PILL, _
     $ASSET_ANIM_SPONGE, _
     $ASSET_ANIM_CLASS_OBJECT, _
+    $ASSET_ANIM_PAPER_PLANE, _
     $ASSET_HUD_ACTION_SWAP, _
     $ASSET_HUD_ACTION_CHOOSE_PET, _
     $ASSET_ICON_ITEM_0, _
@@ -2578,6 +2579,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; il emprunte le slot de saut mutualise ($SKILLHOP_PHASE_IDLE), et apres
 ; StudentSay.au3, TeacherLogic.au3, Gfx.au3 et SoundSystem.au3, dont il fait
 ; jouer les repliques, les taps, les effets et les sons.
+; Avion en papier (US #1009) : le projectile SPRITE de la mise en scene ci-dessous,
+; son seul appelant. Inclus avant elle, dont il porte un pas.
+#include "StudentPaperPlane.au3"
 #include "StudentAttackAnim.au3"
 ; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
 #include "TeachAttackAnim.au3"
@@ -3543,6 +3547,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_ANIM_PILL] = Render_LoadImage("assets/images/anim_objects/pill.png")
     $g_aAssets[$ASSET_ANIM_SPONGE] = Render_LoadImage("assets/images/anim_objects/sponge.png")
     $g_aAssets[$ASSET_ANIM_CLASS_OBJECT] = Render_LoadImage("assets/images/anim_objects/objet.png")
+    ; Avion en papier (US #1009) : une seule image, qui contient l'avion ET SON OMBRE.
+    $g_aAssets[$ASSET_ANIM_PAPER_PLANE] = Render_LoadImage("assets/images/gfx/avion_papier.png")
     $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/skills/special_actions/swap.png")
     $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/skills/special_actions/ChoosePet.png")
     $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
@@ -5892,6 +5898,9 @@ Func Game_Update()
         ; StudentAttacks_DispatchPendingTurn plus bas, qui ne lance le tour
         ; suivant qu'une fois celle-ci soldee.
         StudentAttackAnim_Update()
+        ; Avion en papier en vol (US #1009) : APRES la partition qui le lance, pour
+        ; qu'il avance des la frame de son depart.
+        StudentPaperPlane_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
         CorridorProf_Update()
         Student_UpdateHeadTurns()
@@ -6450,6 +6459,8 @@ Func Render_DrawScene()
         ; Objet en vol (US #745) : par-dessus la scene, sans tri de profondeur
         ; (au sol il repasse par le tri, en acteur -6).
         ClassroomObject_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Avion en papier en vol (US #1009) : meme regime, par-dessus la scene.
+        StudentPaperPlane_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         XpGainVfx_Draw()
         HeadTraits_Draw()

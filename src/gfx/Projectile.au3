@@ -325,6 +325,23 @@ Func Projectile_SetEnd($iIndex, $iMode, $iColor = -1)
 	$g_aJEndColor[$iIndex] = $iColor
 EndFunc   ;==>Projectile_SetEnd
 
+; TEMPS DE VOL, en ms, d'un projectile lance de (from) vers (to) a $fSpeed unites de
+; couche par frame de simulation. Le moteur ne notifie pas l'arrivee : un appelant qui
+; doit enchainer DESSUS (une perte de vie a l'impact, un son de choc) n'a que cette
+; estimation, et elle est exacte -- la trajectoire est LINEAIRE et a vitesse constante,
+; la cloche de $PRJ_UPD_ARC ne deplace que le RENDU, pas le point courant. Le projectile
+; meurt une frame apres son arrivee (cf. Projectile_UpdateAndEmit), d'ou le +1.
+;
+; Vit ici et non chez ses appelants : deux mises en scene s'en servent deja (le rappel
+; a l'ordre de James, US #802, et les sept attaques a projectile des eleves, US #1009),
+; et le +1 est un detail de CETTE boucle.
+Func Projectile_EstimateFlightMs($iFromX, $iFromY, $iToX, $iToY, $fSpeed)
+	If $fSpeed <= 0 Then Return 0
+	Local $fDist = Sqrt(($iToX - $iFromX) * ($iToX - $iFromX) + ($iToY - $iFromY) * ($iToY - $iFromY))
+	Local $iFrames = Ceiling($fDist / $fSpeed) + 1
+	Return Int($iFrames * 1000 / $CFG_SIM_FPS)
+EndFunc   ;==>Projectile_EstimateFlightMs
+
 ; Donne un HALO a un projectile deja cree : le p.filters = [ GlowFilter(colore) ] du
 ; source. Meme contrat que Particle_SetGlow.
 Func Projectile_SetGlow($iIndex)

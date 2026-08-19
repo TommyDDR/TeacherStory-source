@@ -33,6 +33,14 @@
 ; d'eleve reste unique (Teacher_SpawnStudentTapText), la ou quatre sites le
 ; recopiaient.
 ;
+; Depuis l'US #1009 il verrouille les sept mises en scene a projectile, et surtout
+; LE PAS QUI FAIT TOUTE L'US : un $SATK_PROJ synchrone. Sans son Case dans
+; TickStep il se termine d'emblee, le $SATK_RESOLVE qui le suit retombe dans la
+; frame du lancer, et le prof perd sa vie avant que l'avion ne l'ait touche. Il
+; surveille aussi le sentinelle de Gfx_PlayFromTo (une courbure de 0 doit rester
+; transmissible, sinon les tirs tendus repassent en cloche en silence) et le
+; rangement du penche de tete du lanceur.
+;
 ; Depuis l'US #1007 il surveille aussi les VERBES de tete. Ils posent chacun
 ; quelque chose qui survit au pas (un decalage, un bond, une teinte) : un verbe
 ; sans Case ne ferait rien du tout, et un verbe sans rangement dans
@@ -66,6 +74,54 @@ Func _Test_SatkGetFuncBody($sFuncName)
     Local $iEnd = StringInStr($sSrc, @LF & "EndFunc", 1, 1, $iStart)
     If $iEnd = 0 Then Return ""
     Return StringMid($sSrc, $iStart, $iEnd - $iStart)
+EndFunc
+
+; LES QUATRE OUBLIS MUETS D'UNE PARTITION, verifies pour une attaque donnee. Ils
+; n'ont aucun symptome a la lecture et aucun a la compilation :
+;   1. l'id n'est pas enregistre  -> l'attaque retombe sur la partition generique
+;      et sa mise en scene disparait sans un mot ;
+;   2. l'id n'existe pas au seed  -> le registre ne le trouvera jamais ;
+;   3. pas de $SATK_RESOLVE en dernier -> les degats tombent au milieu de la mise
+;      en scene, ou une frame trop tard (au filet de Stop) ;
+;   4. AUCUN pas synchrone       -> la partition se deroule entierement dans la
+;      frame d'armement et remet les degats a l'instant du declenchement : la
+;      regression exacte que l'US #1006 a supprimee.
+Func _Test_SatkCheckStagedPartition($sBody, $sSchema, $iId, $sFn)
+    Local $sStagedId = String($iId)
+
+    _ok(StringRegExp($sBody, 'StudentAttackAnim_Register\(\s*' & $sStagedId & '\s*,\s*"' & $sFn & '"') = 1, _
+            "l'attaque " & $sStagedId & " est branchee sur " & $sFn)
+
+    ; Un id fantaisiste s'enregistre sans broncher et ne se joue jamais : la
+    ; recherche du registre ne le trouvera simplement pas.
+    _ok(StringInStr($sSchema, "student_attacks") > 0 And _
+            StringRegExp($sSchema, "VALUES \(" & $sStagedId & ",") = 1, _
+            "l'id d'attaque " & $sStagedId & " existe dans le seed de student_attacks")
+
+    Local $sScore = _Test_SatkGetFuncBody($sFn)
+    If $sScore = "" Then
+        _ok(False, "la partition " & $sFn & " est lisible")
+        Return ""
+    EndIf
+
+    ; $SATK_RESOLVE present ET en dernier : une partition qui applique ses
+    ; effets au milieu les ferait tomber avant la fin de sa mise en scene.
+    Local $aScoreVerbs = StringRegExp($sScore, '\[\$SATK_([A-Z_]+)', 3)
+    If Not IsArray($aScoreVerbs) Or UBound($aScoreVerbs) = 0 Then
+        _ok(False, $sFn & " : aucun verbe lisible dans la partition")
+        Return $sScore
+    EndIf
+    _eq($aScoreVerbs[UBound($aScoreVerbs) - 1], "RESOLVE", _
+            $sFn & " : $SATK_RESOLVE est le dernier pas de la partition")
+
+    ; La colonne $SAT_SYNC est la 7e et DERNIERE d'une ligne : un pas
+    ; synchrone se lit donc « , 1] » en fin de ligne. Le motif suppose la
+    ; convention d'ecriture une-ligne-par-pas de toutes les partitions du
+    ; module -- c'est aussi ce qui la maintient.
+    _ok(StringRegExp($sScore, '(?m),\s*1\]\s*,?\s*_?\s*\r?$') = 1, _
+            $sFn & " : la partition retient la timeline au moins une fois")
+
+    Return $sScore
 EndFunc
 
 Func Test_StudentAttackRegistry()
@@ -188,14 +244,9 @@ Func Test_StudentAttackRegistry()
             "la passe du rire laisse le bond tenu par une animation tranquille")
 
     ; --- 7. Les 14 mises en scene de voix et de mimique (US #1008) -------------
-    ; TROIS oublis muets sont possibles sur une partition, aucun visible a
-    ; Au3Check : un id non enregistre (l'attaque retombe sur la generique et sa
-    ; mise en scene disparait sans un mot), une partition sans $SATK_RESOLVE (les
-    ; degats ne tombent qu'au filet de Stop, une frame trop tard), et une
-    ; partition sans AUCUN pas synchrone -- celle-la se deroule entierement dans
-    ; la frame d'armement et remet les degats a l'instant du declenchement, la
-    ; regression exacte que l'US #1006 a supprimee. Onze des treize partitions
-    ; n'ont qu'un seul pas synchrone : le filet n'est pas theorique.
+    ; Les quatre oublis muets d'une partition, verifies un a un par
+    ; _Test_SatkCheckStagedPartition. Onze des treize partitions de ce lot n'ont
+    ; qu'un seul pas synchrone : le filet n'est pas theorique.
     Local $aStaged[14][2] = [ _
             [5, "StudentAttackAnim_BuildYawn"], _
             [13, "StudentAttackAnim_BuildInvisibility"], _
@@ -217,40 +268,7 @@ Func Test_StudentAttackRegistry()
     _ok(StringLen($sSchema) > 0, "le seed de src\SaveSchema.au3 est lisible")
 
     For $i = 0 To UBound($aStaged) - 1
-        Local $sStagedId = String($aStaged[$i][0])
-        Local $sStagedFn = $aStaged[$i][1]
-
-        _ok(StringRegExp($sBody, 'StudentAttackAnim_Register\(\s*' & $sStagedId & '\s*,\s*"' & $sStagedFn & '"') = 1, _
-                "l'attaque " & $sStagedId & " est branchee sur " & $sStagedFn)
-
-        ; Un id fantaisiste s'enregistre sans broncher et ne se joue jamais : la
-        ; recherche du registre ne le trouvera simplement pas.
-        _ok(StringInStr($sSchema, "student_attacks") > 0 And _
-                StringRegExp($sSchema, "VALUES \(" & $sStagedId & ",") = 1, _
-                "l'id d'attaque " & $sStagedId & " existe dans le seed de student_attacks")
-
-        Local $sScore = _Test_SatkGetFuncBody($sStagedFn)
-        If $sScore = "" Then
-            _ok(False, "la partition " & $sStagedFn & " est lisible")
-            ContinueLoop
-        EndIf
-
-        ; $SATK_RESOLVE present ET en dernier : une partition qui applique ses
-        ; effets au milieu les ferait tomber avant la fin de sa mise en scene.
-        Local $aScoreVerbs = StringRegExp($sScore, '\[\$SATK_([A-Z_]+)', 3)
-        If Not IsArray($aScoreVerbs) Or UBound($aScoreVerbs) = 0 Then
-            _ok(False, $sStagedFn & " : aucun verbe lisible dans la partition")
-            ContinueLoop
-        EndIf
-        _eq($aScoreVerbs[UBound($aScoreVerbs) - 1], "RESOLVE", _
-                $sStagedFn & " : $SATK_RESOLVE est le dernier pas de la partition")
-
-        ; La colonne $SAT_SYNC est la 7e et DERNIERE d'une ligne : un pas
-        ; synchrone se lit donc « , 1] » en fin de ligne. Le motif suppose la
-        ; convention d'ecriture une-ligne-par-pas de toutes les partitions du
-        ; module -- c'est aussi ce qui la maintient.
-        _ok(StringRegExp($sScore, '(?m),\s*1\]\s*,?\s*_?\s*\r?$') = 1, _
-                $sStagedFn & " : la partition retient la timeline au moins une fois")
+        _Test_SatkCheckStagedPartition($sBody, $sSchema, $aStaged[$i][0], $aStaged[$i][1])
     Next
 
     ; --- 8. Alternance de bouche et coupure de son (US #1008) -----------------
@@ -309,4 +327,133 @@ Func Test_StudentAttackRegistry()
         _ok(StringInStr($sSite, "Render_ScaledOffset($STUDENT_COMPOSITE_TOP)") = 0, _
                 $aTapSites[$i] & " ne recalcule plus l'ancrage du tap")
     Next
+
+    ; --- 9. Les 7 mises en scene a projectile (US #1009) ----------------------
+    ; Memes quatre oublis muets que le lot precedent, plus ceux qui sont propres
+    ; au projectile et verifies plus bas.
+    Local $aProjStaged[7][2] = [ _
+            [3, "StudentAttackAnim_BuildPaperPlane"], _
+            [10, "StudentAttackAnim_BuildPaperPellet"], _
+            [30, "StudentAttackAnim_BuildRubberBand"], _
+            [43, "StudentAttackAnim_BuildSlingshot"], _
+            [57, "StudentAttackAnim_BuildCobblestone"], _
+            [62, "StudentAttackAnim_BuildSpit"], _
+            [65, "StudentAttackAnim_BuildThumbtacks"] _
+            ]
+
+    ; Prereglage nomme par chaque partition, pour les deux verifications qui
+    ; suivent (unicite, et rangement du penche de tete).
+    Local $mProjPresetUsed[]
+    For $i = 0 To UBound($aProjStaged) - 1
+        Local $sProjFn = $aProjStaged[$i][1]
+        Local $sProjScore = _Test_SatkCheckStagedPartition($sBody, $sSchema, $aProjStaged[$i][0], $sProjFn)
+        If $sProjScore = "" Then ContinueLoop
+
+        Local $aUsed = StringRegExp($sProjScore, '\[\$SATK_PROJ,\s*\$(SATK_PROJ_[A-Z]+)', 3)
+        If Not IsArray($aUsed) Then
+            ; « Punaises » ne lance rien : ses punaises visent une chaise, pas
+            ; James. C'est la SEULE des sept a n'avoir aucun $SATK_PROJ, et la
+            ; seule pour qui c'est normal.
+            _eq($sProjFn, "StudentAttackAnim_BuildThumbtacks", _
+                    $sProjFn & " : une partition a projectile porte un pas $SATK_PROJ")
+            ContinueLoop
+        EndIf
+
+        ; DEUX prereglages identiques dans deux partitions, c'est un copier-coller
+        ; oublie : les deux attaques lanceraient le meme projectile, de la meme
+        ; couleur et de la meme taille, et rien ne le dirait.
+        _ok(Not MapExists($mProjPresetUsed, $aUsed[0]), _
+                $sProjFn & " : le prereglage $" & $aUsed[0] & " n'est utilise que par elle")
+        $mProjPresetUsed[$aUsed[0]] = 1
+
+        ; LE PENCHE DU LANCEUR DOIT SE RANGER AVANT L'IMPACT. Le rangement de
+        ; StudentAttackAnim_Stop tombe apres $SATK_RESOLVE : sans la ligne
+        ; $SATK_HEAD_OFFSET(0, 0) posee entre le vol et les degats, l'eleve reste
+        ; penche pendant que le prof encaisse.
+        Local $iThrow = StringInStr($sProjScore, "[$SATK_PROJ,")
+        Local $iUnlean = StringInStr($sProjScore, "[$SATK_HEAD_OFFSET, 0, 0")
+        _ok($iThrow > 0 And $iUnlean > $iThrow, _
+                $sProjFn & " : la tete du lanceur se redresse apres le vol")
+    Next
+
+    ; Les trois verbes de l'US doivent etre interpretes : sans Case, un pas ne
+    ; fait rien du tout et la partition se joue amputee, sans un mot.
+    Local $aProjVerbs[3] = ["$SATK_PROJ", "$SATK_FX_SCREEN", "$SATK_FX_TEACHER"]
+    For $i = 0 To UBound($aProjVerbs) - 1
+        _ok(StringInStr($sEnter, "Case " & $aProjVerbs[$i]) > 0, _
+                "le verbe " & $aProjVerbs[$i] & " a bien un Case a l'entree du pas")
+    Next
+
+    ; ET LE PLUS IMPORTANT DE L'US : sans Case dans TickStep, un $SATK_PROJ
+    ; synchrone se termine d'emblee, le $SATK_RESOLVE qui le suit tombe dans la
+    ; frame du LANCER, et le prof perd sa vie avant que le projectile ne l'ait
+    ; touche -- precisement ce que ces sept mises en scene existent pour corriger.
+    _ok(StringInStr($sTick, "Case $SATK_PROJ") > 0, _
+            "un $SATK_PROJ synchrone attend l'impact du projectile")
+
+    ; L'avion en papier a son horloge propre (un sprite, pas un effet du moteur) :
+    ; sur un chemin d'abandon il resterait fige en plein vol au-dessus de la classe.
+    _ok(StringInStr($sStop, "StudentPaperPlane_Reset") > 0, _
+            "Stop fait disparaitre l'avion en papier en vol")
+
+    ; La table des prereglages doit avoir AUTANT DE LIGNES que l'enumeration
+    ; compte d'entrees : une ligne manquante est un acces hors bornes au runtime,
+    ; qu'Au3Check ne voit pas (l'enum lui donne un entier parfaitement valide).
+    Local $sAnim = _Test_SatkReadFile("StudentAttackAnim.au3")
+    Local $iEnumStart = StringInStr($sAnim, "Global Enum $SATK_PROJ_PLANE", 1)
+    Local $iEnumEnd = StringInStr($sAnim, "$SATK_PROJ_PRESET_COUNT", 1, 1, $iEnumStart)
+    Local $sPresetEnum = ($iEnumStart > 0 And $iEnumEnd > $iEnumStart) _
+            ? StringMid($sAnim, $iEnumStart, $iEnumEnd - $iEnumStart) : ""
+    _ok($sPresetEnum <> "", "l'enumeration des prereglages de projectile est lisible")
+
+    Local $aPresetNames = StringRegExp($sPresetEnum, '\$SATK_PROJ_[A-Z]+', 3)
+    Local $iPresetNames = (IsArray($aPresetNames) ? UBound($aPresetNames) : 0)
+    Local $aPresetRows = StringRegExp($sAnim, '\[\$SATK_PROJ_KIND_[A-Z]+,', 3)
+    Local $iPresetRows = (IsArray($aPresetRows) ? UBound($aPresetRows) : 0)
+    _eq($iPresetRows, $iPresetNames, _
+            "la table des prereglages a une ligne par prereglage enumere")
+
+    ; Chaque projectile du moteur doit repartir avec ses debris d'impact : c'est le
+    ; seul effet que le moteur sait poser tout seul sur la mort d'un projectile.
+    Local $sBegin = _Test_SatkGetFuncBody("StudentAttackAnim_BeginProjectile")
+    _ok($sBegin <> "", "StudentAttackAnim_BeginProjectile() est lisible")
+    _ok(StringInStr($sBegin, "Projectile_SetEnd") > 0 And _
+            StringInStr($sBegin, "$PRJ_END_PROJHIT") > 0, _
+            "un projectile lance emporte son animation d'impact")
+
+    ; --- 10. Ce que le dispatcher devait apprendre (US #1009) ------------------
+    ; LE SENTINELLE DE Gfx_PlayFromTo. Tant que ses parametres de queue valaient 0
+    ; et etaient testes `<= 0`, une courbure de 0 -- la trajectoire TENDUE du
+    ; lance-pierre et de l'elastique -- etait impossible a passer : le defaut de
+    ; demo revenait a la place, et les deux tirs partaient en cloche sans que rien
+    ; ne le signale.
+    Local $sGfx = _Test_SatkReadFile("Gfx.au3")
+    Local $iFromTo = StringInStr($sGfx, "Func Gfx_PlayFromTo(", 1)
+    Local $iFromToEnd = StringInStr($sGfx, @LF & "EndFunc", 1, 1, $iFromTo)
+    Local $sFromTo = ($iFromTo > 0 And $iFromToEnd > $iFromTo) _
+            ? StringMid($sGfx, $iFromTo, $iFromToEnd - $iFromTo) : ""
+    _ok($sFromTo <> "", "Gfx_PlayFromTo() est lisible")
+    _ok(StringInStr($sFromTo, "$fCurve = -1") > 0, _
+            "Gfx_PlayFromTo prend -1 comme sentinelle, pas 0")
+    _ok(StringInStr($sFromTo, "If $fCurve <= 0") = 0 And _
+            StringInStr($sFromTo, "If $fCurve < 0") > 0, _
+            "une courbure de 0 (trajectoire tendue) traverse le dispatcher")
+
+    ; Le compte de points, lui, n'etait pas transmis du tout : les sept postillons
+    ; d'un eternuement sortaient a trente, le defaut du source.
+    _ok(StringRegExp($sFromTo, 'Fx_ProjDots\([^)]*\$iParam') = 1, _
+            "Gfx_PlayFromTo transmet le nombre de points a Fx_ProjDots")
+
+    ; L'ancre de James est desormais UNE fonction : six modules la recalculaient.
+    _ok(StringRegExp($sGfx, "(?m)^Func Gfx_GetTeacherAnchorPoint\("), _
+            "le point d'arrivee d'un projectile visant James est un helper")
+
+    ; Le temps de vol vit dans le moteur, la ou vit le +1 de sa boucle : la mise
+    ; en scene des attaques et le rappel a l'ordre s'en servent tous les deux.
+    Local $sProjectile = FileRead(@ScriptDir & "\..\src\gfx\Projectile.au3")
+    _ok(StringRegExp($sProjectile, "(?m)^Func Projectile_EstimateFlightMs\("), _
+            "l'estimation du temps de vol est mutualisee dans le moteur")
+    Local $sRecall = _Test_SatkReadFile("OrderRecallAnim.au3")
+    _ok(StringInStr($sRecall, "Projectile_EstimateFlightMs") > 0, _
+            "le rappel a l'ordre delegue son temps de vol au moteur")
 EndFunc
