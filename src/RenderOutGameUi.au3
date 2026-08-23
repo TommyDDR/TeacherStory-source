@@ -668,6 +668,10 @@ Func RenderOutGameUi_DrawGameView()
     ; meme z-order que la popup d'achat.
     RaiseHand_DrawChoicePopup($g_tEngine[$ENGINE_LOGICAL_GFX])
 
+    ; Selecteur d'attaque du mode debug (US #1016) : meme repere et meme z-order
+    ; que la popup d'achat, sous l'overlay d'erreur.
+    DebugAttackPicker_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     ; Overlay de message d'erreur (issue #644) : par-dessus toute la zone de jeu
     ; et le HUD, sans subir le shake.
     ErrorOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])

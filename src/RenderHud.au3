@@ -61,6 +61,15 @@ Global Const $TARGETING_TITLE_CURSOR_OFFSET = 10
 ; Le texte borde ne depend que du skill : on le garde en cache (bitmap) et on se
 ; contente de le re-blitter chaque frame a la position du curseur.
 Func Render_DrawTargetingSkillTitleToGraphics($hGraphics)
+    ; Slot debug (US #1016) : l'attaque en attente n'est pas un skill, son titre
+    ; ne peut pas passer par le cache indexe par id de skill. Le bitmap de texte
+    ; borde est deja mis en cache par Render_GetOutlinedTextBitmap, un appel
+    ; direct par frame ne recalcule donc rien.
+    If DebugAttackPicker_IsAwaitingStudent() Then
+        Render_DrawDebugAttackTargetingTitle($hGraphics)
+        Return
+    EndIf
+
     Local $iSkillId = -1
     If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
         $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
@@ -76,23 +85,46 @@ Func Render_DrawTargetingSkillTitleToGraphics($hGraphics)
         Return
     EndIf
 
-    ; En vue de jeu, ENGINE_MOUSE_X/Y est deja local au bitmap "game view".
-    ; Hors vue de jeu, c'est une coordonnee client (UI plein ecran) : on la
-    ; ramene dans le repere du bitmap en retranchant l'origine de la vue.
-    Local $iX = $g_tEngine[$ENGINE_MOUSE_X]
-    Local $iY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iX = 0, $iY = 0
+    Render_GetTargetingTitleCursorPoint($iX, $iY)
+
+    ; -OUTLINE pour reproduire le placement de Render_DrawSmallOutlinedTextOnGraphics
+    ; (le bitmap inclut la bordure et se dessine decale de l'epaisseur de bordure).
+    Local $iDrawX = $iX - $TARGETING_TITLE_OUTLINE
+    Local $iDrawY = $iY - $TARGETING_TITLE_OUTLINE
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_hTargetingTitleCacheBitmap, _
+            0, 0, $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH, _
+            $iDrawX, $iDrawY, $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH)
+EndFunc
+
+; Point de dessin du titre de ciblage : la position du curseur, decalee de
+; $TARGETING_TITLE_CURSOR_OFFSET.
+; En vue de jeu, ENGINE_MOUSE_X/Y est deja local au bitmap "game view". Hors vue
+; de jeu, c'est une coordonnee client (UI plein ecran) : on la ramene dans le
+; repere du bitmap en retranchant l'origine de la vue.
+Func Render_GetTargetingTitleCursorPoint(ByRef $iX, ByRef $iY)
+    $iX = $g_tEngine[$ENGINE_MOUSE_X]
+    $iY = $g_tEngine[$ENGINE_MOUSE_Y]
     If Not $g_bMouseInGameView Then
         $iX -= $g_tEngine[$ENGINE_GAME_VIEW_X]
         $iY -= $g_tEngine[$ENGINE_GAME_VIEW_Y]
     EndIf
+    $iX += $TARGETING_TITLE_CURSOR_OFFSET
+    $iY += $TARGETING_TITLE_CURSOR_OFFSET
+EndFunc
 
-    ; -OUTLINE pour reproduire le placement de Render_DrawSmallOutlinedTextOnGraphics
-    ; (le bitmap inclut la bordure et se dessine decale de l'epaisseur de bordure).
-    Local $iDrawX = $iX + $TARGETING_TITLE_CURSOR_OFFSET - $TARGETING_TITLE_OUTLINE
-    Local $iDrawY = $iY + $TARGETING_TITLE_CURSOR_OFFSET - $TARGETING_TITLE_OUTLINE
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_hTargetingTitleCacheBitmap, _
-            0, 0, $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH, _
-            $iDrawX, $iDrawY, $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH)
+; Titre de l'attaque choisie dans le selecteur debug (US #1016), meme place et
+; meme allure que celui d'un skill en attente de cible.
+Func Render_DrawDebugAttackTargetingTitle($hGraphics)
+    Local $sTitle = DebugAttackPicker_GetPendingAttackName()
+    If $sTitle = "" Then
+        Return
+    EndIf
+
+    Local $iX = 0, $iY = 0
+    Render_GetTargetingTitleCursorPoint($iX, $iY)
+    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sTitle, $iX, $iY, $FONT_SMALL, _
+            $COLOR_TARGETING_TITLE, $COLOR_BLACK, 1.0, $TARGETING_TITLE_OUTLINE)
 EndFunc
 
 ; Construit (ou reutilise) le bitmap en cache du titre borde pour ce skill.
@@ -110,7 +142,7 @@ Func Render_EnsureTargetingTitleCache($hGraphics, $iSkillId)
     EndIf
 
     $g_hTargetingTitleCacheBitmap = Render_CreateSmallOutlinedTextBitmap($hGraphics, $sTitle, _
-            $FONT_SMALL, 0xFFFFE764, $COLOR_BLACK, $TARGETING_TITLE_OUTLINE, _
+            $FONT_SMALL, $COLOR_TARGETING_TITLE, $COLOR_BLACK, $TARGETING_TITLE_OUTLINE, _
             $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH)
     If $g_hTargetingTitleCacheBitmap = 0 Then
         Return False
@@ -1197,8 +1229,11 @@ Func Hud_GetSkillSlotCount()
             $iVisibleCount = 1
         EndIf
         If Skills_IsDebugRandomHandEnabled() Then
-            If $iVisibleCount > Skills_DebugGetRandomHandPageSize() Then
-                $iVisibleCount = Skills_DebugGetRandomHandPageSize()
+            ; +1 : le slot debug de declenchement d'attaque (US #1016) vient
+            ; APRES la page de skills, il ne doit pas tomber avec l'ecretage.
+            Local $iDebugMax = Skills_DebugGetRandomHandPageSize() + 1
+            If $iVisibleCount > $iDebugMax Then
+                $iVisibleCount = $iDebugMax
             EndIf
             Return $iVisibleCount
         EndIf
@@ -1319,6 +1354,10 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         Local $iHudSkillId = Skills_GetHudSlotSkillId($iIndex)
         If Scene_IsRestRoom() And Skills_IsAssistantSlotClickTargetRequired($iHudSkillId) Then
             ; Keep the skill selected, the assistant slot click will resolve it.
+        ElseIf Skills_IsDebugAttackSlotIndex($iIndex) And DebugAttackPicker_IsAwaitingStudent() Then
+            ; Slot debug (US #1016) : une attaque attend son lanceur, un re-clic
+            ; sur le slot annule -- on laisse la bascule ci-dessous s'en charger
+            ; plutot que de rouvrir le selecteur.
         ElseIf Not Skills_IsStudentClickTargetRequired($iHudSkillId) Then
             Return Skills_TryUseHudSlot($iIndex)
         EndIf
@@ -1380,6 +1419,9 @@ Func Hud_ClearSelection()
     $g_iHudSelectedIndex = -1
     $g_tScene[$SCENE_SELECTION_MODE] = 0
     Student_ClearActiveGlowSelection()
+    ; Slot debug (US #1016) : l'attaque choisie mais pas encore lancee part avec
+    ; la selection (re-clic sur le slot, fin de tour, slot devenu indisponible).
+    DebugAttackPicker_ClearPendingAttack()
 EndFunc
 
 Func Hud_AreInteractionsLocked()

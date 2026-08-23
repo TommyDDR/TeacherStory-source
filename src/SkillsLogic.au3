@@ -511,6 +511,14 @@ Func Skills_GetHudSlotSkillId($iSlotIndex)
 EndFunc
 
 Func Skills_GetHudSlotAsset($iSlotIndex)
+    If Skills_IsDebugAttackSlotIndex($iSlotIndex) Then
+        ; Icone absente : pas de slot fantome dans la rangee.
+        If $g_aAssets[$ASSET_SKILL_DEBUG] = 0 Then
+            Return -1
+        EndIf
+        Return $ASSET_SKILL_DEBUG
+    EndIf
+
     If Skills_IsLockedPurchaseSlotIndex($iSlotIndex) Then
         ; Pendant la cinematique d'entree (tirage differe), le slot verrou
         ; reste cache comme les skills normaux ; il apparait avec eux a la
@@ -793,6 +801,11 @@ Func Skills_GetHudCacheKey()
 EndFunc
 
 Func Skills_IsHudSlotUsable($iSlotIndex)
+    ; Slot debug (US #1016) : toujours disponible, jamais de cooldown ni de cout.
+    If Skills_IsDebugAttackSlotIndex($iSlotIndex) Then
+        Return True
+    EndIf
+
     If Skills_IsLockedPurchaseSlotIndex($iSlotIndex) Then
         Return True
     EndIf
@@ -807,6 +820,14 @@ EndFunc
 Func Skills_IsSelectedHudSkillAwaitingStudentTarget()
     If $g_iHudSelectedType <> $HUD_SLOT_SKILL Then
         Return False
+    EndIf
+
+    ; Slot debug (US #1016) : une fois l'attaque choisie dans le selecteur, le
+    ; slot attend l'eleve qui la lancera. Ce seul crochet suffit a mettre la
+    ; scene en mode selection d'eleve (Scene_IsStudentSelectionMode) et a
+    ; allumer le glow des eleves ciblables.
+    If Skills_IsDebugAttackSlotIndex($g_iHudSelectedIndex) Then
+        Return DebugAttackPicker_IsAwaitingStudent()
     EndIf
 
     Local $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
@@ -1130,6 +1151,11 @@ Func Skills_ValidateSwapStudentAvailable($iStudent)
 EndFunc
 
 Func Skills_TryUseHudSlot($iSlotIndex)
+    ; Slot debug (US #1016) : ouvre le selecteur d'attaque, ne consomme aucun tour.
+    If Skills_IsDebugAttackSlotIndex($iSlotIndex) Then
+        Return DebugAttackPicker_Open()
+    EndIf
+
     If Skills_IsLockedPurchaseSlotIndex($iSlotIndex) Then
         Return Skills_HandleLockedPurchaseSlot()
     EndIf
@@ -1266,11 +1292,20 @@ Func Skills_GetSchoolVisibleSkillCount()
     If Not Skills_IsDebugRandomHandEnabled() And Skills_HasLockedPurchaseSlot() Then
         $iCount += 1
     EndIf
+    ; Slot debug (US #1016) : un slot de plus, en fin de rangee.
+    If Skills_IsDebugRandomHandEnabled() Then
+        $iCount += 1
+    EndIf
     Return $iCount
 EndFunc
 
 Func Skills_GetSchoolVisibleSkillId($iSlotIndex)
     Skills_RefreshVisibilityCache()
+
+    ; Slot debug (US #1016) : aucun skill derriere cet index.
+    If Skills_IsDebugAttackSlotIndex($iSlotIndex) Then
+        Return -1
+    EndIf
 
     If Not Skills_IsDebugRandomHandEnabled() And Skills_HasLockedPurchaseSlot() Then
         If $iSlotIndex = 0 Then
@@ -1497,6 +1532,19 @@ EndFunc
 
 Func Skills_IsDebugRandomHandEnabled()
     Return (Scene_IsSchool() And $g_bSkillsDebugRandomHandEnabled)
+EndFunc
+
+; Slot debug de declenchement d'attaque (US #1016) : index virtuel ajoute en FIN
+; de rangee de competences quand le mode debug F1 est actif. Meme patron que le
+; slot verrou (Skills_IsLockedPurchaseSlotIndex) : aucun skill derriere, juste
+; quelques court-circuits sur l'asset, l'usabilite et le clic. Le cache debug ne
+; porte jamais le slot verrou, l'index est donc simplement le dernier.
+Func Skills_IsDebugAttackSlotIndex($iSlotIndex)
+    If Not Skills_IsDebugRandomHandEnabled() Then
+        Return False
+    EndIf
+    Skills_RefreshVisibilityCache()
+    Return (Int($iSlotIndex) = UBound($g_aSkillsCachedSchoolVisible))
 EndFunc
 
 Func Skills_DebugSetRandomHandEnabled($bEnabled)

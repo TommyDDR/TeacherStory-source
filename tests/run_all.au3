@@ -31,6 +31,7 @@
 #include "test_items_packs.au3"
 #include "test_progression_state.au3"
 #include "test_valeurs_hats.au3"
+#include "test_debug_attack_picker.au3"
 
 ; SQLite demarre une fois (les tests DB ouvrent une base temporaire partagee).
 _SQLite_Startup(_Test_SqliteDllPath(), False, 1)
@@ -60,6 +61,7 @@ Test_SeedDb()
 Test_ItemsPacks()
 Test_ProgressionState()
 Test_ValeursHats()
+Test_DebugAttackPicker()
 
 _Test_CloseSharedSeededDb()
 _SQLite_Shutdown()

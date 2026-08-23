@@ -1891,6 +1891,13 @@ Func Scene_HandleStudentItemClick($iStudent)
         Return False
     EndIf
 
+    ; Slot debug (US #1016) : l'eleve clique LANCE l'attaque choisie dans le
+    ; selecteur. A tester avant le ciblage de skill, dont le slot debug emprunte
+    ; le mode selection sans porter de skill.
+    If DebugAttackPicker_IsAwaitingStudent() Then
+        Return DebugAttackPicker_LaunchOnStudent($iStudent)
+    EndIf
+
     If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
         Return Skills_UseSelectedHudSkillOnStudent($iStudent)
     EndIf

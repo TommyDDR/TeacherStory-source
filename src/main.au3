@@ -101,6 +101,7 @@ Global Const $COLOR_ERROR_OVERLAY_PANEL = 0xB0000000 ; panneau de l'overlay d'er
 Global Const $COLOR_CONFISCATED_BADGE_BG = 0xFF263D89 ; badge « +N pt » de l'objet confisque (US #781)
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
+Global Const $COLOR_TARGETING_TITLE = 0xFFFFE764   ; titre qui suit le curseur pendant un ciblage
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
 Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
@@ -1499,6 +1500,7 @@ Global Enum _
     $ASSET_SKILL_31, _
     $ASSET_SKILL_ADD, _
     $ASSET_SKILL_LOCK, _
+    $ASSET_SKILL_DEBUG, _
     $ASSET_SKILL_CHOUCHOU_0, _
     $ASSET_SKILL_CHOUCHOU_1, _
     $ASSET_SKILL_CHOUCHOU_2, _
@@ -2558,6 +2560,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
 #include "NodeEditor.au3"
+#include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
 #include "CourseAssistant.au3"
@@ -3560,6 +3563,8 @@ Func Render_LoadAssets()
     Next
     $g_aAssets[$ASSET_SKILL_ADD] = Render_LoadImage("assets/images/skills/active/add.png")
     $g_aAssets[$ASSET_SKILL_LOCK] = Render_LoadImage("assets/images/skills/active/lock.png")
+    ; Slot debug de declenchement d'attaque (US #1016), visible en mode debug F1.
+    $g_aAssets[$ASSET_SKILL_DEBUG] = Render_LoadImage("assets/images/skills/active/debug.png")
     For $i = 0 To 21
         $g_aAssets[$ASSET_SKILL_CHOUCHOU_0 + $i] = Render_LoadImage("assets/images/skills/chouchou/" & $i & ".png")
     Next
@@ -5055,6 +5060,14 @@ Func Input_Handle()
         NodeEditor_HandleMouse()
         Return
     EndIf
+    ; Selecteur d'attaque du mode debug (US #1016) : modal cote clavier. Tant
+    ; qu'il est ouvert, les lettres vont a son filtre et AUCUN raccourci de
+    ; scene ne repond. La souris reste traitee : son clic est garde plus bas
+    ; dans la chaine modale d'Input_HandleMouse.
+    If DebugAttackPicker_HandleKeyboard() Then
+        Input_HandleMouse()
+        Return
+    EndIf
     Input_HandleKeyboard()
     Input_HandleMouse()
 EndFunc
@@ -5470,6 +5483,23 @@ Func Input_HandleMouse()
         If PetUnlockOverlay_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then PetUnlockOverlay_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Selecteur d'attaque du mode debug (US #1016) : modal. Le survol met en
+        ; avant la ligne visee, un clic gauche sur une ligne choisit l'attaque, un
+        ; clic droit ou hors panneau annule. Le clic est consomme dans tous les cas.
+        If DebugAttackPicker_IsOpen() Then
+            Input_ResetSceneHover()
+            DebugAttackPicker_UpdateHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            If $bLeftPressed Then
+                DebugAttackPicker_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+            ElseIf $bRightPressed Then
+                Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
+                DebugAttackPicker_Close()
+                Hud_ClearSelection()
+            EndIf
             $bEnterDown = $bEnterNow
             Return
         EndIf
@@ -6810,6 +6840,9 @@ EndFunc
 Func Game_WMMouseWheel($hWnd, $iMsg, $wParam, $lParam)
     Local $iWheelDelta = BitShift(BitAND($wParam, 0xFFFF0000), 16)
     If $iWheelDelta > 32767 Then $iWheelDelta -= 65536
+    If DebugAttackPicker_HandleScroll($iWheelDelta) Then
+        Return 0
+    EndIf
     If ChezSoi_HandleScroll($iWheelDelta) Then
         Return 0
     EndIf

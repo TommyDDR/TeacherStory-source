@@ -12,6 +12,11 @@
 Global Const $EDITOR_BG_COLOR        = 0xC0101010
 Global Const $EDITOR_TEXT_COLOR      = $COLOR_WHITE
 Global Const $EDITOR_TEXT_DIM_COLOR  = 0xFFAAAAAA
+; Bleu clair de mise en avant d'une ligne de liste (selecteur d'attaque debug).
+Global Const $EDITOR_TEXT_ACCENT_COLOR = 0xFF7FC8FF
+; Fond de la ligne selectionnee au clavier dans une liste, distinct du fond de
+; survol ($EDITOR_HIGHLIGHT_COLOR) pour que les deux se lisent ensemble.
+Global Const $EDITOR_LIST_SELECTED_COLOR = 0x80258695
 Global Const $EDITOR_HIGHLIGHT_COLOR = 0x80FFD700
 Global Const $EDITOR_BADGE_COLOR     = 0xFFFFD700
 Global Const $EDITOR_POINT_COLOR     = 0xFFFFD700
