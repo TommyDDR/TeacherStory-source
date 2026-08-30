@@ -53,6 +53,14 @@
 ;     le noir des effets est un gris de la palette, la composition du moteur etant
 ;     additive.
 ;
+; Depuis l'US #1019 il verrouille LE CRI D'ATTAQUE, qui n'est plus un pas de
+; partition mais le defaut de StudentAttackAnim_Start : ecrit ligne a ligne, il
+; manquait a 23 des 26 mises en scene. Le test tient les deux bouts -- le cri part
+; bien de _Start pour toute attaque non exemptee, et AUCUNE partition ne le rejoue
+; (ce serait deux fois le meme son dans la meme frame). Les exemptions se declarent
+; au registre et restent bornees aux deux attaques qui sonnent des la premiere
+; frame : le rire de « Rire sardonique » et la sonnerie de « Sonnerie de la mort ».
+;
 ; Depuis l'US #1007 il surveille aussi les VERBES de tete. Ils posent chacun
 ; quelque chose qui survit au pas (un decalage, un bond, une teinte) : un verbe
 ; sans Case ne ferait rien du tout, et un verbe sans rangement dans
@@ -183,8 +191,59 @@ Func Test_StudentAttackRegistry()
             "la partition generique applique les effets de l'attaque")
     _ok(StringInStr($sGeneric, "$SATK_GLOW") > 0, _
             "la partition generique pose le contour clignotant")
-    _ok(StringInStr($sGeneric, "$SATK_SFX") > 0, _
-            "la partition generique joue le cri d'attaque")
+    ; --- 2 bis. Le cri d'attaque est un defaut, pas un pas de partition -------
+    ; La regression que ce bloc surveille est celle qui a motive l'US #1019 : le
+    ; cri etait ecrit ligne a ligne dans les partitions, et 23 des 26 mises en
+    ; scene l'avaient oublie. Il part maintenant de StudentAttackAnim_Start, et
+    ; une partition ne peut plus demarrer en silence par omission.
+    Local $sStart = _Test_SatkGetFuncBody("StudentAttackAnim_Start")
+    _ok($sStart <> "", "StudentAttackAnim_Start() est lisible")
+    _ok(StringInStr($sStart, "Sound_PlaySfx($SATK_ATTACK_SFX)") > 0, _
+            "StudentAttackAnim_Start joue le cri d'attaque commun")
+    _ok(StringInStr($sStart, "StudentAttackAnim_HasOwnStartSfx($iAttackId)") > 0, _
+            "le cri est garde par l'exemption du registre")
+
+    ; Le cri est joue APRES la garde d'eleve invalide : ce chemin resout les
+    ; effets sans rien mettre en scene, il ne doit pas crier.
+    Local $iGuard = StringInStr($sStart, "StudentAttacks_ResolveEffects", 1)
+    Local $iCry = StringInStr($sStart, "Sound_PlaySfx($SATK_ATTACK_SFX)", 1)
+    _ok($iGuard > 0 And $iCry > $iGuard, _
+            "le cri ne part pas sur le chemin de l'eleve invalide")
+
+    ; Aucune partition ne rejoue le cri : ce serait deux fois le meme son dans la
+    ; meme frame. La constante ne vit plus que dans sa declaration et dans _Start.
+    Local $sDoubled = ""
+    For $i = 0 To ($iRegistered * 2) - 1 Step 2
+        Local $sCryBody = _Test_SatkGetFuncBody($aCalls[$i + 1])
+        If StringInStr($sCryBody, "$SATK_ATTACK_SFX") > 0 Then $sDoubled &= " " & $aCalls[$i + 1]
+    Next
+    If StringInStr($sGeneric, "$SATK_ATTACK_SFX") > 0 Then $sDoubled &= " StudentAttackAnim_BuildGeneric"
+    _eq($sDoubled, "", "aucune partition ne rejoue le cri d'attaque (doublons :" & $sDoubled & ")")
+
+    ; Les deux seules exemptees, et leur son propre. Le troisieme argument est ce
+    ; qui prive du cri : la liste des lignes qui le passent doit rester ces deux-la.
+    Local $aExempt = StringRegExp($sBody, _
+            'StudentAttackAnim_Register\(\s*([0-9]+)\s*,\s*"[A-Za-z0-9_]+"\s*,\s*True\s*\)', 3)
+    Local $sExempt = ""
+    If IsArray($aExempt) Then
+        For $i = 0 To UBound($aExempt) - 1
+            $sExempt &= ($sExempt = "" ? "" : ",") & $aExempt[$i]
+        Next
+    EndIf
+    _eq($sExempt, "71,75", _
+            "seules Rire sardonique (71) et Sonnerie de la mort (75) sont exemptees du cri")
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_BuildSnigger"), "$SATK_SFX_LAUGH") > 0, _
+            "Rire sardonique porte bien son propre son")
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_BuildPhoneRing"), "$SATK_SFX_RINGTONE") > 0, _
+            "Sonnerie de la mort porte bien son propre son")
+
+    ; « Raclement de chaise » commence par un $SATK_SFX et n'est PAS exemptee :
+    ; c'est le cas qui interdit de deduire l'exemption du premier pas.
+    _ok(StringRegExp($sBody, 'StudentAttackAnim_Register\(67,\s*"[A-Za-z0-9_]+"\)'), _
+            "Raclement de chaise garde le cri malgre son propre son")
+
+    _ok(StringInStr($sSources, "$SATK_ATTACK_SFX = ""assets/sounds/sfx/25__SFX_studentAttack.wav""") > 0, _
+            "le cri d'attaque pointe 25__SFX_studentAttack.wav")
 
     ; --- 3. Les effets ne sont plus appliques au declenchement -----------------
     ; La regression que ce test surveille : quelqu'un remet un appel direct aux

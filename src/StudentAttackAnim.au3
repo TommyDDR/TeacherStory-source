@@ -40,7 +40,10 @@ Global Const $SATK_GENERIC_HOLD_MS = 2500
 Global Const $SATK_GLOW_BLINK_MS = 100
 Global Const $SATK_GENERIC_GLOW_BLINKS = 3
 
-; Cri d'attaque commun a toutes les attaques d'eleve.
+; Cri d'attaque commun a toutes les attaques d'eleve. IL N'EST PAS UN PAS DE
+; PARTITION : StudentAttackAnim_Start le joue pour toute attaque mise en scene,
+; sauf celles qui declarent $SATKREG_OWN_START_SFX au registre. Ecrit ligne a
+; ligne il s'oubliait, et 23 des 26 mises en scene demarraient en silence.
 Global Const $SATK_ATTACK_SFX = "assets/sounds/sfx/25__SFX_studentAttack.wav"
 
 ;--- Reglages des mises en scene de voix et de mimique (US #1008) ------------
@@ -48,9 +51,10 @@ Global Const $SATK_ATTACK_SFX = "assets/sounds/sfx/25__SFX_studentAttack.wav"
 ; Cadence de l'alternance de bouche des attaques "parlees".
 Global Const $SATK_MOUTH_SWAP_MS = 150
 
-; Sons propres a quatre attaques ; les autres restent muettes ou gardent
-; $SATK_ATTACK_SFX. Meme convention que $MOVE_TABLE_DRAG_SFX : une Global Const
-; locale au module, portant le chemin littéral.
+; Sons propres a quatre attaques, EN PLUS du cri commun -- sauf pour les deux qui
+; l'ecartent (le rire et la sonnerie, exemptees au registre). Meme convention que
+; $MOVE_TABLE_DRAG_SFX : une Global Const locale au module, portant le chemin
+; littéral.
 Global Const $SATK_SFX_LAUGH = "assets/sounds/sfx/49__SFX_laugh01.wav"
 ; 10,1 s pour une mise en scene de 4,5 s, et 1,7 Mo de PCM charges en RAM au
 ; premier jeu, jamais liberes. D'ou le pas $SATK_SFX_STOP de la partition : sans
@@ -405,8 +409,9 @@ Global $g_iStudentAttackTintTotalMs = 0
 ; rendre a la fin. -1 = aucune reaction en cours, rien a rendre.
 Global $g_iStudentAttackReactPrevAnim = -1
 
-; Registre : id d'attaque -> nom de la fonction qui construit sa partition.
-Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_COLS
+; Registre : id d'attaque -> nom de la fonction qui construit sa partition, et
+; exemption du cri d'attaque (cf. $SATK_ATTACK_SFX).
+Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_OWN_START_SFX, $SATKREG_COLS
 Global $g_aStudentAttackAnimRegistry[0][$SATKREG_COLS]
 Global $g_bStudentAttackAnimRegistered = False
 
@@ -420,11 +425,16 @@ Func StudentAttackAnim_EnsureRegistered()
     StudentAttackAnim_RegisterAll()
 EndFunc
 
-Func StudentAttackAnim_Register($iAttackId, $sBuilder)
+; $bOwnStartSfx = cette attaque sonne DEJA sur son premier pas, le cri commun ne
+; doit donc pas partir par-dessus. L'exemption est DECLAREE et non deduite du
+; premier pas de la partition : « Raclement de chaise » commence par un $SATK_SFX
+; (le raclement) et garde pourtant le cri.
+Func StudentAttackAnim_Register($iAttackId, $sBuilder, $bOwnStartSfx = False)
     Local $iRow = UBound($g_aStudentAttackAnimRegistry)
     ReDim $g_aStudentAttackAnimRegistry[$iRow + 1][$SATKREG_COLS]
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_ID] = Int($iAttackId)
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_BUILDER] = $sBuilder
+    $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_START_SFX] = $bOwnStartSfx
 EndFunc
 
 ; LES MISES EN SCENE DEDIEES SE DECLARENT ICI, une ligne chacune. Les ids sont
@@ -450,8 +460,10 @@ Func StudentAttackAnim_RegisterAll()
     StudentAttackAnim_Register(44, "StudentAttackAnim_BuildLost")           ; Largue
     StudentAttackAnim_Register(67, "StudentAttackAnim_BuildChairScrape")    ; Raclement de chaise
     StudentAttackAnim_Register(70, "StudentAttackAnim_BuildStare")          ; Regard obsedant
-    StudentAttackAnim_Register(71, "StudentAttackAnim_BuildSnigger")        ; Rire sardonique
-    StudentAttackAnim_Register(75, "StudentAttackAnim_BuildPhoneRing")      ; Sonnerie de la mort
+    ; LES DEUX SEULES EXEMPTEES DU CRI D'ATTAQUE : elles sonnent deja sur leur
+    ; premier pas, le rire pour l'une, la sonnerie pour l'autre.
+    StudentAttackAnim_Register(71, "StudentAttackAnim_BuildSnigger", True)  ; Rire sardonique
+    StudentAttackAnim_Register(75, "StudentAttackAnim_BuildPhoneRing", True) ; Sonnerie de la mort
 
     ; --- Projectiles (US #1009) --------------------------------------------
     StudentAttackAnim_Register(3, "StudentAttackAnim_BuildPaperPlane")      ; Avion en papier
@@ -470,15 +482,28 @@ Func StudentAttackAnim_RegisterAll()
     StudentAttackAnim_Register(52, "StudentAttackAnim_BuildBadSmell")       ; Odeur deplaisante
 EndFunc
 
-; Nom de la fonction qui construit la partition de cette attaque, "" si aucune.
-Func StudentAttackAnim_FindBuilder($iAttackId)
+; Ligne du registre de cette attaque, -1 si elle n'en a pas.
+Func StudentAttackAnim_FindRegistryIndex($iAttackId)
     StudentAttackAnim_EnsureRegistered()
     For $i = 0 To UBound($g_aStudentAttackAnimRegistry) - 1
-        If Int($g_aStudentAttackAnimRegistry[$i][$SATKREG_ID]) = Int($iAttackId) Then
-            Return $g_aStudentAttackAnimRegistry[$i][$SATKREG_BUILDER]
-        EndIf
+        If Int($g_aStudentAttackAnimRegistry[$i][$SATKREG_ID]) = Int($iAttackId) Then Return $i
     Next
-    Return ""
+    Return -1
+EndFunc
+
+; Nom de la fonction qui construit la partition de cette attaque, "" si aucune.
+Func StudentAttackAnim_FindBuilder($iAttackId)
+    Local $iRow = StudentAttackAnim_FindRegistryIndex($iAttackId)
+    If $iRow < 0 Then Return ""
+    Return $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_BUILDER]
+EndFunc
+
+; Cette attaque porte-t-elle son propre son des la premiere frame ? Seules celles
+; qui le declarent au registre sont privees du cri commun.
+Func StudentAttackAnim_HasOwnStartSfx($iAttackId)
+    Local $iRow = StudentAttackAnim_FindRegistryIndex($iAttackId)
+    If $iRow < 0 Then Return False
+    Return ($g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_START_SFX] = True)
 EndFunc
 
 ;--- Partition generique ----------------------------------------------------
@@ -487,12 +512,12 @@ EndFunc
 ; tombent au bout de $SATK_GENERIC_HOLD_MS, bien au-dela du delai minimal entre
 ; un effet et la perte qu'il annonce ($ATTACK_FX_TO_LOSS_MS).
 ;
-; Le glow et le cri sont ASYNCHRONES : ils partent et la partition enchaine, si
-; bien que les trois pulsations se jouent pendant l'attente. Seule celle-ci est
-; synchrone.
+; Le cri ne figure pas ici : StudentAttackAnim_Start le joue avant d'armer la
+; partition, pour celle-ci comme pour toutes les autres. Le glow, lui, est
+; ASYNCHRONE : il part et la partition enchaine, si bien que les trois pulsations
+; se jouent pendant l'attente. Seule celle-ci est synchrone.
 Func StudentAttackAnim_BuildGeneric($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[5][$SAT_COLS] = [ _
-            [$SATK_SFX, $SATK_ATTACK_SFX, 0, 0, 0, 0, 0], _
+    Local $aSteps[4][$SAT_COLS] = [ _
             [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
@@ -623,7 +648,8 @@ Func StudentAttackAnim_BuildInsult($iStudent = -1, $iAttackIndex = -1)
     Return $aSteps
 EndFunc
 
-; Rire sardonique (71). Le seul son est le rire, AU LIEU du cri d'attaque.
+; Rire sardonique (71). Le seul son est le rire, AU LIEU du cri d'attaque : c'est
+; l'une des deux partitions exemptees au registre ($SATKREG_OWN_START_SFX).
 ; Trois bonds puis six "Hin", tous deux synchrones : la partition tient 3100 ms.
 Func StudentAttackAnim_BuildSnigger($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[5][$SAT_COLS] = [ _
@@ -693,27 +719,27 @@ Func StudentAttackAnim_BuildStare($iStudent = -1, $iAttackIndex = -1)
     Return $aSteps
 EndFunc
 
-; Largue (44). Le cri seul : ni pose, ni contour. L'attaque se retourne contre
-; l'eleve (etat 18) et sa specification la veut nue.
+; Largue (44). Le cri seul -- celui de StudentAttackAnim_Start : ni pose, ni
+; contour. L'attaque se retourne contre l'eleve (etat 18) et sa specification la
+; veut nue, si bien qu'il ne reste ici que le temps et la resolution.
 ;
-; L'ATTENTE EST OBLIGATOIRE. Sans elle le cri et $SATK_RESOLVE tombent dans la
-; MEME frame -- la timeline enchaine tous les pas instantanes d'un bloc -- et
-; l'etat retombe a l'instant du declenchement.
+; L'ATTENTE EST OBLIGATOIRE, et elle l'est d'autant plus depuis que le cri a quitte
+; la partition : sans elle $SATK_RESOLVE tombe dans la frame d'armement et l'etat
+; retombe a l'instant du declenchement.
 Func StudentAttackAnim_BuildLost($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[3][$SAT_COLS] = [ _
-            [$SATK_SFX, $SATK_ATTACK_SFX, 0, 0, 0, 0, 0], _
+    Local $aSteps[2][$SAT_COLS] = [ _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
 EndFunc
 
-; Raclement de chaise (67). Le gabarit generique PLUS le raclement : les deux sons
-; partent dans la meme frame. Si le melange s'avere brouillon en jeu, la correction
-; tient en une ligne -- retirer le pas $SATK_ATTACK_SFX et passer le tableau a [5].
+; Raclement de chaise (67). Le gabarit generique PLUS le raclement, qui part dans
+; la meme frame que le cri commun. ELLE N'EST PAS EXEMPTEE DU CRI bien qu'elle
+; commence par un $SATK_SFX : c'est pour ce cas que l'exemption se declare au
+; registre plutot que de se deduire du premier pas.
 Func StudentAttackAnim_BuildChairScrape($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[6][$SAT_COLS] = [ _
-            [$SATK_SFX, $SATK_ATTACK_SFX, 0, 0, 0, 0, 0], _
+    Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_SFX, $SATK_SFX_CHAIR_DRAG, 0, 0, 0, 0, 0], _
             [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
@@ -1035,6 +1061,11 @@ Func StudentAttackAnim_Start($iStudent, $iAttackIndex, $sLogicKey)
     If $iAttackIndex >= 0 And $iAttackIndex < UBound($g_aStudentAttacks) Then
         $iAttackId = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ID])
     EndIf
+
+    ; LE CRI COMMUN PART D'ICI, et non d'un pas de partition : c'est une regle par
+    ; defaut, une exception ne se declare qu'au registre. Ecrit ligne a ligne, il
+    ; s'oubliait -- 23 des 26 mises en scene demarraient en silence.
+    If Not StudentAttackAnim_HasOwnStartSfx($iAttackId) Then Sound_PlaySfx($SATK_ATTACK_SFX)
 
     Local $sBuilder = StudentAttackAnim_FindBuilder($iAttackId)
     If $sBuilder = "" Then $sBuilder = "StudentAttackAnim_BuildGeneric"
