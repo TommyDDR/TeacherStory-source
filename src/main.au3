@@ -2820,8 +2820,11 @@ Func Game_FinalizeLoadedState()
             CourseAssistant_ActivateSelectedAssistant()
         EndIf
         ; Demarrage direct en classe (save chargee) : Scene_SetActiveScene n'est
-        ; pas appele, on arme donc ici le passage de bus du cours (issue #309).
+        ; pas appele, on arme donc ici le passage de bus du cours (issue #309)
+        ; et les cadences des acteurs de rue (issue #1021).
         Bus_ResetForCourse()
+        StreetActor_ResetAll()
+        JamesScooter_Reset()
     EndIf
     Skills_EnsureTeacherState()
     ; Salle active definitive : l'objet au sol est repositionne dessus, ou

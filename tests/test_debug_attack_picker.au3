@@ -329,30 +329,47 @@ EndFunc
 
 ; Repetition d'une fleche maintenue : rien avant le delai initial, puis un cran
 ; par intervalle, frames longues comprises.
+;
+; Les durees sont derivees des DEUX CONSTANTES, jamais ecrites en dur : c'est un
+; test d'algorithme, pas de reglage. La cadence est faite pour etre retouchee au
+; ressenti (elle l'a ete par l'issue #1018, 1000/100 -> 500/50) et un chiffre en
+; dur ici transforme chaque retouche en faux echec.
 Func _Test_DebugAttackPickerRepeat()
+    Local $iDelay = $DBG_ATK_REPEAT_DELAY_MS
+    Local $iInterval = $DBG_ATK_REPEAT_INTERVAL_MS
+
+    ; Le decoupage ci-dessous n'a de sens qu'avec des durees d'au moins 2 ms, et
+    ; un delai initial au moins aussi long que l'intervalle (sinon la premiere
+    ; repetition serait plus lente que les suivantes, pas plus rapide).
+    _ok($iInterval >= 2, "intervalle de repetition exploitable (obtenu " & $iInterval & " ms)")
+    _ok($iDelay >= $iInterval, "delai initial au moins aussi long que l'intervalle")
+
+    Local $iHalf = Int($iInterval / 2)
+
     Local $fAccum = 0
     Local $bRepeating = False
 
     ; Sous le delai initial : aucune repetition, l'horloge s'accumule.
-    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, 500), 0, "maintien 500 ms : pas encore de repetition")
-    _eq($bRepeating, False, "maintien 500 ms : pas encore en repetition")
-    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, 499), 0, "maintien 999 ms : toujours rien")
+    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, $iDelay - 1), 0, "sous le delai initial : pas encore de repetition")
+    _eq($bRepeating, False, "sous le delai initial : pas encore en repetition")
+    _eq($fAccum, $iDelay - 1, "sous le delai initial : l'horloge s'accumule")
 
     ; Delai initial franchi : une repetition, puis le rythme passe a l'intervalle.
     _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, 1), 1, "delai initial atteint : une repetition")
     _eq($bRepeating, True, "delai initial atteint : passe en repetition")
     _eq($fAccum, 0, "delai initial atteint : reliquat nul")
 
-    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, 99), 0, "99 ms apres : rien")
-    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, 1), 1, "100 ms apres : une repetition")
+    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, $iInterval - 1), 0, "sous l'intervalle : rien")
+    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, 1), 1, "intervalle atteint : une repetition")
 
     ; Frame longue : autant de crans que d'intervalles ecoules, reliquat garde.
-    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, 350), 3, "frame de 350 ms : trois repetitions")
-    _eq($fAccum, 50, "frame longue : reliquat garde pour la suite")
+    _eq(DebugAttackPicker_ResolveRepeatCount($fAccum, $bRepeating, (3 * $iInterval) + $iHalf), 3, "frame de trois intervalles : trois repetitions")
+    _eq($fAccum, $iHalf, "frame longue : reliquat garde pour la suite")
 
     ; Depuis zero, une frame plus longue que le delai initial rend le premier
     ; cran ET les intervalles deja ecoules derriere.
     Local $fFresh = 0
     Local $bFreshRepeating = False
-    _eq(DebugAttackPicker_ResolveRepeatCount($fFresh, $bFreshRepeating, 1250), 3, "frame de 1250 ms : delai initial puis deux intervalles")
+    _eq(DebugAttackPicker_ResolveRepeatCount($fFresh, $bFreshRepeating, $iDelay + (2 * $iInterval) + $iHalf), 3, "frame longue depuis zero : delai initial puis deux intervalles")
+    _eq($fFresh, $iHalf, "frame longue depuis zero : reliquat garde")
 EndFunc

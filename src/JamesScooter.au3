@@ -152,14 +152,10 @@ EndFunc
 ; Update (appele chaque frame en scene ecole, cf. Game_Update)
 ; ============================================================================
 
+; Appelee uniquement en scene ecole (cf. le bloc Scene_IsSchool de Game_Update) :
+; la remise au repos apres un depart de la classe en plein passage se fait a
+; l'entree en cours suivante (School_BeginCourseArrival, issue #1021).
 Func JamesScooter_Update()
-    If Not Scene_IsSchool() Then
-        If $g_iJamesScooterState <> $JAMES_SCOOTER_STATE_HIDDEN Or $g_bJamesScooterHideTeacher Then
-            JamesScooter_Reset()
-        EndIf
-        Return
-    EndIf
-
     If $g_iJamesScooterState = $JAMES_SCOOTER_STATE_RIDING Then
         JamesScooter_AdvanceRide()
     EndIf

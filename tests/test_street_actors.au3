@@ -152,6 +152,38 @@ Func Test_StreetActors()
     ; des cinq acteurs : le motif attrape les deux, d'ou 10 occurrences.
     _eq(UBound($aEnsureCalls), 10, "les 5 configurations d'acteurs sont definies et appelees")
     _eq(_Test_StreetMissingFuncs($aEnsureCalls, $mFuncs), "", "toutes les configurations appelees existent")
+
+    ; 4. Rearmement des cadences a l'entree en cours (issue #1021). Les X_Update
+    ; des acteurs de rue ne tournent que dans la scene ecole, alors que leurs
+    ; timers de spawn sont des horloges murales : sans ce rearmement, une cadence
+    ; armee avant un passage en salle des profs / a la maison est echue pour les
+    ; cinq acteurs a la fois au retour, qui surgissent dans la meme frame.
+    _ok(MapExists($mFuncs, "streetactor_resetall"), "StreetActor_ResetAll est definie")
+
+    Local $aArrival = StringRegExp($sSource, "(?is)Func\s+School_BeginCourseArrival\s*\(.*?EndFunc", 3)
+    If @error Then
+        Local $aNoneA[0]
+        $aArrival = $aNoneA
+    EndIf
+    _eq(UBound($aArrival), 1, "School_BeginCourseArrival est definie une fois")
+    If UBound($aArrival) = 1 Then
+        _ok(StringInStr($aArrival[0], "StreetActor_ResetAll(") > 0, "l'entree en cours rearme les cadences des acteurs de rue")
+        _ok(StringInStr($aArrival[0], "JamesScooter_Reset(") > 0, "l'entree en cours remet le scooter de James au repos")
+        _ok(StringInStr($aArrival[0], "Bus_ResetForCourse(") > 0, "l'entree en cours arme toujours le passage de bus")
+    EndIf
+
+    ; La remise au repos hors ecole n'a plus sa place dans les automates : ils ne
+    ; sont appeles que depuis le bloc Scene_IsSchool de Game_Update, la branche y
+    ; etait donc morte et donnait l'illusion que le cas etait couvert.
+    Local $aLifecycle = StringRegExp($sSource, "(?is)Func\s+StreetActor_UpdateLifecycle\s*\(.*?EndFunc", 3)
+    If @error Then
+        Local $aNoneU[0]
+        $aLifecycle = $aNoneU
+    EndIf
+    _eq(UBound($aLifecycle), 1, "StreetActor_UpdateLifecycle est definie une fois")
+    If UBound($aLifecycle) = 1 Then
+        _eq(StringInStr($aLifecycle[0], "Scene_IsSchool"), 0, "l'automate d'acteur de rue ne teste plus la scene lui-meme")
+    EndIf
 EndFunc
 
 ; Echelle unique des vitesses (issue #992) : les acteurs qui glissent le long de

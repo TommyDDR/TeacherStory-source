@@ -57,8 +57,8 @@ Global Const $DBG_ATK_SCROLL_STEP = 3   ; lignes par cran de molette
 
 ; Repetition d'une fleche maintenue : delai avant la premiere repetition, puis
 ; intervalle entre deux.
-Global Const $DBG_ATK_REPEAT_DELAY_MS = 500
-Global Const $DBG_ATK_REPEAT_INTERVAL_MS = 50
+Global Const $DBG_ATK_REPEAT_DELAY_MS = 1000
+Global Const $DBG_ATK_REPEAT_INTERVAL_MS = 100
 
 ; Colonnes d'une ligne de la liste construite par DebugAttackPicker_BuildRows.
 Global Enum $DBG_ATK_ROW_INDEX = 0, $DBG_ATK_ROW_NAME, $DBG_ATK_ROW_HAS_ANIM, $DBG_ATK_ROW_COLS

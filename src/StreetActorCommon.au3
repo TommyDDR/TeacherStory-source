@@ -295,18 +295,27 @@ Func StreetActor_Advance($iActor)
     EndIf
 EndFunc
 
-; Appelee chaque frame par le X_Update de chaque module (cf. Game_Update).
+; Remet les cinq acteurs au repos et (re)arme leurs cadences. Appelee a chaque
+; entree en classe (School_BeginCourseArrival, et chargement d'une save deja en
+; classe), comme Bus_ResetForCourse pour le bus (issue #1021).
+;
+; Indispensable : les X_Update ne tournent QUE dans la scene ecole (cf. le bloc
+; Scene_IsSchool de Game_Update), alors que les timers de spawn sont des
+; horloges murales (TimerInit). Sans ce rearmement, une cadence armee au dernier
+; despawn continue de courir pendant tout le off-class et se retrouve echue pour
+; les cinq acteurs a la fois : ils spawnaient tous a la premiere frame en classe.
+Func StreetActor_ResetAll()
+    StreetActor_EnsureConfigured()
+    For $iActor = 0 To $STREET_ACTOR_COUNT - 1
+        StreetActor_Reset($iActor)
+    Next
+EndFunc
+
+; Appelee chaque frame par le X_Update de chaque module (cf. Game_Update), donc
+; uniquement en scene ecole : la remise au repos hors ecole n'a pas sa place ici,
+; elle se fait a l'entree en classe (StreetActor_ResetAll).
 Func StreetActor_UpdateLifecycle($iActor, $sOnSpawn = "", $sOnActive = "")
     StreetActor_EnsureConfigured()
-
-    If Not Scene_IsSchool() Then
-        ; Hors ecole : on remet l'evenement au repos (rien de persiste) et on
-        ; rearme la cadence pour le prochain passage en classe.
-        If $g_aStreetActors[$iActor][$SA_STATE] <> $STREET_ACTOR_STATE_HIDDEN Or $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = 0 Then
-            StreetActor_Reset($iActor)
-        EndIf
-        Return
-    EndIf
 
     Switch $g_aStreetActors[$iActor][$SA_STATE]
         Case $STREET_ACTOR_STATE_HIDDEN

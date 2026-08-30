@@ -1501,6 +1501,14 @@ Func School_BeginCourseArrival()
     ; ici (avant la 1re frame en scene) pour eviter tout blip de la musique ecole.
     Sound_HoldSceneMusic()
     Bus_ResetForCourse()
+    ; Cadences des acteurs de rue (passant, skateboarder, voleur, vieux, motard)
+    ; et scooter de James remis a zero pour le cours qui demarre (issue #1021) :
+    ; leurs automates ne tournent qu'en scene ecole, sans ce rearmement les
+    ; timers armes avant le off-class sont tous echus a l'arrivee et les cinq
+    ; acteurs surgissent dans la meme frame. Avant la cinematique d'arrivee, qui
+    ; relance le scooter (JamesScooter_ArrivalBegin) dans la variante concernee.
+    StreetActor_ResetAll()
+    JamesScooter_Reset()
     ; Coupe toute roulette encore en cours (et son SFX) avant l'entree : sinon
     ; une roulette residuelle finirait son animation/ses sons pendant la
     ; cinematique. La seule roulette doit etre celle du tirage de fin (#417).
