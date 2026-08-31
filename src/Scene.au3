@@ -1829,6 +1829,10 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
         Sound_PlaySfx(Random(0, 1, 1) = 0 ? $TEACHER_HIT_SFX_1 : $TEACHER_HIT_SFX_2)
         ; Sursaut du sprite sur le coup (issue #898), meme declencheur que le SFX.
         Teacher_TriggerHitNudge()
+        ; Particules et contour rose (US #1023), meme declencheur encore : des
+        ; degats d'eleve REELLEMENT appliques. Le module se tait de lui-meme quand
+        ; la mise en scene en cours declare gerer l'impact elle-meme.
+        TeacherHitFx_Trigger()
     EndIf
 
     ; Self-control bas (issue #820) : a chaque franchissement du seuil vers le

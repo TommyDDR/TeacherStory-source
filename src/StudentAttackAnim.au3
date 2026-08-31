@@ -411,7 +411,7 @@ Global $g_iStudentAttackReactPrevAnim = -1
 
 ; Registre : id d'attaque -> nom de la fonction qui construit sa partition, et
 ; exemption du cri d'attaque (cf. $SATK_ATTACK_SFX).
-Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_OWN_START_SFX, $SATKREG_COLS
+Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_OWN_START_SFX, $SATKREG_OWN_HIT_FX, $SATKREG_COLS
 Global $g_aStudentAttackAnimRegistry[0][$SATKREG_COLS]
 Global $g_bStudentAttackAnimRegistered = False
 
@@ -429,12 +429,18 @@ EndFunc
 ; doit donc pas partir par-dessus. L'exemption est DECLAREE et non deduite du
 ; premier pas de la partition : « Raclement de chaise » commence par un $SATK_SFX
 ; (le raclement) et garde pourtant le cri.
-Func StudentAttackAnim_Register($iAttackId, $sBuilder, $bOwnStartSfx = False)
+;
+; $bOwnHitFx = cette attaque met l'impact sur James en scene ELLE-MEME ; la
+; reaction commune aux degats (US #1023 : particules roses et contour en fondu)
+; ne doit donc pas s'y ajouter. Meme nature d'exemption, meme endroit ou la lire :
+; le registre, pas la partition.
+Func StudentAttackAnim_Register($iAttackId, $sBuilder, $bOwnStartSfx = False, $bOwnHitFx = False)
     Local $iRow = UBound($g_aStudentAttackAnimRegistry)
     ReDim $g_aStudentAttackAnimRegistry[$iRow + 1][$SATKREG_COLS]
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_ID] = Int($iAttackId)
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_BUILDER] = $sBuilder
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_START_SFX] = $bOwnStartSfx
+    $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_HIT_FX] = $bOwnHitFx
 EndFunc
 
 ; LES MISES EN SCENE DEDIEES SE DECLARENT ICI, une ligne chacune. Les ids sont
@@ -504,6 +510,29 @@ Func StudentAttackAnim_HasOwnStartSfx($iAttackId)
     Local $iRow = StudentAttackAnim_FindRegistryIndex($iAttackId)
     If $iRow < 0 Then Return False
     Return ($g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_START_SFX] = True)
+EndFunc
+
+; Cette attaque met-elle l'impact sur James en scene elle-meme ? Seules celles qui
+; le declarent au registre sont privees de la reaction commune (US #1023).
+Func StudentAttackAnim_HasOwnHitFx($iAttackId)
+    Local $iRow = StudentAttackAnim_FindRegistryIndex($iAttackId)
+    If $iRow < 0 Then Return False
+    Return ($g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_HIT_FX] = True)
+EndFunc
+
+; La MISE EN SCENE EN COURS debraye-t-elle la reaction commune aux degats ?
+;
+; Les degats d'une attaque tombent depuis sa propre partition (pas $SATK_RESOLVE) :
+; quand James les encaisse, l'index de l'attaque jouee se lit encore ici. C'est LUI
+; et non StudentAttackAnim_IsActive qui porte le test : le filet de solde de
+; StudentAttackAnim_Stop applique les effets APRES avoir arrete la partition, et
+; une attaque abandonnee en route recevrait sinon la reaction qu'elle debraye.
+; Hors mise en scene -- degats d'un chemin scripte, d'une cinematique -- l'index
+; vaut -1 et la reaction commune joue.
+Func StudentAttackAnim_SuppressesTeacherHitFx()
+    If $g_iStudentAttackAnimIndex < 0 Or $g_iStudentAttackAnimIndex >= UBound($g_aStudentAttacks) Then Return False
+
+    Return StudentAttackAnim_HasOwnHitFx(Int($g_aStudentAttacks[$g_iStudentAttackAnimIndex][$STUDENT_ATTACK_DEF_ID]))
 EndFunc
 
 ;--- Partition generique ----------------------------------------------------

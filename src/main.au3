@@ -471,6 +471,14 @@ Global Const $STUDENT_PET_GLOW_RING_COUNT = 1
 ; c'est le seul des six glows d'eleve dans ce cas -- d'ou le recuit a la demande
 ; de Student_EnsureAttackGlowBitmap.
 Global Const $STUDENT_ATTACK_GLOW_RING_COUNT = 1
+; Contour de James quand un eleve lui prend du self-control (US #1023). UN anneau,
+; comme celui du chouchou et celui du lanceur d'attaque : l'US demande un contour
+; d'un pixel de large. Rose framboise, la meme teinte que les particules jouees en
+; meme temps ($FX_COL_TEACHER_HIT, gfx/Utils.au3) -- les deux se lisent comme un
+; seul effet. Recopiee et non referencee : gfx/Utils.au3 est inclus AVANT main.au3
+; et n'expose qu'un index de palette, pas un RGB.
+Global Const $COLOR_TEACHER_HIT_GLOW_RGB = 0xE32857
+Global Const $TEACHER_HIT_GLOW_RING_COUNT = 1
 ; Point d'ancrage de la tete de James DANS sa frame (26x37), consomme par
 ; Teacher_GetHeadAnchorScreenPoint / _WorldPoint : popups, +/-HP flottants et
 ; effets de particules qui parlent de « tete ».
@@ -2563,6 +2571,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
+#include "TeacherHitFx.au3"
 #include "CourseAssistant.au3"
 #include "CourseAssistantVisual.au3"
 #include "LateStudent.au3"
