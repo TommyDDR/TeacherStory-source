@@ -117,6 +117,12 @@ Global Const $SATK_PROJ_SPIT_COUNT = 7
 ; Nombre d'elastiques tires d'un coup.
 Global Const $SATK_PROJ_RUBBER_COUNT = 3
 
+; Ecart entre deux exemplaires d'une meme volee (US #1025). Partis dans la MEME
+; frame, du meme point vers le meme point, a la meme vitesse et sur la meme
+; courbure, les trois elastiques se superposent : on ne voit qu'un seul trait.
+; 50 ms suffisent a les detacher sans que la volee cesse d'etre une rafale.
+Global Const $SATK_PROJ_VOLLEY_STAGGER_MS = 50
+
 ; Secousse d'ecran de l'eternuement : VERTICALE (aucune composante horizontale),
 ; et deux oscillations -- « l'ecran bouge de haut en bas x2 ». Amplitude et duree
 ; sont celles du tir de « Punition generale » ($GENERAL_PUNISHMENT_SHAKE_DELTA_Y /
@@ -132,8 +138,8 @@ Global Const $SATK_SHAKE_OSCILLATIONS = 2
 ; image, et l'avion en papier en est une.
 Global Enum $SATK_PROJ_KIND_OBJECT = 0, $SATK_PROJ_KIND_DOTS, $SATK_PROJ_KIND_SPRITE
 
-; PREREGLAGES DE PROJECTILE. Un projectile demande sept valeurs (nature, couleur,
-; largeur, hauteur, vitesse, courbure, nombre) et une ligne de partition n'offre
+; PREREGLAGES DE PROJECTILE. Un projectile demande huit valeurs (nature, couleur,
+; largeur, hauteur, vitesse, courbure, nombre, ecart) et une ligne de partition n'offre
 ; que cinq colonnes d'arguments : le verbe $SATK_PROJ nomme donc une LIGNE de
 ; cette table plutot que d'enumerer ses reglages. Elargir $SAT_COLS pour six
 ; arguments ferait grossir les trentaines de litteraux de partition deja ecrits,
@@ -145,19 +151,24 @@ Global Enum $SATK_PROJ_KIND_OBJECT = 0, $SATK_PROJ_KIND_DOTS, $SATK_PROJ_KIND_SP
 ;
 ; Colonnes inutiles selon la nature : un sprite porte sa taille et sa vitesse dans
 ; son module, une volee de points tire les siennes au hasard. Elles restent a 0.
+;
+; L'ECART EST UNE PROPRIETE DU PREREGLAGE et non de la partition qui le nomme :
+; c'est la volee qui s'etale, quelle que soit l'attaque qui la tire. Un exemplaire
+; unique n'a rien a etaler, sa colonne reste donc a 0 -- et une volee de points a
+; deja l'etalement du moteur de particules ($CFG_PROJDOTS_DELAY_RATIO).
 Global Enum $SATKPRJ_KIND = 0, $SATKPRJ_COLOR, $SATKPRJ_W, $SATKPRJ_H, _
-        $SATKPRJ_SPEED, $SATKPRJ_CURVE, $SATKPRJ_COUNT, $SATKPRJ_COLS
+        $SATKPRJ_SPEED, $SATKPRJ_CURVE, $SATKPRJ_COUNT, $SATKPRJ_STAGGER, $SATKPRJ_COLS
 
 Global Enum $SATK_PROJ_PLANE = 0, $SATK_PROJ_PELLET, $SATK_PROJ_RUBBER, _
         $SATK_PROJ_SLING, $SATK_PROJ_COBBLE, $SATK_PROJ_SPIT, $SATK_PROJ_PRESET_COUNT
 
 Global $g_aStudentAttackProjPresets[$SATK_PROJ_PRESET_COUNT][$SATKPRJ_COLS] = [ _
-        [$SATK_PROJ_KIND_SPRITE, $PAL_SOURCE, 0, 0, 0, 0, 1], _
-        [$SATK_PROJ_KIND_OBJECT, $PAL_WHITE, 3, 3, $SATK_PROJ_SPEED_THROWN, $SATK_PROJ_CURVE_LOB, 1], _
-        [$SATK_PROJ_KIND_OBJECT, $FX_COL_RAINDOTS, 2, 6, $SATK_PROJ_SPEED_SHOT, $SATK_PROJ_CURVE_FLAT, $SATK_PROJ_RUBBER_COUNT], _
-        [$SATK_PROJ_KIND_OBJECT, $PAL_SOURCE, 4, 4, $SATK_PROJ_SPEED_SHOT, $SATK_PROJ_CURVE_FLAT, 1], _
-        [$SATK_PROJ_KIND_OBJECT, $PAL_SOURCE, 4, 8, $SATK_PROJ_SPEED_HEAVY, $SATK_PROJ_CURVE_HEAVY, 1], _
-        [$SATK_PROJ_KIND_DOTS, $PAL_WHITE, 0, 0, 0, 0, $SATK_PROJ_SPIT_COUNT] _
+        [$SATK_PROJ_KIND_SPRITE, $PAL_SOURCE, 0, 0, 0, 0, 1, 0], _
+        [$SATK_PROJ_KIND_OBJECT, $PAL_WHITE, 3, 3, $SATK_PROJ_SPEED_THROWN, $SATK_PROJ_CURVE_LOB, 1, 0], _
+        [$SATK_PROJ_KIND_OBJECT, $FX_COL_RAINDOTS, 2, 6, $SATK_PROJ_SPEED_SHOT, $SATK_PROJ_CURVE_FLAT, $SATK_PROJ_RUBBER_COUNT, $SATK_PROJ_VOLLEY_STAGGER_MS], _
+        [$SATK_PROJ_KIND_OBJECT, $PAL_SOURCE, 4, 4, $SATK_PROJ_SPEED_SHOT, $SATK_PROJ_CURVE_FLAT, 1, 0], _
+        [$SATK_PROJ_KIND_OBJECT, $PAL_SOURCE, 4, 8, $SATK_PROJ_SPEED_HEAVY, $SATK_PROJ_CURVE_HEAVY, 1, 0], _
+        [$SATK_PROJ_KIND_DOTS, $PAL_WHITE, 0, 0, 0, 0, $SATK_PROJ_SPIT_COUNT, 0] _
         ]
 
 ; Le jaune du module : le cri d'« Insulte » (US #1008), la fumee et les points de
@@ -295,7 +306,9 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                     lui cable ses debris d'impact. Synchrone = ATTENDRE L'IMPACT,
 ;                     et c'est tout l'objet de l'US : $SATK_RESOLVE derriere un
 ;                     $SATK_PROJ synchrone fait perdre sa vie au prof quand le
-;                     projectile le touche, pas quand l'eleve le lance.
+;                     projectile le touche, pas quand l'eleve le lance. Un
+;                     prereglage qui tire plusieurs exemplaires les ETALE (colonne
+;                     $SATKPRJ_STAGGER) et le pas attend l'arrivee du dernier.
 ;   $SATK_FX_SCREEN   A1 = nom d'effet, A2 = couleur, A3 = opacite, A4 = duree ms.
 ;                     Les effets ancres sur l'ECRAN (Gfx_PlayScreen) : le flash
 ;                     d'impact de l'elastique et du pave. A3/A4 a 0 = les defauts
@@ -385,7 +398,18 @@ Global $g_iStudentAttackMouthShown = -1
 ; c'est une ESTIMATION, exacte parce que la trajectoire est lineaire et a vitesse
 ; constante (cf. Projectile_EstimateFlightMs). 0 = rien n'est parti, le pas se
 ; termine tout de suite plutot que de bloquer la partition.
+;
+; Une VOLEE etalee (US #1025) y ajoute les ecarts de ses departs : la duree porte
+; le vol du DERNIER exemplaire, pas celui du premier.
 Global $g_iStudentAttackProjFlightMs = 0
+
+; Exemplaires d'une volee qui n'ont pas encore quitte la main (US #1025). Meme
+; mecanique que la file des teintes plus bas -- SequencedQueue.au3 et une horloge
+; A ELLE : un tir n'est ni un etat pose ni un point perdu, il ne partage donc ni
+; la cadence de 250 ms des effets multi-eleves ni l'horloge des teintes, qui peut
+; tourner en meme temps que lui.
+Global $g_aStudentAttackProjQueue[0][$SEQQ_COLS]
+Global $g_fStudentAttackProjClockMs = 0
 
 ; Tremblement de tete en cours (US #1010), meme montage que le contour et le bond :
 ; horloge propre, pour que la tete continue de trembler pendant les pas suivants.
@@ -826,6 +850,10 @@ EndFunc
 ; Elastique meurtrier (30). Cinq bonds -- l'elastique se tend plus longtemps qu'une
 ; boulette ne s'arme --, trois tirs jaunes en trajectoire TENDUE, et le flash de
 ; l'impact. Le flash est ASYNCHRONE : il couvre la perte de vie qui le suit.
+;
+; La seule volee du jeu : ses trois elastiques partent a $SATK_PROJ_VOLLEY_STAGGER_MS
+; d'ecart (US #1025), l'ecart etant porte par le prereglage et non par cette
+; partition -- rien a ecrire ici pour l'obtenir.
 Func StudentAttackAnim_BuildRubberBand($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[6][$SAT_COLS] = [ _
             [$SATK_HEAD_BOB, $SATK_BOB_LONG, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
@@ -1140,6 +1168,11 @@ Func StudentAttackAnim_Stop()
     ; rien a ranger : ils vivent dans le pool et meurent a l'arrivee.
     StudentPaperPlane_Reset()
     $g_iStudentAttackProjFlightMs = 0
+    ; Exemplaires d'une volee encore en attente (US #1025) : la partition est finie,
+    ; ils ne partiront pas. Comme les teintes, ils sont COSMETIQUES et ne sont donc
+    ; pas soldes -- les degats, eux, tombent au pas $SATK_RESOLVE, qui a deja attendu
+    ; le vol du dernier exemplaire.
+    StudentAttackAnim_ClearProjVolley()
     ; Tremblement de tete (US #1010) : horloge propre lui aussi, et il reecrit le
     ; decalage de tete par frame -- sans ce rangement il ecraserait la remise a zero
     ; faite juste au-dessus, et la tete resterait de travers pour le cours.
@@ -1191,6 +1224,7 @@ Func StudentAttackAnim_Update()
     StudentAttackAnim_UpdateMouthLoop($fDeltaMs)
     StudentAttackAnim_UpdateHeadShake($fDeltaMs)
     StudentAttackAnim_UpdateTargetTints($fDeltaMs)
+    StudentAttackAnim_UpdateProjVolley($fDeltaMs)
 
     If Not SatTimeline_IsActive($g_aStudentAttackAnimTimeline) Then Return
 
@@ -1510,23 +1544,76 @@ Func StudentAttackAnim_BeginProjectile($iStudent, $iPreset)
         Return
     EndIf
 
+    ; Seule la vitesse est relue ici : elle date le vol. Les autres reglages du
+    ; prereglage sont lus au tir, par StudentAttackAnim_FireProjObject.
     Local $fSpeed = Number($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_SPEED])
-    Local $fCurve = Number($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_CURVE])
-    Local $iBoxW = Int($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_W])
-    Local $iBoxH = Int($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_H])
 
-    ; Les exemplaires d'un meme tir partent ENSEMBLE, du meme point vers le meme
-    ; point : ils touchent donc ensemble, et une seule estimation vaut pour tous.
-    ; Seul leur tournoiement, tire au hasard par l'emetteur, les distingue.
+    ; UNE VOLEE S'ETALE (US #1025). Le premier exemplaire part sur-le-champ, les
+    ; suivants a $iStagger d'ecart : partis ensemble du meme point vers le meme
+    ; point, a la meme vitesse et sur la meme courbure, ils se superposent et l'on
+    ; ne voit qu'un seul trait -- leur tournoiement, tire au hasard par l'emetteur,
+    ; ne suffit pas a les distinguer.
+    Local $iStagger = Int($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_STAGGER])
+    If $iStagger < 0 Then $iStagger = 0
+
+    StudentAttackAnim_ClearProjVolley()
+    ; La cadence est RELATIVE a l'entree precedente, comme pour les teintes : le
+    ; premier part sans attendre (0), les suivants a $iStagger les uns des autres.
+    ; Les points de depart et d'arrivee voyagent dans la charge utile plutot que
+    ; d'etre relus au tir : le lanceur penche la tete pendant la volee, et les trois
+    ; elastiques doivent partir du meme endroit.
     For $i = 1 To $iCount
-        Local $iProj = Gfx_PlayFromTo($TCS_GFX_PROJ_OBJECT, $iFromX, $iFromY, $iToX, $iToY, _
-                $iColor, $fSpeed, $fCurve, $iBoxW, $iBoxH)
-        ; Debris a l'arrivee : le seul effet que le moteur sait poser tout seul sur
-        ; la mort d'un projectile (meme cablage que la craie du rappel a l'ordre).
-        If $iProj >= 0 Then Projectile_SetEnd($iProj, $PRJ_END_PROJHIT)
+        If $i = 1 Or $iStagger < 1 Then
+            StudentAttackAnim_FireProjObject($iPreset, $iFromX, $iFromY, $iToX, $iToY)
+        Else
+            SeqQueue_Enqueue($g_aStudentAttackProjQueue, 0, $g_iStudentAttackAnimStudent, $iStagger, _
+                    $iPreset & "|" & $iFromX & "|" & $iFromY & "|" & $iToX & "|" & $iToY)
+        EndIf
     Next
 
-    $g_iStudentAttackProjFlightMs = Projectile_EstimateFlightMs($iFromX, $iFromY, $iToX, $iToY, $fSpeed)
+    ; Ce que le pas synchrone attendra : le DERNIER exemplaire part apres (n - 1)
+    ; ecarts, et il lui reste tout son vol. Sans cette rallonge les degats
+    ; tomberaient a l'arrivee du premier.
+    $g_iStudentAttackProjFlightMs = Projectile_EstimateFlightMs($iFromX, $iFromY, $iToX, $iToY, $fSpeed) _
+            + (($iCount - 1) * $iStagger)
+EndFunc
+
+; Lance UN exemplaire de la volee. Ses reglages sont relus dans le prereglage
+; plutot que recopies dans la file : une entree de file ne transporte qu'une valeur,
+; et la charge utile n'a donc a porter que le numero du prereglage et les deux points
+; du trajet.
+Func StudentAttackAnim_FireProjObject($iPreset, $iFromX, $iFromY, $iToX, $iToY)
+    If $iPreset < 0 Or $iPreset >= UBound($g_aStudentAttackProjPresets) Then Return
+
+    Local $iProj = Gfx_PlayFromTo($TCS_GFX_PROJ_OBJECT, $iFromX, $iFromY, $iToX, $iToY, _
+            Int($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_COLOR]), _
+            Number($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_SPEED]), _
+            Number($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_CURVE]), _
+            Int($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_W]), _
+            Int($g_aStudentAttackProjPresets[$iPreset][$SATKPRJ_H]))
+    ; Debris a l'arrivee : le seul effet que le moteur sait poser tout seul sur
+    ; la mort d'un projectile (meme cablage que la craie du rappel a l'ordre).
+    If $iProj >= 0 Then Projectile_SetEnd($iProj, $PRJ_END_PROJHIT)
+EndFunc
+
+Func StudentAttackAnim_ClearProjVolley()
+    SeqQueue_Clear($g_aStudentAttackProjQueue, $g_fStudentAttackProjClockMs)
+EndFunc
+
+Func StudentAttackAnim_UpdateProjVolley($fDeltaMs)
+    If SeqQueue_Count($g_aStudentAttackProjQueue) = 0 Then Return
+    SeqQueue_Update($g_aStudentAttackProjQueue, $g_fStudentAttackProjClockMs, $fDeltaMs, _
+            "StudentAttackAnim_ResolveProjVolleyShot")
+EndFunc
+
+; Depart d'un exemplaire en attente. La signature est celle qu'impose
+; SeqQueue_Update : les huit colonnes, meme celles qu'on ne lit pas.
+Func StudentAttackAnim_ResolveProjVolleyShot($iKind, $vPayload, $iStudent, $iTwinoid = 0, $iDuration = -2, _
+        $iSourceEtat = -1, $sStat = "", $sOperator = "")
+    Local $aFields = StringSplit(String($vPayload), "|", $STR_NOCOUNT)
+    If UBound($aFields) < 5 Then Return
+    StudentAttackAnim_FireProjObject(Int($aFields[0]), Int($aFields[1]), Int($aFields[2]), _
+            Int($aFields[3]), Int($aFields[4]))
 EndFunc
 
 ; Temps de vol d'une volee de points, en ms. Deux ecarts avec un projectile

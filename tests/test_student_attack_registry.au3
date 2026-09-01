@@ -61,6 +61,15 @@
 ; au registre et restent bornees aux deux attaques qui sonnent des la premiere
 ; frame : le rire de « Rire sardonique » et la sonnerie de « Sonnerie de la mort ».
 ;
+; Depuis l'US #1025 il verrouille L'ETALEMENT D'UNE VOLEE : trois elastiques partis
+; dans la meme frame, du meme point vers le meme point et a la meme vitesse, se
+; superposent et ne font qu'un trait. L'ecart est porte par le PREREGLAGE et non par
+; la partition, il passe par la file sequencee du repo, et le pas synchrone attend
+; l'arrivee du DERNIER exemplaire -- sans quoi les degats tombent pendant que deux
+; elastiques volent encore. Le test compte aussi les valeurs de chaque ligne de
+; prereglage : une ligne qui n'a pas suivi l'ajout d'une colonne est un acces hors
+; bornes au premier tir, et Au3Check n'en dit rien.
+;
 ; Depuis l'US #1007 il surveille aussi les VERBES de tete. Ils posent chacun
 ; quelque chose qui survit au pas (un decalage, un bond, une teinte) : un verbe
 ; sans Case ne ferait rien du tout, et un verbe sans rangement dans
@@ -486,10 +495,14 @@ Func Test_StudentAttackRegistry()
 
     ; Chaque projectile du moteur doit repartir avec ses debris d'impact : c'est le
     ; seul effet que le moteur sait poser tout seul sur la mort d'un projectile.
+    ; Le cablage vit dans le TIR (US #1025) : c'est le point de passage unique des
+    ; exemplaires, celui qui part tout de suite comme ceux que la file retient.
     Local $sBegin = _Test_SatkGetFuncBody("StudentAttackAnim_BeginProjectile")
     _ok($sBegin <> "", "StudentAttackAnim_BeginProjectile() est lisible")
-    _ok(StringInStr($sBegin, "Projectile_SetEnd") > 0 And _
-            StringInStr($sBegin, "$PRJ_END_PROJHIT") > 0, _
+    Local $sFire = _Test_SatkGetFuncBody("StudentAttackAnim_FireProjObject")
+    _ok($sFire <> "", "StudentAttackAnim_FireProjObject() est lisible")
+    _ok(StringInStr($sFire, "Projectile_SetEnd") > 0 And _
+            StringInStr($sFire, "$PRJ_END_PROJHIT") > 0, _
             "un projectile lance emporte son animation d'impact")
 
     ; --- 10. Ce que le dispatcher devait apprendre (US #1009) ------------------
@@ -681,4 +694,83 @@ Func Test_StudentAttackRegistry()
             "Gfx_Dispatch transmet le shrink de smokeNova")
     _ok(StringRegExp($sDemot, '\[\$SATK_FX,\s*\$TCS_GFX_SMOKE_NOVA,\s*0,\s*0,\s*1,') = 1, _
             "« Demotivation » fait CONVERGER sa premiere onde")
+
+    ; --- 14. L'etalement d'une volee (US #1025) --------------------------------
+    ; TROIS ELASTIQUES PARTIS DANS LA MEME FRAME NE FONT QU'UN TRAIT : meme point de
+    ; depart, meme cible, meme vitesse, meme courbure. Seul leur tournoiement, tire
+    ; au hasard par l'emetteur, les distingue -- pas assez pour qu'on en compte trois.
+    ; Rien ne signale la superposition : la volee se joue, ses degats tombent.
+    _ok(StringRegExp($sAnim, '(?m)^Global Const \$SATK_PROJ_VOLLEY_STAGGER_MS\s*=\s*50\b') = 1, _
+            "l'ecart entre deux exemplaires d'une volee vaut 50 ms")
+
+    ; L'ECART EST PORTE PAR LE PREREGLAGE, pas par la partition : c'est la volee qui
+    ; s'etale, quelle que soit l'attaque qui la tire. Ecrit dans la partition, il
+    ; serait a recopier a chaque nouvelle attaque qui tire plusieurs exemplaires.
+    Local $sRubberScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildRubberBand")
+    _ok(StringInStr($sRubberScore, "$SATK_PROJ_VOLLEY_STAGGER_MS") = 0, _
+            "« Elastique meurtrier » n'ecrit pas l'ecart dans sa partition")
+    _ok(StringRegExp($sAnim, '\[\$SATK_PROJ_KIND_OBJECT[^\]]*\$SATK_PROJ_RUBBER_COUNT,\s*\$SATK_PROJ_VOLLEY_STAGGER_MS\]') = 1, _
+            "le prereglage de l'elastique porte l'ecart de sa volee")
+
+    ; UNE LIGNE DE PREREGLAGE QUI N'A PAS SUIVI L'AJOUT DE COLONNE est un acces hors
+    ; bornes au premier tir qui la lit, et Au3Check n'en dit rien : un litteral 2D
+    ; AutoIt se contente de la ligne la plus large. La verification par le nombre de
+    ; lignes (section 9) ne voit pas ce trou-la.
+    Local $iColsStart = StringInStr($sAnim, "Global Enum $SATKPRJ_KIND", 1)
+    Local $iColsEnd = StringInStr($sAnim, "$SATKPRJ_COLS", 1, 1, $iColsStart)
+    Local $sColsEnum = ($iColsStart > 0 And $iColsEnd > $iColsStart) _
+            ? StringMid($sAnim, $iColsStart, $iColsEnd - $iColsStart) : ""
+    Local $aColNames = StringRegExp($sColsEnum, '\$SATKPRJ_[A-Z]+', 3)
+    Local $iCols = (IsArray($aColNames) ? UBound($aColNames) : 0)
+    _ok($iCols > 0, "les colonnes d'un prereglage de projectile sont lisibles")
+
+    Local $aPresetLines = StringRegExp($sAnim, '\[\$SATK_PROJ_KIND_[A-Z]+,([^\]]*)\]', 3)
+    _ok(IsArray($aPresetLines), "les lignes de la table des prereglages sont lisibles")
+    If IsArray($aPresetLines) And $iCols > 0 Then
+        For $i = 0 To UBound($aPresetLines) - 1
+            ; La nature ouvre la ligne, les virgules separent le reste : une
+            ; colonne de plus que de valeurs derriere elle.
+            Local $aValues = StringSplit($aPresetLines[$i], ",")
+            _eq(Int($aValues[0]) + 1, $iCols, _
+                    "le prereglage n" & ($i + 1) & " a une valeur par colonne")
+        Next
+    EndIf
+
+    ; La file est celle du repo (regle depuis #972) et son horloge est A ELLE : celle
+    ; des teintes peut tourner en meme temps, et une cadence partagee ferait partir
+    ; les elastiques au rythme de la teinte du voisin.
+    _ok(StringInStr($sBegin, "SeqQueue_Enqueue($g_aStudentAttackProjQueue") > 0, _
+            "les exemplaires en attente passent par la file sequencee")
+    _ok(StringRegExp($sAnim, '(?m)^Global \$g_fStudentAttackProjClockMs\b') = 1, _
+            "la volee tient son horloge, sans toucher a celle des teintes")
+
+    ; LE PREMIER PART TOUT DE SUITE. Une cadence posee sur tous les exemplaires
+    ; retarderait la volee entiere d'un ecart, et le pas synchrone, lui, ne l'aurait
+    ; pas compte : les degats tomberaient avant le dernier elastique.
+    _ok(StringInStr($sBegin, "If $i = 1 Or $iStagger < 1 Then") > 0, _
+            "le premier exemplaire part sans attendre, les suivants sont enfiles")
+
+    ; ET LA RALLONGE DU PAS SYNCHRONE : le dernier exemplaire part apres (n - 1)
+    ; ecarts et il lui reste tout son vol. Sans elle $SATK_RESOLVE tombe a l'arrivee
+    ; du PREMIER, et le prof encaisse pendant que deux elastiques volent encore.
+    _ok(StringInStr($sBegin, "(($iCount - 1) * $iStagger)") > 0, _
+            "le pas $SATK_PROJ attend l'arrivee du dernier exemplaire")
+
+    ; Le nom appele par la file doit exister : Call() sur un nom inexistant rend ""
+    ; avec @error = 0xDEAD, sans rien lever, et la volee se reduirait au premier tir.
+    _ok(_Test_SatkGetFuncBody("StudentAttackAnim_ResolveProjVolleyShot") <> "", _
+            "la fonction que la file appelle par son nom existe")
+
+    ; La file avance HORS partition, comme les autres horloges du module : elle est
+    ; drainee avant le test d'activite de la timeline.
+    Local $iVolleyUpdate = StringInStr($sUpdate, "StudentAttackAnim_UpdateProjVolley")
+    Local $iVolleyGuard = StringInStr($sUpdate, "If Not SatTimeline_IsActive")
+    _ok($iVolleyUpdate > 0 And $iVolleyGuard > $iVolleyUpdate, _
+            "la file de la volee avance avant le test d'activite de la partition")
+
+    ; Et elle se vide a la fin de la partition : les exemplaires restants ne
+    ; partiront pas. Ils sont COSMETIQUES -- les degats, eux, ont deja attendu le vol
+    ; du dernier au pas synchrone.
+    _ok(StringInStr($sStop, "StudentAttackAnim_ClearProjVolley") > 0, _
+            "Stop jette les exemplaires qui n'ont pas eu le temps de partir")
 EndFunc
