@@ -568,7 +568,9 @@ EndFunc
 ; L'ORDRE DES TROIS PREMIERS PAS EST L'US. Le contour est SYNCHRONE -- la partition
 ; l'attend, $SATK_GLOW sait se solder tout seul (StudentAttackAnim_IsGlowDone) --
 ; et la pose passe DEVANT lui : elle fixe les bras une fois pour toutes avant que
-; les contours ne soient cuits, et elle est instantanee de toute facon.
+; les contours ne soient cuits, et elle est instantanee de toute facon. La pose
+; n'etant que NOTEE (composite recuit au rendu), c'est StudentAttackAnim_BeginGlow
+; qui force le recuit avant de cuire le contour (issue #1029).
 ;
 ; AVANT cette US le contour etait asynchrone et la partition attendait
 ; $SATK_GENERIC_HOLD_MS (2500 ms) : les trois pulsations (600 ms) etaient finies
@@ -1840,10 +1842,22 @@ EndFunc
 
 ; Arme le contour. Le bitmap est cuit ICI, a l'armement : la convolution ne doit
 ; jamais tomber dans la boucle de rendu.
+;
+; LES COMPOSITES SONT RECUITS AVANT (issue #1029). Une pose ($SATK_POSE) posee dans
+; le meme tick ne change les bras que PARESSEUSEMENT : Student_SetExpression note
+; la surcharge, le composite haut n'est recuit qu'au rendu. Cuire le contour
+; d'abord le faisait partir de la silhouette perimee, puis le rendu voyait le
+; changement de bras, recuisait les trois glows standard et JETAIT ce contour
+; (Student_RebuildGlowBitmaps) -- plus rien n'etait dessine, et rien ne le
+; recuisait avant l'attaque suivante. Seuls les eleves deja bras croises par
+; l'ennui gardaient leur contour, d'ou une impression de hasard.
+; Le bas d'abord, comme partout (cf. Student_EnsureCompositeLower).
 Func StudentAttackAnim_BeginGlow($iStudent, $iRgb, $iBlinks, $iBlinkMs)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
     If $iBlinks < 1 Or $iBlinkMs < 1 Then Return
 
+    Student_EnsureCompositeLower($iStudent)
+    Student_EnsureCompositeUpper($iStudent)
     Student_EnsureAttackGlowBitmap($iStudent, $iRgb)
     $g_iStudentAttackGlowStudent = Int($iStudent)
     $g_iStudentAttackGlowBlinks = Int($iBlinks)

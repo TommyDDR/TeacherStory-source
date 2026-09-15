@@ -232,6 +232,27 @@ Func Test_StudentAttackRegistry()
             "le battement generique vaut $ATTACK_FX_TO_LOSS_MS")
     _ok(StringInStr($sGeneric, "$SATK_GENERIC_HOLD_MS") = 0, _
             "la partition generique n'attend plus $SATK_GENERIC_HOLD_MS")
+
+    ; --- 2 quater. Le contour est cuit sur la pose du lanceur (issue #1029) -----
+    ; « La pose passe devant le contour » ne suffit pas : Student_SetExpression ne
+    ; fait que NOTER les bras, le composite haut n'est recuit qu'au rendu. Cuit
+    ; avant ce recuit, le contour partait de la silhouette perimee, puis le rendu
+    ; voyait le changement de bras, recuisait les glows standard et JETAIT le
+    ; contour d'attaque -- plus rien de dessine, sauf pour les eleves deja bras
+    ; croises par l'ennui. L'armement doit donc recuire les composites AVANT de
+    ; cuire le contour, le bas d'abord (regle de Student_EnsureCompositeLower).
+    Local $sBeginGlow = _Test_SatkGetFuncBody("StudentAttackAnim_BeginGlow")
+    _ok($sBeginGlow <> "", "StudentAttackAnim_BeginGlow() est lisible")
+    Local $iEnsureLower = StringInStr($sBeginGlow, "Student_EnsureCompositeLower($iStudent)")
+    Local $iEnsureUpper = StringInStr($sBeginGlow, "Student_EnsureCompositeUpper($iStudent)")
+    Local $iBakeGlow = StringInStr($sBeginGlow, "Student_EnsureAttackGlowBitmap($iStudent")
+    _ok($iEnsureLower > 0, "l'armement du contour recuit le composite bas du lanceur")
+    _ok($iEnsureUpper > 0, "l'armement du contour recuit le composite haut du lanceur")
+    _ok($iBakeGlow > 0, "l'armement du contour cuit le bitmap de contour")
+    _ok($iEnsureLower > 0 And $iEnsureUpper > $iEnsureLower, _
+            "le composite bas est recuit avant le haut")
+    _ok($iEnsureUpper > 0 And $iBakeGlow > $iEnsureUpper, _
+            "le contour est cuit APRES le recuit des composites")
     ; --- 2 bis. Le cri d'attaque est un defaut, pas un pas de partition -------
     ; La regression que ce bloc surveille est celle qui a motive l'US #1019 : le
     ; cri etait ecrit ligne a ligne dans les partitions, et 23 des 26 mises en
