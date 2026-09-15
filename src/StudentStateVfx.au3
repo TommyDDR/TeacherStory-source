@@ -107,34 +107,53 @@ Global $g_hStateVfxTimer = 0
 ; Date de la prochaine gerbe, par indice d'eleve (ms depuis $g_hStateVfxTimer).
 Global $g_aStateVfxNextFxMs[0]
 
-; Ligne de la table qui s'applique a cet eleve, ou -1 s'il ne porte aucun etat
-; visuel. UN seul balayage de $g_aStudentActiveStates (les etats de tous les
-; eleves confondus) : cette fonction est appelee par eleve et par frame, un
-; StudentAttacks_StudentHasEtat par ligne de table y coutait autant de parcours
-; complets du tableau.
-Func StateVfx_GetActiveRow($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return -1
-    EndIf
+; Ligne de la table par eleve, ou -1 s'il ne porte aucun etat visuel. Memo
+; refait d'UN seul balayage de $g_aStudentActiveStates quand la version des
+; etats bouge (issue #1031) : StateVfx_GetActiveRow est appelee deux fois par
+; eleve et par frame (bouche, yeux) plus une par etat a effet, et chaque appel
+; parcourait toute la liste -- O(eleves x etats) par frame, O(etats^2) pour les
+; particules. Meme fraicheur que l'index de presence (version + effectif).
+Global $g_aStateVfxRowByStudent[0]
+Global $g_iStateVfxRowVersion = -1
+Global $g_iStateVfxRowStudents = -1
 
-    Local $iBest = -1
+Func StateVfx_EnsureRowMemo()
+    Local $iStudentCount = UBound($g_aStudents)
+    If $g_iStateVfxRowVersion = $g_iStudentStateVersion And $g_iStateVfxRowStudents = $iStudentCount Then
+        Return
+    EndIf
+    $g_iStateVfxRowVersion = $g_iStudentStateVersion
+    $g_iStateVfxRowStudents = $iStudentCount
+
+    Local $aRow[$iStudentCount]
+    For $i = 0 To $iStudentCount - 1
+        $aRow[$i] = -1
+    Next
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> Int($iStudent) Then
+        Local $iStudent = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID])
+        If $iStudent < 0 Or $iStudent >= $iStudentCount Then
             ContinueLoop
         EndIf
         Local $iRow = StateVfx_FindRowForEtat(Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]))
         If $iRow < 0 Then
             ContinueLoop
         EndIf
-        If $iBest < 0 Or $iRow < $iBest Then
-            $iBest = $iRow
-        EndIf
-        ; Premiere ligne de la table : plus rien ne peut la battre.
-        If $iBest = 0 Then
-            ExitLoop
+        ; La premiere ligne de la table l'emporte (son ordre vaut priorite).
+        If $aRow[$iStudent] < 0 Or $iRow < $aRow[$iStudent] Then
+            $aRow[$iStudent] = $iRow
         EndIf
     Next
-    Return $iBest
+    $g_aStateVfxRowByStudent = $aRow
+EndFunc
+
+; Ligne de la table qui s'applique a cet eleve, ou -1 s'il ne porte aucun etat
+; visuel. Lecture du memo ci-dessus.
+Func StateVfx_GetActiveRow($iStudent)
+    StateVfx_EnsureRowMemo()
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateVfxRowByStudent) Then
+        Return -1
+    EndIf
+    Return $g_aStateVfxRowByStudent[$iStudent]
 EndFunc
 
 ; Ligne de la table portant cet etat, ou -1. Le balayage n'a lieu que sur les

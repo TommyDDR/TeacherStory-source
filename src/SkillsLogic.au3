@@ -587,7 +587,7 @@ Func Skills_IsSleepingStudent($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False
     EndIf
-    Return (State_FindActiveStateIndex($iStudent, $SKILLS_STATE_SLEEPING) >= 0)
+    Return State_StudentHasEtat($iStudent, $SKILLS_STATE_SLEEPING)
 EndFunc
 
 Func Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent)
@@ -3734,7 +3734,7 @@ EndFunc
 
 Func Skills_GetFavoriteStudentIndex()
     For $i = 0 To UBound($g_aStudents) - 1
-        If State_FindActiveStateIndex($i, $STUDENT_ETAT_ID_FAVORITE) >= 0 And State_IsStudentActive($i) Then
+        If State_StudentHasEtat($i, $STUDENT_ETAT_ID_FAVORITE) And State_IsStudentActive($i) Then
             Return $i
         EndIf
     Next
@@ -4400,10 +4400,10 @@ Func Skills_HandleMathWhizAction($iTargetStudent)
         If Not State_IsStudentActive($i) Then
             ContinueLoop
         EndIf
-        If State_FindActiveStateIndex($i, $SKILLS_STATE_ATTENTIVE) >= 0 Then
+        If State_StudentHasEtat($i, $SKILLS_STATE_ATTENTIVE) Then
             ContinueLoop
         EndIf
-        If State_FindActiveStateIndex($i, $SKILLS_STATE_VERY_ATTENTIVE) >= 0 Then
+        If State_StudentHasEtat($i, $SKILLS_STATE_VERY_ATTENTIVE) Then
             ContinueLoop
         EndIf
         ReDim $aEligibleStudents[UBound($aEligibleStudents) + 1]

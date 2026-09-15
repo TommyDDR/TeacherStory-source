@@ -995,7 +995,7 @@ Func Student_IsKo($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return False
     EndIf
-    Return StudentAttacks_StudentHasEtat($iIndex, $STUDENT_ETAT_ID_KO)
+    Return State_StudentHasEtat($iIndex, $STUDENT_ETAT_ID_KO)
 EndFunc
 
 ; Colonne de bouche a dessiner pour un eleve (US #729) : la surcharge

@@ -834,7 +834,7 @@ Func RaiseHand_PickPositiveState($iStudent, ByRef $aPool, ByRef $iEtat, ByRef $i
     Local $aCandidates[0]
     For $i = 0 To UBound($aStates) - 1
         Local $iId = Int($aStates[$i][0])
-        If State_FindActiveStateIndex($iStudent, $iId) >= 0 Then ContinueLoop
+        If State_StudentHasEtat($iStudent, $iId) Then ContinueLoop
         If RaiseHand_PoolHasState($aPool, $iId) Then ContinueLoop
         ReDim $aCandidates[UBound($aCandidates) + 1]
         $aCandidates[UBound($aCandidates) - 1] = $i

@@ -23,6 +23,9 @@
 ; le module ne depend de rien, et ses constantes ($STATE_FX_ANGER_TINT_STEPS...)
 ; sont lues par le rendu comme par le pilote.
 #include "StateFxTiming.au3"
+; Index de presence des etats par eleve (#1031). Meme raison : sans dependance
+; au jeu, lu par StateEngine.au3 qui decide seul de sa fraicheur.
+#include "StudentEtatIndex.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)

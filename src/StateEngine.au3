@@ -84,21 +84,67 @@ Global $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
 Global $g_aTeacherActiveStates[0][$STATE_ACTIVE_MAX]
 Global $g_aStudentRuntimeFlags[0]
 
-; Memo du masque d'etats par eleve (issue #737). State_GetStudentStateMask
-; balaie TOUT $g_aStudentActiveStates (etats de tous les eleves confondus) et
-; resout le type de chaque entree ; il etait appele par eleve et PAR FRAME
-; depuis Student_EnsureBarsBitmap, sur les ~24 tables de la classe.
-; Invalidation GLOBALE (le memo entier est vide) des qu'une mutation d'etat est
-; signalee : toutes les mutations de $g_aStudentActiveStates passent par
-; Student_InvalidateStatusVisuals, plus les deux remises a zero ci-dessous.
+; Version des etats des eleves (issue #737). Incrementee a CHAQUE mutation de
+; $g_aStudentActiveStates : toutes passent par Student_InvalidateStatusVisuals,
+; plus les deux remises a zero ci-dessous. C'est l'entonnoir unique qui perime
+; les memos derives de la liste (masque de types, index de presence, ligne de
+; visuel d'etat -- cf. State_EnsureStudentEtatIndex et StateVfx_GetActiveRow).
 ; Regle : tout NOUVEAU point de mutation doit appeler
-; State_BumpStudentStateVersion(), sinon le masque reste perime.
-Global $g_mStudentStateMaskCache[]
+; State_BumpStudentStateVersion(), sinon ces memos restent perimes.
 Global $g_iStudentStateVersion = 0
-Global $g_iStudentStateMaskCacheVersion = -1
 
 Func State_BumpStudentStateVersion()
     $g_iStudentStateVersion += 1
+EndFunc
+
+; Memos derives de la liste des etats, refaits ensemble d'UN balayage quand la
+; version bouge (issue #1031). Les lecteurs par eleve et par frame du rendu de
+; la classe (KO, invisible, masque des barres...) balayaient chacun toute la
+; liste : a 24 eleves x ~5 lectures x N etats, le cout par frame croissait avec
+; la classe et mangeait le budget des 500 fps des qu'un skill touchait tout le
+; monde. Ils lisent desormais ces tableaux en O(1).
+;   - index de presence [eleve][etat] : StudentEtatIndex.au3 (testable) ;
+;   - masque de types par eleve (1 = bonus, 2 = malus) : tableau plat, qui
+;     remplace la Map a cle chaine de #737 (String() + MapExists ~0,7 us la
+;     lecture, contre ~0,1 us).
+; L'effectif fait partie de la fraicheur : la classe est reconstruite sans bump
+; (Scene_BuildClassroom redimensionne $g_aStudents), l'index doit suivre.
+Global $g_aStudentStateMaskByStudent[0]
+Global $g_iStudentEtatIndexVersion = -1
+Global $g_iStudentEtatIndexStudents = -1
+
+Func State_EnsureStudentEtatIndex()
+    Local $iStudentCount = UBound($g_aStudents)
+    If $g_iStudentEtatIndexVersion = $g_iStudentStateVersion And $g_iStudentEtatIndexStudents = $iStudentCount Then
+        Return
+    EndIf
+    $g_iStudentEtatIndexVersion = $g_iStudentStateVersion
+    $g_iStudentEtatIndexStudents = $iStudentCount
+
+    EtatIndex_Rebuild($g_aStudentActiveStates, $STATE_ACTIVE_STUDENT_ID, $STATE_ACTIVE_ETAT_ID, $iStudentCount)
+
+    Local $aMask[$iStudentCount]
+    For $i = 0 To $iStudentCount - 1
+        $aMask[$i] = 0
+    Next
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        Local $iStudent = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID])
+        If $iStudent < 0 Or $iStudent >= $iStudentCount Then ContinueLoop
+        If State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) > 0 Then
+            $aMask[$iStudent] = BitOR($aMask[$iStudent], 1)
+        Else
+            $aMask[$iStudent] = BitOR($aMask[$iStudent], 2)
+        EndIf
+    Next
+    $g_aStudentStateMaskByStudent = $aMask
+EndFunc
+
+; L'eleve porte-t-il cet etat ? Lecture O(1) via l'index (issue #1031). A
+; preferer a State_FindActiveStateIndex(...) >= 0 partout ou seul le booleen
+; compte ; l'index par ligne reste necessaire pour lire ou modifier l'entree.
+Func State_StudentHasEtat($iStudentId, $iEtatId)
+    State_EnsureStudentEtatIndex()
+    Return EtatIndex_Has(Int($iStudentId), Int($iEtatId))
 EndFunc
 
 #include "StateRuntime.au3"
@@ -114,10 +160,12 @@ Func State_Init()
 EndFunc
 
 Func State_ResetActiveStates()
-    State_BumpStudentStateVersion()
     ReDim $g_aStudentActiveStates[0][$STATE_ACTIVE_MAX]
     ReDim $g_aTeacherActiveStates[0][$STATE_ACTIVE_MAX]
     ReDim $g_aStudentRuntimeFlags[UBound($g_aStudents)]
+    ; Bump APRES la mutation (issue #1031) : un memo refait entre les deux
+    ; verrait l'ancienne liste avec la nouvelle version.
+    State_BumpStudentStateVersion()
     For $i = 0 To UBound($g_aStudentRuntimeFlags) - 1
         $g_aStudentRuntimeFlags[$i] = ""
     Next
@@ -583,35 +631,13 @@ Func State_RemoveCriticalStates($iStudentId)
 EndFunc
 
 Func State_GetStudentStateMask($iStudentId)
-    ; Memo par eleve, vide en bloc au moindre changement d'etat (cf. en-tete).
-    If $g_iStudentStateMaskCacheVersion <> $g_iStudentStateVersion Then
-        Local $mEmpty[]
-        $g_mStudentStateMaskCache = $mEmpty
-        $g_iStudentStateMaskCacheVersion = $g_iStudentStateVersion
+    ; Memo par eleve, refait avec l'index de presence (cf. en-tete).
+    State_EnsureStudentEtatIndex()
+    Local $iStudent = Int($iStudentId)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudentStateMaskByStudent) Then
+        Return 0
     EndIf
-
-    ; Cle en CHAINE (cf. State_FindDefinitionIndex) : $iStudentId peut valoir -1
-    ; et AutoIt rejette un indice de Map negatif.
-    Local $sKey = String(Int($iStudentId))
-    If MapExists($g_mStudentStateMaskCache, $sKey) Then
-        Return $g_mStudentStateMaskCache[$sKey]
-    EndIf
-
-    Local $iMask = 0
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
-            ContinueLoop
-        EndIf
-
-        If State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) > 0 Then
-            $iMask = BitOR($iMask, 1)
-        Else
-            $iMask = BitOR($iMask, 2)
-        EndIf
-    Next
-
-    $g_mStudentStateMaskCache[$sKey] = $iMask
-    Return $iMask
+    Return $g_aStudentStateMaskByStudent[$iStudent]
 EndFunc
 
 Func State_BuildStudentStateKey($iStudentId)

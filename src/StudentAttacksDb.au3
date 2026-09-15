@@ -133,14 +133,10 @@ Func StudentAttacks_CharacterHasAttack($iCharacterId, $iAttackId)
     Return False
 EndFunc
 
+; Lecture O(1) via l'index de presence (issue #1031) : cette fonction tombe par
+; eleve et par frame dans le rendu de la classe (KO, objet au sol...).
 Func StudentAttacks_StudentHasEtat($iStudent, $iEtatId)
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> Int($iStudent) Then ContinueLoop
-        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) = Int($iEtatId) Then
-            Return True
-        EndIf
-    Next
-    Return False
+    Return State_StudentHasEtat($iStudent, $iEtatId)
 EndFunc
 
 Func StudentAttacks_AccumulateChargeForAll()

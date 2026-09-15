@@ -1266,7 +1266,7 @@ Func Render_IsStudentInvisible($iStudentIndex)
         Return False
     EndIf
 
-    Return (State_FindActiveStateIndex($iStudentIndex, 9) >= 0)
+    Return State_StudentHasEtat($iStudentIndex, 9)
 EndFunc
 
 ; Nuage de fumee (issue #658) quand un eleve redevient visible (fin de l'etat

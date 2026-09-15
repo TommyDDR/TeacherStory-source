@@ -26,6 +26,7 @@
 #include "test_neighborhood.au3"
 #include "test_sequenced_queue.au3"
 #include "test_sequenced_effect_rows.au3"
+#include "test_etat_index.au3"
 #include "test_wav_header.au3"
 #include "test_sfx_voices.au3"
 #include "test_seed_db.au3"
@@ -55,6 +56,7 @@ Test_BoredomShare()
 Test_Neighborhood()
 Test_SequencedQueue()
 Test_SequencedEffectRows()
+Test_EtatIndex()
 Test_WavHeader()
 Test_SfxVoices()
 
