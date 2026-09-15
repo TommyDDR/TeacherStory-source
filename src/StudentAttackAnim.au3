@@ -561,19 +561,31 @@ EndFunc
 
 ;--- Partition generique ----------------------------------------------------
 
-; Le lanceur se raidit, crie, et son contour pulse trois fois. Les degats
-; tombent au bout de $SATK_GENERIC_HOLD_MS, bien au-dela du delai minimal entre
-; un effet et la perte qu'il annonce ($ATTACK_FX_TO_LOSS_MS).
+; Le lanceur se raidit, crie, et son contour pulse trois fois. LES DEGATS TOMBENT
+; DERRIERE LE CONTOUR (US #1027) : le clignotement rouge est ce qui annonce le
+; coup, la perte de points de vie doit se lire comme sa consequence.
+;
+; L'ORDRE DES TROIS PREMIERS PAS EST L'US. Le contour est SYNCHRONE -- la partition
+; l'attend, $SATK_GLOW sait se solder tout seul (StudentAttackAnim_IsGlowDone) --
+; et la pose passe DEVANT lui : elle fixe les bras une fois pour toutes avant que
+; les contours ne soient cuits, et elle est instantanee de toute facon.
+;
+; AVANT cette US le contour etait asynchrone et la partition attendait
+; $SATK_GENERIC_HOLD_MS (2500 ms) : les trois pulsations (600 ms) etaient finies
+; depuis pres de deux secondes quand James encaissait. L'attente forfaitaire a donc
+; disparu d'ici -- $SATK_GENERIC_HOLD_MS reste le temps de tenue des mises en scene
+; ENREGISTREES, qui, elles, ont de quoi le remplir.
+;
+; Le battement qui suit le contour est $ATTACK_FX_TO_LOSS_MS, la valeur canonique
+; du repo entre un effet et la perte qu'il annonce. Duree totale : 1100 ms.
 ;
 ; Le cri ne figure pas ici : StudentAttackAnim_Start le joue avant d'armer la
-; partition, pour celle-ci comme pour toutes les autres. Le glow, lui, est
-; ASYNCHRONE : il part et la partition enchaine, si bien que les trois pulsations
-; se jouent pendant l'attente. Seule celle-ci est synchrone.
+; partition, pour celle-ci comme pour toutes les autres.
 Func StudentAttackAnim_BuildGeneric($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[4][$SAT_COLS] = [ _
-            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
-            [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
+            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 1], _
+            [$SATK_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps

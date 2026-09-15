@@ -200,6 +200,38 @@ Func Test_StudentAttackRegistry()
             "la partition generique applique les effets de l'attaque")
     _ok(StringInStr($sGeneric, "$SATK_GLOW") > 0, _
             "la partition generique pose le contour clignotant")
+
+    ; --- 2 ter. Les degats generiques tombent DERRIERE le contour (US #1027) --
+    ; La regression surveillee est celle qui a motive l'US : contour asynchrone
+    ; plus attente forfaitaire de $SATK_GENERIC_HOLD_MS, soit pres de deux
+    ; secondes de vide entre la fin du clignotement rouge et la perte de points de
+    ; vie de James. Trois choses la tiennent, et aucune ne se lit a l'oeil dans un
+    ; tableau de pas.
+    Local $aGenericVerbs = StringRegExp($sGeneric, '\[\$SATK_([A-Z_]+)', 3)
+    Local $iGenericSteps = (IsArray($aGenericVerbs) ? UBound($aGenericVerbs) : 0)
+    _eq($iGenericSteps, 4, "la partition generique tient en quatre pas")
+    If $iGenericSteps = 4 Then
+        ; La pose passe DEVANT le contour : elle fixe les bras avant que les
+        ; contours ne soient cuits sur la pose du lanceur.
+        _eq($aGenericVerbs[0], "POSE", "la partition generique pose l'eleve en premier")
+        _eq($aGenericVerbs[1], "GLOW", "le contour clignotant vient juste apres la pose")
+        _eq($aGenericVerbs[2], "WAIT", "un battement separe le contour des degats")
+        _eq($aGenericVerbs[3], "RESOLVE", "les degats tombent en dernier")
+    EndIf
+
+    ; Le contour DOIT etre synchrone -- c'est ce qui fait attendre la fin des
+    ; pulsations. Asynchrone, il repasserait devant les degats sans que rien
+    ; d'autre ne change dans le fichier.
+    _ok(StringRegExp($sGeneric, '(?m)\[\$SATK_GLOW,.*,\s*1\]') = 1, _
+            "le contour de la partition generique retient la timeline")
+
+    ; Le battement est la valeur canonique du repo entre un effet et la perte
+    ; qu'il annonce, et le forfait de 2500 ms a bien quitte la partition
+    ; generique (il reste le temps de tenue des mises en scene enregistrees).
+    _ok(StringRegExp($sGeneric, '\[\$SATK_WAIT,\s*\$ATTACK_FX_TO_LOSS_MS') = 1, _
+            "le battement generique vaut $ATTACK_FX_TO_LOSS_MS")
+    _ok(StringInStr($sGeneric, "$SATK_GENERIC_HOLD_MS") = 0, _
+            "la partition generique n'attend plus $SATK_GENERIC_HOLD_MS")
     ; --- 2 bis. Le cri d'attaque est un defaut, pas un pas de partition -------
     ; La regression que ce bloc surveille est celle qui a motive l'US #1019 : le
     ; cri etait ecrit ligne a ligne dans les partitions, et 23 des 26 mises en
