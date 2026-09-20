@@ -6623,10 +6623,9 @@ Func Render_DrawScene()
         Render_DrawHomeInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Le groupe mur SDB n'est plus dans la couche statique : il se dessine
         ; toujours apres les elements de la piece principale (glows compris),
-        ; avant ou apres James selon sa position.
-        If Not Render_ShouldDrawHomeSdbWallInFrontOfTeacher() Then
-            Render_DrawHomeSdbWallToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
-        EndIf
+        ; avant ou apres James selon sa position (couche arriere ici, couche
+        ; avant dans Render_DrawHomeFrontLayerToGraphics).
+        Render_DrawHomeSdbWallLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
         Perf_End($PERF_SECTION_CLASSROOM)
         Perf_Begin($PERF_SECTION_FOREGROUND)
         Render_DrawTeacher()

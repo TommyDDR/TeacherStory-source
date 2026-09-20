@@ -23,6 +23,10 @@ Global Const $HOME_CAND_COLS = $HT_COL_USER0 + 4
 Global $g_iHomeHoverKind = -1
 Global $g_iHomeHoverDecorIndex = -1
 
+; Etapes de l'ordre de dessin pendant la correction des copies (issue #1043),
+; cf. Render_GetHomeCorrectZOrderStage.
+Global Enum $HOME_CORRECT_ZORDER_NORMAL, $HOME_CORRECT_ZORDER_CHAIR_BEHIND, $HOME_CORRECT_ZORDER_ALL_BEHIND
+
 Func Render_DrawHomeInteractiveGlows($hGraphics)
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
@@ -121,16 +125,39 @@ Func Render_DrawHomeValeurFrameToGraphics($hGraphics)
     Next
 EndFunc
 
-; Contenu pur du groupe mur SdB (bureau, papiers, murs, sanitaires), SANS le
-; glow pulse : c'est le builder du calque mobilier (issue #565), appele a la
+; Contenu pur du groupe mur SdB (chaise, bureau, papiers, murs, sanitaires), SANS
+; le glow pulse : c'est le builder du calque mobilier (issue #565), appele a la
 ; reconstruction de la scene statique. L'ordre de dessin est celui d'origine.
+; Decoupe en quatre morceaux pour la correction des copies (issue #1043), ou
+; James s'intercale entre eux selon l'etape.
 Func Render_DrawHomeSdbWallGroupToGraphics($hGraphics)
+    Render_DrawHomeSdbWallChairToGraphics($hGraphics)
+    Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
+    Render_DrawHomeSdbWallPapersToGraphics($hGraphics)
+    Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
+EndFunc
+
+; Chaise du bureau.
+Func Render_DrawHomeSdbWallChairToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $HOME_RENDER_X + 93, $HOME_RENDER_Y + 51)
+EndFunc
+
+; Bureau et son bazar.
+Func Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
+EndFunc
+
+; Copies posees sur le bureau : toujours devant James pendant la correction,
+; meme quand il est "sur le bureau".
+Func Render_DrawHomeSdbWallPapersToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
+EndFunc
+
+; Murs de la SdB et sanitaires.
+Func Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
     ; Mur de la SdB : la base (SDB_MUR) tourne avec "Murs exterieurs" ; le papier
     ; peint est un overlay TOUJOURS affiche, independant, pilote/teinte uniquement
     ; par "Mur SdB" (boucle WALLPAPER_ALT_1 <-> WALLPAPER_ALT_2).
@@ -141,22 +168,69 @@ Func Render_DrawHomeSdbWallGroupToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_BAIGNOIRE), $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
 EndFunc
 
-Func Render_DrawHomeSdbWallToGraphics($hGraphics)
-    ; Groupe non anime : 1 blit du calque mobilier au lieu de ~11 draws par
-    ; frame (issue #565). Fallback en dessin direct si le calque n'existe pas.
-    If Not Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerABitmap) Then
-        Render_DrawHomeSdbWallGroupToGraphics($hGraphics)
-    EndIf
-    ; Corriger les copies n'est proposee que pendant une mission active : dans le
-    ; hub post-mission (maison, mission validee), seuls le canape et l'ordinateur
-    ; restent interactifs, donc pas de glow sur le bureau. Le glow pulse chaque
-    ; frame : il reste hors calque, et paper_2 est redessine par-dessus pour
-    ; conserver l'ordre glow-derriere-objet.
+; Glow pulse des copies a corriger + redessin de paper_2 par-dessus. Corriger
+; les copies n'est proposee que pendant une mission active : dans le hub
+; post-mission (maison, mission validee), seuls le canape et l'ordinateur
+; restent interactifs, donc pas de glow sur le bureau. Le glow pulse chaque
+; frame : il reste hors calque, et paper_2 est redessine par-dessus pour
+; conserver l'ordre glow-derriere-objet.
+Func Render_DrawHomeSdbWallPaperGlowToGraphics($hGraphics)
     If Mission_HasActive() And Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, 80, _
                 ($g_iHomeHoverKind = $HOME_HIT_COPIES))
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
     EndIf
+EndFunc
+
+; Groupe mur SdB dans le pipeline home, en deux appels par frame : couche
+; arriere (avant James) puis couche avant (apres James).
+;
+; Hors correction, le groupe entier est dessine dans une seule des deux couches
+; (blit du calque), selon Render_ShouldDrawHomeSdbWallInFrontOfTeacher.
+; Pendant la correction des copies, James s'intercale dans le groupe, en
+; dessin direct hors calque (rare), comme le bloc reunion de la salle des
+; profs :
+;   CHAIR_BEHIND : chaise derriere ; bureau, copies, murs et glow devant ;
+;   ALL_BEHIND   : chaise, bureau et murs derriere ; copies et glow devant
+;                  (les copies restent toujours devant James).
+Func Render_DrawHomeSdbWallLayerToGraphics($hGraphics, $bFrontLayer)
+    If $hGraphics = 0 Then
+        Return
+    EndIf
+
+    Switch Render_GetHomeCorrectZOrderStage()
+        Case $HOME_CORRECT_ZORDER_CHAIR_BEHIND
+            If $bFrontLayer Then
+                Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
+                Render_DrawHomeSdbWallPapersToGraphics($hGraphics)
+                Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
+                Render_DrawHomeSdbWallPaperGlowToGraphics($hGraphics)
+            Else
+                Render_DrawHomeSdbWallChairToGraphics($hGraphics)
+            EndIf
+            Return
+        Case $HOME_CORRECT_ZORDER_ALL_BEHIND
+            If $bFrontLayer Then
+                Render_DrawHomeSdbWallPapersToGraphics($hGraphics)
+                Render_DrawHomeSdbWallPaperGlowToGraphics($hGraphics)
+            Else
+                Render_DrawHomeSdbWallChairToGraphics($hGraphics)
+                Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
+                Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
+            EndIf
+            Return
+    EndSwitch
+
+    If $bFrontLayer <> Render_ShouldDrawHomeSdbWallInFrontOfTeacher() Then
+        Return
+    EndIf
+
+    ; Groupe non anime : 1 blit du calque mobilier au lieu de ~11 draws par
+    ; frame (issue #565). Fallback en dessin direct si le calque n'existe pas.
+    If Not Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerABitmap) Then
+        Render_DrawHomeSdbWallGroupToGraphics($hGraphics)
+    EndIf
+    Render_DrawHomeSdbWallPaperGlowToGraphics($hGraphics)
 EndFunc
 
 Func Render_GetHomeShareExperienceChairWorldPosition(ByRef $iChairWorldX, ByRef $iChairWorldY, ByRef $bReturningChair)
@@ -188,16 +262,13 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
             $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
     Local $bReturningChair = False
     Local $bDrawCoffeeTableInFrontOfTeacher = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
-    Local $bDrawSdbWallInFrontOfTeacher = Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
     Local $iChairWorldX = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X
     Local $iChairWorldY = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetHomeShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
     If $bDrawCoffeeTableInFrontOfTeacher Then
         Render_DrawHomeCoffeeTableToGraphics($hGraphics)
     EndIf
-    If $bDrawSdbWallInFrontOfTeacher Then
-        Render_DrawHomeSdbWallToGraphics($hGraphics)
-    EndIf
+    Render_DrawHomeSdbWallLayerToGraphics($hGraphics, True)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
     If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
@@ -217,6 +288,38 @@ Func Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
     ; Phase de boucle de la correction : James passe par-dessus la table basse.
     If $g_bCorrectCopiesOverTable Then Return False
     Return Not Render_IsTeacherInFrontOfHomeCoffeeTable()
+EndFunc
+
+; Ordre de dessin de James par rapport au bureau pendant la correction des
+; copies chez soi (issue #1043). Le trajet vers CORRECT_CHAIR passe forcement
+; par CORRECT_CHAIR_EXIT (seul lien entrant du node) :
+;   NORMAL       : hors correction, ou trajet aller avant CORRECT_CHAIR_EXIT
+;                  (tri geometrique habituel) ;
+;   CHAIR_BEHIND : James a passe CORRECT_CHAIR_EXIT et marche vers le bureau
+;                  (dernier segment du chemin), s'assoit (intro), se releve
+;                  (outro) ou repart vers la sortie : devant la chaise,
+;                  derriere le bureau ;
+;   ALL_BEHIND   : phase de boucle de l'animation de correction
+;                  ($g_bCorrectCopiesOverTable, frames 4+) : James "sur le
+;                  bureau", devant la chaise, le bureau et les murs ; seules
+;                  les copies restent devant lui.
+; L'arrivee a CORRECT_CHAIR_EXIT au retour termine la cinematique, donc le
+; retour a NORMAL est implicite. Enum declare en tete de fichier.
+
+Func Render_GetHomeCorrectZOrderStage()
+    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_CORRECT Then Return $HOME_CORRECT_ZORDER_NORMAL
+    Switch $g_tScene[$SCENE_PROF_ACTION_PHASE]
+        Case $TEACHER_ACTION_PHASE_HOLD
+            If $g_bCorrectCopiesOverTable Then Return $HOME_CORRECT_ZORDER_ALL_BEHIND
+            Return $HOME_CORRECT_ZORDER_CHAIR_BEHIND
+        Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
+            ; Dernier point du chemin = CORRECT_CHAIR, l'avant-dernier =
+            ; CORRECT_CHAIR_EXIT : James l'a passe des qu'il vise le dernier.
+            If $g_iSceneMovePathIndex >= $g_iSceneMovePathCount - 1 Then Return $HOME_CORRECT_ZORDER_CHAIR_BEHIND
+        Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
+            Return $HOME_CORRECT_ZORDER_CHAIR_BEHIND
+    EndSwitch
+    Return $HOME_CORRECT_ZORDER_NORMAL
 EndFunc
 
 Func Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
