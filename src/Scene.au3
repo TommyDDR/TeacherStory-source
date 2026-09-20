@@ -348,6 +348,13 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
+    ; Buff twinoide (issue #1041) : il ne vaut que pour le cours en cours. En
+    ; quittant la classe le glow s'eteint et le buff est PERDU, il ne revient pas
+    ; au prochain cours (les compteurs d'actions sont soldes par
+    ; CourseAssistant_ResetRuntime dans les branches ci-dessous).
+    If $iSceneType <> $SCENE_TYPE_SCHOOL Then
+        $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
+    EndIf
     $g_bReplayTextPending = False ; pas de "Rejouez !" en attente d'une scene a l'autre (#463)
     $g_hReplayTextTimer = 0
     $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = 0

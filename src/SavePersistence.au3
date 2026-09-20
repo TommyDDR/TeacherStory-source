@@ -243,6 +243,11 @@ Func Save_LoadTeacherState()
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
         $g_tScene[$SCENE_TURN_ELAPSED] = Int(Number($aRow[34]))
     EndIf
+    ; Buff twinoide (issue #1041) : perdu en sortant de classe. Une sauvegarde
+    ; anterieure au correctif peut encore porter le glow hors ecole.
+    If $g_tScene[$SCENE_ACTIVE_TYPE] <> $SCENE_TYPE_SCHOOL Then
+        $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
+    EndIf
     If $g_tScene[$SCENE_TURN_ELAPSED] < 0 Then
         $g_tScene[$SCENE_TURN_ELAPSED] = 0
     ElseIf $g_tScene[$SCENE_TURN_ELAPSED] > $g_tScene[$SCENE_TURN_MAX] Then
