@@ -51,9 +51,14 @@ Func State_IsStudentActive($iStudentId)
     EndIf
     ; Retard, exclusion, ou absence « toilettes » (US #735) : l'eleve n'est ni
     ; ciblable ni attaquant tant qu'il n'est pas (re)venu en cours.
-    If Student_IsLate($iStudentId) Or Student_IsExcluded($iStudentId) Or Student_IsAtToilet($iStudentId) Then
-        Return False
-    EndIf
+    ;
+    ; Colonnes lues en direct plutot que par Student_IsLate / Student_IsExcluded /
+    ; Student_IsAtToilet (issue #1033) : ce test tombe par eleve et par frame dans
+    ; le rendu de la classe, et les trois helpers ne font que refaire la garde
+    ; d'indice deja passee ci-dessus. Ils restent la pour leurs autres appelants.
+    If Int($g_aStudents[$iStudentId][$STUDENT_LATE_TURNS]) > 0 Then Return False
+    If Int($g_aStudents[$iStudentId][$STUDENT_EXCLUDED]) <> 0 Then Return False
+    If Int($g_aStudents[$iStudentId][$STUDENT_TOILET_TURNS]) > 0 Then Return False
     Return (Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0)
 EndFunc
 

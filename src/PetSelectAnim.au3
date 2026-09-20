@@ -247,6 +247,11 @@ EndFunc
 ; $PET_SELECT_GLOW_BLINK_COUNT fois pendant la phase de charge. Appelee par frame
 ; et par eleve (Render_GetStudentGlowKind) : le test de phase sort tout de suite
 ; hors sequence, et un seul eleve est concerne.
+; Garde sans eleve du clignotement, pour le prefiltre par frame (issue #1033).
+Func PetSelect_IsGlowSequenceActive()
+    Return (SkillAnim_HopGetPhase($SKILLHOP_SLOT_PET_SELECT) = $PET_SELECT_PHASE_FX)
+EndFunc
+
 Func PetSelect_IsStudentGlowing($iIndex)
     If SkillAnim_HopGetPhase($SKILLHOP_SLOT_PET_SELECT) <> $PET_SELECT_PHASE_FX Then Return False
     If $iIndex < 0 Or $iIndex <> SkillAnim_HopGetStudent($SKILLHOP_SLOT_PET_SELECT) Then Return False

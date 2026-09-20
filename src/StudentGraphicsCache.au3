@@ -1109,13 +1109,32 @@ Func Student_EnsureCompositeUpper($iIndex)
     Local $iMouthId = Student_GetCurrentMouthId($iIndex)
     Local $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
     Local $iEyesId = Student_GetCurrentEyesId($iIndex)
-    Local $bHeadTurned = Student_IsHeadTurned($iIndex)
-    Local $iFaceShakeX = Student_GetFaceShakeX($iIndex)
-    Local $iHeadTintStep = Student_GetHeadTintStep($iIndex)
-    Local $iHeadTintRgb = Student_GetHeadTintRgb($iIndex)
-    Local $iHeadBobY = Student_GetHeadBobY($iIndex)
-    Local $iHeadOffsetX = Student_GetHeadOffsetX($iIndex)
-    Local $iHeadOffsetY = Student_GetHeadOffsetY($iIndex)
+
+    ; Six valeurs de cle lues DIRECTEMENT dans leurs tableaux au lieu de leurs
+    ; getters (issue #1033) : ces getters ne font rien d'autre qu'une garde
+    ; d'indice, et cette fonction tombe par eleve et par frame sur les ~24 tables
+    ; de la classe. Meme geste que la lecture directe de $g_aTableDepthY dans
+    ; Render_DrawDepthSortedClassroom.
+    ; Les six tableaux sont dimensionnes ENSEMBLE a l'effectif (cf.
+    ; Student_RebuildCompositeCache), d'ou une seule garde ; le tour de tete a
+    ; la sienne, son tableau etant dimensionne de son cote (StudentLogic.au3).
+    ; Valeurs de repli identiques a celles des getters -- pour la teinte, la
+    ; couleur de repli et non 0 : la teinte est MULTIPLICATIVE.
+    Local $iFaceShakeX = 0
+    Local $iHeadTintStep = 0
+    Local $iHeadTintRgb = $COLOR_STUDENT_HEAD_ANGER_RGB
+    Local $iHeadBobY = 0
+    Local $iHeadOffsetX = 0
+    Local $iHeadOffsetY = 0
+    If $iIndex < UBound($g_aStudentFaceShakeX) Then
+        $iFaceShakeX = Int($g_aStudentFaceShakeX[$iIndex])
+        $iHeadTintStep = Int($g_aStudentHeadTintStep[$iIndex])
+        $iHeadTintRgb = Int($g_aStudentHeadTintRgb[$iIndex])
+        $iHeadBobY = Int($g_aStudentHeadBobY[$iIndex])
+        $iHeadOffsetX = Int($g_aStudentHeadOffsetX[$iIndex])
+        $iHeadOffsetY = Int($g_aStudentHeadOffsetY[$iIndex])
+    EndIf
+    Local $bHeadTurned = ($iIndex < UBound($g_aStudentHeadTurned) And $g_aStudentHeadTurned[$iIndex])
     If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
             And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex _
             And $g_aStudentCompositeEyes[$iIndex] = $iEyesId _

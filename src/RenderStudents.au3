@@ -462,6 +462,13 @@ Func Render_DrawDepthSortedClassroom()
 
     Local $iNextActor = 0
     Local $iTableAsset = Render_GetClassroomTableAsset()
+    ; Deux reponses valables pour TOUTE la passe : elles ne dependent pas de la
+    ; table (issue #1033). Le mode selection remonte a une resolution de skill
+    ; (Scene_IsStudentSelectionMode) et les trois glows de sequence a un test de
+    ; phase ; les evaluer par table les payait 24 fois pour un resultat unique.
+    Local $bSelectionMode = Scene_IsStudentSelectionMode()
+    Local $bGlowSequence = (Concentration_IsGlowSequenceActive() Or PetSelect_IsGlowSequenceActive() Or _
+            StudentAttackAnim_IsGlowSequenceActive())
     ; Cache de layout garanti frais par le Scene_EnsureTableLayoutCache ci-dessus :
     ; on lit directement $g_aTableDepthY/$g_aTableWorldX au lieu de repasser par les
     ; getters (Render_GetTableGroupDepthY / Scene_GetTableWorldX), qui rappellent
@@ -474,7 +481,7 @@ Func Render_DrawDepthSortedClassroom()
             $iNextActor += 1
         WEnd
 
-        Render_DrawTableGroup($iTableIndex, $iTableAsset)
+        Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSequence)
     Next
 
     While $iNextActor < $iActorCount
@@ -884,41 +891,49 @@ EndFunc
 ; enchaine lui-meme Student_IsLate + Student_IsExcluded + Student_IsAtToilet.
 ; Appelee une fois par table et par frame, cette fonction coutait donc ~8 appels
 ; redondants x 24 tables. Resultat identique, un seul test d'activite.
-Func Render_GetStudentGlowKind($iIndex)
+;
+; Les trois reponses qui ne dependent pas de l'eleve arrivent en parametre, deja
+; resolues pour la frame par l'appelant (issue #1033) : $bDefeated (l'inverse de
+; State_IsStudentActive, lu pour la cle du composite juste avant), $bSelectionMode
+; et $bGlowSequenceActive -- vrai quand une des trois sequences clignotantes
+; tourne, seul cas ou leurs tests par eleve ont une chance de repondre oui.
+Func Render_GetStudentGlowKind($iIndex, $bDefeated, $bSelectionMode, $bGlowSequenceActive)
     If $iIndex < 0 Then
         Return 0
     EndIf
 
-    ; Glow magenta de « Concentration » (US #796) : il prime sur les trois
-    ; autres, le temps de la sequence. Il clignote, donc la valeur rendue ici
-    ; alterne entre 4 et le glow habituel -- c'est ce qui salit le composite de
-    ; la table a chaque changement d'etat, et rien d'autre.
-    If Concentration_IsStudentGlowing($iIndex) Then
-        Return 4
-    EndIf
+    If $bGlowSequenceActive Then
+        ; Glow magenta de « Concentration » (US #796) : il prime sur les trois
+        ; autres, le temps de la sequence. Il clignote, donc la valeur rendue ici
+        ; alterne entre 4 et le glow habituel -- c'est ce qui salit le composite de
+        ; la table a chaque changement d'etat, et rien d'autre.
+        If Concentration_IsStudentGlowing($iIndex) Then
+            Return 4
+        EndIf
 
-    ; Glow jaune du nouveau chouchou (US #904) : meme mecanique, et les deux
-    ; sequences ne peuvent pas se chevaucher (« Concentration » est une attaque,
-    ; designer un chouchou est une action gratuite jouee seule).
-    If PetSelect_IsStudentGlowing($iIndex) Then
-        Return 5
-    EndIf
+        ; Glow jaune du nouveau chouchou (US #904) : meme mecanique, et les deux
+        ; sequences ne peuvent pas se chevaucher (« Concentration » est une attaque,
+        ; designer un chouchou est une action gratuite jouee seule).
+        If PetSelect_IsStudentGlowing($iIndex) Then
+            Return 5
+        EndIf
 
-    ; Glow du lanceur d'une attaque d'eleve (US #1006) : meme mecanique encore,
-    ; et pas de chevauchement possible avec les deux precedents -- les eleves ne
-    ; ripostent qu'une fois l'action de James entierement resolue.
-    If StudentAttackAnim_IsStudentGlowing($iIndex) Then
-        Return 6
+        ; Glow du lanceur d'une attaque d'eleve (US #1006) : meme mecanique encore,
+        ; et pas de chevauchement possible avec les deux precedents -- les eleves ne
+        ; ripostent qu'une fois l'action de James entierement resolue.
+        If StudentAttackAnim_IsStudentGlowing($iIndex) Then
+            Return 6
+        EndIf
     EndIf
 
     Local $bInGlowArray = ($iIndex < UBound($g_aStudentGlowActive))
     If $bInGlowArray And $g_aStudentGlowActive[$iIndex] Then
         Return 1
     EndIf
-    If Not State_IsStudentActive($iIndex) Then
+    If $bDefeated Then
         Return 0
     EndIf
-    If Not Scene_IsStudentSelectionMode() Then
+    If Not $bSelectionMode Then
         Return 0
     EndIf
     ; Eleve survole en mode selection : glow de survol (et non selectionnable).
@@ -1096,7 +1111,10 @@ Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentInde
     Return True
 EndFunc
 
-Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
+; $bSelectionMode et $bGlowSequenceActive sont resolus UNE fois par frame par
+; l'unique appelant (Render_DrawDepthSortedClassroom) : ils ne dependent pas de la
+; table. Cf. issue #1033.
+Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSequenceActive)
     ; Exclusion (US #727) : la table de l'eleve exclu detache est rendue en direct
     ; (hors cache) et sans son plateau (chaise seule) ; le plateau est redessine
     ; une fois dans la passe acteur. Bypass le cache pour ne pas y figer un
@@ -1167,7 +1185,9 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset)
         Student_EnsureCompositeLower($iStudentIndex)
         Student_EnsureCompositeUpper($iStudentIndex)
         $iStudentVersion = Render_GetStudentVisualVersion($iStudentIndex)
-        $iGlowKind = Render_GetStudentGlowKind($iStudentIndex)
+        ; L'activite de l'eleve est deja connue ($bDefeated) : elle n'est pas
+        ; recalculee dans le glow (issue #1033).
+        $iGlowKind = Render_GetStudentGlowKind($iStudentIndex, $bDefeated, $bSelectionMode, $bGlowSequenceActive)
         If $iStudentIndex < UBound($g_aStudentBarsHp) Then
             $iBarsHp = Int($g_aStudentBarsHp[$iStudentIndex])
             $iBarsBoredom = Int($g_aStudentBarsBoredom[$iStudentIndex])

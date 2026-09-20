@@ -198,6 +198,12 @@ EndFunc
 ; $CONCENTRATION_GLOW_BLINK_COUNT fois pendant la phase des cibles. Appelee par
 ; frame et par eleve (Render_GetStudentGlowKind) : le test de phase sort tout de
 ; suite hors sequence, et la file des cibles tient en quelques entrees.
+; Garde sans eleve de Concentration_IsStudentGlowing, pour le prefiltre par frame
+; du glow (issue #1033) : hors de cette phase, aucun eleve ne clignote.
+Func Concentration_IsGlowSequenceActive()
+    Return ($g_iConcentrationPhase = $CONCENTRATION_PHASE_TARGETS)
+EndFunc
+
 Func Concentration_IsStudentGlowing($iIndex)
     If $g_iConcentrationPhase <> $CONCENTRATION_PHASE_TARGETS Then Return False
     If $iIndex < 0 Then Return False

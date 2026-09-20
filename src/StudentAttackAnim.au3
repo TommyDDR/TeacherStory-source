@@ -1886,6 +1886,12 @@ EndFunc
 ; Vrai quand le contour doit etre dessine autour de cet eleve. Appelee par frame
 ; et par eleve (Render_GetStudentGlowKind) : le test de locuteur sort tout de
 ; suite hors mise en scene, et un seul eleve est concerne.
+; Garde sans eleve du clignotement, pour le prefiltre par frame (issue #1033) :
+; aucun lanceur designe, personne ne clignote.
+Func StudentAttackAnim_IsGlowSequenceActive()
+    Return ($g_iStudentAttackGlowStudent >= 0)
+EndFunc
+
 Func StudentAttackAnim_IsStudentGlowing($iIndex)
     If $g_iStudentAttackGlowStudent < 0 Or $iIndex <> $g_iStudentAttackGlowStudent Then Return False
 
