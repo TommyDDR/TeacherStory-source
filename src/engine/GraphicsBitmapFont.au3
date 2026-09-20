@@ -181,7 +181,10 @@ Func Render_CreateTintedBitmapFontImage($iColor)
 
     _GDIPlus_BitmapUnlockBits($hTintedBitmap, $tTintedData)
     _GDIPlus_BitmapUnlockBits($g_hBitmapFontImage, $tSourceData)
-    Return $hTintedBitmap
+    ; Planche finie : elle n'est plus que BLITTEE, un glyphe a la fois et souvent
+    ; par frame (textes flottants, compteurs, debug) -- et jamais source d'une
+    ; matrice de couleur. Elle passe donc en PARGB (issue #1039).
+    Return Render_MakePremultipliedBitmap($hTintedBitmap)
 EndFunc
 
 Func Render_GetBitmapFontImageForColor($iColor = $COLOR_WHITE)

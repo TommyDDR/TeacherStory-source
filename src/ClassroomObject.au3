@@ -857,7 +857,8 @@ Func ClassroomObject_DrawGlow($hGraphics, $hGlowBitmap)
     Local $iPad = Render_ScaledSize($CLASS_OBJECT_GLOW_RADIUS)
     Local $iScreenX = Render_WorldToScreenX($g_iClassObjectWorldX) - $iPad
     Local $iScreenY = Render_WorldToScreenY($g_iClassObjectWorldY) - $iPad
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iScreenX, $iScreenY, _
+    ; Copie PARGB (issue #1039).
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, Render_GetGlowBlitBitmap($hGlowBitmap), $iScreenX, $iScreenY, _
             Render_ScaledSize($CLASS_OBJECT_FRAME_WIDTH + ($CLASS_OBJECT_GLOW_RADIUS * 2)), _
             Render_ScaledSize($CLASS_OBJECT_FRAME_HEIGHT + ($CLASS_OBJECT_GLOW_RADIUS * 2)))
 EndFunc

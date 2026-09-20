@@ -2203,6 +2203,13 @@ Global $g_tInputKeyboardState = 0
 Global Const $GLOW_FADE_LEVELS = 16
 Global $g_aFadedGlowSources[0]
 Global $g_aFadedGlowBitmaps[0][$GLOW_FADE_LEVELS + 1]
+; Index handle de glow -> ligne du cache (issue #1039). Le cache etait retrouve
+; par balayage lineaire de $g_aFadedGlowSources ; il ne portait qu'une poignee de
+; glows pulses, mais depuis que les blits a pleine opacite y passent aussi il peut
+; compter plus de cent lignes (jusqu'a cinq contours par eleve) -- un balayage par
+; blit et par frame. Cle en CHAINE : un handle depasse 2^31 et AutoIt refuse un
+; indice de Map entier hors bornes (cf. [[project_autoit_map_keys]]).
+Global $g_mFadedGlowIndex[]
 ; Scalaires rapides pour court-circuiter la construction du cache key HUD (évite JoinIntList × 3+)
 Global $g_iHudScalarHP = -999
 Global $g_iHudScalarTurnElapsed = -999
@@ -4568,7 +4575,11 @@ Func Render_CreateHudGrayscaleBitmap($iAsset)
     _GDIPlus_BitmapUnlockBits($hSourceBitmap, $tSourceData)
 
     _GDIPlus_BitmapDispose($hSourceBitmap)
-    Return $hGrayBitmap
+    ; Icone finie : uniquement blittee ensuite (les sept sites de RenderHud la
+    ; dessinent sans attributs), donc PARGB (issue #1039). Elle n'est pas dans la
+    ; couche par frame mais le cache du HUD est reconstruit des que la vie ou le
+    ; sablier bouge, soit en continu pendant leurs animations.
+    Return Render_MakePremultipliedBitmap($hGrayBitmap)
 EndFunc
 
 Func Render_CreateHudGlowBitmap($bSelected = False)
@@ -4818,18 +4829,44 @@ Func Render_DisposeFadedGlowCache()
     Next
     ReDim $g_aFadedGlowSources[0]
     ReDim $g_aFadedGlowBitmaps[0][$GLOW_FADE_LEVELS + 1]
+    Local $mEmpty[]
+    $g_mFadedGlowIndex = $mEmpty
 EndFunc
 
 ; Bitmap du glow pre-fondu au niveau demande (0..$GLOW_FADE_LEVELS), construit
 ; a la demande. 0 si echec (l'appelant retombe sur la matrice couleur directe).
+; Copie PARGB d'un bitmap de glow, pour les blits A PLEINE OPACITE (issue
+; #1039). Les bitmaps de glow naissent en ARGB non premultiplie -- ils sont
+; remplis par LockBits, et un calcul d'alpha ne vaut que sur des composantes non
+; premultipliees -- format ~3x plus lent au DrawImage, GDI+ premultipliant alors
+; chaque pixel a chaque blit.
+;
+; La copie renvoyee est le niveau de fondu PLEIN du cache ci-dessous : sa cible
+; est en PARGB et son facteur d'alpha vaut 1, les pixels sont donc les memes.
+; Rien de neuf a allouer ni a inventer, au prix d'une copie par bitmap de glow
+; reellement blitte a pleine opacite.
+;
+; L'ORIGINAL ARGB RESTE LA SOURCE des niveaux fondus, et c'est la raison pour
+; laquelle il n'est pas converti sur place : une matrice de couleur s'applique
+; sur des composantes non premultipliees.
+Func Render_GetGlowBlitBitmap($hGlowBitmap)
+    If $hGlowBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $hFull = Render_GetFadedGlowBitmap($hGlowBitmap, $GLOW_FADE_LEVELS)
+    If $hFull = 0 Then
+        Return $hGlowBitmap
+    EndIf
+    Return $hFull
+EndFunc
+
 Func Render_GetFadedGlowBitmap($hGlowBitmap, $iLevel)
+    Local $sKey = String($hGlowBitmap)
     Local $iEntry = -1
-    For $i = 0 To UBound($g_aFadedGlowSources) - 1
-        If $g_aFadedGlowSources[$i] = $hGlowBitmap Then
-            $iEntry = $i
-            ExitLoop
-        EndIf
-    Next
+    If MapExists($g_mFadedGlowIndex, $sKey) Then
+        $iEntry = $g_mFadedGlowIndex[$sKey]
+    EndIf
     If $iEntry < 0 Then
         $iEntry = UBound($g_aFadedGlowSources)
         ReDim $g_aFadedGlowSources[$iEntry + 1]
@@ -4838,6 +4875,7 @@ Func Render_GetFadedGlowBitmap($hGlowBitmap, $iLevel)
         For $iL = 0 To $GLOW_FADE_LEVELS
             $g_aFadedGlowBitmaps[$iEntry][$iL] = 0
         Next
+        $g_mFadedGlowIndex[$sKey] = $iEntry
     EndIf
 
     If $g_aFadedGlowBitmaps[$iEntry][$iLevel] <> 0 Then
@@ -4898,7 +4936,8 @@ Func Render_DrawWorldGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iAsset, $iW
     Local $iGlowY = $iAssetScreenY - Int(($iGlowDrawHeight - $iAssetDrawHeight) / 2)
 
     If $fAlpha >= 0.995 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight)
+        ; Copie PARGB (issue #1039) : meme image, blit sans premultiplication.
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, Render_GetGlowBlitBitmap($hGlowBitmap), $iGlowX, $iGlowY, $iGlowDrawWidth, $iGlowDrawHeight)
         Return
     EndIf
 
@@ -6717,7 +6756,8 @@ Func Render_DrawEmptySeatGhost($iTableIndex)
         Local $hGlow = Render_GetSwapEmptySeatGlow()
         If $hGlow <> 0 Then
             Local $iGlowPad = Render_ScaledSize($SWAP_EMPTY_SEAT_GLOW_RADIUS)
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlow, _
+            ; Copie PARGB (issue #1039).
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetGlowBlitBitmap($hGlow), _
                     $iDrawX - $iGlowPad, $iDrawY - $iGlowPad, _
                     Render_ScaledSize($iFrameWidth + ($SWAP_EMPTY_SEAT_GLOW_RADIUS * 2)), _
                     Render_ScaledSize($iSheetHeight + ($SWAP_EMPTY_SEAT_GLOW_RADIUS * 2)))
@@ -6810,7 +6850,8 @@ Func Render_DrawScreenGlowBitmapToGraphics($hGraphics, $hGlowBitmap, $iX, $iY, $
 
     Local $iGlowX = $iX - Int(($iGlowWidth - $iWidth) / 2)
     Local $iGlowY = $iY - Int(($iGlowHeight - $iHeight) / 2)
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
+    ; Copie PARGB (issue #1039).
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, Render_GetGlowBlitBitmap($hGlowBitmap), $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
 EndFunc
 
 ; La table de glyphes est STATIC : declaree en Local, AutoIt reconstruisait ses 80

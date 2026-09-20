@@ -1503,7 +1503,9 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
     Local $iGlowDstX = $iCompositeDstX - Int(($iGlowDstWidth - $iCompositeDstWidth) / 2)
     Local $iGlowDstY = $iCompositeDstY - Int(($iGlowDstHeight - $iCompositeDstHeight) / 2)
-    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
+    ; Copie PARGB (issue #1039) : ce chemin est celui de la table dessinee hors
+    ; cache, donc rejoue a chaque frame le temps d'un saut ou d'une glisse.
+    _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetGlowBlitBitmap($hGlowBitmap), $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
 EndFunc
 
 Func Render_DrawStudentLower($iIndex, $iX, $iY, $bDefeated)

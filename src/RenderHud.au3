@@ -808,7 +808,8 @@ Func Render_DrawHudSlotGlowToGraphics($hGraphics, $iType, $iIndex, $iHudY, $iLif
     Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
     Local $iGlowX = $iX - Int(($iGlowWidth - $iWidth) / 2)
     Local $iGlowY = $iY - Int(($iGlowHeight - $iHeight) / 2)
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hGlowBitmap, $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
+    ; Copie PARGB (issue #1039).
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, Render_GetGlowBlitBitmap($hGlowBitmap), $iGlowX, $iGlowY, $iGlowWidth, $iGlowHeight)
 EndFunc
 
 Func Render_DrawHudCountersToGraphics($hGraphics, $iHudY)

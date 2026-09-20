@@ -116,6 +116,41 @@ Func Render_CreateFadedSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight, $
     Return $hBitmap
 EndFunc
 
+; --- Passage en PARGB d'un buffer fini (issue #1039) ------------------------
+; A appeler sur un bitmap ARGB une fois ses pixels ECRITS (LockBits termine, plus
+; aucune ecriture prevue) et seulement s'il sera BLITTE tel quel : GDI+ blende
+; les sources premultipliees ~3x plus vite, la premultiplication par pixel etant
+; sinon refaite a chaque DrawImage. Meme conversion que pour les assets charges
+; (cf. Render_LoadImage).
+;
+; A NE PAS appeler sur un bitmap qui sert de SOURCE A UNE MATRICE DE COULEUR
+; (ImageAttributes) : une matrice s'applique sur des composantes NON
+; premultipliees, et la conversion ferait deriver le resultat -- c'est ce qui
+; avait fait ecarter la conversion en #565. Ni, evidemment, sur un buffer encore
+; destine a LockBits.
+;
+; Renvoie la copie PARGB et libere l'original ; renvoie l'original inchange si la
+; copie echoue (perte de perf, jamais de perte d'image).
+Func Render_MakePremultipliedBitmap($hBitmap)
+    If $hBitmap = 0 Then
+        Return 0
+    EndIf
+
+    Local $iWidth = _GDIPlus_ImageGetWidth($hBitmap)
+    Local $iHeight = _GDIPlus_ImageGetHeight($hBitmap)
+    If $iWidth < 1 Or $iHeight < 1 Then
+        Return $hBitmap
+    EndIf
+
+    Local $hPremultiplied = _GDIPlus_BitmapCloneArea($hBitmap, 0, 0, $iWidth, $iHeight, $GDIP_PXF32PARGB)
+    If $hPremultiplied = 0 Then
+        Return $hBitmap
+    EndIf
+
+    _GDIPlus_BitmapDispose($hBitmap)
+    Return $hPremultiplied
+EndFunc
+
 ; --- Bitmap hors ecran + son contexte graphique (issue #979) ----------------
 ; Alloue un bitmap et son contexte graphique en un appel, avec le nettoyage du
 ; bitmap si le contexte echoue. Renvoie le bitmap (0 en cas d'echec) et remonte

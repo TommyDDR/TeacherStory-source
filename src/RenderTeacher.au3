@@ -592,7 +592,8 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         Local $iGlowDstY = $iDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
         Local $iGlowDstWidth = Render_ScaledSize($iGlowWidth)
         Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
+        ; Copie PARGB (issue #1039).
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetGlowBlitBitmap($hGlowBitmap), $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
     EndIf
 
     ; Contour rose des degats d'un eleve (US #1023). COUCHE PROPRE, et non une
