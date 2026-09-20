@@ -53,19 +53,23 @@ EndFunc
 ; lus par item dans Render_DrawTeacherHpChanges (indices 11/12).
 ; $iDriftPx : derive horizontale (vers la gauche) pendant la phase de dash.
 ; Defaut = 18 (gains/pertes HP) ; passer 0 pour une montee strictement verticale.
+; $iHoldMs : TENUE entre le dash et le fondu (issue #1047), le texte reste en place
+; a pleine opacite. Defaut 0 = les deux phases historiques s'enchainent.
+; $bEaseIn : le dash ENTRE en fondu (alpha 0 -> 1) et decelere (ease-out) au lieu
+; de glisser lineairement a pleine opacite. Defaut False = dash historique.
 Func Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb = -1, _
         $iRisePx = 8, $iDashMs = $TEACHER_HP_CHANGE_DASH_MS, $iFadeMs = $TEACHER_HP_CHANGE_FADE_MS, _
-        $iDriftPx = 18)
+        $iDriftPx = 18, $iHoldMs = 0, $bEaseIn = False)
     If $sText = "" Then
         Return
     EndIf
 
     Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][13]
+    ReDim $g_aTeacherHpChanges[$iBase + 1][$TEACHER_FLOAT_COLS]
     $g_aTeacherHpChanges[$iBase][0] = $iStartX
     $g_aTeacherHpChanges[$iBase][1] = $iStartY
     $g_aTeacherHpChanges[$iBase][2] = 0
-    $g_aTeacherHpChanges[$iBase][3] = ($iDashMs + $iFadeMs) / 1000
+    $g_aTeacherHpChanges[$iBase][3] = ($iDashMs + $iHoldMs + $iFadeMs) / 1000
     $g_aTeacherHpChanges[$iBase][4] = $g_aTeacherHpChanges[$iBase][3]
     $g_aTeacherHpChanges[$iBase][5] = $TEACHER_HP_CHANGE_TYPE_GAIN
     $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset($iDriftPx)
@@ -75,6 +79,8 @@ Func Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb
     $g_aTeacherHpChanges[$iBase][10] = $iOutlineRgb
     $g_aTeacherHpChanges[$iBase][11] = $iDashMs
     $g_aTeacherHpChanges[$iBase][12] = $iFadeMs
+    $g_aTeacherHpChanges[$iBase][$TEACHER_FLOAT_HOLD_MS] = $iHoldMs
+    $g_aTeacherHpChanges[$iBase][$TEACHER_FLOAT_EASE_IN] = $bEaseIn
 EndFunc
 
 ; Sème un seul texte "tap" flottant a une position ecran donnee. $fDelaySeconds
@@ -470,7 +476,7 @@ Func Teacher_AnimateHpChange($iDelta)
     EndIf
 
     Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][13]
+    ReDim $g_aTeacherHpChanges[$iBase + 1][$TEACHER_FLOAT_COLS]
     $g_aTeacherHpChanges[$iBase][0] = $iStartX
     $g_aTeacherHpChanges[$iBase][1] = $iStartY
     $g_aTeacherHpChanges[$iBase][2] = Abs($iDelta)
@@ -493,6 +499,8 @@ Func Teacher_AnimateHpChange($iDelta)
     $g_aTeacherHpChanges[$iBase][10] = -1
     $g_aTeacherHpChanges[$iBase][11] = $TEACHER_HP_CHANGE_DASH_MS
     $g_aTeacherHpChanges[$iBase][12] = $TEACHER_HP_CHANGE_FADE_MS
+    $g_aTeacherHpChanges[$iBase][$TEACHER_FLOAT_HOLD_MS] = 0
+    $g_aTeacherHpChanges[$iBase][$TEACHER_FLOAT_EASE_IN] = False
 EndFunc
 
 ; Sursaut de James (issue #898). Un nouveau coup pendant le sursaut relance le

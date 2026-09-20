@@ -2058,7 +2058,13 @@ Global $g_fSequencedAttackDelayMs = 0
 ; joue avant le bilan.
 Global $g_iScenePendingTurnDelta = 0
 Global $g_iMissionPendingEndCause = 0
-Global $g_aTeacherHpChanges[0][13]
+; Textes flottants (pertes/gains HP, « Résiste », « Dégâts X2 !! », ...). Les
+; colonnes 0-12 sont historiques et lues par indice litteral ; les deux dernieres
+; (issue #1047) portent la tenue entre dash et fondu, et l'entree en fondu du dash.
+Global Const $TEACHER_FLOAT_HOLD_MS = 13
+Global Const $TEACHER_FLOAT_EASE_IN = 14
+Global Const $TEACHER_FLOAT_COLS = 15
+Global $g_aTeacherHpChanges[0][$TEACHER_FLOAT_COLS]
 ; Sursaut de James quand un eleve lui fait perdre du self-control (issue #898) :
 ; le sprite se decale d'un cran, tient la position, puis revient d'un coup. Pur
 ; decalage de rendu, la position monde ne bouge pas. Timer a 0 = pas de sursaut ;
@@ -2117,6 +2123,12 @@ Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
 ; (remplissage clair, contour = même teinte en plus foncé pour rester lisible).
 Global Const $TEACHER_CRIT_TEXT_COLOR = 0xFF49ACC2
 Global Const $TEACHER_CRIT_OUTLINE_COLOR = 0xFF399CB2
+; Texte flottant du cri de « Bruit strident » (clé [S_HorribleNoise], issue #1047),
+; même style bordé : jaune d'oeuf, contour brun. En RGB comme $TWINOID_FLOAT_COLOR :
+; ces couleurs traversent une ligne de partition (Int() 32 bits) avant le semeur,
+; qui leur rend son alpha opaque.
+Global Const $STUDENT_NOISE_TEXT_RGB = 0xF7D552
+Global Const $STUDENT_NOISE_OUTLINE_RGB = 0x8E6400
 ; Texte flottant "-X" affiché sur l'assistant étranger : HP qu'il a perdus en
 ; absorbant des dégâts à la place de James.
 Global Const $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR = 0xFFFDA169
