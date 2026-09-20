@@ -28,6 +28,7 @@
 #include "test_sequenced_effect_rows.au3"
 #include "test_etat_index.au3"
 #include "test_student_glow_gate.au3"
+#include "test_static_scene_clear.au3"
 #include "test_wav_header.au3"
 #include "test_sfx_voices.au3"
 #include "test_seed_db.au3"
@@ -59,6 +60,7 @@ Test_SequencedQueue()
 Test_SequencedEffectRows()
 Test_EtatIndex()
 Test_StudentGlowGate()
+Test_StaticSceneClear()
 Test_WavHeader()
 Test_SfxVoices()
 

@@ -606,13 +606,19 @@ Func RenderOutGameUi_DrawGameView()
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $GAME_VIEW_HEIGHT
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] = Int(($g_tEngine[$ENGINE_HUD_TOP] + 20) / $WORLD_RENDER_SCALE)
 
-    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
-
     ; Shake scene : decale uniquement le rendu de la scene (et les popups
     ; in-world ancrees a un sprite). Le HUD et l'editeur restent stables.
+    ; Releve AVANT l'effacement, qui en depend (issue #1037).
     Local $iShakeX = 0
     Local $iShakeY = 0
     Local $bShakeActive = TeacherCutscene_GetScreenShakeOffset($iShakeX, $iShakeY)
+
+    ; Effacement de la frame precedente, SAUF quand le blit opaque de la couche
+    ; statique va de toute facon recouvrir toute la vue (issue #1037) : la scene
+    ; ouvre sur ce blit, en SourceCopy. Un plein-vue coute ~0,14 ms.
+    If Not Render_StaticSceneBlitCoversGameView($iShakeX, $iShakeY) Then
+        _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_LOGICAL_GFX], $BG_COLOR)
+    EndIf
 
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     Perf_Begin($PERF_SECTION_SCENE)
@@ -689,7 +695,9 @@ Func RenderOutGameUi_DrawGameView()
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] = $iFinalWorldViewHeight
 
     Perf_Begin($PERF_SECTION_VIEW_BLIT)
-    ; La game view est opaque (clear $BG_COLOR) : copie directe sans blend.
+    ; La game view est opaque -- par son effacement au $BG_COLOR, ou par le blit
+    ; en SourceCopy de la couche statique qui l'a remplace (issue #1037) : copie
+    ; directe sans blend.
     _GDIPlus_GraphicsSetCompositingMode($hFinalGraphics, 1)
     _GDIPlus_GraphicsDrawImageRect($hFinalGraphics, $g_tEngine[$ENGINE_GAME_VIEW_BITMAP], _
             $g_tEngine[$ENGINE_GAME_VIEW_X], $g_tEngine[$ENGINE_GAME_VIEW_Y], $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)

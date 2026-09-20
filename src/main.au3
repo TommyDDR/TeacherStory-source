@@ -2182,6 +2182,15 @@ Global $g_iHudUsableKeyLocked = -999
 ; et non des APPELS. $g_tEngine[$ENGINE_FRAME_COUNTER] ne convient pas : il est
 ; remis a zero chaque seconde pour le calcul des FPS.
 Global $g_iEngineFrameId = 0
+; Fenetre du jeu au premier plan, releve une fois par frame en tete de boucle
+; (issue #1037) : lu par Input_Handle et par Teacher_Update, qui payaient chacun
+; le DllCall GetForegroundWindow. Faux au demarrage : aucune touche n'est prise
+; en compte avant le premier releve.
+Global $g_bEngineWindowActive = False
+; Taille du bitmap de la couche statique, telle qu'allouee (issue #1037), lue par
+; Render_StaticSceneBlitCoversGameView. 0 tant que l'allocation n'a pas eu lieu.
+Global $g_iStaticSceneBitmapWidth = 0
+Global $g_iStaticSceneBitmapHeight = 0
 ; Etat clavier batche (issue #565) : 1 DllCall GetKeyboardState par frame au
 ; lieu de ~27 GetAsyncKeyState (~11 µs piece) dans Input_HandleKeyboard.
 ; Struct byte[256] creee au premier frame (Input_RefreshKeyboardState).
@@ -2920,6 +2929,12 @@ Func Render_CreateTargets()
     EndIf
     $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
+    ; Dimensions retenues a l'allocation (issue #1037) : le bitmap statique nait
+    ; a la taille logique PLEINE (ecran hors-jeu), pas a celle de la vue de jeu
+    ; ou il est blitte. Render_StaticSceneBlitCoversGameView les compare a la vue
+    ; pour savoir si le blit la recouvre entierement.
+    $g_iStaticSceneBitmapWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    $g_iStaticSceneBitmapHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     ; Ces trois calques ne posent que 3 modes (ni hint de texte ni Clear) : seule
     ; l'allocation passe par le helper, les modes restent explicites plus bas.
     $g_hSchoolForegroundBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolForegroundGraphics)
@@ -4952,6 +4967,7 @@ Func Game_Run()
     While $g_tEngine[$ENGINE_RUNNING]
         $hFrameTimer = TimerInit()
         Perf_Begin($PERF_SECTION_INPUT)
+        Engine_RefreshWindowActive()
         Input_Handle()
         Perf_End($PERF_SECTION_INPUT)
         Perf_Begin($PERF_SECTION_UPDATE)
@@ -6072,17 +6088,29 @@ Func Engine_GetMoveDeltaSeconds()
     Return $fDeltaSeconds
 EndFunc
 
+; Etat du focus de la frame, releve une fois en tete de boucle (issue #1037) :
+; le DllCall etait paye deux fois par frame, par Input_Handle et par
+; Teacher_Update, pour une valeur qui ne peut pas changer entre les deux.
+Func Engine_RefreshWindowActive()
+    If $g_tEngine[$ENGINE_GUI] = 0 Then
+        $g_bEngineWindowActive = False
+        Return
+    EndIf
+    $g_bEngineWindowActive = (_WinAPI_GetForegroundWindow() = $g_tEngine[$ENGINE_GUI])
+EndFunc
+
 Func Engine_IsGameWindowActive()
     ; Harnais de mesure perf (issue #565) : pendant une session autopilote,
     ; l'input est traite comme si la fenetre etait active (le focus ne peut
-    ; pas etre donne au jeu depuis une session automatisee).
+    ; pas etre donne au jeu depuis une session automatisee). Teste en direct,
+    ; il ne coute rien.
     If $g_bPerfApForceActive Then
         Return True
     EndIf
     If $g_tEngine[$ENGINE_GUI] = 0 Then
         Return False
     EndIf
-    Return (_WinAPI_GetForegroundWindow() = $g_tEngine[$ENGINE_GUI])
+    Return $g_bEngineWindowActive
 EndFunc
 
 Func Camera_Update()

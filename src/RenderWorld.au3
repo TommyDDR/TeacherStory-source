@@ -197,6 +197,28 @@ EndFunc
 ; Offset de blit (pixels ecran) du bitmap statique / foreground : marge + delta
 ; camera depuis la reconstruction. Renvoie False si le pan est sorti de la
 ; marge (rebuild necessaire).
+; Le blit de la couche statique va-t-il recouvrir TOUTE la vue de jeu (issue
+; #1037) ? Quand c'est le cas, l'effacement du buffer de la vue qui le precedait
+; est inutile : le blit est en SourceCopy -- une copie, pas un melange -- et le
+; bitmap statique est opaque de bord a bord (sa reconstruction ouvre sur un
+; Clear($BG_COLOR), cf. Render_RebuildStaticScene).
+;
+; Test volontairement CONSERVATEUR : il retranche le PIRE decalage possible du
+; blit (la marge entiere sur chaque axe, cf. Render_GetStaticSceneBlitOffset) et
+; le tremblement de scene en cours, au lieu de lire le decalage du moment -- qui
+; peut encore changer, un rebuild pouvant survenir apres ce test et recentrer la
+; couche. Il repond donc non des qu'il ne peut pas conclure, et l'appelant
+; efface comme avant.
+Func Render_StaticSceneBlitCoversGameView($iShakeX = 0, $iShakeY = 0)
+    If $g_tEngine[$ENGINE_STATIC_BITMAP] = 0 Then
+        Return False
+    EndIf
+
+    Local $iCoveredWidth = $g_iStaticSceneBitmapWidth - (2 * Render_ScaledOffset($STATIC_SCENE_PAD_WORLD_X)) - Abs($iShakeX)
+    Local $iCoveredHeight = $g_iStaticSceneBitmapHeight - (2 * Render_ScaledOffset($STATIC_SCENE_PAD_WORLD_Y)) - Abs($iShakeY)
+    Return ($iCoveredWidth >= $g_tEngine[$ENGINE_LOGICAL_WIDTH] And $iCoveredHeight >= $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+EndFunc
+
 Func Render_GetStaticSceneBlitOffset(ByRef $iOffsetX, ByRef $iOffsetY)
     Local $iDeltaX = Render_GetSnappedCameraX() - $g_tEngine[$ENGINE_STATIC_CAMERA_X]
     Local $iDeltaY = Render_GetSnappedCameraY() - $g_tEngine[$ENGINE_STATIC_CAMERA_Y]
