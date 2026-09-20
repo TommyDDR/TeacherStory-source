@@ -404,6 +404,25 @@ Func Test_StudentAttackRegistry()
         _Test_SatkCheckStagedPartition($sBody, $sSchema, $aStaged[$i][0], $aStaged[$i][1])
     Next
 
+    ; --- 7 bis. « Mort de rire » n'a AUCUNE mise en scene (issue #1045) --------
+    ; L'etat pose porte deja son visuel (bond de tete, US #1000). L'attaque ne doit
+    ; jouer ni la generique (pose, contour rouge, attente) ni une dediee : sa
+    ; partition se reduit a $SATK_RESOLVE. Elle n'est PAS passee par
+    ; _Test_SatkCheckStagedPartition : la resolution dans la frame d'armement est
+    ; ici le comportement voulu, le filet du pas synchrone ne la concerne pas.
+    _ok(StringRegExp($sBody, 'StudentAttackAnim_Register\(\s*50\s*,\s*"StudentAttackAnim_BuildNone"\s*\)') = 1, _
+            "Mort de rire (50) est branchee sur StudentAttackAnim_BuildNone, sans exemption du cri")
+    _ok(StringRegExp($sSchema, "VALUES \(50,") = 1, _
+            "l'id d'attaque 50 existe dans le seed de student_attacks")
+    Local $sNone = _Test_SatkGetFuncBody("StudentAttackAnim_BuildNone")
+    _ok($sNone <> "", "StudentAttackAnim_BuildNone() est lisible")
+    Local $aNoneVerbs = StringRegExp($sNone, '\[\$SATK_([A-Z_]+)', 3)
+    _ok(IsArray($aNoneVerbs) And UBound($aNoneVerbs) = 1 And $aNoneVerbs[0] = "RESOLVE", _
+            "la partition vide ne contient que $SATK_RESOLVE")
+    _ok(StringInStr($sNone, "$SATK_POSE") = 0 And StringInStr($sNone, "$SATK_GLOW") = 0 _
+            And StringInStr($sNone, "$SATK_WAIT") = 0 And StringInStr($sNone, "$SATK_SFX") = 0, _
+            "la partition vide ne pose ni bras, ni bouche, ni contour, ni attente, ni son")
+
     ; --- 8. Alternance de bouche et coupure de son (US #1008) -----------------
     _ok(StringInStr($sEnter, "Case $SATK_MOUTH_LOOP") > 0, _
             "le verbe $SATK_MOUTH_LOOP a bien un Case a l'entree du pas")

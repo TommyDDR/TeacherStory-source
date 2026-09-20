@@ -510,6 +510,12 @@ Func StudentAttackAnim_RegisterAll()
     StudentAttackAnim_Register(37, "StudentAttackAnim_BuildLaughingGas")    ; Gaz hilarant
     StudentAttackAnim_Register(47, "StudentAttackAnim_BuildFaint")          ; Malaise vagal
     StudentAttackAnim_Register(52, "StudentAttackAnim_BuildBadSmell")       ; Odeur deplaisante
+
+    ; --- Sans mise en scene (issue #1045) ----------------------------------
+    ; L'etat pose porte lui-meme son visuel (bond de tete du mort de rire, US
+    ; #1000) : ni pose, ni contour, ni attente. Le cri commun part de _Start comme
+    ; pour toutes les autres.
+    StudentAttackAnim_Register(50, "StudentAttackAnim_BuildNone")           ; Mort de rire
 EndFunc
 
 ; Ligne du registre de cette attaque, -1 si elle n'en a pas.
@@ -588,6 +594,25 @@ Func StudentAttackAnim_BuildGeneric($iStudent = -1, $iAttackIndex = -1)
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 1], _
             [$SATK_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 1], _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+;--- Partition vide (issue #1045) -------------------------------------------
+
+; Aucune mise en scene : les effets tombent a la premiere frame, rien n'est pose,
+; rien n'est a ranger. C'est la partition des attaques dont l'ETAT porte deja le
+; visuel -- « Mort de rire » (50) pose un etat qui fait bondir la tete en boucle
+; (US #1000), un contour rouge et des bras croises par-dessus n'apporteraient
+; rien. Le cri commun n'est pas exempte : il part de StudentAttackAnim_Start.
+;
+; Le pas est ASYNCHRONE et la partition ne retient donc jamais la timeline : la
+; resolution immediate est ici le comportement voulu, pas la regression que l'US
+; #1006 a supprimee. Le filet de tests\test_student_attack_registry qui exige un
+; pas synchrone ne s'applique pas a cette partition-la.
+Func StudentAttackAnim_BuildNone($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[1][$SAT_COLS] = [ _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
