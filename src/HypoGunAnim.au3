@@ -453,6 +453,14 @@ EndFunc
 ; ferait clignoter.
 ; Sorties par $g_iSkillAnimMoveDx/Dy et non par ByRef : ce hook est appele par
 ; Call() depuis le registre, qui ne sait pas passer de reference (US #978).
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+; Deux mouvements possibles, chacun avec son propre armement : le recul du tir
+; et la vague de sauts.
+Func HypoGun_IsTableMoveActive()
+    Return ($g_bHypoGunHopsActive Or $g_hHypoGunRecoilTimer <> 0)
+EndFunc
+
 Func HypoGun_GetTableMoveOffset($iTableIndex)
     $g_iSkillAnimMoveDx = 0
     $g_iSkillAnimMoveDy = 0

@@ -381,6 +381,12 @@ EndFunc
 ; True tant que la table porte un eleve en train de sauter : elle est alors
 ; dessinee en direct (hors cache de composite), le temps du hop seulement. Pour
 ; une table entiere, plusieurs tables sautent en meme temps.
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+Func OrderRecall_IsTableMoveActive()
+    Return ($g_iOrderRecallPhase = $ORDER_RECALL_PHASE_HOP)
+EndFunc
+
 Func OrderRecall_IsHoppingTable($iTableIndex)
     If $g_iOrderRecallPhase <> $ORDER_RECALL_PHASE_HOP Then Return False
     If $iTableIndex < 0 Then Return False

@@ -409,6 +409,12 @@ EndFunc
 ; True tant que la table porte un eleve en train de sauter : elle est alors
 ; dessinee en direct (hors cache de composite), le temps de son hop seulement.
 ; Plusieurs tables sautent en meme temps, les hops se chevauchant.
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+Func GeneralPunishment_IsTableMoveActive()
+    Return ($g_iGeneralPunishmentPhase = $GENERAL_PUNISHMENT_PHASE_HOPS)
+EndFunc
+
 Func GeneralPunishment_IsHoppingTable($iTableIndex)
     Return (GeneralPunishment_GetHopProgress($iTableIndex) >= 0)
 EndFunc

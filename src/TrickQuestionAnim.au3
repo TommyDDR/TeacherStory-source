@@ -327,6 +327,14 @@ EndFunc
 ; True tant que la table porte l'eleve en mouvement, hop OU tremblement : elle est
 ; alors dessinee en direct (hors cache de composite), le temps du mouvement
 ; seulement.
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+; Les deux phases qui bougent la table : le saut, puis le tremblement.
+Func TrickQuestion_IsTableMoveActive()
+    Local $iPhase = SkillAnim_HopGetPhase($SKILLHOP_SLOT_TRICK_QUESTION)
+    Return ($iPhase = $TRICK_QUESTION_PHASE_HOP Or $iPhase = $TRICK_QUESTION_PHASE_SHAKE)
+EndFunc
+
 Func TrickQuestion_IsMovingTable($iTableIndex)
     Local $iPhase = SkillAnim_HopGetPhase($SKILLHOP_SLOT_TRICK_QUESTION)
     If $iPhase <> $TRICK_QUESTION_PHASE_HOP And $iPhase <> $TRICK_QUESTION_PHASE_SHAKE Then Return False

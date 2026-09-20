@@ -19,7 +19,13 @@
 ;   2. chaque tableau $g_aXSkillIds declare dans main.au3 est enregistre, une
 ;      fois et une seule (un module oublie ne serait plus jamais mis en scene) ;
 ;   3. aucun id de skill n'appartient a deux modules (la table id -> proprietaire
-;      rendrait alors la main au premier venu, au hasard de l'ordre).
+;      rendrait alors la main au premier venu, au hasard de l'ordre) ;
+;   4. chaque module qui bouge une table declare son hook de PREFILTRE
+;      (issue #1032) et ce hook ne prend AUCUN parametre. Les deux fautes sont
+;      muettes : un hook oublie fait retomber le dispatch dans son parcours
+;      complet par table (la regression de perf que l'US a supprimee), et un hook
+;      qui attend un parametre renvoie "" a un Call() sans argument, donc « pas
+;      actif » -- le module ne bougerait plus aucune table.
 
 Func _Test_RegistryReadFile($sName)
     Return FileRead(@ScriptDir & "\..\src\" & $sName)
@@ -135,4 +141,38 @@ Func Test_SkillAnimRegistry()
         Next
     Next
     _eq($sShared, "", "aucun id n'appartient a deux modules (partages :" & $sShared & ")")
+
+    ; --- 4. Tout mover declare un prefiltre sans parametre --------------------
+    ; Les movers se reconnaissent a leur hook de table : *_IsHoppingTable pour un
+    ; saut par slot, *_GetTableMoveOffset / *_GetTableHopOffset pour un mouvement
+    ; libre. Le prefixe du module en decoule.
+    Local $aMoveHooks = StringRegExp($sBody, '"(\w+)_(?:IsHoppingTable|GetTableMoveOffset|GetTableHopOffset)"', 3)
+    If @error Then
+        _ok(False, "des modules de deplacement de table sont enregistres")
+        Return
+    EndIf
+
+    Local $mSeenMover[]
+    Local $iMovers = 0
+    Local $sNoActive = ""
+    Local $sTakesArg = ""
+    For $i = 0 To UBound($aMoveHooks) - 1
+        Local $sPrefix = $aMoveHooks[$i]
+        If MapExists($mSeenMover, $sPrefix) Then ContinueLoop
+        $mSeenMover[$sPrefix] = 1
+        $iMovers += 1
+
+        Local $sActive = $sPrefix & "_IsTableMoveActive"
+        If Not StringInStr($sBody, '"' & $sActive & '"', 1) Then
+            $sNoActive &= " " & $sPrefix
+            ContinueLoop
+        EndIf
+        ; Sans parametre : le prefiltre est appele par Call($sActive) tout court.
+        If Not StringRegExp($sSources, "(?m)^Func " & $sActive & "\(\)") Then
+            $sTakesArg &= " " & $sActive
+        EndIf
+    Next
+    _ok($iMovers >= 14, "au moins 14 modules deplacent une table (" & $iMovers & ")")
+    _eq($sNoActive, "", "tout mover declare son prefiltre (sans :" & $sNoActive & ")")
+    _eq($sTakesArg, "", "tout prefiltre s'ecrit sans parametre (fautifs :" & $sTakesArg & ")")
 EndFunc

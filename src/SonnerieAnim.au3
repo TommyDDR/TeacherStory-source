@@ -371,6 +371,12 @@ EndFunc
 ; dessinee en direct (hors cache de composite), le temps de son hop seulement.
 ; Plusieurs tables sautent en meme temps, les departs etant tires dans une meme
 ; fenetre.
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+Func Sonnerie_IsTableMoveActive()
+    Return $g_bSonnerieHopsActive
+EndFunc
+
 Func Sonnerie_IsHoppingTable($iTableIndex)
     Return (Sonnerie_GetHopProgress($iTableIndex) >= 0)
 EndFunc

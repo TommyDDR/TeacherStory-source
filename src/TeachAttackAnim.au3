@@ -336,6 +336,12 @@ EndFunc
 
 ; True tant que la table porte l'eleve en train de sauter : elle est alors
 ; dessinee en direct (hors cache de composite), le temps du hop seulement.
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+Func TeachAttack_IsTableMoveActive()
+    Return ($g_iTeachReactPhase = $TEACH_REACT_PHASE_HOP)
+EndFunc
+
 Func TeachAttack_IsHoppingTable($iTableIndex)
     If $g_iTeachReactPhase <> $TEACH_REACT_PHASE_HOP Then Return False
     If $iTableIndex < 0 Then Return False

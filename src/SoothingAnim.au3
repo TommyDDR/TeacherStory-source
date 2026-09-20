@@ -233,6 +233,12 @@ EndFunc
 ; Hooks de rendu du registre. La mecanique est celle du slot partage : la table
 ; sort du cache de composite le temps du hop, et le decalage est le demi-sinus de
 ; SkillHopCurve.au3.
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+Func Soothing_IsTableMoveActive()
+    Return SkillAnim_HopIsSlotHopping($SKILLHOP_SLOT_SOOTHING)
+EndFunc
+
 Func Soothing_IsHoppingTable($iTableIndex)
     Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_SOOTHING, $iTableIndex)
 EndFunc

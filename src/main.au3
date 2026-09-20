@@ -1070,6 +1070,7 @@ Global Enum _
         $SKILLMOD_HOP_TEST, _
         $SKILLMOD_HOP_OFFSET_Y, _
         $SKILLMOD_MOVE_XY, _
+        $SKILLMOD_MOVE_ACTIVE, _
         $SKILLMOD_COLS
 Global $g_aSkillAnimModules[0][$SKILLMOD_COLS]
 
@@ -1082,8 +1083,26 @@ Global Enum _
         $SKILLMOVE_HOP_TEST = 0, _
         $SKILLMOVE_HOP_OFFSET_Y, _
         $SKILLMOVE_XY, _
+        $SKILLMOVE_ACTIVE, _
         $SKILLMOVE_COLS
 Global $g_aSkillAnimMovers[0][$SKILLMOVE_COLS]
+
+; Prefiltre par frame des movers (issue #1032). Le dispatch de decalage de table
+; est appele pour CHAQUE table a CHAQUE frame : parcourir les 14 movers a chaque
+; fois coutait ~800 appels de fonction par frame en classe (~0,6 ms), alors
+; qu'aucune mise en scene ne tourne la plupart du temps.
+;
+; Une fois par frame, le hook $SKILLMOVE_ACTIVE de chaque mover -- un test de
+; phase ou de drapeau, sans parametre -- dit s'il peut revendiquer une table
+; cette frame ; seuls les movers retenus sont parcourus table par table. Au
+; repos la liste est vide et le dispatch sort sans un seul Call().
+;
+; Les movers actifs sont recalcules au changement de $g_iEngineFrameId, donc une
+; fois par frame : les phases ne bougent que dans Game_Update, qui precede tout
+; le rendu.
+Global $g_aSkillAnimMoveActive[0]
+Global $g_iSkillAnimMoveActiveCount = 0
+Global $g_iSkillAnimMoveActiveFrame = -1
 
 ; Table plate « id de skill -> prefixe du module », remplie depuis les tableaux
 ; $g_aXSkillIds ci-dessus. PAS une Map : une cle entiere et une cle chaine sont

@@ -1996,6 +1996,12 @@ EndFunc
 
 ;--- Saut : sortie vers le rendu --------------------------------------------
 
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+Func StudentAttackAnim_IsTableMoveActive()
+    Return SkillAnim_HopIsSlotHopping($SKILLHOP_SLOT_STUDENT_ATTACK)
+EndFunc
+
 Func StudentAttackAnim_IsHoppingTable($iTableIndex)
     Return SkillAnim_HopIsHoppingTable($SKILLHOP_SLOT_STUDENT_ATTACK, $iTableIndex)
 EndFunc

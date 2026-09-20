@@ -326,6 +326,12 @@ EndFunc
 ; dessinee en direct (hors cache de composite), le temps de son hop seulement.
 ; Plusieurs tables sautent en meme temps, les departs etant tires dans une meme
 ; fenetre.
+; Prefiltre du dispatch de decalage de table (issue #1032) : la moitie du test
+; ci-dessous qui ne depend pas de la table, evaluee une fois par frame.
+Func Exercise_IsTableMoveActive()
+    Return $g_bExerciseHopsActive
+EndFunc
+
 Func Exercise_IsHoppingTable($iTableIndex)
     Return (Exercise_GetHopProgress($iTableIndex) >= 0)
 EndFunc

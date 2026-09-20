@@ -285,9 +285,16 @@ EndFunc
 ; Vrai tant que la table porte l'eleve en train de sauter : elle est alors
 ; dessinee en direct (hors cache de composite), le temps du saut seulement.
 Func SkillAnim_HopIsHoppingTable($iSlot, $iTableIndex)
-    SkillAnim_HopEnsureInit()
-    If $g_aSkillHop[$iSlot][$SKILLHOP_PHASE] <> $g_aSkillHop[$iSlot][$SKILLHOP_HOP_PHASE] Then Return False
+    If Not SkillAnim_HopIsSlotHopping($iSlot) Then Return False
     Return SkillAnim_HopIsStudentTable($iSlot, $iTableIndex)
+EndFunc
+
+; Le slot est-il DANS sa phase de saut, table mise a part ? C'est la moitie du
+; test ci-dessus qui ne depend pas de la table : elle sert de hook de prefiltre
+; ($SKILLMOVE_ACTIVE, issue #1032) aux modules qui sautent par slot.
+Func SkillAnim_HopIsSlotHopping($iSlot)
+    SkillAnim_HopEnsureInit()
+    Return ($g_aSkillHop[$iSlot][$SKILLHOP_PHASE] = $g_aSkillHop[$iSlot][$SKILLHOP_HOP_PHASE])
 EndFunc
 
 ; La table ou est assis l'eleve du slot, quelle que soit la phase. Un eleve
@@ -402,7 +409,7 @@ EndFunc
 ; module qui reconnait ses skills autrement (PetSelect, sur la cle logique).
 Func SkillAnim_RegisterModule($sPrefix, ByRef $aSkillIds, $sReset = "", $sBusy = "", $sNewCourse = "", _
         $sUpdate = "", $sUpdateAlways = "", $sHopTest = "", $sHopOffsetY = "", $sMoveXy = "", _
-        $sResetTeacher = "")
+        $sMoveActive = "", $sResetTeacher = "")
     Local $iRow = UBound($g_aSkillAnimModules)
     ReDim $g_aSkillAnimModules[$iRow + 1][$SKILLMOD_COLS]
 
@@ -416,6 +423,7 @@ Func SkillAnim_RegisterModule($sPrefix, ByRef $aSkillIds, $sReset = "", $sBusy =
     $g_aSkillAnimModules[$iRow][$SKILLMOD_HOP_TEST] = $sHopTest
     $g_aSkillAnimModules[$iRow][$SKILLMOD_HOP_OFFSET_Y] = $sHopOffsetY
     $g_aSkillAnimModules[$iRow][$SKILLMOD_MOVE_XY] = $sMoveXy
+    $g_aSkillAnimModules[$iRow][$SKILLMOD_MOVE_ACTIVE] = $sMoveActive
 
     If $sHopTest <> "" Or $sMoveXy <> "" Then
         Local $iMoveRow = UBound($g_aSkillAnimMovers)
@@ -423,6 +431,11 @@ Func SkillAnim_RegisterModule($sPrefix, ByRef $aSkillIds, $sReset = "", $sBusy =
         $g_aSkillAnimMovers[$iMoveRow][$SKILLMOVE_HOP_TEST] = $sHopTest
         $g_aSkillAnimMovers[$iMoveRow][$SKILLMOVE_HOP_OFFSET_Y] = $sHopOffsetY
         $g_aSkillAnimMovers[$iMoveRow][$SKILLMOVE_XY] = $sMoveXy
+        ; Hook de prefiltre (issue #1032). Un mover qui n'en declare pas est
+        ; considere actif a chaque frame : l'oubli coute le parcours d'avant,
+        ; jamais une table figee. tests	est_skill_anim_registry.au3 le voit.
+        $g_aSkillAnimMovers[$iMoveRow][$SKILLMOVE_ACTIVE] = $sMoveActive
+        ReDim $g_aSkillAnimMoveActive[$iMoveRow + 1]
     EndIf
 
     For $i = 0 To UBound($aSkillIds) - 1
@@ -437,59 +450,74 @@ EndFunc
 ; ou il comptait (premier module qui revendique la table, on sort). Les cinq
 ; autres parcours sont insensibles a l'ordre : une seule mise en scene est active
 ; a la fois ($g_bSkillCastActive interdit un second lancement).
+;
+; TOUT MOVER DECLARE SON HOOK DE PREFILTRE ($sMoveActive, issue #1032) : un test
+; de phase ou de drapeau, sans parametre, qui dit si le module peut revendiquer
+; une table cette frame. Sans lui le mover serait consulte pour les ~24 tables de
+; chaque frame, meme au repos.
 Func SkillAnim_RegisterAll()
     ; Modules qui bougent une table pendant leur mise en scene.
     SkillAnim_RegisterModule("TeachAttack", $g_aTeachAttackSkillIds, _
             "TeachAttack_ResetReaction", "TeachAttack_IsReactionActive", "TeachAttack_ResetForNewCourse", _
-            "TeachAttack_Update", "", "TeachAttack_IsHoppingTable", "TeachAttack_GetTableHopOffsetY")
+            "TeachAttack_Update", "", "TeachAttack_IsHoppingTable", "TeachAttack_GetTableHopOffsetY", _
+            "", "TeachAttack_IsTableMoveActive")
     SkillAnim_RegisterModule("OrderRecall", $g_aOrderRecallSkillIds, _
             "OrderRecall_Reset", "OrderRecall_IsActive", "OrderRecall_ResetForNewCourse", _
             "OrderRecall_Update", "", "", "", "OrderRecall_GetTableHopOffset", _
-            "OrderRecall_ResetTeacher")
+            "OrderRecall_IsTableMoveActive", "OrderRecall_ResetTeacher")
     SkillAnim_RegisterModule("QuestionAttack", $g_aQuestionAttackSkillIds, _
             "QuestionAttack_Reset", "QuestionAttack_IsActive", "QuestionAttack_ResetForNewCourse", _
-            "QuestionAttack_Update", "", "QuestionAttack_IsHoppingTable", "QuestionAttack_GetTableHopOffsetY")
+            "QuestionAttack_Update", "", "QuestionAttack_IsHoppingTable", "QuestionAttack_GetTableHopOffsetY", _
+            "", "QuestionAttack_IsTableMoveActive")
     SkillAnim_RegisterModule("GeneralPunishment", $g_aGeneralPunishmentSkillIds, _
             "GeneralPunishment_Reset", "GeneralPunishment_IsActive", "GeneralPunishment_ResetForNewCourse", _
             "GeneralPunishment_Update", "", "GeneralPunishment_IsHoppingTable", _
-            "GeneralPunishment_GetTableHopOffsetY")
+            "GeneralPunishment_GetTableHopOffsetY", "", "GeneralPunishment_IsTableMoveActive")
     SkillAnim_RegisterModule("HelpingHand", $g_aHelpingHandSkillIds, _
             "HelpingHand_Reset", "HelpingHand_IsActive", "HelpingHand_ResetForNewCourse", _
             "HelpingHand_Update", "", "HelpingHand_IsHoppingTable", "HelpingHand_GetTableHopOffsetY", "", _
-            "HelpingHand_ResetTeacher")
+            "HelpingHand_IsTableMoveActive", "HelpingHand_ResetTeacher")
     SkillAnim_RegisterModule("Think", $g_aThinkSkillIds, _
             "Think_Reset", "Think_IsActive", "Think_ResetForNewCourse", _
-            "Think_Update", "", "Think_IsHoppingTable", "Think_GetTableHopOffsetY")
+            "Think_Update", "", "Think_IsHoppingTable", "Think_GetTableHopOffsetY", _
+            "", "Think_IsTableMoveActive")
     ; « Exercice » : mis a jour HORS du bloc "ecole" pour que le drapeau
     ; d'ecriture de chaque eleve soit rabaisse en quittant la classe.
     SkillAnim_RegisterModule("Exercise", $g_aExerciseSkillIds, _
             "Exercise_Reset", "Exercise_IsActive", "Exercise_ResetForNewCourse", _
-            "", "Exercise_Update", "Exercise_IsHoppingTable", "Exercise_GetTableHopOffsetY")
+            "", "Exercise_Update", "Exercise_IsHoppingTable", "Exercise_GetTableHopOffsetY", _
+            "", "Exercise_IsTableMoveActive")
     SkillAnim_RegisterModule("Soothing", $g_aSoothingSkillIds, _
             "Soothing_Reset", "Soothing_IsActive", "Soothing_ResetForNewCourse", _
-            "Soothing_Update", "", "Soothing_IsHoppingTable", "Soothing_GetTableHopOffsetY")
+            "Soothing_Update", "", "Soothing_IsHoppingTable", "Soothing_GetTableHopOffsetY", _
+            "", "Soothing_IsTableMoveActive")
     SkillAnim_RegisterModule("Hypnosis", $g_aHypnosisSkillIds, _
             "Hypnosis_Reset", "Hypnosis_IsActive", "Hypnosis_ResetForNewCourse", _
-            "Hypnosis_Update", "", "Hypnosis_IsHoppingTable", "Hypnosis_GetTableHopOffsetY")
+            "Hypnosis_Update", "", "Hypnosis_IsHoppingTable", "Hypnosis_GetTableHopOffsetY", _
+            "", "Hypnosis_IsTableMoveActive")
     ; « Choisir un chouchou » n'a pas de liste d'ids : il reconnait son skill sur
     ; la cle logique 'select_favorite', d'ou un tableau vide et un test qui reste
     ; explicite dans SkillCast_BuildCutscene.
     SkillAnim_RegisterModule("PetSelect", $g_aSkillAnimNoIds, _
             "PetSelect_Reset", "PetSelect_IsActive", "PetSelect_ResetForNewCourse", _
-            "PetSelect_Update", "", "PetSelect_IsHoppingTable", "PetSelect_GetTableHopOffsetY")
+            "PetSelect_Update", "", "PetSelect_IsHoppingTable", "PetSelect_GetTableHopOffsetY", _
+            "", "PetSelect_IsTableMoveActive")
     SkillAnim_RegisterModule("TrickQuestion", $g_aTrickQuestionSkillIds, _
             "TrickQuestion_Reset", "TrickQuestion_IsActive", "TrickQuestion_ResetForNewCourse", _
-            "TrickQuestion_Update", "", "", "", "TrickQuestion_GetTableMoveOffset")
+            "TrickQuestion_Update", "", "", "", "TrickQuestion_GetTableMoveOffset", _
+            "TrickQuestion_IsTableMoveActive")
     ; « Fusil hypodermique » et « Sonnerie » : mis a jour HORS du bloc "ecole"
     ; pour que leur vague se solde toute seule si la scene change en plein vol,
     ; au lieu de faire patienter la cinematique jusqu'a son timeout (et, pour la
     ; sonnerie, de continuer a retentir).
     SkillAnim_RegisterModule("HypoGun", $g_aHypoGunSkillIds, _
             "HypoGun_Reset", "", "HypoGun_ResetForNewCourse", _
-            "", "HypoGun_Update", "", "", "HypoGun_GetTableMoveOffset")
+            "", "HypoGun_Update", "", "", "HypoGun_GetTableMoveOffset", _
+            "HypoGun_IsTableMoveActive")
     SkillAnim_RegisterModule("Sonnerie", $g_aSonnerieSkillIds, _
             "Sonnerie_Reset", "", "Sonnerie_ResetForNewCourse", _
-            "", "Sonnerie_Update", "Sonnerie_IsHoppingTable", "Sonnerie_GetTableHopOffsetY")
+            "", "Sonnerie_Update", "Sonnerie_IsHoppingTable", "Sonnerie_GetTableHopOffsetY", _
+            "", "Sonnerie_IsTableMoveActive")
 
     ; Modules qui ne bougent aucune table.
     SkillAnim_RegisterModule("Concentration", $g_aConcentrationSkillIds, _
@@ -539,7 +567,8 @@ Func SkillAnim_RegisterAll()
     ; est donc branche explicitement (main.au3, Scene.au3, StudentLogic.au3).
     SkillAnim_RegisterModule("StudentAttackAnim", $g_aSkillAnimNoIds, _
             "", "", "", "", "", _
-            "StudentAttackAnim_IsHoppingTable", "StudentAttackAnim_GetTableHopOffsetY")
+            "StudentAttackAnim_IsHoppingTable", "StudentAttackAnim_GetTableHopOffsetY", _
+            "", "StudentAttackAnim_IsTableMoveActive")
 EndFunc
 
 ;--- Dispatchers ------------------------------------------------------------
@@ -617,11 +646,14 @@ EndFunc
 ; Le premier module qui revendique la table gagne. Un seul peut etre actif a la
 ; fois, le parcours s'arrete donc de toute facon a la premiere reponse.
 Func SkillAnim_GetTableMoveOffset($iTableIndex)
-    SkillAnim_EnsureRegistered()
+    SkillAnim_EnsureFrameMovers()
     $g_iSkillAnimMoveDx = 0
     $g_iSkillAnimMoveDy = 0
+    ; Cas courant, aucune mise en scene en vol : on sort sans un seul Call().
+    If $g_iSkillAnimMoveActiveCount = 0 Then Return False
 
-    For $i = 0 To UBound($g_aSkillAnimMovers) - 1
+    For $iActive = 0 To $g_iSkillAnimMoveActiveCount - 1
+        Local $i = $g_aSkillAnimMoveActive[$iActive]
         Local $sMoveXy = $g_aSkillAnimMovers[$i][$SKILLMOVE_XY]
         If $sMoveXy <> "" Then
             ; Sorties par globals : Call() ne passe pas de ByRef.
@@ -636,4 +668,22 @@ Func SkillAnim_GetTableMoveOffset($iTableIndex)
         Return True
     Next
     Return False
+EndFunc
+
+; Retient, une fois par frame, les movers susceptibles de revendiquer une table
+; (issue #1032) : leur hook de prefiltre ne lit qu'une phase ou un drapeau, la ou
+; le test par table resout en plus l'eleve et sa table. L'ORDRE DU REGISTRE est
+; conserve -- premier mover qui revendique la table, on sort.
+Func SkillAnim_EnsureFrameMovers()
+    SkillAnim_EnsureRegistered()
+    If $g_iSkillAnimMoveActiveFrame = $g_iEngineFrameId Then Return
+    $g_iSkillAnimMoveActiveFrame = $g_iEngineFrameId
+
+    $g_iSkillAnimMoveActiveCount = 0
+    For $i = 0 To UBound($g_aSkillAnimMovers) - 1
+        Local $sActive = $g_aSkillAnimMovers[$i][$SKILLMOVE_ACTIVE]
+        If $sActive <> "" And Not Call($sActive) Then ContinueLoop
+        $g_aSkillAnimMoveActive[$g_iSkillAnimMoveActiveCount] = $i
+        $g_iSkillAnimMoveActiveCount += 1
+    Next
 EndFunc
