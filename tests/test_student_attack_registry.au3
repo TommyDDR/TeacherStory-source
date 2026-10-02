@@ -75,6 +75,11 @@
 ; sans Case ne ferait rien du tout, et un verbe sans rangement dans
 ; StudentAttackAnim_Stop laisserait la tete de l'eleve de travers, enfoncee ou
 ; coloree pour le reste du cours. Deux oublis muets, invisibles a Au3Check.
+;
+; Depuis l'issue #1067 il verrouille la chute qui sonne PENDANT le vol des
+; projectiles lourds (coupee a l'impact, ou le gros coup prend le relais), le contour
+; cuit APRES la pose et le decalage de tete, la rafale de taps eparpillee et les
+; regards a droite de « Sonnerie de la mort ».
 
 Func _Test_SatkReadFile($sName)
     Return FileRead(@ScriptDir & "\..\src\" & $sName)
@@ -968,4 +973,99 @@ Func Test_StudentAttackRegistry()
             "l'attente de la popup du nom lit la visibilite de la popup")
     _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_Say"), "L10n_Random($sKey)") > 0, _
             "StudentAttackAnim_Say tire sa replique dans random.txt pour $SATK_SAY_RANDOM")
+
+    ; --- 17. Sons de vol, contours cuits sur la pose, taps et regards (issue #1067)
+    ; LA CHUTE SONNE PENDANT LE VOL. Elle part juste avant le projectile, se coupe
+    ; derriere le $SATK_PROJ synchrone -- c'est lui qui date l'impact -- et le gros
+    ; coup sonne avant les degats. Coupee apres eux, ou pas du tout, elle durerait
+    ; 2,09 s par-dessus l'impact.
+    Local $aFallScores[2] = ["StudentAttackAnim_BuildSlingshot", "StudentAttackAnim_BuildCobblestone"]
+    For $i = 0 To UBound($aFallScores) - 1
+        Local $sFallScore = _Test_SatkGetFuncBody($aFallScores[$i])
+        Local $iFallStart = StringInStr($sFallScore, "[$SATK_SFX, $SATK_SFX_FALL")
+        Local $iFallThrow = StringInStr($sFallScore, "[$SATK_PROJ,")
+        Local $iFallStop = StringInStr($sFallScore, "[$SATK_SFX_STOP, $SATK_SFX_FALL")
+        Local $iBigHit = StringInStr($sFallScore, "[$SATK_SFX, $SATK_SFX_BIG_HIT")
+        Local $iFallResolve = StringInStr($sFallScore, "[$SATK_RESOLVE")
+        _ok($iFallStart > 0 And $iFallThrow > $iFallStart, _
+                $aFallScores[$i] & " : la chute part avec le projectile")
+        _ok($iFallStop > $iFallThrow, _
+                $aFallScores[$i] & " : la chute se coupe a l'impact")
+        _ok($iBigHit > $iFallStop And $iFallResolve > $iBigHit, _
+                $aFallScores[$i] & " : le gros coup sonne a l'impact, avant les degats")
+        _ok(StringRegExp($sFallScore, '\[\$SATK_PROJ,[^\]]*,\s*1\]') = 1, _
+                $aFallScores[$i] & " : le vol est synchrone, la coupure tombe donc a l'impact")
+    Next
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_BuildCobblestone"), "$SATK_SFX_WIND") > 0, _
+            "« Pave de la Sorbonne » garde le sifflement de son lancer")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\61__SFX_bigHit03.wav"), _
+            "le son du gros coup existe")
+
+    ; LE CONTOUR SE CUIT APRES LA POSE ET LE DECALAGE DE TETE : StudentAttackAnim_BeginGlow
+    ; recuit les composites, qui portent l'un et l'autre (section 2 quater). Cuit
+    ; avant, il garde la silhouette d'avant le penche, et une pose qui change les
+    ; bras le jette.
+    Local $sStareScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildStare")
+    Local $iStarePose = StringInStr($sStareScore, "[$SATK_POSE,")
+    Local $iStareLean = StringInStr($sStareScore, "[$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX")
+    Local $iStareGlow = StringInStr($sStareScore, "[$SATK_GLOW,")
+    _ok($iStarePose > 0 And $iStareLean > 0 And $iStareGlow > $iStarePose And $iStareGlow > $iStareLean, _
+            "« Regard obsedant » cuit son contour sur la tete penchee")
+    Local $sChairScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildChairScrape")
+    Local $iChairPose = StringInStr($sChairScore, "[$SATK_POSE,")
+    Local $iChairGlow = StringInStr($sChairScore, "[$SATK_GLOW,")
+    _ok($iChairPose > 0 And $iChairGlow > $iChairPose, _
+            "« Raclement de chaise » cuit son contour apres la pose")
+
+    ; LES « Hin » PARTENT AVEC LE RIRE : aucun pas synchrone entre le son et la
+    ; rafale, sinon elle part en retard sur le rire.
+    Local $sSnigScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildSnigger")
+    Local $iSnigSay = StringInStr($sSnigScore, "[$SATK_SAY,")
+    Local $sSnigBefore = ($iSnigSay > 0) ? StringLeft($sSnigScore, $iSnigSay - 1) : ""
+    _ok($iSnigSay > 0 And StringRegExp($sSnigBefore, '(?m),\s*1\]\s*,?\s*_?\s*\r?$') = 0, _
+            "« Rire sardonique » seme ses taps dans la frame du rire")
+    _ok(StringRegExp($sSnigScore, '\[\$SATK_SAY,\s*"S_Snigger",\s*\$SATK_SAY_TAP_BURST,[^\]]*,\s*1\]') = 1, _
+            "« Rire sardonique » : rafale eparpillee synchrone")
+
+    ; LA SONNERIE : Bip en rafale eparpillee, DEUX regards a droite pendant les Bip,
+    ; et tous avant que la tete ne se penche -- le miroir retournerait le decalage.
+    Local $sPhoneScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildPhoneRing")
+    _ok(StringRegExp($sPhoneScore, '\[\$SATK_SAY,\s*"S_PhoneRing",\s*\$SATK_SAY_TAP_BURST,') = 1, _
+            "« Sonnerie de la mort » : les Bip partent en rafale eparpillee")
+    StringReplace($sPhoneScore, "[$SATK_HEAD_TURN, $SATK_PHONE_GLANCE_MS", "")
+    _eq(@extended, 2, "« Sonnerie de la mort » regarde deux fois a droite")
+    Local $iPhoneLastTurn = StringInStr($sPhoneScore, "[$SATK_HEAD_TURN,", 0, -1)
+    Local $iPhoneLean = StringInStr($sPhoneScore, "[$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX")
+    Local $iPhoneRingStop = StringInStr($sPhoneScore, "[$SATK_SFX_STOP, $SATK_SFX_RINGTONE")
+    _ok($iPhoneLastTurn > 0 And $iPhoneLean > $iPhoneLastTurn And $iPhoneRingStop > $iPhoneLastTurn, _
+            "les regards se jouent pendant la sonnerie, avant le penche de tete")
+    ; Le dernier temps est CALCULE sur la rafale : sinon les Bip ne finissent plus
+    ; avec lui au premier reglage d'une des attentes.
+    _ok(StringRegExp($sAnim, '(?m)^Global Const \$SATK_PHONE_RING_TAIL_MS = .*\$TCS_TAP_TEXT_STAGGER_MS') = 1, _
+            "le dernier temps de la sonnerie se deduit de la rafale des Bip")
+
+    ; Le verbe du regard : un Case a l'entree, un Case pour l'attendre, un
+    ; rangement dans Stop -- sinon la tete reste tournee sur un chemin d'abandon.
+    _ok(StringInStr($sEnter, "Case $SATK_HEAD_TURN") > 0, _
+            "le verbe $SATK_HEAD_TURN a bien un Case a l'entree du pas")
+    _ok(StringInStr($sTick, "Case $SATK_HEAD_TURN") > 0, _
+            "un $SATK_HEAD_TURN synchrone attend que la tete se redresse")
+    _ok(StringInStr($sStop, "StudentAttackAnim_ClearHeadTurn") > 0, _
+            "Stop redresse une tete tournee par la partition")
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_ClearHeadTurn"), "Student_SetHeadTurned(") > 0, _
+            "le rangement du regard redresse bien la tete")
+    ; Le drapeau seul ne tient pas une frame : la boucle de vie lit une echeance
+    ; nulle et redresse la tete. Le tour impose doit donc poser l'echeance.
+    Local $sStudentLogic = _Test_SatkReadFile("StudentLogic.au3")
+    _ok(StringRegExp($sStudentLogic, '(?s)Func Student_TurnHeadFor\(.*?\$g_aStudentHeadTurnEndMs\[\$iStudent\] = .*?EndFunc') = 1, _
+            "un tour de tete impose pose son echeance")
+
+    ; La rafale eparpillee passe par le helper partage (section 8), avec son
+    ; eparpillement et la vie du tap de base -- et le pas synchrone attend CETTE vie.
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_Say"), "$SATK_TAP_BURST_SCATTER") > 0, _
+            "la rafale eparpillee transmet son eparpillement au helper de tap")
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_TapVolleyMs"), "$TCS_TAP_TEXT_LIFE_MS") > 0, _
+            "la duree d'une rafale eparpillee suit la vie du tap de base")
+    _ok(StringInStr($sTick, "StudentAttackAnim_TapVolleyMs(") > 0, _
+            "un tap synchrone attend la duree propre a son style")
 EndFunc
