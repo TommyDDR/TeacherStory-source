@@ -768,7 +768,7 @@ Func StudentAttackAnim_BuildHum($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_NONE, $STUDENT_EYES_NEUTRE, -1, 0, 0, 0], _
             [$SATK_MOUTH_LOOP, $STUDENT_MOUTH_OOH, $STUDENT_MOUTH_SOURIRE, $SATK_MOUTH_SWAP_MS, 0, 0, 0], _
-            [$SATK_FX, $TCS_GFX_NOTES, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_FX, $TCS_GFX_NOTES, 0, 15, 0, $PAL_SOURCE, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
