@@ -324,7 +324,7 @@ Func MissionEnd_Continue()
     ; avec la phase RECAP active, ce qui poursuit la cloture ci-dessous.
     If $bValidated And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
         ; On credite ici l'XP de recompense de mission a James (100% dans les
-        ; temps, 50% au-dela ; cf. Mission_GetCurrentXpReward), au moment ou le
+        ; temps, la moitie au-dela ; cf. Mission_GetCurrentXpReward), au moment ou le
         ; recap « Mission accomplie ! » qui l'affiche s'ouvre, et non au bilan.
         ; Une seule fois : MissionEnd_RestoreFromState ne repasse pas par ici au
         ; rechargement. Une eventuelle montee de niveau est drainee par le bloc
