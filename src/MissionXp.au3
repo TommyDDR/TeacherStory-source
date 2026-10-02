@@ -12,9 +12,11 @@
 ;   - K_difficulte : difficulte de la classe (hostilite moyenne des caracteres).
 ;     1 -> 1,0 ; 2 -> 1,2 ; 3 -> 1,4 ; 4 -> 1,6.
 ;
-; Ni le niveau ni le grade de James n'interviennent : une meme mission rapporte
-; la meme XP au niveau 1 comme au niveau 40. Le niveau n'agit que sur le tirage
-; des offres (taille de classe, caracteres debloques).
+; La formule ne depend ni du niveau ni du grade de James. Le niveau n'intervient
+; qu'apres coup, par le plafond de MissionXp_ApplyLevelCap (issue #1071) : une
+; mission ne rapporte jamais plus que l'XP requise pour passer le niveau courant,
+; arrondie a la dizaine inferieure. Le plafond ne mord que sur les premiers
+; niveaux (114 XP requis au niveau 6, 148 au niveau 7, au-dela de 120).
 ;
 ; Les coefficients sont exprimes en dixiemes pour que tout le calcul reste
 ; entier (cf. MissionXp_Compute).
@@ -72,6 +74,29 @@ Func MissionXp_Compute($iConcernedStudents, $iMinGrade, $iDifficulty)
 
     If $iXp < $MISSION_XP_MIN Then Return $MISSION_XP_MIN
     If $iXp > $MISSION_XP_MAX Then Return $MISSION_XP_MAX
+    Return $iXp
+EndFunc
+
+; Plafond de niveau (issue #1071) : l'XP requise pour passer le niveau courant,
+; arrondie a la dizaine inferieure pour que l'XP pleine reste un multiple de 10
+; (52 -> 50). Il passe avant le plancher de 40 : au niveau 1 (10 XP requis), une
+; mission rapporte 10 XP. Sans XP requise (niveau maximum, -1), pas de plafond.
+Func MissionXp_ApplyLevelCap($iXp, $iXpRequired)
+    $iXp = Int($iXp)
+    $iXpRequired = Int($iXpRequired)
+    If $iXpRequired <= 0 Then
+        Return $iXp
+    EndIf
+
+    Local $iCap = Int($iXpRequired / 10) * 10
+    ; Un requis sous la dizaine ne doit pas plafonner la mission a 0 XP.
+    If $iCap <= 0 Then
+        $iCap = $iXpRequired
+    EndIf
+
+    If $iXp > $iCap Then
+        Return $iCap
+    EndIf
     Return $iXp
 EndFunc
 

@@ -264,7 +264,12 @@ Func Mission_FillDefaultOffer($iOfferIndex)
 EndFunc
 
 ; XP de l'offre (issue #1069, cf. MissionXp.au3) : eleves concernes par
-; l'objectif, note a atteindre et difficulte de la classe tiree.
+; l'objectif, note a atteindre et difficulte de la classe tiree, plafonnee par
+; l'XP requise pour passer le niveau courant (issue #1071).
+; Le plafond est fige ici, a la generation de l'offre : l'XP affichee sur la
+; carte est celle qui sera creditee, meme si James monte de niveau pendant la
+; mission. Home_FinalizeNewMission genere les offres apres la validation du
+; choix de skill : le niveau courant y est donc deja a jour.
 Func Mission_ComputeOfferXpReward($iOfferIndex)
     If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
         Return $MISSION_XP_MIN
@@ -273,9 +278,10 @@ Func Mission_ComputeOfferXpReward($iOfferIndex)
     Local $iConcerned = MissionXp_GetConcernedStudentCount( _
             $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT], _
             $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
-    Return MissionXp_Compute($iConcerned, _
+    Local $iXp = MissionXp_Compute($iConcerned, _
             $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE], _
             $g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY])
+    Return MissionXp_ApplyLevelCap($iXp, Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL])))
 EndFunc
 
 ; Remplit $aRevealed (un booléen par élève de l'offre) : le passif
