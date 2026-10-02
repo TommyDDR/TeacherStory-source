@@ -699,6 +699,13 @@ Func Test_StudentAttackRegistry()
     _ok($iCharge > 0 And $iWaitAfterCharge > $iCharge And $iBeam > $iWaitAfterCharge, _
             "« Eclair » laisse voir sa charge avant de foudroyer")
 
+    ; ET CETTE ATTENTE DURE TOUTE LA CHARGE (issue #1053) : l'eclair part au debut du
+    ; fondu du dernier trait. Un temps fixe le ferait partir pendant que les traits
+    ; s'allument encore (500 ms pour une charge de 1,7 s), ou se decalerait au premier
+    ; reglage de Fx_Charge.
+    _ok(StringRegExp($sLightning, '\[\$SATK_WAIT,\s*\$CFG_CHARGE_LAST_FADE_MS,') = 1, _
+            "« Eclair » foudroie au debut du fondu du dernier trait de sa charge")
+
     ; James doit RECUPERER son animation. Sans ca il reste sur la derniere frame de
     ; l'etincelle, que Teacher_UpdateAnimationFrame se met alors a faire tourner en
     ; boucle pour tout le reste du cours -- et la partition suivante n'y peut rien.

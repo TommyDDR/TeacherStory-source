@@ -1408,6 +1408,13 @@ Global Const $CFG_CHARGE_DA         = 0.15   ; p.alpha = 0 ; p.da = 0.15
 Global Const $CFG_CHARGE_LIFE_MIN   = 10     ; life = irnd(10,15)
 Global Const $CFG_CHARGE_LIFE_MAX   = 15
 Global Const $CFG_CHARGE_FRICTION   = 0.92   ; frictX = frictY = 0.92
+; Instant ou le DERNIER trait entame son fondu, en ms depuis l'appel : le plus long
+; delai possible (n-1 pas plus le tirage maximal) plus la plus longue vie, en frames
+; Flash. C'est un PIRE CAS - le dernier trait tire rarement le maximum des deux, son
+; fondu commence donc quelques frames plus tot. Derive et non ecrit en dur : regler la
+; charge recale tout ce qui attend sa fin (l'eclair d'« Eclair », issue #1053).
+Global Const $CFG_CHARGE_LAST_FADE_MS = Round((($CFG_CHARGE_COUNT - 1) * $CFG_CHARGE_DELAY_STEP _
+		+ $CFG_CHARGE_DELAY_RND + $CFG_CHARGE_LIFE_MAX) * $CFG_SIM_STEP_MS)   ; 51 frames = 1700 ms
 
 ; -------------------------------------------------------------------------------------
 ;  CHARGEGROUND - transcription LITTERALE de Fx.hx : Fx.chargeGround(iso, col)

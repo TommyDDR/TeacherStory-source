@@ -1138,12 +1138,17 @@ EndFunc
 ; L'ATTENTE ENTRE LES DEUX EST OBLIGATOIRE, et elle n'est pas dans la specification.
 ; Sans elle, la charge et la decharge tombent dans la MEME frame -- la timeline
 ; enchaine tous les pas instantanes d'un bloc -- et la charge ne se voit jamais.
+;
+; L'ECLAIR PART AU DEBUT DU FONDU DU DERNIER TRAIT DE LA CHARGE (issue #1053) :
+; c'est $CFG_CHARGE_LAST_FADE_MS, derivee des reglages de Fx_Charge, et non un
+; temps fixe. Avec un battement de 500 ms, il partait au quart de la charge,
+; pendant que les traits s'allumaient encore.
 Func StudentAttackAnim_BuildLightning($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[7][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, $STUDENT_EYES_REGARD_OBSEDENT, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
             [$SATK_FX, $TCS_GFX_CHARGE, 0, 0, 0, $FX_COL_LIGHTNING, 0], _
-            [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_WAIT, $CFG_CHARGE_LAST_FADE_MS, 0, 0, 0, 0, 1], _
             [$SATK_FX_BEAM, $TCS_GFX_LIGHTNING, $FX_COL_LIGHTNING, 0, 0, 0, 0], _
             [$SATK_TEACHER_REACT, $SATK_REACT_SPARK, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
