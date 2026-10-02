@@ -1,7 +1,11 @@
 #include-once
 #include "StudentAttacksDb.au3"
+#include "AttackTargetRoll.au3"
 
 Global Const $STUDENT_ATTACK_POPUP_DURATION_MS = 2000
+; Chance de chaque élève d'être touché par « Gaz hilarant », « Concert privé » et
+; « Malaise vagal » (US #1059). Tirée élève par élève par AttackTargetRoll_Pick.
+Global Const $STUDENT_ATTACK_TARGET_ROLL_PCT = 20
 ; Quand la popup d'attaque part en dessous du point d'ancrage, on la descend
 ; de ce decalage supplementaire pour que l'eleve reste visible au-dessus.
 Global Const $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y = 40
@@ -335,41 +339,59 @@ Func StudentAttacks_FindStudentWithEtat($iEtatId)
     Return $aMatches[Random(0, UBound($aMatches) - 1, 1)]
 EndFunc
 
-; Concert privé / Gaz hilarant : tire au hasard entre {self}, {other}, {self+other}.
+; Concert privé / Gaz hilarant (US #1059) : le lanceur et chaque autre élève actif
+; ont chacun $STUDENT_ATTACK_TARGET_ROLL_PCT % de chance d'être touchés -- sans
+; sort à part pour le lanceur, et jamais personne (AttackTargetRoll_Pick).
+;
+; Le tirage et les dégâts au prof restent synchrones ; les états, eux, tombent
+; élève par élève, $SEQUENCED_STEP_MS d'écart, le lanceur en premier s'il est
+; touché. Posés dans la même frame, ils faisaient rire toute la classe d'un coup
+; (règle générale #878, file unique depuis #972).
 Func StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
-    Local $iMode = Random(0, 2, 1)
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
     Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
     Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
 
+    Local $aCandidates[0]
+    If State_IsStudentActive($iAttacker) Then StudentAttacks_AppendTarget($aCandidates, $iAttacker)
+    StudentAttacks_AppendAllOthers($aCandidates, $iAttacker)
     Local $aTargets[0]
-    If $iMode = 0 Or $iMode = 2 Then
-        StudentAttacks_AppendTarget($aTargets, $iAttacker)
-    EndIf
-    If $iMode = 1 Or $iMode = 2 Then
-        StudentAttacks_AppendAllOthers($aTargets, $iAttacker)
-    EndIf
+    AttackTargetRoll_Pick($aCandidates, $STUDENT_ATTACK_TARGET_ROLL_PCT, $aTargets)
 
     StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
 
+    Skills_BeginSequencedBatch()
     For $j = 0 To UBound($aTargets) - 1
-        Local $iTarget = $aTargets[$j]
-        If $iBoredom > 0 Then Student_ApplyBoredomDelta($iTarget, $iBoredom)
-        If $iEtat >= 0 Then State_AddActiveState($iTarget, $iEtat, $iAttacker)
+        Local $iCadenceMs = Skills_GetSequencedBatchCadence($j)
+        If $iEtat >= 0 Then
+            Skills_EnqueueSequencedState($iEtat, $aTargets[$j], $iCadenceMs)
+            ; L'ennui de l'élève tombe avec son état, pas un pas plus tard.
+            $iCadenceMs = 0
+        EndIf
+        Skills_EnqueueSequencedBoredomGain($aTargets[$j], $iBoredom, $iCadenceMs)
     Next
 EndFunc
 
-; Malaise vagal : self gagne KO (etat 6) ; chaque autre élève gagne Mort de rire (1) ou Dissipé (2) au hasard.
+; Malaise vagal (US #1059) : le lanceur tombe KO ; chaque autre élève actif a
+; $STUDENT_ATTACK_TARGET_ROLL_PCT % de chance de gagner Mort de rire (1) ou
+; Dissipé (2), tiré à pile ou face -- au moins un d'entre eux (AttackTargetRoll_Pick).
+;
+; Même étalement que ci-dessus : le KO du lanceur ouvre le lot, à la résolution de
+; la partition comme avant, et ses camarades le suivent $SEQUENCED_STEP_MS après
+; l'autre. Les tirages, eux, sont faits ici, à l'enfilage.
 Func StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
     StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
-    State_AddActiveState($iAttacker, 6, $iAttacker)
 
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iAttacker Then ContinueLoop
-        If Not State_IsStudentActive($i) Then ContinueLoop
-        Local $iRoll = Random(1, 2, 1)
-        State_AddActiveState($i, $iRoll, $iAttacker)
+    Local $aCandidates[0]
+    StudentAttacks_AppendAllOthers($aCandidates, $iAttacker)
+    Local $aTargets[0]
+    AttackTargetRoll_Pick($aCandidates, $STUDENT_ATTACK_TARGET_ROLL_PCT, $aTargets)
+
+    Skills_BeginSequencedBatch()
+    Skills_EnqueueSequencedState($STUDENT_ETAT_ID_KO, $iAttacker, Skills_GetSequencedBatchCadence(0))
+    For $j = 0 To UBound($aTargets) - 1
+        Skills_EnqueueSequencedState(Random(1, 2, 1), $aTargets[$j], Skills_GetSequencedBatchCadence($j + 1))
     Next
 EndFunc
 
@@ -506,6 +528,9 @@ Func StudentAttacks_FlushPendingTurnsForShutdown()
         ; partirait a la fermeture sans jamais avoir d'effet.
         StudentAttackAnim_SkipToEnd()
         TeacherCutscene_SkipToEnd()
+        ; Etats etales par la file sequencee (US #1059) : poses avant le tour
+        ; suivant, sinon le lanceur KO de « Malaise vagal » rejouerait.
+        Skills_FlushPendingSequencedAttacks()
     WEnd
 EndFunc
 
