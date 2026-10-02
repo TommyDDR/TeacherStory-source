@@ -1,4 +1,5 @@
 #include-once
+#include "MissionXp.au3"
 
 Global Const $MISSION_STATUS_ACTIVE = "active"
 Global Const $MISSION_STATUS_COMPLETED = "completed"
@@ -75,7 +76,7 @@ Func Mission_Reset()
     $g_tMission[$MISSION_COURSE_TYPE] = $COURSE_TYPE_MATHS
     $g_tMission[$MISSION_OBJECTIVE_MIN_GRADE] = 10
     $g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT] = -1
-    $g_tMission[$MISSION_XP_REWARD] = 70
+    $g_tMission[$MISSION_XP_REWARD] = $MISSION_XP_MIN
     $g_tMission[$MISSION_MAX_ROUNDS] = 4
     $g_tMission[$MISSION_DIFFICULTY] = 1
     $g_tMission[$MISSION_STATUS] = ""
@@ -248,7 +249,9 @@ Func Mission_FillDefaultOffer($iOfferIndex)
         $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT] = Random(2, 5, 1)
         $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE] = $aMinGrades[Random(0, 2, 1)]
     EndIf
-    $g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD] = 70 + (Random(0, 4, 1) * 10)
+    ; Calculee apres le tirage des eleves (Mission_ComputeOfferXpReward) : elle
+    ; depend de l'effectif et de la difficulte de la classe.
+    $g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD] = 0
     $g_aMissionOffers[$iOfferIndex][$MISSION_MAX_ROUNDS] = 4
     $g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY] = Scene_GetClassDifficulty()
     $g_aMissionOffers[$iOfferIndex][$MISSION_STATUS] = ""
@@ -257,6 +260,22 @@ Func Mission_FillDefaultOffer($iOfferIndex)
     $g_aMissionOffers[$iOfferIndex][$MISSION_PSY_UNLOCKED] = 0
     Mission_NormalizeOffer($iOfferIndex)
     Mission_GenerateOfferStudents($iOfferIndex)
+    $g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD] = Mission_ComputeOfferXpReward($iOfferIndex)
+EndFunc
+
+; XP de l'offre (issue #1069, cf. MissionXp.au3) : eleves concernes par
+; l'objectif, note a atteindre et difficulte de la classe tiree.
+Func Mission_ComputeOfferXpReward($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return $MISSION_XP_MIN
+    EndIf
+
+    Local $iConcerned = MissionXp_GetConcernedStudentCount( _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT], _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
+    Return MissionXp_Compute($iConcerned, _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE], _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY])
 EndFunc
 
 ; Remplit $aRevealed (un booléen par élève de l'offre) : le passif
@@ -527,11 +546,6 @@ Func Mission_Normalize()
         EndIf
     EndIf
 
-    Local $iReward = Int($g_tMission[$MISSION_XP_REWARD])
-    If $iReward < 0 Then $iReward = 0
-    If Mod($iReward, 2) <> 0 Then $iReward += 1
-    $g_tMission[$MISSION_XP_REWARD] = $iReward
-
     If Int($g_tMission[$MISSION_MAX_ROUNDS]) < 1 Then
         $g_tMission[$MISSION_MAX_ROUNDS] = 1
     EndIf
@@ -703,7 +717,8 @@ EndFunc
 
 ; XP appliquee a James a la fin de la mission (et affichee dans l'encadre de
 ; mission) : 100% si l'objectif est atteint dans le nombre de cours prevus
-; (MISSION_MAX_ROUNDS), 50% au-dela (heures sup).
+; (MISSION_MAX_ROUNDS), la moitie arrondie a la dizaine inferieure au-dela
+; (heures sup, cf. MissionXp_GetOvertimeReward).
 ; Un cours ecoule = scene cours + rest qui suit ; MISSION_COURSES_ELAPSED n'est
 ; incremente qu'a la sortie de l'ecole. Pendant le bilan, en classe, le cours
 ; qui vient de se terminer n'est donc pas encore compte : on l'ajoute. Une fois
@@ -714,7 +729,7 @@ Func Mission_GetCurrentXpReward()
         $iCoursesTaken += 1
     EndIf
     If $iCoursesTaken > Int($g_tMission[$MISSION_MAX_ROUNDS]) Then
-        Return Int(Int($g_tMission[$MISSION_XP_REWARD]) / 2)
+        Return MissionXp_GetOvertimeReward($g_tMission[$MISSION_XP_REWARD])
     EndIf
     Return Int($g_tMission[$MISSION_XP_REWARD])
 EndFunc
