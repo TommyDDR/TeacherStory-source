@@ -256,6 +256,16 @@ Func Test_SeedDb()
     ; Etats infliges / conditions : -1 = aucun, sinon la ligne doit exister.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE etat <> -1 AND etat NOT IN (SELECT id FROM etats)"), 0, "student_attacks : etat inflige connu")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE condition_etat <> -1 AND condition_etat NOT IN (SELECT id FROM etats)"), 0, "student_attacks : etat de condition connu")
+    ; Cles dispatchees par StudentAttacks_ApplyAttack et StudentAttacks_ResolveEffects :
+    ; hors de cet ensemble, aucun Case ne matche et l'attaque retombe sur sa cible
+    ; `target`, que la regle ci-dessus ne verifie pas pour elle.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE logic_key IS NOT NULL AND logic_key <> ''" & _
+            " AND logic_key NOT IN ('attack_raise_hand', 'attack_pass_object', 'self_or_others_random', 'malaise_vagal'," & _
+            " 'attack_rupture', 'attack_sale_chouchou', 'attack_tornado', 'attack_clone', 'attack_supersonic', 'attack_calomnie')"), 0, _
+            "student_attacks : logic_key geree par StudentAttacksLogic")
+    ; Calomnie (#1061) vise une autre table que celle du lanceur : la cible 'table'
+    ; (la sienne, lanceur compris) le mettait lui-meme en colere.
+    _eq(_Test_ScalarText("SELECT logic_key FROM student_attacks WHERE id = 12"), "attack_calomnie", "student_attacks : Calomnie dispatchee sur attack_calomnie")
     ; Une attaque scriptee sans logic_key ne fait rien.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE type = 'scripted' AND (logic_key IS NULL OR logic_key = '')"), 0, "student_attacks : attaque scriptee avec logic_key")
     ; Formules de degats resolues par StudentAttacks_ResolveDamages : hors de cet
