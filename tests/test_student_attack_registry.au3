@@ -1062,8 +1062,15 @@ Func Test_StudentAttackRegistry()
 
     ; La rafale eparpillee passe par le helper partage (section 8), avec son
     ; eparpillement et la vie du tap de base -- et le pas synchrone attend CETTE vie.
-    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_Say"), "$SATK_TAP_BURST_SCATTER") > 0, _
+    Local $sSayBody = _Test_SatkGetFuncBody("StudentAttackAnim_Say")
+    _ok(StringInStr($sSayBody, "$SATK_TAP_BURST_SCATTER") > 0, _
             "la rafale eparpillee transmet son eparpillement au helper de tap")
+    ; LA GARDE DE LA BULLE DOIT NOMMER LES DEUX STYLES TAP : ne nommant que
+    ; $SATK_SAY_TAP, elle envoyait les « Hin » et les « Bip ! » dans une bulle.
+    Local $iSayBubble = StringInStr($sSayBody, "StudentSay_Show(")
+    Local $sSayGuard = ($iSayBubble > 0) ? StringLeft($sSayBody, $iSayBubble - 1) : ""
+    _ok(StringInStr($sSayGuard, "$SATK_SAY_TAP_BURST") > 0, _
+            "la rafale eparpillee ne part pas dans la bulle de dialogue")
     _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_TapVolleyMs"), "$TCS_TAP_TEXT_LIFE_MS") > 0, _
             "la duree d'une rafale eparpillee suit la vie du tap de base")
     _ok(StringInStr($sTick, "StudentAttackAnim_TapVolleyMs(") > 0, _

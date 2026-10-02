@@ -981,7 +981,7 @@ Func StudentAttackAnim_BuildStare($iStudent = -1, $iAttackIndex = -1)
             [$SATK_POSE, $STUDENT_MOUTH_HIDE, $STUDENT_EYES_REGARD_OBSEDENT, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
             [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
-            [$SATK_FX, $TCS_GFX_PSY_ATTACK, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_FX, $TCS_GFX_PSY_ATTACK, 0, 7, 0, $PAL_SOURCE, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
@@ -1832,7 +1832,10 @@ Func StudentAttackAnim_Say($iStudent, $sKey, $iStyle, $iRepeat, $bRandom = False
     Local $sText = ($bRandom ? L10n_Random($sKey) : L10n_Get($sKey))
     If $sText = "" Then Return
 
-    If $iStyle <> $SATK_SAY_TAP Then
+    ; Les DEUX styles tap sont semes plus bas : seul ce qui n'en est pas un part en
+    ; bulle. Une garde qui ne nommait que $SATK_SAY_TAP envoyait la rafale
+    ; eparpillee dans la bulle (issue #1067).
+    If $iStyle <> $SATK_SAY_TAP And $iStyle <> $SATK_SAY_TAP_BURST Then
         StudentSay_Show($iStudent, $sText)
         Return
     EndIf
