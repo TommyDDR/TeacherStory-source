@@ -84,7 +84,10 @@ EndFunc
 ; La clé logique est rejouée ici et non à l'armement : les gestionnaires scriptés
 ; ci-dessous posent eux aussi des effets, ils doivent donc tomber au même moment
 ; que les effets simples -- après la mise en scène, pas avant.
-Func StudentAttacks_ResolveEffects($iAttacker, $iAttackIndex, $sLogicKey)
+;
+; $iVictim : victime d'une cible 'other' déjà tirée par la mise en scène (#1049),
+; pour que l'état tombe sur l'élève que l'effet a désigné. -1 = tirage ici.
+Func StudentAttacks_ResolveEffects($iAttacker, $iAttackIndex, $sLogicKey, $iVictim = -1)
     If $iAttackIndex < 0 Or $iAttackIndex >= UBound($g_aStudentAttacks) Then Return
 
     Switch $sLogicKey
@@ -111,10 +114,10 @@ Func StudentAttacks_ResolveEffects($iAttacker, $iAttackIndex, $sLogicKey)
             Return
     EndSwitch
 
-    StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
+    StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim)
 EndFunc
 
-Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
+Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim = -1)
     Local $sTarget = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_TARGET])
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
     Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
@@ -122,7 +125,7 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex)
 
     Local $aTargetStudents[0]
     Local $bTargetTeacher = False
-    StudentAttacks_ResolveTargets($iAttacker, $sTarget, $aTargetStudents, $bTargetTeacher)
+    StudentAttacks_ResolveTargets($iAttacker, $sTarget, $aTargetStudents, $bTargetTeacher, $iVictim)
 
     StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
 
@@ -186,7 +189,10 @@ Func StudentAttacks_ResolveDamages($iAttackIndex)
     Return 0
 EndFunc
 
-Func StudentAttacks_ResolveTargets($iAttacker, $sTarget, ByRef $aTargetStudents, ByRef $bTargetTeacher)
+; $iVictim : victime 'other' tiree d'avance (#1049). Reprise telle quelle tant
+; qu'elle peut encore etre visee, retiree sinon -- elle a pu quitter la classe
+; pendant la mise en scene. Les autres cibles l'ignorent.
+Func StudentAttacks_ResolveTargets($iAttacker, $sTarget, ByRef $aTargetStudents, ByRef $bTargetTeacher, $iVictim = -1)
     ReDim $aTargetStudents[0]
     $bTargetTeacher = False
 
@@ -197,7 +203,8 @@ Func StudentAttacks_ResolveTargets($iAttacker, $sTarget, ByRef $aTargetStudents,
         Case "self"
             StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
         Case "other"
-            Local $iOther = StudentAttacks_PickRandomOther($iAttacker)
+            Local $iOther = $iVictim
+            If Not StudentAttacks_IsValidOther($iAttacker, $iOther) Then $iOther = StudentAttacks_PickRandomOther($iAttacker)
             If $iOther >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iOther)
         Case "others"
             StudentAttacks_AppendAllOthers($aTargetStudents, $iAttacker)
@@ -263,6 +270,14 @@ Func StudentAttacks_PickRandomOther($iAttacker)
     Next
     If UBound($aPool) = 0 Then Return -1
     Return $aPool[Random(0, UBound($aPool) - 1, 1)]
+EndFunc
+
+; Vrai si $iStudent fait partie du tirage de StudentAttacks_PickRandomOther : un
+; autre eleve que le lanceur, encore actif. Memes criteres, a garder alignes.
+Func StudentAttacks_IsValidOther($iAttacker, $iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    If $iStudent = $iAttacker Then Return False
+    Return State_IsStudentActive($iStudent)
 EndFunc
 
 Func StudentAttacks_AppendAllOthers(ByRef $aArr, $iAttacker)

@@ -845,4 +845,31 @@ Func Test_StudentAttackRegistry()
     ; du dernier au pas synchrone.
     _ok(StringInStr($sStop, "StudentAttackAnim_ClearProjVolley") > 0, _
             "Stop jette les exemplaires qui n'ont pas eu le temps de partir")
+
+    ; --- 15. Les punaises tombent sur la victime (issue #1049) ------------------
+    ; La victime d'une cible 'other' etait tiree au pas $SATK_RESOLVE, APRES l'effet
+    ; qui devait la designer : la pluie de punaises tombait sur le lanceur. Elle est
+    ; desormais tiree a l'armement, et la meme victime recoit l'effet puis l'etat.
+    Local $sThumbtacks = _Test_SatkGetFuncBody("StudentAttackAnim_BuildThumbtacks")
+    _ok(StringRegExp($sThumbtacks, '\[\$SATK_FX_VICTIM,\s*\$TCS_GFX_ITEM_RAIN') = 1, _
+            "« Punaises » fait pleuvoir ses punaises sur la victime")
+    _ok(StringRegExp($sThumbtacks, '\[\$SATK_FX,\s*\$TCS_GFX_ITEM_RAIN') = 0, _
+            "« Punaises » ne fait plus pleuvoir ses punaises sur le lanceur")
+    _ok(StringInStr($sEnter, "Case $SATK_FX_VICTIM") > 0, _
+            "le verbe $SATK_FX_VICTIM a bien un Case a l'entree du pas")
+    _ok(StringInStr($sStart, "$g_iStudentAttackAnimVictim = StudentAttacks_PickRandomOther(") > 0, _
+            "la victime 'other' est tiree a l'armement")
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_Resolve"), "$g_iStudentAttackAnimVictim") > 0, _
+            "la resolution recoit la victime tiree a l'armement")
+    _ok(StringInStr($sStop, "$g_iStudentAttackAnimVictim = -1") > 0, _
+            "Stop oublie la victime de la partition finie")
+
+    ; Et cote logique : la cible 'other' reprend la victime tant qu'elle est valide.
+    Local $sLogic = _Test_SatkReadFile("StudentAttacksLogic.au3")
+    Local $iOtherCase = StringInStr($sLogic, 'Case "other"', 1)
+    Local $iOtherNext = StringInStr($sLogic, "Case ", 1, 1, $iOtherCase + 1)
+    Local $sOtherCase = ($iOtherCase > 0 And $iOtherNext > $iOtherCase) _
+            ? StringMid($sLogic, $iOtherCase, $iOtherNext - $iOtherCase) : ""
+    _ok(StringInStr($sOtherCase, "StudentAttacks_IsValidOther($iAttacker, $iOther)") > 0, _
+            "la cible 'other' reprend la victime tiree d'avance si elle est encore valide")
 EndFunc
