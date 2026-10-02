@@ -25,7 +25,13 @@ Global Const $STUDENT_HP_LOSS_SHINE_OFFSET_Y = -5
 ; Texte flottant ancré au-dessus de la tête de l'élève $iStudent (même repère que
 ; le popup d'attaque : centre horizontal du composite, sommet du composite - 4).
 ; Délègue au sème générique Teacher_SpawnFloatingTextAt (coords écran).
-Func Student_ShowFloatingText($iStudent, $sText, $iRgb, $iOutlineRgb = -1)
+;
+; Les paramètres optionnels à partir de $iRisePx sont ceux de Teacher_SpawnFloatingTextAt,
+; mêmes défauts : « Dégâts X2 !! » n'en passe aucun, le cri de « Bruit strident »
+; (issue #1047) les passe tous.
+Func Student_ShowFloatingText($iStudent, $sText, $iRgb, $iOutlineRgb = -1, _
+        $iRisePx = 8, $iDashMs = $TEACHER_HP_CHANGE_DASH_MS, $iFadeMs = $TEACHER_HP_CHANGE_FADE_MS, _
+        $iDriftPx = 18, $iHoldMs = 0, $bEaseIn = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
     EndIf
@@ -34,7 +40,8 @@ Func Student_ShowFloatingText($iStudent, $sText, $iRgb, $iOutlineRgb = -1)
     Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
     Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
     Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
-    Teacher_SpawnFloatingTextAt($iAnchorX, $iAnchorY, $sText, $iRgb, $iOutlineRgb)
+    Teacher_SpawnFloatingTextAt($iAnchorX, $iAnchorY, $sText, $iRgb, $iOutlineRgb, _
+            $iRisePx, $iDashMs, $iFadeMs, $iDriftPx, $iHoldMs, $bEaseIn)
 EndFunc
 
 Func Student_ResetForNewCourse()

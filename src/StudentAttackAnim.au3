@@ -215,6 +215,22 @@ Global Const $SATK_TINT_STAGGER_MS = $SATK_BEAT_MS
 ; deux ($SATK_SHAKE_OSCILLATIONS) -- memes amplitude et duree.
 Global Const $SATK_GAS_SHAKE_OSCILLATIONS = 3
 
+;--- Reglages de « Bruit strident » (issue #1047) ----------------------------
+
+; Le cri du bruit strident et le rire qui le suit, EN PLUS du cri commun.
+Global Const $SATK_SFX_NOISE = "assets/sounds/sfx/29__SFX_noise01.wav"
+Global Const $SATK_SFX_LAUGH_MEAN = "assets/sounds/sfx/75__SFX_laugh03.wav"
+
+; Texte flottant du verbe $SATK_FLOAT_TEXT, dans le style de « Dégâts X2 !! »
+; (Student_ShowFloatingText) mais en TROIS phases : il arrive en fondu et decelere
+; vers la gauche (dash), tient en place (hold), puis remonte en s'effacant (fade).
+; Les pixels sont des pixels de design, mis a l'echelle par le semeur.
+Global Const $SATK_FLOAT_DASH_MS = 500
+Global Const $SATK_FLOAT_DRIFT_PX = 10
+Global Const $SATK_FLOAT_HOLD_MS = 2500
+Global Const $SATK_FLOAT_FADE_MS = 1000
+Global Const $SATK_FLOAT_RISE_PX = 4
+
 ; REACTIONS DE JAMES. Une reaction est jouee par une MINI-CINEMATIQUE : le frame de
 ; James est pilote par TeacherCutscene, et lui seul sait tenir une sous-plage de
 ; frames (Teacher_UpdateAnimationFrame, elle, boucle toute l'animation). Precedent
@@ -343,13 +359,22 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                     reaction, et il DOIT l'etre : la partition est ce qui retient la
 ;                     phase des eleves, sans quoi le tour suivant partirait pendant
 ;                     que James etincelle encore.
+;
+; Texte flottant borde (issue #1047).
+;   $SATK_FLOAT_TEXT  A1 = cle i18n, A2 = couleur du texte, A3 = couleur du contour.
+;                     Le texte de « Dégâts X2 !! » au-dessus de la tete du lanceur,
+;                     mais en trois phases reglees par les $SATK_FLOAT_* : arrivee
+;                     en fondu vers la gauche, tenue, puis remontee en s'effacant.
+;                     Synchrone = attendre LE DEBUT DE LA REMONTEE (dash + hold), pas
+;                     la fin du texte : c'est l'instant que « Bruit strident » date
+;                     -- le rire et les degats tombent quand le cri s'en va.
 Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
         $SATK_FX, $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE, _
         $SATK_HEAD_OFFSET, $SATK_HEAD_BOB, $SATK_HEAD_TINT, _
         $SATK_MOUTH_LOOP, $SATK_SFX_STOP, _
         $SATK_PROJ, $SATK_FX_SCREEN, $SATK_FX_TEACHER, _
         $SATK_FX_SEAT, $SATK_HEAD_SHAKE, $SATK_TINT_TARGETS, $SATK_FX_BEAM, _
-        $SATK_TEACHER_REACT
+        $SATK_TEACHER_REACT, $SATK_FLOAT_TEXT
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -516,6 +541,9 @@ Func StudentAttackAnim_RegisterAll()
     ; #1000) : ni pose, ni contour, ni attente. Le cri commun part de _Start comme
     ; pour toutes les autres.
     StudentAttackAnim_Register(50, "StudentAttackAnim_BuildNone")           ; Mort de rire
+
+    ; --- Tremblement et texte flottant (issue #1047) -----------------------
+    StudentAttackAnim_Register(11, "StudentAttackAnim_BuildHorribleNoise")  ; Bruit strident
 EndFunc
 
 ; Ligne du registre de cette attaque, -1 si elle n'en a pas.
@@ -613,6 +641,35 @@ EndFunc
 ; pas synchrone ne s'applique pas a cette partition-la.
 Func StudentAttackAnim_BuildNone($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[1][$SAT_COLS] = [ _
+            [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+;--- Bruit strident (issue #1047) -------------------------------------------
+
+; Bruit strident (11). L'eleve se raidit (bras croises, dents), une seconde passe,
+; puis l'ecran tremble de haut en bas trois fois -- le meme tremblement que
+; l'explosion du gaz hilarant -- tandis que le cri « ScriiIiIii !!! » arrive en
+; fondu au-dessus de sa tete, sur le bruit strident. Le cri tient en place, puis
+; s'en va en remontant : c'est A CET INSTANT que l'eleve rit et que James encaisse.
+;
+; LE TEXTE FLOTTANT EST LE PAS SYNCHRONE, et il rend la main au DEBUT de sa
+; remontee (dash + hold, 3000 ms), pas a sa fin : le rire et $SATK_RESOLVE tombent
+; quand le cri commence a s'effacer, et le fondu d'une seconde se joue tout seul,
+; la partition deja rangee -- le texte vit dans $g_aTeacherHpChanges, hors de la
+; partition, rien ne l'arrete.
+;
+; Le tremblement est ASYNCHRONE : il dure 600 ms, le texte le recouvre.
+; Le cri commun n'est pas exempte : il part de StudentAttackAnim_Start.
+Func StudentAttackAnim_BuildHorribleNoise($iStudent = -1, $iAttackIndex = -1)
+    Local $aSteps[7][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_WAIT, 1000, 0, 0, 0, 0, 1], _
+            [$SATK_SHAKE, 0, $SATK_SHAKE_DELTA_Y, $SATK_SHAKE_MS, $SATK_GAS_SHAKE_OSCILLATIONS, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_NOISE, 0, 0, 0, 0, 0], _
+            [$SATK_FLOAT_TEXT, "S_HorribleNoise", $STUDENT_NOISE_TEXT_RGB, $STUDENT_NOISE_OUTLINE_RGB, 0, 0, 1], _
+            [$SATK_SFX, $SATK_SFX_LAUGH_MEAN, 0, 0, 0, 0, 0], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
@@ -1339,6 +1396,11 @@ Func StudentAttackAnim_EnterStep($iIndex)
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
 
+        Case $SATK_FLOAT_TEXT
+            StudentAttackAnim_FloatText($iStudent, String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
+
         Case $SATK_HOP
             SkillAnim_HopBegin($SKILLHOP_SLOT_STUDENT_ATTACK, $iStudent, $SATK_HOP_PHASE, $SATK_HOP_PHASE, _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
@@ -1459,6 +1521,11 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
             EndIf
             Return StudentSay_IsDone()
 
+        Case $SATK_FLOAT_TEXT
+            ; On attend le DEBUT DE LA REMONTEE, pas la fin du texte : les pas qui
+            ; suivent datent l'instant ou le cri s'en va (cf. la doc du verbe).
+            Return ($fStepMs >= $SATK_FLOAT_DASH_MS + $SATK_FLOAT_HOLD_MS)
+
         Case $SATK_HOP
             ; Le pas ne fait qu'ATTENDRE : l'atterrissage lui-meme est solde sur
             ; l'horloge du slot (StudentAttackAnim_UpdateHopLanding), pour que le
@@ -1539,6 +1606,19 @@ Func StudentAttackAnim_Say($iStudent, $sKey, $iStyle, $iRepeat)
         Teacher_SpawnStudentTapText($iStudent, $sText, $STATE_APPLY_TAP_RGB, _
                 $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000))
     Next
+EndFunc
+
+; Texte flottant borde au-dessus de la tete de l'eleve (issue #1047) : le semeur
+; de « Dégâts X2 !! », avec les trois phases reglees par les $SATK_FLOAT_*. Le
+; texte vit dans $g_aTeacherHpChanges, hors de la partition : il finit son fondu
+; meme si celle-ci est deja rangee.
+Func StudentAttackAnim_FloatText($iStudent, $sKey, $iRgb, $iOutlineRgb)
+    Local $sText = L10n_Get($sKey)
+    If $sText = "" Then Return
+
+    Student_ShowFloatingText($iStudent, $sText, $iRgb, $iOutlineRgb, _
+            $SATK_FLOAT_RISE_PX, $SATK_FLOAT_DASH_MS, $SATK_FLOAT_FADE_MS, $SATK_FLOAT_DRIFT_PX, _
+            $SATK_FLOAT_HOLD_MS, True)
 EndFunc
 
 ;--- Projectiles ------------------------------------------------------------

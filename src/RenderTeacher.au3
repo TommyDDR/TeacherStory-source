@@ -243,7 +243,21 @@ Func Render_DrawTeacherHpChanges()
             EndIf
         EndIf
 
-        Local $fFadeElapsed = $fElapsed - $fDashMs
+        ; Dash en entree de fondu (issue #1047) : la glisse decelere (ease-out,
+        ; meme courbe que la montee du fondu) et l'opacite monte de 0 a 1 sur la
+        ; duree du dash. Sans le drapeau, la glisse est lineaire et opaque.
+        Local $bEaseIn = ($g_aTeacherHpChanges[$i][$TEACHER_FLOAT_EASE_IN] = True)
+        Local $fDriftRatio = $fDashRatio
+        If $bEaseIn Then
+            $fDriftRatio = 1 - ((1 - $fDashRatio) * (1 - $fDashRatio))
+        EndIf
+
+        ; Tenue entre le dash et le fondu (issue #1047) : le texte reste en place a
+        ; pleine opacite. 0 pour tous les textes historiques.
+        Local $fHoldMs = $g_aTeacherHpChanges[$i][$TEACHER_FLOAT_HOLD_MS] / 1000
+        Local $fFadeStart = $fDashMs + $fHoldMs
+
+        Local $fFadeElapsed = $fElapsed - $fFadeStart
         If $fFadeElapsed < 0 Then
             $fFadeElapsed = 0
         EndIf
@@ -258,15 +272,17 @@ Func Render_DrawTeacherHpChanges()
             EndIf
         EndIf
 
-        Local $fX = $g_aTeacherHpChanges[$i][0] + (($g_aTeacherHpChanges[$i][6] - $g_aTeacherHpChanges[$i][0]) * $fDashRatio)
+        Local $fX = $g_aTeacherHpChanges[$i][0] + (($g_aTeacherHpChanges[$i][6] - $g_aTeacherHpChanges[$i][0]) * $fDriftRatio)
         Local $fY = $g_aTeacherHpChanges[$i][1]
-        If $fElapsed > $fDashMs Then
+        If $fElapsed > $fFadeStart Then
             $fY = $g_aTeacherHpChanges[$i][1] + (($g_aTeacherHpChanges[$i][7] - $g_aTeacherHpChanges[$i][1]) * (1 - ((1 - $fFadeRatio) * (1 - $fFadeRatio))))
         EndIf
 
         Local $iAlpha = 255
-        If $fElapsed > $fDashMs Then
+        If $fElapsed > $fFadeStart Then
             $iAlpha = Int(255 * (1 - $fFadeRatio))
+        ElseIf $bEaseIn And $fElapsed < $fDashMs Then
+            $iAlpha = Int(255 * $fDashRatio)
         EndIf
         If $iAlpha < 0 Then
             $iAlpha = 0

@@ -423,6 +423,36 @@ Func Test_StudentAttackRegistry()
             And StringInStr($sNone, "$SATK_WAIT") = 0 And StringInStr($sNone, "$SATK_SFX") = 0, _
             "la partition vide ne pose ni bras, ni bouche, ni contour, ni attente, ni son")
 
+    ; --- 7 ter. « Bruit strident » : tremblement et texte flottant (issue #1047) --
+    ; Le pas synchrone est le texte flottant lui-meme, et il rend la main au DEBUT
+    ; de sa remontee : le rire et les degats tombent quand le cri s'en va. Perdre
+    ; son Case dans TickStep le rendrait instantane -- le rire et $SATK_RESOLVE
+    ; retomberaient dans la frame du cri.
+    Local $sNoise = _Test_SatkCheckStagedPartition($sBody, $sSchema, 11, "StudentAttackAnim_BuildHorribleNoise")
+    _ok(StringInStr($sEnter, "Case $SATK_FLOAT_TEXT") > 0, _
+            "le verbe $SATK_FLOAT_TEXT a bien un Case a l'entree du pas")
+    _ok(StringInStr($sTick, "Case $SATK_FLOAT_TEXT") > 0, _
+            "un $SATK_FLOAT_TEXT synchrone attend le debut de la remontee du texte")
+    _ok(StringRegExp($sNoise, '\[\$SATK_FLOAT_TEXT,\s*"S_HorribleNoise"[^\]]*,\s*1\]') = 1, _
+            "le cri « S_HorribleNoise » est le pas synchrone de Bruit strident")
+    ; L'ordre est l'US : l'attente d'une seconde, le tremblement, le bruit strident
+    ; et le cri, puis le rire et les degats -- dans cet ordre.
+    Local $aNoiseVerbs = StringRegExp($sNoise, '\[\$SATK_([A-Z_]+)', 3)
+    _ok(IsArray($aNoiseVerbs) And UBound($aNoiseVerbs) = 7 _
+            And $aNoiseVerbs[0] = "POSE" And $aNoiseVerbs[1] = "WAIT" And $aNoiseVerbs[2] = "SHAKE" _
+            And $aNoiseVerbs[3] = "SFX" And $aNoiseVerbs[4] = "FLOAT_TEXT" And $aNoiseVerbs[5] = "SFX" _
+            And $aNoiseVerbs[6] = "RESOLVE", _
+            "Bruit strident : pose, attente, tremblement, bruit, cri, rire, degats")
+    _ok(StringInStr($sNoise, "$SATK_SFX_NOISE") > 0 And StringInStr($sNoise, "$SATK_SFX_LAUGH_MEAN") > 0, _
+            "Bruit strident joue le bruit strident puis le rire")
+    _ok(StringInStr($sNoise, "$SATK_GAS_SHAKE_OSCILLATIONS") > 0, _
+            "l'ecran tremble trois fois, comme pour le gaz hilarant")
+    ; Le semeur du texte est celui de « Dégâts X2 !! », avec la tenue et l'entree en
+    ; fondu : c'est ce qui distingue ce texte d'un tap.
+    Local $sFloat = _Test_SatkGetFuncBody("StudentAttackAnim_FloatText")
+    _ok(StringInStr($sFloat, "Student_ShowFloatingText") > 0 And StringInStr($sFloat, "$SATK_FLOAT_HOLD_MS") > 0, _
+            "le texte flottant passe par Student_ShowFloatingText avec sa tenue")
+
     ; --- 8. Alternance de bouche et coupure de son (US #1008) -----------------
     _ok(StringInStr($sEnter, "Case $SATK_MOUTH_LOOP") > 0, _
             "le verbe $SATK_MOUTH_LOOP a bien un Case a l'entree du pas")
