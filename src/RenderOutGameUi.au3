@@ -94,6 +94,16 @@ Global Enum _
         $OUT_UI_MISSION_PSY_HIT_COST, _
         $OUT_UI_MISSION_PSY_HIT_ENABLED, _
         $OUT_UI_MISSION_PSY_HIT_FIELDS
+; Hover-rect de la ligne de recompense (XP + nombre de cours) d'une offre, indexe
+; par offre (issue #1079) : rect survole + ancre de la popup de recompense.
+Global Enum _
+        $OUT_UI_MISSION_REWARD_HOVER_X = 0, _
+        $OUT_UI_MISSION_REWARD_HOVER_Y, _
+        $OUT_UI_MISSION_REWARD_HOVER_W, _
+        $OUT_UI_MISSION_REWARD_HOVER_H, _
+        $OUT_UI_MISSION_REWARD_HOVER_ANCHOR_X, _
+        $OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y, _
+        $OUT_UI_MISSION_REWARD_HOVER_FIELDS
 Global Const $OUT_UI_MISSION_OFFER_BASE_H = 54
 Global Const $OUT_UI_MISSION_OFFER_ROW_H = 20
 Global Const $OUT_UI_MISSION_OFFER_HEADER_TEXT_H = 13
@@ -201,6 +211,9 @@ Global $g_iOutUiHoveredMissionCharacter = -1
 ; Hover-rects de l'icone de difficulte (une par offre) : x, y, w, h, centerX, anchorY.
 Global $g_aOutUiMissionDifficultyHoverRects[0][6]
 Global $g_iOutUiHoveredMissionDifficulty = -1
+; Hover-rects de la ligne de recompense, un par offre (issue #1079).
+Global $g_aOutUiMissionRewardHoverRects[0][$OUT_UI_MISSION_REWARD_HOVER_FIELDS]
+Global $g_iOutUiHoveredMissionReward = -1
 ; Offre dont la barre « Dossiers du psy » est survolee (les hit-rects sont
 ; reutilises depuis $g_aOutUiMissionPsyHitRects, deja en coordonnees ecran).
 Global $g_iOutUiHoveredMissionPsy = -1
@@ -1526,6 +1539,7 @@ Func RenderOutGameUi_ResetHover()
     $g_iOutUiHoveredBonus = -1
     $g_iOutUiHoveredMissionCharacter = -1
     $g_iOutUiHoveredMissionDifficulty = -1
+    $g_iOutUiHoveredMissionReward = -1
     $g_iOutUiHoveredMissionPsy = -1
     $g_iOutUiTopBarHoverIcon = -1
 EndFunc
@@ -1540,6 +1554,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredSendStudent = 0
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
+        $g_iOutUiHoveredMissionReward = RenderOutGameUi_GetHoveredMissionReward($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionPsy = RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionOffer = RenderOutGameUi_GetHoveredMissionOffer($iMouseX, $iMouseY)
         Return
@@ -1547,6 +1562,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
 
     $g_iOutUiHoveredMissionCharacter = -1
     $g_iOutUiHoveredMissionDifficulty = -1
+    $g_iOutUiHoveredMissionReward = -1
     $g_iOutUiHoveredMissionPsy = -1
     $g_iOutUiHoveredMissionOffer = -1
     If Not Scene_IsSchool() Then

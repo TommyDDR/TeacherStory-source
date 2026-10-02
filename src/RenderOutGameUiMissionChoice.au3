@@ -90,6 +90,7 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionPsyHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionDifficultyHoverRects(-$g_iOutUiMissionChoiceScrollY)
+    RenderOutGameUi_OffsetMissionRewardHoverRects(-$g_iOutUiMissionChoiceScrollY)
     ; Les hit-rects du bandeau sont desormais poses par l'overlay DrawTopBar (avec
     ; son propre offset de scroll), plus besoin de les reajuster ici (issue #421).
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
@@ -142,6 +143,18 @@ Func RenderOutGameUi_OffsetMissionDifficultyHoverRects($iOffsetY)
     Next
 EndFunc
 
+Func RenderOutGameUi_OffsetMissionRewardHoverRects($iOffsetY)
+    For $iOffer = 0 To UBound($g_aOutUiMissionRewardHoverRects) - 1
+        Local $iY = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_Y]) + $iOffsetY
+        Local $iH = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_H])
+        Local $iVisibleY = ($iY < 0 ? 0 : $iY)
+        Local $iVisibleBottom = (($iY + $iH) > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] ? $g_tEngine[$ENGINE_LOGICAL_HEIGHT] : ($iY + $iH))
+        $g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_Y] = $iVisibleY
+        $g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_H] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
+        $g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y] = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y]) + $iOffsetY
+    Next
+EndFunc
+
 Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     Local $iOfferCount = RenderOutGameUi_GetMissionChoiceOfferCount()
     If $iOfferCount <= 0 Then
@@ -156,6 +169,7 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     ReDim $g_aOutUiMissionPsyHitRects[$iOfferCount][$OUT_UI_MISSION_PSY_HIT_FIELDS]
     ReDim $g_aOutUiMissionCharacterHoverRects[0][9]
     ReDim $g_aOutUiMissionDifficultyHoverRects[0][6]
+    ReDim $g_aOutUiMissionRewardHoverRects[$iOfferCount][$OUT_UI_MISSION_REWARD_HOVER_FIELDS]
     RenderOutGameUi_ClampMissionChoiceScroll()
 
     Local $sTitle = L10n_Get("OutUi_MissionChoiceTitle")
@@ -408,7 +422,22 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     $iRewardLineX += Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
     Local $mRemaining[]
     $mRemaining["count"] = Mission_GetTotalCoursesPlayedForOffer($iOfferIndex)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_RemainingCourses", $mRemaining), $iRewardLineX, $iRewardTextY, 8, $COLOR_BRAND_TEAL, False, ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8, 14)
+    Local $sRemaining = L10n_Get("OutUi_RemainingCourses", $mRemaining)
+    Local $iRemainingMaxW = ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8
+    RenderOutGameUi_DrawText($hGraphics, $sRemaining, $iRewardLineX, $iRewardTextY, 8, $COLOR_BRAND_TEAL, False, $iRemainingMaxW, 14)
+
+    ; Ligne XP + icone + nombre de cours survolee : popup de recompense (issue
+    ; #1079), centree sur le bloc objectif, pointe 2 px au-dessus de la ligne.
+    Local $iRemainingW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sRemaining, 8, False)
+    If $iRemainingW > $iRemainingMaxW Then $iRemainingW = $iRemainingMaxW
+    If $iOfferIndex >= 0 And $iOfferIndex < UBound($g_aOutUiMissionRewardHoverRects) Then
+        $g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_X] = $iObjectivesX + 10
+        $g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_Y] = $iRewardTextY
+        $g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_W] = ($iRewardLineX + $iRemainingW) - ($iObjectivesX + 10)
+        $g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_H] = 14
+        $g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_X] = $iObjectivesX + Int($iObjectivesW / 2)
+        $g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y] = $iRewardTextY - 2
+    EndIf
 
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
     Local $iDifficultyY = $iContentY + 2
@@ -657,6 +686,24 @@ Func RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
+; Offre dont la ligne de recompense est sous le curseur, -1 si aucune (issue #1079).
+Func RenderOutGameUi_GetHoveredMissionReward($iMouseX, $iMouseY)
+    For $iOffer = 0 To UBound($g_aOutUiMissionRewardHoverRects) - 1
+        Local $iW = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_W])
+        Local $iH = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_H])
+        If $iW <= 0 Or $iH <= 0 Then
+            ContinueLoop
+        EndIf
+        Local $iX = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_X])
+        Local $iY = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_Y])
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH) Then
+            Return $iOffer
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
 Func RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
     For $i = 0 To UBound($g_aOutUiMissionPsyHitRects) - 1
         Local $iX = Int($g_aOutUiMissionPsyHitRects[$i][$OUT_UI_MISSION_PSY_HIT_X])
@@ -712,6 +759,11 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Return
     EndIf
 
+    If $g_iOutUiHoveredMissionReward >= 0 And $g_iOutUiHoveredMissionReward < UBound($g_aOutUiMissionRewardHoverRects) Then
+        RenderOutGameUi_DrawMissionRewardPopup($hGraphics, $g_iOutUiHoveredMissionReward)
+        Return
+    EndIf
+
     If $g_iOutUiHoveredMissionPsy >= 0 And $g_iOutUiHoveredMissionPsy < UBound($g_aOutUiMissionPsyHitRects) Then
         Local $iPsyX = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_X])
         Local $iPsyW = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_W])
@@ -723,4 +775,27 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
                 L10n_Get("OutUi_RevealPopup"))
         PopupAnim_EndLayer($hGraphics, "mc_psy", False)
     EndIf
+EndFunc
+
+; Popup de recompense d'une offre (issue #1079) : XP pleine si l'objectif est
+; atteint dans le nombre de cours prevu, XP des heures sup (la moitie, valeur
+; reellement creditee) au-dela. Meme rendu que la popup « Votre experience ».
+Func RenderOutGameUi_DrawMissionRewardPopup($hGraphics, $iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return
+    EndIf
+
+    Local $iXp = Int($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD])
+    Local $mParams[]
+    $mParams["xp"] = $iXp
+    $mParams["tours_max"] = Mission_GetTotalCoursesPlayedForOffer($iOfferIndex)
+    $mParams["xp_sup"] = MissionXp_GetOvertimeReward($iXp)
+
+    Local $iAnchorX = Int($g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_X])
+    Local $iAnchorY = Int($g_aOutUiMissionRewardHoverRects[$iOfferIndex][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y])
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "mc_reward")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
+            L10n_Get("OutUi_MissionRewardPopup", $mParams), _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, True)
+    PopupAnim_EndLayer($hGraphics, "mc_reward", False)
 EndFunc

@@ -546,7 +546,7 @@ EndFunc
 ; Largeur visuelle d'un segment selon le chemin de police de la popup style XP.
 Func Render_MeasureSimplePopupSegmentWidth($hGraphics, $sText, $bUseSmallFont)
     If $sText = "" Then Return 0
-    ; Token icone ({life}, {life2}, {boredom}) : largeur de l'icone, pas du texte.
+    ; Token icone ({life}, {life2}, {boredom}, {xp}) : largeur de l'icone, pas du texte.
     Local $iTokIconW = Render_GetInlineTokenIconWidth($sText)
     If $iTokIconW > 0 Then Return $iTokIconW
     If $bUseSmallFont Then
@@ -556,7 +556,7 @@ Func Render_MeasureSimplePopupSegmentWidth($hGraphics, $sText, $bUseSmallFont)
 EndFunc
 
 ; Re-decoupe des segments de markup couleur pour isoler chaque token icone
-; ({life}, {life2}, {boredom}) dans son propre segment (ligne + couleur d'origine
+; ({life}, {life2}, {boredom}, {xp}) dans son propre segment (ligne + couleur d'origine
 ; conservees). Le texte normal reste groupe. Sans token, chaque segment d'entree
 ; ressort inchange. Permet ensuite de mesurer / dessiner les tokens comme icones.
 Func Render_SplitSegmentsOnInlineTokens($aSegs)
@@ -575,7 +575,7 @@ Func Render_SplitSegmentsOnInlineTokens($aSegs)
 
         Local $aParts = 0
         If $sText <> "" Then
-            $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
+            $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|\{xp\}|[^{}]+)", 3)
         EndIf
         ; Segment vide ou non decoupable : on le conserve tel quel.
         If Not IsArray($aParts) Then
@@ -687,7 +687,7 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
     ; saut de ligne dans $sContent), sans espacer les lignes d'un meme bloc nees
     ; de l'enroulement.
     Local $aSegs = Render_ParseColorMarkup($sContent, $iTextColor)
-    ; Isole les tokens icone ({life}, {life2}, {boredom}) en segments atomiques :
+    ; Isole les tokens icone ({life}, {life2}, {boredom}, {xp}) en segments atomiques :
     ; ils sont ensuite mesures / dessines comme des icones inline. Sans effet sur
     ; un contenu sans token.
     $aSegs = Render_SplitSegmentsOnInlineTokens($aSegs)
@@ -774,9 +774,10 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
             Local $iSegColor = $aSegs[$i][1]
             Local $iSegW = Render_MeasureSimplePopupSegmentWidth($hGraphics, $sSeg, $bUseSmallFont)
             ; Token icone : dessine l'icone (centree verticalement) au lieu du texte.
+            ; Hauteur propre au token : {xp} fait 12 px, la planche {life} 11 px.
             Local $iTokIconW = Render_GetInlineTokenIconWidth($sSeg)
             If $iTokIconW > 0 Then
-                Render_DrawInlineTokenIcon($hGraphics, $sSeg, $iCursorX, $iLineTop + Int(($iLineH - 11) / 2))
+                Render_DrawInlineTokenIcon($hGraphics, $sSeg, $iCursorX, $iLineTop + Int(($iLineH - Render_GetInlineTokenIconHeight($sSeg)) / 2))
                 $iCursorX += $iSegW
                 ContinueLoop
             EndIf
