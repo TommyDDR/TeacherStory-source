@@ -151,6 +151,13 @@ EndFunc
 
 ; A appeler chaque frame : gere les SFX d'arret, la coupure de la boucle et la fin.
 Func SkillRoulette_Update()
+    ; Animations coupees (US #1075) : les roues s'arretent d'un coup sur la main
+    ; tiree.
+    If Anim_IsDisabled() Then
+        SkillRoulette_FinishActionSlot()
+        If $g_bSkillRouletteActive Then SkillRoulette_Finish()
+    EndIf
+
     SkillRoulette_UpdateActionSlot()
 
     If Not $g_bSkillRouletteActive Then

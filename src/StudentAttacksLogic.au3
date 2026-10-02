@@ -563,6 +563,10 @@ EndFunc
 Func StudentAttacks_DispatchPendingTurn()
     If $g_iPendingStudentTurns <= 0 Then Return
     If StudentAttacks_HasPendingAnimations() Then Return
+    ; Animations coupees (US #1075) : sans mise en scene, l'attaque suivante
+    ; partirait des la frame d'apres et ecraserait la bulle du nom de celle-ci.
+    ; Chaque bulle reste donc affichee jusqu'au bout.
+    If Anim_IsDisabled() And StudentAttacks_IsPopupShown() Then Return
     If $g_tScene[$SCENE_PROF_HP] <= 0 Then
         $g_iPendingStudentTurns = 0
         Return

@@ -466,6 +466,10 @@ Func Gfx_Play($sName, $iX, $iY, $iParam = 0, $iColor = -1)
     If Not $g_bGfxReady Then
         Return False
     EndIf
+    ; Mise en scene avancee en accelere, animations coupees (US #1075).
+    If Anim_IsMuted() Then
+        Return False
+    EndIf
 
     Return Gfx_Dispatch($sName, $iX, $iY, $iParam, $iColor)
 EndFunc
@@ -599,6 +603,10 @@ Func Gfx_PlayFromTo($sName, $iFromX, $iFromY, $iToX, $iToY, $iColor = -1, _
     If Not $g_bGfxReady Then
         Return -1
     EndIf
+    ; Mise en scene avancee en accelere, animations coupees (US #1075).
+    If Anim_IsMuted() Then
+        Return -1
+    EndIf
 
     Switch $sName
         Case $TCS_GFX_LIGHTNING
@@ -635,6 +643,10 @@ EndFunc
 ; de l'émetteur — même convention que les paramètres de queue de Gfx_PlayFromTo.
 Func Gfx_PlayScreen($sName, $iColor = -1, $fAlpha = 0, $fDurationMs = 0)
     If Not $g_bGfxReady Then
+        Return False
+    EndIf
+    ; Mise en scene avancee en accelere, animations coupees (US #1075).
+    If Anim_IsMuted() Then
         Return False
     EndIf
 

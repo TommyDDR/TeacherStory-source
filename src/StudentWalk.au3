@@ -674,6 +674,21 @@ Func StudentWalk_IsAnyWalking()
     Return False
 EndFunc
 
+; True tant qu'un deplacement reste a derouler : depart differe en file, trajet
+; ou fondu de sortie en cours. Sert a l'avance acceleree des animations coupees
+; (US #1075, Anim_StepStaging). Un eleve plante debout ($STUDENT_EXIT_MODE_STANDING)
+; n'en fait pas partie : il attend un ordre de rassise, pas le temps qui passe.
+Func StudentWalk_IsBusy()
+    If UBound($g_aStudentPendingMoves) > 0 Or UBound($g_aStudentPendingExits) > 0 _
+            Or UBound($g_aStudentPendingSits) > 0 Then
+        Return True
+    EndIf
+    For $i = 0 To UBound($g_aStudentWalkers) - 1
+        If Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE]) <> $STUDENT_EXIT_MODE_STANDING Then Return True
+    Next
+    Return False
+EndFunc
+
 ; True si l'eleve est actuellement plante debout a cote de sa chaise
 ; (StudentWalk_StandBeside, issue #652) : son rendu masque alors les pieds
 ; (cf. Student_DrawCompositeLowerToGraphics), il n'anime aucune marche.

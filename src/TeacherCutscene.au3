@@ -477,6 +477,14 @@ Func TeacherCutscene_UpdateOrphanSceneFade()
         Return
     EndIf
 
+    ; Animations coupees (US #1075) : pas de grace ni de fondu. Les reprises
+    ; legitimes ont lieu dans la frame meme ou la cinematique s'est arretee : a
+    ; celle-ci, une nouvelle cinematique tournerait deja.
+    If Anim_IsDisabled() Then
+        $g_fTeacherCutsceneSceneFadeAlpha = 0.0
+        Return
+    EndIf
+
     If $g_hTeacherCutsceneSceneFadeOrphanTimer = 0 Then
         $g_hTeacherCutsceneSceneFadeOrphanTimer = TimerInit()
         $g_fTeacherCutsceneSceneFadeOrphanStartAlpha = $g_fTeacherCutsceneSceneFadeAlpha
@@ -605,15 +613,27 @@ Func TeacherCutscene_Update()
             Return True
         EndIf
 
-        If Not $g_bTeacherCutsceneStepEntered Then
-            TeacherCutscene_EnterStep($iIdx, $iType)
-            $g_bTeacherCutsceneStepEntered = True
-            $g_hTeacherCutsceneStepTimer = TimerInit()
+        ; Animations coupees (US #1075) : le step est solde a son etat final sans
+        ; etre joue -- y compris celui deja entame au moment de la coupure.
+        Local $bDone = False
+        If Anim_IsDisabled() Then
+            $bDone = TeacherCutscene_PlayStepInstant($iIdx, $iType, $g_bTeacherCutsceneStepEntered)
         EndIf
 
-        Local $bDone = TeacherCutscene_TickStep($iIdx, $iType)
         If Not $bDone Then
-            Return True
+            If Not $g_bTeacherCutsceneStepEntered Then
+                TeacherCutscene_EnterStep($iIdx, $iType)
+                $g_bTeacherCutsceneStepEntered = True
+                $g_hTeacherCutsceneStepTimer = TimerInit()
+            EndIf
+
+            $bDone = TeacherCutscene_TickStep($iIdx, $iType)
+            If Not $bDone And $iType = $TCS_WAIT_CALL Then
+                $bDone = TeacherCutscene_FastForwardWait($iIdx, $iType)
+            EndIf
+            If Not $bDone Then
+                Return True
+            EndIf
         EndIf
 
         ; Regle generale : arrive au bout d'un deplacement, James S'ARRETE.
@@ -773,6 +793,122 @@ Func TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
 
     $g_tScene[$SCENE_PROF_X] = $iTargetX
     $g_tScene[$SCENE_PROF_Y] = $iTargetY
+EndFunc
+
+; Animations coupees (US #1075) : solde le step a son etat final SANS le jouer.
+; Rend True si le step est fini, False s'il doit se derouler normalement : les
+; steps deja instantanes (FACE, CALL, SET_FLAG, HP_DELTA, TELEPORT, CAMERA_JUMP,
+; ANIM_FRAME, pilotage de la musique...) et WAIT_CALL, dont l'attente est gardee
+; -- certaines attendent le joueur (choix de la main levee, billet de retard).
+; Contrairement au fast-forward de fermeture (TeacherCutscene_SkipToEnd), le
+; drapeau $g_bTeacherCutsceneSkipToEnd n'est PAS leve : le jeu continue, les
+; ecrans ouverts en fin de cinematique (choix de competence...) doivent s'ouvrir.
+; $bEntered : le step etait deja entame quand les animations ont ete coupees.
+Func TeacherCutscene_PlayStepInstant($iIdx, $iType, $bEntered)
+    Switch $iType
+        Case $TCS_WAIT, $TCS_CHARACTER_SHAKE, $TCS_SCREEN_SHAKE, $TCS_HOP, _
+                $TCS_BURST, $TCS_BURST_AT, $TCS_SHOCKWAVE, $TCS_TAP_TEXT
+            ; Pure duree ou pur effet : rien a garder.
+            Return True
+
+        Case $TCS_SAY
+            ; Les repliques de James sont coupees avec le reste.
+            If $bEntered Then
+                $g_sTeacherCutsceneSayText = ""
+                $g_hTeacherCutsceneSayTimer = 0
+            EndIf
+            Return True
+
+        Case $TCS_SPLASH_SCREEN
+            Return True
+
+        Case $TCS_SOUND
+            ; Les SFX accompagnent des gestes qui ne sont plus joues : ils
+            ; partiraient tous dans la meme frame. Le pilotage de la musique, lui,
+            ; est un etat et se deroule normalement.
+            Return (Int($g_aTeacherCutsceneSteps[$iIdx][1]) = $TCS_SOUND_SFX)
+
+        Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE
+            ; James est pose sur sa cible, comme au fast-forward de fermeture.
+            TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
+            ScenePath_ClearCurrentPath()
+            Return True
+
+        Case $TCS_ANIM
+            ; La pose est prise, sans attendre la fin de son defilement.
+            If Not $bEntered Then TeacherCutscene_EnterStep($iIdx, $iType)
+            Return True
+
+        Case $TCS_ANIM_ONCE, $TCS_ANIM_RANGE, $TCS_ANIM_LOOP
+            ; La pose est prise sur la frame ou le step l'aurait laissee.
+            If Not $bEntered Then TeacherCutscene_EnterStep($iIdx, $iType)
+            $g_tScene[$SCENE_PROF_FRAME] = TeacherCutscene_GetFinalFrame($iIdx, $iType)
+            Return True
+
+        Case $TCS_FADE
+            If Not $bEntered Then $g_iTeacherCutsceneFadeDirection = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_fTeacherCutsceneCharAlpha = (($g_iTeacherCutsceneFadeDirection = $TCS_FADE_IN) ? 1.0 : 0.0)
+            $g_hTeacherCutsceneFadeTimer = 0
+            Return True
+
+        Case $TCS_SCENE_FADE
+            If Not $bEntered Then
+                $g_iTeacherCutsceneSceneFadeDirection = Int($g_aTeacherCutsceneSteps[$iIdx][1])
+                $g_iTeacherCutsceneSceneFadeColor = Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            EndIf
+            $g_fTeacherCutsceneSceneFadeAlpha = (($g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_IN) ? 0.0 : 1.0)
+            $g_hTeacherCutsceneSceneFadeTimer = 0
+            $g_iTeacherCutsceneSceneFadeDurationMs = 0
+            Return True
+
+        Case $TCS_OVERLAY
+            If Not $bEntered Then TeacherCutscene_EnterStep($iIdx, $iType)
+            $g_fTeacherCutsceneOverlayAlpha = $g_fTeacherCutsceneOverlayAlphaTarget
+            $g_hTeacherCutsceneOverlayTimer = 0
+            Return True
+
+        Case $TCS_CAMERA_TRAVEL
+            ; Le travelling devient un saut sur sa cible (il remplace aussi un
+            ; travelling deja en route).
+            Room_CutsceneCameraJump(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
+; Frame sur laquelle un step d'animation pilote ($TCS_ANIM_ONCE / _RANGE / _LOOP)
+; laisse James a sa fin, cf. TeacherCutscene_TickStep.
+Func TeacherCutscene_GetFinalFrame($iIdx, $iType)
+    Switch $iType
+        Case $TCS_ANIM_ONCE
+            Local $iCount = Teacher_GetAnimationFrameCount(Int($g_aTeacherCutsceneSteps[$iIdx][1]))
+            If $iCount < 1 Then $iCount = 1
+            Return $iCount - 1
+
+        Case $TCS_ANIM_RANGE
+            ; En REVERSE la plage se termine sur sa premiere frame ; une boucle
+            ; n'a pas de fin naturelle, elle reste sur la sienne.
+            Local $iMode = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+            If $iMode = $TCS_ANIM_RANGE_FORWARD Then Return Int($g_aTeacherCutsceneSteps[$iIdx][3])
+            Return Int($g_aTeacherCutsceneSteps[$iIdx][2])
+
+        Case $TCS_ANIM_LOOP
+            Return Int($g_aTeacherCutsceneSteps[$iIdx][3])
+    EndSwitch
+    Return Int($g_tScene[$SCENE_PROF_FRAME])
+EndFunc
+
+; WAIT_CALL avec les animations coupees (US #1075) : les mises en scene dont la
+; condition attend la fin sont avancees en accelere, la condition retestee a
+; chaque pas. Rend False -- l'attente se poursuit alors en temps reel -- quand
+; plus rien ne peut avancer ainsi : condition portee par le joueur, une
+; animation gardee (perte de vie) ou une horloge murale. Animations actives,
+; Anim_StepStaging rend False d'emblee.
+Func TeacherCutscene_FastForwardWait($iIdx, $iType)
+    While Anim_StepStaging()
+        If TeacherCutscene_TickStep($iIdx, $iType) Then Return True
+    WEnd
+    Return False
 EndFunc
 
 Func TeacherCutscene_EnterStep($iIdx, $iType)

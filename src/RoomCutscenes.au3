@@ -840,6 +840,10 @@ Func StaffRoom_LaunchCoffeeCup($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If TeacherCutscene_IsSkippingToEnd() Then
         Return
     EndIf
+    ; Animations coupees (US #1075) : le gobelet n'est pas lance.
+    If Anim_IsDisabled() Then
+        Return
+    EndIf
     If Not Scene_IsStaffRoom() Then
         Return
     EndIf

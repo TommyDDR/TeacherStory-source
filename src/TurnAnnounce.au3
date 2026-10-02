@@ -32,6 +32,8 @@ Global $g_iTurnAnnounceNumber = 0  ; numero du tour a afficher
 
 ; Arme le texte flottant "Tour X" pour le numero de tour donne.
 Func TurnAnnounce_Trigger($iTurn)
+    ; Animations coupees (US #1075) : pas de texte flottant.
+    If Anim_IsDisabled() Then Return
     $g_iTurnAnnounceNumber = Int($iTurn)
     $g_hTurnAnnounceTimer = TimerInit()
 EndFunc
