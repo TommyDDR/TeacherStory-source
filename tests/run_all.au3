@@ -35,6 +35,7 @@
 #include "test_sfx_voices.au3"
 #include "test_gfx_dark_layer.au3"
 #include "test_mission_xp.au3"
+#include "test_mission_courses.au3"
 #include "test_seed_db.au3"
 #include "test_items_packs.au3"
 #include "test_progression_state.au3"
@@ -71,6 +72,7 @@ Test_WavHeader()
 Test_SfxVoices()
 Test_GfxDarkLayer()
 Test_MissionXp()
+Test_MissionCourses()
 
 ; Suites adossees a la base seedee.
 Test_SeedDb()
