@@ -1,5 +1,6 @@
 #include-once
 #include "MissionXp.au3"
+#include "MissionCourses.au3"
 
 Global Const $MISSION_STATUS_ACTIVE = "active"
 Global Const $MISSION_STATUS_COMPLETED = "completed"
@@ -252,7 +253,9 @@ Func Mission_FillDefaultOffer($iOfferIndex)
     ; Calculee apres le tirage des eleves (Mission_ComputeOfferXpReward) : elle
     ; depend de l'effectif et de la difficulte de la classe.
     $g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD] = 0
-    $g_aMissionOffers[$iOfferIndex][$MISSION_MAX_ROUNDS] = 4
+    ; Recalcule apres le tirage des eleves (Mission_ComputeOfferCourseCount) :
+    ; il depend de leurs notes de depart et de l'objectif.
+    $g_aMissionOffers[$iOfferIndex][$MISSION_MAX_ROUNDS] = $MISSION_COURSES_MIN
     $g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY] = Scene_GetClassDifficulty()
     $g_aMissionOffers[$iOfferIndex][$MISSION_STATUS] = ""
     $g_aMissionOffers[$iOfferIndex][$MISSION_CURRENT_ROUND] = 0
@@ -260,7 +263,33 @@ Func Mission_FillDefaultOffer($iOfferIndex)
     $g_aMissionOffers[$iOfferIndex][$MISSION_PSY_UNLOCKED] = 0
     Mission_NormalizeOffer($iOfferIndex)
     Mission_GenerateOfferStudents($iOfferIndex)
+    $g_aMissionOffers[$iOfferIndex][$MISSION_MAX_ROUNDS] = Mission_ComputeOfferCourseCount($iOfferIndex)
     $g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD] = Mission_ComputeOfferXpReward($iOfferIndex)
+EndFunc
+
+; Nombre de cours de l'offre (issue #1073, cf. MissionCourses.au3) : ce qu'il
+; faut pour amener les eleves concernes a la note visee en placant les plus en
+; retard aux premiers rangs, d'apres les notes de depart tirees.
+Func Mission_ComputeOfferCourseCount($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return $MISSION_COURSES_MIN
+    EndIf
+
+    Local $iStudentCount = Int($g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
+    If $iStudentCount > UBound($g_aMissionOfferStudents, 2) Then
+        $iStudentCount = UBound($g_aMissionOfferStudents, 2)
+    EndIf
+    If $iStudentCount <= 0 Then
+        Return $MISSION_COURSES_MIN
+    EndIf
+
+    Local $aBaseGrades[$iStudentCount]
+    For $i = 0 To $iStudentCount - 1
+        $aBaseGrades[$i] = Number($g_aMissionOfferStudents[$iOfferIndex][$i][$MISSION_STUDENT_BASE_GRADE])
+    Next
+    Local $iConcerned = MissionXp_GetConcernedStudentCount( _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT], $iStudentCount)
+    Return MissionCourses_Compute($aBaseGrades, $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE], $iConcerned, $g_aGradeBonusByRow)
 EndFunc
 
 ; XP de l'offre (issue #1069, cf. MissionXp.au3) : eleves concernes par
