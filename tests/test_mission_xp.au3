@@ -13,6 +13,9 @@
 ;   3. L'EFFECTIF CONCERNE : -1 ou un requis couvrant la classe = toute la
 ;      classe, meme regle que Mission_IsObjectiveReached.
 ;   4. LES HEURES SUP : exactement la moitie, sans arrondi a la dizaine.
+;   5. LE PLAFOND DE NIVEAU (issue #1071) : jamais plus que l'XP requise pour
+;      passer le niveau courant, arrondie a la dizaine inferieure, avant le
+;      plancher de 40 ; pas de plafond sans XP requise (niveau maximum).
 ;
 ; Le module est sans dependance a l'etat du jeu, ce qui permet de l'inclure seul
 ; ici -- MissionModel.au3, lui, n'est pas incluable hors du jeu.
@@ -75,4 +78,17 @@ Func Test_MissionXp()
     _eq(MissionXp_GetOvertimeReward(70), 35, "heures sup 70 -> 35")
     _eq(MissionXp_GetOvertimeReward(120), 60, "heures sup 120 -> 60")
     _eq(MissionXp_GetOvertimeReward(0), 0, "heures sup 0 -> 0")
+
+    ; --- Plafond de niveau (XP requise de teacher_progression) -----------------
+    _eq(MissionXp_ApplyLevelCap(50, 10), 10, "niveau 1 (10 requis) : 50 -> 10, sous le plancher")
+    _eq(MissionXp_ApplyLevelCap(70, 40), 40, "niveau 2 (40 requis) : 70 -> 40")
+    _eq(MissionXp_ApplyLevelCap(40, 40), 40, "niveau 2 (40 requis) : 40 inchange")
+    _eq(MissionXp_ApplyLevelCap(70, 52), 50, "niveau 3 (52 requis) : plafond arrondi a 50")
+    _eq(MissionXp_ApplyLevelCap(40, 52), 40, "niveau 3 (52 requis) : 40 sous le plafond")
+    _eq(MissionXp_ApplyLevelCap(120, 114), 110, "niveau 6 (114 requis) : plafond arrondi a 110")
+    _eq(MissionXp_ApplyLevelCap(120, 148), 120, "niveau 7 (148 requis) : plafond sans effet")
+    _eq(MissionXp_ApplyLevelCap(120, -1), 120, "niveau maximum (-1) : pas de plafond")
+    _eq(MissionXp_ApplyLevelCap(120, 0), 120, "requis nul : pas de plafond")
+    _eq(MissionXp_ApplyLevelCap(50, 7), 7, "requis sous la dizaine : jamais 0 XP")
+    _eq(MissionXp_GetOvertimeReward(MissionXp_ApplyLevelCap(70, 52)), 25, "heures sup sur XP plafonnee : 50 -> 25")
 EndFunc
