@@ -487,6 +487,8 @@ OutUi_Pending=en attente
 OutUi_VolumeSfx=Sons
 OutUi_VolumeMusic=Musique
 OutUi_RemainingCourses=(reste ::count:: cours)
+# Popup de récompense au survol de la ligne XP + cours d'une offre (US #1079).
+OutUi_MissionRewardPopup=[0xFFC400]::xp::[0xFFFFFF] {xp} si vous finissez l'objectif avant [0xFFC400]::tours_max::[0xFFFFFF] cours ! [0xFFC400]::xp_sup::[0xFFFFFF] {xp} au delà.
 ChezSoi_AssistantsTitle=Assistants
 # Intro de l'onglet « Objets de collection » (US #783) : markup couleur + gras (**).
 ChezSoi_RareItemsTitle=Objets rares (::owned::/::total::)

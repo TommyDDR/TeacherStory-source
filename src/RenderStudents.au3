@@ -1982,19 +1982,31 @@ Func Render_GetDetailStateNameColor($iEtatType)
 EndFunc
 
 ; Tokens icone inline. {life}/{life2}/{boredom} sont trois zones d'une meme
-; planche haute de 11 px ; {budget} (le cochon) est un asset a part, d'ou la
-; hauteur variable et le helper dedie.
+; planche haute de 11 px ; {budget} (le cochon) et {xp} (#1079) sont des assets
+; a part, d'ou la taille variable et le helper dedie.
 Func Render_GetInlineTokenIconWidth($sToken)
     Switch $sToken
         Case "{life}", "{life2}"
             Return 14
         Case "{boredom}"
             Return 12
-        Case "{budget}"
-            Local $iPigW = Render_GetAssetWidth($ASSET_WWW_PIG_XS)
-            Return ($iPigW > 0) ? $iPigW : 0
+        Case "{budget}", "{xp}"
+            Local $iAssetW = Render_GetAssetWidth(Render_GetInlineTokenStandaloneAsset($sToken))
+            Return ($iAssetW > 0) ? $iAssetW : 0
     EndSwitch
     Return 0
+EndFunc
+
+; Asset dessine tel quel pour un token icone hors planche ({budget}, {xp}), -1
+; pour les tokens de la planche {life}/{life2}/{boredom}.
+Func Render_GetInlineTokenStandaloneAsset($sToken)
+    Switch $sToken
+        Case "{budget}"
+            Return $ASSET_WWW_PIG_XS
+        Case "{xp}"
+            Return $ASSET_WWW_ICON_SMALL_XP
+    EndSwitch
+    Return -1
 EndFunc
 
 ; Les donnees de langue portent l'icone budget sous la forme historique
@@ -2008,9 +2020,9 @@ Func Render_GetInlineTokenIconHeight($sToken)
     Switch $sToken
         Case "{life}", "{life2}", "{boredom}"
             Return 11
-        Case "{budget}"
-            Local $iPigH = Render_GetAssetHeight($ASSET_WWW_PIG_XS)
-            Return ($iPigH > 0) ? $iPigH : 0
+        Case "{budget}", "{xp}"
+            Local $iAssetH = Render_GetAssetHeight(Render_GetInlineTokenStandaloneAsset($sToken))
+            Return ($iAssetH > 0) ? $iAssetH : 0
     EndSwitch
     Return 0
 EndFunc
@@ -2020,12 +2032,13 @@ Func Render_DrawInlineTokenIcon($hGraphics, $sToken, $iX, $iY)
         Return
     EndIf
 
-    If $sToken = "{budget}" Then
-        If $g_aAssets[$ASSET_WWW_PIG_XS] = 0 Then
+    Local $iStandaloneAsset = Render_GetInlineTokenStandaloneAsset($sToken)
+    If $iStandaloneAsset >= 0 Then
+        If $g_aAssets[$iStandaloneAsset] = 0 Then
             Return
         EndIf
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_PIG_XS], $iX, $iY, _
-                Render_GetAssetWidth($ASSET_WWW_PIG_XS), Render_GetAssetHeight($ASSET_WWW_PIG_XS))
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iStandaloneAsset], $iX, $iY, _
+                Render_GetAssetWidth($iStandaloneAsset), Render_GetAssetHeight($iStandaloneAsset))
         Return
     EndIf
 

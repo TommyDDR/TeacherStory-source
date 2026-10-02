@@ -86,6 +86,10 @@ Global $g_iMissionEndHoveredContinue = 0
 ; Survol du bouton « Valider votre mission ! » du bilan (popup au survol, issue #425).
 Global $g_iMissionEndHoveredValidate = 0
 
+; Survol de la ligne XP + cours de l'encadre « Objectif en cours » du bilan
+; (popup de recompense, issue #1079).
+Global $g_iMissionEndHoveredObjectiveReward = 0
+
 Func MissionEnd_IsActive()
     Return $g_bMissionEndSequence
 EndFunc
@@ -424,6 +428,7 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         ; Image de l'objet confisque : popup nom / description / progression vers
         ; le prochain assistant (US #781).
         $g_iMissionEndHoveredConfiscated = MissionEnd_IsConfiscatedRectHovered($iMouseX, $iMouseY)
+        $g_iMissionEndHoveredObjectiveReward = RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_MISSION_END, $iMouseX, $iMouseY)
     Else
         $g_iOutUiHoveredXp = 0
         $g_iOutUiHoveredGrade = 0
@@ -431,6 +436,7 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         $g_iMissionEndHoveredAssistantBlock = 0
         $g_iMissionEndHoveredValidate = 0
         $g_iMissionEndHoveredConfiscated = 0
+        $g_iMissionEndHoveredObjectiveReward = 0
     EndIf
 
     ; Phase RECAP : survol du bouton « Continuer » (popup d'aide, issue #423). Le
@@ -493,6 +499,9 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         MissionEnd_DrawAssistantBlockPopup($hGraphics)
         MissionEnd_DrawConfiscatedPopup($hGraphics)
         MissionEnd_DrawBilanValidatePopup($hGraphics)
+        If $g_iMissionEndHoveredObjectiveReward Then
+            RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_MISSION_END)
+        EndIf
     ElseIf $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         MissionEnd_DrawRecapContinuePopup($hGraphics)
     EndIf
@@ -1186,7 +1195,7 @@ Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
     $iCurY += 24
 
     Local $iListW = $iW - $OUT_UI_LEFT_SECTION_RIGHT_PAD
-    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iCurY, $iListW, 52)
+    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iCurY, $iListW, 52, True, $OUT_UI_MISSION_BOX_SLOT_MISSION_END)
 
     ; Objectif rempli : tampon vert a droite du cadre « Objectif en cours ».
     If Mission_IsObjectiveReached() And $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
