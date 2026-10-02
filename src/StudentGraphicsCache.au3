@@ -118,23 +118,25 @@ Func Student_DisposeCompositeCache()
         If $g_aStudentCompositeUpper[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aStudentCompositeUpper[$i])
         EndIf
+        ; Contours passes par le cache des copies fondues (issue #1077) : la
+        ; cohorte suivante recuit les siens aussitot, aux adresses liberees ici.
         If $i < UBound($g_aStudentGlowBitmap) And $g_aStudentGlowBitmap[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aStudentGlowBitmap[$i])
+            Render_DisposeGlowBitmap($g_aStudentGlowBitmap[$i])
         EndIf
         If $i < UBound($g_aStudentActiveGlowBitmap) And $g_aStudentActiveGlowBitmap[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aStudentActiveGlowBitmap[$i])
+            Render_DisposeGlowBitmap($g_aStudentActiveGlowBitmap[$i])
         EndIf
         If $i < UBound($g_aStudentSelectableGlowBitmap) And $g_aStudentSelectableGlowBitmap[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aStudentSelectableGlowBitmap[$i])
+            Render_DisposeGlowBitmap($g_aStudentSelectableGlowBitmap[$i])
         EndIf
         If $i < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aStudentConcentrationGlowBitmap[$i])
+            Render_DisposeGlowBitmap($g_aStudentConcentrationGlowBitmap[$i])
         EndIf
         If $i < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aStudentPetGlowBitmap[$i])
+            Render_DisposeGlowBitmap($g_aStudentPetGlowBitmap[$i])
         EndIf
         If $i < UBound($g_aStudentAttackGlowBitmap) And $g_aStudentAttackGlowBitmap[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aStudentAttackGlowBitmap[$i])
+            Render_DisposeGlowBitmap($g_aStudentAttackGlowBitmap[$i])
         EndIf
     Next
     ReDim $g_aStudentCompositeLower[0]
@@ -568,7 +570,7 @@ EndFunc
 Func Student_DisposeAttackGlowBitmaps()
     For $i = 0 To UBound($g_aStudentAttackGlowBitmap) - 1
         If $g_aStudentAttackGlowBitmap[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aStudentAttackGlowBitmap[$i])
+            Render_DisposeGlowBitmap($g_aStudentAttackGlowBitmap[$i])
             $g_aStudentAttackGlowBitmap[$i] = 0
         EndIf
     Next
@@ -1196,6 +1198,11 @@ EndFunc
 ; appeler apres tout changement de silhouette (pose de bras, US #733). Les
 ; dimensions ne bougent pas (padding fixe) : les globales $g_iStudent*BitmapW/H
 ; restent valides.
+; Tous les contours partent par Render_DisposeGlowBitmap (issue #1077) : ils
+; sont blittes via leur copie PARGB, mise en cache sous l'adresse du bitmap, et
+; le contour cuit juste apres herite tres souvent de cette adresse. Sans retrait
+; de la ligne, il s'affichait avec la copie de l'ancien -- un contour jaune a la
+; place du bleu des eleves selectionnables, voire la silhouette d'un autre.
 Func Student_RebuildGlowBitmaps($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
         Return
@@ -1203,19 +1210,19 @@ Func Student_RebuildGlowBitmaps($iIndex)
 
     Local $hHover = Student_CreateGlowBitmap($iIndex)
     If $hHover <> 0 Then
-        If $g_aStudentGlowBitmap[$iIndex] <> 0 Then _GDIPlus_BitmapDispose($g_aStudentGlowBitmap[$iIndex])
+        If $g_aStudentGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentGlowBitmap[$iIndex])
         $g_aStudentGlowBitmap[$iIndex] = $hHover
     EndIf
 
     Local $hActive = Student_CreateActiveGlowBitmap($iIndex)
     If $hActive <> 0 Then
-        If $g_aStudentActiveGlowBitmap[$iIndex] <> 0 Then _GDIPlus_BitmapDispose($g_aStudentActiveGlowBitmap[$iIndex])
+        If $g_aStudentActiveGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentActiveGlowBitmap[$iIndex])
         $g_aStudentActiveGlowBitmap[$iIndex] = $hActive
     EndIf
 
     Local $hSelectable = Student_CreateSelectableGlowBitmap($iIndex)
     If $hSelectable <> 0 Then
-        If $g_aStudentSelectableGlowBitmap[$iIndex] <> 0 Then _GDIPlus_BitmapDispose($g_aStudentSelectableGlowBitmap[$iIndex])
+        If $g_aStudentSelectableGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentSelectableGlowBitmap[$iIndex])
         $g_aStudentSelectableGlowBitmap[$iIndex] = $hSelectable
     EndIf
 
@@ -1224,7 +1231,7 @@ Func Student_RebuildGlowBitmaps($iIndex)
     ; temps de son animation de bras. Hors sequence, le prochain lancer le
     ; recuira sur la nouvelle silhouette.
     If $iIndex < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$iIndex] <> 0 Then
-        _GDIPlus_BitmapDispose($g_aStudentConcentrationGlowBitmap[$iIndex])
+        Render_DisposeGlowBitmap($g_aStudentConcentrationGlowBitmap[$iIndex])
         $g_aStudentConcentrationGlowBitmap[$iIndex] = 0
     EndIf
 
@@ -1233,7 +1240,7 @@ Func Student_RebuildGlowBitmaps($iIndex)
     ; BOUCHE, qui ne passe pas par ce recuit -- elle ne perd donc pas son contour
     ; en cours de route.
     If $iIndex < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$iIndex] <> 0 Then
-        _GDIPlus_BitmapDispose($g_aStudentPetGlowBitmap[$iIndex])
+        Render_DisposeGlowBitmap($g_aStudentPetGlowBitmap[$iIndex])
         $g_aStudentPetGlowBitmap[$iIndex] = 0
     EndIf
 
@@ -1241,7 +1248,7 @@ Func Student_RebuildGlowBitmaps($iIndex)
     ; raison : il ne vit que le temps d'une mise en scene, la prochaine le
     ; recuira sur la silhouette du moment.
     If $iIndex < UBound($g_aStudentAttackGlowBitmap) And $g_aStudentAttackGlowBitmap[$iIndex] <> 0 Then
-        _GDIPlus_BitmapDispose($g_aStudentAttackGlowBitmap[$iIndex])
+        Render_DisposeGlowBitmap($g_aStudentAttackGlowBitmap[$iIndex])
         $g_aStudentAttackGlowBitmap[$iIndex] = 0
     EndIf
 EndFunc
