@@ -309,6 +309,16 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                  Il partage le cache de contour d'attaque, qui ne cuit qu'UNE
 ;                  couleur : ne pas le jouer pendant un $SATK_GLOW d'une autre teinte.
 ;   $SATK_SAY      A1 = cle i18n, A2 = style, A3 = repetitions (style TAP)
+;   $SATK_SAY_RANDOM Memes arguments que $SATK_SAY, mais A1 nomme un GROUPE de
+;                  tirage de random.txt (L10n_Random) : une replique differente a
+;                  chaque attaque (« Insulte », issue #1063). Meme attente que
+;                  $SATK_SAY quand il est synchrone.
+;   $SATK_WAIT_NAME_POPUP Attend que la popup du nom de l'attaque se soit effacee.
+;                  Comme $SATK_WAIT, l'attente EST le pas. La bulle de l'eleve
+;                  ($SATK_SAY_BUBBLE) est ancree EXACTEMENT au meme point que cette
+;                  popup : une replique dite avant sa fin la recouvrirait. Meme
+;                  regle que la premiere replique de « Leve la main », retardee de
+;                  $STUDENT_ATTACK_POPUP_DURATION_MS (issue #1063).
 ;   $SATK_HOP      A1 = hauteur en pixels MONDE, A2 = duree en ms, A3 = 1 pour rendre
 ;                  la main AU SOMMET du saut plutot qu'a l'atterrissage. L'atterrissage
 ;                  se solde de toute facon, sur l'horloge du slot (cf.
@@ -398,7 +408,8 @@ Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
         $SATK_MOUTH_LOOP, $SATK_SFX_STOP, _
         $SATK_PROJ, $SATK_FX_SCREEN, $SATK_FX_TEACHER, _
         $SATK_FX_SEAT, $SATK_HEAD_SHAKE, $SATK_TINT_TARGETS, $SATK_FX_BEAM, _
-        $SATK_TEACHER_REACT, $SATK_FLOAT_TEXT
+        $SATK_TEACHER_REACT, $SATK_FLOAT_TEXT, _
+        $SATK_SAY_RANDOM, $SATK_WAIT_NAME_POPUP
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -444,9 +455,9 @@ Global $g_fStudentAttackBobMs = 0
 
 ; Alternance de bouche en cours (US #1008), meme montage encore : horloge propre,
 ; pour que la bouche remue PENDANT les pas suivants. C'est la raison d'etre du
-; verbe -- « Insulte » attend 1000 ms puis fait pomper la tete tandis que la
-; bouche continue, ce qu'une echelle de $SATK_POSE / $SATK_WAIT ne sait pas faire :
-; elle EST la partition, rien ne se joue a cote d'elle.
+; verbe -- « Insulte » fait remuer la bouche pendant toute sa replique, que la bulle
+; synchrone tient a l'ecran (issue #1063), ce qu'une echelle de $SATK_POSE /
+; $SATK_WAIT ne sait pas faire : elle EST la partition, rien ne se joue a cote d'elle.
 Global $g_iStudentAttackMouthStudent = -1
 Global $g_iStudentAttackMouthA = -1
 Global $g_iStudentAttackMouthB = -1
@@ -815,17 +826,23 @@ Func StudentAttackAnim_BuildGrimace($iStudent = -1, $iAttackIndex = -1)
     Return $aSteps
 EndFunc
 
-; Insulte (40). Surprise JAUNE, sursaut sur place, puis la bouche remue PENDANT
-; l'attente d'une seconde -- c'est cette partition qui justifie le verbe
-; d'alternance. La bouche grande ouverte a 1220 ms coupe l'alternance (une pose
-; qui nomme une bouche reprend la main), et la tete pompe cinq fois par-dessus.
+; Insulte (40). Surprise JAUNE, sursaut sur place, puis l'eleve lance une replique
+; tiree dans [m_taunt] tandis que sa bouche remue -- c'est cette partition qui
+; justifie le verbe d'alternance. La bouche grande ouverte coupe l'alternance (une
+; pose qui nomme une bouche reprend la main), et la tete pompe cinq fois par-dessus.
+;
+; LA REPLIQUE ATTEND LA FIN DE LA POPUP DU NOM (issue #1063) : la bulle est ancree
+; au meme point, elle la recouvrirait. La bouche ne se met donc a remuer qu'avec la
+; bulle, et la bulle synchrone porte la duree de l'alternance -- l'eleve parle tant
+; que sa replique est affichee, quelle que soit sa longueur.
 Func StudentAttackAnim_BuildInsult($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[8][$SAT_COLS] = [ _
+    Local $aSteps[9][$SAT_COLS] = [ _
             [$SATK_FX, $TCS_GFX_SURPRISE, 0, 0, 0, $SATK_YELL_FX_COLOR, 0], _
             [$SATK_HOP, $SATK_HOP_PX, $SATK_HOP_MS, 0, 0, 0, 1], _
             [$SATK_POSE, $STUDENT_MOUTH_NONE, $STUDENT_EYES_NEUTRE, -1, 0, 0, 0], _
+            [$SATK_WAIT_NAME_POPUP, 0, 0, 0, 0, 0, 1], _
             [$SATK_MOUTH_LOOP, $STUDENT_MOUTH_OOH, $STUDENT_MOUTH_SOURIRE, $SATK_MOUTH_SWAP_MS, 0, 0, 0], _
-            [$SATK_WAIT, 1000, 0, 0, 0, 0, 1], _
+            [$SATK_SAY_RANDOM, "m_taunt", $SATK_SAY_BUBBLE, 1, 0, 0, 1], _
             [$SATK_POSE, $STUDENT_MOUTH_OUVERTE, -1, -1, 0, 0, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_LONG, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
@@ -1495,6 +1512,11 @@ Func StudentAttackAnim_EnterStep($iIndex)
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
 
+        Case $SATK_SAY_RANDOM
+            StudentAttackAnim_Say($iStudent, String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]), True)
+
         Case $SATK_FLOAT_TEXT
             StudentAttackAnim_FloatText($iStudent, String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
@@ -1608,6 +1630,8 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
     If $iKind = $SATK_WAIT Then
         Return ($fStepMs >= Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
     EndIf
+    ; Meme chose pour l'attente de la popup du nom (issue #1063).
+    If $iKind = $SATK_WAIT_NAME_POPUP Then Return Not StudentAttacks_IsPopupShown()
 
     If Not $bSync Then Return True
 
@@ -1615,7 +1639,7 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
         Case $SATK_GLOW
             Return StudentAttackAnim_IsGlowDone()
 
-        Case $SATK_SAY
+        Case $SATK_SAY, $SATK_SAY_RANDOM
             ; Bulle : on attend qu'elle se soit effacee. Tap : la volee dure le
             ; temps de son etalement, plus la vie du dernier exemplaire.
             If Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]) = $SATK_SAY_TAP Then
@@ -1709,8 +1733,10 @@ EndFunc
 
 ;--- Repliques --------------------------------------------------------------
 
-Func StudentAttackAnim_Say($iStudent, $sKey, $iStyle, $iRepeat)
-    Local $sText = L10n_Get($sKey)
+; $bRandom = $sKey nomme un groupe de tirage de random.txt ($SATK_SAY_RANDOM) et
+; non une cle de ui.txt.
+Func StudentAttackAnim_Say($iStudent, $sKey, $iStyle, $iRepeat, $bRandom = False)
+    Local $sText = ($bRandom ? L10n_Random($sKey) : L10n_Get($sKey))
     If $sText = "" Then Return
 
     If $iStyle <> $SATK_SAY_TAP Then

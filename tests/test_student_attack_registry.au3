@@ -936,4 +936,36 @@ Func Test_StudentAttackRegistry()
             ? StringMid($sLogic, $iOtherCase, $iOtherNext - $iOtherCase) : ""
     _ok(StringInStr($sOtherCase, "StudentAttacks_IsValidOther($iAttacker, $iOther)") > 0, _
             "la cible 'other' reprend la victime tiree d'avance si elle est encore valide")
+
+    ; --- 16. « Insulte » dit une replique de [m_taunt] (issue #1063) ------------
+    ; La replique est tiree dans random.txt et dite PENDANT l'alternance de bouche :
+    ; la bouche se met a remuer avec la bulle, et la bulle synchrone porte la duree
+    ; de l'alternance. Elle attend la fin de la popup du nom, ancree au meme point.
+    Local $sInsult = _Test_SatkGetFuncBody("StudentAttackAnim_BuildInsult")
+    _ok($sInsult <> "", "StudentAttackAnim_BuildInsult() est lisible")
+    Local $aInsultVerbs = StringRegExp($sInsult, '\[\$SATK_([A-Z_]+)', 3)
+    _ok(IsArray($aInsultVerbs) And UBound($aInsultVerbs) = 9 _
+            And $aInsultVerbs[3] = "WAIT_NAME_POPUP" And $aInsultVerbs[4] = "MOUTH_LOOP" _
+            And $aInsultVerbs[5] = "SAY_RANDOM" And $aInsultVerbs[6] = "POSE", _
+            "Insulte : attente de la popup, alternance, replique, puis bouche grande ouverte")
+    _ok(StringRegExp($sInsult, '\[\$SATK_MOUTH_LOOP,\s*\$STUDENT_MOUTH_OOH,\s*\$STUDENT_MOUTH_SOURIRE') = 1, _
+            "la bouche d'Insulte alterne entre OOH et SOURIRE")
+    _ok(StringRegExp($sInsult, '\[\$SATK_SAY_RANDOM,\s*"m_taunt",\s*\$SATK_SAY_BUBBLE[^\]]*,\s*1\]') = 1, _
+            "la replique [m_taunt] est une bulle synchrone")
+    _ok(StringRegExp($sInsult, '\[\$SATK_WAIT_NAME_POPUP,[^\]]*,\s*1\]') = 1, _
+            "l'attente de la popup du nom retient la timeline")
+    _ok(StringInStr($sEnter, "Case $SATK_SAY_RANDOM") > 0, _
+            "le verbe $SATK_SAY_RANDOM a bien un Case a l'entree du pas")
+    _ok(StringRegExp($sTick, 'Case \$SATK_SAY,\s*\$SATK_SAY_RANDOM') = 1, _
+            "un $SATK_SAY_RANDOM synchrone attend la fin de sa bulle, comme $SATK_SAY")
+    ; Pas de Case dans le Switch : l'attente de la popup EST le pas, comme $SATK_WAIT.
+    ; Elle doit donc etre lue AVANT la sortie des pas asynchrones.
+    Local $iPopupWait = StringInStr($sTick, "$iKind = $SATK_WAIT_NAME_POPUP")
+    Local $iAsyncExit = StringInStr($sTick, "If Not $bSync Then Return True")
+    _ok($iPopupWait > 0 And $iAsyncExit > $iPopupWait, _
+            "l'attente de la popup du nom est evaluee avant la sortie des pas asynchrones")
+    _ok(StringInStr($sTick, "StudentAttacks_IsPopupShown()") > 0, _
+            "l'attente de la popup du nom lit la visibilite de la popup")
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_Say"), "L10n_Random($sKey)") > 0, _
+            "StudentAttackAnim_Say tire sa replique dans random.txt pour $SATK_SAY_RANDOM")
 EndFunc
