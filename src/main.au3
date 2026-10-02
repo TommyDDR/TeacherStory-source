@@ -156,6 +156,8 @@ Global Const $COLOR_STUDENT_HEAD_TINT_GREEN_RGB = 0x40FF60
 Global Const $COLOR_STUDENT_ATTACK_GLOW_RED_RGB = 0xFF2020
 Global Const $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB = 0x2080FF
 Global Const $COLOR_STUDENT_ATTACK_GLOW_DARK_RGB = 0x303030
+; Contour en fondu de la victime de « Punaises » (#1049), quand elle devient debile.
+Global Const $COLOR_STUDENT_ATTACK_GLOW_THUMBTACKS_RGB = 0x906153
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
 Global Const $FONT_MEDIUM = 2

@@ -864,6 +864,38 @@ Func Test_StudentAttackRegistry()
     _ok(StringInStr($sStop, "$g_iStudentAttackAnimVictim = -1") > 0, _
             "Stop oublie la victime de la partition finie")
 
+    ; La victime reagit : surprise, sursaut, endormie sous un contour en fondu.
+    _ok(StringRegExp($sThumbtacks, '\[\$SATK_POSE_VICTIM,\s*\$STUDENT_MOUTH_OOH,\s*\$STUDENT_EYES_ETONNE') = 1, _
+            "la victime de « Punaises » est surprise quand les punaises tombent")
+    _ok(StringRegExp($sThumbtacks, '\[\$SATK_HOP_VICTIM,') = 1, _
+            "la victime de « Punaises » sursaute")
+    _ok(StringRegExp($sThumbtacks, '\[\$SATK_POSE_VICTIM,\s*\$STUDENT_MOUTH_OOH,\s*\$STUDENT_EYES_ASLEEP') = 1, _
+            "la victime de « Punaises » s'endort")
+    _ok(StringRegExp($sThumbtacks, '\[\$SATK_GLOW_FADE,[^\]]*\$SATK_TARGET_VICTIM') = 1, _
+            "le contour en fondu de « Punaises » vise la victime")
+    Local $aVictimVerbs[3] = ["$SATK_POSE_VICTIM", "$SATK_HOP_VICTIM", "$SATK_GLOW_FADE"]
+    For $i = 0 To UBound($aVictimVerbs) - 1
+        _ok(StringInStr($sEnter, "Case " & $aVictimVerbs[$i]) > 0, _
+                "le verbe " & $aVictimVerbs[$i] & " a bien un Case a l'entree du pas")
+    Next
+    ; Synchrones, les deux doivent ATTENDRE : sans Case dans TickStep, ils se
+    ; termineraient d'emblee et l'etat tomberait pendant le saut.
+    _ok(StringInStr($sTick, "Case $SATK_HOP_VICTIM") > 0, "un $SATK_HOP_VICTIM synchrone attend le saut")
+    _ok(StringInStr($sTick, "Case $SATK_GLOW_FADE") > 0, "un $SATK_GLOW_FADE synchrone attend le fondu")
+    ; Rien de ce qui est pose sur la victime ne survit a la partition.
+    _ok(StringInStr($sStop, "Student_ClearExpression($g_iStudentAttackAnimVictim)") > 0, _
+            "Stop efface la pose de la victime")
+    _ok(StringInStr($sStop, "StudentAttackAnim_ClearFadeGlow") > 0, "Stop eteint le contour en fondu")
+    _ok(StringInStr($sUpdate, "StudentAttackAnim_UpdateFadeGlow") > 0, "le fondu avance a chaque frame")
+    ; La garde de frame (#1033) doit couvrir le fondu, sinon il ne s'allume jamais.
+    _ok(StringInStr(_Test_SatkGetFuncBody("StudentAttackAnim_IsGlowSequenceActive"), _
+            "$g_iStudentAttackFadeGlowStudent") > 0, "la garde de frame couvre le contour en fondu")
+    Local $sRenderStudents = _Test_SatkReadFile("RenderStudents.au3")
+    _ok(StringRegExp($sRenderStudents, '(?s)Func Render_GetStudentGlowKind\(.*?StudentAttackAnim_GetFadeGlowStep\(.*?EndFunc') = 1, _
+            "le palier du fondu entre dans la cle du composite de table")
+    _ok(StringRegExp($sRenderStudents, '(?s)Func Render_DrawStudentGlow\(.*?Render_ApplyFadeImageAttributes\(.*?EndFunc') = 1, _
+            "le contour en fondu est dessine avec son opacite")
+
     ; Et cote logique : la cible 'other' reprend la victime tant qu'elle est valide.
     Local $sLogic = _Test_SatkReadFile("StudentAttacksLogic.au3")
     Local $iOtherCase = StringInStr($sLogic, 'Case "other"', 1)

@@ -107,6 +107,40 @@ Func StateFx_IsAngerFlashOver($fElapsedMs)
     Return StateFx_IsTintOver($fElapsedMs, $STATE_FX_ANGER_FLASH_IN_MS, $STATE_FX_ANGER_FLASH_OUT_MS)
 EndFunc
 
+; --- Fondu entrant-sortant adouci (issue #1049) --------------------------------
+; Une seule duree pour l'aller ET le retour : 0 au depart, plein a la moitie, 0 a
+; la fin, chaque moitie adoucie (smoothstep) aux deux bouts. C'est le contour en
+; fondu d'une mise en scene d'attaque ($SATK_GLOW_FADE).
+;
+; Meme raison de quantifier que la teinte : le contour est cuit dans le composite
+; de table de l'eleve, chaque palier distinct le recuit.
+Global Const $STATE_FX_PULSE_STEPS = 8
+
+; Palier du fondu dans [0, $STATE_FX_PULSE_STEPS]. 0 hors de la fenetre -- ce
+; dernier 0 est ce qui eteint le contour -- et pour une duree nulle, plutot que de
+; diviser par zero.
+Func StateFx_PulseStep($fElapsedMs, $iDurationMs)
+    If $iDurationMs <= 0 Or $fElapsedMs <= 0 Or $fElapsedMs >= $iDurationMs Then
+        Return 0
+    EndIf
+
+    Local $fProgress = $fElapsedMs / $iDurationMs
+    Local $fLinear = ($fProgress < 0.5) ? ($fProgress * 2) : ((1 - $fProgress) * 2)
+    Local $fEased = $fLinear * $fLinear * (3 - 2 * $fLinear)
+    Return Int($fEased * $STATE_FX_PULSE_STEPS + 0.5)
+EndFunc
+
+; Opacite dans [0, 1] pour un palier donne, ce que consomme le rendu.
+Func StateFx_PulseRatio($iStep)
+    If $iStep <= 0 Then
+        Return 0
+    EndIf
+    If $iStep >= $STATE_FX_PULSE_STEPS Then
+        Return 1
+    EndIf
+    Return $iStep / $STATE_FX_PULSE_STEPS
+EndFunc
+
 ; --- Bond de tete en boucle ---------------------------------------------------
 ; Tete BASSE la premiere moitie du cycle, a sa place la seconde. Parametre en
 ; cycle et en amplitude depuis l'US #1007 : le rire n'en est plus le seul client,

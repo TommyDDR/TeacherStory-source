@@ -250,6 +250,13 @@ Global Const $SATK_HOP_PHASE = 1
 ; partitions d'aujourd'hui ne mettent en scene que lui ; les suivantes pourront
 ; teinter la tete d'un voisin sans nouveau verbe (US #1007).
 Global Const $SATK_TARGET_SELF = -1
+; La victime d'une attaque a cible 'other', tiree a l'armement (#1049).
+Global Const $SATK_TARGET_VICTIM = -2
+
+; « Punaises » (#1049) : le contour en fondu de la victime quand elle devient
+; debile, puis le temps qu'on la regarde l'etre avant que l'etat ne tombe.
+Global Const $SATK_THUMBTACKS_GLOW_MS = 500
+Global Const $SATK_THUMBTACKS_DAZE_MS = 2000
 
 ; Styles de replique du verbe $SATK_SAY.
 ;   BUBBLE : bulle de dialogue ancree sur l'eleve (StudentSay.au3)
@@ -274,6 +281,17 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                  StudentAttackAnim_Start a l'armement, celui-la meme qui recoit
 ;                  l'etat au pas $SATK_RESOLVE. Pas de victime (aucun autre eleve
 ;                  actif) = le pas ne joue rien.
+;   $SATK_POSE_VICTIM / $SATK_HOP_VICTIM  Memes arguments que $SATK_POSE et
+;                  $SATK_HOP, mais sur la victime -- meme regle sans victime. La
+;                  pose de la victime ne coupe pas l'alternance de bouche : celle-ci
+;                  ne tourne que sur le lanceur. Les deux sont rangees par Stop
+;                  (expression effacee, slot de saut vide).
+;   $SATK_GLOW_FADE A1 = couleur RGB, A2 = duree totale en ms, A4 = eleve vise
+;                  ($SATK_TARGET_SELF / $SATK_TARGET_VICTIM). Contour qui monte puis
+;                  redescend en douceur (StateFx_PulseStep), la ou $SATK_GLOW
+;                  clignote. Horloge propre ; synchrone = attendre la fin du fondu.
+;                  Il partage le cache de contour d'attaque, qui ne cuit qu'UNE
+;                  couleur : ne pas le jouer pendant un $SATK_GLOW d'une autre teinte.
 ;   $SATK_SAY      A1 = cle i18n, A2 = style, A3 = repetitions (style TAP)
 ;   $SATK_HOP      A1 = hauteur en pixels MONDE, A2 = duree en ms, A3 = 1 pour rendre
 ;                  la main AU SOMMET du saut plutot qu'a l'atterrissage. L'atterrissage
@@ -349,7 +367,8 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                     phase des eleves, sans quoi le tour suivant partirait pendant
 ;                     que James etincelle encore.
 Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
-        $SATK_FX, $SATK_FX_VICTIM, $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE, _
+        $SATK_FX, $SATK_FX_VICTIM, $SATK_POSE_VICTIM, $SATK_HOP_VICTIM, $SATK_GLOW_FADE, _
+        $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE, _
         $SATK_HEAD_OFFSET, $SATK_HEAD_BOB, $SATK_HEAD_TINT, _
         $SATK_MOUTH_LOOP, $SATK_SFX_STOP, _
         $SATK_PROJ, $SATK_FX_SCREEN, $SATK_FX_TEACHER, _
@@ -383,6 +402,12 @@ Global $g_iStudentAttackGlowStudent = -1
 Global $g_iStudentAttackGlowBlinks = 0
 Global $g_iStudentAttackGlowBlinkMs = 0
 Global $g_fStudentAttackGlowMs = 0
+
+; Contour en fondu en cours ($SATK_GLOW_FADE, #1049), meme montage : horloge
+; propre, le fondu continue pendant les pas suivants.
+Global $g_iStudentAttackFadeGlowStudent = -1
+Global $g_iStudentAttackFadeGlowDurationMs = 0
+Global $g_fStudentAttackFadeGlowMs = 0
 
 ; Bond de tete en cours (US #1007), meme montage que le contour ci-dessus :
 ; horloge independante de la partition, pour que la tete continue de pomper
@@ -975,13 +1000,22 @@ EndFunc
 ; ($ATTACK_FX_TO_LOSS_MS).
 ;
 ; L'AVERSE TOMBE SUR LA VICTIME, PAS SUR LE LANCEUR (#1049) : $SATK_FX_VICTIM et
-; non $SATK_FX. C'est l'eleve qui devient « Debile » qu'on doit voir vise.
+; non $SATK_FX. C'est l'eleve qui devient « Debile » qu'on doit voir vise, et c'est
+; lui qui reagit : surpris des que les punaises tombent, il sursaute $SATK_BEAT_MS
+; plus tard, s'endort sous un contour qui monte et redescend, puis on le regarde
+; $SATK_THUMBTACKS_DAZE_MS avant que l'etat ne tombe. La bouche reste en O jusqu'au
+; bout : une pose remet a l'etat de jeu tout champ laisse a -1.
 Func StudentAttackAnim_BuildThumbtacks($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[5][$SAT_COLS] = [ _
+    Local $aSteps[10][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
             [$SATK_FX_VICTIM, $TCS_GFX_ITEM_RAIN, 0, 0, 0, $PAL_WHITE, 0], _
+            [$SATK_POSE_VICTIM, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1, 0, 0, 0], _
             [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_HOP_VICTIM, $SATK_HOP_PX, $SATK_HOP_MS, 0, 0, 0, 1], _
+            [$SATK_POSE_VICTIM, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ASLEEP, -1, 0, 0, 0], _
+            [$SATK_GLOW_FADE, $COLOR_STUDENT_ATTACK_GLOW_THUMBTACKS_RGB, $SATK_THUMBTACKS_GLOW_MS, 0, $SATK_TARGET_VICTIM, 0, 0], _
+            [$SATK_WAIT, $SATK_THUMBTACKS_DAZE_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
@@ -1217,7 +1251,13 @@ Func StudentAttackAnim_Stop()
         ; range -- sinon la tete de l'eleve reste de travers pour le cours.
         Student_SetHeadOffset($g_iStudentAttackAnimStudent, 0, 0)
     EndIf
+    ; Pose de la victime ($SATK_POSE_VICTIM, #1049) : meme raison, sinon elle garde
+    ; sa tete etonnee ou endormie pour le reste du cours.
+    If $g_iStudentAttackAnimVictim >= 0 And $g_iStudentAttackAnimVictim < UBound($g_aStudents) Then
+        Student_ClearExpression($g_iStudentAttackAnimVictim)
+    EndIf
     StudentAttackAnim_ClearGlow()
+    StudentAttackAnim_ClearFadeGlow()
     StudentAttackAnim_ClearBob()
     ; L'alternance de bouche a son horloge propre : sans ce rangement elle
     ; reecrirait la bouche de l'eleve pour tout le reste du cours.
@@ -1281,6 +1321,7 @@ Func StudentAttackAnim_Update()
 
     Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
     StudentAttackAnim_UpdateGlow($fDeltaMs)
+    StudentAttackAnim_UpdateFadeGlow($fDeltaMs)
     StudentAttackAnim_UpdateBob($fDeltaMs)
     StudentAttackAnim_UpdateMouthLoop($fDeltaMs)
     StudentAttackAnim_UpdateHeadShake($fDeltaMs)
@@ -1365,6 +1406,24 @@ Func StudentAttackAnim_EnterStep($iIndex)
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4]), _
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A5]))
+
+        Case $SATK_POSE_VICTIM
+            If $g_iStudentAttackAnimVictim >= 0 Then _
+                    Student_SetExpression($g_iStudentAttackAnimVictim, _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
+
+        Case $SATK_HOP_VICTIM
+            If $g_iStudentAttackAnimVictim >= 0 Then _
+                    SkillAnim_HopBegin($SKILLHOP_SLOT_STUDENT_ATTACK, $g_iStudentAttackAnimVictim, $SATK_HOP_PHASE, $SATK_HOP_PHASE, _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
+
+        Case $SATK_GLOW_FADE
+            StudentAttackAnim_BeginFadeGlow(StudentAttackAnim_ResolveTarget(Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4])), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]))
 
         Case $SATK_SAY
             StudentAttackAnim_Say($iStudent, String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
@@ -1454,8 +1513,13 @@ Func StudentAttackAnim_EnterStep($iIndex)
     EndSwitch
 EndFunc
 
-; Eleve vise par un pas : celui que la partition nomme, ou le lanceur.
+; Eleve vise par un pas : celui que la partition nomme, la victime, ou le lanceur.
+; La victime peut valoir -1 (aucun autre eleve actif) : les verbes qui la visent
+; se gardent eux-memes d'un eleve hors bornes.
 Func StudentAttackAnim_ResolveTarget($iTarget)
+    If $iTarget = $SATK_TARGET_VICTIM Then
+        Return $g_iStudentAttackAnimVictim
+    EndIf
     If $iTarget < 0 Then
         Return $g_iStudentAttackAnimStudent
     EndIf
@@ -1495,13 +1559,7 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
             ; Le pas ne fait qu'ATTENDRE : l'atterrissage lui-meme est solde sur
             ; l'horloge du slot (StudentAttackAnim_UpdateHopLanding), pour que le
             ; saut puisse retomber pendant les pas suivants.
-            Local $iHopMs = Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2])
-            ; A3 = 1 : rendre la main AU SOMMET. La courbe est un demi-sinus, son
-            ; sommet tombe donc a la moitie exactement (cf. SkillHop_Arc).
-            If Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]) <> 0 Then
-                Return ($fStepMs >= ($iHopMs / 2))
-            EndIf
-            Return ($fStepMs >= $iHopMs)
+            Return StudentAttackAnim_IsHopStepDone($iIndex, $fStepMs)
 
         Case $SATK_SHAKE
             Return ($fStepMs >= Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
@@ -1541,9 +1599,28 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
             If TeacherCutscene_IsActive() Then Return False
             StudentAttackAnim_EndTeacherReact()
             Return True
+
+        Case $SATK_HOP_VICTIM
+            ; Meme attente que $SATK_HOP : seul l'eleve qui saute change. Sans
+            ; victime, le pas attend quand meme sa duree -- la partition garde son
+            ; rythme.
+            Return StudentAttackAnim_IsHopStepDone($iIndex, $fStepMs)
+
+        Case $SATK_GLOW_FADE
+            Return StudentAttackAnim_IsFadeGlowDone()
     EndSwitch
 
     Return True
+EndFunc
+
+; Attente d'un pas de saut. A3 = 1 : rendre la main AU SOMMET. La courbe est un
+; demi-sinus, son sommet tombe donc a la moitie exactement (cf. SkillHop_Arc).
+Func StudentAttackAnim_IsHopStepDone($iIndex, $fStepMs)
+    Local $iHopMs = Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2])
+    If Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]) <> 0 Then
+        Return ($fStepMs >= ($iHopMs / 2))
+    EndIf
+    Return ($fStepMs >= $iHopMs)
 EndFunc
 
 ; Application des degats, de l'ennui et des etats. Idempotente : le drapeau
@@ -1946,9 +2023,10 @@ EndFunc
 ; et par eleve (Render_GetStudentGlowKind) : le test de locuteur sort tout de
 ; suite hors mise en scene, et un seul eleve est concerne.
 ; Garde sans eleve du clignotement, pour le prefiltre par frame (issue #1033) :
-; aucun lanceur designe, personne ne clignote.
+; aucun lanceur designe, personne ne clignote. Elle couvre aussi le contour en
+; fondu (#1049), resolu dans le meme bloc de Render_GetStudentGlowKind.
 Func StudentAttackAnim_IsGlowSequenceActive()
-    Return ($g_iStudentAttackGlowStudent >= 0)
+    Return ($g_iStudentAttackGlowStudent >= 0 Or $g_iStudentAttackFadeGlowStudent >= 0)
 EndFunc
 
 Func StudentAttackAnim_IsStudentGlowing($iIndex)
@@ -1957,6 +2035,48 @@ Func StudentAttackAnim_IsStudentGlowing($iIndex)
     Local $iState = Int($g_fStudentAttackGlowMs / $g_iStudentAttackGlowBlinkMs)
     If $iState >= ($g_iStudentAttackGlowBlinks * 2) Then Return False
     Return (Mod($iState, 2) = 0)
+EndFunc
+
+;--- Contour en fondu (#1049) -----------------------------------------------
+
+; Meme cuisson que le contour clignotant (composites recuits AVANT, issue #1029) :
+; la pose posee dans le meme tick -- les yeux endormis de « Punaises » -- doit etre
+; deja dans la silhouette dont part le contour.
+Func StudentAttackAnim_BeginFadeGlow($iStudent, $iRgb, $iDurationMs)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If $iDurationMs < 1 Then Return
+
+    Student_EnsureCompositeLower($iStudent)
+    Student_EnsureCompositeUpper($iStudent)
+    Student_EnsureAttackGlowBitmap($iStudent, $iRgb)
+    $g_iStudentAttackFadeGlowStudent = Int($iStudent)
+    $g_iStudentAttackFadeGlowDurationMs = Int($iDurationMs)
+    $g_fStudentAttackFadeGlowMs = 0
+EndFunc
+
+Func StudentAttackAnim_ClearFadeGlow()
+    $g_iStudentAttackFadeGlowStudent = -1
+    $g_iStudentAttackFadeGlowDurationMs = 0
+    $g_fStudentAttackFadeGlowMs = 0
+EndFunc
+
+Func StudentAttackAnim_UpdateFadeGlow($fDeltaMs)
+    If $g_iStudentAttackFadeGlowStudent < 0 Then Return
+    $g_fStudentAttackFadeGlowMs += $fDeltaMs
+    If StudentAttackAnim_IsFadeGlowDone() Then StudentAttackAnim_ClearFadeGlow()
+EndFunc
+
+Func StudentAttackAnim_IsFadeGlowDone()
+    If $g_iStudentAttackFadeGlowStudent < 0 Then Return True
+    Return ($g_fStudentAttackFadeGlowMs >= $g_iStudentAttackFadeGlowDurationMs)
+EndFunc
+
+; Palier du fondu pour cet eleve, 0 = rien a dessiner. Entier, et non opacite :
+; il entre dans la cle du composite de table (Render_GetStudentGlowKind), qui doit
+; etre exactement comparable.
+Func StudentAttackAnim_GetFadeGlowStep($iIndex)
+    If $g_iStudentAttackFadeGlowStudent < 0 Or $iIndex <> $g_iStudentAttackFadeGlowStudent Then Return 0
+    Return StateFx_PulseStep($g_fStudentAttackFadeGlowMs, $g_iStudentAttackFadeGlowDurationMs)
 EndFunc
 
 ;--- Bond de tete -----------------------------------------------------------
