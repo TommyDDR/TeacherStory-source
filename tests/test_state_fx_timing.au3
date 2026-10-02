@@ -189,6 +189,35 @@ Func Test_StateFxTiming()
     _eq(StateFx_LoopBobY(StateFx_BobCyclesDurationMs(3, 200), 200, $STATE_FX_LAUGH_BOB_PX), _
             $STATE_FX_LAUGH_BOB_PX, "la fin des bonds tombe sur un debut de cycle, tete basse")
 
+    ; --- Fondu entrant-sortant adouci (issue #1049) ----------------------------
+    ; Cuit dans le composite de table comme la teinte : memes bornes a tenir. Un
+    ; palier residuel laisserait le contour allume pour le reste du cours.
+    Local $iPulseMs = 500
+    _eq(StateFx_PulseStep(0, $iPulseMs), 0, "fondu : eteint au depart")
+    _eq(StateFx_PulseStep($iPulseMs / 2, $iPulseMs), $STATE_FX_PULSE_STEPS, "fondu : plein a la moitie")
+    _eq(StateFx_PulseStep($iPulseMs, $iPulseMs), 0, "fondu : eteint pile a la fin")
+    _eq(StateFx_PulseStep($iPulseMs + 50, $iPulseMs), 0, "fondu : toujours eteint apres")
+    _eq(StateFx_PulseStep(100, 0), 0, "fondu de duree nulle : jamais allume")
+    Local $iPulsePrev = 0
+    Local $bPulseMonotonic = True
+    Local $bPulseInBounds = True
+    For $iMs = 0 To $iPulseMs / 2 Step 10
+        Local $iPulse = StateFx_PulseStep($iMs, $iPulseMs)
+        If $iPulse < $iPulsePrev Then $bPulseMonotonic = False
+        If $iPulse < 0 Or $iPulse > $STATE_FX_PULSE_STEPS Then $bPulseInBounds = False
+        ; Symetrie : la descente repasse par les memes paliers.
+        _eq(StateFx_PulseStep($iPulseMs - $iMs, $iPulseMs), $iPulse, "fondu symetrique a " & $iMs & " ms des deux bouts")
+        $iPulsePrev = $iPulse
+    Next
+    _ok($bPulseMonotonic, "fondu : montee monotone")
+    _ok($bPulseInBounds, "fondu : paliers dans [0, $STATE_FX_PULSE_STEPS]")
+    ; Adouci : au quart de la montee, nettement sous le lineaire (2 paliers sur 8
+    ; en lineaire, 1 en smoothstep).
+    _ok(StateFx_PulseStep($iPulseMs / 8, $iPulseMs) < 2, "fondu : depart adouci, sous la rampe lineaire")
+    _eq(StateFx_PulseRatio(0), 0, "opacite nulle au palier 0")
+    _eq(StateFx_PulseRatio($STATE_FX_PULSE_STEPS), 1, "opacite pleine au dernier palier")
+    _eq(StateFx_PulseRatio($STATE_FX_PULSE_STEPS + 3), 1, "opacite bornee a 1")
+
     ; --- La facade « mort de rire » n'a rien change --------------------------
     Local $afLaugh[4] = [0, 50, 100, 150]
     For $i = 0 To UBound($afLaugh) - 1

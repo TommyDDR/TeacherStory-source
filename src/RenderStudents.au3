@@ -924,6 +924,15 @@ Func Render_GetStudentGlowKind($iIndex, $bDefeated, $bSelectionMode, $bGlowSeque
         If StudentAttackAnim_IsStudentGlowing($iIndex) Then
             Return 6
         EndIf
+
+        ; Contour en fondu d'une attaque d'eleve (#1049) : le PALIER entre dans la
+        ; cle, chaque palier recuit le composite de la table -- 10 + palier, pour
+        ; rester hors des valeurs 0..6. Le fondu etant quantifie
+        ; ($STATE_FX_PULSE_STEPS), cela borne les recuits a deux fois 8.
+        Local $iFadeStep = StudentAttackAnim_GetFadeGlowStep($iIndex)
+        If $iFadeStep > 0 Then
+            Return 10 + $iFadeStep
+        EndIf
     EndIf
 
     Local $bInGlowArray = ($iIndex < UBound($g_aStudentGlowActive))
@@ -1421,16 +1430,18 @@ Func Render_DrawOutUiHoveredStudentArrowToGraphics($hGraphics)
 EndFunc
 
 Func Render_DrawStudentGlow($iIndex, $iX, $iY)
-    ; Priorite : concentration > chouchou > attaque > actif > survol >
-    ; selectionnable. Meme ordre que Render_GetStudentGlowKind, qui sert de cle
-    ; de cache au composite de table.
+    ; Priorite : concentration > chouchou > attaque > attaque en fondu > actif >
+    ; survol > selectionnable. Meme ordre que Render_GetStudentGlowKind, qui sert
+    ; de cle de cache au composite de table.
     Local $bConcentrationGlow = Concentration_IsStudentGlowing($iIndex)
     Local $bPetGlow = PetSelect_IsStudentGlowing($iIndex)
     Local $bAttackGlow = StudentAttackAnim_IsStudentGlowing($iIndex)
+    Local $iFadeStep = StudentAttackAnim_GetFadeGlowStep($iIndex)
+    Local $bFadeGlow = ($iFadeStep > 0)
     Local $bActiveGlow = ($iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex])
     Local $bStrongGlow = Student_ShouldGlow($iIndex)
     Local $bSelectableGlow = Student_ShouldShowSelectableGlow($iIndex)
-    If Not $bConcentrationGlow And Not $bPetGlow And Not $bAttackGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
+    If Not $bConcentrationGlow And Not $bPetGlow And Not $bAttackGlow And Not $bFadeGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
         Return
     EndIf
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
@@ -1448,7 +1459,9 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
             Return
         EndIf
         $hGlowBitmap = $g_aStudentPetGlowBitmap[$iIndex]
-    ElseIf $bAttackGlow Then
+    ElseIf $bAttackGlow Or $bFadeGlow Then
+        ; Le fondu partage le cache du contour d'attaque : meme geometrie, sa
+        ; couleur y a ete cuite a l'armement (StudentAttackAnim_BeginFadeGlow).
         If $iIndex >= UBound($g_aStudentAttackGlowBitmap) Then
             Return
         EndIf
@@ -1478,7 +1491,7 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     ElseIf $bPetGlow Then
         $iGlowWidth = $g_iStudentPetGlowBitmapW
         $iGlowHeight = $g_iStudentPetGlowBitmapH
-    ElseIf $bAttackGlow Then
+    ElseIf $bAttackGlow Or $bFadeGlow Then
         $iGlowWidth = $g_iStudentAttackGlowBitmapW
         $iGlowHeight = $g_iStudentAttackGlowBitmapH
     ElseIf $bActiveGlow Then
@@ -1503,6 +1516,23 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
     Local $iGlowDstX = $iCompositeDstX - Int(($iGlowDstWidth - $iCompositeDstWidth) / 2)
     Local $iGlowDstY = $iCompositeDstY - Int(($iGlowDstHeight - $iCompositeDstHeight) / 2)
+
+    ; Fondu (#1049) : seul contour d'eleve a porter un alpha, d'ou les attributs de
+    ; fondu, comme le contour rose de James (US #1023). Le bitmap source est lu tel
+    ; quel : la matrice de couleur s'applique a lui, pas a sa copie PARGB.
+    ; Pas de branche de fondu si la priorite a retenu le clignotant : $bAttackGlow
+    ; passe avant.
+    If $bFadeGlow And Not $bConcentrationGlow And Not $bPetGlow And Not $bAttackGlow Then
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hFadeAttribs = Render_ApplyFadeImageAttributes(StateFx_PulseRatio($iFadeStep))
+        If $hFadeAttribs <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, _
+                    0, 0, $iGlowWidth, $iGlowHeight, _
+                    $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight, $hFadeAttribs)
+            Return
+        EndIf
+    EndIf
+
     ; Copie PARGB (issue #1039) : ce chemin est celui de la table dessinee hors
     ; cache, donc rejoue a chaque frame le temps d'un saut ou d'une glisse.
     _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetGlowBlitBitmap($hGlowBitmap), $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
