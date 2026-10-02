@@ -979,15 +979,17 @@ Func StudentAttackAnim_BuildPaperPellet($iStudent = -1, $iAttackIndex = -1)
     Return $aSteps
 EndFunc
 
-; Elastique meurtrier (30). Cinq bonds -- l'elastique se tend plus longtemps qu'une
-; boulette ne s'arme --, trois tirs jaunes en trajectoire TENDUE, et le flash de
-; l'impact. Le flash est ASYNCHRONE : il couvre la perte de vie qui le suit.
+; Elastique meurtrier (30). Les dents serrees de la visee, cinq bonds -- l'elastique
+; se tend plus longtemps qu'une boulette ne s'arme --, trois tirs jaunes en
+; trajectoire TENDUE, et le flash de l'impact. Le flash est ASYNCHRONE : il couvre
+; la perte de vie qui le suit.
 ;
 ; La seule volee du jeu : ses trois elastiques partent a $SATK_PROJ_VOLLEY_STAGGER_MS
 ; d'ecart (US #1025), l'ecart etant porte par le prereglage et non par cette
 ; partition -- rien a ecrire ici pour l'obtenir.
 Func StudentAttackAnim_BuildRubberBand($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[6][$SAT_COLS] = [ _
+    Local $aSteps[7][$SAT_COLS] = [ _
+            [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_LONG, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
             [$SATK_PROJ, $SATK_PROJ_RUBBER, 0, 0, 0, 0, 1], _
