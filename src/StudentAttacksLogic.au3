@@ -1,6 +1,7 @@
 #include-once
 #include "StudentAttacksDb.au3"
 #include "AttackTargetRoll.au3"
+#include "AttackTablePick.au3"
 
 Global Const $STUDENT_ATTACK_POPUP_DURATION_MS = 2000
 ; Chance de chaque élève d'être touché par « Gaz hilarant », « Concert privé » et
@@ -115,6 +116,9 @@ Func StudentAttacks_ResolveEffects($iAttacker, $iAttackIndex, $sLogicKey, $iVict
             Return
         Case "attack_supersonic"
             StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
+            Return
+        Case "attack_calomnie"
+            StudentAttacks_HandleCalomnie($iAttacker, $iAttackIndex)
             Return
     EndSwitch
 
@@ -359,7 +363,13 @@ Func StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
     AttackTargetRoll_Pick($aCandidates, $STUDENT_ATTACK_TARGET_ROLL_PCT, $aTargets)
 
     StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    StudentAttacks_EnqueueStaggeredEffects($aTargets, $iEtat, $iBoredom)
+EndFunc
 
+; Enfile l'état et l'ennui de l'attaque pour chaque élève de $aTargets, dans leur
+; ordre : élève par élève, $SEQUENCED_STEP_MS d'écart (règle générale #878, file
+; unique depuis #972).
+Func StudentAttacks_EnqueueStaggeredEffects(ByRef $aTargets, $iEtat, $iBoredom)
     Skills_BeginSequencedBatch()
     For $j = 0 To UBound($aTargets) - 1
         Local $iCadenceMs = Skills_GetSequencedBatchCadence($j)
@@ -369,6 +379,58 @@ Func StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
             $iCadenceMs = 0
         EndIf
         Skills_EnqueueSequencedBoredomGain($aTargets[$j], $iBoredom, $iCadenceMs)
+    Next
+EndFunc
+
+; Calomnie (US #1061) : le lanceur calomnie une AUTRE table que la sienne, tirée au
+; hasard parmi celles où un élève est disponible, et tous ses élèves sont touchés.
+; Sans autre table, il se rabat sur la sienne : ses voisins de table encaissent,
+; lui jamais (AttackTablePick_Pick).
+;
+; Même étalement que Concert privé : le tirage et les dégâts au prof restent
+; synchrones, les états tombent élève par élève, de gauche à droite.
+Func StudentAttacks_HandleCalomnie($iAttacker, $iAttackIndex)
+    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
+    Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
+    Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
+
+    Local $aSeats[0]
+    Local $aSeatTables[0]
+    StudentAttacks_BuildClassTables($aSeats, $aSeatTables)
+    Local $aTargets[0]
+    AttackTablePick_Pick($aSeats, $aSeatTables, $iAttacker, $aTargets)
+
+    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    StudentAttacks_EnqueueStaggeredEffects($aTargets, $iEtat, $iBoredom)
+EndFunc
+
+; La classe à plat, table par table, pour AttackTablePick_Pick : chaque élève
+; disponible et l'identifiant de sa table. Une table est lue d'un bloc par
+; Skills_GetContiguousTableStudents (de gauche à droite) depuis le premier de ses
+; élèves rencontré ; ses voisins de table sont alors marqués, pour ne pas la relire.
+Func StudentAttacks_BuildClassTables(ByRef $aSeats, ByRef $aSeatTables)
+    ReDim $aSeats[0]
+    ReDim $aSeatTables[0]
+    Local $iStudentCount = UBound($g_aStudents)
+    If $iStudentCount = 0 Then Return
+
+    Local $aSeated[$iStudentCount]
+    Local $aTable[0]
+    Local $iTableId = 0
+    For $i = 0 To $iStudentCount - 1
+        If $aSeated[$i] Then ContinueLoop
+        If Not State_IsStudentActive($i) Then ContinueLoop
+
+        Skills_GetContiguousTableStudents($i, $aTable)
+        For $j = 0 To UBound($aTable) - 1
+            $aSeated[$aTable[$j]] = True
+            Local $iSeat = UBound($aSeats)
+            ReDim $aSeats[$iSeat + 1]
+            ReDim $aSeatTables[$iSeat + 1]
+            $aSeats[$iSeat] = $aTable[$j]
+            $aSeatTables[$iSeat] = $iTableId
+        Next
+        $iTableId += 1
     Next
 EndFunc
 
