@@ -155,7 +155,14 @@ EndFunc
 ; contenu. Aligner TOUS les habillages ancres sur un eleve sur le centre du
 ; composite -- y compris le Render_ScaledOffset(7) de Student_GetHeadScreenPoint
 ; -- merite son propre titre.
-Func Teacher_SpawnStudentTapText($iStudent, $sText, $iRgb = $STATE_APPLY_TAP_RGB, $fDelaySeconds = 0)
+;
+; Rafale EPARPILLEE (issue #1067) : $iScatter > 0 decale chaque exemplaire au
+; hasard dans [-scatter, scatter] px de design, et $iRisePx / $iLifeMs surchargent
+; la montee et la duree de vie de la variante eleve. C'est le « tap » du reste du
+; jeu (Teacher_SpawnTapTextBurst) pose sur la tete d'un eleve : l'ancrage reste ici,
+; seul le semis change.
+Func Teacher_SpawnStudentTapText($iStudent, $sText, $iRgb = $STATE_APPLY_TAP_RGB, $fDelaySeconds = 0, _
+        $iScatter = 0, $iRisePx = $STUDENT_TAP_TEXT_RISE_PX, $iLifeMs = $STUDENT_TAP_TEXT_LIFE_MS)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
     If $sText = "" Then Return
 
@@ -163,8 +170,12 @@ Func Teacher_SpawnStudentTapText($iStudent, $sText, $iRgb = $STATE_APPLY_TAP_RGB
             + Render_ScaledOffset($STATE_APPLY_TAP_OFFSET_X)
     Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) _
             + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
+    If $iScatter > 0 Then
+        $iScreenX += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
+        $iScreenY += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
+    EndIf
     Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds, -1, _
-            $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
+            $TCS_TAP_TEXT_FONT_SIZE, $iRisePx, $iLifeMs)
 EndFunc
 
 Func Teacher_UpdateTapTexts()

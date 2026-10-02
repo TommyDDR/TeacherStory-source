@@ -91,10 +91,14 @@ Global Const $SATK_BEAT_MS = 500
 
 ;--- Reglages des mises en scene a projectile (US #1009) ---------------------
 
-; Sons propres au « Pave de la Sorbonne » : le sifflement du lancer, puis la
-; chute a l'impact.
+; Sons des projectiles lourds. Le sifflement du lancer est propre au « Pave de la
+; Sorbonne ». La chute, elle, accompagne le VOL du pave et du caillou du
+; « Lance-pierre » (issue #1067) : elle part avec le projectile et se coupe a
+; l'impact ($SATK_SFX_STOP) -- elle dure 2,09 s, bien plus qu'un vol --, ou le gros
+; coup prend le relais.
 Global Const $SATK_SFX_WIND = "assets/sounds/sfx/45__SFX_windShort.wav"
 Global Const $SATK_SFX_FALL = "assets/sounds/sfx/59__SFX_fall01.wav"
+Global Const $SATK_SFX_BIG_HIT = "assets/sounds/sfx/61__SFX_bigHit03.wav"
 
 ; Vitesses de vol, en unites de couche par frame de simulation -- l'unite de
 ; Fx_ProjObject. La craie du rappel a l'ordre vole a 4 ($ORDER_RECALL_CHALK_SPEED) :
@@ -275,9 +279,33 @@ Global Const $SATK_THUMBTACKS_GLOW_MS = 500
 Global Const $SATK_THUMBTACKS_DAZE_MS = 2000
 
 ; Styles de replique du verbe $SATK_SAY.
-;   BUBBLE : bulle de dialogue ancree sur l'eleve (StudentSay.au3)
-;   TAP    : onomatopee flottante qui monte et s'efface (Teacher_SpawnTapText)
-Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
+;   BUBBLE    : bulle de dialogue ancree sur l'eleve (StudentSay.au3)
+;   TAP       : onomatopee flottante qui monte et s'efface, tous les exemplaires au
+;               MEME point (Teacher_SpawnStudentTapText, variante eleve : montee
+;               courte, vie longue)
+;   TAP_BURST : le « tap » du reste du jeu pose sur l'eleve (issue #1067) -- rafale
+;               EPARPILLEE, montee et vie du tap de base, comme les « bla » de James
+;               (Teacher_SpawnTapTextBurst). Rire sardonique et Sonnerie de la mort.
+Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP, $SATK_SAY_TAP_BURST
+
+; Eparpillement de la rafale TAP_BURST, en px de design : la valeur de toutes les
+; rafales de tap du jeu ($RAISE_HAND_TAP_TEXT_SCATTER, $SOOTHING_TAP_TEXT_SCATTER,
+; $TEACH_ATTACK_TAP_TEXT_SCATTER), recopiee et non referencee -- meme raison que
+; $SATK_BUBBLES_OFFSET_Y.
+Global Const $SATK_TAP_BURST_SCATTER = 5
+
+; Les regards a droite de « Sonnerie de la mort » (issue #1067), pendant que les
+; « Bip ! » montent : un premier temps, un regard, un ecart, un second regard, puis
+; la fin des Bip. Le reste est CALCULE : c'est ce qui laisse les dix Bip finir
+; avant que l'eleve ne se penche sur son telephone, quels que soient ces reglages
+; -- a condition que les deux regards tiennent dans la rafale (2950 ms aujourd'hui).
+Global Const $SATK_PHONE_RING_TAPS = 10
+Global Const $SATK_PHONE_GLANCE_MS = 500
+Global Const $SATK_PHONE_GLANCE_FIRST_WAIT_MS = 500
+Global Const $SATK_PHONE_GLANCE_GAP_MS = 750
+Global Const $SATK_PHONE_RING_TAIL_MS = (($SATK_PHONE_RING_TAPS - 1) * $TCS_TAP_TEXT_STAGGER_MS) _
+        + $TCS_TAP_TEXT_LIFE_MS - $SATK_PHONE_GLANCE_FIRST_WAIT_MS - (2 * $SATK_PHONE_GLANCE_MS) _
+        - $SATK_PHONE_GLANCE_GAP_MS
 
 ; Verbes d'une partition. Leur sens est ici, la timeline ne les interprete pas.
 ;   $SATK_END      arrete la partition -- les lignes suivantes sont ignorees.
@@ -308,7 +336,7 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                  clignote. Horloge propre ; synchrone = attendre la fin du fondu.
 ;                  Il partage le cache de contour d'attaque, qui ne cuit qu'UNE
 ;                  couleur : ne pas le jouer pendant un $SATK_GLOW d'une autre teinte.
-;   $SATK_SAY      A1 = cle i18n, A2 = style, A3 = repetitions (style TAP)
+;   $SATK_SAY      A1 = cle i18n, A2 = style, A3 = repetitions (styles TAP et TAP_BURST)
 ;   $SATK_SAY_RANDOM Memes arguments que $SATK_SAY, mais A1 nomme un GROUPE de
 ;                  tirage de random.txt (L10n_Random) : une replique differente a
 ;                  chaque attaque (« Insulte », issue #1063). Meme attente que
@@ -344,9 +372,10 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                    INDEPENDANTE de la partition, comme le contour et le bond :
 ;                    la bouche remue pendant que les pas suivants se jouent.
 ;                    Une pose qui NOMME une bouche la coupe (cf. Case $SATK_POSE).
-;   $SATK_SFX_STOP   A1 = chemin du wav a couper. Pour le seul son du jeu plus
-;                    long que sa mise en scene (la sonnerie de « Sonnerie de la
-;                    mort », 10,1 s).
+;   $SATK_SFX_STOP   A1 = chemin du wav a couper. Pour un son plus long que ce
+;                    qu'il accompagne : la sonnerie de « Sonnerie de la mort »
+;                    (10,1 s), et la chute qui suit le vol du pave et du caillou
+;                    du « Lance-pierre » (2,09 s), coupee a l'impact (issue #1067).
 ;
 ; Projectiles (US #1009). Les trois verbes ci-dessous ne visent plus l'eleve mais
 ; JAMES : ce sont les seuls a sortir de la table de l'eleve.
@@ -401,6 +430,14 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP
 ;                     Synchrone = attendre LE DEBUT DE LA REMONTEE (dash + hold), pas
 ;                     la fin du texte : c'est l'instant que « Bruit strident » date
 ;                     -- le rire et les degats tombent quand le cri s'en va.
+;
+; Regard de cote (issue #1067).
+;   $SATK_HEAD_TURN   A1 = ms. Le lanceur tourne la tete -- il regarde A DROITE --
+;                     pendant A1 ms : le tour de tete de vie des eleves assis (US
+;                     #741, groupe tete en miroir), a une duree imposee. La tete se
+;                     redresse seule a l'echeance (Student_TurnHeadFor). Synchrone =
+;                     attendre qu'elle se redresse. A NE PAS COMBINER avec un
+;                     $SATK_HEAD_OFFSET non nul : le miroir retournerait le decalage.
 Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
         $SATK_FX, $SATK_FX_VICTIM, $SATK_POSE_VICTIM, $SATK_HOP_VICTIM, $SATK_GLOW_FADE, _
         $SATK_SAY, $SATK_HOP, $SATK_SHAKE, $SATK_RESOLVE, _
@@ -409,7 +446,8 @@ Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
         $SATK_PROJ, $SATK_FX_SCREEN, $SATK_FX_TEACHER, _
         $SATK_FX_SEAT, $SATK_HEAD_SHAKE, $SATK_TINT_TARGETS, $SATK_FX_BEAM, _
         $SATK_TEACHER_REACT, $SATK_FLOAT_TEXT, _
-        $SATK_SAY_RANDOM, $SATK_WAIT_NAME_POPUP
+        $SATK_SAY_RANDOM, $SATK_WAIT_NAME_POPUP, _
+        $SATK_HEAD_TURN
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -464,6 +502,12 @@ Global $g_iStudentAttackMouthB = -1
 Global $g_iStudentAttackMouthSwapMs = 0
 Global $g_fStudentAttackMouthMs = 0
 Global $g_iStudentAttackMouthShown = -1
+
+; Eleve dont la partition a tourne la tete ($SATK_HEAD_TURN, issue #1067), -1 si
+; aucun. Le tour de tete se redresse seul a l'echeance ; Stop le redresse sur un
+; chemin d'abandon, et seulement si c'est la partition qui l'a tourne -- un tour de
+; tete de vie en cours n'a pas a etre interrompu par une attaque qui n'y touche pas.
+Global $g_iStudentAttackHeadTurnStudent = -1
 
 ; Temps de vol du projectile en cours (US #1009), pose a l'emission et attendu par
 ; le pas $SATK_PROJ synchrone. Le moteur ne notifie pas l'arrivee d'un projectile :
@@ -742,8 +786,9 @@ EndFunc
 ;     partition, et un 0 y est un no-op silencieux.
 ;
 ; Durees utiles : $SATK_SAY en style TAP synchrone tient (repetitions - 1) * 250
-; + 1250 ms ; $SATK_HEAD_BOB synchrone tient cycles * 200 ms ; un contour de trois
-; pulsations dure 600 ms EN PARALLELE des pas suivants.
+; + 1250 ms, en style TAP_BURST (repetitions - 1) * 250 + 700 ms ; $SATK_HEAD_BOB
+; synchrone tient cycles * 200 ms ; un contour de trois pulsations dure 600 ms EN
+; PARALLELE des pas suivants.
 
 ; Baillement (5). Bras croises, bouche en O, yeux fermes, bulles, et un "Awwww..."
 ; qui monte au-dessus de la tete.
@@ -852,32 +897,47 @@ EndFunc
 
 ; Rire sardonique (71). Le seul son est le rire, AU LIEU du cri d'attaque : c'est
 ; l'une des deux partitions exemptees au registre ($SATKREG_OWN_START_SFX).
-; Trois bonds puis six "Hin", tous deux synchrones : la partition tient 3100 ms.
+;
+; LES SIX « Hin » PARTENT AVEC LE RIRE (issue #1067), en rafale eparpillee : les
+; trois bonds de tete sont donc ASYNCHRONES -- synchrones, ils retenaient la rafale
+; 600 ms derriere le son. Ils pompent sur leur horloge propre pendant que les taps
+; montent, et c'est la rafale synchrone qui porte la duree : 1950 ms.
 Func StudentAttackAnim_BuildSnigger($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_SFX, $SATK_SFX_LAUGH, 0, 0, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
-            [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
-            [$SATK_SAY, "S_Snigger", $SATK_SAY_TAP, 6, 0, 0, 1], _
+            [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 0], _
+            [$SATK_SAY, "S_Snigger", $SATK_SAY_TAP_BURST, 6, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
 EndFunc
 
-; Sonnerie de la mort (75). La plus longue du lot, et la seule a couper son propre
-; son : dix "Bip !" (3500 ms), la tete se penche sur le telephone, un temps, le
+; Sonnerie de la mort (75). La plus longue du lot, et l'une des trois a couper son
+; propre son : dix "Bip !" en rafale eparpillee (2950 ms) pendant lesquels l'eleve
+; jette deux regards a droite, la tete se penche sur le telephone, un temps, le
 ; "..." du silence, la sonnerie s'arrete, le bip du mode silencieux, un temps, et
 ; la tete se redresse.
+;
+; LES REGARDS SE JOUENT PENDANT LES BIP, et la rafale est donc ASYNCHRONE (issue
+; #1067) : ce sont les attentes et les regards qui portent sa duree, le dernier
+; temps ($SATK_PHONE_RING_TAIL_MS) etant calcule pour finir avec le dernier Bip. Ils
+; s'arretent AVANT le penche : le miroir du tour de tete retournerait le decalage.
 ;
 ; Le $SATK_HEAD_OFFSET(0, 0) final N'EST PAS un doublon du rangement de
 ; StudentAttackAnim_Stop : c'est un temps de la mise en scene, il doit se voir
 ; AVANT les degats, la ou Stop tombe apres $SATK_RESOLVE. Le rangement de Stop
 ; reste le filet des chemins d'abandon (SkipToEnd, sortie de classe, fermeture).
 Func StudentAttackAnim_BuildPhoneRing($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[12][$SAT_COLS] = [ _
+    Local $aSteps[17][$SAT_COLS] = [ _
             [$SATK_SFX, $SATK_SFX_RINGTONE, 0, 0, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
-            [$SATK_SAY, "S_PhoneRing", $SATK_SAY_TAP, 10, 0, 0, 1], _
+            [$SATK_SAY, "S_PhoneRing", $SATK_SAY_TAP_BURST, $SATK_PHONE_RING_TAPS, 0, 0, 0], _
+            [$SATK_WAIT, $SATK_PHONE_GLANCE_FIRST_WAIT_MS, 0, 0, 0, 0, 1], _
+            [$SATK_HEAD_TURN, $SATK_PHONE_GLANCE_MS, 0, 0, 0, 0, 1], _
+            [$SATK_WAIT, $SATK_PHONE_GLANCE_GAP_MS, 0, 0, 0, 0, 1], _
+            [$SATK_HEAD_TURN, $SATK_PHONE_GLANCE_MS, 0, 0, 0, 0, 1], _
+            [$SATK_WAIT, $SATK_PHONE_RING_TAIL_MS, 0, 0, 0, 0, 1], _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
             [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
             [$SATK_SAY, "S_Silence", $SATK_SAY_BUBBLE, 1, 0, 0, 0], _
@@ -909,12 +969,19 @@ EndFunc
 ; $STUDENT_MOUTH_HIDE (US #1007) est la seule facon d'imposer "pas de bouche" :
 ; il est lu avant le test >= 0 et apres le FORCE du visuel d'etat, si bien qu'un
 ; eleve KO reste sans bouche quoi qu'il arrive.
+;
+; LE CONTOUR SE CUIT SUR LA TETE PENCHEE (issue #1067) : pose et decalage de tete
+; passent DEVANT lui. Le decalage est cuit dans le composite haut, que
+; StudentAttackAnim_BeginGlow recuit avant de cuire le contour ; en premier pas, le
+; contour gardait la silhouette d'avant le penche -- et la pose qui changeait les
+; bras le JETAIT (issue #1029). Les trois pas sont instantanes : tout part dans la
+; meme frame, comme avant.
 Func StudentAttackAnim_BuildStare($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[6][$SAT_COLS] = [ _
-            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_HIDE, $STUDENT_EYES_REGARD_OBSEDENT, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
-            [$SATK_FX, $TCS_GFX_PSY_ATTACK, 0, 0, 0, $PAL_SOURCE, 0], _
+            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
+            [$SATK_FX, $TCS_GFX_PSY_ATTACK, 0, 7, 0, $PAL_SOURCE, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
@@ -940,11 +1007,15 @@ EndFunc
 ; la meme frame que le cri commun. ELLE N'EST PAS EXEMPTEE DU CRI bien qu'elle
 ; commence par un $SATK_SFX : c'est pour ce cas que l'exemption se declare au
 ; registre plutot que de se deduire du premier pas.
+;
+; La pose passe DEVANT le contour (issue #1067), comme dans la partition generique :
+; derriere lui, elle croisait les bras d'un eleve qui ne les avait pas croises, et
+; le recuit des glows standard JETAIT le contour a peine cuit (issue #1029).
 Func StudentAttackAnim_BuildChairScrape($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_SFX, $SATK_SFX_CHAIR_DRAG, 0, 0, 0, 0, 0], _
-            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
+            [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_RED_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
@@ -1019,31 +1090,41 @@ EndFunc
 
 ; Lance-pierre (43). Les dents serrees de la visee, trois bonds, un caillou gris.
 ; Le -1 en colonne des bras est sur : la pose est unique.
+;
+; LE CAILLOU VOLE EN SONNANT (issue #1067) : la chute part avec lui, se coupe quand
+; il touche James -- le $SATK_PROJ synchrone date l'impact --, et le gros coup
+; sonne a sa place.
 Func StudentAttackAnim_BuildSlingshot($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[6][$SAT_COLS] = [ _
+    Local $aSteps[9][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, -1, 0, 0, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_FALL, 0, 0, 0, 0, 0], _
             [$SATK_PROJ, $SATK_PROJ_SLING, 0, 0, 0, 0, 1], _
+            [$SATK_SFX_STOP, $SATK_SFX_FALL, 0, 0, 0, 0, 0], _
             [$SATK_HEAD_OFFSET, 0, 0, 0, 0, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_BIG_HIT, 0, 0, 0, 0, 0], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
 EndFunc
 
-; Pave de la Sorbonne (57). La plus fournie des sept, et la seule a sonner deux
-; fois : le sifflement du lancer, puis la chute a l'arrivee. Le pave est lourd
-; ($SATK_PROJ_SPEED_HEAVY, forte cloche), et son impact fait un flash ET de la
-; fumee sur James.
+; Pave de la Sorbonne (57). La plus fournie des sept, et la plus sonore : le
+; sifflement du lancer, la chute PENDANT LE VOL -- elle part avec le projectile et
+; se coupe a l'impact (issue #1067) --, puis le gros coup a l'arrivee. Le pave est
+; lourd ($SATK_PROJ_SPEED_HEAVY, forte cloche), et son impact fait un flash ET de
+; la fumee sur James.
 Func StudentAttackAnim_BuildCobblestone($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[10][$SAT_COLS] = [ _
+    Local $aSteps[12][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
             [$SATK_SFX, $SATK_SFX_WIND, 0, 0, 0, 0, 0], _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
-            [$SATK_PROJ, $SATK_PROJ_COBBLE, 0, 0, 0, 0, 1], _
-            [$SATK_HEAD_OFFSET, 0, 0, 0, 0, 0, 0], _
             [$SATK_SFX, $SATK_SFX_FALL, 0, 0, 0, 0, 0], _
+            [$SATK_PROJ, $SATK_PROJ_COBBLE, 0, 0, 0, 0, 1], _
+            [$SATK_SFX_STOP, $SATK_SFX_FALL, 0, 0, 0, 0, 0], _
+            [$SATK_HEAD_OFFSET, 0, 0, 0, 0, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_BIG_HIT, 0, 0, 0, 0, 0], _
             [$SATK_FX_SCREEN, $TCS_GFX_FLASH_BANG, $PAL_SOURCE, 0, 0, 0, 0], _
             [$SATK_FX_TEACHER, $TCS_GFX_SMOKE_BOMB, 0, 0, 0, $PAL_SOURCE, 0], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
@@ -1344,6 +1425,9 @@ Func StudentAttackAnim_Stop()
     ; L'alternance de bouche a son horloge propre : sans ce rangement elle
     ; reecrirait la bouche de l'eleve pour tout le reste du cours.
     StudentAttackAnim_ClearMouthLoop()
+    ; Regard de cote coupe en route (issue #1067) : la tete se redresse avec la
+    ; partition plutot qu'a l'echeance de son tour de tete.
+    StudentAttackAnim_ClearHeadTurn()
     ; Avion en papier en vol (US #1009) : il a son horloge propre lui aussi. Sur un
     ; chemin d'abandon (SkipToEnd, sortie de classe, fermeture) il resterait fige
     ; en plein vol au-dessus de la classe. Les projectiles du moteur, eux, n'ont
@@ -1602,6 +1686,9 @@ Func StudentAttackAnim_EnterStep($iIndex)
 
         Case $SATK_TEACHER_REACT
             StudentAttackAnim_BeginTeacherReact(Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
+
+        Case $SATK_HEAD_TURN
+            StudentAttackAnim_BeginHeadTurn($iStudent, Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
     EndSwitch
 EndFunc
 
@@ -1641,11 +1728,12 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
 
         Case $SATK_SAY, $SATK_SAY_RANDOM
             ; Bulle : on attend qu'elle se soit effacee. Tap : la volee dure le
-            ; temps de son etalement, plus la vie du dernier exemplaire.
-            If Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]) = $SATK_SAY_TAP Then
-                Local $iRepeat = Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3])
-                If $iRepeat < 1 Then $iRepeat = 1
-                Return ($fStepMs >= (($iRepeat - 1) * $TCS_TAP_TEXT_STAGGER_MS) + $STUDENT_TAP_TEXT_LIFE_MS)
+            ; temps de son etalement, plus la vie du dernier exemplaire -- qui
+            ; depend du style (cf. StudentAttackAnim_TapVolleyMs).
+            Local $iSayStyle = Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2])
+            If $iSayStyle = $SATK_SAY_TAP Or $iSayStyle = $SATK_SAY_TAP_BURST Then
+                Return ($fStepMs >= StudentAttackAnim_TapVolleyMs($iSayStyle, _
+                        Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3])))
             EndIf
             Return StudentSay_IsDone()
 
@@ -1707,6 +1795,11 @@ Func StudentAttackAnim_TickStep($iIndex, $fStepMs)
 
         Case $SATK_GLOW_FADE
             Return StudentAttackAnim_IsFadeGlowDone()
+
+        Case $SATK_HEAD_TURN
+            ; On attend la duree annoncee, comme une teinte : la tete se redresse
+            ; sur l'horloge des tours de tete de vie, que le pas n'a pas a lire.
+            Return ($fStepMs >= Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
     EndSwitch
 
     Return True
@@ -1739,16 +1832,57 @@ Func StudentAttackAnim_Say($iStudent, $sKey, $iStyle, $iRepeat, $bRandom = False
     Local $sText = ($bRandom ? L10n_Random($sKey) : L10n_Get($sKey))
     If $sText = "" Then Return
 
-    If $iStyle <> $SATK_SAY_TAP Then
+    ; Les DEUX styles tap sont semes plus bas : seul ce qui n'en est pas un part en
+    ; bulle. Une garde qui ne nommait que $SATK_SAY_TAP envoyait la rafale
+    ; eparpillee dans la bulle (issue #1067).
+    If $iStyle <> $SATK_SAY_TAP And $iStyle <> $SATK_SAY_TAP_BURST Then
         StudentSay_Show($iStudent, $sText)
         Return
     EndIf
 
     If $iRepeat < 1 Then $iRepeat = 1
     For $i = 0 To $iRepeat - 1
-        Teacher_SpawnStudentTapText($iStudent, $sText, $STATE_APPLY_TAP_RGB, _
-                $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000))
+        If $iStyle = $SATK_SAY_TAP_BURST Then
+            ; Rafale eparpillee (issue #1067) : le tap de base, chaque exemplaire
+            ; decale au hasard -- l'ancrage reste celui du helper partage.
+            Teacher_SpawnStudentTapText($iStudent, $sText, $STATE_APPLY_TAP_RGB, _
+                    $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000), $SATK_TAP_BURST_SCATTER, _
+                    $TCS_TAP_TEXT_RISE_PX, $TCS_TAP_TEXT_LIFE_MS)
+        Else
+            Teacher_SpawnStudentTapText($iStudent, $sText, $STATE_APPLY_TAP_RGB, _
+                    $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000))
+        EndIf
     Next
+EndFunc
+
+; Duree d'une volee de taps : son etalement, plus la vie du dernier exemplaire. La
+; vie depend du style -- la variante eleve vit plus longtemps que le tap de base de
+; la rafale eparpillee (issue #1067).
+Func StudentAttackAnim_TapVolleyMs($iStyle, $iRepeat)
+    If $iRepeat < 1 Then $iRepeat = 1
+    Local $iLifeMs = ($iStyle = $SATK_SAY_TAP_BURST) ? $TCS_TAP_TEXT_LIFE_MS : $STUDENT_TAP_TEXT_LIFE_MS
+    Return (($iRepeat - 1) * $TCS_TAP_TEXT_STAGGER_MS) + $iLifeMs
+EndFunc
+
+;--- Regard de cote (issue #1067) --------------------------------------------
+
+; Le lanceur regarde a droite pendant $iDurationMs. Le tour de tete est celui de la
+; vie des eleves assis : sa propre horloge le redresse a l'echeance, rien a faire
+; avancer ici. On retient seulement QUI a tourne la tete, pour que Stop la redresse
+; sur un chemin d'abandon.
+Func StudentAttackAnim_BeginHeadTurn($iStudent, $iDurationMs)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If $iDurationMs < 1 Then Return
+
+    Student_TurnHeadFor($iStudent, $iDurationMs)
+    $g_iStudentAttackHeadTurnStudent = Int($iStudent)
+EndFunc
+
+Func StudentAttackAnim_ClearHeadTurn()
+    If $g_iStudentAttackHeadTurnStudent >= 0 Then
+        Student_SetHeadTurned($g_iStudentAttackHeadTurnStudent, False)
+    EndIf
+    $g_iStudentAttackHeadTurnStudent = -1
 EndFunc
 
 ; Texte flottant borde au-dessus de la tete de l'eleve (issue #1047) : le semeur

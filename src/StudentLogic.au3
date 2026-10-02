@@ -192,6 +192,24 @@ Func Student_SetHeadTurned($iStudent, $bTurned)
     $g_aStudentHeadTurned[$iStudent] = $bTurned
 EndFunc
 
+; Tour de tete IMPOSE par une mise en scene (issue #1067, « Sonnerie de la mort ») :
+; meme rendu que le tour de tete de vie -- groupe tete en miroir, l'eleve regarde a
+; droite --, mais pour une duree choisie. Il passe par les horloges de
+; Student_UpdateHeadTurns, qui le redresse a l'echeance comme un tour tire au
+; hasard : poser le seul drapeau ne suffirait pas, la boucle de vie lit une echeance
+; nulle hors tour de tete et redresserait la tete des la frame suivante.
+Func Student_TurnHeadFor($iStudent, $iDurationMs)
+    Student_EnsureHeadTurnArrays()
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudentHeadTurned) Then
+        Return
+    EndIf
+    If $iDurationMs < 1 Then
+        Return
+    EndIf
+    $g_aStudentHeadTurnEndMs[$iStudent] = Int($iDurationMs)
+    Student_SetHeadTurned($iStudent, True)
+EndFunc
+
 ; Tirages et horloges par eleve : chaque eleve tourne la tete de son cote, aucun
 ; mouvement de groupe. Le premier tirage est reparti au hasard dans la periode
 ; pour que les 24 eleves ne testent pas leur chance a la meme frame.
