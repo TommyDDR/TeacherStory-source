@@ -1090,18 +1090,19 @@ EndFunc
 ;     l'effet vu de la perte annoncee ($ATTACK_FX_TO_LOSS_MS = $SATK_BEAT_MS).
 ;     Meme geste que « Punaises » juste au-dessus.
 ;
-;   - LE NOIR DES Fx N'EST PAS NOIR. La composition du moteur est ADDITIVE : une
-;     particule noire n'ecrit rien du tout. Les effets sombres de « Demotivation »
-;     prennent donc $FX_COL_ATTACK_DARK (0x303030). Le contour, lui, est un bitmap
-;     cuit HORS du moteur de particules et peut rester vraiment sombre -- d'ou deux
-;     constantes de la meme valeur, dans deux mondes differents.
+;   - LE NOIR DES Fx PASSE PAR UNE COUCHE A PART. La composition du moteur est
+;     ADDITIVE : une particule noire n'y ecrirait rien du tout. Les effets sombres de
+;     « Demotivation » prennent donc $FX_COL_ATTACK_BLACK, la seule couleur que le
+;     moteur detourne vers sa couche SOMBRE, soustraite de la scene (US #1051). Le
+;     contour, lui, est un bitmap cuit HORS du moteur de particules et garde sa propre
+;     constante ($COLOR_STUDENT_ATTACK_GLOW_DARK_RGB).
 ;
 ;   - UN EFFET QUI PARLE DE « PIEDS » NE PREND PAS L'ANCRE TETE. Fx_Nova est le seul
 ;     de ce lot dans ce cas (son source lit getFeet()) : il passe par $SATK_FX_SEAT.
 
-; Demotivation (25). Le contour sombre pulse, une onde sombre CONVERGE sur l'eleve,
-; il bondit deux fois plus haut que quiconque, une nova part de ses pieds quand il
-; est au sommet, sa tete pompe, et une seconde onde s'ouvre a l'atterrissage.
+; Demotivation (25). Le contour sombre pulse, une onde NOIRE CONVERGE sur l'eleve,
+; il bondit deux fois plus haut que quiconque, une nova noire part de ses pieds quand
+; il est au sommet, sa tete pompe, et une seconde onde noire s'ouvre a l'atterrissage.
 ;
 ; LE SAUT REND LA MAIN AU SOMMET (A3 = 1) et non a l'atterrissage : c'est la seule
 ; facon que la nova parte quand l'eleve est EN HAUT. Il retombe ensuite sur l'horloge
@@ -1115,13 +1116,13 @@ EndFunc
 Func StudentAttackAnim_BuildDemotivation($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[10][$SAT_COLS] = [ _
             [$SATK_GLOW, $COLOR_STUDENT_ATTACK_GLOW_DARK_RGB, $SATK_GENERIC_GLOW_BLINKS, $SATK_GLOW_BLINK_MS, 0, 0, 0], _
-            [$SATK_FX, $TCS_GFX_SMOKE_NOVA, 0, 0, 1, $FX_COL_ATTACK_DARK, 0], _
+            [$SATK_FX, $TCS_GFX_SMOKE_NOVA, 0, 0, 1, $FX_COL_ATTACK_BLACK, 0], _
             [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
             [$SATK_HOP, $SATK_BIG_HOP_PX, $SATK_HOP_MS, 1, 0, 0, 1], _
-            [$SATK_FX_SEAT, $TCS_GFX_NOVA, 0, 0, 0, $FX_COL_ATTACK_DARK, 0], _
+            [$SATK_FX_SEAT, $TCS_GFX_NOVA, 0, 0, 0, $FX_COL_ATTACK_BLACK, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_SHORT, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 0], _
             [$SATK_WAIT, $SATK_HOP_FALL_MS, 0, 0, 0, 0, 1], _
-            [$SATK_FX, $TCS_GFX_SMOKE_NOVA, 0, 0, 0, $FX_COL_ATTACK_DARK, 0], _
+            [$SATK_FX, $TCS_GFX_SMOKE_NOVA, 0, 0, 0, $FX_COL_ATTACK_BLACK, 0], _
             [$SATK_WAIT, $SATK_BEAT_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]

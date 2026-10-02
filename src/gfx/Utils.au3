@@ -6363,15 +6363,16 @@ Global Const $FX_COL_BLINKMC      = 62             ; blinkMC n'a aucun site d'ap
 Global Const $FX_COL_VITAL_GIVE   = 63             ; VitalTransferAnim.au3, prof -> eleve
 Global Const $FX_COL_VITAL_TAKE   = 64             ; VitalTransferAnim.au3, eleve -> prof
 
-; Le « noir » des effets de « Demotivation » (US #1010), et il n'est PAS noir : la
-; composition du moteur est ADDITIVE, une particule noire n'ecrit rien du tout. La seule
-; facon de voir une onde sombre est un gris tres fonce. Meme valeur que le contour
-; clignotant de la meme attaque ($COLOR_STUDENT_ATTACK_GLOW_DARK_RGB, main.au3), recopiee
-; et non referencee : ce fichier est inclus AVANT main.au3.
+; Le NOIR des effets de « Demotivation » (US #1010, #1051). C'est la seule couleur de
+; la palette qui ne passe PAS par la couche additive : la composition du moteur est une
+; addition, une particule noire n'y ecrirait rien du tout. Une particule de cette couleur
+; est donc detournee vers la COUCHE SOMBRE (cf. le pave du meme nom dans Renderer.au3),
+; que l'hote SOUSTRAIT de la scene - elle assombrit vraiment ce qu'elle recouvre.
 ;
-; Aucune des couleurs source ci-dessus ne peut jouer ce role. La plus sombre,
-; $FX_COL_CLOUD (0x111317), est presque noire : en additif elle ne se voit pas.
-Global Const $FX_COL_ATTACK_DARK  = 65             ; StudentAttackAnim.au3, « Demotivation »
+; C'est l'index, et non la valeur 0x000000, qui fait le detournement
+; ($g_abPaletteDark, cf. Utils_BuildPalette) : les halos NOIRS d'attention et des lancers
+; en cloche, qui ne doivent rien ecrire, gardent leur rendu.
+Global Const $FX_COL_ATTACK_BLACK = 65             ; StudentAttackAnim.au3, « Demotivation »
 
 ; Le rose framboise de la reaction de James aux degats d'un eleve (US #1023). Meme
 ; valeur que $CFG_TS_HEAL_COLOR, donc que $FX_COL_SHINE : une entree PROPRE et non
@@ -6403,13 +6404,17 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		0xFFFF00, 0xFFFF00, 0x00C6FF, 0xD9CEB9, 0xFFAE40, 0xFFAC00, 0xFFAC00, 0xFFFFFF, _
 		0xB3C0CE, 0xCED6E3, 0x5F7B28, 0xFFD900, 0xFF9F35, 0xFFFFFF, 0xFFFFFF, 0xDB2456, _
 		$CFG_TS_LEARN_COLOR, 0xFFFFFF, 0xB3B9CE, 0x93B54A, 0xFFD900, 0xFFD900, _
-		0x00FCFC, 0xF9283A, 0x303030, $CFG_TS_HEAL_COLOR]
+		0x00FCFC, 0xF9283A, 0x000000, $CFG_TS_HEAL_COLOR]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 
 ; Remplis par Utils_BuildPalette() au demarrage. Indexes par slot, pas par couleur.
 Global $g_aPaletteCore[$CFG_PALETTE_SLOTS]
 Global $g_aPaletteGlow[$CFG_PALETTE_SLOTS]
+; True pour les slots dont la couleur de base est $FX_COL_ATTACK_BLACK, quelle que soit la
+; variante : l'emission les detourne vers la couche sombre. Une table plutot qu'un Mod par
+; cercle, parce qu'elle est lue dans la boucle chaude.
+Global $g_abPaletteDark[$CFG_PALETTE_SLOTS]
 
 ; -------------------------------------------------------------------------------------
 ;  CONSTANTES TECHNIQUES
@@ -6982,6 +6987,11 @@ Func Utils_BuildPalette()
 		$iSlot = Palette_Slot($PAL_VAR_PROJ_OBJ, $i)
 		$g_aPaletteCore[$iSlot] = $iCol
 		$g_aPaletteGlow[$iSlot] = $CFG_PROJ_OBJ_GLOW_COLOR
+	Next
+
+	; LA COUCHE SOMBRE : toutes les variantes du noir de « Demotivation », et elles seules.
+	For $iSlot = 0 To $CFG_PALETTE_SLOTS - 1
+		$g_abPaletteDark[$iSlot] = (Mod($iSlot, $CFG_PALETTE_BASES) = $FX_COL_ATTACK_BLACK)
 	Next
 EndFunc   ;==>Utils_BuildPalette
 

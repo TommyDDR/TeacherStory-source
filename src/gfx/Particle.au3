@@ -928,7 +928,7 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 	Local $iSpriteId, $iSpriteSlot, $iSpriteVar, $iSpriteGlow, $fSpriteRot
 	Local $fDamp, $fIncX, $fIncY, $iBounces, $iUpdMode, $fUpdT
 	Local $iSat, $iSatBase, $iSatIdx, $fSatLx, $fSatLy, $fSatR, $fSatAf, $iSatA
-	Local $iCoreArgb, $iGlowArgb
+	Local $iCoreArgb, $iGlowArgb, $iDarkArgb
 
 	For $i = 0 To $iCount - 1
 
@@ -1524,15 +1524,29 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 				If $iCircleMode = $PCIRCLE_STROKE Then _
 						$g_afCirclePenW[$iCircleSlot] = $g_aPPolyWidth[$i]
 
-				$iCoreArgb = $iA * 0x1000000 + $g_aPaletteCore[$iColor]
+				; LE NOIR (US #1051) : un cercle de la couleur $FX_COL_ATTACK_BLACK ne passe
+				; pas par la couche additive, ou il n'ecrirait rien. Son coeur et son halo
+				; prennent la sentinelle 0 et la couche SOMBRE recoit du blanc a son alpha
+				; (cf. le pave "COUCHE SOMBRE" de Renderer.au3). $iDarkArgb sert aussi de
+				; discriminant aux satellites, comme $iGlowArgb.
+				If $g_abPaletteDark[$iColor] Then
+					$iCoreArgb = 0
+					$iGlowArgb = 0
+					$iDarkArgb = $iA * 0x1000000 + 0xFFFFFF
+					$g_bCircleDarkAny = True
+				Else
+					$iCoreArgb = $iA * 0x1000000 + $g_aPaletteCore[$iColor]
+					; $iGlowArgb reste 0 pour une particule sans halo : c'est a la fois la
+					; sentinelle de la liste (slot recycle, cf. la branche polyligne) et le
+					; discriminant que les satellites relisent plus bas.
+					$iGlowArgb = 0
+					If $bAnyGlow And $g_aPGlow[$i] Then _
+							$iGlowArgb = $g_aiGlowAlphaLut[$iA] * 0x1000000 + $g_aPaletteGlow[$iColor]
+					$iDarkArgb = 0
+				EndIf
 				$g_aiCircleCore[$iCircleSlot] = $iCoreArgb
-				; $iGlowArgb reste 0 pour une particule sans halo : c'est a la fois la
-				; sentinelle de la liste (slot recycle, cf. la branche polyligne) et le
-				; discriminant que les satellites relisent plus bas.
-				$iGlowArgb = 0
-				If $bAnyGlow And $g_aPGlow[$i] Then _
-						$iGlowArgb = $g_aiGlowAlphaLut[$iA] * 0x1000000 + $g_aPaletteGlow[$iColor]
 				$g_aiCircleGlow[$iCircleSlot] = $iGlowArgb
+				$g_aiCircleDark[$iCircleSlot] = $iDarkArgb
 				$g_iCircleDrawCount = $iCircleSlot + 1
 
 				; --- La GRAPPE (forme 2 de "circles", cf. le pave "CERCLES") -------------
@@ -1589,17 +1603,26 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 						If $fSatAf = 1 Then
 							$g_aiCircleCore[$iCircleSlot] = $iCoreArgb
 							$g_aiCircleGlow[$iCircleSlot] = $iGlowArgb
+							$g_aiCircleDark[$iCircleSlot] = $iDarkArgb
 						Else
 							$iSatA = Int($iA * $fSatAf)
 							If $iSatA < 1 Then $iSatA = 1
-							$g_aiCircleCore[$iCircleSlot] = $iSatA * 0x1000000 + $g_aPaletteCore[$iColor]
-							; $iGlowArgb sert de discriminant : nul, la particule n'a pas
-							; de halo et le satellite herite de la sentinelle.
-							If $iGlowArgb = 0 Then
+							If $iDarkArgb <> 0 Then
+								; Un satellite sombre reste sombre, a son propre alpha.
+								$g_aiCircleCore[$iCircleSlot] = 0
 								$g_aiCircleGlow[$iCircleSlot] = 0
+								$g_aiCircleDark[$iCircleSlot] = $iSatA * 0x1000000 + 0xFFFFFF
 							Else
-								$g_aiCircleGlow[$iCircleSlot] = $g_aiGlowAlphaLut[$iSatA] * 0x1000000 _
-										+ $g_aPaletteGlow[$iColor]
+								$g_aiCircleCore[$iCircleSlot] = $iSatA * 0x1000000 + $g_aPaletteCore[$iColor]
+								; $iGlowArgb sert de discriminant : nul, la particule n'a pas
+								; de halo et le satellite herite de la sentinelle.
+								If $iGlowArgb = 0 Then
+									$g_aiCircleGlow[$iCircleSlot] = 0
+								Else
+									$g_aiCircleGlow[$iCircleSlot] = $g_aiGlowAlphaLut[$iSatA] * 0x1000000 _
+											+ $g_aPaletteGlow[$iColor]
+								EndIf
+								$g_aiCircleDark[$iCircleSlot] = 0
 							EndIf
 						EndIf
 						$g_iCircleDrawCount = $iCircleSlot + 1

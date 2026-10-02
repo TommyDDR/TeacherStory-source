@@ -149,10 +149,11 @@ Global Const $COLOR_STUDENT_HEAD_TINT_GREEN_RGB = 0x40FF60
 ; reclament des attaques precises (bleu pour « Regard obsedant », sombre pour
 ; « Demotivation »).
 ;
-; POURQUOI PAS DE NOIR : ces trois couleurs servent AUSSI de teinte aux effets de
-; particules joues en meme temps, et le moteur les compose en ADDITIF -- un noir
-; pur n'y ecrit rien du tout. Le « glow noir » demande se lit donc comme un gris
-; tres sombre, la seule facon de le voir a l'ecran.
+; POURQUOI UN GRIS ET NON UN NOIR : le sombre a ete choisi pour aller avec les
+; effets de particules de la meme attaque, que le moteur ne savait composer qu'en
+; ADDITIF -- un noir pur n'y ecrivait rien. Ces effets ont depuis leur propre noir
+; ($FX_COL_ATTACK_BLACK, compose par la couche sombre du moteur, US #1051) ; le
+; contour garde ce gris tres sombre.
 Global Const $COLOR_STUDENT_ATTACK_GLOW_RED_RGB = 0xFF2020
 Global Const $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB = 0x2080FF
 Global Const $COLOR_STUDENT_ATTACK_GLOW_DARK_RGB = 0x303030

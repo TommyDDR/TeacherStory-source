@@ -770,21 +770,16 @@ Func Test_StudentAttackRegistry()
     _ok(StringRegExp($sDemot, '\[\$SATK_FX_SEAT,\s*\$TCS_GFX_NOVA') = 1, _
             "« Demotivation » pose sa nova au sol de la place, pas sur la tete")
 
-    ; --- 13. Le noir des effets et le shrink de smokeNova (US #1010) -----------
-    ; UNE PARTICULE NOIRE N'ECRIT RIEN : la composition du moteur est additive. Le
-    ; noir demande se lit donc comme un gris tres fonce, et il lui faut une couleur
-    ; de base -- la palette est le seul chemin par lequel un emetteur prend sa teinte.
-    Local $sUtils = FileRead(@ScriptDir & "\..\src\gfx\Utils.au3")
-    Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
-    _ok(IsArray($aBases), "le nombre de couleurs de base de la palette est lisible")
-    Local $aDarkIndex = StringRegExp($sUtils, '(?m)^Global Const \$FX_COL_ATTACK_DARK\s*=\s*([0-9]+)', 3)
-    _ok(IsArray($aDarkIndex), "la couleur sombre des attaques est nommee dans la palette")
-    If IsArray($aBases) And IsArray($aDarkIndex) Then
-        ; Une couleur de base ajoutee SANS relever le compte est un acces hors
-        ; bornes de $g_aPaletteBase au premier effet qui la demande.
-        _ok(Int($aDarkIndex[0]) < Int($aBases[0]), _
-                "la couleur sombre tient dans la palette ($CFG_PALETTE_BASES releve)")
-    EndIf
+    ; --- 13. Le noir des effets et le shrink de smokeNova (US #1010, #1051) ----
+    ; UNE PARTICULE NOIRE N'ECRIT RIEN dans la couche additive du moteur. Le noir
+    ; de « Demotivation » est donc la couleur que le moteur detourne vers sa couche
+    ; SOMBRE (couverte par test_gfx_dark_layer.au3) : les TROIS effets de la
+    ; partition doivent la prendre, sans quoi l'un d'eux retombe en additif et ne
+    ; se voit plus.
+    StringReplace($sDemot, "$FX_COL_ATTACK_BLACK", "")
+    _eq(@extended, 3, "« Demotivation » joue ses trois effets en noir")
+    _ok(StringInStr($sDemot, "$FX_COL_ATTACK_DARK") = 0, _
+            "« Demotivation » ne joue plus aucun effet dans l'ancien gris")
 
     ; Le SHRINK de smokeNova : le booleen qui inverse tout le mouvement. Sans lui,
     ; l'onde qui doit CONVERGER sur l'eleve s'ouvre a la place -- meme effet, sens
