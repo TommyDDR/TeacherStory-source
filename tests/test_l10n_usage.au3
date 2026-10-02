@@ -151,6 +151,15 @@ Func Test_L10nUsage()
     Local $sMissingSay = _Test_MissingKeys($aSayKeys)
     _ok($sMissingSay = "", "toutes les cles $SATK_SAY existent dans lang\fr" & ($sMissingSay = "" ? "" : " (absentes : " & $sMissingSay & ")"))
 
+    ; Meme angle mort pour $SATK_SAY_RANDOM (issue #1063), qui nomme un groupe de
+    ; random.txt : le motif du haut ne le voit pas (« _RANDOM » suit « SAY »), et un
+    ; groupe inconnu rend une replique vide -- la bulle ne s'affiche pas, en silence.
+    Local $aSayRandomKeys[0]
+    Local $iSayRandomKeys = _Test_CollectKeys($sSource, '\$SATK_SAY_RANDOM\s*,\s*"([A-Za-z0-9_]+)"', $aSayRandomKeys)
+    _ok($iSayRandomKeys >= 1, "groupes $SATK_SAY_RANDOM litteraux extraits (" & $iSayRandomKeys & ")")
+    Local $sMissingSayRandom = _Test_MissingKeys($aSayRandomKeys, True)
+    _ok($sMissingSayRandom = "", "tous les groupes $SATK_SAY_RANDOM existent dans random.txt" & ($sMissingSayRandom = "" ? "" : " (absents : " & $sMissingSayRandom & ")"))
+
     ; --- Doublons de definition dans ui.txt ---------------------------------
     Local $sDup = _Test_DuplicateUiKeys()
     _ok($sDup = "", "aucune cle definie deux fois dans ui.txt" & ($sDup = "" ? "" : " (doublons : " & $sDup & ")"))
