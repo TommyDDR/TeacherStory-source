@@ -461,6 +461,9 @@ Func Sound_PlaySfx($sRelPath)
     ; (ex. gain d'XP applique des MissionEnd_Trigger) part au moment meme de la
     ; transition, avant que le flag de la frame ne soit a jour -> il fuirait.
     If Game_IsMusicBlocked() Then Return
+    ; Mise en scene avancee en accelere, animations coupees (US #1075) : tous ses
+    ; sons partiraient dans la meme frame.
+    If Anim_IsMuted() Then Return
 
     ; DirectSound d'abord ; s'il refuse CE fichier (illisible, format refuse par
     ; le peripherique), on enchaine sur le chemin MCI juste en dessous. Rien

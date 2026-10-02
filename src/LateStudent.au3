@@ -425,6 +425,13 @@ Func LateStudent_IsEntranceStepDone()
     Return ($g_iLateEntrancePhase = $LATE_ENTRANCE_HOLD)
 EndFunc
 
+; Renvoie True pendant la marche bespoke de l'entree. Le fondu, lui, n'en fait
+; pas partie : il est mesure a l'horloge murale et n'avance pas en accelere
+; (animations coupees, US #1075, Anim_StepStaging).
+Func LateStudent_IsEntranceWalking()
+    Return ($g_iLateEntranceStudent >= 0 And $g_iLateEntrancePhase = $LATE_ENTRANCE_MOVING)
+EndFunc
+
 ; Renvoie True quand la marche vers la place (systeme StudentWalk) est finie.
 Func LateStudent_IsSeatWalkDone()
     Local $iStudent = $g_iLateStudentPendingSeatStudent

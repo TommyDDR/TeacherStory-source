@@ -241,6 +241,18 @@ Func Livreur_IsActive()
     Return ($g_iLivreurState <> $LIVREUR_STATE_NONE)
 EndFunc
 
+; Vrai quand le livreur marche (couloir ou salle) : les seules phases pilotees
+; par le delta de frame, donc les seules qui avancent en accelere quand les
+; animations sont coupees (US #1075, Anim_StepStaging). L'attente a la porte et
+; les fondus sont mesures a l'horloge murale.
+Func Livreur_IsMoving()
+    Switch $g_iLivreurState
+        Case $LIVREUR_STATE_CORRIDOR_IN, $LIVREUR_STATE_WALK_IN, $LIVREUR_STATE_WALK_OUT, $LIVREUR_STATE_CORRIDOR_OUT
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
 ; Ouverture / fermeture de la porte de la salle. Le SFX et le petit tremblement
 ; d'ecran sont poses par TeacherCutscene_SetFlag sur changement reel du flag :
 ; rien a jouer ici.

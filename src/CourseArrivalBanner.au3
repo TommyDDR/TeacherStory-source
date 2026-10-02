@@ -42,6 +42,8 @@ Global $g_sCourseArrivalBannerPlace = ""   ; texte salle, fige au declenchement
 
 ; Arme la banniere avec la matiere de la mission en cours et le nom de la salle.
 Func CourseArrivalBanner_Trigger($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ; Animations coupees (US #1075) : pas de banniere.
+    If Anim_IsDisabled() Then Return
     $g_sCourseArrivalBannerSubject = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
     $g_sCourseArrivalBannerPlace = L10n_Get("PlaceNameClass")
     $g_hCourseArrivalBannerTimer = TimerInit()

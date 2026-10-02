@@ -2685,6 +2685,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "OldStoryAnim.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
+; Coupure des animations, touche A (US #1075) : en dernier, il pilote les mises
+; en scene de tous les modules ci-dessus.
+#include "AnimToggle.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5215,6 +5218,7 @@ Func Input_HandleKeyboard()
     Static $bXDown = False
     Static $bTDown = False
     Static $bGDown = False
+    Static $bADown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
 
@@ -5241,6 +5245,7 @@ Func Input_HandleKeyboard()
     Local $bXNow = Input_IsKeyDown(0x58)
     Local $bTNow = Input_IsKeyDown(0x54)
     Local $bGNow = Input_IsKeyDown(0x47)
+    Local $bANow = Input_IsKeyDown(0x41)
     Local $bCtrlNow =(Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
@@ -5369,6 +5374,10 @@ Func Input_HandleKeyboard()
         Gfx_PlayAtWorld($TCS_GFX_EXPLOSION, _
                 Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X]), _
                 Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y]))
+    EndIf
+    ; A = coupe / retablit les animations (US #1075, cf. AnimToggle.au3).
+    If $bANow And Not $bADown Then
+        Anim_Toggle()
     EndIf
 
     If $bCtrlNow Then
@@ -5501,6 +5510,7 @@ Func Input_HandleKeyboard()
     $bXDown = $bXNow
     $bTDown = $bTNow
     $bGDown = $bGNow
+    $bADown = $bANow
 EndFunc
 
 ; Solde tous les survols de scene en cours (US #752). Les branches modales de
@@ -6005,13 +6015,18 @@ Func Game_Update()
     If Scene_IsSchool() Then
         ReplayText_Update()
         DecorFx_Update()
-        Bus_Update()
-        PassantDog_Update()
-        Skater_Update()
-        Voleur_Update()
-        Moto_Update()
+        ; Acteurs de rue : coupes avec les animations (US #1075), rearmes a
+        ; chaque bascule par Anim_Toggle. Le scooter de James, lui, joue dans la
+        ; cinematique d'arrivee et en suit le mode instantane.
+        If Not Anim_IsDisabled() Then
+            Bus_Update()
+            PassantDog_Update()
+            Skater_Update()
+            Voleur_Update()
+            Moto_Update()
+        EndIf
         JamesScooter_Update()
-        Vieux_Update()
+        If Not Anim_IsDisabled() Then Vieux_Update()
         ; Vieillissement des nuages de fumee des deux vehicules, en un seul
         ; passage et HORS de leurs automates : un nuage deja cree continue de
         ; s'estomper meme apres le depart du vehicule (issue #980).
@@ -6036,7 +6051,7 @@ Func Game_Update()
         ; qu'il avance des la frame de son depart.
         StudentPaperPlane_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
-        CorridorProf_Update()
+        If Not Anim_IsDisabled() Then CorridorProf_Update()
         Student_UpdateHeadTurns()
         Student_UpdateLossIcons()
         Student_UpdatePopIcons()
@@ -6086,6 +6101,10 @@ Func Game_Update()
             EndIf
         EndIf
     EndIf
+
+    ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
+    ; lance dans la frame ne soit rendu.
+    Anim_Update()
 EndFunc
 
 Func RenderOutGameUi_UpdateHoverArrowAnimation()
@@ -6228,8 +6247,14 @@ Func Camera_Update()
     $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $g_tCamera[$CAMERA_MANUAL_OFFSET_X]
     $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $g_tCamera[$CAMERA_MANUAL_OFFSET_Y]
 
-    $g_tCamera[$CAMERA_X] += ($g_tCamera[$CAMERA_TARGET_X] - $g_tCamera[$CAMERA_X]) * 0.11
-    $g_tCamera[$CAMERA_Y] += ($g_tCamera[$CAMERA_TARGET_Y] - $g_tCamera[$CAMERA_Y]) * 0.11
+    If Anim_IsDisabled() Then
+        ; Animations coupees (US #1075) : la camera est posee sur sa cible.
+        $g_tCamera[$CAMERA_X] = $g_tCamera[$CAMERA_TARGET_X]
+        $g_tCamera[$CAMERA_Y] = $g_tCamera[$CAMERA_TARGET_Y]
+    Else
+        $g_tCamera[$CAMERA_X] += ($g_tCamera[$CAMERA_TARGET_X] - $g_tCamera[$CAMERA_X]) * 0.11
+        $g_tCamera[$CAMERA_Y] += ($g_tCamera[$CAMERA_TARGET_Y] - $g_tCamera[$CAMERA_Y]) * 0.11
+    EndIf
 
     If $g_tCamera[$CAMERA_X] < 0 Then
         $g_tCamera[$CAMERA_X] = 0

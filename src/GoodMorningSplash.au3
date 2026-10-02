@@ -16,6 +16,8 @@ Global Const $GOOD_MORNING_SPLASH_FADE_MS = 500
 Global $g_hGoodMorningSplashTimer = 0 ; TimerInit() de l'anim, 0 = inactif
 
 Func GoodMorningSplash_Trigger($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ; Animations coupees (US #1075) : pas de sprite « bonjour ».
+    If Anim_IsDisabled() Then Return
     $g_hGoodMorningSplashTimer = TimerInit()
 EndFunc
 

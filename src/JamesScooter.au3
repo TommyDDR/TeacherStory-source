@@ -139,6 +139,8 @@ EndFunc
 ; Le SFX du scooter est-il termine ? Condition d'un step TCS_WAIT_CALL : la
 ; cinematique attend la fin du son avant de re-afficher James dans le couloir.
 Func JamesScooter_IsSfxFinished()
+    ; Animations coupees (US #1075) : le passage du scooter n'est pas attendu.
+    If Anim_IsDisabled() Then Return True
     Return Not Sound_IsSfxPlaying($JAMES_SCOOTER_SFX)
 EndFunc
 
