@@ -42,12 +42,13 @@ EndFunc
 Func Render_DisposeTeacherGlowCache()
     For $iAnim = 0 To UBound($g_aJamesGlowBitmap) - 1
         For $iFrame = 0 To UBound($g_aJamesGlowBitmap, 2) - 1
+            ; Glows passes par le cache des copies fondues (issue #1077).
             If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
-                _GDIPlus_BitmapDispose($g_aJamesGlowBitmap[$iAnim][$iFrame])
+                Render_DisposeGlowBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame])
                 $g_aJamesGlowBitmap[$iAnim][$iFrame] = 0
             EndIf
             If $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] <> 0 Then
-                _GDIPlus_BitmapDispose($g_aJamesGlowFlipBitmap[$iAnim][$iFrame])
+                Render_DisposeGlowBitmap($g_aJamesGlowFlipBitmap[$iAnim][$iFrame])
                 $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = 0
             EndIf
         Next
@@ -161,10 +162,13 @@ Func Render_GetTeacherGlowOverrideBitmap($iAnim, $iFrame, $bFlipX = False)
 EndFunc
 
 Func Render_DisposeTeacherGlowOverrideCache()
+    ; Jete a chaque changement de couleur du halo, en pleine partie : sans retrait
+    ; du cache des copies fondues, l'adresse liberee pouvait ressortir sur un
+    ; contour d'eleve recuit, qui s'affichait alors avec ce halo (issue #1077).
     Local $aKeys = MapKeys($g_mTeacherGlowOverrideCache)
     For $i = 0 To UBound($aKeys) - 1
         If $g_mTeacherGlowOverrideCache[$aKeys[$i]] <> 0 Then
-            _GDIPlus_BitmapDispose($g_mTeacherGlowOverrideCache[$aKeys[$i]])
+            Render_DisposeGlowBitmap($g_mTeacherGlowOverrideCache[$aKeys[$i]])
         EndIf
     Next
     Local $mEmpty[]

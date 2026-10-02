@@ -889,7 +889,8 @@ EndFunc
 
 Func ClassroomObject_DisposeGlowCache()
     If $g_hClassObjectHoverGlow <> 0 Then
-        _GDIPlus_BitmapDispose($g_hClassObjectHoverGlow)
+        ; Glow passe par le cache des copies fondues (issue #1077).
+        Render_DisposeGlowBitmap($g_hClassObjectHoverGlow)
         $g_hClassObjectHoverGlow = 0
     EndIf
 EndFunc

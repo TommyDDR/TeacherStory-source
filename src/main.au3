@@ -2224,6 +2224,9 @@ Global $g_aFadedGlowBitmaps[0][$GLOW_FADE_LEVELS + 1]
 ; compter plus de cent lignes (jusqu'a cinq contours par eleve) -- un balayage par
 ; blit et par frame. Cle en CHAINE : un handle depasse 2^31 et AutoIt refuse un
 ; indice de Map entier hors bornes (cf. [[project_autoit_map_keys]]).
+; La cle est l'ADRESSE du bitmap source, que GDI+ redonne volontiers au bitmap
+; suivant une fois le premier libere : tout glow passe par ce cache se dispose
+; via Render_DisposeGlowBitmap, qui retire sa ligne (issue #1077).
 Global $g_mFadedGlowIndex[]
 ; Scalaires rapides pour court-circuiter la construction du cache key HUD (évite JoinIntList × 3+)
 Global $g_iHudScalarHP = -999
@@ -3143,12 +3146,13 @@ Func Render_DisposeHudEffectCaches()
             _GDIPlus_BitmapDispose($g_aHudGrayAssets[$i])
             $g_aHudGrayAssets[$i] = 0
         EndIf
+        ; Glows passes par le cache des copies fondues (issue #1077).
         If $g_aSelectableWorldGlowAssets[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aSelectableWorldGlowAssets[$i])
+            Render_DisposeGlowBitmap($g_aSelectableWorldGlowAssets[$i])
             $g_aSelectableWorldGlowAssets[$i] = 0
         EndIf
         If $g_aSelectedWorldGlowAssets[$i] <> 0 Then
-            _GDIPlus_BitmapDispose($g_aSelectedWorldGlowAssets[$i])
+            Render_DisposeGlowBitmap($g_aSelectedWorldGlowAssets[$i])
             $g_aSelectedWorldGlowAssets[$i] = 0
         EndIf
         If $g_aSkillRouletteBlur[$i] <> 0 Then
@@ -3157,23 +3161,23 @@ Func Render_DisposeHudEffectCaches()
         EndIf
     Next
     If $g_hHudGlowSoftBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hHudGlowSoftBitmap)
+        Render_DisposeGlowBitmap($g_hHudGlowSoftBitmap)
         $g_hHudGlowSoftBitmap = 0
     EndIf
     If $g_hHudGlowStrongBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hHudGlowStrongBitmap)
+        Render_DisposeGlowBitmap($g_hHudGlowStrongBitmap)
         $g_hHudGlowStrongBitmap = 0
     EndIf
     If $g_hHudSkillAddGlowSoftBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hHudSkillAddGlowSoftBitmap)
+        Render_DisposeGlowBitmap($g_hHudSkillAddGlowSoftBitmap)
         $g_hHudSkillAddGlowSoftBitmap = 0
     EndIf
     If $g_hHudSkillAddGlowStrongBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hHudSkillAddGlowStrongBitmap)
+        Render_DisposeGlowBitmap($g_hHudSkillAddGlowStrongBitmap)
         $g_hHudSkillAddGlowStrongBitmap = 0
     EndIf
     If $g_hHudOrangeButtonGlowBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hHudOrangeButtonGlowBitmap)
+        Render_DisposeGlowBitmap($g_hHudOrangeButtonGlowBitmap)
         $g_hHudOrangeButtonGlowBitmap = 0
     EndIf
 EndFunc
@@ -4849,6 +4853,55 @@ Func Render_DisposeFadedGlowCache()
     ReDim $g_aFadedGlowBitmaps[0][$GLOW_FADE_LEVELS + 1]
     Local $mEmpty[]
     $g_mFadedGlowIndex = $mEmpty
+EndFunc
+
+; Retire du cache la ligne d'un bitmap de glow source et libere ses copies
+; fondues (issue #1077). A appeler AVANT de disposer la source : le cache est
+; indexe par son adresse, et GDI+ la redonne volontiers au bitmap suivant -- un
+; contour recuit heritait alors de la copie d'un autre glow (contour jaune a la
+; place du bleu des eleves selectionnables). Sans ligne pour ce bitmap, ne fait
+; rien.
+; Retrait par echange avec la derniere ligne : le tableau reste compact, seule
+; l'entree d'index de la ligne deplacee est a refaire.
+Func Render_ForgetFadedGlow($hGlowBitmap)
+    If $hGlowBitmap = 0 Then
+        Return
+    EndIf
+    Local $sKey = String($hGlowBitmap)
+    If Not MapExists($g_mFadedGlowIndex, $sKey) Then
+        Return
+    EndIf
+
+    Local $iEntry = $g_mFadedGlowIndex[$sKey]
+    For $iLevel = 0 To $GLOW_FADE_LEVELS
+        If $g_aFadedGlowBitmaps[$iEntry][$iLevel] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aFadedGlowBitmaps[$iEntry][$iLevel])
+        EndIf
+    Next
+    MapRemove($g_mFadedGlowIndex, $sKey)
+
+    Local $iLast = UBound($g_aFadedGlowSources) - 1
+    If $iEntry <> $iLast Then
+        $g_aFadedGlowSources[$iEntry] = $g_aFadedGlowSources[$iLast]
+        For $iLevel = 0 To $GLOW_FADE_LEVELS
+            $g_aFadedGlowBitmaps[$iEntry][$iLevel] = $g_aFadedGlowBitmaps[$iLast][$iLevel]
+        Next
+        $g_mFadedGlowIndex[String($g_aFadedGlowSources[$iEntry])] = $iEntry
+    EndIf
+    ReDim $g_aFadedGlowSources[$iLast]
+    ReDim $g_aFadedGlowBitmaps[$iLast][$GLOW_FADE_LEVELS + 1]
+EndFunc
+
+; Point unique de dispose d'un bitmap de glow susceptible d'etre passe par
+; Render_GetGlowBlitBitmap ou Render_GetFadedGlowBitmap (issue #1077) : sa ligne
+; de cache part avec lui. Les bitmaps temporaires jamais blittes (source de
+; convolution, glow avant miroir) gardent un _GDIPlus_BitmapDispose direct.
+Func Render_DisposeGlowBitmap($hGlowBitmap)
+    If $hGlowBitmap = 0 Then
+        Return
+    EndIf
+    Render_ForgetFadedGlow($hGlowBitmap)
+    _GDIPlus_BitmapDispose($hGlowBitmap)
 EndFunc
 
 ; Bitmap du glow pre-fondu au niveau demande (0..$GLOW_FADE_LEVELS), construit
@@ -6842,7 +6895,7 @@ EndFunc
 
 Func Render_DisposeSwapEmptySeatGlowCache()
     If $g_hSwapEmptySeatGlow <> 0 Then
-        _GDIPlus_BitmapDispose($g_hSwapEmptySeatGlow)
+        Render_DisposeGlowBitmap($g_hSwapEmptySeatGlow)
         $g_hSwapEmptySeatGlow = 0
     EndIf
 EndFunc
