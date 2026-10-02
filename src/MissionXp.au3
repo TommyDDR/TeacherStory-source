@@ -76,12 +76,12 @@ Func MissionXp_Compute($iConcernedStudents, $iMinGrade, $iDifficulty)
 EndFunc
 
 ; XP versee quand l'objectif est atteint apres le nombre de cours prevu (heures
-; sup) : la moitie, arrondie a la dizaine inferieure pour rester un multiple de
-; 10 (40 -> 20, 50 -> 20, 70 -> 30, 120 -> 60).
+; sup) : exactement la moitie, sans arrondi a la dizaine (50 -> 25). L'XP d'une
+; mission etant un multiple de 10, la moitie reste entiere.
 Func MissionXp_GetOvertimeReward($iXp)
     Local $iValue = Int($iXp)
     If $iValue <= 0 Then
         Return 0
     EndIf
-    Return Int($iValue / 20) * 10
+    Return Int($iValue / 2)
 EndFunc

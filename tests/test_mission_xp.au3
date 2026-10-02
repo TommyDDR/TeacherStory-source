@@ -12,7 +12,7 @@
 ;      tomberait a 60).
 ;   3. L'EFFECTIF CONCERNE : -1 ou un requis couvrant la classe = toute la
 ;      classe, meme regle que Mission_IsObjectiveReached.
-;   4. LES HEURES SUP : moitie arrondie a la dizaine inferieure.
+;   4. LES HEURES SUP : exactement la moitie, sans arrondi a la dizaine.
 ;
 ; Le module est sans dependance a l'etat du jeu, ce qui permet de l'inclure seul
 ; ici -- MissionModel.au3, lui, n'est pas incluable hors du jeu.
@@ -71,8 +71,8 @@ Func Test_MissionXp()
 
     ; --- Heures sup -------------------------------------------------------------
     _eq(MissionXp_GetOvertimeReward(40), 20, "heures sup 40 -> 20")
-    _eq(MissionXp_GetOvertimeReward(50), 20, "heures sup 50 -> 20")
-    _eq(MissionXp_GetOvertimeReward(70), 30, "heures sup 70 -> 30")
+    _eq(MissionXp_GetOvertimeReward(50), 25, "heures sup 50 -> 25")
+    _eq(MissionXp_GetOvertimeReward(70), 35, "heures sup 70 -> 35")
     _eq(MissionXp_GetOvertimeReward(120), 60, "heures sup 120 -> 60")
     _eq(MissionXp_GetOvertimeReward(0), 0, "heures sup 0 -> 0")
 EndFunc

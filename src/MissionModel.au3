@@ -717,8 +717,8 @@ EndFunc
 
 ; XP appliquee a James a la fin de la mission (et affichee dans l'encadre de
 ; mission) : 100% si l'objectif est atteint dans le nombre de cours prevus
-; (MISSION_MAX_ROUNDS), la moitie arrondie a la dizaine inferieure au-dela
-; (heures sup, cf. MissionXp_GetOvertimeReward).
+; (MISSION_MAX_ROUNDS), exactement la moitie au-dela (heures sup, cf.
+; MissionXp_GetOvertimeReward).
 ; Un cours ecoule = scene cours + rest qui suit ; MISSION_COURSES_ELAPSED n'est
 ; incremente qu'a la sortie de l'ecole. Pendant le bilan, en classe, le cours
 ; qui vient de se terminer n'est donc pas encore compte : on l'ajoute. Une fois
