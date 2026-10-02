@@ -137,6 +137,8 @@ Global $g_bGfxReady = False
 Global $g_hGfxFrameTimer = 0
 ; Proc machine d'addition saturante (cf. Gfx_Composite / Gfx_EnsureAddProc).
 Global $g_pGfxAddProc = 0
+; Proc machine de SOUSTRACTION saturante de la couche sombre (cf. Gfx_EnsureSubProc).
+Global $g_pGfxSubProc = 0
 ; Bits de la DIB du jeu, lus une fois : Render_CreateTargets ne la recrée pas.
 Global $g_pGfxTargetBits = 0
 Global $g_iGfxTargetStride = 0
@@ -176,6 +178,10 @@ Func Gfx_Shutdown()
     If $g_pGfxAddProc <> 0 Then
         DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_pGfxAddProc, "ulong_ptr", 0, "dword", 0x4000)
         $g_pGfxAddProc = 0
+    EndIf
+    If $g_pGfxSubProc <> 0 Then
+        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_pGfxSubProc, "ulong_ptr", 0, "dword", 0x4000)
+        $g_pGfxSubProc = 0
     EndIf
     $g_pGfxTargetBits = 0
     Engine_Shutdown()      ; déroule le registre de disposers PROPRE au moteur
@@ -254,6 +260,10 @@ EndFunc
 ; C'est exactement `min(255, dst + src)` sur chaque composante, donc le
 ; BlendMode.ADD du SWF, et un effet ne peut plus qu'éclaircir.
 ;
+; SEULE EXCEPTION, LE NOIR (US #1051) : les particules de $FX_COL_ATTACK_BLACK
+; sont tracées dans la couche SOMBRE du moteur, soustraite juste après par le
+; proc jumeau `PSUBUSB` (cf. Gfx_EnsureSubProc).
+;
 ; Le proc travaille en 1:1 : l'agrandissement de $WORLD_RENDER_SCALE est fait
 ; avant lui, une fois par pas de simulation, par Renderer_ScaleBackToView.
 Func Gfx_Composite()
@@ -305,6 +315,17 @@ Func Gfx_Composite()
             "ptr", $pDst, "ptr", $pSrc, _
             "int", $iH, "int", $iW * 4, _
             "int", $iDstStride, "int", $iW * 4)
+
+    ; La couche SOMBRE (US #1051), soustraite APRES l'addition : l'ombre recouvre la
+    ; scene ET les effets clairs qui passent dessous. Memes dimensions, memes pas, meme
+    ; destination - seule l'operation change. 0 quand aucun cercle sombre n'est trace.
+    Local $pDark = Renderer_GetDarkScaledBits()
+    If $pDark <> 0 And Gfx_EnsureSubProc() Then
+        DllCallAddress("none", $g_pGfxSubProc, _
+                "ptr", $pDst, "ptr", $pDark, _
+                "int", $iH, "int", $iW * 4, _
+                "int", $iDstStride, "int", $iW * 4)
+    EndIf
 EndFunc
 
 ; Proc machine d'addition saturante, monté une fois (patron VirtualAlloc +
@@ -341,6 +362,46 @@ Func Gfx_EnsureAddProc()
     Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
     DllStructSetData($tProc, 1, $bProc)
     $g_pGfxAddProc = $aProc[0]
+    Return True
+EndFunc
+
+; Proc machine de SOUSTRACTION saturante, pour la couche sombre (US #1051). Même
+; signature et même boucle que GfxAdd ci-dessus :
+;
+;   GfxSub(ptr pDst, ptr pSrc, int rows, int rowBytes, int dstStride, int srcStride)
+;
+; Deux différences, et seulement deux :
+;   - `PSUBUSB` à la place de `PADDUSB` : dst = max(0, dst - src) sur chaque
+;     composante, l'ombre ne peut qu'assombrir ;
+;   - l'octet ALPHA de la source est masqué avant (`PAND` avec 0x00FFFFFF, construit
+;     une fois par `PCMPEQD` + `PSRLD 8`). L'addition ne pouvait que saturer l'alpha
+;     du buffer à 255, la soustraction le viderait : on ne touche qu'aux couleurs.
+;
+; Vérifié hors du jeu comme GfxAdd, en 32 et en 64 bits : valeurs choisies à la
+; main (saturation à 0, alpha conservé), trois grilles à pas positif et négatif,
+; zéro ligne. Le même test passé avec `PADDUSB` échoue, il discrimine donc bien.
+Func Gfx_EnsureSubProc()
+    If $g_pGfxSubProc <> 0 Then
+        Return True
+    EndIf
+
+    Local $bProc
+    If @AutoItX64 Then
+        $bProc = Binary("0x554889e556574889cf4889d64c6355304c635d38660f76d2660f72d2084585c0742e31c04439c8731cf30f6f0406f30f6f0c07660fdbc2660fd8c8f30f7f0c0783c010ebdf4c01d74c01de41ffc8ebcd5f5e5dc3")
+    Else
+        $bProc = Binary("0x5589e55356578b7d088b750c8b5d108b4d14660f76d2660f72d20885db742b31c039c8731cf30f6f0406f30f6f0c07660fdbc2660fd8c8f30f7f0c0783c010ebe0037d1803751c4bebd15f5e5b5dc21800")
+    EndIf
+
+    Local $iLength = BinaryLen($bProc)
+    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, _
+            "dword", 0x1000, "dword", 0x0040)
+    If @error Or Not IsArray($aProc) Or $aProc[0] = 0 Then
+        Return False
+    EndIf
+
+    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
+    DllStructSetData($tProc, 1, $bProc)
+    $g_pGfxSubProc = $aProc[0]
     Return True
 EndFunc
 

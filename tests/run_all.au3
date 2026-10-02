@@ -31,6 +31,7 @@
 #include "test_static_scene_clear.au3"
 #include "test_wav_header.au3"
 #include "test_sfx_voices.au3"
+#include "test_gfx_dark_layer.au3"
 #include "test_seed_db.au3"
 #include "test_items_packs.au3"
 #include "test_progression_state.au3"
@@ -63,6 +64,7 @@ Test_StudentGlowGate()
 Test_StaticSceneClear()
 Test_WavHeader()
 Test_SfxVoices()
+Test_GfxDarkLayer()
 
 ; Suites adossees a la base seedee.
 Test_SeedDb()

@@ -218,7 +218,43 @@ Global $g_aiCircleMode[$CFG_CIRCLE_DRAW_MAX]       ; $PCIRCLE_* ci-dessus
 Global $g_afCirclePenW[$CFG_CIRCLE_DRAW_MAX]       ; anneaux seulement : largeur du stylo
 Global $g_aiCircleCore[$CFG_CIRCLE_DRAW_MAX]       ; ARGB exact du coeur
 Global $g_aiCircleGlow[$CFG_CIRCLE_DRAW_MAX]       ; ARGB exact du halo
+Global $g_aiCircleDark[$CFG_CIRCLE_DRAW_MAX]       ; ARGB de la couche sombre, 0 = aucun
 Global $g_iCircleDrawCount = 0
+; Au moins un cercle de ce pas va dans la couche sombre. Pose par l'emission, remis a
+; False avec la liste (cf. Renderer_ResetDrawList).
+Global $g_bCircleDarkAny = False
+
+; =====================================================================================
+;  COUCHE SOMBRE (US #1051)
+;
+;  La couche du moteur est ADDITIONNEE a la scene (cf. Gfx_Composite) : un effet ne peut
+;  qu'eclaircir, une particule noire n'ecrit rien. Le noir de « Demotivation »
+;  ($FX_COL_ATTACK_BLACK) passe donc par une seconde couche, que l'hote SOUSTRAIT de la
+;  scene juste apres l'addition. Ce qu'elle porte n'est pas une couleur mais une QUANTITE
+;  d'ombre : un cercle sombre y est trace en BLANC a son alpha, et chaque composante
+;  recouverte devient max(0, scene - 255 * alpha).
+;
+;  ELLE REUTILISE LA LISTE DE CERCLES TELLE QUELLE. Un cercle sombre y occupe une entree
+;  ordinaire, dont le coeur et le halo portent la sentinelle 0 (les deux passes de la couche
+;  additive le sautent) et dont $g_aiCircleDark porte l'ARGB blanc. Un cercle ordinaire
+;  porte la sentinelle 0 dans $g_aiCircleDark. Renderer_DrawCircles sert donc les trois
+;  passes sans rien savoir de la couche sombre, et les quatre modes de cercle (dont l'anneau
+;  en degrade de nova) y sont disponibles d'office.
+;
+;  MEME CHAINE QUE LA COUCHE ADDITIVE : trace a la resolution du monde, agrandie au plus
+;  proche voisin une fois par pas de simulation, composee 1:1 par un proc machine. L'ombre
+;  est donc du pixel art au meme pas que le reste. Pas de halo : aucun emetteur sombre n'en
+;  pose.
+;
+;  RIEN NE TOURNE TANT QU'AUCUN CERCLE SOMBRE N'EST TRACE : ni effacement, ni trace, ni
+;  agrandissement, ni soustraction ($g_bDarkLive).
+; =====================================================================================
+Global $g_aDarkLayer = 0
+Global $g_hDarkGfx = 0
+Global $g_aDarkScaledLayer = 0
+; La couche sombre porte une image a soustraire. Fige pour toutes les frames d'un meme pas
+; de simulation, comme l'image de la couche additive.
+Global $g_bDarkLive = False
 
 ; =====================================================================================
 ;  LISTE DE SPRITES (brique "sprites" de BRIQUES-BLOQUANTES.md §9)
@@ -367,6 +403,15 @@ Func Renderer_Startup()
 	$g_iBackScaledH = $CFG_LOGICAL_HEIGHT * $WORLD_RENDER_SCALE
 	$g_aBackScaledLayer = Layer_Create($g_iBackScaledW, $g_iBackScaledH)
 
+	; Couche sombre et son calque agrandi, aux memes dimensions que les deux ci-dessus et
+	; avec le meme antialiasing que le coeur net.
+	$g_aDarkLayer = Layer_Create($CFG_LOGICAL_WIDTH, $CFG_LOGICAL_HEIGHT)
+	$g_hDarkGfx = $g_aDarkLayer[$LYR_GFX]
+	Layer_ApplyGraphicsModes($g_hDarkGfx)
+	_GDIPlus_GraphicsSetSmoothingMode($g_hDarkGfx, 2)
+	$g_aDarkScaledLayer = Layer_Create($g_iBackScaledW, $g_iBackScaledH)
+	$g_bDarkLive = False
+
 	$g_bRendererReady = True
 	Utils_RegisterDisposer("Renderer_Dispose")
 EndFunc   ;==>Renderer_Startup
@@ -380,6 +425,16 @@ Func Renderer_Dispose()
 		Layer_Dispose($g_aBackScaledLayer)
 		$g_aBackScaledLayer = 0
 	EndIf
+	If IsArray($g_aDarkScaledLayer) Then
+		Layer_Dispose($g_aDarkScaledLayer)
+		$g_aDarkScaledLayer = 0
+	EndIf
+	If IsArray($g_aDarkLayer) Then
+		Layer_Dispose($g_aDarkLayer)
+		$g_aDarkLayer = 0
+	EndIf
+	$g_hDarkGfx = 0
+	$g_bDarkLive = False
 	Layer_Dispose($g_aBackLayer)
 	$g_hBackGfx = 0
 	$g_bRendererReady = False
@@ -408,6 +463,15 @@ Func Renderer_ScaleBackToView()
 			"int", $g_iBackScaledW, "int", $g_iBackScaledH, _
 			"handle", $g_aBackLayer[$LYR_DC], "int", 0, "int", 0, _
 			"int", $CFG_LOGICAL_WIDTH, "int", $CFG_LOGICAL_HEIGHT, "dword", $ROP_SRCCOPY)
+
+	; La couche sombre suit le meme chemin, et seulement quand elle porte une image.
+	If $g_bDarkLive And IsArray($g_aDarkScaledLayer) Then
+		DllCall($g_hGdi32, "bool", "StretchBlt", _
+				"handle", $g_aDarkScaledLayer[$LYR_DC], "int", 0, "int", 0, _
+				"int", $g_iBackScaledW, "int", $g_iBackScaledH, _
+				"handle", $g_aDarkLayer[$LYR_DC], "int", 0, "int", 0, _
+				"int", $CFG_LOGICAL_WIDTH, "int", $CFG_LOGICAL_HEIGHT, "dword", $ROP_SRCCOPY)
+	EndIf
 EndFunc   ;==>Renderer_ScaleBackToView
 
 ; Les bits du calque agrandi, et ses dimensions : c'est ce que l'hote additionne dans
@@ -424,6 +488,13 @@ EndFunc   ;==>Renderer_GetScaledWidth
 Func Renderer_GetScaledHeight()
 	Return $g_iBackScaledH
 EndFunc   ;==>Renderer_GetScaledHeight
+
+; La couche sombre agrandie, que l'hote SOUSTRAIT de son buffer (cf. Gfx_Composite) : memes
+; dimensions et meme pas que le calque ci-dessus. 0 quand elle ne porte rien a soustraire.
+Func Renderer_GetDarkScaledBits()
+	If Not $g_bDarkLive Or Not IsArray($g_aDarkScaledLayer) Then Return 0
+	Return $g_aDarkScaledLayer[$LYR_BITS]
+EndFunc   ;==>Renderer_GetDarkScaledBits
 
 
 ; =====================================================================================
@@ -471,6 +542,7 @@ Func Renderer_ResetDrawList()
 	$g_iPolyPtCount = 0
 	$g_iTextDrawCount = 0
 	$g_iCircleDrawCount = 0
+	$g_bCircleDarkAny = False
 	$g_iSpriteDrawCount = 0
 EndFunc   ;==>Renderer_ResetDrawList
 
@@ -967,6 +1039,18 @@ Func Renderer_DrawSharpParticles()
 	Renderer_DrawTexts($g_hBackGfx)
 EndFunc   ;==>Renderer_DrawSharpParticles
 
+; Couche sombre : les cercles detournes par l'emission, traces en blanc a leur alpha sur
+; fond noir (cf. le pave "COUCHE SOMBRE"). Le drapeau est relu ICI, une fois par pas de
+; simulation : sans cercle sombre la couche n'est ni effacee ni tracee, et l'hote cesse de
+; la soustraire des le pas ou le dernier disparait.
+Func Renderer_DrawDarkParticles()
+	$g_bDarkLive = $g_bCircleDarkAny
+	If Not $g_bDarkLive Then Return
+	Renderer_ClearDC($g_aDarkLayer[$LYR_DC], $CFG_LOGICAL_WIDTH, $CFG_LOGICAL_HEIGHT)
+	Layer_FlushGraphicsGdi()                       ; l'effacement GDI avant le trace GDI+
+	Renderer_DrawCircles($g_hDarkGfx, $g_aiCircleDark, $g_hBrushCore, $g_hPenCore, 0, 0)
+EndFunc   ;==>Renderer_DrawDarkParticles
+
 ; Le backbuffer vient d'etre ecrit par GDI (composition du glow) et va l'etre par
 ; GDI+ : il faut vider la file GDI avant, sinon GDI+ peut peindre sous des pixels
 ; encore en attente.
@@ -1050,4 +1134,5 @@ EndFunc   ;==>Renderer_ComposeFrame
 ; GDI+ met ses traces en file et un BitBlt fait a la place ne les verrait pas.
 Func Renderer_FlushBack()
 	Layer_FlushGraphics($g_hBackGfx)
+	If $g_bDarkLive Then Layer_FlushGraphics($g_hDarkGfx)
 EndFunc   ;==>Renderer_FlushBack

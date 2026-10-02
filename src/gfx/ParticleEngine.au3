@@ -6528,9 +6528,12 @@ Func Engine_Frame($fDeltaMs)
 	; 5 bis. Les objets d'affichage de la brique "tween", PAR-DESSUS tout : ils sont dans
 	;        la couche d'interface cote Flash (Const.DP_INTERF).
 	Tween_DrawOverlays($g_hBackGfx)
+	; 5 ter. La couche SOMBRE, que l'hote soustraira de la scene (US #1051). Un test de
+	;        drapeau quand aucun cercle sombre n'a ete emis.
+	Renderer_DrawDarkParticles()
 	GfxPerf_End($PERF_ADD)
 
-	; 6. La couche s'arrete la : sa composition dans la scene revient a l'hote.
+	; 6. Les couches s'arretent la : leur composition dans la scene revient a l'hote.
 	Return True
 EndFunc   ;==>Engine_Frame
 
