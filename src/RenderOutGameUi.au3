@@ -95,7 +95,7 @@ Global Enum _
         $OUT_UI_MISSION_PSY_HIT_ENABLED, _
         $OUT_UI_MISSION_PSY_HIT_FIELDS
 ; Hover-rect d'une ligne du bloc objectif (ligne de recompense XP + nombre de
-; cours, issue #1079 ; texte d'un objectif de mention, issue #1081), colonnes
+; cours, issue #1079 ; texte de l'objectif, issue #1081), colonnes
 ; partagees par les cartes du choix de mission et l'encadre de mission : rect
 ; survole + ancre de la popup de la ligne.
 Global Enum _
@@ -227,9 +227,9 @@ Global $g_iOutUiHoveredMissionReward = -1
 ; ($OUT_UI_MISSION_BOX_SLOT_*), et survol de celui du hub (issue #1079).
 Global $g_aOutUiMissionBoxRewardRects[$OUT_UI_MISSION_BOX_SLOT_COUNT][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
 Global $g_iOutUiHoveredMissionBoxReward = 0
-; Hover-rects du texte de l'objectif quand c'est une mention (issue #1081) : un
-; par offre du choix de mission, un par ecran pour l'encadre de mission (largeur
-; nulle si l'objectif n'est pas une mention), et survols correspondants.
+; Hover-rects du texte de l'objectif quand il a une popup d'explication (mention
+; ou aucun redoublant, issue #1081) : un par offre du choix de mission, un par
+; ecran pour l'encadre de mission (largeur nulle sinon), et survols correspondants.
 Global $g_aOutUiMissionObjectiveHoverRects[0][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
 Global $g_iOutUiHoveredMissionObjective = -1
 Global $g_aOutUiMissionBoxObjectiveRects[$OUT_UI_MISSION_BOX_SLOT_COUNT][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
@@ -413,7 +413,7 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
         RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_HUB)
     EndIf
     If $g_iOutUiHoveredMissionBoxObjective Then
-        RenderOutGameUi_DrawMissionBoxMentionPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_HUB)
+        RenderOutGameUi_DrawMissionBoxObjectivePopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_HUB)
     EndIf
     $g_sOutUiDrawKey = $sDrawKey
     Return True
@@ -1082,7 +1082,7 @@ EndFunc
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
 ; l'objectif. L'ecran recapitulatif la masque (il affiche l'XP a part).
 ; $iHoverSlot ($OUT_UI_MISSION_BOX_SLOT_*) : enregistre les rects de survol du
-; texte de l'objectif (popup de mention, issue #1081) et de la ligne de recompense
+; texte de l'objectif (popup d'objectif, issue #1081) et de la ligne de recompense
 ; (popup de recompense, issue #1079) ; -1 = pas de survol.
 Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True, $iHoverSlot = -1)
     RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
@@ -1090,7 +1090,7 @@ Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward
     RenderOutGameUi_DrawText($hGraphics, $sObjective, $iX + 8, $iY + 9, 10, $COLOR_BRAND_TEAL, False, $iW - 16, 16)
     If $iHoverSlot >= 0 Then
         RenderOutGameUi_SetObjectiveHoverRect($hGraphics, $g_aOutUiMissionBoxObjectiveRects, $iHoverSlot, _
-                Mission_IsCurrentObjectiveMention(), $sObjective, $iX + 8, $iY + 9, $iW - 16, 16)
+                (Mission_GetObjectivePopupText() <> ""), $sObjective, $iX + 8, $iY + 9, $iW - 16, 16)
     EndIf
     If Not $bShowReward Then
         Return
@@ -1115,7 +1115,7 @@ Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward
 EndFunc
 
 ; Ligne du bloc objectif (recompense « XP + icone + (reste N cours) », issue
-; #1079 ; texte d'un objectif de mention, issue #1081) : rect de survol de la
+; #1079 ; texte de l'objectif, issue #1081) : rect de survol de la
 ; ligne et ancre de sa popup, centree horizontalement sur le bloc objectif
 ; ($iBlockX/$iBlockW), pointe 2 px au-dessus de la ligne.
 Func RenderOutGameUi_SetLineHoverRect(ByRef $aRects, $iRow, $iLineX, $iLineY, $iLineW, $iLineH, $iBlockX, $iBlockW)
@@ -1130,13 +1130,14 @@ Func RenderOutGameUi_SetLineHoverRect(ByRef $aRects, $iRow, $iLineX, $iLineY, $i
     $aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y] = $iLineY - 2
 EndFunc
 
-; Texte de l'objectif (issue #1081) : survolable seulement si c'est une mention,
-; sur la largeur mesuree du texte ($iMaxW au plus) ; sinon largeur nulle, pour
+; Texte de l'objectif (issue #1081) : survolable seulement s'il a une popup
+; d'explication ($bHasPopup), sur la largeur mesuree du texte ($iMaxW au plus) ;
+; sinon largeur nulle, pour
 ; qu'un rect d'un objectif precedent ne reste pas actif. Popup centree sur le
 ; texte (maquette docs/exemple/hover_mention.png), pas sur le bloc.
-Func RenderOutGameUi_SetObjectiveHoverRect($hGraphics, ByRef $aRects, $iRow, $bMention, $sObjective, $iLineX, $iLineY, $iMaxW, $iLineH)
+Func RenderOutGameUi_SetObjectiveHoverRect($hGraphics, ByRef $aRects, $iRow, $bHasPopup, $sObjective, $iLineX, $iLineY, $iMaxW, $iLineH)
     Local $iObjectiveW = 0
-    If $bMention Then
+    If $bHasPopup Then
         $iObjectiveW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sObjective, 10, False)
         If $iObjectiveW > $iMaxW Then $iObjectiveW = $iMaxW
     EndIf
@@ -1169,18 +1170,14 @@ Func RenderOutGameUi_DrawRewardPopup($hGraphics, ByRef $aRects, $iRow, $iXp, $iC
     RenderOutGameUi_DrawLinePopup($hGraphics, $aRects, $iRow, L10n_Get("OutUi_MissionRewardPopup", $mParams), 220, True, $sLayerName)
 EndFunc
 
-; Popup d'un objectif de mention (issue #1081) : effectif requis, libelle de la
-; mention et note visee, sur deux lignes calees a gauche. Les lignes sont courtes
-; et coupees a la main : pas d'enroulement, qui les redecouperait.
-Func RenderOutGameUi_DrawMentionPopup($hGraphics, ByRef $aRects, $iRow, $iMinGrade, $iRequired, $sLayerName)
-    Local $mParams[]
-    $mParams["n"] = Int($iRequired)
-    $mParams["mention"] = Mission_GetMentionName($iMinGrade)
-    $mParams["note_min"] = Int($iMinGrade)
-
-    RenderOutGameUi_DrawLinePopup($hGraphics, $aRects, $iRow, _
-            L10n_Get("OutUi_MissionMentionPopupL1", $mParams) & @LF & L10n_Get("OutUi_MissionMentionPopupL2", $mParams), _
-            0, False, $sLayerName)
+; Popup d'explication d'un objectif (issue #1081, cf.
+; Mission_FormatObjectivePopupText), lignes calees a gauche. Les lignes sont
+; courtes et coupees a la main : pas d'enroulement, qui les redecouperait.
+Func RenderOutGameUi_DrawObjectivePopup($hGraphics, ByRef $aRects, $iRow, $sText, $sLayerName)
+    If $sText = "" Then
+        Return
+    EndIf
+    RenderOutGameUi_DrawLinePopup($hGraphics, $aRects, $iRow, $sText, 0, False, $sLayerName)
 EndFunc
 
 ; Popup ancree sur une ligne du bloc objectif ($aRects[$iRow], cf.
@@ -1211,15 +1208,15 @@ Func RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $iSlot)
 EndFunc
 
 ; Survol du texte de l'objectif de l'encadre de mission de l'ecran $iSlot (rect
-; de largeur nulle, donc jamais survole, si l'objectif n'est pas une mention).
+; de largeur nulle, donc jamais survole, si l'objectif n'a pas de popup).
 Func RenderOutGameUi_IsMissionBoxObjectiveHovered($iSlot, $iMouseX, $iMouseY)
     Return (RenderOutGameUi_IsLineHoverRectHit($g_aOutUiMissionBoxObjectiveRects, $iSlot, $iMouseX, $iMouseY) ? 1 : 0)
 EndFunc
 
-; Popup de mention de la mission en cours, ancree sur l'encadre de l'ecran $iSlot.
-Func RenderOutGameUi_DrawMissionBoxMentionPopup($hGraphics, $iSlot)
-    RenderOutGameUi_DrawMentionPopup($hGraphics, $g_aOutUiMissionBoxObjectiveRects, $iSlot, _
-            Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]), Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]), "mission_box_mention")
+; Popup d'objectif de la mission en cours, ancree sur l'encadre de l'ecran $iSlot.
+Func RenderOutGameUi_DrawMissionBoxObjectivePopup($hGraphics, $iSlot)
+    RenderOutGameUi_DrawObjectivePopup($hGraphics, $g_aOutUiMissionBoxObjectiveRects, $iSlot, _
+            Mission_GetObjectivePopupText(), "mission_box_objective")
 EndFunc
 
 ; Affichage generique d'une note d'eleve : « XX /20 », rouge si < 10, verte sinon.
