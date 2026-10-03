@@ -49,8 +49,10 @@ Func PerfAutopilot_KeepTravelling($iDistance, $iLegMs)
 EndFunc
 
 ; A appeler une fois par frame en tete de Game_Update. Ne fait rien tant que
-; le fichier flag n'existait pas au premier frame.
+; le fichier flag n'existait pas au premier frame, ni jamais en release (#1090) :
+; un flag pose dans le dossier du jeu piloterait la partie d'un joueur.
 Func PerfAutopilot_Update()
+    If $GAME_IS_RELEASE Then Return
     If Not $g_bPerfApChecked Then
         $g_bPerfApChecked = True
         $g_bPerfApActive = FileExists(Game_ProjectPath("perf_autopilot.flag"))

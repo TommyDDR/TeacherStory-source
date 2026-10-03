@@ -9,6 +9,8 @@
 #include <WinAPI.au3>
 #include <WinAPIGdi.au3>
 
+; Version et mode release (#1090) : en premier, tout le reste peut le lire.
+#include "Version.au3"
 #include "SceneTypes.au3"
 #include "PerfProfiler.au3"
 ; Mecanique de la file d'effets multi-eleves (#972). Inclus ICI, avant l'en-tete
@@ -2204,7 +2206,7 @@ Global $g_bEngineWindowActive = False
 Global $g_iStaticSceneBitmapWidth = 0
 Global $g_iStaticSceneBitmapHeight = 0
 ; Etat clavier batche (issue #565) : 1 DllCall GetKeyboardState par frame au
-; lieu de ~27 GetAsyncKeyState (~11 µs piece) dans Input_HandleKeyboard.
+; lieu de ~27 GetAsyncKeyState (~11 µs piece) dans Input_HandleDevKeyboard.
 ; Struct byte[256] creee au premier frame (Input_RefreshKeyboardState).
 Global $g_tInputKeyboardState = 0
 ; Cache des glows pre-fondus (issue #565) : l'alpha du pulse variait chaque
@@ -5188,23 +5190,29 @@ Func Input_Handle()
         Return
     EndIf
     Input_RefreshKeyboardState()
-    If CutsceneEditor_HandleKeyboard() Then
-        CutsceneEditor_HandleMouse()
-        Return
+    ; Release (#1090) : aucun outil de developpement au clavier -- editeurs,
+    ; selecteur d'attaque et raccourcis de debug. Ce qui ne s'ouvre que par F1
+    ; (main debug, slot du selecteur, clics debug du panneau eleve, mode debug
+    ; de Chez soi) devient du meme coup inaccessible.
+    If Not $GAME_IS_RELEASE Then
+        If CutsceneEditor_HandleKeyboard() Then
+            CutsceneEditor_HandleMouse()
+            Return
+        EndIf
+        If NodeEditor_HandleKeyboard() Then
+            NodeEditor_HandleMouse()
+            Return
+        EndIf
+        ; Selecteur d'attaque du mode debug (US #1016) : modal cote clavier. Tant
+        ; qu'il est ouvert, les lettres vont a son filtre et AUCUN raccourci de
+        ; scene ne repond. La souris reste traitee : son clic est garde plus bas
+        ; dans la chaine modale d'Input_HandleMouse.
+        If DebugAttackPicker_HandleKeyboard() Then
+            Input_HandleMouse()
+            Return
+        EndIf
+        Input_HandleDevKeyboard()
     EndIf
-    If NodeEditor_HandleKeyboard() Then
-        NodeEditor_HandleMouse()
-        Return
-    EndIf
-    ; Selecteur d'attaque du mode debug (US #1016) : modal cote clavier. Tant
-    ; qu'il est ouvert, les lettres vont a son filtre et AUCUN raccourci de
-    ; scene ne repond. La souris reste traitee : son clic est garde plus bas
-    ; dans la chaine modale d'Input_HandleMouse.
-    If DebugAttackPicker_HandleKeyboard() Then
-        Input_HandleMouse()
-        Return
-    EndIf
-    Input_HandleKeyboard()
     Input_HandleMouse()
 EndFunc
 
@@ -5239,7 +5247,9 @@ EndFunc
 
 ; Saisie clavier (issue #495) : touches debug/dev, changement de scene, camera
 ; manuelle et deplacement temporaire. Extraite de Input_Handle sans reordonner.
-Func Input_HandleKeyboard()
+; Jamais appelee en release (#1090) : n'y mettre aucune touche destinee aux
+; joueurs.
+Func Input_HandleDevKeyboard()
     Static $bNumpadPlusDown = False
     Static $bNumpadMinusDown = False
     Static $bNumpadZeroDown = False
@@ -6392,14 +6402,24 @@ Func Render_Frame()
     Show_Fps()
 EndFunc
 
+; Titre de la fenetre, avec la version (#1090). En release : fixe, sans FPS ni
+; resume du profiler, pose une seule fois.
 Func Show_Fps()
     Local Static $lastFps = Null
     Local Static $sLastPerfSummary = ""
+    Local Static $bReleaseTitleSet = False
+    If $GAME_IS_RELEASE Then
+        If Not $bReleaseTitleSet Then
+            $bReleaseTitleSet = True
+            WinSetTitle($g_tEngine[$ENGINE_GUI], "", $GAME_TITLE & " " & $GAME_VERSION)
+        EndIf
+        Return
+    EndIf
     Local $sPerfSummary = Perf_GetSummary()
     If $g_tEngine[$ENGINE_LAST_FPS] <> $lastFps Or $sPerfSummary <> $sLastPerfSummary Then
         $lastFps = $g_tEngine[$ENGINE_LAST_FPS]
         $sLastPerfSummary = $sPerfSummary
-        Local $sTitle = $GAME_TITLE & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps"
+        Local $sTitle = $GAME_TITLE & " " & $GAME_VERSION & " " & $g_tEngine[$ENGINE_LAST_FPS] & "fps"
         If $sPerfSummary <> "" Then
             $sTitle &= " | " & $sPerfSummary
         EndIf
