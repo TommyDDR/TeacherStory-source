@@ -378,6 +378,15 @@ Objective_MaxRepeaters=::n:: redoublant::s:: maximum
 Objective_MentionAB=Mentions 'Assez Bien' x ::n::
 Objective_MentionB=Mentions 'Bien' x ::n::
 Objective_MentionTB=Mentions 'Très Bien' x ::n::
+# Libellés de mention, repris dans la popup d'un objectif de mention (US #1081).
+Mention_AB=Assez Bien
+Mention_B=Bien
+Mention_TB=Très Bien
+# Popup au survol d'un objectif de mention ou « aucun redoublant » (US #1081) :
+# 1re ligne selon l'objectif, puis la note visée ; @LF assemblé en code.
+Objective_MentionPopup=[0xFFFFFF]::n:: élèves doivent avoir la mention ::mention::
+Objective_NoRepeaterPopup=[0xFFFFFF]Aucun élève ne doit redoubler
+Objective_PopupMinNote=[0xFFFFFF]minimum ( [0x376A45]::note_min::/20[0xFFFFFF] )
 
 # --- Valeurs (ancetres) : en-tete et ligne "Representee par" ---
 Valeur_HeaderPresent=Voici la valeur du présent :

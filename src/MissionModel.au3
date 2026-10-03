@@ -643,11 +643,80 @@ EndFunc
 Func Mission_GetObjectiveText()
     Local $iMinGrade = Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE])
     Local $iRequired = Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT])
+    Return Mission_FormatObjectiveText($iMinGrade, $iRequired, Mission_GetObjectiveStudentCount())
+EndFunc
+
+; Effectif de la classe de la mission en cours, tel que le lit l'objectif.
+Func Mission_GetObjectiveStudentCount()
     Local $iStudentCount = Int($g_tMission[$MISSION_STUDENT_COUNT])
     If $iStudentCount <= 0 Then
         $iStudentCount = UBound($g_aMissionStudents)
     EndIf
-    Return Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
+    Return $iStudentCount
+EndFunc
+
+; Popup d'explication de l'objectif de la mission en cours (issue #1081), "" si
+; cet objectif n'en a pas.
+Func Mission_GetObjectivePopupText()
+    Return Mission_FormatObjectivePopupText($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE], _
+            $g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT], Mission_GetObjectiveStudentCount())
+EndFunc
+
+; Popup d'explication d'un objectif (issue #1081) : mention (effectif requis et
+; libelle) ou aucun redoublant, puis la note visee, sur deux lignes. "" pour les
+; autres objectifs (note minimale, redoublants maximum).
+Func Mission_FormatObjectivePopupText($iMinGrade, $iRequired, $iStudentCount)
+    Local $mP[]
+    $mP["note_min"] = Int($iMinGrade)
+    Local $sFirstLine = ""
+    If Mission_IsMentionObjective($iMinGrade, $iRequired, $iStudentCount) Then
+        $mP["n"] = Int($iRequired)
+        $mP["mention"] = Mission_GetMentionName($iMinGrade)
+        $sFirstLine = L10n_Get("Objective_MentionPopup", $mP)
+    ElseIf Mission_IsNoRepeaterObjective($iMinGrade, $iRequired, $iStudentCount) Then
+        $sFirstLine = L10n_Get("Objective_NoRepeaterPopup")
+    Else
+        Return ""
+    EndIf
+    Return $sFirstLine & @LF & L10n_Get("Objective_PopupMinNote", $mP)
+EndFunc
+
+; Objectif « aucun redoublant » (issue #1081) : toute la classe a 10 minimum.
+; Meme regle que Mission_FormatObjectiveText (cle Objective_NoRepeater).
+Func Mission_IsNoRepeaterObjective($iMinGrade, $iRequired, $iStudentCount)
+    $iRequired = Int($iRequired)
+    If $iRequired <> -1 And $iRequired < Int($iStudentCount) Then
+        Return False
+    EndIf
+    Return (Int($iMinGrade) = 10)
+EndFunc
+
+; Objectif « mention » (issue #1081) : note visee 12 / 14 / 16 pour une partie
+; seulement de la classe. Meme regle que Mission_FormatObjectiveText (cles
+; Objective_MentionAB / _MentionB / _MentionTB).
+Func Mission_IsMentionObjective($iMinGrade, $iRequired, $iStudentCount)
+    $iRequired = Int($iRequired)
+    If $iRequired = -1 Or $iRequired >= Int($iStudentCount) Then
+        Return False
+    EndIf
+    Switch Int($iMinGrade)
+        Case 12, 14, 16
+            Return True
+    EndSwitch
+    Return False
+EndFunc
+
+; Libelle de la mention associee a une note visee, "" si aucune (issue #1081).
+Func Mission_GetMentionName($iMinGrade)
+    Switch Int($iMinGrade)
+        Case 12
+            Return L10n_Get("Mention_AB")
+        Case 14
+            Return L10n_Get("Mention_B")
+        Case 16
+            Return L10n_Get("Mention_TB")
+    EndSwitch
+    Return ""
 EndFunc
 
 Func Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
