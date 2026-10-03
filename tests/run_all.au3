@@ -39,6 +39,7 @@
 #include "test_mission_courses.au3"
 #include "test_seed_db.au3"
 #include "test_save_databases.au3"
+#include "test_save_migrations.au3"
 #include "test_items_packs.au3"
 #include "test_progression_state.au3"
 #include "test_valeurs_hats.au3"
@@ -80,6 +81,7 @@ Test_MissionCourses()
 ; Suites adossees a la base seedee.
 Test_SeedDb()
 Test_SaveDatabases()
+Test_SaveMigrations()
 Test_ItemsPacks()
 Test_ProgressionState()
 Test_ValeursHats()

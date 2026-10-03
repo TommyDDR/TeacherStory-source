@@ -108,14 +108,14 @@ Func Test_SaveDatabases()
     DirCreate($sDir)
     Local $sSave = $sDir & "\savegame.db"
 
-    _ok(Save_OpenDatabases($sSave), "sauvegarde attachee depuis un dossier avec accents et apostrophe")
+    _eq(Save_OpenDatabases($sSave), $SAVE_OPEN_OK, "sauvegarde attachee depuis un dossier avec accents et apostrophe")
     _ok(FileExists($sSave), "savegame.db cree a l'attache")
     Local $iSkills = _Test_Count("skills")
     _ok($iSkills > 0, "reference semee a l'ouverture")
     _SQLite_Exec($g_hSaveDb, "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('test_1088', 'ok');")
     _SQLite_Close($g_hSaveDb)
 
-    _ok(Save_OpenDatabases($sSave), "sauvegarde rouverte")
+    _eq(Save_OpenDatabases($sSave), $SAVE_OPEN_OK, "sauvegarde rouverte")
     _eq(_Test_ScalarText("SELECT value FROM app_settings WHERE key = 'test_1088'"), "ok", "la progression survit a la reouverture")
     _eq(_Test_Count("skills"), $iSkills, "reference resemee sans doublon")
     _eq(_Test_SaveDbTables("save"), $TEST_SAVEDB_PLAYER_TABLES, "rien d'autre que la progression dans le fichier")
