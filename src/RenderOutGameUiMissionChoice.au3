@@ -537,6 +537,12 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
                 ; (cours suivants) la roulette de Scene_BuildClassroom etait deja
                 ; muette (SkillRoulette_Start sort si on n'est pas en classe).
                 Skills_BeginArrivalRollDefer()
+                ; Tout premier choix de mission d'une sauvegarde : la scene est deja
+                ; l'ecole (salle 0 par defaut) et Scene_SetActiveScene, qui place le
+                ; cours dans la salle de sa matiere (issue #628), ne sera pas appele.
+                ; On y bascule donc ici, AVANT de generer tables et eleves : leurs
+                ; places se calculent sur la grille de la salle active (issue #1103).
+                If Scene_IsSchool() Then Scene_SetActiveClassroom(Mission_GetCourseClassroomIndex())
                 ; Rebuild the playable classroom immediately from the accepted offer.
                 Scene_BuildClassroom()
                 Save_SaveClassroomState()
