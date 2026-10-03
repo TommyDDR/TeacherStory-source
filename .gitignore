@@ -20,6 +20,11 @@ Desktop.ini
 *.a3x
 *.exe
 *.obj
+*_stripped.au3
+
+# Build de release (tools/build_release.ps1)
+build/
+dist/
 
 # Test / local exports
 *.zip
