@@ -222,7 +222,7 @@ Func Launcher_ExtractPackage($sZip, $sStagingDir)
     If Not DirCreate($sStagingDir) Then Return False
     Local $iExit = RunWait('"' & @SystemDir & '\tar.exe" -xf "' & $sZip & '" -C "' & $sStagingDir & '"', "", @SW_HIDE)
     If @error Or $iExit <> 0 Then Return False
-    Return FileExists(Launcher_GetStagedRoot($sStagingDir) & "\" & $LAUNCHER_GAME_DIR & "\" & $LAUNCHER_GAME_EXE)
+    Return (FileExists(Launcher_GetStagedRoot($sStagingDir) & "\" & $LAUNCHER_GAME_DIR & "\" & $LAUNCHER_GAME_EXE) = 1)
 EndFunc
 
 Func Launcher_GetStagedRoot($sStagingDir)

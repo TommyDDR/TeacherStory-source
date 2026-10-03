@@ -140,6 +140,22 @@ function Invoke-Tool([string]$FilePath, [string[]]$Arguments, [string]$LogPath, 
     }
 }
 
+# Supprime un dossier en retentant quelques fois : juste apres un build, l'IDE
+# ou l'antivirus peut encore tenir un fichier du dossier de travail ouvert.
+function Remove-DirWithRetry([string]$Path) {
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            Remove-Item -LiteralPath $Path -Recurse -Force
+            return
+        } catch {
+            if ($attempt -eq 5) {
+                Fail "impossible de vider $Path : $($_.Exception.Message)"
+            }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+}
+
 # Remplace $Old par $New dans $Text, en exigeant exactement une occurrence.
 function Edit-Once([string]$Text, [string]$Old, [string]$New) {
     $count = ([regex]::Matches($Text, [regex]::Escape($Old))).Count
@@ -241,7 +257,7 @@ if (-not (Test-Path $Tar)) {
 }
 
 if (Test-Path $WorkDir) {
-    Remove-Item -LiteralPath $WorkDir -Recurse -Force
+    Remove-DirWithRetry $WorkDir
 }
 New-Item -ItemType Directory -Path $WorkDir | Out-Null
 # #pragma compile(Icon, icon.ico) de main.au3 est relative au script compile.
