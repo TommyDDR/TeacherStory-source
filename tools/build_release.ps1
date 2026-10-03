@@ -11,10 +11,11 @@
       build\stripped\TeacherStory-<version>-stripped.au3
       build\stripped\TeacherStory-<version>-launcher-stripped.au3
                                                scripts exacts compiles dans les
-                                               exe : les numeros de ligne des
-                                               erreurs fatales renvoient a CES
-                                               fichiers. A conserver pour chaque
-                                               version publiee.
+                                               exe : tools\crash_line.ps1 y
+                                               retrouve la ligne d'une erreur
+                                               fatale (son numero n'est pas
+                                               celui du fichier). A conserver
+                                               pour chaque version publiee.
 
     Paquet :
       TeacherStory\

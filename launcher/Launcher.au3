@@ -7,6 +7,7 @@
 #include <StaticConstants.au3>
 #include "LauncherCore.au3"
 #include "..\src\engine\GamePaths.au3"
+#include "..\src\BugReport.au3"
 
 ; Launcher de Teacher Story (issue #1093), compile en TeacherStory.exe a la
 ; racine de l'installation par tools\build_release.ps1.
@@ -17,7 +18,10 @@
 ;      Plus tard), puis telecharge, verifie, installe et, si besoin, se remplace
 ;      lui-meme avant de se relancer ;
 ;   4. lance game\TeacherStoryGame.exe /ErrorStdOut et attend sa fin, en vidant
-;      sa sortie (base de la capture des crashs, issue #1095).
+;      sa sortie ;
+;   5. si le jeu a plante (erreur fatale AutoIt sur sa sortie, code de sortie
+;      non nul), propose de creer un rapport (issue #1095) : zip dans reports\
+;      des donnees du joueur, puis ouverture du dossier.
 ;
 ; Tout echec de mise a jour laisse la version installee intacte et la demarre.
 ; Journal : launcher.log, a cote de game.log.
@@ -35,14 +39,13 @@ Opt("MustDeclareVars", 1)
 Global Const $LAUNCHER_TITLE = "Teacher Story"
 Global Const $LAUNCHER_MANIFEST_TIMEOUT_MS = 3000
 Global Const $LAUNCHER_OUTPUT_TAIL = 65536
+Global Const $LAUNCHER_LOG_FILE_NAME = "launcher.log"
 
 Global $g_hLauncherGui = 0
 Global $g_idLauncherStatus = 0
 Global $g_idLauncherProgress = 0
 Global $g_idLauncherCancel = 0
 Global $g_iLauncherExpectedSize = 0
-; Fin de la sortie du jeu (erreur fatale AutoIt comprise), exploitee par #1095.
-Global $g_sLauncherGameOutput = ""
 
 Launcher_Main()
 Exit
@@ -51,13 +54,13 @@ Func Launcher_Main()
     Local $sInstallDir = @ScriptDir
     Local $sUserDir = Game_ResolveUserDataDir(True, $sInstallDir, @LocalAppDataDir)
     DirCreate($sUserDir)
-    Log_Open($sUserDir & "\logs", "launcher.log")
+    Log_Open($sUserDir & "\" & $GAME_LOGS_DIR_NAME, $LAUNCHER_LOG_FILE_NAME)
     Local $sInstalled = Launcher_GetInstalledGameVersion($sInstallDir)
     Log_Info("Launcher " & Launcher_GetOwnVersion() & ", jeu installe : " & ($sInstalled = "" ? "absent" : $sInstalled))
     Launcher_CleanupLeftovers($sInstallDir, @ScriptFullPath)
 
     Launcher_CheckForUpdate($sInstallDir, $sUserDir)
-    Launcher_StartGame($sInstallDir)
+    Launcher_StartGame($sInstallDir, $sUserDir)
     Log_Close()
 EndFunc
 
@@ -254,7 +257,7 @@ EndFunc
 
 ; --- Lancement du jeu --------------------------------------------------------------
 
-Func Launcher_StartGame($sInstallDir)
+Func Launcher_StartGame($sInstallDir, $sUserDir)
     Local $sGameDir = $sInstallDir & "\" & $LAUNCHER_GAME_DIR
     Local $sExe = $sGameDir & "\" & $LAUNCHER_GAME_EXE
     If Not FileExists($sExe) Then
@@ -264,26 +267,90 @@ Func Launcher_StartGame($sInstallDir)
     EndIf
 
     Log_Info("Lancement du jeu")
-    ; /ErrorStdOut : une erreur fatale AutoIt part sur la sortie standard au lieu
-    ; d'une MsgBox. La sortie est videe en continu (un tampon plein bloquerait le
-    ; jeu) et sa fin conservee pour la capture des crashs (#1095).
-    Local $iPid = Run('"' & $sExe & '" /ErrorStdOut', $sGameDir, @SW_SHOW, $STDERR_MERGED)
-    If @error Or $iPid = 0 Then
+    ; /ErrorStdOut, PREMIER argument de l'exe (place apres un autre, il serait
+    ; ignore) : une erreur fatale AutoIt part sur la sortie standard au lieu
+    ; d'une MsgBox.
+    Local $sOutput = ""
+    Local $iExitCode = Launcher_RunAndCapture('"' & $sExe & '" /ErrorStdOut', $sGameDir, @SW_SHOW, $LAUNCHER_OUTPUT_TAIL, $sOutput)
+    If @error Then
         Log_Error("Lancement du jeu impossible")
         MsgBox(16, $LAUNCHER_TITLE, "Impossible de lancer le jeu.")
         Return
     EndIf
+    If Not Launcher_IsCrash($iExitCode, $sOutput) Then
+        Log_Info("Fin du jeu")
+        Return
+    EndIf
 
-    Local $sOutput = ""
-    While ProcessExists($iPid)
-        $sOutput = Launcher_KeepTail($sOutput & StdoutRead($iPid), $LAUNCHER_OUTPUT_TAIL)
-        Sleep(100)
-    WEnd
+    Local $sMessage = BugReport_SanitizePaths(Launcher_GetCrashMessage($sOutput), @UserProfileDir)
+    Log_Error("Le jeu a plante (" & Launcher_DescribeExitCode($iExitCode) & ")" & ($sMessage = "" ? "" : " : " & $sMessage))
+    Launcher_ShowCrashWindow($sInstallDir, $sUserDir, $iExitCode, $sMessage)
+EndFunc
+
+; --- Crash du jeu (issue #1095) --------------------------------------------------------
+
+; Fenetre « Le jeu a planté » : message capte, sauvegarde a joindre ou non,
+; [Créer un rapport] / [Fermer].
+Func Launcher_ShowCrashWindow($sInstallDir, $sUserDir, $iExitCode, $sMessage)
+    Local $sShown = $sMessage
+    If $sShown = "" Then $sShown = "Le jeu s'est arrêté brutalement (" & Launcher_DescribeExitCode($iExitCode) & ")."
+
+    Local $hGui = GUICreate($LAUNCHER_TITLE, 480, 330)
+    GUICtrlCreateLabel("Le jeu a planté." & @CRLF & "Un rapport aide à corriger le problème : il contient le message " & _
+            "ci-dessous et le journal du jeu.", 16, 14, 448, 46)
+    GUICtrlCreateEdit(StringRegExpReplace($sShown, "\r?\n", @CRLF), 16, 66, 448, 150, _
+            BitOR($ES_READONLY, $ES_MULTILINE, $WS_VSCROLL, $ES_AUTOVSCROLL))
+    Local $idSave = GUICtrlCreateCheckbox("Joindre ma sauvegarde (aide à reproduire le problème)", 16, 228, 448, 20)
+    Local $idReport = GUICtrlCreateButton("Créer un rapport", 208, 282, 136, 30, $BS_DEFPUSHBUTTON)
+    Local $idClose = GUICtrlCreateButton("Fermer", 352, 282, 112, 30)
+    GUISetState(@SW_SHOW, $hGui)
+    GUICtrlSetState($idReport, $GUI_FOCUS)
+
+    Local $bReport = False
+    Local $bIncludeSave = False
     While 1
-        Local $sChunk = StdoutRead($iPid)
-        If @error Then ExitLoop
-        $sOutput = Launcher_KeepTail($sOutput & $sChunk, $LAUNCHER_OUTPUT_TAIL)
+        Switch GUIGetMsg()
+            Case $idReport
+                $bReport = True
+                $bIncludeSave = (BitAND(GUICtrlRead($idSave), $GUI_CHECKED) = $GUI_CHECKED)
+                ExitLoop
+            Case $idClose, $GUI_EVENT_CLOSE
+                ExitLoop
+        EndSwitch
     WEnd
-    $g_sLauncherGameOutput = $sOutput
-    Log_Info("Fin du jeu")
+    GUIDelete($hGui)
+    If $bReport Then Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $bIncludeSave)
+EndFunc
+
+; Rapport de crash : report.json, journaux du jeu et du launcher, sauvegarde si
+; le joueur l'accepte (fichier WAL compris : apres un crash, il peut contenir les
+; dernieres ecritures). Puis consigne d'envoi et ouverture du dossier.
+Func Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $bIncludeSave)
+    Local $aInfo = BugReport_NewInfo($BUGREPORT_TYPE_CRASH, Launcher_GetInstalledGameVersion($sInstallDir), Launcher_GetOwnVersion())
+    If $iExitCode <> $LAUNCHER_EXIT_CODE_UNKNOWN Then $aInfo[$BUGREPORT_EXIT_CODE] = $iExitCode
+    $aInfo[$BUGREPORT_MESSAGE] = $sMessage
+
+    Local $sLogDir = $sUserDir & "\" & $GAME_LOGS_DIR_NAME
+    Local $sSave = $sUserDir & "\" & $GAME_SAVE_FILE_NAME
+    $aInfo[$BUGREPORT_SAVE_INCLUDED] = ($bIncludeSave And FileExists($sSave) = 1)
+    Local $aFiles[($aInfo[$BUGREPORT_SAVE_INCLUDED] ? 5 : 3)]
+    $aFiles[0] = $sLogDir & "\" & $LOG_FILE_NAME
+    $aFiles[1] = $sLogDir & "\" & Log_GetArchiveName($LOG_FILE_NAME)
+    $aFiles[2] = $sLogDir & "\" & $LAUNCHER_LOG_FILE_NAME
+    If $aInfo[$BUGREPORT_SAVE_INCLUDED] Then
+        $aFiles[3] = $sSave
+        $aFiles[4] = $sSave & "-wal"
+    EndIf
+
+    Local $sZip = BugReport_Create($sUserDir & "\" & $GAME_REPORTS_DIR_NAME, $aInfo, $aFiles)
+    If $sZip = "" Then
+        Log_Error("Rapport de crash non cree")
+        MsgBox(16, $LAUNCHER_TITLE, "Le rapport n'a pas pu être créé.")
+        Return
+    EndIf
+    Log_Info("Rapport de crash cree : " & Log_FileName($sZip) & " (" & StringReplace($aInfo[$BUGREPORT_FILES], "|", ", ") & ")")
+    MsgBox(64, $LAUNCHER_TITLE, "Rapport créé : " & Log_FileName($sZip) & @CRLF & @CRLF & _
+            "Le dossier des rapports va s'ouvrir : envoyez ce fichier à l'auteur du jeu, avec quelques mots " & _
+            "sur ce que vous faisiez au moment du plantage.")
+    Run('explorer.exe /select,"' & $sZip & '"')
 EndFunc

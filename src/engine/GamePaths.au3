@@ -15,6 +15,10 @@
 ; que les deux dispositions soient testables depuis un script non compile.
 
 Global Const $GAME_USER_DATA_DIR_NAME = "TeacherStory"
+; Contenu du dossier des donnees du joueur, partage par le jeu et le launcher.
+Global Const $GAME_SAVE_FILE_NAME = "savegame.db"
+Global Const $GAME_LOGS_DIR_NAME = "logs"
+Global Const $GAME_REPORTS_DIR_NAME = "reports"
 
 ; Dossier du jeu : celui de l'exe en compile, le parent de src\ en dev.
 Func Game_ResolveBaseDir($bCompiled, $sScriptDir)

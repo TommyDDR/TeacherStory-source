@@ -17,6 +17,9 @@
 ;      un fichier du jeu ouvert fait echouer le remplacement sans rien abimer.
 ;   6. LE LAUNCHER LUI-MEME : detection d'une version differente, remplacement
 ;      de l'exe avec conservation de l'ancien en .old, nettoyage des restes.
+;   7. LA CAPTURE DES CRASHS (#1095) : erreur fatale extraite de la sortie (sans
+;      le chemin), crash decide par l'erreur ou le code de sortie, code de
+;      sortie et sortie de vrais processus, dont un script AutoIt qui plante.
 
 Global $g_sTestLauncherDir = ""
 
@@ -145,6 +148,53 @@ Func Test_Launcher()
 
     _eq(Log_GetArchiveName("launcher.log"), "launcher.1.log", "archive du journal du launcher")
     _eq(Log_GetArchiveName("game.log"), "game.1.log", "archive du journal du jeu")
+
+    ; --- 7. Capture des crashs (#1095) ---------------------------------------------------------
+    ; Sortie reelle d'un exe compile lance avec /ErrorStdOut (mesuree avec
+    ; Aut2Exe x64) : une seule ligne, chemin complet compris.
+    Local $sCompiledError = '"C:\Users\Bob\Jeux\TeacherStory\game\TeacherStoryGame.exe" (41234) : ==> ' & _
+            'Array variable has incorrect number of subscripts or subscript dimension range exceeded.:'
+    Local $sGameOutput = "[Save] bruit" & @CRLF & $sCompiledError & @CRLF
+    _eq(Launcher_ExtractFatalError($sGameOutput), '"TeacherStoryGame.exe" (41234) : ==> ' & _
+            'Array variable has incorrect number of subscripts or subscript dimension range exceeded.:', _
+            "erreur fatale extraite, chemin reduit au nom de l'exe")
+    _eq(Launcher_ExtractFatalError($sCompiledError), Launcher_ExtractFatalError($sGameOutput), "erreur fatale en tout debut de sortie")
+    _eq(Launcher_ExtractFatalError('"a.exe" (1) : ==> premiere.:' & @CRLF & '"b.exe" (2) : ==> derniere.:'), '"b.exe" (2) : ==> derniere.:', _
+            "derniere erreur fatale retenue")
+    _eq(Launcher_ExtractFatalError("ligne 1" & @CRLF & "ligne 2"), "", "sortie sans erreur fatale")
+    _eq(Launcher_GetCrashMessage("bruit" & @CRLF & @CRLF & "Impossible de creer le dossier" & @CRLF), "bruit" & @CRLF & "Impossible de creer le dossier", _
+            "sans erreur fatale : fin de la sortie, lignes vides retirees")
+    _eq(Launcher_GetLastLines("1" & @LF & "2" & @LF & "3" & @LF, 2), "2" & @CRLF & "3", "seules les dernieres lignes gardees")
+    _eq(Launcher_GetCrashMessage(""), "", "sortie vide : aucun message")
+
+    _ok(Not Launcher_IsCrash(0, "bruit"), "code 0 sans erreur : pas de crash")
+    _ok(Launcher_IsCrash(0, $sGameOutput), "erreur fatale captee : crash")
+    _ok(Launcher_IsCrash(1, ""), "code non nul : crash")
+    _ok(Launcher_IsCrash(3221225477, ""), "crash natif (0xC0000005) : crash")
+    _ok(Not Launcher_IsCrash($LAUNCHER_EXIT_CODE_UNKNOWN, ""), "code illisible sans erreur : pas de crash")
+    _eq(Launcher_DescribeExitCode(1), "code 1", "code de sortie decimal")
+    _eq(Launcher_DescribeExitCode(3221225477), "code 0xC0000005", "code d'exception en hexadecimal")
+    _eq(Launcher_DescribeExitCode($LAUNCHER_EXIT_CODE_UNKNOWN), "code inconnu", "code de sortie illisible")
+
+    ; Processus reels : code de sortie lu, sortie videe.
+    Local $sOutput = ""
+    Local $iCode = Launcher_RunAndCapture('"' & @ComSpec & '" /c echo bonjour& exit 3', @TempDir, @SW_HIDE, 1000, $sOutput)
+    _eq($iCode, 3, "code de sortie d'un processus lu")
+    _ok(StringInStr($sOutput, "bonjour") > 0, "sortie du processus capturee")
+    $iCode = Launcher_RunAndCapture('"' & @ComSpec & '" /c echo erreur 1>&2', @TempDir, @SW_HIDE, 1000, $sOutput)
+    _eq($iCode, 0, "processus termine normalement : code 0")
+    _ok(StringInStr($sOutput, "erreur") > 0, "sortie d'erreur fusionnee")
+    Launcher_RunAndCapture('"' & $g_sTestLauncherDir & '\absent.exe"', @TempDir, @SW_HIDE, 1000, $sOutput)
+    _eq(@error, 1, "lancement impossible signale")
+
+    ; Bout en bout : un script AutoIt qui plante, lance comme le jeu.
+    Local $sCrashScript = $g_sTestLauncherDir & "\plante.au3"
+    _Test_LauncherWrite($sCrashScript, 'ConsoleWrite("avant" & @CRLF)' & @CRLF & 'Local $a[1]' & @CRLF & '$a[5] = 1' & @CRLF)
+    $iCode = Launcher_RunAndCapture('"' & @AutoItExe & '" /ErrorStdOut "' & $sCrashScript & '"', $g_sTestLauncherDir, @SW_HIDE, 65536, $sOutput)
+    _eq($iCode, 1, "erreur fatale AutoIt : code de sortie 1")
+    _ok(Launcher_IsCrash($iCode, $sOutput), "erreur fatale AutoIt : crash detecte")
+    _ok(StringLeft(Launcher_GetCrashMessage($sOutput), 39) == '"plante.au3" (3) : ==> Array variable h', _
+            "erreur fatale AutoIt : message capte, chemin retire")
 
     DirRemove($g_sTestLauncherDir, 1)
 EndFunc

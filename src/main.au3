@@ -2749,9 +2749,9 @@ Func Game_Init()
     EndIf
     ; Journal (#1092) : ouvert des que le dossier des donnees existe, avant la
     ; sauvegarde, pour en tracer l'ouverture. Un echec n'arrete pas le jeu.
-    Log_Open(Game_UserDataPath("logs"))
+    Log_Open(Game_UserDataPath($GAME_LOGS_DIR_NAME))
     Game_LogSessionHeader()
-    Game_OpenSave(Game_UserDataPath("savegame.db"))
+    Game_OpenSave(Game_UserDataPath($GAME_SAVE_FILE_NAME))
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
@@ -2826,7 +2826,10 @@ Func Game_FatalStartupError($sMessage)
     _GDIPlus_Shutdown()
     Game_SetTimerPrecision(False)
     Log_Close()
-    Exit
+    ; Message sur la sortie d'erreur et code non nul : le launcher le capte et
+    ; propose un rapport de crash (issue #1095).
+    ConsoleWriteError($sMessage & @CRLF)
+    Exit 1
 EndFunc
 
 ; En-tete de session du journal (#1092) : de quoi situer un bug report.
