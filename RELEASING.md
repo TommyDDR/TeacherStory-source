@@ -102,6 +102,23 @@ Le message d'un crash ressemble à :
 Un code de sortie sans message (`0xC0000005`, par exemple) est un crash natif
 (DLL, mémoire) ou un jeu tué par le joueur : `game.log` dit ce qui précédait.
 
+## Signalements en jeu
+
+Sans crash, le joueur signale un bug par **F12** ou par le bouton « Signaler un
+bug », à gauche des boutons Musique / Sons. Le jeu se met en pause pendant la
+saisie. Le rapport arrive dans le même dossier, nommé
+`TeacherStory-player-<version>-<AAAAMMJJ-HHMMSS>.zip` :
+
+- `report.json` : mêmes clés qu'un crash, plus la description et le contact
+  laissés par le joueur, et l'état du jeu au moment de l'appui (scène, écran,
+  mission, cours, tour, FPS) ;
+- `screenshot.png` : le backbuffer du jeu tel qu'il était affiché, jamais une
+  capture de l'écran ;
+- `game.log`, `game.1.log`, `launcher.log` ;
+- `savegame.db` si le joueur a coché la case : copie cohérente faite par
+  SQLite (journal WAL compris, pas de `-wal` à part), sans enregistrer la
+  partie en cours. Elle se rejoue seule à la racine du dépôt.
+
 ## Retrouver la ligne d'un crash
 
 Le numéro entre parenthèses n'est **pas** la ligne du script fusionné de la

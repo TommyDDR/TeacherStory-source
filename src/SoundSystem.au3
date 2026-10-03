@@ -850,13 +850,38 @@ EndFunc
 ; le prennent au prochain play) et persiste.
 Func Sound_SetSfxVolume($iPercent)
     $g_iSoundSfxVolume = _Sound_NormalizeVolume($iPercent)
-    ; Les deux chemins peuvent porter des voix (repli MCI par fichier) : regler les
-    ; deux. Le balayage MCI ne fait rien si aucun alias n'a jamais ete ouvert.
-    If _Sound_UseDirectSound() Then DSfx_SetAllVoicesVolume($g_iSoundSfxVolume)
-    For $i = 0 To UBound($g_aSoundSfxAliases) - 1
-        _Sound_ApplyMciVolume($g_aSoundSfxAliases[$i], $g_iSoundSfxVolume)
-    Next
+    _Sound_ApplySfxVoicesVolume($g_iSoundSfxVolume)
     Save_SetSetting($SOUND_SETTING_SFX_VOLUME, $g_iSoundSfxVolume)
+EndFunc
+
+; Regle toutes les voix de SFX ouvertes, sans toucher au reglage du joueur.
+; Les deux chemins peuvent porter des voix (repli MCI par fichier) : regler les
+; deux. Le balayage MCI ne fait rien si aucun alias n'a jamais ete ouvert.
+Func _Sound_ApplySfxVoicesVolume($iPercent)
+    If _Sound_UseDirectSound() Then DSfx_SetAllVoicesVolume($iPercent)
+    For $i = 0 To UBound($g_aSoundSfxAliases) - 1
+        _Sound_ApplyMciVolume($g_aSoundSfxAliases[$i], $iPercent)
+    Next
+EndFunc
+
+; Silence pendant une fenetre modale (signalement de bug, issue #1096) : la
+; boucle du jeu y est bloquee, Sound_Update ne relancerait plus la musique en
+; fin de piste et les SFX en boucle (roulette, ecriture au tableau) tourneraient
+; seuls. Musique en pause, voix de SFX a volume nul, pas de James coupes.
+Func Sound_SuspendForModal()
+    If Not $g_bSoundInitialized Then Return
+    Sound_PauseMusic()
+    Sound_SetFootstepsActive(False)
+    _Sound_ApplySfxVoicesVolume(0)
+EndFunc
+
+; Fin de la fenetre modale : volume des SFX retabli et musique reprise, sauf si
+; un ecran la tenait deja en pause (une retenue, elle, l'a arretee : la reprise
+; ne fait alors rien). Les pas repartent d'eux-memes si James marche encore.
+Func Sound_ResumeAfterModal()
+    If Not $g_bSoundInitialized Then Return
+    _Sound_ApplySfxVoicesVolume($g_iSoundSfxVolume)
+    If Not $g_bSoundSceneBlocked Then Sound_ResumeMusic()
 EndFunc
 
 Func Sound_CycleMusicVolume()

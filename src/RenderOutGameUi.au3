@@ -285,6 +285,8 @@ Global Const $OUT_UI_KEY_FULL_INTERVAL = 12
 ; recalcules a chaque dessin de l'overlay (coordonnees logiques = celles du clic).
 Global $g_aOutUiVolumeMusicHit[4] = [0, 0, 0, 0]
 Global $g_aOutUiVolumeSfxHit[4] = [0, 0, 0, 0]
+; Bouton « Signaler un bug » (issue #1096), meme rangee, meme principe.
+Global $g_aOutUiReportBugHit[4] = [0, 0, 0, 0]
 
 Func RenderOutGameUi_UpdateLayout()
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
@@ -1541,7 +1543,8 @@ Func RenderOutGameUi_GetVolumeButtonsTopY()
     Return $iGameBottom + 3 * $OUT_UI_VOLUME_BTN_MARGIN
 EndFunc
 
-; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu.
+; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu,
+; precedes a gauche du bouton « Signaler un bug » (issue #1096).
 ; Dessines en overlay APRES le blit de la game view (issue #323), donc chaque
 ; frame : l'icone reflete immediatement le volume courant, sans cache a invalider.
 Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
@@ -1561,8 +1564,34 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     $iRightX = RenderOutGameUi_DrawVolumeButton($hGraphics, L10n_Get("OutUi_VolumeSfx"), Sound_GetSfxVolume(), _
             $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeSfxHit)
     $iRightX -= $iBtnGap
-    RenderOutGameUi_DrawVolumeButton($hGraphics, L10n_Get("OutUi_VolumeMusic"), Sound_GetMusicVolume(), _
+    $iRightX = RenderOutGameUi_DrawVolumeButton($hGraphics, L10n_Get("OutUi_VolumeMusic"), Sound_GetMusicVolume(), _
             $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeMusicHit)
+    $iRightX -= $iBtnGap
+    RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
+EndFunc
+
+; Bouton « Signaler un bug » (issue #1096) aligne sur son bord DROIT : meme fond
+; et meme survol que les boutons de volume, libelle seul. Remplit son hit-rect.
+Func RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iY, $iH)
+    Local $iPadX = $OUT_UI_BUTTON_THIN_PAD
+    Local $iTextSize = 9
+    Local $sLabel = L10n_Get("OutUi_ReportBug")
+    Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, False)
+    Local $iBtnW = $iPadX + $iTextW + $iPadX
+    Local $iX = $iRightX - $iBtnW
+
+    RenderOutGameUi_DrawButtonBg($hGraphics, $iX, $iY, $iBtnW, $iH, RenderOutGameUi_IsRectHoveredNow($iX, $iY, $iBtnW, $iH))
+    RenderOutGameUi_DrawText($hGraphics, $sLabel, $iX + $iPadX, $iY + Int(($iH - 14) / 2), _
+            $iTextSize, $COLOR_WHITE, False, $iTextW + 6, 14)
+
+    $g_aOutUiReportBugHit[0] = $iX
+    $g_aOutUiReportBugHit[1] = $iY
+    $g_aOutUiReportBugHit[2] = $iBtnW
+    $g_aOutUiReportBugHit[3] = $iH
+EndFunc
+
+Func RenderOutGameUi_IsReportBugButtonHit($iMouseX, $iMouseY)
+    Return RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiReportBugHit)
 EndFunc
 
 ; Dessine un bouton de volume aligne sur son bord DROIT ($iRightX). Remplit le

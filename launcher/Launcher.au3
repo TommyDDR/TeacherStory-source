@@ -39,7 +39,6 @@ Opt("MustDeclareVars", 1)
 Global Const $LAUNCHER_TITLE = "Teacher Story"
 Global Const $LAUNCHER_MANIFEST_TIMEOUT_MS = 3000
 Global Const $LAUNCHER_OUTPUT_TAIL = 65536
-Global Const $LAUNCHER_LOG_FILE_NAME = "launcher.log"
 
 Global $g_hLauncherGui = 0
 Global $g_idLauncherStatus = 0
@@ -54,7 +53,7 @@ Func Launcher_Main()
     Local $sInstallDir = @ScriptDir
     Local $sUserDir = Game_ResolveUserDataDir(True, $sInstallDir, @LocalAppDataDir)
     DirCreate($sUserDir)
-    Log_Open($sUserDir & "\" & $GAME_LOGS_DIR_NAME, $LAUNCHER_LOG_FILE_NAME)
+    Log_Open($sUserDir & "\" & $GAME_LOGS_DIR_NAME, $GAME_LAUNCHER_LOG_FILE_NAME)
     Local $sInstalled = Launcher_GetInstalledGameVersion($sInstallDir)
     Log_Info("Launcher " & Launcher_GetOwnVersion() & ", jeu installe : " & ($sInstalled = "" ? "absent" : $sInstalled))
     Launcher_CleanupLeftovers($sInstallDir, @ScriptFullPath)
@@ -336,7 +335,7 @@ Func Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, 
     Local $aFiles[($aInfo[$BUGREPORT_SAVE_INCLUDED] ? 5 : 3)]
     $aFiles[0] = $sLogDir & "\" & $LOG_FILE_NAME
     $aFiles[1] = $sLogDir & "\" & Log_GetArchiveName($LOG_FILE_NAME)
-    $aFiles[2] = $sLogDir & "\" & $LAUNCHER_LOG_FILE_NAME
+    $aFiles[2] = $sLogDir & "\" & $GAME_LAUNCHER_LOG_FILE_NAME
     If $aInfo[$BUGREPORT_SAVE_INCLUDED] Then
         $aFiles[3] = $sSave
         $aFiles[4] = $sSave & "-wal"

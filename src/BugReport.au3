@@ -11,8 +11,9 @@
 ;                      sauvegarde si le joueur l'accepte)
 ;
 ; Le launcher en cree un apres un crash du jeu (type "crash"). Le signalement
-; en jeu (#1096) en creera avec le type "player" et le texte du joueur dans
-; "description" ; l'envoi en ligne (#1097) lit le meme report.json.
+; en jeu (#1096, BugReportUi.au3) en cree avec le type "player", le texte du
+; joueur et l'etat du jeu au moment de l'appui ; l'envoi en ligne (#1097) lit le
+; meme report.json.
 ;
 ; report.json, format 1 (UTF-8 sans BOM) :
 ;   format            1, incremente si une cle change de sens ou disparait
@@ -20,13 +21,25 @@
 ;   type              "crash" ou "player"
 ;   created_at        horodatage local ISO 8601 avec decalage UTC
 ;   game_version      version du jeu installe ("" si illisible)
-;   launcher_version  version du launcher ("dev" lance depuis ses sources)
+;   launcher_version  version du launcher ("dev" lance depuis ses sources, ""
+;                     si inconnue)
 ;   os                version de Windows, build, architecture
 ;   exit_code         code de sortie du jeu, null s'il n'y en a pas
 ;   message           erreur captee, sans chemin personnel ("" si aucune)
 ;   description       texte du joueur ("" pour un crash)
+;   contact           pseudo, Discord... laisse par le joueur ("" sinon)
+;   scene             scene active : "ecole", "salle des profs", "maison"
+;   screen            ecran plein ecran affiche par-dessus ("" : la scene)
+;   mission           classe, matiere et difficulte ("" sans mission)
+;   course            "N/M" : cours en cours en classe, dernier cours joue
+;                     pendant une pause ; N depasse M en heures sup
+;   turn              "N/M" : tour en cours, en classe seulement
+;   fps               images par seconde au moment de l'appui, null si inconnu
 ;   save_included     la sauvegarde est-elle jointe
 ;   files             fichiers joints presents dans le zip
+;
+; Le launcher ne connait pas l'etat du jeu : pour un crash, contact, scene,
+; screen, mission, course et turn sont vides et fps vaut null.
 ;
 ; Module sans dependance locale : inclus par le launcher depuis son propre
 ; dossier, il ne peut pas inclure d'autre fichier de src\ (Au3Stripper resout
@@ -34,11 +47,13 @@
 
 Global Const $BUGREPORT_FORMAT = 1
 Global Const $BUGREPORT_TYPE_CRASH = "crash"
+Global Const $BUGREPORT_TYPE_PLAYER = "player"
 Global Const $BUGREPORT_JSON_NAME = "report.json"
+Global Const $BUGREPORT_SCREENSHOT_NAME = "screenshot.png"
 
 ; Contenu d'un rapport (tableau de $BUGREPORT_MAX cases), dans l'ordre des cles
-; de report.json. $BUGREPORT_EXIT_CODE : nombre, ou "" pour null.
-; $BUGREPORT_FILES : noms separes par "|", rempli par BugReport_Create.
+; de report.json. $BUGREPORT_EXIT_CODE et $BUGREPORT_FPS : nombre, ou "" pour
+; null. $BUGREPORT_FILES : noms separes par "|", rempli par BugReport_Create.
 Global Enum _
         $BUGREPORT_TYPE, _
         $BUGREPORT_CREATED_AT, _
@@ -48,6 +63,13 @@ Global Enum _
         $BUGREPORT_EXIT_CODE, _
         $BUGREPORT_MESSAGE, _
         $BUGREPORT_DESCRIPTION, _
+        $BUGREPORT_CONTACT, _
+        $BUGREPORT_SCENE, _
+        $BUGREPORT_SCREEN, _
+        $BUGREPORT_MISSION, _
+        $BUGREPORT_COURSE, _
+        $BUGREPORT_TURN, _
+        $BUGREPORT_FPS, _
         $BUGREPORT_SAVE_INCLUDED, _
         $BUGREPORT_FILES, _
         $BUGREPORT_MAX
@@ -63,9 +85,36 @@ Func BugReport_NewInfo($sType, $sGameVersion, $sLauncherVersion)
     $aInfo[$BUGREPORT_EXIT_CODE] = ""
     $aInfo[$BUGREPORT_MESSAGE] = ""
     $aInfo[$BUGREPORT_DESCRIPTION] = ""
+    $aInfo[$BUGREPORT_CONTACT] = ""
+    $aInfo[$BUGREPORT_SCENE] = ""
+    $aInfo[$BUGREPORT_SCREEN] = ""
+    $aInfo[$BUGREPORT_MISSION] = ""
+    $aInfo[$BUGREPORT_COURSE] = ""
+    $aInfo[$BUGREPORT_TURN] = ""
+    $aInfo[$BUGREPORT_FPS] = ""
     $aInfo[$BUGREPORT_SAVE_INCLUDED] = False
     $aInfo[$BUGREPORT_FILES] = ""
     Return $aInfo
+EndFunc
+
+; --- Etat du jeu ---------------------------------------------------------------------
+
+; Cours pour la cle "course" : celui en cours en classe, le dernier joue pendant
+; une pause (salle des profs, maison), ou le compteur des cours termines n'a
+; plus a etre complete. "" sans cours prevu.
+Func BugReport_FormatCourse($iCoursesElapsed, $iCoursesTotal, $bInClass)
+    If $iCoursesTotal <= 0 Then Return ""
+    Return ($iCoursesElapsed + ($bInClass ? 1 : 0)) & "/" & $iCoursesTotal
+EndFunc
+
+; Tour pour la cle "turn" : le tour en cours, borne au dernier une fois le
+; compteur arrive au bout (fin de cours en attente). "" sans tour prevu.
+Func BugReport_FormatTurn($iTurnsElapsed, $iTurnMax)
+    If $iTurnMax <= 0 Then Return ""
+    Local $iTurn = $iTurnsElapsed + 1
+    If $iTurn > $iTurnMax Then $iTurn = $iTurnMax
+    If $iTurn < 1 Then $iTurn = 1
+    Return $iTurn & "/" & $iTurnMax
 EndFunc
 
 ; --- report.json -------------------------------------------------------------------
@@ -78,8 +127,6 @@ Func BugReport_BuildJson(ByRef $aInfo)
             $sFiles &= ($i > 0 ? ", " : "") & '"' & BugReport_JsonEscape($aNames[$i]) & '"'
         Next
     EndIf
-    Local $sExitCode = (IsNumber($aInfo[$BUGREPORT_EXIT_CODE]) ? String($aInfo[$BUGREPORT_EXIT_CODE]) : "null")
-
     Return "{" & @CRLF & _
             '  "format": ' & $BUGREPORT_FORMAT & "," & @CRLF & _
             '  "type": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_TYPE]) & '",' & @CRLF & _
@@ -87,12 +134,23 @@ Func BugReport_BuildJson(ByRef $aInfo)
             '  "game_version": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_GAME_VERSION]) & '",' & @CRLF & _
             '  "launcher_version": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_LAUNCHER_VERSION]) & '",' & @CRLF & _
             '  "os": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_OS]) & '",' & @CRLF & _
-            '  "exit_code": ' & $sExitCode & "," & @CRLF & _
+            '  "exit_code": ' & BugReport_JsonNumberOrNull($aInfo[$BUGREPORT_EXIT_CODE]) & "," & @CRLF & _
             '  "message": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_MESSAGE]) & '",' & @CRLF & _
             '  "description": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_DESCRIPTION]) & '",' & @CRLF & _
+            '  "contact": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_CONTACT]) & '",' & @CRLF & _
+            '  "scene": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_SCENE]) & '",' & @CRLF & _
+            '  "screen": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_SCREEN]) & '",' & @CRLF & _
+            '  "mission": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_MISSION]) & '",' & @CRLF & _
+            '  "course": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_COURSE]) & '",' & @CRLF & _
+            '  "turn": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_TURN]) & '",' & @CRLF & _
+            '  "fps": ' & BugReport_JsonNumberOrNull($aInfo[$BUGREPORT_FPS]) & "," & @CRLF & _
             '  "save_included": ' & ($aInfo[$BUGREPORT_SAVE_INCLUDED] ? "true" : "false") & "," & @CRLF & _
             '  "files": [' & $sFiles & "]" & @CRLF & _
             "}" & @CRLF
+EndFunc
+
+Func BugReport_JsonNumberOrNull($vValue)
+    Return (IsNumber($vValue) ? String($vValue) : "null")
 EndFunc
 
 ; Chaine JSON : \ et " echappes, caracteres de controle en \n \r \t ou \u00XX.

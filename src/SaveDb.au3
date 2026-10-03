@@ -129,6 +129,16 @@ Func Save_ArchiveAndRecreate($sSavePath, $iVersion)
     Return Save_OpenDatabases($sSavePath)
 EndFunc
 
+; Copie coherente de la sauvegarde attachee (journal WAL compris) dans $sPath,
+; remplace s'il existe. Contrairement a une copie du fichier, elle ne peut pas
+; saisir une ecriture a moitie faite. Sert a la copie de securite avant
+; migration et a la sauvegarde jointe a un signalement de bug (issue #1096).
+Func Save_SnapshotTo($sPath)
+    FileDelete($sPath)
+    Local $sSql = "VACUUM save INTO '" & StringReplace($sPath, "'", "''") & "';"
+    Return (_SQLite_Exec($g_hSaveDb, $sSql) = $SQLITE_OK And FileExists($sPath) = 1)
+EndFunc
+
 Func Save_CloseDatabases()
     If $g_hSaveDb <> 0 Then
         _SQLite_Close($g_hSaveDb)
