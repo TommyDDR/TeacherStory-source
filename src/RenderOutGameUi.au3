@@ -59,6 +59,23 @@ Global Const $OUT_UI_INFO_BLOCK_SHADOW_LAYER_ALPHA = 0x05
 ; equivalent de l'ecran de choix de mission) : coins legerement arrondis,
 ; sur tous les ecrans qui l'affichent (issue #597).
 Global Const $OUT_UI_MISSION_BOX_RADIUS = 3
+; Contenu de ce cadre (RenderOutGameUi_DrawObjectiveBox, issue #1083) : MARGIN px
+; vides entre la bordure et l'encre, sur les quatre cotes. Ecarts cellule/encre
+; mesures sur Arial (10 pt pour l'objectif et l'XP, 9 pt pour les cours restants) :
+; l'encre commence INK_TOP px sous le haut de la cellule de texte et INK_LEFT px a
+; sa droite ; celle de la ligne XP (icone et parentheses comprises) finit
+; REWARD_INK_BOTTOM px sous le haut de sa cellule.
+Global Const $OUT_UI_MISSION_BOX_MARGIN = 15
+Global Const $OUT_UI_MISSION_BOX_INK_TOP = 3
+Global Const $OUT_UI_MISSION_BOX_INK_LEFT = 2
+Global Const $OUT_UI_MISSION_BOX_REWARD_INK_BOTTOM = 13
+; Ecart entre les cellules de la ligne objectif et de la ligne XP.
+Global Const $OUT_UI_MISSION_BOX_LINE_GAP = 20
+; Hauteur du cadre : bordure + marge, encre des deux lignes, marge + bordure.
+Global Const $OUT_UI_MISSION_BOX_H = (2 * (1 + $OUT_UI_MISSION_BOX_MARGIN)) + $OUT_UI_MISSION_BOX_LINE_GAP + _
+        $OUT_UI_MISSION_BOX_REWARD_INK_BOTTOM - $OUT_UI_MISSION_BOX_INK_TOP + 1
+; Espace sous le cadre avant le bloc suivant (bonus du hub, notes du bilan).
+Global Const $OUT_UI_MISSION_BOX_BOTTOM_GAP = 8
 ; Boutons plats (issue #599) : coins arrondis, fond $COLOR_BRAND_BUTTON
 ; ($COLOR_BRAND_BUTTON_HOVER au survol), libelle blanc. Deux declinaisons :
 ; « fin » (marge interieure 5px, texte normal) et « gras » (marge interieure
@@ -1079,39 +1096,53 @@ Func RenderOutGameUi_DisposePopupCaches()
     $g_iOutUiPopupCacheH = 0
 EndFunc
 
-; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
-; l'objectif. L'ecran recapitulatif la masque (il affiche l'XP a part).
-; $iHoverSlot ($OUT_UI_MISSION_BOX_SLOT_*) : enregistre les rects de survol du
-; texte de l'objectif (popup d'objectif, issue #1081) et de la ligne de recompense
-; (popup de recompense, issue #1079) ; -1 = pas de survol.
-Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True, $iHoverSlot = -1)
-    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
-    Local $sObjective = Mission_GetObjectiveText()
-    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iX + 8, $iY + 9, 10, $COLOR_BRAND_TEAL, False, $iW - 16, 16)
-    If $iHoverSlot >= 0 Then
-        RenderOutGameUi_SetObjectiveHoverRect($hGraphics, $g_aOutUiMissionBoxObjectiveRects, $iHoverSlot, _
-                (Mission_GetObjectivePopupText() <> ""), $sObjective, $iX + 8, $iY + 9, $iW - 16, 16)
-    EndIf
-    If Not $bShowReward Then
-        Return
-    EndIf
-    Local $sXpReward = String(Mission_GetCurrentXpReward())
-    Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 10, True)
-    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iX + 8, $iY + 29, 10, $COLOR_BRAND_ORANGE, True, $iXpRewardW + 4, 16)
-    Local $iIconX = $iX + 8 + $iXpRewardW + 3
-    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iY + 31, 1)
-    Local $iRemainingX = $iIconX + Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
-    Local $sRemaining = Mission_GetRemainingRoundsText()
-    Local $iRemainingMaxW = ($iX + $iW) - $iRemainingX - 8
-    RenderOutGameUi_DrawText($hGraphics, $sRemaining, $iRemainingX, $iY + 29, 9, $COLOR_BRAND_TEAL, False, $iRemainingMaxW, 16)
+; Encadre de la mission en cours (hub, bilan de fin de cours), haut de
+; $OUT_UI_MISSION_BOX_H. $iHoverSlot ($OUT_UI_MISSION_BOX_SLOT_*) : emplacement
+; des rects de survol (cf. RenderOutGameUi_DrawObjectiveBox) ; -1 = pas de survol.
+Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iHoverSlot = -1)
+    RenderOutGameUi_DrawObjectiveBox($hGraphics, $iX, $iY, $iW, Mission_GetObjectiveText(), _
+            (Mission_GetObjectivePopupText() <> ""), Mission_GetCurrentXpReward(), Mission_GetRemainingRoundsText(), _
+            $g_aOutUiMissionBoxObjectiveRects, $g_aOutUiMissionBoxRewardRects, $iHoverSlot)
+EndFunc
 
-    If $iHoverSlot < 0 Then
+; Cadre objectif commun a l'encadre de mission et aux cartes du choix de mission
+; (issue #1083) : texte de l'objectif puis ligne « XP + icone + (reste N cours) »,
+; l'encre a $OUT_UI_MISSION_BOX_MARGIN px des quatre bords ; haut de
+; $OUT_UI_MISSION_BOX_H. Enregistre a la ligne $iRow les rects de survol du texte
+; de l'objectif ($aObjectiveRects, popup d'objectif si $bHasObjectivePopup, issue
+; #1081) et de la ligne XP ($aRewardRects, popup de recompense, issue #1079) ;
+; $iRow = -1 : pas de survol.
+Func RenderOutGameUi_DrawObjectiveBox($hGraphics, $iX, $iY, $iW, $sObjective, $bHasObjectivePopup, $iXpReward, $sRemaining, _
+        ByRef $aObjectiveRects, ByRef $aRewardRects, $iRow)
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $OUT_UI_MISSION_BOX_H, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
+    ; C'est l'encre, pas la cellule de texte, qui se pose a MARGIN px de la
+    ; bordure (1 px) : cellules reculees de l'ecart cellule/encre.
+    Local $iInset = 1 + $OUT_UI_MISSION_BOX_MARGIN
+    Local $iTextX = $iX + $iInset - $OUT_UI_MISSION_BOX_INK_LEFT
+    Local $iTextW = $iW - (2 * $iInset) + (2 * $OUT_UI_MISSION_BOX_INK_LEFT)
+    Local $iObjectiveY = $iY + $iInset - $OUT_UI_MISSION_BOX_INK_TOP
+    Local $iRewardY = $iObjectiveY + $OUT_UI_MISSION_BOX_LINE_GAP
+
+    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iTextX, $iObjectiveY, 10, $COLOR_BRAND_TEAL, False, $iTextW, 16)
+
+    Local $sXpReward = String(Int($iXpReward))
+    Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 10, True)
+    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iTextX, $iRewardY, 10, $COLOR_BRAND_ORANGE, True, $iXpRewardW + 4, 16)
+    Local $iIconX = $iTextX + $iXpRewardW + 3
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iRewardY + 2, 1)
+    Local $iRemainingX = $iIconX + Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
+    Local $iRemainingMaxW = ($iTextX + $iTextW) - $iRemainingX
+    RenderOutGameUi_DrawText($hGraphics, $sRemaining, $iRemainingX, $iRewardY, 9, $COLOR_BRAND_TEAL, False, $iRemainingMaxW, 16)
+
+    If $iRow < 0 Then
         Return
     EndIf
+    RenderOutGameUi_SetObjectiveHoverRect($hGraphics, $aObjectiveRects, $iRow, $bHasObjectivePopup, $sObjective, _
+            $iTextX, $iObjectiveY, $iTextW, 16)
     Local $iRemainingW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sRemaining, 9, False)
     If $iRemainingW > $iRemainingMaxW Then $iRemainingW = $iRemainingMaxW
-    RenderOutGameUi_SetLineHoverRect($g_aOutUiMissionBoxRewardRects, $iHoverSlot, _
-            $iX + 8, $iY + 29, ($iRemainingX + $iRemainingW) - ($iX + 8), 16, $iX, $iW)
+    RenderOutGameUi_SetLineHoverRect($aRewardRects, $iRow, _
+            $iTextX, $iRewardY, ($iRemainingX + $iRemainingW) - $iTextX, 16, $iX, $iW)
 EndFunc
 
 ; Ligne du bloc objectif (recompense « XP + icone + (reste N cours) », issue

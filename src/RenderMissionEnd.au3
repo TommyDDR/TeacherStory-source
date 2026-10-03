@@ -891,7 +891,8 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
     Local $iBoxY = $iY + 30
     Local $iBoxW = 230
     Local $iBoxH = 30
-    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iBoxY, $iBoxW, $iBoxH, False)
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iBoxY, $iBoxW, $iBoxH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
+    RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iBoxY + 9, 10, $COLOR_BRAND_TEAL, False, $iBoxW - 16, 16)
 
     ; Coche a taille reelle : elle deborde volontairement du cadre (trop bas).
     If $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
@@ -1204,17 +1205,17 @@ Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
     $iCurY += 24
 
     Local $iListW = $iW - $OUT_UI_LEFT_SECTION_RIGHT_PAD
-    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iCurY, $iListW, 52, True, $OUT_UI_MISSION_BOX_SLOT_MISSION_END)
+    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iCurY, $iListW, $OUT_UI_MISSION_BOX_SLOT_MISSION_END)
 
     ; Objectif rempli : tampon vert a droite du cadre « Objectif en cours ».
     If Mission_IsObjectiveReached() And $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
         Local $iTickW = Render_GetAssetWidth($ASSET_WWW_GREEN_TICK_BIG)
         Local $iTickH = Render_GetAssetHeight($ASSET_WWW_GREEN_TICK_BIG)
         Local $iTickX = $iX + $iListW - $iTickW - 6
-        Local $iTickY = $iCurY + Int((52 - $iTickH) / 2)
+        Local $iTickY = $iCurY + Int(($OUT_UI_MISSION_BOX_H - $iTickH) / 2)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK_BIG, $iTickX, $iTickY, 1)
     EndIf
-    $iCurY += 60
+    $iCurY += $OUT_UI_MISSION_BOX_H + $OUT_UI_MISSION_BOX_BOTTOM_GAP
 
     Local $iListBottom = $iY + $iH
     Local $iAvailableListH = $iListBottom - $iCurY
