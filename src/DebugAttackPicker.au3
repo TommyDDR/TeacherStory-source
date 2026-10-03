@@ -22,7 +22,7 @@
 ; par le tour des eleves ni ici, et aucune ne porte de mise en scene dediee.
 ;
 ; Modalite : le selecteur est modal COTE CLAVIER AUSSI. Input_Handle lui donne la
-; main avant Input_HandleKeyboard, si bien qu'aucun raccourci de scene (a-z, F*,
+; main avant Input_HandleDevKeyboard, si bien qu'aucun raccourci de scene (a-z, F*,
 ; pave numerique) ne repond tant qu'il est ouvert -- les lettres vont au filtre.
 ; Le clic est garde dans la chaine modale de Input_HandleMouse, comme BuyPopup.
 ;
@@ -340,7 +340,7 @@ EndFunc
 ;--- Entrees ---------------------------------------------------------------
 
 ; Verrou clavier : renvoie True tant que le selecteur est ouvert, ce qui coupe
-; Input_HandleKeyboard en amont. La saisie du filtre est deleguee a EditorCommon
+; Input_HandleDevKeyboard en amont. La saisie du filtre est deleguee a EditorCommon
 ; (edge par touche, layout clavier, retour arriere), qui ne touche NI aux fleches
 ; NI a Entree : les fleches haut / bas deplacent la ligne selectionnee, Entree la
 ; valide, « ² » annule.

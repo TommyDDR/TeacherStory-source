@@ -604,10 +604,14 @@ Func Teacher_Update()
         Return
     EndIf
 
-    Local $bMoveUpLeft = Input_IsKeyDown(0x51)
-    Local $bMoveDownRight = Input_IsKeyDown(0x44)
-    Local $bMoveUpRight = Input_IsKeyDown(0x5A)
-    Local $bMoveDownLeft = Input_IsKeyDown(0x53)
+    ; Release (#1090) : deplacement au clavier (ZQSD), gel de James (Ctrl) et
+    ; copie de ses coordonnees (²) sont des outils de developpement. La touche C
+    ; (chapeaux), elle, reste aux joueurs.
+    Local $bDevKeys = Not $GAME_IS_RELEASE
+    Local $bMoveUpLeft = $bDevKeys And Input_IsKeyDown(0x51)
+    Local $bMoveDownRight = $bDevKeys And Input_IsKeyDown(0x44)
+    Local $bMoveUpRight = $bDevKeys And Input_IsKeyDown(0x5A)
+    Local $bMoveDownLeft = $bDevKeys And Input_IsKeyDown(0x53)
     Local $fMoveX = 0
     Local $fMoveY = 0
     ; Pas pose AXE PAR AXE (et non sur la distance euclidienne comme les autres
@@ -616,7 +620,7 @@ Func Teacher_Update()
     Local $fDeltaSeconds = Engine_GetMoveDeltaSeconds()
     Local $fIsoStepX = $JAMES_MOVE_SPEED * $fDeltaSeconds
     Local $fIsoStepY = ($JAMES_MOVE_SPEED * 0.5) * $fDeltaSeconds
-    Local $bCtrlNow = (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
+    Local $bCtrlNow = $bDevKeys And (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
 
     If $bCtrlNow Then
         Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
@@ -674,7 +678,7 @@ Func Teacher_Update()
         If($fMoveX <> 0 Or $fMoveY <> 0) Then
             ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
         EndIf
-        if(Input_IsKeyDown(0xDE)) then
+        if($bDevKeys And Input_IsKeyDown(0xDE)) then
             ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
         EndIf
 
