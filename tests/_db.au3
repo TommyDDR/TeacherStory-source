@@ -3,9 +3,9 @@
 
 ; Tuyauterie SQLite partagee par les suites adossees a la base de sauvegarde.
 ;
-; Le seed complet (~1139 INSERT) est joue UNE SEULE FOIS pour toute la suite :
-; les tests ne font que lire les tables de donnees, donc une base temporaire
-; unique suffit et evite de reseeder par suite.
+; Le seed complet (~1400 INSERT) est joue UNE SEULE FOIS pour toute la suite :
+; les tests ne font que lire les tables de donnees, donc une base unique suffit
+; et evite de reseeder par suite.
 ; SQLite est demarre par run_all.au3 (cf. _Test_SqliteDllPath).
 
 Global $g_sTestDbPath = ""
@@ -15,17 +15,18 @@ Func _Test_SqliteDllPath()
     Return Game_ResolveSqliteDllPath(@ScriptDir & "\..\src", @AutoItX64 = 1)
 EndFunc
 
-; Ouvre (au premier appel) une base temporaire fraiche et la seed. Retourne son
-; chemin. Les appels suivants renvoient la base deja ouverte.
+; Ouvre (au premier appel) la base partagee par le meme chemin que le jeu
+; (Save_OpenDatabases, issue #1088) : reference semee en memoire, sauvegarde
+; temporaire fraiche attachee. Retourne le chemin de la sauvegarde. Les appels
+; suivants renvoient la base deja ouverte.
 Func _Test_OpenSharedSeededDb()
     If $g_sTestDbPath <> "" And $g_hSaveDb <> 0 Then
         Return $g_sTestDbPath
     EndIf
 
     Local $sDb = @ScriptDir & "\_test_seed.db"
-    FileDelete($sDb)
-    $g_hSaveDb = _SQLite_Open($sDb)
-    Save_EnsureSchema()
+    _Test_DeleteDbFiles($sDb)
+    Save_OpenDatabases($sDb)
     $g_sTestDbPath = $sDb
     Return $sDb
 EndFunc
@@ -37,9 +38,16 @@ Func _Test_CloseSharedSeededDb()
         $g_hSaveDb = 0
     EndIf
     If $g_sTestDbPath <> "" Then
-        FileDelete($g_sTestDbPath)
+        _Test_DeleteDbFiles($g_sTestDbPath)
         $g_sTestDbPath = ""
     EndIf
+EndFunc
+
+; Supprime une base et ses fichiers WAL (la sauvegarde est en journal WAL).
+Func _Test_DeleteDbFiles($sPath)
+    FileDelete($sPath)
+    FileDelete($sPath & "-wal")
+    FileDelete($sPath & "-shm")
 EndFunc
 
 Func _Test_Count($sTable)
