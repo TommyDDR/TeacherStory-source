@@ -193,12 +193,8 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     For $iOffer = 0 To $iOfferCount - 1
         Local $iCardX = $iX
         Local $iCardH = RenderOutGameUi_GetMissionOfferCardHeight($iOffer)
+        ; Pose aussi le hit-rect du bouton « Choisir cette mission » de l'offre.
         RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOffer, $iCardX, $iCardY, $iW, $iCardH)
-
-        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_X] = $iX
-        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y] = $iCardY
-        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_W] = $iW
-        $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_H] = $iCardH
 
         $iCardY += $iCardH + $OUT_UI_MISSION_CHOICE_CARD_GAP
     Next
@@ -396,8 +392,8 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         $iPsyBlockX += $iPsyCountW + $iPsyGap
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_PIG_XS, $iPsyBlockX, $iPsyIconY, 1)
 
-        ; Hit-rect de la barre : enregistrée même grisée pour absorber le clic
-        ; (sinon il accepterait la mission via le hit-rect de la carte entière).
+        ; Hit-rect de la barre : enregistrée même grisée (survol), mais seul l'état
+        ; ENABLED déclenche l'achat au clic et le curseur main (issue #1085).
         If $iOfferIndex >= 0 And $iOfferIndex < UBound($g_aOutUiMissionPsyHitRects) Then
             $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_X] = $iStudentsX
             $g_aOutUiMissionPsyHitRects[$iOfferIndex][$OUT_UI_MISSION_PSY_HIT_Y] = $iStudentCountBarY
@@ -424,14 +420,22 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
             Render_GetAssetWidth($iDifficultyAsset), Render_GetAssetHeight($iDifficultyAsset))
 
     Local $iButtonY = $iContentY + 38
-    ; Bouton « fin » (issue #599), garde la largeur de la colonne d'action ; il
-    ; s'allume des que la carte (zone cliquable entiere) est survolee.
-    RenderOutGameUi_DrawButtonRect($hGraphics, "Choisir cette mission", $iActionX, $iButtonY, $iActionW, 28, _
+    Local $iButtonH = 28
+    ; Bouton « fin » (issue #599), garde la largeur de la colonne d'action. Seul
+    ; ce bouton accepte la mission (issue #1085) : son rect est le hit-rect de
+    ; l'offre, il s'allume donc uniquement quand il est lui-meme survole.
+    RenderOutGameUi_DrawButtonRect($hGraphics, "Choisir cette mission", $iActionX, $iButtonY, $iActionW, $iButtonH, _
             9, False, ($g_iOutUiHoveredMissionOffer = $iOfferIndex))
+    If $iOfferIndex < UBound($g_aOutUiMissionOfferHitRects) Then
+        $g_aOutUiMissionOfferHitRects[$iOfferIndex][$OUT_UI_MISSION_OFFER_HIT_X] = $iActionX
+        $g_aOutUiMissionOfferHitRects[$iOfferIndex][$OUT_UI_MISSION_OFFER_HIT_Y] = $iButtonY
+        $g_aOutUiMissionOfferHitRects[$iOfferIndex][$OUT_UI_MISSION_OFFER_HIT_W] = $iActionW
+        $g_aOutUiMissionOfferHitRects[$iOfferIndex][$OUT_UI_MISSION_OFFER_HIT_H] = $iButtonH
+    EndIf
 EndFunc
 
-; Index de l'offre de mission dont la carte est sous le curseur, -1 si aucune
-; (hit-rects de cartes deja en coordonnees ecran, clampes a la zone visible).
+; Index de l'offre dont le bouton « Choisir cette mission » est sous le curseur,
+; -1 si aucune (hit-rects deja en coordonnees ecran, clampes a la zone visible).
 Func RenderOutGameUi_GetHoveredMissionOffer($iMouseX, $iMouseY)
     For $iOffer = 0 To UBound($g_aOutUiMissionOfferHitRects) - 1
         Local $iW = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_W]
@@ -496,9 +500,8 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
-    ; Bouton « Dossiers du psy » : testé avant l'acceptation, car le hit-rect de la
-    ; carte entière accepterait sinon la mission. Un clic dans la barre est toujours
-    ; absorbé (même grisée) ; il ne déclenche le paiement que si elle est active.
+    ; Bouton « Dossiers du psy » : un clic dans la barre est toujours absorbé (même
+    ; grisée) ; il ne déclenche le paiement que si elle est active.
     For $iOffer = 0 To UBound($g_aOutUiMissionPsyHitRects) - 1
         Local $iPsyH = $g_aOutUiMissionPsyHitRects[$iOffer][$OUT_UI_MISSION_PSY_HIT_H]
         If $iPsyH <= 0 Then ContinueLoop
@@ -513,6 +516,8 @@ Func RenderOutGameUi_HandleMissionChoiceClick($iMouseX, $iMouseY)
         EndIf
     Next
 
+    ; Acceptation : uniquement via le bouton « Choisir cette mission » (le hit-rect
+    ; de l'offre est celui du bouton, issue #1085) ; ailleurs dans la carte, rien.
     For $iOffer = 0 To UBound($g_aOutUiMissionOfferHitRects) - 1
         Local $iX = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_X]
         Local $iY = $g_aOutUiMissionOfferHitRects[$iOffer][$OUT_UI_MISSION_OFFER_HIT_Y]
@@ -713,6 +718,23 @@ Func RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
     Next
 
     Return -1
+EndFunc
+
+; True si le survol courant de la page de choix de mission est sur un bouton
+; cliquable (issue #1085) : « Choisir cette mission », ou « Dossiers du psy »
+; quand le budget suffit (barre grisee = fleche). Lit l'etat de survol deja
+; resolu par RenderOutGameUi_UpdateHover, sans refaire de hit-test.
+Func RenderOutGameUi_IsMissionChoiceClickableHovered()
+    If Not Mission_ShouldChooseOffer() Then
+        Return False
+    EndIf
+    If $g_iOutUiHoveredMissionOffer >= 0 Then
+        Return True
+    EndIf
+    If $g_iOutUiHoveredMissionPsy >= 0 And $g_iOutUiHoveredMissionPsy < UBound($g_aOutUiMissionPsyHitRects) Then
+        Return (Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_ENABLED]) <> 0)
+    EndIf
+    Return False
 EndFunc
 
 Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)

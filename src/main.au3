@@ -5079,6 +5079,7 @@ Func Game_Run()
         Perf_Begin($PERF_SECTION_INPUT)
         Engine_RefreshWindowActive()
         Input_Handle()
+        Input_UpdateMouseCursor()
         Perf_End($PERF_SECTION_INPUT)
         Perf_Begin($PERF_SECTION_UPDATE)
         Game_Update()
@@ -5245,6 +5246,20 @@ EndFunc
 
 Func Input_IsKeyDown($iVirtualKey)
     Return (BitAND(DllStructGetData($g_tInputKeyboardState, 1, $iVirtualKey + 1), 0x80) <> 0)
+EndFunc
+
+; Forme du curseur souris (issue #1085) : main au survol d'un bouton cliquable,
+; fleche sinon. Appele une fois par frame apres Input_Handle, hors de ses sorties
+; anticipees, a partir de l'etat de survol deja resolu. GUISetCursor n'est
+; rappele qu'au changement de forme.
+Func Input_UpdateMouseCursor()
+    Static $iAppliedCursor = $MCID_ARROW
+    Local $iCursor = (RenderOutGameUi_IsMissionChoiceClickableHovered() ? $MCID_HAND : $MCID_ARROW)
+    If $iCursor = $iAppliedCursor Then
+        Return
+    EndIf
+    GUISetCursor($iCursor, 0, $g_tEngine[$ENGINE_GUI])
+    $iAppliedCursor = $iCursor
 EndFunc
 
 ; Saisie clavier (issue #495) : touches debug/dev, changement de scene, camera

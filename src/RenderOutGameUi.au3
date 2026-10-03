@@ -1727,6 +1727,7 @@ Func RenderOutGameUi_ResetHover()
     $g_iOutUiHoveredMissionObjective = -1
     $g_iOutUiHoveredMissionBoxObjective = 0
     $g_iOutUiHoveredMissionPsy = -1
+    $g_iOutUiHoveredMissionOffer = -1
     $g_iOutUiTopBarHoverIcon = -1
 EndFunc
 
