@@ -1338,12 +1338,6 @@ Global Enum _
     $ASSET_WALLPART_5, _
     $ASSET_WALLPART_6, _
     $ASSET_WALLPART_7, _
-    $ASSET_WALLPART_2_0, _
-    $ASSET_WALLPART_2_1, _
-    $ASSET_WALLPART_2_2, _
-    $ASSET_WALLPART_2_3, _
-    $ASSET_WALLPART_2_4, _
-    $ASSET_WALLPART_2_5, _
     $ASSET_DOOR_CLOSE_1, _
     $ASSET_DOOR_CLOSE_1_FLIP, _
     $ASSET_DOOR_CLOSE_2, _
@@ -1616,11 +1610,9 @@ Global Enum _
     $ASSET_BN, _
     $ASSET_CHAISE_METAL, _
     $ASSET_CHAISE_METAL_FLIP, _
-    $ASSET_CANAPE1, _
     $ASSET_CANAPE2, _
     $ASSET_CANAPE3, _
     $ASSET_CANAPE3_FLIP, _
-    $ASSET_CANAPE4, _
     $ASSET_HOME_ORDI, _
     $ASSET_HOME_VALEUR_EMPTY, _
     $ASSET_HOME_VALEUR_EMPTY_FLIP, _
@@ -3272,12 +3264,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WALLPART_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_scratch.png")
     $g_aAssets[$ASSET_WALLPART_6] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_corridor.png")
     $g_aAssets[$ASSET_WALLPART_7] = Render_LoadImage("assets/images/classroom/wall_door/mursolo_angle.png")
-    $g_aAssets[$ASSET_WALLPART_2_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2.png")
-    $g_aAssets[$ASSET_WALLPART_2_1] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_close.png")
-    $g_aAssets[$ASSET_WALLPART_2_2] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_fenetre.png")
-    $g_aAssets[$ASSET_WALLPART_2_3] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_open.png")
-    $g_aAssets[$ASSET_WALLPART_2_4] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_rupteur.png")
-    $g_aAssets[$ASSET_WALLPART_2_5] = Render_LoadImage("assets/images/classroom/wall_door/mursolo2_scratch.png")
     $g_aAssets[$ASSET_DOOR_CLOSE_1] = Render_LoadImage("assets/images/classroom/door_close1.png")
     If $g_aAssets[$ASSET_DOOR_CLOSE_1] <> 0 Then
         $g_aAssets[$ASSET_DOOR_CLOSE_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOOR_CLOSE_1], Render_GetAssetWidth($ASSET_DOOR_CLOSE_1), Render_GetAssetHeight($ASSET_DOOR_CLOSE_1))
@@ -3313,14 +3299,11 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_CHAISE_METAL] <> 0 Then
         $g_aAssets[$ASSET_CHAISE_METAL_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CHAISE_METAL], Render_GetAssetWidth($ASSET_CHAISE_METAL), Render_GetAssetHeight($ASSET_CHAISE_METAL))
     EndIf
-    $g_aAssets[$ASSET_CANAPE1] = Render_LoadImage("assets/images/home/canape.png")
     $g_aAssets[$ASSET_CANAPE2] = Render_LoadImage("assets/images/home/canape2.png")
     $g_aAssets[$ASSET_CANAPE3] = Render_LoadImage("assets/images/home/canape3.png")
     If $g_aAssets[$ASSET_CANAPE3] <> 0 Then
         $g_aAssets[$ASSET_CANAPE3_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_CANAPE3], Render_GetAssetWidth($ASSET_CANAPE3), Render_GetAssetHeight($ASSET_CANAPE3))
     EndIf
-    $g_aAssets[$ASSET_CANAPE4] = Render_LoadImage("assets/images/home/canap4.png")
-    $g_aAssets[$ASSET_HOME_LIT_5] = Render_LoadImage("assets/images/home/lit.png")
     $g_aAssets[$ASSET_HOME_ORDI] = Render_LoadImage("assets/images/home/appart-ordi.png")
     $g_aAssets[$ASSET_HOME_VALEUR_EMPTY] = Render_LoadImage("assets/images/home/valeur_empty.png")
     If $g_aAssets[$ASSET_HOME_VALEUR_EMPTY] <> 0 Then
@@ -3413,12 +3396,6 @@ Func Render_LoadAssets()
     Render_LoadWallFlipAsset($ASSET_WALLPART_5)
     Render_LoadWallFlipAsset($ASSET_WALLPART_6)
     Render_LoadWallFlipAsset($ASSET_WALLPART_7)
-    Render_LoadWallFlipAsset($ASSET_WALLPART_2_0)
-    Render_LoadWallFlipAsset($ASSET_WALLPART_2_1)
-    Render_LoadWallFlipAsset($ASSET_WALLPART_2_2)
-    Render_LoadWallFlipAsset($ASSET_WALLPART_2_3)
-    Render_LoadWallFlipAsset($ASSET_WALLPART_2_4)
-    Render_LoadWallFlipAsset($ASSET_WALLPART_2_5)
     Render_LoadWallReflectionAsset($ASSET_WALLPART_0, "assets/images/classroom/wall_door/mursolo_reflect.png")
     Render_LoadWallReflectionAsset($ASSET_WALLPART_1, "assets/images/classroom/wall_door/mursolo_close_reflect.png")
     Render_LoadWallReflectionAsset($ASSET_WALLPART_2, "assets/images/classroom/wall_door/mursolo_fenetre_reflect.png")
@@ -3427,12 +3404,6 @@ Func Render_LoadAssets()
     Render_LoadWallReflectionAsset($ASSET_WALLPART_5, "assets/images/classroom/wall_door/mursolo_scratch_reflect.png")
     Render_LoadWallReflectionAsset($ASSET_WALLPART_6, "assets/images/classroom/wall_door/mursolo_corridor_reflect.png")
     Render_LoadWallReflectionAsset($ASSET_WALLPART_7, "assets/images/classroom/wall_door/mursolo_reflect.png")
-    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_0, "assets/images/classroom/wall_door/mursolo2_reflect.png")
-    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_1, "assets/images/classroom/wall_door/mursolo2_close_reflect.png")
-    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_2, "assets/images/classroom/wall_door/mursolo2_fenetre_reflect.png")
-    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_3, "assets/images/classroom/wall_door/mursolo2_open_reflect.png")
-    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_4, "assets/images/classroom/wall_door/mursolo2_rupteur_reflect.png")
-    Render_LoadWallReflectionAsset($ASSET_WALLPART_2_5, "assets/images/classroom/wall_door/mursolo2_scratch_reflect.png")
     $g_aAssets[$ASSET_WALL_FRONT] = Render_LoadImage("assets/images/classroom/wall_front.png")
     $g_aAssets[$ASSET_DESK] = Render_LoadImage("assets/images/classroom/deco_bureau.png")
     If $g_aAssets[$ASSET_DESK] <> 0 Then
