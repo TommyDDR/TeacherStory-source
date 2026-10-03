@@ -94,18 +94,19 @@ Global Enum _
         $OUT_UI_MISSION_PSY_HIT_COST, _
         $OUT_UI_MISSION_PSY_HIT_ENABLED, _
         $OUT_UI_MISSION_PSY_HIT_FIELDS
-; Hover-rect de la ligne de recompense (XP + nombre de cours), colonnes partagees
-; par les cartes du choix de mission et l'encadre de mission (issue #1079) : rect
-; survole + ancre de la popup de recompense.
+; Hover-rect d'une ligne du bloc objectif (ligne de recompense XP + nombre de
+; cours, issue #1079 ; texte d'un objectif de mention, issue #1081), colonnes
+; partagees par les cartes du choix de mission et l'encadre de mission : rect
+; survole + ancre de la popup de la ligne.
 Global Enum _
-        $OUT_UI_MISSION_REWARD_HOVER_X = 0, _
-        $OUT_UI_MISSION_REWARD_HOVER_Y, _
-        $OUT_UI_MISSION_REWARD_HOVER_W, _
-        $OUT_UI_MISSION_REWARD_HOVER_H, _
-        $OUT_UI_MISSION_REWARD_HOVER_ANCHOR_X, _
-        $OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y, _
-        $OUT_UI_MISSION_REWARD_HOVER_FIELDS
-; Emplacements du rect de recompense de l'encadre de mission : un par ecran qui
+        $OUT_UI_MISSION_LINE_HOVER_X = 0, _
+        $OUT_UI_MISSION_LINE_HOVER_Y, _
+        $OUT_UI_MISSION_LINE_HOVER_W, _
+        $OUT_UI_MISSION_LINE_HOVER_H, _
+        $OUT_UI_MISSION_LINE_HOVER_ANCHOR_X, _
+        $OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y, _
+        $OUT_UI_MISSION_LINE_HOVER_FIELDS
+; Emplacements des rects de survol de l'encadre de mission : un par ecran qui
 ; l'affiche, pour qu'un ecran n'ecrase pas le rect d'un autre dont le calque reste
 ; en cache (le hub ne redessine ses objectifs que si leur cle change).
 Global Enum _
@@ -220,12 +221,19 @@ Global $g_iOutUiHoveredMissionCharacter = -1
 Global $g_aOutUiMissionDifficultyHoverRects[0][6]
 Global $g_iOutUiHoveredMissionDifficulty = -1
 ; Hover-rects de la ligne de recompense, un par offre (issue #1079).
-Global $g_aOutUiMissionRewardHoverRects[0][$OUT_UI_MISSION_REWARD_HOVER_FIELDS]
+Global $g_aOutUiMissionRewardHoverRects[0][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
 Global $g_iOutUiHoveredMissionReward = -1
 ; Hover-rects de la ligne de recompense de l'encadre de mission, un par ecran
 ; ($OUT_UI_MISSION_BOX_SLOT_*), et survol de celui du hub (issue #1079).
-Global $g_aOutUiMissionBoxRewardRects[$OUT_UI_MISSION_BOX_SLOT_COUNT][$OUT_UI_MISSION_REWARD_HOVER_FIELDS]
+Global $g_aOutUiMissionBoxRewardRects[$OUT_UI_MISSION_BOX_SLOT_COUNT][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
 Global $g_iOutUiHoveredMissionBoxReward = 0
+; Hover-rects du texte de l'objectif quand c'est une mention (issue #1081) : un
+; par offre du choix de mission, un par ecran pour l'encadre de mission (largeur
+; nulle si l'objectif n'est pas une mention), et survols correspondants.
+Global $g_aOutUiMissionObjectiveHoverRects[0][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
+Global $g_iOutUiHoveredMissionObjective = -1
+Global $g_aOutUiMissionBoxObjectiveRects[$OUT_UI_MISSION_BOX_SLOT_COUNT][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
+Global $g_iOutUiHoveredMissionBoxObjective = 0
 ; Offre dont la barre « Dossiers du psy » est survolee (les hit-rects sont
 ; reutilises depuis $g_aOutUiMissionPsyHitRects, deja en coordonnees ecran).
 Global $g_iOutUiHoveredMissionPsy = -1
@@ -296,7 +304,8 @@ Func RenderOutGameUi_BuildCheapKey()
             "|h:" & Int($g_iOutUiHoveredXp) & "," & Int($g_iOutUiHoveredGrade) & "," & Int($g_iOutUiHoveredSeasonBreak) & _
             "," & Int($g_iOutUiTopBarHoverIcon) & "," & Int($g_iOutUiHoveredStudent) & "," & Int($g_iOutUiHoveredBonus) & _
             "," & Int($g_iOutUiHoveredSendStudent) & "," & Int($g_iOutUiHoveredMissionOffer) & "," & Int($g_iOutUiHoveredMissionPsy) & _
-            "," & Int($g_iOutUiHoveredMissionBoxReward) & "," & Int($g_iOutUiMissionChoiceScrollY)
+            "," & Int($g_iOutUiHoveredMissionBoxReward) & "," & Int($g_iOutUiHoveredMissionBoxObjective) & _
+            "," & Int($g_iOutUiMissionChoiceScrollY)
 EndFunc
 
 Func RenderOutGameUi_ShouldRedraw()
@@ -402,6 +411,9 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     RenderOutGameUi_DrawBonusPopup($hGraphics)
     If $g_iOutUiHoveredMissionBoxReward Then
         RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_HUB)
+    EndIf
+    If $g_iOutUiHoveredMissionBoxObjective Then
+        RenderOutGameUi_DrawMissionBoxMentionPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_HUB)
     EndIf
     $g_sOutUiDrawKey = $sDrawKey
     Return True
@@ -612,6 +624,7 @@ Func RenderOutGameUi_BuildCacheKey()
             "|grade-hover:" & Int($g_iOutUiHoveredGrade) & _
             "|sb-hover:" & Int($g_iOutUiHoveredSeasonBreak) & _
             "|mbox-reward-hover:" & Int($g_iOutUiHoveredMissionBoxReward) & _
+            "|mbox-objective-hover:" & Int($g_iOutUiHoveredMissionBoxObjective) & _
             "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
             "|mission-active:" & (Mission_HasActive() ? 1 : 0)
 EndFunc
@@ -1068,11 +1081,17 @@ EndFunc
 
 ; $bShowReward : affiche la ligne « XP de la mission + cours restants » sous
 ; l'objectif. L'ecran recapitulatif la masque (il affiche l'XP a part).
-; $iRewardSlot ($OUT_UI_MISSION_BOX_SLOT_*) : enregistre le rect de survol de cette
-; ligne (popup de recompense, issue #1079) ; -1 = pas de survol.
-Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True, $iRewardSlot = -1)
+; $iHoverSlot ($OUT_UI_MISSION_BOX_SLOT_*) : enregistre les rects de survol du
+; texte de l'objectif (popup de mention, issue #1081) et de la ligne de recompense
+; (popup de recompense, issue #1079) ; -1 = pas de survol.
+Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward = True, $iHoverSlot = -1)
     RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
-    RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iY + 9, 10, $COLOR_BRAND_TEAL, False, $iW - 16, 16)
+    Local $sObjective = Mission_GetObjectiveText()
+    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iX + 8, $iY + 9, 10, $COLOR_BRAND_TEAL, False, $iW - 16, 16)
+    If $iHoverSlot >= 0 Then
+        RenderOutGameUi_SetObjectiveHoverRect($hGraphics, $g_aOutUiMissionBoxObjectiveRects, $iHoverSlot, _
+                Mission_IsCurrentObjectiveMention(), $sObjective, $iX + 8, $iY + 9, $iW - 16, 16)
+    EndIf
     If Not $bShowReward Then
         Return
     EndIf
@@ -1086,41 +1105,55 @@ Func RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $iW, $iH, $bShowReward
     Local $iRemainingMaxW = ($iX + $iW) - $iRemainingX - 8
     RenderOutGameUi_DrawText($hGraphics, $sRemaining, $iRemainingX, $iY + 29, 9, $COLOR_BRAND_TEAL, False, $iRemainingMaxW, 16)
 
-    If $iRewardSlot < 0 Then
+    If $iHoverSlot < 0 Then
         Return
     EndIf
     Local $iRemainingW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sRemaining, 9, False)
     If $iRemainingW > $iRemainingMaxW Then $iRemainingW = $iRemainingMaxW
-    RenderOutGameUi_SetRewardHoverRect($g_aOutUiMissionBoxRewardRects, $iRewardSlot, _
+    RenderOutGameUi_SetLineHoverRect($g_aOutUiMissionBoxRewardRects, $iHoverSlot, _
             $iX + 8, $iY + 29, ($iRemainingX + $iRemainingW) - ($iX + 8), 16, $iX, $iW)
 EndFunc
 
-; Ligne de recompense « XP + icone + (reste N cours) » (issue #1079) : rect de
-; survol de la ligne et ancre de sa popup, centree horizontalement sur le bloc
-; objectif ($iBlockX/$iBlockW), pointe 2 px au-dessus de la ligne.
-Func RenderOutGameUi_SetRewardHoverRect(ByRef $aRects, $iRow, $iLineX, $iLineY, $iLineW, $iLineH, $iBlockX, $iBlockW)
+; Ligne du bloc objectif (recompense « XP + icone + (reste N cours) », issue
+; #1079 ; texte d'un objectif de mention, issue #1081) : rect de survol de la
+; ligne et ancre de sa popup, centree horizontalement sur le bloc objectif
+; ($iBlockX/$iBlockW), pointe 2 px au-dessus de la ligne.
+Func RenderOutGameUi_SetLineHoverRect(ByRef $aRects, $iRow, $iLineX, $iLineY, $iLineW, $iLineH, $iBlockX, $iBlockW)
     If $iRow < 0 Or $iRow >= UBound($aRects) Then
         Return
     EndIf
-    $aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_X] = $iLineX
-    $aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_Y] = $iLineY
-    $aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_W] = $iLineW
-    $aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_H] = $iLineH
-    $aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_X] = $iBlockX + Int($iBlockW / 2)
-    $aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y] = $iLineY - 2
+    $aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_X] = $iLineX
+    $aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_Y] = $iLineY
+    $aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_W] = $iLineW
+    $aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_H] = $iLineH
+    $aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_X] = $iBlockX + Int($iBlockW / 2)
+    $aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y] = $iLineY - 2
 EndFunc
 
-Func RenderOutGameUi_IsRewardHoverRectHit(ByRef $aRects, $iRow, $iMouseX, $iMouseY)
+; Texte de l'objectif (issue #1081) : survolable seulement si c'est une mention,
+; sur la largeur mesuree du texte ($iMaxW au plus) ; sinon largeur nulle, pour
+; qu'un rect d'un objectif precedent ne reste pas actif. Popup centree sur le
+; texte (maquette docs/exemple/hover_mention.png), pas sur le bloc.
+Func RenderOutGameUi_SetObjectiveHoverRect($hGraphics, ByRef $aRects, $iRow, $bMention, $sObjective, $iLineX, $iLineY, $iMaxW, $iLineH)
+    Local $iObjectiveW = 0
+    If $bMention Then
+        $iObjectiveW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sObjective, 10, False)
+        If $iObjectiveW > $iMaxW Then $iObjectiveW = $iMaxW
+    EndIf
+    RenderOutGameUi_SetLineHoverRect($aRects, $iRow, $iLineX, $iLineY, $iObjectiveW, $iLineH, $iLineX, $iObjectiveW)
+EndFunc
+
+Func RenderOutGameUi_IsLineHoverRectHit(ByRef $aRects, $iRow, $iMouseX, $iMouseY)
     If $iRow < 0 Or $iRow >= UBound($aRects) Then
         Return False
     EndIf
-    Local $iW = Int($aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_W])
-    Local $iH = Int($aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_H])
+    Local $iW = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_W])
+    Local $iH = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_H])
     If $iW <= 0 Or $iH <= 0 Then
         Return False
     EndIf
-    Local $iX = Int($aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_X])
-    Local $iY = Int($aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_Y])
+    Local $iX = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_X])
+    Local $iY = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_Y])
     Return HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH)
 EndFunc
 
@@ -1128,33 +1161,65 @@ EndFunc
 ; nombre de cours prevu, XP des heures sup (la moitie, valeur reellement
 ; creditee) au-dela. Meme rendu que la popup « Votre experience ».
 Func RenderOutGameUi_DrawRewardPopup($hGraphics, ByRef $aRects, $iRow, $iXp, $iCourses, $sLayerName)
-    If $iRow < 0 Or $iRow >= UBound($aRects) Then
-        Return
-    EndIf
-
     Local $mParams[]
     $mParams["xp"] = Int($iXp)
     $mParams["tours_max"] = Int($iCourses)
     $mParams["xp_sup"] = MissionXp_GetOvertimeReward($iXp)
 
-    Local $iAnchorX = Int($aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_X])
-    Local $iAnchorY = Int($aRects[$iRow][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y])
+    RenderOutGameUi_DrawLinePopup($hGraphics, $aRects, $iRow, L10n_Get("OutUi_MissionRewardPopup", $mParams), 220, True, $sLayerName)
+EndFunc
+
+; Popup d'un objectif de mention (issue #1081) : effectif requis, libelle de la
+; mention et note visee, sur deux lignes calees a gauche. Les lignes sont courtes
+; et coupees a la main : pas d'enroulement, qui les redecouperait.
+Func RenderOutGameUi_DrawMentionPopup($hGraphics, ByRef $aRects, $iRow, $iMinGrade, $iRequired, $sLayerName)
+    Local $mParams[]
+    $mParams["n"] = Int($iRequired)
+    $mParams["mention"] = Mission_GetMentionName($iMinGrade)
+    $mParams["note_min"] = Int($iMinGrade)
+
+    RenderOutGameUi_DrawLinePopup($hGraphics, $aRects, $iRow, _
+            L10n_Get("OutUi_MissionMentionPopupL1", $mParams) & @LF & L10n_Get("OutUi_MissionMentionPopupL2", $mParams), _
+            0, False, $sLayerName)
+EndFunc
+
+; Popup ancree sur une ligne du bloc objectif ($aRects[$iRow], cf.
+; RenderOutGameUi_SetLineHoverRect). Meme rendu que la popup « Votre experience »,
+; lignes centrees ou non ($bCenterLines).
+Func RenderOutGameUi_DrawLinePopup($hGraphics, ByRef $aRects, $iRow, $sContent, $iMaxWidth, $bCenterLines, $sLayerName)
+    If $iRow < 0 Or $iRow >= UBound($aRects) Then
+        Return
+    EndIf
+
+    Local $iAnchorX = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_X])
+    Local $iAnchorY = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y])
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, $sLayerName)
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
-            L10n_Get("OutUi_MissionRewardPopup", $mParams), _
-            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, True)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sContent, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, $iMaxWidth, $bCenterLines)
     PopupAnim_EndLayer($hGraphics, $sLayerName, False)
 EndFunc
 
 ; Survol de la ligne de recompense de l'encadre de mission de l'ecran $iSlot.
 Func RenderOutGameUi_IsMissionBoxRewardHovered($iSlot, $iMouseX, $iMouseY)
-    Return (RenderOutGameUi_IsRewardHoverRectHit($g_aOutUiMissionBoxRewardRects, $iSlot, $iMouseX, $iMouseY) ? 1 : 0)
+    Return (RenderOutGameUi_IsLineHoverRectHit($g_aOutUiMissionBoxRewardRects, $iSlot, $iMouseX, $iMouseY) ? 1 : 0)
 EndFunc
 
 ; Popup de recompense de la mission en cours, ancree sur l'encadre de l'ecran $iSlot.
 Func RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $iSlot)
     RenderOutGameUi_DrawRewardPopup($hGraphics, $g_aOutUiMissionBoxRewardRects, $iSlot, _
             Int($g_tMission[$MISSION_XP_REWARD]), Mission_GetTotalCoursesPlayed(), "mission_box_reward")
+EndFunc
+
+; Survol du texte de l'objectif de l'encadre de mission de l'ecran $iSlot (rect
+; de largeur nulle, donc jamais survole, si l'objectif n'est pas une mention).
+Func RenderOutGameUi_IsMissionBoxObjectiveHovered($iSlot, $iMouseX, $iMouseY)
+    Return (RenderOutGameUi_IsLineHoverRectHit($g_aOutUiMissionBoxObjectiveRects, $iSlot, $iMouseX, $iMouseY) ? 1 : 0)
+EndFunc
+
+; Popup de mention de la mission en cours, ancree sur l'encadre de l'ecran $iSlot.
+Func RenderOutGameUi_DrawMissionBoxMentionPopup($hGraphics, $iSlot)
+    RenderOutGameUi_DrawMentionPopup($hGraphics, $g_aOutUiMissionBoxObjectiveRects, $iSlot, _
+            Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]), Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]), "mission_box_mention")
 EndFunc
 
 ; Affichage generique d'une note d'eleve : « XX /20 », rouge si < 10, verte sinon.
@@ -1631,6 +1696,8 @@ Func RenderOutGameUi_ResetHover()
     $g_iOutUiHoveredMissionDifficulty = -1
     $g_iOutUiHoveredMissionReward = -1
     $g_iOutUiHoveredMissionBoxReward = 0
+    $g_iOutUiHoveredMissionObjective = -1
+    $g_iOutUiHoveredMissionBoxObjective = 0
     $g_iOutUiHoveredMissionPsy = -1
     $g_iOutUiTopBarHoverIcon = -1
 EndFunc
@@ -1644,9 +1711,11 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredBonus = -1
         $g_iOutUiHoveredSendStudent = 0
         $g_iOutUiHoveredMissionBoxReward = 0
+        $g_iOutUiHoveredMissionBoxObjective = 0
         $g_iOutUiHoveredMissionCharacter = RenderOutGameUi_GetHoveredMissionCharacter($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionDifficulty = RenderOutGameUi_GetHoveredMissionDifficulty($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionReward = RenderOutGameUi_GetHoveredMissionReward($iMouseX, $iMouseY)
+        $g_iOutUiHoveredMissionObjective = RenderOutGameUi_GetHoveredMissionObjective($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionPsy = RenderOutGameUi_GetHoveredMissionPsy($iMouseX, $iMouseY)
         $g_iOutUiHoveredMissionOffer = RenderOutGameUi_GetHoveredMissionOffer($iMouseX, $iMouseY)
         Return
@@ -1655,6 +1724,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     $g_iOutUiHoveredMissionCharacter = -1
     $g_iOutUiHoveredMissionDifficulty = -1
     $g_iOutUiHoveredMissionReward = -1
+    $g_iOutUiHoveredMissionObjective = -1
     $g_iOutUiHoveredMissionPsy = -1
     $g_iOutUiHoveredMissionOffer = -1
     If Not Scene_IsSchool() Then
@@ -1665,6 +1735,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
         $g_iOutUiHoveredSendStudent = Mission_HasActive() ? RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) : 0
         $g_iOutUiHoveredMissionBoxReward = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
+        $g_iOutUiHoveredMissionBoxObjective = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
         Return
     EndIf
 
@@ -1675,6 +1746,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
     $g_iOutUiHoveredSendStudent = Mission_HasActive() ? RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) : 0
     $g_iOutUiHoveredMissionBoxReward = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
+    $g_iOutUiHoveredMissionBoxObjective = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
 EndFunc
 
 ; Survol du bouton « Envoyer un eleve » (rect renseigne par

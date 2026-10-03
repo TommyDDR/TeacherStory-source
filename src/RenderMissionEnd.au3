@@ -90,6 +90,10 @@ Global $g_iMissionEndHoveredValidate = 0
 ; (popup de recompense, issue #1079).
 Global $g_iMissionEndHoveredObjectiveReward = 0
 
+; Survol du texte de l'objectif de cet encadre quand c'est une mention (popup de
+; mention, issue #1081).
+Global $g_iMissionEndHoveredObjectiveMention = 0
+
 Func MissionEnd_IsActive()
     Return $g_bMissionEndSequence
 EndFunc
@@ -429,6 +433,7 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         ; le prochain assistant (US #781).
         $g_iMissionEndHoveredConfiscated = MissionEnd_IsConfiscatedRectHovered($iMouseX, $iMouseY)
         $g_iMissionEndHoveredObjectiveReward = RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_MISSION_END, $iMouseX, $iMouseY)
+        $g_iMissionEndHoveredObjectiveMention = RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_MISSION_END, $iMouseX, $iMouseY)
     Else
         $g_iOutUiHoveredXp = 0
         $g_iOutUiHoveredGrade = 0
@@ -437,6 +442,7 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         $g_iMissionEndHoveredValidate = 0
         $g_iMissionEndHoveredConfiscated = 0
         $g_iMissionEndHoveredObjectiveReward = 0
+        $g_iMissionEndHoveredObjectiveMention = 0
     EndIf
 
     ; Phase RECAP : survol du bouton « Continuer » (popup d'aide, issue #423). Le
@@ -501,6 +507,9 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         MissionEnd_DrawBilanValidatePopup($hGraphics)
         If $g_iMissionEndHoveredObjectiveReward Then
             RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_MISSION_END)
+        EndIf
+        If $g_iMissionEndHoveredObjectiveMention Then
+            RenderOutGameUi_DrawMissionBoxMentionPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_MISSION_END)
         EndIf
     ElseIf $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         MissionEnd_DrawRecapContinuePopup($hGraphics)

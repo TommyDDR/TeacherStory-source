@@ -90,7 +90,8 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionPsyHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionDifficultyHoverRects(-$g_iOutUiMissionChoiceScrollY)
-    RenderOutGameUi_OffsetMissionRewardHoverRects(-$g_iOutUiMissionChoiceScrollY)
+    RenderOutGameUi_OffsetMissionLineHoverRects($g_aOutUiMissionRewardHoverRects, -$g_iOutUiMissionChoiceScrollY)
+    RenderOutGameUi_OffsetMissionLineHoverRects($g_aOutUiMissionObjectiveHoverRects, -$g_iOutUiMissionChoiceScrollY)
     ; Les hit-rects du bandeau sont desormais poses par l'overlay DrawTopBar (avec
     ; son propre offset de scroll), plus besoin de les reajuster ici (issue #421).
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
@@ -143,15 +144,17 @@ Func RenderOutGameUi_OffsetMissionDifficultyHoverRects($iOffsetY)
     Next
 EndFunc
 
-Func RenderOutGameUi_OffsetMissionRewardHoverRects($iOffsetY)
-    For $iOffer = 0 To UBound($g_aOutUiMissionRewardHoverRects) - 1
-        Local $iY = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_Y]) + $iOffsetY
-        Local $iH = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_H])
+; Recale sur le scroll les rects de survol d'une ligne du bloc objectif, un par
+; offre (recompense, issue #1079 ; objectif de mention, issue #1081).
+Func RenderOutGameUi_OffsetMissionLineHoverRects(ByRef $aRects, $iOffsetY)
+    For $iOffer = 0 To UBound($aRects) - 1
+        Local $iY = Int($aRects[$iOffer][$OUT_UI_MISSION_LINE_HOVER_Y]) + $iOffsetY
+        Local $iH = Int($aRects[$iOffer][$OUT_UI_MISSION_LINE_HOVER_H])
         Local $iVisibleY = ($iY < 0 ? 0 : $iY)
         Local $iVisibleBottom = (($iY + $iH) > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] ? $g_tEngine[$ENGINE_LOGICAL_HEIGHT] : ($iY + $iH))
-        $g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_Y] = $iVisibleY
-        $g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_H] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
-        $g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y] = Int($g_aOutUiMissionRewardHoverRects[$iOffer][$OUT_UI_MISSION_REWARD_HOVER_ANCHOR_Y]) + $iOffsetY
+        $aRects[$iOffer][$OUT_UI_MISSION_LINE_HOVER_Y] = $iVisibleY
+        $aRects[$iOffer][$OUT_UI_MISSION_LINE_HOVER_H] = ($iVisibleBottom > $iVisibleY ? $iVisibleBottom - $iVisibleY : 0)
+        $aRects[$iOffer][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y] = Int($aRects[$iOffer][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y]) + $iOffsetY
     Next
 EndFunc
 
@@ -169,7 +172,8 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
     ReDim $g_aOutUiMissionPsyHitRects[$iOfferCount][$OUT_UI_MISSION_PSY_HIT_FIELDS]
     ReDim $g_aOutUiMissionCharacterHoverRects[0][9]
     ReDim $g_aOutUiMissionDifficultyHoverRects[0][6]
-    ReDim $g_aOutUiMissionRewardHoverRects[$iOfferCount][$OUT_UI_MISSION_REWARD_HOVER_FIELDS]
+    ReDim $g_aOutUiMissionRewardHoverRects[$iOfferCount][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
+    ReDim $g_aOutUiMissionObjectiveHoverRects[$iOfferCount][$OUT_UI_MISSION_LINE_HOVER_FIELDS]
     RenderOutGameUi_ClampMissionChoiceScroll()
 
     Local $sTitle = L10n_Get("OutUi_MissionChoiceTitle")
@@ -409,6 +413,10 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     ; Meme cadre « objectif » que RenderOutGameUi_DrawMissionBox (issue #597).
     RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
     RenderOutGameUi_DrawText($hGraphics, $sObjective, $iObjectivesX + 10, $iObjectiveTextY, 10, $COLOR_BRAND_TEAL, False, $iObjectivesW - 20, 16)
+    ; Texte d'un objectif de mention survole : popup de mention (issue #1081).
+    RenderOutGameUi_SetObjectiveHoverRect($hGraphics, $g_aOutUiMissionObjectiveHoverRects, $iOfferIndex, _
+            RenderOutGameUi_IsMissionOfferObjectiveMention($iOfferIndex), $sObjective, _
+            $iObjectivesX + 10, $iObjectiveTextY, $iObjectivesW - 20, 16)
 
     Local $iRewardLineX = $iObjectivesX + 10
     Local $iRewardTextY = $iObjectiveBoxY + 32
@@ -429,7 +437,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     ; Ligne XP + icone + nombre de cours survolee : popup de recompense (issue #1079).
     Local $iRemainingW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sRemaining, 8, False)
     If $iRemainingW > $iRemainingMaxW Then $iRemainingW = $iRemainingMaxW
-    RenderOutGameUi_SetRewardHoverRect($g_aOutUiMissionRewardHoverRects, $iOfferIndex, _
+    RenderOutGameUi_SetLineHoverRect($g_aOutUiMissionRewardHoverRects, $iOfferIndex, _
             $iObjectivesX + 10, $iRewardTextY, ($iRewardLineX + $iRemainingW) - ($iObjectivesX + 10), 14, _
             $iObjectivesX, $iObjectivesW)
 
@@ -471,6 +479,17 @@ Func RenderOutGameUi_GetMissionOfferObjectiveText($iOfferIndex)
     Local $iRequired = Int($g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT])
     Local $iStudentCount = Int($g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
     Return Mission_FormatObjectiveText($iMinGrade, $iRequired, $iStudentCount)
+EndFunc
+
+; Vrai si l'objectif de l'offre est une mention (issue #1081).
+Func RenderOutGameUi_IsMissionOfferObjectiveMention($iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return False
+    EndIf
+
+    Return Mission_IsMentionObjective($g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE], _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT], _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_STUDENT_COUNT])
 EndFunc
 
 Func RenderOutGameUi_GetMissionOfferCacheKey($iOfferIndex)
@@ -683,7 +702,19 @@ EndFunc
 ; Offre dont la ligne de recompense est sous le curseur, -1 si aucune (issue #1079).
 Func RenderOutGameUi_GetHoveredMissionReward($iMouseX, $iMouseY)
     For $iOffer = 0 To UBound($g_aOutUiMissionRewardHoverRects) - 1
-        If RenderOutGameUi_IsRewardHoverRectHit($g_aOutUiMissionRewardHoverRects, $iOffer, $iMouseX, $iMouseY) Then
+        If RenderOutGameUi_IsLineHoverRectHit($g_aOutUiMissionRewardHoverRects, $iOffer, $iMouseX, $iMouseY) Then
+            Return $iOffer
+        EndIf
+    Next
+
+    Return -1
+EndFunc
+
+; Offre dont le texte de l'objectif (mention seulement) est sous le curseur, -1 si
+; aucune (issue #1081).
+Func RenderOutGameUi_GetHoveredMissionObjective($iMouseX, $iMouseY)
+    For $iOffer = 0 To UBound($g_aOutUiMissionObjectiveHoverRects) - 1
+        If RenderOutGameUi_IsLineHoverRectHit($g_aOutUiMissionObjectiveHoverRects, $iOffer, $iMouseX, $iMouseY) Then
             Return $iOffer
         EndIf
     Next
@@ -751,6 +782,11 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Return
     EndIf
 
+    If $g_iOutUiHoveredMissionObjective >= 0 And $g_iOutUiHoveredMissionObjective < UBound($g_aOutUiMissionObjectiveHoverRects) Then
+        RenderOutGameUi_DrawMissionMentionPopup($hGraphics, $g_iOutUiHoveredMissionObjective)
+        Return
+    EndIf
+
     If $g_iOutUiHoveredMissionPsy >= 0 And $g_iOutUiHoveredMissionPsy < UBound($g_aOutUiMissionPsyHitRects) Then
         Local $iPsyX = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_X])
         Local $iPsyW = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_W])
@@ -772,4 +808,15 @@ Func RenderOutGameUi_DrawMissionRewardPopup($hGraphics, $iOfferIndex)
 
     RenderOutGameUi_DrawRewardPopup($hGraphics, $g_aOutUiMissionRewardHoverRects, $iOfferIndex, _
             Int($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD]), Mission_GetTotalCoursesPlayedForOffer($iOfferIndex), "mc_reward")
+EndFunc
+
+; Popup de mention d'une offre (issue #1081), ancree sur le texte de son objectif.
+Func RenderOutGameUi_DrawMissionMentionPopup($hGraphics, $iOfferIndex)
+    If $iOfferIndex < 0 Or $iOfferIndex >= UBound($g_aMissionOffers) Then
+        Return
+    EndIf
+
+    RenderOutGameUi_DrawMentionPopup($hGraphics, $g_aOutUiMissionObjectiveHoverRects, $iOfferIndex, _
+            Int($g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_MIN_GRADE]), _
+            Int($g_aMissionOffers[$iOfferIndex][$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]), "mc_mention")
 EndFunc

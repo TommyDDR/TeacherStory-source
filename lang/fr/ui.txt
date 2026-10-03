@@ -378,6 +378,10 @@ Objective_MaxRepeaters=::n:: redoublant::s:: maximum
 Objective_MentionAB=Mentions 'Assez Bien' x ::n::
 Objective_MentionB=Mentions 'Bien' x ::n::
 Objective_MentionTB=Mentions 'Très Bien' x ::n::
+# Libellés de mention, repris dans la popup d'un objectif de mention (US #1081).
+Mention_AB=Assez Bien
+Mention_B=Bien
+Mention_TB=Très Bien
 
 # --- Valeurs (ancetres) : en-tete et ligne "Representee par" ---
 Valeur_HeaderPresent=Voici la valeur du présent :
@@ -489,6 +493,9 @@ OutUi_VolumeMusic=Musique
 OutUi_RemainingCourses=(reste ::count:: cours)
 # Popup de récompense au survol de la ligne XP + cours d'une offre (US #1079).
 OutUi_MissionRewardPopup=[0xFFC400]::xp::[0xFFFFFF] {xp} si vous finissez l'objectif avant [0xFFC400]::tours_max::[0xFFFFFF] cours ! [0xFFC400]::xp_sup::[0xFFFFFF] {xp} au delà.
+# Popup au survol d'un objectif de mention (US #1081) ; @LF assemblé en code.
+OutUi_MissionMentionPopupL1=[0xFFFFFF]::n:: élèves doivent avoir la mention ::mention::
+OutUi_MissionMentionPopupL2=[0xFFFFFF]minimum ( [0x376A45]::note_min::/20[0xFFFFFF] )
 ChezSoi_AssistantsTitle=Assistants
 # Intro de l'onglet « Objets de collection » (US #783) : markup couleur + gras (**).
 ChezSoi_RareItemsTitle=Objets rares (::owned::/::total::)
