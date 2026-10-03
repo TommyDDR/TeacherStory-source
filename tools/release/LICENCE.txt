@@ -11,7 +11,7 @@ Partage dans les Mêmes Conditions 4.0 International (CC BY-NC-SA 4.0) :
 http://creativecommons.org/licenses/by-nc-sa/4.0/
 
 - Attribution : ressources originales © Motion Twin. Texte de licence fourni
-  par les ayants droits : assets\LICENSE.txt
+  par les ayants droits : game\assets\LICENSE.txt
 - Pas d'utilisation commerciale : ni le jeu ni ses ressources ne peuvent être
   vendus ou utilisés à des fins commerciales.
 - Partage dans les mêmes conditions : toute redistribution, modifiée ou non,
@@ -20,8 +20,8 @@ http://creativecommons.org/licenses/by-nc-sa/4.0/
 Le jeu est distribué sous forme compilée. La licence n'impose pas la
 publication du code source.
 
-La police assets\fonts\537_DS-Digital.ttf provient d'un tiers et reste soumise
-à ses propres conditions.
+La police game\assets\fonts\537_DS-Digital.ttf provient d'un tiers et reste
+soumise à ses propres conditions.
 
 SQLite (sqlite3_x64.dll) est dans le domaine public :
 https://www.sqlite.org/copyright.html

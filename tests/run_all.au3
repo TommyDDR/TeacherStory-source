@@ -13,6 +13,7 @@
 #include "test_game_paths.au3"
 #include "test_version.au3"
 #include "test_log.au3"
+#include "test_launcher.au3"
 #include "test_localization.au3"
 #include "test_l10n_usage.au3"
 #include "test_save_serialize.au3"
@@ -54,6 +55,7 @@ _SQLite_Startup(_Test_SqliteDllPath(), False, 1)
 Test_GamePaths()
 Test_Version()
 Test_Log()
+Test_Launcher()
 Test_Localization()
 Test_L10nUsage()
 Test_SaveSerialize()
