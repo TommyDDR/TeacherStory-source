@@ -10,9 +10,9 @@
 
 Global $g_sTestDbPath = ""
 
-; Chemin de la DLL SQLite (x86/x64) cote src.
+; Chemin de la DLL SQLite (x86/x64) cote src, meme resolveur que le jeu.
 Func _Test_SqliteDllPath()
-    Return @ScriptDir & "\..\src\" & (@AutoItX64 ? "sqlite3_x64.dll" : "sqlite3.dll")
+    Return Game_ResolveSqliteDllPath(@ScriptDir & "\..\src", @AutoItX64 = 1)
 EndFunc
 
 ; Ouvre (au premier appel) une base temporaire fraiche et la seed. Retourne son

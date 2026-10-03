@@ -2065,7 +2065,7 @@ Global Const $CFG_LIGHTNING_DELAY_STEP = 2    ; delay = sub*2
 ;  TextFormat.size cote Flash est une taille en pixels, et l'em des deux .ttf vaut 1024
 ;  unites, donc un corps de 16 donne bien un em de 16 px.
 ; -------------------------------------------------------------------------------------
-Global Const $CFG_TEXT_FONT_DIR   = "assets/fonts"        ; relatif a @ScriptDir
+Global Const $CFG_TEXT_FONT_DIR   = "assets/fonts"        ; relatif au dossier du jeu (Game_ProjectPath)
 Global Const $CFG_TEXT_FILE_SMALL = "1893_small.ttf"
 Global Const $CFG_TEXT_FILE_BIG   = "1894_big.ttf"
 Global Const $CFG_TEXT_NAME_SMALL = "small"        ; nom de famille interne du .ttf

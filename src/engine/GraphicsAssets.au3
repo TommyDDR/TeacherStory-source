@@ -1,4 +1,5 @@
 #include <GDIPlus.au3>
+#include "GamePaths.au3"
 
 Func Render_LoadImage($sPath)
     Local $sFullPath = Game_ProjectPath($sPath)
@@ -50,8 +51,4 @@ Func Render_GetAssetHeight($iAsset)
     EndIf
 
     Return $g_aAssetHeights[$iAsset]
-EndFunc
-
-Func Game_ProjectPath($sRelativePath)
-    Return @ScriptDir & "\..\\" & StringReplace($sRelativePath, "/", "\")
 EndFunc

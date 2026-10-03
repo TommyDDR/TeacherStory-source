@@ -2766,7 +2766,10 @@ Func Game_Init()
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
     State_Init()
-    Save_Init(Game_ProjectPath("savegame.db"))
+    If Not Game_EnsureUserDataDir() Then
+        Game_FatalStartupError("Impossible de creer le dossier des donnees du joueur : " & Game_UserDataDir())
+    EndIf
+    Save_Init(Game_UserDataPath("savegame.db"))
     If $g_hSaveDb = 0 Then
         Game_FatalStartupError("Impossible d'ouvrir la base de sauvegarde. Le jeu ne peut pas continuer sans sauvegarde.")
     EndIf

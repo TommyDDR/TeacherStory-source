@@ -1,4 +1,5 @@
 #include-once
+#include "engine\GamePaths.au3"
 
 ; Localisation (i18n) - socle (issue #469).
 ;
@@ -151,7 +152,7 @@ EndFunc
 ; --- Interne : chargement des fichiers ---------------------------------------
 
 Func __L10n_Path($sLocale, $sFile)
-    Return @ScriptDir & "\..\lang\" & $sLocale & "\" & $sFile
+    Return Game_ProjectPath("lang/" & $sLocale & "/" & $sFile)
 EndFunc
 
 ; Parse ui.txt (cle=valeur) dans $mOut. Retourne le nb d'entrees, -1 si absent.
