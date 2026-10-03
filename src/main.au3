@@ -39,6 +39,9 @@ Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
 Global Const $GAME_BASE_WIDTH = 1350
 Global Const $GAME_BASE_HEIGHT = 630
+; Texte de l'ecran de chargement (issue #1100) : niveau de Render_GetBigFont,
+; qui vaut 6 * 2^(niveau - 1) px, soit 48 px.
+Global Const $LOADING_TEXT_FONT_LEVEL = 4
 ; Cadences d'animation de marche partagees (issue #990). Avant, chaque acteur
 ; portait sa propre valeur et James / les eleves n'avaient meme aucune constante
 ; nommee (120 en dur a trois endroits). Source unique ici ; les constantes de
@@ -528,10 +531,6 @@ Global Const $JAMES_SPONGE_IMPACT_OFFSET_X = -8
 Global Const $JAMES_SPONGE_IMPACT_OFFSET_Y = -6
 Global Const $JAMES_SPONGE_END_OFFSET_X = -20
 Global Const $JAMES_SPONGE_END_OFFSET_Y = 2
-Global Const $FPS_WATCHDOG_THRESHOLD = 180
-Global Const $FPS_WATCHDOG_TRIGGER_MS = 2100
-Global Const $FPS_WATCHDOG_TEXT = "Low FPS"
-Global Const $FPS_WATCHDOG_COLOR = 0xFFFF2020
 Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
 ; Animation "pop" a l'apparition d'un nouvel element des barres eleve (#648) :
@@ -1277,8 +1276,6 @@ Global Enum _
     $ENGINE_FRAME_COUNTER, _
     $ENGINE_FPS_TIMER, _
     $ENGINE_LAST_FPS, _
-    $ENGINE_FPS_WATCHDOG_LOW_MS, _
-    $ENGINE_FPS_WATCHDOG_ACTIVE, _
     $ENGINE_MOUSE_X, _
     $ENGINE_MOUSE_Y, _
     $ENGINE_MOUSE_LEFT_DOWN, _
@@ -2286,17 +2283,6 @@ Global $g_fHudDisplayedHp = 0.0
 ; et il est inclus avant le module.
 Global $g_fHudRemoveHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
-Global $g_hBitmapFontImage = 0
-Global $g_aBitmapFontChars[0]
-; Index caractere -> indice de glyphe, construit au chargement de la police
-; (issue #737) : la recherche etait un balayage lineaire par caractere dessine.
-Global $g_mBitmapFontGlyphIndex[]
-Global $g_aBitmapFontGlyphs[0][7]
-Global $g_aBitmapFontTintColors[0]
-Global $g_aBitmapFontTintImages[0]
-Global $g_iBitmapFontLineHeight = 0
-Global $g_iBitmapFontBaselineBottomPadding = 0
-Global $g_iBitmapFontLetterSpacing = 1
 Global Enum _
         $HUD_SLOT_NONE = -1, _
         $HUD_SLOT_SKILL, _
@@ -2464,7 +2450,6 @@ Global $g_iRoomMaskImageHeight = 0
 Global $g_aRoomMaskAlphaProc = 0
 Global $g_aMemsetProc = 0
 Global $g_aGlowApplyProc = 0
-Global $g_aBitmapTintProc = 0
 Global $g_aBitmapGrayscaleProc = 0
 Global $g_hActiveRoomMaskedWallBitmap = 0
 ; Buffers PERSISTANTS du composite du mur masque (issue #737). Le composite
@@ -2553,7 +2538,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
-#include "engine/GraphicsBitmapFont.au3"
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
 #include "PopupAnim.au3"
@@ -2717,8 +2701,6 @@ Func Engine_CreateState()
     $tState[$ENGINE_FRAME_TIMER] = TimerInit()
     $tState[$ENGINE_FPS_TIMER] = TimerInit()
     $tState[$ENGINE_LAST_FPS] = 0
-    $tState[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
-    $tState[$ENGINE_FPS_WATCHDOG_ACTIVE] = False
     $tState[$ENGINE_HOVER_STUDENT] = -1
     $tState[$ENGINE_DETAIL_STUDENT] = -1
     $tState[$ENGINE_GAME_VIEW_X] = 0
@@ -2797,7 +2779,6 @@ Func Game_Init()
     ; donc elles doivent etre resolues avant le 1er appel).
     ScenePath_EnsureGraphsInitialized()
     Game_CreateWindow()
-    Render_LoadBitmapFont()
     Render_CreateTargets()
     Game_ShowLoadingScreen()
     ; Moteur de particules (US #787) : sa planche de sprites et ses polices
@@ -2836,8 +2817,6 @@ Func Game_Init()
     $g_tCamera[$CAMERA_INTRO_TIMER] = TimerInit()
     $g_tEngine[$ENGINE_FRAME_TIMER] = TimerInit()
     $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
-    $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
-    $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = False
     Render_RebuildStaticScene()
     Sound_Init()
 EndFunc
@@ -2919,27 +2898,33 @@ Func Game_ShowLoadingScreen()
         Return
     EndIf
 
+    ; Fond : meme violet que les fondus de scene.
     If $g_tEngine[$ENGINE_LOGICAL_GFX] = 0 Then
-        GUISetBkColor(0x2B1E41, $g_tEngine[$ENGINE_GUI])
+        GUISetBkColor($FADE_COLOR, $g_tEngine[$ENGINE_GUI])
         Return
     EndIf
 
-    Local $hBrush = Render_CreateSolidBrush(0xFF2B1E41)
-    _GDIPlus_GraphicsFillRect($g_tEngine[$ENGINE_LOGICAL_GFX], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrush)
+    Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $iWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+
+    Local $hBrush = Render_CreateSolidBrush(BitOR(0xFF000000, $FADE_COLOR))
+    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $iWidth, $iHeight, $hBrush)
     _GDIPlus_BrushDispose($hBrush)
 
-    Local $sLoading = L10n_Get("Loading")
-    Local $iScale = 2
-    Local $iTextWidth = 0
-    Local $iTextX = 0
-    Local $iTextY = 0
+    ; Texte en police big (issue #1100), deja chargee par Render_CreateTargets.
+    ; Centre sur les deux axes par le format, dans un cadre couvrant l'ecran :
+    ; aucune mesure necessaire.
+    Local $hFormat = _GDIPlus_StringFormatCreate()
+    _GDIPlus_StringFormatSetAlign($hFormat, 1)
+    _GDIPlus_StringFormatSetLineAlign($hFormat, 1)
+    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iWidth, $iHeight)
+    Local $hTextBrush = Render_CreateSolidBrush($COLOR_WHITE)
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, L10n_Get("Loading"), Render_GetBigFont($LOADING_TEXT_FONT_LEVEL), _
+            $tLayout, $hFormat, $hTextBrush)
+    _GDIPlus_BrushDispose($hTextBrush)
+    _GDIPlus_StringFormatDispose($hFormat)
 
-    If $g_hBitmapFontImage <> 0 Then
-        $iTextWidth = Render_MeasureBitmapFontTextWidth($sLoading, $iScale)
-        $iTextX = Int(($g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTextWidth) / 2)
-        $iTextY = Int(($g_tEngine[$ENGINE_LOGICAL_HEIGHT] - ($g_iBitmapFontLineHeight * $iScale)) / 2)
-        Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sLoading, $iTextX, $iTextY, $iScale, -1, $COLOR_WHITE)
-    EndIf
     Render_Present()
 EndFunc
 
@@ -4167,39 +4152,6 @@ Func Render_ReleaseGlowApplyProc()
     If IsArray($g_aGlowApplyProc) And UBound($g_aGlowApplyProc) > 0 And $g_aGlowApplyProc[0] <> 0 Then
         DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_aGlowApplyProc[0], "ulong_ptr", 0, "dword", 0x4000)
         $g_aGlowApplyProc = 0
-    EndIf
-EndFunc
-
-Func Render_GetBitmapTintProc()
-    Local $bProc
-    If @AutoItX64 Then
-        $bProc = Binary("0x4885c90f84e50000004c8b194989c84d85db0f84d600000041554154555756534c8b690c4d85ed0f84c40000008b412089c789c30fb6f4440fb6c88b411cc1ef18c1eb1085c00f84940000008b41184531e40fb6db400fb6f6bd818080806690418b5008490fafd44989d2418b50144889d1490fafcc85c074664d01d331d24d8d540d000f1f40008d0c950000000083c201420fb64419030fafc7480fafc548c1e8270fb6c0c1e00809d8c1e00809f0c1e0084409c84189040a418b401839c272c6418d542401413b501c73134d8b184d8b680c4983c401eb86660f1f4400005bb8010000005e5f5d415c415dc331c0c35b31c05e5f5d415c415dc3")
-    Else
-        $bProc = Binary("0x5557565383ec0c8b6c242085ed0f84dd0000008b750085f60f84d20000008b5d0885db0f84c70000008b451889c789c20fb6cc884424078b4514c1ea10890c24c1ef188854240685c00f848e000000c74424080000000089f28b4c24088b75048b45100faff10faf4d0c85c0746f669001d901d631db2e8db4260000000066900fb6549e03b88180808083c30183c1040fafd7f7e20fb64424078841fc0fb60424c1ea078841fd0fb64424068851ff8841fe8b451039c372c783442408018b7424083b7514731689f18b75048b55008b5d080faff10faf4d0c85c0759383c40cb8010000005b5e5f5dc204008d74260083c40c31c05b5e5f5dc20400")
-    EndIf
-    Local $iLength = BinaryLen($bProc)
-    Local $aProc = DllCall("kernel32.dll", "ptr", "VirtualAlloc", "ptr", 0, "ulong_ptr", $iLength, "dword", 0x1000, "dword", 0x0040)
-    If @error Or Not IsArray($aProc) Or $aProc[0] = 0 Then
-        Return 0
-    EndIf
-
-    Local $tProc = DllStructCreate("byte[" & $iLength & "]", $aProc[0])
-    DllStructSetData($tProc, 1, $bProc)
-    Return $aProc
-EndFunc
-
-Func Render_EnsureBitmapTintProc()
-    If IsArray($g_aBitmapTintProc) And UBound($g_aBitmapTintProc) > 0 And $g_aBitmapTintProc[0] <> 0 Then
-        Return True
-    EndIf
-    $g_aBitmapTintProc = Render_GetBitmapTintProc()
-    Return (IsArray($g_aBitmapTintProc) And UBound($g_aBitmapTintProc) > 0 And $g_aBitmapTintProc[0] <> 0)
-EndFunc
-
-Func Render_ReleaseBitmapTintProc()
-    If IsArray($g_aBitmapTintProc) And UBound($g_aBitmapTintProc) > 0 And $g_aBitmapTintProc[0] <> 0 Then
-        DllCall("kernel32.dll", "int", "VirtualFree", "ptr", $g_aBitmapTintProc[0], "ulong_ptr", 0, "dword", 0x4000)
-        $g_aBitmapTintProc = 0
     EndIf
 EndFunc
 
@@ -6022,8 +5974,6 @@ Func Game_Update()
         $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
     EndIf
 
-    Engine_UpdateFpsWatchdog()
-
     ; Audio : la musique d'ambiance suit la scene active et boucle. Place avant
     ; le return « Chez soi » pour que la musique continue meme sur cet ecran fige.
     ; Hors des ecrans ecole / staff / home, on met la musique en pause (issue #329).
@@ -6190,21 +6140,6 @@ Func RenderOutGameUi_UpdateHoverArrowAnimation()
     EndIf
 EndFunc
 
-Func Engine_UpdateFpsWatchdog()
-    Local $iLastFps = $g_tEngine[$ENGINE_LAST_FPS]
-    If $iLastFps <= 0 Then
-        Return
-    EndIf
-
-    If $iLastFps < $FPS_WATCHDOG_THRESHOLD Then
-        $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] += $g_tEngine[$ENGINE_DELTA_MS]
-    Else
-        $g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] = 0
-    EndIf
-
-    $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] = ($g_tEngine[$ENGINE_FPS_WATCHDOG_LOW_MS] >= $FPS_WATCHDOG_TRIGGER_MS)
-EndFunc
-
 ; Convertit une vitesse de l'echelle unique (px monde / seconde) vers l'unite
 ; interne des acteurs d'axe (unites k / milliseconde), issue #992. Appelee a la
 ; declaration des constantes $X_SPEED_K, donc une fois au demarrage : les
@@ -6343,7 +6278,6 @@ EndFunc
 
 Func Render_Frame()
     RenderOutGameUi_UpdateLayout()
-    Local Static $bLastFpsWatchdogActive = False
     ; Les ecrans plein ecran (chez soi, choix de skill, bilan) recouvrent toute
     ; l'UI hors-jeu sans toucher sa cle de cache : on l'invalide tant qu'ils sont
     ; affiches pour forcer un redraw complet au retour dans la scene (sinon seule
@@ -6357,8 +6291,6 @@ Func Render_Frame()
         ; Ecran non defilant : offset 0 (US #887).
         GrandesVacances_Render()
         RenderOutGameUi_DrawTopBar($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawFpsWatchdog()
-        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
         Show_Fps()
         Return
@@ -6375,8 +6307,6 @@ Func Render_Frame()
         ChezSoi_DrawSkillPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Popup d'objet de collection au survol, meme principe (US #783).
         ChezSoi_DrawCollectionPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawFpsWatchdog()
-        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
         Show_Fps()
         Return
@@ -6390,8 +6320,6 @@ Func Render_Frame()
         SkillChoice_DrawHoverOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Bandeau decale du defilement : la page defile en un bloc (US #887).
         SkillChoice_DrawTopBarOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawFpsWatchdog()
-        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
         Show_Fps()
         Return
@@ -6409,8 +6337,6 @@ Func Render_Frame()
         ; Popup d'experience au survol, dessinee hors cache par-dessus le bilan
         ; (le calque est blit a chaque frame, le survol se rafraichit donc seul) (issue #349).
         MissionEnd_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawFpsWatchdog()
-        $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
         Render_Present()
         Show_Fps()
         Return
@@ -6440,28 +6366,10 @@ Func Render_Frame()
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
     RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Render_DrawFpsWatchdog()
-    $bLastFpsWatchdogActive = $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE]
     Perf_Begin($PERF_SECTION_PRESENT)
     Render_Present()
     Perf_End($PERF_SECTION_PRESENT)
     Show_Fps()
-EndFunc
-
-Func Render_DrawFpsWatchdog()
-    If Not $g_tEngine[$ENGINE_FPS_WATCHDOG_ACTIVE] Then
-        Return
-    EndIf
-
-    Local $iScale = 5
-    Local $iTextWidth = Render_MeasureBitmapFontTextWidth($FPS_WATCHDOG_TEXT, $iScale)
-    Local $iX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTextWidth - 8
-    Local $iY = 8
-    If $iX < 0 Then
-        $iX = 0
-    EndIf
-
-    Render_DrawBitmapFontTextToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $FPS_WATCHDOG_TEXT, $iX, $iY, $iScale, -1, $FPS_WATCHDOG_COLOR)
 EndFunc
 
 Func Show_Fps()
@@ -7139,9 +7047,7 @@ Func Render_RegisterEngineDisposers()
     Render_RegisterDisposer("Render_ReleaseAlphaProc")
     Render_RegisterDisposer("Render_ReleaseGlowApplyProc")
     Render_RegisterDisposer("Render_ReleaseMemsetProc")
-    Render_RegisterDisposer("Render_ReleaseBitmapTintProc")
     Render_RegisterDisposer("Render_ReleaseBitmapGrayscaleProc")
-    Render_RegisterDisposer("Render_DisposeBitmapFont")
 EndFunc
 
 Func Game_Shutdown()
