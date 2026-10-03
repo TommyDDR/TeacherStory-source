@@ -73,10 +73,53 @@ puis, dans l'installation à mettre à jour, un `launcher.ini` :
 manifest_url=C:\dev\codex\TeacherStory\dist\latest.json
 ```
 
+## Rapports de crash
+
+Quand le jeu plante, le launcher le détecte (erreur fatale AutoIt sur la sortie
+du jeu, lancé avec `/ErrorStdOut`, ou code de sortie non nul) et propose au
+joueur de créer un rapport. Le joueur l'envoie lui-même à l'auteur, en
+attendant l'envoi en ligne.
+
+Le rapport est un zip dans `%LOCALAPPDATA%\TeacherStory\reports\`, nommé
+`TeacherStory-crash-<version>-<AAAAMMJJ-HHMMSS>.zip` :
+
+- `report.json` : version du jeu et du launcher, Windows, horodatage, code de
+  sortie et message d'erreur (format décrit en tête de `src/BugReport.au3`) ;
+- `game.log` et son archive `game.1.log`, `launcher.log` ;
+- `savegame.db` (et `savegame.db-wal` s'il existe) si le joueur a coché la case.
+
+Ni le message ni les journaux ne contiennent de chemin complet : le dossier du
+profil Windows y est remplacé par `%USERPROFILE%`. Pour rejouer une sauvegarde
+reçue, la copier avec son `-wal` à la racine du dépôt (après avoir mis la
+sienne de côté).
+
+Le message d'un crash ressemble à :
+
+```
+"TeacherStoryGame.exe" (41234) : ==> Variable used without being declared.:
+```
+
+Un code de sortie sans message (`0xC0000005`, par exemple) est un crash natif
+(DLL, mémoire) ou un jeu tué par le joueur : `game.log` dit ce qui précédait.
+
 ## Retrouver la ligne d'un crash
 
-Une erreur fatale AutoIt cite un numéro de ligne (`Line 12345`). Il désigne la
-ligne du **script fusionné** de la version concernée, attaché à la release
-privée correspondante : `TeacherStory-x.y.z-stripped.au3` pour le jeu,
-`TeacherStory-x.y.z-launcher-stripped.au3` pour le launcher. Ces fichiers sont
-le code source complet : ils ne quittent jamais ce dépôt privé.
+Le numéro entre parenthèses n'est **pas** la ligne du script fusionné de la
+version (`TeacherStory-x.y.z-stripped.au3`) : Aut2Exe compile le script sans
+ses lignes vides, ses commentaires ni ses `#pragma`, et une instruction coupée
+par ` _` n'y compte que pour une ligne. L'écart varie d'un endroit à l'autre
+(52 lignes vers le milieu du script de la 0.1.1). Pour retrouver la ligne :
+
+```
+powershell -ExecutionPolicy Bypass -File tools\crash_line.ps1 -Version 0.2.0 -Line 41234
+```
+
+Le script prend le script fusionné dans `build\stripped\`, sinon le télécharge
+depuis la release privée `v0.2.0`, rejoue la numérotation d'Aut2Exe et affiche
+la ligne fautive, sa fonction et quelques lignes autour. `-Launcher` vise le
+script du launcher, `-Script <chemin>` un script quelconque.
+
+Les scripts fusionnés sont attachés à la release privée de chaque version :
+`TeacherStory-x.y.z-stripped.au3` pour le jeu,
+`TeacherStory-x.y.z-launcher-stripped.au3` pour le launcher. Ce sont le code
+source complet : ils ne quittent jamais ce dépôt privé.

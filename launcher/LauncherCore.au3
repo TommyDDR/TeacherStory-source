@@ -5,7 +5,8 @@
 #include "..\src\Log.au3"
 
 ; Coeur du launcher de Teacher Story (issue #1093) : toute la logique de mise a
-; jour, sans interface, pour etre testee hors du launcher (tests\test_launcher).
+; jour et de capture des crashs du jeu (#1095), sans interface, pour etre testee
+; hors du launcher (tests\test_launcher).
 ;
 ; Installation (dossier choisi par le joueur, qui doit etre modifiable) :
 ;
@@ -29,6 +30,11 @@ Global Const $LAUNCHER_PACKAGE_ROOT = "TeacherStory"
 Global Const $LAUNCHER_STAGING_DIR = "update.tmp"
 Global Const $LAUNCHER_OLD_SUFFIX = ".old"
 Global Const $LAUNCHER_DEFAULT_MANIFEST_URL = "https://github.com/TommyDDR/TeacherStory-releases/releases/latest/download/latest.json"
+
+; Capture des crashs (issue #1095).
+Global Const $LAUNCHER_EXIT_CODE_UNKNOWN = -1
+Global Const $LAUNCHER_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+Global Const $LAUNCHER_CRASH_MESSAGE_LINES = 20
 
 ; Manifest latest.json, une fois lu.
 Global Enum _
@@ -286,10 +292,97 @@ Func Launcher_CleanupLeftovers($sInstallDir, $sSelfExe)
     DirRemove($sInstallDir & "\" & $LAUNCHER_STAGING_DIR, 1)
 EndFunc
 
+; --- Capture des crashs du jeu (issue #1095) ---------------------------------------
+
+; Lance $sCommand, sortie d'erreur fusionnee dans la sortie standard, et attend
+; sa fin en vidant la sortie en continu (un tampon plein bloquerait le jeu).
+; $sOutput recoit les $iTailChars derniers caracteres de la sortie. Renvoie le
+; code de sortie, $LAUNCHER_EXIT_CODE_UNKNOWN s'il est illisible ; @error = 1 si
+; le lancement echoue.
+Func Launcher_RunAndCapture($sCommand, $sWorkDir, $iShowFlag, $iTailChars, ByRef $sOutput)
+    $sOutput = ""
+    Local $iPid = Run($sCommand, $sWorkDir, $iShowFlag, $STDERR_MERGED)
+    If @error Or $iPid = 0 Then Return SetError(1, 0, $LAUNCHER_EXIT_CODE_UNKNOWN)
+    ; Handle ouvert aussitot : il garde le code de sortie lisible une fois le
+    ; processus termine.
+    Local $aOpen = DllCall("kernel32.dll", "handle", "OpenProcess", "dword", $LAUNCHER_PROCESS_QUERY_LIMITED_INFORMATION, "bool", False, "dword", $iPid)
+    Local $hProcess = (@error ? 0 : $aOpen[0])
+
+    While ProcessExists($iPid)
+        $sOutput = Launcher_KeepTail($sOutput & StdoutRead($iPid), $iTailChars)
+        Sleep(100)
+    WEnd
+    While 1
+        Local $sChunk = StdoutRead($iPid)
+        If @error Then ExitLoop
+        $sOutput = Launcher_KeepTail($sOutput & $sChunk, $iTailChars)
+    WEnd
+
+    Local $iExitCode = $LAUNCHER_EXIT_CODE_UNKNOWN
+    If $hProcess Then
+        Local $aCode = DllCall("kernel32.dll", "bool", "GetExitCodeProcess", "handle", $hProcess, "dword*", 0)
+        If Not @error And $aCode[0] Then $iExitCode = $aCode[2]
+        DllCall("kernel32.dll", "bool", "CloseHandle", "handle", $hProcess)
+    EndIf
+    Return $iExitCode
+EndFunc
+
 ; Garde les $iMaxChars derniers caracteres de $sText (fin de la sortie du jeu).
 Func Launcher_KeepTail($sText, $iMaxChars)
     If StringLen($sText) <= $iMaxChars Then Return $sText
     Return StringRight($sText, $iMaxChars)
+EndFunc
+
+; Erreur fatale AutoIt dans la sortie du jeu, lance avec /ErrorStdOut : la
+; derniere ligne '"<chemin>" (<ligne>) : ==> <message>' et ce qui la suit (rien
+; pour un exe compile, la ligne de code fautive pour un script lance par
+; AutoIt3.exe), le chemin reduit au nom du fichier : il contient le nom
+; d'utilisateur. "" si la sortie n'en contient pas.
+;
+; Le numero de ligne d'un exe compile n'est pas celui du script fusionne :
+; tools\crash_line.ps1 retrouve la ligne (RELEASING.md).
+Func Launcher_ExtractFatalError($sOutput)
+    ; .*\n gourmand essaye avant ^ : la derniere erreur l'emporte.
+    Local $aMatch = StringRegExp($sOutput, '(?s)(?:.*\n|^)"([^"\r\n]*)" (\(\d+\) : ==> .*)$', 1)
+    If @error Then Return ""
+    Return StringStripWS('"' & Log_FileName($aMatch[0]) & '" ' & $aMatch[1], 3)
+EndFunc
+
+; Les $iMaxLines dernieres lignes non vides de $sText (message d'un arret sans
+; erreur AutoIt : erreur de demarrage ecrite par le jeu, par exemple).
+Func Launcher_GetLastLines($sText, $iMaxLines)
+    Local $aLines = StringSplit(StringStripCR($sText), @LF, 2)
+    Local $sOut = ""
+    Local $iKept = 0
+    For $i = UBound($aLines) - 1 To 0 Step -1
+        If StringStripWS($aLines[$i], 3) = "" Then ContinueLoop
+        $sOut = StringStripWS($aLines[$i], 2) & ($sOut = "" ? "" : @CRLF & $sOut)
+        $iKept += 1
+        If $iKept >= $iMaxLines Then ExitLoop
+    Next
+    Return $sOut
+EndFunc
+
+; Message d'un arret du jeu : l'erreur fatale AutoIt, sinon la fin de la sortie.
+Func Launcher_GetCrashMessage($sOutput)
+    Local $sFatal = Launcher_ExtractFatalError($sOutput)
+    If $sFatal <> "" Then Return $sFatal
+    Return Launcher_GetLastLines($sOutput, $LAUNCHER_CRASH_MESSAGE_LINES)
+EndFunc
+
+; Le jeu a-t-il plante ? Erreur fatale AutoIt captee, ou code de sortie connu
+; et non nul (crash natif, processus tue, erreur de demarrage).
+Func Launcher_IsCrash($iExitCode, $sOutput)
+    If Launcher_ExtractFatalError($sOutput) <> "" Then Return True
+    Return ($iExitCode <> 0 And $iExitCode <> $LAUNCHER_EXIT_CODE_UNKNOWN)
+EndFunc
+
+; Code de sortie lisible : decimal, ou hexadecimal pour un code d'exception
+; Windows (0xC0000005 = acces memoire invalide).
+Func Launcher_DescribeExitCode($iExitCode)
+    If $iExitCode = $LAUNCHER_EXIT_CODE_UNKNOWN Then Return "code inconnu"
+    If $iExitCode > 0xFFFF Then Return "code 0x" & Hex($iExitCode, 8)
+    Return "code " & $iExitCode
 EndFunc
 
 ; Le dossier accepte-t-il l'ecriture (pas Program Files, pas en lecture seule) ?

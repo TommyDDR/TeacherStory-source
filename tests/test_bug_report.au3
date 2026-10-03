@@ -1,0 +1,131 @@
+#include-once
+#include "..\src\BugReport.au3"
+#include "..\launcher\LauncherCore.au3"
+#include "_assert.au3"
+
+; Tests des rapports de bug locaux (issue #1095).
+;
+; Contrat teste :
+;   1. LE JSON : echappements (guillemets, barres obliques inverses, retours a
+;      la ligne, caracteres de controle), relus a l'identique par le lecteur
+;      JSON du launcher ; nombres, null, booleens et liste des fichiers.
+;   2. L'HORODATAGE : ISO 8601 avec decalage UTC, positif, negatif ou nul.
+;   3. LE NOM DU ZIP : type, version, horodatage ; version douteuse omise.
+;   4. LES CHEMINS : dossier du profil Windows (nom d'utilisateur) masque.
+;   5. LA CREATION, sur un vrai zip relu par tar : report.json et fichiers
+;      presents (meme ouverts en ecriture, comme launcher.log), absents ignores,
+;      dossier de travail supprime, deux rapports de la meme seconde distincts,
+;      dossier au nom accentue.
+
+Global $g_sTestBugReportDir = ""
+
+Func _Test_BugReportWrite($sPath, $sText)
+    Local $hFile = FileOpen($sPath, 2 + 8 + 256)
+    FileWrite($hFile, $sText)
+    FileClose($hFile)
+EndFunc
+
+Func _Test_BugReportRead($sPath)
+    Local $hFile = FileOpen($sPath, 256)
+    If $hFile = -1 Then Return "<absent>"
+    Local $sText = FileRead($hFile)
+    FileClose($hFile)
+    Return $sText
+EndFunc
+
+; Rapport de reference, horodatage fixe.
+Func _Test_BugReportSample()
+    Local $aInfo = BugReport_NewInfo($BUGREPORT_TYPE_CRASH, "0.2.0", "0.2.1")
+    $aInfo[$BUGREPORT_CREATED_AT] = "2026-10-03T21:55:01+02:00"
+    Return $aInfo
+EndFunc
+
+Func Test_BugReport()
+    _Test_Section("Rapports de bug (#1095)")
+
+    ; --- 1. JSON ------------------------------------------------------------------------
+    Local $sTricky = 'Il a dit "non" \ fin' & @CRLF & @TAB & "suite" & Chr(1) & " " & ChrW(0xE9) & "t" & ChrW(0xE9)
+    _eq(BugReport_JsonEscape($sTricky), 'Il a dit \"non\" \\ fin\r\n\tsuite\u0001 ' & ChrW(0xE9) & "t" & ChrW(0xE9), _
+            "echappements JSON (accents gardes tels quels)")
+    _eq(Launcher_JsonUnescape(BugReport_JsonEscape($sTricky)), $sTricky, "chaine relue a l'identique par le lecteur du launcher")
+
+    Local $aInfo = _Test_BugReportSample()
+    _ok(StringLen($aInfo[$BUGREPORT_OS]) > 0, "rapport vierge : OS renseigne")
+    $aInfo[$BUGREPORT_MESSAGE] = '"TeacherStoryGame.exe" (41234) : ==> Variable used without being declared.:'
+    $aInfo[$BUGREPORT_EXIT_CODE] = 1
+    $aInfo[$BUGREPORT_FILES] = "game.log|launcher.log"
+    Local $sJson = BugReport_BuildJson($aInfo)
+    _ok(StringInStr($sJson, '"format": 1,') > 0, "json : format 1")
+    _eq(__Launcher_JsonString($sJson, "type"), "crash", "json : type")
+    _eq(__Launcher_JsonString($sJson, "created_at"), "2026-10-03T21:55:01+02:00", "json : horodatage")
+    _eq(__Launcher_JsonString($sJson, "game_version"), "0.2.0", "json : version du jeu")
+    _eq(__Launcher_JsonString($sJson, "launcher_version"), "0.2.1", "json : version du launcher")
+    _eq(__Launcher_JsonString($sJson, "message"), $aInfo[$BUGREPORT_MESSAGE], "json : message relu (guillemets echappes)")
+    _eq(__Launcher_JsonString($sJson, "description"), "", "json : description vide pour un crash")
+    _ok(StringInStr($sJson, '"exit_code": 1,') > 0, "json : code de sortie numerique")
+    _ok(StringInStr($sJson, '"save_included": false,') > 0, "json : sauvegarde non jointe")
+    _ok(StringInStr($sJson, '"files": ["game.log", "launcher.log"]') > 0, "json : liste des fichiers")
+    $aInfo[$BUGREPORT_EXIT_CODE] = ""
+    $aInfo[$BUGREPORT_SAVE_INCLUDED] = True
+    $aInfo[$BUGREPORT_FILES] = ""
+    $sJson = BugReport_BuildJson($aInfo)
+    _ok(StringInStr($sJson, '"exit_code": null,') > 0, "json : code de sortie absent = null")
+    _ok(StringInStr($sJson, '"save_included": true,') > 0, "json : sauvegarde jointe")
+    _ok(StringInStr($sJson, '"files": []') > 0, "json : liste de fichiers vide")
+
+    ; --- 2. Horodatage ------------------------------------------------------------------
+    _eq(BugReport_FormatTimestamp(2026, 10, 3, 21, 55, 1, 120), "2026-10-03T21:55:01+02:00", "horodatage UTC+2")
+    _eq(BugReport_FormatTimestamp(2026, 1, 9, 7, 5, 0, -330), "2026-01-09T07:05:00-05:30", "horodatage UTC-5:30")
+    _eq(BugReport_FormatTimestamp(2026, 12, 31, 23, 59, 59, 0), "2026-12-31T23:59:59+00:00", "horodatage UTC")
+    _ok(StringRegExp(BugReport_Now(), '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$'), "horodatage courant au format ISO 8601")
+
+    ; --- 3. Nom du zip ------------------------------------------------------------------
+    $aInfo = _Test_BugReportSample()
+    _eq(BugReport_GetFileName($aInfo), "TeacherStory-crash-0.2.0-20261003-215501.zip", "nom du zip")
+    $aInfo[$BUGREPORT_GAME_VERSION] = ""
+    _eq(BugReport_GetFileName($aInfo), "TeacherStory-crash-20261003-215501.zip", "nom du zip sans version connue")
+    $aInfo[$BUGREPORT_GAME_VERSION] = "..\x"
+    _eq(BugReport_GetFileName($aInfo), "TeacherStory-crash-20261003-215501.zip", "version douteuse omise du nom")
+
+    ; --- 4. Chemins -----------------------------------------------------------------------
+    _eq(BugReport_SanitizePaths("Echec : C:\USERS\Bob\AppData\Local\TeacherStory", "C:\Users\Bob"), _
+            "Echec : %USERPROFILE%\AppData\Local\TeacherStory", "profil Windows masque (casse ignoree)")
+    _eq(BugReport_SanitizePaths("C:\Users\Bob", ""), "C:\Users\Bob", "profil inconnu : texte inchange")
+
+    ; --- 5. Creation ------------------------------------------------------------------------
+    $g_sTestBugReportDir = @TempDir & "\TeacherStory test rapports " & ChrW(0xE9) & "l" & ChrW(0xE8) & "ve"
+    DirRemove($g_sTestBugReportDir, 1)
+    Local $sData = $g_sTestBugReportDir & "\data"
+    _Test_BugReportWrite($sData & "\logs\game.log", "journal du jeu")
+    _Test_BugReportWrite($sData & "\logs\launcher.log", "journal du launcher")
+    _Test_BugReportWrite($sData & "\savegame.db", "sauvegarde")
+    ; launcher.log reste ouvert par le launcher pendant la creation du rapport.
+    Local $hLauncherLog = FileOpen($sData & "\logs\launcher.log", 1 + 256)
+    Local $aFiles[4] = [$sData & "\logs\game.log", $sData & "\logs\game.1.log", $sData & "\logs\launcher.log", $sData & "\savegame.db"]
+
+    Local $sReports = $g_sTestBugReportDir & "\reports"
+    $aInfo = _Test_BugReportSample()
+    $aInfo[$BUGREPORT_MESSAGE] = "erreur"
+    Local $sZip = BugReport_Create($sReports, $aInfo, $aFiles)
+    FileClose($hLauncherLog)
+    _eq($sZip, $sReports & "\TeacherStory-crash-0.2.0-20261003-215501.zip", "zip cree dans reports\")
+    _ok(FileExists($sZip), "zip present")
+    _eq($aInfo[$BUGREPORT_FILES], "game.log|launcher.log|savegame.db", "fichiers joints : presents seulement (ouverts compris)")
+    _ok(Not FileExists($sZip & ".tmp"), "dossier de travail supprime")
+
+    Local $sExtract = $g_sTestBugReportDir & "\extrait"
+    DirCreate($sExtract)
+    RunWait('"' & @SystemDir & '\tar.exe" -x -f "' & $sZip & '"', $sExtract, @SW_HIDE)
+    Local $sReportJson = _Test_BugReportRead($sExtract & "\report.json")
+    _eq(__Launcher_JsonString($sReportJson, "message"), "erreur", "report.json dans le zip")
+    _ok(StringInStr($sReportJson, '"files": ["game.log", "launcher.log", "savegame.db"]') > 0, "report.json liste les fichiers joints")
+    _eq(_Test_BugReportRead($sExtract & "\game.log"), "journal du jeu", "game.log dans le zip")
+    _eq(_Test_BugReportRead($sExtract & "\launcher.log"), "journal du launcher", "launcher.log ouvert copie dans le zip")
+    _eq(_Test_BugReportRead($sExtract & "\savegame.db"), "sauvegarde", "sauvegarde dans le zip")
+    _ok(Not FileExists($sExtract & "\game.1.log"), "fichier absent ignore")
+
+    Local $sZip2 = BugReport_Create($sReports, $aInfo, $aFiles)
+    _eq($sZip2, $sReports & "\TeacherStory-crash-0.2.0-20261003-215501-2.zip", "rapport de la meme seconde : nom distinct")
+
+    DirRemove($g_sTestBugReportDir, 1)
+EndFunc
