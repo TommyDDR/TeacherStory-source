@@ -2751,10 +2751,7 @@ Func Game_Init()
     If Not Game_EnsureUserDataDir() Then
         Game_FatalStartupError("Impossible de creer le dossier des donnees du joueur : " & Game_UserDataDir())
     EndIf
-    Save_Init(Game_UserDataPath("savegame.db"))
-    If $g_hSaveDb = 0 Then
-        Game_FatalStartupError("Impossible d'ouvrir la base de sauvegarde. Le jeu ne peut pas continuer sans sauvegarde.")
-    EndIf
+    Game_OpenSave(Game_UserDataPath("savegame.db"))
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
@@ -2827,6 +2824,29 @@ Func Game_FatalStartupError($sMessage)
     _GDIPlus_Shutdown()
     Game_SetTimerPrecision(False)
     Exit
+EndFunc
+
+; Ouvre la sauvegarde et traite chaque issue de Save_Init (issue #1089). Les
+; refus arrivent avant la creation de la fenetre : message en MsgBox, pas en
+; ErrorOverlay. Une sauvegarde non versionnee (anterieure a la 1re release) est
+; archivee en savegame.v0.bak apres avertissement, puis une partie neuve commence.
+Func Game_OpenSave($sSavePath)
+    Local $iStatus = Save_Init($sSavePath)
+    If $iStatus = $SAVE_OPEN_UNVERSIONED Then
+        MsgBox(48, $GAME_TITLE, L10n_Get("SaveUnversionedReset"))
+        $iStatus = Save_ArchiveAndRecreate($sSavePath, 0)
+    EndIf
+
+    Switch $iStatus
+        Case $SAVE_OPEN_OK
+            Return
+        Case $SAVE_OPEN_TOO_NEW
+            Game_FatalStartupError(L10n_Get("SaveErrorTooNew"))
+        Case $SAVE_OPEN_MIGRATION_FAILED
+            Game_FatalStartupError(L10n_Get("SaveErrorMigrationFailed"))
+        Case Else
+            Game_FatalStartupError(L10n_Get("SaveErrorOpenFailed"))
+    EndSwitch
 EndFunc
 
 Func Game_FinalizeLoadedState()

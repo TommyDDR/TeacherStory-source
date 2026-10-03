@@ -32,9 +32,12 @@ Your name is Dobby.
 Load from /assets directory.
 
 ## Database Rule
-- Never add automatic schema migrations for save databases.
-- If a schema changes, handle it by explicit reset/recreation workflow, not by in-code migration at startup.
-- Do not add runtime fallbacks for legacy save schemas. Saves are expected to be deleted/recreated for each new version.
+- Two databases share one connection (`src/SaveDb.au3`):
+  - reference data (skills, characters, items, rules...) is seeded in memory at every launch (`Save_EnsureBasicDatas`). Never migrate it: edit the seed. The game must never write to a reference table (the write would be lost at restart; static guard in `tests/test_save_databases.au3`);
+  - player progress lives in `savegame.db`, attached as `save` (`Save_EnsureSchema`, tables prefixed `save.`). Its schema version is `PRAGMA save.user_version`, `$SAVE_SCHEMA_VERSION` in `src/SaveMigrations.au3`.
+- Before the first public release: change the `CREATE` in `Save_EnsureSchema`, regenerate `tests/fixtures/save_schema_v1.sql` with `tools/dump_save_schema.au3`, delete your local save.
+- From the first public release on, players must not lose their progress: any change to the `savegame.db` schema requires a migration. Increment `$SAVE_SCHEMA_VERSION`, add the `Case` of the previous version in `Save_GetMigrationSql` (SQL targeting `save.`), report the change in `Save_EnsureSchema` for new saves, and generate the new fixture with `tools/dump_save_schema.au3`. Never edit or regenerate the fixture of a released version: it describes the players' real saves, and `tests/test_save_migrations.au3` checks that each one migrates to the current schema.
+- An explicit reset (old save archived as `savegame.v<N>.bak`, new game) is a last resort for a save that cannot be migrated, never a shortcut for a schema change.
 - No element from the `docs/` directory must appear in code. If the user points to an element in this directory, it is likely meant to be added to the database when it contains data.
 
 ## Output

@@ -526,3 +526,9 @@ S_Shock=!!
 
 # --- Attaques d eleve : voix et mimiques (US #1008) ---
 S_Yawn=Awwww...
+
+# --- Ouverture de la sauvegarde, avant la fenetre du jeu (issue #1089) ---
+SaveErrorOpenFailed=Impossible d'ouvrir la sauvegarde. Le jeu ne peut pas continuer sans elle.
+SaveErrorTooNew=Cette sauvegarde a été créée par une version plus récente du jeu. Mettez le jeu à jour pour la reprendre.
+SaveErrorMigrationFailed=La mise à jour de votre sauvegarde a échoué. Elle n'a pas été modifiée, et une copie de sécurité a été placée à côté d'elle.
+SaveUnversionedReset=Votre sauvegarde provient d'une version de développement du jeu et ne peut pas être reprise. Une nouvelle partie va commencer ; l'ancienne sauvegarde est conservée sous le nom savegame.v0.bak.
