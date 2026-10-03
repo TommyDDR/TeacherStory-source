@@ -406,7 +406,7 @@ Func NodeEditor_DoExport()
     EndIf
 
     ClipPut($sOut)
-    Local $hFile = FileOpen($NE_EXPORT_PATH, 2 + 8)
+    Local $hFile = FileOpen(Game_ProjectPath($NE_EXPORT_PATH), 2 + 8)
     If $hFile <> -1 Then
         FileWrite($hFile, $sOut)
         FileClose($hFile)

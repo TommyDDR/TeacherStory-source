@@ -1,6 +1,7 @@
 #include-once
 #include <SQLite.au3>
 #include <SQLite.dll.au3>
+#include "engine\GamePaths.au3"
 
 Global $g_hSaveDb = 0
 
@@ -8,7 +9,7 @@ Global $g_hSaveDb = 0
 
 
 Func Save_Init($sDbPath)
-    Local $iStartup = _SQLite_Startup("", False, 1)
+    Local $iStartup = _SQLite_Startup(Game_SqliteDllPath(), False, 1)
     If $iStartup <> $SQLITE_OK Then
         Return
     EndIf

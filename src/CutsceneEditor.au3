@@ -1289,7 +1289,7 @@ Func CutsceneEditor_DoExport()
 
     ClipPut($sOut)
 
-    Local $hFile = FileOpen($CE_EXPORT_PATH, 2 + 8)  ; ecrasement + cree dir
+    Local $hFile = FileOpen(Game_ProjectPath($CE_EXPORT_PATH), 2 + 8)  ; ecrasement + cree dir
     If $hFile <> -1 Then
         FileWrite($hFile, $sOut)
         FileClose($hFile)
