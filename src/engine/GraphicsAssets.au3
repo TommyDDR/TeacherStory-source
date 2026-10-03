@@ -1,5 +1,8 @@
 #include <GDIPlus.au3>
-#include "GamePaths.au3"
+; Game_ProjectPath vient d'engine\GamePaths.au3, deja inclus par main.au3 via
+; Localization.au3 et SaveDb.au3. Pas d'#include "GamePaths.au3" ici : Au3Stripper
+; (build de release, #1091) resout les #include "..." depuis le dossier du script
+; principal, pas depuis celui du fichier qui les ecrit.
 
 Func Render_LoadImage($sPath)
     Local $sFullPath = Game_ProjectPath($sPath)

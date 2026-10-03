@@ -1,0 +1,17 @@
+TEACHER STORY
+=============
+
+Teacher Story est un jeu gratuit, distribué sans contrepartie financière, pour
+un usage personnel et non commercial.
+
+- Le programme (fichiers .exe) reste la propriété de son auteur : tous droits
+  réservés. Il ne peut être ni vendu, ni redistribué modifié.
+
+- Les graphismes, sons, musiques et polices (dossier assets) sont utilisés sous
+  une licence non commerciale accordée par leurs ayants droit, qui en restent
+  propriétaires. Ils ne peuvent pas être réutilisés à des fins commerciales.
+
+- SQLite (sqlite3_x64.dll) est dans le domaine public :
+  https://www.sqlite.org/copyright.html
+
+Le jeu est fourni « en l'état », sans garantie d'aucune sorte.
