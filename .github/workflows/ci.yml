@@ -1,12 +1,15 @@
 name: CI
 
 # Valide chaque PR vers main (et les push sur main) sans lancer le jeu :
-# Au3Check (analyse statique de main.au3) + suite de tests headless.
+# Au3Check (analyse statique du jeu et du launcher) + suite de tests headless.
+# Reutilise par release.yml (workflow_call) : une version n'est construite que
+# si ces controles passent.
 on:
   pull_request:
     branches: [ main ]
   push:
     branches: [ main ]
+  workflow_call:
 
 jobs:
   check-and-test:
