@@ -307,8 +307,23 @@ Func Scene_SyncCameraWorldBounds()
     $g_tCamera[$CAMERA_WORLD_HEIGHT] = $g_tScene[$SCENE_WORLD_HEIGHT]
 EndFunc
 
+; Nom d'un type de scene pour le journal (#1092).
+Func Scene_GetLogName($iSceneType)
+    Switch $iSceneType
+        Case $SCENE_TYPE_SCHOOL
+            Return "ecole"
+        Case $SCENE_TYPE_STAFF_ROOM
+            Return "salle des profs"
+        Case $SCENE_TYPE_HOME
+            Return "maison"
+    EndSwitch
+    Return "scene " & $iSceneType
+EndFunc
+
 Func Scene_SetActiveScene($iSceneType)
     Local $iPreviousSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    Log_FlushFpsAverage(Scene_GetLogName($iPreviousSceneType))
+    Log_Info("Scene : " & Scene_GetLogName($iPreviousSceneType) & " -> " & Scene_GetLogName($iSceneType))
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
     $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0

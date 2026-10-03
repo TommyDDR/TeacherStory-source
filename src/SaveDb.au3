@@ -2,6 +2,7 @@
 #include <SQLite.au3>
 #include <SQLite.dll.au3>
 #include "engine\GamePaths.au3"
+#include "Log.au3"
 
 Global $g_hSaveDb = 0
 
@@ -70,7 +71,10 @@ Func Save_PrepareSave($sSavePath)
 
     If $iTables > 0 Then
         If $iVersion = 0 Then Return $SAVE_OPEN_UNVERSIONED
-        If $iVersion > $SAVE_SCHEMA_VERSION Then Return $SAVE_OPEN_TOO_NEW
+        If $iVersion > $SAVE_SCHEMA_VERSION Then
+            Log_Error("Sauvegarde en schema v" & $iVersion & ", plus recent que le jeu (v" & $SAVE_SCHEMA_VERSION & ")")
+            Return $SAVE_OPEN_TOO_NEW
+        EndIf
     EndIf
 
     ; Jeu mono-processus : on relâche la durabilité maximale de SQLite pour
@@ -96,8 +100,15 @@ Func Save_PrepareSave($sSavePath)
     ; Sauvegarde existante : son schema n'evolue QUE par migration (pas de
     ; CREATE TABLE IF NOT EXISTS qui masquerait une migration oubliee).
     If $iVersion < $SAVE_SCHEMA_VERSION Then
-        If Not Save_BackupSave($sSavePath, $iVersion) Then Return $SAVE_OPEN_MIGRATION_FAILED
-        If Not Save_RunMigrations($iVersion) Then Return $SAVE_OPEN_MIGRATION_FAILED
+        Log_Info("Migration de la sauvegarde v" & $iVersion & " -> v" & $SAVE_SCHEMA_VERSION)
+        If Not Save_BackupSave($sSavePath, $iVersion) Then
+            Log_Error("Copie de securite avant migration impossible")
+            Return $SAVE_OPEN_MIGRATION_FAILED
+        EndIf
+        If Not Save_RunMigrations($iVersion) Then
+            Log_Error("Migration v" & $iVersion & " -> v" & $SAVE_SCHEMA_VERSION & " en echec, sauvegarde intacte")
+            Return $SAVE_OPEN_MIGRATION_FAILED
+        EndIf
     EndIf
     Return $SAVE_OPEN_OK
 EndFunc

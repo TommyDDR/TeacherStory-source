@@ -192,10 +192,16 @@ EndFunc
 ; $sType force le device MCI (ex. "mpegvideo"). Vide => MCI choisit selon
 ; l'extension (.mp3 -> mpegvideo, .wav -> waveaudio).
 Func _Sound_OpenAlias($sFullPath, $sAlias, $sType = "")
-    If Not FileExists($sFullPath) Then Return False
+    If Not FileExists($sFullPath) Then
+        Log_Warn("Son introuvable : " & Log_FileName($sFullPath))
+        Return False
+    EndIf
     Local $sTypeClause = ($sType <> "" ? ' type ' & $sType : '')
     _Sound_Mci('open "' & $sFullPath & '"' & $sTypeClause & ' alias ' & $sAlias)
-    If @error Then Return False
+    If @error Then
+        Log_Warn("Son illisible (MCI) : " & Log_FileName($sFullPath))
+        Return False
+    EndIf
     Return True
 EndFunc
 

@@ -11,6 +11,7 @@ Desktop.ini
 
 # Temp / logs
 *.log
+logs/
 *.tmp
 *.temp
 *.bak

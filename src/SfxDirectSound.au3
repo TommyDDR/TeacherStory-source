@@ -1,4 +1,5 @@
 #include-once
+#include "Log.au3"
 
 ; ============================================================================
 ;  SfxDirectSound.au3 -- lecture des SFX par DirectSound (issue #988)
@@ -161,12 +162,19 @@ Func DSfx_Init($hWnd)
     If $g_bDSfxReady Then Return True
 
     Local $aRet = DllCall("dsound.dll", "long", "DirectSoundCreate8", "ptr", 0, "ptr*", 0, "ptr", 0)
-    If @error Or $aRet[0] <> 0 Or $aRet[2] = 0 Then Return False
+    If @error Or $aRet[0] <> 0 Or $aRet[2] = 0 Then
+        Log_Warn("DirectSound indisponible (DirectSoundCreate8), SFX par MCI")
+        Return False
+    EndIf
 
     $g_oDSfxDevice = ObjCreateInterface($aRet[2], $DSFX_IID_DIRECTSOUND8, $DSFX_METHODS_DIRECTSOUND)
-    If Not IsObj($g_oDSfxDevice) Then Return False
+    If Not IsObj($g_oDSfxDevice) Then
+        Log_Warn("DirectSound indisponible (interface), SFX par MCI")
+        Return False
+    EndIf
 
     If $g_oDSfxDevice.SetCooperativeLevel($hWnd, $DSFX_SCL_PRIORITY) <> 0 Then
+        Log_Warn("DirectSound indisponible (niveau de cooperation), SFX par MCI")
         $g_oDSfxDevice = 0
         Return False
     EndIf
@@ -380,6 +388,8 @@ EndFunc
 
 ; Retient un fichier comme refuse et rend -1, la valeur attendue par l'appelant.
 Func _DSfx_MarkSoundFailed($sFullPath)
+    ; Une seule ligne de journal par fichier : l'echec est ensuite en cache.
+    Log_Warn("Son DirectSound inutilisable (absent ou WAV invalide) : " & Log_FileName($sFullPath))
     Local $iN = UBound($g_aDSfxFailedPaths)
     ReDim $g_aDSfxFailedPaths[$iN + 1]
     $g_aDSfxFailedPaths[$iN] = $sFullPath
