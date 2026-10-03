@@ -408,38 +408,14 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         EndIf
     EndIf
 
-    Local $iObjectiveBoxY = $iContentY + 5
-    Local $iObjectiveTextY = $iObjectiveBoxY + 13
-    ; Meme cadre « objectif » que RenderOutGameUi_DrawMissionBox (issue #597).
-    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iObjectivesX, $iObjectiveBoxY, $iObjectivesW, 50, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
-    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iObjectivesX + 10, $iObjectiveTextY, 10, $COLOR_BRAND_TEAL, False, $iObjectivesW - 20, 16)
-    ; Texte de l'objectif survole : popup d'explication s'il en a une (issue #1081).
-    RenderOutGameUi_SetObjectiveHoverRect($hGraphics, $g_aOutUiMissionObjectiveHoverRects, $iOfferIndex, _
-            (RenderOutGameUi_GetMissionOfferObjectivePopupText($iOfferIndex) <> ""), $sObjective, _
-            $iObjectivesX + 10, $iObjectiveTextY, $iObjectivesW - 20, 16)
-
-    Local $iRewardLineX = $iObjectivesX + 10
-    Local $iRewardTextY = $iObjectiveBoxY + 32
-    Local $iRewardIconY = $iRewardTextY + 2
-    Local $sXpReward = String(Int($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD]))
-    Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 9, True)
-    RenderOutGameUi_DrawText($hGraphics, $sXpReward, $iRewardLineX, $iRewardTextY, 9, $COLOR_BRAND_ORANGE, True, $iXpRewardW + 4, 14)
-    $iRewardLineX += $iXpRewardW + 3
-
-    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iRewardLineX, $iRewardIconY, 1)
-    $iRewardLineX += Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
+    ; Meme cadre « objectif » que l'encadre de mission (issues #597, #1083), avec
+    ; les popups d'objectif (#1081) et de recompense (#1079) au survol.
     Local $mRemaining[]
     $mRemaining["count"] = Mission_GetTotalCoursesPlayedForOffer($iOfferIndex)
-    Local $sRemaining = L10n_Get("OutUi_RemainingCourses", $mRemaining)
-    Local $iRemainingMaxW = ($iObjectivesX + $iObjectivesW) - $iRewardLineX - 8
-    RenderOutGameUi_DrawText($hGraphics, $sRemaining, $iRewardLineX, $iRewardTextY, 8, $COLOR_BRAND_TEAL, False, $iRemainingMaxW, 14)
-
-    ; Ligne XP + icone + nombre de cours survolee : popup de recompense (issue #1079).
-    Local $iRemainingW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sRemaining, 8, False)
-    If $iRemainingW > $iRemainingMaxW Then $iRemainingW = $iRemainingMaxW
-    RenderOutGameUi_SetLineHoverRect($g_aOutUiMissionRewardHoverRects, $iOfferIndex, _
-            $iObjectivesX + 10, $iRewardTextY, ($iRewardLineX + $iRemainingW) - ($iObjectivesX + 10), 14, _
-            $iObjectivesX, $iObjectivesW)
+    RenderOutGameUi_DrawObjectiveBox($hGraphics, $iObjectivesX, $iContentY + 5, $iObjectivesW, $sObjective, _
+            (RenderOutGameUi_GetMissionOfferObjectivePopupText($iOfferIndex) <> ""), _
+            $g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD], L10n_Get("OutUi_RemainingCourses", $mRemaining), _
+            $g_aOutUiMissionObjectiveHoverRects, $g_aOutUiMissionRewardHoverRects, $iOfferIndex)
 
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
     Local $iDifficultyY = $iContentY + 2

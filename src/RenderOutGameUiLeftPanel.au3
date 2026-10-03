@@ -12,8 +12,8 @@ Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
 
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ObjectivesTitle"), $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, 150, 20)
     $iY += 28
-    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD, 52, True, $OUT_UI_MISSION_BOX_SLOT_HUB)
-    $iY += 60
+    RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD, $OUT_UI_MISSION_BOX_SLOT_HUB)
+    $iY += $OUT_UI_MISSION_BOX_H + $OUT_UI_MISSION_BOX_BOTTOM_GAP
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, 0)
     $iY += $OUT_UI_BONUS_BOX_H + 10
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, 1)
@@ -103,7 +103,8 @@ Func RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iX, $iY, $iMaxW, $
 EndFunc
 
 Func RenderOutGameUi_GetClassListY()
-    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + 60 + $OUT_UI_BONUS_BOX_H + 10 + $OUT_UI_BONUS_BOX_H + 45 + RenderOutGameUi_GetSeasonBreakOffset()
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + $OUT_UI_MISSION_BOX_H + $OUT_UI_MISSION_BOX_BOTTOM_GAP + _
+            $OUT_UI_BONUS_BOX_H + 10 + $OUT_UI_BONUS_BOX_H + 45 + RenderOutGameUi_GetSeasonBreakOffset()
 EndFunc
 
 Func RenderOutGameUi_GetDisplayedStudentRows()
