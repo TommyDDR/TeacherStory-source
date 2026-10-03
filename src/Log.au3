@@ -26,23 +26,23 @@
 ; le message d'erreur (issue #1095).
 
 Global Const $LOG_FILE_NAME = "game.log"
-Global Const $LOG_ARCHIVE_NAME = "game.1.log"
 Global Const $LOG_MAX_BYTES = 1048576
 
 Global $g_hLogFile = -1
 Global $g_iLogFpsSum = 0
 Global $g_iLogFpsSamples = 0
 
-; Ouvre le journal dans $sDir (cree au besoin). Si game.log depasse
-; $LOG_MAX_BYTES, il devient game.1.log (une seule archive, l'ancienne est
-; remplacee). False si l'ouverture echoue : le jeu continue sans journal.
-Func Log_Open($sDir)
+; Ouvre le journal $sFileName dans $sDir (cree au besoin). Le launcher (#1093)
+; ecrit launcher.log a cote de game.log. Si le fichier depasse $LOG_MAX_BYTES,
+; il devient <nom>.1.log (une seule archive, l'ancienne est remplacee). False si
+; l'ouverture echoue : le programme continue sans journal.
+Func Log_Open($sDir, $sFileName = $LOG_FILE_NAME)
     Log_Close()
     If Not FileExists($sDir) And Not DirCreate($sDir) Then Return False
 
-    Local $sPath = $sDir & "\" & $LOG_FILE_NAME
+    Local $sPath = $sDir & "\" & $sFileName
     If FileExists($sPath) And Log_ShouldRotate(FileGetSize($sPath)) Then
-        FileMove($sPath, $sDir & "\" & $LOG_ARCHIVE_NAME, 1)
+        FileMove($sPath, $sDir & "\" & Log_GetArchiveName($sFileName), 1)
     EndIf
 
     $g_hLogFile = FileOpen($sPath, 1 + 256) ; ajout, UTF-8 sans BOM
@@ -90,6 +90,11 @@ EndFunc
 
 Func Log_ShouldRotate($iSizeBytes)
     Return ($iSizeBytes > $LOG_MAX_BYTES)
+EndFunc
+
+; Nom de l'archive d'un journal : game.log -> game.1.log.
+Func Log_GetArchiveName($sFileName)
+    Return StringRegExpReplace($sFileName, "(?i)(\.log)?$", ".1.log", 1)
 EndFunc
 
 ; Nom de fichier seul, pour journaliser un chemin sans le dossier (et donc sans

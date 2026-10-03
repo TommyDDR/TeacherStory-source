@@ -46,6 +46,18 @@ jobs:
           }
           Write-Host "Au3Check OK (aucune erreur)."
 
+      - name: Au3Check (analyse statique du launcher)
+        shell: pwsh
+        working-directory: launcher
+        run: |
+          $out = & "${{ steps.autoit.outputs.au3check }}" -q "Launcher.au3" 2>&1
+          $out | ForEach-Object { Write-Host $_ }
+          if ($out -match ":\s*error:") {
+            Write-Error "Au3Check : des erreurs ont ete detectees dans le launcher."
+            exit 1
+          }
+          Write-Host "Au3Check launcher OK (aucune erreur)."
+
       - name: Suite de tests (headless)
         shell: pwsh
         working-directory: tests
