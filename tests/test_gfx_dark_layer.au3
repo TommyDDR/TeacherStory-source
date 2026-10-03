@@ -31,7 +31,7 @@ Func Test_GfxDarkLayer()
     Local $aHex = StringRegExp($sSub, 'Binary\("(0x[0-9a-fA-F]+)"\)', 3)
     _ok(IsArray($aHex) And UBound($aHex) = 2, "le proc existe en 32 et en 64 bits")
     If IsArray($aHex) And UBound($aHex) = 2 Then
-        _Test_DarkRunProc(Binary($aHex[@AutoItX64 ? 0 : 1]))
+        _Test_DarkRunProc(Binary($aHex[(@AutoItX64 ? 0 : 1)]))
     EndIf
 
     ; --- 2. Le cablage -------------------------------------------------------------
