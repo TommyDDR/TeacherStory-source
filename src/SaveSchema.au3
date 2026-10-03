@@ -1,17 +1,16 @@
 ﻿#include-once
 #include "SaveDb.au3"
 
+; Tables de progression du joueur, dans la base attachee `save` (savegame.db,
+; issue #1088). Seule base persistee : c'est elle, et elle seule, que les
+; mises a jour du jeu devront faire evoluer. Toute table ecrite par le jeu
+; pendant la partie se declare ici, prefixee `save.`.
 Func Save_EnsureSchema()
     If $g_hSaveDb = 0 Then
         Return
     EndIf
 
-    ; `teacher.swap_action_cooldown` est une colonne morte (issue #936) : le
-    ; changement de place est le skill id 7, son cooldown passe par
-    ; `skill_cooldowns` comme celui de tous les autres skills. Plus jamais lue ni
-    ; ecrite (DEFAULT 0), conservee faute de mecanisme de migration ; a retirer au
-    ; prochain reset de schema.
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.teacher (" & _
             "slot INTEGER PRIMARY KEY, " & _
             "xp INTEGER NOT NULL DEFAULT 0, " & _
             "level INTEGER NOT NULL, " & _
@@ -22,7 +21,6 @@ Func Save_EnsureSchema()
             "hp_max INTEGER NOT NULL, " & _
             "drink_type INTEGER NOT NULL DEFAULT 0, " & _
             "prof_glow_active INTEGER NOT NULL DEFAULT 0, " & _
-            "swap_action_cooldown INTEGER NOT NULL DEFAULT 0, " & _
             "turn_elapsed INTEGER NOT NULL, " & _
             "class_difficulty INTEGER NOT NULL DEFAULT 1, " & _
             "prof_x REAL NOT NULL, " & _
@@ -59,13 +57,13 @@ Func Save_EnsureSchema()
             "class_object TEXT NOT NULL DEFAULT '', " & _
             "raise_hand TEXT NOT NULL DEFAULT '')")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_tables (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
             "row_idx INTEGER NOT NULL, " & _
             "col_idx INTEGER NOT NULL, " & _
             "occupant INTEGER NOT NULL)")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_students (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_students (" & _
             "save_index INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
             "last_name TEXT NOT NULL DEFAULT '', " & _
@@ -97,7 +95,7 @@ Func Save_EnsureSchema()
             "excluded INTEGER NOT NULL DEFAULT 0, " & _
             "toilet_turns INTEGER NOT NULL DEFAULT 0)")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS classroom_student_states (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_student_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "student_index INTEGER NOT NULL, " & _
             "etat_id INTEGER NOT NULL, " & _
@@ -106,7 +104,7 @@ Func Save_EnsureSchema()
             "stacks INTEGER NOT NULL DEFAULT 1, " & _
             "flags TEXT NOT NULL DEFAULT '')")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher_active_states (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.teacher_active_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "etat_id INTEGER NOT NULL, " & _
             "source_id INTEGER NOT NULL DEFAULT -1, " & _
@@ -114,7 +112,7 @@ Func Save_EnsureSchema()
             "stacks INTEGER NOT NULL DEFAULT 1, " & _
             "flags TEXT NOT NULL DEFAULT '')")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher_skill_choices (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.teacher_skill_choices (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "slot INTEGER NOT NULL, " & _
             "level INTEGER NOT NULL, " & _
@@ -124,7 +122,7 @@ Func Save_EnsureSchema()
             "conserved_grade INTEGER NOT NULL DEFAULT 0, " & _
             "FOREIGN KEY(slot) REFERENCES teacher(slot))")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS missions (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.missions (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "class_level TEXT NOT NULL, " & _
             "class_letter TEXT NOT NULL, " & _
@@ -139,17 +137,16 @@ Func Save_EnsureSchema()
             "consumed_sick_leave_cells TEXT NOT NULL DEFAULT '', " & _
             "sick_leave_trigger_cells TEXT NOT NULL DEFAULT '', " & _
             "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
-            "completed_at TEXT NOT NULL DEFAULT '', " & _
-            "FOREIGN KEY(course_type) REFERENCES course_types(id))")
-    _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS idx_missions_one_active ON missions(status) WHERE status = 'active'")
+            "completed_at TEXT NOT NULL DEFAULT '')")
+    _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS save.idx_missions_one_active ON missions(status) WHERE status = 'active'")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_objectives (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_objectives (" & _
             "mission_id INTEGER PRIMARY KEY, " & _
             "min_grade INTEGER NOT NULL, " & _
             "required_student_count INTEGER NOT NULL, " & _
             "FOREIGN KEY(mission_id) REFERENCES missions(id))")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_students (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_students (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "mission_id INTEGER NOT NULL, " & _
             "student_index INTEGER NOT NULL, " & _
@@ -158,7 +155,7 @@ Func Save_EnsureSchema()
             "base_grade REAL NOT NULL, " & _
             "FOREIGN KEY(mission_id) REFERENCES missions(id))")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_offers (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_offers (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "offer_index INTEGER NOT NULL, " & _
             "class_level TEXT NOT NULL, " & _
@@ -169,17 +166,16 @@ Func Save_EnsureSchema()
             "difficulty INTEGER NOT NULL, " & _
             "student_count INTEGER NOT NULL DEFAULT 0, " & _
             "psy_unlocked INTEGER NOT NULL DEFAULT 0, " & _
-            "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
-            "FOREIGN KEY(course_type) REFERENCES course_types(id))")
-    _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS idx_mission_offers_offer_index ON mission_offers(offer_index)")
+            "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS save.idx_mission_offers_offer_index ON mission_offers(offer_index)")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_offer_objectives (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_offer_objectives (" & _
             "offer_id INTEGER PRIMARY KEY, " & _
             "min_grade INTEGER NOT NULL, " & _
             "required_student_count INTEGER NOT NULL, " & _
             "FOREIGN KEY(offer_id) REFERENCES mission_offers(id))")
 
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_offer_students (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_offer_students (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "offer_id INTEGER NOT NULL, " & _
             "student_index INTEGER NOT NULL, " & _
@@ -192,7 +188,7 @@ Func Save_EnsureSchema()
     ; Une ligne = un caractere dont le skill est connu ; l'absence de ligne vaut
     ; caractere inconnu (icone "new" au choix de mission, action masquee). Table
     ; videe au passage de grade (vacances scolaires).
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS character_pet_draws (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.character_pet_draws (" & _
             "character_id INTEGER PRIMARY KEY, " & _
             "skill_id INTEGER NOT NULL)")
 
@@ -200,24 +196,27 @@ Func Save_EnsureSchema()
     ; cooldown court encore, l'absence de ligne valant zero. Sans cette table, un
     ; skill joue juste avant l'arret du jeu redevenait disponible au relancement
     ; (l'action de chouchou notamment). Videe a chaque debut de cours.
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS skill_cooldowns (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.skill_cooldowns (" & _
             "skill_id INTEGER PRIMARY KEY, " & _
             "remaining INTEGER NOT NULL DEFAULT 0)")
 
     ; Objets de collection debloques par le joueur (US #745) : une ligne par
     ; objet ramasse en classe. Le catalogue de reference reste `collection_items`.
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS collection_items_unlocked (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.collection_items_unlocked (" & _
             "item_id INTEGER PRIMARY KEY)")
 
     ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
     ; sauvegarde : volume musique / SFX, etc. (issue #323).
-    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS app_settings (" & _
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.app_settings (" & _
             "key TEXT PRIMARY KEY, " & _
             "value TEXT NOT NULL)")
-
-    Save_EnsureBasicDatas()
 EndFunc
 
+; Donnees de reference (skills, personnages, objets, regles de progression...),
+; semees a CHAQUE lancement dans la base principale en memoire (issue #1088) :
+; elles suivent toujours le code, sans fichier a livrer ni a migrer. Le jeu ne
+; les ecrit jamais ensuite -- une ecriture serait perdue au relancement (garde
+; statique dans tests\test_save_databases.au3).
 Func Save_EnsureBasicDatas()
     Save_EnsureCourseTypes()
     Save_EnsureItems()
@@ -237,7 +236,6 @@ Func Save_EnsureBasicDatas()
     Save_EnsureSkillAvailability()
     Save_EnsureSkillUnlocks()
     Save_EnsureSkillEffects()
-    Save_RepairBellSkillEffects()
     Save_EnsurePassiveSkills()
     Save_EnsureTeacherProgression()
     Save_EnsureMissionClassSizeRules()
@@ -245,8 +243,6 @@ Func Save_EnsureBasicDatas()
 EndFunc
 
 Func Save_EnsureItems()
-    If Save_TableExists("items") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS items (" & _
             "id INTEGER PRIMARY KEY, " & _
             "hud_slot INTEGER NOT NULL, " & _
@@ -279,8 +275,6 @@ EndFunc
 ; du jeu, `rarity` va de 0 (commun) a 5 (legendaire), et `event` vaut '' ou
 ; 'xmas' pour les objets lies a un evenement saisonnier.
 Func Save_EnsureCollectionItems()
-    If Save_TableExists("collection_items") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS collection_items (" & _
             "id INTEGER PRIMARY KEY, " & _
             "code TEXT NOT NULL UNIQUE, " & _
@@ -511,8 +505,6 @@ EndFunc
 ; #429). id = numero du tableau (1..8). metier/description vides pour l'id 8
 ; (James Norray, "valeur du present").
 Func Save_EnsureValeurs()
-    If Save_TableExists("valeurs") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS valeurs (" & _
             "id INTEGER PRIMARY KEY, " & _
             "metier TEXT NOT NULL, " & _
@@ -538,8 +530,6 @@ Func Save_EnsureValeurs()
 EndFunc
 
 Func Save_EnsureAssistants()
-    If Save_TableExists("assistants") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS assistants (" & _
             "roster_index INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
@@ -560,8 +550,6 @@ Func Save_EnsureAssistants()
 EndFunc
 
 Func Save_EnsureAssistantUnlocks()
-    If Save_TableExists("assistant_unlocks") Then Return
-
     ; Paliers de deblocage (issue #367). roster_index >= 0 : assistant fixe
     ; debloque a ce palier. roster_index = -1 : tirage aleatoire d'un assistant
     ; verrouille restant, fige une seule fois en sauvegarde.
@@ -587,8 +575,6 @@ Func Save_EnsureAssistantUnlocks()
 EndFunc
 
 Func Save_EnsureCourseTypes()
-    If Save_TableExists("course_types") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS course_types (" & _
             "id INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL)")
@@ -603,8 +589,6 @@ Func Save_EnsureCourseTypes()
 EndFunc
 
 Func Save_EnsureTeacherProgression()
-    If Save_TableExists("teacher_progression") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS teacher_progression (" & _
             "level INTEGER PRIMARY KEY, " & _
             "xp_required INTEGER NOT NULL, " & _
@@ -658,8 +642,6 @@ Func Save_EnsureTeacherProgression()
 EndFunc
 
 Func Save_EnsureMissionClassSizeRules()
-    If Save_TableExists("mission_class_size_rules") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_class_size_rules (" & _
             "level_min INTEGER NOT NULL, " & _
             "level_max INTEGER NOT NULL, " & _
@@ -683,8 +665,6 @@ Func Save_EnsureMissionClassSizeRules()
 EndFunc
 
 Func Save_EnsureMissionBaseGradeWeights()
-    If Save_TableExists("mission_base_grade_weights") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS mission_base_grade_weights (" & _
             "note_min INTEGER NOT NULL, " & _
             "note_max INTEGER NOT NULL, " & _
@@ -707,8 +687,6 @@ Func Save_EnsureMissionBaseGradeWeights()
 EndFunc
 
 Func Save_EnsureEtats()
-    If Save_TableExists("etats") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS etats (" & _
             "id INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
@@ -766,7 +744,6 @@ Func Save_EnsureEtats()
 EndFunc
 
 Func Save_EnsureEtatsEffets()
-    If Save_TableExists("etat_effets") Then Return
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS etat_effets (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "etat_id INTEGER NOT NULL, " & _
@@ -842,8 +819,6 @@ Func Save_EnsureEtatsEffets()
 EndFunc
 
 Func Save_EnsureSkills()
-    If Save_TableExists("skills") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS skills (" & _
             "id INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
@@ -950,8 +925,6 @@ Func Save_EnsureSkills()
 EndFunc
 
 Func Save_EnsureCharacters()
-    If Save_TableExists("characters") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS characters (" & _
             "id INTEGER PRIMARY KEY, " & _
             "level INTEGER NOT NULL," & _
@@ -1019,8 +992,6 @@ EndFunc
 ; (Gros cerveau, Electrochoc). Le skill 69 "Au coin !" n'est cite par aucun
 ; caractere : c'est voulu, il reste non attribue.
 Func Save_EnsureCharacterPetSkills()
-    If Save_TableExists("character_pet_skills") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS character_pet_skills (" & _
             "character_id INTEGER NOT NULL, " & _
             "skill_id INTEGER NOT NULL, " & _
@@ -1076,8 +1047,6 @@ Func Save_EnsureCharacterPetSkills()
 EndFunc
 
 Func Save_EnsureStudentAttacks()
-    If Save_TableExists("student_attacks") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS student_attacks (" & _
             "id INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
@@ -1182,8 +1151,6 @@ Func Save_EnsureStudentAttacks()
 EndFunc
 
 Func Save_EnsureCharacterAttacks()
-    If Save_TableExists("character_attacks") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS character_attacks (" & _
             "character_id INTEGER NOT NULL, " & _
             "attack_id INTEGER NOT NULL, " & _
@@ -1518,8 +1485,6 @@ Func Save_InsertCharacterAttacksBatch2()
 EndFunc
 
 Func Save_EnsureStudentFirstNames()
-    If Save_TableExists("prenoms") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS prenoms (" & _
             "id INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
@@ -1663,8 +1628,6 @@ Func Save_EnsureStudentFirstNames()
 EndFunc
 
 Func Save_EnsureStudentLastNames()
-    If Save_TableExists("noms") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS noms (" & _
             "id INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL" & _
@@ -1734,8 +1697,6 @@ Func Save_EnsureStudentLastNames()
 EndFunc
 
 Func Save_EnsureSkillAvailability()
-    If Save_TableExists("skill_availability") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS skill_availability (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "skill_id INTEGER NOT NULL, " & _
@@ -1839,8 +1800,6 @@ Func Save_EnsureSkillAvailability()
 EndFunc
 
 Func Save_EnsureSkillUnlocks()
-    If Save_TableExists("skill_unlocks") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS skill_unlocks (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "skill_id INTEGER NOT NULL, " & _
@@ -1909,8 +1868,6 @@ Func Save_EnsureSkillUnlocks()
 EndFunc
 
 Func Save_EnsureSkillEffects()
-    If Save_TableExists("skill_effects") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS skill_effects (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "skill_id INTEGER NOT NULL, " & _
@@ -2005,38 +1962,7 @@ Func Save_EnsureSkillEffects()
     Save_ExecuteSqlArray($aSql, "insertion skill_effects")
 EndFunc
 
-; Rattrapage des lignes d'effet de « Sonnerie » sur une base DEJA CREEE (US #942).
-;
-; Les tables de reference ne sont seedees qu'a la creation (Save_Ensure* sort en
-; amont des que la table existe) et le projet n'a pas de mecanisme de migration :
-; une correction de seed ne touche donc que les bases neuves. C'est le premier
-; rattrapage du genre, et il est ecrit pour ne PAS en devenir un mecanisme --
-; deux instructions, ciblees sur un seul skill.
-;
-; Le skill portait deux lignes 'all_students' -- retrait d'« Endormi » puis pose
-; d'« Attentif » --, qui rendaient toute la classe attentive au lieu des seuls
-; dormeurs. Elles sont remplacees par l'effet scripte 'wake_sleeping_students'.
-;
-; Idempotent, et sans effet sur une base neuve : le DELETE n'y trouve rien (le
-; seed n'insere plus que la ligne scriptee) et l'INSERT est garde par son
-; NOT EXISTS. Il tourne donc a chaque ouverture sans rien couter de plus qu'un
-; balayage de 74 lignes.
-Func Save_RepairBellSkillEffects()
-    If Not Save_TableExists("skill_effects") Then Return
-
-    Local $aSql[2] = [ _
-        "DELETE FROM skill_effects WHERE skill_id = 56 AND effect_type IN ('remove_state', 'add_state');", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra)" & _
-                " SELECT 56, 'on_use', 'all_students', 'wake_sleeping_students', NULL, NULL, 22, -1, NULL, NULL" & _
-                " WHERE NOT EXISTS (SELECT 1 FROM skill_effects WHERE skill_id = 56 AND effect_type = 'wake_sleeping_students');" _
-    ]
-
-    Save_ExecuteSqlArray($aSql, "rattrapage skill_effects « Sonnerie »")
-EndFunc
-
 Func Save_EnsurePassiveSkills()
-    If Save_TableExists("passive_skills") Then Return
-
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS passive_skills (" & _
             "id INTEGER PRIMARY KEY, " & _
             "name TEXT NOT NULL, " & _
@@ -2090,19 +2016,6 @@ Func Save_EnsurePassiveSkills()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion passive_skills")
-EndFunc
-
-Func Save_TableExists($sTableName)
-    Local $aResult = 0, $iRows = 0, $iCols = 0
-    Local $sSql = "SELECT name FROM sqlite_master WHERE type='table' AND name='" & $sTableName & "';"
-    Local $iRet = _SQLite_GetTable2d($g_hSaveDb, $sSql, $aResult, $iRows, $iCols)
-
-    If $iRet <> $SQLITE_OK Then
-        ConsoleWrite("Erreur verification table: " & $iRet & @CRLF)
-        Exit 1
-    EndIf
-
-    Return ($iRows > 0)
 EndFunc
 
 Func Save_ExecuteSqlArray(ByRef $aSql, $sContext = "execution SQL")

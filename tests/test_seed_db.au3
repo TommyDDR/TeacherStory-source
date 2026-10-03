@@ -115,7 +115,8 @@ Func Test_SeedDb()
     ; Cooldowns de skills persistes (issue #936) : sans cette table, les INSERT de
     ; Skills_SaveCooldownsToDb echouent en silence et tous les cooldowns (dont
     ; l'action de chouchou) repartent a zero au relancement du jeu.
-    _ok(Save_TableExists("skill_cooldowns"), "table skill_cooldowns creee")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM save.sqlite_master WHERE type = 'table' AND name = 'skill_cooldowns'"), 1, _
+            "table skill_cooldowns creee dans la sauvegarde")
     _eq(_Test_Count("skill_cooldowns"), 0, "skill_cooldowns vide a la creation")
 
     ; Integrite referentielle du seed : aucun orphelin (FK pointant vers un parent absent).
@@ -203,26 +204,6 @@ Func Test_SeedDb()
     ; portait rendaient TOUTE la classe attentive.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 1, "skill_effects : « Sonnerie » n'a qu'une ligne d'effet")
     _eq(_Test_ScalarText("SELECT effect_type FROM skill_effects WHERE skill_id = 56"), "wake_sleeping_students", "skill_effects : « Sonnerie » passe par l'effet scripte")
-
-    ; Rattrapage des bases DEJA CREEES (Save_RepairBellSkillEffects) : les tables
-    ; de reference ne sont seedees qu'a la creation, une sauvegarde existante
-    ; garde donc les deux anciennes lignes. On rejoue ici le cas en les
-    ; reinserant, et le rattrapage doit ramener la base a la ligne unique
-    ; ci-dessus -- ce qui rend du meme coup la base partagee aux suites suivantes.
-    _SQLite_Exec($g_hSaveDb, "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra)" & _
-            " VALUES (56, 'on_use', 'all_students', 'remove_state', 'state_id', 'set', 0, -1, NULL, NULL);")
-    _SQLite_Exec($g_hSaveDb, "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra)" & _
-            " VALUES (56, 'on_use', 'all_students', 'add_state', 'state_id', 'set', 22, -1, NULL, NULL);")
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM skill_effects WHERE skill_id = 56 AND effect_type = 'wake_sleeping_students';")
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 2, "rattrapage « Sonnerie » : base d'avant l'US reconstituee")
-
-    Save_RepairBellSkillEffects()
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 1, "rattrapage « Sonnerie » : les deux anciennes lignes sont remplacees")
-    _eq(_Test_ScalarText("SELECT effect_type FROM skill_effects WHERE skill_id = 56"), "wake_sleeping_students", "rattrapage « Sonnerie » : par l'effet scripte")
-
-    ; Idempotence : rejoue sur une base deja a jour, il ne doit rien changer.
-    Save_RepairBellSkillEffects()
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM skill_effects WHERE skill_id = 56"), 1, "rattrapage « Sonnerie » : idempotent")
 
     ; Passifs : le HUD de choix affiche l'icone et le libelle, une icone absente
     ; laisse une carte vide (cf. SkillChoice).
