@@ -23,6 +23,7 @@ Func ErrorOverlay_IsOpen()
 EndFunc
 
 Func ErrorOverlay_Show($sKey)
+    Log_Warn("Erreur affichee : " & $sKey)
     $g_sErrorOverlayKey = $sKey
     Sound_PlaySfx("assets/sounds/sfx/82__SFX_error01.wav")
 EndFunc

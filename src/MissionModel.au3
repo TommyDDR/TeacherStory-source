@@ -554,6 +554,11 @@ Func Mission_AcceptOffer($iOfferIndex)
 
     Mission_ResetOffers()
     Mission_ResetInClassCounters()
+    Log_Info("Mission acceptee : " & Mission_GetClassDisplayName() & ", " & _
+            Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]) & _
+            ", difficulte " & Int($g_tMission[$MISSION_DIFFICULTY]) & _
+            ", " & Int($g_tMission[$MISSION_MAX_ROUNDS]) & " cours, " & UBound($g_aMissionStudents) & " eleves" & _
+            ", " & Int($g_tMission[$MISSION_XP_REWARD]) & " XP")
     Return True
 EndFunc
 

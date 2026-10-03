@@ -7,11 +7,13 @@
 Func Render_LoadImage($sPath)
     Local $sFullPath = Game_ProjectPath($sPath)
     If Not FileExists($sFullPath) Then
+        Log_Warn("Image introuvable : " & $sPath)
         Return 0
     EndIf
 
     Local $hImage = _GDIPlus_ImageLoadFromFile($sFullPath)
     If $hImage = 0 Then
+        Log_Warn("Image illisible : " & $sPath)
         Return 0
     EndIf
 

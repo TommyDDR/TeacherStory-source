@@ -11,6 +11,8 @@
 
 ; Version et mode release (#1090) : en premier, tout le reste peut le lire.
 #include "Version.au3"
+; Journal (#1092) : sans dependance, appele depuis de nombreux modules.
+#include "Log.au3"
 #include "SceneTypes.au3"
 #include "PerfProfiler.au3"
 ; Mecanique de la file d'effets multi-eleves (#972). Inclus ICI, avant l'en-tete
@@ -2753,6 +2755,10 @@ Func Game_Init()
     If Not Game_EnsureUserDataDir() Then
         Game_FatalStartupError("Impossible de creer le dossier des donnees du joueur : " & Game_UserDataDir())
     EndIf
+    ; Journal (#1092) : ouvert des que le dossier des donnees existe, avant la
+    ; sauvegarde, pour en tracer l'ouverture. Un echec n'arrete pas le jeu.
+    Log_Open(Game_UserDataPath("logs"))
+    Game_LogSessionHeader()
     Game_OpenSave(Game_UserDataPath("savegame.db"))
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
@@ -2821,11 +2827,22 @@ Func Game_Init()
 EndFunc
 
 Func Game_FatalStartupError($sMessage)
+    ; Journalise avant la MsgBox : le joueur peut tuer le processus sans la fermer.
+    Log_Error("Arret au demarrage : " & $sMessage)
     MsgBox(16, $GAME_TITLE, $sMessage)
     Save_Shutdown()
     _GDIPlus_Shutdown()
     Game_SetTimerPrecision(False)
+    Log_Close()
     Exit
+EndFunc
+
+; En-tete de session du journal (#1092) : de quoi situer un bug report.
+Func Game_LogSessionHeader()
+    Log_Info($GAME_TITLE & " " & $GAME_VERSION & ($GAME_IS_RELEASE ? "" : " (dev)") & _
+            ", AutoIt " & @AutoItVersion & (@AutoItX64 ? " x64" : " x86"))
+    Log_Info("Windows " & @OSVersion & " build " & @OSBuild & " " & @OSArch & ", langue " & @OSLang & _
+            ", ecran " & @DesktopWidth & "x" & @DesktopHeight)
 EndFunc
 
 ; Ouvre la sauvegarde et traite chaque issue de Save_Init (issue #1089). Les
@@ -2835,12 +2852,14 @@ EndFunc
 Func Game_OpenSave($sSavePath)
     Local $iStatus = Save_Init($sSavePath)
     If $iStatus = $SAVE_OPEN_UNVERSIONED Then
+        Log_Warn("Sauvegarde non versionnee : archivee en " & Log_FileName(Save_GetBackupPath($sSavePath, 0)) & ", nouvelle partie")
         MsgBox(48, $GAME_TITLE, L10n_Get("SaveUnversionedReset"))
         $iStatus = Save_ArchiveAndRecreate($sSavePath, 0)
     EndIf
 
     Switch $iStatus
         Case $SAVE_OPEN_OK
+            Log_Info("Sauvegarde ouverte, schema v" & $SAVE_SCHEMA_VERSION)
             Return
         Case $SAVE_OPEN_TOO_NEW
             Game_FatalStartupError(L10n_Get("SaveErrorTooNew"))
@@ -6002,6 +6021,8 @@ Func Game_Update()
         $g_tEngine[$ENGINE_LAST_FPS] = $g_tEngine[$ENGINE_FRAME_COUNTER]
         $g_tEngine[$ENGINE_FRAME_COUNTER] = 0
         $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
+        ; FPS moyen par scene dans le journal (#1092) : une addition par seconde.
+        Log_AddFpsSample($g_tEngine[$ENGINE_LAST_FPS])
     EndIf
 
     ; Audio : la musique d'ambiance suit la scene active et boucle. Place avant
@@ -7116,6 +7137,8 @@ Func Game_Shutdown()
     Sound_Shutdown()
     Save_SaveGame()
     Save_Shutdown()
+    Log_FlushFpsAverage(Scene_GetLogName(Int($g_tScene[$SCENE_ACTIVE_TYPE])))
+    Log_Close()
     ; Liberation des caches GDI+ via le registre de disposers (issue #489) :
     ; remplace l'enumeration manuelle, source d'oublis. On (re)enregistre les
     ; disposers moteur juste avant : idempotent et independant de l'ordre d'init.

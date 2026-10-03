@@ -124,10 +124,24 @@ Func MissionEnd_Reset()
     MissionEnd_ResetConfiscatedItem()
 EndFunc
 
+; Nom d'une cause de fin de cours pour le journal (#1092).
+Func MissionEnd_GetCauseLogName($iCause)
+    Switch $iCause
+        Case $MISSION_END_CAUSE_GAMEOVER
+            Return "game over"
+        Case $MISSION_END_CAUSE_VICTORY_TIMEOUT
+            Return "fin du temps"
+        Case $MISSION_END_CAUSE_VICTORY_PERFECT
+            Return "classe entierement battue"
+    EndSwitch
+    Return "cause " & $iCause
+EndFunc
+
 Func MissionEnd_Trigger($iCause)
     If $iCause = $MISSION_END_CAUSE_NONE Then
         Return
     EndIf
+    Log_Info("Fin de cours : " & MissionEnd_GetCauseLogName($iCause) & ", " & Mission_GetDefeatedStudentCount() & " eleve(s) battu(s)")
 
     $g_bMissionEndSequence = True
     $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN
@@ -386,6 +400,7 @@ EndFunc
 ; AVANT le changement de scene pour eviter l'increment de courses_elapsed du
 ; cas HOME de Scene_SetActiveScene (qui ne s'applique qu'a une mission active).
 Func Mission_ValidateAndGoHome()
+    Log_Info("Mission terminee : " & Mission_GetClassDisplayName() & ", " & Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]))
     $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
     Save_PersistMissionStatusUpdate()
     ; Une mission de plus est terminee : le compteur (deblocages deco) doit se

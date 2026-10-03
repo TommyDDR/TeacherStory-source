@@ -170,6 +170,7 @@ Func Render_CreatePrivateFontFamily($sRelativeFontPath, ByRef $hFontCollection, 
 
     Local $sFontPath = Game_ProjectPath($sRelativeFontPath)
     If Not FileExists($sFontPath) Then
+        Log_Warn("Police introuvable : " & $sRelativeFontPath)
         Return 0
     EndIf
 

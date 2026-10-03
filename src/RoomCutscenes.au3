@@ -1500,6 +1500,8 @@ EndFunc
 ; soit via Scene_SetActiveScene ou directement au tout premier choix de mission
 ; d'une sauvegarde (scene deja l'ecole, issue #417).
 Func School_BeginCourseArrival()
+    Log_Info("Debut de cours " & (Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1) & "/" & Int($g_tMission[$MISSION_MAX_ROUNDS]) & _
+            ", " & Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]))
     ; Coupe la musique d'ambiance des l'entree en classe (issue #561) : silence
     ; jusqu'au jingle « Enseignez ! », qui reprogramme la reprise a +2 s. Fait
     ; ici (avant la 1re frame en scene) pour eviter tout blip de la musique ecole.
