@@ -7,9 +7,13 @@ un usage personnel et non commercial.
 - Le programme (fichiers .exe) reste la propriété de son auteur : tous droits
   réservés. Il ne peut être ni vendu, ni redistribué modifié.
 
-- Les graphismes, sons, musiques et polices (dossier assets) sont utilisés sous
-  une licence non commerciale accordée par leurs ayants droit, qui en restent
-  propriétaires. Ils ne peuvent pas être réutilisés à des fins commerciales.
+- Les ressources issues du jeu original Teacher Story (dossier assets et textes
+  du jeu) sont mises à disposition par leurs ayants droits selon les termes de
+  la licence Creative Commons Attribution - Pas d'Utilisation Commerciale -
+  Partage dans les Mêmes Conditions 4.0 International (CC BY-NC-SA 4.0) :
+  http://creativecommons.org/licenses/by-nc-sa/4.0/
+  Certaines ont été converties ou adaptées pour ce jeu. Texte de licence fourni
+  par les ayants droits : assets\LICENSE.txt
 
 - SQLite (sqlite3_x64.dll) est dans le domaine public :
   https://www.sqlite.org/copyright.html
