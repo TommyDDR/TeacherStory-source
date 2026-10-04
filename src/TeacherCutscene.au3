@@ -1260,10 +1260,11 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
         Case $TCS_TAP_TEXT
             ; Texte "tap" flottant epure : part d'un node (de la scene active)
             ; + offset, monte et s'estompe. Plusieurs exemplaires sont semes
-            ; autour du point, legerement eparpilles au hasard. Instantane.
+            ; a partir du point, decales a droite de 0, 1, 2 pas selon leur rang
+            ; (TapScatter_OffsetX, issue #1121). Instantane.
             ; col1 = texte, col2 = rgb (0 = blanc), col3 = node,
             ; col4 = offset_x, col5 = offset_y, col6 = repetitions,
-            ; col7 = eparpillement (px max autour du point).
+            ; col7 = pas de l'eparpillement horizontal (px).
             Local $sTapText = String($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iTapRgb = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             Local $iTapNode = Int($g_aTeacherCutsceneSteps[$iIdx][3])

@@ -285,15 +285,18 @@ Global Const $SATK_THUMBTACKS_DAZE_MS = 2000
 ; Styles de replique du verbe $SATK_SAY.
 ;   BUBBLE    : bulle de dialogue ancree sur l'eleve (StudentSay.au3)
 ;   TAP       : onomatopee flottante qui monte et s'efface, tous les exemplaires au
-;               MEME point (Teacher_SpawnStudentTapText, variante eleve : montee
-;               courte, vie longue)
+;               MEME point (Teacher_SpawnStudentTapText, variante eleve : vie
+;               longue)
 ;   TAP_BURST : le « tap » du reste du jeu pose sur l'eleve (issue #1067) -- rafale
 ;               EPARPILLEE, montee et vie du tap de base, comme les « bla » de James
-;               (Teacher_SpawnTapTextBurst). Rire sardonique et Sonnerie de la mort.
+;               (Teacher_SpawnTapTextBurst). Rire sardonique, Sonnerie de la mort et
+;               Chuchotement (issue #1121).
 Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP, $SATK_SAY_TAP_BURST
 
-; Eparpillement de la rafale TAP_BURST, en px de design : la valeur de toutes les
-; rafales de tap du jeu ($RAISE_HAND_TAP_TEXT_SCATTER, $SOOTHING_TAP_TEXT_SCATTER,
+; Pas de l'eparpillement de la rafale TAP_BURST, en px de design : les exemplaires
+; sont decales a droite de 0, 5, 10 px selon leur rang (TapScatter_OffsetX, issue
+; #1121). C'est la valeur de toutes les rafales de tap du jeu
+; ($RAISE_HAND_TAP_TEXT_SCATTER, $SOOTHING_TAP_TEXT_SCATTER,
 ; $TEACH_ATTACK_TAP_TEXT_SCATTER), recopiee et non referencee -- meme raison que
 ; $SATK_BUBBLES_OFFSET_Y.
 Global Const $SATK_TAP_BURST_SCATTER = 5
@@ -810,13 +813,15 @@ EndFunc
 ; Chuchotement (14). La pose laisse $STUDENT_MOUTH_NONE en A1 pour NE PAS couper
 ; l'alternance qui la suit : elle ne fixe que les yeux et les bras.
 ;
-; La volee de six taps reste ASYNCHRONE, c'est l'attente qui porte la duree --
+; Les six « Pssst » partent en rafale eparpillee, comme les « Hin » et les « Bip ! »
+; (issue #1121). La volee reste ASYNCHRONE, c'est l'attente qui porte la duree --
 ; sinon un reglage de $TCS_TAP_TEXT_STAGGER_MS changerait la duree de l'attaque.
+; La rafale (1950 ms) finit dans l'attente.
 Func StudentAttackAnim_BuildWhisper($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_NONE, $STUDENT_EYES_NEUTRE, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_MOUTH_LOOP, $STUDENT_MOUTH_OOH, $STUDENT_MOUTH_SOURIRE, $SATK_MOUTH_SWAP_MS, 0, 0, 0], _
-            [$SATK_SAY, "S_Whisper", $SATK_SAY_TAP, 6, 0, 0, 0], _
+            [$SATK_SAY, "S_Whisper", $SATK_SAY_TAP_BURST, 6, 0, 0, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]
@@ -1850,10 +1855,11 @@ Func StudentAttackAnim_Say($iStudent, $sKey, $iStyle, $iRepeat, $bRandom = False
     For $i = 0 To $iRepeat - 1
         If $iStyle = $SATK_SAY_TAP_BURST Then
             ; Rafale eparpillee (issue #1067) : le tap de base, chaque exemplaire
-            ; decale au hasard -- l'ancrage reste celui du helper partage.
+            ; decale a droite selon son rang (issue #1121) -- l'ancrage reste
+            ; celui du helper partage.
             Teacher_SpawnStudentTapText($iStudent, $sText, $STATE_APPLY_TAP_RGB, _
                     $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000), $SATK_TAP_BURST_SCATTER, _
-                    $TCS_TAP_TEXT_RISE_PX, $TCS_TAP_TEXT_LIFE_MS)
+                    $TCS_TAP_TEXT_RISE_PX, $TCS_TAP_TEXT_LIFE_MS, $i)
         Else
             Teacher_SpawnStudentTapText($iStudent, $sText, $STATE_APPLY_TAP_RGB, _
                     $i * ($TCS_TAP_TEXT_STAGGER_MS / 1000))
