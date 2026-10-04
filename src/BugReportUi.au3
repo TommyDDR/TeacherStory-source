@@ -1,6 +1,7 @@
 #include-once
 #include <ButtonConstants.au3>
 #include <EditConstants.au3>
+#include <StaticConstants.au3>
 #include "BugReport.au3"
 #include "BugReportCapture.au3"
 
@@ -30,7 +31,14 @@
 Global Const $BUGREPORTUI_KEY = 0x7B
 
 Global Const $BUGREPORTUI_WIDTH = 480
-Global Const $BUGREPORTUI_HEIGHT = 430
+Global Const $BUGREPORTUI_HEIGHT = 470
+; Habillage aux couleurs de l'UI hors jeu : texture de fond, feuille de papier
+; en retrait de $BUGREPORTUI_PAPER_MARGIN, contenu en retrait de
+; $BUGREPORTUI_CONTENT_X, police Arial comme les textes hors jeu.
+Global Const $BUGREPORTUI_PAPER_MARGIN = 10
+Global Const $BUGREPORTUI_CONTENT_X = 26
+Global Const $BUGREPORTUI_CONTENT_W = $BUGREPORTUI_WIDTH - 2 * $BUGREPORTUI_CONTENT_X
+Global Const $BUGREPORTUI_FONT = "Arial"
 
 ; Front montant de F12 : ouvre le signalement. True s'il vient d'etre ouvert (et
 ; referme : la fenetre est modale), la saisie de la frame s'arrete alors la.
@@ -147,14 +155,34 @@ Func BugReportUi_RunDialog($hGame, $bHasScreenshot, ByRef $aInfo, ByRef $bInclud
 
     GUISetState(@SW_DISABLE, $hGame)
     Local $hDialog = GUICreate(L10n_Get("BugReport_Title"), $BUGREPORTUI_WIDTH, $BUGREPORTUI_HEIGHT, $iX, $iY, -1, -1, $hGame)
-    GUICtrlCreateLabel(L10n_Get("BugReport_DescriptionLabel"), 16, 14, 448, 32)
-    Local $idDescription = GUICtrlCreateEdit("", 16, 48, 448, 130, BitOR($ES_MULTILINE, $ES_WANTRETURN, $WS_VSCROLL, $ES_AUTOVSCROLL))
-    GUICtrlCreateLabel(L10n_Get("BugReport_ContactLabel"), 16, 190, 448, 18)
-    Local $idContact = GUICtrlCreateInput("", 16, 210, 448, 22)
-    Local $idSave = GUICtrlCreateCheckbox(L10n_Get("BugReport_IncludeSave"), 16, 242, 448, 20)
-    Local $idAttached = GUICtrlCreateLabel(BugReportUi_BuildAttachedList($bHasScreenshot, False), 16, 272, 448, 100)
-    Local $idCreate = GUICtrlCreateButton(L10n_Get("BugReport_Create"), 208, 384, 136, 30, $BS_DEFPUSHBUTTON)
-    Local $idCancel = GUICtrlCreateButton(L10n_Get("BugReport_Cancel"), 352, 384, 112, 30)
+    GUISetBkColor(BugReportUi_ToRgb($COLOR_WHITE), $hDialog)
+    GUISetFont(10, 400, 0, $BUGREPORTUI_FONT, $hDialog)
+
+    ; Fond peint par GDI+ dans un controle image cree EN PREMIER et desactive :
+    ; les controles suivants passent devant, et il ne prend aucun clic.
+    Local $idBackground = GUICtrlCreatePic("", 0, 0, $BUGREPORTUI_WIDTH, $BUGREPORTUI_HEIGHT)
+    GUICtrlSetState($idBackground, $GUI_DISABLE)
+    Local $hBackground = BugReportUi_CreateBackground($BUGREPORTUI_WIDTH, $BUGREPORTUI_HEIGHT)
+    If $hBackground <> 0 Then GUICtrlSendMsg($idBackground, $STM_SETIMAGE, $IMAGE_BITMAP, $hBackground)
+
+    Local $iX0 = $BUGREPORTUI_CONTENT_X
+    Local $iW0 = $BUGREPORTUI_CONTENT_W
+    Local $idTitle = BugReportUi_CreateLabel(L10n_Get("BugReport_Title"), $iX0, 22, $iW0, 26, $COLOR_BRAND_ORANGE)
+    GUICtrlSetFont($idTitle, 15, 700, 0, $BUGREPORTUI_FONT)
+    BugReportUi_CreateLabel(L10n_Get("BugReport_DescriptionLabel"), $iX0, 56, $iW0, 34, $COLOR_BRAND_TEAL)
+    Local $idDescription = GUICtrlCreateEdit("", $iX0, 92, $iW0, 120, BitOR($ES_MULTILINE, $ES_WANTRETURN, $WS_VSCROLL, $ES_AUTOVSCROLL))
+    BugReportUi_CreateLabel(L10n_Get("BugReport_ContactLabel"), $iX0, 224, $iW0, 18, $COLOR_BRAND_TEAL)
+    Local $idContact = GUICtrlCreateInput("", $iX0, 244, $iW0, 22)
+    ; Case sans texte suivie d'un libelle cliquable : un libelle de case a cocher
+    ; ignore la couleur de texte quand les styles visuels de Windows sont actifs.
+    Local $idSave = GUICtrlCreateCheckbox("", $iX0, 276, 16, 20)
+    Local $idSaveLabel = BugReportUi_CreateLabel(L10n_Get("BugReport_IncludeSave"), $iX0 + 20, 278, $iW0 - 20, 18, $COLOR_BRAND_TEAL)
+    Local $idAttached = BugReportUi_CreateLabel(BugReportUi_BuildAttachedList($bHasScreenshot, False), $iX0, 308, $iW0, 104, _
+            $COLOR_BRAND_TEAL_MUTED)
+    Local $idCreate = BugReportUi_CreateButton(L10n_Get("BugReport_Create"), $BUGREPORTUI_WIDTH - $iX0 - 256, 420, 140, 30, _
+            $COLOR_BRAND_BUTTON, $BS_DEFPUSHBUTTON)
+    Local $idCancel = BugReportUi_CreateButton(L10n_Get("BugReport_Cancel"), $BUGREPORTUI_WIDTH - $iX0 - 108, 420, 108, 30, _
+            $COLOR_BRAND_TEAL_MUTED)
     GUICtrlSetState($idCreate, $GUI_DISABLE)
     GUISetState(@SW_SHOW, $hDialog)
     GUICtrlSetState($idDescription, $GUI_FOCUS)
@@ -172,9 +200,11 @@ Func BugReportUi_RunDialog($hGame, $bHasScreenshot, ByRef $aInfo, ByRef $bInclud
                     EndIf
                 Case $idCancel, $GUI_EVENT_CLOSE
                     ExitLoop
-                Case $idSave
-                    GUICtrlSetData($idAttached, BugReportUi_BuildAttachedList($bHasScreenshot, _
-                            BitAND(GUICtrlRead($idSave), $GUI_CHECKED) = $GUI_CHECKED))
+                Case $idSave, $idSaveLabel
+                    If $aMsg[0] = $idSaveLabel Then
+                        GUICtrlSetState($idSave, (BugReportUi_IsChecked($idSave) ? $GUI_UNCHECKED : $GUI_CHECKED))
+                    EndIf
+                    GUICtrlSetData($idAttached, BugReportUi_BuildAttachedList($bHasScreenshot, BugReportUi_IsChecked($idSave)))
             EndSwitch
         EndIf
         ; Description obligatoire : bouton grise tant qu'elle est vide.
@@ -187,12 +217,62 @@ Func BugReportUi_RunDialog($hGame, $bHasScreenshot, ByRef $aInfo, ByRef $bInclud
 
     $aInfo[$BUGREPORT_DESCRIPTION] = StringStripWS(GUICtrlRead($idDescription), 3)
     $aInfo[$BUGREPORT_CONTACT] = StringStripWS(GUICtrlRead($idContact), 3)
-    $bIncludeSave = (BitAND(GUICtrlRead($idSave), $GUI_CHECKED) = $GUI_CHECKED)
+    $bIncludeSave = BugReportUi_IsChecked($idSave)
     ; Fenetre du jeu reactivee AVANT la destruction de la boite : Windows lui
     ; rend alors le focus au lieu de l'envoyer a une autre application.
     GUISetState(@SW_ENABLE, $hGame)
+    ; Le controle image garde une COPIE d'un bitmap a canal alpha : on la reprend
+    ; pour la liberer, en plus de l'original.
+    If $hBackground <> 0 Then
+        Local $hShown = GUICtrlSendMsg($idBackground, $STM_SETIMAGE, $IMAGE_BITMAP, 0)
+        If $hShown <> 0 And $hShown <> $hBackground Then _WinAPI_DeleteObject($hShown)
+        _WinAPI_DeleteObject($hBackground)
+    EndIf
     GUIDelete($hDialog)
     Return $bCreate
+EndFunc
+
+; Fond de la fenetre : texture de l'UI hors jeu, et la feuille de papier sur
+; laquelle le contenu est pose. HBITMAP a liberer par l'appelant, 0 si GDI+
+; echoue (le fond blanc de la fenetre reste alors).
+Func BugReportUi_CreateBackground($iWidth, $iHeight)
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight)
+    If @error Or $hBitmap = 0 Then Return 0
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+    _GDIPlus_GraphicsClear($hGraphics, $COLOR_WHITE)
+    RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_BG, 0, 0, $iWidth, $iHeight)
+    Local $iMargin = $BUGREPORTUI_PAPER_MARGIN
+    RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_PAPER, $iMargin, $iMargin, $iWidth - 2 * $iMargin, $iHeight - 2 * $iMargin)
+    _GDIPlus_GraphicsDispose($hGraphics)
+    Local $hHBitmap = _GDIPlus_BitmapCreateHBITMAPFromBitmap($hBitmap)
+    _GDIPlus_BitmapDispose($hBitmap)
+    Return $hHBitmap
+EndFunc
+
+; Libelle a fond transparent (il laisse voir le papier), couleur ARGB de marque.
+Func BugReportUi_CreateLabel($sText, $iX, $iY, $iW, $iH, $iColor)
+    Local $idLabel = GUICtrlCreateLabel($sText, $iX, $iY, $iW, $iH)
+    GUICtrlSetBkColor($idLabel, $GUI_BKCOLOR_TRANSPARENT)
+    GUICtrlSetColor($idLabel, BugReportUi_ToRgb($iColor))
+    Return $idLabel
+EndFunc
+
+; Bouton plat comme ceux de l'UI hors jeu : fond de marque, texte blanc en gras.
+Func BugReportUi_CreateButton($sText, $iX, $iY, $iW, $iH, $iBgColor, $iStyle = -1)
+    Local $idButton = GUICtrlCreateButton($sText, $iX, $iY, $iW, $iH, $iStyle)
+    GUICtrlSetBkColor($idButton, BugReportUi_ToRgb($iBgColor))
+    GUICtrlSetColor($idButton, BugReportUi_ToRgb($COLOR_WHITE))
+    GUICtrlSetFont($idButton, 10, 700, 0, $BUGREPORTUI_FONT)
+    Return $idButton
+EndFunc
+
+Func BugReportUi_IsChecked($idCheckbox)
+    Return (BitAND(GUICtrlRead($idCheckbox), $GUI_CHECKED) = $GUI_CHECKED)
+EndFunc
+
+; Couleur ARGB de la palette ($COLOR_*) vers le RGB des controles AutoIt.
+Func BugReportUi_ToRgb($iArgb)
+    Return BitAND($iArgb, 0xFFFFFF)
 EndFunc
 
 ; Liste affichee de ce qui sera joint au rapport.
