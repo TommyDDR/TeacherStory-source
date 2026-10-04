@@ -100,6 +100,10 @@ Global Const $SATK_SFX_WIND = "assets/sounds/sfx/45__SFX_windShort.wav"
 Global Const $SATK_SFX_FALL = "assets/sounds/sfx/59__SFX_fall01.wav"
 Global Const $SATK_SFX_BIG_HIT = "assets/sounds/sfx/61__SFX_bigHit03.wav"
 
+; Souffle du lancer de l'« Avion en papier » (issue #1119). Il part avec l'avion ;
+; 0,6 s, bien moins que le vol : rien a couper a l'impact.
+Global Const $SATK_SFX_WIND_LONG = "assets/sounds/sfx/93__SFX_windLong.wav"
+
 ; Vitesses de vol, en unites de couche par frame de simulation -- l'unite de
 ; Fx_ProjObject. La craie du rappel a l'ordre vole a 4 ($ORDER_RECALL_CHALK_SPEED) :
 ; ce qu'un eleve JETTE va un peu plus vite, ce qu'il TEND (elastique, lance-pierre)
@@ -1043,10 +1047,12 @@ EndFunc
 
 ; Avion en papier (3). La plus nue des sept : l'avion EST la mise en scene. Son
 ; vol est long (vitesse de marche, cf. StudentPaperPlane.au3) et c'est lui, et non
-; une attente, qui donne son rythme a l'attaque.
+; une attente, qui donne son rythme a l'attaque. Le souffle du lancer part dans
+; la meme frame que l'avion (issue #1119).
 Func StudentAttackAnim_BuildPaperPlane($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[4][$SAT_COLS] = [ _
+    Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_WIND_LONG, 0, 0, 0, 0, 0], _
             [$SATK_PROJ, $SATK_PROJ_PLANE, 0, 0, 0, 0, 1], _
             [$SATK_HEAD_OFFSET, 0, 0, 0, 0, 0, 0], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
