@@ -20,6 +20,7 @@
 #include "test_save_serialize.au3"
 #include "test_hittest.au3"
 #include "test_skill_hop_curve.au3"
+#include "test_tap_scatter.au3"
 #include "test_skill_anim_registry.au3"
 #include "test_student_anim_timeline.au3"
 #include "test_student_attack_registry.au3"
@@ -63,6 +64,7 @@ Test_L10nUsage()
 Test_SaveSerialize()
 Test_HitTest()
 Test_SkillHopCurve()
+Test_TapScatter()
 Test_SkillAnimRegistry()
 Test_StudentAnimTimeline()
 Test_StudentAttackRegistry()

@@ -30,6 +30,9 @@
 ; Index de presence des etats par eleve (#1031). Meme raison : sans dependance
 ; au jeu, lu par StateEngine.au3 qui decide seul de sa fraicheur.
 #include "StudentEtatIndex.au3"
+; Eparpillement des rafales de textes "tap" (#1121). Meme raison : sans
+; dependance au jeu, lu par TeacherLogic.au3 et les animations de competence.
+#include "TapScatter.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -565,7 +568,9 @@ Global Const $TWINOID_AURA_FX_INTERVAL_MS = 250
 ; (effet "frappe"). Declares ici (avant les #include) pour etre visibles du
 ; rendu (RenderTeacher.au3) comme du moteur de cinematique.
 Global Const $TCS_TAP_TEXT_LIFE_MS = 700
-Global Const $TCS_TAP_TEXT_RISE_PX = 20
+; Montee de 10 px depuis l'issue #1121 (20 avant), pour tous les taps qui ne la
+; surchargent pas.
+Global Const $TCS_TAP_TEXT_RISE_PX = 10
 Global Const $TCS_TAP_TEXT_FONT_SIZE = 1
 Global Const $TCS_TAP_TEXT_STAGGER_MS = 250
 ; Fraction de la duree de vie a partir de laquelle le texte commence a
@@ -573,8 +578,9 @@ Global Const $TCS_TAP_TEXT_STAGGER_MS = 250
 ; apres, il s'efface en fondu.
 Global Const $TCS_TAP_TEXT_FADE_START = 0.6
 ; Variante "tap" posee sur la tete d'un ELEVE : nom d'etat applique (US #759) et
-; "Oops!" du lanceur d'objet. Montee plus courte et animation plus longue que le
-; tap de base, les deux feedbacks partageant ces valeurs pour rester identiques.
+; "Oops!" du lanceur d'objet. Animation plus longue que le tap de base (la montee
+; est la meme depuis l'issue #1121), les deux feedbacks partageant ces valeurs
+; pour rester identiques.
 Global Const $STUDENT_TAP_TEXT_RISE_PX = 10
 Global Const $STUDENT_TAP_TEXT_LIFE_MS = 1250
 ; Cinematique "correction des copies" : prenoms "Prenom +0.5" flottants au-

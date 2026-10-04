@@ -111,8 +111,9 @@ EndFunc
 
 ; Sème une rafale de textes "tap" autour d'un node de la scene active.
 ; $iNode resolu en coord monde -> ecran, decale de ($iOffsetX, $iOffsetY).
-; Chaque exemplaire est legerement eparpille (Random dans [-scatter, scatter])
-; et apparait avec un petit decalage temporel croissant (effet de frappe).
+; Chaque exemplaire est decale a droite de 0, 1 ou 2 pas de $iScatter selon son
+; rang (TapScatter_OffsetX, issue #1121) et apparait avec un petit decalage
+; temporel croissant (effet de frappe).
 Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRepeat, $iScatter)
     If $sText = "" Then
         Return
@@ -131,14 +132,9 @@ Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRe
     Local $iBaseY = Render_WorldToScreenY($iWorldY) + Render_ScaledOffset($iOffsetY)
 
     For $i = 0 To $iRepeat - 1
-        Local $iSpawnX = $iBaseX
-        Local $iSpawnY = $iBaseY
-        If $iScatter > 0 Then
-            $iSpawnX += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
-            $iSpawnY += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
-        EndIf
+        Local $iSpawnX = $iBaseX + Render_ScaledOffset(TapScatter_OffsetX($i, $iScatter))
         Local $fDelay = ($i * $TCS_TAP_TEXT_STAGGER_MS) / 1000
-        Teacher_SpawnTapText($iSpawnX, $iSpawnY, $sText, $iRgb, $fDelay)
+        Teacher_SpawnTapText($iSpawnX, $iBaseY, $sText, $iRgb, $fDelay)
     Next
 EndFunc
 
@@ -156,24 +152,22 @@ EndFunc
 ; composite -- y compris le Render_ScaledOffset(7) de Student_GetHeadScreenPoint
 ; -- merite son propre titre.
 ;
-; Rafale EPARPILLEE (issue #1067) : $iScatter > 0 decale chaque exemplaire au
-; hasard dans [-scatter, scatter] px de design, et $iRisePx / $iLifeMs surchargent
-; la montee et la duree de vie de la variante eleve. C'est le « tap » du reste du
-; jeu (Teacher_SpawnTapTextBurst) pose sur la tete d'un eleve : l'ancrage reste ici,
+; Rafale EPARPILLEE (issue #1067) : $iScatter > 0 decale l'exemplaire de rang
+; $iScatterIndex dans la rafale de 0, 1 ou 2 pas de $iScatter px de design vers la
+; droite (TapScatter_OffsetX, issue #1121), et $iRisePx / $iLifeMs surchargent la
+; montee et la duree de vie de la variante eleve. C'est le « tap » du reste du jeu
+; (Teacher_SpawnTapTextBurst) pose sur la tete d'un eleve : l'ancrage reste ici,
 ; seul le semis change.
 Func Teacher_SpawnStudentTapText($iStudent, $sText, $iRgb = $STATE_APPLY_TAP_RGB, $fDelaySeconds = 0, _
-        $iScatter = 0, $iRisePx = $STUDENT_TAP_TEXT_RISE_PX, $iLifeMs = $STUDENT_TAP_TEXT_LIFE_MS)
+        $iScatter = 0, $iRisePx = $STUDENT_TAP_TEXT_RISE_PX, $iLifeMs = $STUDENT_TAP_TEXT_LIFE_MS, _
+        $iScatterIndex = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
     If $sText = "" Then Return
 
     Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X]) _
-            + Render_ScaledOffset($STATE_APPLY_TAP_OFFSET_X)
+            + Render_ScaledOffset($STATE_APPLY_TAP_OFFSET_X + TapScatter_OffsetX($iScatterIndex, $iScatter))
     Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y]) _
             + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
-    If $iScatter > 0 Then
-        $iScreenX += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
-        $iScreenY += Render_ScaledOffset(Random(-$iScatter, $iScatter, 1))
-    EndIf
     Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, $iRgb, $fDelaySeconds, -1, _
             $TCS_TAP_TEXT_FONT_SIZE, $iRisePx, $iLifeMs)
 EndFunc

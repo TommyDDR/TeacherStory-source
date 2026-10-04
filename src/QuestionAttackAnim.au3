@@ -270,13 +270,9 @@ Func QuestionAttack_SpawnTalkTexts($iStudent)
 
     Local $sText = L10n_Get("T_Speach")
     For $i = 0 To $QUESTION_ATTACK_TALK_COUNT - 1
-        Local $iSpawnX = $iBaseX
-        Local $iSpawnY = $iBaseY
-        If $QUESTION_ATTACK_TALK_SCATTER > 0 Then
-            $iSpawnX += Render_ScaledOffset(Random(-$QUESTION_ATTACK_TALK_SCATTER, $QUESTION_ATTACK_TALK_SCATTER, 1))
-            $iSpawnY += Render_ScaledOffset(Random(-$QUESTION_ATTACK_TALK_SCATTER, $QUESTION_ATTACK_TALK_SCATTER, 1))
-        EndIf
-        Teacher_SpawnTapText($iSpawnX, $iSpawnY, $sText, $QUESTION_ATTACK_TALK_RGB, _
+        ; Decalage a droite selon le rang, comme toutes les rafales (issue #1121).
+        Local $iSpawnX = $iBaseX + Render_ScaledOffset(TapScatter_OffsetX($i, $QUESTION_ATTACK_TALK_SCATTER))
+        Teacher_SpawnTapText($iSpawnX, $iBaseY, $sText, $QUESTION_ATTACK_TALK_RGB, _
                 ($i * $TCS_TAP_TEXT_STAGGER_MS) / 1000, -1, $TCS_TAP_TEXT_FONT_SIZE, _
                 $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
     Next
