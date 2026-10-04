@@ -539,13 +539,20 @@ BugReport_Title=Signaler un bug
 BugReport_DescriptionLabel=Décrivez le problème : ce que vous faisiez, ce qui s'est passé, ce que vous attendiez.
 BugReport_ContactLabel=Contact (facultatif) : pseudo, Discord... pour pouvoir vous répondre.
 BugReport_IncludeSave=Joindre ma sauvegarde (aide à reproduire le problème)
-BugReport_AttachedTitle=Seront joints au rapport :
+BugReport_AttachedTitle=Seront envoyés à l'auteur du jeu :
 BugReport_AttachedScreenshot=l'image du jeu au moment du signalement (rien d'autre de votre écran)
 BugReport_AttachedLogs=le journal du jeu
 BugReport_AttachedInfo=la version du jeu et de Windows, la scène, la mission, le cours, le tour et les FPS
 BugReport_AttachedSave=votre sauvegarde
-BugReport_Create=Créer le rapport
+BugReport_Send=Envoyer le rapport
 BugReport_Cancel=Annuler
-BugReport_Created=Rapport créé : ::file::
-BugReport_CreatedHint=Le dossier des rapports va s'ouvrir : envoyez ce fichier à l'auteur du jeu.
 BugReport_Failed=Le rapport n'a pas pu être créé.
+
+# --- Signalement de bug : envoi en ligne (issue #1097) ---
+BugReport_Sending=Envoi en cours...
+BugReport_Sent=Rapport envoyé, merci !
+BugReport_SentRef=Référence du rapport : ::ref::
+BugReport_SendFailed=L'envoi du rapport a échoué (pas de connexion internet ?).
+BugReport_SendBusy=Trop de rapports ont été envoyés depuis votre connexion : réessayez plus tard.
+BugReport_SendTooLarge=Le rapport est trop gros pour être envoyé (10 Mo au plus).
+BugReport_KeptLocally=Le rapport est gardé sur votre ordinateur : ::file::. Le dossier des rapports va s'ouvrir, vous pouvez envoyer ce fichier vous-même à l'auteur du jeu.

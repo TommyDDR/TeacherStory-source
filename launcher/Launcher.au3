@@ -8,6 +8,7 @@
 #include "LauncherCore.au3"
 #include "..\src\engine\GamePaths.au3"
 #include "..\src\BugReport.au3"
+#include "..\src\BugReportUpload.au3"
 
 ; Launcher de Teacher Story (issue #1093), compile en TeacherStory.exe a la
 ; racine de l'installation par tools\build_release.ps1.
@@ -20,8 +21,9 @@
 ;   4. lance game\TeacherStoryGame.exe /ErrorStdOut et attend sa fin, en vidant
 ;      sa sortie ;
 ;   5. si le jeu a plante (erreur fatale AutoIt sur sa sortie, code de sortie
-;      non nul), propose de creer un rapport (issue #1095) : zip dans reports\
-;      des donnees du joueur, puis ouverture du dossier.
+;      non nul), propose d'envoyer un rapport (issues #1095, #1097) : zip dans
+;      reports\ des donnees du joueur, envoye en ligne ; s'il ne part pas, il
+;      reste dans reports\ et le dossier s'ouvre.
 ;
 ; Tout echec de mise a jour laisse la version installee intacte et la demarre.
 ; Journal : launcher.log, a cote de game.log.
@@ -288,46 +290,107 @@ EndFunc
 
 ; --- Crash du jeu (issue #1095) --------------------------------------------------------
 
-; Fenetre « Le jeu a planté » : message capte, sauvegarde a joindre ou non,
-; [Créer un rapport] / [Fermer].
+; Fenetre « Le jeu a planté » : message capte, ce que faisait le joueur et son
+; contact (facultatifs), sauvegarde a joindre ou non, [Envoyer le rapport] /
+; [Fermer]. Le rapport est cree et envoye fenetre ouverte (« Envoi en
+; cours... »), puis le resultat s'affiche.
 Func Launcher_ShowCrashWindow($sInstallDir, $sUserDir, $iExitCode, $sMessage)
     Local $sShown = $sMessage
     If $sShown = "" Then $sShown = "Le jeu s'est arrêté brutalement (" & Launcher_DescribeExitCode($iExitCode) & ")."
 
-    Local $hGui = GUICreate($LAUNCHER_TITLE, 480, 330)
-    GUICtrlCreateLabel("Le jeu a planté." & @CRLF & "Un rapport aide à corriger le problème : il contient le message " & _
-            "ci-dessous et le journal du jeu.", 16, 14, 448, 46)
-    GUICtrlCreateEdit(StringRegExpReplace($sShown, "\r?\n", @CRLF), 16, 66, 448, 150, _
+    Local $hGui = GUICreate($LAUNCHER_TITLE, 480, 440)
+    GUICtrlCreateLabel("Le jeu a planté." & @CRLF & "Un rapport aide à corriger le problème. Envoyé à l'auteur du jeu, il " & _
+            "contient le message ci-dessous, la version du jeu et de Windows, et les journaux du jeu.", 16, 14, 448, 46)
+    GUICtrlCreateEdit(StringRegExpReplace($sShown, "\r?\n", @CRLF), 16, 66, 448, 110, _
             BitOR($ES_READONLY, $ES_MULTILINE, $WS_VSCROLL, $ES_AUTOVSCROLL))
-    Local $idSave = GUICtrlCreateCheckbox("Joindre ma sauvegarde (aide à reproduire le problème)", 16, 228, 448, 20)
-    Local $idReport = GUICtrlCreateButton("Créer un rapport", 208, 282, 136, 30, $BS_DEFPUSHBUTTON)
-    Local $idClose = GUICtrlCreateButton("Fermer", 352, 282, 112, 30)
+    GUICtrlCreateLabel("Que faisiez-vous au moment du plantage ? (facultatif)", 16, 188, 448, 18)
+    Local $idDescription = GUICtrlCreateEdit("", 16, 208, 448, 70, BitOR($ES_MULTILINE, $ES_WANTRETURN, $WS_VSCROLL, $ES_AUTOVSCROLL))
+    GUICtrlCreateLabel("Contact (facultatif) : pseudo, Discord... pour pouvoir vous répondre.", 16, 288, 448, 18)
+    Local $idContact = GUICtrlCreateInput("", 16, 308, 448, 22)
+    Local $idSave = GUICtrlCreateCheckbox("Joindre ma sauvegarde (aide à reproduire le problème)", 16, 342, 448, 20)
+    Local $idStatus = GUICtrlCreateLabel("", 16, 398, 170, 20)
+    Local $idSend = GUICtrlCreateButton("Envoyer le rapport", 196, 392, 148, 30, $BS_DEFPUSHBUTTON)
+    Local $idClose = GUICtrlCreateButton("Fermer", 352, 392, 112, 30)
     GUISetState(@SW_SHOW, $hGui)
-    GUICtrlSetState($idReport, $GUI_FOCUS)
+    GUICtrlSetState($idSend, $GUI_FOCUS)
 
-    Local $bReport = False
-    Local $bIncludeSave = False
+    Local $bSent = False
+    Local $sZip = ""
+    Local $iUpload = $BUGREPORTUPLOAD_FAILED
+    Local $sRef = ""
     While 1
         Switch GUIGetMsg()
-            Case $idReport
-                $bReport = True
-                $bIncludeSave = (BitAND(GUICtrlRead($idSave), $GUI_CHECKED) = $GUI_CHECKED)
+            Case $idSend
+                Local $sDescription = StringStripWS(GUICtrlRead($idDescription), 3)
+                Local $sContact = StringStripWS(GUICtrlRead($idContact), 3)
+                Local $bIncludeSave = (BitAND(GUICtrlRead($idSave), $GUI_CHECKED) = $GUI_CHECKED)
+                Local $aLocked[5] = [$idDescription, $idContact, $idSave, $idSend, $idClose]
+                For $i = 0 To UBound($aLocked) - 1
+                    GUICtrlSetState($aLocked[$i], $GUI_DISABLE)
+                Next
+                GUICtrlSetData($idStatus, "Envoi en cours...")
+                $sZip = Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $sDescription, $sContact, $bIncludeSave)
+                If $sZip <> "" Then $iUpload = Launcher_SendReport($sZip, $sRef)
+                $bSent = True
                 ExitLoop
             Case $idClose, $GUI_EVENT_CLOSE
                 ExitLoop
         EndSwitch
     WEnd
     GUIDelete($hGui)
-    If $bReport Then Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $bIncludeSave)
+    If $bSent Then Launcher_ShowReportOutcome($sZip, $iUpload, $sRef)
+EndFunc
+
+; Resultat pour le joueur. Envoye : le zip local est supprime (il peut contenir
+; la sauvegarde). Sinon il reste dans reports\, dont le dossier s'ouvre.
+Func Launcher_ShowReportOutcome($sZip, $iUpload, $sRef)
+    If $sZip = "" Then
+        MsgBox(16, $LAUNCHER_TITLE, "Le rapport n'a pas pu être créé.")
+        Return
+    EndIf
+    If $iUpload = $BUGREPORTUPLOAD_SENT Then
+        FileDelete($sZip)
+        MsgBox(64, $LAUNCHER_TITLE, "Rapport envoyé, merci !" & ($sRef = "" ? "" : @CRLF & @CRLF & "Référence du rapport : " & $sRef))
+        Return
+    EndIf
+    MsgBox(48, $LAUNCHER_TITLE, Launcher_GetUploadFailureText($iUpload) & @CRLF & @CRLF & _
+            "Le rapport est gardé sur votre ordinateur : " & Log_FileName($sZip) & ". Le dossier des rapports va s'ouvrir, " & _
+            "vous pouvez envoyer ce fichier vous-même à l'auteur du jeu.")
+    Run('explorer.exe /select,"' & $sZip & '"')
+EndFunc
+
+; Raison d'un envoi en echec, pour le joueur (memes textes que le jeu).
+Func Launcher_GetUploadFailureText($iUpload)
+    Switch $iUpload
+        Case $BUGREPORTUPLOAD_BUSY
+            Return "Trop de rapports ont été envoyés depuis votre connexion : réessayez plus tard."
+        Case $BUGREPORTUPLOAD_TOO_LARGE
+            Return "Le rapport est trop gros pour être envoyé (10 Mo au plus)."
+    EndSwitch
+    Return "L'envoi du rapport a échoué (pas de connexion internet ?)."
+EndFunc
+
+; Envoi en ligne du zip (BugReportUpload.au3). Renvoie l'issue de l'envoi
+; ($BUGREPORTUPLOAD_*), $sRef la reference du rapport.
+Func Launcher_SendReport($sZip, ByRef $sRef)
+    Local $iUpload = BugReportUpload_Send($sZip, "TeacherStory/" & Launcher_GetOwnVersion() & " (launcher)", $sRef)
+    If $iUpload = $BUGREPORTUPLOAD_SENT Then
+        Log_Info("Rapport envoye" & ($sRef = "" ? "" : ", reference " & $sRef))
+    Else
+        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeResult($iUpload) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
+    EndIf
+    Return $iUpload
 EndFunc
 
 ; Rapport de crash : report.json, journaux du jeu et du launcher, sauvegarde si
 ; le joueur l'accepte (fichier WAL compris : apres un crash, il peut contenir les
-; dernieres ecritures). Puis consigne d'envoi et ouverture du dossier.
-Func Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $bIncludeSave)
+; dernieres ecritures). Renvoie le chemin du zip, "" en cas d'echec.
+Func Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $sDescription, $sContact, $bIncludeSave)
     Local $aInfo = BugReport_NewInfo($BUGREPORT_TYPE_CRASH, Launcher_GetInstalledGameVersion($sInstallDir), Launcher_GetOwnVersion())
     If $iExitCode <> $LAUNCHER_EXIT_CODE_UNKNOWN Then $aInfo[$BUGREPORT_EXIT_CODE] = $iExitCode
     $aInfo[$BUGREPORT_MESSAGE] = $sMessage
+    $aInfo[$BUGREPORT_DESCRIPTION] = $sDescription
+    $aInfo[$BUGREPORT_CONTACT] = $sContact
 
     Local $sLogDir = $sUserDir & "\" & $GAME_LOGS_DIR_NAME
     Local $sSave = $sUserDir & "\" & $GAME_SAVE_FILE_NAME
@@ -344,12 +407,8 @@ Func Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, 
     Local $sZip = BugReport_Create($sUserDir & "\" & $GAME_REPORTS_DIR_NAME, $aInfo, $aFiles)
     If $sZip = "" Then
         Log_Error("Rapport de crash non cree")
-        MsgBox(16, $LAUNCHER_TITLE, "Le rapport n'a pas pu être créé.")
-        Return
+        Return ""
     EndIf
     Log_Info("Rapport de crash cree : " & Log_FileName($sZip) & " (" & StringReplace($aInfo[$BUGREPORT_FILES], "|", ", ") & ")")
-    MsgBox(64, $LAUNCHER_TITLE, "Rapport créé : " & Log_FileName($sZip) & @CRLF & @CRLF & _
-            "Le dossier des rapports va s'ouvrir : envoyez ce fichier à l'auteur du jeu, avec quelques mots " & _
-            "sur ce que vous faisiez au moment du plantage.")
-    Run('explorer.exe /select,"' & $sZip & '"')
+    Return $sZip
 EndFunc

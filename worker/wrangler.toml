@@ -1,0 +1,39 @@
+# Worker des rapports de bug (issue #1097). Mise en service : README.md.
+name = "teacherstory-reports"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+preview_urls = false
+
+# Journaux du Worker (erreurs GitHub ou R2) dans le tableau de bord Cloudflare.
+[observability]
+enabled = true
+
+[vars]
+GITHUB_REPO = "TommyDDR/TeacherStory"
+GITHUB_LABEL = "bug-joueur"
+# 10 Mo : au-dela, le jeu garde le rapport en local.
+MAX_REPORT_BYTES = "10485760"
+LIMIT_PER_IP_PER_HOUR = "5"
+LIMIT_PER_DAY = "100"
+# Affiche dans l'issue : doit suivre la regle de cycle de vie du bucket (README.md).
+REPORT_RETENTION_DAYS = "180"
+
+# Zips des rapports, bucket prive (aucun acces public).
+[[r2_buckets]]
+binding = "REPORTS"
+bucket_name = "teacherstory-reports"
+
+# Compteurs des quotas horaire par IP et journalier global.
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "273462d6ae3f47bf862f74331a9ac6ec"
+
+# Rafales : 3 tentatives par minute et par IP, avant toute lecture du corps.
+[[ratelimits]]
+name = "UPLOAD_BURST"
+namespace_id = "1097"
+
+  [ratelimits.simple]
+  limit = 3
+  period = 60
