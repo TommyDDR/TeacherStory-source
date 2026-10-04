@@ -77,14 +77,16 @@ manifest_url=C:\dev\codex\TeacherStory\dist\latest.json
 
 Quand le jeu plante, le launcher le détecte (erreur fatale AutoIt sur la sortie
 du jeu, lancé avec `/ErrorStdOut`, ou code de sortie non nul) et propose au
-joueur de créer un rapport. Le joueur l'envoie lui-même à l'auteur, en
-attendant l'envoi en ligne.
+joueur d'envoyer un rapport, avec quelques mots facultatifs sur ce qu'il
+faisait et un contact.
 
-Le rapport est un zip dans `%LOCALAPPDATA%\TeacherStory\reports\`, nommé
-`TeacherStory-crash-<version>-<AAAAMMJJ-HHMMSS>.zip` :
+Le rapport est un zip créé dans `%LOCALAPPDATA%\TeacherStory\reports\`, nommé
+`TeacherStory-crash-<version>-<AAAAMMJJ-HHMMSS>.zip`, puis envoyé au serveur
+des rapports (voir [Réception des rapports](#réception-des-rapports)) :
 
 - `report.json` : version du jeu et du launcher, Windows, horodatage, code de
-  sortie et message d'erreur (format décrit en tête de `src/BugReport.au3`) ;
+  sortie, message d'erreur, texte et contact du joueur (format décrit en tête
+  de `src/BugReport.au3`) ;
 - `game.log` et son archive `game.1.log`, `launcher.log` ;
 - `savegame.db` (et `savegame.db-wal` s'il existe) si le joueur a coché la case.
 
@@ -106,8 +108,9 @@ Un code de sortie sans message (`0xC0000005`, par exemple) est un crash natif
 
 Sans crash, le joueur signale un bug par **F12** ou par le bouton « Signaler un
 bug », à gauche des boutons Musique / Sons. Le jeu se met en pause pendant la
-saisie. Le rapport arrive dans le même dossier, nommé
-`TeacherStory-player-<version>-<AAAAMMJJ-HHMMSS>.zip` :
+saisie, puis l'envoi. Le rapport est créé dans le même dossier, nommé
+`TeacherStory-player-<version>-<AAAAMMJJ-HHMMSS>.zip`, puis envoyé de la même
+façon :
 
 - `report.json` : mêmes clés qu'un crash, plus la description et le contact
   laissés par le joueur, et l'état du jeu au moment de l'appui (scène, écran,
@@ -118,6 +121,26 @@ saisie. Le rapport arrive dans le même dossier, nommé
 - `savegame.db` si le joueur a coché la case : copie cohérente faite par
   SQLite (journal WAL compris, pas de `-wal` à part), sans enregistrer la
   partie en cours. Elle se rejoue seule à la racine du dépôt.
+
+## Réception des rapports
+
+Avant l'envoi, le joueur voit la liste de ce qui partira et confirme par
+« Envoyer le rapport ». Le jeu ou le launcher poste alors le zip au Worker
+Cloudflare des rapports ([worker/README.md](worker/README.md)), qui :
+
+- range le zip dans un bucket R2 privé, 180 jours ;
+- crée dans ce dépôt une issue avec le label `bug-joueur` : titre tiré de la
+  description (`Crash : ...` pour un crash), corps avec versions, Windows,
+  scène, mission, message d'erreur, texte du joueur et lien de téléchargement
+  du zip, protégé par un jeton.
+
+Envoyé, le zip est supprimé du poste du joueur, qui reçoit une référence de
+8 caractères, la même que dans l'issue. Si l'envoi échoue (pas de connexion,
+trop d'envois, plus de 10 Mo, serveur en panne), le zip reste dans `reports\`,
+le dossier s'ouvre et le joueur peut l'envoyer lui-même.
+
+Les issues sont créées au nom du propriétaire du jeton GitHub du Worker, qui
+n'en est donc pas notifié : les suivre avec le filtre `label:bug-joueur`.
 
 ## Retrouver la ligne d'un crash
 

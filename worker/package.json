@@ -1,0 +1,18 @@
+{
+  "name": "teacherstory-reports",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Worker Cloudflare des rapports de bug de Teacher Story (issue #1097)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.147.0"
+  }
+}

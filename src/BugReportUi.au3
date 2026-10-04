@@ -4,6 +4,7 @@
 #include <StaticConstants.au3>
 #include "BugReport.au3"
 #include "BugReportCapture.au3"
+#include "BugReportUpload.au3"
 
 ; Signalement de bug par le joueur (issue #1096).
 ;
@@ -13,9 +14,11 @@
 ;   2. releve de l'etat du jeu au meme moment : scene, ecran, mission, cours,
 ;      tour, FPS ;
 ;   3. fenetre AutoIt native : description obligatoire, contact facultatif,
-;      sauvegarde a joindre ou non, liste de ce qui sera joint ;
-;   4. zip de type "player" dans reports\ (format : BugReport.au3), message,
-;      puis ouverture du dossier. L'envoi en ligne viendra avec #1097.
+;      sauvegarde a joindre ou non, liste de ce qui sera envoye ;
+;   4. « Envoyer le rapport » : zip de type "player" dans reports\ (format :
+;      BugReport.au3), envoye en ligne (BugReportUpload.au3, issue #1097).
+;      Envoye : le zip local est supprime. Sinon il reste dans reports\, le
+;      dossier s'ouvre et le joueur peut l'envoyer lui-meme.
 ;
 ; Pause : la fenetre est modale et sa boucle bloque Game_Run, donc ni mise a
 ; jour ni rendu. Le son est suspendu puis repris, l'horloge de frame repart a la
@@ -78,28 +81,44 @@ Func BugReportUi_Open()
     Local $hGame = $g_tEngine[$ENGINE_GUI]
 
     Local $sZip = ""
-    Local $bIncludeSave = False
-    If BugReportUi_RunDialog($hGame, $sScreenshot <> "", $aInfo, $bIncludeSave) Then
-        $sZip = BugReportUi_CreateReport($aInfo, $sStaging, $sScreenshot, $bIncludeSave)
-        If $sZip = "" Then
-            MsgBox(16, L10n_Get("BugReport_Title"), L10n_Get("BugReport_Failed"), 0, $hGame)
-        Else
-            MsgBox(64, L10n_Get("BugReport_Title"), L10n_Get("BugReport_Created", __L10n_P("file", Log_FileName($sZip))) & _
-                    @CRLF & @CRLF & L10n_Get("BugReport_CreatedHint"), 0, $hGame)
-        EndIf
-    Else
+    Local $iUpload = $BUGREPORTUPLOAD_FAILED
+    Local $sRef = ""
+    Local $bOpenFolder = False
+    If Not BugReportUi_RunDialog($hGame, $sStaging, $sScreenshot, $aInfo, $sZip, $iUpload, $sRef) Then
         Log_Info("Signalement de bug annule")
+    ElseIf $sZip = "" Then
+        MsgBox(16, L10n_Get("BugReport_Title"), L10n_Get("BugReport_Failed"), 0, $hGame)
+    ElseIf $iUpload = $BUGREPORTUPLOAD_SENT Then
+        ; Envoye, le zip local ne sert plus (il peut contenir la sauvegarde).
+        FileDelete($sZip)
+        MsgBox(64, L10n_Get("BugReport_Title"), L10n_Get("BugReport_Sent") & _
+                ($sRef = "" ? "" : @CRLF & @CRLF & L10n_Get("BugReport_SentRef", __L10n_P("ref", $sRef))), 0, $hGame)
+    Else
+        MsgBox(48, L10n_Get("BugReport_Title"), BugReportUi_GetUploadFailureText($iUpload) & @CRLF & @CRLF & _
+                L10n_Get("BugReport_KeptLocally", __L10n_P("file", Log_FileName($sZip))), 0, $hGame)
+        $bOpenFolder = True
     EndIf
 
     Opt("GUIOnEventMode", $iEventMode)
     If $sStaging <> "" Then DirRemove($sStaging, 1)
     Sound_ResumeAfterModal()
     BugReportUi_ResumeGameClock()
-    If $sZip <> "" Then
+    If $bOpenFolder Then
         Run('explorer.exe /select,"' & $sZip & '"')
     Else
         WinActivate($hGame)
     EndIf
+EndFunc
+
+; Raison d'un envoi en echec, pour le joueur.
+Func BugReportUi_GetUploadFailureText($iUpload)
+    Switch $iUpload
+        Case $BUGREPORTUPLOAD_BUSY
+            Return L10n_Get("BugReport_SendBusy")
+        Case $BUGREPORTUPLOAD_TOO_LARGE
+            Return L10n_Get("BugReport_SendTooLarge")
+    EndSwitch
+    Return L10n_Get("BugReport_SendFailed")
 EndFunc
 
 ; Dossier de travail des pieces jointes (image, copie de la sauvegarde) dans le
@@ -141,9 +160,13 @@ Func BugReportUi_GetScreenName()
     Return ""
 EndFunc
 
-; Fenetre de saisie, modale sur celle du jeu. Remplit la description et le
-; contact de $aInfo et $bIncludeSave. True si le joueur cree le rapport.
-Func BugReportUi_RunDialog($hGame, $bHasScreenshot, ByRef $aInfo, ByRef $bIncludeSave)
+; Fenetre de saisie, modale sur celle du jeu. « Envoyer le rapport » : la
+; description et le contact passent dans $aInfo, puis le rapport est cree
+; ($sZip, "" en cas d'echec) et envoye ($iUpload, $sRef) SANS fermer la
+; fenetre, qui affiche « Envoi en cours... ». True si le joueur a envoye, False
+; s'il a annule.
+Func BugReportUi_RunDialog($hGame, $sStaging, $sScreenshot, ByRef $aInfo, ByRef $sZip, ByRef $iUpload, ByRef $sRef)
+    Local $bHasScreenshot = ($sScreenshot <> "")
     ; Centree sur la fenetre du jeu plutot que sur l'ecran.
     Local $iX = -1
     Local $iY = -1
@@ -179,23 +202,36 @@ Func BugReportUi_RunDialog($hGame, $bHasScreenshot, ByRef $aInfo, ByRef $bInclud
     Local $idSaveLabel = BugReportUi_CreateLabel(L10n_Get("BugReport_IncludeSave"), $iX0 + 20, 278, $iW0 - 20, 18, $COLOR_BRAND_TEAL)
     Local $idAttached = BugReportUi_CreateLabel(BugReportUi_BuildAttachedList($bHasScreenshot, False), $iX0, 308, $iW0, 104, _
             $COLOR_BRAND_TEAL_MUTED)
-    Local $idCreate = BugReportUi_CreateButton(L10n_Get("BugReport_Create"), $BUGREPORTUI_WIDTH - $iX0 - 256, 420, 140, 30, _
+    Local $iSendX = $BUGREPORTUI_WIDTH - $iX0 - 272
+    ; « Envoi en cours... » a gauche des boutons pendant la creation et l'envoi.
+    Local $idStatus = BugReportUi_CreateLabel("", $iX0, 427, $iSendX - $iX0 - 8, 20, $COLOR_BRAND_TEAL)
+    Local $idSend = BugReportUi_CreateButton(L10n_Get("BugReport_Send"), $iSendX, 420, 156, 30, _
             $COLOR_BRAND_BUTTON, $BS_DEFPUSHBUTTON)
     Local $idCancel = BugReportUi_CreateButton(L10n_Get("BugReport_Cancel"), $BUGREPORTUI_WIDTH - $iX0 - 108, 420, 108, 30, _
             $COLOR_BRAND_TEAL_MUTED)
-    GUICtrlSetState($idCreate, $GUI_DISABLE)
+    GUICtrlSetState($idSend, $GUI_DISABLE)
     GUISetState(@SW_SHOW, $hDialog)
     GUICtrlSetState($idDescription, $GUI_FOCUS)
 
-    Local $bCreate = False
+    Local $bSent = False
     Local $bCanCreate = False
     While 1
         Local $aMsg = GUIGetMsg(1)
         If $aMsg[1] = $hDialog Then
             Switch $aMsg[0]
-                Case $idCreate
+                Case $idSend
                     If $bCanCreate Then
-                        $bCreate = True
+                        $aInfo[$BUGREPORT_DESCRIPTION] = StringStripWS(GUICtrlRead($idDescription), 3)
+                        $aInfo[$BUGREPORT_CONTACT] = StringStripWS(GUICtrlRead($idContact), 3)
+                        Local $bIncludeSave = BugReportUi_IsChecked($idSave)
+                        Local $aLocked[6] = [$idDescription, $idContact, $idSave, $idSaveLabel, $idSend, $idCancel]
+                        For $i = 0 To UBound($aLocked) - 1
+                            GUICtrlSetState($aLocked[$i], $GUI_DISABLE)
+                        Next
+                        GUICtrlSetData($idStatus, L10n_Get("BugReport_Sending"))
+                        $sZip = BugReportUi_CreateReport($aInfo, $sStaging, $sScreenshot, $bIncludeSave)
+                        If $sZip <> "" Then $iUpload = BugReportUi_SendReport($sZip, $sRef)
+                        $bSent = True
                         ExitLoop
                     EndIf
                 Case $idCancel, $GUI_EVENT_CLOSE
@@ -211,13 +247,10 @@ Func BugReportUi_RunDialog($hGame, $bHasScreenshot, ByRef $aInfo, ByRef $bInclud
         Local $bFilled = (StringStripWS(GUICtrlRead($idDescription), 8) <> "")
         If $bFilled <> $bCanCreate Then
             $bCanCreate = $bFilled
-            GUICtrlSetState($idCreate, ($bCanCreate ? $GUI_ENABLE : $GUI_DISABLE))
+            GUICtrlSetState($idSend, ($bCanCreate ? $GUI_ENABLE : $GUI_DISABLE))
         EndIf
     WEnd
 
-    $aInfo[$BUGREPORT_DESCRIPTION] = StringStripWS(GUICtrlRead($idDescription), 3)
-    $aInfo[$BUGREPORT_CONTACT] = StringStripWS(GUICtrlRead($idContact), 3)
-    $bIncludeSave = BugReportUi_IsChecked($idSave)
     ; Fenetre du jeu reactivee AVANT la destruction de la boite : Windows lui
     ; rend alors le focus au lieu de l'envoyer a une autre application.
     GUISetState(@SW_ENABLE, $hGame)
@@ -229,7 +262,7 @@ Func BugReportUi_RunDialog($hGame, $bHasScreenshot, ByRef $aInfo, ByRef $bInclud
         _WinAPI_DeleteObject($hBackground)
     EndIf
     GUIDelete($hDialog)
-    Return $bCreate
+    Return $bSent
 EndFunc
 
 ; Fond de la fenetre : texture de l'UI hors jeu, et la feuille de papier sur
@@ -275,7 +308,7 @@ Func BugReportUi_ToRgb($iArgb)
     Return BitAND($iArgb, 0xFFFFFF)
 EndFunc
 
-; Liste affichee de ce qui sera joint au rapport.
+; Liste affichee de ce qui sera envoye : le joueur la voit avant de confirmer.
 Func BugReportUi_BuildAttachedList($bHasScreenshot, $bIncludeSave)
     Local $sList = L10n_Get("BugReport_AttachedTitle")
     If $bHasScreenshot Then $sList &= @CRLF & "- " & L10n_Get("BugReport_AttachedScreenshot")
@@ -313,6 +346,18 @@ Func BugReportUi_CreateReport(ByRef $aInfo, $sStaging, $sScreenshot, $bIncludeSa
     EndIf
     Log_Info("Rapport de signalement cree : " & Log_FileName($sZip) & " (" & StringReplace($aInfo[$BUGREPORT_FILES], "|", ", ") & ")")
     Return $sZip
+EndFunc
+
+; Envoi en ligne du zip (BugReportUpload.au3). Renvoie l'issue de l'envoi
+; ($BUGREPORTUPLOAD_*), $sRef la reference du rapport.
+Func BugReportUi_SendReport($sZip, ByRef $sRef)
+    Local $iUpload = BugReportUpload_Send($sZip, "TeacherStory/" & $GAME_VERSION & " (jeu)", $sRef)
+    If $iUpload = $BUGREPORTUPLOAD_SENT Then
+        Log_Info("Rapport envoye" & ($sRef = "" ? "" : ", reference " & $sRef))
+    Else
+        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeResult($iUpload) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
+    EndIf
+    Return $iUpload
 EndFunc
 
 ; Reprise apres la fenetre : l'horloge de frame repart de maintenant, pour que

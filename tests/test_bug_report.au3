@@ -2,10 +2,11 @@
 #include <WinAPIGdi.au3>
 #include "..\src\BugReport.au3"
 #include "..\src\BugReportCapture.au3"
+#include "..\src\BugReportUpload.au3"
 #include "..\launcher\LauncherCore.au3"
 #include "_assert.au3"
 
-; Tests des rapports de bug locaux (issues #1095 et #1096).
+; Tests des rapports de bug (issues #1095, #1096 et #1097).
 ;
 ; Contrat teste :
 ;   1. LE JSON : echappements (guillemets, barres obliques inverses, retours a
@@ -22,6 +23,11 @@
 ;   6. L'ETAT DU JEU : cours et tour au format "N/M" selon la scene.
 ;   7. L'IMAGE DU JEU : PNG tire d'un HBITMAP encore selectionne dans son DC
 ;      (comme le backbuffer), aux memes dimensions, sans inversion.
+;   8. L'ENVOI EN LIGNE (#1097), sans le Worker : adresse par defaut en HTTPS,
+;      surcharge acceptee en HTTPS ou vers localhost seulement ; issue selon le
+;      code HTTP ; reference lue dans la reponse ; zip absent ou trop gros
+;      refuse avant tout envoi ; Worker injoignable = echec signale, sans
+;      erreur COM fatale.
 
 Global $g_sTestBugReportDir = ""
 
@@ -47,7 +53,7 @@ Func _Test_BugReportSample()
 EndFunc
 
 Func Test_BugReport()
-    _Test_Section("Rapports de bug (#1095, #1096)")
+    _Test_Section("Rapports de bug (#1095, #1096, #1097)")
 
     ; --- 1. JSON ------------------------------------------------------------------------
     Local $sTricky = 'Il a dit "non" \ fin' & @CRLF & @TAB & "suite" & Chr(1) & " " & ChrW(0xE9) & "t" & ChrW(0xE9)
@@ -174,7 +180,56 @@ Func Test_BugReport()
     ; --- 7. Image du jeu ---------------------------------------------------------------
     _Test_BugReportCapture()
 
+    ; --- 8. Envoi en ligne ---------------------------------------------------------------
+    _Test_BugReportUpload($sZip)
+
     DirRemove($g_sTestBugReportDir, 1)
+EndFunc
+
+Func _Test_BugReportUpload($sZip)
+    Local $sSavedUrl = EnvGet($BUGREPORTUPLOAD_URL_ENV)
+    _ok(BugReportUpload_IsAllowedUrl($BUGREPORTUPLOAD_DEFAULT_URL), "envoi : adresse par defaut en HTTPS")
+    _ok(BugReportUpload_IsAllowedUrl("http://localhost:8787/report") And BugReportUpload_IsAllowedUrl("http://127.0.0.1/report"), _
+            "envoi : HTTP vers localhost accepte (wrangler dev)")
+    _ok(Not BugReportUpload_IsAllowedUrl("http://example.com/report"), "envoi : HTTP vers un autre hote refuse")
+    _ok(Not BugReportUpload_IsAllowedUrl("ftp://example.com/report") And Not BugReportUpload_IsAllowedUrl("C:\report"), _
+            "envoi : autre protocole ou chemin local refuse")
+
+    EnvSet($BUGREPORTUPLOAD_URL_ENV, "")
+    _eq(BugReportUpload_GetUrl(), $BUGREPORTUPLOAD_DEFAULT_URL, "envoi : sans surcharge, adresse par defaut")
+    EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://localhost:8787/report")
+    _eq(BugReportUpload_GetUrl(), "http://localhost:8787/report", "envoi : surcharge localhost retenue")
+    EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://example.com/report")
+    _eq(BugReportUpload_GetUrl(), "", "envoi : surcharge refusee, aucune adresse")
+
+    _eq(BugReportUpload_ResultFromStatus(201), $BUGREPORTUPLOAD_SENT, "envoi : 201 = envoye")
+    _eq(BugReportUpload_ResultFromStatus(413), $BUGREPORTUPLOAD_TOO_LARGE, "envoi : 413 = trop gros")
+    _eq(BugReportUpload_ResultFromStatus(429), $BUGREPORTUPLOAD_BUSY, "envoi : 429 = trop d'envois")
+    _ok(BugReportUpload_ResultFromStatus(400) = $BUGREPORTUPLOAD_FAILED And BugReportUpload_ResultFromStatus(502) = $BUGREPORTUPLOAD_FAILED _
+            And BugReportUpload_ResultFromStatus(503) = $BUGREPORTUPLOAD_FAILED, "envoi : autres codes = echec")
+    _eq(BugReportUpload_ParseRef('{"ref":"0a1b2c3d"}'), "0a1b2c3d", "envoi : reference lue")
+    _eq(BugReportUpload_ParseRef('{"error": "issue_failed"}'), "", "envoi : reponse sans reference")
+
+    Local $sRef = "ancienne"
+    EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://127.0.0.1:9/report")
+    _eq(BugReportUpload_Send($g_sTestBugReportDir & "\absent.zip", "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : zip absent = echec")
+    _eq($sRef, "", "envoi : reference videe")
+    Local $sBig = $g_sTestBugReportDir & "\gros.zip"
+    Local $bData = Binary("0x504B0304")
+    While BinaryLen($bData) <= $BUGREPORTUPLOAD_MAX_BYTES
+        $bData &= $bData
+    WEnd
+    Local $hBig = FileOpen($sBig, 2 + 16)
+    FileWrite($hBig, BinaryMid($bData, 1, $BUGREPORTUPLOAD_MAX_BYTES + 1))
+    FileClose($hBig)
+    $bData = 0
+    _eq(BugReportUpload_Send($sBig, "test", $sRef), $BUGREPORTUPLOAD_TOO_LARGE, "envoi : zip au-dela de 10 Mo refuse sans envoi")
+    ; Port ferme : WinHttp leve une erreur COM, qui doit revenir en echec.
+    _eq(BugReportUpload_Send($sZip, "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : Worker injoignable = echec, sans crash")
+    EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://example.com/report")
+    _eq(BugReportUpload_Send($sZip, "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : adresse refusee = echec")
+    _ok(FileExists($sZip), "envoi : zip local jamais supprime par l'envoi")
+    EnvSet($BUGREPORTUPLOAD_URL_ENV, $sSavedUrl)
 EndFunc
 
 ; DIB 32 bits dessinee par GDI+ via son DC, comme le backbuffer du jeu : fond
