@@ -1001,6 +1001,20 @@ Func Test_StudentAttackRegistry()
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\61__SFX_bigHit03.wav"), _
             "le son du gros coup existe")
 
+    ; LE SOUFFLE DE L'AVION PART AVEC LUI (issue #1119) : apres le penche de tete,
+    ; juste avant le $SATK_PROJ, sans pas entre les deux qui le retarderait.
+    Local $sPlaneScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildPaperPlane")
+    Local $iPlaneLean = StringInStr($sPlaneScore, "[$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX")
+    Local $iPlaneWind = StringInStr($sPlaneScore, "[$SATK_SFX, $SATK_SFX_WIND_LONG")
+    Local $iPlaneThrow = StringInStr($sPlaneScore, "[$SATK_PROJ, $SATK_PROJ_PLANE")
+    _ok($iPlaneLean > 0 And $iPlaneWind > $iPlaneLean, _
+            "« Avion en papier » : le souffle part apres le penche de tete")
+    _ok($iPlaneThrow > $iPlaneWind And _
+            StringInStr(StringMid($sPlaneScore, $iPlaneWind + 1, $iPlaneThrow - $iPlaneWind - 1), "[$SATK_") = 0, _
+            "« Avion en papier » : le souffle part dans la frame du lancer")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\93__SFX_windLong.wav"), _
+            "le son du souffle de l'avion existe")
+
     ; LE CONTOUR SE CUIT APRES LA POSE ET LE DECALAGE DE TETE : StudentAttackAnim_BeginGlow
     ; recuit les composites, qui portent l'un et l'autre (section 2 quater). Cuit
     ; avant, il garde la silhouette d'avant le penche, et une pose qui change les
