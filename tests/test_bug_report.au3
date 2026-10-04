@@ -1,14 +1,17 @@
 #include-once
+#include <WinAPIGdi.au3>
 #include "..\src\BugReport.au3"
+#include "..\src\BugReportCapture.au3"
 #include "..\launcher\LauncherCore.au3"
 #include "_assert.au3"
 
-; Tests des rapports de bug locaux (issue #1095).
+; Tests des rapports de bug locaux (issues #1095 et #1096).
 ;
 ; Contrat teste :
 ;   1. LE JSON : echappements (guillemets, barres obliques inverses, retours a
 ;      la ligne, caracteres de controle), relus a l'identique par le lecteur
-;      JSON du launcher ; nombres, null, booleens et liste des fichiers.
+;      JSON du launcher ; nombres, null, booleens et liste des fichiers ; etat
+;      du jeu d'un signalement, vide (fps null) pour un crash.
 ;   2. L'HORODATAGE : ISO 8601 avec decalage UTC, positif, negatif ou nul.
 ;   3. LE NOM DU ZIP : type, version, horodatage ; version douteuse omise.
 ;   4. LES CHEMINS : dossier du profil Windows (nom d'utilisateur) masque.
@@ -16,6 +19,9 @@
 ;      presents (meme ouverts en ecriture, comme launcher.log), absents ignores,
 ;      dossier de travail supprime, deux rapports de la meme seconde distincts,
 ;      dossier au nom accentue.
+;   6. L'ETAT DU JEU : cours et tour au format "N/M" selon la scene.
+;   7. L'IMAGE DU JEU : PNG tire d'un HBITMAP encore selectionne dans son DC
+;      (comme le backbuffer), aux memes dimensions, sans inversion.
 
 Global $g_sTestBugReportDir = ""
 
@@ -41,7 +47,7 @@ Func _Test_BugReportSample()
 EndFunc
 
 Func Test_BugReport()
-    _Test_Section("Rapports de bug (#1095)")
+    _Test_Section("Rapports de bug (#1095, #1096)")
 
     ; --- 1. JSON ------------------------------------------------------------------------
     Local $sTricky = 'Il a dit "non" \ fin' & @CRLF & @TAB & "suite" & Chr(1) & " " & ChrW(0xE9) & "t" & ChrW(0xE9)
@@ -72,6 +78,31 @@ Func Test_BugReport()
     _ok(StringInStr($sJson, '"exit_code": null,') > 0, "json : code de sortie absent = null")
     _ok(StringInStr($sJson, '"save_included": true,') > 0, "json : sauvegarde jointe")
     _ok(StringInStr($sJson, '"files": []') > 0, "json : liste de fichiers vide")
+    _ok(StringInStr($sJson, '"fps": null,') > 0, "json : fps inconnu d'un crash = null")
+    _eq(__Launcher_JsonString($sJson, "scene"), "", "json : scene vide pour un crash")
+    _eq(__Launcher_JsonString($sJson, "contact"), "", "json : contact vide pour un crash")
+
+    $aInfo = BugReport_NewInfo($BUGREPORT_TYPE_PLAYER, "0.2.0", "")
+    $aInfo[$BUGREPORT_DESCRIPTION] = "Le bouton " & '"Valider"' & " ne repond plus" & @CRLF & "apres un clic droit."
+    $aInfo[$BUGREPORT_CONTACT] = "Bob#1234"
+    $aInfo[$BUGREPORT_SCENE] = "ecole"
+    $aInfo[$BUGREPORT_SCREEN] = "bilan"
+    $aInfo[$BUGREPORT_MISSION] = "6e B, Maths, difficulte 2"
+    $aInfo[$BUGREPORT_COURSE] = "2/5"
+    $aInfo[$BUGREPORT_TURN] = "4/10"
+    $aInfo[$BUGREPORT_FPS] = 487
+    $sJson = BugReport_BuildJson($aInfo)
+    _eq(__Launcher_JsonString($sJson, "type"), "player", "signalement : type player")
+    _eq(__Launcher_JsonString($sJson, "description"), $aInfo[$BUGREPORT_DESCRIPTION], "signalement : description relue")
+    _eq(__Launcher_JsonString($sJson, "contact"), "Bob#1234", "signalement : contact")
+    _eq(__Launcher_JsonString($sJson, "scene"), "ecole", "signalement : scene")
+    _eq(__Launcher_JsonString($sJson, "screen"), "bilan", "signalement : ecran")
+    _eq(__Launcher_JsonString($sJson, "mission"), "6e B, Maths, difficulte 2", "signalement : mission")
+    _eq(__Launcher_JsonString($sJson, "course"), "2/5", "signalement : cours")
+    _eq(__Launcher_JsonString($sJson, "turn"), "4/10", "signalement : tour")
+    _ok(StringInStr($sJson, '"fps": 487,') > 0, "signalement : fps numerique")
+    _ok(StringInStr($sJson, '"exit_code": null,') > 0, "signalement : pas de code de sortie")
+    _ok(StringInStr($sJson, '"format": 1,') > 0, "signalement : cles ajoutees sans changer de format")
 
     ; --- 2. Horodatage ------------------------------------------------------------------
     _eq(BugReport_FormatTimestamp(2026, 10, 3, 21, 55, 1, 120), "2026-10-03T21:55:01+02:00", "horodatage UTC+2")
@@ -127,5 +158,52 @@ Func Test_BugReport()
     Local $sZip2 = BugReport_Create($sReports, $aInfo, $aFiles)
     _eq($sZip2, $sReports & "\TeacherStory-crash-0.2.0-20261003-215501-2.zip", "rapport de la meme seconde : nom distinct")
 
+    $aInfo[$BUGREPORT_TYPE] = $BUGREPORT_TYPE_PLAYER
+    _eq(BugReport_GetFileName($aInfo), "TeacherStory-player-0.2.0-20261003-215501.zip", "nom du zip d'un signalement")
+
+    ; --- 6. Etat du jeu ----------------------------------------------------------------
+    _eq(BugReport_FormatCourse(1, 5, True), "2/5", "cours : en classe, celui en cours")
+    _eq(BugReport_FormatCourse(1, 5, False), "1/5", "cours : en pause, le dernier joue")
+    _eq(BugReport_FormatCourse(5, 5, True), "6/5", "cours : heures sup au-dela du total")
+    _eq(BugReport_FormatCourse(0, 0, True), "", "cours : aucun cours prevu")
+    _eq(BugReport_FormatTurn(0, 10), "1/10", "tour : premier tour")
+    _eq(BugReport_FormatTurn(3, 12), "4/12", "tour : tour en cours")
+    _eq(BugReport_FormatTurn(10, 10), "10/10", "tour : borne au dernier en fin de cours")
+    _eq(BugReport_FormatTurn(0, 0), "", "tour : aucun tour prevu")
+
+    ; --- 7. Image du jeu ---------------------------------------------------------------
+    _Test_BugReportCapture()
+
     DirRemove($g_sTestBugReportDir, 1)
+EndFunc
+
+; DIB 32 bits dessinee par GDI+ via son DC, comme le backbuffer du jeu : fond
+; bleu, coin haut-gauche rouge (verifie que l'image n'est pas retournee).
+Func _Test_BugReportCapture()
+    _GDIPlus_Startup()
+    Local $hDC = _WinAPI_CreateCompatibleDC(0)
+    Local $hDib = _WinAPI_CreateDIB(64, 32)
+    Local $hOld = _WinAPI_SelectObject($hDC, $hDib)
+    Local $hGfx = _GDIPlus_GraphicsCreateFromHDC($hDC)
+    _GDIPlus_GraphicsClear($hGfx, 0xFF336699)
+    Local $hBrush = _GDIPlus_BrushCreateSolid(0xFFCC0000)
+    _GDIPlus_GraphicsFillRect($hGfx, 0, 0, 8, 8, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+    _GDIPlus_GraphicsDispose($hGfx)
+
+    DirCreate($g_sTestBugReportDir)
+    Local $sPng = $g_sTestBugReportDir & "\" & $BUGREPORT_SCREENSHOT_NAME
+    FileWrite($sPng, "ancienne image")
+    _ok(BugReportCapture_SavePng($hDib, $sPng), "image : PNG ecrit depuis le HBITMAP selectionne, ancien fichier remplace")
+    Local $hRead = _GDIPlus_BitmapCreateFromFile($sPng)
+    _eq(_GDIPlus_ImageGetWidth($hRead) & "x" & _GDIPlus_ImageGetHeight($hRead), "64x32", "image : dimensions du backbuffer")
+    _eq(Hex(_GDIPlus_BitmapGetPixel($hRead, 40, 20), 8), "FF336699", "image : couleur du fond, opaque")
+    _eq(Hex(_GDIPlus_BitmapGetPixel($hRead, 2, 2), 8), "FFCC0000", "image : coin haut-gauche en place")
+    _GDIPlus_ImageDispose($hRead)
+    _ok(Not BugReportCapture_SavePng(0, $sPng), "image : sans bitmap, echec signale")
+
+    _WinAPI_SelectObject($hDC, $hOld)
+    _WinAPI_DeleteObject($hDib)
+    _WinAPI_DeleteDC($hDC)
+    _GDIPlus_Shutdown()
 EndFunc

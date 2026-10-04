@@ -18,7 +18,9 @@
 ;      d'une sauvegarde neuve.
 ;   5. L'ATOMICITE : un lot de migration qui echoue en cours de route laisse la
 ;      sauvegarde exactement dans sa version et son schema d'origine.
-;   6. LA COPIE DE SECURITE contient les ecritures encore dans le journal WAL.
+;   6. LA COPIE DE SECURITE contient les ecritures encore dans le journal WAL,
+;      comme la copie jointe a un signalement de bug (Save_SnapshotTo, #1096),
+;      qui remplace un fichier existant et accepte une apostrophe dans le chemin.
 
 Global $g_sTestMigDir = ""
 
@@ -150,9 +152,14 @@ Func Test_SaveMigrations()
     _eq(Save_OpenDatabases($sSave), $SAVE_OPEN_OK, "copie : sauvegarde neuve")
     _SQLite_Exec($g_hSaveDb, "INSERT INTO app_settings (key, value) VALUES ('test_1089', 'dans le wal');")
     _ok(Save_BackupSave($sSave, 7), "copie : savegame.v7.bak ecrite")
+    Local $sSnapshot = $g_sTestMigDir & "\copie d'un rapport.db"
+    FileWrite($sSnapshot, "ancien contenu")
+    _ok(Save_SnapshotTo($sSnapshot), "instantane : ecrit par-dessus un fichier existant, apostrophe dans le chemin")
     Save_CloseDatabases()
     _eq(_Test_MigReadScalar(Save_GetBackupPath($sSave, 7), "SELECT value FROM app_settings WHERE key = 'test_1089'"), _
             "dans le wal", "copie : contient les ecritures du journal WAL")
+    _eq(_Test_MigReadScalar($sSnapshot, "SELECT value FROM app_settings WHERE key = 'test_1089'"), _
+            "dans le wal", "instantane : contient les ecritures du journal WAL")
 
     DirRemove($g_sTestMigDir, 1)
     $g_hSaveDb = $hShared

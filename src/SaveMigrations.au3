@@ -69,10 +69,7 @@ EndFunc
 ; Une copie de la meme version laissee par un essai precedent est remplacee :
 ; la migration ayant echoue, la sauvegarde n'avait pas change.
 Func Save_BackupSave($sSavePath, $iVersion)
-    Local $sBackup = Save_GetBackupPath($sSavePath, $iVersion)
-    FileDelete($sBackup)
-    Local $sSql = "VACUUM save INTO '" & StringReplace($sBackup, "'", "''") & "';"
-    Return (_SQLite_Exec($g_hSaveDb, $sSql) = $SQLITE_OK And FileExists($sBackup))
+    Return Save_SnapshotTo(Save_GetBackupPath($sSavePath, $iVersion))
 EndFunc
 
 ; Execute $aSql puis passe la sauvegarde en version $iTargetVersion, le tout

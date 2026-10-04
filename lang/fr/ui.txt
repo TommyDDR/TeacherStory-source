@@ -495,6 +495,7 @@ OutUi_SeasonBreakButton=Grandes vacances
 OutUi_Pending=en attente
 OutUi_VolumeSfx=Sons
 OutUi_VolumeMusic=Musique
+OutUi_ReportBug=Signaler un bug
 OutUi_RemainingCourses=(reste ::count:: cours)
 # Popup de récompense au survol de la ligne XP + cours d'une offre (US #1079).
 OutUi_MissionRewardPopup=[0xFFC400]::xp::[0xFFFFFF] {xp} si vous finissez l'objectif avant [0xFFC400]::tours_max::[0xFFFFFF] cours ! [0xFFC400]::xp_sup::[0xFFFFFF] {xp} au delà.
@@ -532,3 +533,19 @@ SaveErrorOpenFailed=Impossible d'ouvrir la sauvegarde. Le jeu ne peut pas contin
 SaveErrorTooNew=Cette sauvegarde a été créée par une version plus récente du jeu. Mettez le jeu à jour pour la reprendre.
 SaveErrorMigrationFailed=La mise à jour de votre sauvegarde a échoué. Elle n'a pas été modifiée, et une copie de sécurité a été placée à côté d'elle.
 SaveUnversionedReset=Votre sauvegarde provient d'une version de développement du jeu et ne peut pas être reprise. Une nouvelle partie va commencer ; l'ancienne sauvegarde est conservée sous le nom savegame.v0.bak.
+
+# --- Signalement de bug en jeu, fenetre native (issue #1096) ---
+BugReport_Title=Signaler un bug
+BugReport_DescriptionLabel=Décrivez le problème : ce que vous faisiez, ce qui s'est passé, ce que vous attendiez.
+BugReport_ContactLabel=Contact (facultatif) : pseudo, Discord... pour pouvoir vous répondre.
+BugReport_IncludeSave=Joindre ma sauvegarde (aide à reproduire le problème)
+BugReport_AttachedTitle=Seront joints au rapport :
+BugReport_AttachedScreenshot=l'image du jeu au moment du signalement (rien d'autre de votre écran)
+BugReport_AttachedLogs=le journal du jeu
+BugReport_AttachedInfo=la version du jeu et de Windows, la scène, la mission, le cours, le tour et les FPS
+BugReport_AttachedSave=votre sauvegarde
+BugReport_Create=Créer le rapport
+BugReport_Cancel=Annuler
+BugReport_Created=Rapport créé : ::file::
+BugReport_CreatedHint=Le dossier des rapports va s'ouvrir : envoyez ce fichier à l'auteur du jeu.
+BugReport_Failed=Le rapport n'a pas pu être créé.

@@ -2668,6 +2668,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "OldStoryAnim.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
+; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
+; l'etat (scene, mission, son, saisie).
+#include "BugReportUi.au3"
 ; Coupure des animations, touche A (US #1075) : en dernier, il pilote les mises
 ; en scene de tous les modules ci-dessus.
 #include "AnimToggle.au3"
@@ -5183,6 +5186,12 @@ Func Input_Handle()
         Return
     EndIf
     Input_RefreshKeyboardState()
+    ; Signalement de bug (issue #1096) : F12, en dev comme en release, avant les
+    ; editeurs qui captent le clavier. Sa fenetre est modale : la saisie de cette
+    ; frame s'arrete a sa fermeture.
+    If BugReportUi_HandleKeyboard() Then
+        Return
+    EndIf
     ; Release (#1090) : aucun outil de developpement au clavier -- editeurs,
     ; selecteur d'attaque et raccourcis de debug. Ce qui ne s'ouvre que par F1
     ; (main debug, slot du selecteur, clics debug du panneau eleve, mode debug
@@ -5797,6 +5806,13 @@ Func Input_HandleMouse()
         ; la vue de jeu normale (pas pendant le choix de mission). Traites avant
         ; le clic scene car ils surplombent le coin bas-droit de la zone de jeu.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_HandleVolumeButtonsClick($iUiMouseX, $iUiMouseY) Then
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+        ; Bouton « Signaler un bug » (issue #1096), sur la meme rangee et avec la
+        ; meme visibilite. La fenetre est modale : le clic s'arrete la.
+        If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsReportBugButtonHit($iUiMouseX, $iUiMouseY) Then
+            BugReportUi_Open()
             $bEnterDown = $bEnterNow
             Return
         EndIf

@@ -19,6 +19,9 @@ Global Const $GAME_USER_DATA_DIR_NAME = "TeacherStory"
 Global Const $GAME_SAVE_FILE_NAME = "savegame.db"
 Global Const $GAME_LOGS_DIR_NAME = "logs"
 Global Const $GAME_REPORTS_DIR_NAME = "reports"
+; Journal du launcher (#1093), a cote de game.log : joint aux rapports de bug du
+; launcher comme du jeu.
+Global Const $GAME_LAUNCHER_LOG_FILE_NAME = "launcher.log"
 
 ; Dossier du jeu : celui de l'exe en compile, le parent de src\ en dev.
 Func Game_ResolveBaseDir($bCompiled, $sScriptDir)
