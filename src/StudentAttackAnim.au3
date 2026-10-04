@@ -289,7 +289,8 @@ Global Const $SATK_THUMBTACKS_DAZE_MS = 2000
 ;               courte, vie longue)
 ;   TAP_BURST : le « tap » du reste du jeu pose sur l'eleve (issue #1067) -- rafale
 ;               EPARPILLEE, montee et vie du tap de base, comme les « bla » de James
-;               (Teacher_SpawnTapTextBurst). Rire sardonique et Sonnerie de la mort.
+;               (Teacher_SpawnTapTextBurst). Rire sardonique, Sonnerie de la mort et
+;               Chuchotement (issue #1121).
 Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP, $SATK_SAY_TAP_BURST
 
 ; Eparpillement de la rafale TAP_BURST, en px de design : la valeur de toutes les
@@ -810,13 +811,15 @@ EndFunc
 ; Chuchotement (14). La pose laisse $STUDENT_MOUTH_NONE en A1 pour NE PAS couper
 ; l'alternance qui la suit : elle ne fixe que les yeux et les bras.
 ;
-; La volee de six taps reste ASYNCHRONE, c'est l'attente qui porte la duree --
+; Les six « Pssst » partent en rafale eparpillee, comme les « Hin » et les « Bip ! »
+; (issue #1121). La volee reste ASYNCHRONE, c'est l'attente qui porte la duree --
 ; sinon un reglage de $TCS_TAP_TEXT_STAGGER_MS changerait la duree de l'attaque.
+; La rafale (1950 ms) finit dans l'attente.
 Func StudentAttackAnim_BuildWhisper($iStudent = -1, $iAttackIndex = -1)
     Local $aSteps[5][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_NONE, $STUDENT_EYES_NEUTRE, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_MOUTH_LOOP, $STUDENT_MOUTH_OOH, $STUDENT_MOUTH_SOURIRE, $SATK_MOUTH_SWAP_MS, 0, 0, 0], _
-            [$SATK_SAY, "S_Whisper", $SATK_SAY_TAP, 6, 0, 0, 0], _
+            [$SATK_SAY, "S_Whisper", $SATK_SAY_TAP_BURST, 6, 0, 0, 0], _
             [$SATK_WAIT, $SATK_GENERIC_HOLD_MS, 0, 0, 0, 0, 1], _
             [$SATK_RESOLVE, 0, 0, 0, 0, 0, 0] _
             ]

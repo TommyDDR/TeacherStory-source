@@ -1058,6 +1058,12 @@ Func Test_StudentAttackRegistry()
     _ok(StringRegExp($sAnim, '(?m)^Global Const \$SATK_PHONE_RING_TAIL_MS = .*\$TCS_TAP_TEXT_STAGGER_MS') = 1, _
             "le dernier temps de la sonnerie se deduit de la rafale des Bip")
 
+    ; LE CHUCHOTEMENT (issue #1121) : les Pssst partent eparpilles comme les Hin et
+    ; les Bip, et la volee reste ASYNCHRONE -- c'est l'attente qui porte la duree.
+    Local $sWhisperScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildWhisper")
+    _ok(StringRegExp($sWhisperScore, '\[\$SATK_SAY,\s*"S_Whisper",\s*\$SATK_SAY_TAP_BURST,[^\]]*,\s*0\]') = 1, _
+            "« Chuchotement » : les Pssst partent en rafale eparpillee asynchrone")
+
     ; Le verbe du regard : un Case a l'entree, un Case pour l'attendre, un
     ; rangement dans Stop -- sinon la tete reste tournee sur un chemin d'abandon.
     _ok(StringInStr($sEnter, "Case $SATK_HEAD_TURN") > 0, _
