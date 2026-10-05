@@ -1341,6 +1341,13 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If Scene_IsSchool() And $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
         Return BuyPopup_Open($iIndex)
     EndIf
+    ; Hors classe, l'eponge et le twinoide ne sont pas grises mais restent
+    ; inutilisables : le clic ouvre l'overlay d'erreur et est consomme, il ne
+    ; tombe plus sur le decor derriere le HUD (issue #1125).
+    If Scene_IsRestRoom() And $iType = $HUD_SLOT_ITEM And $iIndex > 0 Then
+        ErrorOverlay_Show("_Err_CantUseObjectHere")
+        Return True
+    EndIf
     If Not Hud_IsSlotAvailable($iType, $iIndex) Then
         Return False
     EndIf
@@ -1768,8 +1775,16 @@ Func Hud_ShouldDrawItemGrayscale($iIndex)
     If Hud_AreInteractionsLocked() Then
         Return True
     EndIf
-    If Scene_IsRestRoom() And $iIndex > 0 Then
-        Return True
+    If Scene_IsRestRoom() Then
+        ; Arret maladie : rien n'est cliquable, les trois objets sont grises.
+        If Mission_IsCurrentSceneSickLeave() Then
+            Return True
+        EndIf
+        ; Hors classe, l'eponge et le twinoide restent en couleur : c'est le
+        ; clic qui explique qu'ils ne servent pas ici (issue #1125).
+        If $iIndex > 0 Then
+            Return False
+        EndIf
     EndIf
     If Scene_GetProfItemCount($iIndex) <= 0 Then
         Return False
