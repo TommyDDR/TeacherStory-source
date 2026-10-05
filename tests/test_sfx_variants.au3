@@ -1,0 +1,152 @@
+#include-once
+#include "..\src\SfxVariants.au3"
+#include "_assert.au3"
+
+; Tests des variantes de SFX tirees au hasard (issue #1130).
+;
+; Contrat teste :
+;
+;   1. LES FICHIERS EXISTENT : un chemin faux ne leverait rien, Sound_PlaySfx se
+;      tairait simplement une fois sur deux ou trois.
+;   2. LE TIRAGE reste dans la famille et finit par couvrir chaque variante.
+;   3. AUCUN POINT DE JEU ne code plus en dur drop01 ou handUp01 : le jour ou l'un
+;      revient en dur, sa famille cesse d'etre tiree a cet endroit.
+;   4. LES AUTRES SONS DE L'ISSUE : bus qui redemarre, deux tirs du fusil
+;      hypodermique, soin hors boisson.
+
+; Corps d'une fonction d'un fichier de src\.
+Func _Test_SfxVariantsFuncBody($sFile, $sFuncName)
+    Local $sSrc = FileRead(@ScriptDir & "\..\src\" & $sFile)
+    Local $iStart = StringInStr($sSrc, "Func " & $sFuncName & "(", 1)
+    If $iStart = 0 Then Return ""
+    Local $iEnd = StringInStr($sSrc, @LF & "EndFunc", 1, 1, $iStart)
+    If $iEnd = 0 Then Return ""
+    Return StringMid($sSrc, $iStart, $iEnd - $iStart)
+EndFunc
+
+; Vrai si $sValue est l'un des chemins de $aVariants.
+Func _Test_SfxVariantsContains($aVariants, $sValue)
+    For $i = 0 To UBound($aVariants) - 1
+        If $aVariants[$i] == $sValue Then Return True
+    Next
+    Return False
+EndFunc
+
+; Tire $iDraws fois et verifie que chaque tirage est de la famille, et que chaque
+; variante est sortie au moins une fois.
+Func _Test_SfxVariantsDraws($aVariants, $sPickFunc, $sLabel, $iDraws = 200)
+    Local $aSeen[UBound($aVariants)]
+    Local $bAllMembers = True
+    For $i = 1 To $iDraws
+        Local $sPick = Call($sPickFunc)
+        If Not _Test_SfxVariantsContains($aVariants, $sPick) Then $bAllMembers = False
+        For $j = 0 To UBound($aVariants) - 1
+            If $aVariants[$j] == $sPick Then $aSeen[$j] = True
+        Next
+    Next
+    _ok($bAllMembers, $sLabel & " : chaque tirage est une variante de la famille")
+    For $j = 0 To UBound($aVariants) - 1
+        _ok($aSeen[$j] = True, $sLabel & " : " & $aVariants[$j] & " sort au moins une fois")
+    Next
+EndFunc
+
+Func Test_SfxVariants()
+    _Test_Section("SfxVariants")
+
+    ; --- Familles et fichiers --------------------------------------------------
+    _eq(UBound($SFX_DROP_VARIANTS), 2, "deux variantes de chute")
+    _eq(UBound($SFX_HAND_UP_VARIANTS), 3, "trois variantes de main levee")
+    Local $aFamilies[2] = [$SFX_DROP_VARIANTS, $SFX_HAND_UP_VARIANTS]
+    For $iFamily = 0 To UBound($aFamilies) - 1
+        Local $aVariants = $aFamilies[$iFamily]
+        For $i = 0 To UBound($aVariants) - 1
+            _ok(FileExists(@ScriptDir & "\..\" & StringReplace($aVariants[$i], "/", "\")), _
+                    $aVariants[$i] & " existe")
+        Next
+    Next
+
+    ; --- Tirage ----------------------------------------------------------------
+    _Test_SfxVariantsDraws($SFX_DROP_VARIANTS, "SfxVariants_PickDrop", "chute")
+    _Test_SfxVariantsDraws($SFX_HAND_UP_VARIANTS, "SfxVariants_PickHandUp", "main levee")
+    Local $aEmpty[0]
+    _eq(SfxVariants_Pick($aEmpty), "", "famille vide : rien a jouer")
+    _eq(SfxVariants_Pick("pas un tableau"), "", "pas de famille : rien a jouer")
+
+    ; --- Plus aucun son de famille en dur --------------------------------------
+    Local $sSrcFiles = _Test_SfxVariantsListAu3(@ScriptDir & "\..\src", "")
+    _ok(StringInStr($sSrcFiles, "|main.au3|") > 0, "la liste des modules de src est lue")
+    Local $aSrcFiles = StringSplit(StringTrimLeft(StringTrimRight($sSrcFiles, 1), 1), "|", 2)
+    Local $sDropHard = "", $sHandUpHard = ""
+    For $i = 0 To UBound($aSrcFiles) - 1
+        If $aSrcFiles[$i] = "SfxVariants.au3" Then ContinueLoop
+        Local $sSrc = FileRead(@ScriptDir & "\..\src\" & $aSrcFiles[$i])
+        If StringInStr($sSrc, """assets/sounds/sfx/33__SFX_drop01.wav""") Then $sDropHard &= " " & $aSrcFiles[$i]
+        If StringInStr($sSrc, """assets/sounds/sfx/47__SFX_handUp01.wav""") Then $sHandUpHard &= " " & $aSrcFiles[$i]
+    Next
+    _eq($sDropHard, "", "aucun module ne joue drop01 en dur")
+    _eq($sHandUpHard, "", "aucun module ne joue handUp01 en dur")
+
+    ; Les six points de jeu des deux familles tirent bien leur son.
+    Local $aSites[6][3] = [ _
+            ["ClassroomObject.au3", "ClassroomObject_Land", "SfxVariants_PickDrop()"], _
+            ["RoomCutscenes.au3", "StaffRoom_UpdateCoffeeCup", "SfxVariants_PickDrop()"], _
+            ["DecorFx.au3", "DecorFx_TriggerSkullyHop", "SfxVariants_PickHandUp()"], _
+            ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "SfxVariants_PickHandUp()"], _
+            ["ExplanationsAnim.au3", "Explanations_StartTalk", "SfxVariants_PickHandUp()"], _
+            ["RoomCutscenes.au3", "AssistantInvocation_StartPhoneCall", "SfxVariants_PickHandUp()"] _
+            ]
+    For $i = 0 To UBound($aSites) - 1
+        Local $sBody = _Test_SfxVariantsFuncBody($aSites[$i][0], $aSites[$i][1])
+        _ok($sBody <> "", $aSites[$i][1] & " existe")
+        _ok(StringInStr($sBody, $aSites[$i][2]) > 0, $aSites[$i][1] & " tire son son par " & $aSites[$i][2])
+    Next
+
+    ; --- Bus : le redemarrage sonne au passage arret -> depart -----------------
+    Local $sBusUpdate = _Test_SfxVariantsFuncBody("Bus.au3", "Bus_Update")
+    _ok(StringRegExp($sBusUpdate, '\$g_iBusPhase = \$BUS_PHASE_LEAVING\s+Sound_PlaySfx\(\$BUS_START_SFX\)') = 1, _
+            "le bus joue son redemarrage en quittant l'arret")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\102__SFX_busStart.wav"), "le son du redemarrage du bus existe")
+
+    ; --- Fusil hypodermique : gun01 puis gun02 ---------------------------------
+    Local $sHypo = FileRead(@ScriptDir & "\..\src\HypoGunAnim.au3")
+    _ok(StringRegExp($sHypo, '"HypoGun_OnShot", 1,[\s\S]*"HypoGun_OnShot", 2,') = 1, _
+            "les deux tirs passent leur numero, 1 puis 2")
+    _ok(StringRegExp($sHypo, '(?m)^Global Const \$HYPO_GUN_SHOT_1_SFX = "assets/sounds/sfx/28__SFX_gun01\.wav"') = 1, _
+            "le premier tir joue gun01")
+    _ok(StringRegExp($sHypo, '(?m)^Global Const \$HYPO_GUN_SHOT_2_SFX = "assets/sounds/sfx/23__SFX_gun02\.wav"') = 1, _
+            "le second tir joue gun02")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\28__SFX_gun01.wav"), "le son du premier tir existe")
+
+    ; --- Soin : heal02 partout, heal01 pour la seule boisson -------------------
+    Local $sScene = FileRead(@ScriptDir & "\..\src\Scene.au3")
+    _ok(StringRegExp($sScene, '(?m)^Global Const \$TEACHER_HEAL_SFX = "assets/sounds/sfx/104__SFX_heal02\.wav"') = 1, _
+            "le soin par defaut joue heal02")
+    _ok(StringRegExp($sScene, '(?m)^Global Const \$TEACHER_DRINK_HEAL_SFX = "assets/sounds/sfx/69__SFX_heal01\.wav"') = 1, _
+            "le soin de la boisson joue heal01")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("Scene.au3", "Scene_AdjustProfHp"), _
+            "$bDrinkHeal ? $TEACHER_DRINK_HEAL_SFX : $TEACHER_HEAL_SFX") > 0, _
+            "Scene_AdjustProfHp choisit le son selon la source du soin")
+    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\TeacherLogic.au3"), _
+            "Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim), False, False, False, True)") > 0, _
+            "la boisson se declare comme telle")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\104__SFX_heal02.wav"), "le son du soin hors boisson existe")
+EndFunc
+
+; Chemins relatifs des .au3 de $sDir et de ses sous-dossiers, sous la forme
+; "|a.au3|engine\b.au3|" ($sPrefix = chemin relatif deja parcouru).
+Func _Test_SfxVariantsListAu3($sDir, $sPrefix)
+    Local $sOut = "|"
+    Local $hSearch = FileFindFirstFile($sDir & "\*")
+    If $hSearch = -1 Then Return $sOut
+    While 1
+        Local $sName = FileFindNextFile($hSearch)
+        If @error Then ExitLoop
+        If @extended = 1 Then
+            $sOut &= StringTrimLeft(_Test_SfxVariantsListAu3($sDir & "\" & $sName, $sPrefix & $sName & "\"), 1)
+        ElseIf StringRight($sName, 4) = ".au3" Then
+            $sOut &= $sPrefix & $sName & "|"
+        EndIf
+    WEnd
+    FileClose($hSearch)
+    Return $sOut
+EndFunc

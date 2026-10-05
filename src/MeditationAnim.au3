@@ -12,7 +12,7 @@
 ; n'est pose : la meditation ne se lit QUE dans ce que l'application des effets
 ; produit deja d'elle-meme -- l'icone d'ennui posee sur l'eleve d'un cote, et de
 ; l'autre, cote Scene_AdjustProfHp, le « +2 » flottant au-dessus de la tete de
-; James, le jet de particules de soin et 69__SFX_heal01.wav.
+; James, le jet de particules de soin et $TEACHER_HEAL_SFX.
 ;
 ; C'est la difference avec « Volonté de fer », dont ce module reprend sinon les
 ; steps a l'identique : « Méditation » est un target_type 'student', donc $bFlipX

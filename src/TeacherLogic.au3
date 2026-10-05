@@ -1202,7 +1202,8 @@ Func Teacher_UpdateSpecialAnimation()
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iParticlesStartMs Then
-                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim))
+                ; Regain d'un objet de boisson : il garde son propre SFX de soin.
+                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim), False, False, False, True)
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
 

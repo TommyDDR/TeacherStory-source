@@ -326,7 +326,7 @@ Func ClassroomObject_Land()
     $g_fClassObjectFrameMs = 0
     $g_iClassObjectState = $CLASS_OBJECT_STATE_GROUND
     $g_hClassObjectParticleTimer = 0
-    Sound_PlaySfx("assets/sounds/sfx/33__SFX_drop01.wav")
+    Sound_PlaySfx(SfxVariants_PickDrop())
 
     ; Le lanceur retrouve ses yeux mais reste bouche bee ; la cible sursaute
     ; (mine surprise + eventail de traits au-dessus de sa tete).

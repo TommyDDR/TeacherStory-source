@@ -51,14 +51,14 @@ EndFunc
 
 Func DecorFx_TriggerSkullyHop()
     $g_hDecorFxSkullyHopTimer = TimerInit()
-    Sound_PlaySfx("assets/sounds/sfx/47__SFX_handUp01.wav")
+    Sound_PlaySfx(SfxVariants_PickHandUp())
     ; Rebuild : skully est desormais exclu du bake (dessine en dynamique).
     Render_RebuildStaticScene()
 EndFunc
 
 Func DecorFx_TriggerBonaparteHop()
     $g_hDecorFxBonaparteHopTimer = TimerInit()
-    Sound_PlaySfx("assets/sounds/sfx/47__SFX_handUp01.wav")
+    Sound_PlaySfx(SfxVariants_PickHandUp())
     Render_RebuildStaticScene()
 EndFunc
 

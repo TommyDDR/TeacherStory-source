@@ -104,6 +104,11 @@ Global Const $SATK_SFX_BIG_HIT = "assets/sounds/sfx/61__SFX_bigHit03.wav"
 ; 0,6 s, bien moins que le vol : rien a couper a l'impact.
 Global Const $SATK_SFX_WIND_LONG = "assets/sounds/sfx/93__SFX_windLong.wav"
 
+; Claquement de l'« Elastique meurtrier » (issue #1130). Il part avec la volee,
+; UNE seule fois : ses trois elastiques ne sont espaces que de
+; $SATK_PROJ_VOLLEY_STAGGER_MS, trois claquements se confondraient.
+Global Const $SATK_SFX_ELASTIC = "assets/sounds/sfx/99__SFX_elastic.wav"
+
 ; Vitesses de vol, en unites de couche par frame de simulation -- l'unite de
 ; Fx_ProjObject. La craie du rappel a l'ordre vole a 4 ($ORDER_RECALL_CHALK_SPEED) :
 ; ce qu'un eleve JETTE va un peu plus vite, ce qu'il TEND (elastique, lance-pierre)
@@ -1085,12 +1090,14 @@ EndFunc
 ;
 ; La seule volee du jeu : ses trois elastiques partent a $SATK_PROJ_VOLLEY_STAGGER_MS
 ; d'ecart (US #1025), l'ecart etant porte par le prereglage et non par cette
-; partition -- rien a ecrire ici pour l'obtenir.
+; partition -- rien a ecrire ici pour l'obtenir. Le claquement part dans la
+; frame du premier elastique (issue #1130).
 Func StudentAttackAnim_BuildRubberBand($iStudent = -1, $iAttackIndex = -1)
-    Local $aSteps[7][$SAT_COLS] = [ _
+    Local $aSteps[8][$SAT_COLS] = [ _
             [$SATK_POSE, $STUDENT_MOUTH_DENTS, -1, $STUDENT_ARMS_CROSSED, 0, 0, 0], _
             [$SATK_HEAD_BOB, $SATK_BOB_LONG, $STATE_FX_LAUGH_CYCLE_MS, 0, 0, 0, 1], _
             [$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX, $SATK_HEAD_LEAN_DY, 0, 0, 0, 0], _
+            [$SATK_SFX, $SATK_SFX_ELASTIC, 0, 0, 0, 0, 0], _
             [$SATK_PROJ, $SATK_PROJ_RUBBER, 0, 0, 0, 0, 1], _
             [$SATK_HEAD_OFFSET, 0, 0, 0, 0, 0, 0], _
             [$SATK_FX_SCREEN, $TCS_GFX_FLASH_BANG, $PAL_SOURCE, 0, 0, 0, 0], _

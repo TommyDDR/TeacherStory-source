@@ -36,6 +36,9 @@
 ; Souris dans le repere de la zone de jeu (#1127). Meme raison : sans
 ; dependance au jeu, branche sur le moteur par Input_GetGameMousePoint.
 #include "GameMouse.au3"
+; Variantes de SFX tirees au hasard (#1130). Meme raison : sans dependance au
+; jeu, lu par les points de jeu qui jouent une chute ou une main levee.
+#include "SfxVariants.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
