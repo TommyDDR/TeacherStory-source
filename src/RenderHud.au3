@@ -1031,8 +1031,11 @@ Func Render_DrawHudStatTooltips($hGraphics, $iHudY)
         Return
     EndIf
 
-    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
-    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    ; Souris hors zone de jeu : aucune popup (issue #1127).
+    Local $iMouseX = 0, $iMouseY = 0
+    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
+        Return
+    EndIf
 
     If Hud_IsSelfControlHovered($iMouseX, $iMouseY) Then
         Local $mLife[]

@@ -446,6 +446,12 @@ Func ScenePath_GetHoveredNode($iSceneType)
         Return 0
     EndIf
 
+    ; Souris dans le repere de la zone de jeu (issue #1127).
+    Local $iMouseX = 0, $iMouseY = 0
+    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
+        Return 0
+    EndIf
+
     ScenePath_EnsureGraphsInitialized()
 
     Local $iCapacity = ScenePath_GetCapacity()
@@ -459,8 +465,8 @@ Func ScenePath_GetHoveredNode($iSceneType)
 
         Local $iScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
         Local $iScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
-        Local $fDeltaX = $g_tEngine[$ENGINE_MOUSE_X] - $iScreenX
-        Local $fDeltaY = $g_tEngine[$ENGINE_MOUSE_Y] - $iScreenY
+        Local $fDeltaX = $iMouseX - $iScreenX
+        Local $fDeltaY = $iMouseY - $iScreenY
         Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
         If $fDistance <= $iHoverRadius And $fDistance < $fBestDistance Then
             $fBestDistance = $fDistance

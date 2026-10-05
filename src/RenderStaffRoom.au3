@@ -566,8 +566,12 @@ Func Render_DrawRoomChrono()
 
     $iButtonY += $iHudOffsetY
     $iY += $iHudOffsetY
-    Local $bButtonHovered = ($g_tEngine[$ENGINE_MOUSE_X] >= $iButtonX And $g_tEngine[$ENGINE_MOUSE_X] <= ($iButtonX + $iButtonWidth) And _
-            $g_tEngine[$ENGINE_MOUSE_Y] >= $iButtonY And $g_tEngine[$ENGINE_MOUSE_Y] <= ($iButtonY + $iButtonHeight))
+    ; Souris dans le repere de la zone de jeu (issue #1127) : le bouton est en
+    ; (2, 2), le coin haut gauche de la fenetre ne doit pas l'allumer.
+    Local $iMouseX = 0, $iMouseY = 0
+    Input_GetGameMousePoint($iMouseX, $iMouseY)
+    Local $bButtonHovered = ($iMouseX >= $iButtonX And $iMouseX <= ($iButtonX + $iButtonWidth) And _
+            $iMouseY >= $iButtonY And $iMouseY <= ($iButtonY + $iButtonHeight))
     Local $iAlphaByte = Int(255 * $fHudAlpha)
     If $iAlphaByte < 0 Then
         $iAlphaByte = 0
@@ -598,8 +602,8 @@ Func Render_DrawRoomChrono()
         EndIf
         Render_EnsureOffClassTipCache($sTipText)
         If $g_hOffClassTipBitmap <> 0 Then
-            Local $iTipX = $g_tEngine[$ENGINE_MOUSE_X] - Int($g_iOffClassTipW / 2)
-            Local $iTipY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled(10)
+            Local $iTipX = $iMouseX - Int($g_iOffClassTipW / 2)
+            Local $iTipY = $iMouseY + Render_HudScaled(10)
             Local $iTipMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iOffClassTipW
             If $iTipX < 0 Then
                 $iTipX = 0

@@ -1979,7 +1979,12 @@ Func Scene_IsStudentSelectionMode()
 EndFunc
 
 Func Scene_IsEmptySeatHovered($iTableIndex)
-    Return Scene_IsPointInsideEmptySeatGhost($iTableIndex, $g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+    ; Souris dans le repere de la zone de jeu (issue #1127).
+    Local $iMouseX = 0, $iMouseY = 0
+    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+    Return Scene_IsPointInsideEmptySeatGhost($iTableIndex, $iMouseX, $iMouseY)
 EndFunc
 
 Func Scene_IsPointInsideEmptySeatGhost($iTableIndex, $iMouseX, $iMouseY)
@@ -2188,6 +2193,12 @@ Func Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, $bByRow, ByRef $iHitRow
     $iHitRow = -1
     $iHitCol = -1
 
+    ; Souris dans le repere de la zone de jeu (issue #1127).
+    Local $iMouseX = 0, $iMouseY = 0
+    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
+        Return False
+    EndIf
+
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_SELECTION))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_SELECTION))
 
@@ -2211,7 +2222,7 @@ Func Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, $bByRow, ByRef $iHitRow
 
             Local $iScreenX = Render_WorldToScreenX($iWorldX) + Render_ScaledSize(2)
             Local $iScreenY = Render_WorldToScreenY($iWorldY) + Render_ScaledSize(6)
-            If Scene_IsPointInIsoDiamond($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iScreenX, $iScreenY, $iWidth, $iHeight) Then
+            If Scene_IsPointInIsoDiamond($iMouseX, $iMouseY, $iScreenX, $iScreenY, $iWidth, $iHeight) Then
                 $iHitRow = $iRow
                 $iHitCol = $iCol
                 Return True
