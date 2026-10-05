@@ -66,8 +66,8 @@ Global Const $EXPLANATIONS_SURPRISE_TO_TALK_MS = 100
 Global Const $EXPLANATIONS_SLICE_TO_HIT_MS = 100
 
 ; La main levee du chouchou, l'explication qui porte, le coup encaisse. La
-; polyphonie de Sound_PlaySfx (US #846) evite qu'un son coupe le precedent.
-Global Const $EXPLANATIONS_HAND_UP_SFX = "assets/sounds/sfx/47__SFX_handUp01.wav"
+; polyphonie de Sound_PlaySfx (US #846) evite qu'un son coupe le precedent. La
+; main levee est tiree a chaque tirade parmi celles de SfxVariants (issue #1130).
 Global Const $EXPLANATIONS_SLICE_SFX = "assets/sounds/sfx/57__SFX_teacherAttack03.wav"
 Global Const $EXPLANATIONS_HIT_SFX = "assets/sounds/sfx/53__SFX_studentHit02.wav"
 
@@ -189,7 +189,7 @@ Func Explanations_StartTalk($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
     SkillAnim_HopSetStudent($SKILLHOP_SLOT_EXPLANATIONS, $iStudent)
-    Sound_PlaySfx($EXPLANATIONS_HAND_UP_SFX)
+    Sound_PlaySfx(SfxVariants_PickHandUp())
     Explanations_SpawnTalkTexts(SkillAnim_HopGetStudent($SKILLHOP_SLOT_EXPLANATIONS))
     SkillAnim_HopSetPhase($SKILLHOP_SLOT_EXPLANATIONS, $EXPLANATIONS_PHASE_TALK)
     Explanations_UpdateMouth()

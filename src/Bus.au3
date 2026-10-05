@@ -40,6 +40,10 @@ Global Const $BUS_K_DESPAWN = -140  ; k de fin (hors champ, bas-gauche)
 Global Const $BUS_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_SLOW)  ; vehicule lourd
 Global Const $BUS_WAIT_MS = 3000    ; attente a l'arret
 
+; Freinage a l'arrivee a l'abri, redemarrage au depart (issue #1130).
+Global Const $BUS_BRAKE_SFX = "assets/sounds/sfx/87__SFX_busBrake.wav"
+Global Const $BUS_START_SFX = "assets/sounds/sfx/102__SFX_busStart.wav"
+
 Global Const $BUS_TRIGGER_MIN_MS = 30000
 Global Const $BUS_TRIGGER_MAX_MS = 60000
 
@@ -106,7 +110,7 @@ Func Bus_Update()
                 $g_fBusK = 0
                 $g_iBusPhase = $BUS_PHASE_STOPPED
                 $g_hBusWaitTimer = TimerInit()
-                Sound_PlaySfx("assets/sounds/sfx/87__SFX_busBrake.wav")
+                Sound_PlaySfx($BUS_BRAKE_SFX)
             EndIf
 
         Case $BUS_PHASE_STOPPED
@@ -114,6 +118,7 @@ Func Bus_Update()
             $g_fBusBumpPhase += $BUS_BUMP_SPEED * $fDt
             If TimerDiff($g_hBusWaitTimer) >= $BUS_WAIT_MS Then
                 $g_iBusPhase = $BUS_PHASE_LEAVING
+                Sound_PlaySfx($BUS_START_SFX)
             EndIf
 
         Case $BUS_PHASE_LEAVING

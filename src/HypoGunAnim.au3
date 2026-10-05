@@ -98,9 +98,11 @@ Global Const $HYPO_GUN_HOP_MS = 220
 ; de la phase. Pas de cadence : le tirage est independant d'un eleve a l'autre.
 Global Const $HYPO_GUN_HOP_WINDOW_MS = 250
 
-; Les deux tirs.
+; Les deux tirs. Chacun a son son (issue #1130) : gun01 au premier, gun02 au
+; second. Le step CALL passe le numero du tir a HypoGun_OnShot.
 Global Const $HYPO_GUN_SHOT_INTERVAL_MS = 200
-Global Const $HYPO_GUN_SHOT_SFX = "assets/sounds/sfx/23__SFX_gun02.wav"
+Global Const $HYPO_GUN_SHOT_1_SFX = "assets/sounds/sfx/28__SFX_gun01.wav"
+Global Const $HYPO_GUN_SHOT_2_SFX = "assets/sounds/sfx/23__SFX_gun02.wav"
 
 ; Voile de flash plein ecran, memes valeurs que les deux flashs de « Sacrifice ».
 ; Sous $CFG_FLASHBANG_MIN_FPS le voile est purement et simplement saute par
@@ -193,9 +195,9 @@ Func HypoGun_BuildCutscene($bFlipX)
             [$TCS_ANIM_FRAME, $JAMES_ANIM_FUSIL, 0, 0, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "HypoGun_OnClassReact", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "HypoGun_AreHopsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "HypoGun_OnShot", 0, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "HypoGun_OnShot", 1, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_SHOT_INTERVAL_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "HypoGun_OnShot", 0, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "HypoGun_OnShot", 2, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "HypoGun_OnRecenter", 0, 0, 0, 0, 0, 0], _
@@ -220,10 +222,11 @@ Func HypoGun_AreHopsDone()
     Return Not $g_bHypoGunHopsActive
 EndFunc
 
-; Un tir. Tout part sur la meme frame ; seul le recul dure.
+; Un tir. Tout part sur la meme frame ; seul le recul dure. $iArg1 = numero du
+; tir (1 ou 2), qui choisit son son.
 Func HypoGun_OnShot($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     HypoGun_PlayMuzzleLight()
-    Sound_PlaySfx($HYPO_GUN_SHOT_SFX)
+    Sound_PlaySfx(Int($iArg1) = 1 ? $HYPO_GUN_SHOT_1_SFX : $HYPO_GUN_SHOT_2_SFX)
     Gfx_PlayScreen($TCS_GFX_FLASH_BANG, -1, $HYPO_GUN_FLASH_ALPHA, $HYPO_GUN_FLASH_MS)
     HypoGun_HitTarget()
 EndFunc

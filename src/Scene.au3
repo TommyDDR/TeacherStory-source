@@ -1784,6 +1784,11 @@ EndFunc
 Global Const $TEACHER_HIT_SFX_1 = "assets/sounds/sfx/64__SFX_teacherHit01.wav"
 Global Const $TEACHER_HIT_SFX_2 = "assets/sounds/sfx/22__SFX_teacherHit02.wav"
 
+; SFX joue quand James regagne du self-control (issue #1130) : la boisson garde
+; le sien, toute autre source (repos, skills, etats, cinematiques...) joue l'autre.
+Global Const $TEACHER_DRINK_HEAL_SFX = "assets/sounds/sfx/69__SFX_heal01.wav"
+Global Const $TEACHER_HEAL_SFX = "assets/sounds/sfx/104__SFX_heal02.wav"
+
 ; $bStudentAttack : degats infliges par une attaque d'eleve (seule source que
 ; Eddy peut bloquer, cf. sa description « resister aux degats des eleves » ;
 ; les couts de skills / degats indirects ne sont plus interceptes, issue #615).
@@ -1791,7 +1796,9 @@ Global Const $TEACHER_HIT_SFX_2 = "assets/sounds/sfx/22__SFX_teacherHit02.wav"
 ; tick d'un etat negatif porte par James (issue #896). Plus large que
 ; $bStudentAttack, qui ne couvre que ce qu'Eddy peut bloquer : seul le SFX de
 ; coup en depend, pas les regles de degats.
-Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, $bStudentSource = False)
+; $bDrinkHeal : regain venu d'un objet de boisson, qui joue
+; $TEACHER_DRINK_HEAL_SFX au lieu de $TEACHER_HEAL_SFX (issue #1130).
+Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, $bStudentSource = False, $bDrinkHeal = False)
     $iDelta = Int($iDelta)
     If $iDelta < 0 And $bStudentAttack And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
@@ -1843,7 +1850,7 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     ; propre SFX (30__SFX_powerUp04.wav via SickLeave_FullHeal) au lieu du heal
     ; normal ; on coupe alors le SFX de soin par defaut.
     If $iAppliedDelta > 0 And Not $bSilentHeal Then
-        Sound_PlaySfx("assets/sounds/sfx/69__SFX_heal01.wav")
+        Sound_PlaySfx($bDrinkHeal ? $TEACHER_DRINK_HEAL_SFX : $TEACHER_HEAL_SFX)
     ElseIf $iAppliedDelta < 0 And $bStudentSource Then
         ; Base sur le delta reellement applique : pas de son quand les degats
         ; sont annules en amont (Eddy, assistant etranger) ni quand le

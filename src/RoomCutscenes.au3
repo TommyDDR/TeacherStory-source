@@ -658,7 +658,7 @@ Global Const $SICK_LEAVE_PIJ_2_HOLD_MS = 1000
 
 ; TCS_CALL : soigne James a fond (gain de vie de l'arret maladie). Le heal se
 ; fait en mode silencieux ($bSilentHeal) pour remplacer le SFX de soin normal
-; (69__SFX_heal01.wav) par le power-up 30__SFX_powerUp04.wav.
+; ($TEACHER_HEAL_SFX) par le power-up 30__SFX_powerUp04.wav.
 Func SickLeave_FullHeal($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iHeal = Int($g_tScene[$SCENE_PROF_HP_MAX]) - Int($g_tScene[$SCENE_PROF_HP])
     If $iHeal > 0 Then
@@ -779,7 +779,7 @@ EndFunc
 ; whoosh a la prise du gobelet en 3e frame), le boit (DRINK_GLASS, "Slurp !" +
 ; gorgee a la 6e frame), puis jette le gobelet dans la corbeille (whoosh + chute ;
 ; le gobelet decrit une parabole jusqu'a la corbeille, cf. StaffRoom_LaunchCoffeeCup :
-; a l'impact 59__SFX_fall01 est coupe et 33__SFX_drop01 joue), revient debout et
+; a l'impact 59__SFX_fall01 est coupe et une chute de SfxVariants joue), revient debout et
 ; commente avec une replique tiree au hasard du groupe random "m_cafejames". Le
 ; step SAY (synchrone) maintient la bulle ancree sur sa tete pendant
 ; $STAFF_ROOM_COFFEE_SAY_MS puis l'efface : pas de WAIT separe. Ignoree si une
@@ -877,7 +877,7 @@ Func StaffRoom_UpdateCoffeeCup()
         ; Arrivee dans la corbeille : le gobelet disparait. On coupe le whoosh de
         ; chute (encore en cours) et on joue l'impact dans la poubelle.
         Sound_StopSfx("assets/sounds/sfx/59__SFX_fall01.wav")
-        Sound_PlaySfx("assets/sounds/sfx/33__SFX_drop01.wav")
+        Sound_PlaySfx(SfxVariants_PickDrop())
         $g_bStaffRoomCupFlying = False
         $g_hStaffRoomCupTimer = 0
         Return
@@ -1102,10 +1102,10 @@ Global Const $ASSIST_PHONE_BIP_SFX = "assets/sounds/sfx/95__SFX_bip02.wav"
 ; Mise en scene de l'invocation, jouee APRES les dialogues (issue #705) : une
 ; fois les repliques finies, la carte (composit) glisse depuis la gauche, on
 ; joue un vent long a son arrivee, l'ecran tremble verticalement 4 fois (avec un
-; SFX d'explosion), puis le texte « Invocation : [nom] ! » apparait (SFX main).
+; SFX d'explosion), puis le texte « Invocation : [nom] ! » apparait (SFX main,
+; tire parmi les mains levees de SfxVariants).
 Global Const $ASSIST_SUMMON_WIND_SFX = "assets/sounds/sfx/93__SFX_windLong.wav"
 Global Const $ASSIST_SUMMON_SHAKE_SFX = "assets/sounds/sfx/101__SFX_explosion02.wav"
-Global Const $ASSIST_SUMMON_TEXT_SFX = "assets/sounds/sfx/47__SFX_handUp01.wav"
 Global Const $ASSIST_SUMMON_SHAKE_DELTA_Y = 6
 Global Const $ASSIST_SUMMON_SHAKE_DURATION_MS = 520
 Global Const $ASSIST_SUMMON_SHAKE_OSCILLATIONS = 4 ; haut/bas 4 fois (col4 = sync)
@@ -1258,7 +1258,8 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
 
     $aSteps[$iR][0] = $TCS_SOUND
     $aSteps[$iR][1] = $TCS_SOUND_SFX
-    $aSteps[$iR][2] = $ASSIST_SUMMON_TEXT_SFX
+    ; Tire a la construction : la cutscene est reconstruite a chaque invocation.
+    $aSteps[$iR][2] = SfxVariants_PickHandUp()
     $iR += 1
 
     $aSteps[$iR][0] = $TCS_END

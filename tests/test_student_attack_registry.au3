@@ -1015,6 +1015,23 @@ Func Test_StudentAttackRegistry()
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\93__SFX_windLong.wav"), _
             "le son du souffle de l'avion existe")
 
+    ; LE CLAQUEMENT DE L'ELASTIQUE PART AVEC LA VOLEE (issue #1130) : meme place que
+    ; le souffle de l'avion, et UNE seule fois -- trois claquements a 50 ms
+    ; d'ecart se confondraient.
+    Local $sRubberSfxScore = _Test_SatkGetFuncBody("StudentAttackAnim_BuildRubberBand")
+    Local $iRubberLean = StringInStr($sRubberSfxScore, "[$SATK_HEAD_OFFSET, $SATK_HEAD_LEAN_DX")
+    Local $iRubberSnap = StringInStr($sRubberSfxScore, "[$SATK_SFX, $SATK_SFX_ELASTIC")
+    Local $iRubberShot = StringInStr($sRubberSfxScore, "[$SATK_PROJ, $SATK_PROJ_RUBBER")
+    _ok($iRubberLean > 0 And $iRubberSnap > $iRubberLean, _
+            "« Elastique meurtrier » : le claquement part apres le penche de tete")
+    _ok($iRubberShot > $iRubberSnap And _
+            StringInStr(StringMid($sRubberSfxScore, $iRubberSnap + 1, $iRubberShot - $iRubberSnap - 1), "[$SATK_") = 0, _
+            "« Elastique meurtrier » : le claquement part dans la frame du premier elastique")
+    StringReplace($sRubberSfxScore, "$SATK_SFX_ELASTIC", "")
+    _eq(@extended, 1, "« Elastique meurtrier » : un seul claquement pour toute la volee")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\99__SFX_elastic.wav"), _
+            "le son du claquement de l'elastique existe")
+
     ; LE CONTOUR SE CUIT APRES LA POSE ET LE DECALAGE DE TETE : StudentAttackAnim_BeginGlow
     ; recuit les composites, qui portent l'un et l'autre (section 2 quater). Cuit
     ; avant, il garde la silhouette d'avant le penche, et une pose qui change les

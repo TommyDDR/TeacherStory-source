@@ -12,7 +12,7 @@
 ; sens pour un skill qui ne s'adresse a personne), et aucun Fx n'est pose : le
 ; soin ne se lit QUE dans ce que l'application de l'effet produit deja
 ; d'elle-meme, cote Scene_AdjustProfHp -- le « +1 » flottant au-dessus de sa
-; tete, le jet de particules de soin et 69__SFX_heal01.wav.
+; tete, le jet de particules de soin et $TEACHER_HEAL_SFX.
 ;
 ; Le skill ne vise aucun eleve : $bFlipX vaut 0 (SkillCast_ShouldFlipTowardStudent
 ; sans cible) et James reste face aux tables.
