@@ -33,6 +33,9 @@
 ; Eparpillement des rafales de textes "tap" (#1121). Meme raison : sans
 ; dependance au jeu, lu par TeacherLogic.au3 et les animations de competence.
 #include "TapScatter.au3"
+; Souris dans le repere de la zone de jeu (#1127). Meme raison : sans
+; dependance au jeu, branche sur le moteur par Input_GetGameMousePoint.
+#include "GameMouse.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -2298,6 +2301,8 @@ Global $g_iHudHoverIndex = -1
 ; ENGINE_MOUSE_X/Y est local au bitmap "game view" ; sinon c'est une coordonnee
 ; client (UI plein ecran) qu'il faut decaler de ENGINE_GAME_VIEW_X/Y pour
 ; dessiner sur ce bitmap (cf. Render_DrawTargetingSkillTitleToGraphics).
+; Un hit-test de la zone de jeu lit la souris par Input_GetGameMousePoint
+; (issue #1127), jamais ENGINE_MOUSE_X/Y directement.
 Global $g_bMouseInGameView = False
 ; Skill off-class de l'objet rest room survole (canape/copies/ordi), ou -1 :
 ; pilote le popup d'action ancre sur la souris (issue #427).
@@ -5237,6 +5242,14 @@ EndFunc
 
 Func Input_IsKeyDown($iVirtualKey)
     Return (BitAND(DllStructGetData($g_tInputKeyboardState, 1, $iVirtualKey + 1), 0x80) <> 0)
+EndFunc
+
+; Souris dans le repere de la zone de jeu, pour les hit-tests faits au rendu
+; (issue #1127). Hors zone de jeu, ENGINE_MOUSE_X/Y est une coordonnee UI : on
+; renvoie False et un point hors d'atteinte, pour que rien de la zone de jeu ne
+; soit survole depuis le bandeau ou le panneau de gauche (cf. GameMouse.au3).
+Func Input_GetGameMousePoint(ByRef $iX, ByRef $iY)
+    Return GameMouse_Resolve($g_bMouseInGameView, $g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iX, $iY)
 EndFunc
 
 ; Forme du curseur souris (issue #1085) : main au survol d'un bouton cliquable,

@@ -290,9 +290,15 @@ EndFunc
 
 ; Position d'affichage de la ligne actuellement survolee (-1 si aucune).
 Func HomeDecoMenu_GetHoveredRow()
+    ; Souris dans le repere de la zone de jeu (issue #1127) : le menu est en
+    ; haut a droite de la zone de jeu, le bandeau superieur ne doit pas le survoler.
+    Local $iMouseX = 0, $iMouseY = 0
+    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
+        Return -1
+    EndIf
     Local $aRows = HomeDecoMenu_GetVisibleRows()
     For $iPos = 0 To UBound($aRows) - 1
-        If HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iPos) Then
+        If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
             Return $iPos
         EndIf
     Next
@@ -400,8 +406,11 @@ Func HomeDecoColorPicker_GetHoveredCell(ByRef $iCol, ByRef $iRow, ByRef $bWhite)
     HomeDecoColorPicker_GetRect($iX, $iY)
     Local $iBlockW = $HOMEDECO_PICKER_COLS * $HOMEDECO_PICKER_CELL
     Local $iBlockH = $HOMEDECO_PICKER_ROWS * $HOMEDECO_PICKER_CELL
-    Local $iMx = $g_tEngine[$ENGINE_MOUSE_X]
-    Local $iMy = $g_tEngine[$ENGINE_MOUSE_Y]
+    ; Souris dans le repere de la zone de jeu (issue #1127).
+    Local $iMx = 0, $iMy = 0
+    If Not Input_GetGameMousePoint($iMx, $iMy) Then
+        Return
+    EndIf
 
     If HitTest_PointInRectWH($iMx, $iMy, $iX, $iY, $iBlockW, $iBlockH) Then
         $iCol = Int(($iMx - $iX) / $HOMEDECO_PICKER_CELL)
@@ -560,8 +569,12 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
     EndIf
 
     ; Surbrillance au survol pour les lignes cliquables ET debloquees.
+    ; Souris dans le repere de la zone de jeu (issue #1127) : hors zone, le point
+    ; renvoye ne touche aucune ligne.
     Local $bClickable = ($iKind = $HOMEDECO_ROW_HEADER Or $iKind = $HOMEDECO_ROW_CATEGORY Or $iKind = $HOMEDECO_ROW_COLOR)
-    If $bClickable And $bEnabled And HomeDecoMenu_IsPointInRow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y], $iPos) Then
+    Local $iMouseX = 0, $iMouseY = 0
+    Input_GetGameMousePoint($iMouseX, $iMouseY)
+    If $bClickable And $bEnabled And HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
         Local $hHover = Render_CreateSolidBrush(0x33FFFFFF)
         _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hHover)
         _GDIPlus_BrushDispose($hHover)
