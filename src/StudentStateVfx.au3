@@ -101,6 +101,10 @@ Global Const $STATE_VFX_FX_PHASE_STEP_MS = 250
 ; decalage negatif recentre la gerbe sur la tete.
 Global Const $STATE_VFX_FX_OFFSET_X = -4
 Global Const $STATE_VFX_FX_OFFSET_Y = -2
+; La gerbe rejouee en boucle (les bulles du ramollo, seul FX_NAME de la table)
+; part 5 px plus a droite que cet ancrage commun, qui reste celui du flash de
+; l'enerve (StateFx_BeginAngerFlash) -- US #1123.
+Global Const $STATE_VFX_LOOP_FX_OFFSET_X = $STATE_VFX_FX_OFFSET_X + 5
 
 ; Horloge de la boucle, demarree paresseusement au premier passage.
 Global $g_hStateVfxTimer = 0
@@ -253,7 +257,7 @@ Func StateVfx_PlayFxIfDue($iStudent, $sFxName, $fNowMs)
         Return
     EndIf
     $g_aStateVfxNextFxMs[$iStudent] = $fNowMs + $STATE_VFX_FX_INTERVAL_MS
-    Gfx_PlayAtStudent($sFxName, $iStudent, $STATE_VFX_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
+    Gfx_PlayAtStudent($sFxName, $iStudent, $STATE_VFX_LOOP_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
 EndFunc
 
 ; Agrandit le calendrier a l'effectif courant, les nouvelles places calees sur la
