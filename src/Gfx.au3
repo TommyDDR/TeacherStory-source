@@ -542,6 +542,26 @@ Func Gfx_PlayAtStudent($sName, $iStudent, $iOffsetX = 0, $iOffsetY = 0, $iParam 
     Return Gfx_Play($sName, $iAnchorX + $iOffsetX, $iAnchorY + $iOffsetY, $iParam, $iColor)
 EndFunc
 
+; « fx.symbols » (Fx.hx:245) : une volée de textes qui montent au-dessus d'un
+; personnage, en coordonnées MONDE de sa tête. Le seul émetteur porté qui prend une
+; CHAÎNE : il ne passe donc pas par Gfx_Dispatch, dont la signature n'en porte pas.
+; Les arguments sont ceux du source, dans l'ordre du portage (Fx_Symbols).
+Func Gfx_PlaySymbolsAtWorld($iWorldX, $iWorldY, $sText, $iCount, $bSlow = False, $iDx = 0, $iDy = 0, $iColor = -1)
+    If Not $g_bGfxReady Then
+        Return False
+    EndIf
+    ; Mise en scene avancee en accelere, animations coupees (US #1075).
+    If Anim_IsMuted() Then
+        Return False
+    EndIf
+    If $sText = "" Or $iCount <= 0 Then
+        Return False
+    EndIf
+
+    Fx_Symbols(Gfx_WorldToLayerX($iWorldX), Gfx_WorldToLayerY($iWorldY), $sText, $iCount, $bSlow, $iDx, $iDy, $iColor)
+    Return True
+EndFunc
+
 ; Point où atterrit un effet visant James, en coordonnées de COUCHE : sa TÊTE,
 ; l'ancre que prennent tous les émetteurs posés sur lui. Jumelle de
 ; Gfx_GetStudentAnchorPoint, et pour la même raison : les attaques à projectile

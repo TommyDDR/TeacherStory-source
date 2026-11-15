@@ -6387,16 +6387,47 @@ Global Const $FX_COL_ATTACK_BLACK = 65             ; StudentAttackAnim.au3, « D
 ; l'etincelle de soin.
 Global Const $FX_COL_TEACHER_HIT  = 66             ; TeacherHitFx.au3, degats d'un eleve
 
+; Les couleurs que les PARTITIONS de l'original (Manager.hx, doTeacherAction) passent a
+; leurs effets et qui n'etaient pas encore dans la palette (issue #1133). Le moteur ne
+; prend pas d'ARGB libre : une partition qui veut la teinte de l'original doit en
+; trouver l'index ici. Une couleur de l'original deja presente plus haut n'est PAS
+; dupliquee : elle recoit un alias $FX_COL_ORIG_* plus bas, pour que la partition se
+; lise avec le nom de sa teinte et non celui de l'effet qui l'a apportee.
+Global Const $FX_COL_ORIG_TEACH        = 67        ; Manager.hx:6886 Teach, palmLight + slices
+Global Const $FX_COL_ORIG_MATH_SLICES  = 68        ; Manager.hx:6718 MathBump, slices(s, 3, ...)
+Global Const $FX_COL_ORIG_RECALL_GREEN = 69        ; Manager.hx Rappel a l'ordre, charge verte
+Global Const $FX_COL_ORIG_ORANGE       = 70        ; Manager.hx HardTeach, colonne orange
+Global Const $FX_COL_ORIG_ORANGE_DARK  = 71        ; Manager.hx Hurler le cours, charge au sol
+Global Const $FX_COL_ORIG_RED          = 72        ; Manager.hx Hurler le cours, boule rouge
+Global Const $FX_COL_ORIG_BLUE         = 73        ; Manager.hx Hurler le cours, boule bleue
+Global Const $FX_COL_ORIG_LAVENDER     = 74        ; Manager.hx, lavande
+Global Const $FX_COL_ORIG_ATK_TXT      = 75        ; Const.ATK_TXT_COLOR
+Global Const $FX_COL_ORIG_DMG_TXT      = 76        ; Const.DMG_TXT_COLOR
+Global Const $FX_COL_ORIG_BASE_TXT     = 77        ; Const.BASE_TXT_COLOR
+
+; Alias : couleurs de l'original deja portees par une entree source plus haut. Meme
+; valeur, meme index -- l'alias ne fait que nommer la teinte.
+Global Const $FX_COL_ORIG_PINK      = $FX_COL_SACREDHALO   ; 0xE70C9A, Concentration
+Global Const $FX_COL_ORIG_CYAN      = $FX_COL_ILLUM_RAY    ; 0x00FFFF
+Global Const $FX_COL_ORIG_LEARN_TXT = $FX_COL_DONE         ; Const.LEARN_TXT_COLOR
+Global Const $FX_COL_ORIG_HEAL_TXT  = $FX_COL_SHINE        ; Const.HEAL_TXT_COLOR
+Global Const $FX_COL_ORIG_GOLD      = $FX_COL_NOVA         ; 0xFFD900
+Global Const $FX_COL_ORIG_YELLOW    = $FX_COL_RAINDOTS     ; 0xFFFF00
+Global Const $FX_COL_ORIG_PURE_RED  = $FX_COL_DOTSEXPL     ; 0xFF0000, Apprentissage avance
+
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 67
+Global Const $CFG_PALETTE_BASES = 78
 
-; Les quatre couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
+; Les couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
 Global Const $CFG_TS_HEAL_COLOR  = 0xE32857        ; Const.HEAL_TXT_COLOR
 Global Const $CFG_TS_LEARN_COLOR = 0x5999D9        ; Const.LEARN_TXT_COLOR
 Global Const $CFG_TS_AP_COLOR    = 0xEF9F85        ; Const.AP_TXT_COLOR
+Global Const $CFG_TS_ATK_COLOR   = 0xFF6000        ; Const.ATK_TXT_COLOR
+Global Const $CFG_TS_DMG_COLOR   = 0xEE1111        ; Const.DMG_TXT_COLOR
+Global Const $CFG_TS_BASE_COLOR  = 0xD9DDEA        ; Const.BASE_TXT_COLOR
 
 ; Le "col" de Fx.hx, tel que l'appelant le passerait. Tout le reste en derive.
 ; Les QUATRE PREMIERES sont les teintes selectionnables ; les suivantes sont les couleurs
@@ -6411,7 +6442,9 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		0xFFFF00, 0xFFFF00, 0x00C6FF, 0xD9CEB9, 0xFFAE40, 0xFFAC00, 0xFFAC00, 0xFFFFFF, _
 		0xB3C0CE, 0xCED6E3, 0x5F7B28, 0xFFD900, 0xFF9F35, 0xFFFFFF, 0xFFFFFF, 0xDB2456, _
 		$CFG_TS_LEARN_COLOR, 0xFFFFFF, 0xB3B9CE, 0x93B54A, 0xFFD900, 0xFFD900, _
-		0x00FCFC, 0xF9283A, 0x000000, $CFG_TS_HEAL_COLOR]
+		0x00FCFC, 0xF9283A, 0x000000, $CFG_TS_HEAL_COLOR, _
+		0x10EFEA, 0x8080C0, 0x70DF00, 0xFF8000, 0xFF6C00, 0xFA2B05, 0x0393FC, 0xA99EDA, _
+		$CFG_TS_ATK_COLOR, $CFG_TS_DMG_COLOR, $CFG_TS_BASE_COLOR]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 

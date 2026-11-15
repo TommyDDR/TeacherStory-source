@@ -529,6 +529,14 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iDstX += Render_ScaledOffset($iSacrificeDx)
         $iDstY += Render_ScaledOffset($iSacrificeDy)
     EndIf
+    ; Partitions de skill fideles a l'original (issue #1133) : le t.pull de
+    ; l'original, meme nature -- un decalage de rendu, pas un deplacement monde.
+    Local $iScoreDx = 0
+    Local $iScoreDy = 0
+    If SkillScore_GetTeacherRenderOffset($iScoreDx, $iScoreDy) Then
+        $iDstX += Render_ScaledOffset($iScoreDx)
+        $iDstY += Render_ScaledOffset($iScoreDy)
+    EndIf
     ; Sursaut sous les degats d'un eleve (issue #898) : meme nature que les deux
     ; reculs ci-dessus, un decalage de rendu et rien d'autre.
     Local $iHitDx = 0

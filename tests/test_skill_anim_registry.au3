@@ -68,8 +68,8 @@ Func Test_SkillAnimRegistry()
     _ok(StringLen($sSources) > 0, "les sources src\*.au3 sont lisibles")
 
     ; --- 1. Tout nom de hook enregistre designe une fonction qui existe -------
-    ; Les litteraux du registre sont soit un prefixe de module ("TeachAttack"),
-    ; soit un nom de hook ("TeachAttack_Update"). Seuls les seconds contiennent
+    ; Les litteraux du registre sont soit un prefixe de module ("SkillScore"),
+    ; soit un nom de hook ("SkillScore_Update"). Seuls les seconds contiennent
     ; un souligne : ce sont eux qui partent en Call().
     Local $aLiterals = StringRegExp($sBody, '"([A-Za-z0-9_]+)"', 3)
     If @error Then

@@ -168,7 +168,7 @@ EndFunc
 ; Lumiere magenta au bout de la main tendue. L'emetteur decale la tete de
 ; +$CFG_PALMLIGHT_OFFSET_X vers la droite pour tomber sur la main : James
 ; retourne tend la main de l'AUTRE cote, on recule alors l'ancre de deux fois
-; cet offset (meme calcul que TeachAttack_PlayPalmLight, US #785).
+; cet offset (meme calcul que SkillScore_PlayFx, issue #1133).
 Func Concentration_PlayPalmLight()
     Local $iHeadX = 0
     Local $iHeadY = 0
