@@ -446,6 +446,34 @@ Func SkillAnim_RegisterModule($sPrefix, ByRef $aSkillIds, $sReset = "", $sBusy =
     Next
 EndFunc
 
+; Attribue une liste d'ids au module « SkillScore » (issue #1133) et retient,
+; pour chacun, le nom de la fonction qui construit sa partition. Le module
+; lui-meme est enregistre une seule fois par SkillAnim_RegisterModule : ses hooks
+; ne doivent pas tourner une fois par partition.
+Func SkillAnim_RegisterScore(ByRef $aSkillIds, $sBuilder)
+    For $i = 0 To UBound($aSkillIds) - 1
+        Local $iIdRow = UBound($g_aSkillAnimIds)
+        ReDim $g_aSkillAnimIds[$iIdRow + 1][$SKILLANIMID_COLS]
+        $g_aSkillAnimIds[$iIdRow][$SKILLANIMID_ID] = Int($aSkillIds[$i])
+        $g_aSkillAnimIds[$iIdRow][$SKILLANIMID_PREFIX] = "SkillScore"
+
+        Local $iRow = UBound($g_aSkillScoreBuilders)
+        ReDim $g_aSkillScoreBuilders[$iRow + 1][$SKILLSCORE_COLS]
+        $g_aSkillScoreBuilders[$iRow][$SKILLSCORE_ID] = Int($aSkillIds[$i])
+        $g_aSkillScoreBuilders[$iRow][$SKILLSCORE_BUILDER] = $sBuilder
+    Next
+EndFunc
+
+; Nom de la fonction qui construit la partition de ce skill, "" si aucune.
+Func SkillAnim_FindScoreBuilder($iSkillId)
+    SkillAnim_EnsureRegistered()
+    Local $iId = Int($iSkillId)
+    For $i = 0 To UBound($g_aSkillScoreBuilders) - 1
+        If $g_aSkillScoreBuilders[$i][$SKILLSCORE_ID] = $iId Then Return $g_aSkillScoreBuilders[$i][$SKILLSCORE_BUILDER]
+    Next
+    Return ""
+EndFunc
+
 ; L'ORDRE DES LIGNES est celui du dispatch de decalage de table, le seul des six
 ; ou il comptait (premier module qui revendique la table, on sort). Les cinq
 ; autres parcours sont insensibles a l'ordre : une seule mise en scene est active
@@ -456,11 +484,19 @@ EndFunc
 ; une table cette frame. Sans lui le mover serait consulte pour les ~24 tables de
 ; chaque frame, meme au repos.
 Func SkillAnim_RegisterAll()
+    ; Partitions de skill de James fideles a l'original (issue #1133). Le module
+    ; « SkillScore » est enregistre UNE fois, sans ids : ce sont les lignes
+    ; SkillAnim_RegisterScore qui suivent qui lui attribuent les siens, une par
+    ; partition. Il bouge les tables des eleves qui sautent.
+    SkillAnim_RegisterModule("SkillScore", $g_aSkillAnimNoIds, _
+            "SkillScore_Reset", "SkillScore_IsActive", "SkillScore_ResetForNewCourse", _
+            "SkillScore_Update", "", "", "", "SkillScore_GetTableMoveOffset", _
+            "SkillScore_IsTableMoveActive", "SkillScore_ResetTeacher")
+    ; AJOUTER UNE PARTITION = une ligne ici.
+    SkillAnim_RegisterScore($g_aTeachAttackSkillIds, "SkillScore_BuildTeach")   ; Manager.hx:6884
+    SkillAnim_RegisterScore($g_aMathWhizSkillIds, "SkillScore_BuildMathBump")  ; Manager.hx:6710
+
     ; Modules qui bougent une table pendant leur mise en scene.
-    SkillAnim_RegisterModule("TeachAttack", $g_aTeachAttackSkillIds, _
-            "TeachAttack_ResetReaction", "TeachAttack_IsReactionActive", "TeachAttack_ResetForNewCourse", _
-            "TeachAttack_Update", "", "TeachAttack_IsHoppingTable", "TeachAttack_GetTableHopOffsetY", _
-            "", "TeachAttack_IsTableMoveActive")
     SkillAnim_RegisterModule("OrderRecall", $g_aOrderRecallSkillIds, _
             "OrderRecall_Reset", "OrderRecall_IsActive", "OrderRecall_ResetForNewCourse", _
             "OrderRecall_Update", "", "", "", "OrderRecall_GetTableHopOffset", _
@@ -539,7 +575,6 @@ Func SkillAnim_RegisterAll()
 
     ; Modules sans aucun hook : ils ne font que construire leur cinematique.
     SkillAnim_RegisterModule("WakeUp", $g_aWakeUpSkillIds)
-    SkillAnim_RegisterModule("MathWhiz", $g_aMathWhizSkillIds)
     SkillAnim_RegisterModule("VitalTransfer", $g_aVitalTransferSkillIds)
     SkillAnim_RegisterModule("AcademicBomb", $g_aAcademicBombSkillIds)
     SkillAnim_RegisterModule("CounterAttack", $g_aCounterAttackSkillIds)

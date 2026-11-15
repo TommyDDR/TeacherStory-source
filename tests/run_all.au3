@@ -20,6 +20,8 @@
 #include "test_save_serialize.au3"
 #include "test_hittest.au3"
 #include "test_skill_hop_curve.au3"
+#include "test_skill_score_units.au3"
+#include "test_skill_score_registry.au3"
 #include "test_tap_scatter.au3"
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
@@ -69,6 +71,7 @@ Test_L10nUsage()
 Test_SaveSerialize()
 Test_HitTest()
 Test_SkillHopCurve()
+Test_SkillScoreUnits()
 Test_TapScatter()
 Test_ZlibInflate()
 Test_JamesClips()
@@ -76,6 +79,7 @@ Test_SfxVariants()
 Test_SfxSchedule()
 Test_GameMouse()
 Test_SkillAnimRegistry()
+Test_SkillScoreRegistry()
 Test_StudentAnimTimeline()
 Test_StudentAttackRegistry()
 Test_TeacherHitFx()

@@ -23,6 +23,10 @@
 ; sans dependance au jeu : $ANIM_PI y est declare, et les modules d'animation
 ; l'utilisent.
 #include "SkillHopCurve.au3"
+; Unites de l'original pour les partitions de skill (#1133) : saut, decalage en
+; cases, tremblement, direction. Meme raison : sans dependance au jeu
+; (tests/test_skill_score_units.au3).
+#include "SkillScoreUnits.au3"
 ; Courbes des effets d'etat temporises (#1000). Meme raison d'etre incluse ICI :
 ; le module ne depend de rien, et ses constantes ($STATE_FX_ANGER_TINT_STEPS...)
 ; sont lues par le rendu comme par le pilote.
@@ -797,14 +801,13 @@ Global Const $MOVE_TABLE_SKILL_ID = 63
 ; jamais les atteindre -- SkillsLogic.au3 y fait donc reference.
 Global Const $ELECTROSHOCK_SKILL_ID = 58
 
-; Skills « Enseigner » et « Pointe de sagesse » (US #785 et #798, cf.
-; TeachAttackAnim.au3) : declares ici et non dans leur module, qui est inclus
-; APRES SkillCast.au3 (lequel y fait reference pour aiguiller vers la
-; cinematique d'attaque dediee). Meme mise en scene pour les trois ; seule la
-; resolution des cibles differe (table contigue contre eleve unique), elle est
-; deduite du target_type du skill. « Apprentissage avancé » (US #866) vise une
-; table comme « Enseigner » et rejoue la sequence a l'identique, a sa seule
-; teinte pres (cf. TeachAttack_GetFxColor).
+; Skills « Enseigner » et « Pointe de sagesse » (US #785 et #798) et
+; « Apprentissage avancé » (US #866) : une seule partition de l'original
+; (SkillScore_BuildTeach, SkillScore.au3, issue #1133), a sa teinte pres --
+; cyan pour les deux premiers, rouge pour le dernier. Declares ici et non dans
+; leur module, inclus APRES SkillCast.au3 et SkillAnimKit.au3 qui les lisent. La
+; resolution des cibles (table contigue contre eleve unique) est deduite du
+; target_type du skill.
 Global Const $TEACH_SKILL_ID = 0
 Global Const $WISDOM_SKILL_ID = 4
 Global Const $ADVANCED_LEARNING_SKILL_ID = 37
@@ -855,9 +858,9 @@ Global $g_aWakeUpSkillIds[1] = [35]
 ; seul id, qui vise une COLONNE (target_type 'column') depuis la case cliquee.
 Global $g_aBigCleanupSkillIds[1] = [33]
 
-; Skill « La bosse des maths » (US #854, cf. MathWhizAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
-; seul id, a cible unique (target_type 'student').
+; Skill « La bosse des maths » (US #854) : partition de l'original
+; SkillScore_BuildMathBump (SkillScore.au3, issue #1133). Declare ici pour la
+; meme raison que ci-dessus. Un seul id, a cible unique (target_type 'student').
 Global $g_aMathWhizSkillIds[1] = [32]
 
 ; Skill « Reflechis un peu ! » (US #862, cf. ThinkAnim.au3) : declare ici pour la
@@ -1087,6 +1090,17 @@ Global $g_aSkillAnimIds[0][$SKILLANIMID_COLS]
 ; un id (PetSelect, sur la cle logique 'select_favorite') : SkillAnim_RegisterModule
 ; prend sa liste ByRef, il lui faut donc une variable a passer.
 Global $g_aSkillAnimNoIds[0]
+
+; Partitions de skill de James (SkillScore.au3, issue #1133) : « id de skill ->
+; nom de la fonction qui construit sa partition ». Alimentee par
+; SkillAnim_RegisterScore depuis SkillAnim_RegisterAll, comme la table ci-dessus,
+; et pour la meme raison une table plate et non une Map. Les ids qui y figurent
+; appartiennent tous au module « SkillScore » dans $g_aSkillAnimIds.
+Global Enum _
+        $SKILLSCORE_ID = 0, _
+        $SKILLSCORE_BUILDER, _
+        $SKILLSCORE_COLS
+Global $g_aSkillScoreBuilders[0][$SKILLSCORE_COLS]
 
 ;--- Etat de reaction des eleves, mutualise (US #978) ------------------------
 ;
@@ -2597,8 +2611,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; son seul appelant. Inclus avant elle, dont il porte un pas.
 #include "StudentPaperPlane.au3"
 #include "StudentAttackAnim.au3"
-; Inclus APRES Gfx.au3 : la mise en scene y puise ses effets ($TCS_GFX_*).
-#include "TeachAttackAnim.au3"
+; Partitions de skill de James fideles a l'original (issue #1133). Apres
+; StudentAttackAnim.au3, qui inclut le moteur de timeline (StudentAnimTimeline.au3)
+; qu'elles partagent, et apres Gfx.au3, SoundSystem.au3 et TeacherCutscene.au3.
+#include "SkillScore.au3"
 #include "ConcentrationAnim.au3"
 #include "ShoutAttackAnim.au3"
 #include "OrderRecallAnim.au3"
@@ -2607,7 +2623,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HelpingHandAnim.au3"
 #include "WakeUpAnim.au3"
 #include "BigCleanupAnim.au3"
-#include "MathWhizAnim.au3"
 #include "ThinkAnim.au3"
 #include "VitalTransferAnim.au3"
 #include "AcademicBombAnim.au3"

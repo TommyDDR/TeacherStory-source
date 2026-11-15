@@ -1,0 +1,114 @@
+#include-once
+
+; Conversions des unites de l'original vers celles du jeu, pour les partitions
+; de skill de James (SkillScore.au3, issue #1133).
+;
+; POURQUOI UN MODULE A PART : SkillScore.au3 joue des sons, des effets et touche
+; aux eleves, il n'est pas incluable depuis tests\. Les quatre conversions
+; ci-dessous, elles, ne dependent de rien -- meme parti pris que SkillHopCurve.au3
+; et StudentAnimTimeline.au3 --, et ce sont elles qui portent la fidelite : une
+; erreur de signe ou d'echelle ici decale TOUTES les partitions.
+;
+; Le repere : un pixel de l'original (buffer non agrandi) vaut une unite monde du
+; jeu ($WORLD_RENDER_SCALE = 2, comme l'UPSCALE de l'original). Une case iso fait
+; 14 x 7 (Iso.isoToScreenStatic) : x = (cx - cy) * 14, y = (cx + cy) * 7, et la
+; salle du jeu a le meme pas ($SCENE_COLUMN_STEP_X/Y = 14/7).
+
+; Cadence de simulation de l'original (swf-header 680:390:30).
+Global Const $SKS_UNITS_ORIG_FPS = 30
+
+; Demi-largeur et demi-hauteur d'une case iso, en pixels de l'original.
+Global Const $SKS_UNITS_CASE_HALF_W = 14
+Global Const $SKS_UNITS_CASE_HALF_H = 7
+
+; Iso.jump(d) : altitude de depart et gravite par image (Iso.hx, update).
+Global Const $SKS_UNITS_JUMP_START = 0.1
+Global Const $SKS_UNITS_JUMP_GRAVITY = 0.7
+; Garde-fou de la simulation : un saut ne dure jamais plus que ce nombre d'images.
+Global Const $SKS_UNITS_JUMP_MAX_FRAMES = 300
+
+; Manager.shake(pow, d) : tween de buffer.render.y vers y + 5 * pow.
+Global Const $SKS_UNITS_SHAKE_PX_PER_POW = 5
+
+; Decalage MONDE d'un Iso.pull(dx, dy), exprime en cases.
+Func SkillScoreUnits_CaseToWorldX($fDx, $fDy)
+    Return ($fDx - $fDy) * $SKS_UNITS_CASE_HALF_W
+EndFunc
+
+Func SkillScoreUnits_CaseToWorldY($fDx, $fDy)
+    Return ($fDx + $fDy) * $SKS_UNITS_CASE_HALF_H
+EndFunc
+
+; Iso.jump(d), simule image par image comme dans l'original :
+;     dh = d ; ch = 0.1
+;     a chaque image : si ch > 0 alors dh -= 0.7 ; ch += dh ; si ch <= 0 alors fin
+; Rend la hauteur maximale atteinte (pixels de l'original = unites monde), et le
+; nombre d'images du saut en sortie ByRef.
+Func SkillScoreUnits_SimulateJump($fPower, ByRef $iFrames)
+    Local $fCh = $SKS_UNITS_JUMP_START
+    Local $fDh = $fPower
+    Local $fPeak = 0
+    $iFrames = 0
+    If $fPower <= 0 Then Return 0
+
+    While $iFrames < $SKS_UNITS_JUMP_MAX_FRAMES
+        If $fCh > 0 Then $fDh -= $SKS_UNITS_JUMP_GRAVITY
+        $fCh += $fDh
+        $iFrames += 1
+        If $fCh <= 0 Then ExitLoop
+        If $fCh > $fPeak Then $fPeak = $fCh
+    WEnd
+    Return $fPeak
+EndFunc
+
+; Hauteur du saut jump(d), en unites monde.
+Func SkillScoreUnits_JumpPeak($fPower)
+    Local $iFrames = 0
+    Return SkillScoreUnits_SimulateJump($fPower, $iFrames)
+EndFunc
+
+; Duree du saut jump(d), en ms.
+Func SkillScoreUnits_JumpMs($fPower)
+    Local $iFrames = 0
+    SkillScoreUnits_SimulateJump($fPower, $iFrames)
+    Return Int($iFrames * 1000 / $SKS_UNITS_ORIG_FPS)
+EndFunc
+
+; Amplitude, en pixels logiques, d'un shake(pow, d) de l'original. Le rendu agrandi
+; de l'original et la vue logique du jeu sont tous deux a deux pixels par unite.
+Func SkillScoreUnits_ShakePx($fPow)
+    Local $f = $fPow * $SKS_UNITS_SHAKE_PX_PER_POW
+    If $f <= 0 Then Return 0
+    Local $i = Int($f + 0.5)
+    If $i < 1 Then $i = 1
+    Return $i
+EndFunc
+
+; Courbe TBurnIn du tween de l'original (pull) : bezier(0, 1, 1, 1), soit
+; 1 - (1 - t)^3. Depart rapide, arrivee en douceur.
+Func SkillScoreUnits_BurnIn($fT)
+    If $fT <= 0 Then Return 0
+    If $fT >= 1 Then Return 1
+    Local $fU = 1 - $fT
+    Return 1 - $fU * $fU * $fU
+EndFunc
+
+; Direction de l'original (0..3, Teacher.setDir) vers la vue et le miroir du jeu.
+; L'original montre le clip de DOS pour 0 et 3, de FACE pour 1 et 2, et retourne le
+; sprite pour 0 et 1. La feuille du jeu est calee sur l'ancienne (#1141) : sans
+; miroir, le dos regarde en haut a droite (dir 0) et la face en bas a gauche (dir 2).
+;   dir 0 : dos, sans miroir      dir 3 : dos, miroir
+;   dir 2 : face, sans miroir     dir 1 : face, miroir
+Func SkillScoreUnits_DirIsBack($iDir)
+    Return ($iDir = 0 Or $iDir = 3)
+EndFunc
+
+Func SkillScoreUnits_DirIsFlipped($iDir)
+    Return ($iDir = 3 Or $iDir = 1)
+EndFunc
+
+; L'inverse : la direction de l'original que montre James dans le jeu.
+Func SkillScoreUnits_DirFromView($bBack, $bFlip)
+    If $bBack Then Return ($bFlip ? 3 : 0)
+    Return ($bFlip ? 1 : 2)
+EndFunc

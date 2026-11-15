@@ -61,8 +61,8 @@
 Global Const $SERIOUS_SLICE_SFX = "assets/sounds/sfx/61__SFX_bigHit03.wav"
 ; Le moteur de particules ne prend pas d'ARGB libre mais un index de sa palette :
 ; $FX_COL_DOTSEXPL est son entree ROUGE (0xFF0000 pile, la couleur source de
-; dotsExplosion). Meme choix que « Apprentissage avancé » pour le meme besoin,
-; cf. $ADVANCED_LEARNING_FX_COLOR.
+; dotsExplosion). Meme entree que le rouge d'« Apprentissage avancé »,
+; cf. $FX_COL_ORIG_PURE_RED.
 Global Const $SERIOUS_FX_COLOR = $FX_COL_DOTSEXPL
 ; « Pichenette éducative » veut la meme entaille en ORANGE : $PAL_SOURCE laisse
 ; l'effet sur SA couleur source, l'orange 0xFFAC00 de slices ($FX_COL_SLICES), le

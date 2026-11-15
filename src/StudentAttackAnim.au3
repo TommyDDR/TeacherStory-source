@@ -246,8 +246,7 @@ Global Const $SATK_FLOAT_RISE_PX = 4
 
 ; REACTIONS DE JAMES. Une reaction est jouee par une MINI-CINEMATIQUE : le frame de
 ; James est pilote par TeacherCutscene, et lui seul sait tenir une sous-plage de
-; frames (Teacher_UpdateAnimationFrame, elle, boucle toute l'animation). Precedent
-; exact en production : les deux steps de « Enseigner » (TeachAttackAnim.au3).
+; frames (Teacher_UpdateAnimationFrame, elle, boucle toute l'animation).
 ;
 ; Comme les prereglages de projectile, le verbe nomme une LIGNE de cette table
 ; plutot que d'enumerer ses reglages : une reaction en demande six et une ligne de
@@ -301,8 +300,8 @@ Global Enum $SATK_SAY_BUBBLE = 0, $SATK_SAY_TAP, $SATK_SAY_TAP_BURST
 ; Pas de l'eparpillement de la rafale TAP_BURST, en px de design : les exemplaires
 ; sont decales a droite de 0, 5, 10 px selon leur rang (TapScatter_OffsetX, issue
 ; #1121). C'est la valeur de toutes les rafales de tap du jeu
-; ($RAISE_HAND_TAP_TEXT_SCATTER, $SOOTHING_TAP_TEXT_SCATTER,
-; $TEACH_ATTACK_TAP_TEXT_SCATTER), recopiee et non referencee -- meme raison que
+; ($RAISE_HAND_TAP_TEXT_SCATTER, $SOOTHING_TAP_TEXT_SCATTER), recopiee et non
+; referencee -- meme raison que
 ; $SATK_BUBBLES_OFFSET_Y.
 Global Const $SATK_TAP_BURST_SCATTER = 5
 
@@ -2278,9 +2277,8 @@ EndFunc
 
 ;--- Reaction de James ------------------------------------------------------
 
-; Fait etinceler James en MINI-CINEMATIQUE. Deux steps, ceux du precedent de
-; production (TeachAttackAnim.au3) : la premiere plage crepite un nombre fixe de
-; fois, la seconde retombe une fois et fige.
+; Fait etinceler James en MINI-CINEMATIQUE. Deux steps : la premiere plage
+; crepite un nombre fixe de fois, la seconde retombe une fois et fige.
 ;
 ; POURQUOI UNE CINEMATIQUE ET PAS Teacher_SetAnimation : Teacher_UpdateAnimationFrame
 ; fait defiler TOUTE l'animation en boucle, elle ne sait pas tenir une sous-plage.
