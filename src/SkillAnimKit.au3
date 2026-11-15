@@ -447,10 +447,11 @@ Func SkillAnim_RegisterModule($sPrefix, ByRef $aSkillIds, $sReset = "", $sBusy =
 EndFunc
 
 ; Attribue une liste d'ids au module « SkillScore » (issue #1133) et retient,
-; pour chacun, le nom de la fonction qui construit sa partition. Le module
-; lui-meme est enregistre une seule fois par SkillAnim_RegisterModule : ses hooks
-; ne doivent pas tourner une fois par partition.
-Func SkillAnim_RegisterScore(ByRef $aSkillIds, $sBuilder)
+; pour chacun, le nom de la fonction qui construit sa partition et l'approche de
+; James avant elle ($SKS_APPROACH_*, issue #1134). Le module lui-meme est
+; enregistre une seule fois par SkillAnim_RegisterModule : ses hooks ne doivent
+; pas tourner une fois par partition.
+Func SkillAnim_RegisterScore(ByRef $aSkillIds, $sBuilder, $iApproach = 0)
     For $i = 0 To UBound($aSkillIds) - 1
         Local $iIdRow = UBound($g_aSkillAnimIds)
         ReDim $g_aSkillAnimIds[$iIdRow + 1][$SKILLANIMID_COLS]
@@ -461,7 +462,18 @@ Func SkillAnim_RegisterScore(ByRef $aSkillIds, $sBuilder)
         ReDim $g_aSkillScoreBuilders[$iRow + 1][$SKILLSCORE_COLS]
         $g_aSkillScoreBuilders[$iRow][$SKILLSCORE_ID] = Int($aSkillIds[$i])
         $g_aSkillScoreBuilders[$iRow][$SKILLSCORE_BUILDER] = $sBuilder
+        $g_aSkillScoreBuilders[$iRow][$SKILLSCORE_APPROACH] = Int($iApproach)
     Next
+EndFunc
+
+; Approche de James avant la partition de ce skill (0 = node ATTACK).
+Func SkillAnim_FindScoreApproach($iSkillId)
+    SkillAnim_EnsureRegistered()
+    Local $iId = Int($iSkillId)
+    For $i = 0 To UBound($g_aSkillScoreBuilders) - 1
+        If $g_aSkillScoreBuilders[$i][$SKILLSCORE_ID] = $iId Then Return Int($g_aSkillScoreBuilders[$i][$SKILLSCORE_APPROACH])
+    Next
+    Return 0
 EndFunc
 
 ; Nom de la fonction qui construit la partition de ce skill, "" si aucune.
@@ -492,99 +504,54 @@ Func SkillAnim_RegisterAll()
             "SkillScore_Reset", "SkillScore_IsActive", "SkillScore_ResetForNewCourse", _
             "SkillScore_Update", "", "", "", "SkillScore_GetTableMoveOffset", _
             "SkillScore_IsTableMoveActive", "SkillScore_ResetTeacher")
-    ; AJOUTER UNE PARTITION = une ligne ici.
-    SkillAnim_RegisterScore($g_aTeachAttackSkillIds, "SkillScore_BuildTeach")   ; Manager.hx:6884
-    SkillAnim_RegisterScore($g_aMathWhizSkillIds, "SkillScore_BuildMathBump")  ; Manager.hx:6710
+    ; AJOUTER UNE PARTITION = une ligne ici (issue #1134 : toutes les mises en
+    ; scene des skills de James que l'original sait jouer).
+    SkillAnim_RegisterScore($g_aTeachAttackSkillIds, "SkillScore_BuildTeach")                 ; Manager.hx:6884
+    SkillAnim_RegisterScore($g_aMathWhizSkillIds, "SkillScore_BuildMathBump")                ; Manager.hx:6710
+    SkillAnim_RegisterScore($g_aSwapSkillIds, "SkillScore_BuildSwap")                        ; Manager.hx:6213
+    SkillAnim_RegisterScore($g_aConcentrationSkillIds, "SkillScore_BuildConcentration")      ; Manager.hx:6274
+    SkillAnim_RegisterScore($g_aToTheBoardSkillIds, "SkillScore_BuildToTheBoard")            ; Manager.hx:6573
+    SkillAnim_RegisterScore($g_aShoutAttackSkillIds, "SkillScore_BuildShout", $SKS_APPROACH_COLUMN) ; Manager.hx:6614
+    SkillAnim_RegisterScore($g_aOrderRecallSkillIds, "SkillScore_BuildOrderRecall")          ; Manager.hx:6653
+    ; « Grand nettoyage » et « Grand menage » restent deux skills ; l'original
+    ; leur joue la meme partition (case BigClean, OtherBigClean).
+    SkillAnim_RegisterScore($g_aBigCleanupSkillIds, "SkillScore_BuildBigClean")              ; Manager.hx:6722
+    SkillAnim_RegisterScore($g_aSpringCleaningSkillIds, "SkillScore_BuildBigClean")          ; Manager.hx:6722
+    SkillAnim_RegisterScore($g_aThinkSkillIds, "SkillScore_BuildThink")                      ; Manager.hx:6738
+    SkillAnim_RegisterScore($g_aChoosePetSkillIds, "SkillScore_BuildChoosePet")              ; Manager.hx:6755
+    SkillAnim_RegisterScore($g_aVitalTransferSkillIds, "SkillScore_BuildVitalTransfer")      ; Manager.hx:6772
+    SkillAnim_RegisterScore($g_aExerciseSkillIds, "SkillScore_BuildExercise")                ; Manager.hx:6782
+    SkillAnim_RegisterScore($g_aDocumentarySkillIds, "SkillScore_BuildDocumentary")          ; Manager.hx:6795
+    SkillAnim_RegisterScore($g_aGeneralPunishmentSkillIds, "SkillScore_BuildGeneralPunishment") ; Manager.hx:6819
+    SkillAnim_RegisterScore($g_aHelpingHandSkillIds, "SkillScore_BuildHelpingHand")          ; Manager.hx:6913
+    SkillAnim_RegisterScore($g_aQuestionAttackSkillIds, "SkillScore_BuildQuestion")          ; Manager.hx:7029
+    SkillAnim_RegisterScore($g_aHypoGunSkillIds, "SkillScore_BuildHypoGun")                  ; Manager.hx:7175
+    SkillAnim_RegisterScore($g_aSonnerieSkillIds, "SkillScore_BuildSonnerie")                ; Manager.hx:7223
+    SkillAnim_RegisterScore($g_aElbowNudgeSkillIds, "SkillScore_BuildElbowNudge")            ; Manager.hx:7274
+    SkillAnim_RegisterScore($g_aFlickSkillIds, "SkillScore_BuildFlick", $SKS_APPROACH_CLOSE) ; Manager.hx:7291
+    SkillAnim_RegisterScore($g_aHypnosisSkillIds, "SkillScore_BuildHypnosis")                ; Manager.hx:7320
+    SkillAnim_RegisterScore($g_aSoothingSkillIds, "SkillScore_BuildSoothing")                ; Manager.hx:7334
+    SkillAnim_RegisterScore($g_aOldStorySkillIds, "SkillScore_BuildOldStory")                ; Manager.hx:7350
+    SkillAnim_RegisterScore($g_aSacrificeSkillIds, "SkillScore_BuildSacrifice")              ; Manager.hx:7370
+    SkillAnim_RegisterScore($g_aSeriousSkillIds, "SkillScore_BuildSerious", $SKS_APPROACH_CLOSE) ; Manager.hx:7400
+    SkillAnim_RegisterScore($g_aTrickQuestionSkillIds, "SkillScore_BuildTrickQuestion")      ; Manager.hx:7426
+    SkillAnim_RegisterScore($g_aExplanationsSkillIds, "SkillScore_BuildExplanations")        ; Manager.hx:7462
+    SkillAnim_RegisterScore($g_aExclusionSkillIds, "SkillScore_BuildExclusion")              ; Manager.hx:7510
 
-    ; Modules qui bougent une table pendant leur mise en scene.
-    SkillAnim_RegisterModule("OrderRecall", $g_aOrderRecallSkillIds, _
-            "OrderRecall_Reset", "OrderRecall_IsActive", "OrderRecall_ResetForNewCourse", _
-            "OrderRecall_Update", "", "", "", "OrderRecall_GetTableHopOffset", _
-            "OrderRecall_IsTableMoveActive", "OrderRecall_ResetTeacher")
-    SkillAnim_RegisterModule("QuestionAttack", $g_aQuestionAttackSkillIds, _
-            "QuestionAttack_Reset", "QuestionAttack_IsActive", "QuestionAttack_ResetForNewCourse", _
-            "QuestionAttack_Update", "", "QuestionAttack_IsHoppingTable", "QuestionAttack_GetTableHopOffsetY", _
-            "", "QuestionAttack_IsTableMoveActive")
-    SkillAnim_RegisterModule("GeneralPunishment", $g_aGeneralPunishmentSkillIds, _
-            "GeneralPunishment_Reset", "GeneralPunishment_IsActive", "GeneralPunishment_ResetForNewCourse", _
-            "GeneralPunishment_Update", "", "GeneralPunishment_IsHoppingTable", _
-            "GeneralPunishment_GetTableHopOffsetY", "", "GeneralPunishment_IsTableMoveActive")
-    SkillAnim_RegisterModule("HelpingHand", $g_aHelpingHandSkillIds, _
-            "HelpingHand_Reset", "HelpingHand_IsActive", "HelpingHand_ResetForNewCourse", _
-            "HelpingHand_Update", "", "HelpingHand_IsHoppingTable", "HelpingHand_GetTableHopOffsetY", "", _
-            "HelpingHand_IsTableMoveActive", "HelpingHand_ResetTeacher")
-    SkillAnim_RegisterModule("Think", $g_aThinkSkillIds, _
-            "Think_Reset", "Think_IsActive", "Think_ResetForNewCourse", _
-            "Think_Update", "", "Think_IsHoppingTable", "Think_GetTableHopOffsetY", _
-            "", "Think_IsTableMoveActive")
-    ; « Exercice » : mis a jour HORS du bloc "ecole" pour que le drapeau
-    ; d'ecriture de chaque eleve soit rabaisse en quittant la classe.
-    SkillAnim_RegisterModule("Exercise", $g_aExerciseSkillIds, _
-            "Exercise_Reset", "Exercise_IsActive", "Exercise_ResetForNewCourse", _
-            "", "Exercise_Update", "Exercise_IsHoppingTable", "Exercise_GetTableHopOffsetY", _
-            "", "Exercise_IsTableMoveActive")
-    SkillAnim_RegisterModule("Soothing", $g_aSoothingSkillIds, _
-            "Soothing_Reset", "Soothing_IsActive", "Soothing_ResetForNewCourse", _
-            "Soothing_Update", "", "Soothing_IsHoppingTable", "Soothing_GetTableHopOffsetY", _
-            "", "Soothing_IsTableMoveActive")
-    SkillAnim_RegisterModule("Hypnosis", $g_aHypnosisSkillIds, _
-            "Hypnosis_Reset", "Hypnosis_IsActive", "Hypnosis_ResetForNewCourse", _
-            "Hypnosis_Update", "", "Hypnosis_IsHoppingTable", "Hypnosis_GetTableHopOffsetY", _
-            "", "Hypnosis_IsTableMoveActive")
-    ; « Choisir un chouchou » n'a pas de liste d'ids : il reconnait son skill sur
-    ; la cle logique 'select_favorite', d'ou un tableau vide et un test qui reste
-    ; explicite dans SkillCast_BuildCutscene.
-    SkillAnim_RegisterModule("PetSelect", $g_aSkillAnimNoIds, _
-            "PetSelect_Reset", "PetSelect_IsActive", "PetSelect_ResetForNewCourse", _
-            "PetSelect_Update", "", "PetSelect_IsHoppingTable", "PetSelect_GetTableHopOffsetY", _
-            "", "PetSelect_IsTableMoveActive")
-    SkillAnim_RegisterModule("TrickQuestion", $g_aTrickQuestionSkillIds, _
-            "TrickQuestion_Reset", "TrickQuestion_IsActive", "TrickQuestion_ResetForNewCourse", _
-            "TrickQuestion_Update", "", "", "", "TrickQuestion_GetTableMoveOffset", _
-            "TrickQuestion_IsTableMoveActive")
-    ; « Fusil hypodermique » et « Sonnerie » : mis a jour HORS du bloc "ecole"
-    ; pour que leur vague se solde toute seule si la scene change en plein vol,
-    ; au lieu de faire patienter la cinematique jusqu'a son timeout (et, pour la
-    ; sonnerie, de continuer a retentir).
-    SkillAnim_RegisterModule("HypoGun", $g_aHypoGunSkillIds, _
-            "HypoGun_Reset", "", "HypoGun_ResetForNewCourse", _
-            "", "HypoGun_Update", "", "", "HypoGun_GetTableMoveOffset", _
-            "HypoGun_IsTableMoveActive")
-    SkillAnim_RegisterModule("Sonnerie", $g_aSonnerieSkillIds, _
-            "Sonnerie_Reset", "", "Sonnerie_ResetForNewCourse", _
-            "", "Sonnerie_Update", "Sonnerie_IsHoppingTable", "Sonnerie_GetTableHopOffsetY", _
-            "", "Sonnerie_IsTableMoveActive")
-
-    ; Modules qui ne bougent aucune table.
-    SkillAnim_RegisterModule("Concentration", $g_aConcentrationSkillIds, _
-            "Concentration_Reset", "Concentration_IsActive", "Concentration_ResetForNewCourse", _
-            "Concentration_Update")
-    SkillAnim_RegisterModule("ShoutAttack", $g_aShoutAttackSkillIds, "ShoutAttack_Reset")
-    SkillAnim_RegisterModule("Explanations", $g_aExplanationsSkillIds, _
-            "Explanations_Reset", "", "Explanations_ResetForNewCourse", "Explanations_Update")
-    SkillAnim_RegisterModule("BigCleanup", $g_aBigCleanupSkillIds, _
-            "BigCleanup_Reset", "BigCleanup_IsActive", "BigCleanup_ResetForNewCourse", "BigCleanup_Update")
-    SkillAnim_RegisterModule("SpringCleaning", $g_aSpringCleaningSkillIds, _
-            "SpringCleaning_Reset", "SpringCleaning_IsActive", "SpringCleaning_ResetForNewCourse", _
-            "SpringCleaning_Update")
-    SkillAnim_RegisterModule("Sacrifice", $g_aSacrificeSkillIds, "Sacrifice_Reset")
-    SkillAnim_RegisterModule("ToTheBoard", $g_aToTheBoardSkillIds, _
-            "ToTheBoard_Reset", "", "ToTheBoard_ResetForNewCourse", "ToTheBoard_Update")
-    SkillAnim_RegisterModule("Serious", $g_aSeriousSkillIds, _
-            "Serious_Reset", "Serious_IsActive", "Serious_ResetForNewCourse", "Serious_Update")
+    ; La pose d'ecriture de l'etat « Exercice » (ExerciseWriting.au3) : plus une
+    ; mise en scene, un rendu d'etat. Mise a jour HORS du bloc "ecole" pour que le
+    ; drapeau d'ecriture de chaque eleve soit rabaisse en quittant la classe.
+    SkillAnim_RegisterModule("Exercise", $g_aSkillAnimNoIds, _
+            "", "", "Exercise_ResetForNewCourse", "", "Exercise_Update")
 
     ; Modules sans aucun hook : ils ne font que construire leur cinematique.
     SkillAnim_RegisterModule("WakeUp", $g_aWakeUpSkillIds)
-    SkillAnim_RegisterModule("VitalTransfer", $g_aVitalTransferSkillIds)
     SkillAnim_RegisterModule("AcademicBomb", $g_aAcademicBombSkillIds)
     SkillAnim_RegisterModule("CounterAttack", $g_aCounterAttackSkillIds)
-    SkillAnim_RegisterModule("Documentary", $g_aDocumentarySkillIds)
     SkillAnim_RegisterModule("PersonalWork", $g_aPersonalWorkSkillIds)
-    SkillAnim_RegisterModule("ElbowNudge", $g_aElbowNudgeSkillIds)
     SkillAnim_RegisterModule("IronWill", $g_aIronWillSkillIds)
     SkillAnim_RegisterModule("Meditation", $g_aMeditationSkillIds)
     SkillAnim_RegisterModule("Valium", $g_aValiumSkillIds)
-    SkillAnim_RegisterModule("OldStory", $g_aOldStorySkillIds)
     ; En dernier par habitude seulement : la table id -> proprietaire n'a pas
     ; d'ordre, la contrainte « PlainCast teste apres tous les autres » a disparu
     ; avec la chaine de If qu'elle protegeait.

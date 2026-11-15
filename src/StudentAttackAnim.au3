@@ -66,8 +66,8 @@ Global Const $SATK_SFX_RINGTONE = "assets/sounds/sfx/17__SFX_ringTone.wav"
 Global Const $SATK_SFX_BIP = "assets/sounds/sfx/95__SFX_bip02.wav"
 Global Const $SATK_SFX_CHAIR_DRAG = "assets/sounds/sfx/35__SFX_chairDrag.wav"
 
-; Saut sur place d'« Insulte » : memes reglages que les sursauts de skill
-; ($HYPNOSIS_HOP_PX / _MS, $SOOTHING_HOP_PX / _MS).
+; Saut sur place d'« Insulte » : memes reglages que les anciens sursauts de skill
+; (avant les partitions de l'original, issue #1134).
 Global Const $SATK_HOP_PX = 3
 Global Const $SATK_HOP_MS = 220
 
@@ -110,7 +110,7 @@ Global Const $SATK_SFX_WIND_LONG = "assets/sounds/sfx/93__SFX_windLong.wav"
 Global Const $SATK_SFX_ELASTIC = "assets/sounds/sfx/99__SFX_elastic.wav"
 
 ; Vitesses de vol, en unites de couche par frame de simulation -- l'unite de
-; Fx_ProjObject. La craie du rappel a l'ordre vole a 4 ($ORDER_RECALL_CHALK_SPEED) :
+; Fx_ProjObject. Le projectile du rappel a l'ordre vole a 4 (pr.speed de l'original) :
 ; ce qu'un eleve JETTE va un peu plus vite, ce qu'il TEND (elastique, lance-pierre)
 ; plus vite encore, et le pave, lui, est lourd.
 Global Const $SATK_PROJ_SPEED_THROWN = 5
@@ -138,10 +138,7 @@ Global Const $SATK_PROJ_VOLLEY_STAGGER_MS = 50
 
 ; Secousse d'ecran de l'eternuement : VERTICALE (aucune composante horizontale),
 ; et deux oscillations -- « l'ecran bouge de haut en bas x2 ». Amplitude et duree
-; sont celles du tir de « Punition generale » ($GENERAL_PUNISHMENT_SHAKE_DELTA_Y /
-; _MS), RECOPIEES et non referencees : meme raison que $SATK_BUBBLES_OFFSET_Y plus
-; haut -- une Global Const qui pointe un autre module se lie a l'ordre des #include,
-; et GeneralPunishmentAnim.au3 est inclus APRES celui-ci.
+; sont celles de l'ancien tir de « Punition generale » (avant l'issue #1134).
 Global Const $SATK_SHAKE_DELTA_Y = 4
 Global Const $SATK_SHAKE_MS = 600
 Global Const $SATK_SHAKE_OSCILLATIONS = 2
@@ -187,8 +184,7 @@ Global $g_aStudentAttackProjPresets[$SATK_PROJ_PRESET_COUNT][$SATKPRJ_COLS] = [ 
 ; Le jaune du module : le cri d'« Insulte » (US #1008), la fumee et les points de
 ; « Gaz hilarant » (US #1010). La couleur d'un effet est un INDEX de palette, pas un
 ; ARGB : 0xFFFF00 est deja dans $g_aPaletteBase, on le nomme ici plutot que d'en
-; ajouter une entree. Meme geste que $TRICK_QUESTION_DOTS_COLOR,
-; $SPRING_CLEANING_RAIN_COLOR et $ELBOW_NUDGE_FX_COLOR.
+; ajouter une entree. Meme geste que les alias $FX_COL_ORIG_* (gfx\Utils.au3).
 Global Const $SATK_YELL_FX_COLOR = $FX_COL_RAINDOTS
 
 ;--- Reglages des grosses mises en scene (US #1010) --------------------------

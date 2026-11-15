@@ -503,42 +503,17 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     If $iHopY <> 0 Then
         $iDstY += Render_ScaledOffset($iHopY)
     EndIf
-    ; Attaque « Hurler le cours » (US #800) : decollage pendant la charge puis
-    ; recul du tir. Purement visuel -- la position monde de James, et donc son
-    ; tri en profondeur, ne bougent pas.
-    Local $iShoutDx = 0
-    Local $iShoutDy = 0
-    If ShoutAttack_GetRenderOffset($iShoutDx, $iShoutDy) Then
-        $iDstX += Render_ScaledOffset($iShoutDx)
-        $iDstY += Render_ScaledOffset($iShoutDy)
-    EndIf
-    ; Attaque « Rappel a l'ordre » (US #802) : meme recul de tir, meme nature --
-    ; un decalage de rendu, pas un deplacement monde.
-    Local $iRecallDx = 0
-    Local $iRecallDy = 0
-    If OrderRecall_GetRenderOffset($iRecallDx, $iRecallDy) Then
-        $iDstX += Render_ScaledOffset($iRecallDx)
-        $iDstY += Render_ScaledOffset($iRecallDy)
-    EndIf
-    ; Attaque « Sacrifice » (US #908) : decollage pendant la seconde charge, meme
-    ; nature que le decollage ci-dessus -- un decalage de rendu, la position monde
-    ; de James ne bouge pas.
-    Local $iSacrificeDx = 0
-    Local $iSacrificeDy = 0
-    If Sacrifice_GetRenderOffset($iSacrificeDx, $iSacrificeDy) Then
-        $iDstX += Render_ScaledOffset($iSacrificeDx)
-        $iDstY += Render_ScaledOffset($iSacrificeDy)
-    EndIf
-    ; Partitions de skill fideles a l'original (issue #1133) : le t.pull de
-    ; l'original, meme nature -- un decalage de rendu, pas un deplacement monde.
+    ; Partitions de skill fideles a l'original (issues #1133, #1134) : le t.pull
+    ; de l'original (decollages, reculs de tir). Purement visuel -- la position
+    ; monde de James, et donc son tri en profondeur, ne bougent pas.
     Local $iScoreDx = 0
     Local $iScoreDy = 0
     If SkillScore_GetTeacherRenderOffset($iScoreDx, $iScoreDy) Then
         $iDstX += Render_ScaledOffset($iScoreDx)
         $iDstY += Render_ScaledOffset($iScoreDy)
     EndIf
-    ; Sursaut sous les degats d'un eleve (issue #898) : meme nature que les deux
-    ; reculs ci-dessus, un decalage de rendu et rien d'autre.
+    ; Sursaut sous les degats d'un eleve (issue #898) : meme nature que le
+    ; decalage ci-dessus, un decalage de rendu et rien d'autre.
     Local $iHitDx = 0
     Local $iHitDy = 0
     If Teacher_GetHitNudgeOffset($iHitDx, $iHitDy) Then
@@ -728,16 +703,13 @@ EndFunc
 ; James affiche $JAMES_ANIM_BACK_CHARGE -- REGLE GENERALE : la mise en scene qui a arme
 ; la charge n'a rien a declarer, et aucune ne peut plus allumer la bande seule.
 ; $JAMES_ANIM_BACK_CHARGE2 en est exclue : l'ancre ci-dessous est calee de face.
-; L'UNIQUE exception (US #891) est $g_bJamesVesteVentForced, qu'une mise en scene
-; arme quand elle tient sa pose sur une AUTRE animation -- cf. sa declaration.
 ; Le sprite n'est pas symetrique : la bande a son propre pre-miroir, et l'ancre
 ; est retournee sur l'axe X de la frame comme celle du chapeau et de la bouche.
 Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha = 1.0)
     ; L'horloge repart a l'ENTREE dans le souffle : deux poses qui s'enchainent
     ; repartent chacune sur la premiere frame de la bande. C'est bien l'etat
-    ; d'ALLUMAGE qui est suivi, et non l'animation seule : sur le chemin force,
-    ; l'animation ne change pas et la bande ne demarrerait jamais.
-    Local $bWind = (($iAnim = $JAMES_ANIM_BACK_CHARGE) Or $g_bJamesVesteVentForced)
+    ; d'ALLUMAGE qui est suivi, et non l'animation seule.
+    Local $bWind = ($iAnim = $JAMES_ANIM_BACK_CHARGE)
     If $bWind <> $g_bJamesVesteVentOn Then
         $g_bJamesVesteVentOn = $bWind
         $g_hJamesVesteVentTimer = ($bWind ? TimerInit() : 0)

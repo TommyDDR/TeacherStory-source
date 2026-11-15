@@ -556,7 +556,7 @@ Func StudentAttacks_HasPendingAnimations()
     ; retour-la survit a la cinematique de James (garde ci-dessus). Les eleves ne
     ; ripostent qu'une fois qu'il est rassis -- sinon la riposte part pendant
     ; qu'il traverse encore la classe.
-    If ToTheBoard_IsReturnPending() Then Return True
+    If SkillScore_IsStudentWalkPending() Then Return True
     Return False
 EndFunc
 

@@ -1,14 +1,16 @@
 #include-once
 #include "_assert.au3"
 
-; Filet de securite des partitions de skill de James (issue #1133).
+; Filet de securite des partitions de skill de James (issues #1133, #1134).
 ;
 ; Meme raison d'etre que test_skill_anim_registry.au3 : les partitions sont
 ; trouvees par NOM DE FONCTION (Call), et une coquille y meurt en silence -- le
 ; skill tomberait sur la partition de repli, sans geste. Le test est STATIQUE : il
-; lit src\, SkillScore.au3 n'etant pas incluable hors du jeu.
+; lit src\, SkillScore.au3 (le moteur) et SkillScoreBook.au3 (les partitions)
+; n'etant pas incluables hors du jeu.
 ;
 ; Il verifie :
+;   0. les skills de l'issue #1134 sont tous joues par une partition ;
 ;   1. chaque constructeur enregistre (SkillAnim_RegisterScore) existe ;
 ;   2. chaque tableau d'ids n'est enregistre qu'une fois comme partition ;
 ;   3. chaque partition a au moins un pas SYNCHRONE (sans quoi elle se deroule
@@ -42,21 +44,53 @@ Func _Test_ScoreRows($sBody)
 EndFunc
 
 Func Test_SkillScoreRegistry()
-    _Test_Section("Partitions de skill de James (#1133)")
+    _Test_Section("Partitions de skill de James (#1133, #1134)")
 
     Local $sKit = _Test_ScoreReadSrc("SkillAnimKit.au3")
-    Local $sScore = _Test_ScoreReadSrc("SkillScore.au3")
-    _ok($sScore <> "", "src\SkillScore.au3 est lisible")
+    Local $sEngine = _Test_ScoreReadSrc("SkillScore.au3")
+    Local $sScore = $sEngine & @LF & _Test_ScoreReadSrc("SkillScoreBook.au3")
+    _ok($sEngine <> "", "src\SkillScore.au3 est lisible")
+    _ok(StringInStr($sScore, "Func SkillScore_BuildTeach(") > 0, "src\SkillScoreBook.au3 est lisible")
     Local $sRegister = _Test_ScoreFuncBody($sKit, "SkillAnim_RegisterAll")
     _ok($sRegister <> "", "SkillAnim_RegisterAll() est lisible")
-    If $sScore = "" Or $sRegister = "" Then Return
+    If $sEngine = "" Or $sRegister = "" Then Return
 
-    Local $aRegs = StringRegExp($sRegister, 'SkillAnim_RegisterScore\((\$g_a\w+),\s*"(\w+)"\)', 3)
+    Local $aRegs = StringRegExp($sRegister, 'SkillAnim_RegisterScore\((\$g_a\w+),\s*"(\w+)"(?:,\s*\$SKS_APPROACH_\w+)?\)', 3)
     If @error Then
         _ok(False, "des partitions sont enregistrees")
         Return
     EndIf
-    _ok(UBound($aRegs) >= 4, "au moins deux partitions sont enregistrees (" & UBound($aRegs) / 2 & ")")
+
+    ; --- 0. Les skills de l'issue #1134 ----------------------------------------
+    Local $aExpected[29] = ["$g_aExclusionSkillIds","$g_aTeachAttackSkillIds", "$g_aMathWhizSkillIds", "$g_aSwapSkillIds", _
+            "$g_aConcentrationSkillIds", "$g_aToTheBoardSkillIds", "$g_aShoutAttackSkillIds", _
+            "$g_aOrderRecallSkillIds", "$g_aBigCleanupSkillIds", "$g_aSpringCleaningSkillIds", _
+            "$g_aThinkSkillIds", "$g_aChoosePetSkillIds", "$g_aVitalTransferSkillIds", _
+            "$g_aExerciseSkillIds", "$g_aDocumentarySkillIds", "$g_aGeneralPunishmentSkillIds", _
+            "$g_aHelpingHandSkillIds", "$g_aQuestionAttackSkillIds", "$g_aHypoGunSkillIds", _
+            "$g_aSonnerieSkillIds", "$g_aElbowNudgeSkillIds", "$g_aFlickSkillIds", _
+            "$g_aHypnosisSkillIds", "$g_aSoothingSkillIds", "$g_aOldStorySkillIds", _
+            "$g_aSacrificeSkillIds", "$g_aSeriousSkillIds", "$g_aTrickQuestionSkillIds", _
+            "$g_aExplanationsSkillIds"]
+    Local $sNotScored = ""
+    For $e = 0 To UBound($aExpected) - 1
+        Local $bFound = False
+        For $i = 0 To UBound($aRegs) - 1 Step 2
+            If $aRegs[$i] = $aExpected[$e] Then $bFound = True
+        Next
+        If Not $bFound Then $sNotScored &= " " & $aExpected[$e]
+    Next
+    _eq($sNotScored, "", "chaque skill de l'issue a sa partition (sans :" & $sNotScored & ")")
+    ; Les approches nommees existent.
+    Local $aApproaches = StringRegExp($sRegister, '\$(SKS_APPROACH_\w+)', 3)
+    Local $sMain = _Test_ScoreReadSrc("main.au3")
+    Local $sBadApproach = ""
+    If Not @error Then
+        For $a = 0 To UBound($aApproaches) - 1
+            If Not StringRegExp($sMain, '\$' & $aApproaches[$a] & '\b') Then $sBadApproach &= " " & $aApproaches[$a]
+        Next
+    EndIf
+    _eq($sBadApproach, "", "toute approche enregistree est declaree (inconnues :" & $sBadApproach & ")")
 
     Local $mArray[]
     Local $sMissing = "", $sDupArray = "", $sNoSync = "", $sNoResolve = ""
@@ -111,7 +145,7 @@ Func Test_SkillScoreRegistry()
     _eq($sSubBlocking, "", "les sous-partitions ne bloquent jamais (fautifs :" & $sSubBlocking & ")")
 
     ; --- 5. Chaque verbe est traite ------------------------------------------
-    Local $aEnum = StringRegExp($sScore, '(?s)Global Enum \$SKS_END = 0,(.*?)\$SKS_VERB_COUNT', 1)
+    Local $aEnum = StringRegExp($sEngine, '(?s)Global Enum \$SKS_END = 0,(.*?)\$SKS_VERB_COUNT', 1)
     If @error Then
         _ok(False, "l'enum des verbes $SKS_* est lisible")
         Return
@@ -121,7 +155,7 @@ Func Test_SkillScoreRegistry()
     Local $sUnhandled = ""
     For $v = 0 To UBound($aVerbs) - 1
         Local $sVerb = $aVerbs[$v]
-        If Not StringRegExp($sScore, '(?m)^\s*(Case\s.*\$SKS_' & $sVerb & '\b|.*\$iKind\s*=\s*\$SKS_' & $sVerb & '\b)') Then
+        If Not StringRegExp($sEngine, '(?m)^\s*(Case\s.*\$SKS_' & $sVerb & '\b|.*\$iKind\s*=\s*\$SKS_' & $sVerb & '\b)') Then
             $sUnhandled &= " " & $sVerb
         EndIf
     Next

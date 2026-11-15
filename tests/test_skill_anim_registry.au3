@@ -172,7 +172,9 @@ Func Test_SkillAnimRegistry()
             $sTakesArg &= " " & $sActive
         EndIf
     Next
-    _ok($iMovers >= 14, "au moins 14 modules deplacent une table (" & $iMovers & ")")
+    ; Deux depuis l'issue #1134 : les partitions de James (SkillScore) et les
+    ; attaques d'eleves (StudentAttackAnim) tiennent tous les mouvements de table.
+    _ok($iMovers >= 2, "au moins 2 modules deplacent une table (" & $iMovers & ")")
     _eq($sNoActive, "", "tout mover declare son prefiltre (sans :" & $sNoActive & ")")
     _eq($sTakesArg, "", "tout prefiltre s'ecrit sans parametre (fautifs :" & $sTakesArg & ")")
 EndFunc

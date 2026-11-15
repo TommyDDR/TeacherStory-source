@@ -129,12 +129,6 @@ Func Student_DisposeCompositeCache()
         If $i < UBound($g_aStudentSelectableGlowBitmap) And $g_aStudentSelectableGlowBitmap[$i] <> 0 Then
             Render_DisposeGlowBitmap($g_aStudentSelectableGlowBitmap[$i])
         EndIf
-        If $i < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$i] <> 0 Then
-            Render_DisposeGlowBitmap($g_aStudentConcentrationGlowBitmap[$i])
-        EndIf
-        If $i < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$i] <> 0 Then
-            Render_DisposeGlowBitmap($g_aStudentPetGlowBitmap[$i])
-        EndIf
         If $i < UBound($g_aStudentAttackGlowBitmap) And $g_aStudentAttackGlowBitmap[$i] <> 0 Then
             Render_DisposeGlowBitmap($g_aStudentAttackGlowBitmap[$i])
         EndIf
@@ -172,8 +166,6 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentGlowBitmap[0]
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
-    ReDim $g_aStudentConcentrationGlowBitmap[0]
-    ReDim $g_aStudentPetGlowBitmap[0]
     ReDim $g_aStudentAttackGlowBitmap[0]
     ReDim $g_aStudentGlowActive[0]
     $g_iStudentGlowBitmapW = 0
@@ -182,10 +174,6 @@ Func Student_DisposeCompositeCache()
     $g_iStudentActiveGlowBitmapH = 0
     $g_iStudentSelectableGlowBitmapW = 0
     $g_iStudentSelectableGlowBitmapH = 0
-    $g_iStudentConcentrationGlowBitmapW = 0
-    $g_iStudentConcentrationGlowBitmapH = 0
-    $g_iStudentPetGlowBitmapW = 0
-    $g_iStudentPetGlowBitmapH = 0
     $g_iStudentAttackGlowBitmapW = 0
     $g_iStudentAttackGlowBitmapH = 0
     $g_iStudentAttackGlowBakedRgb = -1
@@ -310,9 +298,7 @@ Func Student_RebuildCompositeCache()
     ReDim $g_aStudentSelectableGlowBitmap[UBound($g_aStudents)]
     ; Le glow magenta n'est PAS cuit ici : il ne sert qu'aux cibles d'un lancer
     ; de « Concentration », le tableau reste vide jusqu'au premier (US #796).
-    ReDim $g_aStudentConcentrationGlowBitmap[UBound($g_aStudents)]
     ; Idem pour le glow jaune : il ne sert qu'a l'eleve designe chouchou (US #904).
-    ReDim $g_aStudentPetGlowBitmap[UBound($g_aStudents)]
     ; Idem pour le contour d'attaque : il ne sert qu'au lanceur de l'attaque en
     ; cours de mise en scene (US #1006), et sa couleur n'est connue qu'a ce
     ; moment-la.
@@ -325,8 +311,6 @@ Func Student_RebuildCompositeCache()
         $g_aStudentGlowBitmap[$i] = Student_CreateGlowBitmap($i)
         $g_aStudentActiveGlowBitmap[$i] = Student_CreateActiveGlowBitmap($i)
         $g_aStudentSelectableGlowBitmap[$i] = Student_CreateSelectableGlowBitmap($i)
-        $g_aStudentConcentrationGlowBitmap[$i] = 0
-        $g_aStudentPetGlowBitmap[$i] = 0
         $g_aStudentAttackGlowBitmap[$i] = 0
         $g_aStudentGlowActive[$i] = False
         $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
@@ -427,90 +411,6 @@ Func Student_CreateSelectableGlowBitmap($iIndex)
     Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $iPadding, 24)
     _GDIPlus_BitmapDispose($hSourceBitmap)
     Return $hGlowBitmap
-EndFunc
-
-; Contour magenta de « Concentration » (US #796). Meme noyau que le glow actif
-; (le noyau generique), une autre couleur : c'est le contour le plus epais des
-; quatre, celui qui se voit a travers le clignotement.
-Func Student_CreateConcentrationGlowBitmap($iIndex)
-    Local $hSourceBitmap = Student_CreateGlowSourceBitmap($iIndex)
-    If $hSourceBitmap = 0 Then
-        Return 0
-    EndIf
-
-    Local $aKernelOffsets = Render_GetGlowKernel($STUDENT_CONCENTRATION_GLOW_COLOR_RGB)
-    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $JAMES_GLOW_PADDING, 24)
-    _GDIPlus_BitmapDispose($hSourceBitmap)
-    Return $hGlowBitmap
-EndFunc
-
-; Cuit le contour magenta de l'eleve s'il ne l'est pas deja. Appele a l'armement
-; de la sequence, jamais par frame : la convolution ne doit pas tomber dans la
-; boucle de rendu.
-; Le noyau generique est partage et memoise PAR COULEUR
-; (Render_GetGlowKernel) : cuire une couleur differente le fait rebasculer.
-; On cuit donc les cibles d'affilee, en une passe, et non une par une au fil de
-; la sequence -- sinon chaque bascule reconstruirait le noyau de l'autre couleur.
-Func Student_EnsureConcentrationGlowBitmap($iIndex)
-    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentConcentrationGlowBitmap) Then
-        Return
-    EndIf
-    If $g_aStudentConcentrationGlowBitmap[$iIndex] <> 0 Then
-        Return
-    EndIf
-
-    Local $hGlow = Student_CreateConcentrationGlowBitmap($iIndex)
-    If $hGlow = 0 Then
-        Return
-    EndIf
-
-    $g_aStudentConcentrationGlowBitmap[$iIndex] = $hGlow
-    If $g_iStudentConcentrationGlowBitmapW < 1 Then
-        $g_iStudentConcentrationGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
-        $g_iStudentConcentrationGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
-    EndIf
-EndFunc
-
-; Contour jaune du nouveau chouchou (US #904). Le seul des cinq a n'avoir qu'UN
-; anneau : l'US demande un trait d'un pixel de large. Il emprunte donc le noyau
-; de James ($STUDENT_PET_GLOW_RING_COUNT anneaux, sans lisere blanc) plutot que
-; le noyau generique, qui en pose trois dont un blanc. Padding inchange
-; ($JAMES_GLOW_PADDING) : le bitmap garde la taille des quatre autres, et la
-; geometrie de dessin de Render_DrawStudentGlow reste commune.
-Func Student_CreatePetGlowBitmap($iIndex)
-    Local $hSourceBitmap = Student_CreateGlowSourceBitmap($iIndex)
-    If $hSourceBitmap = 0 Then
-        Return 0
-    EndIf
-
-    Local $aKernelOffsets = Render_GetJamesGlowKernel($STUDENT_PET_GLOW_COLOR_RGB, $STUDENT_PET_GLOW_RING_COUNT)
-    Local $hGlowBitmap = Render_CreateGlowBitmapFromSource($hSourceBitmap, $aKernelOffsets, $JAMES_GLOW_PADDING, 24)
-    _GDIPlus_BitmapDispose($hSourceBitmap)
-    Return $hGlowBitmap
-EndFunc
-
-; Cuit le contour jaune de l'eleve s'il ne l'est pas deja. Appele a l'armement de
-; la sequence, jamais par frame : la convolution ne doit pas tomber dans la
-; boucle de rendu. Un seul eleve a la fois (un seul chouchou), il n'y a donc pas
-; de passe groupee a faire comme pour « Concentration ».
-Func Student_EnsurePetGlowBitmap($iIndex)
-    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentPetGlowBitmap) Then
-        Return
-    EndIf
-    If $g_aStudentPetGlowBitmap[$iIndex] <> 0 Then
-        Return
-    EndIf
-
-    Local $hGlow = Student_CreatePetGlowBitmap($iIndex)
-    If $hGlow = 0 Then
-        Return
-    EndIf
-
-    $g_aStudentPetGlowBitmap[$iIndex] = $hGlow
-    If $g_iStudentPetGlowBitmapW < 1 Then
-        $g_iStudentPetGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
-        $g_iStudentPetGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
-    EndIf
 EndFunc
 
 ; Contour du lanceur d'une attaque d'eleve (US #1006). Meme geometrie que celui
@@ -764,11 +664,6 @@ Func Student_GetCurrentArmsIndex($iIndex)
         Return $STUDENT_ARMS_RAISE_HAND
     EndIf
 
-    ; Eleve exclu tant qu'il est detache (petit saut en arriere) : compte comme
-    ; assis a sa table -- il croise les bras pendant toute la cinematique.
-    If ExclusionCutscene_IsDeskInterleaveStudent($iIndex) Then
-        Return $STUDENT_ARMS_CROSSED
-    EndIf
     If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
         Return $STUDENT_ARMS_IDLE_STAND
     EndIf
@@ -1230,19 +1125,11 @@ Func Student_RebuildGlowBitmaps($iIndex)
     ; pendant un lancer de « Concentration », qui suspend justement ce recuit le
     ; temps de son animation de bras. Hors sequence, le prochain lancer le
     ; recuira sur la nouvelle silhouette.
-    If $iIndex < UBound($g_aStudentConcentrationGlowBitmap) And $g_aStudentConcentrationGlowBitmap[$iIndex] <> 0 Then
-        Render_DisposeGlowBitmap($g_aStudentConcentrationGlowBitmap[$iIndex])
-        $g_aStudentConcentrationGlowBitmap[$iIndex] = 0
-    EndIf
 
     ; Meme traitement pour le contour jaune du chouchou (US #904) : jete, il sera
     ; recuit a la prochaine designation. La mise en scene ne detourne que la
     ; BOUCHE, qui ne passe pas par ce recuit -- elle ne perd donc pas son contour
     ; en cours de route.
-    If $iIndex < UBound($g_aStudentPetGlowBitmap) And $g_aStudentPetGlowBitmap[$iIndex] <> 0 Then
-        Render_DisposeGlowBitmap($g_aStudentPetGlowBitmap[$iIndex])
-        $g_aStudentPetGlowBitmap[$iIndex] = 0
-    EndIf
 
     ; Meme traitement pour le contour d'attaque (US #1006), et pour la meme
     ; raison : il ne vit que le temps d'une mise en scene, la prochaine le

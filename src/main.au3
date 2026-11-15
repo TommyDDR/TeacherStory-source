@@ -215,8 +215,8 @@ Global Const $JAMES_MOVE_SPEED = $SPEED_WALK
 ; ($STUDENT_EXIT_FEET_TO_ANCHOR_X, de signe oppose). Y : cale la PROFONDEUR de
 ; James sur celle d'un marcheur au meme point de grille (marcheur = ancre + 28,
 ; James = pieds + 4), sinon il clignoterait devant/derriere la table qu'il longe.
-; Deux usages a ce jour : le ramassage d'objet (ClassroomObject.au3) et la
-; descente dans une allee d'« Un peu de sérieux ! » (SeriousAnim.au3).
+; Deux usages a ce jour : le ramassage d'objet (ClassroomObject.au3) et
+; l'approche « tout pres » des partitions de James (SkillScore.au3).
 Global Const $JAMES_FEET_TO_ANCHOR_X = 7
 Global Const $JAMES_FEET_TO_ANCHOR_Y = 24
 ; Bande de la veste au vent (US #802) : 4 frames de 6x6 posees par-dessus la
@@ -225,7 +225,6 @@ Global Const $JAMES_FEET_TO_ANCHOR_Y = 24
 ; aucun module d'attaque ne l'allume plus lui-meme. La geometrie vit ici et non
 ; dans un module d'attaque : le chargement de l'asset (et son pre-miroir) la lit
 ; bien avant leur include.
-; L'UNIQUE exception (US #891) est plus bas, $g_bJamesVesteVentForced.
 Global Const $JAMES_VESTE_VENT_FRAME_WIDTH = 6
 Global Const $JAMES_VESTE_VENT_FRAME_HEIGHT = 6
 Global Const $JAMES_VESTE_VENT_FRAME_COUNT = 4
@@ -240,13 +239,6 @@ Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
 ; successives ne reprennent pas la bande en cours de cycle.
 Global $g_hJamesVesteVentTimer = 0
 Global $g_bJamesVesteVentOn = False
-; L'exception a la regle generale ci-dessus, et la SEULE (US #891) : une mise en
-; scene qui tient sa pose sur une autre animation que $JAMES_ANIM_BACK_CHARGE arme ce
-; drapeau, et le desarme a son Reset. « Hypnotisme » (HypnosisAnim.au3) le fait
-; pour sa pose de tir figee. Ce n'est volontairement PAS un elargissement de la
-; regle a $JAMES_ANIM_BACK_SHOOT : les cinq autres mises en scene qui jouent cette
-; animation ne doivent pas gagner la veste au vent au passage.
-Global $g_bJamesVesteVentForced = False
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
 Global Const $STUDENT_MOVE_SPEED = $SPEED_WALK
 ; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 assets
@@ -440,20 +432,11 @@ Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
 ; de selection ($JAMES_GLOW_COLOR_RGB, deja partage par le glow du slot HUD
 ; selectionne et par Render_CreateSelectedWorldGlowBitmapForAsset).
 Global Const $SWAP_EMPTY_SEAT_GLOW_RADIUS = 3
-; Glow magenta clignotant des eleves cibles par « Concentration » (US #796).
-; Meme magenta que la couleur source de Fx_SacredHalo (0xE70C9A), joue dans la
-; meme sequence : les deux effets se repondent.
-Global Const $STUDENT_CONCENTRATION_GLOW_COLOR_RGB = 0xE70C9A
-; Glow jaune clignotant du nouveau chouchou (US #904). Meme jaune dore que la
-; base de $FX_COL_NOVA (0xFFD900), la couleur de la charge jouee en meme temps.
-; UN seul anneau : l'US demande un contour d'un pixel de large.
-Global Const $STUDENT_PET_GLOW_COLOR_RGB = 0xFFD900
-Global Const $STUDENT_PET_GLOW_RING_COUNT = 1
-; Glow clignotant du lanceur d'une attaque d'eleve (US #1006). UN anneau, comme
-; celui du chouchou : les mises en scene demandent un contour d'un pixel de
-; large. Sa COULEUR change d'une attaque a l'autre ($COLOR_STUDENT_ATTACK_GLOW_*),
-; c'est le seul des six glows d'eleve dans ce cas -- d'ou le recuit a la demande
-; de Student_EnsureAttackGlowBitmap.
+; Glow clignotant du lanceur d'une attaque d'eleve (US #1006). UN anneau : les
+; mises en scene demandent un contour d'un pixel de large. Sa COULEUR change d'une
+; attaque a l'autre ($COLOR_STUDENT_ATTACK_GLOW_*) -- d'ou le recuit a la demande
+; de Student_EnsureAttackGlowBitmap. Les partitions de James (fx.blink, issue
+; #1134) cuisent le leur dans le meme cache.
 Global Const $STUDENT_ATTACK_GLOW_RING_COUNT = 1
 ; Contour de James quand un eleve lui prend du self-control (US #1023). UN anneau,
 ; comme celui du chouchou et celui du lanceur d'attaque : l'US demande un contour
@@ -801,216 +784,76 @@ Global Const $MOVE_TABLE_SKILL_ID = 63
 ; jamais les atteindre -- SkillsLogic.au3 y fait donc reference.
 Global Const $ELECTROSHOCK_SKILL_ID = 58
 
-; Skills « Enseigner » et « Pointe de sagesse » (US #785 et #798) et
-; « Apprentissage avancé » (US #866) : une seule partition de l'original
-; (SkillScore_BuildTeach, SkillScore.au3, issue #1133), a sa teinte pres --
-; cyan pour les deux premiers, rouge pour le dernier. Declares ici et non dans
-; leur module, inclus APRES SkillCast.au3 et SkillAnimKit.au3 qui les lisent. La
-; resolution des cibles (table contigue contre eleve unique) est deduite du
-; target_type du skill.
+; Ids des skills de James mis en scene par une partition de l'original
+; (SkillScoreBook.au3, issues #1133 et #1134). Declares ici et non dans leur
+; module : SkillCast.au3 et SkillAnimKit.au3, qui les lisent, sont inclus avant.
+; La resolution des cibles est deduite du target_type de chaque skill.
+;
+; « Enseigner », « Pointe de sagesse » et « Apprentissage avancé » : une seule
+; partition, a sa teinte pres (cyan pour les deux premiers, rouge pour le dernier).
 Global Const $TEACH_SKILL_ID = 0
 Global Const $WISDOM_SKILL_ID = 4
 Global Const $ADVANCED_LEARNING_SKILL_ID = 37
 Global $g_aTeachAttackSkillIds[3] = [$TEACH_SKILL_ID, $WISDOM_SKILL_ID, $ADVANCED_LEARNING_SKILL_ID]
-
-; Skills « Concentration ! » et « Hyper concentration » (US #796, cf.
-; ConcentrationAnim.au3) : declares ici pour la meme raison que ci-dessus, leur
-; module etant inclus APRES SkillCast.au3. Les quatre partagent la meme mise en
-; scene (tous ciblent une table).
+; « Concentration ! » (trois niveaux) et « Hyper concentration ».
 Global $g_aConcentrationSkillIds[4] = [3, 16, 17, 47]
-
-; Skill « Hurler le cours » (US #800, cf. ShoutAttackAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Les
-; trois premiers ids sont les trois niveaux du skill, le quatrieme est
-; « Inculquer » (US #852), qui rejoue la meme mise en scene a l'identique : il
-; vise lui aussi une COLONNE, le calage de James et de la vague se fait donc tout
-; seul depuis l'eleve cible.
-Global $g_aShoutAttackSkillIds[4] = [5, 18, 19, 38]
-
-; Skill « Rappel a l'ordre » (US #802, cf. OrderRecallAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Les
-; trois ids sont les trois niveaux du skill ; le dernier (21) vise une TABLE, et
-; la mise en scene lance alors une craie par eleve, toutes en meme temps.
+; « Hurler le cours » (trois niveaux) et « Inculquer », la version forte de la
+; meme partition (BigHardTeach : powerUp03, explosionLong, colonne orange).
+Global Const $SHOUT_INCULCATE_SKILL_ID = 38
+Global $g_aShoutAttackSkillIds[4] = [5, 18, 19, $SHOUT_INCULCATE_SKILL_ID]
+; « Rappel à l'ordre », trois niveaux.
 Global $g_aOrderRecallSkillIds[3] = [8, 20, 21]
-
-; Skill « Interroger » (US #804, cf. QuestionAttackAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Les
-; trois ids sont les trois niveaux du skill, tous a cible unique.
+; « Interroger », trois niveaux.
 Global $g_aQuestionAttackSkillIds[3] = [9, 14, 15]
+Global $g_aSwapSkillIds[1] = [7]                ; « Changement de place »
+Global $g_aChoosePetSkillIds[1] = [12]          ; « Choisir un chouchou »
+Global $g_aToTheBoardSkillIds[1] = [22]         ; « Au tableau ! »
+Global $g_aExerciseSkillIds[1] = [23]           ; « Exercice »
+Global $g_aThinkSkillIds[1] = [24]              ; « Réfléchis un peu ! »
+Global $g_aGeneralPunishmentSkillIds[1] = [25]  ; « Punition générale »
+Global $g_aSeriousSkillIds[1] = [26]            ; « Un peu de sérieux ! »
+Global $g_aSacrificeSkillIds[1] = [28]          ; « Sacrifice »
+Global $g_aOldStorySkillIds[1] = [31]           ; « Anecdote captivante »
+Global $g_aMathWhizSkillIds[1] = [32]           ; « La bosse des maths »
+Global $g_aBigCleanupSkillIds[1] = [33]         ; « Grand nettoyage »
+Global $g_aDocumentarySkillIds[1] = [34]        ; « Documentaire »
+Global $g_aHelpingHandSkillIds[1] = [36]        ; « Coup de pouce »
+Global $g_aHypnosisSkillIds[1] = [40]           ; « Hypnotisme »
+Global $g_aSoothingSkillIds[1] = [41]           ; « Explication apaisante »
+Global $g_aSpringCleaningSkillIds[1] = [42]     ; « Grand ménage »
+Global $g_aFlickSkillIds[1] = [43]              ; « Pichenette éducative »
+Global $g_aVitalTransferSkillIds[1] = [45]      ; « Transfert vital »
+Global $g_aTrickQuestionSkillIds[1] = [46]      ; « Question vicieuse »
+; Actions de CHOUCHOU : jouables une fois recuperees par « Choisir un chouchou ».
+Global $g_aElbowNudgeSkillIds[1] = [49]         ; « Coup de coude »
+Global $g_aExplanationsSkillIds[1] = [51]       ; « Explications »
+Global $g_aHypoGunSkillIds[1] = [53]            ; « Fusil hypodermique »
+Global $g_aSonnerieSkillIds[1] = [56]           ; « Sonnerie »
+Global $g_aExclusionSkillIds[1] = [65]          ; « Exclusion »
 
-; Skill « Punition generale » (US #806, cf. GeneralPunishmentAnim.au3) : declare
-; ici pour la meme raison que ci-dessus, son module etant inclus APRES
-; SkillCast.au3. Un seul id, qui vise TOUTE la classe (target_type 'all_students').
-Global $g_aGeneralPunishmentSkillIds[1] = [25]
-
-; Skill « Coup de pouce » (US #840, cf. HelpingHandAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, a cible unique (target_type 'student').
-Global $g_aHelpingHandSkillIds[1] = [36]
-
-; Skill « Debout là-dedans ! » (US #842, cf. WakeUpAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, qui vise une RANGEE (target_type 'row') depuis l'eleve clique.
-Global $g_aWakeUpSkillIds[1] = [35]
-
-; Skill « Grand nettoyage » (US #850, cf. BigCleanupAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
-; seul id, qui vise une COLONNE (target_type 'column') depuis la case cliquee.
-Global $g_aBigCleanupSkillIds[1] = [33]
-
-; Skill « La bosse des maths » (US #854) : partition de l'original
-; SkillScore_BuildMathBump (SkillScore.au3, issue #1133). Declare ici pour la
-; meme raison que ci-dessus. Un seul id, a cible unique (target_type 'student').
-Global $g_aMathWhizSkillIds[1] = [32]
-
-; Skill « Reflechis un peu ! » (US #862, cf. ThinkAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, a cible unique (target_type 'student').
-Global $g_aThinkSkillIds[1] = [24]
-
-; Skill « Transfert vital » (US #864, cf. VitalTransferAnim.au3) : declare ici
-; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
-; Un seul id, a cible unique (target_type 'student').
-Global $g_aVitalTransferSkillIds[1] = [45]
-
-; Skill « Bombe académique » (US #868, cf. AcademicBombAnim.au3) : declare ici
-; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
-; Un seul id, a cible unique (target_type 'student').
-Global $g_aAcademicBombSkillIds[1] = [44]
-
-; Skill « Contre attaque » (US #870, cf. CounterAttackAnim.au3) : declare ici
-; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
-; Un seul id, a cible unique (target_type 'student').
-Global $g_aCounterAttackSkillIds[1] = [27]
-
-; Skill « Documentaire » (US #876, cf. DocumentaryAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, qui vise toute la classe (target_type 'all_students').
-Global $g_aDocumentarySkillIds[1] = [34]
-
-; Skill « Exercice » (US #878, cf. ExerciseAnim.au3) : declare ici pour la meme
-; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
-; qui vise toute la classe (target_type 'all_students') et pose l'etat
-; $STUDENT_ETAT_ID_EXERCISE sur chaque eleve.
-Global $g_aExerciseSkillIds[1] = [23]
-
-; Skill « Explication apaisante » (US #883, cf. SoothingAnim.au3) : declare ici
-; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
-; Un seul id, a cible unique (target_type 'student').
-Global $g_aSoothingSkillIds[1] = [41]
-
-; Skill « Grand menage » (US #885, cf. SpringCleaningAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
-; seul id, qui vise une RANGEE (target_type 'row') depuis la case cliquee. Meme
-; effet de jeu que « Grand nettoyage » (33, en colonne), mais mise en scene
-; differente : les deux modules restent separes.
-Global $g_aSpringCleaningSkillIds[1] = [42]
-
-; Skill « Hypnotisme » (US #891, cf. HypnosisAnim.au3) : declare ici pour la meme
-; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
-; a cible unique (target_type 'student').
-Global $g_aHypnosisSkillIds[1] = [40]
-
-; Skill « Question vicieuse » (US #893, cf. TrickQuestionAnim.au3) : declare ici
-; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
-; Un seul id, a cible unique (target_type 'student').
-Global $g_aTrickQuestionSkillIds[1] = [46]
-
-; Skill « Sacrifice » (US #908, cf. SacrificeAnim.au3) : declare ici pour la meme
-; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
-; a cible unique (target_type 'student').
-Global $g_aSacrificeSkillIds[1] = [28]
-
-; Skill « Au tableau ! » (US #912, cf. ToTheBoardAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, a cible unique (target_type 'student').
-Global $g_aToTheBoardSkillIds[1] = [22]
-
-; Skill « Travail personnel » (US #914, cf. PersonalWorkAnim.au3) : declare ici
-; pour la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3.
-; Un seul id, a cible unique (target_type 'student').
-Global $g_aPersonalWorkSkillIds[1] = [29]
-
-; Skills joues par SeriousAnim.au3 : « Un peu de sérieux ! » (US #916) et
-; « Pichenette éducative » (US #918). Declares ici pour la meme raison que
-; ci-dessus, leur module etant inclus APRES SkillCast.au3. Meme mise en scene
-; pour les deux -- James descend dans la classe et l'eleve prend une entaille --,
-; a la teinte pres (cf. Serious_GetFxColor). 26 est a cible TABLE (target_type
-; 'table'), 43 a cible unique (target_type 'student') : la file se reduit alors a
-; un seul eleve.
-Global Const $PICHENETTE_SKILL_ID = 43
-Global $g_aSeriousSkillIds[2] = [26, $PICHENETTE_SKILL_ID]
-
-; Skill « Coup de coude » (US #922, cf. ElbowNudgeAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, a cible unique (target_type 'student'). C'est une action de CHOUCHOU, celle
-; d'un eleve au caractere Brutal : elle n'est jouable qu'une fois recuperee par
-; « Choisir un chouchou ».
-Global $g_aElbowNudgeSkillIds[1] = [49]
-
-; Skill « Volonté de fer » (US #924, cf. IronWillAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, SANS cible eleve (target_type 'self') : c'est le premier skill de l'epic qui
-; vise James lui-meme. Comme « Coup de coude », c'est une action de CHOUCHOU, elle
-; n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
+; Skills que l'original ne met pas en scene, joues par leur propre module
+; (*Anim.au3, inclus APRES SkillCast.au3, d'ou la declaration ici).
+Global $g_aWakeUpSkillIds[1] = [35]             ; « Debout là-dedans ! », WakeUpAnim.au3
+Global $g_aAcademicBombSkillIds[1] = [44]       ; « Bombe académique », AcademicBombAnim.au3
+Global $g_aCounterAttackSkillIds[1] = [27]      ; « Contre attaque », CounterAttackAnim.au3
+Global $g_aPersonalWorkSkillIds[1] = [29]       ; « Travail personnel », PersonalWorkAnim.au3
+; Actions de CHOUCHOU sans partition : « Volonté de fer » (cible 'self'),
+; « Méditation » et « Valium ».
 Global $g_aIronWillSkillIds[1] = [48]
-
-; Skill « Méditation » (US #928, cf. MeditationAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, a cible unique (target_type 'student') : contrairement a « Volonté de fer »,
-; $bFlipX est donc reellement calcule et James se tourne vers l'eleve. Troisieme
-; action de CHOUCHOU mise en scene, elle n'est jouable qu'une fois recuperee par
-; « Choisir un chouchou ».
 Global $g_aMeditationSkillIds[1] = [50]
-
-; Skill « Explications » (US #930, cf. ExplanationsAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, a cible unique (target_type 'student') : $bFlipX est donc calcule et James
-; se tourne vers l'eleve, comme « Méditation ». Quatrieme action de CHOUCHOU mise
-; en scene, elle n'est jouable qu'une fois recuperee par « Choisir un chouchou »
-; -- et c'est la seule ou le chouchou AGIT, en prenant la parole.
-Global $g_aExplanationsSkillIds[1] = [51]
-
-; Skill « Valium » (US #938, cf. ValiumAnim.au3) : declare ici pour la meme raison
-; que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id, a cible
-; unique (target_type 'student') : $bFlipX est donc calcule et James se tourne
-; vers l'eleve, comme « Méditation ». Cinquieme action de CHOUCHOU mise en scene,
-; elle n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
 Global $g_aValiumSkillIds[1] = [52]
 
-; Skill « Fusil hypodermique » (US #940, cf. HypoGunAnim.au3) : declare ici pour la
-; meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul
-; id, a cible unique (target_type 'student') : $bFlipX est donc calcule et James se
-; tourne vers l'eleve, comme « Méditation ». Sixieme action de CHOUCHOU mise en
-; scene, elle n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
-Global $g_aHypoGunSkillIds[1] = [53]
-
-; Skill « Sonnerie » (US #942, cf. SonnerieAnim.au3) : declare ici pour la meme
-; raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un seul id,
-; a cible multiple (target_type 'all_students') : $bFlipX vaut donc 0 et James
-; reste face aux tables, comme « Exercice ». Septieme action de CHOUCHOU mise en
-; scene, elle n'est jouable qu'une fois recuperee par « Choisir un chouchou ».
-Global $g_aSonnerieSkillIds[1] = [56]
-
-; Skills a mise en scene SOBRE (US #954, cf. PlainCastAnim.au3) : declares ici pour
-; la meme raison que ci-dessus, leur module etant inclus APRES SkillCast.au3. Onze
-; actions de CHOUCHOU qui partagent les memes steps -- James avance au node ATTACK,
-; se tourne vers sa cible, l'effet tombe, il repart, sans le moindre geste --, d'ou
-; un seul tableau et un seul module pour toutes : Alzheimer (54), Gourdin (55),
-; Gros cerveau (57), Electrochoc (58), Antiseche (60), Synergie (61), Chatouilles
-; (62), Réconfort (64), Transfert (66), Même pas drôle (67) et Chut ! (68).
-; Trois natures de cible cohabitent sans traitement particulier : cible unique
-; (target_type 'student') et cible 'table' font calculer $bFlipX et James se tourne
-; vers l'eleve, tandis qu'« Alzheimer » ('none') et « Réconfort » ('self') le
-; laissent a 0, face aux tables.
+; Skills a mise en scene SOBRE (US #954, cf. PlainCastAnim.au3) : onze actions de
+; CHOUCHOU qui partagent les memes steps -- James avance au node ATTACK, se tourne
+; vers sa cible, l'effet tombe, il repart, sans le moindre geste --, d'ou un seul
+; tableau et un seul module pour toutes : Alzheimer (54), Gourdin (55), Gros
+; cerveau (57), Electrochoc (58), Antiseche (60), Synergie (61), Chatouilles (62),
+; Réconfort (64), Transfert (66), Même pas drôle (67) et Chut ! (68). Trois natures
+; de cible cohabitent sans traitement particulier : cible unique (target_type
+; 'student') et cible 'table' font calculer $bFlipX et James se tourne vers
+; l'eleve, tandis qu'« Alzheimer » ('none') et « Réconfort » ('self') le laissent
+; a 0, face aux tables.
 Global $g_aPlainCastSkillIds[11] = [54, 55, 57, 58, 60, 61, 62, 64, 66, 67, 68]
-
-; Skill « Anecdote captivante » (US #968, cf. OldStoryAnim.au3) : declare ici pour
-; la meme raison que ci-dessus, son module etant inclus APRES SkillCast.au3. Un
-; seul id, a cible TABLE (target_type 'table') : $bFlipX est donc calcule sur
-; l'eleve clique et James se tourne vers la table a l'aller. Au retour du fondu au
-; noir il est au videoprojecteur, et son orientation y est fixe.
-Global $g_aOldStorySkillIds[1] = [31]
 
 ;--- Registre des modules d'animation de skill (US #978) ---------------------
 ;
@@ -1099,8 +942,14 @@ Global $g_aSkillAnimNoIds[0]
 Global Enum _
         $SKILLSCORE_ID = 0, _
         $SKILLSCORE_BUILDER, _
+        $SKILLSCORE_APPROACH, _
         $SKILLSCORE_COLS
 Global $g_aSkillScoreBuilders[0][$SKILLSCORE_COLS]
+; Approches de James avant la partition (SkillAnim_RegisterScore, issue #1134) :
+; le node ATTACK, le pied de la colonne visee (« Hurler le cours » :
+; t.goto({x:num, y:RHEI-2})), ou tout pres de l'eleve (t.goto(s.getClosePoint())).
+; Declarees ici : SkillAnimKit.au3, qui les lit, est inclus avant SkillScore.au3.
+Global Enum $SKS_APPROACH_ATTACK = 0, $SKS_APPROACH_COLUMN, $SKS_APPROACH_CLOSE
 
 ;--- Etat de reaction des eleves, mutualise (US #978) ------------------------
 ;
@@ -1116,16 +965,12 @@ Global $g_aSkillScoreBuilders[0][$SKILLSCORE_COLS]
 ; sont propres -- HOLD, TALK, WRITE, SHAKE...), ses constantes de reglage
 ; ($X_HOP_PX/_HOP_MS/_HOLD_MS, qui portent du sens editorial) et son Update, qui
 ; enchaine ses phases a lui. Seule convention imposee : la phase IDLE vaut 0.
+;
+; Les skills de James ne s'en servent plus depuis leurs partitions (issue
+; #1134, SkillScore.au3 tient ses propres mouvements d'eleves) : seules les
+; attaques d'eleves l'occupent encore.
 Global Enum _
-        $SKILLHOP_SLOT_SOOTHING = 0, _
-        $SKILLHOP_SLOT_HYPNOSIS, _
-        $SKILLHOP_SLOT_HELPING_HAND, _
-        $SKILLHOP_SLOT_THINK, _
-        $SKILLHOP_SLOT_QUESTION_ATTACK, _
-        $SKILLHOP_SLOT_PET_SELECT, _
-        $SKILLHOP_SLOT_TRICK_QUESTION, _
-        $SKILLHOP_SLOT_EXPLANATIONS, _
-        $SKILLHOP_SLOT_STUDENT_ATTACK, _
+        $SKILLHOP_SLOT_STUDENT_ATTACK = 0, _
         $SKILLHOP_SLOT_COUNT
 
 ; Colonnes : l'etat courant, puis le reglage du saut pose au demarrage (quelle
@@ -1948,22 +1793,13 @@ Global $g_iStudentActiveGlowBitmapW = 0
 Global $g_iStudentActiveGlowBitmapH = 0
 Global $g_iStudentSelectableGlowBitmapW = 0
 Global $g_iStudentSelectableGlowBitmapH = 0
-; Glow magenta de « Concentration » (US #796) : 4e contour, cuit A LA DEMANDE
-; pour les seuls eleves cibles (les trois autres le sont pour toute la classe au
-; rebuild du cache). Dimensions communes, lues sur le premier bitmap cuit.
-Global $g_aStudentConcentrationGlowBitmap[0]
-Global $g_iStudentConcentrationGlowBitmapW = 0
-Global $g_iStudentConcentrationGlowBitmapH = 0
-; Glow jaune du nouveau chouchou (US #904) : 5e contour, cuit A LA DEMANDE pour
-; le seul eleve designe, comme celui de « Concentration ».
-Global $g_aStudentPetGlowBitmap[0]
-Global $g_iStudentPetGlowBitmapW = 0
-Global $g_iStudentPetGlowBitmapH = 0
-; Glow du lanceur d'une attaque d'eleve (US #1006) : 6e contour, cuit A LA
-; DEMANDE comme les deux precedents. SEUL des six a changer de COULEUR d'une
-; mise en scene a l'autre : la couleur actuellement cuite est retenue ici, et
-; tout le tableau est jete des qu'une attaque en reclame une autre. C'est
-; suffisant -- une seule attaque est mise en scene a la fois.
+; Glow du lanceur d'une attaque d'eleve (US #1006) et des contours clignotants
+; des partitions de James (fx.blink, issue #1134) : 4e contour, cuit A LA DEMANDE
+; pour les seuls eleves concernes (les trois autres le sont pour toute la classe
+; au rebuild du cache). SEUL a changer de COULEUR d'une mise en scene a l'autre :
+; la couleur actuellement cuite est retenue ici, et tout le tableau est jete des
+; qu'une mise en scene en reclame une autre. C'est suffisant -- une seule est
+; jouee a la fois.
 Global $g_aStudentAttackGlowBitmap[0]
 Global $g_iStudentAttackGlowBitmapW = 0
 Global $g_iStudentAttackGlowBitmapH = 0
@@ -2578,7 +2414,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StudentStateFx.au3"
 #include "StudentSleepBubble.au3"
 #include "PetAureole.au3"
-#include "ExclusionCutscene.au3"
 #include "MoveTableAnim.au3"
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
@@ -2611,42 +2446,22 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; son seul appelant. Inclus avant elle, dont il porte un pas.
 #include "StudentPaperPlane.au3"
 #include "StudentAttackAnim.au3"
-; Partitions de skill de James fideles a l'original (issue #1133). Apres
+; Partitions de skill de James fideles a l'original (issues #1133, #1134). Apres
 ; StudentAttackAnim.au3, qui inclut le moteur de timeline (StudentAnimTimeline.au3)
 ; qu'elles partagent, et apres Gfx.au3, SoundSystem.au3 et TeacherCutscene.au3.
 #include "SkillScore.au3"
-#include "ConcentrationAnim.au3"
-#include "ShoutAttackAnim.au3"
-#include "OrderRecallAnim.au3"
-#include "QuestionAttackAnim.au3"
-#include "GeneralPunishmentAnim.au3"
-#include "HelpingHandAnim.au3"
+#include "SkillScoreBook.au3"
+; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
+#include "ExerciseWriting.au3"
+; Skills que l'original ne met pas en scene : leurs propres modules.
 #include "WakeUpAnim.au3"
-#include "BigCleanupAnim.au3"
-#include "ThinkAnim.au3"
-#include "VitalTransferAnim.au3"
 #include "AcademicBombAnim.au3"
 #include "CounterAttackAnim.au3"
-#include "DocumentaryAnim.au3"
-#include "ExerciseAnim.au3"
-#include "SoothingAnim.au3"
-#include "SpringCleaningAnim.au3"
-#include "HypnosisAnim.au3"
-#include "TrickQuestionAnim.au3"
-#include "PetSelectAnim.au3"
-#include "SacrificeAnim.au3"
-#include "ToTheBoardAnim.au3"
 #include "PersonalWorkAnim.au3"
-#include "SeriousAnim.au3"
-#include "ElbowNudgeAnim.au3"
 #include "IronWillAnim.au3"
 #include "MeditationAnim.au3"
-#include "ExplanationsAnim.au3"
 #include "ValiumAnim.au3"
-#include "HypoGunAnim.au3"
-#include "SonnerieAnim.au3"
 #include "PlainCastAnim.au3"
-#include "OldStoryAnim.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
@@ -6084,7 +5899,6 @@ Func Game_Update()
         ; s'estomper meme apres le depart du vehicule (issue #980).
         StreetSmoke_UpdateAll()
         StudentWalk_Update()
-        ExclusionCutscene_Update()
         MoveTableAnim_Update()
         ; Mises en scene de skill qui n'ont de sens qu'en classe (colonne
         ; $SKILLMOD_UPDATE du registre).

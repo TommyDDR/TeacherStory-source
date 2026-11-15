@@ -644,9 +644,9 @@ Func Test_StudentAttackRegistry()
     Local $sProjectile = FileRead(@ScriptDir & "\..\src\gfx\Projectile.au3")
     _ok(StringRegExp($sProjectile, "(?m)^Func Projectile_EstimateFlightMs\("), _
             "l'estimation du temps de vol est mutualisee dans le moteur")
-    Local $sRecall = _Test_SatkReadFile("OrderRecallAnim.au3")
+    Local $sRecall = _Test_SatkReadFile("SkillScore.au3")
     _ok(StringInStr($sRecall, "Projectile_EstimateFlightMs") > 0, _
-            "le rappel a l'ordre delegue son temps de vol au moteur")
+            "le projectile des partitions de James delegue son temps de vol au moteur")
 
     ; --- 11. Les 5 grosses mises en scene (US #1010) ---------------------------
     ; Memes quatre oublis muets que les deux lots precedents.

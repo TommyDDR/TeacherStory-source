@@ -26,9 +26,6 @@
 ; gauche vers le node d'apparition, sans cible eleve). Issue #686.
 Global Const $SKILL_CAST_FOREIGN_ASSISTANT_ID = 30
 
-; Skill « Changement de place » : James designe les deux places du doigt (US #902).
-Global Const $SKILL_CAST_SWAP_STUDENTS_ID = 7
-
 ; Duree d'affichage de la replique lancee pendant la pose d'invocation : couvre
 ; toute la sequence traits + fumee.
 Global Const $SKILL_CAST_SAY_MS = 2000
@@ -44,13 +41,10 @@ Global Const $SKILL_CAST_WAIT_TIMEOUT_MS = 15000
 ; Table d'animation par skill : [skill_id, anim James, duree de frame en ms].
 ; Ajouter une ligne par skill a mettre en scene ; les autres retombent sur
 ; $SKILL_CAST_DEFAULT_ANIM.
-; « Hurler le cours » (ids 5 / 18 / 19) n'y figure plus : il a sa propre mise en
-; scene depuis l'US #800 (ShoutAttackAnim.au3), qui construit ses steps et donc
-; ses animations elle-meme. Idem pour « Interroger » (ids 9 / 14 / 15) depuis
-; l'US #804 (QuestionAttackAnim.au3).
-Global $g_aSkillCastAnims[2][3] = [ _
-        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_BACK_FINGER_COOL, 90], _ ; Assistant étranger
-        [$SKILL_CAST_SWAP_STUDENTS_ID, $JAMES_ANIM_BACK_FINGER_COOL, 90] _      ; Changement de place
+; Les skills mis en scene par un module ou une partition de l'original
+; (SkillScoreBook.au3) n'y figurent pas : ils construisent leurs steps eux-memes.
+Global $g_aSkillCastAnims[1][3] = [ _
+        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_BACK_FINGER_COOL, 90] _ ; Assistant étranger
         ]
 
 ; Skills exclus de la mise en scene : ceux qui ouvrent une UI (le menu doit
@@ -159,14 +153,6 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     Local $sOwner = SkillAnim_FindOwner($iSkillId)
     If $sOwner <> "" Then
         Return Call($sOwner & "_BuildCutscene", $bFlipX)
-    EndIf
-
-    ; « Choisir un chouchou » (US #904) : le seul module qui ne reconnait pas
-    ; son skill a un id mais a sa cle logique ('select_favorite'), d'ou ce test
-    ; hors table. James avance et ne joue aucun geste : toute la mise en scene
-    ; est du cote de l'eleve designe.
-    If PetSelect_IsSkill($iSkillId) Then
-        Return PetSelect_BuildCutscene($bFlipX)
     EndIf
 
     ; Assistant étranger : James lance son incantation (popup asynchrone) une
