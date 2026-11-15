@@ -30,7 +30,7 @@ Global Enum $HOME_CORRECT_ZORDER_NORMAL, $HOME_CORRECT_ZORDER_CHAIR_BEHIND, $HOM
 Func Render_DrawHomeInteractiveGlows($hGraphics)
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_ORDI)
     Local $bReturningChair = False
     Local $iComputerChairWorldX = $HOME_RENDER_X + 117
     Local $iComputerChairWorldY = $HOME_RENDER_Y + 18
@@ -259,7 +259,7 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
 
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_ORDI)
     Local $bReturningChair = False
     Local $bDrawCoffeeTableInFrontOfTeacher = Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
     Local $iChairWorldX = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X

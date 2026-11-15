@@ -31,7 +31,7 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     Local $iStaffRoomGlowPulseMs = 80
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_ORDI)
     Local $bReturningChair = False
     Local $bCanGlowRest = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 0)
     Local $bCanGlowShare = Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1)
@@ -886,7 +886,7 @@ Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
 
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_COMPUTER)
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_ORDI)
     Local $bReturningChair = False
     Local $iChairWorldX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X
     Local $iChairWorldY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y

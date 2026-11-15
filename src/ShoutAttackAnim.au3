@@ -18,7 +18,7 @@
 ;      (ShoutAttack_ResolveColumnStand) ; c'est de la que partira la vague de
 ;      Fx_Column, qui remontera la colonne.
 ;
-;   1. Il joue $JAMES_ANIM_CHARGE_BACK en
+;   1. Il joue $JAMES_ANIM_BACK_CHARGE2 en
 ;      entier (3 frames, figee sur la derniere). PENDANT cette charge, tout part
 ;      ensemble : il decolle du sol de $SHOUT_ATTACK_RISE_PX px, un
 ;      Fx_ChargeGround s'ouvre sous ses pieds A SON EMPLACEMENT AU SOL (celui
@@ -27,7 +27,7 @@
 ;      tenue jusqu'a $SHOUT_ATTACK_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
 ;   2. Il redescend au sol, lance sa replique [T_BigAttack] en asynchrone et
-;      joue $JAMES_ANIM_SHOOT en encaissant le recul : une translation seche de
+;      joue $JAMES_ANIM_BACK_SHOOT en encaissant le recul : une translation seche de
 ;      ($SHOUT_ATTACK_SHOOT_OFFSET_X, $SHOUT_ATTACK_SHOOT_OFFSET_Y), tenue
 ;      $SHOUT_ATTACK_SHOOT_HOLD_MS de plus, puis resorbee en
 ;      $SHOUT_ATTACK_RETURN_MS.
@@ -61,7 +61,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $SHOUT_ATTACK_FRAME_MS = 90
 
-; Charge : $JAMES_ANIM_CHARGE_BACK en entier (3 frames), figee sur la derniere.
+; Charge : $JAMES_ANIM_BACK_CHARGE2 en entier (3 frames), figee sur la derniere.
 Global Const $SHOUT_ATTACK_CHARGE_FRAME_FIRST = 0
 Global Const $SHOUT_ATTACK_CHARGE_FRAME_LAST = 2
 
@@ -104,7 +104,7 @@ Global Const $SHOUT_ATTACK_BALL_FRAMES = _
 ; affichee pendant le tir.
 Global Const $SHOUT_ATTACK_SAY_MS = 2000
 
-; Recul du tir : translation seche appliquee au DEBUT de $JAMES_ANIM_SHOOT.
+; Recul du tir : translation seche appliquee au DEBUT de $JAMES_ANIM_BACK_SHOOT.
 ; L'axe X est compte dans le sens ou James regarde -- il part donc vers la
 ; gauche quand le sprite est retourne.
 Global Const $SHOUT_ATTACK_SHOOT_OFFSET_X = 4
@@ -200,14 +200,14 @@ Func ShoutAttack_BuildCutscene($bFlipX)
             [$TCS_MOVE_RESOLVED, "ShoutAttack_ResolveColumnStand", 0, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "ShoutAttack_OnCharge", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE_BACK, $SHOUT_ATTACK_CHARGE_FRAME_FIRST, $SHOUT_ATTACK_CHARGE_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE2, $SHOUT_ATTACK_CHARGE_FRAME_FIRST, $SHOUT_ATTACK_CHARGE_FRAME_LAST, _
                     $SHOUT_ATTACK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "ShoutAttack_OnLand", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $SHOUT_ATTACK_DESCEND_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_BigAttack"), $SHOUT_ATTACK_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_CALL, "ShoutAttack_OnShoot", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_SHOOT, 0, $SHOUT_ATTACK_FRAME_MS, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_BACK_SHOOT, 0, $SHOUT_ATTACK_FRAME_MS, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $SHOUT_ATTACK_SHOOT_HOLD_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "ShoutAttack_OnRecenter", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $SHOUT_ATTACK_RETURN_MS, 0, 0, 0, 0, 0, 0], _

@@ -39,6 +39,10 @@
 ; Variantes de SFX tirees au hasard (#1130). Meme raison : sans dependance au
 ; jeu, lu par les points de jeu qui jouent une chute ou une main levee.
 #include "SfxVariants.au3"
+; Clips de James tires du .fla de l'original (#1141) : constantes $JAMES_ANIM_*,
+; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
+; au jeu (tests/test_james_clips.au3).
+#include "JamesClips.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -193,6 +197,10 @@ Global Const $CLASSROOM_LAYOUT_COLS = 8
 ; Ancre de l'eleve assis, relative au coin haut-gauche de sa table.
 Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_X = 11
 Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_Y = -12
+; Cadre logique de James : c'est par lui que le jeu le place (pieds au centre
+; bas), et tous les decalages en pixels de sprite (tete, veste, pilule, bouche,
+; chapeau) y sont exprimes. Les cases de la feuille le debordent de
+; $JAMES_CELL_PAD_X / $JAMES_CELL_PAD_Y (JamesClipsData.au3, issue #1141).
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
 Global Const $JAMES_MOVE_SPEED = $SPEED_WALK
@@ -209,7 +217,7 @@ Global Const $JAMES_FEET_TO_ANCHOR_X = 7
 Global Const $JAMES_FEET_TO_ANCHOR_Y = 24
 ; Bande de la veste au vent (US #802) : 4 frames de 6x6 posees par-dessus la
 ; veste de James. REGLE GENERALE (US #848) : elle souffle des que James affiche
-; $JAMES_ANIM_CHARGE, quelle que soit la mise en scene qui a arme l'animation --
+; $JAMES_ANIM_BACK_CHARGE, quelle que soit la mise en scene qui a arme l'animation --
 ; aucun module d'attaque ne l'allume plus lui-meme. La geometrie vit ici et non
 ; dans un module d'attaque : le chargement de l'asset (et son pre-miroir) la lit
 ; bien avant leur include.
@@ -220,7 +228,7 @@ Global Const $JAMES_VESTE_VENT_FRAME_COUNT = 4
 Global Const $JAMES_VESTE_VENT_FRAME_MS = 100
 ; Position de la bande dans le repere du sprite de James -- en pixels FRAME,
 ; avant miroir, comme l'ancre du chapeau et celle de la bouche. Calee sur la
-; silhouette de FACE : $JAMES_ANIM_CHARGE_BACK ne joue donc pas la bande.
+; silhouette de FACE : $JAMES_ANIM_BACK_CHARGE2 ne joue donc pas la bande.
 Global Const $JAMES_VESTE_VENT_OFFSET_X = 9
 Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
 ; Horloge de la bande (0 = eteinte) et dernier etat d'allumage vu par le rendu :
@@ -229,56 +237,14 @@ Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
 Global $g_hJamesVesteVentTimer = 0
 Global $g_bJamesVesteVentOn = False
 ; L'exception a la regle generale ci-dessus, et la SEULE (US #891) : une mise en
-; scene qui tient sa pose sur une autre animation que $JAMES_ANIM_CHARGE arme ce
+; scene qui tient sa pose sur une autre animation que $JAMES_ANIM_BACK_CHARGE arme ce
 ; drapeau, et le desarme a son Reset. « Hypnotisme » (HypnosisAnim.au3) le fait
 ; pour sa pose de tir figee. Ce n'est volontairement PAS un elargissement de la
-; regle a $JAMES_ANIM_SHOOT : les cinq autres mises en scene qui jouent cette
+; regle a $JAMES_ANIM_BACK_SHOOT : les cinq autres mises en scene qui jouent cette
 ; animation ne doivent pas gagner la veste au vent au passage.
 Global $g_bJamesVesteVentForced = False
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
 Global Const $STUDENT_MOVE_SPEED = $SPEED_WALK
-Global Const $JAMES_ANIM_SPARK = 0
-Global Const $JAMES_ANIM_BAD = 1
-Global Const $JAMES_ANIM_SIT_BED = 2
-Global Const $JAMES_ANIM_DRINK_GLASS = 3
-Global Const $JAMES_ANIM_CROSS_ARMS = 4
-Global Const $JAMES_ANIM_TIE = 5
-Global Const $JAMES_ANIM_WRITE = 6
-Global Const $JAMES_ANIM_TAPE_PIED_FACE = 7
-Global Const $JAMES_ANIM_FINGER_FACE = 8
-Global Const $JAMES_ANIM_FURAX = 9
-Global Const $JAMES_ANIM_FURAX_RUN_BACK = 10
-Global Const $JAMES_ANIM_FURAX_RUN_FACE = 11
-Global Const $JAMES_ANIM_THROW = 12
-Global Const $JAMES_ANIM_COMPUTER = 13
-Global Const $JAMES_ANIM_POCKET = 14
-Global Const $JAMES_ANIM_RAMASSE = 15
-Global Const $JAMES_ANIM_BACKBOARD = 16
-Global Const $JAMES_ANIM_TALK = 17
-Global Const $JAMES_ANIM_TAPE_PIED_BACK = 18
-Global Const $JAMES_ANIM_PHONE = 19
-Global Const $JAMES_ANIM_HANGUP = 20
-Global Const $JAMES_ANIM_TWINOID = 21
-Global Const $JAMES_ANIM_WALK_BACK = 22
-Global Const $JAMES_ANIM_DRINK_BOTTLE = 23
-Global Const $JAMES_ANIM_CHARGE_BACK = 24
-Global Const $JAMES_ANIM_FINGER = 25
-Global Const $JAMES_ANIM_FUSIL = 26
-Global Const $JAMES_ANIM_DRINK_JERRICAN = 27
-Global Const $JAMES_ANIM_WAKEUP = 28
-Global Const $JAMES_ANIM_STAND_FACE = 29
-Global Const $JAMES_ANIM_STAND_BACK = 30
-Global Const $JAMES_ANIM_PIJAMA_WALK_FACE = 31
-Global Const $JAMES_ANIM_PIJAMA_WALK_BACK = 32
-Global Const $JAMES_ANIM_RELAX = 33
-Global Const $JAMES_ANIM_SHOOT = 34
-Global Const $JAMES_ANIM_WALK_FACE = 35
-Global Const $JAMES_ANIM_CHARGE = 36
-Global Const $JAMES_ANIM_SUPERJAMES = 37
-Global Const $JAMES_ANIM_CORRECT = 38
-; Achat d'un cafe a la machine (salle des profs, issue #593) : joue avant
-; JAMES_ANIM_DRINK_GLASS (James de dos face au distributeur, prend le gobelet).
-Global Const $JAMES_ANIM_BUY_COFFE = 39
 ; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 assets
 ; james-bouche-1..4 sont enchaines (frame_ms ci-dessous) pour simuler la parole,
 ; ancres au niveau de la bouche par Teacher_GetMouthPlacement / Render_DrawTeacherMouth.
@@ -455,13 +421,6 @@ Global Const $STUDENT_HEAD_WIDTH = 12
 ; passe alors a $STUDENT_MOUTH_TRISTE (meme seuil).
 Global Const $STUDENT_BOREDOM_CROSSED_ARMS_MIN = 1
 Global Const $STUDENT_BOREDOM_HOLD_HEAD_MIN = 4
-; Anim 3 (DRINK_GLASS) etendue de 4 a 7 frames (issue #593 : la 6e frame = gorgee).
-; Anim 39 (BUY_COFFE) = 4 frames.
-; Anim 17 (TALK) etendue de 4 a 5 frames (US #883).
-Global $g_aJamesFrameCounts = [ 4, 2, 1, 7, 2, 5, 6, 2, 1, 2, _
-                                3, 3, 3, 4, 6, 3, 8, 5, 5, 6, _
-                                6, 3, 2, 3, 3, 3, 1, 5, 1, 1, _
-                                1, 3, 3, 1, 2, 2, 5, 6, 10, 4]
 ; Noyau de glow generique (Render_GetGlowKernel) : glow de survol des objets et
 ; PNJ du monde, glow actif des eleves, contour magenta de « Concentration ».
 ; 3 anneaux, dont un lisere blanc en anneau 1.
@@ -470,7 +429,6 @@ Global Const $GLOW_RING_COUNT = 3
 ; collection) : 2 anneaux de la couleur du glow, SANS lisere blanc (issue #836).
 Global Const $JAMES_GLOW_RING_COUNT = 2
 Global Const $JAMES_GLOW_PADDING = 5
-Global Const $JAMES_GLOW_MAX_FRAMES = 10
 Global Const $JAMES_GLOW_COLOR_RGB = 0xFFEF7C
 Global Const $STUDENT_SELECTABLE_GLOW_RING_COUNT = 5
 Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
@@ -506,13 +464,12 @@ Global Const $TEACHER_HIT_GLOW_RING_COUNT = 1
 ; effets de particules qui parlent de « tete ».
 Global Const $JAMES_HEAD_ANCHOR_OFFSET_X = 13
 Global Const $JAMES_HEAD_ANCHOR_OFFSET_Y = 12
-Global Const $JAMES_PILL_FRAME_HOLD_MS = 1000
-Global Const $JAMES_PILL_ANIM_FRAME_MS = 120
-Global Const $JAMES_PILL_START_OFFSET_X = 16
-Global Const $JAMES_PILL_START_OFFSET_Y = 20
+; Twinoide (#1141) : la pilule fait partie du clip de l'original (interpolation
+; de mouvement) ; elle quitte la main au debut de cette etape de la sequence.
+Global Const $JAMES_PILL_THROW_STEP = 3
+; Point (px du cadre logique) ou la pilule atteint la bouche : depart de l'eclat.
 Global Const $JAMES_PILL_END_OFFSET_X = 11
 Global Const $JAMES_PILL_END_OFFSET_Y = 18
-Global Const $JAMES_PILL_ARC_HEIGHT = 20
 Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
 Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
 ; Transition en pyjama a la maison (issue #539) : apres une action, James joue
@@ -595,12 +552,6 @@ Global Const $STUDENT_TAP_TEXT_LIFE_MS = 1250
 ; genre de l'eleve.
 Global Const $TEACHER_CORRECT_NAME_FONT_SIZE = 2
 Global Const $TEACHER_CORRECT_NAME_STAGGER_MS = 1000  ; 1 prenom par seconde
-; Cadence de l'animation JAMES_ANIM_CORRECT (intro/boucle/outro) pendant la
-; correction des copies. L'intro joue les frames 0..INTRO_LAST, la boucle joue
-; les frames LOOP_FIRST..dernier frame.
-Global Const $TEACHER_CORRECT_ANIM_FRAME_MS = 120
-Global Const $TEACHER_CORRECT_ANIM_INTRO_LAST = 3   ; 4 premieres frames (0..3)
-Global Const $TEACHER_CORRECT_ANIM_LOOP_FIRST = 4
 ; Les deux teintes de nom sont aussi celles des bulles de replique d'eleve
 ; ($TCS_SAY_BG_BOY_COLOR / _GIRL_COLOR, en tete de fichier, US #893) : le bleu et
 ; le rose du jeu se lisent au meme endroit des deux cotes.
@@ -1496,7 +1447,6 @@ Global Enum _
     $ASSET_HUD_ITEM_EPONGE, _
     $ASSET_HUD_ITEM_TWINOIDE, _
     $ASSET_HUD_ITEM_ACHAT, _
-    $ASSET_ANIM_PILL, _
     $ASSET_ANIM_SPONGE, _
     $ASSET_ANIM_CLASS_OBJECT, _
     $ASSET_ANIM_PAPER_PLANE, _
@@ -2391,8 +2341,10 @@ Global $g_hHudSkillAddGlowStrongBitmap = 0
 Global $g_hHudOrangeButtonGlowBitmap = 0
 Global $g_aHudGlowKernelSoft[0][6]
 Global $g_aHudGlowKernelStrong[0][6]
-Global $g_aJamesGlowBitmap[UBound($g_aJamesFrameCounts)][$JAMES_GLOW_MAX_FRAMES]
-Global $g_aJamesGlowFlipBitmap[UBound($g_aJamesFrameCounts)][$JAMES_GLOW_MAX_FRAMES]
+; Contours caches de James : une case de la feuille par (clip, colonne), cuits a
+; la demande (Render_GetTeacherGlowBitmap).
+Global $g_aJamesGlowBitmap[$JAMES_CLIP_COUNT][$JAMES_SHEET_COLUMNS]
+Global $g_aJamesGlowFlipBitmap[$JAMES_CLIP_COUNT][$JAMES_SHEET_COLUMNS]
 Global $g_aGlowKernel[0][6]
 Global $g_iGlowKernelColorRGB = -1
 Global $g_aJamesGlowKernel[0][6]
@@ -3589,7 +3541,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_OVER] = Render_LoadImage("assets/images/hud/hudOver.png")
     $g_aAssets[$ASSET_PROF_BODY] = Render_LoadImage("assets/images/james/james.png")
     If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then
-        $g_hJamesFlip = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PROF_BODY], $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
+        $g_hJamesFlip = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PROF_BODY], $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
     EndIf
     $g_aAssets[$ASSET_PROF_HAT] = 0
     ; Chapeaux debloques par grade (issue #444) : charges depuis la table valeurs.
@@ -3645,7 +3597,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_ITEM_EPONGE] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_HUD_ITEM_TWINOIDE] = Render_LoadImage("assets/images/usables/Twinoide.png")
     $g_aAssets[$ASSET_HUD_ITEM_ACHAT] = Render_LoadImage("assets/images/usables/achat.png")
-    $g_aAssets[$ASSET_ANIM_PILL] = Render_LoadImage("assets/images/anim_objects/pill.png")
     $g_aAssets[$ASSET_ANIM_SPONGE] = Render_LoadImage("assets/images/anim_objects/sponge.png")
     $g_aAssets[$ASSET_ANIM_CLASS_OBJECT] = Render_LoadImage("assets/images/anim_objects/objet.png")
     ; Avion en papier (US #1009) : une seule image, qui contient l'avion ET SON OMBRE.
@@ -4750,8 +4701,8 @@ Func Render_IsPointOverTeacherOpaque($iPointX, $iPointY)
 
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
-    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
+    Local $iDstX = 0, $iDstY = 0
+    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
 
     ; James se retourne via un bitmap pre-miroir ($g_hJamesFlip) : on teste
     ; l'image reellement dessinee, sans miroir de colonne ($bFlip = False).
@@ -4760,10 +4711,12 @@ Func Render_IsPointOverTeacherOpaque($iPointX, $iPointY)
         $hTeacherImage = $g_hJamesFlip
     EndIf
 
-    Return HitTest_PointOnBitmapOpaque($hTeacherImage, $iDstX, $iDstY, _
-            Render_ScaledSize($JAMES_FRAME_WIDTH), Render_ScaledSize($JAMES_FRAME_HEIGHT), _
-            $iFrame * $JAMES_FRAME_WIDTH, $g_tScene[$SCENE_PROF_ANIM] * $JAMES_FRAME_HEIGHT, _
-            $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $WORLD_RENDER_SCALE, $iPointX, $iPointY)
+    ; Case entiere de la feuille (#1141), qui deborde le cadre logique.
+    Return HitTest_PointOnBitmapOpaque($hTeacherImage, _
+            $iDstX - Render_ScaledOffset($JAMES_CELL_PAD_X), $iDstY - Render_ScaledOffset($JAMES_CELL_PAD_Y), _
+            Render_ScaledSize($JAMES_CELL_WIDTH), Render_ScaledSize($JAMES_CELL_HEIGHT), _
+            $iFrame * $JAMES_CELL_WIDTH, $g_tScene[$SCENE_PROF_ANIM] * $JAMES_CELL_HEIGHT, _
+            $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $WORLD_RENDER_SCALE, $iPointX, $iPointY)
 EndFunc
 
 ; API publique projet du module (issue #721). Noms "World" = coordonnees

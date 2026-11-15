@@ -21,11 +21,11 @@
 ;
 ;   1. Il marche jusqu'au node ATTACK et se tourne vers la rangee visee.
 ;
-;   2. Il charge : $JAMES_ANIM_CHARGE en entier (5 frames, figee sur la
+;   2. Il charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames, figee sur la
 ;      derniere), et AU MEME INSTANT un Fx_AirWave devant lui plus
 ;      45__SFX_windShort.wav. La bande de veste au vent souffle pendant toute la
 ;      pose sans que ce module ne l'arme : le rendu la joue sur toute
-;      $JAMES_ANIM_CHARGE (US #848). La charge est SYNCHRONE : rien ne part avant
+;      $JAMES_ANIM_BACK_CHARGE (US #848). La charge est SYNCHRONE : rien ne part avant
 ;      sa derniere frame, et l'averse ne suit qu'apres un battement de
 ;      $SPRING_CLEANING_POST_CHARGE_MS.
 ;
@@ -55,7 +55,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $SPRING_CLEANING_FRAME_MS = 90
 
-; La charge : $JAMES_ANIM_CHARGE en entier (5 frames), figee sur la derniere. Le
+; La charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames), figee sur la derniere. Le
 ; step $TCS_ANIM_RANGE la joue de maniere BLOQUANTE, les 4 intervalles consomment
 ; donc 360 ms avant la suite.
 Global Const $SPRING_CLEANING_CHARGE_FRAME_FIRST = 0
@@ -112,7 +112,7 @@ Func SpringCleaning_BuildCutscene($bFlipX)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "SpringCleaning_OnWind", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE, $SPRING_CLEANING_CHARGE_FRAME_FIRST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE, $SPRING_CLEANING_CHARGE_FRAME_FIRST, _
                     $SPRING_CLEANING_CHARGE_FRAME_LAST, $SPRING_CLEANING_FRAME_MS, _
                     $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $SPRING_CLEANING_POST_CHARGE_MS, 0, 0, 0, 0, 0, 0], _

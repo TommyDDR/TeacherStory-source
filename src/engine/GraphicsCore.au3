@@ -1,3 +1,10 @@
+; Feuille dont chaque case est retournee horizontalement SUR PLACE (la case
+; (rangee, colonne) reste a la meme position).
+; Une seule inversion GDI+ de la feuille entiere, puis une bande pleine hauteur
+; par colonne pour remettre les colonnes dans l'ordre (#1141). Dessiner case par
+; case avec une transformation miroir coutait un DrawImage par case, dont le cout
+; croit avec la taille de la source en GDI+ x86 : plus de 10 s au demarrage pour
+; la feuille de James reconstruite depuis l'original (55 x 33 cases).
 Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight)
     If $hSourceImage = 0 Then
         Return 0
@@ -5,34 +12,38 @@ Func Render_CreateMirroredSpriteSheet($hSourceImage, $iFrameWidth, $iFrameHeight
 
     Local $iSheetWidth = _GDIPlus_ImageGetWidth($hSourceImage)
     Local $iSheetHeight = _GDIPlus_ImageGetHeight($hSourceImage)
-    If $iSheetWidth < 1 Or $iSheetHeight < 1 Then
+    If $iSheetWidth < 1 Or $iSheetHeight < 1 Or $iFrameWidth < 1 Or $iFrameHeight < 1 Then
         Return 0
     EndIf
+
+    ; Feuille entiere en miroir : la colonne c s'y trouve a la place de la
+    ; colonne (dernieres - c), son contenu deja retourne.
+    Local $hFlipped = _GDIPlus_BitmapCloneArea($hSourceImage, 0, 0, $iSheetWidth, $iSheetHeight, $GDIP_PXF32PARGB)
+    If $hFlipped = 0 Then
+        Return 0
+    EndIf
+    _GDIPlus_ImageRotateFlip($hFlipped, 4) ; RotateNoneFlipX
 
     Local $hGraphics = 0
     Local $hBitmap = Render_CreateOffscreenBitmap($iSheetWidth, $iSheetHeight, $hGraphics)
     If $hBitmap = 0 Then
+        _GDIPlus_BitmapDispose($hFlipped)
         Return 0
     EndIf
     Render_ConfigurePixelArtGraphics($hGraphics)
+    _GDIPlus_GraphicsSetCompositingMode($hGraphics, 1) ; copie brute
 
-    Local $iRows = Int($iSheetHeight / $iFrameHeight)
+    ; Seules les cases entieres sont reprises, comme avant : une marge qui ne
+    ; forme pas une case complete reste transparente.
     Local $iCols = Int($iSheetWidth / $iFrameWidth)
-
-    For $iRow = 0 To $iRows - 1
-        For $iCol = 0 To $iCols - 1
-            Local $iSrcX = $iCol * $iFrameWidth
-            Local $iSrcY = $iRow * $iFrameHeight
-            Local $iDstX = $iSrcX
-
-            _GDIPlus_GraphicsTranslateTransform($hGraphics, $iDstX + $iFrameWidth, 0)
-            _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSourceImage, $iSrcX, $iSrcY, $iFrameWidth, $iFrameHeight, 0, $iSrcY, $iFrameWidth, $iFrameHeight)
-            _GDIPlus_GraphicsResetTransform($hGraphics)
-        Next
+    Local $iUsedHeight = Int($iSheetHeight / $iFrameHeight) * $iFrameHeight
+    For $iCol = 0 To $iCols - 1
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hFlipped, $iSheetWidth - ($iCol + 1) * $iFrameWidth, 0, _
+                $iFrameWidth, $iUsedHeight, $iCol * $iFrameWidth, 0, $iFrameWidth, $iUsedHeight)
     Next
 
     _GDIPlus_GraphicsDispose($hGraphics)
+    _GDIPlus_BitmapDispose($hFlipped)
     Return $hBitmap
 EndFunc
 

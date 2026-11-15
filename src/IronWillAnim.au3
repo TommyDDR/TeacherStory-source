@@ -8,7 +8,7 @@
 ;
 ; James avance jusqu'au node ATTACK, il est soigne SUR PLACE, puis il repart au
 ; tableau. Aucun geste d'attaque n'est joue a l'arrivee (la mise en scene
-; generique, elle, jouerait $JAMES_ANIM_TALK, un geste de parole qui n'a aucun
+; generique, elle, jouerait $JAMES_ANIM_BACK_TALK, un geste de parole qui n'a aucun
 ; sens pour un skill qui ne s'adresse a personne), et aucun Fx n'est pose : le
 ; soin ne se lit QUE dans ce que l'application de l'effet produit deja
 ; d'elle-meme, cote Scene_AdjustProfHp -- le « +1 » flottant au-dessus de sa

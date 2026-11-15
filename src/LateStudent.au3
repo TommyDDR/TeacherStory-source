@@ -283,7 +283,7 @@ Func LateStudent_StartEntranceCutscene()
         [$TCS_CALL, "LateStudent_BeginWalkToNode", 0, 0, 0, 0], _
         [$TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 6000, 0, 0, 0], _
         [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0], _
-        [$TCS_ANIM_FRAME, $JAMES_ANIM_TAPE_PIED_BACK, 0, 0, 0, 0], _
+        [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_CROISE, 0, 0, 0, 0], _
         [$TCS_CALL, "LateStudent_NoteShowCall", 0, 0, 0, 0], _
         [$TCS_WAIT_CALL, "LateStudent_IsNoteDismissed", 0, 0, 0, 0], _
         [$TCS_CALL, "LateStudent_BeginWalkToSeat", 0, 0, 0, 0], _

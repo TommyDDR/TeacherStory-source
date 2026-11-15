@@ -13,11 +13,11 @@
 ;
 ;   1. Il marche jusqu'au node ATTACK et se tourne vers la colonne visee.
 ;
-;   2. Il charge : $JAMES_ANIM_CHARGE en entier (5 frames, figee sur la
+;   2. Il charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames, figee sur la
 ;      derniere), et AU MEME INSTANT un Fx_AirWave devant lui plus
 ;      45__SFX_windShort.wav. La bande de veste au vent souffle pendant toute la
 ;      pose sans que ce module ne l'arme : le rendu la joue sur toute
-;      $JAMES_ANIM_CHARGE (US #848). La pose est tenue jusqu'a
+;      $JAMES_ANIM_BACK_CHARGE (US #848). La pose est tenue jusqu'a
 ;      $BIG_CLEANUP_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
 ;   3. L'averse tombe eleve par eleve, du 1er rang au dernier,
@@ -45,7 +45,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $BIG_CLEANUP_FRAME_MS = 90
 
-; La charge : $JAMES_ANIM_CHARGE en entier (5 frames), figee sur la derniere.
+; La charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames), figee sur la derniere.
 Global Const $BIG_CLEANUP_CHARGE_FRAME_FIRST = 0
 Global Const $BIG_CLEANUP_CHARGE_FRAME_LAST = 4
 ; Temps total de la charge, compte depuis son DEBUT : les frames d'animation sont
@@ -101,7 +101,7 @@ Func BigCleanup_BuildCutscene($bFlipX)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "BigCleanup_OnWind", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE, $BIG_CLEANUP_CHARGE_FRAME_FIRST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE, $BIG_CLEANUP_CHARGE_FRAME_FIRST, _
                     $BIG_CLEANUP_CHARGE_FRAME_LAST, $BIG_CLEANUP_FRAME_MS, _
                     $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeWaitMs, 0, 0, 0, 0, 0, 0], _

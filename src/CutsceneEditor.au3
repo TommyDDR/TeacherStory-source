@@ -46,27 +46,27 @@ Global $g_aCutsceneEditorPreloadSteps[0][$TCS_COLS]
 
 Local $aSteps[24][$TCS_COLS] = [ _
     [$TCS_SAY, "Mais vous allez vous CALMER !!!", 1000, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 100, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 100, 0, 0], _
     [$TCS_MOVE_TO, 151, 428, 0, 2, 1], _
-    [$TCS_ANIM, $JAMES_ANIM_CHARGE, 0, 150, 1, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_CHARGE, 0, 150, 1, 0], _
     [$TCS_SAY, "...BORDEL !!", 1500, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX, 0, 1000, 1, 1], _
+    [$TCS_ANIM, $JAMES_ANIM_FRONT_FURAX, 0, 1000, 1, 1], _
     [$TCS_SAY, "RAAAAAAAAaaaah !!", 2000, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_BAD, 0, 100, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_FRONT_BAD, 0, 100, 0, 0], _
     [$TCS_CHARACTER_SHAKE, 1, 0, 2000, 0, 0], _
     [$TCS_SCREEN_SHAKE, 0, 2, 2000, 1, 0], _
     [$TCS_SPLASH_SCREEN, "Craquage nerveux !", 6000, 0xFFFF1A00, 0xFF6E0B02, $TCS_SPLASH_EDGE_NONE, $TCS_SPLASH_MODE_CENTER], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 0, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0, 0, 0], _
     [$TCS_MOVE_TO, 96, 408, 0, 2, 1], _
     [$TCS_MOVE_TO, 93, 386, 0, 2, 1], _
-    [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 1], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 1], _
     [$TCS_FADE, 0, 500, 0, 0, 0], _
     [$TCS_TELEPORT, 74, 357, 0, 0, 0], _
     [$TCS_FADE, 1, 0, 0, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_FACE, 0, 0, 0, 1], _
+    [$TCS_ANIM, $JAMES_ANIM_FRONT_FURAX_RUN, 0, 0, 0, 1], _
     [$TCS_MOVE_REL, -44, 22, 0, 2, 1], _
     [$TCS_TELEPORT, 168, 529, 0, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 0, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0, 0, 0], _
     [$TCS_MOVE_REL, 240, -120, 0, 2, 1], _
     [$TCS_END, 0, 0, 0, 0, 0] _
 ]
@@ -321,48 +321,14 @@ EndFunc
 
 ;--- Animations selectionnables --------------------------------------------
 
-; Liste ordonnee des anims (anim_id, nom lisible) pour le picker.
+; Liste ordonnee des anims (anim_id, nom de constante) pour le picker : tous les
+; clips de la feuille de James, dans son ordre (#1141).
 Func CutsceneEditor_GetAnimChoices(ByRef $aOut)
-    Local $aChoices[38][2] = [ _
-            [$JAMES_ANIM_SPARK,            "SPARK"], _
-            [$JAMES_ANIM_BAD,              "BAD"], _
-            [$JAMES_ANIM_SIT_BED,          "SIT_BED"], _
-            [$JAMES_ANIM_DRINK_GLASS,      "DRINK_GLASS"], _
-            [$JAMES_ANIM_CROSS_ARMS,       "CROSS_ARMS"], _
-            [$JAMES_ANIM_TIE,              "TIE"], _
-            [$JAMES_ANIM_WRITE,            "WRITE"], _
-            [$JAMES_ANIM_TAPE_PIED_FACE,   "TAPE_PIED_FACE"], _
-            [$JAMES_ANIM_FINGER_FACE,      "FINGER_FACE"], _
-            [$JAMES_ANIM_FURAX,            "FURAX"], _
-            [$JAMES_ANIM_FURAX_RUN_BACK,   "FURAX_RUN_BACK"], _
-            [$JAMES_ANIM_FURAX_RUN_FACE,   "FURAX_RUN_FACE"], _
-            [$JAMES_ANIM_THROW,            "THROW"], _
-            [$JAMES_ANIM_COMPUTER,         "COMPUTER"], _
-            [$JAMES_ANIM_POCKET,           "POCKET"], _
-            [$JAMES_ANIM_RAMASSE,          "RAMASSE"], _
-            [$JAMES_ANIM_BACKBOARD,        "BACKBOARD"], _
-            [$JAMES_ANIM_TALK,             "TALK"], _
-            [$JAMES_ANIM_TAPE_PIED_BACK,   "TAPE_PIED_BACK"], _
-            [$JAMES_ANIM_PHONE,            "PHONE"], _
-            [$JAMES_ANIM_HANGUP,           "HANGUP"], _
-            [$JAMES_ANIM_TWINOID,          "TWINOID"], _
-            [$JAMES_ANIM_WALK_BACK,        "WALK_BACK"], _
-            [$JAMES_ANIM_DRINK_BOTTLE,     "DRINK_BOTTLE"], _
-            [$JAMES_ANIM_CHARGE_BACK,      "CHARGE_BACK"], _
-            [$JAMES_ANIM_FINGER,           "FINGER"], _
-            [$JAMES_ANIM_FUSIL,            "FUSIL"], _
-            [$JAMES_ANIM_DRINK_JERRICAN,   "DRINK_JERRICAN"], _
-            [$JAMES_ANIM_WAKEUP,           "WAKEUP"], _
-            [$JAMES_ANIM_STAND_FACE,       "STAND_FACE"], _
-            [$JAMES_ANIM_STAND_BACK,       "STAND_BACK"], _
-            [$JAMES_ANIM_PIJAMA_WALK_FACE, "PIJAMA_WALK_FACE"], _
-            [$JAMES_ANIM_PIJAMA_WALK_BACK, "PIJAMA_WALK_BACK"], _
-            [$JAMES_ANIM_RELAX,            "RELAX"], _
-            [$JAMES_ANIM_SHOOT,            "SHOOT"], _
-            [$JAMES_ANIM_WALK_FACE,        "WALK_FACE"], _
-            [$JAMES_ANIM_CHARGE,           "CHARGE"], _
-            [$JAMES_ANIM_BUY_COFFE,        "BUY_COFFE"] _
-    ]
+    Local $aChoices[$JAMES_CLIP_COUNT][2]
+    For $i = 0 To $JAMES_CLIP_COUNT - 1
+        $aChoices[$i][0] = $i
+        $aChoices[$i][1] = JamesClip_GetConstName($i)
+    Next
     $aOut = $aChoices
 EndFunc
 

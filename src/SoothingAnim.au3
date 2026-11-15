@@ -22,7 +22,7 @@
 ;        - une rafale de dix [T_Speach] au-dessus de sa tete (tap-text, meme
 ;          habillage que « Enseigner » : les departs sont etales de
 ;          $TCS_TAP_TEXT_STAGGER_MS, la rafale couvre donc toute la sequence) ;
-;        - $JAMES_ANIM_TALK en boucle, laissee tourner ($TCS_ANIM asynchrone) :
+;        - $JAMES_ANIM_BACK_TALK en boucle, laissee tourner ($TCS_ANIM asynchrone) :
 ;          c'est le retour au tableau (step MOVE_NODE) qui la solde, en reprenant
 ;          l'animation de marche ;
 ;        - un Fx_PsyAttackTeacher sur sa tete, et son son avec lui.
@@ -50,7 +50,7 @@
 ; SkillCast.au3, inclus avant ce module, y fait reference pour aiguiller vers
 ; Soothing_BuildCutscene.
 
-; Duree d'une frame de $JAMES_ANIM_TALK, alignee sur $g_aSkillCastAnims.
+; Duree d'une frame de $JAMES_ANIM_BACK_TALK, alignee sur $g_aSkillCastAnims.
 Global Const $SOOTHING_FRAME_MS = 90
 
 ; Rafale de repliques flottantes au-dessus de James, semee au node ATTACK. Meme
@@ -128,7 +128,7 @@ Func Soothing_BuildCutscene($bFlipX)
             [$TCS_TAP_TEXT, L10n_Get("T_Speach"), $SOOTHING_TAP_TEXT_RGB, $SCHOOL_PATH_NODE_ATTACK, _
                     $SOOTHING_TAP_TEXT_OFFSET_X, $SOOTHING_TAP_TEXT_OFFSET_Y, _
                     $SOOTHING_TAP_TEXT_COUNT, $SOOTHING_TAP_TEXT_SCATTER], _
-            [$TCS_ANIM, $JAMES_ANIM_TALK, 0, $SOOTHING_FRAME_MS, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_TALK, 0, $SOOTHING_FRAME_MS, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "Soothing_OnPsy", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $SOOTHING_PSY_TO_REACT_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Soothing_OnReact", 0, 0, 0, 0, 0, 0], _

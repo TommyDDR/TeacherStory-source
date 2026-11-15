@@ -8,7 +8,7 @@
 ;
 ; C'est la plus courte de l'epic : James avance jusqu'au node ATTACK, se tourne
 ; vers la rangee visee, et c'est tout -- aucun geste d'attaque n'est joue a
-; l'arrivee (la mise en scene generique, elle, jouerait $JAMES_ANIM_TALK). Le
+; l'arrivee (la mise en scene generique, elle, jouerait $JAMES_ANIM_BACK_TALK). Le
 ; skill n'inflige rien : la rangee devient « attentive » des l'application de
 ; l'effet, sans Fx a attendre.
 ;

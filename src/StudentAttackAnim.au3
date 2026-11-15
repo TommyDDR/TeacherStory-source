@@ -262,10 +262,10 @@ Global Enum $SATKRCT_ANIM = 0, $SATKRCT_LOOP_FIRST, $SATKRCT_LOOP_LAST, $SATKRCT
 
 Global Enum $SATK_REACT_SPARK = 0, $SATK_REACT_COUNT
 
-; $JAMES_ANIM_SPARK compte QUATRE frames ($g_aJamesFrameCounts) et n'avait aucun
+; $JAMES_ANIM_FRONT_SPARK compte QUATRE colonnes (clip « spark » de l'original) et n'avait aucun
 ; appelant en jeu avant cette US : 0-1 crepitent, 2-3 retombent.
 Global $g_aStudentAttackReactPresets[$SATK_REACT_COUNT][$SATKRCT_COLS] = [ _
-        [$JAMES_ANIM_SPARK, 0, 1, 8, 2, 3] _
+        [$JAMES_ANIM_FRONT_SPARK, 0, 1, 8, 2, 3] _
         ]
 
 ; Cadence de frame des reactions de James, en ms. Valeur canonique de l'epic.

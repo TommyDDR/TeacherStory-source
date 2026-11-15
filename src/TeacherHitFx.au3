@@ -77,7 +77,7 @@ Func TeacherHitFx_GetGlowBitmap($iAnim, $iFrame, $bFlipX = False)
     EndIf
 
     Local $hFrame = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], _
-            $iFrame * $JAMES_FRAME_WIDTH, $iAnim * $JAMES_FRAME_HEIGHT, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
+            $iFrame * $JAMES_CELL_WIDTH, $iAnim * $JAMES_CELL_HEIGHT, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
     If $hFrame = 0 Then Return 0
 
     Local $hGlow = Render_CreateJamesGlowBitmap($hFrame, $COLOR_TEACHER_HIT_GLOW_RGB, _

@@ -11,13 +11,13 @@
 ;
 ;   1. Il marche jusqu'au node ATTACK et se tourne vers l'eleve vise.
 ;
-;   2. $JAMES_ANIM_POCKET, frames 0,1,2,3,4,3,4,3,2 : il fouille, trouve, hesite,
+;   2. $JAMES_ANIM_FRONT_POCHE, frames 0,1,2,3,4,3,4,3,2 : il fouille, trouve, hesite,
 ;      sort l'objet. Voir $HYPO_GUN_POCKET_FRAME_MS pour pourquoi chaque frame est
 ;      posee une par une plutot que par des plages.
 ;
-;   3. $JAMES_ANIM_STAND_FACE, un temps mort de $HYPO_GUN_POCKET_TO_FUSIL_MS, puis
-;      $JAMES_ANIM_FUSIL. Ces deux animations n'ont qu'UNE frame
-;      ($g_aJamesFrameCounts, main.au3) : ce sont des poses, jouees par
+;   3. $JAMES_ANIM_FRONT_STAND, un temps mort de $HYPO_GUN_POCKET_TO_FUSIL_MS, puis
+;      $JAMES_ANIM_BACK_FUSIL. Ces deux clips n'ont qu'UNE image
+;      (JamesClipsData.au3) : ce sont des poses, jouees par
 ;      $TCS_ANIM_FRAME, et la pose au fusil est tenue jusqu'au retour au tableau.
 ;
 ;   4. Toute la classe sursaute -- hop strictement vertical sur place, bouche
@@ -68,7 +68,7 @@
 ; SkillCast.au3, inclus avant ce module, y fait reference pour aiguiller vers
 ; HypoGun_BuildCutscene.
 
-; Fouille de poche : les frames de $JAMES_ANIM_POCKET dans l'ordre EXACT ou elles
+; Fouille de poche : les frames de $JAMES_ANIM_FRONT_POCHE dans l'ordre EXACT ou elles
 ; sont jouees, et le temps que chacune est tenue.
 ;
 ; Ce n'est pas une plage : la sequence revient en arriere puis repart. Et le
@@ -112,12 +112,13 @@ Global Const $HYPO_GUN_FLASH_ALPHA = 0.5
 Global Const $HYPO_GUN_FLASH_MS = 200
 
 ; Bout du canon, en pixels de la FRAME de James (origine = coin haut-gauche du
-; sprite 26x37, mesure sur la ligne 26 de james.png). C'est le seul repere fiable :
+; cadre logique 26x37, mesure sur le clip $JAMES_ANIM_BACK_FUSIL, #1141 : le canon
+; deborde le cadre). C'est le seul repere fiable :
 ; le fusil pointe en haut a droite, bien au-dela de la main. Le passage en
 ; coordonnees monde reprend mot pour mot le calcul d'origine du sprite
 ; (Teacher_ComputeSpriteOrigin / Teacher_GetHeadAnchorWorldPoint).
-Global Const $HYPO_GUN_MUZZLE_FRAME_X = 25
-Global Const $HYPO_GUN_MUZZLE_FRAME_Y = 13
+Global Const $HYPO_GUN_MUZZLE_FRAME_X = 30
+Global Const $HYPO_GUN_MUZZLE_FRAME_Y = 14
 
 ; Recul de la cible, PAR TIR et en px monde, cumulatif sur les deux : elle tient
 ; sa place decalee, puis revient en $HYPO_GUN_RECOIL_RETURN_MS.
@@ -172,27 +173,27 @@ Func HypoGun_BuildCutscene($bFlipX)
     Local $aSteps[35][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 0, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 0, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 1, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 1, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 2, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 2, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 3, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 3, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 4, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 4, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 3, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 3, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 4, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 4, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 3, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 3, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_POCKET, 2, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_POCHE, 2, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_STAND_FACE, 0, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $HYPO_GUN_POCKET_TO_FUSIL_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_FUSIL, 0, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_FUSIL, 0, 0, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "HypoGun_OnClassReact", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "HypoGun_AreHopsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "HypoGun_OnShot", 1, 0, 0, 0, 0, 0], _

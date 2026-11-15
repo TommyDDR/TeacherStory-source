@@ -550,7 +550,7 @@ Func RaiseHand_StartExchange($iStudent)
     Local $aSteps[13][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, $bFlip, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, $bFlip, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbTeacherWhat", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsTeacherSayDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbStudentRequest", 0, 0, 0, 0, 0, 0], _
@@ -585,7 +585,7 @@ Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
     Local $aSteps[11][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, $bFlip, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, $bFlip, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbRestoreStudentRequest", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsStudentSayDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbReopenChoice", 0, 0, 0, 0, 0, 0], _

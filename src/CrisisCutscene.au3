@@ -59,30 +59,30 @@ Local $aSteps[29][$TCS_COLS] = [ _
     [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
     [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/43__SFX_death01.wav", 0, 0, 0], _
     [$TCS_SAY, L10n_Get("T_Death1"), 1000, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 100, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 100, 0, 0], _
     [$TCS_MOVE_TO, 151, 428, 0, 2, 1], _
-    [$TCS_ANIM, $JAMES_ANIM_CHARGE, 0, 150, 1, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_CHARGE, 0, 150, 1, 0], _
     [$TCS_SAY, L10n_Get("T_Death2"), 1500, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX, 0, 1000, 1, 1], _
+    [$TCS_ANIM, $JAMES_ANIM_FRONT_FURAX, 0, 1000, 1, 1], _
     [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/60__SFX_deathCry01.wav", 0, 0, 0], _
     [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/78__SFX_death03.wav", 0, 0, 0], _
     [$TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_BAD, 0, 100, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_FRONT_BAD, 0, 100, 0, 0], _
     [$TCS_CHARACTER_SHAKE, 1, 0, 2000, 0, 0], _
     [$TCS_SCREEN_SHAKE, 0, 2, 2000, 1, 0], _
     [$TCS_SPLASH_SCREEN, L10n_Get("GameOver"), 6000, 0xFFFF1A00, 0xFF6E0B02, $TCS_SPLASH_EDGE_NONE, $TCS_SPLASH_MODE_CENTER], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 0, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0, 0, 0], _
     [$TCS_MOVE_TO, 96, 408, 0, 2, 1], _
     [$TCS_MOVE_TO, 93, 386, 0, 2, 1], _
-    [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 1], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 1], _
     [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
     [$TCS_FADE, 0, 500, 0, 0, 0], _
     [$TCS_TELEPORT, 74, 357, 0, 0, 0], _
     [$TCS_FADE, 1, 0, 0, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_FACE, 0, 0, 0, 1], _
+    [$TCS_ANIM, $JAMES_ANIM_FRONT_FURAX_RUN, 0, 0, 0, 1], _
     [$TCS_MOVE_REL, -44, 22, 0, 2, 1], _
     [$TCS_TELEPORT, 168, 529, 0, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FURAX_RUN_BACK, 0, 0, 0, 0], _
+    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0, 0, 0], _
     [$TCS_MOVE_REL, 240, -120, 0, 2, 1], _
     [$TCS_END, 0, 0, 0, 0, 0] _
 ]

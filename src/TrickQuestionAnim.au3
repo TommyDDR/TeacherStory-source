@@ -17,13 +17,13 @@
 ; James pose une colle, l'eleve seche puis trouve :
 ;
 ;   1. Il marche jusqu'au node ATTACK, se tourne vers l'eleve et le pointe du
-;      doigt : $JAMES_ANIM_FINGER, ses deux premieres frames, figee sur la
+;      doigt : $JAMES_ANIM_BACK_FINGER_COOL, ses deux premieres frames, figee sur la
 ;      seconde.
 ;
 ;   2. Il l'interpelle : [T_Exclamation] (le ::word:: est le PRENOM de l'eleve
 ;      vise), en SYNCHRONE -- la question ne part qu'une fois le nom lu.
 ;
-;   3. La question, tout sur la MEME frame : $JAMES_ANIM_TALK en boucle
+;   3. La question, tout sur la MEME frame : $JAMES_ANIM_BACK_TALK en boucle
 ;      (asynchrone), une rafale de $TRICK_QUESTION_TALK_COUNT [T_Speach] au-dessus
 ;      de sa tete, le son de debuff, la tete surprise de l'eleve (bouche
 ;      $STUDENT_MOUTH_OH, yeux $STUDENT_EYES_ETONNE) et [HardQuestion] dans une
@@ -62,7 +62,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $TRICK_QUESTION_FRAME_MS = 90
 
-; Le doigt pointe : les deux premieres frames de $JAMES_ANIM_FINGER (3 au total),
+; Le doigt pointe : les deux premieres frames de $JAMES_ANIM_BACK_FINGER_COOL (2 au total),
 ; figee sur la seconde -- meme calage que « Interroger », qui ouvre de la meme
 ; facon.
 Global Const $TRICK_QUESTION_FINGER_FRAME_FIRST = 0
@@ -168,13 +168,13 @@ Func TrickQuestion_BuildCutscene($bFlipX)
     Local $aSteps[19][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, $TRICK_QUESTION_FINGER_FRAME_FIRST, $TRICK_QUESTION_FINGER_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, $TRICK_QUESTION_FINGER_FRAME_FIRST, $TRICK_QUESTION_FINGER_FRAME_LAST, _
                     $TRICK_QUESTION_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_SAY, $sNameLine, $TRICK_QUESTION_NAME_SAY_MS, 0, 0, 0, 0, 0], _
             [$TCS_TAP_TEXT, L10n_Get("T_Speach"), $TRICK_QUESTION_TALK_RGB, $SCHOOL_PATH_NODE_ATTACK, _
                     $TRICK_QUESTION_TALK_OFFSET_X, $TRICK_QUESTION_TALK_OFFSET_Y, _
                     $TRICK_QUESTION_TALK_COUNT, $TRICK_QUESTION_TALK_SCATTER], _
-            [$TCS_ANIM, $JAMES_ANIM_TALK, 0, $TRICK_QUESTION_FRAME_MS, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_TALK, 0, $TRICK_QUESTION_FRAME_MS, 0, $bFlipX, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $TRICK_QUESTION_QUESTION_SFX, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "TrickQuestion_OnQuestion", 0, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("HardQuestion"), $TRICK_QUESTION_QUESTION_SAY_MS, 0, _

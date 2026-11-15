@@ -34,7 +34,7 @@ Global Const $SKILL_CAST_SWAP_STUDENTS_ID = 7
 Global Const $SKILL_CAST_SAY_MS = 2000
 
 ; Animation jouee par les skills absents de $g_aSkillCastAnims.
-Global Const $SKILL_CAST_DEFAULT_ANIM = $JAMES_ANIM_TALK
+Global Const $SKILL_CAST_DEFAULT_ANIM = $JAMES_ANIM_BACK_TALK
 Global Const $SKILL_CAST_DEFAULT_FRAME_MS = 90
 
 ; Filet de securite : si la condition de fin d'animations n'est jamais
@@ -49,8 +49,8 @@ Global Const $SKILL_CAST_WAIT_TIMEOUT_MS = 15000
 ; ses animations elle-meme. Idem pour « Interroger » (ids 9 / 14 / 15) depuis
 ; l'US #804 (QuestionAttackAnim.au3).
 Global $g_aSkillCastAnims[2][3] = [ _
-        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_FINGER, 90], _ ; Assistant étranger
-        [$SKILL_CAST_SWAP_STUDENTS_ID, $JAMES_ANIM_FINGER, 90] _      ; Changement de place
+        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_BACK_FINGER_COOL, 90], _ ; Assistant étranger
+        [$SKILL_CAST_SWAP_STUDENTS_ID, $JAMES_ANIM_BACK_FINGER_COOL, 90] _      ; Changement de place
         ]
 
 ; Skills exclus de la mise en scene : ceux qui ouvrent une UI (le menu doit

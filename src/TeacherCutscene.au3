@@ -674,9 +674,9 @@ Func TeacherCutscene_StopWalkOnArrival($iIdx, $iType)
             If $g_bHomePyjama And Scene_IsHome() Then Return
 
             If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-                Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
+                Teacher_SetAnimation($JAMES_ANIM_BACK_STAND)
             Else
-                Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
+                Teacher_SetAnimation($JAMES_ANIM_FRONT_STAND)
             EndIf
     EndSwitch
 EndFunc
@@ -881,6 +881,9 @@ EndFunc
 Func TeacherCutscene_GetFinalFrame($iIdx, $iType)
     Switch $iType
         Case $TCS_ANIM_ONCE
+            ; Durees de l'original (frame_ms nul, #1141) : la derniere etape de sa
+            ; sequence ; sinon la derniere colonne.
+            If Int($g_aTeacherCutsceneSteps[$iIdx][3]) <= 0 Then Return JamesClip_GetLastColumn(Int($g_aTeacherCutsceneSteps[$iIdx][1]))
             Local $iCount = Teacher_GetAnimationFrameCount(Int($g_aTeacherCutsceneSteps[$iIdx][1]))
             If $iCount < 1 Then $iCount = 1
             Return $iCount - 1
@@ -925,6 +928,9 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Teacher_SetAnimation($iAnim)
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
             $g_iTeacherCutsceneAnimFrameMs = $iFrameMs
+            ; Le clip repart du debut meme s'il etait deja pose : frame_ms nul,
+            ; il se joue avec les durees de l'original (#1141).
+            $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
             $g_tScene[$SCENE_PROF_FLIP_X] = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) <> 0)
 
         Case $TCS_ANIM_ONCE
@@ -932,6 +938,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; rythme frame_ms, sans boucler, et fige sur le dernier frame. Le
             ; frame est pilote manuellement dans TickStep (frozen = True pour que
             ; Teacher_UpdateAnimationFrame ne reboucle pas par-dessus).
+            ; frame_ms nul (#1141) : la sequence de l'original, avec ses durees.
             ; col1 = anim, col2 = start_frame, col3 = frame_ms, col5 = flip_x.
             Local $iAnimOnce = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Teacher_SetAnimation($iAnimOnce)
@@ -1304,7 +1311,8 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             Local $iAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iStartFrame = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             Local $iFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
-            If $iFrameMs <= 0 Then $iFrameMs = $WALK_FRAME_DEFAULT_MS  ; default Teacher_UpdateAnimationFrame
+            ; Durees de l'original (#1141) : un passage complet de la sequence.
+            If $iFrameMs <= 0 Then Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= JamesClip_GetDurationMs($iAnim))
             Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
             If $iFrameCount < 1 Then $iFrameCount = 1
             Local $iRemainingFrames = $iFrameCount - $iStartFrame
@@ -1335,7 +1343,14 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             Local $iOnceAnim = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iOnceStart = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             Local $iOnceFrameMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
-            If $iOnceFrameMs <= 0 Then $iOnceFrameMs = 120
+            If $iOnceFrameMs <= 0 Then
+                ; Sequence et durees de l'original (#1141), un seul passage.
+                Local $iOnceElapsed = Int(TimerDiff($g_hTeacherCutsceneStepTimer))
+                $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetColumnAtMs($iOnceAnim, $iOnceElapsed)
+                If $iOnceElapsed < JamesClip_GetDurationMs($iOnceAnim) Then Return False
+                $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetLastColumn($iOnceAnim)
+                Return True
+            EndIf
             Local $iOnceCount = Teacher_GetAnimationFrameCount($iOnceAnim)
             If $iOnceCount < 1 Then $iOnceCount = 1
             Local $iOnceLast = $iOnceCount - 1

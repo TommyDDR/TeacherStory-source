@@ -21,6 +21,8 @@
 #include "test_hittest.au3"
 #include "test_skill_hop_curve.au3"
 #include "test_tap_scatter.au3"
+#include "test_zlib_inflate.au3"
+#include "test_james_clips.au3"
 #include "test_sfx_variants.au3"
 #include "test_sfx_schedule.au3"
 #include "test_game_mouse.au3"
@@ -68,6 +70,8 @@ Test_SaveSerialize()
 Test_HitTest()
 Test_SkillHopCurve()
 Test_TapScatter()
+Test_ZlibInflate()
+Test_JamesClips()
 Test_SfxVariants()
 Test_SfxSchedule()
 Test_GameMouse()

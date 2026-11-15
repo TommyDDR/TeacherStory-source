@@ -2,7 +2,7 @@
 
 ; Cutscene d'exclusion (US #727, remaniee US #952) : mise en scene du skill
 ; chouchou « Exclusion » (id 65). James marche au node ATTACK, pointe l'eleve
-; (2 premieres frames de FINGER, fige la 2eme) en lancant « ::name::, tu sors ! »
+; (2 premieres frames de BACK_FINGER_COOL, fige la 2eme) en lancant « ::name::, tu sors ! »
 ; sur une rafale de vent, et une gerbe de surprise part de la tete de l'eleve.
 ; L'eleve sursaute (petit saut en arriere, visage effraye, « !! »), marque une
 ; pause d'une seconde, est reajuste a sa place, puis s'effondre : yeux fermes,
@@ -25,7 +25,7 @@
 ; Skill chouchou « Exclusion » (SaveSchema : INSERT skills id 65).
 Global Const $EXCLUSION_SKILL_ID = 65
 
-; James : 2 premieres frames de FINGER (0 -> 1), fige la 2eme.
+; James : 2 premieres frames de BACK_FINGER_COOL (0 -> 1), fige la 2eme.
 Global Const $EXCL_FINGER_FRAME_MS = 90
 
 ; --- Pointage : replique, vent et gerbe de surprise (US #952) ---------------
@@ -175,7 +175,7 @@ Func ExclusionCutscene_BuildSteps($bFlip)
     Local $aSteps[21][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, 0, 1, $EXCL_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlip], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, 0, 1, $EXCL_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlip], _
             [$TCS_CALL, "ExclusionCutscene_CbApply", 0, 0, 0, 0, 0, 0], _
             [$TCS_SAY, $sSayLine, $EXCL_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $EXCL_SAY_SFX, 0, 0, 0, 0, 0], _

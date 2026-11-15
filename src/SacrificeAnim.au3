@@ -18,12 +18,12 @@
 ;
 ;   1. Il marche jusqu'au node ATTACK et se tourne vers l'eleve vise.
 ;
-;   2. Il se charge : $JAMES_ANIM_CHARGE en entier (5 frames, figee sur la
+;   2. Il se charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames, figee sur la
 ;      derniere), un Fx_Charge ($SACRIFICE_CHARGE_COLOR) sur lui et un son de
 ;      charge, tout sur la MEME frame. La pose est tenue jusqu'a
 ;      $SACRIFICE_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
-;   3. Il pousse la charge : $JAMES_ANIM_CHARGE_BACK en entier (3 frames, figee
+;   3. Il pousse la charge : $JAMES_ANIM_BACK_CHARGE2 en entier (3 frames, figee
 ;      sur la derniere) et, pendant tout ce temps, il decolle du sol de
 ;      $SACRIFICE_RISE_PX px. Meme tenue que ci-dessus, comptee depuis le DEBUT
 ;      de cette seconde charge.
@@ -34,7 +34,7 @@
 ;      et il retombe POUSSE : la descente l'amene en
 ;      ($SACRIFICE_PUSH_OFFSET_X, $SACRIFICE_PUSH_OFFSET_Y) et non a sa place --
 ;      un seul mouvement, le corps vide qui recule. Il reprend en meme temps sa
-;      silhouette de FACE, figee sur la premiere frame de $JAMES_ANIM_CHARGE.
+;      silhouette de FACE, figee sur la premiere frame de $JAMES_ANIM_BACK_CHARGE.
 ;
 ;   5. Quand les points touchent l'eleve, $SACRIFICE_DOTS_FLIGHT_MS plus tard :
 ;      son de gros impact et un second Fx_FlashBang.
@@ -64,7 +64,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $SACRIFICE_FRAME_MS = 90
 
-; La premiere charge : $JAMES_ANIM_CHARGE en entier (5 frames), figee sur la
+; La premiere charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames), figee sur la
 ; derniere.
 Global Const $SACRIFICE_CHARGE_FRAME_FIRST = 0
 Global Const $SACRIFICE_CHARGE_FRAME_LAST = 4
@@ -74,7 +74,7 @@ Global Const $SACRIFICE_CHARGE_FRAME_LAST = 4
 Global Const $SACRIFICE_CHARGE_HOLD_MS = 500
 Global Const $SACRIFICE_CHARGE_SFX = "assets/sounds/sfx/63__SFX_powerUp03.wav"
 
-; La seconde charge : $JAMES_ANIM_CHARGE_BACK en entier (3 frames), figee sur la
+; La seconde charge : $JAMES_ANIM_BACK_CHARGE2 en entier (3 frames), figee sur la
 ; derniere. Meme calcul de tenue que ci-dessus.
 Global Const $SACRIFICE_CHARGE_BACK_FRAME_FIRST = 0
 Global Const $SACRIFICE_CHARGE_BACK_FRAME_LAST = 2
@@ -94,7 +94,7 @@ Global Const $SACRIFICE_DESCEND_MS = 150
 ; sont un seul mouvement, le corps qui retombe en arriere.
 Global Const $SACRIFICE_PUSH_OFFSET_X = -2
 Global Const $SACRIFICE_PUSH_OFFSET_Y = 1
-; La pose de retombee : la PREMIERE frame de $JAMES_ANIM_CHARGE, figee. C'est un
+; La pose de retombee : la PREMIERE frame de $JAMES_ANIM_BACK_CHARGE, figee. C'est un
 ; step $TCS_ANIM_FRAME (instantane, il ne fait pas patienter la cinematique) : la
 ; pose est donc prise sur la frame meme de l'explosion et tenue jusqu'au retour au
 ; tableau, ou le step de deplacement la relache.
@@ -173,16 +173,16 @@ Func Sacrifice_BuildCutscene($bFlipX)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Sacrifice_OnCharge", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE, $SACRIFICE_CHARGE_FRAME_FIRST, $SACRIFICE_CHARGE_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE, $SACRIFICE_CHARGE_FRAME_FIRST, $SACRIFICE_CHARGE_FRAME_LAST, _
                     $SACRIFICE_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Sacrifice_OnChargeBack", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE_BACK, $SACRIFICE_CHARGE_BACK_FRAME_FIRST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE2, $SACRIFICE_CHARGE_BACK_FRAME_FIRST, _
                     $SACRIFICE_CHARGE_BACK_FRAME_LAST, $SACRIFICE_FRAME_MS, _
                     $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeBackWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Sacrifice_OnBurst", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_CHARGE, $SACRIFICE_LAND_FRAME, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_CHARGE, $SACRIFICE_LAND_FRAME, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $SACRIFICE_DOTS_FLIGHT_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Sacrifice_OnImpact", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $ATTACK_FX_TO_LOSS_MS, 0, 0, 0, 0, 0, 0], _

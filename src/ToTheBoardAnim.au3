@@ -10,7 +10,8 @@
 ; au tableau, il traverse la classe, bafouille, prend l'illumination, puis
 ; retourne s'asseoir.
 ;
-;   1. James marche jusqu'au node ATTACK et pointe du doigt ($JAMES_ANIM_FINGER,
+;   1. James marche jusqu'au node ATTACK et pointe du doigt ($JAMES_ANIM_BACK_FINGER_COOL puis
+;      $JAMES_ANIM_BACK_FINGER,
 ;      ses 3 frames, figee sur la derniere).
 ;
 ;   2. Il lance [T_ToTheBoard] (dont le ::name:: est le PRENOM de l'eleve vise)
@@ -20,7 +21,7 @@
 ;      chaise et marche jusqu'au node BACKBOARD. Le step MOVE_NODE de James etant
 ;      bloquant, les deux trajets se jouent en parallele ; l'eleve, lui, marche
 ;      hors cinematique (StudentWalk_Update), on attend son arrivee ensuite.
-;      Arrive, James prend sa pose de tableau : $JAMES_ANIM_BACKBOARD, frames 0 a
+;      Arrive, James prend sa pose de tableau : $JAMES_ANIM_FRONT_WAIT, frames 0 a
 ;      $TO_THE_BOARD_BACKBOARD_FRAME_LAST, figee sur la derniere, en REGARDANT A
 ;      DROITE (le sprite non retourne, cf. $TO_THE_BOARD_LOOK_RIGHT).
 ;
@@ -54,14 +55,15 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $TO_THE_BOARD_FRAME_MS = 90
 
-; Le doigt pointe : les 3 frames de $JAMES_ANIM_FINGER, figee sur la derniere.
+; Le doigt pointe : les 2 images de $JAMES_ANIM_BACK_FINGER_COOL, puis le bras
+; tendu de $JAMES_ANIM_BACK_FINGER, fige.
 Global Const $TO_THE_BOARD_FINGER_FRAME_FIRST = 0
-Global Const $TO_THE_BOARD_FINGER_FRAME_LAST = 2
+Global Const $TO_THE_BOARD_FINGER_FRAME_LAST = 1
 
-; La pose de tableau : les 4 premieres frames de $JAMES_ANIM_BACKBOARD (8 au
-; total), figee sur la 4eme -- soit l'indice 3 en base 0.
+; La pose de tableau : les 2 images de $JAMES_ANIM_FRONT_WAIT (pose d'ecoute de
+; l'original), figee sur la seconde -- soit l'indice 1 en base 0.
 Global Const $TO_THE_BOARD_BACKBOARD_FRAME_FIRST = 0
-Global Const $TO_THE_BOARD_BACKBOARD_FRAME_LAST = 3
+Global Const $TO_THE_BOARD_BACKBOARD_FRAME_LAST = 1
 
 ; flip_x des poses : le sprite non retourne regarde vers la DROITE (meme
 ; convention que « Documentaire »). James attend l'eleve tourne vers la classe.
@@ -111,15 +113,17 @@ Func ToTheBoard_BuildCutscene($bFlipX)
     ; de faire echouer la mise en scene.
     Local $sCallLine = L10n_Get("T_ToTheBoard", __L10n_P("name", SkillAnim_GetTargetName($g_iSkillCastArg1)))
 
-    Local $aSteps[19][$TCS_COLS] = [ _
+    Local $aSteps[21][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, $TO_THE_BOARD_FINGER_FRAME_FIRST, $TO_THE_BOARD_FINGER_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, $TO_THE_BOARD_FINGER_FRAME_FIRST, $TO_THE_BOARD_FINGER_FRAME_LAST, _
                     $TO_THE_BOARD_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
+            [$TCS_WAIT, $TO_THE_BOARD_FRAME_MS, 0, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_FINGER, 0, 0, 0, $bFlipX, 0, 0], _
             [$TCS_SAY, $sCallLine, $TO_THE_BOARD_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_CALL, "ToTheBoard_OnCallStudent", 0, 0, 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_WAIT_STUDENT, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACKBOARD, $TO_THE_BOARD_BACKBOARD_FRAME_FIRST, $TO_THE_BOARD_BACKBOARD_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_WAIT, $TO_THE_BOARD_BACKBOARD_FRAME_FIRST, $TO_THE_BOARD_BACKBOARD_FRAME_LAST, _
                     $TO_THE_BOARD_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $TO_THE_BOARD_LOOK_RIGHT], _
             [$TCS_WAIT_CALL, "ToTheBoard_IsStudentAtBoard", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "ToTheBoard_OnTalkStart", 0, 0, 0, 0, 0, 0], _

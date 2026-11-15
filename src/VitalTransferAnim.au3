@@ -13,7 +13,7 @@
 ;
 ;   1. Il marche jusqu'au node ATTACK et se tourne vers l'eleve vise.
 ;
-;   2. Il pointe le doigt : $JAMES_ANIM_FINGER en ENTIER, une fois.
+;   2. Il pointe le doigt : $JAMES_ANIM_BACK_FINGER_COOL en ENTIER, une fois.
 ;
 ;   3. Les deux volees partent AU MEME INSTANT, dans les deux sens : un
 ;      Fx_ProjLines de la main de James vers la tete de l'eleve (cyan) et un
@@ -81,7 +81,7 @@ Func VitalTransfer_BuildCutscene($bFlipX)
     Local $aSteps[10][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_FINGER, 0, $VITAL_TRANSFER_FRAME_MS, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_BACK_FINGER_COOL, 0, $VITAL_TRANSFER_FRAME_MS, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "VitalTransfer_OnLines", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $VITAL_TRANSFER_FLIGHT_MS, 0, 0, 0, 0, 0, 0] _
             ]

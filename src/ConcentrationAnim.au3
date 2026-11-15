@@ -8,7 +8,8 @@
 ;
 ;   1. James (Concentration_BuildCutscene) : marche jusqu'au node ATTACK, lance
 ;      sa replique [T_Concentrate] en asynchrone, marque un temps, pointe le
-;      doigt (frames 1 et 2 de $JAMES_ANIM_FINGER, figee sur la 2) sur un souffle
+;      doigt (2e image de $JAMES_ANIM_BACK_FINGER_COOL, puis $JAMES_ANIM_BACK_FINGER
+;      figee, bras tendu) sur un souffle
 ;      de vent, et fait jaillir la lumiere magenta au bout de sa main des cette
 ;      derniere frame.
 ;
@@ -50,9 +51,10 @@ Global Const $CONCENTRATION_SAY_MS = 2000
 ; Temps mort entre la replique et le doigt pointe.
 Global Const $CONCENTRATION_SAY_TO_FINGER_MS = 250
 
-; Doigt pointe : sous-plage de $JAMES_ANIM_FINGER, figee sur la derniere frame.
+; Doigt pointe : la 2e image de $JAMES_ANIM_BACK_FINGER_COOL (index par la
+; constante ci-dessous), puis $JAMES_ANIM_BACK_FINGER, bras tendu, figee.
 Global Const $CONCENTRATION_FINGER_FRAME_FIRST = 1
-Global Const $CONCENTRATION_FINGER_FRAME_LAST = 2
+Global Const $CONCENTRATION_FINGER_FRAME_LAST = 1
 
 ; Souffle lance en meme temps que le geste du doigt.
 Global Const $CONCENTRATION_FINGER_SFX = "assets/sounds/sfx/45__SFX_windShort.wav"
@@ -128,14 +130,16 @@ EndFunc
 ; encadrants (application de l'effet, attente des animations, retour au tableau)
 ; sont les memes que la cinematique generique.
 Func Concentration_BuildCutscene($bFlipX)
-    Local $aSteps[16][$TCS_COLS] = [ _
+    Local $aSteps[18][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_Concentrate"), $CONCENTRATION_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_WAIT, $CONCENTRATION_SAY_TO_FINGER_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $CONCENTRATION_FINGER_SFX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, $CONCENTRATION_FINGER_FRAME_FIRST, $CONCENTRATION_FINGER_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, $CONCENTRATION_FINGER_FRAME_FIRST, $CONCENTRATION_FINGER_FRAME_LAST, _
                     $CONCENTRATION_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
+            [$TCS_WAIT, $CONCENTRATION_FRAME_MS, 0, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_FINGER, 0, 0, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "Concentration_OnPalmLight", 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Concentration_OnHits", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "Concentration_AreHitsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _

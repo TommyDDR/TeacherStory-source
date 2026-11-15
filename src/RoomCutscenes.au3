@@ -212,7 +212,7 @@ Func Room_BuildRestCutscene($iSceneType = 0, $iCouchNode = 0, $iArg3 = 0, $iArg4
             [$TCS_MOVE_NODE, $iSceneType, $iCouchNode, 0, 0, 0], _
             [$TCS_CALL, "Room_RestEffect", 0, 0, 0, 0], _
             [$TCS_FACE, 0, 1, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_RELAX, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_RELAX, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "prof_resting", 1, 0, 0, 0], _
             [$TCS_WAIT, $TEACHER_REST_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "prof_resting", 0, 0, 0, 0], _
@@ -257,22 +257,21 @@ Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0,
         $iNamesHoldMs = ($iNamesCount - 1) * $TEACHER_CORRECT_NAME_STAGGER_MS + $TCS_TAP_TEXT_LIFE_MS
     EndIf
 
-    ; Animation JAMES_ANIM_CORRECT en 3 phases : intro (4 premieres frames),
-    ; boucle des frames suivantes pendant l'apparition des notes, puis outro
-    ; (4 premieres frames en sens inverse).
-    Local $iCorrectLastFrame = Teacher_GetAnimationFrameCount($JAMES_ANIM_CORRECT) - 1
-    If $iCorrectLastFrame < $TEACHER_CORRECT_ANIM_INTRO_LAST Then $iCorrectLastFrame = $TEACHER_CORRECT_ANIM_INTRO_LAST
-
-    Local $aSteps[12][$TCS_COLS] = [ _
+    ; Correction des copies : clip « correct » de l'original (#1141), qui pose la
+    ; copie (1re image) puis boucle sur le geste du stylo, avec ses durees. La
+    ; pose est prise, les notes apparaissent, la boucle tourne le temps des noms,
+    ; puis James repose la copie (1re image) avant de repartir.
+    Local $aSteps[13][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CORRECT, 0, $TEACHER_CORRECT_ANIM_INTRO_LAST, $TEACHER_CORRECT_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_CorrectEffect", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_SetCorrectOverTable", 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CORRECT, $TEACHER_CORRECT_ANIM_LOOP_FIRST, $iCorrectLastFrame, $TEACHER_CORRECT_ANIM_FRAME_MS, $TCS_ANIM_RANGE_LOOP, $iNamesHoldMs, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
+            [$TCS_WAIT, $iNamesHoldMs, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetCorrectOverTable", 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CORRECT, 0, $TEACHER_CORRECT_ANIM_INTRO_LAST, $TEACHER_CORRECT_ANIM_FRAME_MS, $TCS_ANIM_RANGE_REVERSE, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
@@ -326,15 +325,15 @@ Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, 
             [$TCS_MOVE_NODE, $iSceneType, $iComputerNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairReturn", $iSceneType, 0, 0, 0], _
             [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_COMPUTER, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_ORDI, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/41__SFX_keyboard.wav", 0, 0, 0], _
             [$TCS_TAP_TEXT, L10n_Get("KeyboardTypeSound"), 0, $iComputerNode, 20, -15, 10, 5], _
             [$TCS_WAIT, $TEACHER_SHARE_EXPERIENCE_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairExitPush", $iSceneType, 0, 0, 0], _
             [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairReturnToBase", $iSceneType, 0, 0, 0], _
@@ -394,7 +393,7 @@ Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iAr
     Local $aSteps[6][$TCS_COLS] = [ _
             [$TCS_FACE, 0, $iKeepFlipX, 0, 0, 0], _
             [$TCS_SAY, $sLine, $iSayMs, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, $iKeepFlipX], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, $iKeepFlipX], _
             [$TCS_CALL, "Home_SpawnPyjamaSmoke", 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
@@ -494,14 +493,14 @@ EndFunc
 ;--- GO TO CLASS ------------------------------------------------------------
 
 Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $iThrowFrames = Teacher_GetAnimationFrameCount($JAMES_ANIM_FINGER)
+    Local $iThrowFrames = Teacher_GetAnimationFrameCount($JAMES_ANIM_BACK_FINGER)
     If $iThrowFrames < 1 Then $iThrowFrames = 1
     Local $iLastFrameIndex = $iThrowFrames - 1
     Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
     Local $iThrowDoorOpenMs = $iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS
 
     ; James lache une replique "retour au combat" tiree au hasard du groupe
-    ; m_skipStaffRoom (issue #579), prononcee PENDANT l'anim FINGER (ouverture de
+    ; m_skipStaffRoom (issue #579), prononcee PENDANT l'anim BACK_FINGER (ouverture de
     ; la porte) : SAY async (col 3 = 1), le step rend la main aussitot et la bulle
     ; survit par-dessus le finger le temps de la replique, expirant seule (ou
     ; effacee a la fin de la cinematique). Duree 0 si le groupe est vide.
@@ -514,7 +513,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_SAY, $sLine, $iSayMs, 1, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FINGER, 2, $iThrowDoorOpenMs, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_FINGER, $iLastFrameIndex, $iThrowDoorOpenMs, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
@@ -522,7 +521,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, 0, 0, 0], _
             [$TCS_FACE, 1, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $TEACHER_GO_TO_CLASS_FADE_OUT_MS, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 0, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
@@ -582,7 +581,7 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
             [$TCS_FACE, 1, 1, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_SIT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _
             [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_DORT_1, 17, -9, 0, 0], _
             [$TCS_WAIT, $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
             [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_DORT_2, 17, -9, 0, 0], _
@@ -676,12 +675,12 @@ Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
     Local $aSteps[14][$TCS_COLS] = [ _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_SUPERJAMES, 0, 0, 0, 1], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_SUPER_PIJ, 0, 0, 0, 1], _
             [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
             [$TCS_SAY, $sSay, $iSayMs, 0, 0, 0], _
             [$TCS_CALL, "SickLeave_FullHeal", 0, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_SUPERJAMES, 1, $SICK_LEAVE_ANIM_FRAME_MS, 0, 1], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_SUPER_PIJ, 1, $SICK_LEAVE_ANIM_FRAME_MS, 0, 1], _
             [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_1, 0, 0, 0, 0], _
             [$TCS_WAIT, $SICK_LEAVE_PIJ_1_MS, 0, 0, 0, 0], _
             [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_2, 0, 0, 0, 0], _
@@ -807,21 +806,21 @@ Func StaffRoom_StartCoffeeSay()
     Local $aSteps[19][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COFFEE, 0, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_BUY_COFFE, 0, 1, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 0, 1, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_WAIT, $STAFF_ROOM_COFFEE_WAIT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_BUY_COFFE, 2, 2, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 2, 2, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_BUY_COFFE, 2, 3, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_DRINK_GLASS, 0, 5, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 2, 3, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_CAFE, 0, 4, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_TAP_TEXT, $sSwallow, 0, $STAFF_ROOM_PATH_NODE_COFFEE, 0, -28, 1, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/76__SFX_swallow.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_DRINK_GLASS, 5, 6, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_CAFE, 4, 5, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/59__SFX_fall01.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_THROW, 0, 2, $STAFF_ROOM_COFFEE_THROW_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_LANCE, 0, 2, $STAFF_ROOM_COFFEE_THROW_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_CALL, "StaffRoom_LaunchCoffeeCup", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $STAFF_ROOM_COFFEE_THROW_HOLD_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0, 0, 0], _
             [$TCS_SAY, $sLine, $STAFF_ROOM_COFFEE_SAY_MS, 0, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
             ]
@@ -833,7 +832,7 @@ Func StaffRoom_StartCoffeeSay()
 EndFunc
 
 ; Lance le gobelet en vol (issue #593), appele par le step $TCS_CALL au sommet
-; du geste de lancer (JAMES_ANIM_THROW frame 2). Le gobelet part de la main de
+; du geste de lancer ($JAMES_ANIM_FRONT_LANCE, image 2). Le gobelet part de la main de
 ; James (position monde courante + offset) et vise l'ouverture de la corbeille.
 ; No-op pendant un fast-forward de fermeture (aucun rendu) ou hors salle des profs.
 Func StaffRoom_LaunchCoffeeCup($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -1083,20 +1082,22 @@ Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 ; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
-; James joue l'anim PHONE : compose (frames 0..2), fait sonner en bouclant la
-; plage 3-4 six fois (un "Bip" a la tete a chaque entree dans la frame 3), puis
-; se fige sur la frame 5 ou il prononce sa replique HelperCall_* (decoupee sur
+; James joue le clip tel de l'original : compose (colonnes 0..7), fait sonner en bouclant la
+; plage 8-9 six fois (un "Bip" a la tete a chaque entree dans la colonne 8), puis
+; se fige sur la colonne 10 ou il prononce sa replique HelperCall_* (decoupee sur
 ; "|" : plusieurs dialogues enchaines, duree = nb_mots/3 s, min 1 s), avant de
-; raccrocher (anim HANGUP) et de revenir debout. Le composit et le texte
+; raccrocher (clip tel2) et de revenir debout. Le composit et le texte
 ; "Invocation : [nom] !" restent joues en parallele. Ignoree si une cutscene
 ; tourne deja ou hors salle des profs / home.
 Global Const $ASSIST_PHONE_FRAME_MS = 130
-; Frames 3-4 (sonnerie) : defilement x2 plus rapide que le reste de l'anim.
+; Colonnes du clip « tel » de l'original ($JAMES_ANIM_FRONT_TEL, #1141) : 0..7 James
+; sort le telephone de sa poche et compose, 8-9 la sonnerie (defilement x2 plus
+; rapide que le reste de l'anim), 10 il parle.
 Global Const $ASSIST_PHONE_DIAL_FRAME_MS = 60
-Global Const $ASSIST_PHONE_DIAL_START = 3
-Global Const $ASSIST_PHONE_DIAL_END = 4
+Global Const $ASSIST_PHONE_DIAL_START = 8
+Global Const $ASSIST_PHONE_DIAL_END = 9
 Global Const $ASSIST_PHONE_DIAL_LOOPS = 6
-Global Const $ASSIST_PHONE_TALK_FRAME = 5
+Global Const $ASSIST_PHONE_TALK_FRAME = 10
 Global Const $ASSIST_PHONE_BIP_SFX = "assets/sounds/sfx/95__SFX_bip02.wav"
 
 ; Mise en scene de l'invocation, jouee APRES les dialogues (issue #705) : une
@@ -1173,18 +1174,18 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
     Local $aSteps[$iRows][$TCS_COLS]
     Local $iR = 0
 
-    ; 1) Composition : frames 0..2 de l'anim PHONE (synchrone).
+    ; 1) Composition : colonnes 0..DIAL_START-1 du clip tel (synchrone).
     $aSteps[$iR][0] = $TCS_ANIM_RANGE
-    $aSteps[$iR][1] = $JAMES_ANIM_PHONE
+    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
     $aSteps[$iR][2] = 0
     $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_START - 1
     $aSteps[$iR][4] = $ASSIST_PHONE_FRAME_MS
     $aSteps[$iR][5] = $TCS_ANIM_RANGE_FORWARD
     $iR += 1
 
-    ; 2) Sonnerie : plage 3-4 bouclee 6 fois, "Bip" + SFX au debut de chaque boucle.
+    ; 2) Sonnerie : plage DIAL_START-DIAL_END bouclee 6 fois, "Bip" + SFX au debut de chaque boucle.
     $aSteps[$iR][0] = $TCS_ANIM_LOOP
-    $aSteps[$iR][1] = $JAMES_ANIM_PHONE
+    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
     $aSteps[$iR][2] = $ASSIST_PHONE_DIAL_START
     $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_END
     $aSteps[$iR][4] = $ASSIST_PHONE_DIAL_FRAME_MS
@@ -1193,14 +1194,14 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
     $aSteps[$iR][7] = $ASSIST_PHONE_BIP_SFX
     $iR += 1
 
-    ; 3) James parle : fige sur la frame 5 (anim jouee une fois depuis la frame 5).
+    ; 3) James parle : fige sur la colonne TALK_FRAME (jouee une fois depuis elle).
     $aSteps[$iR][0] = $TCS_ANIM_ONCE
-    $aSteps[$iR][1] = $JAMES_ANIM_PHONE
+    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
     $aSteps[$iR][2] = $ASSIST_PHONE_TALK_FRAME
     $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
     $iR += 1
 
-    ; 4) Un dialogue synchrone par segment (James reste fige sur la frame 5).
+    ; 4) Un dialogue synchrone par segment (James reste fige sur TALK_FRAME).
     For $i = 0 To $iSegCount - 1
         Local $sSeg = StringStripWS($aSegments[$i], 3) ; 3 = trim gauche + droite
         $aSteps[$iR][0] = $TCS_SAY
@@ -1209,16 +1210,16 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
         $iR += 1
     Next
 
-    ; 5) Raccrochage : anim HANGUP jouee une fois.
+    ; 5) Raccrochage : clip tel2 joue une fois.
     $aSteps[$iR][0] = $TCS_ANIM_ONCE
-    $aSteps[$iR][1] = $JAMES_ANIM_HANGUP
+    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL2
     $aSteps[$iR][2] = 0
     $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
     $iR += 1
 
     ; 6) Retour a la posture debout, face.
     $aSteps[$iR][0] = $TCS_ANIM
-    $aSteps[$iR][1] = $JAMES_ANIM_STAND_FACE
+    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_STAND
     $iR += 1
 
     ; 7) Mise en scene de l'invocation, une fois les dialogues finis (issue #705).
@@ -1391,7 +1392,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_bSchoolIntroDoorOpen = False
     $g_tScene[$SCENE_PROF_X] = $iJamesCorridorStartX
     $g_tScene[$SCENE_PROF_Y] = $iJamesCorridorStartY
-    Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
+    Teacher_SetAnimation($JAMES_ANIM_BACK_STAND)
     $g_tScene[$SCENE_PROF_FRAME] = 0
     TeacherCutscene_ForceSceneFadeOverlay(1.0, $FADE_COLOR)
     ; Les eleves attendent debout a cote de leur chaise jusqu'au "bonjour"
@@ -1412,8 +1413,8 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalStudentsLookLeft", 0, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_TIE, 0, 0, 1, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_CRAVATE, 0, 0, 1, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
             [$TCS_WAIT, $iDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $iJamesFadeMs, 0, 0, 0], _
@@ -1424,7 +1425,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, 0, 0, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_GoodMorning"), $iSayMs, 1, 0, 0], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalShowGoodMorning", 0, 0, 0, 0], _
@@ -1432,8 +1433,8 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalSeatAllStudents", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
             [$TCS_SAY, $sStartNativeSay, $iStartNativeSayMs, 1, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_TAPE_PIED_BACK, 0, 0, 1, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_CROISE, 0, 0, 1, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _
             [$TCS_SCREEN_SHAKE, 0, 2, 500, 0, 0], _
             [$TCS_CALL, "School_ArrivalPlayFightJingle", 0, 0, 0, 0], _
@@ -1441,7 +1442,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_CALL, "AssistVisual_ArrivalGoPost", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_WRITE, 0, 0, 0, 1], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_SCRIBE, 0, 0, 0, 1], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
@@ -1677,7 +1678,7 @@ Func School_BuildCourseEndCutscene($iCause)
             [$TCS_SPLASH_SCREEN, $sSplashText, $iSplashMs, $iSplashColor, $iSplashOutline, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0], _
             [$TCS_SAY, $sAllowExitSay, $iAllowExitSayMs, 1, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
             [$TCS_CALL, "StudentExit_BeginAll", 0, 0, 0, 0], _

@@ -9,16 +9,16 @@
 ;
 ; James charge, puis jette sa craie :
 ;
-;   1. Il marche jusqu'au node ATTACK, puis joue $JAMES_ANIM_CHARGE en entier
+;   1. Il marche jusqu'au node ATTACK, puis joue $JAMES_ANIM_BACK_CHARGE en entier
 ;      (5 frames, figee sur la derniere). PENDANT cette charge, tout part
 ;      ensemble : un Fx_ChargeGround sous ses pieds, UNE Fx_ChargeBall au niveau
 ;      de sa main et un son de charge. La bande de veste au vent (veste_vent.png)
 ;      vient par-dessus sans que ce module ne l'arme : le rendu la joue sur toute
-;      $JAMES_ANIM_CHARGE (US #848). La pose est tenue jusqu'a
+;      $JAMES_ANIM_BACK_CHARGE (US #848). La pose est tenue jusqu'a
 ;      $ORDER_RECALL_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
 ;   2. Il lance sa replique [T_Exclamation] (le ::word:: est le PRENOM de l'eleve
-;      vise) en asynchrone, prend la 2eme frame de $JAMES_ANIM_SHOOT (figee) en
+;      vise) en asynchrone, prend l'image de $JAMES_ANIM_BACK_HAND_BLOCK (figee) en
 ;      encaissant le recul -- une translation seche de
 ;      ($ORDER_RECALL_SHOOT_OFFSET_X, $ORDER_RECALL_SHOOT_OFFSET_Y), tenue puis
 ;      resorbee -- et jette sa craie sur un coup de vent.
@@ -60,7 +60,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $ORDER_RECALL_FRAME_MS = 90
 
-; Charge : $JAMES_ANIM_CHARGE en entier (5 frames), figee sur la derniere.
+; Charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames), figee sur la derniere.
 Global Const $ORDER_RECALL_CHARGE_FRAME_FIRST = 0
 Global Const $ORDER_RECALL_CHARGE_FRAME_LAST = 4
 
@@ -92,8 +92,8 @@ Global Const $ORDER_RECALL_BALL_FRAMES = _
 ; vol de la craie.
 Global Const $ORDER_RECALL_SAY_MS = 2000
 
-; Tir : 2eme frame de $JAMES_ANIM_SHOOT, et elle seule (figee).
-Global Const $ORDER_RECALL_SHOOT_FRAME = 1
+; Tir : image de $JAMES_ANIM_BACK_HAND_BLOCK, et elle seule (figee).
+Global Const $ORDER_RECALL_SHOOT_FRAME = 0
 ; Son du coup de vent, joue avec le tir.
 Global Const $ORDER_RECALL_SHOOT_SFX = "assets/sounds/sfx/45__SFX_windShort.wav"
 
@@ -189,11 +189,11 @@ Func OrderRecall_BuildCutscene($bFlipX)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "OrderRecall_OnCharge", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE, $ORDER_RECALL_CHARGE_FRAME_FIRST, $ORDER_RECALL_CHARGE_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE, $ORDER_RECALL_CHARGE_FRAME_FIRST, $ORDER_RECALL_CHARGE_FRAME_LAST, _
                     $ORDER_RECALL_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_SAY, $sSayLine, $ORDER_RECALL_SAY_MS, 1, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_SHOOT, $ORDER_RECALL_SHOOT_FRAME, $ORDER_RECALL_SHOOT_FRAME, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_HAND_BLOCK, $ORDER_RECALL_SHOOT_FRAME, $ORDER_RECALL_SHOOT_FRAME, _
                     $ORDER_RECALL_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_CALL, "OrderRecall_OnShoot", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $ORDER_RECALL_SHOOT_HOLD_MS, 0, 0, 0, 0, 0, 0], _
@@ -209,7 +209,7 @@ EndFunc
 ; arguments : ces fonctions les portent meme si elles n'en lisent aucun.
 
 ; Debut de la charge : les effets et le son partent ensemble. La veste au vent,
-; elle, n'est plus armee ici : le rendu la joue sur $JAMES_ANIM_CHARGE (US #848).
+; elle, n'est plus armee ici : le rendu la joue sur $JAMES_ANIM_BACK_CHARGE (US #848).
 Func OrderRecall_OnCharge($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     OrderRecall_PlayChargeFx()
 EndFunc

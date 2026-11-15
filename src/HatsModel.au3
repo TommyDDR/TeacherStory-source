@@ -8,6 +8,8 @@
 ; - Le nom de fichier est reconstruit en interne :
 ;     assets/images/chapeaux/chapeau_<cle>.png       (James de face)
 ;     assets/images/chapeaux/chapeau_<cle>-2.png      (James de dos)
+;   Ce sont les bitmaps de l'original, ecrits par tools\build_james_sheet.au3
+;   avec leur placement (issue #1141, cf. Hats_GetFramePlacement).
 ; - Le chapeau porte (touche « c ») est memorise dans $g_sSelectedHat et
 ;   persiste dans la table teacher (colonne selected_hat). "" = tete nue.
 
@@ -98,103 +100,39 @@ Func Hats_CycleSelected()
     Save_SaveTeacherState()
 EndFunc
 
-; --- Offset 1 : ancrage de la tete par animation / frame ---------------------
-; Placement du chapeau sur la tete de James pour une animation et une frame.
-;   $bShow     : dessiner le chapeau pour cette anim ?
-;   $iHeadCx   : abscisse (px frame) du centre de la tete (avant flip).
-;   $iHeadBotY : ordonnee (px frame) ou repose le bas du chapeau sur la tete.
-;   $bBack     : utiliser la variante de dos ("-2") ?
-; Valeurs de base par animation ; un ajustement fin par frame peut etre ajoute
-; dans le second Switch (la tete bouge au fil des frames d'une meme animation).
-Func Hats_GetAnimPlacement($iAnim, $iFrame, ByRef $bShow, ByRef $iHeadCx, ByRef $iHeadBotY, ByRef $bBack)
-    $bShow = True
-    $iHeadCx = 13
-    $iHeadBotY = 8
-    $bBack = False
+; --- Placement sur la tete de James (issue #1141) -----------------------------
+; L'original pose le chapeau par un calque « _hat » dans chaque image de chaque
+; pose (symbole « hats » de face, « hats back » de dos), et chaque chapeau a sa
+; place dans ce symbole. Les deux sont generes depuis le .fla (JamesClipsData.au3)
+; et se composent ici : ancre de la colonne o placement du bitmap du chapeau.
+; Rend le coin haut-gauche du bitmap (px du cadre logique de James), apres le
+; miroir de direction $bFlipX, et la variante a dessiner (dos ? retournee ?).
+; False quand la pose ne porte pas de chapeau (pyjama, choc, lit...). La rotation
+; que quelques poses donnent au calque (penche de la charge) n'est pas reprise.
+Func Hats_GetFramePlacement($iHatIndex, $iAnim, $iFrame, $bFlipX, ByRef $fLeft, ByRef $fTop, ByRef $bBack, _
+        ByRef $bMirrored)
+    If $iHatIndex < 0 Or $iHatIndex >= UBound($g_aHatKeys) Then Return False
+    Local $aA
+    If Not JamesClip_GetHatAnchor($iAnim, $iFrame, $aA) Then Return False
+    $bBack = JamesClip_IsBack($iAnim)
+    Local $fPa = 1, $fPx = 0, $fPy = 0
+    If Not JamesClip_GetHatPlacement($g_aHatKeys[$iHatIndex], $bBack, $fPa, $fPx, $fPy) Then Return False
 
-    Switch $iAnim
-        ; --- Poses de dos (variante "-2") -------------------------------------
-        Case $JAMES_ANIM_STAND_BACK, $JAMES_ANIM_WALK_BACK, $JAMES_ANIM_CHARGE_BACK, _
-                $JAMES_ANIM_FURAX_RUN_BACK, $JAMES_ANIM_TAPE_PIED_BACK, $JAMES_ANIM_BACKBOARD
-            $bBack = True
-
-        ; --- Poses sans chapeau (tete cachee / hors-sujet) --------------------
-        Case $JAMES_ANIM_SIT_BED, $JAMES_ANIM_WAKEUP, $JAMES_ANIM_PIJAMA_WALK_FACE, _
-                $JAMES_ANIM_PIJAMA_WALK_BACK, $JAMES_ANIM_RELAX, $JAMES_ANIM_SUPERJAMES
-            $bShow = False
-    EndSwitch
-
-    ; --- Ajustement fin par frame (delta ajoute a l'ancrage ci-dessus) --------
-    ; A remplir au calibrage : surcharger $iHeadCx / $iHeadBotY selon $iFrame
-    ; pour suivre le balancement de la tete dans une animation. Exemple :
-    ;   If $iAnim = $JAMES_ANIM_WALK_FACE And $iFrame = 1 Then $iHeadBotY += 1
-EndFunc
-
-; --- Offset 2 : decalage additionnel propre a chaque chapeau ------------------
-; Chaque chapeau a sa propre forme / marge interne dans son PNG ; ce decalage
-; (px frame) s'ajoute a l'ancrage de la tete. $iDx est applique avant le miroir.
-; Valeurs distinctes selon que James est de face ou de dos ($bBack), la silhouette
-; (et donc le placement du chapeau) differant entre les deux.
-Func Hats_GetHatOffset($iHatIndex, $bBack, ByRef $iDx, ByRef $iDy)
-    $iDx = 0
-    $iDy = 0
-    If $iHatIndex < 0 Or $iHatIndex >= UBound($g_aHatKeys) Then Return
-
-    If $bBack Then
-        ; --- James de dos (variante "-2") -------------------------------------
-        Switch $g_aHatKeys[$iHatIndex]
-            Case "cowboy"
-                $iDx = 0
-                $iDy = 10
-            Case "tricorne"
-                $iDx = -1
-                $iDy = 10
-            Case "templier"
-                $iDx = -4
-                $iDy = 14
-            Case "centurion"
-                $iDx = -3
-                $iDy = 14
-            Case "egyptien"
-                $iDx = -1
-                $iDy = 12
-            Case "peruvien"
-                $iDx = -2
-                $iDy = 15
-            Case "trex"
-                $iDx = 0
-                $iDy = 12
-            Case "tizoc"
-                $iDx = 0
-                $iDy = 10
-        EndSwitch
-    Else
-        ; --- James de face ----------------------------------------------------
-        Switch $g_aHatKeys[$iHatIndex]
-            Case "cowboy"
-                $iDx = 0
-                $iDy = 10
-            Case "tricorne"
-                $iDx = -1
-                $iDy = 10
-            Case "templier"
-                $iDx = -4
-                $iDy = 14
-            Case "centurion"
-                $iDx = -3
-                $iDy = 14
-            Case "egyptien"
-                $iDx = -1
-                $iDy = 12
-            Case "peruvien"
-                $iDx = -2
-                $iDy = 15
-            Case "trex"
-                $iDx = 0
-                $iDy = 12
-            Case "tizoc"
-                $iDx = 0
-                $iDy = 10
-        EndSwitch
+    ; Ancre A = [a, b, c, d, tx, ty] composee avec le bitmap P = [pa, 0, 0, 1, px, py].
+    Local $fA = $aA[0] * $fPa
+    Local $fTx = $aA[0] * $fPx + $aA[2] * $fPy + $aA[4]
+    Local $fTy = $aA[1] * $fPx + $aA[3] * $fPy + $aA[5]
+    ; Miroir de direction : x -> largeur du cadre - x.
+    If $bFlipX Then
+        $fA = -$fA
+        $fTx = $JAMES_FRAME_WIDTH - $fTx
     EndIf
+
+    Local $iVariant = $bBack ? $HAT_BMP_BACK : $HAT_BMP_FRONT
+    Local $hHat = $g_aHatBitmaps[$iHatIndex][$iVariant]
+    If $hHat = 0 Then Return False
+    $bMirrored = ($fA < 0)
+    $fLeft = $bMirrored ? ($fTx - _GDIPlus_ImageGetWidth($hHat)) : $fTx
+    $fTop = $fTy
+    Return True
 EndFunc
