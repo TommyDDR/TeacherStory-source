@@ -737,7 +737,21 @@ Func SkillScore_IsActive()
     If Not SkillScore_IsDone() Then Return True
     If UBound($g_aSkillScoreBlinks) > 0 Then Return True
     If $g_iSkillScoreTeacherBlinkDur > 0 Then Return True
-    Return (UBound($g_aSkillScoreMotions) > 0)
+    Return SkillScore_AreMotionsMoving()
+EndFunc
+
+; Vrai tant qu'un eleve saute, glisse ou tremble. Un eleve simplement TENU a son
+; decalage (s.pull que l'original ne resorbe jamais : Pichenette, Sacrifice) ne
+; compte pas : James n'attendrait sinon jamais de pouvoir repartir, et la
+; cinematique resterait figee jusqu'a son garde-fou. Ce decalage est rendu a zero
+; par la remise a plat de fin de cast (SkillScore_StopRuntime).
+Func SkillScore_AreMotionsMoving()
+    For $i = 0 To UBound($g_aSkillScoreMotions) - 1
+        If $g_aSkillScoreMotions[$i][$SKS_MOT_HOP_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_HOP_DUR] Then Return True
+        If $g_aSkillScoreMotions[$i][$SKS_MOT_PULL_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_PULL_DUR] Then Return True
+        If $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_DUR] Then Return True
+    Next
+    Return False
 EndFunc
 
 ; Hook de reset du registre, appele en fin de cast ET sur un abandon. Une
