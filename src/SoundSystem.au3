@@ -1,6 +1,8 @@
 #include-once
 #include "SceneTypes.au3"
 #include "SfxDirectSound.au3"
+#include "SfxSchedule.au3"
+#include "SfxVariants.au3"
 
 ; ============================================================================
 ;  SoundSystem.au3
@@ -42,6 +44,22 @@
 ;      _Sound_ApplyMciVolume.
 ;    - Sound_Update() ne fait qu'une requete "status mode" (un DllCall trivial)
 ;      et seulement tant qu'une musique est censee tourner.
+;
+;  Socle de fidelite a l'original (issue #1132) -- Manager.hx dose chaque son :
+;    - Sound_PlaySfxEx         volume propre (0..1, x volume du joueur) et
+;                              panoramique (-1 gauche .. +1 droite) ;
+;    - Sound_PlaySfxAfter      son differe NON BLOQUANT (« 300>>SBANK.x().play() »),
+;                              file avancee par Sound_Update, annulable par
+;                              proprietaire (Sound_CancelPendingSfx) ;
+;    - Sound_FadeSfx           fondu lineaire des voix en cours d'un son ;
+;    - Sound_PlaySfxLoopCount  boucle a N repetitions (« playLoop(3) ») ;
+;    - Sound_DuckMusic / Sound_RestoreMusic  attenuation de la musique, facteur
+;                              separe du reglage du joueur.
+;  Un chemin "@famille" (SfxVariants_Resolve) tire une variante au hasard, comme
+;  le « Sfx.playOne([...]) » de l'original. La mecanique pure (file, fondu,
+;  instant d'arret d'une boucle) vit dans SfxSchedule.au3, testee hors du jeu.
+;  Au changement de scene, file videe, fondus soldes, boucles a N terminees et
+;  musique retablie.
 ; ============================================================================
 
 Global $g_bSoundInitialized = False
@@ -83,6 +101,9 @@ Global $g_aSoundSfxAliases[0]
 ; une voix est libre sans interroger MCI (cf. _Sound_IsSfxVoiceFree).
 Global $g_aSoundSfxLengths[0]
 Global $g_aSoundSfxPlayTimers[0]
+; Gain propre de la derniere lecture de chaque slot (0..1, issue #1132), pour que
+; le repli MCI garde lui aussi le dosage d'un son quand le joueur change le volume.
+Global $g_aSoundSfxGains[0]
 Global $g_iSoundSfxCounter = 0
 
 ; Plafond de voix par fichier one-shot. Au-dela, la lecture la plus ancienne est
@@ -112,6 +133,36 @@ Global $g_iDSfxLoopVoice = -1
 Global $g_sDSfxLoopPath = ""
 Global $g_iDSfxFootstepVoice = -1
 Global $g_sDSfxFootstepPath = ""
+
+; --- Socle de fidelite a l'original (issue #1132) ---------------------------
+; Proprietaires des sons differes : l'arret d'UNE mise en scene n'annule que ses
+; propres sons (cf. Sound_CancelPendingSfx).
+Global Const $SOUND_OWNER_STUDENT_ATTACK = "satk"
+Global Const $SOUND_OWNER_SKILL = "skill"
+
+; File des sons differes et son horloge (colonnes $SFXQ_*, SfxSchedule.au3).
+Global $g_aSoundPendingSfx[0][$SFXQ_COLS]
+Global $g_fSoundPendingClockMs = 0
+
+; Fondus en cours. Une entree vise UNE voix : voix DirectSound, ou slot MCI en
+; repli. Le repli MCI n'applique que la cible, a l'echeance : un « setaudio »
+; par frame et par voix gelerait la boucle de jeu.
+Global Enum $SOUNDFADE_IS_DSFX, $SOUNDFADE_INDEX, $SOUNDFADE_PATH, $SOUNDFADE_FROM, _
+        $SOUNDFADE_TO, $SOUNDFADE_DURATION_MS, $SOUNDFADE_ELAPSED_MS, $SOUNDFADE_COLS
+Global $g_aSoundFades[0][$SOUNDFADE_COLS]
+
+; Boucles a N repetitions en cours (DirectSound) : voix, chemin absolu, instant
+; ou elle doit cesser de reboucler, horloge depuis le Play.
+Global Enum $SOUNDLOOPN_VOICE, $SOUNDLOOPN_PATH, $SOUNDLOOPN_END_AT_MS, $SOUNDLOOPN_TIMER, $SOUNDLOOPN_COLS
+Global $g_aSoundLoopCounts[0][$SOUNDLOOPN_COLS]
+
+; Attenuation de la musique (0..1), separee du reglage du joueur : le volume
+; pousse vaut reglage x attenuation (cf. _Sound_ApplyMusicVolume).
+Global $g_fSoundMusicDuck = 1
+
+; Derniere scene vue par Sound_UpdateSceneMusic, pour detecter un changement de
+; scene (-1 = aucune encore).
+Global $g_iSoundLastSceneType = -1
 
 ; True quand les SFX doivent passer par DirectSound. Facteur commun a tous les
 ; aiguillages ci-dessous.
@@ -298,6 +349,11 @@ Func Sound_Shutdown()
     ; si le systeme est reinitialise (issue #986).
     Local $mEmptyVolumes[]
     $g_mSoundAliasVolumes = $mEmptyVolumes
+    SfxSched_Reset($g_aSoundPendingSfx, $g_fSoundPendingClockMs)
+    ReDim $g_aSoundFades[0][$SOUNDFADE_COLS]
+    ReDim $g_aSoundLoopCounts[0][$SOUNDLOOPN_COLS]
+    $g_fSoundMusicDuck = 1
+    $g_iSoundLastSceneType = -1
     $g_bSoundInitialized = False
 EndFunc
 
@@ -317,7 +373,7 @@ Func Sound_PlayMusic($iSceneType)
     Sound_StopMusic()
     $g_sSoundMusicAlias = $sAlias
     $g_iSoundMusicSceneType = $iSceneType
-    _Sound_ApplyMciVolume($sAlias, $g_iSoundMusicVolume)
+    _Sound_ApplyMusicVolume()
     _Sound_Mci("play " & $sAlias & " from 0")
     $g_hSoundMusicPlayTimer = TimerInit()
 EndFunc
@@ -387,9 +443,44 @@ Func Sound_ReleaseSceneMusicIfUnscheduled()
     EndIf
 EndFunc
 
+; --- Attenuation de la musique (issue #1132) ---------------------------------
+; Volume pousse sur la piste en cours : reglage du joueur x attenuation.
+Func _Sound_ApplyMusicVolume()
+    If $g_sSoundMusicAlias = "" Then Return
+    _Sound_ApplyMciVolumeExact($g_sSoundMusicAlias, $g_iSoundMusicVolume * $g_fSoundMusicDuck)
+EndFunc
+
+; Attenue la musique a $fRatio (0..1) de son reglage : 0.2 pendant la sonnerie
+; de portable, 0 pour la couper sans l'arreter (fin de cours, crise). Le reglage
+; du joueur n'est pas touche ; Sound_RestoreMusic le retablit.
+Func Sound_DuckMusic($fRatio)
+    $g_fSoundMusicDuck = SfxSched_ClampGain($fRatio)
+    If Not $g_bSoundInitialized Then Return
+    _Sound_ApplyMusicVolume()
+EndFunc
+
+Func Sound_RestoreMusic()
+    $g_fSoundMusicDuck = 1
+    If Not $g_bSoundInitialized Then Return
+    _Sound_ApplyMusicVolume()
+EndFunc
+
+Func Sound_IsMusicDucked()
+    Return ($g_fSoundMusicDuck < 1)
+EndFunc
+
 ; Boucle de la musique : a appeler chaque frame. MCI ne boucle pas le mp3
 ; nativement, donc on relance la piste des qu'elle s'arrete.
 Func Sound_Update()
+    ; Socle de fidelite (issue #1132) : sons differes, fondus, boucles a N.
+    ; Horloge = delta de frame, celle des partitions : un son differe tombe au
+    ; pas qu'il accompagne, meme quand la frame rame.
+    If $g_bSoundInitialized Then
+        Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
+        _Sound_UpdatePendingSfx($fDeltaMs)
+        _Sound_UpdateFades($fDeltaMs)
+        _Sound_UpdateLoopCounts()
+    EndIf
     _Sound_UpdateLoopSfx()
     _Sound_UpdateFootstepLoop()
     If Not _Sound_ShouldPollLoop($g_sSoundMusicAlias, $g_hSoundMusicPlayTimer, $g_hSoundMusicPollTimer) Then Return
@@ -412,6 +503,13 @@ EndFunc
 ; rearmerait l'anti-rebond et casserait la detection de fin de boucle.
 Func Sound_UpdateSceneMusic($bBlocked = False)
     If Not $g_bSoundInitialized Then Return
+
+    ; Changement de scene (issue #1132) : ce qui etait programme pour la scene
+    ; qui s'en va ne doit pas sonner dans la suivante.
+    If $g_tScene[$SCENE_ACTIVE_TYPE] <> $g_iSoundLastSceneType Then
+        $g_iSoundLastSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
+        _Sound_OnSceneChanged()
+    EndIf
 
     ; Retenue de la musique de scene (issue #561). Tant qu'elle est active on ne
     ; relance rien (silence). Quand la reprise programmee arrive a echeance, on
@@ -460,6 +558,15 @@ EndFunc
 ; #796). Les voix sont ouvertes une par une, a la demande : un effet joue une
 ; seule fois n'en ouvre toujours qu'une.
 Func Sound_PlaySfx($sRelPath)
+    Sound_PlaySfxEx($sRelPath)
+EndFunc
+
+; Joue un effet avec un volume PROPRE ($fVolume 0..1, multiplie par le volume
+; SFX du joueur) et un panoramique ($fPan -1 gauche .. +1 droite) -- le
+; « play(0.3, -0.5) » de l'original (issue #1132). $sRelPath peut nommer une
+; famille de variantes ("@studentHit", cf. SfxVariants_Resolve). Le repli MCI
+; applique le volume et ignore le panoramique.
+Func Sound_PlaySfxEx($sRelPath, $fVolume = 1, $fPan = 0)
     If Not $g_bSoundInitialized Then Return
     ; Hors ecran de jeu (overlay choix/fin de mission, choix de competence), on ne
     ; joue aucun SFX (issue #339). On interroge la condition en direct plutot que le
@@ -471,19 +578,280 @@ Func Sound_PlaySfx($sRelPath)
     ; sons partiraient dans la meme frame.
     If Anim_IsMuted() Then Return
 
+    Local $sPath = SfxVariants_Resolve($sRelPath)
+    If $sPath = "" Then Return
+    Local $fGain = SfxSched_ClampGain($fVolume)
+
     ; DirectSound d'abord ; s'il refuse CE fichier (illisible, format refuse par
     ; le peripherique), on enchaine sur le chemin MCI juste en dessous. Rien
     ; n'ayant ete joue, il n'y a pas de double lecture.
     If _Sound_UseDirectSound() Then
-        If DSfx_Play(Game_ProjectPath($sRelPath), $g_iSoundSfxVolume, False, $SOUND_SFX_MAX_VOICES) >= 0 Then Return
+        If DSfx_Play(Game_ProjectPath($sPath), $g_iSoundSfxVolume, False, $SOUND_SFX_MAX_VOICES, _
+                $fGain, SfxSched_ClampPan($fPan)) >= 0 Then Return
     EndIf
 
+    _Sound_PlaySfxMci($sPath, $fGain)
+EndFunc
+
+; Lecture one-shot par le repli MCI. Rend le slot joue, -1 si le fichier est
+; introuvable.
+Func _Sound_PlaySfxMci($sRelPath, $fGain)
     Local $iSlot = _Sound_AcquireSfxVoice($sRelPath)
-    If $iSlot < 0 Then Return
+    If $iSlot < 0 Then Return -1
     Local $sAlias = $g_aSoundSfxAliases[$iSlot]
-    _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
+    $g_aSoundSfxGains[$iSlot] = $fGain
+    _Sound_ApplyMciVolumeExact($sAlias, $g_iSoundSfxVolume * $fGain)
     _Sound_Mci("play " & $sAlias & " from 0")
     $g_aSoundSfxPlayTimers[$iSlot] = TimerInit()
+    Return $iSlot
+EndFunc
+
+; --- Sons differes (issue #1132) ---------------------------------------------
+; Joue $sRelPath dans $iDelayMs SANS retenir l'appelant : le « 300>>SBANK.x() »
+; de l'original. $sOwner nomme la mise en scene qui l'a programme
+; ($SOUND_OWNER_*) : son arret annule ses seuls sons (Sound_CancelPendingSfx).
+; Rien n'est programme pendant une avance acceleree (touche A, #1075) : la mise
+; en scene se solde dans la frame, son son tomberait apres elle.
+Func Sound_PlaySfxAfter($sRelPath, $iDelayMs, $fVolume = 1, $fPan = 0, $sOwner = "")
+    If Not $g_bSoundInitialized Then Return
+    If Anim_IsMuted() Then Return
+    If Number($iDelayMs) <= 0 Then
+        Sound_PlaySfxEx($sRelPath, $fVolume, $fPan)
+        Return
+    EndIf
+    SfxSched_Enqueue($g_aSoundPendingSfx, $g_fSoundPendingClockMs, $sRelPath, $iDelayMs, $fVolume, $fPan, $sOwner)
+EndFunc
+
+; Annule les sons differes de $sOwner ("" = tous).
+Func Sound_CancelPendingSfx($sOwner = "")
+    SfxSched_Cancel($g_aSoundPendingSfx, $sOwner)
+EndFunc
+
+Func _Sound_UpdatePendingSfx($fDeltaMs)
+    If SfxSched_Count($g_aSoundPendingSfx) = 0 Then Return
+    Local $aDue = SfxSched_Advance($g_aSoundPendingSfx, $g_fSoundPendingClockMs, $fDeltaMs)
+    For $i = 0 To UBound($aDue) - 1
+        ; Sound_PlaySfxEx repasse les gardes (ecran hors jeu, avance acceleree) :
+        ; un son echu a ce moment-la se tait, comme un son direct.
+        Sound_PlaySfxEx($aDue[$i][$SFXQ_PATH], $aDue[$i][$SFXQ_VOLUME], $aDue[$i][$SFXQ_PAN])
+    Next
+EndFunc
+
+; --- Fondus (issue #1132) ----------------------------------------------------
+; Fond lineairement le volume des voix EN COURS de $sRelPath vers $fTarget (0..1)
+; en $iMs -- le « tweenVolume » de l'original. Une cible nulle ARRETE la voix au
+; bout du fondu, ce qui la libere. Un nouveau fondu sur une voix remplace le
+; precedent et part du volume ou elle en est.
+Func Sound_FadeSfx($sRelPath, $fTarget, $iMs)
+    If Not $g_bSoundInitialized Then Return
+    Local $fTo = SfxSched_ClampGain($fTarget)
+
+    If _Sound_UseDirectSound() Then
+        Local $sFullPath = Game_ProjectPath($sRelPath)
+        For $i = 0 To DSfx_GetVoiceCount() - 1
+            If DSfx_GetVoicePath($i) <> $sFullPath Then ContinueLoop
+            If DSfx_IsVoiceFinished($i) Then ContinueLoop
+            _Sound_AddFade(True, $i, $sFullPath, DSfx_GetVoiceGain($i), $fTo, $iMs)
+        Next
+    EndIf
+
+    For $i = 0 To UBound($g_aSoundSfxPaths) - 1
+        If Not _Sound_IsSfxSlotOf($i, $sRelPath) Then ContinueLoop
+        If $g_aSoundSfxAliases[$i] = "" Then ContinueLoop
+        _Sound_AddFade(False, $i, $sRelPath, $g_aSoundSfxGains[$i], $fTo, $iMs)
+    Next
+    ; Duree nulle : solde dans la foulee plutot qu'a la frame suivante.
+    If Number($iMs) <= 0 Then _Sound_UpdateFades(0)
+EndFunc
+
+Func _Sound_AddFade($bIsDSfx, $iIndex, $sPath, $fFrom, $fTo, $iMs)
+    _Sound_RemoveFades($bIsDSfx, $iIndex, "")
+    Local $iN = UBound($g_aSoundFades)
+    ReDim $g_aSoundFades[$iN + 1][$SOUNDFADE_COLS]
+    $g_aSoundFades[$iN][$SOUNDFADE_IS_DSFX] = $bIsDSfx
+    $g_aSoundFades[$iN][$SOUNDFADE_INDEX] = $iIndex
+    $g_aSoundFades[$iN][$SOUNDFADE_PATH] = $sPath
+    $g_aSoundFades[$iN][$SOUNDFADE_FROM] = $fFrom
+    $g_aSoundFades[$iN][$SOUNDFADE_TO] = $fTo
+    $g_aSoundFades[$iN][$SOUNDFADE_DURATION_MS] = Number($iMs)
+    $g_aSoundFades[$iN][$SOUNDFADE_ELAPSED_MS] = 0
+EndFunc
+
+; Retire les fondus d'une voix ($iIndex >= 0) ou d'un son ($sPath <> "").
+Func _Sound_RemoveFades($bIsDSfx, $iIndex, $sPath)
+    Local $iCount = UBound($g_aSoundFades)
+    If $iCount = 0 Then Return
+    Local $aKeep[$iCount][$SOUNDFADE_COLS], $iKeep = 0
+    For $i = 0 To $iCount - 1
+        Local $bMatch = False
+        If $iIndex >= 0 Then
+            $bMatch = ($g_aSoundFades[$i][$SOUNDFADE_IS_DSFX] = $bIsDSfx And $g_aSoundFades[$i][$SOUNDFADE_INDEX] = $iIndex)
+        ElseIf $sPath <> "" Then
+            $bMatch = ($g_aSoundFades[$i][$SOUNDFADE_PATH] = $sPath)
+        EndIf
+        If $bMatch Then ContinueLoop
+        For $c = 0 To $SOUNDFADE_COLS - 1
+            $aKeep[$iKeep][$c] = $g_aSoundFades[$i][$c]
+        Next
+        $iKeep += 1
+    Next
+    ReDim $aKeep[$iKeep][$SOUNDFADE_COLS]
+    $g_aSoundFades = $aKeep
+EndFunc
+
+; Avance les fondus. Une voix DirectSound rebranchee entre-temps sur un autre
+; son sort du suivi sans etre touchee.
+Func _Sound_UpdateFades($fDeltaMs)
+    Local $iCount = UBound($g_aSoundFades)
+    If $iCount = 0 Then Return
+    Local $aKeep[$iCount][$SOUNDFADE_COLS], $iKeep = 0
+    For $i = 0 To $iCount - 1
+        Local $bIsDSfx = $g_aSoundFades[$i][$SOUNDFADE_IS_DSFX]
+        Local $iIndex = $g_aSoundFades[$i][$SOUNDFADE_INDEX]
+        Local $sPath = $g_aSoundFades[$i][$SOUNDFADE_PATH]
+        Local $fTo = $g_aSoundFades[$i][$SOUNDFADE_TO]
+        If $bIsDSfx And DSfx_GetVoicePath($iIndex) <> $sPath Then ContinueLoop
+
+        Local $fElapsed = $g_aSoundFades[$i][$SOUNDFADE_ELAPSED_MS] + Number($fDeltaMs)
+        Local $fDuration = $g_aSoundFades[$i][$SOUNDFADE_DURATION_MS]
+        Local $bDone = ($fElapsed >= $fDuration)
+        Local $fGain = SfxSched_FadeGainAt($g_aSoundFades[$i][$SOUNDFADE_FROM], $fTo, $fElapsed, $fDuration)
+
+        If $bIsDSfx Then
+            If $bDone And $fTo <= 0 Then
+                DSfx_StopVoiceIfPath($iIndex, $sPath)
+            Else
+                DSfx_SetVoiceGain($iIndex, $fGain, $g_iSoundSfxVolume)
+            EndIf
+        ElseIf $bDone Then
+            _Sound_SetMciSlotGain($iIndex, $fTo)
+        EndIf
+        If $bDone Then ContinueLoop
+
+        $g_aSoundFades[$i][$SOUNDFADE_ELAPSED_MS] = $fElapsed
+        For $c = 0 To $SOUNDFADE_COLS - 1
+            $aKeep[$iKeep][$c] = $g_aSoundFades[$i][$c]
+        Next
+        $iKeep += 1
+    Next
+    ReDim $aKeep[$iKeep][$SOUNDFADE_COLS]
+    $g_aSoundFades = $aKeep
+EndFunc
+
+; Regle le gain d'un slot MCI (repli). Gain nul = slot arrete.
+Func _Sound_SetMciSlotGain($iSlot, $fGain)
+    If $iSlot < 0 Or $iSlot >= UBound($g_aSoundSfxAliases) Then Return
+    Local $sAlias = $g_aSoundSfxAliases[$iSlot]
+    If $sAlias = "" Then Return
+    If $fGain <= 0 Then
+        _Sound_Mci("stop " & $sAlias)
+        $g_aSoundSfxPlayTimers[$iSlot] = 0
+        If $sAlias = $g_sSoundLoopSfxAlias Then $g_sSoundLoopSfxAlias = ""
+        Return
+    EndIf
+    $g_aSoundSfxGains[$iSlot] = $fGain
+    _Sound_ApplyMciVolumeExact($sAlias, $g_iSoundSfxVolume * $fGain)
+EndFunc
+
+; --- Boucle a N repetitions (issue #1132) ------------------------------------
+; Joue $sRelPath $iCount fois d'affilee puis s'arrete -- le « playLoop(3) » de
+; l'original. En DirectSound, boucle NATIVE (aucun blanc entre deux passes) que
+; Sound_Update fait cesser de reboucler pendant la derniere passe. En repli MCI,
+; les passes suivantes sont des relectures programmees bout a bout.
+Func Sound_PlaySfxLoopCount($sRelPath, $iCount, $fVolume = 1, $fPan = 0)
+    If Not $g_bSoundInitialized Then Return
+    If Game_IsMusicBlocked() Then Return
+    If Anim_IsMuted() Then Return
+    Local $sPath = SfxVariants_Resolve($sRelPath)
+    If $sPath = "" Then Return
+    If Int($iCount) <= 1 Then
+        Sound_PlaySfxEx($sPath, $fVolume, $fPan)
+        Return
+    EndIf
+    Local $fGain = SfxSched_ClampGain($fVolume)
+
+    If _Sound_UseDirectSound() Then
+        Local $sFullPath = Game_ProjectPath($sPath)
+        Local $iLengthMs = DSfx_GetSoundLengthMs($sFullPath)
+        If $iLengthMs > 0 Then
+            Local $iVoice = DSfx_Play($sFullPath, $g_iSoundSfxVolume, True, $SOUND_SFX_MAX_VOICES, _
+                    $fGain, SfxSched_ClampPan($fPan))
+            If $iVoice >= 0 Then
+                Local $iN = UBound($g_aSoundLoopCounts)
+                ReDim $g_aSoundLoopCounts[$iN + 1][$SOUNDLOOPN_COLS]
+                $g_aSoundLoopCounts[$iN][$SOUNDLOOPN_VOICE] = $iVoice
+                $g_aSoundLoopCounts[$iN][$SOUNDLOOPN_PATH] = $sFullPath
+                $g_aSoundLoopCounts[$iN][$SOUNDLOOPN_END_AT_MS] = SfxSched_LoopEndPassAtMs($iLengthMs, $iCount)
+                $g_aSoundLoopCounts[$iN][$SOUNDLOOPN_TIMER] = TimerInit()
+                Return
+            EndIf
+        EndIf
+        ; Fichier refuse par DirectSound : repli MCI ci-dessous.
+    EndIf
+
+    Local $iSlot = _Sound_PlaySfxMci($sPath, $fGain)
+    If $iSlot < 0 Then Return
+    Local $iSlotLengthMs = $g_aSoundSfxLengths[$iSlot]
+    If $iSlotLengthMs <= 0 Then Return ; duree inconnue : une seule passe
+    For $iPass = 1 To Int($iCount) - 1
+        SfxSched_Enqueue($g_aSoundPendingSfx, $g_fSoundPendingClockMs, $sPath, $iPass * $iSlotLengthMs, $fGain, $fPan)
+    Next
+EndFunc
+
+; Fait cesser de reboucler les boucles a N arrivees a leur derniere passe. Une
+; voix rebranchee entre-temps (ou arretee) sort du suivi sans etre touchee.
+Func _Sound_UpdateLoopCounts()
+    Local $iCount = UBound($g_aSoundLoopCounts)
+    If $iCount = 0 Then Return
+    Local $aKeep[$iCount][$SOUNDLOOPN_COLS], $iKeep = 0
+    For $i = 0 To $iCount - 1
+        Local $iVoice = $g_aSoundLoopCounts[$i][$SOUNDLOOPN_VOICE]
+        If DSfx_GetVoicePath($iVoice) <> $g_aSoundLoopCounts[$i][$SOUNDLOOPN_PATH] Then ContinueLoop
+        If TimerDiff($g_aSoundLoopCounts[$i][$SOUNDLOOPN_TIMER]) >= $g_aSoundLoopCounts[$i][$SOUNDLOOPN_END_AT_MS] Then
+            DSfx_EndLoopAfterPass($iVoice)
+            ContinueLoop
+        EndIf
+        For $c = 0 To $SOUNDLOOPN_COLS - 1
+            $aKeep[$iKeep][$c] = $g_aSoundLoopCounts[$i][$c]
+        Next
+        $iKeep += 1
+    Next
+    ReDim $aKeep[$iKeep][$SOUNDLOOPN_COLS]
+    $g_aSoundLoopCounts = $aKeep
+EndFunc
+
+; Termine toutes les boucles a N (fin de passe en cours), ou celles d'un son.
+Func _Sound_EndLoopCounts($sFullPath = "")
+    Local $iCount = UBound($g_aSoundLoopCounts)
+    If $iCount = 0 Then Return
+    Local $aKeep[$iCount][$SOUNDLOOPN_COLS], $iKeep = 0
+    For $i = 0 To $iCount - 1
+        If $sFullPath = "" Or $g_aSoundLoopCounts[$i][$SOUNDLOOPN_PATH] = $sFullPath Then
+            If DSfx_GetVoicePath($g_aSoundLoopCounts[$i][$SOUNDLOOPN_VOICE]) = $g_aSoundLoopCounts[$i][$SOUNDLOOPN_PATH] Then _
+                    DSfx_EndLoopAfterPass($g_aSoundLoopCounts[$i][$SOUNDLOOPN_VOICE])
+            ContinueLoop
+        EndIf
+        For $c = 0 To $SOUNDLOOPN_COLS - 1
+            $aKeep[$iKeep][$c] = $g_aSoundLoopCounts[$i][$c]
+        Next
+        $iKeep += 1
+    Next
+    ReDim $aKeep[$iKeep][$SOUNDLOOPN_COLS]
+    $g_aSoundLoopCounts = $aKeep
+EndFunc
+
+; Changement de scene (issue #1132) : sons differes annules, fondus soldes a
+; leur cible (une voix en route vers le silence ne doit pas continuer a mi-volume
+; dans la scene suivante), boucles a N terminees, musique retablie.
+Func _Sound_OnSceneChanged()
+    Sound_CancelPendingSfx()
+    Local $iFades = UBound($g_aSoundFades)
+    For $i = 0 To $iFades - 1
+        $g_aSoundFades[$i][$SOUNDFADE_ELAPSED_MS] = $g_aSoundFades[$i][$SOUNDFADE_DURATION_MS]
+    Next
+    _Sound_UpdateFades(0)
+    _Sound_EndLoopCounts()
+    Sound_RestoreMusic()
 EndFunc
 
 ; Choisit la voix a utiliser pour une lecture de $sRelPath et renvoie son index
@@ -675,6 +1043,12 @@ Func Sound_StopSfx($sRelPath)
     ; fichier) : arreter les deux. Le balayage MCI ne fait rien si aucun alias n'a
     ; jamais ete ouvert.
     If _Sound_UseDirectSound() Then DSfx_Stop(Game_ProjectPath($sRelPath))
+    ; Socle #1132 : ses relectures programmees (sons differes, passes MCI d'une
+    ; boucle a N), ses fondus et ses boucles a N s'arretent avec lui.
+    SfxSched_Cancel($g_aSoundPendingSfx, "", $sRelPath)
+    _Sound_RemoveFades(False, -1, $sRelPath)
+    _Sound_RemoveFades(True, -1, Game_ProjectPath($sRelPath))
+    _Sound_EndLoopCounts(Game_ProjectPath($sRelPath))
 
     For $i = 0 To UBound($g_aSoundSfxPaths) - 1
         If Not _Sound_IsSfxSlotOf($i, $sRelPath) Then ContinueLoop
@@ -760,6 +1134,8 @@ Func _Sound_OpenSfxSlot($sRelPath, $sKey)
     ReDim $g_aSoundSfxAliases[$iN + 1]
     ReDim $g_aSoundSfxLengths[$iN + 1]
     ReDim $g_aSoundSfxPlayTimers[$iN + 1]
+    ReDim $g_aSoundSfxGains[$iN + 1]
+    $g_aSoundSfxGains[$iN] = 1
     $g_aSoundSfxPaths[$iN] = $sKey
     $g_aSoundSfxAliases[$iN] = $sAlias
     $g_aSoundSfxLengths[$iN] = _Sound_QueryLengthMs($sAlias)
@@ -790,11 +1166,20 @@ EndFunc
 ; celui applique (issue #986). Le cache n'est renseigne qu'en cas de succes : un
 ; "setaudio" refuse sera donc retente a la lecture suivante.
 Func _Sound_ApplyMciVolume($sAlias, $iPercent)
+    _Sound_ApplyMciVolumeExact($sAlias, _Sound_NormalizeVolume($iPercent))
+EndFunc
+
+; Meme chose SANS ramener au palier : un son dose (« play(0.3) ») ou une musique
+; attenuee (x 0.2) tomberaient sinon sur 0 ou 50 % (issue #1132). Echelle MCI
+; 0..1000, soit un dixieme de pourcent.
+Func _Sound_ApplyMciVolumeExact($sAlias, $fPercent)
     If $sAlias = "" Then Return
-    Local $iVolume = _Sound_NormalizeVolume($iPercent)
+    Local $iVolume = Round(Number($fPercent) * 10)
+    If $iVolume < 0 Then $iVolume = 0
+    If $iVolume > 1000 Then $iVolume = 1000
     If MapExists($g_mSoundAliasVolumes, $sAlias) And $g_mSoundAliasVolumes[$sAlias] = $iVolume Then Return
 
-    _Sound_Mci("setaudio " & $sAlias & " volume to " & ($iVolume * 10))
+    _Sound_Mci("setaudio " & $sAlias & " volume to " & $iVolume)
     If @error Then Return
     $g_mSoundAliasVolumes[$sAlias] = $iVolume
 EndFunc
@@ -842,7 +1227,7 @@ EndFunc
 ; Regle le volume de la musique : applique a la piste en cours et persiste.
 Func Sound_SetMusicVolume($iPercent)
     $g_iSoundMusicVolume = _Sound_NormalizeVolume($iPercent)
-    _Sound_ApplyMciVolume($g_sSoundMusicAlias, $g_iSoundMusicVolume)
+    _Sound_ApplyMusicVolume()
     Save_SetSetting($SOUND_SETTING_MUSIC_VOLUME, $g_iSoundMusicVolume)
 EndFunc
 
@@ -860,7 +1245,7 @@ EndFunc
 Func _Sound_ApplySfxVoicesVolume($iPercent)
     If _Sound_UseDirectSound() Then DSfx_SetAllVoicesVolume($iPercent)
     For $i = 0 To UBound($g_aSoundSfxAliases) - 1
-        _Sound_ApplyMciVolume($g_aSoundSfxAliases[$i], $iPercent)
+        _Sound_ApplyMciVolumeExact($g_aSoundSfxAliases[$i], _Sound_NormalizeVolume($iPercent) * $g_aSoundSfxGains[$i])
     Next
 EndFunc
 

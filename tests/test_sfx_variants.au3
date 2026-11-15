@@ -13,6 +13,8 @@
 ;      revient en dur, sa famille cesse d'etre tiree a cet endroit.
 ;   4. LES AUTRES SONS DE L'ISSUE : bus qui redemarre, deux tirs du fusil
 ;      hypodermique, soin hors boisson.
+;   5. SOCLE #1132 : familles teacherHit / studentHit, noms "@famille" resolus a
+;      la lecture, volumes tires dans les plages de l'original.
 
 ; Corps d'une fonction d'un fichier de src\.
 Func _Test_SfxVariantsFuncBody($sFile, $sFuncName)
@@ -56,7 +58,9 @@ Func Test_SfxVariants()
     ; --- Familles et fichiers --------------------------------------------------
     _eq(UBound($SFX_DROP_VARIANTS), 2, "deux variantes de chute")
     _eq(UBound($SFX_HAND_UP_VARIANTS), 3, "trois variantes de main levee")
-    Local $aFamilies[2] = [$SFX_DROP_VARIANTS, $SFX_HAND_UP_VARIANTS]
+    _eq(UBound($SFX_TEACHER_HIT_VARIANTS), 2, "deux variantes de coup recu par James")
+    _eq(UBound($SFX_STUDENT_HIT_VARIANTS), 3, "trois variantes de coup recu par un eleve")
+    Local $aFamilies[4] = [$SFX_DROP_VARIANTS, $SFX_HAND_UP_VARIANTS, $SFX_TEACHER_HIT_VARIANTS, $SFX_STUDENT_HIT_VARIANTS]
     For $iFamily = 0 To UBound($aFamilies) - 1
         Local $aVariants = $aFamilies[$iFamily]
         For $i = 0 To UBound($aVariants) - 1
@@ -68,9 +72,38 @@ Func Test_SfxVariants()
     ; --- Tirage ----------------------------------------------------------------
     _Test_SfxVariantsDraws($SFX_DROP_VARIANTS, "SfxVariants_PickDrop", "chute")
     _Test_SfxVariantsDraws($SFX_HAND_UP_VARIANTS, "SfxVariants_PickHandUp", "main levee")
+    _Test_SfxVariantsDraws($SFX_TEACHER_HIT_VARIANTS, "SfxVariants_PickTeacherHit", "James touche")
+    _Test_SfxVariantsDraws($SFX_STUDENT_HIT_VARIANTS, "SfxVariants_PickStudentHit", "eleve touche")
     Local $aEmpty[0]
     _eq(SfxVariants_Pick($aEmpty), "", "famille vide : rien a jouer")
     _eq(SfxVariants_Pick("pas un tableau"), "", "pas de famille : rien a jouer")
+
+    ; --- Noms de famille (issue #1132) -----------------------------------------
+    _Test_SfxVariantsDraws($SFX_DROP_VARIANTS, "_Test_SfxVariantsResolveDrop", "@drop")
+    _Test_SfxVariantsDraws($SFX_HAND_UP_VARIANTS, "_Test_SfxVariantsResolveHandUp", "@handUp")
+    _Test_SfxVariantsDraws($SFX_TEACHER_HIT_VARIANTS, "_Test_SfxVariantsResolveTeacherHit", "@teacherHit")
+    _Test_SfxVariantsDraws($SFX_STUDENT_HIT_VARIANTS, "_Test_SfxVariantsResolveStudentHit", "@studentHit")
+    _eq(SfxVariants_Resolve("assets/sounds/sfx/95__SFX_bip02.wav"), "assets/sounds/sfx/95__SFX_bip02.wav", _
+            "un chemin ordinaire passe tel quel")
+    _eq(SfxVariants_Resolve(""), "", "chemin vide : rien a jouer")
+    _eq(SfxVariants_Resolve("@inconnue"), "", "famille inconnue : rien a jouer, pas de chemin faux")
+
+    ; --- Volumes au hasard (issue #1132) ---------------------------------------
+    _Test_SfxVariantsVolumes($SFX_VOLUME_RANGE_WRITE, "write")
+    _Test_SfxVariantsVolumes($SFX_VOLUME_RANGE_BIP02, "bip02")
+    _eq($SFX_VOLUME_RANGE_WRITE[0], 0.1, "write : plage de l'original, minimum")
+    _eq($SFX_VOLUME_RANGE_WRITE[1], 0.4, "write : plage de l'original, maximum")
+    _eq($SFX_VOLUME_RANGE_BIP02[0], 0.05, "bip02 : plage de l'original, minimum")
+    _eq($SFX_VOLUME_RANGE_BIP02[1], 0.12, "bip02 : plage de l'original, maximum")
+    _eq(SfxVariants_PickVolume(0.3, 0.3), 0.3, "plage d'un seul point : ce point")
+    Local $fSwapped = SfxVariants_PickVolume(0.4, 0.1)
+    _ok($fSwapped >= 0.1 And $fSwapped <= 0.4, "bornes inversees : tirage dans la plage quand meme")
+    _eq(SfxVariants_PickVolumeIn("pas une plage"), 1, "pas de plage : plein volume")
+
+    ; --- James touche passe par la famille -------------------------------------
+    Local $sAdjust = _Test_SfxVariantsFuncBody("Scene.au3", "Scene_AdjustProfHp")
+    _ok(StringInStr($sAdjust, "Sound_PlaySfx(SfxVariants_PickTeacherHit())") > 0, _
+            "Scene_AdjustProfHp tire le coup recu par James dans sa famille")
 
     ; --- Plus aucun son de famille en dur --------------------------------------
     Local $sSrcFiles = _Test_SfxVariantsListAu3(@ScriptDir & "\..\src", "")
@@ -130,6 +163,36 @@ Func Test_SfxVariants()
             "Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim), False, False, False, True)") > 0, _
             "la boisson se declare comme telle")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\104__SFX_heal02.wav"), "le son du soin hors boisson existe")
+EndFunc
+
+; Fonctions de tirage par nom de famille, pour _Test_SfxVariantsDraws (Call).
+Func _Test_SfxVariantsResolveDrop()
+    Return SfxVariants_Resolve($SFX_FAMILY_DROP)
+EndFunc
+
+Func _Test_SfxVariantsResolveHandUp()
+    Return SfxVariants_Resolve($SFX_FAMILY_HAND_UP)
+EndFunc
+
+Func _Test_SfxVariantsResolveTeacherHit()
+    Return SfxVariants_Resolve($SFX_FAMILY_TEACHER_HIT)
+EndFunc
+
+Func _Test_SfxVariantsResolveStudentHit()
+    Return SfxVariants_Resolve($SFX_FAMILY_STUDENT_HIT)
+EndFunc
+
+; Tire 200 volumes dans $aRange : tous dans la plage, et pas tous identiques.
+Func _Test_SfxVariantsVolumes($aRange, $sLabel)
+    Local $bInRange = True, $bVaries = False
+    Local $fFirst = SfxVariants_PickVolumeIn($aRange)
+    For $i = 1 To 200
+        Local $f = SfxVariants_PickVolumeIn($aRange)
+        If $f < $aRange[0] Or $f > $aRange[1] Then $bInRange = False
+        If $f <> $fFirst Then $bVaries = True
+    Next
+    _ok($bInRange, $sLabel & " : chaque volume tire est dans la plage")
+    _ok($bVaries, $sLabel & " : le volume varie d'un tirage a l'autre")
 EndFunc
 
 ; Chemins relatifs des .au3 de $sDir et de ses sous-dossiers, sous la forme

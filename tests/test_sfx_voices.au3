@@ -24,6 +24,7 @@
 ;      son demande, tout autre slot passant par $DSFX_SEL_REBIND.
 
 Func Test_SfxVoices()
+    _Test_SfxPanAndLength()
     _Test_Section("Pool de voix DirectSound (#1002)")
 
     Local $iVoice = -1
@@ -303,4 +304,20 @@ Func _Test_SfxVoicesInvariants()
     _ok($iSeenPlay > 0, "balayage : des cas PLAY ont ete atteints (" & $iSeenPlay & ")")
     _ok($iSeenRebind > 0, "balayage : des cas REBIND ont ete atteints (" & $iSeenRebind & ")")
     _ok($iSeenCreate > 0, "balayage : des cas CREATE ont ete atteints (" & $iSeenCreate & ")")
+EndFunc
+
+; Panoramique et duree d'un son (issue #1132), fonctions pures.
+Func _Test_SfxPanAndLength()
+    _Test_Section("Panoramique et duree DirectSound (#1132)")
+    _eq(DSfx_PanToHundredthsDb(0), 0, "pan 0 : centre")
+    _eq(DSfx_PanToHundredthsDb(-1), $DSFX_PAN_LEFT, "pan -1 : tout a gauche (droite muette)")
+    _eq(DSfx_PanToHundredthsDb(1), $DSFX_PAN_RIGHT, "pan +1 : tout a droite (gauche muette)")
+    _eq(DSfx_PanToHundredthsDb(-0.5), -602, "pan -0.5 : droite a mi-amplitude, -6,02 dB")
+    _eq(DSfx_PanToHundredthsDb(0.5), 602, "pan +0.5 : gauche a mi-amplitude, symetrique")
+    _ok(DSfx_PanToHundredthsDb(-0.7) < DSfx_PanToHundredthsDb(-0.5), "plus a gauche = plus attenue a droite")
+    _eq(DSfx_PanToHundredthsDb(-3), $DSFX_PAN_LEFT, "pan hors plage : borne")
+    _eq(DSfx_DataLengthMs(88200, 44100, 1, 16), 1000, "1 s de mono 16 bits 44,1 kHz")
+    _eq(DSfx_DataLengthMs(88200, 22050, 2, 16), 1000, "1 s de stereo 16 bits 22,05 kHz")
+    _eq(DSfx_DataLengthMs(1000, 0, 1, 16), 0, "format inexploitable : duree inconnue")
+    _eq(DSfx_VolumeToDecibels(100 * 0.5), -602, "volume joueur 100 % x gain 0.5 : -6,02 dB")
 EndFunc

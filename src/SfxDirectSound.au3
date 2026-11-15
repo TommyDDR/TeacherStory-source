@@ -109,6 +109,7 @@ Global Const $DSFX_METHODS_SOUNDBUFFER = _
 
 ; --- Constantes DirectSound -------------------------------------------------
 Global Const $DSFX_SCL_PRIORITY = 2          ; DSSCL_PRIORITY
+Global Const $DSFX_BCAPS_CTRLPAN = 0x00000040    ; panoramique (issue #1132)
 Global Const $DSFX_BCAPS_CTRLVOLUME = 0x00000080
 Global Const $DSFX_BCAPS_GLOBALFOCUS = 0x00008000 ; le son continue fenetre inactive
 Global Const $DSFX_BCAPS_GETPOSITION2 = 0x00010000
@@ -116,6 +117,11 @@ Global Const $DSFX_STATUS_PLAYING = 0x00000001
 Global Const $DSFX_PLAY_LOOPING = 0x00000001
 Global Const $DSFX_VOLUME_MIN = -10000       ; DSBVOLUME_MIN (silence)
 Global Const $DSFX_VOLUME_MAX = 0            ; DSBVOLUME_MAX (niveau du fichier)
+Global Const $DSFX_PAN_LEFT = -10000         ; DSBPAN_LEFT (canal droit muet)
+Global Const $DSFX_PAN_RIGHT = 10000         ; DSBPAN_RIGHT (canal gauche muet)
+; Valeur hors plage -10000..10000 : « aucun panoramique pousse », force le
+; premier reglage d'une voix neuve ou rebranchee.
+Global Const $DSFX_PAN_UNSET = 20000
 
 ; WAVEFORMATEX. Alignement naturel (celui du C) : ne pas forcer "align", les
 ; offsets seraient faux en 64 bits.
@@ -144,6 +150,7 @@ Global $g_bDSfxReady = False
 Global $g_aDSfxPaths[0]            ; chemin absolu du fichier
 Global $g_aDSfxMasterObjs[0]       ; buffer maitre (celui qui porte l'echantillon)
 Global $g_aDSfxMasterPtrs[0]       ; son pointeur brut, requis par DuplicateSoundBuffer
+Global $g_aDSfxLengthsMs[0]        ; duree du son en ms (boucle a N repetitions, #1132)
 Global $g_aDSfxFailedPaths[0]      ; fichiers refuses, pour ne plus les relire du disque
 
 Global $g_aDSfxVoiceObjs[0]        ; buffer de la voix (maitre ou duplicata)
@@ -152,6 +159,12 @@ Global $g_aDSfxVoicePaths[0]       ; chemin du son porte (suivi cote appelant)
 Global $g_aDSfxVoiceStartTimers[0] ; TimerInit du dernier Play (recyclage)
 Global $g_aDSfxVoiceVolumes[0]     ; dernier volume REELLEMENT pousse (1 = aucun)
 Global $g_aDSfxVoiceLooping[0]     ; voix en boucle NATIVE (elle ne finira jamais seule)
+; Gain PROPRE a la lecture (0..1, issue #1132) : le « play(0.3) » de l'original.
+; Le volume pousse vaut volume SFX du joueur x ce gain : un reglage depuis les
+; options (ou la mise en sourdine d'une fenetre modale) garde donc le dosage de
+; chaque son au lieu de tout remettre au meme niveau.
+Global $g_aDSfxVoiceGains[0]
+Global $g_aDSfxVoicePans[0]        ; dernier panoramique REELLEMENT pousse
 
 ; ----------------------------------------------------------------------------
 ;  Cycle de vie
@@ -211,12 +224,15 @@ Func DSfx_Shutdown()
     ReDim $g_aDSfxVoiceStartTimers[0]
     ReDim $g_aDSfxVoiceVolumes[0]
     ReDim $g_aDSfxVoiceLooping[0]
+    ReDim $g_aDSfxVoiceGains[0]
+    ReDim $g_aDSfxVoicePans[0]
 
     For $i = 0 To UBound($g_aDSfxMasterObjs) - 1
         If IsObj($g_aDSfxMasterObjs[$i]) Then $g_aDSfxMasterObjs[$i] = 0
     Next
     ReDim $g_aDSfxMasterObjs[0]
     ReDim $g_aDSfxMasterPtrs[0]
+    ReDim $g_aDSfxLengthsMs[0]
     ReDim $g_aDSfxPaths[0]
     ReDim $g_aDSfxFailedPaths[0]
 
@@ -240,6 +256,31 @@ Func DSfx_VolumeToDecibels($iPercent)
     Local $iDb = Int(2000 * Log($fPercent / 100) / Log(10))
     If $iDb < $DSFX_VOLUME_MIN Then $iDb = $DSFX_VOLUME_MIN
     Return $iDb
+EndFunc
+
+; Panoramique -1 (gauche) .. +1 (droite) -> panoramique DirectSound, en centiemes
+; de decibel sur -10000..10000 (issue #1132).
+;
+; Modele de l'original (SoundTransform Flash) : le panoramique n'amplifie jamais
+; le cote vise, il ATTENUE le cote oppose, dont l'amplitude vaut 1 - |pan|. Un
+; « play(1, -0.5) » garde donc la gauche intacte et joue la droite a mi-amplitude,
+; soit -6,02 dB : -602 ici. DirectSound attenue la droite pour une valeur negative,
+; la gauche pour une valeur positive -- le signe se recopie tel quel.
+Func DSfx_PanToHundredthsDb($fPan)
+    Local $f = Number($fPan)
+    If $f > 1 Then $f = 1
+    If $f < -1 Then $f = -1
+    If $f = 0 Then Return 0
+    Local $iAttenuation = -DSfx_VolumeToDecibels((1 - Abs($f)) * 100)
+    If $f < 0 Then Return -$iAttenuation
+    Return $iAttenuation
+EndFunc
+
+; Duree en ms d'un bloc de donnees PCM. 0 si le format est inexploitable.
+Func DSfx_DataLengthMs($iDataSize, $iSampleRate, $iChannels, $iBitsPerSample)
+    Local $fBytesPerSec = Number($iSampleRate) * Number($iChannels) * Number($iBitsPerSample) / 8
+    If $fBytesPerSec <= 0 Then Return 0
+    Return Int(Number($iDataSize) * 1000 / $fBytesPerSec)
 EndFunc
 
 ; ----------------------------------------------------------------------------
@@ -360,7 +401,9 @@ Func _DSfx_GetSoundIndex($sFullPath)
     ; differe entre 32 et 64 bits a cause du pointeur, d'ou DllStructGetSize.
     Local $tDesc = DllStructCreate("dword size;dword flags;dword bytes;dword reserved;ptr fmt;byte guid[16]")
     DllStructSetData($tDesc, "size", DllStructGetSize($tDesc))
-    DllStructSetData($tDesc, "flags", BitOR($DSFX_BCAPS_CTRLVOLUME, $DSFX_BCAPS_GLOBALFOCUS, $DSFX_BCAPS_GETPOSITION2))
+    ; CTRLPAN : les duplicatas (les voix) heritent des capacites du maitre, c'est
+    ; donc ici que se decide si une voix pourra etre panoramiquee (issue #1132).
+    DllStructSetData($tDesc, "flags", BitOR($DSFX_BCAPS_CTRLVOLUME, $DSFX_BCAPS_CTRLPAN, $DSFX_BCAPS_GLOBALFOCUS, $DSFX_BCAPS_GETPOSITION2))
     DllStructSetData($tDesc, "bytes", $iDataSize)
     DllStructSetData($tDesc, "fmt", DllStructGetPtr($tFormat))
 
@@ -380,9 +423,11 @@ Func _DSfx_GetSoundIndex($sFullPath)
     ReDim $g_aDSfxPaths[$iN + 1]
     ReDim $g_aDSfxMasterObjs[$iN + 1]
     ReDim $g_aDSfxMasterPtrs[$iN + 1]
+    ReDim $g_aDSfxLengthsMs[$iN + 1]
     $g_aDSfxPaths[$iN] = $sFullPath
     $g_aDSfxMasterObjs[$iN] = $oBuffer
     $g_aDSfxMasterPtrs[$iN] = $pBuffer
+    $g_aDSfxLengthsMs[$iN] = DSfx_DataLengthMs($iDataSize, $iSampleRate, $iChannels, $iBits)
     Return $iN
 EndFunc
 
@@ -455,6 +500,8 @@ Func _DSfx_OpenVoice($iSoundIndex, $sFullPath)
     ReDim $g_aDSfxVoiceStartTimers[$iN + 1]
     ReDim $g_aDSfxVoiceVolumes[$iN + 1]
     ReDim $g_aDSfxVoiceLooping[$iN + 1]
+    ReDim $g_aDSfxVoiceGains[$iN + 1]
+    ReDim $g_aDSfxVoicePans[$iN + 1]
 
     $g_aDSfxVoiceObjs[$iN] = $oDuplicate
     $g_aDSfxVoiceSoundIdx[$iN] = $iSoundIndex
@@ -462,6 +509,8 @@ Func _DSfx_OpenVoice($iSoundIndex, $sFullPath)
     $g_aDSfxVoiceStartTimers[$iN] = 0
     $g_aDSfxVoiceVolumes[$iN] = 1 ; hors plage -10000..0 : force le premier reglage
     $g_aDSfxVoiceLooping[$iN] = False
+    $g_aDSfxVoiceGains[$iN] = 1
+    $g_aDSfxVoicePans[$iN] = $DSFX_PAN_UNSET
     Return $iN
 EndFunc
 
@@ -495,7 +544,10 @@ Func _DSfx_RebindVoice($iVoice, $iSoundIndex, $sFullPath)
     $g_aDSfxVoiceLooping[$iVoice] = False
     ; Le duplicata NAIT au volume du maitre (0 dB), pas a celui de l'ancienne
     ; voix : le volume memorise ne vaut plus rien, on force le prochain reglage.
+    ; Meme chose pour le panoramique (centre, celui du maitre).
     $g_aDSfxVoiceVolumes[$iVoice] = 1
+    $g_aDSfxVoicePans[$iVoice] = $DSFX_PAN_UNSET
+    $g_aDSfxVoiceGains[$iVoice] = 1
     Return True
 EndFunc
 
@@ -509,6 +561,8 @@ Func _DSfx_MarkVoiceDead($iVoice)
     $g_aDSfxVoiceStartTimers[$iVoice] = 0
     $g_aDSfxVoiceVolumes[$iVoice] = 1
     $g_aDSfxVoiceLooping[$iVoice] = False
+    $g_aDSfxVoiceGains[$iVoice] = 1
+    $g_aDSfxVoicePans[$iVoice] = $DSFX_PAN_UNSET
 EndFunc
 
 ; Choisit la voix qui jouera $iSoundIndex. Fonction PURE : tout l'etat du pool
@@ -661,8 +715,10 @@ EndFunc
 ; Joue $sFullPath. $bLoop demande la boucle NATIVE (DSBPLAY_LOOPING) : le
 ; peripherique reboucle seul, il n'y a plus rien a relancer ni a sonder.
 ; $iMaxVoicesForSound borne la polyphonie de ce fichier (0 = pas de borne).
+; $fGain (0..1) dose CETTE lecture par rapport au volume du joueur, $fPan la
+; place de -1 (gauche) a +1 (droite) (issue #1132).
 ; Renvoie l'index de la voix utilisee, -1 si la lecture n'a pas pu partir.
-Func DSfx_Play($sFullPath, $iVolumePercent, $bLoop = False, $iMaxVoicesForSound = 0)
+Func DSfx_Play($sFullPath, $iVolumePercent, $bLoop = False, $iMaxVoicesForSound = 0, $fGain = 1, $fPan = 0)
     If Not $g_bDSfxReady Then Return -1
 
     Local $iSound = _DSfx_GetSoundIndex($sFullPath)
@@ -677,7 +733,10 @@ Func DSfx_Play($sFullPath, $iVolumePercent, $bLoop = False, $iMaxVoicesForSound 
     ; n'est pas fiable, et c'est aussi ce qui coupe proprement une voix recyclee.
     $oBuffer.Stop()
     $oBuffer.SetCurrentPosition(0)
+    $g_aDSfxVoiceGains[$iVoice] = _DSfx_ClampUnit($fGain)
     If Not DSfx_SetVoiceVolume($iVoice, $iVolumePercent) Then Return -1
+    ; Un refus du panoramique n'empeche pas le son de partir (centre).
+    DSfx_SetVoicePan($iVoice, $fPan)
 
     If $oBuffer.Play(0, 0, ($bLoop ? $DSFX_PLAY_LOOPING : 0)) <> 0 Then
         ; Echec : remettre le slot en tete des candidats plutot que de le laisser
@@ -695,13 +754,15 @@ EndFunc
 ; ----------------------------------------------------------------------------
 ;  Volume
 ; ----------------------------------------------------------------------------
-; Applique un volume a une voix. Le volume ne change qu'au reglage depuis les
-; options : le repousser a chaque lecture serait un appel COM de plus par SFX,
-; pour rien.
+; Applique un volume a une voix : $iVolumePercent est le volume SFX du JOUEUR,
+; multiplie ici par le gain propre a la lecture ($g_aDSfxVoiceGains). Le volume
+; ne change qu'au reglage depuis les options ou pendant un fondu : le repousser
+; a chaque lecture serait un appel COM de plus par SFX, pour rien.
 Func DSfx_SetVoiceVolume($iVoice, $iVolumePercent)
     If $iVoice < 0 Or $iVoice >= UBound($g_aDSfxVoiceObjs) Then Return False
+    If Not IsObj($g_aDSfxVoiceObjs[$iVoice]) Then Return False
 
-    Local $iDb = DSfx_VolumeToDecibels($iVolumePercent)
+    Local $iDb = DSfx_VolumeToDecibels(Number($iVolumePercent) * $g_aDSfxVoiceGains[$iVoice])
     If $g_aDSfxVoiceVolumes[$iVoice] = $iDb Then Return True
     If $g_aDSfxVoiceObjs[$iVoice].SetVolume($iDb) <> 0 Then Return False
 
@@ -716,6 +777,70 @@ Func DSfx_SetAllVoicesVolume($iVolumePercent)
     For $i = 0 To UBound($g_aDSfxVoiceObjs) - 1
         DSfx_SetVoiceVolume($i, $iVolumePercent)
     Next
+EndFunc
+
+; Change le gain propre d'une voix (fondu, issue #1132) et repousse son volume.
+; $iPlayerPercent = volume SFX du joueur.
+Func DSfx_SetVoiceGain($iVoice, $fGain, $iPlayerPercent)
+    If $iVoice < 0 Or $iVoice >= UBound($g_aDSfxVoiceGains) Then Return False
+    $g_aDSfxVoiceGains[$iVoice] = _DSfx_ClampUnit($fGain)
+    Return DSfx_SetVoiceVolume($iVoice, $iPlayerPercent)
+EndFunc
+
+; Gain propre d'une voix (1 hors bornes).
+Func DSfx_GetVoiceGain($iVoice)
+    If $iVoice < 0 Or $iVoice >= UBound($g_aDSfxVoiceGains) Then Return 1
+    Return $g_aDSfxVoiceGains[$iVoice]
+EndFunc
+
+; Place une voix de -1 (gauche) a +1 (droite). Meme cache que le volume : le
+; centre d'une voix deja centree ne coute aucun appel COM.
+Func DSfx_SetVoicePan($iVoice, $fPan)
+    If $iVoice < 0 Or $iVoice >= UBound($g_aDSfxVoiceObjs) Then Return False
+    If Not IsObj($g_aDSfxVoiceObjs[$iVoice]) Then Return False
+
+    Local $iPan = DSfx_PanToHundredthsDb($fPan)
+    If $g_aDSfxVoicePans[$iVoice] = $iPan Then Return True
+    If $g_aDSfxVoiceObjs[$iVoice].SetPan($iPan) <> 0 Then Return False
+
+    $g_aDSfxVoicePans[$iVoice] = $iPan
+    Return True
+EndFunc
+
+Func _DSfx_ClampUnit($fValue)
+    Local $f = Number($fValue)
+    If $f < 0 Then Return 0
+    If $f > 1 Then Return 1
+    Return $f
+EndFunc
+
+; ----------------------------------------------------------------------------
+;  Boucle a N repetitions (issue #1132)
+; ----------------------------------------------------------------------------
+; Duree en ms du son $sFullPath (le charge au besoin). 0 si inconnue.
+Func DSfx_GetSoundLengthMs($sFullPath)
+    If Not $g_bDSfxReady Then Return 0
+    Local $iSound = _DSfx_GetSoundIndex($sFullPath)
+    If $iSound < 0 Then Return 0
+    Return $g_aDSfxLengthsMs[$iSound]
+EndFunc
+
+; Fait cesser de reboucler une voix en boucle NATIVE : elle finit la passe en
+; cours puis s'arrete d'elle-meme, sans blanc ni coupure. C'est le comportement
+; documente de Play() sur un buffer DEJA en lecture : la lecture continue, seuls
+; les drapeaux du dernier appel s'appliquent -- ici, plus de DSBPLAY_LOOPING.
+Func DSfx_EndLoopAfterPass($iVoice)
+    If Not $g_bDSfxReady Then Return
+    If $iVoice < 0 Or $iVoice >= UBound($g_aDSfxVoiceObjs) Then Return
+    If Not IsObj($g_aDSfxVoiceObjs[$iVoice]) Then Return
+    If Not $g_aDSfxVoiceLooping[$iVoice] Then Return
+    If Not _DSfx_IsVoiceFree($iVoice) Then $g_aDSfxVoiceObjs[$iVoice].Play(0, 0, 0)
+    $g_aDSfxVoiceLooping[$iVoice] = False
+EndFunc
+
+; Nombre de voix du pool (sert a balayer les voix d'un son, cf. les fondus).
+Func DSfx_GetVoiceCount()
+    Return UBound($g_aDSfxVoiceObjs)
 EndFunc
 
 ; ----------------------------------------------------------------------------
