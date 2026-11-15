@@ -326,7 +326,13 @@ Global Const $SATK_PHONE_RING_TAIL_MS = (($SATK_PHONE_RING_TAPS - 1) * $TCS_TAP_
 ;   $SATK_WAIT     A1 = ms a attendre
 ;   $SATK_POSE     A1 = bouche, A2 = yeux, A3 = bras (-1 = ne rien forcer ;
 ;                  $STUDENT_MOUTH_HIDE en A1 = pas de bouche du tout)
-;   $SATK_SFX      A1 = chemin du wav
+;   $SATK_SFX      A1 = chemin du wav, ou famille de variantes ("@studentHit",
+;                  tiree a chaque lecture, cf. SfxVariants_Resolve), A2 = volume
+;                  0..1 (0 = plein volume : les lignes d'avant #1132 n'ont rien en
+;                  A2), A3 = panoramique -1 (gauche) .. +1 (droite), A4 = delai en
+;                  ms. Le « play(0.3, -0.5) » et le « 300>>SBANK.x() » de l'original
+;                  (issue #1132). Un son differe NE RETIENT JAMAIS la partition,
+;                  meme synchrone : il part plus tard, le pas suivant tout de suite.
 ;   $SATK_GLOW     A1 = couleur RGB, A2 = pulsations, A3 = ms par demi-pulsation
 ;   $SATK_FX       A1 = nom d'effet $TCS_GFX_*, A2/A3 = decalage, A4 = param,
 ;                  A5 = couleur (index de palette, -1 = couleur source de l'effet).
@@ -388,6 +394,20 @@ Global Const $SATK_PHONE_RING_TAIL_MS = (($SATK_PHONE_RING_TAPS - 1) * $TCS_TAP_
 ;                    qu'il accompagne : la sonnerie de « Sonnerie de la mort »
 ;                    (10,1 s), et la chute qui suit le vol du pave et du caillou
 ;                    du « Lance-pierre » (2,09 s), coupee a l'impact (issue #1067).
+;                    Coupe aussi ses relectures differees, fondus et boucles.
+;
+; Sons de l'original (issue #1132). Tous INSTANTANES, comme $SATK_SFX.
+;   $SATK_SFX_FADE   A1 = chemin du wav, A2 = volume vise 0..1, A3 = ms. Fondu
+;                    lineaire des voix en cours de ce son (« tweenVolume ») ; un
+;                    volume vise nul arrete le son au bout du fondu.
+;   $SATK_SFX_LOOP_COUNT A1 = chemin du wav, A2 = nombre de passes, A3 = volume
+;                    (0 = plein volume, comme $SATK_SFX), A4 = panoramique. Le
+;                    « playLoop(3) » de l'original : N passes bout a bout puis arret.
+;   $SATK_MUSIC_DUCK A1 = part du volume de la musique a garder (0..1) : 0.2
+;                    pendant la sonnerie de portable, 0 pour la couper sans l'arreter.
+;                    StudentAttackAnim_Stop la retablit si la partition l'a laissee
+;                    attenuee.
+;   $SATK_MUSIC_RESTORE retablit la musique.
 ;
 ; Projectiles (US #1009). Les trois verbes ci-dessous ne visent plus l'eleve mais
 ; JAMES : ce sont les seuls a sortir de la table de l'eleve.
@@ -459,7 +479,8 @@ Global Enum $SATK_END = 0, $SATK_WAIT, $SATK_POSE, $SATK_SFX, $SATK_GLOW, _
         $SATK_FX_SEAT, $SATK_HEAD_SHAKE, $SATK_TINT_TARGETS, $SATK_FX_BEAM, _
         $SATK_TEACHER_REACT, $SATK_FLOAT_TEXT, _
         $SATK_SAY_RANDOM, $SATK_WAIT_NAME_POPUP, _
-        $SATK_HEAD_TURN
+        $SATK_HEAD_TURN, _
+        $SATK_SFX_FADE, $SATK_SFX_LOOP_COUNT, $SATK_MUSIC_DUCK, $SATK_MUSIC_RESTORE
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -520,6 +541,11 @@ Global $g_iStudentAttackMouthShown = -1
 ; chemin d'abandon, et seulement si c'est la partition qui l'a tourne -- un tour de
 ; tete de vie en cours n'a pas a etre interrompu par une attaque qui n'y touche pas.
 Global $g_iStudentAttackHeadTurnStudent = -1
+
+; Vrai quand la partition a attenue la musique ($SATK_MUSIC_DUCK, issue #1132) et
+; ne l'a pas encore retablie : Stop la retablit sur un chemin d'abandon, sans
+; toucher a une attenuation posee par quelqu'un d'autre.
+Global $g_bStudentAttackMusicDucked = False
 
 ; Temps de vol du projectile en cours (US #1009), pose a l'emission et attendu par
 ; le pas $SATK_PROJ synchrone. Le moteur ne notifie pas l'arrivee d'un projectile :
@@ -1469,6 +1495,12 @@ Func StudentAttackAnim_Stop()
     ; Teacher_UpdateAnimationFrame fait tourner l'etincelle pour le reste du cours.
     If TeacherCutscene_IsActive() And $g_iStudentAttackReactPrevAnim >= 0 Then TeacherCutscene_Stop()
     StudentAttackAnim_EndTeacherReact()
+    ; Musique attenuee par la partition et jamais retablie (issue #1132) : elle
+    ; l'est ici, que la partition finisse ou soit coupee.
+    If $g_bStudentAttackMusicDucked Then
+        Sound_RestoreMusic()
+        $g_bStudentAttackMusicDucked = False
+    EndIf
 
     $g_iStudentAttackAnimStudent = -1
     $g_iStudentAttackAnimIndex = -1
@@ -1482,6 +1514,11 @@ EndFunc
 ; ses effets sont appliques sur-le-champ. Meme role que TeacherCutscene_SkipToEnd
 ; pour les cinematiques de James.
 Func StudentAttackAnim_SkipToEnd()
+    ; Sons differes de la partition (issue #1132) : annules sur les chemins
+    ; d'ABANDON seulement. Une partition qui finit normalement laisse partir ceux
+    ; qu'elle a programmes juste avant sa fin, comme l'original -- son
+    ; « 300>>SBANK.x() » ne depend pas de la fin de l'animation.
+    Sound_CancelPendingSfx($SOUND_OWNER_STUDENT_ATTACK)
     If Not StudentAttackAnim_IsActive() Then Return
     StudentAttackAnim_Stop()
 EndFunc
@@ -1566,7 +1603,7 @@ Func StudentAttackAnim_EnterStep($iIndex)
                     Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
 
         Case $SATK_SFX
-            Sound_PlaySfx(String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
+            StudentAttackAnim_PlayStepSfx($iIndex)
 
         Case $SATK_GLOW
             StudentAttackAnim_BeginGlow($iStudent, _
@@ -1707,7 +1744,49 @@ Func StudentAttackAnim_EnterStep($iIndex)
 
         Case $SATK_HEAD_TURN
             StudentAttackAnim_BeginHeadTurn($iStudent, Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
+
+        Case $SATK_SFX_FADE
+            Sound_FadeSfx(String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Number($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]))
+
+        Case $SATK_SFX_LOOP_COUNT
+            Sound_PlaySfxLoopCount(String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]), _
+                    Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2]), _
+                    StudentAttackAnim_StepVolume($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3]), _
+                    Number($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4]))
+
+        Case $SATK_MUSIC_DUCK
+            Sound_DuckMusic(Number($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1]))
+            $g_bStudentAttackMusicDucked = True
+
+        Case $SATK_MUSIC_RESTORE
+            Sound_RestoreMusic()
+            $g_bStudentAttackMusicDucked = False
     EndSwitch
+EndFunc
+
+; Joue le son d'un pas $SATK_SFX : volume (A2), panoramique (A3) et delai (A4).
+; Un delai part par la file des sons differes, au nom des attaques d'eleves :
+; StudentAttackAnim_Stop l'annule si la partition s'arrete avant.
+Func StudentAttackAnim_PlayStepSfx($iIndex)
+    Local $sPath = String($g_aStudentAttackAnimSteps[$iIndex][$SAT_A1])
+    Local $fVolume = StudentAttackAnim_StepVolume($g_aStudentAttackAnimSteps[$iIndex][$SAT_A2])
+    Local $fPan = Number($g_aStudentAttackAnimSteps[$iIndex][$SAT_A3])
+    Local $iDelayMs = Int($g_aStudentAttackAnimSteps[$iIndex][$SAT_A4])
+    If $iDelayMs > 0 Then
+        Sound_PlaySfxAfter($sPath, $iDelayMs, $fVolume, $fPan, $SOUND_OWNER_STUDENT_ATTACK)
+    Else
+        Sound_PlaySfxEx($sPath, $fVolume, $fPan)
+    EndIf
+EndFunc
+
+; Volume d'une colonne de partition : 0 (ou rien) = plein volume, pour que les
+; lignes ecrites avant #1132 jouent comme avant.
+Func StudentAttackAnim_StepVolume($vValue)
+    Local $f = Number($vValue)
+    If $f <= 0 Then Return 1
+    Return $f
 EndFunc
 
 ; Eleve vise par un pas : celui que la partition nomme, la victime, ou le lanceur.

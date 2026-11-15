@@ -1779,11 +1779,6 @@ Func Scene_CheckEndOfCourseAfterDefeat()
     EndIf
 EndFunc
 
-; SFX joue quand un eleve fait perdre du self-control a James (issue #896) :
-; l'un des deux au hasard, pour eviter la repetition sur des degats frequents.
-Global Const $TEACHER_HIT_SFX_1 = "assets/sounds/sfx/64__SFX_teacherHit01.wav"
-Global Const $TEACHER_HIT_SFX_2 = "assets/sounds/sfx/22__SFX_teacherHit02.wav"
-
 ; SFX joue quand James regagne du self-control (issue #1130) : la boisson garde
 ; le sien, toute autre source (repos, skills, etats, cinematiques...) joue l'autre.
 Global Const $TEACHER_DRINK_HEAL_SFX = "assets/sounds/sfx/69__SFX_heal01.wav"
@@ -1855,7 +1850,9 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
         ; Base sur le delta reellement applique : pas de son quand les degats
         ; sont annules en amont (Eddy, assistant etranger) ni quand le
         ; self-control est deja a zero.
-        Sound_PlaySfx(Random(0, 1, 1) = 0 ? $TEACHER_HIT_SFX_1 : $TEACHER_HIT_SFX_2)
+        ; L'un des deux coups au hasard (issue #896), la famille de l'original
+        ; (« Sfx.playOne([teacherHit01, teacherHit02]) », SfxVariants.au3).
+        Sound_PlaySfx(SfxVariants_PickTeacherHit())
         ; Sursaut du sprite sur le coup (issue #898), meme declencheur que le SFX.
         Teacher_TriggerHitNudge()
         ; Particules et contour rose (US #1023), meme declencheur encore : des
