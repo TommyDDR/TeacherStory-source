@@ -11,17 +11,17 @@
 ; James encourage, puis pousse :
 ;
 ;   1. Il marche jusqu'au node ATTACK et pointe du doigt : les deux premieres
-;      frames de $JAMES_ANIM_FINGER, figee sur la seconde, avec [T_ComeOn] (dont
+;      frames de $JAMES_ANIM_BACK_FINGER_COOL, figee sur la seconde, avec [T_ComeOn] (dont
 ;      le ::name:: est le PRENOM de l'eleve vise) lance en asynchrone.
 ;
-;   2. $HELPING_HAND_FINGER_HOLD_MS plus tard il charge : $JAMES_ANIM_CHARGE en
+;   2. $HELPING_HAND_FINGER_HOLD_MS plus tard il charge : $JAMES_ANIM_BACK_CHARGE en
 ;      entier (5 frames, figee sur la derniere), une Fx_ChargeBall au niveau de sa
 ;      main (la meme que « Rappel a l'ordre »), un son de charge, et un glow d'UN
 ;      anneau ($HELPING_HAND_GLOW_COLOR_RGB) qui clignote trois fois sur son corps
 ;      -- de plus en plus vite, et toujours plus longtemps allume qu'eteint.
 ;
 ;   3. $HELPING_HAND_CHARGE_HOLD_MS apres le debut de la charge il pousse :
-;      $JAMES_ANIM_SHOOT en entier (2 frames, figee sur la derniere), deux sons
+;      $JAMES_ANIM_BACK_SHOOT en entier (2 frames, figee sur la derniere), deux sons
 ;      joues ensemble, un Fx_MultiHits sur l'eleve cible, son hop et sa tete
 ;      surprise (bouche $STUDENT_MOUTH_OOH, yeux $STUDENT_EYES_ETONNE).
 ;
@@ -52,7 +52,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $HELPING_HAND_FRAME_MS = 90
 
-; Le doigt pointe : les deux premieres frames de $JAMES_ANIM_FINGER (3 au total),
+; Le doigt pointe : les deux premieres frames de $JAMES_ANIM_BACK_FINGER_COOL (2 au total),
 ; figee sur la seconde.
 Global Const $HELPING_HAND_FINGER_FRAME_FIRST = 0
 Global Const $HELPING_HAND_FINGER_FRAME_LAST = 1
@@ -66,7 +66,7 @@ Global Const $HELPING_HAND_SAY_MS = 2000
 ; ensuite que le reste (cf. HelpingHand_BuildCutscene).
 Global Const $HELPING_HAND_FINGER_HOLD_MS = 1000
 
-; La charge : $JAMES_ANIM_CHARGE en entier (5 frames), figee sur la derniere.
+; La charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames), figee sur la derniere.
 Global Const $HELPING_HAND_CHARGE_FRAME_FIRST = 0
 Global Const $HELPING_HAND_CHARGE_FRAME_LAST = 4
 ; Temps total de la charge, compte depuis son DEBUT (meme calcul que ci-dessus).
@@ -87,7 +87,7 @@ Global Const $HELPING_HAND_BALL_FRAMES = _
 Global Const $HELPING_HAND_GLOW_COLOR_RGB = 0x406090
 Global Const $HELPING_HAND_GLOW_RING_COUNT = 1
 
-; La pousse : $JAMES_ANIM_SHOOT en entier (2 frames), figee sur la derniere. Les
+; La pousse : $JAMES_ANIM_BACK_SHOOT en entier (2 frames), figee sur la derniere. Les
 ; deux sons partent ensemble -- ce sont deux fichiers differents, donc deux alias
 ; MCI distincts, ils ne se coupent pas l'un l'autre.
 Global Const $HELPING_HAND_SHOOT_FRAME_FIRST = 0
@@ -159,15 +159,15 @@ Func HelpingHand_BuildCutscene($bFlipX)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_SAY, $sSayLine, $HELPING_HAND_SAY_MS, 1, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, $HELPING_HAND_FINGER_FRAME_FIRST, $HELPING_HAND_FINGER_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, $HELPING_HAND_FINGER_FRAME_FIRST, $HELPING_HAND_FINGER_FRAME_LAST, _
                     $HELPING_HAND_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iFingerWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "HelpingHand_OnCharge", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE, $HELPING_HAND_CHARGE_FRAME_FIRST, $HELPING_HAND_CHARGE_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE, $HELPING_HAND_CHARGE_FRAME_FIRST, $HELPING_HAND_CHARGE_FRAME_LAST, _
                     $HELPING_HAND_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "HelpingHand_OnShoot", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_SHOOT, $HELPING_HAND_SHOOT_FRAME_FIRST, $HELPING_HAND_SHOOT_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_SHOOT, $HELPING_HAND_SHOOT_FRAME_FIRST, $HELPING_HAND_SHOOT_FRAME_LAST, _
                     $HELPING_HAND_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iShootWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "HelpingHand_AreFxDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0] _

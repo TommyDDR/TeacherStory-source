@@ -7,7 +7,7 @@
 ;
 ; James avance jusqu'au node ATTACK, se tourne vers l'eleve vise, les effets
 ; tombent SUR PLACE, puis il repart au tableau. Aucun geste d'attaque n'est joue
-; a l'arrivee (la mise en scene generique, elle, jouerait $JAMES_ANIM_TALK, un
+; a l'arrivee (la mise en scene generique, elle, jouerait $JAMES_ANIM_BACK_TALK, un
 ; geste de parole qui n'a rien a faire ici), et aucun Fx ni SFX n'est pose : le
 ; valium ne se lit QUE dans ce que l'application de l'effet produit deja
 ; d'elle-meme -- l'etat « Inoffensif » pose sur l'eleve, et surtout le visage qui

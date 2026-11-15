@@ -9,11 +9,11 @@
 ;
 ; James explose, toute la classe encaisse :
 ;
-;   1. Il marche jusqu'au node ATTACK, puis joue $JAMES_ANIM_CHARGE en entier
+;   1. Il marche jusqu'au node ATTACK, puis joue $JAMES_ANIM_BACK_CHARGE en entier
 ;      (5 frames, figee sur la derniere) en lancant [T_Punishment1] en asynchrone.
 ;      La bande de veste au vent (veste_vent.png) souffle pendant toute la pose
 ;      sans que ce module ne l'arme : le rendu la joue sur toute
-;      $JAMES_ANIM_CHARGE (US #848). La pose est tenue jusqu'a
+;      $JAMES_ANIM_BACK_CHARGE (US #848). La pose est tenue jusqu'a
 ;      $GENERAL_PUNISHMENT_CHARGE_HOLD_MS depuis le DEBUT de la charge.
 ;
 ;   2. Une explosion ROUGE part sur lui, et c'est le seul temps SYNCHRONE de la
@@ -21,7 +21,7 @@
 ;      d'enchainer. Contrairement au reste de l'epic la couleur est imposee
 ;      ($GENERAL_PUNISHMENT_EXPLOSION_COLOR) et non laissee a la source de l'effet.
 ;
-;   3. Tout le reste part ENSEMBLE : la 2eme frame de $JAMES_ANIM_SHOOT (figee),
+;   3. Tout le reste part ENSEMBLE : l'image de $JAMES_ANIM_BACK_HAND_BLOCK (figee),
 ;      [T_Punishment2] en asynchrone, un tremblement d'ecran vertical (haut/bas
 ;      trois fois) et la reaction de la classe. La veste retombe a ce moment-la,
 ;      la pose de tir n'etant plus une charge.
@@ -68,7 +68,7 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $GENERAL_PUNISHMENT_FRAME_MS = 90
 
-; Charge : $JAMES_ANIM_CHARGE en entier (5 frames), figee sur la derniere.
+; Charge : $JAMES_ANIM_BACK_CHARGE en entier (5 frames), figee sur la derniere.
 Global Const $GENERAL_PUNISHMENT_CHARGE_FRAME_FIRST = 0
 Global Const $GENERAL_PUNISHMENT_CHARGE_FRAME_LAST = 4
 
@@ -90,8 +90,8 @@ Global Const $GENERAL_PUNISHMENT_EXPLOSION_SFX = "assets/sounds/sfx/101__SFX_exp
 ; voie avant d'enchainer sur la pose de tir.
 Global Const $GENERAL_PUNISHMENT_EXPLOSION_HOLD_MS = 400
 
-; Tir : 2eme frame de $JAMES_ANIM_SHOOT, et elle seule (figee).
-Global Const $GENERAL_PUNISHMENT_SHOOT_FRAME = 1
+; Tir : image de $JAMES_ANIM_BACK_HAND_BLOCK, et elle seule (figee).
+Global Const $GENERAL_PUNISHMENT_SHOOT_FRAME = 0
 
 ; Tremblement d'ecran : vertical seul, haut/bas trois fois. Arme depuis un step
 ; CALL et non par un step $TCS_SCREEN_SHAKE : la colonne 4 de ce step est LUE DEUX
@@ -172,14 +172,14 @@ Func GeneralPunishment_BuildCutscene($bFlipX)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_Punishment1"), $GENERAL_PUNISHMENT_SAY_MS, 1, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_CHARGE, $GENERAL_PUNISHMENT_CHARGE_FRAME_FIRST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CHARGE, $GENERAL_PUNISHMENT_CHARGE_FRAME_FIRST, _
                     $GENERAL_PUNISHMENT_CHARGE_FRAME_LAST, $GENERAL_PUNISHMENT_FRAME_MS, _
                     $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $iChargeWaitMs, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "GeneralPunishment_OnExplode", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $GENERAL_PUNISHMENT_EXPLOSION_HOLD_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_Punishment2"), $GENERAL_PUNISHMENT_SAY_MS, 1, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_SHOOT, $GENERAL_PUNISHMENT_SHOOT_FRAME, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_HAND_BLOCK, $GENERAL_PUNISHMENT_SHOOT_FRAME, _
                     $GENERAL_PUNISHMENT_SHOOT_FRAME, $GENERAL_PUNISHMENT_FRAME_MS, _
                     $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_CALL, "GeneralPunishment_OnShoot", 0, 0, 0, 0, 0, 0], _

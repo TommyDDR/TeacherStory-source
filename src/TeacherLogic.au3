@@ -450,13 +450,13 @@ Func Teacher_GetDrinkAnimation($iDrinkType = -1)
 
     Switch $iDrinkType
         Case $PROF_DRINK_TYPE_BOTTLE
-            Return $JAMES_ANIM_DRINK_BOTTLE
+            Return $JAMES_ANIM_FRONT_HEAL2
 
         Case $PROF_DRINK_TYPE_JERRICAN
-            Return $JAMES_ANIM_DRINK_JERRICAN
+            Return $JAMES_ANIM_FRONT_HEAL3
     EndSwitch
 
-    Return $JAMES_ANIM_DRINK_GLASS
+    Return $JAMES_ANIM_FRONT_HEAL1
 EndFunc
 
 Func Teacher_AnimateHpChange($iDelta)
@@ -617,7 +617,7 @@ Func Teacher_Update()
     Local $bCtrlNow = $bDevKeys And (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
 
     If $bCtrlNow Then
-        Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
+        Teacher_SetAnimation($JAMES_ANIM_FRONT_STAND)
         Teacher_UpdateAnimationFrame()
         Return
     EndIf
@@ -694,46 +694,40 @@ Func Teacher_Update()
     ; il ne fait rien. Ailleurs (dont en school hors-tableau), pose neutre.
     Local $iNextAnim
     If Teacher_IsAtSchoolBackboard() Then
-        $iNextAnim = $JAMES_ANIM_WRITE
+        $iNextAnim = $JAMES_ANIM_FRONT_SCRIBE
     ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
-        $iNextAnim = $JAMES_ANIM_STAND_BACK
+        $iNextAnim = $JAMES_ANIM_BACK_STAND
     Else
-        $iNextAnim = $JAMES_ANIM_STAND_FACE
+        $iNextAnim = $JAMES_ANIM_FRONT_STAND
     EndIf
 
     If $fMoveX <> 0 Or $fMoveY <> 0 Then
         If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-            $iNextAnim = $JAMES_ANIM_WALK_BACK
+            $iNextAnim = $JAMES_ANIM_BACK_WALK
         Else
-            $iNextAnim = $JAMES_ANIM_WALK_FACE
+            $iNextAnim = $JAMES_ANIM_FRONT_WALK
         EndIf
     ElseIf $g_tScene[$SCENE_PROF_RESTING] Then
-        $iNextAnim = $JAMES_ANIM_RELAX
+        $iNextAnim = $JAMES_ANIM_FRONT_RELAX
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
         $g_tScene[$SCENE_PROF_FLIP_X] = True
     EndIf
 
     ; Chez soi, apres une action, James est en pyjama : ses deplacements (et la
-    ; pose immobile) basculent sur les anims pyjama. Pas d'anim pyjama dediee a
-    ; l'arret -> on gele la frame 0 de l'anim de marche correspondante. Le repos
-    ; (RELAX) garde sa propre anim et n'est pas concerne.
+    ; pose immobile) basculent sur les poses pyjama de l'original (marche
+    ; « pijama », arret « standPij », #1141). Le repos (RELAX) garde sa propre
+    ; anim et n'est pas concerne.
     If $g_bHomePyjama And Scene_IsHome() And Not $g_tScene[$SCENE_PROF_RESTING] Then
         Local $bMovingNow = ($fMoveX <> 0 Or $fMoveY <> 0)
         If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-            $iNextAnim = $JAMES_ANIM_PIJAMA_WALK_BACK
+            $iNextAnim = ($bMovingNow ? $JAMES_ANIM_BACK_PIJAMA : $JAMES_ANIM_BACK_STAND_PIJ)
         Else
-            $iNextAnim = $JAMES_ANIM_PIJAMA_WALK_FACE
+            $iNextAnim = ($bMovingNow ? $JAMES_ANIM_FRONT_PIJAMA : $JAMES_ANIM_FRONT_STAND_PIJ)
         EndIf
         Teacher_SetAnimation($iNextAnim)
-        If Not $bMovingNow Then
-            $g_tScene[$SCENE_PROF_FRAME] = 0
-            $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
-        Else
-            Teacher_UpdateAnimationFrame()
-        EndIf
+        Teacher_UpdateAnimationFrame()
         Return
     EndIf
-
     Teacher_SetAnimation($iNextAnim)
     Teacher_UpdateAnimationFrame()
 EndFunc
@@ -795,7 +789,7 @@ Func Teacher_StartPillAnimation()
     $g_bTeacherSpecialThrowSoundTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = False
-    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_TWINOID
+    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_TWINOIDE
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
@@ -1050,7 +1044,7 @@ Func Teacher_StartSpongeAnimation($iStudent)
     $g_bTeacherSpecialThrowSoundTriggered = False
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
     $g_tScene[$SCENE_PROF_FLIP_X] = ($g_aStudents[$iStudent][$STUDENT_WORLD_X] < $g_tScene[$SCENE_PROF_X])
-    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FINGER
+    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_LANCE
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
@@ -1081,15 +1075,15 @@ Func Teacher_StopSpecialAnimation()
     $g_bTeacherSpecialThrowSoundTriggered = False
     ScenePath_ClearCurrentPath()
     If $g_tScene[$SCENE_PROF_RESTING] Then
-        Teacher_SetAnimation($JAMES_ANIM_RELAX)
+        Teacher_SetAnimation($JAMES_ANIM_FRONT_RELAX)
         Return
     EndIf
     If Teacher_IsAtSchoolBackboard() Then
-        Teacher_SetAnimation($JAMES_ANIM_WRITE)
+        Teacher_SetAnimation($JAMES_ANIM_FRONT_SCRIBE)
     ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
-        Teacher_SetAnimation($JAMES_ANIM_STAND_BACK)
+        Teacher_SetAnimation($JAMES_ANIM_BACK_STAND)
     Else
-        Teacher_SetAnimation($JAMES_ANIM_STAND_FACE)
+        Teacher_SetAnimation($JAMES_ANIM_FRONT_STAND)
     EndIf
 EndFunc
 
@@ -1128,14 +1122,14 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
         ; vers une autre scene.
         If $g_bHomePyjama And Scene_IsHome() Then
             If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PIJAMA_WALK_BACK
+                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_PIJAMA
             Else
-                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_PIJAMA_WALK_FACE
+                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_PIJAMA
             EndIf
         ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_BACK
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_WALK
         Else
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_WALK_FACE
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_WALK
         EndIf
     EndIf
     Teacher_UpdateAnimationFrame()
@@ -1177,29 +1171,12 @@ Func Teacher_UpdateSpecialAnimation()
         Case $TEACHER_SPECIAL_ANIM_DRINK
             Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
             Local $iDrinkAnim = Teacher_GetDrinkAnimation()
-            Local $iFrameCount = Teacher_GetAnimationFrameCount($iDrinkAnim)
-            If $iFrameCount < 1 Then
-                $iFrameCount = 1
-            EndIf
-            Local $iFrame = 0
-            Local $iPreHoldMs = 0
-            ; Le flux de soin part quand James porte le verre a sa bouche = la
-            ; frame de "gorgee" (hold le plus long). Generique pour verre (6e
-            ; frame depuis #593), bouteille et jerrican (3e frame).
+            ; Le flux de soin part quand James porte la boisson a sa bouche = l'etape
+            ; de "gorgee" de la sequence de l'original (la plus longue).
             Local $iParticlesStartMs = Teacher_GetDrinkStreamStartMs($iDrinkAnim)
 
-            For $i = 0 To $iFrameCount - 1
-                Local $iFrameEndMs = $iPreHoldMs + Teacher_GetDrinkFrameDurationMs($iDrinkAnim, $i)
-                If $iElapsedMs < $iFrameEndMs Then
-                    $iFrame = $i
-                    ExitLoop
-                EndIf
-                $iPreHoldMs = $iFrameEndMs
-                $iFrame = $i
-            Next
-
             $g_tScene[$SCENE_PROF_ANIM] = $iDrinkAnim
-            $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+            $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetColumnAtMs($iDrinkAnim, $iElapsedMs)
 
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iParticlesStartMs Then
                 ; Regain d'un objet de boisson : il garde son propre SFX de soin.
@@ -1214,23 +1191,23 @@ Func Teacher_UpdateSpecialAnimation()
 
         Case $TEACHER_SPECIAL_ANIM_PILL
             Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
-            Local $iFrame = 0
-            If $iElapsedMs >= ($JAMES_PILL_ANIM_FRAME_MS * 2) Then
-                $iFrame = 2
-            ElseIf $iElapsedMs >= $JAMES_PILL_ANIM_FRAME_MS Then
-                $iFrame = 1
-            EndIf
+            ; Clip de l'original (twinoide, #1141) : James sort la pilule, la lance,
+            ; elle tourne en l'air (interpolation de mouvement) et il l'avale. Le
+            ; whoosh part avec le lancer, l'impact quand la pilule atteint la bouche.
+            Local $iPillAnim = $JAMES_ANIM_FRONT_TWINOIDE
+            Local $iThrowMs = 0, $iImpactMs = 0
+            Teacher_GetPillTimings($iThrowMs, $iImpactMs)
 
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_TWINOID
-            $g_tScene[$SCENE_PROF_FRAME] = $iFrame
+            $g_tScene[$SCENE_PROF_ANIM] = $iPillAnim
+            $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetColumnAtMs($iPillAnim, $iElapsedMs)
 
             ; Jet de la pilule en l'air (depart du projectile) : whoosh court.
-            If Not $g_bTeacherSpecialThrowSoundTriggered And $iElapsedMs >= ($JAMES_PILL_ANIM_FRAME_MS * 2) Then
+            If Not $g_bTeacherSpecialThrowSoundTriggered And $iElapsedMs >= $iThrowMs Then
                 Sound_PlaySfx("assets/sounds/sfx/45__SFX_windShort.wav")
                 $g_bTeacherSpecialThrowSoundTriggered = True
             EndIf
 
-            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
+            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iImpactMs Then
                 Local $iBurstX = 0
                 Local $iBurstY = 0
                 If Teacher_GetPillBurstScreenPoint($iBurstX, $iBurstY) Then
@@ -1244,19 +1221,21 @@ Func Teacher_UpdateSpecialAnimation()
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
 
-            If $iElapsedMs >= (($JAMES_PILL_ANIM_FRAME_MS * 2) + $JAMES_PILL_FRAME_HOLD_MS) Then
+            If $iElapsedMs >= JamesClip_GetDurationMs($iPillAnim) Then
                 Teacher_StopSpecialAnimation()
             EndIf
             Return True
 
         Case $TEACHER_SPECIAL_ANIM_SPONGE
             Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
+            ; Lancer de l'original (TA_Throw, #1141) : ses 3 images, puis le bras tendu
+            ; (derniere) tenu pendant le vol de l'eponge.
             Local $iFrame = Int($iElapsedMs / $JAMES_SPONGE_THROW_FRAME_MS)
-            If $iFrame > 3 Then
-                $iFrame = 3
+            If $iFrame > 2 Then
+                $iFrame = 2
             EndIf
 
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FINGER
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_LANCE
             $g_tScene[$SCENE_PROF_FRAME] = $iFrame
 
             ; Jet de l'eponge (depart du projectile, fin des frames de lancer) : whoosh long.
@@ -1287,79 +1266,62 @@ EndFunc
 
 Func Teacher_GetDrinkHealAmount($iAnim)
     Switch $iAnim
-        Case $JAMES_ANIM_DRINK_BOTTLE
+        Case $JAMES_ANIM_FRONT_HEAL2
             Return Items_GetDrinkHealAmountByDrinkType($PROF_DRINK_TYPE_BOTTLE)
-        Case $JAMES_ANIM_DRINK_JERRICAN
+        Case $JAMES_ANIM_FRONT_HEAL3
             Return Items_GetDrinkHealAmountByDrinkType($PROF_DRINK_TYPE_JERRICAN)
         Case Else
             Return Items_GetDrinkHealAmountByDrinkType($PROF_DRINK_TYPE_GLASS)
     EndSwitch
 EndFunc
 
-Func Teacher_GetDrinkFrameDurationMs($iAnim, $iFrame)
-    Switch $iAnim
-        Case $JAMES_ANIM_DRINK_GLASS
-            ; 7 frames depuis #593 : la gorgee (hold long) est sur la 6e frame.
-            Local $aGlassDurations[7] = [250, 250, 200, 200, 200, 1000, 250]
-            If $iFrame >= 0 And $iFrame < UBound($aGlassDurations) Then
-                Return $aGlassDurations[$iFrame]
-            EndIf
-
-        Case $JAMES_ANIM_DRINK_BOTTLE
-            Local $aBottleDurations[3] = [500, 500, 1500]
-            If $iFrame >= 0 And $iFrame < UBound($aBottleDurations) Then
-                Return $aBottleDurations[$iFrame]
-            EndIf
-
-        Case $JAMES_ANIM_DRINK_JERRICAN
-            Local $aJerricanDurations[5] = [250, 250, 1000, 250, 500]
-            If $iFrame >= 0 And $iFrame < UBound($aJerricanDurations) Then
-                Return $aJerricanDurations[$iFrame]
-            EndIf
-    EndSwitch
-
-    Return 250
+; Les boissons de soin jouent les clips de l'original (heal1/2/3 : verre,
+; bouteille, jerrican), avec leur sequence et leurs durees (#1141). Une ETAPE de
+; la sequence est une image tenue un temps donne ; plusieurs etapes peuvent
+; montrer la meme colonne.
+Func Teacher_GetDrinkFrameDurationMs($iAnim, $iStep)
+    Return JamesClip_GetStepMs($iAnim, $iStep)
 EndFunc
 
 Func Teacher_GetDrinkAnimationTotalDurationMs($iAnim)
-    Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
-    If $iFrameCount < 1 Then
-        Return 0
-    EndIf
-
-    Local $iTotalMs = 0
-    For $i = 0 To $iFrameCount - 1
-        $iTotalMs += Teacher_GetDrinkFrameDurationMs($iAnim, $i)
-    Next
-    Return $iTotalMs
+    Return JamesClip_GetDurationMs($iAnim)
 EndFunc
 
-; Delai (ms) avant le debut du flux de soin d'une animation de boisson : cumul
-; des durees des frames precedant la frame de "gorgee". Cette derniere est
-; identifiee comme la frame au hold le plus long (le verre reste a la bouche) :
-; verre 7 frames -> 6e frame, bouteille/jerrican -> 3e frame (comportement
-; historique preserve). Issue #593.
+; Delai (ms) avant le debut du flux de soin : debut de l'etape de "gorgee", la
+; plus longue de la sequence (le verre reste a la bouche). Issue #593.
 Func Teacher_GetDrinkStreamStartMs($iAnim)
-    Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
-    If $iFrameCount < 1 Then
-        Return 0
-    EndIf
-
-    Local $iDrinkFrame = 0
+    Local $iSteps = JamesClip_GetStepCount($iAnim)
+    Local $iDrinkStep = 0
     Local $iMaxMs = -1
-    For $i = 0 To $iFrameCount - 1
-        Local $iMs = Teacher_GetDrinkFrameDurationMs($iAnim, $i)
+    For $i = 0 To $iSteps - 1
+        Local $iMs = JamesClip_GetStepMs($iAnim, $i)
         If $iMs > $iMaxMs Then
             $iMaxMs = $iMs
-            $iDrinkFrame = $i
+            $iDrinkStep = $i
         EndIf
     Next
 
     Local $iStartMs = 0
-    For $i = 0 To $iDrinkFrame - 1
-        $iStartMs += Teacher_GetDrinkFrameDurationMs($iAnim, $i)
+    For $i = 0 To $iDrinkStep - 1
+        $iStartMs += JamesClip_GetStepMs($iAnim, $i)
     Next
     Return $iStartMs
+EndFunc
+
+; Instants (ms depuis le debut du clip twinoide) du lancer de la pilule et de
+; son arrivee a la bouche : debut de l'etape $JAMES_PILL_THROW_STEP, et debut de
+; l'avant-derniere etape (fin de l'interpolation de mouvement de la pilule).
+Func Teacher_GetPillTimings(ByRef $iThrowMs, ByRef $iImpactMs)
+    Local $iAnim = $JAMES_ANIM_FRONT_TWINOIDE
+    Local $iSteps = JamesClip_GetStepCount($iAnim)
+    $iThrowMs = 0
+    $iImpactMs = 0
+    Local $iAcc = 0
+    For $i = 0 To $iSteps - 1
+        If $i = $JAMES_PILL_THROW_STEP Then $iThrowMs = $iAcc
+        If $i = $iSteps - 2 Then $iImpactMs = $iAcc
+        $iAcc += JamesClip_GetStepMs($iAnim, $i)
+    Next
 EndFunc
 
 Func Teacher_GetDrinkParticlePathPoints(ByRef $iFeetX, ByRef $iFeetY, ByRef $iHeadX, ByRef $iHeadY)
@@ -1375,6 +1337,10 @@ Func Teacher_GetDrinkParticlePathPoints(ByRef $iFeetX, ByRef $iFeetY, ByRef $iHe
     Return True
 EndFunc
 
+; Clip vu au dernier tick : une animation posee directement dans
+; $SCENE_PROF_ANIM, sans Teacher_SetAnimation, relance aussi son horloge.
+Global $g_iTeacherClipAnimSeen = -1
+
 Func Teacher_SetAnimation($iAnim)
     If $g_tScene[$SCENE_PROF_ANIM] = $iAnim Then
         Return
@@ -1383,8 +1349,17 @@ Func Teacher_SetAnimation($iAnim)
     $g_tScene[$SCENE_PROF_ANIM] = $iAnim
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    $g_iTeacherClipAnimSeen = $iAnim
 EndFunc
 
+; Fait avancer l'image de James (issue #1141). $SCENE_PROF_FRAME est une COLONNE
+; de la feuille, c.-a-d. une image distincte du clip. Trois rythmes :
+;   - marche : la sequence de l'original a cadence fixe ($WALK_FRAME_DEFAULT_MS par
+;     etape) -- l'original la fait avancer au pas, pas a sa timeline ;
+;   - cadence imposee par une cinematique ($g_iTeacherCutsceneAnimFrameMs) : les
+;     colonnes en boucle a ce rythme, comme avant #1141 ;
+;   - sinon : la sequence de l'original avec ses durees par image et son mode de
+;     fin (boucle, une fois, reprise de boucle), depuis le debut du clip.
 Func Teacher_UpdateAnimationFrame()
     ; Frame fige par une cinematique (TCS_JUMP_NODE / TCS_ANIM_ONCE) : on ne fait
     ; pas avancer le frame courant (le step le pilote lui-meme si besoin).
@@ -1392,30 +1367,40 @@ Func Teacher_UpdateAnimationFrame()
         Return
     EndIf
 
-    Local $iFrameCount = Teacher_GetAnimationFrameCount($g_tScene[$SCENE_PROF_ANIM])
-    If $iFrameCount <= 1 Then
-        $g_tScene[$SCENE_PROF_FRAME] = 0
+    Local $iAnim = $g_tScene[$SCENE_PROF_ANIM]
+    If $iAnim <> $g_iTeacherClipAnimSeen Then
+        $g_iTeacherClipAnimSeen = $iAnim
+        $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    EndIf
+    Local $iElapsed = Int(TimerDiff($g_tScene[$SCENE_PROF_ANIM_TIMER]))
+
+    If Teacher_IsWalkAnimation($iAnim) Then
+        Local $iSteps = JamesClip_GetStepCount($iAnim)
+        $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetStepColumn($iAnim, Mod(Int($iElapsed / $WALK_FRAME_DEFAULT_MS), $iSteps))
         Return
     EndIf
 
-    Local $iFrameMs = $WALK_FRAME_DEFAULT_MS
     If $g_iTeacherCutsceneAnimFrameMs > 0 Then
-        $iFrameMs = $g_iTeacherCutsceneAnimFrameMs
-    EndIf
-
-    If TimerDiff($g_tScene[$SCENE_PROF_ANIM_TIMER]) < $iFrameMs Then
+        Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
+        If $iFrameCount <= 1 Then
+            $g_tScene[$SCENE_PROF_FRAME] = 0
+            Return
+        EndIf
+        If $iElapsed < $g_iTeacherCutsceneAnimFrameMs Then Return
+        $g_tScene[$SCENE_PROF_FRAME] = Mod($g_tScene[$SCENE_PROF_FRAME] + 1, $iFrameCount)
+        $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
         Return
     EndIf
 
-    $g_tScene[$SCENE_PROF_FRAME] = Mod($g_tScene[$SCENE_PROF_FRAME] + 1, $iFrameCount)
-    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetColumnAtMs($iAnim, $iElapsed)
 EndFunc
+
 
 ; True si l'anim est une des anims de marche de James (normale ou pyjama).
 Func Teacher_IsWalkAnimation($iAnim)
     Switch $iAnim
-        Case $JAMES_ANIM_WALK_FACE, $JAMES_ANIM_WALK_BACK, _
-                $JAMES_ANIM_PIJAMA_WALK_FACE, $JAMES_ANIM_PIJAMA_WALK_BACK
+        Case $JAMES_ANIM_FRONT_WALK, $JAMES_ANIM_BACK_WALK, _
+                $JAMES_ANIM_FRONT_PIJAMA, $JAMES_ANIM_BACK_PIJAMA
             Return True
     EndSwitch
     Return False
@@ -1428,7 +1413,7 @@ EndFunc
 ; cutscene) ecrivent $SCENE_PROF_X/Y et une anim WALK_*, le son suit sans qu'on
 ; ait a jumeler play/stop a chaque site. Le double critere ecarte deux faux pas :
 ;   - teleportation : grand saut d'1 frame, mais hors anim de marche ;
-;   - idle pyjama chez soi : anim WALK figee frame 0, mais position immobile.
+;   - anim de marche affichee a l'arret : anim de marche, mais position immobile.
 Func Teacher_UpdateFootstepSound()
     Static Local $fPrevX = -99999, $fPrevY = -99999
     Local $fX = $g_tScene[$SCENE_PROF_X]
@@ -1444,11 +1429,9 @@ Func Teacher_UpdateFootstepSound()
             Or StudentWalk_IsAnyWalking())
 EndFunc
 
+; Nombre d'images distinctes (colonnes) d'un clip de James.
 Func Teacher_GetAnimationFrameCount($iAnim)
-    If $iAnim < 0 Or $iAnim >= UBound($g_aJamesFrameCounts) Then
-        Return 1
-    EndIf
-    Return $g_aJamesFrameCounts[$iAnim]
+    Return JamesClip_GetColumnCount($iAnim)
 EndFunc
 
 Func Teacher_GetSpongeAnimationProgress()

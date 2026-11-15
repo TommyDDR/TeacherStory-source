@@ -9,7 +9,7 @@
 ;
 ; James interroge, l'eleve baragouine, James tranche :
 ;
-;   1. Il marche jusqu'au node ATTACK et pointe du doigt : $JAMES_ANIM_FINGER,
+;   1. Il marche jusqu'au node ATTACK et pointe du doigt : $JAMES_ANIM_BACK_FINGER_COOL,
 ;      ses deux premieres frames seulement, figee sur la seconde.
 ;
 ;   2. Il lance [T_BeginTeach] (dont le ::name:: est le PRENOM de l'eleve vise)
@@ -20,12 +20,12 @@
 ;   3. L'eleve repond : $QUESTION_ATTACK_TALK_COUNT « bla » montent au-dessus de
 ;      sa tete, et tant qu'il parle sa bouche alterne entre $STUDENT_MOUTH_OOH et
 ;      $STUDENT_MOUTH_SOURIRE. James, lui, attend en tapant du pied
-;      ($JAMES_ANIM_TAPE_PIED_BACK, en boucle) -- mais il COUPE la parole :
+;      ($JAMES_ANIM_BACK_CROISE, en boucle) -- mais il COUPE la parole :
 ;      $QUESTION_ATTACK_TAP_FOOT_MS et il tranche, que l'eleve ait fini ou non.
 ;      La reponse continue alors par-dessus la suite de la sequence ; c'est
 ;      SkillCast_ArePostAnimationsDone qui l'attend, avant le retour au tableau.
 ;
-;   4. Il tranche : 2eme frame de $JAMES_ANIM_SHOOT (figee), [T_AllRight] et un
+;   4. Il tranche : image de $JAMES_ANIM_BACK_HAND_BLOCK (figee), [T_AllRight] et un
 ;      son d'attaque, puis un Fx_PalmLight au bout de sa main -- en BLANC, et non
 ;      dans la couleur source de l'effet.
 ;
@@ -52,16 +52,16 @@
 ; Duree d'une frame des animations de James, alignee sur $g_aSkillCastAnims.
 Global Const $QUESTION_ATTACK_FRAME_MS = 90
 
-; Le doigt pointe : les deux premieres frames de $JAMES_ANIM_FINGER (3 au total),
+; Le doigt pointe : les deux premieres frames de $JAMES_ANIM_BACK_FINGER_COOL (2 au total),
 ; figee sur la seconde.
 Global Const $QUESTION_ATTACK_FINGER_FRAME_FIRST = 0
 Global Const $QUESTION_ATTACK_FINGER_FRAME_LAST = 1
 
-; L'attente en tapant du pied : les 3 DERNIERES frames de
-; $JAMES_ANIM_TAPE_PIED_BACK (5 au total), bouclees tout le temps que dure la
+; L'attente en tapant du pied : la boucle de l'original (colonnes 3-4) de
+; $JAMES_ANIM_BACK_CROISE (5 au total), bouclee tout le temps que dure la
 ; reaction de l'eleve. Le step entre directement sur la premiere frame de la
-; plage : les deux premieres de l'anim ne sont pas jouees.
-Global Const $QUESTION_ATTACK_TAP_FOOT_FRAME_FIRST = 2
+; plage : l'entree du geste n'est pas jouee.
+Global Const $QUESTION_ATTACK_TAP_FOOT_FRAME_FIRST = 3
 Global Const $QUESTION_ATTACK_TAP_FOOT_FRAME_LAST = 4
 
 ; Repliques lancees en asynchrone : elles restent affichees par-dessus la suite.
@@ -94,8 +94,8 @@ Global Const $QUESTION_ATTACK_MOUTH_MS = 140
 ; suite de la sequence part par-dessus la fin des « bla », James coupe la parole.
 Global Const $QUESTION_ATTACK_TAP_FOOT_MS = 1000
 
-; Le verdict : 2eme frame de $JAMES_ANIM_SHOOT, et elle seule (figee).
-Global Const $QUESTION_ATTACK_SHOOT_FRAME = 1
+; Le verdict : image de $JAMES_ANIM_BACK_HAND_BLOCK, et elle seule (figee).
+Global Const $QUESTION_ATTACK_SHOOT_FRAME = 0
 Global Const $QUESTION_ATTACK_SHOOT_SFX = "assets/sounds/sfx/57__SFX_teacherAttack03.wav"
 ; Delai entre la pose de tir et l'eclair a la main.
 Global Const $QUESTION_ATTACK_SHOOT_TO_PALM_MS = 200
@@ -139,16 +139,16 @@ Func QuestionAttack_BuildCutscene($bFlipX)
     Local $aSteps[18][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, $QUESTION_ATTACK_FINGER_FRAME_FIRST, $QUESTION_ATTACK_FINGER_FRAME_LAST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, $QUESTION_ATTACK_FINGER_FRAME_FIRST, $QUESTION_ATTACK_FINGER_FRAME_LAST, _
                     $QUESTION_ATTACK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_SAY, $sQuestionLine, $QUESTION_ATTACK_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_CALL, "QuestionAttack_OnQuestion", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_TAPE_PIED_BACK, $QUESTION_ATTACK_TAP_FOOT_FRAME_FIRST, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_CROISE, $QUESTION_ATTACK_TAP_FOOT_FRAME_FIRST, _
                     $QUESTION_ATTACK_TAP_FOOT_FRAME_LAST, $QUESTION_ATTACK_FRAME_MS, _
                     $TCS_ANIM_RANGE_LOOP, $QUESTION_ATTACK_TAP_FOOT_MS, $bFlipX], _
             [$TCS_SAY, L10n_Get("T_AllRight"), $QUESTION_ATTACK_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $QUESTION_ATTACK_SHOOT_SFX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_SHOOT, $QUESTION_ATTACK_SHOOT_FRAME, $QUESTION_ATTACK_SHOOT_FRAME, _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_HAND_BLOCK, $QUESTION_ATTACK_SHOOT_FRAME, $QUESTION_ATTACK_SHOOT_FRAME, _
                     $QUESTION_ATTACK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_WAIT, $QUESTION_ATTACK_SHOOT_TO_PALM_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "QuestionAttack_OnPalmLight", 0, 0, 0, 0, 0, 0], _

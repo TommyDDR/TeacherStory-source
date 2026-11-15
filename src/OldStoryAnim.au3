@@ -44,11 +44,12 @@ Global Const $OLD_STORY_SAY_TO_FADE_MS = 1000
 Global Const $OLD_STORY_FADE_MS = 500
 ; Couleur du fondu, en RGB (et non en ARGB : $TCS_SCENE_FADE porte son alpha).
 Global Const $OLD_STORY_FADE_COLOR = 0x000000
-; Duree d'une frame de $JAMES_ANIM_TALK, alignee sur $g_aSkillCastAnims.
+; Duree d'une frame de $JAMES_ANIM_BACK_TALK, alignee sur $g_aSkillCastAnims.
 Global Const $OLD_STORY_FRAME_MS = 90
-; Pose tenue au videoprojecteur : 5e image de $JAMES_ANIM_BACKBOARD (qui en
-; compte 8), en base 0. Figee, pas jouee -- l'anecdote se conclut sur une pose.
-Global Const $OLD_STORY_BACKBOARD_FRAME = 4
+; Pose tenue au videoprojecteur : 3e image de $JAMES_ANIM_FRONT_WAIT (pose
+; d'ecoute de l'original), en base 0. Figee, pas jouee -- l'anecdote se conclut
+; sur une pose.
+Global Const $OLD_STORY_BACKBOARD_FRAME = 2
 ; flip_x au videoprojecteur : le sprite non retourne regarde vers la droite, et
 ; James est a l'extreme droite de la salle -- il se retourne donc vers la gauche.
 Global Const $OLD_STORY_LOOK_LEFT = 1
@@ -69,13 +70,13 @@ Func OldStory_BuildCutscene($bFlipX)
     Local $aSteps[15][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_TALK, 0, $OLD_STORY_FRAME_MS, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_TALK, 0, $OLD_STORY_FRAME_MS, 0, $bFlipX, 0, 0], _
             [$TCS_SAY, L10n_Get("T_OldStory1"), $OLD_STORY_SAY_MS, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $OLD_STORY_SAY_TO_FADE_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_OUT, $OLD_STORY_FADE_MS, $OLD_STORY_FADE_COLOR, 0, 0, 0, 0], _
             [$TCS_TELEPORT, $iVideoProjX, $iVideoProjY, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $OLD_STORY_LOOK_LEFT, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACKBOARD, $OLD_STORY_BACKBOARD_FRAME, 0, 0, $OLD_STORY_LOOK_LEFT, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_WAIT, $OLD_STORY_BACKBOARD_FRAME, 0, 0, $OLD_STORY_LOOK_LEFT, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $OLD_STORY_FADE_MS, $OLD_STORY_FADE_COLOR, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_OldStory2"), $OLD_STORY_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
@@ -94,7 +95,7 @@ EndFunc
 ;   qu'elle est encore a l'ecran, ce qui fait monter les icones de perte de vie
 ;   des eleves PENDANT que James conclut.
 ;
-; - le $TCS_ANIM du step 3 est instantane et laisse $JAMES_ANIM_TALK TOURNER : il
+; - le $TCS_ANIM du step 3 est instantane et laisse $JAMES_ANIM_BACK_TALK TOURNER : il
 ;   parle donc encore pendant l'attente et l'extinction. C'est voulu, l'anecdote
 ;   continue hors bulle -- c'est meme tout le propos de l'ellipse.
 ;
@@ -103,7 +104,7 @@ EndFunc
 ;   et c'est le fondu retour (10) qui le revele a sa nouvelle place.
 ;
 ; - au videoprojecteur il ne joue AUCUNE animation : $TCS_ANIM_FRAME gele une
-;   image de $JAMES_ANIM_BACKBOARD, et il conclut son anecdote sur cette pose
+;   image de $JAMES_ANIM_FRONT_WAIT, et il conclut son anecdote sur cette pose
 ;   figee. Le $TCS_MOVE_NODE du retour (step 14) degele le frame et lui rend sa
 ;   marche.
 ;

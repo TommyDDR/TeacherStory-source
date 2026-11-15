@@ -55,34 +55,27 @@ Func Render_DisposeTeacherGlowCache()
     Next
 EndFunc
 
+; Case (clip, colonne) de la feuille de James, en bitmap autonome : source des
+; contours (glow permanent, halo evenementiel, contour des degats). La case
+; deborde le cadre logique de $JAMES_CELL_PAD_X / $JAMES_CELL_PAD_Y (#1141) : un
+; contour se dessine donc a l'origine du sprite moins ce debord moins sa marge.
+Func Render_CreateTeacherCellBitmap($iAnim, $iFrame)
+    If $g_aAssets[$ASSET_PROF_BODY] = 0 Then Return 0
+    Return Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], $iFrame * $JAMES_CELL_WIDTH, _
+            $iAnim * $JAMES_CELL_HEIGHT, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
+EndFunc
+
+; Le glow permanent est cuit a la demande, une case a la fois : la feuille de
+; l'original compte plusieurs centaines de cases (#1141), les cuire toutes au
+; demarrage coutait plus qu'elles ne servent. Seules les poses debout, les plus
+; vues, sont prechauffees.
 Func Render_PrewarmTeacherGlowCache()
     Render_DisposeTeacherGlowCache()
     If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
         Return
     EndIf
-
-    For $iAnim = 0 To UBound($g_aJamesFrameCounts) - 1
-        Local $iFrameCount = Teacher_GetAnimationFrameCount($iAnim)
-        If $iFrameCount < 1 Then
-            ContinueLoop
-        EndIf
-        If $iFrameCount > $JAMES_GLOW_MAX_FRAMES Then
-            $iFrameCount = $JAMES_GLOW_MAX_FRAMES
-        EndIf
-
-        For $iFrame = 0 To $iFrameCount - 1
-            Local $hFrameBitmap = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], $iFrame * $JAMES_FRAME_WIDTH, $iAnim * $JAMES_FRAME_HEIGHT, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
-            If $hFrameBitmap = 0 Then
-                ContinueLoop
-            EndIf
-
-            $g_aJamesGlowBitmap[$iAnim][$iFrame] = Render_CreateJamesGlowBitmap($hFrameBitmap)
-            If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
-                $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = Render_CreateMirroredBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame])
-            EndIf
-            _GDIPlus_BitmapDispose($hFrameBitmap)
-        Next
-    Next
+    Render_GetTeacherGlowBitmap($JAMES_ANIM_FRONT_STAND, 0, False)
+    Render_GetTeacherGlowBitmap($JAMES_ANIM_BACK_STAND, 0, False)
 EndFunc
 
 Func Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX = False)
@@ -91,6 +84,16 @@ Func Render_GetTeacherGlowBitmap($iAnim, $iFrame, $bFlipX = False)
     EndIf
     If $iFrame < 0 Or $iFrame >= UBound($g_aJamesGlowBitmap, 2) Then
         Return 0
+    EndIf
+
+    If $g_aJamesGlowBitmap[$iAnim][$iFrame] = 0 Then
+        Local $hFrameBitmap = Render_CreateTeacherCellBitmap($iAnim, $iFrame)
+        If $hFrameBitmap = 0 Then Return 0
+        $g_aJamesGlowBitmap[$iAnim][$iFrame] = Render_CreateJamesGlowBitmap($hFrameBitmap)
+        _GDIPlus_BitmapDispose($hFrameBitmap)
+        If $g_aJamesGlowBitmap[$iAnim][$iFrame] <> 0 Then
+            $g_aJamesGlowFlipBitmap[$iAnim][$iFrame] = Render_CreateMirroredBitmap($g_aJamesGlowBitmap[$iAnim][$iFrame])
+        EndIf
     EndIf
 
     If $bFlipX Then
@@ -142,7 +145,7 @@ Func Render_GetTeacherGlowOverrideBitmap($iAnim, $iFrame, $bFlipX = False)
     EndIf
 
     Local $hFrame = Render_CreateBitmapFromImageFrame($g_aAssets[$ASSET_PROF_BODY], _
-            $iFrame * $JAMES_FRAME_WIDTH, $iAnim * $JAMES_FRAME_HEIGHT, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT)
+            $iFrame * $JAMES_CELL_WIDTH, $iAnim * $JAMES_CELL_HEIGHT, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
     If $hFrame = 0 Then
         Return 0
     EndIf
@@ -435,7 +438,7 @@ Func Render_DrawTeacher()
     ; sol sous ses pieds n'a pas de sens. Le test sur l'anim courante couvre les
     ; 3 phases de la cinematique (intro / boucle / outro) et l'ombre revient des
     ; qu'il repart vers la sortie.
-    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_CORRECT Then
+    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_CORRECT Then
         Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
                 $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
                 $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)
@@ -534,7 +537,7 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iDstX += Render_ScaledOffset($iHitDx)
         $iDstY += Render_ScaledOffset($iHitDy)
     EndIf
-    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $iAnim = $JAMES_ANIM_COMPUTER Then
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $iAnim = $JAMES_ANIM_BACK_ORDI Then
         $iDstX += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X)
         $iDstY += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y)
     EndIf
@@ -590,8 +593,14 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iFrame = 0
     EndIf
 
-    Local $iSrcX = $iFrame * $JAMES_FRAME_WIDTH
-    Local $iSrcY = $iAnim * $JAMES_FRAME_HEIGHT
+    ; Case entiere de la feuille (#1141) : elle deborde le cadre logique de
+    ; $JAMES_CELL_PAD_X de chaque cote et de $JAMES_CELL_PAD_Y au-dessus.
+    Local $iSrcX = $iFrame * $JAMES_CELL_WIDTH
+    Local $iSrcY = $iAnim * $JAMES_CELL_HEIGHT
+    Local $iCellDstX = $iDstX - Render_ScaledOffset($JAMES_CELL_PAD_X)
+    Local $iCellDstY = $iDstY - Render_ScaledOffset($JAMES_CELL_PAD_Y)
+    Local $iCellDstW = Render_ScaledSize($JAMES_CELL_WIDTH)
+    Local $iCellDstH = Render_ScaledSize($JAMES_CELL_HEIGHT)
     Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
 
     If $bFlipX And $g_hJamesFlip <> 0 Then
@@ -608,8 +617,8 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     If $hGlowBitmap <> 0 Then
         Local $iGlowWidth = _GDIPlus_ImageGetWidth($hGlowBitmap)
         Local $iGlowHeight = _GDIPlus_ImageGetHeight($hGlowBitmap)
-        Local $iGlowDstX = $iDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
-        Local $iGlowDstY = $iDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
+        Local $iGlowDstX = $iCellDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
+        Local $iGlowDstY = $iCellDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
         Local $iGlowDstWidth = Render_ScaledSize($iGlowWidth)
         Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
         ; Copie PARGB (issue #1039).
@@ -628,8 +637,8 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         If $hHitGlow <> 0 Then
             Local $iHitGlowWidth = _GDIPlus_ImageGetWidth($hHitGlow)
             Local $iHitGlowHeight = _GDIPlus_ImageGetHeight($hHitGlow)
-            Local $iHitGlowDstX = $iDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
-            Local $iHitGlowDstY = $iDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
+            Local $iHitGlowDstX = $iCellDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
+            Local $iHitGlowDstY = $iCellDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
             ; Handle partage (issue #737), ne pas disposer.
             Local $hHitGlowAttribs = Render_ApplyFadeImageAttributes($fHitGlowAlpha)
             If $hHitGlowAttribs <> 0 Then
@@ -646,14 +655,14 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     EndIf
 
     If $fAlpha >= 0.995 Then
-        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+        _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH)
     Else
         ; Handle partage (issue #737), ne pas disposer.
         Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttributes <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $hAttributes)
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH, $hAttributes)
         Else
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_FRAME_WIDTH, $JAMES_FRAME_HEIGHT, $iDstX, $iDstY, $iDstWidth, $iDstHeight)
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH)
         EndIf
     EndIf
     Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha)
@@ -662,31 +671,23 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
 EndFunc
 
-; Dessine le chapeau debloque/porte au-dessus de la tete de James (issue #444).
-; Appele uniquement dans le chemin spritesheet (pas sur les sprites override :
-; malade, cinematiques). Variante de dos ("-2") et miroir selon l'animation /
-; le flip horizontal ; rien si tete nue ($g_sSelectedHat = "").
-; Position = ancrage tete (par animation/frame) + offset propre au chapeau.
+; Dessine le chapeau debloque/porte sur la tete de James (issue #444). Appele
+; uniquement dans le chemin spritesheet (pas sur les sprites override : malade,
+; cinematiques) ; rien si tete nue ($g_sSelectedHat = ""). Placement de
+; l'original, image par image (Hats_GetFramePlacement, issue #1141).
 Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1.0)
     Local $iIdx = Hats_GetSelectedIndex()
     If $iIdx < 0 Then Return
 
-    ; Offset 1 : ancrage de la tete pour cette animation / frame.
-    Local $bShow = True, $iHeadCx = 13, $iHeadBotY = 8, $bBack = False
-    Hats_GetAnimPlacement($iAnim, $iFrame, $bShow, $iHeadCx, $iHeadBotY, $bBack)
-    If Not $bShow Then Return
-
-    ; Offset 2 : decalage additionnel propre au chapeau porte (distinct de dos).
-    Local $iHatDx = 0, $iHatDy = 0
-    Hats_GetHatOffset($iIdx, $bBack, $iHatDx, $iHatDy)
+    Local $fLeft = 0, $fTop = 0, $bBack = False, $bMirrored = False
+    If Not Hats_GetFramePlacement($iIdx, $iAnim, $iFrame, $bFlipX, $fLeft, $fTop, $bBack, $bMirrored) Then Return
 
     Local $iVariant
     If $bBack Then
-        $iVariant = $bFlipX ? $HAT_BMP_BACK_FLIP : $HAT_BMP_BACK
+        $iVariant = $bMirrored ? $HAT_BMP_BACK_FLIP : $HAT_BMP_BACK
     Else
-        $iVariant = $bFlipX ? $HAT_BMP_FRONT_FLIP : $HAT_BMP_FRONT
+        $iVariant = $bMirrored ? $HAT_BMP_FRONT_FLIP : $HAT_BMP_FRONT
     EndIf
-
     Local $hHat = $g_aHatBitmaps[$iIdx][$iVariant]
     If $hHat = 0 Then Return
 
@@ -694,11 +695,10 @@ Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1
     Local $iHatH = _GDIPlus_ImageGetHeight($hHat)
     If $iHatW <= 0 Or $iHatH <= 0 Then Return
 
-    ; Combine les deux offsets puis applique le miroir horizontal sur l'axe X.
-    Local $iCx = $iHeadCx + $iHatDx
-    If $bFlipX Then $iCx = $JAMES_FRAME_WIDTH - $iCx
-    Local $iX = $iDstX + Render_ScaledOffset($iCx - Int($iHatW / 2))
-    Local $iY = $iDstY + Render_ScaledOffset(($iHeadBotY + $iHatDy) - $iHatH)
+    ; Coin du bitmap en px du cadre logique, arrondi signe (cf. #591 : Int() tronque
+    ; vers zero et decalerait d'un pixel une position negative).
+    Local $iX = $iDstX + Render_ScaledOffset(Floor($fLeft + 0.5))
+    Local $iY = $iDstY + Render_ScaledOffset(Floor($fTop + 0.5))
     Local $iDstW = Render_ScaledSize($iHatW)
     Local $iDstH = Render_ScaledSize($iHatH)
 
@@ -717,9 +717,9 @@ EndFunc
 
 ; --- Veste au vent de James (US #802, generalisee #848) ------------------------
 ; Bande de $JAMES_VESTE_VENT_FRAME_COUNT frames posee par-dessus la veste des que
-; James affiche $JAMES_ANIM_CHARGE -- REGLE GENERALE : la mise en scene qui a arme
+; James affiche $JAMES_ANIM_BACK_CHARGE -- REGLE GENERALE : la mise en scene qui a arme
 ; la charge n'a rien a declarer, et aucune ne peut plus allumer la bande seule.
-; $JAMES_ANIM_CHARGE_BACK en est exclue : l'ancre ci-dessous est calee de face.
+; $JAMES_ANIM_BACK_CHARGE2 en est exclue : l'ancre ci-dessous est calee de face.
 ; L'UNIQUE exception (US #891) est $g_bJamesVesteVentForced, qu'une mise en scene
 ; arme quand elle tient sa pose sur une AUTRE animation -- cf. sa declaration.
 ; Le sprite n'est pas symetrique : la bande a son propre pre-miroir, et l'ancre
@@ -729,7 +729,7 @@ Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha = 1.0
     ; repartent chacune sur la premiere frame de la bande. C'est bien l'etat
     ; d'ALLUMAGE qui est suivi, et non l'animation seule : sur le chemin force,
     ; l'animation ne change pas et la bande ne demarrerait jamais.
-    Local $bWind = (($iAnim = $JAMES_ANIM_CHARGE) Or $g_bJamesVesteVentForced)
+    Local $bWind = (($iAnim = $JAMES_ANIM_BACK_CHARGE) Or $g_bJamesVesteVentForced)
     If $bWind <> $g_bJamesVesteVentOn Then
         $g_bJamesVesteVentOn = $bWind
         $g_hJamesVesteVentTimer = ($bWind ? TimerInit() : 0)
@@ -767,23 +767,26 @@ Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha = 1.0
 EndFunc
 
 ; --- Bouche animee de James (issue #549) --------------------------------------
-; Ancre de la bouche (px frame, avant miroir) pour une animation / frame donnee.
-; REGLE (issue #766) : liste blanche. La bouche ne s'anime que sur les animations
-; ou le visage de James est de face et a l'ancre standard ; partout ailleurs elle
-; reste masquee, meme quand il parle. $iCx = centre horizontal de la bouche ;
-; $iTopY = ligne de la levre superieure (fixe), les frames plus ouvertes
-; s'etirant vers le bas (machoire qui s'abaisse). Valeurs de calibrage faciles a
-; retoucher, comme Hats_GetAnimPlacement.
-Func Teacher_GetMouthPlacement($iAnim, $iFrame, ByRef $bShow, ByRef $iCx, ByRef $iTopY)
-    $bShow = False
-    $iCx = 14
-    $iTopY = 20
-
-    Switch $iAnim
-        Case $JAMES_ANIM_PHONE, $JAMES_ANIM_STAND_FACE, $JAMES_ANIM_PIJAMA_WALK_FACE, _
-                $JAMES_ANIM_WALK_FACE, $JAMES_ANIM_SUPERJAMES
-            $bShow = True
-    EndSwitch
+; Placement de la bouche parlante $iMouth (0..3 : james-bouche-1..4) pour une
+; colonne d'un clip : celui du symbole « james bouche » de l'original, pose dans
+; chaque image de chaque pose (issue #1141). Pas d'ancre = pas de bouche (poses de
+; dos, visage cache) : c'est l'original qui tient la liste blanche de #766.
+; Rend le coin haut-gauche du bitmap (px du cadre logique, apres le miroir de
+; direction $bFlipX) et son sens.
+Func Teacher_GetMouthPlacement($iAnim, $iFrame, $iMouth, $iMouthW, $bFlipX, ByRef $fLeft, ByRef $fTop, ByRef $bMirrored)
+    Local $fA = 1, $fTx = 0, $fTy = 0
+    If Not JamesClip_GetMouthAnchor($iAnim, $iFrame, $fA, $fTx, $fTy) Then Return False
+    Local $fMx = 0, $fMy = 0
+    If Not JamesClip_GetMouthPlacement($iMouth, $fMx, $fMy) Then Return False
+    Local $fX = $fTx + $fA * $fMx
+    If $bFlipX Then
+        $fA = -$fA
+        $fX = $JAMES_FRAME_WIDTH - $fX
+    EndIf
+    $bMirrored = ($fA < 0)
+    $fLeft = $bMirrored ? ($fX - $iMouthW) : $fX
+    $fTop = $fTy + $fMy
+    Return True
 EndFunc
 
 ; Index de frame de bouche courant : cycle 0 -> 1 -> 2 -> 3 pilote par le temps
@@ -794,82 +797,64 @@ Func Teacher_GetMouthFrameIndex()
     Return Mod(Int(TimerDiff($hTimer) / $JAMES_MOUTH_FRAME_MS), $JAMES_MOUTH_FRAME_COUNT)
 EndFunc
 
+; Bouches parlantes retournees, cuites a la demande : les bitmaps de l'original
+; ne sont pas symetriques.
+Global $g_aJamesMouthFlipBitmaps[$JAMES_MOUTH_FRAME_COUNT]
+
+Func Render_DisposeJamesMouthFlipBitmaps()
+    For $i = 0 To UBound($g_aJamesMouthFlipBitmaps) - 1
+        If $g_aJamesMouthFlipBitmaps[$i] <> 0 Then _GDIPlus_BitmapDispose($g_aJamesMouthFlipBitmaps[$i])
+        $g_aJamesMouthFlipBitmaps[$i] = 0
+    Next
+EndFunc
+
 ; Dessine la bouche animee par-dessus le visage de James, uniquement pendant une
-; replique (bulle SAY active). Ancre miroir sur l'axe X quand James regarde a
-; gauche ($bFlipX), comme le chapeau ; sprites symetriques => meme bitmap dans
-; les deux sens.
+; replique (bulle SAY active).
 Func Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1.0)
     If Not TeacherCutscene_IsSayingAloud() Then Return
 
-    Local $bShow = False, $iCx, $iTopY
-    Teacher_GetMouthPlacement($iAnim, $iFrame, $bShow, $iCx, $iTopY)
-    If Not $bShow Then Return
-
-    Local $iAsset = $ASSET_JAMES_MOUTH_1 + Teacher_GetMouthFrameIndex()
+    Local $iMouth = Teacher_GetMouthFrameIndex()
+    Local $iAsset = $ASSET_JAMES_MOUTH_1 + $iMouth
     If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then Return
 
     Local $iW = Render_GetAssetWidth($iAsset)
     Local $iH = Render_GetAssetHeight($iAsset)
     If $iW <= 0 Or $iH <= 0 Then Return
 
-    ; Centrage horizontal sur $iCx puis miroir eventuel de l'ancre (axe X frame).
-    If $bFlipX Then $iCx = $JAMES_FRAME_WIDTH - $iCx
-    Local $iX = $iDstX + Render_ScaledOffset($iCx - Int($iW / 2))
-    Local $iY = $iDstY + Render_ScaledOffset($iTopY)
+    Local $fLeft = 0, $fTop = 0, $bMirrored = False
+    If Not Teacher_GetMouthPlacement($iAnim, $iFrame, $iMouth, $iW, $bFlipX, $fLeft, $fTop, $bMirrored) Then Return
+
+    Local $hMouth = $g_aAssets[$iAsset]
+    If $bMirrored Then
+        If $g_aJamesMouthFlipBitmaps[$iMouth] = 0 Then
+            $g_aJamesMouthFlipBitmaps[$iMouth] = Render_CreateMirroredBitmap($hMouth)
+            Render_RegisterDisposer("Render_DisposeJamesMouthFlipBitmaps")
+        EndIf
+        If $g_aJamesMouthFlipBitmaps[$iMouth] <> 0 Then $hMouth = $g_aJamesMouthFlipBitmaps[$iMouth]
+    EndIf
+
+    Local $iX = $iDstX + Render_ScaledOffset(Floor($fLeft + 0.5))
+    Local $iY = $iDstY + Render_ScaledOffset(Floor($fTop + 0.5))
     Local $iDstW = Render_ScaledSize($iW)
     Local $iDstH = Render_ScaledSize($iH)
 
     If $fAlpha >= 0.995 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hMouth, $iX, $iY, $iDstW, $iDstH)
     Else
         ; Handle partage (issue #737), ne pas disposer.
         Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttribs <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hMouth, 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
         Else
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hMouth, $iX, $iY, $iDstW, $iDstH)
         EndIf
     EndIf
 EndFunc
 
 Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
     Switch $g_iTeacherSpecialAnim
-        Case $TEACHER_SPECIAL_ANIM_PILL
-            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_TWINOID Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
-                Return
-            EndIf
-            If $g_aAssets[$ASSET_ANIM_PILL] = 0 Then
-                Return
-            EndIf
-
-            Local $fProgress = Teacher_GetPillAnimationProgress()
-            If $fProgress < 0 Or $fProgress > 1 Then
-                Return
-            EndIf
-
-            Local $iFrameWidth = 5
-            Local $iFrameHeight = 5
-            Local $iFrameIndex = Mod(Int($fProgress * 12), 4)
-            Local $fStartX = $JAMES_PILL_START_OFFSET_X
-            Local $fStartY = $JAMES_PILL_START_OFFSET_Y
-            Local $fEndX = $JAMES_PILL_END_OFFSET_X
-            Local $fEndY = $JAMES_PILL_END_OFFSET_Y
-            If $bFlipX Then
-                $fStartX = $JAMES_FRAME_WIDTH - $JAMES_PILL_START_OFFSET_X - $iFrameWidth
-                $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
-            EndIf
-
-            Local $fLocalX = $fStartX + (($fEndX - $fStartX) * $fProgress)
-            Local $fLocalY = $fStartY + (($fEndY - $fStartY) * $fProgress) - ((4 * $JAMES_PILL_ARC_HEIGHT) * $fProgress * (1 - $fProgress))
-            Local $iDrawX = $iDstX + Render_ScaledOffset($fLocalX)
-            Local $iDrawY = $iDstY + Render_ScaledOffset($fLocalY)
-            Local $iDrawWidth = Render_ScaledSize($iFrameWidth)
-            Local $iDrawHeight = Render_ScaledSize($iFrameHeight)
-
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_PILL], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, $iDrawX, $iDrawY, $iDrawWidth, $iDrawHeight)
-
         Case $TEACHER_SPECIAL_ANIM_SPONGE
-            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FINGER Or $g_tScene[$SCENE_PROF_FRAME] <> 3 Then
+            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_LANCE Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
                 Return
             EndIf
             If $g_aAssets[$ASSET_ANIM_SPONGE] = 0 Then
@@ -931,26 +916,6 @@ Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $i
 
             _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_SPONGE], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, Int($fDrawX), Int($fDrawY), Render_ScaledSize($iFrameWidth), Render_ScaledSize($iFrameHeight))
     EndSwitch
-EndFunc
-
-Func Teacher_GetPillAnimationProgress()
-    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_PILL Then
-        Return -1
-    EndIf
-
-    Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
-    Local $iStartMs = $JAMES_PILL_ANIM_FRAME_MS * 2
-    If $iElapsedMs < $iStartMs Then
-        Return -1
-    EndIf
-
-    Local $fProgress = ($iElapsedMs - $iStartMs) / $JAMES_PILL_FRAME_HOLD_MS
-    If $fProgress < 0 Then
-        $fProgress = 0
-    ElseIf $fProgress > 1 Then
-        $fProgress = 1
-    EndIf
-    Return $fProgress
 EndFunc
 
 Func Teacher_GetPillBurstScreenPoint(ByRef $iX, ByRef $iY)

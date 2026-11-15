@@ -11,7 +11,7 @@
 ;
 ;   1. James marche jusqu'au node ATTACK et se tourne vers l'eleve vise. Aucun
 ;      geste d'attaque n'est joue a l'arrivee (la mise en scene generique, elle,
-;      jouerait $JAMES_ANIM_TALK), comme « Coup de coude » ou « Méditation ».
+;      jouerait $JAMES_ANIM_BACK_TALK), comme « Coup de coude » ou « Méditation ».
 ;
 ;   2. L'eleve vise est cueilli sur place : un Fx_Surprise, et rien d'autre --
 ;      pas de hop, l'US n'en demande pas.

@@ -13,7 +13,7 @@
 ;   le prof d'ambiance, cf. CorridorProf), s'arrete a la porte, la porte
 ;   s'ouvre, il se teleporte en fondu dans la salle (comme James a l'arrivee
 ;   en cours), rejoint James et lui dit [m_deliverN] (N = grade en cours,
-;   plafonne a 4). James pointe la 2e frame de FINGER, le colis disparait, le
+;   plafonne a 4). James pointe la 2e frame de BACK_FINGER_COOL, le colis disparait, le
 ;   livreur repart par le meme chemin (la porte se referme quand il la
 ;   franchit) et James range l'objet (POCKET) avant de regagner le tableau.
 ;
@@ -111,7 +111,7 @@ Global Const $LIVREUR_JAMES_OFFSET_Y = -6
 
 ; --- Cinematique de James -----------------------------------------------------
 Global Const $LIVREUR_FINGER_FRAME_MS = 90
-; 2e frame de FINGER (0-based) tenue a la remise du colis.
+; 2e frame de BACK_FINGER_COOL (0-based) tenue a la remise du colis.
 Global Const $LIVREUR_FINGER_HOLD_FRAME = 1
 Global Const $LIVREUR_POCKET_FRAME_MS = 150
 ; Derniere frame de POCKET (0-based) : la sequence jouee est
@@ -327,25 +327,25 @@ Func Livreur_BuildSteps($iItemId)
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, 1, 0, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FINGER, 0, $LIVREUR_FINGER_HOLD_FRAME, $LIVREUR_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 1], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, 0, $LIVREUR_FINGER_HOLD_FRAME, $LIVREUR_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 1], _
             [$TCS_SAY, $sSayLine, $LIVREUR_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_WAIT, $LIVREUR_WAIT_AFTER_SAY_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 1, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 1, 0, 0], _
             [$TCS_CALL, "Livreur_CbBegin", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Livreur_CbSay", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $LIVREUR_WAIT_BEFORE_FINGER_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_FINGER, $LIVREUR_FINGER_HOLD_FRAME, 0, 0, 1, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_FINGER_COOL, $LIVREUR_FINGER_HOLD_FRAME, 0, 0, 1, 0, 0], _
             [$TCS_WAIT, $LIVREUR_WAIT_AFTER_FINGER_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Livreur_CbDropParcel", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $LIVREUR_WAIT_AFTER_PARCEL_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Livreur_CbLeave", 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Livreur_CbCreditItems", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_POCKET, 0, $LIVREUR_POCKET_LAST_FRAME, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_POCKET, $LIVREUR_POCKET_LAST_FRAME - 1, $LIVREUR_POCKET_LAST_FRAME, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_POCKET, 0, $LIVREUR_POCKET_LAST_FRAME - 1, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_REVERSE, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $LIVREUR_POCKET_LAST_FRAME, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, $LIVREUR_POCKET_LAST_FRAME - 1, $LIVREUR_POCKET_LAST_FRAME, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $LIVREUR_POCKET_LAST_FRAME - 1, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_REVERSE, 0, 0], _
             [$TCS_FACE, 1, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $LIVREUR_WAIT_BEFORE_RETURN_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _

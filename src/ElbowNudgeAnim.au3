@@ -8,7 +8,7 @@
 ;
 ; James avance jusqu'au node ATTACK et se tourne vers l'eleve vise : aucun geste
 ; d'attaque n'est joue a l'arrivee (la mise en scene generique, elle, jouerait
-; $JAMES_ANIM_TALK), comme « Debout là-dedans ! » ou « Travail personnel ». Tout
+; $JAMES_ANIM_BACK_TALK), comme « Debout là-dedans ! » ou « Travail personnel ». Tout
 ; tombe sur la meme frame, celle ou il se plante : UNE entaille jaune
 ; (Fx_Slices, $ELBOW_NUDGE_SLICE_COUNT = 1) sur l'eleve, le gros hit et le cri de
 ; l'eleve. Pas de hop, pas d'yeux etonnes, pas de bouche O : l'US n'en demande

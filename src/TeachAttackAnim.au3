@@ -18,8 +18,8 @@
 ;   1. La cinematique de James (TeachAttack_BuildCutscene), branchee sur le
 ;      pipeline generique SkillCast : marche jusqu'au node ATTACK, rafale de
 ;      trois « bla » flottants au-dessus de sa tete (asynchrone), boucle de
-;      bla-bla (frames 2-3 de $JAMES_ANIM_TALK, deux fois), doigt pointe
-;      ($JAMES_ANIM_FINGER) puis eclair de lumiere au bout de la main.
+;      bla-bla (colonnes 0-1 de $JAMES_ANIM_BACK_TALK, deux fois), doigt pointe
+;      ($JAMES_ANIM_BACK_FINGER_COOL) puis eclair de lumiere au bout de la main.
 ;
 ;   2. La reaction des eleves vises, armee
 ;      $TEACH_ATTACK_PALM_TO_SLICES_MS ms plus tard (le temps de vol de la
@@ -53,11 +53,11 @@
 ; table $g_aSkillCastAnims.
 Global Const $TEACH_ATTACK_FRAME_MS = 90
 
-; Bla-bla : sous-plage bouclee de $JAMES_ANIM_TALK (5 frames au total depuis
-; l'US #883, la plage 2-3 reste inchangee) et
+; Bla-bla : sous-plage bouclee de $JAMES_ANIM_BACK_TALK (4 colonnes ; les 0-1 sont
+; les images de l'ancienne plage 2-3, #1141) et
 ; nombre de passages.
-Global Const $TEACH_ATTACK_TALK_FRAME_FIRST = 2
-Global Const $TEACH_ATTACK_TALK_FRAME_LAST = 3
+Global Const $TEACH_ATTACK_TALK_FRAME_FIRST = 0
+Global Const $TEACH_ATTACK_TALK_FRAME_LAST = 1
 Global Const $TEACH_ATTACK_TALK_LOOPS = 2
 
 ; Rafale de « bla » flottants au-dessus de James, semee au node ATTACK. Meme
@@ -145,9 +145,9 @@ Func TeachAttack_BuildCutscene($bFlipX)
             [$TCS_TAP_TEXT, L10n_Get("T_Speach"), $TEACH_ATTACK_TAP_TEXT_RGB, $SCHOOL_PATH_NODE_ATTACK, _
                     $TEACH_ATTACK_TAP_TEXT_OFFSET_X, $TEACH_ATTACK_TAP_TEXT_OFFSET_Y, _
                     $TEACH_ATTACK_TAP_TEXT_COUNT, $TEACH_ATTACK_TAP_TEXT_SCATTER], _
-            [$TCS_ANIM_LOOP, $JAMES_ANIM_TALK, $TEACH_ATTACK_TALK_FRAME_FIRST, $TEACH_ATTACK_TALK_FRAME_LAST, _
+            [$TCS_ANIM_LOOP, $JAMES_ANIM_BACK_TALK, $TEACH_ATTACK_TALK_FRAME_FIRST, $TEACH_ATTACK_TALK_FRAME_LAST, _
                     $TEACH_ATTACK_FRAME_MS, $TEACH_ATTACK_TALK_LOOPS, "", ""], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_FINGER, 0, $TEACH_ATTACK_FRAME_MS, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_BACK_FINGER_COOL, 0, $TEACH_ATTACK_FRAME_MS, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "TeachAttack_OnPalmLight", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $TEACH_ATTACK_PALM_TO_SLICES_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "TeachAttack_OnStudentsReact", 0, 0, 0, 0, 0, 0], _

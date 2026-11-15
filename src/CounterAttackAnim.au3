@@ -13,7 +13,7 @@
 ; Steps IDENTIQUES a ceux de « Debout là-dedans ! » (WakeUpAnim.au3), la plus
 ; depouillee de l'epic : James avance jusqu'au node ATTACK, se tourne vers
 ; l'eleve vise, et c'est tout -- aucun geste d'attaque n'est joue a l'arrivee
-; (la mise en scene generique, elle, jouerait $JAMES_ANIM_TALK), aucun Fx, aucun
+; (la mise en scene generique, elle, jouerait $JAMES_ANIM_BACK_TALK), aucun Fx, aucun
 ; texte tap, aucun son, aucune attente supplementaire. La riposte ne se lit que
 ; dans les icones de perte de points de vie de l'eleve.
 ;

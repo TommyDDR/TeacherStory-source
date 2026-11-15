@@ -9,7 +9,7 @@
 ; « Debout là-dedans ! » (WakeUpAnim.au3) et de « Contre attaque »
 ; (CounterAttackAnim.au3) : James avance jusqu'au node ATTACK, se tourne vers sa
 ; cible, l'effet tombe, et il repart au tableau. Aucun geste d'attaque n'est joue a
-; l'arrivee -- la mise en scene generique, elle, jouerait $JAMES_ANIM_TALK, un
+; l'arrivee -- la mise en scene generique, elle, jouerait $JAMES_ANIM_BACK_TALK, un
 ; geste de parole qui n'a de sens pour aucun des onze --, aucun Fx, aucune
 ; replique, aucun son, aucune attente supplementaire. Chaque skill ne se lit que
 ; dans ce que l'application de son effet produit deja d'elle-meme : l'etat pose sur

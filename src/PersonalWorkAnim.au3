@@ -8,7 +8,7 @@
 ; Steps IDENTIQUES a ceux de « Debout là-dedans ! » (WakeUpAnim.au3) et de
 ; « Contre attaque » (CounterAttackAnim.au3) : James avance jusqu'au node ATTACK,
 ; se tourne vers l'eleve vise, et c'est tout -- aucun geste d'attaque n'est joue a
-; l'arrivee (la mise en scene generique, elle, jouerait $JAMES_ANIM_TALK), aucun
+; l'arrivee (la mise en scene generique, elle, jouerait $JAMES_ANIM_BACK_TALK), aucun
 ; Fx, aucune replique, aucun texte tap, aucun son, aucune attente supplementaire.
 ; Le skill ne se lit que dans l'etat « Travail personnel » pose sur l'eleve et
 ; dans ses pertes de points, tour apres tour.

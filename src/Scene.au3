@@ -21,7 +21,7 @@ Func Scene_CreateState()
     $tState[$SCENE_COLUMN_STEP_X] = 14
     $tState[$SCENE_COLUMN_STEP_Y] = 7
     $tState[$SCENE_SELECTION_MODE] = 0
-    $tState[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACKBOARD
+    $tState[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_STAND
     $tState[$SCENE_PROF_FRAME] = 0
     $tState[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     $tState[$SCENE_PROF_FACING_BACK] = False

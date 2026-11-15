@@ -43,8 +43,9 @@ Global Const $DOCUMENTARY_FADE_MS = 1000
 Global Const $DOCUMENTARY_DARK_HOLD_MS = 500
 ; Couleur du fondu, en RGB (et non en ARGB : $TCS_SCENE_FADE porte son alpha).
 Global Const $DOCUMENTARY_FADE_COLOR = 0x000000
-; 4e image de $JAMES_ANIM_BACKBOARD (qui en compte 8), en base 0.
-Global Const $DOCUMENTARY_BACKBOARD_FRAME = 3
+; 2e image (base 0 : 1) de $JAMES_ANIM_FRONT_WAIT, la pose d'ecoute de l'original
+; (TA_Listen) -- l'ancienne pose de tableau (#1141).
+Global Const $DOCUMENTARY_BACKBOARD_FRAME = 1
 ; flip_x des poses : le sprite non retourne regarde vers la droite.
 Global Const $DOCUMENTARY_LOOK_RIGHT = 0
 Global Const $DOCUMENTARY_LOOK_LEFT = 1
@@ -64,19 +65,19 @@ Func Documentary_BuildCutscene($bFlipX)
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_Projector1"), $DOCUMENTARY_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_WAIT, $DOCUMENTARY_SAY_TO_LOOK_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, $DOCUMENTARY_LOOK_RIGHT, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, $DOCUMENTARY_LOOK_RIGHT, 0, 0], _
             [$TCS_WAIT, $DOCUMENTARY_BEAT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, $DOCUMENTARY_LOOK_LEFT, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, $DOCUMENTARY_LOOK_LEFT, 0, 0], _
             [$TCS_WAIT, $DOCUMENTARY_BEAT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FINGER_FACE, 0, 0, 0, $DOCUMENTARY_LOOK_LEFT, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_FINGER_COOL, 0, 0, 0, $DOCUMENTARY_LOOK_LEFT, 0, 0], _
             [$TCS_WAIT, $DOCUMENTARY_BEAT_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_OUT, $DOCUMENTARY_FADE_MS, $DOCUMENTARY_FADE_COLOR, 0, 0, 0, 0], _
             [$TCS_WAIT, $DOCUMENTARY_DARK_HOLD_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACKBOARD, $DOCUMENTARY_BACKBOARD_FRAME, 0, 0, $DOCUMENTARY_LOOK_LEFT, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_WAIT, $DOCUMENTARY_BACKBOARD_FRAME, 0, 0, $DOCUMENTARY_LOOK_LEFT, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $DOCUMENTARY_FADE_MS, $DOCUMENTARY_FADE_COLOR, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_FACE, 0, 0, 0, $DOCUMENTARY_LOOK_RIGHT, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, $DOCUMENTARY_LOOK_RIGHT, 0, 0], _
             [$TCS_WAIT, $DOCUMENTARY_BEAT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_STAND_BACK, 0, 0, 0, $DOCUMENTARY_LOOK_RIGHT, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, $DOCUMENTARY_LOOK_RIGHT, 0, 0], _
             [$TCS_SAY, L10n_Get("T_Projector2"), $DOCUMENTARY_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _

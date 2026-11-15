@@ -566,10 +566,10 @@ Func ClassroomObject_BuildPickupCutscene()
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES, 0, 0, 0], _
             [$TCS_MOVE_PATH, "ClassroomObject_ResolveWalkPath", $CLASS_OBJECT_WALK_TO_OBJECT, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_RAMASSE, 0, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, 0, $bFlipX], _
+            [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_RAMASSE, 0, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, 0, $bFlipX], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/85__SFX_grabItem.wav", 0, 0, 0], _
             [$TCS_CALL, "ClassroomObject_CbGrab", 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_POCKET, 0, $CLASS_OBJECT_POCKET_LAST_FRAME, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
+            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $CLASS_OBJECT_POCKET_LAST_FRAME, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_SAY, $sSayLine, $CLASS_OBJECT_SAY_MS, 0, $COLOR_CLASS_OBJECT_SAY_BG, $COLOR_WHITE, $TCS_SAY_SILENT], _
             [$TCS_SAY, L10n_Random("m_pickUpObject"), $CLASS_OBJECT_SAY_COMMENT_MS, 1, 0, 0], _
             [$TCS_MOVE_PATH, "ClassroomObject_ResolveWalkPath", $CLASS_OBJECT_WALK_TO_FRONT, 0, 0, 0], _

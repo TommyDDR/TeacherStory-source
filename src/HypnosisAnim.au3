@@ -18,7 +18,7 @@
 ;   1. Il marche jusqu'au node ATTACK et se tourne vers l'eleve vise.
 ;
 ;   2. Tout part sur la MEME frame, et tout est ASYNCHRONE :
-;        - $JAMES_ANIM_SHOOT figee sur sa PREMIERE frame ($TCS_ANIM_FRAME) ;
+;        - $JAMES_ANIM_BACK_SHOOT figee sur sa PREMIERE frame ($TCS_ANIM_FRAME) ;
 ;        - la bande de veste au vent, armee par ce module (cf. le pave plus bas) ;
 ;        - un Fx_PsyAttackTeacher sur sa tete, et son son avec lui.
 ;
@@ -43,11 +43,11 @@
 ; l'eleve : chaise, plateau et sac ne bougent pas.
 ;
 ; VESTE AU VENT -- LA SEULE EXCEPTION A LA REGLE #848. La bande souffle
-; normalement des que James affiche $JAMES_ANIM_CHARGE, et aucun module d'attaque
-; ne l'allume lui-meme. « Hypnotisme » tient sa pose sur $JAMES_ANIM_SHOOT : il
+; normalement des que James affiche $JAMES_ANIM_BACK_CHARGE, et aucun module d'attaque
+; ne l'allume lui-meme. « Hypnotisme » tient sa pose sur $JAMES_ANIM_BACK_SHOOT : il
 ; arme donc $g_bJamesVesteVentForced le temps de la pose, et le desarme juste
 ; avant le retour au tableau. L'exception est BORNEE a ce module : les cinq
-; autres mises en scene qui jouent $JAMES_ANIM_SHOOT (« Hurler le cours » #800,
+; autres mises en scene qui jouent $JAMES_ANIM_BACK_SHOOT (« Hurler le cours » #800,
 ; « Rappel a l'ordre » #802, « Interroger » #804, « Punition generale » #806,
 ; « Coup de pouce » #840) ne gagnent pas la veste au vent au passage -- c'est
 ; pourquoi la regle generale n'est PAS elargie a cette animation.
@@ -58,7 +58,7 @@
 ; SkillCast.au3, inclus avant ce module, y fait reference pour aiguiller vers
 ; Hypnosis_BuildCutscene.
 
-; La pose : $JAMES_ANIM_SHOOT figee sur sa PREMIERE frame. C'est un step
+; La pose : $JAMES_ANIM_BACK_SHOOT figee sur sa PREMIERE frame. C'est un step
 ; $TCS_ANIM_FRAME (une frame statique, instantane), pas un $TCS_ANIM_RANGE : il
 ; n'y a aucune frame a jouer, seulement une a tenir.
 Global Const $HYPNOSIS_SHOOT_FRAME = 0
@@ -123,7 +123,7 @@ Func Hypnosis_BuildCutscene($bFlipX)
     Local $aSteps[14][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_SHOOT, $HYPNOSIS_SHOOT_FRAME, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_SHOOT, $HYPNOSIS_SHOOT_FRAME, 0, 0, $bFlipX, 0, 0], _
             [$TCS_CALL, "Hypnosis_OnPsy", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT, $HYPNOSIS_PSY_TO_REACT_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Hypnosis_OnReact", 0, 0, 0, 0, 0, 0], _

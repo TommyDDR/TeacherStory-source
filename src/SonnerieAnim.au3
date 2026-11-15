@@ -11,8 +11,9 @@
 ;      reste face aux tables (meme cas qu'« Exercice » ou « Punition generale »).
 ;
 ;   2. Sur la MEME frame : la replique [T_WakeUp] en asynchrone, le souffle
-;      devant lui (Fx_AirWave) et son bruit de vent, puis $JAMES_ANIM_FINGER --
-;      frame 1, tenue $SONNERIE_FINGER_FRAME_MS, puis frame 2, FIGEE et tenue
+;      devant lui (Fx_AirWave) et son bruit de vent, puis le doigt --
+;      2e image de $JAMES_ANIM_BACK_FINGER_COOL, tenue $SONNERIE_FINGER_FRAME_MS, puis
+;      le bras tendu de $JAMES_ANIM_BACK_FINGER, FIGE et tenu
 ;      jusqu'au retour au tableau.
 ;
 ;   3. $SONNERIE_RING_DELAY_MS de silence : le temps que la classe voie le doigt
@@ -161,9 +162,9 @@ Func Sonnerie_BuildCutscene($bFlipX)
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_WakeUp"), $SONNERIE_SAY_MS, 1, 0, 0, 0, 0], _
             [$TCS_CALL, "Sonnerie_OnGesture", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_FINGER, 1, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_FINGER_COOL, 1, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $SONNERIE_FINGER_FRAME_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_FINGER, 2, 0, 0, $bFlipX, 0, 0], _
+            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_FINGER, 0, 0, 0, $bFlipX, 0, 0], _
             [$TCS_WAIT, $SONNERIE_RING_DELAY_MS, 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "Sonnerie_OnRing", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "Sonnerie_AreHopsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
