@@ -10,9 +10,12 @@
 ;      tairait simplement une fois sur deux ou trois.
 ;   2. LE TIRAGE reste dans la famille et finit par couvrir chaque variante.
 ;   3. AUCUN POINT DE JEU ne code plus en dur drop01 ou handUp01 : le jour ou l'un
-;      revient en dur, sa famille cesse d'etre tiree a cet endroit.
+;      revient en dur, sa famille cesse d'etre tiree a cet endroit. Seule
+;      exception : les partitions de James (SkillScoreBook.au3, issue #1134), qui
+;      jouent LE son que l'original nomme -- l'original prime sur les familles.
 ;   4. LES AUTRES SONS DE L'ISSUE : bus qui redemarre, deux tirs du fusil
-;      hypodermique, soin hors boisson.
+;      hypodermique (gun02 tous les deux, comme l'original : issue #1134), soin
+;      hors boisson.
 ;   5. SOCLE #1132 : familles teacherHit / studentHit, noms "@famille" resolus a
 ;      la lecture, volumes tires dans les plages de l'original.
 
@@ -112,6 +115,8 @@ Func Test_SfxVariants()
     Local $sDropHard = "", $sHandUpHard = ""
     For $i = 0 To UBound($aSrcFiles) - 1
         If $aSrcFiles[$i] = "SfxVariants.au3" Then ContinueLoop
+        ; Les partitions de l'original nomment leur son (issue #1134).
+        If $aSrcFiles[$i] = "SkillScoreBook.au3" Then ContinueLoop
         Local $sSrc = FileRead(@ScriptDir & "\..\src\" & $aSrcFiles[$i])
         If StringInStr($sSrc, """assets/sounds/sfx/33__SFX_drop01.wav""") Then $sDropHard &= " " & $aSrcFiles[$i]
         If StringInStr($sSrc, """assets/sounds/sfx/47__SFX_handUp01.wav""") Then $sHandUpHard &= " " & $aSrcFiles[$i]
@@ -119,13 +124,12 @@ Func Test_SfxVariants()
     _eq($sDropHard, "", "aucun module ne joue drop01 en dur")
     _eq($sHandUpHard, "", "aucun module ne joue handUp01 en dur")
 
-    ; Les six points de jeu des deux familles tirent bien leur son.
-    Local $aSites[6][3] = [ _
+    ; Les cinq points de jeu des deux familles tirent bien leur son.
+    Local $aSites[5][3] = [ _
             ["ClassroomObject.au3", "ClassroomObject_Land", "SfxVariants_PickDrop()"], _
             ["RoomCutscenes.au3", "StaffRoom_UpdateCoffeeCup", "SfxVariants_PickDrop()"], _
             ["DecorFx.au3", "DecorFx_TriggerSkullyHop", "SfxVariants_PickHandUp()"], _
             ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "SfxVariants_PickHandUp()"], _
-            ["ExplanationsAnim.au3", "Explanations_StartTalk", "SfxVariants_PickHandUp()"], _
             ["RoomCutscenes.au3", "AssistantInvocation_StartPhoneCall", "SfxVariants_PickHandUp()"] _
             ]
     For $i = 0 To UBound($aSites) - 1
@@ -140,15 +144,16 @@ Func Test_SfxVariants()
             "le bus joue son redemarrage en quittant l'arret")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\102__SFX_busStart.wav"), "le son du redemarrage du bus existe")
 
-    ; --- Fusil hypodermique : gun01 puis gun02 ---------------------------------
-    Local $sHypo = FileRead(@ScriptDir & "\..\src\HypoGunAnim.au3")
-    _ok(StringRegExp($sHypo, '"HypoGun_OnShot", 1,[\s\S]*"HypoGun_OnShot", 2,') = 1, _
-            "les deux tirs passent leur numero, 1 puis 2")
-    _ok(StringRegExp($sHypo, '(?m)^Global Const \$HYPO_GUN_SHOT_1_SFX = "assets/sounds/sfx/28__SFX_gun01\.wav"') = 1, _
-            "le premier tir joue gun01")
-    _ok(StringRegExp($sHypo, '(?m)^Global Const \$HYPO_GUN_SHOT_2_SFX = "assets/sounds/sfx/23__SFX_gun02\.wav"') = 1, _
-            "le second tir joue gun02")
-    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\28__SFX_gun01.wav"), "le son du premier tir existe")
+    ; --- Fusil hypodermique : gun02 aux deux tirs, comme l'original (#1134) -----
+    Local $sHypo = _Test_SfxVariantsFuncBody("SkillScoreBook.au3", "SkillScore_BuildHypoGun")
+    _ok($sHypo <> "", "la partition du fusil hypodermique existe")
+    Local $aGun = StringRegExp($sHypo, '\[\$SKS_SFX, \$SKS_SFX_GUN_02,', 3)
+    _eq((@error ? 0 : UBound($aGun)), 2, "les deux tirs jouent gun02")
+    _ok(StringInStr($sHypo, "gun01") = 0 And StringInStr($sHypo, "GUN_01") = 0, "aucun tir ne joue gun01")
+    Local $sBook = FileRead(@ScriptDir & "\..\src\SkillScoreBook.au3")
+    _ok(StringRegExp($sBook, '(?m)^Global Const \$SKS_SFX_GUN_02 = "assets/sounds/sfx/23__SFX_gun02\.wav"') = 1, _
+            "le tir de l'original est gun02")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\23__SFX_gun02.wav"), "le son du tir existe")
 
     ; --- Soin : heal02 partout, heal01 pour la seule boisson -------------------
     Local $sScene = FileRead(@ScriptDir & "\..\src\Scene.au3")

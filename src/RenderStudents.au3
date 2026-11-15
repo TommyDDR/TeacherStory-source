@@ -467,8 +467,7 @@ Func Render_DrawDepthSortedClassroom()
     ; (Scene_IsStudentSelectionMode) et les trois glows de sequence a un test de
     ; phase ; les evaluer par table les payait 24 fois pour un resultat unique.
     Local $bSelectionMode = Scene_IsStudentSelectionMode()
-    Local $bGlowSequence = (Concentration_IsGlowSequenceActive() Or PetSelect_IsGlowSequenceActive() Or _
-            StudentAttackAnim_IsGlowSequenceActive())
+    Local $bGlowSequence = (SkillScore_IsGlowSequenceActive() Or StudentAttackAnim_IsGlowSequenceActive())
     ; Cache de layout garanti frais par le Scene_EnsureTableLayoutCache ci-dessus :
     ; on lit directement $g_aTableDepthY/$g_aTableWorldX au lieu de repasser par les
     ; getters (Render_GetTableGroupDepthY / Scene_GetTableWorldX), qui rappellent
@@ -686,12 +685,6 @@ Func Render_DrawWalkingStudent($iIndex)
         ; grisage passe donc par le drapeau et non par des attributs d'appelant.
         $g_bStudentWalkDrawDefeated = $bDefeated
         Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
-        ; Exclusion (US #727) : l'eleve exclu detache garde le layering de l'assise
-        ; (bas derriere le bureau, haut devant) -- on reintercale le plateau de sa
-        ; table entre son bas et son haut, y compris pendant son saut en arriere.
-        If ExclusionCutscene_IsDeskInterleaveStudent($iIndex) Then
-            ExclusionCutscene_DrawSeatDeskOver($iIndex)
-        EndIf
         ; Eleve KO (US #858) : ses bras ont deja ete dessines avec le bas du
         ; sprite, ne pas les repasser ici.
         If Not Student_IsKo($iIndex) Then
@@ -903,24 +896,17 @@ Func Render_GetStudentGlowKind($iIndex, $bDefeated, $bSelectionMode, $bGlowSeque
     EndIf
 
     If $bGlowSequenceActive Then
-        ; Glow magenta de « Concentration » (US #796) : il prime sur les trois
-        ; autres, le temps de la sequence. Il clignote, donc la valeur rendue ici
-        ; alterne entre 4 et le glow habituel -- c'est ce qui salit le composite de
-        ; la table a chaque changement d'etat, et rien d'autre.
-        If Concentration_IsStudentGlowing($iIndex) Then
-            Return 4
+        ; Contour clignotant d'une partition de James (fx.blink, issue #1134) : il
+        ; prime sur les autres, le temps de la sequence. Son PALIER d'opacite entre
+        ; dans la cle -- 30 + palier, hors des valeurs ci-dessous --, chaque palier
+        ; recuit donc le composite de la table, borne par $STATE_FX_PULSE_STEPS.
+        If SkillScore_IsStudentGlowing($iIndex) Then
+            Return 30 + SkillScore_GetBlinkStep($iIndex)
         EndIf
 
-        ; Glow jaune du nouveau chouchou (US #904) : meme mecanique, et les deux
-        ; sequences ne peuvent pas se chevaucher (« Concentration » est une attaque,
-        ; designer un chouchou est une action gratuite jouee seule).
-        If PetSelect_IsStudentGlowing($iIndex) Then
-            Return 5
-        EndIf
-
-        ; Glow du lanceur d'une attaque d'eleve (US #1006) : meme mecanique encore,
-        ; et pas de chevauchement possible avec les deux precedents -- les eleves ne
-        ; ripostent qu'une fois l'action de James entierement resolue.
+        ; Glow du lanceur d'une attaque d'eleve (US #1006) : meme mecanique, et pas
+        ; de chevauchement possible avec le precedent -- les eleves ne ripostent
+        ; qu'une fois l'action de James entierement resolue.
         If StudentAttackAnim_IsStudentGlowing($iIndex) Then
             Return 6
         EndIf
@@ -990,12 +976,7 @@ Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bD
         Render_DrawStudentLower($iStudentIndex, $iScrX, $iScrY, $bDefeated)
     EndIf
 
-    ; Exclusion (US #727) : la table de l'eleve exclu detache ne dessine pas son
-    ; plateau ici -- il est redessine une seule fois dans la passe acteur (entre
-    ; le bas et le haut du corps) pour eviter le double plateau semi-transparent.
-    If Not ExclusionCutscene_IsSeatTable($iTableIndex) Then
-        Render_DrawTableTopForStudent($g_tEngine[$ENGINE_LOGICAL_GFX], $iTableAsset, $iX, $iY - 1, $iStudentIndex, $bDefeated)
-    EndIf
+    Render_DrawTableTopForStudent($g_tEngine[$ENGINE_LOGICAL_GFX], $iTableAsset, $iX, $iY - 1, $iStudentIndex, $bDefeated)
     ; Sac : dessine pour l'occupant assis, MAIS aussi pour un eleve exclu parti
     ; (US #711/#727 : le cartable reste a sa place). Decouple du corps ($iBagStudent).
     If $iBagStudent >= 0 Then
@@ -1124,15 +1105,6 @@ EndFunc
 ; l'unique appelant (Render_DrawDepthSortedClassroom) : ils ne dependent pas de la
 ; table. Cf. issue #1033.
 Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSequenceActive)
-    ; Exclusion (US #727) : la table de l'eleve exclu detache est rendue en direct
-    ; (hors cache) et sans son plateau (chaise seule) ; le plateau est redessine
-    ; une fois dans la passe acteur. Bypass le cache pour ne pas y figer un
-    ; composite sans plateau qui resservirait apres la cinematique.
-    If ExclusionCutscene_IsSeatTable($iTableIndex) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, -1, False)
-        Return
-    EndIf
-
     Local $iOccupant = $g_aTables[$iTableIndex][$TABLE_OCCUPANT]
     Local $iStudentIndex = $iOccupant
     ; Eleve en deplacement (issue #583) : il est dessine comme acteur mobile
@@ -1430,18 +1402,18 @@ Func Render_DrawOutUiHoveredStudentArrowToGraphics($hGraphics)
 EndFunc
 
 Func Render_DrawStudentGlow($iIndex, $iX, $iY)
-    ; Priorite : concentration > chouchou > attaque > attaque en fondu > actif >
-    ; survol > selectionnable. Meme ordre que Render_GetStudentGlowKind, qui sert
-    ; de cle de cache au composite de table.
-    Local $bConcentrationGlow = Concentration_IsStudentGlowing($iIndex)
-    Local $bPetGlow = PetSelect_IsStudentGlowing($iIndex)
+    ; Priorite : partition de James > attaque > attaque en fondu > actif > survol >
+    ; selectionnable. Meme ordre que Render_GetStudentGlowKind, qui sert de cle de
+    ; cache au composite de table.
+    Local $iBlinkStep = SkillScore_GetBlinkStep($iIndex)
+    Local $bBlinkGlow = ($iBlinkStep > 0)
     Local $bAttackGlow = StudentAttackAnim_IsStudentGlowing($iIndex)
     Local $iFadeStep = StudentAttackAnim_GetFadeGlowStep($iIndex)
     Local $bFadeGlow = ($iFadeStep > 0)
     Local $bActiveGlow = ($iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex])
     Local $bStrongGlow = Student_ShouldGlow($iIndex)
     Local $bSelectableGlow = Student_ShouldShowSelectableGlow($iIndex)
-    If Not $bConcentrationGlow And Not $bPetGlow And Not $bAttackGlow And Not $bFadeGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
+    If Not $bBlinkGlow And Not $bAttackGlow And Not $bFadeGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
         Return
     EndIf
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
@@ -1449,19 +1421,10 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     EndIf
 
     Local $hGlowBitmap = 0
-    If $bConcentrationGlow Then
-        If $iIndex >= UBound($g_aStudentConcentrationGlowBitmap) Then
-            Return
-        EndIf
-        $hGlowBitmap = $g_aStudentConcentrationGlowBitmap[$iIndex]
-    ElseIf $bPetGlow Then
-        If $iIndex >= UBound($g_aStudentPetGlowBitmap) Then
-            Return
-        EndIf
-        $hGlowBitmap = $g_aStudentPetGlowBitmap[$iIndex]
-    ElseIf $bAttackGlow Or $bFadeGlow Then
-        ; Le fondu partage le cache du contour d'attaque : meme geometrie, sa
-        ; couleur y a ete cuite a l'armement (StudentAttackAnim_BeginFadeGlow).
+    If $bBlinkGlow Or $bAttackGlow Or $bFadeGlow Then
+        ; Le contour d'une partition de James et le fondu partagent le cache du
+        ; contour d'attaque : meme geometrie, leur couleur y a ete cuite a
+        ; l'armement (SkillScore_StartBlink, StudentAttackAnim_BeginFadeGlow).
         If $iIndex >= UBound($g_aStudentAttackGlowBitmap) Then
             Return
         EndIf
@@ -1485,13 +1448,7 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     EndIf
 
     Local $iGlowWidth = 0, $iGlowHeight = 0
-    If $bConcentrationGlow Then
-        $iGlowWidth = $g_iStudentConcentrationGlowBitmapW
-        $iGlowHeight = $g_iStudentConcentrationGlowBitmapH
-    ElseIf $bPetGlow Then
-        $iGlowWidth = $g_iStudentPetGlowBitmapW
-        $iGlowHeight = $g_iStudentPetGlowBitmapH
-    ElseIf $bAttackGlow Or $bFadeGlow Then
+    If $bBlinkGlow Or $bAttackGlow Or $bFadeGlow Then
         $iGlowWidth = $g_iStudentAttackGlowBitmapW
         $iGlowHeight = $g_iStudentAttackGlowBitmapH
     ElseIf $bActiveGlow Then
@@ -1521,10 +1478,17 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     ; fondu, comme le contour rose de James (US #1023). Le bitmap source est lu tel
     ; quel : la matrice de couleur s'applique a lui, pas a sa copie PARGB.
     ; Pas de branche de fondu si la priorite a retenu le clignotant : $bAttackGlow
-    ; passe avant.
-    If $bFadeGlow And Not $bConcentrationGlow And Not $bPetGlow And Not $bAttackGlow Then
+    ; passe avant. Le contour d'une partition de James (fx.blink) porte lui aussi
+    ; une opacite, et passe avant les deux.
+    Local $iAlphaStep = 0
+    If $bBlinkGlow Then
+        $iAlphaStep = $iBlinkStep
+    ElseIf $bFadeGlow And Not $bAttackGlow Then
+        $iAlphaStep = $iFadeStep
+    EndIf
+    If $iAlphaStep > 0 Then
         ; Handle partage (issue #737), ne pas disposer.
-        Local $hFadeAttribs = Render_ApplyFadeImageAttributes(StateFx_PulseRatio($iFadeStep))
+        Local $hFadeAttribs = Render_ApplyFadeImageAttributes(StateFx_PulseRatio($iAlphaStep))
         If $hFadeAttribs <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hGlowBitmap, _
                     0, 0, $iGlowWidth, $iGlowHeight, _

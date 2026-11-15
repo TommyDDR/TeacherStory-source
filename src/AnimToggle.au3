@@ -119,11 +119,7 @@ Func Anim_StepStaging()
     If $bSummon Then ForeignAssistant_Update()
     If $bLivreur Then Livreur_Update()
     If $bSkillAnims Then SkillAnim_UpdateAlways()
-    If $bWalks Then
-        StudentWalk_Update()
-        ; L'eleve exclu est suivi jusqu'a la porte par sa propre mise en scene.
-        ExclusionCutscene_Update()
-    EndIf
+    If $bWalks Then StudentWalk_Update()
     If $bMoveTable Then MoveTableAnim_Update()
     If $bSkillAnims And $bSchool Then SkillAnim_UpdateSchool()
     If $bLate Then LateStudent_Update()

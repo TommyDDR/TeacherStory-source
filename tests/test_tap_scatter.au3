@@ -41,12 +41,12 @@ Func Test_TapScatter()
     _eq(TapScatter_OffsetX(2, -5), 0, "pas negatif : pas d'eparpillement")
     _eq(TapScatter_OffsetX(-1, 5), 0, "rang negatif : pas d'eparpillement")
 
-    ; --- Les quatre rafales passent par le module ------------------------------
-    Local $aSites[4][2] = [ _
+    ; --- Les rafales passent par le module -------------------------------------
+    ; (Explications et Interroger jouent desormais le fx.words / fx.symbols de
+    ; l'original, des particules : issue #1134.)
+    Local $aSites[2][2] = [ _
             ["TeacherLogic.au3", "Teacher_SpawnTapTextBurst"], _
-            ["TeacherLogic.au3", "Teacher_SpawnStudentTapText"], _
-            ["ExplanationsAnim.au3", "Explanations_SpawnTalkTexts"], _
-            ["QuestionAttackAnim.au3", "QuestionAttack_SpawnTalkTexts"] _
+            ["TeacherLogic.au3", "Teacher_SpawnStudentTapText"] _
             ]
     For $i = 0 To UBound($aSites) - 1
         Local $sBody = _Test_TapScatterFuncBody($aSites[$i][0], $aSites[$i][1])

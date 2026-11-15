@@ -6366,9 +6366,11 @@ Global Const $FX_COL_BLINKMC      = 62             ; blinkMC n'a aucun site d'ap
 ; sont deux couleurs du JEU, choisies pour ses deux volees de projLines croisees - le
 ; don (cyan) et la reprise (rouge). Elles sont ici pour la raison qui vaut pour toutes
 ; les autres : la palette est le seul chemin par lequel un emetteur prend une couleur,
-; il n'y a pas d'ARGB libre a passer.
-Global Const $FX_COL_VITAL_GIVE   = 63             ; VitalTransferAnim.au3, prof -> eleve
-Global Const $FX_COL_VITAL_TAKE   = 64             ; VitalTransferAnim.au3, eleve -> prof
+; il n'y a pas d'ARGB libre a passer. Plus lues depuis l'issue #1134 (la partition
+; joue les teintes de l'original, $FX_COL_ORIG_VITAL_GREEN) ; gardees pour ne pas
+; decaler les index qui les suivent.
+Global Const $FX_COL_VITAL_GIVE   = 63             ; ancien « Transfert vital », prof -> eleve
+Global Const $FX_COL_VITAL_TAKE   = 64             ; ancien « Transfert vital », eleve -> prof
 
 ; Le NOIR des effets de « Demotivation » (US #1010, #1051). C'est la seule couleur de
 ; la palette qui ne passe PAS par la couche additive : la composition du moteur est une
@@ -6404,6 +6406,13 @@ Global Const $FX_COL_ORIG_LAVENDER     = 74        ; Manager.hx, lavande
 Global Const $FX_COL_ORIG_ATK_TXT      = 75        ; Const.ATK_TXT_COLOR
 Global Const $FX_COL_ORIG_DMG_TXT      = 76        ; Const.DMG_TXT_COLOR
 Global Const $FX_COL_ORIG_BASE_TXT     = 77        ; Const.BASE_TXT_COLOR
+; Les teintes des partitions de l'issue #1134 qui manquaient encore.
+Global Const $FX_COL_ORIG_SMOKE_GREY   = 78        ; Manager.hx:6669 Rappel a l'ordre, smokeNova(t.getFeet(), 0x9EADC7)
+Global Const $FX_COL_ORIG_VITAL_GREEN  = 79        ; Manager.hx:6777 Transfert vital, projDots(t, s, 0x54B87E)
+Global Const $FX_COL_ORIG_SOOTHE       = 80        ; Manager.hx:7341 Explication apaisante, psyAttackTeacher(t, 0xFE5301)
+Global Const $FX_COL_ORIG_SACRIFICE    = 81        ; Manager.hx:7372 Sacrifice, var c = 0xE36A6A
+Global Const $FX_COL_ORIG_DARK_RED     = 82        ; Manager.hx:7452 Question vicieuse, smokeBomb(s, 0x3C0000, -10)
+Global Const $FX_COL_ORIG_AMBER        = 83        ; Manager.hx:7240 Sonnerie, palmLight(t, 0xFFB300)
 
 ; Alias : couleurs de l'original deja portees par une entree source plus haut. Meme
 ; valeur, meme index -- l'alias ne fait que nommer la teinte.
@@ -6418,7 +6427,7 @@ Global Const $FX_COL_ORIG_PURE_RED  = $FX_COL_DOTSEXPL     ; 0xFF0000, Apprentis
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 78
+Global Const $CFG_PALETTE_BASES = 84
 
 ; Les couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
@@ -6444,7 +6453,8 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		$CFG_TS_LEARN_COLOR, 0xFFFFFF, 0xB3B9CE, 0x93B54A, 0xFFD900, 0xFFD900, _
 		0x00FCFC, 0xF9283A, 0x000000, $CFG_TS_HEAL_COLOR, _
 		0x10EFEA, 0x8080C0, 0x70DF00, 0xFF8000, 0xFF6C00, 0xFA2B05, 0x0393FC, 0xA99EDA, _
-		$CFG_TS_ATK_COLOR, $CFG_TS_DMG_COLOR, $CFG_TS_BASE_COLOR]
+		$CFG_TS_ATK_COLOR, $CFG_TS_DMG_COLOR, $CFG_TS_BASE_COLOR, _
+		0x9EADC7, 0x54B87E, 0xFE5301, 0xE36A6A, 0x3C0000, 0xFFB300]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 

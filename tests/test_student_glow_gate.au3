@@ -3,8 +3,8 @@
 
 ; Filet de securite du prefiltre des glows clignotants (issue #1033).
 ;
-; POURQUOI CE TEST EXISTE : les trois glows de sequence (« Concentration »,
-; chouchou designe, lanceur d'une attaque d'eleve) sont resolus par eleve dans
+; POURQUOI CE TEST EXISTE : les glows de sequence (contours clignotants des
+; partitions de James, lanceur d'une attaque d'eleve) sont resolus par eleve dans
 ; Render_GetStudentGlowKind, mais leurs tests ne sont plus consultes que si la
 ; garde de frame $bGlowSequenceActive est vraie -- une seule disjonction, montee
 ; une fois par frame dans Render_DrawDepthSortedClassroom.
@@ -66,7 +66,7 @@ Func Test_StudentGlowGate()
         _ok(False, "des modules declarent un glow par eleve")
         Return
     EndIf
-    _ok(UBound($aPrefixes) >= 3, "au moins 3 glows clignotants (" & UBound($aPrefixes) & ")")
+    _ok(UBound($aPrefixes) >= 2, "au moins 2 glows clignotants (" & UBound($aPrefixes) & ")")
 
     Local $sNoGate = ""
     Local $sGateTakesArg = ""

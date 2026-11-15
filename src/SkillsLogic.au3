@@ -726,13 +726,6 @@ Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
         Return False
     EndIf
 
-    ; Exclusion (US #727) : cinematique dediee (James pointe, traits, saut,
-    ; pleurs, sortie). Prioritaire sur la mise en scene generique ci-dessous ;
-    ; si elle ne demarre pas (ecole/anim occupee), on retombe sur SkillCast.
-    If ExclusionCutscene_TryStart($iSkillIndex, $iSkillId, $iTargetStudent) Then
-        Return True
-    EndIf
-
     ; En classe, l'effet est mis en scene (issue #684) : James marche jusqu'au
     ; node ATTACK, joue son animation, et l'application reelle est rejouee par
     ; SkillCast_ApplyPending a l'arrivee.
@@ -3158,15 +3151,8 @@ EndFunc
 ; Les deux moities sont indissociables et tiennent donc dans UN effet scripte
 ; plutot que dans deux lignes 'remove_state' + 'add_state' : retirer « Endormi »
 ; efface justement ce qui distingue les cibles, la seconde ligne ne saurait plus
-; qui reveiller. Elles sont pourtant JOUEES A DEUX MOMENTS DIFFERENTS (US #942) :
-;
-;   - le reveil tombe des le hop, avec le flash et l'alarme, joue par la mise en
-;     scene (Sonnerie_WakeSleepers) qui retient au passage QUI dormait ;
-;   - « Attentif » ne tombe qu'ici, $ATTACK_FX_TO_LOSS_MS plus tard, sur cette
-;     liste-la.
-;
-; Sans mise en scene (resolution directe du skill), la liste est relevee et
-; reveillee ici : le decoupage appartient a la cinematique, pas a l'effet.
+; qui reveiller. Les deux tombent ici, a la resolution du skill, comme dans
+; l'original : la partition de la sonnerie (issue #1134) ne reveille personne.
 ;
 ; « Attentif » suit la REGLE GENERALE des etats poses sur plusieurs eleves
 ; (US #878) : le premier tout de suite, les autres enfiles a
@@ -3178,22 +3164,20 @@ EndFunc
 ; ete consommes. La cloche a sonne -- elle n'a simplement reveille personne.
 Func Skills_HandleBellWakeSleepers($iStateId)
     Local $aSleepers[0]
-    If Not Sonnerie_TakeWokenStudents($aSleepers) Then
-        For $i = 0 To UBound($g_aStudents) - 1
-            If Not State_IsStudentActive($i) Then
-                ContinueLoop
-            EndIf
-            If Not Skills_IsSleepingStudent($i) Then
-                ContinueLoop
-            EndIf
-            ReDim $aSleepers[UBound($aSleepers) + 1]
-            $aSleepers[UBound($aSleepers) - 1] = $i
-        Next
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not State_IsStudentActive($i) Then
+            ContinueLoop
+        EndIf
+        If Not Skills_IsSleepingStudent($i) Then
+            ContinueLoop
+        EndIf
+        ReDim $aSleepers[UBound($aSleepers) + 1]
+        $aSleepers[UBound($aSleepers) - 1] = $i
+    Next
 
-        For $i = 0 To UBound($aSleepers) - 1
-            State_RemoveActiveState($aSleepers[$i], $SKILLS_STATE_SLEEPING)
-        Next
-    EndIf
+    For $i = 0 To UBound($aSleepers) - 1
+        State_RemoveActiveState($aSleepers[$i], $SKILLS_STATE_SLEEPING)
+    Next
 
     If UBound($aSleepers) = 0 Then
         Return True
@@ -3504,11 +3488,17 @@ Func Skills_ApplyPairSkillNow($iSkillIndex, $iSourceStudent, $iTargetStudent)
     Local $sLogicKey = StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY]))
     Switch $sLogicKey
         Case "swap_students"
+            ; Mis en scene par sa partition (SkillScore_BuildSwap, issue #1134),
+            ; l'echange a deja ete annonce et ses places marquees : l'annonce et
+            ; les effets ci-dessous ne valent que pour une application directe.
+            Local $bStaged = SkillScore_IsPlaying()
             ; James annonce l'echange avant que les eleves ne se deplacent (#605).
-            Local $mSwapNames[]
-            $mSwapNames["name1"] = Render_GetStudentFirstName($iSourceStudent)
-            $mSwapNames["name2"] = Render_GetStudentFirstName($iTargetStudent)
-            Room_StartDecorSay("T_SwapTwoStudents", 0, $mSwapNames)
+            If Not $bStaged Then
+                Local $mSwapNames[]
+                $mSwapNames["name1"] = Render_GetStudentFirstName($iSourceStudent)
+                $mSwapNames["name2"] = Render_GetStudentFirstName($iTargetStudent)
+                Room_StartDecorSay("T_SwapTwoStudents", 0, $mSwapNames)
+            EndIf
             ; Places relevees AVANT l'echange : Scene_SwapStudentsTables ecrase
             ; les ROW/COL des deux eleves (US #902).
             Local $iRowA = $g_aStudents[$iSourceStudent][$STUDENT_ROW]
@@ -3519,7 +3509,7 @@ Func Skills_ApplyPairSkillNow($iSkillIndex, $iSourceStudent, $iTargetStudent)
                 $g_sSkillsLastError = "Echange impossible."
                 Return False
             EndIf
-            SkillCast_PlaySwapSeatFx($iRowA, $iColA, $iRowB, $iColB)
+            If Not $bStaged Then SkillCast_PlaySwapSeatFx($iRowA, $iColA, $iRowB, $iColB)
             ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
         Case Else
             $g_sSkillsLastError = "Action de paire non implemente."
@@ -3576,10 +3566,14 @@ Func Skills_ApplyPairTableSkillNow($iSkillIndex, $iSourceStudent, $iTableIndex)
         Return False
     EndIf
 
+    ; Mis en scene par sa partition (issue #1134) : annonce et places deja jouees.
+    Local $bStaged = SkillScore_IsPlaying()
     ; James annonce le changement de place avant que l'eleve ne se deplace (#605).
-    Local $mSwapName[]
-    $mSwapName["name"] = Render_GetStudentFirstName($iSourceStudent)
-    Room_StartDecorSay("T_SwapOneStudent", 0, $mSwapName)
+    If Not $bStaged Then
+        Local $mSwapName[]
+        $mSwapName["name"] = Render_GetStudentFirstName($iSourceStudent)
+        Room_StartDecorSay("T_SwapOneStudent", 0, $mSwapName)
+    EndIf
     ; Place de depart relevee AVANT le deplacement, celle d'arrivee lue sur la
     ; table visee : Scene_MoveStudentToTable ecrase les ROW/COL (US #902).
     Local $iFromRow = $g_aStudents[$iSourceStudent][$STUDENT_ROW]
@@ -3590,7 +3584,7 @@ Func Skills_ApplyPairTableSkillNow($iSkillIndex, $iSourceStudent, $iTableIndex)
         $g_sSkillsLastError = "Deplacement impossible."
         Return False
     EndIf
-    SkillCast_PlaySwapSeatFx($iFromRow, $iFromCol, $iToRow, $iToCol)
+    If Not $bStaged Then SkillCast_PlaySwapSeatFx($iFromRow, $iFromCol, $iToRow, $iToCol)
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
 
     Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
@@ -4454,18 +4448,11 @@ Func Skills_HandleExcludeStudent($iTargetStudent)
     ; suite ; l'eleve reste toutefois dessine tant que son runner de sortie vit.
     $g_aStudents[$iTargetStudent][$STUDENT_EXCLUDED] = 1
 
-    ; US #727 : la cinematique d'exclusion (James pointe, traits, saut, pleurs)
-    ; pilote la sortie. Pendant celle-ci, on se contente de detacher l'eleve de
-    ; sa table (StudentWalk_StandBeside) ; la sortie par la porte est declenchee
-    ; a la toute fin de la cinematique (ExclusionCutscene_CbBeginExit).
-    If ExclusionCutscene_IsActive() Then
-        ExclusionCutscene_DetachTarget()
-        Return True
-    EndIf
-
-    ; Repli (cinematique non demarree : hors ecole, autre animation en cours...) :
-    ; l'eleve sort directement par la porte (marche + porte + fondu). Le runner
-    ; passe $STUDENT_SEATED a False et dessine l'eleve jusqu'a la fin du fondu.
+    ; L'eleve sort par la porte (marche + porte + fondu), la sortie de classe de
+    ; l'original (L_StudentGoOut). Sa partition (SkillScore_BuildExclusion, issue
+    ; #1134) a deja joue le pointage, les pleurs et le petit saut qui la precede.
+    ; Le runner passe $STUDENT_SEATED a False et dessine l'eleve jusqu'a la fin du
+    ; fondu.
     StudentExclude_StartRunner($iTargetStudent)
     If Not StudentWalk_IsWalking($iTargetStudent) Then
         $g_aStudents[$iTargetStudent][$STUDENT_SEATED] = False
@@ -4539,15 +4526,14 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
     ; A faire avant l'overlay de deblocage, qui affiche ce skill.
     Local $iCharacterId = Int($g_aStudents[$iTargetStudent][$STUDENT_CHARACTER_ID])
     CharacterPet_EnsureDrawnSkillId($iCharacterId)
-    ; Mise en scene de la designation (US #904) : hop et bouche ouverte de
-    ; l'eleve, puis charge jaune et contour clignotant. La POSE DE L'ETAT et
-    ; l'overlay de deblocage (#764) tombent ensemble a la fin de la sequence --
-    ; l'etat y apporte son buff sonore et son texte flottant, et
-    ; l'assombrissement de l'overlay masquerait tout le reste s'il ouvrait plus
-    ; tot. Quand la mise en scene ne peut pas jouer, les deux tombent tout de
-    ; suite, comme avant l'US.
-    If Not PetSelect_Start($iTargetStudent, $iCharacterId) Then
-        Skills_ApplyFavoriteState($iTargetStudent)
+    ; L'etat tombe ici, a la resolution, comme dans l'original (L_AddState). Mis
+    ; en scene par sa partition (SkillScore_BuildChoosePet, issue #1134), l'ecran
+    ; de deblocage (#764) attend la fin du rire (showPetAction de l'original) :
+    ; ouvert plus tot, son assombrissement masquerait la sequence.
+    Skills_ApplyFavoriteState($iTargetStudent)
+    If SkillScore_IsPlaying() Then
+        SkillScore_DeferPetUnlock($iCharacterId)
+    Else
         PetUnlockOverlay_Show($iCharacterId)
     EndIf
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
@@ -4555,8 +4541,8 @@ Func Skills_HandleSelectFavorite($iTargetStudent)
 EndFunc
 
 ; Pose reelle de l'etat Chouchou : un seul a la fois, donc l'ancien tombe
-; d'abord. Appelee par la fin de la mise en scene (PetSelect_Finish), ou
-; directement quand il n'y en a pas.
+; d'abord. Appelee a la resolution de « Choisir un chouchou »
+; (Skills_HandleSelectFavorite).
 Func Skills_ApplyFavoriteState($iTargetStudent)
     If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then
         Return

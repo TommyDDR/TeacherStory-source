@@ -1,33 +1,42 @@
 #include-once
 
-; Partitions de skill de James, fideles a l'original (issue #1133).
+; Partitions de skill de James, fideles a l'original (issues #1133, #1134).
 ;
 ; POURQUOI : dans l'original (docs/client/src/Manager.hx, doTeacherAction), chaque
 ; action est une courte partition (cm.create) : pose, effet, son, attente, petit
 ; decalage du prof (t.pull), saut de l'eleve (s.jump), flash (fx.flashBang),
 ; tremblement (shake). Chez nous chaque skill avait sa machine a etats, et les
 ; gestes fins s'y perdaient. Ce module joue ces partitions telles quelles, sur le
-; moteur des attaques d'eleves (StudentAnimTimeline.au3, $SAT_*).
+; moteur des attaques d'eleves (StudentAnimTimeline.au3, $SAT_*). Les partitions
+; elles-memes vivent dans SkillScoreBook.au3.
 ;
 ; LA CINEMATIQUE DE JAMES garde ses deplacements (SkillScore_BuildCutscene) :
-; marche jusqu'au node ATTACK, $TCS_CALL SkillScore_Start, $TCS_WAIT_CALL
-; SkillScore_IsDone, puis la fin commune de l'original (l. 7564 : pose de repos,
-; 300 ms, James se redresse en 300 ms pendant qu'il retourne au tableau).
+; approche (node ATTACK, pied de la colonne visee ou allee de l'eleve, cf.
+; $SKS_APPROACH_*), $TCS_CALL SkillScore_Start, un creneau de deplacement pour un
+; $SKS_GOTO de la partition, $TCS_WAIT_CALL SkillScore_IsDone, puis la fin commune
+; de l'original (l. 7564 : pose de repos, 300 ms, James se redresse en 300 ms
+; pendant qu'il retourne au tableau).
 ;
 ; AJOUTER UNE PARTITION : une fonction SkillScore_BuildXxx($iSkillId, $iTarget)
 ; qui rend un tableau [n][$SAT_COLS] de pas $SKS_*, et une ligne
 ; SkillAnim_RegisterScore dans SkillAnim_RegisterAll. Ecrire la partition au plus
 ; pres du cm.create d'origine : memes pas, memes durees, memes couleurs, memes sons.
 ; L'ORIGINAL PRIME sur les conventions du jeu (regle des 250 ms entre eleves,
-; $ATTACK_FX_TO_LOSS_MS...) : elles ne s'appliquent pas ici.
+; $ATTACK_FX_TO_LOSS_MS...) : elles ne s'appliquent pas ici. Seul un bug avere de
+; l'original (un son appele sans .play(), un libelle de clip absent) est corrige.
 ;
 ; Traduction de la notation de l'original :
 ;   x;                 un pas (asynchrone : SYNC a 0)
 ;   x > N  /  N;       x puis $SKS_WAIT N
 ;   N >> x             $SKS_AFTER N puis x : x part N ms plus tard, sans retenir
 ;   for(s in affected) $SKS_EACH : la meme sous-partition pour chaque eleve touche
-;   t.setAnim(TA_*)    $SKS_POSE (table des poses ci-dessous)
+;   for(s in students) $SKS_EACH, portee $SKS_EACH_CLASS : toute la classe
+;   t.setAnim(TA_*)    $SKS_POSE $SKS_TA_* (table des poses ci-dessous)
 ;   t.setDir(d)        $SKS_FACE d
+;   s.setAnim(SA_*)    $SKS_SPOSE $SKS_SA_* ; s.updatePose() / s.setAnim() :
+;                      $SKS_SPOSE_CLEAR
+;   start / else       les pas places APRES $SKS_RESOLVE sont la branche « else »
+;                      de l'original, jouee une fois le skill applique.
 ;
 ; COUPURE DES ANIMATIONS (touche A, AnimToggle.au3) : le module est enregistre
 ; dans SkillAnimKit avec ses hooks d'occupation et de mise a jour, il est donc
@@ -37,132 +46,298 @@
 ;--- Table des poses du prof ------------------------------------------------
 ;
 ; TeacherAnim de l'original (iso/Teacher.hx, updateMC) -> clip de la feuille
-; regeneree depuis le .fla (#1141). Le clip de DOS sert aux directions 0 et 3, celui
-; de FACE aux directions 1 et 2 ; toutes les poses d'attaque n'existent que de dos.
+; regeneree depuis le .fla (#1141). La pose est NOMMEE, pas le clip : comme dans
+; l'original, le clip suit la vue courante -- DOS pour les directions 0 et 3, FACE
+; pour 1 et 2 -- et un t.setDir() sans t.setAnim() la reprend dans la nouvelle
+; vue. Une pose absente d'une vue (le gotoAndStop de l'original echoue alors en
+; silence) laisse James dans sa pose de repos de cette vue.
 ;
-;   TA_Point        finger      $JAMES_ANIM_BACK_FINGER
-;   TA_PointCool    fingerCool  $JAMES_ANIM_BACK_FINGER_COOL / FRONT_FINGER_COOL
-;   TA_Palm         handBlock   $JAMES_ANIM_BACK_HAND_BLOCK
-;   TA_DoublePalm   shoot       $JAMES_ANIM_BACK_SHOOT
-;   TA_Explain      talk        $JAMES_ANIM_BACK_TALK
-;   TA_Charge       charge      $JAMES_ANIM_BACK_CHARGE
-;   TA_ChargeFloat  charge2     $JAMES_ANIM_BACK_CHARGE2
-;   TA_ChargeStand  hit         $JAMES_ANIM_BACK_HIT
-;   TA_Listen       wait        $JAMES_ANIM_FRONT_WAIT        (face seulement)
-;   TA_Good         good        $JAMES_ANIM_FRONT_GOOD        (face seulement)
-;   TA_Wait         croise      $JAMES_ANIM_BACK_CROISE / FRONT_CROISE
-;   TA_Pocket       colis       $JAMES_ANIM_FRONT_COLIS       (face seulement)
-;   TA_Gun          fusil       $JAMES_ANIM_BACK_FUSIL
-;   TA_WriteBoard   scribe      $JAMES_ANIM_BACK_SCRIBE / FRONT_SCRIBE
-;   TA_Hit          poc         $JAMES_ANIM_FRONT_POC
-;   TA_WTF          goutte      $JAMES_ANIM_BACK_GOUTTE
-;   TA_Slap         baffe       $JAMES_ANIM_FRONT_CLAQUE / BACK_CLAQUE (le libelle
-;                               « baffe » n'existe pas dans le .fla : « claque »)
-;   setAnim()       stand       $SKS_POSE_STAND : stand de la vue courante
+;   TA_Point        finger      dos
+;   TA_PointCool    fingerCool  dos / face
+;   TA_Palm         handBlock   dos
+;   TA_DoublePalm   shoot       dos
+;   TA_Explain      talk        dos
+;   TA_Charge       charge      dos
+;   TA_ChargeFloat  charge2     dos
+;   TA_ChargeStand  hit         dos
+;   TA_Listen       wait        face
+;   TA_Good         good        face
+;   TA_Wait         croise      dos / face
+;   TA_Pocket       colis       face
+;   TA_Gun          fusil       dos
+;   TA_WriteBoard   scribe      dos / face
+;   TA_Hit          poc         face
+;   TA_WTF          goutte      dos
+;   TA_Slap         claque      dos / face (l'original demande « baffe », absent
+;                               du .fla : bug corrige)
+;   setAnim()       $SKS_POSE_STAND : stand de la vue courante
+Global Enum $SKS_TA_POINT = 0, $SKS_TA_POINT_COOL, $SKS_TA_PALM, $SKS_TA_DOUBLE_PALM, _
+        $SKS_TA_EXPLAIN, $SKS_TA_CHARGE, $SKS_TA_CHARGE_FLOAT, $SKS_TA_CHARGE_STAND, _
+        $SKS_TA_LISTEN, $SKS_TA_GOOD, $SKS_TA_WAIT, $SKS_TA_POCKET, $SKS_TA_GUN, _
+        $SKS_TA_WRITE_BOARD, $SKS_TA_HIT, $SKS_TA_WTF, $SKS_TA_SLAP, $SKS_TA_COUNT
+
+Global Const $SKS_POSE_STAND = -1
+Global Const $SKS_NO_CLIP = -1
+
+; [pose][0] = clip de DOS, [pose][1] = clip de FACE ($SKS_NO_CLIP = absent).
+Global Const $SKS_TA_CLIPS[$SKS_TA_COUNT][2] = [ _
+        [$JAMES_ANIM_BACK_FINGER, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_FINGER_COOL, $JAMES_ANIM_FRONT_FINGER_COOL], _
+        [$JAMES_ANIM_BACK_HAND_BLOCK, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_SHOOT, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_TALK, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_CHARGE, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_CHARGE2, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_HIT, $SKS_NO_CLIP], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_WAIT], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_GOOD], _
+        [$JAMES_ANIM_BACK_CROISE, $JAMES_ANIM_FRONT_CROISE], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_COLIS], _
+        [$JAMES_ANIM_BACK_FUSIL, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_SCRIBE, $JAMES_ANIM_FRONT_SCRIBE], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_POC], _
+        [$JAMES_ANIM_BACK_GOUTTE, $SKS_NO_CLIP], _
+        [$JAMES_ANIM_BACK_CLAQUE, $JAMES_ANIM_FRONT_CLAQUE]]
+
+;--- Table des poses des eleves ---------------------------------------------
+;
+; StudentAnim de l'original (iso/Student.hx, setAnim) : les frames de bouche,
+; d'yeux et de bras sont celles de nos feuilles, a l'index pres. Un s.setAnim()
+; remet d'abord la pose a zero (resetPose) et le regard droit (lookAt(0,0)) : ce
+; que la pose ne nomme pas revient au jeu (-1). Deux poses sont ANIMEES : la
+; bouche qui parle (« talk ») et les bras qui ecrivent (« write »).
+Global Enum $SKS_SA_TALK = 0, $SKS_SA_WRITE, $SKS_SA_SMILE, $SKS_SA_SAD, $SKS_SA_HAPPY, _
+        $SKS_SA_VERY_HAPPY, $SKS_SA_SURPRISE, $SKS_SA_SURPRISE2, $SKS_SA_SURPRISE_SAD, _
+        $SKS_SA_EYES_CLOSED, $SKS_SA_CRY, $SKS_SA_TALK_HAND_UP, $SKS_SA_COUNT
+
+Global Enum $SKS_SA_ANIM_NONE = 0, $SKS_SA_ANIM_TALK, $SKS_SA_ANIM_WRITE
+
+; [pose] = bouche, yeux, bras, animation.
+Global Const $SKS_SA_TABLE[$SKS_SA_COUNT][4] = [ _
+        [-1, -1, -1, $SKS_SA_ANIM_TALK], _
+        [-1, -1, -1, $SKS_SA_ANIM_WRITE], _
+        [$STUDENT_MOUTH_SOURIRE, -1, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_TRISTE, -1, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_OUVERTE, $STUDENT_EYES_ETONNE, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_OUVERTE, -1, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_OOH, $STUDENT_EYES_ETONNE, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_O, $STUDENT_EYES_ETONNE, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ETONNE, -1, $SKS_SA_ANIM_NONE], _
+        [-1, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_NONE], _
+        [-1, -1, $STUDENT_ARMS_RAISE_HAND, $SKS_SA_ANIM_NONE]]
+
+; Cadences des deux poses animees : la bouche alterne comme celle des attaques
+; d'eleves ($SATK_MOUTH_SWAP_MS), les bras defilent leurs six frames d'ecriture.
+Global Const $SKS_TALK_FRAME_MS = 150
+Global Const $SKS_WRITE_FRAME_MS = 120
 
 ;--- Verbes -----------------------------------------------------------------
 ;
 ; Colonnes $SAT_A1..$SAT_A5 et $SAT_SYNC (StudentAnimTimeline.au3). Un pas
-; SYNCHRONE retient la partition jusqu'a sa fin ; $SKS_WAIT l'est toujours.
+; SYNCHRONE retient la partition jusqu'a sa fin ; $SKS_WAIT et $SKS_WAIT_UNTIL le
+; sont toujours. Les « args » sont une CHAINE de nombres separes par des virgules :
+; les parametres de l'appel d'origine qui suivent la cible et la couleur, dans
+; l'ordre de Fx.hx (« 6 » pour multiHits(s, 6, c), « 0,10 » pour
+; palmLight(t, c, 0, 10)...). Une chaine vide garde les defauts de l'original.
 ;
+;   Structure
 ;   $SKS_END        arrete la partition.
 ;   $SKS_WAIT       A1 = ms.
 ;   $SKS_AFTER      A1 = ms. Le pas SUIVANT part A1 ms plus tard, sans retenir la
 ;                   partition (« N >> x » de l'original). Dans une sous-partition
 ;                   $SKS_EACH, le delai court depuis le tour de l'eleve.
 ;   $SKS_RESOLVE    applique le skill (SkillCast_ApplyPending), une seule fois.
+;   $SKS_CALL       A1 = fonction, A2..A4 = ses arguments (quatre passes, comme un
+;                   step CALL de cinematique). Pour ce que l'original fait hors de
+;                   ses partitions (un eleve qui marche jusqu'au tableau...).
+;   $SKS_WAIT_UNTIL A1 = predicat sans argument, A2 = garde-fou en ms. Retient la
+;                   partition jusqu'a ce qu'il reponde vrai (« end("student") »).
 ;
-;   Effets ($SKS_AT_* : ou les poser)
-;   $SKS_FX         A1 = effet $TCS_GFX_*, A2 = ancre $SKS_AT_*, A3 = parametre de
-;                   l'emetteur (nombre d'entailles, direction d'airWave --
-;                   $SKS_DIR_CURRENT = celle de James), A4 = couleur (index de
-;                   palette, $PAL_SOURCE = couleur source ; 0 vaut $PAL_WHITE),
-;                   A5 = 1 pour taire le son que l'emetteur de l'original joue
-;                   lui-meme (airWave : windShort a 0.4).
-;   $SKS_BEAM       A1 = effet a deux points (projDots, projLines, lightning,
-;                   projObject, projLaunch), A2 = ancre de depart, A3 = ancre
-;                   d'arrivee, A4 = couleur, A5 = parametre (nombre de points).
-;                   Synchrone = attendre l'arrivee (estimee ; projDots seulement).
+;   Effets ($SKS_WHO_* : sur qui les poser)
+;   $SKS_FX         A1 = effet $TCS_GFX_*, A2 = sur qui, A3 = args, A4 = couleur
+;                   (index de palette, $PAL_SOURCE = couleur source ; 0 vaut
+;                   $PAL_WHITE), A5 = 1 pour taire le son que l'emetteur de
+;                   l'original joue lui-meme (airWave : windShort a 0.4). Le point
+;                   pris sur le personnage (tete, sprite, centre, pieds) est celui
+;                   que lit l'emetteur de l'original (SkillScore_FxPointKind).
+;   $SKS_FX_XY      Un effet pose a un point CALCULE par l'original depuis un
+;                   personnage (chargeBall(t.getHead().x-10, ...), hit(spt.x-5,
+;                   ...)) : A1 = effet, A2 = sur qui, A3 = "dx,dy[,point]" --
+;                   l'ecart, depuis sa tete ou depuis le point $SKS_PT_* nomme en
+;                   troisieme --, A4 = couleur, A5 = args.
+;   $SKS_BEAM       A1 = effet a deux points (projDots, projLines), A2 = depart,
+;                   A3 = arrivee, A4 = couleur, A5 = args. Synchrone = attendre
+;                   l'arrivee (estimee ; projDots seulement).
+;   $SKS_PROJ       projLaunch de James vers la cible, avec son projHit a
+;                   l'impact : A1 = couleur, A2 = "w,h,curv", A3 = vitesse.
+;                   Synchrone = attendre l'impact (« end("projEnd") »).
 ;   $SKS_FLASH      A1 = opacite, A2 = ms (fx.flashBang).
 ;   $SKS_SHAKE      A1 = puissance, A2 = ms (shake de Manager : 5 x pow px).
-;   $SKS_SYMBOLS    A1 = cle i18n, A2 = nombre, A3 = 1 = lent, A4/A5 = dx/dy
-;                   (fx.symbols sur la tete de James).
+;   $SKS_CROSSFADE  A1 = ms de fondu, A2 = ms de noir (fx.crossFade(0x0, ...)).
+;   $SKS_SYMBOLS    A1 = sur qui, A2 = cle i18n, A3 = nombre, A4 = "dx,dy",
+;                   A5 = 1 = lent (fx.symbols).
+;   $SKS_WORDS      A1 = sur qui, A2 = cle i18n, A3 = nombre, A4 = vitesse
+;                   (fx.words).
 ;
 ;   James
-;   $SKS_POSE       A1 = clip $JAMES_ANIM_*, ou $SKS_POSE_STAND. Joue le clip avec
-;                   les durees de l'original.
+;   $SKS_POSE       A1 = pose $SKS_TA_*, ou $SKS_POSE_STAND.
 ;   $SKS_FACE       A1 = direction de l'original 0..3, ou $SKS_DIR_TARGET (vers la
 ;                   cible, le $bFlipX de la cinematique).
 ;   $SKS_PULL       A1/A2 = dx/dy en CASES, A3 = ms (t.pull, courbe TBurnIn).
-;   $SKS_SAY        A1 = cle i18n, A2 = ms (0 = au nombre de mots), A3 = nom du
-;                   placeholder a remplir avec le prenom de la cible ("" = aucun).
+;   $SKS_GOTO       A1 = destination $SKS_GOTO_*, A2 = vitesse (0 = 1), A3 =
+;                   direction a l'arrivee ($SKS_NONE = aucune), A4 = pose a
+;                   l'arrivee ($SKS_NONE = aucune), A5 = ms entre les deux.
+;                   Synchrone = attendre l'arrivee (« t.goto(...) > end »). La
+;                   marche est jouee par la cinematique (creneau de deplacement).
+;   $SKS_TELEPORT   A1/A2 = dx/dy en CASES (t.setPos(t.cx+dx, t.cy+dy)), comptes
+;                   depuis le node du tableau : c'est la que se tient le James
+;                   de l'original quand il joue un skill.
+;   $SKS_SAY        A1 = cle i18n ("" = efface la bulle), A2 = ms (0 = au nombre
+;                   de mots), A3 = placeholder du prenom de la cible, A4 =
+;                   placeholder du prenom du second eleve touche ("" = aucun).
+;   $SKS_EVENT      A1 = cle i18n, A2 = ms : la bulle d'evenement de James
+;                   (t.event, fond bleu).
+;   $SKS_BLINK      A1 = sur qui (eleve ou $SKS_WHO_TEACHER), A2 = couleur RGB,
+;                   A3 = nombre de pulsations, A4 = ms (fx.blink : un contour dont
+;                   l'opacite suit 0.9 x |sin(n x pi x t)|).
 ;   $SKS_SFX        A1 = wav ou famille "@...", A2 = volume (0 = plein), A3 =
 ;                   panoramique, A4 = delai en ms. Ne retient jamais la partition.
 ;   $SKS_SFX_STOP   A1 = wav. $SKS_SFX_FADE A1 = wav, A2 = volume vise, A3 = ms.
+;   $SKS_SFX_LOOP   A1 = wav, A2 = passes, A3 = volume (0 = plein), A4 = volume
+;                   vise par le fondu, A5 = ms du fondu (playLoop(n).tweenVolume).
 ;
 ;   Eleves ($SKS_WHO_TARGET = la cible du skill, $SKS_WHO_EACH = l'eleve du tour
-;   dans une sous-partition $SKS_EACH)
+;   dans une sous-partition $SKS_EACH, $SKS_WHO_PET = le chouchou)
 ;   $SKS_JUMP       A1 = qui, A2 = puissance de s.jump(n). Synchrone = attendre
 ;                   l'atterrissage.
-;   $SKS_EXPR       A1 = qui, A2 = bouche, A3 = yeux, A4 = bras (-1 = ne rien forcer).
-;   $SKS_EXPR_CLEAR A1 = qui (s.updatePose : retour a la pose de jeu).
-;   $SKS_LOOK       A1 = qui, A2 = ms (regard de cote).
+;   $SKS_SPOSE      A1 = qui, A2 = pose $SKS_SA_*.
+;   $SKS_SPOSE_CLEAR A1 = qui (s.updatePose : retour a la pose de jeu).
+;   $SKS_LOOK       A1 = qui, A2/A3 = x/y du s.lookAt de l'original (1,0 de cote,
+;                   -1,0 de l'autre, 0,1 vers le bas, 0,0 droit devant).
 ;   $SKS_OFFSET     A1 = qui, A2/A3 = dx/dy en CASES, A4 = ms (s.pull).
+;   $SKS_SSAY       A1 = qui, A2 = texte, A3 = 1 si A2 est une cle i18n (s.say).
+;   $SKS_SSHAKE     A1 = qui, A2 = puissance, A3 = ms (s.shake).
 ;   $SKS_EACH       A1 = fonction qui construit la sous-partition, A2 = ms entre
 ;                   deux eleves (la somme des attentes du corps de boucle de
-;                   l'original). Les eleves sont servis par SequencedQueue.au3 ;
-;                   synchrone = attendre la fin du dernier tour. La sous-partition
-;                   ne contient que des pas instantanes et des $SKS_AFTER.
-Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, _
-        $SKS_FX, $SKS_BEAM, $SKS_FLASH, $SKS_SHAKE, $SKS_SYMBOLS, _
-        $SKS_POSE, $SKS_FACE, $SKS_PULL, $SKS_SAY, $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, _
-        $SKS_JUMP, $SKS_EXPR, $SKS_EXPR_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_EACH, _
+;                   l'original), A3 = portee ($SKS_EACH_AFFECTED, les eleves
+;                   touches, ou $SKS_EACH_CLASS, toute la classe). Les eleves sont
+;                   servis par SequencedQueue.au3 ; synchrone = attendre la fin du
+;                   dernier tour. La sous-partition ne contient que des pas
+;                   instantanes et des $SKS_AFTER.
+Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_WAIT_UNTIL, _
+        $SKS_FX, $SKS_FX_XY, $SKS_BEAM, $SKS_PROJ, $SKS_FLASH, $SKS_SHAKE, $SKS_CROSSFADE, _
+        $SKS_SYMBOLS, $SKS_WORDS, _
+        $SKS_POSE, $SKS_FACE, $SKS_PULL, $SKS_GOTO, $SKS_TELEPORT, $SKS_SAY, $SKS_EVENT, $SKS_BLINK, _
+        $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, _
+        $SKS_JUMP, $SKS_SPOSE, $SKS_SPOSE_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_SSAY, $SKS_SSHAKE, $SKS_EACH, _
         $SKS_VERB_COUNT
 
-; Ancres des effets.
-Global Enum $SKS_AT_TEACHER = 0, $SKS_AT_TEACHER_FEET, $SKS_AT_TARGET, $SKS_AT_EACH, _
-        $SKS_AT_TARGET_SEAT, $SKS_AT_EACH_SEAT
-
+; Sur qui : la cible, l'eleve du tour, le chouchou, James, et les deux places
+; d'un « Changement de place » (relevees avant l'echange).
 Global Const $SKS_WHO_TARGET = -1
 Global Const $SKS_WHO_EACH = -2
-Global Const $SKS_POSE_STAND = -1
+Global Const $SKS_WHO_PET = -3
+Global Const $SKS_WHO_TEACHER = -4
+Global Const $SKS_WHO_SEAT_A = -5
+Global Const $SKS_WHO_SEAT_B = -6
+
+; Le point d'un personnage que lit un emetteur de l'original : getHead(), le
+; sprite nu, getBodyCenter(), getFeet().
+Global Enum $SKS_PT_HEAD = 0, $SKS_PT_SPRITE, $SKS_PT_BODY, $SKS_PT_FEET
+
+; Reperes de l'original entre ces points (Iso.hx) : getFeet = sprite + 24, getHead
+; = sprite + headY (Teacher 6, Student 12).
+Global Const $SKS_ORIG_FEET_BELOW_SPRITE = 24
+Global Const $SKS_ORIG_STUDENT_HEAD_Y = 12
+
+Global Const $SKS_NONE = -99
 Global Const $SKS_DIR_TARGET = -1
 Global Const $SKS_DIR_CURRENT = -1
+
+; Portees d'un $SKS_EACH.
+Global Enum $SKS_EACH_AFFECTED = 0, $SKS_EACH_CLASS
+
+; Destinations d'un $SKS_GOTO.
+Global Enum $SKS_GOTO_ATTACK = 0, $SKS_GOTO_WAIT_STUDENT, $SKS_GOTO_BOARD
 
 ; Le son que fx.airWave joue lui-meme dans l'original (Fx.hx:116).
 Global Const $SKS_AIRWAVE_SFX = "assets/sounds/sfx/45__SFX_windShort.wav"
 Global Const $SKS_AIRWAVE_SFX_VOLUME = 0.4
+
+; t.event : la bulle de l'original a fond 0x219EE2 assombri (capBrightness 0.5),
+; texte clair.
+Global Const $SKS_EVENT_BG_COLOR = 0xFF1B597D
+Global Const $SKS_EVENT_MS = 2500
 
 ; Fin commune de l'original (Manager.hx:7575) : t.setAnim() ; 300 ;
 ; t.pull(0, 0, 300) ; t.back().
 Global Const $SKS_END_POSE_HOLD_MS = 300
 Global Const $SKS_END_PULL_MS = 300
 
+; Approche « colonne » (« Hurler le cours ») : James glisse sur la lane du node
+; ATTACK jusqu'a se trouver devant la colonne visee ; meme -2 de calage que
+; l'ancien module, mesure en jeu (le node n'est pas pose sur la meme reference que
+; les tables).
+Global Const $SKS_COLUMN_OFFSET = -2
+; La vague fx.column part de la case de James et remonte jusqu'a la derniere
+; rangee, plus ces cases.
+Global Const $SKS_COLUMN_CELLS_EXTRA = 2
+
+; Approche « tout pres » : aller, ou retour hors de l'allee.
+Global Enum $SKS_AISLE_IN = 0, $SKS_AISLE_OUT
+
 ; Natures des entrees de la file des eleves ($SKS_EACH).
 Global Enum $SKS_EACH_KIND_STUDENT = 1, $SKS_EACH_KIND_DONE
 
 ; Retards en attente ($SKS_AFTER) : instant d'echeance sur l'horloge de la
-; partition, tableau d'origine (0 = principal, 1 = sous-partition), pas, eleve.
+; partition, partition d'origine (0 = principale, n = n-ieme sous-partition), pas,
+; eleve.
 Global Enum $SKS_LATER_DUE = 0, $SKS_LATER_SUB, $SKS_LATER_INDEX, $SKS_LATER_STUDENT, $SKS_LATER_COLS
 
-; Mouvements d'eleve en cours : saut et decalage, par eleve.
+; Mouvements d'eleve en cours : saut, decalage et tremblement, par eleve.
 Global Enum $SKS_MOT_STUDENT = 0, $SKS_MOT_HOP_MS, $SKS_MOT_HOP_DUR, $SKS_MOT_HOP_PEAK, _
         $SKS_MOT_FROM_X, $SKS_MOT_FROM_Y, $SKS_MOT_TO_X, $SKS_MOT_TO_Y, $SKS_MOT_PULL_MS, _
-        $SKS_MOT_PULL_DUR, $SKS_MOT_COLS
+        $SKS_MOT_PULL_DUR, $SKS_MOT_SHAKE_POW, $SKS_MOT_SHAKE_MS, $SKS_MOT_SHAKE_DUR, $SKS_MOT_COLS
+
+; Poses animees en cours : eleve, animation, frame, horloge.
+Global Enum $SKS_ANIMPOSE_STUDENT = 0, $SKS_ANIMPOSE_KIND, $SKS_ANIMPOSE_FRAME, $SKS_ANIMPOSE_MS, _
+        $SKS_ANIMPOSE_COLS
+
+; Contours clignotants en cours : eleve, couleur, pulsations, duree, horloge.
+Global Enum $SKS_BLINK_STUDENT = 0, $SKS_BLINK_RGB, $SKS_BLINK_COUNT, $SKS_BLINK_DUR, $SKS_BLINK_MS, _
+        $SKS_BLINK_COLS
+; Opacite maximale du GlowFilter de fx.blink.
+Global Const $SKS_BLINK_MAX_ALPHA = 0.9
+; Seuil d'allumage du contour de James, qui ne sait pas porter d'opacite.
+Global Const $SKS_TEACHER_BLINK_THRESHOLD = 0.45
 
 ;--- Etat -------------------------------------------------------------------
 
 Global $g_aSkillScoreTimeline[$SATL_STATE_COLS]
 Global $g_bSkillScoreInit = False
 Global $g_aSkillScoreSteps[0][$SAT_COLS]
-Global $g_aSkillScoreSubSteps[0][$SAT_COLS]
+; Les sous-partitions armees par les $SKS_EACH de la partition, dans l'ordre : un
+; retard d'une sous-partition y retrouve SA table meme si une seconde boucle a
+; demarre entre-temps.
+Global $g_aSkillScoreSubs[0]
 
 ; Contexte du skill joue, fige au demarrage.
 Global $g_iSkillScoreSkillId = -1
 Global $g_iSkillScoreTarget = -1
 Global $g_aSkillScoreAffected[0]
 Global $g_bSkillScoreResolved = False
-; Vue et miroir de James pour la pose de repos et la direction d'airWave.
+; Vrai du demarrage de la partition a sa remise a zero : les gestionnaires de skill
+; qui jouaient leur propre geste (annonce et places du « Changement de place »)
+; s'effacent alors devant elle.
+Global $g_bSkillScorePlaying = False
+; Places du « Changement de place », relevees avant l'echange (ligne, colonne,
+; valide).
+Global $g_aSkillScoreSeats[2][3]
+
+; Pose et vue de James : la pose nommee ($SKS_TA_*) est reprise dans la nouvelle
+; vue a chaque $SKS_FACE.
+Global $g_iSkillScorePose = $SKS_POSE_STAND
 Global $g_bSkillScoreBack = True
 
 ; Horloge de la partition (ms depuis son demarrage) : les $SKS_AFTER s'y datent.
@@ -175,13 +350,25 @@ Global $g_aSkillScoreLater[0][$SKS_LATER_COLS]
 Global $g_aSkillScoreEachQueue[0][$SEQQ_COLS]
 Global $g_fSkillScoreEachClockMs = 0
 Global $g_bSkillScoreEachActive = False
+Global $g_iSkillScoreEachSub = -1
 
 ; Duree a attendre par le pas synchrone en cours (saut, rayon), figee a l'entree.
 Global $g_iSkillScoreStepWaitMs = 0
+; Predicat du $SKS_WAIT_UNTIL en cours.
+Global $g_sSkillScoreWaitFunc = ""
 
 Global $g_aSkillScoreMotions[0][$SKS_MOT_COLS]
-; Eleves dont la partition a change l'expression : rendus a leur pose a la fin.
+Global $g_aSkillScoreAnimPoses[0][$SKS_ANIMPOSE_COLS]
+Global $g_aSkillScoreBlinks[0][$SKS_BLINK_COLS]
+; Eleves dont la partition a change l'expression ou le regard : rendus a leur pose
+; a la fin.
 Global $g_aSkillScoreTouched[0]
+
+; Contour clignotant de James.
+Global $g_iSkillScoreTeacherBlinkRgb = 0
+Global $g_iSkillScoreTeacherBlinkCount = 0
+Global $g_iSkillScoreTeacherBlinkDur = 0
+Global $g_fSkillScoreTeacherBlinkMs = 0
 
 ; Decalage de James (t.pull), en unites MONDE, interpole de From vers To.
 Global $g_fSkillScorePullFromX = 0
@@ -191,105 +378,21 @@ Global $g_fSkillScorePullToY = 0
 Global $g_fSkillScorePullMs = 0
 Global $g_iSkillScorePullDurMs = 0
 
-;--- Partitions -------------------------------------------------------------
+; Deplacement demande par un $SKS_GOTO, joue par le creneau de la cinematique.
+Global $g_bSkillScoreMovePending = False
+Global $g_bSkillScoreMoving = False
+Global $g_iSkillScoreMoveDest = $SKS_GOTO_ATTACK
+Global $g_fSkillScoreMoveSpeed = 1
+Global $g_iSkillScoreMoveDir = $SKS_NONE
+Global $g_iSkillScoreMovePose = $SKS_NONE
+Global $g_iSkillScoreMovePoseDelayMs = 0
 
-; « Enseigner », « Pointe de sagesse », « Apprentissage avancé »
-; (Manager.hx:6884, TAction.Teach / BigTeach). Pointe de sagesse prend la teinte
-; d'Enseigner.
-;
-;     t.setAnim(TA_Explain);
-;     t.setDir(0) > 500;
-;     fx.symbols(t, Tx.T_Speach, 3, true, 0,-25);
-;     400;
-;     fx.airWave(t, 0);
-;     t.setAnim(TA_Point);
-;     fx.palmLight(t, c);
-;     SBANK.teacherAttack04().play();
-;     t.pull(0 ,-0.3, 500);
-;     shake(0.5, 200);
-;     150;
-;     300 >> t.setAnim();
-;     for(ns in affected) { ... }
-Func SkillScore_BuildTeach($iSkillId, $iTarget)
-    Local $aSteps[17][$SAT_COLS] = [ _
-            [$SKS_POSE, $JAMES_ANIM_BACK_TALK, 0, 0, 0, 0, 0], _
-            [$SKS_FACE, 0, 0, 0, 0, 0, 0], _
-            [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
-            [$SKS_SYMBOLS, "T_Speach", 3, 1, 0, -25, 0], _
-            [$SKS_WAIT, 400, 0, 0, 0, 0, 1], _
-            [$SKS_FX, $TCS_GFX_AIRWAVE, $SKS_AT_TEACHER, 0, $PAL_SOURCE, 0, 0], _
-            [$SKS_POSE, $JAMES_ANIM_BACK_FINGER, 0, 0, 0, 0, 0], _
-            [$SKS_FX, $TCS_GFX_PALM_LIGHT, $SKS_AT_TEACHER, 0, SkillScore_TeachColor($iSkillId), 0, 0], _
-            [$SKS_SFX, "assets/sounds/sfx/81__SFX_teacherAttack04.wav", 0, 0, 0, 0, 0], _
-            [$SKS_PULL, 0, -0.3, 500, 0, 0, 0], _
-            [$SKS_SHAKE, 0.5, 200, 0, 0, 0, 0], _
-            [$SKS_WAIT, 150, 0, 0, 0, 0, 1], _
-            [$SKS_AFTER, 300, 0, 0, 0, 0, 0], _
-            [$SKS_POSE, $SKS_POSE_STAND, 0, 0, 0, 0, 0], _
-            [$SKS_EACH, "SkillScore_BuildTeachEach", 200, 0, 0, 0, 1], _
-            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
-            [$SKS_END, 0, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
-EndFunc
+; Projectile en vol ($SKS_PROJ) : duree estimee du vol.
+Global $g_iSkillScoreProjFlightMs = 0
 
-; Corps de boucle d'Enseigner, pour chaque eleve touche :
-;
-;     ns.setAnim(SA_Surprise);
-;     ns.jump(2);
-;     fx.flashBang(0.1, 100);
-;     SBANK.bigHit02().play();
-;     fx.slices(ns, 5, c);
-;     200;
-;     200 >> ns.updatePose();
-;
-; Les 200 ms d'attente font l'ecart entre deux eleves ($SKS_EACH, A2) ; le retour
-; de pose est programme APRES elles, donc 400 ms apres le tour de l'eleve.
-Func SkillScore_BuildTeachEach($iSkillId, $iTarget)
-    Local $aSteps[7][$SAT_COLS] = [ _
-            [$SKS_EXPR, $SKS_WHO_EACH, $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, -1, 0, 0], _
-            [$SKS_JUMP, $SKS_WHO_EACH, 2, 0, 0, 0, 0], _
-            [$SKS_FLASH, 0.1, 100, 0, 0, 0, 0], _
-            [$SKS_SFX, "assets/sounds/sfx/77__SFX_bigHit02.wav", 0, 0, 0, 0, 0], _
-            [$SKS_FX, $TCS_GFX_SLICES, $SKS_AT_EACH, 5, SkillScore_TeachColor($iSkillId), 0, 0], _
-            [$SKS_AFTER, 400, 0, 0, 0, 0, 0], _
-            [$SKS_EXPR_CLEAR, $SKS_WHO_EACH, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
-EndFunc
-
-; var c = a==TAction.Teach ? 0x10EFEA : 0xFF0000;
-Func SkillScore_TeachColor($iSkillId)
-    If Int($iSkillId) = $ADVANCED_LEARNING_SKILL_ID Then Return $FX_COL_ORIG_PURE_RED
-    Return $FX_COL_ORIG_TEACH
-EndFunc
-
-; « La bosse des maths » (Manager.hx:6710, TAction.MathBump).
-;
-;     t.setAnim(TA_DoublePalm);
-;     fx.airWave(t, t.getDir());
-;     300;
-;     fx.smokeBomb(s, 0xB3C0CE);
-;     SBANK.bigHit01().play();
-;     fx.slices(s, 3, 0x8080C0);
-;     shake(1, 500);
-;
-; James garde la direction de son arrivee : vers la cible ($bFlipX de la
-; cinematique). 0xB3C0CE est la couleur source de smokeBomb ($FX_COL_SMOKEBOMB).
-Func SkillScore_BuildMathBump($iSkillId, $iTarget)
-    Local $aSteps[9][$SAT_COLS] = [ _
-            [$SKS_POSE, $JAMES_ANIM_BACK_SHOOT, 0, 0, 0, 0, 0], _
-            [$SKS_FX, $TCS_GFX_AIRWAVE, $SKS_AT_TEACHER, $SKS_DIR_CURRENT, $PAL_SOURCE, 0, 0], _
-            [$SKS_WAIT, 300, 0, 0, 0, 0, 1], _
-            [$SKS_FX, $TCS_GFX_SMOKE_BOMB, $SKS_AT_TARGET, 0, $PAL_SOURCE, 0, 0], _
-            [$SKS_SFX, "assets/sounds/sfx/107__SFX_bigHit01.wav", 0, 0, 0, 0, 0], _
-            [$SKS_FX, $TCS_GFX_SLICES, $SKS_AT_TARGET, 3, $FX_COL_ORIG_MATH_SLICES, 0, 0], _
-            [$SKS_SHAKE, 1, 500, 0, 0, 0, 0], _
-            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
-            [$SKS_END, 0, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
-EndFunc
+; Ecran de deblocage du chouchou, ouvert par la partition (« Choisir un
+; chouchou ») plutot qu'a la pose de l'etat : -1 = rien en attente.
+Global $g_iSkillScorePendingPetUnlock = -1
 
 ;--- Cinematique de James ---------------------------------------------------
 
@@ -297,20 +400,61 @@ EndFunc
 ; proprietaire est « SkillScore ». Le skill est applique PAR LA PARTITION
 ; ($SKS_RESOLVE) ; SkillScore_EnsureResolved, juste apres, est le filet des
 ; chemins ou elle n'a pas joue (cinematique soldee a la fermeture).
+;
+; Le creneau de deplacement (WAIT_CALL / MOVE_PATH / CALL) joue le $SKS_GOTO d'une
+; partition. Sans GOTO, l'attente rend la main a la fin de la partition, le chemin
+; est vide et le step de deplacement passe sans attendre.
 Func SkillScore_BuildCutscene($bFlipX)
-    Local $aSteps[11][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
-            [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillScore_Start", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillScore_IsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillScore_EnsureResolved", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillScore_OnEndPose", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $SKS_END_POSE_HOLD_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillScore_OnEndPull", 0, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
-            ]
+    Local $iApproach = SkillAnim_FindScoreApproach($g_iSkillCastSkillId)
+    Local $aSteps[20][$TCS_COLS]
+    Local $iRow = 0
+
+    Switch $iApproach
+        Case $SKS_APPROACH_COLUMN
+            Local $iStandX = 0, $iStandY = 0
+            If SkillScore_GetColumnStandPoint($g_iSkillCastArg1, $iStandX, $iStandY) Then
+                $bFlipX = ((Int($g_aStudents[$g_iSkillCastArg1][$STUDENT_WORLD_X]) < $iStandX) ? 1 : 0)
+            EndIf
+            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+            SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_RESOLVED, "SkillScore_ResolveColumnStand")
+            $iRow += 2
+
+        Case $SKS_APPROACH_CLOSE
+            Local $iCloseX = 0, $iCloseY = 0
+            If SkillScore_GetAisleStandPoint($g_iSkillCastArg1, $iCloseX, $iCloseY) Then
+                $bFlipX = ((Int($g_aStudents[$g_iSkillCastArg1][$STUDENT_WORLD_X]) < $iCloseX) ? 1 : 0)
+            EndIf
+            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES)
+            SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_PATH, "SkillScore_ResolveAislePath", $SKS_AISLE_IN)
+            $iRow += 2
+
+        Case Else
+            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+            $iRow += 1
+    EndSwitch
+
+    SkillAnim_SetStep($aSteps, $iRow, $TCS_FACE, 0, $bFlipX)
+    SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_CALL, "SkillScore_Start")
+    SkillAnim_SetStep($aSteps, $iRow + 2, $TCS_WAIT_CALL, "SkillScore_IsDoneOrMoving", $SKILL_CAST_WAIT_TIMEOUT_MS)
+    SkillAnim_SetStep($aSteps, $iRow + 3, $TCS_MOVE_PATH, "SkillScore_ResolvePendingMove", 0, 0, 0)
+    SkillAnim_SetStep($aSteps, $iRow + 4, $TCS_CALL, "SkillScore_OnMoveArrived")
+    SkillAnim_SetStep($aSteps, $iRow + 5, $TCS_WAIT_CALL, "SkillScore_IsDone", $SKILL_CAST_WAIT_TIMEOUT_MS)
+    SkillAnim_SetStep($aSteps, $iRow + 6, $TCS_CALL, "SkillScore_EnsureResolved")
+    SkillAnim_SetStep($aSteps, $iRow + 7, $TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS)
+    SkillAnim_SetStep($aSteps, $iRow + 8, $TCS_CALL, "SkillScore_OnEndPose")
+    SkillAnim_SetStep($aSteps, $iRow + 9, $TCS_WAIT, $SKS_END_POSE_HOLD_MS)
+    SkillAnim_SetStep($aSteps, $iRow + 10, $TCS_CALL, "SkillScore_OnEndPull")
+    $iRow += 11
+
+    ; Retour : une allee se quitte par le meme chemin avant de reprendre le graphe.
+    If $iApproach = $SKS_APPROACH_CLOSE Then
+        SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_PATH, "SkillScore_ResolveAislePath", $SKS_AISLE_OUT)
+        SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES)
+        $iRow += 2
+    EndIf
+    SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
+    SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_END)
+    ReDim $aSteps[$iRow + 2][$TCS_COLS]
     Return $aSteps
 EndFunc
 
@@ -324,6 +468,7 @@ Func SkillScore_Start($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iSkillScoreSkillId = Int($g_iSkillCastSkillId)
     $g_iSkillScoreTarget = Int($g_iSkillCastArg1)
     $g_bSkillScoreBack = True
+    $g_iSkillScorePose = $SKS_POSE_STAND
     ; Fermeture du jeu : la cinematique est soldee d'un coup, rien a montrer. Le
     ; skill est applique par le CALL SkillScore_EnsureResolved qui suit.
     If TeacherCutscene_IsSkippingToEnd() Then Return
@@ -346,6 +491,7 @@ Func SkillScore_Start($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     EndIf
 
     $g_aSkillScoreSteps = $aSteps
+    $g_bSkillScorePlaying = True
     SatTimeline_Start($g_aSkillScoreTimeline)
 EndFunc
 
@@ -357,6 +503,13 @@ Func SkillScore_IsDone()
     If SatTimeline_IsActive($g_aSkillScoreTimeline) Then Return False
     If $g_bSkillScoreEachActive Then Return False
     Return (UBound($g_aSkillScoreLater) = 0)
+EndFunc
+
+; Step WAIT_CALL du creneau de deplacement : la partition demande a marcher, ou
+; elle est finie.
+Func SkillScore_IsDoneOrMoving()
+    If $g_bSkillScoreMovePending Then Return True
+    Return SkillScore_IsDone()
 EndFunc
 
 ; Le skill est applique une fois et une seule, par la partition ou ici.
@@ -376,6 +529,201 @@ Func SkillScore_OnEndPull($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     SkillScore_StartTeacherPull(0, 0, $SKS_END_PULL_MS)
 EndFunc
 
+; Vrai pendant qu'une partition met en scene le skill en cours d'application.
+Func SkillScore_IsPlaying()
+    Return $g_bSkillScorePlaying
+EndFunc
+
+;--- Deplacements de James --------------------------------------------------
+
+; Resolveur du creneau de deplacement : le chemin du $SKS_GOTO en attente, vide
+; sinon. La demande est consommee ici, a l'entree du step.
+Func SkillScore_ResolvePendingMove($iArg1 = 0, $iArg2 = 0)
+    Local $aEmpty[0][2]
+    If Not $g_bSkillScoreMovePending Then Return $aEmpty
+    $g_bSkillScoreMovePending = False
+    $g_bSkillScoreMoving = True
+
+    Local $iNode = $SCHOOL_PATH_NODE_ATTACK
+    Switch $g_iSkillScoreMoveDest
+        Case $SKS_GOTO_WAIT_STUDENT
+            $iNode = $SCHOOL_PATH_NODE_WAIT_STUDENT
+        Case $SKS_GOTO_BOARD
+            $iNode = $SCHOOL_PATH_NODE_BACKBOARD
+    EndSwitch
+    $g_fTeacherCutsceneMoveSpeedMult = ($g_fSkillScoreMoveSpeed > 0) ? $g_fSkillScoreMoveSpeed : 1
+    If Not ScenePath_BuildTeacherPathToNode($SCENE_TYPE_SCHOOL, $iNode) Then Return $aEmpty
+    If $g_iSceneMovePathCount = 0 Then Return $aEmpty
+
+    Local $aPath[$g_iSceneMovePathCount][2]
+    For $i = 0 To $g_iSceneMovePathCount - 1
+        $aPath[$i][0] = $g_aSceneMovePath[$i][0]
+        $aPath[$i][1] = $g_aSceneMovePath[$i][1]
+    Next
+    Return $aPath
+EndFunc
+
+; Arrivee du $SKS_GOTO : direction, puis pose apres le delai demande.
+Func SkillScore_OnMoveArrived($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not $g_bSkillScoreMoving Then Return
+    $g_bSkillScoreMoving = False
+    If $g_iSkillScoreMoveDir <> $SKS_NONE Then SkillScore_Face($g_iSkillScoreMoveDir)
+    If $g_iSkillScoreMovePose = $SKS_NONE Then Return
+    If $g_iSkillScoreMovePoseDelayMs <= 0 Then
+        SkillScore_SetPose($g_iSkillScoreMovePose)
+        Return
+    EndIf
+    ; La pose part plus tard, comme un « N >> x » : elle est confiee a la file des
+    ; retards sous la forme d'un pas synthetique de la partition principale.
+    SkillScore_AddLaterPose($g_iSkillScoreMovePose, $g_iSkillScoreMovePoseDelayMs)
+EndFunc
+
+; Pose differee apres une arrivee : ajoutee en fin de partition comme un pas POSE,
+; derriere son $SKS_END, d'ou la timeline ne l'atteint jamais.
+Func SkillScore_AddLaterPose($iPose, $iDelayMs)
+    Local $iRow = UBound($g_aSkillScoreSteps)
+    ReDim $g_aSkillScoreSteps[$iRow + 1][$SAT_COLS]
+    For $c = 0 To $SAT_COLS - 1
+        $g_aSkillScoreSteps[$iRow][$c] = 0
+    Next
+    $g_aSkillScoreSteps[$iRow][$SAT_KIND] = $SKS_POSE
+    $g_aSkillScoreSteps[$iRow][$SAT_A1] = $iPose
+    SkillScore_AddLater($g_fSkillScoreClockMs + $iDelayMs, 0, $iRow, -1)
+EndFunc
+
+; Point ou James se plante pour « Hurler le cours » : il GLISSE sur la lane du
+; node ATTACK, le seul axe iso haut-gauche / bas-droite, jusqu'a se trouver devant
+; la colonne visee. La colonne fractionnaire du node est obtenue en inversant la
+; base de la grille (dx = 28r + 14c, dy = -14r + 7c, d'ou c = (dx + 2dy) / 28).
+Func SkillScore_GetColumnStandPoint($iTargetStudent, ByRef $iWorldX, ByRef $iWorldY)
+    $iWorldX = 0
+    $iWorldY = 0
+    If Not Scene_IsSchool() Then Return False
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then Return False
+
+    Local $iAttackX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+    Local $iAttackY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+    Local $iOriginX = 0, $iOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
+
+    Local $iRowStepX = Int($g_tScene[$SCENE_GRID_STEP_X])
+    If $iRowStepX = 0 Then Return False
+    Local $fAttackCol = (($iAttackX - $iOriginX) + 2 * ($iAttackY - $iOriginY)) / $iRowStepX
+    Local $fDeltaCol = Int($g_aStudents[$iTargetStudent][$STUDENT_COL]) + $SKS_COLUMN_OFFSET - $fAttackCol
+    $iWorldX = Round($iAttackX + $fDeltaCol * Int($g_tScene[$SCENE_COLUMN_STEP_X]))
+    $iWorldY = Round($iAttackY + $fDeltaCol * Int($g_tScene[$SCENE_COLUMN_STEP_Y]))
+    Return True
+EndFunc
+
+Func SkillScore_ResolveColumnStand($iArg1 = 0, $iArg2 = 0)
+    Local $aPath[0][2]
+    Local $iStandX = 0, $iStandY = 0
+    If Not SkillScore_GetColumnStandPoint($g_iSkillCastArg1, $iStandX, $iStandY) Then Return $aPath
+    ReDim $aPath[1][2]
+    $aPath[0][0] = $iStandX
+    $aPath[0][1] = $iStandY
+    Return $aPath
+EndFunc
+
+; Nombre de cases de la vague fx.column : de la case de James a la derniere rangee
+; de la colonne visee, mesure en X (pas franc de 14 par case).
+Func SkillScore_GetColumnCells($iTargetStudent)
+    If Not Scene_IsSchool() Then Return 1
+    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then Return 1
+    Local $iOriginX = 0, $iOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
+    Local $iRow = $CLASSROOM_LAYOUT_ROWS - 1
+    Local $iCol = Int($g_aStudents[$iTargetStudent][$STUDENT_COL]) + $SKS_COLUMN_OFFSET
+    Local $iLastX = $iOriginX + ($iRow * Int($g_tScene[$SCENE_GRID_STEP_X])) + ($iCol * Int($g_tScene[$SCENE_COLUMN_STEP_X]))
+    Local $iCells = Round(($iLastX - Int($g_tScene[$SCENE_PROF_X])) / $CFG_COLUMN_STEP_X) + 1 + $SKS_COLUMN_CELLS_EXTRA
+    If $iCells < 1 Then $iCells = 1
+    Return $iCells
+EndFunc
+
+; Step CALL de « Hurler le cours » : fx.column(x, 1, teacher.cy-1, col), depuis
+; la case de James jusqu'au fond de la colonne. L'emetteur descend lui-meme de
+; $CFG_COLUMN_OFFSET_Y pour trouver le sol, on part donc des pieds remontes d'autant.
+Func SkillScore_PlayColumn($iColor = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    Local $iX = Int($g_tScene[$SCENE_PROF_X])
+    Local $iY = Int($g_tScene[$SCENE_PROF_Y]) - $CFG_COLUMN_OFFSET_Y
+    Fx_Column(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), Int($iColor), SkillScore_GetColumnCells($g_iSkillScoreTarget))
+EndFunc
+
+; Rangee de l'eleve vise et allee empruntee pour la rejoindre (« tout pres »).
+Func SkillScore_GetAisleLane($iStudent, ByRef $iRow, ByRef $iAisleCol)
+    $iRow = -1
+    $iAisleCol = -1
+    If Not Scene_IsSchool() Then Return False
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return False
+    $iRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
+    $iAisleCol = ClassroomNav_FindNearestAisleColumn(Int($g_aStudents[$iStudent][$STUDENT_COL]))
+    Return ($iAisleCol >= 0)
+EndFunc
+
+; Point ou James se plante pres de l'eleve : la case d'allee au niveau de sa
+; rangee, convertie de l'espace ancre eleve vers son espace pieds.
+Func SkillScore_GetAisleStandPoint($iStudent, ByRef $iStandX, ByRef $iStandY)
+    $iStandX = 0
+    $iStandY = 0
+    Local $iRow = -1, $iAisleCol = -1
+    If Not SkillScore_GetAisleLane($iStudent, $iRow, $iAisleCol) Then Return False
+    Local $fAnchorX = 0, $fAnchorY = 0
+    StudentWalk_GridToAnchor($iRow, $iAisleCol, $fAnchorX, $fAnchorY)
+    $iStandX = Int($fAnchorX + $JAMES_FEET_TO_ANCHOR_X)
+    $iStandY = Int($fAnchorY + $JAMES_FEET_TO_ANCHOR_Y)
+    Return True
+EndFunc
+
+; Trajet dans l'allee, en coordonnees PIEDS. Aller : rejoindre la ligne de
+; circulation devant les tables, la longer jusqu'a l'allee, descendre jusqu'au
+; couloir de la rangee visee, entrer au niveau de l'eleve. Retour par le meme
+; chemin ; le MOVE_NODE qui suit ramene James sur FRONT_TABLES.
+Func SkillScore_ResolveAislePath($iArg1, $iArg2)
+    Local $aEmpty[0][2]
+    Local $iTargetRow = -1, $iAisleCol = -1
+    If Not SkillScore_GetAisleLane($g_iSkillCastArg1, $iTargetRow, $iAisleCol) Then Return $aEmpty
+
+    Local $fStartRow = 0, $fStartCol = 0
+    If Not StudentWalk_AnchorToGrid(Number($g_tScene[$SCENE_PROF_X]) - $JAMES_FEET_TO_ANCHOR_X, _
+            Number($g_tScene[$SCENE_PROF_Y]) - $JAMES_FEET_TO_ANCHOR_Y, $fStartRow, $fStartCol) Then
+        Return $aEmpty
+    EndIf
+    Local $fFrontRow = 0, $fFrontCol = 0
+    If Not StudentWalk_AnchorToGrid(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_X, _
+            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_Y, $fFrontRow, $fFrontCol) Then
+        Return $aEmpty
+    EndIf
+    Local $fTargetCorridor = $iTargetRow + $STUDENT_WALK_CORRIDOR_ROW_OFFSET
+
+    Local $aGridPath[5][2]
+    Local $iGridCount = 0
+    StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fStartRow, $fStartCol)
+    If Int($iArg1) = $SKS_AISLE_IN Then
+        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $fStartCol)
+        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $iAisleCol)
+        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $iAisleCol)
+        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $iTargetRow, $iAisleCol)
+    Else
+        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $iAisleCol)
+        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $iAisleCol)
+    EndIf
+    If $iGridCount < 2 Then Return $aEmpty
+
+    Local $aAnchorPath[$STUDENT_WALK_MAX_POINTS][2]
+    Local $iCount = 0
+    StudentWalk_EmitWaypointsFromGrid($aGridPath, $iGridCount, $aAnchorPath, $iCount)
+    If $iCount = 0 Then Return $aEmpty
+
+    Local $aPath[$iCount][2]
+    For $i = 0 To $iCount - 1
+        $aPath[$i][0] = Int($aAnchorPath[$i][0] + $JAMES_FEET_TO_ANCHOR_X)
+        $aPath[$i][1] = Int($aAnchorPath[$i][1] + $JAMES_FEET_TO_ANCHOR_Y)
+    Next
+    Return $aPath
+EndFunc
+
 ;--- Cycle de vie -----------------------------------------------------------
 
 Func SkillScore_EnsureInit()
@@ -387,6 +735,8 @@ EndFunc
 ; Hook d'occupation du registre : vrai tant que quelque chose bouge encore.
 Func SkillScore_IsActive()
     If Not SkillScore_IsDone() Then Return True
+    If UBound($g_aSkillScoreBlinks) > 0 Then Return True
+    If $g_iSkillScoreTeacherBlinkDur > 0 Then Return True
     Return (UBound($g_aSkillScoreMotions) > 0)
 EndFunc
 
@@ -401,6 +751,9 @@ Func SkillScore_Reset()
     $g_iSkillScoreSkillId = -1
     $g_iSkillScoreTarget = -1
     ReDim $g_aSkillScoreAffected[0]
+    $g_bSkillScorePlaying = False
+    ; Un ecran de deblocage jamais ouvert (cinematique coupee) ne l'est plus.
+    $g_iSkillScorePendingPetUnlock = -1
 EndFunc
 
 ; Hook « teacher » du registre : James est repose a sa place.
@@ -411,6 +764,9 @@ Func SkillScore_ResetTeacher()
     $g_fSkillScorePullToY = 0
     $g_fSkillScorePullMs = 0
     $g_iSkillScorePullDurMs = 0
+    If $g_iSkillScoreTeacherBlinkDur > 0 Then Teacher_SetGlowOverrideColor(0)
+    $g_iSkillScoreTeacherBlinkDur = 0
+    $g_fSkillScoreTeacherBlinkMs = 0
 EndFunc
 
 Func SkillScore_ResetForNewCourse()
@@ -421,18 +777,26 @@ EndFunc
 Func SkillScore_StopRuntime()
     SatTimeline_Stop($g_aSkillScoreTimeline)
     ReDim $g_aSkillScoreSteps[0][$SAT_COLS]
-    ReDim $g_aSkillScoreSubSteps[0][$SAT_COLS]
+    ReDim $g_aSkillScoreSubs[0]
     ReDim $g_aSkillScoreLater[0][$SKS_LATER_COLS]
     SeqQueue_Clear($g_aSkillScoreEachQueue, $g_fSkillScoreEachClockMs)
     $g_bSkillScoreEachActive = False
+    $g_iSkillScoreEachSub = -1
     $g_fSkillScoreClockMs = 0
     $g_iSkillScoreDeferredIndex = -1
     $g_iSkillScoreStepWaitMs = 0
+    $g_sSkillScoreWaitFunc = ""
+    $g_bSkillScoreMovePending = False
+    $g_bSkillScoreMoving = False
+    $g_iSkillScoreProjFlightMs = 0
     ReDim $g_aSkillScoreMotions[0][$SKS_MOT_COLS]
+    ReDim $g_aSkillScoreAnimPoses[0][$SKS_ANIMPOSE_COLS]
+    ReDim $g_aSkillScoreBlinks[0][$SKS_BLINK_COLS]
+    $g_bStudentGlowRebuildSuspended = False
 
     For $i = 0 To UBound($g_aSkillScoreTouched) - 1
         Local $iStudent = Int($g_aSkillScoreTouched[$i])
-        If $iStudent >= 0 And $iStudent < UBound($g_aStudents) Then Student_ClearExpression($iStudent)
+        If $iStudent >= 0 And $iStudent < UBound($g_aStudents) Then SkillScore_ClearStudentPose($iStudent)
     Next
     ReDim $g_aSkillScoreTouched[0]
 EndFunc
@@ -447,6 +811,8 @@ Func SkillScore_Update()
     If $g_fSkillScorePullMs < $g_iSkillScorePullDurMs Then $g_fSkillScorePullMs += $fDeltaMs
 
     SkillScore_UpdateMotions($fDeltaMs)
+    SkillScore_UpdateAnimPoses($fDeltaMs)
+    SkillScore_UpdateBlinks($fDeltaMs)
 
     Local $bRunning = SatTimeline_IsActive($g_aSkillScoreTimeline) Or $g_bSkillScoreEachActive _
             Or UBound($g_aSkillScoreLater) > 0
@@ -483,7 +849,11 @@ Func SkillScore_EnterStep($iIndex)
             EndIf
 
         Case $SKS_EACH
-            SkillScore_BeginEach(String($g_aSkillScoreSteps[$iIndex][$SAT_A1]), Int($g_aSkillScoreSteps[$iIndex][$SAT_A2]))
+            SkillScore_BeginEach(String($g_aSkillScoreSteps[$iIndex][$SAT_A1]), Int($g_aSkillScoreSteps[$iIndex][$SAT_A2]), _
+                    Int($g_aSkillScoreSteps[$iIndex][$SAT_A3]))
+
+        Case $SKS_WAIT_UNTIL
+            $g_sSkillScoreWaitFunc = String($g_aSkillScoreSteps[$iIndex][$SAT_A1])
 
         Case Else
             $g_iSkillScoreStepWaitMs = SkillScore_Exec($g_aSkillScoreSteps, $iIndex, -1)
@@ -494,15 +864,26 @@ Func SkillScore_TickStep($iIndex, $fStepMs)
     If $iIndex < 0 Or $iIndex >= UBound($g_aSkillScoreSteps) Then Return True
     Local $iKind = Int($g_aSkillScoreSteps[$iIndex][$SAT_KIND])
     If $iKind = $SKS_WAIT Then Return ($fStepMs >= Number($g_aSkillScoreSteps[$iIndex][$SAT_A1]))
+    If $iKind = $SKS_WAIT_UNTIL Then Return SkillScore_IsWaitOver($fStepMs, Int($g_aSkillScoreSteps[$iIndex][$SAT_A2]))
     If Int($g_aSkillScoreSteps[$iIndex][$SAT_SYNC]) = 0 Then Return True
     If $iKind = $SKS_EACH Then Return Not $g_bSkillScoreEachActive
+    If $iKind = $SKS_GOTO Then Return Not ($g_bSkillScoreMovePending Or $g_bSkillScoreMoving)
     Return ($fStepMs >= $g_iSkillScoreStepWaitMs)
+EndFunc
+
+; $SKS_WAIT_UNTIL : le predicat, ou le garde-fou.
+Func SkillScore_IsWaitOver($fStepMs, $iTimeoutMs)
+    If $iTimeoutMs > 0 And $fStepMs >= $iTimeoutMs Then Return True
+    If $g_sSkillScoreWaitFunc = "" Then Return True
+    Local $bDone = Call($g_sSkillScoreWaitFunc)
+    If @error Then Return True
+    Return ($bDone ? True : False)
 EndFunc
 
 ; Joue un pas instantanement et rend la duree qu'un pas synchrone doit attendre
 ; (0 = aucune). $iEachStudent est l'eleve du tour dans une sous-partition, -1
-; dans la partition principale. Les verbes de structure (AFTER, EACH, END,
-; WAIT) sont traites par leurs appelants.
+; dans la partition principale. Les verbes de structure (AFTER, EACH, END, WAIT,
+; WAIT_UNTIL) sont traites par leurs appelants.
 Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
     Local $iKind = Int($aSteps[$iIndex][$SAT_KIND])
     Local $v1 = $aSteps[$iIndex][$SAT_A1]
@@ -515,11 +896,20 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
         Case $SKS_RESOLVE
             SkillScore_EnsureResolved()
 
+        Case $SKS_CALL
+            Call(String($v1), $v2, $v3, $v4, 0)
+
         Case $SKS_FX
-            SkillScore_PlayFx(String($v1), Int($v2), Int($v3), Int($v4), (Int($v5) <> 0), $iEachStudent)
+            SkillScore_PlayFx(String($v1), Int($v2), String($v3), Int($v4), (Int($v5) <> 0), $iEachStudent, "")
+
+        Case $SKS_FX_XY
+            SkillScore_PlayFx(String($v1), Int($v2), String($v5), Int($v4), False, $iEachStudent, String($v3))
 
         Case $SKS_BEAM
-            Return SkillScore_PlayBeam(String($v1), Int($v2), Int($v3), Int($v4), Int($v5), $iEachStudent)
+            Return SkillScore_PlayBeam(String($v1), Int($v2), Int($v3), Int($v4), String($v5), $iEachStudent)
+
+        Case $SKS_PROJ
+            Return SkillScore_PlayProjectile(Int($v1), String($v2), Number($v3))
 
         Case $SKS_FLASH
             Gfx_PlayScreen($TCS_GFX_FLASH_BANG, -1, Number($v1), Number($v2))
@@ -530,10 +920,14 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
             EndIf
             Return Int($v2)
 
+        Case $SKS_CROSSFADE
+            If $g_bGfxReady And Not Anim_IsMuted() Then Fx_CrossFade(Number($v1), Number($v2))
+
         Case $SKS_SYMBOLS
-            Local $iHeadX = 0, $iHeadY = 0
-            SkillScore_GetTeacherHead($iHeadX, $iHeadY)
-            Gfx_PlaySymbolsAtWorld($iHeadX, $iHeadY, L10n_Get(String($v1)), Int($v2), (Int($v3) <> 0), Int($v4), Int($v5))
+            SkillScore_PlaySymbols(Int($v1), String($v2), Int($v3), String($v4), (Int($v5) <> 0), $iEachStudent)
+
+        Case $SKS_WORDS
+            SkillScore_PlayWords(Int($v1), String($v2), Int($v3), Number($v4), $iEachStudent)
 
         Case $SKS_POSE
             SkillScore_SetPose(Int($v1))
@@ -545,8 +939,30 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
             SkillScore_StartTeacherPull(Number($v1), Number($v2), Int($v3))
             Return Int($v3)
 
+        Case $SKS_GOTO
+            $g_iSkillScoreMoveDest = Int($v1)
+            $g_fSkillScoreMoveSpeed = Number($v2)
+            $g_iSkillScoreMoveDir = Int($v3)
+            $g_iSkillScoreMovePose = Int($v4)
+            $g_iSkillScoreMovePoseDelayMs = Int($v5)
+            $g_bSkillScoreMovePending = True
+
+        Case $SKS_TELEPORT
+            ; L'original compte depuis la case de James, au tableau : il n'en a pas
+            ; bouge. Le notre est au node ATTACK, on repart donc du node du tableau.
+            $g_tScene[$SCENE_PROF_X] = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD) _
+                    + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldX(Number($v1), Number($v2)))
+            $g_tScene[$SCENE_PROF_Y] = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD) _
+                    + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldY(Number($v1), Number($v2)))
+
         Case $SKS_SAY
-            Return SkillScore_Say(String($v1), Int($v2), String($v3))
+            Return SkillScore_Say(String($v1), Int($v2), String($v3), String($v4))
+
+        Case $SKS_EVENT
+            SkillScore_ShowEvent(String($v1), Int($v2))
+
+        Case $SKS_BLINK
+            SkillScore_StartBlink(SkillScore_ResolveWho(Int($v1), $iEachStudent), Int($v2), Int($v3), Int($v4))
 
         Case $SKS_SFX
             Local $fVolume = Number($v2)
@@ -563,30 +979,39 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
         Case $SKS_SFX_FADE
             Sound_FadeSfx(String($v1), Number($v2), Int($v3))
 
+        Case $SKS_SFX_LOOP
+            Local $fLoopVolume = Number($v3)
+            If $fLoopVolume <= 0 Then $fLoopVolume = 1
+            Sound_PlaySfxLoopCount(String($v1), Int($v2), $fLoopVolume)
+            If Int($v5) > 0 Then Sound_FadeSfx(String($v1), Number($v4), Int($v5))
+
         Case $SKS_JUMP
             Local $iJumper = SkillScore_ResolveWho(Int($v1), $iEachStudent)
             SkillScore_StartJump($iJumper, Number($v2))
             Return SkillScoreUnits_JumpMs(Number($v2))
 
-        Case $SKS_EXPR
-            Local $iFace = SkillScore_ResolveWho(Int($v1), $iEachStudent)
-            If SkillScore_IsStudent($iFace) Then
-                Student_SetExpression($iFace, Int($v2), Int($v3), Int($v4))
-                SkillScore_Touch($iFace)
-            EndIf
+        Case $SKS_SPOSE
+            SkillScore_SetStudentPose(SkillScore_ResolveWho(Int($v1), $iEachStudent), Int($v2))
 
-        Case $SKS_EXPR_CLEAR
+        Case $SKS_SPOSE_CLEAR
             Local $iCleared = SkillScore_ResolveWho(Int($v1), $iEachStudent)
-            If SkillScore_IsStudent($iCleared) Then Student_ClearExpression($iCleared)
+            If SkillScore_IsStudent($iCleared) Then SkillScore_ClearStudentPose($iCleared)
 
         Case $SKS_LOOK
-            Local $iLooker = SkillScore_ResolveWho(Int($v1), $iEachStudent)
-            If SkillScore_IsStudent($iLooker) Then Student_TurnHeadFor($iLooker, Int($v2))
-            Return Int($v2)
+            SkillScore_Look(SkillScore_ResolveWho(Int($v1), $iEachStudent), Number($v2), Number($v3))
 
         Case $SKS_OFFSET
             SkillScore_StartStudentPull(SkillScore_ResolveWho(Int($v1), $iEachStudent), Number($v2), Number($v3), Int($v4))
             Return Int($v4)
+
+        Case $SKS_SSAY
+            Local $iSpeaker = SkillScore_ResolveWho(Int($v1), $iEachStudent)
+            If SkillScore_IsStudent($iSpeaker) And Not Anim_IsMuted() Then
+                StudentSay_Show($iSpeaker, (Int($v3) <> 0) ? L10n_Get(String($v2)) : String($v2))
+            EndIf
+
+        Case $SKS_SSHAKE
+            SkillScore_StartStudentShake(SkillScore_ResolveWho(Int($v1), $iEachStudent), Number($v2), Int($v3))
     EndSwitch
     Return 0
 EndFunc
@@ -595,9 +1020,29 @@ EndFunc
 
 ; Les eleves touches, dans l'ordre ou le pipeline de degats les servira : la
 ; portee vient du target_type du skill (Skills_ResolveSelectedTargets), l'ordre
-; de Skills_OrderSequencedTargets (la cible d'abord).
+; de Skills_OrderSequencedTargets (la cible d'abord). Le « Changement de place »
+; est un lancer en PAIRE : ses eleves sont ceux des deux places, et les places
+; sont relevees ici, avant que l'echange ne les ecrase.
 Func SkillScore_ResolveAffected($iSkillId, $iTarget)
     ReDim $g_aSkillScoreAffected[0]
+    For $i = 0 To 1
+        $g_aSkillScoreSeats[$i][2] = False
+    Next
+
+    If $g_iSkillCastKind = $SKILL_CAST_KIND_PAIR Or $g_iSkillCastKind = $SKILL_CAST_KIND_PAIR_TABLE Then
+        Local $aPair[0]
+        SkillScore_AddSeatStudent($aPair, 0, Int($g_iSkillCastArg1))
+        If $g_iSkillCastKind = $SKILL_CAST_KIND_PAIR Then
+            SkillScore_AddSeatStudent($aPair, 1, Int($g_iSkillCastArg2))
+        ElseIf $g_iSkillCastArg2 >= 0 And $g_iSkillCastArg2 < UBound($g_aTables) Then
+            $g_aSkillScoreSeats[1][0] = Int($g_aTables[$g_iSkillCastArg2][$TABLE_ROW])
+            $g_aSkillScoreSeats[1][1] = Int($g_aTables[$g_iSkillCastArg2][$TABLE_COL])
+            $g_aSkillScoreSeats[1][2] = True
+        EndIf
+        $g_aSkillScoreAffected = $aPair
+        Return
+    EndIf
+
     Local $aStudents[0]
     If Not Skills_ResolveSelectedTargets($iSkillId, $iTarget, $aStudents) Then Return
     If UBound($aStudents) = 0 Then Return
@@ -605,20 +1050,42 @@ Func SkillScore_ResolveAffected($iSkillId, $iTarget)
     $g_aSkillScoreAffected = $aStudents
 EndFunc
 
+Func SkillScore_AddSeatStudent(ByRef $aList, $iSeat, $iStudent)
+    If Not SkillScore_IsStudent($iStudent) Then Return
+    $g_aSkillScoreSeats[$iSeat][0] = Int($g_aStudents[$iStudent][$STUDENT_ROW])
+    $g_aSkillScoreSeats[$iSeat][1] = Int($g_aStudents[$iStudent][$STUDENT_COL])
+    $g_aSkillScoreSeats[$iSeat][2] = True
+    Local $iRow = UBound($aList)
+    ReDim $aList[$iRow + 1]
+    $aList[$iRow] = $iStudent
+EndFunc
+
+; Nombre d'eleves touches : les partitions dont le texte en depend (« Changement
+; de place » : un ou deux eleves) le lisent a leur construction.
+Func SkillScore_GetAffectedCount()
+    Return UBound($g_aSkillScoreAffected)
+EndFunc
+
 ; Arme la file des eleves : le premier tout de suite, les suivants $iGapMs apres
 ; le precedent, puis une derniere entree $iGapMs apres le dernier eleve -- la
 ; boucle de l'original attend aussi apres son dernier tour.
-Func SkillScore_BeginEach($sBuilder, $iGapMs)
+Func SkillScore_BeginEach($sBuilder, $iGapMs, $iScope)
     SeqQueue_Clear($g_aSkillScoreEachQueue, $g_fSkillScoreEachClockMs)
     $g_bSkillScoreEachActive = False
 
     Local $aSub = Call($sBuilder, $g_iSkillScoreSkillId, $g_iSkillScoreTarget)
     If @error Or Not IsArray($aSub) Then Return
-    $g_aSkillScoreSubSteps = $aSub
+    Local $iSub = UBound($g_aSkillScoreSubs)
+    ReDim $g_aSkillScoreSubs[$iSub + 1]
+    $g_aSkillScoreSubs[$iSub] = $aSub
+    $g_iSkillScoreEachSub = $iSub
+
+    Local $aStudents = $g_aSkillScoreAffected
+    If $iScope = $SKS_EACH_CLASS Then $aStudents = SkillScore_GetClassStudents()
 
     Local $iCount = 0
-    For $i = 0 To UBound($g_aSkillScoreAffected) - 1
-        Local $iStudent = Int($g_aSkillScoreAffected[$i])
+    For $i = 0 To UBound($aStudents) - 1
+        Local $iStudent = Int($aStudents[$i])
         If Not SkillScore_IsStudent($iStudent) Then ContinueLoop
         SeqQueue_Enqueue($g_aSkillScoreEachQueue, $SKS_EACH_KIND_STUDENT, $iStudent, ($iCount = 0 ? 0 : $iGapMs), 0)
         $iCount += 1
@@ -631,6 +1098,19 @@ Func SkillScore_BeginEach($sBuilder, $iGapMs)
     SeqQueue_Update($g_aSkillScoreEachQueue, $g_fSkillScoreEachClockMs, 0, "SkillScore_ResolveEachEntry")
 EndFunc
 
+; « for(s in students) » : toute la classe presente, assise, dans l'ordre des
+; places -- eleves battus compris, l'original n'en ecarte aucun.
+Func SkillScore_GetClassStudents()
+    Local $aStudents[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not $g_aStudents[$i][$STUDENT_SEATED] Then ContinueLoop
+        Local $iRow = UBound($aStudents)
+        ReDim $aStudents[$iRow + 1]
+        $aStudents[$iRow] = $i
+    Next
+    Return $aStudents
+EndFunc
+
 ; Resolution d'une entree de la file (signature de SeqQueue_Update).
 Func SkillScore_ResolveEachEntry($iKind, $vPayload, $iStudent, $iTwinoid = 0, $iDuration = -2, _
         $iSourceEtat = -1, $sStat = "", $sOperator = "")
@@ -638,24 +1118,26 @@ Func SkillScore_ResolveEachEntry($iKind, $vPayload, $iStudent, $iTwinoid = 0, $i
         $g_bSkillScoreEachActive = False
         Return
     EndIf
-    SkillScore_RunSubScore($iStudent)
+    SkillScore_RunSubScore($g_iSkillScoreEachSub, $iStudent)
 EndFunc
 
-; Joue la sous-partition pour un eleve : pas instantanes, et $SKS_AFTER qui
+; Joue une sous-partition pour un eleve : pas instantanes, et $SKS_AFTER qui
 ; confie le pas suivant a la file des retards.
-Func SkillScore_RunSubScore($iStudent)
+Func SkillScore_RunSubScore($iSub, $iStudent)
+    If $iSub < 0 Or $iSub >= UBound($g_aSkillScoreSubs) Then Return
+    Local $aSub = $g_aSkillScoreSubs[$iSub]
     Local $i = 0
-    While $i < UBound($g_aSkillScoreSubSteps)
-        Local $iKind = Int($g_aSkillScoreSubSteps[$i][$SAT_KIND])
+    While $i < UBound($aSub)
+        Local $iKind = Int($aSub[$i][$SAT_KIND])
         If $iKind = $SKS_END Then ExitLoop
         If $iKind = $SKS_AFTER Then
-            If $i + 1 < UBound($g_aSkillScoreSubSteps) Then
-                SkillScore_AddLater($g_fSkillScoreClockMs + Number($g_aSkillScoreSubSteps[$i][$SAT_A1]), 1, $i + 1, $iStudent)
+            If $i + 1 < UBound($aSub) Then
+                SkillScore_AddLater($g_fSkillScoreClockMs + Number($aSub[$i][$SAT_A1]), $iSub + 1, $i + 1, $iStudent)
             EndIf
             $i += 2
             ContinueLoop
         EndIf
-        SkillScore_Exec($g_aSkillScoreSubSteps, $i, $iStudent)
+        SkillScore_Exec($aSub, $i, $iStudent)
         $i += 1
     WEnd
 EndFunc
@@ -685,8 +1167,11 @@ Func SkillScore_UpdateLater()
         Local $iStudent = Int($g_aSkillScoreLater[$i][$SKS_LATER_STUDENT])
         SkillScore_RemoveLater($i)
 
-        If $iSub = 1 Then
-            If $iIndex < UBound($g_aSkillScoreSubSteps) Then SkillScore_Exec($g_aSkillScoreSubSteps, $iIndex, $iStudent)
+        If $iSub > 0 Then
+            If $iSub - 1 < UBound($g_aSkillScoreSubs) Then
+                Local $aSub = $g_aSkillScoreSubs[$iSub - 1]
+                If $iIndex < UBound($aSub) Then SkillScore_Exec($aSub, $iIndex, $iStudent)
+            EndIf
         Else
             If $iIndex < UBound($g_aSkillScoreSteps) Then SkillScore_Exec($g_aSkillScoreSteps, $iIndex, -1)
         EndIf
@@ -705,12 +1190,19 @@ EndFunc
 
 ;--- James ------------------------------------------------------------------
 
-; Pose de James, jouee avec les durees de l'original (#1141). Le clip repart du
-; debut meme s'il etait deja pose : c'est un setAnim de l'original.
-Func SkillScore_SetPose($iClip)
-    If $iClip = $SKS_POSE_STAND Then
-        $iClip = $g_bSkillScoreBack ? $JAMES_ANIM_BACK_STAND : $JAMES_ANIM_FRONT_STAND
-    EndIf
+; Clip de la pose nommee dans la vue courante, la pose de repos s'il n'existe pas.
+Func SkillScore_ResolvePoseClip($iPose, $bBack)
+    Local $iClip = $SKS_NO_CLIP
+    If $iPose >= 0 And $iPose < $SKS_TA_COUNT Then $iClip = $SKS_TA_CLIPS[$iPose][($bBack ? 0 : 1)]
+    If $iClip = $SKS_NO_CLIP Then $iClip = $bBack ? $JAMES_ANIM_BACK_STAND : $JAMES_ANIM_FRONT_STAND
+    Return $iClip
+EndFunc
+
+; t.setAnim(TA_*) : le clip repart du debut meme s'il etait deja pose, avec les
+; durees de l'original (#1141).
+Func SkillScore_SetPose($iPose)
+    $g_iSkillScorePose = $iPose
+    Local $iClip = SkillScore_ResolvePoseClip($iPose, $g_bSkillScoreBack)
     If Not JamesClip_IsValid($iClip) Then Return
 
     $g_bTeacherCutsceneAnimFrozen = False
@@ -720,8 +1212,8 @@ Func SkillScore_SetPose($iClip)
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
 EndFunc
 
-; t.setDir(d) : vue et miroir. La pose de repos suit la vue ; les autres poses
-; sont nommees par leur vue dans la partition.
+; t.setDir(d) : vue et miroir, puis la pose courante reprise dans la nouvelle vue
+; (updateMC de l'original).
 Func SkillScore_Face($iDir)
     Local $bFlip = False
     If $iDir = $SKS_DIR_TARGET Then
@@ -732,9 +1224,8 @@ Func SkillScore_Face($iDir)
         $bFlip = SkillScoreUnits_DirIsFlipped($iDir)
     EndIf
     $g_tScene[$SCENE_PROF_FLIP_X] = $bFlip
-
-    Local $iAnim = Int($g_tScene[$SCENE_PROF_ANIM])
-    If $iAnim = $JAMES_ANIM_BACK_STAND Or $iAnim = $JAMES_ANIM_FRONT_STAND Then SkillScore_SetPose($SKS_POSE_STAND)
+    $g_tScene[$SCENE_PROF_FACING_BACK] = $g_bSkillScoreBack
+    SkillScore_SetPose($g_iSkillScorePose)
 EndFunc
 
 ; Direction de l'original que montre James (airWave(t, t.getDir())).
@@ -785,9 +1276,25 @@ Func SkillScore_GetTeacherHead(ByRef $iX, ByRef $iY)
     $iY += $iDy
 EndFunc
 
-Func SkillScore_Say($sKey, $iMs, $sPlaceholder)
+; Une bulle de James. $sOtherPlaceholder nomme le second eleve touche (les deux
+; prenoms du « Changement de place »).
+Func SkillScore_Say($sKey, $iMs, $sPlaceholder, $sOtherPlaceholder = "")
+    If $sKey = "" Then
+        ; t.say() : la bulle s'efface.
+        $g_sTeacherCutsceneSayText = ""
+        $g_hTeacherCutsceneSayTimer = 0
+        Return 0
+    EndIf
+
     Local $sLine = ""
-    If $sPlaceholder <> "" Then
+    If $sPlaceholder <> "" And $sOtherPlaceholder <> "" Then
+        Local $iOther = -1
+        If UBound($g_aSkillScoreAffected) > 1 Then $iOther = Int($g_aSkillScoreAffected[1])
+        Local $mNames[]
+        $mNames[$sPlaceholder] = SkillAnim_GetTargetName($g_iSkillScoreTarget)
+        $mNames[$sOtherPlaceholder] = SkillAnim_GetTargetName($iOther)
+        $sLine = L10n_Get($sKey, $mNames)
+    ElseIf $sPlaceholder <> "" Then
         $sLine = L10n_Get($sKey, __L10n_P($sPlaceholder, SkillAnim_GetTargetName($g_iSkillScoreTarget)))
     Else
         $sLine = L10n_Get($sKey)
@@ -798,67 +1305,337 @@ Func SkillScore_Say($sKey, $iMs, $sPlaceholder)
     Return $iMs
 EndFunc
 
-;--- Effets -----------------------------------------------------------------
-
-; Point MONDE d'une ancre. False quand elle ne designe rien (pas de cible).
-Func SkillScore_GetAnchorWorld($iAnchor, $iEachStudent, ByRef $iX, ByRef $iY)
-    Switch $iAnchor
-        Case $SKS_AT_TEACHER
-            SkillScore_GetTeacherHead($iX, $iY)
-            Return True
-        Case $SKS_AT_TEACHER_FEET
-            Local $iDx = 0, $iDy = 0
-            SkillScore_GetTeacherRenderOffset($iDx, $iDy)
-            $iX = Int($g_tScene[$SCENE_PROF_X]) + $iDx
-            $iY = Int($g_tScene[$SCENE_PROF_Y]) + $iDy
-            Return True
-        Case $SKS_AT_TARGET
-            Return Gfx_GetStudentAnchorWorldPoint($g_iSkillScoreTarget, $iX, $iY)
-        Case $SKS_AT_EACH
-            Return Gfx_GetStudentAnchorWorldPoint($iEachStudent, $iX, $iY)
-    EndSwitch
-    Return False
+; t.event(str) : bulle d'evenement, fond bleu et texte clair.
+Func SkillScore_ShowEvent($sKey, $iMs)
+    If Anim_IsMuted() Then Return
+    Local $sLine = L10n_Get($sKey)
+    If $sLine = "" Then Return
+    If $iMs <= 0 Then $iMs = $SKS_EVENT_MS
+    TeacherCutscene_ShowSayBubble($sLine, $iMs)
+    $g_iTeacherCutsceneSayBgColor = $SKS_EVENT_BG_COLOR
+    $g_iTeacherCutsceneSayTextColor = $COLOR_WHITE
 EndFunc
 
-Func SkillScore_PlayFx($sName, $iAnchor, $iParam, $iColor, $bMuteOwnSound, $iEachStudent)
-    If $sName = $TCS_GFX_AIRWAVE Then
-        If $iParam = $SKS_DIR_CURRENT Then $iParam = SkillScore_GetCurrentDir()
-        If Not $bMuteOwnSound Then Sound_PlaySfxEx($SKS_AIRWAVE_SFX, $SKS_AIRWAVE_SFX_VOLUME)
+;--- Points et effets -------------------------------------------------------
+
+; Le point que lit l'emetteur de l'original sur le personnage qu'on lui passe.
+Func SkillScore_FxPointKind($sName)
+    Switch $sName
+        Case $TCS_GFX_AIRWAVE, $TCS_GFX_CHARGE_GROUND, $TCS_GFX_SHINE
+            Return $SKS_PT_SPRITE
+        Case $TCS_GFX_CHARGE, $TCS_GFX_SMOKE_BOMB
+            Return $SKS_PT_BODY
+        Case $TCS_GFX_SMOKE_NOVA
+            Return $SKS_PT_FEET
+    EndSwitch
+    Return $SKS_PT_HEAD
+EndFunc
+
+; Point MONDE d'un personnage. False quand il ne designe rien (pas de cible, place
+; inconnue).
+;   James : la tete et les pieds du jeu, decalage compris ; le sprite nu 24 unites
+;   au-dessus des pieds, le centre a mi-chemin de la tete et des pieds.
+;   Eleve : la tete du jeu (Gfx_GetStudentAnchorWorldPoint), decalage compris ;
+;   les autres points a l'ecart de l'original (headY = 12).
+;   Place : l'eleve qu'on y verrait assis.
+Func SkillScore_GetWhoPoint($iWho, $iKind, $iEachStudent, ByRef $iX, ByRef $iY)
+    If $iWho = $SKS_WHO_TEACHER Then
+        Local $iHeadX = 0, $iHeadY = 0
+        SkillScore_GetTeacherHead($iHeadX, $iHeadY)
+        Local $iDx = 0, $iDy = 0
+        SkillScore_GetTeacherRenderOffset($iDx, $iDy)
+        Local $iFeetX = Int($g_tScene[$SCENE_PROF_X]) + $iDx
+        Local $iFeetY = Int($g_tScene[$SCENE_PROF_Y]) + $iDy
+        Switch $iKind
+            Case $SKS_PT_HEAD
+                $iX = $iHeadX
+                $iY = $iHeadY
+            Case $SKS_PT_SPRITE
+                $iX = $iFeetX
+                $iY = $iFeetY - $SKS_ORIG_FEET_BELOW_SPRITE
+            Case $SKS_PT_BODY
+                $iX = Int(($iHeadX + $iFeetX) / 2)
+                $iY = Int(($iHeadY + $iFeetY) / 2)
+            Case Else
+                $iX = $iFeetX
+                $iY = $iFeetY
+        EndSwitch
+        Return True
     EndIf
 
-    Switch $iAnchor
-        Case $SKS_AT_TARGET_SEAT, $SKS_AT_EACH_SEAT
-            Local $iSeated = ($iAnchor = $SKS_AT_TARGET_SEAT) ? $g_iSkillScoreTarget : $iEachStudent
-            If Not SkillScore_IsStudent($iSeated) Then Return
-            Gfx_PlayAtSeat($sName, Int($g_aStudents[$iSeated][$STUDENT_ROW]), Int($g_aStudents[$iSeated][$STUDENT_COL]), $iParam, $iColor)
-            Return
-    EndSwitch
+    Local $iBaseX = 0, $iBaseY = 0
+    If $iWho = $SKS_WHO_SEAT_A Or $iWho = $SKS_WHO_SEAT_B Then
+        Local $iSeat = ($iWho = $SKS_WHO_SEAT_A) ? 0 : 1
+        If Not $g_aSkillScoreSeats[$iSeat][2] Then Return False
+        If Not Scene_GetSeatAnchor($g_aSkillScoreSeats[$iSeat][0], $g_aSkillScoreSeats[$iSeat][1], $iBaseX, $iBaseY) Then Return False
+        $iBaseX += $STUDENT_COMPOSITE_LEFT + $GFX_STUDENT_ANCHOR_OFFSET_X + Int($STUDENT_COMPOSITE_WIDTH / 2)
+        $iBaseY += $STUDENT_COMPOSITE_TOP + $GFX_STUDENT_ANCHOR_OFFSET_Y
+    Else
+        Local $iStudent = SkillScore_ResolveWho($iWho, $iEachStudent)
+        If Not Gfx_GetStudentAnchorWorldPoint($iStudent, $iBaseX, $iBaseY) Then Return False
+        Local $fPullX = 0, $fPullY = 0
+        SkillScore_GetStudentPullWorld($iStudent, $fPullX, $fPullY)
+        $iBaseX += SkillHop_RoundSigned($fPullX)
+        $iBaseY += SkillHop_RoundSigned($fPullY)
+    EndIf
 
+    $iX = $iBaseX
+    Switch $iKind
+        Case $SKS_PT_HEAD
+            $iY = $iBaseY
+        Case $SKS_PT_SPRITE
+            $iY = $iBaseY - $SKS_ORIG_STUDENT_HEAD_Y
+        Case $SKS_PT_BODY
+            $iY = $iBaseY + Int(($SKS_ORIG_FEET_BELOW_SPRITE - $SKS_ORIG_STUDENT_HEAD_Y) / 2)
+        Case Else
+            $iY = $iBaseY + ($SKS_ORIG_FEET_BELOW_SPRITE - $SKS_ORIG_STUDENT_HEAD_Y)
+    EndSwitch
+    Return True
+EndFunc
+
+; Decoupe une chaine d'arguments "a,b,c" en nombres ; un argument absent vaut son
+; defaut.
+Func SkillScore_Arg(ByRef $aArgs, $iIndex, $fDefault)
+    If $iIndex >= UBound($aArgs) Then Return $fDefault
+    If StringStripWS($aArgs[$iIndex], 8) = "" Then Return $fDefault
+    Return Number($aArgs[$iIndex])
+EndFunc
+
+Func SkillScore_SplitArgs($sArgs)
+    If StringStripWS($sArgs, 8) = "" Then
+        Local $aEmpty[0]
+        Return $aEmpty
+    EndIf
+    Return StringSplit($sArgs, ",", 2)
+EndFunc
+
+; Un effet sur un personnage. $sOffset ("dx,dy") place l'effet a un point calcule
+; depuis la tete ($SKS_FX_XY).
+Func SkillScore_PlayFx($sName, $iWho, $sArgs, $iColor, $bMuteOwnSound, $iEachStudent, $sOffset)
+    Local $aArgs = SkillScore_SplitArgs($sArgs)
+    If $sName = $TCS_GFX_AIRWAVE And Not $bMuteOwnSound Then Sound_PlaySfxEx($SKS_AIRWAVE_SFX, $SKS_AIRWAVE_SFX_VOLUME)
+
+    Local $aOffset = SkillScore_SplitArgs($sOffset)
+    Local $iKind = ($sOffset = "") ? SkillScore_FxPointKind($sName) : Int(SkillScore_Arg($aOffset, 2, $SKS_PT_HEAD))
     Local $iX = 0, $iY = 0
-    If Not SkillScore_GetAnchorWorld($iAnchor, $iEachStudent, $iX, $iY) Then Return
+    If Not SkillScore_GetWhoPoint($iWho, $iKind, $iEachStudent, $iX, $iY) Then Return
+    $iX += Int(SkillScore_Arg($aOffset, 0, 0))
+    $iY += Int(SkillScore_Arg($aOffset, 1, 0))
     ; Les emetteurs poses sur la main tendue decalent eux-memes la tete vers la
     ; droite. James retourne tend la main de l'autre cote : on recule l'ancre de
     ; deux fois ce decalage pour qu'il la ramene a gauche de sa tete.
-    If $iAnchor = $SKS_AT_TEACHER And $g_tScene[$SCENE_PROF_FLIP_X] Then
+    If $iWho = $SKS_WHO_TEACHER And $g_tScene[$SCENE_PROF_FLIP_X] And $sOffset = "" Then
         If $sName = $TCS_GFX_PALM_LIGHT Then $iX -= 2 * $CFG_PALMLIGHT_OFFSET_X
         If $sName = $TCS_GFX_PSY_TEACHER Then $iX -= 2 * $CFG_PSYTEACH_OFFSET_X
     EndIf
-    Gfx_PlayAtWorld($sName, $iX, $iY, $iParam, $iColor)
+
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    SkillScore_DispatchFx($sName, Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $iColor, $aArgs)
 EndFunc
 
-; Effet a deux points. Rend la duree du vol a attendre (0 si inconnue).
-Func SkillScore_PlayBeam($sName, $iFrom, $iTo, $iColor, $iParam, $iEachStudent)
+; Appelle l'emetteur avec les parametres de l'appel d'origine. Les emetteurs que
+; les partitions n'appellent qu'avec leurs defauts passent par Gfx_Dispatch.
+Func SkillScore_DispatchFx($sName, $fX, $fY, $iColor, ByRef $aArgs)
+    Switch $sName
+        Case $TCS_GFX_AIRWAVE
+            Local $iDir = Int(SkillScore_Arg($aArgs, 0, 0))
+            If $iDir = $SKS_DIR_CURRENT Then $iDir = SkillScore_GetCurrentDir()
+            Fx_AirWave($fX, $fY, $iDir, $iColor)
+        Case $TCS_GFX_PALM_LIGHT
+            Fx_PalmLight($fX, $fY, $iColor, Int(SkillScore_Arg($aArgs, 0, $CFG_PALMLIGHT_LINES)), _
+                    Int(SkillScore_Arg($aArgs, 1, $CFG_PALMLIGHT_DOTS)))
+        Case $TCS_GFX_MULTI_HITS
+            Fx_MultiHits($fX, $fY, Int(SkillScore_Arg($aArgs, 0, $CFG_MULTIHITS_COUNT)), $iColor)
+        Case $TCS_GFX_SLICES
+            Fx_Slices($fX, $fY, Int(SkillScore_Arg($aArgs, 0, $CFG_SLICES_COUNT)), $iColor)
+        Case $TCS_GFX_EXPLOSION
+            Engine_Explode($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1))
+        Case $TCS_GFX_DOTS_EXPLOSION
+            Fx_DotsExplosion($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1))
+        Case $TCS_GFX_CHARGE
+            Fx_Charge($fX, $fY, $iColor, Int(SkillScore_Arg($aArgs, 0, $CFG_CHARGE_COUNT)))
+        Case $TCS_GFX_CHARGE_BALL
+            Fx_ChargeBall($fX, $fY, SkillScore_Arg($aArgs, 0, $CFG_CHARGEBALL_DEMO_FRAMES), $iColor, _
+                    SkillScore_Arg($aArgs, 1, 1))
+        Case $TCS_GFX_SMOKE_NOVA
+            Fx_SmokeNova($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1), (SkillScore_Arg($aArgs, 1, 0) <> 0), _
+                    SkillScore_Arg($aArgs, 2, 1))
+        Case $TCS_GFX_SMOKE_BOMB
+            Fx_SmokeBomb($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 0))
+        Case $TCS_GFX_SHINE
+            Fx_Shine($fX, $fY, $iColor, $CFG_SHINE_COUNT, SkillScore_Arg($aArgs, 0, 0))
+        Case $TCS_GFX_CRY
+            Fx_Cry($fX, $fY, $iColor, Int(SkillScore_Arg($aArgs, 0, $CFG_CRY_COUNT)))
+        Case $TCS_GFX_BUBBLES
+            Fx_Bubbles($fX, $fY, SkillScore_Arg($aArgs, 0, 0), SkillScore_Arg($aArgs, 1, 1), $iColor)
+        Case $TCS_GFX_PSY_TEACHER
+            Fx_PsyAttackTeacher($fX, $fY, $iColor, Int(SkillScore_Arg($aArgs, 0, $CFG_PSYATTACK_COUNT)))
+        Case $TCS_GFX_HIT
+            Fx_Hit($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1))
+        Case Else
+            Gfx_Dispatch($sName, $fX, $fY, Int(SkillScore_Arg($aArgs, 0, 0)), $iColor)
+    EndSwitch
+EndFunc
+
+; Effet a deux points, de tete a tete. Rend la duree du vol a attendre (0 si
+; inconnue).
+Func SkillScore_PlayBeam($sName, $iFrom, $iTo, $iColor, $sArgs, $iEachStudent)
     Local $iFx = 0, $iFy = 0, $iTx = 0, $iTy = 0
-    If Not SkillScore_GetAnchorWorld($iFrom, $iEachStudent, $iFx, $iFy) Then Return 0
-    If Not SkillScore_GetAnchorWorld($iTo, $iEachStudent, $iTx, $iTy) Then Return 0
+    If Not SkillScore_GetWhoPoint($iFrom, $SKS_PT_HEAD, $iEachStudent, $iFx, $iFy) Then Return 0
+    If Not SkillScore_GetWhoPoint($iTo, $SKS_PT_HEAD, $iEachStudent, $iTx, $iTy) Then Return 0
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return 0
     $iFx = Gfx_WorldToLayerX($iFx)
     $iFy = Gfx_WorldToLayerY($iFy)
     $iTx = Gfx_WorldToLayerX($iTx)
     $iTy = Gfx_WorldToLayerY($iTy)
-    Gfx_PlayFromTo($sName, $iFx, $iFy, $iTx, $iTy, $iColor, -1, -1, -1, -1, $iParam)
-    If $sName = $TCS_GFX_PROJ_DOTS Then
-        Return StudentAttackAnim_EstimateDotsFlightMs($iFx, $iFy, $iTx, $iTy, ($iParam > 0 ? $iParam : $CFG_PROJDOTS_COUNT))
+
+    Local $aArgs = SkillScore_SplitArgs($sArgs)
+    Switch $sName
+        Case $TCS_GFX_PROJ_DOTS
+            Local $iCount = Int(SkillScore_Arg($aArgs, 0, $CFG_PROJDOTS_COUNT))
+            Fx_ProjDots($iFx, $iFy, $iTx, $iTy, $iColor, $iCount, SkillScore_Arg($aArgs, 1, $CFG_PROJDOTS_SPEED_SCALE))
+            Return StudentAttackAnim_EstimateDotsFlightMs($iFx, $iFy, $iTx, $iTy, $iCount)
+        Case $TCS_GFX_PROJ_LINES
+            Fx_ProjLines($iFx, $iFy, $iTx, $iTy, $iColor, Int(SkillScore_Arg($aArgs, 0, $CFG_PROJLINES_COUNT)), _
+                    SkillScore_Arg($aArgs, 1, $CFG_PROJLINES_SPEED_SCALE))
+        Case Else
+            Gfx_PlayFromTo($sName, $iFx, $iFy, $iTx, $iTy, $iColor)
+    EndSwitch
+    Return 0
+EndFunc
+
+; fx.projLaunch(t, s, col, w, h, curv) ; pr.speed = v ; a l'arrivee fx.projHit(pr).
+; Rend la duree du vol.
+Func SkillScore_PlayProjectile($iColor, $sBox, $fSpeed)
+    Local $iFx = 0, $iFy = 0, $iTx = 0, $iTy = 0
+    If Not SkillScore_GetWhoPoint($SKS_WHO_TEACHER, $SKS_PT_HEAD, -1, $iFx, $iFy) Then Return 0
+    If Not SkillScore_GetWhoPoint($SKS_WHO_TARGET, $SKS_PT_HEAD, -1, $iTx, $iTy) Then Return 0
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return 0
+    $iFx = Gfx_WorldToLayerX($iFx)
+    $iFy = Gfx_WorldToLayerY($iFy)
+    $iTx = Gfx_WorldToLayerX($iTx)
+    $iTy = Gfx_WorldToLayerY($iTy)
+
+    Local $aBox = SkillScore_SplitArgs($sBox)
+    Local $iProj = Fx_ProjLaunch($iFx, $iFy, $iTx, $iTy, $iColor, SkillScore_Arg($aBox, 0, $CFG_PROJLAUNCH_DEMO_W), _
+            SkillScore_Arg($aBox, 1, $CFG_PROJLAUNCH_DEMO_H), SkillScore_Arg($aBox, 2, $CFG_PROJLAUNCH_DEMO_CURV))
+    If $iProj < 0 Then Return 0
+    If $fSpeed > 0 Then Projectile_SetSpeed($iProj, $fSpeed)
+    Projectile_SetEnd($iProj, $PRJ_END_PROJHIT)
+    $g_iSkillScoreProjFlightMs = Projectile_EstimateFlightMs($iFx, $iFy, $iTx, $iTy + $CFG_PROJLAUNCH_TARGET_DY, _
+            ($fSpeed > 0) ? $fSpeed : $CFG_PROJLAUNCH_SPEED_FAR)
+    Return $g_iSkillScoreProjFlightMs
+EndFunc
+
+; fx.symbols(iso, txt, n, slow, dx, dy), sur la tete du personnage.
+Func SkillScore_PlaySymbols($iWho, $sKey, $iCount, $sOffset, $bSlow, $iEachStudent)
+    Local $iX = 0, $iY = 0
+    If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
+    Local $aOffset = SkillScore_SplitArgs($sOffset)
+    Gfx_PlaySymbolsAtWorld($iX, $iY, L10n_Get($sKey), $iCount, $bSlow, Int(SkillScore_Arg($aOffset, 0, 0)), _
+            Int(SkillScore_Arg($aOffset, 1, 0)))
+EndFunc
+
+; fx.words(iso, [txt], n, spd), sur la tete du personnage.
+Func SkillScore_PlayWords($iWho, $sKey, $iCount, $fSpeed, $iEachStudent)
+    Local $iX = 0, $iY = 0
+    If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    Local $sText = L10n_Get($sKey)
+    If $sText = "" Or $iCount <= 0 Then Return
+    Fx_Words(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $iCount, ($fSpeed > 0) ? $fSpeed : 1)
+EndFunc
+
+;--- Contours clignotants (fx.blink) ----------------------------------------
+
+; fx.blink(iso, col, count, duration). Un eleve deja en train de clignoter repart
+; de zero, comme le tween de l'original qui reecrit le filtre.
+Func SkillScore_StartBlink($iWho, $iRgb, $iCount, $iDurationMs)
+    If $iDurationMs <= 0 Then Return
+    If $iCount < 1 Then $iCount = 1
+    If $iWho = $SKS_WHO_TEACHER Then
+        $g_iSkillScoreTeacherBlinkRgb = $iRgb
+        $g_iSkillScoreTeacherBlinkCount = $iCount
+        $g_iSkillScoreTeacherBlinkDur = $iDurationMs
+        $g_fSkillScoreTeacherBlinkMs = 0
+        Return
     EndIf
+    If Not SkillScore_IsStudent($iWho) Then Return
+
+    ; Contour cuit a l'armement, jamais par frame : la convolution n'a pas sa
+    ; place dans la boucle de rendu. Le cache est celui des contours d'attaque
+    ; d'eleves -- les eleves ne ripostent jamais pendant un skill de James.
+    Student_EnsureAttackGlowBitmap($iWho, $iRgb)
+
+    Local $iRow = -1
+    For $i = 0 To UBound($g_aSkillScoreBlinks) - 1
+        If Int($g_aSkillScoreBlinks[$i][$SKS_BLINK_STUDENT]) = $iWho Then $iRow = $i
+    Next
+    If $iRow < 0 Then
+        $iRow = UBound($g_aSkillScoreBlinks)
+        ReDim $g_aSkillScoreBlinks[$iRow + 1][$SKS_BLINK_COLS]
+    EndIf
+    $g_aSkillScoreBlinks[$iRow][$SKS_BLINK_STUDENT] = $iWho
+    $g_aSkillScoreBlinks[$iRow][$SKS_BLINK_RGB] = $iRgb
+    $g_aSkillScoreBlinks[$iRow][$SKS_BLINK_COUNT] = $iCount
+    $g_aSkillScoreBlinks[$iRow][$SKS_BLINK_DUR] = $iDurationMs
+    $g_aSkillScoreBlinks[$iRow][$SKS_BLINK_MS] = 0
+EndFunc
+
+; Opacite du contour a l'instant $fMs : 0.9 x |sin(count x pi x t)|.
+Func SkillScore_BlinkAlpha($iCount, $iDurationMs, $fMs)
+    If $iDurationMs <= 0 Or $fMs >= $iDurationMs Or $fMs < 0 Then Return 0
+    Return $SKS_BLINK_MAX_ALPHA * Abs(Sin($iCount * $ANIM_PI * $fMs / $iDurationMs))
+EndFunc
+
+Func SkillScore_UpdateBlinks($fDeltaMs)
+    Local $i = 0
+    While $i < UBound($g_aSkillScoreBlinks)
+        $g_aSkillScoreBlinks[$i][$SKS_BLINK_MS] += $fDeltaMs
+        If $g_aSkillScoreBlinks[$i][$SKS_BLINK_MS] < $g_aSkillScoreBlinks[$i][$SKS_BLINK_DUR] Then
+            $i += 1
+            ContinueLoop
+        EndIf
+        Local $iCount = UBound($g_aSkillScoreBlinks)
+        For $r = $i + 1 To $iCount - 1
+            For $c = 0 To $SKS_BLINK_COLS - 1
+                $g_aSkillScoreBlinks[$r - 1][$c] = $g_aSkillScoreBlinks[$r][$c]
+            Next
+        Next
+        ReDim $g_aSkillScoreBlinks[$iCount - 1][$SKS_BLINK_COLS]
+    WEnd
+
+    If $g_iSkillScoreTeacherBlinkDur <= 0 Then Return
+    $g_fSkillScoreTeacherBlinkMs += $fDeltaMs
+    Local $fAlpha = SkillScore_BlinkAlpha($g_iSkillScoreTeacherBlinkCount, $g_iSkillScoreTeacherBlinkDur, $g_fSkillScoreTeacherBlinkMs)
+    If $g_fSkillScoreTeacherBlinkMs >= $g_iSkillScoreTeacherBlinkDur Then
+        $g_iSkillScoreTeacherBlinkDur = 0
+        $fAlpha = 0
+    EndIf
+    Teacher_SetGlowOverrideColor(($fAlpha >= $SKS_TEACHER_BLINK_THRESHOLD) ? $g_iSkillScoreTeacherBlinkRgb : 0)
+EndFunc
+
+; Garde de frame du rendu des contours (issue #1033) : sans parametre, elle entre
+; dans la disjonction de Render_DrawDepthSortedClassroom.
+Func SkillScore_IsGlowSequenceActive()
+    Return (UBound($g_aSkillScoreBlinks) > 0)
+EndFunc
+
+; Vrai quand le contour de cet eleve est allume a cette frame.
+Func SkillScore_IsStudentGlowing($iStudent)
+    Return (SkillScore_GetBlinkStep($iStudent) > 0)
+EndFunc
+
+; Palier d'opacite du contour de cet eleve (0 = eteint), quantifie sur
+; $STATE_FX_PULSE_STEPS comme le contour en fondu des attaques d'eleves : c'est
+; la cle de cache de sa table.
+Func SkillScore_GetBlinkStep($iStudent)
+    For $i = 0 To UBound($g_aSkillScoreBlinks) - 1
+        If Int($g_aSkillScoreBlinks[$i][$SKS_BLINK_STUDENT]) <> $iStudent Then ContinueLoop
+        Local $fAlpha = SkillScore_BlinkAlpha($g_aSkillScoreBlinks[$i][$SKS_BLINK_COUNT], _
+                $g_aSkillScoreBlinks[$i][$SKS_BLINK_DUR], $g_aSkillScoreBlinks[$i][$SKS_BLINK_MS])
+        Return Int($fAlpha * $STATE_FX_PULSE_STEPS + 0.5)
+    Next
     Return 0
 EndFunc
 
@@ -871,10 +1648,11 @@ EndFunc
 Func SkillScore_ResolveWho($iWho, $iEachStudent)
     If $iWho = $SKS_WHO_TARGET Then Return $g_iSkillScoreTarget
     If $iWho = $SKS_WHO_EACH Then Return $iEachStudent
+    If $iWho = $SKS_WHO_PET Then Return Skills_GetFavoriteStudentIndex()
     Return $iWho
 EndFunc
 
-; Retient un eleve dont l'expression a ete changee, pour la lui rendre a la fin.
+; Retient un eleve dont la pose a ete changee, pour la lui rendre a la fin.
 Func SkillScore_Touch($iStudent)
     For $i = 0 To UBound($g_aSkillScoreTouched) - 1
         If Int($g_aSkillScoreTouched[$i]) = $iStudent Then Return
@@ -882,6 +1660,107 @@ Func SkillScore_Touch($iStudent)
     Local $iRow = UBound($g_aSkillScoreTouched)
     ReDim $g_aSkillScoreTouched[$iRow + 1]
     $g_aSkillScoreTouched[$iRow] = $iStudent
+EndFunc
+
+; s.setAnim(SA_*) : la pose remise a zero, le regard droit, puis ce que la pose
+; nomme. Les poses animees sont tenues par SkillScore_UpdateAnimPoses.
+Func SkillScore_SetStudentPose($iStudent, $iPose)
+    If Not SkillScore_IsStudent($iStudent) Then Return
+    If $iPose < 0 Or $iPose >= $SKS_SA_COUNT Then Return
+    SkillScore_Touch($iStudent)
+    SkillScore_RemoveAnimPose($iStudent)
+    SkillScore_ResetLook($iStudent)
+
+    Local $iAnim = $SKS_SA_TABLE[$iPose][3]
+    Local $iMouth = $SKS_SA_TABLE[$iPose][0]
+    Local $iArms = $SKS_SA_TABLE[$iPose][2]
+    If $iAnim = $SKS_SA_ANIM_TALK Then $iMouth = $STUDENT_MOUTH_OOH
+    If $iAnim = $SKS_SA_ANIM_WRITE Then $iArms = $STUDENT_ARMS_WRITE_FIRST
+    Student_SetExpression($iStudent, $iMouth, $SKS_SA_TABLE[$iPose][1], $iArms)
+
+    If $iAnim = $SKS_SA_ANIM_NONE Then Return
+    Local $iRow = UBound($g_aSkillScoreAnimPoses)
+    ReDim $g_aSkillScoreAnimPoses[$iRow + 1][$SKS_ANIMPOSE_COLS]
+    $g_aSkillScoreAnimPoses[$iRow][$SKS_ANIMPOSE_STUDENT] = $iStudent
+    $g_aSkillScoreAnimPoses[$iRow][$SKS_ANIMPOSE_KIND] = $iAnim
+    $g_aSkillScoreAnimPoses[$iRow][$SKS_ANIMPOSE_FRAME] = 0
+    $g_aSkillScoreAnimPoses[$iRow][$SKS_ANIMPOSE_MS] = 0
+    SkillScore_UpdateGlowSuspension()
+EndFunc
+
+; s.updatePose() / s.setAnim() : retour a la pose de jeu, regard droit.
+Func SkillScore_ClearStudentPose($iStudent)
+    SkillScore_RemoveAnimPose($iStudent)
+    SkillScore_ResetLook($iStudent)
+    Student_ClearExpression($iStudent)
+EndFunc
+
+Func SkillScore_RemoveAnimPose($iStudent)
+    Local $i = 0
+    While $i < UBound($g_aSkillScoreAnimPoses)
+        If Int($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_STUDENT]) <> $iStudent Then
+            $i += 1
+            ContinueLoop
+        EndIf
+        Local $iCount = UBound($g_aSkillScoreAnimPoses)
+        For $r = $i + 1 To $iCount - 1
+            For $c = 0 To $SKS_ANIMPOSE_COLS - 1
+                $g_aSkillScoreAnimPoses[$r - 1][$c] = $g_aSkillScoreAnimPoses[$r][$c]
+            Next
+        Next
+        ReDim $g_aSkillScoreAnimPoses[$iCount - 1][$SKS_ANIMPOSE_COLS]
+    WEnd
+    SkillScore_UpdateGlowSuspension()
+EndFunc
+
+; Des bras qui ecrivent changent de silhouette toutes les $SKS_WRITE_FRAME_MS :
+; recuire les contours de glow a chaque fois couterait trois convolutions par
+; frame. Leur recuit est suspendu tant qu'un eleve ecrit (meme regle que les
+; anciennes mises en scene de « Concentration » et « Punition generale »).
+Func SkillScore_UpdateGlowSuspension()
+    Local $bWriting = False
+    For $i = 0 To UBound($g_aSkillScoreAnimPoses) - 1
+        If $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_KIND] = $SKS_SA_ANIM_WRITE Then $bWriting = True
+    Next
+    $g_bStudentGlowRebuildSuspended = $bWriting
+EndFunc
+
+Func SkillScore_UpdateAnimPoses($fDeltaMs)
+    For $i = 0 To UBound($g_aSkillScoreAnimPoses) - 1
+        Local $iStudent = Int($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_STUDENT])
+        Local $iKind = $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_KIND]
+        Local $iFrameMs = ($iKind = $SKS_SA_ANIM_TALK) ? $SKS_TALK_FRAME_MS : $SKS_WRITE_FRAME_MS
+        $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] += $fDeltaMs
+        If $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] < $iFrameMs Then ContinueLoop
+        $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] -= $iFrameMs
+
+        If $iKind = $SKS_SA_ANIM_TALK Then
+            $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_FRAME] = Mod($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_FRAME] + 1, 2)
+            Student_SetExpressionMouth($iStudent, _
+                    ($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_FRAME] = 0) ? $STUDENT_MOUTH_OOH : $STUDENT_MOUTH_SOURIRE)
+        Else
+            $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_FRAME] = Mod($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_FRAME] + 1, _
+                    $STUDENT_ARMS_WRITE_FRAME_COUNT)
+            Student_SetExpression($iStudent, -1, -1, $STUDENT_ARMS_WRITE_FIRST + $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_FRAME])
+        EndIf
+    Next
+EndFunc
+
+; s.lookAt(x, y) : de cote (tete en miroir), de l'autre cote (visage decale d'un
+; pixel), vers le bas (tete baissee d'un pixel), droit devant.
+Func SkillScore_Look($iStudent, $fX, $fY)
+    If Not SkillScore_IsStudent($iStudent) Then Return
+    SkillScore_Touch($iStudent)
+    SkillScore_ResetLook($iStudent)
+    If $fX > 0 Then Student_TurnHeadFor($iStudent, $SKILL_CAST_WAIT_TIMEOUT_MS)
+    If $fX < 0 Then Student_SetFaceShakeX($iStudent, -1)
+    If $fY > 0 Then Student_SetHeadOffset($iStudent, -1, 1)
+EndFunc
+
+Func SkillScore_ResetLook($iStudent)
+    Student_SetHeadTurned($iStudent, False)
+    Student_SetFaceShakeX($iStudent, 0)
+    Student_SetHeadOffset($iStudent, 0, 0)
 EndFunc
 
 ; Ligne de mouvement d'un eleve, creee au besoin.
@@ -922,6 +1801,15 @@ Func SkillScore_StartStudentPull($iStudent, $fDxCase, $fDyCase, $iMs)
     $g_aSkillScoreMotions[$iRow][$SKS_MOT_PULL_DUR] = ($iMs > 0) ? $iMs : 0
 EndFunc
 
+; s.shake(pow, ms) : un ecart horizontal tire a chaque frame, de pow a 0 (TEaseOut).
+Func SkillScore_StartStudentShake($iStudent, $fPow, $iMs)
+    If Not SkillScore_IsStudent($iStudent) Or $iMs <= 0 Then Return
+    Local $iRow = SkillScore_GetMotionRow($iStudent)
+    $g_aSkillScoreMotions[$iRow][$SKS_MOT_SHAKE_POW] = $fPow
+    $g_aSkillScoreMotions[$iRow][$SKS_MOT_SHAKE_MS] = 0
+    $g_aSkillScoreMotions[$iRow][$SKS_MOT_SHAKE_DUR] = $iMs
+EndFunc
+
 Func SkillScore_GetMotionPull($iRow, ByRef $fX, ByRef $fY)
     Local $fP = 1
     Local $iDur = $g_aSkillScoreMotions[$iRow][$SKS_MOT_PULL_DUR]
@@ -930,8 +1818,20 @@ Func SkillScore_GetMotionPull($iRow, ByRef $fX, ByRef $fY)
     $fY = $g_aSkillScoreMotions[$iRow][$SKS_MOT_FROM_Y] + ($g_aSkillScoreMotions[$iRow][$SKS_MOT_TO_Y] - $g_aSkillScoreMotions[$iRow][$SKS_MOT_FROM_Y]) * $fP
 EndFunc
 
-; Fait avancer sauts et decalages ; une ligne retombee, revenue a zero et sans
-; interpolation en cours est retiree (sa table repasse par le cache de composite).
+; Decalage courant d'un eleve (s.pull), en unites MONDE : 0 s'il ne bouge pas.
+Func SkillScore_GetStudentPullWorld($iStudent, ByRef $fX, ByRef $fY)
+    $fX = 0
+    $fY = 0
+    For $i = 0 To UBound($g_aSkillScoreMotions) - 1
+        If Int($g_aSkillScoreMotions[$i][$SKS_MOT_STUDENT]) <> $iStudent Then ContinueLoop
+        SkillScore_GetMotionPull($i, $fX, $fY)
+        Return
+    Next
+EndFunc
+
+; Fait avancer sauts, decalages et tremblements ; une ligne retombee, revenue a
+; zero et sans interpolation en cours est retiree (sa table repasse par le cache
+; de composite).
 Func SkillScore_UpdateMotions($fDeltaMs)
     Local $i = 0
     While $i < UBound($g_aSkillScoreMotions)
@@ -941,11 +1841,15 @@ Func SkillScore_UpdateMotions($fDeltaMs)
         If $g_aSkillScoreMotions[$i][$SKS_MOT_PULL_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_PULL_DUR] Then
             $g_aSkillScoreMotions[$i][$SKS_MOT_PULL_MS] += $fDeltaMs
         EndIf
+        If $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_DUR] Then
+            $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_MS] += $fDeltaMs
+        EndIf
 
         Local $bHopping = ($g_aSkillScoreMotions[$i][$SKS_MOT_HOP_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_HOP_DUR])
         Local $bPulling = ($g_aSkillScoreMotions[$i][$SKS_MOT_PULL_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_PULL_DUR])
+        Local $bShaking = ($g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_MS] < $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_DUR])
         Local $bOffset = ($g_aSkillScoreMotions[$i][$SKS_MOT_TO_X] <> 0 Or $g_aSkillScoreMotions[$i][$SKS_MOT_TO_Y] <> 0)
-        If $bHopping Or $bPulling Or $bOffset Then
+        If $bHopping Or $bPulling Or $bShaking Or $bOffset Then
             $i += 1
             ContinueLoop
         EndIf
@@ -983,6 +1887,15 @@ Func SkillScore_GetTableMoveOffset($iTableIndex)
 
         Local $fX = 0, $fY = 0
         SkillScore_GetMotionPull($i, $fX, $fY)
+
+        ; s.shake : sprite.x = pt.x + shakeX * (1 ou 2) * (+-1), shakeX descendant
+        ; de pow a 0 en TEaseOut.
+        Local $iShakeDur = $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_DUR]
+        If $iShakeDur > 0 And $g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_MS] < $iShakeDur Then
+            Local $fLeft = 1 - SkillScoreUnits_BurnIn($g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_MS] / $iShakeDur)
+            $fX += Int($g_aSkillScoreMotions[$i][$SKS_MOT_SHAKE_POW] * $fLeft * Random(1, 2, 1) * (Random(0, 1, 1) * 2 - 1))
+        EndIf
+
         $g_iSkillAnimMoveDx = SkillHop_RoundSigned($fX * $WORLD_RENDER_SCALE)
         $g_iSkillAnimMoveDy = SkillHop_RoundSigned($fY * $WORLD_RENDER_SCALE)
 
@@ -994,4 +1907,19 @@ Func SkillScore_GetTableMoveOffset($iTableIndex)
         Return True
     Next
     Return False
+EndFunc
+
+;--- Ecran de deblocage du chouchou -----------------------------------------
+
+; « Choisir un chouchou » : la pose de l'etat est immediate, mais l'ecran de
+; deblocage attend la partition (showPetAction, 500 ms apres le rire).
+Func SkillScore_DeferPetUnlock($iCharacterId)
+    $g_iSkillScorePendingPetUnlock = Int($iCharacterId)
+EndFunc
+
+; Step CALL de la partition : ouvre l'ecran mis de cote.
+Func SkillScore_ShowPetUnlock($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iCharacterId = $g_iSkillScorePendingPetUnlock
+    $g_iSkillScorePendingPetUnlock = -1
+    If $iCharacterId >= 0 Then PetUnlockOverlay_Show($iCharacterId)
 EndFunc

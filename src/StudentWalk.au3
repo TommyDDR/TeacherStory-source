@@ -102,6 +102,9 @@ Global Enum _
 Global Const $STUDENT_EXIT_RUN_SPEED = $SPEED_RUN
 Global Const $STUDENT_EXIT_FADE_MS = 100           ; fondu de disparition a la porte
 Global Const $STUDENT_EXCLUDE_FADE_MS = 150         ; fondu de l'eleve exclu (skill Exclusion, US #727)
+; L'exclu ne court pas : il marche en pleurant, a 0.8 de la vitesse de marche
+; (s.goto(Const.EXIT, 0.8), Manager.hx:5670, issue #1134).
+Global Const $STUDENT_EXCLUDE_WALK_RATIO = 0.8
 Global Const $STUDENT_EXIT_STAGGER_MAX_MS = 400    ; depart echelonne aleatoire
 ; Node porte (espace pieds, ligne du sol de James) -> ancre eleve, meme
 ; convention que les assistants (cf. [[project_espaces_coordonnees_classe]]).
@@ -783,7 +786,11 @@ Func StudentWalk_Update()
                     $i += 1
                 EndIf
             Case $STUDENT_EXIT_MODE_RUN
-                If StudentWalk_AdvanceWalker($i, $fRunStep) Then
+                ; L'exclu sort en pleurant, au pas lent de l'original
+                ; (s.goto(EXIT, 0.8) quand forceCry est pose, l. 5670).
+                Local $fExitStep = $fRunStep
+                If Int($g_aStudentWalkers[$i][$SWALK_EXCLUDE]) <> 0 Then $fExitStep = $fStep * $STUDENT_EXCLUDE_WALK_RATIO
+                If StudentWalk_AdvanceWalker($i, $fExitStep) Then
                     StudentWalk_RemoveWalker($i)
                 Else
                     $i += 1
