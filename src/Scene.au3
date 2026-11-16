@@ -377,6 +377,10 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tScene[$SCENE_PROF_RESTING] = False
     $g_tScene[$SCENE_PROF_REST_TIMER] = 0
     $g_bHomePyjama = False
+    ; Etat fatigue (issue #1153) : l'original recree James a chaque page. Il
+    ; arrive fatigue a la maison, en forme ailleurs, quel que soit son
+    ; self-control (le prochain changement de self-control le recalcule).
+    TeacherTired_OnSceneEnter($iSceneType)
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
     ScenePath_ClearCurrentPath()
@@ -1828,6 +1832,9 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     EndIf
 
     Local $iAppliedDelta = $g_tScene[$SCENE_PROF_HP] - $iOldHp
+    ; Etat fatigue (issue #1153) : L_SelfControl de l'original, qui accompagne
+    ; tout changement de self-control (coup, soin, cout) et recalcule la fatigue.
+    If $iAppliedDelta <> 0 Then TeacherTired_OnSelfControlChanged()
     ; La jauge (setLife de l'original, issue #948 puis #1137) : trainee de perte et
     ; etincelles jaunes a la perte, etincelles blanches au gain. Basee sur le delta
     ; REELLEMENT applique : rien quand les degats sont annules en amont ou que le

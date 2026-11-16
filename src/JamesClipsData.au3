@@ -5,7 +5,8 @@
 ;
 ; Une rangee de assets/images/james/james.png par clip ; les colonnes sont les
 ; images distinctes du clip. Lecture : cf. src\JamesClips.au3. Les feuilles
-; coiffees (james_<chapeau>.png) ont la meme disposition.
+; coiffees (james_<chapeau>.png) et fatiguees (james[_<chapeau>]_fatigue.png)
+; ont la meme disposition.
 
 ; Case d'une image dans la feuille. Le jeu place James par son cadre logique
 ; de 26x37 ($JAMES_FRAME_WIDTH/HEIGHT) : tous ses decalages en pixels de

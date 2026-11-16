@@ -15,14 +15,18 @@
 ;   Hats_SyncBodySheet installe la feuille du chapeau porte a la place de
 ;   james.png : tout ce qui lit la feuille de James (dessin, contours, survol)
 ;   voit James coiffe.
+; - James fatigue (issue #1153) a sa propre feuille par chapeau,
+;   james[_<cle>]_fatigue.png : les cheveux en bataille, decoupes par le chapeau.
+;   Hats_SyncBodySheet suit aussi cet etat.
 
 ; Cles ordonnees : index 0 = chapeau du grade 2, ... index 7 = chapeau du grade 9.
 Global $g_aHatKeys[0]
 ; Chapeau actuellement porte ("" = tete nue).
 Global $g_sSelectedHat = ""
-; Chapeau de la feuille installee dans $g_aAssets[$ASSET_PROF_BODY] ("" = tete
-; nue : james.png, chargee au demarrage).
+; Chapeau et etat fatigue de la feuille installee dans
+; $g_aAssets[$ASSET_PROF_BODY] ("" et False : james.png, chargee au demarrage).
 Global $g_sHatsBodySheetKey = ""
+Global $g_bHatsBodySheetTired = False
 
 ; Construit la liste ordonnee des cles depuis les definitions `valeurs` deja
 ; chargees (Valeurs_LoadDefinitions). A appeler au chargement des assets.
@@ -36,11 +40,12 @@ Func Hats_LoadDefinitions()
     Next
 EndFunc
 
-; Feuille de James coiffe du chapeau $sKey ("" = tete nue), chemin relatif au
-; projet.
-Func Hats_GetBodySheetPath($sKey)
-    If $sKey = "" Then Return "assets/images/james/james.png"
-    Return "assets/images/james/james_" & $sKey & ".png"
+; Feuille de James coiffe du chapeau $sKey ("" = tete nue), fatigue ou non,
+; chemin relatif au projet.
+Func Hats_GetBodySheetPath($sKey, $bTired = False)
+    Local $sPath = "assets/images/james/james"
+    If $sKey <> "" Then $sPath &= "_" & $sKey
+    Return $sPath & TeacherTiredRules_SheetSuffix($bTired) & ".png"
 EndFunc
 
 ; Nombre de chapeaux debloques selon le grade courant (grade - 1, borne).
@@ -89,16 +94,19 @@ Func Hats_CycleSelected()
     Save_SaveTeacherState()
 EndFunc
 
-; Installe la feuille du chapeau porte (et son miroir) a la place de la feuille
-; courante de James. Appelee avant chaque dessin de James : ne fait rien tant
-; que le chapeau ne change pas, quel que soit le chemin qui l'a change (touche,
-; chargement d'une sauvegarde). Une seule feuille en memoire.
+; Installe la feuille du chapeau porte, fatiguee si James l'est (et son miroir),
+; a la place de la feuille courante de James. Appelee avant chaque dessin de
+; James : ne fait rien tant que ni le chapeau ni la fatigue ne changent, quel que
+; soit le chemin qui les a changes (touche, chargement d'une sauvegarde, coup).
+; Une seule feuille en memoire : un echange coute ~50 ms (chargement + miroir).
 Func Hats_SyncBodySheet()
-    If $g_sSelectedHat == $g_sHatsBodySheetKey Then Return
+    Local $bTired = TeacherTired_IsTired()
+    If $g_sSelectedHat == $g_sHatsBodySheetKey And $bTired = $g_bHatsBodySheetTired Then Return
     Local $sKey = $g_sSelectedHat
-    ; Retenu meme en cas d'echec : pas de nouvel essai a chaque image.
+    ; Retenus meme en cas d'echec : pas de nouvel essai a chaque image.
     $g_sHatsBodySheetKey = $sKey
-    Local $hSheet = Render_LoadImage(Hats_GetBodySheetPath($sKey))
+    $g_bHatsBodySheetTired = $bTired
+    Local $hSheet = Render_LoadImage(Hats_GetBodySheetPath($sKey, $bTired))
     If $hSheet = 0 Then Return
     Local $hFlip = Render_CreateMirroredSpriteSheet($hSheet, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
 

@@ -30,6 +30,11 @@
 ;                                    bouche de l'original, recomposee avec ses 4
 ;                                    bouches parlantes (a leur place dans l'ordre
 ;                                    des calques : sous le chapeau, la main...) ;
+;   assets/images/james/james_fatigue.png, james_<cle>_fatigue.png
+;                                    James fatigue (issue #1153), tete nue puis
+;                                    coiffe : les memes feuilles, calque « _vrac »
+;                                    (cheveux en bataille) montre. Il est sous le
+;                                    masque : coiffe, le chapeau le decoupe ;
 ;   src/JamesClipsData.au3           constantes $JAMES_ANIM_*, sequences (colonne,
 ;                                    duree en ms), mode de lecture, case parlante
 ;                                    de chaque colonne ;
@@ -86,12 +91,18 @@ Global $g_sJsReport = ""
 ; Clips composes : un Map par clip (.view, .label, .const, .symbol, .m (matrice
 ; du clip dans le canevas), .shown (instance cachee par defaut montree dans ce
 ; clip, "" sinon), .columns (tableau de Maps .bits, .frame (1re image de la
-; colonne), .hat / .hatLib, .mask / .maskLib (ancres et symboles), .mouth),
-; .steps (tableau [n][2] colonne, nb d'images), .mode, .loopFrame, .length).
+; colonne), .hat / .hatLib, .mask / .maskLib, .vrac / .vracLib (ancres et
+; symboles), .mouth), .steps (tableau [n][2] colonne, nb d'images), .mode,
+; .loopFrame, .length).
 Global $g_aJsClips[0]
 ; Bitmap de chaque chapeau dans « hats » (face, [h][0]) et « hats back » (dos,
 ; [h][1]) : Map .m (matrice dans le symbole), .w, .h.
 Global $g_aJsHatParts[UBound($JS_HAT_KEYS)][2]
+; Symboles des cheveux en bataille de James fatigue (calque « _vrac », issue
+; #1153) : face, dos.
+Global Const $JS_VRAC_SYMBOLS[2] = ["james vrac", "james vrac dos"]
+; Bitmap de chaque symbole de cheveux (nom -> Map .m, .w, .h, comme un chapeau).
+Global $g_mJsVracParts[]
 
 _JS_Main()
 
@@ -115,8 +126,10 @@ Func _JS_Main()
     $g_mXflRestFrames["james bouche"] = 0
     $g_mXflAnchorInstances["_hat"] = "hat"
     $g_mXflAnchorInstances["_mask"] = "mask"
+    $g_mXflAnchorInstances["_vrac"] = "vrac"
     $g_mXflAnchorLibraries["james bouche"] = "mouth"
     _JS_LoadHats()
+    _JS_LoadVrac()
 
     ; Placement de chaque vue dans le symbole « James » (lib.James) : image 1 =
     ; face, image 2 = dos (miroir). Le jeu, comme l'original, retourne ensuite
@@ -320,12 +333,15 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM, $sShown = "")
         Local $sHat = _JS_AnchorString(Xfl_FindAnchor("hat"))
         Local $sMask = _JS_AnchorString(Xfl_FindAnchor("mask"))
         Local $sMouth = _JS_AnchorString(Xfl_FindAnchor("mouth"))
-        ; Deux images ne partagent une colonne que si chapeau et masque y sont
-        ; aussi au meme endroit : les feuilles coiffees reprennent ces colonnes.
+        Local $sVrac = _JS_AnchorString(Xfl_FindAnchor("vrac"))
+        ; Deux images ne partagent une colonne que si chapeau, masque et cheveux
+        ; en bataille y sont aussi au meme endroit : les feuilles coiffees et
+        ; fatiguees reprennent ces colonnes.
         Local $iCol = -1
         For $c = 0 To UBound($aColumns) - 1
             Local $mCol = $aColumns[$c]
-            If $mCol.hat == $sHat And $mCol.mask == $sMask And $mCol.mouth == $sMouth And $mCol.bits = $bBits Then
+            If $mCol.hat == $sHat And $mCol.mask == $sMask And $mCol.mouth == $sMouth And $mCol.vrac == $sVrac _
+                    And $mCol.bits = $bBits Then
                 $iCol = $c
                 ExitLoop
             EndIf
@@ -338,6 +354,8 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM, $sShown = "")
             $mNew.hatLib = Xfl_FindAnchorLib("hat")
             $mNew.mask = $sMask
             $mNew.maskLib = Xfl_FindAnchorLib("mask")
+            $mNew.vrac = $sVrac
+            $mNew.vracLib = Xfl_FindAnchorLib("vrac")
             $mNew.mouth = $sMouth
             ReDim $aColumns[UBound($aColumns) + 1]
             $iCol = UBound($aColumns) - 1
@@ -585,6 +603,9 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
             For $h = 0 To UBound($JS_HAT_KEYS) - 1
                 _JS_ExtendBounds($aBounds, _JS_HatBox($mCol.hat, $mCol.hatLib, $h), $aView)
             Next
+            ; Cheveux en bataille de James fatigue : par le cadre de leur bitmap,
+            ; comme un chapeau.
+            _JS_ExtendBounds($aBounds, _JS_VracBox($mCol.vrac, $mCol.vracLib), $aView)
         Next
         If $aBody[0] < 0 Or $aBody[1] < 0 Or $aBody[2] >= $JS_LEGACY_W Or $aBody[3] >= $JS_LEGACY_H Then
             _JS_Log("Debord " & $mClip.const & " : x " & $aBody[0] & ".." & $aBody[2] & ", y " & $aBody[1] & ".." & $aBody[3])
@@ -598,6 +619,7 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
         For $h = 0 To UBound($JS_HAT_KEYS) - 1
             _JS_ExtendBounds($aBounds, _JS_HatBox($mRefCol.hat, $mRefCol.hatLib, $h), $aRefView)
         Next
+        _JS_ExtendBounds($aBounds, _JS_VracBox($mRefCol.vrac, $mRefCol.vracLib), $aRefView)
     Next
     ; Case symetrique autour du centre de l'ancienne case : un miroir de la
     ; nouvelle case reste un miroir de l'ancienne (le jeu retourne James).
@@ -659,13 +681,19 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
     Local $iTalkRows = Ceiling($iTalkSlots / $iMaxCols)
     Local $aCell[7] = [$iCellW, $iCellH, $iPadX, $iPadTop, $iMaxCols, $iRows + $iTalkRows, $iRows]
 
-    ; Feuilles : tete nue, puis une par chapeau. Second argument : dossier ou
-    ; deposer chaque rangee agrandie (controle visuel), un sous-dossier par chapeau.
+    ; Feuilles : tete nue, puis une par chapeau ; chacune en forme puis fatiguee
+    ; (issue #1153). Second argument : dossier ou deposer chaque rangee agrandie
+    ; (controle visuel), un sous-dossier par chapeau, « fatigue » dans chacun.
     Local $sDumpDir = ($CmdLine[0] >= 2) ? $CmdLine[2] : ""
-    _JS_WriteSheet("james.png", -1, $hLegacy, $aCal, $aCell, $sDumpDir)
-    For $h = 0 To UBound($JS_HAT_KEYS) - 1
-        _JS_WriteSheet("james_" & $JS_HAT_KEYS[$h] & ".png", $h, $hLegacy, $aCal, $aCell, _
-                ($sDumpDir = "") ? "" : $sDumpDir & "\" & $JS_HAT_KEYS[$h])
+    For $h = -1 To UBound($JS_HAT_KEYS) - 1
+        Local $sName = "james" & (($h < 0) ? "" : "_" & $JS_HAT_KEYS[$h])
+        Local $sHatDump = $sDumpDir
+        If $sDumpDir <> "" And $h >= 0 Then $sHatDump = $sDumpDir & "\" & $JS_HAT_KEYS[$h]
+        For $iTired = 0 To 1
+            Local $sSheetDump = $sHatDump
+            If $sHatDump <> "" And $iTired = 1 Then $sSheetDump = $sHatDump & "\fatigue"
+            _JS_WriteSheet($sName & (($iTired = 1) ? "_fatigue" : "") & ".png", $h, $iTired = 1, $hLegacy, $aCal, $aCell, $sSheetDump)
+        Next
     Next
 
     ; Retire la virgule de continuation de la derniere ligne de colonnes.
@@ -677,7 +705,8 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
             ";" & @CRLF & _
             "; Une rangee de assets/images/james/james.png par clip ; les colonnes sont les" & @CRLF & _
             "; images distinctes du clip. Lecture : cf. src\JamesClips.au3. Les feuilles" & @CRLF & _
-            "; coiffees (james_<chapeau>.png) ont la meme disposition." & @CRLF & @CRLF & _
+            "; coiffees (james_<chapeau>.png) et fatiguees (james[_<chapeau>]_fatigue.png)" & @CRLF & _
+            "; ont la meme disposition." & @CRLF & @CRLF & _
             "; Case d'une image dans la feuille. Le jeu place James par son cadre logique" & @CRLF & _
             "; de " & $JS_LEGACY_W & "x" & $JS_LEGACY_H & " ($JAMES_FRAME_WIDTH/HEIGHT) : tous ses decalages en pixels de" & @CRLF & _
             "; sprite (tete, veste, pilule...) y sont exprimes. La case deborde ce cadre" & @CRLF & _
@@ -757,6 +786,38 @@ EndFunc
 ; Chapeaux (issue #1099)
 ; ---------------------------------------------------------------------------
 
+; Releve le bitmap des cheveux en bataille (symboles $JS_VRAC_SYMBOLS, une seule
+; image) : sa matrice et sa taille bornent la case des feuilles fatiguees.
+Func _JS_LoadVrac()
+    For $v = 0 To UBound($JS_VRAC_SYMBOLS) - 1
+        Local $mSym = Xfl_GetSymbol($JS_VRAC_SYMBOLS[$v])
+        If @error Then _JS_Fail("Symbole introuvable : " & $JS_VRAC_SYMBOLS[$v])
+        Local $aLayers = $mSym.layers
+        Local $mLayer = $aLayers[0]
+        Local $aFrames = $mLayer.frames
+        Local $mF = $aFrames[0]
+        Local $aEls = $mF.elements
+        If UBound($aEls) < 1 Then _JS_Fail("Symbole vide : " & $JS_VRAC_SYMBOLS[$v])
+        Local $mEl = $aEls[0]
+        If $mEl.kind <> "bitmap" Then _JS_Fail("Bitmap attendu dans " & $JS_VRAC_SYMBOLS[$v])
+        Local $hBmp = Xfl_GetBitmap($mEl.lib)
+        If $hBmp = 0 Then _JS_Fail("Bitmap de cheveux introuvable : " & $mEl.lib)
+        Local $mPart[]
+        $mPart.m = $mEl.m
+        $mPart.w = _GDIPlus_ImageGetWidth($hBmp)
+        $mPart.h = _GDIPlus_ImageGetHeight($hBmp)
+        $g_mJsVracParts[$JS_VRAC_SYMBOLS[$v]] = $mPart
+    Next
+EndFunc
+
+; Boite (pixels du canevas) que couvrent les cheveux en bataille poses a l'ancre
+; $sAnchor (symbole $sLib), ou 0 si la pose n'en a pas.
+Func _JS_VracBox($sAnchor, $sLib)
+    If $sAnchor = "" Then Return 0
+    If Not MapExists($g_mJsVracParts, $sLib) Then _JS_Fail("Cheveux inconnus : " & $sLib)
+    Return _JS_PartBox($sAnchor, $g_mJsVracParts[$sLib])
+EndFunc
+
 ; Releve le bitmap de chaque chapeau dans les symboles « hats » (face) et
 ; « hats back » (dos) : sa matrice et sa taille bornent la case des feuilles.
 Func _JS_LoadHats()
@@ -799,7 +860,12 @@ Func _JS_HatBox($sAnchor, $sLib, $iHat)
     If $sAnchor = "" Then Return 0
     Local $iView = 0
     If $sLib = "hats back" Then $iView = 1
-    Local $mPart = $g_aJsHatParts[$iHat][$iView]
+    Return _JS_PartBox($sAnchor, $g_aJsHatParts[$iHat][$iView])
+EndFunc
+
+; Boite (pixels du canevas) que couvre le bitmap $mPart (Map .m, .w, .h) d'un
+; symbole pose a l'ancre $sAnchor.
+Func _JS_PartBox($sAnchor, $mPart)
     Local $aM = Xfl_MatrixMul(_JS_ParseAnchor($sAnchor), $mPart.m)
     Local $aCorners[4][2] = [[0, 0], [$mPart.w, 0], [$mPart.w, $mPart.h], [0, $mPart.h]]
     Local $fX0 = 1E9, $fY0 = 1E9, $fX1 = -1E9, $fY1 = -1E9
@@ -871,7 +937,8 @@ Func _JS_ExtendBounds(ByRef $aBounds, $aBox, $aView)
 EndFunc
 
 ; Colonne de reference d'une rangee propre au jeu : 1re image de la pose debout
-; de la meme vue (#1141), dont elle emprunte bouche, chapeau et masque.
+; de la meme vue (#1141), dont elle emprunte bouche, chapeau, masque et cheveux
+; en bataille.
 Func _JS_GameRowRef($g)
     Local $iRef = _JS_FindClip(StringUpper($JS_GAME_ROWS[$g][2]) & "_STAND")
     If $iRef < 0 Then _JS_Fail("Pose debout introuvable pour " & $JS_GAME_ROWS[$g][1])
@@ -881,12 +948,13 @@ Func _JS_GameRowRef($g)
 EndFunc
 
 ; Ecrit une feuille complete dans assets/images/james : tete nue ($iHat = -1)
-; ou coiffee du chapeau $iHat. Tete nue, les poses reprennent les colonnes de la
-; passe de base ; coiffees, chaque colonne est recomposee sur sa 1re image. Les
-; cases parlantes sont recomposees dans les deux cas, dans l'ordre ou
+; ou coiffee du chapeau $iHat, James fatigue ($bTired : calque « _vrac » montre,
+; issue #1153) ou non. Tete nue et en forme, les poses reprennent les colonnes de
+; la passe de base ; sinon, chaque colonne est recomposee sur sa 1re image. Les
+; cases parlantes sont recomposees dans tous les cas, dans l'ordre ou
 ; _JS_ColumnRow leur a reserve leur place. $aCell = [largeur, hauteur, debord x,
 ; debord haut, colonnes, rangees, 1re rangee parlante].
-Func _JS_WriteSheet($sFile, $iHat, $hLegacy, $aCal, $aCell, $sDumpDir)
+Func _JS_WriteSheet($sFile, $iHat, $bTired, $hLegacy, $aCal, $aCell, $sDumpDir)
     Local $iCellW = $aCell[0], $iCellH = $aCell[1]
     Local $hSheet = _GDIPlus_BitmapCreateFromScan0($aCell[4] * $iCellW, $aCell[5] * $iCellH)
     Local $hG = _GDIPlus_ImageGetGraphicsContext($hSheet)
@@ -902,6 +970,7 @@ Func _JS_WriteSheet($sFile, $iHat, $hLegacy, $aCal, $aCell, $sDumpDir)
     _GDIPlus_GraphicsSetSmoothingMode($hCG, 0)
 
     If $iHat >= 0 Then _JS_WearHat($iHat)
+    If $bTired Then MapRemove($g_mXflHiddenInstances, "_vrac")
     Local $iOverflow = 0, $iSlot = 0, $iDstX = 0, $iDstY = 0
     For $i = 0 To UBound($g_aJsClips) - 1
         Local $mClip = $g_aJsClips[$i]
@@ -916,7 +985,7 @@ Func _JS_WriteSheet($sFile, $iHat, $hLegacy, $aCal, $aCell, $sDumpDir)
             For $iMouth = 0 To $JS_TALK_MOUTHS
                 If $iMouth > 0 And $mCol.mouth = "" Then ExitLoop
                 Local $bBits
-                If $iHat < 0 And $iMouth = 0 Then
+                If $iHat < 0 And $iMouth = 0 And Not $bTired Then
                     $bBits = $mCol.bits
                 Else
                     $g_mXflRestFrames["james bouche"] = $iMouth
@@ -947,7 +1016,7 @@ Func _JS_WriteSheet($sFile, $iHat, $hLegacy, $aCal, $aCell, $sDumpDir)
             For $iMouth = 0 To $JS_TALK_MOUTHS
                 If $iMouth > 0 And $mRefCol.mouth = "" Then ExitLoop
                 _GDIPlus_GraphicsClear($hCG, 0)
-                _JS_DrawGameRowCell($hCG, $hLegacy, $JS_GAME_ROWS[$g][0], $c, $aRefView, $mRefCol, $iHat, $iMouth)
+                _JS_DrawGameRowCell($hCG, $hLegacy, $JS_GAME_ROWS[$g][0], $c, $aRefView, $mRefCol, $iHat, $bTired, $iMouth)
                 Local $bRowBits = Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS)
                 If _JS_CanvasOverflows($hCG, $hCanvas, $iRx, $iRy, $iCellW, $iCellH) Then
                     $iOverflow += 1
@@ -959,6 +1028,7 @@ Func _JS_WriteSheet($sFile, $iHat, $hLegacy, $aCal, $aCell, $sDumpDir)
         Next
     Next
     If $iHat >= 0 Then _JS_RemoveHat()
+    If $bTired Then $g_mXflHiddenInstances["_vrac"] = 1
 
     _GDIPlus_GraphicsDispose($hCG)
     _GDIPlus_BitmapDispose($hCanvas)
@@ -1014,8 +1084,10 @@ EndFunc
 ; feuille posee la ou la case la reprendra (retournee si la vue est stockee en
 ; miroir). Coiffee ($iHat >= 0), elle est decoupee par le masque de la pose
 ; debout. La bouche parlante $iMouth (1..4) se pose ensuite a l'ancre de bouche
-; de cette pose, puis le chapeau a son ancre de chapeau.
-Func _JS_DrawGameRowCell($hCG, $hLegacy, $iLegRow, $iCol, $aView, $mRefCol, $iHat, $iMouth)
+; de cette pose ; fatigue ($bTired), les cheveux en bataille a leur ancre,
+; decoupes par le meme masque (calque « _vrac », au-dessus de la bouche et sous
+; le masque dans l'original) ; puis le chapeau a son ancre de chapeau.
+Func _JS_DrawGameRowCell($hCG, $hLegacy, $iLegRow, $iCol, $aView, $mRefCol, $iHat, $bTired, $iMouth)
     Local $hCell = _GDIPlus_BitmapCloneArea($hLegacy, $iCol * $JS_LEGACY_W, $iLegRow * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H, $GDIP_PXF32ARGB)
     If $aView[2] Then _GDIPlus_ImageRotateFlip($hCell, 4) ; RotateNoneFlipX
     Local $hRegion = 0
@@ -1026,12 +1098,15 @@ Func _JS_DrawGameRowCell($hCG, $hLegacy, $iLegRow, $iCol, $aView, $mRefCol, $iHa
     _GDIPlus_GraphicsSetCompositingMode($hCG, 1)
     _GDIPlus_GraphicsDrawImageRectRect($hCG, $hCell, 0, 0, $JS_LEGACY_W, $JS_LEGACY_H, $aView[0], $aView[1], $JS_LEGACY_W, $JS_LEGACY_H)
     _GDIPlus_GraphicsSetCompositingMode($hCG, 0)
-    If $hRegion <> 0 Then
-        _GDIPlus_GraphicsResetClip($hCG)
-        _GDIPlus_RegionDispose($hRegion)
-    EndIf
+    If $hRegion <> 0 Then _GDIPlus_GraphicsResetClip($hCG)
     _GDIPlus_BitmapDispose($hCell)
     If $iMouth > 0 And $mRefCol.mouth <> "" Then Xfl_RenderSymbol($hCG, "james bouche", $iMouth, _JS_ParseAnchor($mRefCol.mouth))
+    If $bTired And $mRefCol.vrac <> "" Then
+        If $hRegion <> 0 Then _GDIPlus_GraphicsSetClipRegion($hCG, $hRegion, 0)
+        Xfl_RenderSymbol($hCG, $mRefCol.vracLib, 0, _JS_ParseAnchor($mRefCol.vrac))
+        If $hRegion <> 0 Then _GDIPlus_GraphicsResetClip($hCG)
+    EndIf
+    If $hRegion <> 0 Then _GDIPlus_RegionDispose($hRegion)
     If $iHat >= 0 And $mRefCol.hat <> "" Then Xfl_RenderSymbol($hCG, $mRefCol.hatLib, $iHat, _JS_ParseAnchor($mRefCol.hat))
 EndFunc
 

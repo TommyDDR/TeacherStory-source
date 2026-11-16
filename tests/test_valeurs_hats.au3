@@ -13,16 +13,19 @@
 ; coquille laisse James tete nue sans aucune erreur.
 
 ; Nombre de feuilles de James coiffe manquantes (une par cle non vide, issue
-; #1099 : assets/images/james/james_<cle>.png, cf. Hats_GetBodySheetPath).
-Func _Test_CountMissingHatSheets()
+; #1099 : assets/images/james/james_<cle>.png, cf. Hats_GetBodySheetPath), en
+; forme ($sSuffix = "") ou fatigue ("_fatigue", issue #1153 : la tete nue
+; james_fatigue.png comptee aussi).
+Func _Test_CountMissingHatSheets($sSuffix = "")
     Local $aKeys[0]
     If _Test_ColumnValues("SELECT chapeau FROM valeurs WHERE chapeau <> '' ORDER BY id", $aKeys) < 0 Then
         Return -1
     EndIf
 
     Local $iMissing = 0
+    If $sSuffix <> "" And Not FileExists(_Test_RepoPath("assets/images/james/james" & $sSuffix & ".png")) Then $iMissing += 1
     For $i = 0 To UBound($aKeys) - 1
-        If Not FileExists(_Test_RepoPath("assets/images/james/james_" & $aKeys[$i] & ".png")) Then $iMissing += 1
+        If Not FileExists(_Test_RepoPath("assets/images/james/james_" & $aKeys[$i] & $sSuffix & ".png")) Then $iMissing += 1
     Next
     Return $iMissing
 EndFunc
@@ -42,9 +45,10 @@ Func _Test_PngSize($sPath)
     Return $iW & "x" & $iH
 EndFunc
 
-; Nombre de feuilles coiffees dont la taille differe de james.png : le jeu les
-; substitue a la feuille tete nue, disposition comprise.
-Func _Test_CountMisfitHatSheets()
+; Nombre de feuilles coiffees (et fatiguees si $sSuffix = "_fatigue", tete nue
+; comprise) dont la taille differe de james.png : le jeu les substitue a la
+; feuille tete nue, disposition comprise.
+Func _Test_CountMisfitHatSheets($sSuffix = "")
     Local $aKeys[0]
     If _Test_ColumnValues("SELECT chapeau FROM valeurs WHERE chapeau <> '' ORDER BY id", $aKeys) < 0 Then
         Return -1
@@ -52,8 +56,9 @@ Func _Test_CountMisfitHatSheets()
 
     Local $sBare = _Test_PngSize(_Test_RepoPath("assets/images/james/james.png"))
     Local $iMisfit = 0
+    If $sSuffix <> "" And _Test_PngSize(_Test_RepoPath("assets/images/james/james" & $sSuffix & ".png")) <> $sBare Then $iMisfit += 1
     For $i = 0 To UBound($aKeys) - 1
-        If _Test_PngSize(_Test_RepoPath("assets/images/james/james_" & $aKeys[$i] & ".png")) <> $sBare Then $iMisfit += 1
+        If _Test_PngSize(_Test_RepoPath("assets/images/james/james_" & $aKeys[$i] & $sSuffix & ".png")) <> $sBare Then $iMisfit += 1
     Next
     Return $iMisfit
 EndFunc
@@ -131,4 +136,7 @@ Func Test_ValeursHats()
     _eq(_Test_Scalar("SELECT COUNT(DISTINCT chapeau) FROM valeurs"), 8, "chapeaux : cles uniques")
     _eq(_Test_CountMissingHatSheets(), 0, "chapeaux : feuille de James coiffe presente pour chaque cle")
     _eq(_Test_CountMisfitHatSheets(), 0, "chapeaux : feuilles coiffees a la taille de james.png")
+    ; James fatigue (issue #1153) : une feuille fatiguee tete nue et par chapeau.
+    _eq(_Test_CountMissingHatSheets("_fatigue"), 0, "fatigue : feuille de James fatigue presente tete nue et pour chaque cle")
+    _eq(_Test_CountMisfitHatSheets("_fatigue"), 0, "fatigue : feuilles fatiguees a la taille de james.png")
 EndFunc
