@@ -995,6 +995,8 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
     If TeacherCutscene_IsActive() Then
         $fSpeed *= TeacherCutscene_GetMoveSpeedMult()
     EndIf
+    ; Fatigue, il traine le pas (Teacher.goto de l'original, issue #1153).
+    $fSpeed *= TeacherTired_GetWalkSpeedMult()
     Local $fDeltaX = $iTargetX - $g_tScene[$SCENE_PROF_X]
     Local $fDeltaY = $iTargetY - $g_tScene[$SCENE_PROF_Y]
     Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))

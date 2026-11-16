@@ -468,8 +468,8 @@ Func Render_DrawTeacher()
     ; Pendant l'arrivee en scooter (issue #701), James est "sur le scooter" :
     ; son sprite pieton est masque jusqu'a ce qu'il reapparaisse a la porte.
     If JamesScooter_IsTeacherHidden() Then Return
-    ; Feuille coiffee du chapeau porte (issue #1099) : rechargee seulement quand
-    ; le chapeau change.
+    ; Feuille coiffee du chapeau porte (issue #1099), fatiguee si James l'est
+    ; (issue #1153) : rechargee seulement quand l'un ou l'autre change.
     Hats_SyncBodySheet()
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])

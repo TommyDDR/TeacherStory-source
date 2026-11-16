@@ -62,6 +62,9 @@
 ; Parole de James deformee sous le chapeau templier (#1154). Sans dependance au
 ; jeu (tests/test_teacher_speech.au3), lu par TeacherCutscene.au3.
 #include "TeacherSpeech.au3"
+; Etat fatigue de James (#1153) : seuil, vitesse de marche, feuille. Sans
+; dependance au jeu (tests/test_teacher_tired.au3), lu par TeacherTired.au3.
+#include "TeacherTiredRules.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -2370,6 +2373,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; moteur.
 #include "SceneScore.au3"
 #include "SceneScoreBook.au3"
+; Etat fatigue de James (issue #1153) : cheveux en bataille et marche ralentie.
+#include "TeacherTired.au3"
 ; Visite de l'infirmiere en arret maladie (issue #1151), jouee sur le meme moteur.
 #include "HomeMedic.au3"
 ; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
@@ -2628,6 +2633,9 @@ Func Game_FinalizeLoadedState()
         JamesScooter_Reset()
     EndIf
     Skills_EnsureTeacherState()
+    ; Partie chargee : James fatigue s'il se retrouve a la maison, comme a toute
+    ; arrivee (issue #1153 ; l'etat n'est pas sauvegarde).
+    TeacherTired_OnSceneEnter($g_tScene[$SCENE_ACTIVE_TYPE])
     ; Salle active definitive : l'objet au sol est repositionne dessus, ou
     ; abandonne si sa place n'existe pas dans cette salle.
     ClassroomObject_FinalizeLoadedState()
@@ -3293,8 +3301,9 @@ Func Render_LoadAssets()
         $g_hJamesFlip = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PROF_BODY], $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
     EndIf
     ; Chapeaux debloques par grade (issue #444) : cles lues dans la table valeurs.
-    ; La feuille coiffee du chapeau porte remplace james.png au premier dessin de
-    ; James (Hats_SyncBodySheet, issue #1099).
+    ; La feuille coiffee du chapeau porte (fatiguee si James l'est, issue #1153)
+    ; remplace james.png au premier dessin de James (Hats_SyncBodySheet, issue
+    ; #1099).
     Hats_LoadDefinitions()
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_1] = Render_LoadImage("assets/images/james/super-pij-1.png")
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_2] = Render_LoadImage("assets/images/james/super-pij-2.png")
