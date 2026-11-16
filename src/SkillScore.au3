@@ -340,6 +340,8 @@ Global Const $SKS_WHO_SEAT_B = -6
 ; attaque (« s » de doStudentAction).
 Global Const $SKS_WHO_VICTIM = -7
 Global Const $SKS_WHO_ATTACKER = $SKS_WHO_TARGET
+; L'assistant etranger (issue #1138) : son invocation, ses coups et sa defaite.
+Global Const $SKS_WHO_ASSISTANT = -8
 
 ; Le point d'un personnage que lit un emetteur de l'original : getHead(), le
 ; sprite nu, getBodyCenter(), getFeet().
@@ -1578,8 +1580,10 @@ EndFunc
 Func SkillScore_ResolvePoseClip($iPose, $bBack)
     Local $iClip = $SKS_NO_CLIP
     If $iPose >= 0 And $iPose < $SKS_TA_COUNT Then $iClip = $SKS_TA_CLIPS[$iPose][($bBack ? 0 : 1)]
-    If $iClip = $SKS_NO_CLIP Then $iClip = $bBack ? $JAMES_ANIM_BACK_STAND : $JAMES_ANIM_FRONT_STAND
-    Return $iClip
+    If $iClip <> $SKS_NO_CLIP Then Return $iClip
+    ; James en pyjama chez lui (issue #1138, boisson) : son repos est en pyjama.
+    If $g_bHomePyjama And Scene_IsHome() Then Return $bBack ? $JAMES_ANIM_BACK_STAND_PIJ : $JAMES_ANIM_FRONT_STAND_PIJ
+    Return $bBack ? $JAMES_ANIM_BACK_STAND : $JAMES_ANIM_FRONT_STAND
 EndFunc
 
 ; t.setAnim(TA_*) : le clip repart du debut meme s'il etait deja pose, avec les
@@ -1810,6 +1814,24 @@ Func SkillScore_GetWhoPoint($iWho, $iKind, $iEachStudent, ByRef $iX, ByRef $iY)
             Case Else
                 $iX = $iFeetX
                 $iY = $iFeetY
+        EndSwitch
+        Return True
+    EndIf
+
+    ; L'assistant etranger : sa tete (haut du sprite), ses pieds sur son node.
+    If $iWho = $SKS_WHO_ASSISTANT Then
+        Local $iAssistFeetX = 0, $iAssistFeetY = 0, $iAssistHeight = 0
+        If Not ForeignAssistant_GetDisplayFeet($iAssistFeetX, $iAssistFeetY, $iAssistHeight) Then Return False
+        $iX = $iAssistFeetX
+        Switch $iKind
+            Case $SKS_PT_HEAD
+                $iY = $iAssistFeetY - $iAssistHeight + $SKS_ORIG_STUDENT_HEAD_Y
+            Case $SKS_PT_SPRITE
+                $iY = $iAssistFeetY - $iAssistHeight
+            Case $SKS_PT_BODY
+                $iY = $iAssistFeetY - Int($iAssistHeight / 2)
+            Case Else
+                $iY = $iAssistFeetY
         EndSwitch
         Return True
     EndIf
@@ -2120,6 +2142,13 @@ Func SkillScore_PopText($iWho, $sText, $iRgb, $iHoldMs, $fDx = 0)
         If Not Teacher_GetHeadAnchorScreenPoint($iX, $iY) Then Return 0
         $iX += Render_ScaledOffset(SkillHop_RoundSigned($fDx))
         Teacher_SpawnFloatingTextAt($iX, $iY, $sText, $iText, $iOutline, _
+                $SKS_POP_RISE_PX, $SKS_POP_DASH_MS, $SKS_POP_FADE_MS, $SKS_POP_DRIFT_PX, $iHoldMs, True)
+        Return $SKS_POP_DASH_MS + $iHoldMs
+    EndIf
+    If $iWho = $SKS_WHO_ASSISTANT Then
+        Local $iAssistX = 0, $iAssistY = 0
+        If Not Teacher_GetForeignAssistantAnchorScreenPoint($iAssistX, $iAssistY) Then Return 0
+        Teacher_SpawnFloatingTextAt($iAssistX, $iAssistY, $sText, $iText, $iOutline, _
                 $SKS_POP_RISE_PX, $SKS_POP_DASH_MS, $SKS_POP_FADE_MS, $SKS_POP_DRIFT_PX, $iHoldMs, True)
         Return $SKS_POP_DASH_MS + $iHoldMs
     EndIf

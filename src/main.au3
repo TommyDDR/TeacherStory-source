@@ -434,12 +434,6 @@ Global Const $STUDENT_ATTACK_GLOW_RING_COUNT = 1
 ; effets de particules qui parlent de « tete ».
 Global Const $JAMES_HEAD_ANCHOR_OFFSET_X = 13
 Global Const $JAMES_HEAD_ANCHOR_OFFSET_Y = 12
-; Twinoide (#1141) : la pilule fait partie du clip de l'original (interpolation
-; de mouvement) ; elle quitte la main au debut de cette etape de la sequence.
-Global Const $JAMES_PILL_THROW_STEP = 3
-; Point (px du cadre logique) ou la pilule atteint la bouche : depart de l'eclat.
-Global Const $JAMES_PILL_END_OFFSET_X = 11
-Global Const $JAMES_PILL_END_OFFSET_Y = 18
 Global Const $JAMES_PILL_SHOCKWAVE_DURATION_MS = 520
 Global Const $JAMES_PILL_SHOCKWAVE_MAX_RADIUS = 60
 ; Transition en pyjama a la maison (issue #539) : apres une action, James joue
@@ -464,13 +458,6 @@ Global Const $TEACHER_BASE_CRIT_CHANCE = 5          ; % de chance de coup critiq
 Global Const $TEACHER_BASE_DAMAGE_RESIST_CHANCE = 5 ; % de chance de résister aux dégâts des élèves
 Global Const $JAMES_SPONGE_THROW_FRAME_MS = 50
 Global Const $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS = 2000
-Global Const $JAMES_SPONGE_TO_TARGET_MS = 180
-Global Const $JAMES_SPONGE_RETURN_MS = 420
-Global Const $JAMES_SPONGE_RETURN_ARC_HEIGHT = 20
-Global Const $JAMES_SPONGE_IMPACT_OFFSET_X = -8
-Global Const $JAMES_SPONGE_IMPACT_OFFSET_Y = -6
-Global Const $JAMES_SPONGE_END_OFFSET_X = -20
-Global Const $JAMES_SPONGE_END_OFFSET_Y = 2
 Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
 ; Animation "pop" a l'apparition d'un nouvel element des barres eleve (#648) :
@@ -484,14 +471,6 @@ Global Enum _
         $STUDENT_LOSS_ICON_TYPE_BOREDOM
 Global Const $TEACHER_HP_CHANGE_DASH_MS = 180
 Global Const $TEACHER_HP_CHANGE_FADE_MS = 900
-; Texte flottant "Twinoid" affiche a la fin de l'animation de prise de pilule :
-; part du sommet de la tete de James, monte de 10px en fondu sur 1 seconde.
-Global Const $TWINOID_FLOAT_TEXT = "Twinoïde"
-Global Const $TWINOID_FLOAT_COLOR = 0xF3ED61
-Global Const $TWINOID_FLOAT_OUTLINE = 0x8A7700
-Global Const $TWINOID_FLOAT_RISE_PX = 5
-Global Const $TWINOID_FLOAT_DASH_MS = 500
-Global Const $TWINOID_FLOAT_FADE_MS = 1000
 ; Aura du Twinoide (issue #832) : tant que le buff est actif, une salve de
 ; particules Fx_Buff est emise autour de la tete de James a cette cadence, en
 ; plus du glow permanent.
@@ -817,6 +796,8 @@ Global $g_aHypoGunSkillIds[1] = [53]            ; « Fusil hypodermique »
 Global $g_aSonnerieSkillIds[1] = [56]           ; « Sonnerie »
 Global $g_aExclusionSkillIds[1] = [65]          ; « Exclusion »
 Global $g_aToTheCornerSkillIds[1] = [69]        ; « Au coin ! »
+; L'invocation de l'assistant etranger (issue #1138, Manager.hx l. 7485).
+Global $g_aForeignAssistantSkillIds[1] = [30]   ; « Assistant étranger »
 
 ; Skills que l'original ne met pas en scene, joues par leur propre module
 ; (*Anim.au3, inclus APRES SkillCast.au3, d'ou la declaration ici).
@@ -1851,16 +1832,9 @@ Global $g_aStudentsBeatenLastCourse[0]
 Global $g_aCorrectCopiesGradeQueue[0][2]
 Global Const $FOREIGN_ASSISTANT_MIN_HP = 4
 Global Const $FOREIGN_ASSISTANT_MAX_HP = 8
-Global Const $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR = 0xFFB7FF8E
-Global Const $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR = 0xFFFFA44D
-; Texte flottant "Résiste" affiché quand James évite des dégâts (esquive ou
-; absorption par l'assistant étranger).
+; Texte flottant "Résiste" affiché quand James évite des dégâts (esquive).
 Global Const $TEACHER_RESIST_TEXT_COLOR = 0xFFE9E9E9
 Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
-; Texte flottant "-X" affiché sur l'assistant étranger : HP qu'il a perdus en
-; absorbant des dégâts à la place de James.
-Global Const $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR = 0xFFFDA169
-Global Const $FOREIGN_ASSISTANT_DAMAGE_OUTLINE_COLOR = 0xFF7D3401
 Global $g_aTableWorldX[0]
 Global $g_aTableWorldY[0]
 Global $g_aTableDepthY[0]
@@ -6435,7 +6409,6 @@ Func Render_DrawScene()
         StudentPaperPlane_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
         HeadTraits_Draw()
-        ForeignAssistant_DrawSummonVfx()
         Render_DrawTeacherHpChanges()
         ; Les textes "tap" de la classe sont dessines plus tard, dans
         ; Render_DrawOverlays : ils doivent passer DEVANT la popup d'attaque

@@ -114,6 +114,52 @@ Func SceneScoreRules_DeathLiftMs($fRnd01)
     Return $SCS_DEATH_LIFT_MIN_MS + SceneScoreRules_RandomInt($SCS_DEATH_LIFT_MAX_MS - $SCS_DEATH_LIFT_MIN_MS + 1, $fRnd01)
 EndFunc
 
+;--- Objets (UseObject, l. 7066) --------------------------------------------
+
+Global Const $SCS_SFX_WIND_SHORT = "assets/sounds/sfx/45__SFX_windShort.wav"
+Global Const $SCS_SFX_SPLASH = "assets/sounds/sfx/79__SFX_splash.wav"
+Global Const $SCS_SFX_STUDENT_HIT_02 = "assets/sounds/sfx/53__SFX_studentHit02.wav"
+Global Const $SCS_SFX_BUFF = "assets/sounds/sfx/94__SFX_buff.wav"
+
+; Eponge : SBANK.splash().play(0.3) a l'impact ; projLaunch(t, s, 0xFFD900, 5, 4,
+; 0.2), vitesse 8.5.
+Global Const $SCS_VOL_SPLASH = 0.3
+Global Const $SCS_SPONGE_BOX = "5,4,0.2"
+Global Const $SCS_SPONGE_SPEED = 8.5
+; Twinoide : 650 >> SBANK.windShort().play(0.4) ; le nom de l'objet en jaune.
+Global Const $SCS_VOL_TWINOID_WIND = 0.4
+Global Const $SCS_TWINOID_NAME_RGB = 0xFFFF00
+; Boissons : le geste dure 1700 ms ; en pyjama, James se tourne seulement (300 ms).
+Global Const $SCS_DRINK_MS = 1700
+Global Const $SCS_DRINK_PYJAMA_MS = 300
+
+; Poses de boisson : TA_DrinkHeal1 (verre), 2 (bouteille), 3 (jerrican).
+Global Enum $SCS_DRINK_GLASS = 1, $SCS_DRINK_BOTTLE, $SCS_DRINK_JERRICAN
+
+; La pose de boisson d'un type de boisson du jeu (0 = verre, 1 = bouteille, 2 =
+; jerrican) ; hors bornes, celle du type le plus proche.
+Func SceneScoreRules_DrinkPose($iDrinkType)
+    If $iDrinkType <= 0 Then Return $SCS_DRINK_GLASS
+    If $iDrinkType = 1 Then Return $SCS_DRINK_BOTTLE
+    Return $SCS_DRINK_JERRICAN
+EndFunc
+
+;--- Assistant etranger (l. 7485, l. 5039) ----------------------------------
+
+Global Const $SCS_SFX_POWER_UP_05 = "assets/sounds/sfx/86__SFX_powerUp05.wav"
+Global Const $SCS_SFX_BIG_HIT_01 = "assets/sounds/sfx/107__SFX_bigHit01.wav"
+
+; fx.charge(assistant, 0xA99EDA, 20).
+Global Const $SCS_FOREIGN_CHARGE_COUNT = 20
+; Coup recu : fx.slices(assistant, 3, ATK_TXT_COLOR) ; pop « -n » en ATK_TXT_COLOR.
+Global Const $SCS_FOREIGN_HIT_SLICES = 3
+Global Const $SCS_RGB_ATK_TXT = 0xFF6000
+
+; Le texte du coup recu : « -n ».
+Func SceneScoreRules_ForeignHitText($iDamage)
+    Return "-" & Int($iDamage)
+EndFunc
+
 ;--- Outils -----------------------------------------------------------------
 
 ; Std.random(n) : un entier de [0, n[, tire de $fRnd01 dans [0, 1[.

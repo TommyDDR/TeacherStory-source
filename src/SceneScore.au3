@@ -250,3 +250,100 @@ Func SceneScore_CbDeathLift($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iStudent = -1)
     SkillScore_StartStudentPull(Int($iStudent), 0, SceneScoreRules_DeathLiftDy(Random()), _
             SceneScoreRules_DeathLiftMs(Random()))
 EndFunc
+
+;--- Fin d'une scene courte -------------------------------------------------
+
+; Avant de rendre James : la partition a fini ses retards, plus rien ne saute ni
+; ne clignote (la remise a plat de fin de scene les couperait).
+Func SceneScore_AddSettle(ByRef $aSteps, ByRef $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "SceneScore_IsSettled", $SCS_PART_TIMEOUT_MS)
+EndFunc
+
+Func SceneScore_IsSettled()
+    If Not SkillScore_IsSceneContext() Then Return True
+    Return Not SkillScore_IsActive()
+EndFunc
+
+; Fin d'une scene d'objet : la scene est rangee, James reprend sa pose.
+Func SceneScore_OnItemSceneEnd()
+    SceneScore_End()
+    Teacher_StopSpecialAnimation()
+EndFunc
+
+;--- Objets (UseObject, l. 7066) --------------------------------------------
+
+; Eponge lancee sur un eleve.
+Func SceneScore_StartSponge($iStudent)
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Sponge", 0, 0, $iStudent)
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
+    TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
+EndFunc
+
+; Twinoide : son geste (start), puis le nom de l'objet (fin d'action).
+Func SceneScore_StartTwinoid()
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TwinoidStart")
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TwinoidEnd")
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
+    TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
+EndFunc
+
+; Boisson : le geste (start), le soin (la resolution), puis la fin d'action.
+; $iDrinkAnim : le clip de la boisson du joueur ($JAMES_ANIM_FRONT_HEAL1..3).
+Func SceneScore_StartDrink($iDrinkAnim)
+    Local $iPose = $SKS_TA_DRINK_HEAL1
+    If $iDrinkAnim = $JAMES_ANIM_FRONT_HEAL2 Then $iPose = $SKS_TA_DRINK_HEAL2
+    If $iDrinkAnim = $JAMES_ANIM_FRONT_HEAL3 Then $iPose = $SKS_TA_DRINK_HEAL3
+    Local $iPyjama = ($g_bHomePyjama And Scene_IsHome()) ? 1 : 0
+
+    Local $aSteps[10][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DrinkStart", $iPose, $iPyjama)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDrinkHeal", $iDrinkAnim)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DrinkEnd")
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
+    TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
+EndFunc
+
+; Impact de l'eponge : l'effet de jeu.
+Func SceneScore_CbSpongeHit($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iStudent = $g_iSkillScoreTarget
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    Student_ApplySpongeEffect($iStudent)
+EndFunc
+
+; t.setBuff(true) du Twinoide.
+Func SceneScore_CbTwinoidBuff($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Teacher_ApplyTwinoidBuff()
+EndFunc
+
+; Le soin de la boisson (L_TeacherHeal, joue par les retours de jeu).
+Func SceneScore_CbDrinkHeal($iDrinkAnim = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Scene_AdjustProfHp(Teacher_GetDrinkHealAmount(Int($iDrinkAnim)))
+EndFunc
+
+;--- Assistant etranger (l. 7485, l. 5039) ----------------------------------
+
+; assistant.fl_visible = true.
+Func SceneScore_CbForeignReveal($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ForeignAssistant_Reveal()
+EndFunc
+
+; assistant.jump(n).
+Func SceneScore_CbForeignJump($fPower = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ForeignAssistant_StartJump(Number($fPower))
+EndFunc
+
+; assistant.destroy().
+Func SceneScore_CbForeignDestroy($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ForeignAssistant_EndGhost()
+EndFunc

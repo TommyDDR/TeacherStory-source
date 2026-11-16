@@ -26,10 +26,6 @@
 ; gauche vers le node d'apparition, sans cible eleve). Issue #686.
 Global Const $SKILL_CAST_FOREIGN_ASSISTANT_ID = 30
 
-; Duree d'affichage de la replique lancee pendant la pose d'invocation : couvre
-; toute la sequence traits + fumee.
-Global Const $SKILL_CAST_SAY_MS = 2000
-
 ; Animation jouee par les skills absents de $g_aSkillCastAnims.
 Global Const $SKILL_CAST_DEFAULT_ANIM = $JAMES_ANIM_BACK_TALK
 Global Const $SKILL_CAST_DEFAULT_FRAME_MS = 90
@@ -155,27 +151,6 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
         Return Call($sOwner & "_BuildCutscene", $bFlipX)
     EndIf
 
-    ; Assistant étranger : James lance son incantation (popup asynchrone) une
-    ; fois fige sur la derniere frame de FINGER, le temps de l'invocation.
-    Local $sSayLine = ""
-    If Int($iSkillId) = $SKILL_CAST_FOREIGN_ASSISTANT_ID Then
-        $sSayLine = L10n_Get("T_AssistantInvocation")
-    EndIf
-
-    If $sSayLine <> "" Then
-        Local $aSaySteps[8][$TCS_COLS] = [ _
-                [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0], _
-                [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
-                [$TCS_ANIM_ONCE, $iAnim, 0, $iFrameMs, 0, $bFlipX], _
-                [$TCS_SAY, $sSayLine, $SKILL_CAST_SAY_MS, 1, 0, 0], _
-                [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0], _
-                [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0], _
-                [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
-                [$TCS_END, 0, 0, 0, 0, 0] _
-                ]
-        Return $aSaySteps
-    EndIf
-
     Local $aSteps[7][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
@@ -240,8 +215,8 @@ Func SkillCast_ArePostAnimationsDone()
     ; Les retours de jeu (issue #1137 : coups, defaite, XP...) passent par le
     ; registre ci-dessous (GameFeedback_IsBusy) : James ne repart qu'une fois l'XP
     ; entierement recue.
-    ; Invocation d'assistant etranger : James tient sa pose (derniere frame de
-    ; FINGER) jusqu'a l'apparition de l'assistant derriere les nuages (#686).
+    ; Invocation d'assistant etranger : James attend que l'assistant soit apparu
+    ; (sa partition le revele, issue #1138).
     If ForeignAssistant_IsSummonVfxActive() Then Return False
     ; Deplacement de table (« Déménageur », US #775) : James attend la fin de la
     ; glisse et de la rassise de l'eleve avant de repartir au tableau (le HUD

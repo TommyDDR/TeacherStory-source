@@ -266,3 +266,157 @@ Func SceneScoreBook_LookTowardEach($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Add($aSteps, $SKS_LOOK, $SKS_WHO_EACH, 1, 0)
     Return $aSteps
 EndFunc
+
+;--- Objets (UseObject, l. 7066) --------------------------------------------
+
+; Eponge (TObject.Sponge) :
+;
+;     t.setDir(0) > 200;
+;     t.setAnim(TA_Point);
+;     SBANK.windShort().play();
+;     launch();            // projLaunch(t, s, 0xFFD900, 5,4, 0.2), vitesse 8.5, projHit
+;     end("projEnd");
+;     SBANK.splash().play(0.3);
+;     fx.dotsExplosion(s, 0x53A6AC);
+;     s.setAnim(SA_Surprise);
+;     300>>SBANK.studentHit02().play();
+;     t.setAnim();
+;     s.jump(2);
+;     fx.hit(s.getHead().x, s.getHead().y);
+;     fx.surprise(s);
+;
+; L'effet de jeu (malus dissipes, ennui) tombe a l'impact.
+Func SceneScoreBook_Sponge($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT)
+    SceneScoreBook_Add($aSteps, $SKS_PROJ, $FX_COL_ORIG_GOLD, $SCS_SPONGE_BOX, $SCS_SPONGE_SPEED, 0, 0, 1)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_SPLASH, $SCS_VOL_SPLASH)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_DOTS_EXPLOSION, $SKS_WHO_TARGET, "", $FX_COL_ORIG_SPONGE_WATER)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_TARGET, $SKS_SA_SURPRISE)
+    SceneScoreBook_After($aSteps, 300)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_STUDENT_HIT_02)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Add($aSteps, $SKS_JUMP, $SKS_WHO_TARGET, 2)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_HIT, $SKS_WHO_TARGET, "", $FX_COL_HIT)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SURPRISE, $SKS_WHO_TARGET, "", $PAL_SOURCE)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSpongeHit")
+    Return $aSteps
+EndFunc
+
+; Twinoide (TObject.SuperAttack_0/1), au lancer :
+;
+;     t.setDir(1);
+;     t.setAnim(TA_Twinoid);
+;     650>>SBANK.windShort().play(0.4);
+;     1800;
+;     t.setBuff(true);
+;     SBANK.explosion03().play();
+;     fx.nova(t.getFeet(), 0xFFD900, 1.5, BlendMode.ADD);
+;     fx.flashBang(0.5, 1000);
+;     shake(0.5, 1000);
+;     600;
+Func SceneScoreBook_TwinoidStart($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_TWINOID)
+    SceneScoreBook_After($aSteps, 650)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_TWINOID_WIND)
+    SceneScoreBook_Wait($aSteps, 1800)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbTwinoidBuff")
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_03)
+    SceneScoreBook_Add($aSteps, $SKS_FX_XY, $TCS_GFX_NOVA, $SKS_WHO_TEACHER, "0,0," & $SKS_PT_FEET, $FX_COL_ORIG_GOLD, "1.5")
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.5, 1000)
+    SceneScoreBook_Add($aSteps, $SKS_SHAKE, 0.5, 1000)
+    SceneScoreBook_Wait($aSteps, 600)
+    Return $aSteps
+EndFunc
+
+; Twinoide, a la fin de l'action :
+;
+;     SBANK.buff().play();
+;     pop(t, odata.name, 0xFFFF00, false);
+;     t.setAnim();
+;     200;
+Func SceneScoreBook_TwinoidEnd($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_BUFF)
+    SceneScoreBook_Add($aSteps, $SKS_POP_TEXT, $SKS_WHO_TEACHER, SceneScoreBook_TwinoidName(), $SCS_TWINOID_NAME_RGB, 0, 0)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Wait($aSteps, 200)
+    Return $aSteps
+EndFunc
+
+; odata.name : le nom de l'objet, tel que le HUD le montre.
+Func SceneScoreBook_TwinoidName()
+    Local $sName = Items_GetPopupNameByHudIndex(2)
+    If $sName = "" Then $sName = "Twinoïde"
+    Return $sName
+EndFunc
+
+; Boissons (TObject.Heal_0/1/2), au lancer :
+;
+;     if( t.hasPyjama() ) { t.setDir(3); 300; }
+;     else { t.setDir(1); t.setAnim(TA_DrinkHeal1 | 2 | 3); 1700; }
+;
+; L'original ne regarde le pyjama que pour le verre ; chez nous aucune boisson n'a
+; de clip en pyjama, la regle vaut pour les trois.
+Func SceneScoreBook_DrinkStart($iPose, $iPyjama = 0)
+    Local $aSteps[0][$SAT_COLS]
+    If Int($iPyjama) <> 0 Then
+        SceneScoreBook_Add($aSteps, $SKS_FACE, 3)
+        SceneScoreBook_Wait($aSteps, $SCS_DRINK_PYJAMA_MS)
+        Return $aSteps
+    EndIf
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, Int($iPose))
+    SceneScoreBook_Wait($aSteps, $SCS_DRINK_MS)
+    Return $aSteps
+EndFunc
+
+; Boissons, a la fin de l'action : t.setAnim(); 200;
+Func SceneScoreBook_DrinkEnd($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Wait($aSteps, 200)
+    Return $aSteps
+EndFunc
+
+;--- Assistant etranger (l. 5039) -------------------------------------------
+
+; L_TriggerObject(LangageAid, v, kill) : l'assistant encaisse un coup a la place
+; de James. Retour de jeu, joue par la file de GameFeedback.au3.
+;
+;     fx.slices(assistant, 3, Const.ATK_TXT_COLOR);
+;     100;
+;     pop(assistant, "-"+v, Const.ATK_TXT_COLOR);
+;     SBANK.bigHit01().play();
+;     assistant.jump(2);
+;     500;
+;     if( kill ) {
+;         fx.smokeBomb(assistant, 0x0, 8);
+;         100>>fx.smokeBomb(assistant, 0x0, 0);
+;         100>>fx.dotsExplosion(assistant, 0xFF0000, 1);
+;         SBANK.explosion02().play();
+;         assistant.destroy();
+;     }
+Func SceneScoreBook_ForeignAssistantHit($iDamage, $iKill)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SLICES, $SKS_WHO_ASSISTANT, String($SCS_FOREIGN_HIT_SLICES), $FX_COL_ORIG_ATK_TXT)
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_POP_TEXT, $SKS_WHO_ASSISTANT, SceneScoreRules_ForeignHitText($iDamage), $SCS_RGB_ATK_TXT, 0, 0)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_BIG_HIT_01)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbForeignJump", 2)
+    SceneScoreBook_Wait($aSteps, 500)
+    If Int($iKill) = 0 Then Return $aSteps
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SMOKE_BOMB, $SKS_WHO_ASSISTANT, "8", $FX_COL_ATTACK_BLACK)
+    SceneScoreBook_After($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SMOKE_BOMB, $SKS_WHO_ASSISTANT, "0", $FX_COL_ATTACK_BLACK)
+    SceneScoreBook_After($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_DOTS_EXPLOSION, $SKS_WHO_ASSISTANT, "1", $FX_COL_ORIG_PURE_RED)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_02)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbForeignDestroy")
+    Return $aSteps
+EndFunc

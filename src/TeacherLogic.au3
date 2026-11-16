@@ -24,30 +24,6 @@ Func Teacher_ShowFloatingText($sText, $iRgb, $iOutlineRgb = -1)
     Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb)
 EndFunc
 
-; Texte flottant "Twinoid" affiche a la fin de l'animation de prise de pilule :
-; sommet de la tete, montee de 10px en fondu sur 1 seconde (constantes dediees).
-Func Teacher_ShowTwinoidFloatingText()
-    Local $iStartX = 0
-    Local $iStartY = 0
-    If Not Teacher_GetHeadAnchorScreenPoint($iStartX, $iStartY) Then
-        Return
-    EndIf
-    $iStartY -= 30
-    Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $TWINOID_FLOAT_TEXT, $TWINOID_FLOAT_COLOR, _
-            $TWINOID_FLOAT_OUTLINE, $TWINOID_FLOAT_RISE_PX, $TWINOID_FLOAT_DASH_MS, $TWINOID_FLOAT_FADE_MS, 0)
-EndFunc
-
-; Variante ancree sur l'assistant etranger (et non sur la tete de James), pour
-; afficher les HP qu'il perd en absorbant des degats.
-Func Teacher_ShowForeignAssistantFloatingText($sText, $iRgb, $iOutlineRgb = -1)
-    Local $iStartX = 0
-    Local $iStartY = 0
-    If Not Teacher_GetForeignAssistantAnchorScreenPoint($iStartX, $iStartY) Then
-        Return
-    EndIf
-    Teacher_SpawnFloatingTextAt($iStartX, $iStartY, $sText, $iRgb, $iOutlineRgb)
-EndFunc
-
 ; $iRisePx / $iDashMs / $iFadeMs : montee verticale et duree de la courbe de
 ; fondu propres a CET item (defauts = comportement historique des pertes/gains HP),
 ; lus par item dans Render_DrawTeacherHpChanges (indices 11/12).
@@ -718,17 +694,17 @@ Func Teacher_StartPillAnimation()
     EndIf
     $g_aProfItemUsedThisTurn[2] = 1
     Hud_ClearSelection()
-    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_PILL
-    $g_hTeacherSpecialAnimTimer = TimerInit()
-    $g_bTeacherSpecialImpactTriggered = False
-    $g_bTeacherSpecialThrowSoundTriggered = False
-    $g_tScene[$SCENE_PROF_FACING_BACK] = False
-    $g_tScene[$SCENE_PROF_FLIP_X] = False
-    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_TWINOIDE
-    $g_tScene[$SCENE_PROF_FRAME] = 0
-    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Twinoid*.
+    SceneScore_StartTwinoid()
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
     Return True
+EndFunc
+
+; Effet du Twinoide, pose par la partition au t.setBuff(true) de l'original :
+; l'aura de James s'allume (ou s'eteint, comme avant) et le bonus repart a zero.
+Func Teacher_ApplyTwinoidBuff()
+    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
+    $g_iTeacherTwinoidUsedActions = 0
 EndFunc
 
 Func Teacher_StartDrinkAnimation()
@@ -745,15 +721,9 @@ Func Teacher_StartDrinkAnimation()
     EndIf
     $g_aProfItemUsedThisTurn[0] = 1
     Hud_ClearSelection()
-    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_DRINK
-    $g_hTeacherSpecialAnimTimer = TimerInit()
-    $g_bTeacherSpecialImpactTriggered = False
-    $g_bTeacherSpecialThrowSoundTriggered = False
-    $g_tScene[$SCENE_PROF_FACING_BACK] = False
-    $g_tScene[$SCENE_PROF_FLIP_X] = False
-    $g_tScene[$SCENE_PROF_ANIM] = Teacher_GetDrinkAnimation()
-    $g_tScene[$SCENE_PROF_FRAME] = 0
-    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Drink*. Le
+    ; soin tombe a la fin du geste (la resolution de l'original).
+    SceneScore_StartDrink(Teacher_GetDrinkAnimation())
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
     Return True
 EndFunc
@@ -972,16 +942,9 @@ Func Teacher_StartSpongeAnimation($iStudent)
     EndIf
     $g_aProfItemUsedThisTurn[1] = 1
     Hud_ClearSelection()
-    $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SPONGE
-    $g_iTeacherSpecialTargetStudent = $iStudent
-    $g_hTeacherSpecialAnimTimer = TimerInit()
-    $g_bTeacherSpecialImpactTriggered = False
-    $g_bTeacherSpecialThrowSoundTriggered = False
-    $g_tScene[$SCENE_PROF_FACING_BACK] = False
-    $g_tScene[$SCENE_PROF_FLIP_X] = ($g_aStudents[$iStudent][$STUDENT_WORLD_X] < $g_tScene[$SCENE_PROF_X])
-    $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_LANCE
-    $g_tScene[$SCENE_PROF_FRAME] = 0
-    $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Sponge. L'effet
+    ; tombe a l'impact (Student_ApplySpongeEffect).
+    SceneScore_StartSponge($iStudent)
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
     Return True
 EndFunc
@@ -1102,101 +1065,9 @@ Func Teacher_UpdateSpecialAnimation()
         Return False
     EndIf
 
-    Switch $g_iTeacherSpecialAnim
-        Case $TEACHER_SPECIAL_ANIM_DRINK
-            Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
-            Local $iDrinkAnim = Teacher_GetDrinkAnimation()
-            ; Le flux de soin part quand James porte la boisson a sa bouche = l'etape
-            ; de "gorgee" de la sequence de l'original (la plus longue).
-            Local $iParticlesStartMs = Teacher_GetDrinkStreamStartMs($iDrinkAnim)
-
-            $g_tScene[$SCENE_PROF_ANIM] = $iDrinkAnim
-            $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetColumnAtMs($iDrinkAnim, $iElapsedMs)
-
-            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iParticlesStartMs Then
-                ; Regain d'un objet de boisson : un soin comme les autres
-                ; (L_TeacherHeal, issue #1137 : heal01 puis heal02).
-                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim))
-                $g_bTeacherSpecialImpactTriggered = True
-            EndIf
-
-            If $iElapsedMs >= Teacher_GetDrinkAnimationTotalDurationMs($iDrinkAnim) Then
-                Teacher_StopSpecialAnimation()
-            EndIf
-            Return True
-
-        Case $TEACHER_SPECIAL_ANIM_PILL
-            Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
-            ; Clip de l'original (twinoide, #1141) : James sort la pilule, la lance,
-            ; elle tourne en l'air (interpolation de mouvement) et il l'avale. Le
-            ; whoosh part avec le lancer, l'impact quand la pilule atteint la bouche.
-            Local $iPillAnim = $JAMES_ANIM_FRONT_TWINOIDE
-            Local $iThrowMs = 0, $iImpactMs = 0
-            Teacher_GetPillTimings($iThrowMs, $iImpactMs)
-
-            $g_tScene[$SCENE_PROF_ANIM] = $iPillAnim
-            $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetColumnAtMs($iPillAnim, $iElapsedMs)
-
-            ; Jet de la pilule en l'air (depart du projectile) : whoosh court.
-            If Not $g_bTeacherSpecialThrowSoundTriggered And $iElapsedMs >= $iThrowMs Then
-                Sound_PlaySfx("assets/sounds/sfx/45__SFX_windShort.wav")
-                $g_bTeacherSpecialThrowSoundTriggered = True
-            EndIf
-
-            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iImpactMs Then
-                Local $iBurstX = 0
-                Local $iBurstY = 0
-                If Teacher_GetPillBurstScreenPoint($iBurstX, $iBurstY) Then
-                    Particles_SpawnBurst($iBurstX, $iBurstY, $JAMES_GLOW_COLOR_RGB)
-                EndIf
-                Shockwaves_SpawnPillGroundWave($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
-                Sound_PlaySfx("assets/sounds/sfx/103__SFX_explosion03.wav")
-                $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
-                $g_iTeacherTwinoidUsedActions = 0
-                Teacher_ShowTwinoidFloatingText()
-                $g_bTeacherSpecialImpactTriggered = True
-            EndIf
-
-            If $iElapsedMs >= JamesClip_GetDurationMs($iPillAnim) Then
-                Teacher_StopSpecialAnimation()
-            EndIf
-            Return True
-
-        Case $TEACHER_SPECIAL_ANIM_SPONGE
-            Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
-            ; Lancer de l'original (TA_Throw, #1141) : ses 3 images, puis le bras tendu
-            ; (derniere) tenu pendant le vol de l'eponge.
-            Local $iFrame = Int($iElapsedMs / $JAMES_SPONGE_THROW_FRAME_MS)
-            If $iFrame > 2 Then
-                $iFrame = 2
-            EndIf
-
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_LANCE
-            $g_tScene[$SCENE_PROF_FRAME] = $iFrame
-
-            ; Jet de l'eponge (depart du projectile, fin des frames de lancer) : whoosh long.
-            If Not $g_bTeacherSpecialThrowSoundTriggered And $iElapsedMs >= (3 * $JAMES_SPONGE_THROW_FRAME_MS) Then
-                Sound_PlaySfx("assets/sounds/sfx/93__SFX_windLong.wav")
-                $g_bTeacherSpecialThrowSoundTriggered = True
-            EndIf
-
-            If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS) Then
-                Local $iImpactX = 0
-                Local $iImpactY = 0
-                If Student_GetHeadScreenPoint($g_iTeacherSpecialTargetStudent, $iImpactX, $iImpactY) Then
-                    Particles_SpawnBurst($iImpactX, $iImpactY)
-                EndIf
-                Student_ApplySpongeEffect($g_iTeacherSpecialTargetStudent)
-                $g_bTeacherSpecialImpactTriggered = True
-            EndIf
-
-            If $iElapsedMs >= ((3 * $JAMES_SPONGE_THROW_FRAME_MS) + $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS) Then
-                Teacher_StopSpecialAnimation()
-            EndIf
-            Return True
-
-    EndSwitch
-
+    ; Les objets (eponge, twinoide, boissons) sont des scenes de l'original
+    ; depuis l'issue #1138 (SceneScore.au3) : plus aucune animation speciale
+    ; ne tourne hors cinematique.
     Return False
 EndFunc
 
@@ -1209,55 +1080,6 @@ Func Teacher_GetDrinkHealAmount($iAnim)
         Case Else
             Return Items_GetDrinkHealAmountByDrinkType($PROF_DRINK_TYPE_GLASS)
     EndSwitch
-EndFunc
-
-; Les boissons de soin jouent les clips de l'original (heal1/2/3 : verre,
-; bouteille, jerrican), avec leur sequence et leurs durees (#1141). Une ETAPE de
-; la sequence est une image tenue un temps donne ; plusieurs etapes peuvent
-; montrer la meme colonne.
-Func Teacher_GetDrinkFrameDurationMs($iAnim, $iStep)
-    Return JamesClip_GetStepMs($iAnim, $iStep)
-EndFunc
-
-Func Teacher_GetDrinkAnimationTotalDurationMs($iAnim)
-    Return JamesClip_GetDurationMs($iAnim)
-EndFunc
-
-; Delai (ms) avant le debut du flux de soin : debut de l'etape de "gorgee", la
-; plus longue de la sequence (le verre reste a la bouche). Issue #593.
-Func Teacher_GetDrinkStreamStartMs($iAnim)
-    Local $iSteps = JamesClip_GetStepCount($iAnim)
-    Local $iDrinkStep = 0
-    Local $iMaxMs = -1
-    For $i = 0 To $iSteps - 1
-        Local $iMs = JamesClip_GetStepMs($iAnim, $i)
-        If $iMs > $iMaxMs Then
-            $iMaxMs = $iMs
-            $iDrinkStep = $i
-        EndIf
-    Next
-
-    Local $iStartMs = 0
-    For $i = 0 To $iDrinkStep - 1
-        $iStartMs += JamesClip_GetStepMs($iAnim, $i)
-    Next
-    Return $iStartMs
-EndFunc
-
-; Instants (ms depuis le debut du clip twinoide) du lancer de la pilule et de
-; son arrivee a la bouche : debut de l'etape $JAMES_PILL_THROW_STEP, et debut de
-; l'avant-derniere etape (fin de l'interpolation de mouvement de la pilule).
-Func Teacher_GetPillTimings(ByRef $iThrowMs, ByRef $iImpactMs)
-    Local $iAnim = $JAMES_ANIM_FRONT_TWINOIDE
-    Local $iSteps = JamesClip_GetStepCount($iAnim)
-    $iThrowMs = 0
-    $iImpactMs = 0
-    Local $iAcc = 0
-    For $i = 0 To $iSteps - 1
-        If $i = $JAMES_PILL_THROW_STEP Then $iThrowMs = $iAcc
-        If $i = $iSteps - 2 Then $iImpactMs = $iAcc
-        $iAcc += JamesClip_GetStepMs($iAnim, $i)
-    Next
 EndFunc
 
 ; Clip vu au dernier tick : une animation posee directement dans
@@ -1355,18 +1177,4 @@ EndFunc
 ; Nombre d'images distinctes (colonnes) d'un clip de James.
 Func Teacher_GetAnimationFrameCount($iAnim)
     Return JamesClip_GetColumnCount($iAnim)
-EndFunc
-
-Func Teacher_GetSpongeAnimationProgress()
-    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_SPONGE Then
-        Return -1
-    EndIf
-
-    Local $iStartMs = 3 * $JAMES_SPONGE_THROW_FRAME_MS
-    Local $iElapsedMs = Int(TimerDiff($g_hTeacherSpecialAnimTimer))
-    If $iElapsedMs < $iStartMs Then
-        Return -1
-    EndIf
-
-    Return ($iElapsedMs - $iStartMs)
 EndFunc

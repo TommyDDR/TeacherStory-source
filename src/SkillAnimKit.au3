@@ -377,6 +377,8 @@ Func SkillAnim_RegisterAll()
     SkillAnim_RegisterScore($g_aExtensiveTeachSkillIds, "SkillScore_BuildExtensiveTeach")    ; Manager.hx:7306
     SkillAnim_RegisterScore($g_aToTheCornerSkillIds, "SkillScore_BuildToTheCorner")          ; Manager.hx:7257
     SkillAnim_RegisterScore($g_aCounterAttackSkillIds, "SkillScore_BuildSmite")              ; Manager.hx:6850
+    ; Issue #1138 : l'invocation de l'assistant etranger.
+    SkillAnim_RegisterScore($g_aForeignAssistantSkillIds, "SkillScore_BuildForeignAssistant") ; Manager.hx:7485
 
     ; Retours de jeu fideles a l'original (GameFeedback.au3, issue #1137) : coups,
     ; soins, defaite, XP, etats. Mis a jour dans TOUTES les scenes (l'XP s'affiche

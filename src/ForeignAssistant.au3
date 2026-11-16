@@ -7,14 +7,12 @@
 ;
 ; Cycle d'idle : toutes les 15 a 25 s, la tete tourne pendant 1 s puis revient.
 ;
-; Invocation (skill « Assistant étranger », mis en scene par SkillCast) :
-;   1. 20 traits blancs apparaissent en cercle a 40 px du centre du node, leur
-;      apparition etalee sur 1000 ms, avec le SFX powerUp ;
-;   2. chaque trait converge vers le centre puis disparait ;
-;   3. a l'arrivee du dernier : 15 nuages de fumee repartis dans une ellipse de
-;      10 px de large / 20 px de haut, SFX explosion, et l'assistant apparait
-;      instantanement derriere les nuages (les particules sont dessinees apres
-;      le monde, donc devant lui).
+; Invocation, coups recus et defaite : mis en scene comme dans l'original
+; (Manager.hx l. 7485 et l. 5039, issue #1138) par des partitions
+; (SceneScoreBook_ForeignAssistant*). Ce module ne garde que l'acteur : son
+; apparition, que la partition d'invocation declenche (ForeignAssistant_Reveal),
+; son saut (assistant.jump), et sa silhouette maintenue apres le KO jusqu'a ce
+; que la partition de defaite la fasse disparaitre (assistant.destroy).
 ;
 ; Le variant tire au sort est persiste (colonnes foreign_assistant_* de la table
 ; teacher) pour etre restaure au rechargement de la partie.
@@ -30,34 +28,9 @@ Global Const $FOREIGN_ASSISTANT_HEAD_TURN_MIN_MS = 15000
 Global Const $FOREIGN_ASSISTANT_HEAD_TURN_MAX_MS = 25000
 Global Const $FOREIGN_ASSISTANT_HEAD_TURN_HOLD_MS = 1000
 
-; Traits d'invocation (memes proportions que les traits de gain d'XP).
-Global Const $FOREIGN_ASSISTANT_TRAIT_COUNT = 20
-Global Const $FOREIGN_ASSISTANT_TRAIT_SPAWN_RADIUS = 40   ; px monde
-Global Const $FOREIGN_ASSISTANT_TRAIT_SPAWN_SPREAD_MS = 1000
-Global Const $FOREIGN_ASSISTANT_TRAIT_TRAVEL_MS = 700
-Global Const $FOREIGN_ASSISTANT_TRAIT_LEN_MIN = 1         ; px monde
-Global Const $FOREIGN_ASSISTANT_TRAIT_LEN_MAX = 7         ; px monde
-Global Const $FOREIGN_ASSISTANT_TRAIT_WIDTH = 1           ; px monde
-Global Const $FOREIGN_ASSISTANT_TRAIT_GLOW = 1            ; px monde, halo de part et d'autre
-Global Const $FOREIGN_ASSISTANT_TRAIT_GLOW_ALPHA = 0.3    ; halo semi-transparent
-Global Const $FOREIGN_ASSISTANT_TRAIT_FADE_IN_RATIO = 0.2 ; apparition en fondu sur le debut du vol
-Global Const $FOREIGN_ASSISTANT_TRAIT_RGB = 0xFFFFFF
-
-; Nuages de fumee de l'apparition : repartis dans une ellipse centree sur le
-; buste de l'assistant.
-Global Const $FOREIGN_ASSISTANT_SMOKE_COUNT = 15
-Global Const $FOREIGN_ASSISTANT_SMOKE_ELLIPSE_WIDTH = 10  ; px monde
-Global Const $FOREIGN_ASSISTANT_SMOKE_ELLIPSE_HEIGHT = 20 ; px monde
-
-Global Const $FOREIGN_ASSISTANT_TRAIT_SFX = "assets/sounds/sfx/86__SFX_powerUp05.wav"
-Global Const $FOREIGN_ASSISTANT_SMOKE_SFX = "assets/sounds/sfx/24__SFX_explosion01.wav"
-
-; Defaite : au KO, la fumee (identique a l'apparition) masque la disparition de
-; l'assistant, puis des etincelles rouges surgissent aussitot a l'emplacement de
-; sa tete, avec la trajectoire des etincelles bleues d'un jet d'eponge
-; (Particles_SpawnBurst).
-Global Const $FOREIGN_ASSISTANT_DEFEAT_SPARK_DELAY_MS = 0
-Global Const $FOREIGN_ASSISTANT_DEFEAT_SPARK_COLOR = 0xA0FF5050
+; Filet de l'invocation : l'assistant apparait de lui-meme si la partition qui
+; devait le reveler n'a pas joue (cinematique soldee a la fermeture du jeu).
+Global Const $FOREIGN_ASSISTANT_REVEAL_TIMEOUT_MS = 4000
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -68,22 +41,22 @@ Global $g_fForeignAssistantNextTurnMs = 0
 ; Temps restant de maintien de la tete tournee (ms). 0 = idle.
 Global $g_fForeignAssistantTurnHoldMs = 0
 
-; Invocation en cours : ms ecoulees depuis le depart des traits (-1 = inactive).
+; Invocation en attente de sa revelation : ms ecoulees (-1 = aucune), et
+; l'assistant a reveler.
 Global $g_fForeignAssistantSummonMs = -1
-; Duree totale de la sequence = apparition du dernier trait + son temps de vol.
-Global $g_fForeignAssistantSummonTotalMs = 0
-; Assistant a reveler a la fin de la sequence.
 Global $g_iForeignAssistantPendingVariant = -1
 Global $g_iForeignAssistantPendingHp = 0
-Global $g_bForeignAssistantPendingReplacing = False
-; Traits en vol : [angle, delai d'apparition (ms), longueur (px monde)].
-Global $g_aForeignAssistantTraits[0][3]
 
-; Defaite en cours : ms ecoulees depuis le KO (-1 = inactive), + position monde
-; de la tete capturee au moment du KO (le variant est efface juste apres).
-Global $g_fForeignAssistantDefeatSparkMs = -1
-Global $g_fForeignAssistantDefeatHeadWorldX = 0
-Global $g_fForeignAssistantDefeatHeadWorldY = 0
+; Silhouette d'un assistant vaincu, tenue jusqu'a sa disparition dans la partition
+; de defaite (-1 = aucune).
+Global $g_iForeignAssistantGhostVariant = -1
+; Dernier assistant vaincu : sa place sert encore aux effets de sa disparition.
+Global $g_iForeignAssistantLastVariant = -1
+
+; Saut (assistant.jump) : horloge, duree et hauteur.
+Global $g_fForeignAssistantHopMs = 0
+Global $g_iForeignAssistantHopDur = 0
+Global $g_fForeignAssistantHopPeak = 0
 
 ;--- Assets -----------------------------------------------------------------
 
@@ -95,9 +68,16 @@ Func ForeignAssistant_GetAssetByVariant($iVariant)
     Return $aAssets[$iVariant]
 EndFunc
 
-; Asset courant de l'assistant present en classe (-1 si aucun / asset absent).
+; Variant montre : l'assistant present, ou la silhouette d'un assistant vaincu
+; dont la partition de defaite n'a pas encore joue la disparition.
+Func ForeignAssistant_GetDisplayVariant()
+    If Scene_HasForeignAssistant() Then Return Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT])
+    Return $g_iForeignAssistantGhostVariant
+EndFunc
+
+; Asset courant de l'assistant montre en classe (-1 si aucun / asset absent).
 Func ForeignAssistant_GetCurrentAsset()
-    Local $iAsset = ForeignAssistant_GetAssetByVariant(Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT]))
+    Local $iAsset = ForeignAssistant_GetAssetByVariant(ForeignAssistant_GetDisplayVariant())
     If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Then
         Return -1
     EndIf
@@ -142,7 +122,34 @@ Func ForeignAssistant_GetDepthY()
     Return ForeignAssistant_GetWorldY() + 4
 EndFunc
 
-; Origine ecran du sprite : centre horizontalement sur le node, pieds sur le node.
+; Hauteur du saut en cours, en unites monde (negative : vers le haut).
+Func ForeignAssistant_GetHopOffsetY()
+    If $g_iForeignAssistantHopDur <= 0 Or $g_fForeignAssistantHopMs >= $g_iForeignAssistantHopDur Then Return 0
+    Return SkillHop_OffsetY($g_fForeignAssistantHopMs / $g_iForeignAssistantHopDur, $g_fForeignAssistantHopPeak, 1)
+EndFunc
+
+; Pieds montres de l'assistant (en l'air pendant un saut) et hauteur de son
+; sprite, en coordonnees monde : le point d'ou partent ses effets (issue #1138).
+; Un assistant invoque mais pas encore revele a deja sa place : la charge de son
+; invocation converge sur lui.
+Func ForeignAssistant_GetDisplayFeet(ByRef $iX, ByRef $iY, ByRef $iHeight)
+    ; Un assistant qui vient de disparaitre aussi : les effets que sa defaite
+    ; pose apres son assistant.destroy() partent encore de sa place.
+    Local $iAsset = ForeignAssistant_GetCurrentAsset()
+    If $iAsset < 0 And ForeignAssistant_IsSummonVfxActive() Then
+        $iAsset = ForeignAssistant_GetAssetByVariant($g_iForeignAssistantPendingVariant)
+    EndIf
+    If $iAsset < 0 Then $iAsset = ForeignAssistant_GetAssetByVariant($g_iForeignAssistantLastVariant)
+    Local $iFrameWidth = 0, $iFrameHeight = 0
+    If Not ForeignAssistant_GetFrameSize($iAsset, $iFrameWidth, $iFrameHeight) Then Return False
+    $iX = ForeignAssistant_GetWorldX()
+    $iY = ForeignAssistant_GetWorldY() + ForeignAssistant_GetHopOffsetY()
+    $iHeight = $iFrameHeight
+    Return True
+EndFunc
+
+; Origine ecran du sprite : centre horizontalement sur le node, pieds sur le node
+; (souleves pendant un saut).
 Func ForeignAssistant_ComputeSpriteOrigin($iAsset, ByRef $iDstX, ByRef $iDstY, ByRef $iDstWidth, ByRef $iDstHeight)
     $iDstX = 0
     $iDstY = 0
@@ -157,14 +164,12 @@ Func ForeignAssistant_ComputeSpriteOrigin($iAsset, ByRef $iDstX, ByRef $iDstY, B
     $iDstWidth = Render_ScaledSize($iFrameWidth)
     $iDstHeight = Render_ScaledSize($iFrameHeight)
     $iDstX = Render_WorldToScreenX(ForeignAssistant_GetWorldX()) - Int($iDstWidth / 2)
-    $iDstY = Render_WorldToScreenY(ForeignAssistant_GetWorldY()) - $iDstHeight
+    $iDstY = Render_WorldToScreenY(ForeignAssistant_GetWorldY() + ForeignAssistant_GetHopOffsetY()) - $iDstHeight
     Return True
 EndFunc
 
 ; Point d'ancrage ecran (haut-centre) : origine des textes flottants « -X »
-; semes quand l'assistant absorbe des degats. Garde uniquement sur la validite
-; de l'asset (et non ForeignAssistant_IsVisible) afin qu'un coup fatal, qui
-; amene les HP a 0 avant le reset, puisse encore semer son texte.
+; semes quand l'assistant absorbe des degats.
 Func Teacher_GetForeignAssistantAnchorScreenPoint(ByRef $iX, ByRef $iY)
     Local $iAsset = ForeignAssistant_GetCurrentAsset()
     Local $iDstX = 0, $iDstY = 0, $iDstWidth = 0, $iDstHeight = 0
@@ -180,7 +185,7 @@ EndFunc
 ;--- Cycle d'idle -----------------------------------------------------------
 
 Func ForeignAssistant_IsVisible()
-    Return (Scene_IsSchool() And Scene_HasForeignAssistant() And ForeignAssistant_GetCurrentAsset() >= 0)
+    Return (Scene_IsSchool() And ForeignAssistant_GetCurrentAsset() >= 0)
 EndFunc
 
 ; Remet l'assistant en idle : appele par Scene_ResetForeignAssistant (KO, sortie
@@ -198,7 +203,9 @@ Func ForeignAssistant_Update()
     EndIf
 
     ForeignAssistant_UpdateSummon($fDeltaMs)
-    ForeignAssistant_UpdateDefeat($fDeltaMs)
+    If $g_fForeignAssistantHopMs < $g_iForeignAssistantHopDur Then $g_fForeignAssistantHopMs += $fDeltaMs
+    ; Silhouette d'un vaincu : elle ne survit pas a la classe.
+    If $g_iForeignAssistantGhostVariant >= 0 And Not Scene_IsSchool() Then ForeignAssistant_EndGhost()
 
     If Not ForeignAssistant_IsVisible() Then
         Return
@@ -230,46 +237,24 @@ EndFunc
 
 ;--- Invocation -------------------------------------------------------------
 
+; Vrai tant que l'assistant invoque attend sa revelation.
 Func ForeignAssistant_IsSummonVfxActive()
     Return ($g_fForeignAssistantSummonMs >= 0)
 EndFunc
 
-; Arme la sequence d'invocation : les traits partent immediatement, l'assistant
-; ($iVariant / $iHpMax) n'apparait qu'a l'arrivee du dernier trait.
-Func ForeignAssistant_StartSummon($iVariant, $iHpMax, $bReplacing)
+; Arme l'invocation : l'assistant ($iVariant / $iHpMax) reste invisible jusqu'a
+; ce que la partition le revele, apres sa charge lavande. Un assistant deja
+; present reste en place jusque-la, puis est remplace.
+Func ForeignAssistant_StartSummon($iVariant, $iHpMax)
     $g_iForeignAssistantPendingVariant = Int($iVariant)
     $g_iForeignAssistantPendingHp = Int($iHpMax)
-    $g_bForeignAssistantPendingReplacing = $bReplacing
     $g_fForeignAssistantSummonMs = 0
-
-    Local $iCount = $FOREIGN_ASSISTANT_TRAIT_COUNT
-    ReDim $g_aForeignAssistantTraits[$iCount][3]
-    Local $fLastSpawnMs = 0
-    For $i = 0 To $iCount - 1
-        ; Position ET instant d'apparition tires au hasard : les traits surgissent
-        ; en desordre sur le cercle, sans cadence reguliere.
-        $g_aForeignAssistantTraits[$i][0] = Random(0, 6.28318530718)
-        Local $fSpawnMs = Random(0, $FOREIGN_ASSISTANT_TRAIT_SPAWN_SPREAD_MS)
-        If $fSpawnMs > $fLastSpawnMs Then
-            $fLastSpawnMs = $fSpawnMs
-        EndIf
-        $g_aForeignAssistantTraits[$i][1] = $fSpawnMs
-        $g_aForeignAssistantTraits[$i][2] = Random($FOREIGN_ASSISTANT_TRAIT_LEN_MIN, $FOREIGN_ASSISTANT_TRAIT_LEN_MAX)
-    Next
-    ; L'assistant apparait a l'arrivee au centre du DERNIER trait parti.
-    $g_fForeignAssistantSummonTotalMs = $fLastSpawnMs + $FOREIGN_ASSISTANT_TRAIT_TRAVEL_MS
-
-    Sound_PlaySfx($FOREIGN_ASSISTANT_TRAIT_SFX)
 EndFunc
 
 Func ForeignAssistant_CancelSummon()
     $g_fForeignAssistantSummonMs = -1
-    $g_fForeignAssistantSummonTotalMs = 0
     $g_iForeignAssistantPendingVariant = -1
     $g_iForeignAssistantPendingHp = 0
-    $g_bForeignAssistantPendingReplacing = False
-    Local $aEmpty[0][3]
-    $g_aForeignAssistantTraits = $aEmpty
 EndFunc
 
 Func ForeignAssistant_UpdateSummon($fDeltaMs)
@@ -284,130 +269,55 @@ Func ForeignAssistant_UpdateSummon($fDeltaMs)
     EndIf
 
     $g_fForeignAssistantSummonMs += $fDeltaMs
-    If $g_fForeignAssistantSummonMs < $g_fForeignAssistantSummonTotalMs Then
+    If $g_fForeignAssistantSummonMs < $FOREIGN_ASSISTANT_REVEAL_TIMEOUT_MS Then
         Return
     EndIf
 
     ForeignAssistant_Reveal()
 EndFunc
 
-; Arrivee du dernier trait : fumee + apparition instantanee de l'assistant.
+; assistant.fl_visible = true : l'assistant invoque apparait (dans la fumee
+; lavande de la partition).
 Func ForeignAssistant_Reveal()
     Local $iVariant = Int($g_iForeignAssistantPendingVariant)
     Local $iHpMax = Int($g_iForeignAssistantPendingHp)
-    Local $bReplacing = $g_bForeignAssistantPendingReplacing
     ForeignAssistant_CancelSummon()
 
     If $iVariant < 0 Or $iHpMax <= 0 Then
         Return
     EndIf
 
+    ForeignAssistant_EndGhost()
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT] = $iVariant
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX] = $iHpMax
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] = $iHpMax
     ForeignAssistant_ResetIdle()
-    ForeignAssistant_SpawnSmoke()
-
-    If $bReplacing Then
-        Teacher_ShowFloatingText("RELEVE", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
-    Else
-        Teacher_ShowFloatingText("ASSISTANT", $FOREIGN_ASSISTANT_SUMMON_TEXT_COLOR)
-    EndIf
 EndFunc
 
-; Nuages de fumee de l'apparition : meme systeme que la fumee du passage en
-; pyjama ($PARTICLE_TYPE_SMOKE + textures pre-cuites), mais repartis dans une
-; ellipse couvrant le buste de l'assistant et avec le SFX d'explosion.
-Func ForeignAssistant_SpawnSmoke()
-    Local $iCount = $FOREIGN_ASSISTANT_SMOKE_COUNT
-    If $iCount < 1 Then Return
+;--- Saut et defaite --------------------------------------------------------
 
-    Local $iAsset = ForeignAssistant_GetCurrentAsset()
-    Local $iDstX = 0, $iDstY = 0, $iDstWidth = 0, $iDstHeight = 0
-    If Not ForeignAssistant_ComputeSpriteOrigin($iAsset, $iDstX, $iDstY, $iDstWidth, $iDstHeight) Then
-        Return
-    EndIf
-    Local $iCenterX = $iDstX + Int($iDstWidth / 2)
-    Local $iCenterY = $iDstY + Int($iDstHeight / 2)
-
-    Sound_PlaySfx($FOREIGN_ASSISTANT_SMOKE_SFX)
-    Smoke_EnsurePuffBitmaps()
-
-    Local $iBase = UBound($g_aParticles)
-    ReDim $g_aParticles[$iBase + $iCount][13]
-
-    Local $fLifeMinS = $JAMES_PYJAMA_SMOKE_LIFE_MIN_MS / 1000
-    Local $fLifeRangeS = ($JAMES_PYJAMA_SMOKE_LIFE_MAX_MS - $JAMES_PYJAMA_SMOKE_LIFE_MIN_MS) / 1000
-    Local $iSpeedMin = Render_ScaledOffset($JAMES_PYJAMA_SMOKE_SPEED_MIN)
-    Local $iSpeedRange = Render_ScaledOffset($JAMES_PYJAMA_SMOKE_SPEED_MAX - $JAMES_PYJAMA_SMOKE_SPEED_MIN)
-    Local $iBaseSize = Render_ScaledOffset($JAMES_PYJAMA_SMOKE_SIZE)
-    If $iBaseSize < 2 Then $iBaseSize = 2
-    Local $fRadiusX = Render_ScaledOffset($FOREIGN_ASSISTANT_SMOKE_ELLIPSE_WIDTH) / 2
-    Local $fRadiusY = Render_ScaledOffset($FOREIGN_ASSISTANT_SMOKE_ELLIPSE_HEIGHT) / 2
-
-    For $i = 0 To $iCount - 1
-        ; Point uniforme dans l'ellipse (racine sur le rayon = pas d'entassement
-        ; au centre), direction d'ecartement = celle du point tire.
-        Local $fAngle = Random(0, 6.28318530718)
-        Local $fUnit = Sqrt(Random(0, 1))
-        Local $fDirX = Cos($fAngle)
-        Local $fDirY = Sin($fAngle)
-        Local $fSpeed = $iSpeedMin + Random(0, $iSpeedRange)
-        Local $fLife = $fLifeMinS + Random(0, $fLifeRangeS)
-
-        $g_aParticles[$iBase + $i][0] = $iCenterX + ($fDirX * $fUnit * $fRadiusX)
-        $g_aParticles[$iBase + $i][1] = $iCenterY + ($fDirY * $fUnit * $fRadiusY)
-        $g_aParticles[$iBase + $i][2] = $fDirX * $fSpeed
-        $g_aParticles[$iBase + $i][3] = $fDirY * $fSpeed
-        $g_aParticles[$iBase + $i][4] = $fLife
-        $g_aParticles[$iBase + $i][5] = $fLife
-        $g_aParticles[$iBase + $i][6] = $iBaseSize + Render_ScaledOffset(Random(-1, 2, 1))
-        $g_aParticles[$iBase + $i][7] = Particles_VarySmokeTint($COLOR_SMOKE_TINT_RGB, $JAMES_PYJAMA_SMOKE_COLOR_VARIATION)
-        $g_aParticles[$iBase + $i][8] = Random(0, 6.28318530718)
-        $g_aParticles[$iBase + $i][9] = $PARTICLE_TYPE_SMOKE
-        $g_aParticles[$iBase + $i][10] = 0
-        $g_aParticles[$iBase + $i][11] = 0
-        $g_aParticles[$iBase + $i][12] = 0
-    Next
+; assistant.jump(n) : la courbe du saut des eleves. Deja en l'air, il ne repart
+; pas.
+Func ForeignAssistant_StartJump($fPower)
+    If $g_fForeignAssistantHopMs < $g_iForeignAssistantHopDur Then Return
+    $g_iForeignAssistantHopDur = SkillScoreUnits_JumpMs($fPower)
+    $g_fForeignAssistantHopPeak = SkillScoreUnits_JumpPeak($fPower)
+    $g_fForeignAssistantHopMs = 0
 EndFunc
 
-;--- Defaite ----------------------------------------------------------------
-
-; KO de l'assistant : nuages de fumee identiques a l'apparition (l'assistant est
-; masque juste apres, par Scene_ResetForeignAssistant) puis, une fois la fumee
-; dissipee, etincelles rouges a la tete. A appeler AVANT le reset (SpawnSmoke lit
-; le variant courant, et on capture ici la position tete pour l'apres-reset).
-Func ForeignAssistant_PlayDefeat()
-    Local $iAsset = ForeignAssistant_GetCurrentAsset()
-    Local $iFrameWidth = 0, $iFrameHeight = 0
-    If ForeignAssistant_GetFrameSize($iAsset, $iFrameWidth, $iFrameHeight) Then
-        ; Tete = haut du sprite (pieds sur le node, sprite haut de $iFrameHeight).
-        $g_fForeignAssistantDefeatHeadWorldX = ForeignAssistant_GetWorldX()
-        $g_fForeignAssistantDefeatHeadWorldY = ForeignAssistant_GetWorldY() - $iFrameHeight
-        $g_fForeignAssistantDefeatSparkMs = 0
-    EndIf
-    ForeignAssistant_SpawnSmoke()
+; KO : l'assistant n'absorbe plus rien, mais reste montre jusqu'a ce que la
+; partition de defaite le fasse disparaitre. A appeler AVANT le reset de la scene
+; (qui efface le variant).
+Func ForeignAssistant_BeginGhost()
+    $g_iForeignAssistantGhostVariant = Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT])
+    $g_iForeignAssistantLastVariant = $g_iForeignAssistantGhostVariant
 EndFunc
 
-Func ForeignAssistant_UpdateDefeat($fDeltaMs)
-    If $g_fForeignAssistantDefeatSparkMs < 0 Then
-        Return
-    EndIf
-    ; Changement de scene avant l'echeance : on abandonne les etincelles.
-    If Not Scene_IsSchool() Then
-        $g_fForeignAssistantDefeatSparkMs = -1
-        Return
-    EndIf
-
-    $g_fForeignAssistantDefeatSparkMs += $fDeltaMs
-    If $g_fForeignAssistantDefeatSparkMs < $FOREIGN_ASSISTANT_DEFEAT_SPARK_DELAY_MS Then
-        Return
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($g_fForeignAssistantDefeatHeadWorldX)
-    Local $iScreenY = Render_WorldToScreenY($g_fForeignAssistantDefeatHeadWorldY)
-    Particles_SpawnBurst($iScreenX, $iScreenY, $FOREIGN_ASSISTANT_DEFEAT_SPARK_COLOR)
-    $g_fForeignAssistantDefeatSparkMs = -1
+; assistant.destroy().
+Func ForeignAssistant_EndGhost()
+    $g_iForeignAssistantGhostVariant = -1
+    $g_fForeignAssistantHopMs = 0
+    $g_iForeignAssistantHopDur = 0
 EndFunc
 
 ;--- Rendu ------------------------------------------------------------------
@@ -446,65 +356,4 @@ Func ForeignAssistant_Draw()
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], _
             $iFrame * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, _
             $iDstX, $iDstY, $iDstWidth, $iDstHeight)
-EndFunc
-
-; Traits d'invocation : dessines apres le monde (comme les traits de gain d'XP),
-; coeur opaque + halo semi-transparent.
-Func ForeignAssistant_DrawSummonVfx()
-    If Not ForeignAssistant_IsSummonVfxActive() Then
-        Return
-    EndIf
-    Local $iCount = UBound($g_aForeignAssistantTraits)
-    If $iCount = 0 Then
-        Return
-    EndIf
-
-    Local $iCenterX = Render_WorldToScreenX(ForeignAssistant_GetWorldX())
-    Local $iCenterY = Render_WorldToScreenY(ForeignAssistant_GetWorldY())
-    ; Traits centres sur le buste de l'assistant a venir, pas sur ses pieds.
-    Local $iAsset = ForeignAssistant_GetAssetByVariant(Int($g_iForeignAssistantPendingVariant))
-    Local $iFrameWidth = 0, $iFrameHeight = 0
-    If ForeignAssistant_GetFrameSize($iAsset, $iFrameWidth, $iFrameHeight) Then
-        $iCenterY -= Int(Render_ScaledSize($iFrameHeight) / 2)
-    EndIf
-
-    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
-    Local $iRgb = $FOREIGN_ASSISTANT_TRAIT_RGB
-    Local $iGlowWidth = Render_ScaledSize($FOREIGN_ASSISTANT_TRAIT_WIDTH + ($FOREIGN_ASSISTANT_TRAIT_GLOW * 2))
-    Local $iCoreWidth = Render_ScaledSize($FOREIGN_ASSISTANT_TRAIT_WIDTH)
-
-    For $i = 0 To $iCount - 1
-        Local $fElapsed = $g_fForeignAssistantSummonMs - $g_aForeignAssistantTraits[$i][1]
-        If $fElapsed < 0 Or $fElapsed >= $FOREIGN_ASSISTANT_TRAIT_TRAVEL_MS Then
-            ContinueLoop
-        EndIf
-
-        Local $fRatio = $fElapsed / $FOREIGN_ASSISTANT_TRAIT_TRAVEL_MS
-        Local $fEased = 1 - ((1 - $fRatio) * (1 - $fRatio))   ; ease-out quadratique
-        Local $fRadiusWorld = $FOREIGN_ASSISTANT_TRAIT_SPAWN_RADIUS * (1 - $fEased)
-        Local $fAlpha = 1
-        If $fRatio < $FOREIGN_ASSISTANT_TRAIT_FADE_IN_RATIO Then
-            $fAlpha = $fRatio / $FOREIGN_ASSISTANT_TRAIT_FADE_IN_RATIO
-        EndIf
-
-        Local $fAngle = $g_aForeignAssistantTraits[$i][0]
-        Local $fDirX = Cos($fAngle)
-        Local $fDirY = Sin($fAngle)
-        Local $fRadiusScreen = $fRadiusWorld * $WORLD_RENDER_SCALE
-        Local $fPosX = $iCenterX + ($fDirX * $fRadiusScreen)
-        Local $fPosY = $iCenterY + ($fDirY * $fRadiusScreen)
-        Local $fHalfLen = ($g_aForeignAssistantTraits[$i][2] * $WORLD_RENDER_SCALE) / 2
-        Local $iX1 = Int($fPosX - ($fDirX * $fHalfLen))
-        Local $iY1 = Int($fPosY - ($fDirY * $fHalfLen))
-        Local $iX2 = Int($fPosX + ($fDirX * $fHalfLen))
-        Local $iY2 = Int($fPosY + ($fDirY * $fHalfLen))
-
-        Local $hGlowPen = _GDIPlus_PenCreate(BitOR(BitShift(Int(255 * $fAlpha * $FOREIGN_ASSISTANT_TRAIT_GLOW_ALPHA), -24), $iRgb), $iGlowWidth)
-        _GDIPlus_GraphicsDrawLine($hGfx, $iX1, $iY1, $iX2, $iY2, $hGlowPen)
-        _GDIPlus_PenDispose($hGlowPen)
-
-        Local $hCorePen = _GDIPlus_PenCreate(BitOR(BitShift(Int(255 * $fAlpha), -24), $iRgb), $iCoreWidth)
-        _GDIPlus_GraphicsDrawLine($hGfx, $iX1, $iY1, $iX2, $iY2, $hCorePen)
-        _GDIPlus_PenDispose($hCorePen)
-    Next
 EndFunc

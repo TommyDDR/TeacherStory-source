@@ -76,7 +76,38 @@ Func Test_SceneScore()
     _eq(SceneScoreRules_RandomInt(5, 1), 4, "Std.random(n) ne rend jamais n")
     _eq(SceneScoreRules_RandomInt(0, 0.5), 0, "Std.random(0) rend 0")
 
-    ; --- 3. Le cablage ---------------------------------------------------------
+    ; --- 3. Objets et assistant etranger ---------------------------------------
+    _eq(SceneScoreRules_DrinkPose(0), $SCS_DRINK_GLASS, "le verre boit en TA_DrinkHeal1")
+    _eq(SceneScoreRules_DrinkPose(1), $SCS_DRINK_BOTTLE, "la bouteille boit en TA_DrinkHeal2")
+    _eq(SceneScoreRules_DrinkPose(2), $SCS_DRINK_JERRICAN, "le jerrican boit en TA_DrinkHeal3")
+    _eq(SceneScoreRules_DrinkPose(7), $SCS_DRINK_JERRICAN, "au-dela du jerrican, le jerrican")
+    _eq($SCS_DRINK_MS, 1700, "le geste de boisson dure 1700 ms")
+    _eq($SCS_SPONGE_SPEED, 8.5, "l'eponge vole a la vitesse 8.5")
+    _eq($SCS_SPONGE_BOX, "5,4,0.2", "l'eponge est une boite 5 x 4, courbe 0.2")
+    _eq($SCS_VOL_SPLASH, 0.3, "splash a 0.3")
+    _eq(SceneScoreRules_ForeignHitText(3), "-3", "l'assistant encaisse « -3 »")
+
+    Local $sTeacher = _Test_ScsReadSrc("TeacherLogic.au3")
+    _ok(StringInStr(_Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StartSpongeAnimation"), "SceneScore_StartSponge(") > 0, _
+            "l'eponge joue sa scene")
+    _ok(StringInStr(_Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StartPillAnimation"), "SceneScore_StartTwinoid(") > 0, _
+            "le twinoide joue sa scene")
+    _ok(StringInStr(_Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StartDrinkAnimation"), "SceneScore_StartDrink(") > 0, _
+            "la boisson joue sa scene")
+    _ok(StringInStr($sTeacher, "$TEACHER_SPECIAL_ANIM_SPONGE") = 0 And StringInStr($sTeacher, "$TEACHER_SPECIAL_ANIM_PILL") = 0, _
+            "l'eponge et le twinoide n'ont plus d'animation speciale maison")
+    _ok(StringInStr(_Test_ScsReadSrc("RenderTeacher.au3"), "ASSET_ANIM_SPONGE") = 0, "l'eponge avec retour n'est plus dessinee")
+    Local $sAbsorb = _Test_ScsFuncBody("Scene.au3", "Scene_AbsorbDamageWithForeignAssistant")
+    _ok(StringInStr($sAbsorb, "SceneScoreBook_ForeignAssistantHit(") > 0, "le coup sur l'assistant joue sa partition")
+    _ok(StringInStr($sAbsorb, '"Resist"') = 0 And StringInStr($sAbsorb, "ASSIST KO") = 0, _
+            "l'assistant n'affiche plus « Resiste » ni « ASSIST KO »")
+    Local $sForeign = _Test_ScsReadSrc("ForeignAssistant.au3")
+    _ok(StringInStr($sForeign, "Particles_") = 0 And StringInStr($sForeign, "TRAIT") = 0, _
+            "l'invocation n'a plus ses traits ni ses nuages (#686)")
+    _ok(StringInStr(_Test_ScsReadSrc("SkillAnimKit.au3"), '$g_aForeignAssistantSkillIds, "SkillScore_BuildForeignAssistant"') > 0, _
+            "l'invocation de l'assistant etranger est une partition")
+
+    ; --- 4. Le cablage ---------------------------------------------------------
     Local $sAll = _Test_ScsAllSrc()
     _ok(StringLen($sAll) > 0, "les sources src\*.au3 sont lisibles")
     ; Toute fonction nommee par chaine dans les scenes (morceaux, CALL, EACH)
@@ -110,7 +141,7 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsFuncBody("SkillAnimKit.au3", "SkillAnim_RegisterAll"), '"SceneScore_UpdateAway"') > 0, _
             "le module des scenes est enregistre (mise a jour hors classe)")
 
-    ; --- 4. Les couleurs dans la palette ---------------------------------------
+    ; --- 5. Les couleurs dans la palette ---------------------------------------
     Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")
     Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
     _ok(IsArray($aBases), "le nombre de couleurs de base de la palette est lisible")

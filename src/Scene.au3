@@ -250,8 +250,9 @@ Func Scene_ResetForeignAssistant()
     ForeignAssistant_ResetIdle()
 EndFunc
 
-; Arme la mise en scene d'invocation (issue #686) : l'assistant tire au sort
-; n'apparait qu'a la fin de la sequence traits + fumee (ForeignAssistant_Reveal).
+; Invocation (issue #686, mise en scene de l'original depuis l'issue #1138) :
+; l'assistant tire au sort reste invisible jusqu'a ce que la partition
+; d'invocation le revele dans sa fumee lavande (SceneScore_CbForeignReveal).
 Func Scene_SummonForeignAssistant()
     If Not Scene_IsSchool() Then
         Return False
@@ -267,10 +268,15 @@ Func Scene_SummonForeignAssistant()
         $iHpMax = $FOREIGN_ASSISTANT_MIN_HP
     EndIf
 
-    ForeignAssistant_StartSummon($iVariant, $iHpMax, Scene_HasForeignAssistant())
+    ForeignAssistant_StartSummon($iVariant, $iHpMax)
     Return True
 EndFunc
 
+; L'assistant absorbe des degats a la place de James. Le coup (et, au KO, sa
+; defaite) est un retour de jeu de l'original (L_TriggerObject LangageAid,
+; Manager.hx l. 5039) : sa partition passe par la file des retours. Au KO,
+; l'assistant n'absorbe plus rien mais reste montre jusqu'a sa disparition dans
+; la partition.
 Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
     $iDamage = Int($iDamage)
     If $iDamage <= 0 Or Not Scene_HasForeignAssistant() Then
@@ -286,18 +292,12 @@ Func Scene_AbsorbDamageWithForeignAssistant($iDamage)
     EndIf
 
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_HP] -= $iAbsorbed
-    Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
-    ; HP retires a l'assistant, ancres sur lui (avant un eventuel reset, qui
-    ; effacerait l'asset necessaire au calcul de la position).
-    Teacher_ShowForeignAssistantFloatingText("-" & $iAbsorbed, $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR, $FOREIGN_ASSISTANT_DAMAGE_OUTLINE_COLOR)
-
-    If Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) <= 0 Then
-        ; Defaite (issue #686) : fumee + disparition immediate, puis etincelles
-        ; rouges a la tete. Joue AVANT le reset, qui efface le variant.
-        ForeignAssistant_PlayDefeat()
+    Local $bKilled = (Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) <= 0)
+    If $bKilled Then
+        ForeignAssistant_BeginGhost()
         Scene_ResetForeignAssistant()
-        Teacher_ShowFloatingText("ASSIST KO", $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR)
     EndIf
+    GameFeedback_Enqueue(SceneScoreBook_ForeignAssistantHit($iAbsorbed, $bKilled ? 1 : 0))
 
     Return $iAbsorbed
 EndFunc
