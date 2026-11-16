@@ -107,7 +107,32 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsReadSrc("SkillAnimKit.au3"), '$g_aForeignAssistantSkillIds, "SkillScore_BuildForeignAssistant"') > 0, _
             "l'invocation de l'assistant etranger est une partition")
 
-    ; --- 4. Le cablage ---------------------------------------------------------
+    ; --- 4. Assistants de cours -------------------------------------------------
+    _eq(SceneScoreRules_PhoneBipDelayMs(0, 0.7), 0, "le premier bip part tout de suite")
+    _eq(SceneScoreRules_PhoneBipDelayMs(5, 0), 400, "sixieme bip : 5 x 80 ms au plus tot")
+    _eq(SceneScoreRules_PhoneBipDelayMs(5, 1), 500, "sixieme bip : 5 x 100 ms au plus tard")
+    _eq(Round(SceneScoreRules_PhoneBipVolume(0), 3), 0.05, "bip le plus doux : 0.05")
+    _eq(Round(SceneScoreRules_PhoneBipVolume(1), 3), 0.12, "bip le plus fort : 0.12")
+    Local $aCall = SceneScoreRules_SplitCall("Peggy ? | Je vais avoir besoin de vous.")
+    _eq(UBound($aCall), 2, "un appel en deux repliques")
+    _eq($aCall[0], "Peggy ?", "premiere replique sans blanc")
+    _eq($aCall[1], "Je vais avoir besoin de vous.", "seconde replique sans blanc")
+    _eq(SceneScoreRules_PlusText(3), "+3", "Tizoc rend « +3 »")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "AssistantInvocation_StartPhoneCall"), _
+            "SceneScore_StartHelperCall(") > 0, "l'appel d'un assistant joue sa scene")
+    Local $sCourse = _Test_ScsReadSrc("CourseAssistant.au3")
+    _ok(StringInStr($sCourse, "SceneScoreBook_PeggyTriggered(") > 0, "Peggy joue son declenchement")
+    _ok(StringInStr($sCourse, "SceneScoreBook_DirectorTriggered(") > 0, "Mme Muzot joue celui du directeur")
+    _ok(StringInStr($sCourse, "SceneScoreBook_DukeTriggered(") > 0, "Nuke joue celui de Duke")
+    _ok(StringInStr($sCourse, '"MUZOT"') = 0 And StringInStr($sCourse, '"NUKE"') = 0, _
+            "plus de textes flottants MUZOT / NUKE")
+    Local $sAdjust = _Test_ScsFuncBody("Scene.au3", "Scene_AdjustProfHp")
+    _ok(StringInStr($sAdjust, "SceneScoreBook_EddyTriggered(") > 0, "Eddy joue son declenchement")
+    _ok(StringInStr($sAdjust, "SceneScoreBook_TizocTriggered(") > 0, "Tizoc joue son sauvetage")
+    _ok(StringInStr($sAdjust, '"TIZOC"') = 0 And StringInStr($sAdjust, '"Resist"') = 0, _
+            "plus de texte TIZOC ni de « Resiste » d'Eddy")
+
+    ; --- 5. Le cablage ---------------------------------------------------------
     Local $sAll = _Test_ScsAllSrc()
     _ok(StringLen($sAll) > 0, "les sources src\*.au3 sont lisibles")
     ; Toute fonction nommee par chaine dans les scenes (morceaux, CALL, EACH)
@@ -141,7 +166,7 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsFuncBody("SkillAnimKit.au3", "SkillAnim_RegisterAll"), '"SceneScore_UpdateAway"') > 0, _
             "le module des scenes est enregistre (mise a jour hors classe)")
 
-    ; --- 5. Les couleurs dans la palette ---------------------------------------
+    ; --- 6. Les couleurs dans la palette ---------------------------------------
     Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")
     Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
     _ok(IsArray($aBases), "le nombre de couleurs de base de la palette est lisible")

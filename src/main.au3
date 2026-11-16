@@ -2087,6 +2087,10 @@ Global $g_bCourseAssistantTurnSettling = False
 ; meme tour, jouee apres l'accalmie des animations (perte de vie, XP).
 Global $g_bCourseAssistantPeggyPending = False
 Global $g_iCourseAssistantPeggyDefeats = 0
+; Eleves battus du tour, dans l'ordre : la pluie de points jaunes du bonus de
+; Peggy tombe sur eux (L_TriggerHelper de l'original, issue #1138).
+Global $g_aCourseAssistantTurnDefeated[0]
+Global $g_aCourseAssistantPeggyDefeated[0]
 Global $g_bCourseAssistantNukeBonusPending = False
 ; Table surveillee par Dwayne : siege ancre stocke en [rang, colonne] (reutilise
 ; la colonne de save course_assistant_watched_students, issue #615).

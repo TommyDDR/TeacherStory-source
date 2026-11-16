@@ -1082,37 +1082,15 @@ Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
-; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
-; James joue le clip tel de l'original : compose (colonnes 0..7), fait sonner en bouclant la
-; plage 8-9 six fois (un "Bip" a la tete a chaque entree dans la colonne 8), puis
-; se fige sur la colonne 10 ou il prononce sa replique HelperCall_* (decoupee sur
-; "|" : plusieurs dialogues enchaines, duree = nb_mots/3 s, min 1 s), avant de
-; raccrocher (clip tel2) et de revenir debout. Le composit et le texte
-; "Invocation : [nom] !" restent joues en parallele. Ignoree si une cutscene
-; tourne deja ou hors salle des profs / home.
-Global Const $ASSIST_PHONE_FRAME_MS = 130
-; Colonnes du clip « tel » de l'original ($JAMES_ANIM_FRONT_TEL, #1141) : 0..7 James
-; sort le telephone de sa poche et compose, 8-9 la sonnerie (defilement x2 plus
-; rapide que le reste de l'anim), 10 il parle.
-Global Const $ASSIST_PHONE_DIAL_FRAME_MS = 60
-Global Const $ASSIST_PHONE_DIAL_START = 8
-Global Const $ASSIST_PHONE_DIAL_END = 9
-Global Const $ASSIST_PHONE_DIAL_LOOPS = 6
-Global Const $ASSIST_PHONE_TALK_FRAME = 10
-Global Const $ASSIST_PHONE_BIP_SFX = "assets/sounds/sfx/95__SFX_bip02.wav"
+; Appel telephonique a l'invocation d'un assistant (issue #547) : la mise en
+; scene de l'original (L_ChooseHelper, Manager.hx l. 5146, issue #1138), jouee
+; par SceneScoreBook_HelperCall : James sort son telephone, compose (windShort,
+; rafale de « Bip »), dit ses repliques HelperCall_* (decoupees sur « | »), un
+; flash, le vent, la carte de l'assistant qui entre avec son explosion et son
+; tremblement, le texte « Invocation : [nom] ! », puis il raccroche. Ignoree si
+; une cutscene tourne deja ou hors salle des profs / home.
 
-; Mise en scene de l'invocation, jouee APRES les dialogues (issue #705) : une
-; fois les repliques finies, la carte (composit) glisse depuis la gauche, on
-; joue un vent long a son arrivee, l'ecran tremble verticalement 4 fois (avec un
-; SFX d'explosion), puis le texte « Invocation : [nom] ! » apparait (SFX main,
-; tire parmi les mains levees de SfxVariants).
-Global Const $ASSIST_SUMMON_WIND_SFX = "assets/sounds/sfx/93__SFX_windLong.wav"
-Global Const $ASSIST_SUMMON_SHAKE_SFX = "assets/sounds/sfx/101__SFX_explosion02.wav"
-Global Const $ASSIST_SUMMON_SHAKE_DELTA_Y = 6
-Global Const $ASSIST_SUMMON_SHAKE_DURATION_MS = 520
-Global Const $ASSIST_SUMMON_SHAKE_OSCILLATIONS = 4 ; haut/bas 4 fois (col4 = sync)
-
-; Wrappers 4-args pour TCS_CALL : lisent l'assistant selectionne courant.
+; Wrappers 4-args pour les CALL : lisent l'assistant selectionne courant.
 Func AssistantInvocation_ShowComposit($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
 EndFunc
@@ -1157,116 +1135,11 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
     If $sKey = "" Then
         Return False
     EndIf
-    Local $sLine = L10n_Get($sKey)
-    If $sLine = "" Then
+    If L10n_Get($sKey) = "" Then
         Return False
     EndIf
 
-    ; Une replique peut contenir plusieurs dialogues separes par "|" : chacun
-    ; est enchaine, avec une duree fonction du nombre de mots (min 1 s).
-    Local $aSegments = StringSplit($sLine, "|", 2) ; 2 = pas de compteur en [0]
-    Local $iSegCount = UBound($aSegments)
-    Local $sBip = L10n_Get("PhoneDialNoise")
-
-    ; 3 steps d'anim (compose / sonne / parle) + un SAY par segment + raccroche
-    ; + retour debout + 7 steps de mise en scene (carte/vent/tremblement/texte,
-    ; issue #705) + END.
-    Local $iRows = 3 + $iSegCount + 3 + 7
-    Local $aSteps[$iRows][$TCS_COLS]
-    Local $iR = 0
-
-    ; 1) Composition : colonnes 0..DIAL_START-1 du clip tel (synchrone).
-    $aSteps[$iR][0] = $TCS_ANIM_RANGE
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
-    $aSteps[$iR][2] = 0
-    $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_START - 1
-    $aSteps[$iR][4] = $ASSIST_PHONE_FRAME_MS
-    $aSteps[$iR][5] = $TCS_ANIM_RANGE_FORWARD
-    $iR += 1
-
-    ; 2) Sonnerie : plage DIAL_START-DIAL_END bouclee 6 fois, "Bip" + SFX au debut de chaque boucle.
-    $aSteps[$iR][0] = $TCS_ANIM_LOOP
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
-    $aSteps[$iR][2] = $ASSIST_PHONE_DIAL_START
-    $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_END
-    $aSteps[$iR][4] = $ASSIST_PHONE_DIAL_FRAME_MS
-    $aSteps[$iR][5] = $ASSIST_PHONE_DIAL_LOOPS
-    $aSteps[$iR][6] = $sBip
-    $aSteps[$iR][7] = $ASSIST_PHONE_BIP_SFX
-    $iR += 1
-
-    ; 3) James parle : fige sur la colonne TALK_FRAME (jouee une fois depuis elle).
-    $aSteps[$iR][0] = $TCS_ANIM_ONCE
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
-    $aSteps[$iR][2] = $ASSIST_PHONE_TALK_FRAME
-    $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
-    $iR += 1
-
-    ; 4) Un dialogue synchrone par segment (James reste fige sur TALK_FRAME).
-    For $i = 0 To $iSegCount - 1
-        Local $sSeg = StringStripWS($aSegments[$i], 3) ; 3 = trim gauche + droite
-        $aSteps[$iR][0] = $TCS_SAY
-        $aSteps[$iR][1] = $sSeg
-        $aSteps[$iR][2] = TeacherCutscene_SayDurationMs($sSeg)
-        $iR += 1
-    Next
-
-    ; 5) Raccrochage : clip tel2 joue une fois.
-    $aSteps[$iR][0] = $TCS_ANIM_ONCE
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL2
-    $aSteps[$iR][2] = 0
-    $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
-    $iR += 1
-
-    ; 6) Retour a la posture debout, face.
-    $aSteps[$iR][0] = $TCS_ANIM
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_STAND
-    $iR += 1
-
-    ; 7) Mise en scene de l'invocation, une fois les dialogues finis (issue #705).
-    ; 7a) La carte (composit) glisse depuis la gauche.
-    $aSteps[$iR][0] = $TCS_CALL
-    $aSteps[$iR][1] = "AssistantInvocation_ShowComposit"
-    $iR += 1
-
-    ; 7b) Attend la fin du slide pour jouer le vent a la position finale.
-    $aSteps[$iR][0] = $TCS_WAIT
-    $aSteps[$iR][1] = $ASSIST_SLIDE_DURATION_MS
-    $iR += 1
-
-    ; 7c) Vent long a l'arrivee de la carte.
-    $aSteps[$iR][0] = $TCS_SOUND
-    $aSteps[$iR][1] = $TCS_SOUND_SFX
-    $aSteps[$iR][2] = $ASSIST_SUMMON_WIND_SFX
-    $iR += 1
-
-    ; 7d) SFX d'explosion (une fois) puis tremblement vertical bloquant (4 osc).
-    $aSteps[$iR][0] = $TCS_SOUND
-    $aSteps[$iR][1] = $TCS_SOUND_SFX
-    $aSteps[$iR][2] = $ASSIST_SUMMON_SHAKE_SFX
-    $iR += 1
-
-    $aSteps[$iR][0] = $TCS_SCREEN_SHAKE
-    $aSteps[$iR][1] = 0
-    $aSteps[$iR][2] = $ASSIST_SUMMON_SHAKE_DELTA_Y
-    $aSteps[$iR][3] = $ASSIST_SUMMON_SHAKE_DURATION_MS
-    $aSteps[$iR][4] = $ASSIST_SUMMON_SHAKE_OSCILLATIONS
-    $iR += 1
-
-    ; 7e) Texte « Invocation : [nom] ! » + SFX main, une fois l'ecran tremble.
-    $aSteps[$iR][0] = $TCS_CALL
-    $aSteps[$iR][1] = "AssistantInvocation_ShowText"
-    $iR += 1
-
-    $aSteps[$iR][0] = $TCS_SOUND
-    $aSteps[$iR][1] = $TCS_SOUND_SFX
-    ; Tire a la construction : la cutscene est reconstruite a chaque invocation.
-    $aSteps[$iR][2] = SfxVariants_PickHandUp()
-    $iR += 1
-
-    $aSteps[$iR][0] = $TCS_END
-
-    TeacherCutscene_Start($aSteps)
+    SceneScore_StartHelperCall($iRoster)
     Return True
 EndFunc
 

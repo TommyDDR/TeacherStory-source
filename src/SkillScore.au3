@@ -342,6 +342,8 @@ Global Const $SKS_WHO_VICTIM = -7
 Global Const $SKS_WHO_ATTACKER = $SKS_WHO_TARGET
 ; L'assistant etranger (issue #1138) : son invocation, ses coups et sa defaite.
 Global Const $SKS_WHO_ASSISTANT = -8
+; L'assistant de cours (Peggy, Muzot, Nuke, Eddy, Tizoc...) : ses declenchements.
+Global Const $SKS_WHO_HELPER = -9
 
 ; Le point d'un personnage que lit un emetteur de l'original : getHead(), le
 ; sprite nu, getBodyCenter(), getFeet().
@@ -1818,10 +1820,15 @@ Func SkillScore_GetWhoPoint($iWho, $iKind, $iEachStudent, ByRef $iX, ByRef $iY)
         Return True
     EndIf
 
-    ; L'assistant etranger : sa tete (haut du sprite), ses pieds sur son node.
-    If $iWho = $SKS_WHO_ASSISTANT Then
+    ; L'assistant etranger et l'assistant de cours : leur tete (haut du sprite),
+    ; leurs pieds.
+    If $iWho = $SKS_WHO_ASSISTANT Or $iWho = $SKS_WHO_HELPER Then
         Local $iAssistFeetX = 0, $iAssistFeetY = 0, $iAssistHeight = 0
-        If Not ForeignAssistant_GetDisplayFeet($iAssistFeetX, $iAssistFeetY, $iAssistHeight) Then Return False
+        If $iWho = $SKS_WHO_HELPER Then
+            If Not AssistVisual_GetDisplayFeet($iAssistFeetX, $iAssistFeetY, $iAssistHeight) Then Return False
+        ElseIf Not ForeignAssistant_GetDisplayFeet($iAssistFeetX, $iAssistFeetY, $iAssistHeight) Then
+            Return False
+        EndIf
         $iX = $iAssistFeetX
         Switch $iKind
             Case $SKS_PT_HEAD

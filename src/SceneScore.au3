@@ -347,3 +347,70 @@ EndFunc
 Func SceneScore_CbForeignDestroy($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ForeignAssistant_EndGhost()
 EndFunc
+
+;--- Assistants de cours (L_ChooseHelper l. 5146, L_TriggerHelper l. 5205) ---
+
+; L'appel d'un assistant en salle des profs ou chez soi.
+Func SceneScore_StartHelperCall($iRoster)
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_HelperCall", $iRoster)
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
+    TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
+EndFunc
+
+; t.say(str) avec un texte deja construit (une replique de l'appel).
+Func SceneScore_CbSayText($sText = "", $iMs = 0, $iArg3 = 0, $iArg4 = 0)
+    If Anim_IsMuted() Or String($sText) = "" Then Return
+    TeacherCutscene_ShowSayBubble(String($sText), Int($iMs))
+EndFunc
+
+; _phone() : les six bip02, le n-ieme n x Lib.rnd(80, 100) ms apres le premier,
+; a un volume tire au hasard (les « Bip » sont le $SKS_WORDS de la partition).
+Func SceneScore_CbPhoneBips($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Anim_IsMuted() Then Return
+    For $i = 0 To $SCS_PHONE_BIPS - 1
+        Local $fVolume = SceneScoreRules_PhoneBipVolume(Random())
+        Local $iDelay = SceneScoreRules_PhoneBipDelayMs($i, Random())
+        If $iDelay <= 0 Then
+            Sound_PlaySfxEx($SCS_SFX_BIP_02, $fVolume)
+        Else
+            Sound_PlaySfxAfter($SCS_SFX_BIP_02, $iDelay, $fVolume, 0, $SOUND_OWNER_SCENE)
+        EndIf
+    Next
+EndFunc
+
+; helper.say(str) ; $iEvent = 1 : helper.event(str), la bulle d'evenement.
+Func SceneScore_CbHelperSay($sKey = "", $iEvent = 0, $iArg3 = 0, $iArg4 = 0)
+    If Anim_IsMuted() Then Return
+    AssistVisual_Say(L10n_Get(String($sKey)), (Int($iEvent) <> 0))
+EndFunc
+
+; helper.jump(n).
+Func SceneScore_CbHelperJump($fPower = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Anim_IsMuted() Then Return
+    AssistVisual_StartJump(Number($fPower))
+EndFunc
+
+; fx.blink(helper, col, count, duration).
+Func SceneScore_CbHelperBlink($iRgb = 0, $iCount = 1, $iDurationMs = 700, $iArg4 = 0)
+    If Anim_IsMuted() Then Return
+    AssistVisual_StartBlink(Int($iRgb), Int($iCount), Int($iDurationMs))
+EndFunc
+
+; helper.gotoXY(teacher.cx - 1, teacher.cy).
+Func SceneScore_CbHelperGoToTeacher($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    AssistVisual_GoNextToTeacher()
+EndFunc
+
+; « end » du deplacement de l'assistant.
+Func SceneScore_IsHelperArrived()
+    Return Not AssistVisual_IsWalking()
+EndFunc
+
+; helper.leave().
+Func SceneScore_CbHelperLeave($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    AssistVisual_ReleaseScene()
+EndFunc

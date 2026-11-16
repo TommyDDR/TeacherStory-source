@@ -120,6 +120,8 @@ Func Test_SfxVariants()
         If $aSrcFiles[$i] = "SfxVariants.au3" Then ContinueLoop
         ; Les partitions de l'original nomment leur son (issue #1134).
         If $aSrcFiles[$i] = "SkillScoreBook.au3" Then ContinueLoop
+        ; Comme les scenes hors skills : l'appel d'un assistant joue handUp01 (#1138).
+        If $aSrcFiles[$i] = "SceneScoreRules.au3" Then ContinueLoop
         Local $sSrc = FileRead(@ScriptDir & "\..\src\" & $aSrcFiles[$i])
         If StringInStr($sSrc, """assets/sounds/sfx/33__SFX_drop01.wav""") Then $sDropHard &= " " & $aSrcFiles[$i]
         If StringInStr($sSrc, """assets/sounds/sfx/47__SFX_handUp01.wav""") Then $sHandUpHard &= " " & $aSrcFiles[$i]
@@ -127,13 +129,12 @@ Func Test_SfxVariants()
     _eq($sDropHard, "", "aucun module ne joue drop01 en dur")
     _eq($sHandUpHard, "", "aucun module ne joue handUp01 en dur")
 
-    ; Les cinq points de jeu des deux familles tirent bien leur son.
-    Local $aSites[5][3] = [ _
+    ; Les quatre points de jeu des deux familles tirent bien leur son.
+    Local $aSites[4][3] = [ _
             ["ClassroomObject.au3", "ClassroomObject_Land", "SfxVariants_PickDrop()"], _
             ["RoomCutscenes.au3", "StaffRoom_UpdateCoffeeCup", "SfxVariants_PickDrop()"], _
             ["DecorFx.au3", "DecorFx_TriggerSkullyHop", "SfxVariants_PickHandUp()"], _
-            ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "SfxVariants_PickHandUp()"], _
-            ["RoomCutscenes.au3", "AssistantInvocation_StartPhoneCall", "SfxVariants_PickHandUp()"] _
+            ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "SfxVariants_PickHandUp()"] _
             ]
     For $i = 0 To UBound($aSites) - 1
         Local $sBody = _Test_SfxVariantsFuncBody($aSites[$i][0], $aSites[$i][1])

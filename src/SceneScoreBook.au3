@@ -420,3 +420,209 @@ Func SceneScoreBook_ForeignAssistantHit($iDamage, $iKill)
     SceneScoreBook_Call($aSteps, "SceneScore_CbForeignDestroy")
     Return $aSteps
 EndFunc
+
+;--- Assistants de cours (l. 5146, l. 5205) ---------------------------------
+
+; L'appel d'un assistant (L_ChooseHelper) :
+;
+;     teacher.setDir(2); teacher.setAnim(TA_Phone);
+;     200>>SBANK.windShort(0.2);
+;     700>>_phone();          // fx.words(teacher, ["Bip"], 6, 2) + six bip02
+;     1600;
+;     teacher.say( call[0] ); 1000;
+;     teacher.setDir(1); 400;
+;     fx.flashBang(0.5, 1400);
+;     teacher.say( call[1] ); 1000;
+;     SBANK.windLong().play(0.3, -0.5);
+;     tw.create(photo, "x", tx, TBurnOut, 400).onEnd = {
+;         SBANK.explosion02(0.5); shake(1,400); cm.signal(); }
+;     end; 300;
+;     100>>SBANK.handUp01(1);
+;     announce( Tx.HelperCalled({_name:...}) );
+;     600;
+;     teacher.setAnim(TA_PhoneOff); 500;
+;
+; La photo est la carte de l'assistant (AssistantComposit), qui glisse en
+; $ASSIST_SLIDE_DURATION_MS ; l'annonce est son texte « Invocation : ... ! ». Les
+; repliques au-dela de la deuxieme (Tizoc en a trois) suivent, une seconde
+; chacune : l'original ne les lisait pas.
+Func SceneScoreBook_HelperCall($iRoster, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    Local $aCall = SceneScoreRules_SplitCall(L10n_Get(AssistantInvocation_GetHelperCallKey(Int($iRoster))))
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 2)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_PHONE)
+    SceneScoreBook_After($aSteps, 200)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_PHONE_WIND_SHORT)
+    SceneScoreBook_After($aSteps, 700)
+    SceneScoreBook_Add($aSteps, $SKS_WORDS, $SKS_WHO_TEACHER, "PhoneDialNoise", $SCS_PHONE_BIPS, $SCS_PHONE_WORDS_SPEED)
+    SceneScoreBook_After($aSteps, 700)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbPhoneBips")
+    SceneScoreBook_Wait($aSteps, 1600)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayText", $aCall[0])
+    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Wait($aSteps, 400)
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.5, 1400)
+    For $i = 1 To UBound($aCall) - 1
+        SceneScoreBook_Call($aSteps, "SceneScore_CbSayText", $aCall[$i])
+        SceneScoreBook_Wait($aSteps, 1000)
+    Next
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_LONG, $SCS_VOL_PHONE_WIND_LONG, $SCS_PAN_PHONE_WIND_LONG)
+    SceneScoreBook_Call($aSteps, "AssistantInvocation_ShowComposit")
+    SceneScoreBook_Wait($aSteps, $ASSIST_SLIDE_DURATION_MS)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_02, $SCS_VOL_PHONE_BLAST)
+    SceneScoreBook_Add($aSteps, $SKS_SHAKE, 1, 400)
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_After($aSteps, 100)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_HAND_UP_01)
+    SceneScoreBook_Call($aSteps, "AssistantInvocation_ShowText")
+    SceneScoreBook_Wait($aSteps, 600)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_PHONE_OFF)
+    SceneScoreBook_Wait($aSteps, 500)
+    Return $aSteps
+EndFunc
+
+; Peggy, deux eleves battus ou plus dans le tour (L_TriggerHelper(Peggy)) :
+;
+;     fx.smallExplosion(helper, 0xFFFF00);
+;     helper.jump(2);
+;     helper.say(Tx.PeggyTriggered);
+;     500;
+;     for(sid in p) fx.rainDots(getStudent(sid), 0xFFFF00);
+;     1000;
+Func SceneScoreBook_PeggyTriggered($aDefeated)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SMALL_EXPLOSION, $SKS_WHO_HELPER, "", $FX_COL_ORIG_YELLOW)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperJump", 2)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperSay", "PeggyTriggered")
+    SceneScoreBook_Wait($aSteps, 500)
+    For $i = 0 To UBound($aDefeated) - 1
+        SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_RAIN_DOTS, Int($aDefeated[$i]), "", $FX_COL_ORIG_YELLOW)
+    Next
+    SceneScoreBook_Wait($aSteps, 1000)
+    Return $aSteps
+EndFunc
+
+; Mme Muzot, la directrice, dissipe un malus a son arrivee dans un rang
+; (L_TriggerHelper(Director)) :
+;
+;     helper.say(Tx.DirectorTriggered);
+;     shake(1.5, 600);
+;     500;
+;     for(s in slist) { fx.slices(s, 3, 0xFF0000); SBANK.studentHit01(0.7); 200; }
+Func SceneScoreBook_DirectorTriggered($aStudents)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperSay", "DirectorTriggered")
+    SceneScoreBook_Add($aSteps, $SKS_SHAKE, 1.5, 600)
+    SceneScoreBook_Wait($aSteps, 500)
+    For $i = 0 To UBound($aStudents) - 1
+        SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SLICES, Int($aStudents[$i]), "3", $FX_COL_ORIG_PURE_RED)
+        SceneScoreBook_Sfx($aSteps, $SCS_SFX_STUDENT_HIT_01, $SCS_VOL_DIRECTOR_HIT)
+        SceneScoreBook_Wait($aSteps, 200)
+    Next
+    Return $aSteps
+EndFunc
+
+; Monsieur Nuke (Duke chez l'original), deux eleves battus dans le tour
+; (L_TriggerHelper(Skeleton)) :
+;
+;     fx.chargeGround(helper, 0x62B0FF);
+;     500>>helper.say(Tx.DukeTriggered1);
+;     200>>SBANK.powerUp01(0.5);
+;     fx.blink(helper, 0xFFFF00, 4, 700);
+;     1200;
+;     shake(0.5, 800);
+;     fx.flashBang(0.2, 1000);
+;     fx.explosion(helper, 0x62B0FF);
+;     SBANK.explosion01(1);
+;     1000;
+;     helper.event(Tx.DukeTriggered2);
+;     1000;
+Func SceneScoreBook_DukeTriggered()
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_CHARGE_GROUND, $SKS_WHO_HELPER, "", $FX_COL_CHARGEGND)
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperSay", "DukeTriggered1")
+    SceneScoreBook_After($aSteps, 200)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_POWER_UP_01, $SCS_VOL_DUKE_POWER)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperBlink", $SCS_BLINK_RGB_YELLOW, 4, 700)
+    SceneScoreBook_Wait($aSteps, 1200)
+    SceneScoreBook_Add($aSteps, $SKS_SHAKE, 0.5, 800)
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.2, 1000)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_EXPLOSION, $SKS_WHO_HELPER, "", $FX_COL_CHARGEGND)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_01)
+    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperSay", "DukeTriggered2", 1)
+    SceneScoreBook_Wait($aSteps, 1000)
+    Return $aSteps
+EndFunc
+
+; Eddy bloque un coup d'eleve (L_TriggerHelper(Eddy)) :
+;
+;     helper.say(Tx.EddyTriggered);
+;     500;
+;     fx.blink(teacher, 0xFFFFFF, 3, 800);
+;     800;
+Func SceneScoreBook_EddyTriggered()
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperSay", "EddyTriggered")
+    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Add($aSteps, $SKS_BLINK, $SKS_WHO_TEACHER, $SCS_BLINK_RGB_WHITE, 3, 800)
+    SceneScoreBook_Wait($aSteps, 800)
+    Return $aSteps
+EndFunc
+
+; Tizoc sauve James de la crise de nerfs (L_TriggerHelper(Einstein)) :
+;
+;     var c = 0x80FF00;
+;     200;
+;     helper.gotoXY(teacher.cx-1, teacher.cy); end;
+;     teacher.setAnim(); teacher.setDir(3);
+;     helper.say(Tx.TizocTriggered);
+;     fx.flashBang(0.3, 1000);
+;     100;
+;     fx.charge(helper, c);
+;     400>>teacher.setAnim(TA_PointCool);
+;     SBANK.powerUp03(1);
+;     1300;
+;     teacher.setAnim();
+;     fx.dotsExplosion(teacher, c, 0.5);
+;     SBANK.heal01(1);
+;     pop(teacher, "+3", c, false);
+;     fx.flashBang(0.3, 1000);
+;     1500;
+;     helper.leave();
+;     400;
+;     teacher.say(Tx.ThanksTizoc);
+;     800;
+;     teacher.setDir(2);
+;     200;
+Func SceneScoreBook_TizocTriggered($iHp)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperGoToTeacher")
+    SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "SceneScore_IsHelperArrived", 4000, 0, 0, 0, 1)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 3)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperSay", "TizocTriggered")
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.3, 1000)
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_CHARGE, $SKS_WHO_HELPER, "", $FX_COL_ORIG_TIZOC_GREEN)
+    SceneScoreBook_After($aSteps, 400)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT_COOL)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_POWER_UP_03)
+    SceneScoreBook_Wait($aSteps, 1300)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_DOTS_EXPLOSION, $SKS_WHO_TEACHER, "0.5", $FX_COL_ORIG_TIZOC_GREEN)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_HEAL_01)
+    SceneScoreBook_Add($aSteps, $SKS_POP_TEXT, $SKS_WHO_TEACHER, SceneScoreRules_PlusText($iHp), $SCS_TIZOC_RGB, 0, 0)
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.3, 1000)
+    SceneScoreBook_Wait($aSteps, 1500)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperLeave")
+    SceneScoreBook_Wait($aSteps, 400)
+    SceneScoreBook_Add($aSteps, $SKS_SAY, "ThanksTizoc", 0, "")
+    SceneScoreBook_Wait($aSteps, 800)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 2)
+    SceneScoreBook_Wait($aSteps, 200)
+    Return $aSteps
+EndFunc

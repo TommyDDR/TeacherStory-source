@@ -160,6 +160,59 @@ Func SceneScoreRules_ForeignHitText($iDamage)
     Return "-" & Int($iDamage)
 EndFunc
 
+;--- Assistants de cours (L_ChooseHelper l. 5146, L_TriggerHelper l. 5205) ---
+
+Global Const $SCS_SFX_WIND_LONG = "assets/sounds/sfx/93__SFX_windLong.wav"
+Global Const $SCS_SFX_BIP_02 = "assets/sounds/sfx/95__SFX_bip02.wav"
+Global Const $SCS_SFX_HAND_UP_01 = "assets/sounds/sfx/47__SFX_handUp01.wav"
+Global Const $SCS_SFX_STUDENT_HIT_01 = "assets/sounds/sfx/106__SFX_studentHit01.wav"
+Global Const $SCS_SFX_POWER_UP_01 = "assets/sounds/sfx/90__SFX_powerUp01.wav"
+Global Const $SCS_SFX_POWER_UP_03 = "assets/sounds/sfx/63__SFX_powerUp03.wav"
+Global Const $SCS_SFX_HEAL_01 = "assets/sounds/sfx/69__SFX_heal01.wav"
+
+; L'appel : 200 >> windShort(0.2) ; windLong a 0.3 a gauche (-0.5) ; explosion02 a
+; 0.5 a l'arrivee de la photo.
+Global Const $SCS_VOL_PHONE_WIND_SHORT = 0.2
+Global Const $SCS_VOL_PHONE_WIND_LONG = 0.3
+Global Const $SCS_PAN_PHONE_WIND_LONG = -0.5
+Global Const $SCS_VOL_PHONE_BLAST = 0.5
+; _phone() : fx.words(teacher, ["Bip"], 6, 2) et six bip02, le n-ieme a n x
+; Lib.rnd(80, 100) ms, a un volume Lib.rnd(0.05, 0.12).
+Global Const $SCS_PHONE_BIPS = 6
+Global Const $SCS_PHONE_WORDS_SPEED = 2
+; Directeur : studentHit01 a 0.7 par eleve ; Duke : powerUp01 a 0.5.
+Global Const $SCS_VOL_DIRECTOR_HIT = 0.7
+Global Const $SCS_VOL_DUKE_POWER = 0.5
+; Couleurs RGB de fx.blink (le contour ne passe pas par la palette).
+Global Const $SCS_BLINK_RGB_YELLOW = 0xFFFF00
+Global Const $SCS_BLINK_RGB_WHITE = 0xFFFFFF
+; Tizoc : pop(teacher, "+3", 0x80FF00).
+Global Const $SCS_TIZOC_RGB = 0x80FF00
+
+; Delai du n-ieme bip (0 = le premier) : n x Lib.rnd(80, 100).
+Func SceneScoreRules_PhoneBipDelayMs($iIndex, $fRnd01)
+    Return Int($iIndex * (80 + 20 * $fRnd01))
+EndFunc
+
+; Volume d'un bip : Lib.rnd(0.05, 0.12).
+Func SceneScoreRules_PhoneBipVolume($fRnd01)
+    Return 0.05 + 0.07 * $fRnd01
+EndFunc
+
+; Les repliques d'un appel : str.split("|"), sans les blancs autour.
+Func SceneScoreRules_SplitCall($sLine)
+    Local $aParts = StringSplit($sLine, "|", 2)
+    For $i = 0 To UBound($aParts) - 1
+        $aParts[$i] = StringStripWS($aParts[$i], 3)
+    Next
+    Return $aParts
+EndFunc
+
+; « +n » d'un regain (addSign).
+Func SceneScoreRules_PlusText($iAmount)
+    Return "+" & Int($iAmount)
+EndFunc
+
 ;--- Outils -----------------------------------------------------------------
 
 ; Std.random(n) : un entier de [0, n[, tire de $fRnd01 dans [0, 1[.

@@ -1792,10 +1792,9 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     $iDelta = Int($iDelta)
     If $iDelta < 0 And $bStudentAttack And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
-            ; Eddy commente son blocage (issue #731) et James affiche le meme
-            ; texte flottant de resistance que le passif damage_resist_pct.
-            AssistVisual_Say(L10n_Get("EddyTriggered"))
-            Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
+            ; Eddy bloque le coup : L_TriggerHelper(Eddy) de l'original (sa
+            ; replique, James clignote en blanc, issue #1138).
+            GameFeedback_Enqueue(SceneScoreBook_EddyTriggered())
             Return
         EndIf
     EndIf
@@ -1813,6 +1812,7 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
         $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
     EndIf
 
+    Local $bTizocSaved = False
     If Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_TIZOC) And Not $g_bCourseAssistantTizocUsed And $g_tScene[$SCENE_PROF_HP] <= 0 Then
         $g_bCourseAssistantTizocUsed = True
         $g_tScene[$SCENE_PROF_HP] = $COURSE_ASSISTANT_TIZOC_SAVE_HP
@@ -1820,10 +1820,11 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
             $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
         EndIf
         $g_iCourseAssistantActive = -1
-        Teacher_ShowFloatingText("TIZOC", 0xFFB7F0A4)
-        ; Presence visuelle (issue #615) : le pigeon quitte la classe par la
-        ; porte. Appele apres la desactivation, le visuel garde son roster.
-        AssistVisual_OnTizocSaved()
+        ; Presence visuelle (issue #615) : le pigeon reste en classe le temps de
+        ; sa mise en scene (L_TriggerHelper(Einstein) de l'original, issue
+        ; #1138), qui le fait ensuite repartir par la porte.
+        AssistVisual_HoldForScene()
+        $bTizocSaved = True
     EndIf
 
     Local $iAppliedDelta = $g_tScene[$SCENE_PROF_HP] - $iOldHp
@@ -1842,7 +1843,12 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     ;     encaisse, sauf si l'attaque a deja mis le coup en scene) ;
     ;   - toute autre perte est un L_SelfControl : la seule jauge en classe, un
     ;     « -n » au-dessus de James hors de la classe.
-    If $iAppliedDelta > 0 And Not $bSilentHeal Then
+    ; Sauvetage de Tizoc : le coup qui a vide la jauge, puis sa mise en scene
+    ; (qui porte le « +3 » vert de l'original).
+    If $bTizocSaved Then
+        If $iOldHp > 0 And $bStudentSource Then GameFeedback_PlayTeacherHit($iOldHp)
+        GameFeedback_Enqueue(SceneScoreBook_TizocTriggered(Int($g_tScene[$SCENE_PROF_HP])))
+    ElseIf $iAppliedDelta > 0 And Not $bSilentHeal Then
         GameFeedback_PlayTeacherHeal($iAppliedDelta)
     ElseIf $iAppliedDelta < 0 And $bStudentSource Then
         GameFeedback_PlayTeacherHit(-$iAppliedDelta)
