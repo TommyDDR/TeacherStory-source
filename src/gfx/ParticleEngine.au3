@@ -2653,9 +2653,16 @@ Func Fx_Grade($fX, $fY, $fGain = $CFG_GRADE_DEMO_GAIN, $iColor = -1)
 	Local $iText = Text_GetSlot($TXT_FONT_BIG, $CFG_GRADE_TEXT_PREFIX & Fx_FormatGain($fGain), _
 			$CFG_GRADE_GLOW_BLUR, $CFG_GRADE_GLOW_GAIN)
 
+	; Hauteur de la montee : dy amorti par frictY a chaque frame, soit
+	; |dy| x f / (1 - f). Le texte ne doit pas finir au-dessus du haut de la vue (un
+	; eleve du premier rang) : son depart est alors abaisse d'autant.
+	Local $fStartY = $fY - $CFG_GRADE_OFFSET_Y
+	Local $fRise = Abs($CFG_GRADE_DY) * $CFG_GRADE_FRICT_Y / (1 - $CFG_GRADE_FRICT_Y)
+	If $fStartY - $fRise < $CFG_GRADE_TOP_MARGIN Then $fStartY = $CFG_GRADE_TOP_MARGIN + $fRise
+
 	Local $iP = Particle_Spawn( _
 			$fX, _                                 ; pt.x
-			$fY - $CFG_GRADE_OFFSET_Y, _           ; pt.y - 6
+			$fStartY, _                            ; pt.y - 6, garde sous le haut de la vue
 			0, _                                   ; dx : reset() met 0
 			$CFG_GRADE_DY, _                       ; p.dy = -12
 			0, _                                   ; boxW ignore : c'est un texte

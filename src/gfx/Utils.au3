@@ -2206,7 +2206,11 @@ Global Const $CFG_TEXT_GLOW_INTERP     = 6
 ; -------------------------------------------------------------------------------------
 Global Const $CFG_GRADE_TEXT_PREFIX = "Note +"     ; Tx.LevelUp({_gain:n}), reconstitue
 Global Const $CFG_GRADE_OFFSET_Y    = 6            ; pt.y - 6
-Global Const $CFG_GRADE_DY          = -12          ; p.dy = -12
+; p.dy = -12 dans l'original : avec frictY 0.8, le texte montait de 48 px et sortait de
+; l'ecran au-dessus d'un eleve du premier rang (issue #1137). Moitie moins haut ici
+; (24 px), et l'emetteur le garde en plus sous le haut de la vue ($CFG_GRADE_TOP_MARGIN).
+Global Const $CFG_GRADE_DY          = -6
+Global Const $CFG_GRADE_TOP_MARGIN  = 2            ; px de couche entre le texte arrive et le haut
 Global Const $CFG_GRADE_LIFE        = 60           ; p.life = 60
 Global Const $CFG_GRADE_DA          = 0.3          ; p.da = 0.3
 Global Const $CFG_GRADE_FRICT_Y     = 0.8          ; p.frictY = 0.8 (frictX reste a 1)
