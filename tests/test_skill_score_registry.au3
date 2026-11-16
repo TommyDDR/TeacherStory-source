@@ -10,7 +10,7 @@
 ; n'etant pas incluables hors du jeu.
 ;
 ; Il verifie :
-;   0. les skills de l'issue #1134 sont tous joues par une partition ;
+;   0. les skills des issues #1134 et #1135 sont tous joues par une partition ;
 ;   1. chaque constructeur enregistre (SkillAnim_RegisterScore) existe ;
 ;   2. chaque tableau d'ids n'est enregistre qu'une fois comme partition ;
 ;   3. chaque partition a au moins un pas SYNCHRONE (sans quoi elle se deroule
@@ -62,7 +62,9 @@ Func Test_SkillScoreRegistry()
     EndIf
 
     ; --- 0. Les skills de l'issue #1134 ----------------------------------------
-    Local $aExpected[29] = ["$g_aExclusionSkillIds","$g_aTeachAttackSkillIds", "$g_aMathWhizSkillIds", "$g_aSwapSkillIds", _
+    ; Plus ceux de l'issue #1135 : Rafale de savoir, Au coin ! et Contre attaque (Smite).
+    Local $aExpected[32] = ["$g_aExtensiveTeachSkillIds", "$g_aToTheCornerSkillIds", "$g_aCounterAttackSkillIds", _
+            "$g_aExclusionSkillIds","$g_aTeachAttackSkillIds", "$g_aMathWhizSkillIds", "$g_aSwapSkillIds", _
             "$g_aConcentrationSkillIds", "$g_aToTheBoardSkillIds", "$g_aShoutAttackSkillIds", _
             "$g_aOrderRecallSkillIds", "$g_aBigCleanupSkillIds", "$g_aSpringCleaningSkillIds", _
             "$g_aThinkSkillIds", "$g_aChoosePetSkillIds", "$g_aVitalTransferSkillIds", _

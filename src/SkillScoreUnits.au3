@@ -30,6 +30,22 @@ Global Const $SKS_UNITS_JUMP_MAX_FRAMES = 300
 ; Manager.shake(pow, d) : tween de buffer.render.y vers y + 5 * pow.
 Global Const $SKS_UNITS_SHAKE_PX_PER_POW = 5
 
+; La salle de classe de l'original (Manager.updateConstants, Class) : 12 x 12
+; cases. L'axe x de l'original est celui de nos COLONNES (la porte est en x = 1,
+; cote colonnes basses), l'axe y celui de nos RANGEES a rebours et a demi-pas : une
+; case en y vaut un demi-pas de rangee ($SCENE_GRID_STEP = 28 x -14, deux cases
+; iso), et y grandit vers le tableau (BOARD.y = RHEI - 1) quand nos rangees
+; grandissent vers le fond.
+Global Const $SKS_UNITS_ORIG_RWID = 12
+Global Const $SKS_UNITS_ORIG_RHEI = 12
+; Recalage des deux grilles, mesure sur le sol de la salle (bg_classroom1.png) :
+; il couvre les colonnes -1.8 a 10.6 et les rangees -3.1 a 3.1, soit 12.4 cases
+; de l'original dans chaque sens. Les 12 cases y sont centrees : la case x = 0
+; tombe en colonne -1.1, la case y = 0 en rangee 2.73.
+Global Const $SKS_UNITS_ORIG_X0_COL = -1.1
+Global Const $SKS_UNITS_ORIG_Y0_ROW = 2.73
+Global Const $SKS_UNITS_ORIG_Y_TO_ROW = 0.5
+
 ; Decalage MONDE d'un Iso.pull(dx, dy), exprime en cases.
 Func SkillScoreUnits_CaseToWorldX($fDx, $fDy)
     Return ($fDx - $fDy) * $SKS_UNITS_CASE_HALF_W
@@ -37,6 +53,16 @@ EndFunc
 
 Func SkillScoreUnits_CaseToWorldY($fDx, $fDy)
     Return ($fDx + $fDy) * $SKS_UNITS_CASE_HALF_H
+EndFunc
+
+; Case x de la salle de l'original vers une colonne (fractionnaire) de la grille.
+Func SkillScoreUnits_OrigXToCol($fX)
+    Return $SKS_UNITS_ORIG_X0_COL + $fX
+EndFunc
+
+; Case y de la salle de l'original vers une rangee (fractionnaire) de la grille.
+Func SkillScoreUnits_OrigYToRow($fY)
+    Return $SKS_UNITS_ORIG_Y0_ROW - ($fY * $SKS_UNITS_ORIG_Y_TO_ROW)
 EndFunc
 
 ; Iso.jump(d), simule image par image comme dans l'original :

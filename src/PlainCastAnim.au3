@@ -5,9 +5,8 @@
 ; Antiseche (60), Synergie (61), Chatouilles (62), Réconfort (64), Transfert (66),
 ; Même pas drôle (67) et Chut ! (68).
 ;
-; Steps IDENTIQUES a ceux de « Travail personnel » (PersonalWorkAnim.au3), de
-; « Debout là-dedans ! » (WakeUpAnim.au3) et de « Contre attaque »
-; (CounterAttackAnim.au3) : James avance jusqu'au node ATTACK, se tourne vers sa
+; Steps IDENTIQUES a ceux de « Travail personnel » (PersonalWorkAnim.au3) et de
+; « Debout là-dedans ! » (WakeUpAnim.au3) : James avance jusqu'au node ATTACK, se tourne vers sa
 ; cible, l'effet tombe, et il repart au tableau. Aucun geste d'attaque n'est joue a
 ; l'arrivee -- la mise en scene generique, elle, jouerait $JAMES_ANIM_BACK_TALK, un
 ; geste de parole qui n'a de sens pour aucun des onze --, aucun Fx, aucune

@@ -6413,6 +6413,8 @@ Global Const $FX_COL_ORIG_SOOTHE       = 80        ; Manager.hx:7341 Explication
 Global Const $FX_COL_ORIG_SACRIFICE    = 81        ; Manager.hx:7372 Sacrifice, var c = 0xE36A6A
 Global Const $FX_COL_ORIG_DARK_RED     = 82        ; Manager.hx:7452 Question vicieuse, smokeBomb(s, 0x3C0000, -10)
 Global Const $FX_COL_ORIG_AMBER        = 83        ; Manager.hx:7240 Sonnerie, palmLight(t, 0xFFB300)
+; Les teintes des partitions de l'issue #1135.
+Global Const $FX_COL_ORIG_SMITE_GREEN  = 84        ; Manager.hx:6858 Smite, palmLight(t, 0x60FF00, 4, 20)
 
 ; Alias : couleurs de l'original deja portees par une entree source plus haut. Meme
 ; valeur, meme index -- l'alias ne fait que nommer la teinte.
@@ -6427,7 +6429,7 @@ Global Const $FX_COL_ORIG_PURE_RED  = $FX_COL_DOTSEXPL     ; 0xFF0000, Apprentis
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 84
+Global Const $CFG_PALETTE_BASES = 85
 
 ; Les couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
@@ -6454,7 +6456,8 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		0x00FCFC, 0xF9283A, 0x000000, $CFG_TS_HEAL_COLOR, _
 		0x10EFEA, 0x8080C0, 0x70DF00, 0xFF8000, 0xFF6C00, 0xFA2B05, 0x0393FC, 0xA99EDA, _
 		$CFG_TS_ATK_COLOR, $CFG_TS_DMG_COLOR, $CFG_TS_BASE_COLOR, _
-		0x9EADC7, 0x54B87E, 0xFE5301, 0xE36A6A, 0x3C0000, 0xFFB300]
+		0x9EADC7, 0x54B87E, 0xFE5301, 0xE36A6A, 0x3C0000, 0xFFB300, _
+		0x60FF00]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 

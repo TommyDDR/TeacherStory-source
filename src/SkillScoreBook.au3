@@ -11,7 +11,8 @@
 ;   - Sacrifice : « SBANK.studentHit01(); » sans .play() -- le son est joue ;
 ;   - Pichenette et Un peu de serieux : s.lookAt(0,1) suivi de s.setAnim(...),
 ;     qui remet le regard droit (setAnim appelle lookAt(0,0)) -- le regard bas est
-;     pose APRES la pose, pour qu'il se voie.
+;     pose APRES la pose, pour qu'il se voie. Meme correction pour le premier coup
+;     de Smite (« Contre attaque ») : s.lookAt(1,0) puis s.setAnim(SA_Surprise).
 
 ;--- Sons de l'original (SBANK) ---------------------------------------------
 
@@ -29,6 +30,7 @@ Global Const $SKS_SFX_EXPLOSION_02 = "assets/sounds/sfx/101__SFX_explosion02.wav
 Global Const $SKS_SFX_EXPLOSION_03 = "assets/sounds/sfx/103__SFX_explosion03.wav"
 Global Const $SKS_SFX_EXPLOSION_LONG = "assets/sounds/sfx/18__SFX_explosionLong.wav"
 Global Const $SKS_SFX_TEACHER_ATTACK_01 = "assets/sounds/sfx/26__SFX_teacherAttack01.wav"
+Global Const $SKS_SFX_TEACHER_ATTACK_02 = "assets/sounds/sfx/67__SFX_teacherAttack02.wav"
 Global Const $SKS_SFX_TEACHER_ATTACK_03 = "assets/sounds/sfx/57__SFX_teacherAttack03.wav"
 Global Const $SKS_SFX_TEACHER_ATTACK_04 = "assets/sounds/sfx/81__SFX_teacherAttack04.wav"
 Global Const $SKS_SFX_TEACHER_HIT_01 = "assets/sounds/sfx/64__SFX_teacherHit01.wav"
@@ -51,6 +53,9 @@ Global Const $SKS_SFX_ALARM = "assets/sounds/sfx/71__SFX_alarm.wav"
 ; passe pas par la palette).
 Global Const $SKS_BLINK_RGB_PINK = 0xE70C9A
 Global Const $SKS_BLINK_RGB_YELLOW = 0xFFFF00
+
+; Fond de bulle de t.say(str, bgColor) (RGB, $SKS_SAY A5) : « Au coin ! ».
+Global Const $SKS_SAY_RGB_CORNER = 0xB00000
 
 ;--- Enseigner / Pointe de sagesse / Apprentissage avance --------------------
 
@@ -1437,6 +1442,171 @@ Func SkillScore_BuildExclusion($iSkillId, $iTarget)
             [$SKS_JUMP, $SKS_WHO_TARGET, 1, 0, 0, 0, 0], _
             [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
             [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_END, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+;--- Rafale de savoir -------------------------------------------------------
+
+; Manager.hx:7306, TAction.ExtensiveTeach.
+;
+;     t.setAnim(TA_Charge);
+;     500;
+;     t.setAnim(TA_DoublePalm);
+;     fx.palmLight(t);
+;     SBANK.teacherAttack04().play();
+;     500;
+;     SBANK.explosion01().play();
+;     fx.row(num, 0x00FFFF);
+Func SkillScore_BuildExtensiveTeach($iSkillId, $iTarget)
+    Local $aSteps[10][$SAT_COLS] = [ _
+            [$SKS_POSE, $SKS_TA_CHARGE, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
+            [$SKS_POSE, $SKS_TA_DOUBLE_PALM, 0, 0, 0, 0, 0], _
+            [$SKS_FX, $TCS_GFX_PALM_LIGHT, $SKS_WHO_TEACHER, "", $PAL_SOURCE, 0, 0], _
+            [$SKS_SFX, $SKS_SFX_TEACHER_ATTACK_04, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
+            [$SKS_SFX, $SKS_SFX_EXPLOSION_01, 0, 0, 0, 0, 0], _
+            [$SKS_CALL, "SkillScore_PlayTargetRow", $FX_COL_ORIG_CYAN, 0, 0, 0, 0], _
+            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_END, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+; fx.row(y, col) de l'original part de la case du milieu de la salle
+; (x = Std.int(RWID * 0.5)) et s'etend des deux cotes sur autant de cases. Le point
+; ecran d'une case (isoToScreenStatic) est son coin : l'eleve qui y est assis a la
+; tete 6 a gauche et 22 plus bas (cf. « Changement de place » : hit(spt.x-5,
+; spt.y+20) tombe a (+1, -2) de sa tete).
+Global Const $SKS_ROW_SPT_FROM_HEAD_X = 6
+Global Const $SKS_ROW_SPT_FROM_HEAD_Y = -22
+
+; Step CALL de « Rafale de savoir » : fx.row sur la rangee de l'eleve vise. On part
+; de sa tete, on remonte au coin de sa case, puis on glisse le long de la rangee
+; jusqu'a la colonne du milieu de la salle.
+Func SkillScore_PlayTargetRow($iColor = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    Local $iStudent = Int($g_iSkillScoreTarget)
+    If Not SkillScore_IsStudent($iStudent) Then Return
+    Local $iHeadX = 0, $iHeadY = 0
+    If Not SkillScore_GetWhoPoint($SKS_WHO_TARGET, $SKS_PT_HEAD, -1, $iHeadX, $iHeadY) Then Return
+    Local $iHalf = Int($SKS_UNITS_ORIG_RWID * 0.5)
+    Local $fCols = SkillScoreUnits_OrigXToCol($iHalf) - Number($g_aStudents[$iStudent][$STUDENT_COL])
+    Local $fX = $iHeadX + $SKS_ROW_SPT_FROM_HEAD_X + ($fCols * Number($g_tScene[$SCENE_COLUMN_STEP_X]))
+    Local $fY = $iHeadY + $SKS_ROW_SPT_FROM_HEAD_Y + ($fCols * Number($g_tScene[$SCENE_COLUMN_STEP_Y]))
+    Fx_Row(Gfx_WorldToLayerX(SkillHop_RoundSigned($fX)), Gfx_WorldToLayerY(SkillHop_RoundSigned($fY)), Int($iColor), $iHalf)
+EndFunc
+
+;--- Au coin ! --------------------------------------------------------------
+
+; Manager.hx:7257, TAction.Pet_ToTheCorner, puis L_CornerStart (l. 5799).
+;
+;     t.setDir(0);
+;     t.say( Tx.T_Exclamation({_word:s.data.firstname}) );
+;     t.setAnim(TA_Point);
+;     200;
+;     s.jump(1.5);
+;     700;
+;     t.say(Tx.T_ToTheCorner, 0xB00000);
+;     t.setDir(1);
+;     t.setAnim(TA_Point);
+;     fx.airWave(t, t.getDir());
+;     shake(0.3, 400);
+;     500;
+;   L_CornerStart :
+;     getStudent(sid).goto(c);
+;     1000;
+;
+; La marche jusqu'au coin, son retour a la fin de la punition (L_CornerEnd) et le
+; choix du coin ne sont pas joues ici : ils suivent l'etat « Au coin »
+; (StudentCorner.au3), que le skill pose a sa resolution. La partition ne garde que
+; l'attente de L_CornerStart, pendant laquelle l'eleve se met en route.
+Func SkillScore_BuildToTheCorner($iSkillId, $iTarget)
+    Local $aSteps[15][$SAT_COLS] = [ _
+            [$SKS_FACE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_SAY, "T_Exclamation", 0, "word", "", 0, 0], _
+            [$SKS_POSE, $SKS_TA_POINT, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 200, 0, 0, 0, 0, 1], _
+            [$SKS_JUMP, $SKS_WHO_TARGET, 1.5, 0, 0, 0, 0], _
+            [$SKS_WAIT, 700, 0, 0, 0, 0, 1], _
+            [$SKS_SAY, "T_ToTheCorner", 0, "", "", $SKS_SAY_RGB_CORNER, 0], _
+            [$SKS_FACE, 1, 0, 0, 0, 0, 0], _
+            [$SKS_POSE, $SKS_TA_POINT, 0, 0, 0, 0, 0], _
+            [$SKS_FX, $TCS_GFX_AIRWAVE, $SKS_WHO_TEACHER, String($SKS_DIR_CURRENT), $PAL_SOURCE, 0, 0], _
+            [$SKS_SHAKE, 0.3, 400, 0, 0, 0, 0], _
+            [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
+            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 1000, 0, 0, 0, 0, 1], _
+            [$SKS_END, 0, 0, 0, 0, 0, 0] _
+            ]
+    Return $aSteps
+EndFunc
+
+;--- Contre attaque (geste Smite) ---------------------------------------------
+
+; Manager.hx:6850, TAction.Smite. Aucun skill de l'original ne le porte chez nous :
+; il est donne a « Contre attaque » (issue #1135), la riposte de James.
+;
+;     s.lookAt(0,0);
+;     fx.words(t, [Tx.T_Speach], 5, 1);
+;     t.setAnim(TA_Explain);
+;     1000;
+;     t.setAnim(TA_Palm);
+;     fx.airWave(t, 0);
+;     fx.palmLight(t, 0x60FF00, 4, 20);
+;     SBANK.teacherAttack03().play();
+;     300>>SBANK.teacherAttack02().play();
+;     200;
+;     SBANK.bigHit01().play();
+;     s.lookAt(1,0);
+;     s.pull(0.2, 0);
+;     fx.slices(s, 1);
+;     fx.flashBang(0.25,500);
+;     s.setAnim(SA_Surprise);
+;     300;
+;     SBANK.bigHit02().play();
+;     s.lookAt(-1,0);
+;     s.pull(-0.1, 0);
+;     fx.slices(s, 1);
+;     fx.flashBang(0.5,500);
+;     t.setAnim(TA_ChargeStand);
+;   else
+;     s.pull(0,0, 200);
+;     s.lookAt(0,0);
+;     s.updatePose();
+;
+; Le premier regard de cote est pose apres la surprise (cf. en-tete).
+Func SkillScore_BuildSmite($iSkillId, $iTarget)
+    Local $aSteps[28][$SAT_COLS] = [ _
+            [$SKS_LOOK, $SKS_WHO_TARGET, 0, 0, 0, 0, 0], _
+            [$SKS_WORDS, $SKS_WHO_TEACHER, "T_Speach", 5, 1, 0, 0], _
+            [$SKS_POSE, $SKS_TA_EXPLAIN, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 1000, 0, 0, 0, 0, 1], _
+            [$SKS_POSE, $SKS_TA_PALM, 0, 0, 0, 0, 0], _
+            [$SKS_FX, $TCS_GFX_AIRWAVE, $SKS_WHO_TEACHER, "0", $PAL_SOURCE, 0, 0], _
+            [$SKS_FX, $TCS_GFX_PALM_LIGHT, $SKS_WHO_TEACHER, "4,20", $FX_COL_ORIG_SMITE_GREEN, 0, 0], _
+            [$SKS_SFX, $SKS_SFX_TEACHER_ATTACK_03, 0, 0, 0, 0, 0], _
+            [$SKS_SFX, $SKS_SFX_TEACHER_ATTACK_02, 0, 0, 300, 0, 0], _
+            [$SKS_WAIT, 200, 0, 0, 0, 0, 1], _
+            [$SKS_SFX, $SKS_SFX_BIG_HIT_01, 0, 0, 0, 0, 0], _
+            [$SKS_SPOSE, $SKS_WHO_TARGET, $SKS_SA_SURPRISE, 0, 0, 0, 0], _
+            [$SKS_LOOK, $SKS_WHO_TARGET, 1, 0, 0, 0, 0], _
+            [$SKS_OFFSET, $SKS_WHO_TARGET, 0.2, 0, 0, 0, 0], _
+            [$SKS_FX, $TCS_GFX_SLICES, $SKS_WHO_TARGET, "1", $PAL_SOURCE, 0, 0], _
+            [$SKS_FLASH, 0.25, 500, 0, 0, 0, 0], _
+            [$SKS_WAIT, 300, 0, 0, 0, 0, 1], _
+            [$SKS_SFX, $SKS_SFX_BIG_HIT_02, 0, 0, 0, 0, 0], _
+            [$SKS_LOOK, $SKS_WHO_TARGET, -1, 0, 0, 0, 0], _
+            [$SKS_OFFSET, $SKS_WHO_TARGET, -0.1, 0, 0, 0, 0], _
+            [$SKS_FX, $TCS_GFX_SLICES, $SKS_WHO_TARGET, "1", $PAL_SOURCE, 0, 0], _
+            [$SKS_FLASH, 0.5, 500, 0, 0, 0, 0], _
+            [$SKS_POSE, $SKS_TA_CHARGE_STAND, 0, 0, 0, 0, 0], _
+            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_OFFSET, $SKS_WHO_TARGET, 0, 0, 200, 0, 0], _
+            [$SKS_LOOK, $SKS_WHO_TARGET, 0, 0, 0, 0, 0], _
+            [$SKS_SPOSE_CLEAR, $SKS_WHO_TARGET, 0, 0, 0, 0, 0], _
             [$SKS_END, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
