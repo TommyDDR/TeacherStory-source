@@ -748,7 +748,6 @@ Func RenderOutGameUi_DrawGameView()
     PetUnlockOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
-    NodeEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hFinalGraphics
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth

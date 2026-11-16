@@ -62,6 +62,34 @@ Func Render_WorldToScreenY($fY)
     Return $fY
 EndFunc
 
+; Hors classe (NavRoom.au3, US #1165) : la suite ne joue que la classe.
+Func NavRoom_HasGrid($iSceneType)
+    #forceref $iSceneType
+    Return False
+EndFunc
+
+Func NavRoom_Build($iSceneType)
+    #forceref $iSceneType
+EndFunc
+
+Func NavRoom_GetOrigin($iSceneType, ByRef $fX, ByRef $fY)
+    #forceref $iSceneType, $fX, $fY
+EndFunc
+
+Func NavRoom_StandFacing($iSceneType, $iX, $iY, ByRef $iDx, ByRef $iDy)
+    #forceref $iSceneType, $iX, $iY, $iDx, $iDy
+    Return False
+EndFunc
+
+Func Input_IsKeyDown($iKey)
+    #forceref $iKey
+    Return False
+EndFunc
+
+Func MissionEnd_IsActive()
+    Return False
+EndFunc
+
 ; --- Mise en place ----------------------------------------------------------
 
 ; Classe 3 x 8 sans la colonne 3 (une allee), un eleve assis par table.

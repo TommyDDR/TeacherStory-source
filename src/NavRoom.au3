@@ -1,0 +1,293 @@
+#include-once
+
+; ============================================================================
+; Navigation hors classe (US #1165) : salle des profs et maison
+; ----------------------------------------------------------------------------
+; La grille de l'original (NavGrid_BuildStaffRoom, NavGrid_BuildHome) posee sur
+; nos decors, et les reperes des mises en scene. NavClass.au3 deplace James
+; dans la grille de la salle active, classe comme hors classe ; ce module lui
+; donne les donnees propres aux deux pieces.
+;
+; Calage : centre de la case (0, 0) au sol, relatif au coin de rendu de la
+; piece, releve sur le calque du mobilier (chaises, tables, porte : chaque
+; meuble pose par addFurnMc tombe sur sa case de l'original).
+;
+; Reperes : une case (le point d'arret, getStandPoint) et, pour les meubles ou
+; James s'installe (canape, chaise de correction, ordinateur, pied du lit), un
+; point monde ou il glisse une fois arrive -- le pull de l'original, regle sur
+; nos poses. Les reperes ou rien ne glisse peuvent garder un point d'ancrage
+; (bulles et textes poses sur le meuble).
+;
+; Deplacement libre (Manager.hx l. 3817) : hors arret maladie, un clic sur le
+; sol envoie James sur la case visee (sa premiere voisine libre si elle est
+; bloquee), avec un repere au sol (fx.moveFeedBack).
+; ============================================================================
+
+Global Const $NAV_STAFF_FLOOR_X0 = 152.5
+Global Const $NAV_STAFF_FLOOR_Y0 = 30.25
+Global Const $NAV_HOME_FLOOR_X0 = 86
+Global Const $NAV_HOME_FLOOR_Y0 = 6
+
+; Notre Einstein est dessine une case plus loin du mur que celui de l'original
+; (0, 9) : sa case bloque, et James lui parle depuis sa droite.
+Global Const $NAV_STAFF_EINSTEIN_X = 1
+Global Const $NAV_STAFF_EINSTEIN_Y = 9
+
+; Reperes de la salle des profs.
+Global Enum _
+        $NAV_STAFF_SPOT_SPAWN = 0, _
+        $NAV_STAFF_SPOT_REST_COUCH, _
+        $NAV_STAFF_SPOT_REST_EXIT, _
+        $NAV_STAFF_SPOT_CORRECT_CHAIR, _
+        $NAV_STAFF_SPOT_CORRECT_EXIT, _
+        $NAV_STAFF_SPOT_COMPUTER, _
+        $NAV_STAFF_SPOT_COMPUTER_EXIT, _
+        $NAV_STAFF_SPOT_GO_TO_CLASS, _
+        $NAV_STAFF_SPOT_GO_TO_CLASS_EXIT, _
+        $NAV_STAFF_SPOT_COFFEE, _
+        $NAV_STAFF_SPOT_RANKING, _
+        $NAV_STAFF_SPOT_EINSTEIN, _
+        $NAV_STAFF_SPOT_PEGGY, _
+        $NAV_STAFF_SPOT_EDDY, _
+        $NAV_STAFF_SPOT_COUNT
+
+; Reperes de la maison.
+Global Enum _
+        $NAV_HOME_SPOT_SPAWN = 0, _
+        $NAV_HOME_SPOT_COMPUTER, _
+        $NAV_HOME_SPOT_COMPUTER_EXIT, _
+        $NAV_HOME_SPOT_REST_COUCH, _
+        $NAV_HOME_SPOT_REST_EXIT, _
+        $NAV_HOME_SPOT_CORRECT_CHAIR, _
+        $NAV_HOME_SPOT_CORRECT_CHAIR_EXIT, _
+        $NAV_HOME_SPOT_ENTER_BED, _
+        $NAV_HOME_SPOT_INTERRUPTEUR, _
+        $NAV_HOME_SPOT_COUNT
+
+; Colonnes : case x, case y, point x, point y (relatifs au coin de rendu ; -999
+; = aucun), glisse vers le point (1) ou simple ancrage (0).
+Global Const $NAV_ROOM_NO_POINT = -999
+Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
+        [4, 2, -999, -999, 0], _ ; SPAWN : une case sous la porte (entree)
+        [1, 7, 59, 81, 1], _      ; REST_COUCH : assis sur le canape
+        [1, 7, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (0, 7)
+        [2, 5, 100, 81, 1], _     ; CORRECT_CHAIR : assis devant les copies
+        [2, 5, -999, -999, 0], _  ; CORRECT_EXIT : gotoXY(2, 5) de la correction
+        [3, 1, 161, 42, 1], _     ; COMPUTER : assis devant l'ordinateur
+        [3, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (2, 1)
+        [4, 2, -999, -999, 0], _  ; GO_TO_CLASS : devant la porte
+        [4, 1, -999, -999, 0], _  ; GO_TO_CLASS_EXIT : EXIT
+        [6, 1, -999, -999, 0], _  ; COFFEE : point d'arret de la machine (6, 0)
+        [1, 4, -999, -999, 0], _  ; RANKING : point d'arret du liege (0, 4)
+        [2, 9, -999, -999, 0], _  ; EINSTEIN : a sa droite
+        [5, 7, -999, -999, 0], _  ; PEGGY
+        [3, 3, -999, -999, 0] _   ; EDDY : devant sa chaise (3, 4)
+        ]
+Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
+        [3, 4, -999, -999, 0], _  ; SPAWN : gotoXY(EXIT.x + 2, EXIT.y) de l'entree
+        [5, 1, 120, 31, 1], _    ; COMPUTER : assis devant l'ordinateur
+        [5, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (4, 1)
+        [6, 1, 153, 42, 1], _    ; REST_COUCH : assis sur le canape
+        [6, 1, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (5, 0)
+        [5, 3, 99, 64, 1], _     ; CORRECT_CHAIR : assis au bureau
+        [5, 3, -999, -999, 0], _  ; CORRECT_CHAIR_EXIT : gotoXY(5, 3) de la correction
+        [1, 4, 49, 33, 1], _     ; ENTER_BED : au pied du lit, point d'arret du lit (0, 3)
+        [1, 4, 40, 25, 0] _      ; INTERRUPTEUR : point d'arret, ancre sur l'interrupteur
+        ]
+
+; Teacher.onArrive : sur le point d'arret d'un meuble, James se tourne vers lui
+; (getStandDir). Case du point d'arret, pas vers le meuble.
+Global $g_aNavStaffStandDirs[6][4] = [[3, 1, -1, 0], [1, 4, -1, 0], [6, 1, 0, -1], [5, 1, 0, -1], [1, 7, -1, 0], [2, 9, -1, 0]]
+Global $g_aNavHomeStandDirs[4][4] = [[3, 1, 1, 0], [5, 1, -1, 0], [6, 1, -1, 0], [1, 4, -1, 0]]
+
+; Repere au sol du clic (fx.moveFeedBack : cercle aplati qui grossit et
+; s'efface).
+Global Const $NAV_ROOM_FEEDBACK_MS = 400
+Global Const $NAV_ROOM_FEEDBACK_RADIUS = 5
+Global Const $NAV_ROOM_FEEDBACK_GROW = 6
+Global Const $NAV_ROOM_FEEDBACK_COLOR_RGB = 0x926FFB
+Global $g_fNavRoomFeedbackX = 0
+Global $g_fNavRoomFeedbackY = 0
+Global $g_fNavRoomFeedbackMs = -1
+
+; ============================================================================
+; Grilles
+; ============================================================================
+
+Func NavRoom_HasGrid($iSceneType)
+    Return ($iSceneType = $SCENE_TYPE_STAFF_ROOM Or $iSceneType = $SCENE_TYPE_HOME)
+EndFunc
+
+Func NavRoom_Build($iSceneType)
+    If $iSceneType = $SCENE_TYPE_HOME Then
+        NavGrid_BuildHome()
+        Return
+    EndIf
+    NavGrid_BuildStaffRoom()
+    NavGrid_SetBlocked($NAV_STAFF_EINSTEIN_X, $NAV_STAFF_EINSTEIN_Y, True)
+EndFunc
+
+; Coin de rendu de la piece, en monde.
+Func NavRoom_GetRenderOrigin($iSceneType, ByRef $iX, ByRef $iY)
+    If $iSceneType = $SCENE_TYPE_HOME Then
+        $iX = $HOME_RENDER_X
+        $iY = $HOME_RENDER_Y
+        Return
+    EndIf
+    $iX = $STAFF_ROOM_RENDER_X
+    $iY = $STAFF_ROOM_RENDER_Y
+EndFunc
+
+; Origine a passer a NavGrid_CaseToFeet pour que le centre de la case (0, 0)
+; tombe sur le calage de la piece.
+Func NavRoom_GetOrigin($iSceneType, ByRef $fX, ByRef $fY)
+    Local $iRx = 0, $iRy = 0
+    NavRoom_GetRenderOrigin($iSceneType, $iRx, $iRy)
+    Local $fAtZeroX = 0, $fAtZeroY = 0
+    NavGrid_CaseToFeet(0, 0, 0, 0, $fAtZeroX, $fAtZeroY)
+    If $iSceneType = $SCENE_TYPE_HOME Then
+        $fX = $iRx + $NAV_HOME_FLOOR_X0 - $fAtZeroX
+        $fY = $iRy + $NAV_HOME_FLOOR_Y0 - $fAtZeroY
+        Return
+    EndIf
+    $fX = $iRx + $NAV_STAFF_FLOOR_X0 - $fAtZeroX
+    $fY = $iRy + $NAV_STAFF_FLOOR_Y0 - $fAtZeroY
+EndFunc
+
+; ============================================================================
+; Reperes
+; ============================================================================
+
+; Ligne $iSpot de la table des reperes de la piece (False si hors table).
+Func NavRoom_SpotRow($iSceneType, $iSpot, ByRef $aRow)
+    Local $iSpotInt = Int($iSpot)
+    If $iSceneType = $SCENE_TYPE_HOME Then
+        If $iSpotInt < 0 Or $iSpotInt >= $NAV_HOME_SPOT_COUNT Then Return False
+        Local $aHome[5] = [$g_aNavHomeSpots[$iSpotInt][0], $g_aNavHomeSpots[$iSpotInt][1], _
+                $g_aNavHomeSpots[$iSpotInt][2], $g_aNavHomeSpots[$iSpotInt][3], $g_aNavHomeSpots[$iSpotInt][4]]
+        $aRow = $aHome
+        Return True
+    EndIf
+    If $iSceneType <> $SCENE_TYPE_STAFF_ROOM Then Return False
+    If $iSpotInt < 0 Or $iSpotInt >= $NAV_STAFF_SPOT_COUNT Then Return False
+    Local $aStaff[5] = [$g_aNavStaffSpots[$iSpotInt][0], $g_aNavStaffSpots[$iSpotInt][1], _
+            $g_aNavStaffSpots[$iSpotInt][2], $g_aNavStaffSpots[$iSpotInt][3], $g_aNavStaffSpots[$iSpotInt][4]]
+    $aRow = $aStaff
+    Return True
+EndFunc
+
+; Case (point d'arret) d'un repere.
+Func NavRoom_SpotCell($iSceneType, $iSpot, ByRef $iX, ByRef $iY)
+    Local $aRow[5]
+    If Not NavRoom_SpotRow($iSceneType, $iSpot, $aRow) Then Return False
+    $iX = $aRow[0]
+    $iY = $aRow[1]
+    Return True
+EndFunc
+
+; Point ou James glisse une fois sur la case du repere. False : aucun.
+Func NavRoom_SpotGlide($iSceneType, $iSpot, ByRef $fWorldX, ByRef $fWorldY)
+    Local $aRow[5]
+    If Not NavRoom_SpotRow($iSceneType, $iSpot, $aRow) Then Return False
+    If $aRow[4] = 0 Or $aRow[2] = $NAV_ROOM_NO_POINT Then Return False
+    Local $iRx = 0, $iRy = 0
+    NavRoom_GetRenderOrigin($iSceneType, $iRx, $iRy)
+    $fWorldX = $iRx + $aRow[2]
+    $fWorldY = $iRy + $aRow[3]
+    Return True
+EndFunc
+
+; Point monde d'un repere (ancrage des textes et des sauts) : son point s'il en
+; a un, sinon le point d'arret de James dans sa case.
+Func NavRoom_SpotWorld($iSceneType, $iSpot, ByRef $fWorldX, ByRef $fWorldY)
+    Local $aRow[5]
+    If Not NavRoom_SpotRow($iSceneType, $iSpot, $aRow) Then Return False
+    If $aRow[2] <> $NAV_ROOM_NO_POINT Then
+        Local $iRx = 0, $iRy = 0
+        NavRoom_GetRenderOrigin($iSceneType, $iRx, $iRy)
+        $fWorldX = $iRx + $aRow[2]
+        $fWorldY = $iRy + $aRow[3]
+        Return True
+    EndIf
+    NavClass_TeacherCellFeet($aRow[0], $aRow[1], $fWorldX, $fWorldY)
+    Return True
+EndFunc
+
+; getStandDir : sens du regard de James arrive sur la case, s'il est le point
+; d'arret d'un meuble.
+Func NavRoom_StandFacing($iSceneType, $iX, $iY, ByRef $iDx, ByRef $iDy)
+    If $iSceneType = $SCENE_TYPE_HOME Then Return NavRoom_FindStandDir($g_aNavHomeStandDirs, $iX, $iY, $iDx, $iDy)
+    If $iSceneType = $SCENE_TYPE_STAFF_ROOM Then Return NavRoom_FindStandDir($g_aNavStaffStandDirs, $iX, $iY, $iDx, $iDy)
+    Return False
+EndFunc
+
+Func NavRoom_FindStandDir(ByRef $aDirs, $iX, $iY, ByRef $iDx, ByRef $iDy)
+    For $i = 0 To UBound($aDirs) - 1
+        If $aDirs[$i][0] = $iX And $aDirs[$i][1] = $iY Then
+            $iDx = $aDirs[$i][2]
+            $iDy = $aDirs[$i][3]
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; ============================================================================
+; Deplacement libre au clic (Manager.hx l. 3817)
+; ============================================================================
+
+; freeMove() : salle des profs, et maison hors arret maladie.
+Func NavRoom_CanFreeMove()
+    If Scene_IsStaffRoom() Then Return True
+    If Scene_IsHome() Then Return Not Mission_IsCurrentSceneSickLeave()
+    Return False
+EndFunc
+
+; Clic sur le sol (apres les objets cliquables) : James part vers la case.
+; Rend True si le clic est consomme.
+Func NavRoom_HandleFloorClick()
+    If Not NavRoom_CanFreeMove() Then Return False
+    If TeacherCutscene_IsActive() Or Teacher_HasSpecialAnimation() Then Return False
+    Local $iMouseX = 0, $iMouseY = 0
+    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then Return False
+    Local $fWorldX = Render_ScreenToWorldX($iMouseX)
+    Local $fWorldY = Render_ScreenToWorldY($iMouseY)
+    NavClass_EnsureGrid()
+    Local $iX = 0, $iY = 0
+    NavClass_FeetToCell($fWorldX, $fWorldY, $iX, $iY)
+    If Not NavGrid_NearestFreeCell($iX, $iY, $NAV_ACTOR_TEACHER) Then Return False
+    $g_fNavRoomFeedbackX = $fWorldX
+    $g_fNavRoomFeedbackY = $fWorldY
+    $g_fNavRoomFeedbackMs = 0
+    $g_tScene[$SCENE_PROF_RESTING] = False
+    NavClass_TeacherGotoCell($iX, $iY, TeacherTired_GetWalkSpeedMult())
+    Return True
+EndFunc
+
+; Marche libre de James hors cinematique : une image. Appele par Teacher_Update.
+; Rend True tant qu'il marche ; a l'arrivee, Teacher_Update prend la pose
+; d'arret (pyjama compris).
+Func NavRoom_UpdateFreeWalk()
+    If Not NavRoom_HasGrid(Int($g_tScene[$SCENE_ACTIVE_TYPE])) Then Return False
+    If Not NavClass_TeacherIsMoving() Then Return False
+    Return Not NavClass_TeacherUpdate()
+EndFunc
+
+; Repere au sol du clic, dans la couche des effets.
+Func NavRoom_DrawFeedback($hGraphics)
+    If $g_fNavRoomFeedbackMs < 0 Or $hGraphics = 0 Then Return
+    $g_fNavRoomFeedbackMs += NavClass_GetDeltaMs()
+    If $g_fNavRoomFeedbackMs >= $NAV_ROOM_FEEDBACK_MS Or Not NavRoom_HasGrid(Int($g_tScene[$SCENE_ACTIVE_TYPE])) Then
+        $g_fNavRoomFeedbackMs = -1
+        Return
+    EndIf
+    Local $fT = $g_fNavRoomFeedbackMs / $NAV_ROOM_FEEDBACK_MS
+    Local $fRadius = $NAV_ROOM_FEEDBACK_RADIUS + $NAV_ROOM_FEEDBACK_GROW * $fT
+    Local $iAlpha = Int(255 * (1 - $fT))
+    Local $hPen = _GDIPlus_PenCreate(BitOR(BitShift($iAlpha, -24), $NAV_ROOM_FEEDBACK_COLOR_RGB), Render_ScaledSize(1))
+    Local $fW = Render_ScaledSize($fRadius * 2)
+    Local $fH = $fW * 0.6
+    _GDIPlus_GraphicsDrawEllipse($hGraphics, Render_WorldToScreenX($g_fNavRoomFeedbackX) - $fW / 2, _
+            Render_WorldToScreenY($g_fNavRoomFeedbackY) - $fH / 2, $fW, $fH, $hPen)
+    _GDIPlus_PenDispose($hPen)
+EndFunc

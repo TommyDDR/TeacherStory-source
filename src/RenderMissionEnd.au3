@@ -391,6 +391,8 @@ Func MissionEnd_Continue()
     EndIf
 
     Scene_SetActiveScene(Mission_GetNextSceneAfterCourse())
+    ; James entre par la porte (US #1165).
+    Room_BeginEntrance()
 EndFunc
 
 ; Mission validee (objectif atteint) : on cloture la mission (statut completed,
@@ -408,6 +410,7 @@ Func Mission_ValidateAndGoHome()
     Save_InvalidateCompletedMissionCount()
 
     Scene_SetActiveScene($SCENE_TYPE_HOME)
+    Room_BeginEntrance()
     ; Persiste la scene HOME + le statut pour revenir au hub apres rechargement.
     Save_SaveGame()
 EndFunc
