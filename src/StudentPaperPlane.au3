@@ -78,7 +78,10 @@ EndFunc
 ; vol en ms -- c'est elle que la partition attend avant d'appliquer les degats.
 ; 0 quand rien n'est parti (index invalide, hors classe, distance nulle) : la
 ; partition enchaine alors sans attendre plutot que de bloquer.
-Func StudentPaperPlane_Launch($iStudent)
+;
+; $iFlightMs > 0 impose la duree du vol : celle du projObject de l'original
+; (vitesse 2, issue #1136), calculee par la partition. 0 = vitesse de marche.
+Func StudentPaperPlane_Launch($iStudent, $iFlightMs = 0)
     StudentPaperPlane_Reset()
     If Not Scene_IsSchool() Then Return 0
 
@@ -101,6 +104,7 @@ Func StudentPaperPlane_Launch($iStudent)
     $g_iPaperPlaneWorldY = $iFromY
 
     $g_fPaperPlaneFlightMs = Int($fDist * 1000 / $PAPER_PLANE_SPEED)
+    If $iFlightMs > 0 Then $g_fPaperPlaneFlightMs = Int($iFlightMs)
     $g_fPaperPlaneElapsedMs = 0
     $g_bPaperPlaneFlying = True
     Return $g_fPaperPlaneFlightMs

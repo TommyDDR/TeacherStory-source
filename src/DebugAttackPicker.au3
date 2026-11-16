@@ -116,7 +116,7 @@ EndFunc
 
 ; L'eleve clique lance l'attaque en attente. Meme point d'entree que le tour des
 ; eleves : la popup du nom, la mise en scene et les effets suivent le chemin
-; normal (StudentAttacks_ApplyAttack -> StudentAttackAnim_Start -> $SATK_RESOLVE).
+; normal (StudentAttacks_ApplyAttack -> StudentAttackAnim_Start -> $SKS_RESOLVE).
 Func DebugAttackPicker_LaunchOnStudent($iStudent)
     Local $iIndex = $g_iDebugAttackPickerPendingAttack
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentAttacks) Then

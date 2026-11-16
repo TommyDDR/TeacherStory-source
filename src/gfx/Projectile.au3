@@ -308,6 +308,13 @@ Func Projectile_SetPixel($iIndex, $bPixel)
 	$g_aJPixel[$iIndex] = $bPixel
 EndFunc   ;==>Projectile_SetPixel
 
+; Retarde le depart d'un projectile deja cree (son p.delay), en images de simulation :
+; les postillons de l'original partent a i * 0.5 image d'ecart (issue #1136).
+Func Projectile_SetDelay($iIndex, $fDelayFrames)
+	If $iIndex < 0 Then Return
+	$g_aJDelay[$iIndex] = $fDelayFrames
+EndFunc   ;==>Projectile_SetDelay
+
 ; Donne une RECETTE DE MISE A JOUR a un projectile deja cree (son p.onUpdate). $fAmp est
 ; l'amplitude que la recette consomme : la hauteur de la cloche pour $PRJ_UPD_ARC, rien
 ; pour $PRJ_UPD_MOUSE, qui n'a aucun etat par projectile a porter.

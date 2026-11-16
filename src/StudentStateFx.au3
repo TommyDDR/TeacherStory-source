@@ -132,7 +132,7 @@ EndFunc
 
 ; Coup d'envoi d'une teinte de tete quelconque (US #1007) : couleur et durees de
 ; montee / descente libres. Le flash de l'enerve ci-dessus en est le premier
-; client, une mise en scene d'attaque le deuxieme ($SATK_HEAD_TINT).
+; client, le fx.teint des partitions le deuxieme ($SKS_TEINT, issue #1136).
 ; Une teinte deja en cours sur cet eleve est REMPLACEE : la derniere demande
 ; gagne, plutot que de melanger deux couleurs dans un seul palier.
 Func StateFx_BeginHeadTint($iStudent, $iRgb, $iInMs, $iOutMs)

@@ -119,6 +119,81 @@ Func SkillScoreUnits_BurnIn($fT)
     Return 1 - $fU * $fU * $fU
 EndFunc
 
+; Courbe de Bezier cubique des tweens de l'original (mt.deepnight.Tweenie) : les
+; quatre points de controle, de 0 a 1.
+Func SkillScoreUnits_Bezier($fT, $fP0, $fP1, $fP2, $fP3)
+    If $fT <= 0 Then Return $fP0
+    If $fT >= 1 Then Return $fP3
+    Local $fU = 1 - $fT
+    Return $fU * $fU * $fU * $fP0 + 3 * $fU * $fU * $fT * $fP1 + 3 * $fU * $fT * $fT * $fP2 + $fT * $fT * $fT * $fP3
+EndFunc
+
+; TEaseOut : bezier(0, 0.5, 1, 1). Depart franc, arrivee douce (fx.teint).
+Func SkillScoreUnits_EaseOut($fT)
+    Return SkillScoreUnits_Bezier($fT, 0, 0.5, 1, 1)
+EndFunc
+
+; TEaseIn : bezier(0, 0, 0.5, 1). Depart lent (le shakeX d'« Odeur deplaisante »).
+Func SkillScoreUnits_EaseIn($fT)
+    Return SkillScoreUnits_Bezier($fT, 0, 0, 0.5, 1)
+EndFunc
+
+; fx.teint(iso, col, ratio, duration) : part de la couleur melee au sprite a
+; l'instant $fT (0..1) -- ratio x sin(t x 3.14), t suivant le TEaseOut du tween.
+Func SkillScoreUnits_TeintFactor($fRatio, $fT)
+    If $fT <= 0 Or $fT >= 1 Then Return 0
+    Local $f = $fRatio * Sin(SkillScoreUnits_EaseOut($fT) * 3.14)
+    If $f < 0 Then Return 0
+    Return $f
+EndFunc
+
+; Instant (0..1) ou la teinte culmine : sin(EaseOut(t) x 3.14) est maximal quand
+; EaseOut(t) = 0.5. Les eleves n'ont qu'une teinte de tete en deux temps, montee
+; puis descente ; c'est la part de la duree a donner a la montee.
+Func SkillScoreUnits_TeintPeakT()
+    Local $fLo = 0, $fHi = 1
+    For $i = 1 To 30
+        Local $fMid = ($fLo + $fHi) / 2
+        If SkillScoreUnits_EaseOut($fMid) < 0.5 Then
+            $fLo = $fMid
+        Else
+            $fHi = $fMid
+        EndIf
+    Next
+    Return ($fLo + $fHi) / 2
+EndFunc
+
+; Color.lighten / Color.darken de l'original, par canal : vers le blanc ou vers le
+; noir de la part $fRatio (pop() : texte eclairci de 0.4, contour assombri de 0.5).
+Func SkillScoreUnits_Lighten($iRgb, $fRatio)
+    Local $iOut = 0
+    For $iShift = 16 To 0 Step -8
+        Local $iC = BitAND(BitShift($iRgb, $iShift), 0xFF)
+        $iC = Int($iC + (255 - $iC) * $fRatio + 0.5)
+        If $iC > 255 Then $iC = 255
+        $iOut = BitOR(BitShift($iOut, -8), $iC)
+    Next
+    Return $iOut
+EndFunc
+
+Func SkillScoreUnits_Darken($iRgb, $fRatio)
+    Local $iOut = 0
+    For $iShift = 16 To 0 Step -8
+        Local $iC = BitAND(BitShift($iRgb, $iShift), 0xFF)
+        $iC = Int($iC * (1 - $fRatio) + 0.5)
+        If $iC < 0 Then $iC = 0
+        $iOut = BitOR(BitShift($iOut, -8), $iC)
+    Next
+    Return $iOut
+EndFunc
+
+; Altitude d'un projectile en cloche a la progression $fP (0..1) : le
+; « sin(progress x 3.14) x h » des onUpdate de l'original (petard, projObject).
+Func SkillScoreUnits_ArcLift($fP, $fHeight)
+    If $fP <= 0 Or $fP >= 1 Then Return 0
+    Return Sin($fP * 3.14) * $fHeight
+EndFunc
+
 ; Direction de l'original (0..3, Teacher.setDir) vers la vue et le miroir du jeu.
 ; L'original montre le clip de DOS pour 0 et 3, de FACE pour 1 et 2, et retourne le
 ; sprite pour 0 et 1. La feuille du jeu est calee sur l'ancienne (#1141) : sans

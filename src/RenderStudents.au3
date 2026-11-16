@@ -467,7 +467,7 @@ Func Render_DrawDepthSortedClassroom()
     ; (Scene_IsStudentSelectionMode) et les trois glows de sequence a un test de
     ; phase ; les evaluer par table les payait 24 fois pour un resultat unique.
     Local $bSelectionMode = Scene_IsStudentSelectionMode()
-    Local $bGlowSequence = (SkillScore_IsGlowSequenceActive() Or StudentAttackAnim_IsGlowSequenceActive())
+    Local $bGlowSequence = SkillScore_IsGlowSequenceActive()
     ; Cache de layout garanti frais par le Scene_EnsureTableLayoutCache ci-dessus :
     ; on lit directement $g_aTableDepthY/$g_aTableWorldX au lieu de repasser par les
     ; getters (Render_GetTableGroupDepthY / Scene_GetTableWorldX), qui rappellent
@@ -896,28 +896,13 @@ Func Render_GetStudentGlowKind($iIndex, $bDefeated, $bSelectionMode, $bGlowSeque
     EndIf
 
     If $bGlowSequenceActive Then
-        ; Contour clignotant d'une partition de James (fx.blink, issue #1134) : il
-        ; prime sur les autres, le temps de la sequence. Son PALIER d'opacite entre
-        ; dans la cle -- 30 + palier, hors des valeurs ci-dessous --, chaque palier
-        ; recuit donc le composite de la table, borne par $STATE_FX_PULSE_STEPS.
+        ; Contour clignotant d'une partition (fx.blink, issues #1134 et #1136 : un
+        ; skill de James ou une attaque d'eleve) : il prime sur les autres, le temps
+        ; de la sequence. Son PALIER d'opacite entre dans la cle -- 30 + palier,
+        ; hors des valeurs ci-dessous --, chaque palier recuit donc le composite de
+        ; la table, borne par $STATE_FX_PULSE_STEPS.
         If SkillScore_IsStudentGlowing($iIndex) Then
             Return 30 + SkillScore_GetBlinkStep($iIndex)
-        EndIf
-
-        ; Glow du lanceur d'une attaque d'eleve (US #1006) : meme mecanique, et pas
-        ; de chevauchement possible avec le precedent -- les eleves ne ripostent
-        ; qu'une fois l'action de James entierement resolue.
-        If StudentAttackAnim_IsStudentGlowing($iIndex) Then
-            Return 6
-        EndIf
-
-        ; Contour en fondu d'une attaque d'eleve (#1049) : le PALIER entre dans la
-        ; cle, chaque palier recuit le composite de la table -- 10 + palier, pour
-        ; rester hors des valeurs 0..6. Le fondu etant quantifie
-        ; ($STATE_FX_PULSE_STEPS), cela borne les recuits a deux fois 8.
-        Local $iFadeStep = StudentAttackAnim_GetFadeGlowStep($iIndex)
-        If $iFadeStep > 0 Then
-            Return 10 + $iFadeStep
         EndIf
     EndIf
 
@@ -1270,19 +1255,10 @@ Func Render_IsStudentInvisible($iStudentIndex)
     Return State_StudentHasEtat($iStudentIndex, 9)
 EndFunc
 
-; Nuage de fumee (issue #658) quand un eleve redevient visible (fin de l'etat
-; Invisible), centre sur son sprite. Reutilise le systeme de particules deja
-; en place pour la teleportation en pyjama de James (cf. Home_SpawnPyjamaSmoke).
+; Fin de l'etat Invisible (issue #658) : l'eleve reapparait. Figure de l'original
+; (L_RemoveState, Manager.hx:5562, issue #1136) : fumee 0xE5E5E5 et petit saut.
 Func Student_SpawnReappearSmoke($iStudentId)
-    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
-        Return
-    EndIf
-
-    Local $iScrX = Render_WorldToScreenX($g_aStudents[$iStudentId][$STUDENT_WORLD_X])
-    Local $iScrY = Render_WorldToScreenY($g_aStudents[$iStudentId][$STUDENT_WORLD_Y])
-    Local $iCenterX = $iScrX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT) + Int(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH) / 2)
-    Local $iCenterY = $iScrY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) + Int(Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT) / 2)
-    Particles_SpawnSmokePuff($iCenterX, $iCenterY)
+    SkillScore_PlayInvisibilityEnd($iStudentId)
 EndFunc
 
 Func Render_CreateDefeatedStudentImageAttributes()
@@ -1402,18 +1378,15 @@ Func Render_DrawOutUiHoveredStudentArrowToGraphics($hGraphics)
 EndFunc
 
 Func Render_DrawStudentGlow($iIndex, $iX, $iY)
-    ; Priorite : partition de James > attaque > attaque en fondu > actif > survol >
+    ; Priorite : partition (skill de James ou attaque d'eleve) > actif > survol >
     ; selectionnable. Meme ordre que Render_GetStudentGlowKind, qui sert de cle de
     ; cache au composite de table.
     Local $iBlinkStep = SkillScore_GetBlinkStep($iIndex)
     Local $bBlinkGlow = ($iBlinkStep > 0)
-    Local $bAttackGlow = StudentAttackAnim_IsStudentGlowing($iIndex)
-    Local $iFadeStep = StudentAttackAnim_GetFadeGlowStep($iIndex)
-    Local $bFadeGlow = ($iFadeStep > 0)
     Local $bActiveGlow = ($iIndex >= 0 And $iIndex < UBound($g_aStudentGlowActive) And $g_aStudentGlowActive[$iIndex])
     Local $bStrongGlow = Student_ShouldGlow($iIndex)
     Local $bSelectableGlow = Student_ShouldShowSelectableGlow($iIndex)
-    If Not $bBlinkGlow And Not $bAttackGlow And Not $bFadeGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
+    If Not $bBlinkGlow And Not $bActiveGlow And Not $bStrongGlow And Not $bSelectableGlow Then
         Return
     EndIf
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
@@ -1421,10 +1394,9 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     EndIf
 
     Local $hGlowBitmap = 0
-    If $bBlinkGlow Or $bAttackGlow Or $bFadeGlow Then
-        ; Le contour d'une partition de James et le fondu partagent le cache du
-        ; contour d'attaque : meme geometrie, leur couleur y a ete cuite a
-        ; l'armement (SkillScore_StartBlink, StudentAttackAnim_BeginFadeGlow).
+    If $bBlinkGlow Then
+        ; Le contour d'une partition a son cache, celui du contour d'attaque : sa
+        ; couleur y a ete cuite a l'armement (SkillScore_StartBlink).
         If $iIndex >= UBound($g_aStudentAttackGlowBitmap) Then
             Return
         EndIf
@@ -1448,7 +1420,7 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     EndIf
 
     Local $iGlowWidth = 0, $iGlowHeight = 0
-    If $bBlinkGlow Or $bAttackGlow Or $bFadeGlow Then
+    If $bBlinkGlow Then
         $iGlowWidth = $g_iStudentAttackGlowBitmapW
         $iGlowHeight = $g_iStudentAttackGlowBitmapH
     ElseIf $bActiveGlow Then
@@ -1474,18 +1446,12 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
     Local $iGlowDstX = $iCompositeDstX - Int(($iGlowDstWidth - $iCompositeDstWidth) / 2)
     Local $iGlowDstY = $iCompositeDstY - Int(($iGlowDstHeight - $iCompositeDstHeight) / 2)
 
-    ; Fondu (#1049) : seul contour d'eleve a porter un alpha, d'ou les attributs de
-    ; fondu, comme le contour rose de James (US #1023). Le bitmap source est lu tel
-    ; quel : la matrice de couleur s'applique a lui, pas a sa copie PARGB.
-    ; Pas de branche de fondu si la priorite a retenu le clignotant : $bAttackGlow
-    ; passe avant. Le contour d'une partition de James (fx.blink) porte lui aussi
-    ; une opacite, et passe avant les deux.
+    ; Le contour d'une partition (fx.blink) porte une opacite : seul contour
+    ; d'eleve dans ce cas, d'ou les attributs de fondu, comme le contour rose de
+    ; James (US #1023). Le bitmap source est lu tel quel : la matrice de couleur
+    ; s'applique a lui, pas a sa copie PARGB.
     Local $iAlphaStep = 0
-    If $bBlinkGlow Then
-        $iAlphaStep = $iBlinkStep
-    ElseIf $bFadeGlow And Not $bAttackGlow Then
-        $iAlphaStep = $iFadeStep
-    EndIf
+    If $bBlinkGlow Then $iAlphaStep = $iBlinkStep
     If $iAlphaStep > 0 Then
         ; Handle partage (issue #737), ne pas disposer.
         Local $hFadeAttribs = Render_ApplyFadeImageAttributes(StateFx_PulseRatio($iAlphaStep))

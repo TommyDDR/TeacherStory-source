@@ -57,11 +57,8 @@ Func Test_TapScatter()
                 $aSites[$i][1] & " ne tire plus son eparpillement au hasard")
     Next
 
-    ; Les rafales des attaques d'eleves transmettent le RANG de l'exemplaire :
-    ; sans lui, toute la rafale retomberait au rang 0, au meme point.
-    Local $sSay = _Test_TapScatterFuncBody("StudentAttackAnim.au3", "StudentAttackAnim_Say")
-    _ok(StringRegExp($sSay, '\$TCS_TAP_TEXT_LIFE_MS,\s*\$i\)') = 1, _
-            "la rafale d'une attaque d'eleve transmet le rang de chaque exemplaire")
+    ; (Les attaques d'eleves jouent desormais le fx.symbols / fx.words de
+    ; l'original, des particules : issue #1136.)
 
     ; --- Montee commune du tap de base -----------------------------------------
     Local $sMain = FileRead(@ScriptDir & "\..\src\main.au3")

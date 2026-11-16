@@ -184,8 +184,8 @@ Func Test_StateFxTiming()
     _eq(StateFx_BobCyclesDurationMs(0, 200), 0, "aucun bond demande : rien a attendre")
     _eq(StateFx_BobCyclesDurationMs(-2, 200), 0, "nombre de bonds negatif borne a 0")
     ; La duree tombe PILE sur un debut de cycle, ou la courbe est en bas : c'est
-    ; pourquoi le pilote doit remettre la tete a sa place en sortant, et pourquoi
-    ; StudentAttackAnim_ClearBob existe.
+    ; pourquoi un pilote qui prend la main sur le bond doit remettre la tete a sa
+    ; place en sortant.
     _eq(StateFx_LoopBobY(StateFx_BobCyclesDurationMs(3, 200), 200, $STATE_FX_LAUGH_BOB_PX), _
             $STATE_FX_LAUGH_BOB_PX, "la fin des bonds tombe sur un debut de cycle, tete basse")
 

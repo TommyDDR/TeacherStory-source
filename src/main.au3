@@ -164,25 +164,6 @@ Global Const $COLOR_SMOKE_TINT_RGB = 0xCBD5E3       ; teinte de base des nuages 
 ; laisse intact -- un blanc devient ce rouge, un noir reste noir (les contours du
 ; pixel art ne bougent pas). Cf. Render_ApplyStudentHeadTintAttributes.
 Global Const $COLOR_STUDENT_HEAD_ANGER_RGB = 0xFF4040
-; Vert vers lequel la tete d'un eleve peut etre teintee par une mise en scene
-; d'attaque (US #1007). Meme teinte MULTIPLICATIVE que le rouge ci-dessus, meme
-; courbe et memes paliers : seule la couleur change, elle voyage en parametre.
-Global Const $COLOR_STUDENT_HEAD_TINT_GREEN_RGB = 0x40FF60
-; Palette du contour clignotant du lanceur d'une attaque d'eleve (US #1006).
-; Le rouge est celui de la mise en scene generique, les deux autres sont ceux que
-; reclament des attaques precises (bleu pour « Regard obsedant », sombre pour
-; « Demotivation »).
-;
-; POURQUOI UN GRIS ET NON UN NOIR : le sombre a ete choisi pour aller avec les
-; effets de particules de la meme attaque, que le moteur ne savait composer qu'en
-; ADDITIF -- un noir pur n'y ecrivait rien. Ces effets ont depuis leur propre noir
-; ($FX_COL_ATTACK_BLACK, compose par la couche sombre du moteur, US #1051) ; le
-; contour garde ce gris tres sombre.
-Global Const $COLOR_STUDENT_ATTACK_GLOW_RED_RGB = 0xFF2020
-Global Const $COLOR_STUDENT_ATTACK_GLOW_BLUE_RGB = 0x2080FF
-Global Const $COLOR_STUDENT_ATTACK_GLOW_DARK_RGB = 0x303030
-; Contour en fondu de la victime de « Punaises » (#1049), quand elle devient debile.
-Global Const $COLOR_STUDENT_ATTACK_GLOW_THUMBTACKS_RGB = 0x906153
 Global Const $TEXT_RENDER_HINT = 1
 Global Const $FONT_SMALL = 1
 Global Const $FONT_MEDIUM = 2
@@ -437,7 +418,7 @@ Global Const $STUDENT_GLOW_COLOR_RGB = 0xA0FFFF
 Global Const $SWAP_EMPTY_SEAT_GLOW_RADIUS = 3
 ; Glow clignotant du lanceur d'une attaque d'eleve (US #1006). UN anneau : les
 ; mises en scene demandent un contour d'un pixel de large. Sa COULEUR change d'une
-; attaque a l'autre ($COLOR_STUDENT_ATTACK_GLOW_*) -- d'ou le recuit a la demande
+; partition a l'autre (fx.blink, issue #1136) -- d'ou le recuit a la demande
 ; de Student_EnsureAttackGlowBitmap. Les partitions de James (fx.blink, issue
 ; #1134) cuisent le leur dans le meme cache.
 Global Const $STUDENT_ATTACK_GLOW_RING_COUNT = 1
@@ -957,41 +938,6 @@ Global $g_aSkillScoreBuilders[0][$SKILLSCORE_COLS]
 ; t.goto({x:num, y:RHEI-2})), ou tout pres de l'eleve (t.goto(s.getClosePoint())).
 ; Declarees ici : SkillAnimKit.au3, qui les lit, est inclus avant SkillScore.au3.
 Global Enum $SKS_APPROACH_ATTACK = 0, $SKS_APPROACH_COLUMN, $SKS_APPROACH_CLOSE
-
-;--- Etat de reaction des eleves, mutualise (US #978) ------------------------
-;
-; Sept modules tenaient le MEME triplet d'etat -- phase courante, horloge de la
-; phase, eleve vise -- avec leurs propres globals, et recopiaient a l'identique
-; le test de table qui saute et le calcul de son decalage vertical.
-;
-; La table les tient tous. Les SLOTS SONT STATIQUES, en Global Enum, et non
-; distribues a l'execution : Au3Check attrape ainsi une faute de frappe sur un
-; slot, la ou un enregistrement par chaine resterait muet.
-;
-; Ce qui reste chez chaque module : ses PHASES (leurs noms et leur nombre lui
-; sont propres -- HOLD, TALK, WRITE, SHAKE...), ses constantes de reglage
-; ($X_HOP_PX/_HOP_MS/_HOLD_MS, qui portent du sens editorial) et son Update, qui
-; enchaine ses phases a lui. Seule convention imposee : la phase IDLE vaut 0.
-;
-; Les skills de James ne s'en servent plus depuis leurs partitions (issue
-; #1134, SkillScore.au3 tient ses propres mouvements d'eleves) : seules les
-; attaques d'eleves l'occupent encore.
-Global Enum _
-        $SKILLHOP_SLOT_STUDENT_ATTACK = 0, _
-        $SKILLHOP_SLOT_COUNT
-
-; Colonnes : l'etat courant, puis le reglage du saut pose au demarrage (quelle
-; valeur de phase est LE saut, sa duree, sa hauteur en pixels MONDE).
-Global Enum _
-        $SKILLHOP_PHASE = 0, _
-        $SKILLHOP_MS, _
-        $SKILLHOP_STUDENT, _
-        $SKILLHOP_HOP_PHASE, _
-        $SKILLHOP_HOP_MS, _
-        $SKILLHOP_HOP_PX, _
-        $SKILLHOP_COLS
-Global $g_aSkillHop[$SKILLHOP_SLOT_COUNT][$SKILLHOP_COLS]
-Global $g_bSkillHopInit = False
 
 ; Sorties du hook de decalage de table : Call() ne sachant pas passer de ByRef,
 ; les modules qui bougent une table sur DEUX axes ecrivent ici. Lues juste apres
@@ -1938,12 +1884,6 @@ Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
 ; (remplissage clair, contour = même teinte en plus foncé pour rester lisible).
 Global Const $TEACHER_CRIT_TEXT_COLOR = 0xFF49ACC2
 Global Const $TEACHER_CRIT_OUTLINE_COLOR = 0xFF399CB2
-; Texte flottant du cri de « Bruit strident » (clé [S_HorribleNoise], issue #1047),
-; même style bordé : jaune d'oeuf, contour brun. En RGB comme $TWINOID_FLOAT_COLOR :
-; ces couleurs traversent une ligne de partition (Int() 32 bits) avant le semeur,
-; qui leur rend son alpha opaque.
-Global Const $STUDENT_NOISE_TEXT_RGB = 0xF7D552
-Global Const $STUDENT_NOISE_OUTLINE_RGB = 0x8E6400
 ; Texte flottant "-X" affiché sur l'assistant étranger : HP qu'il a perdus en
 ; absorbant des dégâts à la place de James.
 Global Const $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR = 0xFFFDA169
@@ -2445,19 +2385,19 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Boite a outils commune des animations de skill (US #978) : juste avant le bloc
 ; des *Anim.au3, qui sont ses seuls appelants.
 #include "SkillAnimKit.au3"
-; Mises en scene des attaques d'ELEVES (US #1006). Apres SkillAnimKit.au3, dont
-; il emprunte le slot de saut mutualise ($SKILLHOP_PHASE_IDLE), et apres
-; StudentSay.au3, TeacherLogic.au3, Gfx.au3 et SoundSystem.au3, dont il fait
-; jouer les repliques, les taps, les effets et les sons.
-; Avion en papier (US #1009) : le projectile SPRITE de la mise en scene ci-dessous,
-; son seul appelant. Inclus avant elle, dont il porte un pas.
-#include "StudentPaperPlane.au3"
-#include "StudentAttackAnim.au3"
-; Partitions de skill de James fideles a l'original (issues #1133, #1134). Apres
-; StudentAttackAnim.au3, qui inclut le moteur de timeline (StudentAnimTimeline.au3)
-; qu'elles partagent, et apres Gfx.au3, SoundSystem.au3 et TeacherCutscene.au3.
+; Partitions fideles a l'original : celles des skills de James (issues #1133,
+; #1134) et celles des attaques d'eleves (issue #1136), jouees par le meme moteur
+; (SkillScore.au3, sur la timeline de StudentAnimTimeline.au3). Apres Gfx.au3,
+; SoundSystem.au3 et TeacherCutscene.au3.
+#include "StudentAnimTimeline.au3"
 #include "SkillScore.au3"
 #include "SkillScoreBook.au3"
+; Avion en papier (US #1009) : le projectile SPRITE d'une partition d'attaque.
+#include "StudentPaperPlane.au3"
+#include "StudentAttackScoreBook.au3"
+; Mises en scene des attaques d'ELEVES (US #1006, #1136) : registre, annonce,
+; fin commune et verrou de phase autour des partitions ci-dessus.
+#include "StudentAttackAnim.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
 #include "ExerciseWriting.au3"
 ; L'eleve « Au coin » (rendu d'etat, issue #1135) : sa marche au coin et retour.

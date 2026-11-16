@@ -6415,6 +6415,14 @@ Global Const $FX_COL_ORIG_DARK_RED     = 82        ; Manager.hx:7452 Question vi
 Global Const $FX_COL_ORIG_AMBER        = 83        ; Manager.hx:7240 Sonnerie, palmLight(t, 0xFFB300)
 ; Les teintes des partitions de l'issue #1135.
 Global Const $FX_COL_ORIG_SMITE_GREEN  = 84        ; Manager.hx:6858 Smite, palmLight(t, 0x60FF00, 4, 20)
+; Les teintes des attaques d'eleves (doStudentAction, issue #1136).
+Global Const $FX_COL_ORIG_FIRECRACKER  = 85        ; Manager.hx:7697 Petard, drawBox(5, 2, 0xD70000)
+Global Const $FX_COL_ORIG_PELLET       = 86        ; Manager.hx:7780 Boulette, projObject(..., 0xEAE8DF, 3, 3)
+Global Const $FX_COL_ORIG_COBBLE       = 87        ; Manager.hx:7854 Pave, projObject(..., 0xC0C0C0, 7, 4)
+Global Const $FX_COL_ORIG_COBBLE_SMOKE = 88        ; Manager.hx:7856 Pave, smokeBomb(teacher, 0x535353)
+Global Const $FX_COL_ORIG_TAUNT_ORANGE = 89        ; Manager.hx:7995 Insulte, surprise(s, 0xFF9300)
+Global Const $FX_COL_ORIG_SMELL_GREEN  = 90        ; Manager.hx:8025 Odeur, smoke(s, 0x8AB53C, 0.6, 8)
+Global Const $FX_COL_ORIG_INVISIBLE_SMOKE = 91     ; Manager.hx:8116 Cape, smoke(s, 0xE5E5E5, 0.8)
 
 ; Alias : couleurs de l'original deja portees par une entree source plus haut. Meme
 ; valeur, meme index -- l'alias ne fait que nommer la teinte.
@@ -6425,11 +6433,14 @@ Global Const $FX_COL_ORIG_HEAL_TXT  = $FX_COL_SHINE        ; Const.HEAL_TXT_COLO
 Global Const $FX_COL_ORIG_GOLD      = $FX_COL_NOVA         ; 0xFFD900
 Global Const $FX_COL_ORIG_YELLOW    = $FX_COL_RAINDOTS     ; 0xFFFF00
 Global Const $FX_COL_ORIG_PURE_RED  = $FX_COL_DOTSEXPL     ; 0xFF0000, Apprentissage avance
+Global Const $FX_COL_ORIG_ELASTIC   = $FX_COL_ROW          ; 0xFFBF00, Elastique meurtrier
+Global Const $FX_COL_ORIG_STONE     = $FX_COL_PROJOBJECT   ; 0xB3B9CE, Lance-pierre et avion
+Global Const $FX_COL_ORIG_THUMBTACK = $FX_COL_ITEMRAIN     ; 0xD9CEB9, Punaises
 
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 85
+Global Const $CFG_PALETTE_BASES = 92
 
 ; Les couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
@@ -6457,7 +6468,8 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		0x10EFEA, 0x8080C0, 0x70DF00, 0xFF8000, 0xFF6C00, 0xFA2B05, 0x0393FC, 0xA99EDA, _
 		$CFG_TS_ATK_COLOR, $CFG_TS_DMG_COLOR, $CFG_TS_BASE_COLOR, _
 		0x9EADC7, 0x54B87E, 0xFE5301, 0xE36A6A, 0x3C0000, 0xFFB300, _
-		0x60FF00]
+		0x60FF00, _
+		0xD70000, 0xEAE8DF, 0xC0C0C0, 0x535353, 0xFF9300, 0x8AB53C, 0xE5E5E5]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 
