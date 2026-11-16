@@ -1287,10 +1287,10 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; il ne reapparait qu'a la porte, apres le passage (JamesScooter_End).
     JamesScooter_SetTeacherHidden($bScooterArrival)
 
-    Local $iJamesCorridorStartX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
-    Local $iJamesCorridorStartY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
-    Local $iJamesInsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
-    Local $iJamesInsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
+    Local $iJamesCorridorStartX = NavClass_SpotFeetX($NAV_SPOT_CORRIDOR)
+    Local $iJamesCorridorStartY = NavClass_SpotFeetY($NAV_SPOT_CORRIDOR)
+    Local $iJamesInsideX = NavClass_SpotFeetX($NAV_SPOT_EXIT)
+    Local $iJamesInsideY = NavClass_SpotFeetY($NAV_SPOT_EXIT)
 
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
@@ -1316,7 +1316,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "CourseArrivalBanner_Trigger", 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalStudentsLookLeft", 0, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DOOR_OUTSIDE, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_CRAVATE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
@@ -1327,7 +1327,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
             [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BONJOUR, 0, 0, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_GoodMorning"), $iSayMs, 1, 0, 0], _
@@ -1335,7 +1335,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalShowGoodMorning", 0, 0, 0, 0], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalSeatAllStudents", 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DESK, 0, 0, 0], _
             [$TCS_SAY, $sStartNativeSay, $iStartNativeSayMs, 1, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_CROISE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
@@ -1345,7 +1345,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalRevealStudentBars", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_CALL, "AssistVisual_ArrivalGoPost", 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SCRIBE, 0, 0, 0, 1], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
@@ -1527,16 +1527,16 @@ EndFunc
 ; La salle n'a pas de neon : l'extinction de l'original n'a pas d'equivalent.
 Func School_BuildCourseEndCutscene($iCause)
     Local $iWin = ($iCause = $MISSION_END_CAUSE_VICTORY_PERFECT) ? 1 : 0
-    Local $iOutsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
-    Local $iOutsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
+    Local $iOutsideX = NavClass_SpotFeetX($NAV_SPOT_DOOR_OUTSIDE)
+    Local $iOutsideY = NavClass_SpotFeetY($NAV_SPOT_DOOR_OUTSIDE)
 
     Local $aSteps[24][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingStart", $iWin)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DESK)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingDismiss", $iWin)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, 0, 0.6)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_EXIT, 0, 0.6)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iOutsideX, $iOutsideY)
@@ -1544,7 +1544,7 @@ Func School_BuildCourseEndCutscene($iCause)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_CORRIDOR)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps

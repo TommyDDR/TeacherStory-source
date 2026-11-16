@@ -76,7 +76,7 @@ Global Const $CORRIDOR_PROF_FEET_TO_ANCHOR_Y = -17
 ; skateboarder, voleur, motard, vieux, cf. StreetActorCommon.au3) : une seule
 ; position scalaire k, decroissante, sur un axe fixe.
 ;
-; Origine k = 0 : le node DOOR_EXT, resolu depuis ScenePath a chaque frame
+; Origine k = 0 : le repere DOOR_OUTSIDE, resolu depuis ScenePath a chaque frame
 ; (aucune coord en dur, la ligne suit celle de James). k > 0 = au-dela de la
 ; porte (cote apparition), k < 0 = descente vers la classe et au-dela.
 Global Const $CORRIDOR_PROF_AXIS_DX = 2
@@ -126,10 +126,10 @@ EndFunc
 ; Geometrie
 ; ============================================================================
 
-; Node ScenePath de l'ecole (espace pieds, ligne du sol de James) -> ancre monde.
-Func CorridorProf_NodeToAnchor($iNodeId, ByRef $fX, ByRef $fY)
-    $fX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $iNodeId) + $CORRIDOR_PROF_FEET_TO_ANCHOR_X
-    $fY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $iNodeId) + $CORRIDOR_PROF_FEET_TO_ANCHOR_Y
+; Repere de la classe ($NAV_SPOT_*, espace pieds, US #1160) -> ancre monde.
+Func CorridorProf_NodeToAnchor($iSpot, ByRef $fX, ByRef $fY)
+    $fX = NavClass_SpotFeetX($iSpot) + $CORRIDOR_PROF_FEET_TO_ANCHOR_X
+    $fY = NavClass_SpotFeetY($iSpot) + $CORRIDOR_PROF_FEET_TO_ANCHOR_Y
 EndFunc
 
 ; ============================================================================
@@ -257,10 +257,10 @@ Func CorridorProf_Draw($hGraphics)
         Return
     EndIf
 
-    ; Origine de la ligne (k = 0) = node DOOR_EXT, resolu a chaque frame, puis
+    ; Origine de la ligne (k = 0) = repere DOOR_OUTSIDE, resolu a chaque frame, puis
     ; deplacement de k unites le long de l'axe iso.
     Local $fLineX = 0, $fLineY = 0
-    CorridorProf_NodeToAnchor($SCHOOL_PATH_NODE_DOOR_EXT, $fLineX, $fLineY)
+    CorridorProf_NodeToAnchor($NAV_SPOT_DOOR_OUTSIDE, $fLineX, $fLineY)
     Local $fWorldX = $fLineX + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DX)
     Local $fWorldY = $fLineY + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DY)
 

@@ -384,6 +384,9 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
     ScenePath_ClearCurrentPath()
+    ; Grille de la classe (US #1160) : James s'arrete, la salle peut changer.
+    NavClass_TeacherCancel()
+    NavClass_Invalidate()
     Hud_ClearSelection()
     Student_ClearActiveGlowSelection()
     ; Changement de scene : les eleves en deplacement (issue #583) terminent
@@ -690,6 +693,8 @@ Func Scene_AddTableFixed($iRow, $iCol)
 EndFunc
 
 Func Scene_GenerateStudents()
+    ; Nouvelle classe : chaque eleve tire sa vitesse de marche (US #1160).
+    NavClass_ResetStudentSpeeds()
     Local $bUseMissionStudents = (Mission_HasActive() And UBound($g_aMissionStudents) > 0)
     Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
     If $bUseMissionStudents Then

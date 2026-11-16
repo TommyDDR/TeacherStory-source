@@ -15,7 +15,7 @@
 ; (forcage), pour que le cours reste jouable.
 ;
 ; L'entree en cours est une petite cinematique scriptee (TeacherCutscene) : 3
-; "toc" au dessus de la porte, ouverture, James rejoint le node ATTACK et tape
+; "toc" au dessus de la porte, ouverture, James rejoint le repere ACT_SPOT et tape
 ; du pied, puis un billet de retard (assets/images/www/billet_retard.png) est
 ; affiche par dessus un voile sombre avec le nom de l'eleve et un motif tire au
 ; hasard dans le groupe aleatoire "m_retard".
@@ -26,21 +26,9 @@ Global Const $LATE_STUDENT_ROLL_PERCENT = 25
 Global Const $LATE_STUDENT_MIN_TURNS = 1
 Global Const $LATE_STUDENT_MAX_TURNS = 5
 
-; Duree du fondu d'apparition de l'eleve a la porte, et vitesse de marche : il
-; est en retard, il rejoint sa place a l'allure pressee partagee (issue #992).
+; Duree du fondu d'apparition de l'eleve a la porte. Il marche ensuite a sa
+; vitesse propre, dans la grille de la classe (US #1160).
 Global Const $LATE_STUDENT_FADEIN_MS = 150
-Global Const $LATE_STUDENT_WALK_SPEED = $SPEED_RUN
-; Distance (monde) en deca de laquelle on considere la cible atteinte.
-Global Const $LATE_STUDENT_ARRIVE_EPS = 1.0
-
-; Conversion d'un node (espace "pieds", comme les trajets de James) vers l'ancre
-; du sprite eleve. ATTENTION : ce n'est PAS l'offset grille->ancre de
-; StudentWalk_GridToAnchor (-5,-50), qui n'est correct qu'au voisinage des
-; tables (cf. AssistVisual_GridFeetToAnchor). Le composite eleve pose ses pieds
-; au sol en ancre + (COMPOSITE_LEFT + WIDTH/2, COMPOSITE_TOP + HEIGHT), donc pour
-; placer les pieds sur un point "pieds" P : ancre = P - cet offset.
-Global Const $LATE_STUDENT_FEET_TO_ANCHOR_X = -($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
-Global Const $LATE_STUDENT_FEET_TO_ANCHOR_Y = -($STUDENT_COMPOSITE_TOP + $STUDENT_COMPOSITE_HEIGHT)
 ; NIVEAU de police du billet (police "big" 1894_big.ttf) : comme partout dans le
 ; projet, la police "big" prend un niveau (pas des px) converti en taille par
 ; Render_NormalizeFontSize (6 * 2^(niveau-1) px), cf. Render_GetBigFont /
@@ -78,8 +66,8 @@ Global $g_bLateEntranceStartPending = False
 Global $g_hLateEntranceFadeTimer = 0
 Global $g_fLateEntranceAlpha = 1.0
 Global $g_bLateEntranceFacingRight = True
-Global $g_fLateEntranceTargetX = 0
-Global $g_fLateEntranceTargetY = 0
+; Mover de la grille qui porte l'acteur d'entree (NavMover.au3).
+Global $g_iLateEntranceMover = -1
 
 ; --- Tirage au demarrage du cours -------------------------------------------
 
@@ -259,7 +247,7 @@ EndFunc
 ; Choreographie (US #711), pilotee par TeacherCutscene pour James + un petit
 ; automate par frame (LateStudent_Update) pour l'eleve :
 ;   3 "toc" a la porte -> ouverture (sfx) -> l'eleve apparait en fondu a la
-;   porte -> marche jusqu'au node STUDENT_LATE -> James rejoint le node ATTACK
+;   porte -> marche jusqu'au repere STUDENT_LATE -> James rejoint le repere ACT_SPOT
 ;   et tape du pied -> billet de retard (voile + note) -> l'eleve marche
 ;   jusqu'a sa place et s'assoit -> James retourne au bureau.
 
@@ -285,7 +273,7 @@ Func LateStudent_StartEntranceCutscene()
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 6000)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LateFaceStudent", 0, 0, $iStudent)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LateWait", 0, 0, $iStudent)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_NoteShowCall")
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsNoteDismissed", 0)
@@ -294,7 +282,7 @@ Func LateStudent_StartEntranceCutscene()
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsSeatWalkDone", 8000)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_SeatArrivedCall")
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TeacherRest", 0, 0, $iStudent)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
     SceneScore_AddEnd($aSteps, $iRow)
     ; Le callback de fin assoit l'eleve (filet) et solde l'acteur d'entree.
@@ -303,9 +291,9 @@ EndFunc
 
 ; Convertit un node (espace "pieds" comme les trajets de James) en position
 ; d'ancre eleve (meme decalage que StudentWalk_GridToAnchor).
-Func LateStudent_NodeAnchor($iNode, ByRef $fX, ByRef $fY)
-    $fX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $iNode) + $LATE_STUDENT_FEET_TO_ANCHOR_X
-    $fY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $iNode) + $LATE_STUDENT_FEET_TO_ANCHOR_Y
+; Ancre d'eleve posee sur un repere de la classe ($NAV_SPOT_*).
+Func LateStudent_SpotAnchor($iSpot, ByRef $fX, ByRef $fY)
+    NavClass_SpotStudentAnchor($iSpot, $fX, $fY)
 EndFunc
 
 ; Place l'acteur d'entree a la porte, invisible, et demarre le fondu.
@@ -314,7 +302,7 @@ Func LateStudent_BeginFadeIn($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
     Local $fX = 0, $fY = 0
-    LateStudent_NodeAnchor($SCHOOL_PATH_NODE_DOOR, $fX, $fY)
+    LateStudent_SpotAnchor($NAV_SPOT_EXIT, $fX, $fY)
     $g_aStudents[$iStudent][$STUDENT_WORLD_X] = $fX
     $g_aStudents[$iStudent][$STUDENT_WORLD_Y] = $fY
     $g_aStudents[$iStudent][$STUDENT_SEATED] = False
@@ -327,9 +315,18 @@ Func LateStudent_BeginFadeIn($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 Func LateStudent_BeginWalkToNode($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; Cible visuelle : au-dela du node STUDENT_LATE (l'eleve avance dans la
-    ; salle, il ne s'arrete pas pile sur le node).
-    LateStudent_NodeAnchor($SCHOOL_PATH_NODE_STUDENT_LATE, $g_fLateEntranceTargetX, $g_fLateEntranceTargetY)
+    If $g_iLateEntranceStudent < 0 Then Return
+    ; L'eleve avance dans la salle jusqu'au repere STUDENT_LATE, a sa vitesse.
+    If Not NavMover_IsValid($g_iLateEntranceMover) Then
+        $g_iLateEntranceMover = NavMover_Create(NavClass_GetStudentSpeed($g_iLateEntranceStudent), $NAV_MIN_SPEED_STUDENT)
+    EndIf
+    NavMover_SetFinalInCase($g_iLateEntranceMover, -1, -1)
+    Local $fX = 0, $fY = 0
+    NavClass_StudentAnchorToCase(Number($g_aStudents[$g_iLateEntranceStudent][$STUDENT_WORLD_X]), _
+            Number($g_aStudents[$g_iLateEntranceStudent][$STUDENT_WORLD_Y]), $fX, $fY)
+    Local $iX = 0, $iY = 0
+    NavClass_SpotCell($NAV_SPOT_STUDENT_LATE, $iX, $iY)
+    NavClass_MoverGoto($g_iLateEntranceMover, $fX, $fY, $iX, $iY, $NAV_ACTOR_OTHER)
     LateStudent_StartMove()
 EndFunc
 
@@ -371,57 +368,14 @@ EndFunc
 ; et le siege sont dans la meme bande de rangees (sinon StudentWalk ferait une
 ; diagonale directe qui traverse la table). On reutilise les primitives de
 ; StudentWalk (squelette grille -> waypoints arrondis -> marcheur).
+; Trajet d'entree vers la place : la marche de tout eleve vers son siege, dans
+; la grille de la classe (s.seatBack()).
 Func LateStudent_StartSeatWalk($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
-    If Not Scene_IsSchool() Then Return False
-
-    Local $iTargetRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
-    Local $iTargetCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
-    If Scene_FindTableIndex($iTargetRow, $iTargetCol) < 0 Then Return False
-
-    Local $fStartRow = 0, $fStartCol = 0
-    If Not StudentWalk_AnchorToGrid(Number($g_aStudents[$iStudent][$STUDENT_WORLD_X]), Number($g_aStudents[$iStudent][$STUDENT_WORLD_Y]), $fStartRow, $fStartCol) Then
-        Return False
-    EndIf
-
-    ; Colonne libre (allee) la plus proche du siege : on la rejoint avant de
-    ; changer de rangee.
-    Local $iAisleCol = StudentWalk_FindAisleColumn($fStartCol, $iTargetCol)
-    If $iAisleCol < 0 Then $iAisleCol = $iTargetCol
-
-    Local $fTargetCorridor = $iTargetRow + $STUDENT_WALK_CORRIDOR_ROW_OFFSET
-
-    Local $aGrid[6][2]
-    Local $iN = 0
-    StudentWalk_AppendGridPoint($aGrid, $iN, $fStartRow, $fStartCol)
-    ; 1) LATERAL vers la colonne libre EN RESTANT sur la rangee de depart. Le node
-    ;    STUDENT_LATE est DEVANT les tables : cette rangee est libre, alors que
-    ;    caler d'abord sur le couloir juste derriere (rangee +0.25) traverserait la
-    ;    table situee derriere l'eleve. On change donc de colonne avant de reculer.
-    StudentWalk_AppendGridPoint($aGrid, $iN, $fStartRow, $iAisleCol)
-    ; 2) descendre/monter la colonne libre jusqu'au couloir de la rangee cible
-    StudentWalk_AppendGridPoint($aGrid, $iN, $fTargetCorridor, $iAisleCol)
-    ; 3) approche diagonale de la chaise (couloir cible -> 0.25 col avant le siege)
-    Local $fApproachCol = $iTargetCol
-    If $iAisleCol > $iTargetCol Then
-        $fApproachCol = $iTargetCol + $STUDENT_WALK_DIAGONAL_COL_OFFSET
-    ElseIf $iAisleCol < $iTargetCol Then
-        $fApproachCol = $iTargetCol - $STUDENT_WALK_DIAGONAL_COL_OFFSET
-    EndIf
-    StudentWalk_AppendGridPoint($aGrid, $iN, $fTargetCorridor, $fApproachCol)
-    StudentWalk_AppendGridPoint($aGrid, $iN, $iTargetRow, $iTargetCol)
-
-    Local $aPath[$STUDENT_WALK_MAX_POINTS][2]
-    Local $iCount = 0
-    StudentWalk_EmitWaypointsFromGrid($aGrid, $iN, $aPath, $iCount)
-    StudentWalk_CommitWalkerPath($iStudent, $aPath, $iCount, $STUDENT_EXIT_MODE_NONE)
-    Return True
+    Return StudentWalk_Start($iStudent)
 EndFunc
 
 Func LateStudent_StartMove()
     If $g_iLateEntranceStudent < 0 Then Return
-    ; Oriente le sprite selon le sens de deplacement horizontal.
-    $g_bLateEntranceFacingRight = ($g_fLateEntranceTargetX >= $g_aStudents[$g_iLateEntranceStudent][$STUDENT_WORLD_X])
     $g_fLateEntranceAlpha = 1.0
     $g_iLateEntrancePhase = $LATE_ENTRANCE_MOVING
 EndFunc
@@ -471,20 +425,25 @@ Func LateStudent_Update()
             EndIf
 
         Case $LATE_ENTRANCE_MOVING
-            Local $fDx = $g_fLateEntranceTargetX - $g_aStudents[$iStudent][$STUDENT_WORLD_X]
-            Local $fDy = $g_fLateEntranceTargetY - $g_aStudents[$iStudent][$STUDENT_WORLD_Y]
-            Local $fDist = Sqrt($fDx * $fDx + $fDy * $fDy)
-            Local $fStep = $LATE_STUDENT_WALK_SPEED * Engine_GetMoveDeltaSeconds()
-            If $fDist <= $LATE_STUDENT_ARRIVE_EPS Or $fDist <= $fStep Then
-                $g_aStudents[$iStudent][$STUDENT_WORLD_X] = $g_fLateEntranceTargetX
-                $g_aStudents[$iStudent][$STUDENT_WORLD_Y] = $g_fLateEntranceTargetY
-                ; Arrive au node STUDENT_LATE : il s'arrete et regarde a gauche
+            If NavMover_IsMoving($g_iLateEntranceMover) Then
+                NavMover_Update($g_iLateEntranceMover, NavClass_GetDeltaMs())
+                Local $iDx = 0, $iDy = 0
+                NavMover_GetDir($g_iLateEntranceMover, $iDx, $iDy)
+                If $iDx - $iDy <> 0 Then $g_bLateEntranceFacingRight = ($iDx - $iDy > 0)
+            EndIf
+            ; Position ecrite meme a l'arret (pose directe, animations coupees).
+            Local $fX = 0, $fY = 0
+            If NavMover_GetPos($g_iLateEntranceMover, $fX, $fY) Then
+                Local $fAnchorX = 0, $fAnchorY = 0
+                NavClass_CaseToStudentAnchor($fX, $fY, $fAnchorX, $fAnchorY)
+                $g_aStudents[$iStudent][$STUDENT_WORLD_X] = $fAnchorX
+                $g_aStudents[$iStudent][$STUDENT_WORLD_Y] = $fAnchorY
+            EndIf
+            If Not NavMover_IsMoving($g_iLateEntranceMover) Then
+                ; Arrive au repere STUDENT_LATE : il s'arrete et regarde a gauche
                 ; (vers James / la classe) pendant l'affichage du billet.
                 $g_bLateEntranceFacingRight = False
                 $g_iLateEntrancePhase = $LATE_ENTRANCE_HOLD
-            Else
-                $g_aStudents[$iStudent][$STUDENT_WORLD_X] += $fStep * ($fDx / $fDist)
-                $g_aStudents[$iStudent][$STUDENT_WORLD_Y] += $fStep * ($fDy / $fDist)
             EndIf
     EndSwitch
 EndFunc
@@ -500,6 +459,8 @@ Func LateStudent_EndEntrance()
 EndFunc
 
 Func LateStudent_ClearEntranceActor()
+    NavMover_Free($g_iLateEntranceMover)
+    $g_iLateEntranceMover = -1
     $g_iLateEntranceStudent = -1
     $g_iLateEntrancePhase = $LATE_ENTRANCE_NONE
     $g_fLateEntranceAlpha = 1.0
@@ -522,7 +483,7 @@ Func LateStudent_IsWalkingToSeat($iStudent)
 EndFunc
 
 ; True si les pieds de l'acteur d'entree doivent etre figes (frame 0) : il ne
-; marche pas (fondu a la porte ou arret au node STUDENT_LATE). Consomme par
+; marche pas (fondu a la porte ou arret au repere STUDENT_LATE). Consomme par
 ; Student_DrawCompositeLowerToGraphics.
 Func LateStudent_IsEntranceFeetFrozen($iStudent)
     If Not LateStudent_IsEntranceActor($iStudent) Then Return False

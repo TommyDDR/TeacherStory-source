@@ -27,6 +27,12 @@
 ; cases, tremblement, direction. Meme raison : sans dependance au jeu
 ; (tests/test_skill_score_units.au3).
 #include "SkillScoreUnits.au3"
+; Grille de navigation de l'original et deplacement case a case (US #1160) :
+; A*, couts, reperes de la classe, port d'Iso.update. Sans dependance au jeu
+; (tests/test_nav_grid.au3, tests/test_nav_mover.au3) ; ses constantes
+; ($NAV_SPOT_*...) sont lues par toutes les mises en scene de la classe.
+#include "NavGrid.au3"
+#include "NavMover.au3"
 ; Courbes des effets d'etat temporises (#1000). Meme raison d'etre incluse ICI :
 ; le module ne depend de rien, et ses constantes ($STATE_FX_ANGER_TINT_STEPS...)
 ; sont lues par le rendu comme par le pilote.
@@ -96,16 +102,18 @@ Global Const $WALK_FRAME_FAST_MS = 100
 ; glissent le long de l'axe isometrique (rue, couloir) avancent en interne en
 ; unites k par milliseconde, mais leur constante est DERIVEE de cette echelle
 ; par Speed_ToAxisK() -- ne jamais reintroduire un k reglable a la main.
+; En classe, les acteurs suivent la grille de l'original a leurs vitesses propres,
+; en cases par image (NavClass.au3, US #1160), et non cette echelle.
 ; Les vitesses de rue sont plus basses que celles de la salle : la rue est loin
 ; en arriere-plan, un passant y marche a 55 % de l'allure d'un eleve de la
 ; classe. C'est un effet de perspective, pas une autre echelle.
 Global Const $SPEED_WALK_SLOW = 16       ; le vieux
 Global Const $SPEED_WALK_STREET = 22     ; prof de couloir, passant + chien, tout nouveau pieton de rue
-Global Const $SPEED_WALK = 40            ; James (trajet auto), eleves, assistant, livreur en salle
+Global Const $SPEED_WALK = 40            ; James hors classe, avion en papier
 Global Const $SPEED_WALK_HURRIED = 45    ; voleur, livreur dans le couloir
 Global Const $SPEED_SKATE = 56           ; le skateboarder
 Global Const $SPEED_VEHICLE_SLOW = 90    ; le bus
-Global Const $SPEED_RUN = 100            ; eleve en retard, sortie de fin de cours, envol de Tizoc
+Global Const $SPEED_RUN = 100            ; envol de Tizoc
 Global Const $SPEED_VEHICLE_FAST = 112   ; la moto, le scooter de James
 ; Longueur d'une unite k, en px monde. Tous les acteurs d'axe partagent l'axe
 ; (dx = 2, dy = -1), donc une unite k vaut sqrt(2^2 + 1^2) = sqrt(5) px, partout
@@ -206,18 +214,10 @@ Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_Y = -12
 ; $JAMES_CELL_PAD_X / $JAMES_CELL_PAD_Y (JamesClipsData.au3, issue #1141).
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
+; Marche de James hors classe (graphe de nodes de la salle des profs et de la
+; maison). En classe, il suit la grille de l'original a sa vitesse propre
+; ($NAV_SPEED_TEACHER, NavClass.au3, US #1160).
 Global Const $JAMES_MOVE_SPEED = $SPEED_WALK
-; Conversion "ancre eleve" -> pieds de James, a poser sur toute position de
-; grille que James doit rejoindre : c'est ce qui permet de faire marcher James
-; sur le squelette de trajet des eleves (StudentWalk_EmitWaypointsFromGrid), ecrit
-; lui en espace ancre. X : meme decalage que le node porte
-; ($STUDENT_EXIT_FEET_TO_ANCHOR_X, de signe oppose). Y : cale la PROFONDEUR de
-; James sur celle d'un marcheur au meme point de grille (marcheur = ancre + 28,
-; James = pieds + 4), sinon il clignoterait devant/derriere la table qu'il longe.
-; Deux usages a ce jour : le ramassage d'objet (ClassroomObject.au3) et
-; l'approche « tout pres » des partitions de James (SkillScore.au3).
-Global Const $JAMES_FEET_TO_ANCHOR_X = 7
-Global Const $JAMES_FEET_TO_ANCHOR_Y = 24
 ; Bande de la veste au vent (US #802) : 4 frames de 6x6 posees par-dessus la
 ; veste de James. REGLE GENERALE (US #848) : elle souffle des que James affiche
 ; $JAMES_ANIM_BACK_CHARGE, quelle que soit la mise en scene qui a arme l'animation --
@@ -238,8 +238,6 @@ Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
 ; successives ne reprennent pas la bande en cours de cycle.
 Global $g_hJamesVesteVentTimer = 0
 Global $g_bJamesVesteVentOn = False
-; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
-Global Const $STUDENT_MOVE_SPEED = $SPEED_WALK
 ; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 cases
 ; parlantes de la pose ($JAMES_TALK_MOUTHS, issue #1099) sont enchainees (duree
 ; ci-dessous) pour simuler la parole (Teacher_GetMouthFrameIndex).
@@ -588,10 +586,6 @@ Global Const $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS = 150
 ; POCKET n'est jouee que sur ses 5 premieres frames (0..4) : la suite de la
 ; feuille ne sert pas au ramassage d'un objet.
 Global Const $CLASS_OBJECT_POCKET_LAST_FRAME = 4
-; Etapes de trajet de James pour le ramassage (argument du resolveur de chemin).
-Global Enum _
-        $CLASS_OBJECT_WALK_TO_OBJECT = 0, _
-        $CLASS_OBJECT_WALK_TO_FRONT
 ; Annonce de l'objet obtenu (bulle bloquante) puis commentaire lance en
 ; asynchrone pendant le retour de James au tableau.
 Global Const $CLASS_OBJECT_SAY_MS = 1000
@@ -738,7 +732,7 @@ Global $HOME_PATH_NODE_BAIGNOIRE = 0
 
 ; Mise en scene d'un skill en classe (issue #684, cf. SkillCast.au3) : nature
 ; de l'usage differe derriere la cinematique d'attaque, qui determine quelle
-; fonction d'application est rejouee a l'arrivee sur le node ATTACK.
+; fonction d'application est rejouee a l'arrivee sur le repere ACT_SPOT.
 Global Enum _
         $SKILL_CAST_KIND_SINGLE = 0, _
         $SKILL_CAST_KIND_PAIR, _
@@ -902,7 +896,7 @@ Global Enum _
         $SKILLSCORE_COLS
 Global $g_aSkillScoreBuilders[0][$SKILLSCORE_COLS]
 ; Approches de James avant la partition (SkillAnim_RegisterScore, issue #1134) :
-; le node ATTACK, le pied de la colonne visee (« Hurler le cours » :
+; le repere ACT_SPOT, le pied de la colonne visee (« Hurler le cours » :
 ; t.goto({x:num, y:RHEI-2})), ou tout pres de l'eleve (t.goto(s.getClosePoint())).
 ; Declarees ici : SkillAnimKit.au3, qui les lit, est inclus avant SkillScore.au3.
 Global Enum $SKS_APPROACH_ATTACK = 0, $SKS_APPROACH_COLUMN, $SKS_APPROACH_CLOSE
@@ -933,19 +927,6 @@ Global Const $ATTACK_FX_TO_LOSS_MS = 500
 ; de gain d'XP d'un eleve battu passe devant, le suivant part des qu'elle est
 ; finie.
 Global Const $SEQUENCED_STEP_MS = 250
-
-Global $SCHOOL_PATH_NODE_BACKBOARD = 0
-Global $SCHOOL_PATH_NODE_DESKTOP = 0
-Global $SCHOOL_PATH_NODE_DOOR = 0
-Global $SCHOOL_PATH_NODE_ATTACK = 0
-Global $SCHOOL_PATH_NODE_DOOR_EXT = 0
-Global $SCHOOL_PATH_NODE_JAMES_COULOIR = 0
-Global $SCHOOL_PATH_NODE_BONJOUR = 0
-Global $SCHOOL_PATH_NODE_FOREIN_ASSISTANT = 0
-Global $SCHOOL_PATH_NODE_STUDENT_LATE = 0
-Global $SCHOOL_PATH_NODE_FRONT_TABLES = 0
-Global $SCHOOL_PATH_NODE_WAIT_STUDENT = 0
-Global $SCHOOL_PATH_NODE_VIDEOPROJ = 0
 
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
@@ -2231,6 +2212,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassNeighborhood.au3"
 #include "StateEngine.au3"
 #include "ScenePath.au3"
+#include "NavClass.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
 #include "CollectionItemsModel.au3"
@@ -2317,7 +2299,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TeacherCutscene.au3"
 #include "CourseArrivalBanner.au3"
 #include "GoodMorningSplash.au3"
-#include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
 #include "SkillCast.au3"
@@ -6168,6 +6149,8 @@ Func Show_Fps()
 EndFunc
 
 Func Render_DrawScenePathDebug($hGraphics)
+    ; Classe : grille de navigation (US #1160), basculee par F8.
+    NavClass_DrawDebug($hGraphics)
     If Not NodeEditor_IsActive() Or $hGraphics = 0 Then
         Return
     EndIf

@@ -229,7 +229,7 @@ Func SkillAnim_RegisterScore(ByRef $aSkillIds, $sBuilder, $iApproach = 0)
     Next
 EndFunc
 
-; Approche de James avant la partition de ce skill (0 = node ATTACK).
+; Approche de James avant la partition de ce skill (0 = repere ACT_SPOT).
 Func SkillAnim_FindScoreApproach($iSkillId)
     SkillAnim_EnsureRegistered()
     Local $iId = Int($iSkillId)

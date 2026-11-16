@@ -1,9 +1,13 @@
 #include-once
 
-; Graphe de navigation des scenes (issue #492). Fonctions ScenePath_*
+; Graphe de navigation des scenes hors classe (issue #492). Fonctions ScenePath_*
 ; extraites de main.au3 sans modification. Les globals ($g_aScenePath*) et
-; constantes ($SCENE_PATH_*, $SCHOOL_PATH_NODE_*...) restent declares dans
-; main.au3 (references aussi hors de ces fonctions) et sont vus au runtime.
+; constantes ($SCENE_PATH_*...) restent declares dans main.au3 (references aussi
+; hors de ces fonctions) et sont vus au runtime.
+;
+; La classe n'a plus de graphe depuis l'US #1160 : ses deplacements passent par
+; la grille de navigation de l'original (NavGrid.au3, NavClass.au3). La salle des
+; profs et la maison gardent le leur jusqu'a l'US hors classe de l'epic #1167.
 
 Func ScenePath_ClearCurrentPath()
     $g_iSceneMovePathCount = 0
@@ -72,16 +76,12 @@ Func ScenePath_SetNode($iSceneType, $iNodeId, $iX, $iY, $iNodeType = $SCENE_PATH
     $g_aScenePathNodeType[$iSceneType][$iNodeId] = $iNodeType
 EndFunc
 
-; Coord monde absolue d'un node, recomposee a partir du storage. Pour SCHOOL,
-; les nodes sont stockes en relatif a la classroom active : on ajoute l'offset
-; $SCENE_ACTIVE_ROOM_X/Y a la lecture pour que le pathfinding et le rendering
-; obtiennent la coord world reelle. Slot vide -> renvoie 0 (compatible avec
-; les checks "(X=0 et Y=0) = vide" mais prefer ScenePath_IsNodeEmpty).
+; Coord monde absolue d'un node. Slot vide -> renvoie 0 (compatible avec les
+; checks "(X=0 et Y=0) = vide" mais prefer ScenePath_IsNodeEmpty).
 Func ScenePath_GetNodeWorldX($iSceneType, $iNodeId)
     Local $iRawX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
     Local $iRawY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
     If $iRawX = 0 And $iRawY = 0 Then Return 0
-    If $iSceneType = $SCENE_TYPE_SCHOOL Then Return $iRawX + $g_tScene[$SCENE_ACTIVE_ROOM_X]
     Return $iRawX
 EndFunc
 
@@ -89,18 +89,12 @@ Func ScenePath_GetNodeWorldY($iSceneType, $iNodeId)
     Local $iRawX = $g_aScenePathNodeWorldX[$iSceneType][$iNodeId]
     Local $iRawY = $g_aScenePathNodeWorldY[$iSceneType][$iNodeId]
     If $iRawX = 0 And $iRawY = 0 Then Return 0
-    If $iSceneType = $SCENE_TYPE_SCHOOL Then Return $iRawY + $g_tScene[$SCENE_ACTIVE_ROOM_Y]
     Return $iRawY
 EndFunc
 
 ; Stocke un node a partir d'une coord world absolue (typiquement venue d'un
-; clic souris dans l'editeur). Pour SCHOOL, soustrait l'offset classroom avant
-; storage pour que la coord soit classroom-invariante.
+; clic souris dans l'editeur).
 Func ScenePath_SetNodeWorldPos($iSceneType, $iNodeId, $iWorldX, $iWorldY, $iNodeType = $SCENE_PATH_NODE_TYPE_INTEREST)
-    If $iSceneType = $SCENE_TYPE_SCHOOL Then
-        $iWorldX -= $g_tScene[$SCENE_ACTIVE_ROOM_X]
-        $iWorldY -= $g_tScene[$SCENE_ACTIVE_ROOM_Y]
-    EndIf
     ScenePath_SetNode($iSceneType, $iNodeId, $iWorldX, $iWorldY, $iNodeType)
 EndFunc
 
@@ -275,58 +269,6 @@ Func ScenePath_EnsureGraphsInitialized()
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_14, $iNode_18)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_15, $iNode_16)
     ScenePath_AddLink($SCENE_TYPE_HOME, $iNode_15, $iNode_18)
-
-    ; Coords stockees en RELATIF a la classroom active : la coord world
-    ; absolue est recomposee a la lecture via ScenePath_GetNodeWorldX/Y
-    ; en ajoutant $g_tScene[$SCENE_ACTIVE_ROOM_X/Y]. Permet d'utiliser le
-    ; meme jeu de nodes pour les 3 classrooms (room_1/2/3) du school.
-
-    ; === SCHOOL === (NodeEditor F8 export)
-    ; Les nodes labelises requierent une declaration globale
-    ;   Global $SCHOOL_PATH_NODE_<LABEL> = 0
-    ; hors de cette fonction. Les anonymes restent locaux.
-
-    $SCHOOL_PATH_NODE_BACKBOARD         = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 102, 137, "BACKBOARD")
-    $SCHOOL_PATH_NODE_DESKTOP           = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 110, 124, "DESKTOP")
-    $SCHOOL_PATH_NODE_DOOR              = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 63, 91, "DOOR")
-    $SCHOOL_PATH_NODE_ATTACK            = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 120, 131, "ATTACK")
-    $SCHOOL_PATH_NODE_DOOR_EXT          = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 38, 64, "DOOR_EXT")
-    $SCHOOL_PATH_NODE_JAMES_COULOIR     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, -60, 113, "JAMES_COULOIR")
-    $SCHOOL_PATH_NODE_BONJOUR           = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 92, 101, "BONJOUR")
-    $SCHOOL_PATH_NODE_FOREIN_ASSISTANT  = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 75, 113, "FOREIN_ASSISTANT")
-    $SCHOOL_PATH_NODE_STUDENT_LATE      = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 145, 116, "STUDENT_LATE")
-    $SCHOOL_PATH_NODE_FRONT_TABLES      = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 155, 122, "FRONT_TABLES")
-    $SCHOOL_PATH_NODE_WAIT_STUDENT      = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 99, 117, "WAIT_STUDENT")
-    $SCHOOL_PATH_NODE_VIDEOPROJ         = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 164, 157, "VIDEOPROJ")
-    Local $iNode_13                     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 89, 105, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_14                     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 109, 133, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_15                     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 103, 107, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-    Local $iNode_16                     = ScenePath_AddNamedNode($SCENE_TYPE_SCHOOL, 141, 129, "", $SCENE_PATH_NODE_TYPE_WAYPOINT)
-
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, $iNode_14)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, $iNode_14)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, $SCHOOL_PATH_NODE_WAIT_STUDENT)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, $SCHOOL_PATH_NODE_DESKTOP)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, $SCHOOL_PATH_NODE_DOOR_EXT)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, $SCHOOL_PATH_NODE_BONJOUR)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, $iNode_14)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, $iNode_16)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT, $SCHOOL_PATH_NODE_JAMES_COULOIR)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, $iNode_13)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR, $iNode_15)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FOREIN_ASSISTANT, $SCHOOL_PATH_NODE_BACKBOARD)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FOREIN_ASSISTANT, $SCHOOL_PATH_NODE_DOOR)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FOREIN_ASSISTANT, $iNode_13)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FOREIN_ASSISTANT, $SCHOOL_PATH_NODE_WAIT_STUDENT)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_STUDENT_LATE, $iNode_15)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_STUDENT_LATE, $iNode_16)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_STUDENT_LATE, $SCHOOL_PATH_NODE_FRONT_TABLES)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES, $iNode_16)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_VIDEOPROJ, $SCHOOL_PATH_NODE_BACKBOARD)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_VIDEOPROJ, $SCHOOL_PATH_NODE_ATTACK)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_WAIT_STUDENT, $iNode_13)
-    ScenePath_AddLink($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_WAIT_STUDENT, $iNode_15)
-
 
     $g_bScenePathGraphsInitialized = True
 EndFunc

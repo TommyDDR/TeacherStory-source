@@ -295,8 +295,8 @@ EndFunc
 
 ; Point d'arrivee du petard : la porte de la classe, en coordonnees MONDE.
 Func StudentAttackScore_GetDoorPoint(ByRef $iX, ByRef $iY)
-    $iX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
-    $iY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
+    $iX = NavClass_SpotFeetX($NAV_SPOT_EXIT)
+    $iY = NavClass_SpotFeetY($NAV_SPOT_EXIT)
 EndFunc
 
 ; _launch() : le petard part de la tete de l'eleve (+6, comme projObject) vers la

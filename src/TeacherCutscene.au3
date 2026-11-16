@@ -383,6 +383,7 @@ Func TeacherCutscene_Stop()
     $g_hTeacherCutsceneSceneFadeTimer = 0
     $g_iTeacherCutsceneSceneFadeDurationMs = 0
     ScenePath_ClearCurrentPath()
+    NavClass_TeacherCancel()
 EndFunc
 
 ; Renvoie True si un shake de personnage est actif et fournit l'offset
@@ -768,6 +769,19 @@ EndFunc
 ; (dernier point du chemin courant, ou cible du saut) ; steps suivants :
 ; resolution par type, MOVE_REL etant relatif a la position deja fast-forwardee.
 Func TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
+    ; En classe (US #1160), la cible est une case de la grille : James y est pose
+    ; a sa position dans la case, comme le turbo de l'original.
+    If Scene_IsSchool() And $iType <> $TCS_JUMP_NODE Then
+        Local $iCellX = 0, $iCellY = 0
+        If $bEntered Then
+            NavClass_GetTeacherTarget($iCellX, $iCellY)
+            NavClass_TeacherPlaceCell($iCellX, $iCellY)
+        ElseIf TeacherCutscene_ResolveSchoolMoveCell($iIdx, $iType, $iCellX, $iCellY) Then
+            NavClass_TeacherPlaceCell($iCellX, $iCellY)
+        EndIf
+        Return
+    EndIf
+
     Local $iTargetX = Int($g_tScene[$SCENE_PROF_X])
     Local $iTargetY = Int($g_tScene[$SCENE_PROF_Y])
 
@@ -1051,6 +1065,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             ScenePath_ClearCurrentPath()
+            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then Return
             ScenePath_AddCurrentPathPoint(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
 
         Case $TCS_MOVE_REL
@@ -1058,6 +1073,10 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
+            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then
+                ScenePath_ClearCurrentPath()
+                Return
+            EndIf
             Local $iTargetX = Int($g_tScene[$SCENE_PROF_X]) + Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iTargetY = Int($g_tScene[$SCENE_PROF_Y]) + Int($g_aTeacherCutsceneSteps[$iIdx][2])
             ScenePath_ClearCurrentPath()
@@ -1068,8 +1087,9 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
-            Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             ScenePath_ClearCurrentPath()
+            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then Return
+            Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             If IsArray($aPath) Then
                 Local $iCount = UBound($aPath)
                 If $iCount > 0 Then
@@ -1082,8 +1102,9 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
-            Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             ScenePath_ClearCurrentPath()
+            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then Return
+            Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             If IsArray($aPath) Then
                 For $iPt = 0 To UBound($aPath) - 1
                     ScenePath_AddCurrentPathPoint(Int($aPath[$iPt][0]), Int($aPath[$iPt][1]))
@@ -1179,12 +1200,17 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; Comme MOVE_TO mais cible un noeud nomme du graphe ScenePath.
             ; col 1 = scene_type ($SCENE_TYPE_SCHOOL/STAFF_ROOM/HOME, doit etre
             ; explicite : 0 = SCHOOL n'est pas un fallback)
-            ; col 2 = node_id (cf $*_PATH_NODE_*)
+            ; col 2 = node_id (cf $*_PATH_NODE_*) ; en classe, un repere de la
+            ; grille de navigation ($NAV_SPOT_*, US #1160).
             ; col 4 = speed_mult, col 5 = keep_anim (idem MOVE_TO).
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
             $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
+            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then
+                ScenePath_ClearCurrentPath()
+                Return
+            EndIf
             Local $iSceneType = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Local $iNodeId = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             ScenePath_BuildTeacherPathToNode($iSceneType, $iNodeId)
@@ -1336,6 +1362,7 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             Return (TimerDiff($g_hTeacherCutsceneStepTimer) >= ($iRemainingFrames * $iFrameMs))
 
         Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE
+            If Scene_IsSchool() Then Return NavClass_TeacherUpdate()
             If $g_iSceneMovePathCount = 0 Then Return True
             Return Teacher_FollowSceneMovePath()
 
@@ -1581,6 +1608,52 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
             ; FACE / ANIM / FLOAT_TEXT / BURST / HP_DELTA / SPRITE_OVERRIDE : instantanes.
             Return True
     EndSwitch
+EndFunc
+
+; Deplacement de James en classe (US #1160) : tout step MOVE_* vise une case de
+; la grille de navigation, rejointe par l'A* et le deplacement case a case
+; (NavClass). Les points monde (MOVE_TO, MOVE_REL, resolveurs) sont ramenes a
+; leur case ; d'un resolveur, seul le dernier point compte : le chemin, c'est
+; l'A* qui le trace. Rend False hors classe (le step suit alors le graphe de
+; nodes de la scene).
+Func TeacherCutscene_BeginSchoolMove($iIdx, $iType)
+    If Not Scene_IsSchool() Then Return False
+    Local $iX = 0, $iY = 0
+    If Not TeacherCutscene_ResolveSchoolMoveCell($iIdx, $iType, $iX, $iY) Then
+        NavClass_TeacherCancel()
+        Return True
+    EndIf
+    ; Le multiplicateur du step (un resolveur peut l'avoir pose), puis la
+    ; fatigue (Teacher.goto : tmpSpeedMul *= 0.7).
+    Local $fMul = TeacherCutscene_GetMoveSpeedMult() * TeacherTired_GetWalkSpeedMult()
+    NavClass_TeacherGotoCell($iX, $iY, $fMul)
+    Return True
+EndFunc
+
+; Case visee par un step de deplacement en classe. False : rien a viser (resolveur
+; vide), James reste ou il est.
+Func TeacherCutscene_ResolveSchoolMoveCell($iIdx, $iType, ByRef $iX, ByRef $iY)
+    Switch $iType
+        Case $TCS_MOVE_TO
+            NavClass_FeetToCell(Number($g_aTeacherCutsceneSteps[$iIdx][1]), Number($g_aTeacherCutsceneSteps[$iIdx][2]), $iX, $iY)
+            Return True
+
+        Case $TCS_MOVE_REL
+            NavClass_FeetToCell($g_tScene[$SCENE_PROF_X] + Number($g_aTeacherCutsceneSteps[$iIdx][1]), _
+                    $g_tScene[$SCENE_PROF_Y] + Number($g_aTeacherCutsceneSteps[$iIdx][2]), $iX, $iY)
+            Return True
+
+        Case $TCS_MOVE_NODE
+            Return NavClass_SpotCell(Int($g_aTeacherCutsceneSteps[$iIdx][2]), $iX, $iY)
+
+        Case $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
+            Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
+            If Not IsArray($aPath) Then Return False
+            If UBound($aPath) = 0 Then Return False
+            NavClass_FeetToCell(Number($aPath[UBound($aPath) - 1][0]), Number($aPath[UBound($aPath) - 1][1]), $iX, $iY)
+            Return True
+    EndSwitch
+    Return False
 EndFunc
 
 Func TeacherCutscene_InvokeResolver($iIdx)

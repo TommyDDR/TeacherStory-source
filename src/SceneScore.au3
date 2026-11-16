@@ -438,8 +438,8 @@ EndFunc
 ; porte de la salle.
 Func SceneScore_CbDoorSymbols($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Not Scene_IsSchool() Or Anim_IsMuted() Then Return
-    Local $iX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
-    Local $iY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR) + $SCS_DOOR_SYMBOLS_DY
+    Local $iX = NavClass_SpotFeetX($NAV_SPOT_EXIT)
+    Local $iY = NavClass_SpotFeetY($NAV_SPOT_EXIT) + $SCS_DOOR_SYMBOLS_DY
     Gfx_PlaySymbolsAtWorld($iX, $iY, L10n_Get("DoorKnockSound"), $SCS_KNOCK_SYMBOLS, True)
 EndFunc
 

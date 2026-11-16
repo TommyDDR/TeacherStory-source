@@ -23,6 +23,9 @@
 #include "test_skill_score_units.au3"
 #include "test_skill_score_registry.au3"
 #include "test_corner_spot.au3"
+#include "test_nav_grid.au3"
+#include "test_nav_mover.au3"
+#include "test_nav_class.au3"
 #include "test_tap_scatter.au3"
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
@@ -78,6 +81,9 @@ Test_HitTest()
 Test_SkillHopCurve()
 Test_SkillScoreUnits()
 Test_CornerSpot()
+Test_NavGrid()
+Test_NavMover()
+Test_NavClass()
 Test_TapScatter()
 Test_ZlibInflate()
 Test_JamesClips()

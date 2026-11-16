@@ -25,7 +25,7 @@
 
 ;--- Etat -------------------------------------------------------------------
 
-; Eleve qui tient chaque coin (CornerSpot_GetGrid), -1 = libre. Un coin est tenu
+; Eleve qui tient chaque coin (CornerSpot_GetCell), -1 = libre. Un coin est tenu
 ; de l'instant ou l'eleve part jusqu'a celui ou il en repart.
 Global $g_aStudentCornerOccupant[$CORNER_SPOT_COUNT] = [-1, -1]
 
@@ -77,23 +77,14 @@ Func StudentCorner_IsHeldInCorner($iStudent)
     Return ($iMode = $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL Or $iMode = $STUDENT_EXIT_MODE_STANDING)
 EndFunc
 
+; L_CornerEnd : s.seatBack() -- depuis la position COURANTE (l'eleve n'est
+; peut-etre pas encore arrive au coin).
 Func StudentCorner_WalkBackToSeat($iStudent, $iCorner)
-    Local $aGrid[0][2]
-    Local $iGridCount = CornerSpot_BuildPathToSeat($iCorner, Int($g_aStudents[$iStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$iStudent][$STUDENT_COL]), $STUDENT_WALK_CORRIDOR_ROW_OFFSET, _
-            $STUDENT_WALK_DIAGONAL_COL_OFFSET, $aGrid)
-    ; Le chemin part de la position COURANTE (l'eleve n'est peut-etre pas encore
-    ; arrive au coin), puis rejoint le squelette au long du mur.
-    Local $fRow = 0, $fCol = 0
-    If $iGridCount = 0 Or Not StudentWalk_AnchorToGrid(Number($g_aStudents[$iStudent][$STUDENT_WORLD_X]), _
-            Number($g_aStudents[$iStudent][$STUDENT_WORLD_Y]), $fRow, $fCol) Then
+    #forceref $iCorner
+    If Not StudentWalk_Start($iStudent) Then
         StudentWalk_SeatStudent($iStudent)
         StudentWalk_RemoveWalker(StudentWalk_FindWalkerIndex($iStudent))
-        Return
     EndIf
-    $aGrid[0][0] = $fRow
-    $aGrid[0][1] = $fCol
-    StudentCorner_CommitGridWalk($iStudent, $aGrid, $iGridCount, $STUDENT_EXIT_MODE_NONE)
 EndFunc
 
 ;--- Depart au coin ---------------------------------------------------------
@@ -121,28 +112,11 @@ Func StudentCorner_CanLeaveSeat($iStudent)
     Return True
 EndFunc
 
+; getStudent(sid).goto(c) : l'eleve marche jusqu'au coin et y reste debout.
 Func StudentCorner_WalkToCorner($iStudent, $iCorner)
-    Local $aGrid[0][2]
-    Local $iGridCount = CornerSpot_BuildPathToCorner(Int($g_aStudents[$iStudent][$STUDENT_ROW]), _
-            Int($g_aStudents[$iStudent][$STUDENT_COL]), $iCorner, $STUDENT_WALK_CORRIDOR_ROW_OFFSET, _
-            $STUDENT_WALK_DIAGONAL_COL_OFFSET, $aGrid)
-    If $iGridCount = 0 Then Return False
-    Return StudentCorner_CommitGridWalk($iStudent, $aGrid, $iGridCount, $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL)
-EndFunc
-
-; Squelette grille -> waypoints arrondis -> marcheur, comme toute marche d'eleve.
-Func StudentCorner_CommitGridWalk($iStudent, ByRef $aGrid, $iGridCount, $iExitMode)
-    Local $aSkeleton[$iGridCount][2]
-    Local $iCount = 0
-    For $i = 0 To $iGridCount - 1
-        StudentWalk_AppendGridPoint($aSkeleton, $iCount, $aGrid[$i][0], $aGrid[$i][1])
-    Next
-    Local $aPath[$STUDENT_WALK_MAX_POINTS][2]
-    Local $iPoints = 0
-    StudentWalk_EmitWaypointsFromGrid($aSkeleton, $iCount, $aPath, $iPoints)
-    If $iPoints = 0 Then Return False
-    StudentWalk_CommitWalkerPath($iStudent, $aPath, $iPoints, $iExitMode)
-    Return True
+    Local $iX = 0, $iY = 0
+    If Not CornerSpot_GetCell($iCorner, $iX, $iY) Then Return False
+    Return StudentWalk_GotoCell($iStudent, $iX, $iY, $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL)
 EndFunc
 
 ; Personne ne part au coin pendant une cinematique de classe qui place elle-meme

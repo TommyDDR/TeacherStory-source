@@ -55,16 +55,22 @@ Func NodeEditor_IsActive()
     Return $g_bNodeEditorEnabled
 EndFunc
 
-; Editeur autorise dans les scenes qui exposent un graphe de nodes editable.
+; Editeur autorise dans les scenes qui exposent un graphe de nodes editable. La
+; classe n'en a plus (grille de navigation, US #1160) : F8 y bascule l'affichage
+; de debug de la grille.
 Func NodeEditor_CanActivate()
     If MissionEnd_IsActive() Then Return False
-    If Scene_IsStaffRoom() Or Scene_IsHome() Or Scene_IsSchool() Then Return True
+    If Scene_IsStaffRoom() Or Scene_IsHome() Then Return True
     Return False
 EndFunc
 
 Func NodeEditor_Toggle()
     If $g_bNodeEditorEnabled Then
         NodeEditor_Close()
+        Return
+    EndIf
+    If Scene_IsSchool() Then
+        NavClass_ToggleDebug()
         Return
     EndIf
     If Not NodeEditor_CanActivate() Then Return

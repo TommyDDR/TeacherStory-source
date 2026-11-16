@@ -656,7 +656,7 @@ EndFunc
 ; (2, -1) : les points d'un meme cote du mur partagent le signe de
 ; s = x + 2*y (en coordonnees RELATIVES a la salle active, comme les nodes
 ; ScenePath). Sur la ligne du couloir, DOOR_EXT (38, 64) et JAMES_COULOIR
-; (-60, 113) donnent tous deux s = 166 ; cote salle, le node DOOR (63, 91)
+; (-60, 113) donnent tous deux s = 166 ; cote salle, le repere EXIT (63, 91)
 ; donne 245 et tous les postes de travail de James sont plus loin encore
 ; (BONJOUR 294, BACKBOARD 376). Le seuil est pose entre les deux.
 ;
@@ -954,19 +954,13 @@ Func Teacher_StartSpongeAnimation($iStudent)
     Return True
 EndFunc
 
-; True si James est en classe ET pile sur le node BACKBOARD. Sert a
-; declencher l'animation WRITE par defaut quand il ne fait rien d'autre :
-; si on a quitte le tableau, on retombe sur STAND_FACE/STAND_BACK normal.
+; True si James est en classe ET a l'arret sur la case du tableau (BOARD). Sert
+; a declencher l'animation WRITE par defaut quand il ne fait rien d'autre : si on
+; a quitte le tableau, on retombe sur STAND_FACE/STAND_BACK normal
+; (Teacher.onArrive : waitingAt(Const.BOARD)).
 Func Teacher_IsAtSchoolBackboard()
     If Not Scene_IsSchool() Then Return False
-    Return Teacher_IsAtNode($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
-EndFunc
-
-Func Teacher_IsAtNode($iSceneType, $iNodeId)
-    Local $iNodeX = ScenePath_GetNodeWorldX($iSceneType, $iNodeId)
-    Local $iNodeY = ScenePath_GetNodeWorldY($iSceneType, $iNodeId)
-    Return (Abs($g_tScene[$SCENE_PROF_X] - $iNodeX) < 1 _
-            And Abs($g_tScene[$SCENE_PROF_Y] - $iNodeY) < 1)
+    Return NavClass_IsTeacherAtSpot($NAV_SPOT_BOARD)
 EndFunc
 
 Func Teacher_StopSpecialAnimation()
@@ -977,6 +971,7 @@ Func Teacher_StopSpecialAnimation()
     $g_bTeacherSpecialImpactTriggered = False
     $g_bTeacherSpecialThrowSoundTriggered = False
     ScenePath_ClearCurrentPath()
+    NavClass_TeacherCancel()
     If $g_tScene[$SCENE_PROF_RESTING] Then
         Teacher_SetAnimation($JAMES_ANIM_FRONT_RELAX)
         Return
@@ -1013,32 +1008,37 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
 
     $g_tScene[$SCENE_PROF_FACING_BACK] = ($fDeltaY < 0)
     $g_tScene[$SCENE_PROF_FLIP_X] = ($fDeltaX <= 0)
-    ; Hors cutscene on force toujours WALK_*. Pendant une cutscene, le step
-    ; MOVE_* en cours decide (col 5 du step) de forcer ou non.
+    Teacher_ApplyWalkAnimation()
+    Teacher_UpdateAnimationFrame()
+    Return False
+EndFunc
+
+; Animation de marche de James selon son regard ($SCENE_PROF_FACING_BACK). Hors
+; cutscene on force toujours WALK_*. Pendant une cutscene, le step MOVE_* en
+; cours decide (col 5 du step) de forcer ou non. Partagee par le suivi de chemin
+; hors classe et le deplacement case a case de la classe (NavClass, US #1160).
+Func Teacher_ApplyWalkAnimation()
     Local $bForceWalkAnim = True
     If TeacherCutscene_IsActive() Then
         $bForceWalkAnim = $g_bTeacherCutsceneMoveUsesWalkAnim
     EndIf
-    If $bForceWalkAnim Then
-        ; Chez soi en pyjama (apres une action ou pendant l'aller-au-lit) : les
-        ; deplacements pilotes par cutscene utilisent les anims de marche pyjama.
-        ; Double garde Scene_IsHome() : le flag est deja vide en quittant home
-        ; (Scene_SetActiveScene), mais on s'assure que le pyjama ne fuite jamais
-        ; vers une autre scene.
-        If $g_bHomePyjama And Scene_IsHome() Then
-            If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_PIJAMA
-            Else
-                $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_PIJAMA
-            EndIf
-        ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_WALK
+    If Not $bForceWalkAnim Then Return
+    ; Chez soi en pyjama (apres une action ou pendant l'aller-au-lit) : les
+    ; deplacements pilotes par cutscene utilisent les anims de marche pyjama.
+    ; Double garde Scene_IsHome() : le flag est deja vide en quittant home
+    ; (Scene_SetActiveScene), mais on s'assure que le pyjama ne fuite jamais
+    ; vers une autre scene.
+    If $g_bHomePyjama And Scene_IsHome() Then
+        If $g_tScene[$SCENE_PROF_FACING_BACK] Then
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_PIJAMA
         Else
-            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_WALK
+            $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_PIJAMA
         EndIf
+    ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
+        $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_BACK_WALK
+    Else
+        $g_tScene[$SCENE_PROF_ANIM] = $JAMES_ANIM_FRONT_WALK
     EndIf
-    Teacher_UpdateAnimationFrame()
-    Return False
 EndFunc
 
 Func Teacher_FollowSceneMovePath()

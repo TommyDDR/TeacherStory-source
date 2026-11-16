@@ -63,7 +63,10 @@ Global Const $ASSIST_VISUAL_ARRIVE_APPEAR_MS = 350
 Global Const $ASSIST_VISUAL_ARRIVE_CLOSE_MS = 700
 
 ; --- Reglages ----------------------------------------------------------------
-Global Const $ASSIST_VISUAL_MOVE_SPEED = $SPEED_WALK   ; marche, comme James et les eleves
+; La marche passe par la grille de la classe (US #1160) : vitesse des Helper de
+; l'original ($NAV_SPEED_HELPER, plancher $NAV_MIN_SPEED_HELPER), divisee par
+; deux pour Tippex et Eddy.
+Global Const $ASSIST_VISUAL_SLOW_SPEED_MUL = 0.5
 Global Const $ASSIST_VISUAL_FLY_SPEED = $SPEED_RUN     ; envol de Tizoc vers la porte
 Global Const $ASSIST_VISUAL_WALK_FRAME_MS = $WALK_FRAME_DEFAULT_MS    ; cadence des frames de marche (cf. James)
 Global Const $ASSIST_VISUAL_IDLE_FRAME_MS = 170
@@ -93,7 +96,7 @@ Global Const $ASSIST_VISUAL_PEGGY_FEET_X = 163, $ASSIST_VISUAL_PEGGY_FEET_Y = 13
 Global Const $ASSIST_VISUAL_TIZOC_FEET_X = 84, $ASSIST_VISUAL_TIZOC_FEET_Y = 112
 
 ; Point d'attente pendant l'arrivee : a gauche de James quand il dit
-; T_GoodMorning (node BONJOUR), en espace pieds.
+; T_GoodMorning (repere BONJOUR), en espace pieds.
 Global Const $ASSIST_VISUAL_WAIT_OFFSET_X = -18
 Global Const $ASSIST_VISUAL_WAIT_OFFSET_Y = 2
 
@@ -190,6 +193,8 @@ Global $g_fAssistVisualY = 0.0
 Global $g_aAssistVisualPath[$ASSIST_VISUAL_MAX_POINTS][2]
 Global $g_iAssistVisualPathCount = 0
 Global $g_iAssistVisualPathIndex = 0
+; Mover de la grille de la classe (NavMover.au3) qui porte la marche.
+Global $g_iAssistVisualMover = -1
 Global $g_bAssistVisualFacingRight = True          ; feuilles orientees a droite
 Global $g_bAssistVisualFacingBack = False
 Global $g_iAssistVisualAnimLine = $ASSIST_VISUAL_LINE_FACE
@@ -301,27 +306,16 @@ Func AssistVisual_RoomFeetToAnchor($iRoomFeetX, $iRoomFeetY, ByRef $fX, ByRef $f
     AssistVisual_FeetToAnchor($g_tScene[$SCENE_ACTIVE_ROOM_X] + $iRoomFeetX, $g_tScene[$SCENE_ACTIVE_ROOM_Y] + $iRoomFeetY, $fX, $fY)
 EndFunc
 
-; Point de grille exprime en espace PIEDS (ligne du sol, comme les trajets
-; ClassroomNav de James) puis converti en ancre. La variante
-; StudentWalk_GridToAnchor (~33 px plus haut au rendu) n'est correcte qu'au
-; voisinage immediat des tables (Dwayne, couloirs, stations de rang).
-Func AssistVisual_GridFeetToAnchor($fRow, $fCol, ByRef $fX, ByRef $fY)
-    Local $iWorldX = 0
-    Local $iWorldY = 0
-    ClassroomNav_GridToWorld($fRow, $fCol, $iWorldX, $iWorldY)
-    AssistVisual_FeetToAnchor($iWorldX, $iWorldY, $fX, $fY)
-EndFunc
-
 ; Ancre monde de la porte de la classe (point d'apparition, node cote interieur).
 Func AssistVisual_GetDoorAnchor(ByRef $fX, ByRef $fY)
-    AssistVisual_FeetToAnchor(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR), _
-            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR), $fX, $fY)
+    AssistVisual_FeetToAnchor(NavClass_SpotFeetX($NAV_SPOT_EXIT), _
+            NavClass_SpotFeetY($NAV_SPOT_EXIT), $fX, $fY)
 EndFunc
 
-; Ancre monde du point d'attente (a gauche de James au node BONJOUR).
+; Ancre monde du point d'attente (a gauche de James au repere BONJOUR).
 Func AssistVisual_GetWaitAnchor(ByRef $fX, ByRef $fY)
-    AssistVisual_FeetToAnchor(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR) + $ASSIST_VISUAL_WAIT_OFFSET_X, _
-            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BONJOUR) + $ASSIST_VISUAL_WAIT_OFFSET_Y, $fX, $fY)
+    AssistVisual_FeetToAnchor(NavClass_SpotFeetX($NAV_SPOT_BONJOUR) + $ASSIST_VISUAL_WAIT_OFFSET_X, _
+            NavClass_SpotFeetY($NAV_SPOT_BONJOUR) + $ASSIST_VISUAL_WAIT_OFFSET_Y, $fX, $fY)
 EndFunc
 
 ; Station d'un marcheur : au bout gauche du rang, en ligne avec les tables.
@@ -342,7 +336,7 @@ Func AssistVisual_BuildEddyGraph()
     Local $iBest = -1
     Local $fBestDist = 0
     For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
-        If Not ClassroomNav_IsColumnFree($iCol) Then
+        If Not AssistVisual_IsColumnFree($iCol) Then
             ContinueLoop
         EndIf
         Local $fDist = Abs($iCol - 3.5)
@@ -359,6 +353,14 @@ Func AssistVisual_BuildEddyGraph()
     $g_aAssistEddyNodes[1][2] = $fAisleCol
     $g_aAssistEddyNodes[4][2] = $fAisleCol
     $g_aAssistEddyNodes[7][2] = $fAisleCol
+EndFunc
+
+; Colonne de la grille des tables sans aucune table.
+Func AssistVisual_IsColumnFree($iCol)
+    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        If Scene_FindTableIndex($iRow, $iCol) >= 0 Then Return False
+    Next
+    Return True
 EndFunc
 
 ; Coordonnees ancre d'un noeud du graphe de balade d'Eddy.
@@ -424,11 +426,41 @@ Func AssistVisual_PathAppend($fX, $fY)
     $g_iAssistVisualPathCount += 1
 EndFunc
 
+; Lance la marche vers le dernier point du chemin, dans la grille de la classe
+; (US #1160) : l'A* trace le trajet, les points intermediaires des anciens
+; squelettes ne servent plus. Helper.goto : une cible bloquee glisse en x jusqu'a
+; une case libre.
 Func AssistVisual_StartWalk()
     If $g_iAssistVisualPathCount <= 0 Then
         AssistVisual_EnterIdle()
         Return
     EndIf
+    Local $fToX = 0, $fToY = 0
+    NavClass_StudentAnchorToCase($g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][0], _
+            $g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][1], $fToX, $fToY)
+    Local $iToX = NavGrid_CellOf($fToX)
+    Local $iToY = NavGrid_CellOf($fToY)
+    NavClass_EnsureGrid()
+    While $iToX > 0 And NavGrid_IsBlocked($iToX, $iToY, $NAV_ACTOR_TEACHER)
+        $iToX -= 1
+    WEnd
+    While $iToX < $NAV_CLASS_RWID And NavGrid_IsBlocked($iToX, $iToY, $NAV_ACTOR_TEACHER)
+        $iToX += 1
+    WEnd
+
+    Local $fSpeed = $NAV_SPEED_HELPER
+    Switch Int($g_iAssistVisualRoster)
+        Case $COURSE_ASSISTANT_TIPPEX, $COURSE_ASSISTANT_EDDY
+            $fSpeed *= $ASSIST_VISUAL_SLOW_SPEED_MUL
+    EndSwitch
+    If Not NavMover_IsValid($g_iAssistVisualMover) Then
+        ; Position dans la case : celle de James (Helper.getInCasePos).
+        $g_iAssistVisualMover = NavMover_Create($fSpeed, $NAV_MIN_SPEED_HELPER, $NAV_INCASE_MODE_TEACHER)
+    EndIf
+    NavMover_SetSpeed($g_iAssistVisualMover, $fSpeed, $NAV_MIN_SPEED_HELPER)
+    Local $fFromX = 0, $fFromY = 0
+    NavClass_StudentAnchorToCase($g_fAssistVisualX, $g_fAssistVisualY, $fFromX, $fFromY)
+    NavClass_MoverGoto($g_iAssistVisualMover, $fFromX, $fFromY, $iToX, $iToY, $NAV_ACTOR_OTHER)
     $g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK
 EndFunc
 
@@ -523,6 +555,8 @@ EndFunc
 ; ============================================================================
 
 Func AssistVisual_Reset()
+    NavMover_Free($g_iAssistVisualMover)
+    $g_iAssistVisualMover = -1
     $g_iAssistVisualRoster = -1
     $g_iAssistVisualState = $ASSIST_VISUAL_STATE_NONE
     AssistVisual_PathReset()
@@ -817,8 +851,26 @@ Func AssistVisual_UpdateTippexBark()
 EndFunc
 
 Func AssistVisual_AdvanceWalk()
-    Local $fSpeed = ($g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY ? $ASSIST_VISUAL_FLY_SPEED : $ASSIST_VISUAL_MOVE_SPEED)
-    Local $fStep = $fSpeed * Engine_GetMoveDeltaSeconds()
+    If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY Then
+        AssistVisual_AdvanceFly()
+        Return
+    EndIf
+    Local $fStartX = $g_fAssistVisualX
+    Local $fStartY = $g_fAssistVisualY
+    If NavMover_IsMoving($g_iAssistVisualMover) Then NavMover_Update($g_iAssistVisualMover, NavClass_GetDeltaMs())
+    ; Position ecrite meme a l'arret : une pose directe (cible inatteignable,
+    ; animations coupees) est rendue ici.
+    Local $fX = 0, $fY = 0
+    If NavMover_GetPos($g_iAssistVisualMover, $fX, $fY) Then
+        NavClass_CaseToStudentAnchor($fX, $fY, $g_fAssistVisualX, $g_fAssistVisualY)
+        AssistVisual_ApplyMotionAnim($g_fAssistVisualX - $fStartX, $g_fAssistVisualY - $fStartY)
+    EndIf
+    If Not NavMover_IsMoving($g_iAssistVisualMover) Then AssistVisual_OnWalkArrived()
+EndFunc
+
+; Envol de Tizoc : en ligne droite vers la porte, sans la grille (il vole).
+Func AssistVisual_AdvanceFly()
+    Local $fStep = $ASSIST_VISUAL_FLY_SPEED * Engine_GetMoveDeltaSeconds()
     Local $fStartX = $g_fAssistVisualX
     Local $fStartY = $g_fAssistVisualY
     Local $fX = $fStartX
@@ -849,11 +901,7 @@ Func AssistVisual_AdvanceWalk()
     AssistVisual_ApplyMotionAnim($fX - $fStartX, $fY - $fStartY)
 
     If $g_iAssistVisualPathIndex >= $g_iAssistVisualPathCount Then
-        If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY Then
-            $g_iAssistVisualState = $ASSIST_VISUAL_STATE_GONE
-        Else
-            AssistVisual_OnWalkArrived()
-        EndIf
+        $g_iAssistVisualState = $ASSIST_VISUAL_STATE_GONE
     EndIf
 EndFunc
 
@@ -1178,8 +1226,10 @@ EndFunc
 ; James, cote couloir.
 Func AssistVisual_GoNextToTeacher()
     If Not AssistVisual_IsVisible() Then Return
-    Local $fX = Number($g_tScene[$SCENE_PROF_X]) - $JAMES_FEET_TO_ANCHOR_X + SkillScoreUnits_CaseToWorldX(-1, 0)
-    Local $fY = Number($g_tScene[$SCENE_PROF_Y]) - $JAMES_FEET_TO_ANCHOR_Y + SkillScoreUnits_CaseToWorldY(-1, 0)
+    Local $iX = 0, $iY = 0
+    NavClass_GetTeacherCell($iX, $iY)
+    Local $fX = 0, $fY = 0
+    NavClass_CaseToStudentAnchor($iX - 1, $iY, $fX, $fY)
     AssistVisual_PathReset()
     AssistVisual_PathAppend($fX, $fY)
     AssistVisual_StartWalk()
