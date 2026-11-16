@@ -385,6 +385,10 @@ Func SkillAnim_RegisterAll()
     ; encore en file, seul un nouveau cours les vide.
     SkillAnim_RegisterModule("GameFeedback", $g_aSkillAnimNoIds, _
             "", "GameFeedback_IsBusy", "GameFeedback_Reset", "", "GameFeedback_Update")
+    ; Sa lumiere au sol (GroundGlow.au3) : en classe seulement, et elle ne retient
+    ; rien -- elle survit de loin a la defaite qui l'a posee.
+    SkillAnim_RegisterModule("GroundGlow", $g_aSkillAnimNoIds, _
+            "", "", "GroundGlow_Reset", "GroundGlow_Update")
 
     ; La pose d'ecriture de l'etat « Exercice » (ExerciseWriting.au3) : plus une
     ; mise en scene, un rendu d'etat. Mise a jour HORS du bloc "ecole" pour que le

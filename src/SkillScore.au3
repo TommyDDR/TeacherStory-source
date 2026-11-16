@@ -1651,7 +1651,10 @@ EndFunc
 ; Le point que lit l'emetteur de l'original sur le personnage qu'on lui passe.
 Func SkillScore_FxPointKind($sName)
     Switch $sName
-        Case $TCS_GFX_AIRWAVE, $TCS_GFX_CHARGE_GROUND, $TCS_GFX_SHINE, $TCS_GFX_SMOKE, $TCS_GFX_GROUND_SMOKE
+        ; fx.done lit iso.getHead(), iso.sprite et iso.getFeet() : Fx_Done recoit le
+        ; sprite nu et en derive les deux autres (+12, +24).
+        Case $TCS_GFX_AIRWAVE, $TCS_GFX_CHARGE_GROUND, $TCS_GFX_SHINE, $TCS_GFX_SMOKE, $TCS_GFX_GROUND_SMOKE, _
+                $TCS_GFX_DONE
             Return $SKS_PT_SPRITE
         Case $TCS_GFX_CHARGE, $TCS_GFX_SMOKE_BOMB
             Return $SKS_PT_BODY
@@ -1760,6 +1763,9 @@ Func SkillScore_PlayFx($sName, $iWho, $sArgs, $iColor, $bMuteOwnSound, $iEachStu
     EndIf
 
     If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    ; La lumiere au sol de fx.done passe derriere l'eleve et sa table (calque
+    ; DP_BG_FX de l'original) : le jeu la dessine lui-meme, aux pieds (issue #1137).
+    If $sName = $TCS_GFX_DONE Then GroundGlow_SpawnDone($iX, $iY + $CFG_DONE_FEET_Y)
     SkillScore_DispatchFx($sName, Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $iColor, $aArgs)
 EndFunc
 
@@ -1818,7 +1824,10 @@ Func SkillScore_DispatchFx($sName, $fX, $fY, $iColor, ByRef $aArgs)
             Fx_GroundSmoke($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1))
         Case $TCS_GFX_NOVA
             Fx_Nova($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1))
-        ; Les retours de jeu (issue #1137) : la note gagnee et l'XP recue.
+        ; Les retours de jeu (issue #1137) : la defaite (sans sa lumiere au sol,
+        ; dessinee par GroundGlow.au3), la note gagnee et l'XP recue.
+        Case $TCS_GFX_DONE
+            Fx_Done($fX, $fY, $iColor, False)
         Case $TCS_GFX_GRADE
             Fx_Grade($fX, $fY, SkillScore_Arg($aArgs, 0, $CFG_GRADE_DEMO_GAIN))
         Case $TCS_GFX_XP

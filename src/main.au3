@@ -2403,6 +2403,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; etats, main levee, joues sur le moteur des partitions ci-dessus.
 #include "GameFeedback.au3"
 #include "GameFeedbackBook.au3"
+; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
+#include "GroundGlow.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
 #include "ExerciseWriting.au3"
 ; L'eleve « Au coin » (rendu d'etat, issue #1135) : sa marche au coin et retour.
@@ -6360,6 +6362,9 @@ Func Render_DrawScene()
         ; dessine apres le decor du couloir et avant les entites de la classe.
         CorridorProf_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_Begin($PERF_SECTION_CLASSROOM)
+        ; Lumiere au sol d'un eleve vaincu (issue #1137) : posee sur le sol, AVANT les
+        ; tables et les eleves, qui passent donc devant elle.
+        GroundGlow_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawDepthSortedClassroom()
         ; Aureole du chouchou (US #828) : apres le tri de profondeur, donc devant
         ; l'eleve et devant les tables. Elle redessine elle-meme les points de

@@ -3656,7 +3656,11 @@ EndFunc   ;==>Fx_Notes
 ;     blanc, halo teinte), les rayons en $PAL_VAR_DONE_RAY (coeur eclairci, halo col nu),
 ;     le disque en $PAL_VAR_SNOW (blanc des deux cotes, comme son BlurFilter le veut).
 ; =====================================================================================
-Func Fx_Done($fX, $fY, $iColor = -1)
+;  $bGroundDisc = False : le disque au sol n'est PAS emis. L'original le pose sur le
+;  calque DP_BG_FX (back()), derriere les personnages et le mobilier ; la couche du
+;  moteur est composee par-dessus tout. Le jeu le dessine donc lui-meme, avant ses
+;  tables (GroundGlow.au3, issue #1137), et appelle cet emetteur sans lui.
+Func Fx_Done($fX, $fY, $iColor = -1, $bGroundDisc = True)
 	Local $iSlotDust = Engine_ResolveSlot($iColor, $PAL_VAR_STANDARD, $FX_COL_DONE)
 	Local $iSlotRay = Engine_ResolveSlot($iColor, $PAL_VAR_DONE_RAY, $FX_COL_DONE)
 	Local $iSlotDisc = Engine_ResolveSlot($iColor, $PAL_VAR_SNOW)       ; blanc / blanc
@@ -3716,6 +3720,8 @@ Func Fx_Done($fX, $fY, $iColor = -1)
 		; Le disque au sol (groupe 3), lui, n'a qu'un BlurFilter - pas de halo.
 		Particle_SetGlow($iRay)
 	Next
+
+	If Not $bGroundDisc Then Return
 
 	; --- 3. Disque au sol, aux PIEDS -------------------------------------------------
 	; drawCircle(15, 0xffffff, 0.7) aplati par scaleY = 0.5 : une ellipse de 30x15. C'est
