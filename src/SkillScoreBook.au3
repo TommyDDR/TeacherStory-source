@@ -1693,3 +1693,40 @@ Func SkillScore_BuildForeignAssistant($iSkillId, $iTarget)
             [$SKS_END, 0, 0, 0, 0, 0, 0]]
     Return $aSteps
 EndFunc
+
+;--- Repli des skills sans mise en scene --------------------------------------
+
+; Manager.hx:7551, le « default » de doTeacherAction, puis le repli qui suit le
+; switch quand l'action n'a rien mis en file :
+;
+;     default :
+;         debug("missing anim : "+a);
+;     ...
+;     if( start && cm.isEmpty() )
+;         cm.create({
+;             t.setDir(1)>100;
+;             t.setDir(0)>500;
+;             t.gotoXY(t.cx, t.cy-1)>end;
+;             t.event(""+a);
+;             t.setAnim(TA_Palm)>500;
+;         });
+;
+; Joue par tout skill qui n'enregistre aucune partition ($SKS_MISSING_ANIM_BUILDER,
+; SkillScore_Start). L'original affiche dans la bulle le nom de l'action ; celui
+; du skill en tient lieu. Le skill est applique ensuite : chez l'original, ses
+; effets sont les logs qui suivent cette file.
+Func SkillScore_BuildMissingAnim($iSkillId, $iTarget)
+    Local $sName = String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_NAME, ""))
+    Local $aSteps[10][$SAT_COLS] = [ _
+            [$SKS_FACE, 1, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 100, 0, 0, 0, 0, 1], _
+            [$SKS_FACE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
+            [$SKS_STEP, 0, -1, 0, 0, 0, 1], _
+            [$SKS_EVENT, $sName, 0, 1, 0, 0, 0], _
+            [$SKS_POSE, $SKS_TA_PALM, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
+            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_END, 0, 0, 0, 0, 0, 0]]
+    Return $aSteps
+EndFunc

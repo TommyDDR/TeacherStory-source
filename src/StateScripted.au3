@@ -6,7 +6,8 @@
 ; l'eleve d'un cran ; apres « Bombe 1 » il ne reste plus rien. C'est ce chapelet,
 ; et lui seul, qui donne a voir le compte a rebours : le nom du nouvel etat sort
 ; en texte tap a chaque pose (State_NotifyStateApplied) et l'icone d'etat suit.
-; La mise en scene du skill, elle, ne joue aucun Fx (cf. WakeUpAnim.au3).
+; La mise en scene du skill, elle, ne joue aucun Fx : c'est le repli de
+; l'original pour une action sans mise en scene (SkillScore_BuildMissingAnim).
 Global Const $STATE_ETAT_ID_BOMB_3 = 30
 Global Const $STATE_ETAT_ID_BOMB_2 = 31
 Global Const $STATE_ETAT_ID_BOMB_1 = 32

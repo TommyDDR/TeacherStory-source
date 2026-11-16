@@ -44,79 +44,7 @@ Func SkillAnim_GetTargetName($iStudent)
     Return Render_GetStudentFirstName($iStudent)
 EndFunc
 
-;--- Gabarits de cinematique ------------------------------------------------
-
-; Nombre de steps de la queue commune posee par SkillAnim_FillTailSteps.
-Global Const $SKILLANIM_TAIL_STEPS = 5
-
-; La cinematique nue : James va au node ATTACK, se tourne, applique l'effet,
-; attend que les animations declenchees soient finies, puis revient au tableau.
-;
-; C'est la mise en scene des skills qui n'ont RIEN a jouer eux-memes -- l'effet
-; se voit ailleurs (un etat pose sur les eleves, une valeur qui monte). Les
-; modules qui ont un geste a montrer ecrivent leur propre tableau et ne se
-; servent que de SkillAnim_FillTailSteps pour la queue.
-;
-; Le MOVE_NODE de l'aller est bloquant, comme tout step de deplacement :
-; l'effet ne tombe donc pas pendant le trajet, mais bien une fois James plante
-; au node ATTACK.
-;
-; Le step FACE est garde meme quand $bFlipX vaut toujours 0 : l'orientation par
-; defaut est ainsi posee explicitement plutot que subie.
-Func SkillAnim_BuildPlainCutscene($bFlipX)
-    Local $aSteps[6][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
-            [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
-EndFunc
-
-; La meme, avec une pause de $iHoldMs entre l'application de l'effet et le
-; retour au tableau : James reste plante le temps que l'effet se voie.
-;
-; Ce delai n'est PAS $ATTACK_FX_TO_LOSS_MS -- celui-la separe un Fx de la perte
-; de PV qu'il annonce. Ici il n'y a pas de perte, seulement une pose tenue,
-; d'ou une duree propre a chaque module.
-Func SkillAnim_BuildPlainHoldCutscene($bFlipX, $iHoldMs)
-    Local $aSteps[7][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
-            [$TCS_FACE, 0, $bFlipX, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $iHoldMs, 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
-EndFunc
-
-; La queue commune aux 17 mises en scene qui jouent d'abord un geste : le temps
-; que le Fx atteigne l'eleve, l'application de l'effet, l'attente des animations
-; qu'elle declenche, le retour au tableau, la fin.
-;
-; ELLE N'EST PAS CELLE DE SkillAnim_BuildPlainCutscene : le $TCS_WAIT
-; $ATTACK_FX_TO_LOSS_MS d'ouverture n'a de sens que derriere un Fx a l'ecran.
-; Les deux gabarits sont donc distincts, l'un n'est pas un sur-ensemble de
-; l'autre.
-;
-; Le module declare son tableau a sa taille FINALE et n'en ecrit que les steps
-; qui lui sont propres ; les 5 dernieres lignes, laissees a zero, sont remplies
-; ici. Aucun index n'est a passer : la queue se termine par $TCS_END, elle est
-; donc toujours en fin de tableau.
-Func SkillAnim_FillTailSteps(ByRef $aSteps)
-    Local $iRow = UBound($aSteps) - $SKILLANIM_TAIL_STEPS
-
-    SkillAnim_SetStep($aSteps, $iRow, $TCS_WAIT, $ATTACK_FX_TO_LOSS_MS)
-    SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_CALL, "SkillCast_ApplyPending")
-    SkillAnim_SetStep($aSteps, $iRow + 2, $TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", _
-            $SKILL_CAST_WAIT_TIMEOUT_MS)
-    SkillAnim_SetStep($aSteps, $iRow + 3, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
-    SkillAnim_SetStep($aSteps, $iRow + 4, $TCS_END)
-EndFunc
+;--- Steps de cinematique ---------------------------------------------------
 
 ; Ecrit une ligne de step, LES HUIT COLONNES.
 ;
@@ -410,17 +338,10 @@ Func SkillAnim_RegisterAll()
     SkillAnim_RegisterModule("StudentCorner", $g_aSkillAnimNoIds, _
             "", "", "StudentCorner_ResetForNewCourse", "StudentCorner_Update")
 
-    ; Modules sans aucun hook : ils ne font que construire leur cinematique.
-    SkillAnim_RegisterModule("WakeUp", $g_aWakeUpSkillIds)
-    SkillAnim_RegisterModule("AcademicBomb", $g_aAcademicBombSkillIds)
-    SkillAnim_RegisterModule("PersonalWork", $g_aPersonalWorkSkillIds)
-    SkillAnim_RegisterModule("IronWill", $g_aIronWillSkillIds)
-    SkillAnim_RegisterModule("Meditation", $g_aMeditationSkillIds)
-    SkillAnim_RegisterModule("Valium", $g_aValiumSkillIds)
-    ; En dernier par habitude seulement : la table id -> proprietaire n'a pas
-    ; d'ordre, la contrainte « PlainCast teste apres tous les autres » a disparu
-    ; avec la chaine de If qu'elle protegeait.
-    SkillAnim_RegisterModule("PlainCast", $g_aPlainCastSkillIds)
+    ; Les skills que l'original ne met pas en scene (Travail personnel, Debout
+    ; la-dedans !, Bombe academique, les actions de chouchou sans cas...) n'ont
+    ; plus de ligne ici : sans proprietaire, ils jouent le repli de l'original
+    ; (SkillScore_BuildMissingAnim, Manager.hx:7551).
 
     ; Les attaques d'ELEVES (US #1006) n'ont plus de module ici : leurs partitions
     ; sont jouees par « SkillScore » (issue #1136), dont les mouvements de table

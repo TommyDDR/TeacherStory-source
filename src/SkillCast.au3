@@ -12,9 +12,10 @@
 ; par le moteur de cutscene, et Hud_AreInteractionsLocked verrouille des que
 ; Teacher_HasSpecialAnimation est vrai.
 ;
-; Animation par skill : table $g_aSkillCastAnims ci-dessous, une ligne par
-; skill (id, anim James, duree de frame en ms). Les skills absents de la table
-; utilisent $SKILL_CAST_DEFAULT_ANIM.
+; Mise en scene par skill : le module que SkillAnim_RegisterAll lui attribue
+; (presque toujours une partition de l'original, SkillScore). Un skill qui n'en
+; a aucun joue le repli de l'original pour une action sans mise en scene
+; (SkillScore_BuildMissingAnim).
 
 ;--- Constantes -------------------------------------------------------------
 
@@ -26,22 +27,9 @@
 ; gauche vers le node d'apparition, sans cible eleve). Issue #686.
 Global Const $SKILL_CAST_FOREIGN_ASSISTANT_ID = 30
 
-; Animation jouee par les skills absents de $g_aSkillCastAnims.
-Global Const $SKILL_CAST_DEFAULT_ANIM = $JAMES_ANIM_BACK_TALK
-Global Const $SKILL_CAST_DEFAULT_FRAME_MS = 90
-
 ; Filet de securite : si la condition de fin d'animations n'est jamais
 ; satisfaite (etat de jeu inattendu), James repart quand meme au tableau.
 Global Const $SKILL_CAST_WAIT_TIMEOUT_MS = 15000
-
-; Table d'animation par skill : [skill_id, anim James, duree de frame en ms].
-; Ajouter une ligne par skill a mettre en scene ; les autres retombent sur
-; $SKILL_CAST_DEFAULT_ANIM.
-; Les skills mis en scene par un module ou une partition de l'original
-; (SkillScoreBook.au3) n'y figurent pas : ils construisent leurs steps eux-memes.
-Global $g_aSkillCastAnims[1][3] = [ _
-        [$SKILL_CAST_FOREIGN_ASSISTANT_ID, $JAMES_ANIM_BACK_FINGER_COOL, 90] _ ; Assistant étranger
-        ]
 
 ; Skills exclus de la mise en scene : ceux qui ouvrent une UI (le menu doit
 ; s'ouvrir au clic, sans deplacement prealable) et les actions hors classe.
@@ -85,20 +73,6 @@ Func SkillCast_ShouldWalkForSkill($iSkillId)
     Return True
 EndFunc
 
-; Animation d'attaque du skill (defaut si le skill n'est pas dans la table).
-Func SkillCast_GetAnimForSkill($iSkillId, ByRef $iFrameMs)
-    For $i = 0 To UBound($g_aSkillCastAnims) - 1
-        If Int($g_aSkillCastAnims[$i][0]) = Int($iSkillId) Then
-            $iFrameMs = Int($g_aSkillCastAnims[$i][2])
-            If $iFrameMs <= 0 Then $iFrameMs = $SKILL_CAST_DEFAULT_FRAME_MS
-            Return Int($g_aSkillCastAnims[$i][1])
-        EndIf
-    Next
-
-    $iFrameMs = $SKILL_CAST_DEFAULT_FRAME_MS
-    Return $SKILL_CAST_DEFAULT_ANIM
-EndFunc
-
 ; Tente de differer l'application du skill derriere la cinematique d'attaque.
 ; Retourne True si la mise en scene a demarre (l'appelant ne doit alors PAS
 ; appliquer l'effet : il sera rejoue par SkillCast_ApplyPending).
@@ -131,8 +105,6 @@ Func SkillCast_TryStart($iKind, $iSkillIndex, $iSkillId, $iArg1 = -1, $iArg2 = -
 EndFunc
 
 Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
-    Local $iFrameMs = $SKILL_CAST_DEFAULT_FRAME_MS
-    Local $iAnim = SkillCast_GetAnimForSkill($iSkillId, $iFrameMs)
     ; Assistant étranger : pas de cible eleve, James se tourne vers le node
     ; d'apparition, a sa gauche.
     Local $bFlipX = 0
@@ -142,25 +114,18 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
         $bFlipX = SkillCast_ShouldFlipTowardStudent($iTargetStudent)
     EndIf
 
-    ; Mise en scene dediee au skill (epic « animations des attaques de James ») :
-    ; le module proprietaire de cet id construit ses propres steps. La table id ->
-    ; proprietaire est alimentee par SkillAnim_RegisterAll() depuis les tableaux
-    ; $g_aXSkillIds ; ajouter une mise en scene, c'est y ajouter une ligne.
+    ; Mise en scene dediee au skill : le module proprietaire de cet id construit
+    ; ses propres steps. La table id -> proprietaire est alimentee par
+    ; SkillAnim_RegisterAll() depuis les tableaux $g_aXSkillIds ; ajouter une mise
+    ; en scene, c'est y ajouter une ligne.
     Local $sOwner = SkillAnim_FindOwner($iSkillId)
     If $sOwner <> "" Then
         Return Call($sOwner & "_BuildCutscene", $bFlipX)
     EndIf
 
-    Local $aSteps[7][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0], _
-            [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $iAnim, 0, $iFrameMs, 0, $bFlipX], _
-            [$TCS_CALL, "SkillCast_ApplyPending", 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
+    ; Sans proprietaire : la cinematique des partitions, qui joue alors le repli
+    ; de l'original (SkillScore_BuildMissingAnim, Manager.hx:7551).
+    Return SkillScore_BuildCutscene($bFlipX)
 EndFunc
 
 ; James se tourne vers l'eleve vise depuis le node ATTACK (pas de cible : il
