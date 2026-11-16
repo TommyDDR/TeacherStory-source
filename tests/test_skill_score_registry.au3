@@ -18,7 +18,10 @@
 ;      skill ($SKS_RESOLVE) ;
 ;   4. chaque sous-partition $SKS_EACH existe et ne contient que des pas
 ;      instantanes et des $SKS_AFTER (elle est jouee d'un bloc par eleve) ;
-;   5. chaque verbe $SKS_* est traite par le module (un Case ou un test de nature).
+;   5. chaque verbe $SKS_* est traite par le module (un Case ou un test de nature) ;
+;   6. un skill sans partition joue le repli de l'original (Manager.hx:7551) :
+;      SkillCast le confie a la cinematique des partitions, le constructeur de
+;      repli existe et suit les pas d'origine.
 
 Func _Test_ScoreReadSrc($sName)
     Return FileRead(@ScriptDir & "\..\src\" & $sName)
@@ -162,4 +165,32 @@ Func Test_SkillScoreRegistry()
         EndIf
     Next
     _eq($sUnhandled, "", "tout verbe $SKS_* est traite (orphelins :" & $sUnhandled & ")")
+
+    ; --- 6. Le repli des skills sans partition -------------------------------
+    Local $aFallback = StringRegExp($sEngine, 'Global Const \$SKS_MISSING_ANIM_BUILDER = "(\w+)"', 1)
+    If @error Then
+        _ok(False, "$SKS_MISSING_ANIM_BUILDER est declare")
+        Return
+    EndIf
+    Local $sFallbackBody = _Test_ScoreFuncBody($sScore, $aFallback[0])
+    _ok($sFallbackBody <> "", "le constructeur de repli " & $aFallback[0] & " existe")
+    Local $aFallbackRows = _Test_ScoreRows($sFallbackBody)
+    Local $sFallbackVerbs = ""
+    For $r = 0 To UBound($aFallbackRows) - 1 Step 2
+        $sFallbackVerbs &= $aFallbackRows[$r] & " "
+    Next
+    ; t.setDir(1)>100 ; t.setDir(0)>500 ; t.gotoXY(cx, cy-1)>end ; t.event(a) ;
+    ; t.setAnim(TA_Palm)>500, puis l'application du skill.
+    _eq(StringStripWS($sFallbackVerbs, 2), "FACE WAIT FACE WAIT STEP EVENT POSE WAIT RESOLVE END", _
+            "le repli suit les pas de l'original")
+    _ok(StringRegExp($sFallbackBody, '\[\$SKS_STEP,\s*0,\s*-1,[^\r\n]*,\s*1\]'), _
+            "le repli avance d'une case (t.cy - 1) et attend l'arrivee")
+    _ok(StringInStr($sFallbackBody, "$SKS_TA_PALM") > 0, "le repli finit sur la pose TA_Palm")
+
+    Local $sCast = _Test_ScoreReadSrc("SkillCast.au3")
+    Local $sBuildCast = _Test_ScoreFuncBody($sCast, "SkillCast_BuildCutscene")
+    _ok(StringInStr($sBuildCast, "Return SkillScore_BuildCutscene(") > 0, _
+            "un skill sans proprietaire passe par la cinematique des partitions")
+    _ok(StringInStr(_Test_ScoreFuncBody($sEngine, "SkillScore_Start"), "$SKS_MISSING_ANIM_BUILDER") > 0, _
+            "SkillScore_Start retombe sur le repli sans partition enregistree")
 EndFunc

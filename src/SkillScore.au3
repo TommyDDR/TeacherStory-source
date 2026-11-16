@@ -244,7 +244,8 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   A5 = fond de la bulle en RGB (0 = habillage par defaut ;
 ;                   t.say(str, bgColor) : le texte passe alors en contraste).
 ;   $SKS_EVENT      A1 = cle i18n, A2 = ms : la bulle d'evenement de James
-;                   (t.event, fond bleu).
+;                   (t.event, fond bleu). A3 = 1 si A1 est le texte lui-meme (le
+;                   nom du skill du repli).
 ;   $SKS_BLINK      A1 = sur qui (eleve ou $SKS_WHO_TEACHER), A2 = couleur RGB,
 ;                   A3 = nombre de pulsations, A4 = ms (fx.blink : un contour dont
 ;                   l'opacite suit 0.9 x |sin(n x pi x t)|).
@@ -315,6 +316,12 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   de depart, A3 = ms du fondu jusqu'a 0.
 ;   $SKS_BIG_TEXT   fx.bigText(str, col, duration) : A1 = cle i18n, A2 = couleur
 ;                   (index de palette), A3 = ms de tenue.
+;
+;   Repli des skills sans mise en scene (Manager.hx:7555)
+;   $SKS_STEP       t.gotoXY(t.cx + dx, t.cy + dy) : A1/A2 = dx/dy en CASES,
+;                   comptes depuis la place de James. Joue par le meme creneau de
+;                   deplacement qu'un $SKS_GOTO (un seul des deux par partition).
+;                   Synchrone = attendre l'arrivee (« > end »).
 ;   Un $SKS_CALL recoit en quatrieme argument l'eleve du tour d'une
 ;   sous-partition $SKS_EACH (-1 dans la partition principale).
 Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_WAIT_UNTIL, _
@@ -324,7 +331,7 @@ Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_W
         $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, _
         $SKS_JUMP, $SKS_SPOSE, $SKS_SPOSE_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_SSAY, $SKS_SSHAKE, $SKS_EACH, _
         $SKS_SPROJ, $SKS_TEINT, $SKS_TJUMP, $SKS_POP, $SKS_WORD, $SKS_MUSIC_DUCK, $SKS_MUSIC_RESTORE, _
-        $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_BIG_TEXT, _
+        $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_BIG_TEXT, $SKS_STEP, _
         $SKS_VERB_COUNT
 
 ; Sur qui : la cible, l'eleve du tour, le chouchou, James, et les deux places
@@ -366,8 +373,13 @@ Global Enum $SKS_EACH_AFFECTED = 0, $SKS_EACH_CLASS, $SKS_EACH_CLASS_OTHERS
 ; proprietaire des sons differes et ce que designe $SKS_WHO_TARGET.
 Global Enum $SKS_CTX_SKILL = 0, $SKS_CTX_STUDENT_ATTACK, $SKS_CTX_SCENE
 
-; Destinations d'un $SKS_GOTO.
-Global Enum $SKS_GOTO_ATTACK = 0, $SKS_GOTO_WAIT_STUDENT, $SKS_GOTO_BOARD
+; Destinations d'un $SKS_GOTO. $SKS_GOTO_CELL est celle d'un $SKS_STEP : une case
+; voisine de James, pas un node du graphe.
+Global Enum $SKS_GOTO_ATTACK = 0, $SKS_GOTO_WAIT_STUDENT, $SKS_GOTO_BOARD, $SKS_GOTO_CELL
+
+; Partition jouee par tout skill qui n'en enregistre aucune : le repli de
+; l'original pour une action sans mise en scene (Manager.hx:7551).
+Global Const $SKS_MISSING_ANIM_BUILDER = "SkillScore_BuildMissingAnim"
 
 ; Le son que fx.airWave joue lui-meme dans l'original (Fx.hx:116).
 Global Const $SKS_AIRWAVE_SFX = "assets/sounds/sfx/45__SFX_windShort.wav"
@@ -502,6 +514,9 @@ Global $g_fSkillScoreMoveSpeed = 1
 Global $g_iSkillScoreMoveDir = $SKS_NONE
 Global $g_iSkillScoreMovePose = $SKS_NONE
 Global $g_iSkillScoreMovePoseDelayMs = 0
+; Ecart en CASES de l'original demande par un $SKS_STEP.
+Global $g_fSkillScoreMoveCellDx = 0
+Global $g_fSkillScoreMoveCellDy = 0
 
 ; Projectile en vol ($SKS_PROJ) : duree estimee du vol.
 Global $g_iSkillScoreProjFlightMs = 0
@@ -631,13 +646,11 @@ Func SkillScore_Start($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     SkillScore_ResolveAffected($g_iSkillScoreSkillId, $g_iSkillScoreTarget)
 
+    ; Un skill sans partition joue le repli de l'original.
     Local $sBuilder = SkillAnim_FindScoreBuilder($g_iSkillScoreSkillId)
-    Local $aSteps = 0
-    Local $iCallError = 0
-    If $sBuilder <> "" Then
-        $aSteps = Call($sBuilder, $g_iSkillScoreSkillId, $g_iSkillScoreTarget)
-        $iCallError = @error
-    EndIf
+    If $sBuilder = "" Then $sBuilder = $SKS_MISSING_ANIM_BUILDER
+    Local $aSteps = Call($sBuilder, $g_iSkillScoreSkillId, $g_iSkillScoreTarget)
+    Local $iCallError = @error
     ; Constructeur introuvable ou muet : le skill s'applique sans mise en scene
     ; plutot que d'etre avale.
     If $iCallError Or Not IsArray($aSteps) Then
@@ -857,6 +870,11 @@ Func SkillScore_ResolvePendingMove($iArg1 = 0, $iArg2 = 0)
     $g_bSkillScoreMovePending = False
     $g_bSkillScoreMoving = True
 
+    If $g_iSkillScoreMoveDest = $SKS_GOTO_CELL Then
+        $g_fTeacherCutsceneMoveSpeedMult = 1
+        Return SkillScore_GetCellStepPath($g_fSkillScoreMoveCellDx, $g_fSkillScoreMoveCellDy)
+    EndIf
+
     Local $iNode = $SCHOOL_PATH_NODE_ATTACK
     Switch $g_iSkillScoreMoveDest
         Case $SKS_GOTO_WAIT_STUDENT
@@ -873,6 +891,19 @@ Func SkillScore_ResolvePendingMove($iArg1 = 0, $iArg2 = 0)
         $aPath[$i][0] = $g_aSceneMovePath[$i][0]
         $aPath[$i][1] = $g_aSceneMovePath[$i][1]
     Next
+    Return $aPath
+EndFunc
+
+; Chemin d'un $SKS_STEP : de la place de James a la case voisine (dx, dy) de
+; l'original, en ligne droite -- t.gotoXY d'une case ne contourne rien.
+Func SkillScore_GetCellStepPath($fDx, $fDy)
+    Local $iFromX = Int($g_tScene[$SCENE_PROF_X])
+    Local $iFromY = Int($g_tScene[$SCENE_PROF_Y])
+    Local $aPath[2][2]
+    $aPath[0][0] = $iFromX
+    $aPath[0][1] = $iFromY
+    $aPath[1][0] = $iFromX + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldX($fDx, $fDy))
+    $aPath[1][1] = $iFromY + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldY($fDx, $fDy))
     Return $aPath
 EndFunc
 
@@ -1219,7 +1250,7 @@ Func SkillScore_TickStep($iIndex, $fStepMs)
     If $iKind = $SKS_WAIT_UNTIL Then Return SkillScore_IsWaitOver($fStepMs, Int($g_aSkillScoreSteps[$iIndex][$SAT_A2]))
     If Int($g_aSkillScoreSteps[$iIndex][$SAT_SYNC]) = 0 Then Return True
     If $iKind = $SKS_EACH Then Return Not $g_bSkillScoreEachActive
-    If $iKind = $SKS_GOTO Then Return Not ($g_bSkillScoreMovePending Or $g_bSkillScoreMoving)
+    If $iKind = $SKS_GOTO Or $iKind = $SKS_STEP Then Return Not ($g_bSkillScoreMovePending Or $g_bSkillScoreMoving)
     Return ($fStepMs >= $g_iSkillScoreStepWaitMs)
 EndFunc
 
@@ -1310,8 +1341,18 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
         Case $SKS_SAY
             Return SkillScore_Say(String($v1), Int($v2), String($v3), String($v4), Int($v5))
 
+        Case $SKS_STEP
+            $g_iSkillScoreMoveDest = $SKS_GOTO_CELL
+            $g_fSkillScoreMoveCellDx = Number($v1)
+            $g_fSkillScoreMoveCellDy = Number($v2)
+            $g_fSkillScoreMoveSpeed = 1
+            $g_iSkillScoreMoveDir = $SKS_NONE
+            $g_iSkillScoreMovePose = $SKS_NONE
+            $g_iSkillScoreMovePoseDelayMs = 0
+            $g_bSkillScoreMovePending = True
+
         Case $SKS_EVENT
-            SkillScore_ShowEvent(String($v1), Int($v2))
+            SkillScore_ShowEvent(String($v1), Int($v2), (Int($v3) <> 0))
 
         Case $SKS_BLINK
             SkillScore_StartBlink(SkillScore_ResolveWho(Int($v1), $iEachStudent), Int($v2), Int($v3), Int($v4))
@@ -1760,9 +1801,9 @@ Func SkillScore_ContrastTextColor($iRgb)
 EndFunc
 
 ; t.event(str) : bulle d'evenement, fond bleu et texte clair.
-Func SkillScore_ShowEvent($sKey, $iMs)
+Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False)
     If Anim_IsMuted() Then Return
-    Local $sLine = L10n_Get($sKey)
+    Local $sLine = $bLiteral ? $sKey : L10n_Get($sKey)
     If $sLine = "" Then Return
     If $iMs <= 0 Then $iMs = $SKS_EVENT_MS
     TeacherCutscene_ShowSayBubble($sLine, $iMs)

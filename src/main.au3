@@ -798,29 +798,8 @@ Global $g_aExclusionSkillIds[1] = [65]          ; « Exclusion »
 Global $g_aToTheCornerSkillIds[1] = [69]        ; « Au coin ! »
 ; L'invocation de l'assistant etranger (issue #1138, Manager.hx l. 7485).
 Global $g_aForeignAssistantSkillIds[1] = [30]   ; « Assistant étranger »
-
-; Skills que l'original ne met pas en scene, joues par leur propre module
-; (*Anim.au3, inclus APRES SkillCast.au3, d'ou la declaration ici).
-Global $g_aWakeUpSkillIds[1] = [35]             ; « Debout là-dedans ! », WakeUpAnim.au3
-Global $g_aAcademicBombSkillIds[1] = [44]       ; « Bombe académique », AcademicBombAnim.au3
-Global $g_aPersonalWorkSkillIds[1] = [29]       ; « Travail personnel », PersonalWorkAnim.au3
-; Actions de CHOUCHOU sans partition : « Volonté de fer » (cible 'self'),
-; « Méditation » et « Valium ».
-Global $g_aIronWillSkillIds[1] = [48]
-Global $g_aMeditationSkillIds[1] = [50]
-Global $g_aValiumSkillIds[1] = [52]
-
-; Skills a mise en scene SOBRE (US #954, cf. PlainCastAnim.au3) : onze actions de
-; CHOUCHOU qui partagent les memes steps -- James avance au node ATTACK, se tourne
-; vers sa cible, l'effet tombe, il repart, sans le moindre geste --, d'ou un seul
-; tableau et un seul module pour toutes : Alzheimer (54), Gourdin (55), Gros
-; cerveau (57), Electrochoc (58), Antiseche (60), Synergie (61), Chatouilles (62),
-; Réconfort (64), Transfert (66), Même pas drôle (67) et Chut ! (68). Trois natures
-; de cible cohabitent sans traitement particulier : cible unique (target_type
-; 'student') et cible 'table' font calculer $bFlipX et James se tourne vers
-; l'eleve, tandis qu'« Alzheimer » ('none') et « Réconfort » ('self') le laissent
-; a 0, face aux tables.
-Global $g_aPlainCastSkillIds[11] = [54, 55, 57, 58, 60, 61, 62, 64, 66, 67, 68]
+; Les skills absents de ces tableaux (ceux que l'original ne met pas en scene)
+; jouent son repli : SkillScore_BuildMissingAnim, Manager.hx:7551.
 
 ;--- Registre des modules d'animation de skill (US #978) ---------------------
 ;
@@ -2396,14 +2375,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ExerciseWriting.au3"
 ; L'eleve « Au coin » (rendu d'etat, issue #1135) : sa marche au coin et retour.
 #include "StudentCorner.au3"
-; Skills que l'original ne met pas en scene : leurs propres modules.
-#include "WakeUpAnim.au3"
-#include "AcademicBombAnim.au3"
-#include "PersonalWorkAnim.au3"
-#include "IronWillAnim.au3"
-#include "MeditationAnim.au3"
-#include "ValiumAnim.au3"
-#include "PlainCastAnim.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
