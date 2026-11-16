@@ -280,7 +280,8 @@ EndFunc
 ; Affiche une bulle SAY sans passer par un script de cutscene : permet a une
 ; replique d'etre jouee depuis un step CALL de la cinematique en cours (issue
 ; #684), la ou TeacherCutscene_Start ecraserait la cutscene active.
-Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs)
+; $bEvent : bulle d'evenement (t.event de l'original), pas une parole.
+Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs, $bEvent = False)
     If $sLine = "" Then Return
     If $iDurationMs <= 0 Then $iDurationMs = TeacherCutscene_SayDurationMs($sLine)
     ; Habillage par defaut : une bulle posee hors script ne doit pas heriter des
@@ -288,9 +289,24 @@ Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs)
     $g_iTeacherCutsceneSayBgColor = 0
     $g_iTeacherCutsceneSayTextColor = 0
     $g_bTeacherCutsceneSaySilent = False
-    $g_sTeacherCutsceneSayText = $sLine
+    TeacherCutscene_SetSayText($sLine, Not $bEvent)
     $g_iTeacherCutsceneSayDurationMs = $iDurationMs
     $g_hTeacherCutsceneSayTimer = TimerInit()
+EndFunc
+
+; Seul point qui pose le texte de la bulle de James. Une parole ($bSpoken) passe
+; par le chapeau porte : sous le casque du templier, elle devient un
+; marmonnement (issue #1154). Une bulle d'evenement ou muette n'est pas une
+; parole : elle reste lisible, comme t.event dans l'original. La duree de la
+; bulle se compte sur la replique d'origine : la deformation garde ses mots.
+Func TeacherCutscene_SetSayText($sLine, $bSpoken)
+    If $bSpoken Then $sLine = TeacherSpeech_ForHat($sLine, $g_sSelectedHat, "TeacherCutscene_PickMumble")
+    $g_sTeacherCutsceneSayText = $sLine
+EndFunc
+
+; Marmonnement qui remplace un mot sous le casque du templier.
+Func TeacherCutscene_PickMumble($bLong)
+    Return L10n_Random(TeacherSpeech_MumbleGroup($bLong))
 EndFunc
 
 Func TeacherCutscene_Start(ByRef $aSteps, $sCallbackName = "")
@@ -1099,11 +1115,11 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
         Case $TCS_SAY
             ; col 4 = couleur de fond, col 5 = couleur de texte (0 = defaut),
             ; col 6 = bulle muette ($TCS_SAY_SILENT).
-            $g_sTeacherCutsceneSayText = String($g_aTeacherCutsceneSteps[$iIdx][1])
+            $g_bTeacherCutsceneSaySilent = (Int($g_aTeacherCutsceneSteps[$iIdx][6]) <> 0)
+            TeacherCutscene_SetSayText(String($g_aTeacherCutsceneSteps[$iIdx][1]), Not $g_bTeacherCutsceneSaySilent)
             $g_iTeacherCutsceneSayDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             $g_iTeacherCutsceneSayBgColor = Int($g_aTeacherCutsceneSteps[$iIdx][4])
             $g_iTeacherCutsceneSayTextColor = Int($g_aTeacherCutsceneSteps[$iIdx][5])
-            $g_bTeacherCutsceneSaySilent = (Int($g_aTeacherCutsceneSteps[$iIdx][6]) <> 0)
             $g_hTeacherCutsceneSayTimer = TimerInit()
 
         Case $TCS_SPLASH_SCREEN

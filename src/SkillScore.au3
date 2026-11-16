@@ -1806,7 +1806,8 @@ Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False)
     Local $sLine = $bLiteral ? $sKey : L10n_Get($sKey)
     If $sLine = "" Then Return
     If $iMs <= 0 Then $iMs = $SKS_EVENT_MS
-    TeacherCutscene_ShowSayBubble($sLine, $iMs)
+    ; Pas une parole : reste lisible sous le casque du templier (#1154).
+    TeacherCutscene_ShowSayBubble($sLine, $iMs, True)
     $g_iTeacherCutsceneSayBgColor = $SKS_EVENT_BG_COLOR
     $g_iTeacherCutsceneSayTextColor = $COLOR_WHITE
 EndFunc

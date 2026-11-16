@@ -59,6 +59,9 @@
 ; dependance au jeu (tests/test_home_medic.au3).
 #include "MedicClipsData.au3"
 #include "HomeMedicRules.au3"
+; Parole de James deformee sous le chapeau templier (#1154). Sans dependance au
+; jeu (tests/test_teacher_speech.au3), lu par TeacherCutscene.au3.
+#include "TeacherSpeech.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
