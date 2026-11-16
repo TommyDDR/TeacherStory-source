@@ -928,8 +928,9 @@ Func Scene_MoveStudentToTable($iStudent, $iTableIndex)
     $g_aStudents[$iStudent][$STUDENT_COL] = $g_aTables[$iTableIndex][$TABLE_COL]
     $g_aTables[$iTableIndex][$TABLE_OCCUPANT] = $iStudent
     ; Deplacement anime (issue #583) : la logique est deja resolue, l'eleve
-    ; marche vers sa nouvelle place ; placement instantane en repli.
-    If Not StudentWalk_Start($iStudent) Then
+    ; marche vers sa nouvelle place (L_SwapTo : goto(seat, 0.5), US #1161) ;
+    ; placement instantane en repli.
+    If Not StudentWalk_StartSwap($iStudent) Then
         Scene_ApplyStudentSeatWorldPosition($iStudent)
     EndIf
     Return True
@@ -1009,11 +1010,12 @@ Func Scene_SwapStudentsTables($iStudentA, $iStudentB)
     $g_aTables[$iTableB][$TABLE_OCCUPANT] = $iStudentA
 
     ; Deplacement anime (issue #583) : les deux eleves marchent vers leur
-    ; nouvelle place ; placement instantane en repli.
-    If Not StudentWalk_Start($iStudentA) Then
+    ; nouvelle place, au plancher, le second 200 ms apres le premier (L_SwapTo,
+    ; US #1161) ; placement instantane en repli.
+    If Not StudentWalk_StartSwap($iStudentA) Then
         Scene_ApplyStudentSeatWorldPosition($iStudentA)
     EndIf
-    If Not StudentWalk_Start($iStudentB) Then
+    If Not StudentWalk_StartSwap($iStudentB, $SMR_SWAP_NEXT_DELAY_MS) Then
         Scene_ApplyStudentSeatWorldPosition($iStudentB)
     EndIf
     Return True

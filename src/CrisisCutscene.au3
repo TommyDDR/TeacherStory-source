@@ -65,13 +65,17 @@ EndFunc
 ;   [SceneScoreBook_DeathStreetEnd]
 ;   fx.fadeOut(Const.SHADOW_COLOR, 1000); 1000;
 ; En mode « crazy », James court deux fois plus vite (Teacher.goto) et souleve
-; la poussiere (SceneScore_CbSetCrazy).
+; la poussiere (SceneScore_CbSetCrazy). Les deplacements suivent la grille de la
+; classe, aux multiplicateurs de l'original (US #1161) : ACT_SPOT et EXIT a x 1,
+; le couloir (5 cases) a x 1.5, doubles en mode « crazy ».
 Func CrisisCutscene_Start()
-    ; Les coordonnees absolues ci-dessous ont ete calees pour la classe 3 (coin
-    ; de salle $SCENE_ROOM_3_X/Y) : elles sont translatees vers la salle du cours
-    ; en cours. Les MOVE_REL restent relatifs a la position courante de James.
+    ; Les points de teleportation ci-dessous (couloir, rue) ont ete cales pour la
+    ; classe 3 (coin de salle $SCENE_ROOM_3_X/Y) : ils sont translates vers la
+    ; salle du cours en cours.
     Local $iDx = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) - Int($g_tScene[$SCENE_ROOM_3_X])
     Local $iDy = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) - Int($g_tScene[$SCENE_ROOM_3_Y])
+    Local $fRunMul = SceneMoveRules_TeacherMul($SMR_DEFEAT_EXIT_MUL, True)
+    Local $fCorridorMul = SceneMoveRules_TeacherMul($SMR_DEFEAT_CORRIDOR_MUL, True)
 
     Local $aSteps[40][$TCS_COLS]
     Local $iRow = 0
@@ -79,12 +83,11 @@ Func CrisisCutscene_Start()
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbSetCrazy", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_Death1"), 2000, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_TO, 151 + $iDx, 428 + $iDy, 0, 2, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT, 0, $fRunMul, 1)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathBreakdown")
     ; La fuite par la porte.
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_TO, 96 + $iDx, 408 + $iDy, 0, 2, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_TO, 93 + $iDx, 386 + $iDy, 0, 2, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_EXIT, 0, $fRunMul, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathAtDoor")
     ; La course dans le couloir.
@@ -93,13 +96,13 @@ Func CrisisCutscene_Start()
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 100)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_FURAX_RUN, 0, 0, 0, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_REL, -44, 22, 0, 3, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "NavClass_ResolveTeacherCellOffset", 0, $SMR_DEFEAT_CORRIDOR_CELLS, $fCorridorMul, 1)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathCorridorEnd")
     ; La course dans la rue.
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, 168 + $iDx, 529 + $iDy)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_REL, 240, -120, 0, 2, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "NavClass_ResolveTeacherCellToY", $SMR_DEFEAT_STREET_Y, 0, $fRunMul, 1)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathStreetEnd")
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, 1000, $SCS_SHADOW_RGB)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 1000)

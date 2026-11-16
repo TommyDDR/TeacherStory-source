@@ -788,15 +788,20 @@ EndFunc
 ;     obj.destroy(); 300;
 ;     s.seatBack();
 ;
-; L'objet est au pied de sa table : il le ramasse depuis sa chaise.
+; L'objet git sur la case voisine de sa place : il s'y rend a x 1.5 dans la
+; grille de la classe, puis regagne sa chaise (US #1161).
 Func SceneScoreBook_StudentGrabItem()
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Add($aSteps, $SKS_LOOK, $SKS_WHO_EACH, 0, 1)
-    SceneScoreBook_Wait($aSteps, 800)
+    SceneScoreBook_Wait($aSteps, $SMR_GRAB_ITEM_LOOK_MS)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStudentGoToObject")
+    SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "SceneScore_IsStudentAtObject", $SCS_PART_TIMEOUT_MS, 0, 0, 0, 1)
+    SceneScoreBook_Wait($aSteps, 300)
     SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, "S_PickUpCollectionItem", $PAL_SOURCE, 0)
     SceneScoreBook_Call($aSteps, "SceneScore_CbGrabObject")
     SceneScoreBook_Wait($aSteps, 300)
     SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStudentSeatBack")
     Return $aSteps
 EndFunc
 

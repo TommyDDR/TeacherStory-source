@@ -451,6 +451,30 @@ Func NavClass_GetTeacherTarget(ByRef $iX, ByRef $iY)
     Return NavMover_GetTarget(NavClass_GetTeacherMover(), $iX, $iY)
 EndFunc
 
+; Resolveurs des steps MOVE_RESOLVED (US #1161) : la case de James decalee de
+; (dx, dy) -- gotoXY(cx + dx, cy + dy) --, ou sa colonne jusqu'a la rangee y --
+; gotoXY(cx, y). Rendent le point d'arret, en pieds.
+Func NavClass_ResolveTeacherCellOffset($iDx = 0, $iDy = 0)
+    Local $iX = 0, $iY = 0
+    NavClass_GetTeacherCell($iX, $iY)
+    Return NavClass_CellFeetPath($iX + Int($iDx), $iY + Int($iDy))
+EndFunc
+
+Func NavClass_ResolveTeacherCellToY($iY = 0, $iUnused = 0)
+    #forceref $iUnused
+    Local $iX = 0, $iCy = 0
+    NavClass_GetTeacherCell($iX, $iCy)
+    Return NavClass_CellFeetPath($iX, Int($iY))
+EndFunc
+
+; Chemin d'un seul point : le point d'arret de James dans la case.
+Func NavClass_CellFeetPath($iX, $iY)
+    Local $fWx = 0, $fWy = 0
+    NavClass_TeacherCellFeet($iX, $iY, $fWx, $fWy)
+    Local $aPath[1][2] = [[$fWx, $fWy]]
+    Return $aPath
+EndFunc
+
 ; Une image de marche de James. Rend True quand il est arrive (ou ne marchait
 ; pas). $bWalkAnim : pose l'animation de marche selon le sens du pas (un step
 ; qui garde l'animation courante passe False).

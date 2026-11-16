@@ -85,13 +85,17 @@ Global Const $LIVREUR_AXIS_DX = 2
 Global Const $LIVREUR_AXIS_DY = -1
 
 ; k de depart : hors champ au-dela de la porte, il entre dans le cadre en
-; marchant. k d'arret : devant la porte.
+; marchant. k d'arret : devant la porte. Une case de la grille de la classe vaut
+; 7 unites k le long du couloir (l'axe (2, -1) est l'axe y de l'original).
 Global Const $LIVREUR_K_SPAWN = 50
 Global Const $LIVREUR_K_DOOR = 0
+Global Const $LIVREUR_K_PER_CASE = 7
+; Au depart : l.gotoXY(l.cx, l.cy - 6), puis il disparait (US #1161).
+Global Const $LIVREUR_K_OUT = $SMR_LIVREUR_CORRIDOR_OUT_CELLS * $LIVREUR_K_PER_CASE
 
 ; Vitesse le long de l'axe (unites k / ms). 1 unite k = sqrt(5) ~ 2,24 px monde.
-; Allure pressee : il est en tournee.
-Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($SPEED_WALK_HURRIED)
+; Celle du livreur de l'original (0.3 case par image, ~141 px monde / s).
+Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($NAV_SPEED_LIVREUR * $NAV_MOVER_FPS * $NAV_CASE_WORLD_LENGTH)
 
 ; Conversion espace pieds (nodes ScenePath, ligne du sol de James) -> espace
 ; ancre, comme les assistants. Cf. [[project_espaces_coordonnees_classe]].
@@ -467,8 +471,8 @@ Func Livreur_UpdateCorridor($iDirection)
     $g_fLivreurK += $iDirection * $LIVREUR_SPEED_K * $g_tEngine[$ENGINE_DELTA_MS]
     If $iDirection < 0 And $g_fLivreurK <= $LIVREUR_K_DOOR Then
         $g_fLivreurK = $LIVREUR_K_DOOR
-    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_SPAWN Then
-        $g_fLivreurK = $LIVREUR_K_SPAWN
+    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_OUT Then
+        $g_fLivreurK = $LIVREUR_K_OUT
     EndIf
     Livreur_GetCorridorAnchor($g_fLivreurX, $g_fLivreurY)
     Livreur_ApplyMotion($g_fLivreurX - $fStartX, $g_fLivreurY - $fStartY)
@@ -479,7 +483,7 @@ Func Livreur_UpdateCorridor($iDirection)
         $g_bLivreurWalking = False
         $g_hLivreurPhaseTimer = TimerInit()
         Livreur_OpenDoor()
-    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_SPAWN Then
+    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_OUT Then
         Livreur_Reset()
     EndIf
 EndFunc
@@ -526,9 +530,19 @@ Func Livreur_BeginRoomWalk()
     EndIf
     Local $fFromX = 0, $fFromY = 0
     NavClass_FeetToCase($g_fLivreurX - $LIVREUR_FEET_TO_ANCHOR_X, $g_fLivreurY - $LIVREUR_FEET_TO_ANCHOR_Y, $fFromX, $fFromY)
+    ; A l'aller : la case a gauche de James, a x 0.6 ; au retour : la porte, a
+    ; x 0.8 (US #1161).
     Local $iToX = 0, $iToY = 0
-    NavClass_FeetToCell($g_fLivreurTargetX - $LIVREUR_FEET_TO_ANCHOR_X, $g_fLivreurTargetY - $LIVREUR_FEET_TO_ANCHOR_Y, $iToX, $iToY)
-    NavClass_MoverGoto($g_iLivreurMover, $fFromX, $fFromY, $iToX, $iToY, $NAV_ACTOR_OTHER)
+    Local $fMul = $SMR_LIVREUR_EXIT_MUL
+    If $g_iLivreurState = $LIVREUR_STATE_WALK_IN Then
+        Local $iTeacherX = 0, $iTeacherY = 0
+        NavClass_GetTeacherCell($iTeacherX, $iTeacherY)
+        SceneMoveRules_LivreurDeliverCell($iTeacherX, $iTeacherY, $iToX, $iToY)
+        $fMul = $SMR_LIVREUR_DELIVER_MUL
+    Else
+        NavClass_SpotCell($NAV_SPOT_EXIT, $iToX, $iToY)
+    EndIf
+    NavClass_MoverGoto($g_iLivreurMover, $fFromX, $fFromY, $iToX, $iToY, $NAV_ACTOR_OTHER, $fMul)
     $g_bLivreurWalking = True
 EndFunc
 

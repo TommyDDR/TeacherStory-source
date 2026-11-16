@@ -423,6 +423,10 @@ EndFunc
 ; mesure sur un calque des trois salles (US #1160) : porte, estrade, bureau,
 ; globe, tables et decor tombent sur les cases de l'original.
 
+; Longueur d'une case en unites monde (le cote du losange 14 x 7) : 0.15 case
+; par image a 30 images/s ~ 70 unites monde par seconde.
+Global Const $NAV_CASE_WORLD_LENGTH = 15.652476
+
 ; Pas de la grille des tables, en unites monde ($SCENE_GRID_STEP_* et
 ; $SCENE_COLUMN_STEP_* de la scene, figes ici pour rester testables).
 Global Const $NAV_LATTICE_ROW_DX = 28
@@ -526,8 +530,6 @@ Global Enum _
         $NAV_SPOT_DOOR_OUTSIDE, _
         $NAV_SPOT_CORRIDOR, _
         $NAV_SPOT_WAIT_STUDENT, _
-        $NAV_SPOT_FRONT_TABLES, _
-        $NAV_SPOT_STUDENT_LATE, _
         $NAV_SPOT_FOREIGN_ASSISTANT, _
         $NAV_SPOT_COUNT
 
@@ -547,8 +549,6 @@ Func NavGrid_GetClassSpot($iSpot, ByRef $iX, ByRef $iY, ByRef $fXr, ByRef $fYr)
 
     Local $iExitX = $g_aNavPointX[$NAV_POINT_EXIT]
     Local $iExitY = $g_aNavPointY[$NAV_POINT_EXIT]
-    Local $iActX = $g_aNavPointX[$NAV_POINT_ACT_SPOT]
-    Local $iActY = $g_aNavPointY[$NAV_POINT_ACT_SPOT]
     Switch $iSpot
         Case $NAV_SPOT_BONJOUR
             ; Apres la porte, EXIT.x + 2 (arrivee de James en classe).
@@ -568,12 +568,6 @@ Func NavGrid_GetClassSpot($iSpot, ByRef $iX, ByRef $iY, ByRef $fXr, ByRef $fYr)
             ; (DESK.x - 1, DESK.y) : James au tableau avec un eleve.
             $iX = $g_aNavPointX[$NAV_POINT_DESK] - 1
             $iY = $g_aNavPointY[$NAV_POINT_DESK]
-        Case $NAV_SPOT_FRONT_TABLES
-            $iX = $iActX + 1
-            $iY = $iActY - 2
-        Case $NAV_SPOT_STUDENT_LATE
-            $iX = $iActX
-            $iY = $iActY - 2
         Case $NAV_SPOT_FOREIGN_ASSISTANT
             $iX = 3
             $iY = 11

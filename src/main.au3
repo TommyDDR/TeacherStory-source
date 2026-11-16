@@ -56,6 +56,10 @@
 ; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
 ; dependance au jeu (tests/test_scene_score.au3).
 #include "SceneScoreRules.au3"
+; Multiplicateurs et enchainements des deplacements mis en scene en classe
+; (#1161) : arrivee, fin de cours, retardataire, echanges, livreur... Sans
+; dependance au jeu (tests/test_scene_move_rules.au3).
+#include "SceneMoveRules.au3"
 ; Clips de James tires du .fla de l'original (#1141) : constantes $JAMES_ANIM_*,
 ; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
 ; au jeu (tests/test_james_clips.au3).

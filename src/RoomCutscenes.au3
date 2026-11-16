@@ -1212,10 +1212,22 @@ Func School_ArrivalStandAllStudents()
 EndFunc
 
 ; Rassoit tous les eleves debout depuis School_ArrivalStandAllStudents : le
-; cours commence vraiment (issue #652). Depart echelonne (StudentSit_EnqueueAll,
-; fourchette $STUDENT_SIT_STAGGER_MAX_MS) pour un mouvement plus organique.
+; cours commence vraiment (issue #652). Chacun glisse sur sa chaise en
+; s.pull(0, 0, Std.random(700)) (US #1161, StudentSit_EnqueueAll).
 Func School_ArrivalSeatAllStudents($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     StudentSit_EnqueueAll()
+EndFunc
+
+; teacher.setDir(0); teacher.pull(0, -0.2, 400) : arrive au bureau, James se
+; penche vers la classe (US #1161).
+Func School_ArrivalDeskPull($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    SkillScore_StartTeacherPull(0, $SMR_ARRIVAL_DESK_PULL_DY, $SMR_ARRIVAL_DESK_PULL_MS)
+EndFunc
+
+; teacher.back() : il se redresse en repartant au tableau (le decalage ne
+; survit pas a la cinematique, qui seule le rend).
+Func School_ArrivalBackPull($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    SkillScore_StartTeacherPull(0, 0, $SMR_ARRIVAL_BACK_PULL_MS)
 EndFunc
 
 ; Fin de la mise en scene d'entree (US #900) : le cours commence, le bandeau
@@ -1309,14 +1321,16 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; TCS_CALL AssistVisual_ArrivalBegin arme une timeline geree par
     ; AssistVisual_Update, la cinematique de James n'est jamais mise en pause
     ; (no-op sans assistant).
-    Local $aSteps[39][$TCS_COLS] = [ _
+    ; Multiplicateurs et pull de l'original (US #1161, SceneMoveRules.au3) :
+    ; couloir a x 1.2, apres la porte a x 2, pull(0, -0.2, 400) au bureau.
+    Local $aSteps[41][$TCS_COLS] = [ _
             [$TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY, 0, 0, 0], _
             [$TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $FADE_COLOR, 0, 0], _
             [$TCS_CALL, "CourseArrivalBanner_Trigger", 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalStudentsLookLeft", 0, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DOOR_OUTSIDE, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DOOR_OUTSIDE, 0, $SMR_ARRIVAL_CORRIDOR_MUL, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_CRAVATE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
@@ -1327,7 +1341,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
             [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BONJOUR, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BONJOUR, 0, $SMR_ARRIVAL_AFTER_DOOR_MUL, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_SAY, L10n_Get("T_GoodMorning"), $iSayMs, 1, 0, 0], _
@@ -1336,6 +1350,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalSeatAllStudents", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DESK, 0, 0, 0], _
+            [$TCS_CALL, "School_ArrivalDeskPull", 0, 0, 0, 0], _
             [$TCS_SAY, $sStartNativeSay, $iStartNativeSayMs, 1, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_CROISE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
@@ -1345,6 +1360,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalRevealStudentBars", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
             [$TCS_CALL, "AssistVisual_ArrivalGoPost", 0, 0, 0, 0], _
+            [$TCS_CALL, "School_ArrivalBackPull", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SCRIBE, 0, 0, 0, 1], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
@@ -1536,7 +1552,7 @@ Func School_BuildCourseEndCutscene($iCause)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingStart", $iWin)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DESK)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingDismiss", $iWin)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_EXIT, 0, 0.6)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_EXIT, 0, $SMR_COURSE_END_EXIT_MUL)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iOutsideX, $iOutsideY)
@@ -1544,7 +1560,7 @@ Func School_BuildCourseEndCutscene($iCause)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_CORRIDOR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "NavClass_ResolveTeacherCellOffset", 0, $SMR_COURSE_END_CORRIDOR_CELLS)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
