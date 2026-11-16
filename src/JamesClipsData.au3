@@ -72,14 +72,15 @@ Global Const $JAMES_ANIM_BACK_PIJAMA = 49
 Global Const $JAMES_ANIM_BACK_STAND_PIJ = 50
 Global Const $JAMES_ANIM_BACK_FURAX_RUN = 51
 Global Const $JAMES_ANIM_BACK_CLAQUE = 52
-Global Const $JAMES_ANIM_GAME_BUY_COFFEE = 53
-Global Const $JAMES_ANIM_GAME_CROSS_ARMS = 54
+Global Const $JAMES_ANIM_FRONT_MALADE_THERMO = 53
+Global Const $JAMES_ANIM_GAME_BUY_COFFEE = 54
+Global Const $JAMES_ANIM_GAME_CROSS_ARMS = 55
 
-Global Const $JAMES_CLIP_COUNT = 55
+Global Const $JAMES_CLIP_COUNT = 56
 
 ; [libelle de l'original, vue, nb de colonnes, mode, etape de reprise de boucle,
 ;  etapes "colonne:ms,colonne:ms,..."]
-Global Const $g_aJamesClipDefs[55][6] = [ _
+Global Const $g_aJamesClipDefs[56][6] = [ _
         ["stand", "front", 1, $JAMES_CLIP_MODE_LOOP, 0, "0:33"], _
         ["scribe", "front", 6, $JAMES_CLIP_MODE_LOOP, 0, "0:67,1:100,2:66,3:100,1:67,4:100,2:67,3:66,4:67,5:533,2:100,1:67,4:167,1:66,2:334"], _
         ["poc", "front", 1, $JAMES_CLIP_MODE_LOOP, 0, "0:33"], _
@@ -133,13 +134,14 @@ Global Const $g_aJamesClipDefs[55][6] = [ _
         ["standPij", "back", 1, $JAMES_CLIP_MODE_LOOP, 0, "0:33"], _
         ["furaxRun", "back", 3, $JAMES_CLIP_MODE_LOOP, 0, "0:33,1:34,2:33,1:33"], _
         ["claque", "back", 1, $JAMES_CLIP_MODE_LOOP, 0, "0:33"], _
+        ["maladeThermo", "front", 1, $JAMES_CLIP_MODE_LOOP, 0, "0:33"], _
         ["GAME_BUY_COFFEE", "back", 4, $JAMES_CLIP_MODE_LOOP, 0, "0:90,1:90,2:90,3:90"], _
         ["GAME_CROSS_ARMS", "back", 2, $JAMES_CLIP_MODE_LOOP, 0, "0:90,1:90"]]
 
 ; Ancres par colonne : [rangee, colonne, chapeau ?, chapeau a, b, c, d, tx, ty,
 ;  bouche ?, bouche a, tx, ty]. Matrices en pixels du cadre logique, avant le
 ;  miroir de direction : origine du symbole 'hats' / 'james bouche' de l'original.
-Global Const $g_aJamesClipAnchors[234][13] = [ _
+Global Const $g_aJamesClipAnchors[235][13] = [ _
         [0, 0, True, -1, 0, 0, 1, 22, 8, True, -1, 15, 21], _
         [1, 0, True, -1, 0, 0, 1, 22, 8, True, -1, 15, 21], _
         [1, 1, True, -1, 0, 0, 1, 22, 8, True, -1, 15, 21], _
@@ -368,12 +370,13 @@ Global Const $g_aJamesClipAnchors[234][13] = [ _
         [51, 1, False, 0, 0, 0, 0, 0, 0, False, 0, 0, 0], _
         [51, 2, False, 0, 0, 0, 0, 0, 0, False, 0, 0, 0], _
         [52, 0, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
-        [53, 0, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
-        [53, 1, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
-        [53, 2, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
-        [53, 3, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
+        [53, 0, True, 1, 0, 0, 1, -2, 2, True, 1, 5, 14], _
         [54, 0, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
-        [54, 1, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0]]
+        [54, 1, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
+        [54, 2, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
+        [54, 3, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
+        [55, 0, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0], _
+        [55, 1, True, -1, 0, 0, 1, 23, 7, False, 0, 0, 0]]
 
 ; Chapeaux : [cle, a face, tx face, ty face, a dos, tx dos, ty dos] (bitmap dans
 ;  le symbole, a = -1 : retourne). Le PNG du jeu est le bitmap de l'original.

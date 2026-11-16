@@ -197,8 +197,10 @@ Func Teacher_GetHeadAnchorScreenPoint(ByRef $iX, ByRef $iY)
     Local $iDstY = 0
     Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
 
-    $iX = $iDstX + Render_ScaledOffset($JAMES_HEAD_ANCHOR_OFFSET_X)
-    $iY = $iDstY + Render_ScaledOffset($JAMES_HEAD_ANCHOR_OFFSET_Y)
+    Local $iBedDx = 0, $iBedDy = 0
+    Teacher_GetSickBedHeadShift($iBedDx, $iBedDy)
+    $iX = $iDstX + Render_ScaledOffset($JAMES_HEAD_ANCHOR_OFFSET_X + $iBedDx)
+    $iY = $iDstY + Render_ScaledOffset($JAMES_HEAD_ANCHOR_OFFSET_Y + $iBedDy)
     Return True
 EndFunc
 
@@ -207,9 +209,56 @@ EndFunc
 ; monde. Transposition directe de Teacher_ComputeSpriteOrigin, dont le placement
 ; vertical est un -$JAMES_FRAME_HEIGHT + 4 exact avant mise a l'echelle.
 Func Teacher_GetHeadAnchorWorldPoint(ByRef $iX, ByRef $iY)
-    $iX = Int($g_tScene[$SCENE_PROF_X]) - Int($JAMES_FRAME_WIDTH / 2) + $JAMES_HEAD_ANCHOR_OFFSET_X
-    $iY = Int($g_tScene[$SCENE_PROF_Y]) - $JAMES_FRAME_HEIGHT + 4 + $JAMES_HEAD_ANCHOR_OFFSET_Y
+    Local $iBedDx = 0, $iBedDy = 0
+    Teacher_GetSickBedHeadShift($iBedDx, $iBedDy)
+    $iX = Int($g_tScene[$SCENE_PROF_X]) - Int($JAMES_FRAME_WIDTH / 2) + $JAMES_HEAD_ANCHOR_OFFSET_X + $iBedDx
+    $iY = Int($g_tScene[$SCENE_PROF_Y]) - $JAMES_FRAME_HEIGHT + 4 + $JAMES_HEAD_ANCHOR_OFFSET_Y + $iBedDy
     Return True
+EndFunc
+
+; --- James alite en arret maladie (issue #1151) -------------------------------
+; Le clip « malade » de l'original (TA_Sick), de face (setDir(2)) : avec son
+; thermometre tant que l'infirmiere ne l'a pas retire (FRONT_MALADE_THERMO, puis
+; FRONT_MALADE). Le marqueur $ASSET_JAMES_MALADE (sprite override des
+; cinematiques, regle de l'arret maladie) designe cette pose ; il n'a plus d'image.
+; Decalage du cadre logique sur la place du lit (l'ancienne image fixe y etait
+; calee) : il porte le t.pull(0.62, -0.1) de l'original.
+Global Const $JAMES_SICK_BED_OFFSET_X = -9
+Global Const $JAMES_SICK_BED_OFFSET_Y = 9
+; Point de l'Iso de l'original (sprite.x, sprite.y) dans le cadre logique de face,
+; dir 2 (feuille retournee) : releve sur le canevas de tools/build_james_sheet.au3.
+Global Const $JAMES_ISO_POINT_X = 12
+Global Const $JAMES_ISO_POINT_Y = 14
+
+; James est-il dessine alite ? Sprite override d'une cinematique sur la pose
+; malade, ou regle de l'arret maladie hors cinematique.
+Func Teacher_IsDrawnSickInBed()
+    Local $iOverride = TeacherCutscene_GetSpriteOverrideAsset()
+    If $iOverride > 0 Then Return ($iOverride = $ASSET_JAMES_MALADE)
+    Return Mission_IsCurrentSceneSickLeave() And Not Teacher_HasSpecialAnimation()
+EndFunc
+
+Func Teacher_GetSickBedAnim()
+    If HomeMedic_IsThermometerShown() Then Return $JAMES_ANIM_FRONT_MALADE_THERMO
+    Return $JAMES_ANIM_FRONT_MALADE
+EndFunc
+
+; Ancrage de la tete au lit : le cadre decale sur le lit, et t.headY = -4 au lieu
+; de 6 (la bulle monte de 10 px).
+Func Teacher_GetSickBedHeadShift(ByRef $iDx, ByRef $iDy)
+    $iDx = 0
+    $iDy = 0
+    If Not Teacher_IsDrawnSickInBed() Then Return False
+    $iDx = $JAMES_SICK_BED_OFFSET_X
+    $iDy = $JAMES_SICK_BED_OFFSET_Y - $MEDIC_JAMES_SAY_LIFT_PX
+    Return True
+EndFunc
+
+; Point de l'Iso de James alite, en coordonnees monde, pull compris : celui
+; d'ou se placent l'infirmiere et ses decalages (HomeMedic.au3).
+Func Teacher_GetSickBedIsoWorldPoint(ByRef $fX, ByRef $fY)
+    $fX = Int($g_tScene[$SCENE_PROF_X]) - Int($JAMES_FRAME_WIDTH / 2) + $JAMES_SICK_BED_OFFSET_X + $JAMES_ISO_POINT_X
+    $fY = Int($g_tScene[$SCENE_PROF_Y]) - $JAMES_FRAME_HEIGHT + 4 + $JAMES_SICK_BED_OFFSET_Y + $JAMES_ISO_POINT_Y
 EndFunc
 
 ; Point d'ancrage au centre du corps de James (pour les effets qui l'enveloppent,
@@ -438,7 +487,8 @@ Func Render_DrawTeacher()
     ; sol sous ses pieds n'a pas de sens. Le test sur l'anim courante couvre les
     ; 3 phases de la cinematique (intro / boucle / outro) et l'ombre revient des
     ; qu'il repart vers la sortie.
-    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_CORRECT Then
+    ; Alite, pas d'ombre non plus (t.setShadow(false) de l'original, issue #1151).
+    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_CORRECT And Not Teacher_IsDrawnSickInBed() Then
         Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
                 $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
                 $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)
@@ -523,10 +573,16 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     ; l'origine du sprite puis ajuste par l'offset eventuel de cutscene.
     Local $iOverrideAsset = TeacherCutscene_GetSpriteOverrideAsset()
     Local $bCutsceneOverride = ($iOverrideAsset > 0)
-    ; Arret maladie (game over) a home, tant qu'on n'a pas clique "Se lever !" :
-    ; James est remplace par l'image "malade" statique (aucune cinematique active).
-    If Not $bCutsceneOverride And Mission_IsCurrentSceneSickLeave() And Not Teacher_HasSpecialAnimation() Then
-        $iOverrideAsset = $ASSET_JAMES_MALADE
+    ; Arret maladie a home, tant qu'on n'a pas clique "Se lever !", ou cinematique
+    ; qui le tient au lit : James alite, clip « malade » de la feuille (issue #1151),
+    ; dessine par le chemin commun ci-dessous (bouche qui parle, chapeau).
+    If Teacher_IsDrawnSickInBed() Then
+        $iOverrideAsset = 0
+        $iAnim = Teacher_GetSickBedAnim()
+        $iFrame = 0
+        $bFlipX = True
+        $iDstX += Render_ScaledOffset($JAMES_SICK_BED_OFFSET_X)
+        $iDstY += Render_ScaledOffset($JAMES_SICK_BED_OFFSET_Y)
     EndIf
     If $iOverrideAsset > 0 And $g_aAssets[$iOverrideAsset] <> 0 Then
         Local $iOverrideW = Render_GetAssetWidth($iOverrideAsset)

@@ -85,6 +85,19 @@ Global $g_bSoundSceneMusicHold = False
 Global $g_hSoundSceneMusicReleaseTimer = 0   ; 0 = aucune reprise programmee
 Global $g_iSoundSceneMusicReleaseDelayMs = 0
 
+; --- Boucle d'ambiance (issue #1151) -----------------------------------------
+; Le `ambiantLoop` de l'original : un son en boucle joue sur le CANAL MUSIQUE
+; (Sfx.setChannel(MUSIC_CHANNEL)), donc au volume et a l'attenuation de la
+; musique, mais independant de la piste : la musique de scene peut repartir
+; par-dessus (fin de la visite de l'infirmiere) sans le couper. Un seul a la fois.
+; Retenir la musique (Sound_HoldSceneMusic) ne l'arrete pas ; la mettre en pause
+; (ecran-overlay, fenetre modale) le met en pause avec elle.
+Global Const $SOUND_AMBIENT_ALIAS = "ts_ambient_loop"
+Global $g_sSoundAmbientPath = ""        ; fichier ouvert sous l'alias ("" = aucun)
+Global $g_bSoundAmbientPlaying = False
+Global $g_hSoundAmbientPlayTimer = 0
+Global $g_hSoundAmbientPollTimer = 0
+
 ; --- SFX ---------------------------------------------------------------------
 ; Cache cle -> alias, pour ne payer l'ouverture qu'une fois par effet. Deux
 ; formes de cle cohabitent :
@@ -341,6 +354,9 @@ Func Sound_Shutdown()
     $g_iDSfxFootstepVoice = -1
     $g_sDSfxFootstepPath = ""
     Sound_StopMusic()
+    Sound_StopAmbientLoop()
+    If $g_sSoundAmbientPath <> "" Then _Sound_Mci("close " & $SOUND_AMBIENT_ALIAS)
+    $g_sSoundAmbientPath = ""
     For $i = 0 To UBound($g_aSoundMusicAlias) - 1
         If $g_aSoundMusicAlias[$i] <> "" Then _Sound_Mci("close " & $g_aSoundMusicAlias[$i])
     Next
@@ -391,6 +407,7 @@ EndFunc
 ; donc Sound_Update ne la relance pas tant qu'on n'a pas repris la lecture.
 Func Sound_PauseMusic()
     If Not $g_bSoundInitialized Then Return
+    If $g_bSoundAmbientPlaying Then _Sound_Mci("pause " & $SOUND_AMBIENT_ALIAS)
     If $g_sSoundMusicAlias = "" Then Return
     _Sound_Mci("pause " & $g_sSoundMusicAlias)
 EndFunc
@@ -399,6 +416,10 @@ EndFunc
 ; No-op si aucune musique n'est selectionnee.
 Func Sound_ResumeMusic()
     If Not $g_bSoundInitialized Then Return
+    If $g_bSoundAmbientPlaying Then
+        _Sound_Mci("resume " & $SOUND_AMBIENT_ALIAS)
+        $g_hSoundAmbientPlayTimer = TimerInit()
+    EndIf
     If $g_sSoundMusicAlias = "" Then Return
     _Sound_Mci("resume " & $g_sSoundMusicAlias)
     ; Rearme l'anti-rebond pour eviter que Sound_Update ne croie a une fin de
@@ -448,8 +469,63 @@ EndFunc
 ; --- Attenuation de la musique (issue #1132) ---------------------------------
 ; Volume pousse sur la piste en cours : reglage du joueur x attenuation.
 Func _Sound_ApplyMusicVolume()
+    _Sound_ApplyAmbientVolume()
     If $g_sSoundMusicAlias = "" Then Return
     _Sound_ApplyMciVolumeExact($g_sSoundMusicAlias, $g_iSoundMusicVolume * $g_fSoundMusicDuck)
+EndFunc
+
+; --- Boucle d'ambiance (issue #1151) -----------------------------------------
+; ambiantLoop.playLoop() : lance $sRelPath en boucle sur le canal musique. No-op
+; si c'est deja lui qui tourne.
+Func Sound_PlayAmbientLoop($sRelPath)
+    If Not $g_bSoundInitialized Then Return
+    If $g_bSoundAmbientPlaying And $g_sSoundAmbientPath = $sRelPath Then Return
+    Sound_StopAmbientLoop()
+    If $g_sSoundAmbientPath <> $sRelPath Then
+        If $g_sSoundAmbientPath <> "" Then
+            _Sound_Mci("close " & $SOUND_AMBIENT_ALIAS)
+            MapRemove($g_mSoundAliasVolumes, $SOUND_AMBIENT_ALIAS)
+            $g_sSoundAmbientPath = ""
+        EndIf
+        ; mpegvideo : le device waveaudio des .wav refuse « setaudio volume »
+        ; (cf. _Sound_OpenSfxSlot).
+        If Not _Sound_OpenAlias(Game_ProjectPath($sRelPath), $SOUND_AMBIENT_ALIAS, "mpegvideo") Then Return
+        $g_sSoundAmbientPath = $sRelPath
+    EndIf
+    $g_bSoundAmbientPlaying = True
+    _Sound_ApplyAmbientVolume()
+    _Sound_Mci("play " & $SOUND_AMBIENT_ALIAS & " from 0")
+    $g_hSoundAmbientPlayTimer = TimerInit()
+EndFunc
+
+; ambiantLoop.stop(). No-op si rien ne tourne.
+Func Sound_StopAmbientLoop()
+    If Not $g_bSoundAmbientPlaying Then Return
+    $g_bSoundAmbientPlaying = False
+    _Sound_Mci("stop " & $SOUND_AMBIENT_ALIAS)
+EndFunc
+
+Func Sound_IsAmbientLoopPlaying()
+    Return $g_bSoundAmbientPlaying
+EndFunc
+
+; Volume du canal musique : reglage du joueur x attenuation.
+Func _Sound_ApplyAmbientVolume()
+    If $g_sSoundAmbientPath = "" Then Return
+    _Sound_ApplyMciVolumeExact($SOUND_AMBIENT_ALIAS, $g_iSoundMusicVolume * $g_fSoundMusicDuck)
+EndFunc
+
+; MCI ne boucle pas le fichier : relance a la fin de chaque passe (meme principe
+; que la musique). En pause, l'etat MCI est « paused » : rien n'est relance.
+Func _Sound_UpdateAmbientLoop()
+    If Not $g_bSoundAmbientPlaying Then Return
+    If Not _Sound_ShouldPollLoop($SOUND_AMBIENT_ALIAS, $g_hSoundAmbientPlayTimer, $g_hSoundAmbientPollTimer) Then Return
+    Local $sMode = _Sound_Mci("status " & $SOUND_AMBIENT_ALIAS & " mode", True)
+    If @error Then Return
+    If StringStripWS($sMode, 3) = "stopped" Then
+        _Sound_Mci("play " & $SOUND_AMBIENT_ALIAS & " from 0")
+        $g_hSoundAmbientPlayTimer = TimerInit()
+    EndIf
 EndFunc
 
 ; Attenue la musique a $fRatio (0..1) de son reglage : 0.2 pendant la sonnerie
@@ -485,6 +561,7 @@ Func Sound_Update()
     EndIf
     _Sound_UpdateLoopSfx()
     _Sound_UpdateFootstepLoop()
+    _Sound_UpdateAmbientLoop()
     If Not _Sound_ShouldPollLoop($g_sSoundMusicAlias, $g_hSoundMusicPlayTimer, $g_hSoundMusicPollTimer) Then Return
 
     Local $sMode = _Sound_Mci("status " & $g_sSoundMusicAlias & " mode", True)

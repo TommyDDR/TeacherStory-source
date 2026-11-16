@@ -846,3 +846,74 @@ Func SceneScoreBook_GoToIll($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Wait($aSteps, 2000)
     Return $aSteps
 EndFunc
+
+;--- Visite de l'infirmiere en arret maladie (l. 1277, issue #1151) ---------
+
+; Toute la visite, une fois l'infirmiere posee pres du lit (HomeMedic_StartVisit) :
+;
+;     ambiantLoop.playLoop();
+;     m.setAnim("temp2"); SBANK.studentAttack().play(0.3); 3000;
+;     m.setAnim("temp");
+;     200 >> t.setThermometer(false);
+;     200 >> SBANK.handUp01().play(0.5);
+;     1500;
+;     m.ambiant(tg.m_medic1()); 4500; m.ambiant(); 300;
+;     m.ambiant(tg.m_medic2()); 4000; m.ambiant(); 300;
+;     t.say(tg.m_agony()); 2900;
+;     m.ambiant("..."); 1300;
+;     m.ambiant(tg.m_medicbye()); 1100;
+;     m.pull(0.4,-0.3, 500); m.setAnim("case"); SBANK.drop02().play(0.3); 1000;
+;     SBANK.footstep01().play();
+;     300 >> SBANK.footstep02().play();
+;     500 >> SBANK.footstep01().play();
+;     m.setAnim("walk"); m.pull(-0.5,0, 1000); 500;
+;     m.fl_visible = false; 500;
+;     m.destroy();
+;     gameStarted = true; music.playLoop();
+;     SBANK.doorClose().play(0.5);
+;     lockActions = false;   (fin de la cinematique)
+Func SceneScoreBook_MedicVisit($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbSickLoop")
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbAnim", $MEDIC_ANIM_TEMP2)
+    SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_STUDENT_ATTACK, $MEDIC_VOL_STUDENT_ATTACK)
+    SceneScoreBook_Wait($aSteps, 3000)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbAnim", $MEDIC_ANIM_TEMP)
+    SceneScoreBook_After($aSteps, 200)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbThermometer", 0)
+    SceneScoreBook_After($aSteps, 200)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_HAND_UP_01, $MEDIC_VOL_HAND_UP)
+    SceneScoreBook_Wait($aSteps, 1500)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbSayRandom", "m_medic1")
+    SceneScoreBook_Wait($aSteps, 4500)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbSayRandom", "")
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbSayRandom", "m_medic2")
+    SceneScoreBook_Wait($aSteps, 4000)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbSayRandom", "")
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayRandom", "m_agony")
+    SceneScoreBook_Wait($aSteps, 2900)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbSayText", "...")
+    SceneScoreBook_Wait($aSteps, 1300)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbSayRandom", "m_medicbye")
+    SceneScoreBook_Wait($aSteps, 1100)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbPull", 0.4, -0.3, 500)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbAnim", $MEDIC_ANIM_CASE)
+    SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_DROP_02, $MEDIC_VOL_DROP)
+    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_FOOTSTEP_01)
+    SceneScoreBook_After($aSteps, 300)
+    SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_FOOTSTEP_02)
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_FOOTSTEP_01)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbAnim", $MEDIC_ANIM_WALK)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbPull", -0.5, 0, 1000)
+    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbHide")
+    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbDestroy")
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbMusicStart")
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_DOOR_CLOSE, $MEDIC_VOL_DOOR_CLOSE)
+    Return $aSteps
+EndFunc

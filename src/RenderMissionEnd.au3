@@ -383,8 +383,8 @@ Func MissionEnd_Continue()
         ; la crise de nerfs) au moment de partir en arret maladie, pour que sa
         ; jauge n'apparaisse plus vide pendant la convalescence.
         $g_tScene[$SCENE_PROF_HP] = 1
-        ; James alite : on le positionne a l'emplacement "malade" (l'image
-        ; james-malade est rendue a partir de cette position monde).
+        ; James alite : on le positionne a l'emplacement "malade" (le clip
+        ; malade de la feuille est rendu a partir de cette position monde).
         $g_tScene[$SCENE_PROF_X] = 185
         $g_tScene[$SCENE_PROF_Y] = 100
         Return

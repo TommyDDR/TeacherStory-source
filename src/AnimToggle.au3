@@ -110,7 +110,9 @@ Func Anim_StepStaging()
     Local $bWalks = $bSchool And StudentWalk_IsBusy()
     Local $bMoveTable = $bSchool And MoveTableAnim_IsActive()
     Local $bLate = $bSchool And LateStudent_IsEntranceWalking()
-    If Not ($bSummon Or $bSkillAnims Or $bLivreur Or $bWalks Or $bMoveTable Or $bLate) Then Return False
+    ; L'infirmiere (issue #1151) : ses pull et sa bulle, au rythme de sa partition.
+    Local $bMedic = HomeMedic_IsBusy()
+    If Not ($bSummon Or $bSkillAnims Or $bLivreur Or $bWalks Or $bMoveTable Or $bLate Or $bMedic) Then Return False
 
     $g_iAnimFfStepsLeft -= 1
     Local $fRealDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
@@ -124,6 +126,7 @@ Func Anim_StepStaging()
     If $bMoveTable Then MoveTableAnim_Update()
     If $bSkillAnims And $bSchool Then SkillAnim_UpdateSchool()
     If $bLate Then LateStudent_Update()
+    If $bMedic Then HomeMedic_Tick($ANIM_FF_STEP_MS)
 
     $g_bAnimMuted = False
     $g_tEngine[$ENGINE_DELTA_MS] = $fRealDeltaMs

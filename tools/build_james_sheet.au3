@@ -1,6 +1,7 @@
 #include <GDIPlus.au3>
 #include <File.au3>
 #include "lib\XflReader.au3"
+#include "lib\SheetBits.au3"
 
 ; Generation de la spritesheet de James depuis le .fla de l'original (issue #1141).
 ;
@@ -96,12 +97,26 @@ Func _JS_Main()
     Local $mJLayer = $aJLayers[0]
     Local $aJFrames = $mJLayer.frames
     Local $aViews[2][2] = [["front", 0], ["back", 1]]
+    Local $sFrontSymbol = "", $aFrontM = 0
     For $v = 0 To 1
         Local $mJF = $aJFrames[$aViews[$v][1]]
         Local $aJEls = $mJF.elements
         Local $mJEl = $aJEls[0]
-        _JS_ComposeView($aViews[$v][0], $mJEl.lib, Xfl_MatrixMul(Xfl_MatrixTranslate($JS_ORIGIN_X, $JS_ORIGIN_Y), $mJEl.m))
+        Local $aViewM = Xfl_MatrixMul(Xfl_MatrixTranslate($JS_ORIGIN_X, $JS_ORIGIN_Y), $mJEl.m)
+        If $v = 0 Then
+            $sFrontSymbol = $mJEl.lib
+            $aFrontM = $aViewM
+        EndIf
+        _JS_ComposeView($aViews[$v][0], $mJEl.lib, $aViewM)
     Next
+    ; Variante propre au jeu (issue #1151) : James alite AVEC son thermometre.
+    ; L'original l'affiche a l'arrivee a la maison en arret maladie et le retire
+    ; quand l'infirmiere prend sa temperature (Teacher.setThermometer, Manager.hx
+    ; l. 1295). Composee apres les deux vues : les rangees de l'original gardent
+    ; leurs indices.
+    MapRemove($g_mXflHiddenInstances, "_thermo")
+    _JS_ComposeLabelAs("front", $sFrontSymbol, $aFrontM, "malade", "maladeThermo")
+    $g_mXflHiddenInstances["_thermo"] = 1
 
     Local $hLegacy = _GDIPlus_BitmapCreateFromFile($g_sJsRoot & "\tools\james_sheet\james_legacy.png")
     If $hLegacy = 0 Then _JS_Fail("Ancienne feuille introuvable")
@@ -157,6 +172,24 @@ Func _JS_ComposeView($sView, $sViewSymbol, $aViewM)
         EndIf
         _JS_ComposeClip($sView, $sLabel, $mInst.lib, Xfl_MatrixMul($aViewM, $mInst.m))
     Next
+EndFunc
+
+; Compose une seconde fois le clip du libelle $sLabel d'une vue, sous le libelle
+; $sAs (constante et nom de rangee) : une variante a calques differents.
+Func _JS_ComposeLabelAs($sView, $sViewSymbol, $aViewM, $sLabel, $sAs)
+    If EnvGet("JS_ONLY") <> "" And Not StringInStr("," & EnvGet("JS_ONLY") & ",", "," & StringUpper($sView) & "_" & _JS_LabelToConst($sAs) & ",") Then Return
+    Local $mView = Xfl_GetSymbol($sViewSymbol)
+    Local $mLabels = $mView.labels
+    If Not MapExists($mLabels, $sLabel) Then
+        _JS_Log("  ! " & $sView & "/" & $sLabel & " : libelle absent (variante " & $sAs & ")")
+        Return
+    EndIf
+    Local $mInst = _JS_FindClipInstance($mView, $mLabels[$sLabel])
+    If Not IsMap($mInst) Then
+        _JS_Log("  ! " & $sView & "/" & $sLabel & " : aucune instance (variante " & $sAs & ")")
+        Return
+    EndIf
+    _JS_ComposeClip($sView, $sAs, $mInst.lib, Xfl_MatrixMul($aViewM, $mInst.m))
 EndFunc
 
 Func _ArraySort2D(ByRef $a)
@@ -242,7 +275,7 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM)
         _GDIPlus_GraphicsClear($hG, 0)
         Xfl_ResetAnchors()
         Xfl_RenderSymbol($hG, $sSymbol, $f, $aM)
-        Local $bBits = _JS_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS)
+        Local $bBits = Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS)
         Local $sHat = _JS_AnchorString(Xfl_FindAnchor("hat"))
         Local $sMouth = _JS_AnchorString(Xfl_FindAnchor("mouth"))
         Local $iCol = -1
@@ -297,63 +330,6 @@ Func _JS_AnchorString($aM)
     Return StringFormat("%.3f,%.3f,%.3f,%.3f,%.2f,%.2f", $aM[0], $aM[1], $aM[2], $aM[3], $aM[4], $aM[5])
 EndFunc
 
-; Pixels bruts (ARGB) d'un rectangle d'une image.
-Func _JS_ReadBits($hBitmap, $iX, $iY, $iW, $iH)
-    Local $tLock = _GDIPlus_BitmapLockBits($hBitmap, $iX, $iY, $iW, $iH, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
-    Local $iStride = DllStructGetData($tLock, "Stride")
-    Local $pScan = DllStructGetData($tLock, "Scan0")
-    Local $bBits
-    If $iStride = $iW * 4 Then
-        Local $tData = DllStructCreate("byte[" & $iStride * $iH & "]", $pScan)
-        $bBits = DllStructGetData($tData, 1)
-    Else
-        ; Sous-rectangle : le pas de ligne est celui de l'image entiere.
-        Local $tOut = DllStructCreate("byte[" & $iW * 4 * $iH & "]")
-        For $y = 0 To $iH - 1
-            Local $tRow = DllStructCreate("byte[" & $iW * 4 & "]", $pScan + $y * $iStride)
-            Local $tDst = DllStructCreate("byte[" & $iW * 4 & "]", DllStructGetPtr($tOut) + $y * $iW * 4)
-            DllStructSetData($tDst, 1, DllStructGetData($tRow, 1))
-        Next
-        $bBits = DllStructGetData($tOut, 1)
-    EndIf
-    _GDIPlus_BitmapUnlockBits($hBitmap, $tLock)
-    Return $bBits
-EndFunc
-
-; Image GDI+ a partir de pixels bruts d'un canevas.
-Func _JS_BitsToBitmap($bBits, $iW, $iH)
-    Local $hBmp = _GDIPlus_BitmapCreateFromScan0($iW, $iH)
-    Local $tLock = _GDIPlus_BitmapLockBits($hBmp, 0, 0, $iW, $iH, $GDIP_ILMWRITE, $GDIP_PXF32ARGB)
-    Local $tData = DllStructCreate("byte[" & $iW * 4 * $iH & "]", DllStructGetData($tLock, "Scan0"))
-    DllStructSetData($tData, 1, $bBits)
-    _GDIPlus_BitmapUnlockBits($hBmp, $tLock)
-    Return $hBmp
-EndFunc
-
-; Recadre des pixels bruts (largeur $iW) au rectangle donne ; les pixels hors
-; source sont transparents. $bMirror retourne horizontalement le rectangle.
-Func _JS_CropBits(ByRef $tSrc, $iW, $iH, $iX, $iY, $iCw, $iCh, $bMirror = False)
-    Local $tOut = DllStructCreate("int[" & $iCw * $iCh & "]")
-    For $y = 0 To $iCh - 1
-        Local $sy = $iY + $y
-        If $sy < 0 Or $sy >= $iH Then ContinueLoop
-        For $x = 0 To $iCw - 1
-            Local $sx = $bMirror ? ($iX + $iCw - 1 - $x) : ($iX + $x)
-            If $sx < 0 Or $sx >= $iW Then ContinueLoop
-            DllStructSetData($tOut, 1, DllStructGetData($tSrc, 1, $sy * $iW + $sx + 1), $y * $iCw + $x + 1)
-        Next
-    Next
-    Local $tView = DllStructCreate("byte[" & $iCw * $iCh * 4 & "]", DllStructGetPtr($tOut))
-    Return DllStructGetData($tView, 1)
-EndFunc
-
-Func _JS_BitsToStruct($bBits)
-    Local $t = DllStructCreate("int[" & BinaryLen($bBits) / 4 & "]")
-    Local $tB = DllStructCreate("byte[" & BinaryLen($bBits) & "]", DllStructGetPtr($t))
-    DllStructSetData($tB, 1, $bBits)
-    Return $t
-EndFunc
-
 Func _JS_FindClip($sConst)
     For $i = 0 To UBound($g_aJsClips) - 1
         Local $m = $g_aJsClips[$i]
@@ -376,12 +352,12 @@ Func _JS_Calibrate($hLegacy)
         Local $mClip = $g_aJsClips[$iClip]
         Local $aCols = $mClip.columns
         Local $mCol = $aCols[0]
-        Local $tCanvas = _JS_BitsToStruct($mCol.bits)
+        Local $tCanvas = Sheet_BitsToStruct($mCol.bits)
         Local $bLegacy = _JS_ReadLegacyBits($hLegacy, 0, $aRefs[$r][1] * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H)
         Local $iBest = -1, $iBx = 0, $iBy = 0, $bBm = False
         ; Pixel repere : 1er pixel opaque de l'ancienne case. Seules les positions
         ; du canevas qui portent la meme couleur sont des candidates a verifier.
-        Local $tLeg = _JS_BitsToStruct($bLegacy)
+        Local $tLeg = Sheet_BitsToStruct($bLegacy)
         Local $iLx = -1, $iLy = -1, $iLv = 0
         For $k = 0 To $JS_LEGACY_W * $JS_LEGACY_H - 1
             $iLv = DllStructGetData($tLeg, 1, $k + 1)
@@ -397,7 +373,7 @@ Func _JS_Calibrate($hLegacy)
             For $iMirror = 0 To 1
                 Local $x = ($iMirror = 1) ? ($px - ($JS_LEGACY_W - 1 - $iLx)) : ($px - $iLx)
                 Local $y = $py - $iLy
-                Local $bCrop = _JS_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $x, $y, $JS_LEGACY_W, $JS_LEGACY_H, $iMirror = 1)
+                Local $bCrop = Sheet_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $x, $y, $JS_LEGACY_W, $JS_LEGACY_H, $iMirror = 1)
                 If $bCrop = $bLegacy Then
                     $iBest = 1
                     $iBx = $x
@@ -411,7 +387,7 @@ Func _JS_Calibrate($hLegacy)
             ; Pas de correspondance exacte : meilleur recouvrement d'opacite.
             _JS_ApproxCalibrate($tCanvas, $hLegacy, $aRefs[$r][1], $iBx, $iBy, $bBm)
             _JS_Log("Calage " & $aRefs[$r][0] & " : APPROCHE x=" & $iBx & " y=" & $iBy & " miroir=" & $bBm)
-            Local $tCrop = _JS_BitsToStruct(_JS_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iBx, $iBy, $JS_LEGACY_W, $JS_LEGACY_H, $bBm))
+            Local $tCrop = Sheet_BitsToStruct(Sheet_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iBx, $iBy, $JS_LEGACY_W, $JS_LEGACY_H, $bBm))
             Local $sDiff = "", $iDiff = 0
             For $k = 0 To $JS_LEGACY_W * $JS_LEGACY_H - 1
                 Local $v1 = DllStructGetData($tCrop, 1, $k + 1), $v2 = DllStructGetData($tLeg, 1, $k + 1)
@@ -432,7 +408,7 @@ Func _JS_Calibrate($hLegacy)
 EndFunc
 
 Func _JS_ApproxCalibrate(ByRef $tCanvas, $hLegacy, $iRow, ByRef $iBx, ByRef $iBy, ByRef $bBm)
-    Local $tLeg = _JS_BitsToStruct(_JS_ReadLegacyBits($hLegacy, 0, $iRow * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H))
+    Local $tLeg = Sheet_BitsToStruct(_JS_ReadLegacyBits($hLegacy, 0, $iRow * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H))
     ; Opacite de la reference.
     Local $aOpaque[0], $iN = 0
     ReDim $aOpaque[$JS_LEGACY_W * $JS_LEGACY_H]
@@ -480,9 +456,9 @@ Func _JS_ReportLegacyMapping($hLegacy, $aCal)
         Local $aCols = $mClip.columns
         For $c = 0 To UBound($aCols) - 1
             Local $mCol = $aCols[$c]
-            Local $tCanvas = _JS_BitsToStruct($mCol.bits)
+            Local $tCanvas = Sheet_BitsToStruct($mCol.bits)
             For $iMirror = 0 To 1
-                Local $tCrop = _JS_BitsToStruct(_JS_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iX, $iY, $JS_LEGACY_W, $JS_LEGACY_H, $iMirror = 1))
+                Local $tCrop = Sheet_BitsToStruct(Sheet_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iX, $iY, $JS_LEGACY_W, $JS_LEGACY_H, $iMirror = 1))
                 Local $sKey = _JS_MaskKey($tCrop, 0, 0)
                 Local $sVal = $mClip.const & "#" & $c & ((($iMirror = 1) <> $bCalMirror) ? "(inverse)" : "")
                 If MapExists($mIndex, $sKey) Then
@@ -498,7 +474,7 @@ Func _JS_ReportLegacyMapping($hLegacy, $aCal)
     For $r = 0 To 39
         Local $sLine = StringFormat("%2d %-18s", $r, $JS_LEGACY_NAMES[$r])
         For $c = 0 To $JS_LEGACY_COUNTS[$r] - 1
-            Local $tLeg = _JS_BitsToStruct(_JS_ReadLegacyBits($hLegacy, $c * $JS_LEGACY_W, $r * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H))
+            Local $tLeg = Sheet_BitsToStruct(_JS_ReadLegacyBits($hLegacy, $c * $JS_LEGACY_W, $r * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H))
             Local $sFound = "?"
             For $iShift = 0 To 8
                 Local $dx = Mod($iShift, 3) - 1, $dy = Int($iShift / 3) - 1
@@ -617,8 +593,8 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
         Local $aCols = $mClip.columns
         For $c = 0 To UBound($aCols) - 1
             Local $mCol = $aCols[$c]
-            Local $tCanvas = _JS_BitsToStruct($mCol.bits)
-            Local $hCell = _JS_BitsToBitmap(_JS_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iCx, $iCy, $iCellW, $iCellH, $bMirror), $iCellW, $iCellH)
+            Local $tCanvas = Sheet_BitsToStruct($mCol.bits)
+            Local $hCell = Sheet_BitsToBitmap(Sheet_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iCx, $iCy, $iCellW, $iCellH, $bMirror), $iCellW, $iCellH)
             _GDIPlus_GraphicsDrawImageRectRect($hG, $hCell, 0, 0, $iCellW, $iCellH, $c * $iCellW, $i * $iCellH, $iCellW, $iCellH)
             _GDIPlus_BitmapDispose($hCell)
             $sAnchors &= _JS_AnchorRow($i, $c, $mCol.hat, $mCol.mouth, $iX, $iY, $JS_LEGACY_W, $bMirror)
@@ -831,10 +807,10 @@ Func _JS_ExportGameBitmap($sLib, $sGamePath)
         If _GDIPlus_ImageGetWidth($hGame) <> $iW Or _GDIPlus_ImageGetHeight($hGame) <> $iH Then
             $sVerdict = "remplace (ancien " & _GDIPlus_ImageGetWidth($hGame) & "x" & _GDIPlus_ImageGetHeight($hGame) & ", original " & $iW & "x" & $iH & ")"
         Else
-            Local $sO = _JS_AlphaMask(_JS_ReadBits($hOrig, 0, 0, $iW, $iH))
-            Local $tO = _JS_BitsToStruct(_JS_ReadBits($hOrig, 0, 0, $iW, $iH))
-            Local $sOM = _JS_AlphaMask(_JS_CropBits($tO, $iW, $iH, 0, 0, $iW, $iH, True))
-            Local $sG = _JS_AlphaMask(_JS_ReadBits($hGame, 0, 0, $iW, $iH))
+            Local $sO = _JS_AlphaMask(Sheet_ReadBits($hOrig, 0, 0, $iW, $iH))
+            Local $tO = Sheet_BitsToStruct(Sheet_ReadBits($hOrig, 0, 0, $iW, $iH))
+            Local $sOM = _JS_AlphaMask(Sheet_CropBits($tO, $iW, $iH, 0, 0, $iW, $iH, True))
+            Local $sG = _JS_AlphaMask(Sheet_ReadBits($hGame, 0, 0, $iW, $iH))
             $sVerdict = ($sO == $sG) ? "meme silhouette" : (($sOM == $sG) ? "remplace (ancien en MIROIR)" : "remplace (silhouette differente)")
         EndIf
         _GDIPlus_BitmapDispose($hGame)
@@ -844,7 +820,7 @@ Func _JS_ExportGameBitmap($sLib, $sGamePath)
 EndFunc
 
 Func _JS_AlphaMask($bBits)
-    Local $t = _JS_BitsToStruct($bBits)
+    Local $t = Sheet_BitsToStruct($bBits)
     Local $s = ""
     For $i = 1 To BinaryLen($bBits) / 4
         $s &= (BitAND(DllStructGetData($t, 1, $i), 0xFF000000) = 0) ? "0" : "1"
@@ -878,28 +854,13 @@ EndFunc
 
 ; Boite englobante des pixels opaques de pixels bruts du canevas, ou 0.
 Func _JS_OpaqueBox($bBits)
-    Local $t = _JS_BitsToStruct($bBits)
-    Local $iMinX = $JS_CANVAS, $iMinY = $JS_CANVAS, $iMaxX = -1, $iMaxY = -1
-    For $y = 0 To $JS_CANVAS - 1
-        Local $iRow = $y * $JS_CANVAS
-        For $x = 0 To $JS_CANVAS - 1
-            If DllStructGetData($t, 1, $iRow + $x + 1) <> 0 Then
-                If $x < $iMinX Then $iMinX = $x
-                If $x > $iMaxX Then $iMaxX = $x
-                If $y < $iMinY Then $iMinY = $y
-                $iMaxY = $y
-            EndIf
-        Next
-    Next
-    If $iMaxX < 0 Then Return 0
-    Local $aBox[4] = [$iMinX, $iMinY, $iMaxX, $iMaxY]
-    Return $aBox
+    Return Sheet_OpaqueBox($bBits, $JS_CANVAS, $JS_CANVAS)
 EndFunc
 
 ; Pixels d'une case de l'ancienne feuille, pixels transparents remis a zero
 ; (le PNG garde une couleur sous l'alpha nul, le canevas compose non).
 Func _JS_ReadLegacyBits($hLegacy, $iX, $iY, $iW, $iH)
-    Local $t = _JS_BitsToStruct(_JS_ReadBits($hLegacy, $iX, $iY, $iW, $iH))
+    Local $t = Sheet_BitsToStruct(Sheet_ReadBits($hLegacy, $iX, $iY, $iW, $iH))
     For $i = 1 To $iW * $iH
         If BitAND(DllStructGetData($t, 1, $i), 0xFF000000) = 0 Then DllStructSetData($t, 1, 0, $i)
     Next

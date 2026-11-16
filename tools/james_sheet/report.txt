@@ -54,9 +54,10 @@ Debord BACK_FUSIL : x 0..30, y 0..36
 Debord BACK_HAND_BLOCK : x 0..26, y 0..36
 Debord BACK_ORDI : x 0..31, y 0..40
 Debord BACK_SHOOT : x 0..25, y 0..37
+Debord FRONT_MALADE_THERMO : x -14..25, y -5..36
 
 Case : 54x46 (ancienne case a x=14 y=5)
-Feuille : 1782x2530, 55 rangees, 33 colonnes max
+Feuille : 1782x2576, 56 rangees, 33 colonnes max
 Bitmap chapeau_cowboy.png -> assets\images\chapeaux\chapeau_cowboy.png : meme silhouette
 Bitmap chapeau_tricorne.png -> assets\images\chapeaux\chapeau_tricorne.png : meme silhouette
 Bitmap chapeau_templier.png -> assets\images\chapeaux\chapeau_templier.png : meme silhouette
