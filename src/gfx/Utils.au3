@@ -6445,6 +6445,10 @@ Global Const $FX_COL_ORIG_INVISIBLE_SMOKE = 91     ; Manager.hx:8116 Cape, smoke
 ; Les teintes des retours de jeu (playLog, issue #1137).
 Global Const $FX_COL_ORIG_XP_GREEN     = 92        ; Manager.hx:5967 L_XP, projDots(s, teacher, 0xACFF00)
 Global Const $FX_COL_ORIG_CRITIC_CYAN  = 93        ; Manager.hx:6002 L_StudentHit, wordEvent(s, Tx.Critic, 0x0AD2F5)
+; Les teintes des scenes hors skills (fin de cours, objets, assistants, issue #1138).
+Global Const $FX_COL_ORIG_TIMEOUT_RED  = 94        ; Manager.hx:4698 ring(false), bigText(Tx.TimeOut, 0xDE0748)
+Global Const $FX_COL_ORIG_SPONGE_WATER = 95        ; Manager.hx:7094 Eponge, dotsExplosion(s, 0x53A6AC)
+Global Const $FX_COL_ORIG_TIZOC_GREEN  = 96        ; Manager.hx:5252 Tizoc, var c = 0x80FF00
 
 ; Alias : couleurs de l'original deja portees par une entree source plus haut. Meme
 ; valeur, meme index -- l'alias ne fait que nommer la teinte.
@@ -6466,7 +6470,7 @@ Global Const $FX_COL_ORIG_SHINE_MC  = $FX_COL_SHINEMC      ; 0xFFC600, setLife (
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 94
+Global Const $CFG_PALETTE_BASES = 97
 
 ; Les couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
@@ -6496,7 +6500,8 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		0x9EADC7, 0x54B87E, 0xFE5301, 0xE36A6A, 0x3C0000, 0xFFB300, _
 		0x60FF00, _
 		0xD70000, 0xEAE8DF, 0xC0C0C0, 0x535353, 0xFF9300, 0x8AB53C, 0xE5E5E5, _
-		0xACFF00, 0x0AD2F5]
+		0xACFF00, 0x0AD2F5, _
+		0xDE0748, 0x53A6AC, 0x80FF00]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 

@@ -1,0 +1,252 @@
+#include-once
+
+; Scenes hors skills fideles a l'original (issue #1138).
+;
+; POURQUOI : la fin de cours (ring, Manager.hx l. 4654), la crise de nerfs
+; (death, l. 4753), les assistants, les objets et les allees et venues de la
+; classe sont, dans l'original, des cm.create comme les skills : pose, effet,
+; son, attente, deplacement. Ce module les joue sur le moteur des partitions de
+; skill (SkillScore.au3, contexte $SKS_CTX_SCENE), avec les memes verbes $SKS_*.
+;
+; DECOUPAGE : James marche par sa cinematique ($TCS_MOVE_*), pas par la
+; partition. Une scene est donc une cinematique ou s'intercalent des MORCEAUX de
+; partition : SceneScore_AddPart ajoute un CALL qui arme le morceau et un
+; WAIT_CALL qui attend la fin de ses pas. Les « N >> x » d'un morceau ne retiennent
+; pas la cinematique : James repart pendant qu'ils tombent, comme dans l'original.
+; Ce qu'un morceau pose sur les personnages (poses, regards, sauts) reste en
+; place jusqu'a la fin de la scene (SceneScore_End).
+;
+; Les partitions vivent dans SceneScoreBook.au3, leurs choix purs dans
+; SceneScoreRules.au3.
+
+;--- Reglages ---------------------------------------------------------------
+
+; Garde-fou de l'attente d'un morceau de partition.
+Global Const $SCS_PART_TIMEOUT_MS = 20000
+
+; Crise de nerfs : la poussiere que James souleve en courant (Teacher.update de
+; l'original : fx.dustGround(pieds, 5) toutes les 6 images a 30 i/s).
+Global Const $SCS_CRAZY_DUST_MS = 200
+Global Const $SCS_CRAZY_DUST_COUNT = 5
+
+; closeDoor(true) (l. 2863) : shake(0.5, 900) et la poussiere du plafond au-dessus
+; de la porte (dustCeil(porte.x - 5, porte.y + 20, 15)).
+Global Const $SCS_SLAM_SHAKE_POW = 0.5
+Global Const $SCS_SLAM_SHAKE_MS = 900
+Global Const $SCS_SLAM_DUST_DX = -5
+Global Const $SCS_SLAM_DUST_DY = 20
+Global Const $SCS_SLAM_DUST_RADIUS = 15
+
+; death (l. 4777) : fx.dustCeil(200, 100, 200), en pixels d'ecran.
+Global Const $SCS_DEATH_DUST_X = 200
+Global Const $SCS_DEATH_DUST_Y = 100
+Global Const $SCS_DEATH_DUST_RADIUS = 200
+
+; « Driiing » au-dessus de la porte de la salle (popAt de ring).
+Global Const $SCS_RING_POP_OFFSET_Y = -10
+
+;--- Etat -------------------------------------------------------------------
+
+; Crise de nerfs : James court en soulevant la poussiere.
+Global $g_bSceneScoreCrazy = False
+Global $g_fSceneScoreCrazyDustMs = 0
+Global $g_iSceneScoreCrazyLastX = 0
+Global $g_iSceneScoreCrazyLastY = 0
+
+;--- Cinematique ------------------------------------------------------------
+
+; Premier step de toute scene : la scene precedente, si elle n'a pas ete rangee,
+; l'est maintenant.
+Func SceneScore_AddBegin(ByRef $aSteps, ByRef $iRow)
+    SceneScore_EnsureRows($aSteps, $iRow + 1)
+    SkillAnim_SetStep($aSteps, $iRow, $TCS_CALL, "SceneScore_Begin")
+    $iRow += 1
+EndFunc
+
+; Un morceau de partition : $sBuilder($vArg1, $vArg2) rend ses pas. $iStudent :
+; l'eleve de la scene ($SKS_WHO_TARGET), -1 si aucun.
+Func SceneScore_AddPart(ByRef $aSteps, ByRef $iRow, $sBuilder, $vArg1 = 0, $vArg2 = 0, $iStudent = -1)
+    SceneScore_EnsureRows($aSteps, $iRow + 2)
+    SkillAnim_SetStep($aSteps, $iRow, $TCS_CALL, "SceneScore_StartPart", $sBuilder, $vArg1, $vArg2, $iStudent)
+    SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_WAIT_CALL, "SceneScore_IsPartDone", $SCS_PART_TIMEOUT_MS)
+    $iRow += 2
+EndFunc
+
+; Un step de cinematique quelconque.
+Func SceneScore_AddStep(ByRef $aSteps, ByRef $iRow, $iType, $vArg1 = 0, $vArg2 = 0, $vArg3 = 0, $vArg4 = 0, _
+        $vArg5 = 0, $vArg6 = 0, $vArg7 = 0)
+    SceneScore_EnsureRows($aSteps, $iRow + 1)
+    SkillAnim_SetStep($aSteps, $iRow, $iType, $vArg1, $vArg2, $vArg3, $vArg4, $vArg5, $vArg6, $vArg7)
+    $iRow += 1
+EndFunc
+
+; Ferme la cinematique : un $TCS_END, et le tableau a sa taille.
+Func SceneScore_AddEnd(ByRef $aSteps, ByRef $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_END)
+    ReDim $aSteps[$iRow][$TCS_COLS]
+EndFunc
+
+Func SceneScore_EnsureRows(ByRef $aSteps, $iRows)
+    If UBound($aSteps) >= $iRows Then Return
+    ReDim $aSteps[$iRows + 8][$TCS_COLS]
+EndFunc
+
+;--- Points d'entree des steps CALL (quatre arguments) ----------------------
+
+Func SceneScore_Begin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    SceneScore_End()
+EndFunc
+
+Func SceneScore_StartPart($sBuilder, $vArg1 = 0, $vArg2 = 0, $iStudent = -1)
+    ; Fermeture du jeu : la cinematique est soldee d'un coup, rien a montrer.
+    If TeacherCutscene_IsSkippingToEnd() Then Return
+    Local $aSteps = Call($sBuilder, $vArg1, $vArg2)
+    If @error Or Not IsArray($aSteps) Then Return
+    SkillScore_StartScene($aSteps, Int($iStudent))
+EndFunc
+
+Func SceneScore_IsPartDone()
+    If Not SkillScore_IsSceneContext() Then Return True
+    Return SkillScore_IsTimelineIdle()
+EndFunc
+
+; Fin d'une scene (callback de fin de sa cinematique, ou nouvelle scene).
+Func SceneScore_End()
+    $g_bSceneScoreCrazy = False
+    SkillScore_StopScene()
+EndFunc
+
+;--- Mise a jour ------------------------------------------------------------
+
+; Hook « toujours » du registre : hors de la classe, le moteur des partitions
+; n'est pas mis a jour par le bloc « ecole » ; une scene qui joue chez soi ou en
+; salle des profs (boisson, pyjama, livraison) l'avance ici.
+Func SceneScore_UpdateAway()
+    If Scene_IsSchool() Then Return
+    If Not SkillScore_IsSceneContext() Then Return
+    SkillScore_Update()
+EndFunc
+
+; Hook « ecole » du registre : la poussiere de la course folle de James.
+Func SceneScore_Update()
+    If Not $g_bSceneScoreCrazy Then Return
+    Local $iX = Int($g_tScene[$SCENE_PROF_X])
+    Local $iY = Int($g_tScene[$SCENE_PROF_Y])
+    Local $bMoved = ($iX <> $g_iSceneScoreCrazyLastX Or $iY <> $g_iSceneScoreCrazyLastY)
+    $g_iSceneScoreCrazyLastX = $iX
+    $g_iSceneScoreCrazyLastY = $iY
+    $g_fSceneScoreCrazyDustMs += $g_tEngine[$ENGINE_DELTA_MS]
+    If $g_fSceneScoreCrazyDustMs < $SCS_CRAZY_DUST_MS Then Return
+    $g_fSceneScoreCrazyDustMs = 0
+    If Not $bMoved Then Return
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    If $g_fTeacherCutsceneCharAlpha <= 0 Then Return
+    Fx_DustGround(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), -1, $SCS_CRAZY_DUST_COUNT)
+EndFunc
+
+;--- Gestes communs (cibles de $SKS_CALL, quatre arguments) ------------------
+
+; openDoor() / closeDoor(violent) de l'original (l. 2846) : la porte de la salle,
+; son son, et pour une porte claquee le tremblement et la poussiere du plafond.
+Func SceneScore_CbDoor($iOpen = 0, $iViolent = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not Scene_IsSchool() Then Return
+    Local $bOpen = (Int($iOpen) <> 0)
+    If $bOpen = $g_bSchoolIntroDoorOpen Then Return
+    $g_bSchoolIntroDoorOpen = $bOpen
+    Render_InvalidateAllCaches()
+    If $bOpen Then
+        Sound_PlaySfxEx($SCS_SFX_DOOR_OPEN)
+        Return
+    EndIf
+    If Int($iViolent) = 0 Then
+        Sound_PlaySfxEx($SCS_SFX_DOOR_CLOSE, $SCS_VOL_DOOR_CLOSE)
+        Return
+    EndIf
+    Sound_PlaySfxEx($SCS_SFX_DOOR_SLAM)
+    If Anim_IsMuted() Then Return
+    TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCS_SLAM_SHAKE_POW), $SCS_SLAM_SHAKE_MS, 0)
+    If Not $g_bGfxReady Then Return
+    Local $iDoorX = 0, $iDoorY = 0
+    SceneScore_GetDoorWorldPoint($iDoorX, $iDoorY)
+    Fx_DustCeil(Gfx_WorldToLayerX($iDoorX + $SCS_SLAM_DUST_DX), Gfx_WorldToLayerY($iDoorY + $SCS_SLAM_DUST_DY), _
+            $SCS_SLAM_DUST_RADIUS)
+EndFunc
+
+; Le coin haut-gauche du sprite de la porte de la salle active, en coordonnees
+; monde (door.iso.sprite de l'original).
+Func SceneScore_GetDoorWorldPoint(ByRef $iX, ByRef $iY)
+    $iX = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) + $CLASSROOM_DOOR_OFFSET_X
+    $iY = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) + $CLASSROOM_DOOR_OFFSET_Y
+EndFunc
+
+; music.stop() : la musique d'ambiance se tait.
+Func SceneScore_CbMusicStop($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Sound_PauseMusic()
+EndFunc
+
+; t.say(tg.groupe()) : une replique tiree au hasard d'un groupe de random.txt.
+Func SceneScore_CbSayRandom($sGroup = "", $iMs = 0, $iArg3 = 0, $iArg4 = 0)
+    If Anim_IsMuted() Then Return
+    Local $sLine = L10n_Random(String($sGroup))
+    If $sLine = "" Then Return
+    TeacherCutscene_ShowSayBubble($sLine, Int($iMs))
+EndFunc
+
+; fx.dustCeil(x, y, r), x et y en pixels d'ecran de l'original.
+Func SceneScore_CbDustCeil($iX = 0, $iY = 0, $iRadius = 0, $iArg4 = 0)
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    Fx_DustCeil(Int($iX), Int($iY), Int($iRadius))
+EndFunc
+
+;--- Fin de cours (ring, l. 4654) -------------------------------------------
+
+; popAt(porte, Tx.RingSound, 0xFFFF00) : « Driiing » au-dessus de la porte.
+Func SceneScore_CbRingPop($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Anim_IsMuted() Then Return
+    Local $iDoorX = 0, $iDoorY = 0
+    SceneScore_GetDoorWorldPoint($iDoorX, $iDoorY)
+    $iDoorX += Render_GetAssetWidth($ASSET_DOOR_CLOSE_2)
+    $iDoorY += $SCS_RING_POP_OFFSET_Y
+    Teacher_SpawnFloatingTextAt(Render_WorldToScreenX($iDoorX), Render_WorldToScreenY($iDoorY), _
+            L10n_Get("RingSound"), SkillScoreUnits_Lighten($SCS_RING_POP_RGB, 0.4), _
+            SkillScoreUnits_Darken($SCS_RING_POP_RGB, 0.5), _
+            $SKS_POP_RISE_PX, $SKS_POP_DASH_MS, $SKS_POP_FADE_MS, $SKS_POP_DRIFT_PX, 0, True)
+EndFunc
+
+; ringRun() : les eleves presents sortent un par un (n x 100 ms + hasard), en
+; parlant ou en riant.
+Func SceneScore_CbRingRun($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    StudentExit_ClearQueues()
+    Local $iIndex = 0
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not StudentExit_IsInClass($i) Then ContinueLoop
+        Local $iPose = SceneScoreRules_RingExitTalks(Random()) ? $SKS_SA_TALK : $SKS_SA_LAUGH
+        StudentExit_Enqueue($i, SceneScoreRules_RingExitDelayMs($iIndex, Random()), $iPose)
+        $iIndex += 1
+    Next
+EndFunc
+
+; La cloche dissipe les malus de toute la classe (issue #889) : les eleves
+; retrouvent leur visage normal avant de sortir.
+Func SceneScore_CbRingClearStates($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    For $i = 0 To UBound($g_aStudents) - 1
+        Student_ClearNegativeAndCriticalEffects($i)
+    Next
+EndFunc
+
+;--- Crise de nerfs (death, l. 4753) ----------------------------------------
+
+; t.setCrazy(b) : James court (deux fois plus vite, cf. la cinematique) en
+; soulevant la poussiere.
+Func SceneScore_CbSetCrazy($iOn = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_bSceneScoreCrazy = (Int($iOn) <> 0)
+    $g_fSceneScoreCrazyDustMs = 0
+    $g_iSceneScoreCrazyLastX = Int($g_tScene[$SCENE_PROF_X])
+    $g_iSceneScoreCrazyLastY = Int($g_tScene[$SCENE_PROF_Y])
+EndFunc
+
+; s.pull(0, -Lib.rnd(0.1, 0.3), Lib.irnd(100, 300)) de chaque eleve.
+Func SceneScore_CbDeathLift($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iStudent = -1)
+    SkillScore_StartStudentPull(Int($iStudent), 0, SceneScoreRules_DeathLiftDy(Random()), _
+            SceneScoreRules_DeathLiftMs(Random()))
+EndFunc

@@ -620,6 +620,19 @@ Func Tween_FadeIn($iRgb, $fDurationMs)
 	Tween_SetEnd(Tween_Create($iObj, $TW_FIELD_ALPHA, 0, $TW_EASE, $fDurationMs), $TW_END_KILL)
 EndFunc   ;==>Tween_FadeIn
 
+; Le voile colore de Manager.ring (issue #1138) : beginFill(col, alpha), puis
+; tw.create(s, "alpha", 0, duration) -- le fadeIn ci-dessus, a l'opacite de depart
+; pres. Le source le pose en BlendMode.ADD ; il est compose ici en SourceOver,
+; comme le voile de flashBang (cf. le pave TRACE).
+Func Tween_ColorVeil($iRgb, $fAlpha, $fDurationMs)
+	Local $iObj = Overlay_Alloc($OVL_FADE)
+	If $iObj < 0 Then Return
+	$g_aiOvlCore[$iObj] = $iRgb
+	$g_afOvlAlpha[$iObj] = $fAlpha
+
+	Tween_SetEnd(Tween_Create($iObj, $TW_FIELD_ALPHA, 0, $TW_EASE, $fDurationMs), $TW_END_KILL)
+EndFunc   ;==>Tween_ColorVeil
+
 ; fadeOut(col, duration) : le voile nait TRANSPARENT et s'opacifie - et il RESTE. Le source
 ; ne pose aucun onEnd : dans le jeu, la scene change dessous. Le pave num. - le retire.
 Func Tween_FadeOut($iRgb, $fDurationMs)

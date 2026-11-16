@@ -139,6 +139,8 @@ Global $g_sDSfxFootstepPath = ""
 ; propres sons (cf. Sound_CancelPendingSfx).
 Global Const $SOUND_OWNER_STUDENT_ATTACK = "satk"
 Global Const $SOUND_OWNER_SKILL = "skill"
+; Scenes hors skills (fin de cours, crise de nerfs, assistants... issue #1138).
+Global Const $SOUND_OWNER_SCENE = "scene"
 
 ; File des sons differes et son horloge (colonnes $SFXQ_*, SfxSchedule.au3).
 Global $g_aSoundPendingSfx[0][$SFXQ_COLS]

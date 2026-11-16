@@ -53,61 +53,63 @@ Func CrisisCutscene_Reset()
     $g_bCrisisCutscenePending = False
 EndFunc
 
+; La crise de nerfs : death() de l'original (Manager.hx l. 4753, issue #1138).
+; Les gestes, sons et effets sont des morceaux de partition (SceneScoreBook_Death*) ;
+; la cinematique garde les deplacements de James, calibres sur la salle :
+;   t.setCrazy(true); t.say(Tx.T_Death1); t.goto(Const.ACT_SPOT) > end;
+;   [la crise : SceneScoreBook_DeathBreakdown]
+;   t.goto(Const.EXIT) > end; [SceneScoreBook_DeathAtDoor]
+;   t.setPos(EXIT.x-2, EXIT.y); visible; 100; t.say(Tx.T_DeathCry);
+;   t.gotoXY(t.cx, t.cy+5, 1.5) > end; [SceneScoreBook_DeathCorridorEnd]
+;   t.setPos(RWID+2, RHEI+3); t.say(Tx.T_DeathCry); t.gotoXY(t.cx, -6) > end;
+;   [SceneScoreBook_DeathStreetEnd]
+;   fx.fadeOut(Const.SHADOW_COLOR, 1000); 1000;
+; En mode « crazy », James court deux fois plus vite (Teacher.goto) et souleve
+; la poussiere (SceneScore_CbSetCrazy).
 Func CrisisCutscene_Start()
+    ; Les coordonnees absolues ci-dessous ont ete calees pour la classe 3 (coin
+    ; de salle $SCENE_ROOM_3_X/Y) : elles sont translatees vers la salle du cours
+    ; en cours. Les MOVE_REL restent relatifs a la position courante de James.
+    Local $iDx = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) - Int($g_tScene[$SCENE_ROOM_3_X])
+    Local $iDy = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) - Int($g_tScene[$SCENE_ROOM_3_Y])
 
-Local $aSteps[29][$TCS_COLS] = [ _
-    [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
-    [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/43__SFX_death01.wav", 0, 0, 0], _
-    [$TCS_SAY, L10n_Get("T_Death1"), 1000, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 100, 0, 0], _
-    [$TCS_MOVE_TO, 151, 428, 0, 2, 1], _
-    [$TCS_ANIM, $JAMES_ANIM_BACK_CHARGE, 0, 150, 1, 0], _
-    [$TCS_SAY, L10n_Get("T_Death2"), 1500, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FRONT_FURAX, 0, 1000, 1, 1], _
-    [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/60__SFX_deathCry01.wav", 0, 0, 0], _
-    [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/78__SFX_death03.wav", 0, 0, 0], _
-    [$TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FRONT_BAD, 0, 100, 0, 0], _
-    [$TCS_CHARACTER_SHAKE, 1, 0, 2000, 0, 0], _
-    [$TCS_SCREEN_SHAKE, 0, 2, 2000, 1, 0], _
-    [$TCS_SPLASH_SCREEN, L10n_Get("GameOver"), 6000, 0xFFFF1A00, 0xFF6E0B02, $TCS_SPLASH_EDGE_NONE, $TCS_SPLASH_MODE_CENTER], _
-    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0, 0, 0], _
-    [$TCS_MOVE_TO, 96, 408, 0, 2, 1], _
-    [$TCS_MOVE_TO, 93, 386, 0, 2, 1], _
-    [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 1], _
-    [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
-    [$TCS_FADE, 0, 500, 0, 0, 0], _
-    [$TCS_TELEPORT, 74, 357, 0, 0, 0], _
-    [$TCS_FADE, 1, 0, 0, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_FRONT_FURAX_RUN, 0, 0, 0, 1], _
-    [$TCS_MOVE_REL, -44, 22, 0, 2, 1], _
-    [$TCS_TELEPORT, 168, 529, 0, 0, 0], _
-    [$TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0, 0, 0], _
-    [$TCS_MOVE_REL, 240, -120, 0, 2, 1], _
-    [$TCS_END, 0, 0, 0, 0, 0] _
-]
-
-    ; Les coordonnees absolues ci-dessus ont ete calees pour la classe 3
-    ; (coin de salle $SCENE_ROOM_3_X/Y). On translate les steps a coords monde
-    ; (MOVE_TO / TELEPORT) vers la salle du cours en cours via le delta entre la
-    ; salle active et la salle 3. Les MOVE_REL restent inchanges (relatifs a la
-    ; position courante de James). Delta nul en classe 3 -> aucun changement.
-    Local $iRoomDeltaX = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) - Int($g_tScene[$SCENE_ROOM_3_X])
-    Local $iRoomDeltaY = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) - Int($g_tScene[$SCENE_ROOM_3_Y])
-    If $iRoomDeltaX <> 0 Or $iRoomDeltaY <> 0 Then
-        For $iStep = 0 To UBound($aSteps) - 1
-            Switch $aSteps[$iStep][0]
-                Case $TCS_MOVE_TO, $TCS_TELEPORT
-                    $aSteps[$iStep][1] = Int($aSteps[$iStep][1]) + $iRoomDeltaX
-                    $aSteps[$iStep][2] = Int($aSteps[$iStep][2]) + $iRoomDeltaY
-            EndSwitch
-        Next
-    EndIf
+    Local $aSteps[40][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbSetCrazy", 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_Death1"), 2000, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_TO, 151 + $iDx, 428 + $iDy, 0, 2, 1)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathBreakdown")
+    ; La fuite par la porte.
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_TO, 96 + $iDx, 408 + $iDy, 0, 2, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_TO, 93 + $iDx, 386 + $iDy, 0, 2, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathAtDoor")
+    ; La course dans le couloir.
+    SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, 74 + $iDx, 357 + $iDy)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_IN, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 100)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_FURAX_RUN, 0, 0, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_REL, -44, 22, 0, 3, 1)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathCorridorEnd")
+    ; La course dans la rue.
+    SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, 168 + $iDx, 529 + $iDy)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_REL, 240, -120, 0, 2, 1)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathStreetEnd")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, 1000, $SCS_SHADOW_RGB)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 1000)
+    SceneScore_AddEnd($aSteps, $iRow)
 
     TeacherCutscene_Start($aSteps, "CrisisCutscene_OnEnd")
 EndFunc
 
 Func CrisisCutscene_OnEnd()
+    SceneScore_End()
     If MissionEnd_IsActive() Then Return
     MissionEnd_Trigger($MISSION_END_CAUSE_GAMEOVER)
 EndFunc

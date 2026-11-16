@@ -116,10 +116,12 @@ Global Const $STUDENT_EXIT_FEET_TO_ANCHOR_Y = -17
 ; traverser le bureau du prof.
 Global Const $STUDENT_EXIT_FRONT_ROW = -0.6 + $STUDENT_WALK_CORRIDOR_ROW_OFFSET
 
-; File des departs echelonnes vers la porte : [eleve, delai restant en ms].
+; File des departs echelonnes vers la porte : [eleve, delai restant en ms, pose
+; $SKS_SA_* prise au depart (-1 = aucune), issue #1138].
 Global Enum _
     $SEXIT_STUDENT = 0, _
     $SEXIT_DELAY, _
+    $SEXIT_POSE, _
     $SEXIT_MAX
 Global $g_aStudentPendingExits[0][$SEXIT_MAX]
 
@@ -851,22 +853,40 @@ EndFunc
 ; Wrapper TCS_CALL : enfile le depart des eleves PRESENTS en classe (vaincus
 ; compris), chacun avec un petit delai aleatoire pour une sortie naturelle.
 Func StudentExit_BeginAll($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; Le cours est fini : les deplacements differes restants (Meneur) sont
-    ; abandonnes, tout le monde part a la porte depuis sa position courante.
+    StudentExit_ClearQueues()
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not StudentExit_IsInClass($i) Then ContinueLoop
+        StudentExit_Enqueue($i, Random(0, $STUDENT_EXIT_STAGGER_MAX_MS), -1)
+    Next
+EndFunc
+
+; Le cours est fini : les deplacements differes restants (Meneur) et les departs
+; deja enfiles sont abandonnes, tout le monde part a la porte depuis sa position
+; courante.
+Func StudentExit_ClearQueues()
     ReDim $g_aStudentPendingMoves[0][$SMOVE_MAX]
     ReDim $g_aStudentPendingExits[0][$SEXIT_MAX]
-    For $i = 0 To UBound($g_aStudents) - 1
-        ; Deja hors de la classe (issue #956) : l'exclu (US #711/#727), l'absent
-        ; aux toilettes (US #735) et le retardataire pas encore arrive ne sont
-        ; plus dessines ; les enfiler les ferait reapparaitre a leur table pour
-        ; courir a la porte. Meme filtre que StudentWalk_FinishAll. Les vaincus,
-        ; eux, sont bien en classe et sortent avec les autres.
-        If Student_IsExcluded($i) Or Student_IsAtToilet($i) Or Student_IsLate($i) Then ContinueLoop
-        Local $iIdx = UBound($g_aStudentPendingExits)
-        ReDim $g_aStudentPendingExits[$iIdx + 1][$SEXIT_MAX]
-        $g_aStudentPendingExits[$iIdx][$SEXIT_STUDENT] = $i
-        $g_aStudentPendingExits[$iIdx][$SEXIT_DELAY] = Random(0, $STUDENT_EXIT_STAGGER_MAX_MS)
-    Next
+EndFunc
+
+; Deja hors de la classe (issue #956) : l'exclu (US #711/#727), l'absent aux
+; toilettes (US #735) et le retardataire pas encore arrive ne sont plus
+; dessines ; les enfiler les ferait reapparaitre a leur table pour courir a la
+; porte. Meme filtre que StudentWalk_FinishAll. Les vaincus, eux, sont bien en
+; classe et sortent avec les autres.
+Func StudentExit_IsInClass($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    Return Not (Student_IsExcluded($iStudent) Or Student_IsAtToilet($iStudent) Or Student_IsLate($iStudent))
+EndFunc
+
+; Enfile le depart d'un eleve vers la porte, $fDelayMs plus tard. $iPose : la
+; pose d'eleve ($SKS_SA_*) qu'il prend en partant (-1 = aucune), comme le
+; s.setAnim(SA_Talk / SA_Laugh) de la sortie de fin de cours de l'original.
+Func StudentExit_Enqueue($iStudent, $fDelayMs, $iPose)
+    Local $iIdx = UBound($g_aStudentPendingExits)
+    ReDim $g_aStudentPendingExits[$iIdx + 1][$SEXIT_MAX]
+    $g_aStudentPendingExits[$iIdx][$SEXIT_STUDENT] = $iStudent
+    $g_aStudentPendingExits[$iIdx][$SEXIT_DELAY] = $fDelayMs
+    $g_aStudentPendingExits[$iIdx][$SEXIT_POSE] = $iPose
 EndFunc
 
 Func StudentExit_RemovePending($iIdx)
@@ -889,7 +909,10 @@ Func StudentExit_UpdatePending($fDeltaMs)
     While $i < UBound($g_aStudentPendingExits)
         Local $fDelay = Number($g_aStudentPendingExits[$i][$SEXIT_DELAY]) - $fDeltaMs
         If $fDelay <= 0 Then
-            StudentExit_StartRunner(Int($g_aStudentPendingExits[$i][$SEXIT_STUDENT]))
+            Local $iRunner = Int($g_aStudentPendingExits[$i][$SEXIT_STUDENT])
+            Local $iPose = Int($g_aStudentPendingExits[$i][$SEXIT_POSE])
+            StudentExit_StartRunner($iRunner)
+            If $iPose >= 0 Then SkillScore_SetStudentPose($iRunner, $iPose)
             StudentExit_RemovePending($i)
         Else
             $g_aStudentPendingExits[$i][$SEXIT_DELAY] = $fDelay

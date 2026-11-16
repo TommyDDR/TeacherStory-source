@@ -71,11 +71,24 @@
 ;   TA_Slap         claque      dos / face (l'original demande « baffe », absent
 ;                               du .fla : bug corrige)
 ;   TA_Shock        spark       face (l'eclair d'un eleve, issue #1136)
+;   Les poses des scenes hors skills (issue #1138) :
+;   TA_Phone        tel         face (appel d'un assistant)
+;   TA_PhoneOff     tel2        face
+;   TA_Twinoid      twinoide    face
+;   TA_DrinkHeal1   heal1       face (boissons)
+;   TA_DrinkHeal2   heal2       face
+;   TA_DrinkHeal3   heal3       face
+;   TA_Crazy        furax       face (crise de nerfs)
+;   TA_CrazyPose    bad         face
+;   TA_PickUp       ramasse     face (pyjama)
+;   TA_Bed          bed         face (mise au lit)
 ;   setAnim()       $SKS_POSE_STAND : stand de la vue courante
 Global Enum $SKS_TA_POINT = 0, $SKS_TA_POINT_COOL, $SKS_TA_PALM, $SKS_TA_DOUBLE_PALM, _
         $SKS_TA_EXPLAIN, $SKS_TA_CHARGE, $SKS_TA_CHARGE_FLOAT, $SKS_TA_CHARGE_STAND, _
         $SKS_TA_LISTEN, $SKS_TA_GOOD, $SKS_TA_WAIT, $SKS_TA_POCKET, $SKS_TA_GUN, _
-        $SKS_TA_WRITE_BOARD, $SKS_TA_HIT, $SKS_TA_WTF, $SKS_TA_SLAP, $SKS_TA_SHOCK, $SKS_TA_COUNT
+        $SKS_TA_WRITE_BOARD, $SKS_TA_HIT, $SKS_TA_WTF, $SKS_TA_SLAP, $SKS_TA_SHOCK, _
+        $SKS_TA_PHONE, $SKS_TA_PHONE_OFF, $SKS_TA_TWINOID, $SKS_TA_DRINK_HEAL1, $SKS_TA_DRINK_HEAL2, _
+        $SKS_TA_DRINK_HEAL3, $SKS_TA_CRAZY, $SKS_TA_CRAZY_POSE, $SKS_TA_PICK_UP, $SKS_TA_BED, $SKS_TA_COUNT
 
 Global Const $SKS_POSE_STAND = -1
 Global Const $SKS_NO_CLIP = -1
@@ -99,7 +112,17 @@ Global Const $SKS_TA_CLIPS[$SKS_TA_COUNT][2] = [ _
         [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_POC], _
         [$JAMES_ANIM_BACK_GOUTTE, $SKS_NO_CLIP], _
         [$JAMES_ANIM_BACK_CLAQUE, $JAMES_ANIM_FRONT_CLAQUE], _
-        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_SPARK]]
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_SPARK], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_TEL], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_TEL2], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_TWINOIDE], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_HEAL1], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_HEAL2], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_HEAL3], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_FURAX], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_BAD], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_RAMASSE], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_BED]]
 
 ;--- Table des poses des eleves ---------------------------------------------
 ;
@@ -286,6 +309,14 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   unites monde (popAt(pt.x + dx) du soin de James assis).
 ;   $SKS_WORD_EVENT fx.wordEvent(iso, str, col) : A1 = qui, A2 = cle i18n, A3 =
 ;                   couleur (index de palette).
+;
+;   Scenes hors skills (issue #1138, SceneScore.au3)
+;   $SKS_VEIL       le voile plein ecran de ring() : A1 = couleur RGB, A2 = opacite
+;                   de depart, A3 = ms du fondu jusqu'a 0.
+;   $SKS_BIG_TEXT   fx.bigText(str, col, duration) : A1 = cle i18n, A2 = couleur
+;                   (index de palette), A3 = ms de tenue.
+;   Un $SKS_CALL recoit en quatrieme argument l'eleve du tour d'une
+;   sous-partition $SKS_EACH (-1 dans la partition principale).
 Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_WAIT_UNTIL, _
         $SKS_FX, $SKS_FX_XY, $SKS_BEAM, $SKS_PROJ, $SKS_FLASH, $SKS_SHAKE, $SKS_CROSSFADE, _
         $SKS_SYMBOLS, $SKS_WORDS, _
@@ -293,7 +324,7 @@ Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_W
         $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, _
         $SKS_JUMP, $SKS_SPOSE, $SKS_SPOSE_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_SSAY, $SKS_SSHAKE, $SKS_EACH, _
         $SKS_SPROJ, $SKS_TEINT, $SKS_TJUMP, $SKS_POP, $SKS_WORD, $SKS_MUSIC_DUCK, $SKS_MUSIC_RESTORE, _
-        $SKS_POP_TEXT, $SKS_WORD_EVENT, _
+        $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_BIG_TEXT, _
         $SKS_VERB_COUNT
 
 ; Sur qui : la cible, l'eleve du tour, le chouchou, James, et les deux places
@@ -329,7 +360,7 @@ Global Enum $SKS_EACH_AFFECTED = 0, $SKS_EACH_CLASS, $SKS_EACH_CLASS_OTHERS
 ; Contexte de la partition jouee : un skill de James, ou une attaque d'eleve
 ; (issue #1136). Le moteur est le meme ; changent ce que $SKS_RESOLVE applique, le
 ; proprietaire des sons differes et ce que designe $SKS_WHO_TARGET.
-Global Enum $SKS_CTX_SKILL = 0, $SKS_CTX_STUDENT_ATTACK
+Global Enum $SKS_CTX_SKILL = 0, $SKS_CTX_STUDENT_ATTACK, $SKS_CTX_SCENE
 
 ; Destinations d'un $SKS_GOTO.
 Global Enum $SKS_GOTO_ATTACK = 0, $SKS_GOTO_WAIT_STUDENT, $SKS_GOTO_BOARD
@@ -636,6 +667,8 @@ EndFunc
 Func SkillScore_EnsureResolved($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $g_bSkillScoreResolved Then Return
     $g_bSkillScoreResolved = True
+    ; Scene hors skill (issue #1138) : rien a appliquer, la scene porte son jeu.
+    If $g_iSkillScoreContext = $SKS_CTX_SCENE Then Return
     ; Attaque d'eleve (issue #1136) : degats, ennui et etats de l'attaque.
     If $g_iSkillScoreContext = $SKS_CTX_STUDENT_ATTACK Then
         StudentAttackAnim_Resolve()
@@ -694,11 +727,84 @@ Func SkillScore_StopStudentAttack()
     $g_bSkillScoreResolved = False
 EndFunc
 
+;--- Scenes hors skills (issue #1138) ---------------------------------------
+
+; Joue un MORCEAU de partition d'une scene hors skill (fin de cours, crise de
+; nerfs, assistant, objet...). Une scene est decoupee en morceaux par les
+; deplacements de James, joues par sa cinematique (SceneScore.au3) : ce que les
+; morceaux precedents ont pose (poses et regards des eleves, sauts, decalages,
+; clignotements, decalage de James) reste en place d'un morceau a l'autre, comme
+; dans le cm.create unique de l'original. $iStudent = l'eleve de la scene
+; ($SKS_WHO_TARGET), -1 si aucun.
+Func SkillScore_StartScene(ByRef $aSteps, $iStudent)
+    SkillScore_EnsureInit()
+    If $g_iSkillScoreContext <> $SKS_CTX_SCENE Then
+        ; Premier morceau : la vue de depart est celle que montre James.
+        SkillScore_StopRuntime()
+        $g_iSkillScoreContext = $SKS_CTX_SCENE
+        $g_bSkillScoreBack = ($g_tScene[$SCENE_PROF_FACING_BACK] ? True : False)
+        $g_iSkillScorePose = $SKS_POSE_STAND
+    Else
+        ; Les « N >> x » du morceau precedent encore en attente partent maintenant :
+        ; ils visent ses pas, que le nouveau morceau remplace.
+        SkillScore_FlushLater()
+        SkillScore_StopTimeline()
+        ; La cinematique a pu tourner James entre deux morceaux (marche).
+        $g_bSkillScoreBack = ($g_tScene[$SCENE_PROF_FACING_BACK] ? True : False)
+    EndIf
+    $g_bSkillScoreResolved = True
+    $g_iSkillScoreSkillId = -1
+    $g_iSkillScoreTarget = Int($iStudent)
+    $g_iSkillScoreVictim = -1
+    ReDim $g_aSkillScoreAffected[0]
+    $g_aSkillScoreSteps = $aSteps
+    SatTimeline_Start($g_aSkillScoreTimeline)
+EndFunc
+
+; Vrai quand le morceau a deroule ses pas et ses boucles : ses « N >> x » restent
+; a venir, sans retenir la cinematique (dans l'original, James repart pendant
+; qu'ils tombent).
+Func SkillScore_IsTimelineIdle()
+    SkillScore_EnsureInit()
+    If SatTimeline_IsActive($g_aSkillScoreTimeline) Then Return False
+    Return Not $g_bSkillScoreEachActive
+EndFunc
+
+; Joue tout de suite les retards encore en attente.
+Func SkillScore_FlushLater()
+    While UBound($g_aSkillScoreLater) > 0
+        $g_fSkillScoreClockMs = $g_aSkillScoreLater[0][$SKS_LATER_DUE]
+        For $i = 1 To UBound($g_aSkillScoreLater) - 1
+            If $g_aSkillScoreLater[$i][$SKS_LATER_DUE] < $g_fSkillScoreClockMs Then $g_fSkillScoreClockMs = $g_aSkillScoreLater[$i][$SKS_LATER_DUE]
+        Next
+        SkillScore_UpdateLater()
+    WEnd
+EndFunc
+
+; Vrai tant qu'une scene hors skill tient le moteur.
+Func SkillScore_IsSceneContext()
+    Return ($g_iSkillScoreContext = $SKS_CTX_SCENE)
+EndFunc
+
+; Fin d'une scene, normale ou abandonnee : tout ce qu'elle a pose est range, ses
+; sons differes encore en attente sont annules si elle n'etait pas finie.
+Func SkillScore_StopScene()
+    SkillScore_EnsureInit()
+    If $g_iSkillScoreContext <> $SKS_CTX_SCENE Then Return
+    If Not SkillScore_IsDone() Then Sound_CancelPendingSfx($SOUND_OWNER_SCENE)
+    SkillScore_StopRuntime()
+    SkillScore_ResetTeacher()
+    $g_iSkillScoreContext = $SKS_CTX_SKILL
+    $g_iSkillScoreTarget = -1
+    $g_bSkillScoreResolved = False
+EndFunc
+
 ; Proprietaire des sons differes de la partition : annules sur ses seuls chemins
 ; d'abandon (SkillScore_Reset pour un skill, StudentAttackAnim_SkipToEnd pour une
 ; attaque).
 Func SkillScore_SoundOwner()
     If $g_iSkillScoreContext = $SKS_CTX_STUDENT_ATTACK Then Return $SOUND_OWNER_STUDENT_ATTACK
+    If $g_iSkillScoreContext = $SKS_CTX_SCENE Then Return $SOUND_OWNER_SCENE
     Return $SOUND_OWNER_SKILL
 EndFunc
 
@@ -998,8 +1104,9 @@ Func SkillScore_ResetForNewCourse()
     SkillScore_Reset()
 EndFunc
 
-; Arrete tout ce qui joue et rend les eleves a leur pose.
-Func SkillScore_StopRuntime()
+; Arrete le deroulement de la partition (pas, boucles, retards) sans toucher a
+; ce qu'elle a pose sur les personnages.
+Func SkillScore_StopTimeline()
     SatTimeline_Stop($g_aSkillScoreTimeline)
     ReDim $g_aSkillScoreSteps[0][$SAT_COLS]
     ReDim $g_aSkillScoreSubs[0]
@@ -1015,6 +1122,11 @@ Func SkillScore_StopRuntime()
     $g_bSkillScoreMoving = False
     $g_iSkillScoreProjFlightMs = 0
     $g_fSkillScoreProjEndAtMs = -1
+EndFunc
+
+; Arrete tout ce qui joue et rend les eleves a leur pose.
+Func SkillScore_StopRuntime()
+    SkillScore_StopTimeline()
     $g_bSkillScoreTrailActive = False
     ; Musique attenuee par une partition coupee avant son applySoundState().
     If $g_bSkillScoreMusicDucked Then
@@ -1133,7 +1245,7 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
             SkillScore_EnsureResolved()
 
         Case $SKS_CALL
-            Call(String($v1), $v2, $v3, $v4, 0)
+            Call(String($v1), $v2, $v3, $v4, $iEachStudent)
 
         Case $SKS_FX
             SkillScore_PlayFx(String($v1), Int($v2), String($v3), Int($v4), (Int($v5) <> 0), $iEachStudent, "")
@@ -1275,6 +1387,12 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
         Case $SKS_MUSIC_RESTORE
             Sound_RestoreMusic()
             $g_bSkillScoreMusicDucked = False
+
+        Case $SKS_VEIL
+            If $g_bGfxReady And Not Anim_IsMuted() Then Fx_ColorVeil(Int($v1), Number($v2), Number($v3))
+
+        Case $SKS_BIG_TEXT
+            If $g_bGfxReady And Not Anim_IsMuted() Then Fx_BigText(L10n_Get(String($v1)), Int($v2), Number($v3))
     EndSwitch
     Return 0
 EndFunc

@@ -46,6 +46,10 @@
 ; Choix purs des retours de jeu (#1137) : texte, couleur, son et duree de chaque
 ; log de l'original. Sans dependance au jeu (tests/test_game_feedback.au3).
 #include "GameFeedbackRules.au3"
+; Choix purs des scenes hors skills (#1138) : ordre, delais, repliques, volumes
+; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
+; dependance au jeu (tests/test_scene_score.au3).
+#include "SceneScoreRules.au3"
 ; Clips de James tires du .fla de l'original (#1141) : constantes $JAMES_ANIM_*,
 ; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
 ; au jeu (tests/test_james_clips.au3).
@@ -2403,6 +2407,11 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; etats, main levee, joues sur le moteur des partitions ci-dessus.
 #include "GameFeedback.au3"
 #include "GameFeedbackBook.au3"
+; Scenes hors skills fideles a l'original (issue #1138) : fin de cours, crise de
+; nerfs, assistants, objets, allees et venues de la classe, jouees sur le meme
+; moteur.
+#include "SceneScore.au3"
+#include "SceneScoreBook.au3"
 ; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
 #include "GroundGlow.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
