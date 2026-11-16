@@ -670,12 +670,12 @@ EndFunc
 ; ne change ; celles qui n'en jouent aucun (« Debout là-dedans ! »,
 ; « Reflechis un peu ! ») cessent de patiner.
 ;
-; Deux cas laisses tels quels :
-;   - le step de deplacement a demande a GARDER l'animation courante (col 5,
-;     $g_bTeacherCutsceneMoveUsesWalkAnim a False) : l'animation en cours n'est
-;     alors pas de nous, on n'y touche pas ;
-;   - James en pyjama chez lui : il n'existe pas d'anim STAND pyjama, le basculer
-;     sur $JAMES_ANIM_STAND_* le rhabillerait.
+; Un cas laisse tel quel : le step de deplacement a demande a GARDER l'animation
+; courante (col 5, $g_bTeacherCutsceneMoveUsesWalkAnim a False) : l'animation en
+; cours n'est alors pas de nous, on n'y touche pas.
+; James en pyjama chez lui s'arrete sur la pose « standPij » de l'original
+; (#1141), pas sur $JAMES_ANIM_*_STAND qui le rhabillerait (issue #1156 : il
+; pietinait au pied du lit avant de se coucher).
 ; Le saut ($TCS_JUMP_NODE) n'est pas concerne : il pilote son propre frame, fige.
 ;
 ; Deplacements ENCHAINES (un trajet decoupe en plusieurs steps) : on ne s'arrete
@@ -687,12 +687,12 @@ Func TeacherCutscene_StopWalkOnArrival($iIdx, $iType)
             If Not $g_bTeacherCutsceneMoveUsesWalkAnim Then Return
             If TeacherCutscene_IsMoveStep($iIdx + 1) Then Return
             If Not Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM]) Then Return
-            If $g_bHomePyjama And Scene_IsHome() Then Return
 
-            If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-                Teacher_SetAnimation($JAMES_ANIM_BACK_STAND)
+            Local $bBack = $g_tScene[$SCENE_PROF_FACING_BACK]
+            If $g_bHomePyjama And Scene_IsHome() Then
+                Teacher_SetAnimation($bBack ? $JAMES_ANIM_BACK_STAND_PIJ : $JAMES_ANIM_FRONT_STAND_PIJ)
             Else
-                Teacher_SetAnimation($JAMES_ANIM_FRONT_STAND)
+                Teacher_SetAnimation($bBack ? $JAMES_ANIM_BACK_STAND : $JAMES_ANIM_FRONT_STAND)
             EndIf
     EndSwitch
 EndFunc
