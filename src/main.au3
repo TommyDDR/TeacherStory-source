@@ -234,10 +234,9 @@ Global $g_hJamesVesteVentTimer = 0
 Global $g_bJamesVesteVentOn = False
 ; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
 Global Const $STUDENT_MOVE_SPEED = $SPEED_WALK
-; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 assets
-; james-bouche-1..4 sont enchaines (frame_ms ci-dessous) pour simuler la parole,
-; ancres au niveau de la bouche par Teacher_GetMouthPlacement / Render_DrawTeacherMouth.
-Global Const $JAMES_MOUTH_FRAME_COUNT = 4
+; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 cases
+; parlantes de la pose ($JAMES_TALK_MOUTHS, issue #1099) sont enchainees (duree
+; ci-dessous) pour simuler la parole (Teacher_GetMouthFrameIndex).
 Global Const $JAMES_MOUTH_FRAME_MS = 150
 Global Enum _
         $PROF_DRINK_TYPE_GLASS = 0, _
@@ -1175,16 +1174,9 @@ Global Enum _
     $ASSET_HUD_ORANGE_BUTTON, _
     $ASSET_HUD_OVER, _
     $ASSET_PROF_BODY, _
-    $ASSET_PROF_HAT, _
-    $ASSET_JAMES_DORT_1, _
-    $ASSET_JAMES_DORT_2, _
     $ASSET_JAMES_MALADE, _
     $ASSET_JAMES_SUPER_PIJ_1, _
     $ASSET_JAMES_SUPER_PIJ_2, _
-    $ASSET_JAMES_MOUTH_1, _
-    $ASSET_JAMES_MOUTH_2, _
-    $ASSET_JAMES_MOUTH_3, _
-    $ASSET_JAMES_MOUTH_4, _
     $ASSET_JAMES_VESTE_VENT, _
     $ASSET_JAMES_VESTE_VENT_FLIP, _
     $ASSET_STUDENT_SHEET, _
@@ -3297,20 +3289,14 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then
         $g_hJamesFlip = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PROF_BODY], $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
     EndIf
-    $g_aAssets[$ASSET_PROF_HAT] = 0
-    ; Chapeaux debloques par grade (issue #444) : charges depuis la table valeurs.
-    Hats_LoadAssets()
-    $g_aAssets[$ASSET_JAMES_DORT_1] = Render_LoadImage("assets/images/james/James_dort-1.png")
-    $g_aAssets[$ASSET_JAMES_DORT_2] = Render_LoadImage("assets/images/james/James_dort-2.png")
+    ; Chapeaux debloques par grade (issue #444) : cles lues dans la table valeurs.
+    ; La feuille coiffee du chapeau porte remplace james.png au premier dessin de
+    ; James (Hats_SyncBodySheet, issue #1099).
+    Hats_LoadDefinitions()
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_1] = Render_LoadImage("assets/images/james/super-pij-1.png")
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_2] = Render_LoadImage("assets/images/james/super-pij-2.png")
-    ; Frames de bouche animee (issue #549). Sprites symetriques => pas de miroir.
-    $g_aAssets[$ASSET_JAMES_MOUTH_1] = Render_LoadImage("assets/images/james/james-bouche-1.png")
-    $g_aAssets[$ASSET_JAMES_MOUTH_2] = Render_LoadImage("assets/images/james/james-bouche-2.png")
-    $g_aAssets[$ASSET_JAMES_MOUTH_3] = Render_LoadImage("assets/images/james/james-bouche-3.png")
-    $g_aAssets[$ASSET_JAMES_MOUTH_4] = Render_LoadImage("assets/images/james/james-bouche-4.png")
     ; Veste au vent (US #802) : bande de 4 frames, pre-miroir pour James retourne
-    ; (le sprite n'est PAS symetrique, contrairement aux frames de bouche).
+    ; (le sprite n'est PAS symetrique).
     $g_aAssets[$ASSET_JAMES_VESTE_VENT] = Render_LoadImage("assets/images/james/veste_vent.png")
     $g_aAssets[$ASSET_JAMES_VESTE_VENT_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_JAMES_VESTE_VENT], _
             $JAMES_VESTE_VENT_FRAME_WIDTH, $JAMES_VESTE_VENT_FRAME_HEIGHT)

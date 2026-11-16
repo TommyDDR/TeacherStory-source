@@ -9,7 +9,8 @@
 ;   1. COHERENCE DES METADONNEES generees (JamesClipsData.au3) : chaque clip a au
 ;      moins une etape, chaque etape tombe dans une colonne du clip et dans la
 ;      feuille, chaque duree est positive, l'etape de reprise d'une boucle existe ;
-;      chaque colonne a sa ligne d'ancres, et la feuille a la taille annoncee.
+;      chaque colonne a sa ligne, ses cases parlantes tombent dans la feuille
+;      (issue #1099), et la feuille a la taille annoncee.
 ;   2. CHAQUE $JAMES_ANIM_* reference dans src\ existe dans les metadonnees.
 ;   3. LA LECTURE suit la sequence : boucle, fin figee (stop()), reprise de
 ;      boucle (gotoAndPlay("loop")).
@@ -35,9 +36,11 @@ Func Test_JamesClips()
     Local $iSheetW = 0, $iSheetH = 0
     _ok(_Test_JamesClipsSheetSize($iSheetW, $iSheetH), "feuille lisible")
     _eq($iSheetW, $JAMES_SHEET_COLUMNS * $JAMES_CELL_WIDTH, "largeur de la feuille = colonnes x case")
-    _eq($iSheetH, $JAMES_CLIP_COUNT * $JAMES_CELL_HEIGHT, "hauteur de la feuille = clips x case")
+    _eq($iSheetH, $JAMES_SHEET_ROWS * $JAMES_CELL_HEIGHT, "hauteur de la feuille = rangees x case")
+    _eq($JAMES_TALK_ROW_FIRST, $JAMES_CLIP_COUNT, "cases parlantes rangees sous les clips")
 
     Local $iBadSteps = 0, $iBadCols = 0, $iBadMs = 0, $iBadLoop = 0, $iBadAnchors = 0, $sFirstBad = ""
+    Local $iTalkCols = 0, $iBadTalk = 0, $mTalkSeen[]
     For $iClip = 0 To $JAMES_CLIP_COUNT - 1
         Local $iCols = JamesClip_GetColumnCount($iClip)
         Local $iSteps = JamesClip_GetStepCount($iClip)
@@ -58,17 +61,39 @@ Func Test_JamesClips()
             Local $iLoopStep = Int($g_aJamesClipDefs[$iClip][$JAMES_CLIP_DEF_LOOP_STEP])
             If $iLoopStep < 0 Or $iLoopStep >= $iSteps Then $iBadLoop += 1
         EndIf
-        ; Une ligne d'ancres par colonne, rangee dans l'ordre.
+        ; Une ligne par colonne, rangee dans l'ordre ; ses cases parlantes (issue
+        ; #1099) tombent dans la feuille, sous les clips, sans en partager aucune.
         For $c = 0 To $iCols - 1
-            If __JamesClip_AnchorRow($iClip, $c) < 0 Then $iBadAnchors += 1
+            If __JamesClip_ColumnRow($iClip, $c) < 0 Then $iBadAnchors += 1
+            Local $iTalkRow = 0, $iTalkCol = 0
+            If Not JamesClip_GetTalkCell($iClip, $c, 0, $iTalkRow, $iTalkCol) Then ContinueLoop
+            $iTalkCols += 1
+            For $m = 0 To $JAMES_TALK_MOUTHS - 1
+                If Not JamesClip_GetTalkCell($iClip, $c, $m, $iTalkRow, $iTalkCol) Then
+                    $iBadTalk += 1
+                    ContinueLoop
+                EndIf
+                Local $sCell = $iTalkRow & "|" & $iTalkCol
+                If $iTalkRow < $JAMES_TALK_ROW_FIRST Or $iTalkRow >= $JAMES_SHEET_ROWS Or $iTalkCol < 0 _
+                        Or $iTalkCol >= $JAMES_SHEET_COLUMNS Or MapExists($mTalkSeen, $sCell) Then $iBadTalk += 1
+                $mTalkSeen[$sCell] = 1
+            Next
         Next
     Next
     _eq($iBadSteps, 0, "chaque clip a au moins une etape et une colonne")
     _eq($iBadCols, 0, "chaque etape tombe dans le clip et la feuille" & ($sFirstBad = "" ? "" : " (" & $sFirstBad & ")"))
     _eq($iBadMs, 0, "chaque duree est positive")
     _eq($iBadLoop, 0, "l'etape de reprise de boucle existe")
-    _eq($iBadAnchors, 0, "chaque colonne a sa ligne d'ancres")
-    _eq(UBound($g_aJamesMouthPlacements), 4, "4 bouches parlantes placees (james-bouche-1..4)")
+    _eq($iBadAnchors, 0, "chaque colonne a sa ligne")
+    _ok($iTalkCols > 0, "des poses parlent (" & $iTalkCols & " colonnes a bouche)")
+    _eq($iBadTalk, 0, "cases parlantes : 4 par pose a bouche, distinctes, sous les clips")
+
+    ; Cases parlantes : une pose de face parle, une pose de dos non, et une
+    ; bouche hors bornes n'a pas de case.
+    Local $iR = 0, $iC = 0
+    _ok(JamesClip_GetTalkCell($JAMES_ANIM_FRONT_STAND, 0, 0, $iR, $iC), "face debout : case parlante")
+    _ok(Not JamesClip_GetTalkCell($JAMES_ANIM_BACK_STAND, 0, 0, $iR, $iC), "dos debout : pas de bouche")
+    _ok(Not JamesClip_GetTalkCell($JAMES_ANIM_FRONT_STAND, 0, $JAMES_TALK_MOUTHS, $iR, $iC), "bouche hors bornes : pas de case")
 
     ; --- 2. Chaque $JAMES_ANIM_* de src\ existe --------------------------------
     Local $mKnown[]

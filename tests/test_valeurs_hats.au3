@@ -12,8 +12,9 @@
 ; charges par reconstruction du nom de fichier depuis la colonne `chapeau` : une
 ; coquille laisse James tete nue sans aucune erreur.
 
-; Nombre de PNG de chapeau manquants (face + dos pour chaque cle non vide).
-Func _Test_CountMissingHatAssets()
+; Nombre de feuilles de James coiffe manquantes (une par cle non vide, issue
+; #1099 : assets/images/james/james_<cle>.png, cf. Hats_GetBodySheetPath).
+Func _Test_CountMissingHatSheets()
     Local $aKeys[0]
     If _Test_ColumnValues("SELECT chapeau FROM valeurs WHERE chapeau <> '' ORDER BY id", $aKeys) < 0 Then
         Return -1
@@ -21,11 +22,40 @@ Func _Test_CountMissingHatAssets()
 
     Local $iMissing = 0
     For $i = 0 To UBound($aKeys) - 1
-        Local $sBase = "assets/images/chapeaux/chapeau_" & $aKeys[$i]
-        If Not FileExists(_Test_RepoPath($sBase & ".png")) Then $iMissing += 1
-        If Not FileExists(_Test_RepoPath($sBase & "-2.png")) Then $iMissing += 1
+        If Not FileExists(_Test_RepoPath("assets/images/james/james_" & $aKeys[$i] & ".png")) Then $iMissing += 1
     Next
     Return $iMissing
+EndFunc
+
+; Dimensions (largeur x hauteur) d'un PNG, lues dans son en-tete IHDR.
+Func _Test_PngSize($sPath)
+    Local $hFile = FileOpen($sPath, 16)
+    If $hFile = -1 Then Return ""
+    Local $bHead = FileRead($hFile, 24)
+    FileClose($hFile)
+    If BinaryLen($bHead) < 24 Then Return ""
+    Local $iW = 0, $iH = 0
+    For $i = 17 To 20
+        $iW = $iW * 256 + Int(BinaryMid($bHead, $i, 1))
+        $iH = $iH * 256 + Int(BinaryMid($bHead, $i + 4, 1))
+    Next
+    Return $iW & "x" & $iH
+EndFunc
+
+; Nombre de feuilles coiffees dont la taille differe de james.png : le jeu les
+; substitue a la feuille tete nue, disposition comprise.
+Func _Test_CountMisfitHatSheets()
+    Local $aKeys[0]
+    If _Test_ColumnValues("SELECT chapeau FROM valeurs WHERE chapeau <> '' ORDER BY id", $aKeys) < 0 Then
+        Return -1
+    EndIf
+
+    Local $sBare = _Test_PngSize(_Test_RepoPath("assets/images/james/james.png"))
+    Local $iMisfit = 0
+    For $i = 0 To UBound($aKeys) - 1
+        If _Test_PngSize(_Test_RepoPath("assets/images/james/james_" & $aKeys[$i] & ".png")) <> $sBare Then $iMisfit += 1
+    Next
+    Return $iMisfit
 EndFunc
 
 Func Test_ValeursHats()
@@ -99,5 +129,6 @@ Func Test_ValeursHats()
     ; Un chapeau par valeur, tous distincts : la cle sert de nom de fichier.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE chapeau = ''"), 0, "chapeaux : cle renseignee pour les 8 valeurs")
     _eq(_Test_Scalar("SELECT COUNT(DISTINCT chapeau) FROM valeurs"), 8, "chapeaux : cles uniques")
-    _eq(_Test_CountMissingHatAssets(), 0, "chapeaux : PNG face et dos presents sur le disque")
+    _eq(_Test_CountMissingHatSheets(), 0, "chapeaux : feuille de James coiffe presente pour chaque cle")
+    _eq(_Test_CountMisfitHatSheets(), 0, "chapeaux : feuilles coiffees a la taille de james.png")
 EndFunc

@@ -56,31 +56,16 @@ Debord BACK_ORDI : x 0..31, y 0..40
 Debord BACK_SHOOT : x 0..25, y 0..37
 Debord FRONT_MALADE_THERMO : x -14..25, y -5..36
 
-Case : 54x46 (ancienne case a x=14 y=5)
-Feuille : 1782x2576, 56 rangees, 33 colonnes max
-Bitmap chapeau_cowboy.png -> assets\images\chapeaux\chapeau_cowboy.png : meme silhouette
-Bitmap chapeau_tricorne.png -> assets\images\chapeaux\chapeau_tricorne.png : meme silhouette
-Bitmap chapeau_templier.png -> assets\images\chapeaux\chapeau_templier.png : meme silhouette
-Bitmap chapeau_centurion.png -> assets\images\chapeaux\chapeau_centurion.png : meme silhouette
-Bitmap chapeau_egyptien.png -> assets\images\chapeaux\chapeau_egyptien.png : meme silhouette
-Bitmap chapeau_péruvien.png -> assets\images\chapeaux\chapeau_peruvien.png : meme silhouette
-Bitmap chapeau_trex.png -> assets\images\chapeaux\chapeau_trex.png : meme silhouette
-Bitmap chapeau_tizoc.png -> assets\images\chapeaux\chapeau_tizoc.png : meme silhouette
-Bitmap chapeau_noel.png -> assets\images\chapeaux\chapeau_noel.png : meme silhouette
-Bitmap chaoeau-rennes.png -> assets\images\chapeaux\chapeau_renne.png : meme silhouette
-Bitmap chaoeau-neige.png -> assets\images\chapeaux\chapeau_bonhomme_neige.png : meme silhouette
-Bitmap chapeau-cowboy-2.png -> assets\images\chapeaux\chapeau_cowboy-2.png : meme silhouette
-Bitmap chapeau_tricorne-2.png -> assets\images\chapeaux\chapeau_tricorne-2.png : meme silhouette
-Bitmap chapeau_templier-2.png -> assets\images\chapeaux\chapeau_templier-2.png : meme silhouette
-Bitmap chapeau_centurion2.png -> assets\images\chapeaux\chapeau_centurion-2.png : meme silhouette
-Bitmap chaoeau-egyptien-2.png -> assets\images\chapeaux\chapeau_egyptien-2.png : meme silhouette
-Bitmap chapeau_péruvien-2.png -> assets\images\chapeaux\chapeau_peruvien-2.png : meme silhouette
-Bitmap chapeau_trex-2.png -> assets\images\chapeaux\chapeau_trex-2.png : meme silhouette
-Bitmap chapeau_tizoc-2.png -> assets\images\chapeaux\chapeau_tizoc-2.png : meme silhouette
-Bitmap chapeau_noel2.png -> assets\images\chapeaux\chapeau_noel-2.png : meme silhouette
-Bitmap chaoeau-rennes.png copy -> assets\images\chapeaux\chapeau_renne-2.png : meme silhouette
-Bitmap chaoeau-neige2.png -> assets\images\chapeaux\chapeau_bonhomme_neige-2.png : meme silhouette
-Bitmap james-bouche1.png -> assets\images\james\james-bouche-1.png : meme silhouette
-Bitmap james-bouche-2.png -> assets\images\james\james-bouche-2.png : meme silhouette
-Bitmap james-bouche-3.png -> assets\images\james\james-bouche-3.png : meme silhouette
-Bitmap james-bouche-4.png -> assets\images\james\james-bouche-4.png : meme silhouette
+Case : 62x53 (ancienne case a x=18 y=12)
+Feuille james.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_cowboy.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_tricorne.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_templier.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_centurion.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_egyptien.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_peruvien.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_trex.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_tizoc.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_noel.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_renne.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_bonhomme_neige.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes

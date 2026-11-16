@@ -9,21 +9,25 @@
 ; (les bitmaps, en ARGB premultiplie compresse par zlib).
 ;
 ; Ce module couvre ce dont la spritesheet de James a besoin, rien de plus :
-;   - calques normaux (les calques guide et masque ne sont pas rendus : les
-;     masques de l'original ne servent qu'a decouper les cheveux sous un chapeau,
-;     et sont desactives tete nue) ;
+;   - calques normaux ; les calques guide ne sont pas rendus ;
+;   - calques masque (issue #1099) : leur forme decoupe les calques qui en
+;     dependent (parentLayerIndex). Un masque sans instance, ou dont l'instance
+;     est cachee ($g_mXflHiddenInstances), ne decoupe rien : c'est le masque
+;     neutralise de l'original (tete nue : v.mask = null, v.visible = false) ;
 ;   - instances de bitmap et de symbole avec leur matrice (translation, miroir,
 ;     rotation) et leur transformation de couleur ;
 ;   - symboles graphiques synchronises sur la timeline parente (boucle, lecture
 ;     unique, image unique) ; les clips imbriques jouent leur propre timeline a
 ;     l'horloge de la pose, sauf ceux de $g_mXflRestFrames, figes sur une image
-;     de repos (yeux ouverts, bouche fermee) ;
+;     donnee (yeux ouverts, bouche fermee, chapeau porte) et bornee a leur
+;     derniere image comme un gotoAndStop ;
 ;   - formes vectorielles a remplissage plein (aplats), courbes comprises ;
 ;   - interpolations de mouvement classiques (matrice et couleur, acceleration).
 ;
 ; Les instances dont le nom figure dans $g_mXflHiddenInstances ne sont pas
 ; dessinees ; celles listees dans $g_mXflAnchorInstances / $g_mXflAnchorLibraries
-; sont relevees (matrice composee) dans $g_aXflAnchors a chaque rendu.
+; sont relevees (matrice composee et symbole) dans $g_aXflAnchors a chaque rendu,
+; instances de masque comprises.
 
 ; Matrices : tableaux [a, b, c, d, tx, ty] (convention Flash : x' = a.x + c.y + tx,
 ; y' = b.x + d.y + ty). Transformations de couleur : [rM, gM, bM, aM, rO, gO, bO, aO]
@@ -39,8 +43,9 @@ Global $g_mXflAnchorInstances[]
 Global $g_mXflAnchorLibraries[]
 ; Clips imbriques figes sur une image donnee (nom de bibliotheque -> image).
 Global $g_mXflRestFrames[]
-; Ancres relevees au dernier rendu : [n][0] = cle, [n][1] = matrice composee.
-Global $g_aXflAnchors[0][2]
+; Ancres relevees au dernier rendu : [n][0] = cle, [n][1] = matrice composee,
+; [n][2] = symbole de l'instance.
+Global $g_aXflAnchors[0][3]
 Global $g_iXflAnchorCount = 0
 
 Global Const $XFL_NS = "xmlns:x='http://ns.adobe.com/xfl/2008/'"
@@ -207,7 +212,7 @@ EndFunc
 ; ---------------------------------------------------------------------------
 
 ; Symbole parse (Map) : .name, .length (nombre d'images), .layers (tableau de
-; Maps : .name, .type, .frames), .labels (Map libelle -> index), .scripts (Map
+; Maps : .name, .type, .parent, .frames), .labels (Map libelle -> index), .scripts (Map
 ; index -> code). Une image (Map) : .index, .duration, .tween, .accel, .elements.
 Func Xfl_GetSymbol($sName)
     If MapExists($g_mXflSymbols, $sName) Then Return $g_mXflSymbols[$sName]
@@ -224,6 +229,8 @@ Func Xfl_GetSymbol($sName)
         Local $mLayer[]
         $mLayer.name = __Xfl_Attr($oLayer, "name")
         $mLayer.type = __Xfl_Attr($oLayer, "layerType", "normal")
+        ; Calque parent (dossier ou masque) : index dans la liste des calques, -1 si aucun.
+        $mLayer.parent = Int(__Xfl_AttrNum($oLayer, "parentLayerIndex", -1))
         Local $aFrames[0]
         For $oFrame In $oLayer.selectNodes("x:frames/x:DOMFrame")
             Local $mFrame[]
@@ -585,63 +592,105 @@ Func Xfl_RenderSymbol($hGraphics, $sName, $iFrame, $aM, $aCt = 0, $iTime = -1, $
     Local $mSym = Xfl_GetSymbol($sName)
     If @error Then Return SetError(1, 0, False)
     Local $aLayers = $mSym.layers
+    Local $iLayers = UBound($aLayers)
+
+    ; Forme de chaque calque masque a cette image (region GDI+ en pixels du
+    ; canevas, 0 = pas de decoupe), avant de dessiner les calques qu'il masque.
+    Local $aMaskRegions[$iLayers]
+    For $iL = 0 To $iLayers - 1
+        $aMaskRegions[$iL] = 0
+        Local $mMaskLayer = $aLayers[$iL]
+        If $mMaskLayer.type = "mask" Then $aMaskRegions[$iL] = __Xfl_BuildMaskRegion($mMaskLayer, $iFrame, $aM, $iTime, $sAnchorPrefix)
+    Next
+
     ; Les calques sont listes du haut vers le bas : on dessine depuis le bas.
-    For $iL = UBound($aLayers) - 1 To 0 Step -1
+    For $iL = $iLayers - 1 To 0 Step -1
         Local $mLayer = $aLayers[$iL]
         If $mLayer.type <> "normal" Then ContinueLoop
-        Local $aFrames = $mLayer.frames
-        Local $iKey = -1
-        For $k = 0 To UBound($aFrames) - 1
-            Local $mF = $aFrames[$k]
-            If $iFrame >= $mF.index And $iFrame < $mF.index + $mF.duration Then
-                $iKey = $k
-                ExitLoop
-            EndIf
-        Next
-        If $iKey < 0 Then ContinueLoop
-        Local $mFrame = $aFrames[$iKey]
-        Local $aEls = $mFrame.elements
-        Local $iLocal = $iFrame - $mFrame.index
+        Local $iLocal = 0
+        Local $aRes = __Xfl_ResolveLayerFrame($mLayer, $iFrame, $iLocal)
+        If UBound($aRes) = 0 Then ContinueLoop
 
-        ; Interpolation de mouvement : vers le 1er element de l'image cle suivante.
-        Local $mNextEl = 0, $fT = 0
-        If $mFrame.tween = "motion" And UBound($aEls) = 1 And $iKey + 1 < UBound($aFrames) Then
-            Local $mNext = $aFrames[$iKey + 1]
-            Local $aNextEls = $mNext.elements
-            If UBound($aNextEls) >= 1 Then
-                $mNextEl = $aNextEls[0]
-                $fT = $iLocal / $mFrame.duration
-                ; Acceleration classique (-100..100) : positive = ralentit a l'arrivee.
-                Local $fE = $mFrame.accel / 100
-                $fT = $fT + $fE * $fT * (1 - $fT)
+        ; Calque masque : dessin limite a la forme du masque (intersectee avec une
+        ; decoupe deja en place), puis decoupe precedente restauree.
+        Local $iParent = $mLayer.parent
+        Local $iState = -1
+        If $iParent >= 0 And $iParent < $iLayers Then
+            If $aMaskRegions[$iParent] <> 0 Then
+                $iState = _GDIPlus_GraphicsSave($hGraphics)
+                _GDIPlus_GraphicsSetClipRegion($hGraphics, $aMaskRegions[$iParent], 1) ; intersection
             EndIf
         EndIf
-
-        For $e = 0 To UBound($aEls) - 1
-            Local $mEl = $aEls[$e]
-            Local $aElM = $mEl.m
-            Local $aElCt = $mEl.ct
-            If IsMap($mNextEl) Then
-                Local $aNm = $mNextEl.m
-                For $c = 0 To 5
-                    $aElM[$c] = $aElM[$c] + ($aNm[$c] - $aElM[$c]) * $fT
-                Next
-                $aElCt = __Xfl_ColorLerp($aElCt, $mNextEl.ct, $fT)
-            EndIf
-            __Xfl_RenderElement($hGraphics, $mEl, $iLocal, Xfl_MatrixMul($aM, $aElM), __Xfl_ColorMul($aCt, $aElCt), $iTime, $sAnchorPrefix)
+        For $e = 0 To UBound($aRes) - 1
+            __Xfl_RenderElement($hGraphics, $aRes[$e][0], $iLocal, Xfl_MatrixMul($aM, $aRes[$e][1]), _
+                    __Xfl_ColorMul($aCt, $aRes[$e][2]), $iTime, $sAnchorPrefix)
         Next
+        If $iState >= 0 Then _GDIPlus_GraphicsRestore($hGraphics, $iState)
+    Next
+
+    For $iL = 0 To $iLayers - 1
+        If $aMaskRegions[$iL] <> 0 Then _GDIPlus_RegionDispose($aMaskRegions[$iL])
     Next
     Return True
 EndFunc
 
-Func __Xfl_RenderElement($hGraphics, $mEl, $iLocal, $aM, $aCt, $iTime, $sAnchorPrefix)
-    ; Releve d'ancre (avant le filtre de visibilite : le chapeau est cache mais
-    ; sa position sert au jeu).
-    If $mEl.inst <> "" And MapExists($g_mXflAnchorInstances, $mEl.inst) Then
-        __Xfl_PushAnchor($sAnchorPrefix & $g_mXflAnchorInstances[$mEl.inst], $aM)
-    ElseIf $mEl.lib <> "" And MapExists($g_mXflAnchorLibraries, $mEl.lib) Then
-        __Xfl_PushAnchor($sAnchorPrefix & $g_mXflAnchorLibraries[$mEl.lib], $aM)
+; Elements d'un calque a l'image $iFrame, interpolation de mouvement comprise :
+; tableau [n][3] (element, matrice locale, couleur locale), vide si le calque n'a
+; rien a cette image. $iLocal recoit le rang de l'image dans son image cle.
+Func __Xfl_ResolveLayerFrame($mLayer, $iFrame, ByRef $iLocal)
+    Local $aNone[0][3]
+    Local $aFrames = $mLayer.frames
+    Local $iKey = -1
+    For $k = 0 To UBound($aFrames) - 1
+        Local $mF = $aFrames[$k]
+        If $iFrame >= $mF.index And $iFrame < $mF.index + $mF.duration Then
+            $iKey = $k
+            ExitLoop
+        EndIf
+    Next
+    If $iKey < 0 Then Return $aNone
+    Local $mFrame = $aFrames[$iKey]
+    Local $aEls = $mFrame.elements
+    $iLocal = $iFrame - $mFrame.index
+    If UBound($aEls) = 0 Then Return $aNone
+
+    ; Interpolation de mouvement : vers le 1er element de l'image cle suivante.
+    Local $mNextEl = 0, $fT = 0
+    If $mFrame.tween = "motion" And UBound($aEls) = 1 And $iKey + 1 < UBound($aFrames) Then
+        Local $mNext = $aFrames[$iKey + 1]
+        Local $aNextEls = $mNext.elements
+        If UBound($aNextEls) >= 1 Then
+            $mNextEl = $aNextEls[0]
+            $fT = $iLocal / $mFrame.duration
+            ; Acceleration classique (-100..100) : positive = ralentit a l'arrivee.
+            Local $fE = $mFrame.accel / 100
+            $fT = $fT + $fE * $fT * (1 - $fT)
+        EndIf
     EndIf
+
+    Local $aOut[UBound($aEls)][3]
+    For $e = 0 To UBound($aEls) - 1
+        Local $mEl = $aEls[$e]
+        Local $aElM = $mEl.m
+        Local $aElCt = $mEl.ct
+        If IsMap($mNextEl) Then
+            Local $aNm = $mNextEl.m
+            For $c = 0 To 5
+                $aElM[$c] = $aElM[$c] + ($aNm[$c] - $aElM[$c]) * $fT
+            Next
+            $aElCt = __Xfl_ColorLerp($aElCt, $mNextEl.ct, $fT)
+        EndIf
+        $aOut[$e][0] = $mEl
+        $aOut[$e][1] = $aElM
+        $aOut[$e][2] = $aElCt
+    Next
+    Return $aOut
+EndFunc
+
+Func __Xfl_RenderElement($hGraphics, $mEl, $iLocal, $aM, $aCt, $iTime, $sAnchorPrefix)
+    ; Releve d'ancre (avant le filtre de visibilite : une instance cachee garde
+    ; sa position, qui sert au generateur).
+    __Xfl_RecordAnchor($mEl, $aM, $sAnchorPrefix)
     If $mEl.inst <> "" And MapExists($g_mXflHiddenInstances, $mEl.inst) Then Return
 
     Switch $mEl.kind
@@ -660,26 +709,141 @@ Func __Xfl_RenderElement($hGraphics, $mEl, $iLocal, $aM, $aCt, $iTime, $sAnchorP
         Case "symbol"
             Local $mChild = Xfl_GetSymbol($mEl.lib)
             If @error Then Return
-            Local $iChildFrame = 0
-            If $mEl.symbolType = "graphic" Then
-                Local $iLen = $mChild.length
-                Switch $mEl.loop
-                    Case "single frame"
-                        $iChildFrame = $mEl.firstFrame
-                    Case "play once"
-                        $iChildFrame = $mEl.firstFrame + $iLocal
-                        If $iChildFrame > $iLen - 1 Then $iChildFrame = $iLen - 1
-                    Case Else
-                        $iChildFrame = Mod($mEl.firstFrame + $iLocal, ($iLen > 0 ? $iLen : 1))
-                EndSwitch
-            ElseIf MapExists($g_mXflRestFrames, $mEl.lib) Then
-                ; Clip a image de repos imposee (yeux ouverts, bouche fermee) : son
-                ; animation (clignement aleatoire, parole) est pilotee par le jeu.
-                $iChildFrame = $g_mXflRestFrames[$mEl.lib]
-            Else
-                $iChildFrame = __Xfl_ClipFrame($mChild, $iTime)
-            EndIf
-            Xfl_RenderSymbol($hGraphics, $mEl.lib, $iChildFrame, $aM, $aCt, $iTime, $sAnchorPrefix)
+            Xfl_RenderSymbol($hGraphics, $mEl.lib, __Xfl_ChildFrame($mEl, $mChild, $iLocal, $iTime), $aM, $aCt, $iTime, $sAnchorPrefix)
+    EndSwitch
+EndFunc
+
+; Image jouee par une instance de symbole : un graphique suit la timeline de son
+; parent ; un clip joue la sienne, sauf image imposee ($g_mXflRestFrames).
+Func __Xfl_ChildFrame($mEl, $mChild, $iLocal, $iTime)
+    Local $iLen = $mChild.length
+    If $mEl.symbolType = "graphic" Then
+        Switch $mEl.loop
+            Case "single frame"
+                Return $mEl.firstFrame
+            Case "play once"
+                Local $iOnce = $mEl.firstFrame + $iLocal
+                If $iOnce > $iLen - 1 Then $iOnce = $iLen - 1
+                Return $iOnce
+            Case Else
+                Return Mod($mEl.firstFrame + $iLocal, ($iLen > 0 ? $iLen : 1))
+        EndSwitch
+    EndIf
+    If MapExists($g_mXflRestFrames, $mEl.lib) Then
+        ; Clip a image imposee (yeux ouverts, bouche fermee, chapeau porte) : son
+        ; animation est pilotee par le jeu. Bornee a la derniere image, comme un
+        ; gotoAndStop au-dela de la timeline (« mask bed chapeau » n'a que 6
+        ; images pour 11 chapeaux).
+        Local $iRest = $g_mXflRestFrames[$mEl.lib]
+        If $iRest > $iLen - 1 Then $iRest = $iLen - 1
+        If $iRest < 0 Then $iRest = 0
+        Return $iRest
+    EndIf
+    Return __Xfl_ClipFrame($mChild, $iTime)
+EndFunc
+
+; ---------------------------------------------------------------------------
+; Masques (issue #1099)
+; ---------------------------------------------------------------------------
+
+; Region de decoupe d'un calque masque a l'image $iFrame (pixels du canevas),
+; ou 0 si le calque ne decoupe rien : image vide, ou instance cachee (masque
+; neutralise). Une instance visible sans forme donne une region vide : comme
+; dans Flash, les calques masques disparaissent.
+Func __Xfl_BuildMaskRegion($mLayer, $iFrame, $aM, $iTime, $sAnchorPrefix)
+    Local $iLocal = 0
+    Local $aRes = __Xfl_ResolveLayerFrame($mLayer, $iFrame, $iLocal)
+    Local $hRegion = 0
+    For $e = 0 To UBound($aRes) - 1
+        Local $mEl = $aRes[$e][0]
+        Local $aElM = Xfl_MatrixMul($aM, $aRes[$e][1])
+        __Xfl_RecordAnchor($mEl, $aElM, $sAnchorPrefix)
+        If $mEl.inst <> "" And MapExists($g_mXflHiddenInstances, $mEl.inst) Then ContinueLoop
+        If $hRegion = 0 Then
+            $hRegion = _GDIPlus_RegionCreate()
+            _GDIPlus_RegionSetEmpty($hRegion)
+        EndIf
+        __Xfl_AddElementToRegion($hRegion, $mEl, $iLocal, $aElM, $iTime)
+    Next
+    Return $hRegion
+EndFunc
+
+; Region couverte par l'image $iFrame du symbole $sName pose avec la matrice $aM
+; (union de ses formes, en pixels du canevas). A liberer par _GDIPlus_RegionDispose.
+; Sert a decouper une pose qui ne vient pas du .fla (rangees propres au jeu) par
+; le masque d'une pose voisine.
+Func Xfl_CreateSymbolRegion($sName, $iFrame, $aM)
+    Local $mSym = Xfl_GetSymbol($sName)
+    If @error Then Return SetError(1, 0, 0)
+    ; Bornee a la derniere image, comme un gotoAndStop.
+    If $iFrame > $mSym.length - 1 Then $iFrame = $mSym.length - 1
+    Local $hRegion = _GDIPlus_RegionCreate()
+    _GDIPlus_RegionSetEmpty($hRegion)
+    __Xfl_AddSymbolToRegion($hRegion, $mSym, $iFrame, $aM, $iFrame)
+    Return $hRegion
+EndFunc
+
+Func __Xfl_AddSymbolToRegion($hRegion, $mSym, $iFrame, $aM, $iTime)
+    Local $aLayers = $mSym.layers
+    For $iL = 0 To UBound($aLayers) - 1
+        Local $mLayer = $aLayers[$iL]
+        If $mLayer.type <> "normal" Then ContinueLoop
+        Local $iLocal = 0
+        Local $aRes = __Xfl_ResolveLayerFrame($mLayer, $iFrame, $iLocal)
+        For $e = 0 To UBound($aRes) - 1
+            __Xfl_AddElementToRegion($hRegion, $aRes[$e][0], $iLocal, Xfl_MatrixMul($aM, $aRes[$e][1]), $iTime)
+        Next
+    Next
+EndFunc
+
+; Ajoute a $hRegion la surface d'un element : remplissages d'une forme, cadre
+; d'un bitmap, contenu d'un groupe ou d'un symbole.
+Func __Xfl_AddElementToRegion($hRegion, $mEl, $iLocal, $aM, $iTime)
+    Switch $mEl.kind
+        Case "shape"
+            Local $aFills = $mEl.fills
+            For $f = 0 To UBound($aFills) - 1
+                Local $aContours = $aFills[$f][1]
+                Local $hPath = _GDIPlus_PathCreate(0) ; alterne : les trous restent vides
+                For $c = 0 To UBound($aContours) - 1
+                    Local $aPoly = $aContours[$c]
+                    Local $n = UBound($aPoly) / 2
+                    Local $aPts[$n + 1][2]
+                    $aPts[0][0] = $n
+                    For $k = 0 To $n - 1
+                        $aPts[$k + 1][0] = $aM[0] * $aPoly[2 * $k] + $aM[2] * $aPoly[2 * $k + 1] + $aM[4]
+                        $aPts[$k + 1][1] = $aM[1] * $aPoly[2 * $k] + $aM[3] * $aPoly[2 * $k + 1] + $aM[5]
+                    Next
+                    _GDIPlus_PathAddPolygon($hPath, $aPts)
+                Next
+                _GDIPlus_RegionCombinePath($hRegion, $hPath, 2) ; union
+                _GDIPlus_PathDispose($hPath)
+            Next
+        Case "bitmap"
+            Local $hBmp = Xfl_GetBitmap($mEl.lib)
+            If $hBmp = 0 Then Return
+            Local $iW = _GDIPlus_ImageGetWidth($hBmp), $iH = _GDIPlus_ImageGetHeight($hBmp)
+            Local $aCorners[4][2] = [[0, 0], [$iW, 0], [$iW, $iH], [0, $iH]]
+            Local $aRect[5][2]
+            $aRect[0][0] = 4
+            For $k = 0 To 3
+                $aRect[$k + 1][0] = $aM[0] * $aCorners[$k][0] + $aM[2] * $aCorners[$k][1] + $aM[4]
+                $aRect[$k + 1][1] = $aM[1] * $aCorners[$k][0] + $aM[3] * $aCorners[$k][1] + $aM[5]
+            Next
+            Local $hRectPath = _GDIPlus_PathCreate(0)
+            _GDIPlus_PathAddPolygon($hRectPath, $aRect)
+            _GDIPlus_RegionCombinePath($hRegion, $hRectPath, 2)
+            _GDIPlus_PathDispose($hRectPath)
+        Case "group"
+            Local $aMembers = $mEl.members
+            For $i = 0 To UBound($aMembers) - 1
+                Local $mMember = $aMembers[$i]
+                __Xfl_AddElementToRegion($hRegion, $mMember, $iLocal, Xfl_MatrixMul($aM, $mMember.m), $iTime)
+            Next
+        Case "symbol"
+            Local $mChild = Xfl_GetSymbol($mEl.lib)
+            If @error Then Return
+            __Xfl_AddSymbolToRegion($hRegion, $mChild, __Xfl_ChildFrame($mEl, $mChild, $iLocal, $iTime), $aM, $iTime)
     EndSwitch
 EndFunc
 
@@ -697,10 +861,20 @@ Func __Xfl_ClipFrame($mSym, $iTime)
     Return Mod($iTime, $iLen)
 EndFunc
 
-Func __Xfl_PushAnchor($sKey, $aM)
-    If $g_iXflAnchorCount >= UBound($g_aXflAnchors) Then ReDim $g_aXflAnchors[$g_iXflAnchorCount + 8][2]
+; Releve l'ancre d'un element si son nom d'instance ou son symbole est suivi.
+Func __Xfl_RecordAnchor($mEl, $aM, $sAnchorPrefix)
+    If $mEl.inst <> "" And MapExists($g_mXflAnchorInstances, $mEl.inst) Then
+        __Xfl_PushAnchor($sAnchorPrefix & $g_mXflAnchorInstances[$mEl.inst], $aM, $mEl.lib)
+    ElseIf $mEl.lib <> "" And MapExists($g_mXflAnchorLibraries, $mEl.lib) Then
+        __Xfl_PushAnchor($sAnchorPrefix & $g_mXflAnchorLibraries[$mEl.lib], $aM, $mEl.lib)
+    EndIf
+EndFunc
+
+Func __Xfl_PushAnchor($sKey, $aM, $sLib)
+    If $g_iXflAnchorCount >= UBound($g_aXflAnchors) Then ReDim $g_aXflAnchors[$g_iXflAnchorCount + 8][3]
     $g_aXflAnchors[$g_iXflAnchorCount][0] = $sKey
     $g_aXflAnchors[$g_iXflAnchorCount][1] = $aM
+    $g_aXflAnchors[$g_iXflAnchorCount][2] = $sLib
     $g_iXflAnchorCount += 1
 EndFunc
 
@@ -714,6 +888,14 @@ Func Xfl_FindAnchor($sKey)
         If $g_aXflAnchors[$i][0] = $sKey Then Return $g_aXflAnchors[$i][1]
     Next
     Return 0
+EndFunc
+
+; Symbole de la premiere instance relevee pour $sKey, ou "".
+Func Xfl_FindAnchorLib($sKey)
+    For $i = 0 To $g_iXflAnchorCount - 1
+        If $g_aXflAnchors[$i][0] = $sKey Then Return $g_aXflAnchors[$i][2]
+    Next
+    Return ""
 EndFunc
 
 Func __Xfl_SetTransform($hGraphics, $aM)

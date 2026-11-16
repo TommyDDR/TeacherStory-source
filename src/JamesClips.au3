@@ -16,6 +16,11 @@
 ;
 ; Le module ne depend que des donnees : testable sans le jeu (tests\test_james_clips.au3).
 ; Les sequences sont decodees a la premiere lecture, jamais a l'inclusion.
+;
+; Pendant une replique, James parle par ses CASES PARLANTES (issue #1099) : chaque
+; colonne qui porte la bouche de l'original a, sous les clips, 4 cases ou elle
+; est recomposee avec chacune des bouches parlantes. La bouche y reste a sa place
+; dans l'ordre des calques : cachee par le chapeau, la main qui boit...
 
 Global Enum _
         $JAMES_CLIP_DEF_LABEL = 0, _
@@ -26,19 +31,9 @@ Global Enum _
         $JAMES_CLIP_DEF_STEPS
 
 Global Enum _
-        $JAMES_ANCHOR_CLIP = 0, _
-        $JAMES_ANCHOR_COLUMN, _
-        $JAMES_ANCHOR_HAT_SHOW, _
-        $JAMES_ANCHOR_HAT_A, _
-        $JAMES_ANCHOR_HAT_B, _
-        $JAMES_ANCHOR_HAT_C, _
-        $JAMES_ANCHOR_HAT_D, _
-        $JAMES_ANCHOR_HAT_TX, _
-        $JAMES_ANCHOR_HAT_TY, _
-        $JAMES_ANCHOR_MOUTH_SHOW, _
-        $JAMES_ANCHOR_MOUTH_A, _
-        $JAMES_ANCHOR_MOUTH_TX, _
-        $JAMES_ANCHOR_MOUTH_TY
+        $JAMES_COLUMN_CLIP = 0, _
+        $JAMES_COLUMN_INDEX, _
+        $JAMES_COLUMN_TALK_SLOT
 
 Global $g_bJamesClipsReady = False
 ; Par clip : tableau [n][2] (colonne, duree ms) des etapes.
@@ -46,9 +41,9 @@ Global $g_aJamesClipSteps[$JAMES_CLIP_COUNT]
 ; Par clip : duree totale de la sequence et debut (ms) de l'etape de reprise.
 Global $g_aJamesClipTotalMs[$JAMES_CLIP_COUNT]
 Global $g_aJamesClipLoopStartMs[$JAMES_CLIP_COUNT]
-; Par clip : 1re ligne de $g_aJamesClipAnchors (les lignes d'un clip sont
+; Par clip : 1re ligne de $g_aJamesClipColumns (les lignes d'un clip sont
 ; contigues et rangees par colonne).
-Global $g_aJamesClipAnchorFirst[$JAMES_CLIP_COUNT]
+Global $g_aJamesClipColumnFirst[$JAMES_CLIP_COUNT]
 
 Func JamesClips_EnsureReady()
     If $g_bJamesClipsReady Then Return
@@ -67,10 +62,10 @@ Func JamesClips_EnsureReady()
         $g_aJamesClipSteps[$iClip] = $aSteps
         $g_aJamesClipTotalMs[$iClip] = $iTotal
         $g_aJamesClipLoopStartMs[$iClip] = $iLoopStart
-        $g_aJamesClipAnchorFirst[$iClip] = -1
+        $g_aJamesClipColumnFirst[$iClip] = -1
     Next
-    For $r = UBound($g_aJamesClipAnchors) - 1 To 0 Step -1
-        $g_aJamesClipAnchorFirst[Int($g_aJamesClipAnchors[$r][$JAMES_ANCHOR_CLIP])] = $r
+    For $r = UBound($g_aJamesClipColumns) - 1 To 0 Step -1
+        $g_aJamesClipColumnFirst[Int($g_aJamesClipColumns[$r][$JAMES_COLUMN_CLIP])] = $r
     Next
     $g_bJamesClipsReady = True
 EndFunc
@@ -179,65 +174,28 @@ Func JamesClip_IsFinishedAtMs($iClip, $iElapsedMs)
     Return ($iElapsedMs >= JamesClip_GetDurationMs($iClip) - JamesClip_GetStepMs($iClip, JamesClip_GetStepCount($iClip) - 1))
 EndFunc
 
-Func __JamesClip_AnchorRow($iClip, $iCol)
+Func __JamesClip_ColumnRow($iClip, $iCol)
     If Not JamesClip_IsValid($iClip) Then Return -1
     JamesClips_EnsureReady()
-    Local $iFirst = $g_aJamesClipAnchorFirst[$iClip]
+    Local $iFirst = $g_aJamesClipColumnFirst[$iClip]
     If $iFirst < 0 Then Return -1
     Local $iRow = $iFirst + $iCol
-    If $iCol < 0 Or $iRow >= UBound($g_aJamesClipAnchors) Then Return -1
-    If Int($g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_CLIP]) <> $iClip Then Return -1
+    If $iCol < 0 Or $iRow >= UBound($g_aJamesClipColumns) Then Return -1
+    If Int($g_aJamesClipColumns[$iRow][$JAMES_COLUMN_CLIP]) <> $iClip Then Return -1
     Return $iRow
 EndFunc
 
-; Ancre du chapeau (calque « _hat » de l'original) d'une colonne : matrice
-; [a, b, c, d, tx, ty] en pixels du cadre logique de James, avant le miroir de
-; direction. False si la pose ne porte pas de chapeau.
-Func JamesClip_GetHatAnchor($iClip, $iCol, ByRef $aM)
-    Local $iRow = __JamesClip_AnchorRow($iClip, $iCol)
+; Case parlante d'une colonne : la pose recomposee avec la bouche parlante
+; $iMouth (0..$JAMES_TALK_MOUTHS-1) de l'original. Rend sa rangee et sa colonne
+; dans la feuille ; False si la pose ne porte pas la bouche.
+Func JamesClip_GetTalkCell($iClip, $iCol, $iMouth, ByRef $iSheetRow, ByRef $iSheetCol)
+    Local $iRow = __JamesClip_ColumnRow($iClip, $iCol)
     If $iRow < 0 Then Return False
-    If Not $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_HAT_SHOW] Then Return False
-    Local $a[6] = [$g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_HAT_A], $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_HAT_B], _
-            $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_HAT_C], $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_HAT_D], _
-            $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_HAT_TX], $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_HAT_TY]]
-    $aM = $a
-    Return True
-EndFunc
-
-; Ancre de la bouche (symbole « james bouche ») d'une colonne : sens ($fA = -1
-; si retournee) et origine, en pixels du cadre logique avant le miroir de
-; direction. False si la pose n'a pas de bouche animable.
-Func JamesClip_GetMouthAnchor($iClip, $iCol, ByRef $fA, ByRef $fTx, ByRef $fTy)
-    Local $iRow = __JamesClip_AnchorRow($iClip, $iCol)
-    If $iRow < 0 Then Return False
-    If Not $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_MOUTH_SHOW] Then Return False
-    $fA = $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_MOUTH_A]
-    $fTx = $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_MOUTH_TX]
-    $fTy = $g_aJamesClipAnchors[$iRow][$JAMES_ANCHOR_MOUTH_TY]
-    Return True
-EndFunc
-
-; Placement du bitmap d'un chapeau dans le symbole « hats » (face) ou « hats
-; back » (dos) de l'original : sens et origine. False si la cle est inconnue.
-Func JamesClip_GetHatPlacement($sKey, $bBack, ByRef $fA, ByRef $fTx, ByRef $fTy)
-    For $i = 0 To UBound($g_aJamesHatPlacements) - 1
-        If $g_aJamesHatPlacements[$i][0] = $sKey Then
-            Local $iBase = $bBack ? 4 : 1
-            $fA = $g_aJamesHatPlacements[$i][$iBase]
-            $fTx = $g_aJamesHatPlacements[$i][$iBase + 1]
-            $fTy = $g_aJamesHatPlacements[$i][$iBase + 2]
-            Return True
-        EndIf
-    Next
-    Return False
-EndFunc
-
-; Origine du bitmap de bouche parlante $iMouth (0..3 : james-bouche-1..4) dans
-; le symbole « james bouche ».
-Func JamesClip_GetMouthPlacement($iMouth, ByRef $fTx, ByRef $fTy)
-    If $iMouth < 0 Or $iMouth >= UBound($g_aJamesMouthPlacements) Then Return False
-    $fTx = $g_aJamesMouthPlacements[$iMouth][0]
-    $fTy = $g_aJamesMouthPlacements[$iMouth][1]
+    Local $iFirst = Int($g_aJamesClipColumns[$iRow][$JAMES_COLUMN_TALK_SLOT])
+    If $iFirst < 0 Or $iMouth < 0 Or $iMouth >= $JAMES_TALK_MOUTHS Then Return False
+    Local $iSlot = $iFirst + $iMouth
+    $iSheetRow = $JAMES_TALK_ROW_FIRST + Int($iSlot / $JAMES_SHEET_COLUMNS)
+    $iSheetCol = Mod($iSlot, $JAMES_SHEET_COLUMNS)
     Return True
 EndFunc
 
