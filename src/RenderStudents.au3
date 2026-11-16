@@ -281,78 +281,6 @@ Func Render_DrawStudentPopIcons()
     Next
 EndFunc
 
-Func Render_DrawStudentGradeFloats()
-    If UBound($g_aStudentGradeFloats) = 0 Then
-        Return
-    EndIf
-
-    Local $fMoveSec = $STUDENT_LOSS_ICON_MOVE_MS / 1000
-    Local $fFadeSec = $STUDENT_LOSS_ICON_FADE_MS / 1000
-
-    For $i = 0 To UBound($g_aStudentGradeFloats) - 1
-        Local $iStudent = $g_aStudentGradeFloats[$i][0]
-        If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-            ContinueLoop
-        EndIf
-
-        Local $fLife = $g_aStudentGradeFloats[$i][1]
-        Local $fLifeMax = $g_aStudentGradeFloats[$i][2]
-        If $fLifeMax <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $fElapsed = $fLifeMax - $fLife
-
-        ; Phase de montee (rise) avec easing, puis stabilisation pendant le fade.
-        Local $fRiseRatio = 1.0
-        If $fMoveSec > 0 Then
-            $fRiseRatio = $fElapsed / $fMoveSec
-            If $fRiseRatio < 0 Then
-                $fRiseRatio = 0
-            ElseIf $fRiseRatio > 1 Then
-                $fRiseRatio = 1
-            EndIf
-        EndIf
-        Local $fEasedRise = 1 - ((1 - $fRiseRatio) * (1 - $fRiseRatio))
-
-        Local $fFadeRatio = 0
-        If $fElapsed > $fMoveSec And $fFadeSec > 0 Then
-            $fFadeRatio = ($fElapsed - $fMoveSec) / $fFadeSec
-            If $fFadeRatio < 0 Then
-                $fFadeRatio = 0
-            ElseIf $fFadeRatio > 1 Then
-                $fFadeRatio = 1
-            EndIf
-        EndIf
-
-        Local $iAlpha = Int(255 * (1 - $fFadeRatio))
-        If $iAlpha <= 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iBaseX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
-        Local $iBaseY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
-        Local $iAnchorX = $iBaseX + Render_ScaledSize(6)
-        Local $iAnchorY = $iBaseY - Render_ScaledSize(20)
-        Local $iRiseDistance = Render_ScaledSize(12)
-        Local $iDrawY = Int($iAnchorY - ($iRiseDistance * $fEasedRise))
-
-        Local $sText = String($g_aStudentGradeFloats[$i][3])
-        Local $iRgb = $g_aStudentGradeFloats[$i][4]
-        Local $iOutlineRgb = Render_DarkenRgb($iRgb, 0.55)
-
-        Local $iSmallFontSize = 2
-        Local $iTextWidth = Render_NormalizeFontSize($iSmallFontSize)
-        Local $aSmallTextMeasure = Render_MeasureSmallText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iSmallFontSize)
-        If IsArray($aSmallTextMeasure) Then
-            $iTextWidth = $aSmallTextMeasure[0]
-        EndIf
-        Local $iDrawX = Int($iAnchorX - Int($iTextWidth / 2))
-
-        Render_DrawSmallOutlinedTextOnGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, $iDrawX, $iDrawY, $iSmallFontSize, BitOR(0xFF000000, $iRgb), BitOR(0xFF000000, $iOutlineRgb), $iAlpha / 255, 1)
-    Next
-EndFunc
-
 Func Render_DrawDepthSortedClassroom()
     Scene_EnsureTableLayoutCache()
 
@@ -1258,7 +1186,8 @@ EndFunc
 ; Fin de l'etat Invisible (issue #658) : l'eleve reapparait. Figure de l'original
 ; (L_RemoveState, Manager.hx:5562, issue #1136) : fumee 0xE5E5E5 et petit saut.
 Func Student_SpawnReappearSmoke($iStudentId)
-    SkillScore_PlayInvisibilityEnd($iStudentId)
+    ; L_RemoveState de l'invisibilite (issue #1137) : fumee, saut, 600 ms.
+    GameFeedback_PlayStateRemoved($iStudentId, $GFB_ETAT_INVISIBLE)
 EndFunc
 
 Func Render_CreateDefeatedStudentImageAttributes()

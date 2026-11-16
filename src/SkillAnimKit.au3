@@ -378,6 +378,18 @@ Func SkillAnim_RegisterAll()
     SkillAnim_RegisterScore($g_aToTheCornerSkillIds, "SkillScore_BuildToTheCorner")          ; Manager.hx:7257
     SkillAnim_RegisterScore($g_aCounterAttackSkillIds, "SkillScore_BuildSmite")              ; Manager.hx:6850
 
+    ; Retours de jeu fideles a l'original (GameFeedback.au3, issue #1137) : coups,
+    ; soins, defaite, XP, etats. Mis a jour dans TOUTES les scenes (l'XP s'affiche
+    ; aussi hors de la classe) ; son occupation retient la fin des mises en scene
+    ; de James. Pas de hook de reset : une fin de cast n'a pas a jeter les retours
+    ; encore en file, seul un nouveau cours les vide.
+    SkillAnim_RegisterModule("GameFeedback", $g_aSkillAnimNoIds, _
+            "", "GameFeedback_IsBusy", "GameFeedback_Reset", "", "GameFeedback_Update")
+    ; Sa lumiere au sol (GroundGlow.au3) : en classe seulement, et elle ne retient
+    ; rien -- elle survit de loin a la defaite qui l'a posee.
+    SkillAnim_RegisterModule("GroundGlow", $g_aSkillAnimNoIds, _
+            "", "", "GroundGlow_Reset", "GroundGlow_Update")
+
     ; La pose d'ecriture de l'etat « Exercice » (ExerciseWriting.au3) : plus une
     ; mise en scene, un rendu d'etat. Mise a jour HORS du bloc "ecole" pour que le
     ; drapeau d'ecriture de chaque eleve soit rabaisse en quittant la classe.

@@ -2653,9 +2653,16 @@ Func Fx_Grade($fX, $fY, $fGain = $CFG_GRADE_DEMO_GAIN, $iColor = -1)
 	Local $iText = Text_GetSlot($TXT_FONT_BIG, $CFG_GRADE_TEXT_PREFIX & Fx_FormatGain($fGain), _
 			$CFG_GRADE_GLOW_BLUR, $CFG_GRADE_GLOW_GAIN)
 
+	; Hauteur de la montee : dy amorti par frictY a chaque frame, soit
+	; |dy| x f / (1 - f). Le texte ne doit pas finir au-dessus du haut de la vue (un
+	; eleve du premier rang) : son depart est alors abaisse d'autant.
+	Local $fStartY = $fY - $CFG_GRADE_OFFSET_Y
+	Local $fRise = Abs($CFG_GRADE_DY) * $CFG_GRADE_FRICT_Y / (1 - $CFG_GRADE_FRICT_Y)
+	If $fStartY - $fRise < $CFG_GRADE_TOP_MARGIN Then $fStartY = $CFG_GRADE_TOP_MARGIN + $fRise
+
 	Local $iP = Particle_Spawn( _
 			$fX, _                                 ; pt.x
-			$fY - $CFG_GRADE_OFFSET_Y, _           ; pt.y - 6
+			$fStartY, _                            ; pt.y - 6, garde sous le haut de la vue
 			0, _                                   ; dx : reset() met 0
 			$CFG_GRADE_DY, _                       ; p.dy = -12
 			0, _                                   ; boxW ignore : c'est un texte
@@ -2800,7 +2807,7 @@ Func Fx_WordEvent($fX, $fY, $sText = $CFG_WORDEVENT_DEMO_TEXT, $iColor = -1)
 	Local $iSlot = Engine_ResolveSlot($iColor, $PAL_VAR_WORD_EVENT, $FX_COL_WORDEVENT)
 	$g_bSimDirty = True                            ; visible des la frame suivante
 
-	Local $iText = Text_GetSlot($TXT_FONT_BIG, $sText, _
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $sText, _
 			$CFG_WORDEVENT_GLOW_BLUR, $CFG_WORDEVENT_GLOW_GAIN)
 
 	Local $iP = Particle_Spawn( _
@@ -2867,7 +2874,7 @@ Func Fx_Word($fX, $fY, $sText = $CFG_WORD_DEMO_TEXT, $fXOffset = 0, $iColor = -1
 	; $iBlur = 0 (le defaut) : aucun halo cuit. Le GlowFilter du source est NOIR et la
 	; composition du moteur est additive - le cuire couterait un bitmap et un blit par
 	; frame pour un resultat identique au pixel pres.
-	Local $iText = Text_GetSlot($TXT_FONT_BIG, $sText)
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $sText)
 
 	Local $iP = Particle_Spawn( _
 			$fX + $fXOffset, _                     ; pt.x, plus le xOffset du champ
@@ -2947,7 +2954,7 @@ Func Fx_Symbols($fX, $fY, $sChar = $CFG_SYMBOLS_DEMO_TEXT, $iCount = $CFG_SYMBOL
 
 	; Le champ est le MEME pour les $iCount particules : une seule chaine, donc un seul
 	; slot de cache. $iBlur = 0 : le source ne pose aucun filtre.
-	Local $iText = Text_GetSlot($TXT_FONT_SMALL, $sChar)
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $sChar)
 
 	For $i = 0 To $iCount - 1
 		; xs = [-rnd(3,6), rnd(0,1,true), rnd(3,6)] : trois tirages, un seul lu.
@@ -3078,7 +3085,7 @@ Func Fx_Words($fX, $fY, $sWordList = $CFG_WORDS_DEMO_LIST, $iCount = $CFG_WORDS_
 		; wlist[Std.random(wlist.length)] : le QUATRIEME tirage du tour. Chaque mot
 		; distinct occupe son propre slot de cache ; les tours suivants n'y font qu'une
 		; recherche dans une table.
-		Local $iText = Text_GetSlot($TXT_FONT_SMALL, $aWords[Random(0, $iLast, 1)])
+		Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $aWords[Random(0, $iLast, 1)])
 
 		; Puis l'ordre du Haxe : alpha, delay, dy, life.
 		Local $fAlpha = Random($CFG_SYMBOLS_ALPHA_MIN, $CFG_SYMBOLS_ALPHA_MAX)
@@ -3649,7 +3656,11 @@ EndFunc   ;==>Fx_Notes
 ;     blanc, halo teinte), les rayons en $PAL_VAR_DONE_RAY (coeur eclairci, halo col nu),
 ;     le disque en $PAL_VAR_SNOW (blanc des deux cotes, comme son BlurFilter le veut).
 ; =====================================================================================
-Func Fx_Done($fX, $fY, $iColor = -1)
+;  $bGroundDisc = False : le disque au sol n'est PAS emis. L'original le pose sur le
+;  calque DP_BG_FX (back()), derriere les personnages et le mobilier ; la couche du
+;  moteur est composee par-dessus tout. Le jeu le dessine donc lui-meme, avant ses
+;  tables (GroundGlow.au3, issue #1137), et appelle cet emetteur sans lui.
+Func Fx_Done($fX, $fY, $iColor = -1, $bGroundDisc = True)
 	Local $iSlotDust = Engine_ResolveSlot($iColor, $PAL_VAR_STANDARD, $FX_COL_DONE)
 	Local $iSlotRay = Engine_ResolveSlot($iColor, $PAL_VAR_DONE_RAY, $FX_COL_DONE)
 	Local $iSlotDisc = Engine_ResolveSlot($iColor, $PAL_VAR_SNOW)       ; blanc / blanc
@@ -3709,6 +3720,8 @@ Func Fx_Done($fX, $fY, $iColor = -1)
 		; Le disque au sol (groupe 3), lui, n'a qu'un BlurFilter - pas de halo.
 		Particle_SetGlow($iRay)
 	Next
+
+	If Not $bGroundDisc Then Return
 
 	; --- 3. Disque au sol, aux PIEDS -------------------------------------------------
 	; drawCircle(15, 0xffffff, 0.7) aplati par scaleY = 0.5 : une ellipse de 30x15. C'est

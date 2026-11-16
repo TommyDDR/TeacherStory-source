@@ -93,10 +93,12 @@
 ;  sans risque - l'emetteur n'attache alors pas de texte a sa particule.
 ; =====================================================================================
 
-; Les deux polices de createField(). Ce sont des index, pas des handles.
+; Les deux polices de createField(), et celle des textes flottants du jeu (issue #1137,
+; cf. $CFG_TEXT_SIZE_FLOAT). Ce sont des index, pas des handles.
 Global Const $TXT_FONT_SMALL = 0
 Global Const $TXT_FONT_BIG   = 1
-Global Const $TXT_FONT_COUNT = 2
+Global Const $TXT_FONT_FLOAT = 2
+Global Const $TXT_FONT_COUNT = 3
 
 Global $g_ahTextCollection[$TXT_FONT_COUNT]        ; PrivateFontCollection par police
 Global $g_ahTextFamily[$TXT_FONT_COUNT]            ; FontFamily par police
@@ -146,6 +148,7 @@ Func Text_Startup()
 
 	Text_LoadFont($TXT_FONT_SMALL, $CFG_TEXT_FILE_SMALL, $CFG_TEXT_NAME_SMALL, $CFG_TEXT_SIZE_SMALL)
 	Text_LoadFont($TXT_FONT_BIG, $CFG_TEXT_FILE_BIG, $CFG_TEXT_NAME_BIG, $CFG_TEXT_SIZE_BIG)
+	Text_LoadFont($TXT_FONT_FLOAT, $CFG_TEXT_FILE_FLOAT, $CFG_TEXT_NAME_FLOAT, $CFG_TEXT_SIZE_FLOAT)
 
 	$g_bTextReady = ($g_hTextFormat <> 0 And $g_hTextMeasureGfx <> 0)
 	Utils_RegisterDisposer("Text_Dispose")

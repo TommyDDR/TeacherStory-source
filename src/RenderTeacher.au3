@@ -512,14 +512,6 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iDstX += Render_ScaledOffset($iScoreDx)
         $iDstY += Render_ScaledOffset($iScoreDy)
     EndIf
-    ; Sursaut sous les degats d'un eleve (issue #898) : meme nature que le
-    ; decalage ci-dessus, un decalage de rendu et rien d'autre.
-    Local $iHitDx = 0
-    Local $iHitDy = 0
-    If Teacher_GetHitNudgeOffset($iHitDx, $iHitDy) Then
-        $iDstX += Render_ScaledOffset($iHitDx)
-        $iDstY += Render_ScaledOffset($iHitDy)
-    EndIf
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And $iAnim = $JAMES_ANIM_BACK_ORDI Then
         $iDstX += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X)
         $iDstY += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y)
@@ -606,35 +598,6 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
         ; Copie PARGB (issue #1039).
         _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetGlowBlitBitmap($hGlowBitmap), $iGlowDstX, $iGlowDstY, $iGlowDstWidth, $iGlowDstHeight)
-    EndIf
-
-    ; Contour rose des degats d'un eleve (US #1023). COUCHE PROPRE, et non une
-    ; troisieme branche du bloc ci-dessus : le halo evenementiel et le glow
-    ; permanent se disputent deja la place, et un coup encaisse pendant un
-    ; ramassage d'objet (#745) doit se voir sans effacer le halo jaune. Seul
-    ; contour de James a porter un alpha, d'ou le passage par les attributs de
-    ; fondu la ou les deux autres se dessinent a plein.
-    Local $fHitGlowAlpha = TeacherHitFx_GetAlpha() * $fAlpha
-    If $fHitGlowAlpha > 0 Then
-        Local $hHitGlow = TeacherHitFx_GetGlowBitmap($iAnim, $iFrame, $bFlipX)
-        If $hHitGlow <> 0 Then
-            Local $iHitGlowWidth = _GDIPlus_ImageGetWidth($hHitGlow)
-            Local $iHitGlowHeight = _GDIPlus_ImageGetHeight($hHitGlow)
-            Local $iHitGlowDstX = $iCellDstX - Render_ScaledOffset($JAMES_GLOW_PADDING)
-            Local $iHitGlowDstY = $iCellDstY - Render_ScaledOffset($JAMES_GLOW_PADDING)
-            ; Handle partage (issue #737), ne pas disposer.
-            Local $hHitGlowAttribs = Render_ApplyFadeImageAttributes($fHitGlowAlpha)
-            If $hHitGlowAttribs <> 0 Then
-                _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHitGlow, _
-                        0, 0, $iHitGlowWidth, $iHitGlowHeight, _
-                        $iHitGlowDstX, $iHitGlowDstY, _
-                        Render_ScaledSize($iHitGlowWidth), Render_ScaledSize($iHitGlowHeight), $hHitGlowAttribs)
-            Else
-                _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHitGlow, _
-                        $iHitGlowDstX, $iHitGlowDstY, _
-                        Render_ScaledSize($iHitGlowWidth), Render_ScaledSize($iHitGlowHeight))
-            EndIf
-        EndIf
     EndIf
 
     ; Teinte d'une partition (fx.teint(teacher, ...), « Odeur deplaisante »,

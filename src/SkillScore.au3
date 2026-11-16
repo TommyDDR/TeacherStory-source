@@ -274,9 +274,18 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   i18n, A3 = couleur RGB, A4 = ms de tenue. Le texte arrive en
 ;                   fondu vers la gauche, tient, puis remonte en s'effacant.
 ;   $SKS_WORD       fx.word(iso, str, col, xOffset) : A1 = qui, A2 = cle i18n,
-;                   A3 = couleur (index de palette, $PAL_SOURCE = blanc), A4 = dx.
+;                   A3 = couleur (index de palette, $PAL_SOURCE = blanc), A4 = dx,
+;                   A5 = 1 si A2 est le texte lui-meme (nom d'un etat, « ... »).
 ;   $SKS_MUSIC_DUCK A1 = part du volume de la musique a garder (0..1).
 ;   $SKS_MUSIC_RESTORE applySoundState() : la musique reprend son volume.
+;
+;   Retours de jeu (issue #1137, GameFeedback.au3)
+;   $SKS_POP_TEXT   Manager.pop / popAt avec un texte deja construit (« -3 »,
+;                   « +2 ») : A1 = qui (eleve ou $SKS_WHO_TEACHER), A2 = texte, A3 =
+;                   couleur RGB, A4 = ms de tenue, A5 = decalage horizontal en
+;                   unites monde (popAt(pt.x + dx) du soin de James assis).
+;   $SKS_WORD_EVENT fx.wordEvent(iso, str, col) : A1 = qui, A2 = cle i18n, A3 =
+;                   couleur (index de palette).
 Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_WAIT_UNTIL, _
         $SKS_FX, $SKS_FX_XY, $SKS_BEAM, $SKS_PROJ, $SKS_FLASH, $SKS_SHAKE, $SKS_CROSSFADE, _
         $SKS_SYMBOLS, $SKS_WORDS, _
@@ -284,6 +293,7 @@ Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_W
         $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, _
         $SKS_JUMP, $SKS_SPOSE, $SKS_SPOSE_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_SSAY, $SKS_SSHAKE, $SKS_EACH, _
         $SKS_SPROJ, $SKS_TEINT, $SKS_TJUMP, $SKS_POP, $SKS_WORD, $SKS_MUSIC_DUCK, $SKS_MUSIC_RESTORE, _
+        $SKS_POP_TEXT, $SKS_WORD_EVENT, _
         $SKS_VERB_COUNT
 
 ; Sur qui : la cible, l'eleve du tour, le chouchou, James, et les deux places
@@ -663,7 +673,11 @@ EndFunc
 ; boucles, ou qu'un eleve (ou James) saute, glisse, tremble ou clignote encore.
 Func SkillScore_IsStudentAttackRunning()
     If $g_iSkillScoreContext <> $SKS_CTX_STUDENT_ATTACK Then Return False
-    Return SkillScore_IsActive()
+    If SkillScore_IsActive() Then Return True
+    ; Les retours de jeu que l'attaque a declenches (James touche, etat pose...,
+    ; issue #1137) jouent sur les memes effets : l'attaque n'est rangee qu'apres
+    ; eux, comme les logs de l'original suivent l'action qui les a produits.
+    Return GameFeedback_IsBusy()
 EndFunc
 
 ; Fin d'une attaque d'eleve, normale ou abandonnee : tout ce que la partition a
@@ -706,16 +720,6 @@ Func SkillScore_MarkProjEnd($iFlightMs)
     Local $fEnd = $g_fSkillScoreClockMs + $iFlightMs
     If $g_fSkillScoreProjEndAtMs >= 0 And $g_fSkillScoreProjEndAtMs <= $fEnd Then Return
     $g_fSkillScoreProjEndAtMs = $fEnd
-EndFunc
-
-; Fin de l'etat « Invisible » (Manager.hx:5562, L_RemoveState) : fx.smokeBomb(s,
-; 0xE5E5E5), s.jump(1.5). Hors de toute partition : l'etat tombe au decompte des
-; durees.
-Func SkillScore_PlayInvisibilityEnd($iStudent)
-    If Not SkillScore_IsStudent($iStudent) Then Return
-    If Not Scene_IsSchool() Then Return
-    SkillScore_PlayFx($TCS_GFX_SMOKE_BOMB, $iStudent, "", $FX_COL_ORIG_INVISIBLE_SMOKE, False, -1, "")
-    SkillScore_StartJump($iStudent, 1.5)
 EndFunc
 
 ; Fin commune : t.setAnim() -- James reprend sa pose de repos.
@@ -1255,8 +1259,14 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
         Case $SKS_POP
             Return SkillScore_Pop(SkillScore_ResolveWho(Int($v1), $iEachStudent), String($v2), Int($v3), Int($v4))
 
+        Case $SKS_POP_TEXT
+            Return SkillScore_PopText(SkillScore_ResolveWho(Int($v1), $iEachStudent), String($v2), Int($v3), Int($v4), Number($v5))
+
         Case $SKS_WORD
-            SkillScore_PlayWord(Int($v1), String($v2), Int($v3), Number($v4), $iEachStudent)
+            SkillScore_PlayWord(Int($v1), String($v2), Int($v3), Number($v4), $iEachStudent, (Int($v5) <> 0))
+
+        Case $SKS_WORD_EVENT
+            SkillScore_PlayWordEvent(Int($v1), String($v2), Int($v3), $iEachStudent)
 
         Case $SKS_MUSIC_DUCK
             Sound_DuckMusic(Number($v1))
@@ -1641,7 +1651,10 @@ EndFunc
 ; Le point que lit l'emetteur de l'original sur le personnage qu'on lui passe.
 Func SkillScore_FxPointKind($sName)
     Switch $sName
-        Case $TCS_GFX_AIRWAVE, $TCS_GFX_CHARGE_GROUND, $TCS_GFX_SHINE, $TCS_GFX_SMOKE, $TCS_GFX_GROUND_SMOKE
+        ; fx.done lit iso.getHead(), iso.sprite et iso.getFeet() : Fx_Done recoit le
+        ; sprite nu et en derive les deux autres (+12, +24).
+        Case $TCS_GFX_AIRWAVE, $TCS_GFX_CHARGE_GROUND, $TCS_GFX_SHINE, $TCS_GFX_SMOKE, $TCS_GFX_GROUND_SMOKE, _
+                $TCS_GFX_DONE
             Return $SKS_PT_SPRITE
         Case $TCS_GFX_CHARGE, $TCS_GFX_SMOKE_BOMB
             Return $SKS_PT_BODY
@@ -1750,6 +1763,9 @@ Func SkillScore_PlayFx($sName, $iWho, $sArgs, $iColor, $bMuteOwnSound, $iEachStu
     EndIf
 
     If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    ; La lumiere au sol de fx.done passe derriere l'eleve et sa table (calque
+    ; DP_BG_FX de l'original) : le jeu la dessine lui-meme, aux pieds (issue #1137).
+    If $sName = $TCS_GFX_DONE Then GroundGlow_SpawnDone($iX, $iY + $CFG_DONE_FEET_Y)
     SkillScore_DispatchFx($sName, Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $iColor, $aArgs)
 EndFunc
 
@@ -1808,6 +1824,14 @@ Func SkillScore_DispatchFx($sName, $fX, $fY, $iColor, ByRef $aArgs)
             Fx_GroundSmoke($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1))
         Case $TCS_GFX_NOVA
             Fx_Nova($fX, $fY, $iColor, SkillScore_Arg($aArgs, 0, 1))
+        ; Les retours de jeu (issue #1137) : la defaite (sans sa lumiere au sol,
+        ; dessinee par GroundGlow.au3), la note gagnee et l'XP recue.
+        Case $TCS_GFX_DONE
+            Fx_Done($fX, $fY, $iColor, False)
+        Case $TCS_GFX_GRADE
+            Fx_Grade($fX, $fY, SkillScore_Arg($aArgs, 0, $CFG_GRADE_DEMO_GAIN))
+        Case $TCS_GFX_XP
+            Fx_Xp($fX, $fY, Int(SkillScore_Arg($aArgs, 0, $CFG_XP_DEMO_GAIN)))
         Case Else
             Gfx_Dispatch($sName, $fX, $fY, Int(SkillScore_Arg($aArgs, 0, 0)), $iColor)
     EndSwitch
@@ -1963,22 +1987,50 @@ EndFunc
 ; (1500 ms). Texte eclairci de 0.4, contour assombri de 0.5. Rend 500 ms + la
 ; tenue : l'instant ou il commence a s'en aller.
 Func SkillScore_Pop($iStudent, $sKey, $iRgb, $iHoldMs)
-    If Not SkillScore_IsStudent($iStudent) Or Anim_IsMuted() Then Return 0
-    Local $sText = L10n_Get($sKey)
-    If $sText = "" Then Return 0
-    Student_ShowFloatingText($iStudent, $sText, SkillScoreUnits_Lighten($iRgb, 0.4), SkillScoreUnits_Darken($iRgb, 0.5), _
+    Return SkillScore_PopText($iStudent, L10n_Get($sKey), $iRgb, $iHoldMs, 0)
+EndFunc
+
+; Le meme pop, texte deja construit, sur un eleve ou sur James (issue #1137 :
+; « -3 » d'un coup, « +2 » d'un soin). $fDx decale le point de depart, en unites
+; monde (popAt(pt.x + dx) du soin de James assis).
+Func SkillScore_PopText($iWho, $sText, $iRgb, $iHoldMs, $fDx = 0)
+    If $sText = "" Or Anim_IsMuted() Then Return 0
+    Local $iText = SkillScoreUnits_Lighten($iRgb, 0.4)
+    Local $iOutline = SkillScoreUnits_Darken($iRgb, 0.5)
+    If $iWho = $SKS_WHO_TEACHER Then
+        Local $iX = 0, $iY = 0
+        If Not Teacher_GetHeadAnchorScreenPoint($iX, $iY) Then Return 0
+        $iX += Render_ScaledOffset(SkillHop_RoundSigned($fDx))
+        Teacher_SpawnFloatingTextAt($iX, $iY, $sText, $iText, $iOutline, _
+                $SKS_POP_RISE_PX, $SKS_POP_DASH_MS, $SKS_POP_FADE_MS, $SKS_POP_DRIFT_PX, $iHoldMs, True)
+        Return $SKS_POP_DASH_MS + $iHoldMs
+    EndIf
+    If Not SkillScore_IsStudent($iWho) Then Return 0
+    Student_ShowFloatingText($iWho, $sText, $iText, $iOutline, _
             $SKS_POP_RISE_PX, $SKS_POP_DASH_MS, $SKS_POP_FADE_MS, $SKS_POP_DRIFT_PX, $iHoldMs, True)
     Return $SKS_POP_DASH_MS + $iHoldMs
 EndFunc
 
-; fx.word(iso, str, col, xOffset), sur la tete du personnage.
-Func SkillScore_PlayWord($iWho, $sKey, $iColor, $fXOffset, $iEachStudent)
+; fx.word(iso, str, col, xOffset), sur la tete du personnage. $bLiteral : $sKey
+; est le texte lui-meme (le nom d'un etat, « ... »), pas une cle i18n.
+Func SkillScore_PlayWord($iWho, $sKey, $iColor, $fXOffset, $iEachStudent, $bLiteral = False)
+    Local $iX = 0, $iY = 0
+    If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    Local $sText = $bLiteral ? $sKey : L10n_Get($sKey)
+    If $sText = "" Then Return
+    Fx_Word(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $fXOffset, $iColor)
+EndFunc
+
+; fx.wordEvent(iso, str, col), sur la tete du personnage (« Resiste », « Critique »
+; d'un eleve touche, issue #1137).
+Func SkillScore_PlayWordEvent($iWho, $sKey, $iColor, $iEachStudent)
     Local $iX = 0, $iY = 0
     If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
     If Not $g_bGfxReady Or Anim_IsMuted() Then Return
     Local $sText = L10n_Get($sKey)
     If $sText = "" Then Return
-    Fx_Word(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $fXOffset, $iColor)
+    Fx_WordEvent(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $iColor)
 EndFunc
 
 ; Trainee de fx.bombParts d'un projectile en cloche (le petard) : la partition

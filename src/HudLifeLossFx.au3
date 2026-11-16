@@ -10,11 +10,14 @@
 ; figee a la hauteur d'avant degats, puis se vide a son tour.
 ;
 ; CHRONOLOGIE d'une perte :
-;   t=0      le degat s'applique. Le fantome se fige, hudLife entame sa descente.
+;   t=0      le degat s'applique. Le fantome se fige, hudLife entame sa descente,
+;            et quatre gerbes de Fx_ShineMC jaunes partent de la ligne de liquide
+;            du fantome (setLife de l'original, issue #1137).
 ;   ~t=0,3s  hudLife a atteint la nouvelle valeur. C'est LA que demarrent les
 ;            500 ms d'attente -- pas a l'instant du degat.
-;   ~t=0,8s  Fx_ShineMC (20 points) sur la ligne de liquide du fantome, puis le
-;            fantome descend a son tour, deux fois plus lentement que hudLife.
+;   ~t=0,8s  le fantome descend a son tour, deux fois plus lentement que hudLife.
+;
+; Un GAIN fait partir les memes gerbes, blanches, de la nouvelle ligne de liquide.
 ;
 ; ETAT TOUJOURS PRESENT : il n'y a pas d'objet d'animation cree/detruit, juste un
 ; $g_fHudRemoveHp qui, au repos, colle a $g_fHudDisplayedHp (le fantome est alors
@@ -44,9 +47,8 @@ Global Const $HUD_LIFE_LOSS_LERP_RATE = 4
 ; est asymptotique, sans ce collage le fantome n'atteindrait jamais sa cible.
 Global Const $HUD_LIFE_LOSS_SNAP_EPSILON = 0.02
 
-; Nombre de points de Fx_ShineMC (son 4e parametre). Le defaut du moteur est 10 ;
-; l'US demande 20 -- plus dense, et plus long puisque le delai vaut i*2 frames.
-Global Const $HUD_LIFE_LOSS_SHINE_COUNT = 20
+; Les etincelles de la jauge sont celles de setLife (l. 4904) : leur nombre, leurs
+; ecarts et leurs couleurs vivent dans GameFeedbackRules.au3 ($GFB_GAUGE_SHINE_*).
 
 ; $g_fHudRemoveHp -- la hauteur du fantome, en PV -- est declaree dans main.au3 a
 ; cote de $g_fHudDisplayedHp : RenderHud.au3 la lit et est inclus avant ce
@@ -64,6 +66,15 @@ Global $g_hHudLifeLossTimer = 0
 Func HudLifeLossFx_TriggerLoss()
     $g_iHudLifeLossPhase = $HUD_LIFE_LOSS_PHASE_WAIT_LIFE
     $g_hHudLifeLossTimer = 0
+    ; setLife, perte : les etincelles jaunes partent tout de suite, de la ligne du
+    ; fantome (la hauteur d'avant le coup).
+    HudLifeLossFx_PlayShine($g_fHudRemoveHp, True)
+EndFunc
+
+; Appelee par Scene_AdjustProfHp des qu'un gain est effectivement applique :
+; setLife, gain -- les etincelles blanches, de la nouvelle ligne de liquide.
+Func HudLifeLossFx_TriggerGain()
+    HudLifeLossFx_PlayShine($g_tScene[$SCENE_PROF_HP], False)
 EndFunc
 
 ; Remise a plat : le fantome colle a hudLife, plus aucune anim en cours. Appelee
@@ -108,7 +119,6 @@ Func HudLifeLossFx_Update()
             If $g_fHudRemoveHp <= $g_fHudDisplayedHp Then
                 $g_iHudLifeLossPhase = $HUD_LIFE_LOSS_PHASE_IDLE
             ElseIf TimerDiff($g_hHudLifeLossTimer) >= $HUD_LIFE_LOSS_DELAY_MS Then
-                HudLifeLossFx_PlayShine()
                 $g_iHudLifeLossPhase = $HUD_LIFE_LOSS_PHASE_DRAIN
             EndIf
 
@@ -126,15 +136,15 @@ Func HudLifeLossFx_Update()
     EndSwitch
 EndFunc
 
-; Gerbe d'etincelles au depart de la descente du fantome, sur sa ligne de
-; liquide. Appel DIRECT a Fx_ShineMC et non via Gfx_Play : le dispatcher ne sait
-; pas transmettre un nombre de points.
+; Les etincelles de setLife (l. 4904) sur la ligne de liquide de $fHp points :
+;   for(x in 0...4) fx.shineMC(hud, _white.x - 10 + x*7, _white.y + 21 - _maskWhite.height, col, 10);
+; jaunes (0xFFC600) a la perte, blanches au gain. Appel DIRECT a Fx_ShineMC et non
+; via Gfx_Play : le dispatcher ne sait pas transmettre un nombre de points.
 ;
 ; Quand la jauge n'est pas a l'ecran (roulette de skills, fin de mission...), on
-; saute l'emission mais la phase avance quand meme : le fantome doit finir sa
-; descente, sinon il resterait haut au retour du HUD.
-Func HudLifeLossFx_PlayShine()
-    If Not $g_bGfxReady Or Not HudOrbFx_IsActive() Then
+; saute l'emission : le fantome, lui, finit sa descente.
+Func HudLifeLossFx_PlayShine($fHp, $bLoss)
+    If Not $g_bGfxReady Or Not HudOrbFx_IsActive() Or Anim_IsMuted() Then
         Return
     EndIf
 
@@ -143,13 +153,16 @@ Func HudLifeLossFx_PlayShine()
         Return
     EndIf
 
-    Local $fFill = $g_fHudRemoveHp / $iHpMax
+    Local $fFill = $fHp / $iHpMax
     If $fFill < 0 Then
         $fFill = 0
     ElseIf $fFill > 1 Then
         $fFill = 1
     EndIf
 
-    ; Couleur -1 : la couleur source de l'effet (0xFFC600), comme sur les elèves.
-    Fx_ShineMC(HudOrbFx_GetLayerCenterX(), HudOrbFx_GetLayerSurfaceY($fFill), -1, $HUD_LIFE_LOSS_SHINE_COUNT)
+    Local $iColor = $bLoss ? $FX_COL_ORIG_SHINE_MC : $PAL_WHITE
+    Local $fY = HudOrbFx_GetLayerSurfaceY($fFill)
+    For $i = 0 To $GFB_GAUGE_SHINE_BURSTS - 1
+        Fx_ShineMC(HudOrbFx_GetLayerCenterX() + GameFeedbackRules_GaugeShineDx($i), $fY, $iColor, $GFB_GAUGE_SHINE_COUNT)
+    Next
 EndFunc

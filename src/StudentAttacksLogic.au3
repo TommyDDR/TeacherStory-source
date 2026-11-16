@@ -161,7 +161,9 @@ Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
     ; les dégâts subis par le prof sur cette attaque.
     Local $iResistChance = $TEACHER_BASE_DAMAGE_RESIST_CHANCE + SkillChoice_GetPassiveTotal("damage_resist_pct")
     If $iResistChance > 0 And Random(1, 100, 1) <= $iResistChance Then
-        Teacher_ShowFloatingText(L10n_Get("Resist"), $TEACHER_RESIST_TEXT_COLOR, $TEACHER_RESIST_OUTLINE_COLOR)
+        ; Coup resiste (L_TeacherHit de type Resist, issue #1137) : « Resiste »
+        ; en gris, sans reaction.
+        GameFeedback_PlayTeacherHit(0, $GFB_HIT_RESIST)
         Skills_ClearTeacherDamageMemory()
         Return
     EndIf
@@ -548,10 +550,10 @@ Func StudentAttacks_HasPendingAnimations()
     ; Attaque multi-cible sequencee de James encore en cours (#609) : les eleves
     ; ne ripostent qu'une fois toute la sequence resolue.
     If UBound($g_aPendingSequencedAttacks) > 0 Then Return True
-    ; Gain de note / XP d'un eleve vaincu encore en cours (issue #682) : James
-    ; n'a pas fini de "jouer" son action tant que ces animations tournent.
-    If UBound($g_aStudentGradeFloats) > 0 Then Return True
-    If UBound($g_aXpGainVfxEvents) > 0 Then Return True
+    ; Retours de jeu encore en cours (issue #1137) : dans l'original, les logs
+    ; passent un par un, la riposte attend donc la fin du dernier (coup, defaite
+    ; et note gagnee, XP, etat pose).
+    If GameFeedback_IsBusy() Then Return True
     ; « Au tableau ! » (US #912) : l'eleve appele regagne sa chaise a pied, et ce
     ; retour-la survit a la cinematique de James (garde ci-dessus). Les eleves ne
     ; ripostent qu'une fois qu'il est rassis -- sinon la riposte part pendant

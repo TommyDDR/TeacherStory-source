@@ -480,7 +480,7 @@ Func ForeignAssistant_DrawSummonVfx()
         EndIf
 
         Local $fRatio = $fElapsed / $FOREIGN_ASSISTANT_TRAIT_TRAVEL_MS
-        Local $fEased = XpGainVfx_EaseOutQuad($fRatio)
+        Local $fEased = 1 - ((1 - $fRatio) * (1 - $fRatio))   ; ease-out quadratique
         Local $fRadiusWorld = $FOREIGN_ASSISTANT_TRAIT_SPAWN_RADIUS * (1 - $fEased)
         Local $fAlpha = 1
         If $fRatio < $FOREIGN_ASSISTANT_TRAIT_FADE_IN_RATIO Then

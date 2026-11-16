@@ -321,32 +321,6 @@ Func Smoke_DisposePuffBitmaps()
     $g_ahSmokePuffBitmaps = $aEmpty
 EndFunc
 
-Func Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
-    Local $iBase = UBound($g_aParticles)
-    Local $iCount = 14
-    ReDim $g_aParticles[$iBase + $iCount][13]
-
-    For $i = 0 To $iCount - 1
-        Local $iX = $iFeetX + Render_ScaledOffset(Random(-8, 8, 1))
-        Local $iStartY = $iFeetY + Render_ScaledOffset(Random(-1, 2, 1))
-        Local $iTargetY = $iHeadY + Render_ScaledOffset(Random(-2, 2, 1))
-        Local $fLife = 1.1 + (Random(0, 25) / 100)
-        $g_aParticles[$iBase + $i][0] = $iX
-        $g_aParticles[$iBase + $i][1] = $iStartY
-        $g_aParticles[$iBase + $i][2] = 0
-        $g_aParticles[$iBase + $i][3] = 0
-        $g_aParticles[$iBase + $i][4] = $fLife
-        $g_aParticles[$iBase + $i][5] = $fLife
-        $g_aParticles[$iBase + $i][6] = Render_ScaledOffset(1)
-        $g_aParticles[$iBase + $i][7] = 0xFF8080
-        $g_aParticles[$iBase + $i][8] = 0
-        $g_aParticles[$iBase + $i][9] = $PARTICLE_TYPE_DRINK
-        $g_aParticles[$iBase + $i][10] = $iStartY
-        $g_aParticles[$iBase + $i][11] = $iTargetY
-        $g_aParticles[$iBase + $i][12] = (0.5 * $i) / $iCount
-    Next
-EndFunc
-
 ; Une particule de la place surveillee par Dwayne (issue #642), a partir du
 ; centre MONDE ($iCenterWorldX, $iCenterWorldY) d'une table ciblee. Les positions
 ; ([0],[1],[10],[11]) sont stockees en coordonnees MONDE (fixes a la scene, donc

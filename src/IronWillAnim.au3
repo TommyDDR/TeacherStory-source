@@ -11,8 +11,8 @@
 ; generique, elle, jouerait $JAMES_ANIM_BACK_TALK, un geste de parole qui n'a aucun
 ; sens pour un skill qui ne s'adresse a personne), et aucun Fx n'est pose : le
 ; soin ne se lit QUE dans ce que l'application de l'effet produit deja
-; d'elle-meme, cote Scene_AdjustProfHp -- le « +1 » flottant au-dessus de sa
-; tete, le jet de particules de soin et $TEACHER_HEAL_SFX.
+; d'elle-meme, cote Scene_AdjustProfHp -- le retour de jeu du soin (issue #1137 :
+; eclat, heal01 puis heal02, « +1 » au-dessus de sa tete).
 ;
 ; Le skill ne vise aucun eleve : $bFlipX vaut 0 (SkillCast_ShouldFlipTowardStudent
 ; sans cible) et James reste face aux tables.

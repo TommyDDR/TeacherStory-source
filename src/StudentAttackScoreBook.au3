@@ -52,7 +52,6 @@ Global Const $SATK_BLINK_RGB_BLACK = 0x000000
 Global Const $SATK_POP_RGB_NOISE = 0xFFC600
 Global Const $SATK_TEINT_RGB_SMELL = 0x93B54A
 Global Const $SATK_TEINT_RGB_FAINT = 0x448127
-Global Const $SATK_TEINT_RGB_ANGRY = 0xAC1313
 
 ; Garde-fou des « end("projEnd") » : un projectile ne vole jamais plus longtemps.
 Global Const $SATK_PROJ_WAIT_TIMEOUT_MS = 10000
@@ -865,7 +864,7 @@ EndFunc
 ; Cape d'invisibilite (13, l. 8113).
 ;     fx.smoke(s, 0xE5E5E5, 0.8) > 300;
 ; La fin de l'etat (l. 5562 : smokeBomb, s.jump(1.5)) est jouee au retrait de
-; l'etat 9 (SkillScore_PlayInvisibilityEnd).
+; l'etat 9 (retour de jeu L_RemoveState, GameFeedbackBook_StateRemoved).
 Func StudentAttackScore_BuildInvisibility($iAttacker = -1, $iAttackIndex = -1)
     Local $aSteps[3][$SAT_COLS] = [ _
             [$SKS_FX, $TCS_GFX_SMOKE, $SKS_WHO_ATTACKER, "0.8", $FX_COL_ORIG_INVISIBLE_SMOKE, 0, 0], _
@@ -892,23 +891,11 @@ Func StudentAttackScore_BuildAsleep($iAttacker = -1, $iAttackIndex = -1)
     Return $aSteps
 EndFunc
 
-; Enerve (32) : Add_Angry n'a pas de branche « start » (l. 8137) ; sa figure est
-; celle de la pose de l'etat Angry (L_AddState, l. 5526), jouee une fois l'etat
-; applique.
-;     fx.cloud(s, 0x111317); fx.teint(s, 0xAC1313, 0.5, 1000);
-;     200; s.updatePose(); fx.cloud(s, 0x111317);
-;     1000; fx.papers(s, 6); s.jump(2);
+; Enerve (32) : Add_Angry n'a pas de branche « start » (l. 8137). Sa figure est
+; celle de la pose de l'etat Angry (L_AddState, l. 5526), jouee par le retour de
+; jeu de l'etat comme pour tout autre eleve qui s'enerve (issue #1137,
+; GameFeedbackBook_StateAdded).
 Func StudentAttackScore_BuildAngry($iAttacker = -1, $iAttackIndex = -1)
-    Local $aSteps[9][$SAT_COLS] = [ _
-            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
-            [$SKS_FX, $TCS_GFX_CLOUD, $SKS_WHO_ATTACKER, "", $FX_COL_CLOUD, 0, 0], _
-            [$SKS_TEINT, $SKS_WHO_ATTACKER, $SATK_TEINT_RGB_ANGRY, 0.5, 1000, 0, 0], _
-            [$SKS_WAIT, 200, 0, 0, 0, 0, 1], _
-            [$SKS_SPOSE_CLEAR, $SKS_WHO_ATTACKER, 0, 0, 0, 0, 0], _
-            [$SKS_FX, $TCS_GFX_CLOUD, $SKS_WHO_ATTACKER, "", $FX_COL_CLOUD, 0, 0], _
-            [$SKS_WAIT, 1000, 0, 0, 0, 0, 1], _
-            [$SKS_FX, $TCS_GFX_PAPERS, $SKS_WHO_ATTACKER, "6", $PAL_SOURCE, 0, 0], _
-            [$SKS_JUMP, $SKS_WHO_ATTACKER, 2, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[1][$SAT_COLS] = [[$SKS_RESOLVE, 0, 0, 0, 0, 0, 0]]
     Return $aSteps
 EndFunc

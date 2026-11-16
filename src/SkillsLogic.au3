@@ -2846,15 +2846,17 @@ EndFunc
 ; plus longtemps que ce delai et se chevauchent donc : c'est la cadence reguliere
 ; qui prime.
 ;
-; Seule exception, portee par le predicat XpGainVfx_IsBusy : une perte qui met un
-; eleve KO lance son animation de gain d'XP (traits -> masse -> etincelles jusqu'a
-; James, ~2,6 s). L'entree suivante attend qu'elle soit finie, puis part aussitot
-; -- son delai etant deja ecoule, il n'y a rien de plus a purger. Le souffle d'une
-; explosion ne fait pas exception (#964) : l'animation d'XP de l'eleve que la
-; bombe vient d'abattre passe devant, les voisins encaissent apres elle.
+; Mais l'entree suivante attend aussi que la FILE DES RETOURS DE JEU soit vide
+; (predicat GameFeedback_IsQueueBusy, issue #1137) : dans l'original chaque coup
+; est un log, et les logs passent un par un -- le coup suivant ne tombe qu'une fois
+; joues le coup precedent (350 ms), l'XP de l'eleve qu'il a abattu, les etats
+; qu'il a poses. Une fois la file videe, l'entree part aussitot : son delai est deja
+; ecoule. Le souffle d'une explosion ne fait pas exception (#964) : l'XP de l'eleve
+; que la bombe vient d'abattre passe devant, les voisins encaissent apres elle.
+; La defaite elle-meme (doneAnim) joue en parallele et ne retient rien.
 Func Skills_UpdatePendingSequencedAttacks()
     SeqQueue_Update($g_aPendingSequencedAttacks, $g_fSequencedAttackDelayMs, $g_tEngine[$ENGINE_DELTA_MS], _
-            "Skills_ResolveSequencedEntry", "XpGainVfx_IsBusy")
+            "Skills_ResolveSequencedEntry", "GameFeedback_IsQueueBusy")
 EndFunc
 
 ; Resout instantanement toute la file (fermeture / sauvegarde / transition) : les
@@ -3337,7 +3339,9 @@ Func Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
     Local $iCritChance = $TEACHER_BASE_CRIT_CHANCE + SkillChoice_GetPassiveTotal("crit_chance_up")
     If $iModifiedDamage > 0 And $iCritChance > 0 And Random(1, 100, 1) <= $iCritChance Then
         $iModifiedDamage *= 2
-        Student_ShowFloatingText($iStudent, L10n_Get("Critic"), $TEACHER_CRIT_TEXT_COLOR, $TEACHER_CRIT_OUTLINE_COLOR)
+        ; Le mot « Critique » est joue par le retour du coup (issue #1137, L_StudentHit
+        ; de type Critic : fx.wordEvent(s, Tx.Critic, 0x0AD2F5)).
+        GameFeedback_SetNextHitType($iStudent, $GFB_HIT_CRITIC)
     EndIf
 
     Return $iModifiedDamage
@@ -4313,7 +4317,7 @@ Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $i
 
         ; L'etat ne tombe sur PERSONNE avant la fin de l'animation de gain d'XP de
         ; l'eleve battu (#966) : tous les voisins passent donc par la file
-        ; sequencee, qui retient deja sur XpGainVfx_IsBusy -- aucun n'est pose
+        ; sequencee, qui retient deja sur GameFeedback_IsQueueBusy -- aucun n'est pose
         ; dans la frame de la defaite. Le premier est enfile a cadence 0, il part
         ; des la fin de l'animation sans 250 ms de plus ; les suivants gardent le
         ; $SEQUENCED_STEP_MS d'ecart de tout etat pose sur plusieurs
