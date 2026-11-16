@@ -144,7 +144,7 @@ Func Test_SfxVariants()
 
     ; --- Bus : le redemarrage sonne au passage arret -> depart -----------------
     Local $sBusUpdate = _Test_SfxVariantsFuncBody("Bus.au3", "Bus_Update")
-    _ok(StringRegExp($sBusUpdate, '\$g_iBusPhase = \$BUS_PHASE_LEAVING\s+Sound_PlaySfx\(\$BUS_START_SFX\)') = 1, _
+    _ok(StringRegExp($sBusUpdate, '\$g_iBusPhase = \$BUS_PHASE_LEAVING\s+\$g_fBusAccelMul = 0\.0\s+Sound_PlaySfxEx\(\$BUS_START_SFX') = 1, _
             "le bus joue son redemarrage en quittant l'arret")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\102__SFX_busStart.wav"), "le son du redemarrage du bus existe")
 

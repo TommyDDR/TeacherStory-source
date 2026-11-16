@@ -30,6 +30,7 @@
 #include "test_walk_cadence.au3"
 #include "test_walk_fx_rules.au3"
 #include "test_helper_rules.au3"
+#include "test_street_rules.au3"
 #include "test_tap_scatter.au3"
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
@@ -92,6 +93,7 @@ Test_SceneMoveRules()
 Test_WalkCadence()
 Test_WalkFxRules()
 Test_HelperRules()
+Test_StreetRules()
 Test_TapScatter()
 Test_ZlibInflate()
 Test_JamesClips()

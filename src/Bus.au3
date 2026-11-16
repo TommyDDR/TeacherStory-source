@@ -1,22 +1,28 @@
 #include-once
 
 ; ============================================================================
-; Bus.au3 -- Animation d'ambiance d'un bus dans la rue (issue #309).
+; Bus.au3 -- Animation d'ambiance d'un bus dans la rue (issue #309, US #1166).
 ;
 ; Le bus arrive d'en haut a droite, descend le long de l'axe isometrique de la
 ; rue (meme direction que les wall_street) jusqu'a l'arret de bus (abri.png),
-; attend 3 secondes, puis repart tout droit et sort en bas a gauche.
+; s'arrete, puis repart tout droit et sort en bas a gauche.
 ;
 ; L'ombre et les roues suivent une trajectoire strictement lineaire ; seule la
 ; carrosserie ajoute des a-coups verticaux (cahots de la route).
 ;
-; Le bus passe une seule fois par cours, declenche apres un delai aleatoire
-; (30 a 60 s), ou immediatement via la touche B.
+; Cadence et vitesses de l'original (iso/Bus.hx, regles dans StreetRules.au3) :
+; passages repetes pendant tout le cours, le premier 40 a 120 s apres l'entree
+; en classe, puis 40 a 120 s apres chaque passage ; arrivee a 0.13 case par image
+; avec une montee en vitesse lente (0.03), arret, depart a 0.25. Le bus attend
+; que la moto ait fini son passage. Notre rue est plus longue que le trajet de
+; l'original (9 cases) : les freins se calent sur la distance qui reste jusqu'a
+; l'arret, et l'arret dure ce que l'original laissait avant son depart a 5 s.
+; Touche B : passage immediat.
 ; ============================================================================
 
 ; --- Phases de l'automate ---
 Global Enum _
-    $BUS_PHASE_OFF = 0, _   ; inactif / deja passe pour ce cours
+    $BUS_PHASE_OFF = 0, _   ; inactif
     $BUS_PHASE_PENDING, _   ; timer de declenchement arme
     $BUS_PHASE_ARRIVING, _  ; arrive vers l'arret
     $BUS_PHASE_STOPPED, _   ; arrete a l'abri (attente)
@@ -37,15 +43,15 @@ Global Const $BUS_AXIS_DY = -1
 
 Global Const $BUS_K_SPAWN = 220     ; k de depart (hors champ, haut-droite)
 Global Const $BUS_K_DESPAWN = -140  ; k de fin (hors champ, bas-gauche)
-Global Const $BUS_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_SLOW)  ; vehicule lourd
-Global Const $BUS_WAIT_MS = 3000    ; attente a l'arret
+Global Const $BUS_ARRIVE_SPEED_K = Speed_ToAxisK(StreetRules_CasesPerFrameToPxPerSec($STREET_BUS_ARRIVE_SPEED))
+Global Const $BUS_LEAVE_SPEED_K = Speed_ToAxisK(StreetRules_CasesPerFrameToPxPerSec($STREET_BUS_LEAVE_SPEED))
+; Premier frein : a cette distance de l'arret (en k), celle qui restait a
+; l'original 2 s apres son depart.
+Global Const $BUS_BRAKE1_K = StreetRules_BusBrake1RemainingCases() * $STREET_CASE_PX / $AXIS_PX_PER_K
 
-; Freinage a l'arrivee a l'abri, redemarrage au depart (issue #1130).
+; Freinage a l'approche de l'abri, redemarrage au depart (issue #1130).
 Global Const $BUS_BRAKE_SFX = "assets/sounds/sfx/87__SFX_busBrake.wav"
 Global Const $BUS_START_SFX = "assets/sounds/sfx/102__SFX_busStart.wav"
-
-Global Const $BUS_TRIGGER_MIN_MS = 30000
-Global Const $BUS_TRIGGER_MAX_MS = 60000
 
 ; A-coups verticaux de la carrosserie (uniquement en mouvement).
 ; Cahots secs : faible amplitude, frequence elevee.
@@ -66,22 +72,36 @@ Global $g_fBusBumpPhase = 0.0
 Global $g_hBusTriggerTimer = 0
 Global $g_iBusTriggerDelayMs = 0
 Global $g_hBusWaitTimer = 0
+Global $g_fBusAccelMul = 0.0
+Global $g_bBusBrake1Played = False
+Global $g_bBusBrake2Played = False
 
-; Arme un passage de bus pour le cours qui demarre : un seul passage, apres un
-; delai aleatoire. Appele a chaque entree dans la scene ecole.
+; Entree en classe : premier passage 40 a 120 s plus tard.
 Func Bus_ResetForCourse()
-    $g_iBusPhase = $BUS_PHASE_PENDING
     $g_fBusK = $BUS_K_SPAWN
     $g_fBusBumpPhase = 0.0
-    $g_iBusTriggerDelayMs = Random($BUS_TRIGGER_MIN_MS, $BUS_TRIGGER_MAX_MS, 1)
-    $g_hBusTriggerTimer = TimerInit()
     $g_hBusWaitTimer = 0
+    Bus_ArmNextPass()
+EndFunc
+
+Func Bus_ArmNextPass()
+    $g_iBusPhase = $BUS_PHASE_PENDING
+    $g_iBusTriggerDelayMs = StreetRules_DelayMs($STREET_BUS_CADENCE_MIN_S, $STREET_BUS_CADENCE_MAX_S, Random())
+    $g_hBusTriggerTimer = TimerInit()
+EndFunc
+
+; Vrai pendant un passage (la moto attend qu'il soit fini).
+Func Bus_IsRunning()
+    Switch $g_iBusPhase
+        Case $BUS_PHASE_ARRIVING, $BUS_PHASE_STOPPED, $BUS_PHASE_LEAVING
+            Return True
+    EndSwitch
+    Return False
 EndFunc
 
 ; Force un passage immediat (touche B), si aucun bus n'est deja en mouvement.
 Func Bus_TriggerManualPass()
-    If $g_iBusPhase = $BUS_PHASE_ARRIVING Or $g_iBusPhase = $BUS_PHASE_STOPPED _
-            Or $g_iBusPhase = $BUS_PHASE_LEAVING Then
+    If Bus_IsRunning() Then
         Return
     EndIf
     Bus_StartPass()
@@ -91,6 +111,16 @@ Func Bus_StartPass()
     $g_iBusPhase = $BUS_PHASE_ARRIVING
     $g_fBusK = $BUS_K_SPAWN
     $g_fBusBumpPhase = 0.0
+    $g_fBusAccelMul = 0.0
+    $g_bBusBrake1Played = False
+    $g_bBusBrake2Played = False
+EndFunc
+
+; Avance de la frame a la vitesse $fSpeedK, depart arrete (accel 0.03).
+Func Bus_Advance($fSpeedK, $fDt)
+    $g_fBusAccelMul = StreetRules_AccelMul($g_fBusAccelMul, $STREET_VEHICLE_ACCEL, $fDt * $STREET_FPS / 1000)
+    $g_fBusK -= $fSpeedK * $g_fBusAccelMul * $fDt
+    $g_fBusBumpPhase += $BUS_BUMP_SPEED * $fDt
 EndFunc
 
 ; Avance l'automate du bus. Appele chaque frame depuis Game_Update (ecole).
@@ -99,33 +129,41 @@ Func Bus_Update()
 
     Switch $g_iBusPhase
         Case $BUS_PHASE_PENDING
-            If TimerDiff($g_hBusTriggerTimer) >= $g_iBusTriggerDelayMs Then
+            If TimerDiff($g_hBusTriggerTimer) >= $g_iBusTriggerDelayMs _
+                    And StreetRules_CanStartBus(StreetActor_IsMotoRunning()) Then
                 Bus_StartPass()
             EndIf
 
         Case $BUS_PHASE_ARRIVING
-            $g_fBusK -= $BUS_SPEED_K * $fDt
-            $g_fBusBumpPhase += $BUS_BUMP_SPEED * $fDt
+            Bus_Advance($BUS_ARRIVE_SPEED_K, $fDt)
+            If Not $g_bBusBrake1Played And $g_fBusK <= $BUS_BRAKE1_K Then
+                $g_bBusBrake1Played = True
+                Sound_PlaySfxEx($BUS_BRAKE_SFX, $STREET_BUS_BRAKE1_VOLUME, $STREET_BUS_PAN)
+            EndIf
             If $g_fBusK <= 0 Then
                 $g_fBusK = 0
                 $g_iBusPhase = $BUS_PHASE_STOPPED
                 $g_hBusWaitTimer = TimerInit()
-                Sound_PlaySfx($BUS_BRAKE_SFX)
             EndIf
 
         Case $BUS_PHASE_STOPPED
             ; A l'arret, la carrosserie continue de vibrer (moteur au ralenti).
             $g_fBusBumpPhase += $BUS_BUMP_SPEED * $fDt
-            If TimerDiff($g_hBusWaitTimer) >= $BUS_WAIT_MS Then
+            Local $fStopped = TimerDiff($g_hBusWaitTimer)
+            If Not $g_bBusBrake2Played And $fStopped >= StreetRules_BusBrake2AtStopMs() Then
+                $g_bBusBrake2Played = True
+                Sound_PlaySfxEx($BUS_BRAKE_SFX, $STREET_BUS_BRAKE2_VOLUME, $STREET_BUS_PAN)
+            EndIf
+            If $fStopped >= StreetRules_BusStopHoldMs() Then
                 $g_iBusPhase = $BUS_PHASE_LEAVING
-                Sound_PlaySfx($BUS_START_SFX)
+                $g_fBusAccelMul = 0.0
+                Sound_PlaySfxEx($BUS_START_SFX, $STREET_BUS_START_VOLUME, $STREET_BUS_PAN)
             EndIf
 
         Case $BUS_PHASE_LEAVING
-            $g_fBusK -= $BUS_SPEED_K * $fDt
-            $g_fBusBumpPhase += $BUS_BUMP_SPEED * $fDt
+            Bus_Advance($BUS_LEAVE_SPEED_K, $fDt)
             If $g_fBusK <= $BUS_K_DESPAWN Then
-                $g_iBusPhase = $BUS_PHASE_OFF
+                Bus_ArmNextPass()
             EndIf
     EndSwitch
 EndFunc
