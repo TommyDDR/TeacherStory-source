@@ -14,15 +14,30 @@
 ; rangee par clip, une colonne par image distincte.
 ;
 ; Produit :
-;   assets/images/james/james.png    la feuille (rangees de l'original, puis les
-;                                    rangees propres au jeu reprises de l'ancienne
-;                                    feuille tools\james_sheet\james_legacy.png) ;
+;   assets/images/james/james.png    la feuille tete nue (rangees de l'original,
+;                                    puis les rangees propres au jeu reprises de
+;                                    l'ancienne feuille tools\james_sheet\james_legacy.png) ;
+;   assets/images/james/james_<cle>.png
+;                                    la meme feuille coiffee de chaque chapeau de
+;                                    l'original (issue #1099) : calque « _hat » sur
+;                                    l'image du chapeau, avec sa rotation et sa
+;                                    place dans l'ordre des calques, et masque
+;                                    « _mask » actif (il decoupe les cheveux qui
+;                                    depasseraient). Tete nue, l'original neutralise
+;                                    ce masque : james.png n'en a pas.
+;                                    Sous les clips, chaque feuille range les
+;                                    cases parlantes : chaque pose qui porte la
+;                                    bouche de l'original, recomposee avec ses 4
+;                                    bouches parlantes (a leur place dans l'ordre
+;                                    des calques : sous le chapeau, la main...) ;
 ;   src/JamesClipsData.au3           constantes $JAMES_ANIM_*, sequences (colonne,
-;                                    duree en ms), mode de lecture, ancres du
-;                                    chapeau et de la bouche par colonne, placement
-;                                    des chapeaux et des bouches de l'original ;
+;                                    duree en ms), mode de lecture, case parlante
+;                                    de chaque colonne ;
 ;   tools/james_sheet/report.txt     calage sur l'ancienne feuille et correspondance
 ;                                    ancienne rangee -> nouveau clip.
+;
+; Toutes les feuilles partagent la meme case : elle contient James coiffe de
+; n'importe quel chapeau. Compter une douzaine de minutes.
 ;
 ; Le .fla (docs\client) n'est pas versionne : l'outil ne tourne que sur un poste
 ; qui l'a. Le jeu ne lit que les fichiers produits.
@@ -54,17 +69,29 @@ Global Const $JS_GAME_ROWS[2][3] = [ _
         [4, "GAME_CROSS_ARMS", "back"]]
 
 ; Chapeaux de l'original (symboles « hats » / « hats back », image i = chapeau
-; i+1) -> cle du jeu (assets/images/chapeaux/chapeau_<cle>.png).
+; i+1) -> cle du jeu (colonne `chapeau` de la table valeurs, feuille
+; assets/images/james/james_<cle>.png).
 Global Const $JS_HAT_KEYS[11] = ["cowboy", "tricorne", "templier", "centurion", "egyptien", "peruvien", _
         "trex", "tizoc", "noel", "renne", "bonhomme_neige"]
+; Symboles dont l'image suit le chapeau porte : _hat.gotoAndStop(hat) et
+; _mask.gotoAndStop(hat) de l'original (iso/Teacher.hx, updateMC).
+Global Const $JS_HAT_DRIVEN_SYMBOLS[5] = ["hats", "hats back", "mask", "mask back", "mask bed chapeau"]
+; Bouches parlantes du symbole « james bouche » (images 1..4 ; l'image 0, bouche
+; fermee, est celle des poses).
+Global Const $JS_TALK_MOUTHS = 4
 
 Global $g_sJsRoot = @ScriptDir & "\.."
 Global $g_sJsReport = ""
 
-; Clips composes : un Map par clip (.view, .label, .const, .columns (tableau de
-; Maps .bits, .hat, .mouth), .steps (tableau [n][2] colonne, nb d'images),
-; .mode, .loopFrame, .length).
+; Clips composes : un Map par clip (.view, .label, .const, .symbol, .m (matrice
+; du clip dans le canevas), .shown (instance cachee par defaut montree dans ce
+; clip, "" sinon), .columns (tableau de Maps .bits, .frame (1re image de la
+; colonne), .hat / .hatLib, .mask / .maskLib (ancres et symboles), .mouth),
+; .steps (tableau [n][2] colonne, nb d'images), .mode, .loopFrame, .length).
 Global $g_aJsClips[0]
+; Bitmap de chaque chapeau dans « hats » (face, [h][0]) et « hats back » (dos,
+; [h][1]) : Map .m (matrice dans le symbole), .w, .h.
+Global $g_aJsHatParts[UBound($JS_HAT_KEYS)][2]
 
 _JS_Main()
 
@@ -87,7 +114,9 @@ Func _JS_Main()
     $g_mXflRestFrames["yeux malade"] = 4
     $g_mXflRestFrames["james bouche"] = 0
     $g_mXflAnchorInstances["_hat"] = "hat"
+    $g_mXflAnchorInstances["_mask"] = "mask"
     $g_mXflAnchorLibraries["james bouche"] = "mouth"
+    _JS_LoadHats()
 
     ; Placement de chaque vue dans le symbole « James » (lib.James) : image 1 =
     ; face, image 2 = dos (miroir). Le jeu, comme l'original, retourne ensuite
@@ -114,9 +143,7 @@ Func _JS_Main()
     ; quand l'infirmiere prend sa temperature (Teacher.setThermometer, Manager.hx
     ; l. 1295). Composee apres les deux vues : les rangees de l'original gardent
     ; leurs indices.
-    MapRemove($g_mXflHiddenInstances, "_thermo")
-    _JS_ComposeLabelAs("front", $sFrontSymbol, $aFrontM, "malade", "maladeThermo")
-    $g_mXflHiddenInstances["_thermo"] = 1
+    _JS_ComposeLabelAs("front", $sFrontSymbol, $aFrontM, "malade", "maladeThermo", "_thermo")
 
     Local $hLegacy = _GDIPlus_BitmapCreateFromFile($g_sJsRoot & "\tools\james_sheet\james_legacy.png")
     If $hLegacy = 0 Then _JS_Fail("Ancienne feuille introuvable")
@@ -175,8 +202,9 @@ Func _JS_ComposeView($sView, $sViewSymbol, $aViewM)
 EndFunc
 
 ; Compose une seconde fois le clip du libelle $sLabel d'une vue, sous le libelle
-; $sAs (constante et nom de rangee) : une variante a calques differents.
-Func _JS_ComposeLabelAs($sView, $sViewSymbol, $aViewM, $sLabel, $sAs)
+; $sAs (constante et nom de rangee) : une variante ou l'instance $sShown, cachee
+; par defaut, est montree.
+Func _JS_ComposeLabelAs($sView, $sViewSymbol, $aViewM, $sLabel, $sAs, $sShown)
     If EnvGet("JS_ONLY") <> "" And Not StringInStr("," & EnvGet("JS_ONLY") & ",", "," & StringUpper($sView) & "_" & _JS_LabelToConst($sAs) & ",") Then Return
     Local $mView = Xfl_GetSymbol($sViewSymbol)
     Local $mLabels = $mView.labels
@@ -189,7 +217,17 @@ Func _JS_ComposeLabelAs($sView, $sViewSymbol, $aViewM, $sLabel, $sAs)
         _JS_Log("  ! " & $sView & "/" & $sLabel & " : aucune instance (variante " & $sAs & ")")
         Return
     EndIf
-    _JS_ComposeClip($sView, $sAs, $mInst.lib, Xfl_MatrixMul($aViewM, $mInst.m))
+    _JS_ComposeClip($sView, $sAs, $mInst.lib, Xfl_MatrixMul($aViewM, $mInst.m), $sShown)
+EndFunc
+
+; Montre (ou recache) une instance cachee par defaut, le temps d'un clip.
+Func _JS_SetShown($sShown, $bShow)
+    If $sShown = "" Then Return
+    If $bShow Then
+        MapRemove($g_mXflHiddenInstances, $sShown)
+    Else
+        $g_mXflHiddenInstances[$sShown] = 1
+    EndIf
 EndFunc
 
 Func _ArraySort2D(ByRef $a)
@@ -230,7 +268,7 @@ EndFunc
 ;   stop()              -> joue une fois et reste sur cette image ;
 ;   gotoAndPlay("x")    -> boucle de l'image x a celle-ci ;
 ;   rien                -> boucle sur toute la timeline.
-Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM)
+Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM, $sShown = "")
     Local $mSym = Xfl_GetSymbol($sSymbol)
     Local $iLength = $mSym.length
     Local $sMode = "loop", $iLoopFrame = 0, $iEnd = $iLength - 1
@@ -258,6 +296,8 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM)
     $mClip.view = $sView
     $mClip.label = $sLabel
     $mClip.symbol = $sSymbol
+    $mClip.m = $aM
+    $mClip.shown = $sShown
     $mClip.const = StringUpper($sView) & "_" & _JS_LabelToConst($sLabel)
     $mClip.mode = $sMode
     $mClip.length = $iEnd + 1
@@ -271,17 +311,21 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM)
     _GDIPlus_GraphicsSetPixelOffsetMode($hG, 4)     ; centres de pixel en .5
     _GDIPlus_GraphicsSetSmoothingMode($hG, 0)       ; aplats sans anticrenelage
 
+    _JS_SetShown($sShown, True)
     For $f = 0 To $iEnd
         _GDIPlus_GraphicsClear($hG, 0)
         Xfl_ResetAnchors()
         Xfl_RenderSymbol($hG, $sSymbol, $f, $aM)
         Local $bBits = Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS)
         Local $sHat = _JS_AnchorString(Xfl_FindAnchor("hat"))
+        Local $sMask = _JS_AnchorString(Xfl_FindAnchor("mask"))
         Local $sMouth = _JS_AnchorString(Xfl_FindAnchor("mouth"))
+        ; Deux images ne partagent une colonne que si chapeau et masque y sont
+        ; aussi au meme endroit : les feuilles coiffees reprennent ces colonnes.
         Local $iCol = -1
         For $c = 0 To UBound($aColumns) - 1
             Local $mCol = $aColumns[$c]
-            If $mCol.hat == $sHat And $mCol.mouth == $sMouth And $mCol.bits = $bBits Then
+            If $mCol.hat == $sHat And $mCol.mask == $sMask And $mCol.mouth == $sMouth And $mCol.bits = $bBits Then
                 $iCol = $c
                 ExitLoop
             EndIf
@@ -289,7 +333,11 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM)
         If $iCol < 0 Then
             Local $mNew[]
             $mNew.bits = $bBits
+            $mNew.frame = $f
             $mNew.hat = $sHat
+            $mNew.hatLib = Xfl_FindAnchorLib("hat")
+            $mNew.mask = $sMask
+            $mNew.maskLib = Xfl_FindAnchorLib("mask")
             $mNew.mouth = $sMouth
             ReDim $aColumns[UBound($aColumns) + 1]
             $iCol = UBound($aColumns) - 1
@@ -308,6 +356,7 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM)
             If $sMode = "loopFrom" And $f = $iLoopFrame Then $mClip.loopStep = $n
         EndIf
     Next
+    _JS_SetShown($sShown, False)
     _GDIPlus_GraphicsDispose($hG)
     _GDIPlus_BitmapDispose($hCanvas)
 
@@ -521,46 +570,42 @@ EndFunc
 Func _JS_WriteOutputs($hLegacy, $aCal)
     ; Les vues de face et de dos sont recalees l'une sur l'autre via la case de
     ; l'ancienne feuille : le repere commun est cette case (x 0..25, y 0..36).
-    ; Boite englobante de toutes les colonnes, dans ce repere.
-    Local $iMinX = 0, $iMinY = 0, $iMaxX = $JS_LEGACY_W - 1, $iMaxY = $JS_LEGACY_H - 1
+    ; Boite englobante de toutes les colonnes, coiffees de n'importe quel
+    ; chapeau, dans ce repere. Un chapeau y compte par le cadre de son bitmap,
+    ; rotation comprise ; le masque ne fait que retirer des pixels.
+    Local $aBounds[4] = [0, 0, $JS_LEGACY_W - 1, $JS_LEGACY_H - 1]
     For $i = 0 To UBound($g_aJsClips) - 1
         Local $mClip = $g_aJsClips[$i]
-        Local $bBack = ($mClip.view = "back")
-        Local $iX = $bBack ? $aCal[3] : $aCal[0]
-        Local $iY = $bBack ? $aCal[4] : $aCal[1]
-        Local $bMirror = $bBack ? $aCal[5] : $aCal[2]
+        Local $aView = _JS_ViewCal($mClip.view, $aCal)
+        Local $aBody[4] = [0, 0, $JS_LEGACY_W - 1, $JS_LEGACY_H - 1]
         Local $aCols = $mClip.columns
-        Local $iCx0 = 0, $iCy0 = 0, $iCx1 = $JS_LEGACY_W - 1, $iCy1 = $JS_LEGACY_H - 1
         For $c = 0 To UBound($aCols) - 1
             Local $mCol = $aCols[$c]
-            Local $aBox = _JS_OpaqueBox($mCol.bits)
-            If Not IsArray($aBox) Then ContinueLoop
-            Local $x0 = $aBox[0] - $iX, $x1 = $aBox[2] - $iX
-            If $bMirror Then
-                Local $t = $x0
-                $x0 = $JS_LEGACY_W - 1 - $x1
-                $x1 = $JS_LEGACY_W - 1 - $t
-            EndIf
-            If $x0 < $iCx0 Then $iCx0 = $x0
-            If $x1 > $iCx1 Then $iCx1 = $x1
-            If $aBox[1] - $iY < $iCy0 Then $iCy0 = $aBox[1] - $iY
-            If $aBox[3] - $iY > $iCy1 Then $iCy1 = $aBox[3] - $iY
+            _JS_ExtendBounds($aBody, _JS_OpaqueBox($mCol.bits), $aView)
+            For $h = 0 To UBound($JS_HAT_KEYS) - 1
+                _JS_ExtendBounds($aBounds, _JS_HatBox($mCol.hat, $mCol.hatLib, $h), $aView)
+            Next
         Next
-        If $iCx0 < 0 Or $iCy0 < 0 Or $iCx1 >= $JS_LEGACY_W Or $iCy1 >= $JS_LEGACY_H Then
-            _JS_Log("Debord " & $mClip.const & " : x " & $iCx0 & ".." & $iCx1 & ", y " & $iCy0 & ".." & $iCy1)
+        If $aBody[0] < 0 Or $aBody[1] < 0 Or $aBody[2] >= $JS_LEGACY_W Or $aBody[3] >= $JS_LEGACY_H Then
+            _JS_Log("Debord " & $mClip.const & " : x " & $aBody[0] & ".." & $aBody[2] & ", y " & $aBody[1] & ".." & $aBody[3])
         EndIf
-        If $iCx0 < $iMinX Then $iMinX = $iCx0
-        If $iCx1 > $iMaxX Then $iMaxX = $iCx1
-        If $iCy0 < $iMinY Then $iMinY = $iCy0
-        If $iCy1 > $iMaxY Then $iMaxY = $iCy1
+        _JS_ExtendBounds($aBounds, $aBody, 0)
+    Next
+    ; Rangees propres au jeu : l'ancienne case, coiffee a l'ancre de la pose debout.
+    For $g = 0 To UBound($JS_GAME_ROWS) - 1
+        Local $mRefCol = _JS_GameRowRef($g)
+        Local $aRefView = _JS_ViewCal($JS_GAME_ROWS[$g][2], $aCal)
+        For $h = 0 To UBound($JS_HAT_KEYS) - 1
+            _JS_ExtendBounds($aBounds, _JS_HatBox($mRefCol.hat, $mRefCol.hatLib, $h), $aRefView)
+        Next
     Next
     ; Case symetrique autour du centre de l'ancienne case : un miroir de la
     ; nouvelle case reste un miroir de l'ancienne (le jeu retourne James).
-    Local $iPadX = -$iMinX
-    If $iMaxX - ($JS_LEGACY_W - 1) > $iPadX Then $iPadX = $iMaxX - ($JS_LEGACY_W - 1)
+    Local $iPadX = -$aBounds[0]
+    If $aBounds[2] - ($JS_LEGACY_W - 1) > $iPadX Then $iPadX = $aBounds[2] - ($JS_LEGACY_W - 1)
     Local $iCellW = $JS_LEGACY_W + 2 * $iPadX
-    Local $iPadTop = -$iMinY
-    Local $iCellH = $iMaxY + 1 + $iPadTop
+    Local $iPadTop = -$aBounds[1]
+    Local $iCellH = $aBounds[3] + 1 + $iPadTop
     _JS_Log("")
     _JS_Log("Case : " & $iCellW & "x" & $iCellH & " (ancienne case a x=" & $iPadX & " y=" & $iPadTop & ")")
 
@@ -573,32 +618,19 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
     For $g = 0 To UBound($JS_GAME_ROWS) - 1
         If $JS_LEGACY_COUNTS[$JS_GAME_ROWS[$g][0]] > $iMaxCols Then $iMaxCols = $JS_LEGACY_COUNTS[$JS_GAME_ROWS[$g][0]]
     Next
-
-    Local $hSheet = _GDIPlus_BitmapCreateFromScan0($iMaxCols * $iCellW, $iRows * $iCellH)
-    Local $hG = _GDIPlus_ImageGetGraphicsContext($hSheet)
-    _GDIPlus_GraphicsClear($hG, 0)
-    _GDIPlus_GraphicsSetInterpolationMode($hG, 5)
-    _GDIPlus_GraphicsSetPixelOffsetMode($hG, 4)
-    _GDIPlus_GraphicsSetCompositingMode($hG, 1) ; copie brute
-
-    Local $sConsts = "", $sClips = "", $sAnchors = "", $iAnchorRows = 0
+    ; Cases parlantes (issue #1099) : chaque colonne qui porte la bouche de
+    ; l'original (« james bouche ») est recomposee avec chacune de ses 4 bouches
+    ; parlantes, rangees a la suite des clips. Le jeu affiche ces cases pendant
+    ; une replique : la bouche y est a sa place dans l'ordre des calques, donc
+    ; cachee par ce qui la couvre (casque du templier, main qui boit...).
+    Local $sConsts = "", $sClips = "", $sColumns = "", $iColumnRows = 0, $iTalkSlots = 0
     For $i = 0 To UBound($g_aJsClips) - 1
-        Local $mClip = $g_aJsClips[$i]
-        Local $bBack = ($mClip.view = "back")
-        Local $iX = $bBack ? $aCal[3] : $aCal[0]
-        Local $iY = $bBack ? $aCal[4] : $aCal[1]
-        Local $bMirror = $bBack ? $aCal[5] : $aCal[2]
-        ; Coin haut-gauche de la nouvelle case dans le canevas.
-        Local $iCx = $iX - $iPadX, $iCy = $iY - $iPadTop
-        Local $aCols = $mClip.columns
+        $mClip = $g_aJsClips[$i]
+        $aCols = $mClip.columns
         For $c = 0 To UBound($aCols) - 1
-            Local $mCol = $aCols[$c]
-            Local $tCanvas = Sheet_BitsToStruct($mCol.bits)
-            Local $hCell = Sheet_BitsToBitmap(Sheet_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iCx, $iCy, $iCellW, $iCellH, $bMirror), $iCellW, $iCellH)
-            _GDIPlus_GraphicsDrawImageRectRect($hG, $hCell, 0, 0, $iCellW, $iCellH, $c * $iCellW, $i * $iCellH, $iCellW, $iCellH)
-            _GDIPlus_BitmapDispose($hCell)
-            $sAnchors &= _JS_AnchorRow($i, $c, $mCol.hat, $mCol.mouth, $iX, $iY, $JS_LEGACY_W, $bMirror)
-            $iAnchorRows += 1
+            $mCol = $aCols[$c]
+            $sColumns &= _JS_ColumnRow($i, $c, $mCol.mouth, $iTalkSlots)
+            $iColumnRows += 1
         Next
         $sConsts &= "Global Const $JAMES_ANIM_" & $mClip.const & " = " & $i & @CRLF
         $sClips &= _JS_ClipRow($mClip, $i = UBound($g_aJsClips) - 1 And UBound($JS_GAME_ROWS) = 0)
@@ -607,21 +639,13 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
     ; Rangees propres au jeu.
     For $g = 0 To UBound($JS_GAME_ROWS) - 1
         Local $iRow = UBound($g_aJsClips) + $g
-        Local $iLegRow = $JS_GAME_ROWS[$g][0]
-        Local $iCount = $JS_LEGACY_COUNTS[$iLegRow]
+        Local $iCount = $JS_LEGACY_COUNTS[$JS_GAME_ROWS[$g][0]]
+        ; Bouche empruntee a la pose debout de la meme vue (#1141) : ces poses
+        ; d'ancienne feuille ont la tete au meme endroit.
+        Local $mRef = _JS_GameRowRef($g)
         For $c = 0 To $iCount - 1
-            _GDIPlus_GraphicsDrawImageRectRect($hG, $hLegacy, $c * $JS_LEGACY_W, $iLegRow * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H, _
-                    $c * $iCellW + $iPadX, $iRow * $iCellH + $iPadTop, $JS_LEGACY_W, $JS_LEGACY_H)
-            ; Ancres empruntees a la pose debout de la meme vue (#1141) : ces poses
-            ; d'ancienne feuille ont la tete au meme endroit.
-            Local $iRef = _JS_FindClip(StringUpper($JS_GAME_ROWS[$g][2]) & "_STAND")
-            Local $mRef = $g_aJsClips[$iRef]
-            Local $aRefCols = $mRef.columns
-            Local $mRefCol = $aRefCols[0]
-            Local $bRefBack = ($mRef.view = "back")
-            $sAnchors &= _JS_AnchorRow($iRow, $c, $mRefCol.hat, $mRefCol.mouth, ($bRefBack ? $aCal[3] : $aCal[0]), _
-                    ($bRefBack ? $aCal[4] : $aCal[1]), $JS_LEGACY_W, ($bRefBack ? $aCal[5] : $aCal[2]))
-            $iAnchorRows += 1
+            $sColumns &= _JS_ColumnRow($iRow, $c, $mRef.mouth, $iTalkSlots)
+            $iColumnRows += 1
         Next
         $sConsts &= "Global Const $JAMES_ANIM_" & $JS_GAME_ROWS[$g][1] & " = " & $iRow & @CRLF
         ; Rythme historique du jeu : 90 ms par image, en boucle.
@@ -632,22 +656,28 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
         $sClips &= '        ["' & $JS_GAME_ROWS[$g][1] & '", "' & $JS_GAME_ROWS[$g][2] & '", ' & $iCount & _
                 ', $JAMES_CLIP_MODE_LOOP, 0, "' & $sSteps & '"]' & ($g = UBound($JS_GAME_ROWS) - 1 ? "]" : ", _") & @CRLF
     Next
-    _GDIPlus_GraphicsDispose($hG)
-    ; Second argument : dossier ou deposer chaque rangee agrandie (controle visuel).
-    If $CmdLine[0] >= 2 Then _JS_DumpRows($hSheet, $CmdLine[2], $iCellW, $iCellH, $iRows)
-    _GDIPlus_ImageSaveToFile($hSheet, $g_sJsRoot & "\assets\images\james\james.png")
-    _GDIPlus_BitmapDispose($hSheet)
-    _JS_Log("Feuille : " & $iMaxCols * $iCellW & "x" & $iRows * $iCellH & ", " & $iRows & " rangees, " & $iMaxCols & " colonnes max")
+    Local $iTalkRows = Ceiling($iTalkSlots / $iMaxCols)
+    Local $aCell[7] = [$iCellW, $iCellH, $iPadX, $iPadTop, $iMaxCols, $iRows + $iTalkRows, $iRows]
 
-    ; Retire la virgule de continuation de la derniere ligne d'ancres.
-    $sAnchors = StringRegExpReplace($sAnchors, "\], _\r\n$", "]]" & @CRLF)
+    ; Feuilles : tete nue, puis une par chapeau. Second argument : dossier ou
+    ; deposer chaque rangee agrandie (controle visuel), un sous-dossier par chapeau.
+    Local $sDumpDir = ($CmdLine[0] >= 2) ? $CmdLine[2] : ""
+    _JS_WriteSheet("james.png", -1, $hLegacy, $aCal, $aCell, $sDumpDir)
+    For $h = 0 To UBound($JS_HAT_KEYS) - 1
+        _JS_WriteSheet("james_" & $JS_HAT_KEYS[$h] & ".png", $h, $hLegacy, $aCal, $aCell, _
+                ($sDumpDir = "") ? "" : $sDumpDir & "\" & $JS_HAT_KEYS[$h])
+    Next
+
+    ; Retire la virgule de continuation de la derniere ligne de colonnes.
+    $sColumns = StringRegExpReplace($sColumns, "\], _\r\n$", "]]" & @CRLF)
 
     Local $sOut = "#include-once" & @CRLF & @CRLF & _
             "; GENERE par tools\build_james_sheet.au3 depuis le .fla de l'original (issue #1141)." & @CRLF & _
             "; NE PAS EDITER A LA MAIN : relancer l'outil." & @CRLF & _
             ";" & @CRLF & _
             "; Une rangee de assets/images/james/james.png par clip ; les colonnes sont les" & @CRLF & _
-            "; images distinctes du clip. Lecture : cf. src\JamesClips.au3." & @CRLF & @CRLF & _
+            "; images distinctes du clip. Lecture : cf. src\JamesClips.au3. Les feuilles" & @CRLF & _
+            "; coiffees (james_<chapeau>.png) ont la meme disposition." & @CRLF & @CRLF & _
             "; Case d'une image dans la feuille. Le jeu place James par son cadre logique" & @CRLF & _
             "; de " & $JS_LEGACY_W & "x" & $JS_LEGACY_H & " ($JAMES_FRAME_WIDTH/HEIGHT) : tous ses decalages en pixels de" & @CRLF & _
             "; sprite (tete, veste, pilule...) y sont exprimes. La case deborde ce cadre" & @CRLF & _
@@ -657,18 +687,21 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
             "Global Const $JAMES_CELL_HEIGHT = " & $iCellH & @CRLF & _
             "Global Const $JAMES_CELL_PAD_X = " & $iPadX & @CRLF & _
             "Global Const $JAMES_CELL_PAD_Y = " & $iPadTop & @CRLF & _
-            "Global Const $JAMES_SHEET_COLUMNS = " & $iMaxCols & @CRLF & @CRLF & _
+            "Global Const $JAMES_SHEET_COLUMNS = " & $iMaxCols & @CRLF & _
+            "; Rangees de la feuille : les clips, puis les cases parlantes, rangees" & @CRLF & _
+            "; a la suite a partir de $JAMES_TALK_ROW_FIRST ($JAMES_SHEET_COLUMNS par rangee)." & @CRLF & _
+            "Global Const $JAMES_TALK_ROW_FIRST = " & $iRows & @CRLF & _
+            "Global Const $JAMES_TALK_MOUTHS = " & $JS_TALK_MOUTHS & @CRLF & _
+            "Global Const $JAMES_SHEET_ROWS = " & $iRows + $iTalkRows & @CRLF & @CRLF & _
             "Global Enum $JAMES_CLIP_MODE_LOOP = 0, $JAMES_CLIP_MODE_ONCE, $JAMES_CLIP_MODE_LOOP_FROM" & @CRLF & @CRLF & _
             $sConsts & @CRLF & _
             "Global Const $JAMES_CLIP_COUNT = " & $iRows & @CRLF & @CRLF & _
             "; [libelle de l'original, vue, nb de colonnes, mode, etape de reprise de boucle," & @CRLF & _
             ";  etapes ""colonne:ms,colonne:ms,...""]" & @CRLF & _
             "Global Const $g_aJamesClipDefs[" & $iRows & "][6] = [ _" & @CRLF & $sClips & @CRLF & _
-            "; Ancres par colonne : [rangee, colonne, chapeau ?, chapeau a, b, c, d, tx, ty," & @CRLF & _
-            ";  bouche ?, bouche a, tx, ty]. Matrices en pixels du cadre logique, avant le" & @CRLF & _
-            ";  miroir de direction : origine du symbole 'hats' / 'james bouche' de l'original." & @CRLF & _
-            "Global Const $g_aJamesClipAnchors[" & $iAnchorRows & "][13] = [ _" & @CRLF & $sAnchors & @CRLF & _
-            _JS_HatTable() & @CRLF & _JS_MouthTable()
+            "; Colonnes : [rangee, colonne, 1re case parlante]. Les 4 bouches parlantes" & @CRLF & _
+            ";  d'une colonne occupent les cases n..n+3 ; -1 : la pose n'a pas de bouche." & @CRLF & _
+            "Global Const $g_aJamesClipColumns[" & $iColumnRows & "][3] = [ _" & @CRLF & $sColumns
     Local $hFile = FileOpen($g_sJsRoot & "\src\JamesClipsData.au3", 2)
     FileWrite($hFile, $sOut)
     FileClose($hFile)
@@ -692,33 +725,25 @@ Func _JS_ClipRow($mClip, $bLast)
             $mClip.loopStep & ', "' & $sSteps & '"]' & ($bLast ? "]" : ", _") & @CRLF
 EndFunc
 
-; Ligne d'ancres d'une colonne, matrices ramenees dans le repere de la case
-; (et retournees si la vue est stockee en miroir).
-Func _JS_AnchorRow($iRow, $iCol, $sHat, $sMouth, $iCx, $iCy, $iCellW, $bMirror)
-    Local $s = "        [" & $iRow & ", " & $iCol & ", "
-    $s &= _JS_AnchorFields($sHat, $iCx, $iCy, $iCellW, $bMirror, True) & ", "
-    $s &= _JS_AnchorFields($sMouth, $iCx, $iCy, $iCellW, $bMirror, False)
-    Return $s & "], _" & @CRLF
+; Ligne de colonne : 1re case parlante si la pose porte la bouche (4 cases
+; reservees, compteur avance), -1 sinon.
+Func _JS_ColumnRow($iRow, $iCol, $sMouth, ByRef $iTalkSlots)
+    Local $iSlot = -1
+    If $sMouth <> "" Then
+        $iSlot = $iTalkSlots
+        $iTalkSlots += $JS_TALK_MOUTHS
+    EndIf
+    Return "        [" & $iRow & ", " & $iCol & ", " & $iSlot & "], _" & @CRLF
 EndFunc
 
-Func _JS_AnchorFields($sAnchor, $iCx, $iCy, $iCellW, $bMirror, $bFull)
-    If $sAnchor = "" Then Return $bFull ? "False, 0, 0, 0, 0, 0, 0" : "False, 0, 0, 0"
+; Matrice [a, b, c, d, tx, ty] d'une ancre relevee (cf. _JS_AnchorString).
+Func _JS_ParseAnchor($sAnchor)
     Local $a = StringSplit($sAnchor, ",", 2)
     Local $aM[6]
     For $i = 0 To 5
         $aM[$i] = Number($a[$i])
     Next
-    $aM[4] -= $iCx
-    $aM[5] -= $iCy
-    If $bMirror Then
-        Local $aFlip[6] = [-1, 0, 0, 1, $iCellW, 0]
-        $aM = Xfl_MatrixMul($aFlip, $aM)
-    EndIf
-    If $bFull Then
-        Return "True, " & _JS_Num($aM[0]) & ", " & _JS_Num($aM[1]) & ", " & _JS_Num($aM[2]) & ", " & _JS_Num($aM[3]) & _
-                ", " & _JS_Num($aM[4]) & ", " & _JS_Num($aM[5])
-    EndIf
-    Return "True, " & _JS_Num($aM[0]) & ", " & _JS_Num($aM[4]) & ", " & _JS_Num($aM[5])
+    Return $aM
 EndFunc
 
 Func _JS_Num($f)
@@ -728,17 +753,17 @@ Func _JS_Num($f)
     Return $s
 EndFunc
 
-; Placement de chaque chapeau dans les symboles « hats » (face) / « hats back »
-; (dos) : matrice du bitmap dans le symbole. Le jeu compose cette matrice avec
-; l'ancre de la colonne.
-Func _JS_HatTable()
-    Local $s = "; Chapeaux : [cle, a face, tx face, ty face, a dos, tx dos, ty dos] (bitmap dans" & @CRLF & _
-            ";  le symbole, a = -1 : retourne). Le PNG du jeu est le bitmap de l'original." & @CRLF & _
-            "Global Const $g_aJamesHatPlacements[" & UBound($JS_HAT_KEYS) & "][7] = [ _" & @CRLF
+; ---------------------------------------------------------------------------
+; Chapeaux (issue #1099)
+; ---------------------------------------------------------------------------
+
+; Releve le bitmap de chaque chapeau dans les symboles « hats » (face) et
+; « hats back » (dos) : sa matrice et sa taille bornent la case des feuilles.
+Func _JS_LoadHats()
     Local $aSyms[2] = ["hats", "hats back"]
-    Local $aParts[UBound($JS_HAT_KEYS)][2]
     For $v = 0 To 1
         Local $mSym = Xfl_GetSymbol($aSyms[$v])
+        If @error Then _JS_Fail("Symbole introuvable : " & $aSyms[$v])
         Local $aLayers = $mSym.layers
         For $l = 0 To UBound($aLayers) - 1
             Local $mLayer = $aLayers[$l]
@@ -746,86 +771,268 @@ Func _JS_HatTable()
             For $f = 0 To UBound($aFrames) - 1
                 Local $mF = $aFrames[$f]
                 Local $aEls = $mF.elements
-                If UBound($aEls) < 1 Or $mF.index >= UBound($JS_HAT_KEYS) Then ContinueLoop
+                If UBound($aEls) < 1 Then ContinueLoop
                 Local $mEl = $aEls[0]
                 If $mEl.kind <> "bitmap" Then ContinueLoop
-                Local $aM = $mEl.m
-                $aParts[$mF.index][$v] = _JS_Num($aM[0]) & ", " & _JS_Num($aM[4]) & ", " & _JS_Num($aM[5])
-                _JS_ExportGameBitmap($mEl.lib, "assets\images\chapeaux\chapeau_" & $JS_HAT_KEYS[$mF.index] & ($v = 1 ? "-2" : "") & ".png")
+                Local $hBmp = Xfl_GetBitmap($mEl.lib)
+                If $hBmp = 0 Then _JS_Fail("Bitmap de chapeau introuvable : " & $mEl.lib)
+                Local $mPart[]
+                $mPart.m = $mEl.m
+                $mPart.w = _GDIPlus_ImageGetWidth($hBmp)
+                $mPart.h = _GDIPlus_ImageGetHeight($hBmp)
+                For $iHat = $mF.index To $mF.index + $mF.duration - 1
+                    If $iHat < UBound($JS_HAT_KEYS) Then $g_aJsHatParts[$iHat][$v] = $mPart
+                Next
             Next
         Next
     Next
     For $h = 0 To UBound($JS_HAT_KEYS) - 1
-        $s &= '        ["' & $JS_HAT_KEYS[$h] & '", ' & $aParts[$h][0] & ", " & $aParts[$h][1] & "]" & _
-                ($h = UBound($JS_HAT_KEYS) - 1 ? "]" : ", _") & @CRLF
+        If Not IsMap($g_aJsHatParts[$h][0]) Or Not IsMap($g_aJsHatParts[$h][1]) Then _JS_Fail("Chapeau " & ($h + 1) & " absent de hats / hats back")
     Next
-    Return $s
 EndFunc
 
-; Bouches de l'original (symbole « james bouche ») : image 0 = repos (dessinee
-; dans la feuille), images 1..4 = bitmaps james-bouche-1..4 du jeu.
-Func _JS_MouthTable()
-    Local $s = "; Bouches parlantes : [tx, ty] du bitmap james-bouche-<i+1> dans le symbole." & @CRLF & _
-            "Global Const $g_aJamesMouthPlacements[4][2] = [ _" & @CRLF
-    Local $mSym = Xfl_GetSymbol("james bouche")
-    Local $aLayers = $mSym.layers
-    Local $aParts[4]
-    For $l = 0 To UBound($aLayers) - 1
-        Local $mLayer = $aLayers[$l]
-        Local $aFrames = $mLayer.frames
-        For $f = 0 To UBound($aFrames) - 1
-            Local $mF = $aFrames[$f]
-            Local $aEls = $mF.elements
-            If UBound($aEls) < 1 Or $mF.index < 1 Or $mF.index > 4 Then ContinueLoop
-            Local $mEl = $aEls[0]
-            If $mEl.kind <> "bitmap" Then ContinueLoop
-            Local $aM = $mEl.m
-            $aParts[$mF.index - 1] = _JS_Num($aM[4]) & ", " & _JS_Num($aM[5])
-            _JS_ExportGameBitmap($mEl.lib, "assets\images\james\james-bouche-" & $mF.index & ".png")
+; Boite (pixels du canevas) que couvre le bitmap du chapeau $iHat pose a l'ancre
+; $sAnchor dans le symbole $sLib (« hats » ou « hats back »), ou 0 sans chapeau.
+; Un pixel n'est peint que si son centre tombe dans le bitmap transforme : la
+; boite des coins arrondie vers l'exterieur le contient toujours.
+Func _JS_HatBox($sAnchor, $sLib, $iHat)
+    If $sAnchor = "" Then Return 0
+    Local $iView = 0
+    If $sLib = "hats back" Then $iView = 1
+    Local $mPart = $g_aJsHatParts[$iHat][$iView]
+    Local $aM = Xfl_MatrixMul(_JS_ParseAnchor($sAnchor), $mPart.m)
+    Local $aCorners[4][2] = [[0, 0], [$mPart.w, 0], [$mPart.w, $mPart.h], [0, $mPart.h]]
+    Local $fX0 = 1E9, $fY0 = 1E9, $fX1 = -1E9, $fY1 = -1E9
+    For $k = 0 To 3
+        Local $fX = $aM[0] * $aCorners[$k][0] + $aM[2] * $aCorners[$k][1] + $aM[4]
+        Local $fY = $aM[1] * $aCorners[$k][0] + $aM[3] * $aCorners[$k][1] + $aM[5]
+        If $fX < $fX0 Then $fX0 = $fX
+        If $fX > $fX1 Then $fX1 = $fX
+        If $fY < $fY0 Then $fY0 = $fY
+        If $fY > $fY1 Then $fY1 = $fY
+    Next
+    Local $aBox[4] = [Floor($fX0), Floor($fY0), Ceiling($fX1) - 1, Ceiling($fY1) - 1]
+    Return $aBox
+EndFunc
+
+; Coiffe James du chapeau $iHat (0 = chapeau 1 de l'original) pour les rendus
+; suivants : calque _hat visible, masque _mask actif, sur l'image du chapeau.
+Func _JS_WearHat($iHat)
+    MapRemove($g_mXflHiddenInstances, "_hat")
+    MapRemove($g_mXflHiddenInstances, "_mask")
+    For $i = 0 To UBound($JS_HAT_DRIVEN_SYMBOLS) - 1
+        $g_mXflRestFrames[$JS_HAT_DRIVEN_SYMBOLS[$i]] = $iHat
+    Next
+EndFunc
+
+; Retour a la tete nue : chapeau cache, masque neutralise.
+Func _JS_RemoveHat()
+    $g_mXflHiddenInstances["_hat"] = 1
+    $g_mXflHiddenInstances["_mask"] = 1
+    For $i = 0 To UBound($JS_HAT_DRIVEN_SYMBOLS) - 1
+        MapRemove($g_mXflRestFrames, $JS_HAT_DRIVEN_SYMBOLS[$i])
+    Next
+EndFunc
+
+; ---------------------------------------------------------------------------
+; Feuilles
+; ---------------------------------------------------------------------------
+
+; Calage d'une vue sur l'ancienne case : [x, y, miroir].
+Func _JS_ViewCal($sView, $aCal)
+    Local $aView[3]
+    Local $iBase = ($sView = "back") ? 3 : 0
+    $aView[0] = $aCal[$iBase]
+    $aView[1] = $aCal[$iBase + 1]
+    $aView[2] = $aCal[$iBase + 2]
+    Return $aView
+EndFunc
+
+; Etend $aBounds [x0, y0, x1, y1] (repere de l'ancienne case) a une boite du
+; canevas d'une vue calee par $aView ; $aView = 0 : boite deja dans ce repere.
+Func _JS_ExtendBounds(ByRef $aBounds, $aBox, $aView)
+    If Not IsArray($aBox) Then Return
+    Local $x0 = $aBox[0], $x1 = $aBox[2], $y0 = $aBox[1], $y1 = $aBox[3]
+    If IsArray($aView) Then
+        $x0 = $aBox[0] - $aView[0]
+        $x1 = $aBox[2] - $aView[0]
+        If $aView[2] Then
+            Local $t = $x0
+            $x0 = $JS_LEGACY_W - 1 - $x1
+            $x1 = $JS_LEGACY_W - 1 - $t
+        EndIf
+        $y0 = $aBox[1] - $aView[1]
+        $y1 = $aBox[3] - $aView[1]
+    EndIf
+    If $x0 < $aBounds[0] Then $aBounds[0] = $x0
+    If $y0 < $aBounds[1] Then $aBounds[1] = $y0
+    If $x1 > $aBounds[2] Then $aBounds[2] = $x1
+    If $y1 > $aBounds[3] Then $aBounds[3] = $y1
+EndFunc
+
+; Colonne de reference d'une rangee propre au jeu : 1re image de la pose debout
+; de la meme vue (#1141), dont elle emprunte bouche, chapeau et masque.
+Func _JS_GameRowRef($g)
+    Local $iRef = _JS_FindClip(StringUpper($JS_GAME_ROWS[$g][2]) & "_STAND")
+    If $iRef < 0 Then _JS_Fail("Pose debout introuvable pour " & $JS_GAME_ROWS[$g][1])
+    Local $mRef = $g_aJsClips[$iRef]
+    Local $aRefCols = $mRef.columns
+    Return $aRefCols[0]
+EndFunc
+
+; Ecrit une feuille complete dans assets/images/james : tete nue ($iHat = -1)
+; ou coiffee du chapeau $iHat. Tete nue, les poses reprennent les colonnes de la
+; passe de base ; coiffees, chaque colonne est recomposee sur sa 1re image. Les
+; cases parlantes sont recomposees dans les deux cas, dans l'ordre ou
+; _JS_ColumnRow leur a reserve leur place. $aCell = [largeur, hauteur, debord x,
+; debord haut, colonnes, rangees, 1re rangee parlante].
+Func _JS_WriteSheet($sFile, $iHat, $hLegacy, $aCal, $aCell, $sDumpDir)
+    Local $iCellW = $aCell[0], $iCellH = $aCell[1]
+    Local $hSheet = _GDIPlus_BitmapCreateFromScan0($aCell[4] * $iCellW, $aCell[5] * $iCellH)
+    Local $hG = _GDIPlus_ImageGetGraphicsContext($hSheet)
+    _GDIPlus_GraphicsClear($hG, 0)
+    _GDIPlus_GraphicsSetInterpolationMode($hG, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hG, 4)
+    _GDIPlus_GraphicsSetCompositingMode($hG, 1) ; copie brute
+
+    Local $hCanvas = _GDIPlus_BitmapCreateFromScan0($JS_CANVAS, $JS_CANVAS)
+    Local $hCG = _GDIPlus_ImageGetGraphicsContext($hCanvas)
+    _GDIPlus_GraphicsSetInterpolationMode($hCG, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hCG, 4)
+    _GDIPlus_GraphicsSetSmoothingMode($hCG, 0)
+
+    If $iHat >= 0 Then _JS_WearHat($iHat)
+    Local $iOverflow = 0, $iSlot = 0, $iDstX = 0, $iDstY = 0
+    For $i = 0 To UBound($g_aJsClips) - 1
+        Local $mClip = $g_aJsClips[$i]
+        Local $aView = _JS_ViewCal($mClip.view, $aCal)
+        ; Coin haut-gauche de la case dans le canevas.
+        Local $iCx = $aView[0] - $aCell[2], $iCy = $aView[1] - $aCell[3]
+        Local $aCols = $mClip.columns
+        _JS_SetShown($mClip.shown, True)
+        For $c = 0 To UBound($aCols) - 1
+            Local $mCol = $aCols[$c]
+            ; Bouche 0 : la pose ; 1..4 : ses cases parlantes.
+            For $iMouth = 0 To $JS_TALK_MOUTHS
+                If $iMouth > 0 And $mCol.mouth = "" Then ExitLoop
+                Local $bBits
+                If $iHat < 0 And $iMouth = 0 Then
+                    $bBits = $mCol.bits
+                Else
+                    $g_mXflRestFrames["james bouche"] = $iMouth
+                    _GDIPlus_GraphicsClear($hCG, 0)
+                    Xfl_ResetAnchors()
+                    Xfl_RenderSymbol($hCG, $mClip.symbol, $mCol.frame, $mClip.m)
+                    $g_mXflRestFrames["james bouche"] = 0
+                    $bBits = Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS)
+                    If _JS_CanvasOverflows($hCG, $hCanvas, $iCx, $iCy, $iCellW, $iCellH) Then
+                        $iOverflow += 1
+                        _JS_Log("  ! " & $sFile & " " & $mClip.const & "#" & $c & " bouche " & $iMouth & " : pixels hors de la case")
+                    EndIf
+                EndIf
+                _JS_CellDestination($iMouth, $i, $c, $iSlot, $aCell, $iDstX, $iDstY)
+                _JS_BlitCell($hG, $bBits, $iCx, $iCy, $iCellW, $iCellH, $aView[2], $iDstX, $iDstY)
+            Next
+        Next
+        _JS_SetShown($mClip.shown, False)
+    Next
+
+    ; Rangees propres au jeu.
+    For $g = 0 To UBound($JS_GAME_ROWS) - 1
+        Local $iRow = UBound($g_aJsClips) + $g
+        Local $aRefView = _JS_ViewCal($JS_GAME_ROWS[$g][2], $aCal)
+        Local $iRx = $aRefView[0] - $aCell[2], $iRy = $aRefView[1] - $aCell[3]
+        Local $mRefCol = _JS_GameRowRef($g)
+        For $c = 0 To $JS_LEGACY_COUNTS[$JS_GAME_ROWS[$g][0]] - 1
+            For $iMouth = 0 To $JS_TALK_MOUTHS
+                If $iMouth > 0 And $mRefCol.mouth = "" Then ExitLoop
+                _GDIPlus_GraphicsClear($hCG, 0)
+                _JS_DrawGameRowCell($hCG, $hLegacy, $JS_GAME_ROWS[$g][0], $c, $aRefView, $mRefCol, $iHat, $iMouth)
+                Local $bRowBits = Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS)
+                If _JS_CanvasOverflows($hCG, $hCanvas, $iRx, $iRy, $iCellW, $iCellH) Then
+                    $iOverflow += 1
+                    _JS_Log("  ! " & $sFile & " " & $JS_GAME_ROWS[$g][1] & "#" & $c & " bouche " & $iMouth & " : pixels hors de la case")
+                EndIf
+                _JS_CellDestination($iMouth, $iRow, $c, $iSlot, $aCell, $iDstX, $iDstY)
+                _JS_BlitCell($hG, $bRowBits, $iRx, $iRy, $iCellW, $iCellH, $aRefView[2], $iDstX, $iDstY)
+            Next
         Next
     Next
-    For $i = 0 To 3
-        $s &= "        [" & $aParts[$i] & "]" & ($i = 3 ? "]" : ", _") & @CRLF
-    Next
-    Return $s
+    If $iHat >= 0 Then _JS_RemoveHat()
+
+    _GDIPlus_GraphicsDispose($hCG)
+    _GDIPlus_BitmapDispose($hCanvas)
+    _GDIPlus_GraphicsDispose($hG)
+    If $sDumpDir <> "" Then _JS_DumpRows($hSheet, $sDumpDir, $iCellW, $iCellH, $aCell[5])
+    _GDIPlus_ImageSaveToFile($hSheet, $g_sJsRoot & "\assets\images\james\" & $sFile)
+    _GDIPlus_BitmapDispose($hSheet)
+    _JS_Log("Feuille " & $sFile & " : " & $aCell[4] * $iCellW & "x" & $aCell[5] * $iCellH & ", " & $aCell[5] & _
+            " rangees dont " & ($aCell[5] - $aCell[6]) & " de cases parlantes, " & $aCell[4] & " colonnes" & _
+            ($iOverflow > 0 ? ", " & $iOverflow & " CASES DEBORDEES" : ""))
+    ConsoleWrite("Feuille " & $sFile & ($iOverflow > 0 ? " : " & $iOverflow & " cases debordees" : "") & @CRLF)
 EndFunc
 
-; Ecrit le bitmap de l'original a la place du PNG du jeu (chapeaux, bouches) :
-; le placement exporte est celui de ce bitmap, a l'octet pres. Le rapport dit
-; ce que l'ancien PNG etait (meme silhouette, miroir, autre).
-Func _JS_ExportGameBitmap($sLib, $sGamePath)
-    Local $hOrig = Xfl_GetBitmap($sLib)
-    If $hOrig = 0 Then
-        _JS_Log("Bitmap " & $sLib & " : ABSENT du .fla")
+; Place d'une case dans la feuille : la colonne $iCol de la rangee $iRow pour la
+; pose ($iMouth = 0), la case parlante suivante sinon ($iSlot avance).
+Func _JS_CellDestination($iMouth, $iRow, $iCol, ByRef $iSlot, $aCell, ByRef $iDstX, ByRef $iDstY)
+    If $iMouth = 0 Then
+        $iDstX = $iCol * $aCell[0]
+        $iDstY = $iRow * $aCell[1]
         Return
     EndIf
-    Local $sPath = $g_sJsRoot & "\" & $sGamePath
-    Local $iW = _GDIPlus_ImageGetWidth($hOrig), $iH = _GDIPlus_ImageGetHeight($hOrig)
-    Local $sVerdict = "nouveau"
-    Local $hGame = _GDIPlus_BitmapCreateFromFile($sPath)
-    If $hGame <> 0 Then
-        If _GDIPlus_ImageGetWidth($hGame) <> $iW Or _GDIPlus_ImageGetHeight($hGame) <> $iH Then
-            $sVerdict = "remplace (ancien " & _GDIPlus_ImageGetWidth($hGame) & "x" & _GDIPlus_ImageGetHeight($hGame) & ", original " & $iW & "x" & $iH & ")"
-        Else
-            Local $sO = _JS_AlphaMask(Sheet_ReadBits($hOrig, 0, 0, $iW, $iH))
-            Local $tO = Sheet_BitsToStruct(Sheet_ReadBits($hOrig, 0, 0, $iW, $iH))
-            Local $sOM = _JS_AlphaMask(Sheet_CropBits($tO, $iW, $iH, 0, 0, $iW, $iH, True))
-            Local $sG = _JS_AlphaMask(Sheet_ReadBits($hGame, 0, 0, $iW, $iH))
-            $sVerdict = ($sO == $sG) ? "meme silhouette" : (($sOM == $sG) ? "remplace (ancien en MIROIR)" : "remplace (silhouette differente)")
-        EndIf
-        _GDIPlus_BitmapDispose($hGame)
-    EndIf
-    _GDIPlus_ImageSaveToFile($hOrig, $sPath)
-    _JS_Log("Bitmap " & $sLib & " -> " & $sGamePath & " : " & $sVerdict)
+    $iDstX = Mod($iSlot, $aCell[4]) * $aCell[0]
+    $iDstY = ($aCell[6] + Int($iSlot / $aCell[4])) * $aCell[1]
+    $iSlot += 1
 EndFunc
 
-Func _JS_AlphaMask($bBits)
-    Local $t = Sheet_BitsToStruct($bBits)
-    Local $s = ""
-    For $i = 1 To BinaryLen($bBits) / 4
-        $s &= (BitAND(DllStructGetData($t, 1, $i), 0xFF000000) = 0) ? "0" : "1"
-    Next
-    Return $s
+; Copie la case ($iCx, $iCy) du canevas $bBits a ($iDstX, $iDstY) de la feuille,
+; retournee si la vue est stockee en miroir.
+Func _JS_BlitCell($hG, $bBits, $iCx, $iCy, $iCellW, $iCellH, $bMirror, $iDstX, $iDstY)
+    Local $tCanvas = Sheet_BitsToStruct($bBits)
+    Local $hCell = Sheet_BitsToBitmap(Sheet_CropBits($tCanvas, $JS_CANVAS, $JS_CANVAS, $iCx, $iCy, $iCellW, $iCellH, $bMirror), $iCellW, $iCellH)
+    _GDIPlus_GraphicsDrawImageRectRect($hG, $hCell, 0, 0, $iCellW, $iCellH, $iDstX, $iDstY, $iCellW, $iCellH)
+    _GDIPlus_BitmapDispose($hCell)
+EndFunc
+
+; True si le canevas a des pixels hors de la case : elle est effacee, puis le
+; reste compare a un canevas vide. Detruit le contenu du canevas.
+Func _JS_CanvasOverflows($hCG, $hCanvas, $iCx, $iCy, $iCellW, $iCellH)
+    Static Local $bEmpty = 0
+    If Not IsBinary($bEmpty) Then
+        Local $tZero = DllStructCreate("byte[" & $JS_CANVAS * $JS_CANVAS * 4 & "]")
+        $bEmpty = DllStructGetData($tZero, 1)
+    EndIf
+    Local $hClear = _GDIPlus_BrushCreateSolid(0)
+    _GDIPlus_GraphicsSetCompositingMode($hCG, 1)
+    _GDIPlus_GraphicsFillRect($hCG, $iCx, $iCy, $iCellW, $iCellH, $hClear)
+    _GDIPlus_GraphicsSetCompositingMode($hCG, 0)
+    _GDIPlus_BrushDispose($hClear)
+    Return (Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS) <> $bEmpty)
+EndFunc
+
+; Case d'une rangee propre au jeu dans le canevas : l'image de l'ancienne
+; feuille posee la ou la case la reprendra (retournee si la vue est stockee en
+; miroir). Coiffee ($iHat >= 0), elle est decoupee par le masque de la pose
+; debout. La bouche parlante $iMouth (1..4) se pose ensuite a l'ancre de bouche
+; de cette pose, puis le chapeau a son ancre de chapeau.
+Func _JS_DrawGameRowCell($hCG, $hLegacy, $iLegRow, $iCol, $aView, $mRefCol, $iHat, $iMouth)
+    Local $hCell = _GDIPlus_BitmapCloneArea($hLegacy, $iCol * $JS_LEGACY_W, $iLegRow * $JS_LEGACY_H, $JS_LEGACY_W, $JS_LEGACY_H, $GDIP_PXF32ARGB)
+    If $aView[2] Then _GDIPlus_ImageRotateFlip($hCell, 4) ; RotateNoneFlipX
+    Local $hRegion = 0
+    If $iHat >= 0 And $mRefCol.mask <> "" Then
+        $hRegion = Xfl_CreateSymbolRegion($mRefCol.maskLib, $iHat, _JS_ParseAnchor($mRefCol.mask))
+        If $hRegion <> 0 Then _GDIPlus_GraphicsSetClipRegion($hCG, $hRegion, 0)
+    EndIf
+    _GDIPlus_GraphicsSetCompositingMode($hCG, 1)
+    _GDIPlus_GraphicsDrawImageRectRect($hCG, $hCell, 0, 0, $JS_LEGACY_W, $JS_LEGACY_H, $aView[0], $aView[1], $JS_LEGACY_W, $JS_LEGACY_H)
+    _GDIPlus_GraphicsSetCompositingMode($hCG, 0)
+    If $hRegion <> 0 Then
+        _GDIPlus_GraphicsResetClip($hCG)
+        _GDIPlus_RegionDispose($hRegion)
+    EndIf
+    _GDIPlus_BitmapDispose($hCell)
+    If $iMouth > 0 And $mRefCol.mouth <> "" Then Xfl_RenderSymbol($hCG, "james bouche", $iMouth, _JS_ParseAnchor($mRefCol.mouth))
+    If $iHat >= 0 And $mRefCol.hat <> "" Then Xfl_RenderSymbol($hCG, $mRefCol.hatLib, $iHat, _JS_ParseAnchor($mRefCol.hat))
 EndFunc
 
 ; Controle visuel : une image par rangee, agrandie x4, cases cernees de gris.

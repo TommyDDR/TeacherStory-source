@@ -537,14 +537,15 @@ EndFunc
 ;--- GO TO BED (home only) -------------------------------------------------
 
 ; Cinematique de fin de soiree home : marche jusqu'a l'interrupteur, saute
-; sur place, marche au pied du lit, se tourne, s'asseoit, puis le sprite
-; James est remplace par James_dort-1 (100ms) puis James_dort-2 (persistant
-; jusqu'a la fin du fade). Fade scene-wide vers 0x2B1E41 puis transition
-; vers la scene school.
+; sur place, marche au pied du lit, se tourne, puis se couche : clip « bed »
+; de l'original (TA_Bed, joue une fois a ses durees, reste couche), dessine sur
+; le lit par Render_DrawTeacherSprite (issue #1099 : il porte le chapeau, comme
+; dans l'original, la ou les images fixes James_dort-1/2 l'omettaient). Une
+; seconde plus tard, fade scene-wide vers 0x2B1E41 puis transition vers la
+; scene school (Manager.hx l. 1529 : _sleep(); 1000; fadeOut).
 Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
 Global Const $HOME_GO_TO_BED_HOP_MS = 250
-Global Const $HOME_GO_TO_BED_SIT_BED_MS = 500
-Global Const $HOME_GO_TO_BED_DORT_1_MS = 100
+Global Const $HOME_GO_TO_BED_ASLEEP_MS = 1000
 ; Extinction de la lumiere : calque sombre sous le HUD pose juste apres
 ; l'appui sur l'interrupteur (HOP). Noir, fondu court ; James rejoint
 ; ensuite le lit dans une chambre assombrie.
@@ -553,7 +554,7 @@ Global Const $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA = 40   ; %
 Global Const $HOME_GO_TO_BED_LIGHTS_OFF_MS = 10
 
 Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[15][$TCS_COLS] = [ _
+    Local $aSteps[13][$TCS_COLS] = [ _
             [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
             [$TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
@@ -562,11 +563,8 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
             [$TCS_FACE, 1, 1, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_BED, 0, $HOME_GO_TO_BED_SIT_BED_MS, 1, 0], _
-            [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_DORT_1, 17, -9, 0, 0], _
-            [$TCS_WAIT, $HOME_GO_TO_BED_DORT_1_MS, 0, 0, 0, 0], _
-            [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_DORT_2, 17, -9, 0, 0], _
-            [$TCS_WAIT, 1000, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_BED, 0, 0, 0, 1], _
+            [$TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS, 0, 0, 0, 0], _
             [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]

@@ -225,6 +225,11 @@ EndFunc
 ; calee) : il porte le t.pull(0.62, -0.1) de l'original.
 Global Const $JAMES_SICK_BED_OFFSET_X = -9
 Global Const $JAMES_SICK_BED_OFFSET_Y = 9
+; James couche (clip « bed », fin de soiree home, issue #1099) : decalage du
+; cadre logique sur le lit. Il porte le t.pull(0.65, -0.1) de l'original, cale
+; au pixel sur les images fixes James_dort-1/2 qu'il remplace.
+Global Const $JAMES_BED_OFFSET_X = 4
+Global Const $JAMES_BED_OFFSET_Y = 0
 ; Point de l'Iso de l'original (sprite.x, sprite.y) dans le cadre logique de face,
 ; dir 2 (feuille retournee) : releve sur le canevas de tools/build_james_sheet.au3.
 Global Const $JAMES_ISO_POINT_X = 12
@@ -463,6 +468,9 @@ Func Render_DrawTeacher()
     ; Pendant l'arrivee en scooter (issue #701), James est "sur le scooter" :
     ; son sprite pieton est masque jusqu'a ce qu'il reapparaisse a la porte.
     If JamesScooter_IsTeacherHidden() Then Return
+    ; Feuille coiffee du chapeau porte (issue #1099) : rechargee seulement quand
+    ; le chapeau change.
+    Hats_SyncBodySheet()
     Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
     Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
     Local $fAlpha = 1.0
@@ -487,8 +495,10 @@ Func Render_DrawTeacher()
     ; sol sous ses pieds n'a pas de sens. Le test sur l'anim courante couvre les
     ; 3 phases de la cinematique (intro / boucle / outro) et l'ombre revient des
     ; qu'il repart vers la sortie.
-    ; Alite, pas d'ombre non plus (t.setShadow(false) de l'original, issue #1151).
-    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_CORRECT And Not Teacher_IsDrawnSickInBed() Then
+    ; Alite ou couche, pas d'ombre non plus (t.setShadow(false) de l'original,
+    ; issues #1151, #1099).
+    If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_CORRECT And $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_BED _
+            And Not Teacher_IsDrawnSickInBed() Then
         Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
                 $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
                 $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)
@@ -566,6 +576,11 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         $iDstX += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X)
         $iDstY += Render_ScaledOffset($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y)
     EndIf
+    ; Couche (clip « bed », issue #1099) : sur le lit.
+    If $iAnim = $JAMES_ANIM_FRONT_BED Then
+        $iDstX += Render_ScaledOffset($JAMES_BED_OFFSET_X)
+        $iDstY += Render_ScaledOffset($JAMES_BED_OFFSET_Y)
+    EndIf
     Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
     Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)
 
@@ -628,6 +643,15 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     ; $JAMES_CELL_PAD_X de chaque cote et de $JAMES_CELL_PAD_Y au-dessus.
     Local $iSrcX = $iFrame * $JAMES_CELL_WIDTH
     Local $iSrcY = $iAnim * $JAMES_CELL_HEIGHT
+    ; Replique en cours : la case parlante de la pose (issue #1099), ou la bouche
+    ; est a sa place sous le chapeau. Le contour reste celui de la pose.
+    Local $iTalkRow = 0, $iTalkCol = 0
+    If TeacherCutscene_IsSayingAloud() Then
+        If JamesClip_GetTalkCell($iAnim, $iFrame, Teacher_GetMouthFrameIndex(), $iTalkRow, $iTalkCol) Then
+            $iSrcX = $iTalkCol * $JAMES_CELL_WIDTH
+            $iSrcY = $iTalkRow * $JAMES_CELL_HEIGHT
+        EndIf
+    EndIf
     Local $iCellDstX = $iDstX - Render_ScaledOffset($JAMES_CELL_PAD_X)
     Local $iCellDstY = $iDstY - Render_ScaledOffset($JAMES_CELL_PAD_Y)
     Local $iCellDstW = Render_ScaledSize($JAMES_CELL_WIDTH)
@@ -679,52 +703,8 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         EndIf
     EndIf
     Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha)
-    Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
-    Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
-EndFunc
-
-; Dessine le chapeau debloque/porte sur la tete de James (issue #444). Appele
-; uniquement dans le chemin spritesheet (pas sur les sprites override : malade,
-; cinematiques) ; rien si tete nue ($g_sSelectedHat = ""). Placement de
-; l'original, image par image (Hats_GetFramePlacement, issue #1141).
-Func Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1.0)
-    Local $iIdx = Hats_GetSelectedIndex()
-    If $iIdx < 0 Then Return
-
-    Local $fLeft = 0, $fTop = 0, $bBack = False, $bMirrored = False
-    If Not Hats_GetFramePlacement($iIdx, $iAnim, $iFrame, $bFlipX, $fLeft, $fTop, $bBack, $bMirrored) Then Return
-
-    Local $iVariant
-    If $bBack Then
-        $iVariant = $bMirrored ? $HAT_BMP_BACK_FLIP : $HAT_BMP_BACK
-    Else
-        $iVariant = $bMirrored ? $HAT_BMP_FRONT_FLIP : $HAT_BMP_FRONT
-    EndIf
-    Local $hHat = $g_aHatBitmaps[$iIdx][$iVariant]
-    If $hHat = 0 Then Return
-
-    Local $iHatW = _GDIPlus_ImageGetWidth($hHat)
-    Local $iHatH = _GDIPlus_ImageGetHeight($hHat)
-    If $iHatW <= 0 Or $iHatH <= 0 Then Return
-
-    ; Coin du bitmap en px du cadre logique, arrondi signe (cf. #591 : Int() tronque
-    ; vers zero et decalerait d'un pixel une position negative).
-    Local $iX = $iDstX + Render_ScaledOffset(Floor($fLeft + 0.5))
-    Local $iY = $iDstY + Render_ScaledOffset(Floor($fTop + 0.5))
-    Local $iDstW = Render_ScaledSize($iHatW)
-    Local $iDstH = Render_ScaledSize($iHatH)
-
-    If $fAlpha >= 0.995 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
-    Else
-        ; Handle partage (issue #737), ne pas disposer.
-        Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
-        If $hAttribs <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, 0, 0, $iHatW, $iHatH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
-        Else
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hHat, $iX, $iY, $iDstW, $iDstH)
-        EndIf
-    EndIf
+    ; Bouche parlante et chapeau porte sont dans la feuille elle-meme (case
+    ; parlante, Hats_SyncBodySheet, issue #1099).
 EndFunc
 
 ; --- Veste au vent de James (US #802, generalisee #848) ------------------------
@@ -775,88 +755,14 @@ Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha = 1.0
     EndIf
 EndFunc
 
-; --- Bouche animee de James (issue #549) --------------------------------------
-; Placement de la bouche parlante $iMouth (0..3 : james-bouche-1..4) pour une
-; colonne d'un clip : celui du symbole « james bouche » de l'original, pose dans
-; chaque image de chaque pose (issue #1141). Pas d'ancre = pas de bouche (poses de
-; dos, visage cache) : c'est l'original qui tient la liste blanche de #766.
-; Rend le coin haut-gauche du bitmap (px du cadre logique, apres le miroir de
-; direction $bFlipX) et son sens.
-Func Teacher_GetMouthPlacement($iAnim, $iFrame, $iMouth, $iMouthW, $bFlipX, ByRef $fLeft, ByRef $fTop, ByRef $bMirrored)
-    Local $fA = 1, $fTx = 0, $fTy = 0
-    If Not JamesClip_GetMouthAnchor($iAnim, $iFrame, $fA, $fTx, $fTy) Then Return False
-    Local $fMx = 0, $fMy = 0
-    If Not JamesClip_GetMouthPlacement($iMouth, $fMx, $fMy) Then Return False
-    Local $fX = $fTx + $fA * $fMx
-    If $bFlipX Then
-        $fA = -$fA
-        $fX = $JAMES_FRAME_WIDTH - $fX
-    EndIf
-    $bMirrored = ($fA < 0)
-    $fLeft = $bMirrored ? ($fX - $iMouthW) : $fX
-    $fTop = $fTy + $fMy
-    Return True
-EndFunc
-
-; Index de frame de bouche courant : cycle 0 -> 1 -> 2 -> 3 pilote par le temps
-; ($JAMES_MOUTH_FRAME_MS par frame), independant du frame du corps de James.
+; --- Bouche parlante de James (issues #549, #1099) -----------------------------
+; Bouche parlante courante (0..$JAMES_TALK_MOUTHS-1) : cycle pilote par le temps
+; ($JAMES_MOUTH_FRAME_MS par bouche), independant de l'image du corps. Elle
+; choisit la case parlante de la pose (JamesClip_GetTalkCell) ; une pose sans
+; bouche (dos, visage cache) n'en a pas.
 Func Teacher_GetMouthFrameIndex()
     Static $hTimer = 0
     If $hTimer = 0 Then $hTimer = TimerInit()
-    Return Mod(Int(TimerDiff($hTimer) / $JAMES_MOUTH_FRAME_MS), $JAMES_MOUTH_FRAME_COUNT)
-EndFunc
-
-; Bouches parlantes retournees, cuites a la demande : les bitmaps de l'original
-; ne sont pas symetriques.
-Global $g_aJamesMouthFlipBitmaps[$JAMES_MOUTH_FRAME_COUNT]
-
-Func Render_DisposeJamesMouthFlipBitmaps()
-    For $i = 0 To UBound($g_aJamesMouthFlipBitmaps) - 1
-        If $g_aJamesMouthFlipBitmaps[$i] <> 0 Then _GDIPlus_BitmapDispose($g_aJamesMouthFlipBitmaps[$i])
-        $g_aJamesMouthFlipBitmaps[$i] = 0
-    Next
-EndFunc
-
-; Dessine la bouche animee par-dessus le visage de James, uniquement pendant une
-; replique (bulle SAY active).
-Func Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha = 1.0)
-    If Not TeacherCutscene_IsSayingAloud() Then Return
-
-    Local $iMouth = Teacher_GetMouthFrameIndex()
-    Local $iAsset = $ASSET_JAMES_MOUTH_1 + $iMouth
-    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then Return
-
-    Local $iW = Render_GetAssetWidth($iAsset)
-    Local $iH = Render_GetAssetHeight($iAsset)
-    If $iW <= 0 Or $iH <= 0 Then Return
-
-    Local $fLeft = 0, $fTop = 0, $bMirrored = False
-    If Not Teacher_GetMouthPlacement($iAnim, $iFrame, $iMouth, $iW, $bFlipX, $fLeft, $fTop, $bMirrored) Then Return
-
-    Local $hMouth = $g_aAssets[$iAsset]
-    If $bMirrored Then
-        If $g_aJamesMouthFlipBitmaps[$iMouth] = 0 Then
-            $g_aJamesMouthFlipBitmaps[$iMouth] = Render_CreateMirroredBitmap($hMouth)
-            Render_RegisterDisposer("Render_DisposeJamesMouthFlipBitmaps")
-        EndIf
-        If $g_aJamesMouthFlipBitmaps[$iMouth] <> 0 Then $hMouth = $g_aJamesMouthFlipBitmaps[$iMouth]
-    EndIf
-
-    Local $iX = $iDstX + Render_ScaledOffset(Floor($fLeft + 0.5))
-    Local $iY = $iDstY + Render_ScaledOffset(Floor($fTop + 0.5))
-    Local $iDstW = Render_ScaledSize($iW)
-    Local $iDstH = Render_ScaledSize($iH)
-
-    If $fAlpha >= 0.995 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hMouth, $iX, $iY, $iDstW, $iDstH)
-    Else
-        ; Handle partage (issue #737), ne pas disposer.
-        Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
-        If $hAttribs <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hMouth, 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
-        Else
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hMouth, $iX, $iY, $iDstW, $iDstH)
-        EndIf
-    EndIf
+    Return Mod(Int(TimerDiff($hTimer) / $JAMES_MOUTH_FRAME_MS), $JAMES_TALK_MOUTHS)
 EndFunc
 

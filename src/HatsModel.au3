@@ -5,53 +5,42 @@
 ; - La cle du chapeau ("cowboy", "tricorne", ...) est stockee dans la colonne
 ;   `chapeau` de la table `valeurs` : la valeur d'id i correspond au chapeau
 ;   debloque au grade i+1 (grade 1 = tete nue, grade 2 = 1er chapeau, ...).
-; - Le nom de fichier est reconstruit en interne :
-;     assets/images/chapeaux/chapeau_<cle>.png       (James de face)
-;     assets/images/chapeaux/chapeau_<cle>-2.png      (James de dos)
-;   Ce sont les bitmaps de l'original, ecrits par tools\build_james_sheet.au3
-;   avec leur placement (issue #1141, cf. Hats_GetFramePlacement).
 ; - Le chapeau porte (touche « c ») est memorise dans $g_sSelectedHat et
 ;   persiste dans la table teacher (colonne selected_hat). "" = tete nue.
-
-; Variantes de bitmap chargees par chapeau.
-Global Enum _
-    $HAT_BMP_FRONT = 0, _
-    $HAT_BMP_FRONT_FLIP, _
-    $HAT_BMP_BACK, _
-    $HAT_BMP_BACK_FLIP, _
-    $HAT_BMP_MAX
+; - James coiffe est dessine depuis sa propre feuille,
+;   assets/images/james/james_<cle>.png, generee avec james.png par
+;   tools\build_james_sheet.au3 (issue #1099). Le chapeau y est a sa place dans
+;   chaque pose de l'original : rotation, ordre des calques (la pilule de
+;   twinoid passe devant), et masque qui decoupe les cheveux qui depasseraient.
+;   Hats_SyncBodySheet installe la feuille du chapeau porte a la place de
+;   james.png : tout ce qui lit la feuille de James (dessin, contours, survol)
+;   voit James coiffe.
 
 ; Cles ordonnees : index 0 = chapeau du grade 2, ... index 7 = chapeau du grade 9.
 Global $g_aHatKeys[0]
-; Bitmaps charges, memes index que $g_aHatKeys.
-Global $g_aHatBitmaps[0][$HAT_BMP_MAX]
 ; Chapeau actuellement porte ("" = tete nue).
 Global $g_sSelectedHat = ""
+; Chapeau de la feuille installee dans $g_aAssets[$ASSET_PROF_BODY] ("" = tete
+; nue : james.png, chargee au demarrage).
+Global $g_sHatsBodySheetKey = ""
 
 ; Construit la liste ordonnee des cles depuis les definitions `valeurs` deja
-; chargees (Valeurs_LoadDefinitions), puis charge les bitmaps face/dos + miroirs.
-; A appeler au chargement des assets (apres Valeurs_LoadDefinitions).
-Func Hats_LoadAssets()
+; chargees (Valeurs_LoadDefinitions). A appeler au chargement des assets.
+Func Hats_LoadDefinitions()
     ReDim $g_aHatKeys[0]
-    ReDim $g_aHatBitmaps[0][$HAT_BMP_MAX]
-
-    Local $iCount = 0
     For $i = 0 To UBound($g_aValeurDefs) - 1
         Local $sKey = String($g_aValeurDefs[$i][$VALEUR_DEF_CHAPEAU])
         If $sKey = "" Then ContinueLoop
-
-        Local $hFront = Render_LoadImage("assets/images/chapeaux/chapeau_" & $sKey & ".png")
-        Local $hBack = Render_LoadImage("assets/images/chapeaux/chapeau_" & $sKey & "-2.png")
-
-        ReDim $g_aHatKeys[$iCount + 1]
-        ReDim $g_aHatBitmaps[$iCount + 1][$HAT_BMP_MAX]
-        $g_aHatKeys[$iCount] = $sKey
-        $g_aHatBitmaps[$iCount][$HAT_BMP_FRONT] = $hFront
-        $g_aHatBitmaps[$iCount][$HAT_BMP_BACK] = $hBack
-        $g_aHatBitmaps[$iCount][$HAT_BMP_FRONT_FLIP] = ($hFront <> 0) ? Render_CreateMirroredBitmap($hFront) : 0
-        $g_aHatBitmaps[$iCount][$HAT_BMP_BACK_FLIP] = ($hBack <> 0) ? Render_CreateMirroredBitmap($hBack) : 0
-        $iCount += 1
+        ReDim $g_aHatKeys[UBound($g_aHatKeys) + 1]
+        $g_aHatKeys[UBound($g_aHatKeys) - 1] = $sKey
     Next
+EndFunc
+
+; Feuille de James coiffe du chapeau $sKey ("" = tete nue), chemin relatif au
+; projet.
+Func Hats_GetBodySheetPath($sKey)
+    If $sKey = "" Then Return "assets/images/james/james.png"
+    Return "assets/images/james/james_" & $sKey & ".png"
 EndFunc
 
 ; Nombre de chapeaux debloques selon le grade courant (grade - 1, borne).
@@ -100,39 +89,26 @@ Func Hats_CycleSelected()
     Save_SaveTeacherState()
 EndFunc
 
-; --- Placement sur la tete de James (issue #1141) -----------------------------
-; L'original pose le chapeau par un calque « _hat » dans chaque image de chaque
-; pose (symbole « hats » de face, « hats back » de dos), et chaque chapeau a sa
-; place dans ce symbole. Les deux sont generes depuis le .fla (JamesClipsData.au3)
-; et se composent ici : ancre de la colonne o placement du bitmap du chapeau.
-; Rend le coin haut-gauche du bitmap (px du cadre logique de James), apres le
-; miroir de direction $bFlipX, et la variante a dessiner (dos ? retournee ?).
-; False quand la pose ne porte pas de chapeau (pyjama, choc, lit...). La rotation
-; que quelques poses donnent au calque (penche de la charge) n'est pas reprise.
-Func Hats_GetFramePlacement($iHatIndex, $iAnim, $iFrame, $bFlipX, ByRef $fLeft, ByRef $fTop, ByRef $bBack, _
-        ByRef $bMirrored)
-    If $iHatIndex < 0 Or $iHatIndex >= UBound($g_aHatKeys) Then Return False
-    Local $aA
-    If Not JamesClip_GetHatAnchor($iAnim, $iFrame, $aA) Then Return False
-    $bBack = JamesClip_IsBack($iAnim)
-    Local $fPa = 1, $fPx = 0, $fPy = 0
-    If Not JamesClip_GetHatPlacement($g_aHatKeys[$iHatIndex], $bBack, $fPa, $fPx, $fPy) Then Return False
+; Installe la feuille du chapeau porte (et son miroir) a la place de la feuille
+; courante de James. Appelee avant chaque dessin de James : ne fait rien tant
+; que le chapeau ne change pas, quel que soit le chemin qui l'a change (touche,
+; chargement d'une sauvegarde). Une seule feuille en memoire.
+Func Hats_SyncBodySheet()
+    If $g_sSelectedHat == $g_sHatsBodySheetKey Then Return
+    Local $sKey = $g_sSelectedHat
+    ; Retenu meme en cas d'echec : pas de nouvel essai a chaque image.
+    $g_sHatsBodySheetKey = $sKey
+    Local $hSheet = Render_LoadImage(Hats_GetBodySheetPath($sKey))
+    If $hSheet = 0 Then Return
+    Local $hFlip = Render_CreateMirroredSpriteSheet($hSheet, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT)
 
-    ; Ancre A = [a, b, c, d, tx, ty] composee avec le bitmap P = [pa, 0, 0, 1, px, py].
-    Local $fA = $aA[0] * $fPa
-    Local $fTx = $aA[0] * $fPx + $aA[2] * $fPy + $aA[4]
-    Local $fTy = $aA[1] * $fPx + $aA[3] * $fPy + $aA[5]
-    ; Miroir de direction : x -> largeur du cadre - x.
-    If $bFlipX Then
-        $fA = -$fA
-        $fTx = $JAMES_FRAME_WIDTH - $fTx
-    EndIf
+    If $g_aAssets[$ASSET_PROF_BODY] <> 0 Then _GDIPlus_ImageDispose($g_aAssets[$ASSET_PROF_BODY])
+    If $g_hJamesFlip <> 0 Then _GDIPlus_ImageDispose($g_hJamesFlip)
+    $g_aAssets[$ASSET_PROF_BODY] = $hSheet
+    $g_hJamesFlip = $hFlip
 
-    Local $iVariant = $bBack ? $HAT_BMP_BACK : $HAT_BMP_FRONT
-    Local $hHat = $g_aHatBitmaps[$iHatIndex][$iVariant]
-    If $hHat = 0 Then Return False
-    $bMirrored = ($fA < 0)
-    $fLeft = $bMirrored ? ($fTx - _GDIPlus_ImageGetWidth($hHat)) : $fTx
-    $fTop = $fTy
-    Return True
+    ; Les contours de James sont cuits depuis la feuille : ceux de l'ancienne
+    ; n'ont plus la bonne silhouette.
+    Render_DisposeTeacherGlowOverrideCache()
+    Render_PrewarmTeacherGlowCache()
 EndFunc
