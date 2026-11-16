@@ -123,13 +123,6 @@ EndFunc
 ; -- l'etat peut ensuite tenir plusieurs tours sans que la tete re-rougisse.
 ; Les gardes de l'appelant (scene ecole, eleve present, feedback non supprime par
 ; un rechargement de sauvegarde) couvrent deja le cas ou rien n'est a l'ecran.
-Func StateFx_BeginAngerFlash($iStudent)
-    StateFx_BeginHeadTint($iStudent, $COLOR_STUDENT_HEAD_ANGER_RGB, _
-            $STATE_FX_ANGER_FLASH_IN_MS, $STATE_FX_ANGER_FLASH_OUT_MS)
-    Gfx_PlayAtStudent($TCS_GFX_CLOUD, $iStudent, $STATE_VFX_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
-    Gfx_PlayAtStudent($TCS_GFX_PAPERS, $iStudent, $STATE_VFX_FX_OFFSET_X, $STATE_VFX_FX_OFFSET_Y)
-EndFunc
-
 ; Coup d'envoi d'une teinte de tete quelconque (US #1007) : couleur et durees de
 ; montee / descente libres. Le flash de l'enerve ci-dessus en est le premier
 ; client, le fx.teint des partitions le deuxieme ($SKS_TEINT, issue #1136).

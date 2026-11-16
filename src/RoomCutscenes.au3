@@ -656,8 +656,9 @@ Global Const $SICK_LEAVE_PIJ_1_MS = 80
 Global Const $SICK_LEAVE_PIJ_2_HOLD_MS = 1000
 
 ; TCS_CALL : soigne James a fond (gain de vie de l'arret maladie). Le heal se
-; fait en mode silencieux ($bSilentHeal) pour remplacer le SFX de soin normal
-; ($TEACHER_HEAL_SFX) par le power-up 30__SFX_powerUp04.wav.
+; fait en mode silencieux ($bSilentHeal) : comme dans l'original (TA_SuperWakeUp),
+; la jauge se remplit sans retour de soin, et le power-up 30__SFX_powerUp04.wav
+; sonne a la place.
 Func SickLeave_FullHeal($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iHeal = Int($g_tScene[$SCENE_PROF_HP_MAX]) - Int($g_tScene[$SCENE_PROF_HP])
     If $iHeal > 0 Then

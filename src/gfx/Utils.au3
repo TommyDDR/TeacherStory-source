@@ -6383,11 +6383,10 @@ Global Const $FX_COL_VITAL_TAKE   = 64             ; ancien « Transfert vital �
 ; en cloche, qui ne doivent rien ecrire, gardent leur rendu.
 Global Const $FX_COL_ATTACK_BLACK = 65             ; StudentAttackAnim.au3, « Demotivation »
 
-; Le rose framboise de la reaction de James aux degats d'un eleve (US #1023). Meme
-; valeur que $CFG_TS_HEAL_COLOR, donc que $FX_COL_SHINE : une entree PROPRE et non
-; l'index 13 recycle, pour que la teinte de la reaction se regle sans deteindre sur
-; l'etincelle de soin.
-Global Const $FX_COL_TEACHER_HIT  = 66             ; TeacherHitFx.au3, degats d'un eleve
+; Le rose framboise de l'ancienne reaction de James aux degats d'un eleve (US
+; #1023). Plus lue depuis l'issue #1137 (L_TeacherHit de l'original) ; gardee pour
+; ne pas decaler les index qui la suivent.
+Global Const $FX_COL_TEACHER_HIT  = 66             ; ancienne reaction de James touche
 
 ; Les couleurs que les PARTITIONS de l'original (Manager.hx, doTeacherAction) passent a
 ; leurs effets et qui n'etaient pas encore dans la palette (issue #1133). Le moteur ne
@@ -6423,6 +6422,9 @@ Global Const $FX_COL_ORIG_COBBLE_SMOKE = 88        ; Manager.hx:7856 Pave, smoke
 Global Const $FX_COL_ORIG_TAUNT_ORANGE = 89        ; Manager.hx:7995 Insulte, surprise(s, 0xFF9300)
 Global Const $FX_COL_ORIG_SMELL_GREEN  = 90        ; Manager.hx:8025 Odeur, smoke(s, 0x8AB53C, 0.6, 8)
 Global Const $FX_COL_ORIG_INVISIBLE_SMOKE = 91     ; Manager.hx:8116 Cape, smoke(s, 0xE5E5E5, 0.8)
+; Les teintes des retours de jeu (playLog, issue #1137).
+Global Const $FX_COL_ORIG_XP_GREEN     = 92        ; Manager.hx:5967 L_XP, projDots(s, teacher, 0xACFF00)
+Global Const $FX_COL_ORIG_CRITIC_CYAN  = 93        ; Manager.hx:6002 L_StudentHit, wordEvent(s, Tx.Critic, 0x0AD2F5)
 
 ; Alias : couleurs de l'original deja portees par une entree source plus haut. Meme
 ; valeur, meme index -- l'alias ne fait que nommer la teinte.
@@ -6436,11 +6438,15 @@ Global Const $FX_COL_ORIG_PURE_RED  = $FX_COL_DOTSEXPL     ; 0xFF0000, Apprentis
 Global Const $FX_COL_ORIG_ELASTIC   = $FX_COL_ROW          ; 0xFFBF00, Elastique meurtrier
 Global Const $FX_COL_ORIG_STONE     = $FX_COL_PROJOBJECT   ; 0xB3B9CE, Lance-pierre et avion
 Global Const $FX_COL_ORIG_THUMBTACK = $FX_COL_ITEMRAIN     ; 0xD9CEB9, Punaises
+Global Const $FX_COL_ORIG_DONE_BLAST = $FX_COL_EXPLOSION   ; 0xFFAD33, doneAnim (l. 4639)
+Global Const $FX_COL_ORIG_RESIST_ORANGE = $FX_COL_ORIG_TAUNT_ORANGE ; 0xFF9300, wordEvent(s, Tx.Resist)
+Global Const $FX_COL_ORIG_ANGRY_CLOUD = $FX_COL_CLOUD      ; 0x111317, L_AddState Enerve (l. 5527)
+Global Const $FX_COL_ORIG_SHINE_MC  = $FX_COL_SHINEMC      ; 0xFFC600, setLife (l. 4930)
 
 ; Nombre TOTAL de couleurs de base : les quatre selectionnables plus les couleurs source.
 ; C'est le pas de la palette depliee (cf. Palette_Slot), pas $CFG_PALETTE_COUNT - qui ne
 ; compte que ce que la touche num + fait defiler.
-Global Const $CFG_PALETTE_BASES = 92
+Global Const $CFG_PALETTE_BASES = 94
 
 ; Les couleurs de Const.hx que le jeu passe a plusieurs effets, nommees ici comme
 ; la-bas : une couleur partagee doit se lire partagee.
@@ -6469,7 +6475,8 @@ Global $g_aPaletteBase[$CFG_PALETTE_BASES] = [ _
 		$CFG_TS_ATK_COLOR, $CFG_TS_DMG_COLOR, $CFG_TS_BASE_COLOR, _
 		0x9EADC7, 0x54B87E, 0xFE5301, 0xE36A6A, 0x3C0000, 0xFFB300, _
 		0x60FF00, _
-		0xD70000, 0xEAE8DF, 0xC0C0C0, 0x535353, 0xFF9300, 0x8AB53C, 0xE5E5E5]
+		0xD70000, 0xEAE8DF, 0xC0C0C0, 0x535353, 0xFF9300, 0x8AB53C, 0xE5E5E5, _
+		0xACFF00, 0x0AD2F5]
 
 Global Const $CFG_PALETTE_SLOTS = $CFG_PALETTE_BASES * $CFG_PALETTE_VARIANTS
 

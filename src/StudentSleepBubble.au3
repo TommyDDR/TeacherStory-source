@@ -16,9 +16,9 @@
 ;    s'anime par frame et salirait sinon le composite de sa table a chaque
 ;    frame. Elle se dessine donc en direct, par-dessus le composite deja blitte.
 ;
-; L'endormissement lui-meme (transition, cf. State_NotifyStateApplied) seme 6
-; « z » en texte tap au-dessus de la tete et joue l'effet `bubbles` a hauteur
-; des bras.
+; L'endormissement lui-meme n'a pas d'autre mise en scene que celle de l'original
+; (issue #1137) : le nom de l'etat au-dessus de la tete et le son de l'etat
+; (GameFeedback_PlayStateAdded), plus la figure de l'attaque « Endormi ».
 ; ============================================================================
 
 ; Feuille assets/images/gfx/bulle.png : 3 frames de 12x8 ($ASSET_BUBBLE, et sa
@@ -37,20 +37,6 @@ Global Const $SLEEP_BUBBLE_OFFSET_Y = 3
 ; Decalage de phase applique a l'animation, par indice d'eleve : deux dormeurs
 ; voisins ne pulsent pas en synchro (meme idee que les frames de pieds).
 Global Const $SLEEP_BUBBLE_PHASE_STEP_MS = 370
-
-; --- Endormissement : « z » en texte tap ------------------------------------
-Global Const $SLEEP_BUBBLE_Z_COUNT = 6
-Global Const $SLEEP_BUBBLE_Z_INTERVAL_MS = 150
-Global Const $SLEEP_BUBBLE_Z_SCATTER = 3
-Global Const $SLEEP_BUBBLE_Z_RGB = 0xFFFFFF ; cf. $COLOR_WHITE (les taps prennent du RGB)
-Global Const $SLEEP_BUBBLE_Z_RISE_Y = -4    ; monde, au-dessus du point de tete
-
-; --- Endormissement : effet `bubbles` a hauteur des bras --------------------
-; Offsets monde ajoutes a l'ancre eleve de Gfx (tete, centree horizontalement) :
-; les bras occupent (-3, 0)-(14, 19) dans le sprite, leur centre tombe donc ~8
-; unites sous cette ancre.
-Global Const $SLEEP_BUBBLE_FX_ARMS_OFFSET_X = 0
-Global Const $SLEEP_BUBBLE_FX_ARMS_OFFSET_Y = 8
 
 ; Horloge de l'animation, demarree paresseusement au premier dessin : la bulle
 ; boucle sans fin tant que l'eleve dort, aucun etat par eleve n'est necessaire.
@@ -149,34 +135,3 @@ Func SleepBubble_DrawForStudent($iStudent, $fElapsedMs)
             Render_ScaledSize($SLEEP_BUBBLE_FRAME_W), Render_ScaledSize($SLEEP_BUBBLE_FRAME_H))
 EndFunc
 
-; Feedback d'endormissement, joue une seule fois a la POSE de l'etat (et non a
-; chaque rafraichissement de sa duree, cf. State_AddActiveState) : 6 « z » en
-; texte tap au-dessus de la tete, espaces de 150 ms comme le ronflement
-; d'Einstein, et l'effet de particules `bubbles` a hauteur des bras.
-Func SleepBubble_SpawnFallAsleepVfx($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return
-    EndIf
-
-    Gfx_PlayAtStudent($TCS_GFX_BUBBLES, $iStudent, $SLEEP_BUBBLE_FX_ARMS_OFFSET_X, $SLEEP_BUBBLE_FX_ARMS_OFFSET_Y)
-
-    Local $sText = L10n_Get("StudentSleepZ")
-    If $sText = "" Then
-        Return
-    EndIf
-
-    Local $iHeadX = 0
-    Local $iHeadY = 0
-    If Not Student_GetHeadScreenPoint($iStudent, $iHeadX, $iHeadY) Then
-        Return
-    EndIf
-    $iHeadY += Render_ScaledOffset($SLEEP_BUBBLE_Z_RISE_Y)
-
-    For $i = 0 To $SLEEP_BUBBLE_Z_COUNT - 1
-        Local $iX = $iHeadX + Render_ScaledOffset(Random(-$SLEEP_BUBBLE_Z_SCATTER, $SLEEP_BUBBLE_Z_SCATTER, 1))
-        Local $iY = $iHeadY + Render_ScaledOffset(Random(-$SLEEP_BUBBLE_Z_SCATTER, $SLEEP_BUBBLE_Z_SCATTER, 1))
-        Local $fDelay = ($i * $SLEEP_BUBBLE_Z_INTERVAL_MS) / 1000
-        Teacher_SpawnTapText($iX, $iY, $sText, $SLEEP_BUBBLE_Z_RGB, $fDelay, -1, _
-                $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
-    Next
-EndFunc

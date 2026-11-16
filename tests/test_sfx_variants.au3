@@ -103,10 +103,13 @@ Func Test_SfxVariants()
     _ok($fSwapped >= 0.1 And $fSwapped <= 0.4, "bornes inversees : tirage dans la plage quand meme")
     _eq(SfxVariants_PickVolumeIn("pas une plage"), 1, "pas de plage : plein volume")
 
-    ; --- James touche passe par la famille -------------------------------------
-    Local $sAdjust = _Test_SfxVariantsFuncBody("Scene.au3", "Scene_AdjustProfHp")
-    _ok(StringInStr($sAdjust, "Sound_PlaySfx(SfxVariants_PickTeacherHit())") > 0, _
-            "Scene_AdjustProfHp tire le coup recu par James dans sa famille")
+    ; --- James touche passe par la famille (retour de jeu, issue #1137) ----------
+    Local $sHitBook = _Test_SfxVariantsFuncBody("GameFeedbackBook.au3", "GameFeedbackBook_TeacherHit")
+    _ok(StringInStr($sHitBook, "$SKS_SFX, $SFX_FAMILY_TEACHER_HIT") > 0, _
+            "le retour de James touche tire son coup dans sa famille")
+    Local $sStudentHitBook = _Test_SfxVariantsFuncBody("GameFeedbackBook.au3", "GameFeedbackBook_StudentHit")
+    _ok(StringInStr($sStudentHitBook, "$SKS_SFX, $SFX_FAMILY_STUDENT_HIT") > 0, _
+            "le retour d'un eleve touche tire son coup dans sa famille")
 
     ; --- Plus aucun son de famille en dur --------------------------------------
     Local $sSrcFiles = _Test_SfxVariantsListAu3(@ScriptDir & "\..\src", "")
@@ -155,19 +158,18 @@ Func Test_SfxVariants()
             "le tir de l'original est gun02")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\23__SFX_gun02.wav"), "le son du tir existe")
 
-    ; --- Soin : heal02 partout, heal01 pour la seule boisson -------------------
-    Local $sScene = FileRead(@ScriptDir & "\..\src\Scene.au3")
-    _ok(StringRegExp($sScene, '(?m)^Global Const \$TEACHER_HEAL_SFX = "assets/sounds/sfx/104__SFX_heal02\.wav"') = 1, _
-            "le soin par defaut joue heal02")
-    _ok(StringRegExp($sScene, '(?m)^Global Const \$TEACHER_DRINK_HEAL_SFX = "assets/sounds/sfx/69__SFX_heal01\.wav"') = 1, _
-            "le soin de la boisson joue heal01")
-    _ok(StringInStr(_Test_SfxVariantsFuncBody("Scene.au3", "Scene_AdjustProfHp"), _
-            "$bDrinkHeal ? $TEACHER_DRINK_HEAL_SFX : $TEACHER_HEAL_SFX") > 0, _
-            "Scene_AdjustProfHp choisit le son selon la source du soin")
-    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\TeacherLogic.au3"), _
-            "Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim), False, False, False, True)") > 0, _
-            "la boisson se declare comme telle")
-    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\104__SFX_heal02.wav"), "le son du soin hors boisson existe")
+    ; --- Soin : heal01 puis heal02 pour tout soin, comme l'original (#1137) -----
+    Local $sHeal = _Test_SfxVariantsFuncBody("GameFeedbackBook.au3", "GameFeedbackBook_TeacherHeal")
+    _ok($sHeal <> "", "la partition du soin de James existe")
+    Local $iHeal01 = StringInStr($sHeal, "$GFB_SFX_HEAL01")
+    Local $iHeal02 = StringInStr($sHeal, "$GFB_SFX_HEAL02")
+    _ok($iHeal01 > 0 And $iHeal02 > $iHeal01, "le soin joue heal01 puis heal02")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("Scene.au3", "Scene_AdjustProfHp"), "GameFeedback_PlayTeacherHeal(") > 0, _
+            "Scene_AdjustProfHp joue le retour de soin")
+    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\Scene.au3"), "$bDrinkHeal") = 0, _
+            "la boisson n'a plus de son de soin a part")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\69__SFX_heal01.wav"), "heal01 existe")
+    _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\104__SFX_heal02.wav"), "heal02 existe")
 EndFunc
 
 ; Fonctions de tirage par nom de famille, pour _Test_SfxVariantsDraws (Call).

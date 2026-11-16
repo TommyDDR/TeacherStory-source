@@ -237,12 +237,9 @@ Func SkillCast_ArePostAnimationsDone()
     If UBound($g_aStudentBoredomShiftIcons) > 0 Then Return False
     If UBound($g_aStudentPendingDefeatBoredomClears) > 0 Then Return False
     If UBound($g_aPendingSequencedAttacks) > 0 Then Return False
-    If UBound($g_aStudentGradeFloats) > 0 Then Return False
-    If UBound($g_aXpGainVfxEvents) > 0 Then Return False
-    ; Particules en vol vers James + anneau d'arrivee : James ne repart qu'une
-    ; fois l'XP entierement recue.
-    If UBound($g_aXpGainVfxSparks) > 0 Then Return False
-    If UBound($g_aXpGainVfxRings) > 0 Then Return False
+    ; Les retours de jeu (issue #1137 : coups, defaite, XP...) passent par le
+    ; registre ci-dessous (GameFeedback_IsBusy) : James ne repart qu'une fois l'XP
+    ; entierement recue.
     ; Invocation d'assistant etranger : James tient sa pose (derniere frame de
     ; FINGER) jusqu'a l'apparition de l'assistant derriere les nuages (#686).
     If ForeignAssistant_IsSummonVfxActive() Then Return False

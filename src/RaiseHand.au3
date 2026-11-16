@@ -85,11 +85,11 @@ Global Const $RAISE_HAND_CHOICE_MAX_ROWS = 5
 Global Const $RAISE_HAND_SIMPLE_PAUSE_MS = 700
 ; Filet des steps WAIT_CALL (hors attente du choix du joueur, sans timeout).
 Global Const $RAISE_HAND_WAIT_TIMEOUT_MS = 12000
-; Traits « tap » au-dessus de James quand une reponse a un effet.
-Global Const $RAISE_HAND_TAP_TEXT_COUNT = 6
-Global Const $RAISE_HAND_TAP_TEXT_OFFSET_Y = -34
-Global Const $RAISE_HAND_TAP_TEXT_SCATTER = 5
-Global Const $RAISE_HAND_TAP_TEXT_RGB = 0xFFFFFF
+; « t.say(Tx.T_Accept); 700; » et « t.say(Tx.T_Refuse); 700; » (Manager.hx,
+; TAction.Answer, l. 6559) : la replique de James tient 700 ms avant la suite.
+Global Const $RAISE_HAND_ANSWER_SAY_MS = 700
+; L_HandUpStart (l. 6020) : la replique « m_mister » part 400 ms apres le geste.
+Global Const $RAISE_HAND_SAY_AFTER_GESTURE_MS = 400
 
 ;--- Absence « toilettes » ---------------------------------------------------
 
@@ -169,6 +169,9 @@ Global $g_iRaiseHandChosenRow = -1
 ; Resolution differee (repliques enchainees).
 Global $g_iRaiseHandPhase = $RH_PHASE_IDLE
 Global $g_fRaiseHandPhaseMs = 0
+; Vrai quand la reponse etait « je ne sais pas » : sa fin se joue une fois James
+; revenu au tableau (RaiseHand_CbAfterReturn).
+Global $g_bRaiseHandDontKnowBack = False
 
 ; Eleves absents prets a rentrer (leur compteur est tombe a 0). Un seul retour
 ; est mis en scene a la fois : les autres attendent leur tour dans cette file.
@@ -203,13 +206,21 @@ Func RaiseHand_TryStart($iStudent)
     $g_bRaiseHandHovered = False
     $g_fRaiseHandBobMs = 0
     $g_fRaiseHandFadeMs = 0
-    ; Souffle du geste, joue UNE fois : c'est le lever de bras qu'il ponctue, pas
-    ; l'attente du clic (la bulle, elle, oscille jusqu'a la reponse du prof).
-    Gfx_PlayAtStudent($TCS_GFX_AIRWAVE_VERT, $iStudent, 0, $RAISE_HAND_FX_OFFSET_Y)
-    ; La popup du nom de l'attaque occupe le meme ancrage : on lui laisse sa
-    ; duree avant d'afficher la replique de l'eleve.
-    RaiseHand_ShowStudentSay(L10n_Random("m_mister"), $STUDENT_ATTACK_POPUP_DURATION_MS)
+    ; L_HandUpStart (issue #1137) : saut, son de main levee, souffle vertical, puis
+    ; la replique 400 ms plus tard. Joue UNE fois : c'est le lever de bras qu'il
+    ; ponctue, pas l'attente du clic (la bulle, elle, oscille jusqu'a la reponse).
+    ; La popup du nom de l'attaque occupe le meme ancrage que la replique : celle-ci
+    ; attend en plus ce qui reste de sa duree.
+    Local $iSayDelayMs = $STUDENT_ATTACK_POPUP_DURATION_MS - $RAISE_HAND_SAY_AFTER_GESTURE_MS
+    If $iSayDelayMs < 0 Then $iSayDelayMs = 0
+    GameFeedback_PlayHandUpStart($iStudent, $iSayDelayMs)
     Return True
+EndFunc
+
+; Step CALL de la partition du lever de main : « s.say( tg.m_mister() ) ».
+Func RaiseHand_CbSayMister($iDelayMs = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If $g_iRaiseHandStudent < 0 Then Return
+    RaiseHand_ShowStudentSay(L10n_Random("m_mister"), Int($iDelayMs))
 EndFunc
 
 ; Vrai tant que l'eleve tient la main levee : la pose de bras en est deduite
@@ -233,6 +244,8 @@ Func RaiseHand_CancelPendingRequest()
 
     $g_bRaiseHandHovered = False
     $g_fRaiseHandFadeMs = $RAISE_HAND_FADE_OUT_MS
+    ; L_HandUpEnd (issue #1137) : le bras retombe, 350 ms.
+    GameFeedback_PlayHandUpEnd($g_iRaiseHandStudent)
 EndFunc
 
 ; Remise a zero de l'etat de SCENE (bulle, echange, retour en cours). La file
@@ -258,6 +271,7 @@ Func RaiseHand_Reset()
     $g_iRaiseHandChosenRow = -1
     $g_iRaiseHandPhase = $RH_PHASE_IDLE
     $g_fRaiseHandPhaseMs = 0
+    $g_bRaiseHandDontKnowBack = False
     RaiseHand_ClearRestore()
 EndFunc
 
@@ -383,6 +397,9 @@ Func RaiseHand_UpdatePhase($fDeltaMs)
 
     Switch $g_iRaiseHandPhase
         Case $RH_PHASE_ACCEPT_SAY
+            ; « s.setAnim(SA_Happy); SBANK.laugh03().play(0.5); » : l'eleve part
+            ; content (issue #1137). Sa pose lui est rendue a son retour.
+            GameFeedback_PlayAnswerAccept($g_iRaiseHandTalker)
             RaiseHand_BeginToiletExit($g_iRaiseHandTalker)
             $g_iRaiseHandPhase = $RH_PHASE_LEAVING
 
@@ -547,7 +564,7 @@ Func RaiseHand_StartExchange($iStudent)
     ; Le step TCS_ANIM est indispensable : sans lui James garderait l'animation
     ; dans laquelle il etait avant le clic. Il tient la pose STAND_BACK pendant
     ; tout l'echange. Sa col 5 reecrit le flip : on y repasse celui du TCS_FACE.
-    Local $aSteps[13][$TCS_COLS] = [ _
+    Local $aSteps[15][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, $bFlip, 0, 0], _
@@ -560,6 +577,8 @@ Func RaiseHand_StartExchange($iStudent)
             [$TCS_CALL, "RaiseHand_CbApplyOutcome", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsOutcomeDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbAfterReturn", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsAfterReturnDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
             ]
     TeacherCutscene_Start($aSteps, "RaiseHand_OnCutsceneEnd")
@@ -582,7 +601,7 @@ Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
     Hud_ClearSelection()
 
     Local $bFlip = SkillCast_ShouldFlipTowardStudent($iStudent)
-    Local $aSteps[11][$TCS_COLS] = [ _
+    Local $aSteps[13][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, $bFlip, 0, 0], _
@@ -593,6 +612,8 @@ Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
             [$TCS_CALL, "RaiseHand_CbApplyOutcome", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsOutcomeDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
+            [$TCS_CALL, "RaiseHand_CbAfterReturn", 0, 0, 0, 0, 0, 0], _
+            [$TCS_WAIT_CALL, "RaiseHand_IsAfterReturnDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
             ]
     TeacherCutscene_Start($aSteps, "RaiseHand_OnCutsceneEnd")
@@ -684,8 +705,22 @@ Func RaiseHand_IsChoiceDone()
     Return (Not $g_bRaiseHandChoiceOpen)
 EndFunc
 
+; L'issue est jouee quand sa phase est soldee ET que ses retours de jeu (soin,
+; etat pose, reponse de James, issue #1137) sont passes.
 Func RaiseHand_IsOutcomeDone()
-    Return ($g_iRaiseHandPhase = $RH_PHASE_IDLE)
+    Return ($g_iRaiseHandPhase = $RH_PHASE_IDLE And Not GameFeedback_IsQueueBusy())
+EndFunc
+
+; Step CALL, James revenu au tableau : la fin d'une reponse « je ne sais pas »
+; (« t.setAnim(TA_WriteBoard); 400; s.say("..."); 1000; »).
+Func RaiseHand_CbAfterReturn($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not $g_bRaiseHandDontKnowBack Then Return
+    $g_bRaiseHandDontKnowBack = False
+    GameFeedback_PlayAnswerDontKnowBack($g_iRaiseHandTalker)
+EndFunc
+
+Func RaiseHand_IsAfterReturnDone()
+    Return Not GameFeedback_IsQueueBusy()
 EndFunc
 
 ;--- Construction des choix --------------------------------------------------
@@ -1045,15 +1080,20 @@ EndFunc
 Func RaiseHand_CbApplyOutcome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iStudent = $g_iRaiseHandTalker
 
+    ; Les demandes sans choix (L_StudentSay, issue #1137) : leur mise en scene, puis
+    ; leur effet, dont le retour de jeu suit dans la meme file (etat pose, soin).
+    ; L'issue attend la fin de la file (RaiseHand_IsOutcomeDone).
     Switch $g_iRaiseHandRequest
         Case $RH_REQ_NOTE
+            GameFeedback_PlayRequestNote($iStudent)
             State_AddActiveState($iStudent, $RAISE_HAND_STATE_NOTE_PLUS_1, $iStudent)
-            RaiseHand_BeginSimplePause()
+            $g_iRaiseHandPhase = $RH_PHASE_IDLE
             Return
 
         Case $RH_REQ_HEAL, $RH_REQ_HAT
+            GameFeedback_PlayRequestHeal($iStudent)
             Scene_AdjustProfHp(Random(3, 6, 1))
-            RaiseHand_BeginSimplePause()
+            $g_iRaiseHandPhase = $RH_PHASE_IDLE
             Return
     EndSwitch
 
@@ -1066,30 +1106,37 @@ Func RaiseHand_CbApplyOutcome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iValue = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_VALUE])
     Local $iCost = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_COST])
 
+    ; Les reponses de James (TAction.Answer de l'original, issue #1137).
     Switch $iKind
         Case $RH_ANS_YES
+            ; « t.say(Tx.T_Accept); 700; s.setAnim(SA_Happy); laugh03 » (cf.
+            ; RaiseHand_UpdatePhase), puis l'eleve sort.
             TeacherCutscene_ShowSayBubble(L10n_Get("T_Accept"), 0)
-            $g_fRaiseHandPhaseMs = TeacherCutscene_SayDurationMs(L10n_Get("T_Accept"))
+            $g_fRaiseHandPhaseMs = $RAISE_HAND_ANSWER_SAY_MS
             $g_iRaiseHandPhase = $RH_PHASE_ACCEPT_SAY
 
         Case $RH_ANS_NO
+            ; « t.say(Tx.T_Refuse); 700; ».
             TeacherCutscene_ShowSayBubble(L10n_Get("T_Refuse"), 0)
-            $g_fRaiseHandPhaseMs = TeacherCutscene_SayDurationMs(L10n_Get("T_Refuse"))
+            $g_fRaiseHandPhaseMs = $RAISE_HAND_ANSWER_SAY_MS
             $g_iRaiseHandPhase = $RH_PHASE_REFUSE_SAY
 
         Case $RH_ANS_NO_EFFECT
-            TeacherCutscene_ShowSayBubble(L10n_Get("T_DontKnow"), 0)
-            $g_fRaiseHandPhaseMs = TeacherCutscene_SayDurationMs(L10n_Get("T_DontKnow"))
-            $g_iRaiseHandPhase = $RH_PHASE_SIMPLE_WAIT
+            ; « je ne sais pas » : [T_DontKnow], l'eleve se rassoit, James repart
+            ; au tableau ou il ecrit, et l'eleve lache « ... » (RaiseHand_CbAfterReturn).
+            GameFeedback_PlayAnswerDontKnow($iStudent)
+            $g_bRaiseHandDontKnowBack = True
+            $g_iRaiseHandPhase = $RH_PHASE_IDLE
 
         Case Else
+            ; James explique, l'eleve ecrit, petite explosion. L'effet est
+            ; applique dans la foulee -- il est donc acquis meme si le jeu se ferme
+            ; -- mais ses retours de jeu (coup, etat, soin) passent APRES la
+            ; partition de la reponse, dans la meme file, comme les logs de
+            ; l'original.
+            GameFeedback_PlayAnswerQuestion($iStudent)
             RaiseHand_ApplyAnswerEffect($iKind, $iValue, $iCost, $iStudent)
-            ; Toute reponse qui a un effet fait « parler » James au-dessus de sa
-            ; tete (traits « tap » eparpilles, comme les toc a la porte).
-            Teacher_SpawnTapTextBurst($SCHOOL_PATH_NODE_ATTACK, 0, $RAISE_HAND_TAP_TEXT_OFFSET_Y, _
-                    L10n_Get("T_Speach"), $RAISE_HAND_TAP_TEXT_RGB, $RAISE_HAND_TAP_TEXT_COUNT, $RAISE_HAND_TAP_TEXT_SCATTER)
-            $g_fRaiseHandPhaseMs = ($RAISE_HAND_TAP_TEXT_COUNT * $TCS_TAP_TEXT_STAGGER_MS) + $TCS_TAP_TEXT_LIFE_MS
-            $g_iRaiseHandPhase = $RH_PHASE_SIMPLE_WAIT
+            $g_iRaiseHandPhase = $RH_PHASE_IDLE
     EndSwitch
 EndFunc
 
@@ -1207,6 +1254,8 @@ Func RaiseHand_IsReturnQueued($iStudent)
 EndFunc
 
 Func RaiseHand_QueueReturn($iStudent)
+    ; Il revient avec sa pose de jeu, pas l'air content de son depart.
+    If $iStudent >= 0 And $iStudent < UBound($g_aStudents) Then SkillScore_ClearStudentPose($iStudent)
     ReDim $g_aRaiseHandReturnQueue[UBound($g_aRaiseHandReturnQueue) + 1]
     $g_aRaiseHandReturnQueue[UBound($g_aRaiseHandReturnQueue) - 1] = $iStudent
 EndFunc

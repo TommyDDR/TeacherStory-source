@@ -308,18 +308,26 @@ Func Teacher_FlushCorrectCopiesGrades()
     ReDim $g_aCorrectCopiesGradeQueue[0][2]
 EndFunc
 
+; XP gagnee par James. En classe, c'est le log L_XP de l'original (issue #1137) :
+; « +n XP » au-dessus de lui et le son xp, dans la file des retours de jeu. Hors
+; de la classe (salle des profs, bilan de mission), l'original n'a pas de mise en
+; scene : le texte flottant du jeu reste.
 Func Teacher_AnimateXpGain($iXpDelta)
     If $iXpDelta <= 0 Then
         Return
     EndIf
 
+    If Scene_IsSchool() And Not MissionEnd_IsActive() Then
+        GameFeedback_PlayXp(-1, $iXpDelta)
+        Return
+    EndIf
     Teacher_ShowFloatingText("+" & Int($iXpDelta) & "XP", $TEACHER_XP_CHANGE_COLOR, $TEACHER_XP_CHANGE_OUTLINE_COLOR)
     Sound_PlaySfx($TEACHER_XP_GAIN_SFX)
 EndFunc
 
-; $bSuppressAnimation (issue #682) : quand True, n'affiche pas immediatement le
-; texte "+1 XP" - l'appelant (ex. Student_HandleDefeat/XpGainVfx_Trigger) gere
-; lui-meme le declenchement, une fois son animation dediee terminee.
+; $bSuppressAnimation (issue #682) : quand True, n'affiche pas l'XP gagnee -
+; l'appelant (Student_HandleDefeat) joue lui-meme son retour de jeu, venu de
+; l'eleve vaincu (GameFeedback_PlayXp).
 Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True, $bSuppressAnimation = False)
     If $iXpDelta <= 0 Then
         Return False
@@ -457,79 +465,6 @@ Func Teacher_GetDrinkAnimation($iDrinkType = -1)
     EndSwitch
 
     Return $JAMES_ANIM_FRONT_HEAL1
-EndFunc
-
-Func Teacher_AnimateHpChange($iDelta)
-    If $iDelta = 0 Then
-        Return
-    EndIf
-
-    If $iDelta > 0 Then
-        Local $iFeetX = 0
-        Local $iFeetY = 0
-        Local $iHeadX = 0
-        Local $iHeadY = 0
-        If Teacher_GetDrinkParticlePathPoints($iFeetX, $iFeetY, $iHeadX, $iHeadY) Then
-            Particles_SpawnDrinkStream($iFeetX, $iFeetY, $iHeadX, $iHeadY)
-        EndIf
-    EndIf
-
-    Local $iStartX = 0
-    Local $iStartY = 0
-    If Not Teacher_GetHeadAnchorScreenPoint($iStartX, $iStartY) Then
-        Return
-    EndIf
-
-    Local $iBase = UBound($g_aTeacherHpChanges)
-    ReDim $g_aTeacherHpChanges[$iBase + 1][$TEACHER_FLOAT_COLS]
-    $g_aTeacherHpChanges[$iBase][0] = $iStartX
-    $g_aTeacherHpChanges[$iBase][1] = $iStartY
-    $g_aTeacherHpChanges[$iBase][2] = Abs($iDelta)
-    $g_aTeacherHpChanges[$iBase][3] = ($TEACHER_HP_CHANGE_DASH_MS + $TEACHER_HP_CHANGE_FADE_MS) / 1000
-    $g_aTeacherHpChanges[$iBase][4] = $g_aTeacherHpChanges[$iBase][3]
-    If $iDelta > 0 Then
-        $g_aTeacherHpChanges[$iBase][5] = $TEACHER_HP_CHANGE_TYPE_GAIN
-    Else
-        $g_aTeacherHpChanges[$iBase][5] = $TEACHER_HP_CHANGE_TYPE_LOSS
-    EndIf
-    $g_aTeacherHpChanges[$iBase][6] = $iStartX - Render_ScaledOffset(18)
-    $g_aTeacherHpChanges[$iBase][7] = $iStartY - Render_ScaledOffset(8)
-    If $iDelta > 0 Then
-        $g_aTeacherHpChanges[$iBase][8] = "+" & Abs($iDelta)
-        $g_aTeacherHpChanges[$iBase][9] = 0xFF8080
-    Else
-        $g_aTeacherHpChanges[$iBase][8] = "-" & Abs($iDelta)
-        $g_aTeacherHpChanges[$iBase][9] = 0xFF5C5C
-    EndIf
-    $g_aTeacherHpChanges[$iBase][10] = -1
-    $g_aTeacherHpChanges[$iBase][11] = $TEACHER_HP_CHANGE_DASH_MS
-    $g_aTeacherHpChanges[$iBase][12] = $TEACHER_HP_CHANGE_FADE_MS
-    $g_aTeacherHpChanges[$iBase][$TEACHER_FLOAT_HOLD_MS] = 0
-    $g_aTeacherHpChanges[$iBase][$TEACHER_FLOAT_EASE_IN] = False
-EndFunc
-
-; Sursaut de James (issue #898). Un nouveau coup pendant le sursaut relance le
-; compte a rebours plutot que d'en empiler un second.
-Func Teacher_TriggerHitNudge()
-    $g_hTeacherHitNudgeTimer = TimerInit()
-EndFunc
-
-Func Teacher_GetHitNudgeOffset(ByRef $iDx, ByRef $iDy)
-    $iDx = 0
-    $iDy = 0
-    If $g_hTeacherHitNudgeTimer = 0 Then
-        Return False
-    EndIf
-
-    If TimerDiff($g_hTeacherHitNudgeTimer) >= $TEACHER_HIT_NUDGE_DURATION_MS Then
-        ; Retour instantane a la position d'origine, sans interpolation.
-        $g_hTeacherHitNudgeTimer = 0
-        Return False
-    EndIf
-
-    $iDx = $TEACHER_HIT_NUDGE_OFFSET_X
-    $iDy = $TEACHER_HIT_NUDGE_OFFSET_Y
-    Return True
 EndFunc
 
 Func Teacher_UpdateHpChanges()
@@ -1179,8 +1114,9 @@ Func Teacher_UpdateSpecialAnimation()
             $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetColumnAtMs($iDrinkAnim, $iElapsedMs)
 
             If Not $g_bTeacherSpecialImpactTriggered And $iElapsedMs >= $iParticlesStartMs Then
-                ; Regain d'un objet de boisson : il garde son propre SFX de soin.
-                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim), False, False, False, True)
+                ; Regain d'un objet de boisson : un soin comme les autres
+                ; (L_TeacherHeal, issue #1137 : heal01 puis heal02).
+                Scene_AdjustProfHp(Teacher_GetDrinkHealAmount($iDrinkAnim))
                 $g_bTeacherSpecialImpactTriggered = True
             EndIf
 
@@ -1322,19 +1258,6 @@ Func Teacher_GetPillTimings(ByRef $iThrowMs, ByRef $iImpactMs)
         If $i = $iSteps - 2 Then $iImpactMs = $iAcc
         $iAcc += JamesClip_GetStepMs($iAnim, $i)
     Next
-EndFunc
-
-Func Teacher_GetDrinkParticlePathPoints(ByRef $iFeetX, ByRef $iFeetY, ByRef $iHeadX, ByRef $iHeadY)
-    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
-    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstX = $iScreenX - Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
-    Local $iDstY = $iScreenY - Render_ScaledSize($JAMES_FRAME_HEIGHT) + Render_ScaledSize(4)
-
-    $iFeetX = $iDstX + Int(Render_ScaledSize($JAMES_FRAME_WIDTH) / 2)
-    $iFeetY = $iDstY + Render_ScaledSize($JAMES_FRAME_HEIGHT) - Render_ScaledOffset(4)
-    $iHeadX = $iFeetX
-    $iHeadY = $iDstY + Render_ScaledOffset(7)
-    Return True
 EndFunc
 
 ; Clip vu au dernier tick : une animation posee directement dans

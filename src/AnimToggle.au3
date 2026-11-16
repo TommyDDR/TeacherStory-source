@@ -8,7 +8,8 @@
 ; SAUF ce qui informe le joueur de ce qui vient de se passer :
 ;   - les pertes de vie (icones de perte, trainee du HUD, variations de PV) ;
 ;   - la bulle du nom d'attaque d'un eleve ;
-;   - les gains de note et d'XP des eleves vaincus ;
+;   (les gains de note et d'XP des eleves vaincus sont des retours de jeu depuis
+;   l'issue #1137 : avances en accelere comme les mises en scene) ;
 ;   - la file sequencee (250 ms d'ecart entre deux eleves) ;
 ;   - les animations d'idle (tetes, decor, jauge, aura...).
 ;

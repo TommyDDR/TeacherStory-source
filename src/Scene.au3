@@ -1779,21 +1779,16 @@ Func Scene_CheckEndOfCourseAfterDefeat()
     EndIf
 EndFunc
 
-; SFX joue quand James regagne du self-control (issue #1130) : la boisson garde
-; le sien, toute autre source (repos, skills, etats, cinematiques...) joue l'autre.
-Global Const $TEACHER_DRINK_HEAL_SFX = "assets/sounds/sfx/69__SFX_heal01.wav"
-Global Const $TEACHER_HEAL_SFX = "assets/sounds/sfx/104__SFX_heal02.wav"
-
+; $bSilentHeal : regain sans retour de jeu (l'arret maladie, « Se lever ! », qui a
+; sa propre mise en scene : l'original y remplit la jauge sans log de soin).
 ; $bStudentAttack : degats infliges par une attaque d'eleve (seule source que
 ; Eddy peut bloquer, cf. sa description « resister aux degats des eleves » ;
 ; les couts de skills / degats indirects ne sont plus interceptes, issue #615).
 ; $bStudentSource : degats dont un eleve est a l'origine, attaque directe comme
 ; tick d'un etat negatif porte par James (issue #896). Plus large que
-; $bStudentAttack, qui ne couvre que ce qu'Eddy peut bloquer : seul le SFX de
-; coup en depend, pas les regles de degats.
-; $bDrinkHeal : regain venu d'un objet de boisson, qui joue
-; $TEACHER_DRINK_HEAL_SFX au lieu de $TEACHER_HEAL_SFX (issue #1130).
-Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, $bStudentSource = False, $bDrinkHeal = False)
+; $bStudentAttack, qui ne couvre que ce qu'Eddy peut bloquer : seul le retour de
+; jeu du coup en depend, pas les regles de degats.
+Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, $bStudentSource = False)
     $iDelta = Int($iDelta)
     If $iDelta < 0 And $bStudentAttack And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
         If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
@@ -1832,33 +1827,27 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     EndIf
 
     Local $iAppliedDelta = $g_tScene[$SCENE_PROF_HP] - $iOldHp
-    If $iAppliedDelta <> 0 Then
-        Teacher_AnimateHpChange($iAppliedDelta)
-    EndIf
-    ; Trainee de perte sur la jauge (issue #948). Base sur le delta REELLEMENT
-    ; applique, comme le SFX de coup juste dessous : pas de trainee quand les
-    ; degats sont annules en amont ou que le self-control est deja a zero.
+    ; La jauge (setLife de l'original, issue #948 puis #1137) : trainee de perte et
+    ; etincelles jaunes a la perte, etincelles blanches au gain. Basee sur le delta
+    ; REELLEMENT applique : rien quand les degats sont annules en amont ou que le
+    ; self-control est deja a zero.
     If $iAppliedDelta < 0 Then
         HudLifeLossFx_TriggerLoss()
+    ElseIf $iAppliedDelta > 0 Then
+        HudLifeLossFx_TriggerGain()
     EndIf
-    ; $bSilentHeal : le regain de vie de l'arret maladie ("Se lever !") joue son
-    ; propre SFX (30__SFX_powerUp04.wav via SickLeave_FullHeal) au lieu du heal
-    ; normal ; on coupe alors le SFX de soin par defaut.
+    ; Retours de jeu (issue #1137), sur le meme delta reellement applique :
+    ;   - un regain est un L_TeacherHeal (eclat, heal01 puis heal02, « +n ») ;
+    ;   - une perte venue d'un eleve est un L_TeacherHit (« -n », et James
+    ;     encaisse, sauf si l'attaque a deja mis le coup en scene) ;
+    ;   - toute autre perte est un L_SelfControl : la seule jauge en classe, un
+    ;     « -n » au-dessus de James hors de la classe.
     If $iAppliedDelta > 0 And Not $bSilentHeal Then
-        Sound_PlaySfx($bDrinkHeal ? $TEACHER_DRINK_HEAL_SFX : $TEACHER_HEAL_SFX)
+        GameFeedback_PlayTeacherHeal($iAppliedDelta)
     ElseIf $iAppliedDelta < 0 And $bStudentSource Then
-        ; Base sur le delta reellement applique : pas de son quand les degats
-        ; sont annules en amont (Eddy, assistant etranger) ni quand le
-        ; self-control est deja a zero.
-        ; L'un des deux coups au hasard (issue #896), la famille de l'original
-        ; (« Sfx.playOne([teacherHit01, teacherHit02]) », SfxVariants.au3).
-        Sound_PlaySfx(SfxVariants_PickTeacherHit())
-        ; Sursaut du sprite sur le coup (issue #898), meme declencheur que le SFX.
-        Teacher_TriggerHitNudge()
-        ; Particules et contour rose (US #1023), meme declencheur encore : des
-        ; degats d'eleve REELLEMENT appliques. Le module se tait de lui-meme quand
-        ; la mise en scene en cours declare gerer l'impact elle-meme.
-        TeacherHitFx_Trigger()
+        GameFeedback_PlayTeacherHit(-$iAppliedDelta)
+    ElseIf $iAppliedDelta < 0 Then
+        GameFeedback_PlaySelfControlChange($iAppliedDelta)
     EndIf
 
     ; Self-control bas (issue #820) : a chaque franchissement du seuil vers le

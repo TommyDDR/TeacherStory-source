@@ -416,9 +416,9 @@ Func Render_DrawHudTimeToGraphics($hGraphics, $iHudY)
     Local $fProgress = $fDisplayedTurnElapsed / $iTurnMax
     Local $fTopRatio = 1 - $fProgress
     Local $fBottomRatio = $fProgress
-    Local $iTimeX = Render_HudScaled(284)
-    Local $iTopY = $iHudY + Render_HudScaled(29)
-    Local $iBottomY = $iHudY + Render_HudScaled(51)
+    Local $iTimeX = Render_HudScaled($HUD_HOURGLASS_X)
+    Local $iTopY = $iHudY + Render_HudScaled($HUD_HOURGLASS_TOP_Y)
+    Local $iBottomY = $iHudY + Render_HudScaled($HUD_HOURGLASS_BOTTOM_Y)
 
     Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_TOP, $iTimeX, $iTopY, $fTopRatio, True, True)
     Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_BOTTOM, $iTimeX, $iBottomY, $fBottomRatio, False, True)
@@ -1250,6 +1250,9 @@ EndFunc
 Func Hud_SyncDisplayedResources()
     $g_fHudDisplayedHp = $g_tScene[$SCENE_PROF_HP]
     $g_fHudDisplayedTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
+    ; Sablier resynchronise : pas de grains pour un temps qui n'a pas coule.
+    $g_fHudSandSeenTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_hHudSandTimer = 0
     ; Trainee de perte (issue #948) : ce point de synchro couvre les ecritures de
     ; PV qui ne passent pas par Scene_AdjustProfHp (chargement de partie,
     ; restauration des grandes vacances, fin de mission). Sans ce rappel, un
@@ -1296,6 +1299,40 @@ Func Hud_UpdateDisplayedResources()
     If Abs($g_fHudDisplayedTurnElapsed - $fTurnTarget) < 0.02 Then
         $g_fHudDisplayedTurnElapsed = $fTurnTarget
     EndIf
+    Hud_UpdateHourglassSand($fTurnTarget)
+EndFunc
+
+; Sable du sablier (setTime, Manager.hx l. 4874, issue #1137) : quand le temps
+; change, des grains AP_TXT_COLOR tombent du filet du sablier, a 25 % de son
+; animation de 800 ms quand du temps est perdu, a 80 % quand il est rendu. Le
+; changement est lu quand le sablier se met a bouger (apres les gels ci-dessus).
+Func Hud_UpdateHourglassSand($fTurnTarget)
+    If $fTurnTarget <> $g_fHudSandSeenTurnElapsed Then
+        Local $bLoss = ($fTurnTarget > $g_fHudSandSeenTurnElapsed)
+        $g_fHudSandSeenTurnElapsed = $fTurnTarget
+        $g_iHudSandDelayMs = GameFeedbackRules_SandDelayMs($bLoss)
+        $g_hHudSandTimer = TimerInit()
+    EndIf
+    If $g_hHudSandTimer = 0 Or TimerDiff($g_hHudSandTimer) < $g_iHudSandDelayMs Then Return
+    $g_hHudSandTimer = 0
+    Hud_PlayHourglassSand()
+EndFunc
+
+; Grains semes sur le sable du bas du sablier (le « _fall » de l'original), en
+; coordonnees de COUCHE : comme pour la jauge (HudOrbFx.au3), une unite de couche
+; vaut un pixel design du HUD.
+Func Hud_PlayHourglassSand()
+    If Not $g_bGfxReady Or Not HudOrbFx_IsActive() Or Anim_IsMuted() Then Return
+    Local $iTurnMax = $g_tScene[$SCENE_TURN_MAX]
+    If $iTurnMax <= 0 Then Return
+    Local $fProgress = $g_tScene[$SCENE_TURN_ELAPSED] / $iTurnMax
+    If $fProgress < 0 Then $fProgress = 0
+    If $fProgress > 1 Then $fProgress = 1
+    ; Le sable du bas monte avec le temps ecoule ; les grains naissent 19 unites
+    ; au-dessus de leur ligne de repos (Fx_Sand), donc dans le filet.
+    Local $fDesignY = $HUD_HOURGLASS_BOTTOM_Y + $HUD_HOURGLASS_BOTTOM_H * (1 - $fProgress) - 2
+    Local $fLayerY = ($g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaledOffset($fDesignY)) / $WORLD_RENDER_SCALE
+    Fx_Sand($HUD_HOURGLASS_X + $HUD_HOURGLASS_W / 2, $fLayerY, $FX_COL_SAND)
 EndFunc
 
 Func Hud_UpdateHover($iMouseX, $iMouseY)

@@ -11,8 +11,8 @@
 ; geste de parole qui n'a rien a faire dans une meditation), et aucun Fx ni SFX
 ; n'est pose : la meditation ne se lit QUE dans ce que l'application des effets
 ; produit deja d'elle-meme -- l'icone d'ennui posee sur l'eleve d'un cote, et de
-; l'autre, cote Scene_AdjustProfHp, le « +2 » flottant au-dessus de la tete de
-; James, le jet de particules de soin et $TEACHER_HEAL_SFX.
+; l'autre, cote Scene_AdjustProfHp, le retour de jeu du soin de James (issue
+; #1137 : eclat, heal01 puis heal02, « +2 » au-dessus de sa tete).
 ;
 ; C'est la difference avec « Volonté de fer », dont ce module reprend sinon les
 ; steps a l'identique : « Méditation » est un target_type 'student', donc $bFlipX

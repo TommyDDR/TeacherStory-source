@@ -43,6 +43,9 @@
 ; Variantes de SFX tirees au hasard (#1130). Meme raison : sans dependance au
 ; jeu, lu par les points de jeu qui jouent une chute ou une main levee.
 #include "SfxVariants.au3"
+; Choix purs des retours de jeu (#1137) : texte, couleur, son et duree de chaque
+; log de l'original. Sans dependance au jeu (tests/test_game_feedback.au3).
+#include "GameFeedbackRules.au3"
 ; Clips de James tires du .fla de l'original (#1141) : constantes $JAMES_ANIM_*,
 ; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
 ; au jeu (tests/test_james_clips.au3).
@@ -422,14 +425,6 @@ Global Const $SWAP_EMPTY_SEAT_GLOW_RADIUS = 3
 ; de Student_EnsureAttackGlowBitmap. Les partitions de James (fx.blink, issue
 ; #1134) cuisent le leur dans le meme cache.
 Global Const $STUDENT_ATTACK_GLOW_RING_COUNT = 1
-; Contour de James quand un eleve lui prend du self-control (US #1023). UN anneau,
-; comme celui du chouchou et celui du lanceur d'attaque : l'US demande un contour
-; d'un pixel de large. Rose framboise, la meme teinte que les particules jouees en
-; meme temps ($FX_COL_TEACHER_HIT, gfx/Utils.au3) -- les deux se lisent comme un
-; seul effet. Recopiee et non referencee : gfx/Utils.au3 est inclus AVANT main.au3
-; et n'expose qu'un index de palette, pas un RGB.
-Global Const $COLOR_TEACHER_HIT_GLOW_RGB = 0xE32857
-Global Const $TEACHER_HIT_GLOW_RING_COUNT = 1
 ; Point d'ancrage de la tete de James DANS sa frame (26x37), consomme par
 ; Teacher_GetHeadAnchorScreenPoint / _WorldPoint : popups, +/-HP flottants et
 ; effets de particules qui parlent de « tete ».
@@ -537,7 +532,6 @@ Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_MS = 350
 Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_Y = 40
 Global Const $TEACHER_GO_TO_CLASS_FADE_OUT_MS = 420
 Global Const $TEACHER_HP_CHANGE_TYPE_GAIN = 1
-Global Const $TEACHER_HP_CHANGE_TYPE_LOSS = -1
 Global Enum _
         $PARTICLE_TYPE_BURST = 0, _
         $PARTICLE_TYPE_DRINK, _
@@ -998,7 +992,6 @@ Global Const $SCHOOL_DOOR_OPEN_SFX = "assets/sounds/sfx/65__SFX_doorOpen.wav"
 Global Const $SCHOOL_DOOR_CLOSE_SFX = "assets/sounds/sfx/39__SFX_doorClose.wav"
 Global Const $COURSE_ARRIVAL_JINGLE_SFX = "assets/sounds/sfx/27__SFX_jingle.wav"
 Global Const $GRADE_BONUS_PER_CORRECTED_COPY = 0.5
-Global Const $GRADE_CHANGE_COLOR = 0xFFC90E
 ; Bonus de note applique a l'eleve battu selon son rang (index $STUDENT_ROW).
 ; Row 0 = 1er rang : +2, Row 1 = 2eme : +1, Row 2 = 3eme : +0.
 Global Const $g_aGradeBonusByRow[3] = [2, 1, 0]
@@ -1789,7 +1782,6 @@ Global $g_aStudentBoredomShiftIcons[0][14]
 ; 0=eleve 1=asset 2=srcX 3=srcW 4=srcH 5=drawW 6=drawH
 ; 7=anchorOffsetX (px ecran depuis l'ancre des barres) 8=anchorOffsetY 9=vie restante (s)
 Global $g_aStudentPopIcons[0][10]
-Global $g_aStudentGradeFloats[0][5]
 ; Surbrillance jaune de la ligne d'un eleve dans la liste de gauche au moment ou
 ; il gagne de la note (cours ou correction des copies) : ms restantes par eleve,
 ; indexe comme $g_aStudents. 1 s plein puis fondu de 500 ms vers transparent.
@@ -1826,14 +1818,6 @@ Global Const $TEACHER_FLOAT_HOLD_MS = 13
 Global Const $TEACHER_FLOAT_EASE_IN = 14
 Global Const $TEACHER_FLOAT_COLS = 15
 Global $g_aTeacherHpChanges[0][$TEACHER_FLOAT_COLS]
-; Sursaut de James quand un eleve lui fait perdre du self-control (issue #898) :
-; le sprite se decale d'un cran, tient la position, puis revient d'un coup. Pur
-; decalage de rendu, la position monde ne bouge pas. Timer a 0 = pas de sursaut ;
-; l'etat se deduit entierement du temps ecoule, sans update par frame.
-Global Const $TEACHER_HIT_NUDGE_OFFSET_X = -1
-Global Const $TEACHER_HIT_NUDGE_OFFSET_Y = 1
-Global Const $TEACHER_HIT_NUDGE_DURATION_MS = 500
-Global $g_hTeacherHitNudgeTimer = 0
 ; Textes "tap" flottants ($TCS_TAP_TEXT) : [startX, startY, texte, rgb,
 ; vie restante (s), vie max (s), delai d'apparition restant (s),
 ; rgb contour (-1 = aucun), taille de police,
@@ -1853,16 +1837,6 @@ Global $g_iStaffRoomCupWorldY = 0
 Global $g_iStaffRoomCupFrame = 0
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
-; Animation de gain d'XP a la defaite d'un eleve (issue #682), cf. XpGainVfx.au3.
-; Evenements : [0]=id [1]=eleve [2]=ms ecoules [3]=delta XP [4]=etincelles lancees (bool)
-; [5]=nb etincelles arrivees.
-Global $g_aXpGainVfxEvents[0][6]
-; Etincelles eleve -> James : [0]=startX ecran [1]=startY ecran [2]=endX ecran
-; [3]=endY ecran [4]=delai d'apparition restant ms [5]=ms de vol ecoules [6]=id evenement.
-Global $g_aXpGainVfxSparks[0][7]
-; Anneaux d'arrivee (tete de James) : [0]=centreX ecran [1]=centreY ecran [2]=ms ecoules.
-Global $g_aXpGainVfxRings[0][3]
-Global $g_iXpGainVfxNextId = 1
 ; Textures de nuage de fumee (transition pyjama, issue #539) pre-cuites une fois
 ; (bords irreguliers) puis simplement blittees par particule -> faible cout/frame.
 Global $g_ahSmokePuffBitmaps[0]
@@ -1879,11 +1853,6 @@ Global Const $FOREIGN_ASSISTANT_BREAK_TEXT_COLOR = 0xFFFFA44D
 ; absorption par l'assistant étranger).
 Global Const $TEACHER_RESIST_TEXT_COLOR = 0xFFE9E9E9
 Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
-; Texte flottant "Dégâts X2 !!" (clé [Critic]) affiché au-dessus de l'élève qui
-; subit un coup critique de James : style bordé comme "Résiste", teinte cyan
-; (remplissage clair, contour = même teinte en plus foncé pour rester lisible).
-Global Const $TEACHER_CRIT_TEXT_COLOR = 0xFF49ACC2
-Global Const $TEACHER_CRIT_OUTLINE_COLOR = 0xFF399CB2
 ; Texte flottant "-X" affiché sur l'assistant étranger : HP qu'il a perdus en
 ; absorbant des dégâts à la place de James.
 Global Const $FOREIGN_ASSISTANT_DAMAGE_TEXT_COLOR = 0xFFFDA169
@@ -2038,6 +2007,19 @@ Global $g_fHudDisplayedHp = 0.0
 ; et il est inclus avant le module.
 Global $g_fHudRemoveHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
+; Sable du sablier (setTime de l'original, issue #1137) : la valeur de tours
+; ecoules que le sablier a deja vue partir, et les grains a semer (timer a 0 =
+; rien en attente).
+Global $g_fHudSandSeenTurnElapsed = 0.0
+; Geometrie du sablier, en pixels design du HUD (hudTime1.png 36x20 en haut,
+; hudTime2.png 36x25 en bas).
+Global Const $HUD_HOURGLASS_X = 284
+Global Const $HUD_HOURGLASS_W = 36
+Global Const $HUD_HOURGLASS_TOP_Y = 29
+Global Const $HUD_HOURGLASS_BOTTOM_Y = 51
+Global Const $HUD_HOURGLASS_BOTTOM_H = 25
+Global $g_hHudSandTimer = 0
+Global $g_iHudSandDelayMs = 0
 Global Enum _
         $HUD_SLOT_NONE = -1, _
         $HUD_SLOT_SKILL, _
@@ -2338,7 +2320,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Vieux.au3"
 #include "RenderEffects.au3"
 #include "DecorFx.au3"
-#include "XpGainVfx.au3"
 #include "ForeignAssistant.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
@@ -2369,7 +2350,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
-#include "TeacherHitFx.au3"
 #include "CourseAssistant.au3"
 #include "CourseAssistantVisual.au3"
 #include "LateStudent.au3"
@@ -2398,6 +2378,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Mises en scene des attaques d'ELEVES (US #1006, #1136) : registre, annonce,
 ; fin commune et verrou de phase autour des partitions ci-dessus.
 #include "StudentAttackAnim.au3"
+; Retours de jeu fideles a l'original (issue #1137) : coups, soins, defaite, XP,
+; etats, main levee, joues sur le moteur des partitions ci-dessus.
+#include "GameFeedback.au3"
+#include "GameFeedbackBook.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
 #include "ExerciseWriting.au3"
 ; L'eleve « Au coin » (rendu d'etat, issue #1135) : sa marche au coin et retour.
@@ -5809,7 +5793,6 @@ Func Game_Update()
     Student_UpdateGradeFlashes()
     Particles_Update()
     Shockwaves_Update()
-    XpGainVfx_Update()
     ForeignAssistant_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
     SkillRoulette_Update()
@@ -5869,7 +5852,6 @@ Func Game_Update()
         Student_UpdateHeadTurns()
         Student_UpdateLossIcons()
         Student_UpdatePopIcons()
-        Student_UpdateGradeFloats()
         Student_UpdatePendingDefeatBoredomClears()
         Skills_UpdatePendingSequencedAttacks()
         ; Changement de tour mis en attente (issue #810) : solde ici, une fois
@@ -5905,7 +5887,7 @@ Func Game_Update()
                 ; son propre MissionEnd_Trigger(GAMEOVER), les fins victorieuses
                 ; repassent par la cinematique de sortie de classe une fois James
                 ; libre.
-            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 And UBound($g_aStudentGradeFloats) = 0 And UBound($g_aXpGainVfxEvents) = 0 Then
+            ElseIf UBound($g_aStudentLossIcons) = 0 And UBound($g_aStudentPendingDefeatBoredomClears) = 0 And UBound($g_aPendingSequencedAttacks) = 0 And Not GameFeedback_IsBusy() Then
                 ; Fin victorieuse : cinematique de sortie de classe d'abord
                 ; (issue #638) ; sinon (game over...) bilan direct comme avant.
                 If Not School_TryStartCourseEndCutscene($g_iMissionPendingEndCause) Then
@@ -6415,7 +6397,6 @@ Func Render_DrawScene()
         ; Avion en papier en vol (US #1009) : meme regime, par-dessus la scene.
         StudentPaperPlane_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
-        XpGainVfx_Draw()
         HeadTraits_Draw()
         ForeignAssistant_DrawSummonVfx()
         Render_DrawTeacherHpChanges()
@@ -6424,7 +6405,6 @@ Func Render_DrawScene()
         ; (« Oops! » du lanceur pendant « Passe un truc », US #745).
         Render_DrawStudentLossIcons()
         Render_DrawStudentPopIcons()
-        Render_DrawStudentGradeFloats()
         ; Overlays de l'assistant de cours (issue #615) : projectile crotte de
         ; nez + bulle de replique, dans la couche des textes flottants.
         AssistVisual_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])

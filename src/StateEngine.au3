@@ -60,16 +60,11 @@ Global Const $STATE_LOGIC_SIMPLE = "simple"
 Global Const $STATE_LOGIC_SCRIPTED = "scripted"
 Global Const $STATE_DURATION_INFINITE = -1
 
-; Feedback d'application d'un etat sur un eleve (US #759) : son + nom de l'etat
-; en texte "tap" blanc, a CHAQUE application (y compris quand l'etat etait deja
-; actif et que seule sa duree / sa pile est rafraichie). Le texte demarre sur la
-; tete de l'eleve (haut de son composite, cf. $STUDENT_COMPOSITE_TOP) et monte
-; en ease-out, selon les reglages partages $STUDENT_TAP_TEXT_RISE_PX /
-; $STUDENT_TAP_TEXT_LIFE_MS ; la montee est portee par
-; Render_DrawTeacherTapTexts. Le son depend du type de l'etat : bonus
-; (type > 0) ou malus / critique.
-Global Const $STATE_APPLY_SFX_BONUS = "assets/sounds/sfx/94__SFX_buff.wav"
-Global Const $STATE_APPLY_SFX_MALUS = "assets/sounds/sfx/46__SFX_debuff02.wav"
+; Feedback d'application d'un etat sur un eleve (US #759, fidele a l'original
+; depuis l'issue #1137) : le retour de jeu L_AddState (GameFeedback.au3), a
+; CHAQUE application (y compris quand l'etat etait deja actif et que seule sa
+; duree / sa pile est rafraichie). Le blanc des textes « tap » des eleves reste
+; ici : d'autres repliques s'en servent.
 Global Const $STATE_APPLY_TAP_RGB = 0xFFFFFF ; blanc, cf. $COLOR_WHITE (les taps prennent du RGB, pas de l'ARGB)
 Global Const $STATE_APPLY_TAP_OFFSET_X = 6
 
@@ -317,8 +312,7 @@ EndFunc
 ; Silencieux hors scene ecole, sur un eleve absent (retard, exclusion, toilettes)
 ; ou battu : son sprite n'est alors pas a l'ecran.
 ; $bNewState : l'etat vient d'etre POSE (et non simplement rafraichi sur un eleve
-; qui le portait deja). Seul l'endormissement s'en sert (US #818) : ses « z » et
-; ses bulles marquent la transition, pas chaque reapplication.
+; qui le portait deja). L'original ne fait pas la difference : il n'est plus lu.
 Func State_NotifyStateApplied($iStudentId, $iEtatId, $bNewState = False)
     If $g_bStateFeedbackSuppressed Then
         Return
@@ -335,30 +329,11 @@ Func State_NotifyStateApplied($iStudentId, $iEtatId, $bNewState = False)
         Return
     EndIf
 
-    If State_GetDefinitionType($iEtatId) > 0 Then
-        Sound_PlaySfx($STATE_APPLY_SFX_BONUS)
-    Else
-        Sound_PlaySfx($STATE_APPLY_SFX_MALUS)
-    EndIf
-
-    Teacher_SpawnStudentTapText($iStudentId, $sStateName)
-
-    ; Endormissement (US #818) : « z » en texte tap + bulles a hauteur des bras,
-    ; a la seule pose de l'etat.
-    ; Une attaque d'eleve qui met elle-meme en scene l'etat qu'elle pose
-    ; (« Endormi », « Enerve », issue #1136) : sa partition joue la figure de
-    ; l'original, la figure du jeu ne s'y ajoute pas.
-    Local $bStaged = StudentAttackAnim_StagesStateFx($iStudentId)
-    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ASLEEP And Not $bStaged Then
-        SleepBubble_SpawnFallAsleepVfx($iStudentId)
-    EndIf
-
-    ; Enervement (US #1000) : teinte rouge de la tete, nuage et papiers, a la
-    ; seule pose de l'etat -- le visage triste, lui, tient tant que l'etat tient
-    ; et vient de $STATE_VFX_TABLE.
-    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ANGRY And Not $bStaged Then
-        StateFx_BeginAngerFlash($iStudentId)
-    EndIf
+    ; L_AddState de l'original (issue #1137) : le nom de l'etat au-dessus de
+    ; l'eleve, la figure propre a l'etat (chouchou, boude, enerve...), puis buff
+    ; pour un etat positif, debuff02 sinon. Le visage triste de l'enerve, lui,
+    ; tient tant que l'etat tient et vient de $STATE_VFX_TABLE.
+    GameFeedback_PlayStateAdded($iStudentId, $iEtatId, $sStateName, (State_GetDefinitionType($iEtatId) > 0))
 EndFunc
 
 Func State_GetEffectsForTiming($iEtatId, $sTiming)

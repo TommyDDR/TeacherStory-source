@@ -64,10 +64,9 @@ Global $g_bStudentAttackTeacherHeld = False
 Global $g_bStudentAttackTeacherWasBack = False
 Global $g_bStudentAttackTeacherWasFlipped = False
 
-; Registre : id d'attaque -> nom de la fonction qui construit sa partition,
-; debrayage de la reaction commune aux degats de James (US #1023), et de la figure
-; que le jeu joue a la pose de l'etat (endormi, enerve).
-Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_OWN_HIT_FX, $SATKREG_OWN_STATE_FX, $SATKREG_COLS
+; Registre : id d'attaque -> nom de la fonction qui construit sa partition, et
+; debrayage de la reaction de James a ses degats (le « hitSkip » de l'original).
+Global Enum $SATKREG_ID = 0, $SATKREG_BUILDER, $SATKREG_OWN_HIT_FX, $SATKREG_COLS
 Global $g_aStudentAttackAnimRegistry[0][$SATKREG_COLS]
 Global $g_bStudentAttackAnimRegistered = False
 
@@ -82,20 +81,15 @@ Func StudentAttackAnim_EnsureRegistered()
 EndFunc
 
 ; $bOwnHitFx = cette attaque met l'impact sur James en scene ELLE-MEME ; la
-; reaction commune aux degats (US #1023 : particules roses et contour en fondu)
-; ne doit donc pas s'y ajouter -- le « teacher.cd.set("hitSkip", 30) » de
-; l'eclair.
-;
-; $bOwnStateFx = la partition joue elle-meme la figure de l'etat qu'elle pose (la
-; pose de l'etat Angry de l'original, les « z » de l'endormi) : la figure que le
-; jeu joue a la pose de l'etat (State_NotifyStateApplied) ne s'y ajoute pas.
-Func StudentAttackAnim_Register($iAttackId, $sBuilder, $bOwnHitFx = False, $bOwnStateFx = False)
+; reaction de James a ses degats (L_TeacherHit, issue #1137 : saut, surprise,
+; clignotement, pose touche) ne doit donc pas s'y ajouter -- le
+; « teacher.cd.set("hitSkip", 30) » de l'eclair. Le « -n » s'affiche quand meme.
+Func StudentAttackAnim_Register($iAttackId, $sBuilder, $bOwnHitFx = False)
     Local $iRow = UBound($g_aStudentAttackAnimRegistry)
     ReDim $g_aStudentAttackAnimRegistry[$iRow + 1][$SATKREG_COLS]
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_ID] = Int($iAttackId)
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_BUILDER] = $sBuilder
     $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_HIT_FX] = $bOwnHitFx
-    $g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_STATE_FX] = $bOwnStateFx
 EndFunc
 
 ; LES MISES EN SCENE DEDIEES SE DECLARENT ICI, une ligne chacune. Les ids sont
@@ -138,9 +132,9 @@ Func StudentAttackAnim_RegisterAll()
     StudentAttackAnim_Register(34, "StudentAttackScore_BuildBoredom")
     StudentAttackAnim_Register(25, "StudentAttackScore_BuildDemotivation")   ; Demotivation, l. 8095
     StudentAttackAnim_Register(13, "StudentAttackScore_BuildInvisibility")   ; Cape d'invisibilite, l. 8113
-    ; Les deux jouent la figure de leur etat : celle du jeu ne s'y ajoute pas.
-    StudentAttackAnim_Register(31, "StudentAttackScore_BuildAsleep", False, True) ; Endormi, l. 8121
-    StudentAttackAnim_Register(32, "StudentAttackScore_BuildAngry", False, True)  ; Enerve, l. 5526
+    StudentAttackAnim_Register(31, "StudentAttackScore_BuildAsleep")         ; Endormi, l. 8121
+    ; Enerve : sa figure est celle de la pose de l'etat (retour de jeu L_AddState).
+    StudentAttackAnim_Register(32, "StudentAttackScore_BuildAngry")          ; Enerve, l. 5526
     StudentAttackAnim_Register(46, "StudentAttackScore_BuildChewing")        ; Machouillage, l. 4996
     ; Add_Lol (l. 8137) : pas de branche « start », seule l'annonce.
     StudentAttackAnim_Register(50, "StudentAttackScore_BuildNone")           ; Mort de rire
@@ -186,18 +180,6 @@ Func StudentAttackAnim_SuppressesTeacherHitFx()
     If $g_iStudentAttackAnimIndex < 0 Or $g_iStudentAttackAnimIndex >= UBound($g_aStudentAttacks) Then Return False
 
     Return StudentAttackAnim_HasOwnHitFx(Int($g_aStudentAttacks[$g_iStudentAttackAnimIndex][$STUDENT_ATTACK_DEF_ID]))
-EndFunc
-
-; La partition en cours joue-t-elle elle-meme la figure de l'etat que cet eleve
-; recoit ? Vrai pendant le solde d'une attaque declaree $bOwnStateFx, sur son
-; lanceur -- cible 'self' de « Endormi » et « Enerve ».
-Func StudentAttackAnim_StagesStateFx($iStudent)
-    If Not $g_bStudentAttackAnimPlaying Then Return False
-    If Int($iStudent) <> $g_iStudentAttackAnimStudent Then Return False
-    If $g_iStudentAttackAnimIndex < 0 Or $g_iStudentAttackAnimIndex >= UBound($g_aStudentAttacks) Then Return False
-    Local $iRow = StudentAttackAnim_FindRegistryIndex(Int($g_aStudentAttacks[$g_iStudentAttackAnimIndex][$STUDENT_ATTACK_DEF_ID]))
-    If $iRow < 0 Then Return False
-    Return ($g_aStudentAttackAnimRegistry[$iRow][$SATKREG_OWN_STATE_FX] = True)
 EndFunc
 
 ;--- Construction de la partition -------------------------------------------
