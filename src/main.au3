@@ -33,6 +33,9 @@
 ; ($NAV_SPOT_*...) sont lues par toutes les mises en scene de la classe.
 #include "NavGrid.au3"
 #include "NavMover.au3"
+; Cadence des animations de marche (#1162) : James au pas, eleves sur le cycle
+; « walk » de l'original. Sans dependance au jeu (tests/test_walk_cadence.au3).
+#include "WalkCadence.au3"
 ; Courbes des effets d'etat temporises (#1000). Meme raison d'etre incluse ICI :
 ; le module ne depend de rien, et ses constantes ($STATE_FX_ANGER_TINT_STEPS...)
 ; sont lues par le rendu comme par le pilote.
@@ -361,14 +364,11 @@ Global Const $STUDENT_ETAT_ID_CRITERIUM = 26
 ; raison -- c'est lui qui envoie l'eleve au coin et l'y tient (StudentCorner.au3).
 Global Const $STUDENT_ETAT_ID_CORNER = 37
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
-; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
-; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
-; la pose au repos debout (colonne 0) et n'est jamais adressee.
+; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les 8
+; premieres colonnes sont l'animation « walk » de l'original (la colonne 0 est la
+; pose au repos debout, la 4 son doublon), jouee pendant la marche (WalkCadence,
+; US #1162) ; les poses ci-dessous suivent.
 Global Const $STUDENT_ARMS_IDLE_STAND = 0
-Global Const $STUDENT_ARMS_WALK_FIRST = 1
-Global Const $STUDENT_ARMS_WALK_FRAME_COUNT = 3
-Global Const $STUDENT_ARMS_RUN_FIRST = 5
-Global Const $STUDENT_ARMS_RUN_FRAME_COUNT = 3
 Global Const $STUDENT_ARMS_CROSSED = 8
 Global Const $STUDENT_ARMS_HOLD_HEAD = 9
 Global Const $STUDENT_ARMS_IDLE_SEATED = 10
@@ -395,8 +395,6 @@ Global Const $STUDENT_LAYER_FOOT_OFFSET_Y = 15
 ; frames de 11x5 jouees en boucle pendant la marche. Le cycle complet vaut donc
 ; cadence * nombre de frames ; chaque eleve est dephase de son index * ce pas
 ; pour que la classe entiere ne marche pas au meme rythme.
-Global Const $STUDENT_FOOT_FRAME_COUNT = 6
-Global Const $STUDENT_FOOT_PHASE_MS = 70
 Global Const $STUDENT_LAYER_ARMS_OFFSET_X = -3
 Global Const $STUDENT_LAYER_ARMS_OFFSET_Y = 0
 Global Const $STUDENT_LAYER_HEAD_OFFSET_X = 0

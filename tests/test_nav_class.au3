@@ -45,6 +45,10 @@ EndFunc
 Func Teacher_UpdateAnimationFrame()
 EndFunc
 
+Func Teacher_AdvanceWalkCadence($fSpeed, $fDeltaMs)
+    #forceref $fSpeed, $fDeltaMs
+EndFunc
+
 Func Render_CreateSolidBrush($iColor)
     #forceref $iColor
     Return 0

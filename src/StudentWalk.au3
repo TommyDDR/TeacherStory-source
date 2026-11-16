@@ -59,7 +59,10 @@ Global Const $SWALK_TO_SEAT = 7
 ; Attente avant le premier pas (ms) : le second eleve d'un echange part 200 ms
 ; apres le premier (L_SwapTo : 200 >> _nextSwap(), US #1161).
 Global Const $SWALK_DELAY_MS = 8
-Global Const $SWALK_MAX = 9
+; Temps de marche depuis le debut du trajet (ms) : l'animation « walk » repart de
+; sa premiere image a chaque trajet (followPath, US #1162).
+Global Const $SWALK_ANIM_MS = 9
+Global Const $SWALK_MAX = 10
 Global $g_aStudentWalkers[0][$SWALK_MAX]
 
 Global Enum _
@@ -243,6 +246,17 @@ Func StudentWalk_SitDown($iStudent)
     StudentWalk_RemoveWalker($iWalker)
 EndFunc
 
+; Image (0..7) de l'animation « walk » de l'eleve, -1 s'il ne marche pas (assis,
+; debout, depart differe, fondu a la porte). Bras et jambes la jouent ensemble
+; (US #1162) ; a l'arrivee l'animation s'arrete sur l'image 0.
+Func StudentWalk_GetWalkStep($iStudent)
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    If $iWalker < 0 Then Return -1
+    If Number($g_aStudentWalkers[$iWalker][$SWALK_DELAY_MS]) > 0 Then Return -1
+    If Not NavMover_IsMoving(Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER])) Then Return -1
+    Return WalkCadence_StudentStep(Number($g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS]))
+EndFunc
+
 ; True quand l'eleve marche vers la droite : son sprite est alors flippe
 ; horizontalement au rendu (issue #583). False s'il ne marche pas.
 Func StudentWalk_IsFacingRight($iStudent)
@@ -308,6 +322,7 @@ Func StudentWalk_GotoCell($iStudent, $iX, $iY, $iExitMode, $fMul = 1.0, $bToSeat
     Local $iWalker = StudentWalk_EnsureWalker($iStudent)
     $g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE] = $iExitMode
     $g_aStudentWalkers[$iWalker][$SWALK_TO_SEAT] = ($bToSeat ? 1 : 0)
+    $g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS] = 0
     Local $iMover = Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER])
     If $bToSeat Then
         NavMover_SetFinalInCase($iMover, $NAV_SEAT_INCASE_X, $NAV_SEAT_INCASE_Y)
@@ -383,6 +398,7 @@ Func StudentWalk_AdvanceWalker($iWalker, $fDeltaMs)
 
     Local $iMover = Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER])
     If NavMover_IsMoving($iMover) Then
+        $g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS] = Number($g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS]) + $fDeltaMs
         NavMover_Update($iMover, $fDeltaMs)
         StudentWalk_WriteAnchor($iWalker)
         ; Sens de marche d'apres le pas : un pas sur place garde l'orientation.

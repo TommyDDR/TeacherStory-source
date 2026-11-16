@@ -580,6 +580,9 @@ Func Teacher_Update()
 
         $g_tScene[$SCENE_PROF_X] += $fMoveX
         $g_tScene[$SCENE_PROF_Y] += $fMoveY
+        If $fMoveX <> 0 Or $fMoveY <> 0 Then
+            Teacher_AdvanceWalkCadence(WalkCadence_PxPerSecToCasesPerFrame($JAMES_MOVE_SPEED, $NAV_CASE_WORLD_LENGTH), $fDeltaSeconds * 1000)
+        EndIf
         If($fMoveX <> 0 Or $fMoveY <> 0) Then
             ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
         EndIf
@@ -1005,6 +1008,9 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
     Local $fStepRatio = $fSpeed / $fDistance
     $g_tScene[$SCENE_PROF_X] += $fDeltaX * $fStepRatio
     $g_tScene[$SCENE_PROF_Y] += $fDeltaY * $fStepRatio
+    ; Cadence de marche a la vitesse reelle (US #1162), ramenee en cases/image.
+    Teacher_AdvanceWalkCadence(WalkCadence_PxPerSecToCasesPerFrame($fSpeed / Engine_GetMoveDeltaSeconds(), $NAV_CASE_WORLD_LENGTH), _
+            Engine_GetMoveDeltaSeconds() * 1000)
 
     $g_tScene[$SCENE_PROF_FACING_BACK] = ($fDeltaY < 0)
     $g_tScene[$SCENE_PROF_FLIP_X] = ($fDeltaX <= 0)
@@ -1092,6 +1098,16 @@ EndFunc
 ; Clip vu au dernier tick : une animation posee directement dans
 ; $SCENE_PROF_ANIM, sans Teacher_SetAnimation, relance aussi son horloge.
 Global $g_iTeacherClipAnimSeen = -1
+; Marche de James (US #1162) : minuterie et image du clip de marche, avancees au
+; pas par Teacher_AdvanceWalkCadence (walkAnimTimer de l'original).
+Global $g_fTeacherWalkAnimTimer = 0
+Global $g_iTeacherWalkStep = 0
+
+; Une image de deplacement de James a la vitesse $fSpeed (cases par image) : la
+; cadence du clip de marche suit la vitesse (Teacher.update, US #1162).
+Func Teacher_AdvanceWalkCadence($fSpeed, $fDeltaMs)
+    $g_iTeacherWalkStep += WalkCadence_TeacherAdvance($g_fTeacherWalkAnimTimer, $fSpeed, $fDeltaMs)
+EndFunc
 
 Func Teacher_SetAnimation($iAnim)
     If $g_tScene[$SCENE_PROF_ANIM] = $iAnim Then
@@ -1106,8 +1122,8 @@ EndFunc
 
 ; Fait avancer l'image de James (issue #1141). $SCENE_PROF_FRAME est une COLONNE
 ; de la feuille, c.-a-d. une image distincte du clip. Trois rythmes :
-;   - marche : la sequence de l'original a cadence fixe ($WALK_FRAME_DEFAULT_MS par
-;     etape) -- l'original la fait avancer au pas, pas a sa timeline ;
+;   - marche : la sequence de l'original, avancee au pas selon la vitesse
+;     (Teacher_AdvanceWalkCadence, US #1162) -- pas a sa timeline ;
 ;   - cadence imposee par une cinematique ($g_iTeacherCutsceneAnimFrameMs) : les
 ;     colonnes en boucle a ce rythme, comme avant #1141 ;
 ;   - sinon : la sequence de l'original avec ses durees par image et son mode de
@@ -1121,14 +1137,22 @@ Func Teacher_UpdateAnimationFrame()
 
     Local $iAnim = $g_tScene[$SCENE_PROF_ANIM]
     If $iAnim <> $g_iTeacherClipAnimSeen Then
+        ; Il se met a marcher : le clip de marche repart de sa premiere image
+        ; (passer de face a dos garde le pas en cours).
+        If Teacher_IsWalkAnimation($iAnim) And Not Teacher_IsWalkAnimation($g_iTeacherClipAnimSeen) Then
+            $g_iTeacherWalkStep = 0
+            $g_fTeacherWalkAnimTimer = 0
+        EndIf
         $g_iTeacherClipAnimSeen = $iAnim
         $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     EndIf
     Local $iElapsed = Int(TimerDiff($g_tScene[$SCENE_PROF_ANIM_TIMER]))
 
     If Teacher_IsWalkAnimation($iAnim) Then
+        ; L'image avance au pas (Teacher_AdvanceWalkCadence), pas a l'horloge.
         Local $iSteps = JamesClip_GetStepCount($iAnim)
-        $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetStepColumn($iAnim, Mod(Int($iElapsed / $WALK_FRAME_DEFAULT_MS), $iSteps))
+        If $iSteps < 1 Then $iSteps = 1
+        $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetStepColumn($iAnim, Mod($g_iTeacherWalkStep, $iSteps))
         Return
     EndIf
 

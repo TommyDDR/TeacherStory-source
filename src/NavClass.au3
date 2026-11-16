@@ -481,8 +481,11 @@ EndFunc
 Func NavClass_TeacherUpdate($bWalkAnim = True)
     Local $iMover = NavClass_GetTeacherMover()
     If Not NavMover_IsMoving($iMover) Then Return True
-    Local $bArrived = NavMover_Update($iMover, NavClass_GetDeltaMs())
+    Local $fDeltaMs = NavClass_GetDeltaMs()
+    Local $bArrived = NavMover_Update($iMover, $fDeltaMs)
     NavClass_WriteTeacherWorld()
+    ; Cadence du clip de marche a la vitesse de l'image (US #1162).
+    Teacher_AdvanceWalkCadence(NavMover_GetCurrentSpeed($iMover), $fDeltaMs)
     If NavMover_IsMoving($iMover) And Not $bArrived Then
         Local $iDx = 0, $iDy = 0
         NavMover_GetDir($iMover, $iDx, $iDy)
