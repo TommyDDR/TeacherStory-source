@@ -30,7 +30,11 @@ Func Render_DrawHud()
     Local $iHudY = $g_tEngine[$ENGINE_HUD_TOP]
     Render_EnsureHudCache()
     If $g_hHudBitmap <> 0 Then
-        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHudBitmap, 0, $iHudY)
+        ; Des grains coulent dans le sablier (issue #1137) : ils passent derriere le
+        ; verre, le rectangle du sablier est recompose ; sinon le cache d'un bloc.
+        If Not Render_DrawHudWithSand($iHudY) Then
+            _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHudBitmap, 0, $iHudY)
+        EndIf
     EndIf
     ; Glow de survol : dessine par-dessus le HUD cache, hors cache (pour ne pas le
     ; reconstruire a chaque mouvement de souris sur le HUD).
@@ -312,9 +316,13 @@ Func Render_RebuildHudCache($sHudKey)
     Render_DrawHudLifeToGraphics($g_hHudGraphics, 0)
     Render_DrawHudTimeToGraphics($g_hHudGraphics, 0)
     Render_DrawHudIconsToGraphics($g_hHudGraphics, 0)
+    ; Sable du sablier (issue #1137) : le rectangle du sablier tel qu'il est SOUS le
+    ; verre, pour y faire couler les grains derriere hudOver.png.
+    Render_CaptureHudSandUnder()
     Render_DrawAssetScreenToGraphics($g_hHudGraphics, $ASSET_HUD_OVER, 0, 0, $HUD_LOGICAL_SCALE)
     Render_DrawHudCountersToGraphics($g_hHudGraphics, 0)
     Render_DrawHudDebugSkillsToGraphics($g_hHudGraphics, 0)
+    Render_BuildHudSandOver()
     $g_bHudRenderingToCache = False
     $g_sHudCacheKey = $sHudKey
 EndFunc
@@ -1253,6 +1261,7 @@ Func Hud_SyncDisplayedResources()
     ; Sablier resynchronise : pas de grains pour un temps qui n'a pas coule.
     $g_fHudSandSeenTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
     $g_hHudSandTimer = 0
+    ReDim $g_aHudSandGrains[0][$HUD_SAND_COLS]
     ; Trainee de perte (issue #948) : ce point de synchro couvre les ecritures de
     ; PV qui ne passent pas par Scene_AdjustProfHp (chargement de partie,
     ; restauration des grandes vacances, fin de mission). Sans ce rappel, un
@@ -1265,6 +1274,8 @@ Func Hud_UpdateDisplayedResources()
     If $fDeltaSeconds <= 0 Then
         Return
     EndIf
+    ; Les grains de sable du sablier tombent meme quand le sablier est gele.
+    Hud_UpdateSandGrains($g_tEngine[$ENGINE_DELTA_MS])
 
     Local $fHpTarget = $g_tScene[$SCENE_PROF_HP]
     Local $fLerpFactor = 1 - Exp(-8 * $fDeltaSeconds)
@@ -1303,7 +1314,7 @@ Func Hud_UpdateDisplayedResources()
 EndFunc
 
 ; Sable du sablier (setTime, Manager.hx l. 4874, issue #1137) : quand le temps
-; change, des grains AP_TXT_COLOR tombent du filet du sablier, a 25 % de son
+; change, des grains AP_TXT_COLOR tombent du filet du sablier, derriere son verre, a 25 % de son
 ; animation de 800 ms quand du temps est perdu, a 80 % quand il est rendu. Le
 ; changement est lu quand le sablier se met a bouger (apres les gels ci-dessus).
 Func Hud_UpdateHourglassSand($fTurnTarget)
@@ -1318,21 +1329,203 @@ Func Hud_UpdateHourglassSand($fTurnTarget)
     Hud_PlayHourglassSand()
 EndFunc
 
-; Grains semes sur le sable du bas du sablier (le « _fall » de l'original), en
-; coordonnees de COUCHE : comme pour la jauge (HudOrbFx.au3), une unite de couche
-; vaut un pixel design du HUD.
+; Seme les grains de fx.sand (Fx.hx l. 706) dans le filet du sablier, en pixels design
+; du HUD. Ils ne passent PAS par le moteur de particules : sa couche est composee
+; par-dessus tout le HUD, et le sable doit couler derriere le verre (hudOver.png). Le
+; HUD les simule et les dessine lui-meme (Hud_UpdateSandGrains, Render_DrawHudSand),
+; selon la recette de l'original :
+;   new Particle(x + rnd(0,1,true), y + rnd(0,1,true) - 19); drawBox(1,1, col, rnd(0.2,0.4));
+;   gy = rnd(0.03,0.05); delay = i*2 + rnd(0,8); life = 35; bounce = 0.1;
+;   onBounce : dx = rnd(0.1,0.3,true); dy = rnd(0.1,0.3); groundY = y; gy = 0;
+; Le sol et la ligne de repos sont la surface du sable du bas, qui monte avec le temps
+; ecoule : les grains tombent du filet puis grenaillent a sa surface.
 Func Hud_PlayHourglassSand()
-    If Not $g_bGfxReady Or Not HudOrbFx_IsActive() Or Anim_IsMuted() Then Return
+    If Not HudOrbFx_IsActive() Or Anim_IsMuted() Then Return
     Local $iTurnMax = $g_tScene[$SCENE_TURN_MAX]
     If $iTurnMax <= 0 Then Return
     Local $fProgress = $g_tScene[$SCENE_TURN_ELAPSED] / $iTurnMax
     If $fProgress < 0 Then $fProgress = 0
     If $fProgress > 1 Then $fProgress = 1
-    ; Le sable du bas monte avec le temps ecoule ; les grains naissent 19 unites
-    ; au-dessus de leur ligne de repos (Fx_Sand), donc dans le filet.
-    Local $fDesignY = $HUD_HOURGLASS_BOTTOM_Y + $HUD_HOURGLASS_BOTTOM_H * (1 - $fProgress) - 2
-    Local $fLayerY = ($g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaledOffset($fDesignY)) / $WORLD_RENDER_SCALE
-    Fx_Sand($HUD_HOURGLASS_X + $HUD_HOURGLASS_W / 2, $fLayerY, $FX_COL_SAND)
+    Local $fRestY = $HUD_HOURGLASS_BOTTOM_Y + $HUD_HOURGLASS_BOTTOM_H * (1 - $fProgress) - 2
+    Local $fX = $HUD_HOURGLASS_X + $HUD_HOURGLASS_W / 2
+
+    Local $iBase = UBound($g_aHudSandGrains)
+    ReDim $g_aHudSandGrains[$iBase + $CFG_SAND_COUNT][$HUD_SAND_COLS]
+    For $i = 0 To $CFG_SAND_COUNT - 1
+        Local $r = $iBase + $i
+        $g_aHudSandGrains[$r][$HUD_SAND_X] = $fX + Utils_Rnd(0, $CFG_SAND_JITTER, True)
+        $g_aHudSandGrains[$r][$HUD_SAND_Y] = $HUD_HOURGLASS_NECK_Y + Utils_Rnd(0, $CFG_SAND_JITTER, True)
+        $g_aHudSandGrains[$r][$HUD_SAND_DX] = 0
+        $g_aHudSandGrains[$r][$HUD_SAND_DY] = 0
+        $g_aHudSandGrains[$r][$HUD_SAND_GY] = Random($CFG_SAND_GY_MIN, $CFG_SAND_GY_MAX)
+        $g_aHudSandGrains[$r][$HUD_SAND_GROUND] = $fRestY
+        $g_aHudSandGrains[$r][$HUD_SAND_REST] = $fRestY
+        $g_aHudSandGrains[$r][$HUD_SAND_BOX_ALPHA] = Random($CFG_SAND_ALPHA_MIN, $CFG_SAND_ALPHA_MAX)
+        $g_aHudSandGrains[$r][$HUD_SAND_LIFE] = $CFG_SAND_LIFE
+        $g_aHudSandGrains[$r][$HUD_SAND_ALPHA] = 1
+        $g_aHudSandGrains[$r][$HUD_SAND_DELAY] = $i * $CFG_SAND_DELAY_STEP + Random(0, $CFG_SAND_DELAY_RND)
+    Next
+EndFunc
+
+; Une passe de simulation des grains, a la base de temps de Flash (comme le moteur de
+; particules : gravite, mouvement, puis collision avec le sol), et leur disparition :
+; vie epuisee, l'alpha fond de $CFG_FADE_OUT_SPEED par frame.
+Func Hud_UpdateSandGrains($fDeltaMs)
+    If UBound($g_aHudSandGrains) = 0 Then Return
+    Local $fStep = $fDeltaMs / $CFG_SIM_STEP_MS
+    If $fStep > $CFG_MAX_STEP Then $fStep = $CFG_MAX_STEP
+
+    Local $iWrite = 0
+    For $i = 0 To UBound($g_aHudSandGrains) - 1
+        Local $bAlive = True
+        If $g_aHudSandGrains[$i][$HUD_SAND_DELAY] > 0 Then
+            $g_aHudSandGrains[$i][$HUD_SAND_DELAY] -= $fStep
+        Else
+            If $g_aHudSandGrains[$i][$HUD_SAND_LIFE] > 0 Then
+                $g_aHudSandGrains[$i][$HUD_SAND_LIFE] -= $fStep
+            Else
+                $g_aHudSandGrains[$i][$HUD_SAND_ALPHA] -= $CFG_FADE_OUT_SPEED * $fStep
+                If $g_aHudSandGrains[$i][$HUD_SAND_ALPHA] <= 0 Then $bAlive = False
+            EndIf
+            Local $fDY = $g_aHudSandGrains[$i][$HUD_SAND_DY] + $g_aHudSandGrains[$i][$HUD_SAND_GY] * $fStep
+            Local $fDX = $g_aHudSandGrains[$i][$HUD_SAND_DX]
+            Local $fY = $g_aHudSandGrains[$i][$HUD_SAND_Y] + $fDY * $fStep
+            $g_aHudSandGrains[$i][$HUD_SAND_X] += $fDX * $fStep
+            If $fDY > 0 And $fY >= $g_aHudSandGrains[$i][$HUD_SAND_GROUND] Then
+                ; Rebond nu (un pixel au-dessus du sol), aussitot ecrase par onBounce.
+                $fY = $g_aHudSandGrains[$i][$HUD_SAND_GROUND] - 1
+                $fDY = Random($CFG_SAND_BOUNCE_DY_MIN, $CFG_SAND_BOUNCE_DY_MAX)
+                $g_aHudSandGrains[$i][$HUD_SAND_DX] = Utils_Rnd($CFG_SAND_BOUNCE_DX_MIN, $CFG_SAND_BOUNCE_DX_MAX, True)
+                $g_aHudSandGrains[$i][$HUD_SAND_GROUND] = $g_aHudSandGrains[$i][$HUD_SAND_REST]
+                $g_aHudSandGrains[$i][$HUD_SAND_GY] = 0
+            EndIf
+            $g_aHudSandGrains[$i][$HUD_SAND_Y] = $fY
+            $g_aHudSandGrains[$i][$HUD_SAND_DY] = $fDY
+        EndIf
+        If Not $bAlive Then ContinueLoop
+        If $iWrite <> $i Then
+            For $c = 0 To $HUD_SAND_COLS - 1
+                $g_aHudSandGrains[$iWrite][$c] = $g_aHudSandGrains[$i][$c]
+            Next
+        EndIf
+        $iWrite += 1
+    Next
+    ReDim $g_aHudSandGrains[$iWrite][$HUD_SAND_COLS]
+EndFunc
+
+;--- Sable derriere le verre du sablier ---------------------------------------
+;
+; Le cache du HUD est un seul bitmap, verre (hudOver.png) compris. Tant que des grains
+; coulent, le rectangle du sablier est recompose a part : le cache sans ce rectangle,
+; puis la couche du dessous (ce que le cache contenait avant hudOver.png), les grains,
+; et la couche du dessus (hudOver.png et le compteur de tours). Les deux couches sont
+; cuites avec le cache : la frame ne fait que des blits.
+
+; Rectangle du sablier dans le cache, en pixels logiques.
+Func Render_GetHudSandCropRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    $iX = Render_HudScaledOffset($HUD_SAND_CROP_X)
+    $iY = Render_HudScaledOffset($HUD_SAND_CROP_Y)
+    $iW = Render_HudScaled($HUD_SAND_CROP_W)
+    $iH = Render_HudScaled($HUD_SAND_CROP_H)
+EndFunc
+
+Func Render_EnsureHudSandCrops()
+    If $g_hHudSandUnderBitmap <> 0 And $g_hHudSandOverBitmap <> 0 Then Return True
+    Render_DisposeHudSandCrops()
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    Render_GetHudSandCropRect($iX, $iY, $iW, $iH)
+    $g_hHudSandUnderBitmap = Render_CreateOffscreenBitmap($iW, $iH, $g_hHudSandUnderGfx)
+    $g_hHudSandOverBitmap = Render_CreateOffscreenBitmap($iW, $iH, $g_hHudSandOverGfx)
+    Render_RegisterDisposer("Render_DisposeHudSandCrops")
+    If $g_hHudSandUnderBitmap = 0 Or $g_hHudSandOverBitmap = 0 Then
+        Render_DisposeHudSandCrops()
+        Return False
+    EndIf
+    Render_ConfigurePixelArtGraphics($g_hHudSandUnderGfx, False)
+    Render_ConfigurePixelArtGraphics($g_hHudSandOverGfx, False)
+    Return True
+EndFunc
+
+Func Render_DisposeHudSandCrops()
+    If $g_hHudSandUnderGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hHudSandUnderGfx)
+    If $g_hHudSandUnderBitmap <> 0 Then _GDIPlus_BitmapDispose($g_hHudSandUnderBitmap)
+    If $g_hHudSandOverGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hHudSandOverGfx)
+    If $g_hHudSandOverBitmap <> 0 Then _GDIPlus_BitmapDispose($g_hHudSandOverBitmap)
+    $g_hHudSandUnderGfx = 0
+    $g_hHudSandUnderBitmap = 0
+    $g_hHudSandOverGfx = 0
+    $g_hHudSandOverBitmap = 0
+EndFunc
+
+; Appelee par Render_RebuildHudCache juste AVANT hudOver.png : la couche du dessous est
+; le rectangle du cache tel qu'il est a cet instant.
+Func Render_CaptureHudSandUnder()
+    If Not Render_EnsureHudSandCrops() Then Return
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    Render_GetHudSandCropRect($iX, $iY, $iW, $iH)
+    Layer_FlushGraphics($g_hHudGraphics)
+    _GDIPlus_GraphicsClear($g_hHudSandUnderGfx, 0x00000000)
+    _GDIPlus_GraphicsDrawImageRectRect($g_hHudSandUnderGfx, $g_hHudBitmap, $iX, $iY, $iW, $iH, 0, 0, $iW, $iH)
+EndFunc
+
+; Appelee par Render_RebuildHudCache une fois le cache fini : la couche du dessus,
+; hudOver.png et le compteur de tours, tels que le cache les pose dans le rectangle.
+Func Render_BuildHudSandOver()
+    If Not Render_EnsureHudSandCrops() Then Return
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    Render_GetHudSandCropRect($iX, $iY, $iW, $iH)
+    _GDIPlus_GraphicsClear($g_hHudSandOverGfx, 0x00000000)
+    _GDIPlus_GraphicsResetTransform($g_hHudSandOverGfx)
+    _GDIPlus_GraphicsTranslateTransform($g_hHudSandOverGfx, -$iX, -$iY)
+    Render_DrawAssetScreenToGraphics($g_hHudSandOverGfx, $ASSET_HUD_OVER, 0, 0, $HUD_LOGICAL_SCALE)
+    Render_DrawHudCountersToGraphics($g_hHudSandOverGfx, 0)
+    _GDIPlus_GraphicsResetTransform($g_hHudSandOverGfx)
+EndFunc
+
+; Le cache du HUD avec des grains derriere le verre du sablier. Faux quand il n'y a rien
+; a composer : l'appelant dessine alors le cache d'un bloc.
+Func Render_DrawHudWithSand($iHudY)
+    If UBound($g_aHudSandGrains) = 0 Then Return False
+    If $g_hHudSandUnderBitmap = 0 Or $g_hHudSandOverBitmap = 0 Then Return False
+
+    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $iCacheW = _GDIPlus_ImageGetWidth($g_hHudBitmap)
+    Local $iCacheH = _GDIPlus_ImageGetHeight($g_hHudBitmap)
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    Render_GetHudSandCropRect($iX, $iY, $iW, $iH)
+    If $iY + $iH > $iCacheH Then $iH = $iCacheH - $iY
+
+    ; Le cache, sans le rectangle du sablier : au-dessus, a gauche, a droite, en dessous.
+    Render_DrawHudCachePart($hGfx, 0, 0, $iCacheW, $iY, $iHudY)
+    Render_DrawHudCachePart($hGfx, 0, $iY, $iX, $iH, $iHudY)
+    Render_DrawHudCachePart($hGfx, $iX + $iW, $iY, $iCacheW - $iX - $iW, $iH, $iHudY)
+    Render_DrawHudCachePart($hGfx, 0, $iY + $iH, $iCacheW, $iCacheH - $iY - $iH, $iHudY)
+
+    _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hHudSandUnderBitmap, 0, 0, $iW, $iH, $iX, $iHudY + $iY, $iW, $iH)
+    Render_DrawHudSandGrains($hGfx, $iHudY)
+    _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hHudSandOverBitmap, 0, 0, $iW, $iH, $iX, $iHudY + $iY, $iW, $iH)
+    Return True
+EndFunc
+
+Func Render_DrawHudCachePart($hGfx, $iSrcX, $iSrcY, $iW, $iH, $iHudY)
+    If $iW <= 0 Or $iH <= 0 Then Return
+    _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hHudBitmap, $iSrcX, $iSrcY, $iW, $iH, $iSrcX, $iHudY + $iSrcY, $iW, $iH)
+EndFunc
+
+; Les grains : drawBox(1,1, AP_TXT_COLOR, alpha), un pixel design chacun, en blend
+; NORMAL comme dans l'original (registerInto(mc, p, BlendMode.NORMAL)).
+Func Render_DrawHudSandGrains($hGfx, $iHudY)
+    Local $iSize = Render_HudScaled(1)
+    For $i = 0 To UBound($g_aHudSandGrains) - 1
+        If $g_aHudSandGrains[$i][$HUD_SAND_DELAY] > 0 Then ContinueLoop
+        Local $fAlpha = $g_aHudSandGrains[$i][$HUD_SAND_BOX_ALPHA] * $g_aHudSandGrains[$i][$HUD_SAND_ALPHA]
+        Local $iA = Int($fAlpha * 255)
+        If $iA <= 0 Then ContinueLoop
+        Local $iArgb = BitOR(BitShift($iA, -24), $CFG_TS_AP_COLOR)
+        _GDIPlus_GraphicsFillRect($hGfx, Render_HudScaledOffset(Int($g_aHudSandGrains[$i][$HUD_SAND_X])), _
+                $iHudY + Render_HudScaledOffset(Int($g_aHudSandGrains[$i][$HUD_SAND_Y])), $iSize, $iSize, _
+                Render_GetSolidBrush($iArgb))
+    Next
 EndFunc
 
 Func Hud_UpdateHover($iMouseX, $iMouseY)

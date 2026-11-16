@@ -2073,13 +2073,14 @@ Global Const $CFG_TEXT_NAME_BIG   = "big"
 Global Const $CFG_TEXT_SIZE_SMALL = 8              ; corps par defaut de FSmall
 Global Const $CFG_TEXT_SIZE_BIG   = 16             ; corps par defaut de FBig
 
-; LES TEXTES FLOTTANTS DU JEU (issue #1137). Les six effets de texte de Fx.hx (grade,
-; xp, wordEvent, word, symbols, words) sont dessines dans la couche d'effets, a la
-; resolution du MONDE, puis agrandis x2 avec elle : en « big » 16 px ils sortaient
-; deux fois et demie plus grands que les textes flottants du jeu, et flous. Ils prennent
-; donc la police « small » au corps de 6 px monde -- le corps 2 des textes flottants du
-; jeu (12 px logiques, Render_GetSmallFont), dont le trait fait 1 px monde. La banniere
-; de bigText garde le corps de l'original : c'est son echelle 5 qui en fait un titre.
+; LES TEXTES FLOTTANTS DU JEU (issue #1137). Les effets de texte de Fx.hx sont dessines
+; dans la couche d'effets, a la resolution du MONDE, puis agrandis x2 avec elle. Les
+; mots (word, wordEvent), les symboles (« Zzz ») et les « bla » (words) y sortaient trop
+; grands : ils prennent la police « small » au corps de 6 px monde -- le corps 2 des
+; textes flottants du jeu (12 px logiques, Render_GetSmallFont), dont le trait fait 1 px
+; monde. La note (grade) et l'XP (xp) gardent la police « big » de l'original, a son
+; corps natif de 16 px, ou son trait fait lui aussi 1 px monde. La banniere de bigText
+; garde le corps de l'original : c'est son echelle 5 qui en fait un titre.
 Global Const $CFG_TEXT_FILE_FLOAT = $CFG_TEXT_FILE_SMALL
 Global Const $CFG_TEXT_NAME_FLOAT = $CFG_TEXT_NAME_SMALL
 Global Const $CFG_TEXT_SIZE_FLOAT = 6

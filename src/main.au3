@@ -2018,6 +2018,27 @@ Global Const $HUD_HOURGLASS_W = 36
 Global Const $HUD_HOURGLASS_TOP_Y = 29
 Global Const $HUD_HOURGLASS_BOTTOM_Y = 51
 Global Const $HUD_HOURGLASS_BOTTOM_H = 25
+; Filet du sablier (le « _fall » de l'original) : la ou les grains naissent.
+Global Const $HUD_HOURGLASS_NECK_Y = 50
+; Les grains de sable coulent DERRIERE hudOver.png (le verre du sablier) : ils ne
+; passent donc pas par la couche d'effets, composee par-dessus tout le HUD, mais sont
+; dessines par le HUD lui-meme, entre ses couches. Rectangle du sablier (pixels design
+; du HUD) ou le cache est recompose, compteur de tours compris.
+Global Const $HUD_SAND_CROP_X = 280
+Global Const $HUD_SAND_CROP_Y = 26
+Global Const $HUD_SAND_CROP_W = 44
+Global Const $HUD_SAND_CROP_H = 53
+; Un grain : position, vitesse, gravite, sol courant, sol de repos (pixels design),
+; alpha de sa boite, vie et delai (frames Flash), alpha de disparition.
+Global Enum $HUD_SAND_X = 0, $HUD_SAND_Y, $HUD_SAND_DX, $HUD_SAND_DY, $HUD_SAND_GY, $HUD_SAND_GROUND, _
+        $HUD_SAND_REST, $HUD_SAND_BOX_ALPHA, $HUD_SAND_LIFE, $HUD_SAND_ALPHA, $HUD_SAND_DELAY, $HUD_SAND_COLS
+Global $g_aHudSandGrains[0][$HUD_SAND_COLS]
+; Le rectangle du sablier en deux couches, cuites avec le cache du HUD : ce qui est
+; sous hudOver.png, et hudOver.png avec le compteur de tours.
+Global $g_hHudSandUnderBitmap = 0
+Global $g_hHudSandUnderGfx = 0
+Global $g_hHudSandOverBitmap = 0
+Global $g_hHudSandOverGfx = 0
 Global $g_hHudSandTimer = 0
 Global $g_iHudSandDelayMs = 0
 Global Enum _
@@ -2852,6 +2873,8 @@ Func Render_DisposeHudCache()
     $g_hHudGraphics = 0
     $g_hHudBitmap = 0
     $g_sHudCacheKey = ""
+    ; Les deux couches du sablier sont cuites avec le cache (issue #1137).
+    Render_DisposeHudSandCrops()
 EndFunc
 
 Func Render_DisposeDetailOverlayCache()
