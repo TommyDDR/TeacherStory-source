@@ -357,6 +357,9 @@ Global Const $STUDENT_ETAT_ID_HARMLESS = 17
 Global Const $STUDENT_ETAT_ID_LAUGHING = 1
 Global Const $STUDENT_ETAT_ID_ANGRY = 7
 Global Const $STUDENT_ETAT_ID_CRITERIUM = 26
+; Etat « Au coin » de la table `etats` (issue #1135) : declare ici pour la meme
+; raison -- c'est lui qui envoie l'eleve au coin et l'y tient (StudentCorner.au3).
+Global Const $STUDENT_ETAT_ID_CORNER = 37
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
 ; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
 ; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
@@ -818,7 +821,11 @@ Global $g_aMathWhizSkillIds[1] = [32]           ; « La bosse des maths »
 Global $g_aBigCleanupSkillIds[1] = [33]         ; « Grand nettoyage »
 Global $g_aDocumentarySkillIds[1] = [34]        ; « Documentaire »
 Global $g_aHelpingHandSkillIds[1] = [36]        ; « Coup de pouce »
+Global $g_aExtensiveTeachSkillIds[1] = [39]     ; « Rafale de savoir »
 Global $g_aHypnosisSkillIds[1] = [40]           ; « Hypnotisme »
+; « Contre attaque » joue le geste Smite de l'original, qu'aucun de nos skills ne
+; portait (issue #1135).
+Global $g_aCounterAttackSkillIds[1] = [27]
 Global $g_aSoothingSkillIds[1] = [41]           ; « Explication apaisante »
 Global $g_aSpringCleaningSkillIds[1] = [42]     ; « Grand ménage »
 Global $g_aFlickSkillIds[1] = [43]              ; « Pichenette éducative »
@@ -830,12 +837,12 @@ Global $g_aExplanationsSkillIds[1] = [51]       ; « Explications »
 Global $g_aHypoGunSkillIds[1] = [53]            ; « Fusil hypodermique »
 Global $g_aSonnerieSkillIds[1] = [56]           ; « Sonnerie »
 Global $g_aExclusionSkillIds[1] = [65]          ; « Exclusion »
+Global $g_aToTheCornerSkillIds[1] = [69]        ; « Au coin ! »
 
 ; Skills que l'original ne met pas en scene, joues par leur propre module
 ; (*Anim.au3, inclus APRES SkillCast.au3, d'ou la declaration ici).
 Global $g_aWakeUpSkillIds[1] = [35]             ; « Debout là-dedans ! », WakeUpAnim.au3
 Global $g_aAcademicBombSkillIds[1] = [44]       ; « Bombe académique », AcademicBombAnim.au3
-Global $g_aCounterAttackSkillIds[1] = [27]      ; « Contre attaque », CounterAttackAnim.au3
 Global $g_aPersonalWorkSkillIds[1] = [29]       ; « Travail personnel », PersonalWorkAnim.au3
 ; Actions de CHOUCHOU sans partition : « Volonté de fer » (cible 'self'),
 ; « Méditation » et « Valium ».
@@ -2453,10 +2460,11 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillScoreBook.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
 #include "ExerciseWriting.au3"
+; L'eleve « Au coin » (rendu d'etat, issue #1135) : sa marche au coin et retour.
+#include "StudentCorner.au3"
 ; Skills que l'original ne met pas en scene : leurs propres modules.
 #include "WakeUpAnim.au3"
 #include "AcademicBombAnim.au3"
-#include "CounterAttackAnim.au3"
 #include "PersonalWorkAnim.au3"
 #include "IronWillAnim.au3"
 #include "MeditationAnim.au3"

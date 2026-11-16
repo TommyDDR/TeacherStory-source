@@ -5,8 +5,8 @@
 ; « Sacrifice » (#908) et « Au tableau ! » (#912) -- dont elle est l'exact
 ; contrepied : la plus depouillee de l'epic apres la plus fournie.
 ;
-; Steps IDENTIQUES a ceux de « Debout là-dedans ! » (WakeUpAnim.au3) et de
-; « Contre attaque » (CounterAttackAnim.au3) : James avance jusqu'au node ATTACK,
+; Steps IDENTIQUES a ceux de « Debout là-dedans ! » (WakeUpAnim.au3) : James
+; avance jusqu'au node ATTACK,
 ; se tourne vers l'eleve vise, et c'est tout -- aucun geste d'attaque n'est joue a
 ; l'arrivee (la mise en scene generique, elle, jouerait $JAMES_ANIM_BACK_TALK), aucun
 ; Fx, aucune replique, aucun texte tap, aucun son, aucune attente supplementaire.

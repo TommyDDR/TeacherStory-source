@@ -537,17 +537,26 @@ Func SkillAnim_RegisterAll()
     SkillAnim_RegisterScore($g_aTrickQuestionSkillIds, "SkillScore_BuildTrickQuestion")      ; Manager.hx:7426
     SkillAnim_RegisterScore($g_aExplanationsSkillIds, "SkillScore_BuildExplanations")        ; Manager.hx:7462
     SkillAnim_RegisterScore($g_aExclusionSkillIds, "SkillScore_BuildExclusion")              ; Manager.hx:7510
+    ; Issue #1135 : les deux dernieres mises en scene de l'original, et son geste
+    ; Smite, donne a « Contre attaque ».
+    SkillAnim_RegisterScore($g_aExtensiveTeachSkillIds, "SkillScore_BuildExtensiveTeach")    ; Manager.hx:7306
+    SkillAnim_RegisterScore($g_aToTheCornerSkillIds, "SkillScore_BuildToTheCorner")          ; Manager.hx:7257
+    SkillAnim_RegisterScore($g_aCounterAttackSkillIds, "SkillScore_BuildSmite")              ; Manager.hx:6850
 
     ; La pose d'ecriture de l'etat « Exercice » (ExerciseWriting.au3) : plus une
     ; mise en scene, un rendu d'etat. Mise a jour HORS du bloc "ecole" pour que le
     ; drapeau d'ecriture de chaque eleve soit rabaisse en quittant la classe.
     SkillAnim_RegisterModule("Exercise", $g_aSkillAnimNoIds, _
             "", "", "Exercise_ResetForNewCourse", "", "Exercise_Update")
+    ; L'eleve « Au coin » (StudentCorner.au3, issue #1135) : comme « Exercice », un
+    ; rendu d'etat. Il marche jusqu'au coin tant qu'il porte l'etat et regagne sa
+    ; place quand il le perd ; mis a jour en classe seulement.
+    SkillAnim_RegisterModule("StudentCorner", $g_aSkillAnimNoIds, _
+            "", "", "StudentCorner_ResetForNewCourse", "StudentCorner_Update")
 
     ; Modules sans aucun hook : ils ne font que construire leur cinematique.
     SkillAnim_RegisterModule("WakeUp", $g_aWakeUpSkillIds)
     SkillAnim_RegisterModule("AcademicBomb", $g_aAcademicBombSkillIds)
-    SkillAnim_RegisterModule("CounterAttack", $g_aCounterAttackSkillIds)
     SkillAnim_RegisterModule("PersonalWork", $g_aPersonalWorkSkillIds)
     SkillAnim_RegisterModule("IronWill", $g_aIronWillSkillIds)
     SkillAnim_RegisterModule("Meditation", $g_aMeditationSkillIds)

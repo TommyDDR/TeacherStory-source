@@ -195,7 +195,9 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   de l'original quand il joue un skill.
 ;   $SKS_SAY        A1 = cle i18n ("" = efface la bulle), A2 = ms (0 = au nombre
 ;                   de mots), A3 = placeholder du prenom de la cible, A4 =
-;                   placeholder du prenom du second eleve touche ("" = aucun).
+;                   placeholder du prenom du second eleve touche ("" = aucun),
+;                   A5 = fond de la bulle en RGB (0 = habillage par defaut ;
+;                   t.say(str, bgColor) : le texte passe alors en contraste).
 ;   $SKS_EVENT      A1 = cle i18n, A2 = ms : la bulle d'evenement de James
 ;                   (t.event, fond bleu).
 ;   $SKS_BLINK      A1 = sur qui (eleve ou $SKS_WHO_TEACHER), A2 = couleur RGB,
@@ -970,7 +972,7 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
                     + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldY(Number($v1), Number($v2)))
 
         Case $SKS_SAY
-            Return SkillScore_Say(String($v1), Int($v2), String($v3), String($v4))
+            Return SkillScore_Say(String($v1), Int($v2), String($v3), String($v4), Int($v5))
 
         Case $SKS_EVENT
             SkillScore_ShowEvent(String($v1), Int($v2))
@@ -1292,7 +1294,7 @@ EndFunc
 
 ; Une bulle de James. $sOtherPlaceholder nomme le second eleve touche (les deux
 ; prenoms du « Changement de place »).
-Func SkillScore_Say($sKey, $iMs, $sPlaceholder, $sOtherPlaceholder = "")
+Func SkillScore_Say($sKey, $iMs, $sPlaceholder, $sOtherPlaceholder = "", $iBgRgb = 0)
     If $sKey = "" Then
         ; t.say() : la bulle s'efface.
         $g_sTeacherCutsceneSayText = ""
@@ -1315,8 +1317,24 @@ Func SkillScore_Say($sKey, $iMs, $sPlaceholder, $sOtherPlaceholder = "")
     EndIf
     If $sLine = "" Then Return 0
     If $iMs <= 0 Then $iMs = TeacherCutscene_SayDurationMs($sLine)
-    If Not Anim_IsMuted() Then TeacherCutscene_ShowSayBubble($sLine, $iMs)
+    If Not Anim_IsMuted() Then
+        TeacherCutscene_ShowSayBubble($sLine, $iMs)
+        If $iBgRgb > 0 Then
+            $g_iTeacherCutsceneSayBgColor = BitOR(0xFF000000, $iBgRgb)
+            $g_iTeacherCutsceneSayTextColor = SkillScore_ContrastTextColor($iBgRgb)
+        EndIf
+    EndIf
     Return $iMs
+EndFunc
+
+; Color.autoContrast(bg, 0x0, 0xffffff) de l'original : texte noir sur fond clair,
+; blanc sur fond sombre (luminance percue, seuil a mi-course).
+Func SkillScore_ContrastTextColor($iRgb)
+    Local $iR = BitAND(BitShift($iRgb, 16), 0xFF)
+    Local $iG = BitAND(BitShift($iRgb, 8), 0xFF)
+    Local $iB = BitAND($iRgb, 0xFF)
+    If (0.299 * $iR + 0.587 * $iG + 0.114 * $iB) > 127 Then Return $COLOR_BLACK
+    Return $COLOR_WHITE
 EndFunc
 
 ; t.event(str) : bulle d'evenement, fond bleu et texte clair.
