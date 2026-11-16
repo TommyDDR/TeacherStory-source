@@ -536,11 +536,31 @@ EndFunc
 
 ;--- GO TO BED (home only) -------------------------------------------------
 
+; Mise au lit de James, au pied du lit (node ENTER_BED), en pyjama : commune a
+; la fin de soiree (Manager.hx l. 1524) et a l'arret maladie volontaire
+; (L_GoToIll, l. 5930, issue #1156) :
+;
+;     t.pull(0.65, -0.1, 250); 250;
+;     t.setDir(2); 250;
+;     t.setShadow(false); t.setAnim(TA_Bed);
+;
+; setDir(2) = de face, feuille retournee : debout (« standPij »), puis le clip
+; « bed » (TA_Bed, joue une fois a ses durees, reste couche), dessine sur le lit
+; et sans ombre par Render_DrawTeacherSprite (issue #1099). Le pull n'est pas
+; anime : $JAMES_BED_OFFSET_X le porte au passage au clip.
+Global Const $HOME_LIE_DOWN_ARRIVAL_MS = 250
+Global Const $HOME_LIE_DOWN_TURN_MS = 250
+
+Func Home_AddLieDownSteps(ByRef $aSteps, ByRef $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_LIE_DOWN_ARRIVAL_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND_PIJ, 0, 0, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_LIE_DOWN_TURN_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_BED, 0, 0, 0, 1)
+EndFunc
+
 ; Cinematique de fin de soiree home : marche jusqu'a l'interrupteur, saute
-; sur place, marche au pied du lit, se tourne, puis se couche : clip « bed »
-; de l'original (TA_Bed, joue une fois a ses durees, reste couche), dessine sur
-; le lit par Render_DrawTeacherSprite (issue #1099 : il porte le chapeau, comme
-; dans l'original, la ou les images fixes James_dort-1/2 l'omettaient). Une
+; sur place, marche au pied du lit et se couche (Home_AddLieDownSteps). Une
 ; seconde plus tard, fade scene-wide vers 0x2B1E41 puis transition vers la
 ; scene school (Manager.hx l. 1529 : _sleep(); 1000; fadeOut).
 Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
@@ -554,20 +574,20 @@ Global Const $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA = 40   ; %
 Global Const $HOME_GO_TO_BED_LIGHTS_OFF_MS = 10
 
 Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[13][$TCS_COLS] = [ _
-            [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR, 0, 0, 0], _
-            [$TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav", 0, 0, 0], _
-            [$TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $HOME_PATH_NODE_INTERRUPTEUR, 0, -12, 1, 0], _
-            [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, 0, 0, 0], _
-            [$TCS_FACE, 1, 1, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_BED, 0, 0, 0, 1], _
-            [$TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS, 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[16][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "home_pyjama", 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $HOME_PATH_NODE_INTERRUPTEUR, 0, -12, 1, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, _
+            $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED)
+    Home_AddLieDownSteps($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
 
@@ -698,10 +718,13 @@ EndFunc
 ; premier cours reellement joue.
 ;
 ; Avant le fondu, L_GoToIll de l'original (Manager.hx l. 5916, issue #1138) :
-; James sursaute, annonce [T_GoToIll], puis chez lui passe en pyjama et va au
-; lit ; en salle des profs, il sort par la porte.
+; James sursaute, annonce [T_GoToIll], puis chez lui passe en pyjama, va au lit
+; et s'y couche comme en fin de soiree (Home_AddLieDownSteps, issue #1156) ; en
+; salle des profs, il sort par la porte. L'original quitte la page des qu'il est
+; couche (gotoUrl) : on le laisse voir couche le meme temps qu'en fin de soiree
+; avant le fondu.
 Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[16][$TCS_COLS]
+    Local $aSteps[20][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_GoToIll")
@@ -709,6 +732,8 @@ Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0,
         If Not $g_bHomePyjama Then SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Pyjama")
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 800)
         SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED)
+        Home_AddLieDownSteps($aSteps, $iRow)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
     ElseIf Scene_IsStaffRoom() Then
         SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
         SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
@@ -727,6 +752,9 @@ EndFunc
 
 Func SickLeave_OnVoluntaryFadeOutEnd()
     SceneScore_End()
+    ; James quitte le clip « bed » : laisse en place, son decalage sur le lit
+    ; s'ajouterait a celui de l'alitement pendant le fondu d'entree (#1156).
+    Teacher_StopSpecialAnimation()
     ; Marque la pause d'ou l'arret a ete declenche (4e sprite de sa tuile
     ; normale, cf. RenderOutGameUi_DrawTimelineCellSprite) : a calculer avant
     ; tout changement de scene/COURSES_ELAPSED ci-dessous.

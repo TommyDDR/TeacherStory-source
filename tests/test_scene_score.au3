@@ -159,6 +159,34 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene"), _
             '"SceneScoreBook_GoToIll"') > 0, "l'arret maladie suit L_GoToIll")
 
+    ; --- Mise au lit (issue #1156) ----------------------------------------------
+    ; L_GoToIll chez soi et la fin de soiree couchent James de la meme facon :
+    ; arrivee, 250 ms, setDir(2) debout en pyjama, 250 ms, clip « bed ».
+    Local $sLieDown = _Test_ScsFuncBody("RoomCutscenes.au3", "Home_AddLieDownSteps")
+    Local $iStandPij = StringInStr($sLieDown, "$JAMES_ANIM_FRONT_STAND_PIJ")
+    Local $iBed = StringInStr($sLieDown, "$JAMES_ANIM_FRONT_BED")
+    _ok($iStandPij > 0 And $iBed > $iStandPij, "James se tourne debout en pyjama, puis se couche")
+    Local $sRoomSrc = _Test_ScsReadSrc("RoomCutscenes.au3")
+    _ok(StringRegExp($sRoomSrc, '(?m)^Global Const \$HOME_LIE_DOWN_ARRIVAL_MS = 250\b'), _
+            "250 ms entre l'arrivee au lit et setDir(2)")
+    _ok(StringRegExp($sRoomSrc, '(?m)^Global Const \$HOME_LIE_DOWN_TURN_MS = 250\b'), _
+            "250 ms entre setDir(2) et le clip « bed »")
+    Local $sIll = _Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene")
+    Local $iIllLieDown = StringInStr($sIll, "Home_AddLieDownSteps(")
+    Local $iIllAsleep = StringInStr($sIll, "$HOME_GO_TO_BED_ASLEEP_MS")
+    _ok($iIllLieDown > 0, "l'arret maladie volontaire couche James chez lui")
+    _ok($iIllAsleep > $iIllLieDown, "on le voit couche avant le fondu")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "Home_BuildGoToBedCutscene"), _
+            "Home_AddLieDownSteps(") > 0, "la fin de soiree couche James de la meme facon")
+    ; Le clip « bed » laisse en place decalerait James alite pendant le fondu
+    ; d'entree (decalage du lit + celui de l'alitement).
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_OnVoluntaryFadeOutEnd"), _
+            "Teacher_StopSpecialAnimation()") > 0, "James quitte le clip « bed » avant le fondu d'entree")
+    ; Arrive au bout d'un trajet en pyjama, James s'arrete (« standPij ») au lieu
+    ; de pietiner sur place.
+    _ok(StringInStr(_Test_ScsFuncBody("TeacherCutscene.au3", "TeacherCutscene_StopWalkOnArrival"), _
+            "$JAMES_ANIM_FRONT_STAND_PIJ") > 0, "en pyjama, James s'arrete sur la pose standPij")
+
     ; --- 6. Le cablage ---------------------------------------------------------
     Local $sAll = _Test_ScsAllSrc()
     _ok(StringLen($sAll) > 0, "les sources src\*.au3 sont lisibles")
