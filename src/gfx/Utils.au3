@@ -2073,10 +2073,25 @@ Global Const $CFG_TEXT_NAME_BIG   = "big"
 Global Const $CFG_TEXT_SIZE_SMALL = 8              ; corps par defaut de FSmall
 Global Const $CFG_TEXT_SIZE_BIG   = 16             ; corps par defaut de FBig
 
-; Mode de rendu du texte : 4 = AntiAlias (sans grid fit). Le seul qui donne un canal
-; alpha propre sur un fond TRANSPARENT - les variantes ClearType supposent un fond
-; opaque, et l'alpha des bords est justement ce qui alimente le halo.
-Global Const $CFG_TEXT_HINT       = 4
+; LES TEXTES FLOTTANTS DU JEU (issue #1137). Les six effets de texte de Fx.hx (grade,
+; xp, wordEvent, word, symbols, words) sont dessines dans la couche d'effets, a la
+; resolution du MONDE, puis agrandis x2 avec elle : en « big » 16 px ils sortaient
+; deux fois et demie plus grands que les textes flottants du jeu, et flous. Ils prennent
+; donc la police « small » au corps de 6 px monde -- le corps 2 des textes flottants du
+; jeu (12 px logiques, Render_GetSmallFont), dont le trait fait 1 px monde. La banniere
+; de bigText garde le corps de l'original : c'est son echelle 5 qui en fait un titre.
+Global Const $CFG_TEXT_FILE_FLOAT = $CFG_TEXT_FILE_SMALL
+Global Const $CFG_TEXT_NAME_FLOAT = $CFG_TEXT_NAME_SMALL
+Global Const $CFG_TEXT_SIZE_FLOAT = 6
+
+; Mode de rendu du texte : 1 = SingleBitPerPixelGridFit. Les deux polices sont des
+; polices PIXEL : sans anticrenelage, chaque trait tombe sur la grille du monde et fait
+; exactement un pixel, net une fois la couche agrandie x2. L'anticrenelage (4) laissait
+; des bords gris qui, doubles par l'agrandissement, rendaient le texte flou. Le canal
+; alpha reste propre sur un fond transparent (0 ou 255) et alimente toujours le halo,
+; floute a part (Text_CreateGlowBitmap). Les variantes ClearType, elles, supposent un
+; fond opaque.
+Global Const $CFG_TEXT_HINT       = 1
 
 ; Boite de mise en page passee a MeasureString / DrawString. Elle ne sert qu'a ne rien
 ; tronquer : la mesure fait foi et le bitmap est dimensionne sur elle. Le source donne

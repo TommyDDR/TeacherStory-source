@@ -2650,7 +2650,7 @@ Func Fx_Grade($fX, $fY, $fGain = $CFG_GRADE_DEMO_GAIN, $iColor = -1)
 	; premier appel ; les suivants ne font qu'une recherche dans une table.
 	; Le halo est CUIT avec le champ, dans l'espace du champ, exactement la ou Flash pose
 	; ses GlowFilter : blur 4 et strength 4 pour le halo serre, celui qui domine.
-	Local $iText = Text_GetSlot($TXT_FONT_BIG, $CFG_GRADE_TEXT_PREFIX & Fx_FormatGain($fGain), _
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $CFG_GRADE_TEXT_PREFIX & Fx_FormatGain($fGain), _
 			$CFG_GRADE_GLOW_BLUR, $CFG_GRADE_GLOW_GAIN)
 
 	Local $iP = Particle_Spawn( _
@@ -2736,7 +2736,7 @@ Func Fx_Xp($fX, $fY, $iGain = $CFG_XP_DEMO_GAIN, $iColor = -1)
 	; Le champ est construit AVANT la particule, comme dans le source : c'est sa largeur
 	; mesuree qui donne le recentrage. Le halo est cuit dans l'espace du champ, la ou Flash
 	; pose ses GlowFilter - blur 2 et strength 4, ceux du PREMIER des trois.
-	Local $iText = Text_GetSlot($TXT_FONT_BIG, _
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, _
 			$CFG_XP_TEXT_PREFIX & Int($iGain) & $CFG_XP_TEXT_SUFFIX, _
 			$CFG_XP_GLOW_BLUR, $CFG_XP_GLOW_GAIN)
 
@@ -2800,7 +2800,7 @@ Func Fx_WordEvent($fX, $fY, $sText = $CFG_WORDEVENT_DEMO_TEXT, $iColor = -1)
 	Local $iSlot = Engine_ResolveSlot($iColor, $PAL_VAR_WORD_EVENT, $FX_COL_WORDEVENT)
 	$g_bSimDirty = True                            ; visible des la frame suivante
 
-	Local $iText = Text_GetSlot($TXT_FONT_BIG, $sText, _
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $sText, _
 			$CFG_WORDEVENT_GLOW_BLUR, $CFG_WORDEVENT_GLOW_GAIN)
 
 	Local $iP = Particle_Spawn( _
@@ -2867,7 +2867,7 @@ Func Fx_Word($fX, $fY, $sText = $CFG_WORD_DEMO_TEXT, $fXOffset = 0, $iColor = -1
 	; $iBlur = 0 (le defaut) : aucun halo cuit. Le GlowFilter du source est NOIR et la
 	; composition du moteur est additive - le cuire couterait un bitmap et un blit par
 	; frame pour un resultat identique au pixel pres.
-	Local $iText = Text_GetSlot($TXT_FONT_BIG, $sText)
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $sText)
 
 	Local $iP = Particle_Spawn( _
 			$fX + $fXOffset, _                     ; pt.x, plus le xOffset du champ
@@ -2947,7 +2947,7 @@ Func Fx_Symbols($fX, $fY, $sChar = $CFG_SYMBOLS_DEMO_TEXT, $iCount = $CFG_SYMBOL
 
 	; Le champ est le MEME pour les $iCount particules : une seule chaine, donc un seul
 	; slot de cache. $iBlur = 0 : le source ne pose aucun filtre.
-	Local $iText = Text_GetSlot($TXT_FONT_SMALL, $sChar)
+	Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $sChar)
 
 	For $i = 0 To $iCount - 1
 		; xs = [-rnd(3,6), rnd(0,1,true), rnd(3,6)] : trois tirages, un seul lu.
@@ -3078,7 +3078,7 @@ Func Fx_Words($fX, $fY, $sWordList = $CFG_WORDS_DEMO_LIST, $iCount = $CFG_WORDS_
 		; wlist[Std.random(wlist.length)] : le QUATRIEME tirage du tour. Chaque mot
 		; distinct occupe son propre slot de cache ; les tours suivants n'y font qu'une
 		; recherche dans une table.
-		Local $iText = Text_GetSlot($TXT_FONT_SMALL, $aWords[Random(0, $iLast, 1)])
+		Local $iText = Text_GetSlot($TXT_FONT_FLOAT, $aWords[Random(0, $iLast, 1)])
 
 		; Puis l'ordre du Haxe : alpha, delay, dy, life.
 		Local $fAlpha = Random($CFG_SYMBOLS_ALPHA_MIN, $CFG_SYMBOLS_ALPHA_MAX)
