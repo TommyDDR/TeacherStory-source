@@ -478,23 +478,6 @@ Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY)
     $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = $fSeatY
 EndFunc
 
-; True si au moins un eleve est en train de MARCHER : trajet non termine, hors
-; fondu de disparition a la porte et hors attente debout. Sert a tenir la boucle
-; de pas partagee avec James (US #912) : un eleve qui traverse la salle fait du
-; bruit, meme quand James est immobile.
-Func StudentWalk_IsAnyWalking()
-    For $i = 0 To UBound($g_aStudentWalkers) - 1
-        Local $iMode = Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE])
-        If $iMode = $STUDENT_EXIT_MODE_FADING Or $iMode = $STUDENT_EXIT_MODE_STANDING Then
-            ContinueLoop
-        EndIf
-        If NavMover_IsMoving(Int($g_aStudentWalkers[$i][$SWALK_MOVER])) Then
-            Return True
-        EndIf
-    Next
-    Return False
-EndFunc
-
 ; True tant qu'un deplacement reste a derouler : depart differe en file, trajet
 ; ou fondu de sortie en cours. Sert a l'avance acceleree des animations coupees
 ; (US #1075, Anim_StepStaging). Un eleve plante debout ($STUDENT_EXIT_MODE_STANDING)

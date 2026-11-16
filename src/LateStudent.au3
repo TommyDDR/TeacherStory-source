@@ -487,6 +487,11 @@ Func LateStudent_IsEntranceActor($iStudent)
     Return ($g_iLateEntranceStudent >= 0 And $iStudent = $g_iLateEntranceStudent)
 EndFunc
 
+; Vitesse de l'acteur d'entree a la derniere image (cases par image).
+Func LateStudent_GetEntranceSpeed()
+    Return NavMover_GetCurrentSpeed($g_iLateEntranceMover)
+EndFunc
+
 ; Image (0..7) de l'animation « walk » de l'acteur d'entree, -1 a l'arret.
 Func LateStudent_GetEntranceWalkStep($iStudent)
     If Not LateStudent_IsEntranceActor($iStudent) Then Return -1

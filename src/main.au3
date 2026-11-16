@@ -36,6 +36,9 @@
 ; Cadence des animations de marche (#1162) : James au pas, eleves sur le cycle
 ; « walk » de l'original. Sans dependance au jeu (tests/test_walk_cadence.au3).
 #include "WalkCadence.au3"
+; Bruits de pas et poussiere des marcheurs (#1163). Sans dependance au jeu
+; (tests/test_walk_fx_rules.au3).
+#include "WalkFxRules.au3"
 ; Courbes des effets d'etat temporises (#1000). Meme raison d'etre incluse ICI :
 ; le module ne depend de rien, et ses constantes ($STATE_FX_ANGER_TINT_STEPS...)
 ; sont lues par le rendu comme par le pilote.
@@ -937,10 +940,6 @@ Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
 ; prenom) + SFX d'ecriture joue en boucle tant que James corrige.
 Global Const $TEACHER_CORRECT_GRADE_SFX = "assets/sounds/sfx/92__SFX_levelUp.wav"
 Global Const $TEACHER_CORRECT_WRITE_SFX_LOOP = "assets/sounds/sfx/40__SFX_write.wav"
-; Pas de James : SFX joue en boucle tant que James se deplace (lie au mouvement
-; reel, voir Teacher_UpdateFootstepSound). Slot de boucle dedie cote SoundSystem.
-; Les deux fichiers alternent a chaque pas (issue #656).
-Global Const $TEACHER_FOOTSTEP_SFX_LOOP[2] = ["assets/sounds/sfx/88__SFX_footstep01.wav", "assets/sounds/sfx/31__SFX_footstep02.wav"]
 ; SFX de porte (TeacherCutscene_PlayDoorSfx) et jingle « Enseignez ! » de
 ; l'arrivee en cours (School_ArrivalPlayFightJingle). Nommes ici pour etre
 ; pre-ouverts au demarrage avec le reste des SFX de la cinematique d'arrivee
@@ -2328,6 +2327,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassroomObject.au3"
 #include "CorridorProf.au3"
 #include "Livreur.au3"
+#include "WalkFx.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
@@ -5752,7 +5752,8 @@ Func Game_Update()
     EndIf
 
     Teacher_Update()
-    Teacher_UpdateFootstepSound()
+    ; Pas et poussiere de tous les marcheurs (US #1163).
+    WalkFx_Update()
     Camera_Update()
     Hud_UpdateDisplayedResources()
     ; Bouillonnement de la jauge de self-control (US #944) : apres la mise a jour

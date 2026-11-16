@@ -1182,29 +1182,6 @@ Func Teacher_IsWalkAnimation($iAnim)
     Return False
 EndFunc
 
-; Boucle de pas de James liee physiquement au deplacement (issue #640). Appelee
-; une fois par frame apres la mise a jour de James. On declenche les pas quand la
-; position monde a reellement change cette frame ET que l'anim courante est une
-; anim de marche. Comme tous les chemins de mouvement (clavier, chemin auto,
-; cutscene) ecrivent $SCENE_PROF_X/Y et une anim WALK_*, le son suit sans qu'on
-; ait a jumeler play/stop a chaque site. Le double critere ecarte deux faux pas :
-;   - teleportation : grand saut d'1 frame, mais hors anim de marche ;
-;   - anim de marche affichee a l'arret : anim de marche, mais position immobile.
-Func Teacher_UpdateFootstepSound()
-    Static Local $fPrevX = -99999, $fPrevY = -99999
-    Local $fX = $g_tScene[$SCENE_PROF_X]
-    Local $fY = $g_tScene[$SCENE_PROF_Y]
-    Local $bMoved = (Abs($fX - $fPrevX) > 0.01 Or Abs($fY - $fPrevY) > 0.01)
-    $fPrevX = $fX
-    $fPrevY = $fY
-    ; Boucle PARTAGEE avec les eleves (US #912) : un eleve qui traverse la salle
-    ; (appel au tableau, changement de place, sortie de cours) fait des pas lui
-    ; aussi, y compris quand James est immobile. Un seul alias sonore pour tout
-    ; le monde : les pas tournent tant qu'au moins un marcheur avance.
-    Sound_SetFootstepsActive(($bMoved And Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM])) _
-            Or StudentWalk_IsAnyWalking())
-EndFunc
-
 ; Nombre d'images distinctes (colonnes) d'un clip de James.
 Func Teacher_GetAnimationFrameCount($iAnim)
     Return JamesClip_GetColumnCount($iAnim)

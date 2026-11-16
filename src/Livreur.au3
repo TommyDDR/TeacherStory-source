@@ -546,6 +546,20 @@ Func Livreur_BeginRoomWalk()
     $g_bLivreurWalking = True
 EndFunc
 
+; Vitesse du livreur qui marche dans la salle (cases par image), 0 sinon : la
+; poussiere au sol (US #1163).
+Func Livreur_GetRoomWalkSpeed()
+    If $g_iLivreurState <> $LIVREUR_STATE_WALK_IN And $g_iLivreurState <> $LIVREUR_STATE_WALK_OUT Then Return 0
+    If Not NavMover_IsMoving($g_iLivreurMover) Then Return 0
+    Return NavMover_GetCurrentSpeed($g_iLivreurMover)
+EndFunc
+
+; Point des pieds du livreur, en coordonnees monde.
+Func Livreur_GetFeetWorld(ByRef $fX, ByRef $fY)
+    $fX = $g_fLivreurX - $LIVREUR_FEET_TO_ANCHOR_X
+    $fY = $g_fLivreurY - $LIVREUR_FEET_TO_ANCHOR_Y
+EndFunc
+
 Func Livreur_UpdateRoomWalk()
     Local $fStartX = $g_fLivreurX
     Local $fStartY = $g_fLivreurY
