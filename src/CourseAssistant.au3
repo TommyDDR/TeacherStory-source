@@ -21,6 +21,8 @@ Func CourseAssistant_ResetRuntime()
     $g_bCourseAssistantTurnSettling = False
     $g_bCourseAssistantPeggyPending = False
     $g_iCourseAssistantPeggyDefeats = 0
+    ReDim $g_aCourseAssistantTurnDefeated[0]
+    ReDim $g_aCourseAssistantPeggyDefeated[0]
     $g_bCourseAssistantNukeBonusPending = False
     $g_bTeacherTwinoidDamageActionActive = False
     $g_bTeacherTwinoidDamageActionUsed = False
@@ -207,7 +209,9 @@ Func CourseAssistant_HandleMuzotArrival()
             ContinueLoop
         EndIf
         Skills_RemoveStateTypeFromStudent($i, "negative")
-        Teacher_ShowFloatingText("MUZOT", $COLOR_FLOAT_BLUE)
+        ; L_TriggerHelper(Director) de l'original (issue #1138).
+        Local $aTouched[1] = [$i]
+        GameFeedback_Enqueue(SceneScoreBook_DirectorTriggered($aTouched))
         ExitLoop
     Next
 EndFunc
@@ -282,16 +286,22 @@ Func CourseAssistant_RegisterStudentDefeat($iStudent)
 
     ; Effets "plusieurs eleves battus dans le meme tour" (issue #615).
     $g_iCourseAssistantTurnDefeats += 1
+    Local $iDefeated = UBound($g_aCourseAssistantTurnDefeated)
+    ReDim $g_aCourseAssistantTurnDefeated[$iDefeated + 1]
+    $g_aCourseAssistantTurnDefeated[$iDefeated] = $iStudent
     If $g_iCourseAssistantTurnDefeats >= 2 Then
         If CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
             ; L'annonce (+X XP) est differee apres les animations de perte de
             ; vie / gains d'XP, cf. CourseAssistant_UpdatePendingPeggy.
             $g_bCourseAssistantPeggyPending = True
             $g_iCourseAssistantPeggyDefeats = $g_iCourseAssistantTurnDefeats
+            $g_aCourseAssistantPeggyDefeated = $g_aCourseAssistantTurnDefeated
         EndIf
         If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) And $g_iCourseAssistantTurnDefeats = 2 Then
             $g_bCourseAssistantNukeBonusPending = True
-            Teacher_ShowFloatingText("NUKE", $COLOR_FLOAT_PEACH)
+            ; L_TriggerHelper(Skeleton) de l'original : Duke chez lui, Nuke ici
+            ; (issue #1138).
+            GameFeedback_Enqueue(SceneScoreBook_DukeTriggered())
         EndIf
     EndIf
 
@@ -316,11 +326,14 @@ Func CourseAssistant_FirePendingPeggy()
     EndIf
     $g_bCourseAssistantPeggyPending = False
     Local $iBonus = Int($g_iCourseAssistantPeggyDefeats)
+    Local $aDefeated = $g_aCourseAssistantPeggyDefeated
     $g_iCourseAssistantPeggyDefeats = 0
+    ReDim $g_aCourseAssistantPeggyDefeated[0]
     If $iBonus <= 0 Or Not CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
         Return
     EndIf
-    AssistVisual_Say(L10n_Get("PeggyTriggered"))
+    ; L_TriggerHelper(Peggy) de l'original (issue #1138), puis l'XP gagnee.
+    GameFeedback_Enqueue(SceneScoreBook_PeggyTriggered($aDefeated))
     Teacher_AddExperience($iBonus)
 EndFunc
 
@@ -345,6 +358,7 @@ Func CourseAssistant_UpdateTurnSettlement()
         $g_bCourseAssistantTurnSettling = False
         CourseAssistant_FirePendingPeggy()
         $g_iCourseAssistantTurnDefeats = 0
+        ReDim $g_aCourseAssistantTurnDefeated[0]
         Return
     EndIf
 

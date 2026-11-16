@@ -1657,3 +1657,39 @@ Func SkillScore_IsStudentWalkPending()
     $g_iSkillScoreReturningStudent = -1
     Return False
 EndFunc
+
+;--- Assistant etranger (issue #1138) ----------------------------------------
+
+; Manager.hx:7485, TAction.LangageAid.
+;
+;     assistant = new Iso(); ... assistant.fl_visible = false;
+;     t.setDir(3); 400;
+;     t.setAnim(TA_Point);
+;     t.say(Tx.T_AssistantInvocation);
+;     fx.charge(assistant, 0xA99EDA, 20);
+;     SBANK.powerUp05().play();
+;     1000;
+;     SBANK.explosion01().play();
+;     fx.flashBang(0.7, 500);
+;     fx.smokeBomb(assistant, 0xA99EDA);
+;     assistant.fl_visible = true;
+;
+; Le skill est applique d'abord : l'assistant tire au sort attend, invisible,
+; que la partition le revele (SceneScore_CbForeignReveal).
+Func SkillScore_BuildForeignAssistant($iSkillId, $iTarget)
+    Local $aSteps[13][$SAT_COLS] = [ _
+            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_FACE, 3, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 400, 0, 0, 0, 0, 1], _
+            [$SKS_POSE, $SKS_TA_POINT, 0, 0, 0, 0, 0], _
+            [$SKS_SAY, "T_AssistantInvocation", 0, "", "", 0, 0], _
+            [$SKS_FX, $TCS_GFX_CHARGE, $SKS_WHO_ASSISTANT, String($SCS_FOREIGN_CHARGE_COUNT), $FX_COL_ORIG_LAVENDER, 0, 0], _
+            [$SKS_SFX, $SKS_SFX_POWER_UP_05, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT, 1000, 0, 0, 0, 0, 1], _
+            [$SKS_SFX, $SKS_SFX_EXPLOSION_01, 0, 0, 0, 0, 0], _
+            [$SKS_FLASH, 0.7, 500, 0, 0, 0, 0], _
+            [$SKS_FX, $TCS_GFX_SMOKE_BOMB, $SKS_WHO_ASSISTANT, "", $FX_COL_ORIG_LAVENDER, 0, 0], _
+            [$SKS_CALL, "SceneScore_CbForeignReveal", 0, 0, 0, 0, 0], _
+            [$SKS_END, 0, 0, 0, 0, 0, 0]]
+    Return $aSteps
+EndFunc

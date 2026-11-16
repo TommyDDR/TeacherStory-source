@@ -625,7 +625,6 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha)
     Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
     Render_DrawTeacherHat($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha)
-    Render_DrawTeacherSpecialAnimationToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
 EndFunc
 
 ; Dessine le chapeau debloque/porte sur la tete de James (issue #444). Appele
@@ -805,88 +804,3 @@ Func Render_DrawTeacherMouth($iDstX, $iDstY, $iAnim, $iFrame, $bFlipX, $fAlpha =
     EndIf
 EndFunc
 
-Func Render_DrawTeacherSpecialAnimationToGraphics($hGraphics, $iDstX, $iDstY, $iDstWidth, $iDstHeight, $bFlipX)
-    Switch $g_iTeacherSpecialAnim
-        Case $TEACHER_SPECIAL_ANIM_SPONGE
-            If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_LANCE Or $g_tScene[$SCENE_PROF_FRAME] <> 2 Then
-                Return
-            EndIf
-            If $g_aAssets[$ASSET_ANIM_SPONGE] = 0 Then
-                Return
-            EndIf
-
-            Local $iPhaseElapsedMs = Teacher_GetSpongeAnimationProgress()
-            If $iPhaseElapsedMs < 0 Then
-                Return
-            EndIf
-
-            Local $iTargetX = 0
-            Local $iTargetY = 0
-            If Not Student_GetHeadScreenPoint($g_iTeacherSpecialTargetStudent, $iTargetX, $iTargetY) Then
-                Return
-            EndIf
-            $iTargetX += Render_ScaledOffset($JAMES_SPONGE_IMPACT_OFFSET_X)
-            $iTargetY += Render_ScaledOffset($JAMES_SPONGE_IMPACT_OFFSET_Y)
-
-            Local $iSheetWidth = Render_GetAssetWidth($ASSET_ANIM_SPONGE)
-            Local $iSheetHeight = Render_GetAssetHeight($ASSET_ANIM_SPONGE)
-            Local $iFrameWidth = 9
-            Local $iFrameHeight = 9
-            If $iFrameWidth <= 0 Or $iFrameHeight <= 0 Then
-                Return
-            EndIf
-            If $iSheetWidth < ($iFrameWidth * 7) Or $iSheetHeight < $iFrameHeight Then
-                Return
-            EndIf
-
-            Local $iTotalTravelMs = $JAMES_SPONGE_TO_TARGET_MS + $JAMES_SPONGE_RETURN_MS
-            If $iPhaseElapsedMs > $iTotalTravelMs Then
-                $iPhaseElapsedMs = $iTotalTravelMs
-            EndIf
-            Local $fAnimProgress = $iPhaseElapsedMs / $iTotalTravelMs
-            Local $iFrameIndex = Mod(Int($fAnimProgress * 21), 7)
-            Local $fStartX = $iDstX + Render_ScaledOffset(15)
-            Local $fStartY = $iDstY + Render_ScaledOffset(18)
-            If $bFlipX Then
-                $fStartX = $iDstX + Render_ScaledOffset(6)
-            EndIf
-
-            Local $fDrawX = 0
-            Local $fDrawY = 0
-            If $iPhaseElapsedMs < $JAMES_SPONGE_TO_TARGET_MS Then
-                Local $fPhase = $iPhaseElapsedMs / $JAMES_SPONGE_TO_TARGET_MS
-                $fDrawX = $fStartX + (($iTargetX - $fStartX) * $fPhase)
-                $fDrawY = $fStartY + (($iTargetY - $fStartY) * $fPhase)
-            Else
-                Local $fPhase = ($iPhaseElapsedMs - $JAMES_SPONGE_TO_TARGET_MS) / $JAMES_SPONGE_RETURN_MS
-                If $fPhase > 1 Then
-                    $fPhase = 1
-                EndIf
-                Local $fEndX = $iTargetX + Render_ScaledOffset($JAMES_SPONGE_END_OFFSET_X)
-                Local $fEndY = $iTargetY + Render_ScaledOffset($JAMES_SPONGE_END_OFFSET_Y)
-                $fDrawX = $iTargetX + (($fEndX - $iTargetX) * $fPhase)
-                $fDrawY = $iTargetY + (($fEndY - $iTargetY) * $fPhase) - ((4 * Render_ScaledOffset($JAMES_SPONGE_RETURN_ARC_HEIGHT)) * $fPhase * (1 - $fPhase))
-            EndIf
-
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ANIM_SPONGE], $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, Int($fDrawX), Int($fDrawY), Render_ScaledSize($iFrameWidth), Render_ScaledSize($iFrameHeight))
-    EndSwitch
-EndFunc
-
-Func Teacher_GetPillBurstScreenPoint(ByRef $iX, ByRef $iY)
-    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
-    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstX = 0
-    Local $iDstY = 0
-    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
-    Local $iFrameWidth = 5
-    Local $iFrameHeight = 5
-    Local $fEndX = $JAMES_PILL_END_OFFSET_X
-
-    If $g_tScene[$SCENE_PROF_FLIP_X] Then
-        $fEndX = $JAMES_FRAME_WIDTH - $JAMES_PILL_END_OFFSET_X - $iFrameWidth
-    EndIf
-
-    $iX = $iDstX + Render_ScaledOffset($fEndX + ($iFrameWidth / 2))
-    $iY = $iDstY + Render_ScaledOffset($JAMES_PILL_END_OFFSET_Y + ($iFrameHeight / 2))
-    Return True
-EndFunc

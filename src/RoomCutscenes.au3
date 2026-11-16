@@ -366,55 +366,36 @@ EndFunc
 
 ;--- TRANSITION PYJAMA (home only) ----------------------------------------
 
-; Chez soi, apres une action, James "passe en pyjama" : au lieu de basculer le
-; flag home_pyjama instantanement, il joue une breve animation JAMES_ANIM_RAMASSE ;
-; a la DERNIERE frame de RAMASSE, un nuage de fumee jaillit et le flag s'arme dans
-; la foulee => James apparait en pyjama pendant que la fumee se dissipe (issue
-; #539). Le CALL de spawn est place apres l'ANIM_ONCE (qui se termine sur sa
-; derniere frame), juste avant le SET_FLAG.
+; Chez soi, apres une action, James "passe en pyjama" (issue #539) : il lache une
+; replique de fin de journee tiree au hasard du groupe m_endOfDay, face a la
+; camera (issue #579), puis joue le setPyjama de l'original (Manager.hx l. 4842,
+; issue #1138) : il se tourne, ramasse, windTriple, fumee gris-bleu et
+; explosion01, et apparait en pyjama (SceneScoreBook_Pyjama).
 Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; Avant de se baisser (RAMASSE) puis le nuage de fumee, James lache une
-    ; replique de fin de journee tiree au hasard du groupe m_endOfDay, debout et
-    ; face a la camera (issue #579). SAY synchrone : la bulle est tenue le temps
-    ; de la replique avant la suite ; duree 0 si le groupe est vide (pas de bulle
-    ; vide, le rendu ignore un texte vide).
+    ; SAY synchrone : la bulle est tenue le temps de la replique avant la suite ;
+    ; duree 0 si le groupe est vide (pas de bulle vide).
     Local $sLine = L10n_Random("m_endOfDay")
     Local $iSayMs = 0
     If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
 
-    ; James se met face camera pour la replique, mais CONSERVE son orientation
-    ; gauche/droite courante (flip_x) : il vient d'arriver a l'issue de l'action
-    ; (ex. descente du canape vers REST_EXIT, tourne a gauche) et un flip_x force
-    ; a 0 le ferait pivoter brusquement a droite. On propage ce flip au FACE (SAY)
-    ; ET au RAMASSE (transformation pyjama), sinon il repivoterait a droite lors du
-    ; passage en pyjama.
+    ; Face camera pour la replique, en gardant l'orientation gauche/droite
+    ; courante (il vient d'arriver de son action).
     Local $iKeepFlipX = ($g_tScene[$SCENE_PROF_FLIP_X]) ? 1 : 0
 
-    Local $aSteps[6][$TCS_COLS] = [ _
-            [$TCS_FACE, 0, $iKeepFlipX, 0, 0, 0], _
-            [$TCS_SAY, $sLine, $iSayMs, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, $iKeepFlipX], _
-            [$TCS_CALL, "Home_SpawnPyjamaSmoke", 0, 0, 0, 0], _
-            [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iKeepFlipX)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, $sLine, $iSayMs, 0)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Pyjama")
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
-EndFunc
-
-; Spawn du nuage de fumee, declenche par le step CALL a la fin de RAMASSE : la
-; fumee jaillit pile sur sa derniere frame, centree sur le corps de James (immobile
-; pendant l'anim). Les particules sont dessinees par-dessus James en scene home.
-Func Home_SpawnPyjamaSmoke($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $iSmokeX = 0
-    Local $iSmokeY = 0
-    If Teacher_GetBodyCenterScreenPoint($iSmokeX, $iSmokeY) Then
-        Particles_SpawnSmokePuff($iSmokeX, $iSmokeY + 10)
-    EndIf
 EndFunc
 
 Func Home_StartPyjamaTransition()
     Local $aSteps = Home_BuildPyjamaTransitionCutscene()
-    TeacherCutscene_Start($aSteps, "")
+    TeacherCutscene_Start($aSteps, "SceneScore_OnSceneEnd")
 EndFunc
 
 Func Room_ResetCutsceneCamera($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -714,11 +695,27 @@ EndFunc
 ; Un second fondu revele la scene. Le "Se lever !" qui suivra a cet intercours
 ; est le flux normal, inchange (SickLeave_OnGetUpEnd), et enchaine sur le
 ; premier cours reellement joue.
+;
+; Avant le fondu, L_GoToIll de l'original (Manager.hx l. 5916, issue #1138) :
+; James sursaute, annonce [T_GoToIll], puis chez lui passe en pyjama et va au
+; lit ; en salle des profs, il sort par la porte.
 Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[2][$TCS_COLS] = [ _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[16][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_GoToIll")
+    If Scene_IsHome() Then
+        If Not $g_bHomePyjama Then SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Pyjama")
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 800)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED)
+    ElseIf Scene_IsStaffRoom() Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
+    EndIf
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
 
@@ -728,6 +725,7 @@ Func SickLeave_StartVoluntaryCutscene()
 EndFunc
 
 Func SickLeave_OnVoluntaryFadeOutEnd()
+    SceneScore_End()
     ; Marque la pause d'ou l'arret a ete declenche (4e sprite de sa tuile
     ; normale, cf. RenderOutGameUi_DrawTimelineCellSprite) : a calculer avant
     ; tout changement de scene/COURSES_ELAPSED ci-dessous.
@@ -1082,37 +1080,15 @@ Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
-; Cinematique d'appel telephonique a l'invocation d'un assistant (issue #547) :
-; James joue le clip tel de l'original : compose (colonnes 0..7), fait sonner en bouclant la
-; plage 8-9 six fois (un "Bip" a la tete a chaque entree dans la colonne 8), puis
-; se fige sur la colonne 10 ou il prononce sa replique HelperCall_* (decoupee sur
-; "|" : plusieurs dialogues enchaines, duree = nb_mots/3 s, min 1 s), avant de
-; raccrocher (clip tel2) et de revenir debout. Le composit et le texte
-; "Invocation : [nom] !" restent joues en parallele. Ignoree si une cutscene
-; tourne deja ou hors salle des profs / home.
-Global Const $ASSIST_PHONE_FRAME_MS = 130
-; Colonnes du clip « tel » de l'original ($JAMES_ANIM_FRONT_TEL, #1141) : 0..7 James
-; sort le telephone de sa poche et compose, 8-9 la sonnerie (defilement x2 plus
-; rapide que le reste de l'anim), 10 il parle.
-Global Const $ASSIST_PHONE_DIAL_FRAME_MS = 60
-Global Const $ASSIST_PHONE_DIAL_START = 8
-Global Const $ASSIST_PHONE_DIAL_END = 9
-Global Const $ASSIST_PHONE_DIAL_LOOPS = 6
-Global Const $ASSIST_PHONE_TALK_FRAME = 10
-Global Const $ASSIST_PHONE_BIP_SFX = "assets/sounds/sfx/95__SFX_bip02.wav"
+; Appel telephonique a l'invocation d'un assistant (issue #547) : la mise en
+; scene de l'original (L_ChooseHelper, Manager.hx l. 5146, issue #1138), jouee
+; par SceneScoreBook_HelperCall : James sort son telephone, compose (windShort,
+; rafale de « Bip »), dit ses repliques HelperCall_* (decoupees sur « | »), un
+; flash, le vent, la carte de l'assistant qui entre avec son explosion et son
+; tremblement, le texte « Invocation : [nom] ! », puis il raccroche. Ignoree si
+; une cutscene tourne deja ou hors salle des profs / home.
 
-; Mise en scene de l'invocation, jouee APRES les dialogues (issue #705) : une
-; fois les repliques finies, la carte (composit) glisse depuis la gauche, on
-; joue un vent long a son arrivee, l'ecran tremble verticalement 4 fois (avec un
-; SFX d'explosion), puis le texte « Invocation : [nom] ! » apparait (SFX main,
-; tire parmi les mains levees de SfxVariants).
-Global Const $ASSIST_SUMMON_WIND_SFX = "assets/sounds/sfx/93__SFX_windLong.wav"
-Global Const $ASSIST_SUMMON_SHAKE_SFX = "assets/sounds/sfx/101__SFX_explosion02.wav"
-Global Const $ASSIST_SUMMON_SHAKE_DELTA_Y = 6
-Global Const $ASSIST_SUMMON_SHAKE_DURATION_MS = 520
-Global Const $ASSIST_SUMMON_SHAKE_OSCILLATIONS = 4 ; haut/bas 4 fois (col4 = sync)
-
-; Wrappers 4-args pour TCS_CALL : lisent l'assistant selectionne courant.
+; Wrappers 4-args pour les CALL : lisent l'assistant selectionne courant.
 Func AssistantInvocation_ShowComposit($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     AssistantComposit_Show($g_iStaffRoomSelectedAssistant)
 EndFunc
@@ -1157,116 +1133,11 @@ Func AssistantInvocation_StartPhoneCall($iRoster)
     If $sKey = "" Then
         Return False
     EndIf
-    Local $sLine = L10n_Get($sKey)
-    If $sLine = "" Then
+    If L10n_Get($sKey) = "" Then
         Return False
     EndIf
 
-    ; Une replique peut contenir plusieurs dialogues separes par "|" : chacun
-    ; est enchaine, avec une duree fonction du nombre de mots (min 1 s).
-    Local $aSegments = StringSplit($sLine, "|", 2) ; 2 = pas de compteur en [0]
-    Local $iSegCount = UBound($aSegments)
-    Local $sBip = L10n_Get("PhoneDialNoise")
-
-    ; 3 steps d'anim (compose / sonne / parle) + un SAY par segment + raccroche
-    ; + retour debout + 7 steps de mise en scene (carte/vent/tremblement/texte,
-    ; issue #705) + END.
-    Local $iRows = 3 + $iSegCount + 3 + 7
-    Local $aSteps[$iRows][$TCS_COLS]
-    Local $iR = 0
-
-    ; 1) Composition : colonnes 0..DIAL_START-1 du clip tel (synchrone).
-    $aSteps[$iR][0] = $TCS_ANIM_RANGE
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
-    $aSteps[$iR][2] = 0
-    $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_START - 1
-    $aSteps[$iR][4] = $ASSIST_PHONE_FRAME_MS
-    $aSteps[$iR][5] = $TCS_ANIM_RANGE_FORWARD
-    $iR += 1
-
-    ; 2) Sonnerie : plage DIAL_START-DIAL_END bouclee 6 fois, "Bip" + SFX au debut de chaque boucle.
-    $aSteps[$iR][0] = $TCS_ANIM_LOOP
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
-    $aSteps[$iR][2] = $ASSIST_PHONE_DIAL_START
-    $aSteps[$iR][3] = $ASSIST_PHONE_DIAL_END
-    $aSteps[$iR][4] = $ASSIST_PHONE_DIAL_FRAME_MS
-    $aSteps[$iR][5] = $ASSIST_PHONE_DIAL_LOOPS
-    $aSteps[$iR][6] = $sBip
-    $aSteps[$iR][7] = $ASSIST_PHONE_BIP_SFX
-    $iR += 1
-
-    ; 3) James parle : fige sur la colonne TALK_FRAME (jouee une fois depuis elle).
-    $aSteps[$iR][0] = $TCS_ANIM_ONCE
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL
-    $aSteps[$iR][2] = $ASSIST_PHONE_TALK_FRAME
-    $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
-    $iR += 1
-
-    ; 4) Un dialogue synchrone par segment (James reste fige sur TALK_FRAME).
-    For $i = 0 To $iSegCount - 1
-        Local $sSeg = StringStripWS($aSegments[$i], 3) ; 3 = trim gauche + droite
-        $aSteps[$iR][0] = $TCS_SAY
-        $aSteps[$iR][1] = $sSeg
-        $aSteps[$iR][2] = TeacherCutscene_SayDurationMs($sSeg)
-        $iR += 1
-    Next
-
-    ; 5) Raccrochage : clip tel2 joue une fois.
-    $aSteps[$iR][0] = $TCS_ANIM_ONCE
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_TEL2
-    $aSteps[$iR][2] = 0
-    $aSteps[$iR][3] = $ASSIST_PHONE_FRAME_MS
-    $iR += 1
-
-    ; 6) Retour a la posture debout, face.
-    $aSteps[$iR][0] = $TCS_ANIM
-    $aSteps[$iR][1] = $JAMES_ANIM_FRONT_STAND
-    $iR += 1
-
-    ; 7) Mise en scene de l'invocation, une fois les dialogues finis (issue #705).
-    ; 7a) La carte (composit) glisse depuis la gauche.
-    $aSteps[$iR][0] = $TCS_CALL
-    $aSteps[$iR][1] = "AssistantInvocation_ShowComposit"
-    $iR += 1
-
-    ; 7b) Attend la fin du slide pour jouer le vent a la position finale.
-    $aSteps[$iR][0] = $TCS_WAIT
-    $aSteps[$iR][1] = $ASSIST_SLIDE_DURATION_MS
-    $iR += 1
-
-    ; 7c) Vent long a l'arrivee de la carte.
-    $aSteps[$iR][0] = $TCS_SOUND
-    $aSteps[$iR][1] = $TCS_SOUND_SFX
-    $aSteps[$iR][2] = $ASSIST_SUMMON_WIND_SFX
-    $iR += 1
-
-    ; 7d) SFX d'explosion (une fois) puis tremblement vertical bloquant (4 osc).
-    $aSteps[$iR][0] = $TCS_SOUND
-    $aSteps[$iR][1] = $TCS_SOUND_SFX
-    $aSteps[$iR][2] = $ASSIST_SUMMON_SHAKE_SFX
-    $iR += 1
-
-    $aSteps[$iR][0] = $TCS_SCREEN_SHAKE
-    $aSteps[$iR][1] = 0
-    $aSteps[$iR][2] = $ASSIST_SUMMON_SHAKE_DELTA_Y
-    $aSteps[$iR][3] = $ASSIST_SUMMON_SHAKE_DURATION_MS
-    $aSteps[$iR][4] = $ASSIST_SUMMON_SHAKE_OSCILLATIONS
-    $iR += 1
-
-    ; 7e) Texte « Invocation : [nom] ! » + SFX main, une fois l'ecran tremble.
-    $aSteps[$iR][0] = $TCS_CALL
-    $aSteps[$iR][1] = "AssistantInvocation_ShowText"
-    $iR += 1
-
-    $aSteps[$iR][0] = $TCS_SOUND
-    $aSteps[$iR][1] = $TCS_SOUND_SFX
-    ; Tire a la construction : la cutscene est reconstruite a chaque invocation.
-    $aSteps[$iR][2] = SfxVariants_PickHandUp()
-    $iR += 1
-
-    $aSteps[$iR][0] = $TCS_END
-
-    TeacherCutscene_Start($aSteps)
+    SceneScore_StartHelperCall($iRoster)
     Return True
 EndFunc
 
@@ -1561,44 +1432,19 @@ Func School_OnArrivalCutsceneEnd()
 EndFunc
 
 ; ============================================================================
-; Cinematique de fin de cours (issue #638) : la cloche sonne, James libere la
-; classe, les eleves sortent en courant par la porte, James range son cours et
-; repart dans le couloir, puis le bilan s'affiche (callback de fin).
-; Deux variantes selon la cause de fin : sablier epuise (VICTORY_TIMEOUT,
-; teintes rouges, splash [TimeOut], repliques m_endGameLose) ou victoire
-; parfaite (VICTORY_PERFECT, teintes jaunes, splash [Win], repliques
-; m_endGameWin). Le craquage nerveux (GAMEOVER) garde sa propre cinematique
-; (CrisisCutscene) et ne passe pas par ici.
+; Cinematique de fin de cours : ring() de l'original (Manager.hx l. 4654, issue
+; #1138). La cloche sonne, James libere la classe, les eleves sortent un par un
+; en parlant ou en riant, James sort a son tour et descend le couloir, puis le
+; bilan s'affiche (callback de fin). Deux variantes : cours GAGNE (victoire
+; parfaite, VICTORY_PERFECT : voile jaune, [Win], applaudissements, repliques
+; m_endGameWin) ou sablier epuise (VICTORY_TIMEOUT : voile rouge, [TimeOut],
+; repliques m_endGameLose). Le craquage nerveux (GAMEOVER) a sa propre
+; cinematique (CrisisCutscene) et ne passe pas par ici.
+;
+; Les gestes, sons et effets sont deux morceaux de partition
+; (SceneScoreBook_RingStart, SceneScoreBook_RingDismiss) ; la cinematique ne
+; garde que les deplacements de James et sa sortie par la porte.
 ; ============================================================================
-
-; Splash type [Fight] : texte / contour selon la variante.
-Global Const $COURSE_END_SPLASH_TIMEOUT_COLOR = 0xFFF1365B
-Global Const $COURSE_END_SPLASH_TIMEOUT_OUTLINE_COLOR = 0xFF4B0A15
-Global Const $COURSE_END_SPLASH_WIN_COLOR = 0xFFFFD515
-Global Const $COURSE_END_SPLASH_WIN_OUTLINE_COLOR = 0xFF665600
-
-; Voile colore sur toute la zone de jeu (HUD non affecte : calque UNDER_HUD) :
-; couleur selon la variante, opacite fixe (equivalent du canal alpha 0x20 de
-; l'US) et fondu de disparition des le depart.
-Global Const $COURSE_END_VEIL_TIMEOUT_COLOR = 0xFF0000
-Global Const $COURSE_END_VEIL_WIN_COLOR = 0xFFFF00
-Global Const $COURSE_END_VEIL_ALPHA_PCT = 30    ; ~ 0x20/255
-Global Const $COURSE_END_VEIL_FADE_MS = 2000
-
-; « Driiiing !!! » au-dessus de la porte (style [Resist] : texte + contour) :
-; couleurs fixes quelle que soit la variante, montee de 4 px en fondu sur 2 s.
-Global Const $COURSE_END_RING_TEXT_COLOR = 0xFFFFD515
-Global Const $COURSE_END_RING_OUTLINE_COLOR = 0xFF665600
-Global Const $COURSE_END_RING_RISE_PX = 4
-Global Const $COURSE_END_RING_LIFE_MS = 2000
-Global Const $COURSE_END_RING_OFFSET_Y = -10     ; au-dessus du haut de la porte
-
-; Sortie des eleves : tremblement vertical de l'ecran arme large puis coupe
-; explicitement des que la classe est vide (duree reelle inconnue a l'avance),
-; et garde-fou sur l'attente si un eleve n'atteignait jamais la porte.
-Global Const $COURSE_END_SHAKE_DELTA_Y = 2
-Global Const $COURSE_END_SHAKE_MAX_MS = 60000
-Global Const $COURSE_END_EXIT_TIMEOUT_MS = 30000
 
 Global $g_bCourseEndCutsceneRunning = False
 ; Cause de fin memorisee pour le callback (0 = $MISSION_END_CAUSE_NONE).
@@ -1638,97 +1484,38 @@ Func School_IsCourseEndCutsceneRunning()
     Return $g_bCourseEndCutsceneRunning
 EndFunc
 
+; Deroule de ring() :
+;   - premier morceau (voile, « Driiing », cloche, bandeau, saut de James) ;
+;   - teacher.goto(Const.DESK) > end ;
+;   - second morceau (T_AllowExit, porte ouverte, sortie des eleves, foule,
+;     derniere replique) ;
+;   - teacher.goto(Const.EXIT, 0.6) ; end("teacher") ; teacher.fl_visible =
+;     false ; 200 ; teacher.setPos(cx - 2, cy) (le couloir) ; visible ; 200 ;
+;     closeDoor() ; 200 ; teacher.gotoXY(cx, cy + 8) (il descend le couloir).
+; La salle n'a pas de neon : l'extinction de l'original n'a pas d'equivalent.
 Func School_BuildCourseEndCutscene($iCause)
-    Local $bTimeout = ($iCause = $MISSION_END_CAUSE_VICTORY_TIMEOUT)
-    Local $sSplashText = L10n_Get($bTimeout ? "TimeOut" : "Win")
-    Local $iSplashColor = ($bTimeout ? $COURSE_END_SPLASH_TIMEOUT_COLOR : $COURSE_END_SPLASH_WIN_COLOR)
-    Local $iSplashOutline = ($bTimeout ? $COURSE_END_SPLASH_TIMEOUT_OUTLINE_COLOR : $COURSE_END_SPLASH_WIN_OUTLINE_COLOR)
-    Local $iVeilColor = ($bTimeout ? $COURSE_END_VEIL_TIMEOUT_COLOR : $COURSE_END_VEIL_WIN_COLOR)
+    Local $iWin = ($iCause = $MISSION_END_CAUSE_VICTORY_PERFECT) ? 1 : 0
+    Local $iOutsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
+    Local $iOutsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
 
-    Local $iSplashMs = 2000
-    Local $iJamesFadeMs = 180
-
-    Local $sAllowExitSay = L10n_Get("T_AllowExit")
-    Local $iAllowExitSayMs = TeacherCutscene_SayDurationMs($sAllowExitSay)
-    ; Replique de sortie tiree au hasard selon la variante.
-    Local $sFinalSay = L10n_Random($bTimeout ? "m_endGameLose" : "m_endGameWin")
-    Local $iFinalSayMs = TeacherCutscene_SayDurationMs($sFinalSay)
-
-    Local $iJamesOutsideX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
-    Local $iJamesOutsideY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR_EXT)
-
-    ; Deroule (synchronicite de l'US #638) : sonnerie + voile poses
-    ; instantanement, malus de la classe dissipes par la cloche (issue #889),
-    ; fondu du voile en 2 s ASYNC (l'attente de 500 ms court en
-    ; parallele), Driiiing au-dessus de la porte (async), splash TimeOut/Win
-    ; (async), James devant son bureau annonce la sortie (async : la porte
-    ; s'ouvre pendant qu'il parle), les eleves courent dehors (sync : foule +
-    ; tremblement vertical jusqu'a la classe vide), derniere replique (async :
-    ; James part vers la porte en parlant), sortie par la porte (fondu +
-    ; teleportation couloir, porte refermee) puis descente du couloir le long
-    ; de la salle (ligne de CorridorProf).
-    Local $aSteps[29][$TCS_COLS] = [ _
-            [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/42__SFX_ring.wav", 0, 0, 0], _
-            [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $COURSE_END_VEIL_ALPHA_PCT, $iVeilColor, 0, 0], _
-            [$TCS_CALL, "School_CourseEndSpawnRingText", 0, 0, 0, 0], _
-            [$TCS_CALL, "School_CourseEndClearStudentStates", 0, 0, 0, 0], _
-            [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, 0, $iVeilColor, $COURSE_END_VEIL_FADE_MS, 1], _
-            [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_SPLASH_SCREEN, $sSplashText, $iSplashMs, $iSplashColor, $iSplashOutline, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
-            [$TCS_WAIT, 1000, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0], _
-            [$TCS_SAY, $sAllowExitSay, $iAllowExitSayMs, 1, 0, 0], _
-            [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
-            [$TCS_CALL, "StudentExit_BeginAll", 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/66__SFX_crowd.wav", 0, 0, 0], _
-            [$TCS_SCREEN_SHAKE, 0, $COURSE_END_SHAKE_DELTA_Y, $COURSE_END_SHAKE_MAX_MS, 0, 0], _
-            [$TCS_WAIT_CALL, "StudentExit_AllGone", $COURSE_END_EXIT_TIMEOUT_MS, 0, 0, 0], _
-            [$TCS_CALL, "School_CourseEndStopScreenShake", 0, 0, 0, 0], _
-            [$TCS_SAY, $sFinalSay, $iFinalSayMs, 1, 0, 0], _
-            [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, 0, 0, 0], _
-            [$TCS_FADE, $TCS_FADE_OUT, $iJamesFadeMs, 0, 0, 0], _
-            [$TCS_TELEPORT, $iJamesOutsideX, $iJamesOutsideY, 0, 0, 0], _
-            [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
-            [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[24][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingStart", $iWin)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingDismiss", $iWin)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR, 0, 0.6)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iOutsideX, $iOutsideY)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_IN, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_JAMES_COULOIR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
-EndFunc
-
-; Wrapper TCS_CALL : « Driiiing !!! » au-dessus de la porte de la salle active,
-; style [Resist] (texte + contour), montee de $COURSE_END_RING_RISE_PX px en
-; fondu sur $COURSE_END_RING_LIFE_MS (asynchrone, sans derive horizontale).
-Func School_CourseEndSpawnRingText($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $iDoorWorldX = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) + $CLASSROOM_DOOR_OFFSET_X + Render_GetAssetWidth($ASSET_DOOR_CLOSE_2)
-    Local $iDoorWorldY = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) + $CLASSROOM_DOOR_OFFSET_Y + $COURSE_END_RING_OFFSET_Y
-    Teacher_SpawnFloatingTextAt(Render_WorldToScreenX($iDoorWorldX), Render_WorldToScreenY($iDoorWorldY), _
-            L10n_Get("RingSound"), $COURSE_END_RING_TEXT_COLOR, $COURSE_END_RING_OUTLINE_COLOR, _
-            $COURSE_END_RING_RISE_PX, 0, $COURSE_END_RING_LIFE_MS, 0)
-EndFunc
-
-; Wrapper TCS_CALL : la cloche dissipe les malus de toute la classe (KO,
-; Endormi et tout autre etat de type <= 0, issue #889) — les eleves retrouvent
-; leur visage normal avant le splash de fin. Aucune invalidation explicite :
-; Student_InvalidateStatusVisuals (appele par le retrait d'etat) perime les
-; icones d'etat, et Student_EnsureCompositeLower/Upper voient le changement
-; d'yeux / bouche / pose de bras des la frame suivante.
-Func School_CourseEndClearStudentStates($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    For $i = 0 To UBound($g_aStudents) - 1
-        Student_ClearNegativeAndCriticalEffects($i)
-    Next
-EndFunc
-
-; Wrapper TCS_CALL : coupe le tremblement d'ecran arme pour la sortie des
-; eleves (sa duree reelle depend du dernier eleve arrive a la porte).
-Func School_CourseEndStopScreenShake($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_hTeacherCutsceneScreenShakeTimer = 0
-    $g_iTeacherCutsceneScreenShakeDurationMs = 0
 EndFunc
 
 ; Fin de la cinematique : declenche le bilan de fin de cours avec la cause
@@ -1736,6 +1523,7 @@ EndFunc
 ; fast-forward de fermeture du jeu (TeacherCutscene_SkipToEnd), qui execute
 ; les steps porteurs d'etat puis ce callback avant la sauvegarde.
 Func School_OnCourseEndCutsceneEnd()
+    SceneScore_End()
     $g_bCourseEndCutsceneRunning = False
     $g_bSchoolIntroDoorOpen = False
     Render_InvalidateAllCaches()

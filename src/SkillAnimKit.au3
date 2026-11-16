@@ -377,6 +377,8 @@ Func SkillAnim_RegisterAll()
     SkillAnim_RegisterScore($g_aExtensiveTeachSkillIds, "SkillScore_BuildExtensiveTeach")    ; Manager.hx:7306
     SkillAnim_RegisterScore($g_aToTheCornerSkillIds, "SkillScore_BuildToTheCorner")          ; Manager.hx:7257
     SkillAnim_RegisterScore($g_aCounterAttackSkillIds, "SkillScore_BuildSmite")              ; Manager.hx:6850
+    ; Issue #1138 : l'invocation de l'assistant etranger.
+    SkillAnim_RegisterScore($g_aForeignAssistantSkillIds, "SkillScore_BuildForeignAssistant") ; Manager.hx:7485
 
     ; Retours de jeu fideles a l'original (GameFeedback.au3, issue #1137) : coups,
     ; soins, defaite, XP, etats. Mis a jour dans TOUTES les scenes (l'XP s'affiche
@@ -385,6 +387,13 @@ Func SkillAnim_RegisterAll()
     ; encore en file, seul un nouveau cours les vide.
     SkillAnim_RegisterModule("GameFeedback", $g_aSkillAnimNoIds, _
             "", "GameFeedback_IsBusy", "GameFeedback_Reset", "", "GameFeedback_Update")
+    ; Scenes hors skills fideles a l'original (SceneScore.au3, issue #1138) : fin
+    ; de cours, crise de nerfs, assistants, objets, allees et venues. Elles jouent
+    ; sur le moteur de « SkillScore » ; ce module avance ce moteur hors de la
+    ; classe (boisson chez soi, pyjama, livraison) et fait courir la poussiere de
+    ; la crise de nerfs. Rien a solder : la cinematique de la scene la range.
+    SkillAnim_RegisterModule("SceneScore", $g_aSkillAnimNoIds, _
+            "", "", "", "SceneScore_Update", "SceneScore_UpdateAway")
     ; Sa lumiere au sol (GroundGlow.au3) : en classe seulement, et elle ne retient
     ; rien -- elle survit de loin a la defaite qui l'a posee.
     SkillAnim_RegisterModule("GroundGlow", $g_aSkillAnimNoIds, _

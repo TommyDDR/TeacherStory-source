@@ -113,17 +113,8 @@ Global Const $LIVREUR_JAMES_OFFSET_Y = -6
 Global Const $LIVREUR_FINGER_FRAME_MS = 90
 ; 2e frame de BACK_FINGER_COOL (0-based) tenue a la remise du colis.
 Global Const $LIVREUR_FINGER_HOLD_FRAME = 1
-Global Const $LIVREUR_POCKET_FRAME_MS = 150
-; Derniere frame de POCKET (0-based) : la sequence jouee est
-; 0->4, 3, 4, 3->0, soit « 1 a 5, 4, 5, 4 a 1 » en 1-based.
-Global Const $LIVREUR_POCKET_LAST_FRAME = 4
 Global Const $LIVREUR_SAY_MS = 1200
 Global Const $LIVREUR_WAIT_AFTER_SAY_MS = 500
-Global Const $LIVREUR_WAIT_BEFORE_FINGER_MS = 1000
-Global Const $LIVREUR_WAIT_AFTER_FINGER_MS = 500
-Global Const $LIVREUR_WAIT_AFTER_PARCEL_MS = 250
-; Pose de dos, regard a droite, tenue avant de repartir au tableau.
-Global Const $LIVREUR_WAIT_BEFORE_RETURN_MS = 250
 ; Garde-fou du WAIT_CALL : si le livreur n'atteignait jamais James (etat de jeu
 ; inattendu), la cinematique reprend son cours au lieu de rester bloquee.
 Global Const $LIVREUR_WAIT_TIMEOUT_MS = 30000
@@ -320,36 +311,27 @@ EndFunc
 
 ; Cinematique de James. Le livreur est lance par le step CALL Livreur_CbBegin et
 ; avance seul : seul le WAIT_CALL synchronise les deux.
+; Une fois le livreur arrive, la remise suit l'original (L_Bought en classe,
+; Manager.hx l. 5333, issue #1138) : SceneScoreBook_LivreurDeliver.
 Func Livreur_BuildSteps($iItemId)
     Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", Livreur_GetItemName($iItemId)))
 
-    Local $aSteps[25][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
-            [$TCS_FACE, 0, 1, 0, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, 0, $LIVREUR_FINGER_HOLD_FRAME, $LIVREUR_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 1], _
-            [$TCS_SAY, $sSayLine, $LIVREUR_SAY_MS, 1, 0, 0, 0, 0], _
-            [$TCS_WAIT, $LIVREUR_WAIT_AFTER_SAY_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 1, 0, 0], _
-            [$TCS_CALL, "Livreur_CbBegin", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "Livreur_CbSay", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $LIVREUR_WAIT_BEFORE_FINGER_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_FINGER_COOL, $LIVREUR_FINGER_HOLD_FRAME, 0, 0, 1, 0, 0], _
-            [$TCS_WAIT, $LIVREUR_WAIT_AFTER_FINGER_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "Livreur_CbDropParcel", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $LIVREUR_WAIT_AFTER_PARCEL_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "Livreur_CbLeave", 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "Livreur_CbCreditItems", 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $LIVREUR_POCKET_LAST_FRAME, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, $LIVREUR_POCKET_LAST_FRAME - 1, $LIVREUR_POCKET_LAST_FRAME, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $LIVREUR_POCKET_LAST_FRAME - 1, $LIVREUR_POCKET_FRAME_MS, $TCS_ANIM_RANGE_REVERSE, 0, 0], _
-            [$TCS_FACE, 1, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $LIVREUR_WAIT_BEFORE_RETURN_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[16][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, 0, $LIVREUR_FINGER_HOLD_FRAME, _
+            $LIVREUR_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, $sSayLine, $LIVREUR_SAY_MS, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $LIVREUR_WAIT_AFTER_SAY_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Livreur_CbBegin")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurDeliver")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
 
@@ -357,6 +339,7 @@ EndFunc
 ; retour tout seul (Livreur_Update). Filet de securite sur le credit, au cas ou
 ; la cinematique aurait ete interrompue avant le step CALL.
 Func Livreur_OnCutsceneEnd()
+    SceneScore_End()
     Livreur_CreditItems()
     Teacher_StopSpecialAnimation()
 EndFunc

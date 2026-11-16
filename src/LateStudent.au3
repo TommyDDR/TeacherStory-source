@@ -263,34 +263,40 @@ EndFunc
 ;   et tape du pied -> billet de retard (voile + note) -> l'eleve marche
 ;   jusqu'a sa place et s'assoit -> James retourne au bureau.
 
+; Deroule de l'original (L_StudentGoBack, retardataire, Manager.hx l. 5676,
+; issue #1138) :
+;     knock (0.6, a gauche) ; « toc » x3 ; 300 ; James se tourne ; 1000 ;
+;     openDoor() > 300 ; l'eleve apparait ; 200 >> closeDoor() ;
+;     s.gotoXY(t.cx, t.cy-3) > end ; teacher.setDir(0) ; 200 ;
+;     teacher.gotoXY(t.cx, t.cy-1) > end ; TA_Wait ; 600 ;
+;     note(s, tg.m_retard()) > end("message") ;
+;     actionSelect ; « ... » croises ; TA_PointCool ; 300 ;
+;     s.seatBack(0) > end ; teacher.goto(Const.BOARD) > end ; 500.
 Func LateStudent_StartEntranceCutscene()
-    Local $sKnock = L10n_Get("DoorKnockSound")
-
-    Local $aSteps[23][$TCS_COLS] = [ _
-        [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/36__SFX_knock.wav", 0, 0, 0], _
-        [$TCS_TAP_TEXT, $sKnock, 0, $SCHOOL_PATH_NODE_DOOR, 0, -18, 1, 4], _
-        [$TCS_WAIT, 220, 0, 0, 0, 0], _
-        [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/36__SFX_knock.wav", 0, 0, 0], _
-        [$TCS_TAP_TEXT, $sKnock, 0, $SCHOOL_PATH_NODE_DOOR, 0, -18, 1, 4], _
-        [$TCS_WAIT, 220, 0, 0, 0, 0], _
-        [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/36__SFX_knock.wav", 0, 0, 0], _
-        [$TCS_TAP_TEXT, $sKnock, 0, $SCHOOL_PATH_NODE_DOOR, 0, -18, 1, 4], _
-        [$TCS_WAIT, 260, 0, 0, 0, 0], _
-        [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
-        [$TCS_CALL, "LateStudent_BeginFadeIn", 0, 0, 0, 0], _
-        [$TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000, 0, 0, 0], _
-        [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
-        [$TCS_CALL, "LateStudent_BeginWalkToNode", 0, 0, 0, 0], _
-        [$TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 6000, 0, 0, 0], _
-        [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0], _
-        [$TCS_ANIM_FRAME, $JAMES_ANIM_BACK_CROISE, 0, 0, 0, 0], _
-        [$TCS_CALL, "LateStudent_NoteShowCall", 0, 0, 0, 0], _
-        [$TCS_WAIT_CALL, "LateStudent_IsNoteDismissed", 0, 0, 0, 0], _
-        [$TCS_CALL, "LateStudent_BeginWalkToSeat", 0, 0, 0, 0], _
-        [$TCS_WAIT_CALL, "LateStudent_IsSeatWalkDone", 8000, 0, 0, 0], _
-        [$TCS_CALL, "LateStudent_SeatArrivedCall", 0, 0, 0, 0], _
-        [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DESKTOP, 0, 0, 0] _
-    ]
+    Local $iStudent = $g_iLateStudentPendingSeatStudent
+    Local $aSteps[32][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_StudentKnock", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginFadeIn")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkToNode")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 6000)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LateFaceStudent", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LateWait", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_NoteShowCall")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsNoteDismissed", 0)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LateTalk", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkToSeat")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsSeatWalkDone", 8000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_SeatArrivedCall")
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TeacherRest", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
+    SceneScore_AddEnd($aSteps, $iRow)
     ; Le callback de fin assoit l'eleve (filet) et solde l'acteur d'entree.
     TeacherCutscene_Start($aSteps, "LateStudent_EndEntrance")
 EndFunc
@@ -486,6 +492,9 @@ EndFunc
 ; Fin de cinematique (callback TeacherCutscene) : assoit l'eleve et solde
 ; l'acteur d'entree.
 Func LateStudent_EndEntrance()
+    SceneScore_End()
+    ; Filet : la porte ne reste pas ouverte si la cinematique a ete coupee.
+    SceneScore_CbDoor(0, 0)
     LateStudent_SeatArrivedCall()
     LateStudent_ClearEntranceActor()
 EndFunc

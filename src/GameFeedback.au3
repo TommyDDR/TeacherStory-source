@@ -377,12 +377,24 @@ Func GameFeedback_Advance(ByRef $aSteps, $iStudent, ByRef $iIndex, ByRef $fStepM
                 ContinueLoop
             ElseIf $iKind = $SKS_WAIT Then
                 $iWaitMs = Int($aSteps[$iIndex][$SAT_A1])
+            ElseIf $iKind = $SKS_WAIT_UNTIL Then
+                ; Attendre un predicat (Tizoc qui rejoint James, issue #1138) :
+                ; le garde-fou sert d'attente, raccourcie des que le predicat
+                ; repond vrai.
+                $iWaitMs = Int($aSteps[$iIndex][$SAT_A2])
             Else
                 Local $iMs = GameFeedback_ExecStep($aSteps, $iIndex, $iStudent)
                 If Int($aSteps[$iIndex][$SAT_SYNC]) <> 0 Then $iWaitMs = Int($iMs)
             EndIf
         EndIf
 
+        If $iKind = $SKS_WAIT_UNTIL And $fStepMs < $iWaitMs Then
+            Local $bDone = Call(String($aSteps[$iIndex][$SAT_A1]))
+            If @error Then $bDone = True
+            If Not $bDone Then Return False
+            $iWaitMs = 0
+            $fStepMs = 0
+        EndIf
         If $fStepMs < $iWaitMs Then Return False
         $fStepMs -= $iWaitMs
         $iIndex += 1

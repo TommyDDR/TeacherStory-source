@@ -4955,6 +4955,14 @@ Func Fx_FadeIn($fDurationMs = $CFG_FADEIN_DEMO_MS)
 	Tween_FadeIn($CFG_FADE_COLOR, $fDurationMs)
 EndFunc   ;==>Fx_FadeIn
 
+; Le voile colore de Manager.ring (issue #1138) : il nait a l'opacite demandee et
+; s'efface en $fDurationMs. Ce n'est pas un effet de Fx.hx, d'ou l'absence de
+; defauts de demo.
+Func Fx_ColorVeil($iRgb, $fAlpha, $fDurationMs)
+	$g_bSimDirty = True                            ; visible des la frame suivante
+	Tween_ColorVeil($iRgb, $fAlpha, $fDurationMs)
+EndFunc   ;==>Fx_ColorVeil
+
 Func Fx_FadeOut($fDurationMs = $CFG_FADEOUT_DEMO_MS)
 	$g_bSimDirty = True                            ; visible des la frame suivante
 	Tween_FadeOut($CFG_FADE_COLOR, $fDurationMs)

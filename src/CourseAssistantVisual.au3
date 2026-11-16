@@ -73,6 +73,11 @@ Global Const $ASSIST_VISUAL_TIPPEX_IDLE_FRAME_MS = 100
 Global Const $ASSIST_VISUAL_FADE_IN_MS = 300       ; apparition en fondu a la porte
 ; Envol de Tizoc : fondu sortant sur les derniers px avant la porte.
 Global Const $ASSIST_VISUAL_FLY_FADE_DIST = 26.0
+; Filet de la mise en scene qui tient l'assistant (sauvetage de Tizoc, #1138).
+Global Const $ASSIST_VISUAL_SCENE_HOLD_TIMEOUT_MS = 15000
+; helper.event (issue #1138) : le fond bleu des bulles d'evenement de l'original,
+; celui de t.event ($SKS_EVENT_BG_COLOR, SkillScore.au3, inclus apres ce module).
+Global Const $ASSIST_VISUAL_EVENT_BG_COLOR = 0xFF1B597D
 
 ; Conversion espace pieds (nodes ScenePath, reperes regles a l'ecran) -> espace
 ; ancre : le bas du sprite (ancre + 21, cf. composite eleve) doit tomber sur la
@@ -209,6 +214,20 @@ Global $g_iAssistVisualPauseMs = 0
 Global $g_sAssistVisualSayText = ""
 Global $g_hAssistVisualSayTimer = 0
 Global $g_iAssistVisualSayMs = 0
+; Bulle d'evenement (helper.event de l'original) : fond bleu, texte blanc.
+Global $g_bAssistVisualSayEvent = False
+; Mises en scene de l'original (L_TriggerHelper, issue #1138) : l'assistant tenu
+; par sa partition (Tizoc reste en classe le temps de sauver James), son saut
+; (helper.jump) et son clignotement (fx.blink).
+Global $g_bAssistVisualSceneHeld = False
+Global $g_hAssistVisualSceneHeldTimer = 0
+Global $g_fAssistVisualHopMs = 0
+Global $g_iAssistVisualHopDur = 0
+Global $g_fAssistVisualHopPeak = 0
+Global $g_iAssistVisualBlinkRgb = 0
+Global $g_iAssistVisualBlinkCount = 0
+Global $g_iAssistVisualBlinkDur = 0
+Global $g_fAssistVisualBlinkMs = 0
 ; Projectile crotte de nez (independant de l'etat de l'assistant).
 Global $g_bAssistBogerActive = False
 Global $g_iAssistBogerPhase = 0                    ; 0 = vol, 1 = impact
@@ -529,7 +548,13 @@ Func AssistVisual_Reset()
     $g_iAssistVisualPauseMs = 0
     $g_sAssistVisualSayText = ""
     $g_hAssistVisualSayTimer = 0
+    $g_bAssistVisualSayEvent = False
     $g_bAssistVisualHovered = False
+    $g_bAssistVisualSceneHeld = False
+    $g_hAssistVisualSceneHeldTimer = 0
+    $g_fAssistVisualHopMs = 0
+    $g_iAssistVisualHopDur = 0
+    $g_iAssistVisualBlinkDur = 0
 EndFunc
 
 Func AssistVisual_ArmEddyBoogerTimer()
@@ -706,6 +731,18 @@ Func AssistVisual_Update()
 
     ; Le projectile crotte de nez vit sa vie meme si l'assistant bouge/part.
     AssistVisual_UpdateBoger()
+    AssistVisual_UpdateSceneFx($g_tEngine[$ENGINE_DELTA_MS])
+
+    ; Tenu par sa mise en scene (Tizoc qui sauve James, issue #1138) : il ne fait
+    ; que marcher la ou la partition l'envoie. Filet : relache passe le delai.
+    If $g_bAssistVisualSceneHeld Then
+        If TimerDiff($g_hAssistVisualSceneHeldTimer) < $ASSIST_VISUAL_SCENE_HOLD_TIMEOUT_MS Then
+            If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK Then AssistVisual_AdvanceWalk()
+            AssistVisual_UpdateAnimFrame()
+            Return
+        EndIf
+        AssistVisual_ReleaseScene()
+    EndIf
 
     ; Filet : envol de Tizoc force sans passer par le hook (debug).
     If $g_iAssistVisualRoster = $COURSE_ASSISTANT_TIZOC And $g_bCourseAssistantTizocUsed Then
@@ -1106,7 +1143,7 @@ EndFunc
 ; Bulle de replique (ex. Peggy)
 ; ============================================================================
 
-Func AssistVisual_Say($sText)
+Func AssistVisual_Say($sText, $bEvent = False)
     $sText = String($sText)
     If $sText = "" Or Not AssistVisual_IsVisible() Then
         Return
@@ -1114,6 +1151,90 @@ Func AssistVisual_Say($sText)
     $g_sAssistVisualSayText = $sText
     $g_hAssistVisualSayTimer = TimerInit()
     $g_iAssistVisualSayMs = TeacherCutscene_SayDurationMs($sText)
+    $g_bAssistVisualSayEvent = $bEvent
+EndFunc
+
+; ============================================================================
+; Mises en scene de l'original (L_TriggerHelper, issue #1138)
+; ============================================================================
+
+; Tizoc sauve James : il reste en classe, hors de son automate, jusqu'a ce que
+; sa partition le fasse repartir (AssistVisual_ReleaseScene).
+Func AssistVisual_HoldForScene()
+    If Not AssistVisual_IsVisible() Then Return
+    $g_bAssistVisualSceneHeld = True
+    $g_hAssistVisualSceneHeldTimer = TimerInit()
+EndFunc
+
+; helper.leave() de Tizoc : il s'envole par la porte.
+Func AssistVisual_ReleaseScene()
+    If Not $g_bAssistVisualSceneHeld Then Return
+    $g_bAssistVisualSceneHeld = False
+    $g_hAssistVisualSceneHeldTimer = 0
+    AssistVisual_OnTizocSaved()
+EndFunc
+
+; helper.gotoXY(teacher.cx - 1, teacher.cy) : il rejoint la case voisine de
+; James, cote couloir.
+Func AssistVisual_GoNextToTeacher()
+    If Not AssistVisual_IsVisible() Then Return
+    Local $fX = Number($g_tScene[$SCENE_PROF_X]) - $JAMES_FEET_TO_ANCHOR_X + SkillScoreUnits_CaseToWorldX(-1, 0)
+    Local $fY = Number($g_tScene[$SCENE_PROF_Y]) - $JAMES_FEET_TO_ANCHOR_Y + SkillScoreUnits_CaseToWorldY(-1, 0)
+    AssistVisual_PathReset()
+    AssistVisual_PathAppend($fX, $fY)
+    AssistVisual_StartWalk()
+EndFunc
+
+; Vrai quand il n'a plus de chemin a parcourir.
+Func AssistVisual_IsWalking()
+    Return ($g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK)
+EndFunc
+
+; helper.jump(n).
+Func AssistVisual_StartJump($fPower)
+    If $g_fAssistVisualHopMs < $g_iAssistVisualHopDur Then Return
+    $g_iAssistVisualHopDur = SkillScoreUnits_JumpMs($fPower)
+    $g_fAssistVisualHopPeak = SkillScoreUnits_JumpPeak($fPower)
+    $g_fAssistVisualHopMs = 0
+EndFunc
+
+; fx.blink(helper, col, count, duration) : la teinte suit 0.9 x |sin(n x pi x t)|.
+Func AssistVisual_StartBlink($iRgb, $iCount, $iDurationMs)
+    If $iDurationMs <= 0 Then Return
+    $g_iAssistVisualBlinkRgb = $iRgb
+    $g_iAssistVisualBlinkCount = $iCount
+    $g_iAssistVisualBlinkDur = $iDurationMs
+    $g_fAssistVisualBlinkMs = 0
+EndFunc
+
+Func AssistVisual_UpdateSceneFx($fDeltaMs)
+    If $g_fAssistVisualHopMs < $g_iAssistVisualHopDur Then $g_fAssistVisualHopMs += $fDeltaMs
+    If $g_iAssistVisualBlinkDur > 0 Then
+        $g_fAssistVisualBlinkMs += $fDeltaMs
+        If $g_fAssistVisualBlinkMs >= $g_iAssistVisualBlinkDur Then $g_iAssistVisualBlinkDur = 0
+    EndIf
+EndFunc
+
+; Hauteur du saut en cours, en unites monde (negative : vers le haut).
+Func AssistVisual_GetHopOffsetY()
+    If $g_iAssistVisualHopDur <= 0 Or $g_fAssistVisualHopMs >= $g_iAssistVisualHopDur Then Return 0
+    Return SkillHop_OffsetY($g_fAssistVisualHopMs / $g_iAssistVisualHopDur, $g_fAssistVisualHopPeak, 1)
+EndFunc
+
+; Part de teinte du clignotement a cette frame (0 = aucune).
+Func AssistVisual_GetBlinkFactor()
+    If $g_iAssistVisualBlinkDur <= 0 Then Return 0
+    Return SkillScore_BlinkAlpha($g_iAssistVisualBlinkCount, $g_iAssistVisualBlinkDur, $g_fAssistVisualBlinkMs)
+EndFunc
+
+; Pieds montres de l'assistant (en l'air pendant un saut) et hauteur de son
+; sprite, en coordonnees monde : le point d'ou partent ses effets.
+Func AssistVisual_GetDisplayFeet(ByRef $iX, ByRef $iY, ByRef $iHeight)
+    If Not AssistVisual_IsVisible() Then Return False
+    $iX = Int($g_fAssistVisualX) + 7
+    $iY = Int($g_fAssistVisualY) + 21 + AssistVisual_GetHopOffsetY()
+    $iHeight = $ASSIST_VISUAL_FRAME_H
+    Return True
 EndFunc
 
 ; ============================================================================
@@ -1121,6 +1242,8 @@ EndFunc
 ; ============================================================================
 
 Func AssistVisual_IsVisible()
+    ; Tenu par sa mise en scene : il survit a sa desactivation (Tizoc).
+    If $g_bAssistVisualSceneHeld Then Return Scene_IsSchool()
     Switch $g_iAssistVisualState
         Case $ASSIST_VISUAL_STATE_NONE, $ASSIST_VISUAL_STATE_PENDING, $ASSIST_VISUAL_STATE_GONE
             Return False
@@ -1215,7 +1338,9 @@ Func AssistVisual_Draw()
     Local $iScreenX = Render_WorldToScreenX($g_fAssistVisualX)
     Local $iScreenY = Render_WorldToScreenY($g_fAssistVisualY)
     Local $iDstX = $iScreenX + Render_ScaledOffset(7 - Int($ASSIST_VISUAL_FRAME_W / 2))
-    Local $iDstY = $iScreenY + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H)
+    ; helper.jump (issue #1138) : le sprite decolle, l'ombre reste au sol.
+    Local $iDstY = Render_WorldToScreenY($g_fAssistVisualY + AssistVisual_GetHopOffsetY()) _
+            + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H)
     Local $iDstW = Render_ScaledSize($ASSIST_VISUAL_FRAME_W)
     Local $iDstH = Render_ScaledSize($ASSIST_VISUAL_FRAME_H)
 
@@ -1236,7 +1361,13 @@ Func AssistVisual_Draw()
     EndIf
 
     Local $fAlpha = AssistVisual_GetAlpha()
-    If $fAlpha >= 0.995 Then
+    Local $fBlink = AssistVisual_GetBlinkFactor()
+    If $fBlink > 0 Then
+        ; fx.blink (issue #1138) : la teinte monte et retombe a chaque pulsation.
+        ; Handle partage (issue #737), ne pas disposer.
+        Local $hBlinkAttributes = Render_ApplyColorizeImageAttributes($g_iAssistVisualBlinkRgb, $fBlink, $fAlpha)
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH, $hBlinkAttributes)
+    ElseIf $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH)
     Else
         ; Handle partage (issue #737), ne pas disposer.
@@ -1285,9 +1416,13 @@ Func AssistVisual_DrawOverlays($hGraphics)
             $g_sAssistVisualSayText = ""
         ElseIf AssistVisual_IsVisible() Then
             Local $iAnchorX = Render_WorldToScreenX($g_fAssistVisualX) + Render_ScaledOffset(7)
-            Local $iAnchorY = Render_WorldToScreenY($g_fAssistVisualY) + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H)
+            Local $iAnchorY = Render_WorldToScreenY($g_fAssistVisualY + AssistVisual_GetHopOffsetY()) _
+                    + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H)
+            ; helper.event (issue #1138) : la bulle d'evenement, fond bleu.
+            Local $iSayBg = ($g_bAssistVisualSayEvent ? $ASSIST_VISUAL_EVENT_BG_COLOR : $TCS_SAY_BG_COLOR)
+            Local $iSayText = ($g_bAssistVisualSayEvent ? $COLOR_WHITE : $TCS_SAY_TEXT_COLOR)
             Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY - 4, $g_sAssistVisualSayText, _
-                    $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+                    $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2)
         EndIf
     EndIf
 EndFunc

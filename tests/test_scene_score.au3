@@ -1,0 +1,208 @@
+#include-once
+#include "..\src\SceneScoreRules.au3"
+#include "_assert.au3"
+
+; Scenes hors skills fideles a l'original (issue #1138).
+;
+; Deux choses sont verifiees ici :
+;
+;   1. LES CHOIX PURS (SceneScoreRules.au3), en les executant : ordre et delais de
+;      la sortie des eleves, repliques, volumes, soulevement des eleves...
+;
+;   2. LE CABLAGE, en lisant src\ : oublis muets que la compilation ne voit pas --
+;      un appel de fonction par CHAINE (morceau de partition, $SKS_CALL, $SKS_EACH)
+;      vers un nom qui n'existe pas, une ancienne mise en scene encore branchee,
+;      une couleur ajoutee a la palette sans relever $CFG_PALETTE_BASES.
+
+Func _Test_ScsReadSrc($sName)
+    Return FileRead(@ScriptDir & "\..\src\" & $sName)
+EndFunc
+
+Func _Test_ScsFuncBody($sFile, $sFuncName)
+    Local $sSrc = _Test_ScsReadSrc($sFile)
+    Local $iStart = StringInStr($sSrc, "Func " & $sFuncName & "(", 1)
+    If $iStart = 0 Then Return ""
+    Local $iEnd = StringInStr($sSrc, @LF & "EndFunc", 1, 1, $iStart)
+    If $iEnd = 0 Then Return ""
+    Return StringMid($sSrc, $iStart, $iEnd - $iStart)
+EndFunc
+
+; Tous les modules de src\, concatenes.
+Func _Test_ScsAllSrc()
+    Local $sAll = ""
+    Local $hSearch = FileFindFirstFile(@ScriptDir & "\..\src\*.au3")
+    If $hSearch = -1 Then Return ""
+    While 1
+        Local $sFile = FileFindNextFile($hSearch)
+        If @error Then ExitLoop
+        $sAll &= FileRead(@ScriptDir & "\..\src\" & $sFile) & @LF
+    WEnd
+    FileClose($hSearch)
+    Return $sAll
+EndFunc
+
+Func Test_SceneScore()
+    _Test_Section("Scenes hors skills fideles a l'original (#1138)")
+
+    ; --- 1. Fin de cours (ring) ------------------------------------------------
+    _eq(Hex(SceneScoreRules_RingVeilRgb(True), 6), "FFFF84", "voile jaune si le cours est gagne")
+    _eq(Hex(SceneScoreRules_RingVeilRgb(False), 6), "FF0000", "voile rouge sinon")
+    _eq(SceneScoreRules_RingVeilAlpha(True), 0.4, "voile gagne a 0.4")
+    _eq(SceneScoreRules_RingVeilAlpha(False), 0.7, "voile perdu a 0.7")
+    _eq(SceneScoreRules_RingBigTextKey(True), "Win", "bandeau [Win]")
+    _eq(SceneScoreRules_RingBigTextKey(False), "TimeOut", "bandeau [TimeOut]")
+    _ok(StringInStr(SceneScoreRules_RingBlastSfx(True), "explosion02") > 0, "explosion02 si gagne")
+    _ok(StringInStr(SceneScoreRules_RingBlastSfx(False), "explosionLong") > 0, "explosionLong sinon")
+    _eq(SceneScoreRules_RingFinalGroup(True), "m_endGameWin", "replique m_endGameWin")
+    _eq(SceneScoreRules_RingFinalGroup(False), "m_endGameLose", "replique m_endGameLose")
+    _eq($SCS_VOL_RING, 0.9, "cloche a 0.9")
+    _eq($SCS_PAN_RING, -0.7, "cloche a gauche (-0.7)")
+    _eq($SCS_VOL_CROWD, 0.4, "foule a 0.4")
+    ; i x 100 + Std.random(200) : le premier part entre 0 et 199 ms, le quatrieme
+    ; entre 300 et 499 ms.
+    _eq(SceneScoreRules_RingExitDelayMs(0, 0), 0, "premier eleve, tirage nul : 0 ms")
+    _eq(SceneScoreRules_RingExitDelayMs(0, 0.9999), 199, "premier eleve, tirage maximal : 199 ms")
+    _eq(SceneScoreRules_RingExitDelayMs(3, 0), 300, "quatrieme eleve, tirage nul : 300 ms")
+    _eq(SceneScoreRules_RingExitDelayMs(3, 0.5), 400, "quatrieme eleve, tirage moyen : 400 ms")
+    _ok(SceneScoreRules_RingExitTalks(0.49), "Std.random(100) < 50 : il parle")
+    _ok(Not SceneScoreRules_RingExitTalks(0.5), "Std.random(100) >= 50 : il rit")
+
+    ; --- 2. Crise de nerfs (death) ---------------------------------------------
+    _eq(Round(SceneScoreRules_DeathLiftDy(0), 3), -0.1, "soulevement minimal : 0.1 case")
+    _eq(Round(SceneScoreRules_DeathLiftDy(1), 3), -0.3, "soulevement maximal : 0.3 case")
+    _eq(SceneScoreRules_DeathLiftMs(0), 100, "soulevement le plus vif : 100 ms")
+    _eq(SceneScoreRules_DeathLiftMs(0.99999), 300, "soulevement le plus lent : 300 ms (irnd inclusif)")
+    _eq(Hex($SCS_SHADOW_RGB, 6), "281C3C", "fondu final en Const.SHADOW_COLOR")
+    _eq(SceneScoreRules_RandomInt(5, 1), 4, "Std.random(n) ne rend jamais n")
+    _eq(SceneScoreRules_RandomInt(0, 0.5), 0, "Std.random(0) rend 0")
+
+    ; --- 3. Objets et assistant etranger ---------------------------------------
+    _eq(SceneScoreRules_DrinkPose(0), $SCS_DRINK_GLASS, "le verre boit en TA_DrinkHeal1")
+    _eq(SceneScoreRules_DrinkPose(1), $SCS_DRINK_BOTTLE, "la bouteille boit en TA_DrinkHeal2")
+    _eq(SceneScoreRules_DrinkPose(2), $SCS_DRINK_JERRICAN, "le jerrican boit en TA_DrinkHeal3")
+    _eq(SceneScoreRules_DrinkPose(7), $SCS_DRINK_JERRICAN, "au-dela du jerrican, le jerrican")
+    _eq($SCS_DRINK_MS, 1700, "le geste de boisson dure 1700 ms")
+    _eq($SCS_SPONGE_SPEED, 8.5, "l'eponge vole a la vitesse 8.5")
+    _eq($SCS_SPONGE_BOX, "5,4,0.2", "l'eponge est une boite 5 x 4, courbe 0.2")
+    _eq($SCS_VOL_SPLASH, 0.3, "splash a 0.3")
+    _eq(SceneScoreRules_ForeignHitText(3), "-3", "l'assistant encaisse « -3 »")
+
+    Local $sTeacher = _Test_ScsReadSrc("TeacherLogic.au3")
+    _ok(StringInStr(_Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StartSpongeAnimation"), "SceneScore_StartSponge(") > 0, _
+            "l'eponge joue sa scene")
+    _ok(StringInStr(_Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StartPillAnimation"), "SceneScore_StartTwinoid(") > 0, _
+            "le twinoide joue sa scene")
+    _ok(StringInStr(_Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StartDrinkAnimation"), "SceneScore_StartDrink(") > 0, _
+            "la boisson joue sa scene")
+    _ok(StringInStr($sTeacher, "$TEACHER_SPECIAL_ANIM_SPONGE") = 0 And StringInStr($sTeacher, "$TEACHER_SPECIAL_ANIM_PILL") = 0, _
+            "l'eponge et le twinoide n'ont plus d'animation speciale maison")
+    _ok(StringInStr(_Test_ScsReadSrc("RenderTeacher.au3"), "ASSET_ANIM_SPONGE") = 0, "l'eponge avec retour n'est plus dessinee")
+    Local $sAbsorb = _Test_ScsFuncBody("Scene.au3", "Scene_AbsorbDamageWithForeignAssistant")
+    _ok(StringInStr($sAbsorb, "SceneScoreBook_ForeignAssistantHit(") > 0, "le coup sur l'assistant joue sa partition")
+    _ok(StringInStr($sAbsorb, '"Resist"') = 0 And StringInStr($sAbsorb, "ASSIST KO") = 0, _
+            "l'assistant n'affiche plus « Resiste » ni « ASSIST KO »")
+    Local $sForeign = _Test_ScsReadSrc("ForeignAssistant.au3")
+    _ok(StringInStr($sForeign, "Particles_") = 0 And StringInStr($sForeign, "TRAIT") = 0, _
+            "l'invocation n'a plus ses traits ni ses nuages (#686)")
+    _ok(StringInStr(_Test_ScsReadSrc("SkillAnimKit.au3"), '$g_aForeignAssistantSkillIds, "SkillScore_BuildForeignAssistant"') > 0, _
+            "l'invocation de l'assistant etranger est une partition")
+
+    ; --- 4. Assistants de cours -------------------------------------------------
+    _eq(SceneScoreRules_PhoneBipDelayMs(0, 0.7), 0, "le premier bip part tout de suite")
+    _eq(SceneScoreRules_PhoneBipDelayMs(5, 0), 400, "sixieme bip : 5 x 80 ms au plus tot")
+    _eq(SceneScoreRules_PhoneBipDelayMs(5, 1), 500, "sixieme bip : 5 x 100 ms au plus tard")
+    _eq(Round(SceneScoreRules_PhoneBipVolume(0), 3), 0.05, "bip le plus doux : 0.05")
+    _eq(Round(SceneScoreRules_PhoneBipVolume(1), 3), 0.12, "bip le plus fort : 0.12")
+    Local $aCall = SceneScoreRules_SplitCall("Peggy ? | Je vais avoir besoin de vous.")
+    _eq(UBound($aCall), 2, "un appel en deux repliques")
+    _eq($aCall[0], "Peggy ?", "premiere replique sans blanc")
+    _eq($aCall[1], "Je vais avoir besoin de vous.", "seconde replique sans blanc")
+    _eq(SceneScoreRules_PlusText(3), "+3", "Tizoc rend « +3 »")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "AssistantInvocation_StartPhoneCall"), _
+            "SceneScore_StartHelperCall(") > 0, "l'appel d'un assistant joue sa scene")
+    Local $sCourse = _Test_ScsReadSrc("CourseAssistant.au3")
+    _ok(StringInStr($sCourse, "SceneScoreBook_PeggyTriggered(") > 0, "Peggy joue son declenchement")
+    _ok(StringInStr($sCourse, "SceneScoreBook_DirectorTriggered(") > 0, "Mme Muzot joue celui du directeur")
+    _ok(StringInStr($sCourse, "SceneScoreBook_DukeTriggered(") > 0, "Nuke joue celui de Duke")
+    _ok(StringInStr($sCourse, '"MUZOT"') = 0 And StringInStr($sCourse, '"NUKE"') = 0, _
+            "plus de textes flottants MUZOT / NUKE")
+    Local $sAdjust = _Test_ScsFuncBody("Scene.au3", "Scene_AdjustProfHp")
+    _ok(StringInStr($sAdjust, "SceneScoreBook_EddyTriggered(") > 0, "Eddy joue son declenchement")
+    _ok(StringInStr($sAdjust, "SceneScoreBook_TizocTriggered(") > 0, "Tizoc joue son sauvetage")
+    _ok(StringInStr($sAdjust, '"TIZOC"') = 0 And StringInStr($sAdjust, '"Resist"') = 0, _
+            "plus de texte TIZOC ni de « Resiste » d'Eddy")
+
+    ; --- 5. Classe, couloir et chez soi ----------------------------------------
+    _eq(SceneScoreRules_TableSlideRatio(0), 0, "la table part de sa place")
+    _eq(SceneScoreRules_TableSlideRatio(1800), 1, "la table arrive en 1800 ms")
+    _eq(SceneScoreRules_TableSlideRatio(5000), 1, "la table reste arrivee")
+    _ok(SceneScoreRules_TableSlideRatio(900) > 0.8, "TBurnIn : depart franc (plus de 80 % a mi-temps)")
+    _eq($SCS_TABLE_SETTLE_MS, 2000, "l'eleve reprend sa place a 2000 ms")
+    _eq($SCS_VOL_KNOCK, 0.6, "on frappe a 0.6")
+    _eq($SCS_PAN_KNOCK, -0.7, "on frappe a gauche (-0.7)")
+    _eq($SCS_KNOCK_SYMBOLS, 3, "trois « toc »")
+    _eq($SCS_GO_OUT_DOOR_MS, 500, "la porte reste ouverte 500 ms avant d'etre claquee")
+    _ok(StringInStr(_Test_ScsFuncBody("LateStudent.au3", "LateStudent_StartEntranceCutscene"), _
+            '"SceneScoreBook_StudentKnock"') > 0, "le retardataire frappe a la porte")
+    _ok(StringInStr(_Test_ScsFuncBody("RaiseHand.au3", "RaiseHand_StartReturnCutscene"), _
+            '"SceneScoreBook_StudentKnock"') > 0, "l'eleve qui revient frappe a la porte")
+    _ok(StringInStr(_Test_ScsFuncBody("RaiseHand.au3", "RaiseHand_BeginToiletExit"), _
+            "SceneScoreBook_StudentGoOut(") > 0, "l'eleve qui sort saute avant de partir")
+    _ok(StringInStr(_Test_ScsFuncBody("Livreur.au3", "Livreur_BuildSteps"), '"SceneScoreBook_LivreurDeliver"') > 0, _
+            "la remise du livreur suit l'original")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_TryThrow"), _
+            "SceneScoreBook_PassObjectThrow(") > 0, "le lanceur d'objet joue L_LaunchItem")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_OnTurnAdvance"), _
+            "SceneScoreBook_StudentGrabItem(") > 0, "l'eleve ramasse l'objet comme L_GrabItem")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "Home_BuildPyjamaTransitionCutscene"), _
+            '"SceneScoreBook_Pyjama"') > 0, "le pyjama suit setPyjama")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene"), _
+            '"SceneScoreBook_GoToIll"') > 0, "l'arret maladie suit L_GoToIll")
+
+    ; --- 6. Le cablage ---------------------------------------------------------
+    Local $sAll = _Test_ScsAllSrc()
+    _ok(StringLen($sAll) > 0, "les sources src\*.au3 sont lisibles")
+    ; Toute fonction nommee par chaine dans les scenes (morceaux, CALL, EACH)
+    ; existe.
+    Local $aNames = StringRegExp($sAll, '"(SceneScore(?:Book)?_\w+)"', 3)
+    _ok(IsArray($aNames) And UBound($aNames) >= 10, "les scenes nomment leurs morceaux et gestes par chaine")
+    Local $sMissing = ""
+    If IsArray($aNames) Then
+        For $i = 0 To UBound($aNames) - 1
+            If Not StringRegExp($sAll, '(?m)^Func ' & $aNames[$i] & '\(') Then $sMissing &= " " & $aNames[$i]
+        Next
+    EndIf
+    _eq($sMissing, "", "toute fonction nommee par chaine existe (introuvables :" & $sMissing & ")")
+
+    ; La fin de cours et la crise jouent leurs partitions, plus leurs anciens
+    ; steps maison.
+    Local $sRing = _Test_ScsFuncBody("RoomCutscenes.au3", "School_BuildCourseEndCutscene")
+    _ok(StringInStr($sRing, '"SceneScoreBook_RingStart"') > 0 And StringInStr($sRing, '"SceneScoreBook_RingDismiss"') > 0, _
+            "la fin de cours joue ring()")
+    _ok(StringInStr($sRing, "TCS_SPLASH_SCREEN") = 0 And StringInStr($sRing, "StudentExit_AllGone") = 0, _
+            "la fin de cours n'a plus son splash ni son attente de la classe vide")
+    Local $sCrisis = _Test_ScsFuncBody("CrisisCutscene.au3", "CrisisCutscene_Start")
+    _ok(StringInStr($sCrisis, '"SceneScoreBook_DeathBreakdown"') > 0, "la crise de nerfs joue death()")
+    _ok(StringInStr($sCrisis, "TCS_SPLASH_SCREEN") = 0, "la crise de nerfs n'a plus son splash maison")
+    _ok(StringInStr(_Test_ScsFuncBody("CrisisCutscene.au3", "CrisisCutscene_OnEnd"), "SceneScore_End()") > 0, _
+            "la crise de nerfs range sa scene")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "School_OnCourseEndCutsceneEnd"), "SceneScore_End()") > 0, _
+            "la fin de cours range sa scene")
+
+    ; Le moteur est avance hors de la classe pour les scenes qui y jouent.
+    _ok(StringInStr(_Test_ScsFuncBody("SkillAnimKit.au3", "SkillAnim_RegisterAll"), '"SceneScore_UpdateAway"') > 0, _
+            "le module des scenes est enregistre (mise a jour hors classe)")
+
+    ; --- 7. Les couleurs dans la palette ---------------------------------------
+    Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")
+    Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
+    _ok(IsArray($aBases), "le nombre de couleurs de base de la palette est lisible")
+    Local $aColors[3] = ["FX_COL_ORIG_TIMEOUT_RED", "FX_COL_ORIG_SPONGE_WATER", "FX_COL_ORIG_TIZOC_GREEN"]
+    For $i = 0 To UBound($aColors) - 1
+        Local $aIndex = StringRegExp($sUtils, '(?m)^Global Const \$' & $aColors[$i] & '\s*=\s*([0-9]+)', 3)
+        _ok(IsArray($aIndex), $aColors[$i] & " est nommee dans la palette")
+        If IsArray($aIndex) And IsArray($aBases) Then
+            _ok(Int($aIndex[0]) < Int($aBases[0]), $aColors[$i] & " tient dans la palette")
+        EndIf
+    Next
+EndFunc
