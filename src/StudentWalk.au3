@@ -105,6 +105,13 @@ Global Const $STUDENT_EXCLUDE_FADE_MS = 150         ; fondu de l'eleve exclu (sk
 ; L'exclu ne court pas : il marche en pleurant, a 0.8 de la vitesse de marche
 ; (s.goto(Const.EXIT, 0.8), Manager.hx:5670, issue #1134).
 Global Const $STUDENT_EXCLUDE_WALK_RATIO = 0.8
+; Marcheur de sortie seul ($SWALK_EXCLUDE) : l'exclu qui pleure (pas lent), ou
+; l'eleve qui sort de lui-meme, au pas presse (s.goto(EXIT, 1.8), issue #1138).
+Global Const $STUDENT_EXCLUDE_RUNNER_CRYING = 1
+Global Const $STUDENT_EXCLUDE_RUNNER_HURRIED = 2
+; L_StudentGoOut : la porte reste ouverte 500 ms apres son arrivee, puis elle est
+; claquee (openDoor() > 500; closeDoor(true), issue #1138).
+Global Const $STUDENT_EXCLUDE_DOOR_HOLD_MS = 500
 Global Const $STUDENT_EXIT_STAGGER_MAX_MS = 400    ; depart echelonne aleatoire
 ; Node porte (espace pieds, ligne du sol de James) -> ancre eleve, meme
 ; convention que les assistants (cf. [[project_espaces_coordonnees_classe]]).
@@ -775,14 +782,16 @@ Func StudentWalk_Update()
                 ; il n'est plus dessine nulle part -> il a quitte la classe).
                 $g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS] = Number($g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS]) + ($fDeltaSeconds * 1000)
                 Local $bExcludeRunner = (Int($g_aStudentWalkers[$i][$SWALK_EXCLUDE]) <> 0)
-                Local $fFadeTarget = ($bExcludeRunner ? $STUDENT_EXCLUDE_FADE_MS : $STUDENT_EXIT_FADE_MS)
+                ; Sortie seule (exclusion, toilettes) : l'eleve s'efface, mais la
+                ; porte reste ouverte $STUDENT_EXCLUDE_DOOR_HOLD_MS (issue #1138).
+                Local $fFadeTarget = ($bExcludeRunner ? $STUDENT_EXCLUDE_DOOR_HOLD_MS : $STUDENT_EXIT_FADE_MS)
                 If Number($g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS]) >= $fFadeTarget Then
                     StudentWalk_RemoveWalker($i)
                     ; Exclusion (US #727) : le fondu est termine, l'eleve a quitte
-                    ; la classe (EXCLUDED deja pose, SEATED False) ; on referme la
+                    ; la classe (EXCLUDED deja pose, SEATED False) ; on claque la
                     ; porte des qu'aucun autre exclu n'est encore en sortie.
                     If $bExcludeRunner And StudentExclude_CountRunners() = 0 Then
-                        StudentExclude_CloseDoor()
+                        StudentExclude_CloseDoor(True)
                     EndIf
                 Else
                     $i += 1
@@ -791,7 +800,7 @@ Func StudentWalk_Update()
                 ; L'exclu sort en pleurant, au pas lent de l'original
                 ; (s.goto(EXIT, 0.8) quand forceCry est pose, l. 5670).
                 Local $fExitStep = $fRunStep
-                If Int($g_aStudentWalkers[$i][$SWALK_EXCLUDE]) <> 0 Then $fExitStep = $fStep * $STUDENT_EXCLUDE_WALK_RATIO
+                If Int($g_aStudentWalkers[$i][$SWALK_EXCLUDE]) = $STUDENT_EXCLUDE_RUNNER_CRYING Then $fExitStep = $fStep * $STUDENT_EXCLUDE_WALK_RATIO
                 If StudentWalk_AdvanceWalker($i, $fExitStep) Then
                     StudentWalk_RemoveWalker($i)
                 Else
@@ -1052,11 +1061,11 @@ EndFunc
 ; Lance la sortie d'un eleve exclu depuis sa position courante. L'appelant a
 ; deja pose $STUDENT_EXCLUDED = 1 (logique #711). No-op hors ecole (aucun
 ; walker cree) : l'appelant bascule alors sur le repli instantane.
-Func StudentExclude_StartRunner($iStudent)
+Func StudentExclude_StartRunner($iStudent, $iMode = $STUDENT_EXCLUDE_RUNNER_CRYING)
     StudentExit_StartRunner($iStudent)
     Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
     If $iWalker < 0 Then Return
-    $g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE] = 1
+    $g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE] = $iMode
 EndFunc
 
 ; Nombre de runners d'exclusion encore en sortie (course ou fondu). Sert a ne
@@ -1079,9 +1088,14 @@ Func StudentExclude_OpenDoor()
     Render_InvalidateAllCaches()
 EndFunc
 
-; Referme la porte de la salle active + SFX. Idempotent.
-Func StudentExclude_CloseDoor()
+; Referme la porte de la salle active + SFX. Idempotent. $bSlam : la porte est
+; claquee (closeDoor(true) de l'original : doorSlam, tremblement, poussiere).
+Func StudentExclude_CloseDoor($bSlam = False)
     If Not $g_bSchoolIntroDoorOpen Then Return
+    If $bSlam Then
+        SceneScore_CbDoor(0, 1)
+        Return
+    EndIf
     $g_bSchoolIntroDoorOpen = False
     TeacherCutscene_PlayDoorSfx(False)
     Render_InvalidateAllCaches()

@@ -626,3 +626,223 @@ Func SceneScoreBook_TizocTriggered($iHp)
     SceneScoreBook_Wait($aSteps, 200)
     Return $aSteps
 EndFunc
+
+;--- Classe et couloir ------------------------------------------------------
+
+; Un eleve sort de la classe (L_StudentGoOut, l. 5665), retour de jeu :
+;
+;     s.jump(1); 500;
+;     s.goto(Const.EXIT, forceCry ? 0.8 : 1.8) > end;
+;     openDoor() > 500; closeDoor(true);
+;
+; La marche jusqu'a la porte, son ouverture et la porte claquee sont celles du
+; marcheur de sortie (StudentWalk, StudentExclude_*).
+Func SceneScoreBook_StudentGoOut()
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_JUMP, $SKS_WHO_EACH, 1)
+    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStudentGoOut")
+    Return $aSteps
+EndFunc
+
+; On frappe a la porte (L_StudentGoBack, l. 5676) :
+;
+;     SBANK.knock().play(0.6, -0.7);
+;     fx.symbols(door.iso, Tx.DoorKnockSound, 3, true);
+;     300;
+;     t.setAnim(); t.setDir(3);
+;     1000;
+;     openDoor() > 300;
+Func SceneScoreBook_StudentKnock($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_KNOCK, $SCS_VOL_KNOCK, $SCS_PAN_KNOCK)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbDoorSymbols")
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 3)
+    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbDoor", 1)
+    SceneScoreBook_Wait($aSteps, 300)
+    Return $aSteps
+EndFunc
+
+; Le retardataire est arrive devant James : teacher.setDir(0); 200;
+Func SceneScoreBook_LateFaceStudent($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Wait($aSteps, 200)
+    Return $aSteps
+EndFunc
+
+; James l'attend, bras croises : teacher.setAnim(TA_Wait); 600;
+Func SceneScoreBook_LateWait($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_WAIT)
+    SceneScoreBook_Wait($aSteps, 600)
+    Return $aSteps
+EndFunc
+
+; Le mot de retard lu (end("message")) :
+;
+;     SBANK.actionSelect().play();
+;     s.setAnim(); 200;
+;     teacher.say("..."); 200;
+;     s.say("..."); 600;
+;     teacher.setAnim(TA_PointCool); teacher.say(); 300;
+;     s.say();
+Func SceneScoreBook_LateTalk($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_ACTION_SELECT)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_TARGET)
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayText", "...")
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Add($aSteps, $SKS_SSAY, $SKS_WHO_TARGET, "...", 0)
+    SceneScoreBook_Wait($aSteps, 600)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT_COOL)
+    SceneScoreBook_Add($aSteps, $SKS_SAY, "", 0, "")
+    SceneScoreBook_Wait($aSteps, 300)
+    Return $aSteps
+EndFunc
+
+; James repart au tableau : teacher.setAnim();
+Func SceneScoreBook_TeacherRest($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    Return $aSteps
+EndFunc
+
+; Le livreur remet le colis (L_Bought en classe, l. 5333) :
+;
+;     l.sayDelivered(); 900;
+;     teacher.setAnim(TA_PointCool); 200;
+;     l.setPackage(false); _onBuy(); 300;
+;     teacher.setDir(1); teacher.setAnim(TA_Pocket);
+;     800 >> teacher.setAnim();
+;     900 >> teacher.setDir(0);
+;     400;
+;     l.ambiant(); l.goto(Const.EXIT, 0.8);
+;
+; James attend la fin de ses deux gestes differes avant de repartir au tableau.
+Func SceneScoreBook_LivreurDeliver($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Call($aSteps, "Livreur_CbSay")
+    SceneScoreBook_Wait($aSteps, 900)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT_COOL)
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Call($aSteps, "Livreur_CbDropParcel")
+    SceneScoreBook_Call($aSteps, "Livreur_CbCreditItems")
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POCKET)
+    SceneScoreBook_After($aSteps, 800)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_After($aSteps, 900)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Wait($aSteps, 400)
+    SceneScoreBook_Call($aSteps, "Livreur_CbLeave")
+    SceneScoreBook_Wait($aSteps, 500)
+    Return $aSteps
+EndFunc
+
+; Un eleve passe un objet de collection (L_LaunchItem, l. 5593), le lanceur :
+;
+;     500;
+;     from.jump(2);
+;     if( !success ) { 100 >> from.setAnim(SA_Surprise); 500 >> fx.word(from, "Oops!"); }
+;     SBANK.windShort().play(0.5);
+;     _launch(); ...
+;
+; Le lancer est deja arme par l'attaque d'eleve qui l'a decide : la partition
+; part avec lui. L'objet finit toujours au sol chez nous (le lancer « rate »).
+Func SceneScoreBook_PassObjectThrow()
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_JUMP, $SKS_WHO_EACH, 2)
+    SceneScoreBook_After($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_SURPRISE)
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, "S_Oops", $PAL_SOURCE, 0)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_PASS_WIND)
+    Return $aSteps
+EndFunc
+
+; ... l'objet touche le sol (end("projEnd"), SBANK.drop01 joue a l'impact) :
+;
+;     ts.setAnim(SA_Surprise); fx.surprise(ts); 600 >> ts.setAnim();
+;     from.setAnim();
+Func SceneScoreBook_PassObjectLand($iThrower)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_SURPRISE)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SURPRISE, $SKS_WHO_EACH, "", $PAL_SOURCE)
+    SceneScoreBook_After($aSteps, 600)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
+    If Int($iThrower) >= 0 Then SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, Int($iThrower))
+    Return $aSteps
+EndFunc
+
+; L'eleve vise ramasse l'objet (L_GrabItem, l. 5577) :
+;
+;     s.lookAt(0,1); 500;
+;     s.goto(obj.getPoint(), 1.5) > end; s.updateDir(1,0); 300;
+;     fx.word(s, Tx.S_PickUpCollectionItem);
+;     obj.destroy(); 300;
+;     s.seatBack();
+;
+; L'objet est au pied de sa table : il le ramasse depuis sa chaise.
+Func SceneScoreBook_StudentGrabItem()
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_LOOK, $SKS_WHO_EACH, 0, 1)
+    SceneScoreBook_Wait($aSteps, 800)
+    SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, "S_PickUpCollectionItem", $PAL_SOURCE, 0)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbGrabObject")
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
+    Return $aSteps
+EndFunc
+
+;--- Chez soi ----------------------------------------------------------------
+
+; Passage en pyjama (setPyjama, l. 4842) :
+;
+;     100; t.setDir(1); 200;
+;     t.setAnim(TA_PickUp);
+;     200>>SBANK.windTriple().play(0.3);
+;     500;
+;     fx.smokeBomb(t, 0xCED6E3);
+;     SBANK.explosion01().play();
+;     t.setAnim(); t.setPyjama(true);
+;     900;
+Func SceneScoreBook_Pyjama($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_PICK_UP)
+    SceneScoreBook_After($aSteps, 200)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_TRIPLE, $SCS_VOL_PYJAMA_WIND)
+    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SMOKE_BOMB, $SKS_WHO_TEACHER, "", $FX_COL_SMOKE)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_01)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSetPyjama")
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Wait($aSteps, 900)
+    Return $aSteps
+EndFunc
+
+; Arret maladie (L_GoToIll, l. 5916) :
+;
+;     teacher.setDir(1); teacher.jump(2); fx.surprise(teacher);
+;     teacher.setTired(true); 1000;
+;     teacher.say(Tx.T_GoToIll); 2000;
+;
+; Puis, chez soi, le pyjama et le lit ; ailleurs, la sortie par la porte.
+Func SceneScoreBook_GoToIll($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_TJUMP, 2)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SURPRISE, $SKS_WHO_TEACHER, "", $PAL_SOURCE)
+    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Add($aSteps, $SKS_SAY, "T_GoToIll", 2000, "")
+    SceneScoreBook_Wait($aSteps, 2000)
+    Return $aSteps
+EndFunc

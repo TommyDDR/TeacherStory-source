@@ -31,18 +31,17 @@
 ; $MOVE_TABLE_SKILL_ID est declare dans la section d'en-tete de main.au3 :
 ; SkillsLogic.au3, inclus avant ce module, y fait reference.
 
-; Saut en arriere de l'eleve avant la glisse : deplacement final en px monde
-; (+4, -2 = un pas le long de l'axe des rangees, vers le fond de la classe) et
-; hauteur du pic de la parabole.
-Global Const $MOVE_TABLE_HOP_X = 4
-Global Const $MOVE_TABLE_HOP_Y = -2
-Global Const $MOVE_TABLE_HOP_RISE = 3
-Global Const $MOVE_TABLE_HOP_MS = 200
+; L_SwapTable de l'original (Manager.hx l. 5838, issue #1138) : l'eleve se leve
+; sur place (s.canSit = false), la table glisse en 1800 ms (courbe TBurnIn de
+; table.pull) sur le son de chaise trainee, drop01 tombe a 1800 ms et l'eleve
+; reprend sa place a 2000 ms. L'eleve ne saute plus : le « saut » se fait en
+; 0 ms, sans deplacement.
+Global Const $MOVE_TABLE_HOP_X = 0
+Global Const $MOVE_TABLE_HOP_Y = 0
+Global Const $MOVE_TABLE_HOP_RISE = 0
+Global Const $MOVE_TABLE_HOP_MS = 0
 
-; Glisse de la table, en ease-out cubique.
-Global Const $MOVE_TABLE_SLIDE_MS = 1750
-
-Global Const $MOVE_TABLE_DRAG_SFX = "assets/sounds/sfx/35__SFX_chairDrag.wav"
+Global Const $MOVE_TABLE_DRAG_SFX = $SCS_SFX_CHAIR_DRAG
 
 Global Enum _
         $MOVE_TABLE_PHASE_IDLE = 0, _
@@ -63,6 +62,8 @@ Global $g_fMoveTableSeatY = 0
 ; table et la nouvelle (le deplacement logique etant deja applique).
 Global $g_fMoveTableFromOffsetX = 0
 Global $g_fMoveTableFromOffsetY = 0
+; drop01 deja joue pour cette glisse.
+Global $g_bMoveTableDropped = False
 
 ;--- API --------------------------------------------------------------------
 
@@ -177,7 +178,8 @@ Func MoveTableAnim_UpdateHop()
         Return
     EndIf
 
-    Local $fProgress = $g_fMoveTablePhaseMs / $MOVE_TABLE_HOP_MS
+    Local $fProgress = 1
+    If $MOVE_TABLE_HOP_MS > 0 Then $fProgress = $g_fMoveTablePhaseMs / $MOVE_TABLE_HOP_MS
     If $fProgress > 1 Then
         $fProgress = 1
     EndIf
@@ -212,20 +214,22 @@ Func MoveTableAnim_BeginSlide()
 
     $g_iMoveTablePhase = $MOVE_TABLE_PHASE_SLIDE
     $g_fMoveTablePhaseMs = 0
+    $g_bMoveTableDropped = False
 EndFunc
 
 Func MoveTableAnim_UpdateSlide()
-    Local $fProgress = $g_fMoveTablePhaseMs / $MOVE_TABLE_SLIDE_MS
-    If $fProgress > 1 Then
-        $fProgress = 1
-    EndIf
-
-    ; Ease-out cubique : depart franc, arrivee amortie.
-    Local $fRemaining = (1 - $fProgress) ^ 3
+    ; table.pull(0, 2, 1800) : courbe TBurnIn, depart franc, arrivee amortie.
+    Local $fRemaining = 1 - SceneScoreRules_TableSlideRatio($g_fMoveTablePhaseMs)
     MoveTableAnim_SetTableOffset($g_iMoveTableIndex, _
             $g_fMoveTableFromOffsetX * $fRemaining, $g_fMoveTableFromOffsetY * $fRemaining)
 
-    If $fProgress < 1 Then
+    ; 1800 >> SBANK.drop01().play() : la table se pose.
+    If Not $g_bMoveTableDropped And $g_fMoveTablePhaseMs >= $SCS_TABLE_SLIDE_MS Then
+        $g_bMoveTableDropped = True
+        Sound_PlaySfxEx($SCS_SFX_DROP_01)
+    EndIf
+    ; 2000 ; _finalize() : l'eleve reprend sa place.
+    If $g_fMoveTablePhaseMs < $SCS_TABLE_SETTLE_MS Then
         Return
     EndIf
 

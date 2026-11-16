@@ -180,14 +180,11 @@ Func ClassroomObject_TryThrow($iAttacker)
     ; Couleur du sprite tiree a la creation de l'objet.
     $g_iClassObjectColorIndex = Random(0, UBound($g_aClassObjectTintColors) - 1, 1)
 
-    ; Le lanceur se fige dans une mine surprise, bras croises, jusqu'a la fin de
-    ; l'eventail de traits declenche a l'atterrissage.
+    ; L_LaunchItem de l'original (issue #1138) : le lanceur saute, prend une mine
+    ; surprise, lache « Oops! » et le vent part avec l'objet. Partition parallele
+    ; des retours de jeu : elle ne retient rien.
     $g_iClassObjectExprThrower = $iAttacker
-    Student_SetExpression($iAttacker, $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, $STUDENT_ARMS_CROSSED)
-
-    ; Onomatopee du lanceur, en texte "tap" au-dessus de sa tete.
-    ClassroomObject_ShowThrowerText($iAttacker)
-    Sound_PlaySfx("assets/sounds/sfx/45__SFX_windShort.wav")
+    GameFeedback_StartParallel(SceneScoreBook_PassObjectThrow(), $iAttacker)
     Return True
 EndFunc
 
@@ -263,10 +260,6 @@ Func ClassroomObject_ResolveLandingSpot($iRow, $iCol, $iSide, ByRef $iWorldX, By
     Return True
 EndFunc
 
-Func ClassroomObject_ShowThrowerText($iStudent)
-    Teacher_SpawnStudentTapText($iStudent, L10n_Get("S_Oops"), $CLASS_OBJECT_PARTICLE_COLOR_RGB)
-EndFunc
-
 ;--- Mise a jour -------------------------------------------------------------
 
 Func ClassroomObject_Update()
@@ -328,16 +321,12 @@ Func ClassroomObject_Land()
     $g_hClassObjectParticleTimer = 0
     Sound_PlaySfx(SfxVariants_PickDrop())
 
-    ; Le lanceur retrouve ses yeux mais reste bouche bee ; la cible sursaute
-    ; (mine surprise + eventail de traits au-dessus de sa tete).
-    If $g_iClassObjectExprThrower >= 0 Then
-        Student_SetExpression($g_iClassObjectExprThrower, $STUDENT_MOUTH_O, -1, $STUDENT_ARMS_CROSSED)
-    EndIf
+    ; La cible sursaute (mine surprise, fx.surprise) et 600 ms plus tard tous deux
+    ; reprennent leur pose (L_LaunchItem, issue #1138).
     If $g_iClassObjectTargetStudent >= 0 Then
-        $g_iClassObjectExprTarget = $g_iClassObjectTargetStudent
-        Student_SetExpression($g_iClassObjectExprTarget, $STUDENT_MOUTH_OH, $STUDENT_EYES_ETONNE, $STUDENT_ARMS_CROSSED)
-        HeadTraits_Spawn($g_iClassObjectExprTarget)
+        GameFeedback_StartParallel(SceneScoreBook_PassObjectLand($g_iClassObjectExprThrower), $g_iClassObjectTargetStudent)
     EndIf
+    $g_iClassObjectExprThrower = -1
 EndFunc
 
 ; Les deux eleves reprennent leur apparence par defaut des que l'eventail de la
@@ -396,7 +385,11 @@ Func ClassroomObject_OnTurnAdvance($iTurnCount)
     If Int($g_aStudents[$iStudent][$STUDENT_ROW]) <> $g_iClassObjectTargetRow Then Return
     If Int($g_aStudents[$iStudent][$STUDENT_COL]) <> $g_iClassObjectTargetCol Then Return
 
-    ClassroomObject_Reset()
+    ; L_GrabItem de l'original (issue #1138) : il baisse les yeux, « Hop ! », et
+    ; l'objet disparait (SceneScore_CbGrabObject). D'ici la, ni James ni un
+    ; second tour ne le ramassent.
+    $g_bClassObjectPickupActive = True
+    GameFeedback_Enqueue(SceneScoreBook_StudentGrabItem(), $iStudent)
 EndFunc
 
 ;--- Persistance -------------------------------------------------------------

@@ -366,55 +366,36 @@ EndFunc
 
 ;--- TRANSITION PYJAMA (home only) ----------------------------------------
 
-; Chez soi, apres une action, James "passe en pyjama" : au lieu de basculer le
-; flag home_pyjama instantanement, il joue une breve animation JAMES_ANIM_RAMASSE ;
-; a la DERNIERE frame de RAMASSE, un nuage de fumee jaillit et le flag s'arme dans
-; la foulee => James apparait en pyjama pendant que la fumee se dissipe (issue
-; #539). Le CALL de spawn est place apres l'ANIM_ONCE (qui se termine sur sa
-; derniere frame), juste avant le SET_FLAG.
+; Chez soi, apres une action, James "passe en pyjama" (issue #539) : il lache une
+; replique de fin de journee tiree au hasard du groupe m_endOfDay, face a la
+; camera (issue #579), puis joue le setPyjama de l'original (Manager.hx l. 4842,
+; issue #1138) : il se tourne, ramasse, windTriple, fumee gris-bleu et
+; explosion01, et apparait en pyjama (SceneScoreBook_Pyjama).
 Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; Avant de se baisser (RAMASSE) puis le nuage de fumee, James lache une
-    ; replique de fin de journee tiree au hasard du groupe m_endOfDay, debout et
-    ; face a la camera (issue #579). SAY synchrone : la bulle est tenue le temps
-    ; de la replique avant la suite ; duree 0 si le groupe est vide (pas de bulle
-    ; vide, le rendu ignore un texte vide).
+    ; SAY synchrone : la bulle est tenue le temps de la replique avant la suite ;
+    ; duree 0 si le groupe est vide (pas de bulle vide).
     Local $sLine = L10n_Random("m_endOfDay")
     Local $iSayMs = 0
     If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
 
-    ; James se met face camera pour la replique, mais CONSERVE son orientation
-    ; gauche/droite courante (flip_x) : il vient d'arriver a l'issue de l'action
-    ; (ex. descente du canape vers REST_EXIT, tourne a gauche) et un flip_x force
-    ; a 0 le ferait pivoter brusquement a droite. On propage ce flip au FACE (SAY)
-    ; ET au RAMASSE (transformation pyjama), sinon il repivoterait a droite lors du
-    ; passage en pyjama.
+    ; Face camera pour la replique, en gardant l'orientation gauche/droite
+    ; courante (il vient d'arriver de son action).
     Local $iKeepFlipX = ($g_tScene[$SCENE_PROF_FLIP_X]) ? 1 : 0
 
-    Local $aSteps[6][$TCS_COLS] = [ _
-            [$TCS_FACE, 0, $iKeepFlipX, 0, 0, 0], _
-            [$TCS_SAY, $sLine, $iSayMs, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_RAMASSE, 0, $JAMES_PYJAMA_RAMASSE_FRAME_MS, 0, $iKeepFlipX], _
-            [$TCS_CALL, "Home_SpawnPyjamaSmoke", 0, 0, 0, 0], _
-            [$TCS_SET_FLAG, "home_pyjama", 1, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iKeepFlipX)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, $sLine, $iSayMs, 0)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Pyjama")
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
-EndFunc
-
-; Spawn du nuage de fumee, declenche par le step CALL a la fin de RAMASSE : la
-; fumee jaillit pile sur sa derniere frame, centree sur le corps de James (immobile
-; pendant l'anim). Les particules sont dessinees par-dessus James en scene home.
-Func Home_SpawnPyjamaSmoke($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $iSmokeX = 0
-    Local $iSmokeY = 0
-    If Teacher_GetBodyCenterScreenPoint($iSmokeX, $iSmokeY) Then
-        Particles_SpawnSmokePuff($iSmokeX, $iSmokeY + 10)
-    EndIf
 EndFunc
 
 Func Home_StartPyjamaTransition()
     Local $aSteps = Home_BuildPyjamaTransitionCutscene()
-    TeacherCutscene_Start($aSteps, "")
+    TeacherCutscene_Start($aSteps, "SceneScore_OnSceneEnd")
 EndFunc
 
 Func Room_ResetCutsceneCamera($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -714,11 +695,27 @@ EndFunc
 ; Un second fondu revele la scene. Le "Se lever !" qui suivra a cet intercours
 ; est le flux normal, inchange (SickLeave_OnGetUpEnd), et enchaine sur le
 ; premier cours reellement joue.
+;
+; Avant le fondu, L_GoToIll de l'original (Manager.hx l. 5916, issue #1138) :
+; James sursaute, annonce [T_GoToIll], puis chez lui passe en pyjama et va au
+; lit ; en salle des profs, il sort par la porte.
 Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[2][$TCS_COLS] = [ _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[16][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_GoToIll")
+    If Scene_IsHome() Then
+        If Not $g_bHomePyjama Then SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Pyjama")
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 800)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED)
+    ElseIf Scene_IsStaffRoom() Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
+    EndIf
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
 
@@ -728,6 +725,7 @@ Func SickLeave_StartVoluntaryCutscene()
 EndFunc
 
 Func SickLeave_OnVoluntaryFadeOutEnd()
+    SceneScore_End()
     ; Marque la pause d'ou l'arret a ete declenche (4e sprite de sa tuile
     ; normale, cf. RenderOutGameUi_DrawTimelineCellSprite) : a calculer avant
     ; tout changement de scene/COURSES_ELAPSED ci-dessous.

@@ -44,6 +44,8 @@ Global Const $SCS_DEATH_DUST_RADIUS = 200
 
 ; « Driiing » au-dessus de la porte de la salle (popAt de ring).
 Global Const $SCS_RING_POP_OFFSET_Y = -10
+; Les « toc » de L_StudentGoBack, au-dessus du node de la porte.
+Global Const $SCS_DOOR_SYMBOLS_DY = -18
 
 ;--- Etat -------------------------------------------------------------------
 
@@ -98,10 +100,16 @@ Func SceneScore_Begin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 Func SceneScore_StartPart($sBuilder, $vArg1 = 0, $vArg2 = 0, $iStudent = -1)
-    ; Fermeture du jeu : la cinematique est soldee d'un coup, rien a montrer.
-    If TeacherCutscene_IsSkippingToEnd() Then Return
     Local $aSteps = Call($sBuilder, $vArg1, $vArg2)
     If @error Or Not IsArray($aSteps) Then Return
+    ; Fermeture du jeu : la cinematique est soldee d'un coup, rien a montrer ;
+    ; seuls ses effets de jeu ($SKS_CALL : soin, buff, pyjama...) sont appliques.
+    If TeacherCutscene_IsSkippingToEnd() Then
+        For $i = 0 To UBound($aSteps) - 1
+            If Int($aSteps[$i][$SAT_KIND]) = $SKS_CALL Then SkillScore_Exec($aSteps, $i, Int($iStudent))
+        Next
+        Return
+    EndIf
     SkillScore_StartScene($aSteps, Int($iStudent))
 EndFunc
 
@@ -315,8 +323,9 @@ Func SceneScore_StartDrink($iDrinkAnim)
 EndFunc
 
 ; Impact de l'eponge : l'effet de jeu.
-Func SceneScore_CbSpongeHit($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $iStudent = $g_iSkillScoreTarget
+Func SceneScore_CbSpongeHit($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iStudent = -1)
+    ; L'eleve passe en argument quand la scene est soldee sans jouer.
+    If Int($iStudent) < 0 Then $iStudent = $g_iSkillScoreTarget
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
     Student_ApplySpongeEffect($iStudent)
 EndFunc
@@ -413,4 +422,38 @@ EndFunc
 ; helper.leave().
 Func SceneScore_CbHelperLeave($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     AssistVisual_ReleaseScene()
+EndFunc
+
+;--- Classe et couloir ------------------------------------------------------
+
+; L_StudentGoOut : l'eleve part pour la porte (aux toilettes), au pas presse.
+Func SceneScore_CbStudentGoOut($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iStudent = -1)
+    $iStudent = Int($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    StudentExclude_StartRunner($iStudent, $STUDENT_EXCLUDE_RUNNER_HURRIED)
+    If Not StudentWalk_IsWalking($iStudent) Then $g_aStudents[$iStudent][$STUDENT_SEATED] = False
+EndFunc
+
+; fx.symbols(door.iso, Tx.DoorKnockSound, 3, true) : les « toc » au-dessus de la
+; porte de la salle.
+Func SceneScore_CbDoorSymbols($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not Scene_IsSchool() Or Anim_IsMuted() Then Return
+    Local $iX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
+    Local $iY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR) + $SCS_DOOR_SYMBOLS_DY
+    Gfx_PlaySymbolsAtWorld($iX, $iY, L10n_Get("DoorKnockSound"), $SCS_KNOCK_SYMBOLS, True)
+EndFunc
+
+; obj.destroy() : l'eleve a ramasse l'objet passe.
+Func SceneScore_CbGrabObject($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    ClassroomObject_Reset()
+EndFunc
+
+; t.setPyjama(true).
+Func SceneScore_CbSetPyjama($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    TeacherCutscene_SetFlag("home_pyjama", 1)
+EndFunc
+
+; Fin d'une scene qui rend James a son jeu sans autre suite.
+Func SceneScore_OnSceneEnd()
+    SceneScore_End()
 EndFunc

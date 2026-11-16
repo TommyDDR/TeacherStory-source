@@ -1188,11 +1188,9 @@ EndFunc
 Func RaiseHand_BeginToiletExit($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
     $g_aStudents[$iStudent][$STUDENT_TOILET_TURNS] = Random($RAISE_HAND_TOILET_MIN_TURNS, $RAISE_HAND_TOILET_MAX_TURNS, 1)
-    ; Meme sortie que l'exclusion (porte + fondu) ; sa table reste occupee.
-    StudentExclude_StartRunner($iStudent)
-    If Not StudentWalk_IsWalking($iStudent) Then
-        $g_aStudents[$iStudent][$STUDENT_SEATED] = False
-    EndIf
+    ; L_StudentGoOut de l'original (issue #1138) : saut, 500 ms, puis la meme
+    ; sortie que l'exclusion (porte claquee) au pas presse ; sa table reste occupee.
+    GameFeedback_Enqueue(SceneScoreBook_StudentGoOut(), $iStudent)
 EndFunc
 
 ; Appele une fois par tour ecoule (Scene_ProcessTurnAdvance).
@@ -1276,8 +1274,10 @@ Func RaiseHand_UpdateReturns()
     RaiseHand_StartReturnCutscene($iStudent)
 EndFunc
 
-; Rentree de l'absent : la porte s'ouvre, il apparait en fondu puis rejoint sa
-; place (reservee depuis son depart) via l'acteur d'entree du retardataire.
+; Rentree de l'absent (L_StudentGoBack de l'original, issue #1138) : on frappe a
+; la porte, James se tourne, la porte s'ouvre, l'eleve apparait, la porte se
+; referme 200 ms plus tard et il rejoint sa place (reservee depuis son depart)
+; via l'acteur d'entree du retardataire, puis 500 ms.
 Func RaiseHand_StartReturnCutscene($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
 
@@ -1288,16 +1288,19 @@ Func RaiseHand_StartReturnCutscene($iStudent)
     ; retardataire, dont le compteur tombe au declenchement de son arrivee).
     $g_aStudents[$iStudent][$STUDENT_TOILET_TURNS] = 0
 
-    Local $aSteps[8][$TCS_COLS] = [ _
-            [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "LateStudent_BeginFadeIn", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000, 0, 0, 0, 0, 0], _
-            [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "LateStudent_BeginWalkToSeat", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT_CALL, "LateStudent_IsSeatWalkDone", 8000, 0, 0, 0, 0, 0], _
-            [$TCS_CALL, "RaiseHand_CbReturnSeated", 0, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[16][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_StudentKnock", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginFadeIn")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkToSeat")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsSeatWalkDone", 8000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "RaiseHand_CbReturnSeated")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
+    SceneScore_AddEnd($aSteps, $iRow)
     TeacherCutscene_Start($aSteps, "RaiseHand_OnReturnCutsceneEnd")
 EndFunc
 
@@ -1310,6 +1313,9 @@ Func RaiseHand_CbReturnSeated($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 Func RaiseHand_OnReturnCutsceneEnd()
+    SceneScore_End()
+    ; Filet : la porte ne reste pas ouverte si la cinematique a ete coupee.
+    SceneScore_CbDoor(0, 0)
     ; Filet : si la cinematique a ete ecrasee avant le step d'assise.
     If $g_iRaiseHandReturningStudent >= 0 And $g_iLateStudentPendingSeatStudent = $g_iRaiseHandReturningStudent Then
         RaiseHand_CbReturnSeated()

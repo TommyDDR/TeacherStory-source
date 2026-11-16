@@ -213,6 +213,39 @@ Func SceneScoreRules_PlusText($iAmount)
     Return "+" & Int($iAmount)
 EndFunc
 
+;--- Classe et couloir ------------------------------------------------------
+
+Global Const $SCS_SFX_KNOCK = "assets/sounds/sfx/36__SFX_knock.wav"
+Global Const $SCS_SFX_ACTION_SELECT = "assets/sounds/sfx/56__SFX_actionSelect.wav"
+Global Const $SCS_SFX_WIND_TRIPLE = "assets/sounds/sfx/34__SFX_windTriple.wav"
+Global Const $SCS_SFX_CHAIR_DRAG = "assets/sounds/sfx/35__SFX_chairDrag.wav"
+Global Const $SCS_SFX_DROP_01 = "assets/sounds/sfx/33__SFX_drop01.wav"
+
+; L_StudentGoBack (l. 5676) : SBANK.knock().play(0.6, -0.7) ; fx.symbols(porte,
+; « toc », 3, lent).
+Global Const $SCS_VOL_KNOCK = 0.6
+Global Const $SCS_PAN_KNOCK = -0.7
+Global Const $SCS_KNOCK_SYMBOLS = 3
+; L_StudentGoOut (l. 5665) : la porte reste ouverte 500 ms avant d'etre claquee.
+Global Const $SCS_GO_OUT_DOOR_MS = 500
+; L_SwapTable (l. 5838) : la table glisse en 1800 ms, drop01 a 1800 ms, la
+; place est reprise a 2000 ms.
+Global Const $SCS_TABLE_SLIDE_MS = 1800
+Global Const $SCS_TABLE_SETTLE_MS = 2000
+; L_LaunchItem (l. 5593) : SBANK.windShort().play(0.5).
+Global Const $SCS_VOL_PASS_WIND = 0.5
+; setPyjama (l. 4842) : 200 >> SBANK.windTriple().play(0.3), fumee 0xCED6E3.
+Global Const $SCS_VOL_PYJAMA_WIND = 0.3
+
+; La part de glisse d'une table a $fMs (tw TBurnIn de Iso.pull, comme
+; SkillScoreUnits_BurnIn : 1 - (1 - t)^3) : 0 au depart, 1 a l'arrivee.
+Func SceneScoreRules_TableSlideRatio($fMs)
+    If $fMs <= 0 Then Return 0
+    If $fMs >= $SCS_TABLE_SLIDE_MS Then Return 1
+    Local $fU = 1 - $fMs / $SCS_TABLE_SLIDE_MS
+    Return 1 - $fU * $fU * $fU
+EndFunc
+
 ;--- Outils -----------------------------------------------------------------
 
 ; Std.random(n) : un entier de [0, n[, tire de $fRnd01 dans [0, 1[.

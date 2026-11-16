@@ -132,7 +132,34 @@ Func Test_SceneScore()
     _ok(StringInStr($sAdjust, '"TIZOC"') = 0 And StringInStr($sAdjust, '"Resist"') = 0, _
             "plus de texte TIZOC ni de « Resiste » d'Eddy")
 
-    ; --- 5. Le cablage ---------------------------------------------------------
+    ; --- 5. Classe, couloir et chez soi ----------------------------------------
+    _eq(SceneScoreRules_TableSlideRatio(0), 0, "la table part de sa place")
+    _eq(SceneScoreRules_TableSlideRatio(1800), 1, "la table arrive en 1800 ms")
+    _eq(SceneScoreRules_TableSlideRatio(5000), 1, "la table reste arrivee")
+    _ok(SceneScoreRules_TableSlideRatio(900) > 0.8, "TBurnIn : depart franc (plus de 80 % a mi-temps)")
+    _eq($SCS_TABLE_SETTLE_MS, 2000, "l'eleve reprend sa place a 2000 ms")
+    _eq($SCS_VOL_KNOCK, 0.6, "on frappe a 0.6")
+    _eq($SCS_PAN_KNOCK, -0.7, "on frappe a gauche (-0.7)")
+    _eq($SCS_KNOCK_SYMBOLS, 3, "trois « toc »")
+    _eq($SCS_GO_OUT_DOOR_MS, 500, "la porte reste ouverte 500 ms avant d'etre claquee")
+    _ok(StringInStr(_Test_ScsFuncBody("LateStudent.au3", "LateStudent_StartEntranceCutscene"), _
+            '"SceneScoreBook_StudentKnock"') > 0, "le retardataire frappe a la porte")
+    _ok(StringInStr(_Test_ScsFuncBody("RaiseHand.au3", "RaiseHand_StartReturnCutscene"), _
+            '"SceneScoreBook_StudentKnock"') > 0, "l'eleve qui revient frappe a la porte")
+    _ok(StringInStr(_Test_ScsFuncBody("RaiseHand.au3", "RaiseHand_BeginToiletExit"), _
+            "SceneScoreBook_StudentGoOut(") > 0, "l'eleve qui sort saute avant de partir")
+    _ok(StringInStr(_Test_ScsFuncBody("Livreur.au3", "Livreur_BuildSteps"), '"SceneScoreBook_LivreurDeliver"') > 0, _
+            "la remise du livreur suit l'original")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_TryThrow"), _
+            "SceneScoreBook_PassObjectThrow(") > 0, "le lanceur d'objet joue L_LaunchItem")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_OnTurnAdvance"), _
+            "SceneScoreBook_StudentGrabItem(") > 0, "l'eleve ramasse l'objet comme L_GrabItem")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "Home_BuildPyjamaTransitionCutscene"), _
+            '"SceneScoreBook_Pyjama"') > 0, "le pyjama suit setPyjama")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene"), _
+            '"SceneScoreBook_GoToIll"') > 0, "l'arret maladie suit L_GoToIll")
+
+    ; --- 6. Le cablage ---------------------------------------------------------
     Local $sAll = _Test_ScsAllSrc()
     _ok(StringLen($sAll) > 0, "les sources src\*.au3 sont lisibles")
     ; Toute fonction nommee par chaine dans les scenes (morceaux, CALL, EACH)
@@ -166,7 +193,7 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsFuncBody("SkillAnimKit.au3", "SkillAnim_RegisterAll"), '"SceneScore_UpdateAway"') > 0, _
             "le module des scenes est enregistre (mise a jour hors classe)")
 
-    ; --- 6. Les couleurs dans la palette ---------------------------------------
+    ; --- 7. Les couleurs dans la palette ---------------------------------------
     Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")
     Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
     _ok(IsArray($aBases), "le nombre de couleurs de base de la palette est lisible")
