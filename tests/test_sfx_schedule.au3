@@ -133,23 +133,28 @@ Func Test_SfxSchedule()
     _ok(StringRegExp($sDsfx, 'BitOR\(\$DSFX_BCAPS_CTRLVOLUME, \$DSFX_BCAPS_CTRLPAN,') = 1, _
             "les buffers maitres sont crees avec DSBCAPS_CTRLPAN")
 
-    Local $sSatk = FileRead(@ScriptDir & "\..\src\StudentAttackAnim.au3")
-    Local $sEnter = _Test_SfxScheduleFuncBody($sSatk, "StudentAttackAnim_EnterStep")
-    Local $aVerbs[4] = ["$SATK_SFX_FADE", "$SATK_SFX_LOOP_COUNT", "$SATK_MUSIC_DUCK", "$SATK_MUSIC_RESTORE"]
+    ; Partitions (skills de James et attaques d'eleves, issue #1136) : les sons de
+    ; l'original passent par le moteur des partitions.
+    Local $sScore = FileRead(@ScriptDir & "\..\src\SkillScore.au3")
+    Local $sExec = _Test_SfxScheduleFuncBody($sScore, "SkillScore_Exec")
+    Local $aVerbs[4] = ["$SKS_SFX_FADE", "$SKS_SFX_LOOP", "$SKS_MUSIC_DUCK", "$SKS_MUSIC_RESTORE"]
     For $i = 0 To UBound($aVerbs) - 1
-        _ok(StringInStr($sEnter, "Case " & $aVerbs[$i] & @CR) > 0 Or StringInStr($sEnter, "Case " & $aVerbs[$i] & @LF) > 0, _
-                "le verbe " & $aVerbs[$i] & " a un Case a l'entree du pas")
+        _ok(StringInStr($sExec, "Case " & $aVerbs[$i] & @CR) > 0 Or StringInStr($sExec, "Case " & $aVerbs[$i] & @LF) > 0, _
+                "le verbe " & $aVerbs[$i] & " a un Case dans SkillScore_Exec")
     Next
-    Local $sStepSfx = _Test_SfxScheduleFuncBody($sSatk, "StudentAttackAnim_PlayStepSfx")
-    _ok(StringInStr($sStepSfx, "Sound_PlaySfxAfter($sPath, $iDelayMs, $fVolume, $fPan, $SOUND_OWNER_STUDENT_ATTACK)") > 0, _
-            "un $SATK_SFX differe passe par la file, au nom des attaques d'eleves")
-    _ok(StringInStr(_Test_SfxScheduleFuncBody($sSatk, "StudentAttackAnim_StepVolume"), "If $f <= 0 Then Return 1") > 0, _
-            "colonne de volume a 0 : plein volume (les lignes d'avant #1132 jouent comme avant)")
+    _ok(StringInStr($sExec, "Sound_PlaySfxAfter(String($v1), Int($v4), $fVolume, Number($v3), SkillScore_SoundOwner())") > 0, _
+            "un $SKS_SFX differe passe par la file, au nom du contexte de la partition")
+    _ok(StringInStr(_Test_SfxScheduleFuncBody($sScore, "SkillScore_SoundOwner"), "$SOUND_OWNER_STUDENT_ATTACK") > 0, _
+            "les sons differes d'une attaque d'eleve sont a son nom")
+    _ok(StringInStr(_Test_SfxScheduleFuncBody($sScore, "SkillScore_StopRuntime"), "Sound_RestoreMusic()") > 0, _
+            "la fin d'une partition retablit la musique qu'elle a attenuee")
+
+    Local $sSatk = FileRead(@ScriptDir & "\..\src\StudentAttackAnim.au3")
     _ok(StringInStr(_Test_SfxScheduleFuncBody($sSatk, "StudentAttackAnim_SkipToEnd"), _
             "Sound_CancelPendingSfx($SOUND_OWNER_STUDENT_ATTACK)") > 0, _
             "l'abandon d'une attaque annule ses sons differes")
-    _ok(StringInStr(_Test_SfxScheduleFuncBody($sSatk, "StudentAttackAnim_Stop"), "Sound_RestoreMusic()") > 0, _
-            "la fin d'une attaque retablit la musique qu'elle a attenuee")
+    _ok(StringInStr(_Test_SfxScheduleFuncBody($sSatk, "StudentAttackAnim_Stop"), "SkillScore_StopStudentAttack()") > 0, _
+            "la fin d'une attaque range sa partition (musique comprise)")
 EndFunc
 
 ; Corps d'une fonction dans un source deja lu.

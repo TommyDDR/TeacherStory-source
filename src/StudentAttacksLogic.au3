@@ -610,9 +610,8 @@ Func StudentAttacks_UpdatePopup()
     EndIf
 EndFunc
 
-; Vrai tant que la popup du nom de l'attaque est a l'ecran. C'est le predicat du
-; pas $SATK_WAIT_NAME_POPUP (issue #1063) : la bulle de l'eleve est ancree au meme
-; point, une replique ne doit pas partir avant que la popup ne s'efface.
+; Vrai tant que la popup du nom de l'attaque est a l'ecran : animations coupees,
+; la riposte suivante attend qu'elle s'efface (StudentAttacks_DispatchPendingTurn).
 Func StudentAttacks_IsPopupShown()
     Return ($g_iAttackPopupRemainingMs > 0)
 EndFunc

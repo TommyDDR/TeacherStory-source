@@ -528,6 +528,10 @@ S_Shock=!!
 # --- Attaques d eleve : voix et mimiques (US #1008) ---
 S_Yawn=Awwww...
 
+# --- Attaques d eleve fideles a l original (issue #1136) ---
+S_Chomp=*chomp chomp*
+S_Zzz=z
+
 # --- Ouverture de la sauvegarde, avant la fenetre du jeu (issue #1089) ---
 SaveErrorOpenFailed=Impossible d'ouvrir la sauvegarde. Le jeu ne peut pas continuer sans elle.
 SaveErrorTooNew=Cette sauvegarde a été créée par une version plus récente du jeu. Mettez le jeu à jour pour la reprendre.

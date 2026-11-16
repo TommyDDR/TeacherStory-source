@@ -66,7 +66,9 @@ Func Test_StudentGlowGate()
         _ok(False, "des modules declarent un glow par eleve")
         Return
     EndIf
-    _ok(UBound($aPrefixes) >= 2, "au moins 2 glows clignotants (" & UBound($aPrefixes) & ")")
+    ; Un seul depuis l'issue #1136 : les attaques d'eleves jouent leurs contours
+    ; par le moteur des partitions de James (SkillScore).
+    _ok(UBound($aPrefixes) >= 1, "au moins 1 glow clignotant (" & UBound($aPrefixes) & ")")
 
     Local $sNoGate = ""
     Local $sGateTakesArg = ""

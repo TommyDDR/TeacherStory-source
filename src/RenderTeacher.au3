@@ -637,7 +637,18 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
         EndIf
     EndIf
 
-    If $fAlpha >= 0.995 Then
+    ; Teinte d'une partition (fx.teint(teacher, ...), « Odeur deplaisante »,
+    ; issue #1136) : la matrice ne coute que le temps de la teinte.
+    Local $iTintRgb = 0
+    Local $fTint = 0
+    If SkillScore_GetTeacherTint($iTintRgb, $fTint) Then
+        Local $hTintAttributes = Render_ApplyColorizeImageAttributes($iTintRgb, $fTint, $fAlpha)
+        If $hTintAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH, $hTintAttributes)
+        Else
+            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH)
+        EndIf
+    ElseIf $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH)
     Else
         ; Handle partage (issue #737), ne pas disposer.

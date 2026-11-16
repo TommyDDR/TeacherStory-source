@@ -20,8 +20,8 @@
 ;      se joue un verbe de fin), et plus rien ne se deroule apres.
 ;
 ; Le module est volontairement sans dependance au jeu, ce qui permet de le
-; couvrir ici -- StudentAttackAnim.au3, qui joue les sons et les particules, ne
-; l'est pas.
+; couvrir ici -- SkillScore.au3, qui joue les sons et les particules, ne l'est
+; pas.
 
 Global $g_aTestSatState[$SATL_STATE_COLS]
 Global $g_aTestSatSteps[0][$SAT_COLS]

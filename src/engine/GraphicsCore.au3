@@ -302,6 +302,27 @@ Func Render_ApplyFadeImageAttributes($fAlpha)
     Return $g_hFadeImageAttributes
 EndFunc
 
+; Colorisation de l'original (Color.getColorizeMatrixFilter(col, f, 1 - f)) : chaque
+; canal garde 1 - f de sa valeur et recoit f de la couleur, l'alpha suit $fAlpha.
+; Meme handle partage que le fondu (ne pas disposer) : fx.teint sur James (#1136).
+Func Render_ApplyColorizeImageAttributes($iRgb, $fFactor, $fAlpha = 1)
+    If $g_hFadeImageAttributes = 0 Then Return 0
+    If $fFactor < 0 Then $fFactor = 0
+    If $fFactor > 1 Then $fFactor = 1
+    If $fAlpha < 0 Then $fAlpha = 0
+    If $fAlpha > 1 Then $fAlpha = 1
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 1 - $fFactor, 1)
+    DllStructSetData($tMatrix, "m", 1 - $fFactor, 7)
+    DllStructSetData($tMatrix, "m", 1 - $fFactor, 13)
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iRgb, 16), 0xFF) / 255 * $fFactor, 21)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iRgb, 8), 0xFF) / 255 * $fFactor, 22)
+    DllStructSetData($tMatrix, "m", BitAND($iRgb, 0xFF) / 255 * $fFactor, 23)
+    _GDIPlus_ImageAttributesSetColorMatrix($g_hFadeImageAttributes, 0, True, $tMatrix)
+    Return $g_hFadeImageAttributes
+EndFunc
+
 Func Render_CreateBrightnessImageAttributes($fBrightness, $fAlpha = 1)
     If $fBrightness < 0 Then
         $fBrightness = 0

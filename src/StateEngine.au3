@@ -345,14 +345,18 @@ Func State_NotifyStateApplied($iStudentId, $iEtatId, $bNewState = False)
 
     ; Endormissement (US #818) : « z » en texte tap + bulles a hauteur des bras,
     ; a la seule pose de l'etat.
-    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ASLEEP Then
+    ; Une attaque d'eleve qui met elle-meme en scene l'etat qu'elle pose
+    ; (« Endormi », « Enerve », issue #1136) : sa partition joue la figure de
+    ; l'original, la figure du jeu ne s'y ajoute pas.
+    Local $bStaged = StudentAttackAnim_StagesStateFx($iStudentId)
+    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ASLEEP And Not $bStaged Then
         SleepBubble_SpawnFallAsleepVfx($iStudentId)
     EndIf
 
     ; Enervement (US #1000) : teinte rouge de la tete, nuage et papiers, a la
     ; seule pose de l'etat -- le visage triste, lui, tient tant que l'etat tient
     ; et vient de $STATE_VFX_TABLE.
-    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ANGRY Then
+    If $bNewState And Int($iEtatId) = $STUDENT_ETAT_ID_ANGRY And Not $bStaged Then
         StateFx_BeginAngerFlash($iStudentId)
     EndIf
 EndFunc

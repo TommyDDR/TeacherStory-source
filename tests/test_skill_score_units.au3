@@ -43,6 +43,32 @@ Func Test_SkillScoreUnits()
     _ok(Abs(SkillScoreUnits_BurnIn(0.5) - 0.875) < 0.0001, "TBurnIn(0.5) = 0.875 (depart rapide)")
     _eq(SkillScoreUnits_BurnIn(2), 1, "TBurnIn borne au-dela de 1")
 
+    ; --- Courbes des tweens de l'original (issue #1136) ----------------------
+    _eq(SkillScoreUnits_EaseOut(0), 0, "TEaseOut part de 0")
+    _eq(SkillScoreUnits_EaseOut(1), 1, "TEaseOut arrive a 1")
+    _ok(SkillScoreUnits_EaseOut(0.3) > 0.3, "TEaseOut part vite (au-dessus de la diagonale)")
+    _ok(SkillScoreUnits_EaseIn(0.3) < 0.3, "TEaseIn part lentement (sous la diagonale)")
+    _eq(SkillScoreUnits_EaseIn(1), 1, "TEaseIn arrive a 1")
+
+    ; --- fx.teint : ratio x sin(EaseOut(t) x 3.14) -----------------------------
+    _eq(SkillScoreUnits_TeintFactor(0.7, 0), 0, "teint : rien au depart")
+    _eq(SkillScoreUnits_TeintFactor(0.7, 1), 0, "teint : rien a la fin")
+    Local $fPeakT = SkillScoreUnits_TeintPeakT()
+    _ok($fPeakT > 0.3 And $fPeakT < 0.4, "teint : culmine au tiers de la duree (" & $fPeakT & ")")
+    _ok(Abs(SkillScoreUnits_TeintFactor(0.7, $fPeakT) - 0.7) < 0.001, "teint : le pic vaut le ratio")
+    _ok(SkillScoreUnits_TeintFactor(0.5, 0.8) < SkillScoreUnits_TeintFactor(0.5, $fPeakT), "teint : redescend apres le pic")
+
+    ; --- Color.lighten / darken (pop) ------------------------------------------
+    _eq(SkillScoreUnits_Lighten(0x000000, 0.4), 0x666666, "lighten(noir, 0.4) = 0x666666")
+    _eq(SkillScoreUnits_Lighten(0xFFC600, 0.4), 0xFFDD66, "lighten(0xFFC600, 0.4)")
+    _eq(SkillScoreUnits_Darken(0xFFC600, 0.5), 0x806300, "darken(0xFFC600, 0.5)")
+    _eq(SkillScoreUnits_Darken(0xFFFFFF, 0), 0xFFFFFF, "darken de 0 : inchange")
+
+    ; --- Cloche du petard : sin(progress x 3.14) x h ---------------------------
+    _eq(SkillScoreUnits_ArcLift(0, 40), 0, "cloche : au sol au depart")
+    _eq(SkillScoreUnits_ArcLift(1, 40), 0, "cloche : au sol a l'arrivee")
+    _ok(Abs(SkillScoreUnits_ArcLift(0.5, 40) - 40) < 0.01, "cloche : 40 px au sommet")
+
     ; --- Direction de l'original <-> vue et miroir du jeu --------------------
     _ok(SkillScoreUnits_DirIsBack(0) And SkillScoreUnits_DirIsBack(3), "dir 0 et 3 : de dos")
     _ok(Not SkillScoreUnits_DirIsBack(1) And Not SkillScoreUnits_DirIsBack(2), "dir 1 et 2 : de face")

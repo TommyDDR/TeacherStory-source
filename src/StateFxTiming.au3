@@ -110,7 +110,7 @@ EndFunc
 ; --- Fondu entrant-sortant adouci (issue #1049) --------------------------------
 ; Une seule duree pour l'aller ET le retour : 0 au depart, plein a la moitie, 0 a
 ; la fin, chaque moitie adoucie (smoothstep) aux deux bouts. C'est le contour en
-; fondu d'une mise en scene d'attaque ($SATK_GLOW_FADE).
+; fondu d'un contour d'eleve, comme le palier d'opacite de fx.blink.
 ;
 ; Meme raison de quantifier que la teinte : le contour est cuit dans le composite
 ; de table de l'eleve, chaque palier distinct le recuit.

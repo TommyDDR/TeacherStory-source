@@ -13,9 +13,10 @@
 ; CE QUE CE MODULE CONNAIT : un curseur, une horloge de pas, et rien d'autre. Il
 ; ne sait pas ce qu'est un verbe, une pose ou un eleve -- la colonne de nature
 ; d'une etape lui est OPAQUE, exactement comme $SEQQ_KIND l'est pour
-; SequencedQueue.au3. Les verbes du jeu ($SATK_*) vivent dans StudentAttackAnim.au3.
+; SequencedQueue.au3. Les verbes du jeu ($SKS_*) vivent dans SkillScore.au3, qui
+; joue les partitions des skills de James et des attaques d'eleves (issue #1136).
 ;
-; Ce decoupage n'est pas cosmetique : StudentAttackAnim.au3 appelle le rendu, le
+; Ce decoupage n'est pas cosmetique : SkillScore.au3 appelle le rendu, le
 ; son et les particules, il n'est pas incluable depuis tests\. Le present module,
 ; lui, ne depend de rien -- meme parti pris que SkillHopCurve.au3, HitTest.au3 et
 ; SequencedQueue.au3, et donc meme couverture sous CI.

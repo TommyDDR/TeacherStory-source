@@ -139,26 +139,33 @@ Func Test_L10nUsage()
     Local $sMissingUnlock = _Test_MissingKeys($aUnlockKeys)
     _ok($sMissingUnlock = "", "toutes les cles CustUnlock_* existent dans lang\fr" & ($sMissingUnlock = "" ? "" : " (absentes : " & $sMissingUnlock & ")"))
 
-    ; --- Cles citees dans une partition d'attaque d'eleve (US #1008) --------
-    ; Le verbe $SATK_SAY porte sa cle en 2e colonne d'une ligne de partition, et
-    ; StudentAttackAnim_Say la resout a l'execution : elle n'est JAMAIS passee
-    ; litteralement a L10n_Get, le motif du haut ne la voit donc pas. Une coquille
-    ; afficherait "[MaCle]" au-dessus de la tete de l'eleve, sans que rien ne
-    ; remonte -- StudentAttackAnim_Say rend la main en silence sur texte vide.
-    Local $aSayKeys[0]
-    Local $iSayKeys = _Test_CollectKeys($sSource, '\$SATK_SAY\s*,\s*"([A-Za-z0-9_]+)"', $aSayKeys)
-    _ok($iSayKeys >= 5, "cles $SATK_SAY litterales extraites (" & $iSayKeys & ")")
-    Local $sMissingSay = _Test_MissingKeys($aSayKeys)
-    _ok($sMissingSay = "", "toutes les cles $SATK_SAY existent dans lang\fr" & ($sMissingSay = "" ? "" : " (absentes : " & $sMissingSay & ")"))
+    ; --- Cles citees dans une partition (issues #1133, #1136) ----------------
+    ; Les verbes de texte des partitions ($SKS_WORD, $SKS_POP, $SKS_SYMBOLS,
+    ; $SKS_WORDS, $SKS_SSAY) portent leur cle en colonne de partition, et le
+    ; moteur la resout a l'execution : elle n'est JAMAIS passee litteralement a
+    ; L10n_Get, le motif du haut ne la voit donc pas. Une coquille afficherait
+    ; "[MaCle]" au-dessus d'une tete, ou rien du tout, sans que rien ne remonte.
+    Local $aScoreKeys[0]
+    Local $iScoreKeys = _Test_CollectKeys($sSource, _
+            '\$SKS_(?:WORD|POP|SYMBOLS|WORDS)\s*,\s*\$\w+\s*,\s*"([A-Za-z0-9_]+)"', $aScoreKeys)
+    _ok($iScoreKeys >= 8, "cles de texte des partitions extraites (" & $iScoreKeys & ")")
+    Local $sMissingScore = _Test_MissingKeys($aScoreKeys)
+    _ok($sMissingScore = "", "toutes les cles de texte des partitions existent dans lang\fr" & ($sMissingScore = "" ? "" : " (absentes : " & $sMissingScore & ")"))
 
-    ; Meme angle mort pour $SATK_SAY_RANDOM (issue #1063), qui nomme un groupe de
-    ; random.txt : le motif du haut ne le voit pas (« _RANDOM » suit « SAY »), et un
-    ; groupe inconnu rend une replique vide -- la bulle ne s'affiche pas, en silence.
+    Local $aSayKeys[0]
+    Local $iSayKeys = _Test_CollectKeys($sSource, '\$SKS_SSAY\s*,\s*\$\w+\s*,\s*"([A-Za-z0-9_]+)"\s*,\s*1\s*,', $aSayKeys)
+    _ok($iSayKeys >= 5, "cles des repliques d'eleves des partitions extraites (" & $iSayKeys & ")")
+    Local $sMissingSay = _Test_MissingKeys($aSayKeys)
+    _ok($sMissingSay = "", "toutes les cles des repliques d'eleves existent dans lang\fr" & ($sMissingSay = "" ? "" : " (absentes : " & $sMissingSay & ")"))
+
+    ; Meme angle mort pour une replique tiree au hasard ($SKS_SSAY mode 2,
+    ; « tg.m_taunt() » d'« Insulte ») : un groupe inconnu rend une replique vide --
+    ; la bulle ne s'affiche pas, en silence.
     Local $aSayRandomKeys[0]
-    Local $iSayRandomKeys = _Test_CollectKeys($sSource, '\$SATK_SAY_RANDOM\s*,\s*"([A-Za-z0-9_]+)"', $aSayRandomKeys)
-    _ok($iSayRandomKeys >= 1, "groupes $SATK_SAY_RANDOM litteraux extraits (" & $iSayRandomKeys & ")")
+    Local $iSayRandomKeys = _Test_CollectKeys($sSource, '\$SKS_SSAY\s*,\s*\$\w+\s*,\s*"([A-Za-z0-9_]+)"\s*,\s*2\s*,', $aSayRandomKeys)
+    _ok($iSayRandomKeys >= 1, "groupes tires au hasard des partitions extraits (" & $iSayRandomKeys & ")")
     Local $sMissingSayRandom = _Test_MissingKeys($aSayRandomKeys, True)
-    _ok($sMissingSayRandom = "", "tous les groupes $SATK_SAY_RANDOM existent dans random.txt" & ($sMissingSayRandom = "" ? "" : " (absents : " & $sMissingSayRandom & ")"))
+    _ok($sMissingSayRandom = "", "tous les groupes tires au hasard existent dans random.txt" & ($sMissingSayRandom = "" ? "" : " (absents : " & $sMissingSayRandom & ")"))
 
     ; --- Doublons de definition dans ui.txt ---------------------------------
     Local $sDup = _Test_DuplicateUiKeys()
