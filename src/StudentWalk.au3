@@ -19,11 +19,6 @@
 ; marche re-deplace (ex. Tornade, swaps en chaine) est recible : son chemin
 ; est recalcule depuis sa position courante, sans perdre son elan.
 
-; Ancre d'un eleve assis : grille des tables + (-5, -50) (cf.
-; Scene_ApplyStudentSeatWorldPosition). Sert aux reperes poses le long des
-; tables (assistants, objet lance).
-Global Const $STUDENT_WALK_ANCHOR_OFF_X = -5
-Global Const $STUDENT_WALK_ANCHOR_OFF_Y = -50
 ; Cle de profondeur du marcheur relative a son ancre : la profondeur d'une
 ; table vaut "ancre siege + 29" (tableY - 1 + hauteur 18), +28 place donc
 ; l'eleve 1 px derriere sa propre table au niveau d'un siege.
@@ -265,16 +260,6 @@ Func StudentWalk_IsFacingRight($iStudent)
         Return False
     EndIf
     Return Int($g_aStudentWalkers[$iWalker][$SWALK_FACING_RIGHT]) <> 0
-EndFunc
-
-; Point (rangee, colonne fractionnaires) de la grille des tables -> ancre eleve
-; (meme decalage que celui d'un eleve assis a ce siege).
-Func StudentWalk_GridToAnchor($fRow, $fCol, ByRef $fX, ByRef $fY)
-    Local $iOriginX = 0
-    Local $iOriginY = 0
-    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
-    $fX = $iOriginX + ($fRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_X]) + $STUDENT_WALK_ANCHOR_OFF_X
-    $fY = $iOriginY + ($fRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) + $STUDENT_WALK_ANCHOR_OFF_Y
 EndFunc
 
 ; ============================================================================

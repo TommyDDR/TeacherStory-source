@@ -1315,12 +1315,13 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; (issue #652) ; masque par le fondu noir initial ci-dessus.
     School_ArrivalStandAllStudents()
 
-    ; Arrivee de l'assistant de cours (issue #615) : peu apres James, la porte
-    ; se rouvre (sfx), l'assistant apparait en fondu cote classe, la porte se
-    ; referme, puis il attend a gauche de James. Entierement ASYNCHRONE : le
-    ; TCS_CALL AssistVisual_ArrivalBegin arme une timeline geree par
+    ; Arrivee de l'assistant de cours (Helper.arrival, US #1164) : lancee quand
+    ; James atteint la porte cote couloir ; l'assistant descend le couloir,
+    ; passe la porte et rejoint son poste. Entierement ASYNCHRONE : le TCS_CALL
+    ; AssistVisual_ArrivalBegin arme une sequence deroulee par
     ; AssistVisual_Update, la cinematique de James n'est jamais mise en pause
-    ; (no-op sans assistant).
+    ; (no-op sans assistant). AssistVisual_OnGameStarted, au retour de James au
+    ; tableau apres « Fight » (man.gameStarted), lance rondes et balades.
     ; Multiplicateurs et pull de l'original (US #1161, SceneMoveRules.au3) :
     ; couloir a x 1.2, apres la porte a x 2, pull(0, -0.2, 400) au bureau.
     Local $aSteps[41][$TCS_COLS] = [ _
@@ -1331,6 +1332,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalStudentsLookLeft", 0, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DOOR_OUTSIDE, 0, $SMR_ARRIVAL_CORRIDOR_MUL, 0], _
+            [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_CRAVATE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
@@ -1340,7 +1342,6 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
-            [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BONJOUR, 0, $SMR_ARRIVAL_AFTER_DOOR_MUL, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
@@ -1359,9 +1360,9 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalPlayFightJingle", 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalRevealStudentBars", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
-            [$TCS_CALL, "AssistVisual_ArrivalGoPost", 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalBackPull", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
+            [$TCS_CALL, "AssistVisual_OnGameStarted", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SCRIBE, 0, 0, 0, 1], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
