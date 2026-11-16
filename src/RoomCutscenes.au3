@@ -652,10 +652,13 @@ Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
     ; Au clic sur "Se lever !", on coupe la musique d'ambiance et on joue le
     ; jingle (comme "Aller en cours") ; la scene school relancera sa musique.
     ; Replique tiree au hasard (m_superjames) ; duree = ~1 s pour 3 mots.
+    ; La boucle sick.wav de l'alitement s'arrete avec la musique (skipChrono de
+    ; l'original : music.stop(); ambiantLoop.stop(), issue #1151).
     Local $sSay = L10n_Random("m_superjames")
     Local $iSayMs = TeacherCutscene_SayDurationMs($sSay)
-    Local $aSteps[14][$TCS_COLS] = [ _
+    Local $aSteps[15][$TCS_COLS] = [ _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
+            [$TCS_CALL, "HomeMedic_CbStopSickLoop", 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SUPER_PIJ, 0, 0, 0, 1], _
             [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _

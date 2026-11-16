@@ -54,6 +54,11 @@
 ; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
 ; au jeu (tests/test_james_clips.au3).
 #include "JamesClips.au3"
+; Visite de l'infirmiere en arret maladie (#1151) : poses generees par
+; tools/build_medic_sheet.au3 et choix purs (bouche, bulles, pull). Sans
+; dependance au jeu (tests/test_home_medic.au3).
+#include "MedicClipsData.au3"
+#include "HomeMedicRules.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -1479,6 +1484,7 @@ Global Enum _
     $ASSET_LIVREUR_TETE_BACK, _
     $ASSET_LIVREUR_YEUX, _
     $ASSET_LIVREUR_COLI, _
+    $ASSET_MEDIC, _
     $ASSET_HOME_TABLEAU_CADRE, _
     $ASSET_HOME_TABLEAU_1, _
     $ASSET_HOME_TABLEAU_2, _
@@ -2369,6 +2375,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; moteur.
 #include "SceneScore.au3"
 #include "SceneScoreBook.au3"
+; Visite de l'infirmiere en arret maladie (issue #1151), jouee sur le meme moteur.
+#include "HomeMedic.au3"
 ; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
 #include "GroundGlow.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
@@ -2958,6 +2966,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_LIVREUR_TETE_BACK] = Render_LoadImage("assets/images/anim_events/livreur/livreur-teteback.png")
     $g_aAssets[$ASSET_LIVREUR_YEUX] = Render_LoadImage("assets/images/anim_events/livreur/livreur-yeux.png")
     $g_aAssets[$ASSET_LIVREUR_COLI] = Render_LoadImage("assets/images/anim_events/livreur/coli.png")
+    $g_aAssets[$ASSET_MEDIC] = Render_LoadImage("assets/images/anim_events/infirmiere/infirmiere.png")
     $g_aAssets[$ASSET_FEU_ROUGE] = Render_LoadImage("assets/images/exterieur/feu-rouge.png")
     $g_aAssets[$ASSET_BG_STREET_1] = Render_LoadImage("assets/images/exterieur/BG_street1.png")
     $g_aAssets[$ASSET_BG_STREET_3] = Render_LoadImage("assets/images/exterieur/bg_street3.png")
@@ -3293,7 +3302,6 @@ Func Render_LoadAssets()
     Hats_LoadAssets()
     $g_aAssets[$ASSET_JAMES_DORT_1] = Render_LoadImage("assets/images/james/James_dort-1.png")
     $g_aAssets[$ASSET_JAMES_DORT_2] = Render_LoadImage("assets/images/james/James_dort-2.png")
-    $g_aAssets[$ASSET_JAMES_MALADE] = Render_LoadImage("assets/images/james/james-malade.png")
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_1] = Render_LoadImage("assets/images/james/super-pij-1.png")
     $g_aAssets[$ASSET_JAMES_SUPER_PIJ_2] = Render_LoadImage("assets/images/james/super-pij-2.png")
     ; Frames de bouche animee (issue #549). Sprites symetriques => pas de miroir.
@@ -5738,6 +5746,9 @@ Func Game_Update()
     ; Audio : la musique d'ambiance suit la scene active et boucle. Place avant
     ; le return « Chez soi » pour que la musique continue meme sur cet ecran fige.
     ; Hors des ecrans ecole / staff / home, on met la musique en pause (issue #329).
+    ; En arret maladie a la maison, elle se tait jusqu'a la fin de la visite de
+    ; l'infirmiere (issue #1151) : retenue posee AVANT la synchronisation.
+    HomeMedic_SyncMusic()
     Sound_UpdateSceneMusic(Game_IsMusicBlocked())
     Sound_Update()
 
@@ -5784,6 +5795,9 @@ Func Game_Update()
     ; secours (credit de l'objet paye + remise a zero) joue aussi si la scene
     ; change en pleine livraison. No-op tant qu'aucune livraison n'est en cours.
     Livreur_Update()
+    ; Visite de l'infirmiere (issue #1151) : declenchee a l'arrivee a la maison en
+    ; arret maladie, rangee (boucle sick.wav comprise) des qu'on en sort.
+    HomeMedic_Update()
     ; Mises en scene de skill mises a jour dans TOUTES les scenes (colonne
     ; $SKILLMOD_UPDATE_ALWAYS du registre) : « Exercice », « Fusil hypodermique »
     ; et « Sonnerie ». Hors du bloc « ecole » a dessein -- c'est ce qui rabaisse le
@@ -6416,9 +6430,12 @@ Func Render_DrawScene()
         Perf_End($PERF_SECTION_CLASSROOM)
         Perf_Begin($PERF_SECTION_FOREGROUND)
         Render_DrawTeacher()
+        ; L'infirmiere (issue #1151), sur la case de James et devant lui.
+        HomeMedic_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawParticles()
+        HomeMedic_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawRoomChrono()

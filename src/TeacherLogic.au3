@@ -758,7 +758,7 @@ EndFunc
 ; Skill "Se mettre en arret-maladie" (offclass_sick_leave, salle des profs et
 ; home, disponible des que HP < 50% cf. condition "hp_below_half"). James part
 ; directement se coucher a home, malade : meme rendu que l'arret maladie
-; forcee par un craquage nerveux (sprite ASSET_JAMES_MALADE). Le prochain
+; forcee par un craquage nerveux (pose ASSET_JAMES_MALADE). Le prochain
 ; cours est saute immediatement et marque "defaite" sur la timeline, exactement
 ; comme un cours perdu, pour atterrir directement a l'intercours suivant,
 ; toujours alite (cf. SickLeave_StartVoluntaryCutscene).
@@ -912,6 +912,11 @@ Func Teacher_StartSickLeaveGetUpAction()
         Return False
     EndIf
     If Not Mission_IsCurrentSceneSickLeave() Then
+        Return False
+    EndIf
+    ; lockActions de l'original : rien tant que l'infirmiere n'est pas repartie
+    ; (issue #1151).
+    If HomeMedic_IsLockingActions() Then
         Return False
     EndIf
 

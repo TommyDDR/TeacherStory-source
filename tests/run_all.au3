@@ -34,6 +34,7 @@
 #include "test_student_attack_registry.au3"
 #include "test_game_feedback.au3"
 #include "test_scene_score.au3"
+#include "test_home_medic.au3"
 #include "test_orb_confine.au3"
 #include "test_state_fx_timing.au3"
 #include "test_street_actors.au3"
@@ -87,6 +88,7 @@ Test_StudentAnimTimeline()
 Test_StudentAttackRegistry()
 Test_GameFeedback()
 Test_SceneScore()
+Test_HomeMedic()
 Test_OrbConfine()
 Test_StateFxTiming()
 Test_StreetActors()
