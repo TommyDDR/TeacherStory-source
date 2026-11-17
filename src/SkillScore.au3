@@ -314,8 +314,11 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;   Scenes hors skills (issue #1138, SceneScore.au3)
 ;   $SKS_VEIL       le voile plein ecran de ring() : A1 = couleur RGB, A2 = opacite
 ;                   de depart, A3 = ms du fondu jusqu'a 0.
-;   $SKS_BIG_TEXT   fx.bigText(str, col, duration) : A1 = cle i18n, A2 = couleur
-;                   (index de palette), A3 = ms de tenue.
+;   $SKS_SPLASH     le bandeau de fin de cours / de crise de nerfs : le splash du
+;                   jeu (TeacherCutscene_ShowSplash) a la place du fx.bigText de
+;                   l'original, illisible a notre echelle (issue #1175). A1 = cle
+;                   i18n, A2 = couleur ARGB du texte, A3 = couleur ARGB du contour,
+;                   A4 = ms de tenue, A5 = bord d'entree ($TCS_SPLASH_EDGE_*).
 ;
 ;   Repli des skills sans mise en scene (Manager.hx:7555)
 ;   $SKS_STEP       t.gotoXY(t.cx + dx, t.cy + dy) : A1/A2 = dx/dy en CASES,
@@ -331,7 +334,7 @@ Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_W
         $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, _
         $SKS_JUMP, $SKS_SPOSE, $SKS_SPOSE_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_SSAY, $SKS_SSHAKE, $SKS_EACH, _
         $SKS_SPROJ, $SKS_TEINT, $SKS_TJUMP, $SKS_POP, $SKS_WORD, $SKS_MUSIC_DUCK, $SKS_MUSIC_RESTORE, _
-        $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_BIG_TEXT, $SKS_STEP, _
+        $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_SPLASH, $SKS_STEP, _
         $SKS_VERB_COUNT
 
 ; Sur qui : la cible, l'eleve du tour, le chouchou, James, et les deux places
@@ -1371,8 +1374,8 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
         Case $SKS_VEIL
             If $g_bGfxReady And Not Anim_IsMuted() Then Fx_ColorVeil(Int($v1), Number($v2), Number($v3))
 
-        Case $SKS_BIG_TEXT
-            If $g_bGfxReady And Not Anim_IsMuted() Then Fx_BigText(L10n_Get(String($v1)), Int($v2), Number($v3))
+        Case $SKS_SPLASH
+            If Not Anim_IsMuted() Then TeacherCutscene_ShowSplash(L10n_Get(String($v1)), Int($v4), Int($v2), Int($v3), Int($v5))
     EndSwitch
     Return 0
 EndFunc

@@ -1165,17 +1165,9 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_hTeacherCutsceneSayTimer = TimerInit()
 
         Case $TCS_SPLASH_SCREEN
-            $g_sTeacherCutsceneSplashText = String($g_aTeacherCutsceneSteps[$iIdx][1])
-            $g_iTeacherCutsceneSplashDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
-            $g_hTeacherCutsceneSplashTimer = TimerInit()
-            Local $iColor = Int($g_aTeacherCutsceneSteps[$iIdx][3])
-            If $iColor = 0 Then $iColor = $TCS_SPLASH_DEFAULT_COLOR
-            $g_iTeacherCutsceneSplashColor = $iColor
-            Local $iOutline = Int($g_aTeacherCutsceneSteps[$iIdx][4])
-            If $iOutline = 0 Then $iOutline = $TCS_SPLASH_OUTLINE_COLOR
-            $g_iTeacherCutsceneSplashOutlineColor = $iOutline
-            $g_iTeacherCutsceneSplashEdge = Int($g_aTeacherCutsceneSteps[$iIdx][5])
-            $g_iTeacherCutsceneSplashMode = Int($g_aTeacherCutsceneSteps[$iIdx][6])
+            TeacherCutscene_ShowSplash(String($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]), _
+                    Int($g_aTeacherCutsceneSteps[$iIdx][3]), Int($g_aTeacherCutsceneSteps[$iIdx][4]), _
+                    Int($g_aTeacherCutsceneSteps[$iIdx][5]), Int($g_aTeacherCutsceneSteps[$iIdx][6]))
 
         Case $TCS_CHARACTER_SHAKE
             $g_iTeacherCutsceneCharShakeDeltaX = Int($g_aTeacherCutsceneSteps[$iIdx][1])
@@ -1799,6 +1791,23 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
     If $g_sTeacherCutsceneSplashText <> "" Then
         TeacherCutscene_DrawSplashScreen($hGraphics, $g_sTeacherCutsceneSplashText, $g_iTeacherCutsceneSplashColor, $g_iTeacherCutsceneSplashOutlineColor)
     EndIf
+EndFunc
+
+; Arme le splash plein ecran (texte + contour), toujours asynchrone : il
+; s'efface seul au bout de $iDurationMs (TeacherCutscene_UpdateAsyncOverlays).
+; Appele par le step $TCS_SPLASH_SCREEN et par le verbe $SKS_SPLASH des
+; partitions (bandeaux de fin de cours et de crise de nerfs, issue #1175).
+; Couleurs a 0 = celles par defaut du splash.
+Func TeacherCutscene_ShowSplash($sText, $iDurationMs, $iColor = 0, $iOutline = 0, $iEdge = $TCS_SPLASH_EDGE_NONE, $iMode = $TCS_SPLASH_MODE_CENTER)
+    $g_sTeacherCutsceneSplashText = String($sText)
+    $g_iTeacherCutsceneSplashDurationMs = Int($iDurationMs)
+    $g_hTeacherCutsceneSplashTimer = TimerInit()
+    If Int($iColor) = 0 Then $iColor = $TCS_SPLASH_DEFAULT_COLOR
+    $g_iTeacherCutsceneSplashColor = Int($iColor)
+    If Int($iOutline) = 0 Then $iOutline = $TCS_SPLASH_OUTLINE_COLOR
+    $g_iTeacherCutsceneSplashOutlineColor = Int($iOutline)
+    $g_iTeacherCutsceneSplashEdge = Int($iEdge)
+    $g_iTeacherCutsceneSplashMode = Int($iMode)
 EndFunc
 
 Func TeacherCutscene_DrawSplashScreen($hGraphics, $sText, $iColor, $iOutlineColor)

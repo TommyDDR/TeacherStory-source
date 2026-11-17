@@ -42,6 +42,19 @@ Global Const $SCS_DEATH_DUST_X = 200
 Global Const $SCS_DEATH_DUST_Y = 100
 Global Const $SCS_DEATH_DUST_RADIUS = 200
 
+; Bandeaux de fin de cours et de crise de nerfs (issue #1175) : le splash du jeu
+; d'avant #1138 (texte + contour) remplace le fx.bigText de l'original, illisible.
+; Cours reussi et temps ecoule entrent par la gauche, 2 s ; le craquage nerveux
+; s'affiche au centre, 6 s.
+Global Const $SCS_SPLASH_WIN_COLOR = 0xFFFFD515
+Global Const $SCS_SPLASH_WIN_OUTLINE_COLOR = 0xFF665600
+Global Const $SCS_SPLASH_TIMEOUT_COLOR = 0xFFF1365B
+Global Const $SCS_SPLASH_TIMEOUT_OUTLINE_COLOR = 0xFF4B0A15
+Global Const $SCS_SPLASH_RING_MS = 2000
+Global Const $SCS_SPLASH_GAMEOVER_COLOR = 0xFFFF1A00
+Global Const $SCS_SPLASH_GAMEOVER_OUTLINE_COLOR = 0xFF6E0B02
+Global Const $SCS_SPLASH_GAMEOVER_MS = 6000
+
 ; « Driiing » au-dessus de la porte de la salle (popAt de ring).
 Global Const $SCS_RING_POP_OFFSET_Y = -10
 ; Les « toc » de L_StudentGoBack, au-dessus du node de la porte.

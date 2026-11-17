@@ -79,8 +79,11 @@ Func SceneScoreBook_RingStart($iWin, $iArg2 = 0)
     SceneScoreBook_Call($aSteps, "SceneScore_CbMusicStop")
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_RING, $SCS_VOL_RING, $SCS_PAN_RING)
     SceneScoreBook_Wait($aSteps, 500)
-    SceneScoreBook_Add($aSteps, $SKS_BIG_TEXT, SceneScoreRules_RingBigTextKey($bWin), _
-            ($bWin ? $FX_COL_BIGTEXT : $FX_COL_ORIG_TIMEOUT_RED), 2000)
+    ; Le bandeau : le splash du jeu au lieu du bigText (issue #1175).
+    SceneScoreBook_Add($aSteps, $SKS_SPLASH, SceneScoreRules_RingBigTextKey($bWin), _
+            ($bWin ? $SCS_SPLASH_WIN_COLOR : $SCS_SPLASH_TIMEOUT_COLOR), _
+            ($bWin ? $SCS_SPLASH_WIN_OUTLINE_COLOR : $SCS_SPLASH_TIMEOUT_OUTLINE_COLOR), _
+            $SCS_SPLASH_RING_MS, $TCS_SPLASH_EDGE_LEFT)
     SceneScoreBook_After($aSteps, 200)
     SceneScoreBook_Sfx($aSteps, SceneScoreRules_RingBlastSfx($bWin))
     If $bWin Then SceneScoreBook_Sfx($aSteps, $SCS_SFX_APPLAUSE)
@@ -183,7 +186,9 @@ Func SceneScoreBook_DeathBreakdown($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Wait($aSteps, 1700)
     SceneScoreBook_Add($aSteps, $SKS_EACH, "SceneScoreBook_DeathDropEach", 0, $SKS_EACH_CLASS)
     SceneScoreBook_After($aSteps, 800)
-    SceneScoreBook_Add($aSteps, $SKS_BIG_TEXT, "GameOver", $FX_COL_ORIG_PURE_RED, 2000)
+    ; Le bandeau : le splash du jeu au lieu du bigText (issue #1175).
+    SceneScoreBook_Add($aSteps, $SKS_SPLASH, "GameOver", $SCS_SPLASH_GAMEOVER_COLOR, $SCS_SPLASH_GAMEOVER_OUTLINE_COLOR, _
+            $SCS_SPLASH_GAMEOVER_MS, $TCS_SPLASH_EDGE_NONE)
     SceneScoreBook_After($aSteps, 1000)
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_02)
     SceneScoreBook_After($aSteps, 1000)
