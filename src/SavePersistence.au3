@@ -73,6 +73,9 @@ Func Save_LoadGame()
     SkillChoice_LoadFromDb()
 
     Local $bHasTeacher = Save_LoadTeacherState()
+    ; Passifs disparus de la reference depuis l'ecriture de la sauvegarde (issue
+    ; #1197) : apres l'etat de James, dont le self-control maximum en depend.
+    If $bHasTeacher Then SkillChoice_RepairRemovedPassives()
     Local $bHasClassroom = Save_LoadClassroomState()
     Save_LoadActiveMission()
     Save_LoadStudentActiveStates()
@@ -130,6 +133,8 @@ EndFunc
 ; grade, et retourne le skill effectif (-1 si le caractere n'a aucun pool, cas
 ; deja bloque au demarrage par Data_ValidateCharacterPetSkills). Tirage
 ; independant par caractere : deux caracteres peuvent porter le meme skill.
+; Tirage pondere par la position dans la liste du caractere (PetSkillRules.au3,
+; issue #1197) : la derniere action de la liste est la plus rare.
 Func CharacterPet_EnsureDrawnSkillId($iCharacterId)
     Local $iSkillId = CharacterPet_GetDrawnSkillId($iCharacterId)
     If $iSkillId >= 0 Then
@@ -142,7 +147,7 @@ Func CharacterPet_EnsureDrawnSkillId($iCharacterId)
         Return -1
     EndIf
 
-    $iSkillId = Int($aSkillIds[Random(0, $iPoolCount - 1, 1)])
+    $iSkillId = Int($aSkillIds[PetSkillRules_Draw($iPoolCount)])
     CharacterPet_StoreDrawnSkillId($iCharacterId, $iSkillId)
     If $g_hSaveDb <> 0 Then
         Save_Exec("INSERT OR REPLACE INTO character_pet_draws (character_id, skill_id) VALUES (" & Int($iCharacterId) & ", " & $iSkillId & ")")

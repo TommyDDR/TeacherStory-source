@@ -158,25 +158,41 @@ EndFunc
 ; Inflige les degats de l'attaque (damages_formula/damages_value) au self-control
 ; de James : ces degats visent toujours le prof, jamais la betise d'un eleve,
 ; quel que soit le point d'entree (cible simple ou gestionnaire scripte).
+;
+; Le coup est tire UNE fois (HitRules.au3, issue #1197) : le meme jet decide du
+; critique de l'eleve (degats x 1,5) et de la resistance de James -- sa base, ses
+; niveaux de « Résistance améliorée » et le bonus d'Eddy. Jamais les deux.
 Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
     If $iDamages <= 0 Then Return
 
-    ; Résistance (passif damage_resist_pct) : chance d'annuler entièrement
-    ; les dégâts subis par le prof sur cette attaque.
-    Local $iResistChance = $TEACHER_BASE_DAMAGE_RESIST_CHANCE + SkillChoice_GetPassiveTotal("damage_resist_pct")
-    If $iResistChance > 0 And Random(1, 100, 1) <= $iResistChance Then
+    ; L'assistant etranger encaisse AVANT le jet : le coup arrive nul sur James,
+    ; et un coup nul est un coup resiste.
+    If Scene_IsSchool() And Scene_HasForeignAssistant() Then
+        Scene_AbsorbDamageWithForeignAssistant($iDamages)
+        $iDamages = 0
+    EndIf
+
+    Local $bEddy = (Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY))
+    Local $iResistChance = HitRules_TeacherResistChance(SkillChoice_GetPassiveTotal("damage_resist_pct"), _
+            ($bEddy ? $COURSE_ASSISTANT_EDDY_RESIST_BONUS : 0))
+    Local $iType = HitRules_Resolve(HitRules_Roll(), $iDamages, $HIT_STUDENT_CRIT_PCT, $iResistChance, True)
+
+    If $iType = $GFB_HIT_RESIST Then
+        ; Eddy present : sa replique, James clignote en blanc (L_TriggerHelper(Eddy)
+        ; de l'original, issue #1138), puis le coup resiste.
+        If $bEddy Then GameFeedback_Enqueue(SceneScoreBook_EddyTriggered())
         ; Coup resiste (L_TeacherHit de type Resist, issue #1137) : « Resiste »
         ; en gris, sans reaction.
         GameFeedback_PlayTeacherHit(0, $GFB_HIT_RESIST)
         Skills_ClearTeacherDamageMemory()
         Return
     EndIf
+    $iDamages = HitRules_StudentDamage($iDamages, $iType)
 
     Local $iHpBefore = Int($g_tScene[$SCENE_PROF_HP])
     ; La crise de nerfs a HP 0 est declenchee par Scene_AdjustProfHp
     ; (check centralise, commun a toutes les sources de degats).
-    ; $bStudentAttack : seule source que le blocage d'Eddy intercepte.
-    Scene_AdjustProfHp(-$iDamages, False, True, True)
+    Scene_AdjustProfHp(-$iDamages, False, True, $iType)
     Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
     If $iApplied > 0 Then
         Skills_RegisterTeacherDamage($iAttacker, $iApplied)

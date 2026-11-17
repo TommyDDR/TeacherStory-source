@@ -309,6 +309,8 @@ EndFunc
 ; Pool des skills de chouchou possibles par caractere (US #822). Charge tel quel :
 ; le tirage au sort (CharacterPet_EnsureDrawnSkillId) parcourt le pool a la
 ; designation d'un chouchou, operation rare, donc pas d'index par caractere.
+; L'ordre de chargement est celui de la liste du caractere (`position`) : le
+; tirage pondere en depend (issue #1197).
 Func Data_LoadCharacterPetSkills()
     ReDim $g_aCharacterPetSkillPool[0][$CHARACTER_PET_POOL_MAX]
     If $g_hSaveDb = 0 Then
@@ -316,7 +318,7 @@ Func Data_LoadCharacterPetSkills()
     EndIf
 
     Local $hQuery = 0
-    If _SQLite_Query($g_hSaveDb, "SELECT character_id, skill_id FROM character_pet_skills ORDER BY character_id, skill_id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT character_id, skill_id FROM character_pet_skills ORDER BY character_id, position", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
@@ -332,8 +334,8 @@ Func Data_LoadCharacterPetSkills()
     _SQLite_QueryFinalize($hQuery)
 EndFunc
 
-; Remplit $aSkillIds avec les skills de chouchou possibles du caractere et
-; retourne leur nombre.
+; Remplit $aSkillIds avec les skills de chouchou possibles du caractere, dans
+; l'ordre de sa liste, et retourne leur nombre.
 Func Data_BuildCharacterPetSkillPool($iCharacterId, ByRef $aSkillIds)
     ReDim $aSkillIds[0]
     For $i = 0 To UBound($g_aCharacterPetSkillPool) - 1

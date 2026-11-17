@@ -3335,16 +3335,20 @@ EndFunc
 Func Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
     Local $iModifiedDamage = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
 
-    ; Coup critique (passif crit_chance_up) : dégâts de l'action doublés.
-    Local $iCritChance = $TEACHER_BASE_CRIT_CHANCE + SkillChoice_GetPassiveTotal("crit_chance_up")
-    If $iModifiedDamage > 0 And $iCritChance > 0 And Random(1, 100, 1) <= $iCritChance Then
-        $iModifiedDamage *= 2
+    ; Jet du coup (HitRules.au3, issue #1197) : critique de James -- sa base, ses
+    ; niveaux de « Coup critique amélioré » et le bonus de Tippex dans son rang --,
+    ; dégâts de l'action doublés. Un élève n'a pas de résistance de base : seuls
+    ; ses états le protègent, et ils jouent à l'application des dégâts.
+    Local $iCritChance = HitRules_TeacherCritChance(SkillChoice_GetPassiveTotal("crit_chance_up"), _
+            CourseAssistant_GetCritBonusForStudent($iStudent))
+    Local $iType = HitRules_Resolve(HitRules_Roll(), $iModifiedDamage, $iCritChance, $HIT_STUDENT_RESIST_PCT)
+    If $iType = $GFB_HIT_CRITIC Then
         ; Le mot « Critique » est joue par le retour du coup (issue #1137, L_StudentHit
         ; de type Critic : fx.wordEvent(s, Tx.Critic, 0x0AD2F5)).
         GameFeedback_SetNextHitType($iStudent, $GFB_HIT_CRITIC)
     EndIf
 
-    Return $iModifiedDamage
+    Return HitRules_TeacherDamage($iModifiedDamage, $iType)
 EndFunc
 
 Func Skills_ApplyTeacherDirectLifeDamage($iStudent, $iDamage)

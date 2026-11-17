@@ -275,7 +275,7 @@ Func Save_EnsureItems()
 
     Local $aSql[6] = [ _
         "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, heal_base, pack_1, pack_2, cost_1, cost_2) VALUES (0, 0, 0, 'Verre de Batoit', 'Vous récupérez ::OBJHEAL:: points de self-control.', 'Un petit verre d''eau pétillante Batoit, ça fait du bien.', 1, 101, 15, 3, 10, 100, 250);", _
-        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, heal_base, pack_1, pack_2, cost_1, cost_2) VALUES (1, 0, 1, 'Bouteille de Batoit', 'Vous récupérez ::OBJHEAL:: points de self-control.', 'Une bouteille de Batoit, et ça repart !', 1, 102, 22, 3, 10, 100, 250);", _
+        "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, heal_base, pack_1, pack_2, cost_1, cost_2) VALUES (1, 0, 1, 'Bouteille de Batoit', 'Vous récupérez ::OBJHEAL:: points de self-control.', 'Une bouteille de Batoit, et ça repart !', 1, 102, 20, 3, 10, 100, 250);", _
         "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, heal_base, pack_1, pack_2, cost_1, cost_2) VALUES (2, 0, 2, 'Jerrican de Batoit', 'Vous récupérez ::OBJHEAL:: points de self-control.', 'Pour moi la Batoit, c''est cul sec !', 1, 103, 30, 3, 10, 100, 250);", _
         "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, heal_base, pack_1, pack_2, cost_1, cost_2) VALUES (3, 1, 0, 'Eponge', 'L''élève ciblé perd tous ses états critiques et négatifs, et 2 {boredom}.', 'Toujours en pleine poire.', 0, 105, 0, 3, 10, 50, 120);", _
         "INSERT INTO items (id, hud_slot, variant, name, desc, flavor, always_use, frame, heal_base, pack_1, pack_2, cost_1, cost_2) VALUES (4, 2, 0, 'Twinoïde', '+2 {life} sur votre prochaine action de dégâts directs.', NULL, 0, 113, 0, 3, 10, 60, 150);", _
@@ -998,64 +998,67 @@ Func Save_EnsureCharacters()
     Save_ExecuteSqlArray($aSql, "insertion characters")
 EndFunc
 
-; Pool des skills de chouchou possibles par caractere (US #822). Transcription de
-; docs/caracteres.csv, une ligne du CSV = une capacite et la liste des caracteres
-; qui peuvent l'obtenir ; ici la relation est stockee dans l'autre sens (un
-; caractere -> ses skills possibles) car c'est le sens du tirage au sort.
-; Les noms de caracteres du CSV sont normalises sur ceux de la table characters
-; (Oeil de lynx, Coeur tendre) et les capacites sur ceux de la table skills
-; (Gros cerveau, Electrochoc). Le skill 69 "Au coin !" n'est cite par aucun
-; caractere : c'est voulu, il reste non attribue.
+; Liste des skills de chouchou possibles par caractere (US #822), dans le sens du
+; tirage au sort : un caractere -> ses skills possibles.
+;
+; La liste est ORDONNEE (colonne `position`, issue #1197) : le tirage est pondere
+; par la position, la derniere action d'un caractere etant sa rarete
+; (PetSkillRules.au3). Changer l'ordre change donc les chances.
+;
+; Le skill 69 "Au coin !" n'est cite par aucun caractere : c'est voulu, il reste
+; non attribue.
 Func Save_EnsureCharacterPetSkills()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS character_pet_skills (" & _
             "character_id INTEGER NOT NULL, " & _
+            "position INTEGER NOT NULL, " & _
             "skill_id INTEGER NOT NULL, " & _
-            "PRIMARY KEY (character_id, skill_id))")
+            "PRIMARY KEY (character_id, skill_id), " & _
+            "UNIQUE (character_id, position))")
 
     Local $aSql[43] = [ _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (0, 50), (0, 61), (0, 52);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (1, 68);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (2, 49), (2, 63);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (3, 51), (3, 56);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (4, 59);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (5, 60), (5, 64);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (6, 49), (6, 59);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (7, 62), (7, 52);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (8, 57);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (9, 57), (9, 66);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (10, 49), (10, 58);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (11, 62);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (12, 60), (12, 62), (12, 65);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (13, 68), (13, 50);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (14, 57), (14, 64);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (15, 48);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (16, 56);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (17, 54);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (18, 65), (18, 48);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (19, 58);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (20, 65);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (21, 53);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (22, 54), (22, 65);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (23, 51);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (24, 68), (24, 55), (24, 57);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (25, 67), (25, 59);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (26, 53), (26, 50), (26, 66);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (27, 51), (27, 64), (27, 48);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (28, 60);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (29, 62), (29, 63);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (30, 60), (30, 56), (30, 52);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (31, 54), (31, 53), (31, 55);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (32, 66);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (33, 52);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (34, 58), (34, 61);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (35, 56);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (36, 61);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (37, 55);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (38, 50);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (39, 50), (39, 56), (39, 52);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (40, 49);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (41, 67);", _
-        "INSERT INTO character_pet_skills (character_id, skill_id) VALUES (42, 63);" _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (0, 0, 50), (0, 1, 52), (0, 2, 61);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (1, 0, 68);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (2, 0, 63), (2, 1, 49);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (3, 0, 56), (3, 1, 51);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (4, 0, 59);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (5, 0, 64), (5, 1, 60);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (6, 0, 59), (6, 1, 49);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (7, 0, 52), (7, 1, 62);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (8, 0, 57);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (9, 0, 66), (9, 1, 57);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (10, 0, 49), (10, 1, 58), (10, 2, 63);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (11, 0, 62);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (12, 0, 62), (12, 1, 65), (12, 2, 60);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (13, 0, 68), (13, 1, 50);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (14, 0, 64), (14, 1, 57);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (15, 0, 48);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (16, 0, 68), (16, 1, 56);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (17, 0, 54);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (18, 0, 48), (18, 1, 65);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (19, 0, 58);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (20, 0, 65);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (21, 0, 53);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (22, 0, 65), (22, 1, 54);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (23, 0, 51);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (24, 0, 68), (24, 1, 55), (24, 2, 57);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (25, 0, 59), (25, 1, 67), (25, 2, 48);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (26, 0, 50), (26, 1, 53), (26, 2, 66);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (27, 0, 51), (27, 1, 48), (27, 2, 64);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (28, 0, 60);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (29, 0, 63), (29, 1, 62);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (30, 0, 56), (30, 1, 52), (30, 2, 60);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (31, 0, 53), (31, 1, 55), (31, 2, 54);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (32, 0, 66);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (33, 0, 52);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (34, 0, 58), (34, 1, 61);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (35, 0, 56);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (36, 0, 61);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (37, 0, 55);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (38, 0, 50);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (39, 0, 50), (39, 1, 52);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (40, 0, 49);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (41, 0, 67);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (42, 0, 63);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion character_pet_skills")
@@ -1987,16 +1990,15 @@ Func Save_EnsurePassiveSkills()
             "asset_path TEXT NOT NULL" & _
             ")")
 
-    Local $aSql[40] = [ _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (0,  'Coup critique amélioré',              'crit_chance_up',         1, 'images/skills/passive/0.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
+    Local $aSql[39] = [ _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (0,  'Coup critique amélioré',              'crit_chance_up',         2, 'images/skills/passive/0.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
         "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (1,  'Coup critique amélioré niv 2',        'crit_chance_up',         2, 'images/skills/passive/1.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (2,  'Coup critique amélioré niv 3',        'crit_chance_up',         3, 'images/skills/passive/2.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (3,  'Augmentation du Self Control',        'self_control_max_add',   3, 'images/skills/passive/3.png',  'Self-control augmenté de 3 points.');", _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (4,  'Augmentation du Self Control niv 2',  'self_control_max_add',   3, 'images/skills/passive/4.png',  'Self-control augmenté de 3 points.');", _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (5,  'Augmentation du Self Control niv 3',  'self_control_max_add',   3, 'images/skills/passive/5.png',  'Self-control augmenté de 3 points.');", _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (6,  'Augmentation du Self Control niv 4',  'self_control_max_add',   3, 'images/skills/passive/6.png',  'Self-control augmenté de 3 points.');", _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (7,  'Augmentation du Self Control niv 5',  'self_control_max_add',   3, 'images/skills/passive/7.png',  'Self-control augmenté de 3 points.');", _
-        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (8,  'Augmentation du Self Control niv 6',  'self_control_max_add',   3, 'images/skills/passive/8.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (2,  'Coup critique amélioré niv 3',        'crit_chance_up',         2, 'images/skills/passive/2.png',  'Chances d''obtenir un coup critique améliorées (les dégâts de votre action sont doublés).');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (3,  'Self-control amélioré',               'self_control_max_add',   3, 'images/skills/passive/3.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (4,  'Self-control amélioré niv 2',         'self_control_max_add',   3, 'images/skills/passive/4.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (5,  'Self-control amélioré niv 3',         'self_control_max_add',   3, 'images/skills/passive/5.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (6,  'Self-control amélioré niv 4',         'self_control_max_add',   3, 'images/skills/passive/6.png',  'Self-control augmenté de 3 points.');", _
+        "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (7,  'Self-control amélioré niv 5',         'self_control_max_add',   3, 'images/skills/passive/7.png',  'Self-control augmenté de 3 points.');", _
         "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (9,  'Crainte',                             'negative_state_fade_up', 1, 'images/skills/passive/9.png',  'Les états ''Mort de rire'', ''Dissipé'' et ''Largué'' ont plus de chance de disparaître à chaque tour.');", _
         "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (10, 'Fin gourmet',                         'heal_item_boost_pct',   10, 'images/skills/passive/10.png', 'Vos objets de soin sont 10% plus efficaces.');", _
         "INSERT INTO passive_skills (id, name, logic_key, value, asset_path, desc) VALUES (11, 'Fin gourmet niv 2',                   'heal_item_boost_pct',   10, 'images/skills/passive/11.png', 'Vos objets de soin sont 10% plus efficaces.');", _

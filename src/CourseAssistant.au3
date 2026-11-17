@@ -453,13 +453,6 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
         Return $iDamage
     EndIf
 
-    If CourseAssistant_IsActive($COURSE_ASSISTANT_TIPPEX) And CourseAssistant_IsStudentInCurrentRow($iStudent) Then
-        If Random(1, 100, 1) <= $COURSE_ASSISTANT_TIPPEX_CRIT_CHANCE Then
-            $iDamage += 1
-            Teacher_ShowFloatingText("TIPPEX", $COLOR_FLOAT_YELLOW)
-        EndIf
-    EndIf
-
     If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) And $g_bCourseAssistantNukeBonusPending Then
         $iDamage += 1
         $g_bCourseAssistantNukeBonusPending = False
@@ -467,4 +460,14 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
     EndIf
 
     Return $iDamage
+EndFunc
+
+; Bonus de chance de critique de James sur cet eleve (issue #1197) : Tippex en
+; ajoute aux eleves du rang ou il se trouve. Il n'ajoute pas de degats : le coup
+; reste un critique ordinaire, tire par le jet unique de HitRules.au3.
+Func CourseAssistant_GetCritBonusForStudent($iStudent)
+    If Not Scene_IsSchool() Then Return 0
+    If Not CourseAssistant_IsActive($COURSE_ASSISTANT_TIPPEX) Then Return 0
+    If Not CourseAssistant_IsStudentInCurrentRow($iStudent) Then Return 0
+    Return $COURSE_ASSISTANT_TIPPEX_CRIT_BONUS
 EndFunc
