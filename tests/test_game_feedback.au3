@@ -8,7 +8,8 @@
 ;
 ;   1. LES CHOIX PURS (GameFeedbackRules.au3), en les executant : texte et couleur
 ;      d'un coup selon sa nature, mot d'un eleve touche, attente, son de l'ennui et
-;      d'un etat, decalages du soin et de la jauge, delai du sable.
+;      d'un etat, decalages du soin et de la jauge (le sable du sablier est teste
+;      par test_hourglass.au3).
 ;
 ;   2. LE CABLAGE, en lisant src\ : oublis muets que la compilation ne voit pas --
 ;      un appel de fonction par CHAINE ($SKS_CALL) vers un nom qui n'existe pas, un
@@ -81,8 +82,6 @@ Func Test_GameFeedback()
     Next
     _eq($GFB_GAUGE_SHINE_BURSTS, 4, "quatre gerbes")
     _eq($GFB_GAUGE_SHINE_COUNT, 10, "dix points par gerbe")
-    _eq(GameFeedbackRules_SandDelayMs(True), 200, "temps perdu : grains a 25 % de 800 ms")
-    _eq(GameFeedbackRules_SandDelayMs(False), 640, "temps rendu : grains a 80 % de 800 ms")
 
     ; --- 5. Les sons nommes existent ------------------------------------------
     Local $aSfx[13] = [$GFB_SFX_BIG_HIT, $GFB_SFX_HEAL01, $GFB_SFX_HEAL02, $GFB_SFX_FLUX, $GFB_SFX_XP, _

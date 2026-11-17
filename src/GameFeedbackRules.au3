@@ -32,10 +32,6 @@ Global Const $GFB_RGB_ANGRY_TEINT = 0xAC1313
 Global Const $GFB_STUDENT_HIT_HOLD_MS = 350
 Global Const $GFB_STUDENT_HIT_IDLE_MS = 150
 
-; setTime (l. 4874) : le sable coule pendant 800 ms ; ses grains partent a 25 %
-; de l'animation quand du temps est perdu, a 80 % quand il en est rendu.
-Global Const $GFB_SAND_ANIM_MS = 800
-
 ;--- Reperes ----------------------------------------------------------------
 
 ; L_TeacherHeal (l. 5027) : James assis sur le canape decale l'eclat de 15 px.
@@ -159,11 +155,6 @@ EndFunc
 ; Decalage de l'eclat et du « +n » d'un soin de James.
 Func GameFeedbackRules_HealDx($bOnSofa)
     Return $bOnSofa ? $GFB_HEAL_SOFA_DX : 0
-EndFunc
-
-; Delai des grains de sable du sablier apres le changement de temps.
-Func GameFeedbackRules_SandDelayMs($bLoss)
-    Return Int($GFB_SAND_ANIM_MS * ($bLoss ? 0.25 : 0.8))
 EndFunc
 
 ; Ecart horizontal de la $iBurst-ieme gerbe d'etincelles de la jauge.
