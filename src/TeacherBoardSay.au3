@@ -79,5 +79,6 @@ Func TeacherBoardSay_Update()
     Next
     If $sLine = "" Then Return
     $g_sBoardSayLast = $sLine
-    TeacherCutscene_ShowSayBubble($sLine, $BOARDSAY_BUBBLE_BASE_MS + StringLen($sLine) * $BOARDSAY_BUBBLE_MS_PER_CHAR)
+    ; Iso.ambiant(str) : left = true par defaut, la bulle a gauche de James.
+    TeacherCutscene_ShowSayBubble($sLine, $BOARDSAY_BUBBLE_BASE_MS + StringLen($sLine) * $BOARDSAY_BUBBLE_MS_PER_CHAR, False, True)
 EndFunc
