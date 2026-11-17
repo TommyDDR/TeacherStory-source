@@ -216,4 +216,58 @@ Func Test_NavGrid()
     NavGrid_FeetToCaseOnFloor(63, 91, $_TEST_NAV_ORIGIN_X, $_TEST_NAV_ORIGIN_Y, $fX, $fY)
     _eq(NavGrid_CellOf($fX) & "," & NavGrid_CellOf($fY), "1,9", "node DOOR -> case EXIT")
     _eq(NavGrid_CellOf(2.5) & "," & NavGrid_CellOf(2.49) & "," & NavGrid_CellOf(-1.6), "3,2,-2", "case la plus proche")
+    ; --- Hors classe (#1165) --------------------------------------------------
+    _Test_Section("Grilles de la salle des profs et de la maison (#1165)")
+    Local $aRoomPath[0][2]
+    NavGrid_BuildStaffRoom()
+    Local $iEx = 0, $iEy = 0
+    NavGrid_GetPoint($NAV_POINT_EXIT, $iEx, $iEy)
+    _eq($iEx & "," & $iEy, "4,1", "salle des profs : porte en (4, 1)")
+    _ok(NavGrid_IsBlocked(-1, 5) And NavGrid_IsBlocked(7, 5) And NavGrid_IsBlocked(3, 11) And NavGrid_IsBlocked(3, -2), _
+            "fillAll : tout est bloque hors de la salle")
+    _ok(NavGrid_IsBlocked(0, 5) And NavGrid_IsBlocked(3, 0), "murs sur x = 0 et y = 0")
+    _ok(Not NavGrid_IsBlocked(1, 5) And Not NavGrid_IsBlocked(6, 10), "l'interieur est libre")
+    _ok(NavGrid_IsBlocked(2, 1) And NavGrid_IsBlocked(6, 3) And NavGrid_IsBlocked(5, 8), "mobilier : chaise du bureau, table, chaises")
+    _ok(NavGrid_IsBlocked(4, 6, $NAV_ACTOR_TEACHER) And Not NavGrid_IsBlocked(4, 6, $NAV_ACTOR_OTHER), _
+            "grande table 2 x 4 : bloquee pour James seulement")
+    Local $fXr = 0, $fYr = 0
+    NavGrid_GetTeacherInCase(6, 1, $fXr, $fYr)
+    _eq($fXr & "," & $fYr, "0.5,0.8", "devant la machine a cafe : (0.5, 0.8)")
+    Local $iN = NavGrid_FindPath(4, 1, 1, 9, $NAV_ACTOR_TEACHER, $aRoomPath)
+    _ok($iN > 0 And Not _Test_NavPathHitsBlocked($aRoomPath, $iN, $NAV_ACTOR_TEACHER), "de la porte a Einstein, sans traverser la grande table")
+
+    NavGrid_BuildHome()
+    NavGrid_GetPoint($NAV_POINT_EXIT, $iEx, $iEy)
+    _eq($iEx & "," & $iEy, "1,4", "maison : porte en (1, 4)")
+    _ok(NavGrid_IsBlocked(1, 3, $NAV_ACTOR_TEACHER) And NavGrid_IsBlocked(2, 2, $NAV_ACTOR_TEACHER) _
+            And Not NavGrid_IsBlocked(1, 3, $NAV_ACTOR_OTHER), "lit 3 x 2 : bloque pour James seulement")
+    _ok(Not NavGrid_IsBlocked(3, 2, $NAV_ACTOR_TEACHER), "... et pas au-dela")
+    _ok(NavGrid_IsBlocked(2, 6) And NavGrid_IsBlocked(7, 8) And NavGrid_IsBlocked(4, 6), "salle de bain : rangees 6 a 8 bloquees")
+    _ok(Not NavGrid_IsBlocked(5, 6) And Not NavGrid_IsBlocked(3, 7), "... sauf (5, 6) et (3, 7)")
+    _ok(Not NavGrid_IsBlocked(4, 7) And Not NavGrid_IsBlocked(6, 8) And Not NavGrid_IsBlocked(5, 9), "... et x = 4 a 6 jusqu'a y = 9")
+    _ok(NavGrid_IsBlocked(3, 9) And NavGrid_IsBlocked(7, 9), "le mur du fond reste ailleurs")
+    _ok(NavGrid_IsBlocked(6, 2) And NavGrid_IsBlocked(6, 4) And NavGrid_IsBlocked(4, 1), "mobilier : table basse, bureau, chaise")
+    $iN = NavGrid_FindPath(3, 4, 5, 8, $NAV_ACTOR_TEACHER, $aRoomPath)
+    _ok($iN > 0 And _Test_NavPathHas($aRoomPath, $iN, 5, 6), "la salle de bain s'atteint par (5, 6)")
+
+    ; Clic sur une case bloquee : premiere voisine libre (gauche, droite, haut, bas...).
+    Local $iCx = 6, $iCy = 4
+    _ok(NavGrid_NearestFreeCell($iCx, $iCy), "bureau clique : une voisine est libre")
+    _eq($iCx & "," & $iCy, "5,4", "... la gauche d'abord")
+    $iCx = 0
+    $iCy = 5
+    NavGrid_NearestFreeCell($iCx, $iCy)
+    _eq($iCx & "," & $iCy, "1,5", "mur gauche clique : la case de droite")
+    $iCx = 4
+    $iCy = 4
+    NavGrid_NearestFreeCell($iCx, $iCy)
+    _eq($iCx & "," & $iCy, "4,4", "case libre : inchangee")
+    $iCx = -5
+    $iCy = -5
+    _ok(Not NavGrid_NearestFreeCell($iCx, $iCy), "loin hors de la salle : aucune case")
+
+    ; autoRun : plus de 6 cases, trot a x 1.5.
+    _eq(NavGrid_TripMul(1, $NAV_AUTORUN_MUL, 7), 1, "6 cases de chemin : pas")
+    _eq(NavGrid_TripMul(1, $NAV_AUTORUN_MUL, 8), 1.5, "7 cases : trot")
+    _eq(NavGrid_TripMul(0.5, 0, 20), 0.5, "sans autoRun : le multiplicateur du trajet")
 EndFunc

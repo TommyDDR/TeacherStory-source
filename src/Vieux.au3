@@ -93,7 +93,8 @@ EndFunc
 Func Vieux_ConfigureStreetActor()
     StreetActor_Configure($STREET_ACTOR_VIEUX, $VIEUX_LINE_OFFSET_X, $VIEUX_LINE_OFFSET_Y, _
             $VIEUX_AXIS_DX, $VIEUX_AXIS_DY, $VIEUX_K_SPAWN, $VIEUX_K_DESPAWN, _
-            $VIEUX_SPEED_K, $VIEUX_SPAWN_MIN_MS, $VIEUX_SPAWN_MAX_MS)
+            $VIEUX_SPEED_K, $VIEUX_SPAWN_MIN_MS, $VIEUX_SPAWN_MAX_MS, _
+            -1, 0, 0, 0, -1, -1, $STREET_ACTOR_GROUP_PEDESTRIAN)
 EndFunc
 
 ; Au depart : cycle de marche repris a la premiere frame.

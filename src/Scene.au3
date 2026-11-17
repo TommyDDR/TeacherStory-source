@@ -1147,6 +1147,11 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    ; Hors classe, un clic sur le sol deplace James (US #1165).
+    If NavRoom_HandleFloorClick() Then
+        Return True
+    EndIf
+
     If Scene_HandleSwapSeatClick($iMouseX, $iMouseY) Then
         Return True
     EndIf

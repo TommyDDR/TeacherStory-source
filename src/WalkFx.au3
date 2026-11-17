@@ -60,13 +60,14 @@ Func WalkFx_UpdateTeacher($fFrom, $fTo)
 
     Local $fSpeed = 0
     Local $fDist = 0
-    If Scene_IsSchool() And NavClass_TeacherIsMoving() Then
+    If NavClass_TeacherIsMoving() Then
         $fSpeed = NavMover_GetCurrentSpeed(NavClass_GetTeacherMover())
-        ; Distance au centre de la salle, en cases (le son s'eteint dans le couloir).
+        ; Distance au centre de la salle active, en cases (le son s'eteint dans
+        ; le couloir).
         Local $fCx = 0, $fCy = 0
         NavClass_GetTeacherCase($fCx, $fCy)
-        Local $fDx = $fCx - $NAV_CLASS_RWID * 0.5
-        Local $fDy = $fCy - $NAV_CLASS_RHEI * 0.5
+        Local $fDx = $fCx - $g_iNavRwid * 0.5
+        Local $fDy = $fCy - $g_iNavRhei * 0.5
         $fDist = Sqrt($fDx * $fDx + $fDy * $fDy)
     ElseIf Not ($bMoved And Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM])) Then
         Return

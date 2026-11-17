@@ -69,6 +69,9 @@
 ; Postes, arrivee, sortie et balade des assistants de cours (#1164). Sans
 ; dependance au jeu (tests/test_helper_rules.au3).
 #include "HelperRules.au3"
+; Cadences et vitesses des acteurs de rue et du dirlo (#1166). Sans dependance
+; au jeu (tests/test_street_rules.au3).
+#include "StreetRules.au3"
 ; Clips de James tires du .fla de l'original (#1141) : constantes $JAMES_ANIM_*,
 ; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
 ; au jeu (tests/test_james_clips.au3).
@@ -627,8 +630,9 @@ Global Const $STAFF_ROOM_RENDER_Y = 50
 Global Const $STAFF_ROOM_CENTER_X = 210
 Global Const $STAFF_ROOM_CENTER_Y = 124
 Global Const $STAFF_ROOM_CHRONO_DURATION_HOURS = 5
-Global Const $STAFF_ROOM_PROF_X = $STAFF_ROOM_RENDER_X + 187
-Global Const $STAFF_ROOM_PROF_Y = $STAFF_ROOM_RENDER_Y + 53
+; Point de depart de James : la case sous la porte, (4, 2) (NavRoom.au3).
+Global Const $STAFF_ROOM_PROF_X = $STAFF_ROOM_RENDER_X + 181
+Global Const $STAFF_ROOM_PROF_Y = $STAFF_ROOM_RENDER_Y + 72
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X = $STAFF_ROOM_RENDER_X + 159
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y = $STAFF_ROOM_RENDER_Y + 28
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 1
@@ -649,41 +653,13 @@ Global Const $STAFF_ROOM_CUP_TARGET_Y = $STAFF_ROOM_RENDER_Y + 24
 Global Const $STAFF_ROOM_CUP_FLIGHT_MS = 1000
 Global Const $STAFF_ROOM_CUP_ARC_PX = 40
 Global Const $STAFF_ROOM_CUP_SPIN_FRAME_MS = 80
-Global Const $SCENE_PATH_NODE_CHUNK = 100   ; pas de croissance des arrays nodes/links
+; Glisse en ligne droite de James (pull sur un meuble, US #1165) : quelques
+; points au plus.
 Global Const $SCENE_PATH_MAX_POINTS = 20
-Global Enum _
-        $SCENE_PATH_NODE_TYPE_INTEREST = 0, _
-        $SCENE_PATH_NODE_TYPE_WAYPOINT, _
-        $SCENE_PATH_NODE_TYPE_EXIT
-Global Const $SCENE_PATH_DEBUG_IMPORTANT_COLOR = 0xFF00A2E8
-Global Const $SCENE_PATH_DEBUG_INTERMEDIATE_COLOR = 0xFF22B14C
-Global Const $SCENE_PATH_DEBUG_EXIT_COLOR = 0xFFFF7F27
-Global Const $SCENE_PATH_DEBUG_LINK_COLOR = 0xCCFFFFFF
-Global Const $SCENE_PATH_DEBUG_NODE_SIZE = 2
-Global Const $SCENE_PATH_DEBUG_HOVER_RADIUS = 8
 Global Const $SCENE_ZONE_DEBUG_CURSOR_COLOR = $COLOR_WHITE
 Global Const $SCENE_ZONE_DEBUG_DIAMOND_COLOR = 0xFFFF7F27
 Global Const $SCENE_ZONE_DEBUG_POINT_COLOR = 0xFFFFFF00
 Global Const $SCENE_ZONE_DEBUG_CURSOR_SIZE = 10
-; Globals mutables : remplis a l'init via ScenePath_AddNamedNode (voir
-; ScenePath_EnsureGraphsInitialized). L'ID est derivee de l'ordre d'insertion
-; et n'est plus un magic number : le nom de la variable est la seule source
-; de verite pour les references depuis les cutscenes staff_room.
-Global $STAFF_ROOM_PATH_NODE_SPAWN = 0
-Global $STAFF_ROOM_PATH_NODE_REST_COUCH = 0
-Global $STAFF_ROOM_PATH_NODE_REST_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR = 0
-Global $STAFF_ROOM_PATH_NODE_CORRECT_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_COMPUTER = 0
-Global $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_COMPUTER_WAIT_CHAIR = 0
-Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS = 0
-Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_COFFEE = 0
-Global $STAFF_ROOM_PATH_NODE_RANKING = 0
-Global $STAFF_ROOM_PATH_NODE_EINSTEIN = 0
-Global $STAFF_ROOM_PATH_NODE_PEGGY = 0
-Global $STAFF_ROOM_PATH_NODE_EDDY = 0
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -9
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 4
 Global Const $SHARE_EXPERIENCE_CHAIR_PUSH2_X = 5
@@ -712,8 +688,12 @@ Global Const $HOME_RENDER_X = 121 ;130
 Global Const $HOME_RENDER_Y = 77  ;80
 Global Const $HOME_CENTER_X = 200
 Global Const $HOME_CENTER_Y = 124
-Global Const $HOME_PROF_X = $HOME_RENDER_X + 40
-Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 80
+; Point de depart de James : (EXIT.x + 2, EXIT.y) = (3, 4) (NavRoom.au3).
+Global Const $HOME_PROF_X = $HOME_RENDER_X + 72
+Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 55
+; Repere de la salle de bain pour l'ordre de dessin de son mur devant James.
+Global Const $HOME_SDB_WALL_REF_X = $HOME_RENDER_X + 68
+Global Const $HOME_SDB_WALL_REF_Y = $HOME_RENDER_Y + 74
 Global Const $HOME_TABLE_BASSE_RENDER_X = $HOME_RENDER_X + 128
 Global Const $HOME_TABLE_BASSE_RENDER_Y = $HOME_RENDER_Y + 39
 Global Const $HOME_SDB_MUR_RENDER_X = $HOME_RENDER_X - 26
@@ -724,19 +704,6 @@ Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X = $HOME_RENDER_X + 117
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y = $HOME_RENDER_Y + 18
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_X = -8
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 3
-Global $HOME_PATH_NODE_SPAWN = 0
-Global $HOME_PATH_NODE_COMPUTER = 0
-Global $HOME_PATH_NODE_COMPUTER_EXIT = 0
-Global $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = 0
-Global $HOME_PATH_NODE_REST_COUCH = 0
-Global $HOME_PATH_NODE_REST_EXIT = 0
-Global $HOME_PATH_NODE_CORRECT_CHAIR = 0
-Global $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = 0
-Global $HOME_PATH_NODE_ENTER_BED = 0
-Global $HOME_PATH_NODE_BED = 0
-Global $HOME_PATH_NODE_INTERRUPTEUR = 0
-Global $HOME_PATH_NODE_SDB = 0
-Global $HOME_PATH_NODE_BAIGNOIRE = 0
 
 ; Mise en scene d'un skill en classe (issue #684, cf. SkillCast.au3) : nature
 ; de l'usage differe derriere la cinematique d'attaque, qui determine quelle
@@ -1551,14 +1518,6 @@ Global $g_sBigFontInternalName = ""
 Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""
 Global $g_hJamesFlip = 0
-Global $g_bScenePathGraphsInitialized = False
-; Arrays redimensionnes par chunks de $SCENE_PATH_NODE_CHUNK via ScenePath_EnsureCapacity.
-; Slot 0 inutilise (1-based), slot vide = (x=0, y=0).
-Global $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathNodeType[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathNodeName[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathLinks[$SCENE_TYPE_HOME + 1][1][1]
 Global $g_aSceneMovePath[$SCENE_PATH_MAX_POINTS][2]
 Global $g_iSceneMovePathCount = 0
 Global $g_iSceneMovePathIndex = 0
@@ -2217,6 +2176,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StateEngine.au3"
 #include "ScenePath.au3"
 #include "NavClass.au3"
+; Salle des profs et maison sur la grille de l'original (US #1165).
+#include "NavRoom.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
 #include "CollectionItemsModel.au3"
@@ -2317,7 +2278,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
-#include "NodeEditor.au3"
 #include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
@@ -2477,10 +2437,6 @@ Func Game_Init()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
     Data_LoadReferenceData()
-    ; Initialise les globals $<SCENE>_PATH_NODE_* avant tout usage par les
-    ; cutscenes (les arrays steps capturent ces valeurs a leur construction,
-    ; donc elles doivent etre resolues avant le 1er appel).
-    ScenePath_EnsureGraphsInitialized()
     Game_CreateWindow()
     Render_CreateTargets()
     Game_ShowLoadingScreen()
@@ -4905,10 +4861,8 @@ Func Input_Handle()
             CutsceneEditor_HandleMouse()
             Return
         EndIf
-        If NodeEditor_HandleKeyboard() Then
-            NodeEditor_HandleMouse()
-            Return
-        EndIf
+        ; F8 : grille de navigation de la salle active (#if debug de l'original).
+        NavClass_HandleDebugKey()
         ; Selecteur d'attaque du mode debug (US #1016) : modal cote clavier. Tant
         ; qu'il est ouvert, les lettres vont a son filtre et AUCUN raccourci de
         ; scene ne repond. La souris reste traitee : son clic est garde plus bas
@@ -5074,7 +5028,7 @@ Func Input_HandleDevKeyboard()
             Scene_SetActiveScene($SCENE_TYPE_HOME)
         EndIf
     EndIf
-    ; F8 = NodeEditor (gere dans NodeEditor_HandleKeyboard)
+    ; F8 = grille de navigation (NavClass_HandleDebugKey)
     If $bF9Now And Not $bF9Down Then
         $g_bSceneZoneDebugEnabled = Not $g_bSceneZoneDebugEnabled
         $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
@@ -6154,80 +6108,11 @@ Func Show_Fps()
     EndIf
 EndFunc
 
-Func Render_DrawScenePathDebug($hGraphics)
-    ; Classe : grille de navigation (US #1160), basculee par F8.
+; Grille de navigation de la salle active (F8) et repere au sol du clic de
+; deplacement hors classe (US #1160, #1165).
+Func Render_DrawNavOverlay($hGraphics)
     NavClass_DrawDebug($hGraphics)
-    If Not NodeEditor_IsActive() Or $hGraphics = 0 Then
-        Return
-    EndIf
-
-    Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
-    ScenePath_EnsureGraphsInitialized()
-
-    Local $iCapacity = ScenePath_GetCapacity()
-    Local $iHoveredNode = ScenePath_GetHoveredNode($iSceneType)
-    Local $hLinkPen = _GDIPlus_PenCreate($SCENE_PATH_DEBUG_LINK_COLOR, 1)
-    If $hLinkPen <> 0 And $iHoveredNode > 0 Then
-        Local $iHoveredScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $iHoveredNode))
-        Local $iHoveredScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $iHoveredNode))
-        For $i = 1 To $iCapacity
-            If $g_aScenePathLinks[$iSceneType][$iHoveredNode][$i] = 0 Then
-                ContinueLoop
-            EndIf
-            Local $iLinkedScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
-            Local $iLinkedScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
-            _GDIPlus_GraphicsDrawLine($hGraphics, $iHoveredScreenX, $iHoveredScreenY, $iLinkedScreenX, $iLinkedScreenY, $hLinkPen)
-        Next
-    EndIf
-    If $hLinkPen <> 0 Then
-        _GDIPlus_PenDispose($hLinkPen)
-    EndIf
-
-    Local $iNodeSize = Render_ScaledSize($SCENE_PATH_DEBUG_NODE_SIZE)
-    If $iNodeSize < 4 Then
-        $iNodeSize = 4
-    EndIf
-    Local $iNodeRadius = Int($iNodeSize / 2)
-    Local $iHoveredSize = $iNodeSize + Render_ScaledSize(2)
-    Local $iHoveredRadius = Int($iHoveredSize / 2)
-
-    For $i = 1 To $iCapacity
-        If ScenePath_IsNodeEmpty($iSceneType, $i) Then
-            ContinueLoop
-        EndIf
-
-        Local $iColor = $SCENE_PATH_DEBUG_IMPORTANT_COLOR
-        Switch $g_aScenePathNodeType[$iSceneType][$i]
-            Case $SCENE_PATH_NODE_TYPE_WAYPOINT
-                $iColor = $SCENE_PATH_DEBUG_INTERMEDIATE_COLOR
-            Case $SCENE_PATH_NODE_TYPE_EXIT
-                $iColor = $SCENE_PATH_DEBUG_EXIT_COLOR
-        EndSwitch
-
-        Local $hBrush = Render_CreateSolidBrush($iColor)
-        If $hBrush = 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
-        Local $iScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
-        Local $iDrawRadius = $iNodeRadius
-        Local $iDrawSize = $iNodeSize
-        If $i = $iHoveredNode Then
-            $iDrawRadius = $iHoveredRadius
-            $iDrawSize = $iHoveredSize
-        EndIf
-        _GDIPlus_GraphicsFillEllipse($hGraphics, $iScreenX - $iDrawRadius, $iScreenY - $iDrawRadius, $iDrawSize, $iDrawSize, $hBrush)
-        _GDIPlus_BrushDispose($hBrush)
-
-        Local $sNodeId = String($i)
-        Local $aLabelMeasure = Render_MeasureSmallText($hGraphics, $sNodeId, 1)
-        If IsArray($aLabelMeasure) Then
-            Local $iLabelX = $iScreenX - Int($aLabelMeasure[0] / 2)
-            Local $iLabelY = $iScreenY - $iDrawRadius - $aLabelMeasure[1] - Render_ScaledOffset(2)
-            Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sNodeId, $iLabelX, $iLabelY, 1, $COLOR_WHITE, $COLOR_BLACK)
-        EndIf
-    Next
+    NavRoom_DrawFeedback($hGraphics)
 EndFunc
 
 Func Render_DrawSceneZoneDebug($hGraphics)
@@ -6397,7 +6282,7 @@ Func Render_DrawScene()
         ; Bulle du livreur (US #830), meme couche que celle de l'assistant.
         Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()
-        Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawClassWindowTip()
         Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sClassDecorHoverName)
@@ -6428,7 +6313,7 @@ Func Render_DrawScene()
         Render_DrawRoomChrono()
         Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
         HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return
     EndIf
@@ -6467,7 +6352,7 @@ Func Render_DrawScene()
     Render_DrawStaffRoomPeggySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomEddySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawRoomChrono()
-    Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 

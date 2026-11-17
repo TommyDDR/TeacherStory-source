@@ -118,7 +118,8 @@ EndFunc
 Func PassantDog_ConfigureStreetActor()
     StreetActor_Configure($STREET_ACTOR_PASSANT_DOG, $PASSANT_DOG_LINE_OFFSET_X, $PASSANT_DOG_LINE_OFFSET_Y, _
             $PASSANT_DOG_AXIS_DX, $PASSANT_DOG_AXIS_DY, $PASSANT_DOG_K_SPAWN, $PASSANT_DOG_K_DESPAWN, _
-            $PASSANT_DOG_SPEED_K, $PASSANT_DOG_SPAWN_MIN_MS, $PASSANT_DOG_SPAWN_MAX_MS)
+            $PASSANT_DOG_SPEED_K, $PASSANT_DOG_SPAWN_MIN_MS, $PASSANT_DOG_SPAWN_MAX_MS, _
+            -1, 0, 0, 0, -1, -1, $STREET_ACTOR_GROUP_PEDESTRIAN)
 EndFunc
 
 ; Au depart : cycle de pieds repris a la premiere frame, chien recale sur la
