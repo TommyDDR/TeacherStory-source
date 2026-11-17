@@ -75,7 +75,7 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
     If $bSharingExperience And Not $bReturningChair Then
         Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
-    ElseIf Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair) Then
+    ElseIf Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair, $iChairWorldY) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
@@ -174,11 +174,13 @@ Func Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair)
     Return (Not $bSharingExperience Or $bReturningChair)
 EndFunc
 
-Func Render_ShouldDrawShareExperienceChairInFrontOfTeacher($iSceneType, $bSharingExperience, $bReturningChair)
+; $iChairWorldY : coin haut de la chaise (monde) ; son pied sert de seuil quand
+; James en sort (Room_IsTeacherBehindShareChairAt, issue #1179).
+Func Render_ShouldDrawShareExperienceChairInFrontOfTeacher($iSceneType, $bSharingExperience, $bReturningChair, $iChairWorldY)
     If Not Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) Then
         Return False
     EndIf
-    Return Room_IsTeacherBehindShareChairForScene($iSceneType)
+    Return Room_IsTeacherBehindShareChairAt($iSceneType, $iChairWorldY + Render_GetAssetHeight($ASSET_CHAISE_PROF))
 EndFunc
 
 Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)
@@ -863,7 +865,7 @@ Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
     Local $iChairWorldX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X
     Local $iChairWorldY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetStaffRoomShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
-    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair) Then
+    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair, $iChairWorldY) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
 
