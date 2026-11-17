@@ -132,8 +132,14 @@ Func Render_RebuildStaticScene()
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] += 2 * $STATIC_SCENE_PAD_WORLD_Y
     $g_bRenderSkipActiveMaskedWall = True
 
-    _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], $BG_COLOR)
-    Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
+    ; Maison et salle des profs : la couche est cuite sans fond, le plasma de
+    ; l'original passe dessous a chaque image (OffClassAmbience, issue #1177).
+    If OffClassAmbience_IsActive() Then
+        _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], 0x00000000)
+    Else
+        _GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], $BG_COLOR)
+        Render_DrawWorldBackdropToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
+    EndIf
     If Scene_IsStaffRoom() Then
         Render_DrawStaffRoomToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
         If Render_EnsureSceneFurnitureLayers() Then
@@ -240,7 +246,16 @@ Func Render_DrawStaticScene()
         Render_GetStaticSceneBlitOffset($iBlitOffsetX, $iBlitOffsetY)
     EndIf
 
+    ; Maison et salle des profs : fond plasma et objets de fond d'abord, la
+    ; couche statique (sans fond) par-dessus en melange normal (issue #1177).
+    Local $bAmbience = OffClassAmbience_IsActive()
+    If $bAmbience Then OffClassAmbience_DrawBackground($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
+        If $bAmbience Then
+            _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], $iBlitOffsetX, $iBlitOffsetY)
+            Return
+        EndIf
         ; Le bitmap statique est opaque : SourceCopy remplace le blend
         ; per-pixel par une copie directe, puis on restaure SourceOver.
         _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 1)
@@ -249,7 +264,7 @@ Func Render_DrawStaticScene()
         Return
     EndIf
 
-    Render_DrawWorldBackdrop()
+    If Not $bAmbience Then Render_DrawWorldBackdrop()
     If Scene_IsStaffRoom() Then
         Render_DrawStaffRoomToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     ElseIf Scene_IsHome() Then

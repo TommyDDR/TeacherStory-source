@@ -246,8 +246,13 @@ Func Render_DrawDecorNameTip($hGfx, $sKey)
         Return
     EndIf
 
-    Local $sText = L10n_Get($sKey)
-    If $sText = "" Then
+    Render_DrawDecorNameTipText($hGfx, L10n_Get($sKey))
+EndFunc
+
+; Meme popup avec un texte deja resolu (noms de delire de l'arret maladie,
+; issue #1177).
+Func Render_DrawDecorNameTipText($hGfx, $sText)
+    If $hGfx = 0 Or $sText = "" Then
         Return
     EndIf
 

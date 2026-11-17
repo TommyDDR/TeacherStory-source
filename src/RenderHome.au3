@@ -63,10 +63,8 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
 EndFunc
 
 Func Render_DrawHomeToGraphics($hGraphics)
-    Local $hBG = Render_CreateSolidBrush($COLOR_DARK_NAVY)
-
-    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
-
+    ; Pas de fond : le plasma de l.original passe dessous (OffClassAmbience,
+    ; issue #1177).
     Render_DrawHomeDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 8, $HOME_RENDER_Y + 5)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_SOL_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_SOL_CHAMBRE), $HOME_RENDER_X, $HOME_RENDER_Y)
@@ -79,7 +77,6 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
 
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
-    _GDIPlus_BrushDispose($hBG)
 EndFunc
 
 Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
@@ -414,6 +411,8 @@ Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
         Return True
     EndIf
     If $iId = $VALEUR_HOVER_EMPTY Then
+        ; Arret maladie : replique de delire (Iso.setAmbiantDesc, issue #1177).
+        If HomeMedic_IsSickAtHome() Then Return OffClassAmbience_SickDecorSay()
         Return Room_StartDecorSay("UnknownAncestorDesc")
     EndIf
     Return False
@@ -577,6 +576,7 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
             If $iDecorIndex < 0 Then
                 Return False
             EndIf
+            If HomeMedic_IsSickAtHome() Then Return OffClassAmbience_SickDecorSay()
             Local $aItems = Scene_BuildHomeDecorItems()
             Return Room_StartDecorSay($aItems[$iDecorIndex][$HOME_DECOR_DESC_KEY])
     EndSwitch

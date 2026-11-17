@@ -86,6 +86,9 @@
 ; Sans dependance au jeu (tests/test_decor_anims.au3), lus par DecorAnims.au3.
 #include "DecorAnimsData.au3"
 #include "DecorAnimRules.au3"
+; Ambiance hors classe de l.original (#1177) : couleurs du plasma, octaves,
+; cadences, vague. Sans dependance au jeu (tests/test_off_class_ambience.au3).
+#include "OffClassAmbienceRules.au3"
 ; Parole de James deformee sous le chapeau templier (#1154). Sans dependance au
 ; jeu (tests/test_teacher_speech.au3), lu par TeacherCutscene.au3.
 #include "TeacherSpeech.au3"
@@ -2311,6 +2314,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TeacherTired.au3"
 ; Visite de l'infirmiere en arret maladie (issue #1151), jouee sur le meme moteur.
 #include "HomeMedic.au3"
+#include "OffClassAmbience.au3"
 ; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
 #include "GroundGlow.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
@@ -5720,6 +5724,9 @@ Func Game_Update()
     ; Visite de l'infirmiere (issue #1151) : declenchee a l'arrivee a la maison en
     ; arret maladie, rangee (boucle sick.wav comprise) des qu'on en sort.
     HomeMedic_Update()
+    ; Ambiance hors classe (issue #1177) : plasma, objets perdus, feuilles et
+    ; eclairs de la salle des profs, gemissements de l.arret maladie.
+    OffClassAmbience_Update()
     ; Mises en scene de skill mises a jour dans TOUTES les scenes (colonne
     ; $SKILLMOD_UPDATE_ALWAYS du registre) : « Exercice », « Fusil hypodermique »
     ; et « Sonnerie ». Hors du bloc « ecole » a dessein -- c'est ce qui rabaisse le
@@ -6309,7 +6316,7 @@ Func Render_DrawScene()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawRoomChrono()
-        Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
+        OffClassAmbience_DrawHomeDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
         HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

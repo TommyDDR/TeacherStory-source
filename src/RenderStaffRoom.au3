@@ -620,10 +620,8 @@ Func Render_DrawRoomChrono()
 EndFunc
 
 Func Render_DrawStaffRoomToGraphics($hGraphics)
-    Local $hBG = Render_CreateSolidBrush(0xFF353973)
-
-    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
-
+    ; Pas de fond : le plasma de l.original passe dessous (OffClassAmbience,
+    ; issue #1177).
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6)
     ; L'horloge (et sa trotteuse) est animee : DecorAnim_DrawStaffRoomClock, a
     ; chaque image apres le statique (issue #1177).
@@ -641,7 +639,6 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 22, $STAFF_ROOM_RENDER_Y + 76)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 6, $STAFF_ROOM_RENDER_Y + 74)
-    _GDIPlus_BrushDispose($hBG)
 EndFunc
 
 ; Contenu pur du bloc reunion (chaise, table, BN, copies, chaises metal), SANS
