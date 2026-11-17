@@ -177,9 +177,13 @@ Global Const $SCS_VOL_PHONE_WIND_LONG = 0.3
 Global Const $SCS_PAN_PHONE_WIND_LONG = -0.5
 Global Const $SCS_VOL_PHONE_BLAST = 0.5
 ; _phone() : fx.words(teacher, ["Bip"], 6, 2) et six bip02, le n-ieme a n x
-; Lib.rnd(80, 100) ms, a un volume Lib.rnd(0.05, 0.12).
+; Lib.rnd(80, 100) ms. L'original les joue a Lib.rnd(0.05, 0.12), couverts par
+; la musique chez nous : ils passent a 0.2, et la musique est baissee de moitie
+; pendant la composition (issue #1177, choix utilisateur).
 Global Const $SCS_PHONE_BIPS = 6
 Global Const $SCS_PHONE_WORDS_SPEED = 2
+Global Const $SCS_PHONE_BIP_VOLUME = 0.2
+Global Const $SCS_PHONE_DIAL_MUSIC_RATIO = 0.5
 ; Directeur : studentHit01 a 0.7 par eleve ; Duke : powerUp01 a 0.5.
 Global Const $SCS_VOL_DIRECTOR_HIT = 0.7
 Global Const $SCS_VOL_DUKE_POWER = 0.5
@@ -194,9 +198,10 @@ Func SceneScoreRules_PhoneBipDelayMs($iIndex, $fRnd01)
     Return Int($iIndex * (80 + 20 * $fRnd01))
 EndFunc
 
-; Volume d'un bip : Lib.rnd(0.05, 0.12).
-Func SceneScoreRules_PhoneBipVolume($fRnd01)
-    Return 0.05 + 0.07 * $fRnd01
+; Volume d'un bip (issue #1177 : fixe, au lieu de Lib.rnd(0.05, 0.12)).
+Func SceneScoreRules_PhoneBipVolume($fRnd01 = 0)
+    #forceref $fRnd01
+    Return $SCS_PHONE_BIP_VOLUME
 EndFunc
 
 ; Les repliques d'un appel : str.split("|"), sans les blancs autour.
