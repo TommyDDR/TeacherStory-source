@@ -55,6 +55,8 @@
 #include "test_street_actors.au3"
 #include "test_boredom_share.au3"
 #include "test_attack_target_roll.au3"
+#include "test_hit_rules.au3"
+#include "test_pet_skill_rules.au3"
 #include "test_attack_table_pick.au3"
 #include "test_neighborhood.au3"
 #include "test_sequenced_queue.au3"
@@ -128,6 +130,8 @@ Test_StreetActors()
 Test_SpeedScale()
 Test_BoredomShare()
 Test_AttackTargetRoll()
+Test_HitRules()
+Test_PetSkillRules()
 Test_AttackTablePick()
 Test_Neighborhood()
 Test_SequencedQueue()

@@ -1,4 +1,5 @@
 #include-once
+#include "HitRules.au3"
 
 Global Enum _
     $ITEM_DEF_ID = 0, _
@@ -109,13 +110,10 @@ Func Items_GetDrinkHealAmountByDrinkType($iDrinkType)
         $iItemId = $PROF_DRINK_TYPE_GLASS
     EndIf
 
-    ; Boost des objets de soin (passif heal_item_boost_pct), en % cumulés.
+    ; Boost des objets de soin (passif heal_item_boost_pct), en % cumulés,
+    ; arrondi au plus proche (HitRules_HealAmount, issue #1197).
     Local $iHeal = Int(Items_GetValueById($iItemId, $ITEM_DEF_HEAL_BASE, 0))
-    Local $iBoostPct = SkillChoice_GetPassiveTotal("heal_item_boost_pct")
-    If $iHeal > 0 And $iBoostPct > 0 Then
-        $iHeal = Int(($iHeal * (100 + $iBoostPct)) / 100)
-    EndIf
-    Return $iHeal
+    Return HitRules_HealAmount($iHeal, SkillChoice_GetPassiveTotal("heal_item_boost_pct"))
 EndFunc
 
 ; Prix d'achat effectif d'un objet : cost_1 réduit par le passif

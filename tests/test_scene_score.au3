@@ -127,7 +127,12 @@ Func Test_SceneScore()
     _ok(StringInStr($sCourse, '"MUZOT"') = 0 And StringInStr($sCourse, '"NUKE"') = 0, _
             "plus de textes flottants MUZOT / NUKE")
     Local $sAdjust = _Test_ScsFuncBody("Scene.au3", "Scene_AdjustProfHp")
-    _ok(StringInStr($sAdjust, "SceneScoreBook_EddyTriggered(") > 0, "Eddy joue son declenchement")
+    ; Eddy n'a plus son propre jet : il ajoute a la resistance de James, tiree
+    ; avec le critique de l'eleve par l'attaque (issue #1197).
+    Local $sDeal = _Test_ScsFuncBody("StudentAttacksLogic.au3", "StudentAttacks_DealTeacherDamage")
+    _ok(StringInStr($sDeal, "SceneScoreBook_EddyTriggered(") > 0, "Eddy joue son declenchement")
+    _ok(StringInStr($sAdjust, "SceneScoreBook_EddyTriggered(") = 0 And StringInStr($sAdjust, "Random(") = 0, _
+            "plus de jet d'Eddy a part dans Scene_AdjustProfHp")
     _ok(StringInStr($sAdjust, "SceneScoreBook_TizocTriggered(") > 0, "Tizoc joue son sauvetage")
     _ok(StringInStr($sAdjust, '"TIZOC"') = 0 And StringInStr($sAdjust, '"Resist"') = 0, _
             "plus de texte TIZOC ni de « Resiste » d'Eddy")

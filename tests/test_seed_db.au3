@@ -44,6 +44,13 @@ Func _Test_CountRangeGaps($sTable, $sMin, $sMax)
             " AND NOT EXISTS (SELECT 1 FROM " & $sTable & " b WHERE b." & $sMax & " = a." & $sMin & " - 1)")
 EndFunc
 
+; Noms des actions de chouchou possibles d'un caractere, dans l'ordre de sa liste
+; (issue #1197).
+Func _Test_PetSkillList($iCharacterId)
+    Return _Test_ScalarText("SELECT group_concat(name, ',') FROM (SELECT s.name AS name FROM character_pet_skills p " & _
+            "JOIN skills s ON s.id = p.skill_id WHERE p.character_id = " & Int($iCharacterId) & " ORDER BY p.position)")
+EndFunc
+
 Func Test_SeedDb()
     _Test_Section("Seed DB")
     _Test_OpenSharedSeededDb()
@@ -104,11 +111,21 @@ Func Test_SeedDb()
     _ok($bMono, "courbe d'XP croissante (niv 1..20)" & ($bMono ? "" : " cassee au niv " & $iBadLvl))
     _ok(Progression_GetHighestLevel() >= 40, "highest level >= 40")
 
-    ; Pool des skills de chouchou par caractere (US #822) : transcription de
-    ; docs/caracteres.csv. Chaque caractere doit avoir au moins un skill possible
-    ; (sinon la designation d'un chouchou n'a rien a tirer), et tous les skills du
-    ; pool doivent etre des skills de chouchou.
-    _eq(_Test_Count("character_pet_skills"), 73, "character_pet_skills = 73 couples")
+    ; Pool des skills de chouchou par caractere (US #822). Chaque caractere doit
+    ; avoir au moins un skill possible (sinon la designation d'un chouchou n'a rien
+    ; a tirer), et tous les skills du pool doivent etre des skills de chouchou.
+    _eq(_Test_Count("character_pet_skills"), 75, "character_pet_skills = 75 couples")
+    ; Liste ORDONNEE (issue #1197) : le tirage est pondere par la position, la
+    ; derniere action d'un caractere etant sa rarete. Un trou ou un doublon de
+    ; position fausserait les poids sans rien casser de visible.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM (SELECT character_id FROM character_pet_skills GROUP BY character_id " & _
+            "HAVING MIN(position) <> 0 OR MAX(position) <> COUNT(*) - 1 OR COUNT(DISTINCT position) <> COUNT(*))"), 0, _
+            "character_pet_skills : positions 0..n-1 sans trou par caractere")
+    _eq(_Test_PetSkillList(10), "Coup de coude,Electrochoc,Déménageur", "chouchou : Energique gagne Déménageur, en dernier")
+    _eq(_Test_PetSkillList(25), "Meneur,Même pas drôle,Volonté de fer", "chouchou : Jovial gagne Volonté de fer, en dernier")
+    _eq(_Test_PetSkillList(16), "Chut !,Sonnerie", "chouchou : Gros fan gagne Chut !, en premier")
+    _eq(_Test_PetSkillList(39), "Méditation,Valium", "chouchou : Tout mou n'a plus Sonnerie")
+    _eq(_Test_PetSkillList(27), "Explications,Volonté de fer,Réconfort", "chouchou : ordre de la liste de Loquace")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE id NOT IN (SELECT character_id FROM character_pet_skills)"), 0, "character_pet_skills : tout caractere a un pool")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM character_pet_skills WHERE skill_id NOT IN (SELECT id FROM skills WHERE asset_path LIKE 'images/skills/chouchou/%')"), 0, "character_pet_skills : uniquement des skills de chouchou")
 
@@ -212,6 +229,20 @@ Func Test_SeedDb()
     ; reveal_students niveau 4 qui revele toute la classe).
     _eq(_Test_Scalar("SELECT COUNT(*) FROM passive_skills WHERE value < -1"), 0, "passive_skills : value >= -1")
     _eq(_Test_Scalar("SELECT COUNT(DISTINCT asset_path) FROM passive_skills"), _Test_Count("passive_skills"), "passive_skills : icones non partagees")
+    ; Valeurs de l'original (issue #1197) : +2 % de critique par niveau (3
+    ; niveaux), +2 % de resistance (6 niveaux), +3 de self-control (5 niveaux).
+    _eq(_Test_Count("passive_skills"), 39, "passive_skills = 39 passifs")
+    _eq(_Test_ScalarText("SELECT COUNT(*) || '/' || SUM(value) || '/' || MIN(value) FROM passive_skills WHERE logic_key = 'crit_chance_up'"), _
+            "3/6/2", "passifs : 3 niveaux de critique a +2 %")
+    _eq(_Test_ScalarText("SELECT COUNT(*) || '/' || SUM(value) || '/' || MIN(value) FROM passive_skills WHERE logic_key = 'damage_resist_pct'"), _
+            "6/12/2", "passifs : 6 niveaux de resistance a +2 %")
+    _eq(_Test_ScalarText("SELECT COUNT(*) || '/' || SUM(value) || '/' || MIN(value) FROM passive_skills WHERE logic_key = 'self_control_max_add'"), _
+            "5/15/3", "passifs : 5 niveaux de self-control a +3")
+    _eq(_Test_ScalarText("SELECT name FROM passive_skills WHERE id = 3"), "Self-control amélioré", "passifs : « Self-control amélioré »")
+    _eq(_Test_ScalarText("SELECT name FROM passive_skills WHERE id = 7"), "Self-control amélioré niv 5", "passifs : dernier niveau de self-control")
+    ; Soins de base des trois Batoit (verre, bouteille, jerrican).
+    _eq(_Test_ScalarText("SELECT group_concat(heal_base, '/') FROM (SELECT heal_base FROM items WHERE hud_slot = 0 ORDER BY variant)"), _
+            "15/20/30", "items : soins de base 15 / 20 / 30")
     _eq(_Test_CountMissingIcons("passive_skills", "asset_path"), 0, "passive_skills : icones presentes sur le disque")
 
     ; --- Caracteres et attaques d'eleves -----------------------------------

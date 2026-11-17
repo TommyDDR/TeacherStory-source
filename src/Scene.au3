@@ -1861,23 +1861,15 @@ EndFunc
 
 ; $bSilentHeal : regain sans retour de jeu (l'arret maladie, « Se lever ! », qui a
 ; sa propre mise en scene : l'original y remplit la jauge sans log de soin).
-; $bStudentAttack : degats infliges par une attaque d'eleve (seule source que
-; Eddy peut bloquer, cf. sa description « resister aux degats des eleves » ;
-; les couts de skills / degats indirects ne sont plus interceptes, issue #615).
 ; $bStudentSource : degats dont un eleve est a l'origine, attaque directe comme
-; tick d'un etat negatif porte par James (issue #896). Plus large que
-; $bStudentAttack, qui ne couvre que ce qu'Eddy peut bloquer : seul le retour de
-; jeu du coup en depend, pas les regles de degats.
-Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, $bStudentSource = False)
+; tick d'un etat negatif porte par James (issue #896). Seul le retour de jeu du
+; coup en depend, pas les regles de degats : la resistance de James (Eddy
+; compris) et le critique de l'eleve sont tires en amont, par l'attaque
+; (StudentAttacks_DealTeacherDamage, issue #1197).
+; $iHitType : nature du coup deja tiree ($GFB_HIT_*), pour son retour de jeu
+; (« -n!! » d'un critique).
+Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentSource = False, $iHitType = $GFB_HIT_NORMAL)
     $iDelta = Int($iDelta)
-    If $iDelta < 0 And $bStudentAttack And Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY) Then
-        If Random(1, 100, 1) <= $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE Then
-            ; Eddy bloque le coup : L_TriggerHelper(Eddy) de l'original (sa
-            ; replique, James clignote en blanc, issue #1138).
-            GameFeedback_Enqueue(SceneScoreBook_EddyTriggered())
-            Return
-        EndIf
-    EndIf
     If $iDelta < 0 And Scene_IsSchool() And Scene_HasForeignAssistant() Then
         Scene_AbsorbDamageWithForeignAssistant(-$iDelta)
         Return
@@ -1929,12 +1921,12 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentAttack = False, 
     ; Sauvetage de Tizoc : le coup qui a vide la jauge, puis sa mise en scene
     ; (qui porte le « +3 » vert de l'original).
     If $bTizocSaved Then
-        If $iOldHp > 0 And $bStudentSource Then GameFeedback_PlayTeacherHit($iOldHp)
+        If $iOldHp > 0 And $bStudentSource Then GameFeedback_PlayTeacherHit($iOldHp, $iHitType)
         GameFeedback_Enqueue(SceneScoreBook_TizocTriggered(Int($g_tScene[$SCENE_PROF_HP])))
     ElseIf $iAppliedDelta > 0 And Not $bSilentHeal Then
         GameFeedback_PlayTeacherHeal($iAppliedDelta)
     ElseIf $iAppliedDelta < 0 And $bStudentSource Then
-        GameFeedback_PlayTeacherHit(-$iAppliedDelta)
+        GameFeedback_PlayTeacherHit(-$iAppliedDelta, $iHitType)
     ElseIf $iAppliedDelta < 0 Then
         GameFeedback_PlaySelfControlChange($iAppliedDelta)
     EndIf

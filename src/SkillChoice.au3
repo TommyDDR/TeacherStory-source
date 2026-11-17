@@ -27,6 +27,9 @@ Global Const $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL = 50
 
 Global Enum $SKILL_CHOICE_LEVEL = 0, $SKILL_CHOICE_TYPE, $SKILL_CHOICE_PROPOSALS, $SKILL_CHOICE_CHOSEN, $SKILL_CHOICE_CONSERVED_GRADE, $SKILL_CHOICE_MAX
 Global $g_aSkillChoices[0][$SKILL_CHOICE_MAX]
+; Propositions d'un choix dont le tirage est a refaire (SkillChoice_RepairRemovedPassives) :
+; aucun id ne vaut -1, la ligne ne reserve donc aucun passif (SkillChoice_IsSkillReserved).
+Global Const $SKILL_CHOICE_PROPOSALS_REDRAW = "-1"
 
 Global Enum $SKILL_CHOICE_CONT_NONE = 0, $SKILL_CHOICE_CONT_MISSION_END, $SKILL_CHOICE_CONT_GO_TO_CLASS, $SKILL_CHOICE_CONT_NEW_MISSION
 Global $g_bSkillChoiceActive = False
@@ -431,6 +434,25 @@ Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
         Return
     EndIf
 
+    Local $sProposals = SkillChoice_DrawProposals($sType)
+    If $sProposals = "" Then
+        Return
+    EndIf
+
+    Local $iCount = UBound($g_aSkillChoices)
+    ReDim $g_aSkillChoices[$iCount + 1][$SKILL_CHOICE_MAX]
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_LEVEL] = Int($iLevelReached)
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_TYPE] = ($sType = "active") ? $SKILL_CHOICE_TYPE_ACTIVE : $SKILL_CHOICE_TYPE_PASSIVE
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = $sProposals
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = -1
+    $g_aSkillChoices[$iCount][$SKILL_CHOICE_CONSERVED_GRADE] = 0
+    SkillChoice_InvalidatePassiveCache()
+EndFunc
+
+; Tire les propositions d'un choix de type $sType ("active" ou "passive") : trois
+; candidats distincts au plus, en liste d'ids separes par des virgules. "" s'il
+; n'y a plus rien a proposer.
+Func SkillChoice_DrawProposals($sType)
     Local $aCandidates[0]
     If $sType = "active" Then
         SkillChoice_BuildActiveCandidates($aCandidates)
@@ -438,7 +460,7 @@ Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
         SkillChoice_BuildPassiveCandidates($aCandidates)
     EndIf
     If UBound($aCandidates) = 0 Then
-        Return
+        Return ""
     EndIf
 
     ; Tirage de 3 candidats distincts maximum (Fisher-Yates partiel).
@@ -458,15 +480,113 @@ Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
         EndIf
         $sProposals &= $iPicked
     Next
+    Return $sProposals
+EndFunc
 
-    Local $iCount = UBound($g_aSkillChoices)
-    ReDim $g_aSkillChoices[$iCount + 1][$SKILL_CHOICE_MAX]
-    $g_aSkillChoices[$iCount][$SKILL_CHOICE_LEVEL] = Int($iLevelReached)
-    $g_aSkillChoices[$iCount][$SKILL_CHOICE_TYPE] = ($sType = "active") ? $SKILL_CHOICE_TYPE_ACTIVE : $SKILL_CHOICE_TYPE_PASSIVE
-    $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = $sProposals
-    $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = -1
-    $g_aSkillChoices[$iCount][$SKILL_CHOICE_CONSERVED_GRADE] = 0
+; === Passifs retires de la reference ========================================
+
+; Une sauvegarde peut citer un passif qui n'existe plus dans la table de
+; reference (issue #1197 : « Self-control amélioré » n'a plus que 5 niveaux),
+; comme competence choisie ou comme proposition. A appeler apres le chargement
+; des choix ET de l'etat de James :
+;   - une proposition disparue est retiree de sa liste ;
+;   - un passif choisi disparu rend son choix au joueur, avec un nouveau tirage ;
+;   - un choix en attente sans proposition restante est retire lui aussi, et
+;     disparait s'il n'y a plus rien a proposer.
+; Le self-control maximum, derive des passifs possedes, est alors recalcule.
+; Renvoie True si la sauvegarde a ete corrigee (et les choix reecrits).
+Func SkillChoice_RepairRemovedPassives()
+    SkillChoice_EnsurePassiveDefs()
+    If Not $g_bPassiveSkillDefsLoaded Then
+        Return False
+    EndIf
+
+    Local $bChanged = False
+    Local $bOwnedLost = False
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] <> $SKILL_CHOICE_TYPE_PASSIVE Then
+            ContinueLoop
+        EndIf
+
+        Local $iChosen = Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN])
+        If $iChosen >= 0 And SkillChoice_GetPassiveDefIndex($iChosen) < 0 Then
+            $g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN] = -1
+            $g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE] = 0
+            $g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS] = $SKILL_CHOICE_PROPOSALS_REDRAW
+            $bOwnedLost = True
+            $bChanged = True
+            ContinueLoop
+        EndIf
+
+        Local $sKept = SkillChoice_KeepKnownPassives($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS])
+        If $sKept <> String($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS]) Then
+            $g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS] = ($sKept = "" And $iChosen < 0) ? $SKILL_CHOICE_PROPOSALS_REDRAW : $sKept
+            $bChanged = True
+        EndIf
+    Next
+    If Not $bChanged Then
+        Return False
+    EndIf
+
+    ; Nouveaux tirages, ligne par ligne : chaque tirage voit les propositions des
+    ; lignes deja retirees, deux choix ne proposent donc pas le meme passif.
+    Local $aKept[0][$SKILL_CHOICE_MAX]
+    Local $iKept = 0
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If String($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS]) = $SKILL_CHOICE_PROPOSALS_REDRAW Then
+            Local $sDrawn = SkillChoice_DrawProposals("passive")
+            ; Plus rien a proposer : le choix disparait.
+            If $sDrawn = "" Then
+                ContinueLoop
+            EndIf
+            $g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS] = $sDrawn
+        EndIf
+        ReDim $aKept[$iKept + 1][$SKILL_CHOICE_MAX]
+        For $j = 0 To $SKILL_CHOICE_MAX - 1
+            $aKept[$iKept][$j] = $g_aSkillChoices[$i][$j]
+        Next
+        $iKept += 1
+    Next
+    $g_aSkillChoices = $aKept
     SkillChoice_InvalidatePassiveCache()
+    SkillChoice_SaveToDb()
+
+    If $bOwnedLost Then
+        ; Meme derivation qu'au passage de grade (GrandesVacances) ; le
+        ; self-control courant ne depasse pas son nouveau maximum.
+        $g_tScene[$SCENE_PROF_HP_MAX] = $TEACHER_BASE_SELF_CONTROL_MAX + SkillChoice_GetPassiveTotal("self_control_max_add")
+        If $g_tScene[$SCENE_PROF_HP] > $g_tScene[$SCENE_PROF_HP_MAX] Then
+            $g_tScene[$SCENE_PROF_HP] = $g_tScene[$SCENE_PROF_HP_MAX]
+        EndIf
+        ; Ecrit tout de suite, avec les choix : sans cela, un arret du jeu avant
+        ; la prochaine sauvegarde laisserait l'ancien maximum, que plus rien ne
+        ; corrigerait (les choix, eux, sont deja repares).
+        Save_Exec("UPDATE teacher SET hp_max = " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & _
+                ", hp = " & Int($g_tScene[$SCENE_PROF_HP]) & " WHERE slot = 1")
+    EndIf
+    Log_Info("Sauvegarde : passifs retires de la reference corriges")
+    Return True
+EndFunc
+
+; Liste d'ids $sIds (separes par des virgules) reduite aux passifs qui existent
+; encore, dans le meme ordre.
+Func SkillChoice_KeepKnownPassives($sIds)
+    Local $sKept = ""
+    Local $aIds = StringSplit(String($sIds), ",", 2)
+    For $i = 0 To UBound($aIds) - 1
+        Local $sId = StringStripWS($aIds[$i], 8)
+        If $sId = "" Then
+            ContinueLoop
+        EndIf
+        If SkillChoice_GetPassiveDefIndex(Int(Number($sId))) < 0 Then
+            ContinueLoop
+        EndIf
+        If $sKept <> "" Then
+            $sKept &= ","
+        EndIf
+        $sKept &= $sId
+    Next
+    Return $sKept
 EndFunc
 
 Func SkillChoice_BuildActiveCandidates(ByRef $aCandidates)

@@ -58,6 +58,12 @@
 ; Choix purs des retours de jeu (#1137) : texte, couleur, son et duree de chaque
 ; log de l'original. Sans dependance au jeu (tests/test_game_feedback.au3).
 #include "GameFeedbackRules.au3"
+; Critique, resistance et degats d'un coup (#1197) : un seul jet pour les deux,
+; chances de base, arrondis. Sans dependance au jeu (tests/test_hit_rules.au3).
+#include "HitRules.au3"
+; Tirage pondere de l'action de chouchou d'un caractere (#1197). Sans dependance
+; au jeu (tests/test_pet_skill_rules.au3).
+#include "PetSkillRules.au3"
 ; Geometrie et courbes du sablier du HUD (#1185). Sans dependance au jeu
 ; (tests/test_hourglass.au3).
 #include "HourglassRules.au3"
@@ -519,9 +525,8 @@ Global Const $JAMES_PYJAMA_SMOKE_TEXTURE_COUNT = 4    ; nb de textures de fumee 
 Global Const $JAMES_PYJAMA_SMOKE_TEXTURE_SIZE = 64    ; taille source (px) d'une texture de fumee
 Global Const $TEACHER_REST_HEAL_AMOUNT = 4
 ; Valeurs de base modifiées par les skills passifs (issue #241).
+; Les chances de base de critique et de resistance vivent dans HitRules.au3.
 Global Const $TEACHER_BASE_SELF_CONTROL_MAX = 30
-Global Const $TEACHER_BASE_CRIT_CHANCE = 5          ; % de chance de coup critique (dégâts doublés)
-Global Const $TEACHER_BASE_DAMAGE_RESIST_CHANCE = 5 ; % de chance de résister aux dégâts des élèves
 Global Const $JAMES_SPONGE_THROW_FRAME_MS = 50
 Global Const $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS = 2000
 Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
@@ -1598,7 +1603,9 @@ Global $g_aCharacterIdToIndex[0]
 ; Liste des skills de chouchou possibles par caractere (US #822) : un caractere
 ; n'a plus une action figee mais un pool ou l'on tire au sort a la designation du
 ; premier chouchou du grade. Table de reference character_pet_skills, chargee par
-; Data_LoadCharacterPetSkills. Une ligne = un couple (caractere, skill).
+; Data_LoadCharacterPetSkills. Une ligne = un couple (caractere, skill), dans
+; l'ORDRE de la liste du caractere : le tirage est pondere par la position
+; (PetSkillRules.au3, #1197).
 Global Enum _
     $CHARACTER_PET_POOL_CHARACTER_ID = 0, _
     $CHARACTER_PET_POOL_SKILL_ID, _
@@ -1783,8 +1790,9 @@ Global $g_aStudentsBeatenLastCourse[0]
 ; note monte (et joue le SFX levelUp) quand le prenom correspondant apparait.
 ; [index eleve, delai restant avant application (s)].
 Global $g_aCorrectCopiesGradeQueue[0][2]
+; Points de vie de l'assistant etranger a son invocation : 4, 5 ou 6 (#1197).
 Global Const $FOREIGN_ASSISTANT_MIN_HP = 4
-Global Const $FOREIGN_ASSISTANT_MAX_HP = 8
+Global Const $FOREIGN_ASSISTANT_MAX_HP = 6
 ; Texte flottant "Résiste" affiché quand James évite des dégâts (esquive).
 Global Const $TEACHER_RESIST_TEXT_COLOR = 0xFFE9E9E9
 Global Const $TEACHER_RESIST_OUTLINE_COLOR = 0xFF656565
@@ -2038,8 +2046,11 @@ Global Enum _
         $COURSE_ASSISTANT_SHERLOCK, _
         $COURSE_ASSISTANT_TIPPEX, _
         $COURSE_ASSISTANT_TIZOC
-Global Const $COURSE_ASSISTANT_EDDY_BLOCK_CHANCE = 15
-Global Const $COURSE_ASSISTANT_TIPPEX_CRIT_CHANCE = 20
+; Bonus des assistants au jet d'un coup (#1197, HitRules.au3) : Eddy ajoute a la
+; chance de James de resister au coup d'un eleve, Tippex a sa chance de critique
+; sur les eleves du rang ou il se trouve.
+Global Const $COURSE_ASSISTANT_EDDY_RESIST_BONUS = 15
+Global Const $COURSE_ASSISTANT_TIPPEX_CRIT_BONUS = 20
 Global Const $COURSE_ASSISTANT_TIZOC_SAVE_HP = 3
 Global $g_iCourseAssistantActive = -1
 Global $g_iCourseAssistantRow = -1

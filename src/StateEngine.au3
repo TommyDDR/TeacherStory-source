@@ -711,7 +711,7 @@ Func State_WriteTeacherEntity(ByRef $tEntity)
         ; Point de passage unique des effets d'etats sur James : les etats
         ; negatifs qui le grignotent (type Supplice vaudou) viennent tous d'un
         ; eleve, d'ou le SFX de coup en cas de perte (issue #896).
-        Scene_AdjustProfHp($iDelta, False, False, True)
+        Scene_AdjustProfHp($iDelta, False, True)
     EndIf
 EndFunc
 
