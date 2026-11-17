@@ -1180,7 +1180,7 @@ EndFunc
 ; TeacherCutscene_SetFlag / $SCHOOL_DOOR_SHAKE_*).
 Func School_ArrivalShowGoodMorning($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     GoodMorningSplash_Trigger()
-    TeacherCutscene_StartScreenShake(0, $SCHOOL_DOOR_SHAKE_DELTA_Y, $SCHOOL_DOOR_SHAKE_DURATION_MS, $SCHOOL_DOOR_SHAKE_OSCILLATIONS)
+    TeacherCutscene_StartScreenShake(0, $SCHOOL_DOOR_SHAKE_DELTA_Y, $SCHOOL_DOOR_SHAKE_DURATION_MS)
 EndFunc
 
 ; Decalage (espace ancre eleve) entre la place assise et la position debout a

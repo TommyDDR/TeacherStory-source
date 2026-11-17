@@ -146,6 +146,22 @@ Func SkillScoreUnits_Bezier($fT, $fP0, $fP1, $fP2, $fP3)
     Return $fU * $fU * $fU * $fP0 + 3 * $fU * $fU * $fT * $fP1 + 3 * $fU * $fT * $fT * $fP2 + $fT * $fT * $fT * $fP3
 EndFunc
 
+; Enveloppe du tween TShakeBoth (Manager.shake) : bezier(0.5, 1.22, 1.25, 0).
+; Part de la moitie de l'amplitude, culmine a ~1 vers t = 0.45, retombe a 0 a
+; l'echeance (retour exact a la position d'origine, issue #1183).
+Func SkillScoreUnits_ShakeBothEnvelope($fT)
+    Return SkillScoreUnits_Bezier($fT, 0.5, 1.22, 1.25, 0)
+EndFunc
+
+; Ecart d'une image de TShakeBoth (Tweenie.update) : from + random() x courbe(t)
+; x dist x (random(2) x 2 - 1). $fRand dans [0, 1[ et $iSignBit (0 ou 1) sont
+; tires par l'appelant ; rendu en pixels entiers.
+Func SkillScoreUnits_ShakeBothOffset($iAmplitude, $fT, $fRand, $iSignBit)
+    Local $iPx = Round($fRand * SkillScoreUnits_ShakeBothEnvelope($fT) * $iAmplitude)
+    If $iSignBit = 0 Then Return -$iPx
+    Return $iPx
+EndFunc
+
 ; TEaseOut : bezier(0, 0.5, 1, 1). Depart franc, arrivee douce (fx.teint).
 Func SkillScoreUnits_EaseOut($fT)
     Return SkillScoreUnits_Bezier($fT, 0, 0.5, 1, 1)

@@ -1246,7 +1246,7 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
 
         Case $SKS_SHAKE
             If Not Anim_IsMuted() Then
-                TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx(Number($v1)), Int($v2), 0)
+                TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx(Number($v1)), Int($v2))
             EndIf
             Return Int($v2)
 
