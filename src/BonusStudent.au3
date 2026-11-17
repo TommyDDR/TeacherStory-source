@@ -49,6 +49,18 @@ Func BonusStudent_GetCount()
     Return UBound($g_aBonusStudents)
 EndFunc
 
+; Sexe d'un eleve d'apres son prenom. Les expediteurs ne sont pas dans la table
+; des prenoms : TommyDDR est toujours un garcon, Seleste toujours une fille,
+; quel que soit l'emplacement ou l'ordre de reception.
+Func BonusStudent_SexForFirstName($sName)
+    For $iSlot = 0 To $BONUS_STUDENT_MAX_SLOTS - 1
+        If String($sName) == L10n_Get(BonusStudentRules_SenderKey($iSlot)) Then
+            Return BonusStudentRules_SenderIsFemale($iSlot) ? $STUDENT_SEX_FEMALE : $STUDENT_SEX_MALE
+        EndIf
+    Next
+    Return Data_GetSexForFirstName($sName)
+EndFunc
+
 ; Emplacements remplis, mission active ou non (le recap suit la cloture).
 Func BonusStudent_GetSlotCount()
     Return UBound($g_aBonusStudents)
@@ -163,12 +175,11 @@ Func BonusStudent_Receive()
     $g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS] = 0
     $g_aStudents[$i][$STUDENT_EXCLUDED] = 0
     $g_aStudents[$i][$STUDENT_TOILET_TURNS] = 0
+    ; Le sexe (et avec lui la palette des hauts) suit le prenom de l'expediteur :
+    ; TommyDDR garcon, Seleste fille (BonusStudent_SexForFirstName).
     Scene_RollStudentBody($i)
-    ; Le prenom de l'expediteur n'est pas dans la table des prenoms : son sexe
-    ; vient de l'emplacement (Seleste est une fille).
-    $g_aStudents[$i][$STUDENT_SEX] = BonusStudentRules_SenderIsFemale($iNewSlot) ? $STUDENT_SEX_FEMALE : $STUDENT_SEX_MALE
     ; Eleve envoye (isSpecial() de l'original) : coiffure reservee, cheveux vifs.
-    $g_aStudents[$i][$STUDENT_HAIR_ID] = BonusStudentRules_PickSpecialHair(BonusStudentRules_SenderIsFemale($iNewSlot), Random())
+    $g_aStudents[$i][$STUDENT_HAIR_ID] = BonusStudentRules_PickSpecialHair(Int($g_aStudents[$i][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE, Random())
     $g_aStudents[$i][$STUDENT_HAIR_TINT] = BitOR(0xFF000000, BonusStudentRules_PickSpecialHairColor(Random()))
     ; Dehors, sans place : il n'est ni dessine ni ciblable jusqu'a son entree.
     $g_aStudents[$i][$STUDENT_ROW] = -1

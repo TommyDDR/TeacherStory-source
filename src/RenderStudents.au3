@@ -1487,8 +1487,17 @@ Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
     ; (US #729, #733). No-op quand Render_DrawTableGroup l'a deja fait juste
     ; avant de recomposer le groupe. Le bas d'abord (US #858) : le glow recuit
     ; par le haut est derive des deux composites.
+    ; Les composites sont des CACHES : ils se cuisent opaques. Le fondu du
+    ; marcheur ($g_fStudentWalkDrawAlpha, lu par Render_DrawStudentLayerToGraphics)
+    ; est neutralise le temps de la cuisson, puis applique au blit ci-dessous.
+    ; Sans ca, la premiere image d'une entree en classe (fondu a 0) cuisait un haut
+    ; invisible, qui restait tel quel jusqu'au prochain changement de bouche ou
+    ; d'yeux : on voyait le bas du corps seul quelques instants.
+    Local $fWalkAlpha = $g_fStudentWalkDrawAlpha
+    $g_fStudentWalkDrawAlpha = 1.0
     Student_EnsureCompositeLower($iIndex)
     Student_EnsureCompositeUpper($iIndex)
+    $g_fStudentWalkDrawAlpha = $fWalkAlpha
 
     If $g_fStudentWalkDrawAlpha < 0.995 Then
         ; Fondu de sortie de classe (issue #638), combine au grisage "vaincu".

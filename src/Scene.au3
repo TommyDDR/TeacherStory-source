@@ -800,7 +800,7 @@ Func Scene_RollStudentBody($i)
     $g_aStudents[$i][$STUDENT_BOREDOM] = $g_aStudents[$i][$STUDENT_BASE_BOREDOM]
     $g_aStudents[$i][$STUDENT_ATTACK_CHARGE] = 0
     $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
-    $g_aStudents[$i][$STUDENT_SEX] = Data_GetSexForFirstName($g_aStudents[$i][$STUDENT_NAME])
+    $g_aStudents[$i][$STUDENT_SEX] = BonusStudent_SexForFirstName($g_aStudents[$i][$STUDENT_NAME])
     $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
     $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
     ; Coiffures 0..13 : les suivantes sont reservees aux eleves envoyes (#1187).

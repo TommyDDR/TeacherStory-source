@@ -3686,10 +3686,37 @@ EndFunc
 ; Planche de peau ($ASSET_STUDENT_HEAD, TORSO, LEGS, ARMS, EYES, MOUTH) passee au
 ; filtre de peau $iSkinRgb (getColorizeMatrixFilter(c, 0.6, 0.4) de l'original).
 ; Cinq teintes de peau seulement : une planche par (planche, teinte), en cache.
+; Le filtre est une matrice de couleur : GDI+ l'applique en natif, la planche se
+; recolore sans boucle de pixels (une boucle AutoIt figeait l'image a la premiere
+; apparition d'une teinte).
 Func Render_GetSkinSheet($iAsset, $iSkinRgb)
     Local $sKey = $iAsset & "|" & BitAND($iSkinRgb, 0xFFFFFF)
     If MapExists($g_mStudentSkinSheets, $sKey) Then Return $g_mStudentSkinSheets[$sKey]
-    Local $hBitmap = Render_CreatePaletteLayer($iAsset, 0, 0, Render_GetAssetWidth($iAsset), Render_GetAssetHeight($iAsset), -1, $iSkinRgb)
+    Local $hBitmap = 0
+    Local $iW = Render_GetAssetWidth($iAsset)
+    Local $iH = Render_GetAssetHeight($iAsset)
+    If $g_aAssets[$iAsset] <> 0 And $iW > 0 And $iH > 0 Then
+        $hBitmap = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32ARGB)
+        Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+        _GDIPlus_GraphicsSetInterpolationMode($hGfx, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
+        ; getColorizeMatrixFilter(c, 0.6, 0.4) : chaque canal = 0.4 x lui-meme
+        ; + (0.6 x canal de c / 255) x (R + G + B). Matrice GDI+ en ligne (sortie
+        ; = [r g b a 1] x M) : colonne j = canal de sortie j.
+        Local $aC[3] = [BitAND(BitShift($iSkinRgb, 16), 0xFF), BitAND(BitShift($iSkinRgb, 8), 0xFF), BitAND($iSkinRgb, 0xFF)]
+        Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+        For $j = 0 To 2
+            Local $fC = $LOOK_SKIN_COLORIZE * $aC[$j] / 255
+            For $i = 0 To 2
+                DllStructSetData($tMatrix, "m", $fC + (($i = $j) ? $LOOK_SKIN_KEEP : 0), $i * 5 + $j + 1)
+            Next
+        Next
+        Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+        _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_aAssets[$iAsset], 0, 0, $iW, $iH, 0, 0, $iW, $iH, $hAttributes)
+        _GDIPlus_ImageAttributesDispose($hAttributes)
+        _GDIPlus_GraphicsDispose($hGfx)
+    EndIf
     $g_mStudentSkinSheets[$sKey] = $hBitmap
     Render_RegisterDisposer("Render_DisposeSkinSheets")
     Return $hBitmap
