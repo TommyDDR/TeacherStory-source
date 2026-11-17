@@ -74,6 +74,10 @@ Func Test_PerfProfiler()
     _ok(Not $g_aPerfSectionCounted[$PERF_SECTION_STATIC] And Not $g_aPerfSectionCounted[$PERF_SECTION_CLASSROOM] _
             And Not $g_aPerfSectionCounted[$PERF_SECTION_FOREGROUND] And Not $g_aPerfSectionCounted[$PERF_SECTION_NAV_PATH] _
             And Not $g_aPerfSectionCounted[$PERF_SECTION_TOTAL], "st, cl, fg, nav et tot ne comptent pas dans le reste global")
+    _ok($g_aPerfSectionCounted[$PERF_SECTION_SC_TABLES] And Not $g_aPerfSectionCounted[$PERF_SECTION_SC_TABLE_BLIT], _
+            "tbb, deja dans tab, ne compte pas dans le reste de la page scene")
+    _eq($g_aPerfSectionLabels[$PERF_SECTION_SC_TABLE_BLIT], "tbb", "repere : blit des groupes de tables")
+    _eq($g_aPerfSectionLabels[$PERF_SECTION_SC_ACTORS], "prs", "repere : personnages, apres tbb")
     _ok($g_aPerfSectionCounted[$PERF_SECTION_SCENE] And $g_aPerfSectionCounted[$PERF_SECTION_UPDATE] _
             And $g_aPerfSectionCounted[$PERF_SECTION_PRESENT], "les sections de premier niveau y comptent")
 
@@ -120,7 +124,8 @@ Func Test_PerfProfiler()
     _eq(Perf_GetSummary(), "up2.00: son0.10 gfx0.10 prf0.10 hud0.10 fx0.10 amb0.10 ska0.10 rue0.10 elv0.10 act0.10 tour0.10 au0.90", _
             "page mise a jour : total decoupe, sous-sections, reste -- sans remise a zero")
     Perf_Toggle()
-    _eq(Perf_GetSummary(), "sc1.50: stb0.10 cor0.10 mur0.10 dec0.10 tri0.10 tab0.10 prs0.10 efx0.10 fgb0.10 fgr0.10 au0.50", _
+    ; tbb est une part de tab : affichee, mais pas recomptee dans le reste.
+    _eq(Perf_GetSummary(), "sc1.50: stb0.10 cor0.10 mur0.10 dec0.10 tri0.10 tab0.10 tbb0.10 prs0.10 efx0.10 fgb0.10 fgr0.10 au0.50", _
             "page scene")
     Perf_Toggle()
     _eq(Perf_GetSummary(), "au0.80: lay0.10 eff0.10 shd0.10 ban0.10 pop0.10 vol0.10 ttl0.10 au0.10", _

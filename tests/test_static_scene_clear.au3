@@ -58,8 +58,9 @@ Func Test_StaticSceneClear()
     Local $sDrawScene = _Test_StaticClearFuncBody($sMain, "Render_DrawScene")
     _ok($sDrawScene <> "", "Render_DrawScene est lisible")
     If $sDrawScene <> "" Then
-        ; Premier appel de dessin du corps, Perf_* mis a part.
-        Local $aCalls = StringRegExp($sDrawScene, "(?m)^\s+([A-Z]\w+)\(", 3)
+        ; Premier appel de dessin du corps, Perf_* mis a part. Il peut rendre
+        ; une valeur (« Local $x = Appel( », issue #1193).
+        Local $aCalls = StringRegExp($sDrawScene, "(?m)^\s+(?:Local \$\w+ = )?([A-Z]\w+)\(", 3)
         Local $sFirstDraw = ""
         If Not @error Then
             For $i = 0 To UBound($aCalls) - 1
@@ -87,6 +88,57 @@ Func Test_StaticSceneClear()
     If $sRebuild <> "" Then
         _ok(StringInStr($sRebuild, "_GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX], $BG_COLOR)", 1) > 0, _
                 "la couche statique est repeinte opaque de bord a bord")
+    EndIf
+
+    ; --- Couche statique et salle active reunies (issue #1193) ------------------
+    ; Couloir vide, la frame blitte un seul bitmap « statique + salle active » a la
+    ; place de la couche statique. Trois facons de casser l'image sans bruit :
+    ;   - un acteur de couloir que le test « couloir vide » ignore : il n'est plus
+    ;     dessine du tout, la salle active etant deja a l'ecran ;
+    ;   - un bitmap reuni qui n'est pas refait avec la couche statique : la salle
+    ;     affiche un decor perime ;
+    ;   - un bitmap reuni qui n'est pas opaque : le blit en copie laisse des trous.
+    Local $sStudents = _Test_StaticClearRead("RenderStudents.au3")
+    Local $sCorridor = _Test_StaticClearFuncBody($sStudents, "Render_DrawSchoolCorridorActors")
+    Local $sEmpty = _Test_StaticClearFuncBody($sStudents, "Render_IsSchoolCorridorEmpty")
+    _ok($sCorridor <> "" And $sEmpty <> "", "les deux fonctions du couloir sont lisibles")
+    Local $aInCorridor = StringRegExp($sCorridor, "(\w+_IsInCorridor)\(\)", 3)
+    _ok(IsArray($aInCorridor) And UBound($aInCorridor) >= 3, "le couloir a ses acteurs (James, livreur, assistant)")
+    If IsArray($aInCorridor) Then
+        Local $sMissing = ""
+        For $i = 0 To UBound($aInCorridor) - 1
+            If StringInStr($sEmpty, $aInCorridor[$i] & "()", 1) = 0 Then $sMissing &= " " & $aInCorridor[$i]
+        Next
+        _eq($sMissing, "", "« couloir vide » teste chaque acteur que le couloir dessine")
+    EndIf
+    If $sDrawScene <> "" Then
+        _ok(StringInStr($sDrawScene, "Render_DrawStaticScene(Render_IsSchoolCorridorEmpty())", 1) > 0, _
+                "la scene ne demande le bitmap reuni que couloir vide")
+        _ok(StringInStr($sDrawScene, "If Scene_IsSchool() And Not $bActiveRoomDrawn Then", 1) > 0, _
+                "sans bitmap reuni, les acteurs de couloir et le calque de la salle sont dessines")
+    EndIf
+    If $sStatic <> "" Then
+        _ok(StringInStr($sStatic, "$bWithActiveRoom And $g_bSchoolStaticMergedReady And $g_hSchoolStaticMergedBitmap <> 0", 1) > 0, _
+                "le bitmap reuni n'est blitte que s'il est a jour")
+        _ok(StringInStr($sStatic, "Return $bMerged", 1) > 0, "l'appelant sait si la salle active est deja a l'ecran")
+    EndIf
+    If $sRebuild <> "" Then
+        Local $iStale = StringInStr($sRebuild, "$g_bSchoolStaticMergedReady = False", 1)
+        Local $iFirstDraw = StringInStr($sRebuild, "_GDIPlus_GraphicsClear($g_tEngine[$ENGINE_STATIC_GFX]", 1)
+        Local $iFresh = StringInStr($sRebuild, "$g_bSchoolStaticMergedReady = True", 1)
+        _ok($iStale > 0 And $iStale < $iFirstDraw And $iFresh > $iFirstDraw, _
+                "le bitmap reuni est perime des que la couche statique est retouchee, puis refait")
+        ; Compose comme la frame : la statique (opaque) en copie, le calque par-dessus.
+        Local $iCopy = StringInStr($sRebuild, "_GDIPlus_GraphicsSetCompositingMode($g_hSchoolStaticMergedGraphics, 1)", 1)
+        Local $iStaticIn = StringInStr($sRebuild, "_GDIPlus_GraphicsDrawImageRect($g_hSchoolStaticMergedGraphics, $g_tEngine[$ENGINE_STATIC_BITMAP],", 1)
+        Local $iOver = StringInStr($sRebuild, "_GDIPlus_GraphicsSetCompositingMode($g_hSchoolStaticMergedGraphics, 0)", 1)
+        Local $iRoomIn = StringInStr($sRebuild, "_GDIPlus_GraphicsDrawImageRect($g_hSchoolStaticMergedGraphics, $g_hSchoolActiveRoomBitmap,", 1)
+        _ok($iCopy > 0 And $iStaticIn > $iCopy And $iOver > $iStaticIn And $iRoomIn > $iOver, _
+                "bitmap reuni : la couche statique en copie, puis le calque de la salle active par-dessus")
+        ; Decor de rue cuit dans le calque de premier plan, APRES son contenu.
+        Local $iFg = StringInStr($sRebuild, "Render_DrawRoomsForegroundFixedToGraphics($g_hSchoolForegroundGraphics,", 1)
+        Local $iStreet = StringInStr($sRebuild, "Render_DrawRoomPlanOutsideFixedToGraphics($g_hSchoolForegroundGraphics,", 1)
+        _ok($iFg > 0 And $iStreet > $iFg, "le decor de rue est cuit dans le calque de premier plan, apres son contenu")
     EndIf
 
     ; $BG_COLOR opaque : un alpha partiel laisserait passer la frame precedente.

@@ -120,9 +120,10 @@ Func HomeLight_DrawComputerGlow($hGraphics, $fAlpha)
     Local $iY = Render_WorldToScreenY($HOME_RENDER_Y + $HOME_COMPUTER_GLOW_CY - $HOME_COMPUTER_GLOW_OUTER)
     ; Dessine a chaque frame, a l'une de ses deux opacites (lumiere allumee ou
     ; eteinte) : halo precuit, blitte sans matrice de couleur (issue #1189).
-    Local $hBaked = Render_GetAlphaBakedBitmap($hGlow, $fAlpha)
+    ; La copie est cuite a l'echelle de l'ecran : blit 1:1 (issue #1193).
+    Local $hBaked = Render_GetAlphaBakedBitmap($hGlow, $fAlpha, $WORLD_RENDER_SCALE)
     If $hBaked <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBaked, $iX, $iY, Render_ScaledSize($iSize), Render_ScaledSize($iSize))
+        _GDIPlus_GraphicsDrawImage($hGraphics, $hBaked, $iX, $iY)
         Return
     EndIf
     ; Repli. Handle partage (issue #737), ne pas disposer.

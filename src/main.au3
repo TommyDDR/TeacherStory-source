@@ -1897,12 +1897,22 @@ Global $g_iHudAnimHp100 = -999
 ; bitmap HUD ne serait jamais reconstruit et le fantôme resterait collé.
 Global $g_iHudAnimRemoveHp100 = -999
 Global $g_iHudAnimTurn100 = -999
+; Calque de premier plan de l'ecole. Il porte aussi, dessine APRES son propre
+; contenu, le decor de rue (wall_street / bg_street), qui doit rester devant
+; toutes les salles quelle que soit la classe active (issue #670). Ce decor
+; avait son calque a lui, blitte juste apres celui-ci : rien ne se dessinant
+; entre les deux, il est cuit ici et la frame fait un blit plein ecran de moins
+; (issue #1193). Voir Render_RebuildStaticScene.
 Global $g_hSchoolForegroundBitmap = 0
-; Couche decor de rue (wall_street / bg_street), a part du statique/foreground
-; pour rester toujours devant toutes les salles quelle que soit la classe
-; active (issue #670). Voir Render_RebuildStaticScene.
-Global $g_hSchoolOutsideBitmap = 0
-Global $g_hSchoolOutsideGraphics = 0
+; Couche statique ET calque de la salle active reunis (issue #1193) : un bitmap
+; opaque, compose a chaque reconstruction, blitte seul en copie directe quand
+; personne n'est dans le couloir -- le cas de presque toutes les frames. Avec
+; un acteur dans le couloir, la frame retombe sur les deux blits separes entre
+; lesquels il se glisse. $g_bSchoolStaticMergedReady : le bitmap correspond a
+; la derniere reconstruction (faux hors de l'ecole).
+Global $g_hSchoolStaticMergedBitmap = 0
+Global $g_hSchoolStaticMergedGraphics = 0
+Global $g_bSchoolStaticMergedReady = False
 ; Calque « bloc de la salle active » (US #830) : le plan de la salle active et
 ; tout ce qui le suit dans le decor sont sortis du bitmap statique pour ouvrir
 ; un point d'insertion entre le couloir et la salle. James et le livreur y sont
@@ -2702,7 +2712,8 @@ Func Render_CreateTargets()
     ; Ces trois calques ne posent que 3 modes (ni hint de texte ni Clear) : seule
     ; l'allocation passe par le helper, les modes restent explicites plus bas.
     $g_hSchoolForegroundBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolForegroundGraphics)
-    $g_hSchoolOutsideBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolOutsideGraphics)
+    $g_hSchoolStaticMergedBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolStaticMergedGraphics)
+    $g_bSchoolStaticMergedReady = False
     $g_hSchoolActiveRoomBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolActiveRoomGraphics)
 
     If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
@@ -2722,10 +2733,10 @@ Func Render_CreateTargets()
         _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolForegroundGraphics, 2)
         _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolForegroundGraphics, 0)
     EndIf
-    If $g_hSchoolOutsideGraphics <> 0 Then
-        _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolOutsideGraphics, 5)
-        _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolOutsideGraphics, 2)
-        _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolOutsideGraphics, 0)
+    If $g_hSchoolStaticMergedGraphics <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolStaticMergedGraphics, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_hSchoolStaticMergedGraphics, 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_hSchoolStaticMergedGraphics, 0)
     EndIf
     If $g_hSchoolActiveRoomGraphics <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_hSchoolActiveRoomGraphics, 5)
@@ -6221,6 +6232,9 @@ Func Render_Frame()
         Return
     EndIf
     Perf_Begin($PERF_SECTION_OUTUI)
+    ; Boutons du bas (issue #1193) : un changement de leur etat demande le
+    ; redessin de l'UI hors-jeu, AVANT la decision ci-dessous.
+    RenderOutGameUi_SyncVolumeButtons()
     Local $bCanClearOnlyGameView = Not Mission_ShouldChooseOffer()
     Local $bRedrawOutGameUi = (Not $bCanClearOnlyGameView) Or RenderOutGameUi_ShouldRedraw()
     If $bRedrawOutGameUi Then
@@ -6244,8 +6258,10 @@ Func Render_Frame()
     Perf_End($PERF_SECTION_GFX_COMPOSITE)
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
+    ; Seulement quand l'UI hors-jeu vient d'etre redessinee (issue #1193) : ils
+    ; sont hors de la vue de jeu, le buffer les conserve entre deux redessins.
     If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_RE_VOLUME)
-    RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $bRedrawOutGameUi Then RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_VOLUME)
     Perf_Begin($PERF_SECTION_PRESENT)
     Render_Present()
@@ -6371,13 +6387,15 @@ Func Render_DrawScene()
     Local $bPerf = $g_bPerfEnabled
     Perf_Begin($PERF_SECTION_STATIC)
     If $bPerf Then Perf_Begin($PERF_SECTION_SC_STATIC_BLIT)
-    Render_DrawStaticScene()
+    ; Couloir vide (issue #1193) : la couche statique et le calque de la salle
+    ; active partent en un seul blit, et il n'y a plus rien a glisser entre eux.
+    Local $bActiveRoomDrawn = Render_DrawStaticScene(Render_IsSchoolCorridorEmpty())
     If $bPerf Then Perf_End($PERF_SECTION_SC_STATIC_BLIT)
     ; US #830 : le decor de l'ecole est coupe en deux au bord du bloc de la salle
     ; active. Entre les deux blits se glissent James et le livreur quand ils
     ; marchent dans le couloir : ils passent donc derriere le mur de la salle
     ; sans qu'aucun element de decor ne change d'ordre ni ne soit redessine.
-    If Scene_IsSchool() Then
+    If Scene_IsSchool() And Not $bActiveRoomDrawn Then
         If $bPerf Then Perf_Begin($PERF_SECTION_SC_CORRIDOR)
         Render_DrawSchoolCorridorActors()
         Render_DrawSchoolActiveRoomLayer($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6438,6 +6456,10 @@ Func Render_DrawScene()
             If $bPerf Then Perf_End($PERF_SECTION_SC_MASKED_WALL)
         EndIf
         If $bPerf Then Perf_Begin($PERF_SECTION_SC_FG_BLIT)
+        ; Decor de rue (wall_street / bg_street) : toujours devant TOUTES les
+        ; salles, quelle que soit la classe active (issue #670). Il est cuit dans
+        ; le calque de premier plan, apres son contenu (issue #1193) : un seul
+        ; blit. Sans calque, les deux sont dessines en direct, dans cet ordre.
         If $g_hSchoolForegroundBitmap <> 0 Then
             Local $iFgBlitOffsetX = 0
             Local $iFgBlitOffsetY = 0
@@ -6445,15 +6467,6 @@ Func Render_DrawScene()
             _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hSchoolForegroundBitmap, $iFgBlitOffsetX, $iFgBlitOffsetY)
         Else
             Render_DrawRoomsForegroundToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
-        EndIf
-        ; Decor de rue (wall_street / bg_street) : toujours devant TOUTES les
-        ; salles, quelle que soit la classe active (issue #670).
-        If $g_hSchoolOutsideBitmap <> 0 Then
-            Local $iOutsideBlitOffsetX = 0
-            Local $iOutsideBlitOffsetY = 0
-            Render_GetStaticSceneBlitOffset($iOutsideBlitOffsetX, $iOutsideBlitOffsetY)
-            _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hSchoolOutsideBitmap, $iOutsideBlitOffsetX, $iOutsideBlitOffsetY)
-        Else
             Render_DrawRoomPlanOutsideFixedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
         EndIf
         If $bPerf Then Perf_End($PERF_SECTION_SC_FG_BLIT)
@@ -7054,14 +7067,15 @@ Func Game_Shutdown()
         _GDIPlus_BitmapDispose($g_hSchoolForegroundBitmap)
         $g_hSchoolForegroundBitmap = 0
     EndIf
-    If $g_hSchoolOutsideBitmap <> 0 Then
-        If $g_hSchoolOutsideGraphics <> 0 Then
-            _GDIPlus_GraphicsDispose($g_hSchoolOutsideGraphics)
-            $g_hSchoolOutsideGraphics = 0
+    If $g_hSchoolStaticMergedBitmap <> 0 Then
+        If $g_hSchoolStaticMergedGraphics <> 0 Then
+            _GDIPlus_GraphicsDispose($g_hSchoolStaticMergedGraphics)
+            $g_hSchoolStaticMergedGraphics = 0
         EndIf
-        _GDIPlus_BitmapDispose($g_hSchoolOutsideBitmap)
-        $g_hSchoolOutsideBitmap = 0
+        _GDIPlus_BitmapDispose($g_hSchoolStaticMergedBitmap)
+        $g_hSchoolStaticMergedBitmap = 0
     EndIf
+    $g_bSchoolStaticMergedReady = False
     If $g_hSchoolActiveRoomBitmap <> 0 Then
         If $g_hSchoolActiveRoomGraphics <> 0 Then
             _GDIPlus_GraphicsDispose($g_hSchoolActiveRoomGraphics)

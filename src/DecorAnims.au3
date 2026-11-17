@@ -89,9 +89,14 @@ Func DecorAnim_DrawWorld($hGraphics, $iAnim, $iColumn, $fWorldX, $fWorldY, $fAlp
         ; L'opacite d'un decor est une constante (une par salle pour la lumiere
         ; des fenetres) : feuille precuite, blittee sans matrice de couleur
         ; (issue #1189). La matrice ne sert plus que de repli.
-        Local $hBaked = Render_GetAlphaBakedBitmap($hSheet, $fAlpha)
+        ; Cuite a l'echelle de l'ecran (issue #1193) : la case se lit a ses
+        ; coordonnees agrandies et se pose en 1:1.
+        Local $hBaked = Render_GetAlphaBakedBitmap($hSheet, $fAlpha, $WORLD_RENDER_SCALE)
         If $hBaked <> 0 Then
-            $hSheet = $hBaked
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBaked, $iColumn * $iCellW * $WORLD_RENDER_SCALE, 0, _
+                    $iCellW * $WORLD_RENDER_SCALE, $iCellH * $WORLD_RENDER_SCALE, _
+                    $iX, $iY, $iCellW * $WORLD_RENDER_SCALE, $iCellH * $WORLD_RENDER_SCALE)
+            Return
         Else
             ; Handle partage (issue #737), ne pas disposer.
             $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)

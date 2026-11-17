@@ -14,6 +14,9 @@
 ;      matrice, a l'echelle et sur un fond quelconques. Compare ici octet par
 ;      octet, sur les feuilles et les alphas reels du jeu, avec un temoin negatif
 ;      (un alpha decale doit differer, sinon la comparaison ne prouve rien).
+;      La copie est comparee sous ses deux formes : a la taille de la source puis
+;      agrandie au blit, et deja agrandie puis blittee en 1:1 (issue #1193) --
+;      celle que le jeu utilise, y compris pour UNE case d'une feuille.
 ;   2. LE CACHE. Une entree par couple (source, alpha), reutilisee ; un plafond
 ;      qui rend 0 au lieu de grossir ; un retrait par source.
 ;   3. LE CABLAGE (lecture statique de src\). Une source disposee sans retrait
@@ -54,11 +57,14 @@ Func _Test_AlphaBakeDiff($hA, $hB, $iW, $iH)
     Return $iDiff
 EndFunc
 
-; Dessine $hSource deux fois agrandi sur deux fonds identiques -- par matrice a
-; $fAlpha d'un cote, par blit de la copie cuite a $fBakeAlpha de l'autre -- et
-; rend le nombre d'octets differents (-1 si la copie n'a pas pu etre cuite).
-Func _Test_AlphaBakeCompare($hSource, $fAlpha, $fBakeAlpha)
-    Local $iW = _GDIPlus_ImageGetWidth($hSource)
+; Dessine la zone ($iSrcX, 0, $iW, hauteur) de $hSource deux fois agrandie sur
+; deux fonds identiques -- par matrice a $fAlpha d'un cote, par blit de la copie
+; cuite a $fBakeAlpha et a l'echelle $iScale de l'autre -- et rend le nombre
+; d'octets differents (-1 si la copie n'a pas pu etre cuite). $iW = 0 : toute
+; la largeur. A l'echelle 1 la copie est agrandie au blit ; a l'echelle 2 elle
+; l'est deja, et se pose en 1:1.
+Func _Test_AlphaBakeCompare($hSource, $fAlpha, $fBakeAlpha, $iScale = 1, $iSrcX = 0, $iW = 0)
+    If $iW = 0 Then $iW = _GDIPlus_ImageGetWidth($hSource)
     Local $iH = _GDIPlus_ImageGetHeight($hSource)
     Local $iDstW = $iW * 2, $iDstH = $iH * 2
     Local $iViewW = $iDstW + 12, $iViewH = $iDstH + 12
@@ -71,13 +77,14 @@ Func _Test_AlphaBakeCompare($hSource, $fAlpha, $fBakeAlpha)
     Local $tMatrix = _GDIPlus_ColorMatrixCreate()
     DllStructSetData($tMatrix, "m", $fAlpha, 19)
     _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
-    _GDIPlus_GraphicsDrawImageRectRect($hMatrixGfx, $hSource, 0, 0, $iW, $iH, 6, 6, $iDstW, $iDstH, $hAttributes)
+    _GDIPlus_GraphicsDrawImageRectRect($hMatrixGfx, $hSource, $iSrcX, 0, $iW, $iH, 6, 6, $iDstW, $iDstH, $hAttributes)
     _GDIPlus_ImageAttributesDispose($hAttributes)
 
     Local $iDiff = -1
-    Local $hBaked = AlphaBake_Get($hSource, $fBakeAlpha)
+    Local $hBaked = AlphaBake_Get($hSource, $fBakeAlpha, $iScale)
     If $hBaked <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hBakedGfx, $hBaked, 6, 6, $iDstW, $iDstH)
+        _GDIPlus_GraphicsDrawImageRectRect($hBakedGfx, $hBaked, $iSrcX * $iScale, 0, $iW * $iScale, $iH * $iScale, _
+                6, 6, $iDstW, $iDstH)
     EndIf
     _GDIPlus_GraphicsDispose($hMatrixGfx)
     _GDIPlus_GraphicsDispose($hBakedGfx)
@@ -152,6 +159,24 @@ Func Test_AlphaBake()
     ; ne prouvent rien.
     _ok(_Test_AlphaBakeCompare($hDisc, 0.5, 0.6) > 0, "temoin : un alpha different donne d'autres pixels")
 
+    ; Copie deja agrandie, posee en 1:1 (issue #1193) : la forme que le jeu blitte.
+    Local $fRoom0 = 0.85 * 0.277 / (1 - 0.277)
+    _eq(_Test_AlphaBakeCompare($hSun, $fRoom0, $fRoom0, 2), 0, "pre-agrandie, feuille entiere : memes pixels")
+    ; Une case de la feuille (112 de large) : faisceau large, puis faisceau etroit.
+    _eq(_Test_AlphaBakeCompare($hSun, $fRoom0, $fRoom0, 2, 0, 112), 0, "pre-agrandie, 1re case de la feuille : memes pixels")
+    _eq(_Test_AlphaBakeCompare($hSun, 0.85, 0.85, 2, 112, 112), 0, "pre-agrandie, 2e case de la feuille : memes pixels")
+    _eq(_Test_AlphaBakeCompare($hShadow, 0.3, 0.3, 2), 0, "pre-agrandie, ombre au sol : memes pixels")
+    _eq(_Test_AlphaBakeCompare($hDisc, 0.125, 0.125, 2), 0, "pre-agrandie, halo : memes pixels")
+    ; Opacite 1 : simple copie pre-agrandie d'un asset redessine a chaque frame.
+    Local $hDesk = _Test_AlphaBakeLoad("assets\images\classroom\deco_bureau.png")
+    _ok($hDesk <> 0, "l'asset du bureau est charge")
+    If $hDesk <> 0 Then
+        _eq(_Test_AlphaBakeCompare($hDesk, 1, 1, 2), 0, "pre-agrandie, asset opaque a l'opacite 1 : memes pixels")
+        AlphaBake_Drop($hDesk)
+        _GDIPlus_BitmapDispose($hDesk)
+    EndIf
+    _ok(_Test_AlphaBakeCompare($hDisc, 0.5, 0.6, 2) > 0, "temoin : pre-agrandie aussi, un alpha different se voit")
+
     ; --- 2. Le cache --------------------------------------------------------------
     AlphaBake_DisposeAll()
     _eq($g_iAlphaBakeCount, 0, "cache vide apres AlphaBake_DisposeAll")
@@ -164,9 +189,15 @@ Func Test_AlphaBake()
     _eq(AlphaBake_Get($hShadow, 0.3), $hFirst, "meme source, meme alpha : la meme copie")
     _eq($g_iAlphaBakeCount, 1, "une seule entree pour un couple repete")
     _ok(AlphaBake_Get($hShadow, 0.6) <> $hFirst, "autre alpha : une autre copie")
+    Local $hScaled = AlphaBake_Get($hShadow, 0.3, 2)
+    _ok($hScaled <> 0 And $hScaled <> $hFirst, "autre echelle : une autre copie")
+    _eq(_GDIPlus_ImageGetWidth($hScaled) & "x" & _GDIPlus_ImageGetHeight($hScaled), _
+            (_GDIPlus_ImageGetWidth($hShadow) * 2) & "x" & (_GDIPlus_ImageGetHeight($hShadow) * 2), "la copie agrandie fait deux fois la source")
+    _eq(AlphaBake_Get($hShadow, 0.3, 2), $hScaled, "meme source, meme alpha, meme echelle : la meme copie")
+    _eq(AlphaBake_Get($hShadow, 0.3, 0), 0, "echelle nulle : pas de copie")
     Local $hOther = AlphaBake_Get($hDisc, 0.3)
     _ok($hOther <> 0 And $hOther <> $hFirst, "autre source : une autre copie")
-    _eq($g_iAlphaBakeCount, 3, "trois couples, trois entrees")
+    _eq($g_iAlphaBakeCount, 4, "quatre triplets, quatre entrees")
 
     ; Retrait d'une source : ses copies partent, celles des autres restent.
     AlphaBake_Drop($hShadow)
@@ -211,6 +242,9 @@ Func Test_AlphaBake()
             "le decor anime lit sa feuille precuite")
     _ok(StringInStr(_Test_AlphaBakeFuncBody($sLight, "HomeLight_DrawComputerGlow"), "Render_GetAlphaBakedBitmap(", 1) > 0, _
             "le halo de l'ordinateur lit sa copie precuite")
+    _ok(StringInStr(_Test_AlphaBakeFuncBody($sCore, "Render_DrawAssetWorldPrescaledToGraphics"), _
+            "Render_GetAlphaBakedBitmap($g_aAssets[$iAsset], 1, $WORLD_RENDER_SCALE)", 1) > 0, _
+            "un asset redessine par frame lit sa copie pre-agrandie")
 
     ; Une source disposee en cours de session retire ses copies AVANT de rendre
     ; son adresse.
