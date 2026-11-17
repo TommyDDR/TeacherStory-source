@@ -18,13 +18,13 @@ Global Const $DECORFX_HOP_HEIGHT_WORLD_PX = 2
 Global Const $DECORFX_HOP_DURATION_MS = 220
 
 ; Hamster (lib.Hamster = « hamster chaise » de gfx.fla) : au repos, image 0
-; (stop()). mc.play() joue les images 1 a 312 a 30 i/s puis revient a l'image 0
-; et s'arrete. Ces images portent le clip « hamster » en boucle de 4 images : le
+; (stop()). mc.play() joue les images suivantes a 30 i/s puis revient a l'image 0
+; et s'arrete (312 images dans l'original, ramenees a 1,5 s : retour de jeu #1179). Ces images portent le clip « hamster » en boucle de 4 images : le
 ; hamster se decale d'un pixel a gauche une image sur deux, et les images 2 et 4
 ; du clip ajoutent quelques pixels verts. Un clic n'est pris que toutes les 50
 ; images (cd "hamster") : il rejoue les sons et laisse le clip continuer.
 Global Const $DECORFX_HAMSTER_FRAME_MS = 1000 / 30
-Global Const $DECORFX_HAMSTER_FRAMES = 312
+Global Const $DECORFX_HAMSTER_FRAMES = 45 ; 1500 ms
 Global Const $DECORFX_HAMSTER_COOLDOWN_MS = 50 * 1000 / 30
 Global Const $DECORFX_HAMSTER_DARK = 0xFF395E14
 Global Const $DECORFX_HAMSTER_LIGHT = 0xFF7FE021
@@ -125,7 +125,7 @@ Func DecorFx_HopOffsetY($hTimer)
     Return SkillHop_OffsetY($fProgress, $DECORFX_HOP_HEIGHT_WORLD_PX, $WORLD_RENDER_SCALE)
 EndFunc
 
-; Image courante du clip « hamster » (0 a 3), -1 une fois les 312 images jouees.
+; Image courante du clip « hamster » (0 a 3), -1 une fois ses images jouees.
 Func DecorFx_HamsterClipFrame()
     If $g_hDecorFxHamsterShakeTimer = 0 Then Return -1
     Local $iFrame = Int(TimerDiff($g_hDecorFxHamsterShakeTimer) / $DECORFX_HAMSTER_FRAME_MS)
