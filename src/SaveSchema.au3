@@ -93,7 +93,8 @@ Func Save_EnsureSchema()
             "attack_charge INTEGER NOT NULL DEFAULT 0, " & _
             "late_turns INTEGER NOT NULL DEFAULT 0, " & _
             "excluded INTEGER NOT NULL DEFAULT 0, " & _
-            "toilet_turns INTEGER NOT NULL DEFAULT 0)")
+            "toilet_turns INTEGER NOT NULL DEFAULT 0, " & _
+            "skin_tint INTEGER NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_student_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
@@ -153,6 +154,20 @@ Func Save_EnsureSchema()
             "first_name TEXT NOT NULL, " & _
             "character_id INTEGER NOT NULL, " & _
             "base_grade REAL NOT NULL, " & _
+            "FOREIGN KEY(mission_id) REFERENCES missions(id))")
+
+    ; Eleves recus par la mission et leurs objectifs bonus (issue #1187).
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_bonus_students (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "mission_id INTEGER NOT NULL, " & _
+            "slot INTEGER NOT NULL, " & _
+            "student_index INTEGER NOT NULL, " & _
+            "target_grade INTEGER NOT NULL, " & _
+            "gift INTEGER NOT NULL DEFAULT -1, " & _
+            "entry_pending INTEGER NOT NULL DEFAULT 0, " & _
+            "status INTEGER NOT NULL DEFAULT 0, " & _
+            "reward_budget INTEGER NOT NULL DEFAULT 0, " & _
+            "reward_item_id INTEGER NOT NULL DEFAULT -1, " & _
             "FOREIGN KEY(mission_id) REFERENCES missions(id))")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_offers (" & _

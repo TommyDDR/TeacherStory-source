@@ -13,6 +13,10 @@ Global Const $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y = 40
 Global $g_iAttackPopupAttacker = -1
 Global $g_sAttackPopupName = ""
 Global $g_iAttackPopupRemainingMs = 0
+; Fond de la bulle (s.event(str, col) de l'original) : le rouge du nom d'attaque
+; par defaut, une autre couleur pour l'annonce d'un eleve recu (issue #1187).
+Global Const $STUDENT_ATTACK_POPUP_BG = 0xFF871A00
+Global $g_iAttackPopupBgColor = $STUDENT_ATTACK_POPUP_BG
 Global $g_iPendingStudentTurns = 0
 
 ; Joue le tour des élèves : tire un élève actif au hasard et applique une de ses
@@ -503,10 +507,11 @@ Func StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
     State_AddActiveState($iAttacker, 4, $iAttacker)
 EndFunc
 
-Func StudentAttacks_ShowPopup($iAttacker, $sName)
+Func StudentAttacks_ShowPopup($iAttacker, $sName, $iBgColor = $STUDENT_ATTACK_POPUP_BG, $iMs = $STUDENT_ATTACK_POPUP_DURATION_MS)
     $g_iAttackPopupAttacker = $iAttacker
     $g_sAttackPopupName = $sName
-    $g_iAttackPopupRemainingMs = $STUDENT_ATTACK_POPUP_DURATION_MS
+    $g_iAttackPopupBgColor = $iBgColor
+    $g_iAttackPopupRemainingMs = $iMs
 EndFunc
 
 Func StudentAttacks_QueueTurn()
@@ -637,6 +642,6 @@ Func StudentAttacks_DrawPopupOverlay($hGraphics)
     Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
     Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "student_attack")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sAttackPopupName, 0xFF871A00, True, $COLOR_WHITE, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sAttackPopupName, $g_iAttackPopupBgColor, True, $COLOR_WHITE, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
     PopupAnim_EndLayer($hGraphics, "student_attack", False)
 EndFunc

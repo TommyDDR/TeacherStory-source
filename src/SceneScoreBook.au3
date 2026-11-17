@@ -713,6 +713,86 @@ Func SceneScoreBook_LateTalk($iArg1 = 0, $iArg2 = 0)
     Return $aSteps
 EndFunc
 
+; L'eleve recu s'annonce (L_StudentGoBack, branche newbie, l. 5737, issue #1187) :
+;
+;     s.event(s.male() ? NewStudentAnnounceMale : NewStudentAnnounceFemale, 0x697D1A);
+;     s.updateDir(1,0);
+;     fx.charge(s, 0xB0D12C);
+;     1000 >> fx.blink(s, 0xCFFF9F, 8, 3000);
+;     SBANK.powerUp02().play(1, -0.6);
+;     1600;
+Func SceneScoreBook_NewbieAnnounce($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Call($aSteps, "BonusStudent_CbAnnounce")
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_CHARGE, $SKS_WHO_TARGET, "", $FX_COL_CHARGE)
+    SceneScoreBook_After($aSteps, $SCS_NEWBIE_BLINK_DELAY_MS)
+    SceneScoreBook_Add($aSteps, $SKS_BLINK, $SKS_WHO_TARGET, $SCS_NEWBIE_BLINK_RGB, $SCS_NEWBIE_BLINK_COUNT, $SCS_NEWBIE_BLINK_MS)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_POWER_UP_02, 1, $SCS_PAN_NEWBIE_POWER_UP)
+    SceneScoreBook_Wait($aSteps, $SCS_NEWBIE_ANNOUNCE_MS)
+    Return $aSteps
+EndFunc
+
+; ... devant James : s.updateDir(-1,0); s.setAnim(SA_Grin); teacher.setDir(0); 200;
+Func SceneScoreBook_NewbieFaceTeacher($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_TARGET, $SKS_SA_GRIN)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Wait($aSteps, 200)
+    Return $aSteps
+EndFunc
+
+; Sans cadeau, le message lu (end("message")) :
+;
+;     teacher.say(Tx.T_WelcomeNewStudent({_name:s.data.firstname}));
+;     1500; teacher.say();
+;     teacher.setAnim(TA_PointCool); 100;
+;     s.jump(2); fx.surprise(s); SBANK.studentHit01().play(0.5);
+;     300;
+Func SceneScoreBook_NewbieWelcome($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_SAY, "T_WelcomeNewStudent", $SCS_NEWBIE_WELCOME_MS, "name", "")
+    SceneScoreBook_Wait($aSteps, $SCS_NEWBIE_WELCOME_MS)
+    SceneScoreBook_Add($aSteps, $SKS_SAY, "", 0, "")
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT_COOL)
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_JUMP, $SKS_WHO_TARGET, 2)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SURPRISE, $SKS_WHO_TARGET, "", $PAL_SOURCE)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_STUDENT_HIT_01, $SCS_VOL_NEWBIE_HIT)
+    SceneScoreBook_Wait($aSteps, 300)
+    Return $aSteps
+EndFunc
+
+; Avec cadeau ($iGift = index HUD du consommable), le message lu :
+;
+;     400; s.say(Tx.GiveGift); 1500; s.say();
+;     t.event(nom de l'objet, 0x3D2C5C);
+;     fx.blink(t, 0xFFD900, 4, 1000);
+;     _onGift();
+;     500;
+;     teacher.setDir(1); teacher.setAnim(TA_Pocket);
+;     800 >> teacher.setAnim(); 900 >> teacher.setDir(0);
+;     1000;
+; L'objet est deja au stock de James (stock += 1 a la lecture du log).
+Func SceneScoreBook_NewbieGift($iGift = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Wait($aSteps, 400)
+    SceneScoreBook_Add($aSteps, $SKS_SSAY, $SKS_WHO_TARGET, "GiveGift", 1)
+    SceneScoreBook_Wait($aSteps, $SCS_NEWBIE_WELCOME_MS)
+    SceneScoreBook_Call($aSteps, "BonusStudent_CbStudentSayClear")
+    SceneScoreBook_Add($aSteps, $SKS_EVENT, Items_GetPopupNameByHudIndex(Int($iGift)), 0, 1, $SCS_GIFT_EVENT_RGB)
+    SceneScoreBook_Add($aSteps, $SKS_BLINK, $SKS_WHO_TEACHER, $SCS_GIFT_BLINK_RGB, $SCS_GIFT_BLINK_COUNT, $SCS_GIFT_BLINK_MS)
+    SceneScoreBook_Call($aSteps, "BonusStudent_CbGiftShown")
+    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POCKET)
+    SceneScoreBook_After($aSteps, 800)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_After($aSteps, 900)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Wait($aSteps, 1000)
+    Return $aSteps
+EndFunc
+
 ; James repart au tableau : teacher.setAnim();
 Func SceneScoreBook_TeacherRest($iArg1 = 0, $iArg2 = 0)
     Local $aSteps[0][$SAT_COLS]

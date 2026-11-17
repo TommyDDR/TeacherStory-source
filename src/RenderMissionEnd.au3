@@ -59,6 +59,11 @@ Global $g_hMissionEndConfiscatedTipBmp = 0
 Global $g_sMissionEndConfiscatedTipKey = ""
 Global $g_iMissionEndConfiscatedTipX = 0
 Global $g_iMissionEndConfiscatedTipY = 0
+; Objets gagnes par les objectifs bonus au recap (issue #1187) : zone de survol
+; [emplacement][x, y, l, h] de leur image, et emplacement survole (-1 = aucun).
+; Meme popup que l'objet ramasse en cours, meme cache de bitmap.
+Global $g_aMissionEndBonusItemRects[2][4]
+Global $g_iMissionEndHoveredBonusItem = -1
 
 Global $g_iMissionEndContinueX = 0
 Global $g_iMissionEndContinueY = 0
@@ -202,6 +207,7 @@ Func MissionEnd_TriggerObjectiveValidatedFromHub()
     ; Mission_GetCurrentXpReward). Une seule fois : ce trigger n'est appele qu'a
     ; la validation, pas au rechargement (MissionEnd_RestoreFromState).
     Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+    BonusStudent_ResolveRewards()
 
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_VICTORY_TIMEOUT
     Save_PersistMissionEndCause()
@@ -352,6 +358,8 @@ Func MissionEnd_Continue()
         ; rechargement. Une eventuelle montee de niveau est drainee par le bloc
         ; SkillChoice_HasPending ci-dessus au clic « Continuer » du recap.
         Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+        ; Objectifs bonus juges et recompenses versees (issue #1187).
+        BonusStudent_ResolveRewards()
 
         $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP
         $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_RECAP
@@ -407,6 +415,10 @@ EndFunc
 ; cas HOME de Scene_SetActiveScene (qui ne s'applique qu'a une mission active).
 Func Mission_ValidateAndGoHome()
     Log_Info("Mission terminee : " & Mission_GetClassDisplayName() & ", " & Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]))
+    ; Filet : un recap restaure apres rechargement n'a pas juge les objectifs bonus.
+    BonusStudent_ResolveRewards()
+    ; Statuts et recompenses des objectifs bonus avant que la mission ne soit close.
+    Save_SaveMissionState()
     $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
     Save_PersistMissionStatusUpdate()
     ; Une mission de plus est terminee : le compteur (deblocages deco) doit se
@@ -471,8 +483,11 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
     ; rect est renseigne chaque frame par MissionEnd_DrawRecapContinueButton.
     If $g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         $g_iMissionEndHoveredContinue = MissionEnd_IsContinueRectHovered($iMouseX, $iMouseY)
+        ; Objets gagnes par les objectifs bonus (issue #1187).
+        $g_iMissionEndHoveredBonusItem = MissionEnd_GetHoveredBonusItem($iMouseX, $iMouseY)
     Else
         $g_iMissionEndHoveredContinue = 0
+        $g_iMissionEndHoveredBonusItem = -1
     EndIf
 EndFunc
 
@@ -535,6 +550,7 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         EndIf
     ElseIf $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         MissionEnd_DrawRecapContinuePopup($hGraphics)
+        MissionEnd_DrawBonusItemPopup($hGraphics)
     EndIf
 EndFunc
 
@@ -750,7 +766,9 @@ Func MissionEnd_BuildCacheKey()
             Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|" & _
             "mc" & Save_GetCompletedMissionCount() & "|" & _
             "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|" & _
-            "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & "|"
+            "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & "|" & _
+            "bo" & BonusStudent_GetObjectiveText(0) & Int(BonusStudent_IsTargetMet(0)) & ":" & _
+            BonusStudent_GetObjectiveText(1) & Int(BonusStudent_IsTargetMet(1)) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
                 ((Int($g_aStudents[$i][$STUDENT_HP]) <= 0) ? 1 : 0) & "|"
@@ -811,9 +829,11 @@ Func MissionEnd_DrawRecap($hGraphics)
 
     ; Deux blocs rapproches du centre : on centre l'ensemble (recompenses + gap +
     ; resultats) dans la largeur du papier au lieu de coller aux bords.
+    ; Ecart et largeur des resultats elargis (issue #1187) : l'image de l'objet
+    ; bonus, a droite des recompenses, touchait le bloc, et son titre etait rogne.
     Local $iRewardsW = 300
-    Local $iResultsW = 210
-    Local $iGap = 30
+    Local $iResultsW = 230
+    Local $iGap = 60
     Local $iTotalW = $iRewardsW + $iGap + $iResultsW
     Local $iLeftX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTotalW) / 2)
     Local $iRightX = $iLeftX + $iRewardsW + $iGap
@@ -935,6 +955,85 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
     EndIf
 
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ObjectiveInTime"), $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
+
+    ; Objectifs bonus (issue #1187) : meme presentation que l'objectif principal --
+    ; cadre, coche s'il est atteint, recompense a droite (budget), ligne de bilan
+    ; dessous (l'objet gagne, ou l'objectif manque).
+    Local $iBonusBoxY = $iBoxY + $iBoxH + 40
+    For $i = 0 To UBound($g_aMissionEndBonusItemRects) - 1
+        $g_aMissionEndBonusItemRects[$i][2] = 0
+        $g_aMissionEndBonusItemRects[$i][3] = 0
+    Next
+    For $i = 0 To BonusStudent_GetSlotCount() - 1
+        Local $bReached = BonusStudent_IsReached($i)
+        RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iBonusBoxY, $iBoxW, $iBoxH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
+        RenderOutGameUi_DrawBonusObjectiveLine($hGraphics, $i, $iX + 8, $iBonusBoxY + 9, 10)
+        If $bReached Then
+            If $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
+                Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK_BIG, _
+                        $iX + $iBoxW - Render_GetAssetWidth($ASSET_WWW_GREEN_TICK_BIG) - 4, _
+                        $iBonusBoxY + Int(($iBoxH - Render_GetAssetHeight($ASSET_WWW_GREEN_TICK_BIG)) / 2), 1)
+            EndIf
+            Local $sBudget = String(BonusStudent_GetRewardBudget($i))
+            Local $iRewardY = $iBonusBoxY + Int(($iBoxH - 18) / 2)
+            RenderOutGameUi_DrawText($hGraphics, $sBudget, $iXpX, $iRewardY, 13, $MISSION_END_TITLE_COLOR, True, 50, 18)
+            Local $iRewardX = $iXpX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sBudget, 13, True) + 4
+            If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
+                Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iRewardX, $iRewardY + 3, 1)
+                $iRewardX += Render_GetAssetWidth($ASSET_WWW_COIN)
+            EndIf
+            ; L'objet gagne en image, comme l'objet ramasse en cours au bilan, avec
+            ; la meme popup au survol.
+            MissionEnd_DrawBonusItem($hGraphics, $i, $iRewardX + 10, $iBonusBoxY + Int($iBoxH / 2))
+        EndIf
+        RenderOutGameUi_DrawText($hGraphics, BonusStudent_GetRecapText($i), $iX, $iBonusBoxY + $iBoxH + 12, 11, _
+                $bReached ? $MISSION_END_TEXT_COLOR : $COLOR_BONUS_FAILED, True, $iW, 18)
+        $iBonusBoxY += $iBoxH + 40
+    Next
+EndFunc
+
+; Image de l'objet gagne par l'objectif bonus $iSlot, centree verticalement sur
+; $iCenterY, et sa zone de survol.
+Func MissionEnd_DrawBonusItem($hGraphics, $iSlot, $iX, $iCenterY)
+    If $iSlot < 0 Or $iSlot >= UBound($g_aMissionEndBonusItemRects) Then Return
+    Local $iItem = BonusStudent_GetRewardItem($iSlot)
+    If $iItem < 0 Then Return
+    Local $hImage = CollectionItems_GetImageById($iItem)
+    If $hImage = 0 Then Return
+    Local $iW = _GDIPlus_ImageGetWidth($hImage)
+    Local $iH = _GDIPlus_ImageGetHeight($hImage)
+    Local $iY = $iCenterY - Int($iH / 2)
+    Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iX, $iY, $iW, $iH)
+    $g_aMissionEndBonusItemRects[$iSlot][0] = $iX
+    $g_aMissionEndBonusItemRects[$iSlot][1] = $iY
+    $g_aMissionEndBonusItemRects[$iSlot][2] = $iW
+    $g_aMissionEndBonusItemRects[$iSlot][3] = $iH
+EndFunc
+
+; Emplacement dont l'image d'objet bonus est survolee, -1 sinon.
+Func MissionEnd_GetHoveredBonusItem($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aMissionEndBonusItemRects) - 1
+        If $g_aMissionEndBonusItemRects[$i][2] <= 0 Then ContinueLoop
+        If HitTest_PointInRect($iMouseX, $iMouseY, $g_aMissionEndBonusItemRects[$i][0], $g_aMissionEndBonusItemRects[$i][1], _
+                $g_aMissionEndBonusItemRects[$i][0] + $g_aMissionEndBonusItemRects[$i][2], _
+                $g_aMissionEndBonusItemRects[$i][1] + $g_aMissionEndBonusItemRects[$i][3]) Then Return $i
+    Next
+    Return -1
+EndFunc
+
+; Popup de l'objet bonus survole : celle de l'objet ramasse en cours (nom,
+; description, points d'assistant), meme cache de bitmap.
+Func MissionEnd_DrawBonusItemPopup($hGraphics)
+    Local $i = $g_iMissionEndHoveredBonusItem
+    If $i < 0 Or $i >= UBound($g_aMissionEndBonusItemRects) Then Return
+    Local $iItem = BonusStudent_GetRewardItem($i)
+    If $iItem < 0 Then Return
+    Local $iAnchorX = $g_aMissionEndBonusItemRects[$i][0] + Int($g_aMissionEndBonusItemRects[$i][2] / 2)
+    Local $iAnchorY = $g_aMissionEndBonusItemRects[$i][1]
+    MissionEnd_EnsureConfiscatedTipCache($hGraphics, MissionEnd_BuildItemTipText($iItem, CollectionItems_GetConfiscationPoints($iItem)), $iAnchorX, $iAnchorY)
+    If $g_hMissionEndConfiscatedTipBmp = 0 Then Return
+    PopupAnim_BlitBitmap($hGraphics, "missionend_bonus_item", $g_hMissionEndConfiscatedTipBmp, _
+            $g_iMissionEndConfiscatedTipX, $g_iMissionEndConfiscatedTipY, False)
 EndFunc
 
 Func MissionEnd_DrawRecapContinueButton($hGraphics)
@@ -1238,6 +1337,13 @@ Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK_BIG, $iTickX, $iTickY, 1)
     EndIf
     $iCurY += $OUT_UI_MISSION_BOX_H + $OUT_UI_MISSION_BOX_BOTTOM_GAP
+
+    ; Objectifs bonus des eleves recus (issue #1187) : leurs cadres, comme dans le
+    ; panneau de gauche, sous l'objectif principal ; la liste descend d'autant.
+    For $i = 0 To BonusStudent_GetSlotCount() - 1
+        RenderOutGameUi_DrawFilledBonusFrame($hGraphics, $iX, $iCurY, $iListW, $i)
+        $iCurY += $OUT_UI_BONUS_BOX_H + 10
+    Next
 
     Local $iListBottom = $iY + $iH
     Local $iAvailableListH = $iListBottom - $iCurY

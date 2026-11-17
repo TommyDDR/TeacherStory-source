@@ -258,6 +258,27 @@ Global Const $SCS_VOL_PASS_WIND = 0.5
 ; setPyjama (l. 4842) : 200 >> SBANK.windTriple().play(0.3), fumee 0xCED6E3.
 Global Const $SCS_VOL_PYJAMA_WIND = 0.3
 
+; Eleve recu, branche « newbie » de L_StudentGoBack (l. 5733, issue #1187).
+Global Const $SCS_SFX_POWER_UP_02 = "assets/sounds/sfx/19__SFX_powerUp02.wav"
+; s.event(NewStudentAnnounce, 0x697D1A).
+Global Const $SCS_NEWBIE_EVENT_RGB = 0x697D1A
+; 1000 >> fx.blink(s, 0xCFFF9F, 8, 3000).
+Global Const $SCS_NEWBIE_BLINK_RGB = 0xCFFF9F
+Global Const $SCS_NEWBIE_BLINK_DELAY_MS = 1000
+Global Const $SCS_NEWBIE_BLINK_COUNT = 8
+Global Const $SCS_NEWBIE_BLINK_MS = 3000
+; SBANK.powerUp02().play(1, -0.6) ; 1600.
+Global Const $SCS_PAN_NEWBIE_POWER_UP = -0.6
+Global Const $SCS_NEWBIE_ANNOUNCE_MS = 1600
+; Accueil : teacher.say(T_WelcomeNewStudent) ; 1500 ; ... ; studentHit01 (0.5).
+Global Const $SCS_NEWBIE_WELCOME_MS = 1500
+Global Const $SCS_VOL_NEWBIE_HIT = 0.5
+; Cadeau : t.event(nom de l'objet, 0x3D2C5C) ; fx.blink(t, 0xFFD900, 4, 1000).
+Global Const $SCS_GIFT_EVENT_RGB = 0x3D2C5C
+Global Const $SCS_GIFT_BLINK_RGB = 0xFFD900
+Global Const $SCS_GIFT_BLINK_COUNT = 4
+Global Const $SCS_GIFT_BLINK_MS = 1000
+
 ; La part de glisse d'une table a $fMs (tw TBurnIn de Iso.pull, comme
 ; SkillScoreUnits_BurnIn : 1 - (1 - t)^3) : 0 au depart, 1 a l'arrivee.
 Func SceneScoreRules_TableSlideRatio($fMs)

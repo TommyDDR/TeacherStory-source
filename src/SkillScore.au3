@@ -254,7 +254,7 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   t.say(str, bgColor) : le texte passe alors en contraste).
 ;   $SKS_EVENT      A1 = cle i18n, A2 = ms : la bulle d'evenement de James
 ;                   (t.event, fond bleu). A3 = 1 si A1 est le texte lui-meme (le
-;                   nom du skill du repli).
+;                   nom du skill du repli). A4 = fond RGB (0 = bleu par defaut).
 ;   $SKS_BLINK      A1 = sur qui (eleve ou $SKS_WHO_TEACHER), A2 = couleur RGB,
 ;                   A3 = nombre de pulsations, A4 = ms (fx.blink : un contour dont
 ;                   l'opacite suit 0.9 x |sin(n x pi x t)|).
@@ -1299,7 +1299,7 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
             $g_bSkillScoreMovePending = True
 
         Case $SKS_EVENT
-            SkillScore_ShowEvent(String($v1), Int($v2), (Int($v3) <> 0))
+            SkillScore_ShowEvent(String($v1), Int($v2), (Int($v3) <> 0), Int($v4))
 
         Case $SKS_BLINK
             SkillScore_StartBlink(SkillScore_ResolveWho(Int($v1), $iEachStudent), Int($v2), Int($v3), Int($v4))
@@ -1748,7 +1748,7 @@ Func SkillScore_ContrastTextColor($iRgb)
 EndFunc
 
 ; t.event(str) : bulle d'evenement, fond bleu et texte clair.
-Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False)
+Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False, $iBgRgb = 0)
     If Anim_IsMuted() Then Return
     Local $sLine = $bLiteral ? $sKey : L10n_Get($sKey)
     If $sLine = "" Then Return
@@ -1756,6 +1756,8 @@ Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False)
     ; Pas une parole : reste lisible sous le casque du templier (#1154).
     TeacherCutscene_ShowSayBubble($sLine, $iMs, True)
     $g_iTeacherCutsceneSayBgColor = $SKS_EVENT_BG_COLOR
+    ; t.event(str, col) : un fond de l'appelant (le cadeau de l'eleve recu, #1187).
+    If $iBgRgb > 0 Then $g_iTeacherCutsceneSayBgColor = BitOR(0xFF000000, $iBgRgb)
     $g_iTeacherCutsceneSayTextColor = $COLOR_WHITE
 EndFunc
 

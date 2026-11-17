@@ -534,6 +534,8 @@ Func Mission_AcceptOffer($iOfferIndex)
     EndIf
 
     Mission_Reset()
+    ; Nouvelle mission : aucun eleve recu (issue #1187).
+    BonusStudent_Reset()
     For $i = 0 To $MISSION_MAX - 1
         $g_tMission[$i] = $g_aMissionOffers[$iOfferIndex][$i]
     Next
@@ -894,12 +896,13 @@ Func Mission_AreAllStudentsDefeated()
     Return True
 EndFunc
 
+; Objectifs bonus de la mission : un par eleve recu (issue #1187).
 Func Mission_GetBonusObjectiveCount()
-    Return 0
+    Return BonusStudent_GetCount()
 EndFunc
 
 ; Nombre de tours d'un cours : base 10, prolongé par le passif extra_turn
-; (+1 tour par niveau, cumulatif).
+; (+1 tour par niveau, cumulatif) et d'un tour par objectif bonus.
 Func Mission_GetSchoolTurnMax()
     Return 10 + Mission_GetBonusObjectiveCount() + SkillChoice_GetPassiveTotal("extra_turn")
 EndFunc

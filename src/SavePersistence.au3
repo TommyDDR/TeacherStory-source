@@ -289,7 +289,7 @@ Func Save_LoadClassroomState()
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns, skin_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
@@ -338,6 +338,7 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_LATE_TURNS] = Int(Number($aRow[26]))
         $g_aStudents[$iCount][$STUDENT_EXCLUDED] = Int(Number($aRow[27]))
         $g_aStudents[$iCount][$STUDENT_TOILET_TURNS] = Int(Number($aRow[28]))
+        $g_aStudents[$iCount][$STUDENT_SKIN_TINT] = Int(Number($aRow[29]))
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -413,6 +414,7 @@ EndFunc
 Func Save_LoadActiveMission()
     Mission_Reset()
     Mission_ResetOffers()
+    BonusStudent_Reset()
 
     Local $hQuery = 0
     Local $aRow
@@ -444,8 +446,37 @@ Func Save_LoadActiveMission()
 
     Save_LoadMissionObjective(Int($g_tMission[$MISSION_ID]))
     Save_LoadMissionStudents(Int($g_tMission[$MISSION_ID]))
+    Save_LoadBonusStudents(Int($g_tMission[$MISSION_ID]))
     Mission_Normalize()
     Return True
+EndFunc
+
+; Eleves recus et objectifs bonus de la mission (issue #1187).
+Func Save_LoadBonusStudents($iMissionId)
+    BonusStudent_Reset()
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT student_index, target_grade, gift, entry_pending, status, reward_budget, reward_item_id" & _
+            " FROM mission_bonus_students WHERE mission_id = " & Int($iMissionId) & " ORDER BY slot", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        BonusStudent_AddRecord(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), _
+                (Int(Number($aRow[3])) <> 0), Int(Number($aRow[4])), Int(Number($aRow[5])), Int(Number($aRow[6])))
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+    Return True
+EndFunc
+
+Func Save_SaveBonusStudents($iMissionId)
+    Save_Exec("DELETE FROM mission_bonus_students WHERE mission_id = " & Int($iMissionId))
+    For $i = 0 To UBound($g_aBonusStudents) - 1
+        Save_Exec("INSERT INTO mission_bonus_students (mission_id, slot, student_index, target_grade, gift, entry_pending, status, reward_budget, reward_item_id) VALUES (" & _
+                Int($iMissionId) & ", " & $i & ", " & Int($g_aBonusStudents[$i][$BONUS_STUDENT]) & ", " & _
+                Int($g_aBonusStudents[$i][$BONUS_TARGET]) & ", " & Int($g_aBonusStudents[$i][$BONUS_GIFT]) & ", " & _
+                Int($g_aBonusStudents[$i][$BONUS_ENTRY_PENDING]) & ", " & Int($g_aBonusStudents[$i][$BONUS_STATUS]) & ", " & _
+                Int($g_aBonusStudents[$i][$BONUS_REWARD_BUDGET]) & ", " & Int($g_aBonusStudents[$i][$BONUS_REWARD_ITEM]) & ")")
+    Next
 EndFunc
 
 Func Save_LoadMissionOffers()
@@ -651,6 +682,7 @@ Func Save_SaveMissionState()
                 Int($iMissionId) & ", " & Int($i) & ", " & Save_Quote($g_aMissionStudents[$i][$MISSION_STUDENT_FIRST_NAME]) & ", " & _
                 Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE]) & ")")
     Next
+    Save_SaveBonusStudents($iMissionId)
     Save_CommitTx()
 EndFunc
 
@@ -715,6 +747,7 @@ Func Save_DeleteActiveMission()
         Return
     EndIf
     Save_BeginTx()
+    Save_Exec("DELETE FROM mission_bonus_students WHERE mission_id = " & $iMissionId)
     Save_Exec("DELETE FROM mission_students WHERE mission_id = " & $iMissionId)
     Save_Exec("DELETE FROM mission_objectives WHERE mission_id = " & $iMissionId)
     Save_Exec("DELETE FROM missions WHERE id = " & $iMissionId)
@@ -856,7 +889,7 @@ Func Save_SaveClassroomState()
         If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
             $iBoredomToSave = 0
         EndIf
-        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns, skin_tint) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_LAST_NAME]) & ", " & Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]) & ", " & _
                 Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & $iBoredomToSave & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
@@ -866,7 +899,7 @@ Func Save_SaveClassroomState()
                 Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ", " & Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_ATTACK_CHARGE]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_LATE_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_EXCLUDED]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) & ")")
+                Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_SKIN_TINT]) & ")")
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1

@@ -61,6 +61,12 @@
 ; Geometrie et courbes du sablier du HUD (#1185). Sans dependance au jeu
 ; (tests/test_hourglass.au3).
 #include "HourglassRules.au3"
+; Envoi d'eleves : objectif bonus, recompense, cadeau (#1187). Sans dependance au
+; jeu (tests/test_bonus_student.au3).
+#include "BonusStudentRules.au3"
+; Apparence des eleves de l'original : palettes et filtres de couleur (#1187).
+; Sans dependance au jeu (tests/test_student_look.au3).
+#include "StudentLook.au3"
 ; Choix purs des scenes hors skills (#1138) : ordre, delais, repliques, volumes
 ; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
 ; dependance au jeu (tests/test_scene_score.au3).
@@ -179,6 +185,18 @@ Global Const $COLOR_LATE_NOTE_TEXT = 0xFF2B2016       ; texte manuscrit du bille
 Global Const $COLOR_ERROR_OVERLAY_BG = 0x40000000    ; fond assombri de l'overlay d'erreur (issue #644)
 Global Const $COLOR_ERROR_OVERLAY_PANEL = 0xB0000000 ; panneau de l'overlay d'erreur (issue #644)
 Global Const $COLOR_CONFISCATED_BADGE_BG = 0xFF263D89 ; badge « +N pt » de l'objet confisque (US #781)
+; message() de l'original (Manager.hx l. 3081, issue #1187) : voile SHADOW_COLOR
+; 0.5, panneau noir 0.8, texte 0xAFBAC7 et gras blanc.
+Global Const $COLOR_MESSAGE_OVERLAY_BG = 0x80281C3C
+Global Const $COLOR_MESSAGE_OVERLAY_PANEL = 0xCC000000
+Global Const $COLOR_MESSAGE_OVERLAY_TEXT = 0xFFAFBAC7
+; Bulle d'infos au survol d'un eleve : bande du bas noire a 20 % (showStudentTip).
+Global Const $COLOR_STUDENT_TIP_BAND = 0x33000000
+; Frise de mission : la zone des cours ajoutes par les objectifs bonus (#1187).
+Global Const $COLOR_TIMELINE_BONUS_BAND = 0xFFE2A2B0
+; Objectif bonus atteint / rate (panneau gauche et recap, issue #1187).
+Global Const $COLOR_BONUS_REACHED = 0xFF3C8A3C
+Global Const $COLOR_BONUS_FAILED = 0xFFB04040
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_TARGETING_TITLE = 0xFFFFE764   ; titre qui suit le curseur pendant un ciblage
@@ -1424,6 +1442,7 @@ Global Enum _
     $ASSET_WWW_LOGO, _
     $ASSET_WWW_MENU, _
     $ASSET_WWW_GREEN_TICK_BIG, _
+    $ASSET_WWW_GREEN_TICK, _
     $ASSET_WWW_ICON_NEW, _
     $ASSET_WWW_VOL_0, _
     $ASSET_WWW_VOL_1, _
@@ -1531,7 +1550,7 @@ Global $g_aDigitalFonts[65]
 ; ReDim (indice = taille) ; le style vaut 0 (normal) ou 1 (gras).
 ; Liberation par le registre de disposers (Render_DisposeRawFontCaches).
 Global $g_aBigFontsRaw[1]
-Global $g_aStyledFonts[1][2]
+Global $g_aStyledFonts[1][4]
 Global $g_hSharedBigStringFormat = 0
 Global $g_sBigFontInternalName = ""
 Global $g_sSmallFontInternalName = ""
@@ -1932,6 +1951,8 @@ Global $g_fHudFallMs = -1
 Global $g_bHudFallLoss = True
 ; Chemin GDI+ du bulbe bas, en pixels logiques du cache HUD (cree a la demande).
 Global $g_hHudBulbPath = 0
+; Planches de peau des eleves par teinte (Render_GetSkinSheet, issue #1187).
+Global $g_mStudentSkinSheets[]
 ; Les grains de sable coulent DERRIERE hudOver.png (le verre du sablier) : ils ne
 ; passent donc pas par la couche d'effets, composee par-dessus tout le HUD, mais sont
 ; dessines par le HUD lui-meme, entre ses couches. Rectangle du sablier (pixels design
@@ -2240,6 +2261,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "KidsDrawing.au3"
 #include "ErrorOverlay.au3"
 #include "PetUnlockOverlay.au3"
+#include "MessageOverlay.au3"
 #include "BuyPopup.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
@@ -2267,6 +2289,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "DecorAnims.au3"
 #include "ForeignAssistant.au3"
 #include "SoundSystem.au3"
+; Avant SavePersistence.au3, qui lit ses colonnes (issue #1187).
+#include "BonusStudent.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
 #include "SkillChoice.au3"
@@ -3373,6 +3397,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_LOGO] = Render_LoadImage("assets/images/www/logo.png")
     $g_aAssets[$ASSET_WWW_MENU] = Render_LoadImage("assets/images/www/menu.png")
     $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] = Render_LoadImage("assets/images/www/green_tick_big.png")
+    ; Coche d'un objectif bonus atteint dans son cadre (issue #1187).
+    $g_aAssets[$ASSET_WWW_GREEN_TICK] = Render_LoadImage("assets/images/www/green_tick.png")
     $g_aAssets[$ASSET_WWW_ICON_NEW] = Render_LoadImage("assets/images/www/new.png")
     ; Icones de volume (0 % / 50 % / 100 %) des boutons Musique / Sons (issue #323).
     For $i = 0 To 2
@@ -3577,7 +3603,11 @@ Func Render_DrawClassWindowTip()
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hOffClassTipBitmap, $iTipX, $iTipY, $g_iOffClassTipW, $g_iOffClassTipH, 1)
 EndFunc
 
-Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
+; Couche d'eleve recoloree comme l'original (issue #1187) : les pixels gris sont
+; repeints par makeNicePalette($iTintColor) (paintBitmapGrays), les autres gardent
+; leur couleur ; $iSkinRgb <> 0 applique ensuite le filtre de peau a tout le calque
+; (les cheveux sont enfants de la tete, qui porte ce filtre). Cf. StudentLook.au3.
+Func Render_CreatePaletteLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor, $iSkinRgb = 0)
     If $g_aAssets[$iAsset] = 0 Then
         Return 0
     EndIf
@@ -3588,9 +3618,15 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
         Return 0
     EndIf
 
-    Local $iTintR = BitAND(BitShift($iTintColor, 16), 0xFF)
-    Local $iTintG = BitAND(BitShift($iTintColor, 8), 0xFF)
-    Local $iTintB = BitAND($iTintColor, 0xFF)
+    ; $iTintColor = -1 : pas de repeinte des gris (calques de peau seuls).
+    Local $bPaint = ($iTintColor <> -1)
+    Local $aPalette[256]
+    If $bPaint Then
+        For $iGray = 0 To 255
+            $aPalette[$iGray] = StudentLook_PaletteColor(BitAND($iTintColor, 0xFFFFFF), $iGray)
+        Next
+    EndIf
+    $iSkinRgb = BitAND($iSkinRgb, 0xFFFFFF)
     Local $tSrcData = _GDIPlus_BitmapLockBits($g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapDispose($hBitmap)
@@ -3631,9 +3667,12 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
             Local $iRed = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 3)
             Local $iDstOffset = $iDstRowOffset + ($x * 4)
 
-            DllStructSetData($tDstBytes, 1, Int(($iBlue * $iTintB) / 255), $iDstOffset + 1)
-            DllStructSetData($tDstBytes, 1, Int(($iGreen * $iTintG) / 255), $iDstOffset + 2)
-            DllStructSetData($tDstBytes, 1, Int(($iRed * $iTintR) / 255), $iDstOffset + 3)
+            Local $iRgb = BitOR(BitShift($iRed, -16), BitShift($iGreen, -8), $iBlue)
+            If $bPaint And $iRed = $iGreen And $iGreen = $iBlue Then $iRgb = $aPalette[$iRed]
+            If $iSkinRgb <> 0 Then $iRgb = StudentLook_Colorize($iRgb, $iSkinRgb)
+            DllStructSetData($tDstBytes, 1, BitAND($iRgb, 0xFF), $iDstOffset + 1)
+            DllStructSetData($tDstBytes, 1, BitAND(BitShift($iRgb, 8), 0xFF), $iDstOffset + 2)
+            DllStructSetData($tDstBytes, 1, BitAND(BitShift($iRgb, 16), 0xFF), $iDstOffset + 3)
             DllStructSetData($tDstBytes, 1, $iAlpha, $iDstOffset + 4)
         Next
     Next
@@ -3642,6 +3681,53 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
     _GDIPlus_BitmapUnlockBits($g_aAssets[$iAsset], $tSrcData)
 
     Return $hBitmap
+EndFunc
+
+; Planche de peau ($ASSET_STUDENT_HEAD, TORSO, LEGS, ARMS, EYES, MOUTH) passee au
+; filtre de peau $iSkinRgb (getColorizeMatrixFilter(c, 0.6, 0.4) de l'original).
+; Cinq teintes de peau seulement : une planche par (planche, teinte), en cache.
+; Le filtre est une matrice de couleur : GDI+ l'applique en natif, la planche se
+; recolore sans boucle de pixels (une boucle AutoIt figeait l'image a la premiere
+; apparition d'une teinte).
+Func Render_GetSkinSheet($iAsset, $iSkinRgb)
+    Local $sKey = $iAsset & "|" & BitAND($iSkinRgb, 0xFFFFFF)
+    If MapExists($g_mStudentSkinSheets, $sKey) Then Return $g_mStudentSkinSheets[$sKey]
+    Local $hBitmap = 0
+    Local $iW = Render_GetAssetWidth($iAsset)
+    Local $iH = Render_GetAssetHeight($iAsset)
+    If $g_aAssets[$iAsset] <> 0 And $iW > 0 And $iH > 0 Then
+        $hBitmap = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32ARGB)
+        Local $hGfx = _GDIPlus_ImageGetGraphicsContext($hBitmap)
+        _GDIPlus_GraphicsSetInterpolationMode($hGfx, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
+        ; getColorizeMatrixFilter(c, 0.6, 0.4) : chaque canal = 0.4 x lui-meme
+        ; + (0.6 x canal de c / 255) x (R + G + B). Matrice GDI+ en ligne (sortie
+        ; = [r g b a 1] x M) : colonne j = canal de sortie j.
+        Local $aC[3] = [BitAND(BitShift($iSkinRgb, 16), 0xFF), BitAND(BitShift($iSkinRgb, 8), 0xFF), BitAND($iSkinRgb, 0xFF)]
+        Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+        For $j = 0 To 2
+            Local $fC = $LOOK_SKIN_COLORIZE * $aC[$j] / 255
+            For $i = 0 To 2
+                DllStructSetData($tMatrix, "m", $fC + (($i = $j) ? $LOOK_SKIN_KEEP : 0), $i * 5 + $j + 1)
+            Next
+        Next
+        Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+        _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_aAssets[$iAsset], 0, 0, $iW, $iH, 0, 0, $iW, $iH, $hAttributes)
+        _GDIPlus_ImageAttributesDispose($hAttributes)
+        _GDIPlus_GraphicsDispose($hGfx)
+    EndIf
+    $g_mStudentSkinSheets[$sKey] = $hBitmap
+    Render_RegisterDisposer("Render_DisposeSkinSheets")
+    Return $hBitmap
+EndFunc
+
+Func Render_DisposeSkinSheets()
+    For $sKey In MapKeys($g_mStudentSkinSheets)
+        If $g_mStudentSkinSheets[$sKey] <> 0 Then _GDIPlus_BitmapDispose($g_mStudentSkinSheets[$sKey])
+    Next
+    Local $mEmpty[]
+    $g_mStudentSkinSheets = $mEmpty
 EndFunc
 
 Func Render_CreateHudScaledAssetBitmap($iAsset)
@@ -5337,6 +5423,15 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Message d'une mise en scene (issue #1187) : meme modalite, le clic le
+        ; ferme et la cinematique qui l'attend reprend.
+        If MessageOverlay_IsOpen() Then
+            Input_ResetSceneHover()
+            If $bLeftPressed Or $bRightPressed Then MessageOverlay_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         ; Overlay de deblocage d'action de chouchou (issue #764) : meme modalite
         ; que l'overlay d'erreur, un clic n'importe ou le ferme.
         If PetUnlockOverlay_IsOpen() Then
@@ -5452,6 +5547,21 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Ecran « Chez soi » (issue #249) : read-only, seuls les onglets reagissent.
+        ; Le bandeau (Jouer / Chez soi) est deja traite plus haut. Avant le choix de
+        ; competence et le bilan, comme au rendu : ouvert depuis l'un d'eux par le
+        ; bandeau, c'est lui qui est a l'ecran et qui recoit survols et clics.
+        If ChezSoi_IsActive() Then
+            ChezSoi_UpdateXpHover($iUiMouseX, $iUiMouseY)
+            ChezSoi_UpdateSkillHover($iUiMouseX, $iUiMouseY)
+            ChezSoi_UpdateCollectionHover($iUiMouseX, $iUiMouseY)
+            If $bLeftPressed Then
+                ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If SkillChoice_IsActive() Then
             SkillChoice_UpdateHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
@@ -5465,19 +5575,6 @@ Func Input_HandleMouse()
             MissionEnd_UpdateXpHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
                 MissionEnd_HandleClick($iUiMouseX, $iUiMouseY)
-            EndIf
-            $bEnterDown = $bEnterNow
-            Return
-        EndIf
-
-        ; Ecran « Chez soi » (issue #249) : read-only, seuls les onglets reagissent.
-        ; Le bandeau (Jouer / Chez soi) est deja traite plus haut.
-        If ChezSoi_IsActive() Then
-            ChezSoi_UpdateXpHover($iUiMouseX, $iUiMouseY)
-            ChezSoi_UpdateSkillHover($iUiMouseX, $iUiMouseY)
-            ChezSoi_UpdateCollectionHover($iUiMouseX, $iUiMouseY)
-            If $bLeftPressed Then
-                ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
             $bEnterDown = $bEnterNow
             Return
@@ -5803,6 +5900,9 @@ Func Game_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         StateFx_Update()
         AssistVisual_Update()
+        ; Eleve recu qui attend dehors (issue #1187) : arme son entree avant
+        ; LateStudent_Update, qui la demarre.
+        BonusStudent_Update()
         LateStudent_Update()
         RaiseHand_Update()
         ClassroomObject_Update()

@@ -62,16 +62,17 @@ Func Render_GetStudentSelectableGlowKernel()
     Return $g_aStudentSelectableGlowKernel
 EndFunc
 
-Func Student_RandomHairTint()
-    Local $aColors[8] = [0xFF22170F, 0xFF4A2B16, 0xFF6F4525, 0xFF8A5B2A, 0xFFB27A3A, 0xFFC9B16A, 0xFF5A221E, 0xFF2B2B30]
-    Return $aColors[Random(0, UBound($aColors) - 1, 1)]
+; Couleur de peau d'un eleve (RGB). Une sauvegarde d'avant #1187 n'en a pas : la
+; premiere teinte de l'original.
+Func Student_GetSkinRgb($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then Return 0
+    Local $iRgb = BitAND(Int($g_aStudents[$iIndex][$STUDENT_SKIN_TINT]), 0xFFFFFF)
+    If $iRgb = 0 Then Return $LOOK_SKIN_COLORS[0]
+    Return $iRgb
 EndFunc
 
-Func Student_RandomClothTint()
-    Local $aColors[12] = [0xFF4C78D1, 0xFFD15A4C, 0xFF4FAF6B, 0xFFD1A84C, 0xFF8A62D1, 0xFF3AA7A3, 0xFFC46A9B, 0xFF5C7A8A, 0xFFB55A3C, 0xFF758C42, 0xFF6C5AAE, 0xFFB84F72]
-    Return $aColors[Random(0, UBound($aColors) - 1, 1)]
-EndFunc
-
+; Vetements et cheveux comme l'original (paintBitmapGrays + makeNicePalette) ; les
+; cheveux, enfants de la tete, prennent en plus le filtre de peau.
 Func Student_BuildTintLayers()
     Student_DisposeTintLayers()
     ReDim $g_aStudentTintLayers[UBound($g_aStudents)][3]
@@ -80,9 +81,9 @@ Func Student_BuildTintLayers()
 
     For $i = 0 To UBound($g_aStudents) - 1
         Local $iSexRow = $g_aStudents[$i][$STUDENT_SEX]
-        $g_aStudentTintLayers[$i][0] = Render_CreateTintedLayer($ASSET_STUDENT_BAS, $g_aStudents[$i][$STUDENT_BOTTOM_ID] * 11, $iSexRow * 6, 11, 6, $g_aStudents[$i][$STUDENT_BOTTOM_TINT])
-        $g_aStudentTintLayers[$i][1] = Render_CreateTintedLayer($ASSET_STUDENT_TOPS, $g_aStudents[$i][$STUDENT_TOP_ID] * 13, $iSexRow * 11, 13, 11, $g_aStudents[$i][$STUDENT_TOP_TINT])
-        $g_aStudentTintLayers[$i][2] = Render_CreateTintedLayer($ASSET_STUDENT_HAIR, $g_aStudents[$i][$STUDENT_HAIR_ID] * 23, $iSexRow * 19, 23, 19, $g_aStudents[$i][$STUDENT_HAIR_TINT])
+        $g_aStudentTintLayers[$i][0] = Render_CreatePaletteLayer($ASSET_STUDENT_BAS, $g_aStudents[$i][$STUDENT_BOTTOM_ID] * 11, $iSexRow * 6, 11, 6, $g_aStudents[$i][$STUDENT_BOTTOM_TINT], 0)
+        $g_aStudentTintLayers[$i][1] = Render_CreatePaletteLayer($ASSET_STUDENT_TOPS, $g_aStudents[$i][$STUDENT_TOP_ID] * 13, $iSexRow * 11, 13, 11, $g_aStudents[$i][$STUDENT_TOP_TINT], 0)
+        $g_aStudentTintLayers[$i][2] = Render_CreatePaletteLayer($ASSET_STUDENT_HAIR, $g_aStudents[$i][$STUDENT_HAIR_ID] * 23, $iSexRow * 19, 23, 19, $g_aStudents[$i][$STUDENT_HAIR_TINT], Student_GetSkinRgb($i))
         $g_aStudentTintWidths[$i][0] = 11
         $g_aStudentTintWidths[$i][1] = 13
         $g_aStudentTintWidths[$i][2] = 23
@@ -574,8 +575,8 @@ Func Student_CreateCompositeUpperBitmap($iIndex)
 EndFunc
 
 Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y), Student_GetSkinRgb($iIndex))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y), Student_GetSkinRgb($iIndex))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $g_aStudentTintWidths[$iIndex][1], $g_aStudentTintHeights[$iIndex][1], $iDstX + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_Y))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $g_aStudentTintWidths[$iIndex][0], $g_aStudentTintHeights[$iIndex][0], $iDstX + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_Y))
 
@@ -636,7 +637,7 @@ Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArms
         $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
     EndIf
     Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_Y), Student_GetSkinRgb($iIndex))
 EndFunc
 
 ; Image de l'animation « walk » d'un eleve qui marche (marcheur, ou retardataire
@@ -732,12 +733,12 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     ; d'un tour de tete le decalage part de l'autre cote (la transformation vaut
     ; pour tout le groupe) : aucune animation ne combine les deux aujourd'hui.
     Local $iFaceShakeX = Render_ScaledOffset(Student_GetFaceShakeX($iIndex))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * $STUDENT_HEAD_WIDTH, 0, $STUDENT_HEAD_WIDTH, 10, $iDstX + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_Y))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * $STUDENT_HEAD_WIDTH, 0, $STUDENT_HEAD_WIDTH, 10, $iDstX + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_Y), Student_GetSkinRgb($iIndex))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y), Student_GetSkinRgb($iIndex))
     ; Bouche absente (eleve KO) : la couche est sautee, pas dessinee en colonne 0.
     Local $iMouthId = Student_GetCurrentMouthId($iIndex)
     If $iMouthId <> $STUDENT_MOUTH_NONE Then
-        Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y))
+        Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y), Student_GetSkinRgb($iIndex))
     EndIf
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
     $g_iStudentHeadTintDrawStep = 0

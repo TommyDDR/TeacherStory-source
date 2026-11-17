@@ -479,6 +479,9 @@ Func Scene_SetActiveScene($iSceneType)
             If $bComingFromRest Then
                 Student_ResetForNewCourse()
                 Scene_RepositionExistingStudents()
+                ; Eleve recu hors cours (issue #1187) : il attend dehors et entre
+                ; des le debut du cours.
+                BonusStudent_OnCourseStart()
                 Skills_ResetAllCooldowns()
             EndIf
             CourseAssistant_ActivateSelectedAssistant()
@@ -766,31 +769,10 @@ Func Scene_GenerateStudents()
             $g_aStudents[$i][$STUDENT_CHARACTER_ID] = Int($g_aCharacters[$iCharIndex][$CHARACTER_DEF_ID])
             $g_aStudents[$i][$STUDENT_GRADE] = Data_GetRandomBaseGrade()
         EndIf
-        $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
-        $g_aStudents[$i][$STUDENT_BASE_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
-        $g_aStudents[$i][$STUDENT_HP] = $g_aStudents[$i][$STUDENT_BASE_HP]
-        $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
-        If $g_aStudents[$i][$STUDENT_BOREDOM_MAX] > 0 Then
-            $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = Random(0, $g_aStudents[$i][$STUDENT_BOREDOM_MAX], 1)
-        Else
-            $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = 0
-        EndIf
-        $g_aStudents[$i][$STUDENT_BOREDOM] = $g_aStudents[$i][$STUDENT_BASE_BOREDOM]
-        $g_aStudents[$i][$STUDENT_ATTACK_CHARGE] = 0
+        Scene_RollStudentBody($i)
         $g_aStudents[$i][$STUDENT_ROW] = $g_aTables[$iSeatIndex][$TABLE_ROW]
         $g_aStudents[$i][$STUDENT_COL] = $g_aTables[$iSeatIndex][$TABLE_COL]
         $g_aStudents[$i][$STUDENT_SEATED] = True
-        $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
-        $g_aStudents[$i][$STUDENT_SEX] = Data_GetSexForFirstName($aFirstNamePool[$i])
-        $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
-        $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
-        $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, 14, 1)
-        $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
-        $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = Random($STUDENT_MOUTH_IDLE_FIRST, $STUDENT_MOUTH_IDLE_LAST, 1)
-        $g_aStudents[$i][$STUDENT_EYES_ID] = $STUDENT_EYES_IDLE_POOL[Random(0, UBound($STUDENT_EYES_IDLE_POOL) - 1, 1)]
-        $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = Student_RandomClothTint()
-        $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
-        $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
         Scene_ApplyStudentSeatWorldPosition($i)
 
         $g_aTables[$iSeatIndex][$TABLE_OCCUPANT] = $i
@@ -801,6 +783,36 @@ Func Scene_GenerateStudents()
 
     ; Tirage eventuel d'un eleve en retard (US #711), apres le placement.
     LateStudent_RollAtBuild()
+EndFunc
+
+; Tire la vie, l'ennui et l'apparence de l'eleve $i (prenom deja pose : il donne
+; le sexe). Partage par la generation de la classe et l'eleve recu (issue #1187).
+Func Scene_RollStudentBody($i)
+    $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
+    $g_aStudents[$i][$STUDENT_BASE_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
+    $g_aStudents[$i][$STUDENT_HP] = $g_aStudents[$i][$STUDENT_BASE_HP]
+    $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
+    If $g_aStudents[$i][$STUDENT_BOREDOM_MAX] > 0 Then
+        $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = Random(0, $g_aStudents[$i][$STUDENT_BOREDOM_MAX], 1)
+    Else
+        $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = 0
+    EndIf
+    $g_aStudents[$i][$STUDENT_BOREDOM] = $g_aStudents[$i][$STUDENT_BASE_BOREDOM]
+    $g_aStudents[$i][$STUDENT_ATTACK_CHARGE] = 0
+    $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
+    $g_aStudents[$i][$STUDENT_SEX] = BonusStudent_SexForFirstName($g_aStudents[$i][$STUDENT_NAME])
+    $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
+    $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
+    ; Coiffures 0..13 : les suivantes sont reservees aux eleves envoyes (#1187).
+    $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, $BONUS_HAIR_NORMAL_MAX, 1)
+    $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
+    $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = Random($STUDENT_MOUTH_IDLE_FIRST, $STUDENT_MOUTH_IDLE_LAST, 1)
+    $g_aStudents[$i][$STUDENT_EYES_ID] = $STUDENT_EYES_IDLE_POOL[Random(0, UBound($STUDENT_EYES_IDLE_POOL) - 1, 1)]
+    ; Couleurs de l'original (iso/Student.hx, initSkin), cf. StudentLook.au3.
+    $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = BitOR(0xFF000000, StudentLook_PickTrousers(Random()))
+    $g_aStudents[$i][$STUDENT_HAIR_TINT] = BitOR(0xFF000000, StudentLook_PickHair(Random()))
+    $g_aStudents[$i][$STUDENT_TOP_TINT] = BitOR(0xFF000000, StudentLook_PickShirt(Int($g_aStudents[$i][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE, Random()))
+    $g_aStudents[$i][$STUDENT_SKIN_TINT] = BitOR(0xFF000000, StudentLook_PickSkin(Random()))
 EndFunc
 
 Func Scene_RepositionExistingStudents()
