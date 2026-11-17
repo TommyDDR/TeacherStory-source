@@ -5810,13 +5810,18 @@ Func Game_Update()
     ; Hors des ecrans ecole / staff / home, on met la musique en pause (issue #329).
     ; En arret maladie a la maison, elle se tait jusqu'a la fin de la visite de
     ; l'infirmiere (issue #1151) : retenue posee AVANT la synchronisation.
+    ; Sous-sections du profiler (issue #1191) : gardees en ligne, elles ne
+    ; coutent qu'un test profiler eteint. Decoupe dans l'ordre des appels.
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_SOUND)
     HomeMedic_SyncMusic()
     Sound_UpdateSceneMusic(Game_IsMusicBlocked())
     Sound_Update()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_SOUND)
 
     ; Fade de scene laisse par une cutscene terminee que plus personne ne
     ; reprend : resorption automatique generique. Avant le return « Chez soi »
     ; pour tourner quel que soit l'ecran affiche.
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_GFX)
     TeacherCutscene_UpdateOrphanSceneFade()
 
     ; Moteur de particules (US #787) : avance avant le return « Chez soi » pour
@@ -5824,6 +5829,7 @@ Func Game_Update()
     ; ecran, au lieu de se figer et de reapparaitre au retour. Au repos, il ne
     ; coute qu'un test de compteur.
     Gfx_Frame()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_GFX)
 
     ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
     ; aucune simulation ne tourne tant qu'il est ouvert. Idem pour l'ecran
@@ -5832,10 +5838,13 @@ Func Game_Update()
         Return
     EndIf
 
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_TEACHER)
     Teacher_Update()
     ; Pas et poussiere de tous les marcheurs (US #1163).
     WalkFx_Update()
     Camera_Update()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_TEACHER)
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_HUD)
     Hud_UpdateDisplayedResources()
     ; Bouillonnement de la jauge de self-control (US #944) : apres la mise a jour
     ; de la valeur animee des PV, qu'il lit pour son remplissage.
@@ -5843,6 +5852,8 @@ Func Game_Update()
     ; Trainee de perte (US #948) : meme raison d'etre ici, la machine a etats lit
     ; la valeur animee des PV pour detecter la fin de descente de hudLife.
     HudLifeLossFx_Update()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_HUD)
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_FX)
     Teacher_UpdateHpChanges()
     Teacher_UpdateTwinoidAura()
     Teacher_UpdateTapTexts()
@@ -5853,6 +5864,8 @@ Func Game_Update()
     ForeignAssistant_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
     SkillRoulette_Update()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_FX)
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_AMBIENCE)
     ; Livreur de packs (US #830) : hors du bloc "ecole" pour que le filet de
     ; secours (credit de l'objet paye + remise a zero) joue aussi si la scene
     ; change en pleine livraison. No-op tant qu'aucune livraison n'est en cours.
@@ -5865,6 +5878,7 @@ Func Game_Update()
     OffClassAmbience_Update()
     ; James au tableau, en attente du joueur : phrases de cours (issue #1179).
     TeacherBoardSay_Update()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_AMBIENCE)
     ; Mises en scene de skill mises a jour dans TOUTES les scenes (colonne
     ; $SKILLMOD_UPDATE_ALWAYS du registre) : « Exercice », « Fusil hypodermique »
     ; et « Sonnerie ». Hors du bloc « ecole » a dessein -- c'est ce qui rabaisse le
@@ -5872,9 +5886,12 @@ Func Game_Update()
     ; vague de se solder toute seule si la scene change en plein vol au lieu de
     ; faire patienter la cinematique jusqu'a son timeout (le son de la sonnerie,
     ; lui, continuerait de retentir).
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_SKILL_ANIM)
     SkillAnim_UpdateAlways()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_SKILL_ANIM)
 
     If Scene_IsSchool() Then
+        If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_STREET)
         ReplayText_Update()
         DecorFx_Update()
         ; Acteurs de rue : coupes avec les animations (US #1075), rearmes a
@@ -5895,13 +5912,21 @@ Func Game_Update()
         ; passage et HORS de leurs automates : un nuage deja cree continue de
         ; s'estomper meme apres le depart du vehicule (issue #980).
         StreetSmoke_UpdateAll()
+        If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_STREET)
+        If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_STUDENTS)
         StudentWalk_Update()
         MoveTableAnim_Update()
+        If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_STUDENTS)
         ; Mises en scene de skill qui n'ont de sens qu'en classe (colonne
         ; $SKILLMOD_UPDATE du registre).
+        If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_SKILL_ANIM)
         SkillAnim_UpdateSchool()
+        If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_SKILL_ANIM)
+        If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_STUDENTS)
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         StateFx_Update()
+        If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_STUDENTS)
+        If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_ACTORS)
         AssistVisual_Update()
         ; Eleve recu qui attend dehors (issue #1187) : arme son entree avant
         ; LateStudent_Update, qui la demarre.
@@ -5920,10 +5945,14 @@ Func Game_Update()
         ; Le dirlo du couloir est un passant : retenu, lui aussi, jusqu'a la fin
         ; de l'arrivee en classe (issue #1177).
         If $bStreetActorsFree Then CorridorProf_Update()
+        If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_ACTORS)
+        If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_STUDENTS)
         Student_UpdateHeadTurns()
         Student_UpdateLossIcons()
         Student_UpdatePopIcons()
         Student_UpdatePendingDefeatBoredomClears()
+        If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_STUDENTS)
+        If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_TURN)
         Skills_UpdatePendingSequencedAttacks()
         ; Changement de tour mis en attente (issue #810) : solde ici, une fois
         ; l'action de James entierement resolue et AVANT la riposte des eleves,
@@ -5967,6 +5996,7 @@ Func Game_Update()
                 EndIf
             EndIf
         EndIf
+        If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_TURN)
     EndIf
 
     ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
@@ -6123,6 +6153,8 @@ Func Camera_Update()
 EndFunc
 
 Func Render_Frame()
+    ; Page « reste » du profiler (issue #1191) : ce qui tourne entre les sections.
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_RE_LAYOUT)
     RenderOutGameUi_UpdateLayout()
     ; Les ecrans plein ecran (chez soi, choix de skill, bilan) recouvrent toute
     ; l'UI hors-jeu sans toucher sa cle de cache : on l'invalide tant qu'ils sont
@@ -6131,6 +6163,7 @@ Func Render_Frame()
     If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or GrandesVacances_IsActive() Then
         RenderOutGameUi_RequestRedraw()
     EndIf
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_LAYOUT)
     If GrandesVacances_IsActive() Then
         ; Ecran statique : deux panneaux papier en cache plein ecran (issue #391).
         ; Le bandeau superieur est dessine a part comme pour Chez soi / le bilan.
@@ -6211,11 +6244,15 @@ Func Render_Frame()
     Perf_End($PERF_SECTION_GFX_COMPOSITE)
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_RE_VOLUME)
     RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_VOLUME)
     Perf_Begin($PERF_SECTION_PRESENT)
     Render_Present()
     Perf_End($PERF_SECTION_PRESENT)
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_RE_TITLE)
     Show_Fps()
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_TITLE)
 EndFunc
 
 ; Titre de la fenetre, avec la version (#1090). En release : fixe, sans FPS ni
@@ -6329,29 +6366,40 @@ Func Render_DrawHomeUiOverlays($hGraphics)
 EndFunc
 
 Func Render_DrawScene()
+    ; Page « scene » du profiler (issue #1191) : sous-sections gardees en ligne,
+    ; un test chacune profiler eteint.
+    Local $bPerf = $g_bPerfEnabled
     Perf_Begin($PERF_SECTION_STATIC)
+    If $bPerf Then Perf_Begin($PERF_SECTION_SC_STATIC_BLIT)
     Render_DrawStaticScene()
+    If $bPerf Then Perf_End($PERF_SECTION_SC_STATIC_BLIT)
     ; US #830 : le decor de l'ecole est coupe en deux au bord du bloc de la salle
     ; active. Entre les deux blits se glissent James et le livreur quand ils
     ; marchent dans le couloir : ils passent donc derriere le mur de la salle
     ; sans qu'aucun element de decor ne change d'ordre ni ne soit redessine.
     If Scene_IsSchool() Then
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_CORRIDOR)
         Render_DrawSchoolCorridorActors()
         Render_DrawSchoolActiveRoomLayer($g_tEngine[$ENGINE_LOGICAL_GFX])
+        If $bPerf Then Perf_End($PERF_SECTION_SC_CORRIDOR)
     EndIf
     ; Mur masque de la classe 0 : il terminait la couche statique, il se
     ; dessine desormais par frame juste apres son blit (issue #565).
     If Scene_IsSchool() And Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = 0 And $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_MASKED_WALL)
         Render_DrawActiveRoomMaskedWallOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+        If $bPerf Then Perf_End($PERF_SECTION_SC_MASKED_WALL)
     EndIf
     ; Decor anime de l'original (issue #1177), sorti des couches statiques et
     ; redessine a sa place : aquarium et lumiere des fenetres de la salle active,
     ; horloge sous la salle des profs.
+    If $bPerf Then Perf_Begin($PERF_SECTION_SC_LIVE_DECOR)
     If Scene_IsSchool() Then
         Render_DrawActiveRoomLiveDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
     ElseIf Scene_IsStaffRoom() Then
         DecorAnim_DrawStaffRoomClock($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
+    If $bPerf Then Perf_End($PERF_SECTION_SC_LIVE_DECOR)
     Perf_End($PERF_SECTION_STATIC)
     Render_DrawShockwaves()
 
@@ -6362,8 +6410,12 @@ Func Render_DrawScene()
         Perf_Begin($PERF_SECTION_CLASSROOM)
         ; Lumiere au sol d'un eleve vaincu (issue #1137) : posee sur le sol, AVANT les
         ; tables et les eleves, qui passent donc devant elle.
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_CLASS_FX)
         GroundGlow_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+        If $bPerf Then Perf_End($PERF_SECTION_SC_CLASS_FX)
+        ; Tri, groupes de tables et acteurs : mesures dans la fonction.
         Render_DrawDepthSortedClassroom()
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_CLASS_FX)
         ; Aureole du chouchou (US #828) : apres le tri de profondeur, donc devant
         ; l'eleve et devant les tables. Elle redessine elle-meme les points de
         ; vie/ennui par-dessus, qui doivent rester au premier plan.
@@ -6375,14 +6427,18 @@ Func Render_DrawScene()
         ; Particules des visuels d'etat (US #934) : les bulles du ramollo, semees
         ; en boucle sur sa tete. Meme rang que les deux passes ci-dessus.
         StateVfx_DrawParticles()
+        If $bPerf Then Perf_End($PERF_SECTION_SC_CLASS_FX)
         Perf_End($PERF_SECTION_CLASSROOM)
         Perf_Begin($PERF_SECTION_FOREGROUND)
+        ; Mur masque des classes 1 et 2 : il ouvrait la couche foreground,
+        ; il se dessine desormais par frame juste avant son blit (issue #565).
+        If $g_hSchoolForegroundBitmap <> 0 And Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) >= 1 Then
+            If $bPerf Then Perf_Begin($PERF_SECTION_SC_MASKED_WALL)
+            Render_DrawActiveRoomMaskedWallOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+            If $bPerf Then Perf_End($PERF_SECTION_SC_MASKED_WALL)
+        EndIf
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_FG_BLIT)
         If $g_hSchoolForegroundBitmap <> 0 Then
-            ; Mur masque des classes 1 et 2 : il ouvrait la couche foreground,
-            ; il se dessine desormais par frame juste avant son blit (issue #565).
-            If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) >= 1 Then
-                Render_DrawActiveRoomMaskedWallOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-            EndIf
             Local $iFgBlitOffsetX = 0
             Local $iFgBlitOffsetY = 0
             Render_GetStaticSceneBlitOffset($iFgBlitOffsetX, $iFgBlitOffsetY)
@@ -6400,6 +6456,8 @@ Func Render_DrawScene()
         Else
             Render_DrawRoomPlanOutsideFixedToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
         EndIf
+        If $bPerf Then Perf_End($PERF_SECTION_SC_FG_BLIT)
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_FG_STREET)
         ; Abri, puis voleur/skateur/passant/vieux/bus/motard d'ambiance (issue
         ; #670) : tous apres le bg_street (issues #309/#662/#664/#666/#676/#680).
         ; Le vieux passe DERRIERE le bus (issue #772) : il marche sur le trottoir
@@ -6418,6 +6476,7 @@ Func Render_DrawScene()
         ; Objets de decor en cours d'animation (skully/bonaparte/hamster exclus du
         ; bake statique, vent du globe) : dessines par-dessus la scene (issue #719).
         DecorFx_DrawAnimatedClassDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
+        If $bPerf Then Perf_End($PERF_SECTION_SC_FG_STREET)
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawOutUiHoveredStudentArrowToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Objet en vol (US #745) : par-dessus la scene, sans tri de profondeur

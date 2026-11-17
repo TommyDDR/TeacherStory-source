@@ -286,6 +286,10 @@ EndFunc
 Global Const $RENDER_FLOOR_DECOR_KIND_BASE = -100
 
 Func Render_DrawDepthSortedClassroom()
+    ; Page « scene » du profiler (issue #1191) : preparation et tri des acteurs,
+    ; puis groupes de tables et acteurs, cumules sur la passe.
+    Local $bPerf = $g_bPerfEnabled
+    If $bPerf Then Perf_Begin($PERF_SECTION_SC_SORT)
     Scene_EnsureTableLayoutCache()
 
     ; Acteurs a intercaler entre les groupes de tables : James + les eleves en
@@ -418,18 +422,25 @@ Func Render_DrawDepthSortedClassroom()
     ; getters (Render_GetTableGroupDepthY / Scene_GetTableWorldX), qui rappellent
     ; chacun Scene_EnsureTableLayoutCache. A ~30 tables x plusieurs appels/table et
     ; un budget de 2 ms/frame (500 FPS cibles), cet overlay d'appels est mesurable.
+    If $bPerf Then Perf_End($PERF_SECTION_SC_SORT)
     For $i = 0 To UBound($g_aTableOrder) - 1
         Local $iTableIndex = $g_aTableOrder[$i]
         While $iNextActor < $iActorCount And Render_CompareDepth($aActorDepthY[$iNextActor], $aActorWorldX[$iNextActor], $g_aTableDepthY[$iTableIndex], $g_aTableWorldX[$iTableIndex]) <= 0
+            If $bPerf Then Perf_Begin($PERF_SECTION_SC_ACTORS)
             Render_DrawClassroomActor($aActorStudent[$iNextActor])
+            If $bPerf Then Perf_End($PERF_SECTION_SC_ACTORS)
             $iNextActor += 1
         WEnd
 
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_TABLES)
         Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSequence)
+        If $bPerf Then Perf_End($PERF_SECTION_SC_TABLES)
     Next
 
     While $iNextActor < $iActorCount
+        If $bPerf Then Perf_Begin($PERF_SECTION_SC_ACTORS)
         Render_DrawClassroomActor($aActorStudent[$iNextActor])
+        If $bPerf Then Perf_End($PERF_SECTION_SC_ACTORS)
         $iNextActor += 1
     WEnd
 EndFunc
