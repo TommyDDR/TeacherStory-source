@@ -148,11 +148,23 @@ Func Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
 EndFunc
 
-; Copies posees sur le bureau : toujours devant James pendant la correction,
-; meme quand il est "sur le bureau".
+; Papiers du bureau : les deux piles du decor posees a cote du bureau, puis les
+; copies a corriger posees dessus.
 Func Render_DrawHomeSdbWallPapersToGraphics($hGraphics)
+    Render_DrawHomeSdbWallPilesToGraphics($hGraphics)
+    Render_DrawHomeSdbWallCopiesToGraphics($hGraphics)
+EndFunc
+
+; Piles de papiers du decor, au pied du bureau (cases (6, 5) et (7, 4) de
+; l'original). Elles restent sous les murs de la salle de bain.
+Func Render_DrawHomeSdbWallPilesToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
+EndFunc
+
+; Copies a corriger posees sur le bureau : toujours devant James pendant la
+; correction, meme quand il est "sur le bureau".
+Func Render_DrawHomeSdbWallCopiesToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
 EndFunc
 
@@ -191,8 +203,11 @@ EndFunc
 ; dessin direct hors calque (rare), comme le bloc reunion de la salle des
 ; profs :
 ;   CHAIR_BEHIND : chaise derriere ; bureau, copies, murs et glow devant ;
-;   ALL_BEHIND   : chaise, bureau et murs derriere ; copies et glow devant
-;                  (les copies restent toujours devant James).
+;   ALL_BEHIND   : chaise, bureau, piles de papiers et murs derriere ; copies
+;                  et glow devant (les copies restent toujours devant James).
+;                  Les piles du decor gardent leur place sous les murs : dans
+;                  la couche avant, elles passaient devant (issue #1175). James
+;                  passe devant elles, comme dans l'original (zpriority 2).
 Func Render_DrawHomeSdbWallLayerToGraphics($hGraphics, $bFrontLayer)
     If $hGraphics = 0 Then
         Return
@@ -211,11 +226,12 @@ Func Render_DrawHomeSdbWallLayerToGraphics($hGraphics, $bFrontLayer)
             Return
         Case $HOME_CORRECT_ZORDER_ALL_BEHIND
             If $bFrontLayer Then
-                Render_DrawHomeSdbWallPapersToGraphics($hGraphics)
+                Render_DrawHomeSdbWallCopiesToGraphics($hGraphics)
                 Render_DrawHomeSdbWallPaperGlowToGraphics($hGraphics)
             Else
                 Render_DrawHomeSdbWallChairToGraphics($hGraphics)
                 Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
+                Render_DrawHomeSdbWallPilesToGraphics($hGraphics)
                 Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
             EndIf
             Return
