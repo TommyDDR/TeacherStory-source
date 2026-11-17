@@ -43,6 +43,7 @@
 #include "test_game_feedback.au3"
 #include "test_scene_score.au3"
 #include "test_home_medic.au3"
+#include "test_decor_anims.au3"
 #include "test_teacher_speech.au3"
 #include "test_teacher_tired.au3"
 #include "test_orb_confine.au3"
@@ -107,6 +108,7 @@ Test_StudentAttackRegistry()
 Test_GameFeedback()
 Test_SceneScore()
 Test_HomeMedic()
+Test_DecorAnims()
 Test_TeacherSpeech()
 Test_TeacherTired()
 Test_OrbConfine()

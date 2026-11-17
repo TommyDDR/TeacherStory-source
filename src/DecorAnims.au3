@@ -1,0 +1,168 @@
+#include-once
+#include <GDIPlus.au3>
+#include "DecorAnimsData.au3"
+#include "DecorAnimRules.au3"
+
+; ============================================================================
+; Animations de decor de l'original (issue #1177)
+; ----------------------------------------------------------------------------
+; Clips du .fla rendus en feuilles par tools\build_decor_anims.au3 :
+;   - aquarium de la salle de maths (lib.Aquarium) : boucle de 97 images ;
+;   - horloge sous la salle des profs (lib.Earth > horloge anim) : la trotteuse
+;     fait un tour en 2 s ;
+;   - lumiere des fenetres de classe (lib.Sun) : faisceau large, et 3 images de
+;     faisceau etroit quand on ferme la fenetre.
+;
+; Ces decors sont normalement cuits dans les couches statiques. Animes, ils en
+; sortent et sont redessines a chaque image a la place qu'ils y occupaient :
+;   - en classe, seulement dans la salle ACTIVE (l'original n'en a qu'une), juste
+;     apres le blit de son calque (Render_DrawActiveRoomLiveDecor) ;
+;   - en salle des profs, l'horloge juste apres le blit du statique, la salle
+;     (qui la recouvre en partie) redessinee par-dessus sur sa zone.
+; Rien n'est persiste.
+; ============================================================================
+
+Global $g_ahDecorAnimSheets[$DECOR_ANIM_COUNT]
+Global $g_aDecorAnimSteps[$DECOR_ANIM_COUNT]
+Global $g_bDecorAnimLoaded = False
+; Horloge des animations en boucle (aquarium, horloge) : elles tournent en
+; continu, sans etat propre.
+Global $g_hDecorAnimClock = 0
+
+; Charge les feuilles au premier usage.
+Func DecorAnim_EnsureLoaded()
+    If $g_bDecorAnimLoaded Then Return
+    $g_bDecorAnimLoaded = True
+    For $i = 0 To $DECOR_ANIM_COUNT - 1
+        $g_ahDecorAnimSheets[$i] = Render_LoadImage($g_aDecorAnimDefs[$i][$DECOR_ANIM_SHEET])
+        $g_aDecorAnimSteps[$i] = DecorAnimRules_ParseSteps($g_aDecorAnimDefs[$i][$DECOR_ANIM_STEPS])
+    Next
+    $g_hDecorAnimClock = TimerInit()
+    Render_RegisterDisposer("DecorAnim_Dispose")
+EndFunc
+
+Func DecorAnim_Dispose()
+    For $i = 0 To $DECOR_ANIM_COUNT - 1
+        If $g_ahDecorAnimSheets[$i] <> 0 Then _GDIPlus_ImageDispose($g_ahDecorAnimSheets[$i])
+        $g_ahDecorAnimSheets[$i] = 0
+    Next
+    $g_bDecorAnimLoaded = False
+EndFunc
+
+; Colonne courante d'une animation en boucle.
+Func DecorAnim_LoopColumn($iAnim)
+    DecorAnim_EnsureLoaded()
+    Return DecorAnimRules_ColumnAt($g_aDecorAnimSteps[$iAnim], True, TimerDiff($g_hDecorAnimClock))
+EndFunc
+
+; Dessine la colonne $iColumn de l'animation $iAnim, l'origine de son symbole
+; posee au point monde ($fWorldX, $fWorldY), a l'opacite $fAlpha.
+Func DecorAnim_DrawWorld($hGraphics, $iAnim, $iColumn, $fWorldX, $fWorldY, $fAlpha = 1.0)
+    If $hGraphics = 0 Or $iColumn < 0 Or $fAlpha <= 0 Then Return
+    DecorAnim_EnsureLoaded()
+    Local $hSheet = $g_ahDecorAnimSheets[$iAnim]
+    If $hSheet = 0 Then Return
+    Local $iCellW = $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_CELL_W]
+    Local $iCellH = $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_CELL_H]
+    Local $iX = Render_WorldToScreenX(Int($fWorldX) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_X])
+    Local $iY = Render_WorldToScreenY(Int($fWorldY) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_Y])
+    Local $hAttributes = 0
+    ; Handle partage (issue #737), ne pas disposer.
+    If $fAlpha < 0.995 Then $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iColumn * $iCellW, 0, $iCellW, $iCellH, _
+            $iX, $iY, Render_ScaledSize($iCellW), Render_ScaledSize($iCellH), $hAttributes)
+EndFunc
+
+; Redessine une zone d'un asset deja cuit, a sa place monde : ce qui passait
+; devant un decor anime dans la couche statique repasse devant lui.
+Func DecorAnim_RedrawAssetRegion($hGraphics, $iAsset, $iAssetWorldX, $iAssetWorldY, $iSrcX, $iSrcY, $iSrcW, $iSrcH)
+    If $hGraphics = 0 Or $g_aAssets[$iAsset] = 0 Then Return
+    Local $iW = Render_GetAssetWidth($iAsset)
+    Local $iH = Render_GetAssetHeight($iAsset)
+    If $iSrcX < 0 Then
+        $iSrcW += $iSrcX
+        $iSrcX = 0
+    EndIf
+    If $iSrcY < 0 Then
+        $iSrcH += $iSrcY
+        $iSrcY = 0
+    EndIf
+    If $iSrcX + $iSrcW > $iW Then $iSrcW = $iW - $iSrcX
+    If $iSrcY + $iSrcH > $iH Then $iSrcH = $iH - $iSrcY
+    If $iSrcW <= 0 Or $iSrcH <= 0 Then Return
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, _
+            Render_WorldToScreenX($iAssetWorldX + $iSrcX), Render_WorldToScreenY($iAssetWorldY + $iSrcY), _
+            Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
+EndFunc
+
+;--- Salle des profs : l'horloge ------------------------------------------------
+
+; Origine de lib.Earth : son bitmap (earth.png) est a (-154, -6) dans le symbole,
+; dessine a $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6.
+Global Const $DECOR_STAFF_EARTH_ORIGIN_DX = 154
+Global Const $DECOR_STAFF_EARTH_ORIGIN_DY = 0
+
+Func DecorAnim_DrawStaffRoomClock($hGraphics)
+    Local $iOriginX = $STAFF_ROOM_RENDER_X + $DECOR_STAFF_EARTH_ORIGIN_DX
+    Local $iOriginY = $STAFF_ROOM_RENDER_Y + $DECOR_STAFF_EARTH_ORIGIN_DY
+    DecorAnim_DrawWorld($hGraphics, $DECOR_ANIM_CLOCK, DecorAnim_LoopColumn($DECOR_ANIM_CLOCK), $iOriginX, $iOriginY)
+    ; Le bord de la salle (salle-prof2.png, dessinee apres l'horloge dans le
+    ; statique) mord sur le cadre : il repasse devant.
+    Local $iCellX = $iOriginX - $g_aDecorAnimDefs[$DECOR_ANIM_CLOCK][$DECOR_ANIM_ORIGIN_X] - $STAFF_ROOM_RENDER_X
+    Local $iCellY = $iOriginY - $g_aDecorAnimDefs[$DECOR_ANIM_CLOCK][$DECOR_ANIM_ORIGIN_Y] - $STAFF_ROOM_RENDER_Y
+    DecorAnim_RedrawAssetRegion($hGraphics, $ASSET_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y, $iCellX, $iCellY, _
+            $g_aDecorAnimDefs[$DECOR_ANIM_CLOCK][$DECOR_ANIM_CELL_W], $g_aDecorAnimDefs[$DECOR_ANIM_CLOCK][$DECOR_ANIM_CELL_H])
+EndFunc
+
+;--- Classe : aquarium et fenetres --------------------------------------------
+
+; Origine de lib.Aquarium dans la salle de maths : son bac de saletes
+; (aquarium_flask.png, a (-21, -16) dans le symbole) est dessine a +254, +62.
+Global Const $DECOR_AQUARIUM_ORIGIN_DX = 275
+Global Const $DECOR_AQUARIUM_ORIGIN_DY = 78
+; Origine de lib.Sun pour une fenetre, depuis le coin bas-gauche de la fenetre
+; ($g_aWallStreetWindowX/Y) : son faisceau (light 2, a (-91, -70) dans le
+; symbole) etait dessine a -86, -71.
+Global Const $DECOR_WINDOW_SUN_ORIGIN_DX = 5
+Global Const $DECOR_WINDOW_SUN_ORIGIN_DY = -1
+
+; Lumiere d'une fenetre a la colonne $iColumn (-1 = rien).
+Func DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallWorldX, $iWallWorldY, $iWindow, $iColumn)
+    If $iColumn < 0 Then Return
+    DecorAnim_DrawWorld($hGraphics, $DECOR_ANIM_WINDOW_SUN, $iColumn, _
+            $iWallWorldX + $g_aWallStreetWindowX[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DX, _
+            $iWallWorldY + $g_aWallStreetWindowY[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DY, _
+            DecorAnimRules_WindowSunAlpha($iRoom))
+EndFunc
+
+; Colonne courante de la lumiere d'une fenetre.
+Func DecorAnim_WindowSunColumn($iRoom, $iWindow)
+    Local $fClosingMs = -1
+    If $g_aWallStreetWindowCloseTimer[$iRoom][$iWindow] <> 0 Then
+        $fClosingMs = TimerDiff($g_aWallStreetWindowCloseTimer[$iRoom][$iWindow])
+        If $fClosingMs >= $DECOR_WINDOW_SUN_CLOSING_MS Then $g_aWallStreetWindowCloseTimer[$iRoom][$iWindow] = 0
+    EndIf
+    Return DecorAnimRules_WindowSunColumn($g_aWallStreetWindowSun[$iRoom][$iWindow] <> 0, $fClosingMs)
+EndFunc
+
+; Decor anime de la salle active, juste apres le blit de son calque (et le mur
+; masque de la salle 1) : a la place qu'il occupait en fin de bloc de la salle.
+Func Render_DrawActiveRoomLiveDecor($hGraphics)
+    Local $iRoom = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
+    If $iRoom < 0 Or $iRoom > 2 Then Return
+    Local $iRoomX = $g_tScene[$SCENE_ACTIVE_ROOM_X]
+    Local $iRoomY = $g_tScene[$SCENE_ACTIVE_ROOM_Y]
+
+    If $iRoom = 1 Then
+        DecorAnim_DrawWorld($hGraphics, $DECOR_ANIM_AQUARIUM, DecorAnim_LoopColumn($DECOR_ANIM_AQUARIUM), _
+                $iRoomX + $DECOR_AQUARIUM_ORIGIN_DX, $iRoomY + $DECOR_AQUARIUM_ORIGIN_DY)
+        ; L'armoire voisine etait dessinee apres l'aquarium dans le plan.
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE_FLIP, $iRoomX + 295, $iRoomY + 65)
+    EndIf
+
+    Local $iWallX = 0, $iWallY = 0
+    Render_GetWallStreetWindowBase($iRoom, $iWallX, $iWallY)
+    For $i = 0 To 3
+        DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallX, $iWallY, $i, DecorAnim_WindowSunColumn($iRoom, $i))
+    Next
+EndFunc

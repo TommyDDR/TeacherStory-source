@@ -81,6 +81,11 @@
 ; dependance au jeu (tests/test_home_medic.au3).
 #include "MedicClipsData.au3"
 #include "HomeMedicRules.au3"
+; Animations de decor tirees du .fla de l'original (#1177) : feuilles generees
+; par tools/build_decor_anims.au3 et choix purs (etapes, lumiere des fenetres).
+; Sans dependance au jeu (tests/test_decor_anims.au3), lus par DecorAnims.au3.
+#include "DecorAnimsData.au3"
+#include "DecorAnimRules.au3"
 ; Parole de James deformee sous le chapeau templier (#1154). Sans dependance au
 ; jeu (tests/test_teacher_speech.au3), lu par TeacherCutscene.au3.
 #include "TeacherSpeech.au3"
@@ -1956,6 +1961,9 @@ Global Enum _
         $HUD_SLOT_ACTION, _
         $HUD_SLOT_SKILL_ADD
 Global $g_aWallStreetWindowSun[3][4]
+; Fenetre en train de se fermer (lumiere en faisceau etroit, issue #1177) :
+; TimerInit() du clic, 0 sinon.
+Global $g_aWallStreetWindowCloseTimer[3][4]
 Global $g_iHudHoverType = $HUD_SLOT_NONE
 Global $g_iHudHoverIndex = -1
 ; True quand le curseur est au-dessus de la vue de jeu : dans ce cas
@@ -2256,6 +2264,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Vieux.au3"
 #include "RenderEffects.au3"
 #include "DecorFx.au3"
+#include "DecorAnims.au3"
 #include "ForeignAssistant.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
@@ -2575,6 +2584,7 @@ Func Game_FinalizeLoadedState()
         Bus_ResetForCourse()
         StreetActor_ResetAll()
         JamesScooter_Reset()
+        Scene_RandomizeWallStreetWindows()
     EndIf
     Skills_EnsureTeacherState()
     ; Partie chargee : James fatigue s'il se retrouve a la maison, comme a toute
@@ -6199,6 +6209,14 @@ Func Render_DrawScene()
     ; dessine desormais par frame juste apres son blit (issue #565).
     If Scene_IsSchool() And Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = 0 And $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         Render_DrawActiveRoomMaskedWallOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
+    ; Decor anime de l'original (issue #1177), sorti des couches statiques et
+    ; redessine a sa place : aquarium et lumiere des fenetres de la salle active,
+    ; horloge sous la salle des profs.
+    If Scene_IsSchool() Then
+        Render_DrawActiveRoomLiveDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ElseIf Scene_IsStaffRoom() Then
+        DecorAnim_DrawStaffRoomClock($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
     Perf_End($PERF_SECTION_STATIC)
     Render_DrawShockwaves()

@@ -625,7 +625,8 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
 
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HORLOGE, $STAFF_ROOM_RENDER_X + 215, $STAFF_ROOM_RENDER_Y + 90)
+    ; L'horloge (et sa trotteuse) est animee : DecorAnim_DrawStaffRoomClock, a
+    ; chaque image apres le statique (issue #1177).
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y)
     Render_DrawStaffRoomDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $STAFF_ROOM_RENDER_X + 151, $STAFF_ROOM_RENDER_Y + 23)

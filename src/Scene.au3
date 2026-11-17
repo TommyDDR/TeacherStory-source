@@ -1273,18 +1273,40 @@ Func Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY)
             Local $iBottomLeftY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$iWindow])
 
             If Scene_IsPointInsideIsoWallWindow($iMouseX, $iMouseY, $iBottomLeftX, $iBottomLeftY, $iWindowWidth, $iWindowHeight) Then
-                ; Clic sur la fenetre : onomatopee de rideau flottante ("Frout.")
-                ; + bruit de vent, en plus du toggle soleil existant.
-                Teacher_SpawnTapText($iMouseX, $iMouseY, L10n_Get("CurtainNoise"), 0xFFFFFF)
-                Sound_PlaySfx("assets/sounds/sfx/70__SFX_windDouble.wav")
-                $g_aWallStreetWindowSun[$iWall][$iWindow] = 1 - $g_aWallStreetWindowSun[$iWall][$iWindow]
-                Render_RebuildStaticScene()
+                Scene_ToggleWallStreetWindow($iWall, $iWindow, $aWallWorldX[$iWall], $aWallWorldY[$iWall], $iWindowWidth, $iWindowHeight)
                 Return True
             EndIf
         Next
     Next
 
     Return False
+EndFunc
+
+; Clic sur une fenetre (Manager.hx l. 2121) : ouverte, elle se ferme en jouant
+; son clip (faisceau etroit, puis plus rien) ; fermee, elle se rouvre d'un coup.
+; Bruit de rideau (« Frout. ») au-dessus de la fenetre et vent a Lib.rnd(0.1, 0.2).
+; La lumiere de la salle active est dessinee a chaque image ; celle d'une autre
+; salle est cuite dans les couches statiques, a reconstruire.
+Func Scene_ToggleWallStreetWindow($iWall, $iWindow, $iWallWorldX, $iWallWorldY, $iWindowWidth, $iWindowHeight)
+    Local $bOpen = ($g_aWallStreetWindowSun[$iWall][$iWindow] <> 0)
+    $g_aWallStreetWindowSun[$iWall][$iWindow] = ($bOpen ? 0 : 1)
+    $g_aWallStreetWindowCloseTimer[$iWall][$iWindow] = ($bOpen ? TimerInit() : 0)
+    Teacher_SpawnTapTextAtWorld($iWallWorldX + $g_aWallStreetWindowX[$iWindow] + Int($iWindowWidth / 2), _
+            $iWallWorldY + $g_aWallStreetWindowY[$iWindow] - Int($iWindowWidth / 4) - $iWindowHeight, _
+            L10n_Get("CurtainNoise"), 0xFFFFFF)
+    Sound_PlaySfxEx("assets/sounds/sfx/70__SFX_windDouble.wav", Random($DECOR_WINDOW_SFX_VOLUME_MIN, $DECOR_WINDOW_SFX_VOLUME_MAX))
+    If $iWall <> Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) Then Render_RebuildStaticScene()
+EndFunc
+
+; Fenetres ouvertes ou fermees au hasard a chaque cours (Manager.hx l. 2102 :
+; open = rseed.random(2) == 0).
+Func Scene_RandomizeWallStreetWindows()
+    For $iWall = 0 To 2
+        For $iWindow = 0 To 3
+            $g_aWallStreetWindowSun[$iWall][$iWindow] = Random(0, 1, 1)
+            $g_aWallStreetWindowCloseTimer[$iWall][$iWindow] = 0
+        Next
+    Next
 EndFunc
 
 ; Vrai si le point ecran survole une fenetre de classe (wall street), sans effet
@@ -1377,6 +1399,9 @@ EndFunc
 ; Videoprojecteur : bascule desormais dispatchee par salle
 ; (Scene_ToggleVideoprojecteurByRoom) depuis le resolveur d'occlusion (#721).
 
+Global Const $SCENE_FISH_TANK_SFX_COOLDOWN_MS = 1000
+Global $g_hSceneFishTankSfxTimer = 0
+
 Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
     Local $iLeft = 0
     Local $iTop = 0
@@ -1385,7 +1410,11 @@ Func Scene_HandleAquariumClick($iMouseX, $iMouseY)
 
     Render_GetAquariumScreenBounds($iLeft, $iTop, $iRight, $iBottom)
     If HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
-        Sound_PlaySfx("assets/sounds/sfx/38__SFX_fishTank.wav")
+        ; cd.hasSet("fishTank", 30) de l'original : une fois par seconde au plus.
+        If $g_hSceneFishTankSfxTimer = 0 Or TimerDiff($g_hSceneFishTankSfxTimer) >= $SCENE_FISH_TANK_SFX_COOLDOWN_MS Then
+            $g_hSceneFishTankSfxTimer = TimerInit()
+            Sound_PlaySfx("assets/sounds/sfx/38__SFX_fishTank.wav")
+        EndIf
         Return True
     EndIf
 

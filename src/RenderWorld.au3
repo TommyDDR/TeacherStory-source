@@ -1226,8 +1226,12 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iRoom2X + 189, $iRoom2Y + 23)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom2X + 239, $iRoom2Y + 39)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM_FLASK, $iRoom2X + 254, $iRoom2Y + 62)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 258, $iRoom2Y + 48)
+    ; Aquarium : anime dans la salle active (Render_DrawActiveRoomLiveDecor,
+    ; issue #1177), fige ailleurs.
+    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 1 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM_FLASK, $iRoom2X + 254, $iRoom2Y + 62)
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_AQUARIUM, $iRoom2X + 258, $iRoom2Y + 48)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE_FLIP, $iRoom2X + 295, $iRoom2Y + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_PROF_MUR, $iRoom2X + 112, $iRoom2Y + 43)
     Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_2] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE), $iRoom2X + 86, $iRoom2Y + 43)
@@ -1321,7 +1325,7 @@ Func Render_DrawRoomsForegroundToGraphics($hGraphics, $iMinRoom)
         If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
         EndIf
-        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
+        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31)
     EndIf
 
     If $iMinRoom <= 3 Then
@@ -1342,7 +1346,7 @@ Func Render_DrawRoomsForegroundToGraphics($hGraphics, $iMinRoom)
         If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
         EndIf
-        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
+        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32)
     EndIf
 
     Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
@@ -1371,7 +1375,7 @@ Func Render_DrawRoomsForegroundFixedToGraphics($hGraphics, $iMinRoom)
         If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
         EndIf
-        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
+        Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31)
     EndIf
 
     If $iMinRoom <= 3 Then
@@ -1387,7 +1391,7 @@ Func Render_DrawRoomsForegroundFixedToGraphics($hGraphics, $iMinRoom)
         If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
             Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
         EndIf
-        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
+        Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32)
     EndIf
 
     Render_DrawClassroomFrontWallToGraphics($hGraphics, 2, $ASSET_WALL_FRONT, $iRoom3X + 6, $iRoom3Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
@@ -1462,7 +1466,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
         EndIf
 
         Render_DrawClassroomFrontWallToGraphics($hGraphics, 0, $ASSET_WALL_FRONT, $iRoom1X + 6, $iRoom1Y + 86, $iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-        Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32, $ASSET_SOLEIL_1)
+        Render_DrawWallStreetWindowSuns($hGraphics, 0, $iRoom1X + 48, $iRoom1Y + 32)
     EndIf
 
     If $iMaxRoom >= 2 Then
@@ -1484,7 +1488,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
             If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] Then
                 Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom2X + 130, $iRoom2Y + 124)
             EndIf
-            Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31, $ASSET_SOLEIL_1)
+            Render_DrawWallStreetWindowSuns($hGraphics, 1, $iRoom2X + 48, $iRoom2Y + 31)
         EndIf
     EndIf
 
@@ -1509,7 +1513,7 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
             If $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] Then
                 Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR_ON, $iRoom3X + 32, $iRoom3Y + 86)
             EndIf
-            Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32, $ASSET_SOLEIL_3)
+            Render_DrawWallStreetWindowSuns($hGraphics, 2, $iRoom3X + 48, $iRoom3Y + 32)
         EndIf
     EndIf
 
@@ -1660,20 +1664,31 @@ Func Render_DrawGroundReflectionWorldToGraphics($hGraphics, $iReflectionAsset, $
     Render_DrawAssetWorldToGraphics($hGraphics, $iReflectionAsset, $iWorldX, $iWorldY + $iOffsetY)
 EndFunc
 
-Func Render_DrawWallStreetWindowSuns($hGraphics, $iWallIndex, $iWallWorldX, $iWallWorldY, $iAsset)
-    Local $iBaseScreenX = Render_WorldToScreenX($iWallWorldX)
-    Local $iBaseScreenY = Render_WorldToScreenY($iWallWorldY)
-    Local $iSunWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
-    Local $iSunHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
-
+; Lumiere des fenetres ouvertes d'une salle, cuite dans sa couche. Celle de la
+; salle ACTIVE n'y est pas : elle s'anime a la fermeture et se dessine a chaque
+; image (Render_DrawActiveRoomLiveDecor, issue #1177).
+Func Render_DrawWallStreetWindowSuns($hGraphics, $iWallIndex, $iWallWorldX, $iWallWorldY)
+    If $iWallIndex = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) Then Return
     For $i = 0 To 3
-        If $g_aWallStreetWindowSun[$iWallIndex][$i] = 0 Then
-            ContinueLoop
-        EndIf
-        Local $iSunX = $iBaseScreenX + Render_ScaledSize($g_aWallStreetWindowX[$i] + 36) - $iSunWidth
-        Local $iSunY = $iBaseScreenY + Render_ScaledSize($g_aWallStreetWindowY[$i] + 10) - $iSunHeight + 1
-        Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iSunX, $iSunY, $WORLD_RENDER_SCALE)
+        If $g_aWallStreetWindowSun[$iWallIndex][$i] = 0 Then ContinueLoop
+        DecorAnim_DrawWindowSun($hGraphics, $iWallIndex, $iWallWorldX, $iWallWorldY, $i, $DECOR_WINDOW_SUN_COL_OPEN)
     Next
+EndFunc
+
+; Coin des fenetres du mur sur rue de la salle $iRoom (0..2) : meme base que les
+; clics et le survol (Scene_HandleWallStreetWindowClick).
+Func Render_GetWallStreetWindowBase($iRoom, ByRef $iWallX, ByRef $iWallY)
+    Switch $iRoom
+        Case 1
+            $iWallX = $g_tScene[$SCENE_ROOM_2_X] + 48
+            $iWallY = $g_tScene[$SCENE_ROOM_2_Y] + 31
+        Case 2
+            $iWallX = $g_tScene[$SCENE_ROOM_3_X] + 48
+            $iWallY = $g_tScene[$SCENE_ROOM_3_Y] + 32
+        Case Else
+            $iWallX = $g_tScene[$SCENE_ROOM_1_X] + 48
+            $iWallY = $g_tScene[$SCENE_ROOM_1_Y] + 32
+    EndSwitch
 EndFunc
 
 Func Render_GetBonaparteScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, ByRef $iBottom)

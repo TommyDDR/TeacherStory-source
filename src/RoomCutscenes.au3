@@ -1438,6 +1438,8 @@ Func School_BeginCourseArrival()
     ; relance le scooter (JamesScooter_ArrivalBegin) dans la variante concernee.
     StreetActor_ResetAll()
     JamesScooter_Reset()
+    ; Fenetres ouvertes ou fermees au hasard pour ce cours (issue #1177).
+    Scene_RandomizeWallStreetWindows()
     ; Coupe toute roulette encore en cours (et son SFX) avant l'entree : sinon
     ; une roulette residuelle finirait son animation/ses sons pendant la
     ; cinematique. La seule roulette doit etre celle du tirage de fin (#417).
