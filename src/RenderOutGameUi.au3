@@ -747,8 +747,6 @@ Func RenderOutGameUi_DrawGameView()
     ; l'overlay d'erreur, dont il partage la chrome.
     PetUnlockOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
-    CutsceneEditor_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
-
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hFinalGraphics
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iFinalHeight

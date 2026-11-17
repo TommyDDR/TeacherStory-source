@@ -368,6 +368,14 @@ Func MissionEnd_Continue()
     ; Libere le bitmap plein ecran de la couche en cache, inutile hors bilan.
     RenderOutGameUi_DisposeCacheLayer($OUT_UI_CACHE_MISSION_END)
 
+    ; James survit a son craquage : on le ramene a 1 PV (il etait a 0 depuis la
+    ; crise de nerfs), qu'il parte en arret maladie (jauge plus vide pendant la
+    ; convalescence) ou que la mission soit validee sur ce cours (issue #1175 :
+    ; il rentrait au hub a 0 PV). Avant la validation, qui sauvegarde.
+    If $iCause = $MISSION_END_CAUSE_GAMEOVER And Int($g_tScene[$SCENE_PROF_HP]) < 1 Then
+        $g_tScene[$SCENE_PROF_HP] = 1
+    EndIf
+
     If $bValidated Then
         Mission_ValidateAndGoHome()
         Return
@@ -379,10 +387,6 @@ Func MissionEnd_Continue()
     ; perdu devient une cellule "arret maladie" sur la timeline.
     If $iCause = $MISSION_END_CAUSE_GAMEOVER Then
         Scene_SetActiveScene($SCENE_TYPE_HOME)
-        ; James survit a son craquage : on le ramene a 1 PV (il etait a 0 depuis
-        ; la crise de nerfs) au moment de partir en arret maladie, pour que sa
-        ; jauge n'apparaisse plus vide pendant la convalescence.
-        $g_tScene[$SCENE_PROF_HP] = 1
         ; James alite : on le positionne a l'emplacement "malade" (le clip
         ; malade de la feuille est rendu a partir de cette position monde).
         $g_tScene[$SCENE_PROF_X] = 185

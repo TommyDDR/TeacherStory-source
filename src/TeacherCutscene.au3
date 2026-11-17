@@ -265,8 +265,24 @@ Global $g_fTeacherCutsceneOverlayAlphaTarget = 0.0
 Global $g_iTeacherCutsceneOverlayDurationMs = 0
 Global $g_hTeacherCutsceneOverlayTimer = 0
 
+; Fondu enchaine de l'original (fx.crossFade(col, fade, gap) : un voile plein
+; ecran monte a 1 en $fade ms, tient, et redescend a 0 en $fade ms a partir de
+; $gap + $fade ms). Joue par le verbe $SKS_CROSSFADE des partitions (« Anecdote
+; captivante », « Documentaire »). Dessine sous le HUD par-dessus la scene, en
+; melange normal : la couche d'effets du moteur de particules est additive, un
+; voile noir y serait invisible (issue #1175 : il y sortait blanc).
+Global $g_iTeacherCutsceneCrossFadeColor = 0x000000
+Global $g_iTeacherCutsceneCrossFadeMs = 0
+Global $g_iTeacherCutsceneCrossFadeGapMs = 0
+Global $g_hTeacherCutsceneCrossFadeTimer = 0
+
 Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
+EndFunc
+
+; Vrai si la cinematique en cours est celle qui se terminera par $sCallbackName.
+Func TeacherCutscene_IsRunningWithCallback($sCallbackName)
+    Return TeacherCutscene_IsActive() And ($g_sTeacherCutsceneCallback == $sCallbackName)
 EndFunc
 
 ; Vrai quand une bulle SAY est affichee. Couvre les SAY synchrones comme async,
@@ -1165,17 +1181,9 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_hTeacherCutsceneSayTimer = TimerInit()
 
         Case $TCS_SPLASH_SCREEN
-            $g_sTeacherCutsceneSplashText = String($g_aTeacherCutsceneSteps[$iIdx][1])
-            $g_iTeacherCutsceneSplashDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
-            $g_hTeacherCutsceneSplashTimer = TimerInit()
-            Local $iColor = Int($g_aTeacherCutsceneSteps[$iIdx][3])
-            If $iColor = 0 Then $iColor = $TCS_SPLASH_DEFAULT_COLOR
-            $g_iTeacherCutsceneSplashColor = $iColor
-            Local $iOutline = Int($g_aTeacherCutsceneSteps[$iIdx][4])
-            If $iOutline = 0 Then $iOutline = $TCS_SPLASH_OUTLINE_COLOR
-            $g_iTeacherCutsceneSplashOutlineColor = $iOutline
-            $g_iTeacherCutsceneSplashEdge = Int($g_aTeacherCutsceneSteps[$iIdx][5])
-            $g_iTeacherCutsceneSplashMode = Int($g_aTeacherCutsceneSteps[$iIdx][6])
+            TeacherCutscene_ShowSplash(String($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]), _
+                    Int($g_aTeacherCutsceneSteps[$iIdx][3]), Int($g_aTeacherCutsceneSteps[$iIdx][4]), _
+                    Int($g_aTeacherCutsceneSteps[$iIdx][5]), Int($g_aTeacherCutsceneSteps[$iIdx][6]))
 
         Case $TCS_CHARACTER_SHAKE
             $g_iTeacherCutsceneCharShakeDeltaX = Int($g_aTeacherCutsceneSteps[$iIdx][1])
@@ -1737,6 +1745,28 @@ Func TeacherCutscene_SayDurationMs($sText)
     Return $iMs
 EndFunc
 
+; Lance le fondu enchaine (fx.crossFade). $iRgb : couleur RGB du voile.
+Func TeacherCutscene_StartCrossFade($iRgb, $iFadeMs, $iGapMs)
+    $g_iTeacherCutsceneCrossFadeColor = BitAND(Int($iRgb), 0x00FFFFFF)
+    $g_iTeacherCutsceneCrossFadeMs = Int($iFadeMs)
+    $g_iTeacherCutsceneCrossFadeGapMs = Int($iGapMs)
+    $g_hTeacherCutsceneCrossFadeTimer = TimerInit()
+EndFunc
+
+; Opacite courante du fondu enchaine (0 quand il est fini ou absent).
+Func TeacherCutscene_GetCrossFadeAlpha()
+    If $g_hTeacherCutsceneCrossFadeTimer = 0 Then Return 0.0
+    Local $fFade = $g_iTeacherCutsceneCrossFadeMs
+    If $fFade < 1 Then $fFade = 1
+    Local $fT = TimerDiff($g_hTeacherCutsceneCrossFadeTimer)
+    Local $fBackAt = $g_iTeacherCutsceneCrossFadeGapMs + $fFade
+    If $fT < $fFade Then Return $fT / $fFade
+    If $fT < $fBackAt Then Return 1.0
+    If $fT < $fBackAt + $fFade Then Return 1.0 - (($fT - $fBackAt) / $fFade)
+    $g_hTeacherCutsceneCrossFadeTimer = 0
+    Return 0.0
+EndFunc
+
 ; Remplit toute la zone logique (game view + HUD) d'un calque de couleur
 ; semi-opaque. $fAlpha 0..1, $iColor RGB. No-op si alpha <= 0.
 Func TeacherCutscene_FillLogicalOverlay($hGraphics, $fAlpha, $iColor)
@@ -1760,6 +1790,8 @@ Func TeacherCutscene_DrawUnderHudOverlays($hGraphics)
     If TeacherCutscene_GetOverlay($TCS_OVERLAY_UNDER_HUD, $fAlpha, $iColor) Then
         TeacherCutscene_FillLogicalOverlay($hGraphics, $fAlpha, $iColor)
     EndIf
+    Local $fCrossFade = TeacherCutscene_GetCrossFadeAlpha()
+    If $fCrossFade > 0 Then TeacherCutscene_FillLogicalOverlay($hGraphics, $fCrossFade, $g_iTeacherCutsceneCrossFadeColor)
 EndFunc
 
 ; Dessine les overlays SAY (popup au-dessus de James) et SPLASH_SCREEN
@@ -1799,6 +1831,23 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
     If $g_sTeacherCutsceneSplashText <> "" Then
         TeacherCutscene_DrawSplashScreen($hGraphics, $g_sTeacherCutsceneSplashText, $g_iTeacherCutsceneSplashColor, $g_iTeacherCutsceneSplashOutlineColor)
     EndIf
+EndFunc
+
+; Arme le splash plein ecran (texte + contour), toujours asynchrone : il
+; s'efface seul au bout de $iDurationMs (TeacherCutscene_UpdateAsyncOverlays).
+; Appele par le step $TCS_SPLASH_SCREEN et par le verbe $SKS_SPLASH des
+; partitions (bandeaux de fin de cours et de crise de nerfs, issue #1175).
+; Couleurs a 0 = celles par defaut du splash.
+Func TeacherCutscene_ShowSplash($sText, $iDurationMs, $iColor = 0, $iOutline = 0, $iEdge = $TCS_SPLASH_EDGE_NONE, $iMode = $TCS_SPLASH_MODE_CENTER)
+    $g_sTeacherCutsceneSplashText = String($sText)
+    $g_iTeacherCutsceneSplashDurationMs = Int($iDurationMs)
+    $g_hTeacherCutsceneSplashTimer = TimerInit()
+    If Int($iColor) = 0 Then $iColor = $TCS_SPLASH_DEFAULT_COLOR
+    $g_iTeacherCutsceneSplashColor = Int($iColor)
+    If Int($iOutline) = 0 Then $iOutline = $TCS_SPLASH_OUTLINE_COLOR
+    $g_iTeacherCutsceneSplashOutlineColor = Int($iOutline)
+    $g_iTeacherCutsceneSplashEdge = Int($iEdge)
+    $g_iTeacherCutsceneSplashMode = Int($iMode)
 EndFunc
 
 Func TeacherCutscene_DrawSplashScreen($hGraphics, $sText, $iColor, $iOutlineColor)
@@ -2047,7 +2096,7 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
                 TeacherCutscene_StartScreenShake(0, $SCHOOL_DOOR_SHAKE_DELTA_Y, $SCHOOL_DOOR_SHAKE_DURATION_MS, $SCHOOL_DOOR_SHAKE_OSCILLATIONS)
             EndIf
             $g_bSchoolIntroDoorOpen = $bValue
-            Render_InvalidateAllCaches()
+            Render_RefreshClassroomDoor()
         Case "staff_room_go_to_class_used"
             $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bValue
         Case "home_pyjama"

@@ -1055,6 +1055,16 @@ Func Render_DrawRoomPlanOtherBackFixedToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_4, -120, 138)
 EndFunc
 
+; La porte de la salle active vient de s'ouvrir ou de se fermer : elle est cuite
+; dans le cache du plan de sa salle (dont la cle porte l'etat de la porte, il se
+; refait seul) et dans le decor statique, seul a reconstruire. Avant l'issue
+; #1175, chaque ouverture passait par Render_InvalidateAllCaches, qui jetait
+; aussi les composites de tables, le HUD et les panneaux : leur recuisson a la
+; frame suivante faisait un a-coup visible quand James passait la porte.
+Func Render_RefreshClassroomDoor()
+    Render_RebuildStaticScene()
+EndFunc
+
 ; Mapping classroom_index -> room_number : 0 -> Room1, 1 -> Room2, 2 -> Room3.
 ; Retourne True si la porte de la salle $iRoomNumber doit etre dessinee
 ; ouverte (cutscene d'arrivee active ET salle ciblee = salle active).

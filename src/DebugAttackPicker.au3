@@ -26,7 +26,7 @@
 ; pave numerique) ne repond tant qu'il est ouvert -- les lettres vont au filtre.
 ; Le clic est garde dans la chaine modale de Input_HandleMouse, comme BuyPopup.
 ;
-; Textes non traduits, comme le badge DEBUG RANDOM_HAND et les editeurs F7/F8.
+; Textes non traduits, comme le badge DEBUG RANDOM_HAND et la grille F8.
 
 ;--- Etat ------------------------------------------------------------------
 

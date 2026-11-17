@@ -678,7 +678,7 @@ Func SkillScore_BuildDocumentary($iSkillId, $iTarget)
             [$SKS_FACE, 2, 0, 0, 0, 0, 0], _
             [$SKS_WAIT, 300, 0, 0, 0, 0, 1], _
             [$SKS_POSE, $SKS_TA_POINT_COOL, 0, 0, 0, 0, 0], _
-            [$SKS_CROSSFADE, 1200, 200, 0, 0, 0, 0], _
+            [$SKS_CROSSFADE, 1200, 200, 0x000000, 0, 0, 0], _
             [$SKS_WAIT, 1200, 0, 0, 0, 0, 1], _
             [$SKS_SAY, "", 0, "", "", 0, 0], _
             [$SKS_POSE, $SKS_TA_LISTEN, 0, 0, 0, 0, 0], _
@@ -1153,7 +1153,7 @@ Func SkillScore_BuildOldStory($iSkillId, $iTarget)
             [$SKS_POSE, $SKS_TA_EXPLAIN, 0, 0, 0, 0, 0], _
             [$SKS_SAY, "T_OldStory1", 0, "", "", 0, 0], _
             [$SKS_WAIT, 1500, 0, 0, 0, 0, 1], _
-            [$SKS_CROSSFADE, 700, 200, 0, 0, 0, 0], _
+            [$SKS_CROSSFADE, 700, 200, 0x000000, 0, 0, 0], _
             [$SKS_WAIT, 800, 0, 0, 0, 0, 1], _
             [$SKS_FACE, 1, 0, 0, 0, 0, 0], _
             [$SKS_TELEPORT, 4, -1, 0, 0, 0, 0], _

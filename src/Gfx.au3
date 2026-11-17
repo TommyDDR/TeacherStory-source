@@ -546,10 +546,11 @@ EndFunc
 ; personnage, en coordonnées MONDE de sa tête. Le seul émetteur porté qui prend une
 ; CHAÎNE : il ne passe donc pas par Gfx_Dispatch, dont la signature n'en porte pas.
 ; Les arguments sont ceux du source, dans l'ordre du portage (Fx_Symbols).
+; Issue #1175 : la volée s'affiche en « tap » (Teacher_SpawnTapTextAtWorld), fine
+; et nette, au lieu des textes de la couche d'effets ; $bSlow n'a plus d'effet,
+; le tap a sa propre cadence.
 Func Gfx_PlaySymbolsAtWorld($iWorldX, $iWorldY, $sText, $iCount, $bSlow = False, $iDx = 0, $iDy = 0, $iColor = -1)
-    If Not $g_bGfxReady Then
-        Return False
-    EndIf
+    #forceref $bSlow
     ; Mise en scene avancee en accelere, animations coupees (US #1075).
     If Anim_IsMuted() Then
         Return False
@@ -558,8 +559,18 @@ Func Gfx_PlaySymbolsAtWorld($iWorldX, $iWorldY, $sText, $iCount, $bSlow = False,
         Return False
     EndIf
 
-    Fx_Symbols(Gfx_WorldToLayerX($iWorldX), Gfx_WorldToLayerY($iWorldY), $sText, $iCount, $bSlow, $iDx, $iDy, $iColor)
+    Local $iRgb = Gfx_ResolveTextRgb($iColor, $FX_COL_SYMBOLS)
+    For $i = 0 To $iCount - 1
+        Teacher_SpawnTapTextAtWorld($iWorldX, $iWorldY, $sText, $iRgb, $i, $iDx, $iDy)
+    Next
     Return True
+EndFunc
+
+; Couleur RGB d'un texte d'effet joue en « tap » : l'index de palette demande, ou
+; la couleur source de l'effet ($PAL_SOURCE) ; blanc si le moteur n'est pas pret.
+Func Gfx_ResolveTextRgb($iColor, $iFxColor)
+    If Not $g_bGfxReady Then Return 0xFFFFFF
+    Return Engine_ResolveRgb($iColor, $iFxColor)
 EndFunc
 
 ; Point où atterrit un effet visant James, en coordonnées de COUCHE : sa TÊTE,

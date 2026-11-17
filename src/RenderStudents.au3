@@ -298,8 +298,9 @@ Func Render_DrawDepthSortedClassroom()
     Local $iActorCount = 0
     ; James dans le couloir (US #830) : il sort du tri de profondeur, il est
     ; dessine plus tard avec le livreur, apres le calque foreground (cf.
-    ; Render_DrawSchoolCorridorActors).
-    If Not Teacher_IsInCorridor() Then
+    ; Render_DrawSchoolCorridorActors). Dans la rue (fuite de la crise de nerfs,
+    ; issue #1175), il est dessine apres le decor de la rue (Render_DrawScene).
+    If Not Teacher_IsInCorridor() And Not Teacher_IsInStreet() Then
         $aActorDepthY[0] = Render_GetTeacherDepthY()
         $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
         $aActorStudent[0] = -1

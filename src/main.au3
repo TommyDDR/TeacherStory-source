@@ -504,6 +504,9 @@ Global Const $TCS_TAP_TEXT_LIFE_MS = 700
 Global Const $TCS_TAP_TEXT_RISE_PX = 10
 Global Const $TCS_TAP_TEXT_FONT_SIZE = 1
 Global Const $TCS_TAP_TEXT_STAGGER_MS = 250
+; Pas de l'eparpillement horizontal d'une rafale de « tap » (TapScatter_OffsetX) :
+; x += 0, 5, 10 px de design (issue #1121).
+Global Const $TCS_TAP_TEXT_SCATTER_PX = 5
 ; Fraction de la duree de vie a partir de laquelle le texte commence a
 ; disparaitre : avant, il monte (decelere jusqu'a l'arret) en restant opaque ;
 ; apres, il s'efface en fondu.
@@ -2277,7 +2280,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "MoveTableAnim.au3"
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
-#include "CutsceneEditor.au3"
 #include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
@@ -4857,10 +4859,6 @@ Func Input_Handle()
     ; (main debug, slot du selecteur, clics debug du panneau eleve, mode debug
     ; de Chez soi) devient du meme coup inaccessible.
     If Not $GAME_IS_RELEASE Then
-        If CutsceneEditor_HandleKeyboard() Then
-            CutsceneEditor_HandleMouse()
-            Return
-        EndIf
         ; F8 : grille de navigation de la salle active (#if debug de l'original).
         NavClass_HandleDebugKey()
         ; Selecteur d'attaque du mode debug (US #1016) : modal cote clavier. Tant
@@ -5750,9 +5748,11 @@ Func Game_Update()
         ReplayText_Update()
         DecorFx_Update()
         ; Acteurs de rue : coupes avec les animations (US #1075), rearmes a
-        ; chaque bascule par Anim_Toggle. Le scooter de James, lui, joue dans la
+        ; chaque bascule par Anim_Toggle, et retenus pendant la cinematique
+        ; d'arrivee (issue #1175). Le scooter de James, lui, joue dans la
         ; cinematique d'arrivee et en suit le mode instantane.
-        If Not Anim_IsDisabled() Then
+        Local $bStreetActorsFree = StreetActor_UpdateArrivalHold() And Not Anim_IsDisabled()
+        If $bStreetActorsFree Then
             Bus_Update()
             PassantDog_Update()
             Skater_Update()
@@ -5760,7 +5760,7 @@ Func Game_Update()
             Moto_Update()
         EndIf
         JamesScooter_Update()
-        If Not Anim_IsDisabled() Then Vieux_Update()
+        If $bStreetActorsFree Then Vieux_Update()
         ; Vieillissement des nuages de fumee des deux vehicules, en un seul
         ; passage et HORS de leurs automates : un nuage deja cree continue de
         ; s'estomper meme apres le depart du vehicule (issue #980).
@@ -6251,6 +6251,9 @@ Func Render_DrawScene()
         ; Le vieux passe DERRIERE le bus (issue #772) : il marche sur le trottoir
         ; du fond, le bus roule sur la chaussee au premier plan.
         Render_DrawAbriToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
+        ; James qui fuit dans la rue (crise de nerfs, issue #1175) : sorti du tri
+        ; de la classe, il passe devant le decor de la rue.
+        If Teacher_IsInStreet() Then Render_DrawTeacher()
         Voleur_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Skater_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])

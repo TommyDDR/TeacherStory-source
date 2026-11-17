@@ -115,6 +115,21 @@ Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRe
     Next
 EndFunc
 
+; Un exemplaire, de rang $iIndex, d'une rafale de « tap » posee sur un point
+; MONDE (la tete d'un personnage) : decale a droite selon son rang
+; (TapScatter_OffsetX) et differe de $iIndex x 250 ms, comme le tap du clavier
+; hors classe. C'est ainsi que s'affichent les textes des effets fx.symbols,
+; fx.words et fx.word de l'original (« Bip », « z », le nom d'un etat pose,
+; issue #1175) : dans la couche d'effets, agrandis et halotes, ils etaient trop
+; epais. ($fDx, $fDy) : decalage du point, en unites monde.
+Func Teacher_SpawnTapTextAtWorld($fWorldX, $fWorldY, $sText, $iRgb, $iIndex = 0, $fDx = 0, $fDy = 0)
+    If $sText = "" Then Return
+    Local $iScreenX = Render_WorldToScreenX(Int($fWorldX + $fDx)) _
+            + Render_ScaledOffset(TapScatter_OffsetX($iIndex, $TCS_TAP_TEXT_SCATTER_PX))
+    Local $iScreenY = Render_WorldToScreenY(Int($fWorldY + $fDy))
+    Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, BitAND($iRgb, 0x00FFFFFF), ($iIndex * $TCS_TAP_TEXT_STAGGER_MS) / 1000)
+EndFunc
+
 ; --- Onomatopee au-dessus de la tete d'un eleve (US #1008) -------------------
 ; ANCRAGE ET REGLAGES UNIQUES des textes "tap" semes sur un eleve : le nom d'un
 ; etat qui vient d'etre pose (State_NotifyStateApplied), le "Clic" du criterium,
@@ -645,7 +660,6 @@ EndFunc
 
 Func Teacher_HasSpecialAnimation()
     If TeacherCutscene_IsActive() Then Return True
-    If CutsceneEditor_IsActive() Then Return True
     Return ($g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE)
 EndFunc
 
@@ -680,6 +694,20 @@ Func Teacher_IsInCorridor()
     Return Teacher_IsPointInCorridor($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
 EndFunc
 
+; James court dans la rue (fin de la crise de nerfs, issue #1175). Le decor de
+; la rue est dessine par-dessus TOUTES les salles : dans le tri de profondeur de
+; la classe, James y disparaissait. Pose par la cinematique au moment ou elle
+; le teleporte dans la rue, il le fait dessiner apres ce decor.
+Global $g_bTeacherInStreet = False
+
+Func Teacher_SetInStreet($bInStreet)
+    $g_bTeacherInStreet = ($bInStreet ? True : False)
+EndFunc
+
+Func Teacher_IsInStreet()
+    Return $g_bTeacherInStreet And Scene_IsSchool()
+EndFunc
+
 Func Teacher_StartPillAnimation()
     If Teacher_HasSpecialAnimation() Then
         Return False
@@ -694,6 +722,8 @@ Func Teacher_StartPillAnimation()
     EndIf
     $g_aProfItemUsedThisTurn[2] = 1
     Hud_ClearSelection()
+    ; Envoi de l'action, comme un skill (sendAction de l'original, issue #1175).
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Twinoid*.
     SceneScore_StartTwinoid()
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
@@ -721,6 +751,8 @@ Func Teacher_StartDrinkAnimation()
     EndIf
     $g_aProfItemUsedThisTurn[0] = 1
     Hud_ClearSelection()
+    ; Envoi de l'action, comme un skill (sendAction de l'original, issue #1175).
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Drink*. Le
     ; soin tombe a la fin du geste (la resolution de l'original).
     SceneScore_StartDrink(Teacher_GetDrinkAnimation())
@@ -946,6 +978,8 @@ Func Teacher_StartSpongeAnimation($iStudent)
     EndIf
     $g_aProfItemUsedThisTurn[1] = 1
     Hud_ClearSelection()
+    ; Envoi de l'action sur l'eleve vise, comme un skill (issue #1175).
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Sponge. L'effet
     ; tombe a l'impact (Student_ApplySpongeEffect).
     SceneScore_StartSponge($iStudent)

@@ -10,7 +10,13 @@
 ;
 ; Calage : centre de la case (0, 0) au sol, relatif au coin de rendu de la
 ; piece, releve sur le calque du mobilier (chaises, tables, porte : chaque
-; meuble pose par addFurnMc tombe sur sa case de l'original).
+; meuble pose par addFurnMc tombe sur sa case de l'original). Recale de 10
+; unites vers le haut dans les deux pieces (issue #1175) : la grille tombait
+; trop bas sous les meubles. Controle : les points ou l'original installe James
+; (case et position dans la case, plus ses pull) retombent a 2 unites pres sur
+; ceux regles a la main avant la grille (ordinateur, copies), et la chaise de
+; bureau (case (4, 1) de la maison, (2, 1) de la salle des profs) pose son pied
+; sur le centre de sa case.
 ;
 ; Reperes : une case (le point d'arret, getStandPoint) et, pour les meubles ou
 ; James s'installe (canape, chaise de correction, ordinateur, pied du lit), un
@@ -23,10 +29,10 @@
 ; bloquee), avec un repere au sol (fx.moveFeedBack).
 ; ============================================================================
 
-Global Const $NAV_STAFF_FLOOR_X0 = 152.5
-Global Const $NAV_STAFF_FLOOR_Y0 = 30.25
-Global Const $NAV_HOME_FLOOR_X0 = 86
-Global Const $NAV_HOME_FLOOR_Y0 = 6
+Global Const $NAV_STAFF_FLOOR_X0 = 151
+Global Const $NAV_STAFF_FLOOR_Y0 = 20.25
+Global Const $NAV_HOME_FLOOR_X0 = 82
+Global Const $NAV_HOME_FLOOR_Y0 = -4
 
 ; Notre Einstein est dessine une case plus loin du mur que celui de l'original
 ; (0, 9) : sa case bloque, et James lui parle depuis sa droite.
@@ -66,14 +72,21 @@ Global Enum _
 
 ; Colonnes : case x, case y, point x, point y (relatifs au coin de rendu ; -999
 ; = aucun), glisse vers le point (1) ou simple ancrage (0).
+; Canapes (issue #1175) : le point de l'original -- maison, point d'arret (6, 1)
+; a (0.5, 0.9) puis pull(0.2, -1.2), soit la position (6.2, 0.2) ; salle des
+; profs, point d'arret (1, 7) a (0.8, 0.5), sans pull -- : James s'assoit au
+; milieu du canape au lieu de son bord gauche. Ordinateurs : le clip de James qui
+; tape porte sa chaise ; le point est remonte pour qu'elle tombe sur la chaise de
+; bureau poussee (Room_StartShareChairReturn) au lieu d'apparaitre 6 unites plus
+; bas.
 Global Const $NAV_ROOM_NO_POINT = -999
 Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         [4, 2, -999, -999, 0], _ ; SPAWN : une case sous la porte (entree)
-        [1, 7, 59, 81, 1], _      ; REST_COUCH : assis sur le canape
+        [1, 7, 71, 78, 1], _      ; REST_COUCH : assis sur le canape (le point d'arret)
         [1, 7, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (0, 7)
         [2, 5, 100, 81, 1], _     ; CORRECT_CHAIR : assis devant les copies
         [2, 5, -999, -999, 0], _  ; CORRECT_EXIT : gotoXY(2, 5) de la correction
-        [3, 1, 161, 42, 1], _     ; COMPUTER : assis devant l'ordinateur
+        [3, 1, 160, 37, 1], _     ; COMPUTER : assis devant l'ordinateur
         [3, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (2, 1)
         [4, 2, -999, -999, 0], _  ; GO_TO_CLASS : devant la porte
         [4, 1, -999, -999, 0], _  ; GO_TO_CLASS_EXIT : EXIT
@@ -85,9 +98,9 @@ Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         ]
 Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
         [3, 4, -999, -999, 0], _  ; SPAWN : gotoXY(EXIT.x + 2, EXIT.y) de l'entree
-        [5, 1, 120, 31, 1], _    ; COMPUTER : assis devant l'ordinateur
+        [5, 1, 119, 26, 1], _    ; COMPUTER : assis devant l'ordinateur
         [5, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (4, 1)
-        [6, 1, 153, 42, 1], _    ; REST_COUCH : assis sur le canape
+        [6, 1, 166, 41, 1], _    ; REST_COUCH : assis sur le canape (6.2, 0.2)
         [6, 1, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (5, 0)
         [5, 3, 99, 64, 1], _     ; CORRECT_CHAIR : assis au bureau
         [5, 3, -999, -999, 0], _  ; CORRECT_CHAIR_EXIT : gotoXY(5, 3) de la correction

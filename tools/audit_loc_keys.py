@@ -19,8 +19,7 @@ UI = os.path.join(ROOT, "lang", "fr", "ui.txt")
 
 # Fichiers de donnees/SQL : textes stockes en base, hors perimetre ui.txt.
 # Editeurs (outils auteur, jamais affiches au joueur) : hors perimetre.
-SKIP_FILES = {"SaveSchema.au3", "CutsceneEditor.au3", "NodeEditor.au3",
-              "EditorCommon.au3", "CutsceneFormat.au3"}
+SKIP_FILES = {"SaveSchema.au3", "EditorCommon.au3"}
 
 # Mots-outils FR frequents : signalent une vraie phrase affichee (pas un id).
 FR_WORDS = re.compile(r"\b(le|la|les|un|une|des|de|du|vous|votre|vos|est|et|"

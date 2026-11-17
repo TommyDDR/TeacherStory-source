@@ -219,7 +219,8 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   Synchrone = attendre l'impact (« end("projEnd") »).
 ;   $SKS_FLASH      A1 = opacite, A2 = ms (fx.flashBang).
 ;   $SKS_SHAKE      A1 = puissance, A2 = ms (shake de Manager : 5 x pow px).
-;   $SKS_CROSSFADE  A1 = ms de fondu, A2 = ms de noir (fx.crossFade(0x0, ...)).
+;   $SKS_CROSSFADE  fx.crossFade(col, fade, gap) : A1 = ms de fondu, A2 = ms de
+;                   tenue, A3 = couleur RGB du voile (0x000000 dans l'original).
 ;   $SKS_SYMBOLS    A1 = sur qui, A2 = cle i18n, A3 = nombre, A4 = "dx,dy",
 ;                   A5 = 1 = lent (fx.symbols).
 ;   $SKS_WORDS      A1 = sur qui, A2 = cle i18n, A3 = nombre, A4 = vitesse
@@ -314,8 +315,11 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;   Scenes hors skills (issue #1138, SceneScore.au3)
 ;   $SKS_VEIL       le voile plein ecran de ring() : A1 = couleur RGB, A2 = opacite
 ;                   de depart, A3 = ms du fondu jusqu'a 0.
-;   $SKS_BIG_TEXT   fx.bigText(str, col, duration) : A1 = cle i18n, A2 = couleur
-;                   (index de palette), A3 = ms de tenue.
+;   $SKS_SPLASH     le bandeau de fin de cours / de crise de nerfs : le splash du
+;                   jeu (TeacherCutscene_ShowSplash) a la place du fx.bigText de
+;                   l'original, illisible a notre echelle (issue #1175). A1 = cle
+;                   i18n, A2 = couleur ARGB du texte, A3 = couleur ARGB du contour,
+;                   A4 = ms de tenue, A5 = bord d'entree ($TCS_SPLASH_EDGE_*).
 ;
 ;   Repli des skills sans mise en scene (Manager.hx:7555)
 ;   $SKS_STEP       t.gotoXY(t.cx + dx, t.cy + dy) : A1/A2 = dx/dy en CASES,
@@ -331,7 +335,7 @@ Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_W
         $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, _
         $SKS_JUMP, $SKS_SPOSE, $SKS_SPOSE_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_SSAY, $SKS_SSHAKE, $SKS_EACH, _
         $SKS_SPROJ, $SKS_TEINT, $SKS_TJUMP, $SKS_POP, $SKS_WORD, $SKS_MUSIC_DUCK, $SKS_MUSIC_RESTORE, _
-        $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_BIG_TEXT, $SKS_STEP, _
+        $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_SPLASH, $SKS_STEP, _
         $SKS_VERB_COUNT
 
 ; Sur qui : la cible, l'eleve du tour, le chouchou, James, et les deux places
@@ -1239,7 +1243,7 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
             Return Int($v2)
 
         Case $SKS_CROSSFADE
-            If $g_bGfxReady And Not Anim_IsMuted() Then Fx_CrossFade(Number($v1), Number($v2))
+            If Not Anim_IsMuted() Then TeacherCutscene_StartCrossFade(Int($v3), Int($v1), Int($v2))
 
         Case $SKS_SYMBOLS
             SkillScore_PlaySymbols(Int($v1), String($v2), Int($v3), String($v4), (Int($v5) <> 0), $iEachStudent)
@@ -1371,8 +1375,8 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
         Case $SKS_VEIL
             If $g_bGfxReady And Not Anim_IsMuted() Then Fx_ColorVeil(Int($v1), Number($v2), Number($v3))
 
-        Case $SKS_BIG_TEXT
-            If $g_bGfxReady And Not Anim_IsMuted() Then Fx_BigText(L10n_Get(String($v1)), Int($v2), Number($v3))
+        Case $SKS_SPLASH
+            If Not Anim_IsMuted() Then TeacherCutscene_ShowSplash(L10n_Get(String($v1)), Int($v4), Int($v2), Int($v3), Int($v5))
     EndSwitch
     Return 0
 EndFunc
@@ -2030,14 +2034,21 @@ Func SkillScore_PlaySymbols($iWho, $sKey, $iCount, $sOffset, $bSlow, $iEachStude
             Int(SkillScore_Arg($aOffset, 1, 0)))
 EndFunc
 
-; fx.words(iso, [txt], n, spd), sur la tete du personnage.
+; fx.words(iso, [txt], n, spd), sur la tete du personnage : $iCount mots tires
+; dans la liste, affiches en « tap » (issue #1175, cf. Teacher_SpawnTapTextAtWorld) ;
+; la cadence est celle du tap, $fSpeed n'a plus d'effet.
 Func SkillScore_PlayWords($iWho, $sKey, $iCount, $fSpeed, $iEachStudent)
+    #forceref $fSpeed
     Local $iX = 0, $iY = 0
     If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
-    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    If Anim_IsMuted() Then Return
     Local $sText = L10n_Get($sKey)
     If $sText = "" Or $iCount <= 0 Then Return
-    Fx_Words(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $iCount, ($fSpeed > 0) ? $fSpeed : 1)
+    Local $aWords = StringSplit($sText, $CFG_WORDS_LIST_SEP, 2)
+    Local $iRgb = Gfx_ResolveTextRgb(-1, $FX_COL_WORDS)
+    For $i = 0 To $iCount - 1
+        Teacher_SpawnTapTextAtWorld($iX, $iY, $aWords[Random(0, UBound($aWords) - 1, 1)], $iRgb, $i)
+    Next
 EndFunc
 
 ;--- Effets des attaques d'eleves (issue #1136) -----------------------------
@@ -2142,15 +2153,16 @@ Func SkillScore_PopText($iWho, $sText, $iRgb, $iHoldMs, $fDx = 0)
     Return $SKS_POP_DASH_MS + $iHoldMs
 EndFunc
 
-; fx.word(iso, str, col, xOffset), sur la tete du personnage. $bLiteral : $sKey
-; est le texte lui-meme (le nom d'un etat, « ... »), pas une cle i18n.
+; fx.word(iso, str, col, xOffset), sur la tete du personnage, affiche en « tap »
+; (issue #1175, cf. Teacher_SpawnTapTextAtWorld). $bLiteral : $sKey est le texte
+; lui-meme (le nom d'un etat, « ... »), pas une cle i18n.
 Func SkillScore_PlayWord($iWho, $sKey, $iColor, $fXOffset, $iEachStudent, $bLiteral = False)
     Local $iX = 0, $iY = 0
     If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
-    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    If Anim_IsMuted() Then Return
     Local $sText = $bLiteral ? $sKey : L10n_Get($sKey)
     If $sText = "" Then Return
-    Fx_Word(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $fXOffset, $iColor)
+    Teacher_SpawnTapTextAtWorld($iX, $iY, $sText, Gfx_ResolveTextRgb($iColor, $FX_COL_WORD), 0, $fXOffset)
 EndFunc
 
 ; fx.wordEvent(iso, str, col), sur la tete du personnage (« Resiste », « Critique »
