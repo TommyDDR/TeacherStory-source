@@ -803,122 +803,76 @@ Func SickLeave_OnVoluntaryFadeInEnd()
     Teacher_StopSpecialAnimation()
 EndFunc
 
-; Clic sur la machine a cafe (salle des profs, issue #475 puis #593) : James
-; marche jusqu'au node COFFEE, achete un cafe (BUY_COFFE, de dos face au
-; distributeur : SFX click au debut, courte pause pendant que le cafe coule,
-; whoosh a la prise du gobelet en 3e frame), le boit (DRINK_GLASS, "Slurp !" +
-; gorgee a la 6e frame), puis jette le gobelet dans la corbeille (whoosh + chute ;
-; le gobelet decrit une parabole jusqu'a la corbeille, cf. StaffRoom_LaunchCoffeeCup :
-; a l'impact 59__SFX_fall01 est coupe et une chute de SfxVariants joue), revient debout et
-; commente avec une replique tiree au hasard du groupe random "m_cafejames". Le
-; step SAY (synchrone) maintient la bulle ancree sur sa tete pendant
-; $STAFF_ROOM_COFFEE_SAY_MS puis l'efface : pas de WAIT separe. Ignoree si une
-; cutscene tourne deja (evite d'empiler les bulles). BUY_COFFE / DRINK_GLASS /
-; THROW ne sont pas flippes (col7=0) : le sprite fait deja face au distributeur.
-Global Const $STAFF_ROOM_COFFEE_SAY_MS = 2000
-Global Const $STAFF_ROOM_COFFEE_DRINK_FRAME_MS = 300
-Global Const $STAFF_ROOM_COFFEE_BUY_FRAME_MS = 220
-Global Const $STAFF_ROOM_COFFEE_THROW_FRAME_MS = 130
-Global Const $STAFF_ROOM_COFFEE_THROW_HOLD_MS = 220
-Global Const $STAFF_ROOM_COFFEE_WAIT_MS = 1000
+; Clic sur la machine a cafe de la salle des profs (Manager.hx l. 2473, issue
+; #1177) : James marche jusqu'a la machine, boit son cafe de dos puis de face,
+; commente (« m_cafejames ») et lance son gobelet dans la corbeille, comme dans
+; l'original (partition SceneScoreBook_StaffCoffee). Un seul cafe par visite
+; (t.cd.set("coffee", 99999)) : ensuite, « m_noMoreCoffee » et error01.
+; Ignoree si une cinematique tourne deja.
+Global $g_bStaffRoomCoffeeDrunk = False
+; Vol du gobelet : instant d'arrivee dans la corbeille (TimerInit du lancer +
+; duree estimee), le end("projEnd") de l'original.
+Global $g_hStaffRoomCupTimer = 0
+Global $g_iStaffRoomCupFlightMs = 0
+
+Func StaffRoom_ResetCoffeeState()
+    $g_bStaffRoomCoffeeDrunk = False
+    $g_hStaffRoomCupTimer = 0
+    $g_iStaffRoomCupFlightMs = 0
+EndFunc
 
 Func StaffRoom_StartCoffeeSay()
     If TeacherCutscene_IsActive() Then
         Return False
     EndIf
+    Local $sBuilder = "SceneScoreBook_StaffCoffee"
+    If $g_bStaffRoomCoffeeDrunk Then $sBuilder = "SceneScoreBook_StaffNoMoreCoffee"
+    $g_bStaffRoomCoffeeDrunk = True
 
-    Local $sLine = L10n_Random("m_cafejames")
-    If $sLine = "" Then
-        Return False
-    EndIf
-
-    Local $sSwallow = L10n_Get("T_Swallow")
-
-    Local $aSteps[19][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_COFFEE, 0, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 0, 1, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_WAIT, $STAFF_ROOM_COFFEE_WAIT_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 2, 2, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 2, 3, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_CAFE, 0, 4, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_TAP_TEXT, $sSwallow, 0, $NAV_STAFF_SPOT_COFFEE, 0, -28, 1, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/76__SFX_swallow.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_CAFE, 4, 5, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/59__SFX_fall01.wav", 0, 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_LANCE, 0, 2, $STAFF_ROOM_COFFEE_THROW_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_CALL, "StaffRoom_LaunchCoffeeCup", 0, 0, 0, 0, 0, 0], _
-            [$TCS_WAIT, $STAFF_ROOM_COFFEE_THROW_HOLD_MS, 0, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0, 0, 0], _
-            [$TCS_SAY, $sLine, $STAFF_ROOM_COFFEE_SAY_MS, 0, 0, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
-            ]
-    ; Bip de retour au clic sur la machine a cafe, item interactif (issue #603) ;
-    ; distinct du 54__SFX_click joue plus tard a l'achat dans la cutscene.
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_COFFEE)
+    SceneScore_AddPart($aSteps, $iRow, $sBuilder)
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
+    ; Bip de retour au clic sur la machine a cafe, item interactif (issue #603).
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
-    TeacherCutscene_Start($aSteps)
+    TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
     Return True
 EndFunc
 
-; Lance le gobelet en vol (issue #593), appele par le step $TCS_CALL au sommet
-; du geste de lancer ($JAMES_ANIM_FRONT_LANCE, image 2). Le gobelet part de la main de
-; James (position monde courante + offset) et vise l'ouverture de la corbeille.
-; No-op pendant un fast-forward de fermeture (aucun rendu) ou hors salle des profs.
-Func StaffRoom_LaunchCoffeeCup($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    If TeacherCutscene_IsSkippingToEnd() Then
-        Return
-    EndIf
-    ; Animations coupees (US #1075) : le gobelet n'est pas lance.
-    If Anim_IsDisabled() Then
-        Return
-    EndIf
-    If Not Scene_IsStaffRoom() Then
-        Return
-    EndIf
-
-    $g_iStaffRoomCupStartX = Int($g_tScene[$SCENE_PROF_X]) + $STAFF_ROOM_CUP_HAND_OFFSET_X
-    $g_iStaffRoomCupStartY = Int($g_tScene[$SCENE_PROF_Y]) + $STAFF_ROOM_CUP_HAND_OFFSET_Y
-    $g_iStaffRoomCupTargetX = $STAFF_ROOM_CUP_TARGET_X
-    $g_iStaffRoomCupTargetY = $STAFF_ROOM_CUP_TARGET_Y
-    $g_iStaffRoomCupWorldX = $g_iStaffRoomCupStartX
-    $g_iStaffRoomCupWorldY = $g_iStaffRoomCupStartY
-    $g_iStaffRoomCupFrame = 0
+; _launch() : fx.projLaunch(t, trash, 0xE2E2E2, 3, 2, 0.7, 5, 0), p.speed = 2.5,
+; de la tete de James vers la corbeille.
+Func StaffRoom_CbLaunchCoffeeCup($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_hStaffRoomCupTimer = TimerInit()
-    $g_bStaffRoomCupFlying = True
+    $g_iStaffRoomCupFlightMs = 0
+    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    Local $iHeadX = 0, $iHeadY = 0
+    SkillScore_GetTeacherHead($iHeadX, $iHeadY)
+    Local $fFromX = Gfx_WorldToLayerX($iHeadX)
+    Local $fFromY = Gfx_WorldToLayerY($iHeadY)
+    ; La cible du jeu est l'ouverture de la corbeille ; l'original vise 6 px
+    ; sous la tete de l'Iso de la corbeille.
+    Local $fToX = Gfx_WorldToLayerX($STAFF_ROOM_CUP_TARGET_X)
+    Local $fToY = Gfx_WorldToLayerY($STAFF_ROOM_CUP_TARGET_Y - $CFG_PROJLAUNCH_TARGET_DY)
+    Local $iProj = Fx_ProjLaunch($fFromX, $fFromY, $fToX, $fToY, $FX_COL_ORIG_COFFEE_CUP, _
+            $SCS_COFFEE_CUP_W, $SCS_COFFEE_CUP_H, $SCS_COFFEE_CUP_CURVE, $SCS_COFFEE_CUP_LAUNCH_DX, 0)
+    If $iProj < 0 Then Return
+    Projectile_SetSpeed($iProj, $SCS_COFFEE_CUP_SPEED)
+    $g_iStaffRoomCupFlightMs = Projectile_EstimateFlightMs($fFromX + $SCS_COFFEE_CUP_LAUNCH_DX, $fFromY, _
+            $fToX, $fToY + $CFG_PROJLAUNCH_TARGET_DY, $SCS_COFFEE_CUP_SPEED)
 EndFunc
 
-; Avance le gobelet en vol : position monde interpolee (sol) + arc parabolique
-; (pic a mi-course), 4 sprites en rotation. Le gobelet disparait a l'arrivee
-; dans la corbeille. Appelee chaque frame ; no-op quand aucun gobelet ne vole.
-Func StaffRoom_UpdateCoffeeCup()
-    If Not $g_bStaffRoomCupFlying Then
-        Return
-    EndIf
+; end("projEnd") : le gobelet est arrive dans la corbeille.
+Func StaffRoom_IsCoffeeCupLanded()
+    If $g_hStaffRoomCupTimer = 0 Then Return True
+    Return TimerDiff($g_hStaffRoomCupTimer) >= $g_iStaffRoomCupFlightMs
+EndFunc
 
-    Local $iElapsed = TimerDiff($g_hStaffRoomCupTimer)
-    Local $fT = 1.0
-    If $STAFF_ROOM_CUP_FLIGHT_MS > 0 Then
-        $fT = $iElapsed / $STAFF_ROOM_CUP_FLIGHT_MS
-    EndIf
-    If $fT < 0 Then $fT = 0
-    If $fT >= 1 Then
-        ; Arrivee dans la corbeille : le gobelet disparait. On coupe le whoosh de
-        ; chute (encore en cours) et on joue l'impact dans la poubelle.
-        Sound_StopSfx("assets/sounds/sfx/59__SFX_fall01.wav")
-        Sound_PlaySfx(SfxVariants_PickDrop())
-        $g_bStaffRoomCupFlying = False
-        $g_hStaffRoomCupTimer = 0
-        Return
-    EndIf
-
-    Local $fBaseX = $g_iStaffRoomCupStartX + ($g_iStaffRoomCupTargetX - $g_iStaffRoomCupStartX) * $fT
-    Local $fBaseY = $g_iStaffRoomCupStartY + ($g_iStaffRoomCupTargetY - $g_iStaffRoomCupStartY) * $fT
-    Local $fArc = $STAFF_ROOM_CUP_ARC_PX * 4 * $fT * (1 - $fT)
-    $g_iStaffRoomCupWorldX = Int($fBaseX)
-    $g_iStaffRoomCupWorldY = Int($fBaseY - $fArc)
-    $g_iStaffRoomCupFrame = Mod(Int($iElapsed / $STAFF_ROOM_CUP_SPIN_FRAME_MS), $STAFF_ROOM_CUP_FRAME_COUNT)
+; fx.papers(trash, 3) : les papiers qui volent de la corbeille.
+Func StaffRoom_CbCoffeePapers($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Gfx_PlayAtWorld($TCS_GFX_PAPERS, $STAFF_ROOM_CUP_TARGET_X, $STAFF_ROOM_CUP_TARGET_Y)
 EndFunc
 
 ; Clic sur un objet de decor sans action de gameplay (range-dossiers/casier de la

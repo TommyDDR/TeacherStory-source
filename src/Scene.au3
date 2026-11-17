@@ -400,6 +400,8 @@ Func Scene_SetActiveScene($iSceneType)
             StaffRoom_ResetEinsteinState()
             ; Peggy : compteur de repliques remis a zero a chaque entree (#688).
             StaffRoom_ResetPeggyState()
+            ; Un seul cafe par visite (t.cd.set("coffee", 99999), issue #1177).
+            StaffRoom_ResetCoffeeState()
             ; Eddy : compteur de repliques remis a zero a chaque entree (#696).
             StaffRoom_ResetEddyState()
             If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then

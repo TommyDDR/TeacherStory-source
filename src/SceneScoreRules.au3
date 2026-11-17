@@ -193,6 +193,22 @@ Global Const $SCS_BLINK_RGB_WHITE = 0xFFFFFF
 ; Tizoc : pop(teacher, "+3", 0x80FF00).
 Global Const $SCS_TIZOC_RGB = 0x80FF00
 
+;--- Machine a cafe de la salle des profs (Manager.hx l. 2473, issue #1177) ---
+
+Global Const $SCS_SFX_CLICK = "assets/sounds/sfx/54__SFX_click.wav"
+Global Const $SCS_SFX_SWALLOW = "assets/sounds/sfx/76__SFX_swallow.wav"
+Global Const $SCS_SFX_FALL_01 = "assets/sounds/sfx/59__SFX_fall01.wav"
+Global Const $SCS_SFX_ERROR_01 = "assets/sounds/sfx/82__SFX_error01.wav"
+Global Const $SCS_VOL_COFFEE_WIND_SHORT = 0.3
+Global Const $SCS_VOL_COFFEE_WIND_LONG = 0.2
+Global Const $SCS_VOL_COFFEE_FALL = 0.2
+; Le gobelet : fx.projLaunch(t, trash, 0xE2E2E2, 3, 2, 0.7, 5, 0), p.speed = 2.5.
+Global Const $SCS_COFFEE_CUP_W = 3
+Global Const $SCS_COFFEE_CUP_H = 2
+Global Const $SCS_COFFEE_CUP_CURVE = 0.7
+Global Const $SCS_COFFEE_CUP_LAUNCH_DX = 5
+Global Const $SCS_COFFEE_CUP_SPEED = 2.5
+
 ; Delai du n-ieme bip (0 = le premier) : n x Lib.rnd(80, 100).
 Func SceneScoreRules_PhoneBipDelayMs($iIndex, $fRnd01)
     Return Int($iIndex * (80 + 20 * $fRnd01))

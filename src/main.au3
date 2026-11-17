@@ -645,22 +645,10 @@ Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X = $STAFF_ROOM_RENDER_X + 
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y = $STAFF_ROOM_RENDER_Y + 28
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 1
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y = 5
-; Jet du gobelet apres le cafe (issue #593) : le gobelet (assets/images/
-; teachers_room/gobelet.png, 4 sprites de 4x3) part de la main de James (offset
-; monde depuis ses pieds) et decrit une parabole jusqu'a l'ouverture de la
-; corbeille (dessinee a RENDER + 151,23 ; ouverture ~ centre haut). Etat pilote
-; par StaffRoom_LaunchCoffeeCup / _UpdateCoffeeCup, rendu par
-; Render_DrawStaffRoomCoffeeCup.
-Global Const $STAFF_ROOM_CUP_FRAME_W = 4
-Global Const $STAFF_ROOM_CUP_FRAME_H = 3
-Global Const $STAFF_ROOM_CUP_FRAME_COUNT = 4
-Global Const $STAFF_ROOM_CUP_HAND_OFFSET_X = -1
-Global Const $STAFF_ROOM_CUP_HAND_OFFSET_Y = -30
+; Gobelet du cafe (salle des profs, issue #1177) : il vise l.ouverture de la
+; corbeille, dessinee a RENDER + 151,23 (StaffRoom_CbLaunchCoffeeCup).
 Global Const $STAFF_ROOM_CUP_TARGET_X = $STAFF_ROOM_RENDER_X + 155
 Global Const $STAFF_ROOM_CUP_TARGET_Y = $STAFF_ROOM_RENDER_Y + 24
-Global Const $STAFF_ROOM_CUP_FLIGHT_MS = 1000
-Global Const $STAFF_ROOM_CUP_ARC_PX = 40
-Global Const $STAFF_ROOM_CUP_SPIN_FRAME_MS = 80
 ; Glisse en ligne droite de James (pull sur un meuble, US #1165) : quelques
 ; points au plus.
 Global Const $SCENE_PATH_MAX_POINTS = 20
@@ -1299,7 +1287,6 @@ Global Enum _
     $ASSET_DOSSIER_METAL_FLIP, _
     $ASSET_CHAISE_PROF, _
     $ASSET_MACHINE_CAFE, _
-    $ASSET_GOBELET, _
     $ASSET_TABLE_REU, _
     $ASSET_BN, _
     $ASSET_CHAISE_METAL, _
@@ -1743,18 +1730,6 @@ Global $g_aTeacherHpChanges[0][$TEACHER_FLOAT_COLS]
 ; rgb contour (-1 = aucun), taille de police,
 ; hauteur de montee en px (-1 = $TCS_TAP_TEXT_RISE_PX)].
 Global $g_aTeacherTapTexts[0][10]
-; Etat du gobelet en vol (salle des profs, issue #593). Actif entre le lancer
-; (StaffRoom_LaunchCoffeeCup) et l'arrivee dans la corbeille. Depart/cible en
-; coordonnees monde, timer pour la parabole + le defilement des 4 sprites.
-Global $g_bStaffRoomCupFlying = False
-Global $g_iStaffRoomCupStartX = 0
-Global $g_iStaffRoomCupStartY = 0
-Global $g_iStaffRoomCupTargetX = 0
-Global $g_iStaffRoomCupTargetY = 0
-Global $g_hStaffRoomCupTimer = 0
-Global $g_iStaffRoomCupWorldX = 0
-Global $g_iStaffRoomCupWorldY = 0
-Global $g_iStaffRoomCupFrame = 0
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 ; Textures de nuage de fumee (transition pyjama, issue #539) pre-cuites une fois
@@ -2975,7 +2950,6 @@ Func Render_LoadAssets()
     EndIf
     $g_aAssets[$ASSET_CHAISE_PROF] = Render_LoadImage("assets/images/teachers_room/chaise_prof.png")
     $g_aAssets[$ASSET_MACHINE_CAFE] = Render_LoadImage("assets/images/teachers_room/machine-a-café.png")
-    $g_aAssets[$ASSET_GOBELET] = Render_LoadImage("assets/images/teachers_room/gobelet.png")
     $g_aAssets[$ASSET_TABLE_REU] = Render_LoadImage("assets/images/teachers_room/table-réu2.png")
     $g_aAssets[$ASSET_BN] = Render_LoadImage("assets/images/teachers_room/BN.png")
     $g_aAssets[$ASSET_CHAISE_METAL] = Render_LoadImage("assets/images/teachers_room/chaiseb1.png")
@@ -5737,7 +5711,6 @@ Func Game_Update()
     ForeignAssistant_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
     SkillRoulette_Update()
-    StaffRoom_UpdateCoffeeCup()
     ; Livreur de packs (US #830) : hors du bloc "ecole" pour que le filet de
     ; secours (credit de l'objet paye + remise a zero) joue aussi si la scene
     ; change en pleine livraison. No-op tant qu'aucune livraison n'est en cours.
@@ -6365,7 +6338,6 @@ Func Render_DrawScene()
         Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Render_DrawStaffRoomCoffeeCup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_FOREGROUND)
     Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawParticles()

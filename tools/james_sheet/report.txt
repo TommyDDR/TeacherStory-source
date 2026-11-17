@@ -52,7 +52,7 @@ Debord FRONT_BAD : x -3..25, y -2..36
 Debord BACK_FINGER : x 0..26, y 0..36
 Debord BACK_FUSIL : x 0..30, y 0..36
 Debord BACK_HAND_BLOCK : x 0..26, y 0..36
-Debord BACK_ORDI : x 0..31, y 0..40
+Debord BACK_ORDI : x 0..30, y 0..40
 Debord BACK_SHOOT : x 0..25, y 0..37
 Debord FRONT_MALADE_THERMO : x -14..25, y -5..36
 

@@ -644,32 +644,6 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     _GDIPlus_BrushDispose($hBG)
 EndFunc
 
-; Gobelet en vol apres le cafe (issue #593) : dessine le sprite courant (parmi
-; les 4 de gobelet.png) centre sur la position monde du gobelet, a l'echelle
-; monde. No-op tant qu'aucun gobelet ne vole. Dessine par-dessus le mobilier et
-; James (projectile aerien) dans le pipeline de la salle des profs.
-Func Render_DrawStaffRoomCoffeeCup($hGraphics)
-    If $hGraphics = 0 Then
-        Return
-    EndIf
-    If Not $g_bStaffRoomCupFlying Then
-        Return
-    EndIf
-    If $g_aAssets[$ASSET_GOBELET] = 0 Then
-        Return
-    EndIf
-
-    Local $iDstW = $STAFF_ROOM_CUP_FRAME_W * $WORLD_RENDER_SCALE
-    Local $iDstH = $STAFF_ROOM_CUP_FRAME_H * $WORLD_RENDER_SCALE
-    Local $iScreenX = Render_WorldToScreenX($g_iStaffRoomCupWorldX) - Int($iDstW / 2)
-    Local $iScreenY = Render_WorldToScreenY($g_iStaffRoomCupWorldY) - Int($iDstH / 2)
-    Local $iSrcX = $g_iStaffRoomCupFrame * $STAFF_ROOM_CUP_FRAME_W
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_GOBELET], _
-            $iSrcX, 0, $STAFF_ROOM_CUP_FRAME_W, $STAFF_ROOM_CUP_FRAME_H, _
-            $iScreenX, $iScreenY, $iDstW, $iDstH)
-EndFunc
-
 ; Contenu pur du bloc reunion (chaise, table, BN, copies, chaises metal), SANS
 ; le glow pulse : builder du calque mobilier (issue #565), appele a la
 ; reconstruction de la scene statique. L'ordre de dessin est celui d'origine.
