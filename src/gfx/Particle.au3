@@ -817,6 +817,19 @@ Func Particle_GetCount()
 	Return $g_iParticleCount
 EndFunc   ;==>Particle_GetCount
 
+; Decale toutes les particules vivantes (position et plans de sol) de ($fDx, $fDy)
+; unites de couche. L'hote s'en sert quand la camera bouge : les coordonnees de
+; couche sont relatives a la camera, les particules restent ainsi fixes dans le
+; monde (issue #1179).
+Func Particle_ShiftAll($fDx, $fDy)
+	For $i = 0 To $g_iParticleCount - 1
+		$g_aPX[$i] += $fDx
+		$g_aPY[$i] += $fDy
+		If $g_aPGroundY[$i] <> $PART_NO_GROUND Then $g_aPGroundY[$i] += $fDy
+		If $g_aPBounceGroundY[$i] <> $PART_NO_GROUND Then $g_aPBounceGroundY[$i] += $fDy
+	Next
+EndFunc   ;==>Particle_ShiftAll
+
 Func Particle_IsFull()
 	Return $g_iParticleCount >= $CFG_MAX_PARTICLES
 EndFunc   ;==>Particle_IsFull

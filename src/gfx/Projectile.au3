@@ -391,6 +391,16 @@ Func Projectile_GetCount()
 	Return $g_iProjectileCount
 EndFunc   ;==>Projectile_GetCount
 
+; Meme decalage que Particle_ShiftAll, position et cible (issue #1179).
+Func Projectile_ShiftAll($fDx, $fDy)
+	For $i = 0 To $g_iProjectileCount - 1
+		$g_aJX[$i] += $fDx
+		$g_aJY[$i] += $fDy
+		$g_aJTX[$i] += $fDx
+		$g_aJTY[$i] += $fDy
+	Next
+EndFunc   ;==>Projectile_ShiftAll
+
 ; Pose la position du curseur en coordonnees LOGIQUES. Lue par $PRJ_UPD_MOUSE.
 Func Projectile_SetMouse($fX, $fY)
 	$g_fProjMouseX = $fX
