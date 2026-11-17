@@ -2243,6 +2243,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "engine/GraphicsAssets.au3"
 #include "engine/GraphicsViewport.au3"
 #include "engine/GraphicsText.au3"
+; Bitmaps precuits a opacite constante (issue #1189) : avant GraphicsCore.au3,
+; qui lit son compteur.
+#include "engine/AlphaBake.au3"
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
 #include "PopupAnim.au3"

@@ -67,6 +67,35 @@ Func DecorAnimRules_ColumnAt($aSteps, $bLoop, $fElapsedMs)
     Return $aSteps[$iCount - 1][0]
 EndFunc
 
+; Colonne d'une animation en boucle a $fElapsedMs, comme DecorAnimRules_ColumnAt,
+; avec en plus la fenetre [$fFromMs, $fUntilMs[ (meme horloge que $fElapsedMs)
+; pendant laquelle l'etape trouvee reste affichee : l'appelant garde la colonne
+; tant que son horloge y reste, sans reparcourir les etapes (issue #1189).
+; Sans duree exploitable, la fenetre est vide : l'appelant redemande a chaque fois.
+Func DecorAnimRules_LoopWindowAt($aSteps, $fElapsedMs, ByRef $fFromMs, ByRef $fUntilMs)
+    $fFromMs = 0
+    $fUntilMs = 0
+    Local $iCount = UBound($aSteps)
+    If $iCount = 0 Then Return 0
+    Local $iTotal = DecorAnimRules_TotalMs($aSteps)
+    If $iTotal <= 0 Then Return $aSteps[0][0]
+    Local $fT = $fElapsedMs
+    If $fT < 0 Then $fT = 0
+    ; Debut du tour de boucle en cours, sur l'horloge de l'appelant.
+    Local $fLoopStart = $fT - Mod($fT, $iTotal)
+    $fT -= $fLoopStart
+    Local $iAcc = 0
+    For $i = 0 To $iCount - 1
+        If $fT < $iAcc + $aSteps[$i][1] Then
+            $fFromMs = $fLoopStart + $iAcc
+            $fUntilMs = $fFromMs + $aSteps[$i][1]
+            Return $aSteps[$i][0]
+        EndIf
+        $iAcc += $aSteps[$i][1]
+    Next
+    Return $aSteps[$iCount - 1][0]
+EndFunc
+
 ; Alpha d'un melange normal qui eclaircit un fond de luminance $fLum comme un
 ; blanc a l'alpha $fAlpha en overlay.
 Func DecorAnimRules_OverlayEquivalentAlpha($fAlpha, $fLum)

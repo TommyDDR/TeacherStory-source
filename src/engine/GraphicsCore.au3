@@ -302,6 +302,23 @@ Func Render_ApplyFadeImageAttributes($fAlpha)
     Return $g_hFadeImageAttributes
 EndFunc
 
+; Copie PARGB de $hSource cuite a l'opacite CONSTANTE $fAlpha (issue #1189), a
+; blitter sans attributs a la place d'un dessin par matrice de couleur : meme
+; image au pixel pres, ~5 fois moins cher. Rend 0 quand la copie n'existe pas
+; (cache plein, allocation echouee) -- l'appelant garde alors la matrice.
+; Regles d'usage dans AlphaBake.au3 : jamais pour un alpha qui varie, et
+; AlphaBake_Drop avant de disposer une source en cours de session.
+Func Render_GetAlphaBakedBitmap($hSource, $fAlpha)
+    Local $iCountBefore = $g_iAlphaBakeCount
+    Local $hBaked = AlphaBake_Get($hSource, $fAlpha)
+    ; Inscription au registre a la creation seulement : Render_RegisterDisposer
+    ; parcourt sa liste, il n'a rien a faire sur le chemin de chaque frame.
+    If $g_iAlphaBakeCount <> $iCountBefore Then
+        Render_RegisterDisposer("AlphaBake_DisposeAll")
+    EndIf
+    Return $hBaked
+EndFunc
+
 ; Colorisation de l'original (Color.getColorizeMatrixFilter(col, f, 1 - f)) : chaque
 ; canal garde 1 - f de sa valeur et recoit f de la couleur, l'alpha suit $fAlpha.
 ; Meme handle partage que le fondu (ne pas disposer) : fx.teint sur James (#1136).
@@ -428,12 +445,16 @@ EndFunc
 ; de contact au sol en coordonnees ecran (gfx logique). Echelle monde. Utilisee par
 ; tous les personnages sans ombre dediee (James, eleves marcheurs, assistants,
 ; Einstein, Peggy). $fAlpha suit la visibilite du personnage (fondus de scene).
+Global Const $CHARACTER_SHADOW_ALPHA = 0.3
+
 Func Render_DrawCharacterShadow($hGraphics, $iScreenFeetX, $iScreenFeetY, $fAlpha = 1.0)
     Local $iAsset = $ASSET_GENERIC_OMBRE
     If $iAsset <= 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
         Return
     EndIf
-    $fAlpha *= 0.3
+    ; Personnage pleinement visible : l'ombre a toujours la meme opacite.
+    Local $bNominal = ($fAlpha >= 0.995)
+    $fAlpha *= $CHARACTER_SHADOW_ALPHA
     If $fAlpha <= 0.01 Then
         Return
     EndIf
@@ -444,6 +465,17 @@ Func Render_DrawCharacterShadow($hGraphics, $iScreenFeetX, $iScreenFeetY, $fAlph
     Local $iDstH = Render_ScaledSize($iH)
     Local $iX = $iScreenFeetX - Int($iDstW / 2)
     Local $iY = $iScreenFeetY - Int($iDstH / 2)
+
+    ; Cas de presque toutes les frames (issue #1189) : ombre precuite a son
+    ; opacite nominale, blittee sans matrice de couleur. Seuls les fondus de
+    ; scene, ou l'alpha change a chaque frame, gardent la matrice ci-dessous.
+    If $bNominal Then
+        Local $hBaked = Render_GetAlphaBakedBitmap($g_aAssets[$iAsset], $CHARACTER_SHADOW_ALPHA)
+        If $hBaked <> 0 Then
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBaked, $iX, $iY, $iDstW, $iDstH)
+            Return
+        EndIf
+    EndIf
 
     If $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)

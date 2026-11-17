@@ -118,7 +118,14 @@ Func HomeLight_DrawComputerGlow($hGraphics, $fAlpha)
     Local $iSize = 2 * $HOME_COMPUTER_GLOW_OUTER
     Local $iX = Render_WorldToScreenX($HOME_RENDER_X + $HOME_COMPUTER_GLOW_CX - $HOME_COMPUTER_GLOW_OUTER)
     Local $iY = Render_WorldToScreenY($HOME_RENDER_Y + $HOME_COMPUTER_GLOW_CY - $HOME_COMPUTER_GLOW_OUTER)
-    ; Handle partage (issue #737), ne pas disposer.
+    ; Dessine a chaque frame, a l'une de ses deux opacites (lumiere allumee ou
+    ; eteinte) : halo precuit, blitte sans matrice de couleur (issue #1189).
+    Local $hBaked = Render_GetAlphaBakedBitmap($hGlow, $fAlpha)
+    If $hBaked <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBaked, $iX, $iY, Render_ScaledSize($iSize), Render_ScaledSize($iSize))
+        Return
+    EndIf
+    ; Repli. Handle partage (issue #737), ne pas disposer.
     Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hGlow, 0, 0, $iSize, $iSize, $iX, $iY, _
             Render_ScaledSize($iSize), Render_ScaledSize($iSize), $hAttributes)
@@ -155,6 +162,10 @@ Func HomeLight_GetComputerGlow()
 EndFunc
 
 Func HomeLight_Dispose()
-    If $g_hHomeComputerGlow <> 0 Then _GDIPlus_BitmapDispose($g_hHomeComputerGlow)
+    If $g_hHomeComputerGlow <> 0 Then
+        ; Copies precuites d'abord : l'adresse du halo va etre rendue.
+        AlphaBake_Drop($g_hHomeComputerGlow)
+        _GDIPlus_BitmapDispose($g_hHomeComputerGlow)
+    EndIf
     $g_hHomeComputerGlow = 0
 EndFunc

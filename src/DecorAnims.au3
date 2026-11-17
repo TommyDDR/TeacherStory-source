@@ -28,6 +28,9 @@ Global $g_bDecorAnimLoaded = False
 ; Horloge des animations en boucle (aquarium, horloge) : elles tournent en
 ; continu, sans etat propre.
 Global $g_hDecorAnimClock = 0
+; Colonne courante de chaque animation en boucle : [colonne, debut, fin] de sa
+; fenetre de validite, en ms de $g_hDecorAnimClock. Vide (fin = 0) au depart.
+Global $g_aDecorAnimLoopMemo[$DECOR_ANIM_COUNT][3]
 
 ; Charge les feuilles au premier usage.
 Func DecorAnim_EnsureLoaded()
@@ -43,16 +46,31 @@ EndFunc
 
 Func DecorAnim_Dispose()
     For $i = 0 To $DECOR_ANIM_COUNT - 1
-        If $g_ahDecorAnimSheets[$i] <> 0 Then _GDIPlus_ImageDispose($g_ahDecorAnimSheets[$i])
+        If $g_ahDecorAnimSheets[$i] <> 0 Then
+            ; Copies precuites d'abord : l'adresse de la feuille va etre rendue.
+            AlphaBake_Drop($g_ahDecorAnimSheets[$i])
+            _GDIPlus_ImageDispose($g_ahDecorAnimSheets[$i])
+        EndIf
         $g_ahDecorAnimSheets[$i] = 0
     Next
     $g_bDecorAnimLoaded = False
 EndFunc
 
-; Colonne courante d'une animation en boucle.
+; Colonne courante d'une animation en boucle. Une etape dure des dizaines de
+; frames : la colonne est retenue avec sa fenetre de validite, et les etapes ne
+; sont reparcourues qu'au changement d'etape (issue #1189).
 Func DecorAnim_LoopColumn($iAnim)
     DecorAnim_EnsureLoaded()
-    Return DecorAnimRules_ColumnAt($g_aDecorAnimSteps[$iAnim], True, TimerDiff($g_hDecorAnimClock))
+    Local $fNow = TimerDiff($g_hDecorAnimClock)
+    If $fNow >= $g_aDecorAnimLoopMemo[$iAnim][1] And $fNow < $g_aDecorAnimLoopMemo[$iAnim][2] Then
+        Return $g_aDecorAnimLoopMemo[$iAnim][0]
+    EndIf
+
+    Local $fFrom = 0, $fUntil = 0
+    $g_aDecorAnimLoopMemo[$iAnim][0] = DecorAnimRules_LoopWindowAt($g_aDecorAnimSteps[$iAnim], $fNow, $fFrom, $fUntil)
+    $g_aDecorAnimLoopMemo[$iAnim][1] = $fFrom
+    $g_aDecorAnimLoopMemo[$iAnim][2] = $fUntil
+    Return $g_aDecorAnimLoopMemo[$iAnim][0]
 EndFunc
 
 ; Dessine la colonne $iColumn de l'animation $iAnim, l'origine de son symbole
@@ -67,8 +85,18 @@ Func DecorAnim_DrawWorld($hGraphics, $iAnim, $iColumn, $fWorldX, $fWorldY, $fAlp
     Local $iX = Render_WorldToScreenX(Int($fWorldX) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_X])
     Local $iY = Render_WorldToScreenY(Int($fWorldY) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_Y])
     Local $hAttributes = 0
-    ; Handle partage (issue #737), ne pas disposer.
-    If $fAlpha < 0.995 Then $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
+    If $fAlpha < 0.995 Then
+        ; L'opacite d'un decor est une constante (une par salle pour la lumiere
+        ; des fenetres) : feuille precuite, blittee sans matrice de couleur
+        ; (issue #1189). La matrice ne sert plus que de repli.
+        Local $hBaked = Render_GetAlphaBakedBitmap($hSheet, $fAlpha)
+        If $hBaked <> 0 Then
+            $hSheet = $hBaked
+        Else
+            ; Handle partage (issue #737), ne pas disposer.
+            $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
+        EndIf
+    EndIf
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iColumn * $iCellW, 0, $iCellW, $iCellH, _
             $iX, $iY, Render_ScaledSize($iCellW), Render_ScaledSize($iCellH), $hAttributes)
 EndFunc
