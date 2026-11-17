@@ -1457,6 +1457,11 @@ Func School_StartArrivalCutscene()
     TeacherCutscene_Start($aSteps, "School_OnArrivalCutsceneEnd")
 EndFunc
 
+; Vrai pendant la cinematique d'arrivee en classe.
+Func School_IsArrivalCutsceneRunning()
+    Return TeacherCutscene_IsRunningWithCallback("School_OnArrivalCutsceneEnd")
+EndFunc
+
 Func School_OnArrivalCutsceneEnd()
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False

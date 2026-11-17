@@ -280,6 +280,11 @@ Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
 EndFunc
 
+; Vrai si la cinematique en cours est celle qui se terminera par $sCallbackName.
+Func TeacherCutscene_IsRunningWithCallback($sCallbackName)
+    Return TeacherCutscene_IsActive() And ($g_sTeacherCutsceneCallback == $sCallbackName)
+EndFunc
+
 ; Vrai quand une bulle SAY est affichee. Couvre les SAY synchrones comme async,
 ; la bulle etant portee par $g_sTeacherCutsceneSayText jusqu'a son expiration.
 Func TeacherCutscene_IsSaying()

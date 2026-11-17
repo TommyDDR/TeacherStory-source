@@ -5748,9 +5748,11 @@ Func Game_Update()
         ReplayText_Update()
         DecorFx_Update()
         ; Acteurs de rue : coupes avec les animations (US #1075), rearmes a
-        ; chaque bascule par Anim_Toggle. Le scooter de James, lui, joue dans la
+        ; chaque bascule par Anim_Toggle, et retenus pendant la cinematique
+        ; d'arrivee (issue #1175). Le scooter de James, lui, joue dans la
         ; cinematique d'arrivee et en suit le mode instantane.
-        If Not Anim_IsDisabled() Then
+        Local $bStreetActorsFree = StreetActor_UpdateArrivalHold() And Not Anim_IsDisabled()
+        If $bStreetActorsFree Then
             Bus_Update()
             PassantDog_Update()
             Skater_Update()
@@ -5758,7 +5760,7 @@ Func Game_Update()
             Moto_Update()
         EndIf
         JamesScooter_Update()
-        If Not Anim_IsDisabled() Then Vieux_Update()
+        If $bStreetActorsFree Then Vieux_Update()
         ; Vieillissement des nuages de fumee des deux vehicules, en un seul
         ; passage et HORS de leurs automates : un nuage deja cree continue de
         ; s'estomper meme apres le depart du vehicule (issue #980).

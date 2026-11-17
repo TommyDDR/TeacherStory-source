@@ -376,6 +376,24 @@ Func StreetActor_ResetAll()
     StreetActor_ArmPedestrians(True)
 EndFunc
 
+; Les passants (pietons, skateur, voleur, moto, bus) attendent la fin de la
+; cinematique d'arrivee en classe (issue #1175) : pendant l'entree, aucun ne
+; part -- un bus ne croise donc jamais le scooter de James. A la fin de
+; l'arrivee, leurs cadences sont rearmees a partir de cet instant (horloges
+; murales, cf. StreetActor_ResetAll). Appelee une fois par frame en classe ;
+; rend True quand les passants peuvent tourner.
+Global $g_bStreetActorsHeld = False
+
+Func StreetActor_UpdateArrivalHold()
+    Local $bHold = School_IsArrivalCutsceneRunning()
+    If $g_bStreetActorsHeld And Not $bHold Then
+        Bus_ResetForCourse()
+        StreetActor_ResetAll()
+    EndIf
+    $g_bStreetActorsHeld = $bHold
+    Return Not $bHold
+EndFunc
+
 ; Appelee chaque frame par le X_Update de chaque module (cf. Game_Update), donc
 ; uniquement en scene ecole : la remise au repos hors ecole n'a pas sa place ici,
 ; elle se fait a l'entree en classe (StreetActor_ResetAll).
