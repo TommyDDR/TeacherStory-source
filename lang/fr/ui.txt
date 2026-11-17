@@ -504,9 +504,9 @@ OutUi_MissionRewardPopup=[0xFFC400]::xp::[0xFFFFFF] {xp} si vous finissez l'obje
 BonusStudent_Sender1=TommyDDR
 BonusStudent_Sender2=Séleste
 BonusObjective_Text=::target:: /20 pour ::name::
-# Cadre de l'objectif bonus : la note (gras, couleur de note) puis le reste.
+# Cadre de l'objectif bonus : la note (gras, couleur de note), « pour », le prenom (orange).
 BonusObjective_Grade=::target:: /20
-BonusObjective_For=pour ::name::
+BonusObjective_For=pour
 BonusObjective_FilledPopup=[0xFFC400]::name::[0xFFFFFF] vous a été envoyé par un autre professeur. Faites-lui atteindre [0xFFC400]::target::/20[0xFFFFFF] avant la fin de la mission pour gagner [0xFFC400]::budget:: de budget[0xFFFFFF] et un [0xFFC400]objet peu commun[0xFFFFFF] !
 BonusObjective_RecapReached=Objectif bonus réussi (::objective::) : **+::budget:: de budget** et **::item::** !
 BonusObjective_RecapFailed=Objectif bonus manqué (::objective::)

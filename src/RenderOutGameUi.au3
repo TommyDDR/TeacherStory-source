@@ -1470,17 +1470,24 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
 
     ; Emplacement rempli par un eleve recu (issue #1187) : plus de libelle
     ; « Objectif bonus : », l'objectif seul, aux couleurs de l'objectif principal
-    ; de l'original (« Note minimum 10 /20 ») : la note en gras, verte, puis le
-    ; reste en teal.
+    ; de l'original (« Note minimum 10 /20 ») : la note en gras, verte, « pour »
+    ; en teal, et le prenom de l'eleve en orange.
     If $iIndex >= 0 And $iIndex < BonusStudent_GetSlotCount() Then
         Local $sGrade = BonusStudent_GetObjectiveGradeText($iIndex) & " "
-        Local $sFor = BonusStudent_GetObjectiveForText($iIndex)
-        Local $iGradeW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sGrade, 9, True)
-        RenderOutGameUi_DrawText($hGraphics, $sGrade, $iTextX, $iTextY - 1, 9, _
-                RenderOutGameUi_GetGradeColor(BonusStudent_GetTarget($iIndex)), True, $iGradeW + 8, 14)
-        Local $iForW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sFor, 9, False)
-        RenderOutGameUi_DrawText($hGraphics, $sFor, $iTextX + $iGradeW, $iTextY, 9, $COLOR_BRAND_TEAL, False, $iForW + 8, 14)
-        If $bHover Then RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, $iGradeW + $iForW, 1, $COLOR_BRAND_TEAL)
+        Local $sFor = L10n_Get("BonusObjective_For") & " "
+        Local $sName = BonusStudent_GetStudentName($iIndex)
+        Local $iCurX = $iTextX
+        Local $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sGrade, 9, True)
+        RenderOutGameUi_DrawText($hGraphics, $sGrade, $iCurX, $iTextY - 1, 9, _
+                RenderOutGameUi_GetGradeColor(BonusStudent_GetTarget($iIndex)), True, $iPartW + 8, 14)
+        $iCurX += $iPartW
+        $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sFor, 9, False)
+        RenderOutGameUi_DrawText($hGraphics, $sFor, $iCurX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $iPartW + 8, 14)
+        $iCurX += $iPartW
+        $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, 9, True)
+        RenderOutGameUi_DrawText($hGraphics, $sName, $iCurX, $iTextY - 1, 9, $COLOR_BRAND_ORANGE, True, $iPartW + 8, 14)
+        $iCurX += $iPartW
+        If $bHover Then RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, $iCurX - $iTextX, 1, $COLOR_BRAND_TEAL)
         Return
     EndIf
 

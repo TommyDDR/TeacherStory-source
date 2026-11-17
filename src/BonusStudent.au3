@@ -90,14 +90,10 @@ Func BonusStudent_GetTarget($iSlot)
     Return Int($g_aBonusStudents[$iSlot][$BONUS_TARGET])
 EndFunc
 
-; Les deux morceaux de l'objectif dans son cadre : « 14 /20 » (en gras, couleur de
-; note) et « pour Kevin ».
+; La note de l'objectif dans son cadre : « 14 /20 » (en gras, couleur de note),
+; suivie de « pour » et du prenom en orange.
 Func BonusStudent_GetObjectiveGradeText($iSlot)
     Return L10n_Get("BonusObjective_Grade", __L10n_P("target", BonusStudent_GetTarget($iSlot)))
-EndFunc
-
-Func BonusStudent_GetObjectiveForText($iSlot)
-    Return L10n_Get("BonusObjective_For", __L10n_P("name", BonusStudent_GetStudentName($iSlot)))
 EndFunc
 
 ; Popup au survol d'un objectif bonus rempli.
@@ -159,6 +155,9 @@ Func BonusStudent_Receive()
     ; Le prenom de l'expediteur n'est pas dans la table des prenoms : son sexe
     ; vient de l'emplacement (Seleste est une fille).
     $g_aStudents[$i][$STUDENT_SEX] = BonusStudentRules_SenderIsFemale($iNewSlot) ? $STUDENT_SEX_FEMALE : $STUDENT_SEX_MALE
+    ; Eleve envoye (isSpecial() de l'original) : coiffure reservee, cheveux vifs.
+    $g_aStudents[$i][$STUDENT_HAIR_ID] = BonusStudentRules_PickSpecialHair(BonusStudentRules_SenderIsFemale($iNewSlot), Random())
+    $g_aStudents[$i][$STUDENT_HAIR_TINT] = BitOR(0xFF000000, BonusStudentRules_PickSpecialHairColor(Random()))
     ; Dehors, sans place : il n'est ni dessine ni ciblable jusqu'a son entree.
     $g_aStudents[$i][$STUDENT_ROW] = -1
     $g_aStudents[$i][$STUDENT_COL] = -1

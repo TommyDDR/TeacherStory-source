@@ -803,7 +803,8 @@ Func Scene_RollStudentBody($i)
     $g_aStudents[$i][$STUDENT_SEX] = Data_GetSexForFirstName($g_aStudents[$i][$STUDENT_NAME])
     $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
     $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
-    $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, 14, 1)
+    ; Coiffures 0..13 : les suivantes sont reservees aux eleves envoyes (#1187).
+    $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, $BONUS_HAIR_NORMAL_MAX, 1)
     $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
     $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = Random($STUDENT_MOUTH_IDLE_FIRST, $STUDENT_MOUTH_IDLE_LAST, 1)
     $g_aStudents[$i][$STUDENT_EYES_ID] = $STUDENT_EYES_IDLE_POOL[Random(0, UBound($STUDENT_EYES_IDLE_POOL) - 1, 1)]

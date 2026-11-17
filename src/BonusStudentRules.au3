@@ -93,6 +93,32 @@ Func BonusStudentRules_SenderKey($iSlot)
     Return "BonusStudent_Sender" & (Int($iSlot) + 1)
 EndFunc
 
+; Eleve envoye par un autre joueur (iso/Student.hx, isSpecial() = data.fromUser !=
+; null) : une coiffure reservee (images 14..21 d'un garcon, 14..23 d'une fille,
+; au lieu de 0..13) et une couleur de cheveux vive (HAIR_COLORS_SPECIAL).
+Global Const $BONUS_HAIR_NORMAL_MAX = 13
+Global Const $BONUS_HAIR_SPECIAL_MIN = 14
+Global Const $BONUS_HAIR_SPECIAL_MAX_MALE = 21
+Global Const $BONUS_HAIR_SPECIAL_MAX_FEMALE = 23
+Global Const $BONUS_HAIR_COLORS_SPECIAL[12] = [0xAB0C0C, 0x9BC223, 0x1ECEBC, 0xB194EF, 0x3FD68E, 0xE232D0, _
+        0xB923F1, 0x5992FB, 0xBEE34F, 0x4268FF, 0xDDACDD, 0x8ED7D5]
+
+; Coiffure reservee : $fRand dans [0, 1[.
+Func BonusStudentRules_PickSpecialHair($bFemale, $fRand)
+    Local $iMax = $bFemale ? $BONUS_HAIR_SPECIAL_MAX_FEMALE : $BONUS_HAIR_SPECIAL_MAX_MALE
+    Local $iSpan = $iMax - $BONUS_HAIR_SPECIAL_MIN + 1
+    Local $iPick = $BONUS_HAIR_SPECIAL_MIN + Int(Number($fRand) * $iSpan)
+    If $iPick > $iMax Then $iPick = $iMax
+    Return $iPick
+EndFunc
+
+; Couleur de cheveux vive (RGB) : $fRand dans [0, 1[.
+Func BonusStudentRules_PickSpecialHairColor($fRand)
+    Local $iIndex = Int(Number($fRand) * UBound($BONUS_HAIR_COLORS_SPECIAL))
+    If $iIndex >= UBound($BONUS_HAIR_COLORS_SPECIAL) Then $iIndex = UBound($BONUS_HAIR_COLORS_SPECIAL) - 1
+    Return $BONUS_HAIR_COLORS_SPECIAL[$iIndex]
+EndFunc
+
 ; Sexe de l'eleve d'un emplacement : il porte le prenom de son expediteur, absent
 ; de la table des prenoms. TommyDDR est un garcon, Seleste une fille.
 Func BonusStudentRules_SenderIsFemale($iSlot)

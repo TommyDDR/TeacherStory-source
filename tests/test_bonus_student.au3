@@ -65,6 +65,15 @@ Func Test_BonusStudent()
     _eq(BonusStudentRules_HtmlToMarkup("A<br/>B <font color='0x439ECB'>x</font>."), _
             "[0xAFBAC7]A" & @LF & "B [0x439ECB]x[0xAFBAC7].", "saut de ligne et couleur de l'original")
 
+    ; --- 4 bis. Apparence d'un eleve envoye (isSpecial de l'original) ---------
+    _eq(BonusStudentRules_PickSpecialHair(False, 0), 14, "garcon : premiere coiffure reservee 14")
+    _eq(BonusStudentRules_PickSpecialHair(False, 0.9999), 21, "garcon : derniere coiffure reservee 21")
+    _eq(BonusStudentRules_PickSpecialHair(True, 0.9999), 23, "fille : derniere coiffure reservee 23")
+    _eq(BonusStudentRules_PickSpecialHairColor(0), 0xAB0C0C, "premiere couleur vive")
+    _eq(BonusStudentRules_PickSpecialHairColor(0.9999), 0x8ED7D5, "derniere couleur vive")
+    _eq($BONUS_HAIR_NORMAL_MAX, 13, "eleves ordinaires : coiffures 0..13")
+    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\Scene.au3"), "Random(0, $BONUS_HAIR_NORMAL_MAX, 1)") > 0, "la classe ne tire que les coiffures ordinaires")
+
     ; --- 5. Frise ----------------------------------------------------------------
     _eq(BonusStudentRules_BaseCourses(6, 2), 4, "6 cours dont 2 bonus : 4 d'origine")
     _eq(BonusStudentRules_BaseCourses(1, 2), 1, "au moins un cours d'origine")
