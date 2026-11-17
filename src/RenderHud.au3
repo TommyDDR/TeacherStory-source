@@ -1304,24 +1304,25 @@ Func Hud_UpdateDisplayedResources()
     ; a masquer pendant la cinematique -- le compteur y est deja a jour. Geler
     ; le lerp decalerait au contraire le sable du decompte, chez soi notamment,
     ; ou la transition pyjama enchaine une seconde cinematique juste apres.
-    If $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE And Not Scene_IsRestRoom() And _
-            (Teacher_HasSpecialAnimation() Or $g_tScene[$SCENE_PROF_RESTING]) Then
-        Return
-    EndIf
+    ; Le gel ne retarde que le DEPART d'un changement (issue #1185) : une animation
+    ; du sablier deja lancee va a son terme quoi que fasse James, et la petite
+    ; cinematique ou James encaisse un coup (GameFeedback) ne gele rien.
+    Local $bFrozen = ($g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE And Not Scene_IsRestRoom() And _
+            ((Teacher_HasSpecialAnimation() And Not GameFeedback_IsHoldingTeacher()) Or $g_tScene[$SCENE_PROF_RESTING]))
 
-    Hud_UpdateHourglass($g_tScene[$SCENE_TURN_ELAPSED], $g_tEngine[$ENGINE_DELTA_MS])
+    Hud_UpdateHourglass($g_tScene[$SCENE_TURN_ELAPSED], $g_tEngine[$ENGINE_DELTA_MS], $bFrozen)
 EndFunc
 
 ; Sablier (setTime, Manager.hx l. 4874, issues #1137 et #1185). Le changement de
-; temps est lu quand le sablier se met a bouger (apres les gels ci-dessus) ; il
-; lance, comme l'original :
+; temps n'est lu que hors gel ($bFrozen) ; il lance, comme l'original :
 ;   - le tween des deux tas, TEase 800 ms depuis la valeur affichee (TEaseOut s'il
 ;     en remplace un en cours) ;
 ;   - le filet, alpha et largeur sur la meme duree ;
 ;   - les grains AP_TXT_COLOR, a 25 % de l'animation quand du temps est perdu, a
 ;     80 % quand il est rendu.
-Func Hud_UpdateHourglass($fTurnTarget, $fDeltaMs)
-    If $fTurnTarget <> $g_fHudHourglassToTurn Then
+; Le tween, le filet et les grains deja lances avancent meme geles.
+Func Hud_UpdateHourglass($fTurnTarget, $fDeltaMs, $bFrozen = False)
+    If Not $bFrozen And $fTurnTarget <> $g_fHudHourglassToTurn Then
         Local $bLoss = ($fTurnTarget > $g_fHudHourglassToTurn)
         $g_bHudHourglassRelaunched = ($g_fHudHourglassTweenMs >= 0)
         $g_fHudHourglassFromTurn = $g_fHudDisplayedTurnElapsed
