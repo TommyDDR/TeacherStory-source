@@ -686,7 +686,7 @@ EndFunc
 ; $iPointerSide : $POPUP_POINTER_VERTICAL (au-dessus / en dessous de l'ancre) ou
 ; pointeur lateral ; $iLateralPointerFromBottom : en lateral, ecart entre le
 ; pointeur et le bas de la popup (-1 = popup centree sur l'ancre).
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = $COLOR_WHITE, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0, $iPointerSide = $POPUP_POINTER_VERTICAL, $iLateralPointerFromBottom = -1)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = $COLOR_WHITE, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0, $iPointerSide = $POPUP_POINTER_VERTICAL, $iLateralPointerFromBottom = -1, $iLateralTallTextH = 0)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees.
@@ -764,6 +764,13 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
     Local $iPopupHeight = ($iNumLines * $iLineH) + $iOffsetY + ($iPadding * 2)
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
+
+    ; Bulle laterale haute (Iso.ambiant : ay = h - 10 - (textHeight > 60 ? 30 : 0)) :
+    ; au-dela de $iLateralTallTextH px de texte, la pointe remonte et la bulle
+    ; s'etend de part et d'autre (pointe centree).
+    If $iLateralTallTextH > 0 And ($iPopupHeight - 2 * $iPadding) > $iLateralTallTextH Then
+        $iLateralPointerFromBottom = -1
+    EndIf
 
     Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge, $iBelowExtraOffsetY, $iPointerSide, $iLateralPointerFromBottom)
 

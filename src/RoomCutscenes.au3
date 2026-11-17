@@ -94,6 +94,24 @@ Func Room_IsTeacherBehindShareChairForScene($iSceneType)
             $g_iShareChairDrawOrderState = $SHARE_CHAIR_DRAW_ORDER_TEACHER_BEHIND)
 EndFunc
 
+; En sortant de la chaise, James passe devant elle des que ses pieds sont plus
+; bas que le seuil $iChairBottomY (monde, mi-hauteur de la chaise) (issue #1179).
+; Un changement de reponse invalide la couche statique, ou la chaise est cuite
+; quand elle passe derriere James.
+Global $g_iShareChairBehindLast = -1
+Func Room_IsTeacherBehindShareChairAt($iSceneType, $iChairBottomY)
+    Local $bBehind = Room_IsTeacherBehindShareChairForScene($iSceneType)
+    If $bBehind And $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_MOVE_TO_EXIT Then
+        $bBehind = ($g_tScene[$SCENE_PROF_Y] < $iChairBottomY)
+    EndIf
+    Local $iBehind = ($bBehind ? 1 : 0)
+    If $iBehind <> $g_iShareChairBehindLast Then
+        $g_iShareChairBehindLast = $iBehind
+        $g_bShareChairVisualStateDirty = True
+    EndIf
+    Return $bBehind
+EndFunc
+
 ; Pendant la phase de boucle de la correction, James passe par-dessus la table.
 Func Room_SetCorrectOverTable($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_bCorrectCopiesOverTable = True
@@ -316,7 +334,7 @@ EndFunc
 ;--- SHARE EXPERIENCE (generique staff_room + home) ------------------------
 
 Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, $iComputerNode = 0, $iArg4 = 0)
-    Local $aSteps[24][$TCS_COLS] = [ _
+    Local $aSteps[25][$TCS_COLS] = [ _
             [$TCS_CALL, "Room_ResetShareChairAnimation", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
@@ -338,11 +356,25 @@ Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, 
             [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairReturnToBase", $iSceneType, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
+            [$TCS_MOVE_RESOLVED, "Room_ResolveShareExitPath", $iSceneType, $iComputerExitNode, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
+EndFunc
+
+; Sortie de la chaise (issue #1179) : James descend en ligne droite du siege a
+; son point d'arret, devant la chaise. Par la grille, le chemin partait de la
+; case du siege et contournait la chaise par le haut.
+Func Room_ResolveShareExitPath($iSceneType = 0, $iSpot = 0)
+    Local $fX = 0, $fY = 0
+    If Not NavRoom_SpotWorld(Int($iSceneType), Int($iSpot), $fX, $fY) Then
+        Local $aNone[0][2]
+        Return $aNone
+    EndIf
+    Local $aPath[1][2] = [[$fX, $fY]]
+    Return $aPath
 EndFunc
 
 Func Room_StartShareExperienceCutscene($iSceneType, $iComputerExitNode, $iComputerNode)

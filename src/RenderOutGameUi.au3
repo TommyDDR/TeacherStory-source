@@ -696,6 +696,10 @@ Func RenderOutGameUi_DrawGameView()
     ; uniforme : pas de shake (eviterait une bande non couverte sur un bord).
     ; Arret maladie a la maison : l'image ondule (issue #1177).
     OffClassAmbience_ApplyWave($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Interface de la maison hors vague (issue #1179), avec le shake de la scene.
+    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
+    Render_DrawHomeUiOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+    _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Maison : lumiere eteinte et halo de l'ordinateur (issue #1177), sous le
     ; voile des cinematiques.
     HomeLight_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -722,6 +726,7 @@ Func RenderOutGameUi_DrawGameView()
     ; redessinees cette frame : compositees dans le bitmap game view (meme z-order
     ; et shake que les popups vivantes) avant son blit vers le buffer logique (#581).
     PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawStudentDetailOverlays()
     Perf_End($PERF_SECTION_OVERLAYS)
     ; Reset explicite (cf. plus haut) : identite garantie pour les overlays plein
     ; ecran suivants (ValeurTableau, BuyPopup, ErrorOverlay...) quoi qu'aient fait

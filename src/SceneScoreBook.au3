@@ -948,8 +948,8 @@ EndFunc
 ;     SBANK.footstep01().play();
 ;     300 >> SBANK.footstep02().play();
 ;     500 >> SBANK.footstep01().play();
-;     m.setAnim("walk"); m.pull(-0.5,0, 1000); 500;
-;     m.fl_visible = false; 500;
+;     m.setAnim("walk"); m.pull(-0.5,0, 1000); 500;   (ici : 1000, issue #1179)
+;     m.fl_visible = false; 500;                       (ici : le fondu, 250)
 ;     m.destroy();
 ;     gameStarted = true; music.playLoop();
 ;     SBANK.doorClose().play(0.5);
@@ -991,9 +991,11 @@ Func SceneScoreBook_MedicVisit($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_FOOTSTEP_01)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbAnim", $MEDIC_ANIM_WALK)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbPull", -0.5, 0, 1000)
-    SceneScoreBook_Wait($aSteps, 500)
+    ; Ecart volontaire (issue #1179) : elle va jusqu'a la porte avant de
+    ; disparaitre (l'original la cache a mi-chemin, 500 ms apres le depart).
+    SceneScoreBook_Wait($aSteps, 1000)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbHide")
-    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Wait($aSteps, 250) ; le fondu ($MEDIC_HIDE_FADE_MS)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbDestroy")
     SceneScoreBook_Call($aSteps, "HomeMedic_CbMusicStart")
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_DOOR_CLOSE, $MEDIC_VOL_DOOR_CLOSE)

@@ -3,7 +3,7 @@
 ; classe (issue #719).
 ;
 ;  - skully / bonaparte : petit saut sur place au clic.
-;  - hamster            : tremblement gauche-droite au clic.
+;  - hamster            : le clip lib.Hamster de l'original au clic (issue #1179).
 ;  - globe              : wind.png passe brievement devant le globe.
 ;
 ; Skully, bonaparte et hamster sont normalement baques dans la scene statique.
@@ -17,10 +17,21 @@
 Global Const $DECORFX_HOP_HEIGHT_WORLD_PX = 2
 Global Const $DECORFX_HOP_DURATION_MS = 220
 
-Global Const $DECORFX_SHAKE_AMPLITUDE_WORLD_PX = 2
-Global Const $DECORFX_SHAKE_CYCLES = 10
-Global Const $DECORFX_SHAKE_DURATION_MS = 600
-Global Const $DECORFX_HAMSTER_SECOND_SOUND_MS = 100
+; Hamster (lib.Hamster = « hamster chaise » de gfx.fla) : au repos, image 0
+; (stop()). mc.play() joue les images suivantes a 30 i/s puis revient a l'image 0
+; et s'arrete (312 images dans l'original, ramenees a 1,5 s : retour de jeu #1179). Ces images portent le clip « hamster » en boucle de 4 images : le
+; hamster se decale d'un pixel a gauche une image sur deux, et les images 2 et 4
+; du clip ajoutent quelques pixels verts. Un clic n'est pris que toutes les 50
+; images (cd "hamster") : il rejoue les sons et laisse le clip continuer.
+Global Const $DECORFX_HAMSTER_FRAME_MS = 1000 / 30
+Global Const $DECORFX_HAMSTER_FRAMES = 45 ; 1500 ms
+Global Const $DECORFX_HAMSTER_COOLDOWN_MS = 50 * 1000 / 30
+Global Const $DECORFX_HAMSTER_DARK = 0xFF395E14
+Global Const $DECORFX_HAMSTER_LIGHT = 0xFF7FE021
+; Pixels verts par image du clip (1 et 3), relatifs au coin du hamster decale :
+; [x, y, couleur sombre (0) / claire (1)].
+Global Const $g_aDecorFxHamsterPixels1[4][3] = [[5, 2, 0], [6, 2, 0], [5, 3, 0], [6, 3, 1]]
+Global Const $g_aDecorFxHamsterPixels3[3][3] = [[4, 2, 0], [4, 3, 0], [6, 3, 1]]
 
 Global Const $DECORFX_WIND_DURATION_MS = 500
 Global Const $DECORFX_WIND_TRAVEL_WORLD_PX = 20
@@ -30,7 +41,7 @@ Global Const $DECORFX_WIND_START_OFFSET_WORLD_PX = 10
 Global $g_hDecorFxSkullyHopTimer = 0
 Global $g_hDecorFxBonaparteHopTimer = 0
 Global $g_hDecorFxHamsterShakeTimer = 0
-Global $g_bDecorFxHamsterSecondSoundPlayed = False
+Global $g_hDecorFxHamsterCooldownTimer = 0
 Global $g_hDecorFxGlobeWindTimer = 0
 
 ; --- Etat "en cours d'animation" (utilise pour exclure du bake statique) ------
@@ -63,10 +74,13 @@ Func DecorFx_TriggerBonaparteHop()
 EndFunc
 
 Func DecorFx_TriggerHamsterShake()
+    If $g_hDecorFxHamsterCooldownTimer <> 0 And TimerDiff($g_hDecorFxHamsterCooldownTimer) < $DECORFX_HAMSTER_COOLDOWN_MS Then Return
+    $g_hDecorFxHamsterCooldownTimer = TimerInit()
+    Sound_PlaySfxEx("assets/sounds/sfx/84__SFX_handUp03.wav", 0.3)
+    Sound_PlaySfxEx("assets/sounds/sfx/93__SFX_windLong.wav", 0.2)
+    ; mc.play() : le clip continue s'il tourne deja.
+    If $g_hDecorFxHamsterShakeTimer <> 0 Then Return
     $g_hDecorFxHamsterShakeTimer = TimerInit()
-    $g_bDecorFxHamsterSecondSoundPlayed = False
-    Sound_PlaySfx("assets/sounds/sfx/84__SFX_handUp03.wav")
-    ; Le second son (windShort) est joue en differe dans DecorFx_Update.
     Render_RebuildStaticScene()
 EndFunc
 
@@ -87,16 +101,9 @@ Func DecorFx_Update()
         Render_RebuildStaticScene()
     EndIf
 
-    If $g_hDecorFxHamsterShakeTimer <> 0 Then
-        Local $iElapsed = TimerDiff($g_hDecorFxHamsterShakeTimer)
-        If Not $g_bDecorFxHamsterSecondSoundPlayed And $iElapsed >= $DECORFX_HAMSTER_SECOND_SOUND_MS Then
-            Sound_PlaySfx("assets/sounds/sfx/45__SFX_windShort.wav")
-            $g_bDecorFxHamsterSecondSoundPlayed = True
-        EndIf
-        If $iElapsed >= $DECORFX_SHAKE_DURATION_MS Then
-            $g_hDecorFxHamsterShakeTimer = 0
-            Render_RebuildStaticScene()
-        EndIf
+    If $g_hDecorFxHamsterShakeTimer <> 0 And DecorFx_HamsterClipFrame() < 0 Then
+        $g_hDecorFxHamsterShakeTimer = 0
+        Render_RebuildStaticScene()
     EndIf
 
     If $g_hDecorFxGlobeWindTimer <> 0 And TimerDiff($g_hDecorFxGlobeWindTimer) >= $DECORFX_WIND_DURATION_MS Then
@@ -118,17 +125,39 @@ Func DecorFx_HopOffsetY($hTimer)
     Return SkillHop_OffsetY($fProgress, $DECORFX_HOP_HEIGHT_WORLD_PX, $WORLD_RENDER_SCALE)
 EndFunc
 
-; Tremblement : oscillation horizontale amortie a 0 aux extremites (10 cycles).
-Func DecorFx_HamsterShakeOffsetX()
-    If $g_hDecorFxHamsterShakeTimer = 0 Then
-        Return 0
+; Image courante du clip « hamster » (0 a 3), -1 une fois ses images jouees.
+Func DecorFx_HamsterClipFrame()
+    If $g_hDecorFxHamsterShakeTimer = 0 Then Return -1
+    Local $iFrame = Int(TimerDiff($g_hDecorFxHamsterShakeTimer) / $DECORFX_HAMSTER_FRAME_MS)
+    If $iFrame >= $DECORFX_HAMSTER_FRAMES Then Return -1
+    Return Mod($iFrame, 4)
+EndFunc
+
+; Le hamster, une image sur deux decale d'un pixel a gauche, et ses pixels verts.
+Func DecorFx_DrawHamster($hGraphics)
+    Local $iClip = DecorFx_HamsterClipFrame()
+    If $iClip < 0 Then $iClip = 0
+    Local $iWorldX = $g_tScene[$SCENE_ROOM_2_X] + 189 - Mod($iClip, 2)
+    Local $iWorldY = $g_tScene[$SCENE_ROOM_2_Y] + 23
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HAMSTER, $iWorldX, $iWorldY)
+    If $iClip = 1 Then
+        DecorFx_DrawHamsterPixels($hGraphics, $g_aDecorFxHamsterPixels1, $iWorldX, $iWorldY)
+    ElseIf $iClip = 3 Then
+        DecorFx_DrawHamsterPixels($hGraphics, $g_aDecorFxHamsterPixels3, $iWorldX, $iWorldY)
     EndIf
-    Local $fProgress = TimerDiff($g_hDecorFxHamsterShakeTimer) / $DECORFX_SHAKE_DURATION_MS
-    If $fProgress >= 1 Then
-        Return 0
-    EndIf
-    Local $fWave = Sin(2 * $ANIM_PI * $DECORFX_SHAKE_CYCLES * $fProgress)
-    Return Utils_Round($DECORFX_SHAKE_AMPLITUDE_WORLD_PX * $fWave * $WORLD_RENDER_SCALE)
+EndFunc
+
+Func DecorFx_DrawHamsterPixels($hGraphics, $aPixels, $iWorldX, $iWorldY)
+    Local $hDark = _GDIPlus_BrushCreateSolid($DECORFX_HAMSTER_DARK)
+    Local $hLight = _GDIPlus_BrushCreateSolid($DECORFX_HAMSTER_LIGHT)
+    Local $iSize = Render_ScaledSize(1)
+    For $i = 0 To UBound($aPixels) - 1
+        _GDIPlus_GraphicsFillRect($hGraphics, Render_WorldToScreenX($iWorldX + $aPixels[$i][0]), _
+                Render_WorldToScreenY($iWorldY + $aPixels[$i][1]), $iSize, $iSize, _
+                ($aPixels[$i][2] = 1 ? $hLight : $hDark))
+    Next
+    _GDIPlus_BrushDispose($hDark)
+    _GDIPlus_BrushDispose($hLight)
 EndFunc
 
 ; --- Rendu dynamique (par-dessus la scene statique, bloc ecole de Render_DrawScene)
@@ -144,11 +173,7 @@ Func DecorFx_DrawAnimatedClassDecor($hGraphics)
                 0, DecorFx_HopOffsetY($g_hDecorFxBonaparteHopTimer))
     EndIf
 
-    If DecorFx_IsHamsterAnimating() Then
-        Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_ROOM_2_X] + 189) + DecorFx_HamsterShakeOffsetX()
-        Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_ROOM_2_Y] + 23)
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_HAMSTER, $iScreenX, $iScreenY, $WORLD_RENDER_SCALE)
-    EndIf
+    If DecorFx_IsHamsterAnimating() Then DecorFx_DrawHamster($hGraphics)
 
     DecorFx_DrawGlobeWind($hGraphics)
 EndFunc

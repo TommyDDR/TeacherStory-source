@@ -75,7 +75,7 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
     If $bSharingExperience And Not $bReturningChair Then
         Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18)
-    ElseIf Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair) Then
+    ElseIf Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair, $iChairWorldY) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
@@ -174,11 +174,15 @@ Func Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair)
     Return (Not $bSharingExperience Or $bReturningChair)
 EndFunc
 
-Func Render_ShouldDrawShareExperienceChairInFrontOfTeacher($iSceneType, $bSharingExperience, $bReturningChair)
+; $iChairWorldY : coin haut de la chaise (monde) ; sa mi-hauteur sert de seuil
+; quand James en sort (Room_IsTeacherBehindShareChairAt, issue #1179) : assis,
+; ses pieds sont au-dessus ; des qu'il descend, il passe devant (le pied de la
+; chaise etait trop bas, elle le couvrait jusqu'a la fin de la sortie).
+Func Render_ShouldDrawShareExperienceChairInFrontOfTeacher($iSceneType, $bSharingExperience, $bReturningChair, $iChairWorldY)
     If Not Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) Then
         Return False
     EndIf
-    Return Room_IsTeacherBehindShareChairForScene($iSceneType)
+    Return Room_IsTeacherBehindShareChairAt($iSceneType, $iChairWorldY + Int(Render_GetAssetHeight($ASSET_CHAISE_PROF) / 2))
 EndFunc
 
 Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)
@@ -492,11 +496,8 @@ Func Render_DrawRoomChrono()
     If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
         Return
     EndIf
-    ; Tant qu'une bulle de dialogue est a l'ecran (replique de James / du decor, ou
-    ; d'Einstein en salle des profs), on masque le chrono et le bouton orange.
-    If TeacherCutscene_IsSaying() Or StaffRoom_IsEinsteinSaying() Or StaffRoom_IsPeggySaying() Or StaffRoom_IsEddySaying() Then
-        Return
-    EndIf
+    ; Une bulle de dialogue a l'ecran ne masque plus le chrono ni le bouton
+    ; orange (retour de jeu, issue #1179).
     If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
         Return
     EndIf
@@ -863,7 +864,7 @@ Func Render_DrawStaffRoomFrontLayerToGraphics($hGraphics)
     Local $iChairWorldX = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X
     Local $iChairWorldY = $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetStaffRoomShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
-    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair) Then
+    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair, $iChairWorldY) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
 
@@ -1125,7 +1126,7 @@ Func Render_DrawStaffRoomEinsteinSayBubble($hGfx)
     Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2))
     Local $iAnchorY = Render_WorldToScreenY($iWorldY)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEinsteinSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc
 
 ; Popup "nom" au survol d'Einstein (cle L10n "AskEinstein"). Reprend a l'identique
@@ -1360,7 +1361,7 @@ Func Render_DrawStaffRoomPeggySayBubble($hGfx)
     Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_PEGGY) / 2))
     Local $iAnchorY = Render_WorldToScreenY($iWorldY)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomPeggySayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc
 
 ; Popup "nom" au survol de Peggy (cle L10n "AskPeggy"). Reprend a l'identique le
@@ -1661,7 +1662,7 @@ Func Render_DrawStaffRoomEddySayBubble($hGfx)
     Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EDDY) / 2))
     Local $iAnchorY = Render_WorldToScreenY($iWorldY)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEddySayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc
 
 ; Popup "nom" au survol d'Eddy (cle L10n "AskEddy"). Reprend a l'identique le

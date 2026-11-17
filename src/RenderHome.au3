@@ -57,7 +57,7 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8)
     If Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) And _
-            Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
+            Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair, $iComputerChairWorldY) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iComputerChairWorldX, $iComputerChairWorldY)
     EndIf
 EndFunc
@@ -283,7 +283,7 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     EndIf
     Render_DrawHomeSdbWallLayerToGraphics($hGraphics, True)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
-    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair) Then
+    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair, $iChairWorldY) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
 EndFunc
@@ -562,6 +562,8 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
     EndIf
     Local $iKind = -1, $iDecorIndex = -1
     Scene_ResolveHomeHit($iMouseX, $iMouseY, $iKind, $iDecorIndex)
+    ; Arret maladie : seuls les objets de decor repondent (issue #1179).
+    If HomeMedic_IsSickAtHome() And $iKind <> $HOME_HIT_DECOR Then Return False
 
     Switch $iKind
         Case $HOME_HIT_COUCH

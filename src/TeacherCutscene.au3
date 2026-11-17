@@ -140,6 +140,9 @@ Global $g_bTeacherCutsceneSkipToEnd = False
 
 ; Etat des overlays actifs (SAY / SPLASH_SCREEN).
 Global $g_sTeacherCutsceneSayText = ""
+; Bulle a GAUCHE de James, pointeur sur son bord droit (Iso.ambiant(str, left)
+; de l'original) : les phrases de cours au tableau (issue #1179).
+Global $g_bTeacherCutsceneSayLeft = False
 Global $g_hTeacherCutsceneSayTimer = 0
 Global $g_iTeacherCutsceneSayDurationMs = 0
 ; Habillage de la bulle SAY courante : 0 = couleurs par defaut ($TCS_SAY_*).
@@ -302,7 +305,8 @@ EndFunc
 ; replique d'etre jouee depuis un step CALL de la cinematique en cours (issue
 ; #684), la ou TeacherCutscene_Start ecraserait la cutscene active.
 ; $bEvent : bulle d'evenement (t.event de l'original), pas une parole.
-Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs, $bEvent = False)
+; $bLeft : bulle a gauche de James (TeacherBoardSay).
+Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs, $bEvent = False, $bLeft = False)
     If $sLine = "" Then Return
     If $iDurationMs <= 0 Then $iDurationMs = TeacherCutscene_SayDurationMs($sLine)
     ; Habillage par defaut : une bulle posee hors script ne doit pas heriter des
@@ -311,6 +315,7 @@ Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs, $bEvent = False)
     $g_iTeacherCutsceneSayTextColor = 0
     $g_bTeacherCutsceneSaySilent = False
     TeacherCutscene_SetSayText($sLine, Not $bEvent)
+    $g_bTeacherCutsceneSayLeft = $bLeft
     $g_iTeacherCutsceneSayDurationMs = $iDurationMs
     $g_hTeacherCutsceneSayTimer = TimerInit()
 EndFunc
@@ -323,6 +328,7 @@ EndFunc
 Func TeacherCutscene_SetSayText($sLine, $bSpoken)
     If $bSpoken Then $sLine = TeacherSpeech_ForHat($sLine, $g_sSelectedHat, "TeacherCutscene_PickMumble")
     $g_sTeacherCutsceneSayText = $sLine
+    $g_bTeacherCutsceneSayLeft = False
 EndFunc
 
 ; Marmonnement qui remplace un mot sous le casque du templier.
@@ -1822,8 +1828,27 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
         If Teacher_GetHeadAnchorScreenPoint($iAnchorX, $iAnchorY) Then
             Local $iSayBg = ($g_iTeacherCutsceneSayBgColor <> 0 ? $g_iTeacherCutsceneSayBgColor : $TCS_SAY_BG_COLOR)
             Local $iSayText = ($g_iTeacherCutsceneSayTextColor <> 0 ? $g_iTeacherCutsceneSayTextColor : $TCS_SAY_TEXT_COLOR)
+            ; Au lit, l'ancre est decalee a droite (retour de jeu, issue #1179).
+            If Teacher_IsDrawnSickInBed() Then $iAnchorX += Render_ScaledOffset($JAMES_SICK_BED_SAY_DX)
             Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
-            Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2)
+            If $g_bTeacherCutsceneSayLeft Then
+                ; Iso.ambiant(str, left = true) : a gauche de la tete, pointe a
+                ; hauteur du visage, 10 px au-dessus du bas de la bulle, qui monte
+                ; depuis elle ; au-dela de 3 lignes (textHeight > 60), la pointe
+                ; remonte et la bulle s'etend aussi vers le bas. Largeur : celle de
+                ; l'original, bornee a la place laissee a gauche de James -- la
+                ; bulle s'allonge en hauteur au lieu d'etre recadree sur lui.
+                Local $iTipX = $iAnchorX + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX)
+                Local $iMaxTextW = $iTipX - $POPUP_POINTER_H - $POPUP_MARGIN - 2 * 2
+                If $iMaxTextW > $JAMES_SAY_LEFT_MAX_W Then $iMaxTextW = $JAMES_SAY_LEFT_MAX_W
+                If $iMaxTextW < $JAMES_SAY_LEFT_MIN_W Then $iMaxTextW = $JAMES_SAY_LEFT_MIN_W
+                Render_DrawSimpleHelperPopupToGraphics($hLayer, $iTipX, _
+                        $iAnchorY + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DY), $g_sTeacherCutsceneSayText, $iSayBg, True, _
+                        $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, 0, $iMaxTextW, False, 0, _
+                        $POPUP_POINTER_RIGHT, Render_ScaledSize(10), $JAMES_SAY_LEFT_TALL_TEXT_H)
+            Else
+                Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
+            EndIf
             PopupAnim_EndLayer($hGraphics, "teacher_say", False)
         EndIf
     EndIf

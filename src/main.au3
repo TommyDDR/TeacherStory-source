@@ -187,6 +187,24 @@ Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadre
 Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
 Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
 Global Const $TCS_SAY_TEXT_COLOR = $COLOR_BLACK
+; Bulle de replique placee SOUS le personnage faute de place au-dessus : sa
+; pointe descend ~15 px sous celle d'une bulle du haut, pour laisser la tete
+; visible (issue #1179). Pointe du bas = ancre + 12 - 7 + ce decalage.
+Global Const $TCS_SAY_BELOW_EXTRA_Y = 25
+; Bulle de James au lit : ancre decalee de 5 px monde a droite (issue #1179).
+Global Const $JAMES_SICK_BED_SAY_DX = 5
+; Bulle a gauche de James (phrases au tableau, issue #1179) : pointe a gauche de
+; sa tete (unites monde depuis l'ancre de tete), largeur de texte reduite comme
+; l'original en classe (130 contre 180 ailleurs).
+; Pointe : spr.x = -w - 20 de l'original (pointe 4 px plus loin, -16 depuis son
+; Iso), ajustee en jeu (retour de jeu, issue #1179).
+Global Const $JAMES_SAY_LEFT_TIP_DX = -12
+Global Const $JAMES_SAY_LEFT_TIP_DY = 8
+Global Const $JAMES_SAY_LEFT_MAX_W = 160
+; Plancher de largeur si James colle au bord gauche de la vue.
+Global Const $JAMES_SAY_LEFT_MIN_W = 40
+; Au-dela de 3 lignes de texte (logiques), la bulle s'etend aussi sous la pointe.
+Global Const $JAMES_SAY_LEFT_TALL_TEXT_H = 40
 ; REGLE GENERALE (US #893) : la bulle d'un ELEVE ne prend pas le gris ci-dessus,
 ; son fond suit le SEXE de celui qui parle. Ce sont les deux teintes des noms a la
 ; correction des copies ($TEACHER_CORRECT_NAME_BOY_COLOR / _GIRL_COLOR, plus bas
@@ -2316,6 +2334,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Visite de l'infirmiere en arret maladie (issue #1151), jouee sur le meme moteur.
 #include "HomeMedic.au3"
 #include "OffClassAmbience.au3"
+; James parle tout seul au tableau (issue #1179).
+#include "TeacherBoardSay.au3"
 ; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
 #include "GroundGlow.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
@@ -2567,6 +2587,9 @@ Func Game_FinalizeLoadedState()
         StreetActor_ResetAll()
         JamesScooter_Reset()
         Scene_RandomizeWallStreetWindows()
+        ; Partie chargee en classe : James regarde a gauche, de face (issue #1179).
+        $g_tScene[$SCENE_PROF_FLIP_X] = True
+        $g_tScene[$SCENE_PROF_FACING_BACK] = False
     EndIf
     Skills_EnsureTeacherState()
     ; Partie chargee : James fatigue s'il se retrouve a la maison, comme a toute
@@ -5630,9 +5653,9 @@ Func Input_HandleMouse()
             $g_iOutUiHoveredStudent = -1
             If $bLeftPressed Then
                 If Mission_IsCurrentSceneSickLeave() Then
-                    ; Arret maladie (game over) : aucune action possible, seul le
-                    ; bouton "Se lever !" (chrono) est cliquable.
-                    Scene_HandleRoomGoToClassButtonClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                    ; Arret maladie (game over) : aucune action possible ; restent
+                    ; le bouton "Se lever !", la deco et les repliques de delire.
+                    Scene_HandleSickLeaveClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 ElseIf Not Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 EndIf
@@ -5736,6 +5759,8 @@ Func Game_Update()
     ; Ambiance hors classe (issue #1177) : plasma, objets perdus, feuilles et
     ; eclairs de la salle des profs, gemissements de l.arret maladie.
     OffClassAmbience_Update()
+    ; James au tableau, en attente du joueur : phrases de cours (issue #1179).
+    TeacherBoardSay_Update()
     ; Mises en scene de skill mises a jour dans TOUTES les scenes (colonne
     ; $SKILLMOD_UPDATE_ALWAYS du registre) : « Exercice », « Fusil hypodermique »
     ; et « Sonnerie ». Hors du bloc « ecole » a dessein -- c'est ce qui rabaisse le
@@ -6185,6 +6210,17 @@ Func Render_DrawSceneZoneDebug($hGraphics)
     Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sDebugLabel, $iCursorScreenX + Render_ScaledOffset(0), $iCursorScreenY + Render_ScaledOffset(10), 1, $COLOR_WHITE, $COLOR_BLACK)
 EndFunc
 
+; Couche d'interface de la maison, dessinee apres la vague de l'arret maladie
+; pour ne pas onduler avec la scene (issue #1179) : bulles de l'infirmiere,
+; chrono « Se lever ! », nom de l'objet survole et menu de deco.
+Func Render_DrawHomeUiOverlays($hGraphics)
+    If $hGraphics = 0 Or Not Scene_IsHome() Then Return
+    HomeMedic_DrawOverlays($hGraphics)
+    Render_DrawRoomChrono()
+    OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
+    HomeDecoMenu_Render($hGraphics)
+EndFunc
+
 Func Render_DrawScene()
     Perf_Begin($PERF_SECTION_STATIC)
     Render_DrawStaticScene()
@@ -6321,12 +6357,10 @@ Func Render_DrawScene()
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawParticles()
-        HomeMedic_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
-        Render_DrawRoomChrono()
-        OffClassAmbience_DrawHomeDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
-        HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Bulles de l'infirmiere, chrono, nom des objets et menu de deco : apres
+        ; la vague de l'arret maladie (Render_DrawHomeUiOverlays, issue #1179).
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return
@@ -6579,6 +6613,18 @@ Func Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iX, $iY, $iScale, $iC
     Next
 EndFunc
 
+; Detail de l'eleve (clic droit) ou sa carte de survol : par-dessus toutes les
+; bulles de dialogue (James, eleves, assistant), y compris celles en fondu de
+; sortie (issue #1179).
+Func Render_DrawStudentDetailOverlays()
+    If Not Scene_IsSchool() Then Return
+    If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
+        Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
+    ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+        Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
+    EndIf
+EndFunc
+
 Func Render_DrawOverlays()
     If Not Scene_IsSchool() Then
         Return
@@ -6588,11 +6634,8 @@ Func Render_DrawOverlays()
     ; detail, elle appartient a la classe et doit passer dessous.
     RaiseHand_DrawPendingBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 
-    If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
-        Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
-    ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
-        Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
-    EndIf
+    ; Detail / carte de survol de l'eleve : dessines a part, au-dessus des bulles
+    ; de dialogue (Render_DrawStudentDetailOverlays, issue #1179).
 
     StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Apres la popup d'attaque : l'onomatopee du lanceur doit rester lisible

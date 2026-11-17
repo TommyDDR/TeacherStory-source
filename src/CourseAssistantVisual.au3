@@ -1290,7 +1290,7 @@ Func AssistVisual_DrawOverlays($hGraphics)
             Local $iSayBg = ($g_bAssistVisualSayEvent ? $ASSIST_VISUAL_EVENT_BG_COLOR : $TCS_SAY_BG_COLOR)
             Local $iSayText = ($g_bAssistVisualSayEvent ? $COLOR_WHITE : $TCS_SAY_TEXT_COLOR)
             Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY - 4, $g_sAssistVisualSayText, _
-                    $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2)
+                    $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
         EndIf
     EndIf
 EndFunc

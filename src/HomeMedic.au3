@@ -28,11 +28,13 @@
 
 ; Bulle de l'infirmiere : Iso.ambiant(str, left = true) de l'original, a GAUCHE
 ; d'elle, pointeur sur le bord droit. Pointe a 16 px a gauche du point de son
-; Iso (spr.x = -w - 20, pointe 4 px plus loin) et headY = 20 px plus bas
-; (iso/Medic.hx) ; la bulle monte depuis la pointe, qui est a 10 px de son bas
-; (ay = h - 10). Unites monde.
+; Iso (spr.x = -w - 20, pointe 4 px plus loin) ; la bulle monte depuis la
+; pointe, qui est a 10 px de son bas (ay = h - 10). Unites monde.
+; Hauteur : a celle de sa tete sur la feuille (yeux a la ligne 10 de la case,
+; origine a la ligne 6) ; le headY = 20 de iso/Medic.hx, pris tel quel, tombait
+; au niveau de ses hanches (retour de jeu, issue #1179).
 Global Const $MEDIC_BUBBLE_TIP_DX = -16
-Global Const $MEDIC_BUBBLE_TIP_DY = 20
+Global Const $MEDIC_BUBBLE_TIP_DY = 4
 Global Const $MEDIC_BUBBLE_POINTER_FROM_BOTTOM = 10
 ; Calage de l'infirmiere sur le lit de James (retour de jeu, issue #1177).
 Global Const $MEDIC_DRAW_NUDGE_X = -4

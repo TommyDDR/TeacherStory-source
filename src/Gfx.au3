@@ -145,6 +145,14 @@ Global $g_iGfxTargetStride = 0
 Global $g_iGfxTargetWidth = 0
 Global $g_iGfxTargetHeight = 0
 Global $g_bGfxTargetTopDown = False
+; Camera suivie (issue #1179) : les coordonnees de couche sont relatives a la
+; camera. $g_iGfxPartCam* = camera dans le repere de laquelle sont les effets
+; vivants ; $g_iGfxLayerCam* = celle de la derniere image de la couche.
+Global $g_bGfxCamKnown = False
+Global $g_iGfxPartCamX = 0
+Global $g_iGfxPartCamY = 0
+Global $g_iGfxLayerCamX = 0
+Global $g_iGfxLayerCamY = 0
 
 ; =============================================================================
 ;  CYCLE DE VIE
@@ -219,6 +227,7 @@ Func Gfx_Frame()
     Local $fDeltaMs = TimerDiff($g_hGfxFrameTimer)
     $g_hGfxFrameTimer = TimerInit()
 
+    Gfx_FollowCamera()
     If Engine_IsIdle() Then
         Return
     EndIf
@@ -229,10 +238,36 @@ Func Gfx_Frame()
     ; encore son image, ni l'un ni l'autre n'a lieu d'être refait.
     Local $bRebuilt = Engine_Frame($fDeltaMs)
     If $bRebuilt Then
+        $g_iGfxLayerCamX = $g_iGfxPartCamX
+        $g_iGfxLayerCamY = $g_iGfxPartCamY
         Renderer_FlushBack()
         Renderer_ScaleBackToView()
         Layer_FlushGraphicsGdi()
     EndIf
+EndFunc
+
+; Les effets sont FIXES DANS LE MONDE (issue #1179) : quand la camera bouge,
+; particules et projectiles vivants sont decales d'autant dans la couche, a
+; chaque image (les effets semes ensuite le sont dans le repere de la camera
+; courante, cf. Gfx_WorldToLayerX). Les voiles et textes de la brique tween
+; restent ancres a l'ecran.
+Func Gfx_FollowCamera()
+    Local $iCamX = Render_GetSnappedCameraX()
+    Local $iCamY = Render_GetSnappedCameraY()
+    If $g_bGfxCamKnown And ($iCamX <> $g_iGfxPartCamX Or $iCamY <> $g_iGfxPartCamY) Then
+        Local $iDx = $g_iGfxPartCamX - $iCamX
+        Local $iDy = $g_iGfxPartCamY - $iCamY
+        Particle_ShiftAll($iDx, $iDy)
+        Projectile_ShiftAll($iDx, $iDy)
+    EndIf
+    $g_iGfxPartCamX = $iCamX
+    $g_iGfxPartCamY = $iCamY
+    If Not $g_bGfxCamKnown Or Engine_IsIdle() Then
+        ; Couche vide : rien a rattraper a la composition.
+        $g_iGfxLayerCamX = $iCamX
+        $g_iGfxLayerCamY = $iCamY
+    EndIf
+    $g_bGfxCamKnown = True
 EndFunc
 
 ; Compose la couche d'effets dans le buffer logique, à la position de la game
@@ -285,20 +320,43 @@ Func Gfx_Composite()
         Layer_FlushGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
 
-    Local $iW = Renderer_GetScaledWidth()
+    Local $iSrcW = Renderer_GetScaledWidth()
+    Local $iW = $iSrcW
     Local $iH = Renderer_GetScaledHeight()
     Local $iX = $g_tEngine[$ENGINE_GAME_VIEW_X]
     Local $iY = $g_tEngine[$ENGINE_GAME_VIEW_Y]
-    ; Hors du buffer : rien à composer. On ne rogne pas, la zone de jeu y tient
-    ; toujours entièrement — mais mieux vaut ne rien faire qu'écrire à côté.
-    If $iX < 0 Or $iY < 0 Or ($iX + $iW) > $g_iGfxTargetWidth Or ($iY + $iH) > $g_iGfxTargetHeight Then
-        Return
+    ; La couche n'est redessinee qu'a chaque pas de simulation (30 Hz) : entre deux
+    ; pas, la camera a pu bouger. La couche est alors posee decalee d'autant, pour
+    ; que les effets restent fixes dans le monde (issue #1179). Pas pendant un
+    ; voile tween, ancre a l'ecran : il laisserait une bande a nu.
+    If Tween_GetCount() = 0 Then
+        $iX += ($g_iGfxLayerCamX - Render_GetSnappedCameraX()) * $WORLD_RENDER_SCALE
+        $iY += ($g_iGfxLayerCamY - Render_GetSnappedCameraY()) * $WORLD_RENDER_SCALE
     EndIf
+    ; Rognage aux bords du buffer : coin de depart dans la couche, puis largeur et
+    ; hauteur restantes.
+    Local $iSrcX = 0, $iSrcY = 0
+    If $iX < 0 Then
+        $iSrcX = -$iX
+        $iW += $iX
+        $iX = 0
+    EndIf
+    If $iY < 0 Then
+        $iSrcY = -$iY
+        $iH += $iY
+        $iY = 0
+    EndIf
+    If ($iX + $iW) > $g_iGfxTargetWidth Then $iW = $g_iGfxTargetWidth - $iX
+    If ($iY + $iH) > $g_iGfxTargetHeight Then $iH = $g_iGfxTargetHeight - $iY
     ; Le proc avance de 16 octets par tour : une ligne qui n'est pas un multiple
-    ; de 16 déborderait sur la suivante, et la dernière hors du buffer.
-    If Mod($iW * 4, 16) <> 0 Then
+    ; de 16 déborderait sur la suivante (et la dernière hors du buffer). La largeur
+    ; rognee est ramenee au multiple de 4 pixels inferieur.
+    $iW -= Mod($iW, 4)
+    If $iW <= 0 Or $iH <= 0 Then
         Return
     EndIf
+    Local $iSrcOffset = ($iSrcY * $iSrcW + $iSrcX) * 4
+    $pSrc += $iSrcOffset
 
     ; La DIB du jeu est BOTTOM-UP (_WinAPI_CreateDIB pose un biHeight positif) :
     ; sa première ligne d'image est la dernière en mémoire, et on la descend avec
@@ -314,7 +372,7 @@ Func Gfx_Composite()
     DllCallAddress("none", $g_pGfxAddProc, _
             "ptr", $pDst, "ptr", $pSrc, _
             "int", $iH, "int", $iW * 4, _
-            "int", $iDstStride, "int", $iW * 4)
+            "int", $iDstStride, "int", $iSrcW * 4)
 
     ; La couche SOMBRE (US #1051), soustraite APRES l'addition : l'ombre recouvre la
     ; scene ET les effets clairs qui passent dessous. Memes dimensions, memes pas, meme
@@ -322,9 +380,9 @@ Func Gfx_Composite()
     Local $pDark = Renderer_GetDarkScaledBits()
     If $pDark <> 0 And Gfx_EnsureSubProc() Then
         DllCallAddress("none", $g_pGfxSubProc, _
-                "ptr", $pDst, "ptr", $pDark, _
+                "ptr", $pDst, "ptr", $pDark + $iSrcOffset, _
                 "int", $iH, "int", $iW * 4, _
-                "int", $iDstStride, "int", $iW * 4)
+                "int", $iDstStride, "int", $iSrcW * 4)
     EndIf
 EndFunc
 

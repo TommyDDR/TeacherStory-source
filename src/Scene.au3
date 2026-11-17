@@ -1130,6 +1130,19 @@ Func Scene_GetTableWorldY($iTableIndex)
     Return $g_aTableWorldY[$iTableIndex]
 EndFunc
 
+; Clic en arret maladie (issue #1179) : « Se lever ! », le menu de deco (hors
+; visite de l'infirmiere) et les objets de la chambre, qui repondent par une
+; replique de delire (Iso.setAmbiantDesc). Les actions restent bloquees
+; (allowClick = !sick de l'original).
+Func Scene_HandleSickLeaveClick($iMouseX, $iMouseY)
+    If Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY) Then Return True
+    If Not HomeMedic_IsSickAtHome() Then Return False
+    If HomeMedic_IsLockingActions() Or TeacherCutscene_IsActive() Then Return False
+    If HomeDecoMenu_HandleClick($iMouseX, $iMouseY) Then Return True
+    If Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY) Then Return True
+    Return Scene_HandleHomeClick($iMouseX, $iMouseY)
+EndFunc
+
 Func Scene_HandleDecorClick($iMouseX, $iMouseY)
     If HomeDecoMenu_HandleClick($iMouseX, $iMouseY) Then
         Return True
@@ -1432,7 +1445,8 @@ EndFunc
 ; d'occlusion, en pixel-perfect sur l'asset reellement dessine (miroir salle 1,
 ; variante ouverte). L'echange de sprite passe par la cle de cache de piece.
 
-; Hamster cliquable (issue #719) : tremblement gauche-droite + 2 sons enchaines.
+; Hamster cliquable (issue #719) : clip lib.Hamster de l'original et ses deux
+; sons (issue #1179).
 Func Scene_HandleHamsterClick($iMouseX, $iMouseY)
     If Not Scene_IsSchool() Then
         Return False
