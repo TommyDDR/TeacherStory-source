@@ -15,7 +15,9 @@
 ;      cette frame », sinon PopupAnim_DrawExpiring la fait disparaitre en fondu
 ;      alors que l'appelant la demande toujours.
 ;   3. LE CABLAGE (lecture statique de src\) : chaque bulle de classe donne a
-;      EndLayer la cle qu'elle a testee, et cette cle porte le texte et l'ancre.
+;      EndLayer la cle qu'elle a testee, et cette cle porte le texte et l'ancre ;
+;      puis, pour TOUS les calques du jeu (HUD, bilan, choix de mission, XP,
+;      grade), la meme regle sans le detail de la cle.
 ;
 ; PopupAnim.au3 lit l'etat du moteur et quatre fonctions de rendu, declares dans
 ; main.au3 (non incluable : il demarre le jeu). Ils sont bouchonnes ici, au plus
@@ -206,4 +208,37 @@ Func Test_PopupAnim()
         _ok(StringInStr($sBody, "PopupAnim_ReuseLayer(", 1) < StringInStr($sBody, "PopupAnim_BeginLayer(", 1), _
                 $sId & " : la cle est testee avant de redessiner")
     Next
+
+    ; Regle generale : TOUT calque de popup du jeu donne sa cle de contenu, et la
+    ; cle qu'il pose est celle qu'il a testee -- meme popup, meme cle, meme nature
+    ; (HUD ou non). Un nouveau calque sans cle redessinerait sa popup a chaque
+    ; frame ; une cle posee qui n'est pas la cle testee ne serait jamais
+    ; reutilisee, ou le serait a tort.
+    Local $iLayers = 0, $sNoKey = "", $sNoReuse = ""
+    Local $hSearch = FileFindFirstFile(@ScriptDir & "\..\src\*.au3")
+    If $hSearch <> -1 Then
+        While True
+            Local $sFile = FileFindNextFile($hSearch)
+            If @error Then ExitLoop
+            If $sFile = "PopupAnim.au3" Then ContinueLoop
+            Local $sSource = FileRead(@ScriptDir & "\..\src\" & $sFile)
+            StringReplace($sSource, "PopupAnim_EndLayer(", "", 0, 1)
+            Local $iEnds = @extended
+            If $iEnds = 0 Then ContinueLoop
+            ; [cible, id, nature, cle] de chaque EndLayer qui pose une cle.
+            Local $aKeyed = StringRegExp($sSource, 'PopupAnim_EndLayer\((\$\w+), ("[^"]+"|\$\w+), (True|False), (\$\w+)\)', 4)
+            Local $iKeyed = (IsArray($aKeyed) ? UBound($aKeyed) : 0)
+            If $iKeyed <> $iEnds Then $sNoKey &= " " & $sFile & "(" & $iKeyed & "/" & $iEnds & ")"
+            For $k = 0 To $iKeyed - 1
+                Local $aOne = $aKeyed[$k]
+                $iLayers += 1
+                Local $sReuse = "PopupAnim_ReuseLayer($hGraphics, " & $aOne[2] & ", " & $aOne[4] & ", " & $aOne[3] & ")"
+                If StringInStr($sSource, $sReuse, 1) = 0 Then $sNoReuse &= " " & $sFile & ":" & $aOne[2]
+            Next
+        WEnd
+        FileClose($hSearch)
+    EndIf
+    _ok($iLayers >= 19, "les calques de popup du jeu sont lisibles (" & $iLayers & ")")
+    _eq($sNoKey, "", "chaque calque de popup pose une cle de contenu")
+    _eq($sNoReuse, "", "chaque cle posee est testee, pour la meme popup et la meme nature")
 EndFunc

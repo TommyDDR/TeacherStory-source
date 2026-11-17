@@ -1256,10 +1256,14 @@ Func RenderOutGameUi_DrawLinePopup($hGraphics, ByRef $aRects, $iRow, $sContent, 
 
     Local $iAnchorX = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_X])
     Local $iAnchorY = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y])
+    ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sLayerKey = $sContent & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $iMaxWidth & "|" & ($bCenterLines ? 1 : 0)
+    If PopupAnim_ReuseLayer($hGraphics, $sLayerName, $sLayerKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, $sLayerName)
     Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sContent, _
             $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, $iMaxWidth, $bCenterLines)
-    PopupAnim_EndLayer($hGraphics, $sLayerName, False)
+    PopupAnim_EndLayer($hGraphics, $sLayerName, False, $sLayerKey)
 EndFunc
 
 ; Survol de la ligne de recompense de l'encadre de mission de l'ecran $iSlot.

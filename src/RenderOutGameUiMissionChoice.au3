@@ -750,9 +750,16 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iCharAnchorY2 = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
         ; Caractère masqué (sentinelle -1) : popup sobre sans révéler l'information.
         If $iCharacterId < 0 Then
+            ; Meme contenu au meme endroit : le calque est repose tel quel, sans
+            ; refaire son dessin a chaque frame (issue #1193). Les deux formes de
+            ; la popup partagent le calque « mc_char » : leurs cles se distinguent
+            ; par leur prefixe.
+            Local $sUnknown = L10n_Get("OutUi_UnknownCharacter")
+            Local $sUnknownKey = "inconnu|" & $sUnknown & "|" & $iCharAnchorX2 & "|" & $iCharAnchorY2
+            If PopupAnim_ReuseLayer($hGraphics, "mc_char", $sUnknownKey, False) Then Return
             Local $hLu = PopupAnim_BeginLayer($hGraphics, "mc_char")
-            Render_DrawTitleBodyPopupToGraphics($hLu, $iCharAnchorX2, $iCharAnchorY2, "", L10n_Get("OutUi_UnknownCharacter"))
-            PopupAnim_EndLayer($hGraphics, "mc_char", False)
+            Render_DrawTitleBodyPopupToGraphics($hLu, $iCharAnchorX2, $iCharAnchorY2, "", $sUnknown)
+            PopupAnim_EndLayer($hGraphics, "mc_char", False, $sUnknownKey)
             Return
         EndIf
         ; Caractere jamais debloque (#761) : meme chrome et memes couleurs, seul
@@ -764,20 +771,28 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iCharAnchorX = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][7])
         Local $iCharAnchorY = Int($g_aOutUiMissionCharacterHoverRects[$g_iOutUiHoveredMissionCharacter][8])
 
+        ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+        Local $sHeader = L10n_Get("OutUi_Character")
+        Local $sCharKey = "connu|" & $sHeader & "|" & $sCharacterName & "|" & $iSkillAsset & "|" & $sSkillName & "|" & $sSkillDesc & _
+                "|" & $iCharAnchorX & "|" & $iCharAnchorY
+        If PopupAnim_ReuseLayer($hGraphics, "mc_char", $sCharKey, False) Then Return
         Local $hLc = PopupAnim_BeginLayer($hGraphics, "mc_char")
-        Render_DrawHelperPopupToGraphics($hLc, $iCharAnchorX, $iCharAnchorY, L10n_Get("OutUi_Character"), $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
-        PopupAnim_EndLayer($hGraphics, "mc_char", False)
+        Render_DrawHelperPopupToGraphics($hLc, $iCharAnchorX, $iCharAnchorY, $sHeader, $sCharacterName, $iSkillAsset, $sSkillName, $sSkillDesc)
+        PopupAnim_EndLayer($hGraphics, "mc_char", False, $sCharKey)
         Return
     EndIf
 
     If $g_iOutUiHoveredMissionDifficulty >= 0 And $g_iOutUiHoveredMissionDifficulty < UBound($g_aOutUiMissionDifficultyHoverRects) Then
         Local $iDiffAnchorX = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][4])
         Local $iDiffAnchorY = Int($g_aOutUiMissionDifficultyHoverRects[$g_iOutUiHoveredMissionDifficulty][5])
+        ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+        Local $sDiffTitle = L10n_Get("OutUi_DifficultyPopupTitle")
+        Local $sDiffBody = L10n_Get("OutUi_DifficultyPopupBody")
+        Local $sDiffKey = $sDiffTitle & "|" & $sDiffBody & "|" & $iDiffAnchorX & "|" & $iDiffAnchorY
+        If PopupAnim_ReuseLayer($hGraphics, "mc_diff", $sDiffKey, False) Then Return
         Local $hLd = PopupAnim_BeginLayer($hGraphics, "mc_diff")
-        Render_DrawTitleBodyPopupToGraphics($hLd, $iDiffAnchorX, $iDiffAnchorY, _
-                L10n_Get("OutUi_DifficultyPopupTitle"), _
-                L10n_Get("OutUi_DifficultyPopupBody"))
-        PopupAnim_EndLayer($hGraphics, "mc_diff", False)
+        Render_DrawTitleBodyPopupToGraphics($hLd, $iDiffAnchorX, $iDiffAnchorY, $sDiffTitle, $sDiffBody)
+        PopupAnim_EndLayer($hGraphics, "mc_diff", False, $sDiffKey)
         Return
     EndIf
 
@@ -796,11 +811,13 @@ Func RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
         Local $iPsyW = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_W])
         Local $iPsyAnchorX = $iPsyX + Int($iPsyW / 2)
         Local $iPsyAnchorY = Int($g_aOutUiMissionPsyHitRects[$g_iOutUiHoveredMissionPsy][$OUT_UI_MISSION_PSY_HIT_Y])
+        ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+        Local $sPsyBody = L10n_Get("OutUi_RevealPopup")
+        Local $sPsyKey = $sPsyBody & "|" & $iPsyAnchorX & "|" & $iPsyAnchorY
+        If PopupAnim_ReuseLayer($hGraphics, "mc_psy", $sPsyKey, False) Then Return
         Local $hLp = PopupAnim_BeginLayer($hGraphics, "mc_psy")
-        Render_DrawTitleBodyPopupToGraphics($hLp, $iPsyAnchorX, $iPsyAnchorY, _
-                "", _
-                L10n_Get("OutUi_RevealPopup"))
-        PopupAnim_EndLayer($hGraphics, "mc_psy", False)
+        Render_DrawTitleBodyPopupToGraphics($hLp, $iPsyAnchorX, $iPsyAnchorY, "", $sPsyBody)
+        PopupAnim_EndLayer($hGraphics, "mc_psy", False, $sPsyKey)
     EndIf
 EndFunc
 
