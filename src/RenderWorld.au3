@@ -1140,6 +1140,59 @@ Func Render_GetRoom1GlobeGroupWorldX()
     Return $g_tScene[$SCENE_ROOM_1_X] + 174
 EndFunc
 
+; Decor pose au sol au milieu des salles (issue #1177) : piles de papiers,
+; projecteurs, table d'appoint. Meme traitement que le bureau et le globe : dans
+; la salle ACTIVE, chacun est trie par profondeur avec James, les assistants et
+; les eleves qui marchent (l'original les trie tous par case, Iso.calcDepth) ;
+; ailleurs, il reste dans le plan statique. Une ligne = salle (0..2), asset,
+; decalage monde depuis le coin de la salle.
+Global Enum $FLOOR_DECOR_ROOM = 0, $FLOOR_DECOR_ASSET, $FLOOR_DECOR_DX, $FLOOR_DECOR_DY, $FLOOR_DECOR_COLS
+Global Const $g_aFloorDecor[5][$FLOOR_DECOR_COLS] = [ _
+        [1, $ASSET_PAPER_1, 94, 93], _
+        [1, $ASSET_PAPER_2, 164, 136], _
+        [1, $ASSET_DECO_VIDEOPROJECTEUR, 174, 132], _
+        [2, $ASSET_DECO_VIDEOPROJECTEUR, 76, 94], _
+        [2, $ASSET_TABLE_3, 136, 121]]
+
+; Vrai si le decor au sol de la salle $iRoom passe par le tri de profondeur.
+Func Render_IsFloorDecorDepthSorted($iRoom)
+    Return (Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = $iRoom)
+EndFunc
+
+; Acces par fonction pour RenderStudents.au3, inclus avant ce module.
+Func Render_GetFloorDecorCount()
+    Return UBound($g_aFloorDecor)
+EndFunc
+
+Func Render_IsFloorDecorItemDepthSorted($iItem)
+    Return Render_IsFloorDecorDepthSorted($g_aFloorDecor[$iItem][$FLOOR_DECOR_ROOM])
+EndFunc
+
+; Dessine l'element $iItem de $g_aFloorDecor dans le plan statique de sa salle,
+; sauf s'il passe par le tri de profondeur (salle active).
+Func Render_DrawFloorDecorInPlan($hGraphics, $iItem, $iRoomX, $iRoomY)
+    If Render_IsFloorDecorDepthSorted($g_aFloorDecor[$iItem][$FLOOR_DECOR_ROOM]) Then Return
+    Render_DrawAssetWorldToGraphics($hGraphics, $g_aFloorDecor[$iItem][$FLOOR_DECOR_ASSET], _
+            $iRoomX + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DX], $iRoomY + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DY])
+EndFunc
+
+; Element au sol de la salle active, dans le tri de profondeur.
+Func Render_DrawActiveRoomFloorDecor($iItem)
+    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aFloorDecor[$iItem][$FLOOR_DECOR_ASSET], _
+            $g_tScene[$SCENE_ACTIVE_ROOM_X] + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DX], _
+            $g_tScene[$SCENE_ACTIVE_ROOM_Y] + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DY])
+EndFunc
+
+; Cle de profondeur : ligne au sol de l'element (meme patron que les tables).
+Func Render_GetActiveRoomFloorDecorDepthY($iItem)
+    Return $g_tScene[$SCENE_ACTIVE_ROOM_Y] + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DY] _
+            + Render_GetAssetHeight($g_aFloorDecor[$iItem][$FLOOR_DECOR_ASSET]) - 1
+EndFunc
+
+Func Render_GetActiveRoomFloorDecorWorldX($iItem)
+    Return $g_tScene[$SCENE_ACTIVE_ROOM_X] + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DX]
+EndFunc
+
 Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BG_CLASSROOM_1, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ESTRADE_1, $iRoom1X + 51, $iRoom1Y + 97)
@@ -1181,13 +1234,15 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom2X + 72, $iRoom2Y + 53)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_1_FLIP, $iRoom2X + 28, $iRoom2Y + 80)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_MATH_CARDE_2_FLIP, $iRoom2X + 37, $iRoom2Y + 72)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $iRoom2X + 94, $iRoom2Y + 93)
+    ; Piles de papiers et projecteur : via le tri de profondeur quand la salle 2
+    ; est active (issue #1177).
+    Render_DrawFloorDecorInPlan($hGraphics, 0, $iRoom2X, $iRoom2Y)
     ; Bureau : via le tri de profondeur quand la salle 2 est active (issue #615).
     If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 1 Then
         Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $iRoom2X + 164, $iRoom2Y + 136)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom2X + 174, $iRoom2Y + 132)
+    Render_DrawFloorDecorInPlan($hGraphics, 1, $iRoom2X, $iRoom2Y)
+    Render_DrawFloorDecorInPlan($hGraphics, 2, $iRoom2X, $iRoom2Y)
 EndFunc
 
 Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
@@ -1204,12 +1259,14 @@ Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 319, $iRoom3Y + 81)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE, $iRoom3X + 86, $iRoom3Y + 44)
     Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_3] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE), $iRoom3X + 30, $iRoom3Y + 71)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_VIDEOPROJECTEUR, $iRoom3X + 76, $iRoom3Y + 94)
+    ; Projecteur et table d'appoint : via le tri de profondeur quand la salle 3
+    ; est active (issue #1177).
+    Render_DrawFloorDecorInPlan($hGraphics, 3, $iRoom3X, $iRoom3Y)
     ; Bureau : via le tri de profondeur quand la salle 3 est active (issue #615).
     If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 2 Then
         Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_3, $iRoom3X + 136, $iRoom3Y + 121)
+    Render_DrawFloorDecorInPlan($hGraphics, 4, $iRoom3X, $iRoom3Y)
 EndFunc
 
 Func Render_DrawRoomPlanRoom4FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y, $iRoom4X, $iRoom4Y)
