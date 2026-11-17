@@ -2277,7 +2277,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "MoveTableAnim.au3"
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
-#include "CutsceneEditor.au3"
 #include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
@@ -4857,10 +4856,6 @@ Func Input_Handle()
     ; (main debug, slot du selecteur, clics debug du panneau eleve, mode debug
     ; de Chez soi) devient du meme coup inaccessible.
     If Not $GAME_IS_RELEASE Then
-        If CutsceneEditor_HandleKeyboard() Then
-            CutsceneEditor_HandleMouse()
-            Return
-        EndIf
         ; F8 : grille de navigation de la salle active (#if debug de l'original).
         NavClass_HandleDebugKey()
         ; Selecteur d'attaque du mode debug (US #1016) : modal cote clavier. Tant

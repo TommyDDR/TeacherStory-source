@@ -645,7 +645,6 @@ EndFunc
 
 Func Teacher_HasSpecialAnimation()
     If TeacherCutscene_IsActive() Then Return True
-    If CutsceneEditor_IsActive() Then Return True
     Return ($g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE)
 EndFunc
 
