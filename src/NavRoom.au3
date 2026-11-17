@@ -38,6 +38,10 @@ Global Const $NAV_HOME_FLOOR_Y0 = -4
 ; (0, 9) : sa case bloque, et James lui parle depuis sa droite.
 Global Const $NAV_STAFF_EINSTEIN_X = 1
 Global Const $NAV_STAFF_EINSTEIN_Y = 9
+; Peggy : la position {cx:5, cy:9, f:false} de iso/Peggy.hx (celle ou son
+; sprite est cale), point d'arret (1, 0) ; elle bloque sa case (collides).
+Global Const $NAV_STAFF_PEGGY_X = 5
+Global Const $NAV_STAFF_PEGGY_Y = 9
 
 ; Reperes de la salle des profs.
 Global Enum _
@@ -93,7 +97,7 @@ Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         [6, 1, -999, -999, 0], _  ; COFFEE : point d'arret de la machine (6, 0)
         [1, 4, -999, -999, 0], _  ; RANKING : point d'arret du liege (0, 4)
         [2, 9, -999, -999, 0], _  ; EINSTEIN : a sa droite
-        [5, 7, -999, -999, 0], _  ; PEGGY
+        [6, 9, -999, -999, 0], _  ; PEGGY : point d'arret (1, 0), a sa droite (issue #1179)
         [3, 3, -999, -999, 0] _   ; EDDY : devant sa chaise (3, 4)
         ]
 Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
@@ -110,7 +114,7 @@ Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
 
 ; Teacher.onArrive : sur le point d'arret d'un meuble, James se tourne vers lui
 ; (getStandDir). Case du point d'arret, pas vers le meuble.
-Global $g_aNavStaffStandDirs[6][4] = [[3, 1, -1, 0], [1, 4, -1, 0], [6, 1, 0, -1], [5, 1, 0, -1], [1, 7, -1, 0], [2, 9, -1, 0]]
+Global $g_aNavStaffStandDirs[7][4] = [[3, 1, -1, 0], [1, 4, -1, 0], [6, 1, 0, -1], [5, 1, 0, -1], [1, 7, -1, 0], [2, 9, -1, 0], [6, 9, -1, 0]]
 Global $g_aNavHomeStandDirs[4][4] = [[3, 1, 1, 0], [5, 1, -1, 0], [6, 1, -1, 0], [1, 4, -1, 0]]
 
 ; Repere au sol du clic (fx.moveFeedBack : cercle aplati qui grossit et
@@ -138,6 +142,7 @@ Func NavRoom_Build($iSceneType)
     EndIf
     NavGrid_BuildStaffRoom()
     NavGrid_SetBlocked($NAV_STAFF_EINSTEIN_X, $NAV_STAFF_EINSTEIN_Y, True)
+    NavGrid_SetBlocked($NAV_STAFF_PEGGY_X, $NAV_STAFF_PEGGY_Y, True)
 EndFunc
 
 ; Coin de rendu de la piece, en monde.
