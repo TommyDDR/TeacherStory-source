@@ -355,6 +355,8 @@ Func Scene_SetActiveScene($iSceneType)
     ClassroomObject_Reset()
     TurnEndWarning_Reset()
     LowSelfControlWarning_Reset()
+    ; Dessin d'enfant affiche (issue #1177) : il ne survit pas a la scene.
+    KidsDrawing_Close(False)
     ; Vide les animations de popup en cours (fade-in/out) : sinon une popup en train
     ; de disparaitre pourrait etre compositee par-dessus la nouvelle scene (#581).
     PopupAnim_Reset()
@@ -1679,7 +1681,7 @@ EndFunc
 ; globe/interrupteur reutilisent leur handler ; armoire et videoprojecteur sont
 ; dispatches par salle (asset ouvert/miroir de dimensions possiblement
 ; differentes, la boite du handler d'origine ne suffirait pas). Les objets non
-; cliquables (coucou, coffre, portraits, dessins) renvoient False.
+; cliquables (coucou, coffre, portraits) renvoient False.
 Func Scene_HandleClassDecorClick($iMouseX, $iMouseY)
     Local $iKind = -1, $iRoom = -1
     Scene_ResolveClassHit($iMouseX, $iMouseY, $iKind, $iRoom)
@@ -1700,6 +1702,9 @@ Func Scene_HandleClassDecorClick($iMouseX, $iMouseY)
             Return Scene_ToggleVideoprojecteurByRoom($iRoom)
         Case $CLS_HIT_ARMOIRE
             Return Scene_ToggleArmoireDoubleByRoom($iRoom)
+        Case $CLS_HIT_DRAWINGS
+            ; Un dessin d'enfant s'affiche (issue #1177).
+            Return KidsDrawing_HandleClick()
     EndSwitch
     Return False
 EndFunc

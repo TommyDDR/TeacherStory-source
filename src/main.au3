@@ -2216,6 +2216,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeDecoration.au3"
 #include "HomeUnlocks.au3"
 #include "ValeurTableau.au3"
+#include "KidsDrawing.au3"
 #include "ErrorOverlay.au3"
 #include "PetUnlockOverlay.au3"
 #include "BuyPopup.au3"
@@ -5288,6 +5289,14 @@ Func Input_HandleMouse()
         If ValeurTableau_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then ValeurTableau_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Dessin d'enfant (issue #1177) : modal de la meme facon, un clic le ferme.
+        If KidsDrawing_IsOpen() Then
+            Input_ResetSceneHover()
+            If $bLeftPressed Or $bRightPressed Then KidsDrawing_Close()
             $bEnterDown = $bEnterNow
             Return
         EndIf

@@ -731,6 +731,8 @@ Func RenderOutGameUi_DrawGameView()
     ; Overlay tableau "valeur" (clic sur un cadre de la chambre, issue #429) :
     ; par-dessus toute la zone de jeu et le HUD, sans subir le shake.
     ValeurTableau_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Dessin d'enfant de la classe (issue #1177), meme regime.
+    KidsDrawing_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Popup d'achat d'objet (issue #693) : ancree a la tete de James, par-dessus
     ; la zone de jeu et le HUD ; sous l'ErrorOverlay (budget insuffisant).
