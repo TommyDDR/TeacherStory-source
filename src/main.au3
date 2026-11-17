@@ -58,6 +58,9 @@
 ; Choix purs des retours de jeu (#1137) : texte, couleur, son et duree de chaque
 ; log de l'original. Sans dependance au jeu (tests/test_game_feedback.au3).
 #include "GameFeedbackRules.au3"
+; Geometrie et courbes du sablier du HUD (#1185). Sans dependance au jeu
+; (tests/test_hourglass.au3).
+#include "HourglassRules.au3"
 ; Choix purs des scenes hors skills (#1138) : ordre, delais, repliques, volumes
 ; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
 ; dependance au jeu (tests/test_scene_score.au3).
@@ -1916,19 +1919,19 @@ Global $g_fHudDisplayedHp = 0.0
 ; et il est inclus avant le module.
 Global $g_fHudRemoveHp = 0.0
 Global $g_fHudDisplayedTurnElapsed = 0.0
-; Sable du sablier (setTime de l'original, issue #1137) : la valeur de tours
-; ecoules que le sablier a deja vue partir, et les grains a semer (timer a 0 =
-; rien en attente).
-Global $g_fHudSandSeenTurnElapsed = 0.0
-; Geometrie du sablier, en pixels design du HUD (hudTime1.png 36x20 en haut,
-; hudTime2.png 36x25 en bas).
-Global Const $HUD_HOURGLASS_X = 284
-Global Const $HUD_HOURGLASS_W = 36
-Global Const $HUD_HOURGLASS_TOP_Y = 29
-Global Const $HUD_HOURGLASS_BOTTOM_Y = 51
-Global Const $HUD_HOURGLASS_BOTTOM_H = 25
-; Filet du sablier (le « _fall » de l'original) : la ou les grains naissent.
-Global Const $HUD_HOURGLASS_NECK_Y = 50
+; Sablier (setTime de l'original, issues #1137 et #1185). Geometrie et courbes :
+; HourglassRules.au3. Tween des niveaux (tw.create(_top/_bottom, "y", ..., TEase,
+; 800)), en tours ecoules : depart, arrivee (= la derniere valeur vue partir),
+; temps ecoule (ms, -1 = au repos), relance en TEaseOut.
+Global $g_fHudHourglassFromTurn = 0.0
+Global $g_fHudHourglassToTurn = 0.0
+Global $g_fHudHourglassTweenMs = -1
+Global $g_bHudHourglassRelaunched = False
+; Filet (_fall) : temps ecoule de son animation (ms, -1 = cache), perte ou gain.
+Global $g_fHudFallMs = -1
+Global $g_bHudFallLoss = True
+; Chemin GDI+ du bulbe bas, en pixels logiques du cache HUD (cree a la demande).
+Global $g_hHudBulbPath = 0
 ; Les grains de sable coulent DERRIERE hudOver.png (le verre du sablier) : ils ne
 ; passent donc pas par la couche d'effets, composee par-dessus tout le HUD, mais sont
 ; dessines par le HUD lui-meme, entre ses couches. Rectangle du sablier (pixels design
@@ -3249,8 +3252,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_LIFE] = Render_LoadImage("assets/images/hud/hudLife.png")
     $g_aAssets[$ASSET_HUD_LIFE_REMOVE] = Render_LoadImage("assets/images/hud/hudLifeRemove.png")
     $g_aAssets[$ASSET_HUD_LIFE_ADD] = Render_LoadImage("assets/images/hud/hudLifeAdd.png")
-    $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudTime1.png")
-    $g_aAssets[$ASSET_HUD_TIME_BOTTOM] = Render_LoadImage("assets/images/hud/hudTime2.png")
+    ; sable.png de l'original colorise en AP_TXT_COLOR : retourne en haut, a l'endroit en bas (#1185).
+    $g_aAssets[$ASSET_HUD_TIME_TOP] = Render_LoadImage("assets/images/hud/hudSandTop.png")
+    $g_aAssets[$ASSET_HUD_TIME_BOTTOM] = Render_LoadImage("assets/images/hud/hudSandBottom.png")
     $g_aAssets[$ASSET_HUD_CHRONO] = Render_LoadImage("assets/images/hud/chrono.png")
     $g_aAssets[$ASSET_HUD_ORANGE_BUTTON] = Render_LoadImage("assets/images/hud/orange_button.png")
     $g_aAssets[$ASSET_HUD_OVER] = Render_LoadImage("assets/images/hud/hudOver.png")

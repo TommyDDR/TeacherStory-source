@@ -41,6 +41,7 @@
 #include "test_student_anim_timeline.au3"
 #include "test_student_attack_registry.au3"
 #include "test_game_feedback.au3"
+#include "test_hourglass.au3"
 #include "test_scene_score.au3"
 #include "test_home_medic.au3"
 #include "test_decor_anims.au3"
@@ -107,6 +108,7 @@ Test_SkillScoreRegistry()
 Test_StudentAnimTimeline()
 Test_StudentAttackRegistry()
 Test_GameFeedback()
+Test_Hourglass()
 Test_SceneScore()
 Test_HomeMedic()
 Test_DecorAnims()

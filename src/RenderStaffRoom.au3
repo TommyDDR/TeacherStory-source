@@ -489,7 +489,7 @@ EndFunc
 ; Affichage gate sur :
 ;  - Teacher_HasSpecialAnimation : tant qu'une cinematique special anim
 ;    (REST/CORRECT/SHARE/GO_TO_CLASS) est en cours, le chrono reste cache
-;  - le sablier (lerp de $g_fHudDisplayedTurnElapsed) doit avoir rattrape
+;  - le sablier (tween de $g_fHudDisplayedTurnElapsed) doit avoir rattrape
 ;    le compteur reel : evite que le chrono apparaisse pendant que le
 ;    sablier est encore en train de drainer son animation visuelle
 Func Render_DrawRoomChrono()

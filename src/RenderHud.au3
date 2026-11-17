@@ -408,68 +408,68 @@ Func Render_DrawHudLifePartToGraphics($hGraphics, $iHudY, $iAsset, $fHp)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDestY, Render_HudScaled($iSrcWidth), $iDestHeight)
 EndFunc
 
+; Les deux tas du sablier (issue #1185), comme les calques de l'original :
+;   - en haut, le tas retourne est fixe ; seul ce qui est sous le bord du masque
+;     _top (Hourglass_TopCutY) se voit, la surface baisse ;
+;   - en bas, le tas monte (Hourglass_BottomSandY) et le bulbe du verre le decoupe.
+; Dessines dans le cache du HUD seulement ($iHudY = 0) : le chemin du bulbe est
+; exprime dans ce repere.
 Func Render_DrawHudTimeToGraphics($hGraphics, $iHudY)
     Local $iTurnMax = $g_tScene[$SCENE_TURN_MAX]
     If $iTurnMax <= 0 Then
         Return
     EndIf
 
-    Local $fDisplayedTurnElapsed = $g_fHudDisplayedTurnElapsed
-    If $fDisplayedTurnElapsed < 0 Then
-        $fDisplayedTurnElapsed = 0
-    ElseIf $fDisplayedTurnElapsed > $iTurnMax Then
-        $fDisplayedTurnElapsed = $iTurnMax
+    Local $fR = Hourglass_Ratio($g_fHudDisplayedTurnElapsed, $iTurnMax)
+    Local $iX = Render_HudScaledOffset($HGL_SAND_X)
+    Local $iW = Render_HudScaled($HGL_SAND_W)
+    Local $iH = Render_HudScaled($HGL_SAND_H)
+
+    If $g_aAssets[$ASSET_HUD_TIME_TOP] <> 0 Then
+        Local $iTopY = $iHudY + Render_HudScaledOffset($HGL_TOP_SAND_Y)
+        Local $iCutY = $iHudY + Render_HudRoundOffset(Hourglass_TopCutY($fR))
+        If $iCutY < $iTopY + $iH Then
+            _GDIPlus_GraphicsSetClipRect($hGraphics, $iX, $iCutY, $iW, $iTopY + $iH - $iCutY)
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_TIME_TOP], $iX, $iTopY, $iW, $iH)
+            _GDIPlus_GraphicsResetClip($hGraphics)
+        EndIf
     EndIf
 
-    Local $fProgress = $fDisplayedTurnElapsed / $iTurnMax
-    Local $fTopRatio = 1 - $fProgress
-    Local $fBottomRatio = $fProgress
-    Local $iTimeX = Render_HudScaled($HUD_HOURGLASS_X)
-    Local $iTopY = $iHudY + Render_HudScaled($HUD_HOURGLASS_TOP_Y)
-    Local $iBottomY = $iHudY + Render_HudScaled($HUD_HOURGLASS_BOTTOM_Y)
-
-    Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_TOP, $iTimeX, $iTopY, $fTopRatio, True, True)
-    Render_DrawHudTimePartToGraphics($hGraphics, $ASSET_HUD_TIME_BOTTOM, $iTimeX, $iBottomY, $fBottomRatio, False, True)
+    Local $hBulb = Render_GetHudBulbPath()
+    If $g_aAssets[$ASSET_HUD_TIME_BOTTOM] <> 0 And $hBulb <> 0 Then
+        Local $iBottomY = $iHudY + Render_HudRoundOffset(Hourglass_BottomSandY($fR))
+        _GDIPlus_GraphicsSetClipPath($hGraphics, $hBulb)
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_TIME_BOTTOM], $iX, $iBottomY, $iW, $iH)
+        _GDIPlus_GraphicsResetClip($hGraphics)
+    EndIf
 EndFunc
 
-Func Render_DrawHudTimePartToGraphics($hGraphics, $iAsset, $iDestX, $iDestY, $fVisibleRatio, $bCutFromTop, $bAnchorBottom = False)
-    If $g_aAssets[$iAsset] = 0 Then
-        Return
-    EndIf
-    If $fVisibleRatio <= 0 Then
-        Return
-    EndIf
-    If $fVisibleRatio > 1 Then
-        $fVisibleRatio = 1
-    EndIf
+; Pixels design (fractionnaires) -> pixels logiques, au plus proche : le sablier de
+; l'original glisse au pixel ecran, a l'echelle 2.
+Func Render_HudRoundOffset($fValue)
+    Return Int($fValue * $HUD_LOGICAL_SCALE + 0.5)
+EndFunc
 
-    Local $iSrcWidth = $g_aAssetWidths[$iAsset]
-    Local $iSrcHeight = $g_aAssetHeights[$iAsset]
-    If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
-        $iSrcWidth = _GDIPlus_ImageGetWidth($g_aAssets[$iAsset])
-        $iSrcHeight = _GDIPlus_ImageGetHeight($g_aAssets[$iAsset])
-        $g_aAssetWidths[$iAsset] = $iSrcWidth
-        $g_aAssetHeights[$iAsset] = $iSrcHeight
-    EndIf
-    If $iSrcWidth <= 0 Or $iSrcHeight <= 0 Then
-        Return
-    EndIf
+; Bulbe bas du verre ($HGL_BULB_POLY), en pixels logiques du cache du HUD.
+Func Render_GetHudBulbPath()
+    If $g_hHudBulbPath <> 0 Then Return $g_hHudBulbPath
+    Local $aPts = StringSplit($HGL_BULB_POLY, ";", 2)
+    Local $aPoly[UBound($aPts) + 1][2]
+    $aPoly[0][0] = UBound($aPts)
+    For $i = 0 To UBound($aPts) - 1
+        Local $aXY = StringSplit($aPts[$i], ",", 2)
+        $aPoly[$i + 1][0] = Number($aXY[0]) * $HUD_LOGICAL_SCALE
+        $aPoly[$i + 1][1] = Number($aXY[1]) * $HUD_LOGICAL_SCALE
+    Next
+    $g_hHudBulbPath = _GDIPlus_PathCreate()
+    _GDIPlus_PathAddPolygon($g_hHudBulbPath, $aPoly)
+    Render_RegisterDisposer("Render_DisposeHudBulbPath")
+    Return $g_hHudBulbPath
+EndFunc
 
-    Local $iVisibleHeight = Int($iSrcHeight * $fVisibleRatio)
-    If $iVisibleHeight < 1 Then
-        $iVisibleHeight = 1
-    EndIf
-
-    Local $iSrcY = 0
-    Local $iDrawY = $iDestY
-    If $bCutFromTop Then
-        $iSrcY = $iSrcHeight - $iVisibleHeight
-    EndIf
-    If $bAnchorBottom Then
-        $iDrawY += Render_HudScaledOffset($iSrcHeight - $iVisibleHeight)
-    EndIf
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, $iSrcY, $iSrcWidth, $iVisibleHeight, $iDestX, $iDrawY, Render_HudScaled($iSrcWidth), Render_HudScaled($iVisibleHeight))
+Func Render_DisposeHudBulbPath()
+    If $g_hHudBulbPath <> 0 Then _GDIPlus_PathDispose($g_hHudBulbPath)
+    $g_hHudBulbPath = 0
 EndFunc
 
 Func Render_DrawHudIconsToGraphics($hGraphics, $iHudY)
@@ -1058,8 +1058,8 @@ Func Render_DrawHudStatTooltips($hGraphics, $iHudY)
     If Hud_IsHourglassHovered($iMouseX, $iMouseY) Then
         Local $mTime[]
         $mTime["n"] = Mission_GetRemainingRounds()
-        Local $iAnchorX = Render_HudScaled(284 + Int(Render_GetAssetWidth($ASSET_HUD_TIME_TOP) / 2))
-        Local $iAnchorY = $iHudY + Render_HudScaled(29)
+        Local $iAnchorX = Render_HudRoundOffset($HGL_HOVER_X + $HGL_HOVER_W / 2)
+        Local $iAnchorY = $iHudY + Render_HudScaled($HGL_HOVER_Y)
         Render_DrawHudTipPopupToGraphics($hGraphics, L10n_Get("TimeTip", $mTime), $iAnchorX, $iAnchorY, "hud_timetip")
         Return
     EndIf
@@ -1078,18 +1078,17 @@ Func Hud_IsSelfControlHovered($iMouseX, $iMouseY)
     Return Not ($iMouseX < $iX Or $iMouseX > $iX + $iW Or $iMouseY < $iY Or $iMouseY > $iY + $iH)
 EndFunc
 
-; Hitbox (coords ecran) du sablier : moitie haute (y=29) jusqu'au bas de la
-; moitie basse (y=51 + hauteur hudTime2), largeur de l'asset hudTime (x=284).
-; Couvre aussi le compteur de tours restants.
+; Hitbox (coords ecran) du sablier : le rectangle de survol de l'original, tas du
+; haut elargi de 3 px, 50 px de haut (HourglassRules.au3). Couvre aussi le
+; compteur de tours restants.
 Func Hud_IsHourglassHovered($iMouseX, $iMouseY)
     If $g_aAssets[$ASSET_HUD_TIME_TOP] = 0 Then
         Return False
     EndIf
-    Local $iX = Render_HudScaled(284)
-    Local $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(29)
-    Local $iW = Render_HudScaled(Render_GetAssetWidth($ASSET_HUD_TIME_TOP))
-    Local $iBottomDesign = 51 + Render_GetAssetHeight($ASSET_HUD_TIME_BOTTOM)
-    Local $iH = Render_HudScaled($iBottomDesign - 29)
+    Local $iX = Render_HudScaled($HGL_HOVER_X)
+    Local $iY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled($HGL_HOVER_Y)
+    Local $iW = Render_HudScaled($HGL_HOVER_W)
+    Local $iH = Render_HudScaled($HGL_HOVER_H)
     Return Not ($iMouseX < $iX Or $iMouseX > $iX + $iW Or $iMouseY < $iY Or $iMouseY > $iY + $iH)
 EndFunc
 
@@ -1258,8 +1257,13 @@ EndFunc
 Func Hud_SyncDisplayedResources()
     $g_fHudDisplayedHp = $g_tScene[$SCENE_PROF_HP]
     $g_fHudDisplayedTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
-    ; Sablier resynchronise : pas de grains pour un temps qui n'a pas coule.
-    $g_fHudSandSeenTurnElapsed = $g_tScene[$SCENE_TURN_ELAPSED]
+    ; Sablier resynchronise (setTime(v, false)) : ni tween, ni filet, ni grains
+    ; pour un temps qui n'a pas coule.
+    $g_fHudHourglassFromTurn = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_fHudHourglassToTurn = $g_tScene[$SCENE_TURN_ELAPSED]
+    $g_fHudHourglassTweenMs = -1
+    $g_bHudHourglassRelaunched = False
+    $g_fHudFallMs = -1
     $g_hHudSandTimer = 0
     ReDim $g_aHudSandGrains[0][$HUD_SAND_COLS]
     ; Trainee de perte (issue #948) : ce point de synchro couvre les ecritures de
@@ -1288,7 +1292,7 @@ Func Hud_UpdateDisplayedResources()
     ; Sablier (turn HUD) freeze pendant les special anims ET pendant la
     ; periode de repos (prof_resting). Evite de drainer visuellement le
     ; compteur de tours pendant qu'une cutscene tourne ou que James est
-    ; assis dans le RELAX. Le lerp reprend une fois les deux etats relaches,
+    ; assis dans le RELAX. Le tween reprend une fois les deux etats relaches,
     ; ce qui synchronise visuellement le drain du sablier avec l'apparition
     ; du chrono via Render_DrawRoomChrono.
     ; Exception : fin de cours en attente (issue #749). La cinematique de
@@ -1305,25 +1309,47 @@ Func Hud_UpdateDisplayedResources()
         Return
     EndIf
 
-    Local $fTurnTarget = $g_tScene[$SCENE_TURN_ELAPSED]
-    $g_fHudDisplayedTurnElapsed += ($fTurnTarget - $g_fHudDisplayedTurnElapsed) * $fLerpFactor
-    If Abs($g_fHudDisplayedTurnElapsed - $fTurnTarget) < 0.02 Then
-        $g_fHudDisplayedTurnElapsed = $fTurnTarget
-    EndIf
-    Hud_UpdateHourglassSand($fTurnTarget)
+    Hud_UpdateHourglass($g_tScene[$SCENE_TURN_ELAPSED], $g_tEngine[$ENGINE_DELTA_MS])
 EndFunc
 
-; Sable du sablier (setTime, Manager.hx l. 4874, issue #1137) : quand le temps
-; change, des grains AP_TXT_COLOR tombent du filet du sablier, derriere son verre, a 25 % de son
-; animation de 800 ms quand du temps est perdu, a 80 % quand il est rendu. Le
-; changement est lu quand le sablier se met a bouger (apres les gels ci-dessus).
-Func Hud_UpdateHourglassSand($fTurnTarget)
-    If $fTurnTarget <> $g_fHudSandSeenTurnElapsed Then
-        Local $bLoss = ($fTurnTarget > $g_fHudSandSeenTurnElapsed)
-        $g_fHudSandSeenTurnElapsed = $fTurnTarget
-        $g_iHudSandDelayMs = GameFeedbackRules_SandDelayMs($bLoss)
+; Sablier (setTime, Manager.hx l. 4874, issues #1137 et #1185). Le changement de
+; temps est lu quand le sablier se met a bouger (apres les gels ci-dessus) ; il
+; lance, comme l'original :
+;   - le tween des deux tas, TEase 800 ms depuis la valeur affichee (TEaseOut s'il
+;     en remplace un en cours) ;
+;   - le filet, alpha et largeur sur la meme duree ;
+;   - les grains AP_TXT_COLOR, a 25 % de l'animation quand du temps est perdu, a
+;     80 % quand il est rendu.
+Func Hud_UpdateHourglass($fTurnTarget, $fDeltaMs)
+    If $fTurnTarget <> $g_fHudHourglassToTurn Then
+        Local $bLoss = ($fTurnTarget > $g_fHudHourglassToTurn)
+        $g_bHudHourglassRelaunched = ($g_fHudHourglassTweenMs >= 0)
+        $g_fHudHourglassFromTurn = $g_fHudDisplayedTurnElapsed
+        $g_fHudHourglassToTurn = $fTurnTarget
+        $g_fHudHourglassTweenMs = 0
+        $g_bHudFallLoss = $bLoss
+        $g_fHudFallMs = 0
+        $g_iHudSandDelayMs = Hourglass_SandDelayMs($bLoss)
         $g_hHudSandTimer = TimerInit()
     EndIf
+
+    If $g_fHudHourglassTweenMs >= 0 Then
+        $g_fHudHourglassTweenMs += $fDeltaMs
+        Local $fT = $g_fHudHourglassTweenMs / $HGL_ANIM_MS
+        If $fT >= 1 Then
+            $g_fHudDisplayedTurnElapsed = $g_fHudHourglassToTurn
+            $g_fHudHourglassTweenMs = -1
+        Else
+            $g_fHudDisplayedTurnElapsed = $g_fHudHourglassFromTurn + _
+                    ($g_fHudHourglassToTurn - $g_fHudHourglassFromTurn) * Hourglass_LevelCurve($fT, $g_bHudHourglassRelaunched)
+        EndIf
+    EndIf
+
+    If $g_fHudFallMs >= 0 Then
+        $g_fHudFallMs += $fDeltaMs
+        If $g_fHudFallMs >= $HGL_ANIM_MS Then $g_fHudFallMs = -1
+    EndIf
+
     If $g_hHudSandTimer = 0 Or TimerDiff($g_hHudSandTimer) < $g_iHudSandDelayMs Then Return
     $g_hHudSandTimer = 0
     Hud_PlayHourglassSand()
@@ -1337,29 +1363,27 @@ EndFunc
 ;   new Particle(x + rnd(0,1,true), y + rnd(0,1,true) - 19); drawBox(1,1, col, rnd(0.2,0.4));
 ;   gy = rnd(0.03,0.05); delay = i*2 + rnd(0,8); life = 35; bounce = 0.1;
 ;   onBounce : dx = rnd(0.1,0.3,true); dy = rnd(0.1,0.3); groundY = y; gy = 0;
-; Le sol et la ligne de repos sont la surface du sable du bas, qui monte avec le temps
-; ecoule : les grains tombent du filet puis grenaillent a sa surface.
+; Geometrie de l'original (HourglassRules.au3) : naissance sous le goulot, premier sol
+; = haut du tas du bas tel qu'il est a cet instant du tween (_bottom.y lu au tir),
+; puis, apres le rebond, le fond du bulbe (groundY = y) : les grains glissent jusqu'a
+; s'eteindre.
 Func Hud_PlayHourglassSand()
     If Not HudOrbFx_IsActive() Or Anim_IsMuted() Then Return
     Local $iTurnMax = $g_tScene[$SCENE_TURN_MAX]
     If $iTurnMax <= 0 Then Return
-    Local $fProgress = $g_tScene[$SCENE_TURN_ELAPSED] / $iTurnMax
-    If $fProgress < 0 Then $fProgress = 0
-    If $fProgress > 1 Then $fProgress = 1
-    Local $fRestY = $HUD_HOURGLASS_BOTTOM_Y + $HUD_HOURGLASS_BOTTOM_H * (1 - $fProgress) - 2
-    Local $fX = $HUD_HOURGLASS_X + $HUD_HOURGLASS_W / 2
+    Local $fGroundY = Hourglass_GrainGroundY(Hourglass_Ratio($g_fHudDisplayedTurnElapsed, $iTurnMax))
 
     Local $iBase = UBound($g_aHudSandGrains)
     ReDim $g_aHudSandGrains[$iBase + $CFG_SAND_COUNT][$HUD_SAND_COLS]
     For $i = 0 To $CFG_SAND_COUNT - 1
         Local $r = $iBase + $i
-        $g_aHudSandGrains[$r][$HUD_SAND_X] = $fX + Utils_Rnd(0, $CFG_SAND_JITTER, True)
-        $g_aHudSandGrains[$r][$HUD_SAND_Y] = $HUD_HOURGLASS_NECK_Y + Utils_Rnd(0, $CFG_SAND_JITTER, True)
+        $g_aHudSandGrains[$r][$HUD_SAND_X] = $HGL_GRAIN_X + Utils_Rnd(0, $CFG_SAND_JITTER, True)
+        $g_aHudSandGrains[$r][$HUD_SAND_Y] = $HGL_GRAIN_Y + Utils_Rnd(0, $CFG_SAND_JITTER, True)
         $g_aHudSandGrains[$r][$HUD_SAND_DX] = 0
         $g_aHudSandGrains[$r][$HUD_SAND_DY] = 0
         $g_aHudSandGrains[$r][$HUD_SAND_GY] = Random($CFG_SAND_GY_MIN, $CFG_SAND_GY_MAX)
-        $g_aHudSandGrains[$r][$HUD_SAND_GROUND] = $fRestY
-        $g_aHudSandGrains[$r][$HUD_SAND_REST] = $fRestY
+        $g_aHudSandGrains[$r][$HUD_SAND_GROUND] = $fGroundY
+        $g_aHudSandGrains[$r][$HUD_SAND_REST] = $HGL_GRAIN_REST_Y
         $g_aHudSandGrains[$r][$HUD_SAND_BOX_ALPHA] = Random($CFG_SAND_ALPHA_MIN, $CFG_SAND_ALPHA_MAX)
         $g_aHudSandGrains[$r][$HUD_SAND_LIFE] = $CFG_SAND_LIFE
         $g_aHudSandGrains[$r][$HUD_SAND_ALPHA] = 1
@@ -1482,10 +1506,10 @@ Func Render_BuildHudSandOver()
     _GDIPlus_GraphicsResetTransform($g_hHudSandOverGfx)
 EndFunc
 
-; Le cache du HUD avec des grains derriere le verre du sablier. Faux quand il n'y a rien
-; a composer : l'appelant dessine alors le cache d'un bloc.
+; Le cache du HUD avec le filet et les grains derriere le verre du sablier. Faux quand
+; il n'y a rien a composer : l'appelant dessine alors le cache d'un bloc.
 Func Render_DrawHudWithSand($iHudY)
-    If UBound($g_aHudSandGrains) = 0 Then Return False
+    If UBound($g_aHudSandGrains) = 0 And $g_fHudFallMs < 0 Then Return False
     If $g_hHudSandUnderBitmap = 0 Or $g_hHudSandOverBitmap = 0 Then Return False
 
     Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
@@ -1502,6 +1526,7 @@ Func Render_DrawHudWithSand($iHudY)
     Render_DrawHudCachePart($hGfx, 0, $iY + $iH, $iCacheW, $iCacheH - $iY - $iH, $iHudY)
 
     _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hHudSandUnderBitmap, 0, 0, $iW, $iH, $iX, $iHudY + $iY, $iW, $iH)
+    Render_DrawHudSandFall($hGfx, $iHudY)
     Render_DrawHudSandGrains($hGfx, $iHudY)
     _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hHudSandOverBitmap, 0, 0, $iW, $iH, $iX, $iHudY + $iY, $iW, $iH)
     Return True
@@ -1510,6 +1535,25 @@ EndFunc
 Func Render_DrawHudCachePart($hGfx, $iSrcX, $iSrcY, $iW, $iH, $iHudY)
     If $iW <= 0 Or $iH <= 0 Then Return
     _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_hHudBitmap, $iSrcX, $iSrcY, $iW, $iH, $iSrcX, $iHudY + $iSrcY, $iW, $iH)
+EndFunc
+
+; Le filet (_fall, issue #1185) : barre AP_TXT_COLOR sous le goulot, sur le sable et
+; sous les grains, 3 px puis 2 px de large au rythme de son clip, alpha et largeur
+; animes par setTime (TLoop ; en gain, la largeur se referme en TEaseIn).
+Func Render_DrawHudSandFall($hGfx, $iHudY)
+    If $g_fHudFallMs < 0 Then Return
+    Local $fT = $g_fHudFallMs / $HGL_ANIM_MS
+    Local $iA = Int(Hourglass_FallAlpha($fT) * 255)
+    If $iA <= 0 Then Return
+    If $iA > 255 Then $iA = 255
+    Local $fHalfW = Hourglass_FallWidth($g_fHudFallMs) * Hourglass_FallScaleX($g_bHudFallLoss, $fT) / 2
+    Local $iLeft = Render_HudRoundOffset($HGL_FALL_X - $fHalfW)
+    Local $iRight = Render_HudRoundOffset($HGL_FALL_X + $fHalfW)
+    If $iRight <= $iLeft Then Return
+    Local $iTop = $iHudY + Render_HudScaledOffset($HGL_FALL_TOP_Y)
+    Local $iBottom = $iHudY + Render_HudScaledOffset($HGL_FALL_BOTTOM_Y)
+    _GDIPlus_GraphicsFillRect($hGfx, $iLeft, $iTop, $iRight - $iLeft, $iBottom - $iTop, _
+            Render_GetSolidBrush(BitOR(BitShift($iA, -24), $CFG_TS_AP_COLOR)))
 EndFunc
 
 ; Les grains : drawBox(1,1, AP_TXT_COLOR, alpha), un pixel design chacun, en blend
