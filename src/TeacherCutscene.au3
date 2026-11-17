@@ -265,6 +265,17 @@ Global $g_fTeacherCutsceneOverlayAlphaTarget = 0.0
 Global $g_iTeacherCutsceneOverlayDurationMs = 0
 Global $g_hTeacherCutsceneOverlayTimer = 0
 
+; Fondu enchaine de l'original (fx.crossFade(col, fade, gap) : un voile plein
+; ecran monte a 1 en $fade ms, tient, et redescend a 0 en $fade ms a partir de
+; $gap + $fade ms). Joue par le verbe $SKS_CROSSFADE des partitions (« Anecdote
+; captivante », « Documentaire »). Dessine sous le HUD par-dessus la scene, en
+; melange normal : la couche d'effets du moteur de particules est additive, un
+; voile noir y serait invisible (issue #1175 : il y sortait blanc).
+Global $g_iTeacherCutsceneCrossFadeColor = 0x000000
+Global $g_iTeacherCutsceneCrossFadeMs = 0
+Global $g_iTeacherCutsceneCrossFadeGapMs = 0
+Global $g_hTeacherCutsceneCrossFadeTimer = 0
+
 Func TeacherCutscene_IsActive()
     Return ($g_iTeacherCutsceneIndex >= 0)
 EndFunc
@@ -1729,6 +1740,28 @@ Func TeacherCutscene_SayDurationMs($sText)
     Return $iMs
 EndFunc
 
+; Lance le fondu enchaine (fx.crossFade). $iRgb : couleur RGB du voile.
+Func TeacherCutscene_StartCrossFade($iRgb, $iFadeMs, $iGapMs)
+    $g_iTeacherCutsceneCrossFadeColor = BitAND(Int($iRgb), 0x00FFFFFF)
+    $g_iTeacherCutsceneCrossFadeMs = Int($iFadeMs)
+    $g_iTeacherCutsceneCrossFadeGapMs = Int($iGapMs)
+    $g_hTeacherCutsceneCrossFadeTimer = TimerInit()
+EndFunc
+
+; Opacite courante du fondu enchaine (0 quand il est fini ou absent).
+Func TeacherCutscene_GetCrossFadeAlpha()
+    If $g_hTeacherCutsceneCrossFadeTimer = 0 Then Return 0.0
+    Local $fFade = $g_iTeacherCutsceneCrossFadeMs
+    If $fFade < 1 Then $fFade = 1
+    Local $fT = TimerDiff($g_hTeacherCutsceneCrossFadeTimer)
+    Local $fBackAt = $g_iTeacherCutsceneCrossFadeGapMs + $fFade
+    If $fT < $fFade Then Return $fT / $fFade
+    If $fT < $fBackAt Then Return 1.0
+    If $fT < $fBackAt + $fFade Then Return 1.0 - (($fT - $fBackAt) / $fFade)
+    $g_hTeacherCutsceneCrossFadeTimer = 0
+    Return 0.0
+EndFunc
+
 ; Remplit toute la zone logique (game view + HUD) d'un calque de couleur
 ; semi-opaque. $fAlpha 0..1, $iColor RGB. No-op si alpha <= 0.
 Func TeacherCutscene_FillLogicalOverlay($hGraphics, $fAlpha, $iColor)
@@ -1752,6 +1785,8 @@ Func TeacherCutscene_DrawUnderHudOverlays($hGraphics)
     If TeacherCutscene_GetOverlay($TCS_OVERLAY_UNDER_HUD, $fAlpha, $iColor) Then
         TeacherCutscene_FillLogicalOverlay($hGraphics, $fAlpha, $iColor)
     EndIf
+    Local $fCrossFade = TeacherCutscene_GetCrossFadeAlpha()
+    If $fCrossFade > 0 Then TeacherCutscene_FillLogicalOverlay($hGraphics, $fCrossFade, $g_iTeacherCutsceneCrossFadeColor)
 EndFunc
 
 ; Dessine les overlays SAY (popup au-dessus de James) et SPLASH_SCREEN

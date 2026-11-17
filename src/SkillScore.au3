@@ -219,7 +219,8 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;                   Synchrone = attendre l'impact (« end("projEnd") »).
 ;   $SKS_FLASH      A1 = opacite, A2 = ms (fx.flashBang).
 ;   $SKS_SHAKE      A1 = puissance, A2 = ms (shake de Manager : 5 x pow px).
-;   $SKS_CROSSFADE  A1 = ms de fondu, A2 = ms de noir (fx.crossFade(0x0, ...)).
+;   $SKS_CROSSFADE  fx.crossFade(col, fade, gap) : A1 = ms de fondu, A2 = ms de
+;                   tenue, A3 = couleur RGB du voile (0x000000 dans l'original).
 ;   $SKS_SYMBOLS    A1 = sur qui, A2 = cle i18n, A3 = nombre, A4 = "dx,dy",
 ;                   A5 = 1 = lent (fx.symbols).
 ;   $SKS_WORDS      A1 = sur qui, A2 = cle i18n, A3 = nombre, A4 = vitesse
@@ -1242,7 +1243,7 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
             Return Int($v2)
 
         Case $SKS_CROSSFADE
-            If $g_bGfxReady And Not Anim_IsMuted() Then Fx_CrossFade(Number($v1), Number($v2))
+            If Not Anim_IsMuted() Then TeacherCutscene_StartCrossFade(Int($v3), Int($v1), Int($v2))
 
         Case $SKS_SYMBOLS
             SkillScore_PlaySymbols(Int($v1), String($v2), Int($v3), String($v4), (Int($v5) <> 0), $iEachStudent)
