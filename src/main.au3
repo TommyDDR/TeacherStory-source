@@ -1508,6 +1508,11 @@ Global Const $POPUP_RISE_PX = 5
 ; Bounding box de la derniere popup dessinee, rapportee par Render_DrawPopupChrome
 ; (ou par l'appelant pour une popup rectangulaire) et lue par PopupAnim_EndLayer
 ; pour ne compositer que cette zone du calque plein ecran.
+; Popup laterale : ancre de repli du cote oppose (-1 = aucune). Pose par
+; l'appelant le temps d'un dessin : si la popup deborde de la vue de son cote,
+; elle passe de l'autre cote de cette ancre au lieu d'etre recadree par-dessus
+; le personnage (bulle du tableau, issue #1179).
+Global $g_iPopupLateralFlipAnchorX = -1
 Global $g_iPopupBoundsX = 0
 Global $g_iPopupBoundsY = 0
 Global $g_iPopupBoundsW = 0

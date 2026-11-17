@@ -1833,11 +1833,15 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
             Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
             If $g_bTeacherCutsceneSayLeft Then
                 ; A gauche de la tete, pointe a hauteur du visage, la bulle monte
-                ; depuis la pointe (ay = h - 10 de l'original).
+                ; depuis la pointe (ay = h - 10 de l'original). Trop pres du bord
+                ; gauche de la vue, elle passe a droite de James (meme ecart)
+                ; plutot que d'etre recadree sur son visage.
+                $g_iPopupLateralFlipAnchorX = $iAnchorX - Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX)
                 Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX), _
                         $iAnchorY + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DY), $g_sTeacherCutsceneSayText, $iSayBg, True, _
                         $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, 0, $JAMES_SAY_LEFT_MAX_W, False, 0, _
                         $POPUP_POINTER_RIGHT, Render_ScaledSize(10))
+                $g_iPopupLateralFlipAnchorX = -1
             Else
                 Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
             EndIf

@@ -383,6 +383,16 @@ EndFunc
 ; gauche). La bordure est tracee sur le meme chemin que le fond.
 Func Render_DrawPopupChromeLateral($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iBorderColor, $iPointerSide, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $iOutPointerX, $iPointerFromBottom = -1)
     Local $iPopupX = 0, $iPopupY = 0, $iPointerY = 0
+    ; Debordement de son cote : bascule de l'autre cote de l'ancre de repli.
+    If $g_iPopupLateralFlipAnchorX >= 0 Then
+        If $iPointerSide = $POPUP_POINTER_RIGHT And $iAnchorX - $POPUP_POINTER_H - $iPopupWidth < $POPUP_MARGIN Then
+            $iPointerSide = $POPUP_POINTER_LEFT
+            $iAnchorX = $g_iPopupLateralFlipAnchorX
+        ElseIf $iPointerSide = $POPUP_POINTER_LEFT And $iAnchorX + $POPUP_POINTER_H + $iPopupWidth > $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $POPUP_MARGIN Then
+            $iPointerSide = $POPUP_POINTER_RIGHT
+            $iAnchorX = $g_iPopupLateralFlipAnchorX
+        EndIf
+    EndIf
     Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iPointerSide, $iPopupX, $iPopupY, $iPointerY, $iPointerFromBottom)
 
     Local $iLeft = $iPopupX
