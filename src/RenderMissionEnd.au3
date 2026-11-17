@@ -829,9 +829,11 @@ Func MissionEnd_DrawRecap($hGraphics)
 
     ; Deux blocs rapproches du centre : on centre l'ensemble (recompenses + gap +
     ; resultats) dans la largeur du papier au lieu de coller aux bords.
+    ; Ecart et largeur des resultats elargis (issue #1187) : l'image de l'objet
+    ; bonus, a droite des recompenses, touchait le bloc, et son titre etait rogne.
     Local $iRewardsW = 300
-    Local $iResultsW = 210
-    Local $iGap = 30
+    Local $iResultsW = 230
+    Local $iGap = 60
     Local $iTotalW = $iRewardsW + $iGap + $iResultsW
     Local $iLeftX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTotalW) / 2)
     Local $iRightX = $iLeftX + $iRewardsW + $iGap
