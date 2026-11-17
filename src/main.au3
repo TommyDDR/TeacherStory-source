@@ -504,6 +504,9 @@ Global Const $TCS_TAP_TEXT_LIFE_MS = 700
 Global Const $TCS_TAP_TEXT_RISE_PX = 10
 Global Const $TCS_TAP_TEXT_FONT_SIZE = 1
 Global Const $TCS_TAP_TEXT_STAGGER_MS = 250
+; Pas de l'eparpillement horizontal d'une rafale de « tap » (TapScatter_OffsetX) :
+; x += 0, 5, 10 px de design (issue #1121).
+Global Const $TCS_TAP_TEXT_SCATTER_PX = 5
 ; Fraction de la duree de vie a partir de laquelle le texte commence a
 ; disparaitre : avant, il monte (decelere jusqu'a l'arret) en restant opaque ;
 ; apres, il s'efface en fondu.

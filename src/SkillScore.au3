@@ -2034,14 +2034,21 @@ Func SkillScore_PlaySymbols($iWho, $sKey, $iCount, $sOffset, $bSlow, $iEachStude
             Int(SkillScore_Arg($aOffset, 1, 0)))
 EndFunc
 
-; fx.words(iso, [txt], n, spd), sur la tete du personnage.
+; fx.words(iso, [txt], n, spd), sur la tete du personnage : $iCount mots tires
+; dans la liste, affiches en « tap » (issue #1175, cf. Teacher_SpawnTapTextAtWorld) ;
+; la cadence est celle du tap, $fSpeed n'a plus d'effet.
 Func SkillScore_PlayWords($iWho, $sKey, $iCount, $fSpeed, $iEachStudent)
+    #forceref $fSpeed
     Local $iX = 0, $iY = 0
     If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
-    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    If Anim_IsMuted() Then Return
     Local $sText = L10n_Get($sKey)
     If $sText = "" Or $iCount <= 0 Then Return
-    Fx_Words(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $iCount, ($fSpeed > 0) ? $fSpeed : 1)
+    Local $aWords = StringSplit($sText, $CFG_WORDS_LIST_SEP, 2)
+    Local $iRgb = Gfx_ResolveTextRgb(-1, $FX_COL_WORDS)
+    For $i = 0 To $iCount - 1
+        Teacher_SpawnTapTextAtWorld($iX, $iY, $aWords[Random(0, UBound($aWords) - 1, 1)], $iRgb, $i)
+    Next
 EndFunc
 
 ;--- Effets des attaques d'eleves (issue #1136) -----------------------------
@@ -2146,15 +2153,16 @@ Func SkillScore_PopText($iWho, $sText, $iRgb, $iHoldMs, $fDx = 0)
     Return $SKS_POP_DASH_MS + $iHoldMs
 EndFunc
 
-; fx.word(iso, str, col, xOffset), sur la tete du personnage. $bLiteral : $sKey
-; est le texte lui-meme (le nom d'un etat, « ... »), pas une cle i18n.
+; fx.word(iso, str, col, xOffset), sur la tete du personnage, affiche en « tap »
+; (issue #1175, cf. Teacher_SpawnTapTextAtWorld). $bLiteral : $sKey est le texte
+; lui-meme (le nom d'un etat, « ... »), pas une cle i18n.
 Func SkillScore_PlayWord($iWho, $sKey, $iColor, $fXOffset, $iEachStudent, $bLiteral = False)
     Local $iX = 0, $iY = 0
     If Not SkillScore_GetWhoPoint($iWho, $SKS_PT_HEAD, $iEachStudent, $iX, $iY) Then Return
-    If Not $g_bGfxReady Or Anim_IsMuted() Then Return
+    If Anim_IsMuted() Then Return
     Local $sText = $bLiteral ? $sKey : L10n_Get($sKey)
     If $sText = "" Then Return
-    Fx_Word(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), $sText, $fXOffset, $iColor)
+    Teacher_SpawnTapTextAtWorld($iX, $iY, $sText, Gfx_ResolveTextRgb($iColor, $FX_COL_WORD), 0, $fXOffset)
 EndFunc
 
 ; fx.wordEvent(iso, str, col), sur la tete du personnage (« Resiste », « Critique »

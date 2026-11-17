@@ -115,6 +115,21 @@ Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRe
     Next
 EndFunc
 
+; Un exemplaire, de rang $iIndex, d'une rafale de « tap » posee sur un point
+; MONDE (la tete d'un personnage) : decale a droite selon son rang
+; (TapScatter_OffsetX) et differe de $iIndex x 250 ms, comme le tap du clavier
+; hors classe. C'est ainsi que s'affichent les textes des effets fx.symbols,
+; fx.words et fx.word de l'original (« Bip », « z », le nom d'un etat pose,
+; issue #1175) : dans la couche d'effets, agrandis et halotes, ils etaient trop
+; epais. ($fDx, $fDy) : decalage du point, en unites monde.
+Func Teacher_SpawnTapTextAtWorld($fWorldX, $fWorldY, $sText, $iRgb, $iIndex = 0, $fDx = 0, $fDy = 0)
+    If $sText = "" Then Return
+    Local $iScreenX = Render_WorldToScreenX(Int($fWorldX + $fDx)) _
+            + Render_ScaledOffset(TapScatter_OffsetX($iIndex, $TCS_TAP_TEXT_SCATTER_PX))
+    Local $iScreenY = Render_WorldToScreenY(Int($fWorldY + $fDy))
+    Teacher_SpawnTapText($iScreenX, $iScreenY, $sText, BitAND($iRgb, 0x00FFFFFF), ($iIndex * $TCS_TAP_TEXT_STAGGER_MS) / 1000)
+EndFunc
+
 ; --- Onomatopee au-dessus de la tete d'un eleve (US #1008) -------------------
 ; ANCRAGE ET REGLAGES UNIQUES des textes "tap" semes sur un eleve : le nom d'un
 ; etat qui vient d'etre pose (State_NotifyStateApplied), le "Clic" du criterium,
