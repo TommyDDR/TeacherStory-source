@@ -153,8 +153,13 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
 
     RenderOutGameUi_FillRect($hGraphics, $iInnerX, $iY, $iInnerW, $OUT_UI_TIMELINE_H, $COLOR_WHITE)
 
+    ; Une mission courte ne remplit pas la frise (8 cases pour 2 cours) : les
+    ; cases suivantes continuent le calendrier jusqu'au bord droit (issue
+    ; #1175). Elles ne comptent pas dans le defilement, borne aux cases de la
+    ; mission : des que la frise deborde, elles restent hors champ.
     Local $iAbsX = 0
-    For $i = 0 To $iTotalCells - 1
+    Local $i = 0
+    While $i < $iTotalCells Or ($iAbsX - $iScrollPx) < $iInnerW
         Local $sLabel = $aLabels[Mod($i, 4)]
         Local $bCourse = ($sLabel = "Cours")
         Local $iCellW = RenderOutGameUi_GetTimelineCellWidth($i)
@@ -187,7 +192,10 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
             EndIf
         EndIf
         $iAbsX += $iCellW
-    Next
+        ; Garde-fou : sans sprite de case (largeur nulle), pas de remplissage.
+        If $iCellW <= 0 And $i >= $iTotalCells Then ExitLoop
+        $i += 1
+    WEnd
 
     If $iEndBonusW > 0 And $g_aAssets[$ASSET_WWW_TIMELINE_END_BONUS] <> 0 Then
         Local $iBonusBoundaryAbsX = RenderOutGameUi_GetTimelineEndBonusBoundaryAbsX()
