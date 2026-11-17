@@ -38,10 +38,6 @@ Global Const $PASSANT_DOG_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE   
 Global Const $PASSANT_DOG_K_DESPAWN = $PASSANT_DOG_K_SPAWN - $PASSANT_DOG_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
 Global Const $PASSANT_DOG_SPEED_K = Speed_ToAxisK($SPEED_WALK_STREET)  ; marche tranquille
 
-; --- Cadence d'apparition (comme CorridorProf, issue #626) -------------------
-Global Const $PASSANT_DOG_SPAWN_MIN_MS = 30000
-Global Const $PASSANT_DOG_SPAWN_MAX_MS = 90000
-
 ; --- Offsets des sprites, relatifs a la position courante sur l'axe ----------
 ; (coin de reference = coin haut-gauche du sprite du passant).
 Global Const $PASSANT_DOG_BODY_OFFSET_X = 10
@@ -118,8 +114,7 @@ EndFunc
 Func PassantDog_ConfigureStreetActor()
     StreetActor_Configure($STREET_ACTOR_PASSANT_DOG, $PASSANT_DOG_LINE_OFFSET_X, $PASSANT_DOG_LINE_OFFSET_Y, _
             $PASSANT_DOG_AXIS_DX, $PASSANT_DOG_AXIS_DY, $PASSANT_DOG_K_SPAWN, $PASSANT_DOG_K_DESPAWN, _
-            $PASSANT_DOG_SPEED_K, $PASSANT_DOG_SPAWN_MIN_MS, $PASSANT_DOG_SPAWN_MAX_MS, _
-            -1, 0, 0, 0, -1, -1, $STREET_ACTOR_GROUP_PEDESTRIAN)
+            $PASSANT_DOG_SPEED_K, -1, 0, 0, 0, $STREET_ACTOR_GROUP_PEDESTRIAN)
 EndFunc
 
 ; Au depart : cycle de pieds repris a la premiere frame, chien recale sur la

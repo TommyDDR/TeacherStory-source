@@ -40,10 +40,6 @@ Global Const $MOTO_K_DESPAWN = $MOTO_K_SPAWN - $MOTO_TRAVEL_K_DISTANCE
 ; Bike.hx (US #1166) : 0.2 case par image, montee en vitesse 0.03.
 Global Const $MOTO_SPEED_K = Speed_ToAxisK(StreetRules_CasesPerFrameToPxPerSec($STREET_MOTO_SPEED))
 
-; --- Cadence d'apparition (comme Skater / Voleur) ----------------------------
-Global Const $MOTO_SPAWN_MIN_MS = $STREET_MOTO_CADENCE_MIN_S * 1000
-Global Const $MOTO_SPAWN_MAX_MS = $STREET_MOTO_CADENCE_MAX_S * 1000
-
 ; --- Offsets des sprites, relatifs a la position courante sur l'axe (a
 ; recalibrer a l'oeil) -------------------------------------------------------
 Global Const $MOTO_BODY_OFFSET_X = 0
@@ -84,7 +80,7 @@ Global $g_hMotoHopActiveTimer = 0
 Func Moto_ConfigureStreetActor()
     StreetActor_Configure($STREET_ACTOR_MOTO, $MOTO_LINE_OFFSET_X, $MOTO_LINE_OFFSET_Y, _
             $MOTO_AXIS_DX, $MOTO_AXIS_DY, $MOTO_K_SPAWN, $MOTO_K_DESPAWN, _
-            $MOTO_SPEED_K, $MOTO_SPAWN_MIN_MS, $MOTO_SPAWN_MAX_MS, _
+            $MOTO_SPEED_K, _
             $STREET_SMOKE_MOTO, $MOTO_SMOKE_EMIT_OFFSET_X, $MOTO_SMOKE_EMIT_OFFSET_Y, _
             $STREET_VEHICLE_ACCEL)
 EndFunc

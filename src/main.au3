@@ -5784,7 +5784,9 @@ Func Game_Update()
         ; qu'il avance des la frame de son depart.
         StudentPaperPlane_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
-        If Not Anim_IsDisabled() Then CorridorProf_Update()
+        ; Le dirlo du couloir est un passant : retenu, lui aussi, jusqu'a la fin
+        ; de l'arrivee en classe (issue #1177).
+        If $bStreetActorsFree Then CorridorProf_Update()
         Student_UpdateHeadTurns()
         Student_UpdateLossIcons()
         Student_UpdatePopIcons()
