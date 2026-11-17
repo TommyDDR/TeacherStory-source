@@ -1445,7 +1445,8 @@ EndFunc
 ; d'occlusion, en pixel-perfect sur l'asset reellement dessine (miroir salle 1,
 ; variante ouverte). L'echange de sprite passe par la cle de cache de piece.
 
-; Hamster cliquable (issue #719) : tremblement gauche-droite + 2 sons enchaines.
+; Hamster cliquable (issue #719) : clip lib.Hamster de l'original et ses deux
+; sons (issue #1179).
 Func Scene_HandleHamsterClick($iMouseX, $iMouseY)
     If Not Scene_IsSchool() Then
         Return False
