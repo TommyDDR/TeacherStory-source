@@ -48,4 +48,37 @@ Func Test_OffClassAmbience()
     _eq(AmbienceRules_WaveLevel(0), 0, "colonne 0 : neutre")
     _eq(AmbienceRules_WaveLevel($AMB_WAVE_PERIOD / 4), $AMB_WAVE_LEVELS, "quart de periode : niveau max")
     _eq(AmbienceRules_WaveLevel(3 * $AMB_WAVE_PERIOD / 4), -$AMB_WAVE_LEVELS, "trois quarts : niveau min")
+
+    ; --- Blit du fond (issue #1189), lecture statique ----------------------------
+    ; Le fond plasma est pose en COPIE (SourceCopy) : c'est juste parce qu'il est
+    ; opaque de bord a bord -- l'agrandissement du plasma, lui-meme une copie d'un
+    ; degrade opaque, le recouvre en entier avant les particules. Et c'est rapide
+    ; parce que ses surfaces sont en PARGB. Si l'un des deux tombe, la frame
+    ; precedente transparait ou le blit redevient lent, sans rien pour le signaler.
+    Local $sAmbience = FileRead(@ScriptDir & "\..\src\OffClassAmbience.au3")
+    _ok($sAmbience <> "", "OffClassAmbience.au3 est lisible")
+    Local $sDraw = _Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_DrawPlasma")
+    Local $iCopy = StringInStr($sDraw, "_GDIPlus_GraphicsSetCompositingMode($hGraphics, 1)", 1)
+    Local $iBlit = StringInStr($sDraw, "_GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hAmbFull,", 1)
+    Local $iOver = StringInStr($sDraw, "_GDIPlus_GraphicsSetCompositingMode($hGraphics, 0)", 1)
+    _ok($iCopy > 0 And $iBlit > $iCopy And $iOver > $iBlit, "le fond est blitte en copie, puis le melange normal est retabli")
+    Local $sSurfaces = _Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_EnsurePlasmaSurfaces")
+    _ok(StringInStr($sSurfaces, "$g_hAmbLow = _GDIPlus_BitmapCreateFromScan0($g_iAmbLowW, $g_iAmbLowH, $GDIP_PXF32PARGB)", 1) > 0 And _
+            StringInStr($sSurfaces, "$g_hAmbFull = _GDIPlus_BitmapCreateFromScan0($g_iAmbFullW, $g_iAmbFullH, $GDIP_PXF32PARGB)", 1) > 0, _
+            "les surfaces du plasma sont en PARGB")
+    Local $sCompose = _Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_ComposeFull")
+    $iCopy = StringInStr($sCompose, "_GDIPlus_GraphicsSetCompositingMode($g_hAmbFullGfx, 1)", 1)
+    _ok($iCopy > 0 And StringInStr($sCompose, "_GDIPlus_GraphicsDrawImageRectRect($g_hAmbFullGfx, $g_hAmbLow,", 1) > $iCopy, _
+            "le plasma agrandi recouvre tout le fond avant les particules")
+    _ok(StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_RenderPlasma"), "BitOR(0xFF000000, $iTop), BitOR(0xFF000000, $iBottom)", 1) > 0, _
+            "le degrade du plasma est opaque")
+EndFunc
+
+; Corps d'une fonction, de sa signature a son EndFunc.
+Func _Test_AmbienceFuncBody($sSource, $sFunc)
+    Local $iStart = StringInStr($sSource, "Func " & $sFunc & "(", 1)
+    If $iStart = 0 Then Return ""
+    Local $iEnd = StringInStr($sSource, @LF & "EndFunc", 1, 1, $iStart)
+    If $iEnd = 0 Then Return ""
+    Return StringMid($sSource, $iStart, $iEnd - $iStart)
 EndFunc

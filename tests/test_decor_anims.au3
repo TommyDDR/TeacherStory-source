@@ -54,6 +54,31 @@ Func Test_DecorAnims()
     _eq(DecorAnimRules_ColumnAt($aSteps2, True, 370), 1, "boucle : deuxieme tour")
     _eq(DecorAnimRules_ColumnAt(DecorAnimRules_ParseSteps("2:30,5:30"), False, 1000), 5, "lecture unique : reste sur la derniere")
 
+    ; Fenetre de validite d'une colonne en boucle (issue #1189) : le lecteur garde
+    ; la colonne tant que son horloge reste dans la fenetre. Elle doit donc rendre
+    ; la colonne de ColumnAt, contenir l'instant demande, et ne couvrir QUE des
+    ; instants ou ColumnAt rend cette colonne -- sur plusieurs tours de boucle.
+    Local $fFrom = 0, $fUntil = 0
+    _eq(DecorAnimRules_LoopWindowAt($aSteps2, 120, $fFrom, $fUntil), 1, "fenetre : meme colonne que ColumnAt")
+    _eq($fFrom & ".." & $fUntil, "100..150", "fenetre : les bornes de l'etape")
+    _eq(DecorAnimRules_LoopWindowAt($aSteps2, 370, $fFrom, $fUntil), 1, "fenetre : deuxieme tour")
+    _eq($fFrom & ".." & $fUntil, "350..400", "fenetre : bornes decalees d'un tour")
+    Local $bWindowOk = True
+    For $iAnim = 0 To $DECOR_ANIM_COUNT - 1
+        Local $aLoop = DecorAnimRules_ParseSteps($g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_STEPS])
+        Local $iLoopMs = DecorAnimRules_TotalMs($aLoop)
+        For $fT = 0 To 3 * $iLoopMs Step 13.7
+            Local $iExpected = DecorAnimRules_ColumnAt($aLoop, True, $fT)
+            If DecorAnimRules_LoopWindowAt($aLoop, $fT, $fFrom, $fUntil) <> $iExpected Then $bWindowOk = False
+            If $fT < $fFrom Or $fT >= $fUntil Then $bWindowOk = False
+            If DecorAnimRules_ColumnAt($aLoop, True, $fFrom) <> $iExpected Then $bWindowOk = False
+            If DecorAnimRules_ColumnAt($aLoop, True, $fUntil - 0.5) <> $iExpected Then $bWindowOk = False
+        Next
+    Next
+    _ok($bWindowOk, "fenetre : coherente avec ColumnAt sur trois tours de chaque animation")
+    _eq(DecorAnimRules_LoopWindowAt(DecorAnimRules_ParseSteps("4:0"), 50, $fFrom, $fUntil), 4, "fenetre : animation sans duree, premiere colonne")
+    _eq($fFrom & ".." & $fUntil, "0..0", "fenetre : vide sans duree, le lecteur redemande a chaque fois")
+
     ; --- 3. Lumiere des fenetres ------------------------------------------------
     _eq(DecorAnimRules_OverlayEquivalentAlpha(0.85, 0.6), 0.85, "sol clair : l'overlay eclaircit comme un melange normal")
     _eq(DecorAnimRules_OverlayEquivalentAlpha(0.8, 0.2), 0.2, "sol sombre : b + a.b = b + a'.(1 - b)")

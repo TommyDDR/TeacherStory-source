@@ -192,7 +192,11 @@ Func OffClassAmbience_DrawPlasma($hGraphics, $iScene)
         OffClassAmbience_ComposeFull()
         $g_bAmbFullDirty = False
     EndIf
+    ; Le fond est opaque de bord a bord et ouvre la scene : copie directe
+    ; (SourceCopy) d'un bitmap PARGB, sans melange par pixel (issue #1189).
+    _GDIPlus_GraphicsSetCompositingMode($hGraphics, 1)
     _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hAmbFull, -$AMB_VIEW_MARGIN, -$AMB_VIEW_MARGIN, $g_iAmbFullW, $g_iAmbFullH)
+    _GDIPlus_GraphicsSetCompositingMode($hGraphics, 0)
 EndFunc
 
 Func OffClassAmbience_EnsurePlasmaSurfaces()
@@ -204,8 +208,11 @@ Func OffClassAmbience_EnsurePlasmaSurfaces()
     $g_iAmbFullH = $GAME_VIEW_HEIGHT + 2 * $AMB_VIEW_MARGIN
     $g_iAmbLowW = Ceiling($g_iAmbFullW / $iPx)
     $g_iAmbLowH = Ceiling($g_iAmbFullH / $iPx)
-    $g_hAmbLow = _GDIPlus_BitmapCreateFromScan0($g_iAmbLowW, $g_iAmbLowH)
-    $g_hAmbFull = _GDIPlus_BitmapCreateFromScan0($g_iAmbFullW, $g_iAmbFullH)
+    ; PARGB : cibles d'un contexte graphique, jamais verrouillees (regle du
+    ; format de pixel, GraphicsCore.au3). En ARGB, le blit plein ecran du fond
+    ; payait une premultiplication par pixel a chaque frame (issue #1189).
+    $g_hAmbLow = _GDIPlus_BitmapCreateFromScan0($g_iAmbLowW, $g_iAmbLowH, $GDIP_PXF32PARGB)
+    $g_hAmbFull = _GDIPlus_BitmapCreateFromScan0($g_iAmbFullW, $g_iAmbFullH, $GDIP_PXF32PARGB)
     If $g_hAmbLow = 0 Or $g_hAmbFull = 0 Then
         OffClassAmbience_DisposePlasma()
         Return False

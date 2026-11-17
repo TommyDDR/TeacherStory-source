@@ -62,6 +62,7 @@
 #include "test_etat_index.au3"
 #include "test_student_glow_gate.au3"
 #include "test_static_scene_clear.au3"
+#include "test_alpha_bake.au3"
 #include "test_wav_header.au3"
 #include "test_sfx_voices.au3"
 #include "test_gfx_dark_layer.au3"
@@ -132,6 +133,7 @@ Test_SequencedEffectRows()
 Test_EtatIndex()
 Test_StudentGlowGate()
 Test_StaticSceneClear()
+Test_AlphaBake()
 Test_WavHeader()
 Test_SfxVoices()
 Test_GfxDarkLayer()

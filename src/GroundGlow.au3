@@ -84,6 +84,13 @@ Func GroundGlow_Draw($hGraphics)
         If $fAlpha <= 0 Then ContinueLoop
         Local $iX = Render_WorldToScreenX($g_aGroundGlows[$i][$GROUND_GLOW_X] - $GROUND_GLOW_HALF_W)
         Local $iY = Render_WorldToScreenY($g_aGroundGlows[$i][$GROUND_GLOW_Y] - $GROUND_GLOW_HALF_H)
+        ; Plateau a pleine opacite, l'essentiel de la vie du disque : blit
+        ; direct. La matrice de couleur ne sert qu'a l'apparition et a la
+        ; disparition (issue #1189).
+        If $fAlpha >= 0.995 Then
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBitmap, $iX, $iY, $iW, $iH)
+            ContinueLoop
+        EndIf
         ; Handle partage (issue #737), ne pas disposer.
         Local $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
         If $hAttributes = 0 Then ContinueLoop
