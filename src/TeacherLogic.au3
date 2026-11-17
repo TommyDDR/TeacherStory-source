@@ -1202,11 +1202,16 @@ Func Teacher_UpdateAnimationFrame()
 EndFunc
 
 
-; True si l'anim est une des anims de marche de James (normale ou pyjama).
+; True si l'anim est une des anims de marche de James (normale, pyjama, ou la
+; course de la crise de nerfs). Teacher.update de l'original fait avancer au pas
+; (walkAnimTimer) le clip pose pendant un deplacement, quel qu'il soit : la
+; course « furaxRun » n'avance donc pas a la timeline de son clip, une image par
+; image de 30/s, mais a ~0.3 image par image (issue #1177).
 Func Teacher_IsWalkAnimation($iAnim)
     Switch $iAnim
         Case $JAMES_ANIM_FRONT_WALK, $JAMES_ANIM_BACK_WALK, _
-                $JAMES_ANIM_FRONT_PIJAMA, $JAMES_ANIM_BACK_PIJAMA
+                $JAMES_ANIM_FRONT_PIJAMA, $JAMES_ANIM_BACK_PIJAMA, _
+                $JAMES_ANIM_FRONT_FURAX_RUN, $JAMES_ANIM_BACK_FURAX_RUN
             Return True
     EndSwitch
     Return False
