@@ -1,6 +1,6 @@
 #include-once
 
-; Helpers partages entre les editeurs in-game (CutsceneEditor F7, NodeEditor F8).
+; Helpers partages entre les editeurs in-game (CutsceneEditor F7).
 ; Centralise : constantes de panneau, primitives de rendu, gestion du curseur,
 ; saisie texte / numerique avec layout clavier (AZERTY/QWERTY), badge mode.
 ;

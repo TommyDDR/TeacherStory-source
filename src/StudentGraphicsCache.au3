@@ -594,14 +594,12 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
         Return
     EndIf
     Local $iFootFrame = 0
-    ; Acteur d'entree en retard a l'arret (fondu porte / arret au node) : pieds
-    ; figes sur la 1ere frame plutot que d'animer une marche (US #711).
-    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] And Not LateStudent_IsEntranceFeetFrozen($iIndex) Then
-        ; L'eleve en retard presse le pas sur TOUT son trajet (issue #990) :
-        ; l'entree bespoke ET la marche StudentWalk jusqu'a sa place, sinon sa
-        ; cadence changerait au milieu du parcours.
-        Local $iFrameMs = (LateStudent_IsWalkingToSeat($iIndex) ? $WALK_FRAME_FAST_MS : $WALK_FRAME_DEFAULT_MS)
-        $iFootFrame = Int(Mod(@MSEC + ($iIndex * $STUDENT_FOOT_PHASE_MS), $iFrameMs * $STUDENT_FOOT_FRAME_COUNT) / $iFrameMs)
+    ; Animation « walk » de l'original (US #1162) : les pieds suivent l'image de
+    ; marche ; sur les images 0 et 4 (pieds joints), rien a dessiner. A l'arret
+    ; (acteur d'entree au fondu, depart differe...) : pieds joints aussi.
+    If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
+        $iFootFrame = WalkCadence_StudentFootFrame(Student_GetWalkStep($iIndex))
+        If $iFootFrame < 0 Then Return
     EndIf
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_Y))
 EndFunc
@@ -641,6 +639,14 @@ Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArms
     Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_Y))
 EndFunc
 
+; Image de l'animation « walk » d'un eleve qui marche (marcheur, ou retardataire
+; en cours d'entree), -1 a l'arret.
+Func Student_GetWalkStep($iIndex)
+    Local $iStep = StudentWalk_GetWalkStep($iIndex)
+    If $iStep >= 0 Then Return $iStep
+    Return LateStudent_GetEntranceWalkStep($iIndex)
+EndFunc
+
 ; Colonne de bras a dessiner pour un eleve (US #733) : les poses liees a l'etat
 ; de jeu (ennui) ne valent qu'a sa table ; debout / en marche il garde la pose
 ; au repos. Point d'extension unique pour les futures poses (ecriture...).
@@ -665,6 +671,10 @@ Func Student_GetCurrentArmsIndex($iIndex)
     EndIf
 
     If Not $g_aStudents[$iIndex][$STUDENT_SEATED] Then
+        ; En marche : les bras jouent l'animation « walk » (US #1162) ; a l'arret,
+        ; ils retombent sur son image 0, la pose au repos.
+        Local $iStep = Student_GetWalkStep($iIndex)
+        If $iStep >= 0 Then Return WalkCadence_StudentArmsColumn($iStep)
         Return $STUDENT_ARMS_IDLE_STAND
     EndIf
 

@@ -7,7 +7,7 @@
 ; A la validation d'un pack dans la popup d'achat (BuyPopup_HandleClick), le
 ; budget est debite tout de suite et cette mise en scene remplace le credit
 ; immediat de la quantite :
-;   James marche au node ATTACK, regarde a gauche, pointe du doigt en lancant
+;   James marche au repere ACT_SPOT, regarde a gauche, pointe du doigt en lancant
 ;   [T_Exclamation] (le ::word:: est le nom de l'objet achete), puis se met de
 ;   dos. Le livreur descend le couloir avec un colis (meme ligne de marche que
 ;   le prof d'ambiance, cf. CorridorProf), s'arrete a la porte, la porte
@@ -79,19 +79,23 @@ Global Const $LIVREUR_PARCEL_OFFSET_Y = 21
 
 ; --- Trajet dans le couloir ---------------------------------------------------
 ; Meme modele que le prof d'ambiance (CorridorProf) : une seule position
-; scalaire k sur l'axe isometrique du couloir, origine k = 0 au node DOOR_EXT
+; scalaire k sur l'axe isometrique du couloir, origine k = 0 au repere DOOR_OUTSIDE
 ; resolu a chaque frame (aucune coord en dur, la ligne suit celle de James).
 Global Const $LIVREUR_AXIS_DX = 2
 Global Const $LIVREUR_AXIS_DY = -1
 
 ; k de depart : hors champ au-dela de la porte, il entre dans le cadre en
-; marchant. k d'arret : devant la porte.
+; marchant. k d'arret : devant la porte. Une case de la grille de la classe vaut
+; 7 unites k le long du couloir (l'axe (2, -1) est l'axe y de l'original).
 Global Const $LIVREUR_K_SPAWN = 50
 Global Const $LIVREUR_K_DOOR = 0
+Global Const $LIVREUR_K_PER_CASE = 7
+; Au depart : l.gotoXY(l.cx, l.cy - 6), puis il disparait (US #1161).
+Global Const $LIVREUR_K_OUT = $SMR_LIVREUR_CORRIDOR_OUT_CELLS * $LIVREUR_K_PER_CASE
 
 ; Vitesse le long de l'axe (unites k / ms). 1 unite k = sqrt(5) ~ 2,24 px monde.
-; Allure pressee : il est en tournee.
-Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($SPEED_WALK_HURRIED)
+; Celle du livreur de l'original (0.3 case par image, ~141 px monde / s).
+Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($NAV_SPEED_LIVREUR * $NAV_MOVER_FPS * $NAV_CASE_WORLD_LENGTH)
 
 ; Conversion espace pieds (nodes ScenePath, ligne du sol de James) -> espace
 ; ancre, comme les assistants. Cf. [[project_espaces_coordonnees_classe]].
@@ -103,9 +107,8 @@ Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -12
 ; jusqu'a ce que le livreur la refranchisse au depart.
 Global Const $LIVREUR_DOOR_OPEN_MS = 350
 Global Const $LIVREUR_FADE_MS = 180
-Global Const $LIVREUR_MOVE_SPEED = $SPEED_WALK   ; comme James et les eleves
 
-; Poste de remise, en espace pieds relatif au node ATTACK (ou James se tient).
+; Poste de remise, en espace pieds relatif au repere ACT_SPOT (ou James se tient).
 Global Const $LIVREUR_JAMES_OFFSET_X = -20
 Global Const $LIVREUR_JAMES_OFFSET_Y = -6
 
@@ -141,6 +144,8 @@ Global $g_fLivreurX = 0.0                  ; ancre monde (en salle)
 Global $g_fLivreurY = 0.0
 Global $g_fLivreurTargetX = 0.0            ; cible du deplacement en salle
 Global $g_fLivreurTargetY = 0.0
+; Mover de la grille de la classe (US #1160) qui porte la marche en salle.
+Global $g_iLivreurMover = -1
 Global $g_bLivreurHasParcel = True
 Global $g_bLivreurFacingRight = True       ; feuille orientee a droite
 Global $g_bLivreurFacingBack = False
@@ -181,28 +186,27 @@ Func Livreur_FeetToAnchor($fFeetX, $fFeetY, ByRef $fX, ByRef $fY)
     $fY = $fFeetY + $LIVREUR_FEET_TO_ANCHOR_Y
 EndFunc
 
-; Node ScenePath de l'ecole (deja relatif a la salle active) -> ancre monde.
+; Repere de la classe ($NAV_SPOT_*, US #1160) -> ancre monde.
 Func Livreur_NodeToAnchor($iNodeId, ByRef $fX, ByRef $fY)
-    Livreur_FeetToAnchor(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $iNodeId), _
-            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $iNodeId), $fX, $fY)
+    Livreur_FeetToAnchor(NavClass_SpotFeetX($iNodeId), NavClass_SpotFeetY($iNodeId), $fX, $fY)
 EndFunc
 
-; Ancre monde du point d'apparition cote classe (node DOOR).
+; Ancre monde du point d'apparition cote classe (repere EXIT).
 Func Livreur_GetDoorAnchor(ByRef $fX, ByRef $fY)
-    Livreur_NodeToAnchor($SCHOOL_PATH_NODE_DOOR, $fX, $fY)
+    Livreur_NodeToAnchor($NAV_SPOT_EXIT, $fX, $fY)
 EndFunc
 
-; Ancre monde du poste de remise, a cote de James (node ATTACK + offsets).
+; Ancre monde du poste de remise, a cote de James (repere ACT_SPOT + offsets).
 Func Livreur_GetDeliverAnchor(ByRef $fX, ByRef $fY)
-    Livreur_FeetToAnchor(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK) + $LIVREUR_JAMES_OFFSET_X, _
-            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK) + $LIVREUR_JAMES_OFFSET_Y, $fX, $fY)
+    Livreur_FeetToAnchor(NavClass_SpotFeetX($NAV_SPOT_ACT_SPOT) + $LIVREUR_JAMES_OFFSET_X, _
+            NavClass_SpotFeetY($NAV_SPOT_ACT_SPOT) + $LIVREUR_JAMES_OFFSET_Y, $fX, $fY)
 EndFunc
 
 ; Position monde correspondant a la position courante sur l'axe du couloir.
 Func Livreur_GetCorridorAnchor(ByRef $fX, ByRef $fY)
     Local $fLineX = 0.0
     Local $fLineY = 0.0
-    Livreur_NodeToAnchor($SCHOOL_PATH_NODE_DOOR_EXT, $fLineX, $fLineY)
+    Livreur_NodeToAnchor($NAV_SPOT_DOOR_OUTSIDE, $fLineX, $fLineY)
     $fX = $fLineX + ($g_fLivreurK * $LIVREUR_AXIS_DX)
     $fY = $fLineY + ($g_fLivreurK * $LIVREUR_AXIS_DY)
 EndFunc
@@ -212,6 +216,8 @@ EndFunc
 ; ============================================================================
 
 Func Livreur_Reset()
+    NavMover_Free($g_iLivreurMover)
+    $g_iLivreurMover = -1
     $g_iLivreurState = $LIVREUR_STATE_NONE
     $g_fLivreurK = $LIVREUR_K_SPAWN
     $g_bLivreurHasParcel = True
@@ -319,7 +325,7 @@ Func Livreur_BuildSteps($iItemId)
     Local $aSteps[16][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav")
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, 0, $LIVREUR_FINGER_HOLD_FRAME, _
@@ -330,7 +336,7 @@ Func Livreur_BuildSteps($iItemId)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Livreur_CbBegin")
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurDeliver")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
@@ -377,6 +383,7 @@ Func Livreur_CbLeave($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     EndIf
     Livreur_GetDoorAnchor($g_fLivreurTargetX, $g_fLivreurTargetY)
     $g_iLivreurState = $LIVREUR_STATE_WALK_OUT
+    Livreur_BeginRoomWalk()
 EndFunc
 
 Func Livreur_CbCreditItems($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -464,8 +471,8 @@ Func Livreur_UpdateCorridor($iDirection)
     $g_fLivreurK += $iDirection * $LIVREUR_SPEED_K * $g_tEngine[$ENGINE_DELTA_MS]
     If $iDirection < 0 And $g_fLivreurK <= $LIVREUR_K_DOOR Then
         $g_fLivreurK = $LIVREUR_K_DOOR
-    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_SPAWN Then
-        $g_fLivreurK = $LIVREUR_K_SPAWN
+    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_OUT Then
+        $g_fLivreurK = $LIVREUR_K_OUT
     EndIf
     Livreur_GetCorridorAnchor($g_fLivreurX, $g_fLivreurY)
     Livreur_ApplyMotion($g_fLivreurX - $fStartX, $g_fLivreurY - $fStartY)
@@ -476,7 +483,7 @@ Func Livreur_UpdateCorridor($iDirection)
         $g_bLivreurWalking = False
         $g_hLivreurPhaseTimer = TimerInit()
         Livreur_OpenDoor()
-    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_SPAWN Then
+    ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_OUT Then
         Livreur_Reset()
     EndIf
 EndFunc
@@ -497,6 +504,7 @@ Func Livreur_UpdateFadeIn()
     EndIf
     Livreur_GetDeliverAnchor($g_fLivreurTargetX, $g_fLivreurTargetY)
     $g_iLivreurState = $LIVREUR_STATE_WALK_IN
+    Livreur_BeginRoomWalk()
 EndFunc
 
 Func Livreur_UpdateFadeOut()
@@ -513,24 +521,59 @@ EndFunc
 
 ; Deplacement en salle vers la cible courante (poste de remise a l'aller, porte
 ; au retour).
-Func Livreur_UpdateRoomWalk()
-    Local $fStep = $LIVREUR_MOVE_SPEED * Engine_GetMoveDeltaSeconds()
-    Local $fDeltaX = $g_fLivreurTargetX - $g_fLivreurX
-    Local $fDeltaY = $g_fLivreurTargetY - $g_fLivreurY
-    Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
-
-    If $fDistance <= $fStep Or $fDistance <= 0.01 Then
-        $g_fLivreurX = $g_fLivreurTargetX
-        $g_fLivreurY = $g_fLivreurTargetY
-        Livreur_ApplyMotion($fDeltaX, $fDeltaY)
-        Livreur_OnRoomWalkArrived()
-        Return
+; Deplacement en salle vers la cible courante (poste de remise a l'aller, porte
+; au retour), dans la grille de la classe (US #1160) : A* des acteurs (spf) et
+; deplacement case a case a la vitesse du livreur de l'original (0.3).
+Func Livreur_BeginRoomWalk()
+    If Not NavMover_IsValid($g_iLivreurMover) Then
+        $g_iLivreurMover = NavMover_Create($NAV_SPEED_LIVREUR, $NAV_MIN_SPEED_ISO)
     EndIf
+    Local $fFromX = 0, $fFromY = 0
+    NavClass_FeetToCase($g_fLivreurX - $LIVREUR_FEET_TO_ANCHOR_X, $g_fLivreurY - $LIVREUR_FEET_TO_ANCHOR_Y, $fFromX, $fFromY)
+    ; A l'aller : la case a gauche de James, a x 0.6 ; au retour : la porte, a
+    ; x 0.8 (US #1161).
+    Local $iToX = 0, $iToY = 0
+    Local $fMul = $SMR_LIVREUR_EXIT_MUL
+    If $g_iLivreurState = $LIVREUR_STATE_WALK_IN Then
+        Local $iTeacherX = 0, $iTeacherY = 0
+        NavClass_GetTeacherCell($iTeacherX, $iTeacherY)
+        SceneMoveRules_LivreurDeliverCell($iTeacherX, $iTeacherY, $iToX, $iToY)
+        $fMul = $SMR_LIVREUR_DELIVER_MUL
+    Else
+        NavClass_SpotCell($NAV_SPOT_EXIT, $iToX, $iToY)
+    EndIf
+    NavClass_MoverGoto($g_iLivreurMover, $fFromX, $fFromY, $iToX, $iToY, $NAV_ACTOR_OTHER, $fMul)
+    $g_bLivreurWalking = True
+EndFunc
 
-    Local $fRatio = $fStep / $fDistance
-    $g_fLivreurX += $fDeltaX * $fRatio
-    $g_fLivreurY += $fDeltaY * $fRatio
-    Livreur_ApplyMotion($fDeltaX * $fRatio, $fDeltaY * $fRatio)
+; Vitesse du livreur qui marche dans la salle (cases par image), 0 sinon : la
+; poussiere au sol (US #1163).
+Func Livreur_GetRoomWalkSpeed()
+    If $g_iLivreurState <> $LIVREUR_STATE_WALK_IN And $g_iLivreurState <> $LIVREUR_STATE_WALK_OUT Then Return 0
+    If Not NavMover_IsMoving($g_iLivreurMover) Then Return 0
+    Return NavMover_GetCurrentSpeed($g_iLivreurMover)
+EndFunc
+
+; Point des pieds du livreur, en coordonnees monde.
+Func Livreur_GetFeetWorld(ByRef $fX, ByRef $fY)
+    $fX = $g_fLivreurX - $LIVREUR_FEET_TO_ANCHOR_X
+    $fY = $g_fLivreurY - $LIVREUR_FEET_TO_ANCHOR_Y
+EndFunc
+
+Func Livreur_UpdateRoomWalk()
+    Local $fStartX = $g_fLivreurX
+    Local $fStartY = $g_fLivreurY
+    If NavMover_IsMoving($g_iLivreurMover) Then
+        NavMover_Update($g_iLivreurMover, NavClass_GetDeltaMs())
+    EndIf
+    Local $fX = 0, $fY = 0
+    NavMover_GetPos($g_iLivreurMover, $fX, $fY)
+    Local $fFeetX = 0, $fFeetY = 0
+    NavClass_CaseToFeet($fX, $fY, $fFeetX, $fFeetY)
+    $g_fLivreurX = $fFeetX + $LIVREUR_FEET_TO_ANCHOR_X
+    $g_fLivreurY = $fFeetY + $LIVREUR_FEET_TO_ANCHOR_Y
+    Livreur_ApplyMotion($g_fLivreurX - $fStartX, $g_fLivreurY - $fStartY)
+    If Not NavMover_IsMoving($g_iLivreurMover) Then Livreur_OnRoomWalkArrived()
 EndFunc
 
 Func Livreur_OnRoomWalkArrived()

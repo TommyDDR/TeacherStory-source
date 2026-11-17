@@ -3,7 +3,7 @@
 ; Lancement "mis en scene" d'un skill en classe (issue #684).
 ;
 ; Au lieu d'appliquer l'effet du skill immediatement, James quitte le tableau
-; (node BACKBOARD), marche jusqu'au node ATTACK, joue son animation d'attaque,
+; (repere BOARD), marche jusqu'au repere ACT_SPOT, joue son animation d'attaque,
 ; l'effet est applique, puis il attend la fin de TOUTES les animations
 ; declenchees (icones de perte, attaques sequencees, notes flottantes,
 ; animation de gain d'XP si un eleve est battu) avant de revenir au tableau.
@@ -61,7 +61,7 @@ Func SkillCast_IsActive()
     Return $g_bSkillCastActive
 EndFunc
 
-; True si le skill doit declencher l'aller-retour vers le node ATTACK.
+; True si le skill doit declencher l'aller-retour vers le repere ACT_SPOT.
 Func SkillCast_ShouldWalkForSkill($iSkillId)
     Local $sLogicKey = StringLower(String(Skills_GetSkillLogicKey($iSkillId)))
     If StringLeft($sLogicKey, 9) = "offclass_" Then Return False
@@ -128,11 +128,11 @@ Func SkillCast_BuildCutscene($iSkillId, $iTargetStudent)
     Return SkillScore_BuildCutscene($bFlipX)
 EndFunc
 
-; James se tourne vers l'eleve vise depuis le node ATTACK (pas de cible : il
+; James se tourne vers l'eleve vise depuis le repere ACT_SPOT (pas de cible : il
 ; garde son orientation par defaut, face a la classe).
 Func SkillCast_ShouldFlipTowardStudent($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return 0
-    Local $iAttackX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+    Local $iAttackX = NavClass_SpotFeetX($NAV_SPOT_ACT_SPOT)
     Return ((Int($g_aStudents[$iStudent][$STUDENT_WORLD_X]) < $iAttackX) ? 1 : 0)
 EndFunc
 

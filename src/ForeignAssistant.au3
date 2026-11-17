@@ -1,7 +1,7 @@
 #include-once
 
 ; Assistant etranger (issue #686) : acteur immobile pose sur le node
-; SCHOOL_PATH_NODE_FOREIN_ASSISTANT, avec ses propres sprites
+; NAV_SPOT_FOREIGN_ASSISTANT, avec ses propres sprites
 ; (assets/images/assistants_etrangers). Chaque image contient 2 frames cote a
 ; cote : idle (0) et tete legerement tournee a droite (1).
 ;
@@ -110,11 +110,11 @@ EndFunc
 ;--- Position ---------------------------------------------------------------
 
 Func ForeignAssistant_GetWorldX()
-    Return ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FOREIN_ASSISTANT)
+    Return NavClass_SpotFeetX($NAV_SPOT_FOREIGN_ASSISTANT)
 EndFunc
 
 Func ForeignAssistant_GetWorldY()
-    Return ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FOREIN_ASSISTANT)
+    Return NavClass_SpotFeetY($NAV_SPOT_FOREIGN_ASSISTANT)
 EndFunc
 
 ; Cle de profondeur : meme convention que James (pieds + 4).

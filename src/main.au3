@@ -27,6 +27,18 @@
 ; cases, tremblement, direction. Meme raison : sans dependance au jeu
 ; (tests/test_skill_score_units.au3).
 #include "SkillScoreUnits.au3"
+; Grille de navigation de l'original et deplacement case a case (US #1160) :
+; A*, couts, reperes de la classe, port d'Iso.update. Sans dependance au jeu
+; (tests/test_nav_grid.au3, tests/test_nav_mover.au3) ; ses constantes
+; ($NAV_SPOT_*...) sont lues par toutes les mises en scene de la classe.
+#include "NavGrid.au3"
+#include "NavMover.au3"
+; Cadence des animations de marche (#1162) : James au pas, eleves sur le cycle
+; « walk » de l'original. Sans dependance au jeu (tests/test_walk_cadence.au3).
+#include "WalkCadence.au3"
+; Bruits de pas et poussiere des marcheurs (#1163). Sans dependance au jeu
+; (tests/test_walk_fx_rules.au3).
+#include "WalkFxRules.au3"
 ; Courbes des effets d'etat temporises (#1000). Meme raison d'etre incluse ICI :
 ; le module ne depend de rien, et ses constantes ($STATE_FX_ANGER_TINT_STEPS...)
 ; sont lues par le rendu comme par le pilote.
@@ -50,6 +62,16 @@
 ; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
 ; dependance au jeu (tests/test_scene_score.au3).
 #include "SceneScoreRules.au3"
+; Multiplicateurs et enchainements des deplacements mis en scene en classe
+; (#1161) : arrivee, fin de cours, retardataire, echanges, livreur... Sans
+; dependance au jeu (tests/test_scene_move_rules.au3).
+#include "SceneMoveRules.au3"
+; Postes, arrivee, sortie et balade des assistants de cours (#1164). Sans
+; dependance au jeu (tests/test_helper_rules.au3).
+#include "HelperRules.au3"
+; Cadences et vitesses des acteurs de rue et du dirlo (#1166). Sans dependance
+; au jeu (tests/test_street_rules.au3).
+#include "StreetRules.au3"
 ; Clips de James tires du .fla de l'original (#1141) : constantes $JAMES_ANIM_*,
 ; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
 ; au jeu (tests/test_james_clips.au3).
@@ -96,16 +118,18 @@ Global Const $WALK_FRAME_FAST_MS = 100
 ; glissent le long de l'axe isometrique (rue, couloir) avancent en interne en
 ; unites k par milliseconde, mais leur constante est DERIVEE de cette echelle
 ; par Speed_ToAxisK() -- ne jamais reintroduire un k reglable a la main.
+; En classe, les acteurs suivent la grille de l'original a leurs vitesses propres,
+; en cases par image (NavClass.au3, US #1160), et non cette echelle.
 ; Les vitesses de rue sont plus basses que celles de la salle : la rue est loin
 ; en arriere-plan, un passant y marche a 55 % de l'allure d'un eleve de la
 ; classe. C'est un effet de perspective, pas une autre echelle.
 Global Const $SPEED_WALK_SLOW = 16       ; le vieux
 Global Const $SPEED_WALK_STREET = 22     ; prof de couloir, passant + chien, tout nouveau pieton de rue
-Global Const $SPEED_WALK = 40            ; James (trajet auto), eleves, assistant, livreur en salle
+Global Const $SPEED_WALK = 40            ; James hors classe, avion en papier
 Global Const $SPEED_WALK_HURRIED = 45    ; voleur, livreur dans le couloir
 Global Const $SPEED_SKATE = 56           ; le skateboarder
 Global Const $SPEED_VEHICLE_SLOW = 90    ; le bus
-Global Const $SPEED_RUN = 100            ; eleve en retard, sortie de fin de cours, envol de Tizoc
+Global Const $SPEED_RUN = 100            ; envol de Tizoc
 Global Const $SPEED_VEHICLE_FAST = 112   ; la moto, le scooter de James
 ; Longueur d'une unite k, en px monde. Tous les acteurs d'axe partagent l'axe
 ; (dx = 2, dy = -1), donc une unite k vaut sqrt(2^2 + 1^2) = sqrt(5) px, partout
@@ -206,18 +230,10 @@ Global Const $CLASSROOM_SEAT_ANCHOR_OFFSET_Y = -12
 ; $JAMES_CELL_PAD_X / $JAMES_CELL_PAD_Y (JamesClipsData.au3, issue #1141).
 Global Const $JAMES_FRAME_WIDTH = 26
 Global Const $JAMES_FRAME_HEIGHT = 37
+; Marche de James hors classe (graphe de nodes de la salle des profs et de la
+; maison). En classe, il suit la grille de l'original a sa vitesse propre
+; ($NAV_SPEED_TEACHER, NavClass.au3, US #1160).
 Global Const $JAMES_MOVE_SPEED = $SPEED_WALK
-; Conversion "ancre eleve" -> pieds de James, a poser sur toute position de
-; grille que James doit rejoindre : c'est ce qui permet de faire marcher James
-; sur le squelette de trajet des eleves (StudentWalk_EmitWaypointsFromGrid), ecrit
-; lui en espace ancre. X : meme decalage que le node porte
-; ($STUDENT_EXIT_FEET_TO_ANCHOR_X, de signe oppose). Y : cale la PROFONDEUR de
-; James sur celle d'un marcheur au meme point de grille (marcheur = ancre + 28,
-; James = pieds + 4), sinon il clignoterait devant/derriere la table qu'il longe.
-; Deux usages a ce jour : le ramassage d'objet (ClassroomObject.au3) et
-; l'approche « tout pres » des partitions de James (SkillScore.au3).
-Global Const $JAMES_FEET_TO_ANCHOR_X = 7
-Global Const $JAMES_FEET_TO_ANCHOR_Y = 24
 ; Bande de la veste au vent (US #802) : 4 frames de 6x6 posees par-dessus la
 ; veste de James. REGLE GENERALE (US #848) : elle souffle des que James affiche
 ; $JAMES_ANIM_BACK_CHARGE, quelle que soit la mise en scene qui a arme l'animation --
@@ -238,8 +254,6 @@ Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
 ; successives ne reprennent pas la bande en cours de cycle.
 Global $g_hJamesVesteVentTimer = 0
 Global $g_bJamesVesteVentOn = False
-; Vitesse de marche des eleves (deplacement anime entre deux places, #583).
-Global Const $STUDENT_MOVE_SPEED = $SPEED_WALK
 ; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 cases
 ; parlantes de la pose ($JAMES_TALK_MOUTHS, issue #1099) sont enchainees (duree
 ; ci-dessous) pour simuler la parole (Teacher_GetMouthFrameIndex).
@@ -359,14 +373,11 @@ Global Const $STUDENT_ETAT_ID_CRITERIUM = 26
 ; raison -- c'est lui qui envoie l'eleve au coin et l'y tient (StudentCorner.au3).
 Global Const $STUDENT_ETAT_ID_CORNER = 37
 ; Bras des eleves (assets/images/students/bras.png) : feuille de 18 colonnes de
-; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les poses
-; ci-dessous sont les 8 types utilisables ; la colonne 4 est un doublon exact de
-; la pose au repos debout (colonne 0) et n'est jamais adressee.
+; 17x19, ligne 0 = garcons / ligne 1 = filles (index = STUDENT_SEX). Les 8
+; premieres colonnes sont l'animation « walk » de l'original (la colonne 0 est la
+; pose au repos debout, la 4 son doublon), jouee pendant la marche (WalkCadence,
+; US #1162) ; les poses ci-dessous suivent.
 Global Const $STUDENT_ARMS_IDLE_STAND = 0
-Global Const $STUDENT_ARMS_WALK_FIRST = 1
-Global Const $STUDENT_ARMS_WALK_FRAME_COUNT = 3
-Global Const $STUDENT_ARMS_RUN_FIRST = 5
-Global Const $STUDENT_ARMS_RUN_FRAME_COUNT = 3
 Global Const $STUDENT_ARMS_CROSSED = 8
 Global Const $STUDENT_ARMS_HOLD_HEAD = 9
 Global Const $STUDENT_ARMS_IDLE_SEATED = 10
@@ -393,8 +404,6 @@ Global Const $STUDENT_LAYER_FOOT_OFFSET_Y = 15
 ; frames de 11x5 jouees en boucle pendant la marche. Le cycle complet vaut donc
 ; cadence * nombre de frames ; chaque eleve est dephase de son index * ce pas
 ; pour que la classe entiere ne marche pas au meme rythme.
-Global Const $STUDENT_FOOT_FRAME_COUNT = 6
-Global Const $STUDENT_FOOT_PHASE_MS = 70
 Global Const $STUDENT_LAYER_ARMS_OFFSET_X = -3
 Global Const $STUDENT_LAYER_ARMS_OFFSET_Y = 0
 Global Const $STUDENT_LAYER_HEAD_OFFSET_X = 0
@@ -588,10 +597,6 @@ Global Const $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS = 150
 ; POCKET n'est jouee que sur ses 5 premieres frames (0..4) : la suite de la
 ; feuille ne sert pas au ramassage d'un objet.
 Global Const $CLASS_OBJECT_POCKET_LAST_FRAME = 4
-; Etapes de trajet de James pour le ramassage (argument du resolveur de chemin).
-Global Enum _
-        $CLASS_OBJECT_WALK_TO_OBJECT = 0, _
-        $CLASS_OBJECT_WALK_TO_FRONT
 ; Annonce de l'objet obtenu (bulle bloquante) puis commentaire lance en
 ; asynchrone pendant le retour de James au tableau.
 Global Const $CLASS_OBJECT_SAY_MS = 1000
@@ -625,8 +630,9 @@ Global Const $STAFF_ROOM_RENDER_Y = 50
 Global Const $STAFF_ROOM_CENTER_X = 210
 Global Const $STAFF_ROOM_CENTER_Y = 124
 Global Const $STAFF_ROOM_CHRONO_DURATION_HOURS = 5
-Global Const $STAFF_ROOM_PROF_X = $STAFF_ROOM_RENDER_X + 187
-Global Const $STAFF_ROOM_PROF_Y = $STAFF_ROOM_RENDER_Y + 53
+; Point de depart de James : la case sous la porte, (4, 2) (NavRoom.au3).
+Global Const $STAFF_ROOM_PROF_X = $STAFF_ROOM_RENDER_X + 181
+Global Const $STAFF_ROOM_PROF_Y = $STAFF_ROOM_RENDER_Y + 72
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X = $STAFF_ROOM_RENDER_X + 159
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y = $STAFF_ROOM_RENDER_Y + 28
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 1
@@ -647,41 +653,13 @@ Global Const $STAFF_ROOM_CUP_TARGET_Y = $STAFF_ROOM_RENDER_Y + 24
 Global Const $STAFF_ROOM_CUP_FLIGHT_MS = 1000
 Global Const $STAFF_ROOM_CUP_ARC_PX = 40
 Global Const $STAFF_ROOM_CUP_SPIN_FRAME_MS = 80
-Global Const $SCENE_PATH_NODE_CHUNK = 100   ; pas de croissance des arrays nodes/links
+; Glisse en ligne droite de James (pull sur un meuble, US #1165) : quelques
+; points au plus.
 Global Const $SCENE_PATH_MAX_POINTS = 20
-Global Enum _
-        $SCENE_PATH_NODE_TYPE_INTEREST = 0, _
-        $SCENE_PATH_NODE_TYPE_WAYPOINT, _
-        $SCENE_PATH_NODE_TYPE_EXIT
-Global Const $SCENE_PATH_DEBUG_IMPORTANT_COLOR = 0xFF00A2E8
-Global Const $SCENE_PATH_DEBUG_INTERMEDIATE_COLOR = 0xFF22B14C
-Global Const $SCENE_PATH_DEBUG_EXIT_COLOR = 0xFFFF7F27
-Global Const $SCENE_PATH_DEBUG_LINK_COLOR = 0xCCFFFFFF
-Global Const $SCENE_PATH_DEBUG_NODE_SIZE = 2
-Global Const $SCENE_PATH_DEBUG_HOVER_RADIUS = 8
 Global Const $SCENE_ZONE_DEBUG_CURSOR_COLOR = $COLOR_WHITE
 Global Const $SCENE_ZONE_DEBUG_DIAMOND_COLOR = 0xFFFF7F27
 Global Const $SCENE_ZONE_DEBUG_POINT_COLOR = 0xFFFFFF00
 Global Const $SCENE_ZONE_DEBUG_CURSOR_SIZE = 10
-; Globals mutables : remplis a l'init via ScenePath_AddNamedNode (voir
-; ScenePath_EnsureGraphsInitialized). L'ID est derivee de l'ordre d'insertion
-; et n'est plus un magic number : le nom de la variable est la seule source
-; de verite pour les references depuis les cutscenes staff_room.
-Global $STAFF_ROOM_PATH_NODE_SPAWN = 0
-Global $STAFF_ROOM_PATH_NODE_REST_COUCH = 0
-Global $STAFF_ROOM_PATH_NODE_REST_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR = 0
-Global $STAFF_ROOM_PATH_NODE_CORRECT_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_COMPUTER = 0
-Global $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_COMPUTER_WAIT_CHAIR = 0
-Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS = 0
-Global $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT = 0
-Global $STAFF_ROOM_PATH_NODE_COFFEE = 0
-Global $STAFF_ROOM_PATH_NODE_RANKING = 0
-Global $STAFF_ROOM_PATH_NODE_EINSTEIN = 0
-Global $STAFF_ROOM_PATH_NODE_PEGGY = 0
-Global $STAFF_ROOM_PATH_NODE_EDDY = 0
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -9
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 4
 Global Const $SHARE_EXPERIENCE_CHAIR_PUSH2_X = 5
@@ -710,8 +688,12 @@ Global Const $HOME_RENDER_X = 121 ;130
 Global Const $HOME_RENDER_Y = 77  ;80
 Global Const $HOME_CENTER_X = 200
 Global Const $HOME_CENTER_Y = 124
-Global Const $HOME_PROF_X = $HOME_RENDER_X + 40
-Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 80
+; Point de depart de James : (EXIT.x + 2, EXIT.y) = (3, 4) (NavRoom.au3).
+Global Const $HOME_PROF_X = $HOME_RENDER_X + 72
+Global Const $HOME_PROF_Y = $HOME_RENDER_Y + 55
+; Repere de la salle de bain pour l'ordre de dessin de son mur devant James.
+Global Const $HOME_SDB_WALL_REF_X = $HOME_RENDER_X + 68
+Global Const $HOME_SDB_WALL_REF_Y = $HOME_RENDER_Y + 74
 Global Const $HOME_TABLE_BASSE_RENDER_X = $HOME_RENDER_X + 128
 Global Const $HOME_TABLE_BASSE_RENDER_Y = $HOME_RENDER_Y + 39
 Global Const $HOME_SDB_MUR_RENDER_X = $HOME_RENDER_X - 26
@@ -722,23 +704,10 @@ Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X = $HOME_RENDER_X + 117
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y = $HOME_RENDER_Y + 18
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_X = -8
 Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 3
-Global $HOME_PATH_NODE_SPAWN = 0
-Global $HOME_PATH_NODE_COMPUTER = 0
-Global $HOME_PATH_NODE_COMPUTER_EXIT = 0
-Global $HOME_PATH_NODE_COMPUTER_WAIT_CHAIR = 0
-Global $HOME_PATH_NODE_REST_COUCH = 0
-Global $HOME_PATH_NODE_REST_EXIT = 0
-Global $HOME_PATH_NODE_CORRECT_CHAIR = 0
-Global $HOME_PATH_NODE_CORRECT_CHAIR_EXIT = 0
-Global $HOME_PATH_NODE_ENTER_BED = 0
-Global $HOME_PATH_NODE_BED = 0
-Global $HOME_PATH_NODE_INTERRUPTEUR = 0
-Global $HOME_PATH_NODE_SDB = 0
-Global $HOME_PATH_NODE_BAIGNOIRE = 0
 
 ; Mise en scene d'un skill en classe (issue #684, cf. SkillCast.au3) : nature
 ; de l'usage differe derriere la cinematique d'attaque, qui determine quelle
-; fonction d'application est rejouee a l'arrivee sur le node ATTACK.
+; fonction d'application est rejouee a l'arrivee sur le repere ACT_SPOT.
 Global Enum _
         $SKILL_CAST_KIND_SINGLE = 0, _
         $SKILL_CAST_KIND_PAIR, _
@@ -902,7 +871,7 @@ Global Enum _
         $SKILLSCORE_COLS
 Global $g_aSkillScoreBuilders[0][$SKILLSCORE_COLS]
 ; Approches de James avant la partition (SkillAnim_RegisterScore, issue #1134) :
-; le node ATTACK, le pied de la colonne visee (« Hurler le cours » :
+; le repere ACT_SPOT, le pied de la colonne visee (« Hurler le cours » :
 ; t.goto({x:num, y:RHEI-2})), ou tout pres de l'eleve (t.goto(s.getClosePoint())).
 ; Declarees ici : SkillAnimKit.au3, qui les lit, est inclus avant SkillScore.au3.
 Global Enum $SKS_APPROACH_ATTACK = 0, $SKS_APPROACH_COLUMN, $SKS_APPROACH_CLOSE
@@ -934,19 +903,6 @@ Global Const $ATTACK_FX_TO_LOSS_MS = 500
 ; finie.
 Global Const $SEQUENCED_STEP_MS = 250
 
-Global $SCHOOL_PATH_NODE_BACKBOARD = 0
-Global $SCHOOL_PATH_NODE_DESKTOP = 0
-Global $SCHOOL_PATH_NODE_DOOR = 0
-Global $SCHOOL_PATH_NODE_ATTACK = 0
-Global $SCHOOL_PATH_NODE_DOOR_EXT = 0
-Global $SCHOOL_PATH_NODE_JAMES_COULOIR = 0
-Global $SCHOOL_PATH_NODE_BONJOUR = 0
-Global $SCHOOL_PATH_NODE_FOREIN_ASSISTANT = 0
-Global $SCHOOL_PATH_NODE_STUDENT_LATE = 0
-Global $SCHOOL_PATH_NODE_FRONT_TABLES = 0
-Global $SCHOOL_PATH_NODE_WAIT_STUDENT = 0
-Global $SCHOOL_PATH_NODE_VIDEOPROJ = 0
-
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
 Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
@@ -954,10 +910,6 @@ Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
 ; prenom) + SFX d'ecriture joue en boucle tant que James corrige.
 Global Const $TEACHER_CORRECT_GRADE_SFX = "assets/sounds/sfx/92__SFX_levelUp.wav"
 Global Const $TEACHER_CORRECT_WRITE_SFX_LOOP = "assets/sounds/sfx/40__SFX_write.wav"
-; Pas de James : SFX joue en boucle tant que James se deplace (lie au mouvement
-; reel, voir Teacher_UpdateFootstepSound). Slot de boucle dedie cote SoundSystem.
-; Les deux fichiers alternent a chaque pas (issue #656).
-Global Const $TEACHER_FOOTSTEP_SFX_LOOP[2] = ["assets/sounds/sfx/88__SFX_footstep01.wav", "assets/sounds/sfx/31__SFX_footstep02.wav"]
 ; SFX de porte (TeacherCutscene_PlayDoorSfx) et jingle « Enseignez ! » de
 ; l'arrivee en cours (School_ArrivalPlayFightJingle). Nommes ici pour etre
 ; pre-ouverts au demarrage avec le reste des SFX de la cinematique d'arrivee
@@ -1566,14 +1518,6 @@ Global $g_sBigFontInternalName = ""
 Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""
 Global $g_hJamesFlip = 0
-Global $g_bScenePathGraphsInitialized = False
-; Arrays redimensionnes par chunks de $SCENE_PATH_NODE_CHUNK via ScenePath_EnsureCapacity.
-; Slot 0 inutilise (1-based), slot vide = (x=0, y=0).
-Global $g_aScenePathNodeWorldX[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathNodeWorldY[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathNodeType[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathNodeName[$SCENE_TYPE_HOME + 1][1]
-Global $g_aScenePathLinks[$SCENE_TYPE_HOME + 1][1][1]
 Global $g_aSceneMovePath[$SCENE_PATH_MAX_POINTS][2]
 Global $g_iSceneMovePathCount = 0
 Global $g_iSceneMovePathIndex = 0
@@ -2231,6 +2175,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassNeighborhood.au3"
 #include "StateEngine.au3"
 #include "ScenePath.au3"
+#include "NavClass.au3"
+; Salle des profs et maison sur la grille de l'original (US #1165).
+#include "NavRoom.au3"
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
 #include "CollectionItemsModel.au3"
@@ -2317,7 +2264,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TeacherCutscene.au3"
 #include "CourseArrivalBanner.au3"
 #include "GoodMorningSplash.au3"
-#include "ClassroomNav.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
 #include "SkillCast.au3"
@@ -2332,7 +2278,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillRoulette.au3"
 #include "EditorCommon.au3"
 #include "CutsceneEditor.au3"
-#include "NodeEditor.au3"
 #include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
@@ -2345,6 +2290,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassroomObject.au3"
 #include "CorridorProf.au3"
 #include "Livreur.au3"
+#include "WalkFx.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
@@ -2491,10 +2437,6 @@ Func Game_Init()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
     Data_LoadReferenceData()
-    ; Initialise les globals $<SCENE>_PATH_NODE_* avant tout usage par les
-    ; cutscenes (les arrays steps capturent ces valeurs a leur construction,
-    ; donc elles doivent etre resolues avant le 1er appel).
-    ScenePath_EnsureGraphsInitialized()
     Game_CreateWindow()
     Render_CreateTargets()
     Game_ShowLoadingScreen()
@@ -4919,10 +4861,8 @@ Func Input_Handle()
             CutsceneEditor_HandleMouse()
             Return
         EndIf
-        If NodeEditor_HandleKeyboard() Then
-            NodeEditor_HandleMouse()
-            Return
-        EndIf
+        ; F8 : grille de navigation de la salle active (#if debug de l'original).
+        NavClass_HandleDebugKey()
         ; Selecteur d'attaque du mode debug (US #1016) : modal cote clavier. Tant
         ; qu'il est ouvert, les lettres vont a son filtre et AUCUN raccourci de
         ; scene ne repond. La souris reste traitee : son clic est garde plus bas
@@ -5088,7 +5028,7 @@ Func Input_HandleDevKeyboard()
             Scene_SetActiveScene($SCENE_TYPE_HOME)
         EndIf
     EndIf
-    ; F8 = NodeEditor (gere dans NodeEditor_HandleKeyboard)
+    ; F8 = grille de navigation (NavClass_HandleDebugKey)
     If $bF9Now And Not $bF9Down Then
         $g_bSceneZoneDebugEnabled = Not $g_bSceneZoneDebugEnabled
         $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
@@ -5769,7 +5709,8 @@ Func Game_Update()
     EndIf
 
     Teacher_Update()
-    Teacher_UpdateFootstepSound()
+    ; Pas et poussiere de tous les marcheurs (US #1163).
+    WalkFx_Update()
     Camera_Update()
     Hud_UpdateDisplayedResources()
     ; Bouillonnement de la jauge de self-control (US #944) : apres la mise a jour
@@ -6167,78 +6108,11 @@ Func Show_Fps()
     EndIf
 EndFunc
 
-Func Render_DrawScenePathDebug($hGraphics)
-    If Not NodeEditor_IsActive() Or $hGraphics = 0 Then
-        Return
-    EndIf
-
-    Local $iSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
-    ScenePath_EnsureGraphsInitialized()
-
-    Local $iCapacity = ScenePath_GetCapacity()
-    Local $iHoveredNode = ScenePath_GetHoveredNode($iSceneType)
-    Local $hLinkPen = _GDIPlus_PenCreate($SCENE_PATH_DEBUG_LINK_COLOR, 1)
-    If $hLinkPen <> 0 And $iHoveredNode > 0 Then
-        Local $iHoveredScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $iHoveredNode))
-        Local $iHoveredScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $iHoveredNode))
-        For $i = 1 To $iCapacity
-            If $g_aScenePathLinks[$iSceneType][$iHoveredNode][$i] = 0 Then
-                ContinueLoop
-            EndIf
-            Local $iLinkedScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
-            Local $iLinkedScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
-            _GDIPlus_GraphicsDrawLine($hGraphics, $iHoveredScreenX, $iHoveredScreenY, $iLinkedScreenX, $iLinkedScreenY, $hLinkPen)
-        Next
-    EndIf
-    If $hLinkPen <> 0 Then
-        _GDIPlus_PenDispose($hLinkPen)
-    EndIf
-
-    Local $iNodeSize = Render_ScaledSize($SCENE_PATH_DEBUG_NODE_SIZE)
-    If $iNodeSize < 4 Then
-        $iNodeSize = 4
-    EndIf
-    Local $iNodeRadius = Int($iNodeSize / 2)
-    Local $iHoveredSize = $iNodeSize + Render_ScaledSize(2)
-    Local $iHoveredRadius = Int($iHoveredSize / 2)
-
-    For $i = 1 To $iCapacity
-        If ScenePath_IsNodeEmpty($iSceneType, $i) Then
-            ContinueLoop
-        EndIf
-
-        Local $iColor = $SCENE_PATH_DEBUG_IMPORTANT_COLOR
-        Switch $g_aScenePathNodeType[$iSceneType][$i]
-            Case $SCENE_PATH_NODE_TYPE_WAYPOINT
-                $iColor = $SCENE_PATH_DEBUG_INTERMEDIATE_COLOR
-            Case $SCENE_PATH_NODE_TYPE_EXIT
-                $iColor = $SCENE_PATH_DEBUG_EXIT_COLOR
-        EndSwitch
-
-        Local $hBrush = Render_CreateSolidBrush($iColor)
-        If $hBrush = 0 Then
-            ContinueLoop
-        EndIf
-
-        Local $iScreenX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $i))
-        Local $iScreenY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $i))
-        Local $iDrawRadius = $iNodeRadius
-        Local $iDrawSize = $iNodeSize
-        If $i = $iHoveredNode Then
-            $iDrawRadius = $iHoveredRadius
-            $iDrawSize = $iHoveredSize
-        EndIf
-        _GDIPlus_GraphicsFillEllipse($hGraphics, $iScreenX - $iDrawRadius, $iScreenY - $iDrawRadius, $iDrawSize, $iDrawSize, $hBrush)
-        _GDIPlus_BrushDispose($hBrush)
-
-        Local $sNodeId = String($i)
-        Local $aLabelMeasure = Render_MeasureSmallText($hGraphics, $sNodeId, 1)
-        If IsArray($aLabelMeasure) Then
-            Local $iLabelX = $iScreenX - Int($aLabelMeasure[0] / 2)
-            Local $iLabelY = $iScreenY - $iDrawRadius - $aLabelMeasure[1] - Render_ScaledOffset(2)
-            Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sNodeId, $iLabelX, $iLabelY, 1, $COLOR_WHITE, $COLOR_BLACK)
-        EndIf
-    Next
+; Grille de navigation de la salle active (F8) et repere au sol du clic de
+; deplacement hors classe (US #1160, #1165).
+Func Render_DrawNavOverlay($hGraphics)
+    NavClass_DrawDebug($hGraphics)
+    NavRoom_DrawFeedback($hGraphics)
 EndFunc
 
 Func Render_DrawSceneZoneDebug($hGraphics)
@@ -6408,7 +6282,7 @@ Func Render_DrawScene()
         ; Bulle du livreur (US #830), meme couche que celle de l'assistant.
         Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()
-        Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawClassWindowTip()
         Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sClassDecorHoverName)
@@ -6439,7 +6313,7 @@ Func Render_DrawScene()
         Render_DrawRoomChrono()
         Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
         HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return
     EndIf
@@ -6478,7 +6352,7 @@ Func Render_DrawScene()
     Render_DrawStaffRoomPeggySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomEddySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawRoomChrono()
-    Render_DrawScenePathDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 

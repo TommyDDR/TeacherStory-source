@@ -4,8 +4,9 @@
 ; ============================================================================
 ; Prof d'ambiance dans le couloir de la classe (issue #626)
 ; ----------------------------------------------------------------------------
-; Evenement purement decoratif de la scene ecole : toutes les 30 a 90 s
-; (delai aleatoire), un autre prof traverse le couloir a cote de la classe --
+; Evenement purement decoratif de la scene ecole : le dirlo de l'original
+; (Director.hx, US #1166) -- 10 a 20 s apres l'entree en classe, puis 1 a 2 s
+; apres chaque traversee, un autre prof traverse le couloir a cote de la classe --
 ; le meme emplacement que James lors de la cinematique d'entree en cours
 ; (School_BuildArrivalCutscene, node JAMES_COULOIR -> porte), mais dans le
 ; SENS INVERSE : de haut en bas (une seule traversee, puis il disparait et le
@@ -44,9 +45,12 @@ Global Const $CORRIDOR_PROF_HEAD_MIDDLE = 1
 Global Const $CORRIDOR_PROF_HEAD_RIGHT = 2
 
 ; --- Reglages ----------------------------------------------------------------
-; Cadence de l'evenement : delai aleatoire entre deux passages.
-Global Const $CORRIDOR_PROF_SPAWN_MIN_MS = 30000
-Global Const $CORRIDOR_PROF_SPAWN_MAX_MS = 90000
+; Cadence : celle du dirlo de l'original (Director.hx, US #1166), 10 a 20 s
+; apres l'entree en classe, puis 1 a 2 s apres chaque traversee.
+Global Const $CORRIDOR_PROF_FIRST_MIN_MS = $STREET_DIRLO_FIRST_MIN_S * 1000
+Global Const $CORRIDOR_PROF_FIRST_MAX_MS = $STREET_DIRLO_FIRST_MAX_S * 1000
+Global Const $CORRIDOR_PROF_SPAWN_MIN_MS = $STREET_DIRLO_NEXT_MIN_S * 1000
+Global Const $CORRIDOR_PROF_SPAWN_MAX_MS = $STREET_DIRLO_NEXT_MAX_S * 1000
 
 Global Const $CORRIDOR_PROF_WALK_FRAME_MS = $WALK_FRAME_DEFAULT_MS     ; cadence des frames de marche
 
@@ -76,7 +80,7 @@ Global Const $CORRIDOR_PROF_FEET_TO_ANCHOR_Y = -17
 ; skateboarder, voleur, motard, vieux, cf. StreetActorCommon.au3) : une seule
 ; position scalaire k, decroissante, sur un axe fixe.
 ;
-; Origine k = 0 : le node DOOR_EXT, resolu depuis ScenePath a chaque frame
+; Origine k = 0 : le repere DOOR_OUTSIDE, resolu depuis ScenePath a chaque frame
 ; (aucune coord en dur, la ligne suit celle de James). k > 0 = au-dela de la
 ; porte (cote apparition), k < 0 = descente vers la classe et au-dela.
 Global Const $CORRIDOR_PROF_AXIS_DX = 2
@@ -93,8 +97,8 @@ Global Const $CORRIDOR_PROF_K_SPAWN = 50
 Global Const $CORRIDOR_PROF_TRAVEL_K_DISTANCE = 80
 Global Const $CORRIDOR_PROF_K_DESPAWN = $CORRIDOR_PROF_K_SPAWN - $CORRIDOR_PROF_TRAVEL_K_DISTANCE
 
-; Vitesse le long de l'axe (unites k / ms) : marche tranquille, comme le passant.
-Global Const $CORRIDOR_PROF_SPEED_K = Speed_ToAxisK($SPEED_WALK_STREET)
+; Vitesse le long de l'axe (unites k / ms) : 0.028 case par image (Director.hx).
+Global Const $CORRIDOR_PROF_SPEED_K = Speed_ToAxisK(StreetRules_CasesPerFrameToPxPerSec($STREET_DIRLO_SPEED))
 
 ; --- Automate ----------------------------------------------------------------
 Global Enum _
@@ -126,10 +130,10 @@ EndFunc
 ; Geometrie
 ; ============================================================================
 
-; Node ScenePath de l'ecole (espace pieds, ligne du sol de James) -> ancre monde.
-Func CorridorProf_NodeToAnchor($iNodeId, ByRef $fX, ByRef $fY)
-    $fX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $iNodeId) + $CORRIDOR_PROF_FEET_TO_ANCHOR_X
-    $fY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $iNodeId) + $CORRIDOR_PROF_FEET_TO_ANCHOR_Y
+; Repere de la classe ($NAV_SPOT_*, espace pieds, US #1160) -> ancre monde.
+Func CorridorProf_NodeToAnchor($iSpot, ByRef $fX, ByRef $fY)
+    $fX = NavClass_SpotFeetX($iSpot) + $CORRIDOR_PROF_FEET_TO_ANCHOR_X
+    $fY = NavClass_SpotFeetY($iSpot) + $CORRIDOR_PROF_FEET_TO_ANCHOR_Y
 EndFunc
 
 ; ============================================================================
@@ -138,12 +142,17 @@ EndFunc
 
 Func CorridorProf_Reset()
     $g_iCorridorProfState = $CORRIDOR_PROF_STATE_HIDDEN
-    CorridorProf_ArmSpawnTimer()
+    CorridorProf_ArmSpawnTimer(True)
 EndFunc
 
-Func CorridorProf_ArmSpawnTimer()
+; $bFirst : premier depart du cours.
+Func CorridorProf_ArmSpawnTimer($bFirst = False)
     $g_hCorridorProfSpawnTimer = TimerInit()
-    $g_iCorridorProfSpawnDelayMs = Random($CORRIDOR_PROF_SPAWN_MIN_MS, $CORRIDOR_PROF_SPAWN_MAX_MS, 1)
+    If $bFirst Then
+        $g_iCorridorProfSpawnDelayMs = Random($CORRIDOR_PROF_FIRST_MIN_MS, $CORRIDOR_PROF_FIRST_MAX_MS, 1)
+    Else
+        $g_iCorridorProfSpawnDelayMs = Random($CORRIDOR_PROF_SPAWN_MIN_MS, $CORRIDOR_PROF_SPAWN_MAX_MS, 1)
+    EndIf
 EndFunc
 
 ; Force une traversee immediate (touche T, issue #772), si aucun prof n'est
@@ -185,7 +194,7 @@ Func CorridorProf_Update()
     Switch $g_iCorridorProfState
         Case $CORRIDOR_PROF_STATE_HIDDEN
             If $g_hCorridorProfSpawnTimer = 0 Then
-                CorridorProf_ArmSpawnTimer()
+                CorridorProf_ArmSpawnTimer(True)
             ElseIf TimerDiff($g_hCorridorProfSpawnTimer) >= $g_iCorridorProfSpawnDelayMs Then
                 CorridorProf_Spawn()
             EndIf
@@ -257,10 +266,10 @@ Func CorridorProf_Draw($hGraphics)
         Return
     EndIf
 
-    ; Origine de la ligne (k = 0) = node DOOR_EXT, resolu a chaque frame, puis
+    ; Origine de la ligne (k = 0) = repere DOOR_OUTSIDE, resolu a chaque frame, puis
     ; deplacement de k unites le long de l'axe iso.
     Local $fLineX = 0, $fLineY = 0
-    CorridorProf_NodeToAnchor($SCHOOL_PATH_NODE_DOOR_EXT, $fLineX, $fLineY)
+    CorridorProf_NodeToAnchor($NAV_SPOT_DOOR_OUTSIDE, $fLineX, $fLineY)
     Local $fWorldX = $fLineX + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DX)
     Local $fWorldY = $fLineY + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DY)
 

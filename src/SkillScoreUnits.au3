@@ -38,12 +38,15 @@ Global Const $SKS_UNITS_SHAKE_PX_PER_POW = 5
 ; grandissent vers le fond.
 Global Const $SKS_UNITS_ORIG_RWID = 12
 Global Const $SKS_UNITS_ORIG_RHEI = 12
-; Recalage des deux grilles, mesure sur le sol de la salle (bg_classroom1.png) :
-; il couvre les colonnes -1.8 a 10.6 et les rangees -3.1 a 3.1, soit 12.4 cases
-; de l'original dans chaque sens. Les 12 cases y sont centrees : la case x = 0
-; tombe en colonne -1.1, la case y = 0 en rangee 2.73.
-Global Const $SKS_UNITS_ORIG_X0_COL = -1.1
-Global Const $SKS_UNITS_ORIG_Y0_ROW = 2.73
+; Recalage des deux grilles (US #1160), mesure sur un calque des trois salles :
+; la porte, l'estrade (x 3..8, y 9..11), le bureau (5, 9), le globe (10, 10), le
+; decor et les sieges des tables tombent sur les cases de l'original quand la
+; case x = 0 est en colonne -2 et la case y = 0 en rangee 3.225 (un eleve assis
+; est alors en (0.5, 0.95) de sa case, comme Student.getInCasePos). Le premier
+; recalage (#1133) centrait les 12 cases sur le sol et tombait une case trop
+; loin du tableau : le mobilier n'est pas centre sur le sol de la salle.
+Global Const $SKS_UNITS_ORIG_X0_COL = -2.0
+Global Const $SKS_UNITS_ORIG_Y0_ROW = 3.225
 Global Const $SKS_UNITS_ORIG_Y_TO_ROW = 0.5
 
 ; Decalage MONDE d'un Iso.pull(dx, dy), exprime en cases.

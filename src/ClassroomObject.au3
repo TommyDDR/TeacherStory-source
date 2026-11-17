@@ -534,19 +534,12 @@ Func ClassroomObject_StartPickup()
     TeacherCutscene_Start($aSteps, "ClassroomObject_OnPickupCutsceneEnd")
 EndFunc
 
-; James gagne d'abord le node FRONT_TABLES, longe la ligne des tables jusqu'a
-; l'allee de l'objet puis la descend (cf. ClassroomObject_ResolveWalkPath), joue
+; James rejoint la case de l'objet (A* de la grille de navigation, US #1160), joue
 ; RAMASSE puis les 5 premieres frames de POCKET, affiche l'objet obtenu (bulle
-; MUETTE : c'est une indication pour le joueur, pas une replique), puis
-; commente le ramassage en repartant (SAY async : la bulle vit pendant que les
-; steps de deplacement s'enchainent) et regagne le tableau. Le halo clignotant du ramassage est arme par le
-; step CALL (ClassroomObject_CbGrab).
-;
-; Le retour repasse explicitement par FRONT_TABLES avant le MOVE_NODE final :
-; $TCS_MOVE_NODE part du node du graphe le PLUS PROCHE de James
-; (ScenePath_BuildTeacherPathToNode). Depuis le fond d'une allee, ce node peut
-; etre a l'autre bout de la scene, et James partait alors en vrac au lieu de
-; revenir au tableau (bug de tous ses retours suivants).
+; MUETTE : c'est une indication pour le joueur, pas une replique), puis commente
+; le ramassage en repartant (SAY async : la bulle vit pendant que le step de
+; deplacement suit) et regagne le tableau. Le halo clignotant du ramassage est
+; arme par le step CALL (ClassroomObject_CbGrab).
 Func ClassroomObject_BuildPickupCutscene()
     Local $iStandX = 0
     Local $iStandY = 0
@@ -555,9 +548,8 @@ Func ClassroomObject_BuildPickupCutscene()
 
     Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", CollectionItems_GetNameById($g_iClassObjectPickupItemId)))
 
-    Local $aSteps[13][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES, 0, 0, 0], _
-            [$TCS_MOVE_PATH, "ClassroomObject_ResolveWalkPath", $CLASS_OBJECT_WALK_TO_OBJECT, 0, 0, 0], _
+    Local $aSteps[10][$TCS_COLS] = [ _
+            [$TCS_MOVE_RESOLVED, "ClassroomObject_ResolveWalkPath", 0, 0, $SMR_TEACHER_GRAB_MUL, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
             [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_RAMASSE, 0, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, 0, $bFlipX], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/85__SFX_grabItem.wav", 0, 0, 0], _
@@ -565,99 +557,41 @@ Func ClassroomObject_BuildPickupCutscene()
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $CLASS_OBJECT_POCKET_LAST_FRAME, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_SAY, $sSayLine, $CLASS_OBJECT_SAY_MS, 0, $COLOR_CLASS_OBJECT_SAY_BG, $COLOR_WHITE, $TCS_SAY_SILENT], _
             [$TCS_SAY, L10n_Random("m_pickUpObject"), $CLASS_OBJECT_SAY_COMMENT_MS, 1, 0, 0], _
-            [$TCS_MOVE_PATH, "ClassroomObject_ResolveWalkPath", $CLASS_OBJECT_WALK_TO_FRONT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
 EndFunc
 
-; Resolveur de trajet du moteur de cinematique, en coordonnees PIEDS (le
-; squelette est produit en espace ancre eleve, cf. $JAMES_FEET_TO_ANCHOR_X/_Y).
-;   $iArg1 = $CLASS_OBJECT_WALK_TO_OBJECT : aller
-;   $iArg1 = $CLASS_OBJECT_WALK_TO_FRONT  : retour (le MOVE_NODE qui suit
-;       ramene James sur le node FRONT_TABLES)
-;
-; Trajet, en 4 segments : ligne de circulation devant les tables -> allee libre
-; (colonne SANS table sur toute la hauteur, la seule descendable) la plus proche
-; de l'objet -> couloir de la rangee visee (« rangee + 0.25 ») -> colonne de
-; l'objet. La colonne de l'objet n'est libre que dans SA rangee : la prendre
-; comme allee faisait traverser les tables des rangees precedentes.
-;
-; Squelette explicite plutot que ClassroomWalk_BuildAnchorPath : ce dernier part
-; du principe que le marcheur est DANS la grille (il ramene tout depart au
-; couloir le plus proche). James, lui, part de devant le 1er rang.
-Func ClassroomObject_ResolveWalkPath($iArg1, $iArg2)
+; Resolveur du moteur de cinematique : le point d'arret de James sur la case de
+; l'objet, en coordonnees PIEDS. L'objet git sur la case du siege libre de sa
+; colonne, dans la rangee de sa cible (une case sans table).
+Func ClassroomObject_ResolveWalkPath($iArg1 = 0, $iArg2 = 0)
     Local $aEmpty[0][2]
     If $g_iClassObjectTargetRow < 0 Or $g_iClassObjectObjectCol < 0 Then Return $aEmpty
-
-    Local $fStartRow = 0
-    Local $fStartCol = 0
-    If Not StudentWalk_AnchorToGrid(Number($g_tScene[$SCENE_PROF_X]) - $JAMES_FEET_TO_ANCHOR_X, _
-            Number($g_tScene[$SCENE_PROF_Y]) - $JAMES_FEET_TO_ANCHOR_Y, $fStartRow, $fStartCol) Then
-        Return $aEmpty
-    EndIf
-
-    ; Ligne de circulation devant les tables : celle du node FRONT_TABLES, ou
-    ; James se tient au depart et ou il revient a la fin.
-    Local $fFrontRow = 0
-    Local $fFrontCol = 0
-    If Not StudentWalk_AnchorToGrid(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_X, _
-            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_Y, $fFrontRow, $fFrontCol) Then
-        Return $aEmpty
-    EndIf
-
-    ; Allee empruntable : colonne libre sur toute la hauteur, la plus proche de
-    ; l'objet. Sans allee (salle sans colonne libre), repli sur la colonne de
-    ; l'objet, seul chemin restant.
-    Local $iAisleCol = StudentWalk_FindAisleColumn($fStartCol, $g_iClassObjectObjectCol)
-    If $iAisleCol < 0 Then $iAisleCol = $g_iClassObjectObjectCol
-    ; Couloir de circulation de la rangee visee, emprunte lateralement pour
-    ; rejoindre la colonne de l'objet depuis l'allee.
-    Local $fTargetCorridor = $g_iClassObjectTargetRow + $STUDENT_WALK_CORRIDOR_ROW_OFFSET
-
-    Local $aGridPath[6][2]
-    Local $iGridCount = 0
-    StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fStartRow, $fStartCol)
-    If Int($iArg1) = $CLASS_OBJECT_WALK_TO_OBJECT Then
-        ; Rejoindre la ligne de circulation sans changer de colonne (devant le
-        ; 1er rang, rien a traverser), la longer jusqu'a l'allee, descendre
-        ; l'allee jusqu'au couloir de la rangee, le longer jusqu'a l'objet.
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $fStartCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $iAisleCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $iAisleCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $g_iClassObjectObjectCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $g_iClassObjectTargetRow, $g_iClassObjectObjectCol)
-    Else
-        ; Retour par le meme chemin : couloir de la rangee, puis allee.
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $g_iClassObjectObjectCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $iAisleCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $iAisleCol)
-    EndIf
-    If $iGridCount < 2 Then Return $aEmpty
-
-    Local $aAnchorPath[$STUDENT_WALK_MAX_POINTS][2]
-    Local $iCount = 0
-    StudentWalk_EmitWaypointsFromGrid($aGridPath, $iGridCount, $aAnchorPath, $iCount)
-    If $iCount = 0 Then Return $aEmpty
-
-    Local $aPath[$iCount][2]
-    For $i = 0 To $iCount - 1
-        $aPath[$i][0] = Int($aAnchorPath[$i][0] + $JAMES_FEET_TO_ANCHOR_X)
-        $aPath[$i][1] = Int($aAnchorPath[$i][1] + $JAMES_FEET_TO_ANCHOR_Y)
-    Next
+    Local $iStandX = 0, $iStandY = 0
+    ClassroomObject_GetPickupStandPoint($iStandX, $iStandY)
+    Local $aPath[1][2] = [[$iStandX, $iStandY]]
     Return $aPath
 EndFunc
 
-; Point ou James s'arrete pour ramasser : la case de couloir ou gît l'objet,
-; convertie de l'espace ancre eleve vers son espace pieds.
+; Case ou git l'objet (obj.getPoint()) : celle du siege de sa colonne dans la
+; rangee visee. False sans objet au sol.
+Func ClassroomObject_GetCell(ByRef $iX, ByRef $iY)
+    If $g_iClassObjectTargetRow < 0 Or $g_iClassObjectObjectCol < 0 Then Return False
+    NavGrid_SeatCell($g_iClassObjectTargetRow, $g_iClassObjectObjectCol, $iX, $iY)
+    Return True
+EndFunc
+
+; Point ou James s'arrete pour ramasser : la case ou git l'objet (celle du
+; siege de sa colonne dans la rangee visee), a sa position dans la case.
 Func ClassroomObject_GetPickupStandPoint(ByRef $iStandX, ByRef $iStandY)
-    Local $fAnchorX = 0
-    Local $fAnchorY = 0
-    StudentWalk_GridToAnchor($g_iClassObjectTargetRow, $g_iClassObjectObjectCol, $fAnchorX, $fAnchorY)
-    $iStandX = Int($fAnchorX + $JAMES_FEET_TO_ANCHOR_X)
-    $iStandY = Int($fAnchorY + $JAMES_FEET_TO_ANCHOR_Y)
+    Local $iX = 0, $iY = 0
+    NavGrid_SeatCell($g_iClassObjectTargetRow, $g_iClassObjectObjectCol, $iX, $iY)
+    Local $fWx = 0, $fWy = 0
+    NavClass_TeacherCellFeet($iX, $iY, $fWx, $fWy)
+    $iStandX = Round($fWx)
+    $iStandY = Round($fWy)
 EndFunc
 
 ; Step CALL : l'objet quitte le sol (les particules cessent avec lui), le

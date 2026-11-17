@@ -727,7 +727,7 @@ Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
     EndIf
 
     ; En classe, l'effet est mis en scene (issue #684) : James marche jusqu'au
-    ; node ATTACK, joue son animation, et l'application reelle est rejouee par
+    ; repere ACT_SPOT, joue son animation, et l'application reelle est rejouee par
     ; SkillCast_ApplyPending a l'arrivee.
     If SkillCast_TryStart($SKILL_CAST_KIND_SINGLE, $iSkillIndex, $iSkillId, $iTargetStudent) Then
         Return True

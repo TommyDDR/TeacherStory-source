@@ -75,6 +75,9 @@ Func SleepBubble_IsVisibleFor($iStudent)
     If StateVfx_GetActiveRow($iStudent) <> $STATE_VFX_ROW_ASLEEP Then
         Return False
     EndIf
+    ; Masquee pendant la marche (Student.update : sleepBubble.visible = false
+    ; tant que move != null, US #1162).
+    If Student_GetWalkStep($iStudent) >= 0 Then Return False
     Return StateVfx_IsVisibleFor($iStudent)
 EndFunc
 

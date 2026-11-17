@@ -419,9 +419,9 @@ Func SceneScore_IsHelperArrived()
     Return Not AssistVisual_IsWalking()
 EndFunc
 
-; helper.leave().
+; helper.leave() : Tizoc apres le soin, et tout assistant en fin de cours.
 Func SceneScore_CbHelperLeave($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    AssistVisual_ReleaseScene()
+    AssistVisual_Leave()
 EndFunc
 
 ;--- Classe et couloir ------------------------------------------------------
@@ -438,9 +438,39 @@ EndFunc
 ; porte de la salle.
 Func SceneScore_CbDoorSymbols($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Not Scene_IsSchool() Or Anim_IsMuted() Then Return
-    Local $iX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR)
-    Local $iY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_DOOR) + $SCS_DOOR_SYMBOLS_DY
+    Local $iX = NavClass_SpotFeetX($NAV_SPOT_EXIT)
+    Local $iY = NavClass_SpotFeetY($NAV_SPOT_EXIT) + $SCS_DOOR_SYMBOLS_DY
     Gfx_PlaySymbolsAtWorld($iX, $iY, L10n_Get("DoorKnockSound"), $SCS_KNOCK_SYMBOLS, True)
+EndFunc
+
+; s.goto(obj.getPoint(), 1.5) : l'eleve vise rejoint la case de l'objet passe
+; (L_GrabItem, US #1161).
+Global $g_iSceneScoreGrabStudent = -1
+
+Func SceneScore_CbStudentGoToObject($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iStudent = -1)
+    $g_iSceneScoreGrabStudent = -1
+    $iStudent = Int($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    Local $iX = 0, $iY = 0
+    If Not ClassroomObject_GetCell($iX, $iY) Then Return
+    If StudentWalk_GotoCell($iStudent, $iX, $iY, $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL, $SMR_GRAB_ITEM_MUL) Then
+        $g_iSceneScoreGrabStudent = $iStudent
+    EndIf
+EndFunc
+
+; Predicat du $SKS_WAIT_UNTIL : l'eleve est arrive sur la case de l'objet.
+Func SceneScore_IsStudentAtObject()
+    If $g_iSceneScoreGrabStudent < 0 Then Return True
+    Return StudentWalk_IsStanding($g_iSceneScoreGrabStudent) Or Not StudentWalk_IsWalking($g_iSceneScoreGrabStudent)
+EndFunc
+
+; s.seatBack() : il regagne sa chaise.
+Func SceneScore_CbStudentSeatBack($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iStudent = -1)
+    $iStudent = Int($iStudent)
+    $g_iSceneScoreGrabStudent = -1
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If Not StudentWalk_IsWalking($iStudent) Then Return
+    If Not StudentWalk_Start($iStudent) Then StudentWalk_SeatStudent($iStudent)
 EndFunc
 
 ; obj.destroy() : l'eleve a ramasse l'objet passe.

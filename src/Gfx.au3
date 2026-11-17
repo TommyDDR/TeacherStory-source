@@ -578,10 +578,9 @@ EndFunc
 
 ; Ancre SOL d'une place, comptée depuis son ancre SPRITE (celle que rend
 ; `Scene_GetSeatAnchor`, dans le même repère que $STUDENT_WORLD_X/Y) : le centre
-; horizontal du composite, et le bas de ses pieds. Ce sont les mêmes offsets que
-; $LATE_STUDENT_FEET_TO_ANCHOR_* (LateStudent.au3), au signe près — attention aux
-; deux espaces de coordonnées de la classe, les pieds tombent ~21 unités sous
-; l'ancre.
+; horizontal du composite, et le bas de ses pieds — attention aux deux espaces
+; de coordonnées de la classe (convertis par NavClass.au3), les pieds tombent
+; ~21 unités sous l'ancre.
 Global Const $GFX_SEAT_FLOOR_OFFSET_X = $STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2)
 Global Const $GFX_SEAT_FLOOR_OFFSET_Y = $STUDENT_COMPOSITE_TOP + $STUDENT_COMPOSITE_HEIGHT
 

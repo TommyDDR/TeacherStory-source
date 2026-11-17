@@ -12,7 +12,7 @@
 ; Au clic, la popup part en fondu et une cinematique unique deroule tout
 ; l'echange (les repliques variables passent par des steps TCS_CALL qui posent
 ; la bulle SAY autonome, cf. TeacherCutscene_ShowSayBubble) :
-;   James -> node ATTACK -> "T_What" -> l'eleve formule sa demande (tiree au
+;   James -> repere ACT_SPOT -> "T_What" -> l'eleve formule sa demande (tiree au
 ;   hasard) -> popup de choix eventuelle (meme UI que la popup d'achat) ->
 ;   application de l'effet + repliques -> retour au tableau.
 ;
@@ -565,7 +565,7 @@ Func RaiseHand_StartExchange($iStudent)
     ; dans laquelle il etait avant le clic. Il tient la pose STAND_BACK pendant
     ; tout l'echange. Sa col 5 reecrit le flip : on y repasse celui du TCS_FACE.
     Local $aSteps[15][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, $bFlip, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbTeacherWhat", 0, 0, 0, 0, 0, 0], _
@@ -576,7 +576,7 @@ Func RaiseHand_StartExchange($iStudent)
             [$TCS_WAIT_CALL, "RaiseHand_IsChoiceDone", 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbApplyOutcome", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsOutcomeDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbAfterReturn", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsAfterReturnDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _
@@ -586,7 +586,7 @@ EndFunc
 
 ; Rejeu d'un echange sauvegarde alors que la popup de choix etait ouverte
 ; (US #770). Le debut de l'echange (« Oui <nom> ? ») n'est pas rejoue : James
-; repart au node ATTACK et l'eleve REFORMULE sa demande, pour que le joueur
+; repart au repere ACT_SPOT et l'eleve REFORMULE sa demande, pour que le joueur
 ; retrouve le contexte avant que la popup ne se repose a l'identique.
 Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
     $g_bRaiseHandActive = True
@@ -602,7 +602,7 @@ Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
 
     Local $bFlip = SkillCast_ShouldFlipTowardStudent($iStudent)
     Local $aSteps[13][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK, 0, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT, 0, 0, 0, 0, 0], _
             [$TCS_FACE, 0, $bFlip, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, $bFlip, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbRestoreStudentRequest", 0, 0, 0, 0, 0, 0], _
@@ -611,7 +611,7 @@ Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
             [$TCS_WAIT_CALL, "RaiseHand_IsChoiceDone", 0, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbApplyOutcome", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsOutcomeDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD, 0, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0, 0, 0], _
             [$TCS_CALL, "RaiseHand_CbAfterReturn", 0, 0, 0, 0, 0, 0], _
             [$TCS_WAIT_CALL, "RaiseHand_IsAfterReturnDone", $RAISE_HAND_WAIT_TIMEOUT_MS, 0, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0, 0, 0] _

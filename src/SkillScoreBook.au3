@@ -276,7 +276,7 @@ EndFunc
 
 ;--- Au tableau ! -----------------------------------------------------------
 
-; Manager.hx:6573, TAction.GoToBoard. James est deja au node ATTACK (ACT_SPOT).
+; Manager.hx:6573, TAction.GoToBoard. James est deja au repere ACT_SPOT (ACT_SPOT).
 ;
 ;     t.setDir(0); 200;
 ;     t.setAnim(TA_PointCool); 100;
@@ -1625,7 +1625,7 @@ Func SkillScore_CallStudentToBoard($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 
     Local $iStudent = Int($g_iSkillScoreTarget)
     If Not SkillScore_IsStudent($iStudent) Then Return
     SkillScore_ClearStudentPose($iStudent)
-    StudentWalk_StartWalkToNode($iStudent, $SCHOOL_PATH_NODE_BACKBOARD, $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL, True)
+    StudentWalk_StartWalkToSpot($iStudent, $NAV_SPOT_BOARD, $STUDENT_EXIT_MODE_STAND_ON_ARRIVAL)
     ; Aucun marcheur cree (cas de repli) : on n'attend pas son arrivee.
     If StudentWalk_FindWalkerIndex($iStudent) >= 0 Then $g_iSkillScoreBoardStudent = $iStudent
 EndFunc

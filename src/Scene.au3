@@ -384,6 +384,9 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_NONE
     $g_tScene[$SCENE_PROF_ACTION_TIMER] = 0
     ScenePath_ClearCurrentPath()
+    ; Grille de la classe (US #1160) : James s'arrete, la salle peut changer.
+    NavClass_TeacherCancel()
+    NavClass_Invalidate()
     Hud_ClearSelection()
     Student_ClearActiveGlowSelection()
     ; Changement de scene : les eleves en deplacement (issue #583) terminent
@@ -690,6 +693,8 @@ Func Scene_AddTableFixed($iRow, $iCol)
 EndFunc
 
 Func Scene_GenerateStudents()
+    ; Nouvelle classe : chaque eleve tire sa vitesse de marche (US #1160).
+    NavClass_ResetStudentSpeeds()
     Local $bUseMissionStudents = (Mission_HasActive() And UBound($g_aMissionStudents) > 0)
     Local $iStudentCount = 3 + Int($g_tScene[$SCENE_PROF_LEVEL] / 5) + Random(0, 3, 1)
     If $bUseMissionStudents Then
@@ -923,8 +928,9 @@ Func Scene_MoveStudentToTable($iStudent, $iTableIndex)
     $g_aStudents[$iStudent][$STUDENT_COL] = $g_aTables[$iTableIndex][$TABLE_COL]
     $g_aTables[$iTableIndex][$TABLE_OCCUPANT] = $iStudent
     ; Deplacement anime (issue #583) : la logique est deja resolue, l'eleve
-    ; marche vers sa nouvelle place ; placement instantane en repli.
-    If Not StudentWalk_Start($iStudent) Then
+    ; marche vers sa nouvelle place (L_SwapTo : goto(seat, 0.5), US #1161) ;
+    ; placement instantane en repli.
+    If Not StudentWalk_StartSwap($iStudent) Then
         Scene_ApplyStudentSeatWorldPosition($iStudent)
     EndIf
     Return True
@@ -1004,11 +1010,12 @@ Func Scene_SwapStudentsTables($iStudentA, $iStudentB)
     $g_aTables[$iTableB][$TABLE_OCCUPANT] = $iStudentA
 
     ; Deplacement anime (issue #583) : les deux eleves marchent vers leur
-    ; nouvelle place ; placement instantane en repli.
-    If Not StudentWalk_Start($iStudentA) Then
+    ; nouvelle place, au plancher, le second 200 ms apres le premier (L_SwapTo,
+    ; US #1161) ; placement instantane en repli.
+    If Not StudentWalk_StartSwap($iStudentA) Then
         Scene_ApplyStudentSeatWorldPosition($iStudentA)
     EndIf
-    If Not StudentWalk_Start($iStudentB) Then
+    If Not StudentWalk_StartSwap($iStudentB, $SMR_SWAP_NEXT_DELAY_MS) Then
         Scene_ApplyStudentSeatWorldPosition($iStudentB)
     EndIf
     Return True
@@ -1137,6 +1144,11 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
 
     ; Chambre : dispatch unifie par l'objet du dessus (issue #721).
     If Scene_HandleHomeClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    ; Hors classe, un clic sur le sol deplace James (US #1165).
+    If NavRoom_HandleFloorClick() Then
         Return True
     EndIf
 

@@ -11,7 +11,7 @@
 ; elles-memes vivent dans SkillScoreBook.au3.
 ;
 ; LA CINEMATIQUE DE JAMES garde ses deplacements (SkillScore_BuildCutscene) :
-; approche (node ATTACK, pied de la colonne visee ou allee de l'eleve, cf.
+; approche (repere ACT_SPOT, pied de la colonne visee ou allee de l'eleve, cf.
 ; $SKS_APPROACH_*), $TCS_CALL SkillScore_Start, un creneau de deplacement pour un
 ; $SKS_GOTO de la partition, $TCS_WAIT_CALL SkillScore_IsDone, puis la fin commune
 ; de l'original (l. 7564 : pose de repos, 300 ms, James se redresse en 300 ms
@@ -374,7 +374,7 @@ Global Enum $SKS_EACH_AFFECTED = 0, $SKS_EACH_CLASS, $SKS_EACH_CLASS_OTHERS
 Global Enum $SKS_CTX_SKILL = 0, $SKS_CTX_STUDENT_ATTACK, $SKS_CTX_SCENE
 
 ; Destinations d'un $SKS_GOTO. $SKS_GOTO_CELL est celle d'un $SKS_STEP : une case
-; voisine de James, pas un node du graphe.
+; voisine de James, pas un repere de la classe.
 Global Enum $SKS_GOTO_ATTACK = 0, $SKS_GOTO_WAIT_STUDENT, $SKS_GOTO_BOARD, $SKS_GOTO_CELL
 
 ; Partition jouee par tout skill qui n'en enregistre aucune : le repli de
@@ -401,18 +401,6 @@ Global Const $SKS_POP_RISE_PX = 5
 ; t.pull(0, 0, 300) ; t.back().
 Global Const $SKS_END_POSE_HOLD_MS = 300
 Global Const $SKS_END_PULL_MS = 300
-
-; Approche « colonne » (« Hurler le cours ») : James glisse sur la lane du node
-; ATTACK jusqu'a se trouver devant la colonne visee ; meme -2 de calage que
-; l'ancien module, mesure en jeu (le node n'est pas pose sur la meme reference que
-; les tables).
-Global Const $SKS_COLUMN_OFFSET = -2
-; La vague fx.column part de la case de James et remonte jusqu'a la derniere
-; rangee, plus ces cases.
-Global Const $SKS_COLUMN_CELLS_EXTRA = 2
-
-; Approche « tout pres » : aller, ou retour hors de l'allee.
-Global Enum $SKS_AISLE_IN = 0, $SKS_AISLE_OUT
 
 ; Natures des entrees de la file des eleves ($SKS_EACH).
 Global Enum $SKS_EACH_KIND_STUDENT = 1, $SKS_EACH_KIND_DONE
@@ -579,25 +567,28 @@ Func SkillScore_BuildCutscene($bFlipX)
 
     Switch $iApproach
         Case $SKS_APPROACH_COLUMN
+            ; « Hurler le cours » : goto({x : s.cx, y : RHEI - 2}) (Manager.hx
+            ; l. 6618), James glisse sur la rangee d'ACT_SPOT.
             Local $iStandX = 0, $iStandY = 0
             If SkillScore_GetColumnStandPoint($g_iSkillCastArg1, $iStandX, $iStandY) Then
                 $bFlipX = ((Int($g_aStudents[$g_iSkillCastArg1][$STUDENT_WORLD_X]) < $iStandX) ? 1 : 0)
             EndIf
-            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
-            SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_RESOLVED, "SkillScore_ResolveColumnStand")
+            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
+            SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_RESOLVED, "SkillScore_ResolveColumnStand", 0, 0, $SMR_HARD_TEACH_MUL)
             $iRow += 2
 
         Case $SKS_APPROACH_CLOSE
+            ; « Tout pres » : t.goto(s.getClosePoint()), la case voisine de
+            ; l'eleve ; l'A* de la grille trace le chemin.
             Local $iCloseX = 0, $iCloseY = 0
-            If SkillScore_GetAisleStandPoint($g_iSkillCastArg1, $iCloseX, $iCloseY) Then
+            If SkillScore_GetClosePointFeet($g_iSkillCastArg1, $iCloseX, $iCloseY) Then
                 $bFlipX = ((Int($g_aStudents[$g_iSkillCastArg1][$STUDENT_WORLD_X]) < $iCloseX) ? 1 : 0)
             EndIf
-            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES)
-            SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_PATH, "SkillScore_ResolveAislePath", $SKS_AISLE_IN)
-            $iRow += 2
+            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "SkillScore_ResolveClosePoint")
+            $iRow += 1
 
         Case Else
-            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
+            SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
             $iRow += 1
     EndSwitch
 
@@ -614,13 +605,8 @@ Func SkillScore_BuildCutscene($bFlipX)
     SkillAnim_SetStep($aSteps, $iRow + 10, $TCS_CALL, "SkillScore_OnEndPull")
     $iRow += 11
 
-    ; Retour : une allee se quitte par le meme chemin avant de reprendre le graphe.
-    If $iApproach = $SKS_APPROACH_CLOSE Then
-        SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_PATH, "SkillScore_ResolveAislePath", $SKS_AISLE_OUT)
-        SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES)
-        $iRow += 2
-    EndIf
-    SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD)
+    ; t.back() : retour au tableau.
+    SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
     SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_END)
     ReDim $aSteps[$iRow + 2][$TCS_COLS]
     Return $aSteps
@@ -862,48 +848,36 @@ EndFunc
 
 ;--- Deplacements de James --------------------------------------------------
 
-; Resolveur du creneau de deplacement : le chemin du $SKS_GOTO en attente, vide
-; sinon. La demande est consommee ici, a l'entree du step.
+; Resolveur du creneau de deplacement : le point d'arret du $SKS_GOTO en attente
+; (sa case, ramenee en pieds), vide sinon. La demande est consommee ici, a
+; l'entree du step ; le chemin, c'est l'A* de la grille qui le trace.
 Func SkillScore_ResolvePendingMove($iArg1 = 0, $iArg2 = 0)
     Local $aEmpty[0][2]
     If Not $g_bSkillScoreMovePending Then Return $aEmpty
     $g_bSkillScoreMovePending = False
     $g_bSkillScoreMoving = True
 
+    Local $iX = 0, $iY = 0
     If $g_iSkillScoreMoveDest = $SKS_GOTO_CELL Then
+        ; t.gotoXY(cx + dx, cy + dy) : une case voisine de celle de James.
         $g_fTeacherCutsceneMoveSpeedMult = 1
-        Return SkillScore_GetCellStepPath($g_fSkillScoreMoveCellDx, $g_fSkillScoreMoveCellDy)
+        NavClass_GetTeacherCell($iX, $iY)
+        $iX += Round($g_fSkillScoreMoveCellDx)
+        $iY += Round($g_fSkillScoreMoveCellDy)
+    Else
+        Local $iSpot = $NAV_SPOT_ACT_SPOT
+        Switch $g_iSkillScoreMoveDest
+            Case $SKS_GOTO_WAIT_STUDENT
+                $iSpot = $NAV_SPOT_WAIT_STUDENT
+            Case $SKS_GOTO_BOARD
+                $iSpot = $NAV_SPOT_BOARD
+        EndSwitch
+        $g_fTeacherCutsceneMoveSpeedMult = ($g_fSkillScoreMoveSpeed > 0) ? $g_fSkillScoreMoveSpeed : 1
+        If Not NavClass_SpotCell($iSpot, $iX, $iY) Then Return $aEmpty
     EndIf
-
-    Local $iNode = $SCHOOL_PATH_NODE_ATTACK
-    Switch $g_iSkillScoreMoveDest
-        Case $SKS_GOTO_WAIT_STUDENT
-            $iNode = $SCHOOL_PATH_NODE_WAIT_STUDENT
-        Case $SKS_GOTO_BOARD
-            $iNode = $SCHOOL_PATH_NODE_BACKBOARD
-    EndSwitch
-    $g_fTeacherCutsceneMoveSpeedMult = ($g_fSkillScoreMoveSpeed > 0) ? $g_fSkillScoreMoveSpeed : 1
-    If Not ScenePath_BuildTeacherPathToNode($SCENE_TYPE_SCHOOL, $iNode) Then Return $aEmpty
-    If $g_iSceneMovePathCount = 0 Then Return $aEmpty
-
-    Local $aPath[$g_iSceneMovePathCount][2]
-    For $i = 0 To $g_iSceneMovePathCount - 1
-        $aPath[$i][0] = $g_aSceneMovePath[$i][0]
-        $aPath[$i][1] = $g_aSceneMovePath[$i][1]
-    Next
-    Return $aPath
-EndFunc
-
-; Chemin d'un $SKS_STEP : de la place de James a la case voisine (dx, dy) de
-; l'original, en ligne droite -- t.gotoXY d'une case ne contourne rien.
-Func SkillScore_GetCellStepPath($fDx, $fDy)
-    Local $iFromX = Int($g_tScene[$SCENE_PROF_X])
-    Local $iFromY = Int($g_tScene[$SCENE_PROF_Y])
-    Local $aPath[2][2]
-    $aPath[0][0] = $iFromX
-    $aPath[0][1] = $iFromY
-    $aPath[1][0] = $iFromX + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldX($fDx, $fDy))
-    $aPath[1][1] = $iFromY + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldY($fDx, $fDy))
+    Local $fWx = 0, $fWy = 0
+    NavClass_TeacherCellFeet($iX, $iY, $fWx, $fWy)
+    Local $aPath[1][2] = [[$fWx, $fWy]]
     Return $aPath
 EndFunc
 
@@ -935,27 +909,30 @@ Func SkillScore_AddLaterPose($iPose, $iDelayMs)
     SkillScore_AddLater($g_fSkillScoreClockMs + $iDelayMs, 0, $iRow, -1)
 EndFunc
 
-; Point ou James se plante pour « Hurler le cours » : il GLISSE sur la lane du
-; node ATTACK, le seul axe iso haut-gauche / bas-droite, jusqu'a se trouver devant
-; la colonne visee. La colonne fractionnaire du node est obtenue en inversant la
-; base de la grille (dx = 28r + 14c, dy = -14r + 7c, d'ou c = (dx + 2dy) / 28).
+; Point ou James se plante pour « Hurler le cours », en pieds : la case de la
+; colonne visee sur la rangee d'ACT_SPOT (cf. SkillScore_GetColumnStandCell).
 Func SkillScore_GetColumnStandPoint($iTargetStudent, ByRef $iWorldX, ByRef $iWorldY)
     $iWorldX = 0
     $iWorldY = 0
+    Local $iX = 0, $iY = 0
+    If Not SkillScore_GetColumnStandCell($iTargetStudent, $iX, $iY) Then Return False
+    Local $fWx = 0, $fWy = 0
+    NavClass_TeacherCellFeet($iX, $iY, $fWx, $fWy)
+    $iWorldX = Round($fWx)
+    $iWorldY = Round($fWy)
+    Return True
+EndFunc
+
+; Case de « Hurler le cours » : la colonne de l'eleve, sur la rangee d'ACT_SPOT
+; (RHEI - 2). Une case bloquee par le decor ramene sur ACT_SPOT.
+Func SkillScore_GetColumnStandCell($iTargetStudent, ByRef $iX, ByRef $iY)
     If Not Scene_IsSchool() Then Return False
-    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then Return False
-
-    Local $iAttackX = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
-    Local $iAttackY = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_ATTACK)
-    Local $iOriginX = 0, $iOriginY = 0
-    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
-
-    Local $iRowStepX = Int($g_tScene[$SCENE_GRID_STEP_X])
-    If $iRowStepX = 0 Then Return False
-    Local $fAttackCol = (($iAttackX - $iOriginX) + 2 * ($iAttackY - $iOriginY)) / $iRowStepX
-    Local $fDeltaCol = Int($g_aStudents[$iTargetStudent][$STUDENT_COL]) + $SKS_COLUMN_OFFSET - $fAttackCol
-    $iWorldX = Round($iAttackX + $fDeltaCol * Int($g_tScene[$SCENE_COLUMN_STEP_X]))
-    $iWorldY = Round($iAttackY + $fDeltaCol * Int($g_tScene[$SCENE_COLUMN_STEP_Y]))
+    Local $iSeatY = 0
+    If Not NavClass_GetStudentSeatCell($iTargetStudent, $iX, $iSeatY) Then Return False
+    Local $iActX = 0
+    NavClass_SpotCell($NAV_SPOT_ACT_SPOT, $iActX, $iY)
+    NavClass_EnsureGrid()
+    If NavGrid_IsBlocked($iX, $iY, $NAV_ACTOR_TEACHER) Then $iX = $iActX
     Return True
 EndFunc
 
@@ -969,102 +946,60 @@ Func SkillScore_ResolveColumnStand($iArg1 = 0, $iArg2 = 0)
     Return $aPath
 EndFunc
 
-; Nombre de cases de la vague fx.column : de la case de James a la derniere rangee
-; de la colonne visee, mesure en X (pas franc de 14 par case).
+; Nombre de cases de la vague fx.column(x, 1, teacher.cy - 1, col) : de la case
+; devant James (y = cy - 1) jusqu'a la rangee y = 1, au fond de la classe.
 Func SkillScore_GetColumnCells($iTargetStudent)
+    #forceref $iTargetStudent
     If Not Scene_IsSchool() Then Return 1
-    If $iTargetStudent < 0 Or $iTargetStudent >= UBound($g_aStudents) Then Return 1
-    Local $iOriginX = 0, $iOriginY = 0
-    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
-    Local $iRow = $CLASSROOM_LAYOUT_ROWS - 1
-    Local $iCol = Int($g_aStudents[$iTargetStudent][$STUDENT_COL]) + $SKS_COLUMN_OFFSET
-    Local $iLastX = $iOriginX + ($iRow * Int($g_tScene[$SCENE_GRID_STEP_X])) + ($iCol * Int($g_tScene[$SCENE_COLUMN_STEP_X]))
-    Local $iCells = Round(($iLastX - Int($g_tScene[$SCENE_PROF_X])) / $CFG_COLUMN_STEP_X) + 1 + $SKS_COLUMN_CELLS_EXTRA
+    Local $iX = 0, $iY = 0
+    NavClass_GetTeacherCell($iX, $iY)
+    ; fx.column(x, 1, teacher.cy - 1, col) : de la rangee devant James au fond.
+    Local $iCells = $iY - 1
     If $iCells < 1 Then $iCells = 1
     Return $iCells
 EndFunc
 
-; Step CALL de « Hurler le cours » : fx.column(x, 1, teacher.cy-1, col), depuis
-; la case de James jusqu'au fond de la colonne. L'emetteur descend lui-meme de
+; Step CALL de « Hurler le cours » : fx.column(x, 1, teacher.cy-1, col), de la
+; case devant James jusqu'au fond de la colonne. L'emetteur descend lui-meme de
 ; $CFG_COLUMN_OFFSET_Y pour trouver le sol, on part donc des pieds remontes d'autant.
 Func SkillScore_PlayColumn($iColor = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Not $g_bGfxReady Or Anim_IsMuted() Then Return
-    Local $iX = Int($g_tScene[$SCENE_PROF_X])
-    Local $iY = Int($g_tScene[$SCENE_PROF_Y]) - $CFG_COLUMN_OFFSET_Y
+    ; La vague part de la case devant James (y = teacher.cy - 1), au sol (sans
+    ; l'estrade : isoToScreenStatic l'ignore).
+    Local $iCx = 0, $iCy = 0
+    NavClass_GetTeacherCell($iCx, $iCy)
+    Local $iOx = 0, $iOy = 0
+    NavClass_GetOrigin($iOx, $iOy)
+    Local $fWx = 0, $fWy = 0
+    NavGrid_CaseToFeet($iCx, $iCy - 1, $iOx, $iOy, $fWx, $fWy)
+    Local $iX = Round($fWx)
+    Local $iY = Round($fWy) - $CFG_COLUMN_OFFSET_Y
     Fx_Column(Gfx_WorldToLayerX($iX), Gfx_WorldToLayerY($iY), Int($iColor), SkillScore_GetColumnCells($g_iSkillScoreTarget))
 EndFunc
 
-; Rangee de l'eleve vise et allee empruntee pour la rejoindre (« tout pres »).
-Func SkillScore_GetAisleLane($iStudent, ByRef $iRow, ByRef $iAisleCol)
-    $iRow = -1
-    $iAisleCol = -1
-    If Not Scene_IsSchool() Then Return False
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
-    If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return False
-    $iRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
-    $iAisleCol = ClassroomNav_FindNearestAisleColumn(Int($g_aStudents[$iStudent][$STUDENT_COL]))
-    Return ($iAisleCol >= 0)
-EndFunc
-
-; Point ou James se plante pres de l'eleve : la case d'allee au niveau de sa
-; rangee, convertie de l'espace ancre eleve vers son espace pieds.
-Func SkillScore_GetAisleStandPoint($iStudent, ByRef $iStandX, ByRef $iStandY)
+; Case « tout pres » de l'eleve vise (Student.getClosePoint), en pieds de James.
+Func SkillScore_GetClosePointFeet($iStudent, ByRef $iStandX, ByRef $iStandY)
     $iStandX = 0
     $iStandY = 0
-    Local $iRow = -1, $iAisleCol = -1
-    If Not SkillScore_GetAisleLane($iStudent, $iRow, $iAisleCol) Then Return False
-    Local $fAnchorX = 0, $fAnchorY = 0
-    StudentWalk_GridToAnchor($iRow, $iAisleCol, $fAnchorX, $fAnchorY)
-    $iStandX = Int($fAnchorX + $JAMES_FEET_TO_ANCHOR_X)
-    $iStandY = Int($fAnchorY + $JAMES_FEET_TO_ANCHOR_Y)
+    If Not Scene_IsSchool() Then Return False
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    Local $iX = 0, $iY = 0
+    If Not NavClass_GetClosePoint($iStudent, $iX, $iY) Then Return False
+    Local $fWx = 0, $fWy = 0
+    NavClass_TeacherCellFeet($iX, $iY, $fWx, $fWy)
+    $iStandX = Round($fWx)
+    $iStandY = Round($fWy)
     Return True
 EndFunc
 
-; Trajet dans l'allee, en coordonnees PIEDS. Aller : rejoindre la ligne de
-; circulation devant les tables, la longer jusqu'a l'allee, descendre jusqu'au
-; couloir de la rangee visee, entrer au niveau de l'eleve. Retour par le meme
-; chemin ; le MOVE_NODE qui suit ramene James sur FRONT_TABLES.
-Func SkillScore_ResolveAislePath($iArg1, $iArg2)
-    Local $aEmpty[0][2]
-    Local $iTargetRow = -1, $iAisleCol = -1
-    If Not SkillScore_GetAisleLane($g_iSkillCastArg1, $iTargetRow, $iAisleCol) Then Return $aEmpty
-
-    Local $fStartRow = 0, $fStartCol = 0
-    If Not StudentWalk_AnchorToGrid(Number($g_tScene[$SCENE_PROF_X]) - $JAMES_FEET_TO_ANCHOR_X, _
-            Number($g_tScene[$SCENE_PROF_Y]) - $JAMES_FEET_TO_ANCHOR_Y, $fStartRow, $fStartCol) Then
-        Return $aEmpty
-    EndIf
-    Local $fFrontRow = 0, $fFrontCol = 0
-    If Not StudentWalk_AnchorToGrid(ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_X, _
-            ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_FRONT_TABLES) - $JAMES_FEET_TO_ANCHOR_Y, $fFrontRow, $fFrontCol) Then
-        Return $aEmpty
-    EndIf
-    Local $fTargetCorridor = $iTargetRow + $STUDENT_WALK_CORRIDOR_ROW_OFFSET
-
-    Local $aGridPath[5][2]
-    Local $iGridCount = 0
-    StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fStartRow, $fStartCol)
-    If Int($iArg1) = $SKS_AISLE_IN Then
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $fStartCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $iAisleCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $iAisleCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $iTargetRow, $iAisleCol)
-    Else
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fTargetCorridor, $iAisleCol)
-        StudentWalk_AppendGridPoint($aGridPath, $iGridCount, $fFrontRow, $iAisleCol)
-    EndIf
-    If $iGridCount < 2 Then Return $aEmpty
-
-    Local $aAnchorPath[$STUDENT_WALK_MAX_POINTS][2]
-    Local $iCount = 0
-    StudentWalk_EmitWaypointsFromGrid($aGridPath, $iGridCount, $aAnchorPath, $iCount)
-    If $iCount = 0 Then Return $aEmpty
-
-    Local $aPath[$iCount][2]
-    For $i = 0 To $iCount - 1
-        $aPath[$i][0] = Int($aAnchorPath[$i][0] + $JAMES_FEET_TO_ANCHOR_X)
-        $aPath[$i][1] = Int($aAnchorPath[$i][1] + $JAMES_FEET_TO_ANCHOR_Y)
-    Next
+; Resolveur du step MOVE_RESOLVED de l'approche « tout pres ».
+Func SkillScore_ResolveClosePoint($iArg1 = 0, $iArg2 = 0)
+    Local $aPath[0][2]
+    Local $iStandX = 0, $iStandY = 0
+    If Not SkillScore_GetClosePointFeet($g_iSkillCastArg1, $iStandX, $iStandY) Then Return $aPath
+    ReDim $aPath[1][2]
+    $aPath[0][0] = $iStandX
+    $aPath[0][1] = $iStandY
     Return $aPath
 EndFunc
 
@@ -1332,10 +1267,10 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
 
         Case $SKS_TELEPORT
             ; L'original compte depuis la case de James, au tableau : il n'en a pas
-            ; bouge. Le notre est au node ATTACK, on repart donc du node du tableau.
-            $g_tScene[$SCENE_PROF_X] = ScenePath_GetNodeWorldX($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD) _
+            ; bouge. Le notre est sur ACT_SPOT, on repart donc du tableau.
+            $g_tScene[$SCENE_PROF_X] = NavClass_SpotFeetX($NAV_SPOT_BOARD) _
                     + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldX(Number($v1), Number($v2)))
-            $g_tScene[$SCENE_PROF_Y] = ScenePath_GetNodeWorldY($SCENE_TYPE_SCHOOL, $SCHOOL_PATH_NODE_BACKBOARD) _
+            $g_tScene[$SCENE_PROF_Y] = NavClass_SpotFeetY($NAV_SPOT_BOARD) _
                     + SkillHop_RoundSigned(SkillScoreUnits_CaseToWorldY(Number($v1), Number($v2)))
 
         Case $SKS_SAY
