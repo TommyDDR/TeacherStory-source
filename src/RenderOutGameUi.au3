@@ -1473,21 +1473,8 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     ; de l'original (« Note minimum 10 /20 ») : la note en gras, verte, « pour »
     ; en teal, et le prenom de l'eleve en orange.
     If $iIndex >= 0 And $iIndex < BonusStudent_GetSlotCount() Then
-        Local $sGrade = BonusStudent_GetObjectiveGradeText($iIndex) & " "
-        Local $sFor = L10n_Get("BonusObjective_For") & " "
-        Local $sName = BonusStudent_GetStudentName($iIndex)
-        Local $iCurX = $iTextX
-        Local $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sGrade, 9, True)
-        RenderOutGameUi_DrawText($hGraphics, $sGrade, $iCurX, $iTextY - 1, 9, _
-                RenderOutGameUi_GetGradeColor(BonusStudent_GetTarget($iIndex)), True, $iPartW + 8, 14)
-        $iCurX += $iPartW
-        $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sFor, 9, False)
-        RenderOutGameUi_DrawText($hGraphics, $sFor, $iCurX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $iPartW + 8, 14)
-        $iCurX += $iPartW
-        $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, 9, True)
-        RenderOutGameUi_DrawText($hGraphics, $sName, $iCurX, $iTextY - 1, 9, $COLOR_BRAND_ORANGE, True, $iPartW + 8, 14)
-        $iCurX += $iPartW
-        If $bHover Then RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, $iCurX - $iTextX, 1, $COLOR_BRAND_TEAL)
+        Local $iLineW = RenderOutGameUi_DrawBonusObjectiveLine($hGraphics, $iIndex, $iTextX, $iTextY, 9)
+        If $bHover Then RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, $iLineW, 1, $COLOR_BRAND_TEAL)
         Return
     EndIf
 
@@ -1501,6 +1488,27 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
         Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 9, True)
         RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, ($iEnAttenteX + $iEnAttenteW) - $iTextX, 1, $COLOR_BRAND_TEAL)
     EndIf
+EndFunc
+
+; « 14 /20 pour TommyDDR » (issue #1187) : la note en gras a la couleur de note,
+; « pour » en teal, le prenom en gras orange. Rend la largeur dessinee.
+Func RenderOutGameUi_DrawBonusObjectiveLine($hGraphics, $iSlot, $iX, $iY, $iSize)
+    Local $iLineH = $iSize + 6
+    Local $sGrade = BonusStudent_GetObjectiveGradeText($iSlot) & " "
+    Local $sFor = L10n_Get("BonusObjective_For") & " "
+    Local $sName = BonusStudent_GetStudentName($iSlot)
+    Local $iCurX = $iX
+    Local $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sGrade, $iSize, True)
+    RenderOutGameUi_DrawText($hGraphics, $sGrade, $iCurX, $iY - 1, $iSize, _
+            RenderOutGameUi_GetGradeColor(BonusStudent_GetTarget($iSlot)), True, $iPartW + 8, $iLineH)
+    $iCurX += $iPartW
+    $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sFor, $iSize, False)
+    RenderOutGameUi_DrawText($hGraphics, $sFor, $iCurX, $iY, $iSize, $COLOR_BRAND_TEAL, False, $iPartW + 8, $iLineH)
+    $iCurX += $iPartW
+    $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, $iSize, True)
+    RenderOutGameUi_DrawText($hGraphics, $sName, $iCurX, $iY - 1, $iSize, $COLOR_BRAND_ORANGE, True, $iPartW + 8, $iLineH)
+    $iCurX += $iPartW
+    Return $iCurX - $iX
 EndFunc
 
 Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton = True)

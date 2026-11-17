@@ -808,9 +808,11 @@ Func Scene_RollStudentBody($i)
     $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
     $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = Random($STUDENT_MOUTH_IDLE_FIRST, $STUDENT_MOUTH_IDLE_LAST, 1)
     $g_aStudents[$i][$STUDENT_EYES_ID] = $STUDENT_EYES_IDLE_POOL[Random(0, UBound($STUDENT_EYES_IDLE_POOL) - 1, 1)]
-    $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = Student_RandomClothTint()
-    $g_aStudents[$i][$STUDENT_HAIR_TINT] = Student_RandomHairTint()
-    $g_aStudents[$i][$STUDENT_TOP_TINT] = Student_RandomClothTint()
+    ; Couleurs de l'original (iso/Student.hx, initSkin), cf. StudentLook.au3.
+    $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = BitOR(0xFF000000, StudentLook_PickTrousers(Random()))
+    $g_aStudents[$i][$STUDENT_HAIR_TINT] = BitOR(0xFF000000, StudentLook_PickHair(Random()))
+    $g_aStudents[$i][$STUDENT_TOP_TINT] = BitOR(0xFF000000, StudentLook_PickShirt(Int($g_aStudents[$i][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE, Random()))
+    $g_aStudents[$i][$STUDENT_SKIN_TINT] = BitOR(0xFF000000, StudentLook_PickSkin(Random()))
 EndFunc
 
 Func Scene_RepositionExistingStudents()

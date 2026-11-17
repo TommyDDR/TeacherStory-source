@@ -289,7 +289,7 @@ Func Save_LoadClassroomState()
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns, skin_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
@@ -338,6 +338,7 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_LATE_TURNS] = Int(Number($aRow[26]))
         $g_aStudents[$iCount][$STUDENT_EXCLUDED] = Int(Number($aRow[27]))
         $g_aStudents[$iCount][$STUDENT_TOILET_TURNS] = Int(Number($aRow[28]))
+        $g_aStudents[$iCount][$STUDENT_SKIN_TINT] = Int(Number($aRow[29]))
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -888,7 +889,7 @@ Func Save_SaveClassroomState()
         If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
             $iBoredomToSave = 0
         EndIf
-        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns, skin_tint) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_LAST_NAME]) & ", " & Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]) & ", " & _
                 Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & $iBoredomToSave & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
@@ -898,7 +899,7 @@ Func Save_SaveClassroomState()
                 Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ", " & Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_ATTACK_CHARGE]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_LATE_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_EXCLUDED]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) & ")")
+                Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_SKIN_TINT]) & ")")
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1

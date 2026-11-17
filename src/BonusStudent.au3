@@ -305,17 +305,20 @@ Func BonusStudent_ResolveRewards()
     Next
 EndFunc
 
-; Ligne du recap pour l'objectif bonus $iSlot.
+; Ligne de bilan sous le cadre de l'objectif bonus $iSlot, au recap : l'objet
+; gagne, ou l'objectif manque.
 Func BonusStudent_GetRecapText($iSlot)
     If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return ""
-    Local $mParams[]
-    $mParams["objective"] = BonusStudent_GetObjectiveText($iSlot)
     If Int($g_aBonusStudents[$iSlot][$BONUS_STATUS]) = $BONUS_STATUS_REACHED Then
-        $mParams["budget"] = Int($g_aBonusStudents[$iSlot][$BONUS_REWARD_BUDGET])
-        $mParams["item"] = CollectionItems_GetNameById(Int($g_aBonusStudents[$iSlot][$BONUS_REWARD_ITEM]))
-        Return L10n_Get("BonusObjective_RecapReached", $mParams)
+        Return L10n_Get("BonusObjective_RecapReached", _
+                __L10n_P("item", CollectionItems_GetNameById(Int($g_aBonusStudents[$iSlot][$BONUS_REWARD_ITEM]))))
     EndIf
-    Return L10n_Get("BonusObjective_RecapFailed", $mParams)
+    Return L10n_Get("BonusObjective_RecapFailed")
+EndFunc
+
+Func BonusStudent_GetRewardBudget($iSlot)
+    If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return 0
+    Return Int($g_aBonusStudents[$iSlot][$BONUS_REWARD_BUDGET])
 EndFunc
 
 Func BonusStudent_IsReached($iSlot)

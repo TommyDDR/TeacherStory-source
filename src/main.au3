@@ -64,6 +64,9 @@
 ; Envoi d'eleves : objectif bonus, recompense, cadeau (#1187). Sans dependance au
 ; jeu (tests/test_bonus_student.au3).
 #include "BonusStudentRules.au3"
+; Apparence des eleves de l'original : palettes et filtres de couleur (#1187).
+; Sans dependance au jeu (tests/test_student_look.au3).
+#include "StudentLook.au3"
 ; Choix purs des scenes hors skills (#1138) : ordre, delais, repliques, volumes
 ; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
 ; dependance au jeu (tests/test_scene_score.au3).
@@ -187,6 +190,8 @@ Global Const $COLOR_CONFISCATED_BADGE_BG = 0xFF263D89 ; badge « +N pt » de l'o
 Global Const $COLOR_MESSAGE_OVERLAY_BG = 0x80281C3C
 Global Const $COLOR_MESSAGE_OVERLAY_PANEL = 0xCC000000
 Global Const $COLOR_MESSAGE_OVERLAY_TEXT = 0xFFAFBAC7
+; Bulle d'infos au survol d'un eleve : bande du bas noire a 20 % (showStudentTip).
+Global Const $COLOR_STUDENT_TIP_BAND = 0x33000000
 ; Frise de mission : la zone des cours ajoutes par les objectifs bonus (#1187).
 Global Const $COLOR_TIMELINE_BONUS_BAND = 0xFFE2A2B0
 ; Objectif bonus atteint / rate (panneau gauche et recap, issue #1187).
@@ -1945,6 +1950,8 @@ Global $g_fHudFallMs = -1
 Global $g_bHudFallLoss = True
 ; Chemin GDI+ du bulbe bas, en pixels logiques du cache HUD (cree a la demande).
 Global $g_hHudBulbPath = 0
+; Planches de peau des eleves par teinte (Render_GetSkinSheet, issue #1187).
+Global $g_mStudentSkinSheets[]
 ; Les grains de sable coulent DERRIERE hudOver.png (le verre du sablier) : ils ne
 ; passent donc pas par la couche d'effets, composee par-dessus tout le HUD, mais sont
 ; dessines par le HUD lui-meme, entre ses couches. Rectangle du sablier (pixels design
@@ -3593,7 +3600,11 @@ Func Render_DrawClassWindowTip()
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hOffClassTipBitmap, $iTipX, $iTipY, $g_iOffClassTipW, $g_iOffClassTipH, 1)
 EndFunc
 
-Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor)
+; Couche d'eleve recoloree comme l'original (issue #1187) : les pixels gris sont
+; repeints par makeNicePalette($iTintColor) (paintBitmapGrays), les autres gardent
+; leur couleur ; $iSkinRgb <> 0 applique ensuite le filtre de peau a tout le calque
+; (les cheveux sont enfants de la tete, qui porte ce filtre). Cf. StudentLook.au3.
+Func Render_CreatePaletteLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintColor, $iSkinRgb = 0)
     If $g_aAssets[$iAsset] = 0 Then
         Return 0
     EndIf
@@ -3604,9 +3615,15 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
         Return 0
     EndIf
 
-    Local $iTintR = BitAND(BitShift($iTintColor, 16), 0xFF)
-    Local $iTintG = BitAND(BitShift($iTintColor, 8), 0xFF)
-    Local $iTintB = BitAND($iTintColor, 0xFF)
+    ; $iTintColor = -1 : pas de repeinte des gris (calques de peau seuls).
+    Local $bPaint = ($iTintColor <> -1)
+    Local $aPalette[256]
+    If $bPaint Then
+        For $iGray = 0 To 255
+            $aPalette[$iGray] = StudentLook_PaletteColor(BitAND($iTintColor, 0xFFFFFF), $iGray)
+        Next
+    EndIf
+    $iSkinRgb = BitAND($iSkinRgb, 0xFFFFFF)
     Local $tSrcData = _GDIPlus_BitmapLockBits($g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
     If @error Then
         _GDIPlus_BitmapDispose($hBitmap)
@@ -3647,9 +3664,12 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
             Local $iRed = DllStructGetData($tSrcBytes, 1, $iSrcOffset + 3)
             Local $iDstOffset = $iDstRowOffset + ($x * 4)
 
-            DllStructSetData($tDstBytes, 1, Int(($iBlue * $iTintB) / 255), $iDstOffset + 1)
-            DllStructSetData($tDstBytes, 1, Int(($iGreen * $iTintG) / 255), $iDstOffset + 2)
-            DllStructSetData($tDstBytes, 1, Int(($iRed * $iTintR) / 255), $iDstOffset + 3)
+            Local $iRgb = BitOR(BitShift($iRed, -16), BitShift($iGreen, -8), $iBlue)
+            If $bPaint And $iRed = $iGreen And $iGreen = $iBlue Then $iRgb = $aPalette[$iRed]
+            If $iSkinRgb <> 0 Then $iRgb = StudentLook_Colorize($iRgb, $iSkinRgb)
+            DllStructSetData($tDstBytes, 1, BitAND($iRgb, 0xFF), $iDstOffset + 1)
+            DllStructSetData($tDstBytes, 1, BitAND(BitShift($iRgb, 8), 0xFF), $iDstOffset + 2)
+            DllStructSetData($tDstBytes, 1, BitAND(BitShift($iRgb, 16), 0xFF), $iDstOffset + 3)
             DllStructSetData($tDstBytes, 1, $iAlpha, $iDstOffset + 4)
         Next
     Next
@@ -3658,6 +3678,26 @@ Func Render_CreateTintedLayer($iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iTintCol
     _GDIPlus_BitmapUnlockBits($g_aAssets[$iAsset], $tSrcData)
 
     Return $hBitmap
+EndFunc
+
+; Planche de peau ($ASSET_STUDENT_HEAD, TORSO, LEGS, ARMS, EYES, MOUTH) passee au
+; filtre de peau $iSkinRgb (getColorizeMatrixFilter(c, 0.6, 0.4) de l'original).
+; Cinq teintes de peau seulement : une planche par (planche, teinte), en cache.
+Func Render_GetSkinSheet($iAsset, $iSkinRgb)
+    Local $sKey = $iAsset & "|" & BitAND($iSkinRgb, 0xFFFFFF)
+    If MapExists($g_mStudentSkinSheets, $sKey) Then Return $g_mStudentSkinSheets[$sKey]
+    Local $hBitmap = Render_CreatePaletteLayer($iAsset, 0, 0, Render_GetAssetWidth($iAsset), Render_GetAssetHeight($iAsset), -1, $iSkinRgb)
+    $g_mStudentSkinSheets[$sKey] = $hBitmap
+    Render_RegisterDisposer("Render_DisposeSkinSheets")
+    Return $hBitmap
+EndFunc
+
+Func Render_DisposeSkinSheets()
+    For $sKey In MapKeys($g_mStudentSkinSheets)
+        If $g_mStudentSkinSheets[$sKey] <> 0 Then _GDIPlus_BitmapDispose($g_mStudentSkinSheets[$sKey])
+    Next
+    Local $mEmpty[]
+    $g_mStudentSkinSheets = $mEmpty
 EndFunc
 
 Func Render_CreateHudScaledAssetBitmap($iAsset)

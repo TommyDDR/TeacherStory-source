@@ -93,7 +93,8 @@ Func Save_EnsureSchema()
             "attack_charge INTEGER NOT NULL DEFAULT 0, " & _
             "late_turns INTEGER NOT NULL DEFAULT 0, " & _
             "excluded INTEGER NOT NULL DEFAULT 0, " & _
-            "toilet_turns INTEGER NOT NULL DEFAULT 0)")
+            "toilet_turns INTEGER NOT NULL DEFAULT 0, " & _
+            "skin_tint INTEGER NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_student_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _

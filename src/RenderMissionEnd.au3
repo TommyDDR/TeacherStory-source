@@ -943,12 +943,31 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
 
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ObjectiveInTime"), $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
 
-    ; Objectifs bonus (issue #1187) : atteint (budget + objet) ou perdu.
-    Local $iBonusY = $iBoxY + $iBoxH + 40
+    ; Objectifs bonus (issue #1187) : meme presentation que l'objectif principal --
+    ; cadre, coche s'il est atteint, recompense a droite (budget), ligne de bilan
+    ; dessous (l'objet gagne, ou l'objectif manque).
+    Local $iBonusBoxY = $iBoxY + $iBoxH + 40
     For $i = 0 To BonusStudent_GetSlotCount() - 1
-        Local $iColor = BonusStudent_IsReached($i) ? $COLOR_BONUS_REACHED : $COLOR_BONUS_FAILED
-        Local $iLineH = RenderOutGameUi_DrawWrappedRichText($hGraphics, BonusStudent_GetRecapText($i), $iX, $iBonusY, $iW, 10, $iColor, 16, True)
-        $iBonusY += $iLineH + 6
+        Local $bReached = BonusStudent_IsReached($i)
+        RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iBonusBoxY, $iBoxW, $iBoxH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
+        RenderOutGameUi_DrawBonusObjectiveLine($hGraphics, $i, $iX + 8, $iBonusBoxY + 9, 10)
+        If $bReached Then
+            If $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
+                Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK_BIG, _
+                        $iX + $iBoxW - Render_GetAssetWidth($ASSET_WWW_GREEN_TICK_BIG) - 4, _
+                        $iBonusBoxY + Int(($iBoxH - Render_GetAssetHeight($ASSET_WWW_GREEN_TICK_BIG)) / 2), 1)
+            EndIf
+            Local $sBudget = String(BonusStudent_GetRewardBudget($i))
+            Local $iRewardY = $iBonusBoxY + Int(($iBoxH - 18) / 2)
+            RenderOutGameUi_DrawText($hGraphics, $sBudget, $iXpX, $iRewardY, 13, $MISSION_END_TITLE_COLOR, True, 50, 18)
+            If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
+                Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, _
+                        $iXpX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sBudget, 13, True) + 4, $iRewardY + 3, 1)
+            EndIf
+        EndIf
+        RenderOutGameUi_DrawText($hGraphics, BonusStudent_GetRecapText($i), $iX, $iBonusBoxY + $iBoxH + 12, 11, _
+                $bReached ? $MISSION_END_TEXT_COLOR : $COLOR_BONUS_FAILED, True, $iW, 18)
+        $iBonusBoxY += $iBoxH + 40
     Next
 EndFunc
 

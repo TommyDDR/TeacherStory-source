@@ -1523,9 +1523,15 @@ Func Render_GetStudentHeadTintRgb()
     Return $g_iStudentHeadTintDrawRgb
 EndFunc
 
-Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY)
+; $iSkinRgb <> 0 : la planche passe au filtre de peau de l'eleve (issue #1187).
+Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, $iSkinRgb = 0)
     If $g_aAssets[$iAsset] = 0 Then
         Return
+    EndIf
+    Local $hSheet = $g_aAssets[$iAsset]
+    If $iSkinRgb <> 0 Then
+        Local $hSkinSheet = Render_GetSkinSheet($iAsset, $iSkinRgb)
+        If $hSkinSheet <> 0 Then $hSheet = $hSkinSheet
     EndIf
 
     ; Fondu de sortie de classe (issue #638) : alpha global du marcheur en
@@ -1543,11 +1549,11 @@ Func Render_DrawStudentLayerToGraphics($hGraphics, $iAsset, $iSrcX, $iSrcY, $iSr
         $hAttributes = Render_ApplyStudentHeadTintAttributes(Render_GetStudentHeadTintRgb(), StateFx_TintRatio($g_iStudentHeadTintDrawStep))
     EndIf
     If $hAttributes <> 0 Then
-        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH), $hAttributes)
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH), $hAttributes)
         Return
     EndIf
 
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $iSrcW, $iSrcH, $iDstX, $iDstY, Render_ScaledSize($iSrcW), Render_ScaledSize($iSrcH))
 EndFunc
 
 Func Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBitmap, $iWidth, $iHeight, $iDstX, $iDstY)
@@ -1605,8 +1611,10 @@ Func Render_DrawHoverCard($iStudent)
 EndFunc
 
 Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = True)
-    Local $hBrushPanel = Render_CreateSolidBrush(0x55000000)
-    Local $hBrushBottomBand = Render_CreateSolidBrush(0x66301812)
+    ; showStudentTip de l'original (issue #1187) : fond teinte par la couleur des
+    ; cheveux de l'eleve, capInt(couleur, 0.9, 0.4) a 60 %, bande du bas noire a 20 %.
+    Local $hBrushPanel = Render_CreateSolidBrush(StudentLook_TipBgArgb($g_aStudents[$iStudent][$STUDENT_HAIR_TINT]))
+    Local $hBrushBottomBand = Render_CreateSolidBrush($COLOR_STUDENT_TIP_BAND)
     Local $sFirstName = Render_GetStudentFirstName($iStudent)
     Local $sAverage = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20"
     ; Caractere pas encore debloque (#761) : meme style d'affichage, texte
@@ -1708,8 +1716,8 @@ Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
 
     _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorTranslateX, 0)
     _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y), Student_GetSkinRgb($iStudent))
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y), Student_GetSkinRgb($iStudent))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][1], $g_aStudentTintWidths[$iStudent][1], $g_aStudentTintHeights[$iStudent][1], $iX + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_X), $iY + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_Y))
     Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iStudent][0], $g_aStudentTintWidths[$iStudent][0], $g_aStudentTintHeights[$iStudent][0], $iX + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_X), $iY + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_Y))
 

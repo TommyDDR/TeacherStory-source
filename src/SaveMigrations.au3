@@ -36,7 +36,9 @@ Func Save_GetMigrationSql($iFromVersion, ByRef $aSql)
             Return False
         Case 1
             ; v1 -> v2 (issue #1187) : eleves recus et objectifs bonus.
-            Local $aV1[1] = ["CREATE TABLE save.mission_bonus_students (" & _
+            ; Couleur de peau des eleves (apparence de l'original) : 0 = la premiere.
+            Local $aV1[2] = ["ALTER TABLE save.classroom_students ADD COLUMN skin_tint INTEGER NOT NULL DEFAULT 0;", _
+                    "CREATE TABLE save.mission_bonus_students (" & _
                     "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
                     "mission_id INTEGER NOT NULL, " & _
                     "slot INTEGER NOT NULL, " & _
