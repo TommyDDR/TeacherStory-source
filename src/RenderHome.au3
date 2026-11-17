@@ -562,6 +562,8 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
     EndIf
     Local $iKind = -1, $iDecorIndex = -1
     Scene_ResolveHomeHit($iMouseX, $iMouseY, $iKind, $iDecorIndex)
+    ; Arret maladie : seuls les objets de decor repondent (issue #1179).
+    If HomeMedic_IsSickAtHome() And $iKind <> $HOME_HIT_DECOR Then Return False
 
     Switch $iKind
         Case $HOME_HIT_COUCH

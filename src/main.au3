@@ -5630,9 +5630,9 @@ Func Input_HandleMouse()
             $g_iOutUiHoveredStudent = -1
             If $bLeftPressed Then
                 If Mission_IsCurrentSceneSickLeave() Then
-                    ; Arret maladie (game over) : aucune action possible, seul le
-                    ; bouton "Se lever !" (chrono) est cliquable.
-                    Scene_HandleRoomGoToClassButtonClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                    ; Arret maladie (game over) : aucune action possible ; restent
+                    ; le bouton "Se lever !", la deco et les repliques de delire.
+                    Scene_HandleSickLeaveClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 ElseIf Not Hud_HandleLeftClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 EndIf
