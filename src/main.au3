@@ -196,7 +196,9 @@ Global Const $JAMES_SICK_BED_SAY_DX = 5
 ; Bulle a gauche de James (phrases au tableau, issue #1179) : pointe a gauche de
 ; sa tete (unites monde depuis l'ancre de tete), largeur de texte reduite comme
 ; l'original en classe (130 contre 180 ailleurs).
-Global Const $JAMES_SAY_LEFT_TIP_DX = -16 ; spr.x = -w - 20, pointe 4 px plus loin
+; Pointe : spr.x = -w - 20 de l'original (pointe 4 px plus loin, -16 depuis son
+; Iso), recalee de 6 px a gauche pour degager le visage (retour de jeu).
+Global Const $JAMES_SAY_LEFT_TIP_DX = -22
 Global Const $JAMES_SAY_LEFT_TIP_DY = 8
 Global Const $JAMES_SAY_LEFT_MAX_W = 160
 ; REGLE GENERALE (US #893) : la bulle d'un ELEVE ne prend pas le gris ci-dessus,
