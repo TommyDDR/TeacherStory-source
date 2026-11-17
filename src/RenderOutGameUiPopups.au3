@@ -196,13 +196,13 @@ EndFunc
 
 ; Dessine la chrome partagée des popups (fond + pointer + bordure avec notch).
 ; Renvoie la position résolue (above ou below) et l'X du pointer pour le placement du contenu.
-Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0, $iPointerSide = $POPUP_POINTER_VERTICAL)
+Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0, $iPointerSide = $POPUP_POINTER_VERTICAL, $iLateralPointerFromBottom = -1)
     ; Pointeur lateral (gauche / droite) : la popup se place a cote de l'ancre au
     ; lieu de dessus / dessous. Chemin dedie, geometrie partagee avec le hit-test
     ; via Render_ComputePopupLateralPlacement.
     If $iPointerSide <> $POPUP_POINTER_VERTICAL Then
         Render_DrawPopupChromeLateral($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, _
-                $iBgColor, $iBorderColor, $iPointerSide, $iOutPopupX, $iOutPopupY, $iOutPointerX)
+                $iBgColor, $iBorderColor, $iPointerSide, $iOutPopupX, $iOutPopupY, $iOutPointerX, $iLateralPointerFromBottom)
         $bOutDrawBelow = False
         Return
     EndIf
@@ -348,8 +348,10 @@ EndFunc
 ; popup est centree verticalement sur l'ancre et posee a gauche ou a droite,
 ; a $POPUP_POINTER_H de l'ancre, puis recadree dans la vue. $iPointerY est
 ; l'ordonnee du pointeur, calee sur l'ancre et bornee dans le bord de la popup.
+; $iPointerFromBottom >= 0 : la popup monte depuis l'ancre, le pointeur a cet
+; ecart de son bas (bulle « ambiant » de l'original, Iso.ambiant : ay = h - 10).
 ; Partage entre la chrome (rendu) et les hit-tests appelants pour rester coherent.
-Func Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iPointerSide, ByRef $iPopupX, ByRef $iPopupY, ByRef $iPointerY)
+Func Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iPointerSide, ByRef $iPopupX, ByRef $iPopupY, ByRef $iPointerY, $iPointerFromBottom = -1)
     Local $iViewW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
     Local $iViewH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
 
@@ -358,7 +360,11 @@ Func Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iP
     Else
         $iPopupX = $iAnchorX + $POPUP_POINTER_H
     EndIf
-    $iPopupY = $iAnchorY - Int($iPopupHeight / 2)
+    If $iPointerFromBottom >= 0 Then
+        $iPopupY = $iAnchorY - $iPopupHeight + $iPointerFromBottom
+    Else
+        $iPopupY = $iAnchorY - Int($iPopupHeight / 2)
+    EndIf
 
     ; Recadrage dans la vue.
     If $iPopupX + $iPopupWidth > $iViewW - $POPUP_MARGIN Then $iPopupX = $iViewW - $iPopupWidth - $POPUP_MARGIN
@@ -375,9 +381,9 @@ EndFunc
 ; Dessin de la chrome (fond + bordure + pointeur lateral). Le pointeur est un
 ; triangle sur le bord gauche (popup a droite de l'ancre) ou droit (popup a
 ; gauche). La bordure est tracee sur le meme chemin que le fond.
-Func Render_DrawPopupChromeLateral($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iBorderColor, $iPointerSide, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $iOutPointerX)
+Func Render_DrawPopupChromeLateral($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iBorderColor, $iPointerSide, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $iOutPointerX, $iPointerFromBottom = -1)
     Local $iPopupX = 0, $iPopupY = 0, $iPointerY = 0
-    Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iPointerSide, $iPopupX, $iPopupY, $iPointerY)
+    Render_ComputePopupLateralPlacement($iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iPointerSide, $iPopupX, $iPopupY, $iPointerY, $iPointerFromBottom)
 
     Local $iLeft = $iPopupX
     Local $iRight = $iPopupX + $iPopupWidth
@@ -677,7 +683,10 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
     Return $aOut
 EndFunc
 
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = $COLOR_WHITE, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0)
+; $iPointerSide : $POPUP_POINTER_VERTICAL (au-dessus / en dessous de l'ancre) ou
+; pointeur lateral ; $iLateralPointerFromBottom : en lateral, ecart entre le
+; pointeur et le bas de la popup (-1 = popup centree sur l'ancre).
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = $COLOR_WHITE, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0, $iPointerSide = $POPUP_POINTER_VERTICAL, $iLateralPointerFromBottom = -1)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees.
@@ -756,7 +765,7 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
 
     Local $iPopupX = 0, $iPopupY = 0, $bDrawBelow = False, $iPointerX = 0
 
-    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge, $iBelowExtraOffsetY)
+    Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge, $iBelowExtraOffsetY, $iPointerSide, $iLateralPointerFromBottom)
 
     Local $iContentWidth = $iPopupWidth - ($iPadding * 2)
     For $iLine = 0 To $iNumLines - 1
