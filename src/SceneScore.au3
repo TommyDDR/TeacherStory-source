@@ -173,7 +173,8 @@ EndFunc
 ;--- Gestes communs (cibles de $SKS_CALL, quatre arguments) ------------------
 
 ; openDoor() / closeDoor(violent) de l'original (l. 2846) : la porte de la salle,
-; son son, et pour une porte claquee le tremblement et la poussiere du plafond.
+; son son, un tremblement a la fermeture (leger, ou fort avec la poussiere du
+; plafond pour une porte claquee).
 Func SceneScore_CbDoor($iOpen = 0, $iViolent = 0, $iArg3 = 0, $iArg4 = 0)
     If Not Scene_IsSchool() Then Return
     Local $bOpen = (Int($iOpen) <> 0)
@@ -186,11 +187,14 @@ Func SceneScore_CbDoor($iOpen = 0, $iViolent = 0, $iArg3 = 0, $iArg4 = 0)
     EndIf
     If Int($iViolent) = 0 Then
         Sound_PlaySfxEx($SCS_SFX_DOOR_CLOSE, $SCS_VOL_DOOR_CLOSE)
+        If Not Anim_IsMuted() Then
+            TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCHOOL_DOOR_CLOSE_SHAKE_POW), $SCHOOL_DOOR_CLOSE_SHAKE_MS)
+        EndIf
         Return
     EndIf
     Sound_PlaySfxEx($SCS_SFX_DOOR_SLAM)
     If Anim_IsMuted() Then Return
-    TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCS_SLAM_SHAKE_POW), $SCS_SLAM_SHAKE_MS, 0)
+    TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCS_SLAM_SHAKE_POW), $SCS_SLAM_SHAKE_MS)
     If Not $g_bGfxReady Then Return
     Local $iDoorX = 0, $iDoorY = 0
     SceneScore_GetDoorWorldPoint($iDoorX, $iDoorY)

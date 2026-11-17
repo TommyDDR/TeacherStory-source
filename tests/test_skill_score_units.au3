@@ -51,6 +51,17 @@ Func Test_SkillScoreUnits()
     _eq(SkillScoreUnits_ShakePx(0.1), 1, "un petit shake reste visible (1 px)")
     _eq(SkillScoreUnits_ShakePx(0), 0, "shake(0) : rien")
 
+    ; --- TShakeBoth : bezier(0.5, 1.22, 1.25, 0) (issue #1183) ---------------
+    _ok(Abs(SkillScoreUnits_ShakeBothEnvelope(0) - 0.5) < 0.0001, "TShakeBoth part de la moitie de l'amplitude")
+    _eq(SkillScoreUnits_ShakeBothEnvelope(1), 0, "TShakeBoth retombe a 0 a l'echeance")
+    _ok(SkillScoreUnits_ShakeBothEnvelope(0.45) > 0.99, "TShakeBoth culmine vers le milieu (" & SkillScoreUnits_ShakeBothEnvelope(0.45) & ")")
+    _ok(SkillScoreUnits_ShakeBothEnvelope(0.9) < SkillScoreUnits_ShakeBothEnvelope(0.6), "TShakeBoth decroit en fin de tremblement")
+    _eq(SkillScoreUnits_ShakeBothOffset(10, 0.45, 0.999, 1), 10, "ecart maximal vers le haut au pic")
+    _eq(SkillScoreUnits_ShakeBothOffset(10, 0.45, 0.999, 0), -10, "ecart maximal vers le bas au pic")
+    _eq(SkillScoreUnits_ShakeBothOffset(10, 1, 0.999, 1), 0, "aucun ecart a l'echeance")
+    _eq(SkillScoreUnits_ShakeBothOffset(10, 0, 0.999, 1), 5, "au depart, la moitie de l'amplitude")
+    _eq(SkillScoreUnits_ShakeBothOffset(10, 0.45, 0, 1), 0, "tirage nul : pas d'ecart")
+
     ; --- TBurnIn : 1 - (1 - t)^3 ---------------------------------------------
     _eq(SkillScoreUnits_BurnIn(0), 0, "TBurnIn part de 0")
     _eq(SkillScoreUnits_BurnIn(1), 1, "TBurnIn arrive a 1")

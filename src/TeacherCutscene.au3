@@ -185,10 +185,8 @@ Global $g_iTeacherCutsceneScreenShakeDeltaX = 0
 Global $g_iTeacherCutsceneScreenShakeDeltaY = 0
 Global $g_hTeacherCutsceneScreenShakeTimer = 0
 Global $g_iTeacherCutsceneScreenShakeDurationMs = 0
-; Nombre d'oscillations sur la duree du shake d'ecran : 0 (defaut) = tremblement
-; aleatoire (comportement historique) ; >0 = onde sinusoidale deterministe a ce
-; nombre de cycles pile sur la duree (ex. 3 = "3 fois de haut en bas", issue #652).
-Global $g_iTeacherCutsceneScreenShakeOscillations = 0
+; Retard avant le debut du tremblement (le « 200 >> shake() » de l'original).
+Global $g_iTeacherCutsceneScreenShakeDelayMs = 0
 
 ; Etat du fade du personnage en cours. Persiste entre les steps : un
 ; FADE_OUT laisse James invisible jusqu'au prochain FADE_IN ou Stop.
@@ -559,39 +557,35 @@ Func TeacherCutscene_GetMoveSpeedMult()
     Return $g_fTeacherCutsceneMoveSpeedMult
 EndFunc
 
-; Arme un shake d'ecran, hors step de cinematique (ex. sur transition de porte,
-; issue #652). $iOscillations = 0 (defaut) : tremblement aleatoire historique.
-; $iOscillations > 0 : onde sinusoidale a ce nombre de cycles pile sur la duree
-; (revient toujours a 0 en fin de shake, pas de saut visuel).
-Func TeacherCutscene_StartScreenShake($iDeltaX, $iDeltaY, $iDurationMs, $iOscillations = 0)
+; Arme un shake d'ecran (step $TCS_SCREEN_SHAKE, verbe $SKS_SHAKE, porte de
+; l'arrivee en classe...). Forme unique, celle de l'original (issue #1183) :
+; Manager.shake() = tween TShakeBoth, cf. SkillScoreUnits_ShakeBothOffset.
+; $iDelayMs : le tremblement ne commence qu'apres ce retard.
+Func TeacherCutscene_StartScreenShake($iDeltaX, $iDeltaY, $iDurationMs, $iDelayMs = 0)
     $g_iTeacherCutsceneScreenShakeDeltaX = $iDeltaX
     $g_iTeacherCutsceneScreenShakeDeltaY = $iDeltaY
     $g_iTeacherCutsceneScreenShakeDurationMs = $iDurationMs
-    $g_iTeacherCutsceneScreenShakeOscillations = $iOscillations
+    $g_iTeacherCutsceneScreenShakeDelayMs = ($iDelayMs > 0) ? $iDelayMs : 0
     $g_hTeacherCutsceneScreenShakeTimer = TimerInit()
 EndFunc
 
-; Renvoie True si un shake d'ecran est actif et fournit l'offset.
+; Renvoie True si un shake d'ecran est actif et fournit l'offset : un ecart tire
+; a chaque frame, dans les deux sens, sous l'enveloppe TShakeBoth (part de la
+; moitie, culmine vers le milieu, retombe a 0 a l'echeance).
 Func TeacherCutscene_GetScreenShakeOffset(ByRef $iOffsetX, ByRef $iOffsetY)
     $iOffsetX = 0
     $iOffsetY = 0
     If $g_hTeacherCutsceneScreenShakeTimer = 0 Then Return False
-    Local $iElapsed = TimerDiff($g_hTeacherCutsceneScreenShakeTimer)
+    Local $iElapsed = TimerDiff($g_hTeacherCutsceneScreenShakeTimer) - $g_iTeacherCutsceneScreenShakeDelayMs
+    If $iElapsed < 0 Then Return False
     If $iElapsed >= $g_iTeacherCutsceneScreenShakeDurationMs Then Return False
 
-    If $g_iTeacherCutsceneScreenShakeOscillations > 0 Then
-        Local $fT = $iElapsed / $g_iTeacherCutsceneScreenShakeDurationMs
-        Local $fWave = Sin(2 * 3.14159265 * $g_iTeacherCutsceneScreenShakeOscillations * $fT)
-        If $g_iTeacherCutsceneScreenShakeDeltaX > 0 Then $iOffsetX = Round($g_iTeacherCutsceneScreenShakeDeltaX * $fWave)
-        If $g_iTeacherCutsceneScreenShakeDeltaY > 0 Then $iOffsetY = Round($g_iTeacherCutsceneScreenShakeDeltaY * $fWave)
-        Return True
-    EndIf
-
+    Local $fT = $iElapsed / $g_iTeacherCutsceneScreenShakeDurationMs
     If $g_iTeacherCutsceneScreenShakeDeltaX > 0 Then
-        $iOffsetX = Random(-$g_iTeacherCutsceneScreenShakeDeltaX, $g_iTeacherCutsceneScreenShakeDeltaX, 1)
+        $iOffsetX = SkillScoreUnits_ShakeBothOffset($g_iTeacherCutsceneScreenShakeDeltaX, $fT, Random(), Random(0, 1, 1))
     EndIf
     If $g_iTeacherCutsceneScreenShakeDeltaY > 0 Then
-        $iOffsetY = Random(-$g_iTeacherCutsceneScreenShakeDeltaY, $g_iTeacherCutsceneScreenShakeDeltaY, 1)
+        $iOffsetY = SkillScoreUnits_ShakeBothOffset($g_iTeacherCutsceneScreenShakeDeltaY, $fT, Random(), Random(0, 1, 1))
     EndIf
     Return True
 EndFunc
@@ -1198,9 +1192,11 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_hTeacherCutsceneCharShakeTimer = TimerInit()
 
         Case $TCS_SCREEN_SHAKE
+            ; col 1/2 = amplitude x/y, col 3 = duree, col 4 = attente synchrone
+            ; (TeacherCutscene_UpdateStep), col 5 = retard avant le tremblement.
             TeacherCutscene_StartScreenShake(Int($g_aTeacherCutsceneSteps[$iIdx][1]), _
                     Int($g_aTeacherCutsceneSteps[$iIdx][2]), Int($g_aTeacherCutsceneSteps[$iIdx][3]), _
-                    Int($g_aTeacherCutsceneSteps[$iIdx][4]))
+                    Int($g_aTeacherCutsceneSteps[$iIdx][5]))
 
         Case $TCS_FADE
             $g_iTeacherCutsceneFadeDirection = Int($g_aTeacherCutsceneSteps[$iIdx][1])
@@ -2088,12 +2084,22 @@ EndFunc
 ; flags accessibles depuis une cinematique sans exposer les variables
 ; globales au moteur.
 ;
-; Profil du tremblement d'ecran de la cinematique d'arrivee en classe (issue
-; #652) : porte (ouverture/fermeture) et sprite "bonjour" partagent le meme
-; tremblement bref, 3 oscillations verticales.
-Global Const $SCHOOL_DOOR_SHAKE_DELTA_Y = 4
-Global Const $SCHOOL_DOOR_SHAKE_DURATION_MS = 360
-Global Const $SCHOOL_DOOR_SHAKE_OSCILLATIONS = 3
+; Tremblements d'ecran de la cinematique d'arrivee en classe, ceux de l'original
+; (Manager.hx, arrivee newDay, issue #1183) : shake(pow, ms).
+; Ouverture de la porte : shake(1, 300) juste avant openDoor().
+Global Const $SCHOOL_DOOR_OPEN_SHAKE_POW = 1
+Global Const $SCHOOL_DOOR_OPEN_SHAKE_MS = 300
+; Fermeture sans violence : closeDoor() joue shake(0.3, 300) (aussi utilise par
+; SceneScore_CbDoor).
+Global Const $SCHOOL_DOOR_CLOSE_SHAKE_POW = 0.3
+Global Const $SCHOOL_DOOR_CLOSE_SHAKE_MS = 300
+; Bonjour des eleves : shake(2, 300).
+Global Const $SCHOOL_HELLO_SHAKE_POW = 2
+Global Const $SCHOOL_HELLO_SHAKE_MS = 300
+; « Fight » : 200 >> shake(0.6, 500), 200 ms apres le grand texte.
+Global Const $SCHOOL_FIGHT_SHAKE_POW = 0.6
+Global Const $SCHOOL_FIGHT_SHAKE_MS = 500
+Global Const $SCHOOL_FIGHT_SHAKE_DELAY_MS = 200
 
 Func TeacherCutscene_SetFlag($sFlag, $iValue)
     Local $bValue = ($iValue <> 0)
@@ -2116,9 +2122,13 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
         Case "school_intro_door_open"
             If $bValue <> $g_bSchoolIntroDoorOpen Then
                 TeacherCutscene_PlayDoorSfx($bValue)
-                ; Tremblement d'ecran a chaque ouverture/fermeture de la porte de
-                ; la salle pendant l'arrivee en classe (issue #652).
-                TeacherCutscene_StartScreenShake(0, $SCHOOL_DOOR_SHAKE_DELTA_Y, $SCHOOL_DOOR_SHAKE_DURATION_MS, $SCHOOL_DOOR_SHAKE_OSCILLATIONS)
+                ; Tremblement d'ecran de l'original : shake(1, 300) a l'ouverture,
+                ; celui de closeDoor() (shake(0.3, 300)) a la fermeture (#1183).
+                If $bValue Then
+                    TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCHOOL_DOOR_OPEN_SHAKE_POW), $SCHOOL_DOOR_OPEN_SHAKE_MS)
+                Else
+                    TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCHOOL_DOOR_CLOSE_SHAKE_POW), $SCHOOL_DOOR_CLOSE_SHAKE_MS)
+                EndIf
             EndIf
             $g_bSchoolIntroDoorOpen = $bValue
             Render_RefreshClassroomDoor()
