@@ -1289,26 +1289,22 @@ Func Hud_UpdateDisplayedResources()
         $g_fHudDisplayedHp = $fHpTarget
     EndIf
 
-    ; Sablier (turn HUD) freeze pendant les special anims ET pendant la
-    ; periode de repos (prof_resting). Evite de drainer visuellement le
-    ; compteur de tours pendant qu'une cutscene tourne ou que James est
-    ; assis dans le RELAX. Le tween reprend une fois les deux etats relaches,
-    ; ce qui synchronise visuellement le drain du sablier avec l'apparition
-    ; du chrono via Render_DrawRoomChrono.
-    ; Exception : fin de cours en attente (issue #749). La cinematique de
-    ; sonnerie vaut justement Teacher_HasSpecialAnimation ; sans cette
-    ; derogation, le compteur affiche bien 0 tour mais le sable reste fige au
-    ; niveau du tour precedent pendant toute la mise en scene.
-    ; Exception : intercours (issue #812). Le tour d'une action d'intercours
-    ; est consomme a la fin de son animation (OffClass_FinishAction), donc rien
-    ; a masquer pendant la cinematique -- le compteur y est deja a jour. Geler
-    ; le lerp decalerait au contraire le sable du decompte, chez soi notamment,
-    ; ou la transition pyjama enchaine une seconde cinematique juste apres.
-    ; Le gel ne retarde que le DEPART d'un changement (issue #1185) : une animation
-    ; du sablier deja lancee va a son terme quoi que fasse James, et la petite
-    ; cinematique ou James encaisse un coup (GameFeedback) ne gele rien.
+    ; Sablier en classe (issue #1185) : comme l'original, il ne part qu'une fois le
+    ; tour ENTIEREMENT joue. playLog (Manager.hx l. 4969) deroule tous les logs --
+    ; action de James, riposte des eleves, coups encaisses -- et seul onEndLog ->
+    ; onBeginTurn -> setTime lance le sable, quand le joueur reprend la main
+    ; (lockActions = false). Ici : interactions du HUD deverrouillees et tour des
+    ; eleves solde. Ce gel ne retarde que le DEPART d'un changement : une animation
+    ; deja lancee va a son terme (Hud_UpdateHourglass).
+    ; Exception : fin de cours en attente (issue #749), comme L_Ring qui fait
+    ; setTime(0) aussitot : sans elle, le compteur affiche 0 tour mais le sable
+    ; reste au niveau du tour precedent pendant toute la sonnerie.
+    ; Exception : intercours (issue #812). Le tour d'une action d'intercours est
+    ; consomme a la fin de son animation (OffClass_FinishAction) : geler y
+    ; decalerait le sable du decompte, chez soi notamment, ou la transition pyjama
+    ; enchaine une seconde cinematique juste apres.
     Local $bFrozen = ($g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE And Not Scene_IsRestRoom() And _
-            ((Teacher_HasSpecialAnimation() And Not GameFeedback_IsHoldingTeacher()) Or $g_tScene[$SCENE_PROF_RESTING]))
+            (Hud_AreInteractionsLocked() Or StudentAttacks_IsTurnPending()))
 
     Hud_UpdateHourglass($g_tScene[$SCENE_TURN_ELAPSED], $g_tEngine[$ENGINE_DELTA_MS], $bFrozen)
 EndFunc
