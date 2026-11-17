@@ -567,11 +567,11 @@ Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
 Global Const $HOME_GO_TO_BED_HOP_MS = 250
 Global Const $HOME_GO_TO_BED_ASLEEP_MS = 1000
 ; Extinction de la lumiere : calque sombre sous le HUD pose juste apres
-; l'appui sur l'interrupteur (HOP). Noir, fondu court ; James rejoint
-; ensuite le lit dans une chambre assombrie.
+; l'appui sur l'interrupteur (HOP), le meme que celui de l'interrupteur clique
+; a la main (HomeLight.au3) ; James rejoint ensuite le lit dans une chambre
+; assombrie.
 Global Const $HOME_GO_TO_BED_LIGHTS_OFF_COLOR = 0x000000
 Global Const $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA = 40   ; %
-Global Const $HOME_GO_TO_BED_LIGHTS_OFF_MS = 10
 
 Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $aSteps[16][$TCS_COLS]
@@ -581,8 +581,9 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav")
     SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $NAV_HOME_SPOT_INTERRUPTEUR, 0, -12, 1, 0)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, _
-            $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS)
+    ; La lumiere de la maison s'eteint (HomeLight, issue #1177) : meme voile
+    ; que l'interrupteur clique a la main.
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbSet", 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED)
     Home_AddLieDownSteps($aSteps, $iRow)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
@@ -633,6 +634,8 @@ EndFunc
 ; choix de skill (level-up) le cas échéant.
 Func Home_FinalizeNewMission()
     TeacherCutscene_ForceSceneFadeOverlay(0, $FADE_COLOR)
+    ; Nouvelle journee : la lumiere eteinte au coucher se rallume.
+    HomeLight_Reset()
     Mission_GenerateDefaultOffers()
     Save_SaveMissionOffers()
     Render_InvalidateAllCaches()

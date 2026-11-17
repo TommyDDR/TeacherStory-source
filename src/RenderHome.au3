@@ -11,7 +11,7 @@
 ;  Declarations en tete (visibles du hover block main.au3) ; fonctions en
 ;  fin de fichier.
 ; =====================================================================
-Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER
+Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER, $HOME_HIT_LIGHT_SWITCH
 Global Const $HOME_CAND_ASSET = $HT_COL_USER0
 Global Const $HOME_CAND_WX = $HT_COL_USER0 + 1
 Global Const $HOME_CAND_WY = $HT_COL_USER0 + 2
@@ -465,6 +465,23 @@ Func __HomeAddHitCand(ByRef $aCand, ByRef $iRow, $iKind, $iAsset, $iWorldX, $iWo
     $iRow += 1
 EndFunc
 
+; Interrupteur : boite seule (il est peint dans le mur), sans asset.
+Func __HomeAddSwitchCand(ByRef $aCand, ByRef $iRow)
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    HomeLight_GetSwitchScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    $aCand[$iRow][$HT_COL_TESTER] = ""
+    $aCand[$iRow][$HT_COL_L] = $iLeft
+    $aCand[$iRow][$HT_COL_T] = $iTop
+    $aCand[$iRow][$HT_COL_R] = $iRight
+    $aCand[$iRow][$HT_COL_B] = $iBottom
+    $aCand[$iRow][$HT_COL_ID] = $HOME_HIT_LIGHT_SWITCH
+    $aCand[$iRow][$HOME_CAND_ASSET] = 0
+    $aCand[$iRow][$HOME_CAND_WX] = 0
+    $aCand[$iRow][$HOME_CAND_WY] = 0
+    $aCand[$iRow][$HOME_CAND_DECOR_IDX] = -1
+    $iRow += 1
+EndFunc
+
 Func __HomeAddDecorCand(ByRef $aCand, ByRef $iRow, $aItems, $iDecorIndex)
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_DECOR, $aItems[$iDecorIndex][$HOME_DECOR_ASSET], _
             $aItems[$iDecorIndex][$HOME_DECOR_WX], $aItems[$iDecorIndex][$HOME_DECOR_WY], True, $iDecorIndex)
@@ -473,9 +490,11 @@ EndFunc
 ; Construit la liste des candidats interactifs de la chambre, arriere->avant.
 Func Scene_BuildHomeHitCandidates()
     Local $aItems = Scene_BuildHomeDecorItems()
-    Local $aCand[9][$HOME_CAND_COLS]
+    Local $aCand[10][$HOME_CAND_COLS]
     Local $iRow = 0
 
+    ; Interrupteur (issue #1177) : sur le mur, derriere tout le mobilier.
+    __HomeAddSwitchCand($aCand, $iRow)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 2) ; table de chevet
     __HomeAddDecorCand($aCand, $iRow, $aItems, 1) ; lit
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COUCH, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, True) ; canape (repos)
@@ -528,6 +547,7 @@ EndFunc
 ; Nom (cle L10n) de l'objet de decor du dessus, ou "" si l'objet du dessus
 ; n'est pas un decor (canape/ordi/copies) ou rien. Consomme le cache.
 Func Scene_GetHomeDecorHoverNameResolved()
+    If $g_iHomeHoverKind = $HOME_HIT_LIGHT_SWITCH Then Return "LightSwitch"
     If $g_iHomeHoverKind <> $HOME_HIT_DECOR Or $g_iHomeHoverDecorIndex < 0 Then
         Return ""
     EndIf
@@ -551,6 +571,8 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
             Return Teacher_StartCorrectCopiesAction()
         Case $HOME_HIT_COMPUTER
             Return Teacher_StartShareExperienceAction()
+        Case $HOME_HIT_LIGHT_SWITCH
+            Return HomeLight_StartSwitch()
         Case $HOME_HIT_DECOR
             If $iDecorIndex < 0 Then
                 Return False

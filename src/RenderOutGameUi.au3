@@ -694,6 +694,9 @@ Func RenderOutGameUi_DrawGameView()
     ; Calque overlay cinematique "sous le HUD" : assombrit la scene mais
     ; laisse le HUD lisible par dessus (ex. extinction de la lumiere). Aplat
     ; uniforme : pas de shake (eviterait une bande non couverte sur un bord).
+    ; Maison : lumiere eteinte et halo de l'ordinateur (issue #1177), sous le
+    ; voile des cinematiques.
+    HomeLight_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
     TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     Perf_Begin($PERF_SECTION_HUD)

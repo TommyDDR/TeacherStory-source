@@ -2253,6 +2253,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "GoodMorningSplash.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
+#include "HomeLight.au3"
+#include "HomeLight.au3"
 #include "SkillCast.au3"
 #include "StudentHeadTraits.au3"
 ; Effets d'etat temporises (US #1000) : apres StudentStateVfx.au3 (dont il reprend

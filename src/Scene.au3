@@ -432,6 +432,8 @@ Func Scene_SetActiveScene($iSceneType)
             StaffRoom_RollAssistantOffers(False)
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
+            ; Lumiere allumee a chaque arrivee (setHomeLight(true), issue #1177).
+            HomeLight_Reset()
             If $iPreviousSceneType = $SCENE_TYPE_SCHOOL And Mission_HasActive() Then
                 $g_tMission[$MISSION_COURSES_ELAPSED] = Int($g_tMission[$MISSION_COURSES_ELAPSED]) + 1
                 Save_PersistMissionEndCause()
