@@ -503,8 +503,11 @@ OutUi_MissionRewardPopup=[0xFFC400]::xp::[0xFFFFFF] {xp} si vous finissez l'obje
 # Expediteurs de l'eleve recu, par emplacement d'objectif bonus.
 BonusStudent_Sender1=TommyDDR
 BonusStudent_Sender2=Séleste
-BonusObjective_Text=::target::/20 pour ::name::
-BonusObjective_FilledPopup=[0xFFFFFF]::name:: vous a été envoyé par [0xFFC400]::sender::[0xFFFFFF]. Faites-lui atteindre [0xFFC400]::target::/20[0xFFFFFF] avant la fin de la mission pour gagner [0xFFC400]::budget:: de budget[0xFFFFFF] et un [0xFFC400]objet peu commun[0xFFFFFF] !
+BonusObjective_Text=::target:: /20 pour ::name::
+# Cadre de l'objectif bonus : la note (gras, couleur de note) puis le reste.
+BonusObjective_Grade=::target:: /20
+BonusObjective_For=pour ::name::
+BonusObjective_FilledPopup=[0xFFC400]::name::[0xFFFFFF] vous a été envoyé par un autre professeur. Faites-lui atteindre [0xFFC400]::target::/20[0xFFFFFF] avant la fin de la mission pour gagner [0xFFC400]::budget:: de budget[0xFFFFFF] et un [0xFFC400]objet peu commun[0xFFFFFF] !
 BonusObjective_RecapReached=Objectif bonus réussi (::objective::) : **+::budget:: de budget** et **::item::** !
 BonusObjective_RecapFailed=Objectif bonus manqué (::objective::)
 SendStudent_NoMission=Il faut une mission en cours pour recevoir un élève.

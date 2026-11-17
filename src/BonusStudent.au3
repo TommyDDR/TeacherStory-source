@@ -76,7 +76,7 @@ Func BonusStudent_GetStudentName($iSlot)
     Return String($g_aStudents[$iStudent][$STUDENT_NAME])
 EndFunc
 
-; « 14/20 pour Kevin ».
+; « 14 /20 pour TommyDDR ».
 Func BonusStudent_GetObjectiveText($iSlot)
     If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return ""
     Local $mParams[]
@@ -85,12 +85,26 @@ Func BonusStudent_GetObjectiveText($iSlot)
     Return L10n_Get("BonusObjective_Text", $mParams)
 EndFunc
 
+Func BonusStudent_GetTarget($iSlot)
+    If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return 0
+    Return Int($g_aBonusStudents[$iSlot][$BONUS_TARGET])
+EndFunc
+
+; Les deux morceaux de l'objectif dans son cadre : « 14 /20 » (en gras, couleur de
+; note) et « pour Kevin ».
+Func BonusStudent_GetObjectiveGradeText($iSlot)
+    Return L10n_Get("BonusObjective_Grade", __L10n_P("target", BonusStudent_GetTarget($iSlot)))
+EndFunc
+
+Func BonusStudent_GetObjectiveForText($iSlot)
+    Return L10n_Get("BonusObjective_For", __L10n_P("name", BonusStudent_GetStudentName($iSlot)))
+EndFunc
+
 ; Popup au survol d'un objectif bonus rempli.
 Func BonusStudent_GetPopupText($iSlot)
     If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return ""
     Local $mParams[]
     $mParams["name"] = BonusStudent_GetStudentName($iSlot)
-    $mParams["sender"] = L10n_Get(BonusStudentRules_SenderKey($iSlot))
     $mParams["target"] = Int($g_aBonusStudents[$iSlot][$BONUS_TARGET])
     $mParams["budget"] = BonusStudentRules_BudgetReward(Mission_GetDifficulty())
     Return L10n_Get("BonusObjective_FilledPopup", $mParams)
@@ -123,11 +137,10 @@ EndFunc
 ; Ajoute l'eleve recu a la classe et a la mission, et lui ouvre un objectif bonus.
 Func BonusStudent_Receive()
     Local $i = UBound($g_aStudents)
-    Local $sFirstName = BonusStudent_PickFirstName()
-    If $sFirstName = "" Then
-        ErrorOverlay_Show("SendStudent_NoSeat")
-        Return False
-    EndIf
+    ; L'eleve porte le nom de celui qui l'a envoye : dans l'original, le message
+    ; d'arrivee (« envoye par **::name::** ») recoit le prenom de l'eleve.
+    Local $iNewSlot = UBound($g_aBonusStudents)
+    Local $sFirstName = L10n_Get(BonusStudentRules_SenderKey($iNewSlot))
     Local $iCharacterIndex = BonusStudent_PickCharacterIndex()
     If $iCharacterIndex < 0 Then
         ErrorOverlay_Show("SendStudent_NoSeat")
@@ -143,6 +156,9 @@ Func BonusStudent_Receive()
     $g_aStudents[$i][$STUDENT_EXCLUDED] = 0
     $g_aStudents[$i][$STUDENT_TOILET_TURNS] = 0
     Scene_RollStudentBody($i)
+    ; Le prenom de l'expediteur n'est pas dans la table des prenoms : son sexe
+    ; vient de l'emplacement (Seleste est une fille).
+    $g_aStudents[$i][$STUDENT_SEX] = BonusStudentRules_SenderIsFemale($iNewSlot) ? $STUDENT_SEX_FEMALE : $STUDENT_SEX_MALE
     ; Dehors, sans place : il n'est ni dessine ni ciblable jusqu'a son entree.
     $g_aStudents[$i][$STUDENT_ROW] = -1
     $g_aStudents[$i][$STUDENT_COL] = -1
@@ -161,7 +177,7 @@ Func BonusStudent_Receive()
     Local $iTarget = BonusStudentRules_PickTarget($g_aStudents[$i][$STUDENT_GRADE], Random())
     Local $iGift = BonusStudentRules_RollGift(Random(), Random())
     Local $iSlot = BonusStudent_AddRecord($i, $iTarget, $iGift, True, $BONUS_STATUS_ACTIVE, 0, -1)
-    Log_Info("Eleve recu (" & L10n_Get(BonusStudentRules_SenderKey($iSlot)) & ") : " & $sFirstName & _
+    Log_Info("Eleve recu : " & $sFirstName & _
             ", note " & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ", objectif " & $iTarget & "/20" & _
             ($iGift >= 0 ? ", cadeau " & $iGift : ""))
 
@@ -177,23 +193,6 @@ Func BonusStudent_Receive()
     Render_InvalidateHudCache()
     Render_InvalidateAllCaches()
     Return True
-EndFunc
-
-; Un prenom que la classe n'a pas deja.
-Func BonusStudent_PickFirstName()
-    Local $aPool[0]
-    Data_BuildShuffledNamePool($g_aStudentFirstNames, $aPool)
-    For $n = 0 To UBound($aPool) - 1
-        Local $bTaken = False
-        For $s = 0 To UBound($g_aStudents) - 1
-            If String($g_aStudents[$s][$STUDENT_NAME]) = String($aPool[$n]) Then
-                $bTaken = True
-                ExitLoop
-            EndIf
-        Next
-        If Not $bTaken Then Return String($aPool[$n])
-    Next
-    Return ""
 EndFunc
 
 Func BonusStudent_PickLastName()
@@ -258,10 +257,11 @@ Func BonusStudent_CbAnnounce($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             $BONUS_EVENT_BASE_MS + StringLen($sText) * $BONUS_EVENT_MS_PER_CHAR)
 EndFunc
 
-; message(NewStudent / NewStudentWithGift), le prenom etant celui de l'expediteur.
+; message(NewStudent / NewStudentWithGift)({_name: s.data.firstname}) : le prenom
+; de l'eleve, qui est celui de son expediteur.
 Func BonusStudent_CbShowArrivalMessage($iSlot = 0, $iGift = -1, $iArg3 = 0, $iArg4 = 0)
     Local $mParams[]
-    $mParams["name"] = L10n_Get(BonusStudentRules_SenderKey($iSlot))
+    $mParams["name"] = BonusStudent_GetStudentName($iSlot)
     MessageOverlay_Show(BonusStudentRules_HtmlToMarkup(L10n_Get(BonusStudentRules_MessageKey($iGift), $mParams)))
 EndFunc
 

@@ -55,6 +55,8 @@ Func Test_BonusStudent()
     ; --- 4. Textes ---------------------------------------------------------------
     _eq(BonusStudentRules_SenderKey(0), "BonusStudent_Sender1", "1er eleve recu : TommyDDR")
     _eq(BonusStudentRules_SenderKey(1), "BonusStudent_Sender2", "2e eleve recu : Seleste")
+    _ok(Not BonusStudentRules_SenderIsFemale(0), "TommyDDR est un garcon")
+    _ok(BonusStudentRules_SenderIsFemale(1), "Seleste est une fille")
     _eq(BonusStudentRules_AnnounceKey(True), "NewStudentAnnounceFemale", "annonce d'une fille")
     _eq(BonusStudentRules_AnnounceKey(False), "NewStudentAnnounceMale", "annonce d'un garcon")
     _eq(BonusStudentRules_MessageKey(-1), "NewStudent", "message sans cadeau")

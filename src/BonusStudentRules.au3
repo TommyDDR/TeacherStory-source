@@ -93,6 +93,12 @@ Func BonusStudentRules_SenderKey($iSlot)
     Return "BonusStudent_Sender" & (Int($iSlot) + 1)
 EndFunc
 
+; Sexe de l'eleve d'un emplacement : il porte le prenom de son expediteur, absent
+; de la table des prenoms. TommyDDR est un garcon, Seleste une fille.
+Func BonusStudentRules_SenderIsFemale($iSlot)
+    Return (Int($iSlot) = 1)
+EndFunc
+
 ; Cle i18n de l'annonce « Nouvel eleve ! » selon le sexe (1 = fille).
 Func BonusStudentRules_AnnounceKey($bFemale)
     Return $bFemale ? "NewStudentAnnounceFemale" : "NewStudentAnnounceMale"

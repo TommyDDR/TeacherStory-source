@@ -1467,12 +1467,26 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
     Local $iTextX = $iX + 30
     Local $iTextY = $iY + 6
+
+    ; Emplacement rempli par un eleve recu (issue #1187) : plus de libelle
+    ; « Objectif bonus : », l'objectif seul, aux couleurs de l'objectif principal
+    ; de l'original (« Note minimum 10 /20 ») : la note en gras, verte, puis le
+    ; reste en teal.
+    If $iIndex >= 0 And $iIndex < BonusStudent_GetSlotCount() Then
+        Local $sGrade = BonusStudent_GetObjectiveGradeText($iIndex) & " "
+        Local $sFor = BonusStudent_GetObjectiveForText($iIndex)
+        Local $iGradeW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sGrade, 9, True)
+        RenderOutGameUi_DrawText($hGraphics, $sGrade, $iTextX, $iTextY - 1, 9, _
+                RenderOutGameUi_GetGradeColor(BonusStudent_GetTarget($iIndex)), True, $iGradeW + 8, 14)
+        Local $iForW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sFor, 9, False)
+        RenderOutGameUi_DrawText($hGraphics, $sFor, $iTextX + $iGradeW, $iTextY, 9, $COLOR_BRAND_TEAL, False, $iForW + 8, 14)
+        If $bHover Then RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, $iGradeW + $iForW, 1, $COLOR_BRAND_TEAL)
+        Return
+    EndIf
+
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $BONUS_OBJECTIF_WIDTH, 14)
     Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
-    ; Emplacement rempli par un eleve recu (issue #1187) : son objectif a la place
-    ; de « en attente ».
     Local $sValue = L10n_Get("OutUi_Pending")
-    If $iIndex >= 0 And $iIndex < BonusStudent_GetSlotCount() Then $sValue = BonusStudent_GetObjectiveText($iIndex)
     RenderOutGameUi_DrawText($hGraphics, $sValue, $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_LEFT_W - 116, 14)
 
     ; Soulignement de la ligne « Objectif bonus : en attente » au survol du bloc.
