@@ -2587,6 +2587,9 @@ Func Game_FinalizeLoadedState()
         StreetActor_ResetAll()
         JamesScooter_Reset()
         Scene_RandomizeWallStreetWindows()
+        ; Partie chargee en classe : James regarde a gauche, de face (issue #1179).
+        $g_tScene[$SCENE_PROF_FLIP_X] = True
+        $g_tScene[$SCENE_PROF_FACING_BACK] = False
     EndIf
     Skills_EnsureTeacherState()
     ; Partie chargee : James fatigue s'il se retrouve a la maison, comme a toute
