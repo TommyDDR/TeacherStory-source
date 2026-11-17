@@ -5520,6 +5520,21 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Ecran « Chez soi » (issue #249) : read-only, seuls les onglets reagissent.
+        ; Le bandeau (Jouer / Chez soi) est deja traite plus haut. Avant le choix de
+        ; competence et le bilan, comme au rendu : ouvert depuis l'un d'eux par le
+        ; bandeau, c'est lui qui est a l'ecran et qui recoit survols et clics.
+        If ChezSoi_IsActive() Then
+            ChezSoi_UpdateXpHover($iUiMouseX, $iUiMouseY)
+            ChezSoi_UpdateSkillHover($iUiMouseX, $iUiMouseY)
+            ChezSoi_UpdateCollectionHover($iUiMouseX, $iUiMouseY)
+            If $bLeftPressed Then
+                ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If SkillChoice_IsActive() Then
             SkillChoice_UpdateHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
@@ -5533,19 +5548,6 @@ Func Input_HandleMouse()
             MissionEnd_UpdateXpHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
                 MissionEnd_HandleClick($iUiMouseX, $iUiMouseY)
-            EndIf
-            $bEnterDown = $bEnterNow
-            Return
-        EndIf
-
-        ; Ecran « Chez soi » (issue #249) : read-only, seuls les onglets reagissent.
-        ; Le bandeau (Jouer / Chez soi) est deja traite plus haut.
-        If ChezSoi_IsActive() Then
-            ChezSoi_UpdateXpHover($iUiMouseX, $iUiMouseY)
-            ChezSoi_UpdateSkillHover($iUiMouseX, $iUiMouseY)
-            ChezSoi_UpdateCollectionHover($iUiMouseX, $iUiMouseY)
-            If $bLeftPressed Then
-                ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
             $bEnterDown = $bEnterNow
             Return
