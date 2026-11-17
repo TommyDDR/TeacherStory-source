@@ -281,6 +281,10 @@ Func Render_DrawStudentPopIcons()
     Next
 EndFunc
 
+; Code d'acteur du decor au sol de la salle active dans le tri de profondeur :
+; element n = $RENDER_FLOOR_DECOR_KIND_BASE - n (issue #1177).
+Global Const $RENDER_FLOOR_DECOR_KIND_BASE = -100
+
 Func Render_DrawDepthSortedClassroom()
     Scene_EnsureTableLayoutCache()
 
@@ -290,11 +294,15 @@ Func Render_DrawDepthSortedClassroom()
     ; profondeur. Indice -1 = James, -2 = assistant, -3 = bureau de la salle
     ; active, -4 = table du globe (salle 1), -5 = assistant etranger invoque
     ; (issue #686), -6 = objet lance reste au sol (US #745), -7 = livreur de
-    ; packs d'objets (US #830), sinon indice d'eleve marcheur.
+    ; packs d'objets (US #830), -100 - n = element n du decor au sol de la salle
+    ; active (piles de papiers, projecteurs, issue #1177), sinon indice d'eleve
+    ; marcheur.
     Local $iWalkerCount = UBound($g_aStudentWalkers)
-    Local $aActorDepthY[$iWalkerCount + 8]
-    Local $aActorWorldX[$iWalkerCount + 8]
-    Local $aActorStudent[$iWalkerCount + 8]
+    Local $iFloorDecorCount = Render_GetFloorDecorCount()
+    Local $iSlots = $iWalkerCount + 8 + $iFloorDecorCount
+    Local $aActorDepthY[$iSlots]
+    Local $aActorWorldX[$iSlots]
+    Local $aActorStudent[$iSlots]
     Local $iActorCount = 0
     ; James dans le couloir (US #830) : il sort du tri de profondeur, il est
     ; dessine plus tard avec le livreur, apres le calque foreground (cf.
@@ -353,6 +361,13 @@ Func Render_DrawDepthSortedClassroom()
         $aActorStudent[$iActorCount] = -4
         $iActorCount += 1
     EndIf
+    For $i = 0 To $iFloorDecorCount - 1
+        If Not Render_IsFloorDecorItemDepthSorted($i) Then ContinueLoop
+        $aActorDepthY[$iActorCount] = Render_GetActiveRoomFloorDecorDepthY($i)
+        $aActorWorldX[$iActorCount] = Render_GetActiveRoomFloorDecorWorldX($i)
+        $aActorStudent[$iActorCount] = $RENDER_FLOOR_DECOR_KIND_BASE - $i
+        $iActorCount += 1
+    Next
     For $i = 0 To $iWalkerCount - 1
         Local $iWalkStudent = Int($g_aStudentWalkers[$i][$SWALK_STUDENT])
         If $iWalkStudent < 0 Or $iWalkStudent >= UBound($g_aStudents) Then
@@ -493,7 +508,11 @@ Func Render_DrawClassroomActor($iStudent)
         Case -1
             Render_DrawTeacher()
         Case Else
-            Render_DrawWalkingStudent($iStudent)
+            If $iStudent <= $RENDER_FLOOR_DECOR_KIND_BASE Then
+                Render_DrawActiveRoomFloorDecor($RENDER_FLOOR_DECOR_KIND_BASE - $iStudent)
+            Else
+                Render_DrawWalkingStudent($iStudent)
+            EndIf
     EndSwitch
 EndFunc
 

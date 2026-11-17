@@ -39,10 +39,6 @@ Global Const $VOLEUR_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE  ; dist
 Global Const $VOLEUR_K_DESPAWN = $VOLEUR_K_SPAWN - $VOLEUR_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
 Global Const $VOLEUR_SPEED_K = Speed_ToAxisK($SPEED_WALK_HURRIED)  ; il fuit
 
-; --- Cadence d'apparition (comme PassantDog / Skater) ------------------------
-Global Const $VOLEUR_SPAWN_MIN_MS = 30000
-Global Const $VOLEUR_SPAWN_MAX_MS = 90000
-
 ; --- Offsets des sprites, relatifs a la position courante sur l'axe (a
 ; recalibrer a l'oeil) -------------------------------------------------------
 Global Const $VOLEUR_BODY_OFFSET_X = 0
@@ -118,7 +114,7 @@ EndFunc
 Func Voleur_ConfigureStreetActor()
     StreetActor_Configure($STREET_ACTOR_VOLEUR, $VOLEUR_LINE_OFFSET_X, $VOLEUR_LINE_OFFSET_Y, _
             $VOLEUR_AXIS_DX, $VOLEUR_AXIS_DY, $VOLEUR_K_SPAWN, $VOLEUR_K_DESPAWN, _
-            $VOLEUR_SPEED_K, $VOLEUR_SPAWN_MIN_MS, $VOLEUR_SPAWN_MAX_MS)
+            $VOLEUR_SPEED_K)
 EndFunc
 
 ; Au depart : les deux cycles (corps et tete) repris a leur premiere frame.

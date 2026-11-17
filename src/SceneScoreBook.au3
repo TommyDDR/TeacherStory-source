@@ -459,9 +459,13 @@ Func SceneScoreBook_HelperCall($iRoster, $iArg2 = 0)
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_PHONE_WIND_SHORT)
     SceneScoreBook_After($aSteps, 700)
     SceneScoreBook_Add($aSteps, $SKS_WORDS, $SKS_WHO_TEACHER, "PhoneDialNoise", $SCS_PHONE_BIPS, $SCS_PHONE_WORDS_SPEED)
+    ; La musique baisse pendant la composition (issue #1177, absent de l'original).
+    SceneScoreBook_After($aSteps, 700)
+    SceneScoreBook_Add($aSteps, $SKS_MUSIC_DUCK, $SCS_PHONE_DIAL_MUSIC_RATIO)
     SceneScoreBook_After($aSteps, 700)
     SceneScoreBook_Call($aSteps, "SceneScore_CbPhoneBips")
     SceneScoreBook_Wait($aSteps, 1600)
+    SceneScoreBook_Add($aSteps, $SKS_MUSIC_RESTORE)
     SceneScoreBook_Call($aSteps, "SceneScore_CbSayText", $aCall[0])
     SceneScoreBook_Wait($aSteps, 1000)
     SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
@@ -854,6 +858,74 @@ Func SceneScoreBook_GoToIll($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Wait($aSteps, 1000)
     SceneScoreBook_Add($aSteps, $SKS_SAY, "T_GoToIll", 2000, "")
     SceneScoreBook_Wait($aSteps, 2000)
+    Return $aSteps
+EndFunc
+
+;--- Machine a cafe de la salle des profs (l. 2473, issue #1177) ------------
+
+; Le cafe, une fois James devant la machine (gotoAndDo) :
+;
+;     t.setDir(0); t.setAnim(TA_Coffee1);
+;     150 >> SBANK.click().play();
+;     1200 >> SBANK.windShort().play(0.3);
+;     1400;
+;     t.setDir(1); t.setAnim(TA_Coffee2);
+;     3300 >> fx.word(t, Tx.T_Swallow);
+;     3300 >> SBANK.swallow().play();
+;     4400 >> t.say(tg.m_cafejames());
+;     4400;
+;     t.setAnim(TA_Throw); SBANK.windLong().play(0.2);
+;     500 >> fall.play(0.2);
+;     150; _launch(); 250;
+;     t.setAnim(); t.setDir(1);
+;     end("projEnd");
+;     fall.stop(); SBANK.drop01().play(); fx.papers(trash, 3);
+;     trash.pull(-0.02, 0.02); 50; trash.pull(0, 0); 500;
+;
+; La corbeille, cuite dans le decor, ne bouge pas : son tremblement de 50 ms
+; (0,4 px) n'est pas repris.
+Func SceneScoreBook_StaffCoffee($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_COFFEE1)
+    SceneScoreBook_After($aSteps, 150)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_CLICK)
+    SceneScoreBook_After($aSteps, 1200)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_COFFEE_WIND_SHORT)
+    SceneScoreBook_Wait($aSteps, 1400)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_COFFEE2)
+    SceneScoreBook_After($aSteps, 3300)
+    SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_TEACHER, "T_Swallow", $PAL_SOURCE, 0)
+    SceneScoreBook_After($aSteps, 3300)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_SWALLOW)
+    SceneScoreBook_After($aSteps, 4400)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayRandom", "m_cafejames")
+    SceneScoreBook_Wait($aSteps, 4400)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_THROW)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_LONG, $SCS_VOL_COFFEE_WIND_LONG)
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_FALL_01, $SCS_VOL_COFFEE_FALL)
+    SceneScoreBook_Wait($aSteps, 150)
+    SceneScoreBook_Call($aSteps, "StaffRoom_CbLaunchCoffeeCup")
+    SceneScoreBook_Wait($aSteps, 250)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "StaffRoom_IsCoffeeCupLanded")
+    SceneScoreBook_Add($aSteps, $SKS_SFX_STOP, $SCS_SFX_FALL_01)
+    ; drop01 dans l.original : la famille des chutes (SfxVariants, issue #1130).
+    SceneScoreBook_Sfx($aSteps, $SFX_FAMILY_DROP)
+    SceneScoreBook_Call($aSteps, "StaffRoom_CbCoffeePapers")
+    SceneScoreBook_Wait($aSteps, 550)
+    Return $aSteps
+EndFunc
+
+; Plus de cafe pour cette visite : t.say(tg.m_noMoreCoffee()); SBANK.error01().play().
+Func SceneScoreBook_StaffNoMoreCoffee($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayRandom", "m_noMoreCoffee")
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_ERROR_01)
+    SceneScoreBook_Wait($aSteps, 1000)
     Return $aSteps
 EndFunc
 

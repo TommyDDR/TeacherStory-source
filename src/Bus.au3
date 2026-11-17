@@ -10,9 +10,10 @@
 ; L'ombre et les roues suivent une trajectoire strictement lineaire ; seule la
 ; carrosserie ajoute des a-coups verticaux (cahots de la route).
 ;
-; Cadence et vitesses de l'original (iso/Bus.hx, regles dans StreetRules.au3) :
-; passages repetes pendant tout le cours, le premier 40 a 120 s apres l'entree
-; en classe, puis 40 a 120 s apres chaque passage ; arrivee a 0.13 case par image
+; Vitesses de l'original (iso/Bus.hx, regles dans StreetRules.au3), cadence
+; commune des passants (issue #1177) : passages repetes pendant tout le cours, le
+; premier 45 a 90 s apres l'arrivee en classe, puis 45 a 90 s apres chaque
+; passage, jamais plus de 3 passants a la fois ; arrivee a 0.13 case par image
 ; avec une montee en vitesse lente (0.03), arret, depart a 0.25. Le bus attend
 ; que la moto ait fini son passage. Notre rue est plus longue que le trajet de
 ; l'original (9 cases) : les freins se calent sur la distance qui reste jusqu'a
@@ -76,7 +77,7 @@ Global $g_fBusAccelMul = 0.0
 Global $g_bBusBrake1Played = False
 Global $g_bBusBrake2Played = False
 
-; Entree en classe : premier passage 40 a 120 s plus tard.
+; Entree en classe : premier passage 45 a 90 s plus tard.
 Func Bus_ResetForCourse()
     $g_fBusK = $BUS_K_SPAWN
     $g_fBusBumpPhase = 0.0
@@ -86,7 +87,7 @@ EndFunc
 
 Func Bus_ArmNextPass()
     $g_iBusPhase = $BUS_PHASE_PENDING
-    $g_iBusTriggerDelayMs = StreetRules_DelayMs($STREET_BUS_CADENCE_MIN_S, $STREET_BUS_CADENCE_MAX_S, Random())
+    $g_iBusTriggerDelayMs = StreetRules_PassDelayMs(Random())
     $g_hBusTriggerTimer = TimerInit()
 EndFunc
 
@@ -130,7 +131,8 @@ Func Bus_Update()
     Switch $g_iBusPhase
         Case $BUS_PHASE_PENDING
             If TimerDiff($g_hBusTriggerTimer) >= $g_iBusTriggerDelayMs _
-                    And StreetRules_CanStartBus(StreetActor_IsMotoRunning()) Then
+                    And StreetRules_CanStartBus(StreetActor_IsMotoRunning()) _
+                    And StreetActor_HasPasserSlot() Then
                 Bus_StartPass()
             EndIf
 

@@ -70,8 +70,8 @@ EndFunc
 ; sont des horloges murales (TimerInit) qui ont couru pendant la coupure -- sans
 ; quoi ils reapparaitraient tous a la meme frame (cf. StreetActor_ResetAll).
 Func Anim_ResetStreetActors()
+    ; StreetActor_ResetAll rearme aussi le dirlo du couloir (issue #1177).
     StreetActor_ResetAll()
-    CorridorProf_Reset()
     Bus_ResetForCourse()
 EndFunc
 

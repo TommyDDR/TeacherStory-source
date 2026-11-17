@@ -124,6 +124,11 @@ Func _JS_Main()
     $g_mXflRestFrames["yeux clignes"] = 4
     $g_mXflRestFrames["yeux malade"] = 4
     $g_mXflRestFrames["james bouche"] = 0
+    ; Ecran de l'ordinateur du clip « ordi » (symbole « screen ») : cale sur le
+    ; moniteur du jeu, 1 px plus a gauche et 2 px plus bas (issue #1177). La vue de
+    ; dos est retournee a la decoupe : +1 sur le canevas = -1 dans la feuille.
+    Local $aScreenOffset[2] = [1, 2]
+    $g_mXflLibraryOffsets["screen"] = $aScreenOffset
     $g_mXflAnchorInstances["_hat"] = "hat"
     $g_mXflAnchorInstances["_mask"] = "mask"
     $g_mXflAnchorInstances["_vrac"] = "vrac"

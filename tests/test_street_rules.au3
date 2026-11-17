@@ -18,28 +18,20 @@ Func Test_StreetRules()
     _eq(Round(StreetRules_CasesPerFrameToPxPerSec(StreetRules_PedestrianSpeed(0))), 19, "pieton le plus lent : ~ 19 unites/s")
     _eq(Round(StreetRules_CasesPerFrameToPxPerSec(StreetRules_PedestrianSpeed(0.999))), 38, "pieton le plus rapide : ~ 38 unites/s")
 
-    ; --- Cadences : toujours dans les bornes ----------------------------------
-    Local $bBus = True, $bMoto = True, $bPed = True, $bDirlo = True
+    ; --- Cadence commune des passants (issue #1177) ----------------------------
+    Local $bPass = True, $bPed = True
     For $k = 0 To 99
         Local $f = $k / 100
-        Local $iMs = StreetRules_DelayMs($STREET_BUS_CADENCE_MIN_S, $STREET_BUS_CADENCE_MAX_S, $f)
-        If $iMs < 40000 Or $iMs >= 120000 Then $bBus = False
-        $iMs = StreetRules_DelayMs($STREET_MOTO_CADENCE_MIN_S, $STREET_MOTO_CADENCE_MAX_S, $f)
-        If $iMs < 80000 Or $iMs >= 150000 Then $bMoto = False
-        $iMs = StreetRules_DelayMs($STREET_PEDESTRIAN_FIRST_MIN_S, $STREET_PEDESTRIAN_FIRST_MAX_S, $f)
-        If $iMs < 30000 Or $iMs >= 60000 Then $bPed = False
-        $iMs = StreetRules_DelayMs($STREET_PEDESTRIAN_NEXT_MIN_S, $STREET_PEDESTRIAN_NEXT_MAX_S, $f)
-        If $iMs < 40000 Or $iMs >= 90000 Then $bPed = False
-        $iMs = StreetRules_DelayMs($STREET_DIRLO_NEXT_MIN_S, $STREET_DIRLO_NEXT_MAX_S, $f)
-        If $iMs < 1000 Or $iMs >= 2000 Then $bDirlo = False
+        Local $iMs = StreetRules_PassDelayMs($f)
+        If $iMs < 45000 Or $iMs >= 90000 Then $bPass = False
         Local $fSpeed = StreetRules_PedestrianSpeed($f)
         If $fSpeed < 0.04 Or $fSpeed >= 0.08 Then $bPed = False
     Next
-    _ok($bBus, "bus : 40 a 120 s")
-    _ok($bMoto, "moto : 80 a 150 s")
-    _ok($bPed, "pietons : 30 a 60 s puis 40 a 90 s, vitesse 0.04 a 0.08")
-    _ok($bDirlo, "dirlo : 1 a 2 s apres chaque arrivee")
-    _eq(StreetRules_DelayMs($STREET_DIRLO_FIRST_MIN_S, $STREET_DIRLO_FIRST_MAX_S, 0), 10000, "dirlo : premier depart a 10 s au plus tot")
+    _ok($bPass, "passants : 45 a 90 s entre deux apparitions")
+    _ok($bPed, "pietons : vitesse 0.04 a 0.08")
+    _eq(StreetRules_PassDelayMs(0), 45000, "passants : 45 s au plus tot")
+    _ok(StreetRules_HasPasserSlot(0) And StreetRules_HasPasserSlot(2), "passants : une place tant qu'il y en a moins de 3")
+    _ok(Not StreetRules_HasPasserSlot(3) And Not StreetRules_HasPasserSlot(4), "passants : jamais plus de 3 a la fois")
     _eq(StreetRules_PickPedestrian(2, 0) & StreetRules_PickPedestrian(2, 0.6) & StreetRules_PickPedestrian(1, 0.9), "010", _
             "apparence du pieton tiree parmi les acteurs")
 

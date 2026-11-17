@@ -694,6 +694,11 @@ Func RenderOutGameUi_DrawGameView()
     ; Calque overlay cinematique "sous le HUD" : assombrit la scene mais
     ; laisse le HUD lisible par dessus (ex. extinction de la lumiere). Aplat
     ; uniforme : pas de shake (eviterait une bande non couverte sur un bord).
+    ; Arret maladie a la maison : l'image ondule (issue #1177).
+    OffClassAmbience_ApplyWave($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Maison : lumiere eteinte et halo de l'ordinateur (issue #1177), sous le
+    ; voile des cinematiques.
+    HomeLight_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
     TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     Perf_Begin($PERF_SECTION_HUD)
@@ -726,6 +731,8 @@ Func RenderOutGameUi_DrawGameView()
     ; Overlay tableau "valeur" (clic sur un cadre de la chambre, issue #429) :
     ; par-dessus toute la zone de jeu et le HUD, sans subir le shake.
     ValeurTableau_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Dessin d'enfant de la classe (issue #1177), meme regime.
+    KidsDrawing_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Popup d'achat d'objet (issue #693) : ancree a la tete de James, par-dessus
     ; la zone de jeu et le HUD ; sous l'ErrorOverlay (budget insuffisant).

@@ -620,12 +620,11 @@ Func Render_DrawRoomChrono()
 EndFunc
 
 Func Render_DrawStaffRoomToGraphics($hGraphics)
-    Local $hBG = Render_CreateSolidBrush(0xFF353973)
-
-    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
-
+    ; Pas de fond : le plasma de l.original passe dessous (OffClassAmbience,
+    ; issue #1177).
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EARTH, $STAFF_ROOM_RENDER_X + 0, $STAFF_ROOM_RENDER_Y - 6)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HORLOGE, $STAFF_ROOM_RENDER_X + 215, $STAFF_ROOM_RENDER_Y + 90)
+    ; L'horloge (et sa trotteuse) est animee : DecorAnim_DrawStaffRoomClock, a
+    ; chaque image apres le statique (issue #1177).
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y)
     Render_DrawStaffRoomDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $STAFF_ROOM_RENDER_X + 151, $STAFF_ROOM_RENDER_Y + 23)
@@ -640,33 +639,6 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 22, $STAFF_ROOM_RENDER_Y + 76)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 6, $STAFF_ROOM_RENDER_Y + 74)
-    _GDIPlus_BrushDispose($hBG)
-EndFunc
-
-; Gobelet en vol apres le cafe (issue #593) : dessine le sprite courant (parmi
-; les 4 de gobelet.png) centre sur la position monde du gobelet, a l'echelle
-; monde. No-op tant qu'aucun gobelet ne vole. Dessine par-dessus le mobilier et
-; James (projectile aerien) dans le pipeline de la salle des profs.
-Func Render_DrawStaffRoomCoffeeCup($hGraphics)
-    If $hGraphics = 0 Then
-        Return
-    EndIf
-    If Not $g_bStaffRoomCupFlying Then
-        Return
-    EndIf
-    If $g_aAssets[$ASSET_GOBELET] = 0 Then
-        Return
-    EndIf
-
-    Local $iDstW = $STAFF_ROOM_CUP_FRAME_W * $WORLD_RENDER_SCALE
-    Local $iDstH = $STAFF_ROOM_CUP_FRAME_H * $WORLD_RENDER_SCALE
-    Local $iScreenX = Render_WorldToScreenX($g_iStaffRoomCupWorldX) - Int($iDstW / 2)
-    Local $iScreenY = Render_WorldToScreenY($g_iStaffRoomCupWorldY) - Int($iDstH / 2)
-    Local $iSrcX = $g_iStaffRoomCupFrame * $STAFF_ROOM_CUP_FRAME_W
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_GOBELET], _
-            $iSrcX, 0, $STAFF_ROOM_CUP_FRAME_W, $STAFF_ROOM_CUP_FRAME_H, _
-            $iScreenX, $iScreenY, $iDstW, $iDstH)
 EndFunc
 
 ; Contenu pur du bloc reunion (chaise, table, BN, copies, chaises metal), SANS

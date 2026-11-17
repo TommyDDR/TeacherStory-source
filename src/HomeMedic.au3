@@ -26,8 +26,20 @@
 ; Les choix purs sont dans HomeMedicRules.au3. Rien n'est persiste.
 ; ============================================================================
 
-; Cadre de la bulle de l'infirmiere : au-dessus de sa coiffe.
-Global Const $MEDIC_BUBBLE_GAP_PX = 4
+; Bulle de l'infirmiere : Iso.ambiant(str, left = true) de l'original, a GAUCHE
+; d'elle, pointeur sur le bord droit. Pointe a 16 px a gauche du point de son
+; Iso (spr.x = -w - 20, pointe 4 px plus loin) et headY = 20 px plus bas
+; (iso/Medic.hx) ; la bulle monte depuis la pointe, qui est a 10 px de son bas
+; (ay = h - 10). Unites monde.
+Global Const $MEDIC_BUBBLE_TIP_DX = -16
+Global Const $MEDIC_BUBBLE_TIP_DY = 20
+Global Const $MEDIC_BUBBLE_POINTER_FROM_BOTTOM = 10
+; Calage de l'infirmiere sur le lit de James (retour de jeu, issue #1177).
+Global Const $MEDIC_DRAW_NUDGE_X = -4
+Global Const $MEDIC_DRAW_NUDGE_Y = 2
+; m.fl_visible = false : Iso.applyVisibility fond l'alpha a 0 lineairement en
+; 250 ms ; le pull en cours continue pendant le fondu.
+Global Const $MEDIC_HIDE_FADE_MS = 250
 
 ;--- Etat de la scene ---------------------------------------------------------
 
@@ -45,6 +57,8 @@ Global $g_bHomeMedicThermometer = True
 
 Global $g_bHomeMedicActive = False      ; cree et pas encore detruit
 Global $g_bHomeMedicVisible = False     ; fl_visible
+; Fondu de disparition en cours (ms restantes, 0 = aucun).
+Global $g_fHomeMedicHideLeftMs = 0
 Global $g_iHomeMedicAnim = 0
 Global $g_fHomeMedicAnimMs = 0
 ; Pull courant et son tween (Iso.pull, courbe TBurnIn).
@@ -204,9 +218,15 @@ Func HomeMedic_CbPull($fDx = 0, $fDy = 0, $iMs = 0, $iArg4 = 0)
     HomeMedic_Pull(Number($fDx), Number($fDy), Int($iMs))
 EndFunc
 
-; m.fl_visible = false.
+; m.fl_visible = false : fondu lineaire de $MEDIC_HIDE_FADE_MS, la bulle part
+; avec elle.
 Func HomeMedic_CbHide($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_bHomeMedicVisible = False
+    If Not $g_bHomeMedicVisible Then Return
+    If Anim_IsMuted() Then
+        $g_bHomeMedicVisible = False
+        Return
+    EndIf
+    $g_fHomeMedicHideLeftMs = $MEDIC_HIDE_FADE_MS
 EndFunc
 
 ; m.destroy().
@@ -228,6 +248,7 @@ Func HomeMedic_Spawn()
     HomeMedic_EnsureClipSteps()
     $g_bHomeMedicActive = True
     $g_bHomeMedicVisible = True
+    $g_fHomeMedicHideLeftMs = 0
     $g_fHomeMedicPullX = $MEDIC_START_PULL_X
     $g_fHomeMedicPullY = $MEDIC_START_PULL_Y
     $g_iHomeMedicPullMs = 0
@@ -242,6 +263,7 @@ EndFunc
 Func HomeMedic_Despawn()
     $g_bHomeMedicActive = False
     $g_bHomeMedicVisible = False
+    $g_fHomeMedicHideLeftMs = 0
     $g_sHomeMedicSayText = ""
     $g_fHomeMedicTalkLeftMs = 0
     $g_iHomeMedicPullMs = 0
@@ -255,7 +277,7 @@ EndFunc
 ; animations sont coupees (touche A).
 Func HomeMedic_IsBusy()
     If Not $g_bHomeMedicActive Then Return False
-    Return ($g_iHomeMedicPullMs > 0) Or ($g_sHomeMedicSayText <> "")
+    Return ($g_iHomeMedicPullMs > 0) Or ($g_sHomeMedicSayText <> "") Or ($g_fHomeMedicHideLeftMs > 0)
 EndFunc
 
 ; mc.gotoAndStop(k) : le clip de la pose repart de sa premiere image ; la bouche
@@ -301,6 +323,14 @@ EndFunc
 Func HomeMedic_Tick($fDeltaMs)
     If Not $g_bHomeMedicActive Then Return
     $g_fHomeMedicAnimMs += $fDeltaMs
+
+    If $g_fHomeMedicHideLeftMs > 0 Then
+        $g_fHomeMedicHideLeftMs -= $fDeltaMs
+        If $g_fHomeMedicHideLeftMs <= 0 Then
+            $g_fHomeMedicHideLeftMs = 0
+            $g_bHomeMedicVisible = False
+        EndIf
+    EndIf
 
     If $g_iHomeMedicPullMs > 0 Then
         $g_fHomeMedicPullElapsedMs += $fDeltaMs
@@ -350,8 +380,14 @@ EndFunc
 ; celui de James dans son lit, plus l'ecart de leurs pull.
 Func HomeMedic_GetIsoWorldPoint(ByRef $fX, ByRef $fY)
     Teacher_GetSickBedIsoWorldPoint($fX, $fY)
-    $fX += HomeMedicRules_OffsetFromJamesX($g_fHomeMedicPullX, $g_fHomeMedicPullY)
-    $fY += HomeMedicRules_OffsetFromJamesY($g_fHomeMedicPullX, $g_fHomeMedicPullY)
+    $fX += HomeMedicRules_OffsetFromJamesX($g_fHomeMedicPullX, $g_fHomeMedicPullY) + $MEDIC_DRAW_NUDGE_X
+    $fY += HomeMedicRules_OffsetFromJamesY($g_fHomeMedicPullX, $g_fHomeMedicPullY) + $MEDIC_DRAW_NUDGE_Y
+EndFunc
+
+; Opacite courante : 1, ou le fondu lineaire de m.fl_visible = false.
+Func HomeMedic_GetAlpha()
+    If $g_fHomeMedicHideLeftMs <= 0 Then Return 1.0
+    Return $g_fHomeMedicHideLeftMs / $MEDIC_HIDE_FADE_MS
 EndFunc
 
 ;--- Rendu ----------------------------------------------------------------------
@@ -367,19 +403,28 @@ Func HomeMedic_Draw($hGraphics)
     Local $iDstX = Render_WorldToScreenX(Floor($fX) - $MEDIC_CELL_ORIGIN_X)
     Local $iDstY = Render_WorldToScreenY(Floor($fY) - $MEDIC_CELL_ORIGIN_Y)
     Local $iCell = HomeMedic_GetCell()
+    Local $fAlpha = HomeMedic_GetAlpha()
+    Local $hAttributes = 0
+    ; Handle partage (issue #737), ne pas disposer.
+    If $fAlpha < 0.995 Then $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iCell * $MEDIC_CELL_WIDTH, $g_iHomeMedicAnim * $MEDIC_CELL_HEIGHT, _
-            $MEDIC_CELL_WIDTH, $MEDIC_CELL_HEIGHT, $iDstX, $iDstY, Render_ScaledSize($MEDIC_CELL_WIDTH), Render_ScaledSize($MEDIC_CELL_HEIGHT))
+            $MEDIC_CELL_WIDTH, $MEDIC_CELL_HEIGHT, $iDstX, $iDstY, Render_ScaledSize($MEDIC_CELL_WIDTH), Render_ScaledSize($MEDIC_CELL_HEIGHT), _
+            $hAttributes)
 EndFunc
 
 ; La bulle, dans la couche des textes flottants : le cartouche des repliques du
-; jeu (James, assistants, livreur), au-dessus de la coiffe.
+; jeu (James, assistants, livreur), place comme Iso.ambiant(str, left = true) :
+; a gauche de l'infirmiere, pointeur sur son bord droit. Comme dans l'original,
+; la bulle vit hors du sprite : elle reste pendant le fondu, jusqu'a sa fin de
+; vie ou la destruction de l'infirmiere.
 Func HomeMedic_DrawOverlays($hGraphics)
     If $hGraphics = 0 Or $g_sHomeMedicSayText = "" Then Return
-    If Not $g_bHomeMedicActive Or Not $g_bHomeMedicVisible Then Return
+    If Not $g_bHomeMedicActive Then Return
     Local $fX = 0, $fY = 0
     HomeMedic_GetIsoWorldPoint($fX, $fY)
-    Local $iAnchorX = Render_WorldToScreenX(Floor($fX) - $MEDIC_CELL_ORIGIN_X + Int($MEDIC_CELL_WIDTH / 2))
-    Local $iAnchorY = Render_WorldToScreenY(Floor($fY) - $MEDIC_CELL_ORIGIN_Y)
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY - $MEDIC_BUBBLE_GAP_PX, $g_sHomeMedicSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+    Local $iAnchorX = Render_WorldToScreenX(Floor($fX) + $MEDIC_BUBBLE_TIP_DX)
+    Local $iAnchorY = Render_WorldToScreenY(Floor($fY) + $MEDIC_BUBBLE_TIP_DY)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $g_sHomeMedicSayText, _
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, 0, 220, False, 0, _
+            $POPUP_POINTER_RIGHT, Render_ScaledSize($MEDIC_BUBBLE_POINTER_FROM_BOTTOM))
 EndFunc

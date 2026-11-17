@@ -11,7 +11,7 @@
 ;  Declarations en tete (visibles du hover block main.au3) ; fonctions en
 ;  fin de fichier.
 ; =====================================================================
-Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER
+Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER, $HOME_HIT_LIGHT_SWITCH
 Global Const $HOME_CAND_ASSET = $HT_COL_USER0
 Global Const $HOME_CAND_WX = $HT_COL_USER0 + 1
 Global Const $HOME_CAND_WY = $HT_COL_USER0 + 2
@@ -63,10 +63,8 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
 EndFunc
 
 Func Render_DrawHomeToGraphics($hGraphics)
-    Local $hBG = Render_CreateSolidBrush($COLOR_DARK_NAVY)
-
-    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBG)
-
+    ; Pas de fond : le plasma de l.original passe dessous (OffClassAmbience,
+    ; issue #1177).
     Render_DrawHomeDoorToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 8, $HOME_RENDER_Y + 5)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_SOL_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_SOL_CHAMBRE), $HOME_RENDER_X, $HOME_RENDER_Y)
@@ -79,7 +77,6 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
 
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
-    _GDIPlus_BrushDispose($hBG)
 EndFunc
 
 Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
@@ -414,6 +411,8 @@ Func Scene_HandleHomeValeurFrameClick($iMouseX, $iMouseY)
         Return True
     EndIf
     If $iId = $VALEUR_HOVER_EMPTY Then
+        ; Arret maladie : replique de delire (Iso.setAmbiantDesc, issue #1177).
+        If HomeMedic_IsSickAtHome() Then Return OffClassAmbience_SickDecorSay()
         Return Room_StartDecorSay("UnknownAncestorDesc")
     EndIf
     Return False
@@ -465,6 +464,23 @@ Func __HomeAddHitCand(ByRef $aCand, ByRef $iRow, $iKind, $iAsset, $iWorldX, $iWo
     $iRow += 1
 EndFunc
 
+; Interrupteur : boite seule (il est peint dans le mur), sans asset.
+Func __HomeAddSwitchCand(ByRef $aCand, ByRef $iRow)
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    HomeLight_GetSwitchScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    $aCand[$iRow][$HT_COL_TESTER] = ""
+    $aCand[$iRow][$HT_COL_L] = $iLeft
+    $aCand[$iRow][$HT_COL_T] = $iTop
+    $aCand[$iRow][$HT_COL_R] = $iRight
+    $aCand[$iRow][$HT_COL_B] = $iBottom
+    $aCand[$iRow][$HT_COL_ID] = $HOME_HIT_LIGHT_SWITCH
+    $aCand[$iRow][$HOME_CAND_ASSET] = 0
+    $aCand[$iRow][$HOME_CAND_WX] = 0
+    $aCand[$iRow][$HOME_CAND_WY] = 0
+    $aCand[$iRow][$HOME_CAND_DECOR_IDX] = -1
+    $iRow += 1
+EndFunc
+
 Func __HomeAddDecorCand(ByRef $aCand, ByRef $iRow, $aItems, $iDecorIndex)
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_DECOR, $aItems[$iDecorIndex][$HOME_DECOR_ASSET], _
             $aItems[$iDecorIndex][$HOME_DECOR_WX], $aItems[$iDecorIndex][$HOME_DECOR_WY], True, $iDecorIndex)
@@ -473,9 +489,11 @@ EndFunc
 ; Construit la liste des candidats interactifs de la chambre, arriere->avant.
 Func Scene_BuildHomeHitCandidates()
     Local $aItems = Scene_BuildHomeDecorItems()
-    Local $aCand[9][$HOME_CAND_COLS]
+    Local $aCand[10][$HOME_CAND_COLS]
     Local $iRow = 0
 
+    ; Interrupteur (issue #1177) : sur le mur, derriere tout le mobilier.
+    __HomeAddSwitchCand($aCand, $iRow)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 2) ; table de chevet
     __HomeAddDecorCand($aCand, $iRow, $aItems, 1) ; lit
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COUCH, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, True) ; canape (repos)
@@ -528,6 +546,7 @@ EndFunc
 ; Nom (cle L10n) de l'objet de decor du dessus, ou "" si l'objet du dessus
 ; n'est pas un decor (canape/ordi/copies) ou rien. Consomme le cache.
 Func Scene_GetHomeDecorHoverNameResolved()
+    If $g_iHomeHoverKind = $HOME_HIT_LIGHT_SWITCH Then Return "LightSwitch"
     If $g_iHomeHoverKind <> $HOME_HIT_DECOR Or $g_iHomeHoverDecorIndex < 0 Then
         Return ""
     EndIf
@@ -551,10 +570,13 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
             Return Teacher_StartCorrectCopiesAction()
         Case $HOME_HIT_COMPUTER
             Return Teacher_StartShareExperienceAction()
+        Case $HOME_HIT_LIGHT_SWITCH
+            Return HomeLight_StartSwitch()
         Case $HOME_HIT_DECOR
             If $iDecorIndex < 0 Then
                 Return False
             EndIf
+            If HomeMedic_IsSickAtHome() Then Return OffClassAmbience_SickDecorSay()
             Local $aItems = Scene_BuildHomeDecorItems()
             Return Room_StartDecorSay($aItems[$iDecorIndex][$HOME_DECOR_DESC_KEY])
     EndSwitch

@@ -132,7 +132,7 @@ Func Test_SfxVariants()
     ; Les quatre points de jeu des deux familles tirent bien leur son.
     Local $aSites[4][3] = [ _
             ["ClassroomObject.au3", "ClassroomObject_Land", "SfxVariants_PickDrop()"], _
-            ["RoomCutscenes.au3", "StaffRoom_UpdateCoffeeCup", "SfxVariants_PickDrop()"], _
+            ["SceneScoreBook.au3", "SceneScoreBook_StaffCoffee", "$SFX_FAMILY_DROP"], _
             ["DecorFx.au3", "DecorFx_TriggerSkullyHop", "SfxVariants_PickHandUp()"], _
             ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "SfxVariants_PickHandUp()"] _
             ]

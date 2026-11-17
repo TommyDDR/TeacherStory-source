@@ -38,10 +38,6 @@ Global Const $SKATER_TRAVEL_K_DISTANCE = $STREET_ACTOR_TRAVEL_K_DISTANCE  ; dist
 Global Const $SKATER_K_DESPAWN = $SKATER_K_SPAWN - $SKATER_TRAVEL_K_DISTANCE ; k de fin, hors champ bas-gauche
 Global Const $SKATER_SPEED_K = Speed_ToAxisK($SPEED_SKATE)  ; plus rapide que le passant a pied
 
-; --- Cadence d'apparition (comme PassantDog / CorridorProf) -----------------
-Global Const $SKATER_SPAWN_MIN_MS = 30000
-Global Const $SKATER_SPAWN_MAX_MS = 90000
-
 ; --- Offsets des sprites, relatifs a la position courante sur l'axe (a
 ; recalibrer a l'oeil) -------------------------------------------------------
 Global Const $SKATER_BODY_OFFSET_X = 0
@@ -72,7 +68,7 @@ Global $g_hSkaterHopActiveTimer = 0
 Func Skater_ConfigureStreetActor()
     StreetActor_Configure($STREET_ACTOR_SKATER, $SKATER_LINE_OFFSET_X, $SKATER_LINE_OFFSET_Y, _
             $SKATER_AXIS_DX, $SKATER_AXIS_DY, $SKATER_K_SPAWN, $SKATER_K_DESPAWN, _
-            $SKATER_SPEED_K, $SKATER_SPAWN_MIN_MS, $SKATER_SPAWN_MAX_MS)
+            $SKATER_SPEED_K)
 EndFunc
 
 ; Au depart : aucun saut en cours, on tire le delai du premier.

@@ -9,16 +9,20 @@
 ;
 ; Vitesses en cases par image de l'original (30 images/s, 1 case = 15,65 unites
 ; monde), montee en vitesse d'Iso.update (accelMul += accel a chaque image).
-; - Bus : premier passage 40 a 120 s apres l'entree, puis 40 a 120 s apres
-;   chaque passage. Arrive a 0.13 (accel 0.03) sur 9 cases, s'arrete, repart
-;   5 s apres son depart a 0.25 ; freins 2 s puis 4,5 s apres son depart.
-; - Moto : 0.2 (accel 0.03), toutes les 80 a 150 s ; jamais en sciences ni avec
-;   Eddy ; jamais en meme temps que le bus (chacun attend que l'autre ait fini).
-; - Pietons : un a la fois, vitesse tiree entre 0.04 et 0.08, apparence tiree ;
-;   le premier 30 a 60 s apres l'entree, puis 40 a 90 s apres chaque passage.
+; - Bus : arrive a 0.13 (accel 0.03) sur 9 cases, s'arrete, repart 5 s apres son
+;   depart a 0.25 ; freins 2 s puis 4,5 s apres son depart.
+; - Moto : 0.2 (accel 0.03) ; jamais en sciences ni avec Eddy ; jamais en meme
+;   temps que le bus (chacun attend que l'autre ait fini).
+; - Pietons : un a la fois, vitesse tiree entre 0.04 et 0.08, apparence tiree.
 ;   (Pedestrian.newOne tire un sens puis force goingLeft : toujours le meme.)
-; - Dirlo : 0.028 ; part 10 a 20 s apres l'entree, puis 1 a 2 s apres chaque
-;   arrivee.
+; - Dirlo : 0.028.
+;
+; Cadence (issue #1177, choix utilisateur, a la place de celles de l'original qui
+; faisaient repasser le dirlo toutes les 1 a 2 s) : chaque passant (bus, moto,
+; pietons, skateur, voleur, dirlo) attend 45 a 90 s entre deux apparitions, le
+; premier passage compris (compte depuis la fin de l'arrivee en classe), et
+; jamais plus de 3 passants a la fois : un passant dont le delai est echu attend
+; qu'une place se libere.
 
 Global Const $STREET_FPS = 30
 Global Const $STREET_CASE_PX = 15.652476
@@ -27,10 +31,13 @@ Global Const $STREET_SCIENCE_CLASSROOM = 2
 
 Global Const $STREET_VEHICLE_ACCEL = 0.03
 
+; Cadence commune des passants et plafond de passants simultanes (issue #1177).
+Global Const $STREET_PASS_DELAY_MIN_S = 45
+Global Const $STREET_PASS_DELAY_MAX_S = 90
+Global Const $STREET_MAX_ACTIVE_PASSERS = 3
+
 Global Const $STREET_BUS_ARRIVE_SPEED = 0.13
 Global Const $STREET_BUS_LEAVE_SPEED = 0.25
-Global Const $STREET_BUS_CADENCE_MIN_S = 40
-Global Const $STREET_BUS_CADENCE_MAX_S = 120
 ; Trajet d'arrivee de l'original : de y = -10 a y = -1.
 Global Const $STREET_BUS_ROUTE_CASES = 9
 Global Const $STREET_BUS_LEAVE_AT_MS = 5000
@@ -42,21 +49,11 @@ Global Const $STREET_BUS_START_VOLUME = 0.1
 Global Const $STREET_BUS_PAN = 0.6
 
 Global Const $STREET_MOTO_SPEED = 0.2
-Global Const $STREET_MOTO_CADENCE_MIN_S = 80
-Global Const $STREET_MOTO_CADENCE_MAX_S = 150
 
 Global Const $STREET_PEDESTRIAN_SPEED_MIN = 0.04
 Global Const $STREET_PEDESTRIAN_SPEED_MAX = 0.08
-Global Const $STREET_PEDESTRIAN_FIRST_MIN_S = 30
-Global Const $STREET_PEDESTRIAN_FIRST_MAX_S = 60
-Global Const $STREET_PEDESTRIAN_NEXT_MIN_S = 40
-Global Const $STREET_PEDESTRIAN_NEXT_MAX_S = 90
 
 Global Const $STREET_DIRLO_SPEED = 0.028
-Global Const $STREET_DIRLO_FIRST_MIN_S = 10
-Global Const $STREET_DIRLO_FIRST_MAX_S = 20
-Global Const $STREET_DIRLO_NEXT_MIN_S = 1
-Global Const $STREET_DIRLO_NEXT_MAX_S = 2
 
 ; Vitesse en cases par image -> unites monde par seconde.
 Func StreetRules_CasesPerFrameToPxPerSec($fCasesPerFrame)
@@ -67,6 +64,16 @@ EndFunc
 ; $fRandom dans [0, 1[.
 Func StreetRules_DelayMs($fMinS, $fMaxS, $fRandom)
     Return ($fMinS + $fRandom * ($fMaxS - $fMinS)) * 1000
+EndFunc
+
+; Delai avant la prochaine apparition d'un passant, en ms ; $fRandom dans [0, 1[.
+Func StreetRules_PassDelayMs($fRandom)
+    Return StreetRules_DelayMs($STREET_PASS_DELAY_MIN_S, $STREET_PASS_DELAY_MAX_S, $fRandom)
+EndFunc
+
+; Un passant de plus peut-il partir quand $iActive sont deja en route ?
+Func StreetRules_HasPasserSlot($iActive)
+    Return $iActive < $STREET_MAX_ACTIVE_PASSERS
 EndFunc
 
 ; Vitesse d'un pieton pour un tirage $fRandom dans [0, 1[.

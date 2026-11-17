@@ -5,8 +5,9 @@
 ; Prof d'ambiance dans le couloir de la classe (issue #626)
 ; ----------------------------------------------------------------------------
 ; Evenement purement decoratif de la scene ecole : le dirlo de l'original
-; (Director.hx, US #1166) -- 10 a 20 s apres l'entree en classe, puis 1 a 2 s
-; apres chaque traversee, un autre prof traverse le couloir a cote de la classe --
+; (Director.hx, US #1166) -- 45 a 90 s apres la fin de l'arrivee en classe, puis
+; apres chaque traversee (cadence commune des passants, issue #1177), un autre
+; prof traverse le couloir a cote de la classe --
 ; le meme emplacement que James lors de la cinematique d'entree en cours
 ; (School_BuildArrivalCutscene, node JAMES_COULOIR -> porte), mais dans le
 ; SENS INVERSE : de haut en bas (une seule traversee, puis il disparait et le
@@ -45,13 +46,6 @@ Global Const $CORRIDOR_PROF_HEAD_MIDDLE = 1
 Global Const $CORRIDOR_PROF_HEAD_RIGHT = 2
 
 ; --- Reglages ----------------------------------------------------------------
-; Cadence : celle du dirlo de l'original (Director.hx, US #1166), 10 a 20 s
-; apres l'entree en classe, puis 1 a 2 s apres chaque traversee.
-Global Const $CORRIDOR_PROF_FIRST_MIN_MS = $STREET_DIRLO_FIRST_MIN_S * 1000
-Global Const $CORRIDOR_PROF_FIRST_MAX_MS = $STREET_DIRLO_FIRST_MAX_S * 1000
-Global Const $CORRIDOR_PROF_SPAWN_MIN_MS = $STREET_DIRLO_NEXT_MIN_S * 1000
-Global Const $CORRIDOR_PROF_SPAWN_MAX_MS = $STREET_DIRLO_NEXT_MAX_S * 1000
-
 Global Const $CORRIDOR_PROF_WALK_FRAME_MS = $WALK_FRAME_DEFAULT_MS     ; cadence des frames de marche
 
 ; Tete : temps passe au milieu avant de tourner (aleatoire), et duree d'un
@@ -142,17 +136,18 @@ EndFunc
 
 Func CorridorProf_Reset()
     $g_iCorridorProfState = $CORRIDOR_PROF_STATE_HIDDEN
-    CorridorProf_ArmSpawnTimer(True)
+    CorridorProf_ArmSpawnTimer()
 EndFunc
 
-; $bFirst : premier depart du cours.
-Func CorridorProf_ArmSpawnTimer($bFirst = False)
+; Delai avant la prochaine traversee (cadence commune des passants, #1177).
+Func CorridorProf_ArmSpawnTimer()
     $g_hCorridorProfSpawnTimer = TimerInit()
-    If $bFirst Then
-        $g_iCorridorProfSpawnDelayMs = Random($CORRIDOR_PROF_FIRST_MIN_MS, $CORRIDOR_PROF_FIRST_MAX_MS, 1)
-    Else
-        $g_iCorridorProfSpawnDelayMs = Random($CORRIDOR_PROF_SPAWN_MIN_MS, $CORRIDOR_PROF_SPAWN_MAX_MS, 1)
-    EndIf
+    $g_iCorridorProfSpawnDelayMs = StreetRules_PassDelayMs(Random())
+EndFunc
+
+; Vrai pendant une traversee (compte dans le plafond des passants, #1177).
+Func CorridorProf_IsWalking()
+    Return ($g_iCorridorProfState = $CORRIDOR_PROF_STATE_WALKING)
 EndFunc
 
 ; Force une traversee immediate (touche T, issue #772), si aucun prof n'est
@@ -194,8 +189,9 @@ Func CorridorProf_Update()
     Switch $g_iCorridorProfState
         Case $CORRIDOR_PROF_STATE_HIDDEN
             If $g_hCorridorProfSpawnTimer = 0 Then
-                CorridorProf_ArmSpawnTimer(True)
-            ElseIf TimerDiff($g_hCorridorProfSpawnTimer) >= $g_iCorridorProfSpawnDelayMs Then
+                CorridorProf_ArmSpawnTimer()
+            ElseIf TimerDiff($g_hCorridorProfSpawnTimer) >= $g_iCorridorProfSpawnDelayMs _
+                    And StreetActor_HasPasserSlot() Then
                 CorridorProf_Spawn()
             EndIf
 

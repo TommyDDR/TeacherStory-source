@@ -81,6 +81,14 @@
 ; dependance au jeu (tests/test_home_medic.au3).
 #include "MedicClipsData.au3"
 #include "HomeMedicRules.au3"
+; Animations de decor tirees du .fla de l'original (#1177) : feuilles generees
+; par tools/build_decor_anims.au3 et choix purs (etapes, lumiere des fenetres).
+; Sans dependance au jeu (tests/test_decor_anims.au3), lus par DecorAnims.au3.
+#include "DecorAnimsData.au3"
+#include "DecorAnimRules.au3"
+; Ambiance hors classe de l.original (#1177) : couleurs du plasma, octaves,
+; cadences, vague. Sans dependance au jeu (tests/test_off_class_ambience.au3).
+#include "OffClassAmbienceRules.au3"
 ; Parole de James deformee sous le chapeau templier (#1154). Sans dependance au
 ; jeu (tests/test_teacher_speech.au3), lu par TeacherCutscene.au3.
 #include "TeacherSpeech.au3"
@@ -640,22 +648,10 @@ Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X = $STAFF_ROOM_RENDER_X + 
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y = $STAFF_ROOM_RENDER_Y + 28
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 1
 Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y = 5
-; Jet du gobelet apres le cafe (issue #593) : le gobelet (assets/images/
-; teachers_room/gobelet.png, 4 sprites de 4x3) part de la main de James (offset
-; monde depuis ses pieds) et decrit une parabole jusqu'a l'ouverture de la
-; corbeille (dessinee a RENDER + 151,23 ; ouverture ~ centre haut). Etat pilote
-; par StaffRoom_LaunchCoffeeCup / _UpdateCoffeeCup, rendu par
-; Render_DrawStaffRoomCoffeeCup.
-Global Const $STAFF_ROOM_CUP_FRAME_W = 4
-Global Const $STAFF_ROOM_CUP_FRAME_H = 3
-Global Const $STAFF_ROOM_CUP_FRAME_COUNT = 4
-Global Const $STAFF_ROOM_CUP_HAND_OFFSET_X = -1
-Global Const $STAFF_ROOM_CUP_HAND_OFFSET_Y = -30
+; Gobelet du cafe (salle des profs, issue #1177) : il vise l.ouverture de la
+; corbeille, dessinee a RENDER + 151,23 (StaffRoom_CbLaunchCoffeeCup).
 Global Const $STAFF_ROOM_CUP_TARGET_X = $STAFF_ROOM_RENDER_X + 155
 Global Const $STAFF_ROOM_CUP_TARGET_Y = $STAFF_ROOM_RENDER_Y + 24
-Global Const $STAFF_ROOM_CUP_FLIGHT_MS = 1000
-Global Const $STAFF_ROOM_CUP_ARC_PX = 40
-Global Const $STAFF_ROOM_CUP_SPIN_FRAME_MS = 80
 ; Glisse en ligne droite de James (pull sur un meuble, US #1165) : quelques
 ; points au plus.
 Global Const $SCENE_PATH_MAX_POINTS = 20
@@ -1294,7 +1290,6 @@ Global Enum _
     $ASSET_DOSSIER_METAL_FLIP, _
     $ASSET_CHAISE_PROF, _
     $ASSET_MACHINE_CAFE, _
-    $ASSET_GOBELET, _
     $ASSET_TABLE_REU, _
     $ASSET_BN, _
     $ASSET_CHAISE_METAL, _
@@ -1738,18 +1733,6 @@ Global $g_aTeacherHpChanges[0][$TEACHER_FLOAT_COLS]
 ; rgb contour (-1 = aucun), taille de police,
 ; hauteur de montee en px (-1 = $TCS_TAP_TEXT_RISE_PX)].
 Global $g_aTeacherTapTexts[0][10]
-; Etat du gobelet en vol (salle des profs, issue #593). Actif entre le lancer
-; (StaffRoom_LaunchCoffeeCup) et l'arrivee dans la corbeille. Depart/cible en
-; coordonnees monde, timer pour la parabole + le defilement des 4 sprites.
-Global $g_bStaffRoomCupFlying = False
-Global $g_iStaffRoomCupStartX = 0
-Global $g_iStaffRoomCupStartY = 0
-Global $g_iStaffRoomCupTargetX = 0
-Global $g_iStaffRoomCupTargetY = 0
-Global $g_hStaffRoomCupTimer = 0
-Global $g_iStaffRoomCupWorldX = 0
-Global $g_iStaffRoomCupWorldY = 0
-Global $g_iStaffRoomCupFrame = 0
 Global $g_aParticles[0][13]
 Global $g_aShockwaves[0][4]
 ; Textures de nuage de fumee (transition pyjama, issue #539) pre-cuites une fois
@@ -1956,6 +1939,9 @@ Global Enum _
         $HUD_SLOT_ACTION, _
         $HUD_SLOT_SKILL_ADD
 Global $g_aWallStreetWindowSun[3][4]
+; Fenetre en train de se fermer (lumiere en faisceau etroit, issue #1177) :
+; TimerInit() du clic, 0 sinon.
+Global $g_aWallStreetWindowCloseTimer[3][4]
 Global $g_iHudHoverType = $HUD_SLOT_NONE
 Global $g_iHudHoverIndex = -1
 ; True quand le curseur est au-dessus de la vue de jeu : dans ce cas
@@ -2230,6 +2216,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeDecoration.au3"
 #include "HomeUnlocks.au3"
 #include "ValeurTableau.au3"
+#include "KidsDrawing.au3"
 #include "ErrorOverlay.au3"
 #include "PetUnlockOverlay.au3"
 #include "BuyPopup.au3"
@@ -2256,6 +2243,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Vieux.au3"
 #include "RenderEffects.au3"
 #include "DecorFx.au3"
+#include "DecorAnims.au3"
 #include "ForeignAssistant.au3"
 #include "SoundSystem.au3"
 #include "SavePersistence.au3"
@@ -2269,6 +2257,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "GoodMorningSplash.au3"
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
+#include "HomeLight.au3"
+#include "HomeLight.au3"
 #include "SkillCast.au3"
 #include "StudentHeadTraits.au3"
 ; Effets d'etat temporises (US #1000) : apres StudentStateVfx.au3 (dont il reprend
@@ -2325,6 +2315,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "TeacherTired.au3"
 ; Visite de l'infirmiere en arret maladie (issue #1151), jouee sur le meme moteur.
 #include "HomeMedic.au3"
+#include "OffClassAmbience.au3"
 ; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
 #include "GroundGlow.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
@@ -2575,6 +2566,7 @@ Func Game_FinalizeLoadedState()
         Bus_ResetForCourse()
         StreetActor_ResetAll()
         JamesScooter_Reset()
+        Scene_RandomizeWallStreetWindows()
     EndIf
     Skills_EnsureTeacherState()
     ; Partie chargee : James fatigue s'il se retrouve a la maison, comme a toute
@@ -2965,7 +2957,6 @@ Func Render_LoadAssets()
     EndIf
     $g_aAssets[$ASSET_CHAISE_PROF] = Render_LoadImage("assets/images/teachers_room/chaise_prof.png")
     $g_aAssets[$ASSET_MACHINE_CAFE] = Render_LoadImage("assets/images/teachers_room/machine-a-café.png")
-    $g_aAssets[$ASSET_GOBELET] = Render_LoadImage("assets/images/teachers_room/gobelet.png")
     $g_aAssets[$ASSET_TABLE_REU] = Render_LoadImage("assets/images/teachers_room/table-réu2.png")
     $g_aAssets[$ASSET_BN] = Render_LoadImage("assets/images/teachers_room/BN.png")
     $g_aAssets[$ASSET_CHAISE_METAL] = Render_LoadImage("assets/images/teachers_room/chaiseb1.png")
@@ -5302,6 +5293,14 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Dessin d'enfant (issue #1177) : modal de la meme facon, un clic le ferme.
+        If KidsDrawing_IsOpen() Then
+            Input_ResetSceneHover()
+            If $bLeftPressed Or $bRightPressed Then KidsDrawing_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         ; Overlay de message d'erreur (issue #644) : modal. Un clic (gauche ou
         ; droit) n'importe ou le ferme et est consomme ; aucune autre action.
         If ErrorOverlay_IsOpen() Then
@@ -5727,7 +5726,6 @@ Func Game_Update()
     ForeignAssistant_Update()
     RenderOutGameUi_UpdateHoverArrowAnimation()
     SkillRoulette_Update()
-    StaffRoom_UpdateCoffeeCup()
     ; Livreur de packs (US #830) : hors du bloc "ecole" pour que le filet de
     ; secours (credit de l'objet paye + remise a zero) joue aussi si la scene
     ; change en pleine livraison. No-op tant qu'aucune livraison n'est en cours.
@@ -5735,6 +5733,9 @@ Func Game_Update()
     ; Visite de l'infirmiere (issue #1151) : declenchee a l'arrivee a la maison en
     ; arret maladie, rangee (boucle sick.wav comprise) des qu'on en sort.
     HomeMedic_Update()
+    ; Ambiance hors classe (issue #1177) : plasma, objets perdus, feuilles et
+    ; eclairs de la salle des profs, gemissements de l.arret maladie.
+    OffClassAmbience_Update()
     ; Mises en scene de skill mises a jour dans TOUTES les scenes (colonne
     ; $SKILLMOD_UPDATE_ALWAYS du registre) : « Exercice », « Fusil hypodermique »
     ; et « Sonnerie ». Hors du bloc « ecole » a dessein -- c'est ce qui rabaisse le
@@ -5784,7 +5785,9 @@ Func Game_Update()
         ; qu'il avance des la frame de son depart.
         StudentPaperPlane_Update()
         CourseAssistant_UpdateDwayneSeatParticles()
-        If Not Anim_IsDisabled() Then CorridorProf_Update()
+        ; Le dirlo du couloir est un passant : retenu, lui aussi, jusqu'a la fin
+        ; de l'arrivee en classe (issue #1177).
+        If $bStreetActorsFree Then CorridorProf_Update()
         Student_UpdateHeadTurns()
         Student_UpdateLossIcons()
         Student_UpdatePopIcons()
@@ -6198,6 +6201,14 @@ Func Render_DrawScene()
     If Scene_IsSchool() And Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = 0 And $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         Render_DrawActiveRoomMaskedWallOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
+    ; Decor anime de l'original (issue #1177), sorti des couches statiques et
+    ; redessine a sa place : aquarium et lumiere des fenetres de la salle active,
+    ; horloge sous la salle des profs.
+    If Scene_IsSchool() Then
+        Render_DrawActiveRoomLiveDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ElseIf Scene_IsStaffRoom() Then
+        DecorAnim_DrawStaffRoomClock($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
     Perf_End($PERF_SECTION_STATIC)
     Render_DrawShockwaves()
 
@@ -6314,7 +6325,7 @@ Func Render_DrawScene()
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
         Render_DrawRoomChrono()
-        Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
+        OffClassAmbience_DrawHomeDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
         HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6345,7 +6356,6 @@ Func Render_DrawScene()
         Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Render_DrawStaffRoomCoffeeCup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_FOREGROUND)
     Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawParticles()

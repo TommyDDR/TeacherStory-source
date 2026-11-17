@@ -43,6 +43,10 @@ Global $g_mXflAnchorInstances[]
 Global $g_mXflAnchorLibraries[]
 ; Clips imbriques figes sur une image donnee (nom de bibliotheque -> image).
 Global $g_mXflRestFrames[]
+; Instances d'un element de bibliotheque decalees au rendu, dans le repere du
+; canevas (nom de bibliotheque -> [dx, dy]) : retouche de calage voulue par le
+; jeu sur un detail du clip (issue #1177 : l'ecran de l'ordinateur).
+Global $g_mXflLibraryOffsets[]
 ; Ancres relevees au dernier rendu : [n][0] = cle, [n][1] = matrice composee,
 ; [n][2] = symbole de l'instance.
 Global $g_aXflAnchors[0][3]
@@ -692,6 +696,10 @@ Func __Xfl_RenderElement($hGraphics, $mEl, $iLocal, $aM, $aCt, $iTime, $sAnchorP
     ; sa position, qui sert au generateur).
     __Xfl_RecordAnchor($mEl, $aM, $sAnchorPrefix)
     If $mEl.inst <> "" And MapExists($g_mXflHiddenInstances, $mEl.inst) Then Return
+    If $mEl.lib <> "" And MapExists($g_mXflLibraryOffsets, $mEl.lib) Then
+        Local $aOffset = $g_mXflLibraryOffsets[$mEl.lib]
+        $aM = Xfl_MatrixMul(Xfl_MatrixTranslate($aOffset[0], $aOffset[1]), $aM)
+    EndIf
 
     Switch $mEl.kind
         Case "bitmap"
