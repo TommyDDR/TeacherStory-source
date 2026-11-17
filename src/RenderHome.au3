@@ -313,9 +313,9 @@ Func Render_GetHomeCorrectZOrderStage()
             If $g_bCorrectCopiesOverTable Then Return $HOME_CORRECT_ZORDER_ALL_BEHIND
             Return $HOME_CORRECT_ZORDER_CHAIR_BEHIND
         Case $TEACHER_ACTION_PHASE_MOVE_TO_TARGET
-            ; Dernier point du chemin = CORRECT_CHAIR, l'avant-dernier =
-            ; CORRECT_CHAIR_EXIT : James l'a passe des qu'il vise le dernier.
-            If $g_iSceneMovePathIndex >= $g_iSceneMovePathCount - 1 Then Return $HOME_CORRECT_ZORDER_CHAIR_BEHIND
+            ; James a atteint CORRECT_CHAIR_EXIT par la grille et glisse vers
+            ; la chaise (US #1165).
+            If $g_iSceneMovePathCount > 0 And Not NavClass_TeacherIsMoving() Then Return $HOME_CORRECT_ZORDER_CHAIR_BEHIND
         Case $TEACHER_ACTION_PHASE_MOVE_TO_EXIT
             Return $HOME_CORRECT_ZORDER_CHAIR_BEHIND
     EndSwitch
@@ -330,9 +330,8 @@ Func Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
 EndFunc
 
 Func Render_IsTeacherInFrontOfHomeSdbWall()
-    ScenePath_EnsureGraphsInitialized()
-    Local $iNodeX = ScenePath_GetNodeWorldX($SCENE_TYPE_HOME, $HOME_PATH_NODE_SDB)
-    Local $iNodeY = ScenePath_GetNodeWorldY($SCENE_TYPE_HOME, $HOME_PATH_NODE_SDB)
+    Local $iNodeX = $HOME_SDB_WALL_REF_X
+    Local $iNodeY = $HOME_SDB_WALL_REF_Y
     Local $iTeacherIsoX = 0
     Local $iTeacherIsoY = 0
     Local $iNodeIsoX = 0

@@ -205,8 +205,9 @@ Func Test_SpeedScale()
     EndIf
 
     ; Neuf acteurs d'axe a ce jour : passant + chien, skateboarder, voleur,
-    ; vieux, moto, bus, scooter de James, livreur, prof de couloir.
-    _eq(UBound($aDecls), 9, "les 9 vitesses d'axe sont declarees")
+    ; vieux, moto, bus, scooter de James, livreur, prof de couloir ; le bus a
+    ; deux vitesses, a l'arrivee et au depart (US #1166).
+    _eq(UBound($aDecls), 10, "les 10 vitesses d'axe sont declarees")
 
     Local $sHardcoded = ""
     For $i = 0 To UBound($aDecls) - 1

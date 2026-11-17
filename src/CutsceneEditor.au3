@@ -187,15 +187,15 @@ Func CutsceneEditor_RebuildSceneLibrary()
 
     Switch $g_tScene[$SCENE_ACTIVE_TYPE]
         Case $SCENE_TYPE_STAFF_ROOM
-            CutsceneEditor_RegisterSceneCutscene("staff rest", "Room_BuildRestCutscene", $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_REST_COUCH, $STAFF_ROOM_PATH_NODE_REST_EXIT)
-            CutsceneEditor_RegisterSceneCutscene("staff correct", "Room_BuildCorrectCutscene", $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR, $STAFF_ROOM_PATH_NODE_CORRECT_EXIT)
-            CutsceneEditor_RegisterSceneCutscene("staff share", "Room_BuildShareExperienceCutscene", $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT, $STAFF_ROOM_PATH_NODE_COMPUTER)
+            CutsceneEditor_RegisterSceneCutscene("staff rest", "Room_BuildRestCutscene", $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_REST_COUCH, $NAV_STAFF_SPOT_REST_EXIT)
+            CutsceneEditor_RegisterSceneCutscene("staff correct", "Room_BuildCorrectCutscene", $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_CORRECT_CHAIR, $NAV_STAFF_SPOT_CORRECT_EXIT)
+            CutsceneEditor_RegisterSceneCutscene("staff share", "Room_BuildShareExperienceCutscene", $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_COMPUTER_EXIT, $NAV_STAFF_SPOT_COMPUTER)
             CutsceneEditor_RegisterSceneCutscene("staff go class", "StaffRoom_BuildGoToClassCutscene")
 
         Case $SCENE_TYPE_HOME
-            CutsceneEditor_RegisterSceneCutscene("home rest", "Room_BuildRestCutscene", $SCENE_TYPE_HOME, $HOME_PATH_NODE_REST_COUCH, $HOME_PATH_NODE_REST_EXIT)
-            CutsceneEditor_RegisterSceneCutscene("home correct", "Room_BuildCorrectCutscene", $SCENE_TYPE_HOME, $HOME_PATH_NODE_CORRECT_CHAIR, $HOME_PATH_NODE_CORRECT_CHAIR_EXIT)
-            CutsceneEditor_RegisterSceneCutscene("home share", "Room_BuildShareExperienceCutscene", $SCENE_TYPE_HOME, $HOME_PATH_NODE_COMPUTER_EXIT, $HOME_PATH_NODE_COMPUTER)
+            CutsceneEditor_RegisterSceneCutscene("home rest", "Room_BuildRestCutscene", $SCENE_TYPE_HOME, $NAV_HOME_SPOT_REST_COUCH, $NAV_HOME_SPOT_REST_EXIT)
+            CutsceneEditor_RegisterSceneCutscene("home correct", "Room_BuildCorrectCutscene", $SCENE_TYPE_HOME, $NAV_HOME_SPOT_CORRECT_CHAIR, $NAV_HOME_SPOT_CORRECT_CHAIR_EXIT)
+            CutsceneEditor_RegisterSceneCutscene("home share", "Room_BuildShareExperienceCutscene", $SCENE_TYPE_HOME, $NAV_HOME_SPOT_COMPUTER_EXIT, $NAV_HOME_SPOT_COMPUTER)
             CutsceneEditor_RegisterSceneCutscene("home go bed", "Home_BuildGoToBedCutscene")
 
         Case $SCENE_TYPE_SCHOOL

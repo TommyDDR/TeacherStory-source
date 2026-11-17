@@ -101,9 +101,10 @@ Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRe
         $iRepeat = 1
     EndIf
 
-    Local $iSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
-    Local $iWorldX = ScenePath_GetNodeWorldX($iSceneType, $iNode)
-    Local $iWorldY = ScenePath_GetNodeWorldY($iSceneType, $iNode)
+    Local $fWorldX = 0, $fWorldY = 0
+    If Not TeacherCutscene_ResolveSpotWorld(Int($g_tScene[$SCENE_ACTIVE_TYPE]), $iNode, $fWorldX, $fWorldY) Then Return
+    Local $iWorldX = Int($fWorldX)
+    Local $iWorldY = Int($fWorldY)
     Local $iBaseX = Render_WorldToScreenX($iWorldX) + Render_ScaledOffset($iOffsetX)
     Local $iBaseY = Render_WorldToScreenY($iWorldY) + Render_ScaledOffset($iOffsetY)
 
@@ -501,13 +502,9 @@ Func Teacher_Update()
         Return
     EndIf
 
-    If NodeEditor_IsActive() And $g_iSceneMovePathCount > 0 Then
-        If Teacher_FollowSceneMovePath() Then
-            ScenePath_ClearCurrentPath()
-        EndIf
-        Teacher_UpdateAnimationFrame()
-        Return
-    EndIf
+    ; Marche libre hors classe (clic sur le sol, US #1165) : la pose d'arret
+    ; est prise plus bas, a l'arrivee.
+    If NavRoom_UpdateFreeWalk() Then Return
 
     ; Release (#1090) : deplacement au clavier (ZQSD), gel de James (Ctrl) et
     ; copie de ses coordonnees (²) sont des outils de developpement. La touche C
@@ -733,18 +730,17 @@ EndFunc
 
 ; Resout le triplet (scene_type, couch_node, exit_node) du REST pour la scene
 ; active. Renvoie True si la scene courante supporte REST (staff_room ou
-; home), False sinon. Les nodes references sont initialises par
-; ScenePath_EnsureGraphsInitialized (appele au boot via Game_Init).
+; home), False sinon. Reperes de NavRoom.au3 (US #1165).
 Func Teacher_ResolveCurrentRestContext(ByRef $iSceneType, ByRef $iCouchNode, ByRef $iExitNode)
     If Scene_IsStaffRoom() Then
         $iSceneType = $SCENE_TYPE_STAFF_ROOM
-        $iCouchNode = $STAFF_ROOM_PATH_NODE_REST_COUCH
-        $iExitNode = $STAFF_ROOM_PATH_NODE_REST_EXIT
+        $iCouchNode = $NAV_STAFF_SPOT_REST_COUCH
+        $iExitNode = $NAV_STAFF_SPOT_REST_EXIT
         Return True
     ElseIf Scene_IsHome() Then
         $iSceneType = $SCENE_TYPE_HOME
-        $iCouchNode = $HOME_PATH_NODE_REST_COUCH
-        $iExitNode = $HOME_PATH_NODE_REST_EXIT
+        $iCouchNode = $NAV_HOME_SPOT_REST_COUCH
+        $iExitNode = $NAV_HOME_SPOT_REST_EXIT
         Return True
     EndIf
     Return False
@@ -787,13 +783,13 @@ EndFunc
 Func Teacher_ResolveCurrentCorrectContext(ByRef $iSceneType, ByRef $iChairNode, ByRef $iExitNode)
     If Scene_IsStaffRoom() Then
         $iSceneType = $SCENE_TYPE_STAFF_ROOM
-        $iChairNode = $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR
-        $iExitNode  = $STAFF_ROOM_PATH_NODE_CORRECT_EXIT
+        $iChairNode = $NAV_STAFF_SPOT_CORRECT_CHAIR
+        $iExitNode  = $NAV_STAFF_SPOT_CORRECT_EXIT
         Return True
     ElseIf Scene_IsHome() Then
         $iSceneType = $SCENE_TYPE_HOME
-        $iChairNode = $HOME_PATH_NODE_CORRECT_CHAIR
-        $iExitNode  = $HOME_PATH_NODE_CORRECT_CHAIR_EXIT
+        $iChairNode = $NAV_HOME_SPOT_CORRECT_CHAIR
+        $iExitNode  = $NAV_HOME_SPOT_CORRECT_CHAIR_EXIT
         Return True
     EndIf
     Return False
@@ -804,13 +800,13 @@ EndFunc
 Func Teacher_ResolveCurrentShareContext(ByRef $iSceneType, ByRef $iComputerExitNode, ByRef $iComputerNode)
     If Scene_IsStaffRoom() Then
         $iSceneType = $SCENE_TYPE_STAFF_ROOM
-        $iComputerExitNode = $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT
-        $iComputerNode = $STAFF_ROOM_PATH_NODE_COMPUTER
+        $iComputerExitNode = $NAV_STAFF_SPOT_COMPUTER_EXIT
+        $iComputerNode = $NAV_STAFF_SPOT_COMPUTER
         Return True
     ElseIf Scene_IsHome() Then
         $iSceneType = $SCENE_TYPE_HOME
-        $iComputerExitNode = $HOME_PATH_NODE_COMPUTER_EXIT
-        $iComputerNode = $HOME_PATH_NODE_COMPUTER
+        $iComputerExitNode = $NAV_HOME_SPOT_COMPUTER_EXIT
+        $iComputerNode = $NAV_HOME_SPOT_COMPUTER
         Return True
     EndIf
     Return False

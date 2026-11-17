@@ -55,7 +55,21 @@ Global Enum _
         $SA_K, _
         $SA_SPAWN_TIMER, _
         $SA_SPAWN_DELAY_MS, _
+        $SA_ACCEL, _          ; montee en vitesse d'Iso (0 = aucune, US #1166)
+        $SA_ACCEL_MUL, _
+        $SA_FIRST_MIN_MS, _   ; cadence du premier passage du cours
+        $SA_FIRST_MAX_MS, _
+        $SA_GROUP, _          ; $STREET_ACTOR_GROUP_*
         $SA_COLS
+
+; Pietons (Pedestrian.hx, US #1166) : un seul a la fois. Le passant au chien et
+; le vieux sont les apparences d'un meme pieton : une cadence commune, une
+; apparence et une vitesse tirees a chaque passage.
+Global Const $STREET_ACTOR_GROUP_NONE = 0
+Global Const $STREET_ACTOR_GROUP_PEDESTRIAN = 1
+Global $g_hStreetPedestrianTimer = 0
+Global $g_iStreetPedestrianDelayMs = 0
+Global $g_iStreetPedestrianNext = -1
 
 Global $g_aStreetActors[$STREET_ACTOR_COUNT][$SA_COLS]
 Global $g_bStreetActorsConfigured = False
@@ -195,10 +209,13 @@ EndFunc
 ; Pose la configuration figee d'un acteur. Appelee depuis son propre module
 ; (X_ConfigureStreetActor), qui seul connait ses constantes : Au3Check est
 ; lineaire sur les variables, un module inclus avant l'acteur ne peut pas les
-; citer. $iSmokeEmitter = -1 pour un acteur sans fumee.
+; citer. $iSmokeEmitter = -1 pour un acteur sans fumee. $fAccel : montee en
+; vitesse par image de l'original (0 = pleine vitesse d'emblee) ; $iFirstMinMs /
+; $iFirstMaxMs : cadence du premier passage (-1 = la cadence courante).
 Func StreetActor_Configure($iActor, $iLineOffsetX, $iLineOffsetY, $iAxisDx, $iAxisDy, _
         $iKSpawn, $iKDespawn, $fSpeedK, $iSpawnMinMs, $iSpawnMaxMs, _
-        $iSmokeEmitter = -1, $iSmokeOffsetX = 0, $iSmokeOffsetY = 0)
+        $iSmokeEmitter = -1, $iSmokeOffsetX = 0, $iSmokeOffsetY = 0, _
+        $fAccel = 0, $iFirstMinMs = -1, $iFirstMaxMs = -1, $iGroup = $STREET_ACTOR_GROUP_NONE)
     $g_aStreetActors[$iActor][$SA_LINE_OFFSET_X] = $iLineOffsetX
     $g_aStreetActors[$iActor][$SA_LINE_OFFSET_Y] = $iLineOffsetY
     $g_aStreetActors[$iActor][$SA_AXIS_DX] = $iAxisDx
@@ -215,6 +232,13 @@ Func StreetActor_Configure($iActor, $iLineOffsetX, $iLineOffsetY, $iAxisDx, $iAx
     $g_aStreetActors[$iActor][$SA_K] = $iKSpawn
     $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = 0
     $g_aStreetActors[$iActor][$SA_SPAWN_DELAY_MS] = 0
+    $g_aStreetActors[$iActor][$SA_ACCEL] = $fAccel
+    $g_aStreetActors[$iActor][$SA_ACCEL_MUL] = 1
+    If $iFirstMinMs < 0 Then $iFirstMinMs = $iSpawnMinMs
+    If $iFirstMaxMs < 0 Then $iFirstMaxMs = $iSpawnMaxMs
+    $g_aStreetActors[$iActor][$SA_FIRST_MIN_MS] = $iFirstMinMs
+    $g_aStreetActors[$iActor][$SA_FIRST_MAX_MS] = $iFirstMaxMs
+    $g_aStreetActors[$iActor][$SA_GROUP] = $iGroup
 EndFunc
 
 ; Configuration paresseuse, au premier usage : evite un point d'init a ne pas
@@ -233,6 +257,12 @@ Func StreetActor_IsActive($iActor)
     Return ($g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_ACTIVE)
 EndFunc
 
+; Le bus attend la fin du passage de la moto (Bus.start, US #1166).
+Func StreetActor_IsMotoRunning()
+    StreetActor_EnsureConfigured()
+    Return StreetActor_IsActive($STREET_ACTOR_MOTO)
+EndFunc
+
 ; Position de reference de l'acteur a sa position courante sur l'axe.
 Func StreetActor_GetPosition($iActor, ByRef $fBaseX, ByRef $fBaseY)
     StreetActor_GetBasePosition($fBaseX, $fBaseY, $g_aStreetActors[$iActor][$SA_K], _
@@ -240,10 +270,32 @@ Func StreetActor_GetPosition($iActor, ByRef $fBaseX, ByRef $fBaseY)
             $g_aStreetActors[$iActor][$SA_AXIS_DX], $g_aStreetActors[$iActor][$SA_AXIS_DY])
 EndFunc
 
-Func StreetActor_ArmSpawnTimer($iActor)
+; $bFirst : premier passage du cours (sa propre cadence).
+Func StreetActor_ArmSpawnTimer($iActor, $bFirst = False)
+    Local $iMin = $g_aStreetActors[$iActor][($bFirst ? $SA_FIRST_MIN_MS : $SA_SPAWN_MIN_MS)]
+    Local $iMax = $g_aStreetActors[$iActor][($bFirst ? $SA_FIRST_MAX_MS : $SA_SPAWN_MAX_MS)]
     $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = TimerInit()
-    $g_aStreetActors[$iActor][$SA_SPAWN_DELAY_MS] = Random($g_aStreetActors[$iActor][$SA_SPAWN_MIN_MS], _
-            $g_aStreetActors[$iActor][$SA_SPAWN_MAX_MS], 1)
+    $g_aStreetActors[$iActor][$SA_SPAWN_DELAY_MS] = Random($iMin, $iMax, 1)
+EndFunc
+
+; Cadence commune des pietons : delai du prochain passage et apparence tiree
+; parmi les acteurs du groupe.
+Func StreetActor_ArmPedestrians($bFirst)
+    $g_hStreetPedestrianTimer = TimerInit()
+    If $bFirst Then
+        $g_iStreetPedestrianDelayMs = StreetRules_DelayMs($STREET_PEDESTRIAN_FIRST_MIN_S, $STREET_PEDESTRIAN_FIRST_MAX_S, Random())
+    Else
+        $g_iStreetPedestrianDelayMs = StreetRules_DelayMs($STREET_PEDESTRIAN_NEXT_MIN_S, $STREET_PEDESTRIAN_NEXT_MAX_S, Random())
+    EndIf
+    Local $aMembers[$STREET_ACTOR_COUNT]
+    Local $iCount = 0
+    For $i = 0 To $STREET_ACTOR_COUNT - 1
+        If $g_aStreetActors[$i][$SA_GROUP] <> $STREET_ACTOR_GROUP_PEDESTRIAN Then ContinueLoop
+        $aMembers[$iCount] = $i
+        $iCount += 1
+    Next
+    $g_iStreetPedestrianNext = -1
+    If $iCount > 0 Then $g_iStreetPedestrianNext = $aMembers[StreetRules_PickPedestrian($iCount, Random())]
 EndFunc
 
 ; Remise au repos : l'acteur disparait, ses nuages de fumee eventuels sont
@@ -253,12 +305,14 @@ Func StreetActor_Reset($iActor)
     If $g_aStreetActors[$iActor][$SA_SMOKE_EMITTER] >= 0 Then
         StreetSmoke_Clear($g_aStreetActors[$iActor][$SA_SMOKE_EMITTER])
     EndIf
-    StreetActor_ArmSpawnTimer($iActor)
+    StreetActor_ArmSpawnTimer($iActor, True)
 EndFunc
 
 Func StreetActor_Spawn($iActor, $sOnSpawn = "")
     $g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_ACTIVE
     $g_aStreetActors[$iActor][$SA_K] = $g_aStreetActors[$iActor][$SA_K_SPAWN]
+    ; Depart arrete : l'acteur monte en vitesse (accel), sinon pleine vitesse.
+    $g_aStreetActors[$iActor][$SA_ACCEL_MUL] = (($g_aStreetActors[$iActor][$SA_ACCEL] > 0) ? 0 : 1)
     If $sOnSpawn <> "" Then Call($sOnSpawn)
     If $g_aStreetActors[$iActor][$SA_SMOKE_EMITTER] >= 0 Then
         StreetSmoke_ArmNextEmit($g_aStreetActors[$iActor][$SA_SMOKE_EMITTER])
@@ -278,7 +332,13 @@ EndFunc
 ; Avance sur l'axe, emet la fumee a la nouvelle position, puis sort du champ.
 Func StreetActor_Advance($iActor)
     Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]
-    $g_aStreetActors[$iActor][$SA_K] -= $g_aStreetActors[$iActor][$SA_SPEED_K] * $fDt
+    Local $fSpeedK = $g_aStreetActors[$iActor][$SA_SPEED_K]
+    If $g_aStreetActors[$iActor][$SA_ACCEL] > 0 Then
+        $g_aStreetActors[$iActor][$SA_ACCEL_MUL] = StreetRules_AccelMul($g_aStreetActors[$iActor][$SA_ACCEL_MUL], _
+                $g_aStreetActors[$iActor][$SA_ACCEL], $fDt * $STREET_FPS / 1000)
+        $fSpeedK *= $g_aStreetActors[$iActor][$SA_ACCEL_MUL]
+    EndIf
+    $g_aStreetActors[$iActor][$SA_K] -= $fSpeedK * $fDt
 
     Local $iEmitter = $g_aStreetActors[$iActor][$SA_SMOKE_EMITTER]
     If $iEmitter >= 0 Then
@@ -291,7 +351,11 @@ Func StreetActor_Advance($iActor)
 
     If $g_aStreetActors[$iActor][$SA_K] <= $g_aStreetActors[$iActor][$SA_K_DESPAWN] Then
         $g_aStreetActors[$iActor][$SA_STATE] = $STREET_ACTOR_STATE_HIDDEN
-        StreetActor_ArmSpawnTimer($iActor)
+        If $g_aStreetActors[$iActor][$SA_GROUP] = $STREET_ACTOR_GROUP_PEDESTRIAN Then
+            StreetActor_ArmPedestrians(False)
+        Else
+            StreetActor_ArmSpawnTimer($iActor)
+        EndIf
     EndIf
 EndFunc
 
@@ -309,24 +373,40 @@ Func StreetActor_ResetAll()
     For $iActor = 0 To $STREET_ACTOR_COUNT - 1
         StreetActor_Reset($iActor)
     Next
+    StreetActor_ArmPedestrians(True)
 EndFunc
 
 ; Appelee chaque frame par le X_Update de chaque module (cf. Game_Update), donc
 ; uniquement en scene ecole : la remise au repos hors ecole n'a pas sa place ici,
 ; elle se fait a l'entree en classe (StreetActor_ResetAll).
-Func StreetActor_UpdateLifecycle($iActor, $sOnSpawn = "", $sOnActive = "")
+; $sCanSpawn : garde du depart (la moto attend la fin du bus...), chaine vide =
+; aucune ; l'acteur echu attend qu'elle le laisse partir.
+Func StreetActor_UpdateLifecycle($iActor, $sOnSpawn = "", $sOnActive = "", $sCanSpawn = "")
     StreetActor_EnsureConfigured()
 
     Switch $g_aStreetActors[$iActor][$SA_STATE]
         Case $STREET_ACTOR_STATE_HIDDEN
-            If $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = 0 Then
-                StreetActor_ArmSpawnTimer($iActor)
+            If $g_aStreetActors[$iActor][$SA_GROUP] = $STREET_ACTOR_GROUP_PEDESTRIAN Then
+                StreetActor_UpdatePedestrian($iActor, $sOnSpawn)
+            ElseIf $g_aStreetActors[$iActor][$SA_SPAWN_TIMER] = 0 Then
+                StreetActor_ArmSpawnTimer($iActor, True)
             ElseIf TimerDiff($g_aStreetActors[$iActor][$SA_SPAWN_TIMER]) >= $g_aStreetActors[$iActor][$SA_SPAWN_DELAY_MS] Then
-                StreetActor_Spawn($iActor, $sOnSpawn)
+                If $sCanSpawn = "" Or Call($sCanSpawn) Then StreetActor_Spawn($iActor, $sOnSpawn)
             EndIf
 
         Case $STREET_ACTOR_STATE_ACTIVE
             StreetActor_Advance($iActor)
             If $sOnActive <> "" Then Call($sOnActive)
     EndSwitch
+EndFunc
+
+; Pieton au repos : il part quand la cadence commune est echue et que c'est son
+; apparence qui a ete tiree, a une vitesse tiree pour ce passage.
+Func StreetActor_UpdatePedestrian($iActor, $sOnSpawn)
+    If $g_hStreetPedestrianTimer = 0 Then StreetActor_ArmPedestrians(True)
+    If $iActor <> $g_iStreetPedestrianNext Then Return
+    If TimerDiff($g_hStreetPedestrianTimer) < $g_iStreetPedestrianDelayMs Then Return
+    $g_iStreetPedestrianNext = -1
+    $g_aStreetActors[$iActor][$SA_SPEED_K] = Speed_ToAxisK(StreetRules_CasesPerFrameToPxPerSec(StreetRules_PedestrianSpeed(Random())))
+    StreetActor_Spawn($iActor, $sOnSpawn)
 EndFunc

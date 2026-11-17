@@ -293,8 +293,6 @@ Func LateStudent_StartEntranceCutscene()
     TeacherCutscene_Start($aSteps, "LateStudent_EndEntrance")
 EndFunc
 
-; Convertit un node (espace "pieds" comme les trajets de James) en position
-; d'ancre eleve (meme decalage que StudentWalk_GridToAnchor).
 ; Ancre d'eleve posee sur un repere de la classe ($NAV_SPOT_*).
 Func LateStudent_SpotAnchor($iSpot, ByRef $fX, ByRef $fY)
     NavClass_SpotStudentAnchor($iSpot, $fX, $fY)

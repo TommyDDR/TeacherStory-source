@@ -419,9 +419,9 @@ Func SceneScore_IsHelperArrived()
     Return Not AssistVisual_IsWalking()
 EndFunc
 
-; helper.leave().
+; helper.leave() : Tizoc apres le soin, et tout assistant en fin de cours.
 Func SceneScore_CbHelperLeave($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    AssistVisual_ReleaseScene()
+    AssistVisual_Leave()
 EndFunc
 
 ;--- Classe et couloir ------------------------------------------------------
