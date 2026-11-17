@@ -641,7 +641,11 @@ Func StudentAttacks_DrawPopupOverlay($hGraphics)
     Local $iScreenY = Render_WorldToScreenY($g_aStudents[$g_iAttackPopupAttacker][$STUDENT_WORLD_Y])
     Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
     Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
+    ; Meme popup au meme endroit : son calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sKey = $g_sAttackPopupName & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $g_iAttackPopupBgColor
+    If PopupAnim_ReuseLayer($hGraphics, "student_attack", $sKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "student_attack")
     Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sAttackPopupName, $g_iAttackPopupBgColor, True, $COLOR_WHITE, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
-    PopupAnim_EndLayer($hGraphics, "student_attack", False)
+    PopupAnim_EndLayer($hGraphics, "student_attack", False, $sKey)
 EndFunc

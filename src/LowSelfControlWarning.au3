@@ -66,7 +66,11 @@ Func LowSelfControlWarning_DrawOverlay($hGraphics)
     Hud_GetSlotRect($HUD_SLOT_ITEM, $LOW_SELF_CONTROL_WARNING_ITEM_SLOT, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
 
     Local $iAnchorX = $iSlotX + Int($iSlotW / 2)
+    ; Meme alerte au meme endroit : son calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sKey = $sContent & "|" & $iAnchorX & "|" & $iSlotY
+    If PopupAnim_ReuseLayer($hGraphics, "low_self_control_warning", $sKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "low_self_control_warning")
     Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iSlotY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 150)
-    PopupAnim_EndLayer($hGraphics, "low_self_control_warning", False)
+    PopupAnim_EndLayer($hGraphics, "low_self_control_warning", False, $sKey)
 EndFunc

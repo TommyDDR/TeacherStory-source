@@ -452,6 +452,17 @@ EndFunc
 ; seul et meme endroit du pipeline : c'est la POSITION DE CET APPEL qui regle
 ; leur z-order vis-a-vis du decor, aucun element de decor n'est redessine. Ils
 ; restent tries entre eux par profondeur (-1 James, -2 assistant, -7 livreur).
+; Vrai quand aucun acteur n'est du cote couloir de la porte : la frame n'a alors
+; rien a glisser entre la couche statique et le calque de la salle active, et
+; les blitte d'un seul tenant (issue #1193). Memes trois tests que
+; Render_DrawSchoolCorridorActors ci-dessous -- un acteur ajoute la-bas doit
+; l'etre ici, sinon il disparait derriere la salle
+; (tests\test_static_scene_clear.au3 les compare).
+Func Render_IsSchoolCorridorEmpty()
+    If Not Scene_IsSchool() Then Return False
+    Return Not (Teacher_IsInCorridor() Or Livreur_IsInCorridor() Or AssistVisual_IsInCorridor())
+EndFunc
+
 Func Render_DrawSchoolCorridorActors()
     Local $aDepth[3], $aWorldX[3], $aKind[3]
     Local $iCount = 0
@@ -1187,7 +1198,11 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
         Return
     EndIf
 
+    ; Blit seul (issue #1193) : la page « scene » du profiler le separe de la
+    ; logique de fraicheur qui le precede (tab = tbb + cette logique).
+    If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_SC_TABLE_BLIT)
     _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aTableGroupBitmap[$iTableIndex], $iDrawX, $iDrawY)
+    If $g_bPerfEnabled Then Perf_End($PERF_SECTION_SC_TABLE_BLIT)
 EndFunc
 
 Func Render_DrawChairs()

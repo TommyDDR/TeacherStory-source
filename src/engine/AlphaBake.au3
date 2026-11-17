@@ -15,6 +15,11 @@
 ; copie PARGB, que l'appelant blitte ensuite sans attributs. Le rendu est
 ; identique au pixel pres (tests\test_alpha_bake.au3 compare les deux chemins).
 ;
+; ECHELLE (issue #1193). La copie peut etre cuite deja agrandie ($iScale, au
+; voisin le plus proche comme la vue de jeu) : l'appelant la blitte alors en 1:1
+; au lieu de l'agrandir a chaque frame, ce qui coute moitie moins. Une case
+; d'une feuille se retrouve a ses coordonnees multipliees par l'echelle.
+;
 ; REGLES D'USAGE
 ;   - opacite CONSTANTE seulement. Chaque couple (source, alpha) garde sa copie
 ;     jusqu'a la fin de session : un alpha qui varie remplirait le cache. Un
@@ -33,25 +38,25 @@
 
 Global Const $ALPHA_BAKE_MAX = 32
 
-; Cle "adresse de la source|alpha en milliemes" -> copie PARGB.
+; Cle "adresse de la source|alpha en milliemes|echelle" -> copie PARGB.
 Global $g_mAlphaBake[]
 ; Nombre d'entrees : lu par Render_GetAlphaBakedBitmap pour savoir qu'une copie
 ; vient d'etre creee.
 Global $g_iAlphaBakeCount = 0
 
-Func AlphaBake_Key($hSource, $fAlpha)
-    Return String($hSource) & "|" & Round($fAlpha * 1000)
+Func AlphaBake_Key($hSource, $fAlpha, $iScale = 1)
+    Return String($hSource) & "|" & Round($fAlpha * 1000) & "|" & $iScale
 EndFunc
 
-; Copie PARGB de $hSource a l'opacite $fAlpha (0..1), cuite au premier appel.
-; 0 si la source est vide, si l'allocation echoue ou si le cache est plein :
-; l'appelant garde alors son dessin par matrice.
-Func AlphaBake_Get($hSource, $fAlpha)
-    If $hSource = 0 Then
+; Copie PARGB de $hSource a l'opacite $fAlpha (0..1), agrandie $iScale fois,
+; cuite au premier appel. 0 si la source est vide, si l'allocation echoue ou si
+; le cache est plein : l'appelant garde alors son dessin par matrice.
+Func AlphaBake_Get($hSource, $fAlpha, $iScale = 1)
+    If $hSource = 0 Or $iScale < 1 Then
         Return 0
     EndIf
 
-    Local $sKey = AlphaBake_Key($hSource, $fAlpha)
+    Local $sKey = AlphaBake_Key($hSource, $fAlpha, $iScale)
     If MapExists($g_mAlphaBake, $sKey) Then
         Return $g_mAlphaBake[$sKey]
     EndIf
@@ -59,7 +64,7 @@ Func AlphaBake_Get($hSource, $fAlpha)
         Return 0
     EndIf
 
-    Local $hBaked = AlphaBake_Create($hSource, $fAlpha)
+    Local $hBaked = AlphaBake_Create($hSource, $fAlpha, $iScale)
     If $hBaked = 0 Then
         Return 0
     EndIf
@@ -69,10 +74,10 @@ Func AlphaBake_Get($hSource, $fAlpha)
 EndFunc
 
 ; La cuisson : meme matrice que Render_ApplyFadeImageAttributes, posee une fois
-; sur une cible PARGB transparente, a la taille de la source. Les attributs sont
-; propres a la cuisson -- le handle partage du fondu peut etre tenu par
-; l'appelant.
-Func AlphaBake_Create($hSource, $fAlpha)
+; sur une cible PARGB transparente, a la taille de la source fois $iScale. Les
+; attributs sont propres a la cuisson -- le handle partage du fondu peut etre
+; tenu par l'appelant.
+Func AlphaBake_Create($hSource, $fAlpha, $iScale = 1)
     If $fAlpha < 0 Then
         $fAlpha = 0
     ElseIf $fAlpha > 1 Then
@@ -85,7 +90,9 @@ Func AlphaBake_Create($hSource, $fAlpha)
         Return 0
     EndIf
 
-    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iWidth, $iHeight, $GDIP_PXF32PARGB)
+    Local $iBakedWidth = $iWidth * $iScale
+    Local $iBakedHeight = $iHeight * $iScale
+    Local $hBitmap = _GDIPlus_BitmapCreateFromScan0($iBakedWidth, $iBakedHeight, $GDIP_PXF32PARGB)
     If $hBitmap = 0 Then
         Return 0
     EndIf
@@ -101,9 +108,16 @@ Func AlphaBake_Create($hSource, $fAlpha)
     Local $tMatrix = _GDIPlus_ColorMatrixCreate()
     DllStructSetData($tMatrix, "m", $fAlpha, 19)
     _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
-    ; Aucun mode pose : simple recopie fondue, a l'echelle 1.
+    ; A l'echelle 1, aucun mode pose : simple recopie fondue. Agrandie, les
+    ; modes de la vue de jeu (voisin le plus proche, demi-pixel corrige), pour
+    ; que la copie porte exactement les pixels qu'un agrandissement par frame
+    ; aurait donnes.
+    If $iScale > 1 Then
+        _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    EndIf
     _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSource, 0, 0, $iWidth, $iHeight, 0, 0, $iWidth, $iHeight, $hAttributes)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSource, 0, 0, $iWidth, $iHeight, 0, 0, $iBakedWidth, $iBakedHeight, $hAttributes)
     _GDIPlus_ImageAttributesDispose($hAttributes)
     _GDIPlus_GraphicsDispose($hGraphics)
     Return $hBitmap

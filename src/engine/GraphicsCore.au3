@@ -306,11 +306,12 @@ EndFunc
 ; blitter sans attributs a la place d'un dessin par matrice de couleur : meme
 ; image au pixel pres, ~5 fois moins cher. Rend 0 quand la copie n'existe pas
 ; (cache plein, allocation echouee) -- l'appelant garde alors la matrice.
+; $iScale > 1 : copie deja agrandie (issue #1193), a blitter en 1:1.
 ; Regles d'usage dans AlphaBake.au3 : jamais pour un alpha qui varie, et
 ; AlphaBake_Drop avant de disposer une source en cours de session.
-Func Render_GetAlphaBakedBitmap($hSource, $fAlpha)
+Func Render_GetAlphaBakedBitmap($hSource, $fAlpha, $iScale = 1)
     Local $iCountBefore = $g_iAlphaBakeCount
-    Local $hBaked = AlphaBake_Get($hSource, $fAlpha)
+    Local $hBaked = AlphaBake_Get($hSource, $fAlpha, $iScale)
     ; Inscription au registre a la creation seulement : Render_RegisterDisposer
     ; parcourt sa liste, il n'a rien a faire sur le chemin de chaque frame.
     If $g_iAlphaBakeCount <> $iCountBefore Then
@@ -440,6 +441,23 @@ Func Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
     Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iScreenX, $iScreenY, $WORLD_RENDER_SCALE)
 EndFunc
 
+; Variante de Render_DrawAssetWorldToGraphics pour un asset redessine a CHAQUE
+; frame (issue #1193) : il est blitte en 1:1 depuis une copie pre-agrandie a
+; l'echelle du monde, au lieu d'etre agrandi a chaque frame -- memes pixels,
+; moitie moins cher. La copie vient du cache des bitmaps precuits (opacite 1) :
+; a reserver aux quelques assets du tri de profondeur, pas aux centaines que
+; dessinent les couches statiques (chacun y garderait une copie pour rien).
+; Pas de test de visibilite : GDI+ rogne, et ces assets sont dans la salle
+; active.
+Func Render_DrawAssetWorldPrescaledToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    Local $hScaled = Render_GetAlphaBakedBitmap($g_aAssets[$iAsset], 1, $WORLD_RENDER_SCALE)
+    If $hScaled = 0 Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
+    _GDIPlus_GraphicsDrawImage($hGraphics, $hScaled, Render_WorldToScreenX($iWorldX), Render_WorldToScreenY($iWorldY))
+EndFunc
+
 ; Ombre generique au sol (assets/images/gfx/shadow.png, issue #690), centree
 ; horizontalement sur les pieds du personnage. $iScreenFeetX/$iScreenFeetY : point
 ; de contact au sol en coordonnees ecran (gfx logique). Echelle monde. Utilisee par
@@ -469,10 +487,11 @@ Func Render_DrawCharacterShadow($hGraphics, $iScreenFeetX, $iScreenFeetY, $fAlph
     ; Cas de presque toutes les frames (issue #1189) : ombre precuite a son
     ; opacite nominale, blittee sans matrice de couleur. Seuls les fondus de
     ; scene, ou l'alpha change a chaque frame, gardent la matrice ci-dessous.
+    ; La copie est cuite a l'echelle de l'ecran : blit 1:1 (issue #1193).
     If $bNominal Then
-        Local $hBaked = Render_GetAlphaBakedBitmap($g_aAssets[$iAsset], $CHARACTER_SHADOW_ALPHA)
+        Local $hBaked = Render_GetAlphaBakedBitmap($g_aAssets[$iAsset], $CHARACTER_SHADOW_ALPHA, $WORLD_RENDER_SCALE)
         If $hBaked <> 0 Then
-            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBaked, $iX, $iY, $iDstW, $iDstH)
+            _GDIPlus_GraphicsDrawImage($hGraphics, $hBaked, $iX, $iY)
             Return
         EndIf
     EndIf

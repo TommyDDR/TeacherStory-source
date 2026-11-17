@@ -562,10 +562,14 @@ Func MissionEnd_DrawBilanValidatePopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
     Local $iAnchorY = $g_iMissionEndContinueY
+    ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sText = L10n_Get("MissionEnd_ValidatePopup")
+    Local $sLayerKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "missionend_validate", $sLayerKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_validate")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
-            L10n_Get("MissionEnd_ValidatePopup"))
-    PopupAnim_EndLayer($hGraphics, "missionend_validate", False)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText)
+    PopupAnim_EndLayer($hGraphics, "missionend_validate", False, $sLayerKey)
 EndFunc
 
 ; Popup au survol du bouton « Continuer » du recap « Mission accomplie ! » (issue #423).
@@ -576,9 +580,14 @@ Func MissionEnd_DrawRecapContinuePopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndContinueX + Int($g_iMissionEndContinueW / 2)
     Local $iAnchorY = $g_iMissionEndContinueY
+    ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sText = L10n_Get("MissionEnd_RecapContinuePopup")
+    Local $sLayerKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "missionend_recap", $sLayerKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_recap")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, L10n_Get("MissionEnd_RecapContinuePopup"))
-    PopupAnim_EndLayer($hGraphics, "missionend_recap", False)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText)
+    PopupAnim_EndLayer($hGraphics, "missionend_recap", False, $sLayerKey)
 EndFunc
 
 ; Popup au survol de la jauge « Prochain assistant » : nombre de points restants
@@ -600,9 +609,14 @@ Func MissionEnd_DrawNextAssistantPopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndAssistantRectX + Int($g_iMissionEndAssistantRectW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantRectY
+    ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sText = "[0xFFFFFF]" & L10n_Get("MissionEnd_NextAssistant") & @LF & "[0xFFC400]" & $sValue
+    Local $sLayerKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "missionend_nextassistant", $sLayerKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_nextassistant")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, "[0xFFFFFF]" & L10n_Get("MissionEnd_NextAssistant") & @LF & "[0xFFC400]" & $sValue)
-    PopupAnim_EndLayer($hGraphics, "missionend_nextassistant", False)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText)
+    PopupAnim_EndLayer($hGraphics, "missionend_nextassistant", False, $sLayerKey)
 EndFunc
 
 ; Popup au survol du reste du bloc « Prochain assistant » (hors icone WHAT) :
@@ -614,10 +628,14 @@ Func MissionEnd_DrawAssistantBlockPopup($hGraphics)
 
     Local $iAnchorX = $g_iMissionEndAssistantBlockX + Int($g_iMissionEndAssistantBlockW / 2)
     Local $iAnchorY = $g_iMissionEndAssistantBlockY
+    ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sText = L10n_Get("MissionEnd_AssistantHelpL1") & @LF & L10n_Get("MissionEnd_AssistantHelpL2")
+    Local $sLayerKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "missionend_assistantblock", $sLayerKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "missionend_assistantblock")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
-            L10n_Get("MissionEnd_AssistantHelpL1") & @LF & L10n_Get("MissionEnd_AssistantHelpL2"))
-    PopupAnim_EndLayer($hGraphics, "missionend_assistantblock", False)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText)
+    PopupAnim_EndLayer($hGraphics, "missionend_assistantblock", False, $sLayerKey)
 EndFunc
 
 ; Popup au survol de l'image de l'objet confisque (US #781) : nom, description,

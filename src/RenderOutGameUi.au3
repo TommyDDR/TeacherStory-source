@@ -287,6 +287,8 @@ Global Const $OUT_UI_KEY_FULL_INTERVAL = 12
 ; recalcules a chaque dessin de l'overlay (coordonnees logiques = celles du clic).
 Global $g_aOutUiVolumeMusicHit[4] = [0, 0, 0, 0]
 Global $g_aOutUiVolumeSfxHit[4] = [0, 0, 0, 0]
+; Dernier etat dessine des boutons du bas (RenderOutGameUi_BuildVolumeButtonsKey).
+Global $g_sOutUiVolumeButtonsKey = ""
 ; Bouton « Signaler un bug » (issue #1096), meme rangee, meme principe.
 Global $g_aOutUiReportBugHit[4] = [0, 0, 0, 0]
 
@@ -1254,10 +1256,14 @@ Func RenderOutGameUi_DrawLinePopup($hGraphics, ByRef $aRects, $iRow, $sContent, 
 
     Local $iAnchorX = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_X])
     Local $iAnchorY = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y])
+    ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sLayerKey = $sContent & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $iMaxWidth & "|" & ($bCenterLines ? 1 : 0)
+    If PopupAnim_ReuseLayer($hGraphics, $sLayerName, $sLayerKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, $sLayerName)
     Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sContent, _
             $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, $iMaxWidth, $bCenterLines)
-    PopupAnim_EndLayer($hGraphics, $sLayerName, False)
+    PopupAnim_EndLayer($hGraphics, $sLayerName, False, $sLayerKey)
 EndFunc
 
 ; Survol de la ligne de recompense de l'encadre de mission de l'ecran $iSlot.
@@ -1630,10 +1636,40 @@ Func RenderOutGameUi_GetVolumeButtonsTopY()
     Return $iGameBottom + 3 * $OUT_UI_VOLUME_BTN_MARGIN
 EndFunc
 
+; Etat des trois boutons du bas (issue #1193) : survol de chacun, icone des deux
+; volumes, position. Tout ce qui change leur dessin, et rien d'autre.
+Func RenderOutGameUi_BuildVolumeButtonsKey()
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Return (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiReportBugHit) ? "1" : "0") & _
+            (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeMusicHit) ? "1" : "0") & _
+            (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeSfxHit) ? "1" : "0") & _
+            "|" & Sound_GetVolumeIconIndex(Sound_GetMusicVolume()) & "|" & Sound_GetVolumeIconIndex(Sound_GetSfxVolume()) & _
+            "|" & RenderOutGameUi_GetVolumeButtonsTopY()
+EndFunc
+
+; A appeler une fois par frame, AVANT de decider si l'UI hors-jeu est redessinee
+; (issue #1193). Les boutons du bas sont sous la zone de jeu : la frame ne
+; repeint que la vue de jeu, le buffer les garde tels quels. Ils ne sont donc
+; dessines qu'avec l'UI hors-jeu ; quand leur etat change, c'est ce redessin
+; complet qui est demande -- ils repartent ainsi d'un fond propre, au lieu
+; d'etre repeints par-dessus eux-memes.
+Func RenderOutGameUi_SyncVolumeButtons()
+    Local $sKey = RenderOutGameUi_BuildVolumeButtonsKey()
+    If $sKey == $g_sOutUiVolumeButtonsKey Then
+        Return
+    EndIf
+    $g_sOutUiVolumeButtonsKey = $sKey
+    RenderOutGameUi_RequestRedraw()
+EndFunc
+
 ; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu,
 ; precedes a gauche du bouton « Signaler un bug » (issue #1096).
-; Dessines en overlay APRES le blit de la game view (issue #323), donc chaque
-; frame : l'icone reflete immediatement le volume courant, sans cache a invalider.
+; Dessines en overlay APRES le blit de la game view (issue #323), et seulement
+; les frames ou l'UI hors-jeu est redessinee (issue #1193) : trois libelles et
+; trois fonds arrondis coutaient 0,7 ms par frame pour une image qui ne change
+; qu'au survol ou au clic. RenderOutGameUi_SyncVolumeButtons demande ce
+; redessin des que leur etat change.
 Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     If $hGraphics = 0 Or Mission_ShouldChooseOffer() Then
         Return

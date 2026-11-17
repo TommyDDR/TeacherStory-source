@@ -21,9 +21,11 @@
 ;     par deplacement lance, jamais par frame.
 ;   MISE A JOUR  "up1.03: son.. gfx.. prf.. hud.. fx.. amb.. ska.. rue.. elv.. act.. tour.. au.."
 ;     decoupe de Game_Update, dans l'ordre de ses appels.
-;   SCENE        "sc3.19: stb.. cor.. mur.. dec.. tri.. tab.. prs.. efx.. fgb.. fgr.. au.."
+;   SCENE        "sc3.19: stb.. cor.. mur.. dec.. tri.. tab.. tbb.. prs.. efx.. fgb.. fgr.. au.."
 ;     decoupe de Render_DrawScene : st = stb + cor + mur + dec, cl = tri + tab +
-;     prs + efx, fg = fgb + fgr (+ mur dans les salles 2 et 3).
+;     prs + efx, fg = fgb + fgr (+ mur dans les salles 2 et 3). tbb est la part
+;     de tab passee dans le seul blit des groupes de tables (issue #1193) : le
+;     reste de tab est leur logique de fraicheur.
 ;   RESTE        "au0.87: lay.. eff.. shd.. ban.. pop.. vol.. ttl.. au.."
 ;     decoupe du « au » de la page globale : ce qui tourne entre les sections.
 ;
@@ -76,6 +78,7 @@ Global Enum _
         $PERF_SECTION_SC_LIVE_DECOR, _
         $PERF_SECTION_SC_SORT, _
         $PERF_SECTION_SC_TABLES, _
+        $PERF_SECTION_SC_TABLE_BLIT, _
         $PERF_SECTION_SC_ACTORS, _
         $PERF_SECTION_SC_CLASS_FX, _
         $PERF_SECTION_SC_FG_BLIT, _
@@ -93,7 +96,7 @@ Global Enum _
 Global $g_aPerfSectionLabels[$PERF_SECTION_MAX] = [ _
         "in", "up", "ui", "sc", "st", "cl", "fg", "hd", "ov", "bl", "gc", "nav", "pr", "tot", _
         "son", "gfx", "prf", "hud", "fx", "amb", "ska", "rue", "elv", "act", "tour", _
-        "stb", "cor", "mur", "dec", "tri", "tab", "prs", "efx", "fgb", "fgr", _
+        "stb", "cor", "mur", "dec", "tri", "tab", "tbb", "prs", "efx", "fgb", "fgr", _
         "lay", "eff", "shd", "ban", "pop", "vol", "ttl"]
 
 ; Page qui affiche chaque section.
@@ -106,17 +109,18 @@ Global $g_aPerfSectionPage[$PERF_SECTION_MAX] = [ _
         $PERF_PAGE_UPDATE, _
         $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, _
         $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, $PERF_PAGE_SCENE, _
+        $PERF_PAGE_SCENE, _
         $PERF_PAGE_REST, $PERF_PAGE_REST, $PERF_PAGE_REST, $PERF_PAGE_REST, $PERF_PAGE_REST, _
         $PERF_PAGE_REST, $PERF_PAGE_REST]
 
 ; La section compte-t-elle dans le « au » de sa page ? Sur la page globale,
 ; seulement les sections de PREMIER NIVEAU : st/cl/fg sont deja dans sc, nav est
 ; deja dans in ou up, et tot est le total lui-meme. Sur les pages de detail,
-; toutes -- aucune sous-section n'en contient une autre.
+; toutes sauf tbb, le blit des groupes de tables, deja compte dans tab.
 Global $g_aPerfSectionCounted[$PERF_SECTION_MAX] = [ _
         True, True, True, True, False, False, False, True, True, True, True, False, True, False, _
         True, True, True, True, True, True, True, True, True, True, True, _
-        True, True, True, True, True, True, True, True, True, True, _
+        True, True, True, True, True, True, False, True, True, True, True, _
         True, True, True, True, True, True, True]
 
 Global $g_bPerfEnabled = False

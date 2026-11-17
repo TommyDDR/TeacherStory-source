@@ -18,6 +18,24 @@
 ;     si non-HUD). Le calque est conserve pour compositer le fade-out apres que
 ;     l'appelant a cesse de demander la popup.
 ;
+; CALQUE REUTILISE (issue #1193). Une popup dessinee en immediat refaisait tout
+; son dessin a chaque frame -- decoupe du texte, une mesure et un trace par mot,
+; fond et bordure -- pour une image identique a celle de la frame d'avant :
+; plusieurs millisecondes tant qu'une bulle de dialogue reste a l'ecran. Le
+; calque portant deja cette image, l'appelant peut donner une CLE DE CONTENU :
+;
+;     Local $sKey = <tout ce qui determine le dessin : texte, ancre, couleurs>
+;     If Not PopupAnim_ReuseLayer($hGfx, "mon_id", $sKey, False) Then
+;         Local $hLayer = PopupAnim_BeginLayer($hGfx, "mon_id")
+;         ... dessin ...
+;         PopupAnim_EndLayer($hGfx, "mon_id", False, $sKey)
+;     EndIf
+;
+; Tant que la cle ne change pas, ReuseLayer recompose le calque tel quel (fondu
+; et montee compris) et rend True. La cle doit couvrir TOUT ce que lit le dessin
+; : un parametre oublie fige l'ancienne image a l'ecran. Sans cle, rien ne
+; change : le calque est redessine a chaque frame.
+;
 ; Deux cibles de rendu coexistent (cf. RenderOutGameUi_DrawGameView) : le buffer
 ; logique et le bitmap "game view" (scene + HUD, dimensions/coords propres). Chaque
 ; entree memorise son gfx cible ; PopupAnim_DrawExpiring($hGfx) ne traite que les
@@ -27,9 +45,10 @@
 ; PopupAnim_EndFrame() (Render_Present) fait avancer le compteur de frame une seule
 ; fois par frame. PopupAnim_Reset() vide tout au changement de scene.
 
+; $PA_KEY : cle de contenu du calque ("" = aucune, calque non reutilisable).
 Global Enum $PA_ID, $PA_STATE, $PA_ELAPSED, $PA_FADEOUT_FROM, $PA_IS_HUD, _
         $PA_LAST_FRAME, $PA_TARGET, $PA_OWNS, $PA_BMP, $PA_GFX, _
-        $PA_SX, $PA_SY, $PA_W, $PA_H, $PA_DX, $PA_DY, $PA_FIELDS
+        $PA_SX, $PA_SY, $PA_W, $PA_H, $PA_DX, $PA_DY, $PA_KEY, $PA_FIELDS
 
 Global Const $PA_STATE_APPEARING = 0
 Global Const $PA_STATE_VISIBLE = 1
@@ -67,6 +86,7 @@ Func PopupAnim__Create($sId)
     $g_aPopupAnim[$iN][$PA_OWNS] = False
     $g_aPopupAnim[$iN][$PA_BMP] = 0
     $g_aPopupAnim[$iN][$PA_GFX] = 0
+    $g_aPopupAnim[$iN][$PA_KEY] = ""
     Return $iN
 EndFunc
 
@@ -222,13 +242,41 @@ Func PopupAnim_BeginLayer($hRealGfx, $sId)
         Render_RegisterDisposer("PopupAnim_DisposeAll")
     EndIf
     _GDIPlus_GraphicsClear($g_aPopupAnim[$i][$PA_GFX], 0x00000000)
+    ; Le calque est efface : il ne porte plus le contenu de sa cle, jusqu'a ce
+    ; que PopupAnim_EndLayer en pose une nouvelle.
+    $g_aPopupAnim[$i][$PA_KEY] = ""
     Return $g_aPopupAnim[$i][$PA_GFX]
+EndFunc
+
+; Recompose le calque de la popup $sId sans le redessiner, si son contenu est
+; celui de $sContentKey (pose par PopupAnim_EndLayer) et qu'il vise la meme
+; cible. Rend True quand la popup est a l'ecran : l'appelant saute alors son
+; dessin. False : il dessine comme d'habitude, entre BeginLayer et EndLayer.
+Func PopupAnim_ReuseLayer($hRealGfx, $sId, $sContentKey, $bIsHud)
+    If $hRealGfx = 0 Or $sContentKey == "" Then
+        Return False
+    EndIf
+    Local $i = PopupAnim__Find($sId)
+    If $i < 0 Then
+        Return False
+    EndIf
+    ; Un bitmap emprunte (PopupAnim_BlitBitmap) n'est pas un calque.
+    If Not $g_aPopupAnim[$i][$PA_OWNS] Or $g_aPopupAnim[$i][$PA_GFX] = 0 Then
+        Return False
+    EndIf
+    If $g_aPopupAnim[$i][$PA_TARGET] <> $hRealGfx Or Not ($g_aPopupAnim[$i][$PA_KEY] == $sContentKey) Then
+        Return False
+    EndIf
+    PopupAnim__Present($hRealGfx, $i, $bIsHud)
+    Return True
 EndFunc
 
 ; Composite le calque de la popup avec fade (+ montee si non-HUD). Le bounding box
 ; a compositer est lu dans $g_iPopupBounds* (rapporte par le dessin : chrome ou
 ; appelant). $bIsHud = True : fade-in seul, pas de montee, disparition immediate.
-Func PopupAnim_EndLayer($hRealGfx, $sId, $bIsHud)
+; $sContentKey : cle du contenu qui vient d'etre dessine, pour PopupAnim_ReuseLayer
+; ("" = calque redessine a chaque frame, comme avant).
+Func PopupAnim_EndLayer($hRealGfx, $sId, $bIsHud, $sContentKey = "")
     Local $i = PopupAnim__Find($sId)
     If $i < 0 Or $g_aPopupAnim[$i][$PA_GFX] = 0 Then
         Return ; secours : la popup a ete dessinee directement, rien a compositer
@@ -260,6 +308,7 @@ Func PopupAnim_EndLayer($hRealGfx, $sId, $bIsHud)
     $g_aPopupAnim[$i][$PA_H] = $iBH
     $g_aPopupAnim[$i][$PA_DX] = $iBX
     $g_aPopupAnim[$i][$PA_DY] = $iBY
+    $g_aPopupAnim[$i][$PA_KEY] = $sContentKey
 
     PopupAnim__Present($hRealGfx, $i, $bIsHud)
 EndFunc
@@ -280,6 +329,7 @@ Func PopupAnim_BlitBitmap($hRealGfx, $sId, $hBmp, $iX, $iY, $bIsHud)
     $g_aPopupAnim[$i][$PA_OWNS] = False
     $g_aPopupAnim[$i][$PA_BMP] = $hBmp
     $g_aPopupAnim[$i][$PA_GFX] = 0
+    $g_aPopupAnim[$i][$PA_KEY] = ""
     Local $iW = _GDIPlus_ImageGetWidth($hBmp)
     Local $iH = _GDIPlus_ImageGetHeight($hBmp)
     $g_aPopupAnim[$i][$PA_SX] = 0

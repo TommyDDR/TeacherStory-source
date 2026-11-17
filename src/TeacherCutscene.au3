@@ -1826,26 +1826,34 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
             Local $iSayText = ($g_iTeacherCutsceneSayTextColor <> 0 ? $g_iTeacherCutsceneSayTextColor : $TCS_SAY_TEXT_COLOR)
             ; Au lit, l'ancre est decalee a droite (retour de jeu, issue #1179).
             If Teacher_IsDrawnSickInBed() Then $iAnchorX += Render_ScaledOffset($JAMES_SICK_BED_SAY_DX)
-            Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
-            If $g_bTeacherCutsceneSayLeft Then
-                ; Iso.ambiant(str, left = true) : a gauche de la tete, pointe a
-                ; hauteur du visage, 10 px au-dessus du bas de la bulle, qui monte
-                ; depuis elle ; au-dela de 3 lignes (textHeight > 60), la pointe
-                ; remonte et la bulle s'etend aussi vers le bas. Largeur : celle de
-                ; l'original, bornee a la place laissee a gauche de James -- la
-                ; bulle s'allonge en hauteur au lieu d'etre recadree sur lui.
-                Local $iTipX = $iAnchorX + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX)
-                Local $iMaxTextW = $iTipX - $POPUP_POINTER_H - $POPUP_MARGIN - 2 * 2
-                If $iMaxTextW > $JAMES_SAY_LEFT_MAX_W Then $iMaxTextW = $JAMES_SAY_LEFT_MAX_W
-                If $iMaxTextW < $JAMES_SAY_LEFT_MIN_W Then $iMaxTextW = $JAMES_SAY_LEFT_MIN_W
-                Render_DrawSimpleHelperPopupToGraphics($hLayer, $iTipX, _
-                        $iAnchorY + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DY), $g_sTeacherCutsceneSayText, $iSayBg, True, _
-                        $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, 0, $iMaxTextW, False, 0, _
-                        $POPUP_POINTER_RIGHT, Render_ScaledSize(10), $JAMES_SAY_LEFT_TALL_TEXT_H)
-            Else
-                Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
+            ; Tant que James dit la meme chose au meme endroit, la bulle n'est pas
+            ; redessinee (issue #1193) : son calque porte deja l'image, et le dessin
+            ; -- une mesure et un trace par mot -- faisait chuter les FPS le temps de
+            ; chaque replique. La cle couvre tout ce que lit le dessin ci-dessous.
+            Local $sSayKey = $g_sTeacherCutsceneSayText & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $iSayBg & "|" & $iSayText & _
+                    "|" & ($g_bTeacherCutsceneSayLeft ? 1 : 0)
+            If Not PopupAnim_ReuseLayer($hGraphics, "teacher_say", $sSayKey, False) Then
+                Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
+                If $g_bTeacherCutsceneSayLeft Then
+                    ; Iso.ambiant(str, left = true) : a gauche de la tete, pointe a
+                    ; hauteur du visage, 10 px au-dessus du bas de la bulle, qui monte
+                    ; depuis elle ; au-dela de 3 lignes (textHeight > 60), la pointe
+                    ; remonte et la bulle s'etend aussi vers le bas. Largeur : celle de
+                    ; l'original, bornee a la place laissee a gauche de James -- la
+                    ; bulle s'allonge en hauteur au lieu d'etre recadree sur lui.
+                    Local $iTipX = $iAnchorX + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX)
+                    Local $iMaxTextW = $iTipX - $POPUP_POINTER_H - $POPUP_MARGIN - 2 * 2
+                    If $iMaxTextW > $JAMES_SAY_LEFT_MAX_W Then $iMaxTextW = $JAMES_SAY_LEFT_MAX_W
+                    If $iMaxTextW < $JAMES_SAY_LEFT_MIN_W Then $iMaxTextW = $JAMES_SAY_LEFT_MIN_W
+                    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iTipX, _
+                            $iAnchorY + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DY), $g_sTeacherCutsceneSayText, $iSayBg, True, _
+                            $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, 0, $iMaxTextW, False, 0, _
+                            $POPUP_POINTER_RIGHT, Render_ScaledSize(10), $JAMES_SAY_LEFT_TALL_TEXT_H)
+                Else
+                    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
+                EndIf
+                PopupAnim_EndLayer($hGraphics, "teacher_say", False, $sSayKey)
             EndIf
-            PopupAnim_EndLayer($hGraphics, "teacher_say", False)
         EndIf
     EndIf
 

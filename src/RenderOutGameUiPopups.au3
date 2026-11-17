@@ -81,10 +81,16 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     If Progression_IsTeacherAtGradeCap() Then
         Local $iCapAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
         Local $iCapAnchorY = $g_iOutUiXpRectY
+        ; Meme contenu au meme endroit : le calque est repose tel quel, sans
+        ; refaire son dessin a chaque frame (issue #1193). Les deux formes de la
+        ; popup partagent le calque « xp » : leurs cles se distinguent par leur
+        ; prefixe.
+        Local $sCapText = L10n_Get("OutUi_MaxLevelYearPopup")
+        Local $sCapKey = "plafond|" & $sCapText & "|" & $iCapAnchorX & "|" & $iCapAnchorY
+        If PopupAnim_ReuseLayer($hGraphics, "xp", $sCapKey, False) Then Return
         Local $hLcap = PopupAnim_BeginLayer($hGraphics, "xp")
-        Render_DrawSimpleHelperPopupToGraphics($hLcap, $iCapAnchorX, $iCapAnchorY, _
-                L10n_Get("OutUi_MaxLevelYearPopup"))
-        PopupAnim_EndLayer($hGraphics, "xp", False)
+        Render_DrawSimpleHelperPopupToGraphics($hLcap, $iCapAnchorX, $iCapAnchorY, $sCapText)
+        PopupAnim_EndLayer($hGraphics, "xp", False, $sCapKey)
         Return
     EndIf
 
@@ -104,13 +110,16 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
 
     Local $iAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
     Local $iAnchorY = $g_iOutUiXpRectY
+    ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+    Local $sXpText = "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue
+    Local $sXpKey = "valeur|" & $sXpText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "xp", $sXpKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "xp")
     ; Seule popup a garder ses lignes centrees (libelle court + valeur) : partout
     ; ailleurs le contenu est cale a gauche.
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue, _
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sXpText, _
             $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, True)
-    PopupAnim_EndLayer($hGraphics, "xp", False)
+    PopupAnim_EndLayer($hGraphics, "xp", False, $sXpKey)
 EndFunc
 
 ; Nom du grade associe au nombre d'annees scolaires realisees (issue #419).
@@ -145,10 +154,14 @@ Func RenderOutGameUi_DrawGradePopup($hGraphics)
     Local $iGrade = RenderOutGameUi_GetTopStatusGrade()
     Local $iAnchorX = $g_iOutUiGradeRectX + Int($g_iOutUiGradeRectW / 2)
     Local $iAnchorY = $g_iOutUiGradeRectY
+    ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sGradeText = "[0xFFFFFF]" & L10n_Get("OutUi_GradeWord") & " " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_GradePopupDesc")
+    Local $sGradeKey = $sGradeText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "grade", $sGradeKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "grade")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, _
-            "[0xFFFFFF]" & L10n_Get("OutUi_GradeWord") & " " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_GradePopupDesc"))
-    PopupAnim_EndLayer($hGraphics, "grade", False)
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sGradeText)
+    PopupAnim_EndLayer($hGraphics, "grade", False, $sGradeKey)
 EndFunc
 
 Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeaderLabel, $sHeaderValue, $iIconAsset, $sAccentTitle, $sBodyText)

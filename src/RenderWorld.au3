@@ -131,6 +131,9 @@ Func Render_RebuildStaticScene()
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] += 2 * Render_ScaledOffset($STATIC_SCENE_PAD_WORLD_Y)
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] += 2 * $STATIC_SCENE_PAD_WORLD_Y
     $g_bRenderSkipActiveMaskedWall = True
+    ; La couche statique va changer : sa fusion avec la salle active est perimee
+    ; jusqu'a ce que la branche « ecole » ci-dessous la refasse.
+    $g_bSchoolStaticMergedReady = False
 
     ; Maison et salle des profs : la couche est cuite sans fond, le plasma de
     ; l'original passe dessous a chaque image (OffClassAmbience, issue #1177).
@@ -171,17 +174,27 @@ Func Render_RebuildStaticScene()
         If $g_hSchoolForegroundBitmap <> 0 And $g_hSchoolForegroundGraphics <> 0 Then
             _GDIPlus_GraphicsClear($g_hSchoolForegroundGraphics, 0x00000000)
             Render_DrawRoomsForegroundFixedToGraphics($g_hSchoolForegroundGraphics, Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) + 2)
+            ; Decor de rue (wall_street / bg_street) : toujours apres TOUTES les
+            ; salles quelle que soit la classe active (issue #670). Il ne peut
+            ; pas vivre dans la couche statique (qui ne contient que les salles
+            ; <= classe active) : les salles suivantes, dans ce calque-ci, le
+            ; recouvriraient. Il est donc cuit ICI, apres elles -- l'ordre exact
+            ; qu'il avait quand son propre calque etait blitte juste derriere
+            ; celui-ci (issue #1193).
+            Render_DrawRoomPlanOutsideFixedToGraphics($g_hSchoolForegroundGraphics, $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
         EndIf
-        ; Decor de rue (wall_street / bg_street) : couche a part, reconstruite en
-        ; meme temps que le statique/foreground (meme marge de pan) et blittee
-        ; apres eux dans Render_DrawScene, toujours apres TOUTES les salles quelle
-        ; que soit la classe active (issue #670). Avant, ce decor etait baque dans
-        ; la couche statique (qui ne contient que les salles <= classe active) :
-        ; les salles suivantes (couche foreground) le recouvraient donc au lieu de
-        ; s'afficher devant.
-        If $g_hSchoolOutsideBitmap <> 0 And $g_hSchoolOutsideGraphics <> 0 Then
-            _GDIPlus_GraphicsClear($g_hSchoolOutsideGraphics, 0x00000000)
-            Render_DrawRoomPlanOutsideFixedToGraphics($g_hSchoolOutsideGraphics, $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_2_Y], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
+        ; Couche statique + calque de la salle active, reunis pour les frames ou
+        ; le couloir est vide (issue #1193). Memes operations que la frame -- la
+        ; statique en copie, puis le calque en melange -- faites une fois ici :
+        ; le resultat est opaque et se blitte seul, en copie.
+        If $bActiveRoomLayer And $g_hSchoolStaticMergedBitmap <> 0 And $g_hSchoolStaticMergedGraphics <> 0 Then
+            _GDIPlus_GraphicsSetCompositingMode($g_hSchoolStaticMergedGraphics, 1)
+            _GDIPlus_GraphicsDrawImageRect($g_hSchoolStaticMergedGraphics, $g_tEngine[$ENGINE_STATIC_BITMAP], 0, 0, _
+                    $g_iStaticSceneBitmapWidth, $g_iStaticSceneBitmapHeight)
+            _GDIPlus_GraphicsSetCompositingMode($g_hSchoolStaticMergedGraphics, 0)
+            _GDIPlus_GraphicsDrawImageRect($g_hSchoolStaticMergedGraphics, $g_hSchoolActiveRoomBitmap, 0, 0, _
+                    $g_iStaticSceneBitmapWidth, $g_iStaticSceneBitmapHeight)
+            $g_bSchoolStaticMergedReady = True
         EndIf
     EndIf
 
@@ -233,7 +246,11 @@ Func Render_GetStaticSceneBlitOffset(ByRef $iOffsetX, ByRef $iOffsetY)
     Return (Abs($iDeltaX) <= $STATIC_SCENE_PAD_WORLD_X And Abs($iDeltaY) <= $STATIC_SCENE_PAD_WORLD_Y)
 EndFunc
 
-Func Render_DrawStaticScene()
+; $bWithActiveRoom : l'appelant n'a rien a glisser entre la couche statique et
+; le calque de la salle active (couloir vide, issue #1193). Rend True quand le
+; bitmap qui les reunit a ete blitte : la salle active est alors deja a l'ecran,
+; il ne faut plus blitter son calque.
+Func Render_DrawStaticScene($bWithActiveRoom = False)
     Local $iBlitOffsetX = 0
     Local $iBlitOffsetY = 0
     If Not Render_GetStaticSceneBlitOffset($iBlitOffsetX, $iBlitOffsetY) Or _
@@ -254,14 +271,20 @@ Func Render_DrawStaticScene()
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         If $bAmbience Then
             _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], $iBlitOffsetX, $iBlitOffsetY)
-            Return
+            Return False
         EndIf
         ; Le bitmap statique est opaque : SourceCopy remplace le blend
-        ; per-pixel par une copie directe, puis on restaure SourceOver.
+        ; per-pixel par une copie directe, puis on restaure SourceOver. Le
+        ; bitmap « statique + salle active » l'est tout autant, de meme taille
+        ; et au meme decalage : il prend sa place quand l'appelant le permet et
+        ; qu'il est a jour (teste APRES la reconstruction eventuelle ci-dessus).
+        Local $hStaticBitmap = $g_tEngine[$ENGINE_STATIC_BITMAP]
+        Local $bMerged = ($bWithActiveRoom And $g_bSchoolStaticMergedReady And $g_hSchoolStaticMergedBitmap <> 0)
+        If $bMerged Then $hStaticBitmap = $g_hSchoolStaticMergedBitmap
         _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 1)
-        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tEngine[$ENGINE_STATIC_BITMAP], $iBlitOffsetX, $iBlitOffsetY)
+        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $hStaticBitmap, $iBlitOffsetX, $iBlitOffsetY)
         _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
-        Return
+        Return $bMerged
     EndIf
 
     If Not $bAmbience Then Render_DrawWorldBackdrop()
@@ -272,6 +295,7 @@ Func Render_DrawStaticScene()
     Else
         Render_DrawRooms()
     EndIf
+    Return False
 EndFunc
 
 Func Render_DrawWorldBackdrop()
@@ -1117,14 +1141,25 @@ EndFunc
 ; actives continuent de les dessiner dans leur plan statique.
 ; ============================================================================
 
-Func Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoomX, $iRoomY)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117)
+; Asset d'un groupe de decor : en direct pour la cuisson d'un plan statique,
+; depuis sa copie pre-agrandie quand le groupe est redessine a chaque frame dans
+; le tri de profondeur de la salle active (issue #1193).
+Func Render_DrawDecorGroupAsset($hGraphics, $iAsset, $iWorldX, $iWorldY, $bPerFrame)
+    If $bPerFrame Then
+        Render_DrawAssetWorldPrescaledToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    Else
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+    EndIf
+EndFunc
+
+Func Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoomX, $iRoomY, $bPerFrame = False)
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103, $bPerFrame)
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101, $bPerFrame)
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117, $bPerFrame)
 EndFunc
 
 Func Render_DrawActiveRoomDeskGroup()
-    Render_DrawClassroomDeskGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ACTIVE_ROOM_X], $g_tScene[$SCENE_ACTIVE_ROOM_Y])
+    Render_DrawClassroomDeskGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ACTIVE_ROOM_X], $g_tScene[$SCENE_ACTIVE_ROOM_Y], True)
 EndFunc
 
 ; Cle de profondeur du groupe bureau : ligne au sol de la table (meme patron
@@ -1137,14 +1172,14 @@ Func Render_GetActiveRoomDeskGroupWorldX()
     Return $g_tScene[$SCENE_ACTIVE_ROOM_X] + 106
 EndFunc
 
-Func Render_DrawRoom1GlobeGroupAtToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150)
+Func Render_DrawRoom1GlobeGroupAtToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $bPerFrame = False)
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149, $bPerFrame)
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141, $bPerFrame)
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150, $bPerFrame)
 EndFunc
 
 Func Render_DrawRoom1GlobeGroup()
-    Render_DrawRoom1GlobeGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y])
+    Render_DrawRoom1GlobeGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y], True)
 EndFunc
 
 Func Render_GetRoom1GlobeGroupDepthY()
@@ -1193,7 +1228,8 @@ EndFunc
 
 ; Element au sol de la salle active, dans le tri de profondeur.
 Func Render_DrawActiveRoomFloorDecor($iItem)
-    Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aFloorDecor[$iItem][$FLOOR_DECOR_ASSET], _
+    ; Redessine a chaque frame : copie pre-agrandie (issue #1193).
+    Render_DrawAssetWorldPrescaledToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aFloorDecor[$iItem][$FLOOR_DECOR_ASSET], _
             $g_tScene[$SCENE_ACTIVE_ROOM_X] + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DX], _
             $g_tScene[$SCENE_ACTIVE_ROOM_Y] + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DY])
 EndFunc

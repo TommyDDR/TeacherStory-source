@@ -876,13 +876,22 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
+    Hud_GetSlotRect($HUD_SLOT_ITEM, $iItemIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
+    $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
+
+    ; Meme objet sur le meme slot : le calque est repose tel quel, sans refaire
+    ; ses mesures ni son dessin a chaque frame de survol (issue #1193). La cle
+    ; porte les trois textes et le slot, les seules entrees du dessin ci-dessous.
+    Local $sLayerKey = $sItemName & "|" & $sBodyText & "|" & $sBuyLine & "|" & $iSlotX & "|" & $iSlotY & "|" & $iSlotW
+    If PopupAnim_ReuseLayer($hGraphics, "hud_item", $sLayerKey, True) Then
+        Return
+    EndIf
+
     ; Popup HUD rectangulaire dessinee en immediat : on la rend dans un calque pour
     ; l'apparition en fade-in (issue #581). isHud=True -> pas de montee ni fade-out.
     Local $hRealGfx = $hGraphics
     $hGraphics = PopupAnim_BeginLayer($hRealGfx, "hud_item")
 
-    Hud_GetSlotRect($HUD_SLOT_ITEM, $iItemIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
-    $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
     $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, 1)
     If $sBuyLine <> "" Then
         ; Largeur icones inline comprises ; le cochon depasse la hauteur de ligne.
@@ -940,7 +949,7 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
     $g_iPopupBoundsY = $iPanelY - 1
     $g_iPopupBoundsW = $iPanelWidth + 2
     $g_iPopupBoundsH = $iPanelHeight + 2
-    PopupAnim_EndLayer($hRealGfx, "hud_item", True)
+    PopupAnim_EndLayer($hRealGfx, "hud_item", True, $sLayerKey)
 EndFunc
 
 Func Render_GetFocusedHudItemIndex()
@@ -986,14 +995,21 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
+    Local $iSlotX = 0, $iSlotY = 0, $iSlotW = 0, $iSlotH = 0
+    Hud_GetSlotRect($HUD_SLOT_ACTION, $iSlotIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
+    $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
+
+    ; Meme assistant sur le meme slot : le calque est repose tel quel, sans
+    ; refaire son dessin a chaque frame de survol (issue #1193).
+    Local $sLayerKey = $sTitle & "|" & $sBodyText & "|" & $iSlotX & "|" & $iSlotY & "|" & $iSlotW
+    If PopupAnim_ReuseLayer($hGraphics, "hud_assistant", $sLayerKey, True) Then
+        Return
+    EndIf
+
     ; Popup HUD rectangulaire dessinee en immediat : rendue dans un calque pour le
     ; fade-in (issue #581). isHud=True -> pas de montee ni fade-out.
     Local $hRealGfx = $hGraphics
     $hGraphics = PopupAnim_BeginLayer($hRealGfx, "hud_assistant")
-
-    Local $iSlotX = 0, $iSlotY = 0, $iSlotW = 0, $iSlotH = 0
-    Hud_GetSlotRect($HUD_SLOT_ACTION, $iSlotIndex, $iSlotX, $iSlotY, $iSlotW, $iSlotH)
-    $iSlotY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
 
     Local $iPanelWidth = Render_HudScaled(122)
     Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
@@ -1026,7 +1042,7 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
     $g_iPopupBoundsY = $iPanelY - 1
     $g_iPopupBoundsW = $iPanelWidth + 2
     $g_iPopupBoundsH = $iPanelHeight + 2
-    PopupAnim_EndLayer($hRealGfx, "hud_assistant", True)
+    PopupAnim_EndLayer($hRealGfx, "hud_assistant", True, $sLayerKey)
 EndFunc
 
 ; === Popups d'aide au survol du sablier / self-control (issue #585) ==========
@@ -1109,6 +1125,13 @@ Func Render_DrawHudTipPopupToGraphics($hGraphics, $sText, $iAnchorCenterX, $iAnc
         $sBody = StringMid($sText, $iSep + 1)
     EndIf
 
+    ; Meme texte au meme endroit : le calque est repose tel quel, sans refaire
+    ; ses mesures ni son dessin a chaque frame de survol (issue #1193).
+    Local $sLayerKey = $sText & "|" & $iAnchorCenterX & "|" & $iAnchorTopY
+    If PopupAnim_ReuseLayer($hGraphics, $sLayerName, $sLayerKey, True) Then
+        Return
+    EndIf
+
     Local $hRealGfx = $hGraphics
     $hGraphics = PopupAnim_BeginLayer($hRealGfx, $sLayerName)
 
@@ -1171,7 +1194,7 @@ Func Render_DrawHudTipPopupToGraphics($hGraphics, $sText, $iAnchorCenterX, $iAnc
     $g_iPopupBoundsY = $iPanelY - 1
     $g_iPopupBoundsW = $iPanelWidth + 2
     $g_iPopupBoundsH = $iPanelHeight + 2
-    PopupAnim_EndLayer($hRealGfx, $sLayerName, True)
+    PopupAnim_EndLayer($hRealGfx, $sLayerName, True, $sLayerKey)
 EndFunc
 
 Func Render_GetHudItemPopupBuyLine($iItemIndex)
