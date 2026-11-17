@@ -2320,6 +2320,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Visite de l'infirmiere en arret maladie (issue #1151), jouee sur le meme moteur.
 #include "HomeMedic.au3"
 #include "OffClassAmbience.au3"
+; James parle tout seul au tableau (issue #1179).
+#include "TeacherBoardSay.au3"
 ; La lumiere au sol d'un eleve vaincu, derriere lui et sa table (fx.done).
 #include "GroundGlow.au3"
 ; Pose d'ecriture de l'etat « Exercice » (rendu d'etat, plus une mise en scene).
@@ -5740,6 +5742,8 @@ Func Game_Update()
     ; Ambiance hors classe (issue #1177) : plasma, objets perdus, feuilles et
     ; eclairs de la salle des profs, gemissements de l.arret maladie.
     OffClassAmbience_Update()
+    ; James au tableau, en attente du joueur : phrases de cours (issue #1179).
+    TeacherBoardSay_Update()
     ; Mises en scene de skill mises a jour dans TOUTES les scenes (colonne
     ; $SKILLMOD_UPDATE_ALWAYS du registre) : « Exercice », « Fusil hypodermique »
     ; et « Sonnerie ». Hors du bloc « ecole » a dessein -- c'est ce qui rabaisse le
