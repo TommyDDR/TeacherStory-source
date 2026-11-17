@@ -1823,7 +1823,7 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
             Local $iSayBg = ($g_iTeacherCutsceneSayBgColor <> 0 ? $g_iTeacherCutsceneSayBgColor : $TCS_SAY_BG_COLOR)
             Local $iSayText = ($g_iTeacherCutsceneSayTextColor <> 0 ? $g_iTeacherCutsceneSayTextColor : $TCS_SAY_TEXT_COLOR)
             Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
-            Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2)
+            Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
             PopupAnim_EndLayer($hGraphics, "teacher_say", False)
         EndIf
     EndIf

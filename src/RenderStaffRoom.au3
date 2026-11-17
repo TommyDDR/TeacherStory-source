@@ -1125,7 +1125,7 @@ Func Render_DrawStaffRoomEinsteinSayBubble($hGfx)
     Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2))
     Local $iAnchorY = Render_WorldToScreenY($iWorldY)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEinsteinSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc
 
 ; Popup "nom" au survol d'Einstein (cle L10n "AskEinstein"). Reprend a l'identique
@@ -1360,7 +1360,7 @@ Func Render_DrawStaffRoomPeggySayBubble($hGfx)
     Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_PEGGY) / 2))
     Local $iAnchorY = Render_WorldToScreenY($iWorldY)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomPeggySayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc
 
 ; Popup "nom" au survol de Peggy (cle L10n "AskPeggy"). Reprend a l'identique le
@@ -1661,7 +1661,7 @@ Func Render_DrawStaffRoomEddySayBubble($hGfx)
     Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EDDY) / 2))
     Local $iAnchorY = Render_WorldToScreenY($iWorldY)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEddySayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc
 
 ; Popup "nom" au survol d'Eddy (cle L10n "AskEddy"). Reprend a l'identique le

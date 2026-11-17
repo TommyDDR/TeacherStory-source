@@ -863,5 +863,5 @@ Func Livreur_DrawOverlays($hGraphics)
     Local $iAnchorX = Render_WorldToScreenX($g_fLivreurX) + Render_ScaledOffset(7)
     Local $iAnchorY = Render_WorldToScreenY($g_fLivreurY) + Render_ScaledOffset(21 - $LIVREUR_FRAME_H)
     Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY - 4, $g_sLivreurSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2)
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc

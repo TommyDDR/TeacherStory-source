@@ -187,6 +187,10 @@ Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadre
 Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
 Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
 Global Const $TCS_SAY_TEXT_COLOR = $COLOR_BLACK
+; Bulle de replique placee SOUS le personnage faute de place au-dessus : sa
+; pointe descend ~15 px sous celle d'une bulle du haut, pour laisser la tete
+; visible (issue #1179). Pointe du bas = ancre + 12 - 7 + ce decalage.
+Global Const $TCS_SAY_BELOW_EXTRA_Y = 10
 ; REGLE GENERALE (US #893) : la bulle d'un ELEVE ne prend pas le gris ci-dessus,
 ; son fond suit le SEXE de celui qui parle. Ce sont les deux teintes des noms a la
 ; correction des copies ($TEACHER_CORRECT_NAME_BOY_COLOR / _GIRL_COLOR, plus bas
