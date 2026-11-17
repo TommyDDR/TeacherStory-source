@@ -27,8 +27,9 @@
 ; Approximations assumees : GDI+ n'a ni overlay ni bruit de Perlin. Le plasma
 ; est rendu a 1/3 de resolution par des tuiles de bruit de valeur periodiques
 ; (une par octave), en voiles sombres et clairs qui reproduisent b x (0.5 + n) ;
-; la vague deplace des bandes de colonnes d'un pixel vers le haut ou le bas au
-; lieu de se servir de l'image comme carte de deplacement.
+; la vague deplace des bandes de colonnes d'une fraction de pixel (interpolee)
+; vers le haut ou le bas au lieu de se servir de l'image comme carte de
+; deplacement.
 ; ============================================================================
 
 Global Const $AMB_TILE = 64
@@ -72,11 +73,11 @@ Global $g_aAmbLeaves[0][11]
 Global $g_aAmbHalos[0][9]
 Global $g_hAmbHaloSprite = 0
 
-; Vague : copie de la vue et bandes de colonnes qui montent / descendent.
+; Vague : copie de la vue et, par niveau (-N..N hors 0), la region des bandes
+; de colonnes qui se decalent de ce niveau.
 Global $g_hAmbWaveCopy = 0
 Global $g_hAmbWaveCopyGfx = 0
-Global $g_hAmbWaveUp = 0
-Global $g_hAmbWaveDown = 0
+Global $g_ahAmbWaveRegions[2 * $AMB_WAVE_LEVELS + 1]
 
 ; Arret maladie.
 Global $g_fAmbAgonyLeftMs = -1
@@ -552,43 +553,52 @@ EndFunc
 
 ;--- Arret maladie a la maison --------------------------------------------------
 
-; L'image ondule : la vue est recopiee, puis des bandes de colonnes reposees un
-; pixel plus haut ou plus bas. Juste apres le rendu de la scene, sous le HUD.
+; L'image ondule : la vue est recopiee, puis chaque niveau de bandes de colonnes
+; est repose decale d'une fraction de pixel. L'interpolation bilineaire rend le
+; mouvement continu (un decalage arrondi au pixel sautait d'un cran a l'autre,
+; issue #1179). Juste apres le rendu de la scene, sous l'interface et le HUD.
 Func OffClassAmbience_ApplyWave($hGraphics)
     If $hGraphics = 0 Or $g_iAmbScene <> $AMB_SCENE_HOME_SICK Then Return
     If $g_tEngine[$ENGINE_LAST_FPS] > 0 And $g_tEngine[$ENGINE_LAST_FPS] < $AMB_WAVE_MIN_FPS Then Return
     Local $hView = $g_tEngine[$ENGINE_GAME_VIEW_BITMAP]
     If $hView = 0 Then Return
-    Local $iOffset = AmbienceRules_WaveOffset(1, $g_iAmbFrame, $WORLD_RENDER_SCALE)
-    If $iOffset = 0 Then Return
+    ; Image continue (et non l'entier de la simulation) : la vague ne cadence pas
+    ; a 30 Hz.
+    Local $fFrame = $g_fAmbClockMs / $AMB_SIM_STEP_MS
+    If Abs(AmbienceRules_WaveShift($AMB_WAVE_LEVELS, $fFrame, $WORLD_RENDER_SCALE)) < 0.05 Then Return
     If Not OffClassAmbience_EnsureWaveSurfaces() Then Return
 
     _GDIPlus_GraphicsSetCompositingMode($g_hAmbWaveCopyGfx, 1)
     _GDIPlus_GraphicsDrawImageRect($g_hAmbWaveCopyGfx, $hView, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
     Local $iState = _GDIPlus_GraphicsSave($hGraphics)
-    _GDIPlus_GraphicsSetClipRegion($hGraphics, $g_hAmbWaveUp)
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hAmbWaveCopy, 0, $iOffset, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
-    _GDIPlus_GraphicsSetClipRegion($hGraphics, $g_hAmbWaveDown)
-    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hAmbWaveCopy, 0, -$iOffset, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 3) ; bilineaire
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 4) ; demi-pixel
+    For $iLevel = -$AMB_WAVE_LEVELS To $AMB_WAVE_LEVELS
+        If $iLevel = 0 Then ContinueLoop
+        Local $hRegion = $g_ahAmbWaveRegions[$iLevel + $AMB_WAVE_LEVELS]
+        If $hRegion = 0 Then ContinueLoop
+        _GDIPlus_GraphicsSetClipRegion($hGraphics, $hRegion)
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hAmbWaveCopy, 0, _
+                AmbienceRules_WaveShift($iLevel, $fFrame, $WORLD_RENDER_SCALE), $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    Next
     _GDIPlus_GraphicsRestore($hGraphics, $iState)
 EndFunc
 
-; Bandes de 4 pixels logiques : une sinusoide de 64 pixels dit lesquelles
-; montent, lesquelles descendent (les autres ne bougent pas).
+; Bandes de $AMB_WAVE_BAND pixels logiques, rangees par niveau selon la
+; sinusoide (AmbienceRules_WaveLevel, prise au milieu de la bande).
 Func OffClassAmbience_EnsureWaveSurfaces()
     If $g_hAmbWaveCopy <> 0 Then Return True
     $g_hAmbWaveCopy = _GDIPlus_BitmapCreateFromScan0($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
     If $g_hAmbWaveCopy = 0 Then Return False
     $g_hAmbWaveCopyGfx = _GDIPlus_ImageGetGraphicsContext($g_hAmbWaveCopy)
-    $g_hAmbWaveUp = _GDIPlus_RegionCreateFromRect(0, 0, 0, 0)
-    $g_hAmbWaveDown = _GDIPlus_RegionCreateFromRect(0, 0, 0, 0)
-    For $x = 0 To $GAME_VIEW_WIDTH - 1 Step 4
-        Local $fS = Sin(2 * 3.14159265 * $x / 64)
-        If $fS > 0.38 Then
-            _GDIPlus_RegionCombineRect($g_hAmbWaveUp, $x, 0, 4, $GAME_VIEW_HEIGHT, 2)
-        ElseIf $fS < -0.38 Then
-            _GDIPlus_RegionCombineRect($g_hAmbWaveDown, $x, 0, 4, $GAME_VIEW_HEIGHT, 2)
-        EndIf
+    For $i = 0 To UBound($g_ahAmbWaveRegions) - 1
+        $g_ahAmbWaveRegions[$i] = 0
+        If $i <> $AMB_WAVE_LEVELS Then $g_ahAmbWaveRegions[$i] = _GDIPlus_RegionCreateFromRect(0, 0, 0, 0)
+    Next
+    For $x = 0 To $GAME_VIEW_WIDTH - 1 Step $AMB_WAVE_BAND
+        Local $iLevel = AmbienceRules_WaveLevel($x + $AMB_WAVE_BAND / 2)
+        If $iLevel = 0 Then ContinueLoop
+        _GDIPlus_RegionCombineRect($g_ahAmbWaveRegions[$iLevel + $AMB_WAVE_LEVELS], $x, 0, $AMB_WAVE_BAND, $GAME_VIEW_HEIGHT, 2)
     Next
     Render_RegisterDisposer("OffClassAmbience_Dispose")
     Return True
@@ -686,10 +696,10 @@ Func OffClassAmbience_Dispose()
     $g_hAmbHaloSprite = 0
     If $g_hAmbWaveCopyGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hAmbWaveCopyGfx)
     If $g_hAmbWaveCopy <> 0 Then _GDIPlus_BitmapDispose($g_hAmbWaveCopy)
-    If $g_hAmbWaveUp <> 0 Then _GDIPlus_RegionDispose($g_hAmbWaveUp)
-    If $g_hAmbWaveDown <> 0 Then _GDIPlus_RegionDispose($g_hAmbWaveDown)
+    For $i = 0 To UBound($g_ahAmbWaveRegions) - 1
+        If $g_ahAmbWaveRegions[$i] <> 0 Then _GDIPlus_RegionDispose($g_ahAmbWaveRegions[$i])
+        $g_ahAmbWaveRegions[$i] = 0
+    Next
     $g_hAmbWaveCopyGfx = 0
     $g_hAmbWaveCopy = 0
-    $g_hAmbWaveUp = 0
-    $g_hAmbWaveDown = 0
 EndFunc

@@ -6185,6 +6185,17 @@ Func Render_DrawSceneZoneDebug($hGraphics)
     Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sDebugLabel, $iCursorScreenX + Render_ScaledOffset(0), $iCursorScreenY + Render_ScaledOffset(10), 1, $COLOR_WHITE, $COLOR_BLACK)
 EndFunc
 
+; Couche d'interface de la maison, dessinee apres la vague de l'arret maladie
+; pour ne pas onduler avec la scene (issue #1179) : bulles de l'infirmiere,
+; chrono « Se lever ! », nom de l'objet survole et menu de deco.
+Func Render_DrawHomeUiOverlays($hGraphics)
+    If $hGraphics = 0 Or Not Scene_IsHome() Then Return
+    HomeMedic_DrawOverlays($hGraphics)
+    Render_DrawRoomChrono()
+    OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
+    HomeDecoMenu_Render($hGraphics)
+EndFunc
+
 Func Render_DrawScene()
     Perf_Begin($PERF_SECTION_STATIC)
     Render_DrawStaticScene()
@@ -6321,12 +6332,10 @@ Func Render_DrawScene()
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Perf_End($PERF_SECTION_FOREGROUND)
         Render_DrawParticles()
-        HomeMedic_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawTeacherHpChanges()
         Render_DrawTeacherTapTexts()
-        Render_DrawRoomChrono()
-        OffClassAmbience_DrawHomeDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sHomeDecorHoverName)
-        HomeDecoMenu_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Bulles de l'infirmiere, chrono, nom des objets et menu de deco : apres
+        ; la vague de l'arret maladie (Render_DrawHomeUiOverlays, issue #1179).
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return

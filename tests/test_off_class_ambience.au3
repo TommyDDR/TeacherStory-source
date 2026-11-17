@@ -40,8 +40,12 @@ Func Test_OffClassAmbience()
     _eq(Round(AmbienceRules_LightAlpha(1, 1), 3), 0.15, "blanc a 0.15 : le fond sombre x 1.5")
 
     ; --- Vague de l'arret maladie -----------------------------------------------
-    _eq(AmbienceRules_WaveOffset(0, 0, 2), 0, "colonne neutre : immobile")
-    _eq(AmbienceRules_WaveOffset(1, 0, 2), 2, "debut : 0.75 px buffer = 2 px logiques (arrondi)")
-    _eq(AmbienceRules_WaveOffset(-1, 0, 2), -2, "colonne opposee : l'autre sens")
-    _eq(AmbienceRules_WaveOffset(1, 3.14159265 / (2 * $AMB_WAVE_FREQ), 2), 0, "cos nul : plus de decalage")
+    _eq(AmbienceRules_WaveShift(0, 0, 2), 0, "colonne neutre : immobile")
+    _eq(AmbienceRules_WaveShift($AMB_WAVE_LEVELS, 0, 2), 1.5, "niveau extreme : 0.75 px buffer = 1.5 px logiques, sans arrondi")
+    _eq(AmbienceRules_WaveShift(-$AMB_WAVE_LEVELS, 0, 2), -1.5, "niveau oppose : l'autre sens")
+    _eq(Round(AmbienceRules_WaveShift(1, 0, 2), 3), 0.5, "niveau intermediaire : une fraction")
+    _eq(Round(AmbienceRules_WaveShift($AMB_WAVE_LEVELS, 3.14159265 / (2 * $AMB_WAVE_FREQ), 2), 3), 0, "cos nul : plus de decalage")
+    _eq(AmbienceRules_WaveLevel(0), 0, "colonne 0 : neutre")
+    _eq(AmbienceRules_WaveLevel($AMB_WAVE_PERIOD / 4), $AMB_WAVE_LEVELS, "quart de periode : niveau max")
+    _eq(AmbienceRules_WaveLevel(3 * $AMB_WAVE_PERIOD / 4), -$AMB_WAVE_LEVELS, "trois quarts : niveau min")
 EndFunc

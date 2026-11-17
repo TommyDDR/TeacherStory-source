@@ -45,6 +45,9 @@ Global Const $AMB_LIGHTNING_CHANCE = 0.04
 Global Const $AMB_WAVE_MIN_FPS = 25
 Global Const $AMB_WAVE_FREQ = 0.12
 Global Const $AMB_WAVE_SCALE = 1.5
+Global Const $AMB_WAVE_LEVELS = 3
+Global Const $AMB_WAVE_PERIOD = 64
+Global Const $AMB_WAVE_BAND = 2
 ; Teacher.update en arret maladie : agonie toutes les 10 a 25 s (8 s apres un clic
 ; sur un objet), bulles toutes les 1 a 3 s.
 Global Const $AMB_AGONY_MIN_MS = 10000
@@ -104,11 +107,19 @@ Func AmbienceRules_LightAlpha($fN, $fWeight)
     Return $fWeight * ($fN - 0.5) * $AMB_PLASMA_LIGHT_GAIN
 EndFunc
 
-; Vague de l'arret maladie : decalage vertical (pixels du buffer) d'une colonne
-; de signe $iSign (+1, -1 ou 0) a l'image $fFrame, arrondi au pixel logique
-; ($iScale pixels logiques par pixel du buffer).
-Func AmbienceRules_WaveOffset($iSign, $fFrame, $iScale)
-    If $iSign = 0 Then Return 0
+; Vague de l'arret maladie (issue #1179) : les colonnes sont reparties en
+; $AMB_WAVE_LEVELS niveaux par une sinusoide de $AMB_WAVE_PERIOD pixels logiques ;
+; niveau -N..N, 0 = immobile.
+Func AmbienceRules_WaveLevel($iX)
+    Local $fS = Sin(2 * 3.14159265 * $iX / $AMB_WAVE_PERIOD)
+    Return Round($fS * $AMB_WAVE_LEVELS)
+EndFunc
+
+; Decalage vertical (pixels logiques, non arrondi : la vue est redessinee avec
+; interpolation) des colonnes de niveau $iLevel a l'image $fFrame (continue).
+; Niveau extreme = 0.75 px buffer, l'amplitude de l'original.
+Func AmbienceRules_WaveShift($iLevel, $fFrame, $iScale)
+    If $iLevel = 0 Then Return 0
     Local $fWorld = 0.5 * $AMB_WAVE_SCALE * Cos($fFrame * $AMB_WAVE_FREQ)
-    Return $iSign * Round($fWorld * $iScale)
+    Return $iLevel / $AMB_WAVE_LEVELS * $fWorld * $iScale
 EndFunc
