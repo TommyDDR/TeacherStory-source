@@ -6613,6 +6613,18 @@ Func Render_DrawPixelDigitToGraphics($hGraphics, $sDigit, $iX, $iY, $iScale, $iC
     Next
 EndFunc
 
+; Detail de l'eleve (clic droit) ou sa carte de survol : par-dessus toutes les
+; bulles de dialogue (James, eleves, assistant), y compris celles en fondu de
+; sortie (issue #1179).
+Func Render_DrawStudentDetailOverlays()
+    If Not Scene_IsSchool() Then Return
+    If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
+        Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
+    ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+        Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
+    EndIf
+EndFunc
+
 Func Render_DrawOverlays()
     If Not Scene_IsSchool() Then
         Return
@@ -6622,11 +6634,8 @@ Func Render_DrawOverlays()
     ; detail, elle appartient a la classe et doit passer dessous.
     RaiseHand_DrawPendingBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 
-    If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
-        Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
-    ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
-        Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
-    EndIf
+    ; Detail / carte de survol de l'eleve : dessines a part, au-dessus des bulles
+    ; de dialogue (Render_DrawStudentDetailOverlays, issue #1179).
 
     StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Apres la popup d'attaque : l'onomatopee du lanceur doit rester lisible

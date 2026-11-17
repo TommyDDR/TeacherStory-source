@@ -726,6 +726,7 @@ Func RenderOutGameUi_DrawGameView()
     ; redessinees cette frame : compositees dans le bitmap game view (meme z-order
     ; et shake que les popups vivantes) avant son blit vers le buffer logique (#581).
     PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawStudentDetailOverlays()
     Perf_End($PERF_SECTION_OVERLAYS)
     ; Reset explicite (cf. plus haut) : identite garantie pour les overlays plein
     ; ecran suivants (ValeurTableau, BuyPopup, ErrorOverlay...) quoi qu'aient fait
