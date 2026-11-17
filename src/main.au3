@@ -69,6 +69,9 @@
 ; Postes, arrivee, sortie et balade des assistants de cours (#1164). Sans
 ; dependance au jeu (tests/test_helper_rules.au3).
 #include "HelperRules.au3"
+; Cadences et vitesses des acteurs de rue et du dirlo (#1166). Sans dependance
+; au jeu (tests/test_street_rules.au3).
+#include "StreetRules.au3"
 ; Clips de James tires du .fla de l'original (#1141) : constantes $JAMES_ANIM_*,
 ; sequences et ancres generees par tools/build_james_sheet.au3. Sans dependance
 ; au jeu (tests/test_james_clips.au3).
