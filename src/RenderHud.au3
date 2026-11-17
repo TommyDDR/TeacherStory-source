@@ -1629,7 +1629,8 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         Local $bWasAwaitingTarget = (Skills_IsSelectedHudSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() _
-                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot())
+                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot() _
+                Or Hud_IsSpongeSelected())
         Hud_ClearSelection()
         If $bWasAwaitingTarget Then
             Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
@@ -1643,16 +1644,23 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
             $g_tScene[$SCENE_SELECTION_MODE] = 0
             Student_ClearActiveGlowSelection()
         EndIf
-        ; SFX : un skill vient d'etre selectionne et attend sa cible.
+        ; SFX : un skill (ou l'eponge, issue #1175) vient d'etre selectionne et
+        ; attend sa cible.
         If Skills_IsSelectedHudSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() _
-                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
+                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot() _
+                Or Hud_IsSpongeSelected() Then
             Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
         EndIf
     EndIf
 
     Return True
+EndFunc
+
+; L'eponge est selectionnee et attend l'eleve vise (seul objet a cible).
+Func Hud_IsSpongeSelected()
+    Return ($g_iHudSelectedType = $HUD_SLOT_ITEM And $g_iHudSelectedIndex = 1)
 EndFunc
 
 Func Hud_ClearSelection()

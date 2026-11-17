@@ -707,6 +707,8 @@ Func Teacher_StartPillAnimation()
     EndIf
     $g_aProfItemUsedThisTurn[2] = 1
     Hud_ClearSelection()
+    ; Envoi de l'action, comme un skill (sendAction de l'original, issue #1175).
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Twinoid*.
     SceneScore_StartTwinoid()
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
@@ -734,6 +736,8 @@ Func Teacher_StartDrinkAnimation()
     EndIf
     $g_aProfItemUsedThisTurn[0] = 1
     Hud_ClearSelection()
+    ; Envoi de l'action, comme un skill (sendAction de l'original, issue #1175).
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Drink*. Le
     ; soin tombe a la fin du geste (la resolution de l'original).
     SceneScore_StartDrink(Teacher_GetDrinkAnimation())
@@ -959,6 +963,8 @@ Func Teacher_StartSpongeAnimation($iStudent)
     EndIf
     $g_aProfItemUsedThisTurn[1] = 1
     Hud_ClearSelection()
+    ; Envoi de l'action sur l'eleve vise, comme un skill (issue #1175).
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Sponge. L'effet
     ; tombe a l'impact (Student_ApplySpongeEffect).
     SceneScore_StartSponge($iStudent)
