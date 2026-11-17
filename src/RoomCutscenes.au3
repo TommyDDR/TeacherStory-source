@@ -490,7 +490,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
     If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
 
     Local $aSteps[17][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_SAY, $sLine, $iSayMs, 1, 0, 0], _
@@ -500,7 +500,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS_EXIT, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS_EXIT, 0, 0, 0], _
             [$TCS_FACE, 1, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_OUT, $TEACHER_GO_TO_CLASS_FADE_OUT_MS, 0, 0, 0], _
@@ -577,13 +577,13 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $aSteps[16][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "home_pyjama", 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_INTERRUPTEUR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_INTERRUPTEUR)
     SceneScore_AddStep($aSteps, $iRow, $TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $HOME_PATH_NODE_INTERRUPTEUR, 0, -12, 1, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $NAV_HOME_SPOT_INTERRUPTEUR, 0, -12, 1, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_OVERLAY, $TCS_OVERLAY_UNDER_HUD, $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA, _
             $HOME_GO_TO_BED_LIGHTS_OFF_COLOR, $HOME_GO_TO_BED_LIGHTS_OFF_MS)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED)
     Home_AddLieDownSteps($aSteps, $iRow)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
@@ -682,7 +682,7 @@ Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
             [$TCS_CALL, "TeacherTired_CbSet", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SUPER_PIJ, 0, 0, 0, 1], _
-            [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
+            [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
             [$TCS_SAY, $sSay, $iSayMs, 0, 0, 0], _
             [$TCS_CALL, "SickLeave_FullHeal", 0, 0, 0, 0], _
@@ -734,11 +734,11 @@ Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0,
     If Scene_IsHome() Then
         If Not $g_bHomePyjama Then SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Pyjama")
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 800)
-        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $HOME_PATH_NODE_ENTER_BED)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED)
         Home_AddLieDownSteps($aSteps, $iRow)
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
     ElseIf Scene_IsStaffRoom() Then
-        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_GO_TO_CLASS)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS)
         SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
     EndIf
@@ -835,7 +835,7 @@ Func StaffRoom_StartCoffeeSay()
     Local $sSwallow = L10n_Get("T_Swallow")
 
     Local $aSteps[19][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_COFFEE, 0, 0, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_COFFEE, 0, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav", 0, 0, 0, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 0, 1, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_WAIT, $STAFF_ROOM_COFFEE_WAIT_MS, 0, 0, 0, 0, 0, 0], _
@@ -843,7 +843,7 @@ Func StaffRoom_StartCoffeeSay()
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_GAME_BUY_COFFEE, 2, 3, $STAFF_ROOM_COFFEE_BUY_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_CAFE, 0, 4, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
-            [$TCS_TAP_TEXT, $sSwallow, 0, $STAFF_ROOM_PATH_NODE_COFFEE, 0, -28, 1, 0], _
+            [$TCS_TAP_TEXT, $sSwallow, 0, $NAV_STAFF_SPOT_COFFEE, 0, -28, 1, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/76__SFX_swallow.wav", 0, 0, 0, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_CAFE, 4, 5, $STAFF_ROOM_COFFEE_DRINK_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav", 0, 0, 0, 0, 0], _
@@ -962,7 +962,7 @@ Func StaffRoom_StartRankingBoardWalk()
     EndIf
 
     Local $aSteps[3][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_RANKING, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_RANKING, 0, 0, 0], _
             [$TCS_FACE, 1, 1, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
@@ -983,7 +983,7 @@ Func StaffRoom_StartEinsteinSay()
     EndIf
 
     Local $aSteps[3][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_EINSTEIN, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_EINSTEIN, 0, 0, 0], _
             [$TCS_CALL, "StaffRoom_EinsteinSpeak", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
@@ -1027,7 +1027,7 @@ Func StaffRoom_StartPeggySay()
     EndIf
 
     Local $aSteps[3][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_PEGGY, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_PEGGY, 0, 0, 0], _
             [$TCS_CALL, "StaffRoom_PeggySpeak", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
@@ -1075,7 +1075,7 @@ Func StaffRoom_StartEddySay()
     EndIf
 
     Local $aSteps[3][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $STAFF_ROOM_PATH_NODE_EDDY, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_EDDY, 0, 0, 0], _
             [$TCS_CALL, "StaffRoom_EddySpeak", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
@@ -1315,12 +1315,13 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; (issue #652) ; masque par le fondu noir initial ci-dessus.
     School_ArrivalStandAllStudents()
 
-    ; Arrivee de l'assistant de cours (issue #615) : peu apres James, la porte
-    ; se rouvre (sfx), l'assistant apparait en fondu cote classe, la porte se
-    ; referme, puis il attend a gauche de James. Entierement ASYNCHRONE : le
-    ; TCS_CALL AssistVisual_ArrivalBegin arme une timeline geree par
+    ; Arrivee de l'assistant de cours (Helper.arrival, US #1164) : lancee quand
+    ; James atteint la porte cote couloir ; l'assistant descend le couloir,
+    ; passe la porte et rejoint son poste. Entierement ASYNCHRONE : le TCS_CALL
+    ; AssistVisual_ArrivalBegin arme une sequence deroulee par
     ; AssistVisual_Update, la cinematique de James n'est jamais mise en pause
-    ; (no-op sans assistant).
+    ; (no-op sans assistant). AssistVisual_OnGameStarted, au retour de James au
+    ; tableau apres « Fight » (man.gameStarted), lance rondes et balades.
     ; Multiplicateurs et pull de l'original (US #1161, SceneMoveRules.au3) :
     ; couloir a x 1.2, apres la porte a x 2, pull(0, -0.2, 400) au bureau.
     Local $aSteps[41][$TCS_COLS] = [ _
@@ -1331,6 +1332,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalStudentsLookLeft", 0, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DOOR_OUTSIDE, 0, $SMR_ARRIVAL_CORRIDOR_MUL, 0], _
+            [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_CRAVATE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "school_intro_door_open", 1, 0, 0, 0], _
@@ -1340,7 +1342,6 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_SET_FLAG, "school_intro_door_open", 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_IN, $iJamesFadeMs, 0, 0, 0], _
             [$TCS_CAMERA_TRAVEL, $iCameraBoardX, $iCameraBoardY, $iCameraTravelMs, 0, 0], _
-            [$TCS_CALL, "AssistVisual_ArrivalBegin", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BONJOUR, 0, $SMR_ARRIVAL_AFTER_DOOR_MUL, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
@@ -1359,9 +1360,9 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_CALL, "School_ArrivalPlayFightJingle", 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalRevealStudentBars", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
-            [$TCS_CALL, "AssistVisual_ArrivalGoPost", 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalBackPull", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
+            [$TCS_CALL, "AssistVisual_OnGameStarted", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SCRIBE, 0, 0, 0, 1], _
             [$TCS_WAIT, 1000, 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
@@ -1580,4 +1581,41 @@ Func School_OnCourseEndCutsceneEnd()
     $g_iMissionPendingEndCause = $MISSION_END_CAUSE_NONE
     If MissionEnd_IsActive() Then Return
     MissionEnd_Trigger($iCause)
+EndFunc
+
+; ============================================================================
+; Entrees (Manager.hx l. 1246 et l. 1353)
+; ============================================================================
+
+; Salle des profs : James invisible sur EXIT, 1,5 s, porte ouverte (200 ms), il
+; descend d'une case a x 0.5, porte refermee. Maison : sur EXIT, il avance
+; jusqu'a (EXIT.x + 2, EXIT.y). Pas d'entree en arret maladie ni pendant une
+; autre cinematique.
+Func Room_BeginEntrance()
+    If TeacherCutscene_IsActive() Then Return
+    If Scene_IsHome() Then
+        If Mission_IsCurrentSceneSickLeave() Then Return
+        NavClass_TeacherPlaceCell($NAV_HOME_EXIT_X, $NAV_HOME_EXIT_Y)
+        $g_tScene[$SCENE_PROF_FACING_BACK] = NavClass_StepGoesUp(1, 0)
+        $g_tScene[$SCENE_PROF_FLIP_X] = Not NavClass_StepGoesRight(1, 0)
+        Local $aHomeSteps[2][$TCS_COLS] = [ _
+                [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_SPAWN, 0, 0, 0], _
+                [$TCS_END, 0, 0, 0, 0, 0] _
+                ]
+        TeacherCutscene_Start($aHomeSteps)
+        Return
+    EndIf
+    If Not Scene_IsStaffRoom() Then Return
+    NavClass_TeacherPlaceCell($NAV_STAFF_EXIT_X, $NAV_STAFF_EXIT_Y)
+    Local $aSteps[8][$TCS_COLS] = [ _
+            [$TCS_FADE, $TCS_FADE_OUT, 0, 0, 0, 0], _
+            [$TCS_WAIT, 1500, 0, 0, 0, 0], _
+            [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
+            [$TCS_WAIT, 200, 0, 0, 0, 0], _
+            [$TCS_FADE, $TCS_FADE_IN, 250, 0, 0, 0], _
+            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_SPAWN, 0, 0.5, 0], _
+            [$TCS_SET_FLAG, "staff_room_door_open", 0, 0, 0, 0], _
+            [$TCS_END, 0, 0, 0, 0, 0] _
+            ]
+    TeacherCutscene_Start($aSteps)
 EndFunc

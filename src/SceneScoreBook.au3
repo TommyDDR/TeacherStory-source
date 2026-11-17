@@ -103,8 +103,6 @@ EndFunc
 ;     600; shake(1, 2000); 1000;
 ;     teacher.setDir(3); 800; teacher.setDir(0); 500;
 ;     teacher.say( win ? tg.m_endGameWin() : tg.m_endGameLose() ); 500;
-;
-; L'assistant de cours, lui, reste a son poste : il n'a pas de sortie chez nous.
 Func SceneScoreBook_RingDismiss($iWin, $iArg2 = 0)
     Local $bWin = (Int($iWin) <> 0)
     Local $aSteps[0][$SAT_COLS]
@@ -112,6 +110,7 @@ Func SceneScoreBook_RingDismiss($iWin, $iArg2 = 0)
     SceneScoreBook_Wait($aSteps, 200)
     SceneScoreBook_Add($aSteps, $SKS_SAY, "T_AllowExit", 0, "")
     SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperLeave")
     SceneScoreBook_Call($aSteps, "SceneScore_CbDoor", 1)
     SceneScoreBook_Call($aSteps, "SceneScore_CbRingRun")
     SceneScoreBook_After($aSteps, 200)

@@ -37,11 +37,12 @@ Global Const $MOTO_AXIS_DY = -1
 Global Const $MOTO_K_SPAWN = $STREET_ACTOR_K_SPAWN ; k de depart, hors champ haut-droite
 Global Const $MOTO_TRAVEL_K_DISTANCE = 150 ; distance parcourue avant sortie
 Global Const $MOTO_K_DESPAWN = $MOTO_K_SPAWN - $MOTO_TRAVEL_K_DISTANCE
-Global Const $MOTO_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_FAST)  ; motorisee donc rapide
+; Bike.hx (US #1166) : 0.2 case par image, montee en vitesse 0.03.
+Global Const $MOTO_SPEED_K = Speed_ToAxisK(StreetRules_CasesPerFrameToPxPerSec($STREET_MOTO_SPEED))
 
 ; --- Cadence d'apparition (comme Skater / Voleur) ----------------------------
-Global Const $MOTO_SPAWN_MIN_MS = 30000
-Global Const $MOTO_SPAWN_MAX_MS = 90000
+Global Const $MOTO_SPAWN_MIN_MS = $STREET_MOTO_CADENCE_MIN_S * 1000
+Global Const $MOTO_SPAWN_MAX_MS = $STREET_MOTO_CADENCE_MAX_S * 1000
 
 ; --- Offsets des sprites, relatifs a la position courante sur l'axe (a
 ; recalibrer a l'oeil) -------------------------------------------------------
@@ -84,7 +85,8 @@ Func Moto_ConfigureStreetActor()
     StreetActor_Configure($STREET_ACTOR_MOTO, $MOTO_LINE_OFFSET_X, $MOTO_LINE_OFFSET_Y, _
             $MOTO_AXIS_DX, $MOTO_AXIS_DY, $MOTO_K_SPAWN, $MOTO_K_DESPAWN, _
             $MOTO_SPEED_K, $MOTO_SPAWN_MIN_MS, $MOTO_SPAWN_MAX_MS, _
-            $STREET_SMOKE_MOTO, $MOTO_SMOKE_EMIT_OFFSET_X, $MOTO_SMOKE_EMIT_OFFSET_Y)
+            $STREET_SMOKE_MOTO, $MOTO_SMOKE_EMIT_OFFSET_X, $MOTO_SMOKE_EMIT_OFFSET_Y, _
+            $STREET_VEHICLE_ACCEL)
 EndFunc
 
 ; Force un passage immediat (touche M), si aucune moto n'est deja en cours.
@@ -111,7 +113,13 @@ EndFunc
 ; ============================================================================
 
 Func Moto_Update()
-    StreetActor_UpdateLifecycle($STREET_ACTOR_MOTO, "Moto_OnSpawn", "Moto_UpdateHop")
+    StreetActor_UpdateLifecycle($STREET_ACTOR_MOTO, "Moto_OnSpawn", "Moto_UpdateHop", "Moto_CanSpawn")
+EndFunc
+
+; Bike.start : jamais en sciences ni avec Eddy, et pas pendant le bus.
+Func Moto_CanSpawn()
+    Return StreetRules_CanStartMoto(Bus_IsRunning(), (Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = $STREET_SCIENCE_CLASSROOM), _
+            CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY))
 EndFunc
 
 ; Tire le delai avant le prochain saut du corps (meme cadence que le hop du

@@ -19,11 +19,6 @@
 ; marche re-deplace (ex. Tornade, swaps en chaine) est recible : son chemin
 ; est recalcule depuis sa position courante, sans perdre son elan.
 
-; Ancre d'un eleve assis : grille des tables + (-5, -50) (cf.
-; Scene_ApplyStudentSeatWorldPosition). Sert aux reperes poses le long des
-; tables (assistants, objet lance).
-Global Const $STUDENT_WALK_ANCHOR_OFF_X = -5
-Global Const $STUDENT_WALK_ANCHOR_OFF_Y = -50
 ; Cle de profondeur du marcheur relative a son ancre : la profondeur d'une
 ; table vaut "ancre siege + 29" (tableY - 1 + hauteur 18), +28 place donc
 ; l'eleve 1 px derriere sa propre table au niveau d'un siege.
@@ -59,7 +54,10 @@ Global Const $SWALK_TO_SEAT = 7
 ; Attente avant le premier pas (ms) : le second eleve d'un echange part 200 ms
 ; apres le premier (L_SwapTo : 200 >> _nextSwap(), US #1161).
 Global Const $SWALK_DELAY_MS = 8
-Global Const $SWALK_MAX = 9
+; Temps de marche depuis le debut du trajet (ms) : l'animation « walk » repart de
+; sa premiere image a chaque trajet (followPath, US #1162).
+Global Const $SWALK_ANIM_MS = 9
+Global Const $SWALK_MAX = 10
 Global $g_aStudentWalkers[0][$SWALK_MAX]
 
 Global Enum _
@@ -243,6 +241,17 @@ Func StudentWalk_SitDown($iStudent)
     StudentWalk_RemoveWalker($iWalker)
 EndFunc
 
+; Image (0..7) de l'animation « walk » de l'eleve, -1 s'il ne marche pas (assis,
+; debout, depart differe, fondu a la porte). Bras et jambes la jouent ensemble
+; (US #1162) ; a l'arrivee l'animation s'arrete sur l'image 0.
+Func StudentWalk_GetWalkStep($iStudent)
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    If $iWalker < 0 Then Return -1
+    If Number($g_aStudentWalkers[$iWalker][$SWALK_DELAY_MS]) > 0 Then Return -1
+    If Not NavMover_IsMoving(Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER])) Then Return -1
+    Return WalkCadence_StudentStep(Number($g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS]))
+EndFunc
+
 ; True quand l'eleve marche vers la droite : son sprite est alors flippe
 ; horizontalement au rendu (issue #583). False s'il ne marche pas.
 Func StudentWalk_IsFacingRight($iStudent)
@@ -251,16 +260,6 @@ Func StudentWalk_IsFacingRight($iStudent)
         Return False
     EndIf
     Return Int($g_aStudentWalkers[$iWalker][$SWALK_FACING_RIGHT]) <> 0
-EndFunc
-
-; Point (rangee, colonne fractionnaires) de la grille des tables -> ancre eleve
-; (meme decalage que celui d'un eleve assis a ce siege).
-Func StudentWalk_GridToAnchor($fRow, $fCol, ByRef $fX, ByRef $fY)
-    Local $iOriginX = 0
-    Local $iOriginY = 0
-    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
-    $fX = $iOriginX + ($fRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_X]) + $STUDENT_WALK_ANCHOR_OFF_X
-    $fY = $iOriginY + ($fRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) + $STUDENT_WALK_ANCHOR_OFF_Y
 EndFunc
 
 ; ============================================================================
@@ -308,6 +307,7 @@ Func StudentWalk_GotoCell($iStudent, $iX, $iY, $iExitMode, $fMul = 1.0, $bToSeat
     Local $iWalker = StudentWalk_EnsureWalker($iStudent)
     $g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE] = $iExitMode
     $g_aStudentWalkers[$iWalker][$SWALK_TO_SEAT] = ($bToSeat ? 1 : 0)
+    $g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS] = 0
     Local $iMover = Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER])
     If $bToSeat Then
         NavMover_SetFinalInCase($iMover, $NAV_SEAT_INCASE_X, $NAV_SEAT_INCASE_Y)
@@ -383,6 +383,7 @@ Func StudentWalk_AdvanceWalker($iWalker, $fDeltaMs)
 
     Local $iMover = Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER])
     If NavMover_IsMoving($iMover) Then
+        $g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS] = Number($g_aStudentWalkers[$iWalker][$SWALK_ANIM_MS]) + $fDeltaMs
         NavMover_Update($iMover, $fDeltaMs)
         StudentWalk_WriteAnchor($iWalker)
         ; Sens de marche d'apres le pas : un pas sur place garde l'orientation.
@@ -460,23 +461,6 @@ Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY)
     ; Profondeur de tri = celle de la place assise (avant $iOffsetY), pas de la
     ; position visuelle debout : garde l'eleve derriere sa propre table.
     $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = $fSeatY
-EndFunc
-
-; True si au moins un eleve est en train de MARCHER : trajet non termine, hors
-; fondu de disparition a la porte et hors attente debout. Sert a tenir la boucle
-; de pas partagee avec James (US #912) : un eleve qui traverse la salle fait du
-; bruit, meme quand James est immobile.
-Func StudentWalk_IsAnyWalking()
-    For $i = 0 To UBound($g_aStudentWalkers) - 1
-        Local $iMode = Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE])
-        If $iMode = $STUDENT_EXIT_MODE_FADING Or $iMode = $STUDENT_EXIT_MODE_STANDING Then
-            ContinueLoop
-        EndIf
-        If NavMover_IsMoving(Int($g_aStudentWalkers[$i][$SWALK_MOVER])) Then
-            Return True
-        EndIf
-    Next
-    Return False
 EndFunc
 
 ; True tant qu'un deplacement reste a derouler : depart differe en file, trajet

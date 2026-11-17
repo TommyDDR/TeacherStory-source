@@ -66,8 +66,10 @@ Global $g_bLateEntranceStartPending = False
 Global $g_hLateEntranceFadeTimer = 0
 Global $g_fLateEntranceAlpha = 1.0
 Global $g_bLateEntranceFacingRight = True
-; Mover de la grille qui porte l'acteur d'entree (NavMover.au3).
+; Mover de la grille qui porte l'acteur d'entree (NavMover.au3), et son temps de
+; marche (animation « walk », US #1162).
 Global $g_iLateEntranceMover = -1
+Global $g_fLateEntranceWalkMs = 0
 
 ; --- Tirage au demarrage du cours -------------------------------------------
 
@@ -291,8 +293,6 @@ Func LateStudent_StartEntranceCutscene()
     TeacherCutscene_Start($aSteps, "LateStudent_EndEntrance")
 EndFunc
 
-; Convertit un node (espace "pieds" comme les trajets de James) en position
-; d'ancre eleve (meme decalage que StudentWalk_GridToAnchor).
 ; Ancre d'eleve posee sur un repere de la classe ($NAV_SPOT_*).
 Func LateStudent_SpotAnchor($iSpot, ByRef $fX, ByRef $fY)
     NavClass_SpotStudentAnchor($iSpot, $fX, $fY)
@@ -337,6 +337,7 @@ Func LateStudent_BeginWalkToNode($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
         $iY += 1
     WEnd
     NavClass_MoverGoto($g_iLateEntranceMover, $fX, $fY, $iX, $iY, $NAV_ACTOR_OTHER)
+    $g_fLateEntranceWalkMs = 0
     LateStudent_StartMove()
 EndFunc
 
@@ -437,6 +438,7 @@ Func LateStudent_Update()
 
         Case $LATE_ENTRANCE_MOVING
             If NavMover_IsMoving($g_iLateEntranceMover) Then
+                $g_fLateEntranceWalkMs += NavClass_GetDeltaMs()
                 NavMover_Update($g_iLateEntranceMover, NavClass_GetDeltaMs())
                 Local $iDx = 0, $iDy = 0
                 NavMover_GetDir($g_iLateEntranceMover, $iDx, $iDy)
@@ -483,22 +485,17 @@ Func LateStudent_IsEntranceActor($iStudent)
     Return ($g_iLateEntranceStudent >= 0 And $iStudent = $g_iLateEntranceStudent)
 EndFunc
 
-; True tant que l'eleve en retard n'est pas rassis : il couvre l'entree bespoke
-; ET la marche StudentWalk vers sa place, contrairement a
-; LateStudent_IsEntranceActor qui s'eteint au passage de relais
-; (LateStudent_BeginWalkToSeat). Consomme par le rendu des pieds
-; (Student_DrawCompositeLowerToGraphics) pour lui donner la cadence pressee sur
-; tout son trajet (issue #990).
-Func LateStudent_IsWalkingToSeat($iStudent)
-    Return ($g_iLateStudentPendingSeatStudent >= 0 And $iStudent = $g_iLateStudentPendingSeatStudent)
+; Vitesse de l'acteur d'entree a la derniere image (cases par image).
+Func LateStudent_GetEntranceSpeed()
+    Return NavMover_GetCurrentSpeed($g_iLateEntranceMover)
 EndFunc
 
-; True si les pieds de l'acteur d'entree doivent etre figes (frame 0) : il ne
-; marche pas (fondu a la porte ou arret devant James). Consomme par
-; Student_DrawCompositeLowerToGraphics.
-Func LateStudent_IsEntranceFeetFrozen($iStudent)
-    If Not LateStudent_IsEntranceActor($iStudent) Then Return False
-    Return ($g_iLateEntrancePhase <> $LATE_ENTRANCE_MOVING)
+; Image (0..7) de l'animation « walk » de l'acteur d'entree, -1 a l'arret.
+Func LateStudent_GetEntranceWalkStep($iStudent)
+    If Not LateStudent_IsEntranceActor($iStudent) Then Return -1
+    If $g_iLateEntrancePhase <> $LATE_ENTRANCE_MOVING Then Return -1
+    If Not NavMover_IsMoving($g_iLateEntranceMover) Then Return -1
+    Return WalkCadence_StudentStep($g_fLateEntranceWalkMs)
 EndFunc
 
 Func LateStudent_IsEntranceVisible()

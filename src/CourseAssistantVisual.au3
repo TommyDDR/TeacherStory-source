@@ -1,14 +1,27 @@
 #include-once
 
 ; ============================================================================
-; Presence visuelle de l'assistant de cours en classe (issue #615)
+; Presence visuelle de l'assistant de cours en classe (issue #615, US #1164)
 ; ----------------------------------------------------------------------------
 ; Les effets gameplay vivent dans CourseAssistant.au3 (issue #509) ; ce module
-; ne gere QUE la representation : arrivee par la porte pendant la cinematique
-; d'entree en cours (peu apres James : porte + fondu + sfx, attente a gauche de
-; James puis depart vers le poste a l'affichage de « Fight »), sprite anime,
-; deplacements propres a chaque assistant, bulle de replique et projectile
-; crotte de nez d'Eddy.
+; ne gere QUE la representation : arrivee par le couloir et la porte, poste,
+; deplacements propres a chaque assistant, sortie, sprite anime, bulle de
+; replique et projectile crotte de nez d'Eddy.
+;
+; Deplacements (US #1164, Helper.hx et iso/h/*.hx de l'original ; regles pures
+; dans HelperRules.au3) : tout se fait en cases, dans la grille de la classe
+; (NavClass.au3), a la vitesse des Helper (x 0.5 pour Tippex et Eddy).
+; - Arrivee (Helper.arrival) : lancee quand James atteint la porte cote couloir.
+;   L'assistant descend le couloir jusqu'a la porte, disparait (la porte s'ouvre
+;   100 ms plus tard), reapparait sur EXIT 300 ms apres, puis rejoint son poste
+;   pendant que la porte se referme. Nuke dit sa replique en arrivant.
+; - Poste (defaultPos) : a cote de la porte par defaut ; Peggy, Nuke et Tizoc
+;   ont le leur.
+; - Une fois la partie lancee : Muzot, Sherlock et Tippex font leur ronde de
+;   rang (equivalent de L_HelperMoveTo, dont le declencheur vit cote serveur),
+;   Dwayne rejoint le siege surveille (L_SupervisorChoice), Eddy se balade.
+; - Sortie (Helper.leave) : en fin de cours, et pour Tizoc apres avoir soigne
+;   James. EXIT, disparition, reapparition dans le couloir, 8 cases de couloir.
 ;
 ; Feuilles : assets/images/assistants/[name]/[name].png (chargees en lazy par
 ; AssistantComposit_GetSheet), cellules 26x37, regardant a DROITE par defaut
@@ -16,14 +29,12 @@
 ; marche dos, idle (optionnelle), crotte de nez (Eddy). Le nombre de frames
 ; varie par ligne et par assistant (AssistVisual_GetLineFrameCount).
 ;
-; Conventions spatiales : position stockee en "espace ancre eleve"
-; (StudentWalk_GridToAnchor), comme les eleves en deplacement (#583) :
-; profondeur = ancre Y + $STUDENT_WALK_DEPTH_OFFSET. Les reperes en "espace
-; pieds" de James (nodes ScenePath, postes regles a l'ecran) sont convertis
-; via AssistVisual_FeetToAnchor ; les positions collees aux tables (poste de
-; Dwayne, couloirs, stations de bout de rang) restent en grille ancre.
-; L'etat est purement runtime : rien n'est persiste, l'assistant est replace
-; a son poste au chargement d'une save (auto-spawn dans AssistVisual_Update).
+; Position stockee en "espace ancre eleve" (NavClass_CaseToStudentAnchor), comme
+; les eleves en deplacement (#583) : profondeur = ancre Y +
+; $STUDENT_WALK_DEPTH_OFFSET. Dans le couloir, l'assistant sort du tri de la
+; classe et passe avec James et le livreur (Render_DrawSchoolCorridorActors).
+; L'etat est purement runtime : rien n'est persiste, l'assistant est replace au
+; chargement d'une save (auto-spawn dans AssistVisual_Update).
 ; ============================================================================
 
 ; --- Geometrie de la feuille -------------------------------------------------
@@ -52,68 +63,38 @@ Global Enum _
         $ASSIST_VISUAL_STATE_WALK, _
         $ASSIST_VISUAL_STATE_IDLE, _
         $ASSIST_VISUAL_STATE_SPECIAL, _
-        $ASSIST_VISUAL_STATE_FLY_AWAY, _
+        $ASSIST_VISUAL_STATE_LEAVING, _
         $ASSIST_VISUAL_STATE_GONE
 
-; Timeline d'arrivee asynchrone (armee par TCS_CALL AssistVisual_ArrivalBegin,
-; deroulee par AssistVisual_Update sans jamais bloquer la cinematique de James) :
-; t=0 ouverture de la porte (sfx), puis apparition en fondu, puis fermeture et
-; marche vers le point d'attente.
-Global Const $ASSIST_VISUAL_ARRIVE_APPEAR_MS = 350
-Global Const $ASSIST_VISUAL_ARRIVE_CLOSE_MS = 700
+; Etapes des sequences scriptees de l'arrivee et de la sortie (le cm de
+; Helper.arrival et Helper.leave), deroulees par AssistVisual_Update sans jamais
+; bloquer la cinematique de James.
+Global Enum _
+        $ASSIST_VISUAL_SCRIPT_NONE = 0, _
+        $ASSIST_VISUAL_SCRIPT_ARRIVE_CORRIDOR, _ ; descend le couloir jusqu'a la porte
+        $ASSIST_VISUAL_SCRIPT_ARRIVE_HIDDEN, _   ; disparu, porte ouverte apres 100 ms
+        $ASSIST_VISUAL_SCRIPT_ARRIVE_SHOWN, _    ; reapparu sur EXIT, 100 ms
+        $ASSIST_VISUAL_SCRIPT_LEAVE_TO_EXIT, _   ; marche jusqu'a EXIT
+        $ASSIST_VISUAL_SCRIPT_LEAVE_HIDDEN, _    ; disparu, 300 ms
+        $ASSIST_VISUAL_SCRIPT_LEAVE_SHOWN, _     ; reapparu dans le couloir, 300 ms
+        $ASSIST_VISUAL_SCRIPT_LEAVE_CORRIDOR, _  ; descend le couloir de 8 cases
+        $ASSIST_VISUAL_SCRIPT_LEAVE_FADE         ; disparition finale
 
 ; --- Reglages ----------------------------------------------------------------
-; La marche passe par la grille de la classe (US #1160) : vitesse des Helper de
-; l'original ($NAV_SPEED_HELPER, plancher $NAV_MIN_SPEED_HELPER), divisee par
-; deux pour Tippex et Eddy.
-Global Const $ASSIST_VISUAL_SLOW_SPEED_MUL = 0.5
-Global Const $ASSIST_VISUAL_FLY_SPEED = $SPEED_RUN     ; envol de Tizoc vers la porte
+; Iso.setVisible : apparition et disparition en 250 ms (en fondu).
+Global Const $ASSIST_VISUAL_FADE_MS = 250
 Global Const $ASSIST_VISUAL_WALK_FRAME_MS = $WALK_FRAME_DEFAULT_MS    ; cadence des frames de marche (cf. James)
 Global Const $ASSIST_VISUAL_IDLE_FRAME_MS = 170
 ; Tippex n'a pas de ligne idle dediee : sa pose d'arret EST la ligne de face,
 ; qui porte 2 frames d'idle a jouer plus vite que la cadence de marche (#970).
 Global Const $ASSIST_VISUAL_TIPPEX_IDLE_FRAME_MS = 100
-Global Const $ASSIST_VISUAL_FADE_IN_MS = 300       ; apparition en fondu a la porte
-; Envol de Tizoc : fondu sortant sur les derniers px avant la porte.
-Global Const $ASSIST_VISUAL_FLY_FADE_DIST = 26.0
 ; Filet de la mise en scene qui tient l'assistant (sauvetage de Tizoc, #1138).
 Global Const $ASSIST_VISUAL_SCENE_HOLD_TIMEOUT_MS = 15000
 ; helper.event (issue #1138) : le fond bleu des bulles d'evenement de l'original,
 ; celui de t.event ($SKS_EVENT_BG_COLOR, SkillScore.au3, inclus apres ce module).
 Global Const $ASSIST_VISUAL_EVENT_BG_COLOR = 0xFF1B597D
 
-; Conversion espace pieds (nodes ScenePath, reperes regles a l'ecran) -> espace
-; ancre : le bas du sprite (ancre + 21, cf. composite eleve) doit tomber sur la
-; ligne des pieds de James (pieds + 4, cf. Teacher_ComputeSpriteOrigin), et le
-; centre du sprite (ancre + 7) sur le X des pieds.
-Global Const $ASSIST_VISUAL_FEET_TO_ANCHOR_X = -7
-Global Const $ASSIST_VISUAL_FEET_TO_ANCHOR_Y = -17
-
-; Postes statiques, en espace pieds relatif a la salle active.
-; Peggy : sur l'estrade, bord haut-droit (image de reference issue #615).
-Global Const $ASSIST_VISUAL_PEGGY_FEET_X = 163, $ASSIST_VISUAL_PEGGY_FEET_Y = 136
-; Tizoc ET Nuke : a gauche du bureau de James.
-Global Const $ASSIST_VISUAL_TIZOC_FEET_X = 84, $ASSIST_VISUAL_TIZOC_FEET_Y = 112
-
-; Point d'attente pendant l'arrivee : a gauche de James quand il dit
-; T_GoodMorning (repere BONJOUR), en espace pieds.
-Global Const $ASSIST_VISUAL_WAIT_OFFSET_X = -18
-Global Const $ASSIST_VISUAL_WAIT_OFFSET_Y = 2
-
-; Marcheurs (Muzot, Sherlock, Tippex) : au bout GAUCHE du rang courant, en
-; ligne avec les tables (grille ancre : colonne de la table la plus a gauche
-; moins ce retrait).
-Global Const $ASSIST_VISUAL_WALKER_COL_GAP = 0.9
-
-; Dwayne : campe derriere le siege ancre de la table surveillee, sur la ligne
-; de couloir du rang (legerement au-dela du 0.25 des eleves pour rester net
-; derriere la table). Allee d'approche a -0.5 (la colonne -1 serait sur le mur).
-Global Const $ASSIST_VISUAL_DWAYNE_ROW_OFFSET = 0.3
-Global Const $ASSIST_VISUAL_DWAYNE_AISLE_COL = -0.5
-
-; Pauses de balade d'Eddy (a chaque noeud atteint) et crotte de nez.
-Global Const $ASSIST_VISUAL_EDDY_PAUSE_MIN_MS = 900
-Global Const $ASSIST_VISUAL_EDDY_PAUSE_MAX_MS = 2600
+; Crotte de nez d'Eddy, a l'arret.
 Global Const $ASSIST_VISUAL_EDDY_BOOGER_MIN_MS = 30000
 Global Const $ASSIST_VISUAL_EDDY_BOOGER_MAX_MS = 45000
 ; Frame de la ligne crotte de nez (0-based) qui fait apparaitre le projectile.
@@ -140,38 +121,6 @@ Global Const $ASSIST_VISUAL_BOGER_VY0 = -40.0      ; impulsion verticale initial
 Global Const $ASSIST_VISUAL_BOGER_GRAVITY = 80.0   ; px monde/s^2
 Global Const $ASSIST_VISUAL_BOGER_IMPACT_FRAME_MS = 100
 
-; Balade d'Eddy, regle simple (issue #615) : il reste dans la PARTIE HAUTE de
-; la classe (devant le rang 1, couloirs entre les rangs, fond) et ne descend
-; JAMAIS sous la ligne isometrique du bureau de James (zone du bureau, de
-; l'estrade et des positions de travail de James). Les changements de rangee
-; passent par une ALLEE (colonne sans table, comme les eleves #583) pour ne
-; jamais couper une table en diagonale ; le graphe est reconstruit a chaque
-; cours (AssistVisual_BuildEddyGraph). Noeud = {convention, a, b} : conv 0 =
-; pieds relatifs salle (a=x, b=y), conv 1 = grille ancre eleve (a=rang,
-; b=colonne). Les noeuds 0, 1, 4 et 7 dependent de l'allee tiree.
-Global $g_aAssistEddyNodes[10][3] = [ _
-        [1, -0.5, 3.5], _ ; 0  entree d'allee (devant le rang 1) [dynamique]
-        [1, 0.35, 3.5], _ ; 1  allee x couloir rangs 1-2 [dynamique]
-        [1, 0.35, 0.0], _ ; 2  couloir rangs 1-2 (gauche)
-        [1, 0.35, 7.0], _ ; 3  couloir rangs 1-2 (droite)
-        [1, 1.35, 3.5], _ ; 4  allee x couloir rangs 2-3 [dynamique]
-        [1, 1.35, 0.0], _ ; 5  couloir rangs 2-3 (gauche)
-        [1, 1.35, 7.0], _ ; 6  couloir rangs 2-3 (droite)
-        [1, 2.4, 3.5], _  ; 7  allee x fond de classe [dynamique]
-        [1, 2.4, 0.0], _  ; 8  fond de classe (gauche)
-        [1, 2.4, 7.0] _   ; 9  fond de classe (droite)
-        ]
-; Aretes (paires de noeuds) : colonne d'allee verticale avec branches
-; laterales dans chaque couloir et au fond.
-Global $g_aAssistEddyEdges[9][2] = [ _
-        [0, 1], _
-        [1, 2], [1, 3], [1, 4], _
-        [4, 5], [4, 6], [4, 7], _
-        [7, 8], [7, 9] _
-        ]
-; Noeud de depart de la balade (poste initial d'Eddy apres « Fight »).
-Global Const $ASSIST_VISUAL_EDDY_START_NODE = 0
-
 ; Sequence de l'animation crotte de nez (frames 0-based de la ligne 6, duree
 ; ms) : « 1, 2, 3, 4 (250), 3, 4 (500), 5, 6, 7, 8, 9, 10, 11 » en 1-based.
 ; Le projectile part a la frame 9 (index 8).
@@ -181,18 +130,12 @@ Global $g_aAssistEddyBogerSeq[13][2] = [ _
         [4, 100], [5, 100], [6, 100], [7, 100], [8, 100], [9, 100], [10, 100] _
         ]
 
-; Chemin : registre a plat borne petit (4 legs max).
-Global Const $ASSIST_VISUAL_MAX_POINTS = 6
-
 ; --- Etat runtime (rien de persiste) -----------------------------------------
 Global $g_iAssistVisualRoster = -1                 ; roster affiche (survit a la
-;                                                    desactivation : envol Tizoc)
+;                                                    desactivation : sortie de Tizoc)
 Global $g_iAssistVisualState = $ASSIST_VISUAL_STATE_NONE
 Global $g_fAssistVisualX = 0.0                     ; ancre, monde
 Global $g_fAssistVisualY = 0.0
-Global $g_aAssistVisualPath[$ASSIST_VISUAL_MAX_POINTS][2]
-Global $g_iAssistVisualPathCount = 0
-Global $g_iAssistVisualPathIndex = 0
 ; Mover de la grille de la classe (NavMover.au3) qui porte la marche.
 Global $g_iAssistVisualMover = -1
 Global $g_bAssistVisualFacingRight = True          ; feuilles orientees a droite
@@ -200,21 +143,31 @@ Global $g_bAssistVisualFacingBack = False
 Global $g_iAssistVisualAnimLine = $ASSIST_VISUAL_LINE_FACE
 Global $g_iAssistVisualAnimFrame = 0
 Global $g_hAssistVisualAnimTimer = 0
-Global $g_bAssistVisualAtWait = False              ; en attente a gauche de James
-Global $g_bAssistVisualArrivalDoor = False         ; porte ouverte pour l'arrivee
-Global $g_hAssistVisualArrivalTimer = 0            ; timeline d'arrivee asynchrone
-Global $g_iAssistVisualArrivalPhase = 0            ; 0 rien, 1 porte, 2 apparu, 3 fini
-Global $g_hAssistVisualFadeInTimer = 0             ; fondu d'apparition a la porte
+; Sequence scriptee en cours (arrivee, sortie) et temps passe dans son etape.
+Global $g_iAssistVisualScriptPhase = $ASSIST_VISUAL_SCRIPT_NONE
+Global $g_fAssistVisualScriptMs = 0
+; Porte ouverte par l'arrivee, et sa fermeture differee (300>>closeDoor()).
+Global $g_bAssistVisualDoorOpen = False
+Global $g_fAssistVisualDoorCloseMs = -1
+; fl_visible et son fondu (0 = invisible, 1 = visible ; progression lineaire).
+Global $g_bAssistVisualShown = False
+Global $g_fAssistVisualFade = 0.0
+; helper.active : arrive a son poste (faux pendant l'arrivee et la sortie).
+Global $g_bAssistVisualActive = False
+; man.gameStarted : « Fight » passe, James revenu au tableau.
+Global $g_bAssistVisualGameStarted = False
+; A la fin de la marche en cours : orientation a prendre (0 : inchangee) et
+; arrivee au poste (helper.active).
+Global $g_iAssistVisualArriveDir = 0
+Global $g_bAssistVisualArrivePost = False
 Global $g_iAssistVisualSpecialSeq = 0              ; index dans la sequence crotte de nez
-Global $g_iAssistVisualShownRow = 0                ; rang visuellement atteint (marcheurs)
-Global $g_iAssistVisualEddyNode = $ASSIST_VISUAL_EDDY_START_NODE
-Global $g_iAssistVisualEddyPrevNode = -1
+Global $g_iAssistVisualShownRow = -1               ; rang vise par la ronde (-1 : aucun)
+Global $g_bAssistVisualSupervising = False         ; Dwayne envoye au siege surveille
+Global $g_fAssistVisualEddyWanderMs = 0            ; prochaine balade d'Eddy (decompte)
 Global $g_hAssistVisualEddyBoogerTimer = 0
 Global $g_iAssistVisualEddyBoogerDelayMs = 0
 Global $g_hAssistVisualTippexBarkTimer = 0
 Global $g_iAssistVisualTippexBarkDelayMs = 0
-Global $g_hAssistVisualPauseTimer = 0
-Global $g_iAssistVisualPauseMs = 0
 ; Bulle de replique (ex. Peggy) : texte + duree, dessinee au-dessus de la tete.
 Global $g_sAssistVisualSayText = ""
 Global $g_hAssistVisualSayTimer = 0
@@ -293,251 +246,43 @@ Func AssistVisual_GetLineFrameCount($iRoster, $iLine)
 EndFunc
 
 ; ============================================================================
-; Geometrie
+; Cases (grille de la classe)
 ; ============================================================================
 
-Func AssistVisual_FeetToAnchor($fFeetX, $fFeetY, ByRef $fX, ByRef $fY)
-    $fX = $fFeetX + $ASSIST_VISUAL_FEET_TO_ANCHOR_X
-    $fY = $fFeetY + $ASSIST_VISUAL_FEET_TO_ANCHOR_Y
+; Genre de poste de l'assistant (HelperRules.au3).
+Func AssistVisual_PostKind($iRoster)
+    Switch Int($iRoster)
+        Case $COURSE_ASSISTANT_PEGGY
+            Return $HELPER_POST_PEGGY
+        Case $COURSE_ASSISTANT_NUKE
+            Return $HELPER_POST_NUKE
+        Case $COURSE_ASSISTANT_TIZOC
+            Return $HELPER_POST_TIZOC
+    EndSwitch
+    Return $HELPER_POST_DEFAULT
 EndFunc
 
-; Repere pieds relatif a la salle active -> ancre monde.
-Func AssistVisual_RoomFeetToAnchor($iRoomFeetX, $iRoomFeetY, ByRef $fX, ByRef $fY)
-    AssistVisual_FeetToAnchor($g_tScene[$SCENE_ACTIVE_ROOM_X] + $iRoomFeetX, $g_tScene[$SCENE_ACTIVE_ROOM_Y] + $iRoomFeetY, $fX, $fY)
+; Poste de l'assistant affiche (defaultPos) et son orientation d'arrivee.
+Func AssistVisual_GetPostCell(ByRef $iX, ByRef $iY, ByRef $iDir)
+    HelperRules_GetPost(AssistVisual_PostKind($g_iAssistVisualRoster), $NAV_CLASS_EXIT_X, $NAV_CLASS_EXIT_Y, $iX, $iY, $iDir)
 EndFunc
 
-; Ancre monde de la porte de la classe (point d'apparition, node cote interieur).
-Func AssistVisual_GetDoorAnchor(ByRef $fX, ByRef $fY)
-    AssistVisual_FeetToAnchor(NavClass_SpotFeetX($NAV_SPOT_EXIT), _
-            NavClass_SpotFeetY($NAV_SPOT_EXIT), $fX, $fY)
-EndFunc
-
-; Ancre monde du point d'attente (a gauche de James au repere BONJOUR).
-Func AssistVisual_GetWaitAnchor(ByRef $fX, ByRef $fY)
-    AssistVisual_FeetToAnchor(NavClass_SpotFeetX($NAV_SPOT_BONJOUR) + $ASSIST_VISUAL_WAIT_OFFSET_X, _
-            NavClass_SpotFeetY($NAV_SPOT_BONJOUR) + $ASSIST_VISUAL_WAIT_OFFSET_Y, $fX, $fY)
-EndFunc
-
-; Station d'un marcheur : au bout gauche du rang, en ligne avec les tables.
-Func AssistVisual_WalkerStationAnchor($iRow, ByRef $fX, ByRef $fY)
+; Case de ronde d'un marcheur (Muzot, Sherlock, Tippex) : a gauche du siege le
+; plus a gauche du rang. False si le rang n'a pas de table.
+Func AssistVisual_GetRowCell($iRow, ByRef $iX, ByRef $iY)
     Local $iLeftCol = CourseAssistant_RowLeftmostTableCol($iRow)
-    If $iLeftCol < 0 Then
-        $iLeftCol = 0
-    EndIf
-    StudentWalk_GridToAnchor($iRow, $iLeftCol - $ASSIST_VISUAL_WALKER_COL_GAP, $fX, $fY)
-EndFunc
-
-; Reconstruit la partie dynamique du graphe de balade d'Eddy : les changements
-; de rangee empruntent une allee (colonne sans table) plutot qu'une diagonale
-; qui couperait les tables. Allee retenue : la colonne libre la plus proche du
-; centre de la classe.
-Func AssistVisual_BuildEddyGraph()
-    Local $fAisleCol = 3.5
-    Local $iBest = -1
-    Local $fBestDist = 0
-    For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
-        If Not AssistVisual_IsColumnFree($iCol) Then
-            ContinueLoop
-        EndIf
-        Local $fDist = Abs($iCol - 3.5)
-        If $iBest < 0 Or $fDist < $fBestDist Then
-            $iBest = $iCol
-            $fBestDist = $fDist
-        EndIf
-    Next
-    If $iBest >= 0 Then
-        $fAisleCol = $iBest
-    EndIf
-
-    $g_aAssistEddyNodes[0][2] = $fAisleCol
-    $g_aAssistEddyNodes[1][2] = $fAisleCol
-    $g_aAssistEddyNodes[4][2] = $fAisleCol
-    $g_aAssistEddyNodes[7][2] = $fAisleCol
-EndFunc
-
-; Colonne de la grille des tables sans aucune table.
-Func AssistVisual_IsColumnFree($iCol)
-    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
-        If Scene_FindTableIndex($iRow, $iCol) >= 0 Then Return False
-    Next
+    If $iLeftCol < 0 Then Return False
+    NavGrid_SeatCell($iRow, $iLeftCol, $iX, $iY)
+    $iX -= 1
     Return True
 EndFunc
 
-; Coordonnees ancre d'un noeud du graphe de balade d'Eddy.
-Func AssistVisual_EddyNodeAnchor($iNode, ByRef $fX, ByRef $fY)
-    If $iNode < 0 Or $iNode >= UBound($g_aAssistEddyNodes) Then
-        $fX = $g_fAssistVisualX
-        $fY = $g_fAssistVisualY
-        Return
-    EndIf
-    If Int($g_aAssistEddyNodes[$iNode][0]) = 0 Then
-        AssistVisual_RoomFeetToAnchor($g_aAssistEddyNodes[$iNode][1], $g_aAssistEddyNodes[$iNode][2], $fX, $fY)
-    Else
-        StudentWalk_GridToAnchor($g_aAssistEddyNodes[$iNode][1], $g_aAssistEddyNodes[$iNode][2], $fX, $fY)
-    EndIf
-EndFunc
-
-; Poste courant de l'assistant affiche (ancre monde).
-Func AssistVisual_ResolvePost(ByRef $fX, ByRef $fY)
-    Switch Int($g_iAssistVisualRoster)
-        Case $COURSE_ASSISTANT_PEGGY
-            AssistVisual_RoomFeetToAnchor($ASSIST_VISUAL_PEGGY_FEET_X, $ASSIST_VISUAL_PEGGY_FEET_Y, $fX, $fY)
-            ;AssistVisual_RoomFeetToAnchor($ASSIST_VISUAL_PEGGY_FEET_X, $ASSIST_VISUAL_PEGGY_FEET_Y, $fX, $fY)
-        Case $COURSE_ASSISTANT_NUKE, $COURSE_ASSISTANT_TIZOC
-            AssistVisual_RoomFeetToAnchor($ASSIST_VISUAL_TIZOC_FEET_X, $ASSIST_VISUAL_TIZOC_FEET_Y, $fX, $fY)
-        Case $COURSE_ASSISTANT_EDDY
-            AssistVisual_EddyNodeAnchor($ASSIST_VISUAL_EDDY_START_NODE, $fX, $fY)
-        Case $COURSE_ASSISTANT_DWAYNE
-            Local $iRow = -1
-            Local $iCol = -1
-            If CourseAssistant_GetWatchedSeat($iRow, $iCol) Then
-                StudentWalk_GridToAnchor($iRow + $ASSIST_VISUAL_DWAYNE_ROW_OFFSET, $iCol, $fX, $fY)
-            Else
-                ; Pas de table surveillee : repli au bout gauche du rang 1.
-                AssistVisual_WalkerStationAnchor(0, $fX, $fY)
-            EndIf
-        Case Else ; marcheurs : muzot, sherlock, tippex
-            AssistVisual_WalkerStationAnchor($g_iAssistVisualShownRow, $fX, $fY)
-    EndSwitch
-EndFunc
-
-; ============================================================================
-; Chemins
-; ============================================================================
-
-Func AssistVisual_PathReset()
-    $g_iAssistVisualPathCount = 0
-    $g_iAssistVisualPathIndex = 0
-EndFunc
-
-Func AssistVisual_PathAppend($fX, $fY)
-    If $g_iAssistVisualPathCount >= $ASSIST_VISUAL_MAX_POINTS Then
-        Return
-    EndIf
-    ; Deduplication des waypoints degeneres (legs de meme point).
-    If $g_iAssistVisualPathCount > 0 Then
-        If Abs($g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][0] - $fX) < 0.01 _
-                And Abs($g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][1] - $fY) < 0.01 Then
-            Return
-        EndIf
-    EndIf
-    $g_aAssistVisualPath[$g_iAssistVisualPathCount][0] = $fX
-    $g_aAssistVisualPath[$g_iAssistVisualPathCount][1] = $fY
-    $g_iAssistVisualPathCount += 1
-EndFunc
-
-; Lance la marche vers le dernier point du chemin, dans la grille de la classe
-; (US #1160) : l'A* trace le trajet, les points intermediaires des anciens
-; squelettes ne servent plus. Helper.goto : une cible bloquee glisse en x jusqu'a
-; une case libre.
-Func AssistVisual_StartWalk()
-    If $g_iAssistVisualPathCount <= 0 Then
-        AssistVisual_EnterIdle()
-        Return
-    EndIf
-    Local $fToX = 0, $fToY = 0
-    NavClass_StudentAnchorToCase($g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][0], _
-            $g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][1], $fToX, $fToY)
-    Local $iToX = NavGrid_CellOf($fToX)
-    Local $iToY = NavGrid_CellOf($fToY)
-    NavClass_EnsureGrid()
-    While $iToX > 0 And NavGrid_IsBlocked($iToX, $iToY, $NAV_ACTOR_TEACHER)
-        $iToX -= 1
-    WEnd
-    While $iToX < $NAV_CLASS_RWID And NavGrid_IsBlocked($iToX, $iToY, $NAV_ACTOR_TEACHER)
-        $iToX += 1
-    WEnd
-
-    Local $fSpeed = $NAV_SPEED_HELPER
-    Switch Int($g_iAssistVisualRoster)
-        Case $COURSE_ASSISTANT_TIPPEX, $COURSE_ASSISTANT_EDDY
-            $fSpeed *= $ASSIST_VISUAL_SLOW_SPEED_MUL
-    EndSwitch
-    If Not NavMover_IsValid($g_iAssistVisualMover) Then
-        ; Position dans la case : celle de James (Helper.getInCasePos).
-        $g_iAssistVisualMover = NavMover_Create($fSpeed, $NAV_MIN_SPEED_HELPER, $NAV_INCASE_MODE_TEACHER)
-    EndIf
-    NavMover_SetSpeed($g_iAssistVisualMover, $fSpeed, $NAV_MIN_SPEED_HELPER)
-    Local $fFromX = 0, $fFromY = 0
-    NavClass_StudentAnchorToCase($g_fAssistVisualX, $g_fAssistVisualY, $fFromX, $fFromY)
-    NavClass_MoverGoto($g_iAssistVisualMover, $fFromX, $fFromY, $iToX, $iToY, $NAV_ACTOR_OTHER)
-    $g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK
-EndFunc
-
-; Chemin de Dwayne vers son poste : il contourne les tables par la marge gauche
-; puis suit la ligne de couloir du rang cible (aucune traversee de table).
-Func AssistVisual_BuildDwaynePathTo($iTargetRow, $iTargetCol)
-    Local $fX = 0.0
-    Local $fY = 0.0
-    Local $fCorridorRow = $iTargetRow + $ASSIST_VISUAL_DWAYNE_ROW_OFFSET
-    StudentWalk_GridToAnchor($fCorridorRow, $ASSIST_VISUAL_DWAYNE_AISLE_COL, $fX, $fY)
-    AssistVisual_PathAppend($fX, $fY)
-    StudentWalk_GridToAnchor($fCorridorRow, $iTargetCol, $fX, $fY)
-    AssistVisual_PathAppend($fX, $fY)
-EndFunc
-
-; Chemin d'un marcheur vers la station d'un autre rang : descend/monte par la
-; marge gauche (colonne minimale des deux rangs, moins le retrait) pour ne
-; jamais couper une table qui depasserait a gauche.
-Func AssistVisual_BuildWalkerRowPath($iTargetRow)
-    Local $iFromCol = CourseAssistant_RowLeftmostTableCol($g_iAssistVisualShownRow)
-    Local $iToCol = CourseAssistant_RowLeftmostTableCol($iTargetRow)
-    If $iToCol < 0 Then
-        $iToCol = 0
-    EndIf
-    If $iFromCol < 0 Then
-        $iFromCol = $iToCol
-    EndIf
-    Local $fMarginCol = ($iFromCol < $iToCol ? $iFromCol : $iToCol) - $ASSIST_VISUAL_WALKER_COL_GAP
-
-    Local $fX = 0.0
-    Local $fY = 0.0
-    StudentWalk_GridToAnchor($g_iAssistVisualShownRow, $fMarginCol, $fX, $fY)
-    AssistVisual_PathAppend($fX, $fY)
-    StudentWalk_GridToAnchor($iTargetRow, $fMarginCol, $fX, $fY)
-    AssistVisual_PathAppend($fX, $fY)
-    StudentWalk_GridToAnchor($iTargetRow, $iToCol - $ASSIST_VISUAL_WALKER_COL_GAP, $fX, $fY)
-    AssistVisual_PathAppend($fX, $fY)
-    $g_iAssistVisualShownRow = $iTargetRow
-EndFunc
-
-; Chemin depuis la position courante vers le poste de l'assistant.
-Func AssistVisual_BuildPathToPost()
-    Local $fX = 0.0
-    Local $fY = 0.0
-    Switch Int($g_iAssistVisualRoster)
-        Case $COURSE_ASSISTANT_PEGGY
-            ; Passe DERRIERE le bureau de James (bande haute de l'estrade),
-            ; jamais devant le tableau, puis s'arrete au bord haut-droit.
-            AssistVisual_RoomFeetToAnchor(112, 102, $fX, $fY)
-            AssistVisual_PathAppend($fX, $fY)
-            AssistVisual_RoomFeetToAnchor(140, 112, $fX, $fY)
-            AssistVisual_PathAppend($fX, $fY)
-            AssistVisual_ResolvePost($fX, $fY)
-            AssistVisual_PathAppend($fX, $fY)
-        Case $COURSE_ASSISTANT_DWAYNE
-            Local $iRow = -1
-            Local $iCol = -1
-            If CourseAssistant_GetWatchedSeat($iRow, $iCol) Then
-                AssistVisual_BuildDwaynePathTo($iRow, $iCol)
-            Else
-                AssistVisual_ResolvePost($fX, $fY)
-                AssistVisual_PathAppend($fX, $fY)
-            EndIf
-        Case $COURSE_ASSISTANT_MUZOT, $COURSE_ASSISTANT_SHERLOCK, $COURSE_ASSISTANT_TIPPEX
-            $g_iAssistVisualShownRow = AssistVisual_SafeWalkerRow($g_iCourseAssistantRow)
-            AssistVisual_WalkerStationAnchor($g_iAssistVisualShownRow, $fX, $fY)
-            AssistVisual_PathAppend($fX, $fY)
-        Case $COURSE_ASSISTANT_EDDY
-            AssistVisual_BuildEddyGraph()
-            $g_iAssistVisualEddyNode = $ASSIST_VISUAL_EDDY_START_NODE
-            $g_iAssistVisualEddyPrevNode = -1
-            AssistVisual_EddyNodeAnchor($ASSIST_VISUAL_EDDY_START_NODE, $fX, $fY)
-            AssistVisual_PathAppend($fX, $fY)
-        Case Else
-            AssistVisual_ResolvePost($fX, $fY)
-            AssistVisual_PathAppend($fX, $fY)
-    EndSwitch
+; Case du siege surveille par Dwayne. False si aucun siege n'est surveille.
+Func AssistVisual_GetSupervisorCell(ByRef $iX, ByRef $iY)
+    Local $iRow = -1, $iCol = -1
+    If Not CourseAssistant_GetWatchedSeat($iRow, $iCol) Then Return False
+    NavGrid_SeatCell($iRow, $iCol, $iX, $iY)
+    Return True
 EndFunc
 
 Func AssistVisual_SafeWalkerRow($iRow)
@@ -550,6 +295,171 @@ Func AssistVisual_SafeWalkerRow($iRow)
     Return $iRow
 EndFunc
 
+; Helper.goto : une cible bloquee (grille de James) glisse en x jusqu'a une
+; case libre. Rend la colonne retenue.
+Func AssistVisual_SlideTarget($iX, $iY)
+    NavClass_EnsureGrid()
+    Local $aBlocked[$NAV_CLASS_RWID + 1]
+    For $i = 0 To $NAV_CLASS_RWID
+        $aBlocked[$i] = (NavGrid_IsBlocked($i, $iY, $NAV_ACTOR_TEACHER) ? 1 : 0)
+    Next
+    Return HelperRules_SlideToFree($iX, $aBlocked, $NAV_CLASS_RWID)
+EndFunc
+
+; ============================================================================
+; Marche
+; ============================================================================
+
+; Mover de l'assistant, a la vitesse des Helper (x 0.5 pour Tippex et Eddy).
+; Position dans la case : celle de James (Helper.getInCasePos).
+Func AssistVisual_EnsureMover()
+    Local $fSpeed = $NAV_SPEED_HELPER
+    Switch Int($g_iAssistVisualRoster)
+        Case $COURSE_ASSISTANT_TIPPEX, $COURSE_ASSISTANT_EDDY
+            $fSpeed *= $HELPER_SLOW_SPEED_MUL
+    EndSwitch
+    If Not NavMover_IsValid($g_iAssistVisualMover) Then
+        $g_iAssistVisualMover = NavMover_Create($fSpeed, $NAV_MIN_SPEED_HELPER, $NAV_INCASE_MODE_TEACHER)
+    EndIf
+    NavMover_SetSpeed($g_iAssistVisualMover, $fSpeed, $NAV_MIN_SPEED_HELPER)
+    Return $g_iAssistVisualMover
+EndFunc
+
+; Ecrit l'ancre monde depuis la position du mover.
+Func AssistVisual_WritePos()
+    Local $fX = 0, $fY = 0
+    If NavMover_GetPos($g_iAssistVisualMover, $fX, $fY) Then
+        NavClass_CaseToStudentAnchor($fX, $fY, $g_fAssistVisualX, $g_fAssistVisualY)
+    EndIf
+EndFunc
+
+; setPos : pose directe dans une case.
+Func AssistVisual_PlaceCell($iX, $iY)
+    NavMover_PlaceCell(AssistVisual_EnsureMover(), $iX, $iY)
+    AssistVisual_WritePos()
+EndFunc
+
+; helper.gotoXY(x, y, mult) : marche vers la case, glissee si elle est bloquee.
+; A l'arrivee, l'assistant prend l'orientation $iArriveDir (0 : il garde la
+; sienne) ; $bPost : c'est son arrivee au poste (helper.active). Les sequences
+; scriptees (arrivee, sortie) gardent leur etat et suivent elles-memes la fin
+; de la marche.
+Func AssistVisual_Goto($iX, $iY, $fMul = 1.0, $iArriveDir = 0, $bPost = False)
+    $iX = AssistVisual_SlideTarget($iX, $iY)
+    Local $iMover = AssistVisual_EnsureMover()
+    Local $fFromX = 0, $fFromY = 0
+    NavMover_GetPos($iMover, $fFromX, $fFromY)
+    $g_iAssistVisualArriveDir = $iArriveDir
+    $g_bAssistVisualArrivePost = $bPost
+    NavClass_MoverGoto($iMover, $fFromX, $fFromY, $iX, $iY, $NAV_ACTOR_OTHER, $fMul)
+    AssistVisual_WritePos()
+    ; Iso.goto : un acteur qu'on fait marcher redevient visible.
+    AssistVisual_SetShown(True)
+    If $g_iAssistVisualState <> $ASSIST_VISUAL_STATE_ARRIVING And $g_iAssistVisualState <> $ASSIST_VISUAL_STATE_LEAVING Then
+        $g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK
+    EndIf
+EndFunc
+
+; Avance le mover d'une frame et oriente le sprite d'apres le pas en cours.
+Func AssistVisual_AdvanceMover()
+    If Not NavMover_IsValid($g_iAssistVisualMover) Then Return
+    If NavMover_IsMoving($g_iAssistVisualMover) Then
+        NavMover_Update($g_iAssistVisualMover, NavClass_GetDeltaMs())
+        Local $iDx = 0, $iDy = 0
+        NavMover_GetDir($g_iAssistVisualMover, $iDx, $iDy)
+        AssistVisual_ApplyStepAnim($iDx, $iDy)
+    EndIf
+    ; Position ecrite meme a l'arret : une pose directe (cible inatteignable,
+    ; animations coupees) est rendue ici.
+    AssistVisual_WritePos()
+EndFunc
+
+Func AssistVisual_AdvanceWalk()
+    AssistVisual_AdvanceMover()
+    If Not NavMover_IsMoving($g_iAssistVisualMover) Then AssistVisual_OnWalkArrived()
+EndFunc
+
+; onArrive : pose debout, orientation demandee, arrivee au poste.
+Func AssistVisual_OnWalkArrived()
+    AssistVisual_EnterIdle()
+    If $g_iAssistVisualArriveDir <> 0 Then $g_bAssistVisualFacingRight = ($g_iAssistVisualArriveDir > 0)
+    $g_iAssistVisualArriveDir = 0
+    If $g_bAssistVisualArrivePost Then
+        $g_bAssistVisualArrivePost = False
+        AssistVisual_OnActive(True)
+    EndIf
+EndFunc
+
+; helper.active : l'assistant est a son poste. Nuke dit sa replique en arrivant
+; (Nuke.arrival : chainToLast say(Tx.Duke)).
+Func AssistVisual_OnActive($bArrival)
+    $g_bAssistVisualActive = True
+    Switch Int($g_iAssistVisualRoster)
+        Case $COURSE_ASSISTANT_EDDY
+            AssistVisual_ArmEddyBoogerTimer()
+        Case $COURSE_ASSISTANT_TIPPEX
+            AssistVisual_ArmTippexBarkTimer()
+        Case $COURSE_ASSISTANT_NUKE
+            If $bArrival And Not Anim_IsMuted() Then AssistVisual_Say(L10n_Get("Duke"))
+    EndSwitch
+EndFunc
+
+Func AssistVisual_EnterIdle()
+    $g_iAssistVisualState = $ASSIST_VISUAL_STATE_IDLE
+    AssistVisual_StandPose()
+EndFunc
+
+; setAnim("stand") : idle si la feuille en a une, sinon pose de face.
+Func AssistVisual_StandPose()
+    $g_bAssistVisualFacingBack = False
+    If AssistVisual_GetLineFrameCount(Int($g_iAssistVisualRoster), $ASSIST_VISUAL_LINE_IDLE) > 0 Then
+        AssistVisual_SetAnimLine($ASSIST_VISUAL_LINE_IDLE)
+    Else
+        AssistVisual_SetAnimLine($ASSIST_VISUAL_LINE_FACE)
+    EndIf
+EndFunc
+
+; ============================================================================
+; Visibilite (fl_visible, fondu de 250 ms)
+; ============================================================================
+
+Func AssistVisual_SetShown($bShown)
+    $g_bAssistVisualShown = $bShown
+    If Anim_IsDisabled() Then $g_fAssistVisualFade = ($bShown ? 1.0 : 0.0)
+EndFunc
+
+Func AssistVisual_UpdateFade($fDeltaMs)
+    Local $fStep = $fDeltaMs / $ASSIST_VISUAL_FADE_MS
+    If $g_bAssistVisualShown Then
+        $g_fAssistVisualFade += $fStep
+        If $g_fAssistVisualFade > 1 Then $g_fAssistVisualFade = 1.0
+    Else
+        $g_fAssistVisualFade -= $fStep
+        If $g_fAssistVisualFade < 0 Then $g_fAssistVisualFade = 0.0
+    EndIf
+EndFunc
+
+; ============================================================================
+; Porte de la classe
+; ============================================================================
+
+; man.openDoor() / man.closeDoor() de l'arrivee (meme porte et memes sons que
+; la partition de fin de cours).
+Func AssistVisual_SetDoor($bOpen)
+    If $bOpen = $g_bAssistVisualDoorOpen Then Return
+    $g_bAssistVisualDoorOpen = $bOpen
+    SceneScore_CbDoor($bOpen ? 1 : 0)
+EndFunc
+
+; 300>>closeDoor() : fermeture differee, decomptee meme pendant la marche.
+Func AssistVisual_UpdateDoorClose($fDeltaMs)
+    If $g_fAssistVisualDoorCloseMs < 0 Then Return
+    $g_fAssistVisualDoorCloseMs -= $fDeltaMs
+    If $g_fAssistVisualDoorCloseMs > 0 And Not Anim_IsDisabled() Then Return
+    $g_fAssistVisualDoorCloseMs = -1
+    AssistVisual_SetDoor(False)
+EndFunc
+
 ; ============================================================================
 ; Cycle de vie
 ; ============================================================================
@@ -557,29 +467,31 @@ EndFunc
 Func AssistVisual_Reset()
     NavMover_Free($g_iAssistVisualMover)
     $g_iAssistVisualMover = -1
+    AssistVisual_SetDoor(False)
+    $g_fAssistVisualDoorCloseMs = -1
     $g_iAssistVisualRoster = -1
     $g_iAssistVisualState = $ASSIST_VISUAL_STATE_NONE
-    AssistVisual_PathReset()
+    $g_iAssistVisualScriptPhase = $ASSIST_VISUAL_SCRIPT_NONE
+    $g_fAssistVisualScriptMs = 0
     $g_bAssistVisualFacingRight = True
     $g_bAssistVisualFacingBack = False
     $g_iAssistVisualAnimLine = $ASSIST_VISUAL_LINE_FACE
     $g_iAssistVisualAnimFrame = 0
     $g_hAssistVisualAnimTimer = 0
-    $g_bAssistVisualAtWait = False
-    AssistVisual_CloseArrivalDoor()
-    $g_hAssistVisualArrivalTimer = 0
-    $g_iAssistVisualArrivalPhase = 0
-    $g_hAssistVisualFadeInTimer = 0
+    $g_bAssistVisualShown = False
+    $g_fAssistVisualFade = 0.0
+    $g_bAssistVisualActive = False
+    $g_bAssistVisualGameStarted = False
+    $g_iAssistVisualArriveDir = 0
+    $g_bAssistVisualArrivePost = False
     $g_iAssistVisualSpecialSeq = 0
-    $g_iAssistVisualShownRow = 0
-    $g_iAssistVisualEddyNode = $ASSIST_VISUAL_EDDY_START_NODE
-    $g_iAssistVisualEddyPrevNode = -1
+    $g_iAssistVisualShownRow = -1
+    $g_bAssistVisualSupervising = False
+    $g_fAssistVisualEddyWanderMs = 0
     $g_hAssistVisualEddyBoogerTimer = 0
     $g_iAssistVisualEddyBoogerDelayMs = 0
     $g_hAssistVisualTippexBarkTimer = 0
     $g_iAssistVisualTippexBarkDelayMs = 0
-    $g_hAssistVisualPauseTimer = 0
-    $g_iAssistVisualPauseMs = 0
     $g_sAssistVisualSayText = ""
     $g_hAssistVisualSayTimer = 0
     $g_bAssistVisualSayEvent = False
@@ -602,22 +514,20 @@ Func AssistVisual_ArmTippexBarkTimer()
 EndFunc
 
 ; Debut du cours (appele apres CourseAssistant_ActivateSelectedAssistant) :
-; l'assistant reste hors ecran, la cinematique d'arrivee de James pilotera son
-; apparition via les TCS_CALL AssistVisual_Arrival* (RoomCutscenes).
+; l'assistant reste hors ecran, la cinematique d'arrivee de James le lance
+; (TCS_CALL AssistVisual_ArrivalBegin, RoomCutscenes).
 Func AssistVisual_OnCourseStart()
     AssistVisual_Reset()
     If Not Scene_IsSchool() Or Not CourseAssistant_HasActiveAssistant() Then
         Return
     EndIf
-
     $g_iAssistVisualRoster = Int($g_iCourseAssistantActive)
-    $g_iAssistVisualShownRow = AssistVisual_SafeWalkerRow($g_iCourseAssistantRow)
-    AssistVisual_GetDoorAnchor($g_fAssistVisualX, $g_fAssistVisualY)
     $g_iAssistVisualState = $ASSIST_VISUAL_STATE_PENDING
 EndFunc
 
-; Placement direct au poste, sans arrivee (save chargee en pleine classe, ou
-; cinematique d'arrivee terminee sans nos steps).
+; Placement direct, sans arrivee (save chargee en pleine classe, ou cinematique
+; d'arrivee terminee sans nos steps). Partie deja lancee : l'assistant est pose
+; a sa place de jeu (rang de sa ronde, siege surveille), sinon a son poste.
 Func AssistVisual_SpawnAtPost()
     AssistVisual_Reset()
     If Not Scene_IsSchool() Or Not CourseAssistant_HasActiveAssistant() Then
@@ -632,126 +542,179 @@ Func AssistVisual_SpawnAtPost()
         Return
     EndIf
 
-    $g_iAssistVisualShownRow = AssistVisual_SafeWalkerRow($g_iCourseAssistantRow)
-    If $g_iAssistVisualRoster = $COURSE_ASSISTANT_EDDY Then
-        AssistVisual_BuildEddyGraph()
-        AssistVisual_ArmEddyBoogerTimer()
-    ElseIf $g_iAssistVisualRoster = $COURSE_ASSISTANT_TIPPEX Then
-        AssistVisual_ArmTippexBarkTimer()
+    Local $iX = 0, $iY = 0, $iDir = $HELPER_DIR_RIGHT
+    AssistVisual_GetPostCell($iX, $iY, $iDir)
+    $g_bAssistVisualGameStarted = Not TeacherCutscene_IsActive()
+    If $g_bAssistVisualGameStarted Then
+        Switch $g_iAssistVisualRoster
+            Case $COURSE_ASSISTANT_MUZOT, $COURSE_ASSISTANT_SHERLOCK, $COURSE_ASSISTANT_TIPPEX
+                Local $iRow = AssistVisual_SafeWalkerRow($g_iCourseAssistantRow)
+                If AssistVisual_GetRowCell($iRow, $iX, $iY) Then
+                    $g_iAssistVisualShownRow = $iRow
+                    $iDir = $HELPER_DIR_RIGHT
+                EndIf
+            Case $COURSE_ASSISTANT_DWAYNE
+                If AssistVisual_GetSupervisorCell($iX, $iY) Then
+                    $g_bAssistVisualSupervising = True
+                    $iDir = $HELPER_DIR_LEFT
+                EndIf
+        EndSwitch
     EndIf
-    AssistVisual_ResolvePost($g_fAssistVisualX, $g_fAssistVisualY)
+    AssistVisual_PlaceCell(AssistVisual_SlideTarget($iX, $iY), $iY)
+    $g_bAssistVisualShown = True
+    $g_fAssistVisualFade = 1.0
     AssistVisual_EnterIdle()
+    $g_bAssistVisualFacingRight = ($iDir >= 0)
+    AssistVisual_OnActive(False)
 EndFunc
 
 ; ============================================================================
-; Arrivee en classe (TCS_CALL de la cinematique School_BuildArrivalCutscene :
-; signature imposee a 4 arguments par le moteur de cinematique). L'arrivee est
-; ASYNCHRONE : la cinematique de James n'attend jamais l'assistant.
+; Arrivee en classe (Helper.arrival). TCS_CALL de la cinematique
+; School_BuildArrivalCutscene : signature imposee a 4 arguments par le moteur
+; de cinematique. L'arrivee est ASYNCHRONE : la cinematique de James
+; n'attend jamais l'assistant.
 ; ============================================================================
 
-; Arme la timeline d'arrivee : ouvre la porte (sfx) tout de suite, la suite
-; (apparition en fondu, fermeture, marche vers l'attente) est deroulee par
-; AssistVisual_UpdateArriving sur ses propres timers.
+; James atteint la porte cote couloir : l'assistant part du haut du couloir.
 Func AssistVisual_ArrivalBegin($iA = 0, $iB = 0, $iC = 0, $iD = 0)
     If $g_iAssistVisualState <> $ASSIST_VISUAL_STATE_PENDING Then
         Return
     EndIf
+    Local $iX = 0, $iY = 0
+    HelperRules_ArrivalStart($NAV_CLASS_EXIT_X, $NAV_CLASS_EXIT_Y, $iX, $iY)
+    AssistVisual_PlaceCell($iX, $iY)
+    ; Visible des sa creation (Iso), sans fondu.
+    $g_bAssistVisualShown = True
+    $g_fAssistVisualFade = 1.0
     $g_iAssistVisualState = $ASSIST_VISUAL_STATE_ARRIVING
-    $g_iAssistVisualArrivalPhase = 1
-    $g_hAssistVisualArrivalTimer = TimerInit()
-    $g_bAssistVisualArrivalDoor = True
-    TeacherCutscene_SetFlag("school_intro_door_open", 1)
+    AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_ARRIVE_CORRIDOR)
+    HelperRules_DoorOutside($NAV_CLASS_EXIT_X, $NAV_CLASS_EXIT_Y, $iX, $iY)
+    AssistVisual_Goto($iX, $iY)
 EndFunc
 
-Func AssistVisual_CloseArrivalDoor()
-    If Not $g_bAssistVisualArrivalDoor Then
-        Return
-    EndIf
-    $g_bAssistVisualArrivalDoor = False
-    TeacherCutscene_SetFlag("school_intro_door_open", 0)
+; « Fight » passe et James revenu au tableau (man.gameStarted) : les rondes,
+; la surveillance de Dwayne et la balade d'Eddy peuvent commencer.
+Func AssistVisual_OnGameStarted($iA = 0, $iB = 0, $iC = 0, $iD = 0)
+    $g_bAssistVisualGameStarted = True
 EndFunc
 
-Func AssistVisual_UpdateArriving()
-    Local $iElapsed = TimerDiff($g_hAssistVisualArrivalTimer)
-
-    If $g_iAssistVisualArrivalPhase = 1 And $iElapsed >= $ASSIST_VISUAL_ARRIVE_APPEAR_MS Then
-        ; Apparition en fondu devant la porte, cote classe.
-        $g_iAssistVisualArrivalPhase = 2
-        AssistVisual_GetDoorAnchor($g_fAssistVisualX, $g_fAssistVisualY)
-        $g_hAssistVisualFadeInTimer = TimerInit()
-    EndIf
-
-    If $g_iAssistVisualArrivalPhase = 2 And $iElapsed >= $ASSIST_VISUAL_ARRIVE_CLOSE_MS Then
-        ; Porte refermee, puis marche vers le point d'attente a gauche de
-        ; James (Peggy file directement a son poste derriere le bureau).
-        $g_iAssistVisualArrivalPhase = 3
-        AssistVisual_CloseArrivalDoor()
-        AssistVisual_PathReset()
-        If $g_iAssistVisualRoster = $COURSE_ASSISTANT_PEGGY Then
-            $g_bAssistVisualAtWait = False
-            AssistVisual_BuildPathToPost()
-        Else
-            Local $fX = 0.0
-            Local $fY = 0.0
-            $g_bAssistVisualAtWait = True
-            AssistVisual_GetWaitAnchor($fX, $fY)
-            AssistVisual_PathAppend($fX, $fY)
-        EndIf
-        AssistVisual_StartWalk()
-    EndIf
+Func AssistVisual_SetScriptPhase($iPhase)
+    $g_iAssistVisualScriptPhase = $iPhase
+    $g_fAssistVisualScriptMs = 0
 EndFunc
 
-; Affichage de « Fight » : l'assistant quitte l'attente pour son poste. Si son
-; arrivee n'etait pas terminee (cinematique ecourtee), elle est finie d'un coup.
-Func AssistVisual_ArrivalGoPost($iA = 0, $iB = 0, $iC = 0, $iD = 0)
-    If $g_iAssistVisualRoster < 0 Then
-        Return
-    EndIf
-    Switch $g_iAssistVisualState
-        Case $ASSIST_VISUAL_STATE_ARRIVING
-            If $g_iAssistVisualArrivalPhase < 2 Then
-                AssistVisual_GetDoorAnchor($g_fAssistVisualX, $g_fAssistVisualY)
-                $g_hAssistVisualFadeInTimer = TimerInit()
+; Vrai quand l'etape scriptee a dure $iMs (tout de suite, animations coupees).
+Func AssistVisual_ScriptElapsed($iMs)
+    Return (Anim_IsDisabled() Or $g_fAssistVisualScriptMs >= $iMs)
+EndFunc
+
+Func AssistVisual_UpdateArriving($fDeltaMs)
+    $g_fAssistVisualScriptMs += $fDeltaMs
+    Switch $g_iAssistVisualScriptPhase
+        Case $ASSIST_VISUAL_SCRIPT_ARRIVE_CORRIDOR
+            ; gotoXY(EXIT.x - 2, EXIT.y) > end ; fl_visible = false.
+            AssistVisual_AdvanceMover()
+            If Not NavMover_IsMoving($g_iAssistVisualMover) Then
+                AssistVisual_StandPose()
+                AssistVisual_SetShown(False)
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_ARRIVE_HIDDEN)
             EndIf
-            AssistVisual_CloseArrivalDoor()
-        Case $ASSIST_VISUAL_STATE_WALK, $ASSIST_VISUAL_STATE_IDLE
-            If Not $g_bAssistVisualAtWait Then
-                Return ; deja parti / en poste (Peggy)
+        Case $ASSIST_VISUAL_SCRIPT_ARRIVE_HIDDEN
+            ; 100>>openDoor() ; 300 ; setPos(EXIT) ; fl_visible = true.
+            If AssistVisual_ScriptElapsed($HELPER_ARRIVAL_DOOR_OPEN_MS) Then AssistVisual_SetDoor(True)
+            If AssistVisual_ScriptElapsed($HELPER_ARRIVAL_HIDDEN_MS) Then
+                AssistVisual_PlaceCell($NAV_CLASS_EXIT_X, $NAV_CLASS_EXIT_Y)
+                AssistVisual_SetShown(True)
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_ARRIVE_SHOWN)
+            EndIf
+        Case $ASSIST_VISUAL_SCRIPT_ARRIVE_SHOWN
+            ; 100 ; 300>>closeDoor() ; gotoXY(defaultPos) > end ; updateDir(dir).
+            If AssistVisual_ScriptElapsed($HELPER_ARRIVAL_APPEAR_WAIT_MS) Then
+                $g_fAssistVisualDoorCloseMs = $HELPER_ARRIVAL_DOOR_CLOSE_MS
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_NONE)
+                $g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK
+                Local $iX = 0, $iY = 0, $iDir = $HELPER_DIR_RIGHT
+                AssistVisual_GetPostCell($iX, $iY, $iDir)
+                AssistVisual_Goto($iX, $iY, 1.0, $iDir, True)
+            EndIf
+    EndSwitch
+EndFunc
+
+; ============================================================================
+; Sortie (Helper.leave) : fin de cours, ou Tizoc qui a soigne James
+; ============================================================================
+
+Func AssistVisual_Leave()
+    $g_bAssistVisualSceneHeld = False
+    $g_hAssistVisualSceneHeldTimer = 0
+    Switch $g_iAssistVisualState
+        Case $ASSIST_VISUAL_STATE_NONE, $ASSIST_VISUAL_STATE_GONE, $ASSIST_VISUAL_STATE_LEAVING
+            Return
+        Case $ASSIST_VISUAL_STATE_PENDING
+            $g_iAssistVisualState = $ASSIST_VISUAL_STATE_GONE
+            Return
+        Case $ASSIST_VISUAL_STATE_ARRIVING
+            ; Encore dans le couloir ou derriere la porte : il repart sans entrer.
+            If $g_iAssistVisualScriptPhase <> $ASSIST_VISUAL_SCRIPT_ARRIVE_SHOWN Then
+                AssistVisual_SetDoor(False)
+                NavMover_Cancel($g_iAssistVisualMover)
+                AssistVisual_StandPose()
+                AssistVisual_SetShown(False)
+                $g_iAssistVisualState = $ASSIST_VISUAL_STATE_LEAVING
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_LEAVE_FADE)
+                Return
+            EndIf
+    EndSwitch
+    ; cancelPath ; active = false ; goto(EXIT) > end.
+    $g_bAssistVisualActive = False
+    $g_bAssistVisualArrivePost = False
+    $g_iAssistVisualState = $ASSIST_VISUAL_STATE_LEAVING
+    AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_LEAVE_TO_EXIT)
+    AssistVisual_StandPose()
+    AssistVisual_Goto($NAV_CLASS_EXIT_X, $NAV_CLASS_EXIT_Y)
+EndFunc
+
+Func AssistVisual_UpdateLeaving($fDeltaMs)
+    $g_fAssistVisualScriptMs += $fDeltaMs
+    Local $iX = 0, $iY = 0
+    Switch $g_iAssistVisualScriptPhase
+        Case $ASSIST_VISUAL_SCRIPT_LEAVE_TO_EXIT
+            ; goto(EXIT) > end ; fl_visible = false.
+            AssistVisual_AdvanceMover()
+            If Not NavMover_IsMoving($g_iAssistVisualMover) Then
+                AssistVisual_StandPose()
+                AssistVisual_SetShown(False)
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_LEAVE_HIDDEN)
+            EndIf
+        Case $ASSIST_VISUAL_SCRIPT_LEAVE_HIDDEN
+            ; 300 ; setPos(EXIT.x - 2, EXIT.y) ; fl_visible = true.
+            If AssistVisual_ScriptElapsed($HELPER_LEAVE_DOOR_MS) Then
+                HelperRules_DoorOutside($NAV_CLASS_EXIT_X, $NAV_CLASS_EXIT_Y, $iX, $iY)
+                AssistVisual_PlaceCell($iX, $iY)
+                AssistVisual_SetShown(True)
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_LEAVE_SHOWN)
+            EndIf
+        Case $ASSIST_VISUAL_SCRIPT_LEAVE_SHOWN
+            ; 300 ; gotoXY(cx, cy + 8) > end.
+            If AssistVisual_ScriptElapsed($HELPER_LEAVE_CORRIDOR_WAIT_MS) Then
+                NavMover_GetCell($g_iAssistVisualMover, $iX, $iY)
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_LEAVE_CORRIDOR)
+                AssistVisual_Goto($iX, $iY + $HELPER_LEAVE_CORRIDOR_CELLS)
+            EndIf
+        Case $ASSIST_VISUAL_SCRIPT_LEAVE_CORRIDOR
+            ; fl_visible = false.
+            AssistVisual_AdvanceMover()
+            If Not NavMover_IsMoving($g_iAssistVisualMover) Then
+                AssistVisual_StandPose()
+                AssistVisual_SetShown(False)
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_LEAVE_FADE)
             EndIf
         Case Else
-            Return
+            If $g_fAssistVisualFade <= 0 Then
+                AssistVisual_SetScriptPhase($ASSIST_VISUAL_SCRIPT_NONE)
+                $g_iAssistVisualState = $ASSIST_VISUAL_STATE_GONE
+            EndIf
     EndSwitch
-
-    $g_bAssistVisualAtWait = False
-    AssistVisual_PathReset()
-    AssistVisual_BuildPathToPost()
-    If $g_iAssistVisualRoster = $COURSE_ASSISTANT_EDDY Then
-        AssistVisual_ArmEddyBoogerTimer()
-    ElseIf $g_iAssistVisualRoster = $COURSE_ASSISTANT_TIPPEX Then
-        AssistVisual_ArmTippexBarkTimer()
-    EndIf
-    AssistVisual_StartWalk()
-EndFunc
-
-; ============================================================================
-; Envol de Tizoc (effet declenche : il sort de la piece par la porte)
-; ============================================================================
-
-Func AssistVisual_OnTizocSaved()
-    If $g_iAssistVisualRoster <> $COURSE_ASSISTANT_TIZOC Then
-        Return
-    EndIf
-    If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY Or $g_iAssistVisualState = $ASSIST_VISUAL_STATE_GONE _
-            Or $g_iAssistVisualState = $ASSIST_VISUAL_STATE_NONE Then
-        Return
-    EndIf
-
-    Local $fX = 0.0
-    Local $fY = 0.0
-    AssistVisual_PathReset()
-    AssistVisual_GetDoorAnchor($fX, $fY)
-    AssistVisual_PathAppend($fX, $fY)
-    $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY
 EndFunc
 
 ; ============================================================================
@@ -763,30 +726,34 @@ Func AssistVisual_Update()
         Return
     EndIf
 
+    Local $fDeltaMs = NavClass_GetDeltaMs()
     ; Le projectile crotte de nez vit sa vie meme si l'assistant bouge/part.
     AssistVisual_UpdateBoger()
     AssistVisual_UpdateSceneFx($g_tEngine[$ENGINE_DELTA_MS])
+    AssistVisual_UpdateFade($fDeltaMs)
+    AssistVisual_UpdateDoorClose($fDeltaMs)
+    If $g_fAssistVisualEddyWanderMs > 0 Then $g_fAssistVisualEddyWanderMs -= $fDeltaMs
 
     ; Tenu par sa mise en scene (Tizoc qui sauve James, issue #1138) : il ne fait
-    ; que marcher la ou la partition l'envoie. Filet : relache passe le delai.
+    ; que marcher la ou la partition l'envoie. Filet : il sort passe le delai.
     If $g_bAssistVisualSceneHeld Then
         If TimerDiff($g_hAssistVisualSceneHeldTimer) < $ASSIST_VISUAL_SCENE_HOLD_TIMEOUT_MS Then
             If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK Then AssistVisual_AdvanceWalk()
             AssistVisual_UpdateAnimFrame()
             Return
         EndIf
-        AssistVisual_ReleaseScene()
+        AssistVisual_Leave()
     EndIf
 
-    ; Filet : envol de Tizoc force sans passer par le hook (debug).
+    ; Filet : Tizoc consomme sans sa mise en scene (debug) sort quand meme.
     If $g_iAssistVisualRoster = $COURSE_ASSISTANT_TIZOC And $g_bCourseAssistantTizocUsed Then
-        AssistVisual_OnTizocSaved()
+        AssistVisual_Leave()
     EndIf
 
-    ; L'envol se poursuit meme apres la desactivation de l'assistant
+    ; La sortie se poursuit meme apres la desactivation de l'assistant
     ; (Scene_AdjustProfHp remet $g_iCourseAssistantActive a -1 en le sauvant).
-    If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY Then
-        AssistVisual_AdvanceWalk()
+    If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_LEAVING Then
+        AssistVisual_UpdateLeaving($fDeltaMs)
         AssistVisual_UpdateAnimFrame()
         Return
     EndIf
@@ -812,16 +779,21 @@ Func AssistVisual_Update()
         EndIf
         Return
     EndIf
+    ; Filet du « gameStarted » : la cinematique d'arrivee est finie.
+    If Not $g_bAssistVisualGameStarted And Not TeacherCutscene_IsActive() Then
+        $g_bAssistVisualGameStarted = True
+    EndIf
 
     Switch $g_iAssistVisualState
         Case $ASSIST_VISUAL_STATE_ARRIVING
-            AssistVisual_UpdateArriving()
+            AssistVisual_UpdateArriving($fDeltaMs)
         Case $ASSIST_VISUAL_STATE_WALK
             AssistVisual_AdvanceWalk()
         Case $ASSIST_VISUAL_STATE_IDLE
             AssistVisual_UpdateIdle()
     EndSwitch
 
+    AssistVisual_UpdateEddyWander()
     AssistVisual_UpdateTippexBark()
     AssistVisual_UpdateAnimFrame()
 EndFunc
@@ -834,7 +806,7 @@ Func AssistVisual_UpdateTippexBark()
     If Int($g_iAssistVisualRoster) <> $COURSE_ASSISTANT_TIPPEX Or $g_hAssistVisualTippexBarkTimer = 0 Then
         Return
     EndIf
-    If Not AssistVisual_IsVisible() Then
+    If Not $g_bAssistVisualActive Or Not AssistVisual_IsVisible() Then
         Return
     EndIf
     If TimerDiff($g_hAssistVisualTippexBarkTimer) < $g_iAssistVisualTippexBarkDelayMs Then
@@ -850,174 +822,58 @@ Func AssistVisual_UpdateTippexBark()
             $TCS_TAP_TEXT_FONT_SIZE, $STUDENT_TAP_TEXT_RISE_PX, $STUDENT_TAP_TEXT_LIFE_MS)
 EndFunc
 
-Func AssistVisual_AdvanceWalk()
-    If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY Then
-        AssistVisual_AdvanceFly()
-        Return
-    EndIf
-    Local $fStartX = $g_fAssistVisualX
-    Local $fStartY = $g_fAssistVisualY
-    If NavMover_IsMoving($g_iAssistVisualMover) Then NavMover_Update($g_iAssistVisualMover, NavClass_GetDeltaMs())
-    ; Position ecrite meme a l'arret : une pose directe (cible inatteignable,
-    ; animations coupees) est rendue ici.
-    Local $fX = 0, $fY = 0
-    If NavMover_GetPos($g_iAssistVisualMover, $fX, $fY) Then
-        NavClass_CaseToStudentAnchor($fX, $fY, $g_fAssistVisualX, $g_fAssistVisualY)
-        AssistVisual_ApplyMotionAnim($g_fAssistVisualX - $fStartX, $g_fAssistVisualY - $fStartY)
-    EndIf
-    If Not NavMover_IsMoving($g_iAssistVisualMover) Then AssistVisual_OnWalkArrived()
-EndFunc
-
-; Envol de Tizoc : en ligne droite vers la porte, sans la grille (il vole).
-Func AssistVisual_AdvanceFly()
-    Local $fStep = $ASSIST_VISUAL_FLY_SPEED * Engine_GetMoveDeltaSeconds()
-    Local $fStartX = $g_fAssistVisualX
-    Local $fStartY = $g_fAssistVisualY
-    Local $fX = $fStartX
-    Local $fY = $fStartY
-
-    While $fStep > 0 And $g_iAssistVisualPathIndex < $g_iAssistVisualPathCount
-        Local $fTargetX = $g_aAssistVisualPath[$g_iAssistVisualPathIndex][0]
-        Local $fTargetY = $g_aAssistVisualPath[$g_iAssistVisualPathIndex][1]
-        Local $fDeltaX = $fTargetX - $fX
-        Local $fDeltaY = $fTargetY - $fY
-        Local $fDistance = Sqrt(($fDeltaX * $fDeltaX) + ($fDeltaY * $fDeltaY))
-
-        If $fDistance <= $fStep Then
-            $fX = $fTargetX
-            $fY = $fTargetY
-            $fStep -= $fDistance
-            $g_iAssistVisualPathIndex += 1
-        Else
-            Local $fStepRatio = $fStep / $fDistance
-            $fX += $fDeltaX * $fStepRatio
-            $fY += $fDeltaY * $fStepRatio
-            $fStep = 0
-        EndIf
-    WEnd
-
-    $g_fAssistVisualX = $fX
-    $g_fAssistVisualY = $fY
-    AssistVisual_ApplyMotionAnim($fX - $fStartX, $fY - $fStartY)
-
-    If $g_iAssistVisualPathIndex >= $g_iAssistVisualPathCount Then
-        $g_iAssistVisualState = $ASSIST_VISUAL_STATE_GONE
-    EndIf
-EndFunc
-
-Func AssistVisual_OnWalkArrived()
-    ; Eddy marque une pause a chaque noeud atteint (il peut s'arreter n'importe
-    ; ou sur sa trajectoire), les autres reprennent simplement leur pose.
-    If $g_iAssistVisualRoster = $COURSE_ASSISTANT_EDDY And Not $g_bAssistVisualAtWait Then
-        $g_hAssistVisualPauseTimer = TimerInit()
-        $g_iAssistVisualPauseMs = Random($ASSIST_VISUAL_EDDY_PAUSE_MIN_MS, $ASSIST_VISUAL_EDDY_PAUSE_MAX_MS, 1)
-    EndIf
-    AssistVisual_EnterIdle()
-EndFunc
-
-Func AssistVisual_EnterIdle()
-    $g_iAssistVisualState = $ASSIST_VISUAL_STATE_IDLE
-    AssistVisual_PathReset()
-    $g_bAssistVisualFacingBack = False
-    ; Orientation a l'arret propre a chaque assistant (Eddy garde la direction
-    ; de son dernier deplacement).
-    Switch Int($g_iAssistVisualRoster)
-        Case $COURSE_ASSISTANT_DWAYNE, $COURSE_ASSISTANT_PEGGY
-            $g_bAssistVisualFacingRight = False
-        Case $COURSE_ASSISTANT_EDDY
-            ; inchange
-        Case Else ; muzot, tizoc, tippex, sherlock, nuke
-            $g_bAssistVisualFacingRight = True
-    EndSwitch
-    ; Idle si la feuille en a une, sinon pose de face.
-    If AssistVisual_GetLineFrameCount(Int($g_iAssistVisualRoster), $ASSIST_VISUAL_LINE_IDLE) > 0 Then
-        AssistVisual_SetAnimLine($ASSIST_VISUAL_LINE_IDLE)
-    Else
-        AssistVisual_SetAnimLine($ASSIST_VISUAL_LINE_FACE)
-    EndIf
-EndFunc
-
+; A l'arret, une fois la partie lancee : ronde des marcheurs, surveillance de
+; Dwayne, crotte de nez d'Eddy.
 Func AssistVisual_UpdateIdle()
-    ; En attente a gauche de James (arrivee) : immobile jusqu'a « Fight ».
-    If $g_bAssistVisualAtWait Then
+    If Not $g_bAssistVisualActive Or Not $g_bAssistVisualGameStarted Then
         Return
     EndIf
 
+    Local $iX = 0, $iY = 0
     Switch Int($g_iAssistVisualRoster)
         Case $COURSE_ASSISTANT_MUZOT, $COURSE_ASSISTANT_SHERLOCK, $COURSE_ASSISTANT_TIPPEX
-            ; Rejoint le bout gauche du nouveau rang quand le rang gameplay
-            ; change (boucle 1 -> 2 -> 3 -> 1, rangs sans table sautes).
-            Local $iTargetRow = AssistVisual_SafeWalkerRow($g_iCourseAssistantRow)
-            If $iTargetRow <> $g_iAssistVisualShownRow Then
-                AssistVisual_PathReset()
-                AssistVisual_BuildWalkerRowPath($iTargetRow)
-                AssistVisual_StartWalk()
+            ; Ronde (L_HelperMoveTo) : rejoint le nouveau rang quand le rang
+            ; gameplay change (boucle 1 -> 2 -> 3 -> 1, rangs sans table sautes),
+            ; a x 1, puis se tourne vers (1, 0).
+            Local $iRow = AssistVisual_SafeWalkerRow($g_iCourseAssistantRow)
+            If $iRow <> $g_iAssistVisualShownRow And AssistVisual_GetRowCell($iRow, $iX, $iY) Then
+                $g_iAssistVisualShownRow = $iRow
+                AssistVisual_Goto($iX, $iY, 1.0, $HELPER_DIR_RIGHT)
+            EndIf
+        Case $COURSE_ASSISTANT_DWAYNE
+            ; L_SupervisorChoice : la case du siege surveille a x 0.6, puis il se
+            ; tourne vers (0, 1).
+            If Not $g_bAssistVisualSupervising And AssistVisual_GetSupervisorCell($iX, $iY) Then
+                $g_bAssistVisualSupervising = True
+                AssistVisual_Goto($iX, $iY, $HELPER_SUPERVISOR_MUL, $HELPER_DIR_LEFT)
             EndIf
         Case $COURSE_ASSISTANT_EDDY
-            AssistVisual_UpdateEddyIdle()
+            ; Crotte de nez : prioritaire des que l'echeance est passee, a l'arret.
+            If $g_hAssistVisualEddyBoogerTimer <> 0 And TimerDiff($g_hAssistVisualEddyBoogerTimer) >= $g_iAssistVisualEddyBoogerDelayMs Then
+                $g_iAssistVisualState = $ASSIST_VISUAL_STATE_SPECIAL
+                AssistVisual_SetAnimLine($ASSIST_VISUAL_LINE_SPECIAL)
+            EndIf
     EndSwitch
 EndFunc
 
-Func AssistVisual_UpdateEddyIdle()
-    ; Crotte de nez : prioritaire des que l'echeance est passee, a l'arret.
-    If $g_hAssistVisualEddyBoogerTimer <> 0 And TimerDiff($g_hAssistVisualEddyBoogerTimer) >= $g_iAssistVisualEddyBoogerDelayMs Then
-        $g_iAssistVisualState = $ASSIST_VISUAL_STATE_SPECIAL
-        AssistVisual_SetAnimLine($ASSIST_VISUAL_LINE_SPECIAL)
-        Return
-    EndIf
+; Eddy.update : une fois la partie lancee, toutes les 4 a 11 s, il part vers
+; l'un de ses 9 points, jamais sa case actuelle (meme en marche).
+Func AssistVisual_UpdateEddyWander()
+    If Int($g_iAssistVisualRoster) <> $COURSE_ASSISTANT_EDDY Then Return
+    If Not $g_bAssistVisualActive Or Not $g_bAssistVisualGameStarted Then Return
+    If $g_iAssistVisualState <> $ASSIST_VISUAL_STATE_IDLE And $g_iAssistVisualState <> $ASSIST_VISUAL_STATE_WALK Then Return
+    If $g_fAssistVisualEddyWanderMs > 0 Then Return
+    $g_fAssistVisualEddyWanderMs = HelperRules_EddyWanderMs(Random())
 
-    ; Fin de pause : repart vers un noeud voisin du graphe de balade.
-    If $g_hAssistVisualPauseTimer <> 0 And TimerDiff($g_hAssistVisualPauseTimer) < $g_iAssistVisualPauseMs Then
-        Return
-    EndIf
-
-    Local $iNext = AssistVisual_PickEddyNextNode()
-    If $iNext < 0 Then
-        Return
-    EndIf
-    Local $fX = 0.0
-    Local $fY = 0.0
-    AssistVisual_PathReset()
-    AssistVisual_EddyNodeAnchor($iNext, $fX, $fY)
-    AssistVisual_PathAppend($fX, $fY)
-    $g_iAssistVisualEddyPrevNode = $g_iAssistVisualEddyNode
-    $g_iAssistVisualEddyNode = $iNext
-    AssistVisual_StartWalk()
-EndFunc
-
-; Prochain noeud de balade : voisin au hasard, en evitant de revenir sur ses
-; pas quand une alternative existe.
-Func AssistVisual_PickEddyNextNode()
-    Local $aNeighbors[8]
-    Local $iCount = 0
-    For $i = 0 To UBound($g_aAssistEddyEdges) - 1
-        Local $iOther = -1
-        If Int($g_aAssistEddyEdges[$i][0]) = $g_iAssistVisualEddyNode Then
-            $iOther = Int($g_aAssistEddyEdges[$i][1])
-        ElseIf Int($g_aAssistEddyEdges[$i][1]) = $g_iAssistVisualEddyNode Then
-            $iOther = Int($g_aAssistEddyEdges[$i][0])
-        EndIf
-        If $iOther < 0 Or $iCount >= UBound($aNeighbors) Then
-            ContinueLoop
-        EndIf
-        $aNeighbors[$iCount] = $iOther
-        $iCount += 1
-    Next
-
-    If $iCount <= 0 Then
-        Return -1
-    EndIf
-    If $iCount = 1 Then
-        Return $aNeighbors[0]
-    EndIf
-    ; Tire en excluant le noeud d'ou l'on vient.
-    For $iTry = 1 To 8
-        Local $iPick = $aNeighbors[Random(0, $iCount - 1, 1)]
-        If $iPick <> $g_iAssistVisualEddyPrevNode Then
-            Return $iPick
-        EndIf
-    Next
-    Return $aNeighbors[Random(0, $iCount - 1, 1)]
+    NavClass_EnsureGrid()
+    Local $iCx = 0, $iCy = 0
+    NavMover_GetCell($g_iAssistVisualMover, $iCx, $iCy)
+    Local $iBoardX = 0, $iBoardY = 0
+    NavGrid_GetPoint($NAV_POINT_BOARD, $iBoardX, $iBoardY)
+    Local $iSpot = HelperRules_PickEddySpot($iCx, $iCy, $NAV_CLASS_RWID, $iBoardX, $iBoardY, Random())
+    Local $iX = 0, $iY = 0
+    HelperRules_EddySpot($iSpot, $NAV_CLASS_RWID, $iBoardX, $iBoardY, $iX, $iY)
+    AssistVisual_Goto($iX, $iY)
 EndFunc
 
 ; ============================================================================
@@ -1034,21 +890,12 @@ Func AssistVisual_SetAnimLine($iLine)
     $g_hAssistVisualAnimTimer = TimerInit()
 EndFunc
 
-; Oriente le sprite d'apres le deplacement net de la frame et choisit la ligne
-; de marche (dos seulement si le mouvement remonte franchement l'ecran, pente
-; >= 50% : un trajet quasi horizontal reste en marche de face ; Tippex n'a pas
-; de dos).
-Func AssistVisual_ApplyMotionAnim($fDx, $fDy)
-    If $fDy < -0.01 And Abs($fDy) >= Abs($fDx) * 0.5 Then
-        $g_bAssistVisualFacingBack = True
-    ElseIf $fDy > 0.01 Then
-        $g_bAssistVisualFacingBack = False
-    EndIf
-    If $fDx > 0.01 Then
-        $g_bAssistVisualFacingRight = True
-    ElseIf $fDx < -0.01 Then
-        $g_bAssistVisualFacingRight = False
-    EndIf
+; Helper.updateDir sur le pas en cours (dx, dy en cases) : de dos s'il monte a
+; l'ecran (Tippex n'a pas de dos), miroir s'il va vers la gauche.
+Func AssistVisual_ApplyStepAnim($iDx, $iDy)
+    If $iDx = 0 And $iDy = 0 Then Return
+    $g_bAssistVisualFacingRight = NavClass_StepGoesRight($iDx, $iDy)
+    $g_bAssistVisualFacingBack = NavClass_StepGoesUp($iDx, $iDy)
 
     Local $iLine = ($g_bAssistVisualFacingBack ? $ASSIST_VISUAL_LINE_WALK_BACK : $ASSIST_VISUAL_LINE_WALK_FACE)
     If AssistVisual_GetLineFrameCount(Int($g_iAssistVisualRoster), $iLine) <= 0 Then
@@ -1109,8 +956,6 @@ Func AssistVisual_UpdateSpecialSequence()
     $g_iAssistVisualSpecialSeq += 1
     If $g_iAssistVisualSpecialSeq >= UBound($g_aAssistEddyBogerSeq) Then
         AssistVisual_ArmEddyBoogerTimer()
-        $g_hAssistVisualPauseTimer = TimerInit()
-        $g_iAssistVisualPauseMs = Random($ASSIST_VISUAL_EDDY_PAUSE_MIN_MS, $ASSIST_VISUAL_EDDY_PAUSE_MAX_MS, 1)
         AssistVisual_EnterIdle()
         Return
     EndIf
@@ -1207,19 +1052,16 @@ EndFunc
 ; ============================================================================
 
 ; Tizoc sauve James : il reste en classe, hors de son automate, jusqu'a ce que
-; sa partition le fasse repartir (AssistVisual_ReleaseScene).
+; sa partition le fasse sortir (AssistVisual_Leave). Appele apres sa
+; desactivation (Scene_AdjustProfHp) : on teste sa presence, pas
+; CourseAssistant_HasActiveAssistant.
 Func AssistVisual_HoldForScene()
-    If Not AssistVisual_IsVisible() Then Return
-    $g_bAssistVisualSceneHeld = True
-    $g_hAssistVisualSceneHeldTimer = TimerInit()
-EndFunc
-
-; helper.leave() de Tizoc : il s'envole par la porte.
-Func AssistVisual_ReleaseScene()
-    If Not $g_bAssistVisualSceneHeld Then Return
-    $g_bAssistVisualSceneHeld = False
-    $g_hAssistVisualSceneHeldTimer = 0
-    AssistVisual_OnTizocSaved()
+    If Not Scene_IsSchool() Or Not $g_bAssistVisualShown Then Return
+    Switch $g_iAssistVisualState
+        Case $ASSIST_VISUAL_STATE_WALK, $ASSIST_VISUAL_STATE_IDLE, $ASSIST_VISUAL_STATE_SPECIAL
+            $g_bAssistVisualSceneHeld = True
+            $g_hAssistVisualSceneHeldTimer = TimerInit()
+    EndSwitch
 EndFunc
 
 ; helper.gotoXY(teacher.cx - 1, teacher.cy) : il rejoint la case voisine de
@@ -1228,16 +1070,12 @@ Func AssistVisual_GoNextToTeacher()
     If Not AssistVisual_IsVisible() Then Return
     Local $iX = 0, $iY = 0
     NavClass_GetTeacherCell($iX, $iY)
-    Local $fX = 0, $fY = 0
-    NavClass_CaseToStudentAnchor($iX - 1, $iY, $fX, $fY)
-    AssistVisual_PathReset()
-    AssistVisual_PathAppend($fX, $fY)
-    AssistVisual_StartWalk()
+    AssistVisual_Goto($iX - 1, $iY)
 EndFunc
 
-; Vrai quand il n'a plus de chemin a parcourir.
+; Vrai tant qu'il a des cases a parcourir.
 Func AssistVisual_IsWalking()
-    Return ($g_iAssistVisualState = $ASSIST_VISUAL_STATE_WALK)
+    Return NavMover_IsMoving($g_iAssistVisualMover)
 EndFunc
 
 ; helper.jump(n).
@@ -1292,30 +1130,33 @@ EndFunc
 ; ============================================================================
 
 Func AssistVisual_IsVisible()
-    ; Tenu par sa mise en scene : il survit a sa desactivation (Tizoc).
-    If $g_bAssistVisualSceneHeld Then Return Scene_IsSchool()
+    If Not Scene_IsSchool() Then Return False
     Switch $g_iAssistVisualState
         Case $ASSIST_VISUAL_STATE_NONE, $ASSIST_VISUAL_STATE_PENDING, $ASSIST_VISUAL_STATE_GONE
             Return False
-        Case $ASSIST_VISUAL_STATE_ARRIVING
-            ; Visible seulement une fois apparu devant la porte (phase 2+).
-            If $g_iAssistVisualArrivalPhase < 2 Then
-                Return False
-            EndIf
-        Case $ASSIST_VISUAL_STATE_FLY_AWAY
-            Return Scene_IsSchool() ; l'envol survit a la desactivation
     EndSwitch
-    Return (Scene_IsSchool() And CourseAssistant_HasActiveAssistant())
+    If Not $g_bAssistVisualShown And $g_fAssistVisualFade <= 0 Then Return False
+    ; La sortie et la mise en scene survivent a la desactivation (Tizoc).
+    If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_LEAVING Or $g_bAssistVisualSceneHeld Then Return True
+    Return CourseAssistant_HasActiveAssistant()
 EndFunc
 
-; Dwayne a-t-il fini de rejoindre son poste, campe derriere le siege surveille ?
-; (issue #642) True seulement une fois immobile a son poste (etat IDLE, plus en
-; attente a gauche de James) : les particules de la place ne s'emettent qu'alors.
+; Dans le couloir (arrivee, sortie) : dessine avec James et le livreur, hors du
+; tri de profondeur de la classe (Render_DrawSchoolCorridorActors).
+Func AssistVisual_IsInCorridor()
+    If Not AssistVisual_IsVisible() Then Return False
+    Return Teacher_IsPointInCorridor($g_fAssistVisualX - $NAV_STUDENT_ANCHOR_FROM_FEET_X, _
+            $g_fAssistVisualY - $NAV_STUDENT_ANCHOR_FROM_FEET_Y)
+EndFunc
+
+; Dwayne a-t-il rejoint le siege surveille ? (issue #642) Vrai une fois immobile
+; sur sa case (Supervisor.update : active et a l'arret) : les particules de la
+; place ne s'emettent qu'alors.
 Func AssistVisual_IsDwayneAtPost()
     If $g_iAssistVisualRoster <> $COURSE_ASSISTANT_DWAYNE Then
         Return False
     EndIf
-    Return ($g_iAssistVisualState = $ASSIST_VISUAL_STATE_IDLE And Not $g_bAssistVisualAtWait)
+    Return ($g_bAssistVisualSupervising And $g_bAssistVisualActive And $g_iAssistVisualState = $ASSIST_VISUAL_STATE_IDLE)
 EndFunc
 
 ; Cle de profondeur : meme convention que les eleves en deplacement (#583).
@@ -1327,37 +1168,14 @@ Func AssistVisual_GetWorldX()
     Return $g_fAssistVisualX
 EndFunc
 
-; Alpha courant : fondu d'apparition a la porte, fondu sortant de l'envol de
-; Tizoc a l'approche de la porte.
+; Alpha courant (Iso.applyVisibility) : apparition en TEaseOut, disparition
+; lineaire.
 Func AssistVisual_GetAlpha()
-    Local $fAlpha = 1.0
-    If $g_hAssistVisualFadeInTimer <> 0 Then
-        Local $fProgress = TimerDiff($g_hAssistVisualFadeInTimer) / $ASSIST_VISUAL_FADE_IN_MS
-        If $fProgress >= 1.0 Then
-            $g_hAssistVisualFadeInTimer = 0
-        Else
-            $fAlpha = $fProgress
-        EndIf
-    EndIf
-
-    If $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY And $g_iAssistVisualPathCount > 0 Then
-        Local $fEndX = $g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][0]
-        Local $fEndY = $g_aAssistVisualPath[$g_iAssistVisualPathCount - 1][1]
-        Local $fDx = $fEndX - $g_fAssistVisualX
-        Local $fDy = $fEndY - $g_fAssistVisualY
-        Local $fRemaining = Sqrt(($fDx * $fDx) + ($fDy * $fDy))
-        If $fRemaining < $ASSIST_VISUAL_FLY_FADE_DIST Then
-            Local $fFlyAlpha = $fRemaining / $ASSIST_VISUAL_FLY_FADE_DIST
-            If $fFlyAlpha < $fAlpha Then
-                $fAlpha = $fFlyAlpha
-            EndIf
-        EndIf
-    EndIf
-
-    If $fAlpha < 0 Then
-        $fAlpha = 0
-    EndIf
-    Return $fAlpha
+    Local $f = $g_fAssistVisualFade
+    If $f <= 0 Then Return 0
+    If $f >= 1 Then Return 1.0
+    If $g_bAssistVisualShown Then Return 1 - (1 - $f) * (1 - $f)
+    Return $f
 EndFunc
 
 Func AssistVisual_Draw()
@@ -1483,7 +1301,7 @@ EndFunc
 ; Le survol est pixel-perfect sur la frame REELLEMENT dessinee (feuille +
 ; cellule + miroir), donc pas de popup sur le vide de la boite englobante. Il est
 ; coupe pendant les transitions ou l'assistant n'est pas pleinement present :
-; fondu d'apparition a la porte et envol de Tizoc.
+; arrivee, sortie, fondus.
 ; ============================================================================
 
 ; Point ecran sur un pixel opaque du sprite de l'assistant. La geometrie doit
@@ -1492,7 +1310,7 @@ Func AssistVisual_IsPointOnSprite($iPointX, $iPointY)
     If Not AssistVisual_IsVisible() Then
         Return False
     EndIf
-    If $g_hAssistVisualFadeInTimer <> 0 Or $g_iAssistVisualState = $ASSIST_VISUAL_STATE_FLY_AWAY Then
+    If Not $g_bAssistVisualActive Or AssistVisual_GetAlpha() < 0.995 Then
         Return False
     EndIf
 
