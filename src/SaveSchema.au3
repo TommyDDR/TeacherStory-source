@@ -156,7 +156,7 @@ Func Save_EnsureSchema()
             "base_grade REAL NOT NULL, " & _
             "FOREIGN KEY(mission_id) REFERENCES missions(id))")
 
-    ; Eleves recus par la mission et leurs objectifs bonus (issue #1187, schema v2).
+    ; Eleves recus par la mission et leurs objectifs bonus (issue #1187).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_bonus_students (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "mission_id INTEGER NOT NULL, " & _

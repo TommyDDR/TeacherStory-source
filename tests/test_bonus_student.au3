@@ -15,7 +15,7 @@
 ;   4. LES TEXTES : expediteurs par emplacement, annonce selon le sexe, message
 ;      avec ou sans cadeau, HTML de l'original traduit en markup couleur.
 ;   5. LA FRISE : le nombre de cours d'origine se deduit des objectifs bonus.
-;   6. LE CABLAGE : sauvegarde migree en v2, cles i18n presentes, sons presents.
+;   6. LE CABLAGE : schema v1 refait (sans migration), cles i18n et sons presents.
 
 Func Test_BonusStudent()
     _Test_Section("Envoi d'eleves (#1187)")
@@ -80,9 +80,12 @@ Func Test_BonusStudent()
 
     ; --- 6. Cablage --------------------------------------------------------------
     Local $sMig = FileRead(@ScriptDir & "\..\src\SaveMigrations.au3")
-    _ok(StringInStr($sMig, "Global Const $SAVE_SCHEMA_VERSION = 2") > 0, "sauvegarde en schema v2")
-    _ok(StringInStr($sMig, "CREATE TABLE save.mission_bonus_students") > 0, "migration v1 -> v2 de la table des eleves recus")
-    _ok(FileExists(@ScriptDir & "\fixtures\save_schema_v2.sql"), "instantane du schema v2")
+    ; Sauvegardes de joueurs supprimees avant cette US : le schema v1 est refait
+    ; (pas de migration), son instantane regenere.
+    _ok(StringInStr($sMig, "Global Const $SAVE_SCHEMA_VERSION = 1") > 0, "sauvegarde restee en schema v1")
+    Local $sV1 = FileRead(@ScriptDir & "\fixtures\save_schema_v1.sql")
+    _ok(StringInStr($sV1, "mission_bonus_students") > 0, "instantane v1 : table des eleves recus")
+    _ok(StringInStr($sV1, "skin_tint") > 0, "instantane v1 : couleur de peau des eleves")
     Local $sUi = FileRead(@ScriptDir & "\..\lang\fr\ui.txt")
     Local $aKeys[8] = ["BonusStudent_Sender1", "BonusStudent_Sender2", "NewStudent", "NewStudentWithGift", _
             "NewStudentAnnounceMale", "NewStudentAnnounceFemale", "T_WelcomeNewStudent", "GiveGift"]
