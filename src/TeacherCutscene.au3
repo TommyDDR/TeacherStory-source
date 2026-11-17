@@ -2056,7 +2056,7 @@ Func TeacherCutscene_SetFlag($sFlag, $iValue)
                 TeacherCutscene_StartScreenShake(0, $SCHOOL_DOOR_SHAKE_DELTA_Y, $SCHOOL_DOOR_SHAKE_DURATION_MS, $SCHOOL_DOOR_SHAKE_OSCILLATIONS)
             EndIf
             $g_bSchoolIntroDoorOpen = $bValue
-            Render_InvalidateAllCaches()
+            Render_RefreshClassroomDoor()
         Case "staff_room_go_to_class_used"
             $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bValue
         Case "home_pyjama"

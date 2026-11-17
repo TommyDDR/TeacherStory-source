@@ -31,6 +31,20 @@ Func Test_SkillScoreUnits()
     _eq(SkillScoreUnits_CaseToWorldX(0, 1), -14, "une case en cy : -14 en x")
     _eq(SkillScoreUnits_CaseToWorldY(0, 1), 7, "une case en cy : +7 en y")
 
+    ; --- Point d'ecran de l'original -> cases (issue #1175) ------------------
+    ; Inverse d'Iso.isoToScreenStatic : x = 185 + (cx - cy) * 14, y = 30 + (cx + cy) * 7.
+    Local $fCx = -1, $fCy = -1
+    SkillScoreUnits_OrigScreenToCase(185, 30, $fCx, $fCy)
+    _ok(Abs($fCx) < 0.0001 And Abs($fCy) < 0.0001, "le centre de projection est la case (0, 0)")
+    SkillScoreUnits_OrigScreenToCase(199, 37, $fCx, $fCy)
+    _ok(Abs($fCx - 1) < 0.0001 And Abs($fCy) < 0.0001, "(199, 37) est la case (1, 0)")
+    SkillScoreUnits_OrigScreenToCase(171, 37, $fCx, $fCy)
+    _ok(Abs($fCx) < 0.0001 And Abs($fCy - 1) < 0.0001, "(171, 37) est la case (0, 1)")
+    ; La poussiere de la crise de nerfs : dustCeil(200, 100) tombe au milieu de la salle.
+    SkillScoreUnits_OrigScreenToCase(200, 100, $fCx, $fCy)
+    _ok(Abs($fCx - 5.5357) < 0.001 And Abs($fCy - 4.4643) < 0.001, _
+            "dustCeil(200, 100) : case (5.54, 4.46) (" & $fCx & ", " & $fCy & ")")
+
     ; --- shake(pow, d) : 5 x pow pixels -------------------------------------
     _eq(SkillScoreUnits_ShakePx(1), 5, "shake(1) : 5 px")
     _eq(SkillScoreUnits_ShakePx(0.5), 3, "shake(0.5) : 2.5 arrondi a 3 px")

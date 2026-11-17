@@ -728,7 +728,7 @@ Func StudentExclude_OpenDoor()
     If $g_bSchoolIntroDoorOpen Then Return
     $g_bSchoolIntroDoorOpen = True
     TeacherCutscene_PlayDoorSfx(True)
-    Render_InvalidateAllCaches()
+    Render_RefreshClassroomDoor()
 EndFunc
 
 ; Referme la porte de la salle active + SFX. Idempotent. $bSlam : la porte est
@@ -741,7 +741,7 @@ Func StudentExclude_CloseDoor($bSlam = False)
     EndIf
     $g_bSchoolIntroDoorOpen = False
     TeacherCutscene_PlayDoorSfx(False)
-    Render_InvalidateAllCaches()
+    Render_RefreshClassroomDoor()
 EndFunc
 
 ; True tant qu'au moins un eleve n'a pas fini de quitter la classe (depart en

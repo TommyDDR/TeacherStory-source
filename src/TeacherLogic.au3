@@ -679,6 +679,20 @@ Func Teacher_IsInCorridor()
     Return Teacher_IsPointInCorridor($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y])
 EndFunc
 
+; James court dans la rue (fin de la crise de nerfs, issue #1175). Le decor de
+; la rue est dessine par-dessus TOUTES les salles : dans le tri de profondeur de
+; la classe, James y disparaissait. Pose par la cinematique au moment ou elle
+; le teleporte dans la rue, il le fait dessiner apres ce decor.
+Global $g_bTeacherInStreet = False
+
+Func Teacher_SetInStreet($bInStreet)
+    $g_bTeacherInStreet = ($bInStreet ? True : False)
+EndFunc
+
+Func Teacher_IsInStreet()
+    Return $g_bTeacherInStreet And Scene_IsSchool()
+EndFunc
+
 Func Teacher_StartPillAnimation()
     If Teacher_HasSpecialAnimation() Then
         Return False

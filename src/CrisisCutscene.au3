@@ -51,6 +51,7 @@ EndFunc
 
 Func CrisisCutscene_Reset()
     $g_bCrisisCutscenePending = False
+    Teacher_SetInStreet(False)
 EndFunc
 
 ; La crise de nerfs : death() de l'original (Manager.hx l. 4753, issue #1138).
@@ -100,6 +101,7 @@ Func CrisisCutscene_Start()
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathCorridorEnd")
     ; La course dans la rue.
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, 168 + $iDx, 529 + $iDy)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherInStreet", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_DeathCry"), 2000, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "NavClass_ResolveTeacherCellToY", $SMR_DEFEAT_STREET_Y, 0, $fRunMul, 1)
@@ -112,6 +114,7 @@ Func CrisisCutscene_Start()
 EndFunc
 
 Func CrisisCutscene_OnEnd()
+    Teacher_SetInStreet(False)
     SceneScore_End()
     If MissionEnd_IsActive() Then Return
     MissionEnd_Trigger($MISSION_END_CAUSE_GAMEOVER)

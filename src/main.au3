@@ -6246,6 +6246,9 @@ Func Render_DrawScene()
         ; Le vieux passe DERRIERE le bus (issue #772) : il marche sur le trottoir
         ; du fond, le bus roule sur la chaussee au premier plan.
         Render_DrawAbriToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ROOM_3_X], $g_tScene[$SCENE_ROOM_3_Y])
+        ; James qui fuit dans la rue (crise de nerfs, issue #1175) : sorti du tri
+        ; de la classe, il passe devant le decor de la rue.
+        If Teacher_IsInStreet() Then Render_DrawTeacher()
         Voleur_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         Skater_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         PassantDog_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])

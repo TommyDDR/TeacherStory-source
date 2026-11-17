@@ -37,7 +37,8 @@ Global Const $SCS_SLAM_DUST_DX = -5
 Global Const $SCS_SLAM_DUST_DY = 20
 Global Const $SCS_SLAM_DUST_RADIUS = 15
 
-; death (l. 4777) : fx.dustCeil(200, 100, 200), en pixels d'ecran.
+; death (l. 4777) : fx.dustCeil(200, 100, 200), en pixels d'ecran de l'original
+; (convertis vers la salle active par SceneScore_CbDustCeil).
 Global Const $SCS_DEATH_DUST_X = 200
 Global Const $SCS_DEATH_DUST_Y = 100
 Global Const $SCS_DEATH_DUST_RADIUS = 200
@@ -174,7 +175,7 @@ Func SceneScore_CbDoor($iOpen = 0, $iViolent = 0, $iArg3 = 0, $iArg4 = 0)
     Local $bOpen = (Int($iOpen) <> 0)
     If $bOpen = $g_bSchoolIntroDoorOpen Then Return
     $g_bSchoolIntroDoorOpen = $bOpen
-    Render_InvalidateAllCaches()
+    Render_RefreshClassroomDoor()
     If $bOpen Then
         Sound_PlaySfxEx($SCS_SFX_DOOR_OPEN)
         Return
@@ -213,10 +214,20 @@ Func SceneScore_CbSayRandom($sGroup = "", $iMs = 0, $iArg3 = 0, $iArg4 = 0)
     TeacherCutscene_ShowSayBubble($sLine, Int($iMs))
 EndFunc
 
-; fx.dustCeil(x, y, r), x et y en pixels d'ecran de l'original.
+; fx.dustCeil(x, y, r), x et y en pixels d'ecran de l'original. Ce point est
+; ramene a sa position en cases (projection de l'original), puis sur la grille
+; de la salle active : la poussiere tombe sur la classe, quelle que soit la
+; salle et la camera (issue #1175 ; passe tel quel, il visait un coin de
+; l'ecran). Le rayon, lui, est deja en unites monde (1 px de l'original).
 Func SceneScore_CbDustCeil($iX = 0, $iY = 0, $iRadius = 0, $iArg4 = 0)
     If Not $g_bGfxReady Or Anim_IsMuted() Then Return
-    Fx_DustCeil(Int($iX), Int($iY), Int($iRadius))
+    Local $fCaseX = 0, $fCaseY = 0
+    SkillScoreUnits_OrigScreenToCase(Number($iX), Number($iY), $fCaseX, $fCaseY)
+    Local $iOx = 0, $iOy = 0
+    NavClass_GetOrigin($iOx, $iOy)
+    Local $fWorldX = 0, $fWorldY = 0
+    NavGrid_CaseToFeet($fCaseX, $fCaseY, $iOx, $iOy, $fWorldX, $fWorldY)
+    Fx_DustCeil(Gfx_WorldToLayerX($fWorldX), Gfx_WorldToLayerY($fWorldY), Int($iRadius))
 EndFunc
 
 ;--- Fin de cours (ring, l. 4654) -------------------------------------------
@@ -264,6 +275,12 @@ Func SceneScore_CbSetCrazy($iOn = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_fSceneScoreCrazyDustMs = 0
     $g_iSceneScoreCrazyLastX = Int($g_tScene[$SCENE_PROF_X])
     $g_iSceneScoreCrazyLastY = Int($g_tScene[$SCENE_PROF_Y])
+EndFunc
+
+; James arrive dans la rue (fuite de la crise de nerfs) ou en sort : il est alors
+; dessine devant le decor de la rue (Teacher_IsInStreet, issue #1175).
+Func SceneScore_CbTeacherInStreet($iOn = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Teacher_SetInStreet(Int($iOn) <> 0)
 EndFunc
 
 ; s.pull(0, -Lib.rnd(0.1, 0.3), Lib.irnd(100, 300)) de chaque eleve.

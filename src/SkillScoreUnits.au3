@@ -49,6 +49,21 @@ Global Const $SKS_UNITS_ORIG_X0_COL = -2.0
 Global Const $SKS_UNITS_ORIG_Y0_ROW = 3.225
 Global Const $SKS_UNITS_ORIG_Y_TO_ROW = 0.5
 
+; Projection de la salle de l'original (Iso.isoToScreenStatic) : la case (cx, cy)
+; tombe a l'ecran en (CENTER_X + (cx - cy) * 14, CENTER_Y + (cx + cy) * 7).
+Global Const $SKS_UNITS_ORIG_CENTER_X = 185
+Global Const $SKS_UNITS_ORIG_CENTER_Y = 30
+
+; Point d'ecran de l'original -> position en cases de la salle (inverse
+; d'isoToScreenStatic, au sol), pour les effets poses en coordonnees d'ecran
+; absolues (fx.dustCeil(200, 100, 200) de la crise de nerfs, issue #1175).
+Func SkillScoreUnits_OrigScreenToCase($fScreenX, $fScreenY, ByRef $fX, ByRef $fY)
+    Local $fDiff = ($fScreenX - $SKS_UNITS_ORIG_CENTER_X) / ($SKS_UNITS_CASE_HALF_W)
+    Local $fSum = ($fScreenY - $SKS_UNITS_ORIG_CENTER_Y) / ($SKS_UNITS_CASE_HALF_H)
+    $fX = ($fSum + $fDiff) / 2
+    $fY = ($fSum - $fDiff) / 2
+EndFunc
+
 ; Decalage MONDE d'un Iso.pull(dx, dy), exprime en cases.
 Func SkillScoreUnits_CaseToWorldX($fDx, $fDy)
     Return ($fDx - $fDy) * $SKS_UNITS_CASE_HALF_W
