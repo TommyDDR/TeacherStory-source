@@ -1175,12 +1175,11 @@ Func School_ArrivalPlayFightJingle($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 
 EndFunc
 
 ; Appelee par la cinematique d'arrivee juste apres que James dit T_GoodMorning
-; (issue #652) : affiche le sprite "bonjour" et fait trembler l'ecran, comme
-; a l'ouverture/fermeture de la porte (meme profil de shake, cf.
-; TeacherCutscene_SetFlag / $SCHOOL_DOOR_SHAKE_*).
+; (issue #652) : affiche le sprite "bonjour" et fait trembler l'ecran comme
+; l'original (shake(2, 300), issue #1183).
 Func School_ArrivalShowGoodMorning($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     GoodMorningSplash_Trigger()
-    TeacherCutscene_StartScreenShake(0, $SCHOOL_DOOR_SHAKE_DELTA_Y, $SCHOOL_DOOR_SHAKE_DURATION_MS)
+    TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCHOOL_HELLO_SHAKE_POW), $SCHOOL_HELLO_SHAKE_MS)
 EndFunc
 
 ; Decalage (espace ancre eleve) entre la place assise et la position debout a
@@ -1345,7 +1344,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             [$TCS_ANIM, $JAMES_ANIM_BACK_CROISE, 0, 0, 1, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_WAIT, $iStandBackMs, 0, 0, 0, 0], _
-            [$TCS_SCREEN_SHAKE, 0, 2, 500, 0, 0], _
+            [$TCS_SCREEN_SHAKE, 0, SkillScoreUnits_ShakePx($SCHOOL_FIGHT_SHAKE_POW), $SCHOOL_FIGHT_SHAKE_MS, 0, $SCHOOL_FIGHT_SHAKE_DELAY_MS], _
             [$TCS_CALL, "School_ArrivalPlayFightJingle", 0, 0, 0, 0], _
             [$TCS_CALL, "School_ArrivalRevealStudentBars", 0, 0, 0, 0], _
             [$TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, 0xFFE82D1B, 0xFF400700, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER], _
