@@ -85,6 +85,18 @@ Func BonusStudent_GetObjectiveText($iSlot)
     Return L10n_Get("BonusObjective_Text", $mParams)
 EndFunc
 
+; Vrai quand l'eleve recu, entre en classe, a deja la note visee (coche verte du
+; cadre) ; une fois l'objectif juge, son resultat fait foi.
+Func BonusStudent_IsTargetMet($iSlot)
+    If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return False
+    Local $iStatus = Int($g_aBonusStudents[$iSlot][$BONUS_STATUS])
+    If $iStatus <> $BONUS_STATUS_ACTIVE Then Return ($iStatus = $BONUS_STATUS_REACHED)
+    If Int($g_aBonusStudents[$iSlot][$BONUS_ENTRY_PENDING]) <> 0 Then Return False
+    Local $iStudent = Int($g_aBonusStudents[$iSlot][$BONUS_STUDENT])
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    Return BonusStudentRules_IsReached($g_aStudents[$iStudent][$STUDENT_GRADE], Int($g_aBonusStudents[$iSlot][$BONUS_TARGET]))
+EndFunc
+
 Func BonusStudent_GetTarget($iSlot)
     If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return 0
     Return Int($g_aBonusStudents[$iSlot][$BONUS_TARGET])

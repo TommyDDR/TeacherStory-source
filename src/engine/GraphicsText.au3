@@ -92,12 +92,17 @@ EndFunc
 ; Police de l'UI a la taille GDI+ brute, en normal ($iStyle = 0) ou gras (1).
 Func Render_GetStyledFont($iSize, $iStyle)
     $iSize = Int($iSize)
-    $iStyle = ($iStyle ? 1 : 0)
+    ; Booleen = gras ou non ; entier = style GDI+ (1 gras, 2 italique, 3 les deux).
+    If IsBool($iStyle) Then
+        $iStyle = ($iStyle ? 1 : 0)
+    Else
+        $iStyle = BitAND(Int($iStyle), 3)
+    EndIf
     If $g_hFontFamily = 0 Or $iSize < 1 Then
         Return 0
     EndIf
     If $iSize >= UBound($g_aStyledFonts, 1) Then
-        ReDim $g_aStyledFonts[$iSize + 1][2]
+        ReDim $g_aStyledFonts[$iSize + 1][4]
     EndIf
     If $g_aStyledFonts[$iSize][$iStyle] = 0 Then
         $g_aStyledFonts[$iSize][$iStyle] = _GDIPlus_FontCreate($g_hFontFamily, $iSize, $iStyle)
@@ -124,7 +129,7 @@ Func Render_DisposeRawFontCaches()
         EndIf
     Next
     For $i = 0 To UBound($g_aStyledFonts, 1) - 1
-        For $j = 0 To 1
+        For $j = 0 To UBound($g_aStyledFonts, 2) - 1
             If $g_aStyledFonts[$i][$j] <> 0 Then
                 _GDIPlus_FontDispose($g_aStyledFonts[$i][$j])
                 $g_aStyledFonts[$i][$j] = 0

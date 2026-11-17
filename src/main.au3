@@ -1442,6 +1442,7 @@ Global Enum _
     $ASSET_WWW_LOGO, _
     $ASSET_WWW_MENU, _
     $ASSET_WWW_GREEN_TICK_BIG, _
+    $ASSET_WWW_GREEN_TICK, _
     $ASSET_WWW_ICON_NEW, _
     $ASSET_WWW_VOL_0, _
     $ASSET_WWW_VOL_1, _
@@ -1549,7 +1550,7 @@ Global $g_aDigitalFonts[65]
 ; ReDim (indice = taille) ; le style vaut 0 (normal) ou 1 (gras).
 ; Liberation par le registre de disposers (Render_DisposeRawFontCaches).
 Global $g_aBigFontsRaw[1]
-Global $g_aStyledFonts[1][2]
+Global $g_aStyledFonts[1][4]
 Global $g_hSharedBigStringFormat = 0
 Global $g_sBigFontInternalName = ""
 Global $g_sSmallFontInternalName = ""
@@ -3396,6 +3397,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_LOGO] = Render_LoadImage("assets/images/www/logo.png")
     $g_aAssets[$ASSET_WWW_MENU] = Render_LoadImage("assets/images/www/menu.png")
     $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] = Render_LoadImage("assets/images/www/green_tick_big.png")
+    ; Coche d'un objectif bonus atteint dans son cadre (issue #1187).
+    $g_aAssets[$ASSET_WWW_GREEN_TICK] = Render_LoadImage("assets/images/www/green_tick.png")
     $g_aAssets[$ASSET_WWW_ICON_NEW] = Render_LoadImage("assets/images/www/new.png")
     ; Icones de volume (0 % / 50 % / 100 %) des boutons Musique / Sons (issue #323).
     For $i = 0 To 2

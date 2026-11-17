@@ -757,7 +757,9 @@ Func MissionEnd_BuildCacheKey()
             Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|" & _
             "mc" & Save_GetCompletedMissionCount() & "|" & _
             "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|" & _
-            "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & "|"
+            "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & "|" & _
+            "bo" & BonusStudent_GetObjectiveText(0) & Int(BonusStudent_IsTargetMet(0)) & ":" & _
+            BonusStudent_GetObjectiveText(1) & Int(BonusStudent_IsTargetMet(1)) & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
                 ((Int($g_aStudents[$i][$STUDENT_HP]) <= 0) ? 1 : 0) & "|"
@@ -1272,6 +1274,13 @@ Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK_BIG, $iTickX, $iTickY, 1)
     EndIf
     $iCurY += $OUT_UI_MISSION_BOX_H + $OUT_UI_MISSION_BOX_BOTTOM_GAP
+
+    ; Objectifs bonus des eleves recus (issue #1187) : leurs cadres, comme dans le
+    ; panneau de gauche, sous l'objectif principal ; la liste descend d'autant.
+    For $i = 0 To BonusStudent_GetSlotCount() - 1
+        RenderOutGameUi_DrawFilledBonusFrame($hGraphics, $iX, $iCurY, $iListW, $i)
+        $iCurY += $OUT_UI_BONUS_BOX_H + 10
+    Next
 
     Local $iListBottom = $iY + $iH
     Local $iAvailableListH = $iListBottom - $iCurY

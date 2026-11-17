@@ -42,6 +42,8 @@ Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
 Global Const $OUT_UI_BONUS_ICON_W = 20
 Global Const $OUT_UI_BONUS_BOX_H = 28
 Global Const $OUT_UI_BONUS_RIGHT_PAD = $OUT_UI_LEFT_SECTION_RIGHT_PAD
+; Style GDI+ italique pour RenderOutGameUi_DrawText (le $bBold accepte aussi un style).
+Global Const $OUT_UI_FONT_ITALIC = 2
 
 ; Couleurs partagees par les ecrans hors-jeu (bilan, recapitulatif, ...).
 Global Const $OUT_UI_TEXT_BLUE_COLOR = $COLOR_BRAND_TEAL
@@ -559,7 +561,8 @@ Func RenderOutGameUi_BuildObjectivesCacheKey()
             Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & Mission_GetRemainingRoundsText() & _
             "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & _
             "|bonus-hover:" & Int($g_iOutUiHoveredBonus) & _
-            "|bonus:" & BonusStudent_GetObjectiveText(0) & "," & BonusStudent_GetObjectiveText(1)
+            "|bonus:" & BonusStudent_GetObjectiveText(0) & "," & BonusStudent_GetObjectiveText(1) & _
+            "," & Int(BonusStudent_IsTargetMet(0)) & Int(BonusStudent_IsTargetMet(1))
 EndFunc
 
 Func RenderOutGameUi_BuildClassListCacheKey()
@@ -1462,21 +1465,18 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     EndIf
     Local $bHover = ($g_iOutUiHoveredBonus = $iIndex)
 
+    ; Emplacement rempli par un eleve recu (issue #1187) : cadre partage avec le
+    ; bilan de fin de cours.
+    If $iIndex >= 0 And $iIndex < BonusStudent_GetSlotCount() Then
+        RenderOutGameUi_DrawFilledBonusFrame($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_BONUS_RIGHT_PAD, $iIndex, $bHover)
+        Return
+    EndIf
+
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_PLUS, $iX, $iY + ($OUT_UI_BONUS_BOX_H - $OUT_UI_BONUS_ICON_W)/2, 1)
     RenderOutGameUi_FillRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, $COLOR_LIGHT_GREY)
     RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
     Local $iTextX = $iX + 30
     Local $iTextY = $iY + 6
-
-    ; Emplacement rempli par un eleve recu (issue #1187) : plus de libelle
-    ; « Objectif bonus : », l'objectif seul, aux couleurs de l'objectif principal
-    ; de l'original (« Note minimum 10 /20 ») : la note en gras, verte, « pour »
-    ; en teal, et le prenom de l'eleve en orange.
-    If $iIndex >= 0 And $iIndex < BonusStudent_GetSlotCount() Then
-        Local $iLineW = RenderOutGameUi_DrawBonusObjectiveLine($hGraphics, $iIndex, $iTextX, $iTextY, 9)
-        If $bHover Then RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, $iLineW, 1, $COLOR_BRAND_TEAL)
-        Return
-    EndIf
 
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $BONUS_OBJECTIF_WIDTH, 14)
     Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
@@ -1490,25 +1490,51 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     EndIf
 EndFunc
 
-; « 14 /20 pour TommyDDR » (issue #1187) : la note en gras a la couleur de note,
-; « pour » en teal, le prenom en gras orange. Rend la largeur dessinee.
+; « 14 /20 pour christ-staline » de l'original (issue #1187) : la note a la couleur
+; de note, « pour » en teal, le prenom en italique orange. Rend la largeur dessinee.
 Func RenderOutGameUi_DrawBonusObjectiveLine($hGraphics, $iSlot, $iX, $iY, $iSize)
     Local $iLineH = $iSize + 6
     Local $sGrade = BonusStudent_GetObjectiveGradeText($iSlot) & " "
     Local $sFor = L10n_Get("BonusObjective_For") & " "
     Local $sName = BonusStudent_GetStudentName($iSlot)
     Local $iCurX = $iX
-    Local $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sGrade, $iSize, True)
-    RenderOutGameUi_DrawText($hGraphics, $sGrade, $iCurX, $iY - 1, $iSize, _
-            RenderOutGameUi_GetGradeColor(BonusStudent_GetTarget($iSlot)), True, $iPartW + 8, $iLineH)
+    Local $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sGrade, $iSize, False)
+    RenderOutGameUi_DrawText($hGraphics, $sGrade, $iCurX, $iY, $iSize, _
+            RenderOutGameUi_GetGradeColor(BonusStudent_GetTarget($iSlot)), False, $iPartW + 8, $iLineH)
     $iCurX += $iPartW
     $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sFor, $iSize, False)
     RenderOutGameUi_DrawText($hGraphics, $sFor, $iCurX, $iY, $iSize, $COLOR_BRAND_TEAL, False, $iPartW + 8, $iLineH)
     $iCurX += $iPartW
-    $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, $iSize, True)
-    RenderOutGameUi_DrawText($hGraphics, $sName, $iCurX, $iY - 1, $iSize, $COLOR_BRAND_ORANGE, True, $iPartW + 8, $iLineH)
+    $iPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, $iSize, $OUT_UI_FONT_ITALIC)
+    RenderOutGameUi_DrawText($hGraphics, $sName, $iCurX, $iY, $iSize, $COLOR_BRAND_ORANGE, $OUT_UI_FONT_ITALIC, $iPartW + 8, $iLineH)
     $iCurX += $iPartW
     Return $iCurX - $iX
+EndFunc
+
+; Cadre d'un objectif bonus rempli (capture de l'original) : le « + » a gauche, le
+; cadre gris sur la largeur restante ($iW comptee depuis $iX), « 14 /20 pour
+; <prenom> » sans libelle, et la coche verte des que l'eleve a la note visee.
+; Partage par le panneau de gauche et le bilan de fin de cours.
+Func RenderOutGameUi_DrawFilledBonusFrame($hGraphics, $iX, $iY, $iW, $iSlot, $bHover = False)
+    Local $iBoxX = $iX + $OUT_UI_BONUS_ICON_W + 5
+    Local $iBoxW = $iX + $iW - $iBoxX
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_PLUS, $iX, $iY + ($OUT_UI_BONUS_BOX_H - $OUT_UI_BONUS_ICON_W) / 2, 1)
+    RenderOutGameUi_FillRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_DrawRect($hGraphics, $iBoxX, $iY, $iBoxW, $OUT_UI_BONUS_BOX_H, 0xFFDBDBDF)
+    Local $iTextX = $iX + 30
+    Local $iTextY = $iY + 6
+    Local $iLineW = RenderOutGameUi_DrawBonusObjectiveLine($hGraphics, $iSlot, $iTextX, $iTextY, 9)
+    If $bHover Then RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, $iLineW, 1, $COLOR_BRAND_TEAL)
+    If BonusStudent_IsTargetMet($iSlot) Then RenderOutGameUi_DrawBonusTick($hGraphics, $iBoxX + $iBoxW, $iY, $OUT_UI_BONUS_BOX_H)
+EndFunc
+
+; Coche verte d'un objectif bonus atteint, a droite de son cadre et un peu
+; debordante (capture de l'original).
+Func RenderOutGameUi_DrawBonusTick($hGraphics, $iBoxRight, $iBoxY, $iBoxH)
+    If $g_aAssets[$ASSET_WWW_GREEN_TICK] = 0 Then Return
+    Local $iTickW = Render_GetAssetWidth($ASSET_WWW_GREEN_TICK)
+    Local $iTickH = Render_GetAssetHeight($ASSET_WWW_GREEN_TICK)
+    Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_GREEN_TICK, $iBoxRight - $iTickW - 2, $iBoxY + Int(($iBoxH - $iTickH) / 2), 1)
 EndFunc
 
 Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton = True)
@@ -1955,7 +1981,7 @@ Func RenderOutGameUi_DrawText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $bB
     EndIf
     ; Police en cache (issue #979) : elle etait creee puis detruite a chaque appel.
     ; Elle appartient au cache, donc pas de FontDispose ici.
-    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
+    Local $hFont = Render_GetStyledFont($iSize, $bBold)
     If $hFont = 0 Then
         Return
     EndIf
@@ -1974,7 +2000,7 @@ Func RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold = False
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
-    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
+    Local $hFont = Render_GetStyledFont($iSize, $bBold)
     If $hFont = 0 Then
         Return 0
     EndIf
@@ -1989,7 +2015,7 @@ Func RenderOutGameUi_MeasureTextHeight($hGraphics, $sText, $iSize, $bBold = Fals
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
-    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
+    Local $hFont = Render_GetStyledFont($iSize, $bBold)
     If $hFont = 0 Then
         Return 0
     EndIf
