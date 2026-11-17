@@ -227,6 +227,11 @@ Global $g_iTeacherCutsceneJumpStartX = 0
 Global $g_iTeacherCutsceneJumpStartY = 0
 Global $g_iTeacherCutsceneJumpTargetX = 0
 Global $g_iTeacherCutsceneJumpTargetY = 0
+; Hors classe (US #1165) : point ou James glisse une fois arrive sur la case
+; d'un repere (le pull de l'original sur un meuble).
+Global $g_bTeacherCutsceneGlidePending = False
+Global $g_fTeacherCutsceneGlideX = 0
+Global $g_fTeacherCutsceneGlideY = 0
 Global $g_iTeacherCutsceneJumpDurationMs = 0
 Global $g_iTeacherCutsceneJumpArc = 0
 Global $g_hTeacherCutsceneJumpTimer = 0
@@ -781,6 +786,22 @@ Func TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
         EndIf
         Return
     EndIf
+    ; Hors classe (US #1165) : la case du repere, puis son point de glisse.
+    Local $iRoomScene = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    If NavRoom_HasGrid($iRoomScene) And $iType = $TCS_MOVE_NODE Then
+        Local $iRoomX = 0, $iRoomY = 0
+        Local $iRoomSpot = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+        $g_bTeacherCutsceneGlidePending = False
+        ScenePath_ClearCurrentPath()
+        If Not NavRoom_SpotCell($iRoomScene, $iRoomSpot, $iRoomX, $iRoomY) Then Return
+        NavClass_TeacherPlaceCell($iRoomX, $iRoomY)
+        Local $fGlideX = 0, $fGlideY = 0
+        If NavRoom_SpotGlide($iRoomScene, $iRoomSpot, $fGlideX, $fGlideY) Then
+            $g_tScene[$SCENE_PROF_X] = $fGlideX
+            $g_tScene[$SCENE_PROF_Y] = $fGlideY
+        EndIf
+        Return
+    EndIf
 
     Local $iTargetX = Int($g_tScene[$SCENE_PROF_X])
     Local $iTargetY = Int($g_tScene[$SCENE_PROF_Y])
@@ -804,12 +825,10 @@ Func TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
                 $iTargetY += Int($g_aTeacherCutsceneSteps[$iIdx][2])
 
             Case $TCS_MOVE_NODE, $TCS_JUMP_NODE
-                Local $iNodeX = ScenePath_GetNodeWorldX(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
-                Local $iNodeY = ScenePath_GetNodeWorldY(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
-                ; Node non renseigne (0,0 brut) : on conserve la position courante.
-                If $iNodeX <> 0 Or $iNodeY <> 0 Then
-                    $iTargetX = $iNodeX
-                    $iTargetY = $iNodeY
+                Local $fNodeX = 0, $fNodeY = 0
+                If TeacherCutscene_ResolveSpotWorld(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]), $fNodeX, $fNodeY) Then
+                    $iTargetX = Int($fNodeX)
+                    $iTargetY = Int($fNodeY)
                 EndIf
 
             Case $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH
@@ -1040,8 +1059,10 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Local $iJumpNode = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             $g_iTeacherCutsceneJumpStartX = Int($g_tScene[$SCENE_PROF_X])
             $g_iTeacherCutsceneJumpStartY = Int($g_tScene[$SCENE_PROF_Y])
-            $g_iTeacherCutsceneJumpTargetX = ScenePath_GetNodeWorldX($iJumpScene, $iJumpNode)
-            $g_iTeacherCutsceneJumpTargetY = ScenePath_GetNodeWorldY($iJumpScene, $iJumpNode)
+            Local $fJumpX = $g_iTeacherCutsceneJumpStartX, $fJumpY = $g_iTeacherCutsceneJumpStartY
+            TeacherCutscene_ResolveSpotWorld($iJumpScene, $iJumpNode, $fJumpX, $fJumpY)
+            $g_iTeacherCutsceneJumpTargetX = Int($fJumpX)
+            $g_iTeacherCutsceneJumpTargetY = Int($fJumpY)
             $g_iTeacherCutsceneJumpDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
             $g_iTeacherCutsceneJumpArc = Int($g_aTeacherCutsceneSteps[$iIdx][4])
             $g_hTeacherCutsceneJumpTimer = TimerInit()
@@ -1065,7 +1086,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             ScenePath_ClearCurrentPath()
-            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then Return
+            If TeacherCutscene_BeginGridMove($iIdx, $iType) Then Return
             ScenePath_AddCurrentPathPoint(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
 
         Case $TCS_MOVE_REL
@@ -1073,7 +1094,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
-            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then
+            If TeacherCutscene_BeginGridMove($iIdx, $iType) Then
                 ScenePath_ClearCurrentPath()
                 Return
             EndIf
@@ -1088,7 +1109,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             ScenePath_ClearCurrentPath()
-            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then Return
+            If TeacherCutscene_BeginGridMove($iIdx, $iType) Then Return
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             If IsArray($aPath) Then
                 Local $iCount = UBound($aPath)
@@ -1103,7 +1124,7 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
             ScenePath_ClearCurrentPath()
-            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then Return
+            If TeacherCutscene_BeginGridMove($iIdx, $iType) Then Return
             Local $aPath = TeacherCutscene_InvokeResolver($iIdx)
             If IsArray($aPath) Then
                 For $iPt = 0 To UBound($aPath) - 1
@@ -1197,23 +1218,18 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             TeacherCutscene_SetFlag(String($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]))
 
         Case $TCS_MOVE_NODE
-            ; Comme MOVE_TO mais cible un noeud nomme du graphe ScenePath.
+            ; Comme MOVE_TO mais cible un repere de la grille de la salle.
             ; col 1 = scene_type ($SCENE_TYPE_SCHOOL/STAFF_ROOM/HOME, doit etre
             ; explicite : 0 = SCHOOL n'est pas un fallback)
-            ; col 2 = node_id (cf $*_PATH_NODE_*) ; en classe, un repere de la
-            ; grille de navigation ($NAV_SPOT_*, US #1160).
+            ; col 2 = repere : $NAV_SPOT_* en classe (US #1160), $NAV_STAFF_SPOT_*
+            ; et $NAV_HOME_SPOT_* hors classe (US #1165).
             ; col 4 = speed_mult, col 5 = keep_anim (idem MOVE_TO).
             $g_bTeacherCutsceneMoveUsesWalkAnim = (Int($g_aTeacherCutsceneSteps[$iIdx][5]) = 0)
             $g_bTeacherCutsceneAnimFrozen = False
             $g_iTeacherCutsceneAnimFrameMs = 0
             TeacherCutscene_ApplyMoveSpeed($iIdx)
-            If TeacherCutscene_BeginSchoolMove($iIdx, $iType) Then
-                ScenePath_ClearCurrentPath()
-                Return
-            EndIf
-            Local $iSceneType = Int($g_aTeacherCutsceneSteps[$iIdx][1])
-            Local $iNodeId = Int($g_aTeacherCutsceneSteps[$iIdx][2])
-            ScenePath_BuildTeacherPathToNode($iSceneType, $iNodeId)
+            ScenePath_ClearCurrentPath()
+            TeacherCutscene_BeginGridMove($iIdx, $iType)
 
         Case $TCS_BURST_AT
             ; Burst de particules a une position resolue (HEAD/FEET/POINT/NODE).
@@ -1363,6 +1379,16 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
 
         Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE
             If Scene_IsSchool() Then Return NavClass_TeacherUpdate()
+            ; Hors classe (US #1165) : la grille jusqu'a la case du repere, puis
+            ; la glisse en ligne droite sur le meuble.
+            If NavClass_TeacherIsMoving() Then
+                If Not NavClass_TeacherUpdate() Then Return False
+            EndIf
+            If $g_bTeacherCutsceneGlidePending Then
+                $g_bTeacherCutsceneGlidePending = False
+                ScenePath_ClearCurrentPath()
+                ScenePath_AddCurrentPathPoint($g_fTeacherCutsceneGlideX, $g_fTeacherCutsceneGlideY)
+            EndIf
             If $g_iSceneMovePathCount = 0 Then Return True
             Return Teacher_FollowSceneMovePath()
 
@@ -1614,10 +1640,14 @@ EndFunc
 ; la grille de navigation, rejointe par l'A* et le deplacement case a case
 ; (NavClass). Les points monde (MOVE_TO, MOVE_REL, resolveurs) sont ramenes a
 ; leur case ; d'un resolveur, seul le dernier point compte : le chemin, c'est
-; l'A* qui le trace. Rend False hors classe (le step suit alors le graphe de
-; nodes de la scene).
-Func TeacherCutscene_BeginSchoolMove($iIdx, $iType)
-    If Not Scene_IsSchool() Then Return False
+; l'A* qui le trace.
+; Hors classe (US #1165), les reperes (MOVE_NODE) passent par la grille de la
+; piece, suivis de leur glisse sur le meuble ; les points monde des autres steps
+; glissent en ligne droite, comme les pull de l'original. Rend False quand le
+; step n'utilise pas la grille.
+Func TeacherCutscene_BeginGridMove($iIdx, $iType)
+    $g_bTeacherCutsceneGlidePending = False
+    If Not Scene_IsSchool() Then Return TeacherCutscene_BeginRoomMove($iIdx, $iType)
     Local $iX = 0, $iY = 0
     If Not TeacherCutscene_ResolveSchoolMoveCell($iIdx, $iType, $iX, $iY) Then
         NavClass_TeacherCancel()
@@ -1628,6 +1658,29 @@ Func TeacherCutscene_BeginSchoolMove($iIdx, $iType)
     Local $fMul = TeacherCutscene_GetMoveSpeedMult() * TeacherTired_GetWalkSpeedMult()
     NavClass_TeacherGotoCell($iX, $iY, $fMul)
     Return True
+EndFunc
+
+; MOVE_NODE hors classe : la case du repere par la grille, et sa glisse.
+Func TeacherCutscene_BeginRoomMove($iIdx, $iType)
+    Local $iSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    If $iType <> $TCS_MOVE_NODE Or Not NavRoom_HasGrid($iSceneType) Then Return False
+    Local $iSpot = Int($g_aTeacherCutsceneSteps[$iIdx][2])
+    Local $iX = 0, $iY = 0
+    If Not NavRoom_SpotCell($iSceneType, $iSpot, $iX, $iY) Then
+        NavClass_TeacherCancel()
+        Return True
+    EndIf
+    $g_bTeacherCutsceneGlidePending = NavRoom_SpotGlide($iSceneType, $iSpot, $g_fTeacherCutsceneGlideX, $g_fTeacherCutsceneGlideY)
+    Local $fMul = TeacherCutscene_GetMoveSpeedMult() * TeacherTired_GetWalkSpeedMult()
+    NavClass_TeacherGotoCell($iX, $iY, $fMul)
+    Return True
+EndFunc
+
+; Point monde d'un repere (cible d'un saut, ancrage d'un effet) : $NAV_SPOT_* en
+; classe, reperes de NavRoom.au3 hors classe.
+Func TeacherCutscene_ResolveSpotWorld($iSceneType, $iSpot, ByRef $fX, ByRef $fY)
+    If Int($iSceneType) = $SCENE_TYPE_SCHOOL Then Return NavClass_SpotFeet(Int($iSpot), $fX, $fY)
+    Return NavRoom_SpotWorld(Int($iSceneType), Int($iSpot), $fX, $fY)
 EndFunc
 
 ; Case visee par un step de deplacement en classe. False : rien a viser (resolveur
@@ -1902,11 +1955,10 @@ Func TeacherCutscene_GetBurstAtScreenPoint($iAnchor, $iCol3, $iCol4, ByRef $iX, 
             Return True
 
         Case $TCS_BURST_ANCHOR_NODE
-            Local $iSceneType = $iCol3
-            Local $iNodeId = $iCol4
-            If $iNodeId < 1 Or $iNodeId > ScenePath_GetCapacity() Then Return False
-            $iX = Render_WorldToScreenX(ScenePath_GetNodeWorldX($iSceneType, $iNodeId))
-            $iY = Render_WorldToScreenY(ScenePath_GetNodeWorldY($iSceneType, $iNodeId))
+            Local $fSpotX = 0, $fSpotY = 0
+            If Not TeacherCutscene_ResolveSpotWorld($iCol3, $iCol4, $fSpotX, $fSpotY) Then Return False
+            $iX = Render_WorldToScreenX($fSpotX)
+            $iY = Render_WorldToScreenY($fSpotY)
             Return True
     EndSwitch
     Return False
@@ -1928,11 +1980,10 @@ Func TeacherCutscene_GetShockwaveWorldPoint($iAnchor, $iCol2, $iCol3, ByRef $iX,
             Return True
 
         Case $TCS_SHOCKWAVE_AT_NODE
-            Local $iSceneType = $iCol2
-            Local $iNodeId = $iCol3
-            If $iNodeId < 1 Or $iNodeId > ScenePath_GetCapacity() Then Return False
-            $iX = ScenePath_GetNodeWorldX($iSceneType, $iNodeId)
-            $iY = ScenePath_GetNodeWorldY($iSceneType, $iNodeId)
+            Local $fWaveX = 0, $fWaveY = 0
+            If Not TeacherCutscene_ResolveSpotWorld($iCol2, $iCol3, $fWaveX, $fWaveY) Then Return False
+            $iX = Int($fWaveX)
+            $iY = Int($fWaveY)
             Return True
     EndSwitch
     Return False

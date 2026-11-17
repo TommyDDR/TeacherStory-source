@@ -293,8 +293,6 @@ Func LateStudent_StartEntranceCutscene()
     TeacherCutscene_Start($aSteps, "LateStudent_EndEntrance")
 EndFunc
 
-; Convertit un node (espace "pieds" comme les trajets de James) en position
-; d'ancre eleve (meme decalage que StudentWalk_GridToAnchor).
 ; Ancre d'eleve posee sur un repere de la classe ($NAV_SPOT_*).
 Func LateStudent_SpotAnchor($iSpot, ByRef $fX, ByRef $fY)
     NavClass_SpotStudentAnchor($iSpot, $fX, $fY)
@@ -485,6 +483,11 @@ EndFunc
 
 Func LateStudent_IsEntranceActor($iStudent)
     Return ($g_iLateEntranceStudent >= 0 And $iStudent = $g_iLateEntranceStudent)
+EndFunc
+
+; Vitesse de l'acteur d'entree a la derniere image (cases par image).
+Func LateStudent_GetEntranceSpeed()
+    Return NavMover_GetCurrentSpeed($g_iLateEntranceMover)
 EndFunc
 
 ; Image (0..7) de l'animation « walk » de l'acteur d'entree, -1 a l'arret.

@@ -19,11 +19,6 @@
 ; marche re-deplace (ex. Tornade, swaps en chaine) est recible : son chemin
 ; est recalcule depuis sa position courante, sans perdre son elan.
 
-; Ancre d'un eleve assis : grille des tables + (-5, -50) (cf.
-; Scene_ApplyStudentSeatWorldPosition). Sert aux reperes poses le long des
-; tables (assistants, objet lance).
-Global Const $STUDENT_WALK_ANCHOR_OFF_X = -5
-Global Const $STUDENT_WALK_ANCHOR_OFF_Y = -50
 ; Cle de profondeur du marcheur relative a son ancre : la profondeur d'une
 ; table vaut "ancre siege + 29" (tableY - 1 + hauteur 18), +28 place donc
 ; l'eleve 1 px derriere sa propre table au niveau d'un siege.
@@ -267,16 +262,6 @@ Func StudentWalk_IsFacingRight($iStudent)
     Return Int($g_aStudentWalkers[$iWalker][$SWALK_FACING_RIGHT]) <> 0
 EndFunc
 
-; Point (rangee, colonne fractionnaires) de la grille des tables -> ancre eleve
-; (meme decalage que celui d'un eleve assis a ce siege).
-Func StudentWalk_GridToAnchor($fRow, $fCol, ByRef $fX, ByRef $fY)
-    Local $iOriginX = 0
-    Local $iOriginY = 0
-    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
-    $fX = $iOriginX + ($fRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_X]) + $STUDENT_WALK_ANCHOR_OFF_X
-    $fY = $iOriginY + ($fRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) + $STUDENT_WALK_ANCHOR_OFF_Y
-EndFunc
-
 ; ============================================================================
 ; Trajets
 ; ============================================================================
@@ -476,23 +461,6 @@ Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY)
     ; Profondeur de tri = celle de la place assise (avant $iOffsetY), pas de la
     ; position visuelle debout : garde l'eleve derriere sa propre table.
     $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = $fSeatY
-EndFunc
-
-; True si au moins un eleve est en train de MARCHER : trajet non termine, hors
-; fondu de disparition a la porte et hors attente debout. Sert a tenir la boucle
-; de pas partagee avec James (US #912) : un eleve qui traverse la salle fait du
-; bruit, meme quand James est immobile.
-Func StudentWalk_IsAnyWalking()
-    For $i = 0 To UBound($g_aStudentWalkers) - 1
-        Local $iMode = Int($g_aStudentWalkers[$i][$SWALK_EXIT_MODE])
-        If $iMode = $STUDENT_EXIT_MODE_FADING Or $iMode = $STUDENT_EXIT_MODE_STANDING Then
-            ContinueLoop
-        EndIf
-        If NavMover_IsMoving(Int($g_aStudentWalkers[$i][$SWALK_MOVER])) Then
-            Return True
-        EndIf
-    Next
-    Return False
 EndFunc
 
 ; True tant qu'un deplacement reste a derouler : depart differe en file, trajet
