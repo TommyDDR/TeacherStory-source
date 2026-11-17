@@ -153,6 +153,21 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
 
     RenderOutGameUi_FillRect($hGraphics, $iInnerX, $iY, $iInnerW, $OUT_UI_TIMELINE_H, $COLOR_WHITE)
 
+    ; Cours ajoutes par les objectifs bonus (issue #1187) : une bande rose derriere
+    ; leurs cases, du marqueur de fin d'origine au nouveau (fin_bonus_avecobjectifbonus).
+    Local $iBonusCount = Mission_GetBonusObjectiveCount()
+    If $iBonusCount > 0 Then
+        Local $iBaseCourses = BonusStudentRules_BaseCourses(Int($g_tMission[$MISSION_MAX_ROUNDS]), $iBonusCount)
+        Local $iBandX = $iInnerX + RenderOutGameUi_GetTimelineCellAbsX($iBaseCourses * 2) - $iScrollPx
+        Local $iBandW = RenderOutGameUi_GetTimelineEndBonusBoundaryAbsX() - RenderOutGameUi_GetTimelineCellAbsX($iBaseCourses * 2)
+        ; Sur toute la hauteur des sprites de case : la bande se voit dans leurs
+        ; marges transparentes, comme un cadre autour des cours ajoutes.
+        If $iBandW > 0 Then
+            RenderOutGameUi_FillRect($hGraphics, $iBandX, $iY - RenderOutGameUi_GetTimelineCellSpriteOffsetY(), $iBandW, _
+                    RenderOutGameUi_GetTimelineCellSpriteHeight(), $COLOR_TIMELINE_BONUS_BAND)
+        EndIf
+    EndIf
+
     ; Une mission courte ne remplit pas la frise (8 cases pour 2 cours) : les
     ; cases suivantes continuent le calendrier jusqu'au bord droit (issue
     ; #1175). Elles ne comptent pas dans le defilement, borne aux cases de la

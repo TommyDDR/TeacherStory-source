@@ -70,6 +70,12 @@ Global $g_bLateEntranceFacingRight = True
 ; marche (animation « walk », US #1162).
 Global $g_iLateEntranceMover = -1
 Global $g_fLateEntranceWalkMs = 0
+; Entree d'un eleve recu (issue #1187) : la branche « newbie » de
+; L_StudentGoBack, au lieu du billet de retard. Emplacement de l'objectif bonus
+; (pour l'expediteur) et cadeau (index HUD du consommable, -1 sans cadeau).
+Global $g_bLateEntranceNewbie = False
+Global $g_iLateEntranceSlot = -1
+Global $g_iLateEntranceGift = -1
 
 ; --- Tirage au demarrage du cours -------------------------------------------
 
@@ -110,7 +116,25 @@ Func LateStudent_ResetForNewCourse()
     $g_bLateStudentNoteVisible = False
     $g_iLateStudentPendingSeatStudent = -1
     $g_iLateStudentPendingSeatTable = -1
+    LateStudent_ClearNewbie()
     LateStudent_ClearEntranceActor()
+EndFunc
+
+; Vrai tant qu'une entree (retardataire ou eleve recu) est armee ou jouee : une
+; seule a la fois, leurs etats sont partages.
+Func LateStudent_IsEntranceBusy()
+    Return ($g_bLateEntranceStartPending Or $g_iLateStudentPendingSeatStudent >= 0)
+EndFunc
+
+; L'eleve dont l'entree est armee ou jouee, -1 sinon.
+Func LateStudent_GetPendingSeatStudent()
+    Return $g_iLateStudentPendingSeatStudent
+EndFunc
+
+Func LateStudent_ClearNewbie()
+    $g_bLateEntranceNewbie = False
+    $g_iLateEntranceSlot = -1
+    $g_iLateEntranceGift = -1
 EndFunc
 
 ; Appele apres la mise a 0 des PV d'un eleve (Student_HandleDefeat) : si un
@@ -142,7 +166,9 @@ EndFunc
 ; volee pour rester coherent apres un chargement de partie.
 Func LateStudent_FindPending()
     For $i = 0 To UBound($g_aStudents) - 1
-        If Student_IsLate($i) Then Return $i
+        ; Un eleve recu qui attend dehors (issue #1187) est tenu « en retard » pour
+        ; rester hors jeu, mais son entree est pilotee par BonusStudent_Update.
+        If Student_IsLate($i) And Not BonusStudent_IsEntryPending($i) Then Return $i
     Next
     Return -1
 EndFunc
@@ -154,6 +180,9 @@ Func LateStudent_OnTurnAdvance($iTurnCount)
     If $iTurnCount <= 0 Then Return
     Local $iStudent = LateStudent_FindPending()
     If $iStudent < 0 Then Return
+    ; Une entree d'eleve recu est en cours (issue #1187) : le retardataire attend
+    ; le tour suivant, les etats d'entree etant partages.
+    If LateStudent_IsEntranceBusy() Then Return
 
     ; Forcage : plus aucun eleve ciblable en classe -> il entre tout de suite.
     If LateStudent_ShouldForceArrival($iStudent) Then
@@ -206,6 +235,17 @@ Func LateStudent_TriggerArrival($iStudent)
     ; cinematique des qu'aucune autre cinematique n'est active (evite d'empiler
     ; deux cinematiques quand l'arrivee est declenchee pendant un cast de skill).
     $g_bLateEntranceStartPending = True
+EndFunc
+
+; Entree d'un eleve recu (issue #1187) : meme circuit que le retardataire, avec
+; la mise en scene « nouvel eleve » de l'original. $iSlot : emplacement de son
+; objectif bonus, $iGift : consommable offert (-1 sans cadeau).
+Func LateStudent_TriggerNewbieArrival($iStudent, $iSlot, $iGift)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    $g_bLateEntranceNewbie = True
+    $g_iLateEntranceSlot = Int($iSlot)
+    $g_iLateEntranceGift = Int($iGift)
+    LateStudent_TriggerArrival($iStudent)
 EndFunc
 
 Func LateStudent_FindFreeTable()
@@ -263,6 +303,7 @@ EndFunc
 ;     actionSelect ; « ... » croises ; TA_PointCool ; 300 ;
 ;     s.seatBack(0) > end ; teacher.goto(Const.BOARD) > end ; 500.
 Func LateStudent_StartEntranceCutscene()
+    If $g_bLateEntranceNewbie Then Return LateStudent_StartNewbieCutscene()
     Local $iStudent = $g_iLateStudentPendingSeatStudent
     Local $aSteps[32][$TCS_COLS]
     Local $iRow = 0
@@ -291,6 +332,84 @@ Func LateStudent_StartEntranceCutscene()
     SceneScore_AddEnd($aSteps, $iRow)
     ; Le callback de fin assoit l'eleve (filet) et solde l'acteur d'entree.
     TeacherCutscene_Start($aSteps, "LateStudent_EndEntrance")
+EndFunc
+
+; Entree d'un eleve recu (issue #1187), branche « newbie » de L_StudentGoBack
+; (Manager.hx l. 5733) :
+;     knock ... openDoor() > 300 ; l'eleve apparait ; 200 >> closeDoor() ;
+;     s.gotoXY(s.cx + 1, s.cy) ; end ;
+;     s.event(NewStudentAnnounce, 0x697D1A) ; s.updateDir(1, 0) ;
+;     fx.charge(s, 0xB0D12C) ; 1000 >> fx.blink(s, 0xCFFF9F, 8, 3000) ;
+;     powerUp02 (1, -0.6) ; 1600 ;
+;     s.gotoXY(t.cx, t.cy - 3) > end ; s.updateDir(-1, 0) ; s.setAnim(SA_Grin) ;
+;     teacher.setDir(0) ; 200 ; teacher.gotoXY(t.cx, t.cy - 1) ; end ;
+;     TA_Wait ; 600 ;
+;     sans cadeau : message(NewStudent) > end("message") ; accueil de James ;
+;     avec cadeau : message(NewStudentWithGift) > end("message") ; remise ;
+;     s.say() ; s.seatBack(0) > end ; teacher.goto(Const.BOARD) > end ; 500.
+Func LateStudent_StartNewbieCutscene()
+    Local $iStudent = $g_iLateStudentPendingSeatStudent
+    Local $aSteps[40][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_StudentKnock", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginFadeIn")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkStepIn")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_CbFaceRight")
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_NewbieAnnounce", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkToNode")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 6000)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_NewbieFaceTeacher", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "NavClass_ResolveTeacherCellOffset", 0, $SMR_LATE_TEACHER_DY)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LateWait", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "BonusStudent_CbShowArrivalMessage", $g_iLateEntranceSlot, $g_iLateEntranceGift)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "MessageOverlay_IsClosed", 0)
+    If $g_iLateEntranceGift >= 0 Then
+        SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_NewbieGift", $g_iLateEntranceGift, 0, $iStudent)
+    Else
+        SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_NewbieWelcome", 0, 0, $iStudent)
+    EndIf
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "BonusStudent_CbStudentSayClear")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkToSeat")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsSeatWalkDone", 8000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_SeatArrivedCall")
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TeacherRest", 0, 0, $iStudent)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
+    SceneScore_AddEnd($aSteps, $iRow)
+    TeacherCutscene_Start($aSteps, "LateStudent_EndEntrance")
+EndFunc
+
+; s.gotoXY(s.cx + 1, s.cy) : l'eleve recu fait un pas dans la salle.
+Func LateStudent_BeginWalkStepIn($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If $g_iLateEntranceStudent < 0 Then Return
+    If Not NavMover_IsValid($g_iLateEntranceMover) Then
+        $g_iLateEntranceMover = NavMover_Create(NavClass_GetStudentSpeed($g_iLateEntranceStudent), $NAV_MIN_SPEED_STUDENT)
+    EndIf
+    NavMover_SetFinalInCase($g_iLateEntranceMover, -1, -1)
+    Local $fX = 0, $fY = 0
+    NavClass_StudentAnchorToCase(Number($g_aStudents[$g_iLateEntranceStudent][$STUDENT_WORLD_X]), _
+            Number($g_aStudents[$g_iLateEntranceStudent][$STUDENT_WORLD_Y]), $fX, $fY)
+    Local $iX = Int(Floor($fX + 0.5)) + 1
+    Local $iY = Int(Floor($fY + 0.5))
+    NavClass_EnsureGrid()
+    If NavGrid_IsBlocked($iX, $iY, $NAV_ACTOR_OTHER) Then
+        ; Case prise : il reste sur le seuil.
+        $g_iLateEntrancePhase = $LATE_ENTRANCE_HOLD
+        Return
+    EndIf
+    NavClass_MoverGoto($g_iLateEntranceMover, $fX, $fY, $iX, $iY, $NAV_ACTOR_OTHER)
+    $g_fLateEntranceWalkMs = 0
+    LateStudent_StartMove()
+EndFunc
+
+; s.updateDir(1, 0) : l'eleve recu se tourne vers la classe pour l'annonce.
+Func LateStudent_CbFaceRight($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_bLateEntranceFacingRight = True
 EndFunc
 
 ; Ancre d'eleve posee sur un repere de la classe ($NAV_SPOT_*).
@@ -469,6 +588,9 @@ Func LateStudent_EndEntrance()
     SceneScore_CbDoor(0, 0)
     LateStudent_SeatArrivedCall()
     LateStudent_ClearEntranceActor()
+    ; Message d'arrivee d'un eleve recu laisse ouvert par une coupure.
+    If $g_bLateEntranceNewbie Then MessageOverlay_Close()
+    LateStudent_ClearNewbie()
 EndFunc
 
 Func LateStudent_ClearEntranceActor()

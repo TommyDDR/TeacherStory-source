@@ -61,6 +61,9 @@
 ; Geometrie et courbes du sablier du HUD (#1185). Sans dependance au jeu
 ; (tests/test_hourglass.au3).
 #include "HourglassRules.au3"
+; Envoi d'eleves : objectif bonus, recompense, cadeau (#1187). Sans dependance au
+; jeu (tests/test_bonus_student.au3).
+#include "BonusStudentRules.au3"
 ; Choix purs des scenes hors skills (#1138) : ordre, delais, repliques, volumes
 ; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
 ; dependance au jeu (tests/test_scene_score.au3).
@@ -179,6 +182,16 @@ Global Const $COLOR_LATE_NOTE_TEXT = 0xFF2B2016       ; texte manuscrit du bille
 Global Const $COLOR_ERROR_OVERLAY_BG = 0x40000000    ; fond assombri de l'overlay d'erreur (issue #644)
 Global Const $COLOR_ERROR_OVERLAY_PANEL = 0xB0000000 ; panneau de l'overlay d'erreur (issue #644)
 Global Const $COLOR_CONFISCATED_BADGE_BG = 0xFF263D89 ; badge « +N pt » de l'objet confisque (US #781)
+; message() de l'original (Manager.hx l. 3081, issue #1187) : voile SHADOW_COLOR
+; 0.5, panneau noir 0.8, texte 0xAFBAC7 et gras blanc.
+Global Const $COLOR_MESSAGE_OVERLAY_BG = 0x80281C3C
+Global Const $COLOR_MESSAGE_OVERLAY_PANEL = 0xCC000000
+Global Const $COLOR_MESSAGE_OVERLAY_TEXT = 0xFFAFBAC7
+; Frise de mission : la zone des cours ajoutes par les objectifs bonus (#1187).
+Global Const $COLOR_TIMELINE_BONUS_BAND = 0xFFE2A2B0
+; Objectif bonus atteint / rate (panneau gauche et recap, issue #1187).
+Global Const $COLOR_BONUS_REACHED = 0xFF3C8A3C
+Global Const $COLOR_BONUS_FAILED = 0xFFB04040
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_TARGETING_TITLE = 0xFFFFE764   ; titre qui suit le curseur pendant un ciblage
@@ -2240,6 +2253,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "KidsDrawing.au3"
 #include "ErrorOverlay.au3"
 #include "PetUnlockOverlay.au3"
+#include "MessageOverlay.au3"
 #include "BuyPopup.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
@@ -2267,6 +2281,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "DecorAnims.au3"
 #include "ForeignAssistant.au3"
 #include "SoundSystem.au3"
+; Avant SavePersistence.au3, qui lit ses colonnes (issue #1187).
+#include "BonusStudent.au3"
 #include "SavePersistence.au3"
 #include "ProgressionModel.au3"
 #include "SkillChoice.au3"
@@ -5337,6 +5353,15 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Message d'une mise en scene (issue #1187) : meme modalite, le clic le
+        ; ferme et la cinematique qui l'attend reprend.
+        If MessageOverlay_IsOpen() Then
+            Input_ResetSceneHover()
+            If $bLeftPressed Or $bRightPressed Then MessageOverlay_Close()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         ; Overlay de deblocage d'action de chouchou (issue #764) : meme modalite
         ; que l'overlay d'erreur, un clic n'importe ou le ferme.
         If PetUnlockOverlay_IsOpen() Then
@@ -5803,6 +5828,9 @@ Func Game_Update()
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         StateFx_Update()
         AssistVisual_Update()
+        ; Eleve recu qui attend dehors (issue #1187) : arme son entree avant
+        ; LateStudent_Update, qui la demarre.
+        BonusStudent_Update()
         LateStudent_Update()
         RaiseHand_Update()
         ClassroomObject_Update()

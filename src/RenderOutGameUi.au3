@@ -549,6 +549,7 @@ EndFunc
 Func RenderOutGameUi_BuildTimelineCacheKey()
     Return "timeline|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
             RenderOutGameUi_GetActiveTimelineCell() & "|" & Int($g_tMission[$MISSION_MAX_ROUNDS]) & "|" & _
+            Int(Mission_GetBonusObjectiveCount()) & "|" & _
             Mission_GetDefeatedCourseCellsSignature() & "|" & _
             Int(RenderOutGameUi_GetTimelineScrollPx())
 EndFunc
@@ -557,7 +558,8 @@ Func RenderOutGameUi_BuildObjectivesCacheKey()
     Return "objectives|" & RenderOutGameUi_BuildLayoutCacheKey() & "|" & _
             Mission_GetObjectiveText() & "|" & Int(Mission_GetCurrentXpReward()) & "|" & Mission_GetRemainingRoundsText() & _
             "|sb:" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & _
-            "|bonus-hover:" & Int($g_iOutUiHoveredBonus)
+            "|bonus-hover:" & Int($g_iOutUiHoveredBonus) & _
+            "|bonus:" & BonusStudent_GetObjectiveText(0) & "," & BonusStudent_GetObjectiveText(1)
 EndFunc
 
 Func RenderOutGameUi_BuildClassListCacheKey()
@@ -750,6 +752,9 @@ Func RenderOutGameUi_DrawGameView()
     ; Selecteur d'attaque du mode debug (US #1016) : meme repere et meme z-order
     ; que la popup d'achat, sous l'overlay d'erreur.
     DebugAttackPicker_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
+    ; Message d'une mise en scene (issue #1187) : sous l'overlay d'erreur.
+    MessageOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Overlay de message d'erreur (issue #644) : par-dessus toute la zone de jeu
     ; et le HUD, sans subir le shake.
@@ -1035,9 +1040,12 @@ Func RenderOutGameUi_DrawBonusPopup($hGraphics)
 
     Local $iAnchorX = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][0] + Int($g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][2] / 2)
     Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1]
-    Local $sKey = $g_iOutUiHoveredBonus & "|" & $iAnchorX & "|" & $iAnchorY
-    RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, "bonus", $sKey, $iAnchorX, $iAnchorY, _
-            L10n_Get("OutUi_BonusObjectivePopupL1") & @LF & L10n_Get("OutUi_BonusObjectivePopupL2"), _
+    ; Emplacement rempli (issue #1187) : l'eleve recu, son expediteur et ce qu'il
+    ; rapporte, a la place de l'invitation a demander un eleve.
+    Local $sText = L10n_Get("OutUi_BonusObjectivePopupL1") & @LF & L10n_Get("OutUi_BonusObjectivePopupL2")
+    If $g_iOutUiHoveredBonus < BonusStudent_GetSlotCount() Then $sText = BonusStudent_GetPopupText($g_iOutUiHoveredBonus)
+    Local $sKey = $g_iOutUiHoveredBonus & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $sText
+    RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, "bonus", $sKey, $iAnchorX, $iAnchorY, $sText, _
             $g_hOutUiBonusPopupBmp, $g_hOutUiBonusPopupGfx, $g_sOutUiBonusPopupKey)
 EndFunc
 
@@ -1461,11 +1469,15 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     Local $iTextY = $iY + 6
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $BONUS_OBJECTIF_WIDTH, 14)
     Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Pending"), $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_LEFT_W - 116, 14)
+    ; Emplacement rempli par un eleve recu (issue #1187) : son objectif a la place
+    ; de « en attente ».
+    Local $sValue = L10n_Get("OutUi_Pending")
+    If $iIndex >= 0 And $iIndex < BonusStudent_GetSlotCount() Then $sValue = BonusStudent_GetObjectiveText($iIndex)
+    RenderOutGameUi_DrawText($hGraphics, $sValue, $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_LEFT_W - 116, 14)
 
     ; Soulignement de la ligne « Objectif bonus : en attente » au survol du bloc.
     If $bHover Then
-        Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, L10n_Get("OutUi_Pending"), 9, True)
+        Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 9, True)
         RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, ($iEnAttenteX + $iEnAttenteW) - $iTextX, 1, $COLOR_BRAND_TEAL)
     EndIf
 EndFunc
@@ -1692,6 +1704,8 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
     EndIf
 
     If HitTest_PointInRect($iMouseX, $iMouseY, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentX + $g_iOutUiSendStudentW, $g_iOutUiSendStudentY + $g_iOutUiSendStudentH) Then
+        ; Envoyer un eleve = le recevoir aussitot (issue #1187).
+        If Mission_HasActive() Then BonusStudent_TryReceive()
         Return True
     EndIf
 

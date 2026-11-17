@@ -202,6 +202,7 @@ Func MissionEnd_TriggerObjectiveValidatedFromHub()
     ; Mission_GetCurrentXpReward). Une seule fois : ce trigger n'est appele qu'a
     ; la validation, pas au rechargement (MissionEnd_RestoreFromState).
     Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+    BonusStudent_ResolveRewards()
 
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_VICTORY_TIMEOUT
     Save_PersistMissionEndCause()
@@ -352,6 +353,8 @@ Func MissionEnd_Continue()
         ; rechargement. Une eventuelle montee de niveau est drainee par le bloc
         ; SkillChoice_HasPending ci-dessus au clic « Continuer » du recap.
         Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+        ; Objectifs bonus juges et recompenses versees (issue #1187).
+        BonusStudent_ResolveRewards()
 
         $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP
         $g_tScene[$SCENE_PROF_MISSION_END_PHASE] = $MISSION_END_PHASE_RECAP
@@ -407,6 +410,10 @@ EndFunc
 ; cas HOME de Scene_SetActiveScene (qui ne s'applique qu'a une mission active).
 Func Mission_ValidateAndGoHome()
     Log_Info("Mission terminee : " & Mission_GetClassDisplayName() & ", " & Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE]))
+    ; Filet : un recap restaure apres rechargement n'a pas juge les objectifs bonus.
+    BonusStudent_ResolveRewards()
+    ; Statuts et recompenses des objectifs bonus avant que la mission ne soit close.
+    Save_SaveMissionState()
     $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
     Save_PersistMissionStatusUpdate()
     ; Une mission de plus est terminee : le compteur (deblocages deco) doit se
@@ -935,6 +942,14 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
     EndIf
 
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ObjectiveInTime"), $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
+
+    ; Objectifs bonus (issue #1187) : atteint (budget + objet) ou perdu.
+    Local $iBonusY = $iBoxY + $iBoxH + 40
+    For $i = 0 To BonusStudent_GetSlotCount() - 1
+        Local $iColor = BonusStudent_IsReached($i) ? $COLOR_BONUS_REACHED : $COLOR_BONUS_FAILED
+        Local $iLineH = RenderOutGameUi_DrawWrappedRichText($hGraphics, BonusStudent_GetRecapText($i), $iX, $iBonusY, $iW, 10, $iColor, 16, True)
+        $iBonusY += $iLineH + 6
+    Next
 EndFunc
 
 Func MissionEnd_DrawRecapContinueButton($hGraphics)

@@ -499,6 +499,18 @@ OutUi_ReportBug=Signaler un bug
 OutUi_RemainingCourses=(reste ::count:: cours)
 # Popup de récompense au survol de la ligne XP + cours d'une offre (US #1079).
 OutUi_MissionRewardPopup=[0xFFC400]::xp::[0xFFFFFF] {xp} si vous finissez l'objectif avant [0xFFC400]::tours_max::[0xFFFFFF] cours ! [0xFFC400]::xp_sup::[0xFFFFFF] {xp} au delà.
+# --- Envoi d'eleves : objectifs bonus (issue #1187) ---
+# Expediteurs de l'eleve recu, par emplacement d'objectif bonus.
+BonusStudent_Sender1=TommyDDR
+BonusStudent_Sender2=Séleste
+BonusObjective_Text=::target::/20 pour ::name::
+BonusObjective_FilledPopup=[0xFFFFFF]::name:: vous a été envoyé par [0xFFC400]::sender::[0xFFFFFF]. Faites-lui atteindre [0xFFC400]::target::/20[0xFFFFFF] avant la fin de la mission pour gagner [0xFFC400]::budget:: de budget[0xFFFFFF] et un [0xFFC400]objet peu commun[0xFFFFFF] !
+BonusObjective_RecapReached=Objectif bonus réussi (::objective::) : **+::budget:: de budget** et **::item::** !
+BonusObjective_RecapFailed=Objectif bonus manqué (::objective::)
+SendStudent_NoMission=Il faut une mission en cours pour recevoir un élève.
+SendStudent_NoSlot=Vous avez déjà reçu deux élèves pour cette mission.
+SendStudent_NoSeat=Il n'y a plus de place libre dans la classe.
+SendStudent_Busy=Attendez la fin de l'action en cours pour recevoir un élève.
 ChezSoi_AssistantsTitle=Assistants
 # Intro de l'onglet « Objets de collection » (US #783) : markup couleur + gras (**).
 ChezSoi_RareItemsTitle=Objets rares (::owned::/::total::)

@@ -413,6 +413,7 @@ EndFunc
 Func Save_LoadActiveMission()
     Mission_Reset()
     Mission_ResetOffers()
+    BonusStudent_Reset()
 
     Local $hQuery = 0
     Local $aRow
@@ -444,8 +445,37 @@ Func Save_LoadActiveMission()
 
     Save_LoadMissionObjective(Int($g_tMission[$MISSION_ID]))
     Save_LoadMissionStudents(Int($g_tMission[$MISSION_ID]))
+    Save_LoadBonusStudents(Int($g_tMission[$MISSION_ID]))
     Mission_Normalize()
     Return True
+EndFunc
+
+; Eleves recus et objectifs bonus de la mission (issue #1187).
+Func Save_LoadBonusStudents($iMissionId)
+    BonusStudent_Reset()
+    Local $hQuery = 0
+    Local $aRow
+    If _SQLite_Query($g_hSaveDb, "SELECT student_index, target_grade, gift, entry_pending, status, reward_budget, reward_item_id" & _
+            " FROM mission_bonus_students WHERE mission_id = " & Int($iMissionId) & " ORDER BY slot", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        BonusStudent_AddRecord(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), _
+                (Int(Number($aRow[3])) <> 0), Int(Number($aRow[4])), Int(Number($aRow[5])), Int(Number($aRow[6])))
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+    Return True
+EndFunc
+
+Func Save_SaveBonusStudents($iMissionId)
+    Save_Exec("DELETE FROM mission_bonus_students WHERE mission_id = " & Int($iMissionId))
+    For $i = 0 To UBound($g_aBonusStudents) - 1
+        Save_Exec("INSERT INTO mission_bonus_students (mission_id, slot, student_index, target_grade, gift, entry_pending, status, reward_budget, reward_item_id) VALUES (" & _
+                Int($iMissionId) & ", " & $i & ", " & Int($g_aBonusStudents[$i][$BONUS_STUDENT]) & ", " & _
+                Int($g_aBonusStudents[$i][$BONUS_TARGET]) & ", " & Int($g_aBonusStudents[$i][$BONUS_GIFT]) & ", " & _
+                Int($g_aBonusStudents[$i][$BONUS_ENTRY_PENDING]) & ", " & Int($g_aBonusStudents[$i][$BONUS_STATUS]) & ", " & _
+                Int($g_aBonusStudents[$i][$BONUS_REWARD_BUDGET]) & ", " & Int($g_aBonusStudents[$i][$BONUS_REWARD_ITEM]) & ")")
+    Next
 EndFunc
 
 Func Save_LoadMissionOffers()
@@ -651,6 +681,7 @@ Func Save_SaveMissionState()
                 Int($iMissionId) & ", " & Int($i) & ", " & Save_Quote($g_aMissionStudents[$i][$MISSION_STUDENT_FIRST_NAME]) & ", " & _
                 Int($g_aMissionStudents[$i][$MISSION_STUDENT_CHARACTER_ID]) & ", " & Number($g_aMissionStudents[$i][$MISSION_STUDENT_BASE_GRADE]) & ")")
     Next
+    Save_SaveBonusStudents($iMissionId)
     Save_CommitTx()
 EndFunc
 
@@ -715,6 +746,7 @@ Func Save_DeleteActiveMission()
         Return
     EndIf
     Save_BeginTx()
+    Save_Exec("DELETE FROM mission_bonus_students WHERE mission_id = " & $iMissionId)
     Save_Exec("DELETE FROM mission_students WHERE mission_id = " & $iMissionId)
     Save_Exec("DELETE FROM mission_objectives WHERE mission_id = " & $iMissionId)
     Save_Exec("DELETE FROM missions WHERE id = " & $iMissionId)

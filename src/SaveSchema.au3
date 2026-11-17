@@ -155,6 +155,20 @@ Func Save_EnsureSchema()
             "base_grade REAL NOT NULL, " & _
             "FOREIGN KEY(mission_id) REFERENCES missions(id))")
 
+    ; Eleves recus par la mission et leurs objectifs bonus (issue #1187, schema v2).
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_bonus_students (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "mission_id INTEGER NOT NULL, " & _
+            "slot INTEGER NOT NULL, " & _
+            "student_index INTEGER NOT NULL, " & _
+            "target_grade INTEGER NOT NULL, " & _
+            "gift INTEGER NOT NULL DEFAULT -1, " & _
+            "entry_pending INTEGER NOT NULL DEFAULT 0, " & _
+            "status INTEGER NOT NULL DEFAULT 0, " & _
+            "reward_budget INTEGER NOT NULL DEFAULT 0, " & _
+            "reward_item_id INTEGER NOT NULL DEFAULT -1, " & _
+            "FOREIGN KEY(mission_id) REFERENCES missions(id))")
+
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.mission_offers (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
             "offer_index INTEGER NOT NULL, " & _
