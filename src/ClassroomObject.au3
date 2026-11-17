@@ -549,7 +549,7 @@ Func ClassroomObject_BuildPickupCutscene()
     Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", CollectionItems_GetNameById($g_iClassObjectPickupItemId)))
 
     Local $aSteps[10][$TCS_COLS] = [ _
-            [$TCS_MOVE_RESOLVED, "ClassroomObject_ResolveWalkPath", 0, 0, 0, 0], _
+            [$TCS_MOVE_RESOLVED, "ClassroomObject_ResolveWalkPath", 0, 0, $SMR_TEACHER_GRAB_MUL, 0], _
             [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
             [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_RAMASSE, 0, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, 0, $bFlipX], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/85__SFX_grabItem.wav", 0, 0, 0], _
@@ -573,6 +573,14 @@ Func ClassroomObject_ResolveWalkPath($iArg1 = 0, $iArg2 = 0)
     ClassroomObject_GetPickupStandPoint($iStandX, $iStandY)
     Local $aPath[1][2] = [[$iStandX, $iStandY]]
     Return $aPath
+EndFunc
+
+; Case ou git l'objet (obj.getPoint()) : celle du siege de sa colonne dans la
+; rangee visee. False sans objet au sol.
+Func ClassroomObject_GetCell(ByRef $iX, ByRef $iY)
+    If $g_iClassObjectTargetRow < 0 Or $g_iClassObjectObjectCol < 0 Then Return False
+    NavGrid_SeatCell($g_iClassObjectTargetRow, $g_iClassObjectObjectCol, $iX, $iY)
+    Return True
 EndFunc
 
 ; Point ou James s'arrete pour ramasser : la case ou git l'objet (celle du

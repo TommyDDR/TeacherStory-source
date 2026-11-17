@@ -574,7 +574,7 @@ Func SkillScore_BuildCutscene($bFlipX)
                 $bFlipX = ((Int($g_aStudents[$g_iSkillCastArg1][$STUDENT_WORLD_X]) < $iStandX) ? 1 : 0)
             EndIf
             SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
-            SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_RESOLVED, "SkillScore_ResolveColumnStand")
+            SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_MOVE_RESOLVED, "SkillScore_ResolveColumnStand", 0, 0, $SMR_HARD_TEACH_MUL)
             $iRow += 2
 
         Case $SKS_APPROACH_CLOSE

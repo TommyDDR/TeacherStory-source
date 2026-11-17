@@ -3,6 +3,10 @@
 ; ============================================================================
 ; Navigation en classe (US #1160) : la grille de l'original branchee sur la scene
 ; ----------------------------------------------------------------------------
+; Depuis l'US #1165, la meme grille sert la salle des profs et la maison
+; (NavRoom.au3 : leurs grilles, leur calage et leurs reperes) : les fonctions
+; NavClass_* travaillent sur la salle active, classe ou hors classe. Les reperes
+; $NAV_SPOT_* restent ceux de la classe.
 ; Un seul pathfinding (NavGrid.au3) et un seul moteur de deplacement
 ; (NavMover.au3) pour tous les acteurs de la classe. Ce module les relie a la
 ; scene : il construit la grille de la salle active (murs, tables, bureau, decor),
@@ -58,6 +62,7 @@ Global $g_aNavClassMarkedSeats[0][2]
 Global $g_iNavClassTeacherMover = -1
 ; Affichage de debug de la grille (#if debug de l'original).
 Global $g_bNavClassDebug = False
+Global $g_bNavClassDebugKeyDown = False
 
 ; ============================================================================
 ; Construction de la grille
@@ -67,6 +72,15 @@ Global $g_bNavClassDebug = False
 ; depuis la derniere recherche (la cle est recalculee a chaque appel : 24
 ; tables au plus).
 Func NavClass_EnsureGrid()
+    Local $iSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    If NavRoom_HasGrid($iSceneType) Then
+        Local $sRoomSig = "room:" & $iSceneType
+        If $sRoomSig == $g_sNavClassSignature Then Return
+        $g_sNavClassSignature = $sRoomSig
+        ReDim $g_aNavClassMarkedSeats[0][2]
+        NavRoom_Build($iSceneType)
+        Return
+    EndIf
     Local $sSig = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) & ":"
     For $i = 0 To UBound($g_aTables) - 1
         $sSig &= Int($g_aTables[$i][$TABLE_ROW]) & "," & Int($g_aTables[$i][$TABLE_COL]) & ";"
@@ -124,6 +138,7 @@ EndFunc
 
 ; Couts des sieges : 8 sur la case d'un eleve assis (getStudentBySeat).
 Func NavClass_RefreshSeatCosts()
+    If Not Scene_IsSchool() Then Return
     For $i = 0 To UBound($g_aNavClassMarkedSeats) - 1
         NavGrid_SetSeat($g_aNavClassMarkedSeats[$i][0], $g_aNavClassMarkedSeats[$i][1], False)
     Next
@@ -158,21 +173,32 @@ EndFunc
 ; ============================================================================
 
 Func NavClass_GetOrigin(ByRef $iX, ByRef $iY)
+    Local $iSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    If NavRoom_HasGrid($iSceneType) Then
+        NavRoom_GetOrigin($iSceneType, $iX, $iY)
+        Return
+    EndIf
     Scene_GetActiveClassroomGridOrigin($iX, $iY)
 EndFunc
 
-; Position en cases -> pieds monde (estrade comprise).
+; Position en cases -> pieds monde (estrade comprise, en classe).
 Func NavClass_CaseToFeet($fX, $fY, ByRef $fWorldX, ByRef $fWorldY)
     Local $iOx = 0, $iOy = 0
     NavClass_GetOrigin($iOx, $iOy)
-    NavGrid_CaseToFeet($fX, $fY, $iOx, $iOy, $fWorldX, $fWorldY, NavGrid_ClassHeight(NavGrid_CellOf($fX), NavGrid_CellOf($fY)))
+    Local $iHeight = 0
+    If Scene_IsSchool() Then $iHeight = NavGrid_ClassHeight(NavGrid_CellOf($fX), NavGrid_CellOf($fY))
+    NavGrid_CaseToFeet($fX, $fY, $iOx, $iOy, $fWorldX, $fWorldY, $iHeight)
 EndFunc
 
 ; Pieds monde -> position en cases.
 Func NavClass_FeetToCase($fWorldX, $fWorldY, ByRef $fX, ByRef $fY)
     Local $iOx = 0, $iOy = 0
     NavClass_GetOrigin($iOx, $iOy)
-    NavGrid_FeetToCaseOnFloor($fWorldX, $fWorldY, $iOx, $iOy, $fX, $fY)
+    If Scene_IsSchool() Then
+        NavGrid_FeetToCaseOnFloor($fWorldX, $fWorldY, $iOx, $iOy, $fX, $fY)
+    Else
+        NavGrid_FeetToCase($fWorldX, $fWorldY, $iOx, $iOy, $fX, $fY)
+    EndIf
 EndFunc
 
 ; Case la plus proche d'un point des pieds.
@@ -332,7 +358,7 @@ EndFunc
 ; ($fFromX, $fFromY) (Iso.goto). Rend False quand l'acteur est pose directement
 ; sur la cible : chemin vide, cible inatteignable, ou animations coupees (le
 ; turbo de l'original).
-Func NavClass_MoverGoto($iMover, $fFromX, $fFromY, $iToX, $iToY, $iActor, $fMul = 1.0)
+Func NavClass_MoverGoto($iMover, $fFromX, $fFromY, $iToX, $iToY, $iActor, $fMul = 1.0, $fAutoRun = 0)
     If Not NavMover_IsValid($iMover) Then Return False
     NavClass_SyncMover($iMover, $fFromX, $fFromY)
     If Anim_IsDisabled() Then
@@ -353,7 +379,8 @@ Func NavClass_MoverGoto($iMover, $fFromX, $fFromY, $iToX, $iToY, $iActor, $fMul 
         NavMover_PlaceCell($iMover, $iToX, $iToY)
         Return False
     EndIf
-    NavMover_FollowPath($iMover, $aPath, $iCount, $fMul)
+    ; autoRun (Iso.goto) : un long trajet se fait au trot.
+    NavMover_FollowPath($iMover, $aPath, $iCount, NavGrid_TripMul($fMul, $fAutoRun, $iCount))
     Return True
 EndFunc
 
@@ -421,10 +448,18 @@ Func NavClass_TeacherGotoCell($iX, $iY, $fMul = 1.0)
     NavClass_EnsureGrid()
     NavClass_SyncTeacher()
     Local $iMover = NavClass_GetTeacherMover()
-    NavMover_SetSpeed($iMover, $NAV_SPEED_TEACHER, $NAV_MIN_SPEED_TEACHER)
+    ; Hors classe (Manager.hx l. 822) : James marche a x 0.7 et trottine sur
+    ; les longs trajets (autoRun 1.5).
+    Local $fSpeed = $NAV_SPEED_TEACHER
+    Local $fAutoRun = 0
+    If Not Scene_IsSchool() Then
+        $fSpeed *= $NAV_OFFCLASS_TEACHER_SPEED_MUL
+        $fAutoRun = $NAV_AUTORUN_MUL
+    EndIf
+    NavMover_SetSpeed($iMover, $fSpeed, $NAV_MIN_SPEED_TEACHER)
     Local $fX = 0, $fY = 0
     NavMover_GetPos($iMover, $fX, $fY)
-    If NavClass_MoverGoto($iMover, $fX, $fY, $iX, $iY, $NAV_ACTOR_TEACHER, $fMul) Then Return True
+    If NavClass_MoverGoto($iMover, $fX, $fY, $iX, $iY, $NAV_ACTOR_TEACHER, $fMul, $fAutoRun) Then Return True
     NavClass_WriteTeacherWorld()
     NavClass_TeacherOnArrive()
     Return False
@@ -451,14 +486,41 @@ Func NavClass_GetTeacherTarget(ByRef $iX, ByRef $iY)
     Return NavMover_GetTarget(NavClass_GetTeacherMover(), $iX, $iY)
 EndFunc
 
+; Resolveurs des steps MOVE_RESOLVED (US #1161) : la case de James decalee de
+; (dx, dy) -- gotoXY(cx + dx, cy + dy) --, ou sa colonne jusqu'a la rangee y --
+; gotoXY(cx, y). Rendent le point d'arret, en pieds.
+Func NavClass_ResolveTeacherCellOffset($iDx = 0, $iDy = 0)
+    Local $iX = 0, $iY = 0
+    NavClass_GetTeacherCell($iX, $iY)
+    Return NavClass_CellFeetPath($iX + Int($iDx), $iY + Int($iDy))
+EndFunc
+
+Func NavClass_ResolveTeacherCellToY($iY = 0, $iUnused = 0)
+    #forceref $iUnused
+    Local $iX = 0, $iCy = 0
+    NavClass_GetTeacherCell($iX, $iCy)
+    Return NavClass_CellFeetPath($iX, Int($iY))
+EndFunc
+
+; Chemin d'un seul point : le point d'arret de James dans la case.
+Func NavClass_CellFeetPath($iX, $iY)
+    Local $fWx = 0, $fWy = 0
+    NavClass_TeacherCellFeet($iX, $iY, $fWx, $fWy)
+    Local $aPath[1][2] = [[$fWx, $fWy]]
+    Return $aPath
+EndFunc
+
 ; Une image de marche de James. Rend True quand il est arrive (ou ne marchait
 ; pas). $bWalkAnim : pose l'animation de marche selon le sens du pas (un step
 ; qui garde l'animation courante passe False).
 Func NavClass_TeacherUpdate($bWalkAnim = True)
     Local $iMover = NavClass_GetTeacherMover()
     If Not NavMover_IsMoving($iMover) Then Return True
-    Local $bArrived = NavMover_Update($iMover, NavClass_GetDeltaMs())
+    Local $fDeltaMs = NavClass_GetDeltaMs()
+    Local $bArrived = NavMover_Update($iMover, $fDeltaMs)
     NavClass_WriteTeacherWorld()
+    ; Cadence du clip de marche a la vitesse de l'image (US #1162).
+    Teacher_AdvanceWalkCadence(NavMover_GetCurrentSpeed($iMover), $fDeltaMs)
     If NavMover_IsMoving($iMover) And Not $bArrived Then
         Local $iDx = 0, $iDy = 0
         NavMover_GetDir($iMover, $iDx, $iDy)
@@ -488,6 +550,15 @@ EndFunc
 Func NavClass_TeacherOnArrive()
     Local $iX = 0, $iY = 0
     NavMover_GetCell(NavClass_GetTeacherMover(), $iX, $iY)
+    ; Hors classe : le meuble dont la case est le point d'arret (getStandDir).
+    If Not Scene_IsSchool() Then
+        Local $iDx = 0, $iDy = 0
+        If NavRoom_StandFacing(Int($g_tScene[$SCENE_ACTIVE_TYPE]), $iX, $iY, $iDx, $iDy) Then
+            $g_tScene[$SCENE_PROF_FACING_BACK] = NavClass_StepGoesUp($iDx, $iDy)
+            $g_tScene[$SCENE_PROF_FLIP_X] = Not NavClass_StepGoesRight($iDx, $iDy)
+        EndIf
+        Return
+    EndIf
     Local $iSx = 0, $iSy = 0
     For $i = 0 To UBound($g_aStudents) - 1
         If Not $g_aStudents[$i][$STUDENT_SEATED] Then ContinueLoop
@@ -537,7 +608,19 @@ Func NavClass_ToggleDebug()
 EndFunc
 
 Func NavClass_IsDebugVisible()
-    Return $g_bNavClassDebug And Scene_IsSchool()
+    Return $g_bNavClassDebug And (Scene_IsSchool() Or NavRoom_HasGrid(Int($g_tScene[$SCENE_ACTIVE_TYPE])))
+EndFunc
+
+; F8 (hors release) : bascule l'affichage de la grille de la salle active. Rend
+; True sur le front d'appui.
+Func NavClass_HandleDebugKey()
+    Local $bDown = Input_IsKeyDown(0x77)
+    Local $bEdge = ($bDown And Not $g_bNavClassDebugKeyDown)
+    $g_bNavClassDebugKeyDown = $bDown
+    If Not $bEdge Then Return False
+    If MissionEnd_IsActive() Then Return False
+    NavClass_ToggleDebug()
+    Return True
 EndFunc
 
 Func NavClass_DrawDebug($hGraphics)
@@ -548,8 +631,8 @@ Func NavClass_DrawDebug($hGraphics)
     Local $hSeat = Render_CreateSolidBrush($NAV_DEBUG_SEAT_COLOR)
     Local $hPathBrush = Render_CreateSolidBrush($NAV_DEBUG_PATH_COLOR)
     Local $hFreePen = _GDIPlus_PenCreate($NAV_DEBUG_FREE_COLOR, 1)
-    For $x = -3 To $NAV_CLASS_RWID + 3
-        For $y = -3 To $NAV_CLASS_RHEI + 3
+    For $x = -3 To $g_iNavRwid + 3
+        For $y = -3 To $g_iNavRhei + 3
             Local $aPts = NavClass_DebugCellPolygon($x, $y)
             If NavGrid_IsBlocked($x, $y, $NAV_ACTOR_TEACHER) Then
                 _GDIPlus_GraphicsFillPolygon($hGraphics, $aPts, $hBlocked)

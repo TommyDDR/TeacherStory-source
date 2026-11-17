@@ -103,8 +103,6 @@ EndFunc
 ;     600; shake(1, 2000); 1000;
 ;     teacher.setDir(3); 800; teacher.setDir(0); 500;
 ;     teacher.say( win ? tg.m_endGameWin() : tg.m_endGameLose() ); 500;
-;
-; L'assistant de cours, lui, reste a son poste : il n'a pas de sortie chez nous.
 Func SceneScoreBook_RingDismiss($iWin, $iArg2 = 0)
     Local $bWin = (Int($iWin) <> 0)
     Local $aSteps[0][$SAT_COLS]
@@ -112,6 +110,7 @@ Func SceneScoreBook_RingDismiss($iWin, $iArg2 = 0)
     SceneScoreBook_Wait($aSteps, 200)
     SceneScoreBook_Add($aSteps, $SKS_SAY, "T_AllowExit", 0, "")
     SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbHelperLeave")
     SceneScoreBook_Call($aSteps, "SceneScore_CbDoor", 1)
     SceneScoreBook_Call($aSteps, "SceneScore_CbRingRun")
     SceneScoreBook_After($aSteps, 200)
@@ -788,15 +787,20 @@ EndFunc
 ;     obj.destroy(); 300;
 ;     s.seatBack();
 ;
-; L'objet est au pied de sa table : il le ramasse depuis sa chaise.
+; L'objet git sur la case voisine de sa place : il s'y rend a x 1.5 dans la
+; grille de la classe, puis regagne sa chaise (US #1161).
 Func SceneScoreBook_StudentGrabItem()
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Add($aSteps, $SKS_LOOK, $SKS_WHO_EACH, 0, 1)
-    SceneScoreBook_Wait($aSteps, 800)
+    SceneScoreBook_Wait($aSteps, $SMR_GRAB_ITEM_LOOK_MS)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStudentGoToObject")
+    SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "SceneScore_IsStudentAtObject", $SCS_PART_TIMEOUT_MS, 0, 0, 0, 1)
+    SceneScoreBook_Wait($aSteps, 300)
     SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, "S_PickUpCollectionItem", $PAL_SOURCE, 0)
     SceneScoreBook_Call($aSteps, "SceneScore_CbGrabObject")
     SceneScoreBook_Wait($aSteps, 300)
     SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStudentSeatBack")
     Return $aSteps
 EndFunc
 

@@ -305,7 +305,8 @@ Func Render_DrawDepthSortedClassroom()
         $aActorStudent[0] = -1
         $iActorCount = 1
     EndIf
-    If AssistVisual_IsVisible() Then
+    ; Assistant dans le couloir (arrivee, sortie, US #1164) : dessine avec James.
+    If AssistVisual_IsVisible() And Not AssistVisual_IsInCorridor() Then
         $aActorDepthY[$iActorCount] = AssistVisual_GetDepthY()
         $aActorWorldX[$iActorCount] = AssistVisual_GetWorldX()
         $aActorStudent[$iActorCount] = -2
@@ -417,37 +418,61 @@ Func Render_DrawDepthSortedClassroom()
     WEnd
 EndFunc
 
-; Acteurs qui se trouvent dans le couloir (US #830). Tant qu'ils sont du cote
-; couloir de la porte, James et le livreur sortent de leur couche habituelle
-; (tri de profondeur de la classe pour James, couche du couloir pour le livreur)
-; et sont dessines ici, a un seul et meme endroit du pipeline : c'est la
-; POSITION DE CET APPEL qui regle leur z-order vis-a-vis du decor, aucun element
-; de decor n'est redessine. Les deux ne se croisent pas dans le couloir en
-; pratique, mais ils restent tries entre eux par profondeur.
+; Acteurs qui se trouvent dans le couloir (US #830, #1164). Tant qu'ils sont du
+; cote couloir de la porte, James, le livreur et l'assistant de cours sortent de
+; leur couche habituelle (tri de profondeur de la classe pour James et
+; l'assistant, couche du couloir pour le livreur) et sont dessines ici, a un
+; seul et meme endroit du pipeline : c'est la POSITION DE CET APPEL qui regle
+; leur z-order vis-a-vis du decor, aucun element de decor n'est redessine. Ils
+; restent tries entre eux par profondeur (-1 James, -2 assistant, -7 livreur).
 Func Render_DrawSchoolCorridorActors()
-    Local $bTeacher = Teacher_IsInCorridor()
-    Local $bLivreur = Livreur_IsInCorridor()
-    If Not $bTeacher And Not $bLivreur Then
-        Return
+    Local $aDepth[3], $aWorldX[3], $aKind[3]
+    Local $iCount = 0
+    If Teacher_IsInCorridor() Then
+        $aDepth[$iCount] = Render_GetTeacherDepthY()
+        $aWorldX[$iCount] = $g_tScene[$SCENE_PROF_X]
+        $aKind[$iCount] = -1
+        $iCount += 1
     EndIf
+    If Livreur_IsInCorridor() Then
+        $aDepth[$iCount] = Livreur_GetDepthY()
+        $aWorldX[$iCount] = Livreur_GetWorldX()
+        $aKind[$iCount] = -7
+        $iCount += 1
+    EndIf
+    If AssistVisual_IsInCorridor() Then
+        $aDepth[$iCount] = AssistVisual_GetDepthY()
+        $aWorldX[$iCount] = AssistVisual_GetWorldX()
+        $aKind[$iCount] = -2
+        $iCount += 1
+    EndIf
+    If $iCount = 0 Then Return
 
-    If $bTeacher And $bLivreur Then
-        If Render_CompareDepth(Render_GetTeacherDepthY(), $g_tScene[$SCENE_PROF_X], _
-                Livreur_GetDepthY(), Livreur_GetWorldX()) <= 0 Then
-            Render_DrawTeacher()
-            Livreur_DrawCorridor($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Else
-            Livreur_DrawCorridor($g_tEngine[$ENGINE_LOGICAL_GFX])
-            Render_DrawTeacher()
-        EndIf
-        Return
-    EndIf
+    ; Tri par insertion (trois acteurs au plus).
+    For $i = 1 To $iCount - 1
+        Local $fDepth = $aDepth[$i], $fX = $aWorldX[$i], $iKind = $aKind[$i]
+        Local $j = $i - 1
+        While $j >= 0 And Render_CompareDepth($aDepth[$j], $aWorldX[$j], $fDepth, $fX) > 0
+            $aDepth[$j + 1] = $aDepth[$j]
+            $aWorldX[$j + 1] = $aWorldX[$j]
+            $aKind[$j + 1] = $aKind[$j]
+            $j -= 1
+        WEnd
+        $aDepth[$j + 1] = $fDepth
+        $aWorldX[$j + 1] = $fX
+        $aKind[$j + 1] = $iKind
+    Next
 
-    If $bTeacher Then
-        Render_DrawTeacher()
-    Else
-        Livreur_DrawCorridor($g_tEngine[$ENGINE_LOGICAL_GFX])
-    EndIf
+    For $i = 0 To $iCount - 1
+        Switch $aKind[$i]
+            Case -1
+                Render_DrawTeacher()
+            Case -2
+                AssistVisual_Draw()
+            Case Else
+                Livreur_DrawCorridor($g_tEngine[$ENGINE_LOGICAL_GFX])
+        EndSwitch
+    Next
 EndFunc
 
 Func Render_DrawClassroomActor($iStudent)

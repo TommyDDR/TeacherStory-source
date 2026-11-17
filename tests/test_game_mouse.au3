@@ -67,7 +67,7 @@ Func Test_GameMouse()
             ["HomeDecoMenu.au3", "HomeDecoMenu_GetHoveredRow"], _
             ["HomeDecoMenu.au3", "HomeDecoColorPicker_GetHoveredCell"], _
             ["HomeDecoMenu.au3", "HomeDecoMenu_DrawRow"], _
-            ["ScenePath.au3", "ScenePath_GetHoveredNode"] _
+            ["NavRoom.au3", "NavRoom_HandleFloorClick"] _
             ]
     For $i = 0 To UBound($aSites) - 1
         Local $sBody = _Test_GameMouseFuncBody($aSites[$i][0], $aSites[$i][1])

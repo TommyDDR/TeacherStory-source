@@ -423,6 +423,10 @@ EndFunc
 ; mesure sur un calque des trois salles (US #1160) : porte, estrade, bureau,
 ; globe, tables et decor tombent sur les cases de l'original.
 
+; Longueur d'une case en unites monde (le cote du losange 14 x 7) : 0.15 case
+; par image a 30 images/s ~ 70 unites monde par seconde.
+Global Const $NAV_CASE_WORLD_LENGTH = 15.652476
+
 ; Pas de la grille des tables, en unites monde ($SCENE_GRID_STEP_* et
 ; $SCENE_COLUMN_STEP_* de la scene, figes ici pour rester testables).
 Global Const $NAV_LATTICE_ROW_DX = 28
@@ -526,8 +530,6 @@ Global Enum _
         $NAV_SPOT_DOOR_OUTSIDE, _
         $NAV_SPOT_CORRIDOR, _
         $NAV_SPOT_WAIT_STUDENT, _
-        $NAV_SPOT_FRONT_TABLES, _
-        $NAV_SPOT_STUDENT_LATE, _
         $NAV_SPOT_FOREIGN_ASSISTANT, _
         $NAV_SPOT_COUNT
 
@@ -547,8 +549,6 @@ Func NavGrid_GetClassSpot($iSpot, ByRef $iX, ByRef $iY, ByRef $fXr, ByRef $fYr)
 
     Local $iExitX = $g_aNavPointX[$NAV_POINT_EXIT]
     Local $iExitY = $g_aNavPointY[$NAV_POINT_EXIT]
-    Local $iActX = $g_aNavPointX[$NAV_POINT_ACT_SPOT]
-    Local $iActY = $g_aNavPointY[$NAV_POINT_ACT_SPOT]
     Switch $iSpot
         Case $NAV_SPOT_BONJOUR
             ; Apres la porte, EXIT.x + 2 (arrivee de James en classe).
@@ -568,12 +568,6 @@ Func NavGrid_GetClassSpot($iSpot, ByRef $iX, ByRef $iY, ByRef $fXr, ByRef $fYr)
             ; (DESK.x - 1, DESK.y) : James au tableau avec un eleve.
             $iX = $g_aNavPointX[$NAV_POINT_DESK] - 1
             $iY = $g_aNavPointY[$NAV_POINT_DESK]
-        Case $NAV_SPOT_FRONT_TABLES
-            $iX = $iActX + 1
-            $iY = $iActY - 2
-        Case $NAV_SPOT_STUDENT_LATE
-            $iX = $iActX
-            $iY = $iActY - 2
         Case $NAV_SPOT_FOREIGN_ASSISTANT
             $iX = 3
             $iY = 11
@@ -581,4 +575,114 @@ Func NavGrid_GetClassSpot($iSpot, ByRef $iX, ByRef $iY, ByRef $fXr, ByRef $fYr)
             $fYr = 0.13
     EndSwitch
     Return True
+EndFunc
+
+; ============================================================================
+; Salle des profs et maison (US #1165)
+; ============================================================================
+; Manager.updateConstants : la salle des profs (HQ) fait 7 x 11 cases, porte en
+; (4, 1) ; la maison 8 x 9, porte en (1, 4). Hors classe, tout est bloque
+; (fillAll), puis les cases de la salle sont liberees ; murs sur les bords.
+; Obstacles de initPathFinders : le mobilier pose par addFurnMc (collides), la
+; grande table de la salle des profs (2 x 4) et le lit de la maison (3 x 2) pour
+; James seulement, et la salle de bain de la maison.
+
+Global Const $NAV_STAFF_RWID = 7
+Global Const $NAV_STAFF_RHEI = 11
+Global Const $NAV_STAFF_EXIT_X = 4
+Global Const $NAV_STAFF_EXIT_Y = 1
+Global Const $NAV_HOME_RWID = 8
+Global Const $NAV_HOME_RHEI = 9
+Global Const $NAV_HOME_EXIT_X = 1
+Global Const $NAV_HOME_EXIT_Y = 4
+
+; Hors classe, James marche a x 0.7 et trottine (autoRun 1.5) des que son chemin
+; depasse 6 cases (Manager.hx l. 822, Iso.goto l. 497).
+Global Const $NAV_OFFCLASS_TEACHER_SPEED_MUL = 0.7
+Global Const $NAV_AUTORUN_MUL = 1.5
+Global Const $NAV_AUTORUN_MIN_CELLS = 6
+
+; Salle des profs (Manager.hx l. 2319) : chaise du bureau (2, 1), table d'eleve
+; (6, 3), chaise d'Eddy (3, 4), grande table (3, 8), chaises (5, 8), (5, 6) et
+; (4, 9). Le mobilier adosse aux murs (x = 0 ou y = 0) tombe sur des murs.
+Func NavGrid_BuildStaffRoom()
+    NavGrid_Init($NAV_STAFF_RWID, $NAV_STAFF_RHEI, $NAV_STAFF_EXIT_X, $NAV_STAFF_EXIT_Y, True)
+    Local $aFurn[7][2] = [[2, 1], [6, 3], [3, 4], [3, 8], [5, 8], [5, 6], [4, 9]]
+    For $i = 0 To UBound($aFurn) - 1
+        NavGrid_SetBlocked($aFurn[$i][0], $aFurn[$i][1], True)
+    Next
+    ; bigTable : setSquareCollision(tpf, cx, cy - 3, 2, 4).
+    NavGrid_SetSquareBlocked(3, 5, 2, 4, True, True)
+    ; Positions de James (setInCasePos) : machine a cafe et distributeur, canape,
+    ; copies a corriger, ordinateur, Einstein.
+    NavGrid_SetTeacherInCase(6, 1, 0.5, 0.8)
+    NavGrid_SetTeacherInCase(5, 1, 0.5, 0.8)
+    NavGrid_SetTeacherInCase(1, 6, 0.7, 0.5)
+    NavGrid_SetTeacherInCase(1, 7, 0.8, 0.5)
+    NavGrid_SetTeacherInCase(1, 8, 0.7, 0.5)
+    NavGrid_SetTeacherInCase(3, 6, 0.5, 0.8)
+    NavGrid_SetTeacherInCase(2, 1, 0.5, 0.8)
+    NavGrid_SetTeacherInCase(1, 9, 0.9, 0.7)
+EndFunc
+
+; Maison (Manager.hx l. 2612) : table basse (6, 2), bureau (6, 4) et ses copies
+; (6, 5), chaise du bureau de l'ordinateur (4, 1) ; lit 3 x 2 pour James ;
+; salle de bain.
+Func NavGrid_BuildHome()
+    NavGrid_Init($NAV_HOME_RWID, $NAV_HOME_RHEI, $NAV_HOME_EXIT_X, $NAV_HOME_EXIT_Y, True)
+    Local $aFurn[4][2] = [[6, 2], [6, 4], [6, 5], [4, 1]]
+    For $i = 0 To UBound($aFurn) - 1
+        NavGrid_SetBlocked($aFurn[$i][0], $aFurn[$i][1], True)
+    Next
+    ; bed : setSquareCollision(tpf, cx, cy - 1, 3, 2), lit en (0, 3).
+    NavGrid_SetSquareBlocked(0, 2, 3, 2, True, True)
+    ; Salle de bain : rangees RHEI - 3 a RHEI - 1 bloquees, sauf x = 4, 5, 6 sur
+    ; RHEI - 2 a RHEI, et les cases (5, RHEI - 3) et (3, RHEI - 2).
+    For $x = 0 To $NAV_HOME_RWID - 1
+        For $y = $NAV_HOME_RHEI - 3 To $NAV_HOME_RHEI - 1
+            NavGrid_SetBlocked($x, $y, True)
+        Next
+    Next
+    For $x = 4 To 6
+        For $y = $NAV_HOME_RHEI - 2 To $NAV_HOME_RHEI
+            NavGrid_SetBlocked($x, $y, False)
+        Next
+    Next
+    NavGrid_SetBlocked(5, $NAV_HOME_RHEI - 3, False)
+    NavGrid_SetBlocked(3, $NAV_HOME_RHEI - 2, False)
+    ; Positions de James : lavabo, table de chevet puis copies (la derniere
+    ; posee l'emporte), chaise et copies du bureau, bureau de l'ordinateur,
+    ; canape.
+    NavGrid_SetTeacherInCase(4, $NAV_HOME_RHEI - 2, 0.3, 0.7)
+    NavGrid_SetTeacherInCase(1, 1, 0.5, 0.6)
+    NavGrid_SetTeacherInCase(5, 4, 0.3, 0.7)
+    NavGrid_SetTeacherInCase(7, 4, 0.3, 0.5)
+    NavGrid_SetTeacherInCase(4, 1, 0.5, 0.8)
+    NavGrid_SetTeacherInCase(5, 1, 0.5, 0.9)
+    NavGrid_SetTeacherInCase(6, 1, 0.5, 0.9)
+    NavGrid_SetTeacherInCase(7, 1, 0.5, 0.7)
+EndFunc
+
+; Clic sur une case bloquee (Manager.hx l. 3820) : la premiere case libre parmi
+; les 8 voisines, dans l'ordre gauche, droite, haut, bas, puis les diagonales.
+; Rend False si la case et ses voisines sont toutes bloquees.
+Func NavGrid_NearestFreeCell(ByRef $iX, ByRef $iY, $iActor = $NAV_ACTOR_TEACHER)
+    If Not NavGrid_IsBlocked($iX, $iY, $iActor) Then Return True
+    Local $aDeltas[8][2] = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]
+    For $i = 0 To 7
+        If Not NavGrid_IsBlocked($iX + $aDeltas[$i][0], $iY + $aDeltas[$i][1], $iActor) Then
+            $iX += $aDeltas[$i][0]
+            $iY += $aDeltas[$i][1]
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Multiplicateur d'un trajet (Iso.goto) : avec un autoRun, un chemin de plus de
+; 6 cases se fait au trot (le multiplicateur du trajet est alors remplace).
+; $iPathCount : cases du chemin, case de depart comprise.
+Func NavGrid_TripMul($fMul, $fAutoRun, $iPathCount)
+    If $fAutoRun > 0 And ($iPathCount - 1) > $NAV_AUTORUN_MIN_CELLS Then Return $fAutoRun
+    Return $fMul
 EndFunc

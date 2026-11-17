@@ -101,9 +101,10 @@ Func Teacher_SpawnTapTextBurst($iNode, $iOffsetX, $iOffsetY, $sText, $iRgb, $iRe
         $iRepeat = 1
     EndIf
 
-    Local $iSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
-    Local $iWorldX = ScenePath_GetNodeWorldX($iSceneType, $iNode)
-    Local $iWorldY = ScenePath_GetNodeWorldY($iSceneType, $iNode)
+    Local $fWorldX = 0, $fWorldY = 0
+    If Not TeacherCutscene_ResolveSpotWorld(Int($g_tScene[$SCENE_ACTIVE_TYPE]), $iNode, $fWorldX, $fWorldY) Then Return
+    Local $iWorldX = Int($fWorldX)
+    Local $iWorldY = Int($fWorldY)
     Local $iBaseX = Render_WorldToScreenX($iWorldX) + Render_ScaledOffset($iOffsetX)
     Local $iBaseY = Render_WorldToScreenY($iWorldY) + Render_ScaledOffset($iOffsetY)
 
@@ -501,13 +502,9 @@ Func Teacher_Update()
         Return
     EndIf
 
-    If NodeEditor_IsActive() And $g_iSceneMovePathCount > 0 Then
-        If Teacher_FollowSceneMovePath() Then
-            ScenePath_ClearCurrentPath()
-        EndIf
-        Teacher_UpdateAnimationFrame()
-        Return
-    EndIf
+    ; Marche libre hors classe (clic sur le sol, US #1165) : la pose d'arret
+    ; est prise plus bas, a l'arrivee.
+    If NavRoom_UpdateFreeWalk() Then Return
 
     ; Release (#1090) : deplacement au clavier (ZQSD), gel de James (Ctrl) et
     ; copie de ses coordonnees (²) sont des outils de developpement. La touche C
@@ -580,6 +577,9 @@ Func Teacher_Update()
 
         $g_tScene[$SCENE_PROF_X] += $fMoveX
         $g_tScene[$SCENE_PROF_Y] += $fMoveY
+        If $fMoveX <> 0 Or $fMoveY <> 0 Then
+            Teacher_AdvanceWalkCadence(WalkCadence_PxPerSecToCasesPerFrame($JAMES_MOVE_SPEED, $NAV_CASE_WORLD_LENGTH), $fDeltaSeconds * 1000)
+        EndIf
         If($fMoveX <> 0 Or $fMoveY <> 0) Then
             ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
         EndIf
@@ -730,18 +730,17 @@ EndFunc
 
 ; Resout le triplet (scene_type, couch_node, exit_node) du REST pour la scene
 ; active. Renvoie True si la scene courante supporte REST (staff_room ou
-; home), False sinon. Les nodes references sont initialises par
-; ScenePath_EnsureGraphsInitialized (appele au boot via Game_Init).
+; home), False sinon. Reperes de NavRoom.au3 (US #1165).
 Func Teacher_ResolveCurrentRestContext(ByRef $iSceneType, ByRef $iCouchNode, ByRef $iExitNode)
     If Scene_IsStaffRoom() Then
         $iSceneType = $SCENE_TYPE_STAFF_ROOM
-        $iCouchNode = $STAFF_ROOM_PATH_NODE_REST_COUCH
-        $iExitNode = $STAFF_ROOM_PATH_NODE_REST_EXIT
+        $iCouchNode = $NAV_STAFF_SPOT_REST_COUCH
+        $iExitNode = $NAV_STAFF_SPOT_REST_EXIT
         Return True
     ElseIf Scene_IsHome() Then
         $iSceneType = $SCENE_TYPE_HOME
-        $iCouchNode = $HOME_PATH_NODE_REST_COUCH
-        $iExitNode = $HOME_PATH_NODE_REST_EXIT
+        $iCouchNode = $NAV_HOME_SPOT_REST_COUCH
+        $iExitNode = $NAV_HOME_SPOT_REST_EXIT
         Return True
     EndIf
     Return False
@@ -784,13 +783,13 @@ EndFunc
 Func Teacher_ResolveCurrentCorrectContext(ByRef $iSceneType, ByRef $iChairNode, ByRef $iExitNode)
     If Scene_IsStaffRoom() Then
         $iSceneType = $SCENE_TYPE_STAFF_ROOM
-        $iChairNode = $STAFF_ROOM_PATH_NODE_CORRECT_CHAIR
-        $iExitNode  = $STAFF_ROOM_PATH_NODE_CORRECT_EXIT
+        $iChairNode = $NAV_STAFF_SPOT_CORRECT_CHAIR
+        $iExitNode  = $NAV_STAFF_SPOT_CORRECT_EXIT
         Return True
     ElseIf Scene_IsHome() Then
         $iSceneType = $SCENE_TYPE_HOME
-        $iChairNode = $HOME_PATH_NODE_CORRECT_CHAIR
-        $iExitNode  = $HOME_PATH_NODE_CORRECT_CHAIR_EXIT
+        $iChairNode = $NAV_HOME_SPOT_CORRECT_CHAIR
+        $iExitNode  = $NAV_HOME_SPOT_CORRECT_CHAIR_EXIT
         Return True
     EndIf
     Return False
@@ -801,13 +800,13 @@ EndFunc
 Func Teacher_ResolveCurrentShareContext(ByRef $iSceneType, ByRef $iComputerExitNode, ByRef $iComputerNode)
     If Scene_IsStaffRoom() Then
         $iSceneType = $SCENE_TYPE_STAFF_ROOM
-        $iComputerExitNode = $STAFF_ROOM_PATH_NODE_COMPUTER_EXIT
-        $iComputerNode = $STAFF_ROOM_PATH_NODE_COMPUTER
+        $iComputerExitNode = $NAV_STAFF_SPOT_COMPUTER_EXIT
+        $iComputerNode = $NAV_STAFF_SPOT_COMPUTER
         Return True
     ElseIf Scene_IsHome() Then
         $iSceneType = $SCENE_TYPE_HOME
-        $iComputerExitNode = $HOME_PATH_NODE_COMPUTER_EXIT
-        $iComputerNode = $HOME_PATH_NODE_COMPUTER
+        $iComputerExitNode = $NAV_HOME_SPOT_COMPUTER_EXIT
+        $iComputerNode = $NAV_HOME_SPOT_COMPUTER
         Return True
     EndIf
     Return False
@@ -1005,6 +1004,9 @@ Func Teacher_MoveTowardTarget($iTargetX, $iTargetY)
     Local $fStepRatio = $fSpeed / $fDistance
     $g_tScene[$SCENE_PROF_X] += $fDeltaX * $fStepRatio
     $g_tScene[$SCENE_PROF_Y] += $fDeltaY * $fStepRatio
+    ; Cadence de marche a la vitesse reelle (US #1162), ramenee en cases/image.
+    Teacher_AdvanceWalkCadence(WalkCadence_PxPerSecToCasesPerFrame($fSpeed / Engine_GetMoveDeltaSeconds(), $NAV_CASE_WORLD_LENGTH), _
+            Engine_GetMoveDeltaSeconds() * 1000)
 
     $g_tScene[$SCENE_PROF_FACING_BACK] = ($fDeltaY < 0)
     $g_tScene[$SCENE_PROF_FLIP_X] = ($fDeltaX <= 0)
@@ -1092,6 +1094,16 @@ EndFunc
 ; Clip vu au dernier tick : une animation posee directement dans
 ; $SCENE_PROF_ANIM, sans Teacher_SetAnimation, relance aussi son horloge.
 Global $g_iTeacherClipAnimSeen = -1
+; Marche de James (US #1162) : minuterie et image du clip de marche, avancees au
+; pas par Teacher_AdvanceWalkCadence (walkAnimTimer de l'original).
+Global $g_fTeacherWalkAnimTimer = 0
+Global $g_iTeacherWalkStep = 0
+
+; Une image de deplacement de James a la vitesse $fSpeed (cases par image) : la
+; cadence du clip de marche suit la vitesse (Teacher.update, US #1162).
+Func Teacher_AdvanceWalkCadence($fSpeed, $fDeltaMs)
+    $g_iTeacherWalkStep += WalkCadence_TeacherAdvance($g_fTeacherWalkAnimTimer, $fSpeed, $fDeltaMs)
+EndFunc
 
 Func Teacher_SetAnimation($iAnim)
     If $g_tScene[$SCENE_PROF_ANIM] = $iAnim Then
@@ -1106,8 +1118,8 @@ EndFunc
 
 ; Fait avancer l'image de James (issue #1141). $SCENE_PROF_FRAME est une COLONNE
 ; de la feuille, c.-a-d. une image distincte du clip. Trois rythmes :
-;   - marche : la sequence de l'original a cadence fixe ($WALK_FRAME_DEFAULT_MS par
-;     etape) -- l'original la fait avancer au pas, pas a sa timeline ;
+;   - marche : la sequence de l'original, avancee au pas selon la vitesse
+;     (Teacher_AdvanceWalkCadence, US #1162) -- pas a sa timeline ;
 ;   - cadence imposee par une cinematique ($g_iTeacherCutsceneAnimFrameMs) : les
 ;     colonnes en boucle a ce rythme, comme avant #1141 ;
 ;   - sinon : la sequence de l'original avec ses durees par image et son mode de
@@ -1121,14 +1133,22 @@ Func Teacher_UpdateAnimationFrame()
 
     Local $iAnim = $g_tScene[$SCENE_PROF_ANIM]
     If $iAnim <> $g_iTeacherClipAnimSeen Then
+        ; Il se met a marcher : le clip de marche repart de sa premiere image
+        ; (passer de face a dos garde le pas en cours).
+        If Teacher_IsWalkAnimation($iAnim) And Not Teacher_IsWalkAnimation($g_iTeacherClipAnimSeen) Then
+            $g_iTeacherWalkStep = 0
+            $g_fTeacherWalkAnimTimer = 0
+        EndIf
         $g_iTeacherClipAnimSeen = $iAnim
         $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
     EndIf
     Local $iElapsed = Int(TimerDiff($g_tScene[$SCENE_PROF_ANIM_TIMER]))
 
     If Teacher_IsWalkAnimation($iAnim) Then
+        ; L'image avance au pas (Teacher_AdvanceWalkCadence), pas a l'horloge.
         Local $iSteps = JamesClip_GetStepCount($iAnim)
-        $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetStepColumn($iAnim, Mod(Int($iElapsed / $WALK_FRAME_DEFAULT_MS), $iSteps))
+        If $iSteps < 1 Then $iSteps = 1
+        $g_tScene[$SCENE_PROF_FRAME] = JamesClip_GetStepColumn($iAnim, Mod($g_iTeacherWalkStep, $iSteps))
         Return
     EndIf
 
@@ -1156,29 +1176,6 @@ Func Teacher_IsWalkAnimation($iAnim)
             Return True
     EndSwitch
     Return False
-EndFunc
-
-; Boucle de pas de James liee physiquement au deplacement (issue #640). Appelee
-; une fois par frame apres la mise a jour de James. On declenche les pas quand la
-; position monde a reellement change cette frame ET que l'anim courante est une
-; anim de marche. Comme tous les chemins de mouvement (clavier, chemin auto,
-; cutscene) ecrivent $SCENE_PROF_X/Y et une anim WALK_*, le son suit sans qu'on
-; ait a jumeler play/stop a chaque site. Le double critere ecarte deux faux pas :
-;   - teleportation : grand saut d'1 frame, mais hors anim de marche ;
-;   - anim de marche affichee a l'arret : anim de marche, mais position immobile.
-Func Teacher_UpdateFootstepSound()
-    Static Local $fPrevX = -99999, $fPrevY = -99999
-    Local $fX = $g_tScene[$SCENE_PROF_X]
-    Local $fY = $g_tScene[$SCENE_PROF_Y]
-    Local $bMoved = (Abs($fX - $fPrevX) > 0.01 Or Abs($fY - $fPrevY) > 0.01)
-    $fPrevX = $fX
-    $fPrevY = $fY
-    ; Boucle PARTAGEE avec les eleves (US #912) : un eleve qui traverse la salle
-    ; (appel au tableau, changement de place, sortie de cours) fait des pas lui
-    ; aussi, y compris quand James est immobile. Un seul alias sonore pour tout
-    ; le monde : les pas tournent tant qu'au moins un marcheur avance.
-    Sound_SetFootstepsActive(($bMoved And Teacher_IsWalkAnimation($g_tScene[$SCENE_PROF_ANIM])) _
-            Or StudentWalk_IsAnyWalking())
 EndFunc
 
 ; Nombre d'images distinctes (colonnes) d'un clip de James.
