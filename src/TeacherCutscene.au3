@@ -1832,16 +1832,20 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
             If Teacher_IsDrawnSickInBed() Then $iAnchorX += Render_ScaledOffset($JAMES_SICK_BED_SAY_DX)
             Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
             If $g_bTeacherCutsceneSayLeft Then
-                ; A gauche de la tete, pointe a hauteur du visage, la bulle monte
-                ; depuis la pointe (ay = h - 10 de l'original). Trop pres du bord
-                ; gauche de la vue, elle passe a droite de James (meme ecart)
-                ; plutot que d'etre recadree sur son visage.
-                $g_iPopupLateralFlipAnchorX = $iAnchorX - Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX)
-                Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX), _
+                ; Iso.ambiant(str, left = true) : a gauche de la tete, pointe a
+                ; hauteur du visage, 10 px au-dessus du bas de la bulle, qui monte
+                ; depuis elle ; au-dela de 3 lignes (textHeight > 60), la pointe
+                ; remonte et la bulle s'etend aussi vers le bas. Largeur : celle de
+                ; l'original, bornee a la place laissee a gauche de James -- la
+                ; bulle s'allonge en hauteur au lieu d'etre recadree sur lui.
+                Local $iTipX = $iAnchorX + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX)
+                Local $iMaxTextW = $iTipX - $POPUP_POINTER_H - $POPUP_MARGIN - 2 * 2
+                If $iMaxTextW > $JAMES_SAY_LEFT_MAX_W Then $iMaxTextW = $JAMES_SAY_LEFT_MAX_W
+                If $iMaxTextW < $JAMES_SAY_LEFT_MIN_W Then $iMaxTextW = $JAMES_SAY_LEFT_MIN_W
+                Render_DrawSimpleHelperPopupToGraphics($hLayer, $iTipX, _
                         $iAnchorY + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DY), $g_sTeacherCutsceneSayText, $iSayBg, True, _
-                        $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, 0, $JAMES_SAY_LEFT_MAX_W, False, 0, _
-                        $POPUP_POINTER_RIGHT, Render_ScaledSize(10))
-                $g_iPopupLateralFlipAnchorX = -1
+                        $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, 0, $iMaxTextW, False, 0, _
+                        $POPUP_POINTER_RIGHT, Render_ScaledSize(10), $JAMES_SAY_LEFT_TALL_TEXT_H)
             Else
                 Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
             EndIf

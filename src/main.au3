@@ -201,6 +201,10 @@ Global Const $JAMES_SICK_BED_SAY_DX = 5
 Global Const $JAMES_SAY_LEFT_TIP_DX = -22
 Global Const $JAMES_SAY_LEFT_TIP_DY = 8
 Global Const $JAMES_SAY_LEFT_MAX_W = 160
+; Plancher de largeur si James colle au bord gauche de la vue.
+Global Const $JAMES_SAY_LEFT_MIN_W = 40
+; Au-dela de 3 lignes de texte (logiques), la bulle s'etend aussi sous la pointe.
+Global Const $JAMES_SAY_LEFT_TALL_TEXT_H = 40
 ; REGLE GENERALE (US #893) : la bulle d'un ELEVE ne prend pas le gris ci-dessus,
 ; son fond suit le SEXE de celui qui parle. Ce sont les deux teintes des noms a la
 ; correction des copies ($TEACHER_CORRECT_NAME_BOY_COLOR / _GIRL_COLOR, plus bas
@@ -1508,11 +1512,6 @@ Global Const $POPUP_RISE_PX = 5
 ; Bounding box de la derniere popup dessinee, rapportee par Render_DrawPopupChrome
 ; (ou par l'appelant pour une popup rectangulaire) et lue par PopupAnim_EndLayer
 ; pour ne compositer que cette zone du calque plein ecran.
-; Popup laterale : ancre de repli du cote oppose (-1 = aucune). Pose par
-; l'appelant le temps d'un dessin : si la popup deborde de la vue de son cote,
-; elle passe de l'autre cote de cette ancre au lieu d'etre recadree par-dessus
-; le personnage (bulle du tableau, issue #1179).
-Global $g_iPopupLateralFlipAnchorX = -1
 Global $g_iPopupBoundsX = 0
 Global $g_iPopupBoundsY = 0
 Global $g_iPopupBoundsW = 0
