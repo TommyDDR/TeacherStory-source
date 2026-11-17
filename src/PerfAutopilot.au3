@@ -132,6 +132,6 @@ Func PerfAutopilot_Update()
 
     If TimerDiff($g_hPerfApLogTimer) >= 500 Then
         $g_hPerfApLogTimer = TimerInit()
-        PerfAutopilot_Log($sPhase & " | " & $g_tEngine[$ENGINE_LAST_FPS] & "fps | " & Perf_GetSummary())
+        PerfAutopilot_Log($sPhase & " | " & $g_tEngine[$ENGINE_LAST_FPS] & "fps | " & Perf_GetFullSummary())
     EndIf
 EndFunc

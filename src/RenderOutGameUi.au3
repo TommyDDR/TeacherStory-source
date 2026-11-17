@@ -662,6 +662,10 @@ Func RenderOutGameUi_DrawGameView()
         Return
     EndIf
 
+    ; Page « reste » du profiler (issue #1191) : ce qui tourne entre les sections
+    ; sc / hd / ov / bl. Gardees en ligne, un test chacune profiler eteint.
+    Local $bPerf = $g_bPerfEnabled
+    If $bPerf Then Perf_Begin($PERF_SECTION_RE_CLEAR)
     Local $hFinalGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
     Local $iFinalWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
     Local $iFinalHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
@@ -687,9 +691,11 @@ Func RenderOutGameUi_DrawGameView()
     EndIf
 
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
+    If $bPerf Then Perf_End($PERF_SECTION_RE_CLEAR)
     Perf_Begin($PERF_SECTION_SCENE)
     Render_DrawScene()
     Perf_End($PERF_SECTION_SCENE)
+    If $bPerf Then Perf_Begin($PERF_SECTION_RE_UNDER_HUD)
     ; Retour a l'identite par reset explicite (et non translate(-shake)) : garantit
     ; que le HUD/splash repartent de l'identite meme si un miroir de sprite a
     ; reinitialise le transform pendant Render_DrawScene, sinon le shake fuyait sur
@@ -709,10 +715,12 @@ Func RenderOutGameUi_DrawGameView()
     ; voile des cinematiques.
     HomeLight_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
     TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+    If $bPerf Then Perf_End($PERF_SECTION_RE_UNDER_HUD)
 
     Perf_Begin($PERF_SECTION_HUD)
     Render_DrawHud()
     Perf_End($PERF_SECTION_HUD)
+    If $bPerf Then Perf_Begin($PERF_SECTION_RE_BANNERS)
 
     ; Composit de l'assistant selectionne : figee a l'ecran (hors shake, comme le
     ; HUD), dessine avant les overlays pour etre couvert par le fondu de scene.
@@ -724,6 +732,7 @@ Func RenderOutGameUi_DrawGameView()
     GoodMorningSplash_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
+    If $bPerf Then Perf_End($PERF_SECTION_RE_BANNERS)
     Perf_Begin($PERF_SECTION_OVERLAYS)
     Render_DrawOverlays()
     TeacherCutscene_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -733,6 +742,7 @@ Func RenderOutGameUi_DrawGameView()
     PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStudentDetailOverlays()
     Perf_End($PERF_SECTION_OVERLAYS)
+    If $bPerf Then Perf_Begin($PERF_SECTION_RE_POPUPS)
     ; Reset explicite (cf. plus haut) : identite garantie pour les overlays plein
     ; ecran suivants (ValeurTableau, BuyPopup, ErrorOverlay...) quoi qu'aient fait
     ; les miroirs de sprite dans les overlays de scene (#703).
@@ -771,6 +781,7 @@ Func RenderOutGameUi_DrawGameView()
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iFinalHeight
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] = $iFinalWorldViewHeight
+    If $bPerf Then Perf_End($PERF_SECTION_RE_POPUPS)
 
     Perf_Begin($PERF_SECTION_VIEW_BLIT)
     ; La game view est opaque -- par son effacement au $BG_COLOR, ou par le blit
