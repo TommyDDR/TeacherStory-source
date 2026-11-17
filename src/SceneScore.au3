@@ -42,6 +42,10 @@ Global Const $SCS_SLAM_DUST_RADIUS = 15
 Global Const $SCS_DEATH_DUST_X = 200
 Global Const $SCS_DEATH_DUST_Y = 100
 Global Const $SCS_DEATH_DUST_RADIUS = 200
+; Calage en unites monde du point d'emission, applique apres conversion vers la
+; salle active : la projection seule tombait trop a droite et trop bas.
+Global Const $SCS_DEATH_DUST_WORLD_DX = -30
+Global Const $SCS_DEATH_DUST_WORLD_DY = -20
 
 ; Bandeaux de fin de cours et de crise de nerfs (issue #1175) : le splash du jeu
 ; d'avant #1138 (texte + contour) remplace le fx.bigText de l'original, illisible.
@@ -227,6 +231,8 @@ Func SceneScore_CbDustCeil($iX = 0, $iY = 0, $iRadius = 0, $iArg4 = 0)
     NavClass_GetOrigin($iOx, $iOy)
     Local $fWorldX = 0, $fWorldY = 0
     NavGrid_CaseToFeet($fCaseX, $fCaseY, $iOx, $iOy, $fWorldX, $fWorldY)
+    $fWorldX += $SCS_DEATH_DUST_WORLD_DX
+    $fWorldY += $SCS_DEATH_DUST_WORLD_DY
     Fx_DustCeil(Gfx_WorldToLayerX($fWorldX), Gfx_WorldToLayerY($fWorldY), Int($iRadius))
 EndFunc
 
