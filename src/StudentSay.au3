@@ -120,9 +120,14 @@ Func StudentSay_Draw($hGraphics)
     Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
     Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
 
+    ; Meme replique au meme endroit : le calque de la bulle est repose tel quel,
+    ; sans refaire son dessin a chaque frame (issue #1193).
+    Local $iBgColor = StudentSay_GetBgColor($iStudent)
+    Local $sKey = $g_sStudentSayText & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $iBgColor
+    If PopupAnim_ReuseLayer($hGraphics, "student_say", $sKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "student_say")
     Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sStudentSayText, _
-            StudentSay_GetBgColor($iStudent), True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, _
+            $iBgColor, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, _
             $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
-    PopupAnim_EndLayer($hGraphics, "student_say", False)
+    PopupAnim_EndLayer($hGraphics, "student_say", False, $sKey)
 EndFunc

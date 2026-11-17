@@ -68,7 +68,11 @@ Func TurnEndWarning_DrawOverlay($hGraphics)
     ; rester a l'ecran (sinon coupee a droite), le pointeur reste sur le compteur.
     Local $iAnchorX = Render_HudScaled(302.5)
     Local $iAnchorY = $g_tEngine[$ENGINE_HUD_TOP] + Render_HudScaled(30)
+    ; Meme alerte au meme endroit : son calque est repose tel quel, sans refaire
+    ; son dessin a chaque frame (issue #1193).
+    Local $sKey = $sContent & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "turn_end_warning", $sKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "turn_end_warning")
     Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sContent, $COLOR_POPUP_WARNING_BG, False, $COLOR_POPUP_BORDER, false, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 150)
-    PopupAnim_EndLayer($hGraphics, "turn_end_warning", False)
+    PopupAnim_EndLayer($hGraphics, "turn_end_warning", False, $sKey)
 EndFunc
