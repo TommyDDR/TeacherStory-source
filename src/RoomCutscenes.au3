@@ -95,7 +95,7 @@ Func Room_IsTeacherBehindShareChairForScene($iSceneType)
 EndFunc
 
 ; En sortant de la chaise, James passe devant elle des que ses pieds sont plus
-; bas que le pied de la chaise ($iChairBottomY, monde) (issue #1179).
+; bas que le seuil $iChairBottomY (monde, mi-hauteur de la chaise) (issue #1179).
 ; Un changement de reponse invalide la couche statique, ou la chaise est cuite
 ; quand elle passe derriere James.
 Global $g_iShareChairBehindLast = -1

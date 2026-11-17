@@ -174,13 +174,15 @@ Func Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair)
     Return (Not $bSharingExperience Or $bReturningChair)
 EndFunc
 
-; $iChairWorldY : coin haut de la chaise (monde) ; son pied sert de seuil quand
-; James en sort (Room_IsTeacherBehindShareChairAt, issue #1179).
+; $iChairWorldY : coin haut de la chaise (monde) ; sa mi-hauteur sert de seuil
+; quand James en sort (Room_IsTeacherBehindShareChairAt, issue #1179) : assis,
+; ses pieds sont au-dessus ; des qu'il descend, il passe devant (le pied de la
+; chaise etait trop bas, elle le couvrait jusqu'a la fin de la sortie).
 Func Render_ShouldDrawShareExperienceChairInFrontOfTeacher($iSceneType, $bSharingExperience, $bReturningChair, $iChairWorldY)
     If Not Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) Then
         Return False
     EndIf
-    Return Room_IsTeacherBehindShareChairAt($iSceneType, $iChairWorldY + Render_GetAssetHeight($ASSET_CHAISE_PROF))
+    Return Room_IsTeacherBehindShareChairAt($iSceneType, $iChairWorldY + Int(Render_GetAssetHeight($ASSET_CHAISE_PROF) / 2))
 EndFunc
 
 Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)
@@ -494,11 +496,8 @@ Func Render_DrawRoomChrono()
     If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
         Return
     EndIf
-    ; Tant qu'une bulle de dialogue est a l'ecran (replique de James / du decor, ou
-    ; d'Einstein en salle des profs), on masque le chrono et le bouton orange.
-    If TeacherCutscene_IsSaying() Or StaffRoom_IsEinsteinSaying() Or StaffRoom_IsPeggySaying() Or StaffRoom_IsEddySaying() Then
-        Return
-    EndIf
+    ; Une bulle de dialogue a l'ecran ne masque plus le chrono ni le bouton
+    ; orange (retour de jeu, issue #1179).
     If $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] Then
         Return
     EndIf
