@@ -88,6 +88,13 @@
 ; Postes, arrivee, sortie et balade des assistants de cours (#1164). Sans
 ; dependance au jeu (tests/test_helper_rules.au3).
 #include "HelperRules.au3"
+; Couts en budget de « Plus de choix », de l'engagement d'un assistant et du
+; changement d'assistants (#1198). Sans dependance au jeu
+; (tests/test_budget_rules.au3).
+#include "BudgetRules.au3"
+; Nouveau tirage des assistants proposes (#1198). Sans dependance au jeu
+; (tests/test_helper_offer_rules.au3).
+#include "HelperOfferRules.au3"
 ; Cadences et vitesses des acteurs de rue et du dirlo (#1166). Sans dependance
 ; au jeu (tests/test_street_rules.au3).
 #include "StreetRules.au3"

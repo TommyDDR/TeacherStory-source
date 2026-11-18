@@ -549,12 +549,10 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
     Local $iX = Render_HudScaled($iSlotX)
     Local $iY = $iHudY + Render_HudScaled($iSlotY) - Render_HudScaledOffset($iLiftPx)
     Local $iItemIndex = Hud_GetBottomItemIndex($iSlotX, $iSlotY)
+    ; Un objet vide affiche « Achat » partout, hors classe compris : il s'y achete
+    ; aussi, meme s'il ne s'y utilise pas (issue #1198).
     Local $bOutOfStock = ($iCount <= 0)
     Local $bDrawGrayscale = Hud_ShouldDrawItemGrayscale($iItemIndex)
-
-    If Scene_IsRestRoom() And $iItemIndex > 0 Then
-        $bOutOfStock = False
-    EndIf
 
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ITEM, $iItemIndex, $iHudY, $iLiftPx)
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
@@ -989,7 +987,7 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
     EndIf
 
     Local $iRoster = Int($g_aStaffRoomAssistantSlots[$iSlotIndex])
-    Local $sTitle = "Engager le surveillant pour le cours suivant"
+    Local $sTitle = L10n_Get("ChooseHelperTitle", __L10n_P("sname", Assistants_GetShortName($iRoster)))
     Local $sBodyText = Assistants_GetDescription($iRoster)
     If $sBodyText = "" Then
         Return
@@ -1630,13 +1628,24 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         Return True
     EndIf
     If $iType = $HUD_SLOT_SKILL_ADD Then
+        ; « Plus de choix » se paie en budget (issue #1198) : popup de
+        ; confirmation au premier achat du cours, achat direct ensuite.
         If Skills_IsHudAddSlotUsable() Then
-            Return Skills_TryUseHudAddSlot()
+            Return Skills_RequestMoreChoices()
         EndIf
         Return True
     EndIf
-    If Scene_IsSchool() And $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
-        Return BuyPopup_Open($iIndex)
+    If $iType = $HUD_SLOT_ITEM And $iIndex >= 0 And $iIndex < 3 And Scene_GetProfItemCount($iIndex) <= 0 Then
+        If Scene_IsSchool() Then
+            Return BuyPopup_Open($iIndex)
+        EndIf
+        ; Hors classe aussi, un objet vide s'achete au clic (issue #1198), meme
+        ; l'eponge et le twinoide qui ne s'y utilisent pas. Pas de livreur hors
+        ; classe : les objets sont credites tout de suite. En arret maladie,
+        ; rien ne s'achete.
+        If Scene_IsRestRoom() And Not Mission_IsCurrentSceneSickLeave() Then
+            Return BuyPopup_Open($iIndex)
+        EndIf
     EndIf
     ; Hors classe, l'eponge et le twinoide ne sont pas grises mais restent
     ; inutilisables : le clic ouvre l'overlay d'erreur et est consomme, il ne
@@ -1644,6 +1653,13 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     If Scene_IsRestRoom() And $iType = $HUD_SLOT_ITEM And $iIndex > 0 Then
         ErrorOverlay_Show("_Err_CantUseObjectHere")
         Return True
+    EndIf
+    ; Hors classe, les slots d'action sont les assistants proposes puis le bouton
+    ; « Changer les assistants » : le clic ouvre la popup d'achat (issue #1198).
+    ; Traite avant le test de disponibilite : une fois un assistant engage, ces
+    ; slots ne sont plus disponibles, mais le clic doit rester consomme.
+    If Scene_IsRestRoom() And $iType = $HUD_SLOT_ACTION Then
+        Return StaffRoom_HandleActionSlotClick($iIndex)
     EndIf
     If Not Hud_IsSlotAvailable($iType, $iIndex) Then
         Return False
@@ -1657,24 +1673,13 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     EndIf
     If $iType = $HUD_SLOT_SKILL Then
         Local $iHudSkillId = Skills_GetHudSlotSkillId($iIndex)
-        If Scene_IsRestRoom() And Skills_IsAssistantSlotClickTargetRequired($iHudSkillId) Then
-            ; Keep the skill selected, the assistant slot click will resolve it.
-        ElseIf Skills_IsDebugAttackSlotIndex($iIndex) And DebugAttackPicker_IsAwaitingStudent() Then
+        If Skills_IsDebugAttackSlotIndex($iIndex) And DebugAttackPicker_IsAwaitingStudent() Then
             ; Slot debug (US #1016) : une attaque attend son lanceur, un re-clic
             ; sur le slot annule -- on laisse la bascule ci-dessous s'en charger
             ; plutot que de rouvrir le selecteur.
         ElseIf Not Skills_IsStudentClickTargetRequired($iHudSkillId) Then
             Return Skills_TryUseHudSlot($iIndex)
         EndIf
-    EndIf
-    If $iType = $HUD_SLOT_ACTION And Scene_IsRestRoom() Then
-        If Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
-            Return Skills_UseSelectedHudSkillOnAssistantSlot($iIndex)
-        EndIf
-        ; En rest room, les slots d'action sont les assistants proposes : un clic
-        ; choisit directement l'assistant (pas de pre-selection "en attente").
-        StaffRoom_SelectAssistantSlot($iIndex)
-        Return True
     EndIf
     If $iType = $HUD_SLOT_ACTION And Scene_IsSchool() Then
         Local $iActionSkillId = Skills_GetHudActionSlotSkillId($iIndex)
@@ -1693,7 +1698,6 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         Local $bWasAwaitingTarget = (Skills_IsSelectedHudSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() _
-                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot() _
                 Or Hud_IsSpongeSelected())
         Hud_ClearSelection()
         If $bWasAwaitingTarget Then
@@ -1713,7 +1717,6 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         If Skills_IsSelectedHudSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentTarget() _
                 Or Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() _
-                Or Skills_IsSelectedHudSkillAwaitingAssistantSlot() _
                 Or Hud_IsSpongeSelected() Then
             Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
         EndIf
@@ -2020,6 +2023,11 @@ Func Hud_GetSlotAsset($iType, $iIndex)
 
         Case $HUD_SLOT_ACTION
             If Scene_IsRestRoom() Then
+                ; Dernier slot : « Changer les assistants », a l'icone « + » de
+                ; « Plus de choix » (la meme image dans l'original).
+                If StaffRoom_IsRerollSlot($iIndex) Then
+                    Return ($g_aAssets[$ASSET_SKILL_ADD] <> 0) ? $ASSET_SKILL_ADD : -1
+                EndIf
                 Return StaffRoom_GetAssistantAsset($iIndex)
             EndIf
             Return Skills_GetHudActionSlotAsset($iIndex)
@@ -2232,6 +2240,11 @@ Func Hud_GetActionSlotCount()
         ; retire les slots du dessin, du hit-test et du recentrage de la rangee.
         If Mission_IsCurrentSceneSickLeave() Then
             Return 0
+        EndIf
+        ; Les assistants proposes, puis le bouton « Changer les assistants »
+        ; quand il y a des assistants a changer (issue #1198).
+        If StaffRoom_GetRerollSlotIndex() >= 0 Then
+            Return UBound($g_aStaffRoomAssistantSlots) + 1
         EndIf
         Return UBound($g_aStaffRoomAssistantSlots)
     EndIf

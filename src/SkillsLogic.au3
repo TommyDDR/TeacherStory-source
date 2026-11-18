@@ -72,8 +72,11 @@ Global $g_aSkillsCachedSchoolVisible[0]
 Global $g_aSkillsCachedHudActions[0]
 Global $g_aSkillsCachedOffClassSkills[0]
 Global $g_iSkillsCachedHudAddSkill = -1
-Global $g_iSkillsPendingAssistantSlot = -1
 Global $g_iProfSkillTempBonus = 0
+; « Plus de choix » a deja ete paye pendant ce cours (issue #1198) : seul le
+; premier achat du cours passe par la popup de confirmation. Jamais sauvegarde :
+; une partie rechargee redemande la confirmation.
+Global $g_bSkillsMoreChoicesBought = False
 ; Tirage de la main bloque tant que la cinematique d'arrivee en classe joue : la
 ; main n'est tiree (et animee en roulette) qu'a la fin de l'entree (issue #325).
 Global $g_bSkillsRollPendingArrival = False
@@ -122,8 +125,8 @@ Func Skills_LoadCache()
     $g_iSkillsCachedHudAddSkill = -1
     $g_iSkillsLastTeacherDamageStudent = -1
     $g_iSkillsLastTeacherDamageAmount = 0
-    $g_iSkillsPendingAssistantSlot = -1
     $g_iProfSkillTempBonus = 0
+    $g_bSkillsMoreChoicesBought = False
 
     If Not SkillsDb_LoadDefinitions($aSkillRows) Then
         Return False
@@ -913,6 +916,37 @@ Func Skills_TryUseHudAddSlot()
     Return Skills_UseNoTargetSkill($iSkillId)
 EndFunc
 
+; Clic sur « Plus de choix » (issue #1198). Le premier achat du cours passe par
+; la popup de confirmation ancree a James ; les suivants achetent directement.
+; Le clic est consomme dans tous les cas.
+Func Skills_RequestMoreChoices()
+    If Skills_GetHudAddSlotSkillId() < 0 Then
+        Return True
+    EndIf
+    If BudgetRules_MoreSlotsNeedsConfirm($g_bSkillsMoreChoicesBought) Then
+        ; Une action en attente de cible est abandonnee avant d'ouvrir la popup.
+        Hud_ClearSelection()
+        Return BuyPopup_OpenMoreSlots()
+    EndIf
+    Return Skills_BuyMoreChoices()
+EndFunc
+
+; Achat de « Plus de choix » : clic direct, ou validation de la popup. Le budget
+; est verifie et debite par l'action elle-meme (Skills_HandleMoreChoicesAction).
+; L'achat ne compte comme « deja fait pendant ce cours » que si le budget le
+; couvrait : un refus redemandera la confirmation.
+Func Skills_BuyMoreChoices()
+    $g_bSkillsMoreChoicesBought = BudgetRules_MoreSlotsBoughtAfter($g_bSkillsMoreChoicesBought, _
+            Int($g_tScene[$SCENE_PROF_BUDGET]))
+    Skills_TryUseHudAddSlot()
+    Return True
+EndFunc
+
+; Debut d'un cours : « Plus de choix » redemandera sa confirmation.
+Func Skills_ResetMoreChoicesPurchase()
+    $g_bSkillsMoreChoicesBought = False
+EndFunc
+
 Func Skills_GetSelectedHudActionSkillId()
     If $g_iHudSelectedType <> $HUD_SLOT_ACTION Then
         Return -1
@@ -1050,46 +1084,6 @@ Func Skills_TryUseHudActionSlot($iSlotIndex)
     EndIf
 
     Return Skills_UseNoTargetSkill($iSkillId)
-EndFunc
-
-Func Skills_IsAssistantSlotClickTargetRequired($iSkillId)
-    Return (StringLower(String(Skills_GetSkillLogicKey($iSkillId))) = "offclass_choose_assistants")
-EndFunc
-
-Func Skills_IsSelectedHudSkillAwaitingAssistantSlot()
-    If Not Scene_IsRestRoom() Then
-        Return False
-    EndIf
-    If $g_iHudSelectedType <> $HUD_SLOT_SKILL Then
-        Return False
-    EndIf
-
-    Local $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
-    If $iSkillId < 0 Then
-        Return False
-    EndIf
-
-    Return Skills_IsAssistantSlotClickTargetRequired($iSkillId)
-EndFunc
-
-Func Skills_UseSelectedHudSkillOnAssistantSlot($iSlotIndex)
-    If Not Skills_IsSelectedHudSkillAwaitingAssistantSlot() Then
-        Return False
-    EndIf
-    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
-        $g_sSkillsLastError = "Assistant indisponible."
-        Return False
-    EndIf
-
-    Local $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
-    If $iSkillId < 0 Then
-        Return False
-    EndIf
-
-    $g_iSkillsPendingAssistantSlot = Int($iSlotIndex)
-    Local $bOk = Skills_UseSkill($iSkillId, -1)
-    $g_iSkillsPendingAssistantSlot = -1
-    Return $bOk
 EndFunc
 
 Func Skills_UseSelectedHudSkillOnStudent($iStudent)
@@ -2178,7 +2172,7 @@ Func Skills_IsSupportedScriptedLogic($sLogicKey)
     Switch StringLower(String($sLogicKey))
         Case "event_hand_raise", "event_answer", "pick_up", "buy", "more_choices", "select_favorite", _
                 "swap_students", "counter_attack", "offclass_rest", "offclass_correct_copies", "offclass_share_experience", "offclass_go_to_class", _
-                "offclass_sick_leave", "offclass_change_assistants", "offclass_choose_assistants", "add_actions", "assistant"
+                "offclass_sick_leave", "offclass_change_assistants", "add_actions", "assistant"
             Return True
     EndSwitch
     Return False
@@ -3425,36 +3419,15 @@ Func Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
         Case "offclass_sick_leave"
             Return Teacher_StartSickLeaveAction()
         Case "offclass_change_assistants"
-            ; Re-tirer les offres = re-choisir : on solde le choix courant (le
-            ; reset n'est plus porte par StaffRoom_RollAssistantOffers depuis le
-            ; report d'assistant en fin de mission, US #624).
-            $g_iStaffRoomSelectedAssistant = -1
-            Return StaffRoom_RollAssistantOffers()
-        Case "offclass_choose_assistants"
-            Return Skills_HandleChooseAssistantAction()
+            ; Nouveau tirage payant (issue #1198), refuse une fois un assistant
+            ; engage : il n'y a plus rien a choisir.
+            Return StaffRoom_BuyAssistantReroll()
         Case "assistant"
             Return Scene_SummonForeignAssistant()
     EndSwitch
 
     $g_sSkillsLastError = "Action scriptée non implemente."
     Return False
-EndFunc
-
-Func Skills_HandleChooseAssistantAction()
-    If Not Scene_IsRestRoom() Then
-        $g_sSkillsLastError = "Action reservee a la salle des profs ou home."
-        Return False
-    EndIf
-    If $g_iSkillsPendingAssistantSlot < 0 Then
-        $g_sSkillsLastError = "Choisissez un assistant."
-        Return False
-    EndIf
-    If Not StaffRoom_SelectAssistantSlot($g_iSkillsPendingAssistantSlot) Then
-        $g_sSkillsLastError = "Assistant indisponible."
-        Return False
-    EndIf
-
-    Return True
 EndFunc
 
 Func Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iTargetStudent)
@@ -3828,18 +3801,29 @@ Func Skills_GetItemPickupLabel($iItemIndex)
     Return "objet"
 EndFunc
 
+; « Plus de choix » : 2 actions de plus pour ce tour, contre du budget (issue
+; #1198). Budget insuffisant : refus avec le message d'erreur, rien n'est ajoute.
+; Le budget n'est debite qu'une fois les actions reellement ajoutees.
 Func Skills_HandleMoreChoicesAction()
     If Skills_HasTemporaryTurnHandBonus() Then
         $g_sSkillsLastError = "Plus de choix deja utilise."
         Return False
     EndIf
 
-    Local $iAddedCount = Skills_AddTemporaryTurnHandSkills(2)
+    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
+    If Not BudgetRules_CanAfford($iBudget, $BUDGET_COST_MORE_SLOTS) Then
+        $g_sSkillsLastError = "Budget insuffisant."
+        ErrorOverlay_Show("_Err_NotEnoughMoney")
+        Return False
+    EndIf
+
+    Local $iAddedCount = Skills_AddTemporaryTurnHandSkills($BUDGET_MORE_SLOTS_COUNT)
     If $iAddedCount <= 0 Then
         $g_sSkillsLastError = "Aucun emplacement supplementaire disponible."
         Return False
     EndIf
 
+    $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $BUDGET_COST_MORE_SLOTS)
     $g_iProfSkillTempBonus += $iAddedCount
     Skills_InvalidateVisibilityCache()
     Hud_ValidateSelection()
