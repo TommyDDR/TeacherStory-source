@@ -7,6 +7,9 @@
 ; la game view) : la marge tient dans l'espace deja alloue.
 Global Const $STATIC_SCENE_PAD_WORLD_X = 128
 Global Const $STATIC_SCENE_PAD_WORLD_Y = 64
+; Numero de la derniere cuisson de la couche statique : les calques qui en
+; derivent (lumieres en overlay, LightLayers.au3) se refont quand il change.
+Global $g_iStaticSceneBuildId = 0
 ; ============================================================================
 ; Coupe du decor des salles en deux passes (US #830)
 ; ----------------------------------------------------------------------------
@@ -209,6 +212,7 @@ Func Render_RebuildStaticScene()
     $g_tEngine[$ENGINE_STATIC_CAMERA_Y] = $iOriginCameraY
     $g_tEngine[$ENGINE_STATIC_SCENE_TYPE] = Int($g_tScene[$SCENE_ACTIVE_TYPE])
     $g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
+    $g_iStaticSceneBuildId += 1
     Room_ClearShareChairVisualStateDirty()
     HomeDeco_ClearStaticDirty()
 EndFunc

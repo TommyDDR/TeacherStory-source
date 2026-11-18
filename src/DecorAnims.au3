@@ -28,6 +28,13 @@ Global $g_bDecorAnimLoaded = False
 ; Lumiere des fenetres, une feuille par salle : teinte de l'overlay sur son sol
 ; et opacite de l'original, cuite a l'echelle de l'ecran (issue #1246).
 Global $g_ahDecorWindowSunSheets[3]
+; Lumiere des fenetres de la salle active en overlay exact sur le decor de la
+; couche statique (LightLayers_BakeOverlayOnStatic) : par fenetre et par
+; colonne (faisceau large, faisceau etroit), refaite avec la couche statique.
+; La feuille teintee ci-dessus n'en est que le repli (et sert aux salles non
+; actives, cuites dans la couche statique elle-meme).
+Global $g_ahDecorWindowSunLit[4][2]
+Global $g_sDecorWindowSunLitKey = ""
 ; Horloge des animations en boucle (aquarium, horloge) : elles tournent en
 ; continu, sans etat propre.
 Global $g_hDecorAnimClock = 0
@@ -47,7 +54,18 @@ Func DecorAnim_EnsureLoaded()
     Render_RegisterDisposer("DecorAnim_Dispose")
 EndFunc
 
+Func DecorAnim_DisposeWindowSunLit()
+    For $w = 0 To 3
+        For $c = 0 To 1
+            If $g_ahDecorWindowSunLit[$w][$c] <> 0 Then _GDIPlus_BitmapDispose($g_ahDecorWindowSunLit[$w][$c])
+            $g_ahDecorWindowSunLit[$w][$c] = 0
+        Next
+    Next
+    $g_sDecorWindowSunLitKey = ""
+EndFunc
+
 Func DecorAnim_Dispose()
+    DecorAnim_DisposeWindowSunLit()
     For $i = 0 To UBound($g_ahDecorWindowSunSheets) - 1
         If $g_ahDecorWindowSunSheets[$i] <> 0 Then _GDIPlus_BitmapDispose($g_ahDecorWindowSunSheets[$i])
         $g_ahDecorWindowSunSheets[$i] = 0
@@ -166,8 +184,10 @@ Global Const $DECOR_AQUARIUM_ORIGIN_DY = 78
 Global Const $DECOR_WINDOW_SUN_ORIGIN_DX = 5
 Global Const $DECOR_WINDOW_SUN_ORIGIN_DY = -1
 
-; Lumiere d'une fenetre a la colonne $iColumn (-1 = rien).
-Func DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallWorldX, $iWallWorldY, $iWindow, $iColumn)
+; Lumiere d'une fenetre a la colonne $iColumn (-1 = rien). $bLive : salle
+; active, dessinee a chaque image sur sa couche statique deja cuite -- l'overlay
+; peut alors etre exact.
+Func DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallWorldX, $iWallWorldY, $iWindow, $iColumn, $bLive = False)
     If $hGraphics = 0 Or $iColumn < 0 Then Return
     Local $fWorldX = $iWallWorldX + $g_aWallStreetWindowX[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DX
     Local $fWorldY = $iWallWorldY + $g_aWallStreetWindowY[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DY
@@ -179,9 +199,26 @@ Func DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallWorldX, $iWallWorldY, $iW
     Local $iAnim = $DECOR_ANIM_WINDOW_SUN
     Local $iCellW = $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_CELL_W] * $WORLD_RENDER_SCALE
     Local $iCellH = $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_CELL_H] * $WORLD_RENDER_SCALE
+    Local $iCellWorldX = Int($fWorldX) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_X]
+    Local $iCellWorldY = Int($fWorldY) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_Y]
+    If $bLive And $iColumn <= 1 And $iWindow >= 0 And $iWindow <= 3 Then
+        Local $sKey = $iRoom & "|" & LightLayers_StaticKey()
+        If $sKey <> $g_sDecorWindowSunLitKey Then
+            DecorAnim_DisposeWindowSunLit()
+            $g_sDecorWindowSunLitKey = $sKey
+        EndIf
+        If $g_ahDecorWindowSunLit[$iWindow][$iColumn] = 0 Then
+            $g_ahDecorWindowSunLit[$iWindow][$iColumn] = LightLayers_BakeOverlayOnStatic($hSheet, $iColumn * $iCellW, 0, _
+                    $iCellW, $iCellH, $iCellWorldX, $iCellWorldY)
+        EndIf
+        If $g_ahDecorWindowSunLit[$iWindow][$iColumn] <> 0 Then
+            _GDIPlus_GraphicsDrawImage($hGraphics, $g_ahDecorWindowSunLit[$iWindow][$iColumn], _
+                    Render_WorldToScreenX($iCellWorldX), Render_WorldToScreenY($iCellWorldY))
+            Return
+        EndIf
+    EndIf
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iColumn * $iCellW, 0, $iCellW, $iCellH, _
-            Render_WorldToScreenX(Int($fWorldX) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_X]), _
-            Render_WorldToScreenY(Int($fWorldY) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_Y]), $iCellW, $iCellH)
+            Render_WorldToScreenX($iCellWorldX), Render_WorldToScreenY($iCellWorldY), $iCellW, $iCellH)
 EndFunc
 
 ; Feuille de la lumiere des fenetres pour la salle $iRoom : le faisceau blanc de
@@ -239,6 +276,6 @@ Func Render_DrawActiveRoomLiveDecor($hGraphics)
     Local $iWallX = 0, $iWallY = 0
     Render_GetWallStreetWindowBase($iRoom, $iWallX, $iWallY)
     For $i = 0 To 3
-        DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallX, $iWallY, $i, DecorAnim_WindowSunColumn($iRoom, $i))
+        DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallX, $iWallY, $i, DecorAnim_WindowSunColumn($iRoom, $i), True)
     Next
 EndFunc

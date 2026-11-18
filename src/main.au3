@@ -6496,9 +6496,10 @@ Func Render_DrawScene()
     ; horloge sous la salle des profs.
     If $bPerf Then Perf_Begin($PERF_SECTION_SC_LIVE_DECOR)
     If Scene_IsSchool() Then
-        Render_DrawActiveRoomLiveDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
-        ; Neons de la salle active (issue #1200) : sur le sol, sous les acteurs.
+        ; Neons de la salle active (issue #1200) : sur le sol, sous la lumiere des
+        ; fenetres (DP_BG_FX, sous les Iso de l'original) et sous les acteurs.
         ClassLight_DrawNeons($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_DrawActiveRoomLiveDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
     ElseIf Scene_IsStaffRoom() Then
         DecorAnim_DrawStaffRoomClock($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
