@@ -362,7 +362,7 @@ Func Save_LoadStudentActiveStates()
 
     State_ResetActiveStates()
 
-    If _SQLite_Query($g_hSaveDb, "SELECT student_index, etat_id, source_id, remaining_turns, stacks, flags FROM classroom_student_states ORDER BY student_index, id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT student_index, etat_id, source_id, remaining_turns, stacks, flags, age FROM classroom_student_states ORDER BY student_index, id", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -370,6 +370,8 @@ Func Save_LoadStudentActiveStates()
     $g_bStateFeedbackSuppressed = True
     While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
         State_AddActiveState(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), $aRow[3], Int(Number($aRow[4])), String($aRow[5]))
+        ; L'anciennete de l'etat (issue #1196) : la pose vient de la remettre a zero.
+        State_SetActiveStateAge(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[6])))
     WEnd
     $g_bStateFeedbackSuppressed = False
 
@@ -916,10 +918,11 @@ Func Save_SaveClassroomState()
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         Local $sRemainingTurns = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING])
-        Save_Exec("INSERT INTO classroom_student_states (student_index, etat_id, source_id, remaining_turns, stacks, flags) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_student_states (student_index, etat_id, source_id, remaining_turns, stacks, flags, age) VALUES (" & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) & ", " & Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) & ", " & _
                 Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_SOURCE_ID]) & ", " & $sRemainingTurns & ", " & _
-                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aStudentActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ")")
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS]) & ", " & Save_Quote($g_aStudentActiveStates[$i][$STATE_ACTIVE_FLAGS]) & ", " & _
+                Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_AGE]) & ")")
     Next
 
     For $i = 0 To UBound($g_aTeacherActiveStates) - 1

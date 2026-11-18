@@ -60,6 +60,7 @@
 #include "test_attack_table_pick.au3"
 #include "test_neighborhood.au3"
 #include "test_student_turn_rules.au3"
+#include "test_state_decay_rules.au3"
 #include "test_sequenced_queue.au3"
 #include "test_sequenced_effect_rows.au3"
 #include "test_etat_index.au3"
@@ -136,6 +137,7 @@ Test_PetSkillRules()
 Test_AttackTablePick()
 Test_Neighborhood()
 Test_StudentTurnRules()
+Test_StateDecayRules()
 Test_SequencedQueue()
 Test_SequencedEffectRows()
 Test_EtatIndex()

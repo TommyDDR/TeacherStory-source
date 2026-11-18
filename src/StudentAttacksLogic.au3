@@ -19,6 +19,10 @@ Global $g_iAttackPopupRemainingMs = 0
 Global Const $STUDENT_ATTACK_POPUP_BG = 0xFF871A00
 Global $g_iAttackPopupBgColor = $STUDENT_ATTACK_POPUP_BG
 Global $g_iPendingStudentTurns = 0
+; Attaques qu'un etat impose a un eleve (issue #1196 : « Enragé » lance Rage au
+; tour suivant), en plus de l'action normale du tour et AVANT elle. Une ligne =
+; (eleve, id d'attaque). Servies une par une comme les tours en file.
+Global $g_aForcedStudentAttacks[0][2]
 
 ; Joue le tour des élèves (issue #1195).
 ;
@@ -550,7 +554,42 @@ EndFunc
 ; élèves (#448).
 Func StudentAttacks_IsTurnPending()
     If $g_iPendingStudentTurns > 0 Then Return True
+    If UBound($g_aForcedStudentAttacks) > 0 Then Return True
     Return StudentAttacks_HasPendingAnimations()
+EndFunc
+
+; Impose une attaque a un eleve : elle partira avant l'action normale du tour.
+Func StudentAttacks_QueueForcedAttack($iAttacker, $iAttackId)
+    Local $iRow = UBound($g_aForcedStudentAttacks)
+    ReDim $g_aForcedStudentAttacks[$iRow + 1][2]
+    $g_aForcedStudentAttacks[$iRow][0] = Int($iAttacker)
+    $g_aForcedStudentAttacks[$iRow][1] = Int($iAttackId)
+EndFunc
+
+Func StudentAttacks_ClearForcedAttacks()
+    ReDim $g_aForcedStudentAttacks[0][2]
+EndFunc
+
+; Sort de la file la prochaine attaque imposee encore jouable : celles d'un eleve
+; qui n'est plus la, ou d'une attaque inconnue, sont perdues. Vrai si une attaque
+; est a jouer ($iAttackIndex : index de $g_aStudentAttacks).
+Func StudentAttacks_PopForcedAttack(ByRef $iAttacker, ByRef $iAttackIndex)
+    While UBound($g_aForcedStudentAttacks) > 0
+        $iAttacker = Int($g_aForcedStudentAttacks[0][0])
+        $iAttackIndex = StudentAttacks_GetIndexById(Int($g_aForcedStudentAttacks[0][1]))
+
+        Local $iLast = UBound($g_aForcedStudentAttacks) - 1
+        For $i = 0 To $iLast - 1
+            $g_aForcedStudentAttacks[$i][0] = $g_aForcedStudentAttacks[$i + 1][0]
+            $g_aForcedStudentAttacks[$i][1] = $g_aForcedStudentAttacks[$i + 1][1]
+        Next
+        ReDim $g_aForcedStudentAttacks[$iLast][2]
+
+        If $iAttackIndex < 0 Or Not Scene_IsSchool() Then ContinueLoop
+        If Not State_IsStudentActive($iAttacker) Then ContinueLoop
+        Return True
+    WEnd
+    Return False
 EndFunc
 
 ; Une attaque ne peut se déclencher que lorsque l'action du prof est ENTIEREMENT
@@ -594,7 +633,7 @@ Func StudentAttacks_HasPendingAnimations()
 EndFunc
 
 Func StudentAttacks_DispatchPendingTurn()
-    If $g_iPendingStudentTurns <= 0 Then Return
+    If $g_iPendingStudentTurns <= 0 And UBound($g_aForcedStudentAttacks) = 0 Then Return
     If StudentAttacks_HasPendingAnimations() Then Return
     ; Animations coupees (US #1075) : sans mise en scene, l'attaque suivante
     ; partirait des la frame d'apres et ecraserait la bulle du nom de celle-ci.
@@ -602,8 +641,20 @@ Func StudentAttacks_DispatchPendingTurn()
     If Anim_IsDisabled() And StudentAttacks_IsPopupShown() Then Return
     If $g_tScene[$SCENE_PROF_HP] <= 0 Then
         $g_iPendingStudentTurns = 0
+        StudentAttacks_ClearForcedAttacks()
         Return
     EndIf
+
+    ; Une attaque imposee par un etat passe avant l'action du tour (issue #1196),
+    ; et seule : l'action du tour attendra la fin de sa mise en scene.
+    Local $iAttacker = -1
+    Local $iAttackIndex = -1
+    If StudentAttacks_PopForcedAttack($iAttacker, $iAttackIndex) Then
+        StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+        Return
+    EndIf
+
+    If $g_iPendingStudentTurns <= 0 Then Return
     $g_iPendingStudentTurns -= 1
     StudentAttacks_ProcessTurn()
 EndFunc
@@ -615,13 +666,23 @@ EndFunc
 ; sa cinematique est fast-forwardee comme le reste de la fermeture (#571)
 ; avant de poursuivre.
 Func StudentAttacks_FlushPendingTurnsForShutdown()
-    While $g_iPendingStudentTurns > 0
+    Local $iAttacker = -1
+    Local $iAttackIndex = -1
+    While $g_iPendingStudentTurns > 0 Or UBound($g_aForcedStudentAttacks) > 0
         If $g_tScene[$SCENE_PROF_HP] <= 0 Then
             $g_iPendingStudentTurns = 0
+            StudentAttacks_ClearForcedAttacks()
             ExitLoop
         EndIf
-        $g_iPendingStudentTurns -= 1
-        StudentAttacks_ProcessTurn()
+        ; Meme ordre qu'en jeu : les attaques imposees par un etat d'abord.
+        If StudentAttacks_PopForcedAttack($iAttacker, $iAttackIndex) Then
+            StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+        ElseIf $g_iPendingStudentTurns > 0 Then
+            $g_iPendingStudentTurns -= 1
+            StudentAttacks_ProcessTurn()
+        Else
+            ExitLoop
+        EndIf
         ; La mise en scene de l'attaque (US #1006) est fast-forwardee comme la
         ; cinematique : ses degats sont appliques sur-le-champ, sinon l'attaque
         ; partirait a la fermeture sans jamais avoir d'effet.
