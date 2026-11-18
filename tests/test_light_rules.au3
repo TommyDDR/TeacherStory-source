@@ -77,6 +77,21 @@ Func Test_LightRules()
     Local $iRgbFlat = 0
     _eq(LightRules_HardlightDarkEquivalent(0x808080, 0.5, 0.5, $iRgbFlat), 0, "hardlight : calque gris moyen sans effet")
 
+    ; --- Overlay blanc (neons) -----------------------------------------------
+    _eq(Hex(LightRules_OverlayWhiteEquivalentRgb(0x404040), 6), "808080", "overlay : fond sombre double")
+    _eq(Hex(LightRules_OverlayWhiteEquivalentRgb(0xC9884B), 6), "FFFF96", "overlay : sol des maths, teinte gardee")
+    For $iRoom = 0 To 2
+        Local $iFloor = $LIGHT_CLASS_FLOOR_RGB[$iRoom]
+        Local $iK = LightRules_OverlayWhiteEquivalentRgb($iFloor)
+        For $iCh = 0 To 2
+            Local $fB = _Test_LightChannel($iFloor, $iCh)
+            Local $fOver = ($fB < 0.5 ? 2 * $fB : 1)
+            Local $fWanted = $fB + 0.25 * ($fOver - $fB)
+            Local $fGot = $fB + 0.25 * (_Test_LightChannel($iK, $iCh) - $fB)
+            _ok(Abs($fWanted - $fGot) < 0.004, "overlay : canal " & $iCh & " identique sur le sol de la salle " & $iRoom)
+        Next
+    Next
+
     ; --- Flou et interpolations ----------------------------------------------
     _eq(Round(LightRules_GdiBlurRadius(64), 2), 38.4, "flou : rayon GDI+ = 0.6 x largeur du flou-boite")
     _eq(LightRules_Progress(0, 350), 0, "progression : depart")

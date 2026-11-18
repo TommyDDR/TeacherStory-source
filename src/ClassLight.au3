@@ -19,7 +19,9 @@
 ; Les trois calques sont cuits une fois (LightLayers.au3) et reposes a chaque
 ; frame : les neons par salle et par jour, l'obscurite a chaque changement de
 ; luminosite (six valeurs possibles), les alentours tant que la camera reste
-; dans leur marge. GDI+ n'a ni overlay ni hardlight : leurs opacites sont calees
+; dans leur marge. GDI+ n'a ni overlay ni hardlight : les neons prennent la
+; couleur que l'overlay blanc donnerait au sol de la salle (sa teinte, saturee :
+; un blanc en melange normal delavait le sol), l'obscurite une opacite calee
 ; sur la luminance du sol de la salle, comme la lumiere des fenetres
 ; (DecorAnimRules.au3, LightRules_HardlightDarkEquivalent).
 ; ============================================================================
@@ -32,8 +34,6 @@ Global Const $CLASS_LIGHT_SURROUND_STAGE_PAD = 40
 ; Mot « Clic. » : au-dessus de l'interrupteur.
 Global Const $CLASS_LIGHT_SWITCH_WORD_DY = -12
 Global Const $CLASS_LIGHT_SWITCH_WORD_RGB = 0xFFFFFF
-; Les taches « light » de tiles.png sont blanches.
-Global Const $CLASS_LIGHT_NEON_RGB = 0xFFFFFF
 
 ; lightSources.get("neon").
 Global $g_bClassLightNeon = True
@@ -191,12 +191,19 @@ Func ClassLight_EnsureNeons()
                 $fSpriteW, $fSpriteH, $hAttributes)
     Next
     Local $iW = 0, $iH = 0
-    $g_hClassLightNeons = LightLayers_End($CLASS_LIGHT_NEON_RGB, _
-            DecorAnimRules_OverlayEquivalentAlpha(1, ClassLight_GetFloorLum($iRoom)), $iW, $iH)
+    ; Taches blanches en overlay : la couleur equivalente sur le sol de la salle,
+    ; a l'opacite des taches (LightRules_OverlayWhiteEquivalentRgb).
+    $g_hClassLightNeons = LightLayers_End(LightRules_OverlayWhiteEquivalentRgb(ClassLight_GetFloorRgb($iRoom)), 1, $iW, $iH)
     Render_RegisterDisposer("ClassLight_Dispose")
 EndFunc
 
 ; Luminance moyenne du sol de la salle (mesuree sur bg_classroom1..3.png).
+; Couleur moyenne du sol de la salle.
+Func ClassLight_GetFloorRgb($iRoom)
+    If $iRoom < 0 Or $iRoom >= UBound($LIGHT_CLASS_FLOOR_RGB) Then Return 0x808080
+    Return $LIGHT_CLASS_FLOOR_RGB[$iRoom]
+EndFunc
+
 Func ClassLight_GetFloorLum($iRoom)
     If $iRoom < 0 Or $iRoom >= UBound($DECOR_WINDOW_FLOOR_LUM) Then Return 0.5
     Return $DECOR_WINDOW_FLOOR_LUM[$iRoom]

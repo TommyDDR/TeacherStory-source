@@ -57,6 +57,10 @@ Global Const $LIGHT_NEON_TILE_Y = 224
 Global Const $LIGHT_NEON_TILE_W = 64
 Global Const $LIGHT_NEON_TILE_H = 32
 
+; Couleur moyenne du sol des trois salles (bg_classroom1..3.png), pour caler les
+; neons. Meme mesure que $DECOR_WINDOW_FLOOR_LUM, canal par canal.
+Global Const $LIGHT_CLASS_FLOOR_RGB[3] = [0x713A17, 0xC9884B, 0x4E899C]
+
 ; Interrupteur : Iso(0, 8), setClick(1, 13, 6, Tx.LightSwitch) -- un carre de
 ; demi-cote 6 autour du point (1, 13) du sprite. SBANK.click().play(0.6).
 Global Const $LIGHT_SWITCH_CX = 0
@@ -174,6 +178,23 @@ Func LightRules_HardlightDarkEquivalent($iRgb, $fAlpha, $fLum, ByRef $iOutRgb)
         $iOutRgb = BitOR(BitShift($iOutRgb, -8), Int($fK * 255 + 0.5))
     Next
     Return $fAlpha * $fSpan
+EndFunc
+
+; Fusion « overlay » d'un calque BLANC d'alpha a sur un fond b, canal par canal :
+; overlay(b, 1) vaut 2b sous 0.5, 1 au-dessus, puis le melange donne
+; b + a x (overlay(b, 1) - b). Un melange normal de couleur K et d'alpha a donne
+; b + a x (K - b) : il coincide exactement, sur le fond de reference, avec
+; K = overlay(b, 1). L'overlay garde la teinte du fond (il l'eclaircit sans la
+; delaver) : la couleur equivalente est celle du fond, saturee.
+; Rend K (0xRRGGBB) pour le fond $iBaseRgb ; l'alpha reste celui du calque.
+Func LightRules_OverlayWhiteEquivalentRgb($iBaseRgb)
+    Local $iOut = 0
+    For $iShift = 16 To 0 Step -8
+        Local $iC = BitAND(BitShift($iBaseRgb, $iShift), 0xFF) * 2
+        If $iC > 255 Then $iC = 255
+        $iOut = BitOR(BitShift($iOut, -8), $iC)
+    Next
+    Return $iOut
 EndFunc
 
 ;--- Interpolations ------------------------------------------------------------------
