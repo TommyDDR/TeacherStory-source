@@ -245,6 +245,8 @@ EndFunc
 ; (doneAnim, en parallele). Hors d'un lot, elle part tout de suite.
 Func GameFeedback_NoteDefeat($iStudent, $fGain)
     If Not Scene_IsSchool() Then Return
+    ; Tutoriel (issue #1204) : premier eleve vaincu (l. 6015).
+    Tutorial_OnStudentDefeated($iStudent)
     If $g_iGfbBatchDepth > 0 Then
         $g_mGfbDefeatGain[String($iStudent)] = Number($fGain)
         Return
@@ -573,6 +575,8 @@ EndFunc
 ; L_AddState (l. 5496).
 Func GameFeedback_PlayStateAdded($iStudent, $iEtatId, $sName, $bBuff)
     If Not Scene_IsSchool() Then Return
+    ; Tutoriel (issue #1204) : premier etat positif ou negatif (l. 5548).
+    Tutorial_OnStateAdded($iStudent, $bBuff)
     GameFeedback_Enqueue(GameFeedbackBook_StateAdded($iEtatId, $sName, $bBuff), $iStudent)
 EndFunc
 

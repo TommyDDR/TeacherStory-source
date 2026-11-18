@@ -78,6 +78,12 @@
 ; Envoi d'eleves : objectif bonus, recompense, cadeau (#1187). Sans dependance au
 ; jeu (tests/test_bonus_student.au3).
 #include "BonusStudentRules.au3"
+; Textes HTML de l'original en markup couleur (#1187, #1204). Sans dependance au
+; jeu (tests/test_bonus_student.au3).
+#include "HtmlTextMarkup.au3"
+; File et memoire des bulles du tutoriel (#1204). Sans dependance au jeu
+; (tests/test_tutorial_rules.au3).
+#include "TutorialRules.au3"
 ; Apparence des eleves de l'original : palettes et filtres de couleur (#1187).
 ; Sans dependance au jeu (tests/test_student_look.au3).
 #include "StudentLook.au3"
@@ -219,6 +225,13 @@ Global Const $COLOR_CONFISCATED_BADGE_BG = 0xFF263D89 ; badge « +N pt » de l'o
 Global Const $COLOR_MESSAGE_OVERLAY_BG = 0x80281C3C
 Global Const $COLOR_MESSAGE_OVERLAY_PANEL = 0xCC000000
 Global Const $COLOR_MESSAGE_OVERLAY_TEXT = 0xFFAFBAC7
+; Bulles du tutoriel (Tutorial.message, issue #1204) : voile blanc 0.8 troue,
+; contour blanc 0.7, boite noire 0.85 (sans ombre portee), texte 0xADB9CB.
+Global Const $COLOR_TUTORIAL_VEIL = 0xCCFFFFFF
+Global Const $COLOR_TUTORIAL_OUTLINE = 0xB3FFFFFF
+Global Const $COLOR_TUTORIAL_BOX = 0xD9000000
+Global Const $COLOR_TUTORIAL_TEXT = 0xFFADB9CB
+Global Const $COLOR_TUTORIAL_BOLD = 0xFFFFFFFF
 ; Bulle d'infos au survol d'un eleve : bande du bas noire a 20 % (showStudentTip).
 Global Const $COLOR_STUDENT_TIP_BAND = 0x33000000
 ; Frise de mission : la zone des cours ajoutes par les objectifs bonus (#1187).
@@ -2432,6 +2445,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CineBands.au3"
 ; Decor de Noel du 1er au 31 decembre, touche N (issue #1200).
 #include "XmasDecor.au3"
+; Tutoriel de l'original (issue #1204) : apres le blocage des actions, qui
+; rythme sa file, et les modules dont il lit les ancrages.
+#include "Tutorial.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
@@ -5480,6 +5496,17 @@ Func Input_HandleMouse()
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = $bLeftDown
         $bMouseRightDown = $bRightDown
 
+        ; Bulle du tutoriel (issue #1204) : par-dessus tout, interface verrouillee
+        ; (interfaceLocked de l'original). Un clic gauche n'importe ou, zone de
+        ; jeu ou non, passe a la bulle suivante ; rien d'autre n'est survole.
+        If Tutorial_IsVisible() Then
+            Input_ResetSceneHover()
+            $g_bMouseInGameView = False
+            If $bLeftPressed Then Tutorial_HandleClick()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         ; Overlay tableau "valeur" (issue #429) : modal. Tant qu'il est ouvert, un
         ; clic (gauche ou droit) n'importe ou le ferme et est consomme ; aucune
         ; autre action ne se declenche.
@@ -6096,6 +6123,8 @@ Func Game_Update()
     FocusVeil_Update()
     CineBands_Update()
     Xmas_Update()
+    ; Tutoriel (issue #1204) : sa file suit le blocage des actions de la frame.
+    Tutorial_Update()
 
     ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
     ; lance dans la frame ne soit rendu.

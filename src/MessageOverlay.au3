@@ -9,7 +9,7 @@
 ; et une cinematique l'attend par un $TCS_WAIT_CALL sur MessageOverlay_IsClosed.
 ;
 ; Le texte arrive deja en markup couleur ([0xRRGGBB], sauts de ligne) :
-; BonusStudentRules_HtmlToMarkup traduit le HTML des textes de l'original. Sa mise
+; HtmlText_ToColorMarkup traduit le HTML des textes de l'original. Sa mise
 ; en page (mesures mot a mot) est calculee une fois par texte, pas par frame.
 
 Global $g_sMessageOverlayText = ""      ; "" = ferme

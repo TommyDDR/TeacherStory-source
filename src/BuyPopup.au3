@@ -49,6 +49,8 @@ Func BuyPopup_OpenKind($iKind, $iArg = -1)
     $g_iBuyPopupArg = $iArg
     $g_iBuyPopupHoverRow = -1
     Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+    ; Tutoriel (issue #1204) : query() vide la file des bulles.
+    Tutorial_FlushQueue()
     Return True
 EndFunc
 

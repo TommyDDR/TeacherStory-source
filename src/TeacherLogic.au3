@@ -560,7 +560,8 @@ Func Teacher_Update()
         ; Touche « c » : change le chapeau porte (cycle nu + debloques, issue #444).
         Static Local $bHatKeyDown = False
         Local $bHatKeyNow = Input_IsKeyDown(0x43)
-        If $bHatKeyNow And Not $bHatKeyDown Then
+        ; Interface verrouillee par une bulle du tutoriel (issue #1204).
+        If $bHatKeyNow And Not $bHatKeyDown And Not Tutorial_IsVisible() Then
             Hats_CycleSelected()
         EndIf
         $bHatKeyDown = $bHatKeyNow

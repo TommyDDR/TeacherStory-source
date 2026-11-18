@@ -284,7 +284,7 @@ EndFunc
 Func BonusStudent_CbShowArrivalMessage($iSlot = 0, $iGift = -1, $iArg3 = 0, $iArg4 = 0)
     Local $mParams[]
     $mParams["name"] = BonusStudent_GetStudentName($iSlot)
-    MessageOverlay_Show(BonusStudentRules_HtmlToMarkup(L10n_Get(BonusStudentRules_MessageKey($iGift), $mParams)))
+    MessageOverlay_Show(HtmlText_ToColorMarkup(L10n_Get(BonusStudentRules_MessageKey($iGift), $mParams), "[0xAFBAC7]", "[0xFFFFFF]"))
 EndFunc
 
 ; s.say() : la bulle de l'eleve s'efface.

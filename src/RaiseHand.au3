@@ -266,6 +266,8 @@ Func RaiseHand_TryStart($iStudent, $iRequest = -1)
     Local $iSayDelayMs = $STUDENT_ATTACK_POPUP_DURATION_MS - $RAISE_HAND_SAY_AFTER_GESTURE_MS
     If $iSayDelayMs < 0 Then $iSayDelayMs = 0
     GameFeedback_PlayHandUpStart($iStudent, $iSayDelayMs)
+    ; Tutoriel (issue #1204) : premiere main levee (l. 6046).
+    Tutorial_OnHandUp($iStudent)
     Return True
 EndFunc
 
@@ -845,6 +847,14 @@ Func RaiseHand_CbOpenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If UBound($g_aRaiseHandChoices) = 0 Then Return
     $g_bRaiseHandChoiceOpen = True
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    RaiseHand_OnChoiceOpened()
+EndFunc
+
+; Tutoriel (issue #1204) : query() vide la file ; une question y ajoute la bulle
+; de son menu de reponses (HW_Question, l. 5457).
+Func RaiseHand_OnChoiceOpened()
+    Tutorial_FlushQueue()
+    If $g_iRaiseHandRequest = $RH_REQ_QUESTION Then Tutorial_OnQuestionChoiceOpened()
 EndFunc
 
 ; Step CALL du rejeu : les lignes viennent de la sauvegarde (deja recopiees dans
@@ -857,6 +867,7 @@ Func RaiseHand_CbReopenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If UBound($g_aRaiseHandChoices) = 0 Then Return
     $g_bRaiseHandChoiceOpen = True
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    RaiseHand_OnChoiceOpened()
 EndFunc
 
 Func RaiseHand_IsChoiceDone()

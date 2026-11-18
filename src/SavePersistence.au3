@@ -82,6 +82,8 @@ Func Save_LoadGame()
     Save_LoadTeacherActiveStates()
     Save_LoadCharacterPetDraws()
     Skills_LoadCooldownsFromDb()
+    ; Bulles du tutoriel deja vues (issue #1204).
+    Tutorial_LoadFromDb()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc

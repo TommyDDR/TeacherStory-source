@@ -784,6 +784,10 @@ Func RenderOutGameUi_DrawGameView()
     ; l'overlay d'erreur, dont il partage la chrome.
     PetUnlockOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
+    ; Bulle du tutoriel (issue #1204) : DP_TUTORIAL, au-dessus de toute
+    ; l'interface de la zone de jeu.
+    Tutorial_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hFinalGraphics
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iFinalHeight
