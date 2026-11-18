@@ -2,7 +2,7 @@
 
 ; Skill chouchou « Déménageur » (skill 63, US #775, issue #1212) : la table
 ; visee, occupee ou non, avance d'un rang vers le tableau, avec sa chaise et son
-; occupant. Le rang de devant doit porter des tables et la case
+; occupant. Il faut un rang devant elle et la case
 ; visee doit etre libre (MoveTableAnim_CanMoveTable ; message _Err_CantMoveTable,
 ; cf. Skills_UseSelectedHudActionSkillOnSeat).
 ;
@@ -69,8 +69,10 @@ Func MoveTableAnim_IsActive()
 EndFunc
 
 ; La table peut-elle avancer d'un rang (Solver, methode 4783 ; issue #1212) ?
-;   - le rang suivant vers le tableau doit porter des tables : une table du 1er
-;     rang, ou devant laquelle aucun rang ne porte de table, ne bouge pas ;
+;   - il faut un rang devant elle : une table du 1er rang ne bouge pas. Ecart
+;     voulu (issue #1253) : l'original exige en plus que ce rang soit dans
+;     `lines`, les rangs qui portaient une table au debut du cours ; ici une
+;     table avance des que la place devant elle est libre, rang vide compris ;
 ;   - la case visee doit etre libre de toute table ;
 ;   - un eleve assis dessus doit etre actif -- sauf s'il n'est pas ciblable
 ;     (invisible, sorti) : la table part alors avec lui.
@@ -81,7 +83,7 @@ Func MoveTableAnim_CanMoveTable($iTable)
 
     Local $iRow = Int($g_aTables[$iTable][$TABLE_ROW])
     Local $iCol = Int($g_aTables[$iTable][$TABLE_COL])
-    If Not MoveTableAnim_RowHasTables($iRow - 1) Then
+    If $iRow < 1 Then
         Return False
     EndIf
     If Scene_FindTableIndex($iRow - 1, $iCol) >= 0 Then
@@ -95,19 +97,6 @@ Func MoveTableAnim_CanMoveTable($iTable)
         EndIf
     EndIf
     Return True
-EndFunc
-
-; Le rang $iRow porte-t-il au moins une table (`lines` de l'original) ?
-Func MoveTableAnim_RowHasTables($iRow)
-    If $iRow < 0 Then
-        Return False
-    EndIf
-    For $i = 0 To UBound($g_aTables) - 1
-        If Int($g_aTables[$i][$TABLE_ROW]) = Int($iRow) Then
-            Return True
-        EndIf
-    Next
-    Return False
 EndFunc
 
 ; Predicat pur : le deplacement est-il possible tout de suite ? Teste avant de
