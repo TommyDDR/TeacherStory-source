@@ -25,8 +25,9 @@
 ; l'original = unites monde, ancrees a l'ecran comme le calque de fond du SWF.
 ;
 ; Approximations assumees : GDI+ n'a ni overlay ni bruit de Perlin. Le plasma
-; est rendu a 1/3 de resolution par des tuiles de bruit de valeur periodiques
-; (une par octave), en voiles sombres et clairs qui reproduisent b x (0.5 + n) ;
+; est rendu a 1/3 de resolution par des tuiles de bruit de gradient periodiques
+; (une par octave, cuites une fois), en voiles noirs sur un degrade eclairci
+; d'avance, qui reproduisent b x (0.5 + n) sans delaver la teinte (#1262) ;
 ; la vague deplace des bandes de colonnes d'une fraction de pixel (interpolee)
 ; vers le haut ou le bas au lieu de se servir de l'image comme carte de
 ; deplacement.
@@ -48,6 +49,8 @@ Global $g_iAmbFrame = 0
 Global $g_ahAmbVeilTiles[$AMB_PLASMA_OCTAVES]
 Global $g_ahAmbVeilBrushes[$AMB_PLASMA_OCTAVES]
 Global $g_bAmbTilesReady = False
+; Eclaircissement d'avance du degrade : produit(1 + dmax_i) des tuiles cuites.
+Global $g_fAmbGradientBoost = 1
 Global $g_hAmbLow = 0
 Global $g_hAmbLowGfx = 0
 Global $g_iAmbLowW = 0
@@ -74,6 +77,7 @@ Global $g_aAmbLeaves[0][$AMB_LEAF_COLS]
 ; Eclairs : [x, y, diametre, alpha central, alpha, da, dy, delai, vie].
 Global $g_aAmbHalos[0][9]
 Global $g_hAmbHaloSprite = 0
+Global $g_hAmbHaloAttributes = 0
 
 ; Vague : copie de la vue et, par niveau (-N..N hors 0), la region des bandes
 ; de colonnes qui se decalent de ce niveau.
@@ -237,11 +241,13 @@ Func OffClassAmbience_EnsurePlasmaSurfaces()
     Return True
 EndFunc
 
-; Une image du plasma, en basse resolution : degrade, puis par octave un voile
-; (sombre ou clair selon le bruit) qui glisse.
+; Une image du plasma, en basse resolution : degrade eclairci d'avance, puis par
+; octave un voile noir qui glisse (AmbienceRules_VeilAlpha).
 Func OffClassAmbience_RenderPlasma($iScene)
     Local $iTop = 0, $iBottom = 0
     AmbienceRules_PlasmaColors($iScene, $iTop, $iBottom)
+    $iTop = AmbienceRules_ScaleColor($iTop, $g_fAmbGradientBoost)
+    $iBottom = AmbienceRules_ScaleColor($iBottom, $g_fAmbGradientBoost)
     Local $hGrad = _GDIPlus_LineBrushCreate(0, 0, 0, $g_iAmbLowH, BitOR(0xFF000000, $iTop), BitOR(0xFF000000, $iBottom), 1)
     _GDIPlus_GraphicsFillRect($g_hAmbLowGfx, 0, 0, $g_iAmbLowW, $g_iAmbLowH, $hGrad)
     _GDIPlus_BrushDispose($hGrad)
@@ -278,64 +284,63 @@ Func OffClassAmbience_FillTexture($hBrush, $fSx, $fSy, $fDx, $fDy)
     _GDIPlus_GraphicsFillRect($g_hAmbLowGfx, 0, 0, $g_iAmbLowW, $g_iAmbLowH, $hBrush)
 EndFunc
 
-; Tuiles de bruit de valeur periodiques, une par octave (graines distinctes),
-; cuites une fois en voiles (noir sous 0.5, blanc au-dessus).
+; Tuiles de bruit de gradient periodiques, une par octave (graines distinctes),
+; cuites une fois en voiles noirs. L'ecart maximal d'une tuile fixe
+; l'eclaircissement d'avance du degrade.
 Func OffClassAmbience_EnsureTiles()
     If $g_bAmbTilesReady Then Return True
+    Local $fBoost = 1
     For $i = 0 To $AMB_PLASMA_OCTAVES - 1
         Local $aNoise = OffClassAmbience_NoiseTile(1177 + $i * 31)
         Local $fW = AmbienceRules_OctaveWeight($i)
-        $g_ahAmbVeilTiles[$i] = OffClassAmbience_VeilTile($aNoise, $fW)
+        Local $fMax = 0
+        For $j = 0 To UBound($aNoise) - 1
+            Local $fD = AmbienceRules_OctaveDelta($aNoise[$j], $fW)
+            If $fD > $fMax Then $fMax = $fD
+        Next
+        $fBoost *= 1 + $fMax
+        $g_ahAmbVeilTiles[$i] = OffClassAmbience_VeilTile($aNoise, $fW, $fMax)
         If $g_ahAmbVeilTiles[$i] = 0 Then Return False
         $g_ahAmbVeilBrushes[$i] = _GDIPlus_TextureCreate($g_ahAmbVeilTiles[$i])
     Next
+    $g_fAmbGradientBoost = $fBoost
     $g_bAmbTilesReady = True
     Render_RegisterDisposer("OffClassAmbience_Dispose")
     Return True
 EndFunc
 
-; Bruit de valeur lisse et periodique sur $AMB_TILE x $AMB_TILE, dans [0, 1].
+; Bruit de gradient periodique sur $AMB_TILE x $AMB_TILE, ramene dans [0, 1]
+; comme une octave de Flash (n = 0.5 + 0.5 p).
 Func OffClassAmbience_NoiseTile($iSeed)
     SRandom($iSeed)
     Local $iL = $AMB_TILE_LATTICE
-    Local $aLattice[$iL][$iL]
+    Local $aGx[$iL][$iL], $aGy[$iL][$iL]
     For $y = 0 To $iL - 1
         For $x = 0 To $iL - 1
-            $aLattice[$x][$y] = Random()
+            Local $fAng = Random() * 2 * 3.14159265
+            $aGx[$x][$y] = Cos($fAng)
+            $aGy[$x][$y] = Sin($fAng)
         Next
     Next
     SRandom(@MSEC + @SEC * 1000)
     Local $aNoise[$AMB_TILE * $AMB_TILE]
     Local $fCell = $AMB_TILE / $iL
     For $y = 0 To $AMB_TILE - 1
-        Local $fGy = $y / $fCell
-        Local $iY0 = Int($fGy)
-        Local $fTy = $fGy - $iY0
-        $fTy = $fTy * $fTy * (3 - 2 * $fTy)
-        Local $iY1 = Mod($iY0 + 1, $iL)
         For $x = 0 To $AMB_TILE - 1
-            Local $fGx = $x / $fCell
-            Local $iX0 = Int($fGx)
-            Local $fTx = $fGx - $iX0
-            $fTx = $fTx * $fTx * (3 - 2 * $fTx)
-            Local $iX1 = Mod($iX0 + 1, $iL)
-            Local $fTopV = $aLattice[$iX0][$iY0] + ($aLattice[$iX1][$iY0] - $aLattice[$iX0][$iY0]) * $fTx
-            Local $fBotV = $aLattice[$iX0][$iY1] + ($aLattice[$iX1][$iY1] - $aLattice[$iX0][$iY1]) * $fTx
-            $aNoise[$y * $AMB_TILE + $x] = $fTopV + ($fBotV - $fTopV) * $fTy
+            $aNoise[$y * $AMB_TILE + $x] = 0.5 + 0.5 * AmbienceRules_GradientNoise($aGx, $aGy, $iL, $x / $fCell, $y / $fCell)
         Next
     Next
     Return $aNoise
 EndFunc
 
-Func OffClassAmbience_VeilTile($aNoise, $fWeight)
+Func OffClassAmbience_VeilTile($aNoise, $fWeight, $fDeltaMax)
     Local $hBmp = _GDIPlus_BitmapCreateFromScan0($AMB_TILE, $AMB_TILE)
     If $hBmp = 0 Then Return 0
     Local $tLock = _GDIPlus_BitmapLockBits($hBmp, 0, 0, $AMB_TILE, $AMB_TILE, $GDIP_ILMWRITE, $GDIP_PXF32ARGB)
     Local $tPx = DllStructCreate("int[" & $AMB_TILE * $AMB_TILE & "]", DllStructGetData($tLock, "Scan0"))
     For $i = 0 To $AMB_TILE * $AMB_TILE - 1
-        Local $bLight = ($aNoise[$i] > 0.5)
-        Local $fA = ($bLight ? AmbienceRules_LightAlpha($aNoise[$i], $fWeight) : AmbienceRules_DarkAlpha($aNoise[$i], $fWeight))
-        DllStructSetData($tPx, 1, BitOR(BitShift(Int($fA * 255), -24), ($bLight ? 0xFFFFFF : 0x000000)), $i + 1)
+        Local $fA = AmbienceRules_VeilAlpha(AmbienceRules_OctaveDelta($aNoise[$i], $fWeight), $fDeltaMax)
+        DllStructSetData($tPx, 1, BitShift(Int($fA * 255 + 0.5), -24), $i + 1)
     Next
     _GDIPlus_BitmapUnlockBits($hBmp, $tLock)
     Return $hBmp
@@ -545,22 +550,44 @@ Func OffClassAmbience_StepHalos()
     WEnd
 EndFunc
 
-; Degrade radial blanc, pose en OVERLAY : sur ce fond sombre, eclaircir de la
-; moitie de son alpha en melange normal en donne l'idee.
+; Degrade radial blanc pose en OVERLAY : b x (1 + a). Le sprite est teinte de
+; 2b (AmbienceRules_HaloTint) a l'alpha a, en melange normal : un halo blanc
+; delavait le fond en tache blanche (issue #1262).
 Func OffClassAmbience_DrawHalos($hGraphics, $iOffset)
     If UBound($g_aAmbHalos) = 0 Then Return
     Local $hSprite = OffClassAmbience_GetHaloSprite()
     If $hSprite = 0 Then Return
+    Local $iTop = 0, $iBottom = 0
+    AmbienceRules_PlasmaColors($g_iAmbScene, $iTop, $iBottom)
+    Local $fViewH = OffClassAmbience_ViewWorldH()
     For $i = 0 To UBound($g_aAmbHalos) - 1
         If $g_aAmbHalos[$i][7] > 0 Then ContinueLoop
-        Local $fA = $g_aAmbHalos[$i][4] * $g_aAmbHalos[$i][3] * 0.5
+        Local $fA = $g_aAmbHalos[$i][4] * $g_aAmbHalos[$i][3]
         If $fA <= 0.01 Then ContinueLoop
         Local $fD = $g_aAmbHalos[$i][2] * $WORLD_RENDER_SCALE
-        ; Handle partage (issue #737), ne pas disposer.
-        Local $hAttr = Render_ApplyFadeImageAttributes($fA)
+        Local $hAttr = OffClassAmbience_ApplyHaloAttributes(AmbienceRules_HaloTint($iTop, $iBottom, $g_aAmbHalos[$i][1] / $fViewH), $fA)
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSprite, 0, 0, 64, 64, _
                 $g_aAmbHalos[$i][0] * $WORLD_RENDER_SCALE - $fD / 2 + $iOffset, $g_aAmbHalos[$i][1] * $WORLD_RENDER_SCALE - $fD / 2 + $iOffset, $fD, $fD, $hAttr)
     Next
+EndFunc
+
+; Attributs partages du halo : teinte multiplicative du sprite blanc et alpha.
+; Handle partage, matrice re-ecrite a chaque appel (quelques halos, 4 % des
+; images de la salle des profs).
+Func OffClassAmbience_ApplyHaloAttributes($iRgb, $fAlpha)
+    If $g_hAmbHaloAttributes = 0 Then
+        $g_hAmbHaloAttributes = _GDIPlus_ImageAttributesCreate()
+        If $g_hAmbHaloAttributes = 0 Then Return 0
+        Render_RegisterDisposer("OffClassAmbience_Dispose")
+    EndIf
+    If $fAlpha > 1 Then $fAlpha = 1
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iRgb, 16), 0xFF) / 255, 1)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iRgb, 8), 0xFF) / 255, 7)
+    DllStructSetData($tMatrix, "m", BitAND($iRgb, 0xFF) / 255, 13)
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    _GDIPlus_ImageAttributesSetColorMatrix($g_hAmbHaloAttributes, 0, True, $tMatrix)
+    Return $g_hAmbHaloAttributes
 EndFunc
 
 Func OffClassAmbience_GetHaloSprite()
@@ -736,6 +763,8 @@ Func OffClassAmbience_Dispose()
     $g_bAmbFloatSpritesLoaded = False
     If $g_hAmbHaloSprite <> 0 Then _GDIPlus_BitmapDispose($g_hAmbHaloSprite)
     $g_hAmbHaloSprite = 0
+    If $g_hAmbHaloAttributes <> 0 Then _GDIPlus_ImageAttributesDispose($g_hAmbHaloAttributes)
+    $g_hAmbHaloAttributes = 0
     If $g_hAmbWaveCopyGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hAmbWaveCopyGfx)
     If $g_hAmbWaveCopy <> 0 Then _GDIPlus_BitmapDispose($g_hAmbWaveCopy)
     For $i = 0 To UBound($g_ahAmbWaveRegions) - 1
