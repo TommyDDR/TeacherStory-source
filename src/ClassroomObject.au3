@@ -34,6 +34,15 @@
 Global Const $CLASS_OBJECT_CURRENT_EVENT = ""
 ; Profondeur de l'objet au sol, relative aux pieds de sa case.
 Global Const $CLASS_OBJECT_DEPTH_FEET_OFFSET = 3
+; Point de l'objet dans sa case (xr, yr de iso.DroppedObject).
+Global Const $CLASS_OBJECT_IN_CASE_XR = 0.8
+Global Const $CLASS_OBJECT_IN_CASE_YR = 0.3
+; Centre des pixels de l'objet : 2 px au-dessus des pieds du point (tuile
+; « droppedObject » de l'original), et sa place dans une frame de la feuille
+; (pixels opaques des colonnes 0 a 6, lignes 1 a 5).
+Global Const $CLASS_OBJECT_CENTER_ABOVE_FEET = 2
+Global Const $CLASS_OBJECT_CENTER_IN_FRAME_X = 3
+Global Const $CLASS_OBJECT_CENTER_IN_FRAME_Y = 3
 
 Global Enum _
         $CLASS_OBJECT_STATE_NONE = 0, _
@@ -386,17 +395,21 @@ EndFunc
 
 ; Recalcule la position monde depuis la case stockee : appele a chaque recalcul
 ; des places (Scene_RefreshStudentSeatWorldPositions) et au lancer ($bForce : la
-; position d'arrivee du vol). Le centre de l'objet se pose aux pieds de la case,
-; son bord bas dessus ; il se trie en profondeur sur ce meme point.
+; position d'arrivee du vol). Comme l'original (iso.DroppedObject) : l'objet se
+; pose en (0.8, 0.3) dans sa case, et son dessin est centre 2 px au-dessus des
+; pieds de ce point (tuile 16 x 16 centree en x, posee 15 px sous le point iso,
+; pieds a 24 px, pixels de l'objet centres sur la ligne 7). Il se trie en
+; profondeur sur ce meme point.
 Func ClassroomObject_RefreshWorldPosition($bForce = False)
     If Not $bForce And Not ClassroomObject_IsOnGround() Then Return True
     If $g_iClassObjectCellX < 0 And $g_iClassObjectCellY < 0 Then Return False
 
     NavClass_EnsureGrid()
     Local $fFeetX = 0, $fFeetY = 0
-    NavClass_CaseToFeet($g_iClassObjectCellX, $g_iClassObjectCellY, $fFeetX, $fFeetY)
-    Local $iWorldX = Round($fFeetX) - Int($CLASS_OBJECT_FRAME_WIDTH / 2)
-    Local $iWorldY = Round($fFeetY) - $CLASS_OBJECT_FRAME_HEIGHT
+    NavClass_CaseToFeet($g_iClassObjectCellX - 0.5 + $CLASS_OBJECT_IN_CASE_XR, _
+            $g_iClassObjectCellY - 0.5 + $CLASS_OBJECT_IN_CASE_YR, $fFeetX, $fFeetY)
+    Local $iWorldX = Round($fFeetX) - $CLASS_OBJECT_CENTER_IN_FRAME_X
+    Local $iWorldY = Round($fFeetY) - $CLASS_OBJECT_CENTER_ABOVE_FEET - $CLASS_OBJECT_CENTER_IN_FRAME_Y
 
     $g_iClassObjectEndX = $iWorldX
     $g_iClassObjectEndY = $iWorldY
