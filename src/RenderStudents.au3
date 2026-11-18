@@ -1631,6 +1631,13 @@ Func Render_DrawStudentBars($iIndex, $iX, $iY)
         Return
     EndIf
 
+    ; Eleve hostile (issue #1195) : son contour orange, cuit avec les barres, dessous.
+    If $iIndex < UBound($g_aStudentBarsHostileBitmap) And $g_aStudentBarsHostileBitmap[$iIndex] <> 0 Then
+        Local $iOutlinePx = Student_GetBarsHostileOutlinePx()
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentBarsHostileBitmap[$iIndex], _
+                $iX - $g_aStudentBarsOffsetX[$iIndex] - $iOutlinePx, $iY - $iOutlinePx, _
+                $g_aStudentBarsWidth[$iIndex] + 2 * $iOutlinePx, $g_aStudentBarsHeight[$iIndex] + 2 * $iOutlinePx)
+    EndIf
     _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentBarsBitmap[$iIndex], $iX - $g_aStudentBarsOffsetX[$iIndex], $iY, $g_aStudentBarsWidth[$iIndex], $g_aStudentBarsHeight[$iIndex])
 EndFunc
 
@@ -1813,6 +1820,8 @@ Func Render_BuildDetailOverlayCacheKey($iStudent)
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
     $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
     $sKey &= State_BuildStudentStateKey($iStudent) & "|"
+    ; Ligne « Hostile » (issue #1195).
+    $sKey &= (StudentTurn_IsHostile($iStudent) ? "h" : "") & "|"
     $sKey &= Int(Render_GetSnappedCameraX()) & "|"
     $sKey &= Int(Render_GetSnappedCameraY())
     Return $sKey
@@ -2087,10 +2096,23 @@ Func Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
 EndFunc
 
 Func Render_DrawDetailStateEntry($hGraphics, $iStateId, $iX, $iY, $iMaxWidth)
-    Local $sStateName = State_GetDefinitionName($iStateId)
-    Local $sStateDesc = State_GetDefinitionDesc($iStateId)
     Local $iStateType = State_GetDefinitionType($iStateId)
-    Local $iNameColor = Render_GetDetailStateNameColor($iStateType)
+    Local $iDescHeight = Render_DrawDetailEntry($hGraphics, State_GetDefinitionName($iStateId), State_GetDefinitionDesc($iStateId), _
+            ($iStateType > 0), Render_GetDetailStateNameColor($iStateType), $iX, $iY, $iMaxWidth)
+    Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iMaxWidth, $iDescHeight)
+    Return $iDescHeight
+EndFunc
+
+; Ligne « Hostile » du detail d'un eleve (issue #1195) : presentee comme un etat
+; negatif, mais ce n'en est pas un -- rien ne la retire.
+Func Render_DrawDetailHostileEntry($hGraphics, $iX, ByRef $iY, $iMaxWidth)
+    $iY += Render_DrawDetailEntry($hGraphics, L10n_Get("DetailsHostileLabel"), L10n_Get("DetailsHostileDesc"), _
+            False, $STUDENT_HOSTILE_COLOR, $iX, $iY, $iMaxWidth)
+    $iY += 4
+EndFunc
+
+; Une ligne « fleche, nom : description » du detail d'un eleve. Renvoie sa hauteur.
+Func Render_DrawDetailEntry($hGraphics, $sStateName, $sStateDesc, $bPositive, $iNameColor, $iX, $iY, $iMaxWidth)
     Local $iTextColor = 0xFFF0E6D2
     Local $iIconY = $iY + 2
     Local $iNameX = $iX + 10
@@ -2098,7 +2120,7 @@ Func Render_DrawDetailStateEntry($hGraphics, $iStateId, $iX, $iY, $iMaxWidth)
     Local $iDescWidth = ($iX + $iMaxWidth) - $iDescX
     Local $iDescHeight = 12
 
-    Render_DrawStateArrowToGraphics($hGraphics, $iX, $iIconY + 2, ($iStateType > 0))
+    Render_DrawStateArrowToGraphics($hGraphics, $iX, $iIconY + 2, $bPositive)
     Render_DrawBigTextOnGraphics($hGraphics, $sStateName, $iNameX, $iY, $FONT_MEDIUM, $iNameColor, $iMaxWidth - 14, 16)
     Render_DrawBigTextOnGraphics($hGraphics, ":", $iNameX + Render_MeasureBigTextWidth($hGraphics, $sStateName, $FONT_MEDIUM) - 4, $iY, $FONT_MEDIUM, $iTextColor, 16, 16)
     If $iDescWidth > 0 Then
@@ -2108,7 +2130,6 @@ Func Render_DrawDetailStateEntry($hGraphics, $iStateId, $iX, $iY, $iMaxWidth)
     If $iDescHeight < 12 Then
         $iDescHeight = 12
     EndIf
-    Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iMaxWidth, $iDescHeight)
     Return $iDescHeight
 EndFunc
 
@@ -2200,6 +2221,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     EndIf
     $iY += 20
 
+    If StudentTurn_IsHostile($iStudent) Then Render_DrawDetailHostileEntry($hGraphics, $iTextLeft, $iY, $iPanelWidth - 15)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 0, $iTextLeft, $iY, $iPanelWidth - 15)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 1, $iTextLeft, $iY, $iPanelWidth - 15)
     Render_DrawDetailStateSection($hGraphics, $iStudent, 2, $iTextLeft, $iY, $iPanelWidth - 15)

@@ -46,6 +46,10 @@
 ; Index de presence des etats par eleve (#1031). Meme raison : sans dependance
 ; au jeu, lu par StateEngine.au3 qui decide seul de sa fraicheur.
 #include "StudentEtatIndex.au3"
+; Regles du tour des eleves (#1195) : hostiles, initiative, tirage au poids des
+; actions, mains levees ignorees. Sans dependance au jeu
+; (tests/test_student_turn_rules.au3).
+#include "StudentTurnRules.au3"
 ; Eparpillement des rafales de textes "tap" (#1121). Meme raison : sans
 ; dependance au jeu, lu par TeacherLogic.au3 et les animations de competence.
 #include "TapScatter.au3"
@@ -1723,6 +1727,9 @@ Global $g_aStudentBarsValuesStartOffsetX[0]
 Global $g_aStudentBarsHp[0]
 Global $g_aStudentBarsBoredom[0]
 Global $g_aStudentBarsStatePacked[0]
+; Contour orange de la jauge d'un eleve hostile (#1195) : silhouette de la bitmap
+; de barres, cuite avec elle et posee dessous. 0 pour un eleve qui ne l'est pas.
+Global $g_aStudentBarsHostileBitmap[0]
 ; Dernier masque d'etat / shift d'ennui reellement dessine dans la bitmap de
 ; barres (#648). Sert a detecter l'apparition d'un badge pour l'animation "pop" :
 ; contrairement a $g_aStudentBarsStatePacked (remis a -1 par

@@ -186,6 +186,12 @@ Func Student_DisposeBarsCache()
             _GDIPlus_BitmapDispose($g_aStudentBarsBitmap[$i])
         EndIf
     Next
+    For $i = 0 To UBound($g_aStudentBarsHostileBitmap) - 1
+        If $g_aStudentBarsHostileBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentBarsHostileBitmap[$i])
+        EndIf
+    Next
+    ReDim $g_aStudentBarsHostileBitmap[0]
     ReDim $g_aStudentBarsBitmap[0]
     ReDim $g_aStudentBarsWidth[0]
     ReDim $g_aStudentBarsHeight[0]
@@ -203,6 +209,7 @@ EndFunc
 Func Student_InitBarsCache()
     Student_DisposeBarsCache()
     ReDim $g_aStudentBarsBitmap[UBound($g_aStudents)]
+    ReDim $g_aStudentBarsHostileBitmap[UBound($g_aStudents)]
     ReDim $g_aStudentBarsWidth[UBound($g_aStudents)]
     ReDim $g_aStudentBarsHeight[UBound($g_aStudents)]
     ReDim $g_aStudentBarsOffsetX[UBound($g_aStudents)]
@@ -1197,6 +1204,58 @@ Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSp
     Return True
 EndFunc
 
+; Epaisseur du contour de la jauge d'un eleve hostile, en pixels de design.
+Global Const $STUDENT_BARS_HOSTILE_OUTLINE = 1
+
+; Epaisseur du contour a l'ecran : jamais moins d'un pixel.
+Func Student_GetBarsHostileOutlinePx()
+    Local $iPx = Render_ScaledOffset($STUDENT_BARS_HOSTILE_OUTLINE)
+    Return ($iPx < 1) ? 1 : $iPx
+EndFunc
+
+; Cuit le contour orange de la jauge d'un eleve hostile (issue #1195,
+; LifeJauge.setHostile de l'original : un halo plein, colle aux barres). C'est la
+; silhouette de la bitmap de barres, aplatie en orange et decalee dans les huit
+; directions, sur une bitmap plus large de l'epaisseur du contour de chaque cote.
+; La matrice de couleur ne sert qu'ici, a la cuisson : au rendu, la bitmap est
+; posee telle quelle sous les barres.
+Func Student_BakeBarsHostileOutline($iIndex, $hBarsBitmap, $iWidth, $iHeight, $bHostile)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentBarsHostileBitmap) Then Return
+    If $g_aStudentBarsHostileBitmap[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentBarsHostileBitmap[$iIndex])
+        $g_aStudentBarsHostileBitmap[$iIndex] = 0
+    EndIf
+    If Not $bHostile Or $hBarsBitmap = 0 Then Return
+
+    Local $iPx = Student_GetBarsHostileOutlinePx()
+    Local $hGraphics = 0
+    Local $hOutline = Render_CreateOffscreenBitmap($iWidth + 2 * $iPx, $iHeight + 2 * $iPx, $hGraphics)
+    If $hOutline = 0 Then Return
+    Render_ConfigurePixelArtGraphics($hGraphics)
+
+    ; Tout pixel devient orange, son alpha est garde.
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 0, 1)
+    DllStructSetData($tMatrix, "m", 0, 7)
+    DllStructSetData($tMatrix, "m", 0, 13)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($STUDENT_HOSTILE_COLOR, 16), 0xFF) / 255, 21)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($STUDENT_HOSTILE_COLOR, 8), 0xFF) / 255, 22)
+    DllStructSetData($tMatrix, "m", BitAND($STUDENT_HOSTILE_COLOR, 0xFF) / 255, 23)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+
+    For $iDy = -1 To 1
+        For $iDx = -1 To 1
+            If $iDx = 0 And $iDy = 0 Then ContinueLoop
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hBarsBitmap, 0, 0, $iWidth, $iHeight, _
+                    $iPx + $iDx * $iPx, $iPx + $iDy * $iPx, $iWidth, $iHeight, $hAttributes)
+        Next
+    Next
+    _GDIPlus_ImageAttributesDispose($hAttributes)
+    _GDIPlus_GraphicsDispose($hGraphics)
+    $g_aStudentBarsHostileBitmap[$iIndex] = $hOutline
+EndFunc
+
 Func Student_EnsureBarsBitmap($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return
@@ -1215,7 +1274,10 @@ Func Student_EnsureBarsBitmap($iIndex)
     If $iLayoutStateMask < 0 Then
         $iLayoutStateMask = $iStateMask
     EndIf
-    Local $iStatePacked = $iStateMask + ($iLayoutStateMask * 4) + (Int($bBoredomShiftActive) * 16)
+    ; L'hostilite entre dans la cle (issue #1195) : le contour orange est cuit avec
+    ; les barres.
+    Local $bHostile = StudentTurn_IsHostile($iIndex)
+    Local $iStatePacked = $iStateMask + ($iLayoutStateMask * 4) + (Int($bBoredomShiftActive) * 16) + (Int($bHostile) * 32)
     If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
             $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsStatePacked[$iIndex] = $iStatePacked Then
         Return
@@ -1329,6 +1391,7 @@ Func Student_EnsureBarsBitmap($iIndex)
     _GDIPlus_GraphicsDispose($hBitmapGraphics)
 
     $g_aStudentBarsBitmap[$iIndex] = $hBitmap
+    Student_BakeBarsHostileOutline($iIndex, $hBitmap, $iTotalWidth, $iDrawSpriteHeight, $bHostile)
     $g_aStudentBarsWidth[$iIndex] = $iTotalWidth
     $g_aStudentBarsHeight[$iIndex] = $iDrawSpriteHeight
     $g_aStudentBarsOffsetX[$iIndex] = $iStateWidth + $iPadLeft + $g_aStudentBarsValuesStartOffsetX[$iIndex]

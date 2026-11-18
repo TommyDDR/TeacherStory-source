@@ -2,6 +2,7 @@
 #include "StudentAttacksDb.au3"
 #include "AttackTargetRoll.au3"
 #include "AttackTablePick.au3"
+#include "StudentTurn.au3"
 
 Global Const $STUDENT_ATTACK_POPUP_DURATION_MS = 2000
 ; Chance de chaque élève d'être touché par « Gaz hilarant », « Concert privé » et
@@ -19,34 +20,41 @@ Global Const $STUDENT_ATTACK_POPUP_BG = 0xFF871A00
 Global $g_iAttackPopupBgColor = $STUDENT_ATTACK_POPUP_BG
 Global $g_iPendingStudentTurns = 0
 
-; Joue le tour des élèves : tire un élève actif au hasard et applique une de ses
-; attaques éligibles. Si aucun élève actif ou aucune attaque éligible, ne fait rien.
+; Joue le tour des élèves (issue #1195).
+;
+; Les compteurs d'initiative descendent, puis UN élève agit :
+;   1. l'ultime du cours, si son compte à rebours arrive à zéro ;
+;   2. sinon « Passe un truc », si le sien arrive à zéro ;
+;   3. sinon l'élève au compteur le plus bas, avec une action tirée au poids dans
+;      la table de son caractère -- ou, s'il n'est pas hostile, une action calme.
+; Le compteur de celui qui agit repart du début.
 Func StudentAttacks_ProcessTurn()
-    StudentAttacks_AccumulateChargeForAll()
+    StudentTurn_TickInitiatives()
 
-    Local $aActive[0]
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then ContinueLoop
-        If State_StudentHasFlag($i, "cannot_act") Then ContinueLoop
-        ReDim $aActive[UBound($aActive) + 1]
-        $aActive[UBound($aActive) - 1] = $i
-    Next
-
-    If UBound($aActive) = 0 Then Return
-
-    Local $iAttacker = $aActive[Random(0, UBound($aActive) - 1, 1)]
-
-    Local $aPool[0]
-    StudentAttacks_GetEligibleAttackIndexes($iAttacker, $aPool)
-    If UBound($aPool) = 0 Then Return
-
-    Local $iAttackIndex = $aPool[Random(0, UBound($aPool) - 1, 1)]
-    StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
-
-    Local $iUltima = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ULTIMA])
-    If $iUltima > 0 Then
-        $g_aStudents[$iAttacker][$STUDENT_ATTACK_CHARGE] = 0
+    Local $iAttacker = -1
+    Local $iAttackIndex = -1
+    If Not StudentTurn_TryUltima($iAttacker, $iAttackIndex) Then
+        If Not StudentTurn_TryPassObject($iAttacker, $iAttackIndex) Then
+            If Not StudentTurn_PickAction($iAttacker, $iAttackIndex) Then Return
+        EndIf
     EndIf
+
+    $g_aStudents[$iAttacker][$STUDENT_INITIATIVE] = $STR_INITIATIVE_START
+    $g_aStudents[$iAttacker][$STUDENT_LAST_ATTACK] = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ID])
+    StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+EndFunc
+
+; Demande ($STR_HAND_*) portée par la clé logique d'une attaque « Lève la main ».
+Func StudentAttacks_GetHandRequest($sLogicKey)
+    Switch StringLower($sLogicKey)
+        Case "attack_raise_hand_out"
+            Return $STR_HAND_OUT
+        Case "attack_raise_hand_heal"
+            Return $STR_HAND_HEAL
+        Case "attack_raise_hand_note"
+            Return $STR_HAND_NOTE
+    EndSwitch
+    Return $STR_HAND_QUESTION
 EndFunc
 
 ; Déclenche une attaque : la popup du nom, puis sa MISE EN SCÈNE.
@@ -65,14 +73,16 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
 
     Local $sLogicKey = StringLower(String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LOGIC_KEY]))
     Switch $sLogicKey
-        Case "attack_raise_hand"
+        Case "attack_raise_hand_question", "attack_raise_hand_out", "attack_raise_hand_heal", "attack_raise_hand_note"
             ; Lève la main (US #735) : l'élève réclame l'attention du prof, la
             ; demande est mise en scène par le module RaiseHand. Sans effet si
             ; une main est déjà levée (une seule à la fois).
             ;
             ; Elle garde SA mise en scène : elle n'a pas d'effet à différer, tout
             ; se joue dans l'échange qui suit le clic du joueur.
-            RaiseHand_TryStart($iAttacker)
+            ;
+            ; La nature de la demande est celle de l'attaque tirée (issue #1195).
+            RaiseHand_TryStart($iAttacker, StudentAttacks_GetHandRequest($sLogicKey))
             Return
         Case "attack_pass_object"
             ; Passe un truc (US #745) : l'élève envoie un objet en parabole vers
@@ -481,7 +491,7 @@ EndFunc
 
 ; Rupture : cherche un élève "amoureux" (état 13) et lui applique Coeur brisé (état 14).
 Func StudentAttacks_HandleRupture($iAttacker, $iAttackIndex)
-    Local $iLoved = StudentAttacks_FindStudentWithEtat(13)
+    Local $iLoved = StudentAttacks_FindStudentWithEtat($STUDENT_ATTACK_ETAT_IN_LOVE)
     If $iLoved < 0 Then Return
     State_AddActiveState($iLoved, 14, $iAttacker)
 EndFunc

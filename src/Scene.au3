@@ -783,6 +783,8 @@ Func Scene_GenerateStudents()
 
     ; Tirage eventuel d'un eleve en retard (US #711), apres le placement.
     LateStudent_RollAtBuild()
+    ; Premier cours de la classe : hostiles et comptes a rebours (issue #1195).
+    StudentTurn_ResetForNewCourse()
 EndFunc
 
 ; Tire la vie, l'ennui et l'apparence de l'eleve $i (prenom deja pose : il donne
@@ -798,7 +800,7 @@ Func Scene_RollStudentBody($i)
         $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = 0
     EndIf
     $g_aStudents[$i][$STUDENT_BOREDOM] = $g_aStudents[$i][$STUDENT_BASE_BOREDOM]
-    $g_aStudents[$i][$STUDENT_ATTACK_CHARGE] = 0
+    StudentTurn_InitStudent($i)
     $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
     $g_aStudents[$i][$STUDENT_SEX] = BonusStudent_SexForFirstName($g_aStudents[$i][$STUDENT_NAME])
     $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)

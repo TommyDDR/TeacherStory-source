@@ -272,7 +272,7 @@ Func Test_SeedDb()
     ; hors de cet ensemble, aucun Case ne matche et l'attaque retombe sur sa cible
     ; `target`, que la regle ci-dessus ne verifie pas pour elle.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE logic_key IS NOT NULL AND logic_key <> ''" & _
-            " AND logic_key NOT IN ('attack_raise_hand', 'attack_pass_object', 'self_or_others_random', 'malaise_vagal'," & _
+            " AND logic_key NOT IN ('attack_raise_hand_question', 'attack_raise_hand_out', 'attack_raise_hand_heal', 'attack_raise_hand_note', 'attack_pass_object', 'self_or_others_random', 'malaise_vagal'," & _
             " 'attack_rupture', 'attack_sale_chouchou', 'attack_tornado', 'attack_clone', 'attack_supersonic', 'attack_calomnie')"), 0, _
             "student_attacks : logic_key geree par StudentAttacksLogic")
     ; Calomnie (#1061) vise une autre table que celle du lanceur : la cible 'table'
