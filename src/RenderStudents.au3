@@ -658,6 +658,9 @@ Func Render_DrawWalkingStudent($iIndex)
     ; teintes d'origine (le grisage n'est qu'un attribut de dessin).
     Local $bExitRunner = StudentWalk_IsExitRunner($iIndex)
     If $bExitRunner Then $bDefeated = False
+    ; Un eleve au coin n'est pas en train de sortir : il garde ses jauges et son
+    ; contour hostile (issue #1230).
+    Local $bHideBars = ($bExitRunner And Not StudentCorner_IsHeldInCorner($iIndex))
     $g_fStudentWalkDrawAlpha = StudentWalk_GetExitDrawAlpha($iIndex)
     ; Eleve en retard en cours d'entree (US #711) : fondu d'apparition pilote par
     ; l'automate d'entree, jamais grise (il n'est pas battu).
@@ -702,7 +705,7 @@ Func Render_DrawWalkingStudent($iIndex)
 
         $g_fStudentWalkDrawAlpha = 1.0
         $g_bStudentWalkDrawDefeated = False
-        If Not $bExitRunner Then
+        If Not $bHideBars Then
             Render_DrawStudentBars($iIndex, $iScrX + Render_ScaledSize(6), $iScrY - Render_ScaledSize(5))
         EndIf
         Return
@@ -739,7 +742,7 @@ Func Render_DrawWalkingStudent($iIndex)
 
     $g_fStudentWalkDrawAlpha = 1.0
 
-    If Not $bExitRunner Then
+    If Not $bHideBars Then
         Render_DrawStudentBars($iIndex, $iScrX + Render_ScaledSize(6), $iScrY - Render_ScaledSize(5))
     EndIf
 EndFunc
