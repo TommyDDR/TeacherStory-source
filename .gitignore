@@ -42,6 +42,8 @@ __pycache__/
 
 # Autre
 docs/swf_extracted
+docs/client
+docs/www
 # Worker des rapports de bug (worker/, issue #1097)
 worker/node_modules/
 worker/.wrangler/
