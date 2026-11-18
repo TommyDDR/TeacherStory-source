@@ -71,7 +71,9 @@ Func StaffRoom_GetDesiredAssistantCount()
     Return $iCount
 EndFunc
 
-Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
+; Tirage d'arrivee en inter-cours. Le nouveau tirage demande par le joueur, lui,
+; passe par StaffRoom_RerollAssistantOffers.
+Func StaffRoom_RollAssistantOffers()
     Local $iCount = StaffRoom_GetDesiredAssistantCount()
     ReDim $g_aStaffRoomAssistantSlots[$iCount]
 
@@ -92,10 +94,133 @@ Func StaffRoom_RollAssistantOffers($bShowFeedback = True)
     ; offclass -> hub, sans cours joue) est reporte au 1er cours de la mission
     ; suivante (US #624).
     Render_InvalidateAllCaches()
-    If $bShowFeedback Then
-        Teacher_ShowFloatingText("ASSISTANTS", $COLOR_FLOAT_BLUE)
-    EndIf
     Return True
+EndFunc
+
+; === Assistants payants (issue #1198) ========================================
+; Engager un assistant et changer les assistants proposes coutent du budget
+; (BudgetRules.au3). Les deux passent par la popup d'achat ancree a James
+; (BuyPopup.au3) ; le budget n'est debite qu'une fois l'action faite. Une fois un
+; assistant engage, il n'y a plus rien a acheter jusqu'au cours suivant.
+
+; Vrai si au moins un assistant est propose.
+Func StaffRoom_HasAssistantOffers()
+    For $i = 0 To UBound($g_aStaffRoomAssistantSlots) - 1
+        If StaffRoom_HasAssistantInSlot($i) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Slot d'action du bouton « Changer les assistants » : le dernier de la rangee,
+; juste apres les assistants proposes. -1 quand aucun assistant n'est propose
+; (il n'y aurait rien a changer).
+Func StaffRoom_GetRerollSlotIndex()
+    If Not StaffRoom_HasAssistantOffers() Then
+        Return -1
+    EndIf
+    Return UBound($g_aStaffRoomAssistantSlots)
+EndFunc
+
+Func StaffRoom_IsRerollSlot($iSlotIndex)
+    Return ($iSlotIndex >= 0 And $iSlotIndex = StaffRoom_GetRerollSlotIndex())
+EndFunc
+
+; Skill « Changer les assistants » du lieu courant (salle des profs ou maison),
+; ou -1 : il porte le nom et la description affiches au survol du bouton.
+Func StaffRoom_GetRerollSkillId()
+    Return Skills_GetOffClassSkillIdByLogicKey("offclass_change_assistants")
+EndFunc
+
+; Clic sur un slot d'action de la rangee basse, hors classe : un assistant
+; propose ou le bouton « Changer les assistants ». Renvoie True si le clic est
+; consomme.
+Func StaffRoom_HandleActionSlotClick($iSlotIndex)
+    Local $bReroll = StaffRoom_IsRerollSlot($iSlotIndex)
+    If Not $bReroll And Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
+        Return False
+    EndIf
+
+    ; Un assistant est deja engage : seul un clic sur lui repond, par un message.
+    If $g_iStaffRoomSelectedAssistant >= 0 Then
+        If Not $bReroll And Int($g_aStaffRoomAssistantSlots[$iSlotIndex]) = Int($g_iStaffRoomSelectedAssistant) Then
+            StaffRoom_ShowHelperAlreadyChosen($g_iStaffRoomSelectedAssistant)
+        EndIf
+        Return True
+    EndIf
+
+    ; Une action en attente de cible est abandonnee avant d'ouvrir la popup.
+    Hud_ClearSelection()
+    If $bReroll Then
+        Return BuyPopup_OpenRerollHelpers()
+    EndIf
+    Return BuyPopup_OpenChooseHelper($iSlotIndex)
+EndFunc
+
+; Message « deja engage » : le texte de l'original est en HTML, traduit dans le
+; markup couleur du message modal.
+Func StaffRoom_ShowHelperAlreadyChosen($iRoster)
+    Local $mParams[]
+    $mParams["sname"] = Assistants_GetShortName($iRoster)
+    MessageOverlay_Show(BonusStudentRules_HtmlToMarkup(L10n_Get("HelperAlreadyChosen", $mParams)))
+EndFunc
+
+; Engage l'assistant du slot $iSlotIndex contre du budget. Budget insuffisant :
+; refus avec le message d'erreur, rien n'est debite.
+Func StaffRoom_HireAssistantSlot($iSlotIndex)
+    If Not Scene_IsRestRoom() Then
+        Return False
+    EndIf
+    If Not StaffRoom_HasAssistantInSlot($iSlotIndex) Or $g_iStaffRoomSelectedAssistant >= 0 Then
+        Return False
+    EndIf
+
+    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
+    If Not BudgetRules_CanAfford($iBudget, $BUDGET_COST_CHOOSE_HELPER) Then
+        ErrorOverlay_Show("_Err_NotEnoughMoney")
+        Return False
+    EndIf
+    If Not StaffRoom_SelectAssistantSlot($iSlotIndex) Then
+        Return False
+    EndIf
+
+    $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $BUDGET_COST_CHOOSE_HELPER)
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    Return True
+EndFunc
+
+; Change les assistants proposes contre du budget. Refuse une fois un assistant
+; engage, ou si rien n'est propose. Budget insuffisant : refus avec le message
+; d'erreur, rien n'est debite.
+Func StaffRoom_BuyAssistantReroll()
+    If Not Scene_IsRestRoom() Then
+        Return False
+    EndIf
+    If $g_iStaffRoomSelectedAssistant >= 0 Or Not StaffRoom_HasAssistantOffers() Then
+        Return False
+    EndIf
+
+    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
+    If Not BudgetRules_CanAfford($iBudget, $BUDGET_COST_REROLL_HELPERS) Then
+        ErrorOverlay_Show("_Err_NotEnoughMoney")
+        Return False
+    EndIf
+
+    StaffRoom_RerollAssistantOffers()
+    $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $BUDGET_COST_REROLL_HELPERS)
+    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    Return True
+EndFunc
+
+; Nouveau tirage demande par le joueur : un des assistants proposes est ecarte,
+; pour que le tirage change toujours quelque chose (HelperOfferRules.au3). Le
+; tirage d'arrivee en inter-cours reste StaffRoom_RollAssistantOffers.
+Func StaffRoom_RerollAssistantOffers()
+    Local $aPool = AssistantUnlock_GetUnlockedRoster()
+    Local $aCurrent = $g_aStaffRoomAssistantSlots
+    $g_aStaffRoomAssistantSlots = HelperOfferRules_Reroll($aPool, $aCurrent, StaffRoom_GetDesiredAssistantCount())
+    Render_InvalidateAllCaches()
 EndFunc
 
 Func StaffRoom_SelectAssistantSlot($iSlotIndex)

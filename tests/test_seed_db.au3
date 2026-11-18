@@ -319,4 +319,18 @@ Func Test_SeedDb()
     _eq(_Test_Scalar("SELECT COUNT(*) FROM assistants WHERE name = '' OR description = ''"), 0, "assistants : nom et description non vides")
     _eq(_Test_Scalar("SELECT MIN(roster_index) FROM assistants"), 0, "assistants : roster_index demarre a 0")
     _eq(_Test_Scalar("SELECT MAX(roster_index) FROM assistants"), 7, "assistants : roster_index contigu jusqu'a 7")
+    ; Nom court : insere dans « Engager ::sname:: pour le cours suivant » et dans
+    ; le message « deja engage » (issue #1198).
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM assistants WHERE short_name = ''"), 0, "assistants : nom court non vide")
+    _eq(_Test_ScalarText("SELECT short_name FROM assistants WHERE roster_index = 0"), "le surveillant", "assistants : nom court de Dwayne")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT short_name) FROM assistants"), 8, "assistants : noms courts distincts")
+
+    ; « Changer les assistants » (issue #1198) : propose en salle des profs et a la
+    ; maison, sans icone de skill (son bouton vit dans la rangee des assistants).
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills s JOIN skill_availability a ON a.skill_id = s.id " & _
+            "WHERE s.logic_key = 'offclass_change_assistants' AND a.enabled = 1 " & _
+            "AND a.context IN ('teacher_lounge', 'home') AND a.slot_group = 'offclass_skills'"), 2, _
+            "changer les assistants : disponible en salle des profs et a la maison")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE logic_key = 'offclass_change_assistants' " & _
+            "AND asset_path IS NOT NULL"), 0, "changer les assistants : pas d'icone dans la rangee des skills")
 EndFunc

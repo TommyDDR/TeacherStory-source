@@ -399,7 +399,7 @@ Func Scene_SetActiveScene($iSceneType)
             ; choix d'assistant, lui, n'est solde qu'a la sortie d'un cours
             ; (ci-dessus). Le chargement d'une partie deja en repos passe par
             ; Game_FinalizeLoadedState et ne re-tire pas.
-            StaffRoom_RollAssistantOffers(False)
+            StaffRoom_RollAssistantOffers()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
             ; Lumiere allumee a chaque arrivee (setHomeLight(true), issue #1177).
@@ -427,7 +427,7 @@ Func Scene_SetActiveScene($iSceneType)
             EndIf
             ; Idem cote home : nouveau passage au repos = nouveau tirage. Le choix
             ; d'assistant n'est solde qu'a la sortie d'un cours (ci-dessus).
-            StaffRoom_RollAssistantOffers(False)
+            StaffRoom_RollAssistantOffers()
             ; Le menu de deco (et son nuancier) doit etre referme a l'arrivee dans
             ; la home, meme s'il etait ouvert avant le depart en cours (issue #371).
             $g_bHomeDecoMenuOpen = False
@@ -451,6 +451,9 @@ Func Scene_SetActiveScene($iSceneType)
                 ; des le debut du cours.
                 BonusStudent_OnCourseStart()
                 Skills_ResetAllCooldowns()
+                ; « Plus de choix » redemande sa confirmation au premier achat
+                ; de chaque cours (issue #1198).
+                Skills_ResetMoreChoicesPurchase()
             EndIf
             CourseAssistant_ActivateSelectedAssistant()
             ; Presence visuelle (issue #615) : l'assistant entre par la porte
