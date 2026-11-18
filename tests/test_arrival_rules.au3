@@ -48,4 +48,10 @@ Func Test_ArrivalRules()
         _ok(StringInStr($aBuild[0], "ArrivalRules_StartSayGroup(") > 0, "la replique suit la matiere du cours")
         _ok(StringInStr($aBuild[0], "TeacherSuitcase_Set(") > 0, "la mallette suit le moment de la journee")
     EndIf
+    Local $aBegin = StringRegExp($sSource, "(?is)Func\s+School_BeginCourseArrival\s*\(.*?\r?\nEndFunc", 3)
+    _eq(UBound($aBegin), 1, "School_BeginCourseArrival est definie une fois")
+    If UBound($aBegin) = 1 Then
+        _ok(StringInStr($aBegin[0], "StudentAttacks_ClearPendingTurns(") > 0, _
+                "l'arrivee en classe vide la file des tours d'eleves du cours precedent")
+    EndIf
 EndFunc

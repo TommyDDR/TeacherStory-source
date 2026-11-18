@@ -1460,6 +1460,8 @@ Func School_BeginCourseArrival()
     ; relance le scooter (JamesScooter_ArrivalBegin) dans la variante concernee.
     StreetActor_ResetAll()
     JamesScooter_Reset()
+    ; Tours d'eleves restes en file au cours precedent : jetes (issue #1199).
+    StudentAttacks_ClearPendingTurns()
     ; Fenetres ouvertes ou fermees au hasard pour ce cours (issue #1177).
     Scene_RandomizeWallStreetWindows()
     ; Cours de l'apres-midi : scene teintee jusqu'a la fin du cours (issue #1199).

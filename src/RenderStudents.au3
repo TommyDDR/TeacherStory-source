@@ -313,7 +313,7 @@ Func Render_DrawDepthSortedClassroom()
     ; Render_DrawSchoolCorridorActors). Dans la rue (fuite de la crise de nerfs,
     ; issue #1175), il est dessine apres le decor de la rue (Render_DrawScene).
     If Not Teacher_IsInCorridor() And Not Teacher_IsInStreet() Then
-        $aActorDepthY[0] = Render_GetTeacherDepthY()
+        $aActorDepthY[0] = Render_GetTeacherClassroomDepthY()
         $aActorWorldX[0] = $g_tScene[$SCENE_PROF_X]
         $aActorStudent[0] = -1
         $iActorCount = 1

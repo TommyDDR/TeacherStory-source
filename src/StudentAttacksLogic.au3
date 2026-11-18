@@ -570,6 +570,16 @@ Func StudentAttacks_ClearForcedAttacks()
     ReDim $g_aForcedStudentAttacks[0][2]
 EndFunc
 
+; Arrivee en classe (issue #1199) : la file des tours d'eleves et des attaques
+; imposees est videe sans rien jouer. Un cours fini avant que les eleves aient
+; joue leurs tours (sablier force a 0) ne les laisse pas reprendre au cours
+; suivant : ils visaient la classe qui s'en va.
+Func StudentAttacks_ClearPendingTurns()
+    $g_iPendingStudentTurns = 0
+    StudentAttacks_ClearForcedAttacks()
+    StudentAttacks_ResetPopup()
+EndFunc
+
 ; Sort de la file la prochaine attaque imposee encore jouable : celles d'un eleve
 ; qui n'est plus la, ou d'une attaque inconnue, sont perdues. Vrai si une attaque
 ; est a jouer ($iAttackIndex : index de $g_aStudentAttacks).
