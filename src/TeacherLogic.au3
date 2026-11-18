@@ -715,6 +715,12 @@ Func Teacher_StartPillAnimation()
     If $g_tScene[$SCENE_PROF_PILL_COUNT] <= 0 Then
         Return False
     EndIf
+    ; Un seul Twinoide a la fois (Teacher, methode 4877 ; issue #1216) : refuse
+    ; tant que le bonus est actif, et l'objet n'est pas consomme.
+    If $g_tScene[$SCENE_PROF_GLOW_ACTIVE] Then
+        ErrorOverlay_Show("_Err_ObjectUnavailable")
+        Return True
+    EndIf
 
     $g_tScene[$SCENE_PROF_PILL_COUNT] -= 1
     If $g_tScene[$SCENE_PROF_PILL_COUNT] < 0 Then
@@ -731,9 +737,10 @@ Func Teacher_StartPillAnimation()
 EndFunc
 
 ; Effet du Twinoide, pose par la partition au t.setBuff(true) de l'original :
-; l'aura de James s'allume (ou s'eteint, comme avant) et le bonus repart a zero.
+; l'aura de James s'allume et le bonus repart a zero (un second Twinoide est
+; refuse tant que le premier est actif, cf. Teacher_StartPillAnimation).
 Func Teacher_ApplyTwinoidBuff()
-    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = Not $g_tScene[$SCENE_PROF_GLOW_ACTIVE]
+    $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = True
     $g_iTeacherTwinoidUsedActions = 0
 EndFunc
 
@@ -743,6 +750,12 @@ Func Teacher_StartDrinkAnimation()
     EndIf
     If $g_tScene[$SCENE_PROF_DRINK_COUNT] <= 0 Then
         Return False
+    EndIf
+    ; Self-control au maximum : la Batoit est refusee et n'est pas consommee
+    ; (Teacher, methode 4877 ; issue #1216).
+    If $g_tScene[$SCENE_PROF_HP] >= $g_tScene[$SCENE_PROF_HP_MAX] Then
+        ErrorOverlay_Show("_Err_UselessHeal")
+        Return True
     EndIf
 
     $g_tScene[$SCENE_PROF_DRINK_COUNT] -= 1

@@ -1781,6 +1781,9 @@ Func Scene_AdjustTurnElapsed($iDelta, $bForceNow = False)
         If $g_tScene[$SCENE_TURN_ELAPSED] <> $iPreviousTurn Then
             Local $iTurnDelta = Abs($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
             If $g_tScene[$SCENE_TURN_ELAPSED] > $iPreviousTurn Then
+                ; Lot d'eleves battus de l'action precedente clos avant le tour
+                ; des etats, qui ouvre le sien (Peggy / Nuke, issue #1216).
+                CourseAssistant_BeforeTurnAdvance()
                 Scene_ProcessTurnAdvance($g_tScene[$SCENE_TURN_ELAPSED] - $iPreviousTurn)
                 Skills_OnTurnAdvance($iTurnDelta)
                 CourseAssistant_OnTurnAdvance($iTurnDelta)

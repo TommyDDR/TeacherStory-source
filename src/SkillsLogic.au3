@@ -2464,14 +2464,14 @@ Func Skills_ApplySequencedEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectR
         Next
     Next
 
-    ; Bonus Twinoide de l'action, capture tant que la fenetre synchrone est
-    ; ouverte, pour qu'il touche toutes les cibles et pas seulement la premiere
-    ; (#636) -- il ne serait plus actif au moment ou la file les resout. Sa
-    ; consommation est marquee ici pour la meme raison (#974) : la fenetre sera
-    ; refermee quand la file resoudra la premiere cible.
-    Local $iTwinoidBonus = CourseAssistant_GetActiveTwinoidBonus()
+    ; Bonus de l'action (Twinoide + Nuke), capture tant que la fenetre synchrone
+    ; est ouverte, pour qu'il touche toutes les cibles et pas seulement la
+    ; premiere (#636, #1216) -- il ne serait plus actif au moment ou la file les
+    ; resout. Sa consommation est marquee ici pour la meme raison (#974) : la
+    ; fenetre sera refermee quand la file resoudra la premiere cible.
+    Local $iTwinoidBonus = CourseAssistant_GetActiveActionBonus()
     If $iTwinoidBonus > 0 And Skills_SequencedRowsDealDirectDamage($aEffectRows) Then
-        CourseAssistant_MarkTwinoidActionUsed($iTwinoidBonus)
+        CourseAssistant_MarkActionBonusUsed()
     EndIf
 
     Skills_BeginSequencedBatch()
@@ -2746,7 +2746,7 @@ EndFunc
 
 ; Enfile un eleve pour une resolution differee, $iCadenceMs apres la cible
 ; precedente (Skills_UpdatePendingSequencedAttacks).
-; $iTwinoidBonus (#636) : bonus Twinoide de l'action a reappliquer sur cette
+; $iTwinoidBonus (#636) : bonus de l'action (Twinoide + Nuke) a reappliquer sur cette
 ; cible differee (0 = aucun).
 ; $iCadenceMs (#844) : delai a attendre avant CETTE entree. Defaut = la cadence
 ; generale (#792) ; 0 pour tomber en meme temps que l'entree precedente.
@@ -3266,23 +3266,6 @@ Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSo
     Next
 
     Return True
-EndFunc
-
-Func Skills_RemoveStateTypeFromStudent($iStudent, $sStateType)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-
-    Switch $sStateType
-        Case "negative"
-            Student_ClearNegativeAndCriticalEffects($iStudent)
-            Return True
-        Case "critical"
-            State_RemoveCriticalStates($iStudent)
-            Return True
-    EndSwitch
-
-    Return False
 EndFunc
 
 Func Skills_RemoveStateFromAllActiveStudents($iStateId, $iSourceSkillId = -1)
